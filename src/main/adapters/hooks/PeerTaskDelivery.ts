@@ -28,16 +28,27 @@ export function createPeerTaskDelivery(deps: {
   guide?: boolean
   execution?: SessionExecutionResolver
   createLease(): SessionLease
-}): (task: PeerTask) => Promise<void> {
+}): (task: PeerTask, signal: AbortSignal) => Promise<void> {
   const effects = new HookWindowEffects(deps.bridge, deps.renderer)
-  return async (task) => {
-    const authorization = deps.createLease()
+  return async (task, signal) => {
+    const account = deps.createLease()
+    const authorization: SessionLease = {
+      assertCurrent: () => {
+        account.assertCurrent()
+        signal.throwIfAborted()
+      },
+    }
+    authorization.assertCurrent()
     const window = deps.resolveWindow()
     if (!window)
       throw userFacingError('UNAVAILABLE', '主窗口不可用，同组消息暂时无法送达。', {
         key: 'errors.peer.noWindow',
       })
-    const ready = await deps.bridge.waitFor(window.webContents, HookRendererBridgeReadyTimeoutMs)
+    const ready = await deps.bridge.waitFor(
+      window.webContents,
+      HookRendererBridgeReadyTimeoutMs,
+      signal
+    )
     effects.assert(window, authorization)
     if (!ready) throw new AppError('TIMEOUT', 'Window renderer did not become hook-ready in time.')
     if (deps.guide) {
@@ -51,9 +62,10 @@ export function createPeerTaskDelivery(deps: {
           textBlocks: [task.message],
           toolCalls: [],
         },
-        authorization
+        account,
+        signal
       )
-      effects.send(window, authorization, IpcChannel.Chat_HookProvideGuidance, {
+      effects.send(window, account, IpcChannel.Chat_HookProvideGuidance, {
         sessionId: task.sessionId,
         messageId: task.messageId,
         message: task.message,
@@ -74,7 +86,8 @@ export function createPeerTaskDelivery(deps: {
       sessionId: task.sessionId,
       fingerprint: task.messageId,
       sender: window.webContents,
-      authorization,
+      authorization: account,
+      signal,
       dispatch: (hookSubmission) =>
         effects.send(window, authorization, IpcChannel.Chat_HookSendTask, {
           ...task,

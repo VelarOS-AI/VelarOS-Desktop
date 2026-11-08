@@ -214,7 +214,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
 
   public resolve(sessionId: string): SessionExecutionPort {
     return {
-      submit: (window, request, accepted) => this.submit(window, request, accepted),
+      submit: (window, request, authorization, signal) =>
+        this.submit(window, request, authorization, signal),
       status: () => this.status(sessionId),
       pending: (kind) => this.pending(sessionId, kind),
       // 输入框里回答一句话的提问；卡片上照样写上这句回答
@@ -245,10 +246,13 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           })
           this.interactionBoard(sessionId)?.answer(request.id, answer)
         }),
-      guidance: (message, authorization) =>
+      guidance: (message, authorization, signal) =>
         this.withRequiredSession(sessionId, async (session) => {
           authorization?.assertCurrent()
+          signal?.throwIfAborted()
           const pending = (await session.inspect()).pending
+          authorization?.assertCurrent()
+          signal?.throwIfAborted()
           await session.steer(toConversationInput(message))
           // 先接纳引导再解除等待，避免恢复后的模型在看到新指示之前继续旧方向。
           for (const request of pending) {
@@ -529,7 +533,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   private submit(
     window: BrowserWindow,
     request: ChatSendRequest,
-    onAccepted?: () => void
+    authorization?: { assertCurrent(): void },
+    signal?: AbortSignal
   ): ReturnType<SessionExecutionPort['submit']> {
     if (this.closing || this.cancelling || this.deleting.has(request.sessionId))
       throw userFacingError('VALIDATION', '会话正在关闭。', { key: 'errors.conversation.closing' })
@@ -552,6 +557,11 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       controller: new AbortController(),
       completed: Promise.resolve(),
     }
+    // 来源只拥有准入前的取消；input 已被 Platform 接纳后，这一轮由目标会话持有。
+    const abortAdmission = (): void => run.controller.abort(signal!.reason)
+    const releaseAdmission = (): void => signal?.removeEventListener('abort', abortAdmission)
+    signal?.addEventListener('abort', abortAdmission, { once: true })
+    if (signal?.aborted) abortAdmission()
     const analyticsGeneration = this.options.analytics?.generation()
     if (isPresent(analyticsGeneration)) this.analytics.set(run, new ConversationAnalytics())
     const analyticsStartedAt = performance.now()
@@ -559,10 +569,17 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     this.options.memoryBusy?.(request.sessionId, true)
     run.completed = Promise.resolve()
       .then(() =>
-        this.consume(window, request, input, run, () => {
-          onAccepted?.()
-          accept()
-        })
+        this.consume(
+          window,
+          request,
+          input,
+          run,
+          () => {
+            releaseAdmission()
+            accept()
+          },
+          authorization
+        )
       )
       .catch((error) => {
         run.outcome ??= runOutcome(request, run, 'failed', AppError.getMessage(error))
@@ -570,6 +587,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         throw error
       })
       .finally(async () => {
+        releaseAdmission()
         const pendingChanges = this.pendingChanges.get(run)
         this.pendingChanges.delete(run)
         if (pendingChanges?.dispose)
@@ -606,7 +624,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     request: ChatSendRequest,
     input: ConversationInput,
     run: ActiveConversationRun,
-    accept: () => void
+    accept: () => void,
+    authorization?: { assertCurrent(): void }
   ): Promise<void> {
     const signal = run.controller.signal
     const startedAt = Date.now()
@@ -658,6 +677,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     let goal: Nullable<GoalState> = null
     let changes: Nullable<ConversationRunChangesTrack> = null
     try {
+      authorization?.assertCurrent()
       sink.handleExecutionState({ kind: 'phase', teamPhase: 'collecting-context' })
       // 读目标、翻笔记会临时打开同一份会话（界面选中会话就会读目标）：等它们收尾再起跑，发送不因此
       // 被拒。运行已登记为活动，之后进来的控制操作不会再打开会话。
@@ -758,6 +778,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       // 目标模式把这条消息交给 Platform 作目标：首帧读取目标之前写入，已有进行中的目标时保持原样。
       const submitOptions: { goal?: string } = {}
       if (request.executionModes?.includes('goal') && input.text) submitOptions.goal = input.text
+      authorization?.assertCurrent()
       for await (const event of session.submit(input, signal, submitOptions)) {
         // 思考和 program 一样不带回合身份，总属于最近开始的那个回合；它只作展示，节流后成段发出。
         if (event.type === 'reasoning') {
@@ -768,7 +789,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         // 正文预览节流发出；别的事件发出前先把欠的发掉，保持同一回合里正文在脚本卡前面。
         if (event.type !== 'text') text.flush()
         if (!admitted && event.type === 'input' && event.source === 'submit') {
-          signal.throwIfAborted()
+          // input 已是准入事实；取消只能改变后续执行，不能撤回这张回执。
           accept()
           admitted = true
         }

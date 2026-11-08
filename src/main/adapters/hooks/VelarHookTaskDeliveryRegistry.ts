@@ -15,6 +15,7 @@ interface HookTaskDelivery {
   fingerprint: string
   senderId: number
   authorization: SessionLease
+  signal?: AbortSignal
   receipt: Promise<void>
   accept: () => void
   reject: (error: Error) => void
@@ -32,6 +33,7 @@ interface HookTaskDeliveryInput {
   fingerprint: string
   sender: RendererConnection
   authorization: SessionLease
+  signal?: AbortSignal
   dispatch(submission: ChatHookTaskSubmission): void
 }
 
@@ -44,7 +46,8 @@ export interface HookTaskDeliveryApi {
     sessionId: string,
     execute: (
       onSubmitted: (completed: Promise<void>) => void,
-      authorization: SessionLease
+      authorization: SessionLease,
+      signal?: AbortSignal
     ) => Promise<void>
   ): Promise<void>
   fail(senderId: number, failure: ChatHookTaskFailureRequest): void
@@ -72,6 +75,7 @@ export class VelarHookTaskDeliveryRegistry implements HookTaskDeliveryApi {
   public deliver(input: HookTaskDeliveryInput): Promise<void> {
     this.assertAvailable()
     input.authorization.assertCurrent()
+    input.signal?.throwIfAborted()
     this.prune()
     const existing = this.deliveries.get(input.commandId)
     if (existing) {
@@ -110,17 +114,27 @@ export class VelarHookTaskDeliveryRegistry implements HookTaskDeliveryApi {
       fingerprint: input.fingerprint,
       senderId: input.sender.id,
       authorization: input.authorization,
+      signal: input.signal,
       receipt,
       accept,
       reject,
       stopWaiting: (): void => {
         timer.cancel()
         releaseDocument()
+        input.signal?.removeEventListener('abort', abort)
       },
     }
     this.deliveries.set(input.commandId, entry)
     const releaseDocument = subscribeRendererDisconnection(sender, onDocumentInvalidated)
+    const abort = (): void => {
+      if (entry.execution || this.deliveries.get(input.commandId) !== entry) return
+      entry.stopWaiting()
+      this.deliveries.delete(input.commandId)
+      entry.reject(AppError.from(input.signal!.reason))
+    }
+    input.signal?.addEventListener('abort', abort, { once: true })
     try {
+      input.signal?.throwIfAborted()
       input.dispatch(submission)
     } catch (error) {
       this.fail(input.sender.id, { ...submission, error: AppError.getMessage(error) })
@@ -135,7 +149,8 @@ export class VelarHookTaskDeliveryRegistry implements HookTaskDeliveryApi {
     sessionId: string,
     execute: (
       onSubmitted: (completed: Promise<void>) => void,
-      authorization: SessionLease
+      authorization: SessionLease,
+      signal?: AbortSignal
     ) => Promise<void>
   ): Promise<void> {
     this.assertAvailable()
@@ -156,23 +171,28 @@ export class VelarHookTaskDeliveryRegistry implements HookTaskDeliveryApi {
       assertCurrent: () => {
         this.assertAvailable()
         entry.authorization.assertCurrent()
+        if (!entry.submitted) entry.signal?.throwIfAborted()
         if (this.deliveries.get(submission.commandId) !== entry)
           throw new AppError('CANCELLED', 'Hook task delivery was interrupted.')
       },
     }
     entry.execution = Promise.resolve().then(() => {
       authorization.assertCurrent()
-      return execute((completion) => {
-        entry.completed = completion
-        // 完成失败由执行流报告；此处观察并保留真实回执，供注销和关闭等待。
-        void completion.then(
-          () => undefined,
-          () => undefined
-        )
-        authorization.assertCurrent()
-        entry.submitted = true
-        entry.accept()
-      }, authorization)
+      return execute(
+        (completion) => {
+          entry.completed = completion
+          // 完成失败由执行流报告；此处观察并保留真实回执，供注销和关闭等待。
+          void completion.then(
+            () => undefined,
+            () => undefined
+          )
+          // onSubmitted 报告已经发生的准入；来源取消不能再把已接受事实改写成失败。
+          entry.submitted = true
+          entry.accept()
+        },
+        authorization,
+        entry.signal
+      )
     })
     const retainReceipt = (): void => {
       entry.expiresAt = Date.now() + this.retentionMs

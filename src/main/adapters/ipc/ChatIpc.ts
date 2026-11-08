@@ -75,8 +75,8 @@ class ChatIpc extends IpcEndpoint {
           event.sender.id,
           payload.hookSubmission,
           payload.sessionId,
-          (onSubmitted, deliveryAuthorization) =>
-            this.chatService.handleSend(win, payload, deliveryAuthorization, onSubmitted)
+          (onSubmitted, deliveryAuthorization, signal) =>
+            this.chatService.handleSend(win, payload, deliveryAuthorization, onSubmitted, signal)
         )
         return
       }

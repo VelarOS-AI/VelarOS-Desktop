@@ -44,15 +44,15 @@ function member(sessionId: string, space: string, workspaceRoot: Nullable<string
 }
 
 /** 假运行时：哪些会话在跑、一轮收场的通知；假投递：记下交上去的消息。 */
-function fixture() {
+function fixture(loadCatalog = async (): Promise<VelarHookListSessionsData> => catalog) {
   const running = new Set<string>()
   const settled = new Set<(sessionId: string) => void>()
   const outcomes = new Set<(outcome: ConversationRunOutcome) => void>()
   const delivered: PeerTask[] = []
   const queued: PeerTask[] = []
-  let onDeliver: (task: PeerTask) => void = () => undefined
+  let onDeliver: (task: PeerTask, signal: AbortSignal) => void | Promise<void> = () => undefined
   const service = new SessionPeersService({
-    catalog: async () => catalog,
+    catalog: loadCatalog,
     runtime: {
       isRunning: (sessionId) => running.has(sessionId),
       subscribeRunSettled: (listener) => {
@@ -64,17 +64,20 @@ function fixture() {
         return () => outcomes.delete(listener)
       },
     },
-    guide: async (task) => {
+    guide: async (task, signal) => {
+      signal.throwIfAborted()
       if (!running.has(task.sessionId))
         throw new AppError('UNAVAILABLE', '没有可接收引导的活动运行')
       queued.push(task)
     },
-    deliver: async (task) => {
+    deliver: async (task, signal) => {
+      signal.throwIfAborted()
       if (task.queued) {
         queued.push(task)
         return
       }
-      onDeliver(task)
+      await onDeliver(task, signal)
+      signal.throwIfAborted()
       delivered.push(task)
     },
     browserSite: (sessionId) => (sessionId === 'b1' ? 'https://shop.example.com/' : null),
@@ -84,7 +87,7 @@ function fixture() {
     running,
     delivered,
     queued,
-    onDeliver: (hook: (task: PeerTask) => void) => {
+    onDeliver: (hook: (task: PeerTask, signal: AbortSignal) => void | Promise<void>) => {
       onDeliver = hook
     },
     settle: (sessionId: string) => {
@@ -243,6 +246,108 @@ void test('stopping the asking run stops the waiting, and leaves no listeners be
   await assert.rejects(asked, { code: 'EXECUTION_ABORTED' })
   assert.deepEqual(f.listeners(), { settled: 0, outcomes: 0 })
 })
+
+void test('already cancelled calls and cancellation while loading the catalog cannot deliver', async () => {
+  const loaded = Promise.withResolvers<VelarHookListSessionsData>()
+  let reads = 0
+  const f = fixture(async () => {
+    reads += 1
+    return loaded.promise
+  })
+  const controller = new AbortController()
+  controller.abort(new AppError('CANCELLED', 'stopped'))
+  await assert.rejects(f.service.ask('p1', { to: 'b1', task: 'cancelled' }, controller.signal), {
+    code: 'CANCELLED',
+  })
+  await assert.rejects(
+    f.service.tell('p1', { to: 'b1', message: 'cancelled' }, controller.signal),
+    { code: 'CANCELLED' }
+  )
+  assert.equal(reads, 0)
+
+  const pending = new AbortController()
+  const asked = f.service.ask('p1', { to: 'b1', task: 'loading' }, pending.signal)
+  const told = f.service.tell('p1', { to: 'b1', message: 'loading' }, pending.signal)
+  pending.abort(new AppError('CANCELLED', 'stopped'))
+  const rejected = [
+    assert.rejects(asked, { code: 'CANCELLED' }),
+    assert.rejects(told, { code: 'CANCELLED' }),
+  ]
+  loaded.resolve(catalog)
+  await Promise.all(rejected)
+  assert.deepEqual(f.delivered, [])
+  assert.deepEqual(f.queued, [])
+  assert.deepEqual(f.listeners(), { settled: 0, outcomes: 0 })
+})
+
+void test('cancelling a busy peer wait releases all observers and never dispatches after settlement', async () => {
+  const f = fixture()
+  const controller = new AbortController()
+  f.running.add('b1')
+  const asked = f.service.ask('p1', { to: 'b1', task: 'waiting' }, controller.signal)
+  await flush()
+  assert.deepEqual(f.listeners(), { settled: 1, outcomes: 1 })
+  const rejected = assert.rejects(asked, { code: 'CANCELLED' })
+  controller.abort(new AppError('CANCELLED', 'stopped'))
+  await rejected
+  assert.deepEqual(f.listeners(), { settled: 0, outcomes: 0 })
+  f.settle('b1')
+  await flush()
+  assert.equal(f.delivered.length, 0)
+
+  const reverse = f.service.ask('b1', { to: 'p1', task: 'no stale edge' }, signal())
+  await flush()
+  f.finish(f.delivered[0]!, {})
+  await reverse
+})
+
+void test('parallel asks to the same target retain each waiting edge until its own outcome', async () => {
+  const f = fixture()
+  const first = f.service.ask('p1', { to: 'b1', task: 'first' }, signal())
+  const second = f.service.ask('p1', { to: 'b1', task: 'second' }, signal())
+  await flush()
+  assert.equal(f.delivered.length, 2)
+  f.finish(f.delivered[0]!, {})
+  await first
+  await assert.rejects(f.service.ask('b1', { to: 'p1', task: 'cycle' }, signal()), {
+    code: 'CONFLICT',
+  })
+  f.finish(f.delivered[1]!, {})
+  await second
+  assert.deepEqual(f.listeners(), { settled: 0, outcomes: 0 })
+})
+
+void test('an outcome emitted during delivery is observed before the delivery acknowledgement', async () => {
+  const f = fixture()
+  f.onDeliver((task) => f.finish(task, { answer: 'fast' }))
+  assert.equal((await f.service.ask('p1', { to: 'b1', task: 'fast' }, signal())).answer, 'fast')
+  assert.deepEqual(f.listeners(), { settled: 0, outcomes: 0 })
+})
+
+for (const earlyOutcome of [false, true]) {
+  void test(`cancellation observes a stalled delivery and its late rejection (outcome=${earlyOutcome})`, async () => {
+    const f = fixture()
+    const entered = Promise.withResolvers<void>()
+    const acknowledgement = Promise.withResolvers<void>()
+    const controller = new AbortController()
+    f.onDeliver((task, deliveredSignal) => {
+      assert.equal(deliveredSignal, controller.signal)
+      if (earlyOutcome) f.finish(task, { answer: 'already finished' })
+      entered.resolve()
+      return acknowledgement.promise
+    })
+    const asked = f.service.ask('p1', { to: 'b1', task: 'stalled' }, controller.signal)
+    await entered.promise
+    const rejected = assert.rejects(asked, { code: 'CANCELLED' })
+    controller.abort(new AppError('CANCELLED', 'stopped'))
+    await rejected
+    assert.deepEqual(f.listeners(), { settled: 0, outcomes: 0 })
+    acknowledgement.reject(new AppError('UNAVAILABLE', 'late delivery error'))
+    await flush()
+    assert.deepEqual(f.delivered, [])
+    assert.deepEqual(f.queued, [])
+  })
+}
 
 void test('a delivery lost to a peer that just got busy is retried once it is idle; other failures surface', async () => {
   const f = fixture()

@@ -33,6 +33,9 @@ Platform 与 UI 默认消费 `resources/runtime-snapshot.json` 固定的发布�
 
 会话选择以文件夹注册表的明确成员指针为准：启动仅预读当前可见选择，Hook 组级操作与列表共用该选择，成员 id 精确命中。注册表读入先等待已准入的写入；会话索引由保存和删除回调维护，未知 id 不触发全库重扫。运行观察直接读取必接入的 Hook 活动账，不返回虚构的后台任务数量。
 6. **交互与中止**：需要确认或回答时 Platform 挂起一条待处理请求，卡片经 `Execution_AnswerInteraction` 回答，自动化输入经 Hook 的 `input` 命令回答；聊天框在等待交互时仍可发送引导，主进程先接纳引导，再跳过当时待处理的卡片。`Chat_Abort` 取消本轮，`Execution_ProvideGuidance` 在运行中追加指引。
+
+同伴调用的来源取消会立即结束自己的等待，并撤销尚未交付或尚未准入的输入；配置与打开会话沿用目标运行的取消信号。Platform 已报告接纳 input 或 steer 后，该事实和后续执行由目标会话持有，不因来源的迟到取消改写成未接纳。账号与窗口租约仍独立校验，关闭继续等待真实执行收尾；同目标的并发 ask 各自持有和释放等待边。
+
 7. **持久化**：渲染层在一轮结束与退出前保存会话（`Chat_SaveSessionState`），主进程 `ChatStateStore` / `ChatPayloadStore` / `ChatFolderRegistryStore` 落盘（格式见 [chat-session-persistence.md](./chat-session-persistence.md)）；Platform 会话自己的状态由 `ConversationSessionStore` 管。
 
 渲染侧的对话与成员变换由 `chatFolderState.ts` 持有，选中关系由 `chatSessionSelection.pure.ts` 查询；`chatSessionPersistence.ts` 只负责磁盘协议的恢复与序列化。保存策略和消息载荷助手由调用方直接从所属模块导入。

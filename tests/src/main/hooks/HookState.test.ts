@@ -4,6 +4,8 @@ import { test } from 'node:test'
 
 import type { VelarHookEventInput, VelarHookGuideBubbleResult } from '@velaros/ipc'
 
+import { AppError } from '@velaros-ai/velaros/core/error'
+
 import { HookBridge } from '@main/adapters/hooks/HookBridge'
 import { VelarHookGuideRelay } from '@main/adapters/hooks/VelarHookGuideRelay'
 import { VelarHookRuntime } from '@main/adapters/hooks/VelarHookRuntime'
@@ -47,6 +49,34 @@ void test('readiness cannot be inherited by a different renderer reusing an ID',
   old.destroy()
   assert.equal(await bridge.waitFor(replacement, 1), true)
   bridge.close()
+})
+
+void test('cancelling a readiness wait releases its document listeners and preserves other waiters', async () => {
+  const bridge = new HookBridge()
+  const renderer = new Renderer(1)
+  const controller = new AbortController()
+  const cancelled = assert.rejects(bridge.waitFor(renderer, 30_000, controller.signal), {
+    code: 'CANCELLED',
+  })
+  const waiting = bridge.waitFor(renderer, 30_000)
+  controller.abort(new AppError('CANCELLED', 'source stopped'))
+  await cancelled
+  assert.equal(renderer.listenerCount('destroyed'), 1)
+  bridge.markReady(renderer)
+  assert.equal(await waiting, true)
+  bridge.close()
+  assert.equal(renderer.eventNames().length, 0)
+})
+
+void test('an already cancelled signal rejects even when the bridge is already ready', async () => {
+  const bridge = new HookBridge()
+  const renderer = new Renderer(1)
+  const controller = new AbortController()
+  bridge.markReady(renderer)
+  controller.abort(new AppError('CANCELLED', 'source stopped'))
+  await assert.rejects(bridge.waitFor(renderer, 30_000, controller.signal), { code: 'CANCELLED' })
+  bridge.close()
+  assert.equal(renderer.eventNames().length, 0)
 })
 
 for (const replacement of ['navigation', 'crash'] as const) {

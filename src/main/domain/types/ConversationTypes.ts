@@ -186,7 +186,8 @@ export interface SessionExecutionPort {
   submit(
     window: BrowserWindow,
     payload: ChatSendRequest,
-    onAccepted?: () => void
+    authorization?: SessionExecutionAuthorization,
+    signal?: AbortSignal
   ): SessionExecutionSubmission
   status(): Promise<SessionExecutionStatus>
   pending(
@@ -196,7 +197,8 @@ export interface SessionExecutionPort {
   input(answer: ExecutionProvideInputRequest['answer']): Promise<void>
   guidance(
     message: ExecutionProvideGuidanceRequest['message'],
-    authorization?: SessionExecutionAuthorization
+    authorization?: SessionExecutionAuthorization,
+    signal?: AbortSignal
   ): Promise<void>
   /** 交互卡上的回答，按请求身份交回；请求已经不在等了抛「已过期」。 */
   answer(requestId: string, answer: InteractionAnswer): Promise<void>

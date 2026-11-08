@@ -72,7 +72,8 @@ class ChatService {
     win: BrowserWindow,
     payload: ChatSendRequest,
     authorization: { assertCurrent(): void },
-    onSubmitted?: (completed: Promise<void>) => void
+    onSubmitted?: (completed: Promise<void>) => void,
+    signal?: AbortSignal
   ): Promise<void> {
     authorization.assertCurrent()
     if (payload.hookSubmission) {
@@ -92,7 +93,7 @@ class ChatService {
 
     // 由运行时在准入成功、开始执行前同步确认。
     authorization.assertCurrent()
-    const submission = runtime.submit(win, payload)
+    const submission = runtime.submit(win, payload, authorization, signal)
     // accepted 与 completed 分别观察：Hook 不提前确认，执行失败也不会成为未处理拒绝。
     void submission.completed.catch((error) => {
       this.log.error('Session execution completed with an error', {

@@ -1317,7 +1317,6 @@ test(
 
 test('a failed state before the first model turn never confirms input admission', async (t) => {
   let closed = false
-  let admitted = false
   const f = await fixture(t, async function* () {}, {
     open: async () => ({
       session: {
@@ -1338,12 +1337,9 @@ test('a failed state before the first model turn never confirms input admission'
       traceBranches: async () => [],
     }),
   })
-  const run = f.runtime.resolve('session').submit({}, request(f.workspace), () => {
-    admitted = true
-  })
+  const run = f.runtime.resolve('session').submit({}, request(f.workspace))
   await assert.rejects(run.accepted, /context unavailable/)
   await assert.rejects(run.completed, /context unavailable/)
-  assert.equal(admitted, false)
   assert.equal(closed, true)
 })
 

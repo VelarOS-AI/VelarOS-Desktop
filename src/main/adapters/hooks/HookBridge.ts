@@ -7,7 +7,7 @@ import { type RendererConnection, subscribeRendererDisconnection } from '../ipc/
 export interface HookBridgeApi {
   readonly isClosed: boolean
   markReady(renderer: RendererConnection): void
-  waitFor(renderer: RendererConnection, timeoutMs: number): Promise<boolean>
+  waitFor(renderer: RendererConnection, timeoutMs: number, signal?: AbortSignal): Promise<boolean>
   waitForPong(renderer: RendererConnection, nonce: string, timeoutMs: number): Promise<boolean>
   resolvePong(senderId: number, nonce: string): void
   forget(senderId: number): void
@@ -47,13 +47,23 @@ export class HookBridge implements HookBridgeApi {
     }
   }
 
-  public waitFor(renderer: RendererConnection, timeoutMs: number): Promise<boolean> {
+  public waitFor(
+    renderer: RendererConnection,
+    timeoutMs: number,
+    signal?: AbortSignal
+  ): Promise<boolean> {
+    if (signal?.aborted) return Promise.reject(AppError.from(signal.reason))
     if (this.closed || renderer.isDestroyed()) return Promise.resolve(false)
     if (this.ready.get(renderer.id)?.renderer === renderer) return Promise.resolve(true)
-    return this.wait(renderer, timeoutMs, (waiter) => {
-      this.waiters.add(waiter)
-      return () => this.waiters.delete(waiter)
-    })
+    return this.wait(
+      renderer,
+      timeoutMs,
+      (waiter) => {
+        this.waiters.add(waiter)
+        return () => this.waiters.delete(waiter)
+      },
+      signal
+    )
   }
 
   public waitForPong(
@@ -98,23 +108,29 @@ export class HookBridge implements HookBridgeApi {
   private wait(
     renderer: RendererConnection,
     timeoutMs: number,
-    register: (waiter: BridgeWaiter) => () => void
+    register: (waiter: BridgeWaiter) => () => void,
+    signal?: AbortSignal
   ): Promise<boolean> {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       let settled = false
-      const settle = (alive: boolean): void => {
+      const settle = (alive: boolean, error?: AppError): void => {
         if (settled) return
         settled = true
         lease.cancel()
         release()
         releaseDocument()
-        resolve(alive)
+        signal?.removeEventListener('abort', abort)
+        if (error) reject(error)
+        else resolve(alive)
       }
+      const abort = (): void => settle(false, AppError.from(signal!.reason))
       const lease = this.timers.after(timeoutMs, () => settle(false), {
         label: 'hooks.bridge.wait',
       })
       const release = register({ renderer, settle })
       const releaseDocument = subscribeRendererDisconnection(renderer, () => settle(false))
+      signal?.addEventListener('abort', abort, { once: true })
+      if (signal?.aborted) abort()
     })
   }
 }

@@ -4,6 +4,8 @@ import { describe, test } from 'node:test'
 
 import type { ChatHookTaskSubmission } from '@velaros/ipc'
 
+import { AppError } from '@velaros-ai/velaros/core/error'
+
 import { VelarHookTaskDeliveryRegistry } from '@main/adapters/hooks/VelarHookTaskDeliveryRegistry'
 
 class Renderer extends EventEmitter {
@@ -336,4 +338,94 @@ void test('delayed admission receives a revoked lease and interrupt waits for it
   await stopping
   await rejected
   await registry.close()
+})
+
+void test('a cancelled source cannot create a ticket or consume capacity', async () => {
+  const registry = new VelarHookTaskDeliveryRegistry(30_000, 0, 1)
+  const task = delivery(registry)
+  const controller = new AbortController()
+  controller.abort(new AppError('CANCELLED', 'source stopped'))
+  assert.throws(() => registry.deliver({ ...task.input, signal: controller.signal }), {
+    code: 'CANCELLED',
+  })
+  assert.equal(task.dispatchCount(), 0)
+  assert.equal(task.input.sender.isDestroyed(), false)
+  const waiting = registry.deliver(task.input)
+  registry.fail(7, { ...task.submission(), error: 'probe finished' })
+  await assert.rejects(waiting, /probe finished/u)
+  await registry.close()
+})
+
+void test('source cancellation releases the unsubmitted ticket and its document subscription immediately', async () => {
+  const registry = new VelarHookTaskDeliveryRegistry(30_000, 0, 1)
+  const sender = new Renderer()
+  const task = delivery(registry, sender)
+  const controller = new AbortController()
+  const waiting = registry.deliver({ ...task.input, signal: controller.signal })
+  const stale = task.submission()
+  const rejected = assert.rejects(waiting, { code: 'CANCELLED' })
+  controller.abort(new AppError('CANCELLED', 'source stopped'))
+  await rejected
+  assert.equal(sender.eventNames().length, 0)
+  assert.throws(
+    () => registry.submit(7, stale, 'session-a', async () => assert.fail('stale ticket')),
+    { code: 'CONFLICT' }
+  )
+  const next = registry.deliver({ ...task.input, commandId: 'next' })
+  registry.fail(7, { ...task.submission(), error: 'probe finished' })
+  await assert.rejects(next, /probe finished/u)
+  await registry.close()
+})
+
+void test('source cancellation during main admission revokes the same lease and retains the execution drain', async () => {
+  const registry = new VelarHookTaskDeliveryRegistry()
+  const task = delivery(registry)
+  const controller = new AbortController()
+  const waiting = registry.deliver({ ...task.input, signal: controller.signal })
+  const entered = deferred()
+  const release = deferred()
+  const submitting = registry.submit(
+    7,
+    task.submission(),
+    'session-a',
+    async (_submitted, authorization, signal) => {
+      assert.equal(signal, controller.signal)
+      entered.resolve()
+      await release.promise
+      authorization.assertCurrent()
+      assert.fail('cancelled admission cannot execute')
+    }
+  )
+  const receiptRejected = assert.rejects(waiting, { code: 'CANCELLED' })
+  const submissionRejected = assert.rejects(submitting, { code: 'CANCELLED' })
+  await entered.promise
+  controller.abort(new AppError('CANCELLED', 'source stopped'))
+  release.resolve()
+  await Promise.all([receiptRejected, submissionRejected])
+  await registry.close()
+})
+
+void test('a source cancelled just after admission cannot erase the accepted receipt or completion drain', async () => {
+  const registry = new VelarHookTaskDeliveryRegistry(30_000, 0, 1)
+  const task = delivery(registry)
+  const controller = new AbortController()
+  const waiting = registry.deliver({ ...task.input, signal: controller.signal })
+  const completed = deferred()
+  await registry.submit(7, task.submission(), 'session-a', async (submitted, authorization) => {
+    authorization.assertCurrent()
+    // 模拟 Platform 已接纳，来源取消先于 ChatService 报告该事实的微任务。
+    controller.abort(new AppError('CANCELLED', 'source stopped'))
+    submitted(completed.promise)
+    authorization.assertCurrent()
+  })
+  await waiting
+  assert.equal(registry.deliver(task.input), waiting)
+  let closed = false
+  const closing = registry.close().then(() => {
+    closed = true
+  })
+  await Promise.resolve()
+  assert.equal(closed, false)
+  completed.resolve()
+  await closing
 })

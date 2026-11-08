@@ -45,8 +45,8 @@ interface SessionPeersOptions {
   catalog(): Promise<VelarHookListSessionsData>
   runtime: Pick<ConversationRuntimeApi, 'isRunning' | 'subscribeRunOutcome' | 'subscribeRunSettled'>
   /** 把一条消息交给界面去投，主进程接下这一轮才回。 */
-  deliver(task: PeerTask): Promise<void>
-  guide(task: PeerTask): Promise<void>
+  deliver(task: PeerTask, signal: AbortSignal): Promise<void>
+  guide(task: PeerTask, signal: AbortSignal): Promise<void>
   /** 浏览器会话眼下所在的站点。 */
   browserSite(sessionId: string): Nullable<string>
 }
@@ -75,8 +75,8 @@ const AnswerMaxChars = 8_000
 const DeliveryAttempts = 3
 
 export class SessionPeersService implements SessionPeersApi {
-  /** 正在等别的会话回答的会话 → 它在等谁。 */
-  private readonly waiting = new Map<string, Set<string>>()
+  /** 来源会话 → 每次 ask 的消息身份及其等待目标；同目标并发 ask 各自释放。 */
+  private readonly waiting = new Map<string, Map<string, string>>()
 
   public constructor(private readonly options: SessionPeersOptions) {}
 
@@ -98,33 +98,38 @@ export class SessionPeersService implements SessionPeersApi {
     request: SessionAskInput,
     signal: AbortSignal
   ): Promise<SessionAnswer> {
+    signal.throwIfAborted()
     const context = await this.context(fromSessionId)
+    signal.throwIfAborted()
     const to = request.to?.trim()
     const target = to
       ? { sessionId: resolvePeerTarget({ context, targetSessionId: to }) }
       : newMember(request)
     const task = this.peerTask(context, target, request.task, true)
-    const waitingFor = this.waiting.get(fromSessionId) ?? new Set<string>()
+    const waitingFor = this.waiting.get(fromSessionId) ?? new Map<string, string>()
     this.waiting.set(fromSessionId, waitingFor)
-    waitingFor.add(task.sessionId)
+    waitingFor.set(task.messageId, task.sessionId)
     try {
       const outcome = await this.deliverAndWait(fromSessionId, task, signal)
       // 仅回显，不再启动来源会话的一轮，避免 ask 相互等待或重复执行。
       if (outcome.answer.trim()) {
         const peer = context.folder.members.find((member) => member.sessionId === task.sessionId)
-        await this.options.deliver({
-          sessionId: fromSessionId,
-          folderId: context.folderId,
-          messageId: `${task.messageId}:answer`,
-          message: outcome.answer,
-          peerOrigin: {
-            sessionId: task.sessionId,
-            title: toNullable(peer?.title),
+        await this.options.deliver(
+          {
+            sessionId: fromSessionId,
             folderId: context.folderId,
+            messageId: `${task.messageId}:answer`,
+            message: outcome.answer,
+            peerOrigin: {
+              sessionId: task.sessionId,
+              title: toNullable(peer?.title),
+              folderId: context.folderId,
+            },
+            queued: true,
+            activate: false,
           },
-          queued: true,
-          activate: false,
-        })
+          signal
+        )
       }
       return {
         session: task.sessionId,
@@ -136,7 +141,7 @@ export class SessionPeersService implements SessionPeersApi {
         reason: outcome.reason,
       }
     } finally {
-      waitingFor.delete(task.sessionId)
+      waitingFor.delete(task.messageId)
       if (waitingFor.size === 0) this.waiting.delete(fromSessionId)
     }
   }
@@ -146,13 +151,15 @@ export class SessionPeersService implements SessionPeersApi {
     request: SessionTellInput,
     signal: AbortSignal
   ): Promise<SessionTold> {
+    signal.throwIfAborted()
     const context = await this.context(fromSessionId)
+    signal.throwIfAborted()
     const sessionId = resolvePeerTarget({ context, targetSessionId: request.to.trim() })
     const task = this.peerTask(context, { sessionId }, request.message, false)
     signal.throwIfAborted()
     // 与父对子 send、用户引导一样，交给活动运行的 steer 队列。
     // 不注册运行结束后的 submit 回调，避免普通来信另开一轮。
-    await this.options.guide(task)
+    await this.options.guide(task, signal)
     return { session: sessionId, status: 'queued' }
   }
 
@@ -198,27 +205,46 @@ export class SessionPeersService implements SessionPeersApi {
     task: PeerTask,
     signal: AbortSignal
   ): Promise<ConversationRunOutcome> {
-    if (this.options.runtime.isRunning(task.sessionId))
-      await this.options.deliver({ ...task, queued: true })
-    const outcome = this.outcomeOf(task, signal)
+    signal.throwIfAborted()
+    const outcome = Promise.withResolvers<ConversationRunOutcome>()
+    const cancelled = Promise.withResolvers<never>()
+    const off = this.options.runtime.subscribeRunOutcome((result) => {
+      if (result.sessionId === task.sessionId && result.messageId === task.messageId)
+        outcome.resolve(result)
+    })
+    const abort = (): void => cancelled.reject(AppError.from(signal.reason))
+    signal.addEventListener('abort', abort, { once: true })
     try {
-      await this.deliver(fromSessionId, task, signal)
-    } catch (error) {
-      outcome.cancel()
-      throw error
+      // 投递与结局同时观察；取消不能把迟到的投递拒绝留成未处理错误。
+      const delivered = (async (): Promise<void> => {
+        signal.throwIfAborted()
+        if (this.options.runtime.isRunning(task.sessionId))
+          await this.options.deliver({ ...task, queued: true }, signal)
+        await this.deliver(fromSessionId, task, signal)
+      })()
+      const [, result] = await Promise.race([
+        Promise.all([delivered, outcome.promise]),
+        cancelled.promise,
+      ])
+      return result
+    } finally {
+      off()
+      signal.removeEventListener('abort', abort)
     }
-    return outcome.result
   }
 
   /** 交上去：对方在跑就等它空下来；刚要交就被占上了，再等再试。 */
   private async deliver(fromSessionId: string, task: PeerTask, signal: AbortSignal): Promise<void> {
     for (let attempt = 1; ; attempt += 1) {
+      signal.throwIfAborted()
       this.assertNoDeadlock(fromSessionId, task.sessionId)
       await this.untilIdle(task.sessionId, signal)
+      signal.throwIfAborted()
       try {
-        await this.options.deliver(task)
+        await this.options.deliver(task, signal)
         return
       } catch (error) {
+        signal.throwIfAborted()
         if (attempt >= DeliveryAttempts || !this.options.runtime.isRunning(task.sessionId))
           throw error
       }
@@ -227,6 +253,7 @@ export class SessionPeersService implements SessionPeersApi {
 
   /** 对方在跑就等它这一轮收场。 */
   private async untilIdle(sessionId: string, signal: AbortSignal): Promise<void> {
+    signal.throwIfAborted()
     while (this.options.runtime.isRunning(sessionId)) {
       signal.throwIfAborted()
       await new Promise<void>((resolve, reject) => {
@@ -248,31 +275,6 @@ export class SessionPeersService implements SessionPeersApi {
     }
   }
 
-  /** 这一条消息那一轮的结局。 */
-  private outcomeOf(
-    task: PeerTask,
-    signal: AbortSignal
-  ): { result: Promise<ConversationRunOutcome>; cancel: () => void } {
-    let cancel = (): void => undefined
-    const result = new Promise<ConversationRunOutcome>((resolve, reject) => {
-      const off = this.options.runtime.subscribeRunOutcome((outcome) => {
-        if (outcome.sessionId !== task.sessionId || outcome.messageId !== task.messageId) return
-        cancel()
-        resolve(outcome)
-      })
-      const abort = (): void => {
-        cancel()
-        reject(AppError.from(signal.reason))
-      }
-      cancel = () => {
-        off()
-        signal.removeEventListener('abort', abort)
-      }
-      signal.addEventListener('abort', abort, { once: true })
-    })
-    return { result, cancel }
-  }
-
   /** 顺着「谁在等谁」往下找：会绕回问话的一方，交过去就是互相等，谁也等不到。 */
   private assertNoDeadlock(fromSessionId: string, targetSessionId: string): void {
     const seen = new Set<string>()
@@ -287,7 +289,7 @@ export class SessionPeersService implements SessionPeersApi {
         )
       if (seen.has(current)) continue
       seen.add(current)
-      for (const next of this.waiting.get(current) ?? []) pending.push(next)
+      for (const next of this.waiting.get(current)?.values() ?? []) pending.push(next)
     }
   }
 }
