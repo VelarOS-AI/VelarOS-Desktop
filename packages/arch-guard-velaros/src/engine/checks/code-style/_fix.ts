@@ -1,13 +1,12 @@
 import type { CheckRunContext } from '../../core/defineCheck'
 import type { FixContext } from '../../core/fixContext'
+import { planNamedImportInSource } from '../../utils/ensureNamedImport'
 
 /**
  * code-style 修复器的共享落点。
  *
- * 这一族规则原本各自持有一份逐字节相同的 `fixReplaceText` / `fixReplaceRange`，且**都只改表达式、
- * 不管 import**。19 条可 autofix 的规则里有 15 条会吐出 `isString` / `isEmpty` / `optionalWhen`
- * 这类具名原语，`--fix` 之后文件里并没有这些名字，于是 `TS2304` 叠加 `TS2322`（未解析标识符不
- * 携带类型谓词，窄化整体塌掉）。这里把替换和「补 import」并成同一个动作，规则只需说明
+ * 需要具名原语的修复必须同时保证导入和绑定身份，避免生成未定义的名字或调用局部同名函数。
+ * 这里把替换和「补 import」并成同一个动作，规则只需说明
  * 「我引入了哪些名字」——由 {@link HelperPrimitiveNames} 从替换文本里机械识别。
  */
 
@@ -15,33 +14,16 @@ import type { FixContext } from '../../core/fixContext'
 const HelperPrimitiveNames: readonly string[] = [
   'isArray',
   'isBigInt',
-  'isBlank',
   'isBoolean',
-  'isEmpty',
   'isFalse',
-  'isFiniteNumber',
   'isFunction',
-  'isNonBlankString',
-  'isNonEmptyArray',
-  'isNotNull',
-  'isNotUndefined',
-  'isNull',
   'isNumber',
   'isObject',
-  'isPlainObject',
-  'isPositiveNumber',
   'isPresent',
-  'isRecord',
   'isString',
   'isSymbol',
   'isTrue',
-  'isUndefined',
-  'numberOrNull',
-  'optionalWhen',
   'stringifyPretty',
-  'toNullable',
-  'toOptional',
-  'trimmedStringOrEmpty',
 ]
 
 /**
@@ -175,7 +157,17 @@ function planHelperImports(
   const pending: Array<{ module: string; name: string }> = []
   for (const name of helpersIntroducedBy(replacement)) {
     const resolved = resolveHelperImport(helpers, name)
-    if (resolved.kind === 'globals') continue
+    if (resolved.kind === 'globals') {
+      const binding = planNamedImportInSource(
+        ctx.resolveFile(relativePath),
+        ctx.readTextFile(relativePath),
+        '',
+        name,
+        atOffset
+      )
+      if (binding.kind === 'blocked') throw new Error(binding.reason)
+      continue
+    }
     if (resolved.kind === 'unconfigured') {
       throw new Error(
         `the repair introduces \`${name}\` but this ruleset has no import source for it. ` +

@@ -21,15 +21,15 @@
 - `any` 只在动态边界小范围使用并当场收窄；禁 `as unknown as X`（门：`code-style/forbid-double-cast-bridge`），单个 `as` 只用于解析后的桥接、无泛型驱动的返回和配 `satisfies` 的字面量。
 - 可枚举的值写字面量联合，铺成表用 `satisfies` 让漏项报错；空间差异查描述注册表，不对 `WorkspaceSpaceKind` 写分支或枚举键表（门：`velaros/no-enum-dispatch-regression`）。
 - 外部输入（IPC、磁盘、env、模型输出）在边界用 zod 或共享守卫解析一次，之后信任类型。
-- 运行时判断用 `@velaros-ai/core` 的守卫（`isString`、`isPresent`、`isEmpty`…），不散写 `typeof`、`.length === 0`、`=== true`（门：`code-style/forbid-raw-runtime-type-guards` 等）；自定义守卫写成 `x is Foo`，放在 `Foo` 旁边。
+- 运行时判断表达真实的值、类型和缺席语义；可使用 `@velaros-ai/velaros/core` 守卫，但不为统一拼写合并多次读取或改变短路求值。单次原生类型检测只在等价时自动改写（门：`code-style/forbid-raw-runtime-type-guards`）；自定义守卫写成 `x is Foo`，放在 `Foo` 旁边。
 - 链路内已保证存在的值用 `!`，跨函数、跨异步的不变量用 `assertPresent` / `assertInvariant`；不写 `if (!x) return` 把断链藏成空转。
 
 ### 缺席值
 
 - 可省略的参数、字段写 `field?: T`；值位的"没有"（返回值、状态、存储、IPC 载荷）写 `Nullable<T>`；入口可能省略也可能收到 `null` 时写 `LooseOptional<T>`。它们是全局类型（`src/shared/globals.d.ts`）；运行时原语从 `@velaros-ai/core` 具名导入。
 - 声明位不手写 `T | undefined`、`T | null | undefined`（提示：`code-style/forbid-explicit-undefined-union`）。
-- `null` 与 `undefined` 只在边界用 `toNullable` / `toOptional` 归一一次，禁 `x ?? undefined`（门：`code-style/forbid-undefined-coalescing`）；需要来回转换就改两层的约定。`cond ? v : undefined` 写 `optionalWhen(cond, v)`，`x != null` 写 `isPresent(x)`。
-- 单个可选字段直接写 `k: toOptional(v)` 或 `k: optionalWhen(cond, v)`，不写 `...(cond ? { k: v } : {})`（门：`code-style/forbid-single-property-conditional-spread`）；多个字段整组出现才用条件展开；键缺席与键为 `undefined` 含义不同时（请求头、env），先建对象再用 `if` 赋值。
+- `null` 与 `undefined` 按合同在边界归一，需要来回转换就改两层的约定。`toNullable` / `toOptional` 只改变 nullish 值；不要用它们替代真值筛选。保留 `??` 与三元表达式的短路求值，不把默认值改成提前执行的函数参数；禁无意义的 `x ?? undefined`（门：`code-style/forbid-undefined-coalescing`）。
+- 按合同决定可选字段是否存在。条件展开、条件赋值或直接字段都可使用；键缺席与 own key 为 `undefined` 不等价，重构须保留枚举、默认值覆盖与序列化行为。
 - `normalize*` 返回的对象覆盖声明类型的全部字段，丢字段写 `// normalize-drop: <字段> -- <原因>`（门：`check:normalize-keys`）。
 
 ## 3. 错误与失败
@@ -52,7 +52,7 @@
 - 只 export 有跨文件消费者的名字，预留的写 `// check:dead-export-ok <原因>`（门：`check:dead-exports`）；`index.ts` 出口只为跨目录消费者建。
 - 命名：类型、类、组件、模块级常量用 `PascalCase`，函数、变量、实例用 `camelCase`；布尔加 `is` / `has` / `can`，回调加 `on`；不用 `Manager2`、`TempXxx` 这类弱名，一词一义。文件名随主导出的大小写，`docs/` 文件名小写（门：`docs/markdown-path-lowercase`）。
 - 阈值、上限、存储键写成具名常量，不散写字面量。
-- 显式转换：渲染层用 `!!v`、`+v`，其余用 `Boolean(v)`、`Number(v)`（门：`velaros/code-style/canonical-coercion`）。定时器用 `useTimerScope`（React）或 `TimerScope`（门：`code-style/forbid-raw-timers`）。
+- 显式转换按输入和值语义选用，不按前后端强制拼写；例如 `Number(value)` 可接收 BigInt，一元 `+` 不可。禁止创建基本类型包装实例（门：`velaros/code-style/forbid-primitive-wrappers`）。定时器用 `useTimerScope`（React）或 `TimerScope`（门：`code-style/forbid-raw-timers`）。
 - 日志用 `Log.tag('Scope')`，catch 里用 `log.caught`，不写 `console.*`（门：`code-style/forbid-console`）；去向由 transport 决定，业务代码不手写落盘或上报。
 - Platform 与 UI 只经包入口导入（门：`check:sibling-sources`）；本仓包的 README 含 `## Responsibility`、`## Public Imports`、`## Boundary`（门：`velaros/publishable-package-boundaries`）。
 - `scripts/**` 只写 `.mjs` / `.js`，首行写 `// 用途：…`（门：`check:scripts`）；根命令登记在 `full-root-scripts.mjs`，`package.json` 只放日常入口（门：`check:script-contract`）。
@@ -87,7 +87,7 @@
 - 一份状态一个 owner，能推导的用 selector，不复制副本；聊天状态只经 `chatStore.ts`（zustand）的 action 写；Provider value 按职责分组，不平铺（门：`velaros/object-assembly`）。
 - 流式正文的揭示只由起搏器驱动，组件层不加打字机（见 [chat-stream-rendering.md](./chat-stream-rendering.md)）。
 - hook 依赖表列全外部值，刻意少列要写原因；参与身份、授权、路由、落盘 key 的依赖漏写就是 bug。
-- 条件渲染写 `cond && <X />`，`data-*` 直接传布尔（门：`code-style/prefer-conditional-jsx-and`、`code-style/prefer-boolean-data-attributes`）。
+- JSX 子节点的渲染或缺席可用布尔条件加 `&&`；保留组件返回和属性的类型合同，避免把 `0` 渲染出来。`data-*` 的缺席、`"false"` 与 `"true"` 含义不同，尤其是存在选择器；只对明确的字符串布尔三元作等价简化（门：`code-style/prefer-conditional-jsx-and`、`code-style/prefer-boolean-data-attributes`）。
 - 可独立失败的单元（页面、设置分区、单条消息、预览）各包 `RenderErrorBoundary`，传 `selfHeal={renderErrorSelfHealPort}`（见 [renderer-stale-chunk-selfheal.md](./renderer-stale-chunk-selfheal.md)）。
 - 样式统一放在 `src/renderer/src/styles/`，组件样式写 CSS Module，TSX 不写样式类字符串；类名用 `StyleUtils.bindCx(styles)` 组合，`--ui-*` 必须已声明，`styles/` 下主文件名不重复（门：`velaros/renderer-styles`）。颜色、间距、圆角、字号用 token，布局先用 `@velaros-ai/ui` 原语，重构不改变视觉。
 - 用户可见文案进 `i18n/messages/` 的 `zh-CN.ts` 与 `en-US.ts`，两边的键与 `{param}` 一致（门：`i18n/locale-key-parity`）；组件里用 `t(key)`，不写 `isZh ? … : …`（门：`velaros/code-style/forbid-iszh-locale-copy-ternary`）。
@@ -104,7 +104,7 @@
 - 测试只放 `tests/`，路径镜像被测代码（`tests/src/…`、`tests/scripts/…`），别处不放 `*.test.*`（`testLocationPolicy` 测试会拦）；临时脚本放 `scratchpad/`。
 - TS 测试 `*.test.ts` 用 Bun 跑，且须是类型分区的编译根（门：`check:typecheck-partitions`）；脚本测试写 `*.test.mjs`（`node:test`），单跑用 `node --test`。批量只用 `bun run test`（逐文件隔离）。
 - 断言行为与契约，清单从登记表反查，不写死会正常增减的枚举；安全门的测试走真实接缝，只测谓词不算。
-- 改完先跑 `bun run scripts:run check:architecture:fix`，提交前跑 `bun run check`，改了行为跑相关测试；类型检查只用 `bun run typecheck`。
+- 按相关模块成批完成后统一验证；提交前跑 `bun run check`，行为变化增加真实接缝的回归。自动修复仅用于已证明等价的规则，通过门禁不能替代行为验证；类型检查只用 `bun run typecheck`。
 - 基线只减不增：`scripts/checks/*.baseline.json` 与低危 IPC 表只准缩小，修掉存量后用对应 `:update` 收紧，不拿它放进新违规。arch-guard 不提交基线，error 级规则对存量同样生效；提示级规则要求新代码写干净。
 
 ## 9. 提交

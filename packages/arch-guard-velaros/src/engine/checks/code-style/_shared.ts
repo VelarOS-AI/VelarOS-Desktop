@@ -149,11 +149,6 @@ function toRelative(context: CheckRunContext, absolutePath: string): string {
   return normalized
 }
 
-/** 该文件是否落在 options 声明的前端根内（未声明前端根时恒为 true）。 */
-function isFrontendFile(context: CheckRunContext, relativePath: string): boolean {
-  return matchesRootScope(relativePath, readCodeStyleScope(context).frontendRoots)
-}
-
 /** 取节点首行（1-based）。 */
 function lineOf(sourceFile: ts.SourceFile, node: ts.Node): number {
   return sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1
@@ -176,28 +171,6 @@ function unwrapParensExpression(expr: ts.Expression): ts.Expression {
     e = e.expression
   }
   return e
-}
-
-/** 自条件子式向上：找到以该子式（去括号后）为 **整段 condition** 的三元。 */
-function enclosingConditionalIfDirectCondition(
-  expr: ts.Node
-): ts.ConditionalExpression | undefined {
-  let cur: ts.Node | undefined = expr
-  while (cur) {
-    const p: ts.Node | undefined = cur.parent
-    if (!p) return undefined
-    if (
-      ts.isConditionalExpression(p) &&
-      unwrapParensExpression(p.condition) === unwrapParensExpression(cur as ts.Expression)
-    )
-      return p
-    if (ts.isParenthesizedExpression(p) && p.expression === cur) {
-      cur = p
-      continue
-    }
-    return undefined
-  }
-  return undefined
 }
 
 /** 遍历整棵 AST，对每个节点回调 visitor。 */
@@ -240,9 +213,7 @@ export {
   collectCodeStyleFiles,
   columnOf,
   DefaultSkipPatterns,
-  enclosingConditionalIfDirectCondition,
   getCachedSourceFile,
-  isFrontendFile,
   lineOf,
   readCodeStyleScope,
   snippetOf,

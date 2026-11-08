@@ -108,10 +108,21 @@ test('⑤ helpers.assumeGlobals is the explicit opt-in for hosts that inject the
     },
     { assumeGlobals: true }
   )
-  assert.equal(runCli(rootDir, 'run', '--fix', '--no-baseline').status, 0)
+  const fixed = runCli(rootDir, 'run', '--fix', '--no-baseline')
+  assert.equal(fixed.status, 0, fixed.stdout + fixed.stderr)
   const source = read(rootDir, 'src/a.ts')
   assert.match(source, /isString\(alpha\)/)
   assert.doesNotMatch(source, /^import /m)
+})
+
+test('⑤ helpers.assumeGlobals still declines a helper shadowed by a parameter', () => {
+  const before =
+    'export function probe(alpha: unknown, isString: (value: unknown) => boolean): boolean {\n  return typeof alpha === "string"\n}\n'
+  const rootDir = makeFixture({ 'src/a.ts': before }, { assumeGlobals: true })
+  const fixed = runCli(rootDir, 'run', '--fix', '--no-baseline')
+  assert.equal(fixed.status, 1, fixed.stdout + fixed.stderr)
+  assert.equal(read(rootDir, 'src/a.ts'), before)
+  assert.match(fixed.stdout + fixed.stderr, /already bound at that position by a parameter/)
 })
 
 test('⑤ an existing import from the same module is extended, not duplicated', () => {

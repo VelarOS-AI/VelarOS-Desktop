@@ -34,6 +34,7 @@ const SilentCatchSuppressionMarkers = [
  *   - 调用 Log/messageLatest/onXxxError.current 等已知的 reporting 渠道
  *   - 返回/赋值一个 ErrorResult 形态对象 (`{ ok: false, ... }` / `{ error: ... }` / `{ kind: 'error', ... }`)
  *   - 把 catch 参数（error/err/e/...）直接作为返回值/结构字段透传到上层
+ *   - 直接把 catch 参数交给当前函数的必填错误回调
  *   - 加内联豁免注释（详见 SilentCatchSuppressionMarkers）——用于"本身就是 fallback 路径"
  *
  * 启发式：以名字模式 + 已知 reporting helper 识别"算是处理了"。
@@ -100,6 +101,16 @@ function isCatchHandled(
   let handled = false
   const visit = (node: ts.Node): void => {
     if (handled) return
+    if (
+      ts.isFunctionLike(node) &&
+      !(
+        (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) &&
+        ts.isCallExpression(node.parent) &&
+        !node.parent.questionDotToken &&
+        node.parent.arguments.includes(node)
+      )
+    )
+      return
     if (ts.isThrowStatement(node)) {
       handled = true
       return
@@ -108,7 +119,11 @@ function isCatchHandled(
       handled = true
       return
     }
-    if (ts.isCallExpression(node) && isErrorReportingCall(sourceFile, node)) {
+    if (
+      ts.isCallExpression(node) &&
+      (isErrorReportingCall(sourceFile, node) ||
+        isRequiredErrorCallback(node, block, catchParamName))
+    ) {
       handled = true
       return
     }
@@ -141,6 +156,64 @@ function isCatchHandled(
   }
   visit(block)
   return handled
+}
+
+/** 只认实际执行的参数回调；可选通知、同名局部实现与未调用闭包都不能代替错误处理。 */
+function isRequiredErrorCallback(
+  call: ts.CallExpression,
+  block: ts.Block,
+  catchParamName: string | undefined
+): boolean {
+  if (!catchParamName || call.questionDotToken || !ts.isIdentifier(call.expression)) return false
+  let statement: ts.Node = call.parent
+  if (ts.isAwaitExpression(statement)) statement = statement.parent
+  if (!ts.isExpressionStatement(statement) || statement.parent !== block) return false
+
+  let owner: ts.Node | undefined = block.parent
+  while (owner && !ts.isFunctionLike(owner)) owner = owner.parent
+  if (!owner || !ts.isFunctionLike(owner)) return false
+  const name = call.expression.text
+  const parameter = owner.parameters.find(
+    (candidate) => ts.isIdentifier(candidate.name) && candidate.name.text === name
+  )
+  if (
+    !parameter ||
+    parameter.questionToken ||
+    parameter.initializer ||
+    !parameter.type ||
+    !ts.isFunctionTypeNode(parameter.type)
+  )
+    return false
+  const callbackType = parameter.type
+  if (
+    !call.arguments.some(
+      (argument, index) =>
+        ts.isIdentifier(argument) &&
+        argument.text === catchParamName &&
+        callbackType.parameters[index]
+    )
+  )
+    return false
+
+  let shadowed = false
+  const visit = (node: ts.Node): void => {
+    if (shadowed) return
+    if (
+      (ts.isVariableDeclaration(node) ||
+        ts.isBindingElement(node) ||
+        ts.isFunctionDeclaration(node) ||
+        ts.isClassDeclaration(node)) &&
+      node.name &&
+      ts.isIdentifier(node.name) &&
+      node.name.text === name
+    )
+      shadowed = true
+    if (!ts.isFunctionLike(node)) ts.forEachChild(node, visit)
+  }
+  const body = owner.getChildren().find(ts.isBlock)
+  if (!body) return false
+  visit(body)
+  return !shadowed
 }
 
 function returnExpressionReferences(node: ts.Node, name: string): boolean {

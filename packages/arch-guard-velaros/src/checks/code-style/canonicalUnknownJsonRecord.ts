@@ -1,7 +1,6 @@
 import ts from 'typescript'
 
 import {
-  CodeStyleFixPhase,
   collectCodeStyleFiles,
   getCachedSourceFile,
   lineOf,
@@ -9,17 +8,14 @@ import {
   walk,
 } from '../../engine/checks/code-style/index'
 import { type CheckReportSection, defineCheck } from '../../engine/index'
-import type { FixContext } from '../../engine/plugin'
 
 const CoreUnknownJsonRecordSpecifier = '@velaros-ai/velaros/core/utils/unknownJsonRecord'
-const UnknownJsonRecordImportSpecifiers = new Set([CoreUnknownJsonRecordSpecifier])
 
 /** 禁止在业务源码里手写与 canonical 模块同名的局部克隆。 */
 const ForbiddenDuplicateHelperNames = new Set([
   'asRecord',
   'readBoolean',
   'readNumber',
-  'readRecord',
   'readString',
 ])
 
@@ -47,7 +43,7 @@ const canonicalUnknownJsonRecord = defineCheck({
         reportForbiddenDuplicateDeclarations(section, info.relativePath, sourceFile, node)
       )
 
-      reportReadStringNullishChains(section, info.relativePath, sourceFile)
+      reportRetiredCoreImports(section, info.relativePath, sourceFile)
     }
   },
 })
@@ -72,358 +68,31 @@ function reportForbiddenDuplicateDeclarations(
   })
 }
 
-interface UnknownJsonImportInfo {
-  node: ts.ImportDeclaration
-  hasReadFirstString: boolean
-}
-
-interface ReadStringOperandPlan {
-  accessText: string
-}
-
-interface ReadStringChainFixPlan {
-  node: ts.Expression
-  replacement: string
-  readStringIdentifierStarts: readonly number[]
-}
-
-interface TextReplacement {
-  start: number
-  end: number
-  replacement: string
-}
-
-function reportReadStringNullishChains(
+/** 只诊断正式 Core 入口的退役导出；私有同名函数不属于这个合同。 */
+function reportRetiredCoreImports(
   section: CheckReportSection,
   relativePath: string,
   sourceFile: ts.SourceFile
 ): void {
-  const importInfo = findUnknownJsonReadStringImport(sourceFile)
-  if (!importInfo) return
-
-  const plans = collectReadStringNullishChainPlans(sourceFile)
-  if (plans.length === 0) return
-
-  const firstPlan = plans[0]!
-  const line = lineOf(sourceFile, firstPlan.node)
-  section.add({
-    ruleId: 'prefer-read-first-string',
-    file: relativePath,
-    line,
-    message: `${relativePath}:${line}: ${plans.length} readString nullish chain(s) can use readFirstString(...) with optional chaining.`,
-    fingerprintInput: `${relativePath}::prefer-read-first-string`,
-    suggestion:
-      'Use `readFirstString(record?.field, fallback?.field)` for multi-field string fallbacks.',
-    fixPhase: CodeStyleFixPhase.preferReadFirstString,
-    fixStartOffset: firstPlan.node.getStart(sourceFile),
-    applyFix: fixReadStringNullishChains(relativePath, sourceFile, importInfo, plans),
-  })
-}
-
-function findUnknownJsonReadStringImport(
-  sourceFile: ts.SourceFile
-): UnknownJsonImportInfo | undefined {
   for (const statement of sourceFile.statements) {
-    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier))
       continue
-    }
-
-    if (!UnknownJsonRecordImportSpecifiers.has(statement.moduleSpecifier.text)) {
-      continue
-    }
-
-    const namedBindings = statement.importClause?.namedBindings
-    if (!namedBindings || !ts.isNamedImports(namedBindings)) {
-      continue
-    }
-
-    const hasReadString = namedBindings.elements.some(
-      (element) => !element.propertyName && element.name.text === 'readString'
-    )
-    if (!hasReadString) {
-      continue
-    }
-
-    return {
-      node: statement,
-      hasReadFirstString: namedBindings.elements.some(
-        (element) => !element.propertyName && element.name.text === 'readFirstString'
-      ),
+    if (statement.moduleSpecifier.text !== CoreUnknownJsonRecordSpecifier) continue
+    const bindings = statement.importClause?.namedBindings
+    if (!bindings || !ts.isNamedImports(bindings)) continue
+    for (const binding of bindings.elements) {
+      if ((binding.propertyName ?? binding.name).text !== 'readRecord') continue
+      const line = lineOf(sourceFile, binding)
+      section.add({
+        ruleId: 'retired-core-read-record',
+        file: relativePath,
+        line,
+        message: `${relativePath}:${line}: Core 的 readRecord 别名已退役，请直接导入 asRecord。`,
+        fingerprintInput: `${relativePath}::${line}::retired-core-read-record`,
+        suggestion: `Use asRecord from ${CoreUnknownJsonRecordSpecifier}.`,
+      })
     }
   }
-
-  return undefined
-}
-
-function collectReadStringNullishChainPlans(sourceFile: ts.SourceFile): ReadStringChainFixPlan[] {
-  const plans: ReadStringChainFixPlan[] = []
-
-  walk(sourceFile, (node) => {
-    if (!isNullishBinary(node) || hasNullishBinaryParent(node)) return
-
-    const plan = buildReadStringNullishChainPlan(sourceFile, node)
-    if (plan) {
-      plans.push(plan)
-    }
-  })
-
-  return plans
-}
-
-function buildReadStringNullishChainPlan(
-  sourceFile: ts.SourceFile,
-  node: ts.BinaryExpression
-): ReadStringChainFixPlan | undefined {
-  const operands = flattenNullishOperands(node)
-  const readStringOperands: ReadStringOperandPlan[] = []
-  const readStringIdentifierStarts: number[] = []
-
-  let index = 0
-  for (; index < operands.length; index += 1) {
-    const operandExpression = operands[index]
-    if (!operandExpression) break
-    const operand = readReadStringOperand(sourceFile, operandExpression)
-    if (!operand) {
-      break
-    }
-
-    readStringOperands.push(operand)
-    readStringIdentifierStarts.push(...readReadStringIdentifierStarts(operandExpression))
-  }
-
-  if (readStringOperands.length < 2) return undefined
-
-  const readFirstStringCall = `readFirstString(${readStringOperands
-    .map((operand) => operand.accessText)
-    .join(', ')})`
-  const fallbackOperands = operands.slice(index)
-  const replacement =
-    fallbackOperands.length === 0
-      ? readFirstStringCall
-      : `${readFirstStringCall} ?? ${fallbackOperands
-          .map((operand) => operand.getText(sourceFile))
-          .join(' ?? ')}`
-
-  return {
-    node,
-    replacement,
-    readStringIdentifierStarts,
-  }
-}
-
-function readReadStringOperand(
-  sourceFile: ts.SourceFile,
-  operand: ts.Expression
-): ReadStringOperandPlan | undefined {
-  const expression = stripParentheses(operand)
-  const call = readDirectReadStringCall(expression)
-  if (call) return { accessText: formatOptionalPropertyAccess(sourceFile, call.base, call.key) }
-
-  if (!ts.isConditionalExpression(expression)) return undefined
-
-  if (!isNullishLiteral(stripParentheses(expression.whenFalse))) return undefined
-
-  const guardedCall = readDirectReadStringCall(stripParentheses(expression.whenTrue))
-  if (!guardedCall) return undefined
-
-  const conditionText = stripParentheses(expression.condition).getText(sourceFile)
-  const baseText = guardedCall.base.getText(sourceFile)
-  if (conditionText !== baseText) return undefined
-
-  return { accessText: formatOptionalPropertyAccess(sourceFile, guardedCall.base, guardedCall.key) }
-}
-
-function readDirectReadStringCall(
-  expression: ts.Expression
-): { base: ts.Expression; key: string } | undefined {
-  if (!ts.isCallExpression(expression) || !ts.isIdentifier(expression.expression)) return undefined
-
-  if (expression.expression.text !== 'readString' || expression.arguments.length < 2)
-    return undefined
-
-  const base = expression.arguments[0]
-  const key = expression.arguments[1]
-  if (!base || !key || !isStringLiteralLike(key)) return undefined
-
-  return {
-    base,
-    key: key.text,
-  }
-}
-
-function readReadStringIdentifierStarts(expression: ts.Expression): number[] {
-  const starts: number[] = []
-  walk(expression, (node) => {
-    if (ts.isIdentifier(node) && node.text === 'readString') {
-      starts.push(node.getStart())
-    }
-  })
-  return starts
-}
-
-function flattenNullishOperands(expression: ts.Expression): ts.Expression[] {
-  const unwrapped = stripParentheses(expression)
-  if (isNullishBinary(unwrapped))
-    return [...flattenNullishOperands(unwrapped.left), ...flattenNullishOperands(unwrapped.right)]
-  return [unwrapped]
-}
-
-function isNullishBinary(node: ts.Node): node is ts.BinaryExpression {
-  return (
-    ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken
-  )
-}
-
-function hasNullishBinaryParent(node: ts.Node): boolean {
-  let parent = node.parent
-  while (parent && ts.isParenthesizedExpression(parent)) {
-    parent = parent.parent
-  }
-  return Boolean(parent && isNullishBinary(parent))
-}
-
-function stripParentheses<T extends ts.Expression>(expression: T): ts.Expression {
-  let current: ts.Expression = expression
-  while (ts.isParenthesizedExpression(current)) {
-    current = current.expression
-  }
-  return current
-}
-
-function isNullishLiteral(expression: ts.Expression): boolean {
-  return (
-    expression.kind === ts.SyntaxKind.NullKeyword ||
-    (ts.isIdentifier(expression) && expression.text === 'undefined')
-  )
-}
-
-function isStringLiteralLike(
-  node: ts.Node
-): node is ts.StringLiteral | ts.NoSubstitutionTemplateLiteral {
-  return ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)
-}
-
-function formatOptionalPropertyAccess(
-  sourceFile: ts.SourceFile,
-  base: ts.Expression,
-  key: string
-): string {
-  const baseText = formatOptionalAccessBase(sourceFile, base)
-  return isIdentifierKey(key) ? `${baseText}?.${key}` : `${baseText}?.[${JSON.stringify(key)}]`
-}
-
-function formatOptionalAccessBase(sourceFile: ts.SourceFile, base: ts.Expression): string {
-  const text = base.getText(sourceFile)
-  return canUseOptionalAccessBaseDirectly(base) ? text : `(${text})`
-}
-
-function canUseOptionalAccessBaseDirectly(base: ts.Expression): boolean {
-  return (
-    ts.isIdentifier(base) ||
-    base.kind === ts.SyntaxKind.ThisKeyword ||
-    ts.isPropertyAccessExpression(base) ||
-    ts.isElementAccessExpression(base) ||
-    ts.isCallExpression(base) ||
-    ts.isNonNullExpression(base)
-  )
-}
-
-function isIdentifierKey(key: string): boolean {
-  return /^[A-Za-z_$][\w$]*$/.test(key)
-}
-
-function fixReadStringNullishChains(
-  relativePath: string,
-  sourceFile: ts.SourceFile,
-  importInfo: UnknownJsonImportInfo,
-  plans: readonly ReadStringChainFixPlan[]
-): (ctx: FixContext) => void {
-  return (ctx) => {
-    const replacements = buildReadFirstStringReplacements(sourceFile, importInfo, plans)
-    let text = ctx.readTextFile(relativePath)
-    for (const replacement of replacements.sort((a, b) => b.start - a.start)) {
-      text = `${text.slice(0, replacement.start)}${replacement.replacement}${text.slice(replacement.end)}`
-    }
-    ctx.writeTextFile(relativePath, text)
-  }
-}
-
-function buildReadFirstStringReplacements(
-  sourceFile: ts.SourceFile,
-  importInfo: UnknownJsonImportInfo,
-  plans: readonly ReadStringChainFixPlan[]
-): TextReplacement[] {
-  const replacements: TextReplacement[] = plans.map((plan) => ({
-    start: plan.node.getStart(sourceFile),
-    end: plan.node.end,
-    replacement: plan.replacement,
-  }))
-
-  const removeReadString = shouldRemoveReadStringImport(sourceFile, plans)
-  const importReplacement = formatUnknownJsonImport(sourceFile, importInfo, removeReadString)
-  if (importReplacement !== importInfo.node.getText(sourceFile)) {
-    replacements.push({
-      start: importInfo.node.getStart(sourceFile),
-      end: importInfo.node.end,
-      replacement: importReplacement,
-    })
-  }
-
-  return replacements
-}
-
-function shouldRemoveReadStringImport(
-  sourceFile: ts.SourceFile,
-  plans: readonly ReadStringChainFixPlan[]
-): boolean {
-  const coveredStarts = new Set(plans.flatMap((plan) => plan.readStringIdentifierStarts))
-  let hasUncoveredReadStringReference = false
-
-  walk(sourceFile, (node) => {
-    if (!ts.isIdentifier(node) || node.text !== 'readString') return
-
-    if (isImportSpecifierIdentifier(node)) return
-
-    if (!coveredStarts.has(node.getStart())) {
-      hasUncoveredReadStringReference = true
-    }
-  })
-
-  return !hasUncoveredReadStringReference
-}
-
-function isImportSpecifierIdentifier(node: ts.Identifier): boolean {
-  return ts.isImportSpecifier(node.parent)
-}
-
-function formatUnknownJsonImport(
-  sourceFile: ts.SourceFile,
-  importInfo: UnknownJsonImportInfo,
-  removeReadString: boolean
-): string {
-  const importClause = importInfo.node.importClause
-  const namedBindings = importClause?.namedBindings
-  if (!importClause || !namedBindings || !ts.isNamedImports(namedBindings))
-    return importInfo.node.getText(sourceFile)
-
-  const moduleSpecifier = importInfo.node.moduleSpecifier.getText(sourceFile)
-  const specifiers = namedBindings.elements
-    .filter(
-      (element) =>
-        !(removeReadString && !element.propertyName && element.name.text === 'readString')
-    )
-    .map((element) => element.getText(sourceFile))
-
-  if (!importInfo.hasReadFirstString) {
-    const readStringIndex = specifiers.findIndex((specifier) => specifier === 'readString')
-    if (readStringIndex === -1) {
-      specifiers.push('readFirstString')
-    } else {
-      specifiers.splice(readStringIndex, 0, 'readFirstString')
-    }
-  }
-
-  return `import { ${specifiers.join(', ')} } from ${moduleSpecifier}`
 }
 
 function readForbiddenBoundName(node: ts.Node): string | undefined {

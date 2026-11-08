@@ -11,6 +11,7 @@ import {
   forbidConsole,
   forbidRawTimers,
   requireChineseComments,
+  requireErrorLogging,
 } from '@velaros/arch-guard-velaros/checks/code-style'
 
 function temporaryProject(files) {
@@ -38,7 +39,9 @@ async function runChecks(rootDir, checks, defaults) {
 }
 
 test('exposes the code-style ruleset under its own namespace', () => {
-  assert.ok(codeStyleChecks.length >= 30)
+  assert.ok(codeStyleChecks.includes(forbidConsole))
+  assert.ok(codeStyleChecks.includes(forbidRawTimers))
+  assert.equal(new Set(codeStyleChecks.map((check) => check.id)).size, codeStyleChecks.length)
   for (const check of codeStyleChecks) {
     assert.ok(check.id.startsWith('code-style/'), `unexpected id: ${check.id}`)
     assert.ok(check.tags?.includes('code-style'))
@@ -186,4 +189,84 @@ test('team-language mixed comments count consecutive English, not scattered term
     [11],
     '中文段里零散的技术词不算英文说明；夹着一整句英文才报'
   )
+})
+
+test('catch handling accepts direct error delegation to a required callback parameter', async () => {
+  for (const body of ['onError(error); return session', 'await onError(error); return session']) {
+    const rootDir = temporaryProject({
+      'src/reconcile.ts': `
+        async function reconcile(session: object, onError: (error: unknown) => void) {
+          try { await readPending() } catch (error) { ${body} }
+        }
+      `,
+    })
+    assert.deepEqual(await runChecks(rootDir, [requireErrorLogging]), [])
+  }
+})
+
+test('catch handling retains real reports, error returns and rethrows', async () => {
+  for (const body of [
+    'Log.error(error)',
+    'throw error',
+    'return { error }',
+    'return Result.err(error)',
+  ]) {
+    const rootDir = temporaryProject({
+      'src/report.ts': `function report() { try { readPending() } catch (error) { ${body} } }`,
+    })
+    assert.deepEqual(await runChecks(rootDir, [requireErrorLogging]), [])
+  }
+})
+
+test('catch handling accepts error state publication through an inline updater callback', async () => {
+  for (const callback of [
+    `(latest) => {
+      if (latest.runtime.lastRunStartedAt !== startedAt || latest.runtime.status !== 'stopping')
+        return latest
+      return { ...latest, runtime: { ...latest.runtime, lastError: AppError.getMessage(error) } }
+    }`,
+    'function (latest) { return { ...latest, runtime: { lastError: error } } }',
+  ]) {
+    const rootDir = temporaryProject({
+      'src/stop.ts': `
+        function stop() {
+          try { abortStream() } catch (error) { updateChatSession(scopeId, ${callback}) }
+        }
+      `,
+    })
+    assert.deepEqual(await runChecks(rootDir, [requireErrorLogging]), [])
+  }
+})
+
+test('catch handling requires an actual mandatory callback delivery of the caught error', async () => {
+  const cases = [
+    ['onError: (error: unknown) => void', ''],
+    ['onError: (error: unknown) => void', 'onError()'],
+    ['onError: (error: unknown) => void', 'onError("different")'],
+    ['onError?: (error: unknown) => void', 'onError?.(error)'],
+    ['onError: (error: unknown) => void', 'onError?.(error)'],
+    ['onError: (error: unknown) => void = () => {}', 'onError(error)'],
+    ['onError: (error: unknown) => void', 'const later = () => onError(error)'],
+    ['onError: (error: unknown) => void', 'const later = () => { throw error }'],
+    ['onError: (error: unknown) => void', 'const later = () => Log.error(error)'],
+    ['', 'updateChatSession?.(scopeId, () => { return { lastError: error } })'],
+    [
+      'onError: (error: unknown) => void',
+      '{ const onError = (_value: unknown) => {}; onError(error) }',
+    ],
+    ['onError: (error: unknown) => void', 'const { onError } = handlers; onError(error)'],
+    ['', 'onError(error)'],
+  ]
+  for (const [parameters, body] of cases) {
+    const rootDir = temporaryProject({
+      'src/unhandled.ts': `
+        function reconcile(${parameters}) {
+          try { readPending() } catch (error) { ${body}; return session }
+        }
+      `,
+    })
+    const violations = await runChecks(rootDir, [requireErrorLogging])
+    assert.equal(violations.length, 1, `${parameters}: ${body}`)
+    assert.equal(violations[0].ruleId, 'code-style/require-error-logging/silent-catch')
+  }
 })

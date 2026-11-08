@@ -76,6 +76,8 @@ bun run scripts:run check:architecture:fix
 bun run test
 ```
 
+自动修复只处理能够保持值与求值顺序的语法形态。`??` 短路、条件字段是否存在、重复 getter/调用和显式数值转换属于行为合同，不为统一拼写合并。删除或收窄规则时同步更新反例测试，不把历史生成文本当成兼容要求。
+
 引擎回归测试在 `tests/packages/arch-guard-velaros/engine/`，涵盖 CLI、自动修复、基线、报告器与规则。构建命令编译 TypeScript，并把 `src/project/*.mjs` 一并复制到 `dist/`。
 
 ## Temporary suppressions

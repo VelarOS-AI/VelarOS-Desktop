@@ -78,7 +78,7 @@ Skill 依赖安装直接使用 Platform 的 `createNpmSkillInstaller`，本地 `
 `bun run check` 通过 `runQualityChecks.mjs` 在 240 秒共享预算内运行全部源码门、一次日常回归、lint、格式和四个类型分区。架构包只构建一次；独立源码门最多两路、测试最多四个隔离进程，lint 与类型检查顺序执行。测试不再从源码门中重复启动。单独 `bun run test` 的预算为 280 秒；超时终止进程树、报告未完成项并失败。CI 将同一入口按 `--scope source` 与 `--scope tests` 分到两个并行 Ubuntu job；每个 job 限制五分钟，恢复校验过的快照并冻结安装后，各执行一次对应检查，避免双核机器同时争抢类型程序与测试资源。逐项耗时与诊断保存在 `.velaros/workspace/checks/{quality,tests}.json`。原生 Electron、ASAR、浏览器验收显式运行 `bun run test -- --native`。各门的判据见 `scripts/checks/README.md`，回归范围见 `tests/README.md`。
 
 - 棘轮基线只准缩小：修掉存量后用对应的 `:update` 命令收紧，别用它把新违规抬进基线。
-- arch-guard 的 code-style 规则按默认级别拦截，全仓已清零。规则确实不适用的地方写 `// @arch-guard:suspend <规则> 理由：…`；它管其后三十来行内的同一规则，所以紧贴着放。
+- arch-guard 的 code-style 规则按默认级别执行；检查和修复须保留值、短路求值与字段存在语义，不为统一拼写强制改写。按模块成批完成后统一验证。规则确实不适用的地方写 `// @arch-guard:suspend <规则> 理由：…`；它管其后三十来行内的同一规则，所以紧贴着放。
 - 格式化用 Prettier：提交前跑 `bun run format`，`check:format` 在 `check` 里守着（`.prettierignore` 排除测试夹具、docs 与 Markdown）。`git config blame.ignoreRevsFile .git-blame-ignore-revs` 让 blame 跳过整仓格式化那次提交。
 
 ## 验证改动

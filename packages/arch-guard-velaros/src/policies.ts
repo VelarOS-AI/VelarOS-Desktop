@@ -113,12 +113,6 @@ const VelarosCodeStyleFrontendRoots: readonly string[] = ['src/renderer/src/']
 /** 凡是 arch-guard 自身等工具包，统一豁免 VelarOS 项目风格规则。 */
 const VelarosCodeStylePortablePrefixes: readonly string[] = ['packages/arch-guard-velaros/']
 
-/** 单属性条件对象展开门的扫描面：全部产品源码根（runtime 根之外再加 IPC 契约包）。 */
-const VelarosSinglePropertyConditionalSpreadRoots: readonly string[] = [
-  ...VelarosCodeStyleRuntimeRoots,
-  'packages/ipc/src/',
-]
-
 /** 单条规则的文件级豁免与扫描面（键为本包的 check id）。 */
 const VelarosCodeStylePerCheckOptions: Readonly<Record<string, Readonly<Record<string, unknown>>>> =
   {
@@ -128,9 +122,6 @@ const VelarosCodeStylePerCheckOptions: Readonly<Record<string, Readonly<Record<s
     'code-style/require-chinese-comments': {
       // 已显式产出的英文 i18n 字典不参与团队语言约束（公开 API JSDoc 由规则自身分档豁免）。
       skipPatterns: ['/i18n/messages/en-US\\.ts$'],
-    },
-    'code-style/forbid-single-property-conditional-spread': {
-      runtimeRoots: VelarosSinglePropertyConditionalSpreadRoots,
     },
   }
 

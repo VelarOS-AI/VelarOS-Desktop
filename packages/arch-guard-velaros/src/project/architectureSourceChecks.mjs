@@ -33,10 +33,6 @@ const INLINE_IMPORT_TYPE_REFERENCE_PATTERNS = [
   /\btypeof\s+import\s*\(\s*['"][^'"]+['"]\s*\)/g,
   /\bimport\s*\(\s*['"][^'"]+['"]\s*\)\s*\.\s*(?!then\b|catch\b|finally\b)[A-Za-z_$][\w$]*/g,
 ]
-const JSX_TITLE_FALSY_UNDEFINED_FALLBACK_PATTERN =
-  /\b(?:title|detailTitle|countTitle)\s*=\s*\{[^{}\n]*\|\|\s*undefined\s*\}/g
-const REDUNDANT_STRING_OPTIONAL_FALLBACK_PATTERN =
-  /\blet\s+([A-Za-z_$][\w$]*)\s*:\s*string\s*\|\s*undefined\s*;?\s*if\s*\(\s*typeof\s+([A-Za-z_$][\w$.]*)\s*===\s*['"]string['"]\s*\)\s*\{\s*\1\s*=\s*\2\s*;?\s*\}\s*else\s+if\s*\(\s*\2\s*===\s*undefined\s*\)\s*\{\s*\1\s*=\s*[^{}]+?\s*;?\s*\}/g
 const GLOBAL_UNDEFINED_CHECK_PATTERN =
   /\btypeof\s+(?:globalThis\.)?(?:window|document|navigator|crypto|localStorage|sessionStorage|self|process|ResizeObserver|IntersectionObserver)\b[\w$.]*\s*(?:===|!==|==|!=)\s*['"]undefined['"]|['"]undefined['"]\s*(?:===|!==|==|!=)\s*typeof\s+(?:globalThis\.)?(?:window|document|navigator|crypto|localStorage|sessionStorage|self|process|ResizeObserver|IntersectionObserver)\b[\w$.]*|\bglobalThis\.[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*\s*(?:===|!==|==|!=)\s*undefined\b|\bundefined\s*(?:===|!==|==|!=)\s*globalThis\.[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*/
 const RENDERER_GLOBAL_THIS_BROWSER_GLOBAL_PATTERN =
@@ -266,28 +262,6 @@ function isTypedCreateRequireAssertion(source, match) {
   const prefix = source.slice(Math.max(0, match.index - 160), match.index)
   const requiredSpecifier = prefix.match(/\brequire\s*\(\s*['"]([^'"]+)['"]\s*\)\s+as\s*$/)?.[1]
   return requiredSpecifier === importedSpecifier
-}
-
-function checkJsxTitleFalsyUndefinedFallback(file, source, report) {
-  const sourceText = stripCodeComments(source)
-  const section = report.section('JSX title nullish handling')
-
-  for (const match of sourceText.matchAll(JSX_TITLE_FALSY_UNDEFINED_FALLBACK_PATTERN)) {
-    section.add(
-      `${file}:${lineNumberForIndex(sourceText, match.index)}: title-like JSX props must not use "|| undefined". Pass the unwrapped value directly, or assert the non-null contract with "as string".`
-    )
-  }
-}
-
-function checkRedundantStringOptionalFallback(file, source, report) {
-  const sourceText = stripCodeComments(source)
-  const section = report.section('Redundant optional string fallback')
-
-  for (const match of sourceText.matchAll(REDUNDANT_STRING_OPTIONAL_FALLBACK_PATTERN)) {
-    section.add(
-      `${file}:${lineNumberForIndex(sourceText, match.index)}: avoid let + typeof string/undefined fallback blocks. Prefer direct fallback such as "const ${match[1]} = ${match[2]} || fallback" or an explicit "as string" at the non-null boundary.`
-    )
-  }
 }
 
 function checkFilePersistenceGuardrails(file, source, report) {
@@ -529,8 +503,6 @@ function checkSourceBoundaries(context, report) {
     checkReExportShims(file, source, report)
     checkFilePersistenceGuardrails(file, source, report)
     checkInlineImportTypeReferences(file, source, report)
-    checkJsxTitleFalsyUndefinedFallback(file, source, report)
-    checkRedundantStringOptionalFallback(file, source, report)
   }
 
   for (const file of context.sourceFiles) {

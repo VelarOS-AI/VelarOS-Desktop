@@ -19,7 +19,7 @@ import {
  *
  * 覆盖两种跳板 inner 类型：
  *   - `x as unknown as X`（`unknown` 跳板）
- *   - `x as any as X`（`any` 跳板，取代仅捕 `as any as` 的旧 opt-in `forbidDoubleAsAny`）
+ *   - `x as any as X`（`any` 跳板）
  *
  * 检测走 AST（`ts.AsExpression` 内层还是 `AsExpression` 且其 type 为 `unknown`/`any`），
  * 因此字符串字面量与注释里的 "as unknown as" 不会误报。

@@ -2,17 +2,12 @@ import type { Check } from '../../core/defineCheck'
 
 import { forbidClassNameJoinArrays } from './forbidClassNameJoinArrays'
 import { forbidConsole } from './forbidConsole'
-import { forbidDoubleAsAny } from './forbidDoubleAsAny'
 import { forbidDoubleCastBridge } from './forbidDoubleCastBridge'
 import { forbidExplicitUndefinedUnion } from './forbidExplicitUndefinedUnion'
 import { forbidFieldRemap } from './forbidFieldRemap'
-import { forbidNullishChurn } from './forbidNullishChurn'
 import { forbidRawRuntimeTypeGuards } from './forbidRawRuntimeTypeGuards'
 import { forbidRawTimers } from './forbidRawTimers'
 import { forbidRedundantElse } from './forbidRedundantElse'
-import { forbidRedundantIsNullAfterObjectGuard } from './forbidRedundantIsNullAfterObjectGuard'
-import { forbidRedundantStrictLiteralComparison } from './forbidRedundantStrictLiteralComparison'
-import { forbidSinglePropertyConditionalSpread } from './forbidSinglePropertyConditionalSpread'
 import { forbidSwallowedErrors } from './forbidSwallowedErrors'
 import { forbidTrivialFunctionWrapper } from './forbidTrivialFunctionWrapper'
 import { forbidUndefinedCoalescing } from './forbidUndefinedCoalescing'
@@ -20,22 +15,13 @@ import { forbidUselessConditional } from './forbidUselessConditional'
 import { preferBooleanDataAttributes } from './preferBooleanDataAttributes'
 import { preferBooleanLiteralGuards } from './preferBooleanLiteralGuards'
 import { preferConditionalJsxAnd } from './preferConditionalJsxAnd'
-import { preferDoubleBangOverNullishFalse } from './preferDoubleBangOverNullishFalse'
 import { preferEarlyReturn } from './preferEarlyReturn'
-import { preferEmptinessHelpers } from './preferEmptinessHelpers'
-import { preferIsFiniteNumberGuard } from './preferIsFiniteNumberGuard'
-import { preferIsNonBlankStringGuard } from './preferIsNonBlankStringGuard'
 import { preferIsPlainObjectOverGuardedRecordCast } from './preferIsPlainObjectOverGuardedRecordCast'
-import { preferIsPlainObjectOverObjectArrayGuard } from './preferIsPlainObjectOverObjectArrayGuard'
 import { preferIsPresentLooseNullish } from './preferIsPresentLooseNullish'
 import { preferJsonStringifyPretty } from './preferJsonStringifyPretty'
 import { preferLooseOptional } from './preferLooseOptional'
 import { preferMeaningfulUseMemo } from './preferMeaningfulUseMemo'
-import { preferNumberOrNullTernary } from './preferNumberOrNullTernary'
-import { preferOptionalWhenOverConditionalUndefined } from './preferOptionalWhenOverConditionalUndefined'
-import { preferSemanticGuardHelpers } from './preferSemanticGuardHelpers'
 import { preferTableBranching } from './preferTableBranching'
-import { preferTrimmedStringOrEmptyTernary } from './preferTrimmedStringOrEmptyTernary'
 import { requireChineseComments } from './requireChineseComments'
 import { requireErrorLogging } from './requireErrorLogging'
 
@@ -52,36 +38,23 @@ import { requireErrorLogging } from './requireErrorLogging'
 const codeStyleChecks: readonly Check[] = [
   forbidConsole,
   forbidRawTimers,
-  forbidNullishChurn,
   forbidDoubleCastBridge,
   forbidUndefinedCoalescing,
   forbidExplicitUndefinedUnion,
   forbidSwallowedErrors,
-  preferOptionalWhenOverConditionalUndefined,
-  preferDoubleBangOverNullishFalse,
   forbidRawRuntimeTypeGuards,
   preferIsPresentLooseNullish,
-  forbidRedundantIsNullAfterObjectGuard,
   preferJsonStringifyPretty,
   preferIsPlainObjectOverGuardedRecordCast,
-  preferIsPlainObjectOverObjectArrayGuard,
-  preferIsFiniteNumberGuard,
-  preferIsNonBlankStringGuard,
-  preferTrimmedStringOrEmptyTernary,
-  preferNumberOrNullTernary,
-  forbidRedundantStrictLiteralComparison,
   preferLooseOptional,
   forbidClassNameJoinArrays,
   preferTableBranching,
-  preferEmptinessHelpers,
-  preferSemanticGuardHelpers,
   preferBooleanLiteralGuards,
   preferBooleanDataAttributes,
   preferConditionalJsxAnd,
   requireErrorLogging,
   forbidFieldRemap,
   forbidTrivialFunctionWrapper,
-  forbidSinglePropertyConditionalSpread,
   preferMeaningfulUseMemo,
   requireChineseComments,
   forbidRedundantElse,
@@ -104,9 +77,9 @@ interface CodeStyleScopeOptions {
 }
 
 /**
- * autofix 引入的原语（`isString` / `isEmpty` / `optionalWhen` …）从哪里 import。
+ * autofix 引入的原语（`isString` / `isPresent` …）从哪里 import。
  *
- * **不声明就不 autofix**：这一族有 15 条规则会吐出具名原语，补不上 import 的话改完的文件会
+ * **不声明就不 autofix**：需要具名原语的规则，补不上 import 的话改完的文件会
  * 同时爆 `TS2304`（找不到名字）与 `TS2322`（未解析的标识符不携带类型谓词，原本靠裸 `typeof`
  * 完成的窄化整体塌掉），报错数比缺失的 import 还多。所以没有来源时这些修复会被**拒绝并报出**，
  * 而不是默默写出不编译的代码。宿主真把原语注入成全局时用 `assumeGlobals: true` 明说。
@@ -132,7 +105,7 @@ interface CreateCodeStyleDefaultsInput {
 /**
  * 生成 plugin `defaults`：把公共扫描面扇出到全部 `code-style/*` 规则。
  *
- * 消费方只需声明一次目录坐标，无须给 37 条规则逐条重复；单条规则的专属选项走 `perCheck`。
+ * 消费方只需声明一次目录坐标，无须给每条规则逐条重复；单条规则的专属选项走 `perCheck`。
  */
 function createCodeStyleDefaults(
   input: CreateCodeStyleDefaultsInput = {}
@@ -175,17 +148,12 @@ export {
   createCodeStyleDefaults,
   forbidClassNameJoinArrays,
   forbidConsole,
-  forbidDoubleAsAny,
   forbidDoubleCastBridge,
   forbidExplicitUndefinedUnion,
   forbidFieldRemap,
-  forbidNullishChurn,
   forbidRawRuntimeTypeGuards,
   forbidRawTimers,
   forbidRedundantElse,
-  forbidRedundantIsNullAfterObjectGuard,
-  forbidRedundantStrictLiteralComparison,
-  forbidSinglePropertyConditionalSpread,
   forbidSwallowedErrors,
   forbidTrivialFunctionWrapper,
   forbidUndefinedCoalescing,
@@ -193,22 +161,13 @@ export {
   preferBooleanDataAttributes,
   preferBooleanLiteralGuards,
   preferConditionalJsxAnd,
-  preferDoubleBangOverNullishFalse,
   preferEarlyReturn,
-  preferEmptinessHelpers,
-  preferIsFiniteNumberGuard,
-  preferIsNonBlankStringGuard,
   preferIsPlainObjectOverGuardedRecordCast,
-  preferIsPlainObjectOverObjectArrayGuard,
   preferIsPresentLooseNullish,
   preferJsonStringifyPretty,
   preferLooseOptional,
   preferMeaningfulUseMemo,
-  preferNumberOrNullTernary,
-  preferOptionalWhenOverConditionalUndefined,
-  preferSemanticGuardHelpers,
   preferTableBranching,
-  preferTrimmedStringOrEmptyTernary,
   requireChineseComments,
   requireErrorLogging,
 }
@@ -234,9 +193,7 @@ export {
   collectCodeStyleFiles,
   columnOf,
   DefaultSkipPatterns,
-  enclosingConditionalIfDirectCondition,
   getCachedSourceFile,
-  isFrontendFile,
   lineOf,
   readCodeStyleScope,
   snippetOf,

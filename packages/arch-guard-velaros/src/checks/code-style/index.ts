@@ -1,9 +1,9 @@
 import { codeStyleChecks } from '../../engine/checks/code-style/index'
 import type { Check } from '../../engine/index'
 
-import { canonicalCoercion } from './canonicalCoercion'
 import { canonicalUnknownJsonRecord } from './canonicalUnknownJsonRecord'
 import { forbidIsZhLocaleCopyTernary } from './forbidIsZhLocaleCopyTernary'
+import { forbidPrimitiveWrappers } from './forbidPrimitiveWrappers'
 import { preferAppErrorMessage } from './preferAppErrorMessage'
 
 /**
@@ -12,7 +12,7 @@ import { preferAppErrorMessage } from './preferAppErrorMessage'
  * 扫描面坐标由 plugin defaults 注入（见 `src/index.ts` 的 `createCodeStyleDefaults`）。
  */
 const velarosProjectCodeStyleChecks: readonly Check[] = [
-  canonicalCoercion,
+  forbidPrimitiveWrappers,
   canonicalUnknownJsonRecord,
   forbidIsZhLocaleCopyTernary,
   preferAppErrorMessage,
@@ -25,9 +25,9 @@ const velarosCodeStyleChecks: readonly Check[] = [
 ]
 
 export {
-  canonicalCoercion,
   canonicalUnknownJsonRecord,
   forbidIsZhLocaleCopyTernary,
+  forbidPrimitiveWrappers,
   preferAppErrorMessage,
   velarosCodeStyleChecks,
   velarosProjectCodeStyleChecks,

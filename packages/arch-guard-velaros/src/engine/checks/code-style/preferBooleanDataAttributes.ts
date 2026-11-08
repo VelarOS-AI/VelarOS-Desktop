@@ -83,8 +83,6 @@ function readBooleanDataAttributeReplacement(
   const expression = attribute.initializer.expression
   if (!expression) return undefined
   const rootExpression = unwrapParensExpression(expression)
-  if (ts.isCallExpression(rootExpression))
-    return readOptionalWhenDataAttributeReplacement(attributeName, rootExpression, sourceFile)
   if (!ts.isConditionalExpression(rootExpression)) return undefined
 
   const conditional = rootExpression
@@ -105,56 +103,11 @@ function readBooleanDataAttributeReplacement(
   return undefined
 }
 
-function readOptionalWhenDataAttributeReplacement(
-  attributeName: string,
-  call: ts.CallExpression,
-  sourceFile: ts.SourceFile
-): BooleanDataAttributeReplacement | undefined {
-  const callee = unwrapParensExpression(call.expression)
-  if (!ts.isIdentifier(callee)) return undefined
-  if (callee.text === 'optionalWhen') {
-    if (call.arguments.length !== 2) return undefined
-    const condition = call.arguments[0]
-    const value = call.arguments[1]
-    if (!condition || !value) return undefined
-    if (readBooleanAttributeLiteral(unwrapParensExpression(value)) !== 'true') return undefined
-    return {
-      attributeName,
-      node: call,
-      replacement: formatBooleanCondition(condition, sourceFile),
-    }
-  }
-  if (callee.text === 'optionalWhenLazy') {
-    if (call.arguments.length !== 2) return undefined
-    const condition = call.arguments[0]
-    const value = call.arguments[1]
-    if (!condition || !value) return undefined
-    const lazyValue = readLazyBooleanAttributeLiteral(value)
-    if (lazyValue !== 'true') return undefined
-    return {
-      attributeName,
-      node: call,
-      replacement: formatBooleanCondition(condition, sourceFile),
-    }
-  }
-  return undefined
-}
-
-function readLazyBooleanAttributeLiteral(node: ts.Expression): 'true' | 'false' | undefined {
-  const value = unwrapParensExpression(node)
-  if (!ts.isArrowFunction(value) && !ts.isFunctionExpression(value)) return undefined
-  const body = value.body
-  if (!ts.isExpression(body)) return undefined
-  return readBooleanAttributeLiteral(unwrapParensExpression(body))
-}
-
 function readBooleanAttributeLiteral(node: ts.Expression): 'true' | 'false' | undefined {
   if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
     if (node.text === 'true' || node.text === 'false') return node.text
     return undefined
   }
-  if (node.kind === ts.SyntaxKind.TrueKeyword) return 'true'
-  if (node.kind === ts.SyntaxKind.FalseKeyword) return 'false'
   return undefined
 }
 
