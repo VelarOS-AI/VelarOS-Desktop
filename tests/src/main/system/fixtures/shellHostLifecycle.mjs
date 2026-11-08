@@ -1,14 +1,26 @@
-// 用途：隔离 Platform 宿主，贯通真实 ShellHostRegistry 与 Skill 环境租约的终态观察和释放等待。
+// 用途：隔离进程宿主，贯通真实任务、Skill 租约与会话存储的退出和删除屏障。
 import assert from 'node:assert/strict'
-import { resolve } from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 
 import { mock } from 'bun:test'
 
 let currentHost
-mock.module('@velaros-ai/velaros/execution/local', () => ({ createLocalShellHost: () => currentHost }))
+const executionLocal = await import('@velaros-ai/velaros/execution/local')
+mock.module('@velaros-ai/velaros/execution/local', () => ({ ...executionLocal, createLocalShellHost: () => currentHost }))
 const repository = resolve(import.meta.dirname, '../../../../..')
 const { ShellHostRegistry } = await import(resolve(repository, 'src/main/application/services/ShellHostRegistry.ts'))
 const { SkillEnvironmentOwner } = await import(resolve(repository, 'src/main/application/runtime/SkillEnvironmentOwner.ts'))
+const { createConversationRuntime } = await import(resolve(repository, 'src/main/application/runtime/ConversationRuntime.ts'))
+const { HistoryService } = await import(resolve(repository, 'src/main/application/services/HistoryService.ts'))
+const { ChatStateStore } = await import(resolve(repository, 'src/main/application/state/ChatStateStore.ts'))
+const { ChatPayloadStore } = await import(resolve(repository, 'src/main/application/state/ChatPayloadStore.ts'))
+const { ChatFolderRegistryStore } = await import(resolve(repository, 'src/main/application/state/ChatFolderRegistryStore.ts'))
+const { ConversationSessionStore } = await import(resolve(repository, 'src/main/application/state/ConversationSessionStore.ts'))
+const { StreamRecoveryStore } = await import(resolve(repository, 'src/main/application/state/StreamRecoveryStore.ts'))
+const { branchTimelineKey, ChatSessionStorageVersion, DEFAULT_ACTIVE_BRANCH_ID } = await import(resolve(repository, 'packages/ipc/src/index.ts'))
 const { AppError } = await import('@velaros-ai/velaros/core/error')
 
 function fixture() {
@@ -17,7 +29,7 @@ function fixture() {
   const watches = new Map()
   const events = []
   const calls = { lists: 0, interrupts: 0, terminations: 0, disposals: 0 }
-  const state = { fast: false, refuse: false, cleanupIncomplete: false }
+  const state = { fast: false, refuse: false, pendingClose: false, cleanupIncomplete: false }
   let sequence = 0
   const publish = (record) => {
     records.set(record.id, record)
@@ -80,8 +92,9 @@ function fixture() {
     },
     terminateBackgroundTask: async ({ taskId }) => {
       calls.terminations++
-      settle(taskId, state.cleanupIncomplete)
-      return report(taskId, !state.cleanupIncomplete)
+      if (state.pendingClose) publish({ ...records.get(taskId), status: 'unknown' })
+      else settle(taskId, state.cleanupIncomplete)
+      return report(taskId, records.get(taskId).status === 'exited')
     },
     dispose: async () => {
       calls.disposals++
@@ -249,6 +262,101 @@ function fixture() {
     assert.equal(reentrant, closing)
     assert.equal(f.calls.disposals, 1)
   } finally { await f.shells.dispose() }
+}
+
+for (const pending of ['pendingClose', 'cleanupIncomplete']) {
+  const f = fixture()
+  const directory = await mkdtemp(join(tmpdir(), 'velaros-session-delete-'))
+  const platformRoot = join(directory, 'platform')
+  const platformDirectory = new ConversationSessionStore(platformRoot).path('session')
+  const memberPath = (sessionId) => join(directory, 'sessions', sessionId)
+  const archivePath = (sessionId) => join(memberPath(sessionId), 'archive')
+  const state = new ChatStateStore({
+    paths: {
+      getChatSessionsPath: () => join(directory, 'sessions'),
+      getMemberSessionPath: memberPath,
+      getSessionArchivePath: archivePath,
+    },
+    isTurnInput: (message) => message.role === 'user',
+  })
+  const recovery = new StreamRecoveryStore({
+    pathOf: (sessionId) => join(archivePath(sessionId), 'recovery.jsonl'),
+    sessionsRoot: () => join(directory, 'sessions'),
+    reportError: (error) => { throw error },
+  })
+  const runtime = createConversationRuntime({
+    dataDir: platformRoot,
+    nodeExecutable: process.execPath,
+    shells: f.shells,
+    configure: async () => assert.fail('deletion must not start a model run'),
+    stream: () => assert.fail('deletion must not open a renderer stream'),
+  })
+  const deleted = []
+  const history = new HistoryService({
+    state,
+    payloads: new ChatPayloadStore({ resolveArchivePath: archivePath }),
+    folders: new ChatFolderRegistryStore(() => join(directory, 'folders.json')),
+    recovery,
+    stopSession: (sessionId) => runtime.deleteSession(sessionId),
+    observers: [{ name: 'deletion-receipt', deleted: (sessionId) => { deleted.push(sessionId) } }],
+  })
+  try {
+    // SQLite 适配器走实际 Node 宿主；Bun 进程只控制产品端口与任务退出时点。
+    execFileSync('node', ['--input-type=module', '-e', `
+      import { createRuntime } from '@velaros-ai/velaros';
+      const platform = await createRuntime({
+        dataDir: process.argv[1], packageEnvironment: false,
+        agents: false, search: false, memory: false,
+      });
+      try {
+        const session = await platform.openSession('session');
+        await session.context.append({ kind: 'user', body: 'keep the actual Platform context' });
+      } finally { await platform.close(); }
+    `, platformDirectory], { cwd: repository, encoding: 'utf8', timeout: 15_000 })
+    const platformFile = join(platformDirectory, 'context.sqlite')
+    const platformBytes = await readFile(platformFile)
+    const message = { id: 'input', role: 'user', conversationKind: 'turn-input', timestamp: 1, blocks: [{ type: 'text', text: 'keep the chat history' }] }
+    const snapshot = {
+      version: ChatSessionStorageVersion,
+      session: { title: 'Retain until cleanup completes', activeBranchId: DEFAULT_ACTIVE_BRANCH_ID },
+      timelines: [{ key: branchTimelineKey(DEFAULT_ACTIVE_BRANCH_ID), messages: [message] }],
+      workerThreads: [],
+    }
+    await history.saveSession({ sessionId: 'session', snapshot })
+    const manifestFile = join(archivePath('session'), 'manifest.json')
+    const manifestBytes = await readFile(manifestFile)
+    const { task } = await f.start()
+    f.state[pending] = true
+    // 第二次删除要重新处理 unknown，不能因 onlyRunning 过滤或旧失败回执而跳过。
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      await assert.rejects(history.deleteSession('session'), { code: 'PLATFORM' })
+      assert.equal(f.calls.terminations, attempt)
+      assert.equal(f.records.get(task.id).status, 'unknown')
+      assert.equal(f.watches.size, 1)
+      assert.deepEqual(await readFile(platformFile), platformBytes)
+      assert.deepEqual(await readFile(manifestFile), manifestBytes)
+      assert.deepEqual(await state.loadSessionMessages('session'), [message])
+      assert.deepEqual(deleted, [])
+      assert.deepEqual(f.events.map((event) => event.changeKind), ['recorded'])
+    }
+    assert.throws(() => history.saveSession({ sessionId: 'session', snapshot }), /Chat history is closed/)
+    f.state[pending] = false
+    await history.deleteSession('session')
+    assert.equal(f.calls.terminations, 3)
+    assert.equal(f.records.get(task.id).status, 'exited')
+    assert.equal(f.watches.size, 0)
+    assert.deepEqual(deleted, ['session'])
+    assert.deepEqual(f.events.map((event) => event.changeKind), ['recorded', 'exited'])
+    await assert.rejects(stat(platformDirectory), { code: 'ENOENT' })
+    await assert.rejects(stat(memberPath('session')), { code: 'ENOENT' })
+  } finally {
+    f.state[pending] = false
+    await history.close()
+    await runtime.close()
+    await f.shells.dispose()
+    await recovery.close()
+    await rm(directory, { recursive: true, force: true })
+  }
 }
 
 process.stdout.write('Shell host lifecycle verified\n')

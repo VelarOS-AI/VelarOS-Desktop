@@ -190,10 +190,6 @@ const services = new MainServices(
       },
     },
     shellHosts: {
-      terminateAll: () => {
-        calls.push('shell-hosts-interrupt')
-        return Promise.resolve()
-      },
       dispose: () => {
         calls.push('shell-hosts')
         return Promise.resolve()

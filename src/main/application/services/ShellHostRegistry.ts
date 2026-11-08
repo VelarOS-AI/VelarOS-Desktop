@@ -85,8 +85,6 @@ export interface ShellHostRegistryApi {
     sessionId: string,
     force: boolean
   ): Promise<SystemSessionBackgroundTasksTerminateResult>
-  /** 强杀全部后台任务（退出登录时）；宿主留着，之后照常能用。 */
-  terminateAll(): Promise<void>
   /**
    * 命令台：在会话的执行根里把用户敲的命令起成带控制台的后台任务。
    * 命令台是用户自己的终端，不受 Agent 的沙箱设置约束，也不问危险命令。
@@ -185,11 +183,26 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
     sessionId: string,
     force: boolean
   ): Promise<SystemSessionBackgroundTasksTerminateResult> {
-    const tasks = await this.listBackgroundTasks({ sessionId, onlyRunning: true })
+    // unknown 仍由宿主持有；只有已完整退出的历史任务可以略过。
+    const tasks = (await this.listBackgroundTasks({ sessionId })).filter(
+      (task) => task.status !== 'exited' || task.cleanupIncomplete
+    )
     const outcomes = await Promise.allSettled(
       tasks.map((task) => this.terminateBackgroundTask({ taskId: task.id, sessionId, force }))
     )
     const failures = rejectedReasons(outcomes)
+    const results = outcomes.flatMap((outcome) =>
+      outcome.status === 'fulfilled' ? [outcome.value] : []
+    )
+    // Platform 的 exited 确认真实 close 与完整清理，不能仅凭发出信号允许删除。
+    for (const result of results)
+      if (result.statusAfter !== 'exited')
+        failures.push(
+          new AppError(
+            'PLATFORM',
+            `Background task ${result.taskId} has not confirmed process and pipe closure`
+          )
+        )
     if (failures.length)
       throw userFacingError(
         'PLATFORM',
@@ -197,33 +210,12 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
         { key: 'errors.backgroundTasks.someNotStopped', params: { count: failures.length } },
         { cause: new AggregateError(failures, 'Background tasks did not stop') }
       )
-    const results = outcomes.flatMap((outcome) =>
-      outcome.status === 'fulfilled' ? [outcome.value] : []
-    )
     return {
       sessionId,
       requestedCount: tasks.length,
       terminatedCount: results.filter((result) => result.terminated).length,
       results,
     }
-  }
-
-  public async terminateAll(): Promise<void> {
-    // 每个宿主的真实终态经调用时安装的 hook 交付；失败保留未确认任务，不从缺席推断退出。
-    const outcomes = await Promise.allSettled(
-      [...this.hosts.values()].map((host) => host.dispose())
-    )
-    await this.settleNotifications()
-    const failures = rejectedReasons(outcomes)
-    if (failures.length)
-      throw userFacingError(
-        'PLATFORM',
-        '部分后台任务的退出与管道收尾尚未确认。',
-        {
-          key: 'errors.backgroundTasks.terminationUnconfirmed',
-        },
-        { cause: new AggregateError(failures, 'Background task cleanup is incomplete') }
-      )
   }
 
   public async startConsoleCommand({
@@ -299,7 +291,7 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
     if (this.closing) return this.closing
     const receipt = Promise.withResolvers<void>()
     this.closing = receipt.promise
-    void this.terminateAll().then(
+    void this.disposeHosts().then(
       () => {
         this.listeners.clear()
         this.consoleListeners.clear()
@@ -312,6 +304,22 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
       }
     )
     return receipt.promise
+  }
+
+  private async disposeHosts(): Promise<void> {
+    // 每个宿主的真实终态经调用时安装的 hook 交付；失败保留未确认任务，不从缺席推断退出。
+    const outcomes = await Promise.allSettled(
+      [...this.hosts.values()].map((host) => host.dispose())
+    )
+    await this.settleNotifications()
+    const failures = rejectedReasons(outcomes)
+    if (failures.length)
+      throw userFacingError(
+        'PLATFORM',
+        '部分后台任务的退出与管道收尾尚未确认。',
+        { key: 'errors.backgroundTasks.terminationUnconfirmed' },
+        { cause: new AggregateError(failures, 'Background task cleanup is incomplete') }
+      )
   }
 
   private assertOpen(): void {

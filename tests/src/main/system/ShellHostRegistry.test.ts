@@ -181,28 +181,6 @@ void describe('shared shell hosts', () => {
     })
   })
 
-  void test('stopping everything keeps the hosts usable', async () => {
-    await withRegistry(async (shells, events) => {
-      await startInBackground(shells, 'session-a')
-      await startInBackground(shells, 'session-b')
-
-      await shells.terminateAll()
-
-      assert.deepEqual(await shells.listBackgroundTasks({ onlyRunning: true }), [])
-      assert.deepEqual(
-        events
-          .filter((event) => event.changeKind === 'exited')
-          .map((event) => event.sessionId)
-          .sort(),
-        ['session-a', 'session-b']
-      )
-      const result = await shells.host(root).runCommand('printf ok', {
-        cwd: root,
-      })
-      assert.equal(result.stdout, 'ok')
-    })
-  })
-
   void test('a console command takes typed input and reports how it ended', async () => {
     await withRegistry(async (shells) => {
       const { task } = await shells.startConsoleCommand({
@@ -259,14 +237,18 @@ void describe('shared shell hosts', () => {
     })
   })
 
-  void test('task ownership follows real terminal receipts and waits for asynchronous cleanup', () => {
-    const output = execFileSync(
-      process.execPath,
-      [join(import.meta.dirname, 'fixtures/shellHostLifecycle.mjs')],
-      { encoding: 'utf8', timeout: 10_000 }
-    )
-    assert.match(output, /Shell host lifecycle verified/u)
-  })
+  void test(
+    'task ownership follows real terminal receipts and waits for asynchronous cleanup',
+    { timeout: 15_000 },
+    () => {
+      const output = execFileSync(
+        process.execPath,
+        [join(import.meta.dirname, 'fixtures/shellHostLifecycle.mjs')],
+        { encoding: 'utf8', timeout: 10_000 }
+      )
+      assert.match(output, /Shell host lifecycle verified/u)
+    }
+  )
 
   void test('another session cannot read, type into or interrupt a console', async () => {
     await withRegistry(async (shells) => {
@@ -292,6 +274,7 @@ void describe('shared shell hosts', () => {
     const shells = createShellHostRegistry()
     const host = shells.host(root)
     await startInBackground(shells, 'session-a')
+    await startInBackground(shells, 'session-b')
 
     await shells.dispose()
 

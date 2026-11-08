@@ -446,15 +446,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       await this.options.deleteMemorySession?.(sessionId)
       await this.cancel(sessionId)
       await this.stopPostprocessing(sessionId)
-      // 会话删掉后，它起的后台进程就没人看得到、停得了：一并强杀；没停下的记日志，不拦删除。
-      await this.options.shells
-        .terminateSessionBackgroundTasks(sessionId, true)
-        .catch((error: unknown) =>
-          Log.tag('ConversationRuntime').warn('删除会话时没能停下全部后台任务', {
-            sessionId,
-            error: AppError.getMessage(error),
-          })
-        )
+      // 后台进程与管道未确认收尾时保留会话目录，允许所有者复核并重试删除。
+      await this.options.shells.terminateSessionBackgroundTasks(sessionId, true)
       await Promise.allSettled([this.controlOperations.get(sessionId)])
       await this.storage.delete(sessionId)
     } finally {
