@@ -12,25 +12,28 @@ import {
 
 import { isBlank, isEmpty, isPresent, Log } from '@velaros-ai/velaros/core'
 import { writeJsonFileAtomicallySync } from '@velaros-ai/velaros/core/utils/FilePersistence'
-import { readStringScalar } from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
 
 import {
   buildSessionManifest,
-  createWorkerThreadSummaries,
   historySnapshotError,
   historyWriteError,
   manifestContentFingerprint,
   mergeLoadedMessages,
   parseSessionManifest,
   parseSessionSaveInput,
-  preserveWorkerThreadMessages,
   resolveTimelineRef,
   shouldIgnoreDestructiveEmptySave,
 } from '../../domain/rules/HistoryTimeline'
+import {
+  createWorkerThreadSummaries,
+  preserveWorkerThreadMessages,
+} from '../../domain/rules/HistoryWorkerThreads'
 import type {
   HistorySearchSource,
+  ParsedSessionSaveInput,
   SessionManifest,
   SessionSavePlan,
+  StoredWorkerThread,
   TimelineSaveInput,
 } from '../../domain/types/HistoryTypes'
 import { type StorageCommitReceipt } from '../../domain/types/StorageTypes'
@@ -128,10 +131,10 @@ export class ChatStateStore implements ChatStateStoreApi {
     sessionId: string,
     input: ChatSessionStateSaveSnapshot
   ): Promise<StorageCommitReceipt> {
-    const snapshot = structuredClone(input)
+    const parsed = parseSessionSaveInput(sessionId, structuredClone(input))
     try {
       const committed = await this.sessionWrites.run(sessionId.trim(), (batch) =>
-        this.saveSessionNow(sessionId, snapshot, batch)
+        this.saveSessionNow(sessionId, parsed, batch)
       )
       return committed
         ? { status: 'committed' }
@@ -143,11 +146,9 @@ export class ChatStateStore implements ChatStateStoreApi {
 
   private async saveSessionNow(
     sessionId: string,
-    input: ChatSessionStateSaveSnapshot,
+    parsed: ParsedSessionSaveInput,
     batch: SnapshotWriteBatchApi
   ): Promise<boolean> {
-    const parsed = parseSessionSaveInput(sessionId, input)
-
     const dir = this.options.paths.getSessionArchivePath(sessionId)
     const manifestPath = getManifestPathInDir(dir)
     const manifest = await this.loadManifestFromPath(manifestPath, true)
@@ -158,7 +159,10 @@ export class ChatStateStore implements ChatStateStoreApi {
       })
       return false
     }
-    const existingWorkerThreads = await this.workerThreads.loadWorkerThreadDetailsFromDir(dir)
+    const existingWorkerThreads = await this.workerThreads.loadWorkerThreadDetailsFromDir(
+      dir,
+      sessionId
+    )
     const next = await this.buildNextSavePlan({
       existing: manifest,
       session: parsed.session,
@@ -168,8 +172,9 @@ export class ChatStateStore implements ChatStateStoreApi {
 
     const workerThreadsPath = getWorkerThreadsPathInDir(dir)
     const workerThreadSummariesChanged =
-      hashJson(await this.workerThreads.loadWorkerThreadSummariesFromPath(workerThreadsPath)) !==
-      hashJson(next.workerThreadSummaries)
+      hashJson(
+        await this.workerThreads.loadWorkerThreadSummariesFromPath(workerThreadsPath, sessionId)
+      ) !== hashJson(next.workerThreadSummaries)
     const workerThreadDetailsChanged =
       hashJson(existingWorkerThreads) !== hashJson(next.workerThreads)
     const manifestChanged =
@@ -207,9 +212,11 @@ export class ChatStateStore implements ChatStateStoreApi {
     sessionId: string,
     input: ChatSessionStateSaveSnapshot
   ): StorageCommitReceipt {
+    // 纯校验失败没有进入写入阶段，不能撤销此前已经准入的合法异步快照。
+    const parsed = parseSessionSaveInput(sessionId, input)
     try {
       const committed = this.sessionWrites.runSync(sessionId.trim(), () =>
-        this.saveSessionSyncNow(sessionId, input)
+        this.saveSessionSyncNow(sessionId, parsed)
       )
       return committed
         ? { status: 'committed' }
@@ -219,9 +226,7 @@ export class ChatStateStore implements ChatStateStoreApi {
     }
   }
 
-  private saveSessionSyncNow(sessionId: string, input: ChatSessionStateSaveSnapshot): boolean {
-    const parsed = parseSessionSaveInput(sessionId, input)
-
+  private saveSessionSyncNow(sessionId: string, parsed: ParsedSessionSaveInput): boolean {
     const dir = this.options.paths.getSessionArchivePath(sessionId)
     const manifestPath = getManifestPathInDir(dir)
     const manifest = this.loadManifestFromPathSync(manifestPath, true)
@@ -232,7 +237,10 @@ export class ChatStateStore implements ChatStateStoreApi {
       })
       return false
     }
-    const existingWorkerThreads = this.workerThreads.loadWorkerThreadDetailsFromDirSync(dir)
+    const existingWorkerThreads = this.workerThreads.loadWorkerThreadDetailsFromDirSync(
+      dir,
+      sessionId
+    )
     const next = this.buildNextSavePlanSync({
       existing: manifest,
       session: parsed.session,
@@ -242,8 +250,9 @@ export class ChatStateStore implements ChatStateStoreApi {
 
     const workerThreadsPath = getWorkerThreadsPathInDir(dir)
     const workerThreadSummariesChanged =
-      hashJson(this.workerThreads.loadWorkerThreadSummariesFromPathSync(workerThreadsPath)) !==
-      hashJson(next.workerThreadSummaries)
+      hashJson(
+        this.workerThreads.loadWorkerThreadSummariesFromPathSync(workerThreadsPath, sessionId)
+      ) !== hashJson(next.workerThreadSummaries)
     const workerThreadDetailsChanged =
       hashJson(existingWorkerThreads) !== hashJson(next.workerThreads)
     const manifestChanged =
@@ -409,17 +418,16 @@ export class ChatStateStore implements ChatStateStoreApi {
     if (isBlank(normalizedThreadId)) return null
 
     const dir = this.options.paths.getSessionArchivePath(sessionId)
-    const detail = await this.workerThreads.loadWorkerThreadDetailFromPath(
-      getWorkerThreadDetailPath(dir, normalizedThreadId)
+    const summaries = await this.workerThreads.loadWorkerThreadSummariesFromPath(
+      getWorkerThreadsPathInDir(dir),
+      sessionId
     )
-    if (detail) return detail
-
-    const summary = (
-      await this.workerThreads.loadWorkerThreadSummariesFromPath(getWorkerThreadsPathInDir(dir))
-    ).find((thread) => readStringScalar(thread.threadId) === normalizedThreadId)
-    if (summary) return summary
-
-    return null
+    if (!summaries.some((thread) => thread.threadId === normalizedThreadId)) return null
+    return this.workerThreads.loadWorkerThreadDetailFromPath(
+      getWorkerThreadDetailPath(dir, normalizedThreadId),
+      sessionId,
+      normalizedThreadId
+    )
   }
 
   /** 加载活跃 timeline 的全部消息（索引构建、payload retrieve 用）。 */
@@ -439,7 +447,7 @@ export class ChatStateStore implements ChatStateStoreApi {
     existing: Nullable<SessionManifest>
     session: Record<string, unknown>
     timelineInputs: TimelineSaveInput[]
-    workerThreads: Array<Record<string, unknown>>
+    workerThreads: StoredWorkerThread[]
   }): Promise<SessionSavePlan> {
     const existingTimelines = args.existing
       ? await this.loadTimelineMessagesForPartialInputs(args.existing, args.timelineInputs)
@@ -458,7 +466,7 @@ export class ChatStateStore implements ChatStateStoreApi {
     existing: Nullable<SessionManifest>
     session: Record<string, unknown>
     timelineInputs: TimelineSaveInput[]
-    workerThreads: Array<Record<string, unknown>>
+    workerThreads: StoredWorkerThread[]
   }): SessionSavePlan {
     const existingTimelines = args.existing
       ? this.loadTimelineMessagesForPartialInputsSync(args.existing, args.timelineInputs)
@@ -556,7 +564,8 @@ export class ChatStateStore implements ChatStateStoreApi {
       resolveTimelineRef(manifest)
     )
     const workerThreads = await this.workerThreads.loadWorkerThreadSummariesFromPath(
-      getWorkerThreadsPathInDir(sessionDir)
+      getWorkerThreadsPathInDir(sessionDir),
+      manifest.sessionId
     )
     return {
       ...manifest.session,

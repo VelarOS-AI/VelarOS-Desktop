@@ -6,7 +6,18 @@ import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
 import {
   restoreSessionFromDisk,
   serializeSessionForDisk,
+  serializeSessionForDiskSnapshot,
 } from '@/hooks/chat/state/session/chatSessionPersistence'
+
+void test('a fully loaded new session declares a full snapshot before and after adding messages', () => {
+  const session = createSession()
+  assert.equal(session.messagePaging, null)
+  assert.equal(serializeSessionForDiskSnapshot(session).timelines[0]!.messagePaging, null)
+  session.messages = [{ id: 'message', role: 'assistant', timestamp: 1, blocks: [] }]
+  const timeline = serializeSessionForDiskSnapshot(session).timelines[0]!
+  assert.equal(timeline.messagePaging, null)
+  assert.equal(timeline.messages.length, 1)
+})
 
 void test('current workspace identities survive a session disk round trip', () => {
   for (const space of ['system', 'project', 'browser']) {

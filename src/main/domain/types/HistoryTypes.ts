@@ -61,25 +61,31 @@ export interface StoredMessageChunk {
   messages: ChatPersistedMessageEnvelope[]
 }
 
+/** 子线程稳定外框；产品扩展字段和执行消息保持不透明。 */
+export interface StoredWorkerThread extends Record<string, unknown> {
+  threadId: string
+  messages: unknown[]
+}
+
 export interface StoredWorkerThreadsFile {
   version: 1
   sessionId: string
-  workerThreads: unknown[]
+  workerThreads: StoredWorkerThread[]
 }
 
 export interface StoredWorkerThreadDetailFile {
   version: 1
   sessionId: string
   threadId: string
-  workerThread: Record<string, unknown>
+  workerThread: StoredWorkerThread
 }
 
 /** save 路径上的中间计划：manifest + 各 timeline 完整 messages。 */
 export interface SessionSavePlan {
   manifest: SessionManifest
   timelines: Map<string, ChatPersistedMessageEnvelope[]>
-  workerThreads: Array<Record<string, unknown>>
-  workerThreadSummaries: Array<Record<string, unknown>>
+  workerThreads: StoredWorkerThread[]
+  workerThreadSummaries: StoredWorkerThread[]
 }
 
 /** renderer 传入的单条 timeline 窗口（支持 partial + messagePaging 合并）。 */
@@ -100,7 +106,7 @@ export interface TimelineWindow {
 export interface ParsedSessionSaveInput {
   session: Record<string, unknown>
   timelines: TimelineSaveInput[]
-  workerThreads: Array<Record<string, unknown>>
+  workerThreads: StoredWorkerThread[]
 }
 
 /** user/assistant serialized message 磁盘格式。 */

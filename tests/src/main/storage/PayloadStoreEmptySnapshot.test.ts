@@ -24,6 +24,21 @@ function emptySnapshot(): ChatSessionPayloadSnapshot {
   return { sessionId: SessionId, userMessages: {}, assistantMessages: {}, toolResults: {} }
 }
 
+function sessionSnapshot(text: string): ChatSessionStateSaveSnapshot {
+  return {
+    version: 1,
+    session: { id: SessionId, activeBranchId: DEFAULT_ACTIVE_BRANCH_ID },
+    timelines: [
+      {
+        key: branchTimelineKey(DEFAULT_ACTIVE_BRANCH_ID),
+        messages: [
+          { id: 'answer', role: 'assistant', timestamp: 1, blocks: [{ type: 'text', text }] },
+        ],
+      },
+    ],
+  }
+}
+
 void test('较早会话的chunk和manifest暂存不会覆盖同步新转录，回执准确报告未提交', async () => {
   const dataRoot = await mkdtemp(join(tmpdir(), 'velaros-transcript-save-'))
   const restoreDataRoot = useTemporaryDataRoot(dataRoot)
@@ -39,34 +54,26 @@ void test('较早会话的chunk和manifest暂存不会覆盖同步新转录，�
   const ready = new Promise<void>((resolve) => {
     entered = resolve
   })
-  const snapshot = (text: string): ChatSessionStateSaveSnapshot => ({
-    version: 1,
-    session: { id: SessionId, activeBranchId: DEFAULT_ACTIVE_BRANCH_ID },
-    timelines: [
-      {
-        key: branchTimelineKey(DEFAULT_ACTIVE_BRANCH_ID),
-        messages: [
-          { id: 'answer', role: 'assistant', timestamp: 1, blocks: [{ type: 'text', text }] },
-        ],
-      },
-    ],
-  })
   Reflect.set(chunks, 'writeChangedChunks', async (...args: unknown[]) => {
     await originalWriteChunks(...args)
     entered()
     await gate
   })
   try {
-    const old = store.saveSession(SessionId, snapshot('old'))
+    const old = store.saveSession(SessionId, sessionSnapshot('old'))
     await ready
-    assert.deepEqual(store.saveSessionSync(SessionId, snapshot('new')), { status: 'committed' })
+    assert.deepEqual(store.saveSessionSync(SessionId, sessionSnapshot('new')), {
+      status: 'committed',
+    })
     resume()
     assert.deepEqual(await old, { status: 'not-committed', reason: 'not-applied' })
     assert.deepEqual((await store.loadSessionMessages(SessionId))[0]?.blocks, [
       { type: 'text', text: 'new' },
     ])
-    assert.deepEqual(await store.saveSession(SessionId, snapshot('new')), { status: 'committed' })
-    const invalid = snapshot('bad')
+    assert.deepEqual(await store.saveSession(SessionId, sessionSnapshot('new')), {
+      status: 'committed',
+    })
+    const invalid = sessionSnapshot('bad')
     Reflect.set(invalid, 'version', 0)
     await assert.rejects(store.saveSession(SessionId, invalid), { code: 'VALIDATION' })
     assert.throws(() => store.saveSessionSync(SessionId, invalid), { code: 'VALIDATION' })
@@ -75,6 +82,38 @@ void test('较早会话的chunk和manifest暂存不会覆盖同步新转录，�
     ])
   } finally {
     resume()
+    restoreDataRoot()
+    await rm(dataRoot, { recursive: true, force: true })
+  }
+})
+
+void test('同步窗口校验失败不会撤销已经准入的合法异步保存', async () => {
+  const dataRoot = await mkdtemp(join(tmpdir(), 'velaros-invalid-sync-save-'))
+  const restoreDataRoot = useTemporaryDataRoot(dataRoot)
+  const store = assembleChatStores().chatStateStore
+  const chunks = Reflect.get(store, 'chunks') as object
+  const originalWriteChunks = Reflect.get(chunks, 'writeChangedChunks').bind(chunks)
+  const ready = Promise.withResolvers<void>()
+  const gate = Promise.withResolvers<void>()
+  Reflect.set(chunks, 'writeChangedChunks', async (...args: unknown[]) => {
+    await originalWriteChunks(...args)
+    ready.resolve()
+    await gate.promise
+  })
+  const accepted = store.saveSession(SessionId, sessionSnapshot('accepted'))
+  try {
+    await ready.promise
+    const invalid = sessionSnapshot('bad')
+    invalid.timelines[0]!.messagePaging = { loadedFromIndex: -1, totalCount: 1 }
+    assert.throws(() => store.saveSessionSync(SessionId, invalid), { code: 'VALIDATION' })
+    gate.resolve()
+    assert.deepEqual(await accepted, { status: 'committed' })
+    assert.deepEqual((await store.loadSessionMessages(SessionId))[0]?.blocks, [
+      { type: 'text', text: 'accepted' },
+    ])
+  } finally {
+    gate.resolve()
+    await Promise.allSettled([accepted])
     restoreDataRoot()
     await rm(dataRoot, { recursive: true, force: true })
   }

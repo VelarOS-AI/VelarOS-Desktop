@@ -19,7 +19,12 @@ import { ChatFolderRegistryStore } from '@main/application/state/ChatFolderRegis
 import { ChatPayloadStore } from '@main/application/state/ChatPayloadStore'
 import { ChatStateStore } from '@main/application/state/ChatStateStore'
 import type { SessionManifest } from '@main/domain/types/HistoryTypes'
-import { ChatSessionStateFileName, getChunkPath } from '@main/utils/history'
+import {
+  ChatSessionStateFileName,
+  getChunkPath,
+  getWorkerThreadDetailPath,
+  getWorkerThreadsPathInDir,
+} from '@main/utils/history'
 
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), 'velaros-chat-history-'))
@@ -172,6 +177,130 @@ void test('saving summary-only workers preserves their stored execution history 
     ])
     await f.state.saveSession('session', { ...input, workerThreads: [] })
     assert.equal(await f.state.loadWorkerThreadDetail('session', 'worker'), null)
+  } finally {
+    await f.dispose()
+  }
+})
+
+void test('malformed or duplicate worker inputs cannot be filtered into a destructive save', async () => {
+  const f = await fixture()
+  try {
+    await f.state.saveSession('session', snapshot(1))
+    const path = getWorkerThreadsPathInDir(f.pathOf('session'))
+    const original = await readFile(path, 'utf8')
+    for (const workers of [
+      [{ messages: [] }],
+      [{ threadId: ' ', messages: [] }],
+      [{ threadId: 'worker' }],
+      [{ threadId: 'worker', messages: null }],
+      [
+        { threadId: 'worker', messages: [] },
+        { threadId: 'worker', messages: [] },
+      ],
+    ]) {
+      const input = snapshot(1)
+      input.workerThreads = workers
+      await assert.rejects(f.state.saveSession('session', input), { code: 'VALIDATION' })
+      assert.throws(() => f.state.saveSessionSync('session', input), { code: 'VALIDATION' })
+      assert.equal(await readFile(path, 'utf8'), original)
+    }
+    assert.deepEqual((await f.state.loadWorkerThreadDetail('session', 'worker'))?.messages, [
+      { text: 'worker history' },
+    ])
+  } finally {
+    await f.dispose()
+  }
+})
+
+void test('an unreadable worker index is not replaced with empty execution history', async () => {
+  const f = await fixture()
+  try {
+    await f.state.saveSession('session', snapshot(1))
+    const dir = f.pathOf('session')
+    const path = getWorkerThreadsPathInDir(dir)
+    const original = await readFile(path, 'utf8')
+    const detail = await readFile(getWorkerThreadDetailPath(dir, 'worker'), 'utf8')
+    const bodies: Array<Nullable<string>> = [null, '{broken worker index']
+    for (const patch of [
+      { version: 2 },
+      { sessionId: 'other' },
+      { workerThreads: [{ threadId: 'worker' }] },
+      {
+        workerThreads: [
+          { threadId: 'worker', messages: [] },
+          { threadId: 'worker', messages: [] },
+        ],
+      },
+    ])
+      bodies.push(JSON.stringify({ ...JSON.parse(original), ...patch }))
+    for (const body of bodies) {
+      if (body === null) await rm(path)
+      else await writeFile(path, body)
+      await assert.rejects(f.state.saveSession('session', snapshot(1)), {
+        code: 'STORAGE_READ_FAILED',
+      })
+      assert.throws(() => f.state.saveSessionSync('session', snapshot(1)), {
+        code: 'STORAGE_READ_FAILED',
+      })
+      if (body === null) await assert.rejects(stat(path), { code: 'ENOENT' })
+      else assert.equal(await readFile(path, 'utf8'), body)
+      assert.equal(await readFile(getWorkerThreadDetailPath(dir, 'worker'), 'utf8'), detail)
+      await writeFile(path, original)
+    }
+  } finally {
+    await f.dispose()
+  }
+})
+
+void test('missing or mismatched worker details block summary saves and explicit detail reads', async () => {
+  const f = await fixture()
+  try {
+    await f.state.saveSession('session', snapshot(1))
+    const dir = f.pathOf('session')
+    const path = getWorkerThreadDetailPath(dir, 'worker')
+    const original = await readFile(path, 'utf8')
+    const summaryPath = getWorkerThreadsPathInDir(dir)
+    const summary = await readFile(summaryPath, 'utf8')
+    const input = snapshot(1)
+    input.workerThreads = [{ threadId: 'worker', title: 'new metadata', messages: [] }]
+    const bodies: Array<Nullable<string>> = [null, '{broken detail']
+    for (const patch of [
+      { version: 2 },
+      { sessionId: 'other' },
+      { threadId: 'other' },
+      { workerThread: { threadId: 'other', messages: [] } },
+      { workerThread: { threadId: 'worker', messages: null } },
+    ])
+      bodies.push(JSON.stringify({ ...JSON.parse(original), ...patch }))
+    for (const body of bodies) {
+      if (body === null) await rm(path)
+      else await writeFile(path, body)
+      await assert.rejects(f.state.loadWorkerThreadDetail('session', 'worker'), {
+        code: 'STORAGE_READ_FAILED',
+      })
+      await assert.rejects(f.state.saveSession('session', input), { code: 'STORAGE_READ_FAILED' })
+      assert.throws(() => f.state.saveSessionSync('session', input), {
+        code: 'STORAGE_READ_FAILED',
+      })
+      assert.equal(await readFile(summaryPath, 'utf8'), summary)
+      if (body === null) await assert.rejects(stat(path), { code: 'ENOENT' })
+      else assert.equal(await readFile(path, 'utf8'), body)
+      await writeFile(path, original)
+    }
+    // 未被索引引用的详情不参与恢复，也不能伪装成当前线程。
+    await writeFile(
+      getWorkerThreadDetailPath(dir, 'orphan'),
+      JSON.stringify({
+        ...JSON.parse(original),
+        threadId: 'orphan',
+        workerThread: { threadId: 'orphan', messages: [] },
+      })
+    )
+    assert.equal(await f.state.loadWorkerThreadDetail('session', 'orphan'), null)
+    await f.state.saveSession('session', input)
+    assert.deepEqual((await f.state.loadWorkerThreadDetail('session', 'worker'))?.messages, [
+      { text: 'worker history' },
+    ])
   } finally {
     await f.dispose()
   }

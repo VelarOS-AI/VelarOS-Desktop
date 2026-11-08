@@ -148,10 +148,7 @@ const createWorkspaceContextRuntimeFields = (createdAt: number): WorkspaceContex
   workerThreads: [],
   activeBranchId: `main-${createdAt}`,
   workspaceSourceRoot: null,
-  messagePaging: {
-    loadedFromIndex: 0,
-    totalCount: 0,
-  },
+  messagePaging: null,
 })
 
 function deriveWorkspaceContextTitle(rootPath: Nullable<string>, fallback: string): string {

@@ -6,9 +6,9 @@ import {
 } from '@velaros/ipc'
 import { z } from 'zod'
 
-import { isArray, isEmpty, toNullable } from '@velaros-ai/velaros/core'
+import { isEmpty, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
-import { asRecord, readStringScalar } from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
+import { readStringScalar } from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
 
 import { userFacingError } from '@shared/UserFacingError'
 
@@ -27,6 +27,8 @@ import type {
   StoredMessageChunk,
   TimelineSaveInput,
 } from '../types/HistoryTypes'
+
+import { WorkerThreadsSchema } from './HistoryWorkerThreads'
 
 const MessageEnvelopeSchema = z.custom<ChatPersistedMessageEnvelope>(isChatPersistedMessageEnvelope)
 const SessionMetadataSchema = z.record(z.string(), z.unknown())
@@ -49,7 +51,7 @@ const SessionSaveSnapshotSchema = z
         })
       )
       .length(1),
-    workerThreads: z.array(z.unknown()).optional(),
+    workerThreads: WorkerThreadsSchema.default([]),
   })
   .refine(
     (snapshot) =>
@@ -120,7 +122,7 @@ export function parseSessionSaveInput(sessionId: string, input: unknown): Parsed
       ...timeline,
       messagePaging: toNullable(timeline.messagePaging),
     })),
-    workerThreads: normalizeWorkerThreads(snapshot.workerThreads),
+    workerThreads: snapshot.workerThreads,
   }
 }
 
@@ -242,76 +244,6 @@ function stripMessagesFromSession(session: Record<string, unknown>): Record<stri
     messages: [],
     messagePaging: null,
   }
-}
-
-/** 过滤掉无 threadId 的子 Agent 线程，并保留原始详情形状。 */
-export function normalizeWorkerThreads(value: unknown): Array<Record<string, unknown>> {
-  if (!isArray(value)) return []
-
-  return value.flatMap((item) => {
-    const record = asRecord(item)
-    const threadId = readStringScalar(record?.threadId)
-    if (!record || !threadId) return []
-
-    return [{ ...record, threadId }]
-  })
-}
-
-/** 摘要文件只保存卡片需要的信息，完整 messages 留到详情文件按需读取。 */
-export function createWorkerThreadSummaries(
-  workerThreads: Array<Record<string, unknown>>
-): Array<Record<string, unknown>> {
-  return workerThreads.map((thread) => {
-    const { messages: _messages, ...summary } = thread
-    return {
-      ...summary,
-      messages: [],
-    }
-  })
-}
-
-/** 摘要水合后的空 messages 表示详情尚未加载，保存元数据时不能抹掉磁盘上的执行过程。 */
-export function preserveWorkerThreadMessages(
-  incoming: Array<Record<string, unknown>>,
-  existing: Array<Record<string, unknown>>
-): Array<Record<string, unknown>> {
-  const byId = new Map(existing.map((thread) => [thread.threadId, thread]))
-  return incoming.map((thread) => {
-    if (isArray(thread.messages) && !isEmpty(thread.messages)) return thread
-    const previous = byId.get(thread.threadId)
-    return previous ? { ...thread, messages: previous.messages } : thread
-  })
-}
-
-/** 用独立详情补齐线程摘要，保留尚未落盘的摘要。 */
-export function mergeWorkerThreadSummariesWithDetails(
-  summaries: Array<Record<string, unknown>>,
-  details: Array<Record<string, unknown>>
-): Array<Record<string, unknown>> {
-  const detailsById = new Map(
-    details.flatMap((detail) => {
-      const threadId = readStringScalar(detail.threadId)
-      return threadId ? [[threadId, detail] as const] : []
-    })
-  )
-  if (isEmpty(summaries)) return details
-
-  const ordered = summaries.map((summary) => {
-    const threadId = readStringScalar(summary.threadId)
-    return (threadId ? detailsById.get(threadId) : null) ?? summary
-  })
-  const summaryIds = new Set(
-    summaries.flatMap((summary) => {
-      const threadId = readStringScalar(summary.threadId)
-      return threadId ? [threadId] : []
-    })
-  )
-  const extras = details.filter((detail) => {
-    const threadId = readStringScalar(detail.threadId)
-    return !!threadId && !summaryIds.has(threadId)
-  })
-
-  return [...ordered, ...extras]
 }
 
 /** 根据分片起点和标识查找当前索引项。 */

@@ -1,16 +1,17 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
-import { isEmpty, Log, toNullable } from '@velaros-ai/velaros/core'
+import { isEmpty } from '@velaros-ai/velaros/core'
 import { writeJsonFileAtomicallySync } from '@velaros-ai/velaros/core/utils/FilePersistence'
-import { asRecord, readStringScalar } from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
 
+import { historyWriteError } from '../../domain/rules/HistoryTimeline'
 import {
-  mergeWorkerThreadSummariesWithDetails,
-  normalizeWorkerThreads,
-} from '../../domain/rules/HistoryTimeline'
+  parseWorkerThreadDetail,
+  parseWorkerThreadSummaries,
+} from '../../domain/rules/HistoryWorkerThreads'
 import type {
+  StoredWorkerThread,
   StoredWorkerThreadDetailFile,
   StoredWorkerThreadsFile,
 } from '../../domain/types/HistoryTypes'
@@ -27,110 +28,104 @@ import {
 /** worker 摘要和明细文件的异步/同步读写由同一所有者保持格式一致。 */
 export class WorkerThreadFiles {
   public async loadWorkerThreadSummariesFromPath(
-    path: string
-  ): Promise<Array<Record<string, unknown>>> {
-    const raw = await readFile(path, 'utf-8').catch((error: unknown) => {
-      if (isMissingHistoryPath(error)) return null
-      throw error
-    })
-    if (!raw) return []
-
+    path: string,
+    sessionId: string
+  ): Promise<StoredWorkerThread[]> {
     try {
-      const parsed = asRecord(JSON.parse(raw))
-      if (!parsed || parsed.version !== 1) return []
-      return normalizeWorkerThreads(parsed.workerThreads)
+      return parseWorkerThreadSummaries(await readFile(path, 'utf-8'), sessionId)
     } catch (error) {
-      Log.tag('ChatStateStore').warn('failed to parse worker thread summaries', { path, error })
-      return []
+      if (isMissingHistoryPath(error)) {
+        const details = await readdir(getWorkerThreadDetailsDir(dirname(path))).catch(
+          (failure: unknown) => {
+            if (isMissingHistoryPath(failure)) return []
+            throw historyWriteError(path, failure)
+          }
+        )
+        if (isEmpty(details)) return []
+      }
+      throw historyWriteError(path, error)
     }
   }
 
-  public loadWorkerThreadSummariesFromPathSync(path: string): Array<Record<string, unknown>> {
-    if (!existsSync(path)) return []
-
+  public loadWorkerThreadSummariesFromPathSync(
+    path: string,
+    sessionId: string
+  ): StoredWorkerThread[] {
     try {
-      const parsed = asRecord(JSON.parse(readFileSync(path, 'utf-8')))
-      if (!parsed || parsed.version !== 1) return []
-      return normalizeWorkerThreads(parsed.workerThreads)
+      return parseWorkerThreadSummaries(readFileSync(path, 'utf-8'), sessionId)
     } catch (error) {
-      Log.tag('ChatStateStore').warn('failed to parse worker thread summaries', { path, error })
-      return []
+      if (isMissingHistoryPath(error)) {
+        const detailDir = getWorkerThreadDetailsDir(dirname(path))
+        if (!existsSync(detailDir) || isEmpty(readdirSync(detailDir))) return []
+      }
+      throw historyWriteError(path, error)
     }
   }
 
   public async loadWorkerThreadDetailFromPath(
-    path: string
-  ): Promise<Nullable<Record<string, unknown>>> {
-    const raw = await readFile(path, 'utf-8').catch((error: unknown) => {
-      if (isMissingHistoryPath(error)) return null
-      throw error
-    })
-    if (!raw) return null
-    return this.normalizeWorkerThreadDetailFile(raw, path)
-  }
-
-  private loadWorkerThreadDetailFromPathSync(path: string): Nullable<Record<string, unknown>> {
-    if (!existsSync(path)) return null
-    return this.normalizeWorkerThreadDetailFile(readFileSync(path, 'utf-8'), path)
-  }
-
-  private normalizeWorkerThreadDetailFile(
-    raw: string,
-    path: string
-  ): Nullable<Record<string, unknown>> {
+    path: string,
+    sessionId: string,
+    threadId: string
+  ): Promise<StoredWorkerThread> {
     try {
-      const parsed = asRecord(JSON.parse(raw))
-      if (!parsed || parsed.version !== 1) return null
-      return toNullable(normalizeWorkerThreads([parsed.workerThread])[0])
+      return parseWorkerThreadDetail(await readFile(path, 'utf-8'), sessionId, threadId)
     } catch (error) {
-      Log.tag('ChatStateStore').warn('failed to parse worker thread detail', { path, error })
-      return null
+      throw historyWriteError(path, error)
+    }
+  }
+
+  private loadWorkerThreadDetailFromPathSync(
+    path: string,
+    sessionId: string,
+    threadId: string
+  ): StoredWorkerThread {
+    try {
+      return parseWorkerThreadDetail(readFileSync(path, 'utf-8'), sessionId, threadId)
+    } catch (error) {
+      throw historyWriteError(path, error)
     }
   }
 
   public async loadWorkerThreadDetailsFromDir(
-    sessionDir: string
-  ): Promise<Array<Record<string, unknown>>> {
+    sessionDir: string,
+    sessionId: string
+  ): Promise<StoredWorkerThread[]> {
     const summaries = await this.loadWorkerThreadSummariesFromPath(
-      getWorkerThreadsPathInDir(sessionDir)
+      getWorkerThreadsPathInDir(sessionDir),
+      sessionId
     )
-    const detailDir = getWorkerThreadDetailsDir(sessionDir)
-    const names = await readdir(detailDir).catch((error: unknown) => {
-      if (isMissingHistoryPath(error)) return []
-      throw error
-    })
-    const details = await Promise.all(
-      names
-        .filter((name) => name.endsWith('.json'))
-        .sort()
-        .map((name) => this.loadWorkerThreadDetailFromPath(join(detailDir, name)))
-    )
-    return mergeWorkerThreadSummariesWithDetails(
-      summaries,
-      details.filter((thread): thread is Record<string, unknown> => !!thread)
+    return Promise.all(
+      summaries.map((summary) =>
+        this.loadWorkerThreadDetailFromPath(
+          getWorkerThreadDetailPath(sessionDir, summary.threadId),
+          sessionId,
+          summary.threadId
+        )
+      )
     )
   }
 
-  public loadWorkerThreadDetailsFromDirSync(sessionDir: string): Array<Record<string, unknown>> {
+  public loadWorkerThreadDetailsFromDirSync(
+    sessionDir: string,
+    sessionId: string
+  ): StoredWorkerThread[] {
     const summaries = this.loadWorkerThreadSummariesFromPathSync(
-      getWorkerThreadsPathInDir(sessionDir)
+      getWorkerThreadsPathInDir(sessionDir),
+      sessionId
     )
-    const detailDir = getWorkerThreadDetailsDir(sessionDir)
-    if (!existsSync(detailDir)) return summaries
-
-    const details = readdirSync(detailDir)
-      .filter((name) => name.endsWith('.json'))
-      .sort()
-      .map((name) => this.loadWorkerThreadDetailFromPathSync(join(detailDir, name)))
-      .filter((thread): thread is Record<string, unknown> => !!thread)
-
-    return mergeWorkerThreadSummariesWithDetails(summaries, details)
+    return summaries.map((summary) =>
+      this.loadWorkerThreadDetailFromPathSync(
+        getWorkerThreadDetailPath(sessionDir, summary.threadId),
+        sessionId,
+        summary.threadId
+      )
+    )
   }
 
   public async writeWorkerThreadsFile(
     path: string,
     sessionId: string,
-    workerThreads: Array<Record<string, unknown>>,
+    workerThreads: StoredWorkerThread[],
     batch: SnapshotWriteBatchApi
   ): Promise<void> {
     await batch.stageJson(
@@ -147,7 +142,7 @@ export class WorkerThreadFiles {
   public writeWorkerThreadsFileSync(
     path: string,
     sessionId: string,
-    workerThreads: Array<Record<string, unknown>>
+    workerThreads: StoredWorkerThread[]
   ): void {
     writeJsonFileAtomicallySync(
       path,
@@ -163,7 +158,7 @@ export class WorkerThreadFiles {
   public async writeWorkerThreadDetailFiles(
     sessionDir: string,
     sessionId: string,
-    workerThreads: Array<Record<string, unknown>>,
+    workerThreads: StoredWorkerThread[],
     batch: SnapshotWriteBatchApi
   ): Promise<void> {
     const detailDir = getWorkerThreadDetailsDir(sessionDir)
@@ -175,8 +170,7 @@ export class WorkerThreadFiles {
     const referenced = new Set<string>()
     await batch.prepareAll(
       workerThreads.map(async (thread) => {
-        const threadId = readStringScalar(thread.threadId)
-        if (!threadId) return
+        const threadId = thread.threadId
 
         referenced.add(workerThreadDetailFileName(threadId))
         await batch.stageJson(
@@ -197,7 +191,7 @@ export class WorkerThreadFiles {
   public writeWorkerThreadDetailFilesSync(
     sessionDir: string,
     sessionId: string,
-    workerThreads: Array<Record<string, unknown>>
+    workerThreads: StoredWorkerThread[]
   ): void {
     const detailDir = getWorkerThreadDetailsDir(sessionDir)
     if (isEmpty(workerThreads)) {
@@ -207,8 +201,7 @@ export class WorkerThreadFiles {
 
     const referenced = new Set<string>()
     for (const thread of workerThreads) {
-      const threadId = readStringScalar(thread.threadId)
-      if (!threadId) continue
+      const threadId = thread.threadId
 
       referenced.add(workerThreadDetailFileName(threadId))
       writeJsonFileAtomicallySync(
