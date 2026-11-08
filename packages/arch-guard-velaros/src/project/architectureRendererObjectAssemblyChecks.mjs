@@ -449,6 +449,49 @@ function getSourceFileKind(file) {
   return file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
 }
 
+/** Zod 对象的参数声明校验形状，不是把业务数据装配成一条总线。 */
+function collectZodObjectFactories(sourceFile) {
+  const methods = ['object', 'strictObject', 'looseObject']
+  const factories = new Set()
+  for (const statement of sourceFile.statements) {
+    if (
+      !ts.isImportDeclaration(statement) ||
+      !ts.isStringLiteral(statement.moduleSpecifier) ||
+      statement.moduleSpecifier.text !== 'zod' ||
+      statement.importClause?.isTypeOnly
+    )
+      continue
+    const defaultName = statement.importClause?.name
+    if (defaultName) for (const method of methods) factories.add(`${defaultName.text}.${method}`)
+    const bindings = statement.importClause?.namedBindings
+    if (!bindings) continue
+    if (ts.isNamespaceImport(bindings)) {
+      for (const method of methods) factories.add(`${bindings.name.text}.${method}`)
+      continue
+    }
+    for (const element of bindings.elements) {
+      if (element.isTypeOnly) continue
+      const imported = (element.propertyName ?? element.name).text
+      if (imported === 'z') {
+        for (const method of methods) factories.add(`${element.name.text}.${method}`)
+      } else if (methods.includes(imported)) factories.add(element.name.text)
+    }
+  }
+  return factories
+}
+
+function isZodObjectShape(node, factories) {
+  const call = node.parent
+  if (!ts.isCallExpression(call) || call.arguments[0] !== node) return false
+  const callee = call.expression
+  if (ts.isIdentifier(callee)) return factories.has(callee.text)
+  return (
+    ts.isPropertyAccessExpression(callee) &&
+    ts.isIdentifier(callee.expression) &&
+    factories.has(`${callee.expression.text}.${callee.name.text}`)
+  )
+}
+
 function checkLargeTypedObjectAssembly(file, source, section) {
   if (isObjectAssemblyExcludedFile(file)) return
 
@@ -459,13 +502,14 @@ function checkLargeTypedObjectAssembly(file, source, section) {
     true,
     getSourceFileKind(file)
   )
+  const zodObjectFactories = collectZodObjectFactories(sourceFile)
 
   function visit(node) {
     if (ts.isObjectLiteralExpression(node)) {
       const hasSpread = node.properties.some((property) => ts.isSpreadAssignment(property))
       const isArrayItem = ts.isArrayLiteralExpression(node.parent)
 
-      if (!hasSpread && !isArrayItem) {
+      if (!hasSpread && !isArrayItem && !isZodObjectShape(node, zodObjectFactories)) {
         const propertyNames = collectTsObjectPropertyNames(node)
         const classification = classifyObjectAssemblyDomains(propertyNames)
         const classifiedRatio =

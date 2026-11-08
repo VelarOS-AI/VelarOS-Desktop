@@ -7,14 +7,13 @@ import { isTerminalChatStreamEvent, materializeChatRuntimeEvents } from '@velaro
 import {
   ChatStreamEventSchema,
   readRecoveryItem,
-  StreamStateCheckedPayloadSchema,
   StreamStatePayloadSchema,
 } from '../../../../src/main/domain/rules/StreamingRules'
 
 /**
  * ChatStreamEvent 恢复日志契约：样本表的键由协议类型约束，测试逐支验证 schema。
  * z.ZodType<T> 只检查输出可赋值，union 子集也可通过；完整覆盖必须由这里验证。
- * state 的逐字段分支与三支 kind-pinned 分支共同覆盖协议联合的全部 runtime kind。
+ * 所有状态按同一判别联合逐字段校验，不以类型断言替代载荷校验。
  */
 
 /** 每一支 case 的最小合法样本；键集由 TS 强制等于协议的 4 支。 */
@@ -103,6 +102,7 @@ void test('未登记的事件 type 被拒绝（闭集不是开放式透传）', 
 
 void test('当前协议的每个状态均可恢复，未声明状态被拒绝', () => {
   for (const [kind, sample] of Object.entries(StateSamples)) {
+    assert.equal(sample.kind, kind)
     const parsed = StreamStatePayloadSchema.safeParse(sample)
     assert.equal(
       parsed.success,
@@ -115,39 +115,27 @@ void test('当前协议的每个状态均可恢复，未声明状态被拒绝', 
   assert.equal(rejected.success, false, '未登记的 runtime kind 必须被拒')
 })
 
-/** 仅校验判别字段的三支状态；其余分支必须由逐字段 schema 受理。 */
-const OpaqueStateKinds = [
-  'usage-telemetry',
-  'context-usage-estimate',
-  'awaiting-confirmation',
-] as const
-
-void test('两种校验深度的状态分支合起来完整覆盖协议闭集', () => {
-  const opaque = new Set<string>(OpaqueStateKinds)
-  let checked = 0
-  for (const [kind, sample] of Object.entries(StateSamples)) {
-    const byChecked = StreamStateCheckedPayloadSchema.safeParse(sample)
-    if (opaque.has(kind)) {
-      assert.equal(
-        byChecked.success,
-        false,
-        `${kind} 走第 2 档（z.custom），判别联合不该收它——收了说明那一支被悄悄深写过`
-      )
-      continue
-    }
+void test('恢复日志拒绝缺失或错误的用量、上下文与确认状态字段', () => {
+  for (const payload of [
+    { kind: 'usage-telemetry' },
+    { ...StateSamples['usage-telemetry'], requestId: undefined },
+    { ...StateSamples['usage-telemetry'], inputTokens: '1' },
+    { kind: 'context-usage-estimate' },
+    { ...StateSamples['context-usage-estimate'], percent: '1' },
+    { kind: 'awaiting-confirmation' },
+    { ...StateSamples['awaiting-confirmation'], confirmationMessage: [] },
+  ]) {
     assert.equal(
-      byChecked.success,
-      true,
-      `第 1 档的 ${kind} 必须由判别联合直接受理：${JSON.stringify(byChecked.error?.issues)}`
+      StreamStatePayloadSchema.safeParse(payload).success,
+      false,
+      JSON.stringify(payload)
     )
-    checked += 1
+    assert.equal(
+      readRecoveryItem({ kind: 'event', sequence: 1, event: { type: 'state', payload } }),
+      null,
+      JSON.stringify(payload)
+    )
   }
-
-  assert.equal(
-    checked + opaque.size,
-    Object.keys(StateSamples).length,
-    '两类分支的并集必须完整覆盖协议状态'
-  )
 })
 
 void test('状态物化保持顺序，仅终态补结束事件，仅错误调用序列化', () => {
@@ -174,7 +162,7 @@ void test('状态物化保持顺序，仅终态补结束事件，仅错误调用
 
 void test('判别联合将校验错误定位到对应分支字段', () => {
   // 按 kind 只校验 done 分支。
-  const wrongField = StreamStateCheckedPayloadSchema.safeParse({ kind: 'done', message: 42 })
+  const wrongField = StreamStatePayloadSchema.safeParse({ kind: 'done', message: 42 })
   assert.equal(wrongField.success, false, 'done 的 message 不是字符串，必须被拒')
   assert.equal(
     wrongField.error?.issues.length,
@@ -188,16 +176,16 @@ void test('判别联合将校验错误定位到对应分支字段', () => {
   )
 
   // 未登记的判别值直接定位到 kind 字段。
-  const wrongKind = StreamStateCheckedPayloadSchema.safeParse({ kind: 'invented-kind' })
+  const wrongKind = StreamStatePayloadSchema.safeParse({ kind: 'invented-kind' })
   assert.equal(wrongKind.success, false, '未登记的 kind 必须被判别联合拒')
   assert.deepEqual(wrongKind.error?.issues[0]?.path, ['kind'], '判别不中的错误落在判别字段上')
 })
 
 void test('完成状态带上的目标状态逐字段校验', () => {
   const done = { kind: 'done', goalStatus: 'complete' }
-  assert.equal(StreamStateCheckedPayloadSchema.safeParse(done).success, true)
+  assert.equal(StreamStatePayloadSchema.safeParse(done).success, true)
   assert.equal(
-    StreamStateCheckedPayloadSchema.safeParse({ ...done, goalStatus: 'finished' }).success,
+    StreamStatePayloadSchema.safeParse({ ...done, goalStatus: 'finished' }).success,
     false
   )
 })

@@ -1,8 +1,4 @@
-import type {
-  ChatStreamEvent,
-  ChatStreamSnapshotItem,
-  StreamStatePayload,
-} from '@velaros/ipc/protocol'
+import type { ChatStreamEvent, ChatStreamSnapshotItem } from '@velaros/ipc/protocol'
 
 import type { TimerLease } from '@velaros-ai/velaros/core/utils/TimerScope'
 
@@ -40,6 +36,3 @@ export interface StreamRecoveryOptions {
   reportError(error: unknown, sessionId: string): void
   batchDelayMs?: number
 }
-export type StreamStateOpaqueKind =
-  'usage-telemetry' | 'context-usage-estimate' | 'awaiting-confirmation'
-export type StreamStateCheckedPayload = Exclude<StreamStatePayload, { kind: StreamStateOpaqueKind }>

@@ -68,8 +68,8 @@ export function sanitizeFeedbackSensitiveText(input: string): RedactionResult {
     [/[A-Za-z]:\\Users\\[^\\\s]+/gu, 'C:\\Users\\[REDACTED_USER]'],
     [/(?<=:\/\/)[^\s/@:]+:[^\s/@]+@/gu, '[REDACTED_CREDENTIAL]@'],
     [
-      /([?&](?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret|token)=)[^&#\s]+/giu,
-      '$1[REDACTED_SECRET]',
+      /(?<=[?&](?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret|token)=)[^&#\s]+/giu,
+      '[REDACTED_SECRET]',
     ],
     [/\b(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}\b/gu, '[REDACTED_IP]'],
     [/\b[A-Za-z0-9_+/-]{40,}={0,2}\b/gu, '[REDACTED_LONG_TOKEN]'],

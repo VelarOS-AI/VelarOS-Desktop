@@ -3,7 +3,24 @@ import { test } from 'node:test'
 
 import JSZip from 'jszip'
 
-import { sanitizeFeedbackEvidencePackage } from '../../../../src/main/domain/rules/FeedbackEvidence'
+import {
+  sanitizeFeedbackEvidencePackage,
+  sanitizeFeedbackSensitiveText,
+} from '../../../../src/main/domain/rules/FeedbackEvidence'
+
+void test('URL token redaction preserves query structure and reports each replacement', () => {
+  assert.deepEqual(
+    sanitizeFeedbackSensitiveText('https://example.test/api?keep=yes&token=first#details'),
+    {
+      text: 'https://example.test/api?keep=yes&token=[REDACTED_SECRET]#details',
+      count: 1,
+    }
+  )
+  assert.deepEqual(sanitizeFeedbackSensitiveText('https://example.test/?token=one&token=two'), {
+    text: 'https://example.test/?token=[REDACTED_SECRET]&token=[REDACTED_SECRET]',
+    count: 2,
+  })
+})
 
 void test('feedback ZIP keeps text only and redacts credentials before upload', async () => {
   const source = new JSZip()

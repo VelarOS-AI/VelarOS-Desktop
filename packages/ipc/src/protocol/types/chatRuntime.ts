@@ -117,7 +117,7 @@ export interface StreamAwaitingInputPayload {
   question: string
 }
 
-export type ChatRuntimeEvent =
+export type StreamStatePayload =
   | StreamInputAppliedPayload
   | StreamPhasePayload
   | StreamUsageTelemetryPayload
@@ -131,5 +131,4 @@ export type ChatRuntimeEvent =
   | StreamAwaitingConfirmationPayload
   | StreamAwaitingInputPayload
 
-export type StreamStateKind = ChatRuntimeEvent['kind']
-export type StreamStatePayload = ChatRuntimeEvent
+export type StreamStateKind = StreamStatePayload['kind']

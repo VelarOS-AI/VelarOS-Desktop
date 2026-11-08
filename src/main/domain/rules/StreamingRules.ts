@@ -5,111 +5,98 @@ import {
 } from '@velaros/ipc/protocol'
 import { z } from 'zod'
 
-import { isPlainObject, isString } from '@velaros-ai/velaros/core'
+import { isPlainObject } from '@velaros-ai/velaros/core'
 import type { AppError } from '@velaros-ai/velaros/core/error'
 import type { SerializedError } from '@velaros-ai/velaros/core/error'
 
 import { userFacingError } from '@shared/UserFacingError'
 
-import type { StreamStateCheckedPayload, StreamStateOpaqueKind } from '../types/StreamingTypes'
-
-/**
- * Desktop 恢复日志的事件校验与读回。
- * 用户可见事件逐字段校验；复杂状态载荷校验判别字段与对象形状。
- * 协议类型约束输出，契约样本表验证状态分支覆盖。
- */
-
-/**
- * 第 2 档校验的构造器：钉住 `kind` 闭集 + 「是对象」，深层结构交回协议类型。
- *
- * 用 `z.custom` 而不是 `z.looseObject`，是因为 `looseObject` 的推断输出是
- * `{ [k: string]: unknown }`，它不可赋给判别联合里的那一支——`z.ZodType<T>`
- * 的标注会当场编译失败。`z.custom<T>` 让谓词承担运行期判定、让 `T` 承担编译期形状，
- * 两侧各自诚实。
- */
-function kindPinnedPayload<T extends { kind: string }>(
-  kinds: ReadonlyArray<T['kind']>
-): z.ZodType<T> {
-  const allowed = new Set<string>(kinds)
-  return z.custom<T>(
-    (value) => isPlainObject(value) && isString(value.kind) && allowed.has(value.kind),
-    { message: `载荷的 kind 必须是 ${kinds.join(' / ')} 之一。` }
-  )
-}
-
-/** `AppError.serialize()` 的线上形态；`code` 在协议里是开放字符串（`ErrorCode` 含 `string & {}`）。 */
+/** 当前恢复日志只接受完整的协议载荷；事件种类与必填字段在边界一起校验。 */
 const SerializedErrorSchema: z.ZodType<SerializedError> = z.object({
   code: z.string(),
   message: z.string(),
   context: z.record(z.string(), z.unknown()).optional(),
 })
 
-/** 逐字段校验状态分支；协议样本表验证覆盖完整，输入回执必须包含身份。 */
-const StreamStateCheckedPayloadSchema: z.ZodType<StreamStateCheckedPayload> = z.discriminatedUnion(
-  'kind',
-  [
-    z.object({ kind: z.literal('input-applied'), inputId: z.string() }),
-    // teamPhase 是能力包登记的开放标量，不发明闭集。
-    z.object({
-      kind: z.literal('phase'),
-      teamPhase: z.string(),
-      interactionResolved: z.literal(true).optional(),
-    }),
-    z.object({ kind: z.literal('turn-start'), turn: z.number() }),
-    z.object({ kind: z.literal('turn-end'), turn: z.number() }),
-    z.object({
-      kind: z.literal('reconnecting'),
-      attempt: z.number(),
-      maxAttempts: z.number().nullish(),
-      message: z.string().nullish(),
-    }),
-    z.object({
-      kind: z.literal('done'),
-      message: z.string().optional(),
-      goalStatus: z
-        .enum(['active', 'paused', 'complete', 'blocked', 'cancelled', 'removed'])
-        .optional(),
-    }),
-    z.object({
-      kind: z.literal('aborted'),
-      message: z.string(),
-      executionId: z.string().optional(),
-      code: z.string().optional(),
-    }),
-    z.object({
-      kind: z.literal('error'),
-      message: z.string(),
-      code: z.string().optional(),
-      context: z.record(z.string(), z.unknown()).optional(),
-    }),
-    z.object({
-      kind: z.literal('awaiting-input'),
-      executionId: z.string(),
-      question: z.string(),
-    }),
-  ]
-)
-
-/** 校验三种复杂状态，与逐字段分支共同覆盖协议状态。 */
-const StreamStateOpaquePayloadSchema: z.ZodType<
-  Extract<StreamStatePayload, { kind: StreamStateOpaqueKind }>
-> = z.union([
-  kindPinnedPayload<Extract<StreamStatePayload, { kind: 'usage-telemetry' }>>(['usage-telemetry']),
-  kindPinnedPayload<Extract<StreamStatePayload, { kind: 'context-usage-estimate' }>>([
-    'context-usage-estimate',
-  ]),
-  kindPinnedPayload<Extract<StreamStatePayload, { kind: 'awaiting-confirmation' }>>([
-    'awaiting-confirmation',
-  ]),
-])
-
-/**
- * `StreamStatePayload`（= `ChatRuntimeEvent`）由逐字段校验与三支 kind-pinned 状态共同覆盖。
- * 契约测试用完整类型约束的状态样本逐支验证，不另存一份状态名称列表。
- */
-const StreamStatePayloadSchema: z.ZodType<StreamStatePayload> = z.union([
-  StreamStateCheckedPayloadSchema,
-  StreamStateOpaquePayloadSchema,
+const StreamStatePayloadSchema: z.ZodType<StreamStatePayload> = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('input-applied'), inputId: z.string() }),
+  z.object({
+    kind: z.literal('phase'),
+    teamPhase: z.string(),
+    interactionResolved: z.literal(true).optional(),
+  }),
+  z.object({
+    kind: z.literal('usage-telemetry'),
+    requestId: z.string(),
+    coverage: z.enum(['known', 'unknown', 'inflight']).optional(),
+    turn: z.number().nullable(),
+    provider: z.string().nullish(),
+    model: z.string(),
+    inputTokens: z.number().nullable(),
+    outputTokens: z.number().nullable(),
+    visibleOutputTokens: z.number().nullish(),
+    totalTokens: z.number().nullable(),
+    reasoningTokens: z.number().nullable(),
+    cachedInputTokens: z.number().nullish(),
+    cacheReadInputTokens: z.number().nullish(),
+    cacheWriteInputTokens: z.number().nullish(),
+    costUsd: z.number().nullish(),
+    finishReasons: z.array(z.string()).nullish(),
+    rawFinishReasons: z.array(z.string()).nullish(),
+    source: z.enum(['provider', 'provider-count', 'gateway-cost', 'local-estimate']),
+    confidence: z.enum(['high', 'medium', 'low']),
+    timestamp: z.number(),
+  }),
+  z.object({
+    kind: z.literal('context-usage-estimate'),
+    turn: z.number().nullable(),
+    model: z.string(),
+    estimatedTokens: z.number(),
+    contextWindow: z.number(),
+    contextWindowEstimated: z.boolean().optional(),
+    usableContextWindow: z.number(),
+    reservedOutputTokens: z.number(),
+    percent: z.number(),
+    timestamp: z.number(),
+  }),
+  z.object({ kind: z.literal('turn-start'), turn: z.number() }),
+  z.object({ kind: z.literal('turn-end'), turn: z.number() }),
+  z.object({
+    kind: z.literal('reconnecting'),
+    attempt: z.number(),
+    maxAttempts: z.number().nullish(),
+    message: z.string().nullish(),
+  }),
+  z.object({
+    kind: z.literal('done'),
+    message: z.string().optional(),
+    goalStatus: z
+      .enum(['active', 'paused', 'complete', 'blocked', 'cancelled', 'removed'])
+      .optional(),
+  }),
+  z.object({
+    kind: z.literal('aborted'),
+    message: z.string(),
+    executionId: z.string().optional(),
+    code: z.string().optional(),
+  }),
+  z.object({
+    kind: z.literal('error'),
+    message: z.string(),
+    code: z.string().optional(),
+    context: z.record(z.string(), z.unknown()).optional(),
+  }),
+  z.object({
+    kind: z.literal('awaiting-confirmation'),
+    confirmationId: z.string().optional(),
+    executionId: z.string(),
+    confirmationMessage: z.string(),
+  }),
+  z.object({
+    kind: z.literal('awaiting-input'),
+    executionId: z.string(),
+    question: z.string(),
+  }),
 ])
 
 /** 按协议事件类型校验恢复日志中的结构化事件。 */
@@ -122,7 +109,7 @@ const ChatStreamEventSchema: z.ZodType<ChatStreamEvent> = z.discriminatedUnion('
   z.object({ type: z.literal('error'), payload: SerializedErrorSchema }),
 ])
 
-export { ChatStreamEventSchema, StreamStateCheckedPayloadSchema, StreamStatePayloadSchema }
+export { ChatStreamEventSchema, StreamStatePayloadSchema }
 
 /** 只读取当前协议事件；其他格式由调用方按日志损坏处理。 */
 export function readRecoveryItem(raw: unknown): Nullable<ChatStreamSnapshotItem> {

@@ -9,6 +9,7 @@
 - 底层架构与存储格式调整默认直接切换新实现，不保留旧格式读取、旧路径回退或迁移代码；只有用户明确要求兼容时才设计兼容方案。
 - `package.json` 的 `dependencies` 只放主进程运行时从 node_modules 加载的包（安装包只带它的依赖闭包）；只在渲染进程用、或已打进 bundle 的放 `devDependencies`。
 - 测试只放 `tests/`，路径镜像被测代码；单个文件用 `bun test ./tests/src/<path>` 或 `node --test tests/scripts/<path>`，批量只用 `bun run test`。
+- 按模块或相关变更成批处理，完成一批后统一验证并提交；不要每改一小处就重复跑测试。出现新失败或新问题时再做必要复核。
 - 提交前跑 `bun run format` 与 `bun run check`（`check:format` 会拦未排版的文件），逐项核对暂存集，只暂存本次改动；不要用 `git stash`。
 - 验证真实运行走 `bun run scripts:run dev:smoke`、CDP 或 velar-hooks（见 [docs/headless-driving.md](docs/headless-driving.md)），不要接管用户屏幕。
 

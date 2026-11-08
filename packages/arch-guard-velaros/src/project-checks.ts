@@ -162,7 +162,7 @@ const VELAROS_PROJECT_CHECK_SPECS: readonly ProjectCheckSpec[] = [
     title: 'Object Assembly Guardrails',
     description: '大型对象装配必须按职责分组，避免形成横跨多个业务域的扁平总线。',
     verifies: [
-      '源码里的大型 typed object literal 是否把 identity/source/usage/governance/runtime 等语义域糊在同一个一级对象里。',
+      '大型业务数据对象是否把 identity/source/usage/governance/runtime 等语义域糊在同一个一级对象里；Zod 校验声明不作为业务装配。',
       '大型 *ContextValue interface 是否同时平铺状态和动作字段。',
       'Provider value 是否把大量 state/action 直接铺在一级对象里。',
       'use*PageModel snapshot 是否按展示域分组，而不是把页面所有字段放在一级对象。',
