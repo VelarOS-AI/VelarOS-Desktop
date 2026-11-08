@@ -42,11 +42,11 @@ type RuleOverride =
     }
 
 interface FileScopeConfig {
-  /** 全局扫描根目录。check 自身传入 roots 时会与这里取交集。 */
+  /** 全局扫描根目录；缺席不限制，空数组为空集，与 check roots 取交集。 */
   roots?: readonly string[]
-  /** 全局允许的扩展名。check 自身传入 extensions 时会与这里取交集。 */
+  /** 全局允许的扩展名；缺席不限制，空数组为空集，与 check extensions 取交集。 */
   extensions?: readonly string[]
-  /** 全局 include glob。适合 CLI 指定文件 / changed-files 增量运行。 */
+  /** 全局 include glob；CLI 文件选择另取交集，不能扩大它。 */
   includePatterns?: readonly string[]
   /** 全局排除 glob。无论 check 是否传入 exclude 都会生效。 */
   excludePatterns?: readonly string[]

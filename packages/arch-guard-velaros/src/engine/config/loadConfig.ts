@@ -45,10 +45,10 @@ async function importConfigModule(filePath: string): Promise<unknown> {
  *
  * - 同时支持 `export default defineConfig({...})` 和 `module.exports = {...}`。
  * - rootDir 优先使用 user/CLI 提供，否则取 config 文件所在目录。
- * - 不做插件 validate 调用（那是 runner 的职责），仅做结构校验。
+ * - 插件 validate 由 doctor 执行；这里只解析配置和唯一绝对根目录。
  */
 async function loadConfig(options: LoadConfigOptions = {}): Promise<ResolvedConfig> {
-  const searchFrom = options.searchFrom ?? process.cwd()
+  const searchFrom = resolve(options.searchFrom ?? process.cwd())
   const configPath = options.configPath
     ? resolve(searchFrom, options.configPath)
     : findConfigPath(searchFrom)
@@ -57,12 +57,18 @@ async function loadConfig(options: LoadConfigOptions = {}): Promise<ResolvedConf
     if (options.configPath) {
       throw new Error(`arch-guard: config file not found at ${configPath}`)
     }
-    return finalizeConfig({ plugins: [], checks: [], rules: {} }, options.rootDir ?? searchFrom)
+    return finalizeConfig(
+      { plugins: [], checks: [], rules: {} },
+      resolve(searchFrom, options.rootDir ?? '.')
+    )
   }
 
   const loaded = await importConfigModule(configPath)
   const userConfig = normalizeUserConfig(loaded, configPath)
-  const rootDir = options.rootDir ?? userConfig.rootDir ?? dirname(configPath)
+  const rootDir =
+    options.rootDir !== undefined
+      ? resolve(searchFrom, options.rootDir)
+      : resolve(dirname(configPath), userConfig.rootDir ?? '.')
   return finalizeConfig(userConfig, rootDir)
 }
 

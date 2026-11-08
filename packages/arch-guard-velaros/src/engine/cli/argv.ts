@@ -4,138 +4,84 @@ interface ParsedArgs {
   options: Record<string, string | boolean | string[]>
 }
 
-/**
- * 极简 argv 解析器（零依赖）。
- *
- * 支持：
- *   - `--flag` → true
- *   - `--key value`
- *   - `--key=value`
- *   - 重复出现的 `--only x --only y` → string[]
- *
- * 第一个非 option 视为 command，其余为 positional。
- */
+/** 参数基数是解析和拼写诊断的唯一来源；布尔开关不消费后面的文件名。 */
+const OptionKinds = {
+  base: 'value',
+  'baseline-path': 'value',
+  'by-tag': 'boolean',
+  changed: 'boolean',
+  config: 'value',
+  diff: 'boolean',
+  'dry-run': 'boolean',
+  'fail-on-stale': 'boolean',
+  file: 'repeatable',
+  fix: 'boolean',
+  force: 'boolean',
+  format: 'repeatable',
+  help: 'boolean',
+  'ids-only': 'boolean',
+  json: 'boolean',
+  'log-level': 'value',
+  'no-baseline': 'boolean',
+  'no-fix': 'boolean',
+  'no-warn-stale-baseline': 'boolean',
+  only: 'repeatable',
+  out: 'value',
+  root: 'value',
+  skip: 'repeatable',
+  staged: 'boolean',
+  tag: 'repeatable',
+} as const
+
+/** 未知选项在加载配置或写盘之前拒绝；常见连字符拼写错误附上准确建议。 */
+function optionKind(key: string): (typeof OptionKinds)[keyof typeof OptionKinds] {
+  if (Object.hasOwn(OptionKinds, key)) return OptionKinds[key as keyof typeof OptionKinds]
+  const flatten = (value: string): string => value.replaceAll(/[-_]/g, '').toLowerCase()
+  const suggestion = Object.keys(OptionKinds).find((known) => flatten(known) === flatten(key))
+  throw new Error(
+    `arch-guard: unknown option \`--${key}\`.${suggestion ? ` Did you mean \`--${suggestion}\`?` : ''}`
+  )
+}
+
+/** 零依赖参数解析；单值重复、缺值和非法布尔值当场失败，不猜测用户意图。 */
 function parseArgs(argv: readonly string[]): ParsedArgs {
   let command = 'run'
-  const positionals: string[] = []
-  const options: Record<string, string | boolean | string[]> = {}
-
-  function setOption(key: string, value: string | boolean) {
-    const existing = options[key]
-    if (existing === undefined) {
-      options[key] = value
-      return
-    }
-    if (typeof existing === 'boolean') {
-      options[key] = value
-      return
-    }
-    if (Array.isArray(existing)) {
-      if (typeof value === 'string') existing.push(value)
-      return
-    }
-    if (typeof value === 'string') {
-      options[key] = [existing, value]
-    }
-  }
-
-  let i = 0
   let consumedCommand = false
-  while (i < argv.length) {
-    const token = argv[i]
-    if (token === undefined) break
-    if (token.startsWith('--')) {
-      const equalsIndex = token.indexOf('=')
-      if (equalsIndex !== -1) {
-        const key = token.slice(2, equalsIndex)
-        const value = token.slice(equalsIndex + 1)
-        setOption(key, value)
-        i += 1
-        continue
-      }
-      const key = token.slice(2)
-      const next = argv[i + 1]
-      if (next !== undefined && !next.startsWith('--')) {
-        setOption(key, next)
-        i += 2
-        continue
-      }
-      setOption(key, true)
-      i += 1
+  const positionals: string[] = []
+  const options: ParsedArgs['options'] = {}
+  for (let index = 0; index < argv.length; index += 1) {
+    const token = argv[index]!
+    if (!token.startsWith('--')) {
+      if (!consumedCommand) {
+        command = token
+        consumedCommand = true
+      } else positionals.push(token)
       continue
     }
-    if (!consumedCommand) {
-      command = token
-      consumedCommand = true
+    const equalsIndex = token.indexOf('=')
+    const key = token.slice(2, equalsIndex === -1 ? undefined : equalsIndex)
+    const kind = optionKind(key)
+    const inline = equalsIndex === -1 ? undefined : token.slice(equalsIndex + 1)
+    let value: string | boolean
+    if (kind === 'boolean') {
+      if (inline !== undefined && inline !== 'true' && inline !== 'false')
+        throw new Error(`arch-guard: --${key} expects true or false, not "${inline}".`)
+      value = inline !== 'false'
     } else {
-      positionals.push(token)
+      const supplied = inline ?? argv[index + 1]
+      if (supplied === undefined || supplied.length === 0 || supplied.startsWith('--'))
+        throw new Error(`arch-guard: --${key} requires a value.`)
+      value = supplied
+      if (inline === undefined) index += 1
     }
-    i += 1
+    const previous = options[key]
+    if (previous !== undefined && kind !== 'repeatable')
+      throw new Error(`arch-guard: --${key} may only be supplied once.`)
+    if (kind === 'repeatable' && typeof value === 'string') {
+      options[key] = [...toStringArray(previous), value]
+    } else options[key] = value
   }
-
   return { command, positionals, options }
-}
-
-/**
- * CLI 认识的全部长选项。
- *
- * 解析器天生宽容：`--dryrun` 会被记成一个谁也不读的 key，然后**静默**丢掉。而 `--dry-run`
- * 是撤回写意图的唯一机制——一个拼写错误就能让它失效，命令照常写盘，什么都不报。
- * 未知选项一律当错误：把「我以为我传了」和「它真的生效了」这两件事重新绑在一起。
- *
- * 新增 flag 必须同步进这张表，否则自己的 CLI 会拒绝自己（这正是想要的提醒）。
- */
-const KnownOptions: ReadonlySet<string> = new Set([
-  'base',
-  'baseline-path',
-  'by-tag',
-  'changed',
-  'config',
-  'diff',
-  'dry-run',
-  'fail-on-stale',
-  'file',
-  'fix',
-  'force',
-  'format',
-  'help',
-  'ids-only',
-  'json',
-  'log-level',
-  'no-baseline',
-  'no-fix',
-  'no-warn-stale-baseline',
-  'only',
-  'out',
-  'root',
-  'skip',
-  'staged',
-  'tag',
-])
-
-/** 未知选项及其最相近的建议（没有相近项时 `suggestion` 为 undefined）。 */
-interface UnknownOption {
-  key: string
-  suggestion: string | undefined
-}
-
-/**
- * 找出 argv 里所有 CLI 不认识的长选项。
- *
- * 建议只做一件事：把连字符抹平再比。`--dryrun` / `--dry_run` / `--dryRun` 都会指回
- * `--dry-run`，而这正是最容易也最贵的那一类手滑。
- */
-function findUnknownOptions(args: ParsedArgs): UnknownOption[] {
-  const flatten = (key: string): string => key.replaceAll(/[-_]/g, '').toLowerCase()
-  const byFlattened = new Map<string, string>()
-  for (const known of KnownOptions) byFlattened.set(flatten(known), known)
-
-  const unknown: UnknownOption[] = []
-  for (const key of Object.keys(args.options)) {
-    if (KnownOptions.has(key)) continue
-    unknown.push({ key, suggestion: byFlattened.get(flatten(key)) })
-  }
-  return unknown
 }
 
 function toStringArray(value: string | boolean | string[] | undefined): string[] {
@@ -144,37 +90,18 @@ function toStringArray(value: string | boolean | string[] | undefined): string[]
 }
 
 function toBoolean(value: string | boolean | string[] | undefined): boolean {
-  return value === true || value === 'true'
+  return value === true
 }
 
 function toString(value: string | boolean | string[] | undefined): string | undefined {
-  if (typeof value === 'string') return value
-  return undefined
+  return typeof value === 'string' ? value : undefined
 }
 
-function toOptionalFixFlag(value: string | boolean | string[] | undefined): boolean | undefined {
-  if (value === true || value === 'true') return true
-  if (value === false || value === 'false') return false
-  return undefined
-}
-
-/**
- * CLI：`--no-fix` 优先于 `--fix`；均未传时返回 `undefined`（沿用配置文件 `fix`）。
- */
+/** --no-fix 优先；未指定时沿用配置文件。 */
 function resolveCliFix(args: ParsedArgs): boolean | undefined {
   if (toBoolean(args.options['no-fix'])) return false
-  const explicit = toOptionalFixFlag(args.options.fix)
-  if (explicit !== undefined) return explicit
-  return undefined
+  return typeof args.options.fix === 'boolean' ? args.options.fix : undefined
 }
 
-export {
-  findUnknownOptions,
-  KnownOptions,
-  parseArgs,
-  resolveCliFix,
-  toBoolean,
-  toString,
-  toStringArray,
-}
+export { parseArgs, resolveCliFix, toBoolean, toString, toStringArray }
 export type { ParsedArgs }

@@ -6,7 +6,7 @@ import { sarifReporter } from '../../reporters/sarif'
 import { stylishReporter } from '../../reporters/stylish'
 import type { Reporter } from '../../reporters/types'
 import { type ParsedArgs, resolveCliFix, toBoolean, toString, toStringArray } from '../argv'
-import { applyCliFileScope, describeEmptyFileScope } from '../fileScope'
+import { describeEmptyFileScope, resolveCliFileScope } from '../fileScope'
 
 /**
  * `arch-guard run`：执行所有（或过滤后）的 checks，按 reporter 输出。
@@ -39,12 +39,13 @@ async function runCommand(args: ParsedArgs): Promise<number> {
     configPath: toString(args.options.config),
     rootDir: toString(args.options.root),
   })
-  const fileScope = applyCliFileScope(config, args)
+  const fileScope = resolveCliFileScope(config, args)
 
   const reporters = buildReporters(args)
 
   const result = await runArchGuard({
-    config: fileScope.config,
+    config,
+    fileSelection: fileScope.selection,
     filter: {
       only: toStringArray(args.options.only),
       skip: toStringArray(args.options.skip),
@@ -58,7 +59,6 @@ async function runCommand(args: ParsedArgs): Promise<number> {
     warnStaleBaseline: !toBoolean(args.options['no-warn-stale-baseline']),
     failOnStale: toBoolean(args.options['fail-on-stale']),
     fix: resolveCliFix(args),
-    fileScopeActive: fileScope.active,
   })
 
   // 「扫了零个文件」不许长得像「扫完了没问题」。放在报告之后打，紧挨着结论。

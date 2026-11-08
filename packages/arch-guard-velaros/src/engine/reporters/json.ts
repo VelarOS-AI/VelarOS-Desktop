@@ -15,6 +15,7 @@ function jsonReporter(options: JsonReporterOptions = {}): Reporter {
     report(aggregate, context) {
       const payload = {
         summary: aggregate.summary(),
+        executionErrors: aggregate.executionErrors,
         reports: aggregate.reports.map((report) => ({
           checkId: report.check.id,
           title: report.check.title,

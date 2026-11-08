@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { extname, resolve } from 'node:path'
+import { extname, isAbsolute, relative, resolve } from 'node:path'
 
 import type { FileScopeConfig } from '../config/types'
 import { matchesAnyGlob } from '../utils/glob'
@@ -17,12 +17,36 @@ class FileCollections {
   private readonly rootDir: string
   private readonly excludeDirNames: ReadonlySet<string>
   private readonly fileScope?: FileScopeConfig
+  private readonly selection?: readonly string[]
   private readonly cache: Map<string, string[]> = new Map()
 
-  constructor(rootDir: string, excludeDirNames: ReadonlySet<string>, fileScope?: FileScopeConfig) {
+  constructor(
+    rootDir: string,
+    excludeDirNames: ReadonlySet<string>,
+    fileScope?: FileScopeConfig,
+    selection?: readonly string[]
+  ) {
     this.rootDir = rootDir
     this.excludeDirNames = excludeDirNames
     this.fileScope = fileScope
+    this.selection = selection
+  }
+
+  /** 配置和显式选择取交集；基线写入与扫描使用同一文件边界。 */
+  public matches(file: string): boolean {
+    const path = normalizePathSeparators(relative(this.rootDir, resolve(this.rootDir, file)))
+    if (path === '..' || path.startsWith('../') || isAbsolute(path)) return false
+    if (path.split('/').some((part) => this.excludeDirNames.has(part))) return false
+    const scope = this.fileScope
+    if (
+      scope?.roots &&
+      !scope.roots.some((root) => isPathWithin(path, normalizeRelativeRoot(root)))
+    )
+      return false
+    if (scope?.extensions && !scope.extensions.includes(extname(path))) return false
+    if (scope?.includePatterns && !matchesAnyGlob(path, scope.includePatterns)) return false
+    if (scope?.excludePatterns && matchesAnyGlob(path, scope.excludePatterns)) return false
+    return this.selection === undefined || matchesAnyGlob(path, this.selection)
   }
 
   /** 收集所有匹配后缀的文件（按 roots 路径递归）。结果按文件 fullPath 升序。 */
@@ -32,7 +56,7 @@ class FileCollections {
     const cacheKey = `${scopedRoots.sort().join('|')}::${[...scopedExtensions].sort().join(',')}`
     const cached = this.cache.get(cacheKey)
     if (cached) return cached
-    if (scopedRoots.length === 0 || scopedExtensions.size === 0) {
+    if (scopedRoots.length === 0 || scopedExtensions.size === 0 || this.selection?.length === 0) {
       this.cache.set(cacheKey, [])
       return []
     }
@@ -55,22 +79,12 @@ class FileCollections {
     exclude?: readonly string[]
   ): string[] {
     return files.filter((file) => {
-      const relative = normalizePathSeparators(file).slice(
-        normalizePathSeparators(this.rootDir).length + 1
+      const path = normalizePathSeparators(relative(this.rootDir, file))
+      return (
+        this.matches(file) &&
+        (!include || include.length === 0 || matchesAnyGlob(path, include)) &&
+        (!exclude || exclude.length === 0 || !matchesAnyGlob(path, exclude))
       )
-      if (include && include.length > 0 && !matchesAnyGlob(relative, include)) return false
-      if (
-        this.fileScope?.includePatterns &&
-        !matchesAnyGlob(relative, this.fileScope.includePatterns)
-      )
-        return false
-      if (exclude && exclude.length > 0 && matchesAnyGlob(relative, exclude)) return false
-      if (
-        this.fileScope?.excludePatterns &&
-        matchesAnyGlob(relative, this.fileScope.excludePatterns)
-      )
-        return false
-      return true
     })
   }
 
@@ -95,17 +109,7 @@ class FileCollections {
         continue
       }
       if (extensions.has(extname(fullPath))) {
-        const relative = normalizePathSeparators(fullPath).slice(
-          normalizePathSeparators(this.rootDir).length + 1
-        )
-        if (
-          (!this.fileScope?.includePatterns ||
-            matchesAnyGlob(relative, this.fileScope.includePatterns)) &&
-          (!this.fileScope?.excludePatterns ||
-            !matchesAnyGlob(relative, this.fileScope.excludePatterns))
-        ) {
-          out.push(fullPath)
-        }
+        if (this.matches(fullPath)) out.push(fullPath)
       }
     }
   }
@@ -152,6 +156,7 @@ interface CreateContextOptions {
   rootDir: string
   excludeDirNames?: ReadonlySet<string>
   fileScope?: FileScopeConfig
+  selection?: readonly string[]
   logger: ArchGuardLogger
 }
 
@@ -179,7 +184,12 @@ function createSharedContext(options: CreateContextOptions): ArchGuardSharedCont
   const excludeDirNames = options.excludeDirNames ?? DefaultExcludeDirNames
   return {
     rootDir: options.rootDir,
-    files: new FileCollections(options.rootDir, excludeDirNames, options.fileScope),
+    files: new FileCollections(
+      options.rootDir,
+      excludeDirNames,
+      options.fileScope,
+      options.selection
+    ),
     cache: new SharedCache(),
     log: options.logger,
   }
@@ -189,7 +199,7 @@ function restrictRoots(
   requestedRoots: readonly string[],
   configuredRoots?: readonly string[]
 ): string[] {
-  if (!configuredRoots || configuredRoots.length === 0) return [...requestedRoots]
+  if (!configuredRoots) return [...requestedRoots]
   const result = new Set<string>()
   for (const requested of requestedRoots.map(normalizeRelativeRoot)) {
     for (const configured of configuredRoots.map(normalizeRelativeRoot)) {
@@ -209,7 +219,7 @@ function restrictExtensions(
   requestedExtensions: ReadonlySet<string>,
   configuredExtensions?: readonly string[]
 ): ReadonlySet<string> {
-  if (!configuredExtensions || configuredExtensions.length === 0) return requestedExtensions
+  if (!configuredExtensions) return requestedExtensions
   const allowed = new Set(configuredExtensions)
   return new Set([...requestedExtensions].filter((extension) => allowed.has(extension)))
 }

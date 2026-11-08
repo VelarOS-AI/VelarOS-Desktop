@@ -44,10 +44,10 @@ test('init creates a runnable config and refuses to overwrite it', (context) => 
   assert.match(second.stderr, /refusing to overwrite/)
 })
 
-test('a mistyped --dry-run is rejected, not silently ignored', () => {
-  // parseArgs 收下任何 `--foo` 并原样丢进 options；没人读的 key 就此消失。而 --dry-run 是
-  // 撤回写意图的唯一机制——一个拼写错误就能让它失效，命令照常写盘，且什么都不报。
+test('a mistyped --dry-run is rejected, not silently ignored', (context) => {
+  // --dry-run 的拼写错误必须在命令有机会写入之前明确拒绝。
   const rootDir = mkdtempSync(join(tmpdir(), 'arch-guard-argv-'))
+  context.after(() => rmSync(rootDir, { recursive: true, force: true }))
   const typo = runCli(rootDir, 'baseline', 'update', '--dryrun')
   assert.equal(typo.status, 2, `${typo.stdout}${typo.stderr}`)
   assert.match(typo.stderr, /unknown option `--dryrun`\. Did you mean `--dry-run`\?/)
@@ -59,9 +59,27 @@ test('a mistyped --dry-run is rejected, not silently ignored', () => {
   assert.doesNotMatch(unrelated.stderr, /Did you mean/)
 })
 
-test('every flag the consumers actually pass is still accepted', () => {
-  // 这张表就是 KnownOptions 的验收面：漏一个，消费仓的脚本第二天就 exit 2。
+test('every flag the consumers actually pass is still accepted', (context) => {
+  // 真实消费选项都必须出现在参数基数表，避免消费脚本被误拒绝。
   const rootDir = mkdtempSync(join(tmpdir(), 'arch-guard-argv-ok-'))
+  context.after(() => rmSync(rootDir, { recursive: true, force: true }))
+  for (const args of [
+    ['init', '--quiet'],
+    [
+      '-c',
+      'user.name=Fixture',
+      '-c',
+      'user.email=fixture@example.invalid',
+      'commit',
+      '--quiet',
+      '--allow-empty',
+      '-m',
+      'fixture',
+    ],
+  ]) {
+    const result = spawnSync('git', args, { cwd: rootDir, encoding: 'utf8' })
+    assert.equal(result.status, 0, result.stderr)
+  }
   for (const args of [
     ['run', '--changed', '--no-baseline'],
     ['run', '--file', 'src', '--format', 'json', '--out', 'report.json'],

@@ -1,5 +1,3 @@
-import picomatch from 'picomatch'
-
 import { loadConfig } from '../../config/loadConfig'
 import type { ResolvedConfig } from '../../config/types'
 import {
@@ -12,7 +10,9 @@ import {
   waiverKeyFromBaselineEntry,
   writeBaselineEntriesFile,
 } from '../../core/baseline'
+import { createSharedContext } from '../../core/context'
 import { buildCheckFilter, type CheckFilterInput, passesFilter } from '../../core/filter'
+import { createLogger } from '../../core/logger'
 import {
   collectAllChecks,
   effectiveSeverity,
@@ -23,7 +23,7 @@ import {
 import { stylishReporter } from '../../reporters/stylish'
 import type { Reporter } from '../../reporters/types'
 import { type ParsedArgs, toBoolean, toString, toStringArray } from '../argv'
-import { applyCliFileScope, describeEmptyFileScope } from '../fileScope'
+import { describeEmptyFileScope, resolveCliFileScope } from '../fileScope'
 
 /**
  * `arch-guard baseline <action>`：棘轮文件的**唯一**写入口。
@@ -63,10 +63,9 @@ async function baselineCommand(args: ParsedArgs): Promise<number> {
 
 interface BaselineCommandContext {
   config: ResolvedConfig
-  scopedConfig: ResolvedConfig
+  fileSelection: readonly string[] | undefined
   baselinePath: string
   filter: CheckFilterInput
-  fileScopeActive: boolean
   /**
    * 要求了文件作用域、但解析下来一个可扫文件都没有时的说明；否则 `undefined`。
    * 写命令据此拒绝，读命令据此加告示。
@@ -82,17 +81,16 @@ async function loadBaselineCommandContext(args: ParsedArgs): Promise<BaselineCom
     configPath: toString(args.options.config),
     rootDir: toString(args.options.root),
   })
-  const fileScope = applyCliFileScope(config, args)
+  const fileScope = resolveCliFileScope(config, args)
   return {
     config,
-    scopedConfig: fileScope.config,
+    fileSelection: fileScope.selection,
     baselinePath: toString(args.options['baseline-path']) ?? resolveBaselinePath(config.rootDir),
     filter: {
       only: toStringArray(args.options.only),
       skip: toStringArray(args.options.skip),
       tags: toStringArray(args.options.tag),
     },
-    fileScopeActive: fileScope.active,
     emptyScopeNotice: describeEmptyFileScope(fileScope),
     scopeFiles: fileScope.files,
     dryRun: toBoolean(args.options['dry-run']),
@@ -128,7 +126,7 @@ function refuseEmptyScope(ctx: BaselineCommandContext, action: string): boolean 
  * 静默退化是同一个形状：**「用户给了参数」不等于「作用域收窄了」**。
  */
 function isScopeNarrowed(ctx: BaselineCommandContext): boolean {
-  if (ctx.fileScopeActive) return true
+  if (ctx.fileSelection !== undefined) return true
   return (ctx.filter.only?.length ?? 0) > 0 || (ctx.filter.tags?.length ?? 0) > 0
 }
 
@@ -138,7 +136,7 @@ function describeUpdateScope(ctx: BaselineCommandContext, narrowed: boolean): st
   if (!narrowed)
     return skip.length > 0 ? `whole repository, minus --skip ${skip.join(',')}` : 'whole repository'
   const parts: string[] = []
-  if (ctx.fileScopeActive) {
+  if (ctx.fileSelection !== undefined) {
     parts.push(`${ctx.scopeFiles.length} path${ctx.scopeFiles.length === 1 ? '' : 's'}`)
   }
   const only = ctx.filter.only ?? []
@@ -162,20 +160,21 @@ async function baselineUpdate(args: ParsedArgs): Promise<number> {
   // 两个问题，两个答案。**合并**（域外条目要不要原样留着）只要有任何过滤器就必须开——否则
   // `--skip X` 会把 X 的条目当 stale 删掉。**收窄**（这次是不是真的只动了一小片）另算：
   // 见 isScopeNarrowed。把两者挤进同一个 `scoped` 变量，正是 `--skip` 打印 `(scoped)` 的来源。
-  const mergeScoped = ctx.fileScopeActive || isFilterActive(ctx.filter)
+  const mergeScoped = ctx.fileSelection !== undefined || isFilterActive(ctx.filter)
   const narrowed = isScopeNarrowed(ctx)
 
   const result = await runArchGuard({
-    config: ctx.scopedConfig,
+    config: ctx.config,
+    fileSelection: ctx.fileSelection,
     filter: ctx.filter,
     reporters: ctx.reporters,
     ignoreBaseline: true,
     baselinePath: ctx.baselinePath,
     warnStaleBaseline: false,
     fix: false,
-    fileScopeActive: ctx.fileScopeActive,
   })
 
+  if (result.aggregate.executionErrors.length > 0) return result.exitCode
   const existing = readBaselineEntries(ctx.baselinePath)
 
   // 收窄扫描面 ≠ 收窄违规列表：不读文件扫描面的 check（docs 索引、package.json 契约、i18n、
@@ -219,7 +218,7 @@ async function baselineUpdate(args: ParsedArgs): Promise<number> {
 async function baselinePrune(args: ParsedArgs): Promise<number> {
   const ctx = await loadBaselineCommandContext(args)
   if (refuseEmptyScope(ctx, 'prune')) return 0
-  if (ctx.fileScopeActive || isFilterActive(ctx.filter)) {
+  if (ctx.fileSelection !== undefined || isFilterActive(ctx.filter)) {
     console.error(
       'arch-guard: `baseline prune` refuses to run under --file / --changed / --staged / --only / --skip / --tag: ' +
         'checks that did not run would look stale and be dropped. Retire scoped entries with `baseline update --file …`.'
@@ -242,6 +241,7 @@ async function baselinePrune(args: ParsedArgs): Promise<number> {
   })
 
   const scan = result.baselineScan
+  if (result.aggregate.executionErrors.length > 0) return result.exitCode
   if (!scan) {
     console.error('arch-guard: baseline was not loaded (was --no-baseline passed?).')
     return 2
@@ -318,16 +318,17 @@ async function baselineCheck(args: ParsedArgs): Promise<number> {
     )
   }
   const result = await runArchGuard({
-    config: ctx.scopedConfig,
+    config: ctx.config,
+    fileSelection: ctx.fileSelection,
     filter: ctx.filter,
     reporters: [stylishReporter],
     ignoreBaseline: false,
     baselinePath: ctx.baselinePath,
     warnStaleBaseline: false,
     fix: false,
-    fileScopeActive: ctx.fileScopeActive,
   })
   const uncovered = result.aggregate.allViolations.length
+  if (result.aggregate.executionErrors.length > 0) return result.exitCode
   if (uncovered > 0) {
     console.error(
       `arch-guard: ${uncovered} violation${uncovered === 1 ? '' : 's'} not covered by ${ctx.baselinePath}. ` +
@@ -376,7 +377,15 @@ function buildScopePredicate(
       )
       .map((check) => check.id)
   )
-  const matchesFile = ctx.fileScopeActive ? buildFileScopeMatcher(ctx.scopeFiles) : undefined
+  const files = createSharedContext({
+    rootDir: ctx.config.rootDir,
+    excludeDirNames: ctx.config.excludeDirNames,
+    fileScope: ctx.config.files,
+    selection: ctx.fileSelection,
+    logger: createLogger('error'),
+  }).files
+  const matchesFile =
+    ctx.fileSelection !== undefined ? (file: string) => files.matches(file) : undefined
   // 只用**带 file** 的观察结果建这张表，避免与谓词自身互相递归。
   const observedInScope = new Set(
     matchesFile
@@ -408,28 +417,6 @@ function normalizeEntryFile(file: string): string {
     .replaceAll('\\', '/')
     .replace(/^\.\/+/, '')
     .replace(/\/+$/, '')
-}
-
-/** `--file` 接受文件 / 目录 / glob 三种形态，这里统一成一个 predicate。 */
-function buildFileScopeMatcher(scopeFiles: readonly string[]): (file: string) => boolean {
-  const globs: string[] = []
-  const exact = new Set<string>()
-  const directories: string[] = []
-  for (const raw of scopeFiles) {
-    const entry = normalizeEntryFile(raw)
-    if (!entry) continue
-    if (/[*?[\]{}]/.test(entry)) globs.push(entry)
-    else if (/\.[cm]?[jt]sx?$/.test(entry)) exact.add(entry)
-    else directories.push(entry)
-  }
-  const globMatch = globs.length > 0 ? picomatch(globs) : undefined
-
-  return (file: string): boolean => {
-    if (exact.has(file)) return true
-    if (directories.some((directory) => file === directory || file.startsWith(`${directory}/`)))
-      return true
-    return globMatch ? globMatch(file) : false
-  }
 }
 
 interface EntryDiff {

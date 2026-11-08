@@ -3,7 +3,7 @@ import type { BaselineRunStatus } from '../../core/runner'
 import { resolveBaselinePath, runArchGuard } from '../../core/runner'
 import type { Reporter } from '../../reporters/types'
 import { type ParsedArgs, resolveCliFix, toBoolean, toString, toStringArray } from '../argv'
-import { applyCliFileScope, describeEmptyFileScope } from '../fileScope'
+import { describeEmptyFileScope, resolveCliFileScope } from '../fileScope'
 
 /**
  * `arch-guard verify`：CI / AI agent 友好的短输出。
@@ -25,14 +25,15 @@ async function verifyCommand(args: ParsedArgs): Promise<number> {
     configPath: toString(args.options.config),
     rootDir: toString(args.options.root),
   })
-  const fileScope = applyCliFileScope(config, args)
+  const fileScope = resolveCliFileScope(config, args)
 
   const asJson = toBoolean(args.options.json)
   const silentReporter: Reporter = { name: 'silent', report() {} }
   const emptyScope = describeEmptyFileScope(fileScope)
 
   const result = await runArchGuard({
-    config: fileScope.config,
+    config,
+    fileSelection: fileScope.selection,
     filter: {
       only: toStringArray(args.options.only),
       skip: toStringArray(args.options.skip),
@@ -49,7 +50,6 @@ async function verifyCommand(args: ParsedArgs): Promise<number> {
     warnStaleBaseline: false,
     failOnStale: toBoolean(args.options['fail-on-stale']),
     fix: resolveCliFix(args),
-    fileScopeActive: fileScope.active,
   })
 
   const summary = result.aggregate.summary()
@@ -70,6 +70,7 @@ async function verifyCommand(args: ParsedArgs): Promise<number> {
       exitCode: result.exitCode,
       summary,
       failing: failingChecks,
+      executionErrors: result.aggregate.executionErrors,
       // 只在真发生时出现：机器消费方要能把「零文件」与「零违规」分开，而现有 payload 形状不变。
       ...(emptyScope !== undefined ? { emptyFileScope: emptyScope } : {}),
       ...(baselineStatus ? { baseline: baselineStatus } : {}),
@@ -86,6 +87,13 @@ async function verifyCommand(args: ParsedArgs): Promise<number> {
   if (result.exitCode === 0) {
     console.info(`arch-guard: PASS (${summary.totalChecks} checks).${baselineNote}${scopeNote}`)
     return 0
+  }
+
+  if (result.aggregate.executionErrors.length > 0) {
+    console.info(
+      `arch-guard: ERROR — checks did not complete: ${result.aggregate.executionErrors.map((error) => error.checkId).join(', ')}.${scopeNote}`
+    )
+    return result.exitCode
   }
 
   if (failingChecks.length === 0) {

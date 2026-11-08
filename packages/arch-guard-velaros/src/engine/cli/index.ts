@@ -5,7 +5,7 @@ import { initCommand } from './commands/init'
 import { listCommand } from './commands/list'
 import { runCommand } from './commands/run'
 import { verifyCommand } from './commands/verify'
-import { findUnknownOptions, parseArgs, type ParsedArgs, toBoolean } from './argv'
+import { parseArgs, type ParsedArgs, toBoolean } from './argv'
 
 const KnownCommands = new Set([
   'baseline',
@@ -70,6 +70,11 @@ whole repository. Narrow a \`baseline update\` with \`--file\` / \`--changed\` /
 
 Unknown long options are rejected (exit 2) rather than ignored — a typo in \`--dry-run\` must not
 silently turn into a write.
+
+Boolean flags do not consume a following file name; use \`--fix=false\` for an explicit false.
+CLI file selections intersect the configured roots/include/exclude; they never expand them.
+Git query failures and checks that throw exit 2. Incomplete checks cannot update or prune the
+baseline, even when their severity is warning/info or their sections are suppressed.
 `
 
 /** CLI 入口；返回 exit code 由 bin 启动器消费。 */
@@ -79,9 +84,6 @@ async function runCli(argv: readonly string[]): Promise<number> {
     console.info(Help)
     return 0
   }
-  const rejected = rejectUnknownOptions(parsed)
-  if (rejected !== 0) return rejected
-
   switch (parsed.command) {
     case 'help':
     case '--help':
@@ -104,26 +106,6 @@ async function runCli(argv: readonly string[]): Promise<number> {
     default:
       return runCommand(parsed)
   }
-}
-
-/**
- * 不认识的长选项一律拒绝，exit 2。
- *
- * 宽容解析在这里是净负债：`--dry-run` 打成 `--dryrun` 就静默失效，`baseline update` 照常
- * 写盘；`--no-fix` 打错就变成真改代码。会改盘的 CLI 不能把手滑当成沉默的同意。
- */
-function rejectUnknownOptions(parsed: ParsedArgs): number {
-  const unknown = findUnknownOptions(parsed)
-  if (unknown.length === 0) return 0
-  for (const { key, suggestion } of unknown) {
-    console.error(
-      `arch-guard: unknown option \`--${key}\`${
-        suggestion === undefined ? '.' : `. Did you mean \`--${suggestion}\`?`
-      }`
-    )
-  }
-  console.error('arch-guard: run `arch-guard help` for the supported options.')
-  return 2
 }
 
 function normalizeDefaultRunCommand(parsed: ParsedArgs): ParsedArgs {

@@ -37,8 +37,8 @@ interface RunOptions {
    * `true`/`false` 覆盖配置文件 `fix`；省略则使用 `config.fix`（默认 false）。
    */
   fix?: boolean
-  /** 本次 run 是否只覆盖部分文件；用于避免误判 baseline stale。 */
-  fileScopeActive?: boolean
+  /** 显式文件选择，与配置扫描范围取交集；空数组表示空集。 */
+  fileSelection?: readonly string[]
   /** 自动修复后重复检查的最大轮数（防抖动）。默认 25。 */
   maxFixIterations?: number
 }
@@ -46,7 +46,7 @@ interface RunOptions {
 /**
  * 单次 run 的产出。
  *
- * `exitCode` 给 CLI 用，0 表示成功，1 表示有 failing violations。
+ * `exitCode` 给 CLI 用：0 成功，1 有 failing violations，2 检查未完成。
  * `aggregate` 给编程入口 / 编辑器集成用。
  */
 interface RunResult {
@@ -85,7 +85,7 @@ interface BaselineRunStatus {
  * 并行带来的复杂度（错误聚合、stdout 顺序）目前不值得引入。后续可加 workerPool。
  */
 async function runArchGuard(options: RunOptions): Promise<RunResult> {
-  const { config } = options
+  const config = { ...options.config, rootDir: resolve(options.config.rootDir) }
   const logger = createLogger(options.logLevel ?? 'warn')
   const filter = buildCheckFilter(options.filter)
 
@@ -102,6 +102,7 @@ async function runArchGuard(options: RunOptions): Promise<RunResult> {
     rootDir: config.rootDir,
     excludeDirNames: config.excludeDirNames,
     fileScope: config.files,
+    selection: options.fileSelection,
     logger,
   })
 
@@ -121,7 +122,7 @@ async function runArchGuard(options: RunOptions): Promise<RunResult> {
 
   const fixGloballyEnabled = resolveFixEnabled(options.fix, config)
   const maxFixIterations = options.maxFixIterations ?? 25
-  if (fixGloballyEnabled && maxFixIterations > 0) {
+  if (fixGloballyEnabled && maxFixIterations > 0 && aggregate.executionErrors.length === 0) {
     const fixContext = createFixContext(config.rootDir, logger)
     for (let iteration = 0; iteration < maxFixIterations; iteration += 1) {
       const candidates = collectFixableViolations(aggregate, config, fixGloballyEnabled)
@@ -137,6 +138,7 @@ async function runArchGuard(options: RunOptions): Promise<RunResult> {
         baselineScan,
         logger,
       })
+      if (aggregate.executionErrors.length > 0) break
     }
   }
 
@@ -146,10 +148,10 @@ async function runArchGuard(options: RunOptions): Promise<RunResult> {
 
   let staleFailure = false
   let baselineStatus: BaselineRunStatus | undefined
-  if (baselineScan) {
+  if (baselineScan && aggregate.executionErrors.length === 0) {
     // 当 only/skip/tag 过滤启用时，未跑的 check 对应的 baseline 必然 "stale"，
     // 那只是过滤副作用，不是真正的过时条目，因此跳过提示和自动清理。
-    const scopeActive = isFilterActive(options.filter) || options.fileScopeActive === true
+    const scopeActive = isFilterActive(options.filter) || options.fileSelection !== undefined
     const staleEntries = scopeActive ? [] : baselineScan.staleEntries
     const contentMismatches = baselineScan.contentMismatches.filter(
       (item) => item.kind === 'content'
@@ -191,7 +193,8 @@ async function runArchGuard(options: RunOptions): Promise<RunResult> {
   return {
     aggregate,
     ...(baselineScan ? { baselineScan } : {}),
-    exitCode: aggregate.hasFailures || staleFailure ? 1 : 0,
+    exitCode:
+      aggregate.executionErrors.length > 0 ? 2 : aggregate.hasFailures || staleFailure ? 1 : 0,
     ...(baselineStatus ? { baselineStatus } : {}),
   }
 }
@@ -222,9 +225,9 @@ async function executeChecksPass(input: ExecuteChecksPassInput): Promise<ReportA
     try {
       await check.run({ context: runContext, report })
     } catch (error) {
-      report.section('Internal error').add({
-        ruleId: 'internal-error',
-        message: `Check threw: ${error instanceof Error ? error.message : String(error)}`,
+      aggregate.executionErrors.push({
+        checkId: check.id,
+        message: error instanceof Error ? error.message : String(error),
       })
       logger.error(`check ${check.id} threw`, error)
     }

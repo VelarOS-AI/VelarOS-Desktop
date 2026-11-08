@@ -9,6 +9,11 @@ import type { Reporter } from './types'
 const githubReporter: Reporter = {
   name: 'github',
   report(aggregate) {
+    for (const error of aggregate.executionErrors) {
+      process.stdout.write(
+        `::error title=${escapeAnnotation(error.checkId)}::${escapeAnnotation(error.message)}\n`
+      )
+    }
     for (const report of aggregate.reports) {
       for (const section of report.failedSections) {
         for (const violation of section.violations) {

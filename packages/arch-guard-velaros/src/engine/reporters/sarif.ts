@@ -84,6 +84,16 @@ function sarifReporter(options: SarifReporterOptions = {}): Reporter {
                 rules,
               },
             },
+            invocations: [
+              {
+                executionSuccessful: aggregate.executionErrors.length === 0,
+                toolExecutionNotifications: aggregate.executionErrors.map((error) => ({
+                  level: 'error',
+                  descriptor: { id: error.checkId },
+                  message: { text: error.message },
+                })),
+              },
+            ],
             results,
           },
         ],

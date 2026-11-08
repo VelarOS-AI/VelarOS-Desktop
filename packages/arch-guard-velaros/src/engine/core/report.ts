@@ -116,6 +116,8 @@ class CheckReportSection {
 /** 聚合多个 CheckReport 的总结果。 */
 class ReportAggregate {
   readonly reports: CheckReport[] = []
+  /** 未完成的检查不是可抑制或可冻结的普通违规。 */
+  readonly executionErrors: CheckExecutionError[] = []
 
   public add(report: CheckReport): void {
     this.reports.push(report)
@@ -130,7 +132,7 @@ class ReportAggregate {
   }
 
   public get hasFailures(): boolean {
-    return this.failingReports.length > 0
+    return this.executionErrors.length > 0 || this.failingReports.length > 0
   }
 
   public summary(): ReportSummary {
@@ -147,6 +149,11 @@ class ReportAggregate {
       failingChecks: this.failingReports.length,
     }
   }
+}
+
+interface CheckExecutionError {
+  checkId: string
+  message: string
 }
 
 interface ReportSummary {

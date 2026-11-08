@@ -11,6 +11,9 @@ import type { Reporter } from './types'
 const stylishReporter: Reporter = {
   name: 'stylish',
   report(aggregate) {
+    for (const error of aggregate.executionErrors) {
+      console.error(`arch-guard: check ${error.checkId} did not complete: ${error.message}`)
+    }
     if (!aggregate.hasFailures && aggregate.allViolations.length === 0) {
       const { totalChecks } = aggregate.summary()
       console.info(`arch-guard: ${totalChecks} checks passed.`)
