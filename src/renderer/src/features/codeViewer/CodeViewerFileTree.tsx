@@ -21,6 +21,7 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'
 
 import { useTimerScope } from '@/hooks/ui/useTimerScope'
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
 import { rendererIpc } from '@/ipc'
 
@@ -29,6 +30,7 @@ import type { CodeViewerGitDecorations } from './codeViewerTypes'
 import styles from '@/styles/features/CodeViewer.module.css'
 
 const DirectoryListLimit = 600
+const SearchDebounceMs = 250
 const SearchEntriesLimit = 30
 const SearchContentLimit = 40
 
@@ -43,9 +45,37 @@ interface CodeViewerFileTreeProps {
 }
 
 interface FileTreeSearchResults {
-  query: string
   entries: WorkspaceProjectDirectoryEntry[]
   matches: WorkspaceProjectContentSearchMatch[]
+}
+
+type DirectoryOutcome =
+  | { status: 'ready'; entries: WorkspaceProjectDirectoryEntry[] }
+  | { status: 'error'; error: AppError }
+
+interface RootDirectoryState {
+  sessionId: string
+  projectRoot: string
+  outcome: Nullable<DirectoryOutcome>
+}
+
+interface ChildDirectoryRead {
+  request: symbol
+  outcome: Nullable<DirectoryOutcome>
+}
+
+interface FileTreeSearchRequest {
+  sessionId: string
+  projectRoot: string
+  query: string
+}
+
+interface FileTreeSearchState {
+  request: FileTreeSearchRequest
+  outcome:
+    | { status: 'idle' | 'loading' }
+    | { status: 'ready'; results: FileTreeSearchResults }
+    | { status: 'error'; error: AppError }
 }
 
 function sortDirectoryEntries(
@@ -68,6 +98,30 @@ function hasChangedDescendant(
   return false
 }
 
+async function searchProjectFiles(request: FileTreeSearchRequest): Promise<FileTreeSearchResults> {
+  const query = request.query.trim()
+  const [entries, content] = await Promise.all([
+    rendererIpc.project
+      .searchProjectEntries({
+        sessionId: request.sessionId,
+        projectRoot: request.projectRoot,
+        query,
+        limit: SearchEntriesLimit,
+      })
+      .then((result) => Result.unwrap(result)),
+    rendererIpc.project
+      .searchProjectContent({
+        sessionId: request.sessionId,
+        projectRoot: request.projectRoot,
+        query,
+        limit: SearchContentLimit,
+        maxResultsPerFile: 3,
+      })
+      .then((result) => Result.unwrap(result)),
+  ])
+  return { entries: entries.entries, matches: content.matches }
+}
+
 /** 纯读文件树：项目目录惰性展开 + 文件名/内容双通道搜索。 */
 export function CodeViewerFileTree({
   sessionId,
@@ -77,160 +131,148 @@ export function CodeViewerFileTree({
   refreshKey,
   onOpenFile,
 }: CodeViewerFileTreeProps): ReactElement {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
   const timers = useTimerScope('CodeViewerFileTree')
-  const [rootEntries, setRootEntries] = useState<Nullable<WorkspaceProjectDirectoryEntry[]>>(null)
-  const [childrenByPath, setChildrenByPath] = useState<
-    ReadonlyMap<string, WorkspaceProjectDirectoryEntry[]>
-  >(() => new Map())
+  const [rootDirectory, setRootDirectory] = useState<RootDirectoryState>(() => ({
+    sessionId,
+    projectRoot: workspaceRootPath,
+    outcome: null,
+  }))
+  const [childrenByPath, setChildrenByPath] = useState<ReadonlyMap<string, ChildDirectoryRead>>(
+    () => new Map()
+  )
   const [expandedPaths, setExpandedPaths] = useState<ReadonlySet<string>>(() => new Set())
-  const [treeError, setTreeError] = useState<Nullable<string>>(null)
-  const [searchQuery, setSearchQuery] = useState('')
-  const [searchResults, setSearchResults] = useState<Nullable<FileTreeSearchResults>>(null)
-  const [isSearchPending, setIsSearchPending] = useState(false)
+  const [search, setSearch] = useState<FileTreeSearchState>(() => ({
+    request: { sessionId, projectRoot: workspaceRootPath, query: '' },
+    outcome: { status: 'idle' },
+  }))
   const expandedPathsRef = useRef(expandedPaths)
   expandedPathsRef.current = expandedPaths
   const loadGeneration = useRef(0)
+  const searchIsCurrent =
+    search.request.sessionId === sessionId && search.request.projectRoot === workspaceRootPath
+  const searchQuery = searchIsCurrent ? search.request.query : ''
+  const rootOutcome =
+    rootDirectory.sessionId === sessionId && rootDirectory.projectRoot === workspaceRootPath
+      ? rootDirectory.outcome
+      : null
 
   const loadDirectory = useMemoizedFn(
-    async (path: Nullable<string>): Promise<Nullable<WorkspaceProjectDirectoryEntry[]>> => {
-      try {
-        const result = Result.unwrap(
-          await rendererIpc.project.listProjectDirectory({
-            sessionId,
-            projectRoot: workspaceRootPath,
-            path: toOptional(path),
-            limit: DirectoryListLimit,
-          })
-        )
-        return sortDirectoryEntries(result.entries)
-      } catch (error) {
-        if (!path) setTreeError(AppError.from(error).message)
-        return null
-      }
+    async (path: Nullable<string>): Promise<WorkspaceProjectDirectoryEntry[]> => {
+      const result = Result.unwrap(
+        await rendererIpc.project.listProjectDirectory({
+          sessionId,
+          projectRoot: workspaceRootPath,
+          path: toOptional(path),
+          limit: DirectoryListLimit,
+        })
+      )
+      return sortDirectoryEntries(result.entries)
     }
   )
 
-  const reloadLoadedDirectories = useMemoizedFn(async (): Promise<void> => {
-    const generation = ++loadGeneration.current
-    setTreeError(null)
-    const nextRoot = await loadDirectory(null)
-    if (generation !== loadGeneration.current) return
-    if (nextRoot) setRootEntries(nextRoot)
-
-    const loadedPaths = [...expandedPathsRef.current]
-    const loadedChildren = await Promise.all(
-      loadedPaths.map(async (path) => [path, await loadDirectory(path)] as const)
-    )
-    if (generation !== loadGeneration.current) return
+  const loadChildDirectory = useMemoizedFn((path: string, generation: number): void => {
+    const request = Symbol(path)
     setChildrenByPath((current) => {
-      // 折叠目录的旧缓存失效，下次展开重新读取；展开状态与选中文件不变。
-      const next = new Map<string, WorkspaceProjectDirectoryEntry[]>()
-      for (const [path, entries] of loadedChildren) {
-        if (entries) next.set(path, entries)
-      }
-      for (const path of expandedPathsRef.current) {
-        if (!loadedPaths.includes(path) && current.has(path)) next.set(path, current.get(path)!)
-      }
+      const previous = current.get(path)?.outcome
+      const next = new Map(current)
+      next.set(path, { request, outcome: previous?.status === 'ready' ? previous : null })
       return next
     })
+
+    const publish = (outcome: DirectoryOutcome): void => {
+      if (generation !== loadGeneration.current) return
+      setChildrenByPath((current) => {
+        if (current.get(path)?.request !== request) return current
+        const next = new Map(current)
+        next.set(path, { request, outcome })
+        return next
+      })
+    }
+    void loadDirectory(path).then(
+      (entries) => publish({ status: 'ready', entries }),
+      (error: unknown) => publish({ status: 'error', error: AppError.from(error) })
+    )
   })
 
   useEffect(() => {
-    const generation = ++loadGeneration.current
-    setRootEntries(null)
+    const expanded = new Set<string>()
     setChildrenByPath(new Map())
-    setExpandedPaths(new Set())
-    setTreeError(null)
-    setSearchQuery('')
-    setSearchResults(null)
-
-    void loadDirectory(null).then((entries) => {
-      if (entries && generation === loadGeneration.current) setRootEntries(entries)
+    setExpandedPaths(expanded)
+    expandedPathsRef.current = expanded
+    setSearch({
+      request: { sessionId, projectRoot: workspaceRootPath, query: '' },
+      outcome: { status: 'idle' },
     })
+  }, [sessionId, workspaceRootPath])
+
+  useEffect(() => {
+    const generation = ++loadGeneration.current
+    const scope = { sessionId, projectRoot: workspaceRootPath }
+    setRootDirectory((current) =>
+      current.sessionId === sessionId &&
+      current.projectRoot === workspaceRootPath &&
+      current.outcome?.status === 'ready'
+        ? current
+        : { ...scope, outcome: null }
+    )
+    const publish = (outcome: DirectoryOutcome): void => {
+      if (generation === loadGeneration.current) setRootDirectory({ ...scope, outcome })
+    }
+    void loadDirectory(null).then(
+      (entries) => publish({ status: 'ready', entries }),
+      (error: unknown) => publish({ status: 'error', error: AppError.from(error) })
+    )
+    const expanded = expandedPathsRef.current
+    // 折叠目录的缓存失效；新展开的读取由自己的记录发布，不被整表回执覆盖。
+    setChildrenByPath((current) => new Map([...current].filter(([path]) => expanded.has(path))))
+    for (const path of expanded) loadChildDirectory(path, generation)
     return () => {
       loadGeneration.current++
     }
-  }, [loadDirectory, workspaceRootPath])
+  }, [loadChildDirectory, loadDirectory, refreshKey, sessionId, workspaceRootPath])
 
   useEffect(() => {
-    if (refreshKey <= 0) return
-
-    void reloadLoadedDirectories()
-  }, [refreshKey, reloadLoadedDirectories])
-
-  useEffect(() => {
-    const query = searchQuery.trim()
-    if (!query) {
-      setSearchResults(null)
-      setIsSearchPending(false)
+    const request = search.request
+    const query = request.query.trim()
+    if (request.sessionId !== sessionId || request.projectRoot !== workspaceRootPath || !query)
       return
-    }
 
-    setIsSearchPending(true)
-    const timer = timers.after(250, () => {
-      void (async () => {
-        try {
-          const [entriesResult, contentResult] = await Promise.all([
-            rendererIpc.project.searchProjectEntries({
-              sessionId,
-              projectRoot: workspaceRootPath,
-              query,
-              limit: SearchEntriesLimit,
-            }),
-            rendererIpc.project.searchProjectContent({
-              sessionId,
-              projectRoot: workspaceRootPath,
-              query,
-              limit: SearchContentLimit,
-              maxResultsPerFile: 3,
-            }),
-          ])
-          setSearchResults({
-            query,
-            entries: entriesResult.ok ? entriesResult.data.entries : [],
-            matches: contentResult.ok ? contentResult.data.matches : [],
-          })
-        } finally {
-          setIsSearchPending(false)
-        }
-      })()
+    let cancelled = false
+    const publish = (outcome: FileTreeSearchState['outcome']): void => {
+      if (cancelled) return
+      setSearch((current) => (current.request === request ? { request, outcome } : current))
+    }
+    const timer = timers.after(SearchDebounceMs, () => {
+      void searchProjectFiles(request).then(
+        (results) => publish({ status: 'ready', results }),
+        (error: unknown) => publish({ status: 'error', error: AppError.from(error) })
+      )
     })
 
     return () => {
+      cancelled = true
       timer.cancel()
     }
-  }, [searchQuery, sessionId, timers, workspaceRootPath])
+  }, [search.request, sessionId, timers, workspaceRootPath])
 
-  const toggleDirectory = useMemoizedFn(
-    async (entry: WorkspaceProjectDirectoryEntry): Promise<void> => {
-      const isExpanded = expandedPathsRef.current.has(entry.path)
-      setExpandedPaths((current) => {
-        const next = new Set(current)
-        if (isExpanded) next.delete(entry.path)
-        else next.add(entry.path)
-        return next
-      })
+  const toggleDirectory = useMemoizedFn((entry: WorkspaceProjectDirectoryEntry): void => {
+    const isExpanded = expandedPathsRef.current.has(entry.path)
+    const next = new Set(expandedPathsRef.current)
+    if (isExpanded) next.delete(entry.path)
+    else next.add(entry.path)
+    expandedPathsRef.current = next
+    setExpandedPaths(next)
 
-      if (isExpanded) return
-
-      const generation = loadGeneration.current
-      const entries = await loadDirectory(entry.path)
-      if (!entries || generation !== loadGeneration.current) return
-
-      setChildrenByPath((current) => {
-        const next = new Map(current)
-        next.set(entry.path, entries)
-        return next
-      })
-    }
-  )
+    if (isExpanded) return
+    loadChildDirectory(entry.path, loadGeneration.current)
+  })
 
   const renderEntryRows = (entries: WorkspaceProjectDirectoryEntry[], depth: number): ReactNode =>
     entries.map((entry) => {
       const isDirectory = entry.type === 'directory'
       const isExpanded = isDirectory && expandedPaths.has(entry.path)
-      const children = isExpanded ? childrenByPath.get(entry.path) : undefined
+      const children = isExpanded ? childrenByPath.get(entry.path)?.outcome : null
       const gitStatus = gitDecorations.get(entry.path)
 
       return (
@@ -244,7 +286,7 @@ export function CodeViewerFileTree({
             style={{ '--code-viewer-tree-depth': depth } as CSSProperties}
             title={entry.path}
             onClick={() => {
-              if (isDirectory) void toggleDirectory(entry)
+              if (isDirectory) toggleDirectory(entry)
               else onOpenFile(entry.path)
             }}
           >
@@ -263,8 +305,16 @@ export function CodeViewerFileTree({
             )}
           </button>
           {isExpanded &&
-            (children ? (
-              renderEntryRows(children, depth + 1)
+            (children?.status === 'ready' ? (
+              renderEntryRows(children.entries, depth + 1)
+            ) : children?.status === 'error' ? (
+              <div
+                className={styles.treeLoading}
+                style={{ '--code-viewer-tree-depth': depth + 1 } as CSSProperties}
+                role="alert"
+              >
+                {translateAppErrorMessage(locale, children.error)}
+              </div>
             ) : (
               <div
                 className={styles.treeLoading}
@@ -326,27 +376,37 @@ export function CodeViewerFileTree({
           value={searchQuery}
           placeholder={t('codeViewer.searchPlaceholder')}
           spellCheck={false}
-          onChange={(event) => setSearchQuery(event.target.value)}
+          onChange={(event) => {
+            const query = event.target.value
+            setSearch({
+              request: { sessionId, projectRoot: workspaceRootPath, query },
+              outcome: { status: query.trim() ? 'loading' : 'idle' },
+            })
+          }}
         />
       </div>
       <div className={styles.treeScroll}>
         {searchQuery.trim() ? (
-          isSearchPending && !searchResults ? (
+          search.outcome.status === 'loading' ? (
             <div className={styles.treeLoading} aria-busy="true">
               {t('codeViewer.treeLoading')}
             </div>
-          ) : searchResults ? (
-            renderSearchResults(searchResults)
+          ) : search.outcome.status === 'error' ? (
+            <div className={styles.treeEmpty} role="alert">
+              <Text tone="secondary">{translateAppErrorMessage(locale, search.outcome.error)}</Text>
+            </div>
+          ) : search.outcome.status === 'ready' ? (
+            renderSearchResults(search.outcome.results)
           ) : null
-        ) : treeError ? (
-          <div className={styles.treeEmpty}>
-            <Text tone="secondary">{treeError}</Text>
+        ) : rootOutcome?.status === 'error' ? (
+          <div className={styles.treeEmpty} role="alert">
+            <Text tone="secondary">{translateAppErrorMessage(locale, rootOutcome.error)}</Text>
           </div>
-        ) : rootEntries ? (
-          isEmpty(rootEntries) ? (
+        ) : rootOutcome?.status === 'ready' ? (
+          isEmpty(rootOutcome.entries) ? (
             <div className={styles.treeEmpty}>{t('codeViewer.emptyDirectory')}</div>
           ) : (
-            renderEntryRows(rootEntries, 0)
+            renderEntryRows(rootOutcome.entries, 0)
           )
         ) : (
           <div className={styles.treeLoading} aria-busy="true">
