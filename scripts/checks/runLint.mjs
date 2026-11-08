@@ -8,6 +8,7 @@ import ts from 'typescript'
 
 import { TypecheckPartitions } from '../typecheck/partitions.mjs'
 import { qualityDeadline, runQualityProcess } from './qualityProcess.mjs'
+import { createTypedLintParser } from './typedLintParser.mjs'
 
 if (process.platform === 'win32') {
   const priority = getPriority()
@@ -69,33 +70,50 @@ if (partitionFlag >= 0) {
   const group = groups.find((candidate) => candidate.name === args[partitionFlag + 1])
   if (!group) throw new Error('Unknown lint partition')
   const { ESLint } = await import('eslint')
-  const program = group.options
-    ? ts.createProgram([...group.files, ...group.declarations], group.options)
-    : null
-  const engine = new ESLint({
-    cwd: root,
-    fix,
-    ruleFilter: ({ severity }) => severity === 2,
-    errorOnUnmatchedPattern: false,
-    overrideConfig: group.config
-      ? [
-          {
-            files: ['**/*.{ts,tsx}'],
-            languageOptions: {
-              parserOptions: { project: false, programs: [program], tsconfigRootDir: root },
+  // 只读检查沿用分组静态程序；只有修复模式才需要随当轮 code 更新类型服务。
+  const parserOwner =
+    group.options && fix
+      ? createTypedLintParser([...group.files, ...group.declarations], group.options, root)
+      : null
+  try {
+    const engine = new ESLint({
+      cwd: root,
+      fix,
+      ruleFilter: ({ severity }) => severity === 2,
+      errorOnUnmatchedPattern: false,
+      overrideConfig: group.config
+        ? [
+            {
+              files: ['**/*.{ts,tsx}'],
+              languageOptions: {
+                ...(parserOwner ? { parser: parserOwner.parser } : {}),
+                parserOptions: {
+                  project: false,
+                  ...(!fix
+                    ? {
+                        programs: [
+                          ts.createProgram([...group.files, ...group.declarations], group.options),
+                        ],
+                      }
+                    : {}),
+                  tsconfigRootDir: root,
+                },
+              },
             },
-          },
-        ]
-      : [],
-  })
-  const results = []
-  for (const file of group.files) results.push(...(await engine.lintFiles([file])))
-  console.info(`[lint] ${group.name}: ${results.length} files`)
-  if (fix) await ESLint.outputFixes(results)
-  const failures = ESLint.getErrorResults(results)
-  if (failures.length) {
-    console.error((await engine.loadFormatter('stylish')).format(failures))
-    process.exitCode = 1
+          ]
+        : [],
+    })
+    const results = []
+    for (const file of group.files) results.push(...(await engine.lintFiles([file])))
+    console.info(`[lint] ${group.name}: ${results.length} files`)
+    if (fix) await ESLint.outputFixes(results)
+    const failures = ESLint.getErrorResults(results)
+    if (failures.length) {
+      console.error((await engine.loadFormatter('stylish')).format(failures))
+      process.exitCode = 1
+    }
+  } finally {
+    parserOwner?.dispose()
   }
 } else {
   if (args.some((arg) => arg !== '--fix')) throw new Error('Unknown lint option')
