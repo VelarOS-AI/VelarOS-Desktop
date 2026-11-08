@@ -2,7 +2,7 @@ import type { ChatGenerateSuggestionsRequest, ChatGenerateSuggestionsResponse } 
 import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
 import { z } from 'zod'
 
-import { isWorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 
 import { RequiredStringSchema, single, withSession } from '../../adapters/ipc/schemaPrimitives'
 import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
@@ -93,7 +93,7 @@ export function buildChatSuggestionsSystemPrompt(
 const ChatGenerateSuggestionsRequestSchema = withSession({
   phase: z.enum(['new-session', 'next-turn']),
   locale: z.enum(['zh-CN', 'en-US']),
-  space: z.string().refine(isWorkspaceSpaceKind).optional(),
+  space: z.string().refine(spaceRegistry.isRegistered).optional(),
   workspaceRoot: z.string().max(4_096).optional(),
   browserSiteUrl: z.string().max(4_096).optional(),
   workspaceHint: z.string().max(4_096).optional(),

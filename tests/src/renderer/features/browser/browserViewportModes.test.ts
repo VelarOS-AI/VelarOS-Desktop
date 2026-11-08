@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 
-import type { BrowserViewportWithDeviceMode } from '@shared/browser/browserViewport'
 import {
   resolveBrowserViewModeForViewport,
   resolveBrowserViewModeViewport,
@@ -51,7 +50,7 @@ void describe('browser viewport modes', () => {
         width: 390,
         height: 844,
         mobile: true,
-      } as BrowserViewportWithDeviceMode),
+      }),
       'mobile'
     )
     assert.equal(
@@ -59,20 +58,21 @@ void describe('browser viewport modes', () => {
         width: 390,
         height: 844,
         mobile: false,
-      } as BrowserViewportWithDeviceMode),
+      }),
       null
     )
   })
 
-  void test('uses an explicit device mode before falling back to viewport width', () => {
+  void test('uses the Platform device mode and treats omitted mobile as desktop at every width', () => {
     assert.equal(resolveBrowserViewportMode({ width: 1280, height: 720 }), 'desktop')
-    assert.equal(resolveBrowserViewportMode({ width: 430, height: 932 }), 'mobile')
+    assert.equal(resolveBrowserViewportMode({ width: 430, height: 932 }), 'desktop')
+    assert.equal(resolveBrowserViewModeForViewport({ width: 390, height: 844 }), null)
     assert.equal(
       resolveBrowserViewportMode({
         width: 1440,
         height: 900,
         mobile: true,
-      } as BrowserViewportWithDeviceMode),
+      }),
       'mobile'
     )
     assert.equal(
@@ -80,7 +80,7 @@ void describe('browser viewport modes', () => {
         width: 390,
         height: 844,
         mobile: false,
-      } as BrowserViewportWithDeviceMode),
+      }),
       'desktop'
     )
   })
@@ -161,6 +161,16 @@ void describe('browser viewport modes', () => {
     assert.deepEqual(normalizeBrowserViewportResolution({ width: 120, height: 9999 }), {
       width: 320,
       height: 2160,
+      mobile: false,
+    })
+  })
+
+  void test('sends viewport dimensions and device semantics without preset presentation metadata', () => {
+    const preset = BrowserViewportResolutionPresets[0]
+    assert.deepEqual(normalizeBrowserViewportResolution(preset), {
+      width: preset.width,
+      height: preset.height,
+      mobile: preset.mobile,
     })
   })
 
@@ -182,7 +192,7 @@ void describe('browser viewport modes', () => {
     })
     assert.deepEqual(
       resolveKeyboardResizedBrowserViewport(
-        { width: 390, height: 844, mobile: true } as BrowserViewportWithDeviceMode,
+        { width: 390, height: 844, mobile: true },
         'ArrowRight',
         10
       ),

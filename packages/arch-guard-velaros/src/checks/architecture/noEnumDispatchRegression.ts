@@ -11,7 +11,7 @@
  *   ① `case WorkspaceSpaceKind.X`         —— switch 分派
  *   ② `… === / !== WorkspaceSpaceKind.X`  —— 相等比较分派（两侧皆算）
  *   ③ `[WorkspaceSpaceKind.X]:`           —— 枚举键字面量表
- * 查表路径（`getSpaceDescriptor(WorkspaceSpaceKind.X)`、`return WorkspaceSpaceKind.X`、
+ * 查表路径（`spaceRegistry.get(WorkspaceSpaceKind.X)`、`return WorkspaceSpaceKind.X`、
  * `id: WorkspaceSpaceKind.X`、`Record<WorkspaceSpaceKind, …>` 类型）**不计**——那正是迁移终点形态。
  * 仿 workbenchProductBoundary / kernelClusterBoundary 模板。
  */
@@ -66,7 +66,7 @@ const noEnumDispatchRegression = defineCheck({
     '空间可组装棘轮：WorkspaceSpaceKind 硬分派（switch-case / 相等比较 / 枚举键字面量表）文件基线只减不增；新增分派文件即红，改查空间 descriptor 后 baseline 条目自然 stale。',
   verifies: [
     '是否有文件新增 WorkspaceSpaceKind switch-case / === 比较 / 枚举键字面量表硬分派。',
-    '既有分派文件是否改为查 SpaceRegistry / getSpaceDescriptor 后从基线退出。',
+    '既有分派文件是否改为查 SpaceRegistry / spaceRegistry.get 后从基线退出。',
   ],
   tags: ['velaros', 'spaces', 'ratchet'],
   defaultSeverity: 'error',
@@ -96,7 +96,7 @@ const noEnumDispatchRegression = defineCheck({
           fingerprintInput: `no-enum-dispatch-regression::${relativeFile}`,
           message: `${relativeFile}: 含 WorkspaceSpaceKind 硬分派（${[...tally.labels].join(
             ' / '
-          )}，共 ${tally.occurrences} 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。`,
+          )}，共 ${tally.occurrences} 处）；空间可组装要求改查 SpaceRegistry/spaceRegistry.get（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。`,
         })
       }
     }

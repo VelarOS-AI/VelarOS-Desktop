@@ -9,8 +9,7 @@
 /**
  * 浏览器 webview 的共享登录态 partition。
  *
- * 登录态全局化：所有会话共用一个持久 profile；文件产物仍按「会话 + 站点」
- * 隔离在成员目录 browser/ 分区。
+ * 所有浏览器会话共用一个持久 profile；文件产物在 browser-sites 下按站点隔离。
  */
 export const SharedBrowserWebviewPartition = 'persist:velaros-browser'
 

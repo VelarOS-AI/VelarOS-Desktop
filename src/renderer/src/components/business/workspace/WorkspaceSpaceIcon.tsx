@@ -3,7 +3,7 @@ import { type IconWeight } from '@phosphor-icons/react'
 
 import { WorkspaceSpaceIcon as UiWorkspaceSpaceIcon } from '@velaros-ai/ui'
 
-import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
+import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { type WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { ChromeBrowserIcon } from '@/components/ChromeBrowserIcon'
 
@@ -21,7 +21,7 @@ interface WorkspaceSpaceIconProps {
 export function WorkspaceSpaceIcon({ space, size, weight }: WorkspaceSpaceIconProps): ReactElement {
   return (
     <UiWorkspaceSpaceIcon
-      iconName={getSpaceDescriptor(space).iconName}
+      iconName={spaceRegistry.get(space).iconName}
       size={size}
       weight={weight}
       renderBrowserIcon={({ size: iconSize }) => <ChromeBrowserIcon size={iconSize} />}

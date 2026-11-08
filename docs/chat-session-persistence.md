@@ -26,6 +26,8 @@ storage/chat/
 
 子 Agent 摘要同时保存执行卡的 `threadId`、稳定身份 `agentId` 和展示名称 `agentName`。同一 Agent 续跑会新增执行卡，但沿用名称；不同 Agent 在成员会话内分配不重复的名称，恢复和重放不重新抽取。旧记录从执行卡身份中的 jobId 恢复稳定身份，并修正重名；任务标题和模型显示独立于身份名称。
 
+成员的 `space` 必须是当前描述注册表已登记的身份。恢复先校验该字段，退役身份（如 `engine`）、缺失值与未知身份均拒绝；不会映射成其他空间或改写输入记录。
+
 ## folder 注册表
 
 - `folders.json`（schema v1）是 folder 的唯一真值：`title`、`titleManuallyEdited`、`isPinned`、`sidebarOrder`、`archivedAt`、`archivedMembers`、`createdAt`、`updatedAt`、`memberSessionIds`、`activeMemberSessionId`，外加顶层 `activeFolderId`。成员的 manifest 不复制这些字段，folder 的改动只重写注册表。

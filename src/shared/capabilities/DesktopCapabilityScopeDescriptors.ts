@@ -1,12 +1,8 @@
-import { toNullable } from '@velaros-ai/velaros/core'
+import { isPresent, isString, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { BuiltinSkillNames } from '@velaros-ai/velaros/skills/contracts'
 
-import {
-  registerWorkspaceSpaceKind,
-  WorkspaceSpaceKind as Scope,
-  type WorkspaceSpaceKind,
-} from './DesktopCapabilityScopes'
+import { WorkspaceSpaceKind as Scope, type WorkspaceSpaceKind } from './DesktopCapabilityScopes'
 
 export type SpaceBinding = 'root' | 'site' | 'none'
 export type SpaceToolScope = 'system' | 'project' | 'browser'
@@ -14,7 +10,7 @@ export type SpaceToolScope = 'system' | 'project' | 'browser'
 type SpaceMemoryScopeKind = 'system' | 'project-root' | 'site'
 
 export interface SpaceDescriptor {
-  id: WorkspaceSpaceKind
+  readonly id: WorkspaceSpaceKind
   text: {
     labelKey: string
     hintKey: string
@@ -142,11 +138,14 @@ class DesktopCapabilityScopeRegistry {
     return [...this.byId.values()]
   }
 
+  /** 登记与验证共用同一份身份键，回调可直接交给边界 schema。 */
+  public readonly isRegistered = (value: unknown): value is WorkspaceSpaceKind =>
+    isString(value) && this.byId.has(value)
+
   /** Feature 在主进程与 renderer 的启动装配中注册同一描述，卸载时释放。 */
   public register(descriptor: SpaceDescriptor): () => void {
     if (this.byId.has(descriptor.id) || descriptor.defaultForBinding)
       throw new AppError('CONFLICT', `工作区已存在或试图替换默认绑定：${descriptor.id}`)
-    const unregister = registerWorkspaceSpaceKind(descriptor.id)
     this.byId.set(descriptor.id, descriptor)
     this.publish()
     let active = true
@@ -154,7 +153,6 @@ class DesktopCapabilityScopeRegistry {
       if (!active) return
       active = false
       this.byId.delete(descriptor.id)
-      unregister()
       this.publish()
     }
   }
@@ -170,14 +168,29 @@ class DesktopCapabilityScopeRegistry {
 
   public resolve(id: LooseOptional<string>): Nullable<SpaceDescriptor> {
     const normalized = id?.trim()
-    return normalized ? toNullable(this.byId.get(normalized as WorkspaceSpaceKind)) : null
+    return normalized ? toNullable(this.byId.get(normalized)) : null
   }
 }
 
 export const spaceRegistry = new DesktopCapabilityScopeRegistry()
 
-export function getSpaceDescriptor(id: WorkspaceSpaceKind): SpaceDescriptor {
-  return spaceRegistry.get(id)
+/** 可选请求允许省略空间；显式给出的身份必须已注册。 */
+export function parseOptionalWorkspaceSpaceKind(
+  value: unknown,
+  label = 'capability scope'
+): WorkspaceSpaceKind | undefined {
+  if (!isPresent(value)) return undefined
+  return assertWorkspaceSpaceKind(value, label)
+}
+
+/** 持久会话等必需身份不做旧值替换或缺省空间推断。 */
+export function assertWorkspaceSpaceKind(
+  value: unknown,
+  label = 'capability scope'
+): WorkspaceSpaceKind {
+  if (spaceRegistry.isRegistered(value)) return value
+  const ids = spaceRegistry.list().map((descriptor) => descriptor.id)
+  throw new TypeError(`${label} must be one of: ${ids.join(', ')}`)
 }
 
 /**

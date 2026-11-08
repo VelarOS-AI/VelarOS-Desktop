@@ -14,7 +14,7 @@ import type {
   ProviderModelCatalog,
 } from '@velaros-ai/velaros/model/contracts'
 
-import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
+import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import type { WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
   getDesktopAvailableProviderModels,
@@ -59,7 +59,7 @@ function toVelarManagedModelOptionValue(model: string): string {
 export function getVelarManagedModelUseCase(
   workspaceSpace: WorkspaceSpaceKindValue
 ): CloudManagedModelUseCase {
-  switch (getSpaceDescriptor(workspaceSpace).toolScope) {
+  switch (spaceRegistry.get(workspaceSpace).toolScope) {
     case 'browser':
       return 'browser'
     case 'project':

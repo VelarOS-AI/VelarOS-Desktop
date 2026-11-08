@@ -7,11 +7,11 @@ import type { BrowserWindow } from 'electron'
 import { isEmpty, isFalse, toOptional } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
-import { inferWorkspaceSpaceFromBindings } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import {
+  inferWorkspaceSpaceFromBindings,
   parseOptionalWorkspaceSpaceKind,
-  type WorkspaceSpaceKind,
-} from '@shared/capabilities/DesktopCapabilityScopes'
+} from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
 import type { RuntimeInspectionApi } from '../../application/services/RuntimeInspectionService'
 import type { SessionInspectionApi } from '../../application/services/SessionInspectionService'

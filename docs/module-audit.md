@@ -11,13 +11,13 @@
 | 顺序 | 模块范围 | 状态与结论 |
 | --- | --- | --- |
 | D01 | `src/shared` 根文件、`constants`，除 `toolRendering.ts` | 完成：移除供应商替代、重复默认配置、旧聊天凭据回读与无引用全局类型；修正 IPv6 本机地址与配置加载竞态。保留搜索摘要的 Unicode 边界、IPC 错误描述校验及当前市场路由 |
-| D02 | `src/shared/browser`、`capabilities` | 待查 |
-| D03 | `src/shared/conversation`、`constants/toolRendering.ts` | 待查 |
+| D02 | `src/shared/browser`、`capabilities` | 完成：直接使用 Platform 视口合同，删除宽度猜测与旧空间迁移；身份登记、校验和注销共用同一注册表；删除描述查询转发 |
+| D03 | `src/shared/conversation`、`constants/toolRendering.ts` | 待查；候选：命令台旧工具结果的类型与判定冲突、子任务身份旧回推、判别字段隐式字符串转换 |
 | D04 | `packages/ipc/src` 根文件与 `desktopContracts` | 待查 |
 | D05 | `packages/ipc/src/protocol` | 待查 |
 | D06 | `src/main/domain/types`、`rules`，按文件名排序 | 待查；核对执行配置缺少系统供应商行时回读请求凭据的分支 |
 | D07 | `src/main/utils` | 待查 |
-| D08 | `src/main/infrastructure/storage` | 待查 |
+| D08 | `src/main/infrastructure/storage` | 待查；核对启动时的活动成员回退与显式对话选择规则是否一致 |
 | D09 | `src/main/infrastructure/conversation` | 待查 |
 | D10 | `src/main/infrastructure` 其余文件、`native`、`process` | 待查 |
 | D11 | `src/main/application/state` | 待查 |
@@ -26,7 +26,7 @@
 | D14 | `src/main/adapters/ipc` | 待查 |
 | D15 | `src/main/adapters/hooks`、`windows` | 待查 |
 | D16 | `src/main/bootstrap`、`src/main/index.ts`、`src/preload` | 待查 |
-| D17 | `src/renderer/src/hooks/chat/state` | 待查 |
+| D17 | `src/renderer/src/hooks/chat/state` | 待查；核对子任务旧 DAG 与工作区目标等字段是否仍有当前生产者 |
 | D18 | `src/renderer/src/hooks/chat` 其余子模块，按目录名排序 | 待查 |
 | D19 | `src/renderer/src/hooks` 其余子模块，按目录名排序 | 待查；核对系统配置加载失败时的用户可见状态、初始化前写入与跨配置广播顺序 |
 | D20 | `src/renderer/src/runtime`、`contexts` | 待查；核对账户快照 `managedModel` 单值的旧版本回退 |
@@ -63,6 +63,8 @@
 
 ## 当前游标
 
-D02。尚未完成全部仓库排查。
+D03。尚未完成全部仓库排查。
 
 D01 已通过格式、完整源码门（196 秒）、四个顺序类型分区和 262 个回归文件；隔离 Electron/CDP 验证目录未就绪时不读聊天配置，就绪后保留动态供应商与模型，读取一次、无配置回写。检查器验证阻塞单独提交，资源预算与检查范围保持不变。
+
+D02 已通过格式、完整源码门（177 秒）、四个顺序类型分区和 263 个回归文件。两条新回归先复现旧空间改写与视口模式错误，再验证修复；隔离 Electron/CDP 冒烟通过并确认数据代际 2，临时数据已清理。初次 lint 的冷启动超时未放宽限制，逐文件跟踪与原预算复核后完整入口通过。

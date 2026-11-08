@@ -31,7 +31,7 @@ import {
 } from '@velaros-ai/velaros/core'
 import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
-import { resolveStoredWorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import { assertWorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { createDesktopChatTimelineSnapshot } from '@shared/conversation/DesktopChatPersistenceAdapter'
 import { restoreDesktopConversationMessages } from '@shared/conversation/DesktopChatPersistenceAdapter'
 import type { ProductConversationMessage as ChatMessage } from '@shared/conversation/ProductConversation'
@@ -491,6 +491,7 @@ function normalizeStoredMessagePaging(value: unknown): Nullable<ChatMessagePagin
 // ─── 磁盘恢复 ─────────────────────────────────────────────────────────────────
 
 export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
+  const resolvedSpace = assertWorkspaceSpaceKind(stored.space)
   // 成员即会话：每条磁盘记录就是一个工作区固定的成员会话，无需容器内 context 隔离元数据校验。
   const interrupted =
     stored.isStreaming ||
@@ -531,7 +532,6 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
   const derivedTitle = deriveSessionTitle(messages)
   const { executionModes: _executionModes, ...storedSessionFields } = stored
   const restoredExecutionModes = normalizeExecutionModes(stored.executionModes)
-  const resolvedSpace = resolveStoredWorkspaceSpaceKind(stored.space)
   const resolvedStoredSessionFields = {
     space: resolvedSpace,
     goalMode: restoredExecutionModes.includes('goal'),

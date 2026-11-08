@@ -8,10 +8,8 @@ import type { ChatFolderRegistryEntry, ChatFolderRegistrySnapshot } from '@velar
 import { isArray, isNumber, toNullable } from '@velaros-ai/velaros/core'
 import { asRecord, readStringScalar } from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
 
-import {
-  isWorkspaceSpaceKind,
-  type WorkspaceSpaceKind,
-} from '@shared/capabilities/DesktopCapabilityScopes'
+import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
 import type { HookSessionIndexEntry } from '../types/InspectionTypes'
 import type { SessionCatalogEntry } from '../types/InspectionTypes'
@@ -127,7 +125,7 @@ export function buildVelarHookSessionCatalog(
 
 /** 非法空间数据在只读索引中视为缺席。 */
 export function toIndexedSpace(value: unknown): Nullable<WorkspaceSpaceKind> {
-  return isWorkspaceSpaceKind(value) ? value : null
+  return spaceRegistry.isRegistered(value) ? value : null
 }
 
 /** 成员精确匹配优先，文件夹按最近更新的成员寻址。 */

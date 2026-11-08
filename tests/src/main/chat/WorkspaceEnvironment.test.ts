@@ -2,13 +2,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import {
+  assertWorkspaceSpaceKind,
   inferWorkspaceSpaceFromBindings,
   spaceRegistry,
 } from '../../../../src/shared/capabilities/DesktopCapabilityScopeDescriptors'
-import {
-  isWorkspaceSpaceKind,
-  resolveStoredWorkspaceSpaceKind,
-} from '../../../../src/shared/capabilities/DesktopCapabilityScopes'
 
 void test('工作区默认环境隔离任务指引和常用合同', () => {
   const daily = spaceRegistry.get('system')
@@ -41,8 +38,8 @@ void test('Feature 工作区注册同步身份、快捷入口和环境，释放�
   })
   const release = spaceRegistry.register(descriptor)
   try {
-    assert.equal(isWorkspaceSpaceKind(descriptor.id), true)
-    assert.equal(resolveStoredWorkspaceSpaceKind(descriptor.id), descriptor.id)
+    assert.equal(spaceRegistry.isRegistered(descriptor.id), true)
+    assert.equal(assertWorkspaceSpaceKind(descriptor.id), descriptor.id)
     assert.equal(
       spaceRegistry.get(descriptor.id).environment.instructions,
       descriptor.environment.instructions
@@ -56,7 +53,7 @@ void test('Feature 工作区注册同步身份、快捷入口和环境，释放�
     release()
     unsubscribe()
   }
-  assert.equal(isWorkspaceSpaceKind(descriptor.id), false)
+  assert.equal(spaceRegistry.isRegistered(descriptor.id), false)
   assert.equal(notifications, 2)
   assert.equal(inferWorkspaceSpaceFromBindings({ workspaceRoot: '/project' }), 'project')
 })

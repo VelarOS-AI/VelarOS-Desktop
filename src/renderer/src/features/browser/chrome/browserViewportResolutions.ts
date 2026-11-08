@@ -1,10 +1,4 @@
 import type { BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
-import { isUndefined } from '@velaros-ai/velaros/core'
-
-import {
-  type BrowserViewportWithDeviceMode,
-  readBrowserViewportMobile,
-} from '@shared/browser/browserViewport'
 
 import type { BrowserViewMode } from '../hooks/browserPageStage.shared'
 
@@ -159,14 +153,11 @@ export function groupBrowserViewportResolutionPresets(): BrowserViewportResoluti
 }
 
 export function normalizeBrowserViewportResolution(
-  viewport: BrowserViewportWithDeviceMode
-): BrowserViewportWithDeviceMode {
-  const normalized: BrowserViewportWithDeviceMode = {
+  viewport: BrowserViewportOptions
+): BrowserViewportOptions {
+  return {
     width: Math.min(3840, Math.max(320, Math.round(viewport.width))),
     height: Math.min(2160, Math.max(240, Math.round(viewport.height))),
+    mobile: !!viewport.mobile,
   }
-  // 没声明设备模式的视口保持原形（缺省即桌面），不补 mobile 键。
-  const mobile = readBrowserViewportMobile(viewport)
-  if (!isUndefined(mobile)) normalized.mobile = mobile
-  return normalized
 }

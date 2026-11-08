@@ -41,6 +41,8 @@ Platform 与 UI 默认消费 `resources/runtime-snapshot.json` 固定的发布�
 
 空间描述的唯一来源是 `src/shared/capabilities/DesktopCapabilityScopeDescriptors.ts`：绑定形态、工具作用域、记忆作用域与每轮的空间契约。
 
+身份登记、校验和注销使用该注册表的同一份键集。持久会话必须声明当前已注册空间，退役或缺失身份直接报错。浏览器设备模式使用 Platform 视口合同的 `mobile` 字段，未指定即桌面；视口尺寸只决定页面显示范围。
+
 工作区任务环境由同一描述表的 `environment` 声明，基础 Node/npm 与领域任务提示词分开。注册工作区可以贡献自己的提示词、默认能力及启动快捷入口；Feature 产品装配器通过 `spaceRegistry.register` 接入。主会话和 worker 共用工作区环境，详见 [工作区任务环境](./workspace-environments.md)。
 
 | 空间              | 绑定   | 说明                                                                                                                                                    |

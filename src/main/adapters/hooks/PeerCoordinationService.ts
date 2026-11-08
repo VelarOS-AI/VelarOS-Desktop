@@ -11,7 +11,7 @@ import type { BrowserWindow } from 'electron'
 import { stableStringify, toNullable, toOptional } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
-import { isWorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { userFacingError } from '@shared/UserFacingError'
 
 import type { SessionInspectionApi } from '../../application/services/SessionInspectionService'
@@ -172,7 +172,7 @@ export class PeerCoordinationService implements PeerCoordinationApi {
       sessionId,
       folderId: current.folderId,
       workspaceRoot: toOptional(member.workspaceRoot),
-      space: isWorkspaceSpaceKind(member.space) ? member.space : undefined,
+      space: spaceRegistry.isRegistered(member.space) ? member.space : undefined,
       messageId: `peer-spawn:${randomUUID()}`,
       timestamp: Date.now(),
       peerOrigin: {

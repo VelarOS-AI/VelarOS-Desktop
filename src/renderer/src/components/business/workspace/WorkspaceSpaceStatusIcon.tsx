@@ -5,7 +5,7 @@ import {
   type WorkspaceSpaceStatusTone,
 } from '@velaros-ai/ui'
 
-import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
+import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { type WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { ChromeBrowserIcon } from '@/components/ChromeBrowserIcon'
 
@@ -27,7 +27,7 @@ export function WorkspaceSpaceStatusIcon({
   return (
     <UiWorkspaceSpaceStatusIcon
       {...rest}
-      iconName={getSpaceDescriptor(space).iconName}
+      iconName={spaceRegistry.get(space).iconName}
       renderBrowserIcon={({ size: iconSize }) => <ChromeBrowserIcon size={iconSize} />}
     />
   )
