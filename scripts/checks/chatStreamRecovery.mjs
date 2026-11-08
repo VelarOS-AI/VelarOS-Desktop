@@ -13,7 +13,7 @@ import { ChatStreamProjectionCheckpoint } from '../../src/renderer/src/hooks/cha
 import { ChatStreamIngressOrder } from '../../src/renderer/src/hooks/chat/runtime/models/ChatStreamIngressOrder'
 import { createDesktopChatStreamPacer } from '../../src/renderer/src/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamPacer'
 import { replayChatStreamProjectionItem } from '../../src/renderer/src/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingEventApplicators'
-import { conversationNoticeText } from '../../src/renderer/src/hooks/chat/state/stream/chatStreamConversationState'
+import { conversationNoticeText } from '../../src/renderer/src/hooks/chat/state/stream/chatStreamConversationContentState'
 import { createSession } from '../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
   serializeSessionForDiskSnapshot,

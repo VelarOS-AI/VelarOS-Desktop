@@ -6,7 +6,7 @@ import { isAwaitingInteractionRunStatus } from '../../runtime/models/chatRuntime
 import { applyInteractionAnswerToSession } from '../session/chatExecutionActions'
 
 import { applyAwaitingConfirmationState, applyAwaitingInputState } from './chatStreamAwaitState'
-import { withoutConversationPreviews } from './chatStreamConversationState'
+import { withoutConversationPreviews } from './chatStreamConversationMessages'
 import { applyErrorState, applyStreamErrorToSession } from './chatStreamFailureState'
 import {
   applyAbortedState,

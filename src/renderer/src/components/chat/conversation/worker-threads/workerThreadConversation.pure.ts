@@ -1,12 +1,8 @@
-import type { ConversationView } from '@velaros-ai/ui/conversation'
+import { type ConversationView, type ConversationWorkerThread } from '@velaros-ai/ui/conversation'
 
-import type { ChatWorkerThread } from '@/hooks/chat/runtime/models/chatTypes'
 import { createRuntimeState } from '@/hooks/chat/state/session/chatSessionFactories'
 import type { MessageKey } from '@/i18n/messages/index'
-import {
-  projectConversationRuntimeForUi,
-  projectProductConversationMessagesForUi,
-} from '@/runtime/conversation/projectProductConversationForUi'
+import { projectConversationRuntimeForUi } from '@/runtime/conversation/projectProductConversationForUi'
 
 import {
   createWorkerThreadTranscriptMessages,
@@ -16,7 +12,7 @@ import {
 /** 子会话只适配数据，布局、执行状态、工具卡和滚动全部交给主聊天面板。 */
 export function workerThreadConversation(
   sessionId: string,
-  thread: ChatWorkerThread,
+  thread: ConversationWorkerThread,
   t: (key: MessageKey, params?: Record<string, string | number>) => string
 ): ConversationView {
   const active = isWorkerThreadActive(thread)
@@ -53,7 +49,7 @@ export function workerThreadConversation(
     sessionId: `${sessionId}:${thread.threadId}`,
     activeMemberSessionId: `${sessionId}:${thread.threadId}`,
     supportsProjectFiles: false,
-    messages: projectProductConversationMessagesForUi(messages),
+    messages,
     messageRunMarkers:
       assistant?.role === 'assistant' &&
       (thread.status === 'completed' || thread.status === 'failed' || thread.status === 'aborted')

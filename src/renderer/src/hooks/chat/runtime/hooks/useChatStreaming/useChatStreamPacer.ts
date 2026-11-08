@@ -19,7 +19,7 @@ import {
   ChatStreamRevealLedger,
   type ChatStreamShownText,
 } from '@/hooks/chat/runtime/models/ChatStreamRevealLedger'
-import { conversationNoticeText } from '@/hooks/chat/state/stream/chatStreamConversationState'
+import { conversationNoticeText } from '@/hooks/chat/state/stream/chatStreamConversationContentState'
 
 import type { ChatStreamEventApplicator } from '../../ChatStreamEventApplicator'
 

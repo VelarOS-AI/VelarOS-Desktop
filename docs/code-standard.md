@@ -19,7 +19,7 @@
 - 类型写朴素：不用条件类型链、递归类型表达业务，泛型参数不超过两个。
 - 具名函数与方法写返回类型，类成员写访问修饰符；类型用顶层 `import type`，不写 `import('…').X`（门：`velaros/source-layer-boundaries`）。
 - `any` 只在动态边界小范围使用并当场收窄；禁 `as unknown as X`（门：`code-style/forbid-double-cast-bridge`），单个 `as` 只用于解析后的桥接、无泛型驱动的返回和配 `satisfies` 的字面量。
-- 可枚举的值写字面量联合，铺成表用 `satisfies` 让漏项报错；空间差异查 `getSpaceDescriptor`，不对 `WorkspaceSpaceKind` 写分支或枚举键表（门：`velaros/no-enum-dispatch-regression`）。
+- 可枚举的值写字面量联合，铺成表用 `satisfies` 让漏项报错；空间差异查描述注册表，不对 `WorkspaceSpaceKind` 写分支或枚举键表（门：`velaros/no-enum-dispatch-regression`）。
 - 外部输入（IPC、磁盘、env、模型输出）在边界用 zod 或共享守卫解析一次，之后信任类型。
 - 运行时判断用 `@velaros-ai/core` 的守卫（`isString`、`isPresent`、`isEmpty`…），不散写 `typeof`、`.length === 0`、`=== true`（门：`code-style/forbid-raw-runtime-type-guards` 等）；自定义守卫写成 `x is Foo`，放在 `Foo` 旁边。
 - 链路内已保证存在的值用 `!`，跨函数、跨异步的不变量用 `assertPresent` / `assertInvariant`；不写 `if (!x) return` 把断链藏成空转。

@@ -13,9 +13,10 @@ import {
 } from '@/hooks/chat/state/session/chatSessionPersistence'
 import { applyNoticeToSession } from '@/hooks/chat/state/stream/chatStreamConversationState'
 import type { MessageKey } from '@/i18n/messages/index'
+import { projectConversationWorkerThreadForUi } from '@/runtime/conversation/projectProductConversationForUi'
 
 const t = (key: MessageKey): string => key
-const priorActivity: NonNullable<ConversationAgentProjection['activity']> = [
+const priorActivity: ConversationAgentProjection['activity'] = [
   {
     kind: 'conversation-text',
     payload: {
@@ -33,6 +34,7 @@ const previous: ConversationAgentProjection = {
   anchorId: null,
   task: '合并与独立复核',
   profile: 'general',
+  phase: 'synthesizing',
   status: 'completed',
   answer: '合并与独立复核已完成，可开始制作。',
   error: null,
@@ -66,10 +68,23 @@ void test('reusing an agent retains history but a new activation never shows the
   assert.equal(active.agentName, old.agentName)
   assert.equal(active.title, '制作Excel评审工作簿')
   assert.equal(active.messages[0]?.timestamp, 10)
-  assert.equal(getWorkerThreadSummaryText(old, t), previous.answer)
-  assert.equal(getWorkerThreadSummaryText(active, t), 'status.phaseRequestingModel')
   assert.equal(
-    getWorkerThreadSummaryText({ ...active, output: previous.answer, summary: previous.answer }, t),
+    getWorkerThreadSummaryText(projectConversationWorkerThreadForUi(old), t),
+    previous.answer
+  )
+  assert.equal(
+    getWorkerThreadSummaryText(projectConversationWorkerThreadForUi(active), t),
+    'status.phaseRequestingModel'
+  )
+  assert.equal(
+    getWorkerThreadSummaryText(
+      projectConversationWorkerThreadForUi({
+        ...active,
+        output: previous.answer,
+        summary: previous.answer,
+      }),
+      t
+    ),
     'status.phaseRequestingModel'
   )
 
@@ -89,8 +104,14 @@ void test('reusing an agent retains history but a new activation never shows the
       },
     ],
   })
-  assert.equal(getWorkerThreadSummaryText(session.workerThreads[1]!, t), '正在整理评分公式。')
-  assert.equal(getWorkerThreadSummaryText(session.workerThreads[0]!, t), previous.answer)
+  assert.equal(
+    getWorkerThreadSummaryText(projectConversationWorkerThreadForUi(session.workerThreads[1]!), t),
+    '正在整理评分公式。'
+  )
+  assert.equal(
+    getWorkerThreadSummaryText(projectConversationWorkerThreadForUi(session.workerThreads[0]!), t),
+    previous.answer
+  )
 })
 
 void test('restored previous activations stay out of the live summary until new reasoning arrives', () => {
@@ -100,10 +121,13 @@ void test('restored previous activations stay out of the live summary until new 
   const session = apply(restored, next)
   const active = session.workerThreads[1]!
   assert.equal(active.messages[0]?.timestamp, previous.startedAt)
-  assert.equal(getWorkerThreadSummaryText(active, t), 'status.phaseRequestingModel')
+  assert.equal(
+    getWorkerThreadSummaryText(projectConversationWorkerThreadForUi(active), t),
+    'status.phaseRequestingModel'
+  )
   assert.equal(
     getWorkerThreadSummaryText(
-      {
+      projectConversationWorkerThreadForUi({
         ...active,
         messages: [
           ...active.messages,
@@ -114,7 +138,7 @@ void test('restored previous activations stay out of the live summary until new 
             blocks: [{ type: 'thinking', text: '检查工作簿公式之间的依赖。' }],
           },
         ],
-      },
+      }),
       t
     ),
     'chat.workerThreadThinking'

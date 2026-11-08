@@ -344,7 +344,7 @@ function ChatPage({
 
   return (
     <ChatThinkingVisibilityProvider visible={!!composer.control.input.thinkingVisibility?.value}>
-      <ChatCommandConsoleEntryPoint messages={session.messages} sessionId={session.id} />
+      <ChatCommandConsoleEntryPoint sessionId={session.id} />
       {isBrowserLayoutActive ? (
         <Suspense fallback={<ChatWindow mainPane={workspaceChromeChatPane} />}>
           <LazyChatBrowserStageEntryPoint

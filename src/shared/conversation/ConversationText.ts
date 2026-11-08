@@ -30,6 +30,7 @@ export function isConversationTextProjection(value: unknown): value is Conversat
       (isPlainObject(value.parentInput) &&
         (isUndefined(value.parentInput.appliedTurnId) ||
           isString(value.parentInput.appliedTurnId)))) &&
-    ['preview', 'accepted', 'rejected'].includes(String(value.phase))
+    isString(value.phase) &&
+    ['preview', 'accepted', 'rejected'].includes(value.phase)
   )
 }

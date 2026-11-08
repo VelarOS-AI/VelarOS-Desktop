@@ -5,13 +5,13 @@ import { StyleUtils } from '@velaros-ai/ui'
 import {
   ChatConversationPane,
   ConversationActionPortProvider,
+  type ConversationWorkerThread,
   emptyConversationActionPort,
   type FileChangeSummaryListEntry,
   useScrollToBottom,
 } from '@velaros-ai/ui/conversation'
 
 import { useWorkerThreadDetail } from '@/features/agentSurface/hooks/useWorkerThreadDetail'
-import type { ChatWorkerThread } from '@/hooks/chat/runtime/models/chatTypes'
 import type { MessageKey } from '@/i18n/messages/index'
 
 import { workerThreadConversation } from './workerThreadConversation.pure'
@@ -22,7 +22,7 @@ const cx = StyleUtils.bindCx(styles)
 
 interface WorkerThreadThreadBodyProps {
   sessionId: string
-  thread: ChatWorkerThread
+  thread: ConversationWorkerThread
   shouldScrollThreadBody: boolean
   variant: 'default' | 'side'
   activeProjectRoot?: LooseOptional<string>

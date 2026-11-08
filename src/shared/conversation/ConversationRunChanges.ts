@@ -118,7 +118,8 @@ function isRunFileChange(value: unknown): value is ConversationRunFileChange {
     value.root.length <= ConversationRunChangesLimits.pathChars &&
     isNonBlankString(value.path) &&
     value.path.length <= ConversationRunChangesLimits.pathChars &&
-    FileStatuses.includes(String(value.status)) &&
+    isString(value.status) &&
+    FileStatuses.includes(value.status) &&
     isCount(value.additions) &&
     isCount(value.deletions) &&
     isBoolean(value.binary) &&

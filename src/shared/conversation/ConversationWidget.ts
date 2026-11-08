@@ -1,7 +1,9 @@
+import { isFiniteNumber, isPlainObject, isString } from '@velaros-ai/velaros/core'
+
 /** 小部件展示沿用可靠 notice 通道：模型用 `velaros:widget` 的 `show` 交来一个，就在运行消息里画一个。 */
 export const ConversationWidgetNotice = 'conversation-widget'
 
-export interface ConversationWidgetProjection {
+interface ConversationWidgetProjection {
   /** 小部件身份：交来它的那次调用的身份。 */
   id: string
   runId: string
@@ -14,9 +16,27 @@ export interface ConversationWidgetProjection {
 }
 
 /** 标题与代码的上限，与 Platform `velaros:widget` 的约定一致。 */
-export const ConversationWidgetLimits = Object.freeze({
+const ConversationWidgetLimits = Object.freeze({
   titleChars: 200,
   codeChars: 120_000,
   minHeight: 120,
   maxHeight: 900,
 })
+
+/** 只接受形状完整、长度与高度都在约定里的小部件。 */
+export function isConversationWidgetProjection(
+  value: unknown
+): value is ConversationWidgetProjection {
+  return (
+    isPlainObject(value) &&
+    isString(value.id) &&
+    isString(value.runId) &&
+    isString(value.title) &&
+    value.title.length <= ConversationWidgetLimits.titleChars &&
+    isString(value.code) &&
+    value.code.length <= ConversationWidgetLimits.codeChars &&
+    isFiniteNumber(value.height) &&
+    value.height >= ConversationWidgetLimits.minHeight &&
+    value.height <= ConversationWidgetLimits.maxHeight
+  )
+}

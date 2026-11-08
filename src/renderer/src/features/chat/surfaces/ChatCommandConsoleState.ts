@@ -9,15 +9,6 @@ import type {
 
 const MaximumSessions = 16
 
-/** 显示层按 UTF-16 长度截断时，把边界留在完整字符之后。 */
-function commandOutputDisplayLimit(value: string, maximum = 6_000): number {
-  const last = value.charCodeAt(maximum - 1)
-  const next = value.charCodeAt(maximum)
-  return last >= 0xd800 && last <= 0xdbff && next >= 0xdc00 && next <= 0xdfff
-    ? maximum - 1
-    : maximum
-}
-
 /** 谁起的命令：用户在命令台敲的，或 Agent 以交互方式起、等用户输入的。 */
 type ChatCommandConsoleTaskSource = 'human' | 'agent'
 
@@ -175,9 +166,5 @@ class ChatCommandConsoleStateStore {
   }
 }
 
-export {
-  ChatCommandConsoleStateStore,
-  commandOutputDisplayLimit,
-  EmptyChatCommandConsoleSessionState,
-}
+export { ChatCommandConsoleStateStore, EmptyChatCommandConsoleSessionState }
 export type { ChatCommandConsoleSessionState, ChatCommandConsoleTask }

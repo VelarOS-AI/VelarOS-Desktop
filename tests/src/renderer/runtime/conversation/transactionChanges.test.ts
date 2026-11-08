@@ -39,7 +39,7 @@ void test('commit notice before scripts creates a card and replay across persist
 
 void test('preview cleanup preserves transaction-only messages', async () => {
   const { withoutConversationPreviews } =
-    await import('@/hooks/chat/state/stream/chatStreamConversationState')
+    await import('@/hooks/chat/state/stream/chatStreamConversationMessages')
   const session = applyNoticeToSession(createSession(), {
     type: 'notice',
     kind: ConversationTransactionChangesNotice,

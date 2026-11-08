@@ -3,7 +3,10 @@ import { test } from 'node:test'
 
 import type { ChatStreamNoticeEvent } from '@velaros/ipc/protocol'
 
-import { ConversationScriptNotice } from '@shared/conversation/ConversationScript'
+import {
+  ConversationScriptNotice,
+  type ConversationScriptProjection,
+} from '@shared/conversation/ConversationScript'
 import { ConversationTextNotice } from '@shared/conversation/ConversationText'
 import { ConversationThinkingNotice } from '@shared/conversation/ConversationThinking'
 import { ChatStreamEventApplicator } from '@/hooks/chat/runtime/ChatStreamEventApplicator'
@@ -13,10 +16,8 @@ import { ChatStreamProjectionCheckpoint } from '@/hooks/chat/runtime/models/Chat
 import { ChatStreamRevealLedger } from '@/hooks/chat/runtime/models/ChatStreamRevealLedger'
 import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
 import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
-import {
-  applyNoticeToSession,
-  conversationNoticeText,
-} from '@/hooks/chat/state/stream/chatStreamConversationState'
+import { conversationNoticeText } from '@/hooks/chat/state/stream/chatStreamConversationContentState'
+import { applyNoticeToSession } from '@/hooks/chat/state/stream/chatStreamConversationState'
 
 const Answer = '你好，这是一段比较长的回答，用来看它是不是一帧一帧地出现在界面上。'
 
@@ -43,6 +44,7 @@ const script: ChatStreamNoticeEvent = {
   kind: ConversationScriptNotice,
   payload: {
     id: 'conversation:script:run-1:turn-1:0',
+    kind: 'execute',
     runId: 'run-1',
     turnId: 'turn-1',
     status: 'writing',
@@ -50,7 +52,8 @@ const script: ChatStreamNoticeEvent = {
     sourceTruncated: false,
     error: null,
     calls: [],
-  },
+    durationMs: null,
+  } satisfies ConversationScriptProjection,
 }
 
 type Block = ChatSession['messages'][number]['blocks'][number]

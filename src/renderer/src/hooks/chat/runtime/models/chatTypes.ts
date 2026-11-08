@@ -129,7 +129,7 @@ export interface ChatTurnContextSnapshot {
 export interface ChatWorkerThread {
   threadId: string
   /** 子 Agent 的稳定身份，同一 Agent 的多次激活共用名称。 */
-  agentId?: string
+  agentId: string
   activationId?: string
   /** 派发它的那张脚本卡；有它就挂在那张卡后面。 */
   anchorId?: string

@@ -22,6 +22,8 @@ const StatusBySummary = {
 } as const satisfies Record<ActAgentSummary['status'], ConversationAgentStatus>
 
 type AgentContent = Omit<ConversationAgentProjection, 'startedAt' | 'updatedAt'>
+type AgentContentUpdate = Omit<AgentContent, 'phase' | 'activity'> &
+  Partial<Pick<AgentContent, 'activity'>>
 
 interface AgentThread {
   /** 上次发出的内容（不含时刻），内容不变不重复发。 */
@@ -203,7 +205,7 @@ export class ConversationAgentBoard {
 
   private publish(
     turnId: string,
-    content: AgentContent,
+    content: AgentContentUpdate,
     sessionId?: string,
     phaseStartedAt?: number
   ): void {

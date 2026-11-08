@@ -1,9 +1,11 @@
 import { type ReactElement } from 'react'
 import type { ProjectRootEntry } from '@velaros/ipc'
 
-import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
+import {
+  type ConversationWorkerThread,
+  type FileChangeSummaryListEntry,
+} from '@velaros-ai/ui/conversation'
 
-import { type ChatWorkerThread } from '@/hooks/chat/runtime/models/chatTypes'
 import { useI18n } from '@/i18n/core/I18nContext'
 import { formatWorkerThreadDisplayName } from '@/utils/chat/workerThreadDisplay.utils'
 
@@ -14,7 +16,7 @@ import chatStyles from '@/styles/components/chat/ChatWindow.module.css'
 import stageStyles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
 
 interface WorkerThreadEditorPanelProps {
-  thread: ChatWorkerThread
+  thread: ConversationWorkerThread
   sessionId: string
   activeProjectRoot?: LooseOptional<string>
   projectRoots?: ProjectRootEntry[]

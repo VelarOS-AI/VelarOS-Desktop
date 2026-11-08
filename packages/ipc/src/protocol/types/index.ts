@@ -51,8 +51,8 @@ export interface ScriptExecutionBlock {
   type: 'script-execution'
   /** 稳定身份，同一张卡的更新原位替换。 */
   id: string
-  /** execute 执行一次，observe 登记持续观察，blobs 绑定原文；省略时按 execute 读。 */
-  kind?: 'execute' | 'observe' | 'blobs'
+  /** execute 执行一次，observe 登记持续观察，blobs 绑定原文。 */
+  kind: 'execute' | 'observe' | 'blobs'
   turnId: string
   status: 'writing' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'
   /** 宿主记录的执行起点，折叠与重新挂载不改变它。 */
@@ -63,8 +63,8 @@ export interface ScriptExecutionBlock {
   calls: ScriptExecutionCall[]
   /** 脚本本身失败（导入、检查或运行错误）的原因。 */
   error: Nullable<string>
-  /** 这次执行用了多少毫秒；还没有结果、或升级前存下的块没有时为空。 */
-  durationMs?: LooseOptional<number>
+  /** 这次执行用了多少毫秒；还没有结果时为 null。 */
+  durationMs: Nullable<number>
 }
 
 /**

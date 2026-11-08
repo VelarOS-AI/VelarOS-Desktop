@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | D01 | `src/shared` 根文件、`constants`，除 `toolRendering.ts` | 完成：移除供应商替代、重复默认配置、旧聊天凭据回读与无引用全局类型；修正 IPv6 本机地址与配置加载竞态。保留搜索摘要的 Unicode 边界、IPC 错误描述校验及当前市场路由 |
 | D02 | `src/shared/browser`、`capabilities` | 完成：直接使用 Platform 视口合同，删除宽度猜测与旧空间迁移；身份登记、校验和注销共用同一注册表；删除描述查询转发 |
-| D03 | `src/shared/conversation`、`constants/toolRendering.ts` | 待查；候选：命令台旧工具结果的类型与判定冲突、子任务身份旧回推、判别字段隐式字符串转换 |
+| D03 | `src/shared/conversation`、`constants/toolRendering.ts` | 完成：删除退役命令读取与旧字段补全；共享合同持有校验；稳定身份必填；通知按内容、Agent、消息落位拆分；子任务 UI 单向投影修复资料标题丢失 |
 | D04 | `packages/ipc/src` 根文件与 `desktopContracts` | 待查 |
 | D05 | `packages/ipc/src/protocol` | 待查 |
 | D06 | `src/main/domain/types`、`rules`，按文件名排序 | 待查；核对执行配置缺少系统供应商行时回读请求凭据的分支 |
@@ -26,11 +26,11 @@
 | D14 | `src/main/adapters/ipc` | 待查 |
 | D15 | `src/main/adapters/hooks`、`windows` | 待查 |
 | D16 | `src/main/bootstrap`、`src/main/index.ts`、`src/preload` | 待查 |
-| D17 | `src/renderer/src/hooks/chat/state` | 待查；核对子任务旧 DAG 与工作区目标等字段是否仍有当前生产者 |
+| D17 | `src/renderer/src/hooks/chat/state` | 待查；核对子任务旧 DAG 与工作区目标等字段是否仍有当前生产者，以及持久消息块的完整形状校验 |
 | D18 | `src/renderer/src/hooks/chat` 其余子模块，按目录名排序 | 待查 |
 | D19 | `src/renderer/src/hooks` 其余子模块，按目录名排序 | 待查；核对系统配置加载失败时的用户可见状态、初始化前写入与跨配置广播顺序 |
 | D20 | `src/renderer/src/runtime`、`contexts` | 待查；核对账户快照 `managedModel` 单值的旧版本回退 |
-| D21 | `src/renderer/src/features`，按目录名排序 | 待查 |
+| D21 | `src/renderer/src/features`，按目录名排序 | 待查；核对控制台提交在 IPC 成功前清空输入导致失败丢草稿 |
 | D22 | `src/renderer/src/components`，按目录名排序 | 待查 |
 | D23 | `src/renderer/src/pages`、渲染入口及路由 | 待查 |
 | D24 | `src/renderer/src/utils`、`i18n`、`styles` | 待查 |
@@ -63,8 +63,10 @@
 
 ## 当前游标
 
-D03。尚未完成全部仓库排查。
+D04。尚未完成全部仓库排查。
 
 D01 已通过格式、完整源码门（196 秒）、四个顺序类型分区和 262 个回归文件；隔离 Electron/CDP 验证目录未就绪时不读聊天配置，就绪后保留动态供应商与模型，读取一次、无配置回写。检查器验证阻塞单独提交，资源预算与检查范围保持不变。
 
 D02 已通过格式、完整源码门（177 秒）、四个顺序类型分区和 263 个回归文件。两条新回归先复现旧空间改写与视口模式错误，再验证修复；隔离 Electron/CDP 冒烟通过并确认数据代际 2，临时数据已清理。初次 lint 的冷启动超时未放宽限制，逐文件跟踪与原预算复核后完整入口通过。
+
+D03 已通过格式、完整源码门（179 秒）、四个顺序类型分区和 267 个回归文件（215 秒）。回归先复现判别字段误接纳数组、子任务资料卡标题丢失，再验证修复；隔离 Electron/CDP 冒烟与数据代际 2 检查通过。17 段消息落位与内容归约算法移动前后 token 一致；类型与运行夹具均使用当前合同。

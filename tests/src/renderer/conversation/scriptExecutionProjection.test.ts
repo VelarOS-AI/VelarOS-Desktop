@@ -3,11 +3,13 @@ import { test } from 'node:test'
 
 import type { ScriptExecutionBlock, TextBlock } from '@velaros/ipc/protocol'
 
+import { workerThreadConversation } from '@/components/chat/conversation/worker-threads/workerThreadConversation.pure'
+import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
+import { applyNoticeToSession } from '@/hooks/chat/state/stream/chatStreamConversationState'
 import {
   projectConversationWorkerThreadForUi,
   projectProductConversationMessageForUi,
   restoreConversationBlockForProduct,
-  restoreConversationWorkerThreadForProduct,
 } from '@/runtime/conversation/projectProductConversationForUi'
 import { projectScriptExecutionBlockForUi } from '@/runtime/conversation/scriptExecutionProjection'
 
@@ -29,6 +31,8 @@ const script = (
   type: 'script-execution',
   id: `conversation:script:run:${turnId}:${source.length}`,
   turnId,
+  kind: 'execute',
+  durationMs: null,
   status: 'succeeded',
   source,
   sourceTruncated: false,
@@ -37,6 +41,50 @@ const script = (
   ...changes,
 })
 const text = (turnId: string, value: string): TextBlock => ({ type: 'text', text: value, turnId })
+
+void test('a worker detail keeps its projected blob title', () => {
+  const session = applyNoticeToSession(createSession(), {
+    type: 'notice',
+    kind: 'conversation-agent',
+    payload: {
+      id: 'conversation:agent:execution:worker:0',
+      agentId: 'worker',
+      anchorId: null,
+      task: 'Read source',
+      profile: 'worker',
+      phase: 'synthesizing',
+      status: 'completed',
+      answer: '',
+      error: null,
+      startedAt: 1,
+      updatedAt: 2,
+      activity: [
+        {
+          kind: 'conversation-script',
+          payload: {
+            id: 'conversation:script:run:turn:blob',
+            kind: 'blobs',
+            runId: 'run',
+            turnId: 'turn',
+            blobName: 'Source document',
+            source: 'Document text',
+            sourceTruncated: false,
+            status: 'succeeded',
+            calls: [],
+            error: null,
+            durationMs: null,
+          },
+        },
+      ],
+    },
+  })
+  const projected = projectConversationWorkerThreadForUi(session.workerThreads[0]!)
+  const view = workerThreadConversation(session.id, projected, (key) => key)
+  const card = view.messages
+    .flatMap((message) => message.blocks)
+    .find((block) => block.type === 'script-execution')
+  assert.equal(card?.title, 'Source document')
+})
 
 void test('persisted execution timestamps survive UI projection and restoration', () => {
   const original = script('running', '// 正在读取', { status: 'running', startedAt: 10_000 })
@@ -82,13 +130,12 @@ void test('the turn narration stays in the text instead of moving into a card ti
   )
 })
 
-void test('a script without a leading comment leaves the title to the interface; old blocks read as execute', () => {
+void test('a script without a leading comment leaves the title to the interface', () => {
   const projected = projectScriptExecutionBlockForUi(
     script('turn-2', 'await shell.run() // 行尾注释不算')
   )
   assert.equal(projected.title, '')
   assert.equal(projected.error, undefined)
-  // 升级前存下的块没有 kind 与耗时
   assert.equal(projected.kind, 'execute')
   assert.equal(projected.durationMs, null)
   assert.equal(
@@ -101,6 +148,7 @@ void test('a script without a leading comment leaves the title to the interface;
 void test('a worker thread keeps the script card it hangs under when it reaches the interface', () => {
   const projected = projectConversationWorkerThreadForUi({
     threadId: 'conversation:agent:execution-1:job-1:0',
+    agentId: 'job-1',
     activationId: 'conversation:agent:execution-1:job-1:0',
     anchorId: 'conversation:script:run-1:turn-1:0',
     taskId: null,
@@ -140,9 +188,11 @@ void test('a worker thread keeps the script card it hangs under when it reaches 
       timestamp: 1500,
     },
   ]
-  const restored = restoreConversationWorkerThreadForProduct(projected)
-  assert.deepEqual(restored.messages[0].peerOrigin, origin)
-  assert.deepEqual(projectConversationWorkerThreadForUi(restored).messages[0].peerOrigin, origin)
+  const view = workerThreadConversation('parent', projected, (key) => key)
+  assert.deepEqual(
+    view.messages.find((message) => message.id === 'parent-input')?.peerOrigin,
+    origin
+  )
   assert.equal(projected.anchorId, 'conversation:script:run-1:turn-1:0')
   assert.equal(projected.output, '根目录下有 3 个文件。')
 })

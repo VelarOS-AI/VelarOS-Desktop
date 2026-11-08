@@ -1,8 +1,8 @@
+import type { ConversationWorkerThread } from '@velaros-ai/ui/conversation'
+import type { ChatMessage } from '@velaros-ai/ui/conversation/contracts'
 import { isEmpty } from '@velaros-ai/velaros/core'
 
-import { type ChatMessage, type ChatWorkerThread } from '@/hooks/chat/runtime/models/chatTypes'
 import { type MessageKey } from '@/i18n/messages/index'
-import { projectScriptExecutionBlockForUi } from '@/runtime/conversation/scriptExecutionProjection'
 
 type WorkerThreadLayoutKind = 'single' | 'two' | 'three' | 'grid'
 export type WorkerThreadPanelVariant = 'default' | 'side'
@@ -11,7 +11,7 @@ export function shouldExpandWorkerThreadInline(variant?: WorkerThreadPanelVarian
   return variant === 'side'
 }
 
-export function formatWorkerThreadTarget(thread: ChatWorkerThread): Nullable<string> {
+export function formatWorkerThreadTarget(thread: ConversationWorkerThread): Nullable<string> {
   const target = thread.workspaceTarget
   if (!target) return null
 
@@ -32,7 +32,7 @@ export function formatWorkerThreadTarget(thread: ChatWorkerThread): Nullable<str
 }
 
 export function getWorkerThreadStatusLabel(
-  thread: ChatWorkerThread,
+  thread: ConversationWorkerThread,
   t: (key: MessageKey, params?: Record<string, string | number>) => string
 ): string {
   switch (thread.status) {
@@ -56,7 +56,7 @@ export function getWorkerThreadStatusLabel(
   }
 }
 
-export function isWorkerThreadActive(thread: Pick<ChatWorkerThread, 'status'>): boolean {
+export function isWorkerThreadActive(thread: Pick<ConversationWorkerThread, 'status'>): boolean {
   return thread.status !== 'completed' && thread.status !== 'failed' && thread.status !== 'aborted'
 }
 
@@ -84,7 +84,7 @@ function getFirstSummaryCandidate(values: Array<Nullable<string> | undefined>): 
 }
 
 function getLatestActiveWorkerThreadBlock(
-  thread: ChatWorkerThread
+  thread: ConversationWorkerThread
 ): Nullable<ChatMessage['blocks'][number]> {
   for (let messageIndex = thread.messages.length - 1; messageIndex >= 0; messageIndex -= 1) {
     const message = thread.messages[messageIndex]
@@ -111,14 +111,14 @@ function getLatestActiveWorkerThreadBlock(
 }
 
 function getActiveWorkerThreadSummaryText(
-  thread: ChatWorkerThread,
+  thread: ConversationWorkerThread,
   t: (key: MessageKey, params?: Record<string, string | number>) => string
 ): Nullable<string> {
   const block = getLatestActiveWorkerThreadBlock(thread)
 
   switch (block?.type) {
     case 'script-execution':
-      return projectScriptExecutionBlockForUi(block).title || t('chat.workerThreadRunning')
+      return block.title || t('chat.workerThreadRunning')
     case 'thinking':
       return t('chat.workerThreadThinking')
     case 'tool-call':
@@ -131,7 +131,9 @@ function getActiveWorkerThreadSummaryText(
   }
 }
 
-export function resolveWorkerThreadSummaryTone(thread: ChatWorkerThread): WorkerThreadSummaryTone {
+export function resolveWorkerThreadSummaryTone(
+  thread: ConversationWorkerThread
+): WorkerThreadSummaryTone {
   switch (thread.status) {
     case 'completed':
       return 'completed'
@@ -148,7 +150,7 @@ export function resolveWorkerThreadSummaryTone(thread: ChatWorkerThread): Worker
 }
 
 export function getWorkerThreadSummaryText(
-  thread: ChatWorkerThread,
+  thread: ConversationWorkerThread,
   t: (key: MessageKey, params?: Record<string, string | number>) => string
 ): string {
   if (thread.status === 'failed' || thread.status === 'aborted') {
@@ -180,7 +182,7 @@ function formatWorkerThreadList(
 }
 
 function createWorkerThreadInputMessage(
-  thread: ChatWorkerThread,
+  thread: ConversationWorkerThread,
   t: (key: MessageKey, params?: Record<string, string | number>) => string
 ): Nullable<ChatMessage> {
   const dag = thread.dag
@@ -214,7 +216,7 @@ function hasWorkerThreadInputMessage(threadId: string, messages: readonly ChatMe
 }
 
 function createWorkerThreadOutputMessage(
-  thread: ChatWorkerThread,
+  thread: ConversationWorkerThread,
   t: (key: MessageKey, params?: Record<string, string | number>) => string
 ): ChatMessage {
   const workerText = thread.error
@@ -239,7 +241,7 @@ function createWorkerThreadOutputMessage(
 }
 
 function createWorkerThreadMessages(
-  thread: ChatWorkerThread,
+  thread: ConversationWorkerThread,
   t: (key: MessageKey, params?: Record<string, string | number>) => string
 ): ChatMessage[] {
   const inputMessage = createWorkerThreadInputMessage(thread, t)
@@ -251,7 +253,7 @@ function createWorkerThreadMessages(
 }
 
 export function createWorkerThreadTranscriptMessages(
-  thread: ChatWorkerThread,
+  thread: ConversationWorkerThread,
   t: (key: MessageKey, params?: Record<string, string | number>) => string
 ): ChatMessage[] {
   if (isEmpty(thread.messages)) return createWorkerThreadMessages(thread, t)

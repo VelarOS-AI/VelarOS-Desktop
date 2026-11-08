@@ -5,10 +5,7 @@ import type { SystemBackgroundTaskRecord } from '@velaros/ipc'
 
 import type { ShellDescriptor } from '@velaros-ai/velaros/execution/contracts'
 
-import {
-  ChatCommandConsoleStateStore,
-  commandOutputDisplayLimit,
-} from '../../../../../src/renderer/src/features/chat/surfaces/ChatCommandConsoleState'
+import { ChatCommandConsoleStateStore } from '../../../../../src/renderer/src/features/chat/surfaces/ChatCommandConsoleState'
 
 function consoleTask(id: string, startedAt = 1): SystemBackgroundTaskRecord {
   return {
@@ -44,13 +41,6 @@ const shell: ShellDescriptor = {
 }
 
 void describe('chat command console state', () => {
-  void test('keeps the command display boundary outside an emoji surrogate pair', () => {
-    const text = `${'x'.repeat(5_999)}🙂tail`
-    assert.equal(commandOutputDisplayLimit(text), 5_999)
-    assert.equal(text.slice(0, commandOutputDisplayLimit(text)), 'x'.repeat(5_999))
-    assert.equal(commandOutputDisplayLimit(`${'x'.repeat(6_000)}🙂`), 6_000)
-  })
-
   void test('registers a console task once and lets the console claim one first seen as the agent’s', () => {
     const store = new ChatCommandConsoleStateStore(100)
 

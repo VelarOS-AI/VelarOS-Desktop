@@ -8,11 +8,14 @@ import {
 import { getWorkerThreadSummaryText } from '@/components/chat/conversation/worker-threads/workerThreadPresentation.pure'
 import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
 import { applyNoticeToSession } from '@/hooks/chat/state/stream/chatStreamConversationState'
-import { projectProductConversationMessageForUi } from '@/runtime/conversation/projectProductConversationForUi'
+import {
+  projectConversationWorkerThreadForUi,
+  projectProductConversationMessageForUi,
+} from '@/runtime/conversation/projectProductConversationForUi'
 
 type Session = ReturnType<typeof createSession>
 
-function activity(runId: string): NonNullable<ConversationAgentProjection['activity']> {
+function activity(runId: string): ConversationAgentProjection['activity'] {
   return [
     {
       kind: 'conversation-text',
@@ -37,6 +40,7 @@ function agent(session: Session, changes: Partial<ConversationAgentProjection> =
       anchorId: null,
       task: '竞品证据与标准底表\n核实官方规格',
       profile: 'worker',
+      phase: 'requesting-model',
       model: 'gpt-5.6-sol',
       status: 'aborted',
       answer: '',
@@ -202,7 +206,7 @@ void test('cold summary-only recovery keeps original activity times and never ad
   const pending = agent(cold, { ...resumed, activity: old }).workerThreads[1]!
   assert.equal(pending.messages[0]!.timestamp, 1000)
   assert.notEqual(
-    getWorkerThreadSummaryText(pending, (key) => key),
+    getWorkerThreadSummaryText(projectConversationWorkerThreadForUi(pending), (key) => key),
     'Result of run-1'
   )
   const next = agent(cold, {
@@ -214,7 +218,7 @@ void test('cold summary-only recovery keeps original activity times and never ad
     [1000, 3200]
   )
   assert.equal(
-    getWorkerThreadSummaryText(next, (key) => key),
+    getWorkerThreadSummaryText(projectConversationWorkerThreadForUi(next), (key) => key),
     'Result of run-2'
   )
 })
@@ -240,7 +244,7 @@ void test('a new turn in the same run gets a current segment while historical tu
   )
   assert.equal(new Set(thread.messages.map((message) => message.id)).size, 2)
   assert.equal(
-    getWorkerThreadSummaryText(thread, (key) => key),
+    getWorkerThreadSummaryText(projectConversationWorkerThreadForUi(thread), (key) => key),
     '本次已检查。'
   )
   assert.deepEqual(
@@ -257,7 +261,7 @@ void test('unknown persisted activity times do not become current, and invalid t
   }).workerThreads[0]!
   assert.equal(pending.messages[0]!.timestamp, 0)
   assert.notEqual(
-    getWorkerThreadSummaryText(pending, (key) => key),
+    getWorkerThreadSummaryText(projectConversationWorkerThreadForUi(pending), (key) => key),
     'Result of run-old'
   )
   assert.equal(

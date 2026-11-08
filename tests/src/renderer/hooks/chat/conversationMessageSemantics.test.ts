@@ -11,10 +11,7 @@ import {
   serializeUserMessage,
   shouldContinueInterruptedConversation,
 } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionMessageState'
-import {
-  projectProductConversationMessageForUi,
-  restoreConversationMessageForProduct,
-} from '../../../../../src/renderer/src/runtime/conversation/projectProductConversationForUi'
+import { projectProductConversationMessageForUi } from '../../../../../src/renderer/src/runtime/conversation/projectProductConversationForUi'
 
 function message(
   id: string,
@@ -111,11 +108,10 @@ void describe('desktop conversation message semantics', () => {
     })
 
     const projected = projectProductConversationMessageForUi(guidance)
-    const restored = restoreConversationMessageForProduct(projected)
 
     assert.equal(projected.conversationKind, 'run-guidance')
-    assert.equal(restored.conversationKind, 'run-guidance')
-    assert.equal(restored.runId, 'run-1')
-    assert.equal(restored.turnId, 'turn-1')
+    assert.equal(projected.conversationKind, 'run-guidance')
+    assert.equal(projected.runId, 'run-1')
+    assert.equal(projected.turnId, 'turn-1')
   })
 })

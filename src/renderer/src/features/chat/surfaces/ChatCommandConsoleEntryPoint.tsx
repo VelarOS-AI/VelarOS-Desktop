@@ -1,7 +1,6 @@
 import { lazy, type ReactElement, Suspense, useEffect } from 'react'
 import type { SystemBackgroundTaskRecord } from '@velaros/ipc'
 
-import type { ChatMessage } from '@/hooks/chat/runtime/models/chatTypes'
 import { rendererIpc } from '@/ipc'
 
 import {
@@ -18,7 +17,6 @@ const LazyChatCommandConsoleSurface = lazy(async () =>
 )
 
 interface ChatCommandConsoleEntryPointProps {
-  messages: ChatMessage[]
   sessionId: string
 }
 
@@ -38,7 +36,6 @@ function awaitingInput(tasks: readonly SystemBackgroundTaskRecord[]): SystemBack
  * `chatCommandConsoleOpenStore` 的判决。
  */
 export function ChatCommandConsoleEntryPoint({
-  messages,
   sessionId,
 }: ChatCommandConsoleEntryPointProps): Nullable<ReactElement> {
   const windowState = useChatCommandConsoleWindowState()
@@ -76,7 +73,6 @@ export function ChatCommandConsoleEntryPoint({
       <LazyChatCommandConsoleSurface
         activationRequest={windowState.activationRequest}
         focusTaskId={windowState.focusTaskId}
-        messages={messages}
         sessionId={sessionId}
         onClose={() => setChatCommandConsoleOpen(false)}
       />

@@ -139,10 +139,6 @@
   min-height: 0;
 }
 
-.commandRow {
-  @apply min-w-0;
-}
-
 @media (max-width: 560px) {
   .body {
     grid-template-columns: minmax(0, 1fr);
@@ -162,108 +158,6 @@
     border-bottom: 0;
     border-right: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
   }
-}
-
-.commandCard {
-  --disclosure-summary-padding-x: 12px;
-  --disclosure-summary-padding-y: 8px;
-  --disclosure-content-padding-x: 12px;
-  --disclosure-content-padding-y: 10px;
-  border-radius: 0 !important;
-  background: transparent !important;
-}
-
-.commandCard[data-tone='running'] {
-  background: color-mix(in srgb, var(--status-blue) 4%, transparent) !important;
-}
-
-.commandCard :global(.velar-disclosure-summary) {
-  min-height: 38px;
-  gap: var(--ui-space-2);
-  transition: background-color var(--ui-transition-fast);
-}
-
-.commandCard :global(.velar-disclosure-summary:hover),
-.commandCard :global(.velar-disclosure-summary:focus-visible) {
-  background: color-mix(in srgb, var(--foreground) 4%, transparent);
-}
-
-.commandCard :global(.velar-disclosure-caret-wrap) {
-  width: 18px;
-  height: 18px;
-  margin-top: 0;
-  border-radius: 4px;
-  background: transparent;
-  box-shadow: none;
-}
-
-.commandCard :global(.velar-disclosure-summary:hover .velar-disclosure-caret-wrap),
-.commandCard :global(.velar-disclosure-summary:focus-visible .velar-disclosure-caret-wrap) {
-  background: color-mix(in srgb, var(--foreground) 6%, transparent);
-}
-
-.commandCard :global(.velar-disclosure-content-inner) {
-  background: color-mix(in srgb, var(--foreground) 2.5%, transparent);
-}
-
-.commandCard[data-state='open'] :global(.velar-disclosure-content-inner) {
-  border-top-color: color-mix(in srgb, var(--border) 58%, transparent);
-}
-
-.commandCard :global(.velar-disclosure-summary-main) {
-  min-width: 0;
-  flex: 1 1 auto;
-}
-
-.commandCard :global(.velar-disclosure-copy) {
-  min-width: 0;
-  flex: 1 1 auto;
-  overflow: hidden;
-}
-
-.commandCard :global(.velar-disclosure-title-row) {
-  min-width: 0;
-  max-width: 100%;
-  flex-wrap: nowrap;
-  overflow: hidden;
-}
-
-.commandCard :global(.velar-disclosure-title) {
-  min-width: 0;
-  max-width: 100%;
-  flex: 1 1 auto;
-  overflow: hidden;
-}
-
-.commandCard :global(.velar-tool-disclosure-card-title-label) {
-  @apply min-w-0 truncate font-mono;
-  flex: 1 1 auto;
-  max-width: 100%;
-  overflow: hidden;
-  font-size: 12px;
-  line-height: var(--ui-line-compact);
-  white-space: nowrap;
-}
-
-.commandCard :global(.velar-tool-disclosure-card-title-row) {
-  min-width: 0;
-  max-width: 100%;
-  flex: 1 1 auto;
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.commandTitle {
-  @apply block min-w-0 truncate;
-  max-width: 100%;
-}
-
-.leadingIcon {
-  @apply inline-flex h-4 w-4 shrink-0 items-center justify-center text-muted-foreground;
-}
-
-.cardMeta {
-  @apply flex min-w-0 shrink-0 items-center gap-2;
 }
 
 .commandInputDock {
@@ -313,22 +207,6 @@
 
 .commandInputSubmit:disabled {
   @apply cursor-default opacity-45;
-}
-
-.terminateButton {
-  @apply inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border px-2 py-1 font-medium text-foreground transition-colors;
-  border-color: color-mix(in srgb, var(--foreground) 16%, transparent);
-  background: color-mix(in srgb, var(--foreground) 4%, transparent);
-  font-size: 10px;
-  line-height: 1;
-}
-
-.terminateButton:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--foreground) 8%, transparent);
-}
-
-.terminateButton:disabled {
-  @apply cursor-default opacity-60;
 }
 
 .spinIcon {

@@ -19,6 +19,7 @@ import {
 } from '@/hooks/chat/state/session/chatSessionPersistence'
 import { applyNoticeToSession } from '@/hooks/chat/state/stream/chatStreamConversationState'
 import { translateMessage } from '@/i18n/core/i18n.shared'
+import { projectConversationWorkerThreadForUi } from '@/runtime/conversation/projectProductConversationForUi'
 
 type Session = ReturnType<typeof createSession>
 
@@ -193,7 +194,7 @@ void test('invalid script notices cannot mutate conversation history', () => {
   }
 })
 
-void test('observe cards keep their kind, and cards replayed from logs before kinds existed read as execute', () => {
+void test('observe cards keep their kind; missing kinds are rejected', () => {
   const kinds = (session: Session) =>
     session.messages.flatMap((message) =>
       message.blocks.flatMap((block) => (block.type === 'script-execution' ? [block.kind] : []))
@@ -206,11 +207,14 @@ void test('observe cards keep their kind, and cards replayed from logs before ki
     kind: ConversationScriptNotice,
     payload: legacy,
   })
-  assert.deepEqual(kinds(replayed), ['execute'])
+  assert.deepEqual(kinds(replayed), [])
 })
 
 const agentBase: ConversationAgentProjection = {
   id: 'conversation:agent:execution-1:job-1:0',
+  agentId: 'job-1',
+  phase: 'requesting-model',
+  activity: [],
   anchorId: 'conversation:script:run-1:turn-1:0',
   task: '数一数根目录的文件\n只数第一层',
   profile: 'worker',
@@ -261,13 +265,12 @@ void test('agent names are unique per session and survive resume, replay and res
   )
 })
 
-void test('legacy duplicate names are repaired and resumed cards share one identity', () => {
+void test('duplicate display names are allocated uniquely and resumed cards share their explicit identity', () => {
   let session = agentThread(createSession())
-  session = agentThread(session, { id: 'conversation:agent:execution-1:job-2:0' })
-  session = agentThread(session, { id: 'conversation:agent:execution-2:job-2:0' })
+  session = agentThread(session, { id: 'conversation:agent:execution-1:job-2:0', agentId: 'job-2' })
+  session = agentThread(session, { id: 'conversation:agent:execution-2:job-2:0', agentId: 'job-2' })
   const stored = JSON.parse(serializeSessionForDisk(session))
   for (const thread of stored.workerThreads) {
-    delete thread.agentId
     thread.agentName = 'Forge'
   }
   const restored = restoreSessionFromDisk(stored)
@@ -285,35 +288,51 @@ void test('worker data drives the same conversation runtime status as the main p
   const t = translateMessage.bind(null, 'zh-CN')
   const session = agentThread(createSession(), { phase: 'executing' })
   const worker = session.workerThreads[0]!
-  const active = workerThreadConversation(session.id, worker, t)
+  const active = workerThreadConversation(
+    session.id,
+    projectConversationWorkerThreadForUi(worker),
+    t
+  )
   assert.equal(active.runtime.teamPhase, 'executing')
   assert.equal(active.runtime.status, 'running')
   assert.equal(active.isStreaming, true)
-  assert.equal(getWorkerThreadSummaryText(worker, t), t('status.phaseExecuting'))
+  assert.equal(
+    getWorkerThreadSummaryText(projectConversationWorkerThreadForUi(worker), t),
+    t('status.phaseExecuting')
+  )
   assert.equal(active.messages.filter((message) => message.role === 'assistant').length, 0)
   const completed = workerThreadConversation(
     session.id,
-    { ...worker, status: 'completed', output: '检查通过' },
+    projectConversationWorkerThreadForUi({ ...worker, status: 'completed', output: '检查通过' }),
     t
   )
   assert.equal(completed.runtime.status, 'completed')
   assert.equal(completed.isStreaming, false)
   assert.equal(completed.messageRunMarkers.at(-1)?.status, 'completed')
   assert.equal(
-    getWorkerThreadSummaryText({ ...worker, status: 'completed' }, t),
+    getWorkerThreadSummaryText(
+      projectConversationWorkerThreadForUi({ ...worker, status: 'completed' }),
+      t
+    ),
     t('chat.workerThreadCompleted')
   )
   assert.equal(
-    getWorkerThreadSummaryText({ ...worker, status: 'failed' }, t),
+    getWorkerThreadSummaryText(
+      projectConversationWorkerThreadForUi({ ...worker, status: 'failed' }),
+      t
+    ),
     t('chat.workerThreadFailed')
   )
   assert.equal(
-    getWorkerThreadSummaryText({ ...worker, status: 'aborted' }, t),
+    getWorkerThreadSummaryText(
+      projectConversationWorkerThreadForUi({ ...worker, status: 'aborted' }),
+      t
+    ),
     t('chat.workerThreadAborted')
   )
   assert.equal(
     getWorkerThreadSummaryText(
-      {
+      projectConversationWorkerThreadForUi({
         ...worker,
         status: 'completed',
         messages: [
@@ -324,7 +343,7 @@ void test('worker data drives the same conversation runtime status as the main p
             blocks: [{ type: 'text', text: '检查通过。' }],
           },
         ],
-      },
+      }),
       t
     ),
     '检查通过。'
@@ -358,7 +377,7 @@ void test('a persisted terminal receipt repairs legacy stale running state witho
 })
 
 void test('child activity uses the main transcript projection and survives persistence without changing the parent', () => {
-  const activity: NonNullable<ConversationAgentProjection['activity']> = [
+  const activity: ConversationAgentProjection['activity'] = [
     {
       kind: 'conversation-text',
       payload: {

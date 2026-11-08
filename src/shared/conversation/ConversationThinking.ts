@@ -29,6 +29,7 @@ export function isConversationThinkingProjection(
     isString(value.turnId) &&
     isString(value.text) &&
     value.text.length <= ConversationThinkingMaxChars &&
-    ['update', 'rejected'].includes(String(value.phase))
+    isString(value.phase) &&
+    ['update', 'rejected'].includes(value.phase)
   )
 }

@@ -13,10 +13,7 @@ import {
 } from '@/components/shell/RenderErrorBoundary'
 import { BrowserScreenshotGroup } from '@/features/browser/BrowserScreenshotGroup'
 
-import {
-  restoreConversationBlockForProduct,
-  restoreConversationWorkerThreadForProduct,
-} from './projectProductConversationForUi'
+import { restoreConversationBlockForProduct } from './projectProductConversationForUi'
 
 const LazyWorkerThreadPanel = lazy(async () =>
   import('@/components/chat/conversation/worker-threads/WorkerThreadPanel').then((module) => ({
@@ -68,7 +65,7 @@ const desktopConversationRenderSlotsImplementation: ConversationRenderSlots = {
   workerThreadPanel: ({ threads, sessionId, variant, selectedThreadId, onOpenThread }) => (
     <Suspense fallback={null}>
       <LazyWorkerThreadPanel
-        threads={threads.map(restoreConversationWorkerThreadForProduct)}
+        threads={threads}
         sessionId={sessionId}
         variant={variant}
         selectedThreadId={selectedThreadId}

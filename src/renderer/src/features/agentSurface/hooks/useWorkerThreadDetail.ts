@@ -1,55 +1,27 @@
 // 子任务详情按需读取，侧栏和工作区舞台共用同一恢复路径。
 import { useEffect, useState } from 'react'
 
-import { isArray, isEmpty, isNumber, isObject, Log, toNullable } from '@velaros-ai/velaros/core'
+import type { ConversationWorkerThread } from '@velaros-ai/ui/conversation'
+import { isEmpty, isNull, Log, toNullable } from '@velaros-ai/velaros/core'
 import { Result } from '@velaros-ai/velaros/core/result'
 
-import type { ChatWorkerThread } from '@/hooks/chat/runtime/models/chatTypes'
+import { restoreStoredWorkerThread } from '@/hooks/chat/state/session/chatSessionPersistence'
 import { rendererIpc } from '@/ipc'
+import { projectConversationWorkerThreadForUi } from '@/runtime/conversation/projectProductConversationForUi'
 const log = Log.tag('worker-thread-detail')
 type WorkerThreadDetailStatus = 'loading' | 'loaded' | 'failed'
-function normalizeLoadedWorkerThread(value: unknown): Nullable<ChatWorkerThread> {
-  if (!isObject(value)) return null
-
-  const candidate = value as Partial<ChatWorkerThread>
-  if (!candidate.threadId || !candidate.title) return null
-
-  return {
-    ...candidate,
-    threadId: candidate.threadId,
-    title: candidate.title,
-    taskId: toNullable(candidate.taskId),
-    nodeId: toNullable(candidate.nodeId),
-    agentName: toNullable(candidate.agentName),
-    roleId: toNullable(candidate.roleId),
-    phase: toNullable(candidate.phase),
-    status: toNullable(candidate.status),
-    workspaceTarget: toNullable(candidate.workspaceTarget),
-    dag: toNullable(candidate.dag),
-    subagentType: toNullable(candidate.subagentType),
-    mode: toNullable(candidate.mode),
-    model: toNullable(candidate.model),
-    startedAt: isNumber(candidate.startedAt) ? candidate.startedAt : 0,
-    updatedAt: isNumber(candidate.updatedAt) ? candidate.updatedAt : 0,
-    input: toNullable(candidate.input),
-    output: toNullable(candidate.output),
-    summary: toNullable(candidate.summary),
-    error: toNullable(candidate.error),
-    messages: isArray(candidate.messages) ? candidate.messages : [],
-  }
-}
 
 function chooseWorkerThreadMessages(
-  liveThread: ChatWorkerThread,
-  loadedThread: ChatWorkerThread
-): ChatWorkerThread['messages'] {
+  liveThread: ConversationWorkerThread,
+  loadedThread: ConversationWorkerThread
+): ConversationWorkerThread['messages'] {
   return isEmpty(liveThread.messages) ? loadedThread.messages : liveThread.messages
 }
 
 function resolveWorkerThreadDetailThread(
-  liveThread: ChatWorkerThread,
-  loadedThread: Nullable<ChatWorkerThread>
-): ChatWorkerThread {
+  liveThread: ConversationWorkerThread,
+  loadedThread: Nullable<ConversationWorkerThread>
+): ConversationWorkerThread {
   if (!loadedThread) return liveThread
 
   return {
@@ -67,9 +39,11 @@ function resolveWorkerThreadDetailThread(
 
 export function useWorkerThreadDetail(
   sessionId: string,
-  thread: ChatWorkerThread
-): { thread: ChatWorkerThread; loading: boolean; failed: boolean } {
-  const [threadDetailsById, setThreadDetailsById] = useState<Record<string, ChatWorkerThread>>({})
+  thread: ConversationWorkerThread
+): { thread: ConversationWorkerThread; loading: boolean; failed: boolean } {
+  const [threadDetailsById, setThreadDetailsById] = useState<
+    Record<string, ConversationWorkerThread>
+  >({})
   const [threadDetailStatusById, setThreadDetailStatusById] = useState<
     Record<string, WorkerThreadDetailStatus>
   >({})
@@ -96,7 +70,9 @@ export function useWorkerThreadDetail(
             threadId,
           })
         )
-        const loadedThread = normalizeLoadedWorkerThread(response.workerThread)
+        const loadedThread = isNull(response.workerThread)
+          ? null
+          : projectConversationWorkerThreadForUi(restoreStoredWorkerThread(response.workerThread))
         if (!cancelled && loadedThread) {
           setThreadDetailsById((current) => ({
             ...current,

@@ -34,8 +34,9 @@ import { createPortal } from 'react-dom'
 import { RobotIcon } from '@phosphor-icons/react'
 import type { ProjectRootEntry } from '@velaros/ipc'
 
-import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import {
+  type ConversationWorkerThread,
+  type FileChangeSummaryListEntry,
   findWorkerThreadReplacementForDispatchPlaceholder,
   groupWorkerThreadsByTranscriptAnchor,
   listWorkerThreadsFromTranscriptPlacement,
@@ -49,8 +50,10 @@ import {
   resolveWorkerThreadSummaryTone,
 } from '@/components/chat/conversation/worker-threads/workerThreadPresentation.pure'
 import { ChatWorkspaceStageTopBarControlsId } from '@/features/chat/surfaces/chatTopBarControlsHost'
-import type { ChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
-import { EmptyChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
+import {
+  type ChatWorkspaceStageFileActions,
+  EmptyChatWorkspaceStageFileActions,
+} from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { buildProjectStageActionContributions } from '@/features/shell/contributions/builtinShellContributions'
 import {
   defineShellSidePanelContribution,
@@ -66,7 +69,6 @@ import { useI18n } from '@/i18n/core/I18nContext'
 import {
   projectConversationWorkerThreadForUi,
   projectProductConversationMessagesForUi,
-  restoreConversationWorkerThreadForProduct,
 } from '@/runtime/conversation/projectProductConversationForUi'
 import { formatWorkerThreadDisplayName } from '@/utils/chat/workerThreadDisplay.utils'
 
@@ -116,7 +118,7 @@ interface ChatWorkspaceStageSidePanelContributionsInput {
   sessionId: string
   stageFileActions: ChatWorkspaceStageFileActions
   t: ReturnType<typeof useI18n>['t']
-  visibleWorkerThreads: ChatWorkerThread[]
+  visibleWorkerThreads: ConversationWorkerThread[]
   projectRoots?: ProjectRootEntry[]
 }
 
@@ -335,10 +337,7 @@ export function ChatWorkspaceStageChrome({
     [conversationMessages, conversationWorkerThreads]
   )
   const stageWorkerThreads = useMemo(
-    () =>
-      listWorkerThreadsFromTranscriptPlacement(stageWorkerThreadPlacement).map(
-        restoreConversationWorkerThreadForProduct
-      ),
+    () => listWorkerThreadsFromTranscriptPlacement(stageWorkerThreadPlacement),
     [stageWorkerThreadPlacement]
   )
   const visibleWorkerThreads = useMemo(

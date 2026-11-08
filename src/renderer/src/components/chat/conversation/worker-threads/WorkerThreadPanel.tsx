@@ -9,10 +9,9 @@ import {
 } from '@phosphor-icons/react'
 
 import { StyleUtils } from '@velaros-ai/ui'
-import { useQueuedLiveStatusText } from '@velaros-ai/ui/conversation'
+import { type ConversationWorkerThread, useQueuedLiveStatusText } from '@velaros-ai/ui/conversation'
 import { ToolDisclosureCard } from '@velaros-ai/ui/product/layout/ToolDisclosureCard'
 
-import { type ChatWorkerThread } from '@/hooks/chat/runtime/models/chatTypes'
 import { useI18n } from '@/i18n/core/I18nContext'
 import {
   formatWorkerThreadAgentLabel,
@@ -35,14 +34,17 @@ import styles from '@/styles/components/chat/ChatWindow.module.css'
 const cx = StyleUtils.bindCx(styles)
 
 interface WorkerThreadPanelProps {
-  threads: ChatWorkerThread[]
+  threads: ConversationWorkerThread[]
   sessionId: string
   variant?: WorkerThreadPanelVariant
   selectedThreadId?: LooseOptional<string>
   onOpenThread?: (threadId: string) => void
 }
 
-function renderWorkerThreadStatusIcon(thread: ChatWorkerThread, statusLabel: string): ReactElement {
+function renderWorkerThreadStatusIcon(
+  thread: ConversationWorkerThread,
+  statusLabel: string
+): ReactElement {
   const isWaitingForUser =
     thread.status === 'awaiting_confirmation' || thread.status === 'awaiting_input'
   const statusIconClassName = cx(
@@ -74,7 +76,11 @@ function renderWorkerThreadStatusIcon(thread: ChatWorkerThread, statusLabel: str
   }
 }
 
-function WorkerThreadSummarySubtitle({ thread }: { thread: ChatWorkerThread }): ReactElement {
+function WorkerThreadSummarySubtitle({
+  thread,
+}: {
+  thread: ConversationWorkerThread
+}): ReactElement {
   const { t } = useI18n()
   const threadIsActive = isWorkerThreadActive(thread)
   const summaryText = getWorkerThreadSummaryText(thread, t)
@@ -134,7 +140,7 @@ export function WorkerThreadPanel({
   })
   const layoutKind = resolveWorkerThreadLayoutKind(threads.length)
 
-  const renderSummaryGrid = (displayThreads: ChatWorkerThread[]): ReactElement => {
+  const renderSummaryGrid = (displayThreads: ConversationWorkerThread[]): ReactElement => {
     const displayLayoutKind = resolveWorkerThreadLayoutKind(displayThreads.length)
 
     return (

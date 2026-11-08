@@ -51,7 +51,6 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'conversation/ConversationThinking.ts',
   'constants/config.ts',
   'constants/storage.ts',
-  'constants/toolRendering.ts',
   // 官网市场与正式域名是 Desktop 主进程和 renderer 共用的产品路由，不属于 Platform core。
   'VelarOSOfficialWebsite.ts',
   'constants/windows.ts',

@@ -9,10 +9,8 @@ import {
 import { ConversationTextNotice } from '@shared/conversation/ConversationText'
 import { type ChatMessage } from '@/hooks/chat/runtime/models/chatTypes'
 import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
-import {
-  applyNoticeToSession,
-  conversationNoticeText,
-} from '@/hooks/chat/state/stream/chatStreamConversationState'
+import { conversationNoticeText } from '@/hooks/chat/state/stream/chatStreamConversationContentState'
+import { applyNoticeToSession } from '@/hooks/chat/state/stream/chatStreamConversationState'
 import { applyStreamStateToSession } from '@/hooks/chat/state/stream/chatStreamRuntimeState'
 
 type Session = ReturnType<typeof createSession>

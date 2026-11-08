@@ -26,14 +26,16 @@ import {
   isPresent,
   isString,
   isTrue,
-  optionalWhen,
   toNullable,
 } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
 import { assertWorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
-import { createDesktopChatTimelineSnapshot } from '@shared/conversation/DesktopChatPersistenceAdapter'
-import { restoreDesktopConversationMessages } from '@shared/conversation/DesktopChatPersistenceAdapter'
+import {
+  createDesktopChatTimelineSnapshot,
+  restoreDesktopConversationMessages,
+} from '@shared/conversation/DesktopChatPersistenceAdapter'
 import type { ProductConversationMessage as ChatMessage } from '@shared/conversation/ProductConversation'
 import { assignWorkerThreadNames } from '@/utils/chat/workerThreadIdentity.utils'
 
@@ -46,11 +48,11 @@ import type {
   ChatWorkerThread,
   StoredChatSession,
 } from '../../runtime/models/chatTypes'
+import { withSettledWorkerThreads } from '../stream/chatStreamConversationAgentState'
 import {
   withoutConversationPreviews,
   withSettledScripts,
-  withSettledWorkerThreads,
-} from '../stream/chatStreamConversationState'
+} from '../stream/chatStreamConversationMessages'
 
 import { normalizeArchivedFolderMembers } from './chatFolderArchiveState.pure'
 import { createRuntimeState } from './chatSessionFactories'
@@ -436,44 +438,47 @@ function normalizeStoredTurnContexts(value: unknown): ChatTurnContextSnapshot[] 
   })
 }
 
-function normalizeStoredWorkerThreads(value: unknown): ChatWorkerThread[] {
-  if (!isArray(value)) return []
+/** 磁盘摘要与详情文件共用当前线程合同，稳定身份不能从执行卡编号推测。 */
+export function restoreStoredWorkerThread(value: unknown): ChatWorkerThread {
+  if (!isPlainObject(value) || !isString(value.threadId) || !isString(value.title))
+    throw new AppError('VALIDATION', 'Invalid worker thread')
+  if (!isNonBlankString(value.agentId))
+    throw new AppError('VALIDATION', 'Invalid worker agent identity')
+  const thread = value as Partial<ChatWorkerThread> & {
+    threadId: string
+    title: string
+    agentId: string
+  }
+  const normalized: ChatWorkerThread = {
+    threadId: thread.threadId,
+    activationId: isNonBlankString(thread.activationId) ? thread.activationId : thread.threadId,
+    taskId: isString(thread.taskId) ? thread.taskId : null,
+    nodeId: isString(thread.nodeId) ? thread.nodeId : null,
+    title: thread.title,
+    agentName: isString(thread.agentName) ? thread.agentName : null,
+    agentId: thread.agentId,
+    roleId: toNullable(thread.roleId),
+    phase: thread.phase || null,
+    status: thread.status || null,
+    workspaceTarget: thread.workspaceTarget || null,
+    dag: normalizeStoredWorkerThreadDag(thread.dag),
+    subagentType: isString(thread.subagentType) ? thread.subagentType : null,
+    mode: thread.mode === 'sync' || thread.mode === 'async' ? thread.mode : null,
+    model: isString(thread.model) ? thread.model : null,
+    startedAt: isNumber(thread.startedAt) ? thread.startedAt : 0,
+    updatedAt: isNumber(thread.updatedAt) ? thread.updatedAt : 0,
+    input: isString(thread.input) ? thread.input : null,
+    output: normalizeStoredWorkerThreadOutput(thread.output),
+    summary: isString(thread.summary) ? thread.summary : null,
+    error: isString(thread.error) ? thread.error : null,
+    messages: normalizeStoredWorkerThreadMessages(thread.messages),
+  }
+  if (isNonBlankString(thread.anchorId)) normalized.anchorId = thread.anchorId
+  return normalized
+}
 
-  const threads = value
-    .filter((thread): thread is Partial<ChatWorkerThread> & { threadId: string; title: string } => {
-      if (!thread || !isObject(thread)) return false
-      const candidate = thread as Partial<ChatWorkerThread>
-      return isString(candidate.threadId) && isString(candidate.title)
-    })
-    .map((thread) => {
-      const normalized: ChatWorkerThread = {
-        threadId: thread.threadId,
-        activationId: isNonBlankString(thread.activationId) ? thread.activationId : thread.threadId,
-        taskId: isString(thread.taskId) ? thread.taskId : null,
-        nodeId: isString(thread.nodeId) ? thread.nodeId : null,
-        title: thread.title,
-        agentName: isString(thread.agentName) ? thread.agentName : null,
-        agentId: optionalWhen(isNonBlankString, thread.agentId),
-        roleId: toNullable(thread.roleId),
-        phase: thread.phase || null,
-        status: thread.status || null,
-        workspaceTarget: thread.workspaceTarget || null,
-        dag: normalizeStoredWorkerThreadDag(thread.dag),
-        subagentType: isString(thread.subagentType) ? thread.subagentType : null,
-        mode: thread.mode === 'sync' || thread.mode === 'async' ? thread.mode : null,
-        model: isString(thread.model) ? thread.model : null,
-        startedAt: isNumber(thread.startedAt) ? thread.startedAt : 0,
-        updatedAt: isNumber(thread.updatedAt) ? thread.updatedAt : 0,
-        input: isString(thread.input) ? thread.input : null,
-        output: normalizeStoredWorkerThreadOutput(thread.output),
-        summary: isString(thread.summary) ? thread.summary : null,
-        error: isString(thread.error) ? thread.error : null,
-        messages: normalizeStoredWorkerThreadMessages(thread.messages),
-      }
-      if (isNonBlankString(thread.anchorId)) normalized.anchorId = thread.anchorId
-      return normalized
-    })
-  return assignWorkerThreadNames(threads)
+function normalizeStoredWorkerThreads(value: unknown): ChatWorkerThread[] {
+  return isArray(value) ? assignWorkerThreadNames(value.map(restoreStoredWorkerThread)) : []
 }
 
 function normalizeStoredMessagePaging(value: unknown): Nullable<ChatMessagePaging> {
