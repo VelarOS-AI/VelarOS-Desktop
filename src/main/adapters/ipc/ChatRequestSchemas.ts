@@ -1,23 +1,21 @@
 import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
+import { isSerializedMessage, type SerializedMessage } from '@velaros/ipc/protocol'
 import { z } from 'zod'
 
 import { isBlank } from '@velaros-ai/velaros/core'
 import { ReasoningLevels } from '@velaros-ai/velaros/model/contracts'
 import { SkillLimits } from '@velaros-ai/velaros/skills/contracts'
 
-import {
-  LooseRecordSchema,
-  RequiredStringSchema,
-  SessionRequestSchema,
-  single,
-  withSession,
-} from './schemaPrimitives'
+import { RequiredStringSchema, SessionRequestSchema, single, withSession } from './schemaPrimitives'
 import type { IpcRequestArgsSchema } from './types'
 
 const HookTaskSubmissionSchema = z.object({
   commandId: RequiredStringSchema,
   deliveryId: RequiredStringSchema,
 })
+const UserMessageSchema = z
+  .custom<SerializedMessage>(isSerializedMessage)
+  .refine((message) => message.role === 'user')
 
 const ChatSendRequestSchema = z
   .looseObject({
@@ -44,12 +42,7 @@ const ChatSendRequestSchema = z
       )
       .max(SkillLimits.selection)
       .optional(),
-    message: z.looseObject({
-      messageId: z.string().optional(),
-      role: z.literal('user'),
-      textBlocks: z.array(z.string()),
-      toolCalls: z.array(LooseRecordSchema),
-    }),
+    message: UserMessageSchema,
   })
   .superRefine((request, context) => {
     if (!request.hookSubmission) return
@@ -64,7 +57,7 @@ const ChatSendRequestSchema = z
   })
 
 const ExecutionProvideGuidanceRequestSchema = withSession({
-  message: LooseRecordSchema,
+  message: UserMessageSchema,
 })
 
 /** 交互卡上的一项值：文字、数、真假，或选项 id 列表。 */

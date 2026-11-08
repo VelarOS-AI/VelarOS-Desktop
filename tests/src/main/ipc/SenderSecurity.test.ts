@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
 import { IpcChannel } from '@velaros/ipc'
+import type { SerializedMessage } from '@velaros/ipc/protocol'
 
 import { validateIpcRequestArgs } from '../../../../src/main/adapters/ipc/requestSchemas'
 import {
@@ -147,6 +148,47 @@ void describe('IPC 发送方安全门', () => {
 })
 
 void describe('IPC 通道安全等级名单的防腐', () => {
+  void test('发送和引导入口使用同一当前消息合同，拒绝不完整图片与工具载荷', () => {
+    const message: SerializedMessage = {
+      role: 'user',
+      messageId: 'message',
+      timestamp: 0,
+      textBlocks: ['request'],
+      toolCalls: [{ toolCallId: 'tool', toolName: 'tool', args: { opaque: ['value'] } }],
+      imageAttachments: [
+        {
+          id: 'image',
+          kind: 'image',
+          filename: 'image.png',
+          mediaType: 'image/png',
+          data: 'encoded',
+          size: 7,
+        },
+      ],
+    }
+    for (const channel of [IpcChannel.Chat_Send, IpcChannel.Execution_ProvideGuidance] as const) {
+      const request = { sessionId: 'session', message }
+      assert.deepEqual(validateIpcRequestArgs(channel, [request]), [request])
+      for (const patch of [
+        { role: 'assistant' },
+        { timestamp: Infinity },
+        { runId: 1 },
+        { textBlocks: [1] },
+        { toolCalls: [{}] },
+        { toolCalls: [{ toolCallId: 't', toolName: 'tool', args: [] }] },
+        { imageAttachments: [{ id: 'image', kind: 'image' }] },
+        { imageAttachments: [{ ...message.imageAttachments![0], size: -1 }] },
+      ]) {
+        const invalid = structuredClone(message)
+        for (const [key, value] of Object.entries(patch)) Reflect.set(invalid, key, value)
+        assert.throws(
+          () => validateIpcRequestArgs(channel, [{ sessionId: 'session', message: invalid }]),
+          /Invalid IPC request payload/u
+        )
+      }
+    }
+  })
+
   void test('Hook 提交必须携带匹配命令的实际用户输入，失败回报必须带完整票据', () => {
     const request = {
       sessionId: 'session-a',

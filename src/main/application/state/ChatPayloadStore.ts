@@ -18,8 +18,8 @@ import {
   getBlobPath,
   hashKey,
   isEmptySnapshot,
-  normalizeSnapshot,
   parseMessagePayloadBlob,
+  parsePayloadSnapshot,
   parseToolPayloadBlob,
   PayloadBlobVersion,
   payloadReadError,
@@ -59,17 +59,16 @@ export class ChatPayloadStore implements ChatPayloadStoreApi {
    * 异步保存整包 workspace payload snapshot。
    */
   public async saveSessionPayloads(snapshot: ChatSessionPayloadSnapshot): Promise<void> {
-    const requested = structuredClone(snapshot)
-    await this.sessionWrites.run(requested.sessionId.trim(), (batch) =>
+    const requested = parsePayloadSnapshot(structuredClone(snapshot))
+    await this.sessionWrites.run(requested.sessionId, (batch) =>
       this.saveSessionPayloadsNow(requested, batch)
     )
   }
 
   private async saveSessionPayloadsNow(
-    snapshot: ChatSessionPayloadSnapshot,
+    normalized: ChatSessionPayloadSnapshot,
     batch: SnapshotWriteBatchApi
   ): Promise<void> {
-    const normalized = normalizeSnapshot(snapshot)
     const root = this.getPayloadRootPath(normalized.sessionId)
 
     if (isEmptySnapshot(normalized)) {
@@ -115,13 +114,11 @@ export class ChatPayloadStore implements ChatPayloadStoreApi {
    * 同步提交换代，较早的全量快照不能继续发布或清理 blob。
    */
   public saveSessionPayloadsSync(snapshot: ChatSessionPayloadSnapshot): void {
-    this.sessionWrites.runSync(snapshot.sessionId.trim(), () =>
-      this.saveSessionPayloadsSyncNow(snapshot)
-    )
+    const parsed = parsePayloadSnapshot(snapshot)
+    this.sessionWrites.runSync(parsed.sessionId, () => this.saveSessionPayloadsSyncNow(parsed))
   }
 
-  private saveSessionPayloadsSyncNow(snapshot: ChatSessionPayloadSnapshot): void {
-    const normalized = normalizeSnapshot(snapshot)
+  private saveSessionPayloadsSyncNow(normalized: ChatSessionPayloadSnapshot): void {
     const root = this.getPayloadRootPath(normalized.sessionId)
 
     if (isEmptySnapshot(normalized)) {

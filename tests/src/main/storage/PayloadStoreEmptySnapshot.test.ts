@@ -140,7 +140,9 @@ void test('并行blob准备失败会等其余准备结束后清理，不发布�
   const invalid = { ...message, messageId: 'invalid' }
   const circular: unknown[] = []
   circular.push(circular)
-  Reflect.set(invalid, 'textBlocks', circular)
+  Reflect.set(invalid, 'toolCalls', [
+    { toolCallId: 'circular', toolName: 'tool', args: { circular } },
+  ])
   try {
     await assert.rejects(
       store.saveSessionPayloads({

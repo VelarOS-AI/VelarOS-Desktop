@@ -1,4 +1,10 @@
-import { isString } from '@velaros-ai/velaros/core'
+import {
+  isArray,
+  isFiniteNumber,
+  isPlainObject,
+  isString,
+  isUndefined,
+} from '@velaros-ai/velaros/core'
 
 import type { ChatAttachmentMeta, ContentBlock, SerializedImageAttachment } from './index'
 
@@ -88,4 +94,43 @@ export interface SerializedMessage {
     /** 发送给模型前裁剪过的工具结果，避免跨次请求时上下文膨胀 */
     serializedResult?: string
   }>
+}
+
+/** 当前输入与持久载荷共用完整合同，不从缺失字段推断旧消息形状。 */
+export function isSerializedMessage(value: unknown): value is SerializedMessage {
+  return (
+    isPlainObject(value) &&
+    (value.role === 'user' || value.role === 'assistant') &&
+    ['messageId', 'runId', 'turnId'].every(
+      (key) => isUndefined(value[key]) || isString(value[key])
+    ) &&
+    (isUndefined(value.timestamp) || isFiniteNumber(value.timestamp)) &&
+    isArray(value.textBlocks) &&
+    value.textBlocks.every(isString) &&
+    isArray(value.toolCalls) &&
+    value.toolCalls.every(isSerializedToolCall) &&
+    (isUndefined(value.imageAttachments) ||
+      (isArray(value.imageAttachments) &&
+        value.imageAttachments.every(isSerializedImageAttachment)))
+  )
+}
+
+function isSerializedToolCall(value: unknown): value is SerializedMessage['toolCalls'][number] {
+  return (
+    isPlainObject(value) &&
+    isString(value.toolCallId) &&
+    isString(value.toolName) &&
+    isPlainObject(value.args) &&
+    (isUndefined(value.serializedResult) || isString(value.serializedResult))
+  )
+}
+
+function isSerializedImageAttachment(value: unknown): value is SerializedImageAttachment {
+  return (
+    isPlainObject(value) &&
+    value.kind === 'image' &&
+    ['id', 'filename', 'mediaType', 'data'].every((key) => isString(value[key])) &&
+    isFiniteNumber(value.size) &&
+    value.size >= 0
+  )
 }

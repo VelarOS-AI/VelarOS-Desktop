@@ -6,12 +6,12 @@ import type {
   ChatSessionToolResultPayload,
   SerializedMessage,
 } from '@velaros/ipc/protocol'
+import { isSerializedMessage } from '@velaros/ipc/protocol'
+import { z } from 'zod'
 
-import { isArray, isBlank, isEmpty, isPlainObject, isString } from '@velaros-ai/velaros/core'
+import { isEmpty, isNonBlankString, isUndefined } from '@velaros-ai/velaros/core'
 
 import { userFacingError } from '@shared/UserFacingError'
-
-import type { StoredMessagePayloadBlob, StoredToolPayloadBlob } from '../types/HistoryTypes'
 
 /** 隐藏系统工作区下 payload 根目录名。 */
 export const PayloadRootDirectoryName = 'payloads'
@@ -27,6 +27,40 @@ export const ToolPayloadDirectoryName = 'tools'
 
 /** 单个 blob JSON 文件的 schema 版本。 */
 export const PayloadBlobVersion = 1
+
+const PayloadKeySchema = z.string().refine(isNonBlankString)
+const SerializedMessageSchema = z.custom<SerializedMessage>(isSerializedMessage)
+const ToolResultSchema = z.looseObject({
+  serializedResult: z.string().refine(isNonBlankString),
+  displayResult: z.unknown().refine((value) => !isUndefined(value)),
+  toolCallId: z.string().optional(),
+  toolName: z.string().optional(),
+  payloadRef: z.string().optional(),
+  hash: z.string().optional(),
+})
+const PayloadSnapshotSchema = z.object({
+  sessionId: z.string().trim().min(1),
+  userMessages: z.record(
+    PayloadKeySchema,
+    SerializedMessageSchema.refine((message) => message.role === 'user')
+  ),
+  assistantMessages: z.record(
+    PayloadKeySchema,
+    SerializedMessageSchema.refine((message) => message.role === 'assistant')
+  ),
+  toolResults: z.record(PayloadKeySchema, ToolResultSchema),
+})
+const MessagePayloadBlobSchema = z.object({
+  version: z.literal(PayloadBlobVersion),
+  key: PayloadKeySchema,
+  message: SerializedMessageSchema,
+})
+const ToolPayloadBlobSchema = z.object({
+  version: z.literal(PayloadBlobVersion),
+  key: PayloadKeySchema,
+  payload: ToolResultSchema,
+})
+
 /** blob 文件路径：dir + sha256(key).json。 */
 export function getBlobPath(dir: string, key: string): string {
   return join(dir, `${hashKey(key)}.json`)
@@ -56,35 +90,19 @@ export function emptySnapshot(sessionId: string): ChatSessionPayloadSnapshot {
   }
 }
 
-/** trim sessionId 并校验三表字段形状。 */
-export function normalizeSnapshot(
-  snapshot: ChatSessionPayloadSnapshot
-): ChatSessionPayloadSnapshot {
-  return {
-    sessionId: snapshot.sessionId.trim(),
-    userMessages: normalizeSerializedMessages(snapshot.userMessages, 'user'),
-    assistantMessages: normalizeSerializedMessages(snapshot.assistantMessages, 'assistant'),
-    toolResults: normalizeToolResults(snapshot.toolResults),
-  }
-}
-
-/** 过滤非法 SerializedMessage 条目，强制 role 与目录一致。 */
-function normalizeSerializedMessages(
-  messages: LooseOptional<Record<string, SerializedMessage>>,
-  expectedRole: SerializedMessage['role']
-): Record<string, SerializedMessage> {
-  if (!isPlainObject(messages)) return {}
-
-  return Object.fromEntries(
-    Object.entries(messages).filter(
-      ([messageId, message]) =>
-        !!messageId.trim() &&
-        isPlainObject(message) &&
-        message.role === expectedRole &&
-        isArray(message.textBlocks) &&
-        isArray(message.toolCalls)
+/** 完整载荷快照必须整体有效；过滤坏条目会把输入错误变成删除磁盘文件的指令。 */
+export function parsePayloadSnapshot(input: unknown): ChatSessionPayloadSnapshot {
+  const parsed = PayloadSnapshotSchema.safeParse(input)
+  if (!parsed.success)
+    throw userFacingError(
+      'VALIDATION',
+      '会话载荷快照格式无效，已拒绝保存。',
+      {
+        key: 'errors.storage.snapshotInvalid',
+      },
+      { cause: parsed.error }
     )
-  )
+  return parsed.data
 }
 
 /** 解析单条消息 blob；语法错误留给读取方记录。 */
@@ -92,82 +110,18 @@ export function parseMessagePayloadBlob(
   raw: string,
   expectedRole: SerializedMessage['role']
 ): Nullable<[string, SerializedMessage]> {
-  const parsed = JSON.parse(raw) as Partial<StoredMessagePayloadBlob>
-  if (
-    parsed.version !== PayloadBlobVersion ||
-    !isString(parsed.key) ||
-    !isPlainObject(parsed.message)
-  )
-    return null
-  const message = normalizeSerializedMessages({ [parsed.key]: parsed.message }, expectedRole)[
-    parsed.key
-  ]
-  return message ? [parsed.key, message] : null
+  const parsed = MessagePayloadBlobSchema.safeParse(JSON.parse(raw))
+  return parsed.success && parsed.data.message.role === expectedRole
+    ? [parsed.data.key, parsed.data.message]
+    : null
 }
 
 /** 解析单条工具结果 blob。 */
 export function parseToolPayloadBlob(
   raw: string
 ): Nullable<[string, ChatSessionToolResultPayload]> {
-  const parsed = JSON.parse(raw) as Partial<StoredToolPayloadBlob>
-  if (
-    parsed.version !== PayloadBlobVersion ||
-    !isString(parsed.key) ||
-    !isPlainObject(parsed.payload)
-  )
-    return null
-  const payload = normalizeToolResultPayload(parsed.payload)
-  return payload ? [parsed.key, payload] : null
-}
-
-/** 批量 normalize toolResults Record。 */
-function normalizeToolResults(
-  toolResults: LooseOptional<Record<string, unknown>>
-): Record<string, ChatSessionToolResultPayload> {
-  if (!isPlainObject(toolResults)) return {}
-
-  return Object.fromEntries(
-    Object.entries(toolResults).flatMap(([toolCallId, payload]) => {
-      if (!toolCallId.trim()) return []
-
-      const normalizedPayload = normalizeToolResultPayload(payload)
-      return normalizedPayload ? [[toolCallId, normalizedPayload] as const] : []
-    })
-  )
-}
-
-/** 单条 tool payload 校验：serializedResult + displayResult 必填，可选 hash/payloadRef。 */
-function normalizeToolResultPayload(payload: unknown): Nullable<ChatSessionToolResultPayload> {
-  if (!isPlainObject(payload)) return null
-
-  const serializedResult = payload.serializedResult
-  const displayResult = payload.displayResult
-  if (
-    !isString(serializedResult) ||
-    isBlank(serializedResult) ||
-    Object.is(displayResult, undefined)
-  )
-    return null
-
-  const normalized: ChatSessionToolResultPayload = {
-    serializedResult,
-    displayResult,
-  }
-  const toolCallId = optionalTrimmedString(payload.toolCallId)
-  const toolName = optionalTrimmedString(payload.toolName)
-  const payloadRef = optionalTrimmedString(payload.payloadRef)
-  const hash = optionalTrimmedString(payload.hash)
-
-  if (toolCallId) normalized.toolCallId = toolCallId
-  if (toolName) normalized.toolName = toolName
-  if (payloadRef) normalized.payloadRef = payloadRef
-  if (hash) normalized.hash = hash
-  return normalized
-}
-
-/** 非空 trim 字符串，否则 undefined。 */
-function optionalTrimmedString(value: unknown): string | undefined {
-  return isString(value) && !isBlank(value) ? value.trim() : undefined
+  const parsed = ToolPayloadBlobSchema.safeParse(JSON.parse(raw))
+  return parsed.success ? [parsed.data.key, parsed.data.payload] : null
 }
 
 /** 载荷文件不可读时交付可展示的存储错误，保持原文件供恢复。 */

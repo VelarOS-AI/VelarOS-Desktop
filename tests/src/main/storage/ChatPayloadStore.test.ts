@@ -67,6 +67,8 @@ void test('all payload partitions round trip and accepted inputs are isolated fr
   const f = await fixture()
   try {
     const input = snapshot()
+    Reflect.set(input.assistantMessages.assistant!, 'productMetadata', { preserved: true })
+    Reflect.set(input.toolResults.tool!, 'productMetadata', { preserved: true })
     const expected = structuredClone(input)
     const writing = f.store.saveSessionPayloads(input)
     input.userMessages.user.textBlocks[0] = 'mutated'
@@ -83,6 +85,92 @@ void test('all payload partitions round trip and accepted inputs are isolated fr
       }
     )
   } finally {
+    await f.dispose()
+  }
+})
+
+void test('malformed complete payload snapshots reject both saves without deleting existing blobs', async () => {
+  const f = await fixture()
+  try {
+    const original = snapshot()
+    await f.store.saveSessionPayloads(original)
+    const mutations: Array<(input: ChatSessionPayloadSnapshot) => void> = [
+      (input) => {
+        Reflect.deleteProperty(input, 'userMessages')
+      },
+      (input) => {
+        Reflect.set(input, 'assistantMessages', [])
+      },
+      (input) => {
+        input.userMessages.user!.role = 'assistant'
+      },
+      (input) => {
+        input.assistantMessages.assistant!.role = 'user'
+      },
+      (input) => {
+        input.assistantMessages.assistant!.timestamp = Number.NaN
+      },
+      (input) => {
+        Reflect.set(input.userMessages.user!, 'messageId', 1)
+      },
+      (input) => {
+        Reflect.set(input.userMessages.user!, 'textBlocks', [1])
+      },
+      (input) => {
+        Reflect.set(input.userMessages.user!, 'toolCalls', [
+          { toolCallId: 't', toolName: 'tool', args: [] },
+        ])
+      },
+      (input) => {
+        Reflect.set(input.userMessages.user!, 'imageAttachments', [{ id: 'image', kind: 'image' }])
+      },
+      (input) => {
+        input.userMessages[' '] = input.userMessages.user!
+      },
+      (input) => {
+        input.toolResults.tool!.serializedResult = ' '
+      },
+      (input) => {
+        Reflect.deleteProperty(input.toolResults.tool!, 'displayResult')
+      },
+      (input) => {
+        Reflect.set(input.toolResults.tool!, 'hash', 1)
+      },
+    ]
+    for (const mutate of mutations) {
+      const input = snapshot()
+      mutate(input)
+      await assert.rejects(f.store.saveSessionPayloads(input), { code: 'VALIDATION' })
+      assert.throws(() => f.store.saveSessionPayloadsSync(input), { code: 'VALIDATION' })
+      assert.deepEqual(await f.store.loadSessionPayloads('session'), original)
+    }
+  } finally {
+    await f.dispose()
+  }
+})
+
+void test('invalid synchronous payload input leaves an accepted asynchronous snapshot eligible to commit', async () => {
+  const f = await fixture()
+  const ready = Promise.withResolvers<void>()
+  const gate = Promise.withResolvers<void>()
+  const originalWrite = Reflect.get(f.store, 'writeJsonBlobIfChanged').bind(f.store)
+  Reflect.set(f.store, 'writeJsonBlobIfChanged', async (...args: unknown[]) => {
+    await originalWrite(...args)
+    ready.resolve()
+    await gate.promise
+  })
+  const accepted = f.store.saveSessionPayloads(snapshot())
+  try {
+    await ready.promise
+    const invalid = snapshot()
+    Reflect.set(invalid.userMessages.user!, 'textBlocks', [1])
+    assert.throws(() => f.store.saveSessionPayloadsSync(invalid), { code: 'VALIDATION' })
+    gate.resolve()
+    await accepted
+    assert.deepEqual(await f.store.loadSessionPayloads('session'), snapshot())
+  } finally {
+    gate.resolve()
+    await Promise.allSettled([accepted])
     await f.dispose()
   }
 })

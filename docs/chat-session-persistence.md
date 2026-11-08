@@ -51,6 +51,7 @@ storage/chat/
 - `ChatPayloadStore` 独占 `archive/payloads/`，文件名是 `sha256(键).json`：`messages/user/` 与 `messages/assistant/` 存消息的 `serialized`（键 messageId），`tools/` 存工具结果。损坏 JSON、错误格式和不可读文件沿存储错误上报，不当作空载荷跳过。
 - 卸载哪些字段由 renderer 的 `chatSessionWorkspacePayloads.ts` 决定：assistant 消息的 `serialized` 一律卸载；user 消息有附件、有图片、或 `serialized` 与明文不同时才卸载。消息上以 `serializedStoredExternally` / `resultStoredExternally` 标记。
 - 保存直接以本次完整快照的键集回收不再引用的 blob，全空就删掉整个 `payloads/`。renderer 只为载荷已水合的会话写载荷（`buildPersistableSessionWorkspacePayloads` 跳过 `sessionNeedsWorkspacePayloadHydration` 的会话）。主进程不再读取旧快照、扫描嵌套引用或合并旧执行栈内部载荷；同步换代与异步准备仍共享会话写入队列。
+- 完整载荷快照在进入写队列前整体校验，坏条目、错位角色或缺失分区直接拒绝，不能先过滤成空包再清理文件。发送、引导和落盘共用协议定义旁的当前消息守卫；图片、工具调用及可选来源字段不再各读一套宽松形状。真正的空三表仍表示清空载荷，合法输入的产品扩展字段保持原样。
 
 ## 写路径
 
