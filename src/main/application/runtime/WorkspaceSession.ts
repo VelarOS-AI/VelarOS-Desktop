@@ -239,13 +239,20 @@ export class WorkspaceSession {
           inspectEnvironment: async (commands) => ({
             commands: (await shell.inspectEnvironment(commands)).commands,
           }),
-          runCommand: (command, commandOptions) =>
-            shell.runCommand([command.file, ...command.args].join(' '), {
-              cwd: commandOptions.cwd,
-              timeoutMs: commandOptions.timeoutMs,
-              maxOutputChars: commandOptions.maxOutputChars,
-              nativeCommand: command,
-            }),
+          runCommand: (command, commandOptions, signal) =>
+            shell.runCommand(
+              [command.file, ...command.args].join(' '),
+              {
+                cwd: commandOptions.cwd,
+                timeoutMs: commandOptions.timeoutMs,
+                maxOutputChars: commandOptions.maxOutputChars,
+                nativeCommand: command,
+                // Office 收到结果就会回收临时文件，必须等本次进程真实退出并排空输出。
+                waitForClose: true,
+              },
+              undefined,
+              signal
+            ),
         }
         if (!root) office.resolvePath = resolveSystemPath
         for (const surface of [VelarOfficeDocumentsModule, VelarMarkitdownModule]) {
