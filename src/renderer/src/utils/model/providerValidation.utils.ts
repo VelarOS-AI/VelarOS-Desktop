@@ -1,4 +1,4 @@
-import { isBlank, isObject, toNullable } from '@velaros-ai/velaros/core'
+import { isBlank, toNullable } from '@velaros-ai/velaros/core'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
@@ -6,29 +6,17 @@ import type {
 
 import { getDesktopModelProviderPreset } from '@shared/DesktopModelCatalog'
 import { rendererIpc } from '@/ipc'
-import { createLocalStorageJsonStore } from '@/utils/localStorageStore'
 
-type CachedProviderValidation = {
-  status: 'valid' | 'invalid'
+type ProviderValidation = {
+  status: 'checking' | 'valid' | 'invalid'
   message: Nullable<string>
-  validatedAt: number
+  revision: number
 }
-type PendingProviderValidation = Omit<CachedProviderValidation, 'status'> & { status: 'checking' }
 
-const ProviderValidationCacheStorageKey = 'velaros.provider-validation-cache.v1'
-// 同一 renderer 写 localStorage 不会产生 storage 事件；用 revision 显式唤醒已挂载的模型选择器。
+// 校验仅属于当前窗口；完整凭据只作内存身份，不写入 Chromium 存储。
 let providerValidationRevision = 0
 const providerValidationListeners = new Set<() => void>()
-const providerValidationSignatureRevisions = new Map<string, number>()
-const pendingProviderValidations = new Map<string, PendingProviderValidation>()
-const providerValidationCacheStore = createLocalStorageJsonStore<
-  Record<string, CachedProviderValidation>
->({
-  key: ProviderValidationCacheStorageKey,
-  fallback: () => ({}),
-  normalize: (value) =>
-    value && isObject(value) ? (value as Record<string, CachedProviderValidation>) : {},
-})
+const providerValidations = new Map<string, ProviderValidation>()
 
 function normalizeBaseURL(baseURL: string): string {
   return baseURL.endsWith('/') ? baseURL.slice(0, -1) : baseURL
@@ -69,14 +57,6 @@ export function getProviderValidationSignature(
   })
 }
 
-function readProviderValidationCache(): Record<string, CachedProviderValidation> {
-  return providerValidationCacheStore.read()
-}
-
-function writeProviderValidationCache(cache: Record<string, CachedProviderValidation>): void {
-  providerValidationCacheStore.write(cache)
-}
-
 export function getProviderValidationRevision(): number {
   return providerValidationRevision
 }
@@ -86,48 +66,32 @@ export function subscribeProviderValidation(listener: () => void): () => void {
   return () => providerValidationListeners.delete(listener)
 }
 
-function publishProviderValidationChange(signature: string): void {
-  providerValidationRevision += 1
-  providerValidationSignatureRevisions.set(signature, providerValidationRevision)
-  for (const listener of providerValidationListeners) listener()
-}
-
 export function getProviderValidationSignatureRevision(signature: string): number {
-  return providerValidationSignatureRevisions.get(signature) ?? 0
+  return providerValidations.get(signature)?.revision ?? 0
 }
 
 /** 检查中的状态仅在内存广播；代次同时阻止旧请求覆盖新校验结果。 */
 export function beginProviderValidation(signature: string): number {
-  pendingProviderValidations.set(signature, {
-    status: 'checking',
-    message: null,
-    validatedAt: Date.now(),
-  })
-  publishProviderValidationChange(signature)
-  return getProviderValidationSignatureRevision(signature)
+  return rememberProviderValidation(signature, 'checking', null)
 }
 
 export function getCachedProviderValidation(
   signature: string
-): Nullable<CachedProviderValidation | PendingProviderValidation> {
-  return (
-    pendingProviderValidations.get(signature) ??
-    toNullable(readProviderValidationCache()[signature])
-  )
+): Nullable<Readonly<ProviderValidation>> {
+  return toNullable(providerValidations.get(signature))
 }
 
 export function rememberProviderValidation(
   signature: string,
-  status: CachedProviderValidation['status'],
+  status: ProviderValidation['status'],
   message: Nullable<string>
-): void {
-  const cache = readProviderValidationCache()
-  pendingProviderValidations.delete(signature)
-  cache[signature] = {
+): number {
+  const revision = ++providerValidationRevision
+  providerValidations.set(signature, {
     status,
     message,
-    validatedAt: Date.now(),
-  }
-  writeProviderValidationCache(cache)
-  publishProviderValidationChange(signature)
+    revision,
+  })
+  for (const listener of providerValidationListeners) listener()
+  return revision
 }

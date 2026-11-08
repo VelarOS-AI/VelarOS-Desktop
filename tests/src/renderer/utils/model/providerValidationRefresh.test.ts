@@ -7,45 +7,16 @@ import type { AgentProviderRuntimeConfig } from '@velaros-ai/velaros/model/contr
 
 import { buildAvailableProviderModelOptions } from '../../../../../src/renderer/src/utils/model/modelOptions.utils'
 import {
+  beginProviderValidation,
+  getCachedProviderValidation,
   getProviderValidationRevision,
   getProviderValidationSignature,
+  getProviderValidationSignatureRevision,
   rememberProviderValidation,
   subscribeProviderValidation,
 } from '../../../../../src/renderer/src/utils/model/providerValidation.utils'
 
 const originalWindowDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'window')
-
-function createMemoryStorage(): Storage {
-  const values = new Map<string, string>()
-
-  return {
-    get length(): number {
-      return values.size
-    },
-    clear(): void {
-      values.clear()
-    },
-    getItem(key: string): string | null {
-      return values.get(key) ?? null
-    },
-    key(index: number): string | null {
-      return [...values.keys()][index] ?? null
-    },
-    removeItem(key: string): void {
-      values.delete(key)
-    },
-    setItem(key: string, value: string): void {
-      values.set(key, value)
-    },
-  }
-}
-
-function installRendererWindow(): void {
-  Object.defineProperty(globalThis, 'window', {
-    configurable: true,
-    value: { localStorage: createMemoryStorage() },
-  })
-}
 
 afterEach(() => {
   if (originalWindowDescriptor) {
@@ -57,7 +28,6 @@ afterEach(() => {
 
 describe('provider validation workspace refresh', () => {
   test('publishes validation changes so unchanged workspace inputs can reveal the provider', () => {
-    installRendererWindow()
     const config: ChatConfig = {
       provider: 'openrouter',
       model: 'openrouter/free',
@@ -130,6 +100,40 @@ describe('provider validation workspace refresh', () => {
     expect(buildProviders().some((provider) => provider.value === 'anthropic')).toBeFalse()
   })
 
+  test('keeps credential identities and checking state in memory without touching storage', () => {
+    let storageAccesses = 0
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: {
+        get localStorage(): never {
+          storageAccesses += 1
+          throw new Error('validation must not access browser storage')
+        },
+      },
+    })
+    const signature = getProviderValidationSignature('openrouter', ' memory-key ', 'https://one/')
+    const otherKey = getProviderValidationSignature('openrouter', 'other-key', 'https://one')
+    const otherURL = getProviderValidationSignature('openrouter', 'memory-key', 'https://two')
+    expect(signature).toBe(
+      getProviderValidationSignature('openrouter', 'memory-key', 'https://one')
+    )
+    rememberProviderValidation(signature, 'valid', 'available')
+    expect(getCachedProviderValidation(signature)?.status).toBe('valid')
+    expect(getCachedProviderValidation(otherKey)).toBeNull()
+    expect(getCachedProviderValidation(otherURL)).toBeNull()
+
+    const first = beginProviderValidation(signature)
+    const second = beginProviderValidation(signature)
+    expect(second).toBeGreaterThan(first)
+    expect(getProviderValidationSignatureRevision(signature)).toBe(second)
+    expect(getCachedProviderValidation(signature)?.status).toBe('checking')
+    expect(getCachedProviderValidation(signature)?.message).toBeNull()
+    rememberProviderValidation(signature, 'invalid', 'rejected')
+    expect(getProviderValidationSignatureRevision(signature)).toBeGreaterThan(second)
+    expect(getCachedProviderValidation(signature)?.message).toBe('rejected')
+    expect(storageAccesses).toBe(0)
+  })
+
   test('the chat composer invalidates its model options memo from validation revisions', () => {
     const source = readFileSync(
       'src/renderer/src/hooks/chat/composer/useChatComposerOptions.ts',
@@ -141,5 +145,20 @@ describe('provider validation workspace refresh', () => {
     expect(source).toMatch(
       /providerCatalogs,\s+providerValidationRevision,\s+providerRuntimeConfigs,/
     )
+  })
+
+  test('a synchronous subscriber cannot transfer a checking ticket to its replacement', () => {
+    const signature = getProviderValidationSignature('openrouter', 'reentrant-key', '')
+    const unsubscribe = subscribeProviderValidation(() => {
+      if (getCachedProviderValidation(signature)?.status === 'checking')
+        rememberProviderValidation(signature, 'invalid', 'replaced while notifying')
+    })
+    try {
+      const ticket = beginProviderValidation(signature)
+      expect(getProviderValidationSignatureRevision(signature)).toBeGreaterThan(ticket)
+      expect(getCachedProviderValidation(signature)?.status).toBe('invalid')
+    } finally {
+      unsubscribe()
+    }
   })
 })

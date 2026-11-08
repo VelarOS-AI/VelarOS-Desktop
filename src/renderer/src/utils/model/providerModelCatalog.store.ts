@@ -71,7 +71,7 @@ export function createProviderModelCatalogStore(
     const signature = validationSignature(request)
     const validationRevision = ports.validationRevision(signature)
     const status = ports.validationStatus(signature)
-    // 磁盘上的旧失败记录尚未经本窗口确认，启动时仍需发现远端目录。
+    // 校验与目录共享本窗口代次，检查中或已确认无效时不复活旧目录。
     if (status === 'checking' || (!refresh && status === 'invalid' && validationRevision > 0))
       return
     let entry = entries.get(key)
