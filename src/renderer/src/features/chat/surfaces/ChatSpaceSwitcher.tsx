@@ -49,12 +49,12 @@ interface ChatSpaceSwitcherProps {
   readOnly?: boolean
   variant?: 'topbar' | 'dock'
   browserStartPageActive?: boolean
-  onSelectProjectWorkspaceContext?: (projectRef: string) => boolean
-  onSelectBrowserWorkspaceContext?: (
+  onSelectProjectWorkspaceContext: (projectRef: string) => boolean
+  onSelectBrowserWorkspaceContext: (
     url?: LooseOptional<string>,
     contextId?: LooseOptional<string>
   ) => boolean
-  onSelectSystemWorkspaceContext?: () => boolean
+  onSelectSystemWorkspaceContext: () => boolean
   /** 选中当前 folder 内任意工作区成员（按成员 id），用于多系统/多浏览器间切换。 */
   onSelectWorkspaceContext?: (contextId: string) => void
   /** 在当前 folder 新增一个该类型工作区（系统/浏览器直接建，项目走选目录）。 */
@@ -82,13 +82,7 @@ export function ChatSpaceSwitcher({
   useWorkspaceSpaces()
   const { debugFeaturesEnabled } = useRendererPreferences()
 
-  const {
-    t,
-    flyoutWorkspace,
-    selectWorkspaceRootAndLeaveBrowserSite,
-    enterBrowserSite,
-    setSystemWorkspaceActive,
-  } = useWorkspaceSessionControlViewModel({
+  const { t, flyoutWorkspace } = useWorkspaceSessionControlViewModel({
     sessionId: currentSession.id,
     refreshKey,
     readOnly,
@@ -113,20 +107,7 @@ export function ChatSpaceSwitcher({
   const menuActionsForSpace = (space: WorkspaceSpaceKind): ChatSpaceSwitcherMenuAction[] =>
     menuActions.filter((action) => action.space === space)
 
-  const selectProjectChatContext = (targetPath: string): boolean =>
-    onSelectProjectWorkspaceContext?.(targetPath) ?? true
-
-  const selectBrowserChatContext = (
-    url?: LooseOptional<string>,
-    contextId?: LooseOptional<string>
-  ): boolean => onSelectBrowserWorkspaceContext?.(url, contextId) ?? true
-
-  const openProjectTarget = (targetPath: string): void => {
-    if (!selectProjectChatContext(targetPath)) return
-
-    void selectWorkspaceRootAndLeaveBrowserSite(targetPath)
-  }
-
+  // 选择入口负责同步目标成员；切换后不能再用旧 render 的端口改写原成员。
   const switchSpace = (item: ChatSpaceSwitcherItem): void => {
     if (readOnly || item.disabled) return
     if (item.targetContextId && onSelectWorkspaceContext) {
@@ -142,21 +123,19 @@ export function ChatSpaceSwitcher({
     switch (getWorkspaceSpaceBinding(item.space)) {
       case 'none':
         onCloseBrowserStartPage?.()
-        onSelectSystemWorkspaceContext?.()
-        void setSystemWorkspaceActive()
+        onSelectSystemWorkspaceContext()
         return
       case 'root':
         onCloseBrowserStartPage?.()
         if (!item.targetPath) return
-        openProjectTarget(item.targetPath)
+        onSelectProjectWorkspaceContext(item.targetPath)
         return
       case 'site':
-        if (!selectBrowserChatContext(item.targetUrl, item.targetContextId)) return
+        if (!onSelectBrowserWorkspaceContext(item.targetUrl, item.targetContextId)) return
         if (!item.targetUrl) {
           onOpenBrowserStartPage?.()
           return
         }
-        void enterBrowserSite(item.targetUrl)
         return
     }
   }
@@ -168,8 +147,7 @@ export function ChatSpaceSwitcher({
         onCloseBrowserStartPage?.()
         // 多系统工作区：带 targetContextId 时按成员 id 切换；否则回落选/建系统工作区。
         if (action.targetContextId) onSelectWorkspaceContext?.(action.targetContextId)
-        else onSelectSystemWorkspaceContext?.()
-        void setSystemWorkspaceActive()
+        else onSelectSystemWorkspaceContext()
         return
       case 'project-root':
         if (action.targetContextId && onSelectWorkspaceContext) {
@@ -178,19 +156,16 @@ export function ChatSpaceSwitcher({
         }
         if (!action.targetPath) return
         onCloseBrowserStartPage?.()
-        openProjectTarget(action.targetPath)
+        onSelectProjectWorkspaceContext(action.targetPath)
         return
       case 'browser-site':
         if (!action.targetUrl && !action.targetContextId) return
-        if (!selectBrowserChatContext(action.targetUrl, action.targetContextId)) return
+        if (!onSelectBrowserWorkspaceContext(action.targetUrl, action.targetContextId)) return
         // 还停在起始页的浏览器成员没有 URL：切到该成员后打开起始页，与顶部分段的行为一致。
         if (!action.targetUrl) {
           onOpenBrowserStartPage?.()
           return
         }
-        // 选择既有浏览器成员时，选择动作会用该 member session id 恢复它的运行时。
-        // 这里若立刻用旧 render 的 sessionId 再 enter，会把目标 URL 写进上一个工作区。
-        if (!action.targetContextId) void enterBrowserSite(action.targetUrl)
         return
       case 'add-system':
         onCloseBrowserStartPage?.()

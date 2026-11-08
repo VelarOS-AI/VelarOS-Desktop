@@ -3,6 +3,7 @@ import type { ProjectRootEntry } from '@velaros/ipc'
 import type { BrowserSiteContext } from '@velaros-ai/velaros/browser/contracts'
 import { currentPlatform as platformCompatibility } from '@velaros-ai/velaros/core/platform'
 
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { type MessageKey } from '@/i18n/messages/index'
 import { formatBrowserAddressLabel } from '@/utils/workspace/browserAddress.utils'
 
@@ -12,6 +13,7 @@ export type WorkspaceSessionControlVariant = 'default' | 'plain'
 
 export interface WorkspaceSessionControlProps {
   sessionId: string
+  space: WorkspaceSpaceKind
   refreshKey?: number
   variant?: WorkspaceSessionControlVariant
   showAddButton?: boolean

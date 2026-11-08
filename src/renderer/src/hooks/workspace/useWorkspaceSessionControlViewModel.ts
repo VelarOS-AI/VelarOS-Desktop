@@ -1,4 +1,4 @@
-import { isEmpty, isPresent, toNullable } from '@velaros-ai/velaros/core'
+import { isEmpty, toNullable } from '@velaros-ai/velaros/core'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
@@ -9,7 +9,10 @@ import {
   type WorkspaceSessionControlProps,
   type WorkspaceSessionFlyoutWorkspaceState,
 } from '@/components/business/workspace/workspaceSessionControl.shared'
-import { isUnboundSpace } from '@/components/business/workspace/workspaceSpaceDescriptors'
+import {
+  getWorkspaceSpaceDescriptor,
+  isUnboundSpace,
+} from '@/components/business/workspace/workspaceSpaceDescriptors'
 import { useSessionWorkspace } from '@/hooks/workspace/useSessionWorkspace'
 import { useWorkspaceSessionRootSwitcher } from '@/hooks/workspace/useWorkspaceSessionRootSwitcher'
 import { useI18n } from '@/i18n/core/I18nContext'
@@ -19,12 +22,7 @@ interface UseWorkspaceSessionControlViewModelOptions {
   refreshKey?: number
   mode?: WorkspaceSessionControlProps['mode']
   readOnly?: boolean
-  /**
-   * 当前 active workspace context 的 space——系统工作区的唯一真值来源。
-   * 传入时按 space===System 判断；省略时回退到后端 overview 的「无 root」推断
-   * （迁移后二者等价：无 root ⟺ System）。
-   */
-  activeWorkspaceSpace?: WorkspaceSpaceKind
+  activeWorkspaceSpace: WorkspaceSpaceKind
 }
 
 interface UseWorkspaceSessionControlViewModelResult {
@@ -67,14 +65,12 @@ export function useWorkspaceSessionControlViewModel({
   ])
 
   const activeRootEntry = toNullable(projectRoots.find((root) => root.active))
-  const isSystemWorkspaceActive = isPresent(activeWorkspaceSpace)
-    ? isUnboundSpace(activeWorkspaceSpace)
-    : !browserSiteContext && !activeRootEntry
+  const isSystemWorkspaceActive = isUnboundSpace(activeWorkspaceSpace)
   const activeRootLabel = browserSiteContext
     ? getBrowserWorkspaceLabel(browserSiteContext.url)
     : activeRootEntry
       ? getWorkspaceRootDisplayName(activeRootEntry)
-      : t('workspace.systemRoot')
+      : t(getWorkspaceSpaceDescriptor(activeWorkspaceSpace).labelKey)
   const flyoutWorkspace: WorkspaceSessionFlyoutWorkspaceState = {
     activeRootEntry,
     activeBrowserSiteContext: browserSiteContext,
@@ -87,6 +83,7 @@ export function useWorkspaceSessionControlViewModel({
   }
 
   const { selectWorkspaceRootAndLeaveBrowserSite } = useWorkspaceSessionRootSwitcher({
+    sessionId,
     browserSiteContext,
     activeRootPath: activeRootEntry?.path,
     leaveBrowserSite,

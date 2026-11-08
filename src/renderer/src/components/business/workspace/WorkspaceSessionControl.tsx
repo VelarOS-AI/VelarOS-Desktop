@@ -15,6 +15,7 @@ import styles from '@/styles/components/business/WorkspaceSessionControl.module.
 
 export function WorkspaceSessionControl({
   sessionId,
+  space,
   refreshKey,
   variant = 'default',
   showAddButton = true,
@@ -36,6 +37,7 @@ export function WorkspaceSessionControl({
     selectWorkspaceRootAndLeaveBrowserSite,
   } = useWorkspaceSessionControlViewModel({
     sessionId,
+    activeWorkspaceSpace: space,
     refreshKey,
     mode,
     readOnly,

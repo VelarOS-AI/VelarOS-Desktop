@@ -91,6 +91,7 @@ export const EmptyState = ({
       {showWorkspaceControl && (
         <WorkspaceSessionControl
           sessionId={sessionId}
+          space={workspaceSpace}
           refreshKey={refreshKey}
           mode={workspaceControl?.mode ?? 'default'}
           browserStartPageActive={workspaceControl?.browserStartPageActive}
