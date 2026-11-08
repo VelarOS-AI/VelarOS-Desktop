@@ -2,7 +2,6 @@
 import {
   branchTimelineKey,
   type ChatSessionStateSaveSnapshot,
-  type ChatSessionStateTimelineSnapshot,
   ChatSessionStorageVersion,
   DEFAULT_ACTIVE_BRANCH_ID,
 } from '@velaros/ipc'
@@ -23,9 +22,9 @@ import {
   isNumber,
   isObject,
   isPlainObject,
-  isPresent,
   isString,
   isTrue,
+  isUndefined,
   toNullable,
 } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
@@ -33,10 +32,13 @@ import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
 import { assertWorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import {
+  ConversationRequestCacheEntries,
+  isConversationRequestProjection,
+} from '@shared/conversation/ConversationRequest'
+import {
   createDesktopChatTimelineSnapshot,
   restoreDesktopConversationMessages,
 } from '@shared/conversation/DesktopChatPersistenceAdapter'
-import type { ProductConversationMessage as ChatMessage } from '@shared/conversation/ProductConversation'
 import { assignWorkerThreadNames } from '@/utils/chat/workerThreadIdentity.utils'
 
 import { isAwaitingInteractionRunStatus } from '../../runtime/models/chatRuntimeLifecycle'
@@ -62,19 +64,10 @@ import { createUsageLedger, usageLedgerPage } from './chatUsageLedger'
 
 // ─── 分页常量 ─────────────────────────────────────────────────────────────────
 
-function getMessageFullLoadThreshold(): number {
-  return 80
-}
-
-function getMessageInitialWindow(): number {
-  return 60
-}
-
-function getMessageLoadChunk(): number {
-  return 40
-}
+const MessageFullLoadThreshold = 80
+const MessageInitialWindow = 60
 /** 每次向上翻页加载的消息数（实际对齐到轮次边界） */
-export const MESSAGE_LOAD_CHUNK = getMessageLoadChunk()
+export const MESSAGE_LOAD_CHUNK = 40
 
 /** 从成员会话（按 folderId 分组）派生/补全 folder 列表；磁盘恢复时把扁平成员重新归组。 */
 function deriveFoldersFromSessions(
@@ -82,15 +75,6 @@ function deriveFoldersFromSessions(
   sessions: readonly ChatSession[]
 ): ChatFolder[] {
   const byId = new Map<string, ChatFolder>(existingFolders.map((folder) => [folder.id, folder]))
-  const mergeSidebarOrder = (
-    existingOrder: Nullable<number>,
-    sessionOrder: Nullable<number>
-  ): Nullable<number> => {
-    if (!isPresent(existingOrder)) return sessionOrder
-    if (!isPresent(sessionOrder)) return existingOrder
-    return Math.min(existingOrder, sessionOrder)
-  }
-
   for (const session of sessions) {
     const folderId = session.folderId?.trim()
     if (!folderId) continue
@@ -101,8 +85,6 @@ function deriveFoldersFromSessions(
         memberSessionIds: existing.memberSessionIds.includes(session.id)
           ? existing.memberSessionIds
           : [...existing.memberSessionIds, session.id],
-        isPinned: existing.isPinned || session.isPinned,
-        sidebarOrder: mergeSidebarOrder(existing.sidebarOrder, session.sidebarOrder),
         updatedAt: Math.max(existing.updatedAt, session.updatedAt),
       })
       continue
@@ -111,8 +93,8 @@ function deriveFoldersFromSessions(
       id: folderId,
       title: session.title,
       titleManuallyEdited: false,
-      isPinned: session.isPinned,
-      sidebarOrder: session.sidebarOrder,
+      isPinned: false,
+      sidebarOrder: null,
       archivedAt: null,
       archivedMembers: [],
       createdAt: session.createdAt,
@@ -303,7 +285,7 @@ function normalizeRestoredRuntime(
       marker.timestamp === rawRuntime.lastRunFinishedAt &&
       ['completed', 'failed', 'aborted'].includes(marker.status)
   )
-  // 恢复旧版本乱序回放留下的矛盾状态；只认同一次运行已持久化的终态回执。
+  // 同一次运行已持久化的终态回执优先于尚未来得及对账的瞬时状态。
   if (settled && (rawRuntime.status === 'running' || rawRuntime.status === 'stopping')) {
     rawRuntime.status = settled.status
     rawRuntime.teamPhase = settled.status === 'completed' ? 'completed' : null
@@ -404,37 +386,27 @@ function normalizeStoredWorkerThreadDag(value: unknown): ChatWorkerThread['dag']
   }
 }
 
-function normalizeStoredWorkerThreadMessages(value: unknown): ChatMessage[] {
-  if (!isArray(value)) return []
-
-  return value
-    .filter((message): message is ChatMessage => {
-      if (!message || !isObject(message)) return false
-      const candidate = message as Partial<ChatMessage>
-      return (
-        isString(candidate.id) &&
-        (candidate.role === 'user' || candidate.role === 'assistant') &&
-        isArray(candidate.blocks) &&
-        isNumber(candidate.timestamp)
-      )
-    })
-    .map((message) => restoreDesktopConversationMessages([message])[0]!)
-}
-
 /** 读回当前封存请求摘要。 */
 function normalizeStoredTurnContexts(value: unknown): ChatTurnContextSnapshot[] {
-  if (!isArray(value)) return []
-  return value.flatMap((entry) => {
-    if (!isPlainObject(entry) || !isString(entry.id) || !isNumber(entry.timestamp)) return []
-    const stored = entry as Partial<ChatTurnContextSnapshot>
-    if (!stored.requestSnapshot) return []
-    const context: ChatTurnContextSnapshot = {
+  if (isUndefined(value)) return []
+  if (!isArray(value) || value.length > ConversationRequestCacheEntries)
+    throw new AppError('VALIDATION', 'Invalid stored request snapshots')
+  return value.map((entry): ChatTurnContextSnapshot => {
+    if (
+      !isPlainObject(entry) ||
+      !isString(entry.id) ||
+      !isFiniteNumber(entry.timestamp) ||
+      !isConversationRequestProjection(entry.requestSnapshot) ||
+      entry.id !== entry.requestSnapshot.id ||
+      entry.turn !== entry.requestSnapshot.turn
+    )
+      throw new AppError('VALIDATION', 'Invalid stored request snapshot')
+    return {
       id: entry.id,
       timestamp: entry.timestamp,
-      turn: isNumber(stored.turn) ? stored.turn : 0,
+      turn: entry.requestSnapshot.turn,
+      requestSnapshot: entry.requestSnapshot,
     }
-    if (stored.requestSnapshot) context.requestSnapshot = stored.requestSnapshot
-    return [context]
   })
 }
 
@@ -471,7 +443,7 @@ export function restoreStoredWorkerThread(value: unknown): ChatWorkerThread {
     output: normalizeStoredWorkerThreadOutput(thread.output),
     summary: isString(thread.summary) ? thread.summary : null,
     error: isString(thread.error) ? thread.error : null,
-    messages: normalizeStoredWorkerThreadMessages(thread.messages),
+    messages: restoreDesktopConversationMessages(thread.messages),
   }
   if (isNonBlankString(thread.anchorId)) normalized.anchorId = thread.anchorId
   return normalized
@@ -502,11 +474,11 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     stored.isStreaming ||
     stored.runtime?.status === 'running' ||
     stored.runtime?.status === 'stopping'
-  // 旧版本可能已结束整轮，却漏掉单张卡的终态；重开后这些卡也不能继续计时。
+  // 断开前可能已结束整轮，单张卡仍未对账；非等待交互的卡恢复后不能继续计时。
   const settleScripts =
     interrupted || !isAwaitingInteractionRunStatus(stored.runtime?.status ?? 'idle')
   const allMessages = withoutConversationPreviews(
-    restoreDesktopConversationMessages(stored.messages ?? [])
+    restoreDesktopConversationMessages(stored.messages)
   ).map((message) => {
     if (!settleScripts) return message
     const settled = withSettledScripts(message)
@@ -516,13 +488,13 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
   })
   const totalCount = allMessages.length
   const storedMessagePaging = normalizeStoredMessagePaging(stored.messagePaging)
-  const needsPaging = totalCount > getMessageFullLoadThreshold()
+  const needsPaging = totalCount > MessageFullLoadThreshold
 
   let messages = allMessages
   let messagePaging: ChatSession['messagePaging'] = storedMessagePaging
 
   if (!storedMessagePaging && needsPaging) {
-    const naiveStart = Math.max(0, totalCount - getMessageInitialWindow())
+    const naiveStart = Math.max(0, totalCount - MessageInitialWindow)
     let alignedStart = naiveStart
     for (let i = naiveStart; i < totalCount; i++) {
       if (isConversationTurnInputMessage(allMessages[i])) {
@@ -546,9 +518,7 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
   const restored = {
     ...storedSessionFields,
     ...resolvedStoredSessionFields,
-    isPinned: false,
     isMemberPinned: isTrue(stored.isMemberPinned),
-    sidebarOrder: null,
     title: storedTitle || derivedTitle,
     selectedProvider: restoredConversationBackend.selectedProvider,
     selectedModel: restoredConversationBackend.selectedModel,
@@ -582,9 +552,6 @@ export function serializeSessionForDisk(session: ChatSession): string {
     // 执行模式轴只按 `executionModes: ExecutionModeId[]` 落盘。
     goalMode: _goalMode,
     planMode: _planMode,
-    // folder 级元数据唯一落盘真值是 folders.json 注册表，成员会话不再反范式落盘。
-    isPinned: _folderLevelIsPinned,
-    sidebarOrder: _folderLevelSidebarOrder,
     ...stored
   } = session
   return JSON.stringify({
@@ -600,15 +567,6 @@ function toStoredExecutionModes(session: ChatSession): ExecutionModeId[] {
     ...(session.goalMode ? ['goal'] : []),
     ...(session.planMode ? ['plan'] : []),
   ])
-}
-
-function pushTimeline(
-  timelines: ChatSessionStateTimelineSnapshot[],
-  key: string,
-  messages: ChatMessage[],
-  messagePaging: LooseOptional<ChatMessagePaging>
-): void {
-  timelines.push(createDesktopChatTimelineSnapshot(key, messages, toNullable(messagePaging)))
 }
 
 /** 扁平会话快照：剥离内联 messages 等大字段。 */
@@ -631,23 +589,20 @@ function collectSessionWorkerThreads(session: ChatSession): Array<Record<string,
 export function serializeSessionForDiskSnapshot(
   session: ChatSession
 ): ChatSessionStateSaveSnapshot {
-  const normalizedSession = session
-  const stored = JSON.parse(serializeSessionForDisk(normalizedSession)) as Record<string, unknown>
-  const timelines: ChatSessionStateTimelineSnapshot[] = []
-  const activeBranchId = normalizedSession.activeBranchId || DEFAULT_ACTIVE_BRANCH_ID
+  const stored = JSON.parse(serializeSessionForDisk(session)) as Record<string, unknown>
+  const activeBranchId = session.activeBranchId || DEFAULT_ACTIVE_BRANCH_ID
   const activeTimelineKey = branchTimelineKey(activeBranchId)
-
-  pushTimeline(
-    timelines,
-    activeTimelineKey,
-    normalizedSession.messages,
-    normalizedSession.messagePaging
-  )
 
   return {
     version: ChatSessionStorageVersion,
     session: stripSessionSnapshotMessages(stored),
-    timelines,
-    workerThreads: collectSessionWorkerThreads(normalizedSession),
+    timelines: [
+      createDesktopChatTimelineSnapshot(
+        activeTimelineKey,
+        session.messages,
+        toNullable(session.messagePaging)
+      ),
+    ],
+    workerThreads: collectSessionWorkerThreads(session),
   }
 }

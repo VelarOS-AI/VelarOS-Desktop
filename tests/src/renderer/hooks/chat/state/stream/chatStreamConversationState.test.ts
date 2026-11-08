@@ -91,6 +91,22 @@ void test('saved agent activations require their stable identity', () => {
   assert.throws(() => restoreSessionFromDisk(stored), /agent identity/u)
 })
 
+void test('corrupt worker messages cannot disappear during a complete session restore', () => {
+  const session = applyNoticeToSession(createSession(), {
+    type: 'notice',
+    kind: ConversationAgentNotice,
+    payload: agent,
+  })
+  const stored = JSON.parse(serializeSessionForDisk(session))
+  stored.workerThreads[0].messages = [
+    { id: 'valid', role: 'assistant', timestamp: 1, blocks: [{ type: 'text', text: 'Answer' }] },
+    { id: 'bad', role: 'assistant', timestamp: 2, blocks: [{ type: 'text', text: 123 }] },
+  ]
+  const before = JSON.stringify(stored)
+  assert.throws(() => restoreSessionFromDisk(stored), /Unsupported persisted/)
+  assert.equal(JSON.stringify(stored), before)
+})
+
 void test('notice discriminants reject JSON arrays and objects without coercing or throwing', () => {
   const session = createSession()
   const interaction = {

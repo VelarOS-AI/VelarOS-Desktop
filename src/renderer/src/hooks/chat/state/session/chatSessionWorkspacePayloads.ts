@@ -160,50 +160,30 @@ function collectAssistantMessages(
   )
 }
 
-function listWorkspacePayloadScopes(
-  session: ChatSession
-): Array<Pick<ChatSession, 'messages' | 'trace'>> {
-  // 成员即工作区：单个成员会话就是唯一的 payload scope。
-  return [session]
-}
-
-function mergePayloadMaps<T>(maps: Array<Record<string, T>>): Record<string, T> {
-  return Object.assign({}, ...maps)
-}
-
 export function sessionNeedsWorkspacePayloadHydration(session: ChatSession): boolean {
-  return listWorkspacePayloadScopes(session).some(
-    (scope) =>
-      scope.messages.some(
-        (message) =>
-          (message.serializedStoredExternally && !message.serialized) ||
-          message.blocks.some(
-            (block) =>
-              block.type === 'tool-call' &&
-              !!block.resultStoredExternally &&
-              !isPresent(block.result)
-          )
-      ) ||
-      scope.trace.some(
-        (event) =>
-          event.kind === 'tool-finish' && event.resultStoredInWorkspace && !isPresent(event.result)
-      )
+  return (
+    session.messages.some(
+      (message) =>
+        (message.serializedStoredExternally && !message.serialized) ||
+        message.blocks.some(
+          (block) =>
+            block.type === 'tool-call' && !!block.resultStoredExternally && !isPresent(block.result)
+        )
+    ) ||
+    session.trace.some(
+      (event) =>
+        event.kind === 'tool-finish' && event.resultStoredInWorkspace && !isPresent(event.result)
+    )
   )
 }
 
 function buildSessionWorkspacePayloadFingerprint(session: ChatSession): string {
-  const scopes = listWorkspacePayloadScopes(session)
-  const serializedMessageIds = scopes
-    .flatMap((scope) =>
-      scope.messages.flatMap((message) =>
-        shouldStoreSerializedInWorkspace(message) && message.serialized ? [message.id] : []
-      )
+  const serializedMessageIds = session.messages
+    .flatMap((message) =>
+      shouldStoreSerializedInWorkspace(message) && message.serialized ? [message.id] : []
     )
     .join(',')
-  const toolResultIds = scopes
-    .flatMap((scope) => Object.keys(collectToolResults(scope)))
-    .toSorted()
-    .join(',')
+  const toolResultIds = Object.keys(collectToolResults(session)).toSorted().join(',')
   return `${session.id}|serialized:${serializedMessageIds}|tools:${toolResultIds}`
 }
 
@@ -212,11 +192,9 @@ export function buildSessionWorkspacePayloadSnapshot(
 ): ChatSessionPayloadSnapshot {
   return {
     sessionId: session.id,
-    userMessages: mergePayloadMaps(listWorkspacePayloadScopes(session).map(collectUserMessages)),
-    assistantMessages: mergePayloadMaps(
-      listWorkspacePayloadScopes(session).map(collectAssistantMessages)
-    ),
-    toolResults: mergePayloadMaps(listWorkspacePayloadScopes(session).map(collectToolResults)),
+    userMessages: collectUserMessages(session),
+    assistantMessages: collectAssistantMessages(session),
+    toolResults: collectToolResults(session),
   }
 }
 
@@ -226,70 +204,58 @@ export function applyWorkspacePayloadSnapshotToSession(
 ): ChatSession {
   let didChange = false
 
-  const hydrateScope = <TScope extends Pick<ChatSession, 'messages' | 'trace'>>(
-    scope: TScope
-  ): TScope => {
-    const messages = scope.messages.map((message) => {
-      let nextMessage = message
+  const messages = session.messages.map((message) => {
+    let nextMessage = message
 
-      if (message.serializedStoredExternally && !message.serialized) {
-        // 按 role 从对应存储桶恢复 serialized
-        const serialized =
-          message.role === 'assistant'
-            ? snapshot.assistantMessages?.[message.id]
-            : snapshot.userMessages[message.id]
-        nextMessage = {
-          ...nextMessage,
-          serialized,
-          serializedStoredExternally: undefined,
-        }
-        didChange = true
-      } else if (message.serializedStoredExternally && message.serialized) {
-        nextMessage = {
-          ...nextMessage,
-          serializedStoredExternally: undefined,
-        }
-        didChange = true
-      }
-
-      let didChangeBlocks = false
-      const nextBlocks = nextMessage.blocks.map((block): ContentBlock => {
-        if (block.type !== 'tool-call') return block
-
-        const hydrated = hydrateToolResultBlock(block, snapshot.toolResults)
-        if (hydrated !== block) {
-          didChange = true
-          didChangeBlocks = true
-        }
-        return hydrated
-      })
-
-      if (!didChangeBlocks) return nextMessage
-
-      return {
+    if (message.serializedStoredExternally && !message.serialized) {
+      // 按 role 从对应存储桶恢复 serialized
+      const serialized =
+        message.role === 'assistant'
+          ? snapshot.assistantMessages?.[message.id]
+          : snapshot.userMessages[message.id]
+      nextMessage = {
         ...nextMessage,
-        blocks: nextBlocks,
+        serialized,
+        serializedStoredExternally: undefined,
       }
-    })
+      didChange = true
+    } else if (message.serializedStoredExternally && message.serialized) {
+      nextMessage = {
+        ...nextMessage,
+        serializedStoredExternally: undefined,
+      }
+      didChange = true
+    }
 
-    const trace = scope.trace.map((event) => {
-      const hydrated = hydrateToolResultEvent(event, snapshot.toolResults)
-      if (hydrated !== event) {
+    let didChangeBlocks = false
+    const nextBlocks = nextMessage.blocks.map((block): ContentBlock => {
+      if (block.type !== 'tool-call') return block
+
+      const hydrated = hydrateToolResultBlock(block, snapshot.toolResults)
+      if (hydrated !== block) {
         didChange = true
+        didChangeBlocks = true
       }
       return hydrated
     })
 
+    if (!didChangeBlocks) return nextMessage
+
     return {
-      ...scope,
-      messages,
-      trace,
+      ...nextMessage,
+      blocks: nextBlocks,
     }
-  }
+  })
 
-  const hydratedSessionView = hydrateScope(session)
+  const trace = session.trace.map((event) => {
+    const hydrated = hydrateToolResultEvent(event, snapshot.toolResults)
+    if (hydrated !== event) {
+      didChange = true
+    }
+    return hydrated
+  })
 
-  return didChange ? { ...hydratedSessionView } : session
+  return didChange ? { ...session, messages, trace } : session
 }
 
 // ─── 持久化层所需的高阶工具函数 ────────────────────────────────────────────────

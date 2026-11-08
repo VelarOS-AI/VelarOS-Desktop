@@ -1,53 +1,18 @@
-import { isBoolean, isNull, isNumber, isPlainObject, isString } from '@velaros-ai/velaros/core'
-
-import type { ConversationRequestProjection } from '@shared/conversation/ConversationRequest'
+import {
+  ConversationRequestCacheEntries,
+  isConversationRequestProjection,
+} from '@shared/conversation/ConversationRequest'
 import {
   type ChatSession,
   type ChatTurnContextSnapshot,
 } from '@/hooks/chat/runtime/hooks/useChat/index'
-
-/** 校验有限大小的只读调试信封，缺失计量必须为 null。 */
-function isConversationRequest(value: unknown): value is ConversationRequestProjection {
-  if (
-    !isPlainObject(value) ||
-    !isString(value.id) ||
-    !value.id.startsWith('conversation:request:') ||
-    !isNumber(value.turn) ||
-    !Number.isSafeInteger(value.turn) ||
-    value.turn < 1 ||
-    !isNumber(value.repair) ||
-    !Number.isSafeInteger(value.repair) ||
-    value.repair < 0 ||
-    !isPlainObject(value.summary)
-  )
-    return false
-  const s = value.summary
-  return (
-    isString(s.model) &&
-    isString(s.fingerprint) &&
-    (isNull(s.inputTokens) ||
-      (isNumber(s.inputTokens) && Number.isSafeInteger(s.inputTokens) && s.inputTokens >= 0)) &&
-    (isNull(s.precision) || s.precision === 'exact' || s.precision === 'estimate') &&
-    (isNull(s.basis) || isString(s.basis)) &&
-    isNumber(s.outputTokens) &&
-    Number.isSafeInteger(s.outputTokens) &&
-    s.outputTokens >= 0 &&
-    isString(s.system) &&
-    s.system.length <= 8000 &&
-    isString(s.messages) &&
-    s.messages.length <= 24000 &&
-    isBoolean(s.systemTruncated) &&
-    isBoolean(s.messagesTruncated) &&
-    isBoolean(s.mediaOmitted)
-  )
-}
 
 /** 以请求身份缓存最近 24 个封存快照，修复回合与后续运行不会覆盖同序号的历史。 */
 export function applyConversationRequestToSession(
   session: ChatSession,
   payload: unknown
 ): ChatSession {
-  if (!isConversationRequest(payload)) return session
+  if (!isConversationRequestProjection(payload)) return session
   if (session.turnContexts.some((item) => item.id === payload.id)) return session
   const snapshot: ChatTurnContextSnapshot = {
     id: payload.id,
@@ -57,7 +22,7 @@ export function applyConversationRequestToSession(
   }
   return {
     ...session,
-    turnContexts: [...session.turnContexts, snapshot].slice(-24),
+    turnContexts: [...session.turnContexts, snapshot].slice(-ConversationRequestCacheEntries),
     updatedAt: Date.now(),
   }
 }

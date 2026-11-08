@@ -186,12 +186,8 @@ export interface ChatSession {
   /** 所属 folder id（= 容器/目录 id）。 */
   folderId: string
   title: string
-  /** 所属 folder 的侧边栏置顶状态，持久化在成员会话上用于启动恢复。 */
-  isPinned: boolean
   /** 当前成员在所属 folder 内的置顶状态；只影响 folder 内部成员排序。 */
   isMemberPinned: boolean
-  /** 所属 folder 的侧边栏手动排序序号；null 表示回退到 createdAt 排序。 */
-  sidebarOrder: Nullable<number>
   space: WorkspaceSpaceKind
   rootPath: Nullable<string>
   browserSiteUrl: Nullable<string>
@@ -290,7 +286,7 @@ export interface QueuedChatSubmission {
 
 export type StoredChatSession = Omit<
   ChatSession,
-  'turnContexts' | 'workerThreads' | 'goalMode' | 'planMode' | 'isPinned' | 'sidebarOrder'
+  'turnContexts' | 'workerThreads' | 'goalMode' | 'planMode'
 > & {
   isMemberPinned: boolean
   /** 执行模式轴的落盘规范形态（renderer 的 goalMode/planMode 两个布尔在序列化时投影成它）。 */

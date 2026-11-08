@@ -47,7 +47,7 @@ void test('sealed context snapshots retain flags and identity through disk seria
   assert.deepEqual(restored.turnContexts[0]?.requestSnapshot, payload)
   assert.equal(apply(restored), restored)
 })
-void test('stored context entries without a sealed request are discarded', () => {
+void test('stored context entries without a sealed request reject the complete restoration', () => {
   const session = apply(createSession())
   const stored = JSON.parse(serializeSessionForDisk(session))
   stored.turnContexts = [
@@ -63,9 +63,42 @@ void test('stored context entries without a sealed request are discarded', () =>
     'not-a-context',
     ...stored.turnContexts,
   ]
-  const restored = restoreSessionFromDisk(stored)
-  assert.equal(restored.turnContexts.length, 1)
-  assert.deepEqual(restored.turnContexts[0]?.requestSnapshot, payload)
+  const before = JSON.stringify(stored)
+  assert.throws(() => restoreSessionFromDisk(stored), /request snapshot/u)
+  assert.equal(JSON.stringify(stored), before)
+})
+
+void test('disk request snapshots use the live field and cache limits without repairing corrupt evidence', () => {
+  const stored = JSON.parse(serializeSessionForDisk(apply(createSession())))
+  const context = stored.turnContexts[0]
+  for (const entry of [
+    {
+      ...context,
+      requestSnapshot: { ...payload, summary: { ...payload.summary, system: 'x'.repeat(8001) } },
+    },
+    {
+      ...context,
+      requestSnapshot: { ...payload, summary: { ...payload.summary, inputTokens: '1000' } },
+    },
+    { ...context, id: 'different-request' },
+    { ...context, turn: 2 },
+  ])
+    assert.throws(
+      () => restoreSessionFromDisk({ ...stored, turnContexts: [entry] }),
+      /request snapshot/u
+    )
+  stored.turnContexts = Array.from({ length: 24 }, (_, index) => ({
+    ...context,
+    id: `conversation:request:s:${index}`,
+    requestSnapshot: { ...payload, id: `conversation:request:s:${index}` },
+  }))
+  assert.equal(restoreSessionFromDisk(stored).turnContexts.length, 24)
+  stored.turnContexts.push({
+    ...context,
+    id: 'conversation:request:s:extra',
+    requestSnapshot: { ...payload, id: 'conversation:request:s:extra' },
+  })
+  assert.throws(() => restoreSessionFromDisk(stored), /request snapshots/u)
 })
 void test('new request evidence triggers persistence without an incidental UI event', () => {
   const session = {

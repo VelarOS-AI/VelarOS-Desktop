@@ -47,3 +47,28 @@ void test('invalid or contradictory role and semantics pairs are rejected withou
     assert.equal(JSON.stringify(message), before)
   }
 })
+
+void test('a malformed known block rejects the whole recovered message list without dropping data', () => {
+  for (const block of [
+    { type: 'text', text: 123 },
+    { type: 'thinking', text: [] },
+    { type: 'script-execution', id: 'script' },
+    {
+      type: 'interaction',
+      id: 'question',
+      kind: 'form',
+      message: 'Choose',
+      status: 'pending',
+      fields: [{ id: 'field', label: 'Label', kind: {} }],
+    },
+    { type: 'widget', id: 'widget', title: 'Preview', code: '<p>Answer</p>', height: 'auto' },
+  ]) {
+    const messages = [
+      { ...base, role: 'assistant' },
+      { ...base, role: 'assistant', id: 'bad', blocks: [block] },
+    ]
+    const before = JSON.stringify(messages)
+    assert.throws(() => restoreDesktopConversationMessages(messages), /Unsupported persisted/)
+    assert.equal(JSON.stringify(messages), before)
+  }
+})

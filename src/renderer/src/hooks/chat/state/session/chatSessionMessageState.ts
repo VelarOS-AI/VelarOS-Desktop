@@ -24,9 +24,9 @@ interface FormatChatErrorMessageOptions {
 export function resolveLatestMessageRunScope(
   messages: readonly ChatMessage[]
 ): Pick<ChatMessage, 'runId' | 'turnId'> {
-  const latest = [...messages]
-    .reverse()
-    .find((message) => isNonBlankString(message.runId) && isNonBlankString(message.turnId))
+  const latest = messages.findLast(
+    (message) => isNonBlankString(message.runId) && isNonBlankString(message.turnId)
+  )
 
   return {
     runId: latest?.runId,

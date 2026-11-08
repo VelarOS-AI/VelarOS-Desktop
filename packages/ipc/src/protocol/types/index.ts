@@ -8,6 +8,7 @@ import type { ToolCategoryId } from './tool'
 
 export * from './agent'
 export * from './chatRuntime'
+export { isContentBlock } from './contentBlocks'
 export * from './execution'
 export * from './message'
 export * from './system'
@@ -30,7 +31,7 @@ export interface TextBlock {
 
 /** 一次脚本执行里落定的能力调用。 */
 interface ScriptExecutionCall {
-  /** 模块 id，如 `velaros:shell`。 */
+  /** 模块 id，如 `velaros:console`。 */
   module: string
   operation: string
   status: 'pending' | 'succeeded' | 'failed' | 'cancelled'

@@ -10,7 +10,11 @@ import { normalizeBrowserDisplayUrl } from '@/utils/workspace/browserAddress.uti
 
 import type { ChatFolder, ChatSession, ChatState } from '../../runtime/models/chatTypes'
 
-import { findArchivedFolderMember, isFolderMemberArchived } from './chatFolderArchiveState.pure'
+import {
+  findArchivedFolderMember,
+  getVisibleFolderMemberSessionIds,
+  isFolderMemberArchived,
+} from './chatFolderArchiveState.pure'
 import { createFolder, createSession } from './chatSessionFactories'
 
 export function sortSessions(sessions: ChatSession[]): ChatSession[] {
@@ -72,10 +76,6 @@ export function reorderSidebarFolders(
       const sidebarOrder = orderByFolderId.get(folder.id)
       return isPresent(sidebarOrder) ? { ...folder, sidebarOrder } : folder
     }),
-    sessions: state.sessions.map((session) => {
-      const sidebarOrder = orderByFolderId.get(session.folderId)
-      return isPresent(sidebarOrder) ? { ...session, sidebarOrder } : session
-    }),
   }
 }
 
@@ -88,9 +88,6 @@ export function setSidebarFolderPinned(
     ...state,
     folders: state.folders.map((folder) =>
       folder.id === folderId ? { ...folder, isPinned } : folder
-    ),
-    sessions: state.sessions.map((session) =>
-      session.folderId === folderId ? { ...session, isPinned } : session
     ),
   }
 }
@@ -546,11 +543,10 @@ function bindUnboundProjectFolderMember(
 /** 在某 folder 内新建一个工作区固定的成员会话并置活跃（允许同类型多个）。 */
 function createFolderMemberSession(
   state: ChatState,
-  folderId: string,
+  folder: ChatFolder,
   options: CreateFolderMemberSessionOptions
 ): ChatState {
-  const folder = state.folders.find((entry) => entry.id === folderId)
-  if (!folder) return state
+  const folderId = folder.id
   const baseTitle = toNullable(options.title?.trim())
   const session = createSession({
     folderId,
@@ -582,19 +578,22 @@ export function selectOrCreateFolderMemberSession(
   folderId: string,
   options: CreateFolderMemberSessionOptions & { forceNew?: boolean }
 ): ChatState {
+  const folder = state.folders.find((entry) => entry.id === folderId)
+  if (!folder || isPresent(folder.archivedAt)) return state
   if (!options.forceNew) {
+    const visibleIds = new Set(getVisibleFolderMemberSessionIds(folder))
+    const visibleMembers = state.sessions.filter(
+      (session) => session.folderId === folderId && visibleIds.has(session.id)
+    )
     const projectRef = toNullable(options.projectRef?.trim())
     const browserSiteUrl = toNullable(normalizeBrowserDisplayUrl(options.browserSiteUrl))
     const requestedTitle = toNullable(options.title?.trim())
-    const activeMemberSessionId = state.folders.find(
-      (folder) => folder.id === folderId
-    )?.activeMemberSessionId
+    const activeMemberSessionId = folder.activeMemberSessionId
     const activeUnboundProjectSession = projectRef
-      ? state.sessions.find(
+      ? visibleMembers.find(
           (session) =>
             session.id === activeMemberSessionId &&
             session.space === options.space &&
-            session.folderId === folderId &&
             isRootBoundSpace(session.space) &&
             !session.rootPath?.trim()
         )
@@ -607,8 +606,8 @@ export function selectOrCreateFolderMemberSession(
         projectRef,
         requestedTitle
       )
-    const existing = state.sessions.find((session) => {
-      if (session.folderId !== folderId || session.space !== options.space) return false
+    const existing = visibleMembers.find((session) => {
+      if (session.space !== options.space) return false
       // 成员复用按绑定语义：root 绑定空间按目录去重；其余空间（含浏览器——一个会话一个
       // 浏览器工作区，不按 URL 区分成员）folder 内已有成员即复用。
       if (isRootBoundSpace(options.space))
@@ -638,9 +637,8 @@ export function selectOrCreateFolderMemberSession(
     // 项目工作区允许先创建一个未绑定目录的成员。首次选择目录时原地完成绑定，
     // 保留 sidebar member 身份，不额外创建第二个项目工作区。
     if (isRootBoundSpace(options.space) && projectRef) {
-      const unboundProjectSession = state.sessions.find(
+      const unboundProjectSession = visibleMembers.find(
         (session) =>
-          session.folderId === folderId &&
           session.space === options.space &&
           isRootBoundSpace(session.space) &&
           !session.rootPath?.trim()
@@ -655,5 +653,5 @@ export function selectOrCreateFolderMemberSession(
         )
     }
   }
-  return createFolderMemberSession(state, folderId, options)
+  return createFolderMemberSession(state, folder, options)
 }

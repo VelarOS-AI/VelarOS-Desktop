@@ -24,32 +24,6 @@ let sessionCounter = 0
 let runCounter = 0
 let workspaceContextCounter = 0
 
-type ChatRuntimeProgressFields = Pick<
-  ChatRuntimeState,
-  'status' | 'teamPhase' | 'activeTurn' | 'completedTurns'
->
-
-type ChatRuntimeContextFields = Pick<
-  ChatRuntimeState,
-  'lastContextUsageEstimate' | 'usageTelemetry'
->
-
-type ChatRuntimeConnectionFields = Pick<
-  ChatRuntimeState,
-  'lastError' | 'connectionRetryAttempt' | 'connectionRetryMaxAttempts' | 'connectionRetryMessage'
->
-
-type ChatRuntimeRunFields = Pick<ChatRuntimeState, 'lastRunStartedAt' | 'lastRunFinishedAt'>
-
-type ChatRuntimeAwaitingFields = Pick<
-  ChatRuntimeState,
-  | 'awaitingConfirmationId'
-  | 'awaitingConfirmationExecutionId'
-  | 'awaitingConfirmationMessage'
-  | 'awaitingInputExecutionId'
-  | 'awaitingInputQuestion'
->
-
 export const genId = (): string => `msg-${Date.now()}-${++msgCounter}`
 export const genTraceId = (): string => `trace-${Date.now()}-${++traceCounter}`
 const genSessionId = (): string => `session-${Date.now()}-${++sessionCounter}`
@@ -76,31 +50,19 @@ export const createAssistantTextMessage = (
   timestamp: Date.now(),
 })
 
-const createRuntimeProgressFields = (): ChatRuntimeProgressFields => ({
+export const createRuntimeState = (): ChatRuntimeState => ({
   status: 'idle',
   teamPhase: null,
   activeTurn: null,
   completedTurns: 0,
-})
-
-const createRuntimeContextFields = (): ChatRuntimeContextFields => ({
   lastContextUsageEstimate: null,
   usageTelemetry: [],
-})
-
-const createRuntimeConnectionFields = (): ChatRuntimeConnectionFields => ({
   lastError: null,
   connectionRetryAttempt: null,
   connectionRetryMaxAttempts: null,
   connectionRetryMessage: null,
-})
-
-const createRuntimeRunFields = (): ChatRuntimeRunFields => ({
   lastRunStartedAt: null,
   lastRunFinishedAt: null,
-})
-
-const createRuntimeAwaitingFields = (): ChatRuntimeAwaitingFields => ({
   awaitingConfirmationId: null,
   awaitingConfirmationExecutionId: null,
   awaitingConfirmationMessage: null,
@@ -108,22 +70,12 @@ const createRuntimeAwaitingFields = (): ChatRuntimeAwaitingFields => ({
   awaitingInputQuestion: null,
 })
 
-export const createRuntimeState = (): ChatRuntimeState => ({
-  ...createRuntimeProgressFields(),
-  ...createRuntimeContextFields(),
-  ...createRuntimeConnectionFields(),
-  ...createRuntimeRunFields(),
-  ...createRuntimeAwaitingFields(),
-})
-
 type WorkspaceContextRuntimeFields = Omit<
   ChatSession,
   | 'id'
   | 'folderId'
   | 'title'
-  | 'isPinned'
   | 'isMemberPinned'
-  | 'sidebarOrder'
   | 'space'
   | 'rootPath'
   | 'browserSiteUrl'
@@ -211,9 +163,7 @@ function createWorkspaceContext({
       (isSiteBoundSpace(space)
         ? deriveBrowserWorkspaceContextTitle(normalizedBrowserSiteUrl)
         : deriveWorkspaceContextTitle(normalizedRootPath, 'Workspace')),
-    isPinned: false,
     isMemberPinned: false,
-    sidebarOrder: null,
     space,
     rootPath: normalizedRootPath,
     browserSiteUrl: normalizedBrowserSiteUrl,

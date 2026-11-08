@@ -1,19 +1,16 @@
-import type {
-  ChatPersistedMessageEnvelope,
-  ChatPersistedMessagePaging,
-  ChatSessionStateTimelineSnapshot,
-} from '@velaros/ipc'
-import { isChatMessageConversationKind } from '@velaros/ipc/protocol'
+import type { ChatPersistedMessagePaging, ChatSessionStateTimelineSnapshot } from '@velaros/ipc'
+import { isChatPersistedMessageEnvelope } from '@velaros/ipc'
+import { isChatMessageConversationKind, isContentBlock } from '@velaros/ipc/protocol'
 
-import { isRecord, isUndefined } from '@velaros-ai/velaros/core'
+import { isArray, isRecord, isUndefined } from '@velaros-ai/velaros/core'
 
 import type { ProductConversationMessage } from './ProductConversation'
-import { isProductConversationContentBlock } from './ProductConversation'
 
 function isProductConversationMessageEnvelope(
-  message: ChatPersistedMessageEnvelope
+  message: unknown
 ): message is ProductConversationMessage {
   return (
+    isChatPersistedMessageEnvelope(message) &&
     isRecord(message) &&
     ((message.role === 'user' &&
       isChatMessageConversationKind(message.conversationKind) &&
@@ -21,7 +18,7 @@ function isProductConversationMessageEnvelope(
       (message.role === 'assistant' &&
         (isUndefined(message.conversationKind) ||
           message.conversationKind === 'assistant-output'))) &&
-    message.blocks.every(isProductConversationContentBlock)
+    message.blocks.every(isContentBlock)
   )
 }
 
@@ -45,16 +42,15 @@ export function createDesktopChatTimelineSnapshot(
 /**
  * 将持久化信封还原为 Desktop 产品消息。
  *
- * IPC 验证稳定外框；Desktop 校验当前角色、消息语义和块类型，不从旧字段推断分类。
+ * IPC 验证稳定外框；Desktop 在恢复边界核验当前角色、消息语义和块字段，不从旧字段推断分类。
  */
 export function restoreDesktopConversationMessages(
-  messages: readonly ChatPersistedMessageEnvelope[]
+  messages: unknown
 ): ProductConversationMessage[] {
-  return messages.map((message) => {
+  if (!isArray(messages)) throw new TypeError('Unsupported persisted Desktop conversation messages')
+  return messages.map((message, index) => {
     if (!isProductConversationMessageEnvelope(message)) {
-      throw new TypeError(
-        `Unsupported persisted Desktop conversation message envelope: ${message.id}`
-      )
+      throw new TypeError(`Unsupported persisted Desktop conversation message envelope at ${index}`)
     }
     return message
   })

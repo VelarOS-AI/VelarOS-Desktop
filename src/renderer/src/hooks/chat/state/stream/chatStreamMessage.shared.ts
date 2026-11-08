@@ -4,19 +4,9 @@ import { type ChatSession } from '@/hooks/chat/runtime/hooks/useChat/index'
 import { type ChatMessage } from '@/hooks/chat/runtime/models/chatTypes'
 
 import { genId } from '../session/chatSessionFactories'
+import { resolveLatestMessageRunScope } from '../session/chatSessionMessageState'
 
 type ChatMessageRunScope = Pick<ChatMessage, 'runId' | 'turnId'>
-
-function resolveLatestRunScope(session: ChatSession): ChatMessageRunScope {
-  const latest = [...session.messages]
-    .reverse()
-    .find((message) => isNonBlankString(message.runId) && isNonBlankString(message.turnId))
-
-  return {
-    runId: latest?.runId,
-    turnId: latest?.turnId,
-  }
-}
 
 /**
  * 补齐消息的 run/turn 归属：**新块必须落在当前 run 上**，否则它在历史里成为无归属孤儿，
@@ -26,7 +16,7 @@ function resolveLatestRunScope(session: ChatSession): ChatMessageRunScope {
 function applyRunScope(session: ChatSession, message: ChatMessage): ChatMessage {
   if (isNonBlankString(message.runId) && isNonBlankString(message.turnId)) return message
 
-  const scope = resolveLatestRunScope(session)
+  const scope = resolveLatestMessageRunScope(session.messages)
   return {
     ...message,
     runId: message.runId ?? scope.runId,

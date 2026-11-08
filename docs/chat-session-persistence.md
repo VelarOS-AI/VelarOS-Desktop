@@ -22,7 +22,7 @@ storage/chat/
   execution-spans/                  旧版执行账本，现在只剩删除与孤儿清理
 ```
 
-每个会话只有一条线性时间线，键是 `branch:<activeBranchId>`（`branchTimelineKey`，缺省分支 `main`）；保存边界校验整份快照，重复、缺失或不属于当前主线的时间线直接拒绝，不裁剪成另一份可覆盖历史的输入。消息外框逐条校验，产品块与扩展字段保持不透明且原样保存。
+每个会话只有一条线性时间线，键是 `branch:<activeBranchId>`（`branchTimelineKey`，缺省分支 `main`）；保存边界校验整份快照，重复、缺失或不属于当前主线的时间线直接拒绝，不裁剪成另一份可覆盖历史的输入。主进程逐条校验稳定消息外框，产品块与扩展字段保持不透明且原样保存；renderer 在产品恢复边界校验八类当前消息块的展示字段，能力私有参数和结果仍由能力解释。主消息或 worker 消息损坏时拒绝该次恢复，不过滤成可覆盖原件的空数组。
 
 成员目录以去掉首尾空白后的会话身份计算完整 SHA-256，盘内仍保留原会话身份供索引和恢复使用。当前数据代际为 3，旧清洗目录不回退读取或迁移；不同代际由启动守卫拒绝，需使用新的数据根重新开始。
 
@@ -37,8 +37,9 @@ storage/chat/
 ## folder 注册表
 
 - `folders.json`（schema v1）是 folder 的唯一真值：`title`、`titleManuallyEdited`、`isPinned`、`sidebarOrder`、`archivedAt`、`archivedMembers`、`createdAt`、`updatedAt`、`memberSessionIds`、`activeMemberSessionId`，外加顶层 `activeFolderId`。成员的 manifest 不复制这些字段，folder 的改动只重写注册表。
-- 保存时校验同一成员只属于一个 folder，违反就拒写并提示用户修复文件；没有成员的 folder 不落盘。读时文件缺失或损坏都当作没有（损坏记诊断）；带旧形状字段（`kind`、`surfaceScope`）的条目丢弃，外部引擎时代的执行绑定字段忽略，下次保存自然消失，不做文件迁移。
-- 首屏会话由 `loadActiveMemberSessionId()` 给出：`activeFolderId` 指向的未归档 folder 里的活跃成员（跳过 `archivedMembers`）；那个 folder 不可用时，按顺序取第一个未归档 folder 的第一个可见成员；`activeFolderId` 为空就没有首屏会话。
+- 保存时校验同一成员只属于一个 folder，违反就拒写并提示用户修复文件；没有成员的 folder 不落盘。只有文件缺失才表示没有注册表，JSON 损坏或顶层格式无效沿错误上报；带旧形状字段（`kind`、`surfaceScope`）的条目拒绝，不做文件迁移。
+- 首屏会话由 `loadActiveMemberSessionId()` 给出：只预读 `activeFolderId` 指向的未归档 folder 中明确选中的可见成员；没有有效选择时保留欢迎页，不按顺序或更新时间改选其他对话。
+- 成员复用和未绑定项目的首次绑定只检查可见成员。已归档 folder 不隐式打开，已归档成员也不因相同空间或目录而被绑定、改名或恢复，恢复须走明确入口。folder 的置顶与排序只保存在注册表，不再复制到成员状态。
 
 ### 归档的两条轴
 
@@ -87,7 +88,7 @@ storage/chat/
 
 1. `useChatDiskHydrate.ts` 先读注册表，再 `loadStartupSessionState()` 按注册表给的活跃成员 id 直读那一份 manifest（PERF GUARD：不许为定位它去扫全部成员目录，数百份会话时首屏会卡数秒），然后 `loadAllSessions()` 在后台读全部（`Promise.allSettled`，单份坏只记错），最后翻起 `diskSessionHydrated`。
 2. 每个会话只带活跃时间线的尾窗：不超过 80 条全量，否则尾部 60 条加 `messagePaging`；向上翻页走 `loadOlderMessages`，对齐到用户消息边界，不把一轮对话从中间切开。
-3. `restoreSessionFromDisk()` 把在途状态对账成终态：清掉流式临时态、`isStreaming` 置假；未被协议接纳的正文预览（`conversation:…:preview`）丢弃；已经退役的块读入时换掉（`replaceRetiredConversationBlocks`：html-artifact 转成一段 HTML 代码的正文，旧动作卡转成回看用的交互卡，认不出来的去掉）；旧版本落过的 `pureChatMode`、`promptFeatures`、`contextView` / `contextViewStore`（旧压缩管线的上下文视图）读回时丢掉，落盘的上下文占用只读回当前这几项（`normalizeRuntimeContextUsageEstimate`）。重启后没有续跑，启动时还会与主进程核对待处理交互（`reconcileSessionsPendingInteractionWithMain`）。
+3. `restoreSessionFromDisk()` 校验当前空间、消息语义与展示块，保留同一次运行已确认的终态；清掉流式临时态并将 `isStreaming` 置假，未被协议接纳的正文预览丢弃。没有确认终态的在途执行按中断恢复，等待交互仍保留自己的恢复屏障，并与主进程核对待处理请求。退役块不转换为当前块。封存请求使用直播与读盘共用的当前守卫，最多 24 项，摘要长度有界，外层身份和轮次必须与请求匹配；坏项不静默过滤。
 4. 载荷按需水合：`sessionNeedsWorkspacePayloadHydration()` 判定 → `Chat_LoadSessionWorkspacePayloads` → `applyWorkspacePayloadSnapshotToSession()` 回填；发送前 `ensureSessionWorkspacePayloadsHydrated` 再兜一次，保证历史轮次能序列化。
 5. 水合后 `useChatStreamSnapshotRecovery` 按各会话的投影游标向主进程取恢复日志（`Chat_GetStreamSnapshots`）回放，renderer 重载不丢在途输出。
 
