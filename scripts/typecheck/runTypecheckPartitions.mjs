@@ -3,10 +3,17 @@
 
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
+import { constants, getPriority, setPriority } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { TypecheckPartitions } from './partitions.mjs'
+
+if (process.platform === 'win32') {
+  const priority = getPriority()
+  if (priority < constants.priority.PRIORITY_BELOW_NORMAL)
+    setPriority(constants.priority.PRIORITY_BELOW_NORMAL)
+}
 
 const ScriptDirectory = dirname(fileURLToPath(import.meta.url))
 const DesktopRoot = resolve(ScriptDirectory, '../..')

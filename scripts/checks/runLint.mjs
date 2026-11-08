@@ -1,5 +1,6 @@
 // 用途：逐分区隔离运行全部 ESLint 规则，避免同一进程长期缓存多个类型程序。
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { constants, getPriority, setPriority } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -7,6 +8,12 @@ import ts from 'typescript'
 
 import { TypecheckPartitions } from '../typecheck/partitions.mjs'
 import { qualityDeadline, runQualityProcess } from './qualityProcess.mjs'
+
+if (process.platform === 'win32') {
+  const priority = getPriority()
+  if (priority < constants.priority.PRIORITY_BELOW_NORMAL)
+    setPriority(constants.priority.PRIORITY_BELOW_NORMAL)
+}
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const args = process.argv.slice(2)
@@ -44,7 +51,7 @@ for (const partition of partitions) {
   )
   // 每个子组只以自己的文件和原分区的声明文件为程序根，保留导入图与类型选项。
   // 仅缩小 lintFiles 而仍加载整份 tsconfig，不会缩小类型程序的冷启动开销。
-  const groupSize = partition.name === 'architecture' ? 150 : 100
+  const groupSize = partition.name === 'web' ? 75 : partition.name === 'architecture' ? 150 : 100
   if (files.length > groupSize) {
     for (let offset = 0; offset < files.length; offset += groupSize)
       groups.push({
