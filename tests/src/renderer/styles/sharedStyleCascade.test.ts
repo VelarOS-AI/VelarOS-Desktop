@@ -20,36 +20,8 @@ function ruleBodies(styles: string, selector: string): string[] {
 
 const BrowserStageStyles =
   'src/renderer/src/styles/features/browser/BrowserWorkspaceStage.module.css'
-const SharedConversation = 'node_modules/@velaros-ai/ui/dist/conversation'
 
 void describe('shared stylesheet cascade decisions', () => {
-  void test('pins the conversation rhythm Desktop has always shown', () => {
-    const index = readSource('src/renderer/src/styles/index.css')
-    const pins = readSource('src/renderer/src/styles/entry/conversation-pins.css')
-    const bubble = readSource(`${SharedConversation}/blocks/MessageBubble.module.css`)
-    const pane = readSource(`${SharedConversation}/shell/ChatConversationPane.module.css`)
-
-    assert.match(index, /\n@import '\.\/entry\/conversation-pins\.css';/u)
-    assert.match(
-      pins,
-      /\n\.velar-paragraph\[class\*='_textContent'\] \{\n\s*line-height: var\(--ui-line-default\);\n\}/u
-    )
-    assert.match(
-      pins,
-      /\n\.velar-stack-gap-lg\[class\*='_messageListInner'\] \{\n\s*gap: var\(--ui-space-4\);\n\}/u
-    )
-    // 共享包这几条规则还在，Desktop 的钉住才有意义；共享包改了取值就该回来重新定夺。
-    assert.match(
-      bubble,
-      /\n\.textContent \{[^}]*line-height: calc\(var\(--spacing, 0\.25rem\) \* 6\);/u
-    )
-    assert.match(pane, /\n\.messageListInner \{[^}]*gap: calc\(var\(--spacing, 0\.25rem\) \* 5\);/u)
-    assert.match(
-      pane,
-      /\n\.messageListInnerSide \{[^}]*gap: calc\(var\(--spacing, 0\.25rem\) \* 3\);/u
-    )
-  })
-
   void test('leaves the browser chrome button metrics to the button primitives', () => {
     const stage = readSource(BrowserStageStyles)
     const picker = readSource(

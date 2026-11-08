@@ -1,0 +1,5 @@
+/* Desktop 的会话排版通过共享 UI 的公开主题变量设置。 */
+:root {
+  --chat-user-message-line-height: var(--ui-line-default);
+  --chat-message-gap: var(--ui-space-4);
+}
