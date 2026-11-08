@@ -1,4 +1,4 @@
-import { type ChangeEvent, type ReactElement, useMemo, useRef, useState } from 'react'
+import { type ChangeEvent, type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowDownIcon,
   ArrowsClockwiseIcon,
@@ -19,7 +19,7 @@ import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import { SegmentedControl } from '@velaros-ai/ui/primitives/forms/SegmentedControl'
 import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
 import { Textarea } from '@velaros-ai/ui/primitives/forms/Textarea'
-import { isEmpty, toNullable } from '@velaros-ai/velaros/core'
+import { isEmpty, Log, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { useI18n } from '@/i18n/core/I18nContext'
@@ -43,15 +43,31 @@ interface BrowserUserScriptsPanelProps {
   currentUrl?: LooseOptional<string>
 }
 
-/** 正在编辑的脚本：匹配与排除规则按原文存着，保存时才拆成一条条（边打边拆会把回车吞掉）。 */
-interface ScriptEditor {
-  draft: BrowserUserScriptEditorDraft
+/** 规则行只在表单中保留原文，提交时才拆分。 */
+interface ScriptEditorForm extends Omit<
+  BrowserUserScriptEditorDraft,
+  'id' | 'matches' | 'excludeMatches'
+> {
   matchesText: string
   excludesText: string
-  /** 打开时的那份：取消回到它，也拿它比出有没有改过。 */
-  original: BrowserUserScriptEditorDraft
-  baseline: string
 }
+
+interface ScriptEditor {
+  identity: symbol
+  id: Nullable<string>
+  form: ScriptEditorForm
+  /** 最近一次成功提交的输入快照；不冒充 Platform 规范化后的磁盘字节。 */
+  baseline: ScriptEditorForm
+}
+
+interface ScriptEditorState {
+  editor: Nullable<ScriptEditor>
+  readRequest: Nullable<symbol>
+  error: Nullable<string>
+}
+
+const InitialEditorState: ScriptEditorState = { editor: null, readRequest: null, error: null }
+const log = Log.tag('BrowserUserScriptsPanel')
 
 function splitPatternLines(value: string): string[] {
   return value
@@ -61,19 +77,13 @@ function splitPatternLines(value: string): string[] {
 }
 
 function openEditor(draft: BrowserUserScriptEditorDraft): ScriptEditor {
-  const editor = {
-    draft,
-    matchesText: draft.matches.join('\n'),
-    excludesText: draft.excludeMatches.join('\n'),
-    original: draft,
+  const { id, matches, excludeMatches, ...fields } = draft
+  const form = {
+    ...fields,
+    matchesText: matches.join('\n'),
+    excludesText: excludeMatches.join('\n'),
   }
-  return { ...editor, baseline: snapshotEditor(editor) }
-}
-
-function snapshotEditor(
-  editor: Pick<ScriptEditor, 'draft' | 'matchesText' | 'excludesText'>
-): string {
-  return JSON.stringify([editor.draft, editor.matchesText, editor.excludesText])
+  return { identity: Symbol('editor'), id: toNullable(id), form, baseline: form }
 }
 
 /**
@@ -85,34 +95,59 @@ export function BrowserUserScriptsPanel({
   currentUrl,
 }: BrowserUserScriptsPanelProps): ReactElement {
   const { t } = useI18n()
-  const controller = useBrowserUserScriptsPanel({ sessionId, currentUrl, enabled: true })
+  const controller = useBrowserUserScriptsPanel({ sessionId, currentUrl })
   const rootRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [filter, setFilter] = useState<BrowserUserScriptsPanelFilter>('current-site')
-  const [editor, setEditor] = useState<Nullable<ScriptEditor>>(null)
-  const [isEditorLoading, setIsEditorLoading] = useState(false)
-  const [isEditorSaving, setIsEditorSaving] = useState(false)
-  const [actionError, setActionError] = useState<Nullable<string>>(null)
+  const [editorState, setEditorState] = useState(InitialEditorState)
+  const [pendingSaves, setPendingSaves] = useState<ReadonlySet<symbol>>(() => new Set())
+  const [actionState, setActionState] =
+    useState<Nullable<{ request: symbol; error: Nullable<string> }>>(null)
+  const mounted = useRef(true)
+  const editor = editorState.editor
+  const isEditorLoading = editorState.readRequest !== null
+  const isEditorSaving = !!editor && pendingSaves.has(editor.identity)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+  useEffect(() => {
+    setEditorState(InitialEditorState)
+    setActionState(null)
+  }, [sessionId])
 
   const activeUrl = controller.overview.currentUrl ?? ''
   const scripts = controller.overview.scripts
   const visibleScripts = useMemo(() => filterBrowserUserScripts(scripts, filter), [scripts, filter])
   const currentSiteCount = scripts.filter((script) => script.matchesCurrentUrl).length
   const errorCount = scripts.filter((script) => !!script.lastError).length
-  const editingId = toNullable(editor?.draft.id)
+  const editingId = toNullable(editor?.id)
   const editingScript = toNullable(scripts.find((script) => script.id === editingId))
-  const dirty = !!editor && snapshotEditor(editor) !== editor.baseline
+  const dirty =
+    !!editor &&
+    Object.entries(editor.form).some(
+      ([field, value]) => value !== editor.baseline[field as keyof ScriptEditorForm]
+    )
+  const displayedError = editorState.error ?? actionState?.error ?? controller.error
 
   // 在独立窗口里：确认框挂在这个窗口上
   const confirm = (message: string): boolean =>
     (rootRef.current?.ownerDocument.defaultView ?? window).confirm(message)
 
   const runAction = async (action: () => Promise<void> | void): Promise<void> => {
-    setActionError(null)
+    const request = Symbol('action')
+    setActionState({ request, error: null })
     try {
       await action()
     } catch (error) {
-      setActionError(AppError.getMessage(error))
+      log.caught('Browser user script action failed', error)
+      if (mounted.current)
+        setActionState((current) =>
+          current?.request === request ? { request, error: AppError.getMessage(error) } : current
+        )
     }
   }
 
@@ -125,70 +160,129 @@ export function BrowserUserScriptsPanel({
     event.target.value = ''
     if (!file) return
 
-    void runAction(async () => {
-      await controller.importFile(file)
-    })
+    void runAction(() => controller.importFile(file))
   }
 
   const handleSelect = async (scriptId: string): Promise<void> => {
     if (scriptId === editingId || !leaveCurrentEditor()) return
-    setActionError(null)
-    setIsEditorLoading(true)
+    const readRequest = Symbol(scriptId)
+    setEditorState((current) => ({ ...current, readRequest, error: null }))
     try {
-      setEditor(openEditor(await controller.loadScriptDraft(scriptId)))
+      const loaded = openEditor(await controller.loadScriptDraft(scriptId))
+      if (mounted.current)
+        setEditorState((current) =>
+          current.readRequest === readRequest
+            ? { editor: loaded, readRequest: null, error: null }
+            : current
+        )
     } catch (error) {
-      setActionError(AppError.getMessage(error))
-    } finally {
-      setIsEditorLoading(false)
+      log.caught('Failed to read browser user script', error)
+      if (mounted.current)
+        setEditorState((current) =>
+          current.readRequest === readRequest
+            ? { ...current, readRequest: null, error: AppError.getMessage(error) }
+            : current
+        )
     }
   }
 
   const handleCreate = (): void => {
     if (!leaveCurrentEditor()) return
-    setEditor(openEditor(createBrowserUserScriptDraft(activeUrl)))
+    setEditorState({
+      editor: openEditor(createBrowserUserScriptDraft(activeUrl)),
+      readRequest: null,
+      error: null,
+    })
   }
 
-  const updateDraft = (patch: Partial<BrowserUserScriptEditorDraft>): void =>
-    setEditor((current) => current && { ...current, draft: { ...current.draft, ...patch } })
+  const updateDraft = (patch: Partial<ScriptEditorForm>): void =>
+    setEditorState((current) =>
+      current.editor
+        ? {
+            editor: { ...current.editor, form: { ...current.editor.form, ...patch } },
+            readRequest: null,
+            error: null,
+          }
+        : current
+    )
 
-  const draft = toNullable(editor?.draft)
-  const matches = editor ? splitPatternLines(editor.matchesText) : []
+  const draft = toNullable(editor?.form)
+  const matches = draft ? splitPatternLines(draft.matchesText) : []
   const editorRisk = draft ? summarizeBrowserUserScriptRisk({ matches, world: draft.world }) : null
   const canSave = !!draft?.name.trim() && !!draft.source.trim() && !isEmpty(matches)
 
   const handleSave = async (): Promise<void> => {
-    if (!editor || !canSave) return
+    if (!editor || !canSave || isEditorSaving) return
 
-    setActionError(null)
-    setIsEditorSaving(true)
+    const identity = editor.identity
+    const submittedForm = editor.form
+    setEditorState((current) => ({ ...current, error: null }))
+    setPendingSaves((current) => new Set([...current, identity]))
     try {
+      const { matchesText, excludesText, ...fields } = submittedForm
       const saved: BrowserUserScriptEditorDraft = {
-        ...editor.draft,
-        matches,
-        excludeMatches: splitPatternLines(editor.excludesText),
+        ...fields,
+        ...(editor.id ? { id: editor.id } : {}),
+        matches: splitPatternLines(matchesText),
+        excludeMatches: splitPatternLines(excludesText),
       }
       const id = await controller.saveScript(saved)
-      setEditor(openEditor({ ...saved, id }))
+      if (mounted.current)
+        setEditorState((current) =>
+          current.editor?.identity === identity
+            ? { ...current, editor: { ...current.editor, id, baseline: submittedForm } }
+            : current
+        )
     } catch (error) {
-      setActionError(AppError.getMessage(error))
+      log.caught('Failed to save browser user script', error)
+      if (mounted.current)
+        setEditorState((current) =>
+          current.editor?.identity === identity
+            ? { ...current, error: AppError.getMessage(error) }
+            : current
+        )
     } finally {
-      setIsEditorSaving(false)
+      if (mounted.current)
+        setPendingSaves((current) => {
+          const next = new Set(current)
+          next.delete(identity)
+          return next
+        })
     }
   }
 
   const handleCancel = (): void => {
     if (!editor || !leaveCurrentEditor()) return
     // 新建的丢掉；已有的回到打开时的样子
-    setEditor(editor.draft.id ? openEditor(editor.original) : null)
+    setEditorState({
+      editor: editor.id ? { ...editor, form: editor.baseline } : null,
+      readRequest: null,
+      error: null,
+    })
   }
 
-  const handleDelete = (): void => {
-    if (!editingScript) return
+  const handleDelete = async (): Promise<void> => {
+    if (!editingScript || !editor) return
     if (!confirm(t('browser.userScriptsDeleteConfirm', { name: editingScript.name }))) return
-    void runAction(async () => {
+    const identity = editor.identity
+    setEditorState((current) => ({ ...current, error: null }))
+    try {
       await controller.deleteScript(editingScript.id)
-      setEditor(null)
-    })
+      if (mounted.current)
+        setEditorState((current) =>
+          current.editor?.identity === identity
+            ? { ...current, editor: null, error: null }
+            : current
+        )
+    } catch (error) {
+      log.caught('Failed to delete browser user script', error)
+      if (mounted.current)
+        setEditorState((current) =>
+          current.editor?.identity === identity
+            ? { ...current, error: AppError.getMessage(error) }
+            : current
+        )
+    }
   }
 
   const busy = !!editingScript && controller.busyScriptId === editingScript.id
@@ -249,9 +343,9 @@ export function BrowserUserScriptsPanel({
             <Switch
               size="sm"
               checked={controller.overview.globalEnabled}
-              disabled={controller.isLoading}
+              disabled={controller.isLoading || !!controller.error}
               onCheckedChange={(enabled) =>
-                void runAction(async () => controller.setGlobalEnabled(enabled))
+                void runAction(() => controller.setGlobalEnabled(enabled))
               }
             />
           </div>
@@ -293,7 +387,7 @@ export function BrowserUserScriptsPanel({
           />
 
           <div className={styles.list}>
-            {!controller.isLoading && isEmpty(visibleScripts) && (
+            {!controller.isLoading && !controller.error && isEmpty(visibleScripts) && (
               <div className={styles.listEmpty}>
                 <BracketsCurlyIcon size={22} />
                 <Text>
@@ -364,7 +458,7 @@ export function BrowserUserScriptsPanel({
                       disabled={controller.busyScriptId === script.id}
                       aria-label={t('browser.userScriptsToggleScript', { name: script.name })}
                       onCheckedChange={(enabled) =>
-                        void runAction(async () => controller.setScriptEnabled(script.id, enabled))
+                        void runAction(() => controller.setScriptEnabled(script.id, enabled))
                       }
                     />
                   </li>
@@ -376,8 +470,10 @@ export function BrowserUserScriptsPanel({
         </section>
 
         <section className={styles.editor} aria-busy={isEditorLoading}>
-          {!!(controller.error || actionError) && (
-            <Text className={styles.error}>{actionError ?? controller.error}</Text>
+          {!!displayedError && (
+            <Text className={styles.error} role="alert">
+              {displayedError}
+            </Text>
           )}
           {!draft || !editor ? (
             <div className={styles.editorEmpty}>
@@ -393,7 +489,7 @@ export function BrowserUserScriptsPanel({
               <div className={styles.editorBody}>
                 <div className={styles.editorHeading}>
                   <Text className={styles.editorTitle}>
-                    {draft.id ? t('browser.userScriptsEdit') : t('browser.userScriptsCreate')}
+                    {editor.id ? t('browser.userScriptsEdit') : t('browser.userScriptsCreate')}
                   </Text>
                   <Text className={styles.hint}>{t('browser.userScriptsEditorDescription')}</Text>
                 </div>
@@ -474,12 +570,10 @@ export function BrowserUserScriptsPanel({
                       id="browser-user-script-matches"
                       size="sm"
                       rows={3}
-                      value={editor.matchesText}
+                      value={draft.matchesText}
                       placeholder="https://example.com/*"
                       spellCheck={false}
-                      onChange={(event) =>
-                        setEditor({ ...editor, matchesText: event.target.value })
-                      }
+                      onChange={(event) => updateDraft({ matchesText: event.target.value })}
                     />
                   </div>
                   <div className={styles.field}>
@@ -490,11 +584,9 @@ export function BrowserUserScriptsPanel({
                       id="browser-user-script-excludes"
                       size="sm"
                       rows={3}
-                      value={editor.excludesText}
+                      value={draft.excludesText}
                       spellCheck={false}
-                      onChange={(event) =>
-                        setEditor({ ...editor, excludesText: event.target.value })
-                      }
+                      onChange={(event) => updateDraft({ excludesText: event.target.value })}
                     />
                   </div>
                 </div>
@@ -551,7 +643,7 @@ export function BrowserUserScriptsPanel({
                           : undefined
                       }
                       onClick={() =>
-                        void runAction(async () => controller.runScriptNow(editingScript.id))
+                        void runAction(() => controller.runScriptNow(editingScript.id))
                       }
                     >
                       <PlayIcon size={13} />
@@ -563,7 +655,7 @@ export function BrowserUserScriptsPanel({
                       label={t('browser.userScriptsMoveUp', { name: editingScript.name })}
                       disabled={busy || editingScript.position <= 0}
                       onClick={() =>
-                        void runAction(async () => controller.moveScript(editingScript.id, 'up'))
+                        void runAction(() => controller.moveScript(editingScript.id, 'up'))
                       }
                     >
                       <ArrowUpIcon size={13} />
@@ -574,7 +666,7 @@ export function BrowserUserScriptsPanel({
                       label={t('browser.userScriptsMoveDown', { name: editingScript.name })}
                       disabled={busy || editingScript.position >= scripts.length - 1}
                       onClick={() =>
-                        void runAction(async () => controller.moveScript(editingScript.id, 'down'))
+                        void runAction(() => controller.moveScript(editingScript.id, 'down'))
                       }
                     >
                       <ArrowDownIcon size={13} />
@@ -584,7 +676,7 @@ export function BrowserUserScriptsPanel({
                       variant="ghost"
                       label={t('browser.userScriptsDelete', { name: editingScript.name })}
                       disabled={busy}
-                      onClick={handleDelete}
+                      onClick={() => void handleDelete()}
                     >
                       <TrashIcon size={13} />
                     </IconButton>
@@ -594,14 +686,14 @@ export function BrowserUserScriptsPanel({
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={isEditorSaving || (!!draft.id && !dirty)}
+                    disabled={isEditorSaving || (!!editor.id && !dirty && !isEditorLoading)}
                     onClick={handleCancel}
                   >
                     {t('common.cancel')}
                   </Button>
                   <Button
                     size="sm"
-                    disabled={isEditorSaving || !canSave || (!!draft.id && !dirty)}
+                    disabled={isEditorSaving || !canSave || (!!editor.id && !dirty)}
                     onClick={() => void handleSave()}
                   >
                     {t('common.save')}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import type {
   BrowserUserScriptManageRequest,
@@ -6,8 +6,9 @@ import type {
   BrowserUserScriptOverview,
   BrowserUserScriptRecord,
 } from '@velaros-ai/velaros/browser/contracts'
-import { isPresent, optionalWhen, toOptional } from '@velaros-ai/velaros/core'
+import { Log, optionalWhen, toOptional } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
+import { Result } from '@velaros-ai/velaros/core/result'
 
 import { rendererIpc } from '@/ipc'
 
@@ -21,7 +22,19 @@ import {
 interface UseBrowserUserScriptsPanelOptions {
   sessionId: string
   currentUrl?: LooseOptional<string>
-  enabled: boolean
+}
+
+interface OverviewScope {
+  sessionId: string
+  currentUrl: string
+}
+
+interface OverviewState {
+  scope: OverviewScope
+  outcome:
+    | { status: 'loading' }
+    | { status: 'ready'; overview: BrowserUserScriptOverview }
+    | { status: 'error'; error: string }
 }
 
 function mapBrowserUserScriptRecord(
@@ -60,10 +73,9 @@ function mapBrowserUserScriptRecord(
 }
 
 function mapBrowserUserScriptsOverview(
-  overview: BrowserUserScriptOverview,
-  currentUrlOverride?: LooseOptional<string>
+  overview: BrowserUserScriptOverview
 ): BrowserUserScriptsOverview {
-  const currentUrl = currentUrlOverride?.trim() || overview.browserContext.url
+  const currentUrl = overview.browserContext.url
   const matchedScriptIds = new Set(overview.matchedScriptIds)
   return {
     globalEnabled: overview.globalEnabled,
@@ -77,65 +89,93 @@ function mapBrowserUserScriptsOverview(
 export function useBrowserUserScriptsPanel(
   options: UseBrowserUserScriptsPanelOptions
 ): BrowserUserScriptsPanelController {
-  const [rawOverview, setRawOverview] = useState<Nullable<BrowserUserScriptOverview>>(null)
-  const [isLoading, setIsLoading] = useState(false)
-  const [error, setError] = useState<Nullable<string>>(null)
-  const [busyScriptId, setBusyScriptId] = useState<Nullable<string>>(null)
+  const currentUrl = options.currentUrl?.trim() ?? ''
+  const scope = useMemo<OverviewScope>(
+    () => ({ sessionId: options.sessionId, currentUrl }),
+    [currentUrl, options.sessionId]
+  )
+  const currentScope = useRef<Nullable<OverviewScope>>(null)
+  const overviewRead = useRef<Nullable<symbol>>(null)
+  const [snapshot, setSnapshot] = useState<OverviewState>(() => ({
+    scope,
+    outcome: { status: 'loading' },
+  }))
+  const [busy, setBusy] = useState<Nullable<{ request: symbol; scriptId: string }>>(null)
+
+  const refresh = useCallback(async (): Promise<void> => {
+    if (currentScope.current !== scope) return
+    const request = Symbol('overview')
+    overviewRead.current = request
+    setSnapshot({ scope, outcome: { status: 'loading' } })
+    try {
+      const result = Result.unwrap(
+        await rendererIpc.browser.manageBrowserUserScripts(scope.sessionId, { action: 'list' })
+      )
+      if (currentScope.current === scope && overviewRead.current === request)
+        setSnapshot({ scope, outcome: { status: 'ready', overview: result.overview } })
+    } catch (error) {
+      Log.tag('BrowserUserScripts').caught('Failed to load browser user scripts', error)
+      if (currentScope.current === scope && overviewRead.current === request)
+        setSnapshot({ scope, outcome: { status: 'error', error: AppError.getMessage(error) } })
+    }
+  }, [scope])
+  const refreshCurrent = useRef<Nullable<() => Promise<void>>>(null)
+  useLayoutEffect(() => {
+    currentScope.current = scope
+    refreshCurrent.current = refresh
+    return () => {
+      if (currentScope.current !== scope) return
+      currentScope.current = null
+      refreshCurrent.current = null
+      overviewRead.current = null
+    }
+  }, [refresh, scope])
 
   const manage = useCallback(
     async (
       request: BrowserUserScriptManageRequest,
       busyId: Nullable<string> = null
     ): Promise<BrowserUserScriptMutationResult> => {
-      setError(null)
-      setBusyScriptId(busyId)
+      if (request.action === 'read' && currentScope.current !== scope)
+        throw new AppError('EXECUTION_ABORTED', 'The user script read scope is no longer active')
+      const requestId = Symbol(request.action)
+      if (busyId && currentScope.current) setBusy({ request: requestId, scriptId: busyId })
       try {
-        const result = await rendererIpc.browser.manageBrowserUserScripts(
-          options.sessionId,
-          request
+        const result = Result.unwrap(
+          await rendererIpc.browser.manageBrowserUserScripts(scope.sessionId, request)
         )
-        if (!result.ok) throw AppError.from(result.error)
-
-        setRawOverview(result.data.overview)
-        return result.data
-      } catch (manageError) {
-        setError(AppError.getMessage(manageError))
-        throw manageError
+        if (currentScope.current && request.action !== 'read') {
+          if (currentScope.current === scope) {
+            overviewRead.current = null
+            setSnapshot({ scope, outcome: { status: 'ready', overview: result.overview } })
+          } else {
+            // 写入已经成功；当前页要重新向 Main 读取匹配，不能贴旧页面的 matchedScriptIds。
+            void refreshCurrent.current?.()
+          }
+        }
+        return result
       } finally {
-        setBusyScriptId(null)
+        if (currentScope.current && busyId)
+          setBusy((current) => (current?.request === requestId ? null : current))
       }
     },
-    [options.sessionId]
+    [scope]
   )
 
-  const refresh = useCallback(async (): Promise<void> => {
-    if (!options.enabled) return
-
-    setIsLoading(true)
-    try {
-      await manage({ action: 'list' })
-    } finally {
-      setIsLoading(false)
-    }
-  }, [manage, options.enabled])
-
   useEffect(() => {
-    void refresh().catch(
-      () =>
-        undefined /* arch-guard:silent-catch-ok 面板初次加载尽力而为：失败显示空态，后续操作会重新拉取 */
-    )
+    void refresh()
   }, [refresh])
 
   const overview = useMemo<BrowserUserScriptsOverview>(() => {
-    if (!rawOverview)
+    if (snapshot.scope !== scope || snapshot.outcome.status !== 'ready')
       return {
         globalEnabled: true,
-        currentUrl: toOptional(options.currentUrl),
+        currentUrl: toOptional(currentUrl),
         scripts: [],
       }
 
-    return mapBrowserUserScriptsOverview(rawOverview, options.currentUrl)
-  }, [options.currentUrl, rawOverview])
+    return mapBrowserUserScriptsOverview(snapshot.outcome.overview)
+  }, [currentUrl, scope, snapshot])
 
   const loadScriptDraft = useCallback(
     async (scriptId: string): Promise<BrowserUserScriptEditorDraft> => {
@@ -187,8 +227,7 @@ export function useBrowserUserScriptsPanel(
         return created.script.id
       }
 
-      const currentEnabled = rawOverview?.scripts.find((script) => script.id === draft.id)?.enabled
-      await manage(
+      const updated = await manage(
         {
           action: 'update',
           id: draft.id,
@@ -206,19 +245,22 @@ export function useBrowserUserScriptsPanel(
         draft.id
       )
 
-      if (isPresent(currentEnabled) && currentEnabled !== draft.enabled) {
+      if (updated.script?.enabled !== draft.enabled) {
         await manage({ action: 'set_enabled', id: draft.id, enabled: draft.enabled }, draft.id)
       }
       return draft.id
     },
-    [manage, rawOverview?.scripts]
+    [manage]
   )
 
   return {
     overview,
-    isLoading,
-    error,
-    busyScriptId,
+    isLoading: snapshot.scope !== scope || snapshot.outcome.status === 'loading',
+    error:
+      snapshot.scope === scope && snapshot.outcome.status === 'error'
+        ? snapshot.outcome.error
+        : null,
+    busyScriptId: busy?.scriptId ?? null,
     refresh,
     setGlobalEnabled: async (enabled) => {
       await manage({ action: 'set_global_enabled', enabled }, '__global__')
