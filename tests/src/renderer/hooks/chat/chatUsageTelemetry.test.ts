@@ -4,10 +4,7 @@ import { test } from 'node:test'
 import type { StreamUsageTelemetryPayload } from '@velaros/ipc/protocol'
 
 import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
-import {
-  restoreSessionFromDisk,
-  serializeSessionForDisk,
-} from '@/hooks/chat/state/session/chatSessionPersistence'
+import { serializeSessionForDiskSnapshot } from '@/hooks/chat/state/session/chatSessionPersistence'
 import {
   createUsageLedger,
   createUsageLedgerAggregation,
@@ -18,6 +15,8 @@ import {
 } from '@/hooks/chat/state/session/chatUsageLedger'
 import { applyUsageTelemetryState } from '@/hooks/chat/state/stream/chatStreamProgressState'
 import { projectConversationRuntimeForUi } from '@/runtime/conversation/projectProductConversationForUi'
+
+import { restoreChatSessionSnapshot } from '../../fixtures/chatSessionSnapshot'
 
 let usageRequest = 0
 
@@ -99,7 +98,7 @@ void test('long conversations retain all reported usage beyond 200 requests, inc
     ),
     25100
   )
-  const reopened = restoreSessionFromDisk(JSON.parse(serializeSessionForDisk(session)))
+  const reopened = restoreChatSessionSnapshot(serializeSessionForDiskSnapshot(session))
   assert.deepEqual(
     usageLedgerPage(reopened.runtime.usageTelemetry),
     usageLedgerPage(session.runtime.usageTelemetry)
@@ -140,7 +139,7 @@ void test('large histories support pages, old-request corrections and immutable 
       ?.inputTokens,
     100
   )
-  const reopened = restoreSessionFromDisk(JSON.parse(serializeSessionForDisk(session)))
+  const reopened = restoreChatSessionSnapshot(serializeSessionForDiskSnapshot(session))
   const records = usageLedgerPage(reopened.runtime.usageTelemetry)
   assert.equal(records.length, 20_000)
   assert.equal(

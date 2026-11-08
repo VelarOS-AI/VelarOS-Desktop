@@ -16,7 +16,6 @@ const { SkillEnvironmentOwner } = await import(resolve(repository, 'src/main/app
 const { createConversationRuntime } = await import(resolve(repository, 'src/main/application/runtime/ConversationRuntime.ts'))
 const { HistoryService } = await import(resolve(repository, 'src/main/application/services/HistoryService.ts'))
 const { ChatStateStore } = await import(resolve(repository, 'src/main/application/state/ChatStateStore.ts'))
-const { ChatPayloadStore } = await import(resolve(repository, 'src/main/application/state/ChatPayloadStore.ts'))
 const { ChatFolderRegistryStore } = await import(resolve(repository, 'src/main/application/state/ChatFolderRegistryStore.ts'))
 const { ConversationSessionStore } = await import(resolve(repository, 'src/main/application/state/ConversationSessionStore.ts'))
 const { StreamRecoveryStore } = await import(resolve(repository, 'src/main/application/state/StreamRecoveryStore.ts'))
@@ -117,154 +116,156 @@ function fixture() {
   }
 }
 
-{
-  const f = fixture()
-  try {
-    f.state.fast = true
-    const observed = []
-    const host = f.shells.host('/workspace')
-    const burst = 256
-    for (let index = 0; index < burst; index++)
-      await host.runCommand('fast fixture', {
-        background: true, interactive: true, sessionId: 'session',
-        onBackgroundTaskState: (task) => observed.push(task.status),
+async function verifyTaskReceipts() {
+  {
+    const f = fixture()
+    try {
+      f.state.fast = true
+      const observed = []
+      const host = f.shells.host('/workspace')
+      const burst = 256
+      for (let index = 0; index < burst; index++)
+        await host.runCommand('fast fixture', {
+          background: true, interactive: true, sessionId: 'session',
+          onBackgroundTaskState: (task) => observed.push(task.status),
+        })
+      assert.equal(f.events.filter((event) => event.changeKind === 'recorded').length, burst)
+      assert.equal(f.events.filter((event) => event.changeKind === 'exited').length, burst)
+      assert.deepEqual(observed, Array.from({ length: burst }, () => ['running', 'exited']).flat())
+      assert.equal(f.records.size, 0)
+      assert.equal(f.watches.size, 0)
+      assert.equal(f.calls.lists, 0)
+    } finally { await f.shells.dispose() }
+  }
+
+  {
+    const f = fixture()
+    try {
+      const { task } = await f.start()
+      f.state.refuse = true
+      const result = await f.shells.interruptConsole({ taskId: task.id, sessionId: 'session' })
+      assert.deepEqual(result, { taskId: task.id, accepted: false, status: 'running', message: 'refused by owner' })
+      assert.equal(f.calls.interrupts, 1)
+      assert.equal(f.calls.terminations, 0)
+      assert.equal(f.watches.size, 1)
+      assert.deepEqual(f.events.map((event) => event.changeKind), ['recorded'])
+      f.settle(task.id)
+      assert.equal(f.watches.size, 0)
+    } finally { await f.shells.dispose() }
+  }
+
+  {
+    const f = fixture()
+    try {
+      const { task } = await f.start()
+      const output = []
+      f.shells.addConsoleOutputListener((event) => output.push(event.text))
+      f.markDraining(task.id)
+      f.emit(task.id, 'last pipe output')
+      assert.deepEqual(output, ['last pipe output'])
+      assert.equal(f.watches.size, 1)
+      assert.deepEqual(f.events.map((event) => event.changeKind), ['recorded'])
+      f.state.cleanupIncomplete = true
+      const interrupted = await f.shells.interruptConsole({ taskId: task.id, sessionId: 'session' })
+      assert.deepEqual([interrupted.accepted, interrupted.status], [false, 'unknown'])
+      const terminated = await f.shells.terminateBackgroundTask({ taskId: task.id, sessionId: 'session', force: true })
+      assert.deepEqual([terminated.terminated, terminated.statusAfter], [false, 'unknown'])
+      assert.equal(f.records.get(task.id).cleanupIncomplete, true)
+      assert.equal(f.watches.size, 1)
+      assert.deepEqual(f.events.map((event) => event.changeKind), ['recorded'])
+      const before = f.calls.lists
+      await new Promise((resolve) => setTimeout(resolve, 1_100))
+      assert.equal(f.calls.lists, before)
+      f.state.cleanupIncomplete = false
+      f.settle(task.id)
+      assert.equal(f.watches.size, 0)
+      assert.deepEqual(f.events.map((event) => event.changeKind), ['recorded', 'exited'])
+    } finally {
+      f.state.cleanupIncomplete = false
+      await f.shells.dispose()
+    }
+  }
+
+  {
+    const f = fixture()
+    const cleanup = Promise.withResolvers()
+    try {
+      const { task } = await f.start()
+      const entered = Promise.withResolvers()
+      let released = false
+      let collected = false
+      const owner = new SkillEnvironmentOwner({
+        environment: { id: 'environment', packages: [], skills: [] }, skills: [],
+        release: async () => { entered.resolve(); await cleanup.promise; released = true },
+      }, { collect: async () => { collected = true; return [] } }, f.shells, 'session')
+      await owner.release()
+      assert.equal(released, false)
+      let returned = false
+      const interrupting = f.shells.interruptConsole({ taskId: task.id, sessionId: 'session' }).then((result) => {
+        returned = true
+        return result
       })
-    assert.equal(f.events.filter((event) => event.changeKind === 'recorded').length, burst)
-    assert.equal(f.events.filter((event) => event.changeKind === 'exited').length, burst)
-    assert.deepEqual(observed, Array.from({ length: burst }, () => ['running', 'exited']).flat())
-    assert.equal(f.records.size, 0)
-    assert.equal(f.watches.size, 0)
-    assert.equal(f.calls.lists, 0)
-  } finally { await f.shells.dispose() }
-}
+      await entered.promise
+      assert.equal(returned, false)
+      assert.equal(f.watches.size, 0)
+      cleanup.resolve()
+      assert.deepEqual(await interrupting, { taskId: task.id, accepted: true, status: 'exited', message: 'actual owner receipt' })
+      assert.equal(released, true)
+      assert.equal(collected, true)
+    } finally {
+      cleanup.resolve()
+      await f.shells.dispose()
+    }
+  }
 
-{
-  const f = fixture()
-  try {
-    const { task } = await f.start()
-    f.state.refuse = true
-    const result = await f.shells.interruptConsole({ taskId: task.id, sessionId: 'session' })
-    assert.deepEqual(result, { taskId: task.id, accepted: false, status: 'running', message: 'refused by owner' })
-    assert.equal(f.calls.interrupts, 1)
-    assert.equal(f.calls.terminations, 0)
-    assert.equal(f.watches.size, 1)
-    assert.deepEqual(f.events.map((event) => event.changeKind), ['recorded'])
-    f.settle(task.id)
-    assert.equal(f.watches.size, 0)
-  } finally { await f.shells.dispose() }
-}
+  {
+    const f = fixture()
+    try {
+      const { task } = await f.start()
+      f.state.cleanupIncomplete = true
+      const closing = f.shells.dispose()
+      assert.equal(f.shells.dispose(), closing)
+      await assert.rejects(closing, { code: 'PLATFORM' })
+      assert.equal(f.records.get(task.id).status, 'unknown')
+      assert.equal(f.watches.size, 1)
+      assert.deepEqual(f.events.map((event) => event.changeKind), ['recorded'])
+      // 失败没有清观察或锁死 owner；可以复核、继续显示输出并重试真实收尾。
+      const output = []
+      f.shells.addConsoleOutputListener((event) => output.push(event.text))
+      f.emit(task.id, 'still observed')
+      assert.deepEqual(output, ['still observed'])
+      assert.equal((await f.shells.listBackgroundTasks({ taskId: task.id }))[0].cleanupIncomplete, true)
+      f.shells.host('/workspace')
+      f.state.cleanupIncomplete = false
+      const retried = f.shells.dispose()
+      assert.notEqual(retried, closing)
+      await retried
+      assert.equal(f.calls.disposals, 2)
+      assert.equal(f.watches.size, 0)
+      assert.deepEqual(f.events.map((event) => event.changeKind), ['recorded', 'exited'])
+    } finally {
+      f.state.cleanupIncomplete = false
+      await f.shells.dispose()
+    }
+  }
 
-{
-  const f = fixture()
-  try {
-    const { task } = await f.start()
-    const output = []
-    f.shells.addConsoleOutputListener((event) => output.push(event.text))
-    f.markDraining(task.id)
-    f.emit(task.id, 'last pipe output')
-    assert.deepEqual(output, ['last pipe output'])
-    assert.equal(f.watches.size, 1)
-    assert.deepEqual(f.events.map((event) => event.changeKind), ['recorded'])
-    f.state.cleanupIncomplete = true
-    const interrupted = await f.shells.interruptConsole({ taskId: task.id, sessionId: 'session' })
-    assert.deepEqual([interrupted.accepted, interrupted.status], [false, 'unknown'])
-    const terminated = await f.shells.terminateBackgroundTask({ taskId: task.id, sessionId: 'session', force: true })
-    assert.deepEqual([terminated.terminated, terminated.statusAfter], [false, 'unknown'])
-    assert.equal(f.records.get(task.id).cleanupIncomplete, true)
-    assert.equal(f.watches.size, 1)
-    assert.deepEqual(f.events.map((event) => event.changeKind), ['recorded'])
-    const before = f.calls.lists
-    await new Promise((resolve) => setTimeout(resolve, 1_100))
-    assert.equal(f.calls.lists, before)
-    f.state.cleanupIncomplete = false
-    f.settle(task.id)
-    assert.equal(f.watches.size, 0)
-    assert.deepEqual(f.events.map((event) => event.changeKind), ['recorded', 'exited'])
-  } finally {
-    f.state.cleanupIncomplete = false
-    await f.shells.dispose()
+  {
+    const f = fixture()
+    try {
+      await f.start()
+      let reentrant
+      f.shells.addBackgroundTasksListener((event) => {
+        if (event.changeKind === 'exited') reentrant = f.shells.dispose()
+      })
+      const closing = f.shells.dispose()
+      await closing
+      assert.equal(reentrant, closing)
+      assert.equal(f.calls.disposals, 1)
+    } finally { await f.shells.dispose() }
   }
 }
 
-{
-  const f = fixture()
-  const cleanup = Promise.withResolvers()
-  try {
-    const { task } = await f.start()
-    const entered = Promise.withResolvers()
-    let released = false
-    let collected = false
-    const owner = new SkillEnvironmentOwner({
-      environment: { id: 'environment', packages: [], skills: [] }, skills: [],
-      release: async () => { entered.resolve(); await cleanup.promise; released = true },
-    }, { collect: async () => { collected = true; return [] } }, f.shells, 'session')
-    await owner.release()
-    assert.equal(released, false)
-    let returned = false
-    const interrupting = f.shells.interruptConsole({ taskId: task.id, sessionId: 'session' }).then((result) => {
-      returned = true
-      return result
-    })
-    await entered.promise
-    assert.equal(returned, false)
-    assert.equal(f.watches.size, 0)
-    cleanup.resolve()
-    assert.deepEqual(await interrupting, { taskId: task.id, accepted: true, status: 'exited', message: 'actual owner receipt' })
-    assert.equal(released, true)
-    assert.equal(collected, true)
-  } finally {
-    cleanup.resolve()
-    await f.shells.dispose()
-  }
-}
-
-{
-  const f = fixture()
-  try {
-    const { task } = await f.start()
-    f.state.cleanupIncomplete = true
-    const closing = f.shells.dispose()
-    assert.equal(f.shells.dispose(), closing)
-    await assert.rejects(closing, { code: 'PLATFORM' })
-    assert.equal(f.records.get(task.id).status, 'unknown')
-    assert.equal(f.watches.size, 1)
-    assert.deepEqual(f.events.map((event) => event.changeKind), ['recorded'])
-    // 失败没有清观察或锁死 owner；可以复核、继续显示输出并重试真实收尾。
-    const output = []
-    f.shells.addConsoleOutputListener((event) => output.push(event.text))
-    f.emit(task.id, 'still observed')
-    assert.deepEqual(output, ['still observed'])
-    assert.equal((await f.shells.listBackgroundTasks({ taskId: task.id }))[0].cleanupIncomplete, true)
-    f.shells.host('/workspace')
-    f.state.cleanupIncomplete = false
-    const retried = f.shells.dispose()
-    assert.notEqual(retried, closing)
-    await retried
-    assert.equal(f.calls.disposals, 2)
-    assert.equal(f.watches.size, 0)
-    assert.deepEqual(f.events.map((event) => event.changeKind), ['recorded', 'exited'])
-  } finally {
-    f.state.cleanupIncomplete = false
-    await f.shells.dispose()
-  }
-}
-
-{
-  const f = fixture()
-  try {
-    await f.start()
-    let reentrant
-    f.shells.addBackgroundTasksListener((event) => {
-      if (event.changeKind === 'exited') reentrant = f.shells.dispose()
-    })
-    const closing = f.shells.dispose()
-    await closing
-    assert.equal(reentrant, closing)
-    assert.equal(f.calls.disposals, 1)
-  } finally { await f.shells.dispose() }
-}
-
-for (const pending of ['pendingClose', 'cleanupIncomplete']) {
+async function verifySessionDeletion(pending) {
   const f = fixture()
   const directory = await mkdtemp(join(tmpdir(), 'velaros-session-delete-'))
   const platformRoot = join(directory, 'platform')
@@ -294,7 +295,6 @@ for (const pending of ['pendingClose', 'cleanupIncomplete']) {
   const deleted = []
   const history = new HistoryService({
     state,
-    payloads: new ChatPayloadStore({ resolveArchivePath: archivePath }),
     folders: new ChatFolderRegistryStore(() => join(directory, 'folders.json')),
     recovery,
     stopSession: (sessionId) => runtime.deleteSession(sessionId),
@@ -319,7 +319,8 @@ for (const pending of ['pendingClose', 'cleanupIncomplete']) {
     const snapshot = {
       version: ChatSessionStorageVersion,
       session: { title: 'Retain until cleanup completes', activeBranchId: DEFAULT_ACTIVE_BRANCH_ID },
-      timelines: [{ key: branchTimelineKey(DEFAULT_ACTIVE_BRANCH_ID), messages: [message] }],
+      timeline: { key: branchTimelineKey(DEFAULT_ACTIVE_BRANCH_ID), messages: [message], messagePaging: null },
+      payloads: {},
       workerThreads: [],
     }
     await history.saveSession({ sessionId: 'session', snapshot })
@@ -335,7 +336,7 @@ for (const pending of ['pendingClose', 'cleanupIncomplete']) {
       assert.equal(f.watches.size, 1)
       assert.deepEqual(await readFile(platformFile), platformBytes)
       assert.deepEqual(await readFile(manifestFile), manifestBytes)
-      assert.deepEqual(await state.loadSessionMessages('session'), [message])
+      assert.deepEqual(JSON.parse((await state.loadSession('session')).data).messages, [message])
       assert.deepEqual(deleted, [])
       assert.deepEqual(f.events.map((event) => event.changeKind), ['recorded'])
     }
@@ -357,6 +358,13 @@ for (const pending of ['pendingClose', 'cleanupIncomplete']) {
     await recovery.close()
     await rm(directory, { recursive: true, force: true })
   }
+}
+
+const scenario = process.argv[2]
+if (scenario === 'receipts') await verifyTaskReceipts()
+else {
+  assert.ok(scenario === 'pendingClose' || scenario === 'cleanupIncomplete', 'Unknown lifecycle scenario')
+  await verifySessionDeletion(scenario)
 }
 
 process.stdout.write('Shell host lifecycle verified\n')

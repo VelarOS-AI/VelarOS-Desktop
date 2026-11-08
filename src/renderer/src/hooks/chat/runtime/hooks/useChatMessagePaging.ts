@@ -14,7 +14,7 @@ import { startTransition, useCallback, useLayoutEffect, useMemo, useRef, useStat
 import { Log } from '@velaros-ai/velaros/core'
 import { Result } from '@velaros-ai/velaros/core/result'
 
-import { restoreDesktopConversationMessages } from '@shared/conversation/DesktopChatPersistenceAdapter'
+import { restoreDesktopConversationMessageGroups } from '@shared/conversation/DesktopChatPersistenceAdapter'
 import { getChatState, updateChatSession } from '@/hooks/chat/runtime/models/chatStore'
 import { MESSAGE_LOAD_CHUNK } from '@/hooks/chat/state/session/chatSessionPersistence'
 import { rendererIpc } from '@/ipc'
@@ -87,10 +87,15 @@ export function useChatMessagePaging({
 
       if (inFlight.current !== request || currentScope.current !== scope) return
 
-      const { messages: rawMessages, loadedFromIndex: newFrom, hasMore } = Result.unwrap(result)
+      const {
+        messages: rawMessages,
+        loadedFromIndex: newFrom,
+        hasMore,
+        payloads,
+      } = Result.unwrap(result)
 
       // rawMessages 是从磁盘 JSON 解析出来的 ChatMessage[]（动态数组）
-      const olderMessages = restoreDesktopConversationMessages(rawMessages)
+      const [olderMessages] = restoreDesktopConversationMessageGroups([rawMessages], payloads)
 
       startTransition(() => {
         updateChatSession(scope.sessionId, (prev) =>

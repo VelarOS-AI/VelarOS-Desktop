@@ -10,27 +10,28 @@ void test('the save boundary preserves opaque messages and rejects timestamps JS
     const input = {
       version: ChatSessionStorageVersion,
       session: { activeBranchId: 'main' },
-      timelines: [
-        {
-          key: branchTimelineKey('main'),
-          messages: [
-            {
-              id: 'message',
-              role: 'assistant',
-              timestamp,
-              blocks: [{ type: 'future-block', value: 'opaque' }],
-              productMetadata: { preserved: true },
-            },
-          ],
-        },
-      ],
+      timeline: {
+        key: branchTimelineKey('main'),
+        messages: [
+          {
+            id: 'message',
+            role: 'assistant',
+            timestamp,
+            blocks: [{ type: 'future-block', value: 'opaque' }],
+            productMetadata: { preserved: true },
+          },
+        ],
+        messagePaging: null,
+      },
+      workerThreads: [],
+      payloads: {},
     }
     if (!Number.isFinite(timestamp)) {
       assert.throws(() => parseSessionSaveInput('session', input), { code: 'VALIDATION' })
       continue
     }
     const parsed = parseSessionSaveInput('session', input)
-    assert.deepEqual(parsed.timelines[0]!.messages, input.timelines[0]!.messages)
+    assert.deepEqual(parsed.timeline.messages, input.timeline.messages)
     assert.deepEqual(parseSessionSaveInput('session', JSON.parse(JSON.stringify(input))), parsed)
   }
 })

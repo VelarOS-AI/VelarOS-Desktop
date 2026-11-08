@@ -72,7 +72,7 @@ const ContentBlockValidators: Readonly<Record<string, BlockValidator>> = {
       ['categoryId', 'serializedResult', 'error', 'progress', 'title'],
       isString
     ) &&
-    optionalFields(value, ['resultStoredExternally', 'isRunning'], isBoolean) &&
+    optionalFields(value, ['isRunning'], isBoolean) &&
     optionalFields(value, ['startedAt', 'finishedAt'], isFiniteNumber) &&
     optionalFields(value, ['metadata'], isPlainObject) &&
     (isUndefined(value.effects) ||
@@ -88,8 +88,7 @@ const ContentBlockValidators: Readonly<Record<string, BlockValidator>> = {
     isString(value.id) &&
     isString(value.mediaType) &&
     isNonnegativeNumber(value.size) &&
-    optionalFields(value, ['data', 'filename'], isString) &&
-    optionalFields(value, ['storedExternally'], isBoolean),
+    optionalFields(value, ['data', 'filename'], isString),
   'assistant-source': (value) =>
     isString(value.id) &&
     value.sourceType === 'url' &&

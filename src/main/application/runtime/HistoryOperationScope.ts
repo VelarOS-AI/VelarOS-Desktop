@@ -6,7 +6,7 @@ import { userFacingError } from '@shared/UserFacingError'
 export class HistoryOperationScope {
   private readonly pending = new Map<Promise<unknown>, Nullable<string>>()
   private readonly closedSessions = new Set<string>()
-  private readonly deletions = new Map<string, Promise<void>>()
+  private readonly deletions = new Map<string, { promise: Promise<void>; complete: boolean }>()
   private closing?: Promise<void>
 
   public assertOpen(sessionId?: string): void {
@@ -16,8 +16,8 @@ export class HistoryOperationScope {
       })
   }
 
-  public isClosed(sessionId: string): boolean {
-    return this.closedSessions.has(sessionId)
+  public isDeleted(sessionId: string): boolean {
+    return this.deletions.get(sessionId)?.complete === true
   }
 
   public track<T>(sessionId: Nullable<string>, operation: Promise<T>): Promise<T> {
@@ -36,13 +36,16 @@ export class HistoryOperationScope {
   ): Promise<void> {
     this.assertOpen()
     const existing = this.deletions.get(sessionId)
-    if (existing) return existing
+    if (existing) return existing.promise
     this.closedSessions.add(sessionId)
     onDeleting()
     const deletion = this.track(null, deleteStored())
-    this.deletions.set(sessionId, deletion)
+    const receipt = { promise: deletion, complete: false }
+    this.deletions.set(sessionId, receipt)
     void deletion.then(
-      () => this.deletions.delete(sessionId),
+      () => {
+        receipt.complete = true
+      },
       () => this.deletions.delete(sessionId)
     )
     return deletion

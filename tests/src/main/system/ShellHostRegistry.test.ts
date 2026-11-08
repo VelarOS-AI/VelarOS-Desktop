@@ -237,18 +237,24 @@ void describe('shared shell hosts', () => {
     })
   })
 
-  void test(
-    'task ownership follows real terminal receipts and waits for asynchronous cleanup',
-    { timeout: 15_000 },
-    () => {
-      const output = execFileSync(
-        process.execPath,
-        [join(import.meta.dirname, 'fixtures/shellHostLifecycle.mjs')],
-        { encoding: 'utf8', timeout: 10_000 }
-      )
-      assert.match(output, /Shell host lifecycle verified/u)
-    }
-  )
+  // 两种删除重试各自创建真实 Node/SQLite 资源，不与终态和租约验证共用一次子进程期限。
+  for (const [scenario, boundary] of [
+    ['receipts', 'terminal receipts and asynchronous lease cleanup'],
+    ['pendingClose', 'pending pipe closure retains session files until confirmed retry'],
+    ['cleanupIncomplete', 'incomplete cleanup retains session files until confirmed retry'],
+  ] as const)
+    void test(
+      `task ownership follows real terminal receipts and waits for asynchronous cleanup: ${boundary}`,
+      { timeout: 15_000 },
+      () => {
+        const output = execFileSync(
+          process.execPath,
+          [join(import.meta.dirname, 'fixtures/shellHostLifecycle.mjs'), scenario],
+          { encoding: 'utf8', timeout: 10_000 }
+        )
+        assert.match(output, /Shell host lifecycle verified/u)
+      }
+    )
 
   void test('another session cannot read, type into or interrupt a console', async () => {
     await withRegistry(async (shells) => {

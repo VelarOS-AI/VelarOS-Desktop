@@ -12,7 +12,6 @@ export function useChatExecutionActions({
   interruptActiveStream,
   discardSessionStreamState,
   enqueueDeferredSubmission,
-  ensureSessionWorkspacePayloadsHydrated,
   markSessionStreaming,
   isSessionStreaming,
 }: UseChatExecutionActionsOptions): UseChatExecutionActionsReturn {
@@ -27,7 +26,6 @@ export function useChatExecutionActions({
     prepareSessionStreamStart,
     discardSessionStreamState,
     enqueueDeferredSubmission,
-    ensureSessionWorkspacePayloadsHydrated,
     markSessionStreaming,
     handleExecutionFailureForSession,
   })

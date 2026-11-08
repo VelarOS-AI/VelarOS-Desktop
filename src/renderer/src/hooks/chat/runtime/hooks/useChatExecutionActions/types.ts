@@ -14,7 +14,6 @@ export interface UseChatExecutionActionsOptions {
   ) => Promise<void>
   discardSessionStreamState: (sessionId: string) => void
   enqueueDeferredSubmission: (queued: QueuedChatSubmission) => void
-  ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
   markSessionStreaming: (sessionId: string, streaming: boolean) => void
   isSessionStreaming: (sessionId: string) => boolean
 }

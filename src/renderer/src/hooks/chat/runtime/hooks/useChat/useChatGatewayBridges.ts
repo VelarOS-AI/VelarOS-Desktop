@@ -83,7 +83,6 @@ interface UseChatGatewayBridgesOptions {
   discardSessionStreamState: (streamScopeId: string) => void
   /** 切换选中成员时回放其后台流积压日志（与 UI 侧边栏点击同款,防看到陈旧消息）。 */
   flushSessionCache: (sessionId: string) => void
-  ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
 }
 
 interface HookSendPorts {
@@ -98,7 +97,6 @@ export function createHookSendTask(
     prepareSessionStreamStart,
     markSessionStreaming,
     discardSessionStreamState,
-    ensureSessionWorkspacePayloadsHydrated,
   }: Omit<UseChatGatewayBridgesOptions, 'flushSessionCache'>,
   overrides: Partial<HookSendPorts> = {}
 ): (event: ChatHookSendTaskEvent) => Promise<void> {
@@ -339,7 +337,6 @@ export function createHookSendTask(
       // browser 站点绑定 / system 同步）。hook 会话缺这一步时 main 侧无工作区——
       // 浏览器常驻工具集、browser mode、fs watcher 的 root 门控全部失效。
       await ports.prepareWorkspace(memberId, {
-        ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
         activeWorkspaceContextRootPath: event.workspaceRoot?.trim() || sessionForSend.rootPath,
         activeWorkspaceContextBrowserSiteUrl: sessionForSend.browserSiteUrl,
         activeWorkspaceContextSpace: sessionForSend.space,
@@ -386,7 +383,6 @@ export function useChatGatewayBridges({
   markSessionStreaming,
   discardSessionStreamState,
   flushSessionCache,
-  ensureSessionWorkspacePayloadsHydrated,
 }: UseChatGatewayBridgesOptions): void {
   const isDiskSessionHydrated = useChatStore((state) => state.diskSessionHydrated)
   const accountStatus = useCloudAccount().state.status
@@ -425,7 +421,6 @@ export function useChatGatewayBridges({
       prepareSessionStreamStart,
       markSessionStreaming,
       discardSessionStreamState,
-      ensureSessionWorkspacePayloadsHydrated,
     })
   )
 

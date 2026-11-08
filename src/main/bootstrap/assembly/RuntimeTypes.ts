@@ -27,7 +27,6 @@ import type { RuntimeInspectionApi } from '../../application/services/RuntimeIns
 import type { SessionSearchServiceApi } from '../../application/services/SessionSearchService'
 import type { ShellHostRegistryApi } from '../../application/services/ShellHostRegistry'
 import type { ChatFolderRegistryStoreApi } from '../../application/state/ChatFolderRegistryStore'
-import type { ChatPayloadStoreApi } from '../../application/state/ChatPayloadStore'
 import type { ChatStateStoreApi } from '../../application/state/ChatStateStore'
 import type { ProductAnalyticsConsentApi } from '../../application/state/ProductAnalyticsConsent'
 import type { StreamRecoveryStoreApi } from '../../application/state/StreamRecoveryStore'
@@ -42,7 +41,6 @@ interface ServiceBundle {
   historyService: HistoryServiceApi
   chatStateStore: ChatStateStoreApi
   chatFolderRegistryStore: ChatFolderRegistryStoreApi
-  chatPayloadStore: ChatPayloadStoreApi
   sessionSearchService: SessionSearchServiceApi
   /** 原生短命令的取消与关闭回执。 */
   cliService: CliServiceApi

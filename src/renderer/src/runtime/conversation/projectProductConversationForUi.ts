@@ -182,7 +182,6 @@ function projectToolCallBlockForConversationUi(block: ToolCallBlock): Conversati
     args: block.args,
     result: block.result,
     serializedResult: block.serializedResult,
-    resultStoredInWorkspace: block.resultStoredExternally,
     error: block.error,
     isRunning: block.isRunning,
     startedAt: block.startedAt,
@@ -217,14 +216,10 @@ function buildProductConversationBlockForUi(
   switch (block.type) {
     case 'tool-call':
       return projectToolCallBlockForConversationUi(block)
-    case 'assistant-generated-file':
-      return {
-        ...block,
-        storedInWorkspace: block.storedExternally,
-      }
     case 'script-execution':
       return projectScriptExecutionBlockForUi(block)
     case 'text':
+    case 'assistant-generated-file':
     case 'thinking':
     case 'interaction':
     case 'widget':
@@ -304,7 +299,6 @@ function buildConversationMessageForUi(
     attachments: message.attachments,
     browserElementSelections: message.browserElementSelections,
     serialized: message.serialized,
-    serializedStoredInWorkspace: message.serializedStoredExternally,
     guidanceStatus: message.guidanceStatus,
     // 同伴归属随投影出门：UI 靠它显示「这条不是用户说的，是同组另一条会话投来的」署名。
     // 本投影是逐字段的，漏一格就等于该字段在界面上根本不存在。

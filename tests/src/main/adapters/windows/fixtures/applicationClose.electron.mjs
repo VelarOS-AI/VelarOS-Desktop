@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { lstatSync, mkdirSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -12,12 +12,12 @@ import { createHistoryIpc } from '../../../../../../src/main/adapters/ipc/Histor
 import { WindowManager } from '../../../../../../src/main/adapters/windows/WindowManager'
 import { HistoryService } from '../../../../../../src/main/application/services/HistoryService'
 import { ChatFolderRegistryStore } from '../../../../../../src/main/application/state/ChatFolderRegistryStore'
-import { ChatPayloadStore } from '../../../../../../src/main/application/state/ChatPayloadStore'
 import { ChatStateStore } from '../../../../../../src/main/application/state/ChatStateStore'
 import { StreamRecoveryStore } from '../../../../../../src/main/application/state/StreamRecoveryStore'
 import { createApplication } from '../../../../../../src/main/bootstrap/runtime/ApplicationRuntime'
 import { StreamRecoveryFileName } from '../../../../../../src/main/domain/rules/StreamingRules'
 import { createDataRootLock } from '../../../../../../src/main/infrastructure/storage/DataRootLock'
+import { getChunkPath, getMessagePayloadPath } from '../../../../../../src/main/utils/history'
 
 const directory = process.argv[2]
 assert.equal(process.type, 'browser', 'The probe must run in the real Electron main process')
@@ -48,8 +48,6 @@ app.on('browser-window-created', (_event, window) => {
     reportRendererFailure(new Error(`Renderer process exited: ${JSON.stringify(details)}`))
   })
 })
-let writeFailure = true
-let payloadFailure = false
 let disposalCount = 0
 let releasedLocks = 0
 let acknowledged = 0
@@ -69,18 +67,15 @@ const recoveryOptions = {
 const recovery = new StreamRecoveryStore(recoveryOptions)
 const state = new ChatStateStore({
   paths: {
-    getSessionArchivePath: (id) => writeFailure ? join(directory, 'blocked') : archive(id),
+    getSessionArchivePath: archive,
     getMemberSessionPath: (id) => join(sessions, id),
     getChatSessionsPath: () => sessions,
   },
   isTurnInput: (message) => message.role === 'user',
 })
 const folders = new ChatFolderRegistryStore(() => join(directory, 'folders.json'))
-const payloads = new ChatPayloadStore({
-  resolveArchivePath: (id) => payloadFailure ? join(directory, 'blocked') : archive(id),
-})
 const history = new HistoryService({
-  state, folders, payloads,
+  state, folders,
   recovery: {
     flush: () => recovery.flush(),
     closeSession: (id) => recovery.closeSession(id),
@@ -118,7 +113,7 @@ const application = createApplication({
     warmup: async () => undefined,
     registerHandlers: () => {
       releaseIpc = createHistoryIpc({
-        service: history, state, folders, payloads,
+        service: history, state, folders,
         search: { searchSessions: async () => ({ query: '', groups: [] }) },
       }).register()
     },
@@ -168,7 +163,16 @@ const application = createApplication({
 
 async function verify() {
   await mkdir(join(directory, 'electron'), { recursive: true })
-  writeFileSync(join(directory, 'blocked'), 'not a directory')
+  state.saveSessionSync('probe', {
+    version: 2, session: { id: 'probe', activeBranchId: 'main', title: 'prior committed state' },
+    timeline: { key: 'branch:main', messages: [{ id: 'prior-message', role: 'assistant', timestamp: 0, blocks: [{ type: 'text', text: 'prior committed text' }] }], messagePaging: null },
+    workerThreads: [], payloads: {},
+  })
+  const manifestPath = join(archive('probe'), 'manifest.json')
+  const priorRoot = readFileSync(manifestPath, 'utf8')
+  // 真实根不可读，不能由 Result.ok 把本次保存伪装为成功。
+  unlinkSync(manifestPath)
+  mkdirSync(manifestPath)
   assert.equal(await application.start(), 'ready')
   assert.ok(mainWindow.webContents.getProcessId() > 0)
   const prevented = new Promise((resolve) => mainWindow.webContents.once('will-prevent-unload', resolve))
@@ -190,12 +194,14 @@ async function verify() {
   let reports = await mainWindow.webContents.executeJavaScript('window.probeReports', true)
   assert.equal(reports.length, 1)
   assert.equal(reports[0].title, 'workspace.sessionSaveFailed')
-  assert.equal(existsSync(join(archive('probe'), 'manifest.json')), false)
+  assert.equal(lstatSync(manifestPath).isDirectory(), true)
   const savedFolders = JSON.parse(await readFile(join(directory, 'folders.json'), 'utf8'))
   assert.deepEqual(savedFolders.folders[0].memberSessionIds, ['probe'])
   await history.saveFolders(savedFolders)
-  writeFailure = false
-  payloadFailure = true
+  rmdirSync(manifestPath)
+  writeFileSync(manifestPath, priorRoot)
+  const payloadDirectory = join(archive('probe'), 'payloads')
+  writeFileSync(payloadDirectory, 'object publication blocked')
   const payloadPrevented = new Promise((resolve) => mainWindow.webContents.once('will-prevent-unload', resolve))
   app.quit()
   const payloadCancelled = application.shutdown()
@@ -205,26 +211,34 @@ async function verify() {
   assert.equal(mainWindow.isDestroyed(), false)
   assert.equal(disposalCount, 0)
   assert.equal(releasedLocks, 0)
-  assert.equal(acknowledged, 1)
+  assert.equal(acknowledged, 0)
   assert.equal(competingLock.acquire().acquired, false)
   reports = await mainWindow.webContents.executeJavaScript('window.probeReports', true)
   assert.equal(reports.length, 2)
   assert.equal(reports[1].title, 'workspace.sessionSaveFailed')
-  // 当前格式的主快照确实已经提交；载荷失败不能伪装成整体关闭成功，也不回滚真实提交。
+  // gen5 只有一个发布根：载荷对象发布失败，旧根与其正文逐字节保留，恢复游标不能确认。
   const entry = await state.loadSession('probe')
   const imageData = await mainWindow.webContents.executeJavaScript('window.probeImageData', true)
-  assert.equal(JSON.parse(entry.data).messages[0].serialized.imageAttachments[0].data, imageData)
-  payloadFailure = false
+  assert.equal(readFileSync(manifestPath, 'utf8'), priorRoot)
+  assert.equal(JSON.parse(entry.data).messages[0].id, 'prior-message')
+  assert.deepEqual(entry.payloads, {})
+  assert.equal(readFileSync(payloadDirectory, 'utf8'), 'object publication blocked')
+  unlinkSync(payloadDirectory)
   app.once('will-quit', () => {
     assert.equal(disposalCount, 1)
     assert.equal(tailVerified, true)
     assert.equal(releasedLocks, 1)
-    assert.equal(acknowledged, 2)
+    assert.equal(acknowledged, 1)
     assert.equal(competingLock.acquire().acquired, true)
     competingLock.release()
     const saved = JSON.parse(readFileSync(join(archive('probe'), 'manifest.json'), 'utf8'))
     assert.equal(saved.sessionId, 'probe')
-    assert.equal(readFileSync(join(directory, 'blocked'), 'utf8'), 'not a directory')
+    assert.equal(saved.version, 2)
+    const chunk = JSON.parse(readFileSync(getChunkPath(archive('probe'), saved.timeline.key, saved.timeline.chunks[0].hash), 'utf8'))
+    assert.equal(Object.hasOwn(chunk.messages[0], 'serialized'), false)
+    const blob = JSON.parse(readFileSync(getMessagePayloadPath(archive('probe'), chunk.messages[0].payloadRef), 'utf8'))
+    assert.equal(blob.version, 2)
+    assert.equal(JSON.parse(blob.payload).imageAttachments[0].data, imageData)
     assert.deepEqual(recoveryErrors, [])
     writeFileSync(join(directory, 'result.json'), JSON.stringify({
       cancelled: true, closed: mainWindow.isDestroyed(), tailVerified,

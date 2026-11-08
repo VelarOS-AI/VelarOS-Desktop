@@ -111,7 +111,6 @@ interface UseChatExecutionSendMessageParams {
   prepareSessionStreamStart: (sessionId: string) => void
   discardSessionStreamState: (sessionId: string) => void
   enqueueDeferredSubmission: (queued: QueuedChatSubmission) => void
-  ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
   markSessionStreaming: (sessionId: string, streaming: boolean) => void
   handleExecutionFailureForSession: (sessionId: string, error: any) => void
 }
@@ -134,7 +133,6 @@ export function createChatExecutionSendMessage(
     prepareSessionStreamStart,
     discardSessionStreamState,
     enqueueDeferredSubmission,
-    ensureSessionWorkspacePayloadsHydrated,
     markSessionStreaming,
     handleExecutionFailureForSession,
   }: UseChatExecutionSendMessageParams,
@@ -300,7 +298,6 @@ export function createChatExecutionSendMessage(
       )
     try {
       await ports.prepareWorkspace(sessionId, {
-        ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
         activeWorkspaceContextRootPath: effectiveWorkspaceRoot,
         activeWorkspaceContextBrowserSiteUrl: currentSession.browserSiteUrl,
         activeWorkspaceContextSpace: sessionSpace,

@@ -1,127 +1,90 @@
-import type { ChatPersistedMessageEnvelope, ChatPersistedMessagePaging } from '@velaros/ipc'
-import type { ChatSessionToolResultPayload, SerializedMessage } from '@velaros/ipc/protocol'
-
 import type {
-  MessageChunkSchemaVersion,
-  MessageChunkSize,
-  SessionStateSchemaVersion,
-} from '../../utils/history'
-import type { PayloadBlobVersion } from '../rules/HistoryPayloads'
-/**
- * manifest 中对一个 chunk 文件的索引条目。
- * hash 为 chunk 内容 SHA256，用于 skip 未变化 chunk 的重复写入。
- */
+  ChatPersistedMessageEnvelope,
+  ChatPersistedMessagePaging,
+  ChatPersistedWorkerThread,
+} from '@velaros/ipc'
+
+/** 只有 Main 落盘时生成的内容引用；产品消息其余字段保持不透明。 */
+export interface StoredMessageEnvelope extends ChatPersistedMessageEnvelope {
+  payloadRef?: string
+}
+
+/** 不可变消息分片的真实区间与内容身份。 */
 export interface MessageChunkRef {
-  /** 文件名 stem，如 `00000000`（start 的 8 位 padding）。 */
-  id: string
-  /** 该 chunk 在 timeline 中的起始 message 下标（含）。 */
   start: number
-  /** 结束下标（不含）。 */
   end: number
-  /** 本 chunk 实际消息条数。 */
-  count: number
   hash: string
 }
 
-/**
- * 一条消息时间线在 manifest 中的引用。
- * 线性主线使用 `branch:{id}` key。
- */
 export interface MessageTimelineRef {
   key: string
   messageCount: number
   chunks: MessageChunkRef[]
 }
 
-/**
- * 磁盘 manifest 根结构（manifest.json）。
- * session 字段不含 messages 数组——消息只在 chunks 里。
- * 扁平「一 session = 一工作区」，不再有内嵌 workspaceContexts。
- */
+/** 摘要只在唯一 manifest 中持有；正文由不可变详情引用。 */
+export interface WorkerThreadRef {
+  threadId: string
+  summary: Record<string, unknown>
+  detailRef: string
+}
+
+/** 一次会话快照唯一的可变发布根。 */
 export interface SessionManifest {
-  version: typeof SessionStateSchemaVersion
+  version: 2
   savedAt: number
   sessionId: string
-  /** 当前线性主线对应的 timeline key。 */
-  activeTimelineKey: string
-  chunkSize: typeof MessageChunkSize
-  timelines: MessageTimelineRef[]
-  /** StoredChatSession 元数据（title、runtime 等），messages 已 strip。 */
   session: Record<string, unknown>
+  timeline: MessageTimelineRef
+  workerThreads: WorkerThreadRef[]
 }
 
-/** 单个 chunk 文件 on-disk 格式。 */
 export interface StoredMessageChunk {
-  version: typeof MessageChunkSchemaVersion
+  version: 2
   sessionId: string
   timelineKey: string
-  chunkId: string
   start: number
   end: number
-  messages: ChatPersistedMessageEnvelope[]
-}
-
-/** 子线程稳定外框；产品扩展字段和执行消息保持不透明。 */
-export interface StoredWorkerThread extends Record<string, unknown> {
-  threadId: string
-  messages: unknown[]
-}
-
-export interface StoredWorkerThreadsFile {
-  version: 1
-  sessionId: string
-  workerThreads: StoredWorkerThread[]
+  messages: StoredMessageEnvelope[]
 }
 
 export interface StoredWorkerThreadDetailFile {
-  version: 1
+  version: 2
   sessionId: string
   threadId: string
-  workerThread: StoredWorkerThread
+  messages: StoredMessageEnvelope[]
 }
 
-/** save 路径上的中间计划：manifest + 各 timeline 完整 messages。 */
+/** 包裹 opaque 产品字符串，hash 覆盖实际 JSON 文件字节。 */
+export interface StoredMessagePayloadBlob {
+  version: 2
+  payload: string
+}
+
 export interface SessionSavePlan {
   manifest: SessionManifest
-  timelines: Map<string, ChatPersistedMessageEnvelope[]>
-  workerThreads: StoredWorkerThread[]
-  workerThreadSummaries: StoredWorkerThread[]
+  messages: StoredMessageEnvelope[]
+  workerDetails: Map<string, StoredWorkerThreadDetailFile>
+  payloads: Map<string, StoredMessagePayloadBlob>
+  references: Set<string>
 }
 
-/** renderer 传入的单条 timeline 窗口（支持 partial + messagePaging 合并）。 */
 export interface TimelineSaveInput {
   key: string
   messages: ChatPersistedMessageEnvelope[]
-  /** 有分页信息时只修补已加载窗口，缺席时才是完整时间线。 */
   messagePaging: Nullable<ChatPersistedMessagePaging>
 }
 
-/** load 时 rehydrate 给 renderer 的 messages + 可选 paging。 */
 export interface TimelineWindow {
-  messages: ChatPersistedMessageEnvelope[]
-  messagePaging: Nullable<{ loadedFromIndex: number; totalCount: number }>
+  messages: StoredMessageEnvelope[]
+  messagePaging: Nullable<ChatPersistedMessagePaging>
 }
 
-/** parseSessionSaveInput 输出：session 元数据 + 显式 timelines。 */
 export interface ParsedSessionSaveInput {
   session: Record<string, unknown>
-  timelines: TimelineSaveInput[]
-  workerThreads: StoredWorkerThread[]
-}
-
-/** user/assistant serialized message 磁盘格式。 */
-export interface StoredMessagePayloadBlob {
-  version: typeof PayloadBlobVersion
-  /** 与 snapshot 中 Record 键一致（通常为 messageId）。 */
-  key: string
-  message: SerializedMessage
-}
-
-/** 工具结果 blob 磁盘格式。 */
-export interface StoredToolPayloadBlob {
-  version: typeof PayloadBlobVersion
-  key: string
-  payload: ChatSessionToolResultPayload
+  timeline: TimelineSaveInput
+  workerThreads: ChatPersistedWorkerThread[]
+  payloads: Map<string, string>
 }
 
 /** 历史存储交付给搜索的原始会话；消息包含完整活跃时间线。 */

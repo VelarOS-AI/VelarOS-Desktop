@@ -2,7 +2,6 @@ import { z } from 'zod'
 
 import type { IpcRequestArgsSchema } from './types'
 
-export const UnknownRecordSchema = z.record(z.string(), z.unknown())
 export const LooseRecordSchema = z.looseObject({})
 export const RequiredStringSchema = z.string().min(1)
 export const OptionalStringSchema = z.string().nullish()

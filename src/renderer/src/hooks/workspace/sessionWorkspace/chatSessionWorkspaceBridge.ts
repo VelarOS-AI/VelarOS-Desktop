@@ -1,5 +1,5 @@
 /**
- * 聊天侧「工作区」编排：把大 payload 恢复与主进程 roots 对齐收敛到少数入口，避免
+ * 聊天侧「工作区」编排：把主进程 roots 对齐收敛到少数入口，避免
  * useChat / sendMessage 各自拼一套顺序。
  */
 import type { DesktopSpaceOverview } from '@velaros/ipc'
@@ -17,7 +17,6 @@ import { persistSessionWorkspaceOverview } from './sessionSync'
 const log = Log.tag('chat-session-workspace-bridge')
 
 interface ChatOutboundWorkspaceDeps {
-  ensureWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
   activeWorkspaceContextRootPath?: LooseOptional<string>
   activeWorkspaceContextBrowserSiteUrl?: LooseOptional<string>
   activeWorkspaceContextSpace?: LooseOptional<WorkspaceSpaceKindValue>
@@ -64,13 +63,11 @@ function resolveContextSpaceBinding(space: LooseOptional<WorkspaceSpaceKindValue
   return isPresent(space) ? getWorkspaceSpaceBinding(space) : 'root'
 }
 
-/** 用户即将发出一条普通消息前：恢复 payload、对齐 workspace roots。切换会话不会走这里。 */
+/** 用户即将发出一条普通消息前对齐 workspace roots。切换会话不会走这里。 */
 export async function prepareWorkspaceForOutboundMessage(
   sessionId: string,
   deps: ChatOutboundWorkspaceDeps
 ): Promise<void> {
-  await deps.ensureWorkspacePayloadsHydrated(sessionId)
-
   // 空间可组装（宪章 §2）：同步策略按声明空间的绑定语义分派，不再按枚举硬分派。
   const binding = resolveContextSpaceBinding(deps.activeWorkspaceContextSpace)
   if (binding === 'none') {
@@ -102,7 +99,7 @@ export async function prepareWorkspaceForOutboundMessage(
 }
 
 /**
- * 当前聊天会话成为 active 时：payload → 主进程工作区 hydration。
+ * 当前聊天会话成为 active 时，对齐主进程工作区。
  * 吞掉错误，与 useChat 内联 effect 行为一致，避免未处理 rejection。
  */
 export async function syncWorkspaceForActiveChatSession(
@@ -110,7 +107,6 @@ export async function syncWorkspaceForActiveChatSession(
   input: ActiveChatSessionWorkspaceSyncInput
 ): Promise<void> {
   try {
-    await input.ensureWorkspacePayloadsHydrated(sessionId)
     const activeContextRootPath = input.activeWorkspaceContextRootPath?.trim()
     const binding = resolveContextSpaceBinding(input.activeWorkspaceContextSpace)
     if (binding === 'none') {

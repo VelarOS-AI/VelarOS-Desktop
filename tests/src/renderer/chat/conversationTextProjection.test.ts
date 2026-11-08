@@ -3,9 +3,11 @@ import { test } from 'node:test'
 
 import { ConversationTextNotice } from '@shared/conversation/ConversationText'
 import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
-import { restoreSessionFromDisk } from '@/hooks/chat/state/session/chatSessionPersistence'
+import { serializeSessionForDiskSnapshot } from '@/hooks/chat/state/session/chatSessionPersistence'
 import { applyNoticeToSession } from '@/hooks/chat/state/stream/chatStreamConversationState'
 import { applyStreamStateToSession } from '@/hooks/chat/state/stream/chatStreamRuntimeState'
+
+import { restoreChatSessionSnapshot } from '../fixtures/chatSessionSnapshot'
 
 const project = (
   session: ReturnType<typeof createSession>,
@@ -54,8 +56,10 @@ void test('tool protocol rejection retains ordinary text and links without chang
   )
   assert.deepEqual(project(rejected, 'rejected').messages, rejected.messages)
   assert.deepEqual(project(rejected, 'preview', 'stale text').messages, rejected.messages)
-  const restored = restoreSessionFromDisk({ ...rejected, executionModes: [], isStreaming: false })
-  assert.deepEqual(restored.messages, rejected.messages)
+  const restored = restoreChatSessionSnapshot(
+    serializeSessionForDiskSnapshot({ ...rejected, isStreaming: false })
+  )
+  assert.deepEqual(restored.messages, JSON.parse(JSON.stringify(rejected.messages)))
   const committed = project(session, 'accepted', 'valid answer')
   assert.deepEqual(project(committed, 'rejected').messages, committed.messages)
 })
@@ -81,12 +85,15 @@ void test('interruption and startup remove unaccepted previews but keep accepted
     message: 'stopped',
   }).session
   assert.deepEqual(texts(stopped), ['kept'])
-  const restored = restoreSessionFromDisk({ ...session, executionModes: [], isStreaming: true })
+  const restored = restoreChatSessionSnapshot(
+    serializeSessionForDiskSnapshot({ ...session, isStreaming: true })
+  )
   assert.deepEqual(texts(restored), ['kept'])
   const onlyPreview = project(createSession(), 'preview', 'incomplete')
   assert.equal(
-    restoreSessionFromDisk({ ...onlyPreview, executionModes: [], isStreaming: true }).messages
-      .length,
+    restoreChatSessionSnapshot(
+      serializeSessionForDiskSnapshot({ ...onlyPreview, isStreaming: true })
+    ).messages.length,
     0
   )
 })

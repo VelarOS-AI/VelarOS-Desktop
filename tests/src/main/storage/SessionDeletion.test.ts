@@ -32,16 +32,17 @@ function assembleChatStateStore(): ChatStateStore {
 
 function savedSession(id: string, text: string): ChatSessionStateSaveSnapshot {
   return {
-    version: 1,
+    version: 2,
     session: { id, activeBranchId: DEFAULT_ACTIVE_BRANCH_ID },
-    timelines: [
-      {
-        key: branchTimelineKey(DEFAULT_ACTIVE_BRANCH_ID),
-        messages: [
-          { id: 'answer', role: 'assistant', timestamp: 1, blocks: [{ type: 'text', text }] },
-        ],
-      },
-    ],
+    timeline: {
+      key: branchTimelineKey(DEFAULT_ACTIVE_BRANCH_ID),
+      messages: [
+        { id: 'answer', role: 'assistant', timestamp: 1, blocks: [{ type: 'text', text }] },
+      ],
+      messagePaging: null,
+    },
+    workerThreads: [],
+    payloads: {},
   }
 }
 
@@ -51,7 +52,7 @@ void test('删除排空在途和排队状态保存，迟到异步及同步快照
   const store = assembleChatStateStore()
   const sessionId = 'delete-state-in-flight'
   const bystanderId = 'delete-state-bystander'
-  const originalRead = Reflect.get(store, 'loadManifestFromPath').bind(store)
+  const originalRead = Reflect.get(store, 'loadManifest').bind(store)
   let resume!: () => void
   let entered!: () => void
   const gate = new Promise<void>((resolve) => {
@@ -60,7 +61,7 @@ void test('删除排空在途和排队状态保存，迟到异步及同步快照
   const ready = new Promise<void>((resolve) => {
     entered = resolve
   })
-  Reflect.set(store, 'loadManifestFromPath', async (path: string) => {
+  Reflect.set(store, 'loadManifest', async (path: string) => {
     const result = await originalRead(path)
     entered()
     await gate

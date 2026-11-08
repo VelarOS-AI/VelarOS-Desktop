@@ -5,17 +5,13 @@ import { isChatSessionBusy } from '../../../../../src/renderer/src/hooks/chat/ru
 import type {
   ChatMessage,
   ChatSession,
-  StoredChatSession,
 } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatTypes'
 import {
   applyGuidanceAcceptedToSession,
   applyOptimisticUserMessageToSession,
 } from '../../../../../src/renderer/src/hooks/chat/state/session/chatExecutionActions'
 import { createSession } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
-import {
-  restoreSessionFromDisk,
-  serializeSessionForDisk,
-} from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
+import { serializeSessionForDiskSnapshot } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
 import { isCurrentPreparedSubmission } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSubmissionLifecycle.pure'
 import {
   beginChatStop,
@@ -26,6 +22,7 @@ import {
   applyStreamStateToSession,
 } from '../../../../../src/renderer/src/hooks/chat/state/stream/chatStreamRuntimeState'
 import { projectProductConversationMessageForUi } from '../../../../../src/renderer/src/runtime/conversation/projectProductConversationForUi'
+import { restoreChatSessionSnapshot } from '../../fixtures/chatSessionSnapshot'
 
 function message(id: string, role: 'assistant' | 'user' = 'user'): ChatMessage {
   return {
@@ -158,9 +155,7 @@ void test('normal ending records the goal status the run left without proving co
   assert.equal(done.runtime.status, 'completed')
   assert.equal(done.runtime.goalStatus, 'active')
   assert.equal(done.messageRunMarkers.at(-1)?.goalStatus, 'active')
-  const restored = restoreSessionFromDisk(
-    JSON.parse(serializeSessionForDisk(done)) as StoredChatSession
-  )
+  const restored = restoreChatSessionSnapshot(serializeSessionForDiskSnapshot(done))
   assert.equal(restored.messageRunMarkers.at(-1)?.goalStatus, 'active')
   assert.equal(restored.runtime.goalStatus, 'active')
 })
@@ -183,8 +178,8 @@ void test('restart preserves adopted and paused inputs and does not restore an u
     applyGuidanceAcceptedToSession(accepted, message('applied')),
     { kind: 'input-applied', inputId: 'applied' }
   ).session
-  const restored = restoreSessionFromDisk(
-    JSON.parse(serializeSessionForDisk(beginChatStop(applied))) as StoredChatSession
+  const restored = restoreChatSessionSnapshot(
+    serializeSessionForDiskSnapshot(beginChatStop(applied))
   )
   assert.equal(restored.runtime.status, 'failed')
   assert.equal(restored.messages.find((entry) => entry.id === 'pending')?.guidanceStatus, 'paused')
@@ -246,7 +241,7 @@ void test('late abort after completion preserves the result through disk restart
   }).session
   assert.deepEqual(late.messageRunMarkers, done.messageRunMarkers)
   assert.equal(late.runtime.status, 'completed')
-  const reopened = restoreSessionFromDisk(JSON.parse(serializeSessionForDisk(late)))
+  const reopened = restoreChatSessionSnapshot(serializeSessionForDiskSnapshot(late))
   assert.equal(reopened.runtime.status, 'completed')
   assert.equal(reopened.messageRunMarkers.at(-1)?.status, 'completed')
 })
@@ -260,7 +255,7 @@ void test('stopping before the next assistant output never rewrites the previous
   for (const aborted of [false, true]) {
     const stopped = settleChatStop(beginChatStop(next), { aborted }, 'stopped')
     assert.deepEqual(stopped.messageRunMarkers, done.messageRunMarkers)
-    const restored = restoreSessionFromDisk(JSON.parse(serializeSessionForDisk(stopped)))
+    const restored = restoreChatSessionSnapshot(serializeSessionForDiskSnapshot(stopped))
     assert.deepEqual(restored.messageRunMarkers, JSON.parse(JSON.stringify(done.messageRunMarkers)))
   }
 })

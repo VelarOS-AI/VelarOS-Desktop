@@ -11,10 +11,11 @@ import { serializeFolderRegistry } from '@/hooks/chat/state/session/chatSessionD
 import { createFolder, createSession } from '@/hooks/chat/state/session/chatSessionFactories'
 import {
   restoreFoldersFromRegistry,
-  restoreSessionFromDisk,
-  serializeSessionForDisk,
+  serializeSessionForDiskSnapshot,
 } from '@/hooks/chat/state/session/chatSessionPersistence'
 import { getSelectedChatSession } from '@/hooks/chat/state/session/chatSessionSelection.pure'
+
+import { restoreChatSessionSnapshot } from '../../../../fixtures/chatSessionSnapshot'
 
 function fixture(
   space: 'system' | 'project' | 'browser',
@@ -108,7 +109,7 @@ void test('folder pinning and ordering have one owner through a disk round trip'
     assert.equal(Object.hasOwn(session, 'sidebarOrder'), false)
   }
   const restored = ordered.sessions.map((session) =>
-    restoreSessionFromDisk(JSON.parse(serializeSessionForDisk(session)))
+    restoreChatSessionSnapshot(serializeSessionForDiskSnapshot(session))
   )
   const folders = restoreFoldersFromRegistry(serializeFolderRegistry(ordered), restored)
   assert.equal(folders[0]!.isPinned, true)

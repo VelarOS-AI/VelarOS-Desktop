@@ -3,7 +3,6 @@ import { IpcChannel } from '@velaros/ipc'
 import type { HistoryServiceApi } from '../../application/services/HistoryService'
 import type { SessionSearchServiceApi } from '../../application/services/SessionSearchService'
 import type { ChatFolderRegistryStoreApi } from '../../application/state/ChatFolderRegistryStore'
-import type { ChatPayloadStoreApi } from '../../application/state/ChatPayloadStore'
 import type { ChatStateStoreApi } from '../../application/state/ChatStateStore'
 
 import { type IpcAdapter, IpcEndpoint } from './IpcEndpoint'
@@ -13,7 +12,6 @@ interface HistoryIpcOptions {
   service: HistoryServiceApi
   state: Pick<ChatStateStoreApi, 'loadOlderMessages' | 'loadWorkerThreadDetail'>
   folders: Pick<ChatFolderRegistryStoreApi, 'load'>
-  payloads: Pick<ChatPayloadStoreApi, 'loadSessionPayloads'>
   search: SessionSearchServiceApi
 }
 
@@ -32,12 +30,6 @@ class HistoryIpc extends IpcEndpoint implements IpcAdapter {
     )
     this.handleResult(IpcChannel.Chat_DeleteSessionState, (_event, request) =>
       this.options.service.deleteSession(request.sessionId)
-    )
-    this.handleResult(IpcChannel.Chat_PersistSessionWorkspacePayloads, (_event, request) =>
-      this.options.service.savePayloads(request.sessions)
-    )
-    this.handleSyncResult(IpcChannel.Chat_PersistSessionWorkspacePayloadsSync, (_event, request) =>
-      this.options.service.savePayloadsSync(request.sessions)
     )
     this.handleResult(IpcChannel.Chat_SaveFolderRegistry, (_event, request) =>
       this.options.service.saveFolders(request.snapshot)
@@ -63,14 +55,8 @@ class HistoryIpc extends IpcEndpoint implements IpcAdapter {
         request.branchId
       )
     )
-    this.handleResult(IpcChannel.Chat_LoadWorkerThreadDetail, async (_event, request) => ({
-      workerThread: await this.options.state.loadWorkerThreadDetail(
-        request.sessionId,
-        request.threadId
-      ),
-    }))
-    this.handleResult(IpcChannel.Chat_LoadSessionWorkspacePayloads, (_event, request) =>
-      this.options.payloads.loadSessionPayloads(request.sessionId)
+    this.handleResult(IpcChannel.Chat_LoadWorkerThreadDetail, (_event, request) =>
+      this.options.state.loadWorkerThreadDetail(request.sessionId, request.threadId)
     )
   }
 }

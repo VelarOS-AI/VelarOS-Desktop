@@ -139,9 +139,7 @@ import type {
   ChatHookProvideGuidanceEvent,
   ChatLoadWorkerThreadDetailRequest,
   ChatLoadWorkerThreadDetailResponse,
-  ChatPersistSessionPayloadsRequest,
   ChatSaveFolderRegistryRequest,
-  ChatSessionPayloadSnapshot,
   ChatStreamEventEnvelope,
   ChatStreamSnapshot,
   ChatStreamSnapshotRequest,
@@ -224,15 +222,6 @@ interface RendererIpcMethodTable {
   loadWorkerThreadDetail: (
     request: ChatLoadWorkerThreadDetailRequest
   ) => Promise<Result<ChatLoadWorkerThreadDetailResponse>>
-  persistChatSessionWorkspacePayloads: (
-    request: ChatPersistSessionPayloadsRequest
-  ) => Promise<Result<void>>
-  persistChatSessionWorkspacePayloadsSync: (
-    request: ChatPersistSessionPayloadsRequest
-  ) => Result<void>
-  loadChatSessionWorkspacePayloads: (
-    sessionId: string
-  ) => Promise<Result<ChatSessionPayloadSnapshot>>
   startBrowserPreviewStream: (request: ChatBrowserPreviewStreamRequest) => Promise<Result<void>>
   stopBrowserPreviewStream: () => Promise<Result<void>>
   onBrowserPreviewEvent: (listener: (event: BrowserPagePreviewStreamEvent) => void) => () => void
@@ -462,9 +451,6 @@ export interface RendererIpcApi {
     | 'searchSessions'
     | 'loadOlderMessages'
     | 'loadWorkerThreadDetail'
-    | 'persistChatSessionWorkspacePayloads'
-    | 'persistChatSessionWorkspacePayloadsSync'
-    | 'loadChatSessionWorkspacePayloads'
     | 'startBrowserPreviewStream'
     | 'stopBrowserPreviewStream'
     | 'onBrowserPreviewEvent'

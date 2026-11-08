@@ -52,6 +52,23 @@ const EmptyQueue: QueueSnapshot = {
   errorMessage: null,
 }
 
+/** 解码整份持久队列，不修改任何 scope 的当前队列。 */
+export function prepareQueuedComposerDrafts(
+  stored: ReturnType<QueuedComposerDraftStore['serialize']>
+): QueueSnapshot {
+  const drafts = stored.drafts.map((draft) => ({
+    ...draft,
+    features: restoreFeatureSelections(draft),
+    files: restoreComposerFiles(draft.files),
+  }))
+  return {
+    ...stored,
+    drafts,
+    drainingId: null,
+    blockedId: toNullable(stored.blockedId ?? stored.drainingId ?? drafts[0]?.id),
+  }
+}
+
 /** 队列归会话所有；视图切换和卸载不改变已发出请求的归属。 */
 export class QueuedComposerDraftStore {
   private readonly queues = new Map<string, QueueSnapshot>()
@@ -76,19 +93,9 @@ export class QueuedComposerDraftStore {
     }
   }
 
-  public restore(scopeId: string, stored: ReturnType<QueuedComposerDraftStore['serialize']>): void {
+  public install(scopeId: string, prepared: QueueSnapshot): void {
     if (this.queues.has(scopeId)) return
-    const drafts = stored.drafts.map((draft) => ({
-      ...draft,
-      features: restoreFeatureSelections(draft),
-      files: restoreComposerFiles(draft.files),
-    }))
-    this.queues.set(scopeId, {
-      ...stored,
-      drafts,
-      drainingId: null,
-      blockedId: toNullable(stored.blockedId ?? stored.drainingId ?? drafts[0]?.id),
-    })
+    this.queues.set(scopeId, prepared)
     for (const listener of this.listeners) listener()
   }
 

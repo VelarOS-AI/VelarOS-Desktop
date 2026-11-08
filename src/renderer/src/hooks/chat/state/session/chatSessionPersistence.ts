@@ -36,8 +36,8 @@ import {
   isConversationRequestProjection,
 } from '@shared/conversation/ConversationRequest'
 import {
-  createDesktopChatTimelineSnapshot,
-  restoreDesktopConversationMessages,
+  packDesktopConversationMessages,
+  restoreDesktopConversationMessageGroups,
 } from '@shared/conversation/DesktopChatPersistenceAdapter'
 import { assignWorkerThreadNames } from '@/utils/chat/workerThreadIdentity.utils'
 
@@ -376,7 +376,10 @@ function normalizeStoredTurnContexts(value: unknown): ChatTurnContextSnapshot[] 
 }
 
 /** 磁盘摘要与详情文件共用当前线程合同，稳定身份不能从执行卡编号推测。 */
-export function restoreStoredWorkerThread(value: unknown): ChatWorkerThread {
+function restoreWorkerThread(
+  value: unknown,
+  messages: ChatWorkerThread['messages']
+): ChatWorkerThread {
   if (!isPlainObject(value) || !isString(value.threadId) || !isString(value.title))
     throw new AppError('VALIDATION', 'Invalid worker thread')
   if (!isNonBlankString(value.agentId))
@@ -400,14 +403,19 @@ export function restoreStoredWorkerThread(value: unknown): ChatWorkerThread {
     input: isString(thread.input) ? thread.input : null,
     output: normalizeStoredWorkerThreadOutput(thread.output),
     error: isString(thread.error) ? thread.error : null,
-    messages: restoreDesktopConversationMessages(thread.messages),
+    messages,
   }
   if (isNonBlankString(thread.anchorId)) normalized.anchorId = thread.anchorId
   return normalized
 }
 
-function normalizeStoredWorkerThreads(value: unknown): ChatWorkerThread[] {
-  return isArray(value) ? assignWorkerThreadNames(value.map(restoreStoredWorkerThread)) : []
+export function restoreStoredWorkerThread(
+  value: unknown,
+  payloads: Record<string, string>
+): ChatWorkerThread {
+  if (!isPlainObject(value)) throw new AppError('VALIDATION', 'Invalid worker thread')
+  const [messages] = restoreDesktopConversationMessageGroups([value.messages], payloads)
+  return restoreWorkerThread(value, messages)
 }
 
 function normalizeStoredMessagePaging(value: unknown): Nullable<ChatMessagePaging> {
@@ -424,7 +432,19 @@ function normalizeStoredMessagePaging(value: unknown): Nullable<ChatMessagePagin
 
 // ─── 磁盘恢复 ─────────────────────────────────────────────────────────────────
 
-export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
+export function restoreSessionFromDisk(
+  stored: StoredChatSession,
+  payloads: Record<string, string>
+): ChatSession {
+  if (!isArray(stored.workerThreads))
+    throw new AppError('VALIDATION', 'Invalid persisted worker threads')
+  const [restoredMessages, ...workerMessages] = restoreDesktopConversationMessageGroups(
+    [stored.messages, ...stored.workerThreads.map((thread) => thread.messages)],
+    payloads
+  )
+  const workerThreads = assignWorkerThreadNames(
+    stored.workerThreads.map((thread, index) => restoreWorkerThread(thread, workerMessages[index]))
+  )
   const resolvedSpace = assertWorkspaceSpaceKind(stored.space)
   // 成员即会话：每条磁盘记录就是一个工作区固定的成员会话，无需容器内 context 隔离元数据校验。
   const interrupted =
@@ -434,9 +454,7 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
   // 断开前可能已结束整轮，单张卡仍未对账；非等待交互的卡恢复后不能继续计时。
   const settleScripts =
     interrupted || !isAwaitingInteractionRunStatus(stored.runtime?.status ?? 'idle')
-  const allMessages = withoutConversationPreviews(
-    restoreDesktopConversationMessages(stored.messages)
-  ).map((message) => {
+  const allMessages = withoutConversationPreviews(restoredMessages).map((message) => {
     if (!settleScripts) return message
     const settled = withSettledScripts(message)
     return interrupted && settled.guidanceStatus === 'accepted'
@@ -481,9 +499,7 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     selectedModel: restoredConversationBackend.selectedModel,
     turnContexts: normalizeStoredTurnContexts(stored.turnContexts),
     nextStepSuggestionCache: normalizeStoredNextStepSuggestionCache(stored.nextStepSuggestionCache),
-    workerThreads: settleScripts
-      ? withSettledWorkerThreads(normalizeStoredWorkerThreads(stored.workerThreads))
-      : normalizeStoredWorkerThreads(stored.workerThreads),
+    workerThreads: settleScripts ? withSettledWorkerThreads(workerThreads) : workerThreads,
     rootPath: normalizeProjectRef(stored.rootPath),
     activeBranchId: stored.activeBranchId || `main-${stored.createdAt}`,
     workspaceSourceRoot: isNonBlankString(stored.workspaceSourceRoot)
@@ -503,20 +519,6 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
 
 // ─── 磁盘序列化 ───────────────────────────────────────────────────────────────
 
-export function serializeSessionForDisk(session: ChatSession): string {
-  const {
-    // 执行模式轴只按 `executionModes: ExecutionModeId[]` 落盘。
-    goalMode: _goalMode,
-    planMode: _planMode,
-    ...stored
-  } = session
-  return JSON.stringify({
-    ...stored,
-    runtime: { ...stored.runtime, usageTelemetry: usageLedgerPage(stored.runtime.usageTelemetry) },
-    executionModes: toStoredExecutionModes(session),
-  })
-}
-
 /** renderer 的两个模式布尔 → 内核规范形态（归一后顺序稳定，落盘字节不抖）。 */
 function toStoredExecutionModes(session: ChatSession): ExecutionModeId[] {
   return normalizeExecutionModes([
@@ -525,40 +527,38 @@ function toStoredExecutionModes(session: ChatSession): ExecutionModeId[] {
   ])
 }
 
-/** 扁平会话快照：剥离内联 messages 等大字段。 */
-function stripSessionSnapshotMessages(stored: Record<string, unknown>): Record<string, unknown> {
-  const { workerThreads: _workerThreads, ...sessionMetadata } = stored
-
-  return {
-    ...sessionMetadata,
-    messages: [],
-    messagePaging: null,
-  }
-}
-
-/** worker threads 直接取自该成员会话并单独存储。 */
-function collectSessionWorkerThreads(session: ChatSession): Array<Record<string, unknown>> {
-  return session.workerThreads.map((thread) => ({ ...thread }))
-}
-
 /** 分页保存只增不减：一份陈旧的尾窗快照不能删掉磁盘历史。 */
 export function serializeSessionForDiskSnapshot(
   session: ChatSession
 ): ChatSessionStateSaveSnapshot {
-  const stored = JSON.parse(serializeSessionForDisk(session)) as Record<string, unknown>
+  const {
+    goalMode: _goalMode,
+    planMode: _planMode,
+    messages,
+    messagePaging,
+    workerThreads,
+    ...metadata
+  } = session
+  const packed = packDesktopConversationMessages(messages, workerThreads)
   const activeBranchId = session.activeBranchId || DEFAULT_ACTIVE_BRANCH_ID
   const activeTimelineKey = branchTimelineKey(activeBranchId)
 
   return {
     version: ChatSessionStorageVersion,
-    session: stripSessionSnapshotMessages(stored),
-    timelines: [
-      createDesktopChatTimelineSnapshot(
-        activeTimelineKey,
-        session.messages,
-        toNullable(session.messagePaging)
-      ),
-    ],
-    workerThreads: collectSessionWorkerThreads(session),
+    session: {
+      ...metadata,
+      runtime: {
+        ...metadata.runtime,
+        usageTelemetry: usageLedgerPage(metadata.runtime.usageTelemetry),
+      },
+      executionModes: toStoredExecutionModes(session),
+    },
+    timeline: {
+      key: activeTimelineKey,
+      messages: packed.messages,
+      messagePaging: toNullable(messagePaging),
+    },
+    workerThreads: packed.workerThreads,
+    payloads: packed.payloads,
   }
 }

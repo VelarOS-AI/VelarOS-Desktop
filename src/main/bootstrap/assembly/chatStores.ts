@@ -2,7 +2,6 @@ import { isConversationTurnInputMessage } from '@velaros/ipc/protocol'
 
 import { SessionSearchService } from '../../application/services/SessionSearchService'
 import { ChatFolderRegistryStore } from '../../application/state/ChatFolderRegistryStore'
-import { ChatPayloadStore } from '../../application/state/ChatPayloadStore'
 import { ChatStateStore } from '../../application/state/ChatStateStore'
 
 import { storagePathService } from './SharedResources'
@@ -19,12 +18,9 @@ export function assembleChatStores() {
   const chatFolderRegistryStore = new ChatFolderRegistryStore(() =>
     storagePathService.getChatFoldersRegistryPath()
   )
-  const chatPayloadStore = new ChatPayloadStore({
-    resolveArchivePath: (sessionId) => storagePathService.getSessionArchivePath(sessionId),
-  })
   const sessionSearchService = new SessionSearchService({
     state: chatStateStore,
     folders: chatFolderRegistryStore,
   })
-  return { chatStateStore, chatFolderRegistryStore, chatPayloadStore, sessionSearchService }
+  return { chatStateStore, chatFolderRegistryStore, sessionSearchService }
 }

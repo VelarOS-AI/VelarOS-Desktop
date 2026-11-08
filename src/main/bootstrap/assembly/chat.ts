@@ -16,7 +16,6 @@ import type { MemoryServiceApi } from '../../application/services/MemoryService'
 import { RuntimeInspectionService } from '../../application/services/RuntimeInspectionService'
 import { SessionInspectionService } from '../../application/services/SessionInspectionService'
 import type { ChatFolderRegistryStore } from '../../application/state/ChatFolderRegistryStore'
-import type { ChatPayloadStore } from '../../application/state/ChatPayloadStore'
 import type { ChatStateStore } from '../../application/state/ChatStateStore'
 import type { ExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
 
@@ -41,11 +40,10 @@ export function assembleChat(deps: {
   configService: ConfigServiceApi
   selectModel: ExecutionChatConfigResolver
   velarHookRuntime: VelarHookRuntimeApi
-  chatPayloadStore: ChatPayloadStore
   chatFolderRegistryStore: ChatFolderRegistryStore
   chatStateStore: ChatStateStore
 }) {
-  const { configService, velarHookRuntime, chatPayloadStore, chatStateStore } = deps
+  const { configService, velarHookRuntime, chatStateStore } = deps
 
   const sessionInspection = new SessionInspectionService({
     loadSession: (sessionId) => chatStateStore.loadSession(sessionId),
@@ -76,7 +74,6 @@ export function assembleChat(deps: {
   })
   const historyService = new HistoryService({
     state: chatStateStore,
-    payloads: chatPayloadStore,
     folders: deps.chatFolderRegistryStore,
     recovery: streamRecoveryStore,
     stopSession: (sessionId) => deps.conversationRuntime.deleteSession(sessionId),

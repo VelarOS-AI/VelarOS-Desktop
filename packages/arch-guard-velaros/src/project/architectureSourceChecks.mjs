@@ -81,7 +81,7 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
   'src/main/application/state/ChatStateStore.ts',
   'src/main/application/state/TimelineChunkFiles.ts',
   'src/main/application/state/WorkerThreadFiles.ts',
-  'src/main/application/state/ChatPayloadStore.ts',
+  'src/main/application/state/MessagePayloadFiles.ts',
   'src/main/application/state/ChatFolderRegistryStore.ts',
   'src/main/application/state/ConversationSessionStore.ts',
 ])

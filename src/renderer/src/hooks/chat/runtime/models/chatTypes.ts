@@ -109,7 +109,6 @@ export interface ChatTraceEvent {
   toolName?: string
   args?: Record<string, any>
   result?: any
-  resultStoredInWorkspace?: boolean
   error?: string
 }
 
@@ -270,5 +269,5 @@ export type StoredChatSession = Omit<
   /** 执行模式轴的落盘规范形态（renderer 的 goalMode/planMode 两个布尔在序列化时投影成它）。 */
   executionModes: ExecutionModeId[]
   turnContexts?: ChatTurnContextSnapshot[]
-  workerThreads?: ChatWorkerThread[]
+  workerThreads: ChatWorkerThread[]
 }

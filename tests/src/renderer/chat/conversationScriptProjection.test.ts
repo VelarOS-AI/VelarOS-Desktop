@@ -17,7 +17,7 @@ import { getWorkerThreadSummaryText } from '@/components/chat/conversation/worke
 import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
 import {
   restoreSessionFromDisk,
-  serializeSessionForDisk,
+  serializeSessionForDiskSnapshot,
 } from '@/hooks/chat/state/session/chatSessionPersistence'
 import { applyNoticeToSession } from '@/hooks/chat/state/stream/chatStreamConversationState'
 import { translateMessage } from '@/i18n/core/i18n.shared'
@@ -25,6 +25,11 @@ import {
   projectConversationWorkerThreadForUi,
   projectProductConversationMessagesForUi,
 } from '@/runtime/conversation/projectProductConversationForUi'
+
+import {
+  createChatSessionDiskEntry,
+  restoreChatSessionSnapshot,
+} from '../fixtures/chatSessionSnapshot'
 
 type Session = ReturnType<typeof createSession>
 
@@ -73,7 +78,7 @@ const blockTypes = (session: Session) =>
 
 void test('execution clock survives notices, saved sessions and invalid timestamp rejection', () => {
   const running = script(createSession(), { status: 'running', startedAt: 12_000 })
-  const saved = restoreSessionFromDisk(JSON.parse(serializeSessionForDisk(running)))
+  const saved = restoreChatSessionSnapshot(serializeSessionForDiskSnapshot(running))
   const block = saved.messages[0]?.blocks[0]
   assert.equal(block?.type, 'script-execution')
   if (block?.type === 'script-execution') assert.equal(block.startedAt, 12_000)
@@ -132,7 +137,7 @@ void test('script cards and failures survive a real save and restore round trip'
     error: '脚本导入了没有授权的模块：os',
   })
   session = script(session, { id: 'conversation:script:run-1:turn-1:1', status: 'succeeded' })
-  const restored = restoreSessionFromDisk(JSON.parse(serializeSessionForDisk(session)))
+  const restored = restoreChatSessionSnapshot(serializeSessionForDiskSnapshot(session))
   assert.deepEqual(
     JSON.parse(JSON.stringify(restored.messages)),
     JSON.parse(JSON.stringify(session.messages))
@@ -151,8 +156,8 @@ void test('a rejected turn withdraws its card and an interrupted restore settles
     withdrawn.messages[0]?.blocks.map((block) => block.type === 'script-execution' && block.id),
     ['conversation:script:run-1:turn-1:0']
   )
-  const stored = JSON.parse(serializeSessionForDisk({ ...session, isStreaming: true }))
-  const restored = restoreSessionFromDisk(stored)
+  const snapshot = serializeSessionForDiskSnapshot({ ...session, isStreaming: true })
+  const restored = restoreChatSessionSnapshot(snapshot)
   assert.deepEqual(
     restored.messages[0]?.blocks.map((block) => block.type === 'script-execution' && block.status),
     ['cancelled', 'cancelled']
@@ -169,10 +174,11 @@ void test('reopening terminal history stops orphan card timers while pending int
     'awaiting-input',
     'awaiting-confirmation',
   ] as const) {
-    const stored = JSON.parse(
-      serializeSessionForDisk({ ...session, runtime: { ...session.runtime, status } })
-    )
-    const restored = restoreSessionFromDisk(stored)
+    const snapshot = serializeSessionForDiskSnapshot({
+      ...session,
+      runtime: { ...session.runtime, status },
+    })
+    const restored = restoreChatSessionSnapshot(snapshot)
     const block = restored.messages[0]?.blocks[0]
     assert.equal(
       block?.type === 'script-execution' && block.status,
@@ -246,7 +252,7 @@ void test('agent names are unique per session and survive resume, replay and res
   const names = session.workerThreads.map((thread) => thread.agentName)
   assert.equal(new Set(names).size, 32)
   assert.ok(names.every((name) => name && !name.includes('job-')))
-  session = restoreSessionFromDisk(JSON.parse(serializeSessionForDisk(session)))
+  session = restoreChatSessionSnapshot(serializeSessionForDiskSnapshot(session))
   session = agentThread(session, {
     id: 'conversation:agent:later-execution:job-0:0',
     agentId: 'job-0',
@@ -274,17 +280,17 @@ void test('duplicate display names are allocated uniquely and resumed cards shar
   let session = agentThread(createSession())
   session = agentThread(session, { id: 'conversation:agent:execution-1:job-2:0', agentId: 'job-2' })
   session = agentThread(session, { id: 'conversation:agent:execution-2:job-2:0', agentId: 'job-2' })
-  const stored = JSON.parse(serializeSessionForDisk(session))
-  for (const thread of stored.workerThreads) {
+  const snapshot = serializeSessionForDiskSnapshot(session)
+  for (const thread of snapshot.workerThreads) {
     thread.agentName = 'Forge'
   }
-  const restored = restoreSessionFromDisk(stored)
+  const restored = restoreChatSessionSnapshot(snapshot)
   assert.equal(restored.workerThreads[0]?.agentName, 'Forge')
   assert.notEqual(restored.workerThreads[1]?.agentName, 'Forge')
   assert.equal(restored.workerThreads[1]?.agentName, restored.workerThreads[2]?.agentName)
   assert.equal(restored.workerThreads[1]?.agentId, 'job-2')
   assert.deepEqual(
-    restoreSessionFromDisk(JSON.parse(serializeSessionForDisk(restored))).workerThreads,
+    restoreChatSessionSnapshot(serializeSessionForDiskSnapshot(restored)).workerThreads,
     restored.workerThreads
   )
 })
@@ -313,7 +319,7 @@ void test('saved activations of the same agent keep separate script anchors and 
     startedAt: 3_000,
     updatedAt: 4_000,
   })
-  const restored = restoreSessionFromDisk(JSON.parse(serializeSessionForDisk(session)))
+  const restored = restoreChatSessionSnapshot(serializeSessionForDiskSnapshot(session))
   const [first, resumed] = restored.workerThreads
   assert(first && resumed)
   assert.equal(first.agentId, resumed.agentId)
@@ -425,10 +431,11 @@ void test('a persisted terminal receipt repairs legacy stale running state witho
       timestamp: 200,
     },
   ]
-  const stored = JSON.parse(serializeSessionForDisk(session))
-  assert.equal(restoreSessionFromDisk(stored).runtime.status, 'completed')
+  const entry = createChatSessionDiskEntry(serializeSessionForDiskSnapshot(session))
+  const stored = JSON.parse(entry.data)
+  assert.equal(restoreSessionFromDisk(stored, entry.payloads).runtime.status, 'completed')
   stored.runtime.lastRunStartedAt = 300
-  assert.equal(restoreSessionFromDisk(stored).runtime.status, 'failed')
+  assert.equal(restoreSessionFromDisk(stored, entry.payloads).runtime.status, 'failed')
 })
 
 void test('child activity uses the main transcript projection and survives persistence without changing the parent', () => {
@@ -471,7 +478,7 @@ void test('child activity uses the main transcript projection and survives persi
     agentThread(session, { activity }).workerThreads[0]!.messages.map((message) => message.blocks),
     messages.map((message) => message.blocks)
   )
-  const restored = restoreSessionFromDisk(JSON.parse(serializeSessionForDisk(session)))
+  const restored = restoreChatSessionSnapshot(serializeSessionForDiskSnapshot(session))
   assert.equal(restored.workerThreads[0]!.model, 'provider/actual-model')
   assert.deepEqual(
     restored.workerThreads[0]!.messages.map((message) => message.blocks),
@@ -541,10 +548,10 @@ void test('worker threads survive a save and restore; an interrupted restore abo
     status: 'failed',
     error: '配置不存在',
   })
-  const saved = JSON.parse(serializeSessionForDisk(session))
-  assert.equal(restoreSessionFromDisk(saved).workerThreads[0]?.anchorId, agentBase.anchorId)
-  const restored = restoreSessionFromDisk(
-    JSON.parse(serializeSessionForDisk({ ...session, isStreaming: true }))
+  const saved = serializeSessionForDiskSnapshot(session)
+  assert.equal(restoreChatSessionSnapshot(saved).workerThreads[0]?.anchorId, agentBase.anchorId)
+  const restored = restoreChatSessionSnapshot(
+    serializeSessionForDiskSnapshot({ ...session, isStreaming: true })
   )
   assert.deepEqual(
     restored.workerThreads.map((thread) => thread.status),
@@ -568,8 +575,8 @@ void test('interrupted worker history discards previews and settles its executio
       { kind: 'conversation-script', payload: { ...base, runId: 'child', status: 'running' } },
     ],
   })
-  const restored = restoreSessionFromDisk(
-    JSON.parse(serializeSessionForDisk({ ...session, isStreaming: true }))
+  const restored = restoreChatSessionSnapshot(
+    serializeSessionForDiskSnapshot({ ...session, isStreaming: true })
   )
   const blocks = restored.workerThreads[0]!.messages.flatMap((message) => message.blocks)
   assert(!blocks.some((block) => block.type === 'text' && block.preview))
@@ -592,8 +599,8 @@ void test('restoring an ended parent settles stale workers without changing comp
     answer: 'Verified result',
   })
   for (const status of ['idle', 'completed', 'failed', 'aborted'] as const) {
-    const restored = restoreSessionFromDisk(
-      JSON.parse(serializeSessionForDisk({ ...session, runtime: { ...session.runtime, status } }))
+    const restored = restoreChatSessionSnapshot(
+      serializeSessionForDiskSnapshot({ ...session, runtime: { ...session.runtime, status } })
     )
     assert.deepEqual(
       restored.workerThreads.map((thread) => thread.status),
@@ -606,8 +613,8 @@ void test('restoring an ended parent settles stale workers without changing comp
     )
   }
   for (const status of ['awaiting-input', 'awaiting-confirmation'] as const) {
-    const restored = restoreSessionFromDisk(
-      JSON.parse(serializeSessionForDisk({ ...session, runtime: { ...session.runtime, status } }))
+    const restored = restoreChatSessionSnapshot(
+      serializeSessionForDiskSnapshot({ ...session, runtime: { ...session.runtime, status } })
     )
     assert.deepEqual(
       restored.workerThreads.map((thread) => thread.status),

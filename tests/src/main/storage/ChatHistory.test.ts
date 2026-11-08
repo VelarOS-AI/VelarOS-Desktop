@@ -16,14 +16,12 @@ import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 import { HistoryService } from '@main/application/services/HistoryService'
 import { SessionSearchService } from '@main/application/services/SessionSearchService'
 import { ChatFolderRegistryStore } from '@main/application/state/ChatFolderRegistryStore'
-import { ChatPayloadStore } from '@main/application/state/ChatPayloadStore'
 import { ChatStateStore } from '@main/application/state/ChatStateStore'
 import type { SessionManifest } from '@main/domain/types/HistoryTypes'
 import {
   ChatSessionStateFileName,
   getChunkPath,
   getWorkerThreadDetailPath,
-  getWorkerThreadsPathInDir,
 } from '@main/utils/history'
 
 async function fixture() {
@@ -66,6 +64,29 @@ function message(index: number) {
   }
 }
 
+function workerMessage() {
+  return {
+    id: 'worker-message',
+    role: 'assistant',
+    timestamp: 1,
+    blocks: [{ type: 'text', text: 'worker history' }],
+  }
+}
+
+async function allMessages(state: ChatStateStore, sessionId: string) {
+  return (
+    await state.loadOlderMessages(sessionId, Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER)
+  ).messages
+}
+
+async function manifestOf(dir: string): Promise<SessionManifest> {
+  return JSON.parse(await readFile(join(dir, ChatSessionStateFileName), 'utf8'))
+}
+
+async function detailPathOf(dir: string) {
+  return getWorkerThreadDetailPath(dir, (await manifestOf(dir)).workerThreads[0]!.detailRef)
+}
+
 function snapshot(count: number): ChatSessionStateSaveSnapshot {
   return {
     version: ChatSessionStorageVersion,
@@ -74,15 +95,13 @@ function snapshot(count: number): ChatSessionStateSaveSnapshot {
       title: 'original',
       activeBranchId: DEFAULT_ACTIVE_BRANCH_ID,
     },
-    timelines: [
-      {
-        key: branchTimelineKey(DEFAULT_ACTIVE_BRANCH_ID),
-        messages: Array.from({ length: count }, (_, index) => message(index)),
-      },
-    ],
-    workerThreads: [
-      { threadId: 'worker', title: 'details', messages: [{ text: 'worker history' }] },
-    ],
+    timeline: {
+      key: branchTimelineKey(DEFAULT_ACTIVE_BRANCH_ID),
+      messages: Array.from({ length: count }, (_, index) => message(index)),
+      messagePaging: null,
+    },
+    payloads: {},
+    workerThreads: [{ threadId: 'worker', title: 'details', messages: [workerMessage()] }],
   }
 }
 
@@ -113,7 +132,7 @@ void test('chunked history preserves opaque product fields and pages at injected
   try {
     const input = snapshot(180)
     assert.deepEqual(await f.state.saveSession('session', input), { status: 'committed' })
-    assert.deepEqual(await f.state.loadSessionMessages('session'), input.timelines[0].messages)
+    assert.deepEqual(await allMessages(f.state, 'session'), input.timeline.messages)
     const [entry] = await f.state.loadAllSessions()
     const restored = JSON.parse(entry.data)
     assert.equal(restored.id, 'session')
@@ -122,11 +141,11 @@ void test('chunked history preserves opaque product fields and pages at injected
     assert.deepEqual(restored.messages[0], message(120))
     assert.deepEqual(restored.workerThreads[0].messages, [])
     const detail = await f.state.loadWorkerThreadDetail('session', 'worker')
-    assert.deepEqual(detail?.messages, [{ text: 'worker history' }])
+    assert.deepEqual(detail.workerThread?.messages, [workerMessage()])
     const older = await f.state.loadOlderMessages('session', 120, 31)
     assert.equal(older.loadedFromIndex, 90)
     assert.equal(older.hasMore, true)
-    assert.deepEqual(older.messages, input.timelines[0].messages.slice(90, 120))
+    assert.deepEqual(older.messages, input.timeline.messages.slice(90, 120))
   } finally {
     await f.dispose()
   }
@@ -166,29 +185,33 @@ void test('saving summary-only workers preserves their stored execution history 
     }
     await f.state.saveSession('session', summary)
     const detail = await f.state.loadWorkerThreadDetail('session', 'worker')
-    assert.equal(detail?.title, 'updated title')
-    assert.deepEqual(detail?.messages, [{ text: 'worker history' }])
+    assert.equal(detail.workerThread?.title, 'updated title')
+    assert.deepEqual(detail.workerThread?.messages, [workerMessage()])
     f.state.saveSessionSync('session', {
       ...summary,
       session: { ...summary.session, title: 'closed' },
     })
-    assert.deepEqual((await f.state.loadWorkerThreadDetail('session', 'worker'))?.messages, [
-      { text: 'worker history' },
-    ])
+    assert.deepEqual(
+      (await f.state.loadWorkerThreadDetail('session', 'worker')).workerThread?.messages,
+      [workerMessage()]
+    )
     await f.state.saveSession('session', { ...input, workerThreads: [] })
-    assert.equal(await f.state.loadWorkerThreadDetail('session', 'worker'), null)
+    assert.deepEqual(await f.state.loadWorkerThreadDetail('session', 'worker'), {
+      workerThread: null,
+      payloads: {},
+    })
   } finally {
     await f.dispose()
   }
 })
 
-void test('both save paths compare the actual worker index without rewriting unchanged details', async () => {
+void test('both save paths update manifest worker summaries without rewriting immutable details', async () => {
   const f = await fixture()
   try {
     const input = snapshot(1)
     await f.state.saveSession('session', input)
-    const indexPath = getWorkerThreadsPathInDir(f.pathOf('session'))
-    const detailPath = getWorkerThreadDetailPath(f.pathOf('session'), 'worker')
+    const indexPath = join(f.pathOf('session'), ChatSessionStateFileName)
+    const detailPath = await detailPathOf(f.pathOf('session'))
     const detail = await readFile(detailPath, 'utf8')
     await utimes(detailPath, 1, 1)
     const detailModifiedAt = (await stat(detailPath)).mtimeMs
@@ -197,19 +220,19 @@ void test('both save paths compare the actual worker index without rewriting unc
       () => f.state.saveSessionSync('session', input),
     ]) {
       const index = JSON.parse(await readFile(indexPath, 'utf8'))
-      index.workerThreads[0].title = 'different index metadata'
-      index.workerThreads[0].messages = [{ text: 'duplicated in index' }]
+      index.workerThreads[0].summary.title = 'different index metadata'
       await writeFile(indexPath, JSON.stringify(index))
       assert.deepEqual(await save(), { status: 'committed' })
       const savedIndex = JSON.parse(await readFile(indexPath, 'utf8'))
-      assert.equal(savedIndex.workerThreads[0].title, 'details')
-      assert.deepEqual(savedIndex.workerThreads[0].messages, [])
+      assert.equal(savedIndex.workerThreads[0].summary.title, 'details')
+      assert.equal(Object.hasOwn(savedIndex.workerThreads[0], 'messages'), false)
       assert.equal(await readFile(detailPath, 'utf8'), detail)
       assert.equal((await stat(detailPath)).mtimeMs, detailModifiedAt)
     }
-    assert.deepEqual((await f.state.loadWorkerThreadDetail('session', 'worker'))?.messages, [
-      { text: 'worker history' },
-    ])
+    assert.deepEqual(
+      (await f.state.loadWorkerThreadDetail('session', 'worker')).workerThread?.messages,
+      [workerMessage()]
+    )
   } finally {
     await f.dispose()
   }
@@ -219,7 +242,7 @@ void test('malformed or duplicate worker inputs cannot be filtered into a destru
   const f = await fixture()
   try {
     await f.state.saveSession('session', snapshot(1))
-    const path = getWorkerThreadsPathInDir(f.pathOf('session'))
+    const path = join(f.pathOf('session'), ChatSessionStateFileName)
     const original = await readFile(path, 'utf8')
     for (const workers of [
       [{ messages: [] }],
@@ -232,30 +255,32 @@ void test('malformed or duplicate worker inputs cannot be filtered into a destru
       ],
     ]) {
       const input = snapshot(1)
-      input.workerThreads = workers
+      Reflect.set(input, 'workerThreads', workers)
       await assert.rejects(f.state.saveSession('session', input), { code: 'VALIDATION' })
       assert.throws(() => f.state.saveSessionSync('session', input), { code: 'VALIDATION' })
       assert.equal(await readFile(path, 'utf8'), original)
     }
-    assert.deepEqual((await f.state.loadWorkerThreadDetail('session', 'worker'))?.messages, [
-      { text: 'worker history' },
-    ])
+    assert.deepEqual(
+      (await f.state.loadWorkerThreadDetail('session', 'worker')).workerThread?.messages,
+      [workerMessage()]
+    )
   } finally {
     await f.dispose()
   }
 })
 
-void test('an unreadable worker index is not replaced with empty execution history', async () => {
+void test('a corrupt manifest worker index is not replaced with empty execution history', async () => {
   const f = await fixture()
   try {
     await f.state.saveSession('session', snapshot(1))
     const dir = f.pathOf('session')
-    const path = getWorkerThreadsPathInDir(dir)
+    const path = join(dir, ChatSessionStateFileName)
     const original = await readFile(path, 'utf8')
-    const detail = await readFile(getWorkerThreadDetailPath(dir, 'worker'), 'utf8')
-    const bodies: Array<Nullable<string>> = [null, '{broken worker index']
+    const detailPath = await detailPathOf(dir)
+    const detail = await readFile(detailPath, 'utf8')
+    const bodies: string[] = ['{broken worker index']
     for (const patch of [
-      { version: 2 },
+      { version: 1 },
       { sessionId: 'other' },
       { workerThreads: [{ threadId: 'worker' }] },
       {
@@ -267,17 +292,15 @@ void test('an unreadable worker index is not replaced with empty execution histo
     ])
       bodies.push(JSON.stringify({ ...JSON.parse(original), ...patch }))
     for (const body of bodies) {
-      if (body === null) await rm(path)
-      else await writeFile(path, body)
+      await writeFile(path, body)
       await assert.rejects(f.state.saveSession('session', snapshot(1)), {
         code: 'STORAGE_READ_FAILED',
       })
       assert.throws(() => f.state.saveSessionSync('session', snapshot(1)), {
         code: 'STORAGE_READ_FAILED',
       })
-      if (body === null) await assert.rejects(stat(path), { code: 'ENOENT' })
-      else assert.equal(await readFile(path, 'utf8'), body)
-      assert.equal(await readFile(getWorkerThreadDetailPath(dir, 'worker'), 'utf8'), detail)
+      assert.equal(await readFile(path, 'utf8'), body)
+      assert.equal(await readFile(detailPath, 'utf8'), detail)
       await writeFile(path, original)
     }
   } finally {
@@ -290,19 +313,19 @@ void test('missing or mismatched worker details block summary saves and explicit
   try {
     await f.state.saveSession('session', snapshot(1))
     const dir = f.pathOf('session')
-    const path = getWorkerThreadDetailPath(dir, 'worker')
+    const path = await detailPathOf(dir)
     const original = await readFile(path, 'utf8')
-    const summaryPath = getWorkerThreadsPathInDir(dir)
+    const summaryPath = join(dir, ChatSessionStateFileName)
     const summary = await readFile(summaryPath, 'utf8')
     const input = snapshot(1)
     input.workerThreads = [{ threadId: 'worker', title: 'new metadata', messages: [] }]
     const bodies: Array<Nullable<string>> = [null, '{broken detail']
     for (const patch of [
-      { version: 2 },
+      { version: 1 },
       { sessionId: 'other' },
       { threadId: 'other' },
-      { workerThread: { threadId: 'other', messages: [] } },
-      { workerThread: { threadId: 'worker', messages: null } },
+      { messages: null },
+      { messages: [{ ...workerMessage(), timestamp: null }] },
     ])
       bodies.push(JSON.stringify({ ...JSON.parse(original), ...patch }))
     for (const body of bodies) {
@@ -322,44 +345,43 @@ void test('missing or mismatched worker details block summary saves and explicit
     }
     // 未被索引引用的详情不参与恢复，也不能伪装成当前线程。
     await writeFile(
-      getWorkerThreadDetailPath(dir, 'orphan'),
+      getWorkerThreadDetailPath(dir, 'f'.repeat(64)),
       JSON.stringify({
         ...JSON.parse(original),
         threadId: 'orphan',
-        workerThread: { threadId: 'orphan', messages: [] },
+        messages: [],
       })
     )
-    assert.equal(await f.state.loadWorkerThreadDetail('session', 'orphan'), null)
+    assert.deepEqual(await f.state.loadWorkerThreadDetail('session', 'orphan'), {
+      workerThread: null,
+      payloads: {},
+    })
     await f.state.saveSession('session', input)
-    assert.deepEqual((await f.state.loadWorkerThreadDetail('session', 'worker'))?.messages, [
-      { text: 'worker history' },
-    ])
+    assert.deepEqual(
+      (await f.state.loadWorkerThreadDetail('session', 'worker')).workerThread?.messages,
+      [workerMessage()]
+    )
   } finally {
     await f.dispose()
   }
 })
 
-void test('a saved manifest drops the branch model and execution graph older versions wrote', async () => {
+void test('v2 requires its full snapshot and does not read or accept a previous shape', async () => {
   const f = await fixture()
   try {
-    const input = snapshot(3)
-    input.session = {
-      ...input.session,
-      branches: [],
-      headSnapshot: null,
-      executionGraph: { nodes: [] },
+    await f.state.saveSession('session', snapshot(3))
+    const path = join(f.pathOf('session'), ChatSessionStateFileName)
+    const prior = await readFile(path, 'utf8')
+    for (const field of ['timeline', 'workerThreads', 'payloads']) {
+      const input = snapshot(1)
+      Reflect.deleteProperty(input, field)
+      await assert.rejects(f.state.saveSession('session', input), { code: 'VALIDATION' })
+      assert.throws(() => f.state.saveSessionSync('session', input), { code: 'VALIDATION' })
     }
-    assert.deepEqual(await f.state.saveSession('session', input), { status: 'committed' })
-    const manifest = JSON.parse(
-      await readFile(join(f.pathOf('session'), ChatSessionStateFileName), 'utf8')
-    )
-    const [entry] = await f.state.loadAllSessions()
-    const restored = JSON.parse(entry.data)
-    for (const retired of ['branches', 'headSnapshot', 'executionGraph']) {
-      assert.equal(retired in manifest.session, false, retired)
-      assert.equal(retired in restored, false, retired)
-    }
-    assert.equal(restored.title, 'original')
+    const previous = snapshot(1)
+    Reflect.set(previous, 'version', 1)
+    await assert.rejects(f.state.saveSession('session', previous), { code: 'VALIDATION' })
+    assert.equal(await readFile(path, 'utf8'), prior)
   } finally {
     await f.dispose()
   }
@@ -375,14 +397,14 @@ void test('partial saves preserve the unseen prefix and an empty snapshot never 
       revised: true,
     }))
     const next = snapshot(0)
-    next.timelines[0] = {
+    next.timeline = {
       key: branchTimelineKey('main'),
       messages: tail,
       messagePaging: { loadedFromIndex: 160, totalCount: 180 },
     }
     await f.state.saveSession('session', next)
-    assert.deepEqual(await f.state.loadSessionMessages('session'), [
-      ...initial.timelines[0].messages.slice(0, 160),
+    assert.deepEqual(await allMessages(f.state, 'session'), [
+      ...initial.timeline.messages.slice(0, 160),
       ...tail,
     ])
     // 时间线没有缩短的路径：一份空快照不能覆盖掉已经存下的消息。
@@ -390,7 +412,7 @@ void test('partial saves preserve the unseen prefix and an empty snapshot never 
       status: 'not-committed',
       reason: 'not-applied',
     })
-    assert.equal((await f.state.loadSessionMessages('session')).length, 180)
+    assert.equal((await allMessages(f.state, 'session')).length, 180)
   } finally {
     await f.dispose()
   }
@@ -415,17 +437,17 @@ void test('invalid paging and malformed timelines reject both saves without chan
     ]
     const inputs = invalidPaging.map((paging) => {
       const input = snapshot(1)
-      Reflect.set(input.timelines[0]!, 'messagePaging', paging)
+      Reflect.set(input.timeline, 'messagePaging', paging)
       return input
     })
     const invalidMessage = snapshot(2)
-    Reflect.deleteProperty(invalidMessage.timelines[0]!.messages[0]!, 'blocks')
+    Reflect.deleteProperty(invalidMessage.timeline.messages[0]!, 'blocks')
     const duplicateTimeline = snapshot(1)
-    duplicateTimeline.timelines.push(duplicateTimeline.timelines[0]!)
+    Reflect.set(duplicateTimeline, 'timeline', [duplicateTimeline.timeline])
     const wrongTimeline = snapshot(1)
-    wrongTimeline.timelines[0]!.key = branchTimelineKey('unrelated')
+    wrongTimeline.timeline.key = branchTimelineKey('unrelated')
     const missingTimeline = snapshot(1)
-    missingTimeline.timelines = []
+    Reflect.deleteProperty(missingTimeline, 'timeline')
     for (const input of [
       ...inputs,
       invalidMessage,
@@ -437,7 +459,7 @@ void test('invalid paging and malformed timelines reject both saves without chan
       assert.throws(() => f.state.saveSessionSync('session', input), { code: 'VALIDATION' })
       assert.equal(await readFile(path, 'utf8'), original)
     }
-    assert.deepEqual(await f.state.loadSessionMessages('session'), initial.timelines[0]!.messages)
+    assert.deepEqual(await allMessages(f.state, 'session'), initial.timeline.messages)
   } finally {
     await f.dispose()
   }
@@ -449,28 +471,28 @@ void test('a declared window starting at zero preserves the saved suffix and sta
     const initial = snapshot(180)
     await f.state.saveSession('session', initial)
     const input = snapshot(2)
-    input.timelines[0]!.messagePaging = { loadedFromIndex: 0, totalCount: 0 }
-    input.timelines[0]!.messages[0]!.blocks = [{ type: 'text', text: 'revised' }]
+    input.timeline.messagePaging = { loadedFromIndex: 0, totalCount: 0 }
+    input.timeline.messages[0]!.blocks = [{ type: 'text', text: 'revised' }]
     await f.state.saveSession('session', input)
-    assert.deepEqual(await f.state.loadSessionMessages('session'), [
-      ...input.timelines[0]!.messages,
-      ...initial.timelines[0]!.messages.slice(2),
+    assert.deepEqual(await allMessages(f.state, 'session'), [
+      ...input.timeline.messages,
+      ...initial.timeline.messages.slice(2),
     ])
-    input.timelines[0]!.messages[0]!.blocks = [{ type: 'text', text: 'sync revision' }]
+    input.timeline.messages[0]!.blocks = [{ type: 'text', text: 'sync revision' }]
     f.state.saveSessionSync('session', input)
-    assert.deepEqual(await f.state.loadSessionMessages('session'), [
-      ...input.timelines[0]!.messages,
-      ...initial.timelines[0]!.messages.slice(2),
+    assert.deepEqual(await allMessages(f.state, 'session'), [
+      ...input.timeline.messages,
+      ...initial.timeline.messages.slice(2),
     ])
     // 新会话的零起点窗口可以实体化；正起点的尾窗不能凭空补齐缺失前缀。
     await f.state.saveSession('fresh', input)
-    assert.deepEqual(await f.state.loadSessionMessages('fresh'), input.timelines[0]!.messages)
-    input.timelines[0]!.messagePaging = { loadedFromIndex: 181, totalCount: 182 }
+    assert.deepEqual(await allMessages(f.state, 'fresh'), input.timeline.messages)
+    input.timeline.messagePaging = { loadedFromIndex: 181, totalCount: 182 }
     for (const sessionId of ['session', 'missing']) {
       await assert.rejects(f.state.saveSession(sessionId, input), { code: 'VALIDATION' })
       assert.throws(() => f.state.saveSessionSync(sessionId, input), { code: 'VALIDATION' })
     }
-    assert.equal((await f.state.loadSessionMessages('session')).length, 180)
+    assert.equal((await allMessages(f.state, 'session')).length, 180)
     await assert.rejects(stat(join(f.members, 'missing')), { code: 'ENOENT' })
   } finally {
     await f.dispose()
@@ -483,16 +505,19 @@ void test('missing, corrupt or mismatched chunks stop partial saves before any a
     await f.state.saveSession('session', snapshot(180))
     const manifestPath = join(f.pathOf('session'), ChatSessionStateFileName)
     const originalManifest = await readFile(manifestPath, 'utf8')
-    const chunkPath = getChunkPath(f.pathOf('session'), branchTimelineKey('main'), '00000000')
+    const chunkPath = getChunkPath(
+      f.pathOf('session'),
+      branchTimelineKey('main'),
+      JSON.parse(originalManifest).timeline.chunks[0].hash
+    )
     const originalChunk = await readFile(chunkPath, 'utf8')
     const input = snapshot(1)
-    input.timelines[0]!.messagePaging = { loadedFromIndex: 179, totalCount: 180 }
+    input.timeline.messagePaging = { loadedFromIndex: 179, totalCount: 180 }
     const corruptBodies: Array<Nullable<string>> = [null, '{broken chunk']
     for (const patch of [
-      { version: 2 },
+      { version: 1 },
       { sessionId: 'other' },
       { timelineKey: branchTimelineKey('other') },
-      { chunkId: '00000064' },
       { start: 1 },
       { end: 63 },
       { messages: [] },
@@ -506,7 +531,7 @@ void test('missing, corrupt or mismatched chunks stop partial saves before any a
     for (const body of corruptBodies) {
       if (body === null) await rm(chunkPath)
       else await writeFile(chunkPath, body)
-      await assert.rejects(f.state.loadSessionMessages('session'), { code: 'STORAGE_READ_FAILED' })
+      await assert.rejects(allMessages(f.state, 'session'), { code: 'STORAGE_READ_FAILED' })
       await assert.rejects(f.state.saveSession('session', input), { code: 'STORAGE_READ_FAILED' })
       assert.throws(() => f.state.saveSessionSync('session', input), {
         code: 'STORAGE_READ_FAILED',
@@ -517,10 +542,17 @@ void test('missing, corrupt or mismatched chunks stop partial saves before any a
       await writeFile(chunkPath, originalChunk)
     }
     // 受损分片落在首屏窗口里时，展示入口也不能交付错位的残缺消息。
-    const latestChunk = getChunkPath(f.pathOf('session'), branchTimelineKey('main'), '00000128')
+    const latestChunk = getChunkPath(
+      f.pathOf('session'),
+      branchTimelineKey('main'),
+      JSON.parse(originalManifest).timeline.chunks[2].hash
+    )
     await writeFile(latestChunk, '{broken chunk')
-    assert.equal(await f.state.loadSession('session'), null)
-    assert.equal((await f.state.loadStartupSessionState('session')).activeEntry, null)
+    await assert.rejects(f.state.loadSession('session'), { code: 'STORAGE_READ_FAILED' })
+    await assert.rejects(f.state.loadStartupSessionState('session'), {
+      code: 'STORAGE_READ_FAILED',
+    })
+    await assert.rejects(f.state.loadAllSessions(), AggregateError)
   } finally {
     await f.dispose()
   }
@@ -534,25 +566,25 @@ void test('structurally corrupt manifests reject saving instead of dropping inva
     const original = await readFile(path, 'utf8')
     for (const corrupt of [
       (manifest: SessionManifest) => {
-        manifest.timelines[0]!.chunks.splice(1, 1)
+        manifest.timeline.chunks.splice(1, 1)
       },
       (manifest: SessionManifest) => {
-        manifest.timelines[0]!.chunks[0]!.start = 1
+        manifest.timeline.chunks[0]!.start = 1
       },
       (manifest: SessionManifest) => {
-        manifest.timelines[0]!.chunks[0]!.count = 63
+        manifest.timeline.chunks[0]!.end = 63
       },
       (manifest: SessionManifest) => {
-        manifest.timelines[0]!.chunks[0]!.id = '../outside'
+        manifest.timeline.chunks[0]!.hash = '../outside'
       },
       (manifest: SessionManifest) => {
-        manifest.timelines[0]!.messageCount = 179
+        manifest.timeline.messageCount = 179
       },
       (manifest: SessionManifest) => {
-        manifest.activeTimelineKey = branchTimelineKey('missing')
+        manifest.timeline.key = branchTimelineKey('missing')
       },
       (manifest: SessionManifest) => {
-        manifest.timelines.push(manifest.timelines[0]!)
+        manifest.workerThreads.push(manifest.workerThreads[0]!)
       },
     ]) {
       const manifest = JSON.parse(original)
@@ -578,7 +610,7 @@ void test('accepted snapshots are isolated from producer mutation while waiting 
     const input = snapshot(1)
     const accepted = f.state.saveSession('session', input)
     input.session.title = 'mutated'
-    input.timelines[0].messages[0].blocks.length = 0
+    input.timeline.messages[0].blocks.length = 0
     await accepted
     const [entry] = await f.state.loadAllSessions()
     const stored = JSON.parse(entry.data)
@@ -631,8 +663,11 @@ void test('deleting queued history seals writes and subsequent reads never creat
     assert.equal((await accepted).status, 'not-committed')
     assert.equal((await f.state.saveSession('session', snapshot(1))).status, 'not-committed')
     assert.throws(() => f.state.saveSessionSync('session', snapshot(1)))
-    assert.deepEqual(await f.state.loadSessionMessages('session'), [])
-    assert.equal(await f.state.loadWorkerThreadDetail('session', 'worker'), null)
+    assert.deepEqual(await allMessages(f.state, 'session'), [])
+    assert.deepEqual(await f.state.loadWorkerThreadDetail('session', 'worker'), {
+      workerThread: null,
+      payloads: {},
+    })
     assert.deepEqual((await f.state.loadOlderMessages('session', 5, 5)).messages, [])
     await assert.rejects(stat(join(f.members, 'session')), { code: 'ENOENT' })
   } finally {
@@ -660,8 +695,8 @@ void test('search reads the complete timeline and observes async, sync, folder a
   const search = new SessionSearchService({ state: f.state, folders: f.folders })
   try {
     const input = snapshot(180)
-    input.timelines[0].messages[0].blocks = [{ type: 'text', text: 'early_unique_token' }]
-    input.timelines[0].messages[179].blocks = [{ type: 'text', text: 'last_unique_token' }]
+    input.timeline.messages[0].blocks = [{ type: 'text', text: 'early_unique_token' }]
+    input.timeline.messages[179].blocks = [{ type: 'text', text: 'last_unique_token' }]
     await f.state.saveSession('session', input)
     const folders = folderSnapshot()
     await f.folders.save(folders)
@@ -685,11 +720,11 @@ void test('search reads the complete timeline and observes async, sync, folder a
       (await search.searchSessions({ query: 'renamed title' })).groups[0].title,
       'renamed title'
     )
-    input.timelines[0].messages[0].blocks = [{ type: 'text', text: 'revised_unique_token' }]
+    input.timeline.messages[0].blocks = [{ type: 'text', text: 'revised_unique_token' }]
     await f.state.saveSession('session', input)
     assert.equal((await search.searchSessions({ query: 'early_unique_token' })).groups.length, 0)
     assert.equal((await search.searchSessions({ query: 'revised_unique_token' })).groups.length, 1)
-    input.timelines[0].messages[0].blocks = [{ type: 'text', text: 'synced_unique_token' }]
+    input.timeline.messages[0].blocks = [{ type: 'text', text: 'synced_unique_token' }]
     f.state.saveSessionSync('session', input)
     assert.equal((await search.searchSessions({ query: 'revised_unique_token' })).groups.length, 0)
     assert.equal((await search.searchSessions({ query: 'synced_unique_token' })).groups.length, 1)
@@ -705,7 +740,7 @@ void test('search does not read archived or orphan bytes and preserves visible r
   const search = new SessionSearchService({ state: f.state, folders: f.folders })
   try {
     const input = snapshot(1)
-    input.timelines[0].messages[0].blocks = [{ type: 'text', text: 'visible needle' }]
+    input.timeline.messages[0].blocks = [{ type: 'text', text: 'visible needle' }]
     await f.state.saveSession('session', input)
     const folders = folderSnapshot()
     folders.folders[0].memberSessionIds.push('archived-member', 'missing-member')
@@ -747,7 +782,14 @@ void test('search does not read archived or orphan bytes and preserves visible r
     assert.equal(await readFile(manifestPath, 'utf8'), wrongBytes)
     await rm(manifestPath)
     await mkdir(manifestPath)
-    await assert.rejects(fresh.searchSessions({ query: 'needle' }), { code: 'EISDIR' })
+    await assert.rejects(
+      fresh.searchSessions({ query: 'needle' }),
+      (error: unknown) =>
+        error instanceof Error &&
+        Reflect.get(error, 'code') === 'STORAGE_READ_FAILED' &&
+        error.cause instanceof Error &&
+        Reflect.get(error.cause, 'code') === 'EISDIR'
+    )
     assert.equal((await stat(manifestPath)).isDirectory(), true)
     await rm(manifestPath, { recursive: true })
     await writeFile(manifestPath, original)
@@ -767,16 +809,12 @@ void test('search does not read archived or orphan bytes and preserves visible r
 
 void test('history service commits real snapshots before acknowledging and deletes all owned files', async () => {
   const f = await fixture()
-  const payloads = new ChatPayloadStore({
-    resolveArchivePath: f.pathOf,
-  })
   const input = snapshot(180)
   input.session.streamRecoveryCheckpoint = { version: 1, sequence: 12 }
   let acknowledged = 0
   let saved = 0
   const service = new HistoryService({
     state: f.state,
-    payloads,
     folders: f.folders,
     recovery: {
       acknowledge: async (id, sequence) => {
@@ -811,7 +849,7 @@ void test('history service commits real snapshots before acknowledging and delet
       { loadedFromIndex: 181, totalCount: 182 },
     ]) {
       const invalid = snapshot(1)
-      invalid.timelines[0]!.messagePaging = paging
+      invalid.timeline.messagePaging = paging
       invalid.session.streamRecoveryCheckpoint = { version: 1, sequence: 999 }
       await assert.rejects(service.saveSession({ sessionId: 'session', snapshot: invalid }), {
         code: 'VALIDATION',

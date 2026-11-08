@@ -13,7 +13,6 @@ let folderSerializations = 0
 const writes: string[] = []
 let failedSession: Nullable<string> = null
 let folderFailure: Nullable<Error> = null
-let payloadFailure: Nullable<Error> = null
 void mock.module(
   '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionDiskIO',
   () => ({
@@ -35,18 +34,6 @@ void mock.module(
     saveFolderRegistryToDiskSync: () => {
       writes.push('folder-sync')
       if (folderFailure) throw folderFailure
-    },
-  })
-)
-void mock.module(
-  '../../../../../src/renderer/src/hooks/chat/runtime/ipc/chatPersistenceIpcEffects',
-  () => ({
-    persistChatSessionWorkspacePayloads: () => {
-      writes.push('payload')
-    },
-    persistChatSessionWorkspacePayloadsSync: () => {
-      writes.push('payload-sync')
-      if (payloadFailure) throw payloadFailure
     },
   })
 )
@@ -107,7 +94,6 @@ test('subscription skips unrelated updates but retains hydration, folders, struc
       },
     })
     assert(writes.includes('session:sub'))
-    assert(writes.includes('payload'))
     writes.length = 0
     chatStore.setState({
       chat: {
@@ -147,7 +133,7 @@ test('pre-hydration falling edges, disposal and beforeunload never write session
     assert.equal(writes.length, 0)
     chatStore.setState({ diskSessionHydrated: true })
     persistAllChatSessionsSync()
-    assert.deepEqual([...writes], ['sync:unhydrated', 'folder-sync', 'payload-sync'])
+    assert.deepEqual([...writes], ['sync:unhydrated', 'folder-sync'])
   } finally {
     subscription.dispose()
     chatStore.setState(previous, true)
@@ -163,28 +149,24 @@ test('synchronous saving attempts every session and independent store, reports a
   })
   failedSession = 'first'
   folderFailure = new Error('cannot save folder')
-  payloadFailure = new Error('cannot save payload')
   writes.length = 0
   try {
     assert.throws(persistAllChatSessionsSync, (error: unknown) => {
       assert.ok(error instanceof AggregateError)
-      assert.equal(error.errors.length, 3)
+      assert.equal(error.errors.length, 2)
       assert.equal(error.errors[0].message, 'cannot save first')
       assert.equal(error.errors[1], folderFailure)
-      assert.equal(error.errors[2], payloadFailure)
       return true
     })
-    assert.deepEqual(writes, ['sync:first', 'sync:second', 'folder-sync', 'payload-sync'])
+    assert.deepEqual(writes, ['sync:first', 'sync:second', 'folder-sync'])
     failedSession = null
     folderFailure = null
-    payloadFailure = null
     writes.length = 0
     persistAllChatSessionsSync()
-    assert.deepEqual(writes, ['sync:first', 'sync:second', 'folder-sync', 'payload-sync'])
+    assert.deepEqual(writes, ['sync:first', 'sync:second', 'folder-sync'])
   } finally {
     failedSession = null
     folderFailure = null
-    payloadFailure = null
     chatStore.setState(previous, true)
   }
 })

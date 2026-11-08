@@ -1,7 +1,7 @@
 // 用途：锁死 folders.json 的写串行化。并发的 save 必须按调用顺序整份落盘，同步提交（beforeunload）
 // 之后，较早的在途或排队快照不能再把它覆盖；同一成员会话只能归一个 folder。
 import assert from 'node:assert/strict'
-import { writeFileSync } from 'node:fs'
+import { rmSync, writeFileSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -99,7 +99,7 @@ void describe('folders.json 并发写', () => {
     }
   })
 
-  void test('已暂存的旧文件与GC不会穿过同步提交边界', async () => {
+  void test('已暂存的旧文件与其提交后清理不会穿过同步提交边界', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'velaros-snapshot-commit-'))
     const target = join(directory, 'state.json')
     const retained = join(directory, 'new-blob.json')
@@ -115,7 +115,7 @@ void describe('folders.json 并发写', () => {
     try {
       const stale = queue.run('session', async (batch) => {
         await batch.stageJson(target, { value: 'old' })
-        batch.remove(retained)
+        batch.afterCommit(() => queue.deferCleanup('session', () => rmSync(retained)))
         entered()
         await gate
       })
@@ -142,6 +142,7 @@ void describe('folders.json 并发写', () => {
       )
       const valid = queue.run('session', async (batch) => {
         await batch.stageJson(target, { value: 'valid' })
+        batch.afterCommit(() => queue.deferCleanup('session', () => rmSync(retained)))
         assert.equal(
           queue.runSync('session', () => false),
           false
@@ -149,6 +150,7 @@ void describe('folders.json 并发写', () => {
       })
       assert.equal(await valid, true, '校验拒绝的同步快照不能取消有效的在途保存')
       assert.deepEqual(JSON.parse(await readFile(target, 'utf8')), { value: 'valid' })
+      await assert.rejects(readFile(retained, 'utf8'), { code: 'ENOENT' })
     } finally {
       resume()
       await rm(directory, { recursive: true, force: true })

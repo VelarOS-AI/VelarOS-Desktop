@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { type ChatSaveSessionStateRequest, ChatSessionStorageVersion } from '@velaros/ipc'
-import type { ChatSessionPayloadSnapshot } from '@velaros/ipc/protocol'
 
 import {
   HistoryService,
@@ -23,18 +22,10 @@ function request(): ChatSaveSessionStateRequest {
     snapshot: {
       version: ChatSessionStorageVersion,
       session: { title: 'original', streamRecoveryCheckpoint: { version: 1, sequence: 4 } },
-      timelines: [],
+      timeline: { key: 'branch:main', messages: [], messagePaging: null },
       workerThreads: [],
+      payloads: {},
     },
-  }
-}
-
-function payload(sessionId: string): ChatSessionPayloadSnapshot {
-  return {
-    sessionId,
-    userMessages: {},
-    assistantMessages: {},
-    toolResults: {},
   }
 }
 
@@ -51,13 +42,6 @@ function fixture() {
       },
       deleteSession: async () => {
         calls.push('delete-files')
-      },
-    },
-    payloads: {
-      saveSessionPayloads: async () => {},
-      saveSessionPayloadsSync: () => {},
-      closeSessionWrites: async () => {
-        calls.push('payload-close')
       },
     },
     folders: {
@@ -109,8 +93,8 @@ void test('post-commit observers and recovery acknowledgement use the admitted i
   const input = request()
   const saved = service.saveSession(input)
   input.sessionId = 'other'
-  input.snapshot!.session.title = 'mutated'
-  input.snapshot!.session.streamRecoveryCheckpoint = { version: 1, sequence: 999 }
+  input.snapshot.session.title = 'mutated'
+  input.snapshot.session.streamRecoveryCheckpoint = { version: 1, sequence: 999 }
   committed.resolve()
   await saved
   assert.deepEqual(observed, [['session', 'original']])
@@ -161,34 +145,6 @@ void test('observer failures do not block committed recovery; close waits for ev
   assert.ok(calls.indexOf('observed') < calls.indexOf('observer-close'))
 })
 
-void test('async payload batches wait for all writes before returning failure', async () => {
-  const { options, calls } = fixture()
-  const slow = gate()
-  options.payloads.saveSessionPayloads = async (snapshot) => {
-    if (snapshot.sessionId === 'failed') throw new Error('write failed')
-    await slow.promise
-    calls.push(snapshot.sessionId)
-  }
-  const service = new HistoryService(options)
-  const inputs = [payload('failed'), payload('slow')]
-  let settled = false
-  const result = service.savePayloads(inputs).then(
-    () => {
-      settled = true
-    },
-    () => {
-      settled = true
-    }
-  )
-  inputs[1].sessionId = 'mutated'
-  await tick()
-  assert.equal(settled, false)
-  slow.resolve()
-  await result
-  assert.deepEqual(calls, ['slow'])
-  await service.close()
-})
-
 void test('deletion shares a receipt, seals late writes and waits for observation before closing handles', async () => {
   const { options, calls } = fixture()
   const observation = gate()
@@ -212,7 +168,6 @@ void test('deletion shares a receipt, seals late writes and waits for observatio
   const deletion = service.deleteSession('session')
   assert.equal(service.deleteSession('session'), deletion)
   assert.throws(() => service.saveSession(request()), /Chat history is closed/)
-  assert.throws(() => service.savePayloads([payload('session')]), /Chat history is closed/)
   await tick()
   assert.ok(!calls.includes('observer-close'))
   assert.ok(!calls.includes('delete-files'))
@@ -230,9 +185,9 @@ void test('failed deletion waits for sibling closers and still closes observers 
   options.state.closeSessionWrites = () => {
     throw new Error('state close failed')
   }
-  options.payloads.closeSessionWrites = async () => {
+  options.recovery.closeSession = async () => {
     await slow.promise
-    calls.push('payload-close')
+    calls.push('recovery-close')
   }
   options.observers = [
     {
@@ -325,24 +280,15 @@ void test('sync saves report failures to IPC and successful acknowledgements are
   next.options.state.saveSessionSync = () => {
     throw new Error('disk failed')
   }
-  next.options.payloads.saveSessionPayloadsSync = (snapshot) => {
-    next.calls.push(snapshot.sessionId)
-    if (snapshot.sessionId === 'failed') throw new Error('payload failed')
-  }
   const other = new HistoryService(next.options)
   assert.throws(() => other.saveSessionSync(request()), /disk failed/)
-  assert.throws(
-    () => other.savePayloadsSync([payload('failed'), payload('second')]),
-    AggregateError
-  )
-  assert.deepEqual(next.calls, ['failed', 'second'])
   await other.close()
 })
 
 void test('load observations do not delay startup and close drains their asynchronous work', async () => {
   const { options, calls } = fixture()
   const reading = gate()
-  const entry = { sessionId: 'session', data: '{}' }
+  const entry = { sessionId: 'session', data: '{}', payloads: {} }
   options.state.loadStartupSessionState = async (id) => {
     assert.equal(id, 'session')
     return { activeEntry: entry, sessionCount: 1 }
@@ -401,7 +347,7 @@ void test('a delayed load cannot restore or observe a session after deletion sta
   const read = gate()
   options.state.loadAllSessions = async () => {
     await read.promise
-    return [{ sessionId: 'session', data: '{}' }]
+    return [{ sessionId: 'session', data: '{}', payloads: {} }]
   }
   options.observers = [
     {
@@ -443,4 +389,25 @@ void test('a pending sync-save acknowledgement failure participates in shutdown 
   await result
   assert.ok(calls.includes('ledger-close'))
   assert.ok(calls.includes('recovery-flush'))
+})
+
+void test('failed session termination leaves real entries readable to storage but never relabels them absent', async () => {
+  const { options } = fixture()
+  const entry = { sessionId: 'session', data: '{"title":"still on disk"}', payloads: {} }
+  options.state.loadAllSessions = async () => [entry]
+  options.state.loadStartupSessionState = async () => ({ activeEntry: entry, sessionCount: 1 })
+  const failure = new Error('execution is still active')
+  options.stopSession = async () => {
+    throw failure
+  }
+  const service = new HistoryService(options)
+  await assert.rejects(service.deleteSession('session'), (error) => error === failure)
+  assert.deepEqual(await options.state.loadAllSessions(), [entry])
+  await assert.rejects(service.loadSessions(), { code: 'STORAGE_RESOURCE_CLOSED' })
+  await assert.rejects(service.loadStartupSession(), { code: 'STORAGE_RESOURCE_CLOSED' })
+  options.stopSession = async () => {}
+  await service.deleteSession('session')
+  assert.deepEqual(await service.loadSessions(), [])
+  assert.deepEqual(await service.loadStartupSession(), { activeEntry: null, sessionCount: 1 })
+  await service.close()
 })

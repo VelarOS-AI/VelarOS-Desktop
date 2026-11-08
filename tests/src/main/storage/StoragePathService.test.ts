@@ -89,19 +89,20 @@ void test('colliding readable IDs keep separate history and workspaces through c
         await state.saveSession(sessionId, {
           version: ChatSessionStorageVersion,
           session: { title: sessionId, activeBranchId: 'main' },
-          timelines: [
-            {
-              key: branchTimelineKey('main'),
-              messages: [
-                {
-                  id: 'message',
-                  role: 'assistant',
-                  timestamp: 0,
-                  blocks: [{ type: 'text', text: sessionId }],
-                },
-              ],
-            },
-          ],
+          timeline: {
+            key: branchTimelineKey('main'),
+            messages: [
+              {
+                id: 'message',
+                role: 'assistant',
+                timestamp: 0,
+                blocks: [{ type: 'text', text: sessionId }],
+              },
+            ],
+            messagePaging: null,
+          },
+          workerThreads: [],
+          payloads: {},
         })
         const workspace = paths.getSessionScratchPath(sessionId)
         await mkdir(workspace, { recursive: true })
@@ -112,7 +113,7 @@ void test('colliding readable IDs keep separate history and workspaces through c
       const entry = await state.loadSession(sessionId)
       assert.equal(entry?.sessionId, sessionId)
       assert.equal(JSON.parse(entry!.data).title, sessionId)
-      assert.deepEqual((await state.loadSessionMessages(sessionId))[0]!.blocks, [
+      assert.deepEqual(JSON.parse((await state.loadSession(sessionId))!.data).messages[0].blocks, [
         { type: 'text', text: sessionId },
       ])
       assert.equal(
@@ -123,7 +124,7 @@ void test('colliding readable IDs keep separate history and workspaces through c
     await state.deleteSession('a/b')
     assert.equal(existsSync(paths.getMemberSessionPath('a/b')), false)
     for (const sessionId of ids.slice(1)) {
-      assert.equal((await state.loadSessionMessages(sessionId)).length, 1)
+      assert.equal(JSON.parse((await state.loadSession(sessionId))!.data).messages.length, 1)
       assert.equal(
         await readFile(join(paths.getSessionScratchPath(sessionId), 'identity.txt'), 'utf8'),
         sessionId

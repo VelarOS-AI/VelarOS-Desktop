@@ -42,6 +42,8 @@ export type SchemaGenerationAssessment =
 export interface SnapshotWriteState {
   generation: object
   pending: number
+  /** 仅保留最近真正提交的回收工作，读者和准备者全部离开后执行。 */
+  cleanup?: () => void
 }
 
 /** 存储 owner 只在本次写入提交成功（或盘面已是相同内容）后返回此回执。 */

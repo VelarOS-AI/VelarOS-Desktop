@@ -39,6 +39,7 @@ export function useChatDiskHydrateEffect(): boolean {
     if (isHydrated) return
 
     const generation = startDiskSessionHydrate()
+    const isActive = (): boolean => isDiskSessionHydrateGenerationActive(generation)
     const merge = new ChatDiskHydrationMerge(getChatState())
     const reportInteractionError = (error: unknown): void => {
       if (!isDiskSessionHydrateGenerationActive(generation)) return
@@ -53,7 +54,8 @@ export function useChatDiskHydrateEffect(): boolean {
       // folder 注册表持有成员分组与明确选择。
       const registry = await loadFolderRegistryFromDisk()
       markChatStartup('chat-folder-registry:loaded')
-      const startupState = await loadStartupSessionFromDisk(reportInteractionError)
+      if (!isActive()) return
+      const startupState = await loadStartupSessionFromDisk(reportInteractionError, isActive)
       if (!isDiskSessionHydrateGenerationActive(generation)) return
 
       if (startupState) {
@@ -68,7 +70,7 @@ export function useChatDiskHydrateEffect(): boolean {
         markChatStartup('chat-startup-session:committed-to-store')
       }
 
-      const diskState = await loadAllSessionsFromDisk(reportInteractionError)
+      const diskState = await loadAllSessionsFromDisk(reportInteractionError, isActive)
       if (!isDiskSessionHydrateGenerationActive(generation)) return
 
       if (!diskState) {

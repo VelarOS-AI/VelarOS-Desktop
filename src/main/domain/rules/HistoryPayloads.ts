@@ -1,133 +1,65 @@
-import { join } from 'node:path'
+import { type ChatPersistedMessageEnvelope, isChatPersistedMessageEnvelope } from '@velaros/ipc'
 
-import type {
-  ChatSessionPayloadSnapshot,
-  ChatSessionToolResultPayload,
-  SerializedMessage,
-} from '@velaros/ipc/protocol'
-import { isSerializedMessage } from '@velaros/ipc/protocol'
-import { z } from 'zod'
-
-import { isEmpty, isNonBlankString, isUndefined } from '@velaros-ai/velaros/core'
+import { isRecord, isString } from '@velaros-ai/velaros/core'
 
 import { userFacingError } from '@shared/UserFacingError'
 
-import { sha256Hex } from '../../utils/storage'
+import { ObjectHashPattern, parseHistoryJson } from '../../utils/history'
+import type { StoredMessageEnvelope, StoredMessagePayloadBlob } from '../types/HistoryTypes'
 
-/** 隐藏系统工作区下 payload 根目录名。 */
-export const PayloadRootDirectoryName = 'payloads'
-
-/** user 侧 serialized message blob 子目录。 */
-export const UserMessagePayloadDirectoryName = 'messages/user'
-
-/** assistant 侧 serialized message blob 子目录。 */
-export const AssistantMessagePayloadDirectoryName = 'messages/assistant'
-
-/** 工具结果 blob 子目录。 */
-export const ToolPayloadDirectoryName = 'tools'
-
-/** 单个 blob JSON 文件的 schema 版本。 */
-export const PayloadBlobVersion = 1
-
-const PayloadKeySchema = z.string().refine(isNonBlankString)
-const SerializedMessageSchema = z.custom<SerializedMessage>(isSerializedMessage)
-const ToolResultSchema = z.looseObject({
-  serializedResult: z.string().refine(isNonBlankString),
-  displayResult: z.unknown().refine((value) => !isUndefined(value)),
-  toolCallId: z.string().optional(),
-  toolName: z.string().optional(),
-  payloadRef: z.string().optional(),
-  hash: z.string().optional(),
-})
-const PayloadSnapshotSchema = z.object({
-  sessionId: z.string().trim().min(1),
-  userMessages: z.record(
-    PayloadKeySchema,
-    SerializedMessageSchema.refine((message) => message.role === 'user')
-  ),
-  assistantMessages: z.record(
-    PayloadKeySchema,
-    SerializedMessageSchema.refine((message) => message.role === 'assistant')
-  ),
-  toolResults: z.record(PayloadKeySchema, ToolResultSchema),
-})
-const MessagePayloadBlobSchema = z.object({
-  version: z.literal(PayloadBlobVersion),
-  key: PayloadKeySchema,
-  message: SerializedMessageSchema,
-})
-const ToolPayloadBlobSchema = z.object({
-  version: z.literal(PayloadBlobVersion),
-  key: PayloadKeySchema,
-  payload: ToolResultSchema,
-})
-
-/** blob 文件路径：dir + sha256(key).json。 */
-export function getBlobPath(dir: string, key: string): string {
-  return join(dir, `${sha256Hex(key)}.json`)
-}
-
-/** 三表均为空时视为 empty snapshot，save 会 rm 整个 payloads 目录。 */
-export function isEmptySnapshot(snapshot: ChatSessionPayloadSnapshot): boolean {
+/** Main 只认自己的引用字段，不解析产品块或 opaque payload 内部格式。 */
+export function isStoredMessageEnvelope(value: unknown): value is StoredMessageEnvelope {
   return (
-    isEmpty(Object.keys(snapshot.userMessages)) &&
-    isEmpty(Object.keys(snapshot.assistantMessages)) &&
-    isEmpty(Object.keys(snapshot.toolResults))
+    isChatPersistedMessageEnvelope(value) &&
+    !Object.hasOwn(value, 'serialized') &&
+    (!Object.hasOwn(value, 'payloadRef') ||
+      (isRecord(value) && isString(value.payloadRef) && ObjectHashPattern.test(value.payloadRef)))
   )
 }
 
-/** 空 sessionId 时的默认 snapshot 结构。 */
-export function emptySnapshot(sessionId: string): ChatSessionPayloadSnapshot {
-  return {
-    sessionId,
-    userMessages: {},
-    assistantMessages: {},
-    toolResults: {},
-  }
+/** 一个 hash 对应完整中立文件字节；产品 JSON 字符串不在 Main 解码。 */
+export function parseMessagePayloadBlob(raw: Uint8Array, expectedHash: string): string {
+  const blob = parseHistoryJson(raw, expectedHash)
+  if (!isRecord(blob) || blob.version !== 2 || !isString(blob.payload))
+    throw payloadReadError(expectedHash)
+  return blob.payload
 }
 
-/** 完整载荷快照必须整体有效；过滤坏条目会把输入错误变成删除磁盘文件的指令。 */
-export function parsePayloadSnapshot(input: unknown): ChatSessionPayloadSnapshot {
-  const parsed = PayloadSnapshotSchema.safeParse(input)
-  if (!parsed.success)
-    throw userFacingError(
-      'VALIDATION',
-      '会话载荷快照格式无效，已拒绝保存。',
-      {
+/** 产品字符串包装之后才计算身份，避免 UTF-8 对不同孤立代理项的替换发生别名。 */
+export function createMessagePayloadBlob(payload: string): StoredMessagePayloadBlob {
+  return { version: 2, payload }
+}
+
+/** 一个稳定消息身份只能拥有同一份载荷或一致缺席；不接受窗口和未加载正文之间的身份冲突。 */
+export function messagePayloadReferences(
+  messages: readonly StoredMessageEnvelope[]
+): Map<string, string> {
+  const seen = new Map<string, string | undefined>()
+  const references = new Map<string, string>()
+  for (const message of messages) {
+    if (seen.has(message.id) && seen.get(message.id) !== message.payloadRef)
+      throw userFacingError('VALIDATION', '同一消息身份包含相互冲突的载荷引用。', {
         key: 'errors.storage.snapshotInvalid',
-      },
-      { cause: parsed.error }
-    )
-  return parsed.data
+      })
+    seen.set(message.id, message.payloadRef)
+    if (message.payloadRef) references.set(message.id, message.payloadRef)
+  }
+  return references
 }
 
-/** 解析单条消息 blob；语法错误留给读取方记录。 */
-export function parseMessagePayloadBlob(
-  raw: string,
-  expectedRole: SerializedMessage['role']
-): Nullable<[string, SerializedMessage]> {
-  const parsed = MessagePayloadBlobSchema.safeParse(JSON.parse(raw))
-  return parsed.success && parsed.data.message.role === expectedRole
-    ? [parsed.data.key, parsed.data.message]
-    : null
-}
-
-/** 解析单条工具结果 blob。 */
-export function parseToolPayloadBlob(
-  raw: string
-): Nullable<[string, ChatSessionToolResultPayload]> {
-  const parsed = ToolPayloadBlobSchema.safeParse(JSON.parse(raw))
-  return parsed.success ? [parsed.data.key, parsed.data.payload] : null
-}
-
-/** 载荷文件不可读时交付可展示的存储错误，保持原文件供恢复。 */
-export function payloadReadError(path: string, cause: unknown): Error {
+/** 被正式根引用的载荷不可读时保留盘面和真实 IO 原因。 */
+export function payloadReadError(path: string, cause?: unknown): Error {
   return userFacingError(
     'STORAGE_READ_FAILED',
     '无法读取会话载荷文件。',
-    {
-      key: 'errors.storage.payloadUnavailable',
-    },
+    { key: 'errors.storage.payloadUnavailable' },
     { cause, context: { path } }
   )
+}
+
+/** 私有磁盘引用不进入产品传输；其它扩展字段原样交还其 owner。 */
+export function removeMessagePayloadRefs(
+  messages: readonly StoredMessageEnvelope[]
+): ChatPersistedMessageEnvelope[] {
+  return messages.map(({ payloadRef: _reference, ...message }) => message)
 }

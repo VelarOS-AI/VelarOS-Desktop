@@ -146,12 +146,16 @@ const proof = {
       requests.push({ input, resolve, reject, settled: false })
     )
   },
-  complete(index, { ids = [], loadedFromIndex = 20, hasMore = true, failure, reject } = {}) {
+  complete(
+    index,
+    { ids = [], loadedFromIndex = 20, hasMore = true, payloads = {}, failure, reject } = {}
+  ) {
     const request = requests[index]
     request.settled = true
     if (reject) request.reject(new Error(reject))
     else if (failure) request.resolve(Result.fail(new AppError('IO', failure)))
-    else request.resolve(Result.ok({ messages: ids.map(message), loadedFromIndex, hasMore }))
+    else
+      request.resolve(Result.ok({ messages: ids.map(message), loadedFromIndex, hasMore, payloads }))
   },
   snapshot() {
     return {
@@ -163,6 +167,11 @@ const proof = {
         branchId: session.activeBranchId,
         paging: session.messagePaging,
         messages: session.messages.map((message) => message.id),
+        serialized: Object.fromEntries(
+          session.messages
+            .filter((message) => message.serialized)
+            .map((message) => [message.id, message.serialized])
+        ),
       })),
     }
   },

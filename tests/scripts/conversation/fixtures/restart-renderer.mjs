@@ -1,8 +1,9 @@
 import { ChatStreamEventApplicator } from '../../../../src/renderer/src/hooks/chat/runtime/ChatStreamEventApplicator'
 import { applyOptimisticUserMessageToSession } from '../../../../src/renderer/src/hooks/chat/state/session/chatExecutionActions'
 import { createSession } from '../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
-import { restoreSessionFromDisk, serializeSessionForDisk } from '../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
+import { serializeSessionForDiskSnapshot } from '../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
 import { applyStreamStateToSession } from '../../../../src/renderer/src/hooks/chat/state/stream/chatStreamRuntimeState'
+import { restoreChatSessionSnapshot } from '../../../src/renderer/fixtures/chatSessionSnapshot'
 
 const ipc = window.restartIpc
 let session
@@ -36,25 +37,25 @@ ipc.onStream((envelope) => {
 })
 async function boot() {
   const data = await ipc.bootstrap()
-  session = data.stored ? restoreSessionFromDisk(data.stored) : { ...createSession(), id: 'session' }
+  session = data.stored ? restoreChatSessionSnapshot(data.stored) : { ...createSession(), id: 'session' }
   if (!data.stored) session = applyOptimisticUserMessageToSession(session, {
-    id: 'original', role: 'user', timestamp: Date.now(), blocks: [{ type: 'text', text: data.original }],
+    id: 'original', role: 'user', conversationKind: 'turn-input', timestamp: Date.now(), blocks: [{ type: 'text', text: data.original }],
   })
   for (const snapshot of data.snapshots) for (const item of snapshot.items) {
     if (item.sequence <= appliedSequence) continue
     applicator.replayLogEntry('session', item)
     appliedSequence = item.sequence
   }
-  if (data.stored) session = restoreSessionFromDisk(JSON.parse(serializeSessionForDisk(session)))
+  if (data.stored) session = restoreChatSessionSnapshot(serializeSessionForDiskSnapshot(session))
   window.restartFixture = {
     continue() {
       session = applyOptimisticUserMessageToSession(session, {
-        id: 'continue', role: 'user', timestamp: Date.now(), blocks: [{ type: 'text', text: 'Continue the original task.' }],
+        id: 'continue', role: 'user', conversationKind: 'turn-input', timestamp: Date.now(), blocks: [{ type: 'text', text: 'Continue the original task.' }],
       })
       render()
     },
     snapshot() {
-      return { serialized: serializeSessionForDisk(session), status: session.runtime.status,
+      return { serialized: JSON.stringify(serializeSessionForDiskSnapshot(session)), status: session.runtime.status,
         isStreaming: session.isStreaming, appliedSequence,
         markerStatus: session.messageRunMarkers.at(-1)?.status }
     },

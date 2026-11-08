@@ -8,10 +8,15 @@ import {
 import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
 import {
   restoreSessionFromDisk,
-  serializeSessionForDisk,
+  serializeSessionForDiskSnapshot,
 } from '@/hooks/chat/state/session/chatSessionPersistence'
 import { buildImmediateChatSessionPersistenceFingerprint } from '@/hooks/chat/state/session/chatSessionPersistencePolicy.pure'
 import { applyNoticeToSession } from '@/hooks/chat/state/stream/chatStreamConversationState'
+
+import {
+  createChatSessionDiskEntry,
+  restoreChatSessionSnapshot,
+} from '../fixtures/chatSessionSnapshot'
 
 const payload: ConversationRequestProjection = {
   id: 'conversation:request:s:one',
@@ -42,13 +47,14 @@ void test('request metadata is idempotent and separates repairs and later runs w
 })
 void test('bounded request metadata retains flags and identity through disk serialization', () => {
   const session = apply(createSession())
-  const restored = restoreSessionFromDisk(JSON.parse(serializeSessionForDisk(session)))
+  const restored = restoreChatSessionSnapshot(serializeSessionForDiskSnapshot(session))
   assert.deepEqual(restored.turnContexts[0]?.requestSnapshot, payload)
   assert.equal(apply(restored), restored)
 })
 void test('stored context entries without a sealed request reject the complete restoration', () => {
   const session = apply(createSession())
-  const stored = JSON.parse(serializeSessionForDisk(session))
+  const entry = createChatSessionDiskEntry(serializeSessionForDiskSnapshot(session))
+  const stored = JSON.parse(entry.data)
   stored.turnContexts = [
     {
       id: 'old',
@@ -63,12 +69,15 @@ void test('stored context entries without a sealed request reject the complete r
     ...stored.turnContexts,
   ]
   const before = JSON.stringify(stored)
-  assert.throws(() => restoreSessionFromDisk(stored), /request snapshot/u)
+  assert.throws(() => restoreSessionFromDisk(stored, entry.payloads), /request snapshot/u)
   assert.equal(JSON.stringify(stored), before)
 })
 
 void test('disk request snapshots use the live field and cache limits without repairing corrupt evidence', () => {
-  const stored = JSON.parse(serializeSessionForDisk(apply(createSession())))
+  const diskEntry = createChatSessionDiskEntry(
+    serializeSessionForDiskSnapshot(apply(createSession()))
+  )
+  const stored = JSON.parse(diskEntry.data)
   const context = stored.turnContexts[0]
   for (const entry of [
     {
@@ -90,7 +99,7 @@ void test('disk request snapshots use the live field and cache limits without re
     { ...context, turn: 2 },
   ])
     assert.throws(
-      () => restoreSessionFromDisk({ ...stored, turnContexts: [entry] }),
+      () => restoreSessionFromDisk({ ...stored, turnContexts: [entry] }, diskEntry.payloads),
       /request snapshot/u
     )
   stored.turnContexts = Array.from({ length: 24 }, (_, index) => ({
@@ -98,13 +107,13 @@ void test('disk request snapshots use the live field and cache limits without re
     id: `conversation:request:s:${index}`,
     requestSnapshot: { ...payload, id: `conversation:request:s:${index}` },
   }))
-  assert.equal(restoreSessionFromDisk(stored).turnContexts.length, 24)
+  assert.equal(restoreSessionFromDisk(stored, diskEntry.payloads).turnContexts.length, 24)
   stored.turnContexts.push({
     ...context,
     id: 'conversation:request:s:extra',
     requestSnapshot: { ...payload, id: 'conversation:request:s:extra' },
   })
-  assert.throws(() => restoreSessionFromDisk(stored), /request snapshots/u)
+  assert.throws(() => restoreSessionFromDisk(stored, diskEntry.payloads), /request snapshots/u)
 })
 void test('new request evidence triggers persistence without an incidental UI event', () => {
   const session = {

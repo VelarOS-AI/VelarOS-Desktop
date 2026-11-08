@@ -49,7 +49,6 @@ function fixture(
       enqueueDeferredSubmission: () => {
         calls.push('queued')
       },
-      ensureSessionWorkspacePayloadsHydrated: async () => {},
       markSessionStreaming() {},
       handleExecutionFailureForSession: () => {
         calls.push('failure')

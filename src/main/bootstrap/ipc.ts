@@ -32,7 +32,6 @@ export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegist
         service: services.historyService,
         state: services.chatStateStore,
         folders: services.chatFolderRegistryStore,
-        payloads: services.chatPayloadStore,
         search: services.sessionSearchService,
       }),
       createAttachmentIpc(services.attachmentService),

@@ -311,10 +311,7 @@ void test('a recovered terminal suffix includes the accepted answer already queu
   )
   assert.equal(session.isStreaming, false)
   assert.equal(session.streamRecoveryCheckpoint?.sequence, 4)
-  assert.deepEqual(
-    serializeSessionForDiskSnapshot(session).timelines[0]?.messages,
-    session.messages
-  )
+  assert.deepEqual(serializeSessionForDiskSnapshot(session).timeline.messages, session.messages)
 })
 
 void test('the next run and window shutdown flush background answers before resetting or saving', () => {

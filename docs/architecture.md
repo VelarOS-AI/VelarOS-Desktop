@@ -38,7 +38,7 @@ Platform 与 UI 默认消费 `resources/runtime-snapshot.json` 固定的发布�
 
 同伴调用的来源取消会立即结束自己的等待，并撤销尚未交付或尚未准入的输入；配置与打开会话沿用目标运行的取消信号。Platform 已报告接纳 input 或 steer 后，该事实和后续执行由目标会话持有，不因来源的迟到取消改写成未接纳。账号与窗口租约仍独立校验，关闭继续等待真实执行收尾；同目标的并发 ask 各自持有和释放等待边。
 
-7. **持久化**：渲染层在一轮结束与退出前保存会话（`Chat_SaveSessionState`），主进程 `ChatStateStore` / `ChatPayloadStore` / `ChatFolderRegistryStore` 落盘（格式见 [chat-session-persistence.md](./chat-session-persistence.md)）；Platform 会话自己的状态由 `ConversationSessionStore` 管。
+7. **持久化**：渲染层在一轮结束与退出前交付完整会话快照（`Chat_SaveSessionState`），主进程 `ChatStateStore` 统一保存消息、载荷与子线程，最后发布唯一 manifest；folder 元数据由 `ChatFolderRegistryStore` 独占（格式见 [chat-session-persistence.md](./chat-session-persistence.md)）。Platform 会话自己的状态由 `ConversationSessionStore` 管。
 
 渲染侧的对话与成员变换由 `chatFolderState.ts` 持有，选中关系由 `chatSessionSelection.pure.ts` 查询；`chatSessionPersistence.ts` 只负责磁盘协议的恢复与序列化。保存策略和消息载荷助手由调用方直接从所属模块导入。
 

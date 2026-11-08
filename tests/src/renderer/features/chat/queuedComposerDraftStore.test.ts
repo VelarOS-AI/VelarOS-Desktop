@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { resolveFeatureSelection } from '../../../../../src/renderer/src/features/features/featureSelection.utils'
 import {
   type EnqueueQueuedComposerDraftInput,
+  prepareQueuedComposerDrafts,
   QueuedComposerDraftStore,
 } from '../../../../../src/renderer/src/hooks/chat/composer/QueuedComposerDraftStore'
 
@@ -200,8 +201,14 @@ void test('队列经 JSON 冷恢复保留内容、附件、思考深度和会话
   original.enqueue('b', input('另一个会话'))
   await waitForComposerFiles()
   const restored = new QueuedComposerDraftStore()
-  restored.restore('a', JSON.parse(JSON.stringify(original.serialize('a'))))
-  restored.restore('b', JSON.parse(JSON.stringify(original.serialize('b'))))
+  restored.install(
+    'a',
+    prepareQueuedComposerDrafts(JSON.parse(JSON.stringify(original.serialize('a'))))
+  )
+  restored.install(
+    'b',
+    prepareQueuedComposerDrafts(JSON.parse(JSON.stringify(original.serialize('b'))))
+  )
   assert.equal(restored.snapshot('a').drafts[0].id, first)
   assert.deepEqual(
     restored.snapshot('a').drafts.map((item) => item.value),
@@ -222,7 +229,8 @@ void test('队列经 JSON 冷恢复保留内容、附件、思考深度和会话
 
 void test('输入草稿及设置经冷恢复按会话独立保留，迟到水合不覆盖编辑', async () => {
   const {
-    restoreComposerDraft,
+    installComposerDraft,
+    prepareComposerDraft,
     snapshotComposerDraft,
     discardComposerDraft,
     preloadChatComposerReasoning,
@@ -240,13 +248,13 @@ void test('输入草稿及设置经冷恢复按会话独立保留，迟到水合
     selection: { start: 2, end: 3 },
     virtualPasteReferences: [],
   }
-  restoreComposerDraft(scope, draft)
+  installComposerDraft(scope, prepareComposerDraft(draft))
   const disk = JSON.stringify(snapshotComposerDraft(scope))
   discardComposerDraft(scope)
-  restoreComposerDraft(scope, JSON.parse(disk))
+  installComposerDraft(scope, prepareComposerDraft(JSON.parse(disk)))
   assert.deepEqual(snapshotComposerDraft(scope), draft)
   preloadChatComposerReasoning(scope, 'low')
-  restoreComposerDraft(scope, JSON.parse(disk))
+  installComposerDraft(scope, prepareComposerDraft(JSON.parse(disk)))
   assert.equal(snapshotComposerDraft(scope)?.thinkingDepth, 'low')
   assert.equal(snapshotComposerDraft('another-unused-scope'), null)
   discardComposerDraft(scope)

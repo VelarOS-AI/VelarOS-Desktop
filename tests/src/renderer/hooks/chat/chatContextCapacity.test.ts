@@ -12,10 +12,14 @@ import {
 import { createSession } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
   restoreSessionFromDisk,
-  serializeSessionForDisk,
+  serializeSessionForDiskSnapshot,
 } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
 import { applyStreamStateToSession } from '../../../../../src/renderer/src/hooks/chat/state/stream/chatStreamRuntimeState'
 import { resolveChatContextUsageTone } from '../../../../../src/renderer/src/utils/chat/chatContextUsage.utils'
+import {
+  createChatSessionDiskEntry,
+  restoreChatSessionSnapshot,
+} from '../../fixtures/chatSessionSnapshot'
 
 const providerUsage = {
   timestamp: 100,
@@ -45,11 +49,15 @@ const legacyLocalEstimate = {
 
 function reopen(lastContextUsageEstimate: unknown) {
   const session = createSession({ id: 'context-restore' })
-  const saved = JSON.parse(serializeSessionForDisk(session)) as StoredChatSession
-  return restoreSessionFromDisk({
-    ...saved,
-    runtime: { ...saved.runtime, lastContextUsageEstimate },
-  } as StoredChatSession).runtime.lastContextUsageEstimate
+  const entry = createChatSessionDiskEntry(serializeSessionForDiskSnapshot(session))
+  const saved = JSON.parse(entry.data) as StoredChatSession
+  return restoreSessionFromDisk(
+    {
+      ...saved,
+      runtime: { ...saved.runtime, lastContextUsageEstimate },
+    } as StoredChatSession,
+    entry.payloads
+  ).runtime.lastContextUsageEstimate
 }
 
 void test('context indicator reflects available capacity without an early compaction state', () => {
@@ -82,11 +90,11 @@ void test('an event an older version journalled keeps only the current usage fie
 
 void test('the latest provider-reported usage survives saving and reopening the session', () => {
   const session = createSession({ id: 'context-restore' })
-  const saved = serializeSessionForDisk({
+  const saved = serializeSessionForDiskSnapshot({
     ...session,
     runtime: { ...session.runtime, lastContextUsageEstimate: providerUsage },
   })
-  const restored = restoreSessionFromDisk(JSON.parse(saved) as StoredChatSession)
+  const restored = restoreChatSessionSnapshot(saved)
   assert.deepEqual(restored.runtime.lastContextUsageEstimate, providerUsage)
 })
 

@@ -210,52 +210,46 @@ if (process.argv[2] === 'browser-preview') {
   const { createHistoryIpc } = await import(resolve(root, 'src/main/adapters/ipc/HistoryIpc.ts'))
   const calls = []
   let syncSaveFailure
-  let syncPayloadFailure
   const invoke = (channel, request) => handlers.get(channel)(trusted, request)
   const record = (name, value) => (...args) => { calls.push([name, ...args]); return Promise.resolve(value) }
   const adapter = createHistoryIpc({
     service: {
-      saveSession: record('save'), deleteSession: record('delete'), savePayloads: record('save-payloads'), saveFolders: record('save-folders'),
+      saveSession: record('save'), deleteSession: record('delete'), saveFolders: record('save-folders'),
       loadSessions: record('load-all', []), loadStartupSession: record('startup', {activeEntry:null, sessionCount:0}),
       saveSessionSync: (...args) => { calls.push(['save-sync', ...args]); if (syncSaveFailure) throw syncSaveFailure },
-      savePayloadsSync: (...args) => { calls.push(['payloads-sync', ...args]); if (syncPayloadFailure) throw syncPayloadFailure },
       saveFoldersSync: (...args) => { calls.push(['folders-sync', ...args]) },
     },
     state: {
-      loadOlderMessages: record('older', {messages: [], loadedFromIndex: 0, hasMore: false}),
-      loadWorkerThreadDetail: record('worker', null),
+      loadOlderMessages: record('older', {messages: [], loadedFromIndex: 0, hasMore: false, payloads: {}}),
+      loadWorkerThreadDetail: record('worker', {workerThread:null,payloads:{}}),
     },
     folders: {load: record('folders', null)},
-    payloads: {loadSessionPayloads: record('payloads', {messages: {}, toolResults: {}})},
     search: {searchSessions: record('search', {query: 'needle', groups: []})},
   })
   const release = adapter.register()
-  assert.equal(handlers.size, 11)
+  assert.equal(handlers.size, 9)
   assert.equal(adapter.register(), release)
   assert.deepEqual(await invoke(IpcChannel.Chat_SearchSessions, {query:'needle', limit: 5}), {ok: true, data: {query:'needle',groups:[]}})
   await handlers.get(IpcChannel.Chat_LoadFolderRegistry)(trusted)
   await invoke(IpcChannel.Chat_LoadOlderMessages, {sessionId:'s',beforeIndex:100,count:60,branchId:'main'})
-  assert.deepEqual(await invoke(IpcChannel.Chat_LoadWorkerThreadDetail, {sessionId:'s',threadId:'worker'}), {ok: true, data: {workerThread:null}})
-  await invoke(IpcChannel.Chat_LoadSessionWorkspacePayloads, {sessionId:'s'})
+  assert.deepEqual(await invoke(IpcChannel.Chat_LoadWorkerThreadDetail, {sessionId:'s',threadId:'worker'}), {ok: true, data: {workerThread:null,payloads:{}}})
   assert.deepEqual(calls, [
-    ['search',{query:'needle',limit:5}], ['folders'], ['older','s',100,60,'main'], ['worker','s','worker'], ['payloads','s'],
+    ['search',{query:'needle',limit:5}], ['folders'], ['older','s',100,60,'main'], ['worker','s','worker'],
   ])
   assert.equal((await invoke(IpcChannel.Chat_SearchSessions, {query:42})).ok, false)
   assert.equal((await handlers.get(IpcChannel.Chat_SearchSessions)(event('https://untrusted.example'), {query:'needle'})).ok, false)
-  assert.equal(calls.length, 5)
-  const save = {sessionId:'s',snapshot:{version:1,session:{},timelines:[]}}
+  assert.equal(calls.length, 4)
+  const save = {sessionId:'s',snapshot:{version:2,session:{},timeline:{key:'branch:main',messages:[],messagePaging:null},workerThreads:[],payloads:{}}}
   const folders = {version:1,activeFolderId:'',folders:[],updatedAt:1}
   for (const [channel, input] of [
     [IpcChannel.Chat_SaveSessionState, save],
     [IpcChannel.Chat_DeleteSessionState, {sessionId:'s'}],
-    [IpcChannel.Chat_PersistSessionWorkspacePayloads, {sessions:[]}],
     [IpcChannel.Chat_SaveFolderRegistry, {snapshot:folders}],
   ]) assert.equal((await invoke(channel, input)).ok, true)
   await handlers.get(IpcChannel.Chat_LoadAllSessionStates)(trusted)
   await handlers.get(IpcChannel.Chat_LoadStartupSessionState)(trusted)
   for (const [channel, input] of [
     [IpcChannel.Chat_SaveSessionStateSync, save],
-    [IpcChannel.Chat_PersistSessionWorkspacePayloadsSync, {sessions:[]}],
     [IpcChannel.Chat_SaveFolderRegistrySync, {snapshot:folders}],
   ]) {
     const sync = {...trusted, returnValue:'pending'}
@@ -264,7 +258,7 @@ if (process.argv[2] === 'browser-preview') {
     assert.equal(sync.returnValue.ok, true)
     assert.equal(native.listenerCount(channel), 1)
   }
-  assert.deepEqual(calls.slice(5), [['save',save],['delete','s'],['save-payloads',[]],['save-folders',folders],['load-all'],['startup'],['save-sync',save],['payloads-sync',[]],['folders-sync',folders]])
+  assert.deepEqual(calls.slice(4), [['save',save],['delete','s'],['save-folders',folders],['load-all'],['startup'],['save-sync',save],['folders-sync',folders]])
   syncSaveFailure = new Error('fixture sync save failed')
   const rejectedSave = { ...trusted, returnValue: 'pending' }
   native.emit(IpcChannel.Chat_SaveSessionStateSync, rejectedSave, save)
@@ -274,15 +268,6 @@ if (process.argv[2] === 'browser-preview') {
   const retriedSave = { ...trusted, returnValue: 'pending' }
   native.emit(IpcChannel.Chat_SaveSessionStateSync, retriedSave, save)
   assert.equal(retriedSave.returnValue.ok, true)
-  syncPayloadFailure = new Error('fixture sync payload failed')
-  const rejectedPayload = { ...trusted, returnValue: 'pending' }
-  native.emit(IpcChannel.Chat_PersistSessionWorkspacePayloadsSync, rejectedPayload, { sessions: [] })
-  assert.equal(rejectedPayload.returnValue.ok, false)
-  assert.match(rejectedPayload.returnValue.error.message, /fixture sync payload failed/u)
-  syncPayloadFailure = undefined
-  const retriedPayload = { ...trusted, returnValue: 'pending' }
-  native.emit(IpcChannel.Chat_PersistSessionWorkspacePayloadsSync, retriedPayload, { sessions: [] })
-  assert.equal(retriedPayload.returnValue.ok, true)
   release(); release()
   assert.equal(native.eventNames().length, 0)
   assert.equal(handlers.size, 0)

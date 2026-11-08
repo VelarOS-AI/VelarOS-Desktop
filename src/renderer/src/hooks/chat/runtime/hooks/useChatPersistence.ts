@@ -1,5 +1,5 @@
 /**
- * 域：renderer 侧**唯一写盘路径**（会话 / folder 注册表 / 工作区载荷）。
+ * 域：renderer 侧**唯一写盘路径**（会话快照 / folder 注册表）。
  *
  * ## 为什么订阅 store 而不是写在 effect 里
  * 订阅直接绑 zustand store，与 React 渲染批次解耦：流式结束这类关键落点必须在状态变更那一刻
@@ -8,7 +8,7 @@
  * ## 四个写盘时机（各自独立判定，不能合并）
  *  1. **结构变化即时写**（`planImmediateChatSessionPersistence` 指纹）——新消息/回退这类不可
  *     重建的变更；
- *  2. **流式下降沿**（isStreaming true→false）——一次 run 的最终答案，同时刷工作区载荷；
+ *  2. **流式下降沿**（isStreaming true→false）——一次 run 的最终答案及同快照载荷；
  *  3. **folder 注册表指纹变化**——目录结构，与会话内容分表；
  *  4. **卸载/`beforeunload` 兜底**——前者异步全量，后者**必须同步**（渲染进程即将销毁，
  *     异步 IPC 送不达）。
@@ -25,10 +25,6 @@ import { isEmpty, Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
-import {
-  persistChatSessionWorkspacePayloads,
-  persistChatSessionWorkspacePayloadsSync,
-} from '@/hooks/chat/runtime/ipc/chatPersistenceIpcEffects'
 import { chatStore, type ChatStoreState } from '@/hooks/chat/runtime/models/chatStore'
 import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
@@ -52,10 +48,6 @@ import {
   planImmediateChatSessionPersistence,
   shouldPersistChatSessionToDisk,
 } from '../../state/session/chatSessionPersistencePolicy.pure'
-import {
-  buildPersistableSessionWorkspacePayloads,
-  buildSessionWorkspacePayloadStateFingerprint,
-} from '../../state/session/chatSessionWorkspacePayloads'
 
 /** 局部更新（调试 trace、思考翻译等）后的显式写盘；统一走持久化策略闸门。 */
 export function persistChatSessionToDiskNow(session: ChatSession): void {
@@ -150,30 +142,6 @@ interface ChatPersistenceSubscription {
   dispose: () => void
 }
 
-/** workspace payloads 只在指纹变化时重写；async/sync 两条出口共享同一指纹。 */
-function createWorkspacePayloadWriter(): {
-  writeIfChanged: (sessions: ChatSession[], sync: boolean) => void
-} {
-  let fingerprint = ''
-
-  return {
-    writeIfChanged: (sessions: ChatSession[], sync: boolean): void => {
-      if (isEmpty(sessions)) return
-
-      const next = buildSessionWorkspacePayloadStateFingerprint(sessions)
-      if (next === fingerprint) return
-
-      fingerprint = next
-      const payloads = { sessions: buildPersistableSessionWorkspacePayloads(sessions) }
-      if (sync) {
-        persistChatSessionWorkspacePayloadsSync(payloads)
-      } else {
-        persistChatSessionWorkspacePayloads(payloads)
-      }
-    },
-  }
-}
-
 export function createChatPersistenceSubscription(
   onFolderRegistryWriteError: (error: unknown) => void
 ): ChatPersistenceSubscription {
@@ -188,7 +156,6 @@ export function createChatPersistenceSubscription(
     initialized: false,
     observed: false,
   }
-  const payloadWriter = createWorkspacePayloadWriter()
 
   // ── folder 注册表：folders/activeFolderId 变化即整表重写（磁盘水合完成前只登记基线） ──
   const evaluateFolderRegistryPersistence = (state: ChatStoreState): void => {
@@ -220,7 +187,7 @@ export function createChatPersistenceSubscription(
     }
   }
 
-  // ── 检测 isStreaming: true → false，立即写盘 + workspace payloads ────────────
+  // ── 检测 isStreaming: true → false，立即写同一完整快照 ───────────────────
   const evaluateStreamingFallingEdge = (state: ChatStoreState): void => {
     const nextStreaming: Record<string, boolean> = {}
     const justFinished = state.chat.sessions.filter((session) => {
@@ -236,8 +203,6 @@ export function createChatPersistenceSubscription(
     for (const session of persistableFinished) {
       saveSessionToDisk(session)
     }
-
-    payloadWriter.writeIfChanged(getPersistableChatSessionsForDisk(state.chat.sessions), false)
   }
 
   const evaluate = (state: ChatStoreState): void => {
@@ -292,7 +257,6 @@ export function createChatPersistenceSubscription(
     if (state.diskSessionHydrated) {
       void saveFolderRegistryToDisk(state.chat).catch(onFolderRegistryWriteError)
     }
-    payloadWriter.writeIfChanged(sessions, false)
   }
 
   return { dispose }
@@ -308,12 +272,6 @@ export function persistAllChatSessionsSync(): void {
     ...sessions.map((session) => () => saveSessionToDiskSync(session)),
     () => saveFolderRegistryToDiskSync(state.chat),
   ]
-  if (!isEmpty(sessions))
-    writes.push(() =>
-      persistChatSessionWorkspacePayloadsSync({
-        sessions: buildPersistableSessionWorkspacePayloads(sessions),
-      })
-    )
   for (const write of writes) {
     try {
       write()

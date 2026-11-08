@@ -113,8 +113,7 @@ class MainComposition {
       },
     })
     // 聊天持久化与检索层。
-    const { chatPayloadStore, chatStateStore, chatFolderRegistryStore, sessionSearchService } =
-      assembleChatStores()
+    const { chatStateStore, chatFolderRegistryStore, sessionSearchService } = assembleChatStores()
 
     // Velar Hooks 事件总线：网关/HTTP 晚于聊天门面才接线，总线本身按原装配序此处构造。
     const { velarHookRuntime, hookBridge, hookTaskDelivery, velarHookGuideRelay } =
@@ -201,7 +200,6 @@ class MainComposition {
         modelResolver: this.modelRuntime.agentModelResolver,
         configService,
         velarHookRuntime,
-        chatPayloadStore,
         chatStateStore,
         chatFolderRegistryStore,
       })
@@ -260,7 +258,6 @@ class MainComposition {
       historyService,
       chatStateStore,
       chatFolderRegistryStore,
-      chatPayloadStore,
       sessionSearchService,
       cliService,
       shellHosts,

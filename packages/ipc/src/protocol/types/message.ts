@@ -27,8 +27,6 @@ export interface ChatMessage {
   blocks: ContentBlock[]
   attachments?: ChatAttachmentMeta[]
   serialized?: SerializedMessage
-  /** 用户原始 serialized payload 已移到隐藏的宿主资源文件中 */
-  serializedStoredExternally?: boolean
   /** 用户在运行中补充给下一轮的引导消息状态。 */
   guidanceStatus?: 'awaiting-decision' | 'pending' | 'sent' | 'accepted' | 'applied' | 'paused'
   /** 毫秒时间戳，由客户端本地生成 */

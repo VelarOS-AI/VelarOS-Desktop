@@ -11,21 +11,21 @@ storage/chat/
   folders.json                      folder 注册表（ChatFolderRegistryStore）
   sessions/<成员身份 SHA-256>/      规范会话 id 的完整哈希，路径清洗及大小写不会合并不同身份
     archive/                        产品私有存档区，在任何执行根之外
-      manifest.json                 会话元数据 + 时间线与分片索引（ChatStateStore）
-      messages/<hashJson(时间线键)>/00000000.json … 消息分片，每片 64 条
-      worker-threads-v1.json        子 Agent 线程摘要；worker-thread-details/ 每线程一份详情，按需读
-      payloads/                     大字段（ChatPayloadStore）
+      manifest.json                 唯一可变根：会话元数据、时间线分片引用、子线程摘要及详情引用
+      messages/<hashJson(时间线键)>/<内容 hash>.json  不可变消息分片，每片 64 条
+      worker-thread-details/<内容 hash>.json       不可变子线程正文，按需读
+      payloads/<内容 hash>.json     不可变消息 serialized 字符串（MessagePayloadFiles）
       stream-recovery-v1.jsonl      流恢复日志（StreamRecoveryStore）
     workspace/                      system 会话的执行根（WorkspaceRootService）
 ```
 
 每个会话只有一条线性时间线，键是 `branch:<activeBranchId>`（`branchTimelineKey`，缺省分支 `main`）；保存边界校验整份快照，重复、缺失或不属于当前主线的时间线直接拒绝，不裁剪成另一份可覆盖历史的输入。主进程逐条校验稳定消息外框，产品块与扩展字段保持不透明且原样保存；renderer 在产品恢复边界校验八类当前消息块的展示字段，能力私有参数和结果仍由能力解释。主消息或 worker 消息损坏时拒绝该次恢复，不过滤成可覆盖原件的空数组。
 
-成员目录以去掉首尾空白后的会话身份计算完整 SHA-256，盘内仍保留原会话身份供索引和恢复使用。当前数据代际为 4，请求审计只接受有界元数据与真实已发布帧引用；不回读旧请求正文，也不回退旧目录或迁移。不同代际由启动守卫拒绝，需使用新的数据根重新开始。
+成员目录以去掉首尾空白后的会话身份计算完整 SHA-256，盘内仍保留原会话身份供索引和恢复使用。当前数据代际为 5，会话快照、manifest、分片、子线程详情与载荷均为 v2；folder 注册表和流恢复日志保留各自格式。请求审计只接受有界元数据与真实已发布帧引用。不同代际由启动守卫拒绝，需使用新的数据根重新开始；不迁移或回读旧格式。
 
 子 Agent 摘要同时保存执行卡的 `threadId`、稳定身份 `agentId` 和展示名称 `agentName`。同一 Agent 续跑会新增执行卡，但沿用名称；不同 Agent 在成员会话内分配不重复的名称，恢复和重放不重新抽取。稳定身份为必填，不从执行卡编号中推测；摘要与按需详情使用同一解析入口。任务标题和模型显示独立于身份名称。当前工作线程只保存有生产者的身份、锚点、阶段、活动、消息与时间字段；不再保存退役的调度编号、输入项或按分派消息猜测出来的占位线程。界面的展开与选择直接以真实线程为目标。
 
-主进程校验子线程稳定外框和唯一身份，执行消息保持不透明。详情只按当前摘要索引的线程读取，不扫描详情目录拼回额外线程，也不拿摘要冒充完整详情。索引或被引用的详情损坏、缺失或身份不符时拒绝保存，保留盘面；索引与详情均未建立才表示空存储。摘要中的空消息表示尚未加载，后续摘要保存仍保留已落盘的执行正文。
+主进程校验子线程稳定外框和唯一身份，执行消息保持不透明。摘要和详情引用由 manifest 独占，详情只按当前引用读取，不扫描目录拼回额外线程，也不拿摘要冒充完整详情。被引用对象损坏、缺失或身份不符时明确失败，保留盘面。摘要中的空消息表示尚未加载，后续摘要保存仍保留已落盘的正文及其载荷引用。
 
 通知只接受当前合同：脚本必须声明 `kind` 与 `durationMs`，子 Agent 必须声明稳定身份、阶段与活动快照。状态与种类只接受字符串，不隐式转换外来 JSON。子任务界面使用单次正向投影的消息与线程，不将 UI 数据还原后再次投影；资料名称等展示字段由此保持完整。
 
@@ -48,10 +48,10 @@ storage/chat/
 
 输入草稿与排队项保存 `features: [{id, generation, grants}]`，版本和授权属于提交时快照。恢复只读取当前 `features` 字段。目录刷新或升级不会替换已有队列的代次。
 
-- `ChatPayloadStore` 独占 `archive/payloads/`，文件名是 `sha256(键).json`：`messages/user/` 与 `messages/assistant/` 存消息的 `serialized`（键 messageId），`tools/` 存工具结果。损坏 JSON、错误格式和不可读文件沿存储错误上报，不当作空载荷跳过。
-- 卸载哪些字段由 renderer 的 `chatSessionWorkspacePayloads.ts` 决定：assistant 消息的 `serialized` 一律卸载；user 消息有附件、有图片、或 `serialized` 与明文不同时才卸载。消息上以 `serializedStoredExternally` / `resultStoredExternally` 标记。
-- 保存直接以本次完整快照的键集回收不再引用的 blob，全空就删掉整个 `payloads/`。renderer 只为载荷已水合的会话写载荷（`buildPersistableSessionWorkspacePayloads` 跳过 `sessionNeedsWorkspacePayloadHydration` 的会话）。主进程不再读取旧快照、扫描嵌套引用或合并旧执行栈内部载荷；同步换代与异步准备仍共享会话写入队列。
-- 完整载荷快照在进入写队列前整体校验，坏条目、错位角色或缺失分区直接拒绝，不能先过滤成空包再清理文件。发送、引导和落盘共用协议定义旁的当前消息守卫；图片、工具调用及可选来源字段不再各读一套宽松形状。真正的空三表仍表示清空载荷，合法输入的产品扩展字段保持原样。
+- 产品边界 `DesktopChatPersistenceAdapter.ts` 一次处理主线与已加载的子线程消息，把 `serialized` 收入必填的 `payloads: Record<messageId, JSON字符串>`。同一身份的字节与缺席状态必须一致；合法的 `constructor`、`__proto__` 身份按 own key 往返，不改变身份规则。工具结果和生成文件仍在其真实产品记录中。
+- Main 不解释产品 JSON 字符串，只生成 `{version: 2, payload}` 对象并以完整 JSON 字节的 SHA-256 寻址，信封只在磁盘中携带私有 `payloadRef`。`MessagePayloadFiles` 只负责对象 IO，没有独立保存通道、快照、队列或清理权。
+- 初读、翻页和子线程详情在同一会话读域内复制消息及对应载荷，响应必带 map，合法空值为 `{}`；私有引用不出 Main。renderer 每次响应只解码一次整表，使用现有消息守卫，缺 map、坏值或多余键整体拒绝。所有 entry 完整恢复、交互对账且当前加载仍有效后，才发布草稿与排队项。
+- 回收以成功发布的完整引用图为准，包含未加载的历史前缀与子线程内部载荷。旧读取或异步准备尚未释放时保留对象；回收前再次核对磁盘 manifest 的完整字节身份。回收失败只记诊断、保留对象，不改写已确认的保存结果。
 
 ## 写路径
 
@@ -60,39 +60,40 @@ storage/chat/
 `src/renderer/src/hooks/chat/runtime/hooks/useChatPersistence.ts` 订阅 zustand store（不写在 React effect 里），四个时机各自判定、不能合并：
 
 1. 结构变化即时写：`planImmediateChatSessionPersistence` 的指纹，覆盖时间线条数与末条消息、分页、运行与等待交互状态、标题 / 置顶 / 空间 / 根目录等工作区字段、会话选择的供应商与模型、下一步建议缓存与请求快照。这些变更无法重建，等到流结束才写，重载或重启就丢了。显式选择的供应商与模型按成员会话保存，即使等于当前全局默认值也保留具体选择；仅未选择的会话沿用默认值。
-2. 流式下降沿（`isStreaming` 由真变假）：写会话，并刷新载荷。已停止流式展示的会话若补回正文或改动卡，投影游标前进也会触发保存，把补回内容和新游标一起落盘。
+2. 流式下降沿（`isStreaming` 由真变假）：交付统一会话快照。已停止流式展示的会话若补回正文或改动卡，投影游标前进也会触发保存，把补回内容和新游标一起落盘。
 3. folder 注册表指纹（`activeFolderId` 与 folders 元数据）变化：整表重写。
-4. 卸载时异步写全部；`beforeunload` 必须同步写（`saveSessionToDiskSync` / `saveFolderRegistryToDiskSync` / `persistChatSessionWorkspacePayloadsSync`），渲染进程马上销毁，异步 IPC 送不到。
+4. 卸载时异步写全部；`beforeunload` 必须同步写（`saveSessionToDiskSync` / `saveFolderRegistryToDiskSync`），渲染进程马上销毁，异步 IPC 送不到。每个会话和注册表均尝试保存并聚合失败；待处理附件或同步保存失败会阻止本次关闭，供用户重试。
 
 - 用订阅而不是 effect：流式结束要在状态变更那一刻判定；等到下一次渲染提交，会漏掉此刻没挂载的后台会话，它们的答案就不落盘。
 - 关键不变量：磁盘水合完成（`diskSessionHydrated`）前只登记指纹基线、不写盘，水合后补写一次。水合前内存里只有空壳，这时写盘会把空状态盖回磁盘，清掉用户历史。
 - 全量写（卸载、退出）按 folder 取成员：folder 里只要有一个成员可持久化，其余成员一起写，重启后对话结构完整。其它显式写盘点（调试 trace、思考翻译、卡片结算）走 `persistChatSessionToDiskNow`，同样过 `shouldPersistChatSessionToDisk`。
 - 分页会话的保存只修补已加载的窗口，总长只增不减，时间线没有缩短的路径（对话不能回溯）。理由：renderer 手上只有尾窗，一份陈旧快照不能有权删磁盘上的历史。
-- `messagePaging` 缺席才表示完整快照；显式分页即使起点为零也按窗口合并。分页索引必须为非负整数且起点不超过声明总长；非法分页或超出磁盘前缀的窗口拒绝保存，不把非法值修正成完整快照。总长可以落后于新追加的消息，不用于裁剪已有历史。
+- `timeline.messagePaging` 必填，`null` 表示完整快照；显式分页即使起点为零也按窗口合并。分页索引必须为非负整数且起点不超过声明总长；非法分页或超出磁盘前缀的窗口拒绝保存，不把非法值修正成完整快照。总长可以落后于新追加的消息，不用于裁剪已有历史。
 - 每份会话快照都带投影游标 `streamRecoveryCheckpoint`，供主进程回收恢复日志；流进行中还带 `streamRecoveryPendingState`，保存尚未配齐的 done/end 收尾信号，供重载后继续收束。
 
 ### 主进程
 
-- `HistoryService` 统管写入、加载、删除与关闭；`HistoryIpc` 注册 14 条持久化通道，参数 schema 在 `src/main/adapters/ipc/HistoryRequestSchemas.ts`，请求与结果类型在 `packages/ipc/src/chatPersistenceContracts.ts`。
+- `HistoryService` 统管写入、加载、删除与关闭；`HistoryIpc` 注册当前持久化通道，参数 schema 在 `src/main/adapters/ipc/HistoryRequestSchemas.ts`，请求与结果类型在 `packages/ipc/src/chatPersistenceContracts.ts`。会话保存只接受 `{version: 2, session, timeline, workerThreads, payloads}`。
 - 应用退出先停止会话执行与后台生产者，再关闭全部窗口并等待 `closed`；这期间历史 IPC、存储与日志保持可用，让 `beforeunload` 同步保存完成。随后 `HistoryService.close()` 排空保存触发的异步观察与恢复确认，再关闭恢复日志、应用日志，最终释放数据目录锁。
-- 三个 store 各持一个 `SnapshotWriteQueue`（`src/main/infrastructure/storage/`，基于 Core 的 `createKeyedSerialQueue`）：同一会话串行、会话之间并行，注册表共用一个写入键。异步写先暂存再提交；同步写让此前已准入的异步快照作废，迟到的旧快照不会盖掉新内容。输入在准入时克隆，排队期间调用方改对象不影响已提交的请求。
+- `ChatStateStore` 持有会话唯一的 `SnapshotWriteQueue`（`src/main/infrastructure/storage/`，基于 Core 的 `createKeyedSerialQueue`），统一保护会话读取、准备、发布和回收；注册表独立持有自己的队列。会话之间并行，同一会话异步操作串行。输入在准入时克隆，同步保存使先前已准入的异步快照失效；迟到准备只能留下未引用对象，不能发布旧根。
 - 写之前必须读懂已有的 manifest：损坏或读不了就拒绝写（`historyWriteError`），只有文件不存在才当新会话。索引的分片引用必须连续、完整且与主线一致；分页合并还必须读到所有被引用的分片，并核对当前版本、身份、消息外框、区间与内容哈希。缺片或坏片沿读取错误上报，不作为空消息参与合并。理由：分页合并要以盘上完整时间线为底，读不懂还写等于丢历史。
-- 每层先比指纹再落笔：manifest 内容指纹不变就不写；分片按内容哈希跳过未变的，删掉不再引用的时间线目录；子 Agent 摘要与详情分别比较；载荷逐个比内容。单个 JSON 文件原子写（`@velaros-ai/core/utils/FilePersistence`）；一次保存涉及的多个文件在同一个同步提交段里依次改名发布（`SnapshotWriteBatch`），只保证进程内顺序，不是断电事务。
+- 先准备全部不可变载荷、分片和详情，再发布唯一 manifest。对象已存在时核对实际完整字节，不能覆盖坏 hash 对象；普通保存使用 Core 异步一次写原语，退出保存使用同步原语。`SnapshotWriteBatch` 的最终同步段只发布小根并完成实际文件屏障；内容未变也须核对和刷新现有根后才确认恢复日志。Windows 沿用 Core 不刷新目录的实际限制，不能据此承诺物理断电事务。
+- manifest 改名完成后，屏障仍可能失败：此时新根可能已可见，但该次调用明确失败且不确认恢复日志，不伪称回滚。回收依赖实际根身份，任何不一致或读取失败均保留对象，等后续成功保存重新计算。
 - 防误删：磁盘已有消息、而本次所有时间线都为空时忽略这次保存（`shouldIgnoreDestructiveEmptySave`）。
 - 会话快照提交成功后，先通知观察者（`SessionInspectionService`：hook 的会话索引与使用统计），再按快照里的游标确认恢复日志，日志随之裁剪。理由：只有权威快照已落盘，恢复日志里对应的那一段才可以丢。
 
 ## 读路径
 
-1. `useChatDiskHydrate.ts` 先读注册表，再 `loadStartupSessionState()` 按注册表给的活跃成员 id 直读那一份 manifest（PERF GUARD：不许为定位它去扫全部成员目录，数百份会话时首屏会卡数秒），然后 `loadAllSessions()` 在后台读全部（`Promise.allSettled`，单份坏只记错），最后翻起 `diskSessionHydrated`。
+1. `useChatDiskHydrate.ts` 先读注册表，再 `loadStartupSessionState()` 按注册表给的活跃成员 id 直读那一份 manifest（PERF GUARD：不许为定位它去扫全部成员目录，数百份会话时首屏会卡数秒），然后 `loadAllSessions()` 在后台读全部。全部已开始读取均结算后聚合失败，损坏不得冒充已成功恢复的子集；成功后才翻起 `diskSessionHydrated`。
 2. 每个会话只带活跃时间线的尾窗：不超过 80 条全量，否则尾部 60 条加 `messagePaging`；向上翻页走 `loadOlderMessages`，对齐到用户消息边界，不把一轮对话从中间切开。
 3. `restoreSessionFromDisk()` 校验当前空间、消息语义与展示块，保留同一次运行已确认的终态；清掉流式临时态并将 `isStreaming` 置假，未被协议接纳的正文预览丢弃。没有确认终态的在途执行按中断恢复，等待交互仍保留自己的恢复屏障，并与主进程核对待处理请求。退役块不转换为当前块。请求元数据使用直播与读盘共用的当前守卫，最多 24 项；模型名和计量依据按 Platform 公开上限有界并保留截断标志，输入计量与消息/工具数量须有效，外层身份和轮次必须与请求匹配。旧正文摘要、额外正文载荷和坏项明确拒绝，不转换或静默过滤。
-4. 载荷按需水合：`sessionNeedsWorkspacePayloadHydration()` 判定 → `Chat_LoadSessionWorkspacePayloads` → `applyWorkspacePayloadSnapshotToSession()` 回填；发送前 `ensureSessionWorkspacePayloadsHydrated` 再兜一次，保证历史轮次能序列化。
+4. 载荷随初读、翻页及子线程详情一次交付，不另行水合或在发送前补读。子线程详情缓存归当前已提交的 session scope，同一 session 可复用已读线程；跨成员同 threadId 不复用旧正文，live 正文优先。真实缺席为 `workerThread: null` 与空 map，存储或解码错误明确显示失败。
 5. 水合后 `useChatStreamSnapshotRecovery` 按各会话的投影游标向主进程取恢复日志（`Chat_GetStreamSnapshots`）回放，renderer 重载不丢在途输出。
 
 ## 删除
 
 - `HistoryService.deleteSession` 立即拒收该会话的新写入。`ConversationRuntime.deleteSession` 取消运行并排空后台采集，等待后台任务真实退出且清理完整后删除 Platform 会话目录；unknown 或清理未完成时明确失败并保留该目录，任务观察继续生效，允许后续重试。
-- 随后封闭会话状态与载荷两个 store、排空在途操作、关闭恢复日志，完成后删除成员目录。失败会向调用方报告，已经完成的清理不自动回滚；会话写入仍保持封闭，删除可以重试，迟到写入不能重建成员目录。
+- 随后封闭统一会话读写域、排空在途操作、关闭恢复日志，完成后删除成员目录。停止准入不等于已经删除；只有实际删除成功后才能交付缺席。失败会向调用方报告，已经完成的清理不自动回滚，删除可以重试；迟到写入不能重建成员目录。
 
 ## 搜索
 

@@ -25,7 +25,6 @@ export function useChatWorkspaceSessionSyncEffect(params: {
   activeWorkspaceContextBrowserSiteUrl?: LooseOptional<string>
   activeWorkspaceContextSpace?: LooseOptional<WorkspaceSpaceKind>
   spaceSelectionApi?: DesktopSpaceSyncApi
-  ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
 }): void {
   const {
     enabled,
@@ -35,14 +34,12 @@ export function useChatWorkspaceSessionSyncEffect(params: {
     activeWorkspaceContextBrowserSiteUrl,
     activeWorkspaceContextSpace,
     spaceSelectionApi,
-    ensureSessionWorkspacePayloadsHydrated,
   } = params
 
   useEffect(() => {
     if (!enabled) return
 
     void syncWorkspaceForActiveChatSession(sessionId, {
-      ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
       activeWorkspaceContextRootPath,
       activeWorkspaceContextBrowserSiteUrl,
       activeWorkspaceContextSpace,
@@ -53,7 +50,6 @@ export function useChatWorkspaceSessionSyncEffect(params: {
     activeWorkspaceContextBrowserSiteUrl,
     activeWorkspaceContextSpace,
     enabled,
-    ensureSessionWorkspacePayloadsHydrated,
     sessionId,
     spaceSelectionApi,
     workspaceVersion,

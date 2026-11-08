@@ -55,3 +55,37 @@ void test('close drains staged work before deletion and rejects late writes', as
     await rm(directory, { recursive: true, force: true })
   }
 })
+
+void test('close drains an active reader but refuses its response and queued readers before new IO', async () => {
+  const queue = createSnapshotWriteQueue()
+  const entered = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  const reading = queue.read('session', async () => {
+    entered.resolve()
+    await release.promise
+    return 'the admitted root'
+  })
+  const interrupted = assert.rejects(reading, { code: 'STORAGE_RESOURCE_CLOSED' })
+  await entered.promise
+  let queuedReadStarted = false
+  const queued = queue.read('session', async () => {
+    queuedReadStarted = true
+    return 'must not read'
+  })
+  const rejected = assert.rejects(queued, { code: 'STORAGE_RESOURCE_CLOSED' })
+  let closed = false
+  const closing = queue.close('session').then(() => {
+    closed = true
+  })
+  assert.equal(queue.isDeleted('session'), false)
+  await queue.run('other', async () => {})
+  assert.equal(closed, false)
+  release.resolve()
+  await Promise.all([interrupted, rejected, closing])
+  assert.equal(queuedReadStarted, false)
+  assert.equal(queue.isDeleted('session'), false)
+  await assert.rejects(
+    queue.read('session', async () => 'late'),
+    { code: 'STORAGE_RESOURCE_CLOSED' }
+  )
+})

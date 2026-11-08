@@ -4,7 +4,7 @@ import type { ReasoningLevel } from '@velaros/ipc/protocol'
 
 import type { ChatInputSelectionRange } from '@velaros-ai/ui/conversation/composer'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
-import { isBlank, isEmpty, isFunction, isTrue } from '@velaros-ai/velaros/core'
+import { isBlank, isEmpty, isFunction, isNull, isTrue } from '@velaros-ai/velaros/core'
 
 import { restoreFeatureSelections } from '@/features/features/featureSelectionSnapshot.pure'
 import { clampChatComposerInput } from '@/utils/chat/chatComposerLimits'
@@ -393,17 +393,23 @@ export function snapshotComposerDraft(scopeId: string) {
   return draft ? { ...draft, files: serializeComposerFiles(draft.files) } : null
 }
 
-export function restoreComposerDraft(
-  scopeId: string,
+/** 先完成恢复所需的全部解析；这里不发布任何会话草稿。 */
+export function prepareComposerDraft(
   stored: ReturnType<typeof snapshotComposerDraft>
-): void {
-  if (!stored || composerDraftsByScopeCache[scopeId]) return
-  composerDraftsByScopeCache[scopeId] = normalizeComposerDraftState({
+): Nullable<ComposerDraftState> {
+  if (isNull(stored)) return null
+  return normalizeComposerDraftState({
     ...createEmptyComposerDraftState(),
     ...stored,
     features: restoreFeatureSelections(stored),
     files: restoreComposerFiles(stored.files),
   })
+}
+
+/** 安装已准备的草稿，等待恢复期间的真实用户输入优先。 */
+export function installComposerDraft(scopeId: string, draft: Nullable<ComposerDraftState>): void {
+  if (!draft || composerDraftsByScopeCache[scopeId]) return
+  composerDraftsByScopeCache[scopeId] = draft
   for (const listener of composerDraftListeners) listener()
 }
 

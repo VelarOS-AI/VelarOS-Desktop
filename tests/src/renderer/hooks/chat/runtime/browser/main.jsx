@@ -15,7 +15,9 @@ import {
   loadStartupSessionFromDisk,
 } from '@/hooks/chat/state/session/chatSessionDiskIO'
 import { createFolder, createSession } from '@/hooks/chat/state/session/chatSessionFactories'
-import { serializeSessionForDisk } from '@/hooks/chat/state/session/chatSessionPersistence'
+import { serializeSessionForDiskSnapshot } from '@/hooks/chat/state/session/chatSessionPersistence'
+
+import { createChatSessionDiskEntry } from '../../../../fixtures/chatSessionSnapshot'
 
 const root = createRoot(document.getElementById('root'))
 const notices = []
@@ -109,7 +111,7 @@ function start(label, action) {
   )
 }
 function diskEntry() {
-  return { sessionId: 'pending-member', data: serializeSessionForDisk(pendingSession()) }
+  return createChatSessionDiskEntry(serializeSessionForDiskSnapshot(pendingSession()))
 }
 function report(error) {
   reports.push(String(error))
@@ -181,8 +183,8 @@ window.interactionRecovery = {
     start(label, async () => {
       const result =
         kind === 'startup'
-          ? (await loadStartupSessionFromDisk(report)).session
-          : (await loadAllSessionsFromDisk(report)).sessions[0]
+          ? (await loadStartupSessionFromDisk(report, () => true)).session
+          : (await loadAllSessionsFromDisk(report, () => true)).sessions[0]
       return summarize(result)
     })
   },

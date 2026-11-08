@@ -15,15 +15,13 @@ import {
   updateChatSession,
 } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatStore'
 import { createFreshFolder } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
-import {
-  restoreSessionFromDisk,
-  serializeSessionForDisk,
-} from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
+import { serializeSessionForDiskSnapshot } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
 import {
   beginChatStop,
   settleChatStop,
 } from '../../../../../src/renderer/src/hooks/chat/state/stream/chatStopSettlement.pure'
 import { rendererIpc } from '../../../../../src/renderer/src/ipc'
+import { restoreChatSessionSnapshot } from '../../fixtures/chatSessionSnapshot'
 
 function gate() {
   let resolve!: () => void
@@ -47,7 +45,6 @@ function hookFixture(ports: Parameters<typeof createHookSendTask>[1] = {}) {
       discardSessionStreamState: () => {
         calls.push('discard')
       },
-      ensureSessionWorkspacePayloadsHydrated: async () => {},
     },
     {
       prepareWorkspace: async () => {},
@@ -419,10 +416,10 @@ void test('peer incoming bridge routes both directions and remains idempotent af
   await f.send(toOther)
   await f.send(toFirst)
   const state = getChatState()
-  const snapshots = state.sessions.map((session) => serializeSessionForDisk(session))
+  const snapshots = state.sessions.map((session) => serializeSessionForDiskSnapshot(session))
   setChatState({
     ...state,
-    sessions: snapshots.map((snapshot) => restoreSessionFromDisk(JSON.parse(snapshot))),
+    sessions: snapshots.map((snapshot) => restoreChatSessionSnapshot(snapshot)),
   })
   await f.send(toOther)
   await f.send(toFirst)

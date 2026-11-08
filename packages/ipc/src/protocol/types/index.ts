@@ -1,5 +1,7 @@
 import type { SerializedError } from '@velaros-ai/velaros/core/error'
 
+import type { ChatPersistedWorkerThread } from '../../chatPersistenceContracts'
+
 import type { StreamToolResultEffects, StreamToolResultModelImage } from './agent'
 import type { StreamStatePayload } from './chatRuntime'
 import type { SerializedMessage } from './message'
@@ -162,8 +164,6 @@ export interface ToolCallBlock {
   result?: unknown
   /** 发送给模型前裁剪过的工具结果 */
   serializedResult?: string
-  /** 工具结果已移到隐藏的宿主资源文件中 */
-  resultStoredExternally?: boolean
   /** 工具执行出错时的错误信息 */
   error?: string
   /** 是否正在执行 */
@@ -180,7 +180,7 @@ export interface ToolCallBlock {
   metadata?: Record<string, unknown>
   /** 工具副作用语义，由后端计算后附加，前端无需解析结果 */
   effects?: StreamToolResultEffects
-  /** 工具提供给模型读取的图片数据，仅用于聊天界面预览，持久化时会卸载。 */
+  /** 工具提供给模型读取的图片数据，用于聊天界面预览。 */
   modelImage?: StreamToolResultModelImage
 }
 
@@ -191,7 +191,6 @@ interface AssistantGeneratedFileBlock {
   data?: string
   size: number
   filename?: string
-  storedExternally?: boolean
 }
 
 interface AssistantSourceBlock {
@@ -286,31 +285,6 @@ export interface ChatGetGoalLifecycleResponse {
   goal: Nullable<ActiveContextArtifact>
 }
 
-export interface ChatSessionToolResultPayload {
-  serializedResult: string
-  displayResult: unknown
-  toolCallId?: string
-  toolName?: string
-  payloadRef?: string
-  hash?: string
-}
-
-export interface ChatSessionPayloadSnapshot {
-  sessionId: string
-  userMessages: Record<string, SerializedMessage>
-  /** assistant 消息的 serialized payload，卸载到文件以减少 localStorage 体积 */
-  assistantMessages: Record<string, SerializedMessage>
-  toolResults: Record<string, ChatSessionToolResultPayload>
-}
-
-export interface ChatPersistSessionPayloadsRequest {
-  sessions: ChatSessionPayloadSnapshot[]
-}
-
-export interface ChatLoadSessionPayloadRequest {
-  sessionId: string
-}
-
 // ─── Session State Disk Storage ───────────────────────────────────────────────
 
 /**
@@ -359,7 +333,8 @@ export interface ChatLoadWorkerThreadDetailRequest {
 }
 
 export interface ChatLoadWorkerThreadDetailResponse {
-  workerThread: Nullable<Record<string, unknown>>
+  workerThread: Nullable<ChatPersistedWorkerThread>
+  payloads: Record<string, string>
 }
 
 // ─── 流恢复快照 ─────────────────────────────────────────────────────────────────

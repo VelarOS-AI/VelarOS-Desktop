@@ -5,7 +5,7 @@ import type { StoredChatSession } from '../../../../../src/renderer/src/hooks/ch
 import { createSession } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
   restoreSessionFromDisk,
-  serializeSessionForDisk,
+  serializeSessionForDiskSnapshot,
 } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
 import { buildImmediateChatSessionPersistenceFingerprint } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistencePolicy.pure'
 import {
@@ -14,6 +14,7 @@ import {
   normalizeStoredNextStepSuggestionCache,
   resolveNextStepSuggestionCache,
 } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionSuggestionCache.pure'
+import { createChatSessionDiskEntry } from '../../fixtures/chatSessionSnapshot'
 
 const Suggestions = [
   {
@@ -65,9 +66,10 @@ void describe('chat session next-step suggestion cache', () => {
   void test('survives the session manifest serialization and restore boundary', () => {
     const cache = createNextStepSuggestionCache(buildKey(), Suggestions, 200)
     const session = { ...createSession({ id: 'session-1' }), nextStepSuggestionCache: cache }
-    const stored = JSON.parse(serializeSessionForDisk(session)) as StoredChatSession
+    const entry = createChatSessionDiskEntry(serializeSessionForDiskSnapshot(session))
+    const stored = JSON.parse(entry.data) as StoredChatSession
 
-    assert.deepEqual(restoreSessionFromDisk(stored).nextStepSuggestionCache, cache)
+    assert.deepEqual(restoreSessionFromDisk(stored, entry.payloads).nextStepSuggestionCache, cache)
   })
 
   void test('changes the immediate persistence fingerprint when suggestions arrive', () => {

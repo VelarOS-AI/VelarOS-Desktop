@@ -121,10 +121,12 @@ void test('explicit model selections persist independently for empty member sess
     const stored = JSON.parse(
       JSON.stringify({
         ...snapshot.session,
-        messages: snapshot.timelines[0].messages,
+        messages: snapshot.timeline.messages,
+        messagePaging: snapshot.timeline.messagePaging,
+        workerThreads: snapshot.workerThreads,
       })
     ) as StoredChatSession
-    return restoreSessionFromDisk(stored)
+    return restoreSessionFromDisk(stored, snapshot.payloads)
   })
   assert.deepEqual(
     restored.map(({ selectedProvider, selectedModel }) => ({ selectedProvider, selectedModel })),

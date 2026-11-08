@@ -7,13 +7,12 @@ import {
 } from '@shared/conversation/ConversationAgent'
 import { getWorkerThreadSummaryText } from '@/components/chat/conversation/worker-threads/workerThreadPresentation.pure'
 import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
-import {
-  restoreSessionFromDisk,
-  serializeSessionForDisk,
-} from '@/hooks/chat/state/session/chatSessionPersistence'
+import { serializeSessionForDiskSnapshot } from '@/hooks/chat/state/session/chatSessionPersistence'
 import { applyNoticeToSession } from '@/hooks/chat/state/stream/chatStreamConversationState'
 import type { MessageKey } from '@/i18n/messages/index'
 import { projectConversationWorkerThreadForUi } from '@/runtime/conversation/projectProductConversationForUi'
+
+import { restoreChatSessionSnapshot } from '../../../../../fixtures/chatSessionSnapshot'
 
 const t = (key: MessageKey): string => key
 const priorActivity: ConversationAgentProjection['activity'] = [
@@ -114,8 +113,8 @@ void test('reusing an agent retains history but a new activation never shows the
 })
 
 void test('restored previous activations stay out of the live summary until new reasoning arrives', () => {
-  const restored = restoreSessionFromDisk(
-    JSON.parse(serializeSessionForDisk(apply(createSession(), previous)))
+  const restored = restoreChatSessionSnapshot(
+    serializeSessionForDiskSnapshot(apply(createSession(), previous))
   )
   const session = apply(restored, next)
   const active = session.workerThreads[1]!

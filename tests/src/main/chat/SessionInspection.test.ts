@@ -21,13 +21,18 @@ function snapshot(
   return {
     version: ChatSessionStorageVersion,
     session: { folderId, updatedAt, space },
-    timelines: [],
+    timeline: { key: 'branch:main', messages: [], messagePaging: null },
+    payloads: {},
     workerThreads: [],
   }
 }
 
 function entry(id: string, folderId: string, updatedAt: number): ChatSessionStateDiskEntry {
-  return { sessionId: id, data: JSON.stringify(snapshot(folderId, updatedAt).session) }
+  return {
+    sessionId: id,
+    data: JSON.stringify(snapshot(folderId, updatedAt).session),
+    payloads: {},
+  }
 }
 
 function fixture() {
@@ -191,7 +196,11 @@ void test('debug and transcript read only the requested session and see subseque
   f.options.loadSession = async (sessionId) => {
     reads.push(sessionId)
     if (sessionId !== 'new') return null
-    return { sessionId, data: JSON.stringify({ title, space: 'project', messages: [] }) }
+    return {
+      sessionId,
+      data: JSON.stringify({ title, space: 'project', messages: [] }),
+      payloads: {},
+    }
   }
   assert.equal(
     (await f.service.handleLoadSessionDebug({ sessionId: ' new ', full: true })).found,
@@ -210,8 +219,11 @@ void test('debug and transcript read only the requested session and see subseque
 void test('malformed JSON and non-object data cannot masquerade as existing sessions', async () => {
   for (const data of ['{', 'null', '42', '[]']) {
     const f = fixture()
-    f.options.loadAllSessions = async () => [{ sessionId: 'bad', data }, entry('good', 'folder', 1)]
-    f.options.loadSession = async () => ({ sessionId: 'bad', data })
+    f.options.loadAllSessions = async () => [
+      { sessionId: 'bad', data, payloads: {} },
+      entry('good', 'folder', 1),
+    ]
+    f.options.loadSession = async () => ({ sessionId: 'bad', data, payloads: {} })
     assert.deepEqual(
       (await f.service.handleListHookSessions()).folders[0]?.members
         .filter((member) => member.space !== null)

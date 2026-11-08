@@ -62,7 +62,6 @@ import { useChatSupportedModelsGateEffect } from './useChatSupportedModelsGate'
 import { useChatThinkingTranslation } from './useChatThinkingTranslation'
 import { useChatWorkspaceFilesChangedSyncEffect } from './useChatWorkspaceFilesChangedSync'
 import { useChatWorkspaceSessionSyncEffect } from './useChatWorkspaceSessionSync'
-import { useEnsureSessionWorkspacePayloadsHydrated } from './useWorkspacePayloadHydration'
 
 /**
  * 当前会话的外壳：身份、运行状态与工作区坐标——ChatProvider 只看这些。订阅整份会话的话，流式输出
@@ -93,8 +92,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
   const isDiskSessionHydrated = useChatDiskHydrateEffect()
 
-  const ensureSessionWorkspacePayloadsHydrated = useEnsureSessionWorkspacePayloadsHydrated()
-
   const {
     prepareSessionStreamStart,
     interruptActiveStream,
@@ -113,7 +110,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     interruptActiveStream,
     discardSessionStreamState,
     enqueueDeferredSubmission: enqueueDeferredChatSubmission,
-    ensureSessionWorkspacePayloadsHydrated,
     markSessionStreaming,
     isSessionStreaming,
   })
@@ -125,7 +121,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     markSessionStreaming,
     discardSessionStreamState,
     flushSessionCache,
-    ensureSessionWorkspacePayloadsHydrated,
   })
 
   const translateThinkingBlock = useChatThinkingTranslation({ locale })
@@ -174,7 +169,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     activeWorkspaceContextBrowserSiteUrl: currentSession.browserSiteUrl,
     activeWorkspaceContextSpace: currentSession.space,
     spaceSelectionApi: rendererIpc,
-    ensureSessionWorkspacePayloadsHydrated,
   })
   useChatWorkspaceFilesChangedSyncEffect({
     enabled: isDiskSessionHydrated,

@@ -1,23 +1,19 @@
 import {
   branchTimelineKey,
-  type ChatPersistedMessageEnvelope,
   DEFAULT_ACTIVE_BRANCH_ID,
-  isChatPersistedMessageEnvelope,
+  isChatSessionStateSaveSnapshot,
 } from '@velaros/ipc'
 import { z } from 'zod'
 
-import { isEmpty, toNullable } from '@velaros-ai/velaros/core'
-import { AppError } from '@velaros-ai/velaros/core/error'
 import { readStringScalar } from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
 
 import { userFacingError } from '@shared/UserFacingError'
 
 import {
-  createChunkId,
   hashJson,
-  MessageChunkSchemaVersion,
   MessageChunkSize,
-  SessionStateSchemaVersion,
+  ObjectHashPattern,
+  parseHistoryJson,
 } from '../../utils/history'
 import type {
   MessageChunkRef,
@@ -25,38 +21,13 @@ import type {
   ParsedSessionSaveInput,
   SessionManifest,
   StoredMessageChunk,
+  StoredMessageEnvelope,
   TimelineSaveInput,
+  WorkerThreadRef,
 } from '../types/HistoryTypes'
 
-import { WorkerThreadsSchema } from './HistoryWorkerThreads'
-
-const MessageEnvelopeSchema = z.custom<ChatPersistedMessageEnvelope>(isChatPersistedMessageEnvelope)
-const SessionMetadataSchema = z.record(z.string(), z.unknown())
-const MessagePagingSchema = z
-  .object({
-    loadedFromIndex: z.number().int().nonnegative(),
-    totalCount: z.number().int().nonnegative(),
-  })
-  .refine((paging) => paging.loadedFromIndex <= paging.totalCount)
-const SessionSaveSnapshotSchema = z
-  .object({
-    version: z.literal(SessionStateSchemaVersion),
-    session: SessionMetadataSchema,
-    timelines: z
-      .array(
-        z.object({
-          key: z.string(),
-          messages: z.array(MessageEnvelopeSchema),
-          messagePaging: MessagePagingSchema.nullish(),
-        })
-      )
-      .length(1),
-    workerThreads: WorkerThreadsSchema.default([]),
-  })
-  .refine(
-    (snapshot) =>
-      snapshot.timelines[0]?.key === branchTimelineKey(resolveActiveBranchId(snapshot.session))
-  )
+import { isStoredMessageEnvelope } from './HistoryPayloads'
+import { WorkerThreadRefsSchema } from './HistoryWorkerThreads'
 
 const TimelineRefSchema = z
   .object({
@@ -64,145 +35,150 @@ const TimelineRefSchema = z
     messageCount: z.number().int().nonnegative(),
     chunks: z.array(
       z.object({
-        id: z.string(),
         start: z.number().int().nonnegative(),
         end: z.number().int().positive(),
-        count: z.number().int().positive(),
-        hash: z.string().regex(/^[a-f0-9]{64}$/u),
+        hash: z.string().regex(ObjectHashPattern),
       })
     ),
   })
   .refine(
     (timeline) =>
       timeline.chunks.length === Math.ceil(timeline.messageCount / MessageChunkSize) &&
-      timeline.chunks.every((chunk, index) => {
-        const start = index * MessageChunkSize
-        const end = Math.min(start + MessageChunkSize, timeline.messageCount)
-        return (
-          chunk.id === createChunkId(start) &&
-          chunk.start === start &&
-          chunk.end === end &&
-          chunk.count === end - start
-        )
-      })
+      timeline.chunks.every(
+        (chunk, index) =>
+          chunk.start === index * MessageChunkSize &&
+          chunk.end === Math.min(chunk.start + MessageChunkSize, timeline.messageCount)
+      )
   )
+
 const SessionManifestSchema = z
   .object({
-    version: z.literal(SessionStateSchemaVersion),
-    savedAt: z.number().nonnegative(),
+    version: z.literal(2),
+    savedAt: z.number().finite().nonnegative(),
     sessionId: z.string().min(1),
-    activeTimelineKey: z.string(),
-    chunkSize: z.literal(MessageChunkSize),
-    timelines: z.array(TimelineRefSchema).length(1),
-    session: SessionMetadataSchema,
+    session: z.record(z.string(), z.unknown()),
+    timeline: TimelineRefSchema,
+    workerThreads: WorkerThreadRefsSchema,
   })
   .refine(
     (manifest) =>
-      manifest.activeTimelineKey === branchTimelineKey(resolveActiveBranchId(manifest.session)) &&
-      manifest.timelines[0]?.key === manifest.activeTimelineKey
+      manifest.timeline.key === branchTimelineKey(resolveActiveBranchId(manifest.session))
   )
+
 const MessageChunkSchema = z.object({
-  version: z.literal(MessageChunkSchemaVersion),
+  version: z.literal(2),
   sessionId: z.string(),
   timelineKey: z.string(),
-  chunkId: z.string(),
   start: z.number().int().nonnegative(),
   end: z.number().int().positive(),
-  messages: z.array(MessageEnvelopeSchema),
+  messages: z.array(z.custom<StoredMessageEnvelope>(isStoredMessageEnvelope)),
 })
 
-/** 保存边界校验整份窗口；坏分页或坏消息不能被裁剪成可覆盖磁盘的快照。 */
+/** 全部显式字段先校验；纯输入错误不能撤销先前合法的异步保存。 */
 export function parseSessionSaveInput(sessionId: string, input: unknown): ParsedSessionSaveInput {
-  const result = SessionSaveSnapshotSchema.safeParse(input)
-  if (!result.success) throw historySnapshotError(result.error)
-  const snapshot = result.data
+  if (
+    !isChatSessionStateSaveSnapshot(input) ||
+    input.timeline.key !== branchTimelineKey(resolveActiveBranchId(input.session)) ||
+    new Set(input.workerThreads.map((thread) => thread.threadId)).size !==
+      input.workerThreads.length
+  )
+    throw historySnapshotError()
+  const messages = [
+    ...input.timeline.messages,
+    ...input.workerThreads.flatMap((thread) => thread.messages),
+  ]
+  if (
+    messages.some(
+      (message) => Object.hasOwn(message, 'payloadRef') || Object.hasOwn(message, 'serialized')
+    )
+  )
+    throw historySnapshotError()
+  const messageIds = new Set(messages.map((message) => message.id))
+  if (Object.keys(input.payloads).some((id) => !messageIds.has(id))) throw historySnapshotError()
+  const {
+    messages: _messages,
+    messagePaging: _paging,
+    workerThreads: _workers,
+    ...metadata
+  } = input.session
   return {
-    session: { ...snapshot.session, id: sessionId },
-    timelines: snapshot.timelines.map((timeline) => ({
-      ...timeline,
-      messagePaging: toNullable(timeline.messagePaging),
-    })),
-    workerThreads: snapshot.workerThreads,
+    session: { ...metadata, id: sessionId },
+    timeline: input.timeline,
+    workerThreads: input.workerThreads,
+    payloads: new Map(Object.entries(input.payloads)),
   }
 }
 
-/** 按 MessageChunkSize 切分 timeline，为每段计算 chunk id 与内容 hash。 */
-function createChunkRefs(
+/** 每段正文包含完整身份，其实际 JSON 字节决定不可变路径。 */
+export function createMessageChunk(
   sessionId: string,
   timelineKey: string,
-  messages: ChatPersistedMessageEnvelope[]
-): MessageChunkRef[] {
-  const refs: MessageChunkRef[] = []
-  for (let start = 0; start < messages.length; start += MessageChunkSize) {
-    const chunkMessages = messages.slice(start, start + MessageChunkSize)
-    const end = start + chunkMessages.length
-    refs.push({
-      id: createChunkId(start),
-      start,
-      end,
-      count: chunkMessages.length,
-      hash: hashJson({ sessionId, timelineKey, start, messages: chunkMessages }),
-    })
-  }
-  return refs
+  start: number,
+  messages: StoredMessageEnvelope[]
+): StoredMessageChunk {
+  return { version: 2, sessionId, timelineKey, start, end: start + messages.length, messages }
 }
 
-/** 从会话元数据和完整时间线生成落盘 manifest；时间由调用者提供。 */
+/** 一条主线与全部子线程摘要只发布在同一根中。 */
 export function buildSessionManifest(
   session: Record<string, unknown>,
-  timelines: Map<string, ChatPersistedMessageEnvelope[]>,
+  key: string,
+  messages: StoredMessageEnvelope[],
+  workerThreads: WorkerThreadRef[],
   savedAt: number
 ): SessionManifest {
-  const metadata = stripMessagesFromSession(session)
   const sessionId = readStringScalar(session.id) ?? ''
+  const chunks: MessageChunkRef[] = []
+  for (let start = 0; start < messages.length; start += MessageChunkSize) {
+    const chunk = createMessageChunk(
+      sessionId,
+      key,
+      start,
+      messages.slice(start, start + MessageChunkSize)
+    )
+    chunks.push({ start: chunk.start, end: chunk.end, hash: hashJson(chunk) })
+  }
   return {
-    version: SessionStateSchemaVersion,
+    version: 2,
     savedAt,
     sessionId,
-    activeTimelineKey: branchTimelineKey(resolveActiveBranchId(session)),
-    chunkSize: MessageChunkSize,
-    timelines: Array.from(timelines.entries()).map(([key, messages]) => ({
-      key,
-      messageCount: messages.length,
-      chunks: createChunkRefs(sessionId, key, messages),
-    })),
-    session: metadata,
+    session,
+    timeline: { key, messageCount: messages.length, chunks },
+    workerThreads,
   }
 }
 
-/** 当前索引必须覆盖完整连续时间线；坏引用不能被跳过后用于保存。 */
-export function parseSessionManifest(raw: string): SessionManifest {
-  return SessionManifestSchema.parse(JSON.parse(raw))
+export function parseSessionManifest(raw: Uint8Array): SessionManifest {
+  return SessionManifestSchema.parse(parseHistoryJson(raw))
 }
 
-/** 消息分片必须与索引中的身份、区间及内容哈希完全一致。 */
+/** 文件原始字节、会话、主线和区间都必须命中唯一根引用。 */
 export function parseMessageChunk(
-  raw: string,
+  raw: Uint8Array,
   sessionId: string,
   timelineKey: string,
   ref: MessageChunkRef
 ): StoredMessageChunk {
-  const chunk = MessageChunkSchema.parse(JSON.parse(raw))
-  const hash = hashJson({ sessionId, timelineKey, start: ref.start, messages: chunk.messages })
+  const chunk = MessageChunkSchema.parse(parseHistoryJson(raw, ref.hash))
   if (
     chunk.sessionId !== sessionId ||
     chunk.timelineKey !== timelineKey ||
-    chunk.chunkId !== ref.id ||
     chunk.start !== ref.start ||
     chunk.end !== ref.end ||
-    chunk.messages.length !== ref.count ||
-    hash !== ref.hash
+    chunk.messages.length !== ref.end - ref.start
   )
-    throw new AppError('STORAGE_READ_FAILED', 'Message chunk does not match its manifest reference')
+    throw userFacingError('STORAGE_READ_FAILED', '消息分片与会话索引不一致。', {
+      key: 'errors.storage.historyUnavailable',
+    })
   return chunk
 }
 
-/** partial save：把 loaded 窗口按 loadedStart 索引 merge 进已有 timeline 数组。 */
+/** 局部窗口只替换已加载区间，不拥有删除未加载后缀的权限。 */
 export function mergeLoadedMessages(
-  existing: ChatPersistedMessageEnvelope[],
-  loaded: ChatPersistedMessageEnvelope[],
+  existing: StoredMessageEnvelope[],
+  loaded: StoredMessageEnvelope[],
   loadedStart: number
-): ChatPersistedMessageEnvelope[] {
+): StoredMessageEnvelope[] {
   const next = [...existing]
   loaded.forEach((message, index) => {
     next[loadedStart + index] = message
@@ -210,101 +186,37 @@ export function mergeLoadedMessages(
   return next
 }
 
-/**
- * 防误删：磁盘已有消息但本次 save 所有 timeline 均为空时拒绝写入。
- * 常见于 renderer 尚未 hydrate 就触发 save 的竞态。
- */
 export function shouldIgnoreDestructiveEmptySave(
-  inputs: TimelineSaveInput[],
+  input: TimelineSaveInput,
   existing: Nullable<SessionManifest>
 ): boolean {
-  const existingMessageCount =
-    existing?.timelines.reduce((total, timeline) => total + timeline.messageCount, 0) ?? 0
-  if (existingMessageCount <= 0) return false
-
-  return !inputs.some((input) => !isEmpty(input.messages))
+  return (existing?.timeline.messageCount ?? 0) > 0 && input.messages.length === 0
 }
 
-/**
- * 写入 manifest 前 strip 内联 messages/messagePaging，这些字段只存在于 chunk 文件与 rehydrate 后的
- * renderer 视图；旧版本落过的执行图、子线程与分支模型（分支表、头快照）也一并去掉。
- */
-function stripMessagesFromSession(session: Record<string, unknown>): Record<string, unknown> {
-  const {
-    messages: _messages,
-    messagePaging: _messagePaging,
-    executionGraph: _executionGraph,
-    workerThreads: _workerThreads,
-    branches: _branches,
-    headSnapshot: _headSnapshot,
-    ...metadata
-  } = session
-  return {
-    ...metadata,
-    messages: [],
-    messagePaging: null,
-  }
-}
-
-/** 根据分片起点和标识查找当前索引项。 */
-export function findExistingChunkRef(
-  manifest: Nullable<SessionManifest>,
-  timelineKey: string,
-  ref: MessageChunkRef
-): Nullable<MessageChunkRef> {
-  const timeline = manifest?.timelines.find((entry) => entry.key === timelineKey)
-  return toNullable(
-    timeline?.chunks.find(
-      (chunk) =>
-        chunk.id === ref.id &&
-        chunk.start === ref.start &&
-        chunk.end === ref.end &&
-        chunk.count === ref.count
-    )
-  )
-}
-
-/** save 短路：manifest 内容 fingerprint 未变则跳过写盘。 */
+/** 不把保存时间算作正文变化；worker 与 payload 的内容身份已在引用中。 */
 export function manifestContentFingerprint(manifest: Nullable<SessionManifest>): string {
   if (!manifest) return ''
   return hashJson({
     sessionId: manifest.sessionId,
-    activeTimelineKey: manifest.activeTimelineKey,
-    timelines: manifest.timelines,
     session: manifest.session,
+    timeline: manifest.timeline,
+    workerThreads: manifest.workerThreads,
   })
 }
 
-/** 从 session.activeBranchId 推断线性主线 id，缺席回落 {@link DEFAULT_ACTIVE_BRANCH_ID}（timeline key 单源，P3-11）。 */
 function resolveActiveBranchId(session: Record<string, unknown>): string {
-  const activeBranchId = readStringScalar(session.activeBranchId)
-  if (activeBranchId) return activeBranchId
-  return DEFAULT_ACTIVE_BRANCH_ID
+  return readStringScalar(session.activeBranchId) || DEFAULT_ACTIVE_BRANCH_ID
 }
 
-/**
- * 解析线性主线或指定历史主线 id 的 timeline ref。
- * 每个 session 只有一条线性主线，按 branch:{branchId} 寻址。
- */
 export function resolveTimelineRef(
   manifest: SessionManifest,
   branchId?: LooseOptional<string>
 ): Nullable<MessageTimelineRef> {
-  const normalizedBranchId = branchId?.trim()
-  if (normalizedBranchId)
-    return resolveTimelineRefByKey(manifest, branchTimelineKey(normalizedBranchId))
-  return resolveTimelineRefByKey(manifest, manifest.activeTimelineKey)
+  return !branchId?.trim() || manifest.timeline.key === branchTimelineKey(branchId.trim())
+    ? manifest.timeline
+    : null
 }
 
-/** 按 timeline key 查找 manifest.timelines 条目。 */
-function resolveTimelineRefByKey(
-  manifest: SessionManifest,
-  key: string
-): Nullable<MessageTimelineRef> {
-  return toNullable(manifest.timelines.find((timeline) => timeline.key === key))
-}
-
-/** 无效窗口没有覆盖历史或确认恢复游标的权限。 */
 export function historySnapshotError(cause?: unknown): Error {
   return userFacingError(
     'VALIDATION',
@@ -314,14 +226,11 @@ export function historySnapshotError(cause?: unknown): Error {
   )
 }
 
-/** 现有索引或分片不可用时保留盘面，停止本次保存并交付可展示的错误。 */
 export function historyWriteError(path: string, cause?: unknown): Error {
   return userFacingError(
     'STORAGE_READ_FAILED',
     '会话历史不可读，已拒绝覆盖历史。',
-    {
-      key: 'errors.storage.historyUnavailable',
-    },
+    { key: 'errors.storage.historyUnavailable' },
     { cause, context: { path } }
   )
 }

@@ -49,7 +49,7 @@ export const dataRootLock = createDataRootLock({
 export const dataRootSchemaGuard = createDataRootSchemaGuard({
   filePath: () => join(storagePathService.getDataRootDir(), 'run', 'schema-generation.json'),
   version: () => app.getVersion(),
-  supportedGeneration: 4,
+  supportedGeneration: 5,
 })
 
 export const appLocalSecureStorage = createFileSecureStorage(() =>

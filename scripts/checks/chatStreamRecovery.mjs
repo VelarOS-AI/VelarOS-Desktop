@@ -174,7 +174,7 @@ check(
       (entry) => entry.sessionId === id
     )
     assert.ok(diskEntry)
-    const restored = restoreSessionFromDisk(JSON.parse(diskEntry.data))
+    const restored = restoreSessionFromDisk(JSON.parse(diskEntry.data), diskEntry.payloads)
     assert.equal(restored.streamRecoveryCheckpoint.sequence, 1)
     const freshRecovery = createRecovery()
     const [snapshot] = await freshRecovery.getSnapshots([

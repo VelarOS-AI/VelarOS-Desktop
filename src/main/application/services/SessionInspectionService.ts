@@ -82,7 +82,6 @@ export class SessionInspectionService implements SessionInspectionApi {
       payload: {
         source: 'session-state-save',
         ...historyEventPayload(snapshot.session),
-        timelineCount: snapshot.timelines.length,
       },
     })
   }

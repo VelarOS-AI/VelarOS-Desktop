@@ -158,12 +158,6 @@ export const rendererIpc = {
     searchSessions: (request) => invokeIpc(IpcChannel.Chat_SearchSessions, request),
     loadOlderMessages: (request) => invokeIpc(IpcChannel.Chat_LoadOlderMessages, request),
     loadWorkerThreadDetail: (request) => invokeIpc(IpcChannel.Chat_LoadWorkerThreadDetail, request),
-    persistChatSessionWorkspacePayloads: (request) =>
-      invokeIpc(IpcChannel.Chat_PersistSessionWorkspacePayloads, request),
-    persistChatSessionWorkspacePayloadsSync: (request) =>
-      sendSyncIpc(IpcChannel.Chat_PersistSessionWorkspacePayloadsSync, request),
-    loadChatSessionWorkspacePayloads: (sessionId) =>
-      invokeIpc(IpcChannel.Chat_LoadSessionWorkspacePayloads, { sessionId }),
     startBrowserPreviewStream: (request) =>
       invokeIpc(IpcChannel.Chat_StartBrowserPreviewStream, request),
     stopBrowserPreviewStream: () => invokeIpc(IpcChannel.Chat_StopBrowserPreviewStream),

@@ -1,18 +1,23 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { mkdir, readFile, rm } from 'node:fs/promises'
+import { lstatSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import {
-  type ChatLoadOlderMessagesResponse,
-  type ChatPersistedMessageEnvelope,
-  type ChatSessionStateDiskEntry,
-  type ChatSessionStateSaveSnapshot,
-  type ChatStartupSessionStateResponse,
+import type {
+  ChatLoadOlderMessagesResponse,
+  ChatPersistedMessageEnvelope,
+  ChatSessionStateDiskEntry,
+  ChatSessionStateSaveSnapshot,
+  ChatStartupSessionStateResponse,
 } from '@velaros/ipc'
+import type { ChatLoadWorkerThreadDetailResponse } from '@velaros/ipc/protocol'
 
-import { isBlank, isEmpty, isPresent, Log } from '@velaros-ai/velaros/core'
-import { writeJsonFileAtomicallySync } from '@velaros-ai/velaros/core/utils/FilePersistence'
+import { Log } from '@velaros-ai/velaros/core'
 
+import {
+  createMessagePayloadBlob,
+  messagePayloadReferences,
+  removeMessagePayloadRefs,
+} from '../../domain/rules/HistoryPayloads'
 import {
   buildSessionManifest,
   historySnapshotError,
@@ -24,36 +29,40 @@ import {
   resolveTimelineRef,
   shouldIgnoreDestructiveEmptySave,
 } from '../../domain/rules/HistoryTimeline'
-import {
-  createWorkerThreadSummaries,
-  preserveWorkerThreadMessages,
-} from '../../domain/rules/HistoryWorkerThreads'
 import type {
   HistorySearchSource,
   ParsedSessionSaveInput,
   SessionManifest,
   SessionSavePlan,
-  StoredWorkerThread,
-  TimelineSaveInput,
+  StoredMessageEnvelope,
+  StoredMessagePayloadBlob,
+  StoredWorkerThreadDetailFile,
+  WorkerThreadRef,
 } from '../../domain/types/HistoryTypes'
-import { type StorageCommitReceipt } from '../../domain/types/StorageTypes'
-import { type SnapshotWriteBatchApi } from '../../infrastructure/storage/SnapshotWriteBatch'
+import type { StorageCommitReceipt } from '../../domain/types/StorageTypes'
+import { SnapshotWriteBatch } from '../../infrastructure/storage/SnapshotWriteBatch'
 import { createSnapshotWriteQueue } from '../../infrastructure/storage/SnapshotWriteQueue'
-import { type StoragePathServiceApi } from '../../infrastructure/storage/StoragePathService'
+import type { StoragePathServiceApi } from '../../infrastructure/storage/StoragePathService'
 import {
   ChatSessionStateFileName,
   getArchiveDirForMemberDirName,
+  getChunkPath,
   getManifestPathInDir,
   getMessageChunkDir,
+  getMessagePayloadDir,
+  getMessagePayloadPath,
   getWorkerThreadDetailPath,
-  getWorkerThreadsPathInDir,
+  getWorkerThreadDetailsDir,
+  hashHistoryBytes,
   hashJson,
+  isMissingHistoryPath,
+  ObjectHashPattern,
 } from '../../utils/history'
 
+import { MessagePayloadFiles } from './MessagePayloadFiles'
 import { TimelineChunkFiles } from './TimelineChunkFiles'
 import { WorkerThreadFiles } from './WorkerThreadFiles'
 
-/** 路径与产品消息语义由组合根注入，存储只维护消息外框与分片。 */
 interface ChatStateStoreOptions {
   paths: Pick<
     StoragePathServiceApi,
@@ -61,7 +70,7 @@ interface ChatStateStoreOptions {
   >
   isTurnInput(message: ChatPersistedMessageEnvelope): boolean
 }
-/** 产品持久化边界及读写回执。 */
+
 export interface ChatStateStoreApi {
   getRevision(): number
   iterateSearchSessions(memberSessionIds: readonly string[]): AsyncIterable<HistorySearchSource>
@@ -83,66 +92,100 @@ export interface ChatStateStoreApi {
   loadWorkerThreadDetail(
     sessionId: string,
     threadId: string
-  ): Promise<Nullable<Record<string, unknown>>>
-  loadSessionMessages(sessionId: string): Promise<ChatPersistedMessageEnvelope[]>
+  ): Promise<ChatLoadWorkerThreadDetailResponse>
 }
 
+/** 一个 manifest、一个读写 lane 和一次提交后的回收工作共同拥有会话的全部对象。 */
 export class ChatStateStore implements ChatStateStoreApi {
-  constructor(private readonly options: ChatStateStoreOptions) {
-    this.chunks = new TimelineChunkFiles(options.paths)
-  }
   private readonly sessionWrites = createSnapshotWriteQueue()
   private readonly workerThreads = new WorkerThreadFiles()
+  private readonly payloads = new MessagePayloadFiles()
   private readonly chunks: TimelineChunkFiles
   private revision = 0
 
-  /** 产品存储改动代次，供搜索缓存核对。 */
+  constructor(private readonly options: ChatStateStoreOptions) {
+    this.chunks = new TimelineChunkFiles(options.paths)
+  }
+
   public getRevision(): number {
     return this.revision
   }
 
-  /** 仅读取可导航成员的完整活跃时间线；读取失败不能伪装成无搜索结果。 */
+  /** 搜索复制完整文本信封后即释放读域；不为索引加载图片载荷，也不把 lane 跨 yield 持有。 */
   public async *iterateSearchSessions(
     memberSessionIds: readonly string[]
   ): AsyncIterable<HistorySearchSource> {
     for (const sessionId of memberSessionIds) {
-      const path = this.getManifestPath(sessionId)
-      let raw: string
-      try {
-        raw = await readFile(path, 'utf-8')
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue
-        throw error
-      }
-      const manifest = parseSessionManifest(raw)
-      if (manifest.sessionId !== sessionId) throw historyWriteError(path)
-      const timeline = resolveTimelineRef(manifest)
-      yield {
-        sessionId: manifest.sessionId,
-        session: manifest.session,
-        messages: timeline
-          ? await this.chunks.loadMessageRange(manifest, timeline, 0, timeline.messageCount)
-          : [],
-      }
+      if (this.sessionWrites.isDeleted(this.options.paths.getSessionArchivePath(sessionId)))
+        continue
+      const source = await this.sessionWrites.read(
+        this.options.paths.getSessionArchivePath(sessionId),
+        async () => {
+          const manifest = await this.loadManifest(sessionId)
+          if (!manifest) return null
+          return {
+            sessionId,
+            session: manifest.session,
+            messages: removeMessagePayloadRefs(
+              await this.chunks.loadMessageRange(
+                manifest,
+                manifest.timeline,
+                0,
+                manifest.timeline.messageCount
+              )
+            ),
+          }
+        }
+      )
+      if (source) yield source
     }
   }
 
-  /**
-   * 异步保存会话状态。
-   *
-   * @param input 当前基线的 {@link ChatSessionStateSaveSnapshot}
-   *
-   * committed 表示已提交，或盘面已包含同一状态；输入拒绝及被新快照替代不产生提交回执。
-   * 无内容变化（manifest fingerprint 相同）时不重写；调用者只能用成功回执确认恢复游标。
-   */
   public async saveSession(
     sessionId: string,
     input: ChatSessionStateSaveSnapshot
   ): Promise<StorageCommitReceipt> {
     const parsed = parseSessionSaveInput(sessionId, structuredClone(input))
     try {
-      const committed = await this.sessionWrites.run(sessionId.trim(), (batch) =>
-        this.saveSessionNow(sessionId, parsed, batch)
+      const committed = await this.sessionWrites.run(
+        this.options.paths.getSessionArchivePath(sessionId),
+        async (batch, isCurrent) => {
+          const existing = await this.loadManifest(sessionId)
+          if (!isCurrent()) return false
+          if (shouldIgnoreDestructiveEmptySave(parsed.timeline, existing)) return false
+          const oldMessages =
+            parsed.timeline.messagePaging && existing?.timeline.key === parsed.timeline.key
+              ? await this.chunks.loadMessageRange(
+                  existing,
+                  existing.timeline,
+                  0,
+                  existing.timeline.messageCount
+                )
+              : []
+          if (!isCurrent()) return false
+          const retained = await this.loadRetainedWorkers(sessionId, parsed, existing)
+          if (!isCurrent()) return false
+          const plan = this.buildSavePlan(sessionId, parsed, existing, oldMessages, retained)
+          const dir = this.options.paths.getSessionArchivePath(sessionId)
+          await batch.prepareAll([
+            this.payloads.prepare(dir, plan, batch),
+            this.chunks.prepare(dir, plan, batch),
+            this.workerThreads.prepare(dir, plan, batch),
+          ])
+          if (!isCurrent()) return false
+          if (manifestContentFingerprint(existing) === manifestContentFingerprint(plan.manifest)) {
+            if (!existing) throw historySnapshotError()
+            plan.manifest = existing
+            batch.confirmJson(getManifestPathInDir(dir), existing)
+          } else {
+            await batch.stageJson(getManifestPathInDir(dir), plan.manifest)
+          }
+          if (!isCurrent()) return false
+          await batch.prepareReferences(dir, plan.references)
+          if (!isCurrent()) return false
+          batch.afterCommit(() => this.deferCleanup(sessionId, plan))
+          return true
+        }
       )
       return committed
         ? { status: 'committed' }
@@ -152,74 +195,61 @@ export class ChatStateStore implements ChatStateStoreApi {
     }
   }
 
-  private async saveSessionNow(
-    sessionId: string,
-    parsed: ParsedSessionSaveInput,
-    batch: SnapshotWriteBatchApi
-  ): Promise<boolean> {
-    const dir = this.options.paths.getSessionArchivePath(sessionId)
-    const manifestPath = getManifestPathInDir(dir)
-    const manifest = await this.loadManifestFromPath(manifestPath, true)
-    const timelineInputs = parsed.timelines
-    if (shouldIgnoreDestructiveEmptySave(timelineInputs, manifest)) {
-      Log.tag('ChatStateStore').warn('ignored empty session snapshot over existing messages', {
-        sessionId,
-      })
-      return false
-    }
-    const existingWorkers = await this.workerThreads.loadWorkerThreadState(dir, sessionId)
-    const next = await this.buildNextSavePlan({
-      existing: manifest,
-      session: parsed.session,
-      timelineInputs,
-      workerThreads: preserveWorkerThreadMessages(parsed.workerThreads, existingWorkers.details),
-    })
-
-    const workerThreadsPath = getWorkerThreadsPathInDir(dir)
-    const workerThreadSummariesChanged =
-      hashJson(existingWorkers.summaries) !== hashJson(next.workerThreadSummaries)
-    const workerThreadDetailsChanged =
-      hashJson(existingWorkers.details) !== hashJson(next.workerThreads)
-    const manifestChanged =
-      manifestContentFingerprint(manifest) !== manifestContentFingerprint(next.manifest)
-    if (!manifestChanged && !workerThreadSummariesChanged && !workerThreadDetailsChanged)
-      return true
-
-    await mkdir(getMessageChunkDir(dir), { recursive: true })
-    if (manifestChanged) {
-      await this.chunks.writeChangedChunks(dir, next, manifest, batch)
-      await this.chunks.deleteUnreferencedTimelines(dir, next.manifest.timelines, batch)
-      await batch.stageJson(manifestPath, next.manifest)
-    }
-    if (workerThreadSummariesChanged) {
-      await this.workerThreads.writeWorkerThreadsFile(
-        workerThreadsPath,
-        sessionId,
-        next.workerThreadSummaries,
-        batch
-      )
-    }
-    if (workerThreadDetailsChanged) {
-      await this.workerThreads.writeWorkerThreadDetailFiles(
-        dir,
-        sessionId,
-        next.workerThreads,
-        batch
-      )
-    }
-    return true
-  }
-
-  /** beforeunload 同步保存；逻辑同 {@link saveSession}，使用 sync IO。 */
   public saveSessionSync(
     sessionId: string,
     input: ChatSessionStateSaveSnapshot
   ): StorageCommitReceipt {
-    // 纯校验失败没有进入写入阶段，不能撤销此前已经准入的合法异步快照。
-    const parsed = parseSessionSaveInput(sessionId, input)
+    const parsed = parseSessionSaveInput(sessionId, structuredClone(input))
     try {
-      const committed = this.sessionWrites.runSync(sessionId.trim(), () =>
-        this.saveSessionSyncNow(sessionId, parsed)
+      const committed = this.sessionWrites.runSync(
+        this.options.paths.getSessionArchivePath(sessionId),
+        () => {
+          const existing = this.loadManifestSync(sessionId)
+          if (shouldIgnoreDestructiveEmptySave(parsed.timeline, existing)) return false
+          const oldMessages =
+            parsed.timeline.messagePaging && existing?.timeline.key === parsed.timeline.key
+              ? this.chunks.loadMessageRangeSync(
+                  existing,
+                  existing.timeline,
+                  0,
+                  existing.timeline.messageCount
+                )
+              : []
+          const retained = new Map<string, StoredWorkerThreadDetailFile>()
+          for (const thread of parsed.workerThreads) {
+            const ref = existing?.workerThreads.find((entry) => entry.threadId === thread.threadId)
+            if (thread.messages.length === 0 && ref)
+              retained.set(
+                thread.threadId,
+                this.workerThreads.loadSync(
+                  this.options.paths.getSessionArchivePath(sessionId),
+                  sessionId,
+                  ref
+                )
+              )
+          }
+          const plan = this.buildSavePlan(sessionId, parsed, existing, oldMessages, retained)
+          const dir = this.options.paths.getSessionArchivePath(sessionId)
+          const batch = new SnapshotWriteBatch()
+          try {
+            this.payloads.prepareSync(dir, plan, batch)
+            this.chunks.prepareSync(dir, plan, batch)
+            this.workerThreads.prepareSync(dir, plan, batch)
+            if (
+              manifestContentFingerprint(existing) === manifestContentFingerprint(plan.manifest)
+            ) {
+              if (!existing) throw historySnapshotError()
+              plan.manifest = existing
+              batch.confirmJson(getManifestPathInDir(dir), existing)
+            } else batch.stageJsonSync(getManifestPathInDir(dir), plan.manifest)
+            batch.prepareReferencesSync(dir, plan.references)
+            batch.afterCommit(() => this.deferCleanup(sessionId, plan))
+            batch.commit()
+            return true
+          } finally {
+            batch.dispose()
+          }
+        }
       )
       return committed
         ? { status: 'committed' }
@@ -229,434 +259,347 @@ export class ChatStateStore implements ChatStateStoreApi {
     }
   }
 
-  private saveSessionSyncNow(sessionId: string, parsed: ParsedSessionSaveInput): boolean {
-    const dir = this.options.paths.getSessionArchivePath(sessionId)
-    const manifestPath = getManifestPathInDir(dir)
-    const manifest = this.loadManifestFromPathSync(manifestPath, true)
-    const timelineInputs = parsed.timelines
-    if (shouldIgnoreDestructiveEmptySave(timelineInputs, manifest)) {
-      Log.tag('ChatStateStore').warn('ignored empty session snapshot over existing messages', {
-        sessionId,
-      })
-      return false
-    }
-    const existingWorkers = this.workerThreads.loadWorkerThreadStateSync(dir, sessionId)
-    const next = this.buildNextSavePlanSync({
-      existing: manifest,
-      session: parsed.session,
-      timelineInputs,
-      workerThreads: preserveWorkerThreadMessages(parsed.workerThreads, existingWorkers.details),
-    })
-
-    const workerThreadsPath = getWorkerThreadsPathInDir(dir)
-    const workerThreadSummariesChanged =
-      hashJson(existingWorkers.summaries) !== hashJson(next.workerThreadSummaries)
-    const workerThreadDetailsChanged =
-      hashJson(existingWorkers.details) !== hashJson(next.workerThreads)
-    const manifestChanged =
-      manifestContentFingerprint(manifest) !== manifestContentFingerprint(next.manifest)
-    if (!manifestChanged && !workerThreadSummariesChanged && !workerThreadDetailsChanged)
-      return true
-
-    if (manifestChanged) {
-      this.chunks.writeChangedChunksSync(dir, next, manifest)
-      this.chunks.deleteUnreferencedTimelinesSync(dir, next.manifest.timelines)
-      writeJsonFileAtomicallySync(manifestPath, next.manifest)
-    }
-    if (workerThreadSummariesChanged) {
-      this.workerThreads.writeWorkerThreadsFileSync(
-        workerThreadsPath,
-        sessionId,
-        next.workerThreadSummaries
-      )
-    }
-    if (workerThreadDetailsChanged) {
-      this.workerThreads.writeWorkerThreadDetailFilesSync(dir, sessionId, next.workerThreads)
-    }
-    return true
+  public loadSession(sessionId: string): Promise<Nullable<ChatSessionStateDiskEntry>> {
+    if (this.sessionWrites.isDeleted(this.options.paths.getSessionArchivePath(sessionId)))
+      return Promise.resolve(null)
+    return this.sessionWrites.read(
+      this.options.paths.getSessionArchivePath(sessionId),
+      async () => {
+        const manifest = await this.loadManifest(sessionId)
+        if (!manifest) return null
+        return this.readEntry(manifest, this.options.paths.getSessionArchivePath(sessionId))
+      }
+    )
   }
 
-  /** 单会话检视只还原目标归档，避免轮询一个任务时扫描所有历史。 */
-  public async loadSession(sessionId: string): Promise<Nullable<ChatSessionStateDiskEntry>> {
-    const manifest = await this.loadManifest(sessionId)
-    if (!manifest) return null
-    try {
-      const session = await this.rehydrateSessionForRenderer(manifest)
-      return { sessionId: manifest.sessionId, data: JSON.stringify(session) }
-    } catch (error) {
-      Log.tag('ChatStateStore').error('failed to load session manifest', { error, sessionId })
-      return null
-    }
-  }
-
-  /**
-   * 后台恢复用：扫描所有隐藏系统工作区，rehydrate 为 StoredChatSession JSON 字符串。
-   * 每条 entry：最近窗口 messages（≤80 条全量，否则尾部 60 条 + messagePaging）。
-   */
+  /** 全部已启动读取结算后整体报错；损坏不能变成已恢复的完整子集。 */
   public async loadAllSessions(): Promise<ChatSessionStateDiskEntry[]> {
-    const entries = this.listSessionStateDirectoryNames()
-    const sessionsBaseDir = this.getSessionsBaseDir()
-
-    const results: ChatSessionStateDiskEntry[] = []
-
-    await Promise.allSettled(
-      entries.map(async (dirName) => {
-        const archiveDir = getArchiveDirForMemberDirName(sessionsBaseDir, dirName)
-        const manifest = await this.loadManifestFromDir(archiveDir)
-        if (!manifest) return
-
-        try {
-          const session = await this.rehydrateSessionForRenderer(manifest, archiveDir)
-          results.push({
-            sessionId: manifest.sessionId,
-            data: JSON.stringify(session),
-          })
-        } catch (error) {
-          Log.tag('ChatStateStore').error('failed to load session manifest', { error, dirName })
-        }
+    const base = this.options.paths.getChatSessionsPath()
+    const results = await Promise.allSettled(
+      this.listSessionStateDirectoryNames().map((name) => {
+        const dir = getArchiveDirForMemberDirName(base, name)
+        if (this.sessionWrites.isDeleted(dir)) return Promise.resolve(null)
+        return this.sessionWrites.read(dir, async () => {
+          const path = getManifestPathInDir(dir)
+          let manifest: SessionManifest
+          try {
+            manifest = parseSessionManifest(await readFile(path))
+          } catch (error) {
+            if (isMissingHistoryPath(error)) return null
+            throw historyWriteError(path, error)
+          }
+          if (this.options.paths.getSessionArchivePath(manifest.sessionId) !== dir)
+            throw historyWriteError(dir)
+          return this.readEntry(manifest, dir)
+        })
       })
     )
-
-    return results
+    const entries: ChatSessionStateDiskEntry[] = []
+    const failures: unknown[] = []
+    for (const result of results) {
+      if (result.status === 'rejected') failures.push(result.reason)
+      else if (result.value) entries.push(result.value)
+    }
+    if (failures.length > 0) throw new AggregateError(failures, '会话历史读取失败。')
+    return entries
   }
 
-  /**
-   * 启动首屏只恢复注册表明确指定的成员，以及它的 active timeline 最新窗口。
-   * 其它 session 由 loadAllSessions 后台补全。
-   */
   public async loadStartupSessionState(
     activeSessionId: Nullable<string>
   ): Promise<ChatStartupSessionStateResponse> {
-    const entries = this.listSessionStateDirectoryNames()
-    if (isEmpty(entries)) return { activeEntry: null, sessionCount: 0 }
-    if (!activeSessionId) return { activeEntry: null, sessionCount: entries.length }
-
-    // PERF GUARD: folders.json 已经给出首屏活跃成员；这里必须按 sessionId 直读。
-    // 不要为了定位一个 manifest 对 entries 做 map/loadManifestFromDir，否则会在首屏前解析
-    // 全部会话（本地数百份 manifest 时会卡数秒）。全量扫描由后台 loadAllSessions() 承担。
-    const manifest = await this.loadManifest(activeSessionId)
-    if (!manifest) return { activeEntry: null, sessionCount: entries.length }
-
-    try {
-      const session = await this.rehydrateSessionForRenderer(manifest)
-      return {
-        activeEntry: {
-          sessionId: manifest.sessionId,
-          data: JSON.stringify(session),
-        },
-        sessionCount: entries.length,
-      }
-    } catch (error) {
-      Log.tag('ChatStateStore').error('failed to load startup session manifest', {
-        error,
-        sessionId: activeSessionId,
-      })
-      return { activeEntry: null, sessionCount: entries.length }
+    const sessionCount = this.listSessionStateDirectoryNames().length
+    return {
+      activeEntry: activeSessionId ? await this.loadSession(activeSessionId) : null,
+      sessionCount,
     }
   }
 
-  /** 封闭并排空会话写入后，删除整个成员目录。 */
   public async deleteSession(sessionId: string): Promise<void> {
     this.revision += 1
     try {
       await this.closeSessionWrites(sessionId)
       await rm(this.options.paths.getMemberSessionPath(sessionId), { recursive: true, force: true })
+      this.sessionWrites.confirmDeleted(this.options.paths.getSessionArchivePath(sessionId))
     } finally {
       this.revision += 1
     }
   }
 
-  /** 删除协调先封闭各 store；在途准备排空后才允许移除共享的成员目录。 */
   public closeSessionWrites(sessionId: string): Promise<void> {
-    return this.sessionWrites.close(sessionId.trim())
+    return this.sessionWrites.close(this.options.paths.getSessionArchivePath(sessionId))
   }
 
-  /**
-   * 虚拟滚动向上翻页：加载 `[loadedFromIndex, beforeIndex)` 区间的更早消息。
-   * 对齐到 user 消息边界，避免截断 assistant/tool 轮次中间。
-   */
-  public async loadOlderMessages(
+  public loadOlderMessages(
     sessionId: string,
     beforeIndex: number,
     count: number,
     branchId?: LooseOptional<string>
   ): Promise<ChatLoadOlderMessagesResponse> {
-    const manifest = await this.loadManifest(sessionId)
-    const timeline = manifest ? resolveTimelineRef(manifest, branchId) : null
-    if (!manifest || !timeline || timeline.messageCount <= 0)
-      return { messages: [], loadedFromIndex: beforeIndex, hasMore: false }
-
-    const targetEnd = Math.min(beforeIndex, timeline.messageCount)
-    if (targetEnd <= 0) return { messages: [], loadedFromIndex: 0, hasMore: false }
-
-    const naiveStart = Math.max(0, targetEnd - count)
-    const messages = await this.chunks.loadMessageRange(manifest, timeline, naiveStart, targetEnd)
-    let alignedOffset = 0
-    for (let i = 0; i < messages.length; i += 1) {
-      if (messages[i] && this.options.isTurnInput(messages[i])) {
-        alignedOffset = i
-        break
+    if (this.sessionWrites.isDeleted(this.options.paths.getSessionArchivePath(sessionId)))
+      return Promise.resolve({
+        messages: [],
+        loadedFromIndex: beforeIndex,
+        hasMore: false,
+        payloads: {},
+      })
+    return this.sessionWrites.read(
+      this.options.paths.getSessionArchivePath(sessionId),
+      async () => {
+        const manifest = await this.loadManifest(sessionId)
+        const timeline = manifest ? resolveTimelineRef(manifest, branchId) : null
+        if (!manifest || !timeline || timeline.messageCount === 0)
+          return { messages: [], loadedFromIndex: beforeIndex, hasMore: false, payloads: {} }
+        const end = Math.min(beforeIndex, timeline.messageCount)
+        if (end <= 0) return { messages: [], loadedFromIndex: 0, hasMore: false, payloads: {} }
+        const start = Math.max(0, end - count)
+        const messages = await this.chunks.loadMessageRange(manifest, timeline, start, end)
+        const firstTurnInput = messages.findIndex((message) => this.options.isTurnInput(message))
+        const offset = Math.max(0, firstTurnInput)
+        const selected = messages.slice(offset)
+        return {
+          messages: removeMessagePayloadRefs(selected),
+          loadedFromIndex: start + offset,
+          hasMore: start + offset > 0,
+          payloads: await this.payloads.load(
+            this.options.paths.getSessionArchivePath(sessionId),
+            selected
+          ),
+        }
       }
-    }
-
-    const loadedFromIndex = naiveStart + alignedOffset
-    return {
-      messages: messages.slice(alignedOffset),
-      loadedFromIndex,
-      hasMore: loadedFromIndex > 0,
-    }
+    )
   }
 
-  /** 按需加载单个子 Agent 执行线程详情；复盘首屏只恢复摘要，点击卡片后调用。 */
-  public async loadWorkerThreadDetail(
+  public loadWorkerThreadDetail(
     sessionId: string,
     threadId: string
-  ): Promise<Nullable<Record<string, unknown>>> {
-    const normalizedThreadId = threadId.trim()
-    if (isBlank(normalizedThreadId)) return null
-
-    const dir = this.options.paths.getSessionArchivePath(sessionId)
-    const summaries = await this.workerThreads.loadWorkerThreadSummariesFromPath(
-      getWorkerThreadsPathInDir(dir),
-      sessionId
-    )
-    if (!summaries.some((thread) => thread.threadId === normalizedThreadId)) return null
-    return this.workerThreads.loadWorkerThreadDetailFromPath(
-      getWorkerThreadDetailPath(dir, normalizedThreadId),
-      sessionId,
-      normalizedThreadId
-    )
-  }
-
-  /** 加载活跃 timeline 的全部消息（索引构建、payload retrieve 用）。 */
-  public async loadSessionMessages(sessionId: string): Promise<ChatPersistedMessageEnvelope[]> {
-    const manifest = await this.loadManifest(sessionId)
-    const timeline = manifest ? resolveTimelineRef(manifest) : null
-    return manifest && timeline
-      ? this.chunks.loadMessageRange(manifest, timeline, 0, timeline.messageCount)
-      : []
-  }
-
-  /**
-   * 异步构建 `save` 计划：`merge partial timeline` → 新 `manifest` + 全量 `messages Map`。
-   * 若磁盘已有 `manifest`，会先 `load` 各 `timeline` 完整消息用于 `partial merge`。
-   */
-  private async buildNextSavePlan(args: {
-    existing: Nullable<SessionManifest>
-    session: Record<string, unknown>
-    timelineInputs: TimelineSaveInput[]
-    workerThreads: StoredWorkerThread[]
-  }): Promise<SessionSavePlan> {
-    const existingTimelines = args.existing
-      ? await this.loadTimelineMessagesForPartialInputs(args.existing, args.timelineInputs)
-      : new Map<string, ChatPersistedMessageEnvelope[]>()
-    const timelines = this.buildNextTimelineMessages(args.timelineInputs, existingTimelines)
-    return {
-      manifest: buildSessionManifest(args.session, timelines, Date.now()),
-      timelines,
-      workerThreads: args.workerThreads,
-      workerThreadSummaries: createWorkerThreadSummaries(args.workerThreads),
-    }
-  }
-
-  /** {@link buildNextSavePlan} 的同步版本，供 beforeunload 路径使用。 */
-  private buildNextSavePlanSync(args: {
-    existing: Nullable<SessionManifest>
-    session: Record<string, unknown>
-    timelineInputs: TimelineSaveInput[]
-    workerThreads: StoredWorkerThread[]
-  }): SessionSavePlan {
-    const existingTimelines = args.existing
-      ? this.loadTimelineMessagesForPartialInputsSync(args.existing, args.timelineInputs)
-      : new Map<string, ChatPersistedMessageEnvelope[]>()
-    const timelines = this.buildNextTimelineMessages(args.timelineInputs, existingTimelines)
-    return {
-      manifest: buildSessionManifest(args.session, timelines, Date.now()),
-      timelines,
-      workerThreads: args.workerThreads,
-      workerThreadSummaries: createWorkerThreadSummaries(args.workerThreads),
-    }
-  }
-
-  /**
-   * 合并所有 timeline save 输入。
-   * partial 模式保留磁盘已有消息并 patch 窗口；全量模式直接替换。
-   */
-  private buildNextTimelineMessages(
-    inputs: TimelineSaveInput[],
-    existing: Map<string, ChatPersistedMessageEnvelope[]>
-  ): Map<string, ChatPersistedMessageEnvelope[]> {
-    const timelines = new Map<string, ChatPersistedMessageEnvelope[]>()
-    for (const input of inputs) {
-      if (!input.messagePaging) {
-        timelines.set(input.key, input.messages)
-        continue
+  ): Promise<ChatLoadWorkerThreadDetailResponse> {
+    if (this.sessionWrites.isDeleted(this.options.paths.getSessionArchivePath(sessionId)))
+      return Promise.resolve({ workerThread: null, payloads: {} })
+    return this.sessionWrites.read(
+      this.options.paths.getSessionArchivePath(sessionId),
+      async () => {
+        const manifest = await this.loadManifest(sessionId)
+        const ref = manifest?.workerThreads.find((thread) => thread.threadId === threadId)
+        if (!manifest || !ref) return { workerThread: null, payloads: {} }
+        const dir = this.options.paths.getSessionArchivePath(sessionId)
+        const detail = await this.workerThreads.load(dir, sessionId, ref)
+        return {
+          workerThread: {
+            ...ref.summary,
+            threadId: ref.threadId,
+            messages: removeMessagePayloadRefs(detail.messages),
+          },
+          payloads: await this.payloads.load(dir, detail.messages),
+        }
       }
-
-      const existingMessages = existing.get(input.key) ?? []
-      const loadedStart = input.messagePaging.loadedFromIndex
-      if (loadedStart > existingMessages.length) throw historySnapshotError()
-      // 分页只修补已加载区间；陈旧的 totalCount 不拥有裁剪磁盘历史的权限。
-      timelines.set(input.key, mergeLoadedMessages(existingMessages, input.messages, loadedStart))
-    }
-    return timelines
-  }
-
-  /** 只加载本次 partial save 需要合并的 timeline 完整消息。 */
-  private async loadTimelineMessagesForPartialInputs(
-    manifest: SessionManifest,
-    inputs: TimelineSaveInput[]
-  ): Promise<Map<string, ChatPersistedMessageEnvelope[]>> {
-    const partialKeys = new Set(
-      inputs.filter((input) => isPresent(input.messagePaging)).map((input) => input.key)
-    )
-    if (partialKeys.size === 0) return new Map()
-
-    const entries = await Promise.all(
-      manifest.timelines
-        .filter((timeline) => partialKeys.has(timeline.key))
-        .map(
-          async (timeline) =>
-            [
-              timeline.key,
-              await this.chunks.loadMessageRange(manifest, timeline, 0, timeline.messageCount),
-            ] as const
-        )
-    )
-    return new Map(entries)
-  }
-
-  /** {@link loadTimelineMessagesForPartialInputs} 同步版。 */
-  private loadTimelineMessagesForPartialInputsSync(
-    manifest: SessionManifest,
-    inputs: TimelineSaveInput[]
-  ): Map<string, ChatPersistedMessageEnvelope[]> {
-    const partialKeys = new Set(
-      inputs.filter((input) => isPresent(input.messagePaging)).map((input) => input.key)
-    )
-    if (partialKeys.size === 0) return new Map()
-
-    return new Map(
-      manifest.timelines
-        .filter((timeline) => partialKeys.has(timeline.key))
-        .map((timeline) => [
-          timeline.key,
-          timeline.chunks.flatMap(
-            (ref) => this.chunks.loadChunkSync(manifest.sessionId, timeline.key, ref).messages
-          ),
-        ])
     )
   }
 
-  /**
-   * 将 manifest 还原为 renderer 可用的扁平 StoredChatSession 形状（含活跃 timeline 窗口）。
-   * 一 session = 一工作区，单条线性主线 + 一组 worker threads。
-   * 首屏与全量恢复路径一致（窗口只截到活跃 timeline 的最近一屏）。
-   */
-  private async rehydrateSessionForRenderer(
+  /** 调用方持有从根到载荷复制结束的同一读取 lane。 */
+  private async readEntry(
     manifest: SessionManifest,
-    sessionDir = this.options.paths.getSessionArchivePath(manifest.sessionId)
-  ): Promise<Record<string, unknown>> {
-    const activeWindow = await this.chunks.loadLatestTimelineWindow(
-      manifest,
-      resolveTimelineRef(manifest)
-    )
-    const workerThreads = await this.workerThreads.loadWorkerThreadSummariesFromPath(
-      getWorkerThreadsPathInDir(sessionDir),
-      manifest.sessionId
-    )
+    dir: string
+  ): Promise<ChatSessionStateDiskEntry> {
+    const window = await this.chunks.loadLatestTimelineWindow(manifest)
+    const payloads = await this.payloads.load(dir, window.messages)
     return {
-      ...manifest.session,
-      id: manifest.sessionId,
-      messages: activeWindow.messages,
-      messagePaging: activeWindow.messagePaging,
-      workerThreads,
+      sessionId: manifest.sessionId,
+      data: JSON.stringify({
+        ...manifest.session,
+        id: manifest.sessionId,
+        messages: removeMessagePayloadRefs(window.messages),
+        messagePaging: window.messagePaging,
+        workerThreads: manifest.workerThreads.map((ref) => ({
+          ...ref.summary,
+          threadId: ref.threadId,
+          messages: [],
+        })),
+      }),
+      payloads,
     }
   }
 
-  /** 按 sessionId 异步读取 manifest.json。 */
+  private async loadRetainedWorkers(
+    sessionId: string,
+    parsed: ParsedSessionSaveInput,
+    existing: Nullable<SessionManifest>
+  ): Promise<Map<string, StoredWorkerThreadDetailFile>> {
+    const refs =
+      existing?.workerThreads.filter((ref) =>
+        parsed.workerThreads.some(
+          (thread) => thread.threadId === ref.threadId && thread.messages.length === 0
+        )
+      ) ?? []
+    const results = await Promise.allSettled(
+      refs.map(
+        async (ref) =>
+          [
+            ref.threadId,
+            await this.workerThreads.load(
+              this.options.paths.getSessionArchivePath(sessionId),
+              sessionId,
+              ref
+            ),
+          ] as const
+      )
+    )
+    const retained = new Map<string, StoredWorkerThreadDetailFile>()
+    for (const result of results) {
+      if (result.status === 'rejected') throw result.reason
+      retained.set(...result.value)
+    }
+    return retained
+  }
+
+  private buildSavePlan(
+    sessionId: string,
+    parsed: ParsedSessionSaveInput,
+    existing: Nullable<SessionManifest>,
+    previousMessages: StoredMessageEnvelope[],
+    retained: Map<string, StoredWorkerThreadDetailFile>
+  ): SessionSavePlan {
+    const dir = this.options.paths.getSessionArchivePath(sessionId)
+    const payloads = new Map<string, StoredMessagePayloadBlob>()
+    const byMessage = new Map<string, string>()
+    for (const [id, payload] of parsed.payloads) {
+      const blob = createMessagePayloadBlob(payload)
+      const hash = hashJson(blob)
+      payloads.set(hash, blob)
+      byMessage.set(id, hash)
+    }
+    const attach = (message: ChatPersistedMessageEnvelope): StoredMessageEnvelope => {
+      const hash = byMessage.get(message.id)
+      return hash ? { ...message, payloadRef: hash } : { ...message }
+    }
+    const incoming = parsed.timeline.messages.map(attach)
+    const paging = parsed.timeline.messagePaging
+    if (paging && paging.loadedFromIndex > previousMessages.length) throw historySnapshotError()
+    const messages = paging
+      ? mergeLoadedMessages(previousMessages, incoming, paging.loadedFromIndex)
+      : incoming
+    const workerDetails = new Map<string, StoredWorkerThreadDetailFile>()
+    const workers: WorkerThreadRef[] = []
+    const allMessages = [...messages]
+    for (const thread of parsed.workerThreads) {
+      const { threadId, messages: threadMessages, ...summary } = thread
+      const retainedDetail = retained.get(threadId)
+      let detailRef: string
+      if (retainedDetail) {
+        const previous = existing?.workerThreads.find((entry) => entry.threadId === threadId)
+        if (!previous) throw historySnapshotError()
+        detailRef = previous.detailRef
+        allMessages.push(...retainedDetail.messages)
+      } else {
+        const detail: StoredWorkerThreadDetailFile = {
+          version: 2,
+          sessionId,
+          threadId,
+          messages: threadMessages.map(attach),
+        }
+        detailRef = hashJson(detail)
+        workerDetails.set(threadId, detail)
+        allMessages.push(...detail.messages)
+      }
+      workers.push({ threadId, summary, detailRef })
+    }
+    const manifest = buildSessionManifest(
+      parsed.session,
+      parsed.timeline.key,
+      messages,
+      workers,
+      Date.now()
+    )
+    const references = new Set<string>(
+      manifest.timeline.chunks.map((ref) => getChunkPath(dir, manifest.timeline.key, ref.hash))
+    )
+    for (const worker of workers) references.add(getWorkerThreadDetailPath(dir, worker.detailRef))
+    for (const hash of messagePayloadReferences(allMessages).values())
+      references.add(getMessagePayloadPath(dir, hash))
+    return { manifest, messages, workerDetails, payloads, references }
+  }
+
+  /** 回收属于最近成功根；rename 后屏障失败可能已改变盘面，必须逐字节身份 fence 才可删。 */
+  private deferCleanup(sessionId: string, plan: SessionSavePlan): void {
+    const dir = this.options.paths.getSessionArchivePath(sessionId)
+    const identity = hashJson(plan.manifest)
+    this.sessionWrites.deferCleanup(this.options.paths.getSessionArchivePath(sessionId), () => {
+      try {
+        if (hashHistoryBytes(readFileSync(getManifestPathInDir(dir))) !== identity) return
+        sweepSnapshotObjects(getMessagePayloadDir(dir), plan.references)
+        sweepSnapshotObjects(getWorkerThreadDetailsDir(dir), plan.references)
+        const root = getMessageChunkDir(dir)
+        for (const entry of readSnapshotDirectory(root)) {
+          if (entry.isDirectory() && ObjectHashPattern.test(entry.name))
+            sweepSnapshotObjects(join(root, entry.name), plan.references)
+        }
+      } catch (error) {
+        Log.tag('ChatStateStore').warn('会话提交后保留未回收对象。', { sessionId, error })
+      }
+    })
+  }
+
   private async loadManifest(sessionId: string): Promise<Nullable<SessionManifest>> {
-    return this.loadManifestFromPath(this.getManifestPath(sessionId))
-  }
-
-  /** 从隐藏系统工作区目录读取 manifest（loadAllSessions 扫描用）。 */
-  private async loadManifestFromDir(sessionDir: string): Promise<Nullable<SessionManifest>> {
-    return this.loadManifestFromPath(join(sessionDir, ChatSessionStateFileName))
-  }
-
-  /** 展示读取报告损坏；写入前必须读懂现有索引，才能安全合并和裁剪消息。 */
-  private async loadManifestFromPath(
-    path: string,
-    forSave = false
-  ): Promise<Nullable<SessionManifest>> {
-    let raw: string
+    const path = getManifestPathInDir(this.options.paths.getSessionArchivePath(sessionId))
     try {
-      raw = await readFile(path, 'utf-8')
+      const manifest = parseSessionManifest(await readFile(path))
+      if (manifest.sessionId !== sessionId) throw historyWriteError(path)
+      return manifest
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
-      if (forSave) throw historyWriteError(path, error)
-      Log.tag('ChatStateStore').error('failed to read session manifest', { path, error })
-      return null
+      if (isMissingHistoryPath(error)) return null
+      throw historyWriteError(path, error)
     }
-    const manifest = this.normalizeManifest(raw)
-    if (forSave && !manifest) throw historyWriteError(path)
-    return manifest
   }
 
-  private loadManifestFromPathSync(path: string, forSave = false): Nullable<SessionManifest> {
-    let raw: string
+  private loadManifestSync(sessionId: string): Nullable<SessionManifest> {
+    const path = getManifestPathInDir(this.options.paths.getSessionArchivePath(sessionId))
     try {
-      raw = readFileSync(path, 'utf-8')
+      const manifest = parseSessionManifest(readFileSync(path))
+      if (manifest.sessionId !== sessionId) throw historyWriteError(path)
+      return manifest
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
-      if (forSave) throw historyWriteError(path, error)
-      throw error
+      if (isMissingHistoryPath(error)) return null
+      throw historyWriteError(path, error)
     }
-    const manifest = this.normalizeManifest(raw)
-    if (forSave && !manifest) throw historyWriteError(path)
-    return manifest
   }
 
   private listSessionStateDirectoryNames(): string[] {
-    const sessionsBaseDir = this.getSessionsBaseDir()
-    if (!existsSync(sessionsBaseDir)) return []
-
-    try {
-      return readdirSync(sessionsBaseDir, { withFileTypes: true })
-        .filter(
-          (entry) =>
-            entry.isDirectory() &&
-            existsSync(
-              join(
-                getArchiveDirForMemberDirName(sessionsBaseDir, entry.name),
-                ChatSessionStateFileName
-              )
-            )
-        )
-        .map((entry) => entry.name)
-    } catch (error) {
-      Log.tag('ChatStateStore').error('failed to read sessions base dir', { error })
-      return []
-    }
+    const base = this.options.paths.getChatSessionsPath()
+    return readSnapshotDirectory(base)
+      .filter((entry) => {
+        if (!entry.isDirectory()) return false
+        const path = join(getArchiveDirForMemberDirName(base, entry.name), ChatSessionStateFileName)
+        try {
+          lstatSync(path)
+          return true
+        } catch (error) {
+          if (isMissingHistoryPath(error)) return false
+          throw error
+        }
+      })
+      .map((entry) => entry.name)
   }
+}
 
-  /** 校验 manifest schema version 与必填字段，归一化 timelines 数组。 */
-  private normalizeManifest(raw: string): Nullable<SessionManifest> {
-    try {
-      return parseSessionManifest(raw)
-    } catch (error) {
-      Log.tag('ChatStateStore').warn('failed to parse session manifest', { error })
-      return null
-    }
+/** 仅 ENOENT 表示尚未创建；读盘和回收复用同一明确 IO 边界。 */
+function readSnapshotDirectory(directory: string) {
+  try {
+    return readdirSync(directory, { withFileTypes: true })
+  } catch (error) {
+    if (isMissingHistoryPath(error)) return []
+    throw error
   }
+}
 
-  /** manifest.json 绝对路径（成员 archive/ 存档区内）。 */
-  private getManifestPath(sessionId: string): string {
-    return getManifestPathInDir(this.options.paths.getSessionArchivePath(sessionId))
-  }
-
-  /** 所有成员会话容器的父目录（loadAllSessions 扫描用）。 */
-  private getSessionsBaseDir(): string {
-    return this.options.paths.getChatSessionsPath()
+/** 只回收此 owner 管理的 hash JSON 普通文件，不删未知文件或追随目录链接。 */
+function sweepSnapshotObjects(directory: string, references: ReadonlySet<string>): void {
+  for (const entry of readSnapshotDirectory(directory)) {
+    const path = join(directory, entry.name)
+    if (
+      entry.isFile() &&
+      entry.name.endsWith('.json') &&
+      ObjectHashPattern.test(entry.name.slice(0, -5)) &&
+      !references.has(path)
+    )
+      rmSync(path)
   }
 }

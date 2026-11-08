@@ -144,12 +144,9 @@ import type {
   ChatHookBridgePingEvent,
   ChatHookFocusSessionEvent,
   ChatHookProvideGuidanceEvent,
-  ChatLoadSessionPayloadRequest,
   ChatLoadWorkerThreadDetailRequest,
   ChatLoadWorkerThreadDetailResponse,
-  ChatPersistSessionPayloadsRequest,
   ChatSaveFolderRegistryRequest,
-  ChatSessionPayloadSnapshot,
   ChatStreamEventEnvelope,
   ChatStreamSnapshot,
   ChatStreamSnapshotRequest,
@@ -233,18 +230,6 @@ export type IpcRequestContracts = {
   [IpcChannel.Chat_GetStreamSnapshots]: IpcRequestContract<
     ChatStreamSnapshotRequest | undefined,
     ChatStreamSnapshot[]
-  >
-  [IpcChannel.Chat_PersistSessionWorkspacePayloads]: IpcRequestContract<
-    ChatPersistSessionPayloadsRequest,
-    Result<void>
-  >
-  [IpcChannel.Chat_PersistSessionWorkspacePayloadsSync]: IpcRequestContract<
-    ChatPersistSessionPayloadsRequest,
-    Result<void>
-  >
-  [IpcChannel.Chat_LoadSessionWorkspacePayloads]: IpcRequestContract<
-    ChatLoadSessionPayloadRequest,
-    Result<ChatSessionPayloadSnapshot>
   >
   [IpcChannel.Chat_StartBrowserPreviewStream]: IpcRequestContract<
     ChatBrowserPreviewStreamRequest,

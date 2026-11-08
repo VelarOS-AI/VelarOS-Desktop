@@ -271,7 +271,7 @@ void test('history IPC validates search and read payloads before reaching stores
     /Invalid IPC request payload/
   )
   assert.throws(
-    () => validateIpcRequestArgs(IpcChannel.Chat_LoadSessionWorkspacePayloads, [{ sessionId: '' }]),
+    () => validateIpcRequestArgs(IpcChannel.Chat_SaveSessionState, [{ sessionId: 's' }] as never),
     /Invalid IPC request payload/
   )
 })

@@ -155,7 +155,7 @@ window.addEventListener('unhandledrejection', event => window.reportProbeError(e
         tailVerified: true,
         disposalCount: 1,
         releasedLocks: 1,
-        acknowledged: 2,
+        acknowledged: 1,
         reports: 2,
       })
     } finally {

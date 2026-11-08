@@ -1,13 +1,8 @@
-import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
-import { readdir, readFile } from 'node:fs/promises'
-import { join } from 'node:path'
-
-import type { ChatPersistedMessageEnvelope } from '@velaros/ipc'
-
-import { writeJsonFileAtomicallySync } from '@velaros-ai/velaros/core/utils/FilePersistence'
+import { readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 
 import {
-  findExistingChunkRef,
+  createMessageChunk,
   historyWriteError,
   parseMessageChunk,
 } from '../../domain/rules/HistoryTimeline'
@@ -17,110 +12,86 @@ import type {
   SessionManifest,
   SessionSavePlan,
   StoredMessageChunk,
+  StoredMessageEnvelope,
   TimelineWindow,
 } from '../../domain/types/HistoryTypes'
 import type { SnapshotWriteBatchApi } from '../../infrastructure/storage/SnapshotWriteBatch'
 import type { StoragePathServiceApi } from '../../infrastructure/storage/StoragePathService'
-import {
-  getChunkPath,
-  getMessageChunkDir,
-  getTimelineChunkDir,
-  hashJson,
-  isMissingHistoryPath,
-  MessageChunkSchemaVersion,
-  unreferencedJsonFiles,
-} from '../../utils/history'
+import { getChunkPath } from '../../utils/history'
 
-/** timeline chunk 的增量提交、区间读取和孤儿清理由同一所有者维护。 */
+/** 分片只准备和读取不可变对象，根与回收由 ChatStateStore 持有。 */
 export class TimelineChunkFiles {
   constructor(private readonly paths: Pick<StoragePathServiceApi, 'getSessionArchivePath'>) {}
 
-  public async writeChangedChunks(
+  public async prepare(
     dir: string,
     plan: SessionSavePlan,
-    existing: Nullable<SessionManifest>,
     batch: SnapshotWriteBatchApi
   ): Promise<void> {
-    for (const timeline of plan.manifest.timelines) {
-      const messagesForTimeline = plan.timelines.get(timeline.key) ?? []
-      for (const ref of timeline.chunks) {
-        if (findExistingChunkRef(existing, timeline.key, ref)?.hash === ref.hash) {
-          continue
-        }
-        const chunkPath = getChunkPath(dir, timeline.key, ref.id)
-        const messages = messagesForTimeline.slice(ref.start, ref.end)
-        await batch.stageJson(chunkPath, {
-          version: MessageChunkSchemaVersion,
-          sessionId: plan.manifest.sessionId,
-          timelineKey: timeline.key,
-          chunkId: ref.id,
-          start: ref.start,
-          end: ref.end,
-          messages,
-        } satisfies StoredMessageChunk)
-      }
-      await this.deleteUnreferencedChunks(dir, timeline, batch)
-    }
+    await batch.prepareAll(
+      plan.manifest.timeline.chunks.map((ref) =>
+        batch.stageImmutable(
+          getChunkPath(dir, plan.manifest.timeline.key, ref.hash),
+          createMessageChunk(
+            plan.manifest.sessionId,
+            plan.manifest.timeline.key,
+            ref.start,
+            plan.messages.slice(ref.start, ref.end)
+          )
+        )
+      )
+    )
   }
 
-  /** {@link writeChangedChunks} 同步版。 */
-  public writeChangedChunksSync(
-    dir: string,
-    plan: SessionSavePlan,
-    existing: Nullable<SessionManifest>
-  ): void {
-    for (const timeline of plan.manifest.timelines) {
-      const messagesForTimeline = plan.timelines.get(timeline.key) ?? []
-      for (const ref of timeline.chunks) {
-        if (findExistingChunkRef(existing, timeline.key, ref)?.hash === ref.hash) {
-          continue
-        }
-        const chunkPath = getChunkPath(dir, timeline.key, ref.id)
-        const messages = messagesForTimeline.slice(ref.start, ref.end)
-        writeJsonFileAtomicallySync(chunkPath, {
-          version: MessageChunkSchemaVersion,
-          sessionId: plan.manifest.sessionId,
-          timelineKey: timeline.key,
-          chunkId: ref.id,
-          start: ref.start,
-          end: ref.end,
-          messages,
-        } satisfies StoredMessageChunk)
-      }
-      this.deleteUnreferencedChunksSync(dir, timeline)
-    }
+  public prepareSync(dir: string, plan: SessionSavePlan, batch: SnapshotWriteBatchApi): void {
+    for (const ref of plan.manifest.timeline.chunks)
+      batch.stageImmutableSync(
+        getChunkPath(dir, plan.manifest.timeline.key, ref.hash),
+        createMessageChunk(
+          plan.manifest.sessionId,
+          plan.manifest.timeline.key,
+          ref.start,
+          plan.messages.slice(ref.start, ref.end)
+        )
+      )
   }
 
-  /**
-   * 为 renderer 加载 timeline 尾部窗口：≤80 条全量，否则尾部 60 条 + messagePaging。
-   * loadAllSessions / rehydrate 共用此策略。
-   */
-  public async loadLatestTimelineWindow(
-    manifest: SessionManifest,
-    timeline: Nullable<MessageTimelineRef>
-  ): Promise<TimelineWindow> {
-    if (!timeline || timeline.messageCount <= 0) return { messages: [], messagePaging: null }
+  public async loadLatestTimelineWindow(manifest: SessionManifest): Promise<TimelineWindow> {
+    const timeline = manifest.timeline
     const start = timeline.messageCount <= 80 ? 0 : Math.max(0, timeline.messageCount - 60)
-    const messages = await this.loadMessageRange(manifest, timeline, start, timeline.messageCount)
     return {
-      messages,
+      messages: await this.loadMessageRange(manifest, timeline, start, timeline.messageCount),
       messagePaging:
         start > 0 ? { loadedFromIndex: start, totalCount: timeline.messageCount } : null,
     }
   }
 
-  /** 按全局 message index 区间 [start, end) 跨 chunk 拼接消息。 */
   public async loadMessageRange(
     manifest: SessionManifest,
     timeline: MessageTimelineRef,
     start: number,
     end: number
-  ): Promise<ChatPersistedMessageEnvelope[]> {
+  ): Promise<StoredMessageEnvelope[]> {
     const refs = timeline.chunks.filter((chunk) => chunk.end > start && chunk.start < end)
-    const chunks = await Promise.all(
-      refs.map((ref) => this.loadChunk(manifest.sessionId, timeline.key, ref))
+    const results = await Promise.allSettled(
+      refs.map(async (ref) => {
+        const path = getChunkPath(
+          this.paths.getSessionArchivePath(manifest.sessionId),
+          timeline.key,
+          ref.hash
+        )
+        try {
+          return parseMessageChunk(await readFile(path), manifest.sessionId, timeline.key, ref)
+        } catch (error) {
+          throw historyWriteError(path, error)
+        }
+      })
     )
-    // 索引已验证为连续有序，分片只需切出与请求相交的区间。
+    const chunks: StoredMessageChunk[] = []
+    for (const result of results) {
+      if (result.status === 'rejected') throw result.reason
+      chunks.push(result.value)
+    }
     return chunks.flatMap((chunk) =>
       chunk.messages.slice(
         Math.max(0, start - chunk.start),
@@ -129,89 +100,33 @@ export class TimelineChunkFiles {
     )
   }
 
-  private async loadChunk(
-    sessionId: string,
-    timelineKey: string,
-    ref: MessageChunkRef
-  ): Promise<StoredMessageChunk> {
-    const chunkPath = getChunkPath(this.paths.getSessionArchivePath(sessionId), timelineKey, ref.id)
-    try {
-      return parseMessageChunk(await readFile(chunkPath, 'utf-8'), sessionId, timelineKey, ref)
-    } catch (error) {
-      throw historyWriteError(chunkPath, error)
-    }
+  public loadMessageRangeSync(
+    manifest: SessionManifest,
+    timeline: MessageTimelineRef,
+    start: number,
+    end: number
+  ): StoredMessageEnvelope[] {
+    return timeline.chunks
+      .filter((chunk) => chunk.end > start && chunk.start < end)
+      .flatMap((ref) => {
+        const chunk = this.loadChunkSync(manifest.sessionId, timeline.key, ref)
+        return chunk.messages.slice(
+          Math.max(0, start - chunk.start),
+          Math.min(chunk.messages.length, end - chunk.start)
+        )
+      })
   }
 
-  /** 同步读取同一格式；被索引引用的分片缺失也必须拒绝合并。 */
   public loadChunkSync(
     sessionId: string,
     timelineKey: string,
     ref: MessageChunkRef
   ): StoredMessageChunk {
-    const chunkPath = getChunkPath(this.paths.getSessionArchivePath(sessionId), timelineKey, ref.id)
+    const path = getChunkPath(this.paths.getSessionArchivePath(sessionId), timelineKey, ref.hash)
     try {
-      return parseMessageChunk(readFileSync(chunkPath, 'utf-8'), sessionId, timelineKey, ref)
+      return parseMessageChunk(readFileSync(path), sessionId, timelineKey, ref)
     } catch (error) {
-      throw historyWriteError(chunkPath, error)
-    }
-  }
-
-  /** 删除 timeline 目录下 manifest 未引用的 orphan chunk 文件。 */
-  private async deleteUnreferencedChunks(
-    sessionDir: string,
-    timeline: MessageTimelineRef,
-    batch: SnapshotWriteBatchApi
-  ): Promise<void> {
-    const chunkDir = getTimelineChunkDir(sessionDir, timeline.key)
-    const referenced = new Set(timeline.chunks.map((ref) => `${ref.id}.json`))
-    const names = await readdir(chunkDir).catch((error: unknown) => {
-      if (isMissingHistoryPath(error)) return []
-      throw error
-    })
-    for (const name of unreferencedJsonFiles(names, referenced)) batch.remove(join(chunkDir, name))
-  }
-
-  /** {@link deleteUnreferencedChunks} 同步版。 */
-  private deleteUnreferencedChunksSync(sessionDir: string, timeline: MessageTimelineRef): void {
-    const chunkDir = getTimelineChunkDir(sessionDir, timeline.key)
-    const referenced = new Set(timeline.chunks.map((ref) => `${ref.id}.json`))
-    if (!existsSync(chunkDir)) return
-
-    for (const name of unreferencedJsonFiles(readdirSync(chunkDir), referenced))
-      rmSync(join(chunkDir, name), { force: true })
-  }
-
-  /** 删除 messages/ 下 manifest 未引用的 orphan timeline 子目录。 */
-  public async deleteUnreferencedTimelines(
-    sessionDir: string,
-    timelines: MessageTimelineRef[],
-    batch: SnapshotWriteBatchApi
-  ): Promise<void> {
-    const root = getMessageChunkDir(sessionDir)
-    const referenced = new Set(timelines.map((timeline) => hashJson(timeline.key)))
-    const names = await readdir(root, { withFileTypes: true }).catch((error: unknown) => {
-      if (isMissingHistoryPath(error)) return []
-      throw error
-    })
-    await Promise.all(
-      names
-        .filter((entry) => entry.isDirectory() && !referenced.has(entry.name))
-        .map((entry) => batch.remove(join(root, entry.name), true))
-    )
-  }
-
-  /** {@link deleteUnreferencedTimelines} 同步版。 */
-  public deleteUnreferencedTimelinesSync(
-    sessionDir: string,
-    timelines: MessageTimelineRef[]
-  ): void {
-    const root = getMessageChunkDir(sessionDir)
-    if (!existsSync(root)) return
-    const referenced = new Set(timelines.map((timeline) => hashJson(timeline.key)))
-    for (const entry of readdirSync(root, { withFileTypes: true })) {
-      if (entry.isDirectory() && !referenced.has(entry.name)) {
-        rmSync(join(root, entry.name), { recursive: true, force: true })
-      }
+      throw historyWriteError(path, error)
     }
   }
 }

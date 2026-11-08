@@ -69,10 +69,19 @@ test(
         beforeReentry,
         'old cleanup/finally cannot release the current A request'
       )
-      await complete(currentA.index, { ids: ['A-old', 'A-old', 'A-current'] })
+      const olderSerialized = {
+        role: 'assistant',
+        textBlocks: ['real older payload 😀'],
+        toolCalls: [],
+      }
+      await complete(currentA.index, {
+        ids: ['A-old', 'A-old', 'A-current'],
+        payloads: { 'A-old': JSON.stringify(olderSerialized) },
+      })
       await loading(false)
       let state = await snapshot()
       assert.deepEqual(session(state, 'A').messages, ['A-old', 'A-current'])
+      assert.deepEqual(session(state, 'A').serialized['A-old'], olderSerialized)
       assert.deepEqual(session(state, 'A').paging, { loadedFromIndex: 20, totalCount: 41 })
       assert.deepEqual(session(state, 'B').messages, ['B-current'])
 

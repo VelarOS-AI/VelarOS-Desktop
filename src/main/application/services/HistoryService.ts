@@ -4,16 +4,17 @@ import type {
   ChatSessionStateSaveSnapshot,
   ChatStartupSessionStateResponse,
 } from '@velaros/ipc'
-import type { ChatFolderRegistrySnapshot, ChatSessionPayloadSnapshot } from '@velaros/ipc/protocol'
+import { isChatSessionStateSaveSnapshot } from '@velaros/ipc'
+import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 
 import { isEmpty, Log } from '@velaros-ai/velaros/core'
 
 import { readChatStreamRecoveryCheckpoint } from '@shared/conversation/ChatStreamRecoveryCheckpoint'
 
+import { historySnapshotError } from '../../domain/rules/HistoryTimeline'
 import { settleTasks } from '../../utils/async'
 import { HistoryOperationScope } from '../runtime/HistoryOperationScope'
 import type { ChatFolderRegistryStoreApi } from '../state/ChatFolderRegistryStore'
-import type { ChatPayloadStoreApi } from '../state/ChatPayloadStore'
 import type { ChatStateStoreApi } from '../state/ChatStateStore'
 import type { StreamRecoveryStoreApi } from '../state/StreamRecoveryStore'
 
@@ -40,10 +41,6 @@ export interface HistoryServiceOptions {
     | 'closeSessionWrites'
     | 'deleteSession'
   >
-  payloads: Pick<
-    ChatPayloadStoreApi,
-    'saveSessionPayloads' | 'saveSessionPayloadsSync' | 'closeSessionWrites'
-  >
   folders: Pick<ChatFolderRegistryStoreApi, 'save' | 'saveSync' | 'loadActiveMemberSessionId'>
   recovery: Pick<StreamRecoveryStoreApi, 'acknowledge' | 'closeSession' | 'flush'>
   stopSession(sessionId: string): Promise<void>
@@ -54,8 +51,6 @@ export interface HistoryServiceOptions {
 export interface HistoryServiceApi {
   saveSession(request: ChatSaveSessionStateRequest): Promise<void>
   saveSessionSync(request: ChatSaveSessionStateRequest): void
-  savePayloads(sessions: ChatSessionPayloadSnapshot[]): Promise<void>
-  savePayloadsSync(sessions: ChatSessionPayloadSnapshot[]): void
   saveFolders(snapshot: ChatFolderRegistrySnapshot): Promise<void>
   saveFoldersSync(snapshot: ChatFolderRegistrySnapshot): void
   loadSessions(): Promise<ChatSessionStateDiskEntry[]>
@@ -73,7 +68,7 @@ export class HistoryService implements HistoryServiceApi {
   public saveSession(request: ChatSaveSessionStateRequest): Promise<void> {
     this.operations.assertOpen(request.sessionId)
     const { sessionId, snapshot } = structuredClone(request)
-    if (!snapshot) return Promise.resolve()
+    if (!isChatSessionStateSaveSnapshot(snapshot)) return Promise.reject(historySnapshotError())
     this.notify(sessionId, 'saving', (observer) => observer.saving?.(sessionId, snapshot))
     return this.operations.track(sessionId, this.saveSnapshot(sessionId, snapshot))
   }
@@ -83,7 +78,7 @@ export class HistoryService implements HistoryServiceApi {
     snapshot: ChatSessionStateSaveSnapshot
   ): Promise<void> {
     const sequence = readChatStreamRecoveryCheckpoint(
-      snapshot.session?.streamRecoveryCheckpoint
+      snapshot.session.streamRecoveryCheckpoint
     ).sequence
     const receipt = await this.options.state.saveSession(sessionId, snapshot)
     if (receipt.status !== 'committed') return
@@ -95,9 +90,9 @@ export class HistoryService implements HistoryServiceApi {
   public saveSessionSync(request: ChatSaveSessionStateRequest): void {
     this.operations.assertOpen(request.sessionId)
     const { sessionId, snapshot } = structuredClone(request)
-    if (!snapshot) return
+    if (!isChatSessionStateSaveSnapshot(snapshot)) throw historySnapshotError()
     const sequence = readChatStreamRecoveryCheckpoint(
-      snapshot.session?.streamRecoveryCheckpoint
+      snapshot.session.streamRecoveryCheckpoint
     ).sequence
     this.notify(sessionId, 'saving', (observer) => observer.saving?.(sessionId, snapshot))
     const receipt = this.options.state.saveSessionSync(sessionId, snapshot)
@@ -108,41 +103,6 @@ export class HistoryService implements HistoryServiceApi {
       .catch((error) => {
         this.log.error('history recovery acknowledgement failed', { sessionId, error })
       })
-  }
-
-  public savePayloads(sessions: ChatSessionPayloadSnapshot[]): Promise<void> {
-    this.operations.assertOpen()
-    const snapshots = structuredClone(sessions)
-    for (const snapshot of snapshots) this.operations.assertOpen(snapshot.sessionId)
-    return this.operations.track(
-      null,
-      settleTasks(
-        snapshots.map(
-          (snapshot) => () =>
-            this.operations.track(
-              snapshot.sessionId,
-              this.options.payloads.saveSessionPayloads(snapshot)
-            )
-        ),
-        'History operations failed'
-      )
-    )
-  }
-
-  /** 同步批量写逐项完成，全部尝试后报告失败。 */
-  public savePayloadsSync(sessions: ChatSessionPayloadSnapshot[]): void {
-    this.operations.assertOpen()
-    const failures: unknown[] = []
-    for (const snapshot of structuredClone(sessions)) {
-      try {
-        this.operations.assertOpen(snapshot.sessionId)
-        this.options.payloads.saveSessionPayloadsSync(snapshot)
-        // @arch-guard:suspend code-style/require-error-logging 理由：单项失败不中断其余会话，全部写完后以 AggregateError 抛出。
-      } catch (error) {
-        failures.push(error)
-      }
-    }
-    if (!isEmpty(failures)) throw new AggregateError(failures, 'Chat payload writes failed')
   }
 
   public saveFolders(snapshot: ChatFolderRegistrySnapshot): Promise<void> {
@@ -161,9 +121,13 @@ export class HistoryService implements HistoryServiceApi {
   }
 
   private async loadAll(): Promise<ChatSessionStateDiskEntry[]> {
-    const entries = (await this.options.state.loadAllSessions()).filter(
-      (entry) => !this.operations.isClosed(entry.sessionId)
-    )
+    const loaded = await this.options.state.loadAllSessions()
+    this.operations.assertOpen()
+    const entries = loaded.filter((entry) => {
+      if (this.operations.isDeleted(entry.sessionId)) return false
+      this.operations.assertOpen(entry.sessionId)
+      return true
+    })
     for (const entry of entries)
       this.notify(entry.sessionId, 'loaded', (observer) => observer.loaded?.(entry, 'load-all'))
     return entries
@@ -177,10 +141,12 @@ export class HistoryService implements HistoryServiceApi {
   private async loadStartup(): Promise<ChatStartupSessionStateResponse> {
     const activeId = await this.options.folders.loadActiveMemberSessionId()
     const response = await this.options.state.loadStartupSessionState(activeId)
-    if (response.activeEntry && this.operations.isClosed(response.activeEntry.sessionId))
+    this.operations.assertOpen()
+    if (response.activeEntry && this.operations.isDeleted(response.activeEntry.sessionId))
       return { ...response, activeEntry: null }
     if (response.activeEntry) {
       const entry = response.activeEntry
+      this.operations.assertOpen(entry.sessionId)
       this.notify(entry.sessionId, 'loaded', (observer) => observer.loaded?.(entry, 'startup'))
     }
     return response
@@ -203,7 +169,6 @@ export class HistoryService implements HistoryServiceApi {
       await settleTasks(
         [
           () => this.options.state.closeSessionWrites(sessionId),
-          () => this.options.payloads.closeSessionWrites(sessionId),
           () => this.operations.drain(sessionId),
         ],
         'History operations failed'

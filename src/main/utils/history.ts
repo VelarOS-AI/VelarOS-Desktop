@@ -1,100 +1,75 @@
+import { createHash } from 'node:crypto'
 import { join } from 'node:path'
-
-import { ChatSessionStorageVersion } from '@velaros/ipc'
 
 import { isObject } from '@velaros-ai/velaros/core'
 
 import { StoragePaths } from '@shared/constants/storage'
+import { userFacingError } from '@shared/UserFacingError'
 
 import { sha256Hex } from './storage'
 
-/** 仅缺失路径可当作空存储，其余文件错误需要向调用者报告。 */
+/** 只把真实 ENOENT 视为尚未创建，其余 IO 原因交给调用方。 */
 export function isMissingHistoryPath(error: unknown): boolean {
   return isObject(error) && 'code' in error && error.code === 'ENOENT'
 }
 
-/** 仅挑出未被当前快照引用的 JSON 文件；目录枚举和删除仍由存储所有者负责。 */
-export function unreferencedJsonFiles(
-  names: readonly string[],
-  referenced: ReadonlySet<string>
-): string[] {
-  return names.filter((name) => name.endsWith('.json') && !referenced.has(name))
-}
-/**
- * 测试版 v1 会话 manifest，位于成员目录的 archive/ 私有存档区。
- * storage/chat/sessions/<成员身份哈希>/ 按 archive/、workspace/ 物理分区。
- */
+export const ObjectHashPattern = /^[a-f0-9]{64}$/u
 export const ChatSessionStateFileName = 'manifest.json'
-
-/** 子 Agent 执行线程独立文件名（位于成员 archive/ 存档区根）。 */
-const ChatWorkerThreadsFileName = 'worker-threads-v1.json'
-
-/** 子 Agent 执行线程详情目录名（每个线程一个文件，按需加载）。 */
-const WorkerThreadDetailDirectoryName = 'worker-thread-details'
-
-/** manifest schema 版本；与 renderer 保存的 ChatSessionStateSaveSnapshot.version 对齐。 */
-export const SessionStateSchemaVersion = ChatSessionStorageVersion
-
-/** 单 chunk 最多消息条数；影响随机读放大与 manifest.chunks 数量。 */
 export const MessageChunkSize = 64
 
-/** message chunk 文件目录名（相对隐藏系统工作区）。 */
-const MessageChunkDirectoryName = 'messages'
-
-/** 单个 message chunk 文件 schema 版本。 */
-export const MessageChunkSchemaVersion = 1
-
-/** 成员容器目录名 → 其 archive/ 存档区路径（枚举扫描用）。 */
+/** 成员目录的独立归档区。 */
 export function getArchiveDirForMemberDirName(sessionsBaseDir: string, dirName: string): string {
   return join(sessionsBaseDir, dirName, StoragePaths.CHAT_SESSION_ARCHIVE_DIR)
 }
 
-/** 稳定 JSON stringify + SHA256，用于 chunk/manifest/timeline key 指纹。 */
+/** 身份覆盖实际写入 JSON 字节，不忽略版本或正文。 */
 export function hashJson(value: unknown): string {
   return sha256Hex(JSON.stringify(value))
 }
 
-/** chunk 文件名 stem：start index 左补零至 8 位。 */
-export function createChunkId(start: number): string {
-  return String(start).padStart(8, '0')
-}
-
-/** 成员存档区内的会话索引路径。 */
 export function getManifestPathInDir(sessionDir: string): string {
   return join(sessionDir, ChatSessionStateFileName)
 }
 
-/** 成员存档区内的工作线程摘要路径。 */
-export function getWorkerThreadsPathInDir(sessionDir: string): string {
-  return join(sessionDir, ChatWorkerThreadsFileName)
-}
-
-/** 成员存档区内的工作线程详情目录。 */
 export function getWorkerThreadDetailsDir(sessionDir: string): string {
-  return join(sessionDir, WorkerThreadDetailDirectoryName)
+  return join(sessionDir, 'worker-thread-details')
 }
 
-/** 用线程身份指纹生成详情文件名。 */
-export function workerThreadDetailFileName(threadId: string): string {
-  return `${hashJson(threadId)}.json`
+/** 线程身份只在根中寻址；正文路径只认内容 hash。 */
+export function getWorkerThreadDetailPath(sessionDir: string, hash: string): string {
+  return join(getWorkerThreadDetailsDir(sessionDir), `${hash}.json`)
 }
 
-/** 按线程身份定位独立详情文件。 */
-export function getWorkerThreadDetailPath(sessionDir: string, threadId: string): string {
-  return join(getWorkerThreadDetailsDir(sessionDir), workerThreadDetailFileName(threadId))
-}
-
-/** 隐藏系统工作区下 messages/ chunk 根目录。 */
 export function getMessageChunkDir(sessionDir: string): string {
-  return join(sessionDir, MessageChunkDirectoryName)
+  return join(sessionDir, 'messages')
 }
 
-/** 单个 timeline 的 chunk 子目录（timeline key 哈希名）。 */
-export function getTimelineChunkDir(sessionDir: string, timelineKey: string): string {
+function getTimelineChunkDir(sessionDir: string, timelineKey: string): string {
   return join(getMessageChunkDir(sessionDir), hashJson(timelineKey))
 }
 
-/** 单个 chunk 文件路径：timelineDir + chunkId.json。 */
-export function getChunkPath(sessionDir: string, timelineKey: string, chunkId: string): string {
-  return join(getTimelineChunkDir(sessionDir, timelineKey), `${chunkId}.json`)
+export function getChunkPath(sessionDir: string, timelineKey: string, hash: string): string {
+  return join(getTimelineChunkDir(sessionDir, timelineKey), `${hash}.json`)
+}
+
+export function getMessagePayloadDir(sessionDir: string): string {
+  return join(sessionDir, 'payloads')
+}
+
+export function getMessagePayloadPath(sessionDir: string, hash: string): string {
+  return join(getMessagePayloadDir(sessionDir), `${hash}.json`)
+}
+
+/** 内容身份直接核验文件字节，不允许 UTF-8 替换字符掩盖损坏。 */
+export function hashHistoryBytes(bytes: Uint8Array): string {
+  return createHash('sha256').update(bytes).digest('hex')
+}
+
+/** 当前格式只接受完整 UTF-8 JSON；引用对象还必须命中真实字节 hash。 */
+export function parseHistoryJson(bytes: Uint8Array, expectedHash?: string): unknown {
+  if (expectedHash && hashHistoryBytes(bytes) !== expectedHash)
+    throw userFacingError('STORAGE_READ_FAILED', '会话对象字节与内容身份不一致。', {
+      key: 'errors.storage.payloadUnavailable',
+    })
+  return JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes))
 }

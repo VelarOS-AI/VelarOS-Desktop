@@ -10,9 +10,14 @@ import type { ChatWorkerThread, StoredChatSession } from '@/hooks/chat/runtime/m
 import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
 import {
   restoreSessionFromDisk,
-  serializeSessionForDisk,
+  serializeSessionForDiskSnapshot,
 } from '@/hooks/chat/state/session/chatSessionPersistence'
 import { applyNoticeToSession } from '@/hooks/chat/state/stream/chatStreamConversationState'
+
+import {
+  createChatSessionDiskEntry,
+  restoreChatSessionSnapshot,
+} from '../../../../fixtures/chatSessionSnapshot'
 
 const script: ConversationScriptProjection = {
   id: 'conversation:script:run:turn:0',
@@ -84,11 +89,12 @@ void test('saved agent activations require their stable identity', () => {
     kind: ConversationAgentNotice,
     payload: agent,
   })
-  const stored = JSON.parse(serializeSessionForDisk(session)) as StoredChatSession
+  const entry = createChatSessionDiskEntry(serializeSessionForDiskSnapshot(session))
+  const stored = JSON.parse(entry.data) as StoredChatSession
   const thread = stored.workerThreads?.[0]
   assert.ok(thread)
   delete (thread as Partial<ChatWorkerThread>).agentId
-  assert.throws(() => restoreSessionFromDisk(stored), /agent identity/u)
+  assert.throws(() => restoreSessionFromDisk(stored, entry.payloads), /agent identity/u)
 })
 
 void test('corrupt worker messages cannot disappear during a complete session restore', () => {
@@ -97,14 +103,14 @@ void test('corrupt worker messages cannot disappear during a complete session re
     kind: ConversationAgentNotice,
     payload: agent,
   })
-  const stored = JSON.parse(serializeSessionForDisk(session))
-  stored.workerThreads[0].messages = [
+  const snapshot = serializeSessionForDiskSnapshot(session)
+  snapshot.workerThreads[0]!.messages = [
     { id: 'valid', role: 'assistant', timestamp: 1, blocks: [{ type: 'text', text: 'Answer' }] },
     { id: 'bad', role: 'assistant', timestamp: 2, blocks: [{ type: 'text', text: 123 }] },
   ]
-  const before = JSON.stringify(stored)
-  assert.throws(() => restoreSessionFromDisk(stored), /Unsupported persisted/)
-  assert.equal(JSON.stringify(stored), before)
+  const before = JSON.stringify(snapshot)
+  assert.throws(() => restoreChatSessionSnapshot(snapshot), /Unsupported persisted/)
+  assert.equal(JSON.stringify(snapshot), before)
 })
 
 void test('notice discriminants reject JSON arrays and objects without coercing or throwing', () => {

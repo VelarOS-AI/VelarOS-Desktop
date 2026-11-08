@@ -1,4 +1,4 @@
-import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
+import { IpcChannel, type IpcRequestChannel, isChatSessionStateSaveSnapshot } from '@velaros/ipc'
 import { z } from 'zod'
 
 import {
@@ -9,25 +9,13 @@ import {
   RequiredStringSchema,
   SessionRequestSchema,
   single,
-  UnknownRecordSchema,
   withSession,
 } from './schemaPrimitives'
 import type { IpcRequestArgsSchema } from './types'
 
-const ChatSessionPayloadSnapshotSchema = z.looseObject({
-  sessionId: RequiredStringSchema,
-  userMessages: UnknownRecordSchema,
-  assistantMessages: UnknownRecordSchema,
-  toolResults: UnknownRecordSchema,
-})
-
-const ChatPersistSessionPayloadsRequestSchema = z.looseObject({
-  sessions: z.array(ChatSessionPayloadSnapshotSchema),
-})
-
 const ChatSaveSessionStateRequestSchema = z.looseObject({
   sessionId: RequiredStringSchema,
-  snapshot: LooseRecordSchema.nullish(),
+  snapshot: z.custom(isChatSessionStateSaveSnapshot),
 })
 
 const ChatSaveFolderRegistryRequestSchema = z.looseObject({
@@ -40,19 +28,12 @@ const ChatSaveFolderRegistryRequestSchema = z.looseObject({
 })
 
 export const HistoryIpcRequestArgSchemas = {
-  [IpcChannel.Chat_PersistSessionWorkspacePayloads]: single(
-    ChatPersistSessionPayloadsRequestSchema
-  ),
-  [IpcChannel.Chat_PersistSessionWorkspacePayloadsSync]: single(
-    ChatPersistSessionPayloadsRequestSchema
-  ),
   [IpcChannel.Chat_SearchSessions]: single(
     z.object({ query: z.string(), limit: OptionalNumberSchema })
   ),
   [IpcChannel.Chat_LoadFolderRegistry]: EmptyArgsSchema,
   [IpcChannel.Chat_LoadAllSessionStates]: EmptyArgsSchema,
   [IpcChannel.Chat_LoadStartupSessionState]: EmptyArgsSchema,
-  [IpcChannel.Chat_LoadSessionWorkspacePayloads]: single(SessionRequestSchema),
   [IpcChannel.Chat_LoadWorkerThreadDetail]: single(withSession({ threadId: RequiredStringSchema })),
   [IpcChannel.Chat_LoadOlderMessages]: single(
     withSession({

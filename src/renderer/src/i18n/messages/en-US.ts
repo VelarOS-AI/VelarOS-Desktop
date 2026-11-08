@@ -1140,7 +1140,10 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
         'Conversation history could not be read, so saving was stopped. Check disk access and try again.',
       snapshotInvalid:
         'The conversation snapshot is incomplete or invalid, so saving was stopped. Reload and try again.',
-      sessionClosed: 'This session was deleted and can no longer be saved.',
+      sessionClosed: 'This session is closed and can no longer be read or saved.',
+      stateInvalid:
+        'The conversation storage state is invalid, so the operation was stopped. Restart the app and try again.',
+      snapshotChanged: 'Conversation storage changed, so saving was stopped. Reload and try again.',
       streamRecoveryUnavailable:
         'The chat stream could not be saved or recovered. Review the error details and check disk space and permissions.',
       streamRecoveryInterrupted:

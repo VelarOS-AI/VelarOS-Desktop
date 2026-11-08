@@ -1,7 +1,7 @@
 import { isArray, isFiniteNumber, isRecord, isString } from '@velaros-ai/velaros/core'
 
 /** Desktop 产品会话快照的当前格式。 */
-export const ChatSessionStorageVersion = 1
+export const ChatSessionStorageVersion = 2
 /** 活动时间线没有显式标识时使用的产品主线。 */
 export const DEFAULT_ACTIVE_BRANCH_ID = 'main'
 /** 产品磁盘时间线的统一键；主进程、renderer 和投影共用。 */
@@ -40,30 +40,86 @@ export interface ChatPersistedMessagePaging {
   totalCount: number
 }
 
-export interface ChatSessionStateTimelineSnapshot {
+interface ChatSessionStateTimelineSnapshot {
   key: string
   messages: ChatPersistedMessageEnvelope[]
-  messagePaging?: LooseOptional<ChatPersistedMessagePaging>
+  messagePaging: Nullable<ChatPersistedMessagePaging>
+}
+
+/** 子线程稳定身份与正文；其余产品元数据保持不透明。 */
+export interface ChatPersistedWorkerThread extends Record<string, unknown> {
+  threadId: string
+  messages: ChatPersistedMessageEnvelope[]
+}
+
+/** 子线程的共享稳定外框；不解释产品私有字段。 */
+function isChatPersistedWorkerThread(value: unknown): value is ChatPersistedWorkerThread {
+  return (
+    isRecord(value) &&
+    isString(value.threadId) &&
+    value.threadId.trim().length > 0 &&
+    isArray(value.messages) &&
+    value.messages.every(isChatPersistedMessageEnvelope)
+  )
 }
 
 export interface ChatSessionStateSaveSnapshot {
   version: typeof ChatSessionStorageVersion
   /** 已移除时间线消息数组的产品会话元数据。 */
   session: Record<string, unknown>
-  timelines: ChatSessionStateTimelineSnapshot[]
+  timeline: ChatSessionStateTimelineSnapshot
   /** 产品拥有的子执行线程；主进程只负责独立持久化。 */
-  workerThreads?: unknown[]
+  workerThreads: ChatPersistedWorkerThread[]
+  /** message.id 对应产品 serialized 的完整 JSON 字符串，主进程只保管字节。 */
+  payloads: Record<string, string>
+}
+
+/** 一次持久化交付必须完整；路径、引用和窗口合并由存储所有者继续核验。 */
+export function isChatSessionStateSaveSnapshot(
+  value: unknown
+): value is ChatSessionStateSaveSnapshot {
+  if (!isRecord(value) || value.version !== ChatSessionStorageVersion || !isRecord(value.session))
+    return false
+  const timeline = value.timeline
+  if (
+    !isRecord(timeline) ||
+    !isString(timeline.key) ||
+    !isArray(timeline.messages) ||
+    !timeline.messages.every(isChatPersistedMessageEnvelope)
+  )
+    return false
+  const paging = timeline.messagePaging
+  if (
+    paging !== null &&
+    !(
+      isRecord(paging) &&
+      isFiniteNumber(paging.loadedFromIndex) &&
+      Number.isInteger(paging.loadedFromIndex) &&
+      isFiniteNumber(paging.totalCount) &&
+      Number.isInteger(paging.totalCount) &&
+      paging.loadedFromIndex >= 0 &&
+      paging.loadedFromIndex <= paging.totalCount
+    )
+  )
+    return false
+  return (
+    isArray(value.workerThreads) &&
+    value.workerThreads.every(isChatPersistedWorkerThread) &&
+    isRecord(value.payloads) &&
+    Object.values(value.payloads).every(isString)
+  )
 }
 
 export interface ChatSaveSessionStateRequest {
   sessionId: string
-  snapshot?: LooseOptional<ChatSessionStateSaveSnapshot>
+  snapshot: ChatSessionStateSaveSnapshot
 }
 
 export interface ChatSessionStateDiskEntry {
   sessionId: string
   /** 产品会话快照的 JSON 字符串。 */
   data: string
+  payloads: Record<string, string>
 }
 
 export interface ChatStartupSessionStateResponse {
@@ -82,6 +138,7 @@ export interface ChatLoadOlderMessagesResponse {
   messages: ChatPersistedMessageEnvelope[]
   loadedFromIndex: number
   hasMore: boolean
+  payloads: Record<string, string>
 }
 
 /** 产品历史搜索请求。 */
