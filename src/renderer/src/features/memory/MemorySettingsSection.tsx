@@ -18,6 +18,7 @@ import { isEmpty, isPresent } from '@velaros-ai/velaros/core'
 import type { MemoryEntry, MemoryType } from '@velaros-ai/velaros/memory/contracts'
 
 import { AppConfigStatus } from '@/components/settings/AppConfigStatus'
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
 import { type MessageKey } from '@/i18n/messages/index'
 
@@ -40,8 +41,10 @@ const SiteScopePrefix = 'site:'
 const MemoryPageSize = 5
 
 interface MemoryRemoval {
+  id: symbol
   scope: string
   entry: MemoryEntry
+  submitting: boolean
 }
 
 /**
@@ -56,7 +59,6 @@ export function MemorySettingsSection(): ReactElement {
   const [pages, setPages] = useState<Record<string, number>>({})
   const [detail, setDetail] = useState<Nullable<MemoryEntry>>(null)
   const [removal, setRemoval] = useState<Nullable<MemoryRemoval>>(null)
-  const [removing, setRemoving] = useState(false)
 
   const formatTime = (iso: string): string =>
     new Date(iso).toLocaleString(locale, {
@@ -87,11 +89,15 @@ export function MemorySettingsSection(): ReactElement {
     })
 
   const confirmRemoval = async (): Promise<void> => {
-    if (!removal) return
-    setRemoving(true)
+    if (!removal || removal.submitting) return
+    setRemoval((current) =>
+      current?.id === removal.id ? { ...current, submitting: true } : current
+    )
     const removed = await memory.remove(removal.scope, removal.entry)
-    setRemoving(false)
-    if (removed) setRemoval(null)
+    setRemoval((current) => {
+      if (current?.id !== removal.id) return current
+      return removed ? null : { ...current, submitting: false }
+    })
   }
 
   return (
@@ -128,12 +134,21 @@ export function MemorySettingsSection(): ReactElement {
           </IconButton>
         }
       >
+        {memory.error && (
+          <SettingsCard>
+            <p role="alert" className={cx('emptyState')}>
+              {translateAppErrorMessage(locale, memory.error)}
+            </p>
+          </SettingsCard>
+        )}
         {memory.loading && isEmpty(memory.scopes) ? (
           <Spin spinning />
         ) : isEmpty(memory.scopes) ? (
-          <SettingsCard>
-            <p className={cx('emptyState')}>{t('settings.memoryEntriesEmpty')}</p>
-          </SettingsCard>
+          !memory.error && (
+            <SettingsCard>
+              <p className={cx('emptyState')}>{t('settings.memoryEntriesEmpty')}</p>
+            </SettingsCard>
+          )
         ) : (
           <div className={cx('scopes')}>
             {memory.scopes.map((scope) => {
@@ -177,7 +192,14 @@ export function MemorySettingsSection(): ReactElement {
                             size="icon-sm"
                             variant="destructiveGhost"
                             label={t('settings.memoryRemove')}
-                            onClick={() => setRemoval({ scope: scope.scope, entry })}
+                            onClick={() =>
+                              setRemoval({
+                                id: Symbol('memory-removal'),
+                                scope: scope.scope,
+                                entry,
+                                submitting: false,
+                              })
+                            }
                           >
                             <TrashIcon size={16} />
                           </IconButton>
@@ -248,7 +270,7 @@ export function MemorySettingsSection(): ReactElement {
             <Button
               variant="outline"
               size="sm"
-              disabled={removing}
+              disabled={removal?.submitting}
               onClick={() => setRemoval(null)}
             >
               {t('common.cancel')}
@@ -256,7 +278,7 @@ export function MemorySettingsSection(): ReactElement {
             <Button
               variant="destructive"
               size="sm"
-              disabled={removing}
+              disabled={removal?.submitting}
               onClick={() => void confirmRemoval()}
             >
               {t('settings.memoryRemove')}
