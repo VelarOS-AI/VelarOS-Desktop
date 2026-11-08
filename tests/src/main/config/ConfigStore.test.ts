@@ -98,7 +98,6 @@ void test('provider cache capability preserves false, true and absence across di
       ...service.chatConfig,
       provider: 'openai',
       model: 'gpt-5',
-      apiKey: 'fixture-key',
     }
     assert.equal(
       service.systemConfig.providerRuntimeConfigs.find((r) => r.provider === 'openai')!
@@ -183,11 +182,15 @@ void test('invalid writes do not change disk and environment values come from ex
   const withEnvironment = createConfigNormalizer(providers, { [key]: 'fixture-env-key' })
   const withoutEnvironment = createConfigNormalizer(providers)
   assert.equal(
-    withEnvironment.normalizeStore({ chat: { provider: 'openai' } } as never).chat.apiKey,
+    withEnvironment.defaultStore.system.providerRuntimeConfigs.find(
+      (runtime) => runtime.provider === 'openai'
+    )!.apiKey,
     'fixture-env-key'
   )
   assert.equal(
-    withoutEnvironment.normalizeStore({ chat: { provider: 'openai' } } as never).chat.apiKey,
+    withoutEnvironment.defaultStore.system.providerRuntimeConfigs.find(
+      (runtime) => runtime.provider === 'openai'
+    )!.apiKey,
     ''
   )
 })
@@ -335,33 +338,54 @@ void test('legacy provider rows and injected manifests are migrated on disk with
   }
 })
 
-void test('service credentials and enabled state remain authoritative across chat and system writes', (t) => {
+void test('a delayed chat selection cannot overwrite updated service credentials or enabled state', (t) => {
   const f = fixture(t)
   const providers = createTestModelProviderCollection()
   const service = createConfigService(f.store, providers)
-  service.chatConfig = {
-    provider: 'openai',
-    apiKey: 'first-key',
-    baseURL: 'https://first.example/v1',
-    model: 'gpt-5',
-  }
-  assert.equal(
-    service.systemConfig.providerRuntimeConfigs.find((runtime) => runtime.provider === 'openai')!
-      .apiKey,
-    'first-key'
-  )
+  service.chatConfig = { provider: 'openai', model: 'gpt-5' }
+  const delayedSelection = service.chatConfig
   const system = service.systemConfig
   system.providerRuntimeConfigs = system.providerRuntimeConfigs.map((runtime) =>
     runtime.provider === 'openai'
-      ? { ...runtime, enabled: false, apiKey: '', baseURL: 'https://second.example/v1' }
+      ? { ...runtime, enabled: false, apiKey: 'latest-key', baseURL: 'https://second.example/v1' }
       : runtime
   )
   service.systemConfig = system
-  assert.equal(service.chatConfig.apiKey, '')
-  assert.equal(service.chatConfig.baseURL, 'https://second.example/v1')
-  assert.equal(
-    service.systemConfig.providerRuntimeConfigs.find((runtime) => runtime.provider === 'openai')!
-      .enabled,
-    false
+  const expected = service.systemConfig.providerRuntimeConfigs.find(
+    (runtime) => runtime.provider === 'openai'
+  )!
+  service.chatConfig = { ...delayedSelection, model: 'gpt-5.5' }
+  assert.deepEqual(
+    service.systemConfig.providerRuntimeConfigs.find((runtime) => runtime.provider === 'openai'),
+    { ...expected, defaultModel: 'gpt-5.5' }
   )
+  assert.deepEqual(service.chatConfig, { provider: 'openai', model: 'gpt-5.5' })
+  assert.deepEqual(f.read().chat, service.chatConfig)
+})
+
+void test('retired chat credentials do not configure or enable a provider without a system row', (t) => {
+  const f = fixture(t)
+  writeFileSync(
+    f.filePath,
+    JSON.stringify({
+      chat: {
+        provider: 'openai',
+        model: 'gpt-5',
+        apiKey: 'retired-key',
+        baseURL: 'https://retired.example/v1',
+      },
+    })
+  )
+  const loaded = f.store.store
+  const runtime = loaded.system.providerRuntimeConfigs.find((row) => row.provider === 'openai')!
+  const defaults = f.normalizer.defaultStore.system.providerRuntimeConfigs.find(
+    (row) => row.provider === 'openai'
+  )!
+  assert.equal(runtime.apiKey, defaults.apiKey)
+  assert.equal(runtime.baseURL, defaults.baseURL)
+  assert.equal(runtime.enabled, defaults.enabled)
+  assert.equal(runtime.defaultModel, defaults.defaultModel)
+  assert.deepEqual(loaded.chat, { provider: 'openai', model: 'gpt-5' })
+  assert.equal(readFileSync(f.filePath, 'utf8').includes('retired-key'), false)
+  assert.equal(readFileSync(f.filePath, 'utf8').includes('retired.example'), false)
 })

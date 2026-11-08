@@ -31,8 +31,6 @@ const DefaultChatProvider = getDesktopModelProviderPreset(DefaultChatProviderId)
 
 export const DefaultChatConfig: ChatConfig = {
   provider: DefaultChatProviderId,
-  apiKey: '',
-  baseURL: DefaultChatProvider.defaultBaseURL,
   model: resolveDesktopProviderModel(DefaultChatProviderId, DefaultChatProvider.defaultModel),
 }
 

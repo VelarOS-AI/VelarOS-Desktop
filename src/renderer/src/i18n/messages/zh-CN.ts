@@ -1070,7 +1070,6 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
       stopping: '辅助任务正在停止，请稍后重试。',
     },
     model: {
-      providerDisabled: '所选模型服务已关闭，请选择可用服务。',
       providerUnsupported: '请在模型菜单中重新选择可用服务。',
       auxiliaryUnavailable: '此辅助功能已关闭，可在 AI 模型设置中开启。',
     },

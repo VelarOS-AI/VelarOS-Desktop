@@ -15,14 +15,14 @@
 | D03 | `src/shared/conversation`、`constants/toolRendering.ts` | 完成：删除退役命令读取与旧字段补全；共享合同持有校验；稳定身份必填；通知按内容、Agent、消息落位拆分；子任务 UI 单向投影修复资料标题丢失 |
 | D04 | `packages/ipc/src` 根文件与 `desktopContracts` | 完成：项目根与出口精简；删除旧 Cloud 单值补全、重复展示合同与无用功能标记；权限查询使用快照决策；App 数据归所属合同；页面与观察窗共用地址；消息时间戳保证 JSON 往返稳定 |
 | D05 | `packages/ipc/src/protocol` | 完成：协议流改为纯函数，终态与接收游标归一；修复后台写盘失败通知被吞掉；消息合同按职责独立，删除旧分类推断、退役通知分类与无人读取的请求元数据，边界拒绝矛盾的角色和分类 |
-| D06 | `src/main/domain/types`、`rules`，按文件名排序 | 进行中：首批完成状态校验与诊断修复；第二批完成明确成员选择、注册表读写顺序、索引维护和运行观察；请求凭据回退、重复配置规则及 ZIP 限额顺序继续处理 |
+| D06 | `src/main/domain/types`、`rules`，按文件名排序 | 进行中：已完成状态校验、诊断、明确成员选择及系统供应商凭据归属；删除聊天凭据副本、旧凭据迁移与重复运行校验，Platform 同步修正缺省凭据合同；ZIP 限额、历史分页及其余规则继续排查 |
 | D07 | `src/main/utils` | 待查 |
 | D08 | `src/main/infrastructure/storage` | 待查；启动预读的猜测回退与注册表读取先于已准入写入的问题随 D06 修复，存储模块仍需完整排查 |
 | D09 | `src/main/infrastructure/conversation` | 待查 |
 | D10 | `src/main/infrastructure` 其余文件、`native`、`process` | 待查 |
 | D11 | `src/main/application/state` | 待查 |
 | D12 | `src/main/application/runtime` | 待查 |
-| D13 | `src/main/application/services`，按文件名排序 | 待查；核对 CloudAccountService 的功能回调端口，生产装配只提供空函数 |
+| D13 | `src/main/application/services`，按文件名排序 | 待查；更新器端口已随验证阻塞修复收窄，删除 15 处测试类型强转；仍需完整排查，包括 CloudAccountService 生产装配为空函数的功能回调 |
 | D14 | `src/main/adapters/ipc` | 待查 |
 | D15 | `src/main/adapters/hooks`、`windows` | 待查 |
 | D16 | `src/main/bootstrap`、`src/main/index.ts`、`src/preload` | 待查 |
@@ -59,7 +59,7 @@
 | P12 | `packages/velaros/skills`、`features`、`packages/skill-jsts` | 待查 |
 | P13 | `packages/velaros/act/bridge`、`system`、`search`、`agents`、`runtime` | 待查 |
 | P14 | `packages/velaros` 剩余入口与装配、`packages/agent-lab` | 待查 |
-| P15 | `scripts`、根配置、测试与文档的剩余内容 | 待查 |
+| P15 | `scripts`、根配置、测试与文档的剩余内容 | 待查；所有权门对测试执行的匹配只认脚本中的显式文件，未识别 Bun 的目录执行；模型合同验收已归入既有显式验收入口，检查器仍待按实际执行语义排查 |
 
 ## 当前游标
 
@@ -82,5 +82,9 @@ D05 消息语义第二批已通过格式、完整源码门（188 秒）、四个
 D06 首批已通过格式、完整源码门（181 秒）、四个顺序类型分区和 272 个回归文件（206 秒）；隔离 Electron/CDP 冒烟与数据代际 2 检查通过。恢复状态的 7 种缺失或错型载荷、脱敏后的 URL 结构与计数、当前 Hook 状态摘要均有行为回归。检查器按真实 Zod 导入绑定区分校验声明，6 项回归同时保留普通业务对象的检查。
 
 D06 第二批完成后一并通过格式、完整源码门（178 秒）、四个顺序类型分区和 272 个回归文件（215 秒）；隔离 Electron/CDP 冒烟与数据代际 2 检查通过。回归覆盖明确成员选择与列表一致、无选择拒绝、保存与删除并发、索引未命中不重扫、注册表读取等待已准入写入、启动不猜其他成员，以及非对象 JSON 不冒充已存在会话。运行观察删除未装配分支和恒为零的后台任务字段。
+
+D06 第三批集中完成配置合同、主进程、渲染侧和测试调用方后验证：源码静态门、格式、四个顺序类型分区（9 秒）与完整 lint 通过。272 文件回归（220 秒）仅新增断言比较了无关的可选 undefined 键而失败；修正为核对凭据、地址、启用状态与模型偏好后，该文件 12 项复核通过，其余 271 文件通过，无未完成项。隔离 Electron/CDP 冒烟与数据代际 2 检查通过。验证中顺带修复更新测试依赖完整 SDK 类造成的类型阻塞，单独提交。lint 超时分组在同一 2GB/45 秒限制下跟踪通过，完整复核保留原预算。
+
+Platform `10e7452c` 修正公开选择合同和直接入口对空字符串占位的依赖；格式、lint、全仓类型、252 项 Model 回归、所有权与 Model 架构门通过，另有 14 项运行和 8 项项目回归通过。快速入口触及总构建预算后，以增量构建继续未完成项，未提高限制。Desktop 以安全归档本地消费该修复，尚未更新发布快照或发布新版本。
 
 后续按一批相关变更完成后统一验证，不随每个小改动重复运行测试。Hooks 的组级操作已明确以当前选中的成员为目标，列表与操作必须共用选择规则；成员 ID 精确寻址。

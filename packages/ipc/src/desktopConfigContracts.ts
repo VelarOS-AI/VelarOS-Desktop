@@ -11,8 +11,6 @@ import type { AppLocale } from './protocol'
 
 export interface ChatConfig {
   provider: ChatProviderId
-  apiKey: string
-  baseURL: string
   model: string
 }
 

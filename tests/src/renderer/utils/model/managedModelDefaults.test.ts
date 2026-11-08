@@ -150,8 +150,6 @@ describe('Velar managed model defaults', () => {
   test('never falls back to shared Velar auto or embedding options without authorization', () => {
     const config: ChatConfig = {
       provider: 'velaros',
-      apiKey: '',
-      baseURL: '',
       model: 'velaros/auto',
     }
     const providers = buildAvailableProviderModelOptions({
@@ -187,8 +185,6 @@ describe('Velar managed model defaults', () => {
 
     const config: ChatConfig = {
       provider: 'openrouter',
-      apiKey: '',
-      baseURL: '',
       model: '',
     }
     const authorized = buildAvailableProviderModelOptions({
@@ -230,12 +226,10 @@ describe('Velar managed model defaults', () => {
     })
     const config: ChatConfig = {
       provider: 'openai-compatible-gateway',
-      apiKey: 'test-key',
-      baseURL: 'https://gateway.example/v1',
       model: 'auto',
     }
     rememberProviderValidation(
-      getProviderValidationSignature(config.provider, config.apiKey, config.baseURL),
+      getProviderValidationSignature(config.provider, 'test-key', 'https://gateway.example/v1'),
       'valid',
       null
     )
@@ -243,8 +237,8 @@ describe('Velar managed model defaults', () => {
       {
         provider: 'openai-compatible-gateway' as const,
         enabled: true,
-        apiKey: config.apiKey,
-        baseURL: config.baseURL,
+        apiKey: 'test-key',
+        baseURL: 'https://gateway.example/v1',
         defaultModel: config.model,
       },
     ]
@@ -276,8 +270,6 @@ describe('Velar managed model defaults', () => {
     const providers = buildAvailableProviderModelOptions({
       config: {
         provider: 'velar-dev',
-        apiKey: '',
-        baseURL: '',
         model: DevManagedModel.defaultModel!,
       },
       providerRuntimeConfigs: [],

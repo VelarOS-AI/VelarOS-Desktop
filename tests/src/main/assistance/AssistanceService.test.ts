@@ -31,7 +31,7 @@ function fixture(overrides: Partial<AssistanceServiceOptions> = {}) {
     modelRequestOptions: { requestPolicy: { temperature: 0.2 } },
   }
   const config: any = {
-    chatConfig: { provider: 'openai', model: 'chat-model', apiKey: 'chat-key', baseURL: '' },
+    chatConfig: { provider: 'openai', model: 'chat-model' },
     systemConfig: {
       auxiliaryModels: Object.fromEntries(
         ['thinkingTranslation', 'chatSuggestions'].map((id) => [
@@ -40,7 +40,6 @@ function fixture(overrides: Partial<AssistanceServiceOptions> = {}) {
         ])
       ),
     },
-    modelProviders: { findRuntimeConfig: () => ({ apiKey: 'configured-key', baseURL: '' }) },
   }
   const service = new AssistanceService({
     config,
@@ -48,7 +47,6 @@ function fixture(overrides: Partial<AssistanceServiceOptions> = {}) {
       ...chat,
       provider: selection.provider ?? chat.provider,
       model: selection.model ?? chat.model,
-      apiKey: selection.model === 'configured-model' ? 'configured-key' : chat.apiKey,
     }),
     requests,
     assertAccess: () => {},
@@ -79,8 +77,6 @@ void test('uses the configured auxiliary model at the low reasoning level with t
     {
       provider: 'openai',
       model: 'configured-model',
-      apiKey: 'configured-key',
-      baseURL: '',
       reasoningLevel: 'low',
     },
   ])
@@ -104,8 +100,6 @@ void test('unconfigured translation uses the requested conversation model', asyn
     {
       provider: 'openai',
       model: 'session-model',
-      apiKey: 'chat-key',
-      baseURL: '',
       reasoningLevel: 'low',
     },
   ])

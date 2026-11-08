@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { CloudManagedModelConfig } from '@velaros/ipc'
+import type { ChatConfig, CloudManagedModelConfig } from '@velaros/ipc'
 
 import type { SelectOption } from '@velaros-ai/ui/primitives/forms/Select'
 import { isBlank, isPresent } from '@velaros-ai/velaros/core'
@@ -44,7 +44,7 @@ interface UseProviderModelSettingsReturn {
   provider: {
     selected: ChatProviderId
     options: Array<SelectOption<ChatProviderId>>
-    applyPreset: (provider: ChatProviderId) => ProviderPresetChatConfigPatch
+    applyPreset: (provider: ChatProviderId) => ChatConfig
   }
   apiKey: {
     value: string
@@ -62,13 +62,6 @@ interface UseProviderModelSettingsReturn {
     actionDisabled: boolean
     handleAction: () => void
   }
-}
-
-interface ProviderPresetChatConfigPatch {
-  provider: ChatProviderId
-  apiKey: string
-  baseURL: string
-  model: string
 }
 
 type ProviderInputDrafts = Partial<Record<ChatProviderId, string>>
@@ -282,7 +275,7 @@ export function useProviderModelSettings({
   ])
 
   const applyProviderPreset = useCallback(
-    (provider: ChatProviderId): ProviderPresetChatConfigPatch => {
+    (provider: ChatProviderId): ChatConfig => {
       const nextPreset = getDesktopModelProviderPreset(provider, providerRuntimeConfigs)
       const nextRuntimeConfig = resolveDesktopProviderRuntimeConfig(
         provider,
@@ -310,8 +303,6 @@ export function useProviderModelSettings({
 
       return {
         provider,
-        apiKey: nextApiKey,
-        baseURL: nextBaseURL,
         model: resolveRuntimeDefaultModel(provider, nextRuntimeConfig, providerRuntimeConfigs),
       }
     },

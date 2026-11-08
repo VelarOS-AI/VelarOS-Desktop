@@ -3,11 +3,8 @@ import { test } from 'node:test'
 
 import type { ChatConfig, SystemConfig } from '@velaros/ipc'
 
-import type {
-  ChatProviderId,
-  ModelAdapterRegistryApi,
-  ProviderScriptManifest,
-} from '@velaros-ai/velaros/model'
+import type { ChatProviderId, ProviderScriptManifest } from '@velaros-ai/velaros/model'
+import { createModelRuntimeComposition } from '@velaros-ai/velaros/model'
 
 import { createExecutionChatConfigResolver } from '../../../../src/main/domain/rules/ModelExecutionChatConfig'
 
@@ -31,12 +28,10 @@ const ProviderManifest: ProviderScriptManifest = {
   ],
 }
 
-const chatConfig = {
+const chatConfig: ChatConfig = {
   provider: 'openai',
   model: 'gpt-5',
-  apiKey: 'configured',
-  baseURL: 'https://api.openai.com/v1',
-} as ChatConfig
+}
 
 const systemConfig = {
   providerRuntimeConfigs: [
@@ -52,13 +47,7 @@ const systemConfig = {
 } satisfies Pick<SystemConfig, 'providerRuntimeConfigs'>
 
 function createResolver() {
-  const registry = {
-    supportsProvider: (provider: ChatProviderId) => provider === ProviderManifest.id,
-  } as Pick<ModelAdapterRegistryApi, 'supportsProvider'>
-  return createExecutionChatConfigResolver(
-    registry,
-    createTestModelProviderCollection([ProviderManifest])
-  )
+  return createExecutionChatConfigResolver(createTestModelProviderCollection([ProviderManifest]))
 }
 
 void test('rejects an unavailable exact model instead of falling back to the provider default', () => {
@@ -98,28 +87,76 @@ void test('rejects a declared provider-script model that is marked unavailable',
   )
 })
 
-void test('execution uses the same current service credentials as Settings and the model menu', () => {
+void test('execution resolves current system credentials and rejects disabled providers through Platform', async () => {
+  const requests: Array<{ url: string; authorization: Nullable<string> }> = []
+  const composition = createModelRuntimeComposition({
+    environment: {},
+    providerScripts: { configPaths: [] },
+    providerCatalog: {
+      fetch: async (input, init) => {
+        requests.push({
+          url: String(input),
+          authorization: new Headers(init?.headers).get('authorization'),
+        })
+        return Response.json({ data: [{ id: 'fixture-model', context_length: 64000 }] })
+      },
+    },
+  })
+  const select = createExecutionChatConfigResolver(composition.providerCollection)
+  const current: ChatConfig = { provider: 'openai-compatible-gateway', model: 'fixture-model' }
   const runtime = {
-    provider: 'openai' as const,
+    provider: current.provider,
     enabled: true,
     apiKey: 'latest-key',
     baseURL: 'https://latest.example/v1',
-    defaultModel: 'gpt-5',
+    defaultModel: current.model,
   }
-  for (const selection of [{}, { provider: 'openai' as const }]) {
-    const result = createResolver()(chatConfig, { providerRuntimeConfigs: [runtime] }, selection)
-    assert.equal(result.apiKey, runtime.apiKey)
-    assert.equal(result.baseURL, runtime.baseURL)
+  const context = {
+    providerRuntimeConfigs: [runtime],
+    openRouter: { useFreeModelsForDebug: false },
   }
-  assert.throws(
-    () =>
-      createResolver()(
-        chatConfig,
-        { providerRuntimeConfigs: [{ ...runtime, enabled: false }] },
-        {}
-      ),
-    /disabled/
+  for (const selection of [
+    {},
+    { provider: current.provider },
+    { provider: current.provider, model: current.model, requireExactModel: true },
+  ]) {
+    const result = select(current, context, selection)
+    assert.deepEqual(result, current)
+    const resolved = await composition.agentModelResolver.resolve(result, context)
+    assert.equal(resolved.providerId, current.provider)
+    assert.equal(resolved.model, current.model)
+  }
+  assert.deepEqual(requests, [
+    { url: 'https://latest.example/v1/models', authorization: 'Bearer latest-key' },
+  ])
+  for (const startingChat of [current, chatConfig]) {
+    const disabled = { ...context, providerRuntimeConfigs: [{ ...runtime, enabled: false }] }
+    const selected = select(startingChat, disabled, {
+      provider: current.provider,
+      model: current.model,
+    })
+    await assert.rejects(composition.agentModelResolver.resolve(selected, disabled), /不可用/)
+  }
+})
+
+void test('provider switching uses its saved model preference while explicit models remain exact', () => {
+  const resolve = createResolver()
+  assert.deepEqual(resolve(chatConfig, systemConfig, { provider: FixtureProvider }), {
+    provider: FixtureProvider,
+    model: 'lite',
+  })
+  assert.deepEqual(
+    resolve(chatConfig, systemConfig, { provider: FixtureProvider, model: ' requested ' }),
+    {
+      provider: FixtureProvider,
+      model: 'requested',
+    }
   )
+  for (const selection of [
+    { requireExactModel: true },
+    { provider: FixtureProvider, requireExactModel: true },
+  ])
+    assert.throws(() => resolve(chatConfig, systemConfig, selection), /同时指定/)
 })
 
 void test('historical selections cannot execute outside the current product provider boundary', () => {

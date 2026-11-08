@@ -53,48 +53,35 @@ const PersistedAuxiliaryModelConfigSchema = z.object({
 })
 
 /** 高级运行时控制。 */
-const PersistedAdvancedRuntimeConfigSchema = z
-  .object({
-    toolProtocol: z.enum(['auto', 'tools', 'text']).optional(),
-    productAnalyticsEnabled: z.boolean().optional(),
-    productAnalyticsNoticeRequired: z.boolean().optional(),
-    productAnalyticsNoticeResolved: z.boolean().optional(),
-    productAnalyticsConsentDecision: z.enum(['unresolved', 'allowed', 'declined']).optional(),
-    productAnalyticsConsentReceiptRecorded: z.boolean().optional(),
-    systemNotificationsEnabled: z.boolean().optional(),
-    systemNotificationsPermissionStatus: z.enum(['granted', 'denied', 'unknown']).optional(),
-    permissionConfirmationMode: z
-      .enum(['standard-open', 'never-ask'])
-      .catch('standard-open')
-      .optional(),
-  })
-  .partial()
+const PersistedAdvancedRuntimeConfigSchema = z.object({
+  toolProtocol: z.enum(['auto', 'tools', 'text']).optional(),
+  productAnalyticsEnabled: z.boolean().optional(),
+  productAnalyticsNoticeRequired: z.boolean().optional(),
+  productAnalyticsNoticeResolved: z.boolean().optional(),
+  productAnalyticsConsentDecision: z.enum(['unresolved', 'allowed', 'declined']).optional(),
+  productAnalyticsConsentReceiptRecorded: z.boolean().optional(),
+  systemNotificationsEnabled: z.boolean().optional(),
+  systemNotificationsPermissionStatus: z.enum(['granted', 'denied', 'unknown']).optional(),
+  permissionConfirmationMode: z
+    .enum(['standard-open', 'never-ask'])
+    .catch('standard-open')
+    .optional(),
+})
 
 /** 记忆树无界面第一版运行配置。 */
-const PersistedMemoryConfigSchema = z
-  .object({
-    enabled: z.boolean().optional(),
-  })
-  .partial()
+const PersistedMemoryConfigSchema = z.object({
+  enabled: z.boolean().optional(),
+})
 
-/**
- * 浏览器默认行为配置。
- *
- * 两个闭集从 `@velaros-ai/velaros/browser/contracts` 取——加一个搜索引擎只改浏览器包一处，
- * 持久层不再各写一份字面量（类型对齐了但校验没对齐，等于没对齐）。
- */
-const PersistedBrowserConfigSchema = z
-  .object({
-    searchEngine: z.enum(BrowserSearchEngineIds).optional(),
-    previewWindowEnabled: z.boolean().optional(),
-  })
-  .partial()
+/** 浏览器偏好；搜索引擎枚举与浏览器包共用当前合同。 */
+const PersistedBrowserConfigSchema = z.object({
+  searchEngine: z.enum(BrowserSearchEngineIds).optional(),
+  previewWindowEnabled: z.boolean().optional(),
+})
 
 /** 聊天配置持久化 schema。 */
 const PersistedChatConfigSchema = z.object({
   provider: z.string().trim().optional(),
-  apiKey: z.string().default(''),
-  baseURL: z.string().default(''),
   model: z.string().default(''),
 })
 

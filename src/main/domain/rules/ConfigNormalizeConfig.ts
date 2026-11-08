@@ -1,7 +1,6 @@
 import type { DesktopBrowserConfig, SystemConfig } from '@velaros/ipc'
 
-import { BrowserSearchEngineIds } from '@velaros-ai/velaros/browser/contracts'
-import { isBlank, isBoolean, isPresent, toNullable } from '@velaros-ai/velaros/core'
+import { isBlank, isPresent, toNullable } from '@velaros-ai/velaros/core'
 import { type AgentProviderRuntimeConfig, type ChatProviderId } from '@velaros-ai/velaros/model'
 
 import { DefaultBrowserConfig, DefaultSystemConfig } from '@shared/constants/config'
@@ -61,17 +60,10 @@ export function normalizeOpenRouterConfig(
   }
 }
 
-/**
- * 归一化浏览器配置。
- *
- * 合法值闭集取自浏览器包导出的常量，**不在这里手写字面量**：漏改时的表现是
- * "设置页选中的值下次读盘被静默打回默认值"，没有任何日志。认不出的值回落默认值。
- */
+/** 边界 schema 已校验枚举，这里只补缺省偏好。 */
 export function normalizeBrowserConfig(input: PersistedBrowserConfigInput): DesktopBrowserConfig {
-  const searchEngine = input?.searchEngine
   return {
-    searchEngine:
-      BrowserSearchEngineIds.find((id) => id === searchEngine) ?? DefaultBrowserConfig.searchEngine,
+    searchEngine: input?.searchEngine ?? DefaultBrowserConfig.searchEngine,
     previewWindowEnabled: input?.previewWindowEnabled ?? DefaultBrowserConfig.previewWindowEnabled,
   }
 }
@@ -79,72 +71,35 @@ export function normalizeBrowserConfig(input: PersistedBrowserConfigInput): Desk
 /** 归一化记忆配置。 */
 export function normalizeMemoryConfig(input: PersistedMemoryConfigInput): SystemConfig['memory'] {
   const defaults = DefaultSystemConfig.memory
-  return { enabled: isBoolean(input?.enabled) ? input.enabled : defaults.enabled }
+  return { enabled: input?.enabled ?? defaults.enabled }
 }
 
 /** 归一化高级运行时控制。 */
 export function normalizeAdvancedRuntimeConfig(
   input: PersistedAdvancedRuntimeConfigInput
 ): SystemConfig['advancedRuntime'] {
-  const systemNotificationsPermissionStatus = resolveSystemNotificationPermissionStatus(
-    input?.systemNotificationsPermissionStatus
-  )
-  const requestedSystemNotificationsEnabled = isBoolean(input?.systemNotificationsEnabled)
-    ? input.systemNotificationsEnabled
-    : DefaultSystemConfig.advancedRuntime.systemNotificationsEnabled
+  const defaults = DefaultSystemConfig.advancedRuntime
+  const systemNotificationsPermissionStatus =
+    input?.systemNotificationsPermissionStatus ?? defaults.systemNotificationsPermissionStatus
+  const requestedSystemNotificationsEnabled =
+    input?.systemNotificationsEnabled ?? defaults.systemNotificationsEnabled
 
   return {
-    productAnalyticsEnabled: isBoolean(input?.productAnalyticsEnabled)
-      ? input.productAnalyticsEnabled
-      : DefaultSystemConfig.advancedRuntime.productAnalyticsEnabled,
-    productAnalyticsNoticeRequired: isBoolean(input?.productAnalyticsNoticeRequired)
-      ? input.productAnalyticsNoticeRequired
-      : DefaultSystemConfig.advancedRuntime.productAnalyticsNoticeRequired,
-    productAnalyticsNoticeResolved: isBoolean(input?.productAnalyticsNoticeResolved)
-      ? input.productAnalyticsNoticeResolved
-      : DefaultSystemConfig.advancedRuntime.productAnalyticsNoticeResolved,
+    productAnalyticsEnabled: input?.productAnalyticsEnabled ?? defaults.productAnalyticsEnabled,
+    productAnalyticsNoticeRequired:
+      input?.productAnalyticsNoticeRequired ?? defaults.productAnalyticsNoticeRequired,
+    productAnalyticsNoticeResolved:
+      input?.productAnalyticsNoticeResolved ?? defaults.productAnalyticsNoticeResolved,
     productAnalyticsConsentDecision:
-      input?.productAnalyticsConsentDecision === 'allowed' ||
-      input?.productAnalyticsConsentDecision === 'declined'
-        ? input.productAnalyticsConsentDecision
-        : DefaultSystemConfig.advancedRuntime.productAnalyticsConsentDecision,
-    productAnalyticsConsentReceiptRecorded: isBoolean(input?.productAnalyticsConsentReceiptRecorded)
-      ? input.productAnalyticsConsentReceiptRecorded
-      : DefaultSystemConfig.advancedRuntime.productAnalyticsConsentReceiptRecorded,
+      input?.productAnalyticsConsentDecision ?? defaults.productAnalyticsConsentDecision,
+    productAnalyticsConsentReceiptRecorded:
+      input?.productAnalyticsConsentReceiptRecorded ??
+      defaults.productAnalyticsConsentReceiptRecorded,
     systemNotificationsEnabled:
       requestedSystemNotificationsEnabled && systemNotificationsPermissionStatus === 'granted',
     systemNotificationsPermissionStatus,
-    permissionConfirmationMode: resolvePermissionConfirmationMode(input),
-    toolProtocol:
-      input?.toolProtocol === 'tools' || input?.toolProtocol === 'text'
-        ? input.toolProtocol
-        : DefaultSystemConfig.advancedRuntime.toolProtocol,
-  }
-}
-
-function resolvePermissionConfirmationMode(
-  input: PersistedAdvancedRuntimeConfigInput
-): SystemConfig['advancedRuntime']['permissionConfirmationMode'] {
-  switch (input?.permissionConfirmationMode) {
-    case 'standard-open':
-    case 'never-ask':
-      return input.permissionConfirmationMode
-    default:
-      break
-  }
-
-  return DefaultSystemConfig.advancedRuntime.permissionConfirmationMode
-}
-
-function resolveSystemNotificationPermissionStatus(
-  value: unknown
-): SystemConfig['advancedRuntime']['systemNotificationsPermissionStatus'] {
-  switch (value) {
-    case 'granted':
-    case 'denied':
-    case 'unknown':
-      return value
-    default:
-      return DefaultSystemConfig.advancedRuntime.systemNotificationsPermissionStatus
+    permissionConfirmationMode:
+      input?.permissionConfirmationMode ?? defaults.permissionConfirmationMode,
+    toolProtocol: input?.toolProtocol ?? defaults.toolProtocol,
   }
 }

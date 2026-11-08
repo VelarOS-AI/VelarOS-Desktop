@@ -3,11 +3,13 @@ import { test } from 'node:test'
 
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
+import type { ChatConfig } from '@velaros/ipc'
 
 import { Result } from '@velaros-ai/velaros/core/result'
 
 import { DefaultChatConfig } from '@shared/constants/config'
 import type { UseChatConfigReturn } from '@/hooks/chat/config/chatConfig.shared'
+import { normalizeChatConfig, serializeChatConfig } from '@/hooks/chat/config/chatConfig.shared'
 import { useChatConfigState } from '@/hooks/chat/config/useChatConfigState'
 import { rendererIpc } from '@/ipc'
 
@@ -42,4 +44,45 @@ void test('refresh waits for the system provider directory before reading or nor
   await captured.refresh()
   assert.equal(load.mock.callCount(), 1)
   assert.equal(save.mock.callCount(), 0)
+})
+
+void test('chat selection persistence sends no service credentials and is unchanged by credential rotation', async (t) => {
+  const writes: unknown[] = []
+  t.mock.method(rendererIpc.settings, 'setChatConfig', async (config: ChatConfig) => {
+    writes.push(config)
+    return Result.ok(undefined)
+  })
+  t.after(() => t.mock.restoreAll())
+  const runtime = {
+    provider: 'openai' as const,
+    enabled: true,
+    apiKey: 'old-key',
+    baseURL: 'https://old.example/v1',
+    defaultModel: 'gpt-5',
+  }
+  const selection = { provider: runtime.provider, model: runtime.defaultModel }
+  assert.deepEqual(normalizeChatConfig(selection, [runtime]), selection)
+  assert.equal(
+    serializeChatConfig(
+      normalizeChatConfig(selection, [
+        { ...runtime, apiKey: 'new-key', baseURL: 'https://new.example/v1' },
+      ])
+    ),
+    serializeChatConfig(selection)
+  )
+  let captured: UseChatConfigReturn | undefined
+  function Capture() {
+    captured = useChatConfigState({
+      providerRuntimeConfigsReady: true,
+      providerRuntimeConfigs: [runtime],
+      openRouter: { useFreeModelsForDebug: false },
+      setOpenRouterConfig: async () => Result.ok(undefined),
+      t: (key) => key,
+    })
+    return null
+  }
+  renderToString(createElement(Capture))
+  assert.ok(captured)
+  await captured.replaceConfig(selection, { persist: 'immediate' })
+  assert.deepEqual(writes, [selection])
 })

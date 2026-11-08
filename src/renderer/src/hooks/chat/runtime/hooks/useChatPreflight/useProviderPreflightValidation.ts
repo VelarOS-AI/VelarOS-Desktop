@@ -49,13 +49,8 @@ export function useProviderPreflightValidation(): {
     const isCurrentChatProvider = effectiveProvider === config.provider
     const runtimeConfig = providerRuntimeConfigs.find((item) => item.provider === effectiveProvider)
     const providerPreset = getDesktopModelProviderPreset(effectiveProvider, providerRuntimeConfigs)
-    const effectiveApiKey =
-      (isCurrentChatProvider ? config.apiKey : '') ||
-      runtimeConfig?.apiKey ||
-      providerPreset.defaultApiKey ||
-      ''
-    const effectiveBaseURL =
-      (isCurrentChatProvider ? config.baseURL : '') || runtimeConfig?.baseURL || ''
+    const effectiveApiKey = runtimeConfig?.apiKey || providerPreset.defaultApiKey || ''
+    const effectiveBaseURL = runtimeConfig?.baseURL || ''
     const effectiveModel = resolveDesktopProviderModel(
       effectiveProvider,
       currentSession.selectedModel ||
@@ -155,8 +150,6 @@ export function useProviderPreflightValidation(): {
 
     return { focus: 'provider' }
   }, [
-    config.apiKey,
-    config.baseURL,
     config.model,
     config.provider,
     currentSession.selectedModel,

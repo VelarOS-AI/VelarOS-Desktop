@@ -93,8 +93,6 @@ class ConfigService implements ConfigServiceApi {
           runtime.provider === config.provider
             ? {
                 ...runtime,
-                apiKey: config.apiKey,
-                baseURL: config.baseURL,
                 defaultModel: config.model,
               }
             : runtime

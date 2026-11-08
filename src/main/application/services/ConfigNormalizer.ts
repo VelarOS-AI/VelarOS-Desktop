@@ -1,7 +1,7 @@
 import type { SystemConfig } from '@velaros/ipc'
 import type { ChatConfig } from '@velaros/ipc'
 
-import { isBlank, isBoolean, isString, toNullable } from '@velaros-ai/velaros/core'
+import { isBlank, isString, toNullable } from '@velaros-ai/velaros/core'
 import {
   type AgentProviderRuntimeConfig,
   type ChatProviderId,
@@ -60,34 +60,19 @@ class ConfigNormalizer implements ConfigNormalizerApi {
   /** 归一化完整配置。 */
   public normalizeStore(input: PersistedConfigStoreInput): ConfigStoreShape {
     const persistedDynamicProviderIds = collectPersistedDynamicProviderIds(input.system)
-    const normalizedChat = this.normalizeChatConfig(input.chat)
-    const system = this.normalizeSystemConfig(
-      input.system,
-      normalizedChat,
-      persistedDynamicProviderIds
-    )
-    const runtime = system.providerRuntimeConfigs.find(
-      (entry) => entry.provider === normalizedChat.provider
-    )
-    const chat = runtime
-      ? { ...normalizedChat, apiKey: runtime.apiKey, baseURL: runtime.baseURL }
-      : normalizedChat
+    const chat = this.normalizeChatConfig(input.chat)
+    const system = this.normalizeSystemConfig(input.system, persistedDynamicProviderIds)
     const browser = normalizeBrowserConfig(input.browser)
 
     return { chat, system, browser }
   }
 
-  /** 构造默认聊天配置，并解析 provider 默认模型/baseURL/API Key。 */
+  /** 聊天只保存供应商与模型选择，凭据归系统供应商配置所有。 */
   private get defaultChatConfig(): ChatConfig {
     const provider = DefaultChatConfig.provider
-    const providerDefaults = this.getProviderRuntimeDefaults(provider)
-
     return {
-      ...DefaultChatConfig,
       provider,
-      apiKey: this.resolveApiKey(provider, DefaultChatConfig.apiKey),
-      baseURL: providerDefaults.baseURL,
-      model: providerDefaults.defaultModel,
+      model: this.providerCollection.getDefaultRuntimeConfig(provider).defaultModel,
     }
   }
 
@@ -115,27 +100,16 @@ class ConfigNormalizer implements ConfigNormalizerApi {
     )
       return {
         provider: rawProvider as ChatProviderId,
-        apiKey: input?.apiKey ?? DefaultChatConfig.apiKey,
-        baseURL: input?.baseURL ?? '',
         model: input?.model ?? '',
       }
 
     const inputProvider = this.normalizeProviderId(input?.provider)
     const provider = inputProvider ?? DefaultChatConfig.provider
-    const providerDefaults = this.getProviderRuntimeDefaults(provider)
+    const providerDefaults = this.providerCollection.getDefaultRuntimeConfig(provider)
     const shouldUsePersistedFields = inputProvider === provider
 
     return {
       provider,
-      apiKey: this.resolveApiKey(
-        provider,
-        shouldUsePersistedFields
-          ? (input?.apiKey ?? DefaultChatConfig.apiKey)
-          : DefaultChatConfig.apiKey
-      ),
-      baseURL: shouldUsePersistedFields
-        ? this.normalizeRuntimeBaseURL(provider, input?.baseURL || providerDefaults.baseURL)
-        : providerDefaults.baseURL,
       model: this.providerCollection.resolveModel(
         provider,
         shouldUsePersistedFields
@@ -148,13 +122,11 @@ class ConfigNormalizer implements ConfigNormalizerApi {
   /** 归一化系统配置。 */
   private normalizeSystemConfig(
     input: PersistedSystemConfigInput,
-    chatConfig: ChatConfig,
     persistedDynamicProviderIds: ReadonlySet<string>
   ): SystemConfig {
     return {
       providerRuntimeConfigs: this.normalizeProviderRuntimeConfigs(
         input?.providerRuntimeConfigs ?? [],
-        chatConfig,
         persistedDynamicProviderIds
       ),
       openRouter: normalizeOpenRouterConfig(input?.openRouter),
@@ -181,21 +153,16 @@ class ConfigNormalizer implements ConfigNormalizerApi {
    * 归一化所有模型供应商运行配置。
    *
    * 以默认供应商列表为基准，磁盘配置只覆盖已知供应商；
-   * 缺少供应商行的历史聊天配置会迁移为运行配置；显式运行配置保持其凭证和启用状态。
+   * 凭据和启用状态只读取系统供应商行，不从聊天选择补回。
    */
   private normalizeProviderRuntimeConfigs(
     providerRuntimeConfigs: PersistedProviderRuntimeConfigInput[],
-    chatConfig: Pick<ChatConfig, 'provider' | 'apiKey' | 'baseURL' | 'model'>,
     persistedDynamicProviderIds: ReadonlySet<string>
   ): AgentProviderRuntimeConfig[] {
     const fallbackConfigs = this.defaultProviderRuntimeConfigs
     const matchedByProvider = this.createProviderRuntimeConfigMap(providerRuntimeConfigs)
     const normalized = fallbackConfigs.map((fallback) =>
-      this.normalizeProviderRuntimeConfig(
-        fallback,
-        matchedByProvider.get(fallback.provider),
-        chatConfig
-      )
+      this.normalizeProviderRuntimeConfig(fallback, matchedByProvider.get(fallback.provider))
     )
 
     // provider-script 动态 provider 尚未注册时不在 fallback 清单里：磁盘行（含 providerScript
@@ -234,14 +201,16 @@ class ConfigNormalizer implements ConfigNormalizerApi {
   /** 归一化单个 provider runtime 配置。 */
   private normalizeProviderRuntimeConfig(
     fallback: AgentProviderRuntimeConfig,
-    input: LooseOptional<PersistedProviderRuntimeConfigInput>,
-    chatConfig: Pick<ChatConfig, 'provider' | 'apiKey' | 'baseURL' | 'model'>
+    input: LooseOptional<PersistedProviderRuntimeConfigInput>
   ): AgentProviderRuntimeConfig {
-    const baseConfig = this.applyApiKeyFallback({
+    return this.applyApiKeyFallback({
       ...fallback,
-      enabled: isBoolean(input?.enabled) ? input.enabled : fallback.enabled,
+      enabled: input?.enabled ?? fallback.enabled,
       apiKey: input?.apiKey ?? fallback.apiKey,
-      baseURL: this.normalizeRuntimeBaseURL(fallback.provider, input?.baseURL || fallback.baseURL),
+      baseURL: this.providerCollection.resolveBaseURL({
+        provider: fallback.provider,
+        baseURL: input?.baseURL || fallback.baseURL,
+      }),
       defaultModel: this.providerCollection.resolveModel(
         fallback.provider,
         input?.defaultModel || fallback.defaultModel
@@ -249,22 +218,6 @@ class ConfigNormalizer implements ConfigNormalizerApi {
       providerScript: fallback.providerScript,
       openaiExplicitCacheBreakpoints:
         input?.openaiExplicitCacheBreakpoints ?? fallback.openaiExplicitCacheBreakpoints,
-    })
-    if (input || baseConfig.provider !== chatConfig.provider) return baseConfig
-
-    return this.applyApiKeyFallback({
-      ...baseConfig,
-      enabled:
-        this.providerCollection.requireOperationalManifest(baseConfig.provider).adapterKind ===
-        'provider-script'
-          ? baseConfig.enabled
-          : true,
-      apiKey: baseConfig.apiKey || chatConfig.apiKey,
-      baseURL: chatConfig.baseURL || baseConfig.baseURL,
-      defaultModel: this.providerCollection.resolveModel(
-        baseConfig.provider,
-        chatConfig.model || baseConfig.defaultModel
-      ),
     })
   }
 
@@ -287,14 +240,6 @@ class ConfigNormalizer implements ConfigNormalizerApi {
       .some((preset) => preset.id === providerId && !isDesktopModelProviderPresetSupported(preset))
   }
 
-  /** 根据 provider 规则修正 baseURL。 */
-  private normalizeRuntimeBaseURL(provider: ChatProviderId, baseURL: string): string {
-    return this.providerCollection.resolveBaseURL({
-      provider,
-      baseURL,
-    })
-  }
-
   /** 归一化后台辅助任务模型配置。 */
   private normalizeAuxiliaryModelConfigs(
     input: PersistedAuxiliaryModelConfigsInput
@@ -303,7 +248,7 @@ class ConfigNormalizer implements ConfigNormalizerApi {
     const entries = Object.entries(defaults).map(([taskId, defaultConfig]) => {
       const rawInput = input?.[taskId]
       const rawProvider = rawInput?.provider?.trim()
-      const enabled = isBoolean(rawInput?.enabled) ? rawInput.enabled : defaultConfig.enabled
+      const enabled = rawInput?.enabled ?? defaultConfig.enabled
       if (rawProvider && this.isKnownUnsupportedProviderId(rawProvider))
         return [taskId, { ...defaultConfig, enabled }] as const
       const model = rawInput?.model?.trim() ?? defaultConfig.model
@@ -314,15 +259,8 @@ class ConfigNormalizer implements ConfigNormalizerApi {
     return Object.fromEntries(entries) as SystemConfig['auxiliaryModels']
   }
 
-  /** 获取 provider 默认运行配置。 */
-  private getProviderRuntimeDefaults(provider: ChatProviderId): AgentProviderRuntimeConfig {
-    return this.providerCollection.getDefaultRuntimeConfig(provider)
-  }
-
-  /** 给 provider config 应用 API Key 兜底。 */
-  private applyApiKeyFallback<T extends { provider: ChatProviderId; apiKey: string }>(
-    config: T
-  ): T {
+  /** 系统供应商凭据统一解析当前环境变量与目录默认值。 */
+  private applyApiKeyFallback(config: AgentProviderRuntimeConfig): AgentProviderRuntimeConfig {
     return {
       ...config,
       apiKey: this.resolveApiKey(config.provider, config.apiKey),

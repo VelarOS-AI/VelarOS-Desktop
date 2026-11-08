@@ -80,10 +80,7 @@ class MainComposition {
       (config) => this.desktopActions.setBrowserPreviewEnabled?.(config.previewWindowEnabled)
     )
 
-    const selectModel = createExecutionChatConfigResolver(
-      this.modelRuntime.modelAdapterRegistry,
-      this.modelRuntime.providerCollection
-    )
+    const selectModel = createExecutionChatConfigResolver(this.modelRuntime.providerCollection)
 
     const account = assembleAccount({
       configService,

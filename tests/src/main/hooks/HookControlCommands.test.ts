@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
+import type { SystemConfig } from '@velaros/ipc'
+
 import {
   HookControlCommands,
   type HookControlCommandsOptions,
@@ -70,18 +72,33 @@ void test('patch keys remain own data properties without invoking prototype sett
 void test('config reads and patch receipts redact credentials while storage retains them', async () => {
   const f = fixture()
   const secret = 'configured-value-secret'
+  const providerRuntimeConfigs = f.config.systemConfig.providerRuntimeConfigs.map((runtime) =>
+    runtime.provider === 'openai' ? { ...runtime, apiKey: secret } : runtime
+  )
   const response = await f.controller.configOp(
-    { kind: 'config_op', key: 'chat', op: 'patch', patch: { apiKey: secret } },
+    { kind: 'config_op', key: 'system', op: 'patch', patch: { providerRuntimeConfigs } },
     f.authorization
   )
-  assert.equal(f.config.chatConfig.apiKey, secret)
-  assert.equal((response.config as { apiKey: string }).apiKey, '[configured]')
+  const stored = f.config.systemConfig.providerRuntimeConfigs.find(
+    (row) => row.provider === 'openai'
+  )!
+  assert.equal(stored.apiKey, secret)
+  assert.equal(
+    (response.config as SystemConfig).providerRuntimeConfigs.find(
+      (row) => row.provider === 'openai'
+    )?.apiKey,
+    '[configured]'
+  )
   const before = f.broadcasts.length
   const read = await f.controller.configOp(
-    { kind: 'config_op', key: 'chat', op: 'get' },
+    { kind: 'config_op', key: 'system', op: 'get' },
     f.authorization
   )
-  assert.equal((read.config as { apiKey: string }).apiKey, '[configured]')
+  assert.equal(
+    (read.config as SystemConfig).providerRuntimeConfigs.find((row) => row.provider === 'openai')
+      ?.apiKey,
+    '[configured]'
+  )
   assert.equal(f.broadcasts.length, before)
   assert.deepEqual(redactControlPlaneConfig({ emptyToken: '', nilSecret: null }), {
     emptyToken: '',

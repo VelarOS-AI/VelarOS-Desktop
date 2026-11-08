@@ -10,8 +10,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useMemoizedFn } from 'ahooks'
 
-import { useChatConfig } from '@/hooks/chat/config/useChatConfig'
-import { useChat } from '@/hooks/chat/runtime/hooks/useChat'
 import type { UseChatPreflightReturn } from '@/hooks/chat/runtime/hooks/useChatPreflight/types'
 import { useProviderPreflightValidation } from '@/hooks/chat/runtime/hooks/useChatPreflight/useProviderPreflightValidation'
 import type { ChatRunStatus } from '@/hooks/chat/runtime/models/chatTypes'
@@ -19,8 +17,6 @@ import type { ChatRunStatus } from '@/hooks/chat/runtime/models/chatTypes'
 export type { UseChatPreflightReturn } from '@/hooks/chat/runtime/hooks/useChatPreflight/types'
 
 export function useChatPreflight(runtimeStatus: ChatRunStatus): UseChatPreflightReturn {
-  const { config } = useChatConfig()
-  const { currentSession } = useChat()
   const { validateProviderPreflight } = useProviderPreflightValidation()
 
   const [preflightNotice, setPreflightNotice] =
@@ -47,15 +43,7 @@ export function useChatPreflight(runtimeStatus: ChatRunStatus): UseChatPreflight
 
   useEffect(() => {
     clearPreflightNotice()
-  }, [
-    clearPreflightNotice,
-    config.apiKey,
-    config.baseURL,
-    config.model,
-    config.provider,
-    currentSession.selectedModel,
-    currentSession.selectedProvider,
-  ])
+  }, [clearPreflightNotice, validateProviderPreflight])
 
   return {
     preflightNotice,

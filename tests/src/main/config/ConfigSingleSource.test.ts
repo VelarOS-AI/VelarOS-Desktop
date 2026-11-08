@@ -13,11 +13,14 @@ import {
   type ConfigNormalizerApi,
   createConfigNormalizer,
 } from '../../../../src/main/application/services/ConfigNormalizer'
+import { PersistedConfigStoreSchema } from '../../../../src/main/domain/rules/ConfigSchema'
 import { DefaultChatConfig, DefaultSystemConfig } from '../../../../src/shared/constants/config'
 import { createTestModelProviderCollection } from '../model/modelProviderFixture'
 
 function normalize(input: Parameters<ConfigNormalizerApi['normalizeStore']>[0]) {
-  return createConfigNormalizer(createTestModelProviderCollection()).normalizeStore(input)
+  return createConfigNormalizer(createTestModelProviderCollection()).normalizeStore(
+    PersistedConfigStoreSchema.parse(input)
+  )
 }
 
 void describe('辅助模型覆盖', () => {
@@ -102,16 +105,12 @@ void describe('浏览器配置单源', () => {
     assert.deepEqual(normalized.browser, { searchEngine: 'bing', previewWindowEnabled: true })
   })
 
-  void test('认不出的值回落默认，不拒绝整份配置', () => {
-    const normalized = normalize({
-      // 持久层 schema 会先把非法枚举吃掉，这里模拟绕过 schema 的直接输入。
-      browser: { searchEngine: 'duckduckgo' } as never,
-    })
-
-    assert.deepEqual(normalized.browser, {
-      searchEngine: DefaultBrowserSearchEngine,
-      previewWindowEnabled: true,
-    })
+  void test('非法枚举在持久化边界拒绝，不交给归一化器重复校验', () => {
+    assert.throws(() =>
+      normalize({
+        browser: { searchEngine: 'duckduckgo' } as never,
+      })
+    )
   })
 })
 

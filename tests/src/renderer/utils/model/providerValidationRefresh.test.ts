@@ -60,8 +60,6 @@ describe('provider validation workspace refresh', () => {
     installRendererWindow()
     const config: ChatConfig = {
       provider: 'openrouter',
-      apiKey: '',
-      baseURL: 'https://openrouter.ai/api/v1',
       model: 'openrouter/free',
     }
     const anthropicRuntime: AgentProviderRuntimeConfig = {

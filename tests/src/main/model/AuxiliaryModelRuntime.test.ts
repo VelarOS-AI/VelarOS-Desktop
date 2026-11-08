@@ -26,13 +26,8 @@ function fixture(override: AuxiliaryModelConfig = { provider: '', model: '', ena
   const chatConfig: ChatConfig = {
     provider: 'openrouter',
     model: 'chat-default',
-    apiKey: '',
-    baseURL: '',
   }
-  const selectModel = createExecutionChatConfigResolver(
-    composition.modelAdapterRegistry,
-    composition.providerCollection
-  )
+  const selectModel = createExecutionChatConfigResolver(composition.providerCollection)
   return { systemConfig, chatConfig, selectModel }
 }
 
@@ -57,10 +52,15 @@ for (const taskId of ['thinkingTranslation', 'chatSuggestions'] as const) {
         taskId,
         selection: { provider: 'openai', model: 'session-model' },
         modelResolver: {
-          resolve: async (selection) => {
+          resolve: async (selection, context) => {
             assert.equal(selection.provider, 'openai')
             assert.equal(selection.model, 'session-model')
-            assert.equal(selection.apiKey, 'openai-key')
+            assert.equal(selection.apiKey, undefined)
+            assert.equal(
+              context.providerRuntimeConfigs.find((row) => row.provider === selection.provider)
+                ?.apiKey,
+              'openai-key'
+            )
             assert.equal(selection.reasoningLevel, 'low')
             throw captured
           },
@@ -103,9 +103,14 @@ void test('a conversation without a separate selection follows current global ch
       taskId: 'thinkingTranslation',
       selection: {},
       modelResolver: {
-        resolve: async (selection) => {
+        resolve: async (selection, context) => {
           assert.equal(selection.model, 'chat-default')
-          assert.equal(selection.apiKey, 'openrouter-key')
+          assert.equal(selection.apiKey, undefined)
+          assert.equal(
+            context.providerRuntimeConfigs.find((row) => row.provider === selection.provider)
+              ?.apiKey,
+            'openrouter-key'
+          )
           throw captured
         },
       },

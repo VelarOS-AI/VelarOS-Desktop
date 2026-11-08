@@ -48,7 +48,6 @@ function createInjectedProviderStore(): {
 } {
   const modelProviders = createTestModelProviderCollection([InjectedProviderManifest])
   const defaults = createConfigNormalizer(modelProviders).defaultStore
-  const injectedProvider = modelProviders.requireOperationalManifest(InjectedProviderId)
   return {
     modelProviders,
     store: new MemoryConfigStore({
@@ -56,8 +55,6 @@ function createInjectedProviderStore(): {
       chat: {
         ...defaults.chat,
         provider: InjectedProviderId,
-        apiKey: injectedProvider.defaultApiKey ?? '',
-        baseURL: injectedProvider.defaultBaseURL,
         model: modelProviders.requireCatalog(InjectedProviderId).defaultModel,
       },
       system: {

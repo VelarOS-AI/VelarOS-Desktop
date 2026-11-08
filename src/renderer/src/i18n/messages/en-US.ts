@@ -1114,7 +1114,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       stopping: 'Auxiliary tasks are stopping. Please try again shortly.',
     },
     model: {
-      providerDisabled: 'The selected model service is disabled. Choose an available service.',
       providerUnsupported: 'Choose an available service from the model menu.',
       auxiliaryUnavailable: 'This auxiliary feature is turned off. Enable it in AI model settings.',
     },

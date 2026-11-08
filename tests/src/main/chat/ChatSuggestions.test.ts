@@ -49,7 +49,7 @@ function createSuggestionOwner(
 ): AssistanceService {
   // 夹具仅实现本场景的配置和模型解析入口；模型请求经真实产品 owner 拼装。
   const config: any = {
-    chatConfig: { provider: 'openai', model: 'fixture-model', apiKey: '', baseURL: '' },
+    chatConfig: { provider: 'openai', model: 'fixture-model' },
     systemConfig: {
       auxiliaryModels: {
         chatSuggestions: {
@@ -59,7 +59,6 @@ function createSuggestionOwner(
         },
       },
     },
-    modelProviders: { findRuntimeConfig: () => ({ apiKey: '', baseURL: '' }) },
   }
   const modelResolver: any = {
     resolve: async () => ({
