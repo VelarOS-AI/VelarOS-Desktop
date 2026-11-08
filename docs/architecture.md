@@ -30,6 +30,8 @@ Platform 与 UI 默认消费 `resources/runtime-snapshot.json` 固定的发布�
 5. **渲染层落状态**：`useChatStreamingListen` → `ChatStreamEventApplicator` 写入聊天 store（zustand，唯一写路径），会话界面来自 `@velaros-ai/ui/conversation`；事件按帧由起搏器放出（见 [chat-stream-rendering.md](./chat-stream-rendering.md)）。
 
 产品消息合同与当前分类校验放在 `packages/ipc/src/protocol/types/message.ts`。用户消息在创建时明确标注输入、引导、交互回答或宿主通知；读盘不从引导状态猜分类，缺失或矛盾的分类拒绝载入。助手消息可仅由 role 标识。执行与引导由各自入口投递，产品账本的分类和署名不重复塞入无人读取的执行请求字段。
+
+会话选择以文件夹注册表的明确成员指针为准：启动仅预读当前可见选择，Hook 组级操作与列表共用该选择，成员 id 精确命中。注册表读入先等待已准入的写入；会话索引由保存和删除回调维护，未知 id 不触发全库重扫。运行观察直接读取必接入的 Hook 活动账，不返回虚构的后台任务数量。
 6. **交互与中止**：需要确认或回答时 Platform 挂起一条待处理请求，卡片经 `Execution_AnswerInteraction` 回答，自动化输入经 Hook 的 `input` 命令回答；聊天框在等待交互时仍可发送引导，主进程先接纳引导，再跳过当时待处理的卡片。`Chat_Abort` 取消本轮，`Execution_ProvideGuidance` 在运行中追加指引。
 7. **持久化**：渲染层在一轮结束与退出前保存会话（`Chat_SaveSessionState`），主进程 `ChatStateStore` / `ChatPayloadStore` / `ChatFolderRegistryStore` 落盘（格式见 [chat-session-persistence.md](./chat-session-persistence.md)）；Platform 会话自己的状态由 `ConversationSessionStore` 管。
 

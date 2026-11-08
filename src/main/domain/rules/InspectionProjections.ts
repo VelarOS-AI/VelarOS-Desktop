@@ -1,7 +1,6 @@
 import type { ExecutionPendingInteractionSnapshot } from '@velaros/ipc/protocol'
 import { z } from 'zod'
 
-import { isNull } from '@velaros-ai/velaros/core'
 import {
   isArray,
   isEmpty,
@@ -12,7 +11,6 @@ import {
   isString,
   mapDefined,
   optionalWhen,
-  toNullable,
   toOptional,
 } from '@velaros-ai/velaros/core'
 
@@ -25,22 +23,12 @@ import type { ChatHookSessionRecord } from '../types/InspectionTypes'
 /**
  * hook 检视域的会话磁盘记录边界解析与投影（纯函数半边，不依赖 Electron/存储）。
  *
- * 单源 zod schema 取代先前散落的 `isPlainObject` 摸黑访问：结构字段（folderId/updatedAt）
- * 逐字段宽容回退，投影 blob（messages/turnContexts/runtime 等）按原始形状透传，由
- * 各投影函数自行截断/压缩。JSON 解析失败（文件损坏）才算 parse failed。
+ * 只接受 JSON 对象；归属与展示字段按投影需要读取，块详情由各投影函数截断。
  */
-
-const NonBlankTrimmedString = z
-  .string()
-  .transform((value) => value.trim())
-  .refine((value) => !isEmpty(value))
 
 export const ChatHookSessionRecordSchema = z.object({
   /** 会话所属 folder（对话容器）id；缺失/空白视为孤儿成员（自身即 folder）。 */
-  folderId: NonBlankTrimmedString.nullish()
-    .catch(null)
-    .transform((value) => toNullable(value)),
-  updatedAt: z.number().catch(0),
+  folderId: z.string().trim().min(1).nullable().catch(null),
   /** 投影透传字段：保持原始值，由投影/调用方宽容处理。 */
   title: z.unknown().optional(),
   space: z.unknown().optional(),
@@ -51,14 +39,7 @@ export const ChatHookSessionRecordSchema = z.object({
   runtime: z.unknown().optional(),
 })
 
-/** 内存中的会话对象（保存快照/已解析 JSON）走同一 schema：单源边界解析。 */
-function coerceChatHookSessionRecord(value: unknown): ChatHookSessionRecord {
-  // 每个字段都带 catch/unknown 兜底，对任意普通对象输入解析恒成功；数组/标量按空记录处理
-  // （与旧行为一致：JSON 合法但形状怪异不算失败，只有 JSON.parse 抛错才算损坏）。
-  return ChatHookSessionRecordSchema.parse(isPlainObject(value) ? value : {})
-}
-
-/** 解析磁盘会话数据；JSON 损坏返回 null（调用方回 `session_data_parse_failed`）。 */
+/** JSON 损坏或顶层不是对象时返回 null，调用方报告 session_data_parse_failed。 */
 function parseChatHookSessionRecord(data: string): Nullable<ChatHookSessionRecord> {
   let raw: unknown
   try {
@@ -67,7 +48,8 @@ function parseChatHookSessionRecord(data: string): Nullable<ChatHookSessionRecor
     // arch-guard:silent-catch-ok hook 投影读损坏 JSON 按缺席处理，调用方对 null 有兜底
     return null
   }
-  return coerceChatHookSessionRecord(raw)
+  const parsed = ChatHookSessionRecordSchema.safeParse(raw)
+  return parsed.success ? parsed.data : null
 }
 
 function truncateHookText(value: string, max: number): string {
@@ -76,24 +58,17 @@ function truncateHookText(value: string, max: number): string {
 
 function compactHookTranscriptBlock(block: unknown): Nullable<Record<string, unknown>> {
   if (!isPlainObject(block)) return null
-  const type = (block as { type?: unknown }).type
+  const type = block.type
   if (type === 'text') {
-    const text = (block as { text?: unknown }).text
+    const text = block.text
     return isNonBlankString(text) ? { kind: 'text', text: truncateHookText(text, 4000) } : null
   }
   if (type === 'thinking') {
-    const text = (block as { text?: unknown }).text
+    const text = block.text
     return isNonBlankString(text) ? { kind: 'thinking', text: truncateHookText(text, 1200) } : null
   }
   if (type === 'tool-call') {
-    const call = block as {
-      toolName?: unknown
-      args?: unknown
-      result?: unknown
-      serializedResult?: unknown
-      error?: unknown
-      isRunning?: unknown
-    }
+    const call = block
     const resultText = isNonBlankString(call.serializedResult)
       ? call.serializedResult
       : isPresent(call.result)
@@ -124,10 +99,7 @@ function compactHookTranscriptBlock(block: unknown): Nullable<Record<string, unk
 }
 
 function deepTruncateHookValue(value: unknown, maxStringChars: number, depth = 0): unknown {
-  if (isNonBlankString(value) || isString(value))
-    return (value as string).length > maxStringChars
-      ? `${(value as string).slice(0, maxStringChars)}…(+${(value as string).length - maxStringChars} chars)`
-      : value
+  if (isString(value)) return truncateHookText(value, maxStringChars)
   if (depth >= 8) return '…(max depth)'
   if (isArray(value)) {
     const capped = value.slice(0, 200)
@@ -137,7 +109,7 @@ function deepTruncateHookValue(value: unknown, maxStringChars: number, depth = 0
   }
   if (isPlainObject(value))
     return Object.fromEntries(
-      Object.entries(value as Record<string, unknown>).map(([key, item]) => [
+      Object.entries(value).map(([key, item]) => [
         key,
         deepTruncateHookValue(item, maxStringChars, depth + 1),
       ])
@@ -202,19 +174,17 @@ function projectHookSessionContextState(
   session: ChatHookSessionRecord,
   options: { usageTelemetryLimit?: number } = {}
 ): Record<string, unknown> {
-  const runtime = isPlainObject(session.runtime) ? (session.runtime as Record<string, unknown>) : {}
+  const runtime: Record<string, unknown> = isPlainObject(session.runtime) ? session.runtime : {}
   const usageTelemetry = isArray(runtime.usageTelemetry) ? runtime.usageTelemetry : []
   return {
     lastContextUsageEstimate: runtime.lastContextUsageEstimate,
-    // 供应方真值 token（含 `cacheReadInputTokens` / `cacheWriteInputTokens`——**全栈唯一**能观测
-    // 缓存命中的地方）。默认只给近 12 条控体积；`full` 请求给到整个保留窗口，因为
-    // 一轮多工具的回合轻易超过 12 次模型请求，按 12 条采样会漏掉整轮的缓存账。
+    // 默认返回最近 12 条，full 的摘要预算是 200 条；完整请求账从 Platform trace 读取。
     usageTelemetry: usageTelemetry.slice(-Math.max(1, options.usageTelemetryLimit ?? 12)),
   }
 }
 
 function compactHookTranscriptMessage(message: unknown): Record<string, unknown> {
-  const record = isPlainObject(message) ? (message as Record<string, unknown>) : {}
+  const record: Record<string, unknown> = isPlainObject(message) ? message : {}
   const blocks = isArray(record.blocks) ? record.blocks : []
   return {
     role: record.role,
@@ -224,19 +194,18 @@ function compactHookTranscriptMessage(message: unknown): Record<string, unknown>
 }
 
 export {
-  coerceChatHookSessionRecord,
   compactHookTranscriptMessage,
   parseChatHookSessionRecord,
   projectHookPlatformDebug,
   projectHookSessionContextState,
 }
 
-/** 历史 Hook 只交付产品标题和种类的标量摘要。 */
+/** 历史 Hook 只交付当前产品标题和空间的标量摘要。 */
 export function historyEventPayload(value: unknown): Record<string, unknown> {
-  const session = isPlainObject(value) ? (value as Record<string, unknown>) : {}
+  const session: Record<string, unknown> = isPlainObject(value) ? value : {}
   return {
     title: isNonBlankString(session.title) ? session.title.trim() : null,
-    kind: isNonBlankString(session.kind) ? session.kind.trim() : null,
+    space: isNonBlankString(session.space) ? session.space.trim() : null,
   }
 }
 
@@ -251,14 +220,13 @@ export function resolveWaitSettleReason(input: {
   pendingUser: boolean
   timedOut: boolean
   observedRunning: boolean
-  /** 该会话在本进程里跑过没有；事件账未装配为 null。 */
-  everRan: Nullable<boolean>
+  /** 该会话在本进程里跑过没有。 */
+  everRan: boolean
 }): ChatHookWaitSettleReason {
   if (!input.found) return 'session-not-found'
   if (input.pendingUser) return 'pending-user'
   if (input.timedOut) return 'timeout'
   if (input.observedRunning) return 'completed'
-  if (isNull(input.everRan)) return 'unknown'
   return input.everRan ? 'already-idle' : 'never-ran'
 }
 

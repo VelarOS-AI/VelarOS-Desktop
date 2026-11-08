@@ -1283,7 +1283,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       cancelRequested: !!run?.controller.signal.aborted,
       cancellable: !!run,
       queuedInputs: run?.presentation?.queuedInputIds.length ?? 0,
-      backgroundJobs: 0,
     }
   }
 

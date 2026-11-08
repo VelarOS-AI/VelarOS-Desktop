@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
+import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
+
 import { ChatFolderRegistryStore } from '../../../../../src/main/application/state/ChatFolderRegistryStore'
 
 void test('a missing registry is empty; malformed or unreadable registries fail loading', async (t) => {
@@ -19,4 +21,64 @@ void test('a missing registry is empty; malformed or unreadable registries fail 
   await rm(path)
   await mkdir(path)
   await assert.rejects(store.load(), { code: 'EISDIR' })
+})
+
+function selectedSnapshot(): ChatFolderRegistrySnapshot {
+  return {
+    version: 1,
+    activeFolderId: 'folder',
+    updatedAt: 1,
+    folders: ['folder', 'other'].map((id) => ({
+      id,
+      title: id,
+      titleManuallyEdited: false,
+      isPinned: false,
+      sidebarOrder: null,
+      createdAt: 1,
+      updatedAt: 1,
+      memberSessionIds: [`${id}-one`, `${id}-two`],
+      activeMemberSessionId: `${id}-one`,
+    })),
+  }
+}
+
+void test('registry reads wait for previously admitted selection writes', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'folder-selection-read-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const store = new ChatFolderRegistryStore(() => join(directory, 'folders.json'))
+  const snapshot = selectedSnapshot()
+  await store.save(snapshot)
+  snapshot.folders[0]!.activeMemberSessionId = 'folder-two'
+  const saving = store.save(snapshot)
+  const selected = await store.loadActiveMemberSessionId()
+  await saving
+  assert.equal(selected, 'folder-two')
+})
+
+void test('startup does not guess a different member or group when selection is absent or archived', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'folder-selection-startup-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const store = new ChatFolderRegistryStore(() => join(directory, 'folders.json'))
+  for (const selection of [
+    'valid',
+    'none',
+    'missing-group',
+    'missing-member',
+    'archived-group',
+    'archived-member',
+  ]) {
+    const snapshot = selectedSnapshot()
+    if (selection === 'none') snapshot.activeFolderId = ''
+    if (selection === 'missing-group') snapshot.activeFolderId = 'missing'
+    if (selection === 'missing-member') snapshot.folders[0]!.activeMemberSessionId = 'other-one'
+    if (selection === 'archived-group') snapshot.folders[0]!.archivedAt = 1
+    if (selection === 'archived-member')
+      snapshot.folders[0]!.archivedMembers = [{ memberSessionId: 'folder-one', archivedAt: 1 }]
+    await store.save(snapshot)
+    assert.equal(
+      await store.loadActiveMemberSessionId(),
+      selection === 'valid' ? 'folder-one' : null,
+      selection
+    )
+  }
 })

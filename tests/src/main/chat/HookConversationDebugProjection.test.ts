@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import {
-  coerceChatHookSessionRecord,
+  ChatHookSessionRecordSchema,
   parseChatHookSessionRecord,
   projectHookPlatformDebug,
 } from '../../../../src/main/domain/rules/InspectionProjections'
@@ -29,7 +29,7 @@ void test('projects saved Platform requests, script cards and sub-agent threads 
     calls: [],
     error: status === 'failed' ? '第 1 行：找不到模块' : null,
   })
-  const session = coerceChatHookSessionRecord({
+  const session = ChatHookSessionRecordSchema.parse({
     turnContexts: [request(0)],
     workerThreads: [
       {
@@ -67,7 +67,7 @@ void test('projects saved Platform requests, script cards and sub-agent threads 
 })
 
 void test('request selection keeps recent identities and clamps invalid or oversized limits', () => {
-  const session = coerceChatHookSessionRecord({
+  const session = ChatHookSessionRecordSchema.parse({
     turnContexts: Array.from({ length: 30 }, (_, i) => request(i)),
   })
   for (const limit of [undefined, 0, -1, NaN, Infinity, 100]) {
@@ -80,7 +80,7 @@ void test('request selection keeps recent identities and clamps invalid or overs
 
 void test('compact output truncates presentation text while full keeps the saved summary', () => {
   const messages = 'x'.repeat(24000)
-  const session = coerceChatHookSessionRecord({ turnContexts: [request(0, messages)] })
+  const session = ChatHookSessionRecordSchema.parse({ turnContexts: [request(0, messages)] })
   const compact = projectHookPlatformDebug(session, { full: false })!
   assert.ok(JSON.stringify(compact.requests).length < 3000)
   assert.ok(JSON.stringify(compact.requests).includes('original-fingerprint'))
@@ -90,7 +90,7 @@ void test('compact output truncates presentation text while full keeps the saved
 })
 
 void test('history without Platform evidence remains available to the span reader', () => {
-  const session = coerceChatHookSessionRecord({
+  const session = ChatHookSessionRecordSchema.parse({
     turnContexts: [
       null,
       { requestSnapshot: { id: 'other:1', summary: {} } },
@@ -101,19 +101,14 @@ void test('history without Platform evidence remains available to the span reade
   assert.equal(projectHookPlatformDebug(session, { full: false }), null)
 })
 
-void test('partial historical sessions and valid non-record JSON remain readable; corrupt JSON is rejected', () => {
-  for (const data of [
-    '{}',
-    'null',
-    '[]',
-    '{"messages":null,"turnContexts":"bad","updatedAt":"bad"}',
-  ]) {
+void test('partial object metadata remains inspectable; non-object and corrupt JSON are rejected', () => {
+  for (const data of ['{}', '{"messages":null,"turnContexts":"bad","updatedAt":"bad"}']) {
     const session = parseChatHookSessionRecord(data)!
     assert.ok(session)
     assert.deepEqual(session.messages, [])
     assert.deepEqual(session.turnContexts, [])
-    assert.equal(session.updatedAt, 0)
     assert.equal(projectHookPlatformDebug(session, { full: false }), null)
   }
-  assert.equal(parseChatHookSessionRecord('{broken'), null)
+  for (const data of ['{broken', 'null', '[]', '42'])
+    assert.equal(parseChatHookSessionRecord(data), null)
 })

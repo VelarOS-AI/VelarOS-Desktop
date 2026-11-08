@@ -8,7 +8,6 @@ import {
   isPresent,
   isString,
   numberOrNull,
-  toNullable,
   trimmedStringOrEmpty,
 } from '@velaros-ai/velaros/core'
 import { asRecord } from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
@@ -39,12 +38,7 @@ export function normalizeFolderSnapshot(
   }
 }
 
-/**
- * 校验单个文件夹的成员与归档状态。
- *
- * 外部引擎下线前的执行绑定（文件夹级 `executionBinding`、成员级 `memberExecutionBindings`）读的时候
- * 忽略：这些文件夹照常读成普通文件夹，下次保存时字段自然消失。
- */
+/** 校验单个文件夹的成员与归档状态。 */
 export function normalizeEntry(value: unknown, now: number): Nullable<ChatFolderRegistryEntry> {
   const record = asRecord(value)
   if (!record) return null
@@ -73,9 +67,7 @@ export function normalizeEntry(value: unknown, now: number): Nullable<ChatFolder
       })
     : []
 
-  // `satisfies` 把返回键集钉死在类型定义上：归一化器是反腐层，**它必须对字段集穷举负责**。
-  // 上游 ChatFolderRegistryEntry 新增字段（哪怕是可选字段）而这里忘了跟进，是编译期红灯，
-  // 不会变成「每存一次盘悄悄抹一次」的静默数据丢失。
+  // 字段跟随当前合同；完整键集由 normalize-keys 门检查。
   return {
     id,
     title: isString(record.title) ? record.title : '',
@@ -89,36 +81,28 @@ export function normalizeEntry(value: unknown, now: number): Nullable<ChatFolder
     memberSessionIds,
     activeMemberSessionId: isString(record.activeMemberSessionId)
       ? record.activeMemberSessionId
-      : (memberSessionIds[0] ?? ''),
+      : '',
   } satisfies ChatFolderRegistryEntry
 }
 
-/** 选择活跃文件夹中的可见成员，否则按注册顺序查找可见成员。 */
+/** 成员选择只读取注册表明确记录的身份，不从更新时间或排列顺序猜测。 */
+export function readSelectedMemberSessionId(
+  folder: Pick<ChatFolderRegistryEntry, 'activeMemberSessionId' | 'memberSessionIds'>
+): Nullable<string> {
+  const selected = folder.activeMemberSessionId
+  return selected && folder.memberSessionIds.includes(selected) ? selected : null
+}
+
+/** 启动只预读当前选中的可见成员；没有有效选择时保留欢迎页。 */
 export function resolveActiveMemberSessionId(
   snapshot: ChatFolderRegistrySnapshot
 ): Nullable<string> {
-  if (!snapshot.activeFolderId) return null
-  const activeFolder = snapshot.folders.find(
-    (folder) => folder.id === snapshot.activeFolderId && !isPresent(folder.archivedAt)
+  const folder = snapshot.folders.find(
+    (entry) => entry.id === snapshot.activeFolderId && !isPresent(entry.archivedAt)
   )
-  const activeMemberSessionId = activeFolder ? resolveVisibleMemberSessionId(activeFolder) : null
-  if (activeMemberSessionId) return activeMemberSessionId
-  for (const folder of snapshot.folders) {
-    if (isPresent(folder.archivedAt)) continue
-    const memberSessionId = resolveVisibleMemberSessionId(folder)
-    if (memberSessionId) return memberSessionId
-  }
-  return null
-}
-
-/** 优先返回当前活跃成员，其次返回首个未归档成员。 */
-function resolveVisibleMemberSessionId(folder: ChatFolderRegistryEntry): Nullable<string> {
-  const archivedMemberIds = new Set(
-    (folder.archivedMembers ?? []).map((entry) => entry.memberSessionId)
-  )
-  if (folder.activeMemberSessionId && !archivedMemberIds.has(folder.activeMemberSessionId))
-    return folder.activeMemberSessionId
-  return toNullable(
-    folder.memberSessionIds.find((memberSessionId) => !archivedMemberIds.has(memberSessionId))
-  )
+  if (!folder) return null
+  const selected = readSelectedMemberSessionId(folder)
+  return selected && !folder.archivedMembers?.some((entry) => entry.memberSessionId === selected)
+    ? selected
+    : null
 }

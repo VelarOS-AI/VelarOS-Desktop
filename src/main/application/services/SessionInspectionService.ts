@@ -6,14 +6,16 @@ import type {
 import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 
 import { Log, toNullable } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 import { asRecord } from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
+import { readSelectedMemberSessionId } from '../../domain/rules/HistoryFolders'
 import { buildVelarHookSessionCatalog } from '../../domain/rules/InspectionCatalog'
-import { resolveFromIndex, toIndexedSpace } from '../../domain/rules/InspectionCatalog'
+import { toIndexedSpace } from '../../domain/rules/InspectionCatalog'
 import {
-  coerceChatHookSessionRecord,
+  ChatHookSessionRecordSchema,
   compactHookTranscriptMessage,
   historyEventPayload,
   parseChatHookSessionRecord,
@@ -108,10 +110,9 @@ export class SessionInspectionService implements SessionInspectionApi {
   /** 保存路径回调：用保存快照的 session 对象就地更新索引（索引未建则跳过，懒建时会读到）。 */
   private noteSessionSaved(sessionId: string, session: unknown): void {
     this.deletedSessions.delete(sessionId)
-    const record = coerceChatHookSessionRecord(session)
+    const record = ChatHookSessionRecordSchema.parse(session)
     const entry = {
       folderId: record.folderId,
-      updatedAt: record.updatedAt,
       space: toIndexedSpace(record.space),
     }
     this.sessionIndex?.set(sessionId, entry)
@@ -124,50 +125,37 @@ export class SessionInspectionService implements SessionInspectionApi {
     this.updates.delete(sessionId)
     this.sessionIndex?.delete(sessionId)
   }
-
-  /**
-   * 解析 hook 传入的会话 id 到「成员（工作区）会话 id」：
-   * 精确命中成员 → 该成员；否则按 folder（对话）id 取其最近更新的成员（≈活跃成员）；都不命中 found:false。
-   * 统一 send（renderer 解析）与读/控命令（main 解析）的 id 语义，并让事件流落到同一成员 id 下。
-   */
+  /** 精确成员直接命中；组 ID 使用注册表当前选择，不根据保存时间猜目标。 */
   public async resolveHookMemberSessionId(
     rawSessionId: string
   ): Promise<{ sessionId: string; found: boolean }> {
-    const sessionId = (rawSessionId ?? '').trim()
+    const sessionId = rawSessionId.trim()
     if (!sessionId) return { sessionId, found: false }
+    const index = await this.ensureSessionIndex()
+    if (index.has(sessionId)) return { sessionId, found: true }
 
-    const resolved = resolveFromIndex(await this.ensureSessionIndex(), sessionId)
-    if (resolved) return resolved
-
-    // 索引未命中：全量重建一次再判（防外部写盘/恢复绕过保存回调）；仍未命中即真不存在。
-    this.sessionIndex = null
-    return (
-      resolveFromIndex(await this.ensureSessionIndex(), sessionId) ?? {
-        sessionId,
-        found: false,
-      }
+    const registry = await this.deps.loadFolderRegistry()
+    const folder = registry?.folders.find((entry) => entry.id === sessionId)
+    if (!folder) return { sessionId, found: false }
+    const selected = readSelectedMemberSessionId(folder)
+    if (
+      !selected ||
+      this.deletedSessions.has(selected) ||
+      index.get(selected)?.folderId !== folder.id
     )
+      throw new AppError(
+        'NOT_FOUND',
+        'Hook group has no available selected member; specify a member session ID.'
+      )
+    return { sessionId: selected, found: true }
   }
 
-  /**
-   * 已存在会话自己的空间；会话不存在（= 这次 send 要新建）时返回 null。
-   *
-   * 空间门要判的是「这条消息最终会落在哪个空间」，而 send 的 `--space` 只对**新建**生效
-   * （已存在的会话按自己的空间跑，flag 被忽略）。不先问一句会话自己是什么，门就会去检查
-   * 一个根本不会生效的空间——对 gated 空间而言那是"该拦的没拦、不该拦的拦了"两头错。
-   */
+  /** 调用方已完成组寻址；这里只查确定成员的空间，新成员尚无空间。 */
   public async resolveHookSessionSpace(
-    rawSessionId: string
+    memberSessionId: string
   ): Promise<Nullable<WorkspaceSpaceKind>> {
-    const sessionId = (rawSessionId ?? '').trim()
-    if (!sessionId) return null
     const index = await this.ensureSessionIndex()
-    // 只查现成索引，**不**走 resolveHookMemberSessionId 的「未命中即整表重建」分支：调用点
-    // （hook 网关的空间门）传进来的已经是刚解析过的成员 id，未命中就是真·新会话——而那正是
-    // 每次 `send --session <新 id>` 的常态，为它再全量扫一遍盘等于把新建路径的磁盘开销翻倍。
-    // 查不到即 null，调用方回落到 `--space`（新建本来就该按 `--space` 判门）。
-    const resolved = resolveFromIndex(index, sessionId)
-    return resolved ? toNullable(index.get(resolved.sessionId)?.space) : null
+    return toNullable(index.get(memberSessionId.trim())?.space)
   }
 
   /** 列出 folder 及成员，供 hook 发现真实成员会话 id。 */
@@ -224,8 +212,7 @@ export class SessionInspectionService implements SessionInspectionApi {
       sessionId,
       space: session.space,
       platform,
-      // full=true 是"把这一轮的全部可观测性交出来"的既有语义，用量遥测同样按它放宽窗口
-      // （运行态最多保留 200 条，取满即等于全量）。
+      // full 扩大摘要窗口；完整模型回合由 Platform trace 按页读取。
       context: projectHookSessionContextState(session, {
         usageTelemetryLimit: payload.full ? 200 : 12,
       }),
@@ -278,10 +265,13 @@ export class SessionInspectionService implements SessionInspectionApi {
     for (const entry of entries) {
       if (this.deletedSessions.has(entry.sessionId)) continue
       const record = parseChatHookSessionRecord(entry.data)
+      if (!record) {
+        this.log.warn('Hook 会话索引忽略了无效的会话对象', { sessionId: entry.sessionId })
+        continue
+      }
       index.set(entry.sessionId, {
-        folderId: toNullable(record?.folderId),
-        updatedAt: record?.updatedAt ?? 0,
-        space: toIndexedSpace(record?.space),
+        folderId: record.folderId,
+        space: toIndexedSpace(record.space),
       })
     }
     for (const [id, entry] of this.updates) index.set(id, entry)

@@ -8,6 +8,8 @@ import { SnapshotWriteBatch } from './SnapshotWriteBatch'
 
 /** 同资源异步写串行；同步写使先前已准入的全量快照失效。 */
 interface SnapshotWriteQueueApi {
+  /** 等待本次读取前已准入的写入与暂存清理完成。 */
+  flush(key: string): Promise<void>
   /** 停止准入并等待在途准备和暂存清理完成；之后可安全删除目录。 */
   close(key: string): Promise<void>
   /** 全量快照在后续同步写入后失效，返回是否实际提交。 */
@@ -24,6 +26,10 @@ class SnapshotWriteQueue implements SnapshotWriteQueueApi {
   private readonly states = new Map<string, SnapshotWriteState>()
   /** 删除后的资源 ID 在本进程内不复用；迟到 IPC 与工具写入不能重新创建它。 */
   private readonly closed = new Set<string>()
+
+  public async flush(key: string): Promise<void> {
+    await this.queue.run(key, async () => undefined)
+  }
 
   /** 立即拒收并使在途快照失效；等待所有准备与暂存清理完成后，调用方才可删除目录。 */
   public async close(key: string): Promise<void> {

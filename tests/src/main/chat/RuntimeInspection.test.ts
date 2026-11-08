@@ -15,7 +15,6 @@ const idle: SessionExecutionStatus = {
   hasPendingConfirmation: false,
   hasPendingInput: false,
   queuedInputs: 0,
-  backgroundJobs: 0,
 }
 
 function fixture() {
@@ -79,16 +78,6 @@ void test('short execution between polls is observed through activity', async ()
   assert.equal(result.settleReason, 'completed')
   assert.equal(result.observedRunning, true)
   await f.service.close()
-})
-
-void test('unwired event activity reports unknown, not never-ran', async () => {
-  const f = fixture()
-  const service = new RuntimeInspectionService({
-    sessions: f.sessions,
-    execution: f.options.execution,
-  })
-  assert.equal((await service.wait({ sessionId: 's', startupGraceMs: 0 })).settleReason, 'unknown')
-  await service.close()
 })
 
 for (const flag of ['hasPendingConfirmation', 'hasPendingInput'] as const) {

@@ -78,6 +78,7 @@ export class ChatFolderRegistryStore implements ChatFolderRegistryStoreApi {
   }
 
   public async load(): Promise<Nullable<ChatFolderRegistrySnapshot>> {
+    await this.writes.flush(FolderRegistryWriteKey)
     try {
       return this.parseSnapshot(await readFile(this.resolveRegistryPath(), 'utf-8'))
     } catch (error) {

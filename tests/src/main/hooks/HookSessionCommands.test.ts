@@ -98,7 +98,6 @@ function fixture(t: TestContext) {
         cancelRequested: false,
         cancellable: false,
         queuedInputs: 0,
-        backgroundJobs: 0,
         pendingConfirmation: pending,
       }),
       wait: async () => {

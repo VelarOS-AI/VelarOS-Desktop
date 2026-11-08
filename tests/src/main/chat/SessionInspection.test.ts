@@ -6,6 +6,7 @@ import {
   type ChatSessionStateSaveSnapshot,
   ChatSessionStorageVersion,
 } from '@velaros/ipc'
+import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 
 import {
   type SessionInspectionOptions,
@@ -30,6 +31,24 @@ function entry(id: string, folderId: string, updatedAt: number): ChatSessionStat
 }
 
 function fixture() {
+  const registry: ChatFolderRegistrySnapshot = {
+    version: 1,
+    activeFolderId: 'folder',
+    updatedAt: 1,
+    folders: [
+      {
+        id: 'folder',
+        title: 'Group',
+        titleManuallyEdited: false,
+        isPinned: false,
+        sidebarOrder: null,
+        createdAt: 1,
+        updatedAt: 1,
+        memberSessionIds: ['old', 'new'],
+        activeMemberSessionId: 'new',
+      },
+    ],
+  }
   const options: SessionInspectionOptions = {
     analytics: { recordSessionSaved: () => {}, markSessionLoaded: () => {} },
     recordHistoryEvent: () => {},
@@ -38,12 +57,19 @@ function fixture() {
         (item) => item.sessionId === sessionId
       ) ?? null,
     loadAllSessions: async () => [entry('old', 'folder', 1), entry('new', 'folder', 2)],
-    loadFolderRegistry: async () => null,
+    loadFolderRegistry: async () => registry,
   }
-  return { options, service: new SessionInspectionService(options) }
+  return {
+    options,
+    registry,
+    service: new SessionInspectionService(options),
+    select: (id: string) => {
+      registry.folders[0]!.activeMemberSessionId = id
+    },
+  }
 }
 
-void test('session addressing prefers exact member, then most recently saved member', async () => {
+void test('session addressing prefers exact member and follows explicit group selection', async () => {
   const f = fixture()
   assert.deepEqual(await f.service.resolveHookMemberSessionId(' old '), {
     sessionId: 'old',
@@ -54,6 +80,8 @@ void test('session addressing prefers exact member, then most recently saved mem
     found: true,
   })
   f.service.saved('old', snapshot('folder', 3))
+  assert.equal((await f.service.resolveHookMemberSessionId('folder')).sessionId, 'new')
+  f.select('old')
   assert.deepEqual(await f.service.resolveHookMemberSessionId('folder'), {
     sessionId: 'old',
     found: true,
@@ -62,6 +90,7 @@ void test('session addressing prefers exact member, then most recently saved mem
 
 void test('concurrent index readers share a load and committed save wins over its old snapshot', async () => {
   const f = fixture()
+  f.select('old')
   const loading = Promise.withResolvers<ChatSessionStateDiskEntry[]>()
   const entered = Promise.withResolvers<void>()
   let reads = 0
@@ -83,6 +112,7 @@ void test('concurrent index readers share a load and committed save wins over it
 
 void test('save callback during storage lookup cannot be overwritten by that lookup', async () => {
   const f = fixture()
+  f.select('old')
   f.options.loadAllSessions = async () => {
     f.service.saved('old', snapshot('folder', 4))
     return [entry('old', 'folder', 1), entry('new', 'folder', 2)]
@@ -92,6 +122,7 @@ void test('save callback during storage lookup cannot be overwritten by that loo
 
 void test('deletion during load survives stale reloads and a later committed save restores it', async () => {
   const f = fixture()
+  f.select('old')
   const loading = Promise.withResolvers<ChatSessionStateDiskEntry[]>()
   const entered = Promise.withResolvers<void>()
   f.options.loadAllSessions = () => {
@@ -105,6 +136,7 @@ void test('deletion during load survives stale reloads and a later committed sav
   assert.equal((await resolved).sessionId, 'old')
   assert.equal((await f.service.resolveHookMemberSessionId('new')).found, false)
   f.service.saved('new', snapshot('folder', 5))
+  f.select('new')
   assert.equal((await f.service.resolveHookMemberSessionId('folder')).sessionId, 'new')
 })
 
@@ -175,27 +207,30 @@ void test('debug and transcript read only the requested session and see subseque
   assert.deepEqual(reads, ['new', 'new', 'new', 'missing'])
 })
 
-void test('malformed JSON is skipped in catalog and returned as a transcript parse error', async () => {
-  const f = fixture()
-  f.options.loadAllSessions = async () => [
-    { sessionId: 'bad', data: '{' },
-    entry('good', 'folder', 1),
-  ]
-  f.options.loadSession = async () => ({ sessionId: 'bad', data: '{' })
-  assert.deepEqual(
-    (await f.service.handleListHookSessions()).folders[0]?.members.map(
-      (member) => member.sessionId
-    ),
-    ['good']
-  )
-  assert.deepEqual(await f.service.handleLoadSessionTranscript({ sessionId: 'bad' }), {
-    found: false,
-    sessionId: 'bad',
-    error: 'session_data_parse_failed',
-  })
+void test('malformed JSON and non-object data cannot masquerade as existing sessions', async () => {
+  for (const data of ['{', 'null', '42', '[]']) {
+    const f = fixture()
+    f.options.loadAllSessions = async () => [{ sessionId: 'bad', data }, entry('good', 'folder', 1)]
+    f.options.loadSession = async () => ({ sessionId: 'bad', data })
+    assert.deepEqual(
+      (await f.service.handleListHookSessions()).folders[0]?.members
+        .filter((member) => member.space !== null)
+        .map((member) => member.sessionId),
+      ['good']
+    )
+    assert.deepEqual(await f.service.handleLoadSessionTranscript({ sessionId: 'bad' }), {
+      found: false,
+      sessionId: 'bad',
+      error: 'session_data_parse_failed',
+    })
+    assert.deepEqual(await f.service.resolveHookMemberSessionId('bad'), {
+      sessionId: 'bad',
+      found: false,
+    })
+  }
 })
 
-void test('catalog filters deleted registry members while preserving unsaved members and fresh selection', async () => {
+void test('catalog preserves unsaved members without inventing a replacement for a deleted selection', async () => {
   const f = fixture()
   f.options.loadFolderRegistry = async () => ({
     version: 1,
@@ -221,6 +256,64 @@ void test('catalog filters deleted registry members while preserving unsaved mem
     catalog.folders[0]?.members.map((member) => member.sessionId),
     ['unsaved', 'old']
   )
-  assert.equal(catalog.folders[0]?.activeMemberSessionId, 'unsaved')
+  assert.equal(catalog.folders[0]?.activeMemberSessionId, '')
   assert.equal(catalog.folders[0]?.members[0]?.messageCount, 0)
+})
+
+void test('catalog and routing keep the selected member even when another member is newer', async () => {
+  const f = fixture()
+  f.select('old')
+  f.registry.folders[0]!.updatedAt = 0
+  f.service.saved('new', snapshot('folder', 100))
+  assert.equal((await f.service.handleListHookSessions()).folders[0]?.activeMemberSessionId, 'old')
+  assert.equal((await f.service.resolveHookMemberSessionId('folder')).sessionId, 'old')
+  assert.equal((await f.service.resolveHookMemberSessionId('new')).sessionId, 'new')
+})
+
+void test('a group without a selected available member fails instead of choosing another member', async () => {
+  for (const selected of ['', 'missing', 'unsaved']) {
+    const f = fixture()
+    f.registry.folders[0]!.memberSessionIds.push('unsaved')
+    f.select(selected)
+    await assert.rejects(f.service.resolveHookMemberSessionId('folder'), { code: 'NOT_FOUND' })
+    assert.equal((await f.service.resolveHookMemberSessionId('old')).sessionId, 'old')
+  }
+})
+
+void test('unrecognized IDs do not rescan the archive and committed saves update the index', async () => {
+  const f = fixture()
+  let reads = 0
+  f.options.loadAllSessions = async () => {
+    reads++
+    return [entry('old', 'folder', 1), entry('new', 'folder', 2)]
+  }
+  for (const sessionId of ['missing-a', 'missing-b'])
+    assert.deepEqual(await f.service.resolveHookMemberSessionId(sessionId), {
+      sessionId,
+      found: false,
+    })
+  f.registry.folders[0]!.memberSessionIds.push('created')
+  f.select('created')
+  f.service.saved('created', snapshot('folder', 3))
+  assert.equal((await f.service.resolveHookMemberSessionId('folder')).sessionId, 'created')
+  assert.equal(reads, 1)
+})
+
+void test('deleting the selection during registry lookup cannot route to another member', async () => {
+  const f = fixture()
+  f.options.loadFolderRegistry = async () => {
+    f.service.deleting('new')
+    return f.registry
+  }
+  await assert.rejects(f.service.resolveHookMemberSessionId('folder'), { code: 'NOT_FOUND' })
+  assert.equal((await f.service.handleListHookSessions()).folders[0]?.activeMemberSessionId, '')
+})
+
+void test('a group cannot select a member owned by another group', async () => {
+  const f = fixture()
+  f.registry.folders[0]!.memberSessionIds.push('foreign')
+  f.select('foreign')
+  f.options.loadAllSessions = async () => [entry('foreign', 'other-folder', 1)]
+  await assert.rejects(f.service.resolveHookMemberSessionId('folder'), { code: 'NOT_FOUND' })
+  assert.equal((await f.service.resolveHookMemberSessionId('foreign')).sessionId, 'foreign')
 })

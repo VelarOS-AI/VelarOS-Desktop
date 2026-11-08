@@ -1,4 +1,3 @@
-import { isPresent, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
@@ -8,11 +7,11 @@ import {
   resolveWaitSettleReason,
 } from '../../domain/rules/InspectionProjections'
 import type { SessionExecutionResolver } from '../../domain/types/ConversationTypes'
+import type { VelarHookSessionActivity } from '../../domain/types/HooksTypes'
 import type {
   ChatHookRuntimeIdleStatus,
   ChatHookRuntimeStatus,
   RuntimeWaitRequest,
-  SessionExecutionActivity,
 } from '../../domain/types/InspectionTypes'
 
 import type { SessionInspectionApi } from './SessionInspectionService'
@@ -21,7 +20,7 @@ import type { SessionInspectionApi } from './SessionInspectionService'
 interface RuntimeInspectionOptions {
   sessions: Pick<SessionInspectionApi, 'resolveHookMemberSessionId'>
   execution: SessionExecutionResolver
-  activity?(sessionId: string): SessionExecutionActivity
+  activity(sessionId: string): VelarHookSessionActivity
 }
 
 /** 只读运行状态与等待；隐藏窗口继续，退出登录中断，应用关闭后封闭准入。 */
@@ -54,12 +53,12 @@ export class RuntimeInspectionService implements RuntimeInspectionApi {
         if (interaction?.kind === 'confirmation')
           pendingConfirmation = projectHookPendingConfirmation(interaction)
       }
-      const activity = this.options.activity?.(resolved.sessionId)
+      const activity = this.options.activity(resolved.sessionId)
       return {
         ...status,
         ...resolved,
-        executionEventCount: activity?.executionEventCount ?? 0,
-        lastExecutionEventAt: toNullable(activity?.lastExecutionEventAt),
+        executionEventCount: activity.executionEventCount,
+        lastExecutionEventAt: activity.lastExecutionEventAt,
         pendingConfirmation,
       }
     })
@@ -83,7 +82,7 @@ export class RuntimeInspectionService implements RuntimeInspectionApi {
         const resolved = await this.options.sessions.resolveHookMemberSessionId(request.sessionId)
         signal.throwIfAborted()
         authorization?.assertCurrent()
-        const initialEvents = this.options.activity?.(resolved.sessionId).executionEventCount
+        const initialEvents = this.options.activity(resolved.sessionId).executionEventCount
         const runtime = this.options.execution.resolve(resolved.sessionId)
         let observedRunning = false
         for (;;) {
@@ -92,11 +91,8 @@ export class RuntimeInspectionService implements RuntimeInspectionApi {
           signal.throwIfAborted()
           authorization?.assertCurrent()
           const busy = isRuntimeStatusBusy(status)
-          const activity = this.options.activity?.(resolved.sessionId)
-          const advanced =
-            isPresent(initialEvents) &&
-            isPresent(activity) &&
-            activity.executionEventCount > initialEvents
+          const activity = this.options.activity(resolved.sessionId)
+          const advanced = activity.executionEventCount > initialEvents
           observedRunning ||= busy || advanced
           const pendingUser = status.hasPendingConfirmation || status.hasPendingInput
           const elapsed = Date.now() - startedAt
@@ -113,9 +109,9 @@ export class RuntimeInspectionService implements RuntimeInspectionApi {
               pendingUser,
               timedOut,
               observedRunning,
-              everRan: activity ? activity.executionEventCount > 0 : null,
+              everRan: activity.executionEventCount > 0,
             }),
-            lastExecutionEventAt: toNullable(activity?.lastExecutionEventAt),
+            lastExecutionEventAt: activity.lastExecutionEventAt,
           }
           if (
             !resolved.found ||

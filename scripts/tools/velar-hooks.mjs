@@ -658,7 +658,7 @@ async function main() {
       const sj = JSON.stringify(s)
       if (sj !== lastStatus) {
         log(
-          `status running=${s.running} confirm=${s.hasPendingConfirmation} input=${s.hasPendingInput} queued=${s.queuedInputs} jobs=${s.backgroundJobs}`
+          `status running=${s.running} confirm=${s.hasPendingConfirmation} input=${s.hasPendingInput} queued=${s.queuedInputs}`
         )
         lastStatus = sj
       }

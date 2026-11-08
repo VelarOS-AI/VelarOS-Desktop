@@ -32,7 +32,6 @@ export type ChatHookDebugData = {
 
 export interface HookSessionIndexEntry {
   folderId: Nullable<string>
-  updatedAt: number
   /**
    * 会话自己的空间（磁盘记录的 `space`，非法/缺席即 null）。
    *
@@ -94,8 +93,6 @@ export type ChatHookWaitSettleReason =
   | 'already-idle'
   /** 这次等待期间没见过它跑，而且它**从未跑过**——发错会话 / 发送被丢 / 桥断了。 */
   | 'never-ran'
-  /** 事件账未装配，分不出 already-idle 与 never-ran（不装配就不假装能分）。 */
-  | 'unknown'
 
 /** 长轮询等待空闲的返回：运行态 + 等待记账。 */
 export type ChatHookRuntimeIdleStatus = SessionExecutionStatus & {
@@ -112,13 +109,7 @@ export type ChatHookRuntimeIdleStatus = SessionExecutionStatus & {
   observedRunning: boolean
   /** 这次等待的结论位；驱动方该读它而不是 `running`/`observedRunning`。 */
   settleReason: ChatHookWaitSettleReason
-  /** 该会话最近一条执行事件的时刻（事件账未装配或从未跑过为 null），供调用方与自己的发送时刻比对。 */
-  lastExecutionEventAt: Nullable<number>
-}
-
-/** Hook 事件账的运行活动快照。 */
-export interface SessionExecutionActivity {
-  executionEventCount: number
+  /** 该会话最近一条执行事件的时刻（从未跑过为 null），供调用方与自己的发送时刻比对。 */
   lastExecutionEventAt: Nullable<number>
 }
 

@@ -20,6 +20,8 @@ node scripts/tools/velar-hooks.mjs debug --session ID
 
 `ping` 只做 renderer 桥往返，不创建会话。`--session` 可传 folder 或成员 id；用返回的 `resolvedSessionId`、`sessionFound` 核对实际目标。命令级失败会返回 `ok:false` 并让 CLI 以退出码 1 结束。
 
+成员 id 精确寻址；folder id 使用注册表当前选中的成员，与列表的 `activeMemberSessionId` 共用选择规则，不根据成员更新时间推断。已存在的组没有可用选择时返回错误，需明确指定成员 id。
+
 ## 驱动与判读
 
 - 在隔离会话中用 `send`、`guide`、`input` 驱动真实链路；重试发送保持相同 `--command-id`，避免重复投递。

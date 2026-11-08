@@ -165,7 +165,6 @@ export interface SessionExecutionStatus {
   cancelRequested: boolean
   cancellable: boolean
   queuedInputs: number
-  backgroundJobs: number
 }
 
 interface SessionExecutionSubmission {

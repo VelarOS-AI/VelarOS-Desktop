@@ -108,6 +108,7 @@ const assistanceRequest = { sessionId: 'active', locale: 'en-US', text: 'thinkin
 const inspectionEntered = deferred()
 const inspectionReleased = deferred()
 const inspection = new RuntimeInspectionService({
+  activity: () => ({ executionEventCount: 0, lastExecutionEventAt: null }),
   sessions: {
     resolveHookMemberSessionId: async () => {
       inspectionEntered.resolve()
