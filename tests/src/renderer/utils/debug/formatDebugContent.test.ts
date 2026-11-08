@@ -20,10 +20,27 @@ void test('compact JSON is indented and multiline values display actual lines', 
   assert.ok(text.includes(JSON.stringify(value.path)))
 })
 
-void test('plain text and incomplete JSON remain intact and long IPC payloads are complete', () => {
+void test('content formatting preserves text while IPC previews keep a bounded prefix', () => {
   const raw = `{unfinished\n${'line\n'.repeat(100_000)}TAIL`
   assert.equal(formatDebugContent(raw), raw)
-  assert.equal(serializeDebugPreview(raw).text, raw)
-  assert.equal(serializeDebugPreview(raw).truncated, false)
+  const preview = serializeDebugPreview(raw)
+  assert.equal(preview.text?.length, 8_192)
+  assert.equal(preview.text, `${raw.slice(0, 8_191)}…`)
+  assert.equal(preview.truncated, true)
   assert.equal(formatDebugContent(undefined), '')
+})
+
+void test('IPC previews bound nested attachment strings and preserve small values', () => {
+  const preview = serializeDebugPreview({ image: `data:image/png;base64,${'A'.repeat(1_000_000)}` })
+  assert.ok(preview.text)
+  assert.ok(preview.text.length <= 8_192)
+  assert.equal(preview.truncated, true)
+  assert.deepEqual(serializeDebugPreview({ ok: true, count: 0 }), {
+    text: '{"ok":true,"count":0}',
+    truncated: false,
+  })
+  assert.deepEqual(serializeDebugPreview(undefined), { text: null, truncated: false })
+  const circular: { self?: unknown } = {}
+  circular.self = circular
+  assert.deepEqual(serializeDebugPreview(circular), { text: '[object Object]', truncated: false })
 })

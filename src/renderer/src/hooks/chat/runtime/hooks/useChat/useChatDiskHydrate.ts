@@ -9,7 +9,6 @@ import {
   setChatState,
   useChatStore,
 } from '@/hooks/chat/runtime/models/chatStore'
-import { hydrateDebugTraceStoreFromSessions } from '@/hooks/debug/debugTraceSessionStore'
 import { useMonotonicAsyncRequest } from '@/hooks/useMonotonicAsyncRequest'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 
@@ -51,23 +50,21 @@ export function useChatDiskHydrateEffect(): boolean {
 
     void (async (): Promise<void> => {
       markChatStartup('chat-disk-hydrate:started')
-      // folder 注册表是 folder 元数据唯一落盘真值；缺失时 restore 内部回退成员分组兜底。
+      // folder 注册表持有成员分组与明确选择。
       const registry = await loadFolderRegistryFromDisk()
       markChatStartup('chat-folder-registry:loaded')
       const startupState = await loadStartupSessionFromDisk(reportInteractionError)
       if (!isDiskSessionHydrateGenerationActive(generation)) return
 
       if (startupState) {
-        setChatState((prev) => {
-          const next = merge.merge({
+        setChatState((prev) =>
+          merge.merge({
             current: prev,
             diskSessions: [startupState.session],
             activeMemberId: startupState.activeSessionId,
             registry,
           })
-          queueMicrotask(() => hydrateDebugTraceStoreFromSessions(next.sessions))
-          return next
-        })
+        )
         markChatStartup('chat-startup-session:committed-to-store')
       }
 
@@ -88,16 +85,14 @@ export function useChatDiskHydrateEffect(): boolean {
         return
       }
 
-      setChatState((prev) => {
-        const next = merge.merge({
+      setChatState((prev) =>
+        merge.merge({
           current: prev,
           diskSessions: diskState.sessions,
           activeMemberId: diskState.activeSessionId,
           registry,
         })
-        queueMicrotask(() => hydrateDebugTraceStoreFromSessions(next.sessions))
-        return next
-      })
+      )
       markChatStartup('chat-all-sessions:committed-to-store')
     })()
       .then(() => {

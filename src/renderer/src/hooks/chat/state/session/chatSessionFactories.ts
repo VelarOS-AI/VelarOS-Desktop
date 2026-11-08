@@ -96,7 +96,6 @@ const createWorkspaceContextRuntimeFields = (createdAt: number): WorkspaceContex
   nextStepSuggestionCache: null,
   trace: [],
   turnContexts: [],
-  debugIpcTrace: [],
   workerThreads: [],
   activeBranchId: `main-${createdAt}`,
   workspaceSourceRoot: null,

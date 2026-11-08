@@ -31,7 +31,6 @@ import {
 } from '@/hooks/chat/runtime/ipc/chatPersistenceIpcEffects'
 import { chatStore, type ChatStoreState } from '@/hooks/chat/runtime/models/chatStore'
 import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
-import { flushDebugTracePersistenceNow } from '@/hooks/debug/debugTracePersistence'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
@@ -284,7 +283,6 @@ export function createChatPersistenceSubscription(
     unsubscribe()
     unsubscribeComposer()
     composerFlush?.cancel()
-    flushDebugTracePersistenceNow()
     const state = chatStore.getState()
     if (!state.diskSessionHydrated) return
     const sessions = getPersistableChatSessionsForDisk(state.chat.sessions)
@@ -304,7 +302,6 @@ export function createChatPersistenceSubscription(
 export function persistAllChatSessionsSync(
   onFolderRegistryWriteError: (error: unknown) => void
 ): void {
-  flushDebugTracePersistenceNow()
   const state = chatStore.getState()
   if (!state.diskSessionHydrated) return
   const sessions = getPersistableChatSessionsForDisk(state.chat.sessions)

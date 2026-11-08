@@ -3,12 +3,8 @@ import { useCallback, useSyncExternalStore } from 'react'
 import {
   getRuntimeInspectionConsoleEntries,
   type RuntimeInspectionConsoleEntry,
+  subscribeRuntimeInspectionConsoleEntries,
 } from '@/utils/debug/runtimeInspectionBuffer'
-
-import {
-  readStableConsoleSnapshot,
-  subscribeDebugConsoleExternalStore,
-} from './debugConsoleExternalStore'
 
 const EMPTY_CONSOLE_ENTRIES: RuntimeInspectionConsoleEntry[] = []
 
@@ -17,16 +13,13 @@ export function useDebugConsoleEntries(enabled: boolean): RuntimeInspectionConso
     (onStoreChange: () => void) => {
       if (!enabled) return () => {}
 
-      return subscribeDebugConsoleExternalStore(onStoreChange)
+      return subscribeRuntimeInspectionConsoleEntries(onStoreChange)
     },
     [enabled]
   )
 
   const getSnapshot = useCallback(
-    () =>
-      enabled
-        ? readStableConsoleSnapshot(getRuntimeInspectionConsoleEntries)
-        : EMPTY_CONSOLE_ENTRIES,
+    () => (enabled ? getRuntimeInspectionConsoleEntries() : EMPTY_CONSOLE_ENTRIES),
     [enabled]
   )
 

@@ -1,25 +1,13 @@
-import { useCallback, useSyncExternalStore } from 'react'
+import { useCallback, useMemo, useSyncExternalStore } from 'react'
 
 import {
-  readStableDebugTraceSnapshot,
-  subscribeDebugTraceExternalStore,
-} from './debugTraceExternalStore'
-import { getDebugIpcEntries } from './debugTraceSessionStore'
+  getDebugIpcEntries,
+  getDebugTraceStoreRevision,
+  subscribeDebugTraceStore,
+} from './debugIpcTraceStore'
 import type { DebugIpcTapEvent } from './debugTraceTypes'
 
 const EMPTY_IPC_EVENTS: DebugIpcTapEvent[] = []
-
-const ipcSnapshotCache: {
-  current: Nullable<{
-    scopeKey: string
-    storeRevision: number
-    snapshot: DebugIpcTapEvent[]
-  }>
-} = { current: null }
-
-function getStableIpcSnapshot(sessionId?: LooseOptional<string>): DebugIpcTapEvent[] {
-  return readStableDebugTraceSnapshot(sessionId, getDebugIpcEntries, ipcSnapshotCache)
-}
 
 export function useDebugIpcTrace(
   enabled: boolean,
@@ -29,15 +17,25 @@ export function useDebugIpcTrace(
     (listener: () => void) => {
       if (!enabled) return () => {}
 
-      return subscribeDebugTraceExternalStore(listener)
+      return subscribeDebugTraceStore(listener)
     },
     [enabled]
   )
 
-  const getSnapshot = useCallback(
-    () => (enabled ? getStableIpcSnapshot(sessionId) : EMPTY_IPC_EVENTS),
-    [enabled, sessionId]
-  )
+  // 每个订阅持有自己的派生快照；两个会话面板不能相互驱逐缓存引用。
+  const getSnapshot = useMemo(() => {
+    let revision = -1
+    let snapshot = EMPTY_IPC_EVENTS
+    return (): DebugIpcTapEvent[] => {
+      if (!enabled) return EMPTY_IPC_EVENTS
+      const currentRevision = getDebugTraceStoreRevision()
+      if (revision !== currentRevision) {
+        revision = currentRevision
+        snapshot = getDebugIpcEntries(sessionId)
+      }
+      return snapshot
+    }
+  }, [enabled, sessionId])
 
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }

@@ -5,7 +5,7 @@
  * Provider 只做两件事：装配需要 React 编排的动作（流式/执行/会话管理），经单一
  * ChatRuntimeActionsContext 下发；挂接副作用（磁盘水合、持久化、压缩看门、网关桥接）。
  */
-import React, { useContext, useEffect, useMemo } from 'react'
+import React, { useContext, useMemo } from 'react'
 import { useLatest } from 'ahooks'
 import { useStoreWithEqualityFn } from 'zustand/traditional'
 
@@ -27,12 +27,9 @@ import {
   getDisplayedChatSession,
   setChatQueueDrainVersion,
   setQueuedChatSubmissionsBySession,
-  updateChatSession,
   useChatStore,
 } from '@/hooks/chat/runtime/models/chatStore'
 import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
-import { registerDebugTracePersistenceSink } from '@/hooks/debug/debugTracePersistence'
-import { exportDebugTraceStoreForSession } from '@/hooks/debug/debugTraceSessionStore'
 import { useI18n } from '@/i18n/core/I18nContext'
 import { rendererIpc } from '@/ipc'
 
@@ -41,7 +38,6 @@ import {
   getSelectedChatFolder,
   getSelectedChatSession,
 } from '../../../state/session/chatSessionSelection.pure'
-import { persistChatSessionToDiskNow } from '../useChatPersistence'
 
 import {
   type ChatContextSessionActionSlice,
@@ -110,22 +106,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   } = useChatStreaming({ locale })
 
   useChatPersistence(flushAllPendingEvents)
-
-  useEffect(
-    () =>
-      registerDebugTracePersistenceSink((sessionId, debugIpcTrace) => {
-        updateChatSession(sessionId, (session) => {
-          const nextSession: ChatSession = {
-            ...session,
-            debugIpcTrace,
-            updatedAt: Date.now(),
-          }
-          persistChatSessionToDiskNow(nextSession)
-          return nextSession
-        })
-      }, exportDebugTraceStoreForSession),
-    []
-  )
 
   const { sendMessage, answerInteraction, stopStreaming } = useChatExecutionActions({
     locale,

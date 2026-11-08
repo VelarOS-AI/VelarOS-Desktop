@@ -18,7 +18,6 @@ import type { ChatStreamRecoveryCheckpoint } from '@shared/conversation/ChatStre
 import type { ConversationRequestProjection } from '@shared/conversation/ConversationRequest'
 import type { ProductConversationMessage } from '@shared/conversation/ProductConversation'
 import type { ChatUsageRecords } from '@/hooks/chat/state/session/chatUsageLedger'
-import type { DebugIpcTapEvent } from '@/hooks/debug/debugTraceTypes'
 
 export type ChatMessage = ProductConversationMessage
 
@@ -195,7 +194,6 @@ export interface ChatSession {
   nextStepSuggestionCache: Nullable<ChatSessionNextStepSuggestionCache>
   trace: ChatTraceEvent[]
   turnContexts: ChatTurnContextSnapshot[]
-  debugIpcTrace: DebugIpcTapEvent[]
   workerThreads: ChatWorkerThread[]
   /** 线性主线 id，仍用于持久化 timeline key 与分页加载。 */
   activeBranchId: string
@@ -272,6 +270,5 @@ export type StoredChatSession = Omit<
   /** 执行模式轴的落盘规范形态（renderer 的 goalMode/planMode 两个布尔在序列化时投影成它）。 */
   executionModes: ExecutionModeId[]
   turnContexts?: ChatTurnContextSnapshot[]
-  debugIpcTrace?: DebugIpcTapEvent[]
   workerThreads?: ChatWorkerThread[]
 }

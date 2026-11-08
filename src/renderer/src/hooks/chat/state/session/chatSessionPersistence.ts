@@ -480,7 +480,6 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     selectedProvider: restoredConversationBackend.selectedProvider,
     selectedModel: restoredConversationBackend.selectedModel,
     turnContexts: normalizeStoredTurnContexts(stored.turnContexts),
-    debugIpcTrace: isArray(stored.debugIpcTrace) ? stored.debugIpcTrace : [],
     nextStepSuggestionCache: normalizeStoredNextStepSuggestionCache(stored.nextStepSuggestionCache),
     workerThreads: settleScripts
       ? withSettledWorkerThreads(normalizeStoredWorkerThreads(stored.workerThreads))
