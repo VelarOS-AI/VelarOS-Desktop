@@ -18,11 +18,7 @@ import type {
   SkillRegistryApi,
   SkillSessionApi,
 } from '@velaros-ai/velaros/skills'
-import type {
-  SkillInstallRequest,
-  SkillManifest,
-  SkillRecord,
-} from '@velaros-ai/velaros/skills/contracts'
+import type { SkillInstallRequest, SkillRecord } from '@velaros-ai/velaros/skills/contracts'
 
 import { PluginDistributionSchema, PluginLimits } from '../../domain/rules/PluginRules'
 import type { FeatureImport } from '../../infrastructure/storage/FeatureImport'
@@ -284,7 +280,9 @@ export class FeatureService {
   }
 
   /** 固定手动选择；自动发现遵守 Codex 的 implicit 策略。 */
-  public runtime(selected?: readonly FeatureSelection[]): SkillRegistryApi {
+  public runtime(
+    selected?: readonly FeatureSelection[]
+  ): Pick<SkillRegistryApi, 'list' | 'acquire' | 'assertGranted' | 'collect'> {
     const explicit = selected ? new Set(selected.map((item) => item.id)) : null
     const list = async (): Promise<readonly SkillRecord[]> => {
       const catalog = await this.catalog()
@@ -298,20 +296,6 @@ export class FeatureService {
     }
     return {
       list,
-      validate: async (directory, signal): Promise<SkillManifest> => {
-        const prepared = await this.importer.prepare(directory, signal)
-        try {
-          return await this.registry.validate(prepared.directory, signal)
-        } finally {
-          await prepared.release()
-        }
-      },
-      install: async (request, signal) => {
-        const record = await this.installSource(request, signal)
-        return (await list()).find((item) => item.manifest.name === record.manifest.name)!
-      },
-      remove: (id) => this.remove(id),
-      subscribe: (listener) => this.subscribe(listener),
       collect: () => this.registry.collect(),
       assertGranted: async (id, generation, module) => {
         const current = (await list()).find(
