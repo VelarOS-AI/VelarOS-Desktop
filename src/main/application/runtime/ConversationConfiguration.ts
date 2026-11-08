@@ -41,6 +41,7 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
   ): Promise<ConversationRunConfiguration> {
     signal.throwIfAborted()
     const { chat, system } = this.options.read()
+    const { permissionConfirmationMode, toolProtocol } = system.advancedRuntime
     const selected = this.options.selectModel(chat, system, request)
     const resolved = await this.options.modelResolver.resolve(
       { ...selected, reasoningLevel: request.reasoningLevel },
@@ -93,12 +94,8 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
         resolved.providerId === 'velar-dev' ? this.devRequests : undefined
       ),
       provider: resolved.providerId,
-      confirmationMode: system.advancedRuntime.permissionConfirmationMode,
-      toolProtocol:
-        system.advancedRuntime.toolProtocol === 'text' ||
-        system.advancedRuntime.toolProtocol === 'tools'
-          ? system.advancedRuntime.toolProtocol
-          : undefined,
+      confirmationMode: permissionConfirmationMode,
+      toolProtocol: toolProtocol === 'auto' ? undefined : toolProtocol,
     }
   }
 }

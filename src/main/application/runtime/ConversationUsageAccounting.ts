@@ -9,14 +9,8 @@ import type { ConversationWorkspaceHandle } from '../../domain/types/Conversatio
 
 type ConversationUsageTrace = Pick<ConversationWorkspaceHandle, 'trace' | 'traceBranches'>
 
-/** 一次产品运行共享主线与辅助请求身份，持久 trace 是计数权威。 */
-interface ConversationUsageAccountingApi {
-  record(trace: ActTurnTrace, currentRequest?: boolean): void
-  project(handle: ConversationUsageTrace, final?: boolean): Promise<void>
-}
-
-/** 分页追补专项模型请求；未知计数继续轮询，不能因支线关闭就记成零。 */
-export class ConversationUsageAccounting implements ConversationUsageAccountingApi {
+/** 主线与辅助请求以持久 trace 对账；未知计数继续轮询，不能因支线关闭就记成零。 */
+export class ConversationUsageAccounting {
   private readonly startedAt = Date.now()
   private readonly delivered = new Map<string, string>()
   private readonly cursors = new Map<

@@ -727,40 +727,39 @@ async function fixture(t, generate, overrides = {}) {
   const shells = createShellHostRegistry()
   const store = join(directory, 'skills')
   await mkdir(store)
-  const skills = createSkillRegistry({
-    directory: store,
-    nodeVersion: process.versions.node,
-    builtins: [
-      ...builtinSkillDirectories(),
-      ...[
-        'problem-feedback',
-        'office',
-        'computeruse',
-        ...(overrides.fixtureFeatures ? ['visualization'] : []),
-      ].map((id) => join(root, 'resources/skills', id)),
-    ],
-    packages: nodeRuntimePackages.defaults(),
-    lock: createExclusiveSqliteLock(() => new DatabaseSync(join(store, 'lock.sqlite'))),
-    installer: { install: async () => assert.fail('unexpected installation') },
-  })
+  const skills =
+    overrides.fixtureRegistry ??
+    createSkillRegistry({
+      directory: store,
+      nodeVersion: process.versions.node,
+      builtins: [
+        ...builtinSkillDirectories(),
+        ...[
+          'problem-feedback',
+          'office',
+          'computeruse',
+          ...(overrides.fixtureFeatures ? ['visualization'] : []),
+        ].map((id) => join(root, 'resources/skills', id)),
+      ],
+      packages: nodeRuntimePackages.defaults(),
+      lock: createExclusiveSqliteLock(() => new DatabaseSync(join(store, 'lock.sqlite'))),
+      installer: { install: async () => assert.fail('unexpected installation') },
+    })
   const featureDirectory = join(directory, 'features')
-  const features = overrides.fixtureFeatures
-    ? new FeatureService(
-        skills,
-        new FeatureStore(
-          featureDirectory,
-          createExclusiveSqliteLock(() => new DatabaseSync(join(featureDirectory, 'lock.sqlite')))
-        ),
-        new FeatureImport(join(featureDirectory, 'staging')),
-        new PluginStore(join(directory, 'plugins'), join(root, 'resources/plugins')),
-        {
-          getPluginManifest: async () => assert.fail('unexpected distribution lookup'),
-          fetchPluginArtifact: async () => assert.fail('unexpected download'),
-        }
-      )
-    : undefined
-  const options = {
+  const features = new FeatureService(
     skills,
+    new FeatureStore(
+      featureDirectory,
+      createExclusiveSqliteLock(() => new DatabaseSync(join(featureDirectory, 'lock.sqlite')))
+    ),
+    new FeatureImport(join(featureDirectory, 'staging')),
+    new PluginStore(join(directory, 'plugins'), join(root, 'resources/plugins')),
+    {
+      getPluginManifest: async () => assert.fail('unexpected distribution lookup'),
+      fetchPluginArtifact: async () => assert.fail('unexpected download'),
+    }
+  )
+  const options = {
     features,
     nodeExecutable: resolveStandardNodeExecutable(),
     shells,
@@ -792,6 +791,7 @@ async function fixture(t, generate, overrides = {}) {
   t.after(async () => {
     await runtime.close()
     await shells.dispose()
+    await features.dispose()
     // 后台任务结束通知会异步释放 Skill 租约；Windows 不允许删除尚在收尾的锁库。
     await rm(directory, {
       recursive: true,
@@ -1854,11 +1854,11 @@ test('browser workspace merges its internal Skill with an explicit selection onc
                     `import assert from 'node:assert/strict';
                     import {readFile} from 'node:fs/promises';
                     import {join} from 'node:path';
-                    import {load} from 'velaros:skills';
+                    import {load} from 'velaros:features';
                     const catalog=JSON.parse(await readFile(join(process.env.VELAROS_HOST_DIR,'index.json'),'utf8'));
                     const name=${JSON.stringify(BuiltinSkillNames.browser)};
                     assert.equal(catalog.skills.filter(skill=>skill.name===name).length,1);
-                    assert.ok((await load({name})).instructions);
+                    assert.ok((await load({id:name})).instructions);
                     console.log('BROWSER-DEFAULT-ONCE');`
                   )
                 : done(input),
@@ -1874,7 +1874,11 @@ test('browser workspace merges its internal Skill with an explicit selection onc
         }
       )
       const skills = explicitlySelected
-        ? skillComposition.select(await f.options.skills.list(), [], [BuiltinSkillNames.browser])
+        ? skillComposition.select(
+            await f.options.features.runtime().list(),
+            [],
+            [BuiltinSkillNames.browser]
+          )
         : []
       const run = f.runtime.resolve('session').submit(
         {},
@@ -2660,7 +2664,12 @@ test('cancellation during model resolution never constructs a provider model', a
   const configuration = createConversationConfiguration({
     read: () => {
       reads++
-      return { chat: {}, system: {} }
+      return {
+        chat: {},
+        system: {
+          advancedRuntime: { permissionConfirmationMode: 'standard-open', toolProtocol: 'auto' },
+        },
+      }
     },
     selectModel: (chat) => chat,
     modelResolver: {
@@ -2717,6 +2726,7 @@ test(
         system: {
           providerRuntimeConfigs: [{ ...chat, enabled: true, defaultModel: chat.model }],
           openRouter: { useFreeModelsForDebug: false },
+          advancedRuntime: { permissionConfirmationMode: 'standard-open', toolProtocol: 'auto' },
         },
       }),
       selectModel: (selection) => selection,
@@ -2887,7 +2897,7 @@ test(
 )
 
 test(
-  'Desktop conversations load installed Skills on demand and retain explicit capability grants',
+  'Desktop conversations load installed Features on demand and retain explicit capability grants',
   { timeout: 30000 },
   async (t) => {
     const directory = await realpath(await mkdtemp(join(tmpdir(), 'desktop-skill-conversation-')))
@@ -2917,6 +2927,18 @@ test(
     )
     await writeFile(join(source, 'index.mjs'), 'export const value = 42;')
     await writeFile(join(source, 'SKILL.md'), instructions)
+    await writeFile(
+      join(source, 'feature.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        id: 'conversation-proof',
+        name: 'Conversation proof',
+        description: 'Proves on-demand activation and explicit grants.',
+        version: '1.0.0',
+        instructions: 'SKILL.md',
+        implicit: true,
+      })
+    )
     await writeFile(
       join(source, 'provider.mjs'),
       'export function identity(){return {cwd:process.cwd(),pid:process.pid}}'
@@ -2952,12 +2974,12 @@ test(
               input,
               `
               import assert from 'node:assert/strict';
-              import {list,load} from 'velaros:skills';
+              import {list,load} from 'velaros:features';
               let imported=false;
               try { await import('conversation-proof'); imported=true } catch {}
               assert.equal(imported,false,'Unselected dependencies must stay unloaded');
-              assert.equal((await list()).find(skill=>skill.name==='conversation-proof').available,true);
-              const [first,second]=await Promise.all([load({name:'conversation-proof'}),load({name:'conversation-proof'})]);
+              assert.equal((await list()).find(feature=>feature.id==='conversation-proof').enabled,true);
+              const [first,second]=await Promise.all([load({id:'conversation-proof'}),load({id:'conversation-proof'})]);
               assert.equal(first.instructions,${JSON.stringify(instructions)});
               assert.deepEqual(first,second);
               console.log('ON-DEMAND-SKILL-LOADED');
@@ -2971,12 +2993,12 @@ test(
       import {readFile,writeFile} from 'node:fs/promises'; import {join} from 'node:path';
 
       const catalog=JSON.parse(await readFile(join(process.env.VELAROS_HOST_DIR,'index.json'),'utf8'));
-      const management=await import('velaros:skills');
+      const management=await import('velaros:features');
       const {value}=await import('conversation-proof');
-      const loaded=await management.load({name:'conversation-proof'});
+      const loaded=await management.load({id:'conversation-proof'});
       const document=loaded.instructions;
       const skill=catalog.skills.find(item=>item.name==='conversation-proof');
-      if(!(await management.guide()).content.includes('agentSkill')) throw Error('guide missing');
+      if(!(await management.guide()).includes('feature.json')) throw Error('guide missing');
       const available=catalog.capabilities.some(item=>item.module==='skill:conversation-proof');
       let identity=null, denied=false;
       try {identity=await (await import('skill:conversation-proof')).identity()}
@@ -2992,7 +3014,7 @@ test(
         }
         yield { type: 'finish', reason: 'stop' }
       },
-      { skills }
+      { fixtureRegistry: skills }
     )
     t.after(() => rm(directory, { recursive: true, force: true }))
     const port = f.runtime.resolve('session')
@@ -3108,10 +3130,10 @@ test(
               ? execute(
                   input,
                   `
-      import {load} from 'velaros:skills';
+      import {load} from 'velaros:features';
       import {submit} from 'velaros:feedback';
       import {writeFile} from 'node:fs/promises';
-      const skill = await load({name:'@velaros-ai/skill-problem-feedback'});
+      const skill = await load({id:'@velaros-ai/skill-problem-feedback'});
       if(!skill.instructions.includes('velaros:feedback')) throw Error('feedback guidance missing');
       const receipt = await submit({message:'Settings crash for user@example.com'});
       await writeFile('feedback-receipt.json',JSON.stringify(receipt));
@@ -3123,7 +3145,7 @@ test(
       },
       { feedback }
     )
-    const installed = (await f.options.skills.list()).find(
+    const installed = (await f.options.features.runtime().list()).find(
       (skill) => skill.manifest.name === '@velaros-ai/skill-problem-feedback'
     )
     assert.equal(installed.builtin, true)
@@ -3197,8 +3219,8 @@ test(
         ${
           selected
             ? `
-          const {load}=await import('velaros:skills');
-          const guides=await Promise.all(['@velaros-ai/skill-office','@velaros-ai/skill-computeruse'].map(name=>load({name})));
+          const {load}=await import('velaros:features');
+          const guides=await Promise.all(['@velaros-ai/skill-office','@velaros-ai/skill-computeruse'].map(id=>load({id})));
           if(!guides.every(item=>item.instructions)) throw Error('skill instructions unavailable');
           const {createWord,preview}=await import('velaros:office-documents');
           const written=await createWord({outputPath:'plugin-report.docx',content:'# Plugin proof'});
@@ -3232,7 +3254,7 @@ test(
         )
         const selection = selected
           ? skillComposition.select(
-              await f.options.skills.list(),
+              await f.options.features.runtime().list(),
               [],
               ['@velaros-ai/skill-office', '@velaros-ai/skill-computeruse']
             )
@@ -3435,7 +3457,10 @@ test(
       {
         control: async (options) => {
           controlOptions = options
-          return new WorkspaceSession(f.shells, process.execPath).openControl(options)
+          return new WorkspaceSession({
+            shells: f.shells,
+            nodeExecutable: process.execPath,
+          }).openControl(options)
         },
       }
     )
@@ -3457,9 +3482,10 @@ test(
     await reopened.close()
     assert(controlOptions)
     // 独立冷打开持久目录；必须在 fixture 删除目录前释放 SQLite 句柄。
-    const coldHandle = await new WorkspaceSession(f.shells, process.execPath).openControl(
-      controlOptions
-    )
+    const coldHandle = await new WorkspaceSession({
+      shells: f.shells,
+      nodeExecutable: process.execPath,
+    }).openControl(controlOptions)
     try {
       const restored = []
       const board = new ConversationAgentBoard((value) => restored.push(value))
@@ -3811,7 +3837,7 @@ test('project browser Skill routes browser, devtools and CDP through the Desktop
               call === 1
                 ? execute(
                     input,
-                    `import {load} from 'velaros:skills';console.log(await load({name:${JSON.stringify(BuiltinSkillNames.browser)}}));`
+                    `import {load} from 'velaros:features';console.log(await load({id:${JSON.stringify(BuiltinSkillNames.browser)}}));`
                   )
                 : call === 2
                   ? execute(

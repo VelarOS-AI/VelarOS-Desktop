@@ -30,9 +30,15 @@ const build = spawnSync(
   { cwd: root, encoding: 'utf8' }
 )
 assert.equal(build.status, 0, build.stderr)
-const { WorkspaceSession, createShellHostRegistry, spaceRegistry } = await import(
-  pathToFileURL(bundle).href
-)
+const {
+  WorkspaceSession,
+  createShellHostRegistry,
+  spaceRegistry,
+  FeatureService,
+  FeatureStore,
+  FeatureImport,
+  PluginStore,
+} = await import(pathToFileURL(bundle).href)
 
 async function open(t, space, launchWorker = false) {
   const work = await mkdtemp(join(directory, 'case-'))
@@ -49,6 +55,20 @@ async function open(t, space, launchWorker = false) {
     installer: { install: async () => assert.fail('unexpected installation') },
   })
   const shells = createShellHostRegistry()
+  const featureDirectory = join(work, 'features')
+  const features = new FeatureService(
+    registry,
+    new FeatureStore(
+      featureDirectory,
+      createExclusiveSqliteLock(() => new DatabaseSync(join(featureDirectory, 'lock.sqlite')))
+    ),
+    new FeatureImport(join(featureDirectory, 'staging')),
+    new PluginStore(join(work, 'plugins'), join(root, 'resources/plugins')),
+    {
+      getPluginManifest: async () => assert.fail('unexpected distribution lookup'),
+      fetchPluginArtifact: async () => assert.fail('unexpected download'),
+    }
+  )
   const frames = []
   const model = {
     id: 'workspace-environment-test',
@@ -76,7 +96,7 @@ async function open(t, space, launchWorker = false) {
       yield { type: 'finish', reason: 'stop' }
     },
   }
-  const host = new WorkspaceSession(shells, process.execPath, undefined, registry)
+  const host = new WorkspaceSession({ shells, nodeExecutable: process.execPath, features })
   const descriptor = spaceRegistry.get(space)
   const handle = await host.open({
     sessionId: 'session',
@@ -98,6 +118,7 @@ async function open(t, space, launchWorker = false) {
   t.after(async () => {
     await handle.close()
     await shells.dispose()
+    await features.dispose()
   })
   await handle.session.context.append({ kind: 'user', body: '检查当前工作区环境' })
   return { handle, frames }
@@ -116,6 +137,8 @@ test('three workspaces isolate actual model instructions and native capability c
     await t.test(space, async (t) => {
       const { handle, frames } = await open(t, space)
       const modules = await catalog(handle)
+      assert.equal(modules.includes('velaros:features'), true)
+      assert.equal(modules.includes('velaros:skills'), false)
       assert.equal(modules.includes('velaros:project'), space === 'project')
       assert.equal(modules.includes('velaros:browser'), space === 'browser')
       for await (const event of handle.session.submit('确认工作区'))
@@ -134,7 +157,7 @@ test('ordinary workspace loads browser explicitly without inheriting the project
   const { handle, frames } = await open(t, 'system')
   assert.equal((await catalog(handle)).includes('velaros:browser'), false)
   const loaded = await handle.session.execute({
-    source: `import {load} from 'velaros:skills';console.log(Boolean((await load({name:'@velaros-ai/skill-browser'})).instructions));`,
+    source: `import {load} from 'velaros:features';console.log(Boolean((await load({id:'@velaros-ai/skill-browser'})).instructions));`,
   })
   assert.equal(loaded.result.failed, undefined, JSON.stringify(loaded))
   assert.equal(loaded.result.process.stdout.trim(), 'true')
@@ -142,6 +165,41 @@ test('ordinary workspace loads browser explicitly without inheriting the project
   for await (const event of handle.session.submit('继续日常任务'))
     assert.notEqual(event.type, 'error', JSON.stringify(event))
   assert.doesNotMatch(frames[0].instructions, /commit\(|新增测试|rgPath/)
+})
+
+test('workspaces require the product service for explicit or default Features', async (t) => {
+  const shells = createShellHostRegistry()
+  t.after(() => shells.dispose())
+  const host = new WorkspaceSession({ shells, nodeExecutable: process.execPath })
+  for (const selection of [
+    {
+      space: 'system',
+      features: [
+        { id: 'example-feature', generation: '11111111-1111-4111-8111-111111111111', grants: [] },
+      ],
+    },
+    { space: 'browser' },
+  ]) {
+    await assert.rejects(
+      host.open({
+        ...selection,
+        sessionId: 'missing-features',
+        dataDir: join(directory, 'missing-features'),
+        signal: new AbortController().signal,
+        confirmationMode: 'never-ask',
+        model: {
+          id: 'must-not-run',
+          limits: { contextTokens: 128000, inputTokens: 110000, outputTokens: 12000 },
+          async *stream() {
+            yield assert.fail('missing Features must fail before model execution')
+          },
+        },
+        showWidget() {},
+        showCommandOutput() {},
+      }),
+      (error) => error.code === 'UNAVAILABLE'
+    )
+  }
 })
 
 test('registered Feature workspace preserves its environment identity in a real submission', async (t) => {

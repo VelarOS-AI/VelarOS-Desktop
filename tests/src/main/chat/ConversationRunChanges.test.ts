@@ -3,10 +3,109 @@ import { test } from 'node:test'
 
 import type { ActTracePage, ActTraceQuery } from '@velaros-ai/velaros'
 
-import { isConversationRunChangesProjection } from '@shared/conversation/ConversationRunChanges'
+import {
+  ConversationRunChangesLimits as Limits,
+  isConversationRunChangesProjection,
+} from '@shared/conversation/ConversationRunChanges'
 import { createConversationRunChanges } from '@main/application/runtime/ConversationRunChanges'
 
 const diff = '--- a/a.ts\n+++ b/a.ts\n@@ -1,1 +1,1 @@\n-before\n+after'
+
+void test('file limits count omitted root and path identities once after filtering assets', async () => {
+  let records: Invocation[] = []
+  const track = createConversationRunChanges().beginMany('s', [
+    { root: '/real', rootPath: '/real' },
+    { root: '/second', rootPath: '/second' },
+  ])
+  await track.ready(new AbortController().signal, async () => page('s', records))
+  const paths = Array.from({ length: Limits.files + 2 }, (_, index) => `file-${index}.ts`)
+  records = [
+    invocation('many', { changedFiles: paths, diff: '' }),
+    invocation('repeat', {
+      changedFiles: [...paths.slice(Limits.files), 'image.svg', 'bun.lock'],
+      diff: '',
+    }),
+    invocation('other-root', { root: '/second', changedFiles: [paths[Limits.files]!], diff: '' }),
+  ]
+  await track.capture()
+  const result = await track.finish('run', true)
+  assert.equal(result?.files.length, Limits.files)
+  assert.equal(result?.omittedFiles, 3)
+  assert.equal(isConversationRunChangesProjection(result), true)
+})
+
+void test('the patch-file budget applies across the whole run while retaining every file count', async () => {
+  let records: Invocation[] = []
+  const track = createConversationRunChanges().begin('s', '/real', '/real')
+  await track.ready(new AbortController().signal, async () => page('s', records))
+  const paths = Array.from({ length: Limits.patchFiles + 1 }, (_, index) => `file-${index}.ts`)
+  records = [
+    invocation('many-patches', {
+      changedFiles: paths,
+      diff: paths.map((path) => diff.replaceAll('a.ts', path)).join('\n'),
+    }),
+  ]
+  await track.capture()
+  const result = await track.finish('run', true)
+  assert.equal(result?.files.length, paths.length)
+  assert.equal(result?.files.filter((file) => file.patches.length).length, Limits.patchFiles)
+  assert.equal(result?.files.at(-1)?.patchOmitted, true)
+  assert.equal(result?.files.at(-1)?.additions, 1)
+  assert.equal(isConversationRunChangesProjection(result), true)
+})
+
+void test('cumulative per-file line limits remove earlier previews while retaining measured counts', async () => {
+  let records: Invocation[] = []
+  const track = createConversationRunChanges().begin('s', '/real', '/real')
+  await track.ready(new AbortController().signal, async () => page('s', records))
+  records = [
+    invocation('boundary', {
+      fileStats: { 'a.ts': { additions: Limits.patchLinesPerFile, deletions: 0 } },
+    }),
+  ]
+  await track.capture()
+  assert.equal((await track.finish('run', true))?.files[0]?.patches.length, 1)
+  records.push(invocation('over', { fileStats: { 'a.ts': { additions: 1, deletions: 0 } } }))
+  await track.capture()
+  const result = await track.finish('run', true)
+  assert.deepEqual(result?.files[0]?.patches, [])
+  assert.equal(result?.files[0]?.additions, Limits.patchLinesPerFile + 1)
+  assert.equal(result?.files[0]?.patchOmitted, true)
+  assert.equal(isConversationRunChangesProjection(result), true)
+})
+
+void test('per-file character budgets include all retained patches', async () => {
+  let records: Invocation[] = []
+  const track = createConversationRunChanges().begin('s', '/real', '/real')
+  await track.ready(new AbortController().signal, async () => page('s', records))
+  const patch = diff.replace('+after', `+${'x'.repeat(Math.ceil(Limits.patchCharsPerFile / 2))}`)
+  records = [invocation('first', { diff: patch }), invocation('second', { diff: patch })]
+  await track.capture()
+  const result = await track.finish('run', true)
+  assert.equal(result?.files[0]?.patches.length, 1)
+  assert.equal(result?.files[0]?.additions, 2)
+  assert.equal(result?.files[0]?.patchOmitted, true)
+  assert.equal(isConversationRunChangesProjection(result), true)
+})
+
+void test('multiple operations on one file do not use omitted previews to infer its status', async () => {
+  let records: Invocation[] = []
+  const track = createConversationRunChanges().begin('s', '/real', '/real')
+  await track.ready(new AbortController().signal, async () => page('s', records))
+  records = [invocation('add', { diff: '' }), invocation('delete', { diff: '' })].map(
+    (record, index) => {
+      const body = JSON.parse(record.body!)
+      if (index === 0) body.receipt.value.oldRevisions = {}
+      else body.receipt.value.newRevisions['a.ts'] = 'deleted'
+      const serialized = JSON.stringify(body)
+      return { ...record, body: serialized, chars: serialized.length }
+    }
+  )
+  await track.capture()
+  const result = await track.finish('run', true)
+  assert.equal(result?.files[0]?.status, 'modified')
+  assert.equal(result?.files[0]?.patchOmitted, true)
+})
 
 void test('truncated multi-file patches retain complete per-file counts from the transaction fact', async () => {
   let active = false

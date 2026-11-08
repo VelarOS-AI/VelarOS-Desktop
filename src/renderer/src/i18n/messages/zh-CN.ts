@@ -1031,6 +1031,7 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
         '同一会话只能属于一个文件夹。请备份并修复 {path}：从重复的文件夹中移除该会话后重启 VelarOS。',
     },
     conversation: {
+      featuresUnavailable: '当前会话无法使用所选能力，请重启应用后重试。',
       closing: '会话正在关闭。',
       closingOrInvalid: '会话正在关闭或身份无效。',
       alreadyRunning: '当前会话正在运行，请追加引导或先停止。',

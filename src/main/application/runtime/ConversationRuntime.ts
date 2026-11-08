@@ -3,7 +3,6 @@ import type { ChatStreamNoticeEvent, StreamStatePayload } from '@velaros/ipc/pro
 import type { BrowserWindow } from 'electron'
 
 import type { VelarosSession } from '@velaros-ai/velaros'
-import type { ComputerSpacePort } from '@velaros-ai/velaros/computer'
 import type { GoalControl, GoalState } from '@velaros-ai/velaros/contracts'
 import type { RuntimeNoteRead } from '@velaros-ai/velaros/contracts'
 import {
@@ -15,11 +14,9 @@ import {
   toNullable,
 } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
-import type { MarkItDownLaunchSpec } from '@velaros-ai/velaros/office'
 import type { ActPresentation } from '@velaros-ai/velaros/renderer'
 import { createActEventProjector } from '@velaros-ai/velaros/renderer'
 import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
-import type { SkillRegistryApi } from '@velaros-ai/velaros/skills'
 import type { WebSpacePort } from '@velaros-ai/velaros/web'
 
 import { ConversationAgentNotice } from '../../../shared/conversation/ConversationAgent'
@@ -60,8 +57,6 @@ import type {
   ConversationWorkspaceOptions,
 } from '../../domain/types/ConversationTypes'
 import type { AgentFeedbackApi } from '../../domain/types/FeedbackTypes'
-import type { FeatureService } from '../services/FeatureService'
-import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 import { ConversationSessionStore } from '../state/ConversationSessionStore'
 import type { ProductAnalyticsMetricsApi } from '../state/ProductAnalyticsMetrics'
 
@@ -85,7 +80,7 @@ import { ConversationTextBoard } from './ConversationText'
 import { ConversationThinkingBoard } from './ConversationThinking'
 import { ConversationTraceQueue } from './ConversationTraceQueue'
 import { ConversationUsageAccounting } from './ConversationUsageAccounting'
-import { WorkspaceSession } from './WorkspaceSession'
+import { WorkspaceSession, type WorkspaceSessionOptions } from './WorkspaceSession'
 
 /** 会话控制操作遇到运行中的会话怎么办：readActive 读活动运行时；controlActive 改活动运行时，stopAfter 改完停下这一轮。 */
 type SessionControlOptions =
@@ -110,23 +105,12 @@ interface ConversationStreamSink {
 }
 
 /** Desktop 为当前 Platform 主聊天提供的依赖。 */
-interface ConversationRuntimeOptions {
+interface ConversationRuntimeOptions extends WorkspaceSessionOptions {
   memoryBusy?(sessionId: string, busy: boolean): void
   deleteMemorySession?(sessionId: string): Promise<void>
   analytics?: ProductAnalyticsMetricsApi
 
-  /** 当前应用安装的 Skill，每轮持有独立版本租约。 */
-  computer?: ComputerSpacePort
-  locateMarkItDown?: () => Nullable<MarkItDownLaunchSpec>
-  skills?: SkillRegistryApi
-  features?: FeatureService
   feedback?: AgentFeedbackApi
-  /** 产品随包提供的标准 Node 可执行文件；Node 测试宿主可使用自身入口。 */
-  nodeExecutable: string
-  /** 发行版独立 Node 的默认 npm 环境根目录。 */
-  nodePackagesDirectory?: string
-  /** 应用共用的本机 shell 宿主：每轮借用，会话删除时停掉它的后台任务。 */
-  shells: ShellHostRegistryApi
   /** 产品会话数据根目录。 */
   dataDir: string
   /** 按当前请求解析模型、服务商与权限。 */
@@ -224,15 +208,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   private readonly storage: ConversationSessionStore
 
   public constructor(private readonly options: ConversationRuntimeOptions) {
-    this.workspace = new WorkspaceSession(
-      options.shells,
-      options.nodeExecutable,
-      options.nodePackagesDirectory,
-      options.skills,
-      options.computer,
-      options.locateMarkItDown,
-      options.features
-    )
+    this.workspace = new WorkspaceSession(options)
     this.storage = new ConversationSessionStore(options.dataDir)
   }
 
@@ -503,6 +479,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       await Promise.all([...this.postprocessing.keys()].map((id) => this.stopPostprocessing(id)))
       this.notebookListeners.clear()
       this.settledListeners.clear()
+      this.outcomeListeners.clear()
     })
     return this.closing
   }
@@ -728,11 +705,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       signal.throwIfAborted()
       run.handle = await (this.options.open ?? ((options) => this.workspace.open(options)))({
         ...configuration,
-        skills: request.features?.map((item) => ({
-          name: item.id,
-          generation: item.generation,
-          grants: item.grants,
-        })),
         features: request.features,
         feedback: this.options.feedback,
         sessionId: request.sessionId,

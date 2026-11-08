@@ -3,6 +3,7 @@ import { test } from 'node:test'
 
 import {
   type ConversationRunChanges,
+  ConversationRunChangesLimits as Limits,
   ConversationRunChangesNotice,
   type ConversationRunFileChange,
 } from '@shared/conversation/ConversationRunChanges'
@@ -335,7 +336,11 @@ void test('controlled changes persist independent patches without inventing a cr
 
 void test('malformed controlled patch arrays do not enter saved messages', () => {
   const started = applyNoticeToSession(createSession({ id: 's' }), scriptNotice)
-  for (const patches of [[42], ['x'.repeat(256 * 1024 + 1)], Array(201).fill('x')]) {
+  for (const patches of [
+    [42],
+    ['x'.repeat(Limits.patchCharsPerFile + 1)],
+    Array(2).fill('x'.repeat(Math.floor(Limits.patchCharsPerFile / 2) + 1)),
+  ]) {
     const updated = applyNoticeToSession(
       started,
       changesNotice({
@@ -349,6 +354,25 @@ void test('malformed controlled patch arrays do not enter saved messages', () =>
       undefined
     )
   }
+})
+
+void test('one file may persist more patch segments than the patched-file count limit', () => {
+  const count = Limits.patchFiles + 1
+  const patches = Array<string>(count).fill('@@ -1 +1 @@\n-before\n+after\n')
+  const started = applyNoticeToSession(createSession({ id: 's' }), scriptNotice)
+  const updated = applyNoticeToSession(
+    started,
+    changesNotice({
+      ...changes,
+      runId: 'run-1',
+      files: [{ ...edited, patches, additions: count, deletions: count }],
+    })
+  )
+  assert.deepEqual(
+    updated.messages.find((item) => item.id === 'conversation:run:run-1')?.runChanges?.files[0]
+      ?.patches,
+    patches
+  )
 })
 
 void test('incomplete file-change records cannot use directory roots or inferred statistics', () => {

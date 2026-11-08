@@ -1,6 +1,7 @@
 import {
   isArray,
   isBoolean,
+  isEmpty,
   isFiniteNumber,
   isNonBlankString,
   isNull,
@@ -98,9 +99,17 @@ export function isConversationRunChanges(value: unknown): value is ConversationR
   )
     return false
   let patchChars = 0
+  let patchedFileCount = 0
   for (const file of value.files) {
     if (!isRunFileChange(file)) return false
-    patchChars += file.patches.reduce((total, patch) => total + patch.length, 0)
+    if (!isEmpty(file.patches)) patchedFileCount += 1
+    const filePatchChars = file.patches.reduce((total, patch) => total + patch.length, 0)
+    if (
+      patchedFileCount > ConversationRunChangesLimits.patchFiles ||
+      filePatchChars > ConversationRunChangesLimits.patchCharsPerFile
+    )
+      return false
+    patchChars += filePatchChars
   }
   return patchChars <= ConversationRunChangesLimits.patchCharsTotal
 }
@@ -126,9 +135,11 @@ function isRunFileChange(value: unknown): value is ConversationRunFileChange {
     isBoolean(value.patchOmitted) &&
     isBoolean(value.statsOmitted) &&
     isArray(value.patches) &&
-    value.patches.length <= ConversationRunChangesLimits.patchFiles &&
+    (isEmpty(value.patches) ||
+      value.additions + value.deletions <= ConversationRunChangesLimits.patchLinesPerFile) &&
     value.patches.every(
-      (patch) => isString(patch) && patch.length <= ConversationRunChangesLimits.patchCharsPerFile
+      (patch) =>
+        isNonBlankString(patch) && patch.length <= ConversationRunChangesLimits.patchCharsPerFile
     )
   )
 }

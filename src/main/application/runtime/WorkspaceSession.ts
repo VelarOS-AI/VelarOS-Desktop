@@ -23,6 +23,7 @@ import { computerOperations, type ComputerSpacePort } from '@velaros-ai/velaros/
 import { VelarComputerModule } from '@velaros-ai/velaros/computer/contracts'
 import {
   isBoolean,
+  isEmpty,
   isNonBlankString,
   isPlainObject,
   isTrue,
@@ -57,12 +58,8 @@ import { VelarSessionsModule } from '@velaros-ai/velaros/sessions/contracts'
 import {
   createSkillSession,
   skillComposition,
-  type SkillRegistryApi,
   type SkillSessionApi,
-  type SkillsOperationContext,
-  skillsOperations,
 } from '@velaros-ai/velaros/skills'
-import { VelarSkillsModule } from '@velaros-ai/velaros/skills/contracts'
 import { webOperations } from '@velaros-ai/velaros/web'
 import { VelarWebModule } from '@velaros-ai/velaros/web/contracts'
 
@@ -70,6 +67,7 @@ import {
   inferWorkspaceSpaceFromBindings,
   spaceRegistry,
 } from '../../../shared/capabilities/DesktopCapabilityScopeDescriptors'
+import { userFacingError } from '../../../shared/UserFacingError'
 import { AgentFeedbackCapability } from '../../domain/rules/AgentFeedbackCapability'
 import type {
   ConversationControlOptions,
@@ -85,12 +83,17 @@ import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 import { LoginConfirmation } from './ConversationInteractions'
 import { SkillEnvironmentOwner } from './SkillEnvironmentOwner'
 
-/** 工作区装配和空闲控制的资源所有权。 */
-interface WorkspaceSessionApi {
-  /** 打开可执行模型与工作区操作的主会话。 */
-  open(options: ConversationWorkspaceOptions): Promise<ConversationWorkspaceHandle>
-  /** 打开无模型的持久状态控制会话。 */
-  openControl(options: ConversationControlOptions): Promise<ConversationWorkspaceHandle>
+/** 工作区装配依赖；无扩展的宿主不需要产品能力服务。 */
+export interface WorkspaceSessionOptions {
+  /** 应用共用的本机 shell 宿主；会话结束后后台任务继续由它持有。 */
+  shells: ShellHostRegistryApi
+  /** 产品随包提供的标准 Node 可执行文件；Node 测试宿主可使用自身入口。 */
+  nodeExecutable: string
+  /** 发行版独立 Node 的默认 npm 环境根目录。 */
+  nodePackagesDirectory?: string
+  computer?: ComputerSpacePort
+  locateMarkItDown?: () => Nullable<MarkItDownLaunchSpec>
+  features?: FeatureService
 }
 
 // Platform 的公开预算合同只接受有限正整数，以其主任务使用的最大安全整数表示不限用量。
@@ -98,16 +101,9 @@ interface WorkspaceSessionApi {
 const WorkerRunTimeoutMs = 4 * 60 * 60 * 1000
 const AgentConcurrency = 4
 
-export class WorkspaceSession implements WorkspaceSessionApi {
-  public constructor(
-    private readonly shells: ShellHostRegistryApi,
-    private readonly nodeExecutable: string,
-    private readonly nodePackagesDirectory?: string,
-    private readonly skills?: SkillRegistryApi,
-    private readonly computer?: ComputerSpacePort,
-    private readonly locateMarkItDown?: () => Nullable<MarkItDownLaunchSpec>,
-    private readonly features?: FeatureService
-  ) {}
+/** 工作区装配和空闲控制的资源所有权。 */
+export class WorkspaceSession {
+  public constructor(private readonly dependencies: WorkspaceSessionOptions) {}
 
   /**
    * 只在公开 ESM 入口装配当前 Platform，保留隔离执行器与模板的包内路径。
@@ -162,17 +158,21 @@ export class WorkspaceSession implements WorkspaceSessionApi {
     try {
       const descriptor = spaceRegistry.get(space)
       const defaults = descriptor.defaultSkills
+      const selected = options.features ?? []
+      const features = this.dependencies.features
+      if (!features && (!isEmpty(selected) || !isEmpty(defaults)))
+        throw userFacingError('UNAVAILABLE', 'Feature service is required by this workspace.', {
+          key: 'errors.conversation.featuresUnavailable',
+        })
       const projectEnabled = descriptor.environment.modules.includes(VelarProjectModule.specifier)
-      const registry = this.features?.runtime(options.features ?? []) ?? this.skills
-      const featureInstructions = this.features
-        ? await this.features.instructions(options.features ?? [])
-        : ''
+      const registry = features?.runtime(selected)
+      const featureInstructions = features ? await features.instructions(selected) : ''
       skills = registry
         ? await createSkillSession({
             registry,
             selection: skillComposition.select(
               await registry.list(),
-              options.skills ?? [],
+              selected.map(({ id, ...selection }) => ({ name: id, ...selection })),
               defaults
             ),
           })
@@ -180,19 +180,26 @@ export class WorkspaceSession implements WorkspaceSessionApi {
       const grants = skills?.catalog.flatMap((skill) => skill.grants) ?? []
       const hostModules: Record<string, OperationModuleDefinition> = {}
       if (skills && registry)
-        skillOwner = new SkillEnvironmentOwner(skills, registry, this.shells, options.sessionId)
+        skillOwner = new SkillEnvironmentOwner(
+          skills,
+          registry,
+          this.dependencies.shells,
+          options.sessionId
+        )
       let node: VelarosRuntimeOptions['node']
       const modules: Array<NonNullable<VelarosRuntimeOptions['modules']>[number]> = []
       if (shellRoot) {
-        modules.push(createAgentConsoleModule(this.shells, options.sessionId, shellRoot))
-        const shell = this.shells.host(shellRoot)
+        modules.push(
+          createAgentConsoleModule(this.dependencies.shells, options.sessionId, shellRoot)
+        )
+        const shell = this.dependencies.shells.host(shellRoot)
 
         const execution = createNodeExecutionEnvironment({
           cwd: shellRoot,
           directory: resolve(options.dataDir, 'node'),
           host: shell,
-          executable: this.nodeExecutable,
-          packageDirectory: this.nodePackagesDirectory,
+          executable: this.dependencies.nodeExecutable,
+          packageDirectory: this.dependencies.nodePackagesDirectory,
           runtime: skills?.environment,
           authorize: async () => {
             options.signal.throwIfAborted()
@@ -201,44 +208,23 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         })
         node = {
           ...execution,
+          // 工厂返回类实例，展开不包含原型方法；调用时保留执行器自己的接收者。
           execute: (request, output, signal) => execution.execute(request, output, signal),
           acquireRuntime: skills ? (signal) => skills!.acquireRuntime(signal) : undefined,
         }
 
-        if (skills && this.features)
+        if (skills && features)
           modules.push(
             createCapabilityModule({
               surface: VelarFeaturesModule,
               implementation: featuresOperations,
               instanceId: options.sessionId,
               context: (call): FeaturesOperationContext => ({
-                features: this.features!.host(shellRoot, skills!, options.features ?? []),
+                features: features.host(shellRoot, skills!, selected),
                 abortSignal: call.signal,
                 recordEffect: call.recordEffect,
                 authorize: (operation, input, signal) =>
                   confirm(`Feature ${operation}\n${stringifyPretty(input)}`, signal),
-              }),
-            })
-          )
-        else if (skills && registry)
-          modules.push(
-            createCapabilityModule({
-              surface: VelarSkillsModule,
-              implementation: skillsOperations,
-              instanceId: options.sessionId,
-              context: (call): SkillsOperationContext => ({
-                registry,
-                lease: skills!,
-                session: skills!,
-                cwd: shellRoot,
-                sourceScope: 'unrestricted',
-                abortSignal: call.signal,
-                recordEffect: call.recordEffect,
-                authorize: (mutation, signal) =>
-                  confirm(
-                    `Skill ${mutation.operation}\n${stringifyPretty(mutation.request)}`,
-                    signal
-                  ),
               }),
             })
           )
@@ -249,7 +235,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         // 项目里路径相对项目根、出不了项目；系统会话里按上面的换算，整台机器都是它的根。
         const office: OfficeSpacePort = {
           getRootPath: () => root ?? parse(shellRoot).root,
-          locateMarkItDown: () => toNullable(this.locateMarkItDown?.()),
+          locateMarkItDown: () => toNullable(this.dependencies.locateMarkItDown?.()),
           inspectEnvironment: async (commands) => ({
             commands: (await shell.inspectEnvironment(commands)).commands,
           }),
@@ -357,14 +343,14 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         ]
         for (const module of browserModules) hostModules[module.binding.moduleId] = module
       }
-      if (this.computer && grants.includes(VelarComputerModule.specifier))
+      if (this.dependencies.computer && grants.includes(VelarComputerModule.specifier))
         hostModules[VelarComputerModule.specifier] = createCapabilityModule({
           surface: VelarComputerModule,
           implementation: computerOperations,
           instanceId: 'desktop',
           context: (call) => ({
             abortSignal: call.signal,
-            computer: this.computer!,
+            computer: this.dependencies.computer!,
             attachImage: (image) => call.attach({ type: 'image-data', ...image }),
           }),
         })

@@ -82,9 +82,7 @@ class AccountRuntime implements AccountRuntimeApi {
     const pending = Promise.allSettled([lock, this.transition, this.refreshing])
     void pending
       .then(async (results) => {
-        const failures = results.flatMap((result) =>
-          result.status === 'rejected' ? [result.reason] : []
-        )
+        const failures = rejectedReasons(results)
         try {
           await this.options.ingress.stop()
           // @arch-guard:suspend code-style/require-error-logging 理由：入口停止失败收进 failures，与其余收尾失败一起以 AggregateError 拒绝关闭回执。

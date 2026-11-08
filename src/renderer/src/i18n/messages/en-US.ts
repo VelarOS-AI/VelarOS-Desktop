@@ -1075,6 +1075,8 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
         'A session can belong to only one folder. Please back up and repair {path}: remove the duplicated session from the extra folder, then restart VelarOS.',
     },
     conversation: {
+      featuresUnavailable:
+        'This chat cannot use the selected features. Restart the app and try again.',
       closing: 'This conversation is closing.',
       closingOrInvalid: 'This conversation is closing or its identity is invalid.',
       alreadyRunning: 'This conversation is already running. Add guidance or stop it first.',

@@ -74,7 +74,7 @@ for (const mode of ['complete', 'cancel', 'deadline']) {
           yield { type: 'finish', reason: 'stop' }
         },
       }
-      const handle = await new WorkspaceSession(shells, process.execPath).open({
+      const handle = await new WorkspaceSession({ shells, nodeExecutable: process.execPath }).open({
         sessionId: `budget-${mode}`,
         dataDir: join(directory, 'state'),
         shellRoot: directory,

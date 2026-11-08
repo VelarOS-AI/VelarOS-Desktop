@@ -1,7 +1,9 @@
 // 从当前 ScriptAct 的权威追踪提取数字；正文、参数、路径和错误文本不进入统计状态。
 import type { ActExecutionSummary, ActTurnTrace } from '@velaros-ai/velaros/contracts'
 import { isFiniteNumber } from '@velaros-ai/velaros/core'
+import { VelarFeaturesModule } from '@velaros-ai/velaros/features'
 
+import { AgentConsoleCapability } from '../../domain/rules/AgentConsoleCapability'
 import { emptySnapshot } from '../../domain/rules/AnalyticsRules'
 import type {
   CounterName,
@@ -14,9 +16,9 @@ const FeatureCounters: Readonly<Record<string, CounterName>> = {
   'velaros:browser': 'features.browser',
   'velaros:devtools': 'features.browser',
   'velaros:cdp': 'features.browser',
-  'velaros:shell': 'features.terminal',
+  [AgentConsoleCapability.specifier]: 'features.terminal',
   'velaros:web': 'features.web',
-  'velaros:skills': 'features.skills',
+  [VelarFeaturesModule.specifier]: 'features.skills',
   'velaros:memory': 'features.memory',
   'velaros:widget': 'features.widget',
   'velaros:computer': 'features.computer',

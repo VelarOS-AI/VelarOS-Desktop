@@ -22,7 +22,6 @@ import type { MemoryScopeApi, MemoryScopePort } from '@velaros-ai/velaros/memory
 import type { ModelDriver } from '@velaros-ai/velaros/model'
 import type { ActEventProjectorApi, ActPresentation } from '@velaros-ai/velaros/renderer'
 import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
-import type { SkillSelection } from '@velaros-ai/velaros/skills/contracts'
 import type { WebSpacePort } from '@velaros-ai/velaros/web'
 
 import type { MemoryCaptureSource } from '../rules/MemoryCaptureRules'
@@ -79,8 +78,7 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   space?: ChatSendRequest['space']
   /** 没有项目根时 shell 的执行根：系统会话的系统工作区。 */
   shellRoot?: string
-  /** 内部依赖环境快照；产品选择使用 features。 */
-  skills?: readonly SkillSelection[]
+  /** 本轮产品能力选择；内部依赖环境由工作区装配器统一派生。 */
   features?: ChatSendRequest['features']
   instructions?: string
   agentInstructions?: string

@@ -1,8 +1,11 @@
 import { expect, test } from 'bun:test'
 
 import type { ActExecutionSummary, ActTurnTrace } from '@velaros-ai/velaros/contracts'
+import { VelarFeaturesModule } from '@velaros-ai/velaros/features'
+import { VelarCodeModule } from '@velaros-ai/velaros/project/contracts'
 
 import { ConversationAnalytics } from '@main/application/runtime/ConversationAnalytics'
+import { AgentConsoleCapability } from '@main/domain/rules/AgentConsoleCapability'
 
 function trace(
   executions: ActExecutionSummary[],
@@ -52,6 +55,39 @@ function trace(
     gaps: [],
   }
 }
+
+test('current capability specifiers are counted once without retired product aliases', () => {
+  const collector = new ConversationAnalytics()
+  const calls: ActTurnTrace['invocations'] = [
+    AgentConsoleCapability.specifier,
+    VelarFeaturesModule.specifier,
+    VelarCodeModule.specifier,
+    'velaros:shell',
+    'velaros:skills',
+  ].map((moduleId, index): ActTurnTrace['invocations'][number] => ({
+    id: `call-${index}`,
+    executionId: 'execution',
+    chars: 0,
+    body: '',
+    truncated: false,
+    summary: {
+      moduleId,
+      operation: 'read',
+      status: 'succeeded',
+      effect: 'none',
+      input: '',
+      output: '',
+      inputTruncated: false,
+      outputTruncated: false,
+    },
+  }))
+  collector.record(trace([], calls))
+  collector.record(trace([], calls))
+  const result = collector.finish('completed', 0)
+  expect(result.counters.get('features.terminal')).toBe(1)
+  expect(result.counters.get('features.skills')).toBe(1)
+  expect(result.counters.get('features.project')).toBe(1)
+})
 
 test('ScriptAct polling deduplicates executions and late capability receipts without retaining private data', () => {
   const collector = new ConversationAnalytics()

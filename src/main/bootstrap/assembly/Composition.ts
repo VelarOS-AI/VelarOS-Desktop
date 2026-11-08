@@ -165,7 +165,6 @@ class MainComposition {
         appVersion: app.getVersion(),
         logs: new FeedbackLogReader(storagePathService.getMainLogPath()),
       }),
-      skills: features.runtime(),
       features,
       computer,
       locateMarkItDown: () => {

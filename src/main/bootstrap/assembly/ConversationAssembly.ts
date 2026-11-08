@@ -8,7 +8,6 @@ import { toOptional } from '@velaros-ai/velaros/core'
 import type { AgentModelResolverApi } from '@velaros-ai/velaros/model'
 import type { MarkItDownLaunchSpec } from '@velaros-ai/velaros/office'
 import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
-import type { SkillRegistryApi } from '@velaros-ai/velaros/skills'
 import type { WebSpacePort } from '@velaros-ai/velaros/web'
 
 import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
@@ -54,7 +53,6 @@ export function assembleConversation(deps: {
   memory: MemoryServiceApi
   computer?: ComputerSpacePort
   locateMarkItDown?: () => Nullable<MarkItDownLaunchSpec>
-  skills: SkillRegistryApi
   features: FeatureService
   feedback: AgentFeedbackApi
   browser: Pick<BrowserServiceApi, 'conversation' | 'getSite'>
@@ -72,7 +70,6 @@ export function assembleConversation(deps: {
     memoryBusy: (sessionId, busy) => deps.memory.capture.setBusy(sessionId, busy),
     deleteMemorySession: (sessionId) => deps.memory.capture.deleteSession(sessionId),
     analytics: productAnalyticsMetrics,
-    skills: deps.skills,
     features: deps.features,
     computer: deps.computer,
     locateMarkItDown: deps.locateMarkItDown,

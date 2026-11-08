@@ -5,7 +5,6 @@ import { formatPatch, parsePatch, reversePatch } from 'diff'
 import type { ActTracePage, ActTraceQuery } from '@velaros-ai/velaros'
 import {
   isArray,
-  isEmpty,
   isFalse,
   isFiniteNumber,
   isNull,
@@ -136,6 +135,8 @@ class ControlledRunChanges implements ConversationRunChangesTrack {
     const files = new Map<string, ConversationRunFileChange>()
     const originals = new Map<string, Commit>()
     const seen = new Set<string>()
+    const omittedFiles = new Set<string>()
+    const patchedFiles = new Set<string>()
     let patchChars = 0
     for (const commit of this.commits) {
       // 传输重试可以有新的调用号，同一次提交或撤回只计一次（包括本轮之前的记录）。
@@ -155,8 +156,12 @@ class ControlledRunChanges implements ConversationRunChangesTrack {
         if (!safePath(path) || !isReviewableRunFileChange({ path, binary: false })) continue
         const key = `${root}\0${path}`
         let file = files.get(key)
+        const isFirstChange = !file
         if (!file) {
-          if (files.size >= Limits.files) continue
+          if (files.size >= Limits.files) {
+            omittedFiles.add(key)
+            continue
+          }
           file = {
             root,
             path,
@@ -171,7 +176,7 @@ class ControlledRunChanges implements ConversationRunChangesTrack {
           files.set(key, file)
         }
         // 状态只表述独立操作；多次操作不伪装为首尾净状态。
-        if (isEmpty(file.patches) && original && path in original.newRevisions) {
+        if (isFirstChange && original && path in original.newRevisions) {
           const added = !(path in original.oldRevisions)
           const deleted = original.newRevisions[path] === 'deleted'
           file.status =
@@ -194,20 +199,32 @@ class ControlledRunChanges implements ConversationRunChangesTrack {
           file.additions += reversed ? stats.deletions : stats.additions
           file.deletions += reversed ? stats.additions : stats.deletions
         } else if (!patches.has(path)) file.statsOmitted = true
-        for (const patch of patches.get(path) ?? []) {
-          if (!stats) {
+        const filePatches = patches.get(path) ?? []
+        if (!stats)
+          for (const patch of filePatches) {
             file.additions += patch.additions
             file.deletions += patch.deletions
           }
+        let filePatchChars = file.patches.reduce((total, patch) => total + patch.length, 0)
+        if (file.additions + file.deletions > Limits.patchLinesPerFile) {
+          patchChars -= filePatchChars
+          file.patches = []
+          patchedFiles.delete(key)
+          file.patchOmitted = true
+          continue
+        }
+        for (const patch of filePatches) {
           if (
-            patch.text.length > Limits.patchCharsPerFile ||
+            filePatchChars + patch.text.length > Limits.patchCharsPerFile ||
             patchChars + patch.text.length > Limits.patchCharsTotal ||
-            file.patches!.length >= Limits.patchFiles
+            (!patchedFiles.has(key) && patchedFiles.size >= Limits.patchFiles)
           ) {
             file.patchOmitted = true
             continue
           }
-          file.patches!.push(patch.text)
+          file.patches.push(patch.text)
+          patchedFiles.add(key)
+          filePatchChars += patch.text.length
           patchChars += patch.text.length
         }
       }
@@ -218,7 +235,7 @@ class ControlledRunChanges implements ConversationRunChangesTrack {
       root: files.values().next().value!.root,
       capturedAt: Date.now(),
       files: [...files.values()],
-      omittedFiles: 0,
+      omittedFiles: omittedFiles.size,
       error: null,
     }
   }
