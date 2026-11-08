@@ -12,24 +12,34 @@ import { isEmpty, isPresent } from '@velaros-ai/velaros/core'
 
 import { BackgroundTaskList } from '@/features/tasks/background/BackgroundTaskList'
 import { useBackgroundTasksPageModel } from '@/features/tasks/background/useBackgroundTasksPageModel'
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
 
 import styles from '@/styles/pages/TasksPage.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 
+interface TaskTermination {
+  id: symbol
+  task: SystemBackgroundTaskRecord
+  submitting: boolean
+}
+
 export default function TasksPage(): ReactElement {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const background = useBackgroundTasksPageModel()
-  const [terminateTarget, setTerminateTarget] = useState<Nullable<SystemBackgroundTaskRecord>>(null)
-  const [submitting, setSubmitting] = useState(false)
+  const [termination, setTermination] = useState<Nullable<TaskTermination>>(null)
 
   const confirmTerminate = async (): Promise<void> => {
-    if (!terminateTarget) return
-    setSubmitting(true)
-    const ok = await background.terminate(terminateTarget)
-    setSubmitting(false)
-    if (ok) setTerminateTarget(null)
+    if (!termination || termination.submitting) return
+    setTermination((current) =>
+      current?.id === termination.id ? { ...current, submitting: true } : current
+    )
+    const ok = await background.terminate(termination.task)
+    setTermination((current) => {
+      if (current?.id !== termination.id) return current
+      return ok ? null : { ...current, submitting: false }
+    })
   }
 
   return (
@@ -53,23 +63,35 @@ export default function TasksPage(): ReactElement {
           </div>
 
           <section className={cx('section')} data-tour-id="background-task-list">
-            {background.loading ? (
+            {background.error && (
+              <div role="alert" className={cx('emptyState')}>
+                {translateAppErrorMessage(locale, background.error)}
+              </div>
+            )}
+            {background.loading && isEmpty(background.tasks) ? (
               <div className={cx('loadingRow')}>
                 <Spin spinning />
               </div>
             ) : isEmpty(background.tasks) ? (
-              <div className={cx('emptyState')}>{t('tasksPage.backgroundEmpty')}</div>
+              !background.error && (
+                <div className={cx('emptyState')}>{t('tasksPage.backgroundEmpty')}</div>
+              )
             ) : (
-              <BackgroundTaskList tasks={background.tasks} onTerminate={setTerminateTarget} />
+              <BackgroundTaskList
+                tasks={background.tasks}
+                onTerminate={(task) =>
+                  setTermination({ id: Symbol('task-termination'), task, submitting: false })
+                }
+              />
             )}
           </section>
         </div>
       </div>
 
       <SettingsPanelDialog
-        open={isPresent(terminateTarget)}
+        open={isPresent(termination)}
         onOpenChange={(open) => {
-          if (!open) setTerminateTarget(null)
+          if (!open) setTermination(null)
         }}
         title={t('tasksPage.terminateDialogTitle')}
         description={t('tasksPage.terminateDialogDescription')}
@@ -80,15 +102,15 @@ export default function TasksPage(): ReactElement {
             <Button
               variant="outline"
               size="sm"
-              disabled={submitting}
-              onClick={() => setTerminateTarget(null)}
+              disabled={termination?.submitting}
+              onClick={() => setTermination(null)}
             >
               {t('common.cancel')}
             </Button>
             <Button
               variant="destructive"
               size="sm"
-              disabled={submitting}
+              disabled={termination?.submitting}
               onClick={() => void confirmTerminate()}
             >
               {t('tasksPage.terminate')}
