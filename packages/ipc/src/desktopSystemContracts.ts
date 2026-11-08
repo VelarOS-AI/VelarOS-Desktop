@@ -60,8 +60,8 @@ export interface SystemRevealPathResult {
   revealed: boolean
 }
 
-/** 任务起来了、被停下了、自己退出了。 */
-export type SystemBackgroundTasksChangedKind = 'recorded' | 'terminated' | 'exited'
+/** 任务已登记或已确认退出；控制动作本身不代表收尾完成。 */
+export type SystemBackgroundTasksChangedKind = 'recorded' | 'exited'
 
 export interface SystemBackgroundTasksChangedEvent {
   kind: 'velaros.systemBackgroundTasksChanged'

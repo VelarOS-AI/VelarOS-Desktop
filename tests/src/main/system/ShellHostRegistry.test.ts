@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -72,7 +73,7 @@ async function readUntilExit(shells: ShellHostRegistryApi, sessionId: string, ta
     const read = await shells.readConsoleOutput({ sessionId, taskId, cursor })
     text += read.text
     cursor = read.cursor
-    if (read.status !== 'running') return { text, last: read }
+    if (read.status === 'exited') return { text, last: read }
     if (Date.now() > deadline) throw new Error('console task did not finish in time')
     await new Promise((resolve) => setTimeout(resolve, 50))
   }
@@ -139,7 +140,7 @@ void describe('shared shell hosts', () => {
       assert.equal(report.terminated, true)
       assert.equal(report.statusBefore, 'running')
       assert.equal(report.statusAfter, 'exited')
-      assert.deepEqual(events.at(-1)?.changeKind, 'terminated')
+      assert.deepEqual(events.at(-1)?.changeKind, 'exited')
       assert.deepEqual(await shells.listBackgroundTasks({ onlyRunning: true }), [])
     })
   })
@@ -190,7 +191,7 @@ void describe('shared shell hosts', () => {
       assert.deepEqual(await shells.listBackgroundTasks({ onlyRunning: true }), [])
       assert.deepEqual(
         events
-          .filter((event) => event.changeKind === 'terminated')
+          .filter((event) => event.changeKind === 'exited')
           .map((event) => event.sessionId)
           .sort(),
         ['session-a', 'session-b']
@@ -242,7 +243,7 @@ void describe('shared shell hosts', () => {
     })
   })
 
-  void test('interrupting a console command stops it like Ctrl+C', async () => {
+  void test('interrupting a console command follows the platform control contract', async () => {
     await withRegistry(async (shells) => {
       const { task } = await shells.startConsoleCommand({
         sessionId: 'session-a',
@@ -256,6 +257,15 @@ void describe('shared shell hosts', () => {
       const { last } = await readUntilExit(shells, 'session-a', task.id)
       assert.equal(last.status, 'exited')
     })
+  })
+
+  void test('task ownership follows real terminal receipts and waits for asynchronous cleanup', () => {
+    const output = execFileSync(
+      process.execPath,
+      [join(import.meta.dirname, 'fixtures/shellHostLifecycle.mjs')],
+      { encoding: 'utf8', timeout: 10_000 }
+    )
+    assert.match(output, /Shell host lifecycle verified/u)
   })
 
   void test('another session cannot read, type into or interrupt a console', async () => {

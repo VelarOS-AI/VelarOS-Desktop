@@ -8,7 +8,6 @@ import type {
 
 import { Log } from '@velaros-ai/velaros/core'
 import { AppError, type ErrorCode } from '@velaros-ai/velaros/core/error'
-import { type TimerLease, TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 import type {
   LocalShellHostApi,
   LocalShellHostOptions,
@@ -97,7 +96,7 @@ export interface ShellHostRegistryApi {
   readConsoleOutput(request: ShellConsoleOutputRequest): Promise<SystemConsoleOutput>
   /** 往控制台写一段输入，缺省在末尾补回车。 */
   writeConsoleInput(request: ShellConsoleInputRequest): Promise<ShellConsoleControlResult>
-  /** 给控制台发中断，相当于按 Ctrl+C。 */
+  /** 请求中断控制台；PTY 为 Ctrl+C，POSIX 管道为 SIGINT，Windows 管道终止受管进程树。 */
   interruptConsole(request: ShellConsoleInterruptRequest): Promise<ShellConsoleControlResult>
   /** 改控制台的终端尺寸；不在终端里跑的任务没有尺寸，`accepted` 为 false。 */
   resizeConsole(request: ShellConsoleResizeRequest): Promise<ShellConsoleControlResult>
@@ -110,8 +109,6 @@ export interface ShellHostRegistryApi {
 }
 
 export class ShellHostRegistry implements ShellHostRegistryApi {
-  /** 有任务在跑时，每隔这么久看一次哪些自己退出了。 */
-  private static readonly ExitCheckIntervalMs = 1_000
   /** 宿主停任务失败时的错误码对应给用户看的文案。 */
   private static readonly TerminateFailureKeys: Partial<Record<ErrorCode, string>> = {
     NOT_FOUND: 'errors.backgroundTasks.notFound',
@@ -125,10 +122,6 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
   private readonly consoleListeners = new Set<ConsoleOutputListener>()
   /** 正在订阅新输出的控制台任务 → 退订函数；任务结束或被停下时退订。 */
   private readonly consoleWatches = new Map<string, () => void>()
-  /** 在跑的任务 → 所属会话；自己退出时据此通知。 */
-  private readonly running = new Map<string, Nullable<string>>()
-  private readonly timers = new TimerScope({ name: 'ShellHostRegistry' })
-  private exitCheck?: TimerLease
   private closing?: Promise<void>
 
   constructor(
@@ -142,13 +135,18 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
     return {
       runCommand: async (command, options, allowDangerous, signal) => {
         this.assertOpen()
-        const result = await host.runCommand(command, options, allowDangerous, signal)
-        const started = result.backgroundProcess
-        if (started?.taskId) {
-          this.recordStarted(started.taskId, started.sessionId)
-          if (started.console) this.watchConsole(host, started.taskId, started.sessionId)
-        }
-        return result
+        return host.runCommand(
+          command,
+          {
+            ...options,
+            onBackgroundTaskState: (task) => {
+              this.recordTaskState(host, task)
+              return options?.onBackgroundTaskState?.(task)
+            },
+          },
+          allowDangerous,
+          signal
+        )
       },
       runObservationCommand: (command, options, signal) =>
         host.runObservationCommand!(command, options, signal),
@@ -179,9 +177,6 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
     const report = await owner.host.terminateBackgroundTask(request).catch((error: unknown) => {
       throw ShellHostRegistry.explainTerminateFailure(error)
     })
-    this.running.delete(report.taskId)
-    this.unwatchConsole(report.taskId)
-    this.notify('terminated', report.sessionId, [report.taskId])
     await this.settleNotifications()
     return report
   }
@@ -214,18 +209,21 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
   }
 
   public async terminateAll(): Promise<void> {
-    const tasks = await this.listBackgroundTasks({ onlyRunning: true })
-    // 宿主的释放就是强杀它起过的全部后台进程并清空任务表；释放后的宿主照常能跑新命令。
-    await Promise.all([...this.hosts.values()].map((host) => host.dispose()))
-    for (const task of tasks) {
-      this.running.delete(task.id)
-      this.unwatchConsole(task.id)
-    }
-    this.notifyBySession(
-      'terminated',
-      tasks.map((task) => [task.id, task.sessionId])
+    // 每个宿主的真实终态经调用时安装的 hook 交付；失败保留未确认任务，不从缺席推断退出。
+    const outcomes = await Promise.allSettled(
+      [...this.hosts.values()].map((host) => host.dispose())
     )
     await this.settleNotifications()
+    const failures = rejectedReasons(outcomes)
+    if (failures.length)
+      throw userFacingError(
+        'PLATFORM',
+        '部分后台任务的退出与管道收尾尚未确认。',
+        {
+          key: 'errors.backgroundTasks.terminationUnconfirmed',
+        },
+        { cause: new AggregateError(failures, 'Background task cleanup is incomplete') }
+      )
   }
 
   public async startConsoleCommand({
@@ -272,24 +270,12 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
   public async interruptConsole(
     request: ShellConsoleInterruptRequest
   ): Promise<ShellConsoleControlResult> {
-    const { host, task } = await this.requireTask(request.taskId, request.sessionId)
-    const result = await host.interruptConsole(request)
-    if (
-      process.platform !== 'win32' ||
-      task.console?.channel !== 'pipe' ||
-      result.accepted ||
-      result.status !== 'running'
-    )
-      return result
-    // Platform 0.6.61 的管道中断使用非强制 taskkill，Windows 控制台进程会拒绝。
-    // 走已有受管任务终止接口，仍核对进程身份并等待退出；PTY 保留真正的 Ctrl+C。
-    const report = await this.terminateBackgroundTask({ ...request, force: true })
-    return {
-      taskId: report.taskId,
-      accepted: report.terminated,
-      status: report.statusAfter,
-      message: report.message,
-    }
+    const { host } = await this.requireTask(request.taskId, request.sessionId)
+    const result = await host.interruptConsole(request).catch((error: unknown) => {
+      throw ShellHostRegistry.explainTerminateFailure(error)
+    })
+    await this.settleNotifications()
+    return result
   }
 
   public async resizeConsole(
@@ -310,12 +296,22 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
   }
 
   public dispose(): Promise<void> {
-    this.closing ??= this.terminateAll().finally(() => {
-      this.timers.dispose()
-      this.listeners.clear()
-      this.consoleListeners.clear()
-    })
-    return this.closing
+    if (this.closing) return this.closing
+    const receipt = Promise.withResolvers<void>()
+    this.closing = receipt.promise
+    void this.terminateAll().then(
+      () => {
+        this.listeners.clear()
+        this.consoleListeners.clear()
+        receipt.resolve()
+      },
+      (error) => {
+        // 未确认任务仍由宿主持有；失败不撤销观察，也不把后续复核与重试锁死。
+        this.closing = undefined
+        receipt.reject(error)
+      }
+    )
+    return receipt.promise
   }
 
   private assertOpen(): void {
@@ -355,18 +351,16 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
     })
   }
 
-  /** 记下刚在后台起来的任务、通知订阅者，并开始留意它什么时候自己退出。 */
-  private recordStarted(taskId: string, sessionId: Nullable<string>): void {
-    this.running.set(taskId, sessionId)
-    this.notify('recorded', sessionId, [taskId])
-    this.exitCheck ??= this.timers.every(
-      ShellHostRegistry.ExitCheckIntervalMs,
-      () =>
-        void this.checkExits().catch((error: unknown) =>
-          log.warn('检查后台任务是否退出失败', { error })
-        ),
-      { unref: true, label: 'exit-check' }
-    )
+  /** 在 owner 登记与真实收尾时观察，不依赖会被裁剪的历史列表或轮询快照。 */
+  private recordTaskState(host: LocalShellHostApi, task: ShellBackgroundTaskRecord): void {
+    if (task.status === 'running') {
+      this.notify('recorded', task.sessionId, [task.id])
+      if (task.console) this.watchConsole(host, task.id, task.sessionId)
+      return
+    }
+    if (task.status !== 'exited' || task.cleanupIncomplete) return
+    this.unwatchConsole(task.id)
+    this.notify('exited', task.sessionId, [task.id])
   }
 
   /**
@@ -391,33 +385,6 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
   private unwatchConsole(taskId: string): void {
     this.consoleWatches.get(taskId)?.()
     this.consoleWatches.delete(taskId)
-  }
-
-  /** 找出自己退出的任务，按会话通知；没有要留意的任务就停下。 */
-  private async checkExits(): Promise<void> {
-    const alive = new Set(
-      (await this.listBackgroundTasks({ onlyRunning: true })).map((task) => task.id)
-    )
-    const exited = [...this.running].filter(([taskId]) => !alive.has(taskId))
-    for (const [taskId] of exited) {
-      this.running.delete(taskId)
-      this.unwatchConsole(taskId)
-    }
-    this.notifyBySession('exited', exited)
-    if (this.running.size) return
-    this.exitCheck?.cancel()
-    this.exitCheck = undefined
-  }
-
-  /** 一批任务的同一种变更，按会话各发一条通知。 */
-  private notifyBySession(
-    changeKind: SystemBackgroundTasksChangedKind,
-    tasks: ReadonlyArray<readonly [taskId: string, sessionId: Nullable<string>]>
-  ): void {
-    const bySession = new Map<Nullable<string>, string[]>()
-    for (const [taskId, sessionId] of tasks)
-      bySession.set(sessionId, [...(bySession.get(sessionId) ?? []), taskId])
-    for (const [sessionId, taskIds] of bySession) this.notify(changeKind, sessionId, taskIds)
   }
 
   private notify(
