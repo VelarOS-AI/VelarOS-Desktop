@@ -98,7 +98,11 @@ Feature 的产品合同在 Platform 的 features 单元，底层环境继续复�
 
 自动翻译和下一步建议默认关闭，可在「AI 模型 → 辅助模型功能」分别开启或关闭，开关通过各任务的 `enabled` 保存并同步到已打开的会话。开启后使用当前会话选择的聊天模型及其供应商凭据。需要单独覆盖时，在数据根的 `config/settings.json` 中设置 `system.auxiliaryModels.thinkingTranslation` 或 `system.auxiliaryModels.chatSuggestions` 的 `provider` 与 `model`；两个值均填写时采用该覆盖。空值沿用当前聊天。工具调用协议可在同文件的 `system.advancedRuntime.toolProtocol` 配置为 `auto`、`tools` 或 `text`。
 
+新会话建议最多四条，下一步建议最多三条；提示与展示使用相同上限，材料不足时可以返回空列表。结构化输出由 schema 校验，展示只负责修剪空白、排序和去重。
+
 个人页的 Agent 反馈入口创建独立系统会话并预选内置问题反馈 Feature。`velaros:feedback` 由 Desktop 宿主提供，收集应用环境与最近主日志、本机脱敏后按当前会话确认策略上传，成功回执带反馈 id。
+
+反馈 ZIP 在解压前核对全部条目的路径和限额：压缩包最多 60 MB、100 个条目，单文件展开最多 5 MB，总展开最多 25 MB。仅解压支持的文本并校验实际大小和 CRC；二进制直接排除，上传包由脱敏文本重新生成。生成包最多包含 99 个证据文件与一份报告，报告计入展开预算；父目录只体现在文件路径中，两侧使用相同的条目与展开预算。
 
 宿主指令要求带内嵌 JavaScript、正则的大段 HTML 优先走 当前执行协议的 `blobs` 原文绑定，用 `velaros:program` 的 `blobs` 读取。JSON 传输编码完成后，原文直接写文件或传给 `widget.show`，避免再套模板或手工反转义。展示前检查最终内容的脚本语法、浏览器 `input pattern` 的 `v` 标志与正反例；交互验收在浏览器中另行完成。指令改善生成流程，不能替代每份产物的实际验证。
 

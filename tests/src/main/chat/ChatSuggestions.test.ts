@@ -5,7 +5,11 @@ import { createModelRequestClient } from '@velaros-ai/velaros/model'
 import { type ModelRequestClientApi, type ModelRequestObjectInput } from '@velaros-ai/velaros/model'
 
 import { AssistanceService } from '../../../../src/main/application/services/AssistanceService'
-import type { SuggestionMemoryContext } from '../../../../src/main/domain/rules/AssistanceRules'
+import type {
+  ChatSuggestionDraftSet,
+  SuggestionMemoryContext,
+} from '../../../../src/main/domain/rules/AssistanceRules'
+import { ChatSuggestionDraftSetSchema } from '../../../../src/main/domain/rules/AssistanceRules'
 
 type RecordedSuggestionRequest = Pick<
   ModelRequestObjectInput,
@@ -22,7 +26,7 @@ type RecordedSuggestionRequest = Pick<
 class SuggestionRequestRecorder {
   public readonly client = createModelRequestClient()
 
-  public constructor() {
+  public constructor(private readonly response: ChatSuggestionDraftSet = { suggestions: [] }) {
     this.client.generateObject = (request) => this.generateObject(request)
   }
   public readonly requests: RecordedSuggestionRequest[] = []
@@ -31,7 +35,7 @@ class SuggestionRequestRecorder {
     request: ModelRequestObjectInput<TOutput>
   ): Promise<TOutput> {
     this.requests.push(request)
-    return { suggestions: [] } as TOutput
+    return this.response as TOutput
   }
 }
 
@@ -82,6 +86,45 @@ function createSuggestionOwner(
 }
 
 void describe('chat suggestion request ownership', () => {
+  void test('each scene requests its actual card limit and keeps ranked, trimmed, distinct suggestions', async () => {
+    const response = ChatSuggestionDraftSetSchema.parse({
+      suggestions: [
+        { title: ' ', prompt: 'empty title', reason: 'reason', confidence: 1 },
+        { title: ' First ', prompt: ' Run tests ', reason: ' Check the change ', confidence: 0.9 },
+        { title: 'Duplicate', prompt: 'run TESTS', reason: 'same intent', confidence: 0.8 },
+        ...Array.from({ length: 5 }, (_, index) => ({
+          title: `Action ${index}`,
+          prompt: ` Next ${index} `,
+          reason: ' Useful follow-up ',
+          confidence: 0.7 - index * 0.1,
+        })),
+      ],
+    })
+    for (const [phase, limit] of [
+      ['new-session', 4],
+      ['next-turn', 3],
+    ] as const) {
+      const client = new SuggestionRequestRecorder(response)
+      const owner = createSuggestionOwner(client.client, memoryContext(5))
+      const result = await owner.generateSuggestions({
+        sessionId: 'session',
+        locale: 'en-US',
+        phase,
+        transcript: 'completed turn',
+      })
+      assert.deepEqual(
+        result.suggestions.map((entry) => entry.prompt),
+        ['Run tests', 'Next 0', 'Next 1', 'Next 2'].slice(0, limit)
+      )
+      assert.equal(result.suggestions[0]?.title, 'First')
+      assert.equal(result.suggestions[0]?.reason, 'Check the change')
+      assert.equal(result.suggestions[0]?.confidence, 0.9)
+      assert.ok(client.requests[0]!.system.includes(`Return up to ${limit} suggestions`))
+      assert.ok(client.requests[0]!.system.includes('Return an empty list'))
+      await owner.close()
+    }
+  })
+
   for (const locale of ['zh-CN', 'en-US'] as const) {
     for (const phase of ['new-session', 'next-turn'] as const) {
       void test(`${locale} ${phase} carries the scene prompt, memories and output schema`, async () => {

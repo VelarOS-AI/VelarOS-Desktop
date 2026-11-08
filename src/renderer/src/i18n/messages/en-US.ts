@@ -1117,6 +1117,13 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       providerUnsupported: 'Choose an available service from the model menu.',
       auxiliaryUnavailable: 'This auxiliary feature is turned off. Enable it in AI model settings.',
     },
+    feedback: {
+      expansionLimit: 'Expanded feedback evidence cannot exceed {maximumMB} MB.',
+      fileLimit: 'The evidence package can contain at most {maximumFiles} evidence files.',
+      checksumMismatch: 'The checksum for evidence file {path} is invalid. Recreate the ZIP file.',
+      archiveInvalid:
+        'The evidence ZIP is damaged or contains an unsafe path. Recreate the ZIP file.',
+    },
     storage: {
       payloadUnavailable:
         'Unable to read conversation content. Check the storage location and try again.',

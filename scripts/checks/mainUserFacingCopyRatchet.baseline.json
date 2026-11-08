@@ -1,6 +1,6 @@
 {
   "note": "主进程 AppError 中文硬编码文案的逐文件棘轮基线。只准降不准升；新增用户可见错误请走 userFacingError(@shared/UserFacingError)。清理后跑 `bun run scripts:run check:main-user-copy:update` 收紧。",
-  "total": 103,
+  "total": 91,
   "files": {
     "src/main/adapters/ipc/senderPolicy.ts": 2,
     "src/main/application/runtime/SessionAccess.ts": 2,
@@ -19,8 +19,8 @@
     "src/main/domain/rules/AccountOffline.ts": 10,
     "src/main/domain/rules/AccountRouting.ts": 4,
     "src/main/domain/rules/AccountSession.ts": 2,
-    "src/main/domain/rules/FeedbackEvidence.ts": 15,
-    "src/main/domain/rules/ModelExecutionChatConfig.ts": 6,
+    "src/main/domain/rules/FeedbackEvidence.ts": 9,
+    "src/main/domain/rules/ModelExecutionChatConfig.ts": 2,
     "src/main/domain/rules/StorageRules.ts": 2,
     "src/main/domain/rules/UpdatesRules.ts": 5,
     "src/main/infrastructure/HttpClient.ts": 3,

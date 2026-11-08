@@ -1073,6 +1073,12 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
       providerUnsupported: '请在模型菜单中重新选择可用服务。',
       auxiliaryUnavailable: '此辅助功能已关闭，可在 AI 模型设置中开启。',
     },
+    feedback: {
+      expansionLimit: '反馈证据展开后的总大小不能超过 {maximumMB} MB。',
+      fileLimit: '证据包最多包含 {maximumFiles} 个证据文件。',
+      checksumMismatch: '证据文件 {path} 校验失败，请重新压缩证据包。',
+      archiveInvalid: '证据压缩包损坏或包含不安全路径，请重新打包。',
+    },
     storage: {
       payloadUnavailable: '无法读取会话内容，请检查存储位置后重试。',
       historyUnavailable: '会话历史暂时无法读取，已停止保存。请检查磁盘和权限后重试。',

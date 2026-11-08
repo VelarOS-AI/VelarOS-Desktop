@@ -30,20 +30,24 @@ export const ChatSuggestionDraftSetSchema = z.object({
 
 export type ChatSuggestionDraftSet = z.infer<typeof ChatSuggestionDraftSetSchema>
 
+const ChatSuggestionLimits = {
+  'new-session': 4,
+  'next-turn': 3,
+} satisfies Record<ChatGenerateSuggestionsRequest['phase'], number>
+
 /** 按置信度生成去重后的建议卡。 */
 export function normalizeChatSuggestionDrafts(
   phase: ChatGenerateSuggestionsRequest['phase'],
   draftSet: ChatSuggestionDraftSet
 ): ChatGenerateSuggestionsResponse['suggestions'] {
-  const limit = phase === 'new-session' ? 4 : 3
   const seenPrompts = new Set<string>()
 
   return [...draftSet.suggestions]
     .sort((left, right) => right.confidence - left.confidence)
     .flatMap((draft) => {
-      const title = draft.title.trim().slice(0, 80)
-      const prompt = draft.prompt.trim().slice(0, 1_200)
-      const reason = draft.reason.trim().slice(0, 240)
+      const title = draft.title.trim()
+      const prompt = draft.prompt.trim()
+      const reason = draft.reason.trim()
       const promptKey = prompt.toLocaleLowerCase()
       if (!title || !prompt || !reason || seenPrompts.has(promptKey)) return []
 
@@ -54,11 +58,11 @@ export function normalizeChatSuggestionDrafts(
           title,
           prompt,
           reason,
-          confidence: Math.min(1, Math.max(0, draft.confidence)),
+          confidence: draft.confidence,
         },
       ]
     })
-    .slice(0, limit)
+    .slice(0, ChatSuggestionLimits[phase])
 }
 
 /** 按场景和界面语言生成建议指令。 */
@@ -83,7 +87,8 @@ export function buildChatSuggestionsSystemPrompt(
     'You generate short, optional suggestion cards for a desktop chat composer.',
     `Write in ${language}.`,
     ...phaseGuidance,
-    'Return 2 to 4 suggestions ordered by estimated likelihood, highest first.',
+    `Return up to ${ChatSuggestionLimits[phase]} suggestions ordered by estimated likelihood, highest first.`,
+    'Return an empty list when the supplied material supports no useful suggestion.',
     'Each prompt must be a complete first-person user message that can be sent as-is.',
     'Keep titles short, reasons to one short sentence, and confidence between 0 and 1.',
     'Return structured JSON only. Never include markdown fences.',

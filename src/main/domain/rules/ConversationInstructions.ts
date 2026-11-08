@@ -1,7 +1,5 @@
 import { createHash } from 'node:crypto'
 
-import { AppError } from '@velaros-ai/velaros/core/error'
-
 import type { ConversationHostInstructionOptions } from '../types/ConversationTypes'
 
 type DesktopInstructionAudience = 'main' | 'worker' | 'auxiliary'
@@ -98,8 +96,5 @@ export function composeDesktopInstructionManifest(
     }),
   ]
   const enabled = blocks.filter((item) => item.enabled)
-  const ids = new Set(enabled.map((item) => item.id))
-  if (ids.size !== enabled.length)
-    throw new AppError('VALIDATION', 'Desktop instruction block ids must be unique')
   return { text: enabled.map((item) => item.text).join('\n'), blocks }
 }
