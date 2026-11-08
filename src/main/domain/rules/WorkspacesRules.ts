@@ -27,18 +27,18 @@ export function mergeRoots(roots: string[], nextRootPath: string): string[] {
   )
 }
 
-const DesktopProjectRootMutationRequestSchema = withSession({
+const DesktopProjectRootRequestSchema = withSession({
   path: RequiredStringSchema,
-  scope: z.literal('project').optional(),
-  activate: z.boolean().optional(),
 })
 
 const SystemPathActionRequestSchema = withSession({ path: RequiredStringSchema })
 
 export const WorkspaceIpcRequestArgSchemas = {
-  [IpcChannel.Project_AddRoot]: single(DesktopProjectRootMutationRequestSchema),
+  [IpcChannel.Project_AddRoot]: single(
+    DesktopProjectRootRequestSchema.extend({ activate: z.boolean().optional() })
+  ),
   [IpcChannel.System_DeleteSession]: optionalSingle(OptionalSessionRequestSchema),
-  [IpcChannel.Project_SetActiveRoot]: single(DesktopProjectRootMutationRequestSchema),
+  [IpcChannel.Project_SetActiveRoot]: single(DesktopProjectRootRequestSchema),
   [IpcChannel.System_SetSystemWorkspaceActive]: optionalSingle(OptionalSessionRequestSchema),
   [IpcChannel.System_OpenPath]: single(
     withSession({ path: RequiredStringSchema, directoryOnly: z.boolean().optional() })

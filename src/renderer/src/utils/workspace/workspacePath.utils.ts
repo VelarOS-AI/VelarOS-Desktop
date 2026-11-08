@@ -1,4 +1,4 @@
-import { type ProjectRootEntry, ProjectRootSource } from '@velaros/ipc'
+import { type ProjectRootEntry } from '@velaros/ipc'
 
 import { isBlank, isEmpty, toNullable } from '@velaros-ai/velaros/core'
 import { currentPlatform as platformCompatibility } from '@velaros-ai/velaros/core/platform'
@@ -127,19 +127,13 @@ function compareRootLengthDescending(left: ProjectRootEntry, right: ProjectRootE
   return normalizePathForMatch(right.path).length - normalizePathForMatch(left.path).length
 }
 
-function getSortedProjectRoots(
-  projectRoots: readonly ProjectRootEntry[],
-  source?: ProjectRootEntry['source']
-): ProjectRootEntry[] {
-  return [...projectRoots]
-    .filter((root) => root.path.trim() && (!source || root.source === source))
-    .sort(compareRootLengthDescending)
+function getSortedProjectRoots(projectRoots: readonly ProjectRootEntry[]): ProjectRootEntry[] {
+  return [...projectRoots].filter((root) => root.path.trim()).sort(compareRootLengthDescending)
 }
 
 export function findWorkspaceRootForPath(
   path: string,
-  projectRoots: readonly ProjectRootEntry[],
-  source?: ProjectRootEntry['source']
+  projectRoots: readonly ProjectRootEntry[]
 ): Nullable<ProjectRootEntry> {
   const normalizedPath = path.trim()
   if (
@@ -150,7 +144,7 @@ export function findWorkspaceRootForPath(
     return null
 
   return toNullable(
-    getSortedProjectRoots(projectRoots, source).find(
+    getSortedProjectRoots(projectRoots).find(
       (root) => root.exists && isPathInsideRoot(normalizedPath, root.path)
     )
   )
@@ -259,11 +253,7 @@ export function formatWorkspacePathForDisplay(
   )
     return formatEmbeddedWorkspacePathsForDisplay(normalizedPath, projectRoots)
 
-  const projectRoot = findWorkspaceRootForPath(
-    normalizedPath,
-    projectRoots,
-    ProjectRootSource.Project
-  )
+  const projectRoot = findWorkspaceRootForPath(normalizedPath, projectRoots)
 
   if (projectRoot) return formatWorkspacePath(normalizedPath, projectRoot)
 

@@ -1,6 +1,5 @@
 import { type ComponentPropsWithoutRef, type ReactElement, type ReactNode, useState } from 'react'
 import { CaretDownIcon, CaretRightIcon, CheckIcon } from '@phosphor-icons/react'
-import { isProjectRootSource } from '@velaros/ipc'
 
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
@@ -70,9 +69,8 @@ export function WorkspaceSessionFlyout({
     error,
     isBrowserStartPageActive = false,
     isSystemWorkspaceActive,
-    projectRoots: allRoots,
+    projectRoots,
   } = workspace
-  const projectRoots = allRoots.filter((root) => isProjectRootSource(root.source))
   const hasProjectRoots = !isEmpty(projectRoots)
   const hasBrowserSiteUrls = !isEmpty(browserSiteUrls)
   const hasBrowserWorkspaceEntry = true

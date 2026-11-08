@@ -5,7 +5,6 @@
  * 不涉及主进程 IPC、也不派发 UI 事件；调用方在需要时自行组合 sessionSync / hydration。
  */
 import type { DesktopSpaceOverview } from '@velaros/ipc'
-import { isProjectRootSource } from '@velaros/ipc'
 
 import type {
   BrowserNavigationHistoryEntry,
@@ -252,11 +251,7 @@ export function toPersistedSessionWorkspace(
   previousWorkspace: PersistedSessionWorkspace = EmptyPersistedSessionWorkspace,
   navigationHistory?: LooseOptional<BrowserNavigationHistoryRestore>
 ): PersistedSessionWorkspace {
-  const roots = normalizeProjectRoots(
-    overview.projectRoots
-      .filter((root) => isProjectRootSource(root.source))
-      .map((root) => root.path)
-  )
+  const roots = normalizeProjectRoots(overview.projectRoots.map((root) => root.path))
   const activeRoot =
     overview.activeProjectRoot && roots.includes(overview.activeProjectRoot)
       ? overview.activeProjectRoot

@@ -80,14 +80,10 @@ export enum IpcChannel {
   Chat_GetGoalLifecycle = 'chat:get-goal-lifecycle',
   /** 调试面板读一个会话（或它的支线）的模型回合追踪。 */
   Chat_GetDebugTrace = 'chat:get-debug-trace',
-  /** 调试面板取一个回合的请求与回复原文。 */
-
   // Execution
   Execution_ProvideGuidance = 'execution:provide-guidance',
   Execution_AnswerInteraction = 'execution:answer-interaction',
   Execution_HasPendingInteraction = 'execution:has-pending-interaction',
-
-  // Velar Hooks
 
   // Config
   Config_Get = 'config:get',
@@ -101,7 +97,7 @@ export enum IpcChannel {
    */
   Config_ChangedExternally = 'config:changed-externally',
 
-  // 长期记忆：设置页列出有记忆的作用域、看里面的条目、删一条。
+  // 能力与原生权限
   Features_List = 'features:list',
   Features_Install = 'features:install',
   Features_CancelInstall = 'features:cancel-install',
@@ -111,11 +107,12 @@ export enum IpcChannel {
   System_ListCapabilityPermissions = 'system:list-capability-permissions',
   System_RequestCapabilityPermission = 'system:request-capability-permission',
 
+  // 长期记忆
   Memory_ListScopes = 'memory:list-scopes',
   Memory_ListEntries = 'memory:list-entries',
   Memory_RemoveEntry = 'memory:remove-entry',
 
-  // Desktop 聊天页项目侧栏（只读查看）
+  // Desktop 聊天页项目侧栏
   Project_ListDirectory = 'project:list-directory',
   Project_ReadFile = 'project:read-file',
   Project_WriteFile = 'project:write-file',

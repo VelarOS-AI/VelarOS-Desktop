@@ -3,15 +3,11 @@
  *
  * 策略分两支：
  * 1) 主进程尚无项目根、但本地存储有记录：把根列表和活动根推回主进程，用于冷启动恢复。
- * 2) 主进程已有项目根：只做活动根协调。隐藏 shared space 不参与前端恢复，
- *    避免把绑定拉回旧会话根。
+ * 2) 主进程已有项目根：补登记缺少的持久根，保留当前有效活动根；当前未绑定时才恢复活动根。
  *
  * 对齐结束后写回本地存储并通知订阅方。
  */
-import type { DesktopSpaceOverview } from '@velaros/ipc'
-import type { DesktopProjectRootScope } from '@velaros/ipc'
-import type { DesktopProjectRootAddOptions } from '@velaros/ipc'
-import { isProjectRootSource } from '@velaros/ipc'
+import { type DesktopProjectRootAddOptions, type DesktopSpaceOverview } from '@velaros/ipc'
 
 import { isEmpty } from '@velaros-ai/velaros/core'
 import { Result, type Result as ResultValue } from '@velaros-ai/velaros/core/result'
@@ -31,8 +27,7 @@ export interface DesktopSpaceHydrationApi {
     ) => Promise<ResultValue<DesktopSpaceOverview>>
     setActiveProjectRoot: (
       sessionId: string,
-      path: string,
-      scope?: DesktopProjectRootScope
+      path: string
     ) => Promise<ResultValue<DesktopSpaceOverview>>
   }
   browser: {
@@ -40,66 +35,18 @@ export interface DesktopSpaceHydrationApi {
   }
 }
 
-function shouldHydrateSessionWorkspace(
-  overview: DesktopSpaceOverview,
-  workspace: PersistedSessionWorkspace
-): boolean {
-  const configuredRoots = getProjectProjectRoots(overview)
-  const hasPersistedProjectActiveRoot = workspace.activeRoot
-    ? workspace.roots.includes(workspace.activeRoot)
-    : false
-  return isEmpty(configuredRoots) && (!isEmpty(workspace.roots) || hasPersistedProjectActiveRoot)
-}
-
-function getProjectProjectRoots(overview: DesktopSpaceOverview) {
-  return overview.projectRoots.filter((root) => isProjectRootSource(root.source))
-}
-
-/**
- * 当主进程已持有项目根时，决定是否需要 setActiveProjectRoot。
- * 纯策略 + IPC；不读写 localStorage。
- */
+/** 主进程已选中的有效项目优先；尚未绑定时才恢复持久选择或最后登记的根。 */
 async function reconcileActiveWorkspaceWithPersist(
   sessionId: string,
   overview: DesktopSpaceOverview,
   workspace: PersistedSessionWorkspace,
   api: DesktopSpaceHydrationApi
 ): Promise<DesktopSpaceOverview> {
-  const persistedActiveRootEntry =
-    overview.projectRoots.find((root) => root.path === workspace.activeRoot) || null
-
-  if (persistedActiveRootEntry) {
-    if (!isProjectRootSource(persistedActiveRootEntry.source)) return overview
-
-    if (overview.activeProjectRoot === persistedActiveRootEntry.path) return overview
-
-    const currentActiveEntry =
-      overview.projectRoots.find((root) => root.path === overview.activeProjectRoot) || null
-
-    if (
-      currentActiveEntry &&
-      isProjectRootSource(currentActiveEntry.source) &&
-      isProjectRootSource(persistedActiveRootEntry.source) &&
-      persistedActiveRootEntry.path !== currentActiveEntry.path
-    )
-      return overview
-
-    return Result.unwrap(
-      await api.project.setActiveProjectRoot(sessionId, persistedActiveRootEntry.path)
-    )
-  }
-
-  const projectRoots = overview.projectRoots.filter((root) => isProjectRootSource(root.source))
-  const fallbackProjectRoot = projectRoots.at(-1)?.path || null
-
-  if (!fallbackProjectRoot) return overview
-
-  const activeRoot = overview.activeProjectRoot
-  const activeRootEntry = overview.projectRoots.find((root) => root.path === activeRoot) || null
-
-  return activeRootEntry && isProjectRootSource(activeRootEntry.source)
-    ? overview
-    : Result.unwrap(await api.project.setActiveProjectRoot(sessionId, fallbackProjectRoot))
+  const roots = overview.projectRoots
+  if (roots.some((root) => root.path === overview.activeProjectRoot)) return overview
+  const root = roots.find((root) => root.path === workspace.activeRoot) ?? roots.at(-1)
+  if (!root) return overview
+  return Result.unwrap(await api.project.setActiveProjectRoot(sessionId, root.path))
 }
 
 async function pushMissingPersistedRootsToMainProcess(
@@ -108,7 +55,7 @@ async function pushMissingPersistedRootsToMainProcess(
   persistedWorkspace: PersistedSessionWorkspace,
   api: DesktopSpaceHydrationApi
 ): Promise<DesktopSpaceOverview> {
-  const knownRoots = new Set(getProjectProjectRoots(overview).map((root) => root.path))
+  const knownRoots = new Set(overview.projectRoots.map((root) => root.path))
   let next = overview
 
   for (const root of persistedWorkspace.roots) {
@@ -116,7 +63,7 @@ async function pushMissingPersistedRootsToMainProcess(
 
     next = Result.unwrap(await api.project.addProjectRoot(sessionId, root, { activate: false }))
 
-    for (const projectRoot of getProjectProjectRoots(next)) {
+    for (const projectRoot of next.projectRoots) {
       knownRoots.add(projectRoot.path)
     }
   }
@@ -135,7 +82,7 @@ async function pushPersistedRootsToMainProcess(
     next = Result.unwrap(await api.project.addProjectRoot(sessionId, root))
   }
 
-  const projectRoots = next.projectRoots.filter((root) => isProjectRootSource(root.source))
+  const projectRoots = next.projectRoots
   const preferredProjectRoot = projectRoots.at(-1)?.path || null
   const persistedActiveProjectRoot =
     projectRoots.find((root) => root.path === persistedWorkspace.activeRoot)?.path || null
@@ -171,7 +118,7 @@ async function runSessionWorkspaceHydration(
   const persistedWorkspace = loadPersistedSessionWorkspace(sessionId)
   let overview = Result.unwrap(await api.desktop.getDesktopSpaceOverview(sessionId))
 
-  if (shouldHydrateSessionWorkspace(overview, persistedWorkspace)) {
+  if (isEmpty(overview.projectRoots)) {
     overview = await pushPersistedRootsToMainProcess(sessionId, overview, persistedWorkspace, api)
   } else {
     overview = await pushMissingPersistedRootsToMainProcess(

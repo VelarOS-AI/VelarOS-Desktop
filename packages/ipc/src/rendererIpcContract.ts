@@ -49,26 +49,29 @@ import type {
   DesktopUpdateState,
   IpcResponse,
 } from './contracts'
-import type { BrowserWorkspaceArtifactsOverview } from './desktopBrowserContracts'
-import type { ChatUpdateGoalLifecycleRequest } from './desktopChatContracts'
-import type {
-  ChatDebugTracePage,
-  ChatDebugTraceRequest,
-  ChatListWorkingNotesRequest,
-  ChatReadWorkingNoteRequest,
-  ChatWorkingNotesPage,
-  RuntimeNoteContent,
+import {
+  type BrowserWorkspaceArtifactsOverview,
+  type DesktopBrowserPageCaptureFreezeEvent,
+  type DesktopBrowserSiteChangedEvent,
+  type DesktopBrowserViewportChangedEvent,
+  type DesktopBrowserWorkspaceFileRequest,
+} from './desktopBrowserContracts'
+import {
+  type ChatDebugTracePage,
+  type ChatDebugTraceRequest,
+  type ChatGenerateSuggestionsRequest,
+  type ChatGenerateSuggestionsResponse,
+  type ChatHookSendTaskEvent,
+  type ChatHookTaskFailureRequest,
+  type ChatListWorkingNotesRequest,
+  type ChatReadWorkingNoteRequest,
+  type ChatSendRequest,
+  type ChatTranslateThinkingRequest,
+  type ChatUpdateGoalLifecycleRequest,
+  type ChatWorkingNotesPage,
+  type RuntimeNoteContent,
 } from './desktopChatContracts'
 import type {
-  ChatGenerateSuggestionsRequest as DesktopChatGenerateSuggestionsRequest,
-  ChatGenerateSuggestionsResponse as DesktopChatGenerateSuggestionsResponse,
-  ChatHookSendTaskEvent as DesktopChatHookSendTaskEvent,
-  ChatHookTaskFailureRequest,
-  ChatSendRequest as DesktopChatSendRequest,
-  ChatTranslateThinkingRequest as DesktopChatTranslateThinkingRequest,
-} from './desktopContracts'
-import type {
-  ChatConfig,
   CloudAccountGoogleSignInRequest,
   CloudAccountPageTarget,
   CloudAccountRewardsSnapshot,
@@ -77,36 +80,38 @@ import type {
   CloudFeedbackSubmission,
   CloudVelarManagedModelConfig,
   CloudWebsitePageTarget,
-  DesktopBrowserConfig,
-  DesktopBrowserPageCaptureFreezeEvent,
-  DesktopBrowserSiteChangedEvent,
-  DesktopBrowserViewportChangedEvent,
-  DesktopBrowserWorkspaceFileRequest,
-  DesktopProjectFilesChangedEvent,
-  DesktopProjectGitStatus,
-  DesktopProjectGitStatusRequest,
-  DesktopProjectRootAddOptions,
-  DesktopProjectRootsChangedEvent,
-  DesktopProjectRootScope,
-  DesktopSpaceOverview,
-  OnboardingGuideCommandEvent,
-  SystemBackgroundTasksChangedEvent,
-  SystemConfig,
-  SystemLocalAttachmentFileRequest,
-  SystemLocalAttachmentFileResult,
-  SystemNotificationPermissionStatus,
-  SystemSessionBackgroundTasksTerminateResult,
-  VelarHookGuideBubbleResult,
-} from './desktopContracts'
-import type { ProjectReadFileResult } from './desktopProjectContracts'
+} from './desktopCloudContracts'
 import type {
-  SystemBackgroundTaskRecord,
-  SystemConsoleCommandRequest,
-  SystemConsoleCommandStart,
-  SystemConsoleOutput,
-  SystemConsoleOutputEvent,
-  SystemOpenPathResult,
-  SystemRevealPathResult,
+  ChatConfig,
+  DesktopBrowserConfig,
+  SystemConfig,
+  SystemNotificationPermissionStatus,
+} from './desktopConfigContracts'
+import type {
+  OnboardingGuideCommandEvent,
+  VelarHookGuideBubbleResult,
+} from './desktopHookContracts'
+import {
+  type DesktopProjectFilesChangedEvent,
+  type DesktopProjectGitStatus,
+  type DesktopProjectGitStatusRequest,
+  type DesktopProjectRootAddOptions,
+  type DesktopProjectRootsChangedEvent,
+  type ProjectReadFileResult,
+} from './desktopProjectContracts'
+import type { DesktopSpaceOverview } from './desktopSpaceContracts'
+import {
+  type SystemBackgroundTaskRecord,
+  type SystemBackgroundTasksChangedEvent,
+  type SystemConsoleCommandRequest,
+  type SystemConsoleCommandStart,
+  type SystemConsoleOutput,
+  type SystemConsoleOutputEvent,
+  type SystemLocalAttachmentFileRequest,
+  type SystemLocalAttachmentFileResult,
+  type SystemOpenPathResult,
+  type SystemRevealPathResult,
+  type SystemSessionBackgroundTasksTerminateResult,
 } from './desktopSystemContracts'
 import type { DesktopFeature, FeatureInstallRequest } from './features'
 import type { PluginPermissionId, PluginPermissionStatus } from './plugins'
@@ -177,14 +182,14 @@ interface RendererIpcMethodTable {
   onCloudAccountSnapshotChanged: (listener: (snapshot: CloudAccountSnapshot) => void) => () => void
 
   // Chat
-  sendChat: (request: DesktopChatSendRequest) => Promise<void>
+  sendChat: (request: ChatSendRequest) => Promise<void>
   abortChat: (input: string | { sessionId: string }) => Promise<IpcResponse<IpcChannel.Chat_Abort>>
   translateThinking: (
-    request: DesktopChatTranslateThinkingRequest
+    request: ChatTranslateThinkingRequest
   ) => Promise<Result<ChatTranslateThinkingResponse>>
   generateChatSuggestions: (
-    request: DesktopChatGenerateSuggestionsRequest
-  ) => Promise<Result<DesktopChatGenerateSuggestionsResponse>>
+    request: ChatGenerateSuggestionsRequest
+  ) => Promise<Result<ChatGenerateSuggestionsResponse>>
   saveSessionState: (request: ChatSaveSessionStateRequest) => Promise<Result<void>>
   deleteSessionState: (sessionId: string) => Promise<Result<void>>
   saveSessionStateSync: (request: ChatSaveSessionStateRequest) => void
@@ -246,7 +251,7 @@ interface RendererIpcMethodTable {
   onProjectFilesChanged: (cb: (event: DesktopProjectFilesChangedEvent) => void) => () => void
   onProjectRootsChanged: (cb: (event: DesktopProjectRootsChangedEvent) => void) => () => void
   onStreamEvent: (cb: (envelope: ChatStreamEventEnvelope) => void) => () => void
-  onHookSendTask: (cb: (event: DesktopChatHookSendTaskEvent) => void) => () => void
+  onHookSendTask: (cb: (event: ChatHookSendTaskEvent) => void) => () => void
   /** hook 可见性操作的会话选中通知：renderer 把目标会话切成 UI 当前选中（等价侧边栏点击）。 */
   onHookFocusSession: (cb: (event: ChatHookFocusSessionEvent) => void) => () => void
   /** hook 桥订阅就绪上报：主进程等到该信号后才向本窗口投递 hook 任务事件。 */
@@ -382,11 +387,7 @@ interface RendererIpcMethodTable {
     path: string,
     options?: DesktopProjectRootAddOptions
   ) => Promise<Result<DesktopSpaceOverview>>
-  setActiveProjectRoot: (
-    sessionId: string,
-    path: string,
-    scope?: DesktopProjectRootScope
-  ) => Promise<Result<DesktopSpaceOverview>>
+  setActiveProjectRoot: (sessionId: string, path: string) => Promise<Result<DesktopSpaceOverview>>
   setSystemWorkspaceActive: (sessionId: string) => Promise<Result<DesktopSpaceOverview>>
   getProjectGitStatus: (
     request: DesktopProjectGitStatusRequest

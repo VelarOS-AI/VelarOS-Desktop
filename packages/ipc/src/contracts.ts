@@ -43,24 +43,38 @@ import type {
   ChatSessionStateDiskEntry,
   ChatStartupSessionStateResponse,
 } from './chatPersistenceContracts'
-import type { BrowserWorkspaceArtifactsOverview } from './desktopBrowserContracts'
-import type { ChatUpdateGoalLifecycleRequest } from './desktopChatContracts'
-import type {
-  ChatDebugTracePage,
-  ChatDebugTraceRequest,
-  ChatListWorkingNotesRequest,
-  ChatReadWorkingNoteRequest,
-  ChatWorkingNotesPage,
-  RuntimeNoteContent,
+import {
+  type BrowserWorkspaceArtifactsOverview,
+  type DesktopBrowserPageCaptureFreezeEvent,
+  type DesktopBrowserPageCaptureFrozenRequest,
+  type DesktopBrowserPageNavigationRequest,
+  type DesktopBrowserPagePresentationRequest,
+  type DesktopBrowserPageRuntimeRequest,
+  type DesktopBrowserScreenshotRequest,
+  type DesktopBrowserSiteChangedEvent,
+  type DesktopBrowserSiteRequest,
+  type DesktopBrowserUserScriptsRequest,
+  type DesktopBrowserViewportChangedEvent,
+  type DesktopBrowserViewportRequest,
+  type DesktopBrowserWorkspaceArtifactsRequest,
+  type DesktopBrowserWorkspaceFileRequest,
+  type DesktopBrowserWorkspaceVisibilityRequest,
+} from './desktopBrowserContracts'
+import {
+  type ChatDebugTracePage,
+  type ChatDebugTraceRequest,
+  type ChatGenerateSuggestionsRequest,
+  type ChatGenerateSuggestionsResponse,
+  type ChatHookSendTaskEvent,
+  type ChatHookTaskFailureRequest,
+  type ChatListWorkingNotesRequest,
+  type ChatReadWorkingNoteRequest,
+  type ChatSendRequest,
+  type ChatTranslateThinkingRequest,
+  type ChatUpdateGoalLifecycleRequest,
+  type ChatWorkingNotesPage,
+  type RuntimeNoteContent,
 } from './desktopChatContracts'
-import type {
-  ChatGenerateSuggestionsRequest as DesktopChatGenerateSuggestionsRequest,
-  ChatGenerateSuggestionsResponse as DesktopChatGenerateSuggestionsResponse,
-  ChatHookSendTaskEvent as DesktopChatHookSendTaskEvent,
-  ChatHookTaskFailureRequest,
-  ChatSendRequest as DesktopChatSendRequest,
-  ChatTranslateThinkingRequest as DesktopChatTranslateThinkingRequest,
-} from './desktopContracts'
 import type {
   CloudAccountGoogleSignInRequest,
   CloudAccountPageTarget,
@@ -70,51 +84,43 @@ import type {
   CloudFeedbackSubmission,
   CloudVelarManagedModelConfig,
   CloudWebsitePageTarget,
-  DesktopBrowserPageCaptureFreezeEvent,
-  DesktopBrowserPageCaptureFrozenRequest,
-  DesktopBrowserPageNavigationRequest,
-  DesktopBrowserPagePresentationRequest,
-  DesktopBrowserPageRuntimeRequest,
-  DesktopBrowserScreenshotRequest,
-  DesktopBrowserSiteChangedEvent,
-  DesktopBrowserSiteRequest,
-  DesktopBrowserUserScriptsRequest,
-  DesktopBrowserViewportChangedEvent,
-  DesktopBrowserViewportRequest,
-  DesktopBrowserWorkspaceArtifactsRequest,
-  DesktopBrowserWorkspaceFileRequest,
-  DesktopBrowserWorkspaceVisibilityRequest,
-  DesktopProjectFilesChangedEvent,
-  DesktopProjectGitStatus,
-  DesktopProjectGitStatusRequest,
-  DesktopProjectRootMutationRequest,
-  DesktopProjectRootsChangedEvent,
-  DesktopSessionRequest,
-  DesktopSpaceOverview,
+} from './desktopCloudContracts'
+import type {
   DesktopUpdateChannel,
   DesktopUpdatePolicy,
-  OnboardingGuideCommandEvent,
-  SystemBackgroundTasksChangedEvent,
-  SystemLocalAttachmentFileRequest,
-  SystemLocalAttachmentFileResult,
   SystemNotificationPermissionStatus,
-  SystemPathActionRequest,
-  SystemSessionBackgroundTasksTerminateRequest,
-  SystemSessionBackgroundTasksTerminateResult,
-  VelarHookGuideBubbleResult,
-} from './desktopContracts'
-import type { MemoryEntryRequest, MemoryScopeRequest } from './desktopMemoryContracts'
-import type { ProjectReadFileResult } from './desktopProjectContracts'
+} from './desktopConfigContracts'
 import type {
-  SystemBackgroundTaskRecord,
-  SystemBackgroundTaskTerminateRequest,
-  SystemConsoleCommandRequest,
-  SystemConsoleCommandStart,
-  SystemConsoleOutput,
-  SystemConsoleOutputEvent,
-  SystemOpenPathRequest,
-  SystemOpenPathResult,
-  SystemRevealPathResult,
+  OnboardingGuideCommandEvent,
+  VelarHookGuideBubbleResult,
+} from './desktopHookContracts'
+import type { MemoryEntryRequest, MemoryScopeRequest } from './desktopMemoryContracts'
+import {
+  type DesktopProjectFilesChangedEvent,
+  type DesktopProjectGitStatus,
+  type DesktopProjectGitStatusRequest,
+  type DesktopProjectRootAddRequest,
+  type DesktopProjectRootRequest,
+  type DesktopProjectRootsChangedEvent,
+  type ProjectReadFileResult,
+} from './desktopProjectContracts'
+import type { DesktopSessionRequest, DesktopSpaceOverview } from './desktopSpaceContracts'
+import {
+  type SystemBackgroundTaskRecord,
+  type SystemBackgroundTasksChangedEvent,
+  type SystemBackgroundTaskTerminateRequest,
+  type SystemConsoleCommandRequest,
+  type SystemConsoleCommandStart,
+  type SystemConsoleOutput,
+  type SystemConsoleOutputEvent,
+  type SystemLocalAttachmentFileRequest,
+  type SystemLocalAttachmentFileResult,
+  type SystemOpenPathRequest,
+  type SystemOpenPathResult,
+  type SystemPathActionRequest,
+  type SystemRevealPathResult,
+  type SystemSessionBackgroundTasksTerminateRequest,
+  type SystemSessionBackgroundTasksTerminateResult,
 } from './desktopSystemContracts'
 import type { DesktopFeature, FeatureInstallRequest } from './features'
 import type { PluginPermissionId, PluginPermissionStatus } from './plugins'
@@ -245,7 +251,7 @@ export type IpcRequestContracts = {
   [IpcChannel.Account_OpenWebsitePage]: IpcRequestContract<CloudWebsitePageTarget, Result<void>>
   [IpcChannel.Account_OpenAccountPage]: IpcRequestContract<CloudAccountPageTarget, Result<void>>
 
-  [IpcChannel.Chat_Send]: IpcRequestContract<DesktopChatSendRequest, void>
+  [IpcChannel.Chat_Send]: IpcRequestContract<ChatSendRequest, void>
   [IpcChannel.Chat_HookBridgeReady]: IpcRequestContract<void, void>
   [IpcChannel.Chat_HookBridgePong]: IpcRequestContract<ChatHookBridgePingEvent, void>
   [IpcChannel.Chat_HookTaskFailed]: IpcRequestContract<ChatHookTaskFailureRequest, void>
@@ -257,12 +263,12 @@ export type IpcRequestContracts = {
     }
   >
   [IpcChannel.Chat_TranslateThinking]: IpcRequestContract<
-    DesktopChatTranslateThinkingRequest,
+    ChatTranslateThinkingRequest,
     Result<ChatTranslateThinkingResponse>
   >
   [IpcChannel.Chat_GenerateSuggestions]: IpcRequestContract<
-    DesktopChatGenerateSuggestionsRequest,
-    Result<DesktopChatGenerateSuggestionsResponse>
+    ChatGenerateSuggestionsRequest,
+    Result<ChatGenerateSuggestionsResponse>
   >
   [IpcChannel.Chat_GetStreamSnapshots]: IpcRequestContract<
     ChatStreamSnapshotRequest | undefined,
@@ -512,11 +518,11 @@ export type IpcRequestContracts = {
     Result<ShellConsoleControlResult>
   >
   [IpcChannel.Project_AddRoot]: IpcRequestContract<
-    DesktopProjectRootMutationRequest,
+    DesktopProjectRootAddRequest,
     Result<DesktopSpaceOverview>
   >
   [IpcChannel.Project_SetActiveRoot]: IpcRequestContract<
-    DesktopProjectRootMutationRequest,
+    DesktopProjectRootRequest,
     Result<DesktopSpaceOverview>
   >
   [IpcChannel.System_SetSystemWorkspaceActive]: IpcRequestContract<
@@ -536,7 +542,7 @@ export type IpcEventContracts = {
   }>
   [IpcChannel.Account_SnapshotChanged]: IpcEventContract<CloudAccountSnapshot>
   [IpcChannel.Chat_StreamEvent]: IpcEventContract<ChatStreamEventEnvelope>
-  [IpcChannel.Chat_HookSendTask]: IpcEventContract<DesktopChatHookSendTaskEvent>
+  [IpcChannel.Chat_HookSendTask]: IpcEventContract<ChatHookSendTaskEvent>
   [IpcChannel.Chat_HookFocusSession]: IpcEventContract<ChatHookFocusSessionEvent>
   [IpcChannel.Chat_HookBridgePing]: IpcEventContract<ChatHookBridgePingEvent>
   [IpcChannel.Chat_HookProvideGuidance]: IpcEventContract<ChatHookProvideGuidanceEvent>

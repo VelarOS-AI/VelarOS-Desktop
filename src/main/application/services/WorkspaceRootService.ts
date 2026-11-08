@@ -52,8 +52,6 @@ export class WorkspaceRootService implements WorkspaceRootServiceApi {
         path,
         active: path === state.activeRoot,
         exists: existsSync(path),
-        removable: true,
-        source: 'project',
       })),
       activeProjectRoot: state.activeRoot,
       browserSiteContext: toNullable(this.options.browserSite?.(sessionId)),

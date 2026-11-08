@@ -1,5 +1,3 @@
-import { isProjectRootSource } from '@velaros/ipc'
-
 import { isEmpty, isPresent, toNullable } from '@velaros-ai/velaros/core'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
@@ -61,9 +59,7 @@ export function useWorkspaceSessionControlViewModel({
     enterBrowserSite,
     leaveBrowserSite,
   } = useSessionWorkspace(sessionId, refreshKey)
-  const allProjectRoots = sortProjectRoots(overview?.projectRoots ?? [])
-  const projectProjectRoots = allProjectRoots.filter((root) => isProjectRootSource(root.source))
-  const projectRoots = allProjectRoots
+  const projectRoots = sortProjectRoots(overview?.projectRoots ?? [])
   const browserSiteContext = toNullable(overview?.browserSiteContext)
   const browserSiteUrls = normalizeBrowserWorkspaceUrls([
     browserSiteContext?.url,
@@ -100,7 +96,7 @@ export function useWorkspaceSessionControlViewModel({
   const shouldRenderAddOnly =
     !readOnly &&
     mode === 'add-only' &&
-    isEmpty(projectProjectRoots) &&
+    isEmpty(projectRoots) &&
     !browserSiteContext &&
     browserSiteUrls.length === 0
 

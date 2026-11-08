@@ -31,14 +31,6 @@ export interface AuxiliaryModelConfig {
 }
 export type AuxiliaryModelConfigs = Record<AuxiliaryModelTaskId, AuxiliaryModelConfig>
 
-/**
- * 浏览器两个枚举的权威在 `@velaros-ai/velaros/browser/contracts`（浏览器能力的主人）。
- *
- * 这里**只是转出口**，不再复制一份联合类型：此前 IPC 与浏览器包各写一遍，结构等价所以 TS
- * 永远不报错，加一个搜索引擎必然漏改其中一处。渲染层与主进程本来就已各自直接引浏览器包那份，
- * 唯一的重复源是本文件。
- */
-export type { BrowserSearchEngineId } from '@velaros-ai/velaros/browser/contracts'
 /** 浏览器设置。用内置还是外部浏览器不是设置：浏览器工作区用内置的，别的工作区用外部的。 */
 export interface DesktopBrowserConfig {
   searchEngine: BrowserSearchEngineId

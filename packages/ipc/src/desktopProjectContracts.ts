@@ -54,16 +54,15 @@ export interface DesktopProjectFilesChangedEvent {
   changedAt: number
 }
 
-/** 活动根切换语义：`project` 写入项目 roots。 */
-export type DesktopProjectRootScope = 'project'
-
 export interface DesktopProjectRootAddOptions {
   /** 默认添加后激活；恢复持久化 roots 时可关闭，避免抢占当前活动工作区。 */
   activate?: boolean
 }
 
-export interface DesktopProjectRootMutationRequest extends DesktopSessionRequest {
+export interface DesktopProjectRootRequest extends DesktopSessionRequest {
   path: string
-  scope?: DesktopProjectRootScope
-  activate?: boolean
 }
+
+/** 添加项目根时可以只登记；选择项目根始终激活。 */
+export interface DesktopProjectRootAddRequest
+  extends DesktopProjectRootRequest, DesktopProjectRootAddOptions {}

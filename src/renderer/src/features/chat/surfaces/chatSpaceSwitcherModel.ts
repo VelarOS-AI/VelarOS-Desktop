@@ -15,10 +15,10 @@ import { toNullable, toOptional } from '@velaros-ai/velaros/core'
 
 import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import type { WorkspaceSessionFlyoutWorkspaceState } from '@/components/business/workspace/workspaceSessionControl.shared'
 import {
   getBrowserWorkspaceLabel,
   getWorkspaceLabel,
+  type WorkspaceSessionFlyoutWorkspaceState,
 } from '@/components/business/workspace/workspaceSessionControl.shared'
 import {
   getWorkspaceSpaceDescriptor,
@@ -212,7 +212,7 @@ export function resolveChatSpaceSwitcherItems({
     activeProjectRoot?.path ??
     boundProjectRoot?.path ??
     toNullable(firstProjectContext?.rootPath) ??
-    toNullable(workspace.projectRoots.find((root) => root.source === 'project'))?.path
+    toNullable(workspace.projectRoots.at(0))?.path
   const hasProjectTarget = !!projectRootPath
   const browserUrl =
     activeBrowserWorkspaceContext?.browserSiteUrl ??

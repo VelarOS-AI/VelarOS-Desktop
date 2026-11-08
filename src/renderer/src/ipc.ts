@@ -1,8 +1,9 @@
 import { IpcEmitter, IpcListener } from '@electron-toolkit/typed-ipc/renderer'
-import type { ChatConfig, DesktopBrowserConfig } from '@velaros/ipc'
-import { type DesktopProjectRootAddOptions, type SystemConfig } from '@velaros/ipc'
-import { ConfigKey } from '@velaros/ipc'
 import {
+  type ChatConfig,
+  ConfigKey,
+  type DesktopBrowserConfig,
+  type DesktopProjectRootAddOptions,
   IpcChannel,
   type IpcEventChannel,
   type IpcEventPayload,
@@ -12,6 +13,7 @@ import {
   type IpcToolkitMainEvents,
   type IpcToolkitRendererEvents,
   type RendererIpcApi,
+  type SystemConfig,
 } from '@velaros/ipc'
 
 import { isArray, isPresent, isString, toOptional } from '@velaros-ai/velaros/core'
@@ -295,11 +297,10 @@ export const rendererIpc = {
         path,
         activate: toOptional(options?.activate),
       }),
-    setActiveProjectRoot: (sessionId, path, scope?) =>
+    setActiveProjectRoot: (sessionId, path) =>
       invokeIpc(IpcChannel.Project_SetActiveRoot, {
         sessionId,
         path,
-        scope: toOptional(scope),
       }),
     onProjectRootsChanged: (listener) => onIpc(IpcChannel.Project_RootsChanged, listener),
     onProjectFilesChanged: (listener) => onIpc(IpcChannel.Project_FilesChanged, listener),

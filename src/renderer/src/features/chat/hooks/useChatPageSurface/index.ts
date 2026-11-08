@@ -5,7 +5,7 @@
  * 对外按浏览器、组合器、会话区、会话、执行和调试分组，让页面只做布局拼装。
  */
 
-import { type ProjectRootEntry, ProjectRootSource } from '@velaros/ipc'
+import { type ProjectRootEntry } from '@velaros/ipc'
 
 import type { BrowserSiteContext } from '@velaros-ai/velaros/browser/contracts'
 import { toNullable } from '@velaros-ai/velaros/core'
@@ -108,10 +108,7 @@ export function useChatPageSurface({
         : null,
       // 系统工作区的唯一真值是 active context 的 space，而非后端 overview 的「无 root」推断。
       isSystemWorkspaceActive: isUnboundSpace(chatContext.chatRuntime.currentSession.space),
-      projectRoots:
-        workspaceBrowser.workspaceOverview?.projectRoots.filter(
-          (root) => root.source === ProjectRootSource.Project
-        ) ?? [],
+      projectRoots: workspaceBrowser.workspaceOverview?.projectRoots ?? [],
       setActiveProjectRootPath: workspaceBrowser.setActiveRoot,
       selectOrCreateProjectWorkspaceContext:
         chatContext.chatRuntime.selectOrCreateActiveSessionProjectWorkspaceContext,
