@@ -415,7 +415,7 @@ void test('new peer creation waits for approval; refusal and cancellation never 
   const port = confirmSessionCreation(
     {
       list: async () => [],
-      tell: async () => ({ session: 'existing', status: 'delivered' }),
+      tell: async () => ({ session: 'existing', status: 'queued' }),
       ask: async () => {
         creates += 1
         return { session: 'new', status: 'completed', answer: '', reason: null }
