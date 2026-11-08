@@ -39,9 +39,15 @@ function RootRuntime(): ReactElement {
     return (
       <HashRouter>
         <StaticI18nProvider locale={browserPreviewLocale}>
-          <Suspense fallback={null}>
-            <LazyBrowserPreviewWindowPage />
-          </Suspense>
+          <RenderErrorBoundary
+            scope="browser-preview"
+            selfHeal={renderErrorSelfHealPort}
+            fallback={(error) => <AppShellRenderFailureResult error={error} />}
+          >
+            <Suspense fallback={null}>
+              <LazyBrowserPreviewWindowPage />
+            </Suspense>
+          </RenderErrorBoundary>
         </StaticI18nProvider>
       </HashRouter>
     )

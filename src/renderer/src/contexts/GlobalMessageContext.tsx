@@ -1,8 +1,8 @@
 /** 全局轻量通知：支持堆叠、滑动、可访问性焦点回归和键盘热键。 */
-import React, { createContext, useContext, useMemo } from 'react'
+import React, { createContext, useContext } from 'react'
 import { toast, Toaster } from 'sonner'
 
-import { isPresent, optionalWhen, optionalWhenLazy } from '@velaros-ai/velaros/core'
+import { isPresent, optionalWhenLazy } from '@velaros-ai/velaros/core'
 
 import {
   type GlobalMessagePosition,
@@ -86,16 +86,14 @@ function dispatchToast(options: GlobalMessageOptions): void {
     label: options.actionLabel!,
     onClick: options.onAction!,
   }))
-  const hasOnClose = !!options.onClose
-  const onClose = optionalWhen(hasOnClose, () => options.onClose?.())
 
   toastFn(options.title, {
     description: options.description,
     duration: options.duration,
     closeButton: options.showClose ?? true,
     action,
-    onDismiss: onClose,
-    onAutoClose: onClose,
+    onDismiss: options.onClose,
+    onAutoClose: options.onClose,
   })
 }
 
@@ -121,14 +119,13 @@ export function GlobalMessageProvider({
 }): React.ReactElement {
   // API 是无状态的 —— sonner 通过模块级 store 派发，不需要重新绑定到 React 树。
   // 仍包一层 Context，是为了维持 `useGlobalMessage()` 的"必须在 Provider 内"契约和测试桩点。
-  const api = useMemo(() => globalMessageApi, [])
   const toasterLayout = resolveGlobalMessageToasterLayout(position)
   const toasterClassName = semanticIconColors
     ? 'velar-toast-region velar-toast-region-semantic-icons'
     : 'velar-toast-region'
 
   return (
-    <GlobalMessageContext.Provider value={api}>
+    <GlobalMessageContext.Provider value={globalMessageApi}>
       {children}
       <Toaster
         className={toasterClassName}
