@@ -1,5 +1,4 @@
-import { isString, Log } from '@velaros-ai/velaros/core'
-import { AppError } from '@velaros-ai/velaros/core/error'
+import { isString } from '@velaros-ai/velaros/core'
 import {
   createFileSecretBox,
   type FileSecretBoxApi,
@@ -9,13 +8,11 @@ import { credentialStorageError } from '../../domain/rules/StorageRules'
 
 /** 账户、桥接和插件共用的凭据加密端口。 */
 export interface SecureStorageApi {
-  isEncryptionAvailable(): boolean
   encryptString(value: string): Buffer
   decryptString(encrypted: Buffer): string
 }
 
 class FileSecureStorage implements SecureStorageApi {
-  private readonly log = Log.tag('FileSecureStorage')
   private readonly box: FileSecretBoxApi
 
   public constructor(keyPath: string | (() => string)) {
@@ -23,18 +20,6 @@ class FileSecureStorage implements SecureStorageApi {
       keyPath: isString(keyPath) ? () => keyPath : keyPath,
       prefix: Buffer.from('VELAROS-LOCAL-CREDENTIAL-V1\0', 'utf8'),
     })
-  }
-
-  public isEncryptionAvailable(): boolean {
-    try {
-      this.box.prepare()
-      return true
-    } catch (error) {
-      this.log.warn('local credential encryption unavailable', {
-        error: AppError.getMessage(error),
-      })
-      return false
-    }
   }
 
   public encryptString(value: string): Buffer {

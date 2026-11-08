@@ -131,6 +131,37 @@ test('来源中逃逸的资源链接和清单路径均拒绝，失败清理暂�
   await expect(importer.prepare(source, signal)).rejects.toThrow('inside')
 })
 
+test('双点开头的普通资源目录仍完整复制，不当成父目录逃逸', async () => {
+  const { source, importer, signal } = await fixture()
+  await writeFile(
+    join(source, 'SKILL.md'),
+    '---\nname: example\ndescription: Example\n---\nRead ..notes/guide.md.'
+  )
+  await mkdir(join(source, '..notes'))
+  await writeFile(join(source, '..notes', 'guide.md'), 'Resource inside the package')
+  const prepared = await importer.prepare(source, signal)
+  try {
+    expect(await readFile(join(prepared.directory, '..notes', 'guide.md'), 'utf8')).toBe(
+      'Resource inside the package'
+    )
+    expect(await importer.readInstructions(prepared.directory, '..notes/guide.md')).toBe(
+      'Resource inside the package'
+    )
+  } finally {
+    await prepared.release()
+  }
+})
+
+test('源目录内双点开头的暂存位置仍被拒绝，拒绝前不创建副本', async () => {
+  const { source, signal } = await fixture()
+  await writeFile(join(source, 'SKILL.md'), '---\nname: example\ndescription: Example\n---\nHello')
+  const importer = new FeatureImport(join(source, '..staging'))
+  await expect(importer.prepare(source, signal)).rejects.toThrow(
+    'Feature staging directory cannot be inside the source'
+  )
+  expect(await readdir(source)).toEqual(['SKILL.md'])
+})
+
 for (const extension of ['zip', 'skill']) {
   test(`${extension} 包自动识别 Codex 格式并保留元数据、脚本和参考资料`, async () => {
     const { root, importer, signal } = await fixture()

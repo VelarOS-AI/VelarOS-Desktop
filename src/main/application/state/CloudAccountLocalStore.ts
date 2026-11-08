@@ -133,8 +133,6 @@ export class CloudAccountLocalStore implements CloudAccountLocalStoreApi {
   }
 
   #decrypt(encrypted: Buffer, message: string): string {
-    if (!this.#secureStorage.isEncryptionAvailable())
-      throw this.#credentialStorageUnavailable(message)
     try {
       return this.#secureStorage.decryptString(encrypted)
     } catch (error) {
@@ -143,8 +141,6 @@ export class CloudAccountLocalStore implements CloudAccountLocalStoreApi {
   }
 
   #encrypt(value: string, message: string): Buffer {
-    if (!this.#secureStorage.isEncryptionAvailable())
-      throw this.#credentialStorageUnavailable(message)
     try {
       return this.#secureStorage.encryptString(value)
     } catch (error) {
@@ -152,7 +148,7 @@ export class CloudAccountLocalStore implements CloudAccountLocalStoreApi {
     }
   }
 
-  #credentialStorageUnavailable(message: string, cause?: unknown): AppError {
+  #credentialStorageUnavailable(message: string, cause: unknown): AppError {
     const error = new AppError('STORAGE', message, cause)
     this.options.onCredentialStorageUnavailable?.(error)
     return error

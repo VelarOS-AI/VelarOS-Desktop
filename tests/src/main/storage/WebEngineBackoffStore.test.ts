@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 
+import { writeJsonFileAtomically } from '@velaros-ai/velaros/core/utils/FilePersistence'
+
 import { WebEngineBackoffStore } from '@main/infrastructure/storage/WebEngineBackoffStore'
 
 async function directory(t: TestContext): Promise<string> {
@@ -49,4 +51,46 @@ void test('a broken file counts as no record instead of breaking searches', asyn
   const store = new WebEngineBackoffStore(path)
   assert.equal(store.read('google'), null)
   assert.equal(store.read('bing'), 5)
+})
+
+void test('later backoff writes wait for an earlier publication and survive the restart', async (t) => {
+  const path = join(await directory(t), 'web-engine-backoff.json')
+  const firstStarted = Promise.withResolvers<void>()
+  const releaseFirst = Promise.withResolvers<void>()
+  const lastFinished = Promise.withResolvers<void>()
+  const writes: Array<Promise<void>> = []
+  let calls = 0
+  const store = new WebEngineBackoffStore(path, (target, records) => {
+    const index = ++calls
+    const writing = (async () => {
+      if (index === 1) {
+        firstStarted.resolve()
+        await releaseFirst.promise
+      }
+      try {
+        await writeJsonFileAtomically(target, records)
+      } finally {
+        if (index === 2) lastFinished.resolve()
+      }
+    })()
+    writes.push(writing)
+    return writing
+  })
+  try {
+    store.write('google', 1000)
+    await firstStarted.promise
+    store.write('google', 2000)
+    assert.equal(store.read('google'), 2000)
+    // 已知首写尚未发布，后续写不能越过它；内存读取无需等磁盘。
+    assert.equal(calls, 1)
+    releaseFirst.resolve()
+    await lastFinished.promise
+    await Promise.all(writes)
+    assert.deepEqual(JSON.parse(await readFile(path, 'utf8')), { google: 2000 })
+    const restarted = new WebEngineBackoffStore(path)
+    assert.equal(restarted.read('google'), 2000)
+  } finally {
+    releaseFirst.resolve()
+    await Promise.allSettled(writes)
+  }
 })

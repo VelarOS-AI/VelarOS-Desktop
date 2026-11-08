@@ -706,7 +706,6 @@ void test('an older request AUTH failure commits pending rotated credentials bef
 void test('a renewal between the shared-session check and deletion keeps both instances signed in', async () => {
   const root = await mkdtemp(join(tmpdir(), 'velaros-account-clear-race-'))
   const secureStorage = {
-    isEncryptionAvailable: () => true,
     encryptString: (value: string) => Buffer.from(value),
     decryptString: (value: Buffer) => value.toString(),
   }
@@ -785,7 +784,6 @@ for (const logoutAt of ['before-session-check', 'before-conditional-clear']) {
   void test(`a shared logout ${logoutAt} closes the stale local execution lease`, async () => {
     const root = await mkdtemp(join(tmpdir(), 'velaros-account-already-cleared-'))
     const secureStorage = {
-      isEncryptionAvailable: () => true,
       encryptString: (value: string) => Buffer.from(value),
       decryptString: (value: Buffer) => value.toString(),
     }

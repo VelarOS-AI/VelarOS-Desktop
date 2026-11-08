@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { cp, lstat, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
-import { basename, extname, isAbsolute, join, relative, resolve } from 'node:path'
+import { basename, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 import type { FeatureDefinition } from '@velaros/ipc'
 import { load } from 'js-yaml'
@@ -24,7 +24,7 @@ const RuntimeSchema = z
     sdkCapabilities: z.array(z.string()).default([]),
   })
   .strict()
-const LegacyContributionSchema = z.object({
+const PluginContributionSchema = z.object({
   instructions: z.string().optional(),
   packages: z.array(z.string()).default([]),
   capabilities: z
@@ -45,6 +45,12 @@ const PackageSchema = z
     agentSkill: z.object({ instructions: z.string().optional() }).passthrough().optional(),
   })
   .passthrough()
+
+/** 只将父目录分量与跨盘绝对路径视为逃逸，双点开头的普通文件名仍在目录内。 */
+function isOutsideDirectory(directory: string, target: string): boolean {
+  const path = relative(directory, target)
+  return path === '..' || path.startsWith(`..${sep}`) || isAbsolute(path)
+}
 
 async function optionalText(path: string): Promise<Nullable<string>> {
   try {
@@ -69,13 +75,7 @@ export class FeatureImport {
     if (!path) return null
     this.checkPath(path)
     const target = await realpath(join(directory, path))
-    const inside = relative(await realpath(directory), target)
-    if (
-      inside === '..' ||
-      inside.startsWith('../') ||
-      inside.startsWith('..\\') ||
-      isAbsolute(inside)
-    )
+    if (isOutsideDirectory(await realpath(directory), target))
       throw new AppError('PERMISSION', 'Feature instructions escape their package')
     const info = await lstat(target)
     if (!info.isFile() || info.size > 1024 * 1024)
@@ -107,8 +107,7 @@ export class FeatureImport {
         'Feature directory requires feature.json, SKILL.md or a runtime package'
       )
     const directory = join(this.stagingRoot, randomUUID())
-    const inside = relative(source, directory)
-    if (isEmpty(inside) || (!inside.startsWith('..') && !isAbsolute(inside)))
+    if (!isOutsideDirectory(source, directory))
       throw new AppError('VALIDATION', 'Feature staging directory cannot be inside the source')
     await mkdir(directory, { recursive: true })
     const release = async (): Promise<void> => {
@@ -134,8 +133,7 @@ export class FeatureImport {
             signal.throwIfAborted()
             if (['node_modules', '.git'].includes(basename(entry))) return false
             const target = await realpath(entry)
-            const inside = relative(source, target)
-            if (inside.startsWith('..') || isAbsolute(inside))
+            if (isOutsideDirectory(source, target))
               throw new AppError('PERMISSION', 'Feature resource escapes its source directory')
             return true
           },
@@ -248,14 +246,14 @@ export class FeatureImport {
         JSON.parse(await readFile(join(directory, path, 'package.json'), 'utf8'))
       )
       if (index === 0) id = pkg.name
-      const contribution = LegacyContributionSchema.parse(pkg.agentSkill)
+      const contribution = PluginContributionSchema.parse(pkg.agentSkill)
       if (
         contribution.hostCapabilities.some((name) => name !== 'velaros:markitdown') ||
         !isEmpty(contribution.sdkCapabilities)
       )
         throw new AppError(
           'VALIDATION',
-          'Legacy plugin host capability does not match its runtime contract'
+          'Plugin host capability does not match its runtime contract'
         )
       const deps = z.record(z.string(), z.string()).parse(pkg.dependencies ?? {})
       for (const [name, version] of Object.entries(deps)) {

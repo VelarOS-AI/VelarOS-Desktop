@@ -43,8 +43,8 @@ export class ProjectFileWatch {
         }
       )
       this.watcher.on('error', (error) => this.restart(error))
+      // @arch-guard:suspend code-style/require-error-logging 理由：restart 统一记录错误并安排重连，避免同一启动失败记录两次。
     } catch (error) {
-      Log.tag('ProjectFileWatch').caught('无法启动文件监听', error)
       this.restart(error)
     }
   }

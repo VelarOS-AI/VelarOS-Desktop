@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
@@ -13,14 +13,11 @@ class CountingSecureStorage implements SecureStorageApi {
   decryptCount = 0
   encryptCount = 0
 
-  constructor(public available = true) {}
-
-  public isEncryptionAvailable(): boolean {
-    return this.available
-  }
+  constructor(public failure: Nullable<Error> = null) {}
 
   public decryptString(encrypted: Buffer): string {
     this.decryptCount += 1
+    if (this.failure) throw this.failure
     const value = encrypted.toString('utf8')
     if (!value.startsWith('encrypted:')) throw new Error('invalid encrypted fixture')
     return value.slice('encrypted:'.length)
@@ -28,6 +25,7 @@ class CountingSecureStorage implements SecureStorageApi {
 
   public encryptString(value: string): Buffer {
     this.encryptCount += 1
+    if (this.failure) throw this.failure
     return Buffer.from(`encrypted:${value}`, 'utf8')
   }
 
@@ -121,22 +119,58 @@ void describe('CloudAccountLocalStore secure-state envelope', () => {
 
   void test('does not cache an unavailable credential-storage request', async () => {
     await withStorePaths(async ({ statePath }) => {
-      const secureStorage = new CountingSecureStorage(false)
-      let rejectionCount = 0
+      const failure = new Error('credential key cannot be accessed')
+      const secureStorage = new CountingSecureStorage(failure)
+      const rejections: AppError[] = []
       const store = new CloudAccountLocalStore({
         readMachineIdentifier: async () => null,
         secureStorage,
         statePath,
-        onCredentialStorageUnavailable: () => {
-          rejectionCount += 1
+        onCredentialStorageUnavailable: (error) => {
+          rejections.push(error)
         },
       })
 
       const rejected = (error: unknown): boolean =>
-        error instanceof AppError && error.code === 'STORAGE'
+        error instanceof AppError && error.code === 'STORAGE' && error.cause === failure
       await assert.rejects(store.getDeviceId(), rejected)
       await assert.rejects(store.getDeviceId(), rejected)
-      assert.equal(rejectionCount, 2)
+      assert.equal(secureStorage.encryptCount, 2)
+      assert.deepEqual(
+        rejections.map((error) => error.cause),
+        [failure, failure]
+      )
+      secureStorage.failure = null
+      assert.match(await store.getDeviceId(), /^[0-9a-f-]{36}$/u)
+      assert.equal(secureStorage.encryptCount, 3)
+      assert.equal(rejections.length, 2)
+    })
+  })
+
+  void test('a failed decryption reports its cause and keeps the stored encrypted bytes', async () => {
+    await withStorePaths(async ({ statePath }) => {
+      const options = { statePath, readMachineIdentifier: async () => null }
+      await new CloudAccountLocalStore({
+        ...options,
+        secureStorage: new CountingSecureStorage(),
+      }).getDeviceId()
+      const original = await readFile(statePath)
+      const failure = new Error('credential authentication failed')
+      const reported: AppError[] = []
+      const store = new CloudAccountLocalStore({
+        ...options,
+        secureStorage: new CountingSecureStorage(failure),
+        onCredentialStorageUnavailable: (error) => {
+          reported.push(error)
+        },
+      })
+      await assert.rejects(
+        store.getDeviceId(),
+        (error) => error instanceof AppError && error.cause === failure
+      )
+      assert.equal(reported.length, 1)
+      assert.equal(reported[0]!.cause, failure)
+      assert.deepEqual(await readFile(statePath), original)
     })
   })
 

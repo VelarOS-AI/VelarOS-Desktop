@@ -11,7 +11,6 @@ import { SharedCloudAccountStore } from '../../../../src/main/application/state/
 import { type SecureStorageApi } from '../../../../src/main/infrastructure/storage/FileSecureStorage'
 
 const testSecureStorage: SecureStorageApi = {
-  isEncryptionAvailable: () => true,
   encryptString: (value) => Buffer.from(`encrypted:${value}`, 'utf8'),
   decryptString: (encrypted) => {
     const value = encrypted.toString('utf8')

@@ -7,13 +7,20 @@ import type { WebEngineBackoff, WebSearchEngineId } from '@velaros-ai/velaros/we
 
 /**
  * 网页搜索的搜索引擎退避记忆：Google 搜不通之后到什么时候之前都直接走 Bing，存在一个小 JSON 文件里，跨重启记着。
- * 第一次用时读进内存，read 直接交回；write 改内存再原子写盘。读不到（没有、坏了）当没有记录，写不进只记一笔，搜索照常。
+ * 第一次用时读进内存，read 直接交回；write 立即改内存，按调用顺序原子写盘。读不到（没有、坏了）当没有记录，写不进只记一笔，搜索照常。
  */
 export class WebEngineBackoffStore implements WebEngineBackoff {
   private readonly log = Log.tag('WebEngineBackoffStore')
-  private until: Nullable<Map<string, number>> = null
+  private untilByEngine: Nullable<Map<string, number>> = null
+  private writeTail: Promise<void> = Promise.resolve()
 
-  public constructor(private readonly path: string) {}
+  public constructor(
+    private readonly path: string,
+    private readonly persist: (
+      path: string,
+      records: Readonly<Record<string, number>>
+    ) => Promise<void> = writeJsonFileAtomically
+  ) {}
 
   public read(engine: WebSearchEngineId): Nullable<number> {
     return toNullable(this.load().get(engine))
@@ -22,16 +29,19 @@ export class WebEngineBackoffStore implements WebEngineBackoff {
   public write(engine: WebSearchEngineId, until: number): void {
     const records = this.load()
     records.set(engine, until)
-    writeJsonFileAtomically(this.path, Object.fromEntries(records)).catch((error: unknown) =>
-      this.log.warn('搜索引擎退避记忆没写进去', {
-        path: this.path,
-        error: AppError.getMessage(error),
+    const snapshot = Object.fromEntries(records)
+    this.writeTail = this.writeTail
+      .then(() => this.persist(this.path, snapshot))
+      .catch((error: unknown) => {
+        this.log.warn('搜索引擎退避记忆没写进去', {
+          path: this.path,
+          error: AppError.getMessage(error),
+        })
       })
-    )
   }
 
   private load(): Map<string, number> {
-    if (this.until) return this.until
+    if (this.untilByEngine) return this.untilByEngine
     const records = new Map<string, number>()
     try {
       const parsed: unknown = JSON.parse(readFileSync(this.path, 'utf8'))
@@ -44,7 +54,7 @@ export class WebEngineBackoffStore implements WebEngineBackoff {
         error: AppError.getMessage(error),
       })
     }
-    this.until = records
+    this.untilByEngine = records
     return records
   }
 }

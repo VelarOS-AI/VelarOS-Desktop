@@ -12,7 +12,6 @@ void describe('file credential storage', () => {
     const keyPath = join(root, 'credential-storage.key')
     try {
       const first = createFileSecureStorage(keyPath)
-      assert.equal(first.isEncryptionAvailable(), true)
 
       const plaintext = 'credential-value'
       const encrypted = first.encryptString(plaintext)
