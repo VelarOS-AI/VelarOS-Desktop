@@ -1,7 +1,7 @@
 import type { StreamDonePayload } from '@velaros/ipc/protocol'
 import { useMemoizedFn } from 'ahooks'
 
-import { isFiniteNumber, isTrue, toNullable } from '@velaros-ai/velaros/core'
+import { isTrue, toNullable } from '@velaros-ai/velaros/core'
 
 import { isAwaitingInteractionRunStatus } from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
 import {
@@ -32,8 +32,8 @@ import type { ChatStreamingSessionRegistry } from './types'
  * ## 关键不变量（改这些会破什么）
  *  - **scope key 恒等于成员会话 id**（member=session）。曾经存在的 scope↔会话映射层已删；
  *    再引入一层映射就会重演「中断算出错配 scope、流卡在准备中」的历史 bug。
- *  - **`isSessionStreaming` 的权威是 consumer lifecycle**，不是会话上的 `isStreaming` 标记：
- *    后者是渲染态、可能残留；IPC 是否还在推流只有 consumer 知道。
+ *  - **`isSessionStreaming` 查询 consumer lifecycle**：事件仍可能等待起搏器投影，不能据此判断
+ *    IPC 是否已经关闭；会话上的 `isStreaming` 是应用后的展示状态。
  *  - **收尾信号随取随建**（`getPendingStreamState`）：重启后先从会话快照里保存的那一份恢复。
  */
 export function useChatStreamingSessionRegistry(): ChatStreamingSessionRegistry {
@@ -84,7 +84,7 @@ export function useChatStreamingSessionRegistry(): ChatStreamingSessionRegistry 
       return
     }
 
-    consumer.markTerminal('completed')
+    consumer.markTerminal()
   })
 
   const markSessionRecoveredStreaming = useMemoizedFn((streamScopeId: string): void => {
@@ -112,14 +112,6 @@ export function useChatStreamingSessionRegistry(): ChatStreamingSessionRegistry 
     })
   })
 
-  const acceptStreamSequence = useMemoizedFn(
-    (streamScopeId: string, sequence?: number): boolean => {
-      if (!isFiniteNumber(sequence)) return true
-
-      return getChatStreamConsumer(streamScopeId).acceptAppliedSequence(sequence)
-    }
-  )
-
   const clearPendingStreamState = useMemoizedFn((streamScopeId: string): void => {
     s.streamSessions.delete(streamScopeId)
   })
@@ -132,7 +124,6 @@ export function useChatStreamingSessionRegistry(): ChatStreamingSessionRegistry 
     isSessionAwaitingInteraction,
     markSessionStreaming,
     markSessionRecoveredStreaming,
-    acceptStreamSequence,
     clearPendingStreamState,
   }
 }

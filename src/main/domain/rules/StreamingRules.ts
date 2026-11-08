@@ -105,7 +105,7 @@ const StreamStateOpaquePayloadSchema: z.ZodType<
 
 /**
  * `StreamStatePayload`（= `ChatRuntimeEvent`）由逐字段校验与三支 kind-pinned 状态共同覆盖。
- * 契约测试按 `ALL_STREAM_RUNTIME_STATE_KINDS` 逐支验证，不维护状态总数的另一份定义。
+ * 契约测试用完整类型约束的状态样本逐支验证，不另存一份状态名称列表。
  */
 const StreamStatePayloadSchema: z.ZodType<StreamStatePayload> = z.union([
   StreamStateCheckedPayloadSchema,
@@ -144,13 +144,4 @@ export function recoveryError(message: string, code = 'STORAGE_READ_FAILED'): Ap
         ? 'errors.storage.sessionClosed'
         : 'errors.storage.streamRecoveryUnavailable',
   })
-}
-
-/** Desktop 聊天协议以结束事件或终态结束一轮流。 */
-export function isTerminalStreamEvent(event: ChatStreamEvent): boolean {
-  return (
-    event.type === 'end' ||
-    event.type === 'error' ||
-    (event.type === 'state' && ['done', 'aborted', 'error'].includes(event.payload.kind))
-  )
 }

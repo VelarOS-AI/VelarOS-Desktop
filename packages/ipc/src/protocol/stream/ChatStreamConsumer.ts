@@ -1,33 +1,17 @@
-import type { ChatStreamEvent } from '../index'
+import type { ChatStreamEvent, ChatStreamSnapshotItem } from '../types'
 
-import { type ChatStreamProtocol, chatStreamProtocol } from './ChatStreamProtocol'
-import type {
-  ChatStreamLifecyclePhase,
-  ChatStreamLogEntry,
-  ChatStreamTerminationReason,
-} from './types'
+import { isTerminalChatStreamEvent } from './chatStreamEvents'
 
 /**
- * 渲染进程消费侧：IPC 流生命周期、`applied sequence` 去重、后台待处理队列。
+ * 渲染进程消费侧：流生命周期、已接收序号去重、后台待处理队列。
+ * 已接收不代表已经投影；磁盘恢复确认由 ChatStreamProjectionCheckpoint 记录。
  * 不存快照日志（主进程侧由 `StreamRecoveryStore` 负责）。
  */
 export class ChatStreamConsumer {
-  readonly sessionId: string
-
-  private phase: ChatStreamLifecyclePhase
-  private terminationReason: Nullable<ChatStreamTerminationReason> = null
-  private appliedSequence = 0
-  private pendingEntries: ChatStreamLogEntry[] = []
-  private readonly protocol: ChatStreamProtocol
-
-  constructor(
-    sessionId: string,
-    options: { initialPhase?: ChatStreamLifecyclePhase; protocol?: ChatStreamProtocol } = {}
-  ) {
-    this.sessionId = sessionId
-    this.phase = options.initialPhase ?? 'idle'
-    this.protocol = options.protocol ?? chatStreamProtocol
-  }
+  private phase: 'idle' | 'streaming' | 'terminal' = 'idle'
+  private userAborted = false
+  private acceptedSequence = 0
+  private pendingEntries: ChatStreamSnapshotItem[] = []
 
   get isActive(): boolean {
     return this.phase === 'streaming'
@@ -38,7 +22,7 @@ export class ChatStreamConsumer {
   }
 
   get wasUserAborted(): boolean {
-    return this.terminationReason === 'user_abort'
+    return this.userAborted
   }
 
   /** 断线重连后是否还可能恢复本会话的流式界面。 */
@@ -54,49 +38,40 @@ export class ChatStreamConsumer {
 
   public prepareForStreamStart(): void {
     this.pendingEntries = []
-    this.appliedSequence = 0
+    this.acceptedSequence = 0
     this.phase = 'streaming'
-    this.terminationReason = null
+    this.userAborted = false
   }
 
   public markUserAborted(): void {
     this.phase = 'terminal'
-    this.terminationReason = 'user_abort'
+    this.userAborted = true
   }
 
-  public markTerminal(
-    reason: Exclude<ChatStreamTerminationReason, 'user_abort'> = 'completed'
-  ): void {
-    if (this.wasUserAborted) return
-
+  public markTerminal(): void {
     this.phase = 'terminal'
-    this.terminationReason = reason
   }
 
   public resetToIdle(): void {
     this.phase = 'idle'
     this.pendingEntries = []
-    this.terminationReason = null
+    this.userAborted = false
   }
 
-  public acceptAppliedSequence(sequence?: number): boolean {
-    if (!Number.isFinite(sequence)) return true
+  /** 序号由入口合流器校验并排序；这里只去重，不确认投影。 */
+  public acceptSequence(sequence: number): boolean {
+    if (sequence <= this.acceptedSequence) return false
 
-    const next = Math.floor(sequence as number)
-    if (next <= this.appliedSequence) return false
-
-    this.appliedSequence = next
+    this.acceptedSequence = sequence
     return true
   }
 
   public enqueuePendingEvent(sequence: number, event: ChatStreamEvent): void {
     this.pendingEntries.push({ kind: 'event', sequence, event })
-    if (this.protocol.isTerminalEvent(event)) {
-      this.markTerminal(event.type === 'error' ? 'failed' : 'completed')
-    }
+    if (isTerminalChatStreamEvent(event)) this.markTerminal()
   }
 
-  public drainPending(): ChatStreamLogEntry[] {
+  public drainPending(): ChatStreamSnapshotItem[] {
     const pending = this.pendingEntries
     this.pendingEntries = []
     return pending

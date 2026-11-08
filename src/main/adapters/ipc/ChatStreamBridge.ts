@@ -5,7 +5,7 @@ import type {
   ChatStreamNoticeEvent,
   StreamStatePayload,
 } from '@velaros/ipc/protocol'
-import { chatStreamProtocol } from '@velaros/ipc/protocol'
+import { materializeChatRuntimeEvents } from '@velaros/ipc/protocol'
 import type { BrowserWindow } from 'electron'
 
 import { createEventDelivery, type EventDeliveryApi } from '@velaros-ai/velaros'
@@ -78,7 +78,7 @@ class ChatStreamBridge {
 
   /** 运行状态 → 流事件；终态之后补 end，错误转成可序列化的错误事件。 */
   public handleExecutionState(payload: StreamStatePayload): void {
-    for (const event of chatStreamProtocol.materializeRuntimeEvents(payload, this.serializeError))
+    for (const event of materializeChatRuntimeEvents(payload, this.serializeError))
       this.enqueue(event)
   }
 

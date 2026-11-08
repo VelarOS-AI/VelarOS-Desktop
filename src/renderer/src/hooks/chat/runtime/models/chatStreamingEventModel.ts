@@ -1,5 +1,5 @@
 import type { ChatStreamConsumer, ChatStreamEvent, ChatStreamSnapshot } from '@velaros/ipc/protocol'
-import { chatStreamProtocol } from '@velaros/ipc/protocol'
+import { isTerminalChatStreamEvent } from '@velaros/ipc/protocol'
 
 import { ConversationRunChangesNotice } from '@shared/conversation/ConversationRunChanges'
 
@@ -14,12 +14,8 @@ export function isPostRunStreamEvent(event: ChatStreamEvent): boolean {
   return event.type === 'notice' && event.kind === ConversationRunChangesNotice
 }
 
-export function isTerminalStreamEvent(event: ChatStreamEvent): boolean {
-  return chatStreamProtocol.isTerminalEvent(event)
-}
-
 export function shouldRecoverStoppedSessionForStreamEvent(event: ChatStreamEvent): boolean {
-  return !isPostRunStreamEvent(event) && !chatStreamProtocol.isTerminalEvent(event)
+  return !isPostRunStreamEvent(event) && !isTerminalChatStreamEvent(event)
 }
 
 export function shouldDropLateStreamInput(
@@ -40,5 +36,5 @@ export function shouldRecoverStreamSnapshot(
 ): boolean {
   if (!snapshot.isStreaming || wasUserAborted) return false
 
-  return !snapshot.items.some((item) => chatStreamProtocol.isTerminalEvent(item.event))
+  return !snapshot.items.some((item) => isTerminalChatStreamEvent(item.event))
 }

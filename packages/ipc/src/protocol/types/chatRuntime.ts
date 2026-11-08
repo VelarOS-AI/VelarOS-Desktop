@@ -133,32 +133,3 @@ export type ChatRuntimeEvent =
 
 export type StreamStateKind = ChatRuntimeEvent['kind']
 export type StreamStatePayload = ChatRuntimeEvent
-
-/**
- * Stream 终态 runtime kind 注册表。
- * 新增/修改 ChatRuntimeEvent 时须同步主进程恢复日志的校验（`src/main/domain/rules/StreamingRules.ts`）
- * 与渲染端的状态 reducer（`chatStreamRuntimeState.ts`）。
- */
-export const TERMINAL_STREAM_RUNTIME_STATE_KINDS = [
-  'done',
-  'aborted',
-  'error',
-] as const satisfies readonly StreamStateKind[]
-
-export type TerminalStreamRuntimeStateKind = (typeof TERMINAL_STREAM_RUNTIME_STATE_KINDS)[number]
-
-/** 契约测试与 bridge exhaustive switch 用的完整 kind 列表。 */
-export const ALL_STREAM_RUNTIME_STATE_KINDS = [
-  'input-applied',
-  'phase',
-  'usage-telemetry',
-  'context-usage-estimate',
-  'turn-start',
-  'turn-end',
-  'reconnecting',
-  'done',
-  'aborted',
-  'error',
-  'awaiting-confirmation',
-  'awaiting-input',
-] as const satisfies readonly StreamStateKind[]

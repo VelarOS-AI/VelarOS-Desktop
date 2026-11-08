@@ -139,7 +139,7 @@ export function getChatStreamConsumer(sessionId: string): ChatStreamConsumer {
   const streamScopeId = sessionId
   let consumer = store.streamConsumers.get(streamScopeId)
   if (!consumer) {
-    consumer = new ChatStreamConsumer(streamScopeId, { initialPhase: 'idle' })
+    consumer = new ChatStreamConsumer()
     store.streamConsumers.set(streamScopeId, consumer)
   }
   return consumer
@@ -149,7 +149,7 @@ export function wasChatStreamUserAborted(sessionId: string): boolean {
   return getChatStreamConsumer(sessionId).wasUserAborted
 }
 
-/** consumer lifecycle 为 SSOT：该 session IPC 流是否仍在进行。 */
+/** consumer lifecycle 记录展示流是否仍活跃，包括尚待逐帧投影的终态。 */
 export function isChatStreamActive(sessionId: string): boolean {
   return getChatStreamConsumer(sessionId).isActive
 }

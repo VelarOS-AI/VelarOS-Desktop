@@ -73,8 +73,7 @@ export function replayChatStreamProjectionItem({
  * 表现为「切回该会话才看到答案」或流永远转圈。
  *
  * ## 序号闸门在这里而不在应用器里
- * 快照与积压都可能与直播事件重叠；`acceptStreamSequence` 保证同一 sequence 只被应用一次，
- * 让「恢复」与「直播」可以并存而不双写。
+ * 入口游标去重已接收事件；投影检查点跳过已写入会话的事件。两者不能互作磁盘确认。
  */
 export function useChatStreamingEventApplicators({
   locale,
@@ -139,7 +138,7 @@ export function useChatStreamingEventApplicators({
 
     for (const incoming of snapshot.items) {
       for (const item of getChatStreamIngressOrder(streamScopeId).ingest(incoming)) {
-        if (!registry.acceptStreamSequence(streamScopeId, item.sequence)) continue
+        if (!consumer.acceptSequence(item.sequence)) continue
         replayProjectedItem(streamScopeId, item)
       }
     }

@@ -1,5 +1,5 @@
 import type { AppLocale, ChatStreamEvent, StreamStatePayload } from '@velaros/ipc/protocol'
-import { type ChatStreamLogEntry, chatStreamProtocol } from '@velaros/ipc/protocol'
+import type { ChatStreamSnapshotItem } from '@velaros/ipc/protocol'
 
 import { isPresent } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
@@ -55,7 +55,7 @@ export class ChatStreamEventApplicator {
     this.applyEvent(sessionId, event)
   }
 
-  public replayLogEntry(sessionId: string, entry: ChatStreamLogEntry): void {
+  public replayLogEntry(sessionId: string, entry: ChatStreamSnapshotItem): void {
     this.applyCached(sessionId, entry.event)
   }
 
@@ -84,7 +84,7 @@ export class ChatStreamEventApplicator {
   }
 
   private applyStreamState(sessionId: string, payload: StreamStatePayload): void {
-    if (chatStreamProtocol.isDonePayload(payload)) {
+    if (payload.kind === 'done') {
       const pending = this.context.getPendingStreamState(sessionId)
       pending.pendingDonePayload = payload
       if (pending.pendingStreamEnd) {

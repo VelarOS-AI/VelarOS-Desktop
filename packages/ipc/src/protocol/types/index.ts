@@ -505,12 +505,14 @@ export type ChatStreamEvent =
   | { type: 'end' }
   | { type: 'error'; payload: SerializedError }
 
-/** IPC 信封：所有 stream 事件都携带 sourceSessionId，前端据此路由到正确 session */
-export interface ChatStreamEventEnvelope {
-  sourceSessionId: string
-  event: ChatStreamEvent
-  sequence?: number
-}
+/** 持久化后的事件带序号；仅写盘失败通知不进入日志、不参与恢复确认。 */
+export type ChatStreamEventEnvelope =
+  | { sourceSessionId: string; event: ChatStreamEvent; sequence: number }
+  | {
+      sourceSessionId: string
+      event: Extract<ChatStreamEvent, { type: 'error' }>
+      sequence?: never
+    }
 
 /**
  * hook 可见性操作的会话选中通知：主进程窗口前置后,让 renderer 把目标会话切成 UI 当前选中

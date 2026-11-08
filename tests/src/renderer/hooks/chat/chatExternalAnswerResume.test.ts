@@ -26,6 +26,7 @@ import { getChatState, setChatState } from '@/hooks/chat/runtime/models/chatStor
 import {
   getChatStreamConsumer,
   getChatStreamIngressOrder,
+  getChatStreamProjectionCheckpoint,
 } from '@/hooks/chat/runtime/models/chatStreamingStore'
 import { ChatStreamProjectionCheckpoint } from '@/hooks/chat/runtime/models/ChatStreamProjectionCheckpoint'
 import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
@@ -212,6 +213,10 @@ function liveSession(sessionId: string) {
       }
       clock.drain()
     },
+    receiveUnsequenced(event: Extract<ChatStreamEvent, { type: 'error' }>): void {
+      route!({ sourceSessionId: sessionId, event })
+      clock.drain()
+    },
     recover(events: ChatStreamEvent[]): void {
       recover!({
         sourceSessionId: sessionId,
@@ -224,6 +229,26 @@ function liveSession(sessionId: string) {
     flushBeforeExit: (): void => lifecycle.flushAllPendingEvents(),
     streaming: (): boolean => getChatStreamConsumer(sessionId).isActive,
   }
+}
+
+for (const visible of [true, false]) {
+  void test(`unsequenced storage failure settles the session without acknowledging a missing log entry, visible=${visible}`, () => {
+    const sessionId = `storage-failure-${visible}`
+    const live = liveSession(sessionId)
+    live.setVisible(visible)
+    live.receive(answerText)
+    live.receiveUnsequenced({
+      type: 'error',
+      payload: { code: 'STORAGE_WRITE_FAILED', message: 'stream recovery write failed' },
+    })
+    assert.equal(live.session().runtime.status, 'failed')
+    assert.ok(live.session().runtime.lastError)
+    assert.equal(live.streaming(), false)
+    assert.ok(
+      blocks(live.session()).some((block) => block.type === 'text' && block.text === Answer)
+    )
+    assert.equal(getChatStreamProjectionCheckpoint(sessionId).snapshot().sequence, 1)
+  })
 }
 
 function blocks(session: ChatSession) {

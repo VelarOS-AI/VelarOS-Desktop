@@ -4,14 +4,14 @@ import type {
   ChatStreamSnapshot,
   ChatStreamSnapshotItem,
 } from '@velaros/ipc/protocol'
+import { isTerminalChatStreamEvent } from '@velaros/ipc/protocol'
 import { useMemoizedFn } from 'ahooks'
 
-import { isNumber, Log } from '@velaros-ai/velaros/core'
+import { isUndefined, Log } from '@velaros-ai/velaros/core'
 
 import { useStreamListener } from '@/hooks/chat/runtime/hooks/useStreamListener'
 import {
   isPostRunStreamEvent,
-  isTerminalStreamEvent,
   shouldDropLateStreamInput,
   shouldRecoverStoppedSessionForStreamEvent,
   shouldRecoverStreamingAfterDisconnect,
@@ -67,11 +67,20 @@ export function createChatStreamEventRouter({
     const streamScopeId = sourceSessionId
     const consumer = getChatStreamConsumer(streamScopeId)
 
+    // 写盘失败通知没有日志序号：先落已有正文，再直接收尾，不能伪造序号放入恢复队列。
+    if (isUndefined(sequence)) {
+      if (shouldDropLateStreamInput(consumer)) return
+      pacer.flushImmediate(sourceSessionId)
+      replayPendingLog(sourceSessionId)
+      pacer.applyCachedInOrder(sourceSessionId, event)
+      return
+    }
+
     if (!isSessionActive(sourceSessionId)) {
-      if (!consumer.acceptAppliedSequence(sequence)) return
-      consumer.enqueuePendingEvent(sequence ?? 0, event)
+      if (!consumer.acceptSequence(sequence)) return
+      consumer.enqueuePendingEvent(sequence, event)
       // 后台会话就地收尾（见文件头去向 1）——不在这里 drain，答案就永远等不到落盘。
-      if (isTerminalStreamEvent(event) || isPostRunStreamEvent(event))
+      if (isTerminalChatStreamEvent(event) || isPostRunStreamEvent(event))
         replayPendingLog(sourceSessionId)
       return
     }
@@ -84,42 +93,42 @@ export function createChatStreamEventRouter({
     }
 
     if (isPostRunStreamEvent(event)) {
-      if (consumer.acceptAppliedSequence(sequence))
+      if (consumer.acceptSequence(sequence))
         pacer.applyCachedInOrder(streamScopeId, event, sequence)
       return
     }
 
     if (shouldDropLateStreamInput(consumer)) {
-      consumer.acceptAppliedSequence(sequence)
+      consumer.acceptSequence(sequence)
       return
     }
 
     if (!isSessionStreaming(streamScopeId)) {
       if (isSessionAwaitingInteraction(streamScopeId)) {
-        if (!consumer.acceptAppliedSequence(sequence)) return
+        if (!consumer.acceptSequence(sequence)) return
 
         pacer.applyCachedInOrder(streamScopeId, event, sequence)
         return
       }
 
       if (!shouldRecoverStoppedSessionForStreamEvent(event)) {
-        if (!consumer.acceptAppliedSequence(sequence)) return
+        if (!consumer.acceptSequence(sequence)) return
 
         pacer.applyCachedInOrder(streamScopeId, event, sequence)
         return
       }
 
       if (!shouldRecoverStreamingAfterDisconnect(consumer)) {
-        consumer.acceptAppliedSequence(sequence)
+        consumer.acceptSequence(sequence)
         return
       }
 
       markSessionRecoveredStreaming(streamScopeId)
     }
 
-    if (!consumer.acceptAppliedSequence(sequence)) return
+    if (!consumer.acceptSequence(sequence)) return
 
-    pacer.enqueueLiveEvent(streamScopeId, sequence ?? 0, event)
+    pacer.enqueueLiveEvent(streamScopeId, sequence, event)
   }
 }
 
@@ -167,7 +176,7 @@ export function useChatStreamingListen({
   const handleStreamEvent = useMemoizedFn((envelope: ChatStreamEventEnvelope): void => {
     if (!chatStore.getState().diskSessionHydrated) return
     // 写盘失败时主进程直接补一条不带序号的错误事件，它不进恢复日志，也不参与合流。
-    if (!isNumber(envelope.sequence)) return processStreamEvent(envelope)
+    if (isUndefined(envelope.sequence)) return processStreamEvent(envelope)
     acceptIncomingItem(envelope.sourceSessionId, {
       kind: 'event',
       event: envelope.event,

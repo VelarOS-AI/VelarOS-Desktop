@@ -8,6 +8,7 @@ import type {
   ChatStreamSnapshotCursor,
   ChatStreamSnapshotItem,
 } from '@velaros/ipc/protocol'
+import { isTerminalChatStreamEvent } from '@velaros/ipc/protocol'
 
 import {
   isArray,
@@ -23,7 +24,6 @@ import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 import { userFacingError } from '@shared/UserFacingError'
 
 import {
-  isTerminalStreamEvent,
   readRecoveryItem,
   recoveryError,
   StreamRecoveryFileName,
@@ -278,7 +278,7 @@ export class StreamRecoveryStore implements StreamRecoveryStoreApi {
             const item: ChatStreamSnapshotItem = { ...operation, sequence: ++next.latestSequence }
             next.items.push(item)
             records.push(item)
-            if (isTerminalStreamEvent(item.event)) next.isStreaming = false
+            if (isTerminalChatStreamEvent(item.event)) next.isStreaming = false
           }
           return next.latestSequence
         })
@@ -361,7 +361,7 @@ export class StreamRecoveryStore implements StreamRecoveryStoreApi {
         throw recoveryError('聊天流恢复日志事件损坏或序号不连续', 'STORAGE_READ_FAILED')
       state.items.push(item)
       state.latestSequence = item.sequence
-      if (isTerminalStreamEvent(item.event)) state.isStreaming = false
+      if (isTerminalChatStreamEvent(item.event)) state.isStreaming = false
     }
     const interrupted = state.isStreaming
     if (interrupted) {

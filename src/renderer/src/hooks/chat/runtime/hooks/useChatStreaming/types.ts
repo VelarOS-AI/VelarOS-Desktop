@@ -31,6 +31,5 @@ export interface ChatStreamingSessionRegistry {
   isSessionAwaitingInteraction: (streamScopeId: string) => boolean
   markSessionStreaming: (streamScopeId: string, streaming: boolean) => void
   markSessionRecoveredStreaming: (streamScopeId: string) => void
-  acceptStreamSequence: (streamScopeId: string, sequence?: number) => boolean
   clearPendingStreamState: (streamScopeId: string) => void
 }

@@ -2,14 +2,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import type { ChatStreamEvent, StreamStatePayload } from '@velaros/ipc/protocol'
-import {
-  ALL_STREAM_RUNTIME_STATE_KINDS,
-  TERMINAL_STREAM_RUNTIME_STATE_KINDS,
-} from '@velaros/ipc/protocol'
+import { isTerminalChatStreamEvent, materializeChatRuntimeEvents } from '@velaros/ipc/protocol'
 
 import {
   ChatStreamEventSchema,
-  isTerminalStreamEvent,
   readRecoveryItem,
   StreamStateCheckedPayloadSchema,
   StreamStatePayloadSchema,
@@ -18,7 +14,7 @@ import {
 /**
  * ChatStreamEvent 恢复日志契约：样本表的键由协议类型约束，测试逐支验证 schema。
  * z.ZodType<T> 只检查输出可赋值，union 子集也可通过；完整覆盖必须由这里验证。
- * state 的逐字段分支与三支 kind-pinned 分支共同覆盖协议导出的全部 runtime kind。
+ * state 的逐字段分支与三支 kind-pinned 分支共同覆盖协议联合的全部 runtime kind。
  */
 
 /** 每一支 case 的最小合法样本；键集由 TS 强制等于协议的 4 支。 */
@@ -29,7 +25,7 @@ const EventSamples: Record<ChatStreamEvent['type'], ChatStreamEvent> = {
   state: { payload: { kind: 'done' }, type: 'state' },
 }
 
-/** 每个 runtime kind 的最小合法样本；键集由协议类型约束并由协议常量遍历核对。 */
+/** 每个 runtime kind 的最小合法样本；Record 强制样本键完整覆盖协议联合。 */
 const StateSamples: Record<StreamStatePayload['kind'], StreamStatePayload> = {
   aborted: { kind: 'aborted', message: '用户停止' },
   'awaiting-confirmation': {
@@ -73,12 +69,12 @@ const StateSamples: Record<StreamStatePayload['kind'], StreamStatePayload> = {
 
 void test('恢复日志的终态判断覆盖当前产品协议全部事件与状态', () => {
   for (const [type, event] of Object.entries(EventSamples)) {
-    assert.equal(isTerminalStreamEvent(event), ['end', 'error', 'state'].includes(type), type)
+    assert.equal(isTerminalChatStreamEvent(event), ['end', 'error', 'state'].includes(type), type)
   }
   for (const [kind, payload] of Object.entries(StateSamples)) {
     assert.equal(
-      isTerminalStreamEvent({ type: 'state', payload }),
-      (TERMINAL_STREAM_RUNTIME_STATE_KINDS as readonly string[]).includes(kind),
+      isTerminalChatStreamEvent({ type: 'state', payload }),
+      ['done', 'aborted', 'error'].includes(kind),
       kind
     )
   }
@@ -105,10 +101,8 @@ void test('未登记的事件 type 被拒绝（闭集不是开放式透传）', 
   assert.equal(parsed.success, false, '不在闭集里的 type 必须被拒')
 })
 
-void test('state runtime kind 与协议常量逐支对齐', () => {
-  for (const kind of ALL_STREAM_RUNTIME_STATE_KINDS) {
-    const sample = StateSamples[kind]
-    assert.ok(sample, `协议登记了 runtime kind ${kind}，但样本表里没有它`)
+void test('当前协议的每个状态均可恢复，未声明状态被拒绝', () => {
+  for (const [kind, sample] of Object.entries(StateSamples)) {
     const parsed = StreamStatePayloadSchema.safeParse(sample)
     assert.equal(
       parsed.success,
@@ -116,12 +110,6 @@ void test('state runtime kind 与协议常量逐支对齐', () => {
       `runtime kind ${kind} 的样本被拒绝：${JSON.stringify(parsed.error?.issues)}`
     )
   }
-
-  assert.equal(
-    Object.keys(StateSamples).length,
-    ALL_STREAM_RUNTIME_STATE_KINDS.length,
-    '样本表与协议常量的 kind 数目必须一致（多出来的说明协议删过一支）'
-  )
 
   const rejected = StreamStatePayloadSchema.safeParse({ kind: 'invented-kind' })
   assert.equal(rejected.success, false, '未登记的 runtime kind 必须被拒')
@@ -137,8 +125,7 @@ const OpaqueStateKinds = [
 void test('两种校验深度的状态分支合起来完整覆盖协议闭集', () => {
   const opaque = new Set<string>(OpaqueStateKinds)
   let checked = 0
-  for (const kind of ALL_STREAM_RUNTIME_STATE_KINDS) {
-    const sample = StateSamples[kind]
+  for (const [kind, sample] of Object.entries(StateSamples)) {
     const byChecked = StreamStateCheckedPayloadSchema.safeParse(sample)
     if (opaque.has(kind)) {
       assert.equal(
@@ -158,15 +145,30 @@ void test('两种校验深度的状态分支合起来完整覆盖协议闭集', 
 
   assert.equal(
     checked + opaque.size,
-    ALL_STREAM_RUNTIME_STATE_KINDS.length,
+    Object.keys(StateSamples).length,
     '两类分支的并集必须完整覆盖协议状态'
   )
 })
 
-void test('完整 union 接收每一个协议状态', () => {
-  for (const kind of ALL_STREAM_RUNTIME_STATE_KINDS) {
-    const parsed = StreamStatePayloadSchema.safeParse(StateSamples[kind])
-    assert.equal(parsed.success, true, `协议状态 ${kind} 被完整 union 拒绝`)
+void test('状态物化保持顺序，仅终态补结束事件，仅错误调用序列化', () => {
+  for (const payload of Object.values(StateSamples)) {
+    let serialized = 0
+    const error = { code: 'NETWORK', message: 'serialized failure' }
+    const events = materializeChatRuntimeEvents(payload, () => {
+      serialized += 1
+      return error
+    })
+    const terminal = ['done', 'aborted', 'error'].includes(payload.kind)
+    assert.deepEqual(
+      events,
+      [
+        payload.kind === 'error' ? { type: 'error', payload: error } : { type: 'state', payload },
+        ...(terminal ? [{ type: 'end' }] : []),
+      ],
+      payload.kind
+    )
+    assert.equal(serialized, payload.kind === 'error' ? 1 : 0, payload.kind)
+    for (const event of events) assert.equal(ChatStreamEventSchema.safeParse(event).success, true)
   }
 })
 
