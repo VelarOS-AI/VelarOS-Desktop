@@ -1,14 +1,12 @@
+import type { CloudAccountSnapshot, CloudManagedModelConfig } from '@velaros/ipc'
 import { describe, expect, test } from 'bun:test'
 
-import type { CloudAccountSnapshot, ManagedModelConfig } from '@/runtime/account/cloudAccountModel'
 import {
   CloudAccountPreviewSnapshot,
-  getAuthorizedCloudManagedModel,
-  getCloudManagedModels,
-  isVelarModelServiceAuthorized,
+  getAuthorizedCloudManagedModels,
 } from '@/runtime/account/cloudAccountModel'
 
-const AuthorizedManagedModel: ManagedModelConfig = {
+const AuthorizedManagedModel: CloudManagedModelConfig = {
   enabled: true,
   access: 'admin-authorized',
   providerId: 'velaros',
@@ -41,7 +39,7 @@ const AuthorizedManagedModel: ManagedModelConfig = {
   models: [{ id: 'velaros/auto', label: 'Velar Auto', task: 'auto' }],
 }
 
-const AuthorizedDevManagedModel: ManagedModelConfig = {
+const AuthorizedDevManagedModel: CloudManagedModelConfig = {
   enabled: true,
   access: 'admin-authorized',
   providerId: 'velar-dev',
@@ -61,6 +59,18 @@ const AuthorizedDevManagedModel: ManagedModelConfig = {
 }
 
 describe('Velar model service authorization', () => {
+  test('a current model list cannot regain a removed provider from a scalar field', () => {
+    const snapshot = {
+      ...CloudAccountPreviewSnapshot,
+      managedModels: [AuthorizedDevManagedModel],
+      managedModel: AuthorizedManagedModel,
+    }
+    expect(getAuthorizedCloudManagedModels(snapshot)).toEqual([AuthorizedDevManagedModel])
+    expect(
+      getAuthorizedCloudManagedModels(snapshot).find((config) => config.providerId === 'velaros')
+    ).toBeUndefined()
+  })
+
   test('does not infer authorization from the administrator account role', () => {
     const roleOnlySnapshot: CloudAccountSnapshot = {
       ...CloudAccountPreviewSnapshot,
@@ -70,49 +80,63 @@ describe('Velar model service authorization', () => {
       },
     }
 
-    expect(isVelarModelServiceAuthorized(roleOnlySnapshot)).toBeFalse()
+    expect(
+      getAuthorizedCloudManagedModels(roleOnlySnapshot).find(
+        (config) => config.providerId === 'velaros'
+      )
+    ).toBeUndefined()
   })
 
   test('uses the managed model authorization returned in the Cloud snapshot', () => {
     const serverAuthorizedSnapshot: CloudAccountSnapshot = {
       ...CloudAccountPreviewSnapshot,
-      managedModel: AuthorizedManagedModel,
+      managedModels: [AuthorizedManagedModel],
     }
 
-    expect(isVelarModelServiceAuthorized(serverAuthorizedSnapshot)).toBeTrue()
     expect(
-      isVelarModelServiceAuthorized({
-        ...serverAuthorizedSnapshot,
-        managedModel: {
-          ...AuthorizedManagedModel,
-          enabled: false,
-          unavailableReason: 'disabled',
-          models: [],
-        },
-      })
-    ).toBeTrue()
+      getAuthorizedCloudManagedModels(serverAuthorizedSnapshot).find(
+        (config) => config.providerId === 'velaros'
+      )
+    ).toBeDefined()
     expect(
-      isVelarModelServiceAuthorized({
+      getAuthorizedCloudManagedModels({
         ...serverAuthorizedSnapshot,
-        managedModel: {
-          ...AuthorizedManagedModel,
-          enabled: false,
-          unavailableReason: 'not-configured',
-          models: [],
-        },
-      })
-    ).toBeTrue()
+        managedModels: [
+          {
+            ...AuthorizedManagedModel,
+            enabled: false,
+            unavailableReason: 'disabled',
+            models: [],
+          },
+        ],
+      }).find((config) => config.providerId === 'velaros')
+    ).toBeDefined()
     expect(
-      isVelarModelServiceAuthorized({
+      getAuthorizedCloudManagedModels({
         ...serverAuthorizedSnapshot,
-        managedModel: {
-          ...AuthorizedManagedModel,
-          enabled: false,
-          unavailableReason: 'not-authorized',
-          models: [],
-        },
-      })
-    ).toBeFalse()
+        managedModels: [
+          {
+            ...AuthorizedManagedModel,
+            enabled: false,
+            unavailableReason: 'not-configured',
+            models: [],
+          },
+        ],
+      }).find((config) => config.providerId === 'velaros')
+    ).toBeDefined()
+    expect(
+      getAuthorizedCloudManagedModels({
+        ...serverAuthorizedSnapshot,
+        managedModels: [
+          {
+            ...AuthorizedManagedModel,
+            enabled: false,
+            unavailableReason: 'not-authorized',
+            models: [],
+          },
+        ],
+      }).find((config) => config.providerId === 'velaros')
+    ).toBeUndefined()
   })
 
   test('normalizes managedModels without inheriting Velar authorization', () => {
@@ -121,20 +145,17 @@ describe('Velar model service authorization', () => {
       managedModels: [AuthorizedDevManagedModel],
     }
 
-    expect(getCloudManagedModels(devOnlySnapshot)).toEqual([AuthorizedDevManagedModel])
-    expect(getAuthorizedCloudManagedModel(devOnlySnapshot, 'velar-dev')).toEqual(
-      AuthorizedDevManagedModel
-    )
-    expect(isVelarModelServiceAuthorized(devOnlySnapshot)).toBeFalse()
-
-    const rollingSnapshot: CloudAccountSnapshot = {
-      ...devOnlySnapshot,
-      managedModel: AuthorizedManagedModel,
-    }
-    expect(getCloudManagedModels(rollingSnapshot).map((config) => config.providerId)).toEqual([
-      'velar-dev',
-      'velaros',
-    ])
+    expect(getAuthorizedCloudManagedModels(devOnlySnapshot)).toEqual([AuthorizedDevManagedModel])
+    expect(
+      getAuthorizedCloudManagedModels(devOnlySnapshot).find(
+        (config) => config.providerId === 'velar-dev'
+      )
+    ).toEqual(AuthorizedDevManagedModel)
+    expect(
+      getAuthorizedCloudManagedModels(devOnlySnapshot).find(
+        (config) => config.providerId === 'velaros'
+      )
+    ).toBeUndefined()
   })
 
   test('omits explicitly unauthorized managed providers', () => {
@@ -150,7 +171,9 @@ describe('Velar model service authorization', () => {
       ],
     }
 
-    expect(getAuthorizedCloudManagedModel(snapshot, 'velar-dev')).toBeUndefined()
+    expect(
+      getAuthorizedCloudManagedModels(snapshot).find((config) => config.providerId === 'velar-dev')
+    ).toBeUndefined()
   })
 
   test('does not expose managed providers from an offline lease', () => {
@@ -160,7 +183,9 @@ describe('Velar model service authorization', () => {
       runtime: { connection: 'offline-grace' },
     }
 
-    expect(getCloudManagedModels(snapshot)).toEqual([])
-    expect(getAuthorizedCloudManagedModel(snapshot, 'velar-dev')).toBeUndefined()
+    expect(getAuthorizedCloudManagedModels(snapshot)).toEqual([])
+    expect(
+      getAuthorizedCloudManagedModels(snapshot).find((config) => config.providerId === 'velar-dev')
+    ).toBeUndefined()
   })
 })

@@ -49,7 +49,7 @@ function createRuntime(session: CloudPasswordSession): CloudAccountRuntimeRespon
   const now = new Date().toISOString()
   const snapshot: CloudAccountSnapshot = {
     account: { ...session.account, initials: 'VU', membershipLevel: 'ultra' },
-    features: { workbenchEditor: true, experimentalFeatures: true },
+    features: { experimentalFeatures: true },
     updatedAt: now,
   }
   return accountRuntime(snapshot, session)

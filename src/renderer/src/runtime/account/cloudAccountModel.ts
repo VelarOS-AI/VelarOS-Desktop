@@ -1,50 +1,22 @@
-import type {
-  CloudAccountPageTarget,
-  CloudAccountRewardsSnapshot,
-  CloudAccountRuntimeStatus,
-  CloudManagedModelConfig,
-  CloudManagedModelProviderId,
-  CloudVelarManagedModelConfig,
-  CloudWebsitePageTarget,
+import {
+  type CloudAccountPageTarget,
+  type CloudAccountRewardsSnapshot,
+  type CloudAccountSnapshot,
+  type CloudFeedbackSubmission,
+  type CloudManagedModelConfig,
+  type CloudManagedModelProviderId,
+  type CloudSoftwareFeatureAccessSnapshot,
+  type CloudVelarManagedModelConfig,
+  type CloudWebsitePageTarget,
 } from '@velaros/ipc'
 
 import type { ModelPricingCatalog } from '@velaros-ai/velaros/model/contracts'
 
 import { VelarOSWebsiteOrigins } from '@shared/VelarOSOfficialWebsite'
 
-interface CloudAccountIdentity {
-  readonly id: string
-  readonly displayName: string
-  readonly email: string
-  readonly initials: string
-  readonly market?: 'cn' | 'en'
-  readonly registeredAt?: string
-  readonly membershipLevel: 'none' | 'plus' | 'pro' | 'ultra'
-  readonly administrator?: boolean
-}
-
-export interface CloudFeatureAccessSnapshot {
-  readonly workbenchEditor: true
-  readonly experimentalFeatures: boolean
-}
-
-export const StandardCloudFeatureAccess: CloudFeatureAccessSnapshot = {
-  workbenchEditor: true,
+const StandardCloudFeatureAccess: CloudSoftwareFeatureAccessSnapshot = {
   experimentalFeatures: false,
 }
-
-export interface CloudAccountSnapshot {
-  readonly account: CloudAccountIdentity
-  readonly features: CloudFeatureAccessSnapshot
-  readonly managedModels?: readonly ManagedModelConfig[]
-  /** Rolling-upgrade fallback for Cloud versions that only expose Velar. */
-  readonly managedModel?: CloudVelarManagedModelConfig
-  readonly updatedAt: string
-  readonly runtime?: CloudAccountRuntimeStatus
-}
-
-export type ManagedModelConfig = CloudManagedModelConfig
-type VelarManagedModelConfig = CloudVelarManagedModelConfig
 
 export type CloudAccountState =
   | { readonly status: 'loading' }
@@ -59,28 +31,15 @@ export type CloudAccountState =
       readonly isPreview: boolean
     }
 
-interface FeedbackEvidencePackageInput {
-  readonly name: string
-  readonly mediaType: 'application/zip'
-  readonly bytes: Uint8Array
-}
-
-export interface FeedbackSubmission {
-  readonly message: string
-  readonly evidencePackage: FeedbackEvidencePackageInput
-  readonly appVersion: string
-  readonly platform: string
-}
-
 export interface CloudAccountBridge {
   signIn(email: string, password: string): Promise<CloudAccountSnapshot>
   signInWithGoogle(): Promise<CloudAccountSnapshot>
   getSnapshot(): Promise<CloudAccountSnapshot>
   getRewards(): Promise<CloudAccountRewardsSnapshot>
   getPublicModelCostCatalog(): Promise<ModelPricingCatalog>
-  updateManagedModelSelection(model: string): Promise<VelarManagedModelConfig>
+  updateManagedModelSelection(model: string): Promise<CloudVelarManagedModelConfig>
   signOut(): Promise<void>
-  submitFeedback(input: FeedbackSubmission): Promise<{ readonly id: string }>
+  submitFeedback(input: CloudFeedbackSubmission): Promise<{ readonly id: string }>
   openWebsitePage(target: CloudWebsitePageTarget): Promise<void>
   openAccountPage(target: CloudAccountPageTarget): Promise<void>
   onSessionInvalidated(
@@ -141,22 +100,8 @@ export const CloudAccountPreviewRewards: CloudAccountRewardsSnapshot = {
   updatedAt: '2026-08-21T08:00:00.000Z',
 }
 
-/** Rolling-upgrade normalization: new Cloud uses `managedModels`, old Cloud only has Velar. */
-export function getCloudManagedModels(
-  snapshot: CloudAccountSnapshot
-): readonly ManagedModelConfig[] {
-  if (snapshot.runtime?.connection === 'offline-grace') return []
-  if (!snapshot.managedModels) return snapshot.managedModel ? [snapshot.managedModel] : []
-  if (
-    snapshot.managedModel &&
-    !snapshot.managedModels.some((config) => config.providerId === 'velaros')
-  )
-    return [...snapshot.managedModels, snapshot.managedModel]
-  return snapshot.managedModels
-}
-
 /** Authorization is explicit Cloud data and is never inferred from account roles. */
-export function isManagedModelServiceAuthorized(config: ManagedModelConfig): boolean {
+export function isManagedModelServiceAuthorized(config: CloudManagedModelConfig): boolean {
   if (config.unavailableReason === 'not-authorized') return false
   return (
     config.enabled ||
@@ -166,24 +111,12 @@ export function isManagedModelServiceAuthorized(config: ManagedModelConfig): boo
   )
 }
 
+/** 当前列表中的显式授权是模型可见性的唯一来源；离线租约不开放云端模型。 */
 export function getAuthorizedCloudManagedModels(
   snapshot: CloudAccountSnapshot
-): readonly ManagedModelConfig[] {
-  return getCloudManagedModels(snapshot).filter(isManagedModelServiceAuthorized)
-}
-
-export function getAuthorizedCloudManagedModel(
-  snapshot: CloudAccountSnapshot,
-  providerId: CloudManagedModelProviderId
-): ManagedModelConfig | undefined {
-  return getAuthorizedCloudManagedModels(snapshot).find(
-    (config) => config.providerId === providerId
-  )
-}
-
-/** Velar 模型服务的授权真值只来自 Cloud 返回的托管模型配置。 */
-export function isVelarModelServiceAuthorized(snapshot: CloudAccountSnapshot): boolean {
-  return !!getAuthorizedCloudManagedModel(snapshot, 'velaros')
+): readonly CloudManagedModelConfig[] {
+  if (snapshot.runtime?.connection === 'offline-grace') return []
+  return (snapshot.managedModels ?? []).filter(isManagedModelServiceAuthorized)
 }
 
 export function formatAccountDate(locale: string, value: string): string {
@@ -192,4 +125,21 @@ export function formatAccountDate(locale: string, value: string): string {
     month: 'short',
     day: 'numeric',
   }).format(new Date(value))
+}
+
+export interface CloudFeatureAccess extends CloudSoftwareFeatureAccessSnapshot {
+  readonly resolved: boolean
+  readonly managedProviderIds: readonly CloudManagedModelProviderId[]
+}
+
+/** 账户能力以快照的显式决策为准；界面不再按会员身份重算授权。 */
+export function resolveCloudFeatureAccess(state: CloudAccountState): CloudFeatureAccess {
+  const ready = state.status === 'ready'
+  return {
+    ...(ready ? state.snapshot.features : StandardCloudFeatureAccess),
+    managedProviderIds: ready
+      ? getAuthorizedCloudManagedModels(state.snapshot).map((config) => config.providerId)
+      : [],
+    resolved: state.status !== 'loading',
+  }
 }

@@ -15,19 +15,14 @@ interface CloudAccountIdentitySnapshot {
 }
 
 export interface CloudSoftwareFeatureAccessSnapshot {
-  workbenchEditor: true
   experimentalFeatures: boolean
 }
 
 export interface CloudAccountSnapshot {
   account: CloudAccountIdentitySnapshot
   features: CloudSoftwareFeatureAccessSnapshot
-  /**
-   * Cloud-managed providers visible to this account. Unauthorized providers are omitted.
-   * `managedModel` remains during the rolling upgrade for older Cloud deployments.
-   */
+  /** 当前可见的托管供应商；未配置服务时可缺席，缺席即没有托管模型。 */
   managedModels?: readonly CloudManagedModelConfig[]
-  managedModel?: CloudVelarManagedModelConfig
   updatedAt: string
   /** 仅供 Desktop 展示的连接状态；Cloud 响应本身不包含该字段。 */
   runtime?: CloudAccountRuntimeStatus
@@ -62,7 +57,7 @@ export interface CloudAccountRewardsSnapshot {
   updatedAt: string
 }
 
-export interface CloudAccountRuntimeStatus {
+interface CloudAccountRuntimeStatus {
   connection: 'online' | 'offline-grace'
   endpoint?: string
   leaseExpiresAt?: string

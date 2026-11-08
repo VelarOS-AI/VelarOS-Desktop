@@ -44,11 +44,8 @@ import type {
   ChatSessionStateDiskEntry,
   ChatStartupSessionStateResponse,
 } from './chatPersistenceContracts'
-import type {
-  AppBrowserPreviewWindowMoveRequest,
-  DesktopUpdateState,
-  IpcResponse,
-} from './contracts'
+import type { IpcResponse } from './contracts'
+import type { AppBrowserPreviewWindowMoveRequest, DesktopUpdateState } from './desktopAppContracts'
 import {
   type BrowserWorkspaceArtifactsOverview,
   type DesktopBrowserPageCaptureFreezeEvent,

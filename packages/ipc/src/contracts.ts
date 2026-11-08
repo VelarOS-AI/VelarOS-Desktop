@@ -29,10 +29,7 @@ import type {
 } from '@velaros-ai/velaros/model/contracts'
 
 import type { AppConfigMap, ConfigKeyValue } from './appConfigContracts'
-import type {
-  AppBrowserPreviewWindowIdentity,
-  ChatBrowserPreviewStreamRequest,
-} from './browserPreviewContracts'
+import type { ChatBrowserPreviewStreamRequest } from './browserPreviewContracts'
 import type { IpcChannel } from './channels'
 import type {
   ChatLoadOlderMessagesRequest,
@@ -43,6 +40,7 @@ import type {
   ChatSessionStateDiskEntry,
   ChatStartupSessionStateResponse,
 } from './chatPersistenceContracts'
+import type { AppBrowserPreviewWindowMoveRequest, DesktopUpdateState } from './desktopAppContracts'
 import {
   type BrowserWorkspaceArtifactsOverview,
   type DesktopBrowserPageCaptureFreezeEvent,
@@ -85,11 +83,7 @@ import type {
   CloudVelarManagedModelConfig,
   CloudWebsitePageTarget,
 } from './desktopCloudContracts'
-import type {
-  DesktopUpdateChannel,
-  DesktopUpdatePolicy,
-  SystemNotificationPermissionStatus,
-} from './desktopConfigContracts'
+import type { SystemNotificationPermissionStatus } from './desktopConfigContracts'
 import type {
   OnboardingGuideCommandEvent,
   VelarHookGuideBubbleResult,
@@ -143,7 +137,6 @@ import type {
  * 两者必须通过架构检查保持同步。
  */
 import type {
-  AppLocale,
   ChatAbortRequest,
   ChatFolderRegistrySnapshot,
   ChatGetGoalLifecycleRequest,
@@ -175,39 +168,6 @@ interface IpcRequestContract<Req, Res> {
 
 interface IpcEventContract<Payload> {
   payload: Payload
-}
-
-export interface AppOpenSettingsWindowRequest {
-  tab?: string
-  focus?: string
-  request?: number
-}
-
-type DesktopUpdatePhase =
-  'idle' | 'checking' | 'available' | 'downloading' | 'paused' | 'downloaded' | 'error'
-
-export interface DesktopUpdateState {
-  revision: number
-  phase: DesktopUpdatePhase
-  channel: DesktopUpdateChannel
-  currentVersion: string
-  updatePolicy?: DesktopUpdatePolicy
-  targetVersion?: string
-  percent?: number
-  transferredBytes?: number
-  totalBytes?: number
-  bytesPerSecond?: number
-  error?: string
-}
-
-export interface AppBrowserPreviewWindowRequest extends AppBrowserPreviewWindowIdentity {
-  title: string
-  locale: AppLocale
-}
-
-export interface AppBrowserPreviewWindowMoveRequest {
-  x: number
-  y: number
 }
 
 export type IpcRequestContracts = {

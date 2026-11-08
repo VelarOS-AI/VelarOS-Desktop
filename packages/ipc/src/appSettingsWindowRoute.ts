@@ -1,4 +1,4 @@
-import type { AppOpenSettingsWindowRequest } from './contracts'
+import type { AppOpenSettingsWindowRequest } from './desktopAppContracts'
 
 /**
  * 设置页 tab 的**路由**闭集（顺序即 tab 显示顺序）。

@@ -8,13 +8,10 @@
  *
  * **为什么两段都要带**：一个聊天会话可以挂多张浏览器页面（每条 browser-site 线程一个 scope）。
  * `sessionId` 用来定位归属窗口（hook 聚焦、观察窗 owner），`browserScopeId` 用来定位页面本身。
- *
- * 前身是 Workspace Crew 编排子系统的 `{parentCrewSessionId, instanceId}`——crew 实例早已删除，
- * 那套寻址指向的东西在运行时根本不存在，取帧必然落空。
  */
 
-/** 浏览器运行时会话的寻址二元组；`DesktopBrowserPageRuntimeRequest` 是同一形状。 */
-interface BrowserRuntimeSessionAddress {
+/** 浏览器页面请求与观察窗共用的寻址二元组。 */
+export interface BrowserRuntimeSessionAddress {
   sessionId: string
   browserScopeId?: LooseOptional<string>
 }

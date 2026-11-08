@@ -2,8 +2,7 @@ import assert from 'node:assert/strict'
 import { generateKeyPairSync, sign } from 'node:crypto'
 import { describe, test } from 'node:test'
 
-import type { CloudAccountRuntimeResponse } from '@velaros/ipc'
-import { type CloudAccountSnapshot } from '@velaros/ipc'
+import { type CloudAccountRuntimeResponse, type CloudAccountSnapshot } from '@velaros/ipc'
 
 import {
   acceptOnlineAccountRuntime,
@@ -11,6 +10,7 @@ import {
   digestCloudAccountSnapshot,
   resolveOfflineAccountSnapshot,
 } from '../../../../src/main/domain/rules/AccountOffline'
+import { resolveCloudFeatureAccess } from '../../../../src/renderer/src/runtime/account/cloudAccountModel'
 
 const DeviceId = '11111111-1111-4111-8111-111111111111'
 
@@ -23,7 +23,6 @@ const Snapshot: CloudAccountSnapshot = {
     membershipLevel: 'ultra',
   },
   features: {
-    workbenchEditor: true,
     experimentalFeatures: true,
   },
   managedModels: [
@@ -50,7 +49,8 @@ const Snapshot: CloudAccountSnapshot = {
 
 function createRuntime(
   sessionFamilyId = 'family-1',
-  deviceId = DeviceId
+  deviceId = DeviceId,
+  snapshot = Snapshot
 ): CloudAccountRuntimeResponse {
   const { privateKey, publicKey } = generateKeyPairSync('ed25519')
   const payload = {
@@ -59,17 +59,17 @@ function createRuntime(
     authorityId: 'velaros-account-v1' as const,
     dataSourceId: '11111111-1111-4111-8111-111111111111',
     deploymentId: 'cn-primary',
-    accountId: Snapshot.account.id,
+    accountId: snapshot.account.id,
     sessionFamilyId,
     deviceId,
-    accountSnapshotDigest: digestCloudAccountSnapshot(Snapshot),
+    accountSnapshotDigest: digestCloudAccountSnapshot(snapshot),
     issuedAt: '2026-07-14T00:00:00.000Z',
     revalidateAfterActiveSeconds: 60,
     maxOfflineActiveSeconds: 300,
     hardExpiresAt: '2026-07-28T00:00:00.000Z',
   }
   return {
-    snapshot: Snapshot,
+    snapshot,
     offlineLease: {
       payload,
       attestation: {
@@ -87,6 +87,31 @@ function createRuntime(
 }
 
 void describe('Cloud offline account runtime', () => {
+  void test('a signed snapshot feature decision remains authoritative for the UI after offline recovery', () => {
+    const snapshot = {
+      ...Snapshot,
+      features: { ...Snapshot.features, experimentalFeatures: false },
+    }
+    const cache = acceptOnlineAccountRuntime(
+      createRuntime('family-1', DeviceId, snapshot),
+      'https://8.152.209.233/api',
+      null,
+      new Date('2026-07-14T00:00:01.000Z')
+    )
+    const offline = resolveOfflineAccountSnapshot(
+      cache,
+      DeviceId,
+      new Date('2026-07-15T00:00:00.000Z')
+    )
+    assert.equal(offline.account.membershipLevel, 'ultra')
+    assert.equal(offline.features.experimentalFeatures, false)
+    assert.equal(
+      resolveCloudFeatureAccess({ status: 'ready', snapshot: offline, isPreview: false })
+        .experimentalFeatures,
+      false
+    )
+  })
+
   void test('accepts a signed online lease and exposes the cached snapshot during an outage', () => {
     const cache = acceptOnlineAccountRuntime(
       createRuntime(),
@@ -101,7 +126,6 @@ void describe('Cloud offline account runtime', () => {
     )
     assert.equal(offline.runtime?.connection, 'offline-grace')
     assert.deepEqual(offline.managedModels, [])
-    assert.equal(offline.managedModel, undefined)
     assert.equal(offline.runtime?.offlineActiveSecondsRemaining, 210)
     assert.equal(offline.runtime?.revalidationRecommended, true)
   })

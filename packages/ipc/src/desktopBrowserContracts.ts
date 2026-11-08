@@ -10,6 +10,7 @@ import type {
   BrowserViewportOptions,
 } from '@velaros-ai/velaros/browser/contracts'
 
+import type { BrowserRuntimeSessionAddress } from './browserPreviewContracts'
 import type { DesktopSessionRequest, DesktopSpaceOverview } from './desktopSpaceContracts'
 
 /**
@@ -67,9 +68,7 @@ export interface DesktopBrowserPageCaptureFrozenRequest {
   freezeId: string
 }
 
-export interface DesktopBrowserPageRuntimeRequest extends DesktopSessionRequest {
-  browserScopeId?: LooseOptional<string>
-}
+export interface DesktopBrowserPageRuntimeRequest extends BrowserRuntimeSessionAddress {}
 
 /** 工作区是否正在界面中显示；首次网页挂载前也要同步。 */
 export interface DesktopBrowserWorkspaceVisibilityRequest extends DesktopSessionRequest {

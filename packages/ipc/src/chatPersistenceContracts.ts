@@ -1,4 +1,4 @@
-import { isArray, isNumber, isRecord, isString } from '@velaros-ai/velaros/core'
+import { isArray, isFiniteNumber, isRecord, isString } from '@velaros-ai/velaros/core'
 
 /** Desktop 产品会话快照的当前格式。 */
 export const ChatSessionStorageVersion = 1
@@ -22,7 +22,7 @@ export interface ChatPersistedMessageEnvelope {
   timestamp: number
 }
 
-/** 持久化边界的最小结构校验；不会检查或改写不透明的产品块。 */
+/** 校验消息外框；时间戳须可保留于 JSON，块内容保持不透明。 */
 export function isChatPersistedMessageEnvelope(
   value: unknown
 ): value is ChatPersistedMessageEnvelope {
@@ -31,7 +31,7 @@ export function isChatPersistedMessageEnvelope(
     isString(value.id) &&
     isString(value.role) &&
     isArray(value.blocks) &&
-    isNumber(value.timestamp)
+    isFiniteNumber(value.timestamp)
   )
 }
 

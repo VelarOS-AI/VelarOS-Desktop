@@ -8,12 +8,13 @@ import {
   useRef,
   useState,
 } from 'react'
-import type {
-  CloudAccountPageTarget,
-  CloudAccountRewardsSnapshot,
-  CloudManagedModelProviderId,
+import {
+  type CloudAccountPageTarget,
+  type CloudAccountRewardsSnapshot,
+  type CloudFeedbackSubmission,
+  type CloudManagedModelConfig,
+  type CloudWebsitePageTarget,
 } from '@velaros/ipc'
-import type { CloudWebsitePageTarget } from '@velaros/ipc'
 import { useLocation } from 'react-router-dom'
 
 import { Log } from '@velaros-ai/velaros/core'
@@ -29,18 +30,10 @@ import {
   CloudAccountPreviewRewards,
   CloudAccountPreviewSnapshot,
   type CloudAccountState,
-  type CloudFeatureAccessSnapshot,
-  type FeedbackSubmission,
+  type CloudFeatureAccess,
   getAuthorizedCloudManagedModels,
-  isVelarModelServiceAuthorized,
-  type ManagedModelConfig,
-  StandardCloudFeatureAccess,
+  resolveCloudFeatureAccess,
 } from './cloudAccountModel'
-interface CloudFeatureAccess extends CloudFeatureAccessSnapshot {
-  readonly resolved: boolean
-  readonly managedModel: boolean
-  readonly managedProviderIds: readonly CloudManagedModelProviderId[]
-}
 
 interface CloudAccountContextValue {
   readonly state: CloudAccountState
@@ -50,7 +43,7 @@ interface CloudAccountContextValue {
   readonly signOut: () => Promise<void>
   /** Velar 聊天等账号能力按需调用。 */
   readonly requestSignIn: () => Promise<boolean>
-  readonly submitFeedback: (input: FeedbackSubmission) => Promise<{ readonly id: string }>
+  readonly submitFeedback: (input: CloudFeedbackSubmission) => Promise<{ readonly id: string }>
   readonly getRewards: () => Promise<CloudAccountRewardsSnapshot>
   readonly updateManagedModelSelection: (model: string) => Promise<void>
   readonly openWebsitePage: (target: CloudWebsitePageTarget) => Promise<void>
@@ -242,7 +235,7 @@ export function CloudAccountProvider({
   }, [])
 
   const submitFeedback = useCallback(
-    async (input: FeedbackSubmission): Promise<{ readonly id: string }> => {
+    async (input: CloudFeedbackSubmission): Promise<{ readonly id: string }> => {
       if (previewEnabled) return { id: 'preview-feedback' }
 
       const bridge = readCloudAccountBridge()
@@ -265,18 +258,19 @@ export function CloudAccountProvider({
     async (model: string): Promise<void> => {
       if (previewEnabled) {
         setState((current) =>
-          current.status === 'ready' && current.snapshot.managedModel
+          current.status === 'ready'
             ? {
                 ...current,
                 snapshot: {
                   ...current.snapshot,
-                  managedModel: {
-                    ...current.snapshot.managedModel,
-                    routePolicy: {
-                      ...current.snapshot.managedModel.routePolicy,
-                      selectedModel: model,
-                    },
-                  },
+                  managedModels: current.snapshot.managedModels?.map((config) =>
+                    config.providerId === 'velaros'
+                      ? {
+                          ...config,
+                          routePolicy: { ...config.routePolicy, selectedModel: model },
+                        }
+                      : config
+                  ),
                 },
               }
             : current
@@ -294,10 +288,6 @@ export function CloudAccountProvider({
               ...current,
               snapshot: {
                 ...current.snapshot,
-                managedModel:
-                  managedModel.providerId === 'velaros'
-                    ? managedModel
-                    : current.snapshot.managedModel,
                 managedModels: current.snapshot.managedModels?.map((config) =>
                   config.providerId === managedModel.providerId ? managedModel : config
                 ),
@@ -456,31 +446,10 @@ export function useCloudAccount(): CloudAccountContextValue {
 
 export function useCloudFeatureAccess(): CloudFeatureAccess {
   const { state } = useCloudAccount()
-  return useMemo(
-    () =>
-      state.status === 'ready'
-        ? {
-            workbenchEditor: true,
-            experimentalFeatures:
-              state.snapshot.account.membershipLevel === 'ultra' ||
-              !!state.snapshot.account.administrator,
-            managedModel: isVelarModelServiceAuthorized(state.snapshot),
-            managedProviderIds: getAuthorizedCloudManagedModels(state.snapshot).map(
-              (config) => config.providerId
-            ),
-            resolved: true,
-          }
-        : {
-            ...StandardCloudFeatureAccess,
-            managedModel: false,
-            managedProviderIds: [],
-            resolved: state.status !== 'loading',
-          },
-    [state]
-  )
+  return useMemo(() => resolveCloudFeatureAccess(state), [state])
 }
 
-export function useCloudManagedModelConfigs(): readonly ManagedModelConfig[] {
+export function useCloudManagedModelConfigs(): readonly CloudManagedModelConfig[] {
   const { state } = useCloudAccount()
   return useMemo(
     () => (state.status === 'ready' ? getAuthorizedCloudManagedModels(state.snapshot) : []),

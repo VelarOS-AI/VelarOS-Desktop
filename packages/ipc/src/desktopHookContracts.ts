@@ -192,9 +192,7 @@ interface VelarHookShowBrowserPreviewCommand extends VelarHookBaseCommand {
   /**
    * 浏览器运行时作用域 id；省略时观察 `sessionId` 本身那张页面。
    *
-   * 只有一个聊天会话挂了多张浏览器页面（多条 browser-site 线程）时才需要显式指定。
-   * 前身是必填的 crew lane `instanceId`（例如 browser-1）——crew 实例已删除，那种 id
-   * 在运行时不存在，填什么都定位不到页面。
+   * 只有一个聊天会话挂了多张浏览器页面时才需要显式指定。
    */
   browserScopeId?: string
   /** 观察窗标题；省略时使用 Browser <sessionId>。 */
@@ -322,7 +320,7 @@ type VelarHookNavigatePageId = 'chat' | 'tasks' | 'archive' | 'profile' | 'token
 
 /**
  * 把主窗口导航到指定页面（AI 操控应用的基础动作之一）。page=settings 时可带
- * settingsTab/settingsFocus 深链（值由 renderer 设置路由契约校验，非法值按默认 tab 落地）。
+ * settingsTab/settingsFocus 深链；settingsTab 必须已登记，非法值在 Hook 边界拒绝。
  * 无需 sessionId。内测门控：official/administrator 账号。
  */
 interface VelarHookNavigatePageCommand {
@@ -351,7 +349,7 @@ interface VelarHookConfigOpCommand {
   metadata?: Record<string, unknown>
   op: 'get' | 'patch'
   key: 'chat' | 'system'
-  /** op=patch 时的顶层浅合并补丁。 */
+  /** op=patch 时递归合并对象；数组与标量整体替换。 */
   patch?: Record<string, unknown>
 }
 
@@ -482,14 +480,8 @@ export interface VelarHookSendPeerMessageData extends Record<string, unknown> {
 /**
  * 请求在**同一个 folder** 里新开一条成员会话来分担任务，需用户批准。
  *
- * 与派子 agent 的分工（产品判决，别合并）：子 agent 绑在发起者的一轮里、用户看不见过程、
- * 只能返回一个值就消失；新成员会话是**一等公民**——有自己的界面位置、能被用户随时接手打字、
- * 生命周期独立于发起者、并且可以双向持续通信。所以它消耗的是用户要负责的资源（一条会话、
- * 一份上下文预算、事后要自己管的东西），必须过批准门，而派子 agent 不必。
- *
- * 绑定沿用发起者的 `workspaceRoot` 与空间：成员会话的工作区**创建即固定**，所以这件事只能在
- * 创建时定；同根意味着新成员天然与发起者在同一个协作租约域（`WorkspaceCollaborationCoordinator`）
- * 里，文件冲突由既有租约机制兜，而不是靠新开一套隔离。
+ * 新成员可以由用户直接操作，生命周期独立于本次运行，并能持续双向通信，因此创建需经用户批准。
+ * 工作区绑定在创建时确定。
  */
 interface VelarHookSpawnMemberCommand extends VelarHookBaseCommand {
   kind: 'spawn_member'
