@@ -21,7 +21,6 @@ import {
   isTrue,
   Log,
   optionalWhen,
-  toNullable,
   toOptional,
 } from '@velaros-ai/velaros/core'
 
@@ -42,12 +41,7 @@ import {
   updateChatSession,
   useChatStore,
 } from '@/hooks/chat/runtime/models/chatStore'
-import type {
-  ChatFolder,
-  ChatMessage,
-  ChatSession,
-  ChatState,
-} from '@/hooks/chat/runtime/models/chatTypes'
+import type { ChatFolder, ChatMessage, ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
 import {
   prepareWorkspaceForOutboundMessage,
   syncSelectedWorkspaceContextForSpace,
@@ -81,26 +75,6 @@ import { activateHookTargetFolder, resolveHookCreationFolder } from './hookChatT
 import { resolveHookExecutionModes } from './hookExecutionModeAxis.pure'
 
 const log = Log.tag('use-chat-gateway-bridges')
-
-/**
- * hook send_task 的目标成员会话解析：event.sessionId 既可能是 folder（对话）id，也可能是
- * 成员（工作区）会话 id。优先级：sessionId 直接命中成员 → sessionId 当 folder 取其活跃成员 →
- * 任意属于该 folderId 的成员。都不命中返回 null（调用方据此新建）。
- */
-function resolveHookTargetMemberSession(
-  state: ChatState,
-  event: Pick<ChatHookSendTaskEvent, 'sessionId'>
-): Nullable<ChatSession> {
-  const directMember = state.sessions.find((session) => session.id === event.sessionId)
-  if (directMember) return directMember
-  const folder = state.folders.find((candidate) => candidate.id === event.sessionId)
-  if (folder) {
-    const activeMemberId = folder.activeMemberSessionId || toNullable(folder.memberSessionIds[0])
-    const activeMember = state.sessions.find((session) => session.id === activeMemberId)
-    if (activeMember) return activeMember
-  }
-  return toNullable(state.sessions.find((session) => session.folderId === event.sessionId))
-}
 
 interface UseChatGatewayBridgesOptions {
   locale: AppLocale
@@ -137,7 +111,7 @@ export function createHookSendTask(
     const messageText = event.message.trim()
     if (isBlank(messageText)) throw new AppError('VALIDATION', 'Hook task message is empty.')
     const activate = event.activate ?? true
-    let targetSession = resolveHookTargetMemberSession(getChatState(), event)
+    let targetSession = getChatState().sessions.find((session) => session.id === event.sessionId)
     let inheritedReasoning: NonNullable<ChatHookSendTaskEvent['config']>['reasoningLevel']
     if (!targetSession) {
       // hook 发往不存在的目标：把调用方给的 id 作为成员(工作区/chat 单元)会话 id。执行层按成员 id
@@ -319,7 +293,6 @@ export function createHookSendTask(
         : {}),
       timestamp,
     }
-    const streamScopeId = memberId
 
     // 外部 hook 可像 UI composer 一样覆盖本次发送的运行参数；省略字段回落上下文默认。
     const config = { reasoningLevel: inheritedReasoning, ...event.config }
@@ -333,7 +306,7 @@ export function createHookSendTask(
     if (config.reasoningLevel) preloadChatComposerReasoning(memberId, config.reasoningLevel)
 
     prepareSessionStreamStart(memberId)
-    markSessionStreaming(streamScopeId, true)
+    markSessionStreaming(memberId, true)
     updateChatSession(memberId, (session) =>
       applyOptimisticUserMessageToSession(
         {
@@ -398,8 +371,8 @@ export function createHookSendTask(
       log.error('hook send task failed', { error, sessionId: memberId })
       // 外部回执仍报告原提交失败；旧轮的迟到异常不覆盖停止或下一轮的状态。
       if (stillPreparing()) {
-        markSessionStreaming(streamScopeId, false)
-        discardSessionStreamState(streamScopeId)
+        markSessionStreaming(memberId, false)
+        discardSessionStreamState(memberId)
         updateChatSession(memberId, (session) => applyExecutionFailureToSession(session, message))
       }
       throw error
@@ -429,7 +402,7 @@ export function useChatGatewayBridges({
     if (!window.location.hash.startsWith('#/chat')) {
       window.location.hash = '#/chat'
     }
-    const target = resolveHookTargetMemberSession(getChatState(), event)
+    const target = getChatState().sessions.find((session) => session.id === event.sessionId)
     // 目标不存在:send 新建路径会自己激活;纯 focus 的 sessionFound 已在命令层回给调用方。
     if (!target) return
     const state = getChatState()
@@ -460,7 +433,7 @@ export function useChatGatewayBridges({
   const handleHookProvideGuidance = useMemoizedFn((event: ChatHookProvideGuidanceEvent): void => {
     const messageText = event.message.trim()
     if (isBlank(messageText)) return
-    const targetSession = resolveHookTargetMemberSession(getChatState(), event)
+    const targetSession = getChatState().sessions.find((session) => session.id === event.sessionId)
     if (!targetSession) {
       log.warn('hook guidance dropped: target session not found', { sessionId: event.sessionId })
       return

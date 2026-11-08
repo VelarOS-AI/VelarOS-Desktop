@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import type { ChatStreamSnapshot } from '@velaros/ipc/protocol'
 import { useMemoizedFn } from 'ahooks'
 
+import { updateChatSession } from '@/hooks/chat/runtime/models/chatStore'
 import {
   isPostRunStreamEvent,
   shouldDropLateStreamInput,
@@ -12,7 +13,6 @@ import {
   getChatStreamIngressOrder,
   getChatStreamProjectionCheckpoint,
   publishChatStreamProjectionCheckpoint,
-  updateChatStreamScopeSession,
   wasChatStreamUserAborted,
 } from '@/hooks/chat/runtime/models/chatStreamingStore'
 
@@ -89,7 +89,7 @@ export function useChatStreamingEventApplicators({
         isSessionStreaming: registry.isSessionStreaming,
         locale,
         markSessionStreaming: registry.markSessionStreaming,
-        updateSession: updateChatStreamScopeSession,
+        updateSession: updateChatSession,
       }),
     [
       locale,

@@ -78,15 +78,11 @@ export class QueuedComposerDraftStore {
 
   public restore(scopeId: string, stored: ReturnType<QueuedComposerDraftStore['serialize']>): void {
     if (this.queues.has(scopeId)) return
-    const drafts = stored.drafts.map((draft) => {
-      const restored = {
-        ...draft,
-        features: restoreFeatureSelections(draft),
-        files: restoreComposerFiles(draft.files),
-      }
-      Reflect.deleteProperty(restored, 'skills')
-      return restored
-    })
+    const drafts = stored.drafts.map((draft) => ({
+      ...draft,
+      features: restoreFeatureSelections(draft),
+      files: restoreComposerFiles(draft.files),
+    }))
     this.queues.set(scopeId, {
       ...stored,
       drafts,

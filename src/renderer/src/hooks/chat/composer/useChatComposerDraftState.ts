@@ -398,11 +398,10 @@ export function restoreComposerDraft(
   stored: ReturnType<typeof snapshotComposerDraft>
 ): void {
   if (!stored || composerDraftsByScopeCache[scopeId]) return
-  const restored = { ...stored, features: restoreFeatureSelections(stored) }
-  Reflect.deleteProperty(restored, 'skills')
   composerDraftsByScopeCache[scopeId] = normalizeComposerDraftState({
     ...createEmptyComposerDraftState(),
-    ...restored,
+    ...stored,
+    features: restoreFeatureSelections(stored),
     files: restoreComposerFiles(stored.files),
   })
   for (const listener of composerDraftListeners) listener()

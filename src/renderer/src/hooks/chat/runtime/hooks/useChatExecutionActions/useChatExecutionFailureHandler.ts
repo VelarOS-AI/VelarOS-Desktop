@@ -18,19 +18,13 @@ export function useChatExecutionFailureHandler({
   locale,
   isSessionStreaming,
   discardSessionStreamState,
-}: UseChatExecutionFailureHandlerParams): (sessionId: string, error: any) => void {
-  return useMemoizedFn((streamScopeId: string, error: any): void => {
-    if (!isSessionStreaming(streamScopeId)) return
+}: UseChatExecutionFailureHandlerParams): (sessionId: string, error: unknown) => void {
+  return useMemoizedFn((sessionId: string, error: unknown): void => {
+    if (!isSessionStreaming(sessionId)) return
 
     const appError = AppError.from(error, 'IPC')
     const message = formatChatErrorMessage(appError, locale)
-    // member=session：stream scope key 即成员会话 id。
-    const sourceSessionId = streamScopeId
-
-    // member=session：直接对该成员会话写入执行失败。
-    updateChatSession(sourceSessionId, (session) =>
-      applyExecutionFailureToSession(session, message)
-    )
-    discardSessionStreamState(streamScopeId)
+    updateChatSession(sessionId, (session) => applyExecutionFailureToSession(session, message))
+    discardSessionStreamState(sessionId)
   })
 }

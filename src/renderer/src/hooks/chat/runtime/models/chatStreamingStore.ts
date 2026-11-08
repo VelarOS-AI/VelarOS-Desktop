@@ -23,7 +23,6 @@ import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 import { getChatState, updateChatSession } from './chatStore'
 import { ChatStreamIngressOrder } from './ChatStreamIngressOrder'
 import { ChatStreamProjectionCheckpoint } from './ChatStreamProjectionCheckpoint'
-import type { ChatSession } from './chatTypes'
 
 interface ChatStreamingStore {
   ingressOrders: Map<string, ChatStreamIngressOrder>
@@ -50,30 +49,11 @@ function createChatStreamingStore(): ChatStreamingStore {
   }
 }
 
-function normalizeChatStreamingStore(candidate?: Partial<ChatStreamingStore>): ChatStreamingStore {
-  if (!candidate) return createChatStreamingStore()
-
-  const nextStore: ChatStreamingStore = {
-    ingressOrders: candidate.ingressOrders instanceof Map ? candidate.ingressOrders : new Map(),
-    projectionCheckpoints:
-      candidate.projectionCheckpoints instanceof Map ? candidate.projectionCheckpoints : new Map(),
-    streamConsumers:
-      candidate.streamConsumers instanceof Map ? candidate.streamConsumers : new Map(),
-    streamSessions: candidate.streamSessions instanceof Map ? candidate.streamSessions : new Map(),
-    timers:
-      candidate.timers instanceof TimerScope
-        ? candidate.timers
-        : new TimerScope({ name: 'chatStreamingStore' }),
-  }
-
-  return nextStore
-}
-
 const hotData = import.meta.hot?.data as LooseOptional<{
-  chatStreamingStore?: Partial<ChatStreamingStore>
+  chatStreamingStore?: ChatStreamingStore
 }>
 
-const store = normalizeChatStreamingStore(hotData?.chatStreamingStore)
+const store = hotData?.chatStreamingStore ?? createChatStreamingStore()
 
 export function getChatStreamIngressOrder(sessionId: string): ChatStreamIngressOrder {
   let order = store.ingressOrders.get(sessionId)
@@ -121,26 +101,11 @@ if (import.meta.hot) {
   import.meta.hot.data.chatStreamingStore = store
 }
 
-/**
- * 按 stream scope 更新其 source 成员会话。
- *
- * member=session：stream scope key **就是** 该成员会话的 sessionId 本身（内核侧的
- * ChatStreamScope 恒等转发层已在 Platform P2 删除），因此这里直接按 id 写入。
- */
-export function updateChatStreamScopeSession(
-  streamScopeId: string,
-  updater: (session: ChatSession) => ChatSession
-): void {
-  updateChatSession(streamScopeId, updater)
-}
-
 export function getChatStreamConsumer(sessionId: string): ChatStreamConsumer {
-  // member=session：scope key 即 sessionId。
-  const streamScopeId = sessionId
-  let consumer = store.streamConsumers.get(streamScopeId)
+  let consumer = store.streamConsumers.get(sessionId)
   if (!consumer) {
     consumer = new ChatStreamConsumer()
-    store.streamConsumers.set(streamScopeId, consumer)
+    store.streamConsumers.set(sessionId, consumer)
   }
   return consumer
 }

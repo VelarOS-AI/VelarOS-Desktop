@@ -1,10 +1,8 @@
 import type { AppLocale } from '@velaros/ipc/protocol'
 import { useMemoizedFn } from 'ahooks'
 
-import {
-  chatStreamingStore,
-  updateChatStreamScopeSession,
-} from '@/hooks/chat/runtime/models/chatStreamingStore'
+import { updateChatSession } from '@/hooks/chat/runtime/models/chatStore'
+import { chatStreamingStore } from '@/hooks/chat/runtime/models/chatStreamingStore'
 import { translateMessage } from '@/i18n/core/i18n.shared'
 
 import {
@@ -47,7 +45,7 @@ export function useChatStreamingFinalize({
       pending.pendingStreamEnd = false
 
       let shouldStopStreaming = false
-      updateChatStreamScopeSession(streamScopeId, (session) => {
+      updateChatSession(streamScopeId, (session) => {
         const result = applyStreamStateToSession(session, donePayload)
         shouldStopStreaming = !!result.shouldStopStreaming
         return result.session
@@ -62,7 +60,7 @@ export function useChatStreamingFinalize({
 
     if (pending.pendingStreamEnd) {
       pending.pendingStreamEnd = false
-      updateChatStreamScopeSession(streamScopeId, (session) =>
+      updateChatSession(streamScopeId, (session) =>
         applyStreamEndToSession(session, translateMessage(locale, 'chat.streamEndedWithoutResult'))
       )
       markSessionStreaming(streamScopeId, false)
