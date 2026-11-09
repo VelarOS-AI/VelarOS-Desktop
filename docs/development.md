@@ -50,7 +50,7 @@ Desktop 只消费这些包的公开 dist：改了 Platform 或 UI 要先在对�
 | `bun run scripts:run dev:smoke`     | 启动开发版并确认页面能加载                                                                          |
 | `bun run typecheck`                 | 顺序检查四个类型分区（node、node-tests、web、web-tests），全量约 5 秒                               |
 | `bun run test`                      | 五分钟内逐文件隔离跑全部日常回归，最多四路（--native 单独跑原生验收）                                                |
-| `bun run check`                     | 四分钟内完成全部源码门与一次回归；CI 使用相同入口                                                  |
+| `bun run check -- --scope source`   | 批次提交前集中检查源码；另选最小必要的受影响测试，CI 使用同一源码入口                                |
 | `bun run scripts:help`              | 列出全部根命令与用途                                                                                |
 
 开发版应用数据根是仓库的 `.velaros/data`；账号存储由 `VELAROS_SHARED_DATA_ROOT` 独立决定，默认与同机其他实例共享。隔离测试须同时设置 `VELAROS_DATA_ROOT`、`VELAROS_SHARED_DATA_ROOT` 和 `VELAR_HOOKS_PORT=0`，避免使用真实账号及占用中的 Hook 端口。再次 `bun run dev` 会先结束已有的开发版。
@@ -69,11 +69,15 @@ node --test tests/scripts/path/to/example.test.mjs
 
 同进程按整目录跑会跨文件串 mock；`bun run test` 保留逐文件独立进程，最多四路执行。读源文件做正则断言的测试不进类型分区，改签名或删分支后要把相关测试逐个跑一遍。
 
+日常按完整相关批次合并验证，只选最小必要的受影响文件，多个文件经 `bun run test -- <路径…>` 一次运行。主 agent 统一安排，子 agent 不各自整仓检查；保留已通过结果，失败只补实际修复或未覆盖项。不默认启动全量回归、压力测试、长时间 E2E、大型矩阵或反复生产构建。公开接口、持久化和进程边界需要实证时，选择最小真实单轮场景；等价的小删改不新增镜像测试。
+
 Feature 的产品合同在 Platform 的 features 单元，底层环境继续复用 `docs/architecture/skill-runtime.md` 与 `examples/skills/`。Desktop 接缝包括：`FeatureImport.test.ts` 的保真与路径边界、`FeatureService.test.ts` 的导入/启停/撤权/取消、`SkillEnvironmentOwner.test.ts` 的后台租约、`IpcLifecycle.test.ts` 的来源与参数检查，以及 `runtime.test.mjs` 的真实 Node 可视化 SDK 交付。界面在隔离数据根下打开 `#/settings?tab=features`，变更应刷新设置页和聊天候选；聊天选择与队列保存确切代次及授权快照。
 
 Skill 依赖安装直接使用 Platform 的 `createNpmSkillInstaller`，本地 `file:` 依赖的复制与发布后可读性由该安装器保证。`StandardNodeRuntime.test.ts` 使用应用自带的 Node 与 npm 验证实际安装、锁文件恢复和生命周期脚本授权。
 
 ## 门禁
+
+日常批次使用 `bun run check -- --scope source`，配合上述必要相关测试。无 scope 的 `check` 仍是全量入口，只在确有完整检查需求时使用；以下是运行器的实际边界，不要求每批启动全量回归。
 
 `bun run check` 通过 `runQualityChecks.mjs` 在 240 秒共享预算内运行全部源码门、一次日常回归、lint、格式和四个类型分区。架构包只构建一次；独立源码门最多两路、测试最多四个隔离进程，lint 与类型检查顺序执行。测试不再从源码门中重复启动。单独 `bun run test` 的预算为 280 秒；超时终止进程树、报告未完成项并失败。CI 将同一入口按 `--scope source` 与 `--scope tests` 分到两个并行 Ubuntu job；每个 job 限制五分钟，恢复校验过的快照并冻结安装后，各执行一次对应检查，避免双核机器同时争抢类型程序与测试资源。逐项耗时与诊断保存在 `.velaros/workspace/checks/{quality,tests}.json`。原生 Electron、ASAR、浏览器验收显式运行 `bun run test -- --native`。各门的判据见 `scripts/checks/README.md`，回归范围见 `tests/README.md`。
 
@@ -83,7 +87,7 @@ Skill 依赖安装直接使用 Platform 的 `createNpmSkillInstaller`，本地 `
 
 ## 验证改动
 
-- **类型与门禁**：`bun run typecheck`、`bun run scripts:run check:architecture`，以及改动相关的检查脚本。
+- **类型与门禁**：集中运行 `bun run check -- --scope source`；仅复核一侧时使用既有类型分组与相关静态门，遵守原资源限制。已通过结果保留，不因小改动重复全套。
 - **Lint 资源**：`bun run lint` 按类型分区逐个启动独立进程，每个进程最多 2GB、45 秒，结束即释放类型程序；应用源码和测试各以最多 100 个文件为一组，独立架构规则包以最多 150 个文件为一组，只加载该组及原分区的全局声明、导入图，逐文件顺序检查，JS 与声明文件最后统一检查，规则不缩减。分区超过资源上限时继续拆分。`lint:fix` 使用同一调度。
 - **构建**：`node_modules/.bin/electron-vite build` 后 `node scripts/build/verifyElectronOutput.mjs`。
 - **真实运行**：`bun run scripts:run dev:smoke`，或以 `--remote-debugging-port` 启动已构建的应用，经 CDP 在渲染进程里执行检查脚本、截图；不要接管用户屏幕。

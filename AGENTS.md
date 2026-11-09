@@ -10,8 +10,8 @@
 - 模块排查与重构遵循《代码整洁之道》（Clean Code）：职责单一、命名清晰、减少重复状态和无意义抽象，删除无用兼容与兜底；保留必要的权限、并发、取消和数据保护。并行代理的任务说明也要明确这一要求。
 - `package.json` 的 `dependencies` 只放主进程运行时从 node_modules 加载的包（安装包只带它的依赖闭包）；只在渲染进程用、或已打进 bundle 的放 `devDependencies`。
 - 测试只放 `tests/`，路径镜像被测代码；单个文件用 `bun test ./tests/src/<path>` 或 `node --test tests/scripts/<path>`，批量只用 `bun run test`。
-- 按模块或相关变更成批处理，完成一批后统一验证并提交；不要每改一小处就重复跑测试。出现新失败或新问题时再做必要复核。
-- 提交前跑 `bun run format` 与 `bun run check`（`check:format` 会拦未排版的文件），逐项核对暂存集，只暂存本次改动；不要用 `git stash`。
+- 按模块或相关变更成批处理，完成一批后只跑一次最小必要的受影响测试并提交；主 agent 合并去重安排，子 agent 不各自整仓验证。保留已通过结果，失败只定向复查实际修复或未覆盖项；不默认跑全量回归、压力测试、长时间 E2E、大型矩阵或重复生产构建。
+- 提交前集中跑 `bun run format` 与 `bun run check -- --scope source`，再按变更选择必要相关测试；不使用默认全量 `check` 代替批次判断（`check:format` 会拦未排版的文件）。逐项核对暂存集，只暂存本次改动；不要用 `git stash`。
 - 验证真实运行走 `bun run scripts:run dev:smoke`、CDP 或 velar-hooks（见 [docs/headless-driving.md](docs/headless-driving.md)），不要接管用户屏幕。
 
 ## 类型检查资源边界
