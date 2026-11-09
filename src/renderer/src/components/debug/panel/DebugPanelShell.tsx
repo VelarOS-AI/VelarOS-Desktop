@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { DownloadSimpleIcon, XIcon } from '@phosphor-icons/react'
 import type {
   CSSProperties,
@@ -27,6 +27,13 @@ interface DebugPanelShellProps {
   children: ReactNode
 }
 
+interface PanelResize {
+  handle: HTMLButtonElement
+  pointerId: number
+  startX: number
+  startWidth: number
+}
+
 export function DebugPanelShell({
   open = false,
   panelWidthPx,
@@ -39,36 +46,44 @@ export function DebugPanelShell({
   children,
 }: DebugPanelShellProps): ReactElement {
   const { t } = useI18n()
+  const resizeRef = useRef<Nullable<PanelResize>>(null)
   const shellStyle = {
     '--debug-panel-width': getDebugPanelWidthCssValue(panelWidthPx),
   } as CSSProperties
 
-  const handleResizePointerDown = useCallback(
-    (event: ReactPointerEvent<HTMLButtonElement>) => {
-      if (!onPanelWidthChange) return
+  const stopResize = useCallback((): void => {
+    const resize = resizeRef.current
+    resizeRef.current = null
+    if (resize?.handle.hasPointerCapture(resize.pointerId))
+      resize.handle.releasePointerCapture(resize.pointerId)
+  }, [])
 
-      event.preventDefault()
-      const handle = event.currentTarget
-      const startX = event.clientX
-      const startWidth = panelWidthPx
-      handle.setPointerCapture(event.pointerId)
+  useEffect(() => {
+    if (!open) stopResize()
+    return stopResize
+  }, [open, stopResize])
 
-      const handlePointerMove = (moveEvent: PointerEvent): void => {
-        const delta = startX - moveEvent.clientX
-        onPanelWidthChange(startWidth + delta)
-      }
+  function handleResizePointerDown(event: ReactPointerEvent<HTMLButtonElement>): void {
+    if (!open || !onPanelWidthChange || event.button !== 0 || resizeRef.current) return
+    event.preventDefault()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    resizeRef.current = {
+      handle: event.currentTarget,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startWidth: panelWidthPx,
+    }
+  }
 
-      const handlePointerUp = (upEvent: PointerEvent): void => {
-        handle.releasePointerCapture(upEvent.pointerId)
-        window.removeEventListener('pointermove', handlePointerMove)
-        window.removeEventListener('pointerup', handlePointerUp)
-      }
+  function handleResizePointerMove(event: ReactPointerEvent<HTMLButtonElement>): void {
+    const resize = resizeRef.current
+    if (resize?.pointerId !== event.pointerId) return
+    onPanelWidthChange?.(resize.startWidth + resize.startX - event.clientX)
+  }
 
-      window.addEventListener('pointermove', handlePointerMove)
-      window.addEventListener('pointerup', handlePointerUp)
-    },
-    [onPanelWidthChange, panelWidthPx]
-  )
+  function handleResizeEnd(event: ReactPointerEvent<HTMLButtonElement>): void {
+    if (resizeRef.current?.pointerId === event.pointerId) stopResize()
+  }
 
   return (
     <div
@@ -80,6 +95,10 @@ export function DebugPanelShell({
         className={styles.resizeHandle}
         aria-label={t('debug.resizePanel')}
         onPointerDown={handleResizePointerDown}
+        onPointerMove={handleResizePointerMove}
+        onPointerUp={handleResizeEnd}
+        onPointerCancel={handleResizeEnd}
+        onLostPointerCapture={handleResizeEnd}
         onDoubleClick={onPanelWidthReset}
       />
 

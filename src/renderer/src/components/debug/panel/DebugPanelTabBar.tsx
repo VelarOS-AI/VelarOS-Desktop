@@ -1,7 +1,7 @@
 import {
   type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactElement,
-  useCallback,
   useEffect,
   useRef,
   useState,
@@ -26,14 +26,12 @@ interface DebugPanelTabBarProps {
   onTabChange: (tabId: DebugModuleId) => void
 }
 
-function suppressNextClickAfterDrag(): void {
-  const preventClick = (event: Event): void => {
-    event.preventDefault()
-    event.stopPropagation()
-    window.removeEventListener('click', preventClick, true)
-  }
-
-  window.addEventListener('click', preventClick, true)
+interface TabDrag {
+  target: Element
+  pointerId: number
+  startX: number
+  startScrollLeft: number
+  isDragging: boolean
 }
 
 export function DebugPanelTabBar({
@@ -44,7 +42,8 @@ export function DebugPanelTabBar({
   const { t } = useI18n()
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const [isDragScrolling, setIsDragScrolling] = useState(false)
-  const activeDragEndRef = useRef<Nullable<() => void>>(null)
+  const dragRef = useRef<Nullable<TabDrag>>(null)
+  const draggedClickRef = useRef<Nullable<number>>(null)
 
   useEffect(() => {
     const container = scrollContainerRef.current
@@ -67,64 +66,78 @@ export function DebugPanelTabBar({
     }
 
     container.addEventListener('wheel', handleWheel, { passive: false })
-    return () => container.removeEventListener('wheel', handleWheel)
+    return () => {
+      container.removeEventListener('wheel', handleWheel)
+      const drag = dragRef.current
+      dragRef.current = null
+      draggedClickRef.current = null
+      if (drag?.target.hasPointerCapture(drag.pointerId))
+        drag.target.releasePointerCapture(drag.pointerId)
+    }
   }, [])
 
-  const handleScrollContainerMouseDown = useCallback(
-    (event: ReactMouseEvent<HTMLDivElement>): void => {
-      if (event.button !== 0) return
+  function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>): void {
+    if (event.pointerType !== 'mouse' || event.button !== 0 || dragRef.current) return
+    draggedClickRef.current = null
+    // 捕获原始命中元素，让未拖动的手势仍产生正常的标签按钮点击。
+    const target = event.target as Element
+    target.setPointerCapture(event.pointerId)
+    dragRef.current = {
+      target,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startScrollLeft: event.currentTarget.scrollLeft,
+      isDragging: false,
+    }
+  }
 
-      const container = scrollContainerRef.current
-      if (!container) return
+  function handlePointerMove(event: ReactPointerEvent<HTMLDivElement>): void {
+    const drag = dragRef.current
+    if (drag?.pointerId !== event.pointerId) return
+    const deltaX = event.clientX - drag.startX
+    if (!drag.isDragging && Math.abs(deltaX) >= DRAG_SCROLL_THRESHOLD_PX) {
+      drag.isDragging = true
+      setIsDragScrolling(true)
+    }
+    if (!drag.isDragging) return
+    event.preventDefault()
+    event.currentTarget.scrollLeft = drag.startScrollLeft - deltaX
+  }
 
-      const startX = event.clientX
-      const startScrollLeft = container.scrollLeft
-      let isDragging = false
+  function endDrag(event: ReactPointerEvent<HTMLDivElement>, suppressClick: boolean): void {
+    const drag = dragRef.current
+    if (drag?.pointerId !== event.pointerId) return
+    dragRef.current = null
+    draggedClickRef.current = suppressClick && drag.isDragging ? drag.pointerId : null
+    setIsDragScrolling(false)
+    if (drag.target.hasPointerCapture(drag.pointerId))
+      drag.target.releasePointerCapture(drag.pointerId)
+  }
 
-      const handleMouseMove = (moveEvent: globalThis.MouseEvent): void => {
-        const deltaX = moveEvent.clientX - startX
-        if (!isDragging && Math.abs(deltaX) >= DRAG_SCROLL_THRESHOLD_PX) {
-          isDragging = true
-          setIsDragScrolling(true)
-        }
-        if (!isDragging) return
-
-        moveEvent.preventDefault()
-        container.scrollLeft = startScrollLeft - deltaX
-      }
-
-      const endDrag = (): void => {
-        window.removeEventListener('mousemove', handleMouseMove)
-        window.removeEventListener('mouseup', endDrag)
-        activeDragEndRef.current = null
-        setIsDragScrolling(false)
-        if (isDragging) {
-          suppressNextClickAfterDrag()
-        }
-      }
-
-      activeDragEndRef.current = endDrag
-      window.addEventListener('mousemove', handleMouseMove)
-      window.addEventListener('mouseup', endDrag)
-    },
-    []
-  )
-
-  const handleScrollContainerMouseLeave = useCallback(
-    (event: ReactMouseEvent<HTMLDivElement>): void => {
-      if (event.buttons !== 0) return
-      activeDragEndRef.current?.()
-    },
-    []
-  )
+  function handleClickCapture(event: ReactMouseEvent<HTMLDivElement>): void {
+    const pointerId = draggedClickRef.current
+    draggedClickRef.current = null
+    if (
+      event.detail !== 0 &&
+      event.nativeEvent instanceof PointerEvent &&
+      event.nativeEvent.pointerId === pointerId
+    ) {
+      event.preventDefault()
+      event.stopPropagation()
+    }
+  }
 
   return (
     <div className={styles.tabBar} role="tablist" aria-label={t('debug.tabBarAriaLabel')}>
       <div
         ref={scrollContainerRef}
         className={`${styles.tabBarScroll} ${isDragScrolling ? styles.tabBarScrollDragging : ''}`}
-        onMouseDown={handleScrollContainerMouseDown}
-        onMouseLeave={handleScrollContainerMouseLeave}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={(event) => endDrag(event, true)}
+        onPointerCancel={(event) => endDrag(event, false)}
+        onLostPointerCapture={(event) => endDrag(event, false)}
+        onClickCapture={handleClickCapture}
       >
         {tabs.map((tab) => {
           const badgeLabel = tab.badgeCount && tab.badgeCount > 0 ? String(tab.badgeCount) : null
