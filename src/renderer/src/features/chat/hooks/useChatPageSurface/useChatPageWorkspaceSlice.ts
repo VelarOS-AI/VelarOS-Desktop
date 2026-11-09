@@ -1,5 +1,3 @@
-import { useCallback } from 'react'
-
 import { useSessionWorkspace } from '@/hooks/workspace/useSessionWorkspace'
 
 export interface UseChatPageWorkspaceSliceParams {
@@ -13,7 +11,6 @@ export interface UseChatPageWorkspaceSliceResult {
   isWorkspaceMutating: ReturnType<typeof useSessionWorkspace>['isMutating']
   enterBrowserSite: ReturnType<typeof useSessionWorkspace>['enterBrowserSite']
   leaveBrowserSite: ReturnType<typeof useSessionWorkspace>['leaveBrowserSite']
-  setSystemWorkspaceActive: ReturnType<typeof useSessionWorkspace>['setSystemWorkspaceActive']
 }
 
 export function useChatPageWorkspaceSlice({
@@ -26,21 +23,13 @@ export function useChatPageWorkspaceSlice({
     isMutating: isWorkspaceMutating,
     enterBrowserSite,
     leaveBrowserSite,
-    setSystemWorkspaceActive,
   } = useSessionWorkspace(sessionId, workspaceRefreshKey)
-  const enterBrowserWorkspaceSite = useCallback(
-    async (url: string): Promise<void> => {
-      await enterBrowserSite(url)
-    },
-    [enterBrowserSite]
-  )
 
   return {
     workspaceOverview,
     persistedWorkspace,
     isWorkspaceMutating,
-    enterBrowserSite: enterBrowserWorkspaceSite,
+    enterBrowserSite,
     leaveBrowserSite,
-    setSystemWorkspaceActive,
   }
 }

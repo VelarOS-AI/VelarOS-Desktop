@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Workspace IO ownership</title>
+    <style>
+      #chat-workspace-stage-topbar-controls {
+        position: relative;
+        min-height: 48px;
+        z-index: 10;
+      }
+      [data-header-ports] {
+        display: flex;
+        gap: 8px;
+        position: relative;
+        z-index: 20;
+        min-width: 500px;
+      }
+      button {
+        min-height: 28px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="chat-workspace-stage-topbar-controls"></div>
+    <div id="root"></div>
+    <script type="module" src="./main.jsx"></script>
+  </body>
+</html>

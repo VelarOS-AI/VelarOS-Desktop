@@ -19,7 +19,7 @@ import { useLatest, useMemoizedFn } from 'ahooks'
 
 import { ChatThinkingVisibilityProvider } from '@velaros-ai/ui/conversation'
 import type { BrowserScreenshotArtifact } from '@velaros-ai/velaros/browser/contracts'
-import { optionalWhenLazy, toNullable } from '@velaros-ai/velaros/core'
+import { Log, optionalWhenLazy, toNullable } from '@velaros-ai/velaros/core'
 import { createAbortError } from '@velaros-ai/velaros/core/error'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
@@ -41,6 +41,8 @@ import {
 import { readLocalAttachmentFile } from '@/hooks/chat/runtime/ipc/chatAttachmentIpcEffects'
 import { getDisplayedChatSession } from '@/hooks/chat/runtime/models/chatStore'
 import { useMonotonicAsyncRequest } from '@/hooks/useMonotonicAsyncRequest'
+import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { rendererIpc } from '@/ipc'
 import { attachBrowserScreenshotToCurrentComposer } from '@/utils/chat/browserScreenshotComposerAttachment.utils'
 import { findWorkspaceRootForPath } from '@/utils/workspace/workspacePath.utils'
@@ -60,6 +62,8 @@ const LazyChatWorkspaceStageChrome = lazy(async () =>
     default: module.ChatWorkspaceStageChrome,
   }))
 )
+const log = Log.tag('chat-page')
+
 interface ChatPageProps {
   conversationRefreshKey: number
   browserStartPageActive?: boolean
@@ -101,6 +105,10 @@ function ChatPage({
     leaveBrowserSite,
     persistedWorkspace,
   } = browser
+  const { locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const localeLatest = useLatest(locale)
+  const navigationScope = useMemo(() => ({ sessionId: session.id }), [session.id])
+  const committedNavigationScope = useRef<Nullable<typeof navigationScope>>(null)
   const activeSessionIdRef = useLatest(session.id)
   const handleBrowserScreenshotCaptured = useMemoizedFn(
     async (targetSessionId: string, screenshot: BrowserScreenshotArtifact): Promise<boolean> =>
@@ -114,7 +122,8 @@ function ChatPage({
   )
   const isBrowserLayoutActive = shouldPresentBrowserWorkspaceStage(session.space)
   useBrowserWorkspaceVisibility(session.id, isBrowserLayoutActive)
-  const browserLinkOpenInFlightRef = useRef<Nullable<string>>(null)
+  const browserLinkOpenInFlightRef =
+    useRef<Nullable<{ scope: typeof navigationScope; url: string }>>(null)
   const currentBrowserPageUrlRef = useRef<Nullable<string>>(
     toNullable(browserContext?.url ?? session.browserSiteUrl)
   )
@@ -124,30 +133,54 @@ function ChatPage({
   const handleCurrentBrowserUrlChange = useMemoizedFn((url: Nullable<string>): void => {
     currentBrowserPageUrlRef.current = url
   })
-  const openBrowserLink = useMemoizedFn(async (url: string): Promise<void> => {
-    const action = resolveBrowserLinkWorkspaceAction({
-      currentSpace: session.space,
-      currentUrl: currentBrowserPageUrlRef.current,
-      targetUrl: url,
-    })
-    if (action.kind === 'ignore' || browserLinkOpenInFlightRef.current === action.url) return
-
-    browserLinkOpenInFlightRef.current = action.url
-    try {
-      if (action.kind === 'navigate-current') {
-        await enterBrowserSite(action.url)
-        return
-      }
-
-      await workspace.addWorkspaceToFolder(session.folderId, WorkspaceSpaceKind.Browser, {
-        browserSiteUrl: action.url,
-        forceNew: true,
+  const openBrowserLink = useCallback(
+    async (url: string): Promise<void> => {
+      const action = resolveBrowserLinkWorkspaceAction({
+        currentSpace: session.space,
+        currentUrl: currentBrowserPageUrlRef.current,
+        targetUrl: url,
       })
-    } finally {
-      if (browserLinkOpenInFlightRef.current === action.url)
-        browserLinkOpenInFlightRef.current = null
-    }
-  })
+      if (action.kind === 'ignore') return
+
+      const request = { scope: navigationScope, url: action.url }
+      try {
+        if (committedNavigationScope.current !== navigationScope) throw createAbortError()
+        const pending = browserLinkOpenInFlightRef.current
+        if (pending?.scope === navigationScope && pending.url === action.url) return
+        browserLinkOpenInFlightRef.current = request
+        if (action.kind === 'navigate-current') {
+          await enterBrowserSite(action.url)
+          return
+        }
+
+        await workspace.addWorkspaceToFolder(session.folderId, WorkspaceSpaceKind.Browser, {
+          browserSiteUrl: action.url,
+          forceNew: true,
+        })
+      } catch (error) {
+        log.caught('打开聊天网页链接失败', error, { sessionId: navigationScope.sessionId, url })
+        if (error instanceof Error && error.name === 'AbortError') return
+        if (committedNavigationScope.current !== navigationScope) return
+        messageLatest.current.error({
+          title: tLatest.current('browser.navigationFailed'),
+          description: translateAppErrorMessage(localeLatest.current, error),
+        })
+      } finally {
+        if (browserLinkOpenInFlightRef.current === request)
+          browserLinkOpenInFlightRef.current = null
+      }
+    },
+    [
+      enterBrowserSite,
+      localeLatest,
+      messageLatest,
+      navigationScope,
+      session.folderId,
+      session.space,
+      tLatest,
+      workspace.addWorkspaceToFolder,
+    ]
+  )
   useEffect(() => {
     if (browserStartPageActive && browserContext) {
       onCloseBrowserStartPage?.()
@@ -155,8 +188,6 @@ function ChatPage({
   }, [browserContext, browserStartPageActive, onCloseBrowserStartPage])
   const chatPaneVariant = isBrowserLayoutActive ? 'side' : 'default'
   const [fileOpenIntent, setFileOpenIntent] = useState<Nullable<WorkspaceFileOpenIntent>>(null)
-  const navigationScope = useMemo(() => ({ sessionId: session.id }), [session.id])
-  const committedNavigationScope = useRef<Nullable<typeof navigationScope>>(null)
   const {
     start: startNavigation,
     isActive: isNavigationActive,
@@ -170,6 +201,8 @@ function ChatPage({
     return () => {
       committedNavigationScope.current = null
       abandonNavigation()
+      if (browserLinkOpenInFlightRef.current?.scope === navigationScope)
+        browserLinkOpenInFlightRef.current = null
     }
   }, [abandonNavigation, navigationScope])
   useEffect(() => {

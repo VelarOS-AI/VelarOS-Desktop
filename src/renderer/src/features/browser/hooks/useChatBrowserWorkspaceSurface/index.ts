@@ -3,12 +3,17 @@
  *
  *   useChatBrowserWorkspaceSurface
  *   ├─ useMemo (`deriveChatBrowserSiteUrls`)
- *   ├─ useMemoizedFn (open/select → enterBrowserSite)
+ *   ├─ useCallback (open/select → enterBrowserSite)
  *   └─ useBrowserPageStage
  */
 
-import { useMemo } from 'react'
-import { useMemoizedFn } from 'ahooks'
+import { useCallback, useMemo } from 'react'
+import { useLatest } from 'ahooks'
+
+import { Log } from '@velaros-ai/velaros/core'
+
+import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 
 import { createChatSessionWebviewPartition } from '../../browserSessionPartition.utils'
 import { deriveChatBrowserSiteUrls } from '../chatBrowserWorkspaceDerived'
@@ -24,6 +29,8 @@ export type {
   UseChatBrowserWorkspaceSurfaceOptions,
 } from './types'
 
+const log = Log.tag('chat-browser-workspace-surface')
+
 export function useChatBrowserWorkspaceSurface({
   browserContext,
   enterBrowserSite,
@@ -34,6 +41,8 @@ export function useChatBrowserWorkspaceSurface({
   sessionId,
   onScreenshotCaptured,
 }: UseChatBrowserWorkspaceSurfaceOptions): ChatBrowserWorkspaceSurfaceModel {
+  const { locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const localeLatest = useLatest(locale)
   // member=session：会话即工作区，浏览器表面的 scope key 就是 sessionId（不再有第二级分区）。
   const browserSurfaceScopeId = sessionId
   const browserSiteUrls = useMemo(
@@ -55,23 +64,31 @@ export function useChatBrowserWorkspaceSurface({
     navigationHistory: browserNavigationHistory,
     onScreenshotCaptured,
   })
-  const openOrSelectBrowserSite = useMemoizedFn((url: string): void => {
-    if (browserContext) {
-      void stage.navigate('goto', url)
-      return
-    }
+  const { navigate } = stage
+  const openOrSelectBrowserSite = useCallback(
+    (url: string): void => {
+      if (browserContext) {
+        void navigate('goto', url)
+        return
+      }
 
-    void enterBrowserSite(url)
-  })
-  const openBrowserHome = useMemoizedFn(async (): Promise<void> => {
-    await leaveBrowserSite()
-  })
+      void enterBrowserSite(url).catch((error: unknown) => {
+        log.caught('进入浏览器工作区失败', error, { sessionId })
+        if (error instanceof Error && error.name === 'AbortError') return
+        messageLatest.current.error({
+          title: tLatest.current('browser.navigationFailed'),
+          description: translateAppErrorMessage(localeLatest.current, error),
+        })
+      })
+    },
+    [browserContext, enterBrowserSite, localeLatest, messageLatest, navigate, sessionId, tLatest]
+  )
 
   return {
     browserContext,
     browserSiteUrls,
     isBrowserLayoutActive: !!browserContext,
-    openBrowserHome,
+    openBrowserHome: leaveBrowserSite,
     openBrowserLink: openOrSelectBrowserSite,
     selectBrowserSite: openOrSelectBrowserSite,
     stage,

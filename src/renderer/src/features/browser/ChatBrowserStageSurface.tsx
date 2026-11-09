@@ -33,10 +33,10 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { ChatCircleIcon } from '@phosphor-icons/react/dist/csr/ChatCircle'
-import { useMemoizedFn } from 'ahooks'
+import { useLatest, useMemoizedFn } from 'ahooks'
 
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
-import { isNotNull, optionalWhenLazy, toNullable } from '@velaros-ai/velaros/core'
+import { isNotNull, Log, optionalWhenLazy, toNullable } from '@velaros-ai/velaros/core'
 
 import {
   BrowserArtifactsWindowFrameName,
@@ -48,7 +48,8 @@ import { ChatPopoutWindow } from '@/features/chat/surfaces/ChatPopoutWindow'
 import { ChatWorkspaceStageTopBarControlsId } from '@/features/chat/surfaces/chatTopBarControlsHost'
 import { computeChatBrowserWindowLayout } from '@/features/chat/surfaces/computeChatBrowserWindowLayout'
 import { useStageSideChatWidth } from '@/features/chat/surfaces/useStageSideChatWidth'
-import { useI18n } from '@/i18n/core/I18nContext'
+import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 
 import type { ChatBrowserWorkspaceSurfaceModel } from './hooks/useChatBrowserWorkspaceSurface'
 import type { useChatPageChromeState } from './hooks/useChatPageChromeState'
@@ -89,6 +90,8 @@ const LazyBrowserWorkspaceStage = lazy(async () =>
 
 type ChatPageChromeStateModel = ReturnType<typeof useChatPageChromeState>
 
+const log = Log.tag('chat-browser-stage-surface')
+
 export interface ChatBrowserStageSurfaceProps {
   browserSurface: ChatBrowserWorkspaceSurfaceModel
   chatPane: ReactNode
@@ -122,7 +125,8 @@ export function ChatBrowserStageSurface({
   onRequestedBrowserWorkspacePathConsumed,
   requestedBrowserWorkspacePath = null,
 }: ChatBrowserStageSurfaceProps): ReactElement {
-  const { t } = useI18n()
+  const { locale, messageLatest, t, tLatest } = useStableGlobalMessageTranslate()
+  const localeLatest = useLatest(locale)
   const { isBrowserLayoutActive } = browserSurface
   // 「已保存内容」「网页脚本」各开一个独立窗口：值是聚焦请求（每点一次入口加一，开着就提到前面），null 是没开
   const [artifactsWindow, setArtifactsWindow] = useState<Nullable<number>>(null)
@@ -133,8 +137,17 @@ export function ChatBrowserStageSurface({
   // 浏览器舞台复用通用侧边聊天宽度机制（钳制 / 拖拽 / CSS 变量）。
   const sideChat = useStageSideChatWidth(isBrowserLayoutActive)
   const handleOpenBrowserHome = useMemoizedFn(async (): Promise<void> => {
-    await browserSurface.openBrowserHome()
-    onOpenBrowserHome?.()
+    try {
+      await browserSurface.openBrowserHome()
+      onOpenBrowserHome?.()
+    } catch (error) {
+      log.caught('退出浏览器工作区失败', error, { sessionId })
+      if (error instanceof Error && error.name === 'AbortError') return
+      messageLatest.current.error({
+        title: tLatest.current('workspace.operationFailed'),
+        description: translateAppErrorMessage(localeLatest.current, error),
+      })
+    }
   })
 
   const layout = computeChatBrowserWindowLayout({

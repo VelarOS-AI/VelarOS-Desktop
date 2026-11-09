@@ -1,8 +1,8 @@
 /**
- * 工作区状态 — 同步层（renderer 内跨组件通知 + overview → 持久化）
+ * 工作区状态：Main overview → 持久化投影。
  *
- * 在「主进程已是真源」的前提下，把最新 overview 投影回 localStorage，并通过 CustomEvent
- * 让 UI 与其它 hook 订阅同一事实；不包含与主进程对齐的 IPC 逻辑。
+ * 在「主进程已是真源」的前提下，把最新 overview 投影回 localStorage。
+ * 不另发 renderer 事实事件；当前界面由真实 Main 广播与有归属的读取回执更新。
  */
 import type { DesktopSpaceOverview } from '@velaros/ipc'
 
@@ -15,13 +15,6 @@ import {
   toPersistedSessionWorkspace,
 } from './persistedWorkspace'
 
-export const SESSION_WORKSPACE_CHANGED_EVENT = 'velaros:session-workspace-changed'
-
-export interface SessionWorkspaceChangedEventDetail {
-  sessionId: string
-  overview: DesktopSpaceOverview
-}
-
 export function persistSessionWorkspaceOverview(
   sessionId: string,
   overview: DesktopSpaceOverview,
@@ -29,21 +22,6 @@ export function persistSessionWorkspaceOverview(
 ): PersistedSessionWorkspace {
   const previous = loadPersistedSessionWorkspace(sessionId)
   const workspace = toPersistedSessionWorkspace(overview, previous, navigationHistory)
-  const workspaceChanged = JSON.stringify(previous) !== JSON.stringify(workspace)
   persistSessionWorkspace(sessionId, workspace)
-  if (workspaceChanged) {
-    notifySessionWorkspaceChanged(sessionId, overview)
-  }
   return workspace
-}
-
-function notifySessionWorkspaceChanged(sessionId: string, overview: DesktopSpaceOverview): void {
-  window.dispatchEvent(
-    new CustomEvent<SessionWorkspaceChangedEventDetail>(SESSION_WORKSPACE_CHANGED_EVENT, {
-      detail: {
-        sessionId,
-        overview,
-      },
-    })
-  )
 }
