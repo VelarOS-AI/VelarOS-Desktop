@@ -32,7 +32,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { FileCodeIcon } from '@phosphor-icons/react'
+import { FileCodeIcon } from '@phosphor-icons/react/dist/csr/FileCode'
 import { useLatest, useMemoizedFn } from 'ahooks'
 
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'

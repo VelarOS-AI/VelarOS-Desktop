@@ -1,4 +1,4 @@
-import { SidebarSimpleIcon } from '@phosphor-icons/react'
+import { SidebarSimpleIcon } from '@phosphor-icons/react/dist/csr/SidebarSimple'
 import type { ReactElement } from 'react'
 
 import { StyleUtils } from '@velaros-ai/ui'

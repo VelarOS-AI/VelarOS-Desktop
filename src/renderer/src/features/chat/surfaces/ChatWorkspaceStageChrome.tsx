@@ -31,7 +31,7 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { RobotIcon } from '@phosphor-icons/react'
+import { RobotIcon } from '@phosphor-icons/react/dist/csr/Robot'
 import type { ProjectRootEntry } from '@velaros/ipc'
 
 import {

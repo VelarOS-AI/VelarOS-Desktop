@@ -1,4 +1,5 @@
-import { ArrowSquareOutIcon, ChatCircleIcon } from '@phosphor-icons/react'
+import { ArrowSquareOutIcon } from '@phosphor-icons/react/dist/csr/ArrowSquareOut'
+import { ChatCircleIcon } from '@phosphor-icons/react/dist/csr/ChatCircle'
 import type { ReactElement, ReactNode } from 'react'
 
 import {

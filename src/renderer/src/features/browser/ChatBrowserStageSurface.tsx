@@ -32,7 +32,7 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { ChatCircleIcon } from '@phosphor-icons/react'
+import { ChatCircleIcon } from '@phosphor-icons/react/dist/csr/ChatCircle'
 import { useMemoizedFn } from 'ahooks'
 
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'

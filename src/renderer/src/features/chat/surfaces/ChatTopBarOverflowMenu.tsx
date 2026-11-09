@@ -1,5 +1,7 @@
 import { type ReactElement, useState } from 'react'
-import { DotsThreeIcon, TerminalWindowIcon, WrenchIcon } from '@phosphor-icons/react'
+import { DotsThreeIcon } from '@phosphor-icons/react/dist/csr/DotsThree'
+import { TerminalWindowIcon } from '@phosphor-icons/react/dist/csr/TerminalWindow'
+import { WrenchIcon } from '@phosphor-icons/react/dist/csr/Wrench'
 
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitives/overlays/Popover'

@@ -1,4 +1,4 @@
-import type { IconProps } from '@phosphor-icons/react'
+import type { IconProps } from '@phosphor-icons/react/lib'
 import type { ComponentType, ReactElement } from 'react'
 
 import { type MessageKey } from '@/i18n/messages/index'

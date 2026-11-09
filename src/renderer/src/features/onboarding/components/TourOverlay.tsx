@@ -18,7 +18,8 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { CheckIcon, XIcon } from '@phosphor-icons/react'
+import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check'
+import { XIcon } from '@phosphor-icons/react/dist/csr/X'
 import { useMemoizedFn } from 'ahooks'
 
 import { StyleUtils } from '@velaros-ai/ui'

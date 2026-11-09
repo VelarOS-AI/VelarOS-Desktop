@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { DownloadSimpleIcon, XIcon } from '@phosphor-icons/react'
+import { DownloadSimpleIcon } from '@phosphor-icons/react/dist/csr/DownloadSimple'
+import { XIcon } from '@phosphor-icons/react/dist/csr/X'
 import type {
   CSSProperties,
   PointerEvent as ReactPointerEvent,

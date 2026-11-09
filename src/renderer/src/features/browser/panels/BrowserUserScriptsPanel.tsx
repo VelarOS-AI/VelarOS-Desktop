@@ -1,15 +1,13 @@
 import { type ChangeEvent, type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  ArrowDownIcon,
-  ArrowsClockwiseIcon,
-  ArrowUpIcon,
-  BracketsCurlyIcon,
-  PlayIcon,
-  PlusIcon,
-  TrashIcon,
-  UploadSimpleIcon,
-  WarningCircleIcon,
-} from '@phosphor-icons/react'
+import { ArrowDownIcon } from '@phosphor-icons/react/dist/csr/ArrowDown'
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
+import { ArrowUpIcon } from '@phosphor-icons/react/dist/csr/ArrowUp'
+import { BracketsCurlyIcon } from '@phosphor-icons/react/dist/csr/BracketsCurly'
+import { PlayIcon } from '@phosphor-icons/react/dist/csr/Play'
+import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus'
+import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash'
+import { UploadSimpleIcon } from '@phosphor-icons/react/dist/csr/UploadSimple'
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
 
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'

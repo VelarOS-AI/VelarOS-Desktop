@@ -1,12 +1,10 @@
 import { type ReactElement, useMemo, useState } from 'react'
-import {
-  ArchiveIcon,
-  CaretRightIcon,
-  FolderSimpleIcon,
-  MagnifyingGlassIcon,
-  SpinnerGapIcon,
-  TrashIcon,
-} from '@phosphor-icons/react'
+import { ArchiveIcon } from '@phosphor-icons/react/dist/csr/Archive'
+import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight'
+import { FolderSimpleIcon } from '@phosphor-icons/react/dist/csr/FolderSimple'
+import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
+import { SpinnerGapIcon } from '@phosphor-icons/react/dist/csr/SpinnerGap'
+import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash'
 
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'

@@ -1,5 +1,5 @@
 import { type FormEvent, type ReactElement, useEffect, useState } from 'react'
-import { CornersOutIcon } from '@phosphor-icons/react'
+import { CornersOutIcon } from '@phosphor-icons/react/dist/csr/CornersOut'
 
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'

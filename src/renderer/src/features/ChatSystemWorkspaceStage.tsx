@@ -6,7 +6,7 @@
  * 失败/超大降级 System_OpenPath 系统默认应用打开）。零 @velaros-ai/workbench 依赖。
  */
 import { type ReactElement, useEffect, useRef, useState } from 'react'
-import { FileIcon } from '@phosphor-icons/react'
+import { FileIcon } from '@phosphor-icons/react/dist/csr/File'
 import type { SystemLocalAttachmentFileResult } from '@velaros/ipc'
 import { useMemoizedFn } from 'ahooks'
 

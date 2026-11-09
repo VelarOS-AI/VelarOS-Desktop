@@ -1,4 +1,4 @@
-import { ArrowSquareOutIcon } from '@phosphor-icons/react'
+import { ArrowSquareOutIcon } from '@phosphor-icons/react/dist/csr/ArrowSquareOut'
 import type { ReactElement } from 'react'
 
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'

@@ -1,5 +1,7 @@
 import { type ReactElement, useMemo, useState } from 'react'
-import { FolderOpenIcon, PlusIcon, SpinnerGapIcon } from '@phosphor-icons/react'
+import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen'
+import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus'
+import { SpinnerGapIcon } from '@phosphor-icons/react/dist/csr/SpinnerGap'
 
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'

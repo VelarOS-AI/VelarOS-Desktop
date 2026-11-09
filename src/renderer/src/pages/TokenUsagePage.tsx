@@ -17,7 +17,8 @@ import openRouterIconUrl from '@lobehub/icons-static-svg/icons/openrouter.svg'
 import perplexityIconUrl from '@lobehub/icons-static-svg/icons/perplexity-color.svg'
 import qwenIconUrl from '@lobehub/icons-static-svg/icons/qwen-color.svg'
 import zhipuIconUrl from '@lobehub/icons-static-svg/icons/zhipu-color.svg'
-import { ChartLineUpIcon, SparkleIcon } from '@phosphor-icons/react'
+import { ChartLineUpIcon } from '@phosphor-icons/react/dist/csr/ChartLineUp'
+import { SparkleIcon } from '@phosphor-icons/react/dist/csr/Sparkle'
 
 import {
   CalendarDateRangePicker,

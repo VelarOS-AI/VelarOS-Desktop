@@ -10,18 +10,16 @@ import {
   useRef,
   useState,
 } from 'react'
-import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  ArrowsClockwiseIcon,
-  ArrowSquareOutIcon,
-  BracketsCurlyIcon,
-  CameraIcon,
-  CaretDownIcon,
-  DotsThreeIcon,
-  FolderOpenIcon,
-  HouseIcon,
-} from '@phosphor-icons/react'
+import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft'
+import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight'
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
+import { ArrowSquareOutIcon } from '@phosphor-icons/react/dist/csr/ArrowSquareOut'
+import { BracketsCurlyIcon } from '@phosphor-icons/react/dist/csr/BracketsCurly'
+import { CameraIcon } from '@phosphor-icons/react/dist/csr/Camera'
+import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown'
+import { DotsThreeIcon } from '@phosphor-icons/react/dist/csr/DotsThree'
+import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen'
+import { HouseIcon } from '@phosphor-icons/react/dist/csr/House'
 
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'

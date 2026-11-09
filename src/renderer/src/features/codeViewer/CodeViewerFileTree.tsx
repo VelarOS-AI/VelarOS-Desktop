@@ -7,7 +7,9 @@ import {
   useRef,
   useState,
 } from 'react'
-import { CaretDownIcon, CaretRightIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
+import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown'
+import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight'
+import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
 import type {
   WorkspaceProjectContentSearchMatch,
   WorkspaceProjectDirectoryEntry,

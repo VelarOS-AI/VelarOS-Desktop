@@ -1,5 +1,5 @@
 import { type ReactElement, useRef } from 'react'
-import { CursorClickIcon } from '@phosphor-icons/react'
+import { CursorClickIcon } from '@phosphor-icons/react/dist/csr/CursorClick'
 import { useMemoizedFn } from 'ahooks'
 
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'

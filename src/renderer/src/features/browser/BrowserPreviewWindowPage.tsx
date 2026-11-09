@@ -1,5 +1,5 @@
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
-import { XIcon } from '@phosphor-icons/react'
+import { XIcon } from '@phosphor-icons/react/dist/csr/X'
 import { isTerminalBrowserPreviewFailure } from '@velaros/ipc'
 import { useSearchParams } from 'react-router-dom'
 

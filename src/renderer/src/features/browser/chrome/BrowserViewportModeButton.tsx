@@ -1,5 +1,7 @@
 import { type ReactElement, useEffect, useRef } from 'react'
-import { ArrowsOutIcon, DesktopIcon, DeviceMobileIcon } from '@phosphor-icons/react'
+import { ArrowsOutIcon } from '@phosphor-icons/react/dist/csr/ArrowsOut'
+import { DesktopIcon } from '@phosphor-icons/react/dist/csr/Desktop'
+import { DeviceMobileIcon } from '@phosphor-icons/react/dist/csr/DeviceMobile'
 import { useMemoizedFn } from 'ahooks'
 
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'

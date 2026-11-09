@@ -1,5 +1,5 @@
 import { type ReactElement, useState } from 'react'
-import { SpinnerGapIcon } from '@phosphor-icons/react'
+import { SpinnerGapIcon } from '@phosphor-icons/react/dist/csr/SpinnerGap'
 
 import { Log } from '@velaros-ai/velaros/core'
 

@@ -1,18 +1,16 @@
-import {
-  BookOpenIcon,
-  ChartBarIcon,
-  CornersInIcon,
-  CornersOutIcon,
-  FileCodeIcon,
-  FolderIcon,
-  GearIcon,
-  LightningIcon,
-  NoteIcon,
-  PuzzlePieceIcon,
-  SidebarSimpleIcon,
-  SparkleIcon,
-  WrenchIcon,
-} from '@phosphor-icons/react'
+import { BookOpenIcon } from '@phosphor-icons/react/dist/csr/BookOpen'
+import { ChartBarIcon } from '@phosphor-icons/react/dist/csr/ChartBar'
+import { CornersInIcon } from '@phosphor-icons/react/dist/csr/CornersIn'
+import { CornersOutIcon } from '@phosphor-icons/react/dist/csr/CornersOut'
+import { FileCodeIcon } from '@phosphor-icons/react/dist/csr/FileCode'
+import { FolderIcon } from '@phosphor-icons/react/dist/csr/Folder'
+import { GearIcon } from '@phosphor-icons/react/dist/csr/Gear'
+import { LightningIcon } from '@phosphor-icons/react/dist/csr/Lightning'
+import { NoteIcon } from '@phosphor-icons/react/dist/csr/Note'
+import { PuzzlePieceIcon } from '@phosphor-icons/react/dist/csr/PuzzlePiece'
+import { SidebarSimpleIcon } from '@phosphor-icons/react/dist/csr/SidebarSimple'
+import { SparkleIcon } from '@phosphor-icons/react/dist/csr/Sparkle'
+import { WrenchIcon } from '@phosphor-icons/react/dist/csr/Wrench'
 import type { ReactElement } from 'react'
 
 import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'

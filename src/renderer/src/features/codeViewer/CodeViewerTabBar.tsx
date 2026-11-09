@@ -1,4 +1,7 @@
-import { CaretLeftIcon, CaretRightIcon, GitDiffIcon, XIcon } from '@phosphor-icons/react'
+import { CaretLeftIcon } from '@phosphor-icons/react/dist/csr/CaretLeft'
+import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight'
+import { GitDiffIcon } from '@phosphor-icons/react/dist/csr/GitDiff'
+import { XIcon } from '@phosphor-icons/react/dist/csr/X'
 import type { MouseEvent, ReactElement } from 'react'
 
 import { FileTypeIcon } from '@velaros-ai/ui/primitives/display/FileTypeIcon'

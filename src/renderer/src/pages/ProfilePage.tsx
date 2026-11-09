@@ -1,17 +1,15 @@
 import { type CSSProperties, type ReactElement, useEffect, useMemo, useState } from 'react'
-import {
-  ArrowsClockwiseIcon,
-  ArrowSquareOutIcon,
-  ChartLineUpIcon,
-  ChatCircleTextIcon,
-  CheckCircleIcon,
-  CoinsIcon,
-  CopyIcon,
-  DownloadSimpleIcon,
-  RobotIcon,
-  UserCircleIcon,
-  UsersThreeIcon,
-} from '@phosphor-icons/react'
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
+import { ArrowSquareOutIcon } from '@phosphor-icons/react/dist/csr/ArrowSquareOut'
+import { ChartLineUpIcon } from '@phosphor-icons/react/dist/csr/ChartLineUp'
+import { ChatCircleTextIcon } from '@phosphor-icons/react/dist/csr/ChatCircleText'
+import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle'
+import { CoinsIcon } from '@phosphor-icons/react/dist/csr/Coins'
+import { CopyIcon } from '@phosphor-icons/react/dist/csr/Copy'
+import { DownloadSimpleIcon } from '@phosphor-icons/react/dist/csr/DownloadSimple'
+import { RobotIcon } from '@phosphor-icons/react/dist/csr/Robot'
+import { UserCircleIcon } from '@phosphor-icons/react/dist/csr/UserCircle'
+import { UsersThreeIcon } from '@phosphor-icons/react/dist/csr/UsersThree'
 import type { CloudAccountRewardsSnapshot } from '@velaros/ipc'
 import { useNavigate } from 'react-router-dom'
 

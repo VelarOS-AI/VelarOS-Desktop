@@ -1,5 +1,5 @@
 import { type ReactElement } from 'react'
-import { CaretDownIcon } from '@phosphor-icons/react'
+import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown'
 import { HexColorInput, HexColorPicker } from 'react-colorful'
 
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'

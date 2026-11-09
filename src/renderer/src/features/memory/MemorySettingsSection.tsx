@@ -1,5 +1,7 @@
 import { type ReactElement, useState } from 'react'
-import { ArrowClockwiseIcon, EyeIcon, TrashIcon } from '@phosphor-icons/react'
+import { ArrowClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowClockwise'
+import { EyeIcon } from '@phosphor-icons/react/dist/csr/Eye'
+import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash'
 
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'

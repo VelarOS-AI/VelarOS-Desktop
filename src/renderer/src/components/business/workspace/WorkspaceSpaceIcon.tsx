@@ -1,5 +1,5 @@
 import { type ReactElement } from 'react'
-import { type IconWeight } from '@phosphor-icons/react'
+import type { IconWeight } from '@phosphor-icons/react/lib'
 
 import { WorkspaceSpaceIcon as UiWorkspaceSpaceIcon } from '@velaros-ai/ui'
 

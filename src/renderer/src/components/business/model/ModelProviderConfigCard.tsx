@@ -1,5 +1,6 @@
 import { memo, type ReactElement, type RefObject } from 'react'
-import { CheckCircleIcon, XCircleIcon } from '@phosphor-icons/react'
+import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle'
+import { XCircleIcon } from '@phosphor-icons/react/dist/csr/XCircle'
 
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'

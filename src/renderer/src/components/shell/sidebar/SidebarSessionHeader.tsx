@@ -1,4 +1,6 @@
-import { FolderSimpleIcon, KeyboardIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
+import { FolderSimpleIcon } from '@phosphor-icons/react/dist/csr/FolderSimple'
+import { KeyboardIcon } from '@phosphor-icons/react/dist/csr/Keyboard'
+import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
 import type { ReactElement } from 'react'
 
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'

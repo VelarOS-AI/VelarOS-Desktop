@@ -9,16 +9,14 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
-import {
-  ArchiveIcon,
-  CaretDownIcon,
-  CaretRightIcon,
-  DotsSixVerticalIcon,
-  FolderSimpleIcon,
-  PlusIcon,
-  PushPinSimpleIcon,
-  PushPinSimpleSlashIcon,
-} from '@phosphor-icons/react'
+import { ArchiveIcon } from '@phosphor-icons/react/dist/csr/Archive'
+import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown'
+import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight'
+import { DotsSixVerticalIcon } from '@phosphor-icons/react/dist/csr/DotsSixVertical'
+import { FolderSimpleIcon } from '@phosphor-icons/react/dist/csr/FolderSimple'
+import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus'
+import { PushPinSimpleIcon } from '@phosphor-icons/react/dist/csr/PushPinSimple'
+import { PushPinSimpleSlashIcon } from '@phosphor-icons/react/dist/csr/PushPinSimpleSlash'
 
 import { MarqueeText } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'

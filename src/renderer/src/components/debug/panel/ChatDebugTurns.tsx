@@ -1,5 +1,5 @@
 import { memo, useMemo, useState } from 'react'
-import { ArrowClockwiseIcon } from '@phosphor-icons/react'
+import { ArrowClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowClockwise'
 import type { ChatDebugTracePage, ChatDebugTurn } from '@velaros/ipc'
 import type { ReactElement } from 'react'
 

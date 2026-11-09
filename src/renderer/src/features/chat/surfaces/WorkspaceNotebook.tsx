@@ -1,5 +1,5 @@
 import { type ReactElement, useState } from 'react'
-import { BookOpenTextIcon } from '@phosphor-icons/react'
+import { BookOpenTextIcon } from '@phosphor-icons/react/dist/csr/BookOpenText'
 
 import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitives/overlays/Popover'
 import { isEmpty } from '@velaros-ai/velaros/core'

@@ -1,5 +1,7 @@
 import { type ReactElement, useState } from 'react'
-import { CaretDownIcon, CheckIcon, PlusIcon } from '@phosphor-icons/react'
+import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown'
+import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check'
+import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus'
 
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'

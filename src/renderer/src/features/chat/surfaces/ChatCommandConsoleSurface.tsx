@@ -11,13 +11,11 @@ import {
   useRef,
   useState,
 } from 'react'
-import {
-  ArrowUpIcon,
-  RobotIcon,
-  SpinnerGapIcon,
-  StopIcon,
-  TerminalWindowIcon,
-} from '@phosphor-icons/react'
+import { ArrowUpIcon } from '@phosphor-icons/react/dist/csr/ArrowUp'
+import { RobotIcon } from '@phosphor-icons/react/dist/csr/Robot'
+import { SpinnerGapIcon } from '@phosphor-icons/react/dist/csr/SpinnerGap'
+import { StopIcon } from '@phosphor-icons/react/dist/csr/Stop'
+import { TerminalWindowIcon } from '@phosphor-icons/react/dist/csr/TerminalWindow'
 
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { isEmpty, toNullable } from '@velaros-ai/velaros/core'

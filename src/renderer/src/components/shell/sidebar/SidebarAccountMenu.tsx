@@ -1,15 +1,13 @@
 import { type CSSProperties, type ReactElement, useState } from 'react'
-import {
-  ArchiveIcon,
-  ArrowClockwiseIcon,
-  CircleNotchIcon,
-  DownloadSimpleIcon,
-  MapTrifoldIcon,
-  ShieldCheckIcon,
-  SignInIcon,
-  SignOutIcon,
-  UserCircleIcon,
-} from '@phosphor-icons/react'
+import { ArchiveIcon } from '@phosphor-icons/react/dist/csr/Archive'
+import { ArrowClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowClockwise'
+import { CircleNotchIcon } from '@phosphor-icons/react/dist/csr/CircleNotch'
+import { DownloadSimpleIcon } from '@phosphor-icons/react/dist/csr/DownloadSimple'
+import { MapTrifoldIcon } from '@phosphor-icons/react/dist/csr/MapTrifold'
+import { ShieldCheckIcon } from '@phosphor-icons/react/dist/csr/ShieldCheck'
+import { SignInIcon } from '@phosphor-icons/react/dist/csr/SignIn'
+import { SignOutIcon } from '@phosphor-icons/react/dist/csr/SignOut'
+import { UserCircleIcon } from '@phosphor-icons/react/dist/csr/UserCircle'
 
 import { AnchoredPopover } from '@velaros-ai/ui/primitives/overlays/AnchoredPopover'
 import { BubbleTooltip } from '@velaros-ai/ui/primitives/overlays/Tooltip'

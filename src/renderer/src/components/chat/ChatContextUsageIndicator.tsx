@@ -1,5 +1,5 @@
 import { type ReactElement } from 'react'
-import { GaugeIcon } from '@phosphor-icons/react'
+import { GaugeIcon } from '@phosphor-icons/react/dist/csr/Gauge'
 
 import { StyleUtils } from '@velaros-ai/ui'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'

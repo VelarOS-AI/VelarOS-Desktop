@@ -1,4 +1,7 @@
-import { PauseIcon, PlayIcon, TargetIcon, TrashIcon } from '@phosphor-icons/react'
+import { PauseIcon } from '@phosphor-icons/react/dist/csr/Pause'
+import { PlayIcon } from '@phosphor-icons/react/dist/csr/Play'
+import { TargetIcon } from '@phosphor-icons/react/dist/csr/Target'
+import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash'
 import type { ChatGoalLifecycleAction } from '@velaros/ipc/protocol'
 import type { ReactElement } from 'react'
 

@@ -1,11 +1,9 @@
 import { type ReactElement, useEffect, useRef, useState } from 'react'
-import {
-  ArchiveIcon,
-  PencilSimpleIcon,
-  PushPinSimpleIcon,
-  PushPinSimpleSlashIcon,
-  SpinnerGapIcon,
-} from '@phosphor-icons/react'
+import { ArchiveIcon } from '@phosphor-icons/react/dist/csr/Archive'
+import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple'
+import { PushPinSimpleIcon } from '@phosphor-icons/react/dist/csr/PushPinSimple'
+import { PushPinSimpleSlashIcon } from '@phosphor-icons/react/dist/csr/PushPinSimpleSlash'
+import { SpinnerGapIcon } from '@phosphor-icons/react/dist/csr/SpinnerGap'
 import { useLatest } from 'ahooks'
 
 import { MarqueeText, StyleUtils } from '@velaros-ai/ui'

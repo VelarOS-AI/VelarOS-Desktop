@@ -1,5 +1,5 @@
 import { type ReactElement, useState } from 'react'
-import { StopIcon } from '@phosphor-icons/react'
+import { StopIcon } from '@phosphor-icons/react/dist/csr/Stop'
 import type { SystemBackgroundTaskRecord } from '@velaros/ipc'
 import { useInterval } from 'ahooks'
 

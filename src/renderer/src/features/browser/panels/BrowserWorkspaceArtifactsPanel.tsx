@@ -1,16 +1,14 @@
 import { type ReactElement, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  ArrowsClockwiseIcon,
-  ArrowSquareOutIcon,
-  CameraIcon,
-  FileIcon,
-  FilePdfIcon,
-  FilmStripIcon,
-  FolderOpenIcon,
-  FolderSimpleIcon,
-  PulseIcon,
-  XIcon,
-} from '@phosphor-icons/react'
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
+import { ArrowSquareOutIcon } from '@phosphor-icons/react/dist/csr/ArrowSquareOut'
+import { CameraIcon } from '@phosphor-icons/react/dist/csr/Camera'
+import { FileIcon } from '@phosphor-icons/react/dist/csr/File'
+import { FilePdfIcon } from '@phosphor-icons/react/dist/csr/FilePdf'
+import { FilmStripIcon } from '@phosphor-icons/react/dist/csr/FilmStrip'
+import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen'
+import { FolderSimpleIcon } from '@phosphor-icons/react/dist/csr/FolderSimple'
+import { PulseIcon } from '@phosphor-icons/react/dist/csr/Pulse'
+import { XIcon } from '@phosphor-icons/react/dist/csr/X'
 import type { BrowserWorkspaceArtifactKind, BrowserWorkspaceArtifactListItem } from '@velaros/ipc'
 import { useMemoizedFn } from 'ahooks'
 

@@ -1,5 +1,5 @@
 import { type ReactElement, useState } from 'react'
-import { ArrowClockwiseIcon } from '@phosphor-icons/react'
+import { ArrowClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowClockwise'
 import type { SystemBackgroundTaskRecord } from '@velaros/ipc'
 
 import { StyleUtils } from '@velaros-ai/ui'

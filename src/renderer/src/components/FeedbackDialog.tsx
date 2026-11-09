@@ -1,5 +1,7 @@
 import { type ChangeEvent, type ReactElement, useEffect, useRef, useState } from 'react'
-import { FileZipIcon, SpinnerGapIcon, XIcon } from '@phosphor-icons/react'
+import { FileZipIcon } from '@phosphor-icons/react/dist/csr/FileZip'
+import { SpinnerGapIcon } from '@phosphor-icons/react/dist/csr/SpinnerGap'
+import { XIcon } from '@phosphor-icons/react/dist/csr/X'
 
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Textarea } from '@velaros-ai/ui/primitives/forms/Textarea'

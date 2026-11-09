@@ -1,12 +1,10 @@
 import { lazy, Suspense } from 'react'
-import {
-  ArchiveIcon,
-  ChartLineUpIcon,
-  ChatCircleTextIcon,
-  GearSixIcon,
-  QueueIcon,
-  UserCircleIcon,
-} from '@phosphor-icons/react'
+import { ArchiveIcon } from '@phosphor-icons/react/dist/csr/Archive'
+import { ChartLineUpIcon } from '@phosphor-icons/react/dist/csr/ChartLineUp'
+import { ChatCircleTextIcon } from '@phosphor-icons/react/dist/csr/ChatCircleText'
+import { GearSixIcon } from '@phosphor-icons/react/dist/csr/GearSix'
+import { QueueIcon } from '@phosphor-icons/react/dist/csr/Queue'
+import { UserCircleIcon } from '@phosphor-icons/react/dist/csr/UserCircle'
 
 import { ChatConversationSkeleton } from '@velaros-ai/ui/conversation'
 
