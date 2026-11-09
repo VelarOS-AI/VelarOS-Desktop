@@ -62,16 +62,19 @@ async function fixture() {
       return new Response(bytes)
     },
   }
-  const service = new FeatureService(
-    registry,
-    new FeatureStore(
-      stateRoot,
-      createExclusiveSqliteLock(() => new Database(join(stateRoot, 'lock.sqlite')))
-    ),
-    new FeatureImport(join(stateRoot, 'staging')),
-    archives,
-    distribution
+  const store = new FeatureStore(
+    stateRoot,
+    createExclusiveSqliteLock(() => new Database(join(stateRoot, 'lock.sqlite')))
   )
+  const createService = (): FeatureService =>
+    new FeatureService(
+      registry,
+      store,
+      new FeatureImport(join(stateRoot, 'staging')),
+      archives,
+      distribution
+    )
+  const service = createService()
   const source = join(root, 'source')
   await mkdir(source)
   const installSource = async (name = 'review', implicit = true): Promise<void> => {
@@ -105,8 +108,10 @@ async function fixture() {
   return {
     root,
     registry,
+    store,
     archives,
     service,
+    createService,
     source,
     installSource,
     pluginSource,
@@ -214,6 +219,143 @@ test('停用和重新启用产生新的授权代次，旧队列不会自动恢�
   await expect(registry.acquire([old])).rejects.toThrow('changed')
   await lease.release()
 })
+
+test('旧目录查询保持完整快照，迟到结果不撤销新安装的资源视图', async () => {
+  const f = await fixture()
+  await f.installSource()
+  const readState = f.store.read.bind(f.store)
+  const entered = Promise.withResolvers<void>()
+  const resume = Promise.withResolvers<void>()
+  let held = false
+  f.store.read = async () => {
+    const state = await readState()
+    if (!held) {
+      held = true
+      entered.resolve()
+      await resume.promise
+    }
+    return state
+  }
+  const querying = f.service.catalog()
+  await entered.promise
+  try {
+    await f.service.install({ requestId: randomUUID(), path: await f.pluginSource() })
+    const currentRoot = f.service.resourceRoot('markitdown')
+    expect(currentRoot).not.toBeNull()
+    resume.resolve()
+    const earlier = await querying
+    expect(earlier.filter((item) => item.installed).map((item) => item.id)).toEqual(['review'])
+    expect(f.service.resourceRoot('markitdown')).toBe(currentRoot)
+  } finally {
+    resume.resolve()
+    await querying
+    f.store.read = readState
+  }
+})
+
+test('较新的目录查询失败不会阻止已有完整查询发布资源视图', async () => {
+  const f = await fixture()
+  await f.service.install({ requestId: randomUUID(), path: await f.pluginSource() })
+  const reader = f.createService()
+  const readState = f.store.read.bind(f.store)
+  const entered = Promise.withResolvers<void>()
+  const resume = Promise.withResolvers<void>()
+  let held = false
+  f.store.read = async () => {
+    const state = await readState()
+    if (held) throw new Error('fixture state read failed')
+    held = true
+    entered.resolve()
+    await resume.promise
+    return state
+  }
+  const querying = reader.catalog()
+  await entered.promise
+  try {
+    await expect(reader.catalog()).rejects.toThrow('fixture state read failed')
+    resume.resolve()
+    const features = await querying
+    expect(features.some((item) => item.installed && item.distributionId === 'markitdown')).toBe(
+      true
+    )
+    expect(reader.resourceRoot('markitdown')).not.toBeNull()
+    Reflect.set(
+      features.find((item) => item.distributionId === 'markitdown')!,
+      'enabled',
+      false
+    )
+    expect(reader.resourceRoot('markitdown')).not.toBeNull()
+  } finally {
+    resume.resolve()
+    await querying
+    f.store.read = readState
+  }
+})
+
+for (const operation of ['acquire', 'assertGranted'] as const)
+  test(`旧产品代次在并发刷新后仍以原物理代次 ${operation}`, async () => {
+    const f = await fixture()
+    await f.installSource()
+    await f.service.setEnabled('review', false)
+    await f.service.setEnabled('review', true)
+    const original = (await f.service.catalog()).find((item) => item.id === 'review')!
+    const previous = await f.registry.list()
+    expect(original.generation).not.toBe(previous[0]!.generation)
+    await f.installSource()
+    const current = await f.registry.list()
+    expect(current[0]!.generation).not.toBe(previous[0]!.generation)
+
+    const list = f.registry.list.bind(f.registry)
+    const snapshots = [previous, current]
+    // 查询已读到的旧索引和随后刷新的新索引都来自真实 Registry，不改服务的私有状态。
+    f.registry.list = () => {
+      const snapshot = snapshots.shift()
+      return snapshot ? Promise.resolve(snapshot) : list()
+    }
+    const readState = f.store.read.bind(f.store)
+    let reads = 0
+    let refreshed = Promise.resolve()
+    f.store.read = () => {
+      const pending = readState()
+      // 旧适配器在第二次状态读取后完成产品校验；刷新在其继续转换物理代次前落位。
+      if (++reads === 2) refreshed = pending.then(() => f.service.initialize())
+      return pending
+    }
+    const generations: string[] = []
+    const acquire = f.registry.acquire.bind(f.registry)
+    const assertGranted = f.registry.assertGranted.bind(f.registry)
+    f.registry.acquire = (selection = []) => {
+      generations.push(...selection.map((item) => item.generation))
+      return acquire(selection)
+    }
+    f.registry.assertGranted = (id, generation, module) => {
+      generations.push(generation)
+      return assertGranted(id, generation, module)
+    }
+    try {
+      const runtime = f.service.runtime()
+      const pending =
+        operation === 'acquire'
+          ? runtime
+              .acquire([{ name: 'review', generation: original.generation!, grants: [] }])
+              .then((lease) => lease.release())
+          : runtime.assertGranted('review', original.generation!, 'velaros:project')
+      const failure = await pending.then(
+        () => null,
+        (error: unknown) => error
+      )
+      await refreshed
+      expect(generations).toEqual([previous[0]!.generation])
+      expect(failure).toMatchObject({
+        code: operation === 'acquire' ? 'CONFLICT' : 'PERMISSION',
+      })
+    } finally {
+      f.registry.list = list
+      f.registry.acquire = acquire
+      f.registry.assertGranted = assertGranted
+      f.store.read = readState
+    }
+  })
 
 test('卸载撤销发现资格，活跃租约继续保护旧安装文件', async () => {
   const f = await fixture()

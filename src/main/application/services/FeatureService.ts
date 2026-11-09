@@ -33,6 +33,12 @@ interface FeatureDistributionSource {
   ): Promise<Response>
 }
 
+interface FeatureCatalogSnapshot {
+  readonly request: number
+  readonly records: readonly SkillRecord[]
+  readonly features: readonly DesktopFeature[]
+}
+
 /** 唯一产品能力库；底层安装索引与租约继续由已验证的 npm 环境所有者持有。 */
 export class FeatureService {
   private readonly queue = createKeyedSerialQueue()
@@ -40,13 +46,9 @@ export class FeatureService {
   private readonly pending = new Map<string, AbortController>()
   private readonly installations = new Set<Promise<void>>()
   private readonly definitions = new Map<string, FeatureDefinition>()
-  private records: readonly SkillRecord[] = []
+  private currentCatalog: FeatureCatalogSnapshot = { request: 0, records: [], features: [] }
+  private catalogRequest = 0
   private disposed = false
-  private readonly enabledIds = new Set<string>()
-  private permissionDeclarations: ReadonlyArray<{
-    id: 'screen-recording' | 'accessibility'
-    plugin: string
-  }> = []
 
   public constructor(
     private readonly registry: SkillRegistryApi,
@@ -64,20 +66,22 @@ export class FeatureService {
   }
 
   public async initialize(): Promise<void> {
-    await this.refreshRecords()
-  }
-
-  private async refreshRecords(): Promise<void> {
-    this.records = await this.registry.list()
-    for (const record of this.records)
-      if (!this.definitions.has(record.generation))
-        this.definitions.set(record.generation, await this.store.definition(record))
+    await this.readCatalog()
   }
 
   public async catalog(): Promise<readonly DesktopFeature[]> {
-    await this.refreshRecords()
+    return structuredClone((await this.readCatalog()).features)
+  }
+
+  /** 查询只组装自己的安装与授权快照；迟到结果不能替换较新的同步资源视图。 */
+  private async readCatalog(): Promise<FeatureCatalogSnapshot> {
+    const request = ++this.catalogRequest
+    const records = await this.registry.list()
+    for (const record of records)
+      if (!this.definitions.has(record.generation))
+        this.definitions.set(record.generation, await this.store.definition(record))
     const state = await this.store.read()
-    const installed = this.records.map((record): DesktopFeature => ({
+    const installed = records.map((record): DesktopFeature => ({
       ...this.definitions.get(record.generation)!,
       generation: this.store.generation(record, state),
       installed: true,
@@ -115,19 +119,9 @@ export class FeatureService {
         permissions: item.permissions,
       })
     }
-    this.permissionDeclarations = installed
-      .filter((item) => item.enabled)
-      .flatMap((item) =>
-        (item.permissions ?? [])
-          .filter(
-            (id): id is 'screen-recording' | 'accessibility' =>
-              id === 'screen-recording' || id === 'accessibility'
-          )
-          .map((id) => ({ id, plugin: item.name }))
-      )
-    this.enabledIds.clear()
-    for (const feature of installed) if (feature.enabled) this.enabledIds.add(feature.id)
-    return installed
+    const snapshot = { request, records, features: installed }
+    if (request > this.currentCatalog.request) this.currentCatalog = snapshot
+    return snapshot
   }
 
   public async validate(path: string, signal: AbortSignal): Promise<FeatureDefinition> {
@@ -159,7 +153,6 @@ export class FeatureService {
         signal
       )
       this.definitions.set(record.generation, definition)
-      await this.refreshRecords()
       await this.catalog()
       this.changed()
       return record
@@ -251,18 +244,15 @@ export class FeatureService {
   public async remove(id: string): Promise<void> {
     await this.initialize()
     await this.registry.remove(id)
-    await this.refreshRecords()
     await this.catalog()
     await this.registry.collect()
     this.changed()
   }
 
   public resourceRoot(id: string): Nullable<string> {
-    const record = this.records.find(
-      (item) =>
-        this.enabledIds.has(item.manifest.name) &&
-        this.definitions.get(item.generation)?.distributionId === id
-    )
+    const snapshot = this.currentCatalog
+    const feature = snapshot.features.find((item) => item.enabled && item.distributionId === id)
+    const record = snapshot.records.find((item) => item.manifest.name === feature?.id)
     return record ? join(record.directory, 'resources') : null
   }
 
@@ -270,7 +260,16 @@ export class FeatureService {
     id: 'screen-recording' | 'accessibility'
     plugin: string
   }> {
-    return this.permissionDeclarations
+    return this.currentCatalog.features
+      .filter((item) => item.enabled)
+      .flatMap((item) =>
+        (item.permissions ?? [])
+          .filter(
+            (id): id is 'screen-recording' | 'accessibility' =>
+              id === 'screen-recording' || id === 'accessibility'
+          )
+          .map((id) => ({ id, plugin: item.name }))
+      )
   }
 
   public async collect(): Promise<void> {
@@ -284,44 +283,48 @@ export class FeatureService {
     selected?: readonly FeatureSelection[]
   ): Pick<SkillRegistryApi, 'list' | 'acquire' | 'assertGranted' | 'collect'> {
     const explicit = selected ? new Set(selected.map((item) => item.id)) : null
-    const list = async (): Promise<readonly SkillRecord[]> => {
-      const catalog = await this.catalog()
-      const state = await this.store.read()
-      return this.records
-        .filter((record) => {
-          const feature = catalog.find((item) => item.id === record.manifest.name)!
-          return feature.enabled && (!explicit || feature.implicit || explicit.has(feature.id))
-        })
-        .map((record) => ({ ...record, generation: this.store.generation(record, state) }))
+    const available = async (): Promise<
+      ReadonlyArray<{ record: SkillRecord; feature: DesktopFeature }>
+    > => {
+      const snapshot = await this.readCatalog()
+      return snapshot.records
+        .map((record) => ({
+          record,
+          feature: snapshot.features.find((item) => item.id === record.manifest.name)!,
+        }))
+        .filter(
+          ({ feature }) =>
+            feature.enabled && (!explicit || feature.implicit || explicit.has(feature.id))
+        )
     }
     return {
-      list,
+      list: async () =>
+        (await available()).map(({ record, feature }) => ({
+          ...record,
+          generation: feature.generation!,
+        })),
       collect: () => this.registry.collect(),
       assertGranted: async (id, generation, module) => {
-        const current = (await list()).find(
-          (item) => item.manifest.name === id && item.generation === generation
+        const current = (await available()).find(
+          ({ feature }) => feature.id === id && feature.generation === generation
         )
         if (!current) throw new AppError('PERMISSION', 'Feature activation is no longer authorized')
-        const record = this.records.find((item) => item.manifest.name === id)!
-        await this.registry.assertGranted(id, record.generation, module)
+        await this.registry.assertGranted(id, current.record.generation, module)
       },
       acquire: async (selection = []): Promise<SkillEnvironmentLease> => {
-        const available = await list()
+        const snapshot = await available()
         const physical = selection.map((item) => {
-          if (
-            !available.some(
-              (record) =>
-                record.manifest.name === item.name && record.generation === item.generation
-            )
+          const current = snapshot.find(
+            ({ feature }) => feature.id === item.name && feature.generation === item.generation
           )
+          if (!current)
             throw new AppError(
               'CONFLICT',
               'Feature changed or is disabled; select the current version again'
             )
           return {
             ...item,
-            generation: this.records.find((record) => record.manifest.name === item.name)!
-              .generation,
+            generation: current.record.generation,
           }
         })
         const lease = await this.registry.acquire(physical)
