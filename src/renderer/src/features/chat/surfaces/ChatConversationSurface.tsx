@@ -8,13 +8,7 @@
  *   ├─ ChatLandingPane | ChatConversationPane
  *   └─ ChatConversationSkeleton
  */
-import {
-  type ComponentProps,
-  type ReactElement,
-  type ReactNode,
-  type RefObject,
-  useEffect,
-} from 'react'
+import { type ReactElement, type ReactNode, type RefObject, useEffect } from 'react'
 import type {
   ChatSuggestionItem,
   UserActionCard,
@@ -47,16 +41,12 @@ interface ChatConversationSurfaceProps {
   isLanding: boolean
   landingSideLayout?: 'default' | 'center' | 'centerDock'
   preflightUserActionCard?: LooseOptional<UserActionCard>
-  showLandingWorkspaceControl?: boolean
   scrollRef: RefObject<Nullable<HTMLDivElement>>
   /** 宿主收起了滚动导航栏；只有自带头部的宿主（侧边聊天）会传。 */
   scrollNavigatorHidden?: boolean
-  sessionId: string
   streamSlot?: ReactNode
-  workspaceVersion: number
   workspaceSpace: WorkspaceSpaceKind
   variant?: ChatConversationSurfaceVariant
-  workspaceControl?: ComponentProps<typeof ChatLandingPane>['workspaceControl']
   landingSuggestions?: ChatSuggestionItem[]
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
@@ -84,15 +74,11 @@ export function ChatConversationSurface({
   isLanding,
   landingSideLayout = 'default',
   preflightUserActionCard,
-  showLandingWorkspaceControl = true,
   scrollRef,
   scrollNavigatorHidden = false,
-  sessionId,
   streamSlot,
-  workspaceVersion,
   workspaceSpace,
   variant = 'default',
-  workspaceControl,
   landingSuggestions,
   onOpenBrowserLink,
   onOpenFileChange,
@@ -127,14 +113,10 @@ export function ChatConversationSurface({
   if (isLanding && !preflightUserActionCard)
     return (
       <ChatLandingPane
-        sessionId={sessionId}
         workspaceSpace={workspaceSpace}
-        workspaceVersion={workspaceVersion}
         composer={composer}
         sideLayout={landingSideLayout}
-        showWorkspaceControl={showLandingWorkspaceControl}
         variant={variant}
-        workspaceControl={workspaceControl}
         suggestions={landingSuggestions}
         onSelectSuggestion={onSelectLandingSuggestion}
       />

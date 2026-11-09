@@ -30,13 +30,8 @@ function workspace(member) {
         : null,
     },
     persistedWorkspace: { roots: [], browserSiteUrls: options.emptyBrowser ? [] : [targetSite] },
-    isLoading: false,
     isMutating: false,
     error: null,
-    pickAndAddRoot: async () => {
-      await io(member, 'pickAndAddRoot')
-      return null
-    },
     setActiveRoot: (path) => io(member, 'setActiveRoot', path),
     setSystemWorkspaceActive: () => io(member, 'setSystemWorkspaceActive'),
     enterBrowserSite: (url) => io(member, 'enterBrowserSite', url),

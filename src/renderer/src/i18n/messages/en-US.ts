@@ -196,7 +196,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
   },
   workspace: {
     add: 'Add workspace',
-    empty: 'No workspace roots are available in this session yet.',
     select: 'Select workspace',
     launchEyebrow: 'VELAROS',
     launchTitle: 'Start from a workspace',

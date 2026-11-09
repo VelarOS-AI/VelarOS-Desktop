@@ -189,7 +189,6 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
   },
   workspace: {
     add: '添加工作区',
-    empty: '当前会话还没有可切换的工作区。',
     select: '选择工作区',
     launchEyebrow: 'VELAROS',
     launchTitle: '从一个工作区开始',

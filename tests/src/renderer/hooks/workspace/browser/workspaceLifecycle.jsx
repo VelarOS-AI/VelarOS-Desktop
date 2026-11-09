@@ -6,8 +6,6 @@ import { useWorkspaceSessionControlViewModel } from '@/hooks/workspace/useWorksp
 
 const lifecycle = {
   current: null,
-  calls: [],
-  leaves: [],
   watches: [],
   browserSiteContext: { url: 'https://example.org/', workspaceRoot: '/browser' },
   ipc: {
@@ -20,7 +18,7 @@ const lifecycle = {
       },
     },
   },
-  workspace(sessionId) {
+  workspace() {
     return {
       overview: {
         projectRoots: [],
@@ -28,20 +26,7 @@ const lifecycle = {
         browserSiteContext: lifecycle.browserSiteContext,
       },
       persistedWorkspace: { roots: [], browserSiteUrls: [] },
-      isLoading: false,
       isMutating: false,
-      error: null,
-      pickAndAddRoot: async () => null,
-      setSystemWorkspaceActive: async () => {},
-      enterBrowserSite: async () => {},
-      leaveBrowserSite: () => {
-        const pending = Promise.withResolvers()
-        lifecycle.leaves.push({ sessionId, ...pending })
-        return pending.promise
-      },
-      setActiveRoot: async (path) => {
-        lifecycle.calls.push({ sessionId, path })
-      },
     }
   },
 }

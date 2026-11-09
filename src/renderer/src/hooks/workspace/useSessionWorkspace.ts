@@ -23,11 +23,9 @@ import {
 interface UseSessionWorkspaceResult {
   overview: Nullable<DesktopSpaceOverview>
   persistedWorkspace: PersistedSessionWorkspace
-  isLoading: boolean
   isMutating: boolean
   error: Nullable<string>
   refresh: () => Promise<void>
-  pickAndAddRoot: () => Promise<Nullable<string>>
   setActiveRoot: (path: string) => Promise<void>
   setSystemWorkspaceActive: () => Promise<void>
   enterBrowserSite: (url: string) => Promise<void>
@@ -65,13 +63,12 @@ export function useSessionWorkspace(
           persistedWorkspace: loadPersistedSessionWorkspace(sessionId),
         }
   const { overview, persistedWorkspace } = activeViewState
-  const [isLoading, setIsLoading] = useState(false)
   const [isMutating, setIsMutating] = useState(false)
   const [error, setError] = useState<Nullable<string>>(null)
 
   const sessionIdRef = useLatest(sessionId)
 
-  const { completeIfActive, isActive, start } = useMonotonicAsyncRequest()
+  const { isActive, start } = useMonotonicAsyncRequest()
 
   const mutateWorkspaceOverview = useMemoizedFn(
     async (runner: () => Promise<void>, options?: { rethrow?: boolean }): Promise<void> => {
@@ -94,7 +91,6 @@ export function useSessionWorkspace(
   const refresh = useCallback(async (): Promise<void> => {
     const owningSessionId = sessionId
     const generation = start()
-    setIsLoading(true)
     setError(null)
 
     try {
@@ -110,40 +106,8 @@ export function useSessionWorkspace(
       if (!isActive(generation) || sessionIdRef.current !== owningSessionId) return
 
       setError(formatWorkspaceError(err, tLatest.current('workspace.operationFailed')))
-    } finally {
-      completeIfActive(generation, () => setIsLoading(false))
     }
-  }, [completeIfActive, isActive, sessionId, sessionIdRef, start, tLatest])
-
-  const pickAndAddRoot = useCallback(async (): Promise<Nullable<string>> => {
-    let addedRootPath: Nullable<string> = null
-
-    await mutateWorkspaceOverview(async (): Promise<void> => {
-      const owningSessionId = sessionId
-      const pickedPath = Result.unwrap(await rendererIpc.system.pickDirectory())
-      if (!pickedPath) return
-
-      const normalizedPath = pickedPath.trim()
-      if (!normalizedPath) return
-
-      if (sessionIdRef.current !== owningSessionId) return
-
-      const nextOverview = Result.unwrap(
-        await rendererIpc.project.addProjectRoot(owningSessionId, normalizedPath)
-      )
-
-      if (sessionIdRef.current !== owningSessionId) return
-
-      setViewState({
-        sessionId: owningSessionId,
-        overview: nextOverview,
-        persistedWorkspace: persistSessionWorkspaceOverview(owningSessionId, nextOverview),
-      })
-      addedRootPath = normalizedPath
-    })
-
-    return addedRootPath
-  }, [mutateWorkspaceOverview, sessionId, sessionIdRef])
+  }, [isActive, sessionId, sessionIdRef, start, tLatest])
 
   const setActiveRoot = useCallback(
     async (path: string): Promise<void> => {
@@ -281,11 +245,9 @@ export function useSessionWorkspace(
   return {
     overview,
     persistedWorkspace,
-    isLoading,
     isMutating,
     error,
     refresh,
-    pickAndAddRoot,
     setActiveRoot,
     setSystemWorkspaceActive,
     enterBrowserSite,

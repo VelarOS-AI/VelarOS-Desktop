@@ -284,14 +284,7 @@ function ChatPage({
       isLanding={conversation.isLanding}
       scrollRef={conversation.scrollRef}
       sessionId={session.id}
-      workspaceVersion={session.workspaceVersion}
       workspaceSpace={session.space}
-      landingWorkspaceControl={{
-        browserStartPageActive,
-        onCloseBrowserStartPage,
-        onOpenBrowserStartPage,
-      }}
-      showLandingWorkspaceControl={false}
       variant={variant}
       onOpenBrowserLink={openBrowserLink}
       onOpenFileChange={workspaceStageActions.onOpenFileChange}

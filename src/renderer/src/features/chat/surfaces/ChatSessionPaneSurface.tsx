@@ -33,7 +33,6 @@ import { type ChatComposerControl, ChatSurfaceComposer } from '@velaros-ai/ui/co
 import { optionalWhen } from '@velaros-ai/velaros/core'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import type { WorkspaceSessionControlProps } from '@/components/business/workspace/workspaceSessionControl.shared'
 import { ChatContextUsageIndicator } from '@/components/chat/ChatContextUsageIndicator'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { ChatTaskUsageSummary } from '@/features/chat/components/ChatTaskUsageSummary'
@@ -73,24 +72,12 @@ interface ChatSessionPaneSurfaceProps {
   conversation: ConversationView
   followLocked: boolean
   isLanding: boolean
-  landingWorkspaceControl?: Pick<
-    WorkspaceSessionControlProps,
-    | 'browserStartPageActive'
-    | 'mode'
-    | 'onCloseBrowserStartPage'
-    | 'onOpenBrowserStartPage'
-    | 'readOnly'
-    | 'showAddButton'
-    | 'variant'
-  >
   landingSideLayout?: 'default' | 'center' | 'centerDock'
-  showLandingWorkspaceControl?: boolean
   scrollRef: RefObject<Nullable<HTMLDivElement>>
   sessionId: string
   streamSlot?: ReactNode
   conversationReadOnly?: boolean
   conversationRefreshKey?: string | number
-  workspaceVersion: number
   workspaceSpace: WorkspaceSpaceKind
   variant?: 'default' | 'side'
   onOpenBrowserLink?: (url: string) => void | Promise<void>
@@ -108,15 +95,12 @@ export function ChatSessionPaneSurface({
   conversation,
   followLocked,
   isLanding,
-  landingWorkspaceControl,
   landingSideLayout = 'default',
-  showLandingWorkspaceControl = true,
   scrollRef,
   sessionId,
   streamSlot,
   conversationReadOnly = false,
   conversationRefreshKey,
-  workspaceVersion,
   workspaceSpace,
   variant = 'default',
   onOpenBrowserLink,
@@ -164,14 +148,10 @@ export function ChatSessionPaneSurface({
           followLocked={followLocked}
           isLanding={isLanding}
           landingSideLayout={landingSideLayout}
-          workspaceControl={landingWorkspaceControl}
           landingSuggestions={capabilities.composer.suggestions.landing}
           preflightUserActionCard={capabilities.composer.preflightUserActionCard}
-          showLandingWorkspaceControl={showLandingWorkspaceControl}
           scrollRef={scrollRef}
-          sessionId={sessionId}
           streamSlot={streamSlot}
-          workspaceVersion={workspaceVersion}
           workspaceSpace={workspaceSpace}
           variant={variant}
           // 侧边形态的宿主自带头部，导航栏显隐归那条头部；主聊天页没有独立头部，恒显示。

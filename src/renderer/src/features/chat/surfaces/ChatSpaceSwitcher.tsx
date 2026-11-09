@@ -82,16 +82,15 @@ export function ChatSpaceSwitcher({
   useWorkspaceSpaces()
   const { debugFeaturesEnabled } = useRendererPreferences()
 
-  const { t, flyoutWorkspace } = useWorkspaceSessionControlViewModel({
+  const { t, workspace } = useWorkspaceSessionControlViewModel({
     sessionId: currentSession.id,
     refreshKey,
-    readOnly,
     activeWorkspaceSpace: currentSession.space,
   })
   const items = resolveChatSpaceSwitcherItems({
     currentSession,
     workspace: {
-      ...flyoutWorkspace,
+      ...workspace,
       isBrowserStartPageActive: browserStartPageActive,
     },
     t,
@@ -99,7 +98,7 @@ export function ChatSpaceSwitcher({
   const menuActions = resolveChatSpaceSwitcherMenuActions({
     currentSession,
     workspace: {
-      ...flyoutWorkspace,
+      ...workspace,
       isBrowserStartPageActive: browserStartPageActive,
     },
     t,

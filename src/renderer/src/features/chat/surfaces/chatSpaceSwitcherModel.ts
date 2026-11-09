@@ -18,7 +18,7 @@ import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes
 import {
   getBrowserWorkspaceLabel,
   getWorkspaceLabel,
-  type WorkspaceSessionFlyoutWorkspaceState,
+  type WorkspaceSessionMenuState,
 } from '@/components/business/workspace/workspaceSessionControl.shared'
 import {
   getWorkspaceSpaceDescriptor,
@@ -80,7 +80,7 @@ export interface ChatSpaceSwitcherSessionContext {
 interface ResolveChatSpaceSwitcherItemsInput {
   currentSession?: LooseOptional<ChatSpaceSwitcherSessionContext>
   workspace: Pick<
-    WorkspaceSessionFlyoutWorkspaceState,
+    WorkspaceSessionMenuState,
     | 'activeBrowserSiteContext'
     | 'activeRootEntry'
     | 'browserSiteUrls'

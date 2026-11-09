@@ -5,8 +5,6 @@ import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
 import { isEmpty } from '@velaros-ai/velaros/core'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { WorkspaceSessionControl } from '@/components/business/workspace/WorkspaceSessionControl'
-import type { WorkspaceSessionControlProps } from '@/components/business/workspace/workspaceSessionControl.shared'
 import { getWorkspaceSpaceDescriptor } from '@/components/business/workspace/workspaceSpaceDescriptors'
 import { WorkspaceSpaceIcon } from '@/components/business/workspace/WorkspaceSpaceIcon'
 import { useI18n } from '@/i18n/core/I18nContext'
@@ -14,32 +12,15 @@ import { useI18n } from '@/i18n/core/I18nContext'
 import styles from '@/styles/components/chat/EmptyState.module.css'
 
 interface EmptyStateProps {
-  sessionId: string
   workspaceSpace: WorkspaceSpaceKind
   compact?: boolean
-  refreshKey?: number
-  showWorkspaceControl?: boolean
-  workspaceControl?: Pick<
-    WorkspaceSessionControlProps,
-    | 'browserStartPageActive'
-    | 'mode'
-    | 'onCloseBrowserStartPage'
-    | 'onOpenBrowserStartPage'
-    | 'readOnly'
-    | 'showAddButton'
-    | 'variant'
-  >
   suggestions?: ChatSuggestionItem[]
   onSelectSuggestion?: (id: string) => void
 }
 
 export const EmptyState = ({
-  sessionId,
   workspaceSpace,
   compact = false,
-  refreshKey,
-  showWorkspaceControl = true,
-  workspaceControl,
   suggestions = [],
   onSelectSuggestion,
 }: EmptyStateProps): ReactElement => {
@@ -88,20 +69,6 @@ export const EmptyState = ({
           </section>
         )}
       </div>
-      {showWorkspaceControl && (
-        <WorkspaceSessionControl
-          sessionId={sessionId}
-          space={workspaceSpace}
-          refreshKey={refreshKey}
-          mode={workspaceControl?.mode ?? 'default'}
-          browserStartPageActive={workspaceControl?.browserStartPageActive}
-          onCloseBrowserStartPage={workspaceControl?.onCloseBrowserStartPage}
-          onOpenBrowserStartPage={workspaceControl?.onOpenBrowserStartPage}
-          readOnly={workspaceControl?.readOnly}
-          showAddButton={workspaceControl?.showAddButton}
-          variant={workspaceControl?.variant}
-        />
-      )}
     </Stack>
   )
 }
