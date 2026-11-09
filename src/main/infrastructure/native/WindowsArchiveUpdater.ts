@@ -1,13 +1,13 @@
 import { type ChildProcess, spawn } from 'node:child_process'
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 
 import { AppUpdater } from 'electron-updater'
 import type { DownloadUpdateOptions } from 'electron-updater/out/AppUpdater'
 import { ElectronHttpExecutor } from 'electron-updater/out/electronHttpExecutor.js'
 
-import { isBoolean, isPlainObject, isString, Log } from '@velaros-ai/velaros/core'
+import { isBoolean, isNumber, isPlainObject, isString, Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
 interface WindowsArchiveUpdaterOptions {
@@ -186,15 +186,33 @@ export class WindowsArchiveUpdater extends AppUpdater {
         )
         return
       }
+      if (result.version !== this.app.version) return
+      const { workRoot, helperDirectory, helperPid } = result
       if (
-        result.version === this.app.version &&
-        isString(result.workRoot) &&
-        dirname(result.workRoot) === dirname(dirname(this.options.executable)) &&
-        /^\.velaros-update-[\w-]+$/u.test(basename(result.workRoot))
-      ) {
-        await rm(result.workRoot, { recursive: true, force: true, maxRetries: 8, retryDelay: 500 })
+        !isString(workRoot) ||
+        !isAbsolute(workRoot) ||
+        dirname(workRoot) !== dirname(dirname(this.options.executable)) ||
+        !/^\.velaros-update-[\w-]+$/u.test(basename(workRoot)) ||
+        !isString(helperDirectory) ||
+        !isAbsolute(helperDirectory) ||
+        dirname(helperDirectory) !== resolve(tmpdir()) ||
+        !/^velaros-update-helper-[\w-]+$/u.test(basename(helperDirectory)) ||
+        !isNumber(helperPid) ||
+        !Number.isSafeInteger(helperPid) ||
+        helperPid <= 0
+      )
+        throw new AppError('IO', 'Invalid Windows update cleanup receipt.')
+
+      try {
+        // 新实例可能先于发布回执的 helper 退出；未知或仍活跃的进程不能交出备份所有权。
+        process.kill(helperPid, 0)
+        return
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error
       }
-      // 成功回执也是下一次启动的回收依据；备份清理失败时必须保留它。
+      await rm(workRoot, { recursive: true, force: true, maxRetries: 8, retryDelay: 500 })
+      await rm(helperDirectory, { recursive: true, force: true, maxRetries: 8, retryDelay: 500 })
+      // 回执同时持有备份和独立 Node 的回收依据；任一步失败都保留以供下次启动重试。
       await rm(resultFile)
     } catch (error) {
       // 首次安装没有上次更新回执；其它清理问题仅影响备份回收。

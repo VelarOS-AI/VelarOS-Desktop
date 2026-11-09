@@ -300,7 +300,13 @@ async function run(command, helperDir) {
     backup = await replaceApplication(job, prepared)
     await fs.writeFile(
       resultPath,
-      JSON.stringify({ version: job.version, workRoot: prepared.workRoot, success: true })
+      JSON.stringify({
+        version: job.version,
+        workRoot: prepared.workRoot,
+        helperDirectory: helperDir,
+        helperPid: process.pid,
+        success: true,
+      })
     )
     if (job.restart) await launch(job)
   } catch (error) {

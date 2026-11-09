@@ -298,6 +298,9 @@ for (const action of ['close', 'install', 'replace']) {
       ])
       assert.equal(downloaded.downloaded, true)
       assert.equal(await readFile(join(job.appDir, job.executable), 'utf8'), 'old exe')
+      const helperDirectories = (await readdir(root))
+        .filter((name) => name.startsWith('velaros-update-helper-'))
+        .map((name) => join(root, name))
       parent.send(action)
       const [code] = await exited
       assert.equal(code, 0, error)
@@ -313,6 +316,9 @@ for (const action of ['close', 'install', 'replace']) {
         }
       }
       assert.equal(result?.success, true, JSON.stringify(result))
+      assert.ok(helperDirectories.includes(result.helperDirectory))
+      assert.ok(Number.isSafeInteger(result.helperPid) && result.helperPid > 0)
+      assert.notEqual(result.helperPid, parent.pid)
       assert.equal(
         (await readdir(root)).filter((name) => name.startsWith('.velaros-update-')).length,
         1
