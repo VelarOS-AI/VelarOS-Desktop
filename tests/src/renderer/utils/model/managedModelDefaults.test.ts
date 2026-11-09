@@ -8,6 +8,7 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { DefaultChatConfig } from '@shared/constants/config'
 import { resolveDesktopProviderModel } from '@shared/DesktopModelCatalog'
 
+import { translateMessage } from '../../../../../src/renderer/src/i18n/core/i18n.shared'
 import {
   buildAvailableProviderModelOptions,
   buildVelarDevManagedModelOptions,
@@ -145,6 +146,31 @@ describe('Velar managed model defaults', () => {
     expect(resolveDesktopProviderModel('velaros', 'VelarOS/openai/gpt-5.6-terra')).toBe(
       'VelarOS/openai/gpt-5.6-terra'
     )
+  })
+
+  test('renders managed model prices and unconfigured Dev status through the real translator', () => {
+    for (const locale of ['zh-CN', 'en-US'] as const) {
+      const pricedModel = buildVelarManagedModelOptions(ManagedModel, (key, params) =>
+        translateMessage(locale, key, params)
+      )[0]!
+      expect(pricedModel.help).toContain('OpenRouter')
+      expect(pricedModel.help).toContain('$0.20')
+      expect(pricedModel.help).toContain('$1.2')
+      expect(pricedModel.help).toContain(locale === 'zh-CN' ? '每百万 Token' : 'per 1M tokens')
+      expect(pricedModel.help).not.toMatch(/[{}]/)
+
+      const unconfiguredDevModel = buildVelarDevManagedModelOptions(
+        DevManagedModel,
+        (key, params) => translateMessage(locale, key, params)
+      ).find((model) => model.value === DevManagedModel.models[1]!.id)!
+      expect(unconfiguredDevModel.disabled).toBeTrue()
+      expect(unconfiguredDevModel.description).toBe(
+        translateMessage(locale, 'chat.modelTierNotConfigured')
+      )
+      expect(unconfiguredDevModel.description).not.toBe('chat.modelTierNotConfigured')
+      expect(unconfiguredDevModel.description).not.toContain('OpenRouter')
+      expect(unconfiguredDevModel.description).not.toContain('VelarOS')
+    }
   })
 
   test('never falls back to shared Velar auto or embedding options without authorization', () => {
