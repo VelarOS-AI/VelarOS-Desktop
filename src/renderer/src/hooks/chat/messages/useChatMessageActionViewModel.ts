@@ -84,23 +84,6 @@ export function useChatMessageActionViewModel({
     },
     [locale, messageLatest, tLatest]
   )
-  const openWorkspaceStageOrMessagePath = useCallback(
-    async (path: string): Promise<void> => {
-      const resolvedPath = resolveMessagePath(path)
-      if (onOpenProjectPath) {
-        const workspacePathHandled = await onOpenProjectPath(resolvedPath)
-        if (!isFalse(workspacePathHandled)) return
-      }
-
-      try {
-        Result.unwrap(await rendererIpc.system.openPath(sessionId, resolvedPath))
-      } catch (error) {
-        log.debug('打开消息文件动作失败', { error, path: resolvedPath })
-        notifyOpenError(error)
-      }
-    },
-    [notifyOpenError, onOpenProjectPath, resolveMessagePath, sessionId]
-  )
   // Light 独立文件窗随内嵌 workbench 摘除退场（Light 归 workbench 独立产品）：
   // 契约名保留给 conversation-ui 投影；有工作区舞台时只在舞台打开，无舞台宿主才走默认应用。
   const openPathInLight = useCallback(
@@ -119,6 +102,7 @@ export function useChatMessageActionViewModel({
         Result.unwrap(await rendererIpc.system.openPath(sessionId, resolvedPath))
       } catch (error) {
         log.debug('打开消息文件失败', { error, path: resolvedPath })
+        if (error instanceof Error && error.name === 'AbortError') return
         notifyOpenError(error)
       }
     },
@@ -126,11 +110,8 @@ export function useChatMessageActionViewModel({
   )
   const revealMessagePath = useCallback(
     async (path: string): Promise<void> => {
+      if (onOpenProjectPath) return openPathInLight(path)
       const resolvedPath = resolveMessagePath(path)
-      if (onOpenProjectPath) {
-        const workspacePathHandled = await onOpenProjectPath(resolvedPath)
-        if (!isFalse(workspacePathHandled)) return
-      }
 
       try {
         Result.unwrap(await rendererIpc.system.revealPath(sessionId, resolvedPath))
@@ -139,15 +120,15 @@ export function useChatMessageActionViewModel({
         notifyOpenError(error)
       }
     },
-    [notifyOpenError, onOpenProjectPath, resolveMessagePath, sessionId]
+    [notifyOpenError, onOpenProjectPath, openPathInLight, resolveMessagePath, sessionId]
   )
   const handleOpenAction = useCallback(
     (item: ConversationActionItem): void => {
       if (item.openPath) {
-        void openWorkspaceStageOrMessagePath(item.openPath)
+        void openPathInLight(item.openPath)
       }
     },
-    [openWorkspaceStageOrMessagePath]
+    [openPathInLight]
   )
   const handleRevealAction = useCallback(
     (item: ConversationActionItem): void => {

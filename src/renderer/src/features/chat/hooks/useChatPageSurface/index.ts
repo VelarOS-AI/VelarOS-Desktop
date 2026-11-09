@@ -38,7 +38,6 @@ interface UseChatPageSurfaceResult {
     activeProjectRootPath: Nullable<string>
     isSystemWorkspaceActive: boolean
     projectRoots: ProjectRootEntry[]
-    setActiveProjectRootPath: ReturnType<typeof useChatPageWorkspaceSlice>['setActiveRoot']
     selectOrCreateProjectWorkspaceContext: ReturnType<
       typeof useChat
     >['selectOrCreateActiveSessionProjectWorkspaceContext']
@@ -109,7 +108,6 @@ export function useChatPageSurface({
       // 系统工作区的唯一真值是 active context 的 space，而非后端 overview 的「无 root」推断。
       isSystemWorkspaceActive: isUnboundSpace(chatContext.chatRuntime.currentSession.space),
       projectRoots: workspaceBrowser.workspaceOverview?.projectRoots ?? [],
-      setActiveProjectRootPath: workspaceBrowser.setActiveRoot,
       selectOrCreateProjectWorkspaceContext:
         chatContext.chatRuntime.selectOrCreateActiveSessionProjectWorkspaceContext,
       selectOrCreateBrowserWorkspaceContext:

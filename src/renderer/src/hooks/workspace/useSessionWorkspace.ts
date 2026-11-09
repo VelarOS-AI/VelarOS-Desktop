@@ -26,7 +26,6 @@ interface UseSessionWorkspaceResult {
   isMutating: boolean
   error: Nullable<string>
   refresh: () => Promise<void>
-  setActiveRoot: (path: string) => Promise<void>
   setSystemWorkspaceActive: () => Promise<void>
   enterBrowserSite: (url: string) => Promise<void>
   leaveBrowserSite: () => Promise<void>
@@ -108,27 +107,6 @@ export function useSessionWorkspace(
       setError(formatWorkspaceError(err, tLatest.current('workspace.operationFailed')))
     }
   }, [isActive, sessionId, sessionIdRef, start, tLatest])
-
-  const setActiveRoot = useCallback(
-    async (path: string): Promise<void> => {
-      await mutateWorkspaceOverview(async (): Promise<void> => {
-        const owningSessionId = sessionId
-
-        const nextOverview = Result.unwrap(
-          await rendererIpc.project.setActiveProjectRoot(owningSessionId, path)
-        )
-
-        if (sessionIdRef.current !== owningSessionId) return
-
-        setViewState({
-          sessionId: owningSessionId,
-          overview: nextOverview,
-          persistedWorkspace: persistSessionWorkspaceOverview(owningSessionId, nextOverview),
-        })
-      })
-    },
-    [mutateWorkspaceOverview, sessionId, sessionIdRef]
-  )
 
   const enterBrowserSite = useCallback(
     async (url: string): Promise<void> => {
@@ -248,7 +226,6 @@ export function useSessionWorkspace(
     isMutating,
     error,
     refresh,
-    setActiveRoot,
     setSystemWorkspaceActive,
     enterBrowserSite,
     leaveBrowserSite,

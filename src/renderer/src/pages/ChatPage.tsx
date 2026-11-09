@@ -4,12 +4,23 @@
  * 阅读流向：先看聊天页表面钩子，再看分组字段：
  * 浏览器、组合器、会话区、会话、执行和调试。
  */
-import { lazy, type ReactElement, Suspense, useEffect, useRef, useState } from 'react'
+import {
+  lazy,
+  type ReactElement,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { useLatest, useMemoizedFn } from 'ahooks'
 
 import { ChatThinkingVisibilityProvider } from '@velaros-ai/ui/conversation'
 import type { BrowserScreenshotArtifact } from '@velaros-ai/velaros/browser/contracts'
-import { Log, optionalWhenLazy, toNullable } from '@velaros-ai/velaros/core'
+import { optionalWhenLazy, toNullable } from '@velaros-ai/velaros/core'
+import { createAbortError } from '@velaros-ai/velaros/core/error'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { ChatWindow } from '@/components/chat/ChatWindow'
@@ -28,6 +39,8 @@ import {
   EmptyChatWorkspaceStageFileActions,
 } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { readLocalAttachmentFile } from '@/hooks/chat/runtime/ipc/chatAttachmentIpcEffects'
+import { getDisplayedChatSession } from '@/hooks/chat/runtime/models/chatStore'
+import { useMonotonicAsyncRequest } from '@/hooks/useMonotonicAsyncRequest'
 import { rendererIpc } from '@/ipc'
 import { attachBrowserScreenshotToCurrentComposer } from '@/utils/chat/browserScreenshotComposerAttachment.utils'
 import { findWorkspaceRootForPath } from '@/utils/workspace/workspacePath.utils'
@@ -47,8 +60,6 @@ const LazyChatWorkspaceStageChrome = lazy(async () =>
     default: module.ChatWorkspaceStageChrome,
   }))
 )
-const log = Log.tag('chat-page')
-
 interface ChatPageProps {
   conversationRefreshKey: number
   browserStartPageActive?: boolean
@@ -58,6 +69,12 @@ interface ChatPageProps {
   onOpenBrowserStartPage?: () => void
   debugOpen?: boolean
   onDebugOpenChange?: (open: boolean) => void
+}
+
+interface WorkspaceFileOpenIntent {
+  targetSessionId: string
+  path: string
+  projectRootPath: Nullable<string>
 }
 
 function ChatPage({
@@ -137,136 +154,160 @@ function ChatPage({
     }
   }, [browserContext, browserStartPageActive, onCloseBrowserStartPage])
   const chatPaneVariant = isBrowserLayoutActive ? 'side' : 'default'
-  const [requestedWorkspacePath, setRequestedWorkspacePath] = useState<Nullable<string>>(null)
-  const [requestedWorkspaceRootPath, setRequestedWorkspaceRootPath] =
-    useState<Nullable<string>>(null)
-  const [requestedSystemWorkspacePath, setRequestedSystemWorkspacePath] =
-    useState<Nullable<string>>(null)
-  const [requestedBrowserWorkspacePath, setRequestedBrowserWorkspacePath] =
-    useState<Nullable<string>>(null)
+  const [fileOpenIntent, setFileOpenIntent] = useState<Nullable<WorkspaceFileOpenIntent>>(null)
+  const navigationScope = useMemo(() => ({ sessionId: session.id }), [session.id])
+  const committedNavigationScope = useRef<Nullable<typeof navigationScope>>(null)
+  const {
+    start: startNavigation,
+    isActive: isNavigationActive,
+    abandonInFlightRequests: abandonNavigation,
+  } = useMonotonicAsyncRequest()
   const [selectedWorkerThreadId, setSelectedWorkerThreadId] = useState<Nullable<string>>(null)
   const [workerThreadOpenRequestKey, setWorkerThreadOpenRequestKey] = useState(0)
+  // 未提交的新成员渲染不撤销当前页面；提交换代及卸载才封闭旧请求。
+  useLayoutEffect(() => {
+    committedNavigationScope.current = navigationScope
+    return () => {
+      committedNavigationScope.current = null
+      abandonNavigation()
+    }
+  }, [abandonNavigation, navigationScope])
   useEffect(() => {
-    setRequestedWorkspacePath(null)
-    setRequestedWorkspaceRootPath(null)
-    setRequestedSystemWorkspacePath(null)
-    setRequestedBrowserWorkspacePath(null)
+    // 文件导航可能刚选中目标成员；只保留明确交付给该成员的意图。
+    setFileOpenIntent((current) => (current?.targetSessionId === session.id ? current : null))
     setSelectedWorkerThreadId(null)
     setWorkerThreadOpenRequestKey(0)
   }, [session.id])
-  const canOpenWorkspacePathInStage = useMemoizedFn(
-    async (path: string, projectRootPath: Nullable<string>): Promise<boolean> => {
+  const openProjectPathInStage = useCallback(
+    async (path: string): Promise<boolean> => {
       const normalizedPath = path.trim()
       if (!normalizedPath) return false
 
+      const owningSessionId = navigationScope.sessionId
+      if (
+        committedNavigationScope.current !== navigationScope ||
+        getDisplayedChatSession().id !== owningSessionId
+      )
+        throw createAbortError()
+      const generation = startNavigation()
+      const assertCurrentNavigation = (): void => {
+        if (
+          committedNavigationScope.current !== navigationScope ||
+          !isNavigationActive(generation) ||
+          getDisplayedChatSession().id !== owningSessionId
+        )
+          throw createAbortError()
+      }
       try {
-        if (projectRootPath)
-          return (
+        // Browser 空间的文件链接只交给当前站点私有 workspace，校验失败不跨空间回退。
+        if (browserContext) {
+          const preview = await rendererIpc.browser.readBrowserWorkspaceFile(owningSessionId, {
+            path: normalizedPath,
+            maxChars: 1,
+          })
+          assertCurrentNavigation()
+          if (!preview.ok) return false
+
+          setFileOpenIntent({
+            targetSessionId: owningSessionId,
+            path: normalizedPath,
+            projectRootPath: null,
+          })
+          return true
+        }
+
+        const projectRoot = findWorkspaceRootForPath(normalizedPath, workspace.projectRoots)
+        let canOpenPath = false
+        if (projectRoot) {
+          canOpenPath = (
             await rendererIpc.project.readProjectFile({
-              sessionId: session.id,
-              projectRoot: projectRootPath,
+              sessionId: owningSessionId,
+              projectRoot: projectRoot.path,
               path: normalizedPath,
               maxChars: 1,
             })
           ).ok
+        } else if (workspace.isSystemWorkspaceActive) {
+          canOpenPath = (
+            await rendererIpc.chat.readLocalAttachmentFile({
+              sessionId: owningSessionId,
+              path: normalizedPath,
+            })
+          ).ok
+        }
+        assertCurrentNavigation()
+        if (!canOpenPath) {
+          if (projectRoot) {
+            const directory = await rendererIpc.project.listProjectDirectory({
+              sessionId: owningSessionId,
+              projectRoot: projectRoot.path,
+              path: normalizedPath,
+              limit: 1,
+            })
+            assertCurrentNavigation()
+            if (!directory.ok) return false
+          } else if (!workspace.isSystemWorkspaceActive) return false
 
-        if (!workspace.isSystemWorkspaceActive) return false
+          const opened = await rendererIpc.system.openPath(owningSessionId, normalizedPath, true)
+          assertCurrentNavigation()
+          return opened.ok && opened.data.opened
+        }
 
-        return (
-          await rendererIpc.chat.readLocalAttachmentFile({
-            sessionId: session.id,
+        if (!projectRoot) {
+          setFileOpenIntent({
+            targetSessionId: owningSessionId,
             path: normalizedPath,
+            projectRootPath: null,
           })
-        ).ok
-      } catch (error) {
-        log.debug('聊天文件链接预读失败，跳过工作区侧栏打开', {
-          error,
+          return true
+        }
+
+        if (!workspace.selectOrCreateProjectWorkspaceContext(projectRoot.path)) return false
+        // 选择已同步发布目标成员，根同步由该成员现有的 workspace sync 链持有。
+        const target = getDisplayedChatSession()
+        setFileOpenIntent({
+          targetSessionId: target.id,
           path: normalizedPath,
-          projectRootPath,
+          projectRootPath: projectRoot.path,
         })
-        return false
+
+        return true
+      } catch (error) {
+        // IPC 拒绝也须先检查归属，不能把旧成员的失败交给当前页面。
+        assertCurrentNavigation()
+        throw error
       }
-    }
+    },
+    [
+      browserContext,
+      isNavigationActive,
+      navigationScope,
+      startNavigation,
+      workspace.isSystemWorkspaceActive,
+      workspace.projectRoots,
+      workspace.selectOrCreateProjectWorkspaceContext,
+    ]
   )
-  const openProjectPathInStage = useMemoizedFn(async (path: string): Promise<boolean> => {
-    const normalizedPath = path.trim()
-    if (!normalizedPath) return false
-
-    // Browser 空间的文件链接只能交给当前站点私有 workspace 解析。即使校验失败也不回退
-    // system/project opener，避免浏览器 Agent 通过链接跨越空间隔离。
-    if (browserContext) {
-      try {
-        const preview = await rendererIpc.browser.readBrowserWorkspaceFile(session.id, {
-          path: normalizedPath,
-          maxChars: 1,
-        })
-        if (!preview.ok) return false
-
-        setRequestedBrowserWorkspacePath(normalizedPath)
-        return true
-      } catch (error) {
-        log.debug('浏览器工作区文件链接预读失败', {
-          error,
-          path: normalizedPath,
-        })
-        return false
-      }
-    }
-
-    const projectRoot = findWorkspaceRootForPath(normalizedPath, workspace.projectRoots)
-    const canOpenPath = await canOpenWorkspacePathInStage(
-      normalizedPath,
-      toNullable(projectRoot?.path)
-    )
-    if (!canOpenPath) {
-      if (projectRoot) {
-        const directory = await rendererIpc.project.listProjectDirectory({
-          sessionId: session.id,
-          projectRoot: projectRoot.path,
-          path: normalizedPath,
-          limit: 1,
-        })
-        if (!directory.ok) return false
-      } else if (!workspace.isSystemWorkspaceActive) return false
-
-      const opened = await rendererIpc.system.openPath(session.id, normalizedPath, true)
-      return opened.ok && opened.data.opened
-    }
-
-    if (!projectRoot) {
-      if (workspace.isSystemWorkspaceActive) {
-        setRequestedSystemWorkspacePath(normalizedPath)
-        return true
-      }
-
-      return false
-    }
-
-    setRequestedWorkspacePath(normalizedPath)
-    setRequestedWorkspaceRootPath(projectRoot.path)
-    workspace.selectOrCreateProjectWorkspaceContext(projectRoot.path)
-    if (workspace.activeProjectRootPath !== projectRoot.path) {
-      await workspace.setActiveProjectRootPath(projectRoot.path)
-    }
-
-    return true
-  })
   const openWorkerThreadInStage = useMemoizedFn((threadId: string): void => {
     setSelectedWorkerThreadId(threadId)
     setWorkerThreadOpenRequestKey((current) => current + 1)
   })
+  const activeFileOpenIntent =
+    fileOpenIntent?.targetSessionId === session.id ? fileOpenIntent : null
   const activeRequestedWorkspacePath =
-    requestedWorkspaceRootPath === workspace.activeProjectRootPath ? requestedWorkspacePath : null
-  const clearRequestedWorkspacePath = useMemoizedFn((): void => {
-    setRequestedWorkspacePath(null)
-    setRequestedWorkspaceRootPath(null)
-  })
-  const clearRequestedSystemWorkspacePath = useMemoizedFn((): void => {
-    setRequestedSystemWorkspacePath(null)
-  })
-  const clearRequestedBrowserWorkspacePath = useMemoizedFn((): void => {
-    setRequestedBrowserWorkspacePath(null)
-  })
+    activeFileOpenIntent?.projectRootPath &&
+    activeFileOpenIntent.projectRootPath === workspace.activeProjectRootPath
+      ? activeFileOpenIntent.path
+      : null
+  const requestedSystemWorkspacePath = workspace.isSystemWorkspaceActive
+    ? (activeFileOpenIntent?.path ?? null)
+    : null
+  const requestedBrowserWorkspacePath = isBrowserLayoutActive
+    ? (activeFileOpenIntent?.path ?? null)
+    : null
+  const clearRequestedFileOpenIntent = useCallback((): void => {
+    setFileOpenIntent((current) => (current === fileOpenIntent ? null : current))
+  }, [fileOpenIntent])
   const scopedConversationRefreshKey = [
     conversationRefreshKey,
     conversation.conversationState.activeMemberSessionId,
@@ -316,8 +357,8 @@ function ChatPage({
         workspaceRootPath={workspace.activeProjectRootPath}
         onOpenBrowserLink={openBrowserLink}
         onSelectedWorkerThreadIdChange={setSelectedWorkerThreadId}
-        onRequestedSystemWorkspacePathConsumed={clearRequestedSystemWorkspacePath}
-        onRequestedWorkspacePathConsumed={clearRequestedWorkspacePath}
+        onRequestedSystemWorkspacePathConsumed={clearRequestedFileOpenIntent}
+        onRequestedWorkspacePathConsumed={clearRequestedFileOpenIntent}
       >
         {(workspaceStageActions) => renderChatPane(workspaceStageActions)}
       </LazyChatWorkspaceStageChrome>
@@ -367,7 +408,7 @@ function ChatPage({
             onCurrentBrowserUrlChange={handleCurrentBrowserUrlChange}
             onOpenBrowserHome={onOpenBrowserStartPage}
             requestedBrowserWorkspacePath={requestedBrowserWorkspacePath}
-            onRequestedBrowserWorkspacePathConsumed={clearRequestedBrowserWorkspacePath}
+            onRequestedBrowserWorkspacePathConsumed={clearRequestedFileOpenIntent}
           />
         </Suspense>
       ) : (
