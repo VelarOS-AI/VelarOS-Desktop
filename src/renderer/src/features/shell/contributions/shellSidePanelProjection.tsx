@@ -2,7 +2,7 @@ import type { CodeViewerAuxiliaryTab } from '@/features/codeViewer/codeViewerTyp
 
 import { renderShellContributionIcon } from './shellContributionIcons'
 import type { ShellSidePanelContribution } from './shellContributionRegistry'
-import { ShellSidePanelContent } from './ShellContributionSurfaces'
+import { ShellContributionContent } from './ShellContributionSurfaces'
 
 /**
  * `ui.sidePanels` 注册项 → 右侧栏选项卡视图模型。
@@ -35,6 +35,6 @@ export function projectShellSidePanelsToAuxiliaryTabs(
     active: context.activePanelId === contribution.id,
     onSelect: () => context.onSelect(contribution.id),
     onClose: () => context.onClose(contribution.id),
-    content: <ShellSidePanelContent contribution={contribution} />,
+    content: <ShellContributionContent contribution={contribution} />,
   }))
 }

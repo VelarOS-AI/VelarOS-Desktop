@@ -26,7 +26,7 @@ import {
 import { WorkspaceSpaceIcon } from '@/components/business/workspace/WorkspaceSpaceIcon'
 import { buildChatSpaceDockContributions } from '@/features/shell/contributions/builtinShellContributions'
 import { resolveVisibleShellContributions } from '@/features/shell/contributions/shellContributionRegistry'
-import { ShellDockContributionCell } from '@/features/shell/contributions/ShellContributionSurfaces'
+import { ShellContributionContent } from '@/features/shell/contributions/ShellContributionSurfaces'
 import { useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'
 import { useWorkspaceSessionControlViewModel } from '@/hooks/workspace/useWorkspaceSessionControlViewModel'
 import { useWorkspaceSpaces } from '@/hooks/workspace/useWorkspaceSpaces'
@@ -375,7 +375,7 @@ export function ChatSpaceSwitcher({
         <div className={styles.segmentGroup} role="group" aria-label={t('workspace.select')}>
           {variant === 'dock' ? (
             dockContributions.map((contribution) => (
-              <ShellDockContributionCell key={contribution.id} contribution={contribution} />
+              <ShellContributionContent key={contribution.id} contribution={contribution} />
             ))
           ) : (
             <>

@@ -1,11 +1,9 @@
 import type { ReactElement, ReactNode } from 'react'
 
+import { RenderErrorBoundary } from '@velaros-ai/ui'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 
-import {
-  RenderErrorBoundary,
-  renderErrorSelfHealPort,
-} from '@/components/shell/RenderErrorBoundary'
+import { renderErrorSelfHealPort } from '@/components/shell/RenderErrorBoundary'
 
 import { renderShellContributionIcon } from './shellContributionIcons'
 import type {
@@ -76,28 +74,24 @@ export function ShellActionBar({
   )
 }
 
-/** Dock 单元格 —— **应用头部 Dock**（不是会话内的 `SessionStickyDock`）。 */
-export function ShellDockContributionCell({
+/** 贡献回调必须在边界的子组件内执行，不能在创建边界 children 时提前调用。 */
+function ContributionRenderer({
   contribution,
 }: {
-  contribution: ShellDockContribution
-}): ReactElement {
-  return (
-    <ShellContributionBoundary contribution={contribution}>
-      {contribution.render()}
-    </ShellContributionBoundary>
-  )
+  contribution: ShellDockContribution | ShellSidePanelContribution
+}): ReactNode {
+  return contribution.render()
 }
 
-/** 右侧栏面板内容（worker 线程等）。 */
-export function ShellSidePanelContent({
+/** 应用头部 Dock 与右侧栏共享同一贡献渲染边界。 */
+export function ShellContributionContent({
   contribution,
 }: {
-  contribution: ShellSidePanelContribution
+  contribution: ShellDockContribution | ShellSidePanelContribution
 }): ReactElement {
   return (
     <ShellContributionBoundary contribution={contribution}>
-      {contribution.render()}
+      <ContributionRenderer contribution={contribution} />
     </ShellContributionBoundary>
   )
 }

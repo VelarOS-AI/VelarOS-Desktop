@@ -11,7 +11,7 @@ const boundaryModules = {
   '@/i18n/core/I18nContext': `export function useI18n() { return { t: key => key } }`,
   '@/features/shell/contributions/builtinShellContributions': `export function buildChatSpaceDockContributions({items, renderCell}) { return items.map(item => ({ id: item.space, render: () => renderCell(item) })) }`,
   '@/features/shell/contributions/shellContributionRegistry': `export function resolveVisibleShellContributions(items) { return items }`,
-  '@/features/shell/contributions/ShellContributionSurfaces': `export function ShellDockContributionCell({contribution}) { return contribution.render() }`,
+  '@/features/shell/contributions/ShellContributionSurfaces': `export function ShellContributionContent({contribution}) { return contribution.render() }`,
 }
 
 test(
