@@ -43,7 +43,6 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
       </SettingsSection>
 
       <ModelSettingsStatusBlock
-        compatibilityNote={providerCard.compatibilityNote}
         saveState={footer.saveState}
         errorMessage={footer.error && translateAppErrorMessage(locale, footer.error)}
       />

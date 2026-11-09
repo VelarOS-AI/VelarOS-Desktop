@@ -25,7 +25,6 @@ interface UseModelSettingsReturn {
   auxiliaryCard: AuxiliaryModelSettingsCardProps
   providerCard: {
     control: ModelProviderConfigCardControl
-    compatibilityNote?: string
   }
   footer: {
     configStatus: AppConfigDomainStatus

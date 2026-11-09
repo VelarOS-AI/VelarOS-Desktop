@@ -1,11 +1,5 @@
 @reference "@/styles/index.css";
 
-.note {
-  @apply text-muted-foreground;
-  font-size: var(--ui-font-body-sm);
-  line-height: var(--ui-line-default);
-}
-
 .footer {
   @apply flex items-center justify-start gap-4;
 }
