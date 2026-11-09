@@ -18,7 +18,7 @@ import { desktopConversationActionPort } from '@/runtime/conversation/desktopCon
 import { desktopConversationBlockHooks } from '@/runtime/conversation/desktopConversationBlockHooks'
 import { desktopConversationRenderSlots } from '@/runtime/conversation/desktopConversationRenderSlots'
 
-import { type I18nContextValue, setTranslationKeyDebugMode, translateMessage } from './i18n.shared'
+import { type I18nContextValue, translateMessage } from './i18n.shared'
 import { I18nContext } from './I18nContext'
 
 function createUiLocalizationMessages(
@@ -55,11 +55,9 @@ function I18nProvider({ children }: { children: React.ReactNode }): React.ReactE
   const { locale, setLocale, debugFeaturesEnabled, showTranslationKeys } = useRendererPreferences()
   const translationKeyDebugEnabled = debugFeaturesEnabled && showTranslationKeys
 
-  setTranslationKeyDebugMode(translationKeyDebugEnabled)
-
   const t = useCallback<I18nContextValue['t']>(
-    (key, params) => translateMessage(locale, key, params),
-    [locale]
+    (key, params) => (translationKeyDebugEnabled ? key : translateMessage(locale, key, params)),
+    [locale, translationKeyDebugEnabled]
   )
   const value: I18nContextValue = {
     locale,
