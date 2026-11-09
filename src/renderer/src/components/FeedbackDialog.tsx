@@ -1,4 +1,4 @@
-import { type ChangeEvent, type ReactElement, useRef, useState } from 'react'
+import { type ChangeEvent, type ReactElement, useEffect, useRef, useState } from 'react'
 import { FileZipIcon, SpinnerGapIcon, XIcon } from '@phosphor-icons/react'
 
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
@@ -36,15 +36,28 @@ export function FeedbackDialog({
   const { submitFeedback } = useCloudAccount()
   const desktopUpdate = useDesktopUpdateState()
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const selectionTicket = useRef<Nullable<object>>(null)
   const [message, setMessage] = useState('')
   const [evidencePackage, setEvidencePackage] = useState<Nullable<File>>(null)
   const [submitting, setSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [error, setError] = useState<Nullable<string>>(null)
 
+  // 弹窗收起不结束草稿的读取归属；组件卸载时撤销，避免迟到结果回写。
+  useEffect(
+    () => () => {
+      selectionTicket.current = null
+    },
+    []
+  )
+
+  const removePackage = (): void => {
+    selectionTicket.current = null
+    setEvidencePackage(null)
+  }
   const reset = (): void => {
     setMessage('')
-    setEvidencePackage(null)
+    removePackage()
     setSubmitting(false)
     setSubmitted(false)
     setError(null)
@@ -61,18 +74,36 @@ export function FeedbackDialog({
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
-    const prefix = new Uint8Array(await file.slice(0, 4).arrayBuffer())
+    const ticket = {}
+    selectionTicket.current = ticket
+    setEvidencePackage(null)
+    setError(null)
     if (
       !file.name.toLowerCase().endsWith('.zip') ||
       file.size === 0 ||
-      file.size > MaximumPackageBytes ||
-      !hasZipSignature(prefix)
+      file.size > MaximumPackageBytes
     ) {
+      selectionTicket.current = null
+      setError(t('account.feedbackInvalidPackage'))
+      return
+    }
+    let prefix: Uint8Array
+    try {
+      prefix = new Uint8Array(await file.slice(0, 4).arrayBuffer())
+    } catch (reason) {
+      if (selectionTicket.current !== ticket) return
+      selectionTicket.current = null
+      Log.tag('feedback').caught('Failed to read feedback evidence package', reason)
+      setError(t('account.feedbackPackageReadFailed'))
+      return
+    }
+    if (selectionTicket.current !== ticket) return
+    selectionTicket.current = null
+    if (!hasZipSignature(prefix)) {
       setError(t('account.feedbackInvalidPackage'))
       return
     }
     setEvidencePackage(file)
-    setError(null)
   }
   const submit = async (): Promise<void> => {
     const normalizedMessage = message.trim()
@@ -167,7 +198,7 @@ export function FeedbackDialog({
                 type="button"
                 aria-label={t('account.feedbackRemovePackage')}
                 disabled={submitting}
-                onClick={() => setEvidencePackage(null)}
+                onClick={removePackage}
               >
                 <XIcon size={14} />
               </button>
