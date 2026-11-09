@@ -4,6 +4,8 @@
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, extname, resolve } from 'node:path'
 
+import ts from 'typescript'
+
 const targetArg = process.argv[2]
 const distDir = targetArg ? resolve(process.cwd(), targetArg) : resolve(process.cwd(), 'dist')
 
@@ -37,20 +39,34 @@ function walk(directory) {
 
 function fixFile(filePath) {
   const original = readFileSync(filePath, 'utf-8')
-  let updatedImports = 0
-  const patched = original.replace(
-    /(\bfrom\s+['"]|\bimport\(\s*['"]|\bexport\s+(?:\*|\{[^}]*\}|type\s+\*|type\s+\{[^}]*\})\s+from\s+['"])(\.{1,2}\/[^'"]+)(['"])/g,
-    (match, prefix, specifier, suffix) => {
-      const rewritten = rewriteSpecifier(filePath, specifier)
-      if (!rewritten) return match
-      updatedImports += 1
-      return `${prefix}${rewritten}${suffix}`
+  const sourceFile = ts.createSourceFile(filePath, original, ts.ScriptTarget.Latest, true)
+  const edits = []
+  const visit = (node) => {
+    let specifier
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      specifier = node.moduleSpecifier
+    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      specifier = node.arguments[0]
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+      specifier = node.argument.literal
     }
-  )
-  if (updatedImports === 0) return
+    if (specifier && ts.isStringLiteralLike(specifier) && /^\.{1,2}\//u.test(specifier.text)) {
+      const rewritten = rewriteSpecifier(filePath, specifier.text)
+      if (rewritten) {
+        edits.push({ position: specifier.end - 1, suffix: rewritten.slice(specifier.text.length) })
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sourceFile)
+  if (edits.length === 0) return
+  let patched = original
+  for (const { position, suffix } of edits.sort((left, right) => right.position - left.position)) {
+    patched = patched.slice(0, position) + suffix + patched.slice(position)
+  }
   writeFileSync(filePath, patched, 'utf-8')
   touchedFiles += 1
-  touchedImports += updatedImports
+  touchedImports += edits.length
 }
 
 function rewriteSpecifier(fromFile, specifier) {
