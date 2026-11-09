@@ -232,9 +232,6 @@ function useChatContext() {
     workspaceRefreshKey: 0,
     chatRuntime: {
       currentSession: getDisplayedChatSession(),
-      addWorkspaceToFolder: () => {
-        throw new Error('New-member bridge is outside this fixture')
-      },
     },
   }
 }

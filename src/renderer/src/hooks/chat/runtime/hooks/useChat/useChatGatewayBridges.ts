@@ -1,6 +1,6 @@
 /**
  * 外部网关桥接（从 useChat Provider 拆出）：
- *  - hook send_task：velar-hooks 发来的任务事件 → 定位/新建成员会话并发起执行；
+ *  - hook send_task：velar-hooks 发来的任务事件 → 定位已有人员会话并发起执行；
  *  - hook provide_guidance：把引导消息落进目标会话页。
  *
  * 状态读写全部走 chatStore；仅流式生命周期函数由 Provider 注入（与流式编排共生）。
@@ -14,26 +14,11 @@ import type {
 } from '@velaros/ipc/protocol'
 import { useMemoizedFn } from 'ahooks'
 
-import {
-  AppError,
-  isBlank,
-  isPresent,
-  isTrue,
-  Log,
-  optionalWhen,
-  toOptional,
-} from '@velaros-ai/velaros/core'
+import { AppError, isBlank, isPresent, isTrue, Log, toOptional } from '@velaros-ai/velaros/core'
+import { Result } from '@velaros-ai/velaros/core/result'
 
-import { inferWorkspaceSpaceFromBindings } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { createCommunicationMessage } from '@shared/conversation/ConversationCommunication'
-import {
-  getWorkspaceSpaceBinding,
-  resolveWorkspaceSpaceKind,
-} from '@/components/business/workspace/workspaceSpaceDescriptors'
-import {
-  inheritChatComposerConfiguration,
-  preloadChatComposerReasoning,
-} from '@/hooks/chat/composer/useChatComposerDraftState'
+import { preloadChatComposerReasoning } from '@/hooks/chat/composer/useChatComposerDraftState'
 import {
   bumpChatConversationVersion,
   getChatState,
@@ -41,7 +26,7 @@ import {
   updateChatSession,
   useChatStore,
 } from '@/hooks/chat/runtime/models/chatStore'
-import type { ChatFolder, ChatMessage, ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
+import type { ChatMessage, ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
 import {
   prepareWorkspaceForOutboundMessage,
   syncSelectedWorkspaceContextForSpace,
@@ -53,17 +38,9 @@ import {
   applyExecutionFailureToSession,
   applyOptimisticUserMessageToSession,
 } from '../../../state/session/chatExecutionActions'
-import { selectFolderMemberSession, sortSessions } from '../../../state/session/chatFolderState'
-import {
-  saveFolderRegistryToDisk,
-  saveSessionToDisk,
-} from '../../../state/session/chatSessionDiskIO'
-import {
-  createFolder,
-  createSession,
-  genRunId,
-  makeTextBlock,
-} from '../../../state/session/chatSessionFactories'
+import { selectFolderMemberSession } from '../../../state/session/chatFolderState'
+import { saveSessionToDisk } from '../../../state/session/chatSessionDiskIO'
+import { genRunId, makeTextBlock } from '../../../state/session/chatSessionFactories'
 import {
   resolveLatestMessageRunScope,
   serializeUserMessage,
@@ -71,7 +48,6 @@ import {
 import { isCurrentPreparedSubmission } from '../../../state/session/chatSubmissionLifecycle.pure'
 import { isChatSessionBusy } from '../../models/chatRuntimeLifecycle'
 
-import { activateHookTargetFolder, resolveHookCreationFolder } from './hookChatTargeting.pure'
 import { resolveHookExecutionModes } from './hookExecutionModeAxis.pure'
 
 const log = Log.tag('use-chat-gateway-bridges')
@@ -108,111 +84,13 @@ export function createHookSendTask(
   return async (event: ChatHookSendTaskEvent): Promise<void> => {
     const messageText = event.message.trim()
     if (isBlank(messageText)) throw new AppError('VALIDATION', 'Hook task message is empty.')
-    const activate = event.activate ?? true
-    let targetSession = getChatState().sessions.find((session) => session.id === event.sessionId)
-    let inheritedReasoning: NonNullable<ChatHookSendTaskEvent['config']>['reasoningLevel']
-    if (!targetSession) {
-      // hook 发往不存在的目标：把调用方给的 id 作为成员(工作区/chat 单元)会话 id。执行层按成员 id
-      // keyed，因此 send/follow/runtime 都能用同一个 id 寻址。工作区按参数决定：
-      // - 显式 space（+ 对应绑定参数）→ 该空间的成员；
-      // - 没给 space → 按绑定参数反推（规则与优先级见 inferWorkspaceSpaceFromBindings）。
-      const hookProjectRoot = event.workspaceRoot?.trim()
-      const hookBrowserSite = event.browserSiteUrl?.trim()
-      // 反推规则（"有根即项目 / 有站点即浏览器 / 都没有即系统"）走注册表单源：主进程的空间门
-      // 与 send 回执按同一个函数判**同一条消息**落在哪个空间，两边各写一份就会出现"界面建的是
-      // project、回执报的是 system"这种自相矛盾的结论。
-      const selectedSpace =
-        resolveWorkspaceSpaceKind(event.space) ??
-        inferWorkspaceSpaceFromBindings({
-          workspaceRoot: hookProjectRoot,
-          browserSiteUrl: hookBrowserSite,
-        })
-      const selectedBinding = getWorkspaceSpaceBinding(selectedSpace)
-      const sourceSession = event.peerOrigin
-        ? getChatState().sessions.find((session) => session.id === event.peerOrigin?.sessionId)
-        : undefined
-      if (sourceSession)
-        inheritedReasoning = inheritChatComposerConfiguration(sourceSession.id, event.sessionId)
-      const memberSpaceOptions = {
-        selectedProvider: sourceSession?.selectedProvider,
-        selectedModel: sourceSession?.selectedModel,
-        goalMode: sourceSession?.goalMode,
-        planMode: sourceSession?.planMode,
-        space: selectedSpace,
-        projectRef: optionalWhen(selectedBinding === 'root' && hookProjectRoot, hookProjectRoot),
-        browserSiteUrl: optionalWhen(
-          selectedBinding === 'site' && hookBrowserSite,
-          hookBrowserSite
-        ),
-      }
-      // 给了 folderId 且该 folder 存在 → 作为**新成员**追加进该 folder（一 folder 多工作区成员）；
-      // 否则新建独立 folder + 单成员（现状）。
-      const existingFolder = resolveHookCreationFolder(getChatState(), {
-        folderId: event.folderId,
-      })
-
-      if (existingFolder) {
-        const session = createSession({
-          id: event.sessionId,
-          folderId: existingFolder.id,
-          ...memberSpaceOptions,
-        })
-        // 别的会话交来的活在后台做：新成员加进对话，界面不切过去
-        setChatState((prev) => {
-          const next = {
-            ...prev,
-            folders: prev.folders.map((folder) =>
-              folder.id === existingFolder.id
-                ? {
-                    ...folder,
-                    memberSessionIds: [...folder.memberSessionIds, session.id],
-                    activeMemberSessionId: activate ? session.id : folder.activeMemberSessionId,
-                    updatedAt: Date.now(),
-                  }
-                : folder
-            ),
-            sessions: sortSessions([session, ...prev.sessions]),
-          }
-          return activate ? activateHookTargetFolder(next, existingFolder) : next
-        })
-        // hook 寻址读磁盘：新成员与注册表指针立即落盘，避免紧随其后的
-        // follow/send --project-root 解析到陈旧成员。
-        saveSessionToDisk(session)
-        await saveFolderRegistryToDisk(getChatState())
-        targetSession = session
-      } else {
-        const folder = createFolder({ id: event.folderId?.trim() || undefined })
-        const session = createSession({
-          id: event.sessionId,
-          folderId: folder.id,
-          ...memberSpaceOptions,
-        })
-        const seededFolder: ChatFolder = {
-          ...folder,
-          memberSessionIds: [session.id],
-          activeMemberSessionId: session.id,
-          updatedAt: Date.now(),
-        }
-        setChatState((prev) => {
-          const next = {
-            ...prev,
-            folders: [seededFolder, ...prev.folders],
-            sessions: sortSessions([session, ...prev.sessions]),
-          }
-          return activate ? activateHookTargetFolder(next, seededFolder) : next
-        })
-        saveSessionToDisk(session)
-        await saveFolderRegistryToDisk(getChatState())
-        targetSession = session
-      }
-    }
-    // 新建落盘可能让出执行权：重新读取目标，防删除或另一轮准备期间使用旧快照。
+    const targetSession = getChatState().sessions.find((session) => session.id === event.sessionId)
+    if (!targetSession) throw new AppError('NOT_FOUND', 'Hook task target session does not exist.')
+    if (!targetSession.personId?.trim())
+      throw new AppError('VALIDATION', 'Hook task target must belong to a Person.')
     const targetId = targetSession.id
-    const latestTarget = getChatState().sessions.find((session) => session.id === targetId)
-    if (!latestTarget)
-      throw new AppError('EXECUTION_ABORTED', 'Hook task target was deleted during preparation.')
     if (event.queued && event.peerOrigin) {
-      if (latestTarget.messages.some((message) => message.id === event.messageId)) return
+      if (targetSession.messages.some((message) => message.id === event.messageId)) return
       const queuedMessage: ChatMessage = {
         id: event.messageId,
         role: 'user',
@@ -230,29 +108,12 @@ export function createHookSendTask(
       saveSessionToDisk(getChatState().sessions.find((session) => session.id === targetId)!)
       return
     }
-    if (isChatSessionBusy(latestTarget))
+    if (isChatSessionBusy(targetSession))
       throw new AppError(
         'VALIDATION',
         'Hook task target is busy; use guidance or wait for the current run.'
       )
-    targetSession = latestTarget
-    // 浏览器工作区的站点上下文随 hook 本轮显式目标前进。成员会话本身保持不变，避免每次
-    // 本地夹具换端口都新建一个“Workspace”；后续用户从 UI 继续发送时也沿用最近站点。
-    const nextBrowserSiteUrl = event.browserSiteUrl?.trim()
-    if (
-      nextBrowserSiteUrl &&
-      getWorkspaceSpaceBinding(targetSession.space) === 'site' &&
-      targetSession.browserSiteUrl !== nextBrowserSiteUrl
-    ) {
-      const reboundSession: ChatSession = {
-        ...targetSession,
-        browserSiteUrl: nextBrowserSiteUrl,
-        updatedAt: Date.now(),
-      }
-      updateChatSession(targetSession.id, () => reboundSession)
-      saveSessionToDisk(reboundSession)
-      targetSession = reboundSession
-    }
+    const requestedBrowserSiteUrl = event.browserSiteUrl?.trim()
     // 新模型：一个成员会话即一个 chat 单元，sessionId === workspaceContextId === 成员 id。
     const memberId = targetSession.id
     const runId = genRunId()
@@ -293,7 +154,7 @@ export function createHookSendTask(
     }
 
     // 外部 hook 可像 UI composer 一样覆盖本次发送的运行参数；省略字段回落上下文默认。
-    const config = { reasoningLevel: inheritedReasoning, ...event.config }
+    const config = { ...event.config }
     const isSystemSpace = targetSession.space === 'system'
     const sessionForSend = targetSession
     // 执行模式轴单独回落：显式声明覆盖会话粘性，省略则沿用会话当前值。
@@ -333,12 +194,29 @@ export function createHookSendTask(
         throw new AppError('EXECUTION_ABORTED', 'Hook task preparation was stopped or superseded.')
     }
     try {
+      let browserSiteUrl = sessionForSend.browserSiteUrl
+      if (requestedBrowserSiteUrl) {
+        const overview = Result.unwrap(
+          await rendererIpc.browser.enterBrowserSite(memberId, requestedBrowserSiteUrl)
+        )
+        assertPreparing()
+        const actualUrl = overview.browserSiteContext?.url
+        if (!actualUrl) throw new AppError('NOT_FOUND', 'Hook browser resource is unavailable.')
+        browserSiteUrl = actualUrl
+        updateChatSession(memberId, (session) => ({
+          ...session,
+          browserSiteUrl: actualUrl,
+          resourceView: 'browser',
+          updatedAt: Date.now(),
+        }))
+        saveSessionToDisk(getChatState().sessions.find((session) => session.id === memberId)!)
+      }
       // 与 UI 发送路径一致：先把工作区上下文同步到 main（project root 注册 /
       // browser 站点绑定 / system 同步）。hook 会话缺这一步时 main 侧无工作区——
       // 浏览器常驻工具集、browser mode、fs watcher 的 root 门控全部失效。
       await ports.prepareWorkspace(memberId, {
         activeWorkspaceContextRootPath: event.workspaceRoot?.trim() || sessionForSend.rootPath,
-        activeWorkspaceContextBrowserSiteUrl: sessionForSend.browserSiteUrl,
+        activeWorkspaceContextBrowserSiteUrl: browserSiteUrl,
         activeWorkspaceContextSpace: sessionForSend.space,
         spaceSelectionApi: rendererIpc,
       })
@@ -346,6 +224,7 @@ export function createHookSendTask(
       await ports.sendChat({
         hookSubmission: event.hookSubmission,
         sessionId: memberId,
+        personId: sessionForSend.personId,
         workspaceRoot: event.workspaceRoot?.trim() || sessionForSend.rootPath || undefined,
         message: serializeUserMessage(userMessage),
         locale,
@@ -399,8 +278,8 @@ export function useChatGatewayBridges({
       window.location.hash = '#/chat'
     }
     const target = getChatState().sessions.find((session) => session.id === event.sessionId)
-    // 目标不存在:send 新建路径会自己激活;纯 focus 的 sessionFound 已在命令层回给调用方。
-    if (!target) return
+    // 未登记目标不参与自动化寻址。
+    if (!target?.personId?.trim()) return
     const state = getChatState()
     const folder = state.folders.find((entry) => entry.id === target.folderId)
     if (!folder || isPresent(folder.archivedAt)) return
@@ -429,8 +308,10 @@ export function useChatGatewayBridges({
     const messageText = event.message.trim()
     if (isBlank(messageText)) return
     const targetSession = getChatState().sessions.find((session) => session.id === event.sessionId)
-    if (!targetSession) {
-      log.warn('hook guidance dropped: target session not found', { sessionId: event.sessionId })
+    if (!targetSession?.personId?.trim()) {
+      log.warn('hook guidance dropped: target Person session not found', {
+        sessionId: event.sessionId,
+      })
       return
     }
     if (targetSession.messages.some((message) => message.id === event.messageId)) return

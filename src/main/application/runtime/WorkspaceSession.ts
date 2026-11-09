@@ -1,26 +1,71 @@
 import { homedir } from 'node:os'
 import { parse, resolve } from 'node:path'
 
-import type { VelarosRuntime, VelarosRuntimeOptions, VelarosSession } from '@velaros-ai/velaros'
-import {
-  createCapabilityModule,
-  createNodeExecutionEnvironment,
-  createRuntime,
-} from '@velaros-ai/velaros'
+import type { FeatureSelection } from '@velaros/ipc'
+
 import {
   type BrowserOperationContext,
   browserOperations,
   cdpOperations,
   createBrowserLoginGate,
   devtoolsOperations,
-} from '@velaros-ai/velaros/browser'
+} from '@velaros-ai/capabilities/browser'
 import {
   VelarBrowserModule,
   VelarCdpModule,
   VelarDevtoolsModule,
-} from '@velaros-ai/velaros/browser/contracts'
-import { computerOperations, type ComputerSpacePort } from '@velaros-ai/velaros/computer'
-import { VelarComputerModule } from '@velaros-ai/velaros/computer/contracts'
+} from '@velaros-ai/capabilities/browser/contracts'
+import { computerOperations, type ComputerSpacePort } from '@velaros-ai/capabilities/computer'
+import { VelarComputerModule } from '@velaros-ai/capabilities/computer/contracts'
+import {
+  type FeaturesOperationContext,
+  featuresOperations,
+  VelarFeaturesModule,
+} from '@velaros-ai/capabilities/features'
+import { imageOperations } from '@velaros-ai/capabilities/images'
+import { VelarImagesModule } from '@velaros-ai/capabilities/images/contracts'
+import { createLocalImagePort } from '@velaros-ai/capabilities/images/local'
+import type { MarkItDownLaunchSpec } from '@velaros-ai/capabilities/office'
+import { officeOperations, type OfficeSpacePort } from '@velaros-ai/capabilities/office'
+import {
+  VelarMarkitdownModule,
+  VelarOfficeDocumentsModule,
+} from '@velaros-ai/capabilities/office/contracts'
+import {
+  createProjectCapabilityModule,
+  createProjectCodeModule,
+  createProjectCodeQuery,
+  createProjectContextSource,
+  createProjectImagesModule,
+  createProjectKernel,
+  createProjectObservationProvider,
+  createSkillProjectCodeQuery,
+  type ProjectCodeIndexApi,
+  type ProjectSpacePort,
+} from '@velaros-ai/capabilities/project'
+import { VelarCodeModule, VelarProjectModule } from '@velaros-ai/capabilities/project/contracts'
+import { sessionsOperations } from '@velaros-ai/capabilities/sessions'
+import { VelarSessionsModule } from '@velaros-ai/capabilities/sessions/contracts'
+import {
+  createSkillSession,
+  skillCapabilityModules,
+  skillComposition,
+  type SkillSessionApi,
+} from '@velaros-ai/capabilities/skills'
+import { webOperations } from '@velaros-ai/capabilities/web'
+import { VelarWebModule } from '@velaros-ai/capabilities/web/contracts'
+import type {
+  RuntimeNodeOptions,
+  SessionControlLease,
+  SnapshotObservationProvider,
+  VelarosRuntime,
+  VelarosRuntimeOptions,
+  VelarosSession,
+} from '@velaros-ai/velaros'
+import { createCapabilityModule, createRuntime, openSessionControl } from '@velaros-ai/velaros'
+import { createEnvironmentRegistry } from '@velaros-ai/velaros/act/system'
+import type { ContextSourcePort, ContextStorage } from '@velaros-ai/velaros/context'
+import { localContextStorage } from '@velaros-ai/velaros/context/node'
 import {
   isBoolean,
   isEmpty,
@@ -32,36 +77,13 @@ import {
 } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { currentPlatform } from '@velaros-ai/velaros/core/platform'
-import {
-  type FeaturesOperationContext,
-  featuresOperations,
-  VelarFeaturesModule,
-} from '@velaros-ai/velaros/features'
-import { imageOperations } from '@velaros-ai/velaros/images'
-import { VelarImagesModule } from '@velaros-ai/velaros/images/contracts'
-import { createLocalImagePort } from '@velaros-ai/velaros/images/local'
 import type {
   ApprovalDecision,
   OperationContext,
   OperationModuleDefinition,
   ToolConfirmationDecisionOptions,
 } from '@velaros-ai/velaros/kernel'
-import type { MarkItDownLaunchSpec } from '@velaros-ai/velaros/office'
-import { officeOperations, type OfficeSpacePort } from '@velaros-ai/velaros/office'
-import {
-  VelarMarkitdownModule,
-  VelarOfficeDocumentsModule,
-} from '@velaros-ai/velaros/office/contracts'
-import { VelarCodeModule, VelarProjectModule } from '@velaros-ai/velaros/project/contracts'
-import { sessionsOperations } from '@velaros-ai/velaros/sessions'
-import { VelarSessionsModule } from '@velaros-ai/velaros/sessions/contracts'
-import {
-  createSkillSession,
-  skillComposition,
-  type SkillSessionApi,
-} from '@velaros-ai/velaros/skills'
-import { webOperations } from '@velaros-ai/velaros/web'
-import { VelarWebModule } from '@velaros-ai/velaros/web/contracts'
+import { createNodeExecutionEnvironment } from '@velaros-ai/velaros/node'
 
 import {
   inferWorkspaceSpaceFromBindings,
@@ -70,14 +92,17 @@ import {
 import { userFacingError } from '../../../shared/UserFacingError'
 import { AgentFeedbackCapability } from '../../domain/rules/AgentFeedbackCapability'
 import type {
+  ConversationControlHandle,
   ConversationControlOptions,
   ConversationWorkspaceHandle,
   ConversationWorkspaceOptions,
 } from '../../domain/types/ConversationTypes'
 import { createWorkspaceProjectResolver } from '../../infrastructure/storage/WorkspaceProjectResolver'
+import { rejectedReasons } from '../../utils/async'
+import { sha256Hex } from '../../utils/storage'
 import { createAgentConsoleModule } from '../services/AgentConsoleService'
 import type { FeatureService } from '../services/FeatureService'
-import { confirmSessionCreation } from '../services/SessionPeersService'
+import { createPersonMemoryModule } from '../services/PersonMemoryModule'
 import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 
 import { LoginConfirmation } from './ConversationInteractions'
@@ -101,6 +126,14 @@ export interface WorkspaceSessionOptions {
 const WorkerRunTimeoutMs = 4 * 60 * 60 * 1000
 const AgentConcurrency = 4
 
+/** 当前未装配代码图谱后端；语言查询只通过已授权的真实语言 Skill 提供。 */
+const UnavailableCodeGraph: ProjectCodeIndexApi = {
+  isAvailable: () => false,
+  query: async () => {
+    throw new AppError('UNAVAILABLE', 'Desktop has no code graph backend configured.')
+  },
+}
+
 /** 工作区装配和空闲控制的资源所有权。 */
 export class WorkspaceSession {
   public constructor(private readonly dependencies: WorkspaceSessionOptions) {}
@@ -113,6 +146,7 @@ export class WorkspaceSession {
    * 别的会话操作外部浏览器里它自己的标签页。
    */
   public async open(options: ConversationWorkspaceOptions): Promise<ConversationWorkspaceHandle> {
+    options.assertCurrent()
     options.signal.throwIfAborted()
     const root = options.workspace
     const browser = options.browser
@@ -122,10 +156,24 @@ export class WorkspaceSession {
         workspaceRoot: root,
         browserSiteUrl: browser?.mode === 'embedded' ? 'bound-page' : undefined,
       })
-    const shellRoot = root ?? options.shellRoot
+    const shellRoot = options.shellRoot
+    if (!shellRoot)
+      throw userFacingError(
+        'UNAVAILABLE',
+        'An execution session requires an authorized working directory.',
+        {
+          key: 'errors.conversation.executionRootRequired',
+        }
+      )
     const memory = options.memory
+    const person = options.person
+    if (!person)
+      throw userFacingError('VALIDATION', 'An execution session requires a verified person.', {
+        key: 'errors.people.sessionPersonRequired',
+      })
     let session: VelarosSession | undefined
     let runtime: VelarosRuntime | undefined
+    let storage: ContextStorage | undefined
     let skills: Nullable<SkillSessionApi> = null
     let skillOwner: Nullable<SkillEnvironmentOwner> = null
     // 审批选项（危险命令的操作身份与风险）或登录墙的标记随请求交给交互卡；回答是卡上给的 { approved, reason }
@@ -158,27 +206,50 @@ export class WorkspaceSession {
     try {
       const descriptor = spaceRegistry.get(space)
       const defaults = descriptor.defaultSkills
-      const selected = options.features ?? []
       const features = this.dependencies.features
-      if (!features && (!isEmpty(selected) || !isEmpty(defaults)))
+      const selected: FeatureSelection[] = []
+      const references = person.configuration.capabilities
+      if (features && references.length) {
+        const catalog = await features.catalog()
+        options.assertCurrent()
+        options.signal.throwIfAborted()
+        for (const id of references) {
+          const feature = catalog.find(
+            (entry) => entry.id === id && entry.installed && entry.enabled
+          )
+          if (!feature?.generation)
+            throw userFacingError('UNAVAILABLE', 'A default person capability is unavailable.', {
+              key: 'errors.conversation.featuresUnavailable',
+            })
+          selected.push({ id, generation: feature.generation, grants: feature.grants })
+        }
+      }
+      if (!features && (!isEmpty(references) || !isEmpty(defaults)))
         throw userFacingError('UNAVAILABLE', 'Feature service is required by this workspace.', {
           key: 'errors.conversation.featuresUnavailable',
         })
-      const projectEnabled = descriptor.environment.modules.includes(VelarProjectModule.specifier)
+      const configuredModules = new Set([
+        ...descriptor.environment.modules,
+        ...person.configuration.tools,
+      ])
+      const projectEnabled = Boolean(root) && configuredModules.has(VelarProjectModule.specifier)
       const registry = features?.runtime(selected)
       const featureInstructions = features ? await features.instructions(selected) : ''
+      options.assertCurrent()
+      options.signal.throwIfAborted()
+      const availableSkills = registry ? await registry.list() : []
+      options.assertCurrent()
+      options.signal.throwIfAborted()
       skills = registry
         ? await createSkillSession({
             registry,
             selection: skillComposition.select(
-              await registry.list(),
+              availableSkills,
               selected.map(({ id, ...selection }) => ({ name: id, ...selection })),
               defaults
             ),
           })
         : null
-      const grants = skills?.catalog.flatMap((skill) => skill.grants) ?? []
-      const hostModules: Record<string, OperationModuleDefinition> = {}
       if (skills && registry)
         skillOwner = new SkillEnvironmentOwner(
           skills,
@@ -186,105 +257,111 @@ export class WorkspaceSession {
           this.dependencies.shells,
           options.sessionId
         )
-      let node: VelarosRuntimeOptions['node']
-      const modules: Array<NonNullable<VelarosRuntimeOptions['modules']>[number]> = []
-      if (shellRoot) {
+      options.assertCurrent()
+      options.signal.throwIfAborted()
+      const grants = [
+        ...person.configuration.tools,
+        ...(skills?.catalog.flatMap((skill) => skill.grants) ?? []),
+      ]
+      const hostModules: Record<string, OperationModuleDefinition> = {}
+      const personMemoryModule = createPersonMemoryModule(person.id, options.sessionId, memory)
+      const modules: Array<NonNullable<VelarosRuntimeOptions['modules']>[number]> = [
+        personMemoryModule,
+      ]
+      modules.push(createAgentConsoleModule(this.dependencies.shells, options.sessionId, shellRoot))
+      const shell = this.dependencies.shells.host(shellRoot)
+
+      const execution = createNodeExecutionEnvironment({
+        cwd: shellRoot,
+        directory: resolve(options.dataDir, 'node'),
+        host: shell,
+        executable: this.dependencies.nodeExecutable,
+        packageDirectory: this.dependencies.nodePackagesDirectory,
+        runtime: skills?.environment,
+        authorize: async () => {
+          options.assertCurrent()
+          options.signal.throwIfAborted()
+        },
+        output: (output) => options.showCommandOutput(output),
+      })
+      const node: RuntimeNodeOptions = {
+        ...execution,
+        // 工厂返回类实例，展开不包含原型方法；调用时保留执行器自己的接收者。
+        execute: (request, output, signal) => execution.execute(request, output, signal),
+        acquireRuntime: skills ? (signal) => skills!.acquireRuntime(signal) : undefined,
+      }
+
+      if (skills && features)
         modules.push(
-          createAgentConsoleModule(this.dependencies.shells, options.sessionId, shellRoot)
+          createCapabilityModule({
+            surface: VelarFeaturesModule,
+            implementation: featuresOperations,
+            instanceId: options.sessionId,
+            context: (call): FeaturesOperationContext => ({
+              features: features.host(shellRoot, skills!, selected),
+              abortSignal: call.signal,
+              recordEffect: call.recordEffect,
+              authorize: (operation, input, signal) =>
+                confirm(`Feature ${operation}\n${stringifyPretty(input)}`, signal),
+            }),
+          })
         )
-        const shell = this.dependencies.shells.host(shellRoot)
-
-        const execution = createNodeExecutionEnvironment({
-          cwd: shellRoot,
-          directory: resolve(options.dataDir, 'node'),
-          host: shell,
-          executable: this.dependencies.nodeExecutable,
-          packageDirectory: this.dependencies.nodePackagesDirectory,
-          runtime: skills?.environment,
-          authorize: async () => {
-            options.signal.throwIfAborted()
-          },
-          output: (output) => options.showCommandOutput(output),
-        })
-        node = {
-          ...execution,
-          // 工厂返回类实例，展开不包含原型方法；调用时保留执行器自己的接收者。
-          execute: (request, output, signal) => execution.execute(request, output, signal),
-          acquireRuntime: skills ? (signal) => skills!.acquireRuntime(signal) : undefined,
-        }
-
-        if (skills && features)
-          modules.push(
-            createCapabilityModule({
-              surface: VelarFeaturesModule,
-              implementation: featuresOperations,
-              instanceId: options.sessionId,
-              context: (call): FeaturesOperationContext => ({
-                features: features.host(shellRoot, skills!, selected),
-                abortSignal: call.signal,
-                recordEffect: call.recordEffect,
-                authorize: (operation, input, signal) =>
-                  confirm(`Feature ${operation}\n${stringifyPretty(input)}`, signal),
-              }),
-            })
-          )
-        // 本机路径里的 `~` 展开到家目录，相对路径相对当前会话工作目录。
-        const resolveSystemPath = (path: string) =>
-          resolve(shellRoot, currentPlatform.normalizeUserPathInput(path, homedir()))
-        // 办公文档按 Skill 注入有限能力，外部转换资源由插件注册处定位。
-        // 项目里路径相对项目根、出不了项目；系统会话里按上面的换算，整台机器都是它的根。
-        const office: OfficeSpacePort = {
-          getRootPath: () => root ?? parse(shellRoot).root,
-          locateMarkItDown: () => toNullable(this.dependencies.locateMarkItDown?.()),
-          inspectEnvironment: async (commands) => ({
-            commands: (await shell.inspectEnvironment(commands)).commands,
+      // 本机路径里的 `~` 展开到家目录，相对路径相对当前会话工作目录。
+      const resolveSystemPath = (path: string) =>
+        resolve(shellRoot, currentPlatform.normalizeUserPathInput(path, homedir()))
+      // 办公文档按 Skill 注入有限能力，外部转换资源由插件注册处定位。
+      // 项目里路径相对项目根、出不了项目；系统会话里按上面的换算，整台机器都是它的根。
+      const office: OfficeSpacePort = {
+        getRootPath: () => root ?? parse(shellRoot).root,
+        locateMarkItDown: () => toNullable(this.dependencies.locateMarkItDown?.()),
+        inspectEnvironment: async (commands) => ({
+          commands: (await shell.inspectEnvironment(commands)).commands,
+        }),
+        runCommand: (command, commandOptions, signal) =>
+          shell.runCommand(
+            [command.file, ...command.args].join(' '),
+            {
+              cwd: commandOptions.cwd,
+              timeoutMs: commandOptions.timeoutMs,
+              maxOutputChars: commandOptions.maxOutputChars,
+              nativeCommand: command,
+              // Office 收到结果就会回收临时文件，必须等本次进程真实退出并排空输出。
+              waitForClose: true,
+            },
+            undefined,
+            signal
+          ),
+      }
+      if (!root) office.resolvePath = resolveSystemPath
+      for (const surface of [VelarOfficeDocumentsModule, VelarMarkitdownModule]) {
+        if (!grants.includes(surface.specifier)) continue
+        hostModules[surface.specifier] = createCapabilityModule({
+          surface,
+          implementation: officeOperations,
+          instanceId: shellRoot,
+          context: (call) => ({
+            abortSignal: call.signal,
+            office,
+            recordEffect: call.recordEffect,
           }),
-          runCommand: (command, commandOptions, signal) =>
-            shell.runCommand(
-              [command.file, ...command.args].join(' '),
-              {
-                cwd: commandOptions.cwd,
-                timeoutMs: commandOptions.timeoutMs,
-                maxOutputChars: commandOptions.maxOutputChars,
-                nativeCommand: command,
-                // Office 收到结果就会回收临时文件，必须等本次进程真实退出并排空输出。
-                waitForClose: true,
-              },
-              undefined,
-              signal
-            ),
-        }
-        if (!root) office.resolvePath = resolveSystemPath
-        for (const surface of [VelarOfficeDocumentsModule, VelarMarkitdownModule]) {
-          if (!grants.includes(surface.specifier)) continue
-          hostModules[surface.specifier] = createCapabilityModule({
-            surface,
-            implementation: officeOperations,
+        })
+      }
+      // 看图通过按需能力交付真实图像；普通文件操作在 Node 环境执行。
+      // 普通文件操作走 Node；项目事务按需用 velaros:project，看图共用项目内核。
+      if (!projectEnabled) {
+        const images = createLocalImagePort({ resolvePath: resolveSystemPath })
+        modules.push(
+          createCapabilityModule({
+            surface: VelarImagesModule,
+            implementation: imageOperations,
             instanceId: shellRoot,
             context: (call) => ({
               abortSignal: call.signal,
-              office,
-              recordEffect: call.recordEffect,
+              images,
+              attachImage: (image) => call.attach({ type: 'image-data', ...image }),
             }),
           })
-        }
-        // 看图通过按需能力交付真实图像；普通文件操作在 Node 环境执行。
-        // 普通文件操作走 Node；项目事务按需用 velaros:project，看图共用项目内核。
-        if (!projectEnabled) {
-          const images = createLocalImagePort({ resolvePath: resolveSystemPath })
-          modules.push(
-            createCapabilityModule({
-              surface: VelarImagesModule,
-              implementation: imageOperations,
-              instanceId: shellRoot,
-              context: (call) => ({
-                abortSignal: call.signal,
-                images,
-                attachImage: (image) => call.attach({ type: 'image-data', ...image }),
-              }),
-            })
-          )
-        }
+        )
       }
       // 网上查资料：搜索、把网页读成文字，跑在不显示的页面里；每个会话都挂，要用时 import。
       const web = options.web
@@ -307,12 +384,7 @@ export class WorkspaceSession {
             instanceId: 'sessions',
             context: (call) => ({
               abortSignal: call.signal,
-              sessions: confirmSessionCreation(sessions, (input, signal) =>
-                confirm(
-                  `创建同组会话并授予工作区访问权限\n${stringifyPretty({ workspace: input.workspace, root: input.root, site: input.site, task: input.task })}`,
-                  signal
-                )
-              ),
+              sessions,
             }),
           })
         )
@@ -372,7 +444,11 @@ export class WorkspaceSession {
       const hostEnvironment = options.environment
       const environment = (): Readonly<Record<string, string>> => {
         const entries: Record<string, string> = { ...hostEnvironment?.() }
-        if (browser && skills?.skills.some((skill) => skill.grants.includes('velaros:browser')))
+        if (
+          browser &&
+          (person.configuration.tools.includes(VelarBrowserModule.specifier) ||
+            skills?.skills.some((skill) => skill.grants.includes(VelarBrowserModule.specifier)))
+        )
           Object.assign(entries, browser.environment())
         const cwd = root ?? shellRoot
         if (cwd) {
@@ -383,23 +459,98 @@ export class WorkspaceSession {
         return entries
       }
       const resolveProject = await createWorkspaceProjectResolver(toNullable(root), options)
+      options.assertCurrent()
+      options.signal.throwIfAborted()
+      const projectSources: ContextSourcePort[] = []
+      const projectSnapshots: SnapshotObservationProvider[] = []
+      if (projectEnabled && root) {
+        const kernel = await createProjectKernel({
+          root,
+          transactionStatePath: resolve(
+            options.dataDir,
+            'projects',
+            sha256Hex(root),
+            'transactions.json'
+          ),
+        })
+        options.assertCurrent()
+        options.signal.throwIfAborted()
+        const queryCode =
+          skills && registry
+            ? createSkillProjectCodeQuery(UnavailableCodeGraph, {
+                registry,
+                lease: skills,
+                session: skills,
+              })
+            : createProjectCodeQuery(UnavailableCodeGraph, [])
+        const project: ProjectSpacePort = {
+          getRootPath: () => root,
+          kernel: async () => kernel,
+          queryCode,
+        }
+        const projectOptions = { instanceId: root, project, resolveProject }
+        modules.push(createProjectCapabilityModule(projectOptions))
+        if (configuredModules.has(VelarCodeModule.specifier))
+          modules.push(createProjectCodeModule(projectOptions))
+        if (configuredModules.has(VelarImagesModule.specifier))
+          modules.push(
+            createProjectImagesModule({
+              ...projectOptions,
+              resizeImage: createLocalImagePort({ resolvePath: (path) => path }).resizeImage,
+            })
+          )
+        projectSources.push(createProjectContextSource({ id: 'project', kernel }))
+        projectSnapshots.push(createProjectObservationProvider())
+      }
+      const skillModules =
+        skills && registry
+          ? await skillCapabilityModules.create({
+              registry,
+              lease: skills,
+              session: skills,
+              node,
+              hostModules,
+            })
+          : []
+      options.assertCurrent()
+      options.signal.throwIfAborted()
+      const personModules = Object.values(hostModules).filter((module) =>
+        person.configuration.tools.includes(module.binding.moduleId)
+      )
+      // 人员直接授权与 Skill 授权共用模块身份；直接授权不因另一份 Skill 的撤权而失效。
+      const mountedModules = [
+        ...new Map(
+          [...skillModules, ...modules, ...personModules].map((module) => [
+            module.binding.moduleId,
+            module,
+          ])
+        ).values(),
+      ]
+      // SDK 绑定保持同一人员的固定模块身份；每次执行的开关只限制发现与派发。
+      const moduleAccess = (_sessionId: string, moduleId: string): boolean =>
+        moduleId !== personMemoryModule.binding.moduleId || Boolean(memory)
+      const ownedSkills = skillOwner
+      storage = localContextStorage({ path: resolve(options.dataDir, 'context.sqlite') })
+      const packageEnvironment = node.npm
+        ? createEnvironmentRegistry({
+            directory: resolve(options.dataDir, 'environments', 'default'),
+            npm: node.npm,
+            reservedPackages: node.runtime?.packages.map((entry) => entry.name),
+          })
+        : undefined
       const modelLimits = options.model.limits
       runtime = await createRuntime({
+        binding: options.binding,
+        storage,
+        resources: ownedSkills ? [{ close: () => ownedSkills.release() }] : [],
         node,
-        workspace: root,
-        // 宿主按项目根直接绑定事务、代码查询与看图；语言扩展由所选 Skill 提供。
-        project: projectEnabled
-          ? {
-              code: descriptor.environment.modules.includes(VelarCodeModule.specifier),
-              images: descriptor.environment.modules.includes(VelarImagesModule.specifier),
-              resolveProject,
-            }
-          : false,
-        skills:
-          skills && registry
-            ? { registry, lease: skills, session: skills, hostModules }
-            : undefined,
+        packageEnvironment,
         instructions: [
+          `人员显示名称：${JSON.stringify(person.name)}。该值只用于称呼。`,
+          person.configuration.instructions,
+          person.configuration.preferences.responseStyle === 'concise'
+            ? '表达简洁明确，给出完成工作所需的事实与结果。'
+            : '充分说明影响判断的依据、结果与必要限制。',
           descriptor.environment.instructions,
           options.instructions ?? '',
           featureInstructions,
@@ -407,14 +558,16 @@ export class WorkspaceSession {
         executionDepth: options.executionDepth,
         // 每帧带上浏览器当前页面（外部浏览器进了站点才有），模型不用先查就知道页面翻到了哪里。
         environment,
-        dataDir: options.dataDir,
         model: options.model,
         protocol: options.toolProtocol ? { transport: options.toolProtocol } : undefined,
         // 主会话按模型输入容量规划，避免通用运行时的默认工作窗口提前封段。
         context: {
           policy: { windowTokens: modelLimits.inputTokens },
+          sources: projectSources,
+          snapshots: projectSnapshots,
         },
-        modules,
+        modules: mountedModules,
+        moduleAccess,
         limits: { turns: Number.MAX_SAFE_INTEGER },
         modelTools: {
           maxChildren: Number.MAX_SAFE_INTEGER,
@@ -432,24 +585,9 @@ export class WorkspaceSession {
               ].join('\n'),
               model: options.model,
               node: true,
-              modules: [
-                ...new Set([
-                  ...modules.map((module) => module.binding.moduleId),
-                  ...Object.keys(hostModules),
-                  ...(skills?.catalog.flatMap((skill) =>
-                    skill.manifest.contribution.capabilities
-                      .filter((capability) => skill.grants.includes(capability.module))
-                      .map((capability) => capability.module)
-                  ) ?? []),
-                  ...(projectEnabled
-                    ? [
-                        VelarProjectModule.specifier,
-                        VelarCodeModule.specifier,
-                        VelarImagesModule.specifier,
-                      ]
-                    : []),
-                ]),
-              ],
+              modules: mountedModules
+                .map((module) => module.binding.moduleId)
+                .filter((moduleId) => moduleAccess(options.sessionId, moduleId)),
               budget: false,
               limits: { turns: Number.MAX_SAFE_INTEGER, timeoutMs: WorkerRunTimeoutMs },
             },
@@ -458,27 +596,34 @@ export class WorkspaceSession {
           maxChildren: Number.MAX_SAFE_INTEGER,
         },
         widgets: { show: (widget) => options.showWidget(widget) },
-        search: false,
-        memory: memory ? () => memory : false,
         authorize: async () => {
+          options.assertCurrent()
           options.signal.throwIfAborted()
         },
       })
+      options.assertCurrent()
       options.signal.throwIfAborted()
       session = await runtime.openSession(options.sessionId)
+      options.assertCurrent()
+      options.signal.throwIfAborted()
       const owner = runtime
       return {
         session,
         trace: (query) => owner.trace(options.sessionId, query),
         traceBranches: () => owner.traceBranches(options.sessionId),
-        close: async () => {
-          await owner.close()
-          await skillOwner?.release()
-        },
+        close: () => owner.close(),
       }
     } catch (error) {
-      await runtime?.close()
-      await skillOwner?.release()
+      // 只在创建成功后由 Runtime 持有存储与资源；初始化失败不能泄漏连接或提前释放仍在执行的租约。
+      const cleanup = await Promise.allSettled(
+        runtime ? [runtime.close()] : [storage?.close(), skillOwner?.release()]
+      )
+      const failures = rejectedReasons(cleanup)
+      if (failures.length)
+        throw new AggregateError(
+          [error, ...failures],
+          'Conversation initialization and cleanup failed.'
+        )
       throw error
     }
   }
@@ -486,24 +631,33 @@ export class WorkspaceSession {
   /** 空闲笔记控制只打开绑定工作区的存储；不配置模型或业务操作。 */
   public async openControl(
     options: ConversationControlOptions
-  ): Promise<ConversationWorkspaceHandle> {
-    const runtime = await createRuntime({
-      ...options,
-      project: false,
-      agents: false,
-      search: false,
-      memory: false,
-      context: { maintenance: false },
-    })
+  ): Promise<ConversationControlHandle> {
+    options.assertCurrent()
+    const storage = localContextStorage({ path: resolve(options.dataDir, 'context.sqlite') })
+    let lease: SessionControlLease | undefined
     try {
+      lease = await openSessionControl({
+        sessionId: options.sessionId,
+        binding: options.binding,
+        storage,
+      })
+      options.assertCurrent()
+      const owner = lease
       return {
-        session: await runtime.openSession(options.sessionId),
-        trace: (query) => runtime.trace(options.sessionId, query),
-        traceBranches: () => runtime.traceBranches(options.sessionId),
-        close: () => runtime.close(),
+        session: owner,
+        trace: (query) => owner.trace(query),
+        traceBranches: () => owner.traceBranches(),
+        close: () => owner.close(),
       }
     } catch (error) {
-      await runtime.close()
+      try {
+        await (lease ? lease.close() : storage.close())
+      } catch (cleanupError) {
+        throw new AggregateError(
+          [error, cleanupError],
+          'Conversation control initialization and cleanup failed.'
+        )
+      }
       throw error
     }
   }

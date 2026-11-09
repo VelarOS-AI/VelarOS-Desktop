@@ -15,6 +15,7 @@ import { AppError, createAbortError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'
 
 import { useChatMessageActionViewModel } from '@/hooks/chat/messages/useChatMessageActionViewModel'
+import { useExecutionResources } from '@/features/people/useExecutionResources'
 import { useChatSessionActions } from '@/hooks/chat/runtime/hooks/useChatSessionActions'
 import { useChatWorkspaceSessionSyncEffect } from '@/hooks/chat/runtime/hooks/useChat/useChatWorkspaceSessionSync'
 import {
@@ -43,7 +44,6 @@ let actions
 let setCandidate
 let attemptedCandidate = null
 let overrideMode = null
-let rejectSelection = false
 
 window.addEventListener('unhandledrejection', (event) => unhandled.push(String(event.reason)))
 
@@ -51,6 +51,7 @@ function makeState() {
   const sessions = [
     createSession({
       id: 'A',
+      personId: '161b34e3-8fd1-4d55-b353-b2b8369e378f',
       folderId: 'folder',
       space: 'project',
       projectRef: '/work/A',
@@ -58,14 +59,22 @@ function makeState() {
     }),
     createSession({
       id: 'B',
+      personId: '161b34e3-8fd1-4d55-b353-b2b8369e378f',
       folderId: 'folder',
       space: 'project',
       projectRef: '/work/B',
       createdAt: 1,
     }),
-    createSession({ id: 'C', folderId: 'folder', space: 'system', createdAt: 1 }),
+    createSession({
+      id: 'C',
+      personId: '161b34e3-8fd1-4d55-b353-b2b8369e378f',
+      folderId: 'folder',
+      space: 'system',
+      createdAt: 1,
+    }),
     createSession({
       id: 'BrowserA',
+      personId: '161b34e3-8fd1-4d55-b353-b2b8369e378f',
       folderId: 'folder',
       space: 'browser',
       browserSiteUrl: 'https://a.example/',
@@ -73,6 +82,7 @@ function makeState() {
     }),
     createSession({
       id: 'BrowserB',
+      personId: '161b34e3-8fd1-4d55-b353-b2b8369e378f',
       folderId: 'folder',
       space: 'browser',
       browserSiteUrl: 'https://b.example/',
@@ -144,7 +154,13 @@ function invoke(namespace, method, args) {
     return reply('root', id)
   }
   if (namespace === 'system' && method === 'setSystemWorkspaceActive') return reply('system', id)
-  if (namespace === 'browser' && method === 'enterBrowserSite') return reply('browser', id)
+  if (namespace === 'browser' && method === 'enterBrowserSite') {
+    overviews.set(id, {
+      ...overviews.get(id),
+      browserSiteContext: { url: value, workspaceRoot: `/browser/${id}` },
+    })
+    return reply('browser', id)
+  }
   if (namespace === 'browser' && method === 'setBrowserWorkspaceVisibility')
     return Promise.resolve(Result.ok(undefined))
   if (namespace === 'project' && method === 'readProjectFile') return readRequest('project', id)
@@ -187,8 +203,6 @@ function useChatContext() {
     chatRuntime: {
       ...actions,
       currentSession,
-      selectOrCreateActiveSessionProjectWorkspaceContext: (path) =>
-        rejectSelection ? false : actions.selectOrCreateActiveSessionProjectWorkspaceContext(path),
     },
   }
 }
@@ -209,7 +223,8 @@ function sessionVm({ chat }) {
   }
 }
 
-function Pane({ sessionId, onOpenProjectPath }) {
+function Pane({ sessionId, onOpenProjectPath, onOpenBrowserLink }) {
+  const resources = useExecutionResources(sessionId)
   const [path, setPath] = useState('/work/B/file.txt')
   const host =
     overrideMode === 'absent'
@@ -259,6 +274,10 @@ function Pane({ sessionId, onOpenProjectPath }) {
       </button>
       <button onClick={() => row.onClick(row.item)}>File action</button>
       <button onClick={() => row.onReveal(row.item)}>Reveal action</button>
+      <button onClick={() => void onOpenBrowserLink('https://preview.example/target')}>
+        Web link
+      </button>
+      <button onClick={resources.showFiles}>Show files</button>
     </section>
   )
 }
@@ -281,6 +300,8 @@ function WorkspaceChrome(props) {
     <section
       data-stage={props.sessionId}
       data-root-ready={props.isSystemWorkspaceActive || !!props.workspaceRootPath}
+      data-preview-root={props.workspaceRootPath ?? ''}
+      data-preview-space={props.activeWorkspaceSpace}
     >
       <output aria-label="Opened file">{path ?? ''}</output>
       {props.children({})}
@@ -303,7 +324,12 @@ function BrowserStage(props) {
     ]
   )
   return (
-    <section data-stage={props.sessionId} data-root-ready={!!props.browserContext}>
+    <section
+      data-stage={props.sessionId}
+      data-root-ready={!!props.browserContext}
+      data-resource-view="browser"
+      data-page-url={props.browserContext?.url ?? ''}
+    >
       <output aria-label="Opened file">{props.requestedBrowserWorkspacePath ?? ''}</output>
       {props.chatPane}
     </section>
@@ -350,7 +376,7 @@ const proof = {
   WorkspaceChrome,
   BrowserStage,
   message: { open: (notice) => notices.push(notice), error: (notice) => notices.push(notice) },
-  mount({ member = 'A', host = null, denySelection = false } = {}) {
+  mount({ member = 'A', host = null } = {}) {
     root ??= createRoot(document.getElementById('root'))
     flushSync(() => root.render(null))
     localStorage.clear()
@@ -366,7 +392,6 @@ const proof = {
     held.clear()
     overviews.clear()
     overrideMode = host
-    rejectSelection = denySelection
     attemptedCandidate = null
     const state = makeState()
     state.folders[0].activeMemberSessionId = member
@@ -411,8 +436,17 @@ const proof = {
     root = null
   },
   snapshot() {
+    const session = getDisplayedChatSession()
     return {
-      member: getDisplayedChatSession().id,
+      member: session.id,
+      resourceView: session.resourceView,
+      execution: {
+        personId: session.personId,
+        rootPath: session.rootPath,
+        space: session.space,
+        workspaceVersion: session.workspaceVersion,
+      },
+      mainActiveProjectRoot: overviews.get(session.id)?.activeProjectRoot ?? null,
       attemptedCandidate,
       requests: requests.map(({ kind, input, settled }) => ({ kind, input, settled })),
       writes,

@@ -39,7 +39,7 @@ export function useChatPageSessionVmSlice({
 }: UseChatPageSessionVmSliceParams): UseChatPageSessionVmSliceResult {
   const { workspaceOverview } = workspaceBrowser
   const isBrowserLayoutActive = shouldPresentBrowserWorkspaceStage(
-    chat.chatRuntime.currentSession.space
+    chat.chatRuntime.currentSession.resourceView
   )
   const chrome = useChatPageChromeState({
     isBrowserLayoutActive,
@@ -59,7 +59,6 @@ export function useChatPageSessionVmSlice({
     queuedMessages: chat.chatRuntime.queuedMessages,
     runtime: chat.chatRuntime.runtime,
     sendMessage: chat.chatRuntime.sendMessage,
-    startNewChat: chat.chatRuntime.startNewChat,
     setSessionModelSelection: chat.chatRuntime.setSessionModelSelection,
     setSessionGoalMode: chat.chatRuntime.setSessionGoalMode,
     stopStreaming: chat.chatRuntime.stopStreaming,

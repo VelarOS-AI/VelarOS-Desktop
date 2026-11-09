@@ -1,15 +1,11 @@
 // 用途：实际贡献渲染、侧栏投影和 UI 错误边界一起运行，只替换宿主自愈端口。
+import { RenderErrorBoundary } from '@velaros-ai/ui'
 import { useState } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 
-import { RenderErrorBoundary } from '@velaros-ai/ui'
-
+import { defineShellSidePanelContribution } from '@/features/shell/contributions/shellContributionRegistry'
 import { ShellContributionContent } from '@/features/shell/contributions/ShellContributionSurfaces'
-import {
-  defineShellDockContribution,
-  defineShellSidePanelContribution,
-} from '@/features/shell/contributions/shellContributionRegistry'
 import { projectShellSidePanelsToAuxiliaryTabs } from '@/features/shell/contributions/shellSidePanelProjection'
 
 const caught = []
@@ -28,11 +24,20 @@ function ThrowingChild() {
   throw new Error('child render failed')
 }
 
-const healthy = defineShellDockContribution({ id: 'healthy', render: () => <HealthyCounter /> })
-const childFailure = defineShellDockContribution({
+const healthy = {
+  id: 'healthy',
+  axis: 'dock',
+  order: 0,
+  when: null,
+  render: () => <HealthyCounter />,
+}
+const childFailure = {
   id: 'child-failure',
+  axis: 'dock',
+  order: 0,
+  when: null,
   render: () => <ThrowingChild />,
-})
+}
 const context = { activePanelId: null, onSelect() {}, onClose() {} }
 
 function render() {
@@ -57,12 +62,15 @@ window.shellContributionProof = {
   },
   mount() {
     root = createRoot(document.getElementById('root'))
-    dock = defineShellDockContribution({
+    dock = {
       id: 'dock',
+      axis: 'dock',
+      order: 0,
+      when: null,
       render() {
         throw new Error('dock callback failed')
       },
-    })
+    }
     sidePanel = defineShellSidePanelContribution({
       id: 'side',
       title: 'Side',
@@ -74,7 +82,13 @@ window.shellContributionProof = {
   },
   rerender: render,
   replaceBroken() {
-    dock = defineShellDockContribution({ id: 'dock', render: () => <p>Recovered dock</p> })
+    dock = {
+      id: 'dock',
+      axis: 'dock',
+      order: 0,
+      when: null,
+      render: () => <p>Recovered dock</p>,
+    }
     sidePanel = defineShellSidePanelContribution({
       id: 'side',
       title: 'Side',

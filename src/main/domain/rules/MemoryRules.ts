@@ -1,14 +1,23 @@
 import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
 import { z } from 'zod'
 
-import { EmptyArgsSchema, RequiredStringSchema, single } from '../../adapters/ipc/schemaPrimitives'
+import { single } from '../../adapters/ipc/schemaPrimitives'
 import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
 
-/** 长期记忆设置页的请求形状；作用域取自作用域列表，条目 id 的格式由记忆库自己核对。 */
+/** 人员记忆请求不接受旧工作区作用域，删除必须携带原提供方来源。 */
 export const MemoryIpcRequestArgSchemas = {
-  [IpcChannel.Memory_ListScopes]: EmptyArgsSchema,
-  [IpcChannel.Memory_ListEntries]: single(z.looseObject({ scope: RequiredStringSchema })),
+  [IpcChannel.Memory_ListEntries]: single(
+    z.strictObject({
+      personId: z.uuid(),
+      page: z.number().int().positive().optional(),
+      pageSize: z.number().int().min(1).max(100).optional(),
+    })
+  ),
   [IpcChannel.Memory_RemoveEntry]: single(
-    z.looseObject({ scope: RequiredStringSchema, id: RequiredStringSchema })
+    z.strictObject({
+      personId: z.uuid(),
+      source: z.string().min(1).max(256),
+      id: z.string().min(1).max(200),
+    })
   ),
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>

@@ -44,7 +44,6 @@ export interface VelarHookCommandAdapters {
   bridgePing: VelarHookCommandAdapter<'bridge_ping'>
   listPeers: VelarHookCommandAdapter<'list_peers'>
   sendPeerMessage: VelarHookCommandAdapter<'send_peer_message'>
-  spawnMember: VelarHookCommandAdapter<'spawn_member'>
   /** 把传入 id（可能是 folder 或成员 id）解析到「成员（工作区）会话 id」，统一 send/读/控的寻址。 */
   resolveSessionId: (rawSessionId: string) => Promise<{ sessionId: string; found: boolean }>
 }
@@ -189,8 +188,6 @@ export class VelarHookCommandGateway implements VelarHookCommandGatewayApi {
         return this.options.adapters.listPeers(command, authorization)
       case 'send_peer_message':
         return this.options.adapters.sendPeerMessage(command, authorization)
-      case 'spawn_member':
-        return this.options.adapters.spawnMember(command, authorization)
     }
   }
 

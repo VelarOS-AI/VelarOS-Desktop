@@ -104,8 +104,12 @@ export enum IpcChannel {
   System_ListCapabilityPermissions = 'system:list-capability-permissions',
   System_RequestCapabilityPermission = 'system:request-capability-permission',
 
+  // 人员管理
+  People_GetCatalog = 'people:get-catalog',
+  People_Create = 'people:create',
+  People_Changed = 'people:changed',
+
   // 长期记忆
-  Memory_ListScopes = 'memory:list-scopes',
   Memory_ListEntries = 'memory:list-entries',
   Memory_RemoveEntry = 'memory:remove-entry',
 
@@ -149,7 +153,6 @@ export enum IpcChannel {
   System_OpenPath = 'system:open-path',
   System_RevealPath = 'system:reveal-path',
   System_PickDirectory = 'system:pick-directory',
-  Project_CreateDirectory = 'project:create-directory',
   System_DeleteSession = 'system:delete-session',
   System_ListBackgroundTasks = 'system:list-background-tasks',
   System_BackgroundTasksChanged = 'system:background-tasks-changed',

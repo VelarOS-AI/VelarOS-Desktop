@@ -1,13 +1,9 @@
-import { useLayoutEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { useWorkspaceFilesChangedRefresh } from '@/hooks/workspace/useWorkspaceFilesChangedRefresh'
-import { useWorkspaceSessionControlViewModel } from '@/hooks/workspace/useWorkspaceSessionControlViewModel'
 
 const lifecycle = {
-  current: null,
   watches: [],
-  browserSiteContext: { url: 'https://example.org/', workspaceRoot: '/browser' },
   ipc: {
     project: {
       onProjectFilesChanged: () => () => {},
@@ -18,39 +14,23 @@ const lifecycle = {
       },
     },
   },
-  workspace() {
-    return {
-      overview: {
-        projectRoots: [],
-        activeProjectRoot: null,
-        browserSiteContext: lifecycle.browserSiteContext,
-      },
-      persistedWorkspace: { roots: [], browserSiteUrls: [] },
-      isMutating: false,
-    }
-  },
 }
 window.workspaceLifecycle = lifecycle
 let root
-function Capture({ sessionId, space, watch }) {
-  const model = useWorkspaceSessionControlViewModel({ sessionId, activeWorkspaceSpace: space })
+function Capture({ sessionId, watch }) {
   useWorkspaceFilesChangedRefresh({
     sessionId,
     rootPath: '/project',
     enabled: watch,
     onChanged: () => {},
   })
-  useLayoutEffect(() => {
-    lifecycle.current = { sessionId, ...model }
-  })
   return <div data-session={sessionId} />
 }
-lifecycle.render = (sessionId, space = 'browser', watch = false) => {
+lifecycle.render = (sessionId, watch = false) => {
   root ??= createRoot(document.getElementById('root'))
-  root.render(<Capture sessionId={sessionId} space={space} watch={watch} />)
+  root.render(<Capture sessionId={sessionId} watch={watch} />)
 }
 lifecycle.unmount = () => {
   root?.unmount()
   root = null
-  lifecycle.current = null
 }

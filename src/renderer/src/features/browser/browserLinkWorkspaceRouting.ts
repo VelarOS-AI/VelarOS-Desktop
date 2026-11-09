@@ -1,5 +1,4 @@
-import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { isSiteBoundSpace } from '@/components/business/workspace/workspaceSpaceDescriptors'
+import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
 import {
   areBrowserPageUrlsEquivalent,
   normalizeBrowserDisplayUrl,
@@ -8,29 +7,28 @@ import {
 type BrowserLinkWorkspaceAction =
   | { kind: 'ignore' }
   | { kind: 'navigate-current'; url: string }
-  | { kind: 'create-workspace'; url: string }
+  | { kind: 'open-browser'; url: string }
 
 export function resolveBrowserLinkWorkspaceAction({
-  currentSpace,
+  currentView,
   currentUrl,
   targetUrl,
 }: {
-  currentSpace: WorkspaceSpaceKind
+  currentView: ChatSession['resourceView']
   currentUrl?: LooseOptional<string>
   targetUrl?: LooseOptional<string>
 }): BrowserLinkWorkspaceAction {
   const normalizedTargetUrl = normalizeBrowserDisplayUrl(targetUrl)
   if (!normalizedTargetUrl) return { kind: 'ignore' }
 
-  // 空间可组装（宪章 §2）：非站点绑定空间里点开链接 = 新建浏览器工作区（查 descriptor.binding）。
-  if (!isSiteBoundSpace(currentSpace)) return { kind: 'create-workspace', url: normalizedTargetUrl }
+  if (currentView !== 'browser') return { kind: 'open-browser', url: normalizedTargetUrl }
 
   return areBrowserPageUrlsEquivalent(currentUrl, normalizedTargetUrl)
     ? { kind: 'ignore' }
     : { kind: 'navigate-current', url: normalizedTargetUrl }
 }
 
-/** 带目标网页的新空成员来自链接跳转，首屏优先完整展示网页。 */
+/** 浏览器视图已有页面且没有对话内容时，首屏优先完整展示网页。 */
 export function shouldOpenBrowserSideChatInitially({
   browserSiteUrl,
   isLanding,

@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 
+import type { WebEngineBackoff, WebSearchEngineId } from '@velaros-ai/capabilities/web'
 import { isNumber, isPlainObject, Log, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { writeJsonFileAtomically } from '@velaros-ai/velaros/core/utils/FilePersistence'
-import type { WebEngineBackoff, WebSearchEngineId } from '@velaros-ai/velaros/web'
 
 /**
  * 网页搜索的搜索引擎退避记忆：Google 搜不通之后到什么时候之前都直接走 Bing，存在一个小 JSON 文件里，跨重启记着。

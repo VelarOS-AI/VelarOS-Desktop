@@ -71,7 +71,11 @@ export function normalizeBrowserConfig(input: PersistedBrowserConfigInput): Desk
 /** 归一化记忆配置。 */
 export function normalizeMemoryConfig(input: PersistedMemoryConfigInput): SystemConfig['memory'] {
   const defaults = DefaultSystemConfig.memory
-  return { enabled: input?.enabled ?? defaults.enabled }
+  return {
+    enabled: input?.enabled ?? defaults.enabled,
+    provider: input?.provider ?? defaults.provider,
+    mem0: { apiKey: input?.mem0?.apiKey ?? defaults.mem0.apiKey },
+  }
 }
 
 /** 归一化高级运行时控制。 */

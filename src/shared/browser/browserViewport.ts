@@ -1,4 +1,4 @@
-import type { BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
+import type { BrowserViewportOptions } from '@velaros-ai/capabilities/browser/contracts'
 
 /** 按 Platform 的尺寸与设备模式判定视口是否一致。 */
 export function areBrowserViewportsEqual(

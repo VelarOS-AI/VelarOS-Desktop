@@ -10,7 +10,6 @@ import { BackgroundTasksIpcRequestArgSchemas } from '../../domain/rules/Backgrou
 import { ConfigIpcRequestArgSchemas } from '../../domain/rules/ConfigSchema'
 import { MemoryIpcRequestArgSchemas } from '../../domain/rules/MemoryRules'
 import { ProjectFilesIpcRequestArgSchemas } from '../../domain/rules/ProjectFilesRules'
-import { StorageIpcRequestArgSchemas } from '../../domain/rules/StorageRules'
 import { UpdatesIpcRequestArgSchemas } from '../../domain/rules/UpdatesRules'
 import { WorkspaceIpcRequestArgSchemas } from '../../domain/rules/WorkspacesRules'
 
@@ -18,6 +17,7 @@ import { AccountIpcRequestArgSchemas } from './AccountRequestSchemas'
 import { ChatIpcRequestArgSchemas } from './ChatRequestSchemas'
 import { FeatureIpcRequestArgSchemas } from './FeatureRequestSchemas'
 import { HistoryIpcRequestArgSchemas } from './HistoryRequestSchemas'
+import { PeopleIpcRequestArgSchemas } from './PeopleRequestSchemas'
 import { PermissionIpcRequestArgSchemas } from './PermissionRequestSchemas'
 import { EmptyArgsSchema, OptionalStringSchema, single, withSession } from './schemaPrimitives'
 import { HighRiskRendererIpcChannels } from './senderPolicy'
@@ -39,12 +39,12 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Browser_SetWorkspaceVisibility]: single(withSession({ visible: z.boolean() })),
   ...AssistanceIpcRequestArgSchemas,
   ...ConfigIpcRequestArgSchemas,
-  ...StorageIpcRequestArgSchemas,
   [IpcChannel.System_PickDirectory]: EmptyArgsSchema,
   ...WorkspaceIpcRequestArgSchemas,
   ...ProjectFilesIpcRequestArgSchemas,
   ...BackgroundTasksIpcRequestArgSchemas,
   ...MemoryIpcRequestArgSchemas,
+  ...PeopleIpcRequestArgSchemas,
   ...FeatureIpcRequestArgSchemas,
   ...PermissionIpcRequestArgSchemas,
   ...AttachmentsIpcRequestArgSchemas,

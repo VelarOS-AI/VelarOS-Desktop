@@ -1,6 +1,9 @@
 import { type ChatBrowserPreviewStreamRequest, resolveBrowserRuntimeSessionId } from '@velaros/ipc'
 
-import type { BrowserSiteContext, ElectronBrowserRuntimeApi } from '@velaros-ai/velaros/browser'
+import type {
+  BrowserSiteContext,
+  ElectronBrowserRuntimeApi,
+} from '@velaros-ai/capabilities/browser'
 import { isEmpty, Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 

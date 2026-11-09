@@ -1,6 +1,6 @@
 # Desktop 架构
 
-VelarOS Desktop 是 Electron 桌面应用：用户在「空间」里和 Agent 对话，Agent 的执行（模型调用、ScriptAct 脚本、工具能力）由 VelarOS Platform 的 `@velaros-ai/*` 包负责。Desktop 负责窗口与界面、会话与本地存储、账号与模型配置，并把 Platform 会话接到本机能力（项目文件、命令、长期记忆）。
+VelarOS Desktop 是以人员为执行主体的 Electron 桌面应用：用户从内部人物模板创建 Person，在团队中为人员建立独立工作会话，再通过聊天与资源视图交付任务。Desktop 持有人员、团队、工作会话、账号、配置和产品存储；Platform 提供执行内核、模型、上下文与领域能力，UI 提供展示组件。
 
 ## 代码布局
 
@@ -19,21 +19,22 @@ tsconfig/     四个类型检查分区（node、node-tests、web、web-tests）
 resources/    打包资源
 ```
 
-Platform 与 UI 默认消费 `resources/runtime-snapshot.json` 固定的发布归档：`@velaros-ai/{agent,core,kernel,model,script,velaros}` 由 `../VelarOS-Platform` 维护，`@velaros-ai/ui` 由 `../VelarOS-UI` 维护（仓根就是这个包）。联调可使用本机链接。代码只经包入口导入，不引兄弟仓源码（`check:sibling-sources`）。
+Platform 与 UI 的依赖身份由 `resources/runtime-snapshot.json` 固定。Platform 的公开消费包是基础 `@velaros-ai/velaros` 与领域扩展 `@velaros-ai/capabilities`；Desktop 从公开子入口显式装配存储、模型、Node 执行环境、宿主和能力模块，不导入兄弟仓源码或私有实现。`@velaros-ai/ui` 只持有通用组件及其交互，不管理 Person、团队、产品 store 或 IPC。联调与发布来源遵循 [开发约定](./development.md)。
 
 ## 主线：一次发送
 
-1. **渲染层组请求**：输入区提交后，`useChatExecutionSendMessage` 组装 `ChatSendRequest`（这次提交的一条用户消息与附件、空间与工作区、模型选择与推理力度、执行模式；更早的对话在 Platform 会话里，不随请求重发），经 `Chat_Send` 发给主进程。
-2. **主进程受理**：`ChatIpc` → `ChatService.handleSend`（账号授权、会话状态前置）→ `ConversationRuntime.resolve(sessionId).submit(...)`。
-3. **打开 Platform 会话**：`ConversationRuntime` 按请求解析模型与沙箱（`ConversationConfiguration`），由 `WorkspaceSession` 用 `@velaros-ai/velaros` 的 `createRuntime` 打开会话。业务代码在随产品固定版本的真实 Node.js 进程里执行，标准库、项目依赖和子进程遵循普通 Node 语义。进程经 `ShellHostRegistry` 继承工作区权限、取消与回收；主会话和默认子任务都使用这一环境。应用专有能力、长期记忆与持久后台任务通过每次执行的宿主目录按需发现，每次调用仍经 Kernel 授权。原生工具模型的上下文维护通过授权材料的数据协议完成，不启动 Node；观察、证据检索及显式脚本维护仍由宿主只读进程口控制文件和网络访问。宿主指令由 `ConversationRules.buildHostInstructions` 生成。
-4. **事件回流**：Platform 的运行事件经 `createActEventProjector` 投影成产品消息（脚本卡、子 Agent 线程、回合正文、请求元数据）与运行状态，`ChatStreamBridge` 先写流恢复日志（`StreamRecoveryStore`）再经 `Chat_StreamEvent` 推给窗口；Hook 事件记账包在它外面（`withHookStreamEvents`）。Node 的 stdout/stderr 实时进入脚本卡，结束后的退出状态、输出摘要与完整日志路径随执行回执持久保存，恢复时可以继续查看。
+1. **渲染层组请求**：输入区提交后，`useChatExecutionSendMessage` 组装 `ChatSendRequest`，显式携带当前工作会话的 `personId`、本次用户消息与附件、资源空间、模型选择、推理力度和执行模式，经 `Chat_Send` 发给主进程。更早的对话保留在各自 Platform 会话中；请求不携带聊天手动选择的 Feature。
+2. **主进程受理**：`ChatIpc` → `ChatService.handleSend` → `ConversationRuntime.resolve(sessionId).submit(...)`，核验账号租约、Person 归属和会话绑定后，解析模型与资源配置。
+3. **打开 Platform 会话**：`WorkspaceSession` 显式装配 Person 配置、Feature 引用、记忆适配器及实际可用的领域端口，再用 `createRuntime` 打开会话。真实 Node 执行环境由 `createNodeExecutionEnvironment` 与 `ShellHostRegistry` 提供，主会话和默认子任务共用本次授权与取消边界。每次宿主能力调用仍经过 Kernel；原生工具模型的上下文维护采用授权材料协议，不为其创建执行进程。
+4. **事件回流**：Platform 的运行事件投影成产品消息和状态，`ChatStreamBridge` 先写流恢复日志，再经 `Chat_StreamEvent` 推给窗口；Hook 事件由 `withHookStreamEvents` 记录。Node 输出、退出状态与真实执行回执随运行记录保存。
 
 请求审计只保存有界元数据、实际内容指纹、准入计量及已发布帧的引用，完整请求只用于 live 编译、发送与当前运行的前缀内存。Desktop 直接消费 Platform 的 `ActRequestSummary`，直播与读盘使用同一守卫；调试详情保留请求元数据、真实指令来源、模型响应与协议判定，不重建历史请求正文。原始用户、助手、脚本和能力结果仍由各自记录保存，帧与 proof 按真实发布引用关联。执行展示不再携带恒为 Node 的语言字段，普通 Markdown 代码语言不受影响。
 5. **渲染层落状态**：`useChatStreamingListen` → `ChatStreamEventApplicator` 写入聊天 store（zustand，唯一写路径），会话界面来自 `@velaros-ai/ui/conversation`；事件按帧由起搏器放出（见 [chat-stream-rendering.md](./chat-stream-rendering.md)）。
 
 产品消息合同与当前分类校验放在 `packages/ipc/src/protocol/types/message.ts`。用户消息在创建时明确标注输入、引导、交互回答或宿主通知；读盘不从引导状态猜分类，缺失或矛盾的分类拒绝载入。助手消息可仅由 role 标识。执行与引导由各自入口投递，产品账本的分类和署名不重复塞入无人读取的执行请求字段。
 
-会话选择以文件夹注册表的明确成员指针为准：启动仅预读当前可见选择，Hook 组级操作与列表共用该选择，成员 id 精确命中。注册表读入先等待已准入的写入；会话索引由保存和删除回调维护，未知 id 不触发全库重扫。运行观察直接读取必接入的 Hook 活动账，不返回虚构的后台任务数量。
+团队选择以 folder 注册表的明确成员指针为准：启动仅预读当前可见选择，Hook 组级操作与列表共用该选择，成员 id 精确命中。注册表只接纳已登记成员，不从孤儿会话自动构造团队；读入等待已准入写入完成。自动化只向已有且具备 Person 的工作会话投递，peer `ask` 必须给出现有目标，不自动创建人员、团队或工作会话。
+
 6. **交互与中止**：需要确认或回答时 Platform 挂起一条待处理请求，卡片经 `Execution_AnswerInteraction` 回答，自动化输入经 Hook 的 `input` 命令回答；聊天框在等待交互时仍可发送引导，主进程先接纳引导，再跳过当时待处理的卡片。`Chat_Abort` 取消本轮，`Execution_ProvideGuidance` 在运行中追加指引。
 
 同伴调用的来源取消会立即结束自己的等待，并撤销尚未交付或尚未准入的输入；配置与打开会话沿用目标运行的取消信号。Platform 已报告接纳 input 或 steer 后，该事实和后续执行由目标会话持有，不因来源的迟到取消改写成未接纳。账号与窗口租约仍独立校验，关闭继续等待真实执行收尾；同目标的并发 ask 各自持有和释放等待边。
@@ -48,43 +49,53 @@ Platform 与 UI 默认消费 `resources/runtime-snapshot.json` 固定的发布�
 
 托管模型从账户快照的 `managedModels` 列表读取显式授权，未配置服务时为空。实验功能的展示使用快照中的功能开关。渲染层直接使用 IPC 的账户、功能与反馈数据合同，只持有自身的交互状态和端口。
 
-## 空间
+## 人员、团队与工作会话
 
-空间描述的唯一来源是 `src/shared/capabilities/DesktopCapabilityScopeDescriptors.ts`：绑定形态、工具作用域、记忆作用域与每轮的空间契约。
+`PeopleService` 与 `PeopleStore` 提供内部身份模板目录和人员创建。创建只接受姓名与模板 id，生成独立 UUID，并保存模板版本、身份说明、偏好、默认 Feature 引用和工具声明的不可变快照。现有人员不随模板更新而改变，当前没有人员编辑、复制或外部模板接口。产品范围与概念关系见 [People 第一版](people.md)。
 
-身份登记、校验和注销使用该注册表的同一份键集。持久会话必须声明当前已注册空间，退役或缺失身份直接报错。浏览器设备模式使用 Platform 视口合同的 `mobile` 字段，未指定即桌面；视口尺寸只决定页面显示范围。
+团队复用 `ChatFolder`；它保存组织与成员指针，可以为空。每次从 Person 开始工作都创建新的 `ChatSession`，其 `personId` 固定，团队成员不保存另一份人员副本。同一 Person 可在多个团队同时工作，各会话的消息、Platform context、运行状态和执行目录各自独立；长期记忆按账号与 Person 共享，不按团队或会话隔离。
 
-工作区任务环境由同一描述表的 `environment` 声明，基础 Node/npm 与领域任务提示词分开。注册工作区可以贡献自己的提示词、默认能力及启动快捷入口；Feature 产品装配器通过 `spaceRegistry.register` 接入。主会话和 worker 共用工作区环境，详见 [工作区任务环境](./workspace-environments.md)。
+`startPersonWork` 先保存人员工作会话，再原子登记 folder 成员，成功后才发布可见结构。删除最终工作会话保留空团队；显式删除团队才移除团队及其成员。未选择人员时显示 People 引导，内存占位会话不落盘、不发送，也不会隐式取得 Person。
+
+执行目录在首次执行前由资源选择或受管默认目录确定，首次绑定后固定。继续工作不能通过切换展示根改变 Node 的 cwd 或执行身份；需要另一执行目录时，为人员建立新的工作会话。
+
+## 资源空间与执行视图
+
+资源空间描述的唯一来源是 `src/shared/capabilities/DesktopCapabilityScopeDescriptors.ts`，负责资源绑定形态、工具作用域、任务环境与默认领域能力。Person 是人员身份，空间描述不决定人员或长期记忆归属；描述表中的记忆元数据不参与人员长期记忆分区。
+
+资源空间的登记、校验和注销使用同一注册表键集。会话必须声明已注册的资源空间，退役或缺失值直接拒绝。浏览器设备模式使用 Platform 视口合同的 `mobile` 字段，未指定即桌面；视口尺寸只决定页面显示范围。
+
+底层任务环境由描述表的 `environment` 声明，基础 Node/npm、资源操作说明与 Person 的身份指令分别装配。资源空间仍保留 `none`、`root`、`site` 绑定，但用户从 People 创建工作，不先选择三种工作区类型，详见 [工作会话与资源环境](./workspace-environments.md)。
 
 | 空间              | 绑定   | 说明                                                                                                                                                    |
 | ----------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 系统（system）    | 无     | 处理本机事务；命令在会话的系统工作区里跑，舞台是只读文件查看器。                                                                                        |
 | 项目（project）   | 项目根 | 在根内读写、运行命令；舞台是文件树 + 查看器（含 Office 预览）+ Git 状态。                                                                               |
-| 浏览器（browser） | 站点   | 舞台是内嵌 webview（或外部 Chrome）；模型经 `velaros:browser`、`velaros:devtools`、`velaros:cdp` 操作界面上同一张页面，产物落在按站点分格的站点工作区。 |
+| 浏览器（browser） | 站点   | 人员工作会话使用内嵌 webview；模型经 `velaros:browser`、`velaros:devtools`、`velaros:cdp` 操作界面上同一张页面，产物落在按站点分格的站点工作区。 |
 
-会话按 folder 组织：侧栏一行是一个对话（folder），folder 里每个成员会话对应一个工作区。
+执行视图（ExecutionView）是当前工作会话的聊天、文件、网页及产物展示职责，由 `ChatPage`、`ExecutionResourcesControl` 和现有舞台组件承载，不增加独立持久化实体。打开或关闭视图不创建人员或工作会话，关闭视图也不等于取消运行；停止操作仍通过执行控制入口发出。
 
-当前对话只由显式选择决定。未选中对话或其中已无可见成员时，界面显示未落盘的欢迎页占位会话；默认发送在同一占位会话上实体化，不隐式选取其他对话。成员选择失效时只在已选对话内恢复。
+当前工作会话只由团队与成员的显式选择决定。成员选择失效时只在已选团队内恢复，不按相同目录、站点或资源空间合并人员会话。
 
 项目文件标签支持编辑与保存，沿用原始编码和换行。保存核对打开时的磁盘哈希，外部修改不会静默覆盖草稿；监听目录变化会刷新文件树和未修改的标签，已修改的标签提示冲突。截断内容和历史改动快照只读。编辑器实例不随内容刷新重建，保留光标、滚动位置与撤销记录。
 
-项目根概览只包含路径、活动标记与存在性。添加根可以只登记，选择根始终激活；恢复会补登记缺少的根，主进程已有有效活动根时保留当前选择，未绑定时再恢复持久选择。
+项目根概览保留路径、活动标记与存在性。首次执行前的资源选择可以登记并激活执行目录；文件导航读取已授权根时，使用已校验的 `fileOpenIntent.projectRootPath` 派生局部展示根，不修改 Main 活动根、会话资源空间、执行目录或绑定。舞台消费打开请求后保留预览根；切换会话清理预览，旧回执不能消费新的打开意图。
 
 `velaros:console` 将现有命令台提供给模型：开发服务器可在任务完成后继续运行，在后台任务页查看或停止；删除会话和退出应用仍回收进程。能力绑定宿主会话，不能用模型输入伪造其他会话身份。进程停止的回执等待异步依赖清理完成。
 
 后台任务的登记和真实退出由 Platform 宿主观察回执交付，Desktop 直接订阅，不维护轮询中的运行副本。控制请求被接受不代表退出；进程及管道收尾确认后才释放控制台订阅和能力租约、发布退出通知。清理失败保留宿主事实并允许重试。Windows 管道中断也由 Platform 处理受管进程树，Desktop 不按依赖版本补写终止逻辑。
 
-模型常驻说明包含 Node 环境、默认 npm 包、工作目录、执行协议与宿主能力目录入口。命令使用 Execa，计算和文件处理使用 Node 标准库；浏览器、应用命令台、跨会话协作和界面交付等能力的类型说明按需从 `VELAROS_HOST_DIR` 读取，客户端使用目录中的包名直接 import。项目内核只在项目空间启用；浏览器携带的工作目录用于产物与命令路径。修改项目源码、配置和文档时优先使用 `velaros:project`，以获得冲突保护、撤回和本轮改动记录；这是软性建议，不强制所有写入走事务。写入口为 `commit({changes})`。唯一片段直接给原文和新文；全文编辑使用 `node:fs/promises` 一次读取的字节基线和计算结果。相关文件一次提交，核对此次写入使用回执或 `inspect`，只有需要磁盘最新状态时才重读。本轮改动卡按事务和提交/撤回去重，大调用正文被裁剪时使用 Runtime 单独记录的提交事实。格式化、代码生成、批量重构等更适合现有工具链的操作可直接使用 Node 或命令，不为补记录重复写入；直接写入不计入本轮改动卡。此指引同时用于主会话与工作区内的子任务，不改变权限、事务统计边界及运行收尾后展示改动卡的时序。
+模型常驻说明包含 Node 环境、默认 npm 包、工作目录、执行协议与宿主能力目录入口。命令使用 Execa，计算和文件处理使用 Node 标准库；浏览器、应用命令台、跨会话协作和界面交付等能力的类型说明按需从 `VELAROS_HOST_DIR` 读取，客户端使用目录中的包名直接 import。项目事务和代码查询需要实际项目根与本轮工具授权；浏览器携带的工作目录用于产物与命令路径。修改项目源码、配置和文档时优先使用 `velaros:project`，以获得冲突保护、撤回和本轮改动记录；这是软性建议，不强制所有写入走事务。写入口为 `commit({changes})`。唯一片段直接给原文和新文；全文编辑使用 `node:fs/promises` 一次读取的字节基线和计算结果。相关文件一次提交，核对此次写入使用回执或 `inspect`，只有需要磁盘最新状态时才重读。本轮改动卡按事务和提交/撤回去重，大调用正文被裁剪时使用 Runtime 单独记录的提交事实。格式化、代码生成、批量重构等更适合现有工具链的操作可直接使用 Node 或命令，不为补记录重复写入；直接写入不计入本轮改动卡。此指引同时用于主会话与工作区内的子任务，不改变权限、事务统计边界及运行收尾后展示改动卡的时序。
 
 Node 的每轮输入显示当前任务、有效材料、失败和后台工作；空观察区、空笔记以及内部统计由宿主保存。宿主目录里的同名 `.d.ts` 与 `.mjs` 分别提供正式类型合同和普通 ES 模块客户端，文件名由模块身份确定。
 
-Feature 是统一安装、管理和聊天选择的能力单元，内部区分产品要求、Skill 操作知识、代码模块和 npm 依赖，见 [Feature 能力系统](features.md)。设置页只有「能力」入口；聊天框选择保存固定代次并附加本次任务要求，未选择的能力按 implicit 策略发现。普通 Markdown 和 Codex Skill 在导入边界转换，正文与资源保留。Platform 的 `createSkillSession` 继续作为底层依赖与租约适配，每次 Node 执行使用启动时的固定快照。执行目录列出 npm 包、内部说明入口及宿主能力；正文按需读取，新包从下一次程序直接 import。
+Feature 是统一安装与管理的能力单元，内部区分产品要求、Skill 操作知识、代码模块和 npm 依赖，见 [Feature 能力系统](features.md)。设置页管理能力库，聊天不再提供手动选择。Person 的 `configuration.capabilities` 保存默认 Feature id 引用，主进程在装配时解析当前已安装、已启用的 generation 与 grants；默认引用不可用时明确失败。普通 Markdown 和 Codex Skill 在导入边界转换，正文与资源保留。
 
-Skill 能力由自包含 TypeScript 声明生成合同，入口代码在受控 Node 子进程运行，每次调用经过 Kernel 并重新检查当前安装代次与授权。主聊天每轮按名称、安装代次和能力授权取得固定环境，项目与日常工作区默认 Skill 集为空；项目事务与代码查询由宿主按项目根提供，浏览器工作区在内部默认加载内置 browser，不写入聊天框的显式选择；默认与手动选择按名称合并，同一个 Skill 只保留一份。升级后重新选择新版本，卸载或升级立即阻止旧代次后续能力调用。本轮执行及其后台任务结束后释放租约并回收旧版本；设置页导入默认允许依赖安装脚本，底层 API 可显式控制。
+Skill 能力由自包含 TypeScript 声明生成合同，代码在独立 Node 进程中运行，每次调用经过 Kernel 并检查安装代次与授权。Person 默认引用与资源空间内部默认项共同形成运行选择，`implicit` 策略决定其他能力能否进入发现目录；Skill 正文与专项 npm 依赖按需加载。一次程序固定其环境快照，新加载的依赖在后续程序执行时生效。升级、卸载或停用阻止旧授权后续调用，已运行程序及后台任务的环境仍由租约保护。
 
-browser Skill 可在日常、项目和浏览器工作区使用。日常与项目会话加载后，由宿主为该会话提供外部浏览器标签页：优先连接可用的 Chrome，已有 Chrome 需要允许远程调试并接受连接；不可连接时按独立配置启动浏览器，不承诺复用用户登录态。浏览器工作区内部默认加载 browser，操作界面内的当前页面。浏览器、开发者工具和 CDP 共用当前会话的页面绑定，工作区身份与项目根保持各自的用途。
+browser Skill 可在人员工作会话中使用。Desktop 为同一会话统一提供内嵌受控页面；文件与浏览器展示由 `resourceView` 切换，不改变执行 `space`、固定目录或能力集合。浏览器、开发者工具和 CDP 共用当前会话的页面绑定，具备直接浏览器授权的人员与已加载 Skill 都能取得实际页面环境。
 
-模型通过 `velaros:features` 查询规范、能力状态、静态校验、安装管理与按需加载。产品仅由 FeatureService 接入，工作区装配时将本轮能力选择转换为底层依赖与租约选择；不再单独接入旧 Skill 注册表或暴露 `velaros:skills`。管理写入接入宿主确认，新安装或升级代次从下一轮进入发现目录。扩展模块通过声明的 sdkCapabilities 使用 `velaros:host` 调用系统接口；每次派生调用沿用父身份、模式和取消，重新经过 Kernel，禁止只读工具转发写入。Platform 的标准 Skill 安装器负责复制 `file:` 依赖，首次安装与锁文件恢复均可随不可变环境发布；Desktop 直接消费该安装器。
+模型通过 `velaros:features` 查询规范、能力状态、静态校验、安装管理与按需加载。产品仅由 FeatureService 接入，人员工作会话装配时将默认引用与有效授权转换为底层依赖和租约选择；不再单独接入旧 Skill 注册表或暴露 `velaros:skills`。管理写入接入宿主确认，新安装或升级代次从下一轮进入发现目录。扩展模块通过声明的 sdkCapabilities 使用 `velaros:host` 调用系统接口；每次派生调用沿用父身份、模式和取消，重新经过 Kernel，禁止只读工具转发写入。Platform 的标准 Skill 安装器负责复制 `file:` 依赖，首次安装与锁文件恢复均可随不可变环境发布；Desktop 直接消费该安装器。
 
 Desktop 的 JavaScript 执行统一使用随产品提供的 Node 运行 ESM。内部工具调用协议配置持久化为 `system.advancedRuntime.toolProtocol`：`auto` 跟随 Platform 评测默认，`tools` 选择原生 JSON，`text` 选择自定义文本协议；每次发送读取最新配置并传入 `createRuntime({ protocol: { transport } })`。两种入口共用执行、观察、原文绑定、异步调度与显式完成逻辑。默认 npm 仅保留 Execa、@vscode/ripgrep、globby 与 diff，文件及 JSON 使用 Node 标准库；其余非必要预装库已删除，实际需要的工作区或模块自行提供依赖。TypeScript、ts-morph 和 Prettier 由 JsTs 按需提供，版本与文档从当前运行目录发现。每个程序创建独立进程，execution 宿主统一管理审批、取消和进程树回收。自定义包按当前会话授权生成，按需导入；普通 Node 的标准库、npm 依赖和文件模块由原生解析器处理。观察及脚本维护通过只读进程口执行，额外访问范围仅包括本次输出文件与会话桥。原生工具模型默认使用 list/read/submit 材料协议整理上下文，仍校验读取授权、材料送达、资源预算和原子发布；Windows 不可用的只读进程隔离不会因此放宽。
 
@@ -96,11 +107,11 @@ Node 程序及其子进程使用本机访问权限。Node 内部的文件和子�
 
 分层与依赖方向由 `check:main-runtime-boundary` 检查：`bootstrap`（启动与对象图装配，`bootstrap/assembly/Composition.ts` 是组合根）、`application`（`runtime/` 执行协调、`state/` 状态与持久化所有者、`services/` 服务流程）、`domain`（`types/`、`rules/`，不依赖上层）、`adapters`（`ipc/`、`hooks/`、`windows/`）、`infrastructure`（`storage/`、`native/`、`HttpClient.ts`、`StandardNodeRuntime.ts`）、`utils`（无状态纯函数）。
 
-主要服务：配置（`ConfigService`，`config/settings.json`）、账号与设备（`CloudAccountService`、`AccountRuntime`）、模型（`@velaros-ai/model` 运行时 + `ModelService`）、主聊天（`ConversationRuntime`、`ChatService`）、长期记忆（`MemoryService`）、后台任务与命令台（`ShellHostRegistry`）、项目文件与 Git 状态（`ProjectFileBrowser`、`ProjectGitStatusReader`、`WorkspaceRootService`）、本轮改动（`ConversationRunChanges`）、浏览器（`BrowserService`、`BrowserUserScriptService`）、附件、更新（`DesktopUpdateService`）、Hook（`VelarHookRuntime`、本机 HTTP 端点、命令网关）。
+主要服务：配置（`ConfigService`，`config/settings.json`）、账号与设备（`CloudAccountService`、`AccountRuntime`）、模型（`@velaros-ai/velaros/model` 运行时 + `ModelService`）、人员（`PeopleService`）、主聊天（`ConversationRuntime`、`ChatService`）、长期记忆（`MemoryService`）、后台任务与命令台（`ShellHostRegistry`）、项目文件与 Git 状态（`ProjectFileBrowser`、`ProjectGitStatusReader`、`WorkspaceRootService`）、本轮改动（`ConversationRunChanges`）、浏览器（`BrowserService`、`BrowserUserScriptService`）、附件、更新（`DesktopUpdateService`）、Hook（`VelarHookRuntime`、本机 HTTP 端点、命令网关）。
 
 ## 长期记忆
 
-长期记忆由 Desktop 后台提取，主模型按需召回。现有记忆开关同时控制增量收集与后台启动；持久待办、退避重试、会话摘要和删除屏障由宿主维护，详见 [自动记忆](./memory.md)。
+长期记忆由 `PersonMemory` 与提供方适配器负责，设置明确选择本地无向量库或 Mem0 Cloud。每次运行固定一个提供方，按账号与 Person 共享记忆；提供方故障跳过该记忆操作，不回退、混合、双写或建立后台重试。Desktop 不自动提取整段归档或维护采集待办，具体合同与真实回执见 [人员长期记忆](./memory.md)。
 
 ## 模型上下文容量
 
@@ -118,16 +129,16 @@ Desktop 主任务不配置累计模型调用数或 token 额度，worker 通过 
 
 ## 渲染层
 
-- 入口 `main.tsx` → `RootRuntime`（路由、配置、账号、i18n）→ `StartupSequence` → `App`（侧栏、顶栏、页面路由）。页面是静态页表（`pages/registry`）：对话、后台任务、归档、个人、用量、设置。路由与导航共用页面表，页面 id 决定导航，当前成员的 space 决定工作区，不另设会话类型轴。
+- 入口 `main.tsx` → `RootRuntime`（路由、配置、账号、i18n）→ `StartupSequence` → `App`（侧栏、顶栏、页面路由）。页面是静态页表（`pages/registry`）：People、对话、后台任务、归档、个人、用量、设置。路由与导航共用页面表；Person 决定执行主体，团队组织工作会话，当前资源与局部预览决定展示。
 - 目录：`components/`（通用与业务组件）、`features/`（chat、project、browser、memory、codeViewer、onboarding、shell…）、`hooks/`（聊天运行时与 store、设置、工作区）、`runtime/`（账号、价格、会话投影、会话渲染槽）、`styles/`、`utils/`、`i18n/`、`ipc.ts`（renderer IPC facade，所有调用经 `rendererIpc`）。
-- 设置页是静态的 tab → 分区表：系统、权限、AI 模型、记忆、能力。Feature 变更统一广播，刷新能力页、权限声明和聊天候选列表。
+- 设置页是静态的 tab → 分区表：系统、权限、AI 模型、记忆、能力。Feature 变更统一广播，刷新能力页与权限声明；Person 默认引用在主进程装配时解析。
 - 构建期 CSP 注入在 `electron.vite.config.ts`；Vite 陈旧 chunk 的自愈见 [renderer-stale-chunk-selfheal.md](./renderer-stale-chunk-selfheal.md)，widget 的沙箱预览见 [html-artifacts.md](./html-artifacts.md)。
 
 系统配置由 Main 的 ConfigService/ConfigStore 负责校验、初始化和规范化，Config_Set 返回实际写入的快照。渲染侧按 system/browser 分域串行提交意图，只发布 Main 确认的值；读取失败时提供重试，未知配置不得提交局部覆盖。
 
 ## 数据根
 
-当前数据格式代际为 4，只接纳同代际标记；不同代际保留原字节并拒绝启动，不读取旧格式或自动迁移，使用新数据目录重新开始。开发版在仓库 `.velaros/data`，正式版在 Electron 的 userData（可用 `VELAROS_DATA_ROOT` 覆盖）。根下有 `config/`（设置）、`logs/`、`electron/`（Electron 自身数据）、`features/`（启停与授权代次）、`skills/`（复用的安装索引、包版本、环境、租约与 npm 缓存）、`plugins/`（发行归档下载与回收）与 `storage/`：`chat/`（`folders.json` 与以完整身份哈希分隔的会话目录）、`long-term-memory/`（一个作用域一个目录的 Markdown 记忆）、`platform/`（Platform 会话状态）等。Platform 数据跟随当前数据根隔离和回收，不读取或迁移旧的 AppData 共享命名空间。
+当前数据格式代际为 6，只接纳同代际标记；不同代际保留原字节并拒绝启动，不读取旧格式或自动迁移，使用新数据目录重新开始。开发版在仓库 `.velaros/data`，正式版在 Electron 的 userData（可用 `VELAROS_DATA_ROOT` 覆盖）。根下有 `config/`（设置）、`logs/`、`electron/`（Electron 自身数据）、`features/`（启停与授权代次）、`skills/`（复用的安装索引、包版本、环境、租约与 npm 缓存）、`plugins/`（发行归档下载与回收）与 `storage/`：`chat/`（`folders.json` 与以完整身份哈希分隔的会话目录）、`people/`（按账号保存不可变人员快照）、`long-term-memory/`（本地适配器按账号与 Person 分区的 Markdown 记忆）、`platform/`（工作会话执行状态、Person 与固定目录绑定）等。Platform 数据跟随当前数据根隔离和回收，不读取或迁移旧的 AppData 共享命名空间。
 
 ## 构建
 
@@ -138,11 +149,11 @@ Desktop 主任务不配置累计模型调用数或 token 额度，worker 通过 
 ## 当前状态
 
 - 已接回当前 Platform：主聊天（ScriptAct）、项目文件与 Git 状态、本轮改动卡（只看不回推）、命令台与后台任务、长期记忆、路径打开与定位、Office 文件预览、浏览器。
-- Feature 统一产品入口、安装与选择；内部 Skill 提供操作知识。旧插件作为发行来源适配，当前分发目录提供 MarkItDown；官方可视化能力复用 widget 展示链路。
+- People 提供人物模板、人员快照和团队工作入口；Feature 统一安装与能力管理，内部 Skill 提供操作知识。旧插件作为发行来源适配，当前分发目录提供 MarkItDown；官方可视化能力复用 widget 展示链路。
 
 ## 工作区与能力组合
 
-工作区由宿主绑定资源。项目工作区直接获得项目事务和代码查询；Browser、JsTs、Office、ComputerUse 与 Widget 随产品提供，出现在 Feature 目录；设置卡片统一显示英文 PascalCase 标题、版本与用途，并标记“官方”。选择后的要求只交给模型，不在卡片展开。聊天框「+」展示用户本次选择的能力，工作区默认项在内部装配。JS/TS 项目可由模型按需加载 jsts，也可在「+」预选，获得固定版本的 typescript、ts-morph、prettier、jsonc-parser、@ast-grep/napi 和 @playwright/test。
+人员配置声明工具与默认 Feature 引用，宿主提供本次工作实际可用的目录、页面和执行端口。Browser、JsTs、Office、ComputerUse 与 Widget 出现在能力目录；设置卡片显示名称、版本、用途和官方标记。主进程组合人员默认引用、资源条件与有效授权，模型按需加载可发现能力；JS/TS 工具由 JsTs 提供，不在聊天框预选。
 
 统一 Skill 租约同时决定 npm 依赖与所声明的宿主能力，普通 Node 包保留原始 API。项目只读语言查询按语言 Skill 贡献装配。通用图片能力由宿主直接提供；项目空间使用项目路径约束，系统与浏览器空间使用会话本机端口。宿主按当前项目根或浏览器会话绑定能力，缺失资源时明确失败。每轮冻结版本与授权，后台进程结束前租约保护依赖。内置 Skill 由产品更新管理，用户安装包按原有导入、升级、删除流程管理。
 
@@ -161,7 +172,7 @@ Desktop 主任务不配置累计模型调用数或 token 额度，worker 通过 
 
 ## 能力分发与内置功能
 
-Computer Use、Office 与可视化随 Desktop 提供，可以按需加载或在聊天中选择。说明通过 `velaros:features.load({id})` 查询，内部并发重复加载合并为一份。Office 使用 `velaros:office-documents` 提供 Word、PowerPoint、Excel 创建与预览以及 PDF 读取和编辑。
+Computer Use、Office 与可视化随 Desktop 提供，通过人员默认引用或按需加载使用。说明通过 `velaros:features.load({id})` 查询，内部并发重复加载合并为一份。Office 使用 `velaros:office-documents` 提供 Word、PowerPoint、Excel 创建与预览以及 PDF 读取和编辑。
 
 MarkItDown 发行归档仍以 `plugin.json`、`skills/`、`resources/` 交付，下载核对版本、平台、长度、SHA-256、路径和清单。导入器将内部说明及资源整体转换为一个 Feature，再由统一环境安装器原子发布。停用、卸载和升级立即撤销后续调用，重新启用使用新的授权代次。
 

@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test'
 
+import { VelarFeaturesModule } from '@velaros-ai/capabilities/features'
+import { VelarCodeModule } from '@velaros-ai/capabilities/project/contracts'
 import type { ActExecutionSummary, ActTurnTrace } from '@velaros-ai/velaros/contracts'
-import { VelarFeaturesModule } from '@velaros-ai/velaros/features'
-import { VelarCodeModule } from '@velaros-ai/velaros/project/contracts'
 
 import { ConversationAnalytics } from '@main/application/runtime/ConversationAnalytics'
 import { AgentConsoleCapability } from '@main/domain/rules/AgentConsoleCapability'

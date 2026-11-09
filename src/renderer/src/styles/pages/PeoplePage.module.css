@@ -1,0 +1,30 @@
+@reference "@/styles/index.css";
+
+.root {
+  @apply flex h-full min-h-0 w-full flex-col overflow-hidden;
+}
+
+.scrollArea {
+  @apply min-h-0 flex-1 overflow-y-auto;
+}
+
+.content {
+  @apply mx-auto flex w-full max-w-[92rem] flex-col gap-8 p-6;
+  padding-top: var(--ui-space-page);
+}
+
+.header {
+  @apply flex flex-wrap items-center justify-between gap-3;
+}
+
+.description {
+  @apply text-sm text-muted-foreground;
+}
+
+.instructions {
+  @apply whitespace-pre-wrap;
+}
+
+.start {
+  @apply h-full justify-center;
+}

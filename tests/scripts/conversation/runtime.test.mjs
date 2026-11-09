@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { homedir, tmpdir } from 'node:os'
@@ -11,14 +10,13 @@ import { pathToFileURL } from 'node:url'
 import { Script } from 'node:vm'
 import { Worker } from 'node:worker_threads'
 
-import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
-import { nodeRuntimePackages } from '@velaros-ai/velaros/script'
 import {
   builtinSkillDirectories,
   BuiltinSkillNames,
   createSkillRegistry,
-  skillComposition,
-} from '@velaros-ai/velaros/skills'
+} from '@velaros-ai/capabilities/skills'
+import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
+import { nodeRuntimePackages } from '@velaros-ai/velaros/script'
 
 const root = resolve(import.meta.dirname, '../../..')
 
@@ -47,7 +45,8 @@ const {
   createConversationConfiguration,
   createWorkerRunChanges,
   createShellHostRegistry,
-  MemoryService,
+  ConversationFixturePerson,
+  createConversationFixtureIdentity,
   AgentFeedbackService,
   FeatureService,
   FeatureStore,
@@ -73,7 +72,7 @@ const workerBuild = spawnSync(
 )
 assert.equal(workerBuild.status, 0, workerBuild.stderr)
 
-test('Feature 可视化选择通过真实 Node 与宿主 SDK 交付小部件', { timeout: 60000 }, async (t) => {
+test('Person 可视化能力通过真实 Node 与宿主 SDK 交付小部件', { timeout: 60000 }, async (t) => {
   const f = await fixture(
     t,
     async function* (input, _signal, call) {
@@ -94,20 +93,14 @@ test('Feature 可视化选择通过真实 Node 与宿主 SDK 交付小部件', {
       `
           ),
         }
-      } else yield { type: 'text', text: done(input, '已按所选能力交付可视化汇报。') }
+      } else yield { type: 'text', text: done(input, '已按人员能力交付可视化汇报。') }
       yield { type: 'finish', reason: 'stop' }
     },
-    { fixtureFeatures: true }
+    { fixtureFeatures: true, fixtureCapabilities: ['visualization'] }
   )
   const feature = (await f.options.features.catalog()).find((item) => item.id === 'visualization')
   assert(feature?.generation)
-  const run = f.runtime.resolve('session').submit(
-    {},
-    {
-      ...request(f.workspace, '分析流程并汇总'),
-      features: [{ id: feature.id, generation: feature.generation, grants: feature.grants }],
-    }
-  )
+  const run = f.runtime.resolve('session').submit({}, request(f.workspace, '分析流程并汇总'))
   await run.accepted
   await run.completed
   assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-8)))
@@ -579,6 +572,7 @@ const execute = (request, code) => `${marker(request)} execute\n${code}\n${marke
 const message = (text) => ({ role: 'user', textBlocks: [text], toolCalls: [] })
 const request = (workspace, text = '检查工作区') => ({
   sessionId: 'session',
+  personId: ConversationFixturePerson.id,
   workspaceRoot: workspace,
   message: message(text),
 })
@@ -759,13 +753,30 @@ async function fixture(t, generate, overrides = {}) {
       fetchPluginArtifact: async () => assert.fail('unexpected download'),
     }
   )
+  const identity = createConversationFixtureIdentity()
+  // 能力引用只在夹具创建时固定，账号与人员仍由显式登录租约核验。
+  const person = overrides.fixtureCapabilities
+    ? Object.freeze({
+        ...ConversationFixturePerson,
+        configuration: Object.freeze({
+          ...ConversationFixturePerson.configuration,
+          capabilities: Object.freeze([...overrides.fixtureCapabilities]),
+        }),
+      })
+    : ConversationFixturePerson
   const options = {
+    ...identity,
+    people: {
+      get: async (personId) => {
+        await identity.people.get(personId)
+        return person
+      },
+    },
     features,
     nodeExecutable: resolveStandardNodeExecutable(),
     shells,
     dataDir: join(directory, 'state'),
-    workspace: () => workspace,
-    shellRoot: () => directory,
+    shellRoot: () => workspace,
     browser: () => ({
       mode: 'external',
       port: () => ({ isActive: () => false, getContext: () => null }),
@@ -816,18 +827,116 @@ test(
   'Desktop sends through the real ScriptAct loop, edits a file, runs a command, streams and restores context',
   { timeout: 30000 },
   async (t) => {
-    const f = await fixture(t, async function* (input, _signal, call) {
-      if (call === 1) {
-        yield {
-          type: 'text',
-          text: execute(
-            input,
-            `import {commit, undo} from 'velaros:project'; import {execa} from 'execa';import {output} from 'velaros';await commit({changes:[{path:'hello.txt',oldText:'before',newText:'after'}]});output((await execa(process.execPath,['-e',"require('node:fs').writeFileSync('shell-proof.txt','verified')"])).exitCode);`
-          ),
-        }
-      } else yield { type: 'text', text: done(input, `回答 ${call}`) }
-      yield { type: 'finish', reason: 'stop' }
-    })
+    const historyPages = []
+    const memoryReads = []
+    let memoryProvider = 'local'
+    let closedControls = 0
+    const f = await fixture(
+      t,
+      async function* (input, _signal, call) {
+        if (call === 1) {
+          yield {
+            type: 'text',
+            text: execute(
+              input,
+              `import assert from 'node:assert/strict';
+              import {commit, undo} from 'velaros:project'; import {execa} from 'execa';import {output} from 'velaros';
+              import {recall,status} from 'velaros:person-memory';
+              await commit({changes:[{path:'hello.txt',oldText:'before',newText:'after'}]});
+              output((await execa(process.execPath,['-e',"require('node:fs').writeFileSync('shell-proof.txt','verified')"])).exitCode);
+              const memory=await recall({query:'首次执行的人员记忆'});
+              assert.equal(memory.provider,'local');
+              await assert.rejects(status({source:memory.source,id:'not-a-cloud-event'}),error=>error.code==='UNAVAILABLE');
+              console.log('LOCAL-MEMORY-BOUND');`
+            ),
+          }
+        } else if (call === 3) {
+          yield {
+            type: 'text',
+            text: execute(
+              input,
+              `import assert from 'node:assert/strict';
+              import {recall,status} from 'velaros:person-memory';
+              const memory=await recall({query:'重新打开后的人员记忆'});
+              assert.equal(memory.provider,'mem0');
+              assert.equal(typeof status,'function');
+              console.log('CLOUD-MEMORY-BOUND');`
+            ),
+          }
+        } else if (call === 5) {
+          yield {
+            type: 'text',
+            text: execute(
+              input,
+              `import assert from 'node:assert/strict';
+              import {readFile,writeFile} from 'node:fs/promises';import {join} from 'node:path';
+              const catalog=JSON.parse(await readFile(join(process.env.VELAROS_HOST_DIR,'index.json'),'utf8'));
+              const moduleId='velaros:person-memory';
+              assert.equal(catalog.capabilities.some(item=>item.module===moduleId),false);
+              await assert.rejects(async()=>{
+                const memory=await import(moduleId);
+                await memory.recall({query:'记忆禁用后不允许读取'});
+              },error=>['PERMISSION','CAPABILITY_DENIED'].includes(error.code));
+              await writeFile('memory-disabled.txt','disabled');
+              console.log('PERSON-MEMORY-DISABLED');`
+            ),
+          }
+        } else yield { type: 'text', text: done(input, `回答 ${call}`) }
+        yield { type: 'finish', reason: 'stop' }
+      },
+      {
+        memory: async (personId) => {
+          const provider = memoryProvider
+          const accountId = f.options.account()
+          const lease = f.options.access.createLease()
+          assert.equal(personId, ConversationFixturePerson.id)
+          await f.options.people.get(personId)
+          lease.assertCurrent()
+          assert.equal(f.options.account(), accountId)
+          if (provider === 'disabled') return undefined
+          const source = `${provider}:fixture-person-memory`
+          // 只替换提供方 I/O；执行归属、账号代次和取消仍走真实夹具合同。
+          return Object.freeze({
+            provider,
+            source,
+            recall: async (query, signal) => {
+              lease.assertCurrent()
+              signal?.throwIfAborted()
+              assert.equal(f.options.account(), accountId)
+              memoryReads.push({ provider, personId, query })
+              return { provider, source, status: 'completed', records: [] }
+            },
+            list: async () => assert.fail('This execution does not browse stored memories'),
+            remember: async () => assert.fail('This execution does not write memories'),
+            remove: async () => assert.fail('This execution does not remove memories'),
+            ...(provider === 'mem0'
+              ? {
+                  status: async () => assert.fail('This execution has not submitted a cloud event'),
+                }
+              : {}),
+          })
+        },
+        control: async (options) => {
+          const handle = await new WorkspaceSession({
+            shells: f.shells,
+            nodeExecutable: f.options.nodeExecutable,
+          }).openControl(options)
+          return {
+            session: handle.session,
+            trace: async (query) => {
+              const page = await handle.trace(query)
+              historyPages.push(page)
+              return page
+            },
+            traceBranches: () => handle.traceBranches(),
+            close: async () => {
+              await handle.close()
+              closedControls++
+            },
+          }
+        },
+      }
+    )
     await writeFile(join(f.workspace, 'hello.txt'), 'before\n')
     const port = f.runtime.resolve('session')
     const run = port.submit({}, request(f.workspace))
@@ -869,32 +978,31 @@ test(
       scripts.length,
       'unchanged script cards are delivered once'
     )
-    const { createRuntime } = await import('@velaros-ai/velaros')
-    const historyRuntime = await createRuntime({
-      dataDir: join(f.options.dataDir, createHash('sha256').update('session').digest('hex')),
-      project: false,
-      agents: false,
-      search: false,
-      memory: false,
-    })
-    try {
-      const history = await historyRuntime.trace('session')
-      assert(
-        history.turns.some((turn) =>
+    const framesBeforeTrace = f.frames.length
+    await f.runtime.debugTrace('session')
+    assert(historyPages.length > 0)
+    assert(
+      historyPages.some((page) =>
+        page.turns.some((turn) =>
           turn.invocations.some(
             (call) =>
               call.summary.moduleId === 'velaros:project' &&
               call.summary.operation === 'commit' &&
               call.summary.status === 'succeeded'
           )
-        ),
-        'execution history is readable after the execution owner closed, without a model'
-      )
-    } finally {
-      await historyRuntime.close()
-    }
+        )
+      ),
+      'execution history is readable after the execution owner closed, without a model'
+    )
+    assert.equal(f.frames.length, framesBeforeTrace)
+    assert.equal(closedControls, 1, 'the product closes its temporary control lease')
     assert.equal((await port.status()).running, false)
+    assert.deepEqual(
+      memoryReads.map((read) => read.provider),
+      ['local']
+    )
     await f.runtime.close()
+    memoryProvider = 'mem0'
     const reopened = createConversationRuntime(f.options)
     t.after(() => reopened.close())
     const continuation = reopened
@@ -903,10 +1011,32 @@ test(
     await continuation.accepted
     await continuation.completed
     assert.equal(f.configurations(), 2, 'each send refreshes the host model configuration')
+    assert.deepEqual(
+      memoryReads.map((read) => read.provider),
+      ['local', 'mem0']
+    )
+    assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
     assert(
       JSON.stringify(f.frames.at(-1)).includes('检查工作区'),
       'original user input survives runtime close/reopen'
     )
+    await reopened.close()
+    memoryProvider = 'disabled'
+    const disabled = createConversationRuntime(f.options)
+    t.after(() => disabled.close())
+    const withoutMemory = disabled
+      .resolve('session')
+      .submit({}, request(f.workspace, '关闭人员记忆后继续'))
+    await withoutMemory.accepted
+    await withoutMemory.completed
+    assert.equal(f.configurations(), 3)
+    assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
+    assert.equal(await readFile(join(f.workspace, 'memory-disabled.txt'), 'utf8'), 'disabled')
+    assert.deepEqual(
+      memoryReads.map((read) => read.provider),
+      ['local', 'mem0']
+    )
+    assert.equal(f.frames.length, 6)
   }
 )
 
@@ -1278,6 +1408,7 @@ test(
   { timeout: 15000 },
   async (t) => {
     let firstSignal
+
     // eslint-disable-next-line require-yield -- 模型保持请求在途，直到用户明确停止。
     const f = await fixture(t, async function* (_input, signal) {
       firstSignal = signal
@@ -1533,88 +1664,6 @@ test('Desktop retains workspace binding and project access across submissions', 
   await assert.rejects(changed.completed, /工作区已经变化/)
 })
 
-test('Desktop captures durable memory without a main-model save and recalls it in another session', async (t) => {
-  const root = join(build, 'automatic-memory')
-  const memory = new MemoryService({
-    root,
-    enabled: () => true,
-    capture: {
-      account: () => 'fixture-account',
-      assertAccess: () => () => {},
-      extract: async ({ source }) => ({
-        summary: '用户希望结论先行。',
-        memories: [
-          {
-            id: 'reply-style',
-            type: 'feedback',
-            title: 'AUTO-MEMORY-UNIQUE',
-            description: '答复先给结论',
-            content: '用户要求先给结论。',
-            evidence: { quote: `任务 ${source.task.taskId} 的归档材料` },
-          },
-        ],
-      }),
-    },
-  })
-  t.after(() => memory.capture.close())
-  const f = await fixture(
-    t,
-    async function* (input, _signal, call) {
-      yield {
-        type: 'text',
-        text:
-          call <= 15
-            ? execute(input, `export default ${call};`)
-            : call === 17
-              ? execute(
-                  input,
-                  "import {memory} from 'velaros:system';import {output} from 'velaros';output(await memory.recall({id:'reply-style'}));"
-                )
-              : done(input),
-      }
-      yield { type: 'finish', reason: 'stop' }
-    },
-    {
-      memory: (sendRequest, workspace) =>
-        memory.forRun({
-          sessionId: sendRequest.sessionId,
-          space: sendRequest.space,
-          workspace,
-        }),
-      deleteMemorySession: (sessionId) => memory.capture.deleteSession(sessionId),
-    }
-  )
-  const first = f.runtime
-    .resolve('session')
-    .submit({}, { ...request(f.workspace, '以后答复先给结论。'), space: 'project' })
-  await first.accepted
-  await first.completed
-  await memory.capture.processPending()
-  assert.equal((await memory.listEntries(`project:${f.workspace}`)).length, 0)
-  const pending = JSON.parse(await readFile(join(root, '.capture', 'state.json'), 'utf8'))
-  assert.equal(pending.jobs[0].task.completedTurns, 16)
-  assert.match(pending.jobs[0].task.messageId, /^conversation:run:[^:]+$/u)
-  await memory.capture.acknowledgeTask('session', [pending.jobs[0].task.messageId])
-  await new Promise((resolve) => setTimeout(resolve, 3100))
-  await memory.capture.processPending()
-  assert.equal((await memory.listEntries(`project:${f.workspace}`))[0]?.title, 'AUTO-MEMORY-UNIQUE')
-  const second = f.runtime.resolve('next-session').submit(
-    {},
-    {
-      ...request(f.workspace, '按之前的偏好回复。'),
-      sessionId: 'next-session',
-      space: 'project',
-    }
-  )
-  await second.accepted
-  await second.completed
-  assert(JSON.stringify(f.frames.at(-1)).includes('AUTO-MEMORY-UNIQUE'))
-  assert(f.frames.every((frame) => !frame.instructions.includes('AUTO-MEMORY-UNIQUE')))
-  await f.runtime.deleteSession('next-session')
-  await memory.capture.processPending()
-  assert.equal((await memory.listEntries(`project:${f.workspace}`)).length, 1)
-})
-
 test('Desktop completion waits for its durable stream delivery barrier', async (t) => {
   let release
   const barrier = new Promise((resolve) => {
@@ -1835,9 +1884,9 @@ test('a browser session drives its page through velaros:browser and sees the pag
   )
 })
 
-test('browser workspace merges its internal Skill with an explicit selection once', async (t) => {
-  for (const explicitlySelected of [false, true]) {
-    await t.test(`explicit selection: ${explicitlySelected}`, async (t) => {
+test('browser workspace merges its internal Skill with a Person capability once', async (t) => {
+  for (const personDefault of [false, true]) {
+    await t.test(`Person capability: ${personDefault}`, async (t) => {
       const f = await fixture(
         t,
         async function* (input, _signal, call) {
@@ -1862,6 +1911,7 @@ test('browser workspace merges its internal Skill with an explicit selection onc
           yield { type: 'finish', reason: 'stop' }
         },
         {
+          fixtureCapabilities: personDefault ? [BuiltinSkillNames.browser] : [],
           browser: () => ({
             mode: 'embedded',
             port: () => assert.fail('Loading a Skill must not launch a browser'),
@@ -1869,23 +1919,11 @@ test('browser workspace merges its internal Skill with an explicit selection onc
           }),
         }
       )
-      const skills = explicitlySelected
-        ? skillComposition.select(
-            await f.options.features.runtime().list(),
-            [],
-            [BuiltinSkillNames.browser]
-          )
-        : []
       const run = f.runtime.resolve('session').submit(
         {},
         {
           ...request(f.workspace, '核对浏览器工作区的 Skill'),
           space: 'browser',
-          features: skills.map((item) => ({
-            id: item.name,
-            generation: item.generation,
-            grants: item.grants,
-          })),
         }
       )
       await run.accepted
@@ -2418,6 +2456,7 @@ test('cancelAll aborts configuration and opening before admission and awaits a l
       return {
         session: {
           cancel() {},
+
           // eslint-disable-next-line require-yield -- 假会话：只记提交次数，不产出事件
           async *submit() {
             submitted++
@@ -2897,7 +2936,7 @@ test(
 )
 
 test(
-  'Desktop conversations load installed Features on demand and retain explicit capability grants',
+  'Desktop conversations load installed Features on demand and revoke stale capability grants',
   { timeout: 30000 },
   async (t) => {
     const directory = await realpath(await mkdtemp(join(tmpdir(), 'desktop-skill-conversation-')))
@@ -2933,7 +2972,7 @@ test(
         schemaVersion: 1,
         id: 'conversation-proof',
         name: 'Conversation proof',
-        description: 'Proves on-demand activation and explicit grants.',
+        description: 'Proves on-demand activation and capability authorization.',
         version: '1.0.0',
         instructions: 'SKILL.md',
         implicit: true,
@@ -2967,7 +3006,7 @@ test(
     const f = await fixture(
       t,
       async function* (input, _signal, call) {
-        if (call === 5) {
+        if (call === 1) {
           yield {
             type: 'text',
             text: execute(
@@ -2977,12 +3016,37 @@ test(
               import {list,load} from 'velaros:features';
               let imported=false;
               try { await import('conversation-proof'); imported=true } catch {}
-              assert.equal(imported,false,'Unselected dependencies must stay unloaded');
+              assert.equal(imported,false,'Dependencies must stay unloaded until activation');
               assert.equal((await list()).find(feature=>feature.id==='conversation-proof').enabled,true);
               const [first,second]=await Promise.all([load({id:'conversation-proof'}),load({id:'conversation-proof'})]);
               assert.equal(first.instructions,${JSON.stringify(instructions)});
               assert.deepEqual(first,second);
               console.log('ON-DEMAND-SKILL-LOADED');
+            `
+            ),
+          }
+          yield { type: 'finish', reason: 'stop' }
+          return
+        }
+        if (call === 3) {
+          await f.options.features.setEnabled('conversation-proof', false)
+          await f.options.features.setEnabled('conversation-proof', true)
+          const current = (await f.options.features.catalog()).find(
+            (feature) => feature.id === 'conversation-proof'
+          )
+          assert(current?.generation)
+          assert.notEqual(current.generation, installed.generation)
+          yield {
+            type: 'text',
+            text: execute(
+              input,
+              `
+              import assert from 'node:assert/strict';
+              import {writeFile} from 'node:fs/promises';
+              import {identity} from 'skill:conversation-proof';
+              await assert.rejects(identity(),error=>error.code==='PERMISSION');
+              await writeFile('skill-denied.json',JSON.stringify({denied:true}));
+              console.log('STALE-SKILL-GRANT-DENIED');
             `
             ),
           }
@@ -3000,17 +3064,12 @@ test(
       const skill=catalog.skills.find(item=>item.name==='conversation-proof');
       if(!(await management.guide()).includes('feature.json')) throw Error('guide missing');
       const available=catalog.capabilities.some(item=>item.module==='skill:conversation-proof');
-      let identity=null, denied=false;
-      try {identity=await (await import('skill:conversation-proof')).identity()}
-      catch(error) {if(error.code!=='PERMISSION')throw error;denied=true}
-      await writeFile('skill-proof.json',JSON.stringify({value,document,available,identity,denied,grants:skill.capabilities}));
+      const identity=await (await import('skill:conversation-proof')).identity();
+      await writeFile('skill-proof.json',JSON.stringify({value,document,available,identity,grants:skill.capabilities}));
     `
         yield {
           type: 'text',
-          text:
-            call === 1 || call === 3 || call === 6
-              ? execute(input, code)
-              : done(input, 'Skill verified'),
+          text: call === 2 ? execute(input, code) : done(input, 'Skill verified'),
         }
         yield { type: 'finish', reason: 'stop' }
       },
@@ -3018,18 +3077,7 @@ test(
     )
     t.after(() => rm(directory, { recursive: true, force: true }))
     const port = f.runtime.resolve('session')
-    const chosen = {
-      name: installed.manifest.name,
-      generation: installed.generation,
-      grants: ['skill:conversation-proof'],
-    }
-    const run = port.submit(
-      {},
-      {
-        ...request(f.workspace, '验证已选择的 Skill'),
-        features: [{ id: chosen.name, generation: chosen.generation, grants: chosen.grants }],
-      }
-    )
+    const run = port.submit({}, request(f.workspace, '验证按需加载的能力与授权'))
     await run.accepted
     await run.completed
     const first = JSON.parse(await readFile(join(f.workspace, 'skill-proof.json'), 'utf8'))
@@ -3038,7 +3086,6 @@ test(
     assert.equal(first.identity.cwd, f.workspace)
     assert.notEqual(first.identity.pid, process.pid)
     assert.equal(first.available, true)
-    assert.equal(first.denied, false)
     assert.deepEqual(first.grants, ['skill:conversation-proof'])
     assert(
       !f.frames[0].instructions.includes(instructions),
@@ -3055,41 +3102,12 @@ test(
           call.status === 'succeeded'
       )
     )
-    const next = port.submit(
-      {},
-      {
-        ...request(f.workspace, '验证本轮授权隔离'),
-        features: [{ id: chosen.name, generation: chosen.generation, grants: [] }],
-      }
-    )
-    await next.accepted
-    await next.completed
-    const second = JSON.parse(await readFile(join(f.workspace, 'skill-proof.json'), 'utf8'))
-    assert.deepEqual(second, {
-      value: 42,
-      document: instructions,
-      available: false,
-      identity: null,
+    assert.deepEqual(JSON.parse(await readFile(join(f.workspace, 'skill-denied.json'), 'utf8')), {
       denied: true,
-      grants: [],
     })
+    assert.match(JSON.stringify(f.frames), /ON-DEMAND-SKILL-LOADED/u)
+    assert.match(JSON.stringify(f.frames), /STALE-SKILL-GRANT-DENIED/u)
     assert.equal(f.frames.length, 4)
-    const plain = f.runtime.resolve('plain-session').submit(
-      {},
-      {
-        ...request(f.workspace, '未选择 Skill 的会话'),
-        sessionId: 'plain-session',
-      }
-    )
-    await plain.accepted
-    await plain.completed
-    const onDemand = JSON.parse(await readFile(join(f.workspace, 'skill-proof.json'), 'utf8'))
-    assert.equal(onDemand.value, 42)
-    assert.equal(onDemand.document, instructions)
-    assert.equal(onDemand.available, true)
-    assert.equal(onDemand.denied, false)
-    assert.equal(onDemand.identity.cwd, f.workspace)
-    assert.equal(f.frames.length, 7)
     assert.equal(f.events.at(-1).payload.kind, 'done')
     await f.runtime.close()
     assert.deepEqual(await readdir(join(store, 'leases')), [])
@@ -3143,26 +3161,14 @@ test(
         }
         yield { type: 'finish', reason: 'stop' }
       },
-      { feedback }
+      { feedback, fixtureCapabilities: ['@velaros-ai/skill-problem-feedback'] }
     )
     const installed = (await f.options.features.runtime().list()).find(
       (skill) => skill.manifest.name === '@velaros-ai/skill-problem-feedback'
     )
     assert.equal(installed.builtin, true)
     const port = f.runtime.resolve('session')
-    const run = port.submit(
-      {},
-      {
-        ...request(f.workspace, 'Report this VelarOS issue'),
-        features: [
-          {
-            id: installed.manifest.name,
-            generation: installed.generation,
-            grants: ['velaros:feedback'],
-          },
-        ],
-      }
-    )
+    const run = port.submit({}, request(f.workspace, 'Report this VelarOS issue'))
     await run.accepted
     await until(
       async () => (await port.pending('confirmation')).available || !(await port.status()).running
@@ -3194,90 +3200,70 @@ test(
 )
 
 test(
-  'Desktop builtin Office and Computer Use follow chat selection and lazy skill lookup',
+  'Desktop builtin Office and Computer Use follow Person capabilities and lazy skill lookup',
   { timeout: 30000 },
   async (t) => {
-    for (const selected of [false, true])
-      await t.test(`selected: ${selected}`, async (t) => {
-        const typed = []
-        const f = await fixture(
-          t,
-          async function* (input, _signal, call) {
-            yield {
-              type: 'text',
-              text:
-                call === 1
-                  ? execute(
-                      input,
-                      `
+    const typed = []
+    const f = await fixture(
+      t,
+      async function* (input, _signal, call) {
+        yield {
+          type: 'text',
+          text:
+            call === 1
+              ? execute(
+                  input,
+                  `
         import {readFile,writeFile} from 'node:fs/promises';
         import {join} from 'node:path';
         const catalog=JSON.parse(await readFile(join(process.env.VELAROS_HOST_DIR,'index.json'),'utf8'));
         const available = catalog.capabilities.map((item)=>item.module);
-        if(available.includes('velaros:office-documents') !== ${selected} || available.includes('velaros:computer') !== ${selected}) throw Error('selection did not control host capabilities');
+        if(!available.includes('velaros:office-documents') || !available.includes('velaros:computer')) throw Error('Person capabilities did not reach the host');
         if(available.includes('velaros:markitdown')) throw Error('uninstalled plugin was exposed');
-        ${
-          selected
-            ? `
-          const {load}=await import('velaros:features');
-          const guides=await Promise.all(['@velaros-ai/skill-office','@velaros-ai/skill-computeruse'].map(id=>load({id})));
-          if(!guides.every(item=>item.instructions)) throw Error('skill instructions unavailable');
-          const {createWord,preview}=await import('velaros:office-documents');
-          const written=await createWord({outputPath:'plugin-report.docx',content:'# Plugin proof'});
-          const checked=await preview({inputPath:written.path});
-          if(checked.kind!=='docx') throw Error('office preview failed');
-          const {typeText}=await import('velaros:computer');
-          await typeText({text:'selection-proof'});
-        `
-            : ''
-        }
+        const {load}=await import('velaros:features');
+        const guides=await Promise.all(['@velaros-ai/skill-office','@velaros-ai/skill-computeruse'].map(id=>load({id})));
+        if(!guides.every(item=>item.instructions)) throw Error('skill instructions unavailable');
+        const {createWord,preview}=await import('velaros:office-documents');
+        const written=await createWord({outputPath:'plugin-report.docx',content:'# Plugin proof'});
+        const checked=await preview({inputPath:written.path});
+        if(checked.kind!=='docx') throw Error('office preview failed');
+        const {typeText}=await import('velaros:computer');
+        await typeText({text:'person-capability-proof'});
         console.log('BUILTIN-SKILL-PROOF');
       `
-                    )
-                  : done(input),
-            }
-            yield { type: 'finish', reason: 'stop' }
+                )
+              : done(input),
+        }
+        yield { type: 'finish', reason: 'stop' }
+      },
+      {
+        fixtureCapabilities: ['@velaros-ai/skill-office', '@velaros-ai/skill-computeruse'],
+        computer: {
+          ensureAvailable: async () => ({
+            available: true,
+            reason: 'available',
+            detail: null,
+          }),
+          typeText: async (text) => {
+            typed.push(text)
+            return { typed: text.length }
           },
-          {
-            computer: {
-              ensureAvailable: async () => ({
-                available: true,
-                reason: 'available',
-                detail: null,
-              }),
-              typeText: async (text) => {
-                typed.push(text)
-                return { typed: text.length }
-              },
-            },
-          }
-        )
-        const selection = selected
-          ? skillComposition.select(
-              await f.options.features.runtime().list(),
-              [],
-              ['@velaros-ai/skill-office', '@velaros-ai/skill-computeruse']
-            )
-          : []
-        const run = f.runtime.resolve('session').submit(
-          {},
-          {
-            ...request(undefined, 'Verify selected skills'),
-            space: 'system',
-            features: selection.map((item) => ({
-              id: item.name,
-              generation: item.generation,
-              grants: item.grants,
-            })),
-          }
-        )
-        await run.accepted
-        await run.completed
-        assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-6)))
-        assert.deepEqual(typed, selected ? ['selection-proof'] : [])
-        assert.match(JSON.stringify(f.frames[1]), /BUILTIN-SKILL-PROOF/u)
-        assert.doesNotMatch(f.frames[0].compiledPrompt, /先截图观察当前画面/u)
-      })
+        },
+      }
+    )
+    const run = f.runtime.resolve('session').submit(
+      {},
+      {
+        ...request(undefined, 'Verify Person capabilities'),
+        space: 'system',
+      }
+    )
+    await run.accepted
+    await run.completed
+    assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-6)))
+    assert.deepEqual(typed, ['person-capability-proof'])
+    assert.match(JSON.stringify(f.frames[1]), /BUILTIN-SKILL-PROOF/u)
+    assert.doesNotMatch(f.frames[0].compiledPrompt, /先截图观察当前画面/u)
   }
 )
 
@@ -3870,7 +3856,6 @@ test('project browser Skill routes browser, devtools and CDP through the Desktop
         {
           ...request(space === 'system' ? undefined : f.workspace, '打开网页并调试'),
           space,
-          features: [],
         }
       )
       await run.accepted

@@ -1,4 +1,4 @@
-import { isBlank, isEmpty, isNonBlankString, isPresent, toNullable } from '@velaros-ai/velaros/core'
+import { isBlank, isNonBlankString, isPresent, toNullable } from '@velaros-ai/velaros/core'
 
 import type { ChatMessagePaging, ChatSession } from '../../runtime/models/chatTypes'
 
@@ -14,33 +14,18 @@ interface ImmediateChatSessionPersistenceOptions {
   fingerprint?: (session: ChatSession) => string
 }
 
-function timelineHasPersistableMessages(
-  messages: readonly unknown[],
-  messagePaging: LooseOptional<ChatMessagePaging>
-): boolean {
-  return !isEmpty(messages) || (messagePaging?.totalCount ?? 0) > 0
+export function shouldPersistChatSessionToDisk(session: ChatSession): boolean {
+  // 只有已关联人员的真实执行会话进入持久化；占位会话不通过资源或消息被隐式认领。
+  return (
+    isNonBlankString(session.personId) &&
+    isNonBlankString(session.id) &&
+    isNonBlankString(session.folderId)
+  )
 }
-
-function sessionHasPersistableConversation(session: ChatSession): boolean {
-  // 会话一旦实体化进 chat.sessions，就代表用户创建过的状态；占位会话不会进入该数组。
-  if (isNonBlankString(session.id) && isNonBlankString(session.folderId)) return true
-  if (timelineHasPersistableMessages(session.messages, session.messagePaging)) return true
-  // 工作区被实际使用过也值得持久化：浏览器工作区记录了网址 / 项目工作区挂载了根目录。
-  if (isNonBlankString(session.browserSiteUrl)) return true
-  if (isNonBlankString(session.rootPath)) return true
-
-  return false
-}
-
-export const shouldPersistChatSessionToDisk = sessionHasPersistableConversation
 
 export function getPersistableChatSessionsForDisk(sessions: readonly ChatSession[]): ChatSession[] {
-  // folder 级完整持久化：只要 folder 内有任一可持久化成员，就连同其它成员（含空的系统成员）一起存，
-  // 保证重启后对话结构完整、不丢成员。
-  const persistableFolderIds = new Set(
-    sessions.filter(shouldPersistChatSessionToDisk).map((session) => session.folderId)
-  )
-  return sessions.filter((session) => persistableFolderIds.has(session.folderId))
+  // 未选人的占位会话不随同组的真实工作记录落盘。
+  return sessions.filter(shouldPersistChatSessionToDisk)
 }
 
 export { getPersistableChatSessionsForDisk as chooseRestoredChatSessionsForStartup }
@@ -80,6 +65,7 @@ function buildRuntimeInteractionFingerprint(session: ChatSession): Record<string
 function buildProjectContextFingerprint(context: ChatSession): Record<string, unknown> {
   return {
     id: context.id,
+    personId: context.personId,
     folderId: context.folderId,
     title: context.title,
     isMemberPinned: context.isMemberPinned,
@@ -112,6 +98,7 @@ export function buildImmediateChatSessionPersistenceFingerprint(
     settledSequence: session.isStreaming ? undefined : session.streamRecoveryCheckpoint?.sequence,
     workspaceContext: buildProjectContextFingerprint(session),
     projectRef: session.rootPath,
+    resourceView: session.resourceView,
     workspaceSourceRoot: session.workspaceSourceRoot,
     selectedProvider: session.selectedProvider,
     selectedModel: session.selectedModel,

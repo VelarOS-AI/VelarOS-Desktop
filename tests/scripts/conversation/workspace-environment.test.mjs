@@ -7,9 +7,9 @@ import { DatabaseSync } from 'node:sqlite'
 import { after, test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 
+import { builtinSkillDirectories, createSkillRegistry } from '@velaros-ai/capabilities/skills'
 import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
 import { nodeRuntimePackages } from '@velaros-ai/velaros/script'
-import { builtinSkillDirectories, createSkillRegistry } from '@velaros-ai/velaros/skills'
 
 const root = resolve(import.meta.dirname, '../../..')
 await mkdir(join(root, '.velaros/workspace'), { recursive: true })

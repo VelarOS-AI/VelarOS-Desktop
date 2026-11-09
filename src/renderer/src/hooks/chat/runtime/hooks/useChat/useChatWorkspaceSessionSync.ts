@@ -1,9 +1,11 @@
 import { useEffect } from 'react'
 import type { DesktopSpaceOverview } from '@velaros/ipc'
 
+import { isPresent } from '@velaros-ai/velaros/core'
 import type { Result } from '@velaros-ai/velaros/core/result'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import { isSiteBoundSpace } from '@/components/business/workspace/workspaceSpaceDescriptors'
 import { syncWorkspaceForActiveChatSession } from '@/hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 
 interface DesktopSpaceSyncApi {
@@ -35,19 +37,24 @@ export function useChatWorkspaceSessionSyncEffect(params: {
     activeWorkspaceContextSpace,
     spaceSelectionApi,
   } = params
+  // 浏览器预览地址不属于项目执行绑定，不能用其变化重复同步项目目录。
+  const browserSiteUrl =
+    isPresent(activeWorkspaceContextSpace) && isSiteBoundSpace(activeWorkspaceContextSpace)
+      ? activeWorkspaceContextBrowserSiteUrl
+      : null
 
   useEffect(() => {
     if (!enabled) return
 
     void syncWorkspaceForActiveChatSession(sessionId, {
       activeWorkspaceContextRootPath,
-      activeWorkspaceContextBrowserSiteUrl,
+      activeWorkspaceContextBrowserSiteUrl: browserSiteUrl,
       activeWorkspaceContextSpace,
       spaceSelectionApi,
     })
   }, [
     activeWorkspaceContextRootPath,
-    activeWorkspaceContextBrowserSiteUrl,
+    browserSiteUrl,
     activeWorkspaceContextSpace,
     enabled,
     sessionId,

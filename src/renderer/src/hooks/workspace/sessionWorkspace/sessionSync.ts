@@ -6,7 +6,7 @@
  */
 import type { DesktopSpaceOverview } from '@velaros/ipc'
 
-import type { BrowserNavigationHistoryRestore } from '@velaros-ai/velaros/browser/contracts'
+import type { BrowserNavigationHistoryRestore } from '@velaros-ai/capabilities/browser/contracts'
 
 import type { PersistedSessionWorkspace } from './persistedWorkspace'
 import {

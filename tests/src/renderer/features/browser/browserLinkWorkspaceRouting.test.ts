@@ -7,16 +7,11 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { mock, spyOn } from 'bun:test'
 
-import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-
 import {
   resolveBrowserLinkWorkspaceAction,
   shouldOpenBrowserSideChatInitially,
 } from '../../../../../src/renderer/src/features/browser/browserLinkWorkspaceRouting'
 import { shouldPresentBrowserWorkspaceStage } from '../../../../../src/renderer/src/features/browser/browserWorkspacePresentation'
-import { selectOrCreateFolderMemberSession } from '../../../../../src/renderer/src/hooks/chat/state/session/chatFolderState'
-import { createFreshFolder } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
-import { getSelectedChatSession } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionSelection.pure'
 
 void describe('browser link workspace routing', () => {
   void test('renders the start search and address controls as one visual input layer', () => {
@@ -155,28 +150,25 @@ void describe('browser link workspace routing', () => {
     )
   })
 
-  void test('restores the browser stage from the persisted member space alone', () => {
-    assert.equal(shouldPresentBrowserWorkspaceStage(WorkspaceSpaceKind.Browser), true)
-    assert.equal(shouldPresentBrowserWorkspaceStage(WorkspaceSpaceKind.System), false)
-    assert.equal(shouldPresentBrowserWorkspaceStage(WorkspaceSpaceKind.Project), false)
+  void test('restores the browser stage from the persisted resource view', () => {
+    assert.equal(shouldPresentBrowserWorkspaceStage('browser'), true)
+    assert.equal(shouldPresentBrowserWorkspaceStage('files'), false)
   })
 
-  void test('creates a browser workspace from system and project workspaces', () => {
-    for (const currentSpace of [WorkspaceSpaceKind.System, WorkspaceSpaceKind.Project]) {
-      assert.deepEqual(
-        resolveBrowserLinkWorkspaceAction({
-          currentSpace,
-          targetUrl: 'https://github.com/trending',
-        }),
-        { kind: 'create-workspace', url: 'https://github.com/trending' }
-      )
-    }
-  })
-
-  void test('navigates the current browser workspace and ignores the same page', () => {
+  void test('opens the browser view from files without creating a workspace', () => {
     assert.deepEqual(
       resolveBrowserLinkWorkspaceAction({
-        currentSpace: WorkspaceSpaceKind.Browser,
+        currentView: 'files',
+        targetUrl: 'https://github.com/trending',
+      }),
+      { kind: 'open-browser', url: 'https://github.com/trending' }
+    )
+  })
+
+  void test('navigates the current browser view and ignores the same page', () => {
+    assert.deepEqual(
+      resolveBrowserLinkWorkspaceAction({
+        currentView: 'browser',
         currentUrl: 'https://github.com/trending',
         targetUrl: 'https://github.com/openai',
       }),
@@ -184,7 +176,7 @@ void describe('browser link workspace routing', () => {
     )
     assert.deepEqual(
       resolveBrowserLinkWorkspaceAction({
-        currentSpace: WorkspaceSpaceKind.Browser,
+        currentView: 'browser',
         currentUrl: 'https://github.com/trending',
         targetUrl: 'https://github.com/trending',
       }),
@@ -192,7 +184,7 @@ void describe('browser link workspace routing', () => {
     )
   })
 
-  void test('starts link-created browser workspaces with the side chat hidden', () => {
+  void test('starts a browser view without messages with the side chat hidden', () => {
     assert.equal(
       shouldOpenBrowserSideChatInitially({
         browserSiteUrl: 'https://github.com/trending',
@@ -208,31 +200,5 @@ void describe('browser link workspace routing', () => {
       true
     )
     assert.equal(shouldOpenBrowserSideChatInitially({ isLanding: true }), true)
-  })
-
-  void test('adds every non-browser link as a new member of the current folder', () => {
-    const { folder, session } = createFreshFolder({ id: 'current-folder' })
-    const initialState = {
-      folders: [folder],
-      sessions: [session],
-      activeFolderId: folder.id,
-    }
-    const first = selectOrCreateFolderMemberSession(initialState, folder.id, {
-      space: WorkspaceSpaceKind.Browser,
-      browserSiteUrl: 'https://github.com/trending',
-      forceNew: true,
-    })
-    const firstBrowserMember = getSelectedChatSession(first)
-    const second = selectOrCreateFolderMemberSession(first, folder.id, {
-      space: WorkspaceSpaceKind.Browser,
-      browserSiteUrl: 'https://news.ycombinator.com/',
-      forceNew: true,
-    })
-    const secondBrowserMember = getSelectedChatSession(second)
-
-    assert.equal(firstBrowserMember?.folderId, folder.id)
-    assert.equal(secondBrowserMember?.folderId, folder.id)
-    assert.notEqual(firstBrowserMember?.id, secondBrowserMember?.id)
-    assert.equal(secondBrowserMember?.browserSiteUrl, 'https://news.ycombinator.com/')
   })
 })

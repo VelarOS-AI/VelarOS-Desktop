@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 // 用途：真实 Desktop Pacer / 会话序列化 / StateStore / 恢复日志的组合回归；只写独占临时数据根。
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -9,16 +9,16 @@ import { StreamRecoveryStore } from '../../src/main/application/state/StreamReco
 import { assembleChatStores } from '../../src/main/bootstrap/assembly/chatStores'
 import { storagePathService } from '../../src/main/bootstrap/assembly/SharedResources'
 import { ChatStreamEventApplicator } from '../../src/renderer/src/hooks/chat/runtime/ChatStreamEventApplicator'
-import { ChatStreamProjectionCheckpoint } from '../../src/renderer/src/hooks/chat/runtime/models/ChatStreamProjectionCheckpoint'
-import { ChatStreamIngressOrder } from '../../src/renderer/src/hooks/chat/runtime/models/ChatStreamIngressOrder'
-import { createDesktopChatStreamPacer } from '../../src/renderer/src/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamPacer'
 import { replayChatStreamProjectionItem } from '../../src/renderer/src/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingEventApplicators'
-import { conversationNoticeText } from '../../src/renderer/src/hooks/chat/state/stream/chatStreamConversationContentState'
+import { createDesktopChatStreamPacer } from '../../src/renderer/src/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamPacer'
+import { ChatStreamIngressOrder } from '../../src/renderer/src/hooks/chat/runtime/models/ChatStreamIngressOrder'
+import { ChatStreamProjectionCheckpoint } from '../../src/renderer/src/hooks/chat/runtime/models/ChatStreamProjectionCheckpoint'
 import { createSession } from '../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
-  serializeSessionForDiskSnapshot,
   restoreSessionFromDisk,
+  serializeSessionForDiskSnapshot,
 } from '../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
+import { conversationNoticeText } from '../../src/renderer/src/hooks/chat/state/stream/chatStreamConversationContentState'
 import { readChatStreamRecoveryCheckpoint } from '../../src/shared/conversation/ChatStreamRecoveryCheckpoint'
 
 const root = await mkdtemp(join(tmpdir(), 'velaros-stream-recovery-'))
@@ -153,7 +153,9 @@ check(
       recovery.recordEvent(id, text('Hello', 'accepted')),
       recovery.recordEvent(id, terminal),
     ])
-    const live = createProjection(createSession({ id }))
+    const live = createProjection(
+      createSession({ id, personId: '161b34e3-8fd1-4d55-b353-b2b8369e378f' })
+    )
     live.pacer.enqueueLiveEvent(id, 1, text('Hel'))
     live.pacer.enqueueLiveEvent(id, 2, text('Hello', 'accepted'))
     live.pacer.enqueueLiveEvent(id, 3, terminal)
@@ -207,7 +209,9 @@ check(
 
 check('新 turn 前真实 Pacer flush 放完旧积压与终态，事件不归属下一轮', () => {
   const id = 'turn-boundary'
-  const projection = createProjection(createSession({ id }))
+  const projection = createProjection(
+    createSession({ id, personId: '161b34e3-8fd1-4d55-b353-b2b8369e378f' })
+  )
   projection.pacer.enqueueLiveEvent(id, 1, text('AAAA', 'accepted'))
   projection.pacer.enqueueLiveEvent(id, 2, terminal)
   projection.pacer.flushImmediate(id)
@@ -337,7 +341,9 @@ check('损坏的 checkpoint 数组字段不使恢复崩溃', () => {
 
 check('快照回放先排空实时 Pacer 积压，事件顺序与确认序号一致', () => {
   const id = 'live-snapshot-overlap'
-  const projection = createProjection(createSession({ id }))
+  const projection = createProjection(
+    createSession({ id, personId: '161b34e3-8fd1-4d55-b353-b2b8369e378f' })
+  )
   projection.pacer.enqueueLiveEvent(id, 1, text('AAA'))
   assert.equal(visibleText(projection.session()), '')
   assert.equal(projection.checkpoint.snapshot().sequence, 0)

@@ -3,14 +3,14 @@ import { join } from 'node:path'
 import BetterSqlite3 from 'better-sqlite3'
 import { app } from 'electron'
 
-import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
-import { nodeRuntimePackages } from '@velaros-ai/velaros/script'
 import {
   builtinSkillDirectories,
   createNpmSkillInstaller,
   createSkillRegistry,
   type SkillRegistryApi,
-} from '@velaros-ai/velaros/skills'
+} from '@velaros-ai/capabilities/skills'
+import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
+import { nodeRuntimePackages } from '@velaros-ai/velaros/script'
 
 import type { ShellHostRegistryApi } from '../../application/services/ShellHostRegistry'
 import {

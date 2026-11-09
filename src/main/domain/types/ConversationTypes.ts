@@ -1,4 +1,4 @@
-import type { ChatSendRequest } from '@velaros/ipc'
+import type { ChatSendRequest, Person } from '@velaros/ipc'
 import type {
   AppLocale,
   ExecutionHasPendingInteractionRequest,
@@ -9,24 +9,23 @@ import type {
 } from '@velaros/ipc/protocol'
 import type { BrowserWindow } from 'electron'
 
+import type { BrowserSpacePort } from '@velaros-ai/capabilities/browser'
+import type { SessionsSpacePort } from '@velaros-ai/capabilities/sessions'
+import type { WebSpacePort } from '@velaros-ai/capabilities/web'
 import type {
   ActTracePage,
   ActTraceQuery,
-  NodeExecutionOutput,
+  RuntimeSessionBinding,
   VelarosAgentsOptions,
   VelarosSession,
 } from '@velaros-ai/velaros'
 import type { WidgetView } from '@velaros-ai/velaros/act/agents'
-import type { BrowserSpacePort } from '@velaros-ai/velaros/browser'
-import type { MemoryScopeApi, MemoryScopePort } from '@velaros-ai/velaros/memory'
 import type { ModelDriver } from '@velaros-ai/velaros/model'
+import type { NodeExecutionOutput } from '@velaros-ai/velaros/node'
 import type { ActEventProjectorApi, ActPresentation } from '@velaros-ai/velaros/renderer'
-import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
-import type { WebSpacePort } from '@velaros-ai/velaros/web'
-
-import type { MemoryCaptureSource } from '../rules/MemoryCaptureRules'
 
 import type { AgentFeedbackApi } from './FeedbackTypes'
+import type { PersonMemoryBinding } from './PersonMemoryTypes'
 
 /** 当前提交的回复语言、执行模式与实际接入的长期记忆能力。 */
 export type ConversationHostInstructionOptions = Pick<
@@ -34,11 +33,6 @@ export type ConversationHostInstructionOptions = Pick<
   'locale' | 'executionModes'
 > & {
   memoryEnabled?: boolean
-}
-/** 一轮运行可按需读取的长期记忆作用域。 */
-export interface ConversationMemory {
-  scope: MemoryScopeApi
-  capture?(source: MemoryCaptureSource): Promise<void>
 }
 /** 当前模型驱动。 */
 type ConversationModel = ModelDriver
@@ -58,6 +52,12 @@ export interface ConversationControlOptions {
   sessionId: string
   dataDir: string
   workspace?: string
+  /** 人员会话已持久固定的真实执行目录；展示切换不改变它，也不是目录沙箱证明。 */
+  shellRoot: string
+  /** 产品身份再绑定实际 Node 环境后的固定执行事实。 */
+  binding: RuntimeSessionBinding
+  /** 当前账号与登录代次的实时授权核验。 */
+  assertCurrent(): void
 }
 /**
  * 这一轮交给模型的浏览器用哪个：浏览器工作区用界面上的内置浏览器（`embedded`），
@@ -74,20 +74,18 @@ export interface ConversationBrowser {
 }
 /** 执行会话的模型、权限及取消边界。 */
 export interface ConversationWorkspaceOptions extends ConversationControlOptions {
+  /** 产品层已验证且与本会话固定绑定的人员配置快照。 */
+  person?: Person
   /** 注册的工作区身份；省略时由已有绑定推导内置默认工作区。 */
   space?: ChatSendRequest['space']
-  /** 没有项目根时 shell 的执行根：系统会话的系统工作区。 */
-  shellRoot?: string
-  /** 本轮产品能力选择；内部依赖环境由工作区装配器统一派生。 */
-  features?: ChatSendRequest['features']
   instructions?: string
   agentInstructions?: string
   /** 原始用户选择交给 Platform 解释，不从供应商驱动推断执行策略。 */
   executionDepth?: ChatSendRequest['reasoningLevel']
   /** 每帧随当地时间交给模型的宿主环境条目。 */
   environment?: () => Readonly<Record<string, string>>
-  /** 这一轮的长期记忆作用域；不给就不接记忆。 */
-  memory?: MemoryScopePort
+  /** 本轮固定的人员记忆适配绑定；不交由 Platform 管理。 */
+  memory?: PersonMemoryBinding
   /** 浏览器会话的浏览器；不给就不挂浏览器能力。 */
   browser?: ConversationBrowser
   /** 网上查资料（velaros:web）的无头页面；不给就不挂。 */
@@ -108,13 +106,17 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   confirmationMode: 'standard-open' | 'never-ask'
   signal: AbortSignal
 }
-/** 会话与其资源释放入口。 */
-export interface ConversationWorkspaceHandle {
-  session: VelarosSession
+/** 空闲控制持有笔记、目标、只读追踪与本次存储租约，不冒充执行会话。 */
+export interface ConversationControlHandle {
+  session: Pick<VelarosSession, 'listNotes' | 'readNote' | 'getGoal' | 'controlGoal'>
   /** 按页读这个会话（或它的一条支线）的模型回合追踪，不唤醒模型；给调试面板用。 */
   trace(query?: ActTraceQuery): Promise<ActTracePage>
   traceBranches(): Promise<ActTracePage['branches']>
   close(): Promise<void>
+}
+/** 活动执行会话与其资源释放入口。 */
+export interface ConversationWorkspaceHandle extends ConversationControlHandle {
+  session: VelarosSession
 }
 /** 本轮的模型与权限配置，外加解析出的服务商（用量记录按它计价）。 */
 export type ConversationRunConfiguration = Pick<
@@ -135,7 +137,10 @@ export interface ConversationRunOutcome {
 }
 /** 单次运行的资源及当前展示快照。 */
 export interface ActiveConversationRun {
-  captureMemory?: ConversationMemory['capture']
+  /** 准入时核验的不可变人员快照，整个运行及其能力装配共用。 */
+  person?: Person
+  /** 提供方在本轮准备时固定，不随后续设置变化而切换。 */
+  memory?: PersonMemoryBinding
   controller: AbortController
   completed: Promise<void>
   handle?: ConversationWorkspaceHandle

@@ -4,7 +4,10 @@ import { cp, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'no
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { ComputerHelperVersion, createComputerHelperLocator } from '@velaros-ai/velaros/computer'
+import {
+  ComputerHelperVersion,
+  createComputerHelperLocator,
+} from '@velaros-ai/capabilities/computer'
 
 import { checkPython, installPythonPackages, preparePython } from './pythonRuntime.mjs'
 
@@ -117,15 +120,14 @@ export async function computerRuntimeSourceHash(source, requirement) {
   return hash.digest('hex')
 }
 
-async function checkComputerPython(root) {
-  const hasExtensions = (await readdir(root)).includes('computer_desktop.py')
-  if (!hasExtensions) {
-    await checkPython(
-      root,
-      process.platform === 'darwin' ? 'import Quartz, PIL, mss' : 'import PIL, mss'
-    )
-    return
-  }
+export async function checkComputerPython(root) {
+  await readFile(join(root, 'computer_desktop.py')).catch((error) => {
+    if (error.code === 'ENOENT')
+      throw new Error('Computer Use runtime is missing required helper: computer_desktop.py', {
+        cause: error,
+      })
+    throw error
+  })
   const platformImports =
     process.platform === 'darwin'
       ? 'import Quartz, ApplicationServices'

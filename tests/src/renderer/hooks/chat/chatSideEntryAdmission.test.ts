@@ -14,7 +14,10 @@ import {
   setChatState,
   updateChatSession,
 } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatStore'
-import { createFreshFolder } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
+import {
+  createFolder,
+  createSession,
+} from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 import { serializeSessionForDiskSnapshot } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
 import {
   beginChatStop,
@@ -32,8 +35,16 @@ function gate() {
 }
 
 function hookFixture(ports: Parameters<typeof createHookSendTask>[1] = {}) {
-  const { session, folder } = createFreshFolder()
-  setChatState({ sessions: [session], folders: [folder], activeFolderId: folder.id })
+  const folder = createFolder()
+  const session = createSession({
+    folderId: folder.id,
+    personId: '1a58f3bd-e811-4cb3-b3da-d922f401d402',
+  })
+  setChatState({
+    sessions: [session],
+    folders: [{ ...folder, memberSessionIds: [session.id], activeMemberSessionId: session.id }],
+    activeFolderId: folder.id,
+  })
   const calls: string[] = []
   const send = createHookSendTask(
     {
@@ -64,7 +75,7 @@ function hookFixture(ports: Parameters<typeof createHookSendTask>[1] = {}) {
 }
 
 void test('Hook model selection is visible in the session and matches the submitted request', async () => {
-  const sent: Array<{ model?: string; provider?: string }> = []
+  const sent: Array<{ model?: string; provider?: string; personId?: string }> = []
   const f = hookFixture({
     sendChat: async (request) => {
       sent.push(request)
@@ -78,6 +89,7 @@ void test('Hook model selection is visible in the session and matches the submit
   assert.equal(session.selectedModel, 'velar-dev/gpt-6-astra')
   assert.equal(session.selectedProvider, 'velar-dev')
   assert.equal(sent[0]?.model, session.selectedModel)
+  assert.equal(sent[0]?.personId, session.personId)
 })
 
 for (const stage of ['prepareWorkspace'] as const) {
@@ -305,68 +317,30 @@ void test('Hook retry with the same message identity cannot be claimed by a time
   )
 })
 
-void test('Hook persists a new member of an existing folder before preparation', async (t) => {
-  const original = {
-    saveSessionState: rendererIpc.chat.saveSessionState,
-    saveFolderRegistry: rendererIpc.chat.saveFolderRegistry,
-  }
-  t.after(() => Object.assign(rendererIpc.chat, original))
-  const calls: string[] = []
-  rendererIpc.chat.saveSessionState = async () => Result.ok(undefined)
-  rendererIpc.chat.saveFolderRegistry = async (request) => {
-    calls.push('registry-persisted')
-    assert.equal(request.snapshot.folders[0]?.activeMemberSessionId, 'new-member')
-    return Result.ok(undefined)
-  }
-  const f = hookFixture({
-    prepareWorkspace: async () => {
-      calls.push('prepare')
-      assert.deepEqual(calls, ['registry-persisted', 'prepare'])
-    },
-  })
-  const folder = getChatState().folders[0]!
-  await f.send({
-    ...f.event,
-    sessionId: 'new-member',
-    folderId: folder.id,
-    space: 'project',
-    workspaceRoot: '/workspace',
-  })
-  assert.deepEqual(getChatState().folders[0]!.memberSessionIds, [f.session.id, 'new-member'])
-  assert.equal(f.calls.includes('admit'), true)
-})
-
-for (const existingFolder of [false, true]) {
-  void test(`background Hook admits a new ${existingFolder ? 'member' : 'folder'} without changing selection`, async (t) => {
-    const original = {
-      saveSessionState: rendererIpc.chat.saveSessionState,
-      saveFolderRegistry: rendererIpc.chat.saveFolderRegistry,
-    }
-    t.after(() => Object.assign(rendererIpc.chat, original))
-    rendererIpc.chat.saveSessionState = async () => Result.ok(undefined)
-    rendererIpc.chat.saveFolderRegistry = async () => Result.ok(undefined)
-    const f = hookFixture()
-    const before = getChatState()
-    const selectedFolder = before.folders[0]!
-    await f.send({
-      ...f.event,
-      sessionId: 'background-member',
-      folderId: existingFolder ? selectedFolder.id : 'background-folder',
-      space: 'project',
-      workspaceRoot: '/background-workspace',
-      activate: false,
+for (const target of ['missing', 'unassigned'] as const) {
+  void test(`Hook rejects a ${target} target before preparing or publishing state`, async () => {
+    let prepared = false
+    const f = hookFixture({
+      prepareWorkspace: async () => {
+        prepared = true
+      },
     })
-    const after = getChatState()
-    assert.equal(after.activeFolderId, before.activeFolderId)
-    assert.equal(
-      after.folders.find((folder) => folder.id === selectedFolder.id)?.activeMemberSessionId,
-      selectedFolder.activeMemberSessionId
+    if (target === 'unassigned')
+      updateChatSession(f.session.id, (session) => ({ ...session, personId: undefined }))
+    const before = getChatState()
+    await assert.rejects(
+      f.send({
+        ...f.event,
+        sessionId: target === 'missing' ? 'missing-session' : f.session.id,
+        folderId: before.folders[0]!.id,
+        workspaceRoot: '/workspace',
+        activate: false,
+      }),
+      { code: target === 'missing' ? 'NOT_FOUND' : 'VALIDATION' }
     )
-    assert.equal(
-      after.sessions.find((session) => session.id === 'background-member')?.rootPath,
-      '/background-workspace'
-    )
-    assert.equal(f.calls.includes('admit'), true)
+    assert.strictEqual(getChatState(), before)
+    assert.deepEqual(f.calls, [])
+    assert.equal(prepared, false)
   })
 }
 
@@ -393,10 +367,18 @@ void test('peer incoming bridge routes both directions and remains idempotent af
     rendererIpc.chat.saveSessionState = originalSave
   })
   const f = hookFixture()
-  const other = createFreshFolder().session
+  const other = createSession({
+    personId: '1a58f3bd-e811-4cb3-b3da-d922f401d402',
+    folderId: f.session.folderId,
+  })
   setChatState((state) => ({
     ...state,
-    sessions: [...state.sessions, { ...other, folderId: f.session.folderId }],
+    sessions: [...state.sessions, other],
+    folders: state.folders.map((folder) =>
+      folder.id === other.folderId
+        ? { ...folder, memberSessionIds: [...folder.memberSessionIds, other.id] }
+        : folder
+    ),
   }))
   const toOther = {
     ...f.event,

@@ -78,7 +78,6 @@ function fixture(t: TestContext, ready = true) {
     },
   }
 }
-const spawnInput = { fromSessionId: 'self', purpose: 'run tests', initialTask: 'check the app' }
 
 void test('peer message stays in the same folder, preserves source identity and does not focus the window', async (t) => {
   const f = fixture(t)
@@ -143,110 +142,6 @@ void test('revocation during peer resolution prevents any send', async (t) => {
       f.authorization
     ),
     /revoked/
-  )
-  assert.equal(f.messages.length, 0)
-})
-
-void test('declined peer approval cannot create a member', async (t) => {
-  const f = fixture(t)
-  const result = await f.service.spawnMember(
-    { ...spawnInput, requestApproval: async () => ({ approved: false, reason: 'declined' }) },
-    f.authorization
-  )
-  assert.equal(result.approved, false)
-  assert.equal(result.reason, 'declined')
-  assert.equal(f.messages.length, 0)
-})
-
-void test('approved member inherits the current source workspace and space', async (t) => {
-  const f = fixture(t)
-  const result = await f.service.spawnMember(
-    { ...spawnInput, requestApproval: async () => ({ approved: true, reason: null }) },
-    f.authorization
-  )
-  assert.equal(result.approved, true)
-  assert.equal(f.messages[0]?.folderId, 'folder')
-  assert.equal(f.messages[0]?.workspaceRoot, '/work')
-  assert.equal(f.messages[0]?.space, 'project')
-  assert.equal(f.messages[0]?.sessionId, result.sessionId)
-})
-
-for (const space of [null, 'retired-workspace']) {
-  void test(`unknown source space ${space} cannot silently become a different peer workspace`, async (t) => {
-    const f = fixture(t)
-    f.folders[0]!.members[0]!.space = space
-    let approvals = 0
-    await assert.rejects(
-      f.service.spawnMember(
-        {
-          ...spawnInput,
-          requestApproval: async () => {
-            approvals++
-            return { approved: true, reason: null }
-          },
-        },
-        f.authorization
-      ),
-      TypeError
-    )
-    assert.equal(approvals, 0)
-    assert.equal(f.messages.length, 0)
-  })
-}
-
-for (const change of ['folder', 'workspace', 'space'] as const)
-  void test(`changing ${change} during approval requires a new decision`, async (t) => {
-    const f = fixture(t)
-    await assert.rejects(
-      f.service.spawnMember(
-        {
-          ...spawnInput,
-          requestApproval: async () => {
-            if (change === 'folder') f.folders[0]!.folderId = 'other'
-            if (change === 'workspace') f.folders[0]!.members[0]!.workspaceRoot = '/different'
-            if (change === 'space') f.folders[0]!.members[0]!.space = 'browser'
-            return { approved: true, reason: null }
-          },
-        },
-        f.authorization
-      ),
-      /changed while awaiting approval/
-    )
-    assert.equal(f.messages.length, 0)
-  })
-
-void test('caller cancellation after approval cannot create a new peer', async (t) => {
-  const f = fixture(t)
-  await assert.rejects(
-    f.service.spawnMember(
-      {
-        ...spawnInput,
-        requestApproval: async () => {
-          f.revoke()
-          return { approved: true, reason: null }
-        },
-      },
-      f.authorization
-    ),
-    /revoked/
-  )
-  assert.equal(f.messages.length, 0)
-})
-
-void test('application close after approval prevents dispatch even for a local authorization', async (t) => {
-  const f = fixture(t)
-  await assert.rejects(
-    f.service.spawnMember(
-      {
-        ...spawnInput,
-        requestApproval: async () => {
-          f.bridge.close()
-          return { approved: true, reason: null }
-        },
-      },
-      f.authorization
-    ),
-    /closed/
   )
   assert.equal(f.messages.length, 0)
 })

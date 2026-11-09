@@ -4,7 +4,6 @@ import { test } from 'node:test'
 import type { ChatState } from '@/hooks/chat/runtime/models/chatTypes'
 import {
   reorderSidebarFolders,
-  selectOrCreateFolderMemberSession,
   setSidebarFolderPinned,
 } from '@/hooks/chat/state/session/chatFolderState'
 import { serializeFolderRegistry } from '@/hooks/chat/state/session/chatSessionDiskIO'
@@ -13,27 +12,23 @@ import {
   restoreFoldersFromRegistry,
   serializeSessionForDiskSnapshot,
 } from '@/hooks/chat/state/session/chatSessionPersistence'
-import { getSelectedChatSession } from '@/hooks/chat/state/session/chatSessionSelection.pure'
 
 import { restoreChatSessionSnapshot } from '../../../../fixtures/chatSessionSnapshot'
 
-function fixture(
-  space: 'system' | 'project' | 'browser',
-  projectRef: Nullable<string> = '/repo'
-): ChatState {
+function fixture(): ChatState {
   const archived = createSession({
     id: 'archived',
+    personId: '1a58f3bd-e811-4cb3-b3da-d922f401d402',
     folderId: 'folder',
-    space,
-    projectRef: space === 'project' ? projectRef : null,
-    browserSiteUrl: space === 'browser' ? 'https://old.example.com' : null,
+    space: 'project',
+    projectRef: '/repo',
     title: 'Archived',
   })
   const visible = createSession({
     id: 'visible',
+    personId: '1a58f3bd-e811-4cb3-b3da-d922f401d402',
     folderId: 'folder',
-    space: space === 'system' ? 'project' : 'system',
-    projectRef: space === 'system' ? '/other' : null,
+    space: 'system',
   })
   const folder = {
     ...createFolder({ id: 'folder' }),
@@ -44,63 +39,8 @@ function fixture(
   return { sessions: [archived, visible], folders: [folder], activeFolderId: folder.id }
 }
 
-void test('default workspace selection creates a visible member instead of reviving an archived match', () => {
-  for (const space of ['system', 'project', 'browser'] as const) {
-    const state = fixture(space)
-    const next = selectOrCreateFolderMemberSession(state, 'folder', {
-      space,
-      projectRef: '/repo',
-      browserSiteUrl: 'https://new.example.com',
-      title: 'New',
-    })
-    assert.equal(next.sessions.length, 3)
-    assert.equal(getSelectedChatSession(next)?.id, next.sessions[2]!.id)
-    assert.strictEqual(next.sessions[0], state.sessions[0])
-    assert.deepEqual(next.folders[0]!.archivedMembers, state.folders[0]!.archivedMembers)
-  }
-})
-
-void test('an archived unbound project is never mutated while selecting a directory', () => {
-  for (const activeArchived of [false, true]) {
-    const state = fixture('project', null)
-    if (activeArchived) state.folders[0]!.activeMemberSessionId = 'archived'
-    const next = selectOrCreateFolderMemberSession(state, 'folder', {
-      space: 'project',
-      projectRef: '/new',
-      title: 'New project',
-    })
-    assert.strictEqual(next.sessions[0], state.sessions[0])
-    assert.equal(next.sessions[0]!.rootPath, null)
-    assert.equal(next.sessions[0]!.title, 'Archived')
-    assert.equal(getSelectedChatSession(next)?.rootPath, '/new')
-  }
-})
-
-void test('a visible match after an archived match is reused, and archived folders stay closed', () => {
-  const state = fixture('project')
-  const visible = createSession({
-    id: 'matching',
-    folderId: 'folder',
-    space: 'project',
-    projectRef: '/repo',
-  })
-  state.sessions.push(visible)
-  state.folders[0]!.memberSessionIds.push(visible.id)
-  const next = selectOrCreateFolderMemberSession(state, 'folder', {
-    space: 'project',
-    projectRef: '/repo',
-  })
-  assert.equal(next.sessions.length, 3)
-  assert.equal(getSelectedChatSession(next)?.id, visible.id)
-  const closed = { ...state, folders: [{ ...state.folders[0]!, archivedAt: 1 }] }
-  assert.strictEqual(
-    selectOrCreateFolderMemberSession(closed, 'folder', { space: 'system', forceNew: true }),
-    closed
-  )
-})
-
 void test('folder pinning and ordering have one owner through a disk round trip', () => {
-  const state = fixture('project')
+  const state = fixture()
   const pinned = setSidebarFolderPinned(state, 'folder', true)
   const ordered = reorderSidebarFolders(pinned, ['folder'])
   assert.strictEqual(ordered.sessions, state.sessions)

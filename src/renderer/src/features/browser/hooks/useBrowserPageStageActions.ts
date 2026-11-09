@@ -46,8 +46,8 @@ import {
   type BrowserScreenshotArtifact,
   type BrowserSiteContext,
   type BrowserViewportOptions,
-} from '@velaros-ai/velaros/browser/contracts'
-import { browserScreenshotPolicy } from '@velaros-ai/velaros/browser/renderer'
+} from '@velaros-ai/capabilities/browser/contracts'
+import { browserScreenshotPolicy } from '@velaros-ai/capabilities/browser/renderer'
 import {
   isPlainObject,
   isPresent,

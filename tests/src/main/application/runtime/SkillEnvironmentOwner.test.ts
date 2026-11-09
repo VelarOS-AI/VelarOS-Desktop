@@ -1,8 +1,8 @@
 import type { SystemBackgroundTasksChangedEvent } from '@velaros/ipc'
 import { expect, test } from 'bun:test'
 
+import type { SkillRegistryApi } from '@velaros-ai/capabilities/skills'
 import type { ShellBackgroundTaskRecord } from '@velaros-ai/velaros/execution/contracts'
-import type { SkillRegistryApi } from '@velaros-ai/velaros/skills'
 
 import { SkillEnvironmentOwner } from '../../../../../src/main/application/runtime/SkillEnvironmentOwner'
 

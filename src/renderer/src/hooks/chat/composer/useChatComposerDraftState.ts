@@ -1,12 +1,10 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
-import type { FeatureSelection } from '@velaros/ipc'
 import type { ReasoningLevel } from '@velaros/ipc/protocol'
 
+import type { BrowserElementSelection } from '@velaros-ai/capabilities/browser/contracts'
 import type { ChatInputSelectionRange } from '@velaros-ai/ui/conversation/composer'
-import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 import { isBlank, isEmpty, isFunction, isNull, isTrue } from '@velaros-ai/velaros/core'
 
-import { restoreFeatureSelections } from '@/features/features/featureSelectionSnapshot.pure'
 import { clampChatComposerInput } from '@/utils/chat/chatComposerLimits'
 import type { ChatVirtualPasteReference } from '@/utils/chat/chatVirtualPasteReferences'
 
@@ -18,7 +16,6 @@ import {
 } from './composerPersistence'
 
 interface ComposerDraftState {
-  features: readonly FeatureSelection[]
   files: File[]
   browserElementSelections: BrowserElementSelection[]
   input: string
@@ -33,7 +30,6 @@ interface ComposerDraftState {
 }
 
 interface ComposerQueuedDraftLike {
-  features?: readonly FeatureSelection[]
   files: readonly File[]
   browserElementSelections?: readonly BrowserElementSelection[]
   thinkingDepth: ReasoningLevel
@@ -57,7 +53,6 @@ interface UseChatComposerDraftStateReturn {
   removeBrowserElementSelection: (id: string) => void
   replaceWithPrompt: (prompt: string) => void
   restoreMessageDraftIfEmpty: (item: ComposerQueuedDraftLike) => boolean
-  setFeatures: (features: readonly FeatureSelection[]) => void
   setFiles: (files: File[]) => void
   setInput: (input: string) => void
   setThinkingDepth: (depth: ReasoningLevel) => void
@@ -120,7 +115,6 @@ function createEmptyComposerDraftState(
 ): ComposerDraftState {
   return {
     input: '',
-    features: [],
     files: [],
     browserElementSelections: [],
     thinkingDepth: 'medium',
@@ -153,23 +147,6 @@ function normalizeComposerDraftState(draft: ComposerDraftState): ComposerDraftSt
     browserElementSelections: normalizeBrowserElementSelections(draft.browserElementSelections),
     selection: normalizeComposerDraftSelection(draft.selection, input.length),
   }
-}
-
-/** 页面入口先按成员会话预载 Feature；聊天输入框挂载后直接读取同一份草稿。 */
-export function preloadChatComposerFeatures(
-  scopeId: string,
-  features: readonly FeatureSelection[]
-): void {
-  composerDraftsByScopeCache = {
-    ...composerDraftsByScopeCache,
-    [scopeId]: {
-      ...(composerDraftsByScopeCache[scopeId] ?? createEmptyComposerDraftState()),
-      features: features.map((feature) => ({ ...feature, grants: [...feature.grants] })),
-    },
-  }
-  prepareComposerFiles(scopeId, composerDraftsByScopeCache[scopeId]?.files ?? [])
-  notifyComposerPersistence(scopeId)
-  for (const listener of composerDraftListeners) listener()
 }
 
 /** 外部任务与输入框共享思考力度，后续手动继续不会悄悄回到默认档位。 */
@@ -297,7 +274,6 @@ export function useChatComposerDraftState({
 
       setDraft({
         input: item.value,
-        features: item.features ?? [],
         files: [...item.files],
         browserElementSelections: [...(item.browserElementSelections ?? [])],
         virtualPasteReferences: [...(item.virtualPasteReferences ?? [])],
@@ -313,14 +289,6 @@ export function useChatComposerDraftState({
   const setInput = useCallback(
     (input: string): void => {
       setDraft({ input: clampChatComposerInput(input).value })
-    },
-    [setDraft]
-  )
-  const setFeatures = useCallback(
-    (features: readonly FeatureSelection[]): void => {
-      setDraft({
-        features: features.map((feature) => ({ ...feature, grants: [...feature.grants] })),
-      })
     },
     [setDraft]
   )
@@ -376,7 +344,6 @@ export function useChatComposerDraftState({
     replaceWithPrompt,
     restoreMessageDraftIfEmpty,
     removeBrowserElementSelection,
-    setFeatures,
     setFiles,
     setInput,
     setThinkingDepth,
@@ -401,7 +368,6 @@ export function prepareComposerDraft(
   return normalizeComposerDraftState({
     ...createEmptyComposerDraftState(),
     ...stored,
-    features: restoreFeatureSelections(stored),
     files: restoreComposerFiles(stored.files),
   })
 }
@@ -416,17 +382,4 @@ export function installComposerDraft(scopeId: string, draft: Nullable<ComposerDr
 export function discardComposerDraft(scopeId: string): void {
   delete composerDraftsByScopeCache[scopeId]
   for (const listener of composerDraftListeners) listener()
-}
-
-export function inheritChatComposerConfiguration(from: string, to: string): ReasoningLevel {
-  const source = composerDraftsByScopeCache[from] ?? createEmptyComposerDraftState()
-  composerDraftsByScopeCache[to] = {
-    ...createEmptyComposerDraftState(),
-    thinkingDepth: source.thinkingDepth,
-    showThinkingProcess: source.showThinkingProcess,
-    goalMode: source.goalMode,
-    planMode: source.planMode,
-  }
-  notifyComposerPersistence(to)
-  return source.thinkingDepth
 }

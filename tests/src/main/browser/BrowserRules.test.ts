@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import type { BrowserTurnContextSnapshot } from '@velaros-ai/velaros/browser/contracts'
+import type { BrowserTurnContextSnapshot } from '@velaros-ai/capabilities/browser/contracts'
 
 import {
   browserArtifactKind,

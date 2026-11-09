@@ -1,7 +1,7 @@
 import type {
   BrowserUserScriptRunAt,
   BrowserUserScriptWorld,
-} from '@velaros-ai/velaros/browser/contracts'
+} from '@velaros-ai/capabilities/browser/contracts'
 
 type BrowserUserScriptOrigin = 'user' | 'agent' | 'imported'
 export type BrowserUserScriptInjectionStatus = 'idle' | 'injected' | 'skipped' | 'error'

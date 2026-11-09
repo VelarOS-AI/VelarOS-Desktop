@@ -1,6 +1,6 @@
 import { lazy, type ReactElement, Suspense, useMemo } from 'react'
 
-import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
+import type { BrowserElementSelection } from '@velaros-ai/capabilities/browser/contracts'
 
 import {
   useChatBrowserWorkspaceSurface,

@@ -10,7 +10,7 @@ import type {
   BrowserUserScriptMutationResult,
   BrowserViewportOptions,
   BrowserViewportResult,
-} from '@velaros-ai/velaros/browser/contracts'
+} from '@velaros-ai/capabilities/browser/contracts'
 import type { Result } from '@velaros-ai/velaros/core/result'
 import type {
   ShellBackgroundTaskQueryOptions,
@@ -21,11 +21,6 @@ import type {
   ShellConsoleResizeRequest,
   ShellTaskTerminateReport,
 } from '@velaros-ai/velaros/execution/contracts'
-import type {
-  MemoryEntry,
-  MemoryRemoved,
-  MemoryScopeSummary,
-} from '@velaros-ai/velaros/memory/contracts'
 import type {
   ListProviderModelsRequest,
   ModelPricingCatalog,
@@ -94,6 +89,13 @@ import type {
   OnboardingGuideCommandEvent,
   VelarHookGuideBubbleResult,
 } from './desktopHookContracts'
+import type {
+  PersonMemoryListRequest,
+  PersonMemoryReadResult,
+  PersonMemoryRemoveRequest,
+  PersonMemoryWriteReceipt,
+} from './desktopMemoryContracts'
+import type { PeopleCatalog, Person, PersonCreateRequest } from './desktopPeopleContracts'
 import {
   type DesktopProjectFilesChangedEvent,
   type DesktopProjectGitStatus,
@@ -168,6 +170,9 @@ export interface RendererIpcBridge {
 }
 
 interface RendererIpcMethodTable {
+  getPeopleCatalog: () => Promise<Result<PeopleCatalog>>
+  createPerson: (request: PersonCreateRequest) => Promise<Result<Person>>
+  onPeopleChanged: (listener: () => void) => () => void
   getUpdateState: () => Promise<Result<DesktopUpdateState>>
   checkForUpdates: () => Promise<Result<DesktopUpdateState>>
   downloadUpdate: () => Promise<Result<DesktopUpdateState>>
@@ -299,9 +304,10 @@ interface RendererIpcMethodTable {
   onFeaturesChanged: (cb: () => void) => () => void
   listCapabilityPermissions: () => Promise<Result<readonly PluginPermissionStatus[]>>
   requestCapabilityPermission: (id: PluginPermissionId) => Promise<Result<PluginPermissionStatus>>
-  listMemoryScopes: () => Promise<Result<MemoryScopeSummary[]>>
-  listMemoryEntries: (scope: string) => Promise<Result<MemoryEntry[]>>
-  removeMemoryEntry: (scope: string, id: string) => Promise<Result<MemoryRemoved>>
+  listMemoryEntries: (request: PersonMemoryListRequest) => Promise<Result<PersonMemoryReadResult>>
+  removeMemoryEntry: (
+    request: PersonMemoryRemoveRequest
+  ) => Promise<Result<PersonMemoryWriteReceipt>>
 
   // Models
   listProviderModels: (request: ListProviderModelsRequest) => Promise<Result<ProviderModelCatalog>>
@@ -391,7 +397,6 @@ interface RendererIpcMethodTable {
   ) => Promise<Result<SystemOpenPathResult>>
   revealPath: (sessionId: string, path: string) => Promise<Result<SystemRevealPathResult>>
   pickDirectory: () => Promise<Result<Nullable<string>>>
-  createProjectDirectory: (name: string) => Promise<Result<string>>
   addProjectRoot: (
     sessionId: string,
     path: string,
@@ -407,6 +412,7 @@ interface RendererIpcMethodTable {
 type RendererIpcMethodPick<K extends keyof RendererIpcMethodTable> = Pick<RendererIpcMethodTable, K>
 
 export interface RendererIpcApi {
+  people: RendererIpcMethodPick<'getPeopleCatalog' | 'createPerson' | 'onPeopleChanged'>
   app: RendererIpcMethodPick<
     | 'getUpdateState'
     | 'checkForUpdates'
@@ -497,7 +503,6 @@ export interface RendererIpcApi {
     | 'setProjectFileWatch'
     | 'searchProjectEntries'
     | 'searchProjectContent'
-    | 'createProjectDirectory'
     | 'addProjectRoot'
     | 'setActiveProjectRoot'
     | 'onProjectFilesChanged'
@@ -537,7 +542,6 @@ export interface RendererIpcApi {
     | 'onFeaturesChanged'
     | 'listCapabilityPermissions'
     | 'requestCapabilityPermission'
-    | 'listMemoryScopes'
     | 'listMemoryEntries'
     | 'removeMemoryEntry'
     | 'listProviderModels'

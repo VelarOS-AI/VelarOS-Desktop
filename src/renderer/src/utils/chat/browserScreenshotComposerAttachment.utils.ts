@@ -1,6 +1,6 @@
 import type { ChatAttachmentMeta } from '@velaros/ipc/protocol'
 
-import type { BrowserScreenshotArtifact } from '@velaros-ai/velaros/browser/contracts'
+import type { BrowserScreenshotArtifact } from '@velaros-ai/capabilities/browser/contracts'
 
 function getBrowserScreenshotFileName(screenshot: BrowserScreenshotArtifact): string {
   const relativeName = screenshot.relativePath.split(/[\\/]/u).at(-1)?.trim()

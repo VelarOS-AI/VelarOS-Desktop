@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { resolveFeatureSelection } from '../../../../../src/renderer/src/features/features/featureSelection.utils'
 import {
   type EnqueueQueuedComposerDraftInput,
   prepareQueuedComposerDrafts,
@@ -146,52 +145,6 @@ void test('真删除释放该任务附件，迟到失败不复活队列，其他
   assert.equal(store.snapshot('retained').drafts[0].files[0], retained.files[0])
 })
 
-void test('Skill 选择属于会话，队列保留版本和授权快照', async () => {
-  const store = new QueuedComposerDraftStore()
-  const selected = { id: 'example', generation: 'first', grants: ['skill:example'] }
-  store.enqueue('a', { ...input('selected'), features: [selected] })
-  store.enqueue('b', input('plain'))
-  selected.generation = 'upgraded'
-  selected.grants.push('skill:extra')
-  assert.deepEqual(store.snapshot('a').drafts[0].features, [
-    { id: 'example', generation: 'first', grants: ['skill:example'] },
-  ])
-  assert.equal(store.snapshot('b').drafts[0].features, undefined)
-  await store.submit('a', store.snapshot('a').drafts[0].id, async (draft) => {
-    assert.equal(draft.features?.[0].generation, 'first')
-    return true
-  })
-  assert.equal(store.snapshot('b').drafts.length, 1)
-})
-
-void test('Skill 升级不扩大旧选择，显式选择新版替换同名旧代次', () => {
-  const previous = [{ id: 'review', generation: 'old', grants: ['skill:read'] }]
-  const installed = [
-    {
-      schemaVersion: 1 as const,
-      id: 'review',
-      name: 'Review',
-      version: '2.0.0',
-      description: 'review',
-      prompt: '',
-      implicit: true,
-      source: 'native' as const,
-      diagnostics: [],
-      toolDependencies: [],
-      generation: 'new',
-      installed: true,
-      enabled: true,
-      builtin: false,
-      grants: ['skill:write'],
-    },
-  ]
-  assert.deepEqual(resolveFeatureSelection(installed, previous, ['old']), previous)
-  assert.deepEqual(resolveFeatureSelection(installed, previous, ['old', 'new']), [
-    { id: 'review', generation: 'new', grants: ['skill:write'] },
-  ])
-  assert.deepEqual(resolveFeatureSelection(installed, previous, []), [])
-})
-
 void test('队列经 JSON 冷恢复保留内容、附件、思考深度和会话隔离', async () => {
   const { waitForComposerFiles } =
     await import('../../../../../src/renderer/src/hooks/chat/composer/composerPersistence')
@@ -239,7 +192,6 @@ void test('输入草稿及设置经冷恢复按会话独立保留，迟到水合
   const draft = {
     input: '未发送消息',
     files: [],
-    features: [],
     browserElementSelections: [],
     thinkingDepth: 'high' as const,
     showThinkingProcess: false,

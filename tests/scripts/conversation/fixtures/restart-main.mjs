@@ -9,6 +9,7 @@ import { ChatStreamBridge } from '../../../../src/main/adapters/ipc/ChatStreamBr
 import { createConversationRuntime } from '../../../../src/main/application/runtime/ConversationRuntime'
 import { createShellHostRegistry } from '../../../../src/main/application/services/ShellHostRegistry'
 import { StreamRecoveryStore } from '../../../../src/main/application/state/StreamRecoveryStore'
+import { ConversationFixturePerson, createConversationFixtureIdentity } from '../../../fixtures/conversationPerson'
 
 const root = process.env.VELAROS_RESTART_ROOT
 const mode = process.env.VELAROS_RESTART_MODE
@@ -114,6 +115,7 @@ const model = {
   },
 }
 const runtime = createConversationRuntime({
+  ...createConversationFixtureIdentity(),
   shells,
   nodeExecutable: process.env.VELAROS_RESTART_NODE,
   dataDir: join(root, 'context'),
@@ -149,6 +151,7 @@ if (mode === 'resume') {
   await window.webContents.executeJavaScript('window.restartFixture.continue()')
 }
 const run = runtime.resolve('session').submit(window, {
+  personId: ConversationFixturePerson.id,
   sessionId: 'session', workspaceRoot: workspace,
   message: { role: 'user', textBlocks: [mode === 'first' ? original : 'Continue the original task, check existing effects before acting.'], toolCalls: [] },
 })

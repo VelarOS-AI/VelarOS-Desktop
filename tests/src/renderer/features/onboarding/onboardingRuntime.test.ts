@@ -28,21 +28,12 @@ function readRendererSources(): Array<{ path: string; text: string }> {
 void describe('new user tour', () => {
   void test('keeps the stable first-run tour short and deterministic', () => {
     assert.equal(NewUserTour.id, 'new-user')
-    assert.equal(NewUserTour.version, 51)
+    assert.equal(NewUserTour.version, 52)
     assert.equal(NewUserTour.steps[0]?.titleKey, 'tour.welcomeTitle')
     assert.equal(NewUserTour.steps[0]?.stageMenu, true)
     assert.deepEqual(
       NewUserTour.steps.map((step) => step.id),
-      [
-        'welcome',
-        'open-settings',
-        'model-setup',
-        'open-chat',
-        'workspace-picker',
-        'workspace-island',
-        'profile-feedback',
-        'profile-invite',
-      ]
+      ['welcome', 'open-settings', 'model-setup', 'profile-feedback', 'profile-invite']
     )
   })
 
@@ -63,19 +54,19 @@ void describe('new user tour', () => {
     assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'welcome')
     assert.deepEqual(tourStore.getState().visitedStageIds, ['model'])
 
-    selectTourStage('workspace')
-    assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'open-chat')
+    selectTourStage('community')
+    assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'profile-feedback')
     leaveTourStage()
     assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'welcome')
-    assert.deepEqual(tourStore.getState().visitedStageIds, ['model', 'workspace'])
+    assert.deepEqual(tourStore.getState().visitedStageIds, ['model', 'community'])
 
     requestTourStart('')
   })
 
-  void test('groups configuration, workspace, and profile guidance into selectable stages', () => {
+  void test('groups configuration and profile guidance into selectable stages', () => {
     assert.deepEqual(
       NewUserTour.stages?.map((stage) => stage.id),
-      ['model', 'workspace', 'community']
+      ['model', 'community']
     )
     for (const stage of NewUserTour.stages ?? []) {
       assert.deepEqual(
@@ -91,10 +82,6 @@ void describe('new user tour', () => {
       settingsTab: 'model',
       settingsFocus: 'provider',
     })
-    assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'open-chat')?.location, {
-      page: 'settings',
-      settingsTab: 'model',
-    })
     assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'profile-feedback')?.location, {
       page: 'profile',
     })
@@ -104,32 +91,15 @@ void describe('new user tour', () => {
     assert.equal(getTourAnchorScrollBlock('profile-feedback'), 'center')
     assert.equal(getTourAnchorScrollBlock('profile-invite'), 'center')
     assert.equal(getTourAnchorScrollBlock('model-provider-card'), 'nearest')
-    assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'workspace-picker')?.location, {
-      page: 'chat',
-    })
     assert.deepEqual(NewUserTour.steps.at(-1)?.location, { page: 'profile' })
   })
 
-  void test('advances from the actual Settings and workspace events', () => {
+  void test('advances from the actual Settings navigation event', () => {
     assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'open-settings')?.advance, {
       kind: 'event',
       eventName: 'velaros:onboarding-sidebar-page-selected',
       detailMatches: { page: 'settings' },
     })
-    assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'workspace-picker')?.advance, {
-      kind: 'event',
-      eventName: 'velaros:onboarding-workspace-demo-selected',
-    })
-    assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'open-chat')?.advance, {
-      kind: 'event',
-      eventName: 'velaros:onboarding-sidebar-page-selected',
-      detailMatches: { page: 'chat' },
-    })
-
-    assert.equal(
-      NewUserTour.steps.find((step) => step.id === 'workspace-island')?.anchorId,
-      'workspace-dock'
-    )
     assert.equal(NewUserTour.steps.at(-1)?.anchorId, 'profile-invite')
   })
 

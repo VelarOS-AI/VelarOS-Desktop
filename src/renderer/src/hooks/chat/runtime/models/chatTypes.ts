@@ -1,4 +1,3 @@
-import type { FeatureSelection } from '@velaros/ipc'
 import type {
   ChatAttachmentMeta,
   ChatSuggestionItem,
@@ -10,7 +9,7 @@ import type {
   TeamExecutionPhase,
 } from '@velaros/ipc/protocol'
 
-import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
+import type { BrowserElementSelection } from '@velaros-ai/capabilities/browser/contracts'
 import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
@@ -150,13 +149,14 @@ export interface ChatMessagePaging {
 }
 
 /**
- * ChatSession：工作区固定的成员会话。
- * 隶属于一个 ChatFolder（folderId）；workspace 身份创建即固定。项目成员可先以 rootPath=null
- * 创建，并在首次选择目录时完成一次性绑定；绑定后的 rootPath 不再改写。
- * state.sessions 是所有成员会话的扁平表；分组由 ChatFolder.memberSessionIds 表达。
+ * ChatSession：由人员负责的独立执行会话。
+ * 隶属于一个 ChatFolder（folderId），personId 标识负责人员，资源绑定不替代人员身份。
+ * state.sessions 是全部执行会话的扁平表；分组由 ChatFolder.memberSessionIds 表达。
  */
 export interface ChatSession {
   id: string
+  /** 执行会话的负责人员；仅未选人的内存占位会话可以省略。 */
+  readonly personId?: string
   /** 与当前消息投影一起持久化的实际流消费游标。 */
   streamRecoveryCheckpoint?: ChatStreamRecoveryCheckpoint
   /** 已应用文本仍在 HTML 协议解析器内时，恢复同一解析状态以免吞掉半段标记。 */
@@ -166,7 +166,10 @@ export interface ChatSession {
   title: string
   /** 当前成员在所属 folder 内的置顶状态；只影响 folder 内部成员排序。 */
   isMemberPinned: boolean
+  /** 执行空间；资源视图切换不改变执行绑定。 */
   space: WorkspaceSpaceKind
+  /** 当前资源展示，与人员身份和执行空间独立。 */
+  resourceView: 'files' | 'browser'
   rootPath: Nullable<string>
   browserSiteUrl: Nullable<string>
   /**
@@ -237,7 +240,6 @@ export interface ChatState {
 }
 
 export interface ChatComposerSubmission {
-  features?: readonly FeatureSelection[]
   displayText: string
   summary: string
   attachments: ChatAttachmentMeta[]
@@ -263,8 +265,9 @@ export interface QueuedChatSubmission {
 
 export type StoredChatSession = Omit<
   ChatSession,
-  'turnContexts' | 'workerThreads' | 'goalMode' | 'planMode'
+  'turnContexts' | 'workerThreads' | 'goalMode' | 'planMode' | 'personId'
 > & {
+  personId: string
   isMemberPinned: boolean
   /** 执行模式轴的落盘规范形态（renderer 的 goalMode/planMode 两个布尔在序列化时投影成它）。 */
   executionModes: ExecutionModeId[]

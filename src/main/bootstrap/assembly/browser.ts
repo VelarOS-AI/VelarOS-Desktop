@@ -1,6 +1,6 @@
 import { BrowserWindow, dialog } from 'electron'
 
-import { createElectronBrowserRuntime } from '@velaros-ai/velaros/browser/electron'
+import { createElectronBrowserRuntime } from '@velaros-ai/capabilities/browser/electron'
 
 import {
   resolveTrustedRendererIpcOrigins,

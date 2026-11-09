@@ -8,7 +8,7 @@ import type {
   BrowserSiteContext,
   BrowserUserScriptManageRequest,
   BrowserViewportOptions,
-} from '@velaros-ai/velaros/browser/contracts'
+} from '@velaros-ai/capabilities/browser/contracts'
 
 import type { BrowserRuntimeSessionAddress } from './browserPreviewContracts'
 import type { DesktopSessionRequest, DesktopSpaceOverview } from './desktopSpaceContracts'

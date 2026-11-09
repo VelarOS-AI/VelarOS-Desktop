@@ -20,7 +20,7 @@ import {
   createBrowserSiteWorkspaceFileAccess,
   type ElectronBrowserRuntimeApi,
   type ElectronBrowserRuntimeOptions,
-} from '@velaros-ai/velaros/browser'
+} from '@velaros-ai/capabilities/browser'
 import {
   BrowserFileLimits,
   type BrowserNavigationHistoryRestore,
@@ -34,8 +34,8 @@ import {
   type BrowserUserScriptMutationResult,
   type BrowserViewportOptions,
   type BrowserViewportResult,
-} from '@velaros-ai/velaros/browser/contracts'
-import { browserAddress } from '@velaros-ai/velaros/browser/renderer'
+} from '@velaros-ai/capabilities/browser/contracts'
+import { browserAddress } from '@velaros-ai/capabilities/browser/renderer'
 import { isEmpty, Log, toNullable, toOptional } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 

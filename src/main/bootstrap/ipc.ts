@@ -13,15 +13,14 @@ import { createHistoryIpc } from '../adapters/ipc/HistoryIpc'
 import { createIpcRegistry, type IpcRegistryApi } from '../adapters/ipc/IpcRegistry'
 import { createMemoryIpc } from '../adapters/ipc/MemoryIpc'
 import { ModelIpc } from '../adapters/ipc/ModelIpc'
+import { createPeopleIpc } from '../adapters/ipc/PeopleIpc'
 import { createProjectFilesIpc } from '../adapters/ipc/ProjectFilesIpc'
-import { createStorageIpc } from '../adapters/ipc/StorageIpc'
 import { createVelarHooksIpc } from '../adapters/ipc/VelarHooksIpc'
 import { createWorkspaceIpc } from '../adapters/ipc/WorkspaceIpc'
 import { sessionAccess } from '../application/runtime/SessionAccess'
 
 import { assemblePermissions } from './assembly/RendererIntegration'
 import type { ServiceBundle } from './assembly/RuntimeTypes'
-import { projectDirectoryStore } from './assembly/SharedResources'
 
 /** 组装业务适配器，并将生命周期交给 IPC 注册器。 */
 export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegistryApi {
@@ -49,11 +48,11 @@ export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegist
         roots: services.workspaceRootService,
       }),
       createMemoryIpc(services.memoryService),
+      createPeopleIpc(services.people),
       createFeatureIpc(services.features),
       createDesktopUpdateIpc(services.desktopUpdateService),
       createCloudAccountIpc(services.cloudAccountService),
       createConfigIpc(services.configService),
-      createStorageIpc(projectDirectoryStore),
       createDesktopPermissionIpc(assemblePermissions(services.configService, services.features)),
       new ChatIpc(services.chatService, services.hookBridge, services.hookTaskDelivery),
       createVelarHooksIpc(services.velarHookGuideRelay, sessionAccess),

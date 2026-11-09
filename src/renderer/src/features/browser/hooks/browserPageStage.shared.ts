@@ -1,7 +1,7 @@
 import type {
   BrowserPageWindowState,
   BrowserScreenshotArtifact,
-} from '@velaros-ai/velaros/browser/contracts'
+} from '@velaros-ai/capabilities/browser/contracts'
 
 export type BrowserViewMode = 'fullscreen' | 'desktop' | 'mobile'
 

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 import { app, BrowserWindow } from 'electron'
 
-import { createElectronBrowserRuntime } from '@velaros-ai/velaros/browser/electron'
+import { createElectronBrowserRuntime } from '@velaros-ai/capabilities/browser/electron'
 
 const directory = process.argv[2]
 app.setPath('userData', join(directory, 'user-data'))

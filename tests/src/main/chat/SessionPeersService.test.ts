@@ -5,11 +5,7 @@ import type { VelarHookListSessionsData } from '@velaros/ipc'
 
 import { AppError } from '@velaros-ai/velaros/core/error'
 
-import {
-  confirmSessionCreation,
-  type PeerTask,
-  SessionPeersService,
-} from '@main/application/services/SessionPeersService'
+import { type PeerTask, SessionPeersService } from '@main/application/services/SessionPeersService'
 import type { ConversationRunOutcome } from '@main/domain/types/ConversationTypes'
 
 /** 一个对话 f1：项目会话 p1（问话的）、浏览器会话 b1、系统会话 s1；另一个对话 f2 里有 x1。 */
@@ -193,22 +189,16 @@ void test('ask waits for a busy peer to finish its run before handing the task o
   assert.equal((await asked).status, 'waiting')
 })
 
-void test('ask can open a new session in the conversation: a browser one at a site, a project one at a root', async () => {
+void test('ask rejects automatic creation and invalid existing targets without delivery', async () => {
   const f = fixture()
-  const browser = f.service.ask(
-    'p1',
-    { workspace: 'browser', site: 'https://shop.example.com/', task: '下单' },
-    signal()
+  await assert.rejects(
+    f.service.ask(
+      'p1',
+      { workspace: 'browser', site: 'https://shop.example.com/', task: '下单' },
+      signal()
+    ),
+    { code: 'VALIDATION' }
   )
-  await flush()
-  const [task] = f.delivered
-  assert.match(task!.sessionId, /^session-\d+-p[0-9a-f]{8}$/)
-  assert.equal(task!.space, 'browser')
-  assert.equal(task!.browserSiteUrl, 'https://shop.example.com/')
-  assert.equal(task!.activate, false)
-  f.finish(task!, { answer: '好了' })
-  assert.equal((await browser).session, task!.sessionId)
-
   await assert.rejects(f.service.ask('p1', { workspace: 'project', task: '看看' }, signal()), {
     code: 'VALIDATION',
   })
@@ -221,6 +211,9 @@ void test('ask can open a new session in the conversation: a browser one at a si
   await assert.rejects(f.service.ask('p1', { to: 'p1', task: '交给自己' }, signal()), {
     code: 'VALIDATION',
   })
+  assert.deepEqual(f.delivered, [])
+  assert.deepEqual(f.queued, [])
+  assert.deepEqual(f.listeners(), { settled: 0, outcomes: 0 })
 })
 
 void test('two sessions waiting on each other would deadlock: the second ask is refused', async () => {
@@ -406,41 +399,6 @@ void test('a long answer comes back with its end, where the conclusion is', asyn
   assert.ok(answer.startsWith('…'))
   assert.ok(answer.endsWith('结论：可以'))
   assert.equal(answer.length, 8_001)
-})
-
-void test('new peer creation waits for approval; refusal and cancellation never create a session', async () => {
-  let creates = 0
-  let confirmations = 0
-  let approve = false
-  const port = confirmSessionCreation(
-    {
-      list: async () => [],
-      tell: async () => ({ session: 'existing', status: 'queued' }),
-      ask: async () => {
-        creates += 1
-        return { session: 'new', status: 'completed', answer: '', reason: null }
-      },
-    },
-    async () => {
-      confirmations += 1
-      if (!approve) throw new AppError('PERMISSION', 'declined')
-    }
-  )
-  await assert.rejects(port.ask({ workspace: 'project', root: '/other', task: 'fix' }, signal()), {
-    code: 'PERMISSION',
-  })
-  assert.equal(creates, 0)
-  approve = true
-  await port.ask({ workspace: 'project', root: '/other', task: 'fix' }, signal())
-  assert.equal(creates, 1)
-  await port.ask({ to: 'existing', task: 'hello' }, signal())
-  assert.equal(confirmations, 2)
-  const cancelled = new AbortController()
-  cancelled.abort(new AppError('CANCELLED', 'stopped'))
-  await assert.rejects(port.ask({ workspace: 'system', task: 'fix' }, cancelled.signal), {
-    code: 'CANCELLED',
-  })
-  assert.equal(creates, 2)
 })
 
 void test('bidirectional tell delivers only to each recipient with the opposite origin', async () => {

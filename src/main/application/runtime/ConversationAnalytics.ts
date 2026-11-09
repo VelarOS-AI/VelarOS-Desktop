@@ -1,7 +1,7 @@
 // 从当前 ScriptAct 的权威追踪提取数字；正文、参数、路径和错误文本不进入统计状态。
+import { VelarFeaturesModule } from '@velaros-ai/capabilities/features'
 import type { ActExecutionSummary, ActTurnTrace } from '@velaros-ai/velaros/contracts'
 import { isFiniteNumber } from '@velaros-ai/velaros/core'
-import { VelarFeaturesModule } from '@velaros-ai/velaros/features'
 
 import { AgentConsoleCapability } from '../../domain/rules/AgentConsoleCapability'
 import { emptySnapshot } from '../../domain/rules/AnalyticsRules'

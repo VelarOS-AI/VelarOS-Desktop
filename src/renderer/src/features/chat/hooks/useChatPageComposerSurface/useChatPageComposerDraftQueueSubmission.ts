@@ -8,7 +8,6 @@ import { useLatest, useMemoizedFn } from 'ahooks'
 
 import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
-import { useFeatureCatalog } from '@/features/features/useFeatureCatalog'
 import { useWidgetPromptBridge } from '@/hooks/chat/bridges/useWidgetPromptBridge'
 import { submitWidgetPrompt } from '@/hooks/chat/bridges/widgetPromptSubmission.pure'
 import { useChatComposerDraftState } from '@/hooks/chat/composer/useChatComposerDraftState'
@@ -34,7 +33,6 @@ export interface UseChatPageComposerDraftQueueSubmissionReturn {
   composerDraft: ReturnType<typeof useChatComposerDraftState> & {
     scopeKey: string
   }
-  featureCatalog: ReturnType<typeof useFeatureCatalog>
   composerOptions: ReturnType<typeof useChatComposerOptions>
   handleSend: ReturnType<typeof useChatPageComposerDraftInteractions>['handleSend']
   isAwaitingInteraction: boolean
@@ -65,7 +63,6 @@ export function useChatPageComposerDraftQueueSubmission({
   setSessionModelSelection,
   validateBeforeSend,
 }: UseChatPageComposerSurfaceParams): UseChatPageComposerDraftQueueSubmissionReturn {
-  const featureCatalog = useFeatureCatalog()
   const composerDraftScopeKey = currentSession.id
 
   // 单一交互状态：run 推进（流式/运行中）与等待交互互斥，不再各自组合原始信号。
@@ -179,7 +176,6 @@ export function useChatPageComposerDraftQueueSubmission({
         browserElementSelections: [],
         virtualPasteReferences: [],
         thinkingDepth: draft.thinkingDepth,
-        features: draft.features,
         goalMode: true,
         planMode: draft.planMode,
       })
@@ -195,7 +191,6 @@ export function useChatPageComposerDraftQueueSubmission({
       browserElementSelections: item.browserElementSelections,
       isGuidance: false,
       thinkingDepth: item.thinkingDepth,
-      features: item.features,
       goalMode: item.goalMode,
       planMode: item.planMode,
       virtualPasteReferences: item.virtualPasteReferences,
@@ -218,7 +213,6 @@ export function useChatPageComposerDraftQueueSubmission({
         browserElementSelections: [],
         virtualPasteReferences: [],
         thinkingDepth: draft.thinkingDepth,
-        features: draft.features,
         goalMode: draft.goalMode,
         planMode: draft.planMode,
       },
@@ -245,7 +239,6 @@ export function useChatPageComposerDraftQueueSubmission({
   })
 
   return {
-    featureCatalog,
     composerDraft: {
       ...composerDraft,
       scopeKey: composerDraftScopeKey,

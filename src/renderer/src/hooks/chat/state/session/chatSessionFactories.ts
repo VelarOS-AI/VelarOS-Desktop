@@ -73,10 +73,12 @@ export const createRuntimeState = (): ChatRuntimeState => ({
 type WorkspaceContextRuntimeFields = Omit<
   ChatSession,
   | 'id'
+  | 'personId'
   | 'folderId'
   | 'title'
   | 'isMemberPinned'
   | 'space'
+  | 'resourceView'
   | 'rootPath'
   | 'browserSiteUrl'
   | 'goalMode'
@@ -118,10 +120,12 @@ function deriveBrowserWorkspaceContextTitle(browserSiteUrl: Nullable<string>): s
 
 interface CreateWorkspaceContextOptions {
   id?: string
+  personId?: string
   /** 所属 folder id（= 容器 session id）；迁移期把分组键落到每个工作区上。 */
   folderId?: LooseOptional<string>
   title?: string
   space?: WorkspaceSpaceKindValue
+  resourceView?: ChatSession['resourceView']
   rootPath?: LooseOptional<string>
   browserSiteUrl?: LooseOptional<string>
   goalMode?: boolean
@@ -135,9 +139,11 @@ interface CreateWorkspaceContextOptions {
 
 function createWorkspaceContext({
   id = genWorkspaceContextId(),
+  personId,
   folderId,
   title,
   space = WorkspaceSpaceKind.Project,
+  resourceView = isSiteBoundSpace(space) ? 'browser' : 'files',
   rootPath = null,
   browserSiteUrl = null,
   goalMode = false,
@@ -151,11 +157,10 @@ function createWorkspaceContext({
   const normalizedRootPath = toNullable(rootPath?.trim())
   // 空间可组装（宪章 §2）：站点 URL/标题派生/目标模式能力位均查空间 descriptor，不再按枚举硬分派。
   const spaceDescriptor = getWorkspaceSpaceDescriptor(space)
-  const normalizedBrowserSiteUrl = isSiteBoundSpace(space)
-    ? toNullable(normalizeBrowserDisplayUrl(browserSiteUrl))
-    : null
+  const normalizedBrowserSiteUrl = toNullable(normalizeBrowserDisplayUrl(browserSiteUrl))
   return {
     id,
+    personId,
     folderId: toNullable(folderId?.trim()) ?? '',
     title:
       title?.trim() ||
@@ -164,6 +169,7 @@ function createWorkspaceContext({
         : deriveWorkspaceContextTitle(normalizedRootPath, 'Workspace')),
     isMemberPinned: false,
     space,
+    resourceView,
     rootPath: normalizedRootPath,
     browserSiteUrl: normalizedBrowserSiteUrl,
     goalMode: spaceDescriptor.supportsGoalMode ? goalMode : false,
@@ -205,6 +211,7 @@ export function createFolder({
 
 interface CreateSessionOptions {
   id?: string
+  personId?: string
   /** 所属 folder id；省略时默认 = 该会话自身 id（自成一个 folder，主要用于测试/独立成员）。 */
   folderId?: string
   /** 工作区名称；省略时由 space/projectRef 派生（系统→Workspace，项目→repo 名，浏览器→站点）。 */
@@ -216,6 +223,7 @@ interface CreateSessionOptions {
   planMode?: boolean
   /** 工作区创建即固定。无 projectRef 即 System。 */
   space?: WorkspaceSpaceKindValue
+  resourceView?: ChatSession['resourceView']
   projectRef?: LooseOptional<string>
   browserSiteUrl?: LooseOptional<string>
 }
@@ -226,9 +234,11 @@ export function createSession(options: CreateSessionOptions = {}): ChatSession {
   const folderId = toNullable(options.folderId?.trim()) ?? id
   return createWorkspaceContext({
     id,
+    personId: options.personId,
     folderId,
     title: toOptional(options.title),
     space: options.space ?? WorkspaceSpaceKind.System,
+    resourceView: options.resourceView,
     rootPath: options.projectRef,
     browserSiteUrl: options.browserSiteUrl,
     goalMode: !!options.goalMode,

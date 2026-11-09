@@ -41,7 +41,6 @@ export type VelarHookCommandKind =
   | 'bridge_ping'
   | 'list_peers'
   | 'send_peer_message'
-  | 'spawn_member'
 
 export interface VelarHookEvent {
   id: string
@@ -477,31 +476,6 @@ export interface VelarHookSendPeerMessageData extends Record<string, unknown> {
   folderId: string
 }
 
-/**
- * 请求在**同一个 folder** 里新开一条成员会话来分担任务，需用户批准。
- *
- * 新成员可以由用户直接操作，生命周期独立于本次运行，并能持续双向通信，因此创建需经用户批准。
- * 工作区绑定在创建时确定。
- */
-interface VelarHookSpawnMemberCommand extends VelarHookBaseCommand {
-  kind: 'spawn_member'
-  /** 给用户看的一句话：为什么需要多开一条会话。批准弹窗直接显示它。 */
-  purpose: string
-  /** 新成员开工的第一条消息。 */
-  initialTask: string
-  /** 等待用户批准的最长时间（ms）；服务端 clamp 到安全上限。 */
-  timeoutMs?: number
-}
-
-export interface VelarHookSpawnMemberData extends Record<string, unknown> {
-  approved: boolean
-  /** 批准后新成员的会话 id；未批准为 null。 */
-  sessionId: Nullable<string>
-  folderId: Nullable<string>
-  /** 未批准时的原因：用户拒绝、等待超时，或调用方自己不在任何 folder 里。 */
-  reason: Nullable<string>
-}
-
 export type VelarHookCommand =
   | VelarHookSendTaskCommand
   | VelarHookAbortSessionCommand
@@ -523,7 +497,6 @@ export type VelarHookCommand =
   | VelarHookBridgePingCommand
   | VelarHookListPeersCommand
   | VelarHookSendPeerMessageCommand
-  | VelarHookSpawnMemberCommand
 
 /**
  * 不需要云端登录的**纯本地**命令。
@@ -537,7 +510,6 @@ export type VelarHookCommand =
 const VelarHookLocalCommandKinds = [
   'list_peers',
   'send_peer_message',
-  'spawn_member',
 ] as const satisfies readonly VelarHookCommandKind[]
 
 export function isVelarHookLocalCommandKind(kind: VelarHookCommandKind): boolean {

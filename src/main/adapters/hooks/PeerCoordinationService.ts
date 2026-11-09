@@ -1,17 +1,12 @@
 import { randomUUID } from 'node:crypto'
 
-import type {
-  VelarHookListPeersData,
-  VelarHookSendPeerMessageData,
-  VelarHookSpawnMemberData,
-} from '@velaros/ipc'
+import type { VelarHookListPeersData, VelarHookSendPeerMessageData } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
 import type { BrowserWindow } from 'electron'
 
-import { stableStringify, toNullable, toOptional } from '@velaros-ai/velaros/core'
+import { toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
-import { assertWorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { userFacingError } from '@shared/UserFacingError'
 
 import type { SessionInspectionApi } from '../../application/services/SessionInspectionService'
@@ -24,17 +19,12 @@ import {
 } from '../../domain/rules/HooksPeers'
 import { HookRendererBridgeReadyTimeoutMs } from '../../domain/rules/HooksWindows'
 import type { SessionLease } from '../../domain/types/AccountTypes'
-import type {
-  HookApprovalDecision,
-  HookApprovalInput,
-  PeerContext,
-} from '../../domain/types/HooksTypes'
+import type { PeerContext } from '../../domain/types/HooksTypes'
 import { type IpcTransportApi } from '../ipc/IpcTransport'
 
 import type { HookBridgeApi } from './HookBridge'
 import { HookWindowEffects } from './HookWindowEffects'
 
-type PeerApprovalRequest = (input: HookApprovalInput) => Promise<HookApprovalDecision>
 export interface PeerCoordinationOptions {
   sessions: Pick<SessionInspectionApi, 'resolveHookMemberSessionId' | 'handleListHookSessions'>
   renderer: Pick<IpcTransportApi['renderer'], 'send'>
@@ -42,23 +32,13 @@ export interface PeerCoordinationOptions {
   resolveWindow(): Nullable<BrowserWindow>
 }
 
-/** 同组寻址与投递；异步寻址和用户批准后重新确认组归属及调用生命周期。 */
+/** 现有同组会话寻址与投递；异步操作后确认归属及调用生命周期。 */
 export interface PeerCoordinationApi {
   listPeers(sessionId: string): Promise<VelarHookListPeersData>
   sendPeerMessage(
     input: { fromSessionId: string; toSessionId: string; message: string },
     authorization: SessionLease
   ): Promise<VelarHookSendPeerMessageData>
-  spawnMember(
-    input: {
-      fromSessionId: string
-      purpose: string
-      initialTask: string
-      timeoutMs?: number
-      requestApproval: PeerApprovalRequest
-    },
-    authorization: SessionLease
-  ): Promise<VelarHookSpawnMemberData>
 }
 
 export class PeerCoordinationService implements PeerCoordinationApi {
@@ -100,94 +80,6 @@ export class PeerCoordinationService implements PeerCoordinationApi {
       toSessionId: sessionId,
       folderId: context.folderId,
     }
-  }
-
-  public async spawnMember(
-    input: {
-      fromSessionId: string
-      purpose: string
-      initialTask: string
-      timeoutMs?: number
-      requestApproval: PeerApprovalRequest
-    },
-    authorization: SessionLease
-  ): Promise<VelarHookSpawnMemberData> {
-    const context = await this.resolveContext(input.fromSessionId)
-    authorization.assertCurrent()
-    if (!context)
-      return {
-        approved: false,
-        sessionId: null,
-        folderId: null,
-        reason: '调用方不属于任何对话组，无处新建成员。',
-      }
-    const self = context.folder.members.find(
-      (member) => member.sessionId === context.selfSessionId
-    )!
-    assertWorkspaceSpaceKind(self.space, 'hook.spawn_member.space')
-    const binding = stableStringify({
-      folderId: context.folderId,
-      workspaceRoot: self.workspaceRoot,
-      space: self.space,
-    })
-    const decision = await input.requestApproval({
-      title: '新开一条协作会话？',
-      body: [
-        input.purpose.trim(),
-        '',
-        `工作区：${self.workspaceRoot ?? '（与当前会话相同）'}`,
-        `首个任务：${input.initialTask.trim().slice(0, 200)}`,
-      ].join('\n'),
-      timeoutMs: Math.min(Math.max(input.timeoutMs ?? 180_000, 1000), 600_000),
-    })
-    if (!decision.approved)
-      return {
-        approved: false,
-        sessionId: null,
-        folderId: context.folderId,
-        reason: decision.reason ?? '用户未批准新开会话。',
-      }
-    const window = await this.readyWindow(authorization)
-    const current = await this.resolveContext(input.fromSessionId)
-    const member = current?.folder.members.find(
-      (candidate) => candidate.sessionId === current.selfSessionId
-    )
-    if (
-      !current ||
-      !member ||
-      current.selfSessionId !== context.selfSessionId ||
-      binding !==
-        stableStringify({
-          folderId: current.folderId,
-          workspaceRoot: member.workspaceRoot,
-          space: member.space,
-        })
-    ) {
-      throw new AppError(
-        'CONFLICT',
-        'Peer workspace changed while awaiting approval. Request approval again.'
-      )
-    }
-    const sessionId = `peer-spawn:${randomUUID()}`
-    this.effects.send(window, authorization, IpcChannel.Chat_HookSendTask, {
-      sessionId,
-      folderId: current.folderId,
-      workspaceRoot: toOptional(member.workspaceRoot),
-      space: assertWorkspaceSpaceKind(member.space, 'hook.spawn_member.space'),
-      messageId: `peer-spawn:${randomUUID()}`,
-      timestamp: Date.now(),
-      peerOrigin: {
-        sessionId: current.selfSessionId,
-        title: member.title,
-        folderId: current.folderId,
-      },
-      message: formatPeerMessage(
-        current.selfSessionId,
-        member.title,
-        `${input.purpose.trim()}\n\n${input.initialTask.trim()}`
-      ),
-    })
-    return { approved: true, sessionId, folderId: current.folderId, reason: null }
   }
 
   private async resolveContext(rawId: string): Promise<Nullable<PeerContext>> {

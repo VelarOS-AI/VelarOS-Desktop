@@ -1,7 +1,7 @@
 import { ConfigKey, IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
 import { z } from 'zod'
 
-import { BrowserSearchEngineIds } from '@velaros-ai/velaros/browser/contracts'
+import { BrowserSearchEngineIds } from '@velaros-ai/capabilities/browser/contracts'
 
 import { LooseRecordSchema, tuple } from '../../adapters/ipc/schemaPrimitives'
 import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
@@ -68,9 +68,11 @@ const PersistedAdvancedRuntimeConfigSchema = z.object({
     .optional(),
 })
 
-/** 记忆树无界面第一版运行配置。 */
+/** 记忆提供方是显式系统配置，失效时不自动选择另一提供方。 */
 const PersistedMemoryConfigSchema = z.object({
   enabled: z.boolean().optional(),
+  provider: z.enum(['local', 'mem0']).optional(),
+  mem0: z.object({ apiKey: z.string().default('') }).optional(),
 })
 
 /** 浏览器偏好；搜索引擎枚举与浏览器包共用当前合同。 */

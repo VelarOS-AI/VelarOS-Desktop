@@ -6,9 +6,22 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 
 import {
+  checkComputerPython,
   computerRuntimeSourceHash,
   publishComputerRuntime,
 } from '../../../scripts/build/packageComputerUseResources.mjs'
+
+test('a missing required desktop helper rejects the runtime before Python is launched', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'velaros-computer-missing-helper-'))
+  try {
+    await assert.rejects(
+      checkComputerPython(directory),
+      /missing required helper: computer_desktop.py/
+    )
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
 
 test('helper edits invalidate build cache even without a version bump', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'velaros-computer-hash-'))

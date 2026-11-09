@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { DesktopSpaceOverview } from '@velaros/ipc'
 import { useLatest } from 'ahooks'
 
-import type { BrowserNavigationHistoryRestore } from '@velaros-ai/velaros/browser/contracts'
+import type { BrowserNavigationHistoryRestore } from '@velaros-ai/capabilities/browser/contracts'
 import { Log } from '@velaros-ai/velaros/core'
 import { createAbortError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'

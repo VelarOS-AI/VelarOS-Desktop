@@ -4,19 +4,18 @@ import type { MemoryServiceApi } from '../../application/services/MemoryService'
 
 import { type IpcAdapter, IpcEndpoint } from './IpcEndpoint'
 
-/** 长期记忆设置页：列出有记忆的作用域、看作用域里的条目、删一条。 */
+/** 人员记忆设置：只访问本次明确选择的提供方与人员。 */
 class MemoryIpc extends IpcEndpoint implements IpcAdapter {
   constructor(private readonly memory: MemoryServiceApi) {
     super()
   }
 
   protected registerHandlers(): void {
-    this.handleResult(IpcChannel.Memory_ListScopes, () => this.memory.listScopes())
     this.handleResult(IpcChannel.Memory_ListEntries, (_event, request) =>
-      this.memory.listEntries(request.scope)
+      this.memory.listEntries(request)
     )
     this.handleResult(IpcChannel.Memory_RemoveEntry, (_event, request) =>
-      this.memory.removeEntry(request.scope, request.id)
+      this.memory.removeEntry(request)
     )
   }
 }

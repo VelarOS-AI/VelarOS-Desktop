@@ -1,12 +1,10 @@
-import type { FeatureSelection } from '@velaros/ipc'
 import type { ReasoningLevel } from '@velaros/ipc/protocol'
 
+import type { BrowserElementSelection } from '@velaros-ai/capabilities/browser/contracts'
 import type { ChatInputQueuedDraft } from '@velaros-ai/ui/conversation/composer'
-import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 import { isEmpty, isNotNull, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
-import { restoreFeatureSelections } from '@/features/features/featureSelectionSnapshot.pure'
 import { clampChatComposerInput } from '@/utils/chat/chatComposerLimits'
 import type { ChatVirtualPasteReference } from '@/utils/chat/chatVirtualPasteReferences'
 
@@ -18,7 +16,6 @@ import {
 } from './composerPersistence'
 
 export interface QueuedComposerDraft extends ChatInputQueuedDraft {
-  features?: readonly FeatureSelection[]
   browserElementSelections: BrowserElementSelection[]
   thinkingDepth: ReasoningLevel
   goalMode: boolean
@@ -28,7 +25,6 @@ export interface QueuedComposerDraft extends ChatInputQueuedDraft {
 }
 
 export interface EnqueueQueuedComposerDraftInput {
-  features?: readonly FeatureSelection[]
   value: string
   files: readonly File[]
   browserElementSelections: readonly BrowserElementSelection[]
@@ -58,7 +54,6 @@ export function prepareQueuedComposerDrafts(
 ): QueueSnapshot {
   const drafts = stored.drafts.map((draft) => ({
     ...draft,
-    features: restoreFeatureSelections(draft),
     files: restoreComposerFiles(draft.files),
   }))
   return {
@@ -139,7 +134,6 @@ export class QueuedComposerDraftStore {
           id,
           createdAt: Date.now(),
           value: clampChatComposerInput(input.value).value,
-          features: input.features?.map((feature) => ({ ...feature, grants: [...feature.grants] })),
           files: [...input.files],
           browserElementSelections: [...input.browserElementSelections],
           virtualPasteReferences: [...input.virtualPasteReferences],

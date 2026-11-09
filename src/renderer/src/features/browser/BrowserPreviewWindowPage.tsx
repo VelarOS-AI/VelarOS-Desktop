@@ -6,8 +6,8 @@ import { useSearchParams } from 'react-router-dom'
 import type {
   BrowserPagePreviewFrame,
   BrowserPagePreviewPointerEvent,
-} from '@velaros-ai/velaros/browser/contracts'
-import { BrowserFallbackVirtualPointer } from '@velaros-ai/velaros/browser/contracts'
+} from '@velaros-ai/capabilities/browser/contracts'
+import { BrowserFallbackVirtualPointer } from '@velaros-ai/capabilities/browser/contracts'
 import { isNotNull, isNull, Log, toNullable, toOptional } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'

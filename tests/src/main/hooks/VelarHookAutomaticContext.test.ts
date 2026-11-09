@@ -53,7 +53,6 @@ function fixture(overrides: Partial<VelarHookCommandAdapters> = {}) {
     bridgePing: record,
     listPeers: record,
     sendPeerMessage: record,
-    spawnMember: record,
     resolveSessionId: async (sessionId) => ({
       sessionId: sessionId === 'folder' ? 'member' : sessionId,
       found: sessionId !== 'new',

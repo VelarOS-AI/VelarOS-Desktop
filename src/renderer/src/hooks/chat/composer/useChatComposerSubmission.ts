@@ -1,12 +1,11 @@
 import { useEffect, useMemo } from 'react'
-import type { FeatureSelection } from '@velaros/ipc'
 import type { AppLocale, ReasoningLevel } from '@velaros/ipc/protocol'
 import { useLatest, useMemoizedFn } from 'ahooks'
 
 import type {
   BrowserElementSelection,
   BrowserElementSelectionStep,
-} from '@velaros-ai/velaros/browser/contracts'
+} from '@velaros-ai/capabilities/browser/contracts'
 import { isBlank, isEmpty, optionalWhenLazy, truncate } from '@velaros-ai/velaros/core'
 
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
@@ -22,7 +21,6 @@ import type { ChatVirtualPasteReference } from '@/utils/chat/chatVirtualPasteRef
 import type { ChatComposerSubmission } from '../runtime/models/chatTypes'
 
 interface SubmitComposerDraftInput {
-  features?: readonly FeatureSelection[]
   files: readonly File[]
   browserElementSelections: readonly BrowserElementSelection[]
   input: string
@@ -160,7 +158,6 @@ export function createChatComposerSubmission({
     browserElementSelections,
     isGuidance = false,
     thinkingDepth,
-    features = [],
     goalMode,
     planMode,
     virtualPasteReferences,
@@ -201,7 +198,6 @@ export function createChatComposerSubmission({
         ],
       },
       thinkingDepth,
-      features,
       goalMode,
       planMode,
       isGuidance,

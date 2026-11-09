@@ -543,49 +543,6 @@ button.sessionFolderMain {
   @apply h-3.5 w-3.5;
 }
 
-/* 经 portal 渲染到 body，position:fixed 逃逸侧边栏 overflow/backdrop-filter 裁剪；
-   坐标由 JS 锚定在文件夹 + 按钮正下方，并在视口边缘做翻转/夹取。 */
-/*
- * folder「+」弹层：**每行最多 3 个的网格**（九宫格），不是一条竖排。
- *
- * 判据：可新建的空间已经不止三种（外部 agent 等门控空间开了门也在里面），竖排会越拉
- * 越长、贴着侧边栏一直往下顶。`repeat(3, …)` 固定列数，行数随空间数量长——空间再多也不会把
- * 这块弹层撑成一根柱子。
- */
-.folderAddPopover {
-  @apply fixed z-[60] grid place-items-center gap-1 p-1;
-  grid-template-columns: repeat(3, auto);
-  border-radius: var(--ui-radius-panel);
-  border: 1px solid var(--input);
-  background: var(--card);
-  box-shadow: 0 24px 56px color-mix(in srgb, var(--foreground) 12%, transparent);
-}
-
-.folderAddItem {
-  @apply relative flex h-7 w-7 items-center justify-center rounded-md border-transparent text-foreground-secondary shadow-none transition-colors;
-}
-
-.folderAddItem:hover {
-  @apply text-foreground;
-  background: var(--chrome-rail-hover-bg);
-}
-
-/*
- * 图标**下方**的气泡说明：网格布局下右侧就是下一格图标，说明贴右边会盖住邻格。
- */
-.folderAddItemTip {
-  @apply pointer-events-none absolute left-1/2 top-full z-50 mt-1 -translate-x-1/2 whitespace-nowrap rounded-md px-2 py-1 text-[11px] leading-4 opacity-0;
-  border: 1px solid var(--input);
-  background: var(--card);
-  color: var(--foreground);
-  box-shadow: 0 12px 32px color-mix(in srgb, var(--foreground) 12%, transparent);
-  transition: opacity 0.12s ease;
-}
-
-.folderAddItem:hover .folderAddItemTip {
-  @apply opacity-100;
-}
-
 .sessionFolderList {
   @apply m-0 list-none flex flex-col gap-0.5 pl-6;
 }

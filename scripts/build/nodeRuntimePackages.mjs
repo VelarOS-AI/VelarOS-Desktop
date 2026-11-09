@@ -8,7 +8,7 @@ import { join, relative } from 'node:path'
 import { promisify } from 'node:util'
 
 import { NodeDefaultPackages } from '@velaros-ai/velaros/script'
-import { builtinSkillDirectories, BuiltinSkillNames } from '@velaros-ai/velaros/skills'
+import { builtinSkillDirectories, BuiltinSkillNames } from '@velaros-ai/capabilities/skills'
 
 import { installedPackage } from './externalEsmArchive.mjs'
 

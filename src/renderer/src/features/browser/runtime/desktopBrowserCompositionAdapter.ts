@@ -1,4 +1,4 @@
-import type { BrowserCompositionAdapter } from '@velaros-ai/velaros/browser'
+import type { BrowserCompositionAdapter } from '@velaros-ai/capabilities/browser'
 
 import { useDesktopControlledBrowserSurface } from './useDesktopControlledBrowserSurface'
 

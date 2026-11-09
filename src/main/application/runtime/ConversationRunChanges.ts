@@ -2,7 +2,7 @@ import { isAbsolute, normalize } from 'node:path'
 
 import { formatPatch, parsePatch, reversePatch } from 'diff'
 
-import type { ActTracePage, ActTraceQuery } from '@velaros-ai/velaros'
+import type { ActTracePage, ActTraceQuery, RuntimeSessionBinding } from '@velaros-ai/velaros'
 import {
   isArray,
   isFalse,
@@ -42,7 +42,11 @@ interface Commit {
 
 /** 一次 submit 的受控写入账；不接触工作区文件。 */
 export interface ConversationRunChangesTrack {
-  ready(signal: AbortSignal, read: TraceReader, context?: { dataDir: string }): Promise<void>
+  ready(
+    signal: AbortSignal,
+    read: TraceReader,
+    context?: { dataDir: string; binding: RuntimeSessionBinding }
+  ): Promise<void>
   dispose?(): Promise<void>
   capture(signal?: AbortSignal, scope?: { turnIds?: readonly string[] }): Promise<void>
   finish(

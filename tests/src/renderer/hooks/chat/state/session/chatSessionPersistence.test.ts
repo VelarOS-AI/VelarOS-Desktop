@@ -10,8 +10,10 @@ import {
 
 import { createChatSessionDiskEntry } from '../../../../fixtures/chatSessionSnapshot'
 
+const PersonId = 'e9212aa1-3122-4413-b75e-3cc7ca6adaad'
+
 void test('a fully loaded new session declares a full snapshot before and after adding messages', () => {
-  const session = createSession()
+  const session = createSession({ personId: PersonId })
   assert.equal(session.messagePaging, null)
   assert.equal(serializeSessionForDiskSnapshot(session).timeline.messagePaging, null)
   session.messages = [{ id: 'message', role: 'assistant', timestamp: 1, blocks: [] }]
@@ -23,7 +25,7 @@ void test('a fully loaded new session declares a full snapshot before and after 
 void test('current workspace identities survive a session disk round trip', () => {
   for (const space of ['system', 'project', 'browser']) {
     const entry = createChatSessionDiskEntry(
-      serializeSessionForDiskSnapshot(createSession({ space }))
+      serializeSessionForDiskSnapshot(createSession({ space, personId: PersonId }))
     )
     assert.equal(
       restoreSessionFromDisk(JSON.parse(entry.data) as StoredChatSession, entry.payloads).space,
@@ -33,11 +35,58 @@ void test('current workspace identities survive a session disk round trip', () =
 })
 
 void test('retired, missing and unknown workspace identities are rejected without rewriting the input', () => {
-  const entry = createChatSessionDiskEntry(serializeSessionForDiskSnapshot(createSession()))
+  const entry = createChatSessionDiskEntry(
+    serializeSessionForDiskSnapshot(createSession({ personId: PersonId }))
+  )
   for (const space of ['engine', 'unknown-workspace', null, undefined]) {
     const stored = { ...(JSON.parse(entry.data) as StoredChatSession), space } as StoredChatSession
     const before = JSON.stringify(stored)
     assert.throws(() => restoreSessionFromDisk(stored, entry.payloads), /capability scope/u)
     assert.equal(JSON.stringify(stored), before)
+  }
+})
+
+void test('person identity survives a round trip and missing or invalid identity is rejected without rewriting input', () => {
+  const entry = createChatSessionDiskEntry(
+    serializeSessionForDiskSnapshot(createSession({ personId: PersonId }))
+  )
+  const stored = JSON.parse(entry.data) as StoredChatSession
+  assert.equal(restoreSessionFromDisk(stored, entry.payloads).personId, PersonId)
+  for (const personId of [undefined, null, '', 'not-a-person-id']) {
+    const invalid: unknown = { ...stored, personId }
+    const before = JSON.stringify(invalid)
+    assert.throws(
+      () => restoreSessionFromDisk(invalid as StoredChatSession, entry.payloads),
+      /person identity/u
+    )
+    assert.equal(JSON.stringify(invalid), before)
+  }
+  assert.throws(() => serializeSessionForDiskSnapshot(createSession()), /person identity/u)
+})
+
+void test('resource view persists independently of execution space and rejects missing or invalid values', () => {
+  const session = createSession({
+    personId: PersonId,
+    space: 'project',
+    projectRef: '/work/project',
+    resourceView: 'browser',
+    browserSiteUrl: 'https://preview.example/',
+  })
+  const entry = createChatSessionDiskEntry(serializeSessionForDiskSnapshot(session))
+  const stored = JSON.parse(entry.data) as StoredChatSession
+  const restored = restoreSessionFromDisk(stored, entry.payloads)
+  assert.equal(restored.resourceView, 'browser')
+  assert.equal(restored.space, 'project')
+  assert.equal(restored.rootPath, '/work/project')
+  assert.equal(restored.browserSiteUrl, 'https://preview.example/')
+  for (const resourceView of [undefined, null, 'system', 'unknown']) {
+    const invalid = { ...stored, resourceView } as StoredChatSession
+    const before = JSON.stringify(invalid)
+    assert.throws(() => restoreSessionFromDisk(invalid, entry.payloads), /resource view/u)
+    assert.equal(JSON.stringify(invalid), before)
+    assert.throws(
+      () => serializeSessionForDiskSnapshot({ ...session, resourceView } as typeof session),
+      /resource view/u
+    )
   }
 })

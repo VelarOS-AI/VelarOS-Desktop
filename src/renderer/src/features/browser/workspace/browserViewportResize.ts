@@ -1,4 +1,4 @@
-import type { BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
+import type { BrowserViewportOptions } from '@velaros-ai/capabilities/browser/contracts'
 
 export type BrowserViewportResizeDirection = 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw'
 

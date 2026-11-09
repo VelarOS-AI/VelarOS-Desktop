@@ -21,6 +21,7 @@ const { ConversationSessionStore } = await import(resolve(repository, 'src/main/
 const { StreamRecoveryStore } = await import(resolve(repository, 'src/main/application/state/StreamRecoveryStore.ts'))
 const { branchTimelineKey, ChatSessionStorageVersion, DEFAULT_ACTIVE_BRANCH_ID } = await import(resolve(repository, 'packages/ipc/src/index.ts'))
 const { AppError } = await import('@velaros-ai/velaros/core/error')
+const { ConversationFixturePerson, createConversationFixtureIdentity } = await import(resolve(repository, 'tests/fixtures/conversationPerson.ts'))
 
 function fixture() {
   const records = new Map()
@@ -269,7 +270,10 @@ async function verifySessionDeletion(pending) {
   const f = fixture()
   const directory = await mkdtemp(join(tmpdir(), 'velaros-session-delete-'))
   const platformRoot = join(directory, 'platform')
-  const platformDirectory = new ConversationSessionStore(platformRoot).path('session')
+  const identity = createConversationFixtureIdentity()
+  const sessions = new ConversationSessionStore(platformRoot)
+  await sessions.bindPerson('session', identity.account(), ConversationFixturePerson.id, identity.access.createLease().assertCurrent)
+  const platformDirectory = sessions.path('session')
   const memberPath = (sessionId) => join(directory, 'sessions', sessionId)
   const archivePath = (sessionId) => join(memberPath(sessionId), 'archive')
   const state = new ChatStateStore({
@@ -286,6 +290,7 @@ async function verifySessionDeletion(pending) {
     reportError: (error) => { throw error },
   })
   const runtime = createConversationRuntime({
+    ...identity,
     dataDir: platformRoot,
     nodeExecutable: process.execPath,
     shells: f.shells,

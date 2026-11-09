@@ -1,12 +1,5 @@
 @reference "@/styles/index.css";
 
-.spaceDockControls {
-  display: inline-flex;
-  width: 100%;
-  min-width: 0;
-  justify-content: center;
-}
-
 .overflowButton {
   @apply relative shrink-0 shadow-none;
 }

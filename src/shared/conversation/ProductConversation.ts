@@ -1,6 +1,6 @@
 import type { ChatMessage, ContentBlock } from '@velaros/ipc/protocol'
 
-import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
+import type { BrowserElementSelection } from '@velaros-ai/capabilities/browser/contracts'
 
 import type { ConversationRunChanges } from './ConversationRunChanges'
 import type { ConversationTransactionChange } from './ConversationTransactionChanges'

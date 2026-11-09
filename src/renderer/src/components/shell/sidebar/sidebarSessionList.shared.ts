@@ -2,7 +2,6 @@ import type { DragEvent } from 'react'
 
 import { isBlank } from '@velaros-ai/velaros/core'
 
-import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { SidebarFolderGroup } from '@/hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
 import { type ChatSessionListItem } from '@/hooks/chat/runtime/hooks/useChat/index'
 import { isWorkspaceSessionRenameAllowed } from '@/hooks/chat/runtime/models/chatSessionRenamePolicy'
@@ -75,8 +74,6 @@ export interface SidebarControl {
   onNavigate: (page: PageId) => void
   collapsed: boolean
   onToggleSidebar: () => void
-  /** 新增浏览器工作区后进入浏览器起始页（浏览器视图状态在 App 顶层）。 */
-  onShowBrowserStartPage?: () => void
 }
 
 export interface SidebarHeaderControl {
@@ -100,8 +97,8 @@ interface SidebarSessionListState {
 interface SidebarSessionListActions {
   onNavigateChat: () => void
   onStartNewFolder: () => string
-  /** 在指定 folder 上新增一个工作区成员（系统/项目/浏览器）并切过去。 */
-  onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind) => void
+  /** 选定团队后打开人员目录，由人员入口创建独立执行会话。 */
+  onAddPersonToFolder: (folderId: string) => void
   onReorderFolders: (orderedFolderIds: readonly string[]) => void
   onMoveSession: (request: SidebarFolderMemberMoveRequest) => void
   onSetFolderPinned: (folderId: string, pinned: boolean) => void
@@ -121,7 +118,7 @@ interface SidebarSessionListActions {
 export interface SidebarSessionListControl {
   collapsed: boolean
   sessions: ChatSessionListItem[]
-  /** folder 分组（折叠目录 + 嵌套工作区成员）。主列表据此渲染；sessions 仍供搜索/键盘导航。 */
+  /** 团队分组及其执行会话。主列表据此渲染；sessions 仍供搜索/键盘导航。 */
   folderGroups: SidebarFolderGroup[]
   activeSessionId: string
   activeMemberSessionId: string

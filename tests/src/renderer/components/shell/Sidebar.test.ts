@@ -16,12 +16,14 @@ import {
 import { createFreshFolder } from '@/hooks/chat/state/session/chatSessionFactories'
 import { PageIds } from '@/pages/registry/pageTypes'
 
-void test('all pages retain real project conversations and distinguish welcome navigation from member navigation', async () => {
-  const { session, folder } = createFreshFolder({
+void test('all pages retain person execution sessions and distinguish team creation from member navigation', async () => {
+  const initial = createFreshFolder({
     space: 'project',
     projectRef: '/work/Mars',
     title: 'Mars',
   })
+  const folder = initial.folder
+  const session = { ...initial.session, personId: 'e9212aa1-3122-4413-b75e-3cc7ca6adaad' }
   folder.title = 'Mars'
   const events: string[] = []
   let list!: SidebarSessionListControl
@@ -43,8 +45,7 @@ void test('all pages retain real project conversations and distinguish welcome n
         events.push('new-folder')
         return 'new-folder'
       },
-      addWorkspaceToFolder: async () => true,
-      selectSession: noop,
+      selectSession: (folderId: string) => events.push(`select:${folderId}`),
       reorderSidebarFolders: noop,
       moveSidebarFolderMember: noop,
       setSidebarFolderPinned: noop,
@@ -96,11 +97,13 @@ void test('all pages retain real project conversations and distinguish welcome n
     assert.equal(list.activeSessionVisible, activePageId === 'chat')
     assert.deepEqual(
       navigation.pages.map((page) => page.id),
-      ['chat', 'tasks', 'settings']
+      ['chat', 'people', 'tasks', 'settings']
     )
   }
   assert.equal(list.actions.onStartNewFolder(), 'new-folder')
-  assert.deepEqual(events.splice(0), ['new-folder', 'nav:chat'])
+  assert.deepEqual(events.splice(0), ['new-folder', 'nav:people'])
+  list.actions.onAddPersonToFolder(folder.id)
+  assert.deepEqual(events.splice(0), [`select:${folder.id}`, 'nav:people'])
   list.actions.onNavigateChat()
   assert.deepEqual(events.splice(0), ['nav:chat'])
   navigation.onNavigate('chat')

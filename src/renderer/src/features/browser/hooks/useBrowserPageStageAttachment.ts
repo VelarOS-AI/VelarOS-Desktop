@@ -23,7 +23,7 @@ import type {
   BrowserNavigationHistoryRestore,
   BrowserPageWindowState,
   BrowserViewportOptions,
-} from '@velaros-ai/velaros/browser/contracts'
+} from '@velaros-ai/capabilities/browser/contracts'
 import { isPositiveNumber, isPresent, Log, optionalWhen } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'

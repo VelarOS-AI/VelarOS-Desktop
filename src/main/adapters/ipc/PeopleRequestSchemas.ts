@@ -1,0 +1,12 @@
+// 人员入口只接受内部模板标识和显示名称，不接受外部身份配置。
+import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
+
+import { PersonCreateRequestSchema } from '../../domain/rules/PeopleRules'
+
+import { EmptyArgsSchema, single } from './schemaPrimitives'
+import type { IpcRequestArgsSchema } from './types'
+
+export const PeopleIpcRequestArgSchemas = {
+  [IpcChannel.People_GetCatalog]: EmptyArgsSchema,
+  [IpcChannel.People_Create]: single(PersonCreateRequestSchema),
+} satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>

@@ -5,10 +5,10 @@ import { isAbsolute, join, relative, sep } from 'node:path'
 import type { FeatureDefinition } from '@velaros/ipc'
 import { z } from 'zod'
 
+import type { SkillRecord } from '@velaros-ai/capabilities/skills/contracts'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import type { ExclusiveSqliteLockApi } from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
 import { writeJsonFileAtomically } from '@velaros-ai/velaros/core/utils/FilePersistence'
-import type { SkillRecord } from '@velaros-ai/velaros/skills/contracts'
 
 import {
   FeatureDefinitionSchema,

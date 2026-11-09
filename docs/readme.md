@@ -11,6 +11,8 @@
 | [product-analytics.md](./product-analytics.md)                         | 产品使用指标的同意机制、采集范围和计量限制                 |
 | [evaluation-handoff/readme.md](./evaluation-handoff/readme.md)         | 实际任务评测分析、脱敏数据、修复证据和后续接手方案         |
 | [chat-session-persistence.md](./chat-session-persistence.md)           | 会话与 folder 的存储格式、保存与恢复                        |
+| [people.md](./people.md)                                               | People 第一版的产品范围、人员与执行视图关系、实现边界       |
+| [memory.md](./memory.md)                                               | 人员长期记忆、提供方绑定与故障处理                          |
 | [chat-stream-rendering.md](./chat-stream-rendering.md)                 | 流事件从 IPC 到屏幕、收尾与恢复                             |
 | [html-artifacts.md](./html-artifacts.md)                               | Widget 与 HTML 沙箱预览、宿主分工与存储读入                 |
 | [renderer-stale-chunk-selfheal.md](./renderer-stale-chunk-selfheal.md) | Vite 陈旧 chunk 的自愈                                      |

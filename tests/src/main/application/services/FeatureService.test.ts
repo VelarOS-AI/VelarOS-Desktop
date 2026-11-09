@@ -8,8 +8,8 @@ import { afterEach, expect, test } from 'bun:test'
 import JSZip from 'jszip'
 import { c as archive } from 'tar'
 
+import { createSkillRegistry, createSkillSession } from '@velaros-ai/capabilities/skills'
 import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
-import { createSkillRegistry, createSkillSession } from '@velaros-ai/velaros/skills'
 
 import { FeatureService } from '../../../../../src/main/application/services/FeatureService'
 import { FeatureImport } from '../../../../../src/main/infrastructure/storage/FeatureImport'

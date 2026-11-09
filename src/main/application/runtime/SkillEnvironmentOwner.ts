@@ -1,5 +1,5 @@
+import type { SkillEnvironmentLease, SkillRegistryApi } from '@velaros-ai/capabilities/skills'
 import { Log } from '@velaros-ai/velaros/core'
-import type { SkillEnvironmentLease, SkillRegistryApi } from '@velaros-ai/velaros/skills'
 
 import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 

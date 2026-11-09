@@ -7,7 +7,7 @@
 
 import { type ProjectRootEntry } from '@velaros/ipc'
 
-import type { BrowserSiteContext } from '@velaros-ai/velaros/browser/contracts'
+import type { BrowserSiteContext } from '@velaros-ai/capabilities/browser/contracts'
 import { toNullable } from '@velaros-ai/velaros/core'
 
 import { isUnboundSpace } from '@/components/business/workspace/workspaceSpaceDescriptors'
@@ -38,16 +38,6 @@ interface UseChatPageSurfaceResult {
     activeProjectRootPath: Nullable<string>
     isSystemWorkspaceActive: boolean
     projectRoots: ProjectRootEntry[]
-    selectOrCreateProjectWorkspaceContext: ReturnType<
-      typeof useChat
-    >['selectOrCreateActiveSessionProjectWorkspaceContext']
-    selectOrCreateBrowserWorkspaceContext: ReturnType<
-      typeof useChat
-    >['selectOrCreateActiveSessionBrowserWorkspaceContext']
-    addWorkspaceToFolder: ReturnType<typeof useChat>['addWorkspaceToFolder']
-    selectOrCreateSystemWorkspaceContext: ReturnType<
-      typeof useChat
-    >['selectOrCreateActiveSessionSystemWorkspaceContext']
   }
   execution: {
     answerInteraction: ReturnType<typeof useChat>['answerInteraction']
@@ -105,13 +95,6 @@ export function useChatPageSurface({
       // 系统工作区的唯一真值是 active context 的 space，而非后端 overview 的「无 root」推断。
       isSystemWorkspaceActive: isUnboundSpace(chatContext.chatRuntime.currentSession.space),
       projectRoots: workspaceBrowser.workspaceOverview?.projectRoots ?? [],
-      selectOrCreateProjectWorkspaceContext:
-        chatContext.chatRuntime.selectOrCreateActiveSessionProjectWorkspaceContext,
-      selectOrCreateBrowserWorkspaceContext:
-        chatContext.chatRuntime.selectOrCreateActiveSessionBrowserWorkspaceContext,
-      addWorkspaceToFolder: chatContext.chatRuntime.addWorkspaceToFolder,
-      selectOrCreateSystemWorkspaceContext:
-        chatContext.chatRuntime.selectOrCreateActiveSessionSystemWorkspaceContext,
     },
     execution: {
       answerInteraction: chatContext.chatRuntime.answerInteraction,

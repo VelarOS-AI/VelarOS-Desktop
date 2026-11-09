@@ -5,7 +5,7 @@ import type {
   SystemConfig,
 } from '@velaros/ipc'
 
-import { DefaultBrowserSearchEngine } from '@velaros-ai/velaros/browser/contracts'
+import { DefaultBrowserSearchEngine } from '@velaros-ai/capabilities/browser/contracts'
 
 import {
   createDesktopDefaultProviderRuntimeConfigs,
@@ -38,7 +38,7 @@ export const DefaultSystemConfig: SystemConfig = {
   providerRuntimeConfigs: createDesktopDefaultProviderRuntimeConfigs(),
   openRouter: { useFreeModelsForDebug: false },
   auxiliaryModels: createDefaultAuxiliaryModelConfigs(),
-  memory: { enabled: true },
+  memory: { enabled: true, provider: 'local', mem0: { apiKey: '' } },
   advancedRuntime: {
     toolProtocol: 'auto',
     productAnalyticsEnabled: true,

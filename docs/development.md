@@ -6,7 +6,7 @@
 
 开发工具链使用 Node 24.22.0 LTS 和 Bun 1.4.3；安装包携带同版本 Node，包管理版本由根清单的 `packageManager` 固定。
 
-Desktop 的 Platform 与 UI dependencies/devDependencies 只声明固定版本号；固定 tag 的 GitHub Release HTTPS 归档地址统一放在根 overrides，每包只维护一处链接，不使用 file: 缓存路径或 link: 源码链接；锁文件记录完整依赖及 integrity。仓内私有包仍使用 workspace:。本地 build/runtime-packages 只用于发布前归档校验，不参与依赖解析。归档来源、版本、提交和校验值统一记录在 `resources/runtime-snapshot.json`。先安装 GitHub CLI（`gh`），再准备快照和安装依赖：
+Desktop 通过固定 GitHub Release 归档消费 Platform 基础包、能力包和 UI。基础与能力包放在主进程运行依赖，使用精确资产 URL；基础包的根 overrides 必须使用同一个 URL，确保能力包的精确 peer 借用唯一基础实例。UI 放在 devDependencies，以固定版本和根 overrides 绑定实际资产。仓内私有包仍使用 workspace:。锁文件记录完整依赖与 integrity，归档来源、版本、提交和校验值记录在 `resources/runtime-snapshot.json`；`build/runtime-packages` 只用于归档核验，不参与解析。先安装 GitHub CLI（`gh`），再准备快照和安装依赖：
 
 ```sh
 node scripts/publishing/platformSnapshot.mjs
@@ -17,26 +17,9 @@ Platform 与 UI 仓库及固定版本 Release 均已公开；归档可匿名读�
 
 下载失败时先核对清单中的仓库、tag 和资产名，以及当前账号的读取权限；不要删除锁文件或改成不固定的最新版绕过。恢复已有归档后，可用 `node scripts/publishing/platformSnapshot.mjs --verify-only` 离线核对。
 
-需要联调 `../VelarOS-Platform` 或 `../VelarOS-UI` 时，在对应仓构建并登记链接，再从 Desktop 连接：
+联调 `../VelarOS-Platform` 或 `../VelarOS-UI` 时，先由所属仓构建公开发行目录或生成固定归档。基础 `@velaros-ai/velaros` 与扩展 `@velaros-ai/capabilities` 必须精确同版；不能把旧统一包或兄弟仓源码路径当成新能力包。临时链接只对已生成公开 dist 的包目录执行 `bun link`，Desktop 再按实际联调范围链接对应包；临时 file/link 来源不进入正式清单。
 
-```sh
-# VelarOS-UI 根目录（仓根就是 @velaros-ai/ui 包）
-bun run build && bun link
-
-# VelarOS-Platform 根目录
-node scripts/build/buildPackageTopology.mjs --for @velaros-ai/velaros
-(cd packages/velaros && bun link)
-(cd packages/model && bun link)
-(cd packages/script && bun link)
-(cd packages/core && bun link)
-(cd packages/agent && bun link)
-(cd packages/kernel && bun link)
-
-# Desktop 根目录
-bun link @velaros-ai/velaros @velaros-ai/model @velaros-ai/script @velaros-ai/core @velaros-ai/agent @velaros-ai/kernel @velaros-ai/ui
-```
-
-Desktop 只消费这些包的公开 dist：改了 Platform 或 UI 要先在对应仓重新构建。`bun run build:incremental` 按依赖顺序构建已链接的 Platform 包与 Desktop，输入没变的步骤跳过。
+Desktop 只经公开包入口导入。依赖有改动先在所属仓验证并重新构建；已链接的公开产物由开发监听链按所属包触发主进程重建。固定归档消费不读取兄弟仓源码。
 
 固定快照的具体版本以清单为准，不在本文重复维护版本表。正式打包使用这份清单及锁文件，在隔离安装中验证接口与启动行为。
 
@@ -71,7 +54,7 @@ node --test tests/scripts/path/to/example.test.mjs
 
 日常按完整相关批次合并验证，只选最小必要的受影响文件，多个文件经 `bun run test -- <路径…>` 一次运行。主 agent 统一安排，子 agent 不各自整仓检查；保留已通过结果，失败只补实际修复或未覆盖项。不默认启动全量回归、压力测试、长时间 E2E、大型矩阵或反复生产构建。公开接口、持久化和进程边界需要实证时，选择最小真实单轮场景；等价的小删改不新增镜像测试。
 
-Feature 的产品合同在 Platform 的 features 单元，底层环境继续复用 `docs/architecture/skill-runtime.md` 与 `examples/skills/`。Desktop 接缝包括：`FeatureImport.test.ts` 的保真与路径边界、`FeatureService.test.ts` 的导入/启停/撤权/取消、`SkillEnvironmentOwner.test.ts` 的后台租约、`IpcLifecycle.test.ts` 的来源与参数检查，以及 `runtime.test.mjs` 的真实 Node 可视化 SDK 交付。界面在隔离数据根下打开 `#/settings?tab=features`，变更应刷新设置页和聊天候选；聊天选择与队列保存确切代次及授权快照。
+Feature 的产品合同通过 `@velaros-ai/capabilities/features` 消费，底层 Skill 环境按公开能力入口接入。Desktop 接缝包括：`FeatureImport.test.ts` 的保真与路径边界、`FeatureService.test.ts` 的导入/启停/撤权/取消、`SkillEnvironmentOwner.test.ts` 的后台租约、`IpcLifecycle.test.ts` 的来源与参数检查，以及 `runtime.test.mjs` 的真实 Node 与宿主 SDK 交付。界面在隔离数据根下打开 `#/settings?tab=features`；人员保存默认能力引用，主进程在执行时核对实际版本与授权，聊天与队列不再保存手选 Feature。
 
 Skill 依赖安装直接使用 Platform 的 `createNpmSkillInstaller`，本地 `file:` 依赖的复制与发布后可读性由该安装器保证。`StandardNodeRuntime.test.ts` 使用应用自带的 Node 与 npm 验证实际安装、锁文件恢复和生命周期脚本授权。
 
@@ -108,7 +91,7 @@ Skill 依赖安装直接使用 Platform 的 `createNpmSkillInstaller`，本地 `
 
 新会话建议最多四条，下一步建议最多三条；提示与展示使用相同上限，材料不足时可以返回空列表。结构化输出由 schema 校验，展示只负责修剪空白、排序和去重。
 
-个人页的 Agent 反馈入口创建独立系统会话并预选内置问题反馈 Feature。`velaros:feedback` 由 Desktop 宿主提供，收集应用环境与最近主日志、本机脱敏后按当前会话确认策略上传，成功回执带反馈 id。
+个人页通过反馈对话框提交问题。人员执行中使用的 `velaros:feedback` 由 Desktop 宿主提供，收集应用环境与最近主日志、本机脱敏后按当前会话确认策略上传，成功回执带反馈 id。
 
 反馈 ZIP 在解压前核对全部条目的路径和限额：压缩包最多 60 MB、100 个条目，单文件展开最多 5 MB，总展开最多 25 MB。仅解压支持的文本并校验实际大小和 CRC；二进制直接排除，上传包由脱敏文本重新生成。生成包最多包含 99 个证据文件与一份报告，报告计入展开预算；父目录只体现在文件路径中，两侧使用相同的条目与展开预算。
 

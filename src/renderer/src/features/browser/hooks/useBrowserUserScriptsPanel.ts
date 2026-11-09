@@ -5,7 +5,7 @@ import type {
   BrowserUserScriptMutationResult,
   BrowserUserScriptOverview,
   BrowserUserScriptRecord,
-} from '@velaros-ai/velaros/browser/contracts'
+} from '@velaros-ai/capabilities/browser/contracts'
 import { Log, optionalWhen, toOptional } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'

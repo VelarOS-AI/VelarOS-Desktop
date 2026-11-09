@@ -4,7 +4,6 @@ import { z } from 'zod'
 
 import { isBlank } from '@velaros-ai/velaros/core'
 import { ReasoningLevels } from '@velaros-ai/velaros/model/contracts'
-import { SkillLimits } from '@velaros-ai/velaros/skills/contracts'
 
 import { RequiredStringSchema, SessionRequestSchema, single, withSession } from './schemaPrimitives'
 import type { IpcRequestArgsSchema } from './types'
@@ -18,33 +17,29 @@ const UserMessageSchema = z
   .refine((message) => message.role === 'user')
 
 const ChatSendRequestSchema = z
-  .looseObject({
+  .strictObject({
     sessionId: RequiredStringSchema,
+    personId: z.uuid().optional(),
+    locale: z.enum(['zh-CN', 'en-US']).optional(),
+    provider: RequiredStringSchema.optional(),
+    model: z.string().optional(),
+    requireExactModel: z.boolean().optional(),
+    executionModes: z
+      .array(z.enum(['goal', 'plan']))
+      .max(2)
+      .optional(),
+    workspaceRoot: z.string().nullish(),
+    space: RequiredStringSchema.optional(),
     hookSubmission: HookTaskSubmissionSchema.optional(),
     reasoningLevel: z.enum(ReasoningLevels).optional(),
-    features: z
-      .array(
-        z
-          .object({
-            id: z.string().min(1).max(214),
-            generation: z.string().uuid(),
-            grants: z
-              .array(
-                z
-                  .string()
-                  .regex(
-                    /^(?:(?:skill|feature):[a-z][a-z0-9-]*|velaros:[a-z][a-z0-9-]*|project:language:[a-z][a-z0-9-]*)$/u
-                  )
-              )
-              .max(SkillLimits.capabilities),
-          })
-          .strict()
-      )
-      .max(SkillLimits.selection)
-      .optional(),
     message: UserMessageSchema,
   })
   .superRefine((request, context) => {
+    if (!request.personId && !request.hookSubmission)
+      context.addIssue({
+        code: 'custom',
+        message: 'A person must be selected for a new execution.',
+      })
     if (!request.hookSubmission) return
     if (
       request.message.messageId !== request.hookSubmission.commandId ||

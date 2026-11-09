@@ -1,4 +1,4 @@
-import type { BrowserSiteContext } from '@velaros-ai/velaros/browser/contracts'
+import type { BrowserSiteContext } from '@velaros-ai/capabilities/browser/contracts'
 
 /**
  * 成员会话的工作区状态：用户登记的项目根、当前活动根，以及成员固定的 scratch 目录。

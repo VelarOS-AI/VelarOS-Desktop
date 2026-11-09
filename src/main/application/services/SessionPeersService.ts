@@ -1,10 +1,8 @@
 import { randomUUID } from 'node:crypto'
 
-import type { DesktopCapabilityScope, VelarHookListSessionsData } from '@velaros/ipc'
+import type { VelarHookListSessionsData } from '@velaros/ipc'
 
-import { isEmpty, toNullable } from '@velaros-ai/velaros/core'
-import { AppError } from '@velaros-ai/velaros/core/error'
-import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
+import type { SessionsSpacePort } from '@velaros-ai/capabilities/sessions'
 import type {
   SessionAnswer,
   SessionAskInput,
@@ -12,7 +10,9 @@ import type {
   SessionTellInput,
   SessionTold,
   SessionWorkspace,
-} from '@velaros-ai/velaros/sessions/contracts'
+} from '@velaros-ai/capabilities/sessions/contracts'
+import { isEmpty, toNullable } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { userFacingError } from '@shared/UserFacingError'
 
@@ -26,13 +26,10 @@ import type { ConversationRunOutcome } from '../../domain/types/ConversationType
 import type { PeerContext } from '../../domain/types/HooksTypes'
 import type { ConversationRuntimeApi } from '../runtime/ConversationRuntime'
 
-/** 交给界面去投的一条同伴消息：新成员由界面建进对话，不切过去；主进程接下这一轮才算交上。 */
+/** 向现有同组人员会话投递消息；主进程接纳运行后完成回执。 */
 export interface PeerTask {
   sessionId: string
   folderId: string
-  space?: DesktopCapabilityScope
-  workspaceRoot?: string
-  browserSiteUrl?: string
   messageId: string
   message: string
   peerOrigin: { sessionId: string; title: Nullable<string>; folderId: string }
@@ -54,14 +51,14 @@ interface SessionPeersOptions {
 /**
  * 同一个对话里的会话互相交活、传话：模型经 velaros:sessions 调，这里做。
  *
- * 每个会话有自己的工作区与能力：浏览器会话用内置浏览器，项目会话在它的项目里。ask 把活交过去（或者在同一个对话里
- * 新开一个会话接手），等它这一轮做完，把它说的话交回来；几件可以同时交。对方正在跑就等它跑完再交；
+ * ask 向已有人员会话提交任务并等待结果；目标正在运行时等待其结束，再投递本次任务。
+ * 每个任务独立跟踪消息身份和取消状态，允许多个目标并发执行；
  * 两个会话互相等对方回答会成死结，交之前按「谁在等谁」查一遍，成环就不交。
  */
 interface SessionPeersApi {
   /** 问话的会话眼里的同组会话。 */
   list(fromSessionId: string): Promise<SessionPeer[]>
-  /** 交一件事给同组的会话（或新开一个），等它这一轮做完，回它说的话。 */
+  /** 向指定同组会话提交任务，等待对应运行结果。 */
   ask(fromSessionId: string, request: SessionAskInput, signal: AbortSignal): Promise<SessionAnswer>
   /** 给同组的会话传一句话，不等它做完。 */
   tell(fromSessionId: string, request: SessionTellInput, signal: AbortSignal): Promise<SessionTold>
@@ -102,10 +99,12 @@ export class SessionPeersService implements SessionPeersApi {
     const context = await this.context(fromSessionId)
     signal.throwIfAborted()
     const to = request.to?.trim()
-    const target = to
-      ? { sessionId: resolvePeerTarget({ context, targetSessionId: to }) }
-      : newMember(request)
-    const task = this.peerTask(context, target, request.task, true)
+    if (!to)
+      throw userFacingError('VALIDATION', 'ask requires an existing peer session in to.', {
+        key: 'errors.peer.askTarget',
+      })
+    const sessionId = resolvePeerTarget({ context, targetSessionId: to })
+    const task = this.peerTask(context, sessionId, request.task, true)
     const waitingFor = this.waiting.get(fromSessionId) ?? new Map<string, string>()
     this.waiting.set(fromSessionId, waitingFor)
     waitingFor.set(task.messageId, task.sessionId)
@@ -155,7 +154,7 @@ export class SessionPeersService implements SessionPeersApi {
     const context = await this.context(fromSessionId)
     signal.throwIfAborted()
     const sessionId = resolvePeerTarget({ context, targetSessionId: request.to.trim() })
-    const task = this.peerTask(context, { sessionId }, request.message, false)
+    const task = this.peerTask(context, sessionId, request.message, false)
     signal.throwIfAborted()
     // 与父对子 send、用户引导一样，交给活动运行的 steer 队列。
     // 不注册运行结束后的 submit 回调，避免普通来信另开一轮。
@@ -179,24 +178,20 @@ export class SessionPeersService implements SessionPeersApi {
 
   private peerTask(
     context: PeerContext,
-    target: Pick<PeerTask, 'sessionId' | 'space' | 'workspaceRoot' | 'browserSiteUrl'>,
+    sessionId: string,
     body: string,
     expectsAnswer: boolean
   ): PeerTask {
     const self = context.folder.members.find((member) => member.sessionId === context.selfSessionId)
     const title = toNullable(self?.title)
-    const task: PeerTask = {
-      sessionId: target.sessionId,
+    return {
+      sessionId,
       folderId: context.folderId,
       messageId: `peer-${randomUUID()}`,
       message: formatPeerMessage(context.selfSessionId, title, body, expectsAnswer),
       peerOrigin: { sessionId: context.selfSessionId, title, folderId: context.folderId },
       activate: false,
     }
-    if (target.space) task.space = target.space
-    if (target.workspaceRoot) task.workspaceRoot = target.workspaceRoot
-    if (target.browserSiteUrl) task.browserSiteUrl = target.browserSiteUrl
-    return task
   }
 
   /** 交上去并等这一条消息的那一轮收场；先订阅再交，跑得再快也漏不掉。 */
@@ -297,50 +292,4 @@ export class SessionPeersService implements SessionPeersApi {
 /** 同组成员的工作区；认不出的当系统。 */
 function workspaceOf(space: Nullable<string>): SessionWorkspace {
   return space === 'project' || space === 'browser' ? space : 'system'
-}
-
-/** 在同一个对话里新开一个会话接手：id 跟界面的会话 id 同一个样子（它也是目录名）。 */
-function newMember(
-  request: SessionAskInput
-): Pick<PeerTask, 'sessionId' | 'space' | 'workspaceRoot' | 'browserSiteUrl'> {
-  const workspace = request.workspace
-  if (!workspace)
-    throw userFacingError(
-      'VALIDATION',
-      'ask 要么给 to（list() 里的会话 id），要么给 workspace（project / system / browser）新开一个会话。',
-      { key: 'errors.peer.askTarget' }
-    )
-  const member: Pick<PeerTask, 'sessionId' | 'space' | 'workspaceRoot' | 'browserSiteUrl'> = {
-    sessionId: `session-${Date.now()}-p${randomUUID().slice(0, 8)}`,
-    space: workspace,
-  }
-  const root = request.root?.trim()
-  const site = request.site?.trim()
-  if (workspace === 'project') {
-    if (!root)
-      throw userFacingError('VALIDATION', '新开项目会话要给 root：项目目录的绝对路径。', {
-        key: 'errors.peer.projectRoot',
-      })
-    member.workspaceRoot = root
-  }
-  if (workspace === 'browser' && site) member.browserSiteUrl = site
-  return member
-}
-
-/** 新会话创建前复用宿主确认；已有会话通信不重复申请工作区权限。 */
-export function confirmSessionCreation(
-  sessions: SessionsSpacePort,
-  confirm: (input: SessionAskInput, signal: AbortSignal) => Promise<void>
-): SessionsSpacePort {
-  return {
-    list: () => sessions.list(),
-    tell: (input, signal) => sessions.tell(input, signal),
-    ask: async (input, signal) => {
-      if (!input.to?.trim()) {
-        await confirm(input, signal)
-        signal.throwIfAborted()
-      }
-      return sessions.ask(input, signal)
-    },
-  }
 }

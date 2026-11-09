@@ -1,4 +1,4 @@
-// 用途：三个真实用量消费者共用账本/store、价格目录 Provider 与真实翻译，外部账户/更新端口受控。
+// 用途：用量页与个人页共用真实账本/store、价格目录 Provider 与翻译，外部账户/更新端口受控。
 import { useMemo } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
@@ -10,7 +10,6 @@ import '@velaros-ai/ui/styles/tokens/design-tokens.css'
 import '@velaros-ai/ui/styles/tokens/theme-light.css'
 import '@velaros-ai/ui/styles/components/index.css'
 
-import { ChatLaunchUsageSummary } from '@/features/chat/components/ChatLaunchUsageSummary'
 import {
   getChatState,
   setChatDiskSessionHydrated,
@@ -115,9 +114,6 @@ function UsageScene({ locale }) {
           </div>
           <div data-consumer="profile">
             <ProfilePage />
-          </div>
-          <div data-consumer="launch">
-            <ChatLaunchUsageSummary />
           </div>
         </MemoryRouter>
       </ModelPricingProvider>

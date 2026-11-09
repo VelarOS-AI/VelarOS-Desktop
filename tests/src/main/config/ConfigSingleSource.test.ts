@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { DefaultBrowserSearchEngine } from '@velaros-ai/velaros/browser/contracts'
+import { DefaultBrowserSearchEngine } from '@velaros-ai/capabilities/browser/contracts'
 
 import { AuxiliaryModelTaskIds } from '../../../../packages/ipc/src/desktopConfigContracts'
 import {

@@ -5,7 +5,7 @@ import type {
   BrowserScreenshotArtifact,
   BrowserUserScriptMutationResult,
   BrowserViewportResult,
-} from '@velaros-ai/velaros/browser/contracts'
+} from '@velaros-ai/capabilities/browser/contracts'
 import type { Result } from '@velaros-ai/velaros/core/result'
 import type {
   ShellBackgroundTaskQueryOptions,
@@ -16,11 +16,6 @@ import type {
   ShellConsoleResizeRequest,
   ShellTaskTerminateReport,
 } from '@velaros-ai/velaros/execution/contracts'
-import type {
-  MemoryEntry,
-  MemoryRemoved,
-  MemoryScopeSummary,
-} from '@velaros-ai/velaros/memory/contracts'
 import type {
   ListProviderModelsRequest,
   ModelPricingCatalog,
@@ -88,7 +83,13 @@ import type {
   OnboardingGuideCommandEvent,
   VelarHookGuideBubbleResult,
 } from './desktopHookContracts'
-import type { MemoryEntryRequest, MemoryScopeRequest } from './desktopMemoryContracts'
+import type {
+  PersonMemoryListRequest,
+  PersonMemoryReadResult,
+  PersonMemoryRemoveRequest,
+  PersonMemoryWriteReceipt,
+} from './desktopMemoryContracts'
+import type { PeopleCatalog, Person, PersonCreateRequest } from './desktopPeopleContracts'
 import {
   type DesktopProjectFilesChangedEvent,
   type DesktopProjectGitStatus,
@@ -330,9 +331,16 @@ export type IpcRequestContracts = {
     { id: PluginPermissionId },
     Result<PluginPermissionStatus>
   >
-  [IpcChannel.Memory_ListScopes]: IpcRequestContract<void, Result<MemoryScopeSummary[]>>
-  [IpcChannel.Memory_ListEntries]: IpcRequestContract<MemoryScopeRequest, Result<MemoryEntry[]>>
-  [IpcChannel.Memory_RemoveEntry]: IpcRequestContract<MemoryEntryRequest, Result<MemoryRemoved>>
+  [IpcChannel.People_GetCatalog]: IpcRequestContract<void, Result<PeopleCatalog>>
+  [IpcChannel.People_Create]: IpcRequestContract<PersonCreateRequest, Result<Person>>
+  [IpcChannel.Memory_ListEntries]: IpcRequestContract<
+    PersonMemoryListRequest,
+    Result<PersonMemoryReadResult>
+  >
+  [IpcChannel.Memory_RemoveEntry]: IpcRequestContract<
+    PersonMemoryRemoveRequest,
+    Result<PersonMemoryWriteReceipt>
+  >
 
   [IpcChannel.Model_ListProviderModels]: IpcRequestContract<
     ListProviderModelsRequest,
@@ -434,7 +442,6 @@ export type IpcRequestContracts = {
     Result<SystemRevealPathResult>
   >
   [IpcChannel.System_PickDirectory]: IpcRequestContract<void, Result<Nullable<string>>>
-  [IpcChannel.Project_CreateDirectory]: IpcRequestContract<{ name: string }, Result<string>>
   [IpcChannel.System_DeleteSession]: IpcRequestContract<DesktopSessionRequest, Result<void>>
   [IpcChannel.System_ListBackgroundTasks]: IpcRequestContract<
     ShellBackgroundTaskQueryOptions,
@@ -508,6 +515,7 @@ export type IpcEventContracts = {
   [IpcChannel.System_BackgroundTasksChanged]: IpcEventContract<SystemBackgroundTasksChangedEvent>
   [IpcChannel.System_ConsoleOutput]: IpcEventContract<SystemConsoleOutputEvent>
   [IpcChannel.Features_Changed]: IpcEventContract<void>
+  [IpcChannel.People_Changed]: IpcEventContract<void>
   [IpcChannel.Config_ChangedExternally]: IpcEventContract<{ key: 'chat' | 'system' }>
 }
 

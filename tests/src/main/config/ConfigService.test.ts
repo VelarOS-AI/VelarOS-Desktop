@@ -178,7 +178,10 @@ void test('normalizing disk writes cannot re-enable a selected but unavailable p
     )?.enabled,
     false
   )
-  service.systemConfig = { ...service.systemConfig, memory: { enabled: false } }
+  service.systemConfig = {
+    ...service.systemConfig,
+    memory: { ...service.systemConfig.memory, enabled: false },
+  }
   assert.equal(
     store.store.system.providerRuntimeConfigs.find(
       ({ provider }) => provider === InjectedProviderId
@@ -257,7 +260,10 @@ void test('one broken settings subscriber does not prevent the next subscriber f
     changes.push(`${previous.memory.enabled}:${next.memory.enabled}`)
   })
   assert.doesNotThrow(() => {
-    service.systemConfig = { ...service.systemConfig, memory: { enabled: false } }
+    service.systemConfig = {
+      ...service.systemConfig,
+      memory: { ...service.systemConfig.memory, enabled: false },
+    }
   })
   assert.deepEqual(changes, ['true:false'])
   assert.equal(store.value.system.memory.enabled, false)

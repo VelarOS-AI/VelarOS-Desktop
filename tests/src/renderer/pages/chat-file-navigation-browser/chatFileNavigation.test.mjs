@@ -172,7 +172,7 @@ test(
 )
 
 test(
-  'real project selection opens on target B after root readiness without writing B root through A',
+  'file navigation previews another root without changing execution binding and preserves newer intents',
   { timeout: 60000 },
   async () => {
     await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
@@ -180,22 +180,34 @@ test(
       await page.waitForFunction(() => !!window.fileNavigationProof)
       const { call, snapshot, mount, open, shown } = navigation(page)
       const opened = page.getByRole('status', { name: 'Opened file' })
+      const stage = page.locator('[data-stage="A"]')
       await mount()
-      await call('hold', 'B')
+      const before = await snapshot()
+      assert.equal(await stage.getAttribute('data-preview-root'), '/work/A')
       const read = await open('/work/B/target.txt')
+      assert.deepEqual((await snapshot()).requests[read].input, {
+        sessionId: 'A',
+        projectRoot: '/work/B',
+        path: '/work/B/target.txt',
+        maxChars: 1,
+      })
       await call('complete', read)
-      await shown('B').waitFor()
-      assert.equal(await opened.textContent(), '', '目标root未就绪时不借旧root展示意图')
-      await call('release', 'B')
       await page.waitForFunction(
         () =>
           document.querySelector('[aria-label="Opened file"]').textContent === '/work/B/target.txt'
       )
       const state = await snapshot()
-      assert.ok(state.writes.some((write) => write.id === 'B' && write.path === '/work/B'))
-      assert.equal(
-        state.writes.some((write) => write.id === 'A' && write.path === '/work/B'),
-        false
+      assert.equal(await shown('A').count(), 1)
+      assert.equal(await shown('B').count(), 0)
+      assert.equal(await stage.getAttribute('data-preview-root'), '/work/B')
+      assert.equal(await stage.getAttribute('data-preview-space'), 'project')
+      assert.equal(state.member, 'A')
+      assert.deepEqual(state.execution, before.execution)
+      assert.equal(state.mainActiveProjectRoot, '/work/A')
+      assert.deepEqual(state.writes, before.writes)
+      assert.deepEqual(
+        state.intents.map((intent) => intent.sessionId),
+        ['A']
       )
 
       const oldIntent = state.intents.length - 1
@@ -211,14 +223,38 @@ test(
       await page.waitForFunction(
         () => document.querySelector('[aria-label="Opened file"]').textContent === ''
       )
+      assert.equal(await stage.getAttribute('data-preview-root'), '/work/B')
 
-      await mount({ denySelection: true })
-      const denied = await open('/work/B/denied.txt')
-      await call('complete', denied)
-      await page.waitForFunction(() => window.fileNavigationProof.snapshot().notices.length === 1)
-      assert.equal((await snapshot()).member, 'A')
-      assert.equal(await opened.textContent(), '')
+      const settled = await snapshot()
+      assert.equal(settled.member, 'A')
+      assert.deepEqual(settled.execution, before.execution)
+      assert.equal(settled.mainActiveProjectRoot, '/work/A')
+      assert.deepEqual(settled.writes, before.writes)
+      await page.getByRole('button', { name: 'Web link', exact: true }).click()
+      const browserStage = page.locator('[data-stage="A"][data-resource-view="browser"]')
+      await browserStage.waitFor()
+      assert.equal(
+        await browserStage.getAttribute('data-page-url'),
+        'https://preview.example/target'
+      )
+      const browsing = await snapshot()
+      assert.equal(browsing.resourceView, 'browser')
+      assert.deepEqual(browsing.execution, before.execution)
+      assert.equal(browsing.mainActiveProjectRoot, '/work/A')
+      assert.deepEqual(browsing.writes, before.writes)
+      await page.getByRole('button', { name: 'Show files', exact: true }).click()
+      await page.waitForFunction(
+        () =>
+          document.querySelector('[data-stage="A"]')?.getAttribute('data-preview-root') ===
+          '/work/B'
+      )
+      const files = await snapshot()
+      assert.equal(files.resourceView, 'files')
+      assert.deepEqual(files.execution, before.execution)
+      assert.equal(files.mainActiveProjectRoot, '/work/A')
+      assert.deepEqual(files.writes, before.writes)
       assert.deepEqual((await snapshot()).os, [])
+      assert.deepEqual((await snapshot()).notices, [])
       assert.deepEqual((await snapshot()).unexpected, [])
       assert.deepEqual((await snapshot()).unhandled, [])
       assert.deepEqual(errors, [])

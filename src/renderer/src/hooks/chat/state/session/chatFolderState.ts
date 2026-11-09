@@ -1,21 +1,10 @@
 /** 对话、成员关系与排序的内存状态操作；磁盘协议由 chatSessionPersistence 持有。 */
-import { isEmpty, isPresent, toNullable } from '@velaros-ai/velaros/core'
-
-import { type WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import {
-  isRootBoundSpace,
-  isSiteBoundSpace,
-} from '@/components/business/workspace/workspaceSpaceDescriptors'
-import { normalizeBrowserDisplayUrl } from '@/utils/workspace/browserAddress.utils'
+import { isPresent } from '@velaros-ai/velaros/core'
 
 import type { ChatFolder, ChatSession, ChatState } from '../../runtime/models/chatTypes'
 
-import {
-  findArchivedFolderMember,
-  getVisibleFolderMemberSessionIds,
-  isFolderMemberArchived,
-} from './chatFolderArchiveState.pure'
-import { createFolder, createSession } from './chatSessionFactories'
+import { findArchivedFolderMember, isFolderMemberArchived } from './chatFolderArchiveState.pure'
+import { createFolder } from './chatSessionFactories'
 
 export function sortSessions(sessions: ChatSession[]): ChatSession[] {
   return [...sessions].sort((left, right) => right.updatedAt - left.updatedAt)
@@ -44,10 +33,6 @@ export function createEmptyFolderInChatState(
       activeFolderId: folder.id,
     },
   }
-}
-
-export function canSelectSessionWorkspaceContext(folderId: LooseOptional<string>): boolean {
-  return !!toNullable(folderId?.trim())
 }
 
 /** 更新指定成员会话（成员即视图，不再有容器投影）。 */
@@ -418,7 +403,7 @@ export function restoreSingleMemberFromArchivedFolderInChatState(
   }
 }
 
-/** 永久删除单个工作区成员；最后一个成员删除后 folder 同步退役。 */
+/** 永久删除单个工作会话；团队容器保留，直到用户明确删除团队。 */
 export function deleteFolderMemberFromChatState(
   state: ChatState,
   memberSessionId: string
@@ -438,15 +423,6 @@ export function deleteFolderMemberFromChatState(
     ? folder.activeMemberSessionId
     : (visibleMemberSessionIds[0] ?? '')
   const updatedAt = Date.now()
-
-  if (isEmpty(memberSessionIds))
-    return deleteFolderFromChatState(
-      {
-        ...state,
-        sessions: state.sessions.filter((entry) => entry.id !== memberSessionId),
-      },
-      folder.id
-    )
 
   return {
     ...state,
@@ -485,173 +461,4 @@ export function selectFolderMemberSession(state: ChatState, sessionId: string): 
         : folder
     ),
   }
-}
-
-interface CreateFolderMemberSessionOptions {
-  space: WorkspaceSpaceKind
-  projectRef?: LooseOptional<string>
-  browserSiteUrl?: LooseOptional<string>
-  /** 工作区基础名（本地化，由调用层提供）；与 folder 内同名成员冲突时自动追加「 2」「 3」。 */
-  title?: LooseOptional<string>
-}
-
-/** folder 内成员命名去重：基础名已存在则追加最小可用编号。 */
-function dedupeFolderMemberTitle(
-  state: ChatState,
-  folderId: string,
-  baseTitle: string,
-  excludeSessionId?: string
-): string {
-  const base = baseTitle.trim()
-  if (!base) return base
-  const existing = new Set(
-    state.sessions
-      .filter((session) => session.folderId === folderId && session.id !== excludeSessionId)
-      .map((session) => session.title.trim())
-  )
-  if (!existing.has(base)) return base
-  let suffix = 2
-  while (existing.has(`${base} ${suffix}`)) suffix += 1
-  return `${base} ${suffix}`
-}
-
-function bindUnboundProjectFolderMember(
-  state: ChatState,
-  folderId: string,
-  sessionId: string,
-  projectRef: string,
-  requestedTitle: Nullable<string>
-): ChatState {
-  const stateWithBoundProject: ChatState = {
-    ...state,
-    sessions: state.sessions.map((session) =>
-      session.id === sessionId
-        ? {
-            ...session,
-            rootPath: projectRef,
-            title: requestedTitle
-              ? dedupeFolderMemberTitle(state, folderId, requestedTitle, sessionId)
-              : session.title,
-            updatedAt: Date.now(),
-          }
-        : session
-    ),
-  }
-  return selectFolderMemberSession(stateWithBoundProject, sessionId)
-}
-
-/** 在某 folder 内新建一个工作区固定的成员会话并置活跃（允许同类型多个）。 */
-function createFolderMemberSession(
-  state: ChatState,
-  folder: ChatFolder,
-  options: CreateFolderMemberSessionOptions
-): ChatState {
-  const folderId = folder.id
-  const baseTitle = toNullable(options.title?.trim())
-  const session = createSession({
-    folderId,
-    space: options.space,
-    projectRef: options.projectRef,
-    browserSiteUrl: options.browserSiteUrl,
-    title: baseTitle ? dedupeFolderMemberTitle(state, folderId, baseTitle) : undefined,
-  })
-  return {
-    ...state,
-    sessions: [...state.sessions, session],
-    activeFolderId: folder.id,
-    folders: state.folders.map((entry) =>
-      entry.id === folderId
-        ? {
-            ...entry,
-            memberSessionIds: [...entry.memberSessionIds, session.id],
-            activeMemberSessionId: session.id,
-            updatedAt: Date.now(),
-          }
-        : entry
-    ),
-  }
-}
-
-/** 在某 folder 找同 space+target 的成员；有则选中，无则新建（forceNew 强制新建）。 */
-export function selectOrCreateFolderMemberSession(
-  state: ChatState,
-  folderId: string,
-  options: CreateFolderMemberSessionOptions & { forceNew?: boolean }
-): ChatState {
-  const folder = state.folders.find((entry) => entry.id === folderId)
-  if (!folder || isPresent(folder.archivedAt)) return state
-  if (!options.forceNew) {
-    const visibleIds = new Set(getVisibleFolderMemberSessionIds(folder))
-    const visibleMembers = state.sessions.filter(
-      (session) => session.folderId === folderId && visibleIds.has(session.id)
-    )
-    const projectRef = toNullable(options.projectRef?.trim())
-    const browserSiteUrl = toNullable(normalizeBrowserDisplayUrl(options.browserSiteUrl))
-    const requestedTitle = toNullable(options.title?.trim())
-    const activeMemberSessionId = folder.activeMemberSessionId
-    const activeUnboundProjectSession = projectRef
-      ? visibleMembers.find(
-          (session) =>
-            session.id === activeMemberSessionId &&
-            session.space === options.space &&
-            isRootBoundSpace(session.space) &&
-            !session.rootPath?.trim()
-        )
-      : null
-    if (activeUnboundProjectSession && projectRef)
-      return bindUnboundProjectFolderMember(
-        state,
-        folderId,
-        activeUnboundProjectSession.id,
-        projectRef,
-        requestedTitle
-      )
-    const existing = visibleMembers.find((session) => {
-      if (session.space !== options.space) return false
-      // 成员复用按绑定语义：root 绑定空间按目录去重；其余空间（含浏览器——一个会话一个
-      // 浏览器工作区，不按 URL 区分成员）folder 内已有成员即复用。
-      if (isRootBoundSpace(options.space))
-        return toNullable(session.rootPath?.trim()) === projectRef
-      return true
-    })
-    if (existing) {
-      // 浏览器工作区导航到新网址时，原地更新该成员的 browserSiteUrl（= 当前所在网址），而非新建成员。
-      if (
-        isSiteBoundSpace(options.space) &&
-        browserSiteUrl &&
-        existing.browserSiteUrl !== browserSiteUrl
-      ) {
-        const stateWithUrl: ChatState = {
-          ...state,
-          sessions: state.sessions.map((session) =>
-            session.id === existing.id
-              ? { ...session, browserSiteUrl, updatedAt: Date.now() }
-              : session
-          ),
-        }
-        return selectFolderMemberSession(stateWithUrl, existing.id)
-      }
-      return selectFolderMemberSession(state, existing.id)
-    }
-
-    // 项目工作区允许先创建一个未绑定目录的成员。首次选择目录时原地完成绑定，
-    // 保留 sidebar member 身份，不额外创建第二个项目工作区。
-    if (isRootBoundSpace(options.space) && projectRef) {
-      const unboundProjectSession = visibleMembers.find(
-        (session) =>
-          session.space === options.space &&
-          isRootBoundSpace(session.space) &&
-          !session.rootPath?.trim()
-      )
-      if (unboundProjectSession)
-        return bindUnboundProjectFolderMember(
-          state,
-          folderId,
-          unboundProjectSession.id,
-          projectRef,
-          requestedTitle
-        )
-    }
-  }
-  return createFolderMemberSession(state, folder, options)
 }

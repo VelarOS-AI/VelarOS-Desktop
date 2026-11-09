@@ -8,7 +8,6 @@ import {
   useRef,
   useState,
 } from 'react'
-import { createPortal } from 'react-dom'
 import { ArchiveIcon } from '@phosphor-icons/react/dist/csr/Archive'
 import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown'
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight'
@@ -35,17 +34,12 @@ import { isEmpty, isPresent, optionalWhen, toNullable } from '@velaros-ai/velaro
 import { AppError } from '@velaros-ai/velaros/core/error'
 import type { TimerLease } from '@velaros-ai/velaros/core/utils/TimerScope'
 
-import { type WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { getWorkspaceSpaceDescriptor } from '@/components/business/workspace/workspaceSpaceDescriptors'
-import { WorkspaceSpaceIcon } from '@/components/business/workspace/WorkspaceSpaceIcon'
 import { type ChatSessionListItem } from '@/hooks/chat/runtime/hooks/useChat/index'
 import { useSidebarSessionBackgroundTasks } from '@/hooks/shell/useSidebarSessionBackgroundTasks'
 import { useTimerScope } from '@/hooks/ui/useTimerScope'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
-import { useWorkspaceSpaces } from '@/hooks/workspace/useWorkspaceSpaces'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 
-import { resolveSidebarFolderAddMenuPosition } from './sidebarFolderAddMenuPosition.pure'
 import {
   readCollapsedSidebarFolderIds,
   saveCollapsedSidebarFolderIds,
@@ -98,7 +92,6 @@ function hasTransferType(event: DragEvent<HTMLElement>, type: string): boolean {
 }
 
 export function SidebarSessionList({ control }: SidebarSessionListProps): ReactElement {
-  const spaces = useWorkspaceSpaces()
   const { locale, t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const timers = useTimerScope('SidebarSessionList')
   const {
@@ -121,8 +114,6 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const [collapsedFolderIds, setCollapsedFolderIds] = useState<ReadonlySet<string>>(() =>
     readCollapsedSidebarFolderIds()
   )
-  const [addMenu, setAddMenu] =
-    useState<Nullable<{ folderId: string; top: number; left: number }>>(null)
   const [pendingArchiveFolder, setPendingArchiveFolder] =
     useState<Nullable<{ folderId: string; title: string }>>(null)
   const [folderDragState, setFolderDragState] = useState<Nullable<FolderDragState>>(null)
@@ -131,7 +122,6 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const memberDragStateRef = useRef<Nullable<MemberDragState>>(null)
   const [activeFolderTitleMarqueeId, setActiveFolderTitleMarqueeId] =
     useState<Nullable<string>>(null)
-  const addMenuCloseTimerRef = useRef<Nullable<TimerLease>>(null)
   const [keyboardNavigationActive, setKeyboardNavigationActive] = useState(false)
   const sidebarWasCollapsedRef = useRef(collapsed)
   const keyboardNavigationWasActiveRef = useRef(false)
@@ -173,41 +163,6 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       return saveCollapsedSidebarFolderIds(next)
     })
   }, [])
-
-  const cancelAddMenuClose = useCallback((): void => {
-    addMenuCloseTimerRef.current?.cancel()
-    addMenuCloseTimerRef.current = null
-  }, [])
-
-  const openAddMenu = useCallback(
-    (folderId: string, anchor: HTMLElement): void => {
-      cancelAddMenuClose()
-      const anchorRect = anchor.getBoundingClientRect()
-      const position = resolveSidebarFolderAddMenuPosition({
-        anchorRect,
-        viewport: { width: window.innerWidth, height: window.innerHeight },
-      })
-      setAddMenu({ folderId, ...position })
-    },
-    [cancelAddMenuClose]
-  )
-
-  const scheduleAddMenuClose = useCallback((): void => {
-    cancelAddMenuClose()
-    addMenuCloseTimerRef.current = timers.after(140, () => {
-      setAddMenu(null)
-      addMenuCloseTimerRef.current = null
-    })
-  }, [cancelAddMenuClose, timers])
-
-  const addWorkspaceToFolder = useCallback(
-    (folderId: string, space: WorkspaceSpaceKind): void => {
-      cancelAddMenuClose()
-      setAddMenu(null)
-      actions.onAddWorkspaceToFolder(folderId, space)
-    },
-    [actions, cancelAddMenuClose]
-  )
 
   /** 确认对话框已经关了：归档被拒（还有工作区在跑、别的会话在处理）或失败时弹出原因，不能悄无声息。 */
   const archiveFolder = useCallback(
@@ -467,8 +422,6 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     resetMemberDragState()
   }, [resetMemberDragState])
 
-  useEffect(() => cancelAddMenuClose, [cancelAddMenuClose])
-
   const sessionKeyboardItemIds = useMemo(() => {
     const ids: string[] = []
     for (const group of folderGroups) {
@@ -707,8 +660,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
   const renderFolderGroup = (group: (typeof folderGroups)[number]): ReactElement => {
     const folderCollapsed = collapsedFolderIds.has(group.folderId)
-    const folderTitle =
-      group.folderTitle.trim() || group.title.trim() || t('sidebar.newConversationTitle')
+    const folderTitle = group.folderTitle.trim() || group.title.trim() || t('people.teamTitle')
     const folderHasActiveMember = group.folderId === activeSessionId
 
     return (
@@ -835,16 +787,19 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
             data-tour-id="sidebar-folder-add"
             data-folder-drag-exempt="true"
             draggable={false}
-            onMouseEnter={(event) => openAddMenu(group.folderId, event.currentTarget)}
-            onMouseLeave={scheduleAddMenuClose}
           >
-            <span
+            <IconButton
               className={styles.folderAddButton}
-              aria-label={t('sidebar.addWorkspaceToFolder')}
-              title={t('sidebar.addWorkspaceToFolder')}
+              label={t('people.addPerson')}
+              size="icon-sm"
+              variant="ghost"
+              onClick={(event) => {
+                event.stopPropagation()
+                actions.onAddPersonToFolder(group.folderId)
+              }}
             >
               <PlusIcon className={styles.sessionActionIcon} />
-            </span>
+            </IconButton>
           </div>
         </div>
 
@@ -947,37 +902,6 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
           </>
         )}
       </ScrollArea>
-
-      {addMenu
-        ? createPortal(
-            <div
-              className={styles.folderAddPopover}
-              data-tour-id="sidebar-folder-add-menu"
-              style={{ top: addMenu.top, left: addMenu.left }}
-              role="menu"
-              onMouseEnter={cancelAddMenuClose}
-              onMouseLeave={scheduleAddMenuClose}
-            >
-              {/* 取值域 = 注册表的空间全集，不在这里另写一份空间清单。 */}
-              {spaces.map(({ id: space }) => {
-                const descriptor = getWorkspaceSpaceDescriptor(space)
-                return (
-                  <button
-                    key={space}
-                    type="button"
-                    className={styles.folderAddItem}
-                    title={t(descriptor.hintKey)}
-                    onClick={() => addWorkspaceToFolder(addMenu.folderId, space)}
-                  >
-                    <WorkspaceSpaceIcon space={space} size={15} />
-                    <span className={styles.folderAddItemTip}>{t(descriptor.labelKey)}</span>
-                  </button>
-                )
-              })}
-            </div>,
-            document.body
-          )
-        : null}
 
       <Dialog
         open={!!pendingArchiveFolder}

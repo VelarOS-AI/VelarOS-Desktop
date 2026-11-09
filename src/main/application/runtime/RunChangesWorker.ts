@@ -58,7 +58,9 @@ export function createWorkerRunChanges(
     const track: ConversationRunChangesTrack = {
       ready: async (signal, _read, context) => {
         if (!context || !roots.length) return
-        worker = startWorker({ workerData: { sessionId, roots, dataDir: context.dataDir } })
+        worker = startWorker({
+          workerData: { sessionId, roots, dataDir: context.dataDir, binding: context.binding },
+        })
         worker.on('message', (message: { id: number; value?: unknown; error?: string }) => {
           const receipt = pending.get(message.id)
           pending.delete(message.id)

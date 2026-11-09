@@ -23,7 +23,7 @@ import type {
   BrowserScreenshotArtifact,
   BrowserSiteContext,
   BrowserViewportOptions,
-} from '@velaros-ai/velaros/browser/contracts'
+} from '@velaros-ai/capabilities/browser/contracts'
 import { Log, toNullable } from '@velaros-ai/velaros/core'
 
 import { areBrowserViewportsEqual } from '@shared/browser/browserViewport'

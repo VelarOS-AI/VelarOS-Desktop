@@ -11,11 +11,11 @@ import {
   isConversationTurnInputMessage,
   normalizeExecutionModes,
 } from '@velaros/ipc/protocol'
+import { z } from 'zod'
 
 import {
   isArray,
   isBlank,
-  isEmpty,
   isFiniteNumber,
   isNonBlankString,
   isNull,
@@ -66,50 +66,18 @@ import { createUsageLedger, usageLedgerPage } from './chatUsageLedger'
 
 const MessageFullLoadThreshold = 80
 const MessageInitialWindow = 60
+const PersistedPersonIdSchema = z.string().uuid()
+
+function assertResourceView(value: unknown): ChatSession['resourceView'] {
+  if (value === 'files' || value === 'browser') return value
+  throw new AppError('VALIDATION', 'Invalid conversation resource view')
+}
 /** 每次向上翻页加载的消息数（实际对齐到轮次边界） */
 export const MESSAGE_LOAD_CHUNK = 40
 
-/** 从成员会话（按 folderId 分组）派生/补全 folder 列表；磁盘恢复时把扁平成员重新归组。 */
-function deriveFoldersFromSessions(
-  existingFolders: readonly ChatFolder[],
-  sessions: readonly ChatSession[]
-): ChatFolder[] {
-  const byId = new Map<string, ChatFolder>(existingFolders.map((folder) => [folder.id, folder]))
-  for (const session of sessions) {
-    const folderId = session.folderId?.trim()
-    if (!folderId) continue
-    const existing = byId.get(folderId)
-    if (existing) {
-      byId.set(folderId, {
-        ...existing,
-        memberSessionIds: existing.memberSessionIds.includes(session.id)
-          ? existing.memberSessionIds
-          : [...existing.memberSessionIds, session.id],
-        updatedAt: Math.max(existing.updatedAt, session.updatedAt),
-      })
-      continue
-    }
-    byId.set(folderId, {
-      id: folderId,
-      title: session.title,
-      titleManuallyEdited: false,
-      isPinned: false,
-      sidebarOrder: null,
-      archivedAt: null,
-      archivedMembers: [],
-      createdAt: session.createdAt,
-      updatedAt: session.updatedAt,
-      memberSessionIds: [session.id],
-      activeMemberSessionId: session.id,
-    })
-  }
-  return [...byId.values()]
-}
-
 /**
- * 用磁盘 folder 注册表恢复 folder 列表：注册表是元数据唯一真值；
- * 注册表缺失/损坏或有成员不在表内时，回退到 deriveFoldersFromSessions 分组兜底。
- * 成员引用按实际存在的会话收敛；空 folder 只是创建工作区期间的内存草稿，不属于可恢复数据。
+ * 团队注册表是组织和成员指针的唯一真值；未登记会话不会被自动认领。
+ * 成员引用按实际存在的会话收敛；空团队仍是可持久化的产品组织。
  *
  */
 export function restoreFoldersFromRegistry(
@@ -134,29 +102,24 @@ export function restoreFoldersFromRegistry(
   }))
   const sessionById = new Map(sessions.map((session) => [session.id, session]))
 
-  return deriveFoldersFromSessions(registryFolders, sessions)
-    .map((folder) => {
-      const memberSessionIds = folder.memberSessionIds.filter(
-        (memberId) => sessionById.get(memberId)?.folderId === folder.id
-      )
-      const archivedMembers = normalizeArchivedFolderMembers(
-        folder.archivedMembers,
-        memberSessionIds
-      )
-      const archivedMemberIds = new Set(archivedMembers.map((entry) => entry.memberSessionId))
-      const visibleMemberSessionIds = memberSessionIds.filter(
-        (memberSessionId) => !archivedMemberIds.has(memberSessionId)
-      )
-      return {
-        ...folder,
-        memberSessionIds,
-        archivedMembers,
-        activeMemberSessionId: visibleMemberSessionIds.includes(folder.activeMemberSessionId)
-          ? folder.activeMemberSessionId
-          : (visibleMemberSessionIds[0] ?? ''),
-      }
-    })
-    .filter((folder) => !isEmpty(folder.memberSessionIds))
+  return registryFolders.map((folder) => {
+    const memberSessionIds = folder.memberSessionIds.filter(
+      (memberId) => sessionById.get(memberId)?.folderId === folder.id
+    )
+    const archivedMembers = normalizeArchivedFolderMembers(folder.archivedMembers, memberSessionIds)
+    const archivedMemberIds = new Set(archivedMembers.map((entry) => entry.memberSessionId))
+    const visibleMemberSessionIds = memberSessionIds.filter(
+      (memberSessionId) => !archivedMemberIds.has(memberSessionId)
+    )
+    return {
+      ...folder,
+      memberSessionIds,
+      archivedMembers,
+      activeMemberSessionId: visibleMemberSessionIds.includes(folder.activeMemberSessionId)
+        ? folder.activeMemberSessionId
+        : (visibleMemberSessionIds[0] ?? ''),
+    }
+  })
 }
 
 function normalizeStoredChatProvider(value: unknown): Nullable<ChatProviderId> {
@@ -436,6 +399,9 @@ export function restoreSessionFromDisk(
   stored: StoredChatSession,
   payloads: Record<string, string>
 ): ChatSession {
+  if (!PersistedPersonIdSchema.safeParse(stored.personId).success)
+    throw new AppError('VALIDATION', 'Invalid persisted person identity')
+  const resourceView = assertResourceView(stored.resourceView)
   if (!isArray(stored.workerThreads))
     throw new AppError('VALIDATION', 'Invalid persisted worker threads')
   const [restoredMessages, ...workerMessages] = restoreDesktopConversationMessageGroups(
@@ -486,6 +452,7 @@ export function restoreSessionFromDisk(
   const restoredExecutionModes = normalizeExecutionModes(stored.executionModes)
   const resolvedStoredSessionFields = {
     space: resolvedSpace,
+    resourceView,
     goalMode: restoredExecutionModes.includes('goal'),
     planMode: restoredExecutionModes.includes('plan'),
   }
@@ -531,6 +498,9 @@ function toStoredExecutionModes(session: ChatSession): ExecutionModeId[] {
 export function serializeSessionForDiskSnapshot(
   session: ChatSession
 ): ChatSessionStateSaveSnapshot {
+  if (!PersistedPersonIdSchema.safeParse(session.personId).success)
+    throw new AppError('VALIDATION', 'Cannot persist a session without a valid person identity')
+  assertResourceView(session.resourceView)
   const {
     goalMode: _goalMode,
     planMode: _planMode,

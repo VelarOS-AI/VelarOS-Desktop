@@ -1,4 +1,4 @@
-// 用途：在真实 React 与 CodeMirror 中核对外部换行更新、编辑历史和输入法创建边界。
+// 用途：在真实 React 与 CodeMirror 中核对外部换行更新、选区和编辑历史。
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
@@ -6,8 +6,6 @@ import { withRendererBrowser } from '../../../fixtures/rendererBrowser.mjs'
 
 const fixturePath = '/tests/src/renderer/features/project/browser/index.html'
 const boundaryModules = {
-  '@/hooks/chat/runtime/hooks/useChat':
-    'export function useChatSessionList() { return { folderGroups: [], archivedFolderGroups: [] } }',
   '@/i18n/core/I18nContext': 'export function useI18n() { return { t: key => key } }',
 }
 
@@ -78,48 +76,6 @@ test(
         ),
         true
       )
-      assert.deepEqual(errors, [])
-    })
-  }
-)
-
-test(
-  'project creation ignores IME confirmation and admits ordinary Enter once',
-  { timeout: 90000 },
-  async () => {
-    await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
-      await page.goto(url)
-      await page.waitForFunction(() => !!window.projectEditing?.openSetup)
-      await page.evaluate(() => window.projectEditing.openSetup())
-      await page.getByRole('button', { name: 'workspace.createProject' }).click()
-      const input = page.getByRole('textbox', { name: 'workspace.projectNameDialogTitle' })
-      await input.fill('项目')
-      await input.evaluate((element) => {
-        element.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
-        element.dispatchEvent(
-          new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true })
-        )
-        element.dispatchEvent(
-          new CompositionEvent('compositionend', { data: '项目', bubbles: true })
-        )
-        element.dispatchEvent(
-          new KeyboardEvent('keydown', { key: 'Enter', keyCode: 229, bubbles: true })
-        )
-      })
-      assert.deepEqual(await page.evaluate(() => window.projectEditing.created), [])
-      await input.fill(' ')
-      await input.press('Enter')
-      assert.deepEqual(await page.evaluate(() => window.projectEditing.created), [])
-      await input.fill(' 项目 ')
-      await input.press('Enter')
-      await page.waitForFunction(() => window.projectEditing.created.length === 1)
-      assert.equal(await input.isDisabled(), true)
-      await input.evaluate((element) =>
-        element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-      )
-      assert.deepEqual(await page.evaluate(() => window.projectEditing.created), ['项目'])
-      await page.evaluate(() => window.projectEditing.createPending.resolve())
-      await page.waitForFunction(() => !document.getElementById('project-workspace-name'))
       assert.deepEqual(errors, [])
     })
   }

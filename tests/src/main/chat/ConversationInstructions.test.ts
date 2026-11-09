@@ -5,7 +5,6 @@ import {
   buildHostInstructionManifest,
   buildHostInstructions,
 } from '@main/domain/rules/ConversationRules'
-import { validateMemoryExtraction } from '@main/domain/rules/MemoryCaptureRules'
 
 void test('Desktop 只保留产品规则，不重复注入 Platform 默认执行策略', () => {
   for (const locale of ['zh-CN', 'en-US'] as const) {
@@ -13,7 +12,7 @@ void test('Desktop 只保留产品规则，不重复注入 Platform 默认执行
     assert.match(manifest.text, /你是 VelarOS 助手/)
     assert.doesNotMatch(manifest.text, /执行策略|委派策略|默认由当前 agent|全量验证/)
     assert(manifest.blocks.every((item) => !item.id.startsWith('desktop.delegation.')))
-    assert.doesNotMatch(manifest.text, /当前启用计划模式|memory.recall/)
+    assert.doesNotMatch(manifest.text, /当前启用计划模式|velaros:person-memory/)
   }
 })
 
@@ -26,7 +25,7 @@ void test('Platform 策略迁移不改变显式模式、记忆和回复语言', 
   assert.match(instructions, /面向用户的回复使用English/)
   assert.match(instructions, /当前启用目标模式/)
   assert.match(instructions, /当前启用计划模式：先列出可验证的步骤/)
-  assert.match(instructions, /memory.recall/)
+  assert.match(instructions, /velaros:person-memory/)
 })
 
 void test('memory recall is driven by missing information rather than trigger words', () => {
@@ -34,8 +33,8 @@ void test('memory recall is driven by missing information rather than trigger wo
   assert.match(instructions, /仅当当前上下文缺少影响本次决策/)
   assert.match(instructions, /不因“之前、继续”等词机械召回/)
   assert.match(instructions, /不新增授权或确认要求/)
-  assert.match(instructions, /memory.recall/)
-  assert.doesNotMatch(buildHostInstructions({ memoryEnabled: false }), /memory.recall/)
+  assert.match(instructions, /velaros:person-memory/)
+  assert.doesNotMatch(buildHostInstructions({ memoryEnabled: false }), /velaros:person-memory/)
 })
 
 void test('structured manifest identifies every enabled block and excludes specialist rules', () => {
@@ -56,30 +55,6 @@ void test('worker manifest records the worker audience', () => {
   const manifest = buildHostInstructionManifest({ locale: 'zh-CN' }, 'worker')
   assert.ok(manifest.blocks.every((block) => block.audience === 'worker'))
   assert.doesNotMatch(manifest.text, /audience=|enabledReason=|<!--/)
-})
-
-void test('validateMemoryExtraction retains summaries and validates evidence', () => {
-  const result = validateMemoryExtraction({
-    summary: '',
-    memories: [
-      {
-        id: 'authorization',
-        type: 'user',
-        title: '修改偏好',
-        description: '分析并修复',
-        content: '用户希望分析后直接修复当前问题。',
-        evidence: { quote: '请分析并修改这个问题' },
-      },
-    ],
-  })
-  assert.deepEqual(result.memories[0], {
-    id: 'authorization',
-    type: 'user',
-    title: '修改偏好',
-    description: '分析并修复',
-    content: '用户希望分析后直接修复当前问题。',
-    evidence: { quote: '请分析并修改这个问题' },
-  })
 })
 
 void test('model text contains only enabled rule bodies, not audit metadata', () => {

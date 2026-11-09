@@ -1,8 +1,12 @@
-import type { ChatDebugTracePage, ChatSendRequest } from '@velaros/ipc'
+import { isAbsolute, relative, sep } from 'node:path'
+
+import type { ChatDebugTracePage, ChatSendRequest, Person } from '@velaros/ipc'
 import type { ChatStreamNoticeEvent, StreamStatePayload } from '@velaros/ipc/protocol'
 import type { BrowserWindow } from 'electron'
 
-import type { VelarosSession } from '@velaros-ai/velaros'
+import type { SessionsSpacePort } from '@velaros-ai/capabilities/sessions'
+import type { WebSpacePort } from '@velaros-ai/capabilities/web'
+import type { RuntimeSessionBinding, VelarosSession } from '@velaros-ai/velaros'
 import type { GoalControl, GoalState } from '@velaros-ai/velaros/contracts'
 import type { RuntimeNoteRead } from '@velaros-ai/velaros/contracts'
 import {
@@ -14,10 +18,9 @@ import {
   toNullable,
 } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
+import { resolveNodeRuntimeBinding } from '@velaros-ai/velaros/node'
 import type { ActPresentation } from '@velaros-ai/velaros/renderer'
 import { createActEventProjector } from '@velaros-ai/velaros/renderer'
-import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
-import type { WebSpacePort } from '@velaros-ai/velaros/web'
 
 import { ConversationAgentNotice } from '../../../shared/conversation/ConversationAgent'
 import { ConversationCommandOutputNotice } from '../../../shared/conversation/ConversationCommandOutput'
@@ -47,9 +50,9 @@ import type { SessionExecutionPort } from '../../domain/types/ConversationTypes'
 import type {
   ActiveConversationRun,
   ConversationBrowser,
+  ConversationControlHandle,
   ConversationControlOptions,
   ConversationInput,
-  ConversationMemory,
   ConversationRunConfiguration,
   ConversationRunOutcome,
   ConversationSessionEvent,
@@ -57,6 +60,8 @@ import type {
   ConversationWorkspaceOptions,
 } from '../../domain/types/ConversationTypes'
 import type { AgentFeedbackApi } from '../../domain/types/FeedbackTypes'
+import type { PersonMemoryBinding } from '../../domain/types/PersonMemoryTypes'
+import type { PeopleServiceApi } from '../services/PeopleService'
 import { ConversationSessionStore } from '../state/ConversationSessionStore'
 import type { ProductAnalyticsMetricsApi } from '../state/ProductAnalyticsMetrics'
 
@@ -80,7 +85,13 @@ import { ConversationTextBoard } from './ConversationText'
 import { ConversationThinkingBoard } from './ConversationThinking'
 import { ConversationTraceQueue } from './ConversationTraceQueue'
 import { ConversationUsageAccounting } from './ConversationUsageAccounting'
+import type { SessionAccessApi } from './SessionAccess'
 import { WorkspaceSession, type WorkspaceSessionOptions } from './WorkspaceSession'
+
+interface ConversationAuthorization {
+  readonly account: string
+  assertCurrent(): void
+}
 
 /** 会话控制操作遇到运行中的会话怎么办：readActive 读活动运行时；controlActive 改活动运行时，stopAfter 改完停下这一轮。 */
 type SessionControlOptions =
@@ -106,8 +117,9 @@ interface ConversationStreamSink {
 
 /** Desktop 为当前 Platform 主聊天提供的依赖。 */
 interface ConversationRuntimeOptions extends WorkspaceSessionOptions {
-  memoryBusy?(sessionId: string, busy: boolean): void
-  deleteMemorySession?(sessionId: string): Promise<void>
+  people: Pick<PeopleServiceApi, 'get'>
+  account(): Nullable<string>
+  access: Pick<SessionAccessApi, 'createLease'>
   analytics?: ProductAnalyticsMetricsApi
 
   feedback?: AgentFeedbackApi
@@ -121,16 +133,14 @@ interface ConversationRuntimeOptions extends WorkspaceSessionOptions {
     sessionId: string,
     onFailure: (error: unknown) => void
   ): ConversationStreamSink
-  /** 读取产品会话当前绑定工作区。 */
-  workspace?(sessionId: string): string | undefined
   /** 本会话绑定的项目根；空数组表示不采集，不回退到请求中的工作区。 */
   projectRoots?(sessionId: string): readonly string[]
-  /** 没有项目根时 shell 的执行根（系统会话的系统工作区）；不给就不挂 shell。 */
+  /** 首次执行未提供项目根时使用的受管目录；持久执行根固定后不再读取。 */
   shellRoot?(sessionId: string): string | undefined
   /** 宿主环境条目（如操作系统）；Platform 每帧把它和当地时间一起交给模型。 */
   environment?(): Readonly<Record<string, string>>
-  /** 这一轮接的长期记忆：会话所在的作用域；不给或返回 undefined 就不接记忆。 */
-  memory?(request: ChatSendRequest, workspace?: string): Promise<ConversationMemory | undefined>
+  /** 本轮按已核验人员取得一次固定的记忆绑定；不给就不接记忆。 */
+  memory?(personId: string): Promise<PersonMemoryBinding | undefined>
   /** 这一轮交给模型的浏览器（模式按工作区定）；不给就不挂浏览器。 */
   browser?(request: ChatSendRequest): ConversationBrowser | undefined
   /** 网上查资料（velaros:web）的无头页面，所有会话共用；不给就不挂。 */
@@ -138,7 +148,7 @@ interface ConversationRuntimeOptions extends WorkspaceSessionOptions {
   /** 这个会话这一轮的会话间通信端口（velaros:sessions）；不给就不挂。 */
   sessions?(request: ChatSendRequest): SessionsSpacePort | undefined
   /** 注入空闲状态控制会话的资源所有者。 */
-  control?(options: ConversationControlOptions): Promise<ConversationWorkspaceHandle>
+  control?(options: ConversationControlOptions): Promise<ConversationControlHandle>
   /** 注入执行会话的资源所有者。 */
   open?(options: ConversationWorkspaceOptions): Promise<ConversationWorkspaceHandle>
   /** 项目会话每轮的本轮改动：开跑前拍下工作区，收尾时比出这一轮改了哪些文件；不给就没有改动卡。 */
@@ -149,6 +159,8 @@ interface ConversationRuntimeOptions extends WorkspaceSessionOptions {
 export interface ConversationRuntimeApi {
   /** 取得指定产品会话的执行端口。 */
   resolve(sessionId: string): SessionExecutionPort
+  /** 只读查询持久人员绑定，不创建会话目录或打开执行句柄。 */
+  getPersonOfSession(sessionId: string): Promise<Nullable<Person>>
   /** 读取当前目标。 */
   getGoal(sessionId: string): Promise<Nullable<GoalState>>
   /** 以当前版本执行用户目标操作。 */
@@ -267,8 +279,61 @@ export class ConversationRuntime implements ConversationRuntimeApi {
             this.interactionBoard(sessionId)?.answer(request.id, answer)
           }
         }),
-      cancel: () => this.cancel(sessionId),
+      cancel: async () => {
+        const authorization = this.authorize()
+        await this.readPersonOfSession(sessionId, authorization)
+        authorization.assertCurrent()
+        const result = await this.cancel(sessionId)
+        authorization.assertCurrent()
+        return result
+      },
     }
+  }
+
+  public async getPersonOfSession(sessionId: string): Promise<Nullable<Person>> {
+    const authorization = this.authorize()
+    const person = await this.readPersonOfSession(sessionId, authorization)
+    authorization.assertCurrent()
+    return person
+  }
+
+  private async readPersonOfSession(
+    sessionId: string,
+    authorization: ConversationAuthorization
+  ): Promise<Nullable<Person>> {
+    const personId = await this.storage.readPerson(
+      sessionId,
+      authorization.account,
+      authorization.assertCurrent
+    )
+    authorization.assertCurrent()
+    if (!personId) return null
+    const person = await this.options.people.get(personId)
+    authorization.assertCurrent()
+    return person
+  }
+
+  private authorize(previous?: { assertCurrent(): void }): ConversationAuthorization {
+    const lease = this.options.access.createLease()
+    const account = this.options.account()
+    if (!account)
+      throw userFacingError(
+        'AUTH',
+        'Conversation operations require an authenticated account identity.',
+        {
+          key: 'errors.people.accountRequired',
+        }
+      )
+    const assertCurrent = (): void => {
+      lease.assertCurrent()
+      previous?.assertCurrent()
+      if (this.options.account() !== account)
+        throw userFacingError('AUTH', 'Account changed during a conversation operation.', {
+          key: 'errors.people.accountChanged',
+        })
+    }
+    assertCurrent()
+    return { account, assertCurrent }
   }
 
   public async getGoal(sessionId: string): Promise<Nullable<GoalState>> {
@@ -367,7 +432,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
 
   private withSessionControl<T>(
     sessionId: string,
-    operation: (session: ConversationWorkspaceHandle['session']) => Promise<T>,
+    operation: (session: ConversationControlHandle['session']) => Promise<T>,
     options: SessionControlOptions,
     missing?: T
   ): Promise<T> {
@@ -385,7 +450,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
    */
   private async withSessionHandle<T>(
     sessionId: string,
-    operation: (handle: ConversationWorkspaceHandle) => Promise<T>,
+    operation: (handle: ConversationControlHandle) => Promise<T>,
     options: SessionControlOptions,
     missing?: T
   ): Promise<T> {
@@ -393,13 +458,17 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       throw userFacingError('UNAVAILABLE', '会话正在关闭或身份无效。', {
         key: 'errors.conversation.closingOrInvalid',
       })
+    const authorization = this.authorize()
     const previous = this.controlOperations.get(sessionId)
     // 队列等待前一操作结算；各操作的成功或失败仍由各自调用者接收。
     const pending = Promise.allSettled(previous ? [previous] : []).then(async () => {
+      authorization.assertCurrent()
       if (this.closing || this.deleting.has(sessionId))
         throw userFacingError('UNAVAILABLE', '会话正在关闭。', {
           key: 'errors.conversation.closing',
         })
+      const person = await this.readPersonOfSession(sessionId, authorization)
+      authorization.assertCurrent()
       const active = this.active.get(sessionId)
       if (active && options.controlActive) {
         if (!active.handle)
@@ -407,33 +476,71 @@ export class ConversationRuntime implements ConversationRuntimeApi {
             key: 'errors.conversation.goalPreparing',
           })
         const result = await this.withActiveHandle(active, operation)
+        authorization.assertCurrent()
         if (options.stopAfter) await this.cancel(sessionId)
+        authorization.assertCurrent()
         return result
       }
-      if (active) return active.handle ? this.withActiveHandle(active, operation) : (missing as T)
-      if (!(await this.storage.exists(sessionId))) {
+      if (active) {
+        const result = active.handle
+          ? await this.withActiveHandle(active, operation)
+          : (missing as T)
+        authorization.assertCurrent()
+        return result
+      }
+      const exists = await this.storage.exists(sessionId)
+      authorization.assertCurrent()
+      if (!exists) {
         if (isNotUndefined(missing)) return missing
         throw userFacingError('NOT_FOUND', '当前会话尚无工作笔记。', {
           key: 'errors.conversation.noNotes',
         })
       }
-      const workspace = await this.storage.resolveWorkspace(this.options.workspace?.(sessionId))
+      assertPresent(person, 'An existing conversation must have a canonical Person binding')
+      const shellRoot = await this.readExecutionRoot(
+        sessionId,
+        person,
+        authorization,
+        authorization.assertCurrent
+      )
+      authorization.assertCurrent()
+      if (!shellRoot) {
+        if (isNotUndefined(missing)) return missing
+        throw userFacingError('NOT_FOUND', '当前会话尚无工作笔记。', {
+          key: 'errors.conversation.noNotes',
+        })
+      }
+      const binding = await this.resolveExecutionBinding(
+        sessionId,
+        person,
+        authorization,
+        shellRoot
+      )
+      authorization.assertCurrent()
       const handle = await (
         this.options.control ?? ((options) => this.workspace.openControl(options))
       )({
         sessionId,
         dataDir: this.storage.path(sessionId),
-        workspace,
+        shellRoot,
+        binding,
+        assertCurrent: authorization.assertCurrent,
       })
       try {
-        return await operation(handle)
+        authorization.assertCurrent()
+        const result = await operation(handle)
+        authorization.assertCurrent()
+        return result
       } finally {
         await handle.close()
+        authorization.assertCurrent()
       }
     })
     this.controlOperations.set(sessionId, pending)
     try {
-      return await pending
+      const result = await pending
+      authorization.assertCurrent()
+      return result
     } finally {
       if (this.controlOperations.get(sessionId) === pending)
         this.controlOperations.delete(sessionId)
@@ -441,15 +548,22 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   }
 
   public async deleteSession(sessionId: string): Promise<void> {
+    const authorization = this.authorize()
+    await this.readPersonOfSession(sessionId, authorization)
+    authorization.assertCurrent()
     this.deleting.add(sessionId)
     try {
-      await this.options.deleteMemorySession?.(sessionId)
       await this.cancel(sessionId)
+      authorization.assertCurrent()
       await this.stopPostprocessing(sessionId)
+      authorization.assertCurrent()
       // 后台进程与管道未确认收尾时保留会话目录，允许所有者复核并重试删除。
       await this.options.shells.terminateSessionBackgroundTasks(sessionId, true)
+      authorization.assertCurrent()
       await Promise.allSettled([this.controlOperations.get(sessionId)])
+      authorization.assertCurrent()
       await this.storage.delete(sessionId)
+      authorization.assertCurrent()
     } finally {
       this.deleting.delete(sessionId)
     }
@@ -491,12 +605,17 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     sessionId: string,
     operation: (session: ConversationWorkspaceHandle['session']) => Promise<T>
   ): Promise<T> {
+    const authorization = this.authorize()
+    await this.readPersonOfSession(sessionId, authorization)
+    authorization.assertCurrent()
     const run = this.active.get(sessionId)
     if (!run?.handle)
       throw userFacingError('VALIDATION', '当前会话没有活动运行。', {
         key: 'errors.conversation.noActiveRun',
       })
-    return this.withActiveHandle(run, (handle) => operation(handle.session))
+    const result = await this.withActiveHandle(run, (handle) => operation(handle.session))
+    authorization.assertCurrent()
+    return result
   }
 
   /** 准入和借用登记同步完成，避免异步读取跨过句柄关闭；失败由原调用者接收。 */
@@ -525,10 +644,12 @@ export class ConversationRuntime implements ConversationRuntimeApi {
 
   private submit(
     window: BrowserWindow,
-    request: ChatSendRequest,
+    submittedRequest: ChatSendRequest,
     authorization?: { assertCurrent(): void },
     signal?: AbortSignal
   ): ReturnType<SessionExecutionPort['submit']> {
+    const request = { ...submittedRequest }
+    const fixedAuthorization = this.authorize(authorization)
     if (this.closing || this.cancelling || this.deleting.has(request.sessionId))
       throw userFacingError('VALIDATION', '会话正在关闭。', { key: 'errors.conversation.closing' })
     if (this.active.has(request.sessionId))
@@ -559,7 +680,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     if (isPresent(analyticsGeneration)) this.analytics.set(run, new ConversationAnalytics())
     const analyticsStartedAt = performance.now()
     this.active.set(request.sessionId, run)
-    this.options.memoryBusy?.(request.sessionId, true)
     run.completed = Promise.resolve()
       .then(() =>
         this.consume(
@@ -571,7 +691,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
             releaseAdmission()
             accept()
           },
-          authorization
+          fixedAuthorization
         )
       )
       .catch((error) => {
@@ -589,7 +709,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           })
         const outcome = run.outcome ?? runOutcome(request, run, 'failed', null)
         this.active.delete(request.sessionId)
-        this.options.memoryBusy?.(request.sessionId, false)
         this.notifyNotesChanged(request.sessionId)
         this.notify(this.settledListeners, request.sessionId, '运行结束通知失败')
         const analytics = this.analytics.get(run)
@@ -612,15 +731,110 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     return { accepted, completed: run.completed }
   }
 
+  private async resolveRunPerson(
+    request: ChatSendRequest,
+    authorization: ConversationAuthorization,
+    assertCurrent: () => void
+  ): Promise<Person> {
+    assertCurrent()
+    let personId: LooseOptional<string> = request.personId
+    if (!personId && request.hookSubmission) {
+      personId = await this.storage.readPerson(
+        request.sessionId,
+        authorization.account,
+        assertCurrent
+      )
+      assertCurrent()
+    }
+    if (!personId)
+      throw userFacingError(
+        'VALIDATION',
+        'A Person must be explicitly selected before starting a conversation.',
+        {
+          key: 'errors.people.sessionPersonRequired',
+        }
+      )
+    const person = await this.options.people.get(personId)
+    assertCurrent()
+    await this.storage.bindPerson(
+      request.sessionId,
+      authorization.account,
+      person.id,
+      assertCurrent
+    )
+    assertCurrent()
+    return person
+  }
+
+  private async resolveExecutionBinding(
+    sessionId: string,
+    person: Person,
+    authorization: ConversationAuthorization,
+    cwd: string
+  ): Promise<RuntimeSessionBinding> {
+    authorization.assertCurrent()
+    const storageDirectory = await this.storage.resolveWorkspace(this.storage.path(sessionId))
+    authorization.assertCurrent()
+    assertPresent(storageDirectory, 'A bound conversation must have its own storage directory')
+    const distance = relative(cwd, storageDirectory)
+    // 全本机执行并不允许把宿主事实库放进业务工作目录，避免任务写入覆盖自己的权威记录。
+    if (distance !== '..' && !distance.startsWith(`..${sep}`) && !isAbsolute(distance))
+      throw userFacingError(
+        'VALIDATION',
+        'Conversation storage must be outside the business execution directory.',
+        {
+          key: 'errors.conversation.executionRootRequired',
+        }
+      )
+    const binding = await resolveNodeRuntimeBinding({
+      cwd,
+      executable: this.options.nodeExecutable,
+      binding: this.storage.executionBinding(sessionId, authorization.account, person.id),
+    })
+    authorization.assertCurrent()
+    return binding
+  }
+
+  private async readExecutionRoot(
+    sessionId: string,
+    person: Person,
+    authorization: ConversationAuthorization,
+    assertCurrent: () => void
+  ): Promise<Nullable<string>> {
+    const root = await this.storage.readExecutionRoot(
+      sessionId,
+      authorization.account,
+      person.id,
+      assertCurrent
+    )
+    assertCurrent()
+    if (!root) return null
+    const current = await this.storage.resolveWorkspace(root)
+    assertCurrent()
+    if (current !== root)
+      throw userFacingError(
+        'CONFLICT',
+        'The canonical conversation execution directory has changed.',
+        {
+          key: 'errors.conversation.executionRootChanged',
+        }
+      )
+    return root
+  }
+
   private async consume(
     window: BrowserWindow,
     request: ChatSendRequest,
     input: ConversationInput,
     run: ActiveConversationRun,
     accept: () => void,
-    authorization?: { assertCurrent(): void }
+    authorization: ConversationAuthorization
   ): Promise<void> {
     const signal = run.controller.signal
+    const assertCurrent = (): void => {
+      authorization.assertCurrent()
+      signal.throwIfAborted()
+    }
     const startedAt = Date.now()
     const sink = this.options.stream(window, request.sessionId, (error) =>
       run.controller.abort(error)
@@ -670,22 +884,70 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     let goal: Nullable<GoalState> = null
     let changes: Nullable<ConversationRunChangesTrack> = null
     try {
-      authorization?.assertCurrent()
+      assertCurrent()
       sink.handleExecutionState({ kind: 'phase', teamPhase: 'collecting-context' })
       // 读目标、翻笔记会临时打开同一份会话（界面选中会话就会读目标）：等它们收尾再起跑，发送不因此
       // 被拒。运行已登记为活动，之后进来的控制操作不会再打开会话。
       await Promise.allSettled([this.controlOperations.get(request.sessionId)])
-      signal.throwIfAborted()
+      assertCurrent()
+      const person = await this.resolveRunPerson(request, authorization, assertCurrent)
+      assertCurrent()
+      run.person = person
+      const memory = await this.options.memory?.(person.id)
+      assertCurrent()
+      run.memory = memory
       run.projector = createActEventProjector()
       run.locale = request.locale
-      const { provider, ...configuration } = await this.options.configure(request, signal)
+      const { provider, ...modelConfiguration } = await this.options.configure(request, signal)
+      assertCurrent()
+      const configuration = { ...modelConfiguration, person }
       run.provider = provider
       run.modelId = configuration.model.id
       run.modelLimits = configuration.model.limits
-      signal.throwIfAborted()
       const dataDir = this.storage.path(request.sessionId)
       const workspaceRoot = request.workspaceRoot?.trim() || undefined
       const workspace = await this.storage.resolveWorkspace(workspaceRoot)
+      assertCurrent()
+      const fixedRoot = await this.readExecutionRoot(
+        request.sessionId,
+        person,
+        authorization,
+        assertCurrent
+      )
+      assertCurrent()
+      if (fixedRoot && workspace && workspace !== fixedRoot)
+        throw userFacingError(
+          'CONFLICT',
+          'The conversation execution directory cannot be changed.',
+          {
+            key: 'errors.conversation.executionRootChanged',
+          }
+        )
+      const shellRoot =
+        fixedRoot ??
+        workspace ??
+        (await this.storage.resolveWorkspace(this.options.shellRoot?.(request.sessionId)))
+      assertCurrent()
+      if (!shellRoot)
+        throw userFacingError('UNAVAILABLE', 'Conversation has no authorized execution root.', {
+          key: 'errors.conversation.executionRootRequired',
+        })
+      const binding = await this.resolveExecutionBinding(
+        request.sessionId,
+        person,
+        authorization,
+        shellRoot
+      )
+      assertCurrent()
+      // 配置或身份解析失败不固定目录；真实执行资源可能持久化绑定，打开前必须先固定且不回滚。
+      await this.storage.bindExecutionRoot(
+        request.sessionId,
+        authorization.account,
+        person.id,
+        shellRoot,
+        assertCurrent
+      )
+      assertCurrent()
       // 项目会话开跑前拍下工作区，收尾时比出这一轮改了哪些文件（回答末尾的改动卡）；与打开会话并行
       if (this.options.runChanges) {
         const registered =
@@ -702,30 +964,24 @@ export class ConversationRuntime implements ConversationRuntimeApi {
             }),
           }))
         )
+        assertCurrent()
         changes = this.options.runChanges.beginMany(
           request.sessionId,
           roots.filter((entry): entry is { root: string; rootPath: string } => !!entry.root)
         )
       }
       if (changes) this.pendingChanges.set(run, changes)
-      const shellRoot = workspace
-        ? undefined
-        : await this.storage.resolveWorkspace(this.options.shellRoot?.(request.sessionId))
-      signal.throwIfAborted()
-      const memory = await this.options.memory?.(request, workspace)
-      signal.throwIfAborted()
-      run.captureMemory = memory?.capture
-      signal.throwIfAborted()
       run.handle = await (this.options.open ?? ((options) => this.workspace.open(options)))({
         ...configuration,
-        features: request.features,
         feedback: this.options.feedback,
         sessionId: request.sessionId,
         space: request.space,
         workspace,
         shellRoot,
+        binding,
+        assertCurrent,
         environment: this.options.environment,
-        memory: memory?.scope,
+        memory,
         browser: this.options.browser?.(request),
         web: this.options.web,
         sessions: this.options.sessions?.(request),
@@ -755,10 +1011,10 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         dataDir,
         signal,
       })
-      signal.throwIfAborted()
+      assertCurrent()
       // 检查点要在模型动手之前拍好；等不到这一轮就不出改动卡，照常开跑
-      await changes?.ready(signal, (query) => run.handle!.trace(query), { dataDir })
-      signal.throwIfAborted()
+      await changes?.ready(signal, (query) => run.handle!.trace(query), { dataDir, binding })
+      assertCurrent()
       const session = run.handle.session
       // 运行期间定时重读：执行中的当前回合（父脚本等子任务时也看得到子任务在跑），以及还有子任务在跑的回合
       traces.watch(() => [
@@ -771,7 +1027,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       // 目标模式把这条消息交给 Platform 作目标：首帧读取目标之前写入，已有进行中的目标时保持原样。
       const submitOptions: { goal?: string } = {}
       if (request.executionModes?.includes('goal') && input.text) submitOptions.goal = input.text
-      authorization?.assertCurrent()
+      assertCurrent()
       for await (const event of session.submit(input, signal, submitOptions)) {
         // 思考和 program 一样不带回合身份，总属于最近开始的那个回合；它只作展示，节流后成段发出。
         if (event.type === 'reasoning') {
@@ -860,30 +1116,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       }
       try {
         const handle = run.handle
-        if (
-          !failure &&
-          !signal.aborted &&
-          run.presentation?.status === 'completed' &&
-          handle &&
-          lastTurn
-        ) {
-          try {
-            const task = await handle.session.completedTask()
-            if (task) {
-              await run.captureMemory?.({
-                task: {
-                  ...task,
-                  inputs: [...task.inputs],
-                  dataDir: this.storage.path(request.sessionId),
-                  workspace: request.workspaceRoot?.trim() || undefined,
-                  messageId: `conversation:run:${turns.get(lastTurn)}`,
-                },
-              })
-            }
-          } catch (error) {
-            Log.tag('ConversationRuntime').caught('自动记忆任务入队失败', error)
-          }
-        }
         run.handle = undefined
         await Promise.allSettled(this.handleOperations.get(run) ?? [])
         await handle?.close()
@@ -1253,12 +1485,16 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   }
 
   private async status(sessionId: string): ReturnType<SessionExecutionPort['status']> {
+    const authorization = this.authorize()
+    await this.readPersonOfSession(sessionId, authorization)
+    authorization.assertCurrent()
     const run = this.active.get(sessionId)
     const pending =
       (run?.handle
         ? await this.withActiveHandle(run, (handle) => handle.session.inspect())
         : undefined
       )?.pending ?? []
+    authorization.assertCurrent()
     const hasPendingInput = pending.some((item) => interactionKind(item) === 'input')
     const hasPendingConfirmation = pending.some((item) => interactionKind(item) !== 'input')
     return {
@@ -1276,12 +1512,16 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     sessionId: string,
     kind: 'input' | 'confirmation'
   ): ReturnType<SessionExecutionPort['pending']> {
+    const authorization = this.authorize()
+    await this.readPersonOfSession(sessionId, authorization)
+    authorization.assertCurrent()
     const run = this.active.get(sessionId)
     const request = (
       run?.handle
         ? await this.withActiveHandle(run, (handle) => handle.session.inspect())
         : undefined
     )?.pending.find((item) => (interactionKind(item) === 'input') === (kind === 'input'))
+    authorization.assertCurrent()
     return request
       ? { available: true, interaction: pendingSnapshot(request) }
       : { available: false }

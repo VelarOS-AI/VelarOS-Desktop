@@ -18,14 +18,14 @@ import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGl
 import { MagnifyingGlassMinusIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlassMinus'
 import { MagnifyingGlassPlusIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlassPlus'
 
+import type {
+  BrowserPageZoomOptions,
+  BrowserViewportOptions,
+} from '@velaros-ai/capabilities/browser/contracts'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
-import type {
-  BrowserPageZoomOptions,
-  BrowserViewportOptions,
-} from '@velaros-ai/velaros/browser/contracts'
 import { Log, toNullable } from '@velaros-ai/velaros/core'
 import type { TimerLease } from '@velaros-ai/velaros/core/utils/TimerScope'
 

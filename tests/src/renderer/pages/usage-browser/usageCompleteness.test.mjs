@@ -1,4 +1,4 @@
-// 用途：三处实际页面与模型行区分未计价/部分费用/已知零，迟到补账从真实账本更新展示。
+// 用途：用量页、个人页与模型行区分未计价/部分费用/已知零，迟到补账从真实账本更新展示。
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
@@ -42,8 +42,7 @@ test(
         page.evaluate(({ method, value }) => window.usageProof[method](value), { method, value })
       const tokens = page.locator('[data-consumer="tokens"]')
       const profile = page.locator('[data-consumer="profile"]')
-      const launch = page.locator('[data-consumer="launch"]')
-      const consumers = [tokens, profile, launch]
+      const consumers = [tokens, profile]
       const waitCosts = async (text) => {
         for (const consumer of consumers)
           await consumer.getByText(text, { exact: true }).first().waitFor()
@@ -62,22 +61,18 @@ test(
 
       await proof('mount')
       await page.waitForFunction(() => window.usageProof.snapshot().catalogRequests.length === 1)
-      assert.equal(await launch.locator('section').getAttribute('aria-busy'), 'true')
-      assert.equal((await launch.getByText('…', { exact: true }).count()) > 0, true)
       await profile.getByText('Loading account information…', { exact: true }).waitFor()
       await tokens.getByText('Loading account information…', { exact: true }).waitFor()
       await noMissingUsage()
       await proof('completeCatalog')
       await proof('hydrate')
       await waitCosts('$0.00')
-      assert.equal(await launch.locator('section').getAttribute('aria-busy'), 'false')
 
       await proof('setScenario', 'unpriced')
       await waitCosts('Cost unknown')
       await row('No Price Model').getByText('Cost unknown', { exact: true }).waitFor()
       await noMissingUsage()
       assert.equal(await profile.getByText('$0.00', { exact: true }).count(), 0)
-      assert.equal(await launch.getByText('$0.00', { exact: true }).count(), 0)
 
       await proof('setScenario', 'missing')
       await waitCosts('Cost unknown')
@@ -146,21 +141,20 @@ test(
         )
       const tokens = page.locator('[data-consumer="tokens"]')
       const profile = page.locator('[data-consumer="profile"]')
-      const launch = page.locator('[data-consumer="launch"]')
       const picker = tokens.getByRole('button', { name: 'Choose usage range', exact: true })
-      const days = launch.locator('tbody td[data-empty="false"]')
       const waitCost = async (consumer, text) => {
         await consumer.getByText(text, { exact: true }).first().waitFor()
       }
       const waitAllCosts = async (text) => {
-        for (const consumer of [tokens, profile, launch]) await waitCost(consumer, text)
+        for (const consumer of [tokens, profile]) await waitCost(consumer, text)
       }
-      const waitDays = (count) =>
+      const waitRange = (text) =>
         page.waitForFunction(
-          (count) =>
-            document.querySelectorAll('[data-consumer="launch"] tbody td[data-empty="false"]')
-              .length === count,
-          count
+          (text) =>
+            document
+              .querySelector('[data-consumer="tokens"] button[aria-label="Choose usage range"]')
+              ?.textContent?.trim() === text,
+          text
         )
       const octoberRecords = [
         {
@@ -184,12 +178,10 @@ test(
       await proof('setRecords', octoberRecords)
       await proof('hydrate')
       await waitAllCosts('$6.00')
-      await waitDays(30)
-      assert.equal((await picker.textContent()).trim(), 'Oct 1 – Oct 30')
+      await waitRange('Oct 1 – Oct 30')
 
       await page.clock.fastForward(10 * 60_000 + 1_000)
-      await waitDays(31)
-      assert.equal((await picker.textContent()).trim(), 'Oct 1 – Oct 31')
+      await waitRange('Oct 1 – Oct 31')
       assert.equal(
         (await proof('snapshot')).records.length,
         2,
@@ -198,8 +190,7 @@ test(
 
       await page.clock.fastForward(24 * 60 * 60_000)
       await waitAllCosts('$0.00')
-      await waitDays(1)
-      assert.equal((await picker.textContent()).trim(), 'Nov 1')
+      await waitRange('Nov 1')
       await proof('setRecords', [
         ...octoberRecords,
         {
@@ -214,17 +205,21 @@ test(
       // setSystemTime does not execute queued timers: real wake listeners must catch up.
       await page.clock.setSystemTime(await localTime(11, 2))
       await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-      await waitDays(2)
+      await waitRange('Nov 1 – Nov 2')
       await proof('setDocumentHidden', true)
       await page.clock.setSystemTime(await localTime(11, 3))
       await proof('setDocumentHidden', true)
-      assert.equal(await days.count(), 2, 'hidden visibility events do not publish a new day')
+      assert.equal(
+        (await picker.textContent()).trim(),
+        'Nov 1 – Nov 2',
+        'hidden visibility events do not publish a new day'
+      )
       await proof('setDocumentHidden', false)
-      await waitDays(3)
+      await waitRange('Nov 1 – Nov 3')
       await page.clock.setSystemTime(await localTime(11, 3, 23, 50))
       await page.evaluate(() => window.dispatchEvent(new Event('focus')))
       await page.clock.fastForward(10 * 60_000 + 1_000)
-      await waitDays(4)
+      await waitRange('Nov 1 – Nov 4')
       await proof('unmount')
       assert.equal(await page.locator('[data-consumer]').count(), 0)
 
@@ -251,9 +246,7 @@ test(
       assert.equal((await picker.textContent()).trim(), 'Oct 15')
 
       await page.clock.fastForward(13 * 60 * 60_000)
-      await waitDays(1)
       await waitCost(profile, '$0.00')
-      await waitCost(launch, '$0.00')
       await waitCost(tokens, '$4.00')
       assert.equal((await picker.textContent()).trim(), 'Oct 15')
       await tokens.getByRole('button', { name: 'Month', exact: true }).click()
@@ -261,7 +254,6 @@ test(
       assert.equal((await picker.textContent()).trim(), 'Oct 1 – Oct 31')
       await page.clock.setSystemTime(await localTime(12, 2))
       await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-      await waitDays(2)
       assert.equal((await picker.textContent()).trim(), 'Oct 1 – Oct 31')
       await waitCost(tokens, '$6.00')
       await proof('unmount')

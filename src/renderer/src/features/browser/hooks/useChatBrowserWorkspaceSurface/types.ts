@@ -2,7 +2,7 @@ import type {
   BrowserNavigationHistoryEntry,
   BrowserScreenshotArtifact,
   BrowserSiteContext,
-} from '@velaros-ai/velaros/browser/contracts'
+} from '@velaros-ai/capabilities/browser/contracts'
 
 import type { BrowserPageStageController } from '../useBrowserPageStage'
 

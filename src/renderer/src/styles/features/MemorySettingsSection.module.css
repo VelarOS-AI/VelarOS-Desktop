@@ -1,7 +1,15 @@
 @reference "@/styles/index.css";
 
-.scopes {
-  @apply flex flex-col gap-4;
+.controlLabel {
+  @apply sr-only;
+}
+
+.apiKeyControl {
+  @apply flex w-full items-center gap-2;
+}
+
+.apiKeyControl > :first-child {
+  @apply min-w-0 flex-1;
 }
 
 .entryActions {
@@ -22,8 +30,6 @@
   @apply flex flex-wrap items-center justify-end gap-2 px-4 py-3 text-xs text-muted-foreground;
 }
 
-/* 外层折叠统一提供底色，内层列表不叠加第二层半透明背景。 */
-.scopeEntries.scopeEntries {
-  background: transparent;
-  border-radius: 0;
+.removalTarget {
+  @apply text-sm text-muted-foreground;
 }

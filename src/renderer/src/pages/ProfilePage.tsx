@@ -7,7 +7,6 @@ import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle'
 import { CoinsIcon } from '@phosphor-icons/react/dist/csr/Coins'
 import { CopyIcon } from '@phosphor-icons/react/dist/csr/Copy'
 import { DownloadSimpleIcon } from '@phosphor-icons/react/dist/csr/DownloadSimple'
-import { RobotIcon } from '@phosphor-icons/react/dist/csr/Robot'
 import { UserCircleIcon } from '@phosphor-icons/react/dist/csr/UserCircle'
 import { UsersThreeIcon } from '@phosphor-icons/react/dist/csr/UsersThree'
 import type { CloudAccountRewardsSnapshot } from '@velaros/ipc'
@@ -19,7 +18,6 @@ import { isEmpty, Log } from '@velaros-ai/velaros/core'
 
 import { getDesktopModelProviderPreset } from '@shared/DesktopModelCatalog'
 import { FeedbackDialog } from '@/components/FeedbackDialog'
-import { useAgentFeedback } from '@/hooks/account/useAgentFeedback'
 import {
   checkDesktopUpdates,
   downloadDesktopUpdate,
@@ -45,7 +43,6 @@ import styles from '@/styles/pages/ProfilePage.module.css'
 
 export default function ProfilePage(): ReactElement {
   const navigate = useNavigate()
-  const agentFeedback = useAgentFeedback()
   const { locale, t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const { state, refresh, getRewards, openAccountPage } = useCloudAccount()
   const { catalog: pricingCatalog } = useModelPricing()
@@ -496,17 +493,6 @@ export default function ProfilePage(): ReactElement {
               <Button variant="outline" size="sm" onClick={() => setFeedbackOpen(true)}>
                 <ChatCircleTextIcon size={15} />
                 {t('account.menuFeedback')}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={agentFeedback.disabled}
-                onClick={() => void agentFeedback.open()}
-              >
-                <RobotIcon size={15} />
-                {t(
-                  agentFeedback.opening ? 'account.feedbackAgentOpening' : 'account.feedbackAgent'
-                )}
               </Button>
             </div>
           </section>

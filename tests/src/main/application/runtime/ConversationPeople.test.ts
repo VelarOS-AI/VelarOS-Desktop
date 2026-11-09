@@ -1,0 +1,372 @@
+import { randomUUID } from 'node:crypto'
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import type { ChatSendRequest } from '@velaros/ipc'
+import { afterEach, expect, test } from 'bun:test'
+import type { BrowserWindow } from 'electron'
+
+import { AppError } from '@velaros-ai/velaros/core/error'
+import type { ModelDriver } from '@velaros-ai/velaros/model'
+
+import { createConversationRuntime } from '../../../../../src/main/application/runtime/ConversationRuntime'
+import { createSessionAccess } from '../../../../../src/main/application/runtime/SessionAccess'
+import { PeopleService } from '../../../../../src/main/application/services/PeopleService'
+import { createShellHostRegistry } from '../../../../../src/main/application/services/ShellHostRegistry'
+import { ConversationSessionStore } from '../../../../../src/main/application/state/ConversationSessionStore'
+import type {
+  ConversationControlOptions,
+  ConversationWorkspaceOptions,
+} from '../../../../../src/main/domain/types/ConversationTypes'
+import type { PersonMemoryBinding } from '../../../../../src/main/domain/types/PersonMemoryTypes'
+import { PeopleStore } from '../../../../../src/main/infrastructure/storage/PeopleStore'
+
+const cleanup: Array<() => Promise<void>> = []
+
+afterEach(async () => {
+  for (const operation of cleanup.splice(0).reverse()) await operation()
+})
+
+function request(sessionId: string, personId?: string): ChatSendRequest {
+  return {
+    sessionId,
+    personId,
+    message: { role: 'user', textBlocks: ['执行任务'], toolCalls: [] },
+  }
+}
+
+function memoryBinding(provider: 'local' | 'mem0'): PersonMemoryBinding {
+  const unused = async (): Promise<never> => {
+    throw new AppError(
+      'INVARIANT',
+      'Memory operations must not run during identity admission tests.'
+    )
+  }
+  return {
+    provider,
+    source: `${provider}-test`,
+    recall: unused,
+    list: unused,
+    remember: unused,
+    remove: unused,
+  }
+}
+
+async function fixture() {
+  const root = await mkdtemp(join(tmpdir(), 'velaros-conversation-people-'))
+  const stateRoot = join(root, 'sessions')
+  await mkdir(join(root, 'execution'))
+  await mkdir(join(root, 'preview'))
+  const executionRoot = await realpath(join(root, 'execution'))
+  const previewRoot = await realpath(join(root, 'preview'))
+  let activeRoot = executionRoot
+  const access = createSessionAccess()
+  access.setAuthenticated(true)
+  let account = 'first-account'
+  const people = new PeopleService({
+    store: new PeopleStore(join(root, 'people')),
+    account: () => account,
+    access,
+  })
+  const shells = createShellHostRegistry()
+  const opened: ConversationWorkspaceOptions[] = []
+  const controls: ConversationControlOptions[] = []
+  const memoryPeople: string[] = []
+  let selectedMemory = memoryBinding('local')
+  let configurations = 0
+  let beforeConfigure = async (): Promise<void> => {}
+  const unsupportedControl = async (): Promise<never> => {
+    throw new AppError('INVARIANT', 'Only goal reads are expected by these admission tests.')
+  }
+  const model: ModelDriver = {
+    id: 'identity-test-model',
+    limits: { contextTokens: 8192, inputTokens: 4096, outputTokens: 4096 },
+    estimate: async () => {
+      throw new AppError('INVARIANT', 'Identity admission must not call a model.')
+    },
+    stream: () => {
+      throw new AppError('INVARIANT', 'Identity admission must not call a model.')
+    },
+  }
+  const options = {
+    dataDir: stateRoot,
+    nodeExecutable: process.execPath,
+    shells,
+    people,
+    account: () => account,
+    access,
+    shellRoot: () => activeRoot,
+    configure: async () => {
+      configurations += 1
+      await beforeConfigure()
+      return { provider: 'test', model, confirmationMode: 'standard-open' as const }
+    },
+    memory: async (personId: string) => {
+      memoryPeople.push(personId)
+      return selectedMemory
+    },
+    open: async (workspace: ConversationWorkspaceOptions): Promise<never> => {
+      opened.push(workspace)
+      throw new AppError('UNAVAILABLE', 'Stopped before opening model or tools.')
+    },
+    control: async (control: ConversationControlOptions) => {
+      controls.push(control)
+      return {
+        session: {
+          getGoal: async () => null,
+          listNotes: unsupportedControl,
+          readNote: unsupportedControl,
+          controlGoal: unsupportedControl,
+        },
+        trace: unsupportedControl,
+        traceBranches: unsupportedControl,
+        close: async () => {},
+      }
+    },
+    stream: () => ({
+      flush: async () => {},
+      handleEvent: () => {},
+      handleExecutionState: () => {},
+    }),
+  }
+  const runtime = createConversationRuntime(options)
+  const runtimes = [runtime]
+  cleanup.push(async () => {
+    for (const item of runtimes) await item.close()
+    await shells.dispose()
+    await rm(root, { recursive: true, force: true })
+  })
+  return {
+    root,
+    stateRoot,
+    executionRoot,
+    previewRoot,
+    access,
+    people,
+    runtime,
+    options,
+    opened,
+    controls,
+    memoryPeople,
+    configurations: () => configurations,
+    selectedMemory: () => selectedMemory,
+    selectMemory(binding: PersonMemoryBinding): void {
+      selectedMemory = binding
+    },
+    beforeConfigure(operation: () => Promise<void>): void {
+      beforeConfigure = operation
+    },
+    selectRoot(path: string): void {
+      activeRoot = path
+    },
+    reopen() {
+      const reopened = createConversationRuntime(options)
+      runtimes.push(reopened)
+      return reopened
+    },
+    switchAccount(next: string): void {
+      account = next
+      access.setAuthenticated(false)
+      access.setAuthenticated(true)
+    },
+  }
+}
+
+test('durable session identity rejects reassignment, other accounts, corrupt files and unbound legacy directories', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'velaros-person-bindings-'))
+  cleanup.push(() => rm(root, { recursive: true, force: true }))
+  const store = new ConversationSessionStore(join(root, 'sessions'))
+  const assertCurrent = (): void => {}
+  expect(await store.readPerson('welcome', 'owner', assertCurrent)).toBeNull()
+  await expect(readdir(join(root, 'sessions'))).rejects.toMatchObject({ code: 'ENOENT' })
+
+  const personId = randomUUID()
+  await store.bindPerson('session', 'owner', personId, assertCurrent)
+  const reopened = new ConversationSessionStore(join(root, 'sessions'))
+  expect(await reopened.readPerson('session', 'owner', assertCurrent)).toBe(personId)
+  expect(await reopened.readExecutionRoot('session', 'owner', personId, assertCurrent)).toBeNull()
+  await reopened.bindPerson('session', 'owner', personId, assertCurrent)
+  await expect(
+    reopened.bindPerson('session', 'owner', randomUUID(), assertCurrent)
+  ).rejects.toMatchObject({ code: 'CONFLICT' })
+  await expect(reopened.readPerson('session', 'other', assertCurrent)).rejects.toMatchObject({
+    code: 'PERMISSION',
+  })
+  const executionRoot = await realpath(root)
+  await store.bindExecutionRoot('session', 'owner', personId, executionRoot, assertCurrent)
+  expect(await reopened.readExecutionRoot('session', 'owner', personId, assertCurrent)).toBe(
+    executionRoot
+  )
+  await reopened.bindExecutionRoot('session', 'owner', personId, executionRoot, assertCurrent)
+  await expect(
+    reopened.bindExecutionRoot('session', 'owner', personId, join(root, 'other'), assertCurrent)
+  ).rejects.toMatchObject({ code: 'CONFLICT' })
+  await expect(
+    reopened.readExecutionRoot('session', 'other', personId, assertCurrent)
+  ).rejects.toMatchObject({ code: 'PERMISSION' })
+
+  const path = join(store.path('session'), 'person.json')
+  const raw = '{invalid person binding'
+  await writeFile(path, raw)
+  await expect(store.readPerson('session', 'owner', assertCurrent)).rejects.toMatchObject({
+    code: 'STORAGE_READ_FAILED',
+  })
+  await expect(store.bindPerson('session', 'owner', personId, assertCurrent)).rejects.toMatchObject(
+    { code: 'STORAGE_READ_FAILED' }
+  )
+  await expect(
+    store.bindExecutionRoot('session', 'owner', personId, executionRoot, assertCurrent)
+  ).rejects.toMatchObject({ code: 'STORAGE_READ_FAILED' })
+  expect(await readFile(path, 'utf8')).toBe(raw)
+
+  await mkdir(store.path('legacy'), { recursive: true })
+  await expect(store.bindPerson('legacy', 'owner', personId, assertCurrent)).rejects.toMatchObject({
+    code: 'STORAGE_READ_FAILED',
+  })
+  expect(await readdir(store.path('legacy'))).toEqual([])
+})
+
+test('execution fixes the owned Person and memory before model configuration, and only Hooks may recover canonical identity', async () => {
+  const f = await fixture()
+  const first = await f.people.create({ templateId: 'engineering', name: '开发人员' })
+  const second = await f.people.create({ templateId: 'quality', name: '质量人员' })
+  const window = {} as BrowserWindow
+  expect(await f.runtime.getPersonOfSession('welcome')).toBeNull()
+  expect(await f.runtime.getGoal('welcome')).toBeNull()
+  await expect(readdir(f.stateRoot)).rejects.toMatchObject({ code: 'ENOENT' })
+  const missing = f.runtime.resolve('session').submit(window, request('session'))
+  await expect(missing.accepted).rejects.toMatchObject({ code: 'VALIDATION' })
+  await expect(missing.completed).rejects.toMatchObject({ code: 'VALIDATION' })
+  expect(f.configurations()).toBe(0)
+
+  const entered = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  f.beforeConfigure(async () => {
+    entered.resolve()
+    await release.promise
+  })
+  const fixedMemory = f.selectedMemory()
+  const starting = f.runtime.resolve('session').submit(window, request('session', first.id))
+  await entered.promise
+  f.selectMemory(memoryBinding('mem0'))
+  release.resolve()
+  await expect(starting.accepted).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  await expect(starting.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  expect(f.opened[0].person).toEqual(first)
+  expect(f.opened[0].memory).toBe(fixedMemory)
+  expect(Object.hasOwn(f.opened[0], 'features')).toBe(false)
+  expect(f.memoryPeople).toEqual([first.id])
+  expect((await f.reopen().getPersonOfSession('session'))?.id).toBe(first.id)
+
+  const changing = f.runtime.resolve('session').submit(window, request('session', second.id))
+  await expect(changing.accepted).rejects.toMatchObject({ code: 'CONFLICT' })
+  await expect(changing.completed).rejects.toMatchObject({ code: 'CONFLICT' })
+  expect(f.configurations()).toBe(1)
+
+  const hook = f.runtime.resolve('session').submit(window, {
+    ...request('session'),
+    hookSubmission: { commandId: 'trusted-command', deliveryId: 'trusted-delivery' },
+  })
+  await expect(hook.accepted).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  await expect(hook.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  expect(f.opened[1].person?.id).toBe(first.id)
+  const ordinary = f.runtime.resolve('session').submit(window, request('session'))
+  await expect(ordinary.accepted).rejects.toMatchObject({ code: 'VALIDATION' })
+  await expect(ordinary.completed).rejects.toMatchObject({ code: 'VALIDATION' })
+
+  f.switchAccount('second-account')
+  const other = await f.people.create({ templateId: 'research', name: '研究人员' })
+  const foreign = f.runtime.resolve('session').submit(window, request('session', other.id))
+  await expect(foreign.accepted).rejects.toMatchObject({ code: 'PERMISSION' })
+  await expect(foreign.completed).rejects.toMatchObject({ code: 'PERMISSION' })
+  await expect(f.runtime.debugTrace('session')).rejects.toMatchObject({ code: 'PERMISSION' })
+  expect(f.configurations()).toBe(2)
+})
+
+test('an account change while Person ownership is being resolved cannot publish a session binding', async () => {
+  const f = await fixture()
+  const person = await f.people.create({ templateId: 'product', name: '产品人员' })
+  const entered = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  const runtime = createConversationRuntime({
+    ...f.options,
+    people: {
+      get: async () => {
+        entered.resolve()
+        await release.promise
+        return person
+      },
+    },
+  })
+  cleanup.push(() => runtime.close())
+  const starting = runtime
+    .resolve('session')
+    .submit({} as BrowserWindow, request('session', person.id))
+  await entered.promise
+  f.switchAccount('second-account')
+  release.resolve()
+  await expect(starting.accepted).rejects.toMatchObject({ code: 'AUTH' })
+  await expect(starting.completed).rejects.toMatchObject({ code: 'AUTH' })
+  expect(f.configurations()).toBe(0)
+  expect(f.memoryPeople).toEqual([])
+  await expect(readdir(f.stateRoot)).rejects.toMatchObject({ code: 'ENOENT' })
+})
+
+test('execution and idle control share a durable directory that display changes cannot replace', async () => {
+  const f = await fixture()
+  const person = await f.people.create({ templateId: 'engineering', name: '开发人员' })
+  const store = new ConversationSessionStore(f.stateRoot)
+  const assertCurrent = (): void => {}
+  f.beforeConfigure(async () => {
+    throw new AppError(
+      'UNAVAILABLE',
+      'Model configuration failed before opening execution resources.'
+    )
+  })
+  const unconfigured = f.runtime
+    .resolve('session')
+    .submit({} as BrowserWindow, request('session', person.id))
+  await expect(unconfigured.accepted).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  await expect(unconfigured.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  expect(
+    await store.readExecutionRoot('session', 'first-account', person.id, assertCurrent)
+  ).toBeNull()
+  expect(await f.runtime.getGoal('session')).toBeNull()
+  expect(f.controls).toEqual([])
+
+  f.beforeConfigure(async () => {})
+  const starting = f.runtime
+    .resolve('session')
+    .submit({} as BrowserWindow, request('session', person.id))
+  await expect(starting.accepted).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  await expect(starting.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  expect(await store.readExecutionRoot('session', 'first-account', person.id, assertCurrent)).toBe(
+    f.executionRoot
+  )
+  const binding = f.opened[0].binding
+  f.selectRoot(f.previewRoot)
+  const reopened = f.reopen()
+  expect(await reopened.getGoal('session')).toBeNull()
+  expect(f.controls[0].shellRoot).toBe(f.executionRoot)
+  expect(f.controls[0].binding).toEqual(binding)
+
+  const changed = reopened.resolve('session').submit({} as BrowserWindow, {
+    ...request('session', person.id),
+    workspaceRoot: f.previewRoot,
+  })
+  await expect(changed.accepted).rejects.toMatchObject({ code: 'CONFLICT' })
+  await expect(changed.completed).rejects.toMatchObject({ code: 'CONFLICT' })
+  expect(f.opened).toHaveLength(1)
+  expect(await store.readExecutionRoot('session', 'first-account', person.id, assertCurrent)).toBe(
+    f.executionRoot
+  )
+
+  const retained = reopened
+    .resolve('session')
+    .submit({} as BrowserWindow, request('session', person.id))
+  await expect(retained.accepted).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  await expect(retained.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  expect(f.opened[1].shellRoot).toBe(f.executionRoot)
+  expect(f.opened[1].binding).toEqual(binding)
+})

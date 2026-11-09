@@ -128,14 +128,10 @@ function fixture(t: TestContext) {
         }
       },
     },
-    guides: { requestApproval: async () => ({ approved: false, reason: null }) },
     peers: {
       listPeers: async () => ({ folderId: null, peers: [] }),
       sendPeerMessage: async () => {
         throw new Error('unused peer send')
-      },
-      spawnMember: async () => {
-        throw new Error('unused peer spawn')
       },
     },
     runtime: { listEvents: () => ({ events: [], nextSequence: 1, droppedBeforeSequence: 0 }) },

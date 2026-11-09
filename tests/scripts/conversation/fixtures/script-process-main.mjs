@@ -5,8 +5,8 @@ import {join} from 'node:path'
 
 import {app} from 'electron'
 
-import {createNodeExecutionEnvironment} from '@velaros-ai/velaros'
 import {createLocalShellHost} from '@velaros-ai/velaros/execution/local'
+import {createNodeExecutionEnvironment} from '@velaros-ai/velaros/node'
 import {createNodeCodeRunner} from '@velaros-ai/velaros/script'
 
 import {resolveStandardNodeExecutable} from './standard-node.mjs'

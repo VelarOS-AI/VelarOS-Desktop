@@ -1,4 +1,3 @@
-import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 import BetterSqlite3 from 'better-sqlite3'
@@ -16,10 +15,7 @@ import { createHttpClient } from '../../infrastructure/HttpClient'
 import { createDataRootLock } from '../../infrastructure/storage/DataRootLock'
 import { createDataRootSchemaGuard } from '../../infrastructure/storage/DataRootSchemaGuard'
 import { createFileSecureStorage } from '../../infrastructure/storage/FileSecureStorage'
-import { createProjectDirectoryStore } from '../../infrastructure/storage/ProjectDirectoryStore'
 import { createStoragePathService } from '../../infrastructure/storage/StoragePathService'
-/** 产品默认项目容器；用户目录由宿主选择，创建与名称校验由存储持有。 */
-export const projectDirectoryStore = createProjectDirectoryStore(join(homedir(), 'VelarOSProjects'))
 
 const { app } = electron
 
@@ -49,7 +45,7 @@ export const dataRootLock = createDataRootLock({
 export const dataRootSchemaGuard = createDataRootSchemaGuard({
   filePath: () => join(storagePathService.getDataRootDir(), 'run', 'schema-generation.json'),
   version: () => app.getVersion(),
-  supportedGeneration: 5,
+  supportedGeneration: 6,
 })
 
 export const appLocalSecureStorage = createFileSecureStorage(() =>

@@ -9,7 +9,7 @@ import type { DesktopSpaceOverview } from '@velaros/ipc'
 import type {
   BrowserNavigationHistoryEntry,
   BrowserNavigationHistoryRestore,
-} from '@velaros-ai/velaros/browser/contracts'
+} from '@velaros-ai/capabilities/browser/contracts'
 import {
   isArray,
   isBlank,

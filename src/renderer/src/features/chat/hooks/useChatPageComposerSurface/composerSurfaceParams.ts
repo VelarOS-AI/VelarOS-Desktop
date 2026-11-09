@@ -12,7 +12,6 @@ import type {
 } from '@velaros-ai/velaros/model/contracts'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import type { StartNewChatOptions } from '@/hooks/chat/runtime/hooks/useChat/chatContext'
 import type {
   ChatComposerSubmission,
   ChatMessage,
@@ -37,7 +36,6 @@ export interface UseChatPageComposerSurfaceParams {
     submission: ChatComposerSubmission,
     options?: { sessionId?: LooseOptional<string> }
   ) => Promise<boolean>
-  startNewChat?: (options?: StartNewChatOptions) => string
   setSessionModelSelection: (provider: ChatProviderId, model: string) => void
   setSessionGoalMode: (enabled: ChatSession['goalMode']) => void
   stopStreaming: () => void

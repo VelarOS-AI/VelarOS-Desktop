@@ -215,6 +215,11 @@ export const rendererIpc = {
     onGuideCommand: (listener) => onIpc(IpcChannel.Onboarding_GuideCommand, listener),
     submitGuideResult: (result) => invokeIpc(IpcChannel.Onboarding_GuideResult, result),
   },
+  people: {
+    getPeopleCatalog: () => invokeIpc(IpcChannel.People_GetCatalog),
+    createPerson: (request) => invokeIpc(IpcChannel.People_Create, request),
+    onPeopleChanged: (listener) => onIpc(IpcChannel.People_Changed, listener),
+  },
   settings: {
     getSystemConfig: () =>
       invokeIpc(IpcChannel.Config_Get, ConfigKey.SYSTEM) as Promise<Result<SystemConfig>>,
@@ -241,9 +246,8 @@ export const rendererIpc = {
     listCapabilityPermissions: () => invokeIpc(IpcChannel.System_ListCapabilityPermissions),
     requestCapabilityPermission: (id) =>
       invokeIpc(IpcChannel.System_RequestCapabilityPermission, { id }),
-    listMemoryScopes: () => invokeIpc(IpcChannel.Memory_ListScopes),
-    listMemoryEntries: (scope) => invokeIpc(IpcChannel.Memory_ListEntries, { scope }),
-    removeMemoryEntry: (scope, id) => invokeIpc(IpcChannel.Memory_RemoveEntry, { scope, id }),
+    listMemoryEntries: (request) => invokeIpc(IpcChannel.Memory_ListEntries, request),
+    removeMemoryEntry: (request) => invokeIpc(IpcChannel.Memory_RemoveEntry, request),
     listProviderModels: (request) => invokeIpc(IpcChannel.Model_ListProviderModels, request),
     validateProviderRuntime: (request) =>
       invokeIpc(IpcChannel.Model_ValidateProviderRuntime, request),
@@ -273,7 +277,6 @@ export const rendererIpc = {
     setProjectFileWatch: (request) => invokeIpc(IpcChannel.Project_SetFileWatch, request),
     searchProjectEntries: (request) => invokeIpc(IpcChannel.Project_SearchEntries, request),
     searchProjectContent: (request) => invokeIpc(IpcChannel.Project_SearchContent, request),
-    createProjectDirectory: (name) => invokeIpc(IpcChannel.Project_CreateDirectory, { name }),
     addProjectRoot: (sessionId, path, options?: DesktopProjectRootAddOptions) =>
       invokeIpc(IpcChannel.Project_AddRoot, {
         sessionId,

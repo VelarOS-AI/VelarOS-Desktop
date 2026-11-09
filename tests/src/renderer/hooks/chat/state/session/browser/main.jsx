@@ -105,7 +105,6 @@ function makeSnapshot({ id, messageId = 'constructor', awaitingInteraction = fal
     draft: {
       input: `draft ${id}`,
       files: [],
-      features: [],
       browserElementSelections: [],
       thinkingDepth: 'medium',
       showThinkingProcess: true,
@@ -121,7 +120,6 @@ function makeSnapshot({ id, messageId = 'constructor', awaitingInteraction = fal
           value: `queued draft ${id}`,
           createdAt: 1,
           files: [],
-          features: [],
           browserElementSelections: [],
           thinkingDepth: 'medium',
           goalMode: false,

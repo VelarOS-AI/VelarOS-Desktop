@@ -10,6 +10,7 @@
   "include": [
     "../src/shared/globals.d.ts",
     "../tests/electronViteConfig.test.ts",
+    "../tests/fixtures/**/*.ts",
     "../tests/src/main/**/*.ts",
     "../tests/src/shared/**/*.ts",
     "../tests/scripts/**/*.ts",

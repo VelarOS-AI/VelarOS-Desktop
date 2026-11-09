@@ -2,7 +2,10 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { test, type TestContext } from 'node:test'
 
-import type { BrowserPagePreviewStreamEvent, BrowserSiteContext } from '@velaros-ai/velaros/browser'
+import type {
+  BrowserPagePreviewStreamEvent,
+  BrowserSiteContext,
+} from '@velaros-ai/capabilities/browser'
 
 import {
   BrowserPreviewService,

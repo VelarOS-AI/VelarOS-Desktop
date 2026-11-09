@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { resolve } from 'node:path'
+import { mkdtempSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 
 import { mock } from 'bun:test'
+
+import { ConversationFixturePerson, createConversationFixtureIdentity } from '../../../../fixtures/conversationPerson.ts'
 
 const repository = resolve(import.meta.dirname, '../../../../..')
 const source = (path) => resolve(repository, 'src', path)
@@ -53,9 +58,11 @@ function deferred() {
 }
 
 const configured = deferred()
+const runtimeDirectory = mkdtempSync(join(tmpdir(), 'velaros-main-services-person-'))
 let signal
 const runtime = createConversationRuntime({
-  dataDir: '/unused-main-services-shutdown-test',
+  ...createConversationFixtureIdentity(),
+  dataDir: runtimeDirectory,
   nodeExecutable: process.execPath,
   configure: async (_request, currentSignal) => {
     signal = currentSignal
@@ -160,9 +167,6 @@ const services = new MainServices(
   {
     calls,
     conversationRuntime: runtime,
-    memoryService: {
-      capture: { close: async () => {}, interrupt: async () => {} },
-    },
     assistanceService: assistance,
     runtimeInspection: inspection,
     hookBridge: hookState.hookBridge,
@@ -246,6 +250,7 @@ services.registerHandlers()
 assert.equal(ipcRegistrations, 1)
 const request = (sessionId) => ({
   sessionId,
+  personId: ConversationFixturePerson.id,
   message: { role: 'user', textBlocks: ['继续'], toolCalls: [] },
 })
 sessionAccess.setAuthenticated(true)
@@ -387,5 +392,6 @@ try {
   attachmentReleased.resolve()
   streamReleased.resolve()
   await close()
+  await rm(runtimeDirectory, { recursive: true, force: true })
 }
 process.stdout.write('main services shutdown verified\n')

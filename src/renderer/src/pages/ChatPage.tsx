@@ -17,8 +17,8 @@ import {
 } from 'react'
 import { useLatest, useMemoizedFn } from 'ahooks'
 
+import type { BrowserScreenshotArtifact } from '@velaros-ai/capabilities/browser/contracts'
 import { ChatThinkingVisibilityProvider } from '@velaros-ai/ui/conversation'
-import type { BrowserScreenshotArtifact } from '@velaros-ai/velaros/browser/contracts'
 import { Log, optionalWhenLazy, toNullable } from '@velaros-ai/velaros/core'
 import { createAbortError } from '@velaros-ai/velaros/core/error'
 
@@ -38,8 +38,13 @@ import {
   type ChatWorkspaceStageFileActions,
   EmptyChatWorkspaceStageFileActions,
 } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
+import { PeopleStartSurface } from '@/features/people/PeopleStartSurface'
 import { readLocalAttachmentFile } from '@/hooks/chat/runtime/ipc/chatAttachmentIpcEffects'
-import { getDisplayedChatSession } from '@/hooks/chat/runtime/models/chatStore'
+import {
+  getDisplayedChatSession,
+  updateChatSession,
+  useChatStore,
+} from '@/hooks/chat/runtime/models/chatStore'
 import { useMonotonicAsyncRequest } from '@/hooks/useMonotonicAsyncRequest'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
@@ -77,11 +82,11 @@ interface ChatPageProps {
 
 interface WorkspaceFileOpenIntent {
   targetSessionId: string
-  path: string
+  path: Nullable<string>
   projectRootPath: Nullable<string>
 }
 
-function ChatPage({
+function PersonExecutionPage({
   conversationRefreshKey,
   browserStartPageActive = false,
   onOpenSettingsLocation,
@@ -120,7 +125,7 @@ function ChatPage({
         attachFiles: composer.attachFiles,
       })
   )
-  const isBrowserLayoutActive = shouldPresentBrowserWorkspaceStage(session.space)
+  const isBrowserLayoutActive = shouldPresentBrowserWorkspaceStage(session.resourceView)
   useBrowserWorkspaceVisibility(session.id, isBrowserLayoutActive)
   const browserLinkOpenInFlightRef =
     useRef<Nullable<{ scope: typeof navigationScope; url: string }>>(null)
@@ -136,7 +141,7 @@ function ChatPage({
   const openBrowserLink = useCallback(
     async (url: string): Promise<void> => {
       const action = resolveBrowserLinkWorkspaceAction({
-        currentSpace: session.space,
+        currentView: session.resourceView,
         currentUrl: currentBrowserPageUrlRef.current,
         targetUrl: url,
       })
@@ -148,15 +153,13 @@ function ChatPage({
         const pending = browserLinkOpenInFlightRef.current
         if (pending?.scope === navigationScope && pending.url === action.url) return
         browserLinkOpenInFlightRef.current = request
-        if (action.kind === 'navigate-current') {
-          await enterBrowserSite(action.url)
-          return
-        }
-
-        await workspace.addWorkspaceToFolder(session.folderId, WorkspaceSpaceKind.Browser, {
+        await enterBrowserSite(action.url)
+        if (committedNavigationScope.current !== navigationScope) throw createAbortError()
+        updateChatSession(navigationScope.sessionId, (current) => ({
+          ...current,
           browserSiteUrl: action.url,
-          forceNew: true,
-        })
+          resourceView: 'browser',
+        }))
       } catch (error) {
         log.caught('打开聊天网页链接失败', error, { sessionId: navigationScope.sessionId, url })
         if (error instanceof Error && error.name === 'AbortError') return
@@ -170,16 +173,7 @@ function ChatPage({
           browserLinkOpenInFlightRef.current = null
       }
     },
-    [
-      enterBrowserSite,
-      localeLatest,
-      messageLatest,
-      navigationScope,
-      session.folderId,
-      session.space,
-      tLatest,
-      workspace.addWorkspaceToFolder,
-    ]
+    [enterBrowserSite, localeLatest, messageLatest, navigationScope, session.resourceView, tLatest]
   )
   useEffect(() => {
     if (browserStartPageActive && browserContext) {
@@ -206,7 +200,7 @@ function ChatPage({
     }
   }, [abandonNavigation, navigationScope])
   useEffect(() => {
-    // 文件导航可能刚选中目标成员；只保留明确交付给该成员的意图。
+    // 预览根和打开请求只属于当前会话，切换后不继续沿用。
     setFileOpenIntent((current) => (current?.targetSessionId === session.id ? current : null))
     setSelectedWorkerThreadId(null)
     setWorkerThreadOpenRequestKey(0)
@@ -295,11 +289,8 @@ function ChatPage({
           return true
         }
 
-        if (!workspace.selectOrCreateProjectWorkspaceContext(projectRoot.path)) return false
-        // 选择已同步发布目标成员，根同步由该成员现有的 workspace sync 链持有。
-        const target = getDisplayedChatSession()
         setFileOpenIntent({
-          targetSessionId: target.id,
+          targetSessionId: owningSessionId,
           path: normalizedPath,
           projectRootPath: projectRoot.path,
         })
@@ -318,7 +309,6 @@ function ChatPage({
       startNavigation,
       workspace.isSystemWorkspaceActive,
       workspace.projectRoots,
-      workspace.selectOrCreateProjectWorkspaceContext,
     ]
   )
   const openWorkerThreadInStage = useMemoizedFn((threadId: string): void => {
@@ -327,19 +317,26 @@ function ChatPage({
   })
   const activeFileOpenIntent =
     fileOpenIntent?.targetSessionId === session.id ? fileOpenIntent : null
-  const activeRequestedWorkspacePath =
-    activeFileOpenIntent?.projectRootPath &&
-    activeFileOpenIntent.projectRootPath === workspace.activeProjectRootPath
-      ? activeFileOpenIntent.path
-      : null
-  const requestedSystemWorkspacePath = workspace.isSystemWorkspaceActive
+  const displayedProjectRootPath =
+    activeFileOpenIntent?.projectRootPath ?? workspace.activeProjectRootPath
+  const displayedWorkspaceSpace = activeFileOpenIntent?.projectRootPath
+    ? WorkspaceSpaceKind.Project
+    : session.space
+  const isSystemWorkspaceStageActive =
+    !displayedProjectRootPath && workspace.isSystemWorkspaceActive
+  const activeRequestedWorkspacePath = activeFileOpenIntent?.projectRootPath
+    ? activeFileOpenIntent.path
+    : null
+  const requestedSystemWorkspacePath = isSystemWorkspaceStageActive
     ? (activeFileOpenIntent?.path ?? null)
     : null
   const requestedBrowserWorkspacePath = isBrowserLayoutActive
     ? (activeFileOpenIntent?.path ?? null)
     : null
   const clearRequestedFileOpenIntent = useCallback((): void => {
-    setFileOpenIntent((current) => (current === fileOpenIntent ? null : current))
+    setFileOpenIntent((current) =>
+      current === fileOpenIntent && current ? { ...current, path: null } : current
+    )
   }, [fileOpenIntent])
   const scopedConversationRefreshKey = [
     conversationRefreshKey,
@@ -376,9 +373,9 @@ function ChatPage({
   ) : (
     <Suspense fallback={chatPane}>
       <LazyChatWorkspaceStageChrome
-        activeWorkspaceSpace={session.space}
+        activeWorkspaceSpace={displayedWorkspaceSpace}
         debugOpen={debug.open}
-        isSystemWorkspaceActive={workspace.isSystemWorkspaceActive}
+        isSystemWorkspaceActive={isSystemWorkspaceStageActive}
         messages={session.messages}
         requestedWorkspacePath={activeRequestedWorkspacePath}
         requestedSystemWorkspacePath={requestedSystemWorkspacePath}
@@ -387,7 +384,7 @@ function ChatPage({
         workerThreadOpenRequestKey={workerThreadOpenRequestKey}
         workerThreads={session.workerThreads}
         projectRoots={workspace.projectRoots}
-        workspaceRootPath={workspace.activeProjectRootPath}
+        workspaceRootPath={displayedProjectRootPath}
         onOpenBrowserLink={openBrowserLink}
         onSelectedWorkerThreadIdChange={setSelectedWorkerThreadId}
         onRequestedSystemWorkspacePathConsumed={clearRequestedFileOpenIntent}
@@ -451,4 +448,7 @@ function ChatPage({
   )
 }
 
-export default ChatPage
+export default function ChatPage(props: ChatPageProps): ReactElement {
+  const personId = useChatStore((state) => getDisplayedChatSession(state).personId)
+  return personId ? <PersonExecutionPage {...props} /> : <PeopleStartSurface />
+}

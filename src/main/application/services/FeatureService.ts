@@ -7,18 +7,18 @@ import type {
   FeatureSelection,
 } from '@velaros/ipc'
 
-import { Log } from '@velaros-ai/velaros/core'
-import { AppError } from '@velaros-ai/velaros/core/error'
-import { createKeyedSerialQueue } from '@velaros-ai/velaros/core/utils/KeyedSerialQueue'
-import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
-import type { FeatureHost } from '@velaros-ai/velaros/features'
-import { createMarkItDownLocator } from '@velaros-ai/velaros/office/locator'
+import type { FeatureHost } from '@velaros-ai/capabilities/features'
+import { createMarkItDownLocator } from '@velaros-ai/capabilities/office/locator'
 import type {
   SkillEnvironmentLease,
   SkillRegistryApi,
   SkillSessionApi,
-} from '@velaros-ai/velaros/skills'
-import type { SkillInstallRequest, SkillRecord } from '@velaros-ai/velaros/skills/contracts'
+} from '@velaros-ai/capabilities/skills'
+import type { SkillInstallRequest, SkillRecord } from '@velaros-ai/capabilities/skills/contracts'
+import { Log } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { createKeyedSerialQueue } from '@velaros-ai/velaros/core/utils/KeyedSerialQueue'
+import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import { PluginDistributionSchema, PluginLimits } from '../../domain/rules/PluginRules'
 import type { FeatureImport } from '../../infrastructure/storage/FeatureImport'

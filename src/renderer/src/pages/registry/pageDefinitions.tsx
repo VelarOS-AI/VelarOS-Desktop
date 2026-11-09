@@ -5,6 +5,7 @@ import { ChatCircleTextIcon } from '@phosphor-icons/react/dist/csr/ChatCircleTex
 import { GearSixIcon } from '@phosphor-icons/react/dist/csr/GearSix'
 import { QueueIcon } from '@phosphor-icons/react/dist/csr/Queue'
 import { UserCircleIcon } from '@phosphor-icons/react/dist/csr/UserCircle'
+import { UsersThreeIcon } from '@phosphor-icons/react/dist/csr/UsersThree'
 
 import { ChatConversationSkeleton } from '@velaros-ai/ui/conversation'
 
@@ -12,6 +13,7 @@ import { definePage, type PageDefinition } from './pageTypes'
 
 const LazyChatPage = lazy(() => import('../ChatPage'))
 const LazyTasksPage = lazy(() => import('../TasksPage'))
+const LazyPeoplePage = lazy(() => import('../PeoplePage'))
 const LazyProfilePage = lazy(() => import('../ProfilePage'))
 const LazyTokenUsagePage = lazy(() => import('../TokenUsagePage'))
 const LazyArchivePage = lazy(() => import('../ArchivePage'))
@@ -37,6 +39,19 @@ export const PageDefinitionList = [
           onDebugOpenChange={chat.onDebugOpenChange}
           onOpenBrowserStartPage={chat.onOpenBrowserStartPage}
         />
+      </Suspense>
+    ),
+  }),
+  definePage({
+    id: 'people',
+    path: '/people',
+    labelKey: 'people.title',
+    icon: UsersThreeIcon,
+    order: 10,
+    showInSidebar: true,
+    render: () => (
+      <Suspense fallback={null}>
+        <LazyPeoplePage />
       </Suspense>
     ),
   }),

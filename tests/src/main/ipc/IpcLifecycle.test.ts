@@ -16,7 +16,6 @@ for (const scenario of [
   'account-subscription',
   'update-subscription',
   'permissions',
-  'storage',
   'native-window',
   'session-permissions',
   'environment',

@@ -36,7 +36,11 @@ import { resolveEffectiveProviderModelSelection } from '../../../../../src/rende
 
 function fixture(t: TestContext, count = 1) {
   const sessions = Array.from({ length: count }, (_, index) =>
-    createSession({ id: `lifecycle-${index}`, folderId: 'lifecycle-task' })
+    createSession({
+      id: `lifecycle-${index}`,
+      folderId: 'lifecycle-task',
+      personId: '1a58f3bd-e811-4cb3-b3da-d922f401d402',
+    })
   )
   const folder = {
     ...createFolder({ id: 'lifecycle-task', title: 'Task' }),
@@ -199,7 +203,7 @@ void test('changing only the model or provider schedules only that member for im
   assert.equal(getChatState().sessions[1], f.sessions[1])
 })
 
-void test('selecting the current project for file navigation preserves the transcript generation', (t) => {
+void test('selecting the current member preserves the transcript generation', (t) => {
   const f = fixture(t)
   setChatState((state) => ({
     ...state,
@@ -212,17 +216,13 @@ void test('selecting the current project for file navigation preserves the trans
     })),
   }))
   const before = getChatState()
-  assert.equal(
-    f.actions.selectOrCreateActiveSessionProjectWorkspaceContext(' /tmp/project-a '),
-    true
-  )
-  assert.equal(f.actions.selectActiveSessionWorkspaceContext(f.sessions[0].id), true)
+  f.actions.selectSession(f.folder.id, f.sessions[0].id)
   assert.equal(getChatState(), before)
   assert.equal(f.conversationRefreshes(), 0)
   assert.deepEqual(f.cacheFlushes, [])
 })
 
-void test('selecting another project member still refreshes and flushes the target transcript', (t) => {
+void test('selecting another member refreshes and flushes the target transcript', (t) => {
   const f = fixture(t, 2)
   setChatState((state) => ({
     ...state,
@@ -234,11 +234,11 @@ void test('selecting another project member still refreshes and flushes the targ
       rootPath: `/tmp/project-${index}`,
     })),
   }))
-  assert.equal(f.actions.selectOrCreateActiveSessionProjectWorkspaceContext('/tmp/project-1'), true)
+  f.actions.selectSession(f.folder.id, f.sessions[1].id)
   assert.equal(getChatState().folders[0].activeMemberSessionId, f.sessions[1].id)
   assert.equal(f.conversationRefreshes(), 1)
   assert.deepEqual(f.cacheFlushes, [f.sessions[1].id])
-  assert.equal(f.actions.selectOrCreateActiveSessionProjectWorkspaceContext('/tmp/project-1'), true)
+  f.actions.selectSession(f.folder.id, f.sessions[1].id)
   assert.equal(f.conversationRefreshes(), 1)
 })
 

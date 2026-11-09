@@ -10,7 +10,7 @@ import { mainBundlePlatformPackages } from '../../../packages/arch-guard-velaros
 async function check(
   source: string,
   bundled: string[] = [],
-  native: unknown = ['@velaros-ai/velaros'],
+  native: unknown = ['@velaros-ai/velaros', '@velaros-ai/capabilities'],
   dependencies: Record<string, string[]> = {}
 ) {
   const root = await mkdtemp(join(tmpdir(), 'desktop-esm-boundary-'))
@@ -57,7 +57,7 @@ void test('registered ESM packages permit static imports and exports including p
     "import runtime from '@velaros-ai/velaros'",
     "import '@velaros-ai/velaros'",
     "export { createRuntime } from '@velaros-ai/velaros'",
-    "export * from '@velaros-ai/velaros/project'",
+    "export * from '@velaros-ai/capabilities/project'",
   ])
     assert.deepEqual(await check(source), [])
   assert.deepEqual(
@@ -69,7 +69,7 @@ void test('registered ESM packages permit static imports and exports including p
 void test('platform value references reject require and dynamic import regardless of registration', async () => {
   for (const source of [
     "require('@velaros-ai/velaros')",
-    "module.require('@velaros-ai/velaros/project')",
+    "module.require('@velaros-ai/capabilities/project')",
     "import runtime = require('@velaros-ai/velaros')",
     "await import('@velaros-ai/velaros')",
     'await import(`@velaros-ai/velaros/execution/local`)',

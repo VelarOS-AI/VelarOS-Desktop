@@ -1,141 +1,237 @@
+// 人员记忆设置按提供方、连接、人员和页码隔离异步响应，不自动重发失败操作。
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import type {
+  PersonMemoryProviderId,
+  PersonMemoryRecord,
+  PersonMemoryRemoveRequest,
+  SystemMemoryConfig,
+} from '@velaros/ipc'
 
-import { Log } from '@velaros-ai/velaros/core'
+import { isPresent, Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'
-import type { MemoryEntry, MemoryScopeSummary } from '@velaros-ai/velaros/memory/contracts'
 
+import { usePeople } from '@/features/people/usePeople'
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
-import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
-import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { rendererIpc } from '@/ipc'
 
-/** 一个有记忆的作用域和它里面的条目。 */
-export interface MemoryScopeView extends MemoryScopeSummary {
-  entries: MemoryEntry[]
-}
-
 interface MemoryListSnapshot {
-  scopes: MemoryScopeView[]
+  records: readonly PersonMemoryRecord[]
+  total: number
+  nextPage: Nullable<number>
   loading: boolean
+  skipped: boolean
   error: Nullable<AppError>
 }
 
 interface MemoryListOwner {
-  request: Nullable<symbol>
+  request: symbol
+  personId: string
+  provider: PersonMemoryProviderId
+  page: number
+  source: Nullable<string>
 }
 
+const MemoryPageSize = 20
 const log = Log.tag('memory-settings')
+const EmptySnapshot: MemoryListSnapshot = {
+  records: [],
+  total: 0,
+  nextPage: null,
+  loading: false,
+  skipped: false,
+  error: null,
+}
 
-/** 长期记忆设置：总开关，和按作用域列出的已存记忆（看正文、删掉）。 */
 export function useMemorySettings() {
   const memoryConfig = useAppConfig().memory
   const { config, setConfig } = memoryConfig
-  const { locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
-  const [snapshot, setSnapshot] = useState<MemoryListSnapshot>({
-    scopes: [],
-    loading: true,
-    error: null,
-  })
+  const people = usePeople()
+  const [selectedPersonId, setSelectedPersonId] = useState<Nullable<string>>(null)
+  const [page, setPage] = useState(1)
+  const [accountRevision, setAccountRevision] = useState(0)
+  const [snapshot, setSnapshot] = useState<MemoryListSnapshot>(EmptySnapshot)
   const currentOwner = useRef<Nullable<MemoryListOwner>>(null)
+  const persons = people.catalog?.people ?? []
+  const person =
+    persons.find((candidate) => candidate.id === selectedPersonId) ?? persons[0] ?? null
+  const personId = person?.id ?? null
+  const provider = config?.provider ?? 'local'
+  const apiKey = config?.mem0.apiKey ?? ''
+  const configReady = isPresent(config)
 
-  const showError = useCallback(
-    (title: 'settings.memoryLoadFailed' | 'settings.memoryRemoveFailed', error: unknown): void => {
-      messageLatest.current.error({
-        title: tLatest.current(title),
-        description: translateAppErrorMessage(locale, error),
-      })
-    },
-    [locale, messageLatest, tLatest]
-  )
-  const showErrorRef = useRef(showError)
-  useLayoutEffect(() => {
-    showErrorRef.current = showError
-  }, [showError])
-
-  // 设置页按选定的作用域读取记忆条目。
-  const refresh = useCallback(async (): Promise<void> => {
+  const refreshEntries = useCallback(async (): Promise<void> => {
     const owner = currentOwner.current
     if (!owner) return
-    const request = Symbol('memory-list')
+    const request = Symbol('person-memory-list')
     owner.request = request
-    setSnapshot((current) => ({ ...current, loading: true, error: null }))
+    setSnapshot((current) => ({ ...current, loading: true, skipped: false, error: null }))
     try {
-      const summaries = Result.unwrap(await rendererIpc.settings.listMemoryScopes())
-      if (currentOwner.current !== owner || owner.request !== request) return
-      const scopes = await Promise.all(
-        summaries.map(async (summary) => ({
-          ...summary,
-          entries: Result.unwrap(await rendererIpc.settings.listMemoryEntries(summary.scope)),
-        }))
+      const result = Result.unwrap(
+        await rendererIpc.settings.listMemoryEntries({
+          personId: owner.personId,
+          page: owner.page,
+          pageSize: MemoryPageSize,
+        })
       )
       if (currentOwner.current !== owner || owner.request !== request) return
-      setSnapshot({ scopes, loading: false, error: null })
+      const skipped = result.status === 'skipped' || result.provider !== owner.provider
+      owner.source = skipped ? null : result.source
+      setSnapshot({
+        records: skipped ? [] : result.records,
+        total: skipped ? 0 : (result.total ?? result.records.length),
+        nextPage: skipped ? null : (result.nextPage ?? null),
+        loading: false,
+        skipped,
+        error: null,
+      })
     } catch (error) {
-      log.caught('Failed to load memory entries', error)
+      log.caught('Failed to load person memory', error)
       if (currentOwner.current !== owner || owner.request !== request) return
-      const failure = AppError.from(error, 'IPC')
-      setSnapshot((current) => ({ ...current, loading: false, error: failure }))
-      showErrorRef.current('settings.memoryLoadFailed', failure)
+      setSnapshot((current) => ({ ...current, loading: false, error: AppError.from(error, 'IPC') }))
     }
   }, [])
 
   useLayoutEffect(() => {
-    const owner: MemoryListOwner = { request: null }
+    const reset = (): void => {
+      currentOwner.current = null
+      setSelectedPersonId(null)
+      setPage(1)
+      setSnapshot(EmptySnapshot)
+      setAccountRevision((revision) => revision + 1)
+    }
+    const unsubscribeAccount = rendererIpc.app.account.onCloudAccountSnapshotChanged(reset)
+    const unsubscribeInvalidated = rendererIpc.app.account.onCloudAccountSessionInvalidated(reset)
+    return () => {
+      currentOwner.current = null
+      unsubscribeAccount()
+      unsubscribeInvalidated()
+    }
+  }, [])
+
+  useLayoutEffect(() => {
+    if (!configReady || !personId) {
+      currentOwner.current = null
+      setSnapshot(EmptySnapshot)
+      return
+    }
+    const owner: MemoryListOwner = {
+      request: Symbol('person-memory-context'),
+      personId,
+      provider,
+      page,
+      source: null,
+    }
     currentOwner.current = owner
-    void refresh()
+    setSnapshot({ ...EmptySnapshot, loading: true })
+    void refreshEntries()
     return () => {
       if (currentOwner.current === owner) currentOwner.current = null
     }
-  }, [refresh])
+  }, [personId, provider, apiKey, page, accountRevision, configReady, refreshEntries])
 
-  const setEnabled = useCallback(
-    (enabled: boolean): void => {
-      void setConfig({ enabled })
+  const refresh = useCallback(async (): Promise<void> => {
+    if (people.error || !people.catalog) {
+      const owner = currentOwner.current
+      await people.refresh()
+      // 新目录改变选中人员时由对应上下文自行读取，避免再重复加载一页。
+      if (owner && currentOwner.current === owner) await refreshEntries()
+      return
+    }
+    await refreshEntries()
+  }, [people.error, people.catalog, people.refresh, refreshEntries])
+
+  const selectPerson = useCallback((id: string): void => {
+    setSelectedPersonId(id)
+    setPage(1)
+  }, [])
+
+  const updateConfig = useCallback(
+    async (patch: Partial<SystemMemoryConfig>): Promise<boolean> => {
+      try {
+        Result.unwrap(await setConfig(patch))
+        return true
+      } catch (error) {
+        // 配置域自身保留读写错误；此处不发布未经 Main 确认的配置。
+        log.caught('Failed to update person memory configuration', error)
+        return false
+      }
     },
     [setConfig]
   )
 
-  /** 删掉一条记忆；成功返回 true，界面据此关掉确认框。 */
   const remove = useCallback(
-    async (scope: string, entry: MemoryEntry): Promise<boolean> => {
-      if (!currentOwner.current) return false
-      try {
-        Result.unwrap(await rendererIpc.settings.removeMemoryEntry(scope, entry.id))
-      } catch (error) {
-        log.caught('Failed to remove memory entry', error, { scope, entryId: entry.id })
-        if (currentOwner.current) showErrorRef.current('settings.memoryRemoveFailed', error)
-        return false
-      }
+    async (request: PersonMemoryRemoveRequest): Promise<'removed' | 'not-saved' | 'unknown'> => {
       const owner = currentOwner.current
-      if (owner) {
-        // 删除已被 Main 确认；此前读取不再有权把该条目放回来。
-        owner.request = null
-        setSnapshot((current) => ({
-          ...current,
-          loading: false,
-          scopes: current.scopes.flatMap((view) => {
-            if (view.scope !== scope) return [view]
-            const entries = view.entries.filter((item) => item.id !== entry.id)
-            return entries.length ? [{ ...view, count: entries.length, entries }] : []
-          }),
-        }))
-        messageLatest.current.success({
-          title: tLatest.current('settings.memoryRemoved', { title: entry.title }),
+      const visibleOwner =
+        owner && owner.personId === request.personId && owner.source === request.source
+          ? owner
+          : null
+      try {
+        // request 是确认框捕获的原始目标，不能从当前配置重建 source 或 id。
+        const receipt = Result.unwrap(await rendererIpc.settings.removeMemoryEntry(request))
+        const removed =
+          receipt.status === 'completed' &&
+          receipt.removed === true &&
+          receipt.source === request.source &&
+          receipt.references.some(
+            (reference) => reference.source === request.source && reference.id === request.id
+          )
+        if (!removed)
+          return receipt.status === 'not-saved' ||
+            receipt.status === 'failed' ||
+            receipt.status === 'completed'
+            ? 'not-saved'
+            : 'unknown'
+        if (visibleOwner && currentOwner.current === visibleOwner) {
+          // 确认删除后废弃先前读取，刷新失败也不能使已删条目重新出现。
+          visibleOwner.request = Symbol('person-memory-removed')
+          setSnapshot((current) => ({
+            ...current,
+            records: current.records.filter(
+              (entry) =>
+                entry.reference.source !== request.source || entry.reference.id !== request.id
+            ),
+            total: Math.max(0, current.total - 1),
+          }))
+          void refreshEntries()
+        }
+        return 'removed'
+      } catch (error) {
+        log.caught('Failed to remove person memory', error, {
+          personId: request.personId,
+          id: request.id,
         })
-        await refresh()
+        return 'unknown'
       }
-      return true
     },
-    [messageLatest, refresh, tLatest]
+    [refreshEntries]
   )
 
   return {
+    ...snapshot,
+    error: snapshot.error ?? people.error,
+    loading: snapshot.loading || people.loading,
+    persons,
+    person,
+    personId,
+    accountRevision,
+    provider,
+    apiKey,
     enabled: config?.enabled ?? false,
     configStatus: memoryConfig,
-    setEnabled,
-    ...snapshot,
+    page,
+    setPage,
+    selectPerson,
     refresh,
     remove,
+    setEnabled: (enabled: boolean): void => {
+      void updateConfig({ enabled })
+    },
+    setProvider: (next: PersonMemoryProviderId): void => {
+      void updateConfig({ provider: next })
+    },
+    saveApiKey: (value: string): Promise<boolean> =>
+      updateConfig({ mem0: { apiKey: value.trim() } }),
   }
 }

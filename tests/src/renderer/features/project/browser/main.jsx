@@ -3,9 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { EditorView } from '@codemirror/view'
 
 import { CodeViewerCodePane } from '@/features/codeViewer/CodeViewerCodePane'
-import { ProjectWorkspaceSetupPlaceholder } from '@/features/project/ProjectWorkspaceSetupPlaceholder'
 
-const editing = { saved: [], created: [], current: null, createPending: null }
+const editing = { saved: [], current: null }
 window.projectEditing = editing
 const root = createRoot(document.getElementById('root'))
 
@@ -29,15 +28,3 @@ function Editor({ initialContent }) {
 
 editing.openEditor = (content) => root.render(<Editor initialContent={content} />)
 editing.view = () => EditorView.findFromDOM(document.querySelector('.cm-editor'))
-editing.openSetup = () =>
-  root.render(
-    <ProjectWorkspaceSetupPlaceholder
-      onCreateFolder={(name) => {
-        editing.created.push(name)
-        editing.createPending = Promise.withResolvers()
-        return editing.createPending.promise
-      }}
-      onOpenFolder={async () => {}}
-      onOpenRecentProject={async () => {}}
-    />
-  )

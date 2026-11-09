@@ -1,4 +1,4 @@
-import type { BrowserPagePreviewStreamEvent } from '@velaros-ai/velaros/browser'
+import type { BrowserPagePreviewStreamEvent } from '@velaros-ai/capabilities/browser'
 
 export interface BrowserPreviewAvailability {
   available: boolean

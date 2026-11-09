@@ -704,25 +704,6 @@ if (process.argv[2] === 'desktop-domains') {
     )
     assert.equal(granted, false)
   }
-} else if (process.argv[2] === 'storage') {
-  const { createStorageIpc } = await import(resolve(root, 'src/main/adapters/ipc/StorageIpc.ts'))
-  const names = []
-  const adapter = createStorageIpc({
-    create: async (name) => {
-      names.push(name)
-      return `/projects/${name}`
-    },
-  })
-  const release = adapter.register()
-  const invoke = handlers.get(IpcChannel.Project_CreateDirectory)
-  for (const request of [undefined, {}, { name: 17 }, { name: null }]) {
-    assert.equal((await invoke(trusted, request)).ok, false)
-  }
-  assert.deepEqual(names, [])
-  assert.deepEqual(await invoke(trusted, { name: 'demo' }), { ok: true, data: '/projects/demo' })
-  assert.deepEqual(names, ['demo'])
-  release()
-  assert.equal(handlers.size, 0)
 } else if (process.argv[2] === 'native-window') {
   const native = await import(resolve(root, 'src/main/adapters/windows/native.ts'))
   const sender = {}
@@ -1110,41 +1091,68 @@ if (process.argv[2] === 'memory') {
     resolve(root, 'src/main/adapters/ipc/MemoryIpc.ts')
   )
   const calls = []
+  const personId = '82e3d588-2841-4a0a-873f-c54db4463936'
   const memory = {
-    listScopes: async () => {
-      calls.push(['scopes'])
-      return [{ scope: 'system', count: 1, updatedAt: '2026-09-24T00:00:00.000Z' }]
+    listEntries: async (request) => {
+      calls.push(['entries', request])
+      return { provider: 'local', source: 'local:source', status: 'completed', records: [] }
     },
-    listEntries: async (scope) => {
-      calls.push(['entries', scope])
-      return []
-    },
-    removeEntry: async (scope, id) => {
-      calls.push(['remove', scope, id])
-      return { removed: true }
+    removeEntry: async (request) => {
+      calls.push(['remove', request])
+      return { provider: 'local', source: request.source, status: 'completed', references: [], removed: true }
     },
   }
   const release = createIpcRegistry({ adapters: [createMemoryIpc(memory)] }).register()
   assert.deepEqual(
     [...handlers.keys()].sort(),
-    ['Memory_ListEntries', 'Memory_ListScopes', 'Memory_RemoveEntry']
+    ['Memory_ListEntries', 'Memory_RemoveEntry']
       .map((name) => IpcChannel[name])
       .sort()
   )
-  assert.equal((await handlers.get(IpcChannel.Memory_ListScopes)(trusted)).ok, true)
-  await handlers.get(IpcChannel.Memory_ListEntries)(trusted, { scope: 'system' })
+  await handlers.get(IpcChannel.Memory_ListEntries)(trusted, { personId, page: 1 })
   const removed = await handlers.get(IpcChannel.Memory_RemoveEntry)(trusted, {
-    scope: 'system',
+    personId,
+    source: 'local:source',
     id: 'reply-style',
   })
-  assert.deepEqual(removed, { ok: true, data: { removed: true } })
-  // 缺了作用域或 id 的请求在参数校验就被拦下，碰不到记忆库。
-  const missingId = await handlers.get(IpcChannel.Memory_RemoveEntry)(trusted, { scope: 'system' })
+  assert.equal(removed.ok, true)
+  assert.equal(removed.data.removed, true)
+  // 缺少人员或原提供方引用的请求在访问记忆库前被拒绝。
+  const missingId = await handlers.get(IpcChannel.Memory_RemoveEntry)(trusted, { personId })
   assert.equal(missingId.ok, false)
-  const untrusted = await handlers.get(IpcChannel.Memory_ListScopes)(event('https://evil.example'))
+  const untrusted = await handlers.get(IpcChannel.Memory_ListEntries)(event('https://evil.example'), { personId })
   assert.equal(untrusted.ok, false)
-  assert.deepEqual(calls, [['scopes'], ['entries', 'system'], ['remove', 'system', 'reply-style']])
+  assert.deepEqual(calls, [['entries', { personId, page: 1 }], ['remove', { personId, source: 'local:source', id: 'reply-style' }]])
   release()
+  assert.equal(handlers.size, 0)
+}
+if (process.argv[2] === 'people') {
+  const { createPeopleIpc } = await import(resolve(root, 'src/main/adapters/ipc/PeopleIpc.ts'))
+  const { InternalPersonTemplates } = await import(resolve(root, 'src/main/domain/rules/PeopleRules.ts'))
+  const template = InternalPersonTemplates[0]
+  const person = { id: '82e3d588-2841-4a0a-873f-c54db4463936', name: 'Analyst', templateId: template.id, templateVersion: template.version, createdAt: 1, configuration: template.configuration }
+  const calls = []
+  const changes = []
+  const broadcast = typedIpc.renderer.broadcast
+  typedIpc.renderer.broadcast = (...args) => changes.push(args)
+  const release = createIpcRegistry({ adapters: [createPeopleIpc({
+    catalog: async () => ({ templates: InternalPersonTemplates, people: [] }),
+    create: async (request) => { calls.push(request); return person },
+  })] }).register()
+  try {
+    const extraConfiguration = await handlers.get(IpcChannel.People_Create)(trusted, { templateId: 'product', name: 'Analyst', instructions: 'override' })
+    assert.equal(extraConfiguration.ok, false)
+    assert.equal((await handlers.get(IpcChannel.People_Create)(trusted, { templateId: 'external', name: 'Analyst' })).ok, false)
+    assert.deepEqual(calls, [])
+    const created = await handlers.get(IpcChannel.People_Create)(trusted, { templateId: 'product', name: 'Analyst' })
+    assert.deepEqual(created, { ok: true, data: person })
+    assert.deepEqual(calls, [{ templateId: 'product', name: 'Analyst' }])
+    assert.deepEqual(changes, [[IpcChannel.People_Changed, undefined]])
+    assert.equal((await handlers.get(IpcChannel.People_GetCatalog)(event('https://evil.example'))).ok, false)
+  } finally {
+    release()
+    typedIpc.renderer.broadcast = broadcast
+  }
   assert.equal(handlers.size, 0)
 }
 if (process.argv[2] === 'features') {

@@ -22,6 +22,7 @@ import { restoreFoldersFromRegistry } from '../../../../../src/renderer/src/hook
 function createTwoWorkspaceState(): ChatState {
   const system = createSession({
     id: 'system-workspace',
+    personId: '1a58f3bd-e811-4cb3-b3da-d922f401d402',
     folderId: 'folder-1',
     space: WorkspaceSpaceKind.System,
     title: 'System',
@@ -29,6 +30,7 @@ function createTwoWorkspaceState(): ChatState {
   })
   const project = createSession({
     id: 'project-workspace',
+    personId: '1a58f3bd-e811-4cb3-b3da-d922f401d402',
     folderId: 'folder-1',
     space: WorkspaceSpaceKind.Project,
     projectRef: '/tmp/project',
@@ -214,7 +216,7 @@ void describe('workspace-level archive state', () => {
     assert.deepEqual(deleted.folders[0].archivedMembers, [])
   })
 
-  void test('retires the folder when its final workspace is permanently deleted', () => {
+  void test('keeps an empty team when its final work session is permanently deleted', () => {
     const state = createTwoWorkspaceState()
     const singleMemberState: ChatState = {
       ...state,
@@ -230,12 +232,16 @@ void describe('workspace-level archive state', () => {
     const archived = archiveFolderMemberInChatState(singleMemberState, 'system-workspace', 100)
     const deleted = deleteFolderMemberFromChatState(archived, 'system-workspace')
 
-    assert.deepEqual(deleted.folders, [])
+    assert.equal(deleted.folders.length, 1)
+    assert.equal(deleted.folders[0].id, 'folder-1')
+    assert.deepEqual(deleted.folders[0].memberSessionIds, [])
+    assert.deepEqual(deleted.folders[0].archivedMembers, [])
+    assert.equal(deleted.folders[0].activeMemberSessionId, '')
     assert.deepEqual(deleted.sessions, [])
-    assert.equal(deleted.activeFolderId, '')
+    assert.equal(deleted.activeFolderId, 'folder-1')
   })
 
-  void test('does not persist or restore empty folder drafts', () => {
+  void test('persists and restores an empty team independently of work sessions', () => {
     const state = createTwoWorkspaceState()
     const emptyFolder = {
       ...state.folders[0],
@@ -243,32 +249,42 @@ void describe('workspace-level archive state', () => {
       memberSessionIds: [],
       activeMemberSessionId: '',
     }
-    const withDraft: ChatState = {
+    const withEmptyTeam: ChatState = {
       ...state,
       folders: [emptyFolder, ...state.folders],
       activeFolderId: emptyFolder.id,
     }
 
-    const serialized = serializeFolderRegistry(withDraft)
+    const serialized = serializeFolderRegistry(withEmptyTeam)
     assert.deepEqual(
       serialized.folders.map((folder) => folder.id),
-      ['folder-1']
+      ['empty-folder', 'folder-1']
     )
-    assert.equal(serialized.activeFolderId, '')
+    assert.equal(serialized.activeFolderId, 'empty-folder')
+    const restored = restoreFoldersFromRegistry(serialized, state.sessions)
     assert.deepEqual(
-      restoreFoldersFromRegistry(
-        {
-          ...serialized,
-          folders: [emptyFolder, ...serialized.folders],
-        },
-        state.sessions
-      ).map((folder) => folder.id),
-      ['folder-1']
+      restored.map((folder) => folder.id),
+      ['empty-folder', 'folder-1']
     )
+    assert.deepEqual(restored[0].memberSessionIds, [])
+    assert.equal(restored[0].activeMemberSessionId, '')
   })
 
-  void test('restores old registries and repairs an archived active-member pointer', () => {
+  void test('restores only registered members and repairs an archived active-member pointer', () => {
     const state = createTwoWorkspaceState()
+    const sessions = [
+      ...state.sessions,
+      createSession({
+        id: 'unregistered-member',
+        personId: '1a58f3bd-e811-4cb3-b3da-d922f401d402',
+        folderId: 'folder-1',
+      }),
+      createSession({
+        id: 'orphaned-member',
+        personId: '1a58f3bd-e811-4cb3-b3da-d922f401d402',
+        folderId: 'unregistered-folder',
+      }),
+    ]
     const folders = restoreFoldersFromRegistry(
       {
         version: 1,
@@ -281,12 +297,18 @@ void describe('workspace-level archive state', () => {
           },
         ],
       },
-      state.sessions
+      sessions
     )
 
+    assert.deepEqual(
+      folders.map((folder) => folder.id),
+      ['folder-1']
+    )
+    assert.deepEqual(folders[0].memberSessionIds, ['system-workspace', 'project-workspace'])
     assert.equal(folders[0].activeMemberSessionId, 'project-workspace')
     assert.deepEqual(folders[0].archivedMembers, [
       { memberSessionId: 'system-workspace', archivedAt: 90 },
     ])
+    assert.deepEqual(restoreFoldersFromRegistry(null, sessions), [])
   })
 })

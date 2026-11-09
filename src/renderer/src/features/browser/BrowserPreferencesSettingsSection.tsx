@@ -1,10 +1,10 @@
 import { useMemo } from 'react'
 import type { ReactElement } from 'react'
 
+import type { BrowserSearchEngineId } from '@velaros-ai/capabilities/browser/contracts'
 import { Select, type SelectOption } from '@velaros-ai/ui/primitives/forms/Select'
 import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
 import { SettingsCard, SettingsRow, SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
-import type { BrowserSearchEngineId } from '@velaros-ai/velaros/browser/contracts'
 
 import { AppConfigStatus } from '@/components/settings/AppConfigStatus'
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'

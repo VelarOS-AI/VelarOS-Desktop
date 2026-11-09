@@ -1,4 +1,4 @@
-import type { ComputerRuntimeApi } from '@velaros-ai/velaros/computer'
+import type { ComputerRuntimeApi } from '@velaros-ai/capabilities/computer'
 
 import type { VelarHookGuideRelayApi } from '@main/adapters/hooks/VelarHookGuideRelay'
 import type { WorkspaceRootServiceApi } from '@main/application/services/WorkspaceRootService'
@@ -21,6 +21,7 @@ import type { FeatureService } from '../../application/services/FeatureService'
 import type { HistoryServiceApi } from '../../application/services/HistoryService'
 import type { MemoryServiceApi } from '../../application/services/MemoryService'
 import type { ModelService } from '../../application/services/ModelService'
+import type { PeopleServiceApi } from '../../application/services/PeopleService'
 import type { ProjectFileBrowserApi } from '../../application/services/ProjectFileBrowser'
 import type { ProjectGitStatusReaderApi } from '../../application/services/ProjectGitStatusReader'
 import type { RuntimeInspectionApi } from '../../application/services/RuntimeInspectionService'
@@ -35,6 +36,7 @@ import type { StreamRecoveryStoreApi } from '../../application/state/StreamRecov
 interface ServiceBundle {
   /** Feature 安装、导入、启停和环境装配的唯一产品入口。 */
   features: FeatureService
+  people: PeopleServiceApi
   computer: ComputerRuntimeApi
   runtimeInspection: RuntimeInspectionApi
   assistanceService: AssistanceServiceApi

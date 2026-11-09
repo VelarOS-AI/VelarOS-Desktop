@@ -26,7 +26,6 @@ import type {
   VelarHookSendTargetInput,
 } from '../../domain/types/HooksTypes'
 
-import type { HookGuideCommandsApi } from './HookGuideCommands'
 import type { HookWindowCommandsApi } from './HookWindowCommands'
 import type { PeerCoordinationApi } from './PeerCoordinationService'
 import type { VelarHookCommandAdapters } from './VelarHookCommandGateway'
@@ -45,7 +44,6 @@ export interface HookSessionCommandsOptions {
   inspection: Pick<RuntimeInspectionApi, 'status' | 'wait'>
   execution: SessionExecutionResolver
   windows: Pick<HookWindowCommandsApi, 'focus' | 'send'>
-  guides: Pick<HookGuideCommandsApi, 'requestApproval'>
   delivery: Pick<HookTaskDeliveryApi, 'deliver'>
   peers: PeerCoordinationApi
   resolveWindow(): Nullable<BrowserWindow>
@@ -316,23 +314,6 @@ export class HookSessionCommands implements HookSessionCommandsApi {
         fromSessionId: command.sessionId.trim(),
         toSessionId: command.toSessionId.trim(),
         message: command.message.trim(),
-      },
-      authorization
-    )
-    return { ...data }
-  }
-
-  public readonly spawnMember: HookSessionCommandsApi['spawnMember'] = async (
-    command,
-    authorization
-  ) => {
-    const data = await this.options.peers.spawnMember(
-      {
-        fromSessionId: command.sessionId.trim(),
-        purpose: command.purpose.trim(),
-        initialTask: command.initialTask.trim(),
-        timeoutMs: command.timeoutMs,
-        requestApproval: (input) => this.options.guides.requestApproval(input, authorization),
       },
       authorization
     )

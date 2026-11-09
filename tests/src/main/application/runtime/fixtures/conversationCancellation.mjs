@@ -1,7 +1,9 @@
 // 用途：隔离 Electron 并贯通同伴投递、Chat IPC 与真实 ConversationRuntime 的取消准入。
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { resolve } from 'node:path'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 
 import { mock } from 'bun:test'
 
@@ -31,6 +33,7 @@ const { createPeerTaskDelivery } = await import(source('main/adapters/hooks/Peer
 const { ChatIpc } = await import(source('main/adapters/ipc/ChatIpc.ts'))
 const { ChatService } = await import(source('main/application/services/ChatService.ts'))
 const { createConversationRuntime } = await import(source('main/application/runtime/ConversationRuntime.ts'))
+const { ConversationFixturePerson, createConversationFixtureIdentity } = await import(resolve(repository, 'tests/fixtures/conversationPerson.ts'))
 
 function waitForAbort(signal) {
   return new Promise((_resolve, reject) => {
@@ -49,9 +52,10 @@ const task = {
   peerOrigin: { sessionId: 'source', title: null, folderId: 'folder' }, activate: false,
 }
 const message = { messageId: 'input', role: 'user', textBlocks: ['work'], toolCalls: [] }
-const request = { sessionId: 'target', message }
+const request = { sessionId: 'target', personId: ConversationFixturePerson.id, message }
 
-function fixture() {
+async function fixture() {
+  const directory = await mkdtemp(join(tmpdir(), 'velaros-conversation-cancellation-'))
   const bridge = new HookBridge()
   const delivery = new VelarHookTaskDeliveryRegistry()
   const webContents = Object.assign(new EventEmitter(), { id: 7, isDestroyed: () => false })
@@ -85,7 +89,8 @@ function fixture() {
   }
   let open = async () => handle
   const runtime = createConversationRuntime({
-    dataDir: '/unused-conversation-cancellation',
+    ...createConversationFixtureIdentity(),
+    dataDir: join(directory, 'context'),
     nodeExecutable: process.execPath,
     configure: (request, signal) => configure(request, signal),
     open: (options) => { state.runSignal = options.signal; return open(options) },
@@ -131,6 +136,7 @@ function fixture() {
     close: async () => {
       release()
       await runtime.close()
+      await rm(directory, { recursive: true, force: true })
       await delivery.close()
       bridge.close()
       assert.equal(webContents.eventNames().length, 0)
@@ -140,7 +146,7 @@ function fixture() {
 }
 
 {
-  const f = fixture()
+  const f = await fixture()
   try {
     const controller = new AbortController()
     const delivering = createPeerTaskDelivery(f.dependencies)(task, controller.signal)
@@ -155,7 +161,7 @@ function fixture() {
 }
 
 {
-  const f = fixture()
+  const f = await fixture()
   try {
     f.bridge.markReady(f.webContents)
     const controller = new AbortController()
@@ -171,7 +177,7 @@ function fixture() {
 }
 
 for (const stage of ['configure', 'open']) {
-  const f = fixture()
+  const f = await fixture()
   try {
     f.bridge.markReady(f.webContents)
     f.routeTasks()
@@ -201,7 +207,7 @@ for (const stage of ['configure', 'open']) {
 }
 
 {
-  const f = fixture()
+  const f = await fixture()
   try {
     f.bridge.markReady(f.webContents)
     f.routeTasks()
@@ -224,7 +230,7 @@ for (const stage of ['configure', 'open']) {
 }
 
 {
-  const f = fixture()
+  const f = await fixture()
   try {
     f.bridge.markReady(f.webContents)
     f.routeTasks()
@@ -243,7 +249,7 @@ for (const stage of ['configure', 'open']) {
 }
 
 {
-  const f = fixture()
+  const f = await fixture()
   try {
     f.bridge.markReady(f.webContents)
     f.routeTasks()
@@ -258,7 +264,7 @@ for (const stage of ['configure', 'open']) {
 }
 
 {
-  const f = fixture()
+  const f = await fixture()
   try {
     f.bridge.markReady(f.webContents)
     f.routeTasks()
@@ -276,7 +282,7 @@ for (const stage of ['configure', 'open']) {
 }
 
 {
-  const f = fixture()
+  const f = await fixture()
   try {
     f.bridge.markReady(f.webContents)
     await f.start()
@@ -296,7 +302,7 @@ for (const stage of ['configure', 'open']) {
 }
 
 for (const revokeAccount of [false, true]) {
-  const f = fixture()
+  const f = await fixture()
   try {
     f.bridge.markReady(f.webContents)
     await f.start()

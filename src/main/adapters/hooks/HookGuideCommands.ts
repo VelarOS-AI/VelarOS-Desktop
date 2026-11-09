@@ -27,7 +27,7 @@ export interface HookGuideCommandsOptions {
 }
 
 /** 引导命令与同伴批准共用气泡通道；等待结束只释放该请求仍持有的气泡。 */
-export interface HookGuideCommandsApi extends Pick<VelarHookCommandAdapters, 'guideOp'> {
+interface HookGuideCommandsApi extends Pick<VelarHookCommandAdapters, 'guideOp'> {
   requestApproval(
     input: HookApprovalInput,
     authorization: SessionLease

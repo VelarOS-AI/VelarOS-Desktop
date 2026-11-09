@@ -1,28 +1,36 @@
 {
   "schemaVersion": 1,
   "repository": "VelarOS-AI/VelarOS-Platform",
-  "tag": "v0.6.114",
-  "sourceCommit": "f20955405d380697429499294d5c42c7172845ad",
+  "tag": "v0.7.3",
+  "sourceCommit": "ae20dcebf5d086d99ff7d8df1701d71a91574efe",
   "packages": [
     {
       "name": "@velaros-ai/velaros",
-      "version": "0.8.0",
-      "fileName": "velaros-ai-velaros-0.8.0.tgz",
-      "sizeBytes": 9507991,
-      "sha256": "dcaa349c2e6974bdb2d23e1168080bcdc5b141d953acdb328fade71adf488a5a",
-      "integrity": "sha512-EsdxDG73okn/L2nDxr5ayreRjSKAk0yqnoakwv77vdFU0J5lVVToq8ELWVYvqg3DHG1Xa4tHH1Bxngu53+4ang=="
+      "version": "0.9.2",
+      "fileName": "velaros-ai-velaros-0.9.2.tgz",
+      "sizeBytes": 2217577,
+      "sha256": "285083f64db4f31869af25d2f8cbd944f82eed8bbea03fa08fb1deaea6fec5b2",
+      "integrity": "sha512-pzMDQOCmZUtqaKSCKrn3pnHGYC+j1Pyyevez/vNF5GrvUtFOo6A+gd2jlBCFN2zor1PZXeLrMOpHjuB7TCMZig=="
+    },
+    {
+      "name": "@velaros-ai/capabilities",
+      "version": "0.9.2",
+      "fileName": "velaros-ai-capabilities-0.9.2.tgz",
+      "sizeBytes": 7147556,
+      "sha256": "6627b3fe9969ea5b5faf1726abcd80791df06c010efb823500fa32eac39f813a",
+      "integrity": "sha512-DhLWxvdgY561JahUoIKqEDs2jhOQJStsKLIw1z4doekmukydlBq/ydaJM5sGuvKBE6Vjvf+LvcuRgxiFKbe0Cw=="
     },
     {
       "name": "@velaros-ai/ui",
-      "version": "1.0.0",
-      "fileName": "velaros-ai-ui-1.0.0.tgz",
-      "sizeBytes": 951527,
-      "sha256": "d7ef7c3281ec3587036d3e81026cf5d9471a86f3a55d09079a4e6471ceac09e7",
-      "integrity": "sha512-8XKLqvqbhDWAXaYZvYVy4TXCP8FojB81UUGAWBLulk/6SRIV98n1gw05TT5vcQDo7jcJ8zWpUZuoKj71Qmfr1Q==",
+      "version": "1.1.0",
+      "fileName": "velaros-ai-ui-1.1.0.tgz",
+      "sizeBytes": 941641,
+      "sha256": "5561690111c8e9dbb806658c88473b8866364b02fdec2d39116588fedd0422c6",
+      "integrity": "sha512-Pt02hkaL/PZqAQtSZppM7lqXiZMBVc34za/3Z6cbq6V3MMfCGq3iRtJJmB7PzX/Ff5SEcbywMIlN1fZMmWLZbA==",
       "source": {
         "repository": "VelarOS-AI/VelarOS-UI",
-        "tag": "v1.0.0",
-        "sourceCommit": "c6be9c5a143a96913422f6a577885a870c6fc274"
+        "tag": "v1.1.0",
+        "sourceCommit": "131bab8178913bed8392c61c473693aa910e941f"
       }
     }
   ]

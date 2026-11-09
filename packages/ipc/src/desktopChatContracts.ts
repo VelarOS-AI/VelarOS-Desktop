@@ -8,7 +8,6 @@ import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
 import type { DesktopCapabilityScope } from './desktopCapabilityContracts'
 import type { VelarHookSendTaskConfig } from './desktopHookContracts'
-import type { FeatureSelection } from './features'
 import type {
   AppLocale,
   ChatSuggestionItem,
@@ -23,9 +22,9 @@ import type {
  * 的会话里，不随请求重发。
  */
 export interface ChatSendRequest {
-  /** 聊天框为本次发送选择的 Feature，保存代次与授权快照。 */
-  features?: readonly FeatureSelection[]
   sessionId: string
+  /** 产品执行会话关联的人员；内部 Hook 可由主进程按已登记目标补全。 */
+  personId?: string
   message: SerializedMessage
   locale?: AppLocale
   provider?: ChatProviderId

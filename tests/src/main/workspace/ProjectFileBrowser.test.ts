@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, describe, test } from 'node:test'
 
-import { createLocalFileSearch } from '@velaros-ai/velaros/project'
+import { createLocalFileSearch } from '@velaros-ai/capabilities/project'
 
 import { readUserFacingErrorMessage } from '@shared/UserFacingError'
 import { ProjectFileBrowser } from '@main/application/services/ProjectFileBrowser'

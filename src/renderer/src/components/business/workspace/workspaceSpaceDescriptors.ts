@@ -1,5 +1,3 @@
-import { isString, toNullable } from '@velaros-ai/velaros/core'
-
 import {
   type SpaceBinding,
   type SpaceDescriptor,
@@ -81,13 +79,4 @@ export function isRootBoundSpace(kind: WorkspaceSpaceKind): boolean {
 /** 该空间是否无绑定实体（日常任务工作区语义）。取代散写的系统枚举判等。 */
 export function isUnboundSpace(kind: WorkspaceSpaceKind): boolean {
   return getWorkspaceSpaceBinding(kind) === 'none'
-}
-
-/**
- * 宽容解析边界数据（持久化/IPC/事件 detail）里的空间值：注册空间返回其 kind，否则 null。
- * 取代散写的枚举值三连判等守卫；新空间注册后自动合法。
- */
-export function resolveWorkspaceSpaceKind(value: unknown): Nullable<WorkspaceSpaceKind> {
-  if (!isString(value)) return null
-  return toNullable(spaceRegistry.resolve(value)?.id)
 }

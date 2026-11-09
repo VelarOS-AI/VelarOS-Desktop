@@ -14,6 +14,7 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import { userFacingError } from '@shared/UserFacingError'
 import { isUnboundSpace } from '@/components/business/workspace/workspaceSpaceDescriptors'
 import {
   provideChatExecutionGuidance,
@@ -155,6 +156,21 @@ export function createChatExecutionSendMessage(
       : getDisplayedChatSession(snapshot)
     if (!currentSession) return false
     const sessionId = currentSession.id
+    if (!currentSession.personId) {
+      const failure = userFacingError(
+        'VALIDATION',
+        'A person must be selected before starting an execution.',
+        { key: 'errors.people.personRequired' }
+      )
+      Log.tag('ChatSubmission').warn('未选择人员，不能发起执行', { sessionId, error: failure })
+      // 只为已有记录显示准入错误；更新占位会话会将其实体化。
+      if (state.sessions.some((session) => session.id === sessionId))
+        updateChatSession(sessionId, (session) => ({
+          ...session,
+          runtime: { ...session.runtime, lastError: formatChatErrorMessage(failure, locale) },
+        }))
+      return false
+    }
     if (currentSession.runtime.status === 'stopping') return false
     const normalizedText = submission.displayText.trim()
     const effectiveWorkspaceRoot =
@@ -325,6 +341,7 @@ export function createChatExecutionSendMessage(
     try {
       await ports.sendRequest({
         sessionId,
+        personId: currentSession.personId,
         workspaceRoot: effectiveWorkspaceRoot || undefined,
         message: serializeUserMessage(userMessage),
         locale,
@@ -337,7 +354,6 @@ export function createChatExecutionSendMessage(
         space: sessionSpace,
         model: currentSession.selectedModel || undefined,
         reasoningLevel: submission.thinkingDepth,
-        features: submission.features ?? [],
       })
       updateChatSession(sessionId, (session) =>
         session.runtime.pendingSubmissionId === userMessage.id

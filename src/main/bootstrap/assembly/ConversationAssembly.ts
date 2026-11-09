@@ -3,14 +3,12 @@ import { join } from 'node:path'
 
 import { app } from 'electron'
 
-import type { ComputerSpacePort } from '@velaros-ai/velaros/computer'
-import { toOptional } from '@velaros-ai/velaros/core'
+import type { ComputerSpacePort } from '@velaros-ai/capabilities/computer'
+import type { MarkItDownLaunchSpec } from '@velaros-ai/capabilities/office'
+import type { SessionsSpacePort } from '@velaros-ai/capabilities/sessions'
+import type { WebSpacePort } from '@velaros-ai/capabilities/web'
 import type { AgentModelResolverApi } from '@velaros-ai/velaros/model'
-import type { MarkItDownLaunchSpec } from '@velaros-ai/velaros/office'
-import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
-import type { WebSpacePort } from '@velaros-ai/velaros/web'
 
-import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import type { VelarHookRuntimeApi } from '@main/adapters/hooks/VelarHookRuntime'
 
 import { withHookStreamEvents } from '../../adapters/hooks/HookStreamEvents'
@@ -18,10 +16,12 @@ import { ChatStreamBridge } from '../../adapters/ipc/ChatStreamBridge'
 import { createConversationConfiguration } from '../../application/runtime/ConversationConfiguration'
 import { createConversationRuntime } from '../../application/runtime/ConversationRuntime'
 import { createWorkerRunChanges } from '../../application/runtime/RunChangesWorker'
+import type { SessionAccessApi } from '../../application/runtime/SessionAccess'
 import type { BrowserServiceApi } from '../../application/services/BrowserService'
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
 import type { FeatureService } from '../../application/services/FeatureService'
 import type { MemoryServiceApi } from '../../application/services/MemoryService'
+import type { PeopleServiceApi } from '../../application/services/PeopleService'
 import type { ShellHostRegistryApi } from '../../application/services/ShellHostRegistry'
 import type { WorkspaceRootServiceApi } from '../../application/services/WorkspaceRootService'
 import type { ExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
@@ -44,6 +44,9 @@ const hostEnvironment = {
 
 /** 独立组装主聊天的模型配置、工作区和流交付。 */
 export function assembleConversation(deps: {
+  people: Pick<PeopleServiceApi, 'get'>
+  account(): Nullable<string>
+  access: Pick<SessionAccessApi, 'createLease'>
   configService: ConfigServiceApi
   modelResolver: AgentModelResolverApi
   selectModel: ExecutionChatConfigResolver
@@ -67,8 +70,9 @@ export function assembleConversation(deps: {
     modelResolver: deps.modelResolver,
   })
   return createConversationRuntime({
-    memoryBusy: (sessionId, busy) => deps.memory.capture.setBusy(sessionId, busy),
-    deleteMemorySession: (sessionId) => deps.memory.capture.deleteSession(sessionId),
+    people: deps.people,
+    account: deps.account,
+    access: deps.access,
     analytics: productAnalyticsMetrics,
     features: deps.features,
     computer: deps.computer,
@@ -79,7 +83,6 @@ export function assembleConversation(deps: {
     shells: deps.shellHosts,
     dataDir: storagePathService.getConversationRuntimeDir(),
     configure: (request, signal) => configuration.configure(request, signal),
-    workspace: (sessionId) => toOptional(deps.workspaceRootService.getActiveRootPath(sessionId)),
     projectRoots: (sessionId) =>
       deps.workspaceRootService.getOverview(sessionId).projectRoots.map((root) => root.path),
     // 系统会话没有项目根，shell 在它的系统工作区里跑（与命令台同一个执行根）。
@@ -89,22 +92,11 @@ export function assembleConversation(deps: {
       shell: shellEnvironment.getShellPath(),
       home: homedir(),
     }),
-    memory: (request, workspace) =>
-      deps.memory.forRun({
-        sessionId: request.sessionId,
-        space: request.space,
-        workspace,
-        site: deps.browser.getSite(request.sessionId)?.url,
-      }),
-    // 每个会话都挂浏览器：浏览器工作区用界面上的内置浏览器，别的工作区用外部浏览器（优先接用户开着的 Chrome）。
-    // 网上查资料、同一个对话里的会话互相交活：每个会话都挂，不常驻，要用时 import。
+    memory: async (personId) => deps.memory.forRun(personId),
+    // 人员会话共用各自的受控页面；展示视图不改变浏览器模块或执行绑定。
     web: deps.web,
     sessions: (request) => deps.sessions(request.sessionId),
-    browser: (request) =>
-      deps.browser.conversation(
-        request.sessionId,
-        spaceRegistry.resolve(request.space)?.toolScope === 'browser' ? 'embedded' : 'external'
-      ),
+    browser: (request) => deps.browser.conversation(request.sessionId, 'embedded'),
     // 仅采集当前会话树的受控事务，不观察工作目录差量。
     runChanges: createWorkerRunChanges(startRunChangesWorker),
     stream: (window, sourceSessionId, onRecoveryFailure) =>

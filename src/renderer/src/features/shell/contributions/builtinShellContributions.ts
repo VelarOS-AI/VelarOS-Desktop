@@ -3,13 +3,11 @@ import { type MessageKey } from '@/i18n/messages/index'
 
 import {
   defineShellActionContribution,
-  defineShellDockContribution,
   type ShellActionContribution,
-  type ShellDockContribution,
 } from './shellContributionRegistry'
 
 /**
- * 产品内置壳贡献：舞台按钮与空间切换器 Dock 都经注册表出口注册，渲染侧只认注册表。
+ * 产品内置舞台按钮经注册表出口注册，渲染侧只认注册表。
  *
  * 本文件零 JSX：图标只写 `iconId`（图标词表词条）。
  */
@@ -99,36 +97,4 @@ export function buildProjectStageActionContributions({
   }
 
   return contributions
-}
-
-interface ChatSpaceDockContributionInput<TItem> {
-  items: readonly TItem[]
-  /** 每项的稳定身份（空间字面量）。 */
-  getSpace: (item: TItem) => string
-  /** 单元格渲染（带级联菜单，交互都在单元格内部）。 */
-  renderCell: (item: TItem) => ReturnType<ShellDockContribution['render']>
-}
-
-/** 空间切换器 Dock 项的注册 id 前缀。 */
-const ChatSpaceDockContributionIdPrefix = 'builtin.dock.space.'
-
-/**
- * 空间切换器 → Dock 注册项。
- *
- * `resolveChatSpaceSwitcherItems()` 保留为**注册来源**（它算的是「当前会话有哪些空间、各自
- * 什么状态」，是产品语义）；渲染侧只认注册表，Dock 遍历注册项而不是 `items.map(...)`。
- */
-export function buildChatSpaceDockContributions<TItem>({
-  items,
-  getSpace,
-  renderCell,
-}: ChatSpaceDockContributionInput<TItem>): readonly ShellDockContribution[] {
-  return items.map((item, index) =>
-    defineShellDockContribution({
-      id: `${ChatSpaceDockContributionIdPrefix}${getSpace(item)}`,
-      // 空间顺序由来源函数决定（它按空间闭集算），order 只是把这个顺序写进注册表。
-      order: (index + 1) * 10,
-      render: () => renderCell(item),
-    })
-  )
 }

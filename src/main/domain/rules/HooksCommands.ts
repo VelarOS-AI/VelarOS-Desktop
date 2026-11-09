@@ -139,12 +139,6 @@ const CommandSchemas = {
     toSessionId: RequiredText,
     message: RequiredText,
   }),
-  spawn_member: commandSchema('spawn_member', {
-    ...Session,
-    purpose: RequiredText,
-    initialTask: RequiredText,
-    timeoutMs: NumberValue.optional(),
-  }),
 } satisfies { [Kind in VelarHookCommandKind]: z.ZodType<Extract<VelarHookCommand, { kind: Kind }>> }
 
 /** 只读取已登记命令的身份，用于账号准入与拒绝回执。 */

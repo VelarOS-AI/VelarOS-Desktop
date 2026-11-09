@@ -74,6 +74,7 @@ function Scene(options) {
     const sessions = options.ids.map((id) =>
       createSession({
         id,
+        personId: 'e9212aa1-3122-4413-b75e-3cc7ca6adaad',
         folderId: 'folder',
         title: `Member ${id}${options.titleSuffix}`,
         space: 'system',
@@ -116,7 +117,7 @@ function Scene(options) {
             actions: {
               onNavigateChat: () => unexpected('navigate'),
               onStartNewFolder: () => unexpected('startNewFolder'),
-              onAddWorkspaceToFolder: () => unexpected('addWorkspace'),
+              onAddPersonToFolder: () => unexpected('addPerson'),
               onReorderFolders: () => unexpected('reorderFolders'),
               onMoveSession: () => unexpected('moveSession'),
               onSetFolderPinned: () => unexpected('pinFolder'),

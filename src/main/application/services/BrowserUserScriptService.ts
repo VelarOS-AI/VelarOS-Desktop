@@ -3,13 +3,13 @@ import {
   createBrowserUserScriptStore,
   createBrowserWorkspaceFileAccess,
   type ElectronBrowserRuntimeApi,
-} from '@velaros-ai/velaros/browser'
+} from '@velaros-ai/capabilities/browser'
 import type {
   BrowserSiteContext,
   BrowserUserScriptLastRun,
   BrowserUserScriptManageRequest,
   BrowserUserScriptMutationResult,
-} from '@velaros-ai/velaros/browser/contracts'
+} from '@velaros-ai/capabilities/browser/contracts'
 import { Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 

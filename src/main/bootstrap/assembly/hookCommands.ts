@@ -86,7 +86,6 @@ export function assembleHookCommands(
     inspection: deps.runtimeInspection,
     execution: deps.execution,
     windows: windowCommands,
-    guides: guideCommands,
     delivery: deps.hookTaskDelivery,
     peers: deps.peerCoordination,
     resolveWindow: deps.resolveHookTargetWindow,
@@ -123,7 +122,6 @@ export function assembleHookCommands(
       listSessions: sessionCommands.listSessions,
       listPeers: sessionCommands.listPeers,
       sendPeerMessage: sessionCommands.sendPeerMessage,
-      spawnMember: sessionCommands.spawnMember,
       resolveSessionId: (rawSessionId) =>
         deps.sessionInspection.resolveHookMemberSessionId(rawSessionId),
     },

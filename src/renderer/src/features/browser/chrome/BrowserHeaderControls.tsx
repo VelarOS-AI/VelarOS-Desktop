@@ -21,12 +21,12 @@ import { DotsThreeIcon } from '@phosphor-icons/react/dist/csr/DotsThree'
 import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen'
 import { HouseIcon } from '@phosphor-icons/react/dist/csr/House'
 
+import type { BrowserPageNavigationAction } from '@velaros-ai/capabilities/browser/contracts'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitives/overlays/Popover'
-import type { BrowserPageNavigationAction } from '@velaros-ai/velaros/browser/contracts'
 
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useTimerScope } from '@/hooks/ui/useTimerScope'

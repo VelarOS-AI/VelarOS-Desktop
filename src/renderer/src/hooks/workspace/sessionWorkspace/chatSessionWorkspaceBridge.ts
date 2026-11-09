@@ -185,7 +185,7 @@ export async function syncBrowserWorkspaceForSelectedWorkspaceContext(
   }
 }
 
-export async function syncSystemWorkspaceForSelectedWorkspaceContext(
+async function syncSystemWorkspaceForSelectedWorkspaceContext(
   sessionId: string,
   api: DesktopSpaceSelectionApi
 ): Promise<Nullable<DesktopSpaceOverview>> {
@@ -202,7 +202,7 @@ export async function syncSystemWorkspaceForSelectedWorkspaceContext(
   }
 }
 
-export async function syncWorkspaceRootForSelectedWorkspaceContext(
+async function syncWorkspaceRootForSelectedWorkspaceContext(
   sessionId: string,
   rootPath: LooseOptional<string>,
   api: DesktopSpaceSelectionApi

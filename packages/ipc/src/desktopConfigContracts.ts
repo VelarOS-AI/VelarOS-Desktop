@@ -1,12 +1,13 @@
 /** Desktop 持久化配置与设置 IPC 契约。 */
 
-import type { BrowserSearchEngineId } from '@velaros-ai/velaros/browser/contracts'
+import type { BrowserSearchEngineId } from '@velaros-ai/capabilities/browser/contracts'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
   OpenRouterRoutingConfig,
 } from '@velaros-ai/velaros/model/contracts'
 
+import type { PersonMemoryProviderId } from './desktopMemoryContracts'
 import type { AppLocale } from './protocol'
 
 export interface ChatConfig {
@@ -51,6 +52,10 @@ export interface SystemAdvancedRuntimeConfig {
 export interface SystemMemoryConfig {
   /** 长期记忆总开关：关掉后对话里不再读写记忆，已有的记忆留在盘上。 */
   enabled: boolean
+  /** 每次执行固定选中的提供方；故障不会修改该选择。 */
+  provider: PersonMemoryProviderId
+  /** Mem0 Cloud 使用项目专属 API key；不属于 Person 身份快照。 */
+  mem0: { apiKey: string }
 }
 export type DesktopUpdateChannel = 'stable' | 'canary'
 export type DesktopUpdatePolicy = 'optional' | 'required'

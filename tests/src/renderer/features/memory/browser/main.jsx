@@ -1,5 +1,5 @@
-// 用途：真实记忆列表 hook/设置区，只控制 Main 记忆端口、外层配置与消息/i18n。
-import { StrictMode, useLayoutEffect } from 'react'
+// 用途：实际人员记忆设置组件，仅替换 IPC、外层配置与本地化端口。
+import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 
@@ -7,80 +7,78 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'
 
 import { MemorySettingsSection } from '@/features/memory/MemorySettingsSection'
-import { useMemorySettings } from '@/features/memory/useMemorySettings'
 
 const requests = []
-const notices = []
-const operations = new Map()
 const unhandled = []
+const events = new Map()
+const configListeners = new Set()
 let root
-let controller
+let config
 
 window.addEventListener('unhandledrejection', (event) => unhandled.push(String(event.reason)))
 
-function Controller() {
-  const memory = useMemorySettings()
-  useLayoutEffect(() => {
-    controller = memory
-  }, [memory])
-  return (
-    <output id="memory-state">
-      {JSON.stringify({
-        scopes: memory.scopes.map((scope) => ({
-          scope: scope.scope,
-          count: scope.count,
-          updatedAt: scope.updatedAt,
-          ids: scope.entries.map((entry) => entry.id),
-        })),
-        loading: memory.loading,
-        error: memory.error?.message ?? null,
-      })}
-    </output>
-  )
+function publishMemory(patch, saving = false) {
+  config = {
+    memory: {
+      ...config.memory,
+      config: { ...config.memory.config, ...patch },
+      isSaving: saving,
+    },
+  }
+  for (const listener of configListeners) listener()
+}
+
+config = {
+  memory: {
+    config: { enabled: false, provider: 'local', mem0: { apiKey: '' } },
+    isReady: true,
+    isLoading: false,
+    isSaving: false,
+    issue: null,
+    refresh: async () => Result.ok(undefined),
+    async setConfig(patch) {
+      publishMemory({}, true)
+      const result = await window.memoryProof.request('config', patch)
+      publishMemory(result.ok ? patch : {}, false)
+      return result
+    },
+  },
 }
 
 window.memoryProof = {
-  config: {
-    memory: {
-      config: { enabled: true },
-      isReady: true,
-      isLoading: false,
-      isSaving: false,
-      issue: null,
-      refresh: async () => Result.ok(undefined),
-      setConfig: async () => Result.ok(undefined),
-    },
+  useConfig() {
+    return useSyncExternalStore(
+      (listener) => {
+        configListeners.add(listener)
+        return () => configListeners.delete(listener)
+      },
+      () => config
+    )
   },
-  mount({ mode = 'controller', strict = false } = {}) {
+  mount() {
     root ??= createRoot(document.getElementById('root'))
-    flushSync(() => root.render(null))
-    controller = null
-    const content = mode === 'section' ? <MemorySettingsSection /> : <Controller />
-    flushSync(() => root.render(strict ? <StrictMode>{content}</StrictMode> : content))
-  },
-  call({ method, args = [], label }) {
-    const target = controller
-    operations.set(label, { status: 'pending' })
-    void Promise.resolve()
-      .then(() => target[method](...args))
-      .then(
-        (value) => operations.set(label, { status: 'fulfilled', value }),
-        (error) => operations.set(label, { status: 'rejected', message: error.message })
-      )
+    flushSync(() => root.render(<MemorySettingsSection />))
   },
   unmount() {
     flushSync(() => root.unmount())
     root = null
-    controller = null
+  },
+  on(name, listener) {
+    const listeners = events.get(name) ?? new Set()
+    listeners.add(listener)
+    events.set(name, listeners)
+    return () => listeners.delete(listener)
+  },
+  emit(name) {
+    for (const listener of events.get(name) ?? []) listener()
+  },
+  setMemoryConfig(patch) {
+    flushSync(() => publishMemory(patch))
   },
   request(method, input) {
     return new Promise((resolve, reject) =>
       requests.push({ method, input, resolve, reject, settled: false })
     )
-  },
-  message: {
-    error: (value) => notices.push({ kind: 'error', ...value }),
-    success: (value) => notices.push({ kind: 'success', ...value }),
   },
   complete(index, { data, failure, reject }) {
     const request = requests[index]
@@ -93,21 +91,7 @@ window.memoryProof = {
   snapshot() {
     return {
       requests: requests.map(({ method, input, settled }) => ({ method, input, settled })),
-      operations: Object.fromEntries(operations),
-      notices,
       unhandled,
-      state: controller
-        ? {
-            scopes: controller.scopes.map((scope) => ({
-              scope: scope.scope,
-              count: scope.count,
-              updatedAt: scope.updatedAt,
-              ids: scope.entries.map((entry) => entry.id),
-            })),
-            loading: controller.loading,
-            error: controller.error?.message ?? null,
-          }
-        : null,
     }
   },
 }

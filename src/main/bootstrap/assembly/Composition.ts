@@ -3,19 +3,21 @@ import { join } from 'node:path'
 import BetterSqlite3 from 'better-sqlite3'
 import { app } from 'electron'
 
-import { createComputerHelperLocator, createComputerRuntime } from '@velaros-ai/velaros/computer'
+import {
+  createComputerHelperLocator,
+  createComputerRuntime,
+} from '@velaros-ai/capabilities/computer'
+import { createMarkItDownLocator } from '@velaros-ai/capabilities/office/locator'
+import { createLocalFileSearch } from '@velaros-ai/capabilities/project'
 import { Log, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
 import { type ModelRuntimeCompositionApi } from '@velaros-ai/velaros/model'
-import { createMarkItDownLocator } from '@velaros-ai/velaros/office/locator'
-import { createLocalFileSearch } from '@velaros-ai/velaros/project'
 
 import { createPeerTaskDelivery } from '../../adapters/hooks/PeerTaskDelivery'
 import { typedIpc } from '../../adapters/ipc/IpcTransport'
 import { WebSearchPages } from '../../adapters/windows/WebSearchPages'
 import { getVelarHookTargetWindow } from '../../adapters/windows/WindowIdentity'
-import { createMemoryExtractor } from '../../application/runtime/MemoryExtraction'
 import { sessionAccess } from '../../application/runtime/SessionAccess'
 import { AgentFeedbackService } from '../../application/services/AgentFeedbackService'
 import { AttachmentService } from '../../application/services/AttachmentService'
@@ -23,6 +25,7 @@ import { linkPreviewsToBackgroundPages } from '../../application/services/Browse
 import { FeatureService } from '../../application/services/FeatureService'
 import { MemoryService } from '../../application/services/MemoryService'
 import { ModelService } from '../../application/services/ModelService'
+import { PeopleService } from '../../application/services/PeopleService'
 import { ProjectFileBrowser } from '../../application/services/ProjectFileBrowser'
 import { ProjectGitStatusReader } from '../../application/services/ProjectGitStatusReader'
 import { SessionPeersService } from '../../application/services/SessionPeersService'
@@ -35,6 +38,7 @@ import { loadNodePtyTerminal } from '../../infrastructure/native/NodePtyTerminal
 import { FeatureImport } from '../../infrastructure/storage/FeatureImport'
 import { FeatureStore } from '../../infrastructure/storage/FeatureStore'
 import { FeedbackLogReader } from '../../infrastructure/storage/FeedbackLogReader'
+import { PeopleStore } from '../../infrastructure/storage/PeopleStore'
 import { PluginStore } from '../../infrastructure/storage/PluginStore'
 import { WebEngineBackoffStore } from '../../infrastructure/storage/WebEngineBackoffStore'
 
@@ -48,7 +52,12 @@ import { assembleHooks } from './hooks'
 import { assembleHookState } from './HooksAssembly'
 import type { DesktopActions, ServiceBundle } from './RuntimeTypes'
 import { assembleConfiguration } from './Services'
-import { shellEnvironment, storagePathService, streamRecoveryStore } from './SharedResources'
+import {
+  httpClient,
+  shellEnvironment,
+  storagePathService,
+  streamRecoveryStore,
+} from './SharedResources'
 import { assembleSkills } from './SkillsAssembly'
 import { assembleUpdates } from './Updates'
 import { createWorkspaceRootService } from './workspaces'
@@ -88,6 +97,12 @@ class MainComposition {
       velarCloudRuntime: this.modelRuntime.velarCloudRuntime,
     })
 
+    const people = new PeopleService({
+      store: new PeopleStore(join(storagePathService.getDataRootDir(), 'storage', 'people')),
+      account: account.currentAccountId,
+      access: sessionAccess,
+    })
+
     // 浏览器运行时一个进程一份；空间概览里的站点上下文从它读。
     const browserService = assembleBrowser({
       configService,
@@ -122,16 +137,11 @@ class MainComposition {
     const shellHosts = createShellHostRegistry(shellEnvironment, loadNodePtyTerminal)
     const memoryService = new MemoryService({
       root: storagePathService.getMemoryDir(),
-      enabled: () => configService.systemConfig.memory.enabled,
-      capture: {
-        account: account.currentAccountId,
-        assertAccess: () => sessionAccess.createLease().assertCurrent,
-        extract: createMemoryExtractor({
-          config: configService,
-          selectModel,
-          modelResolver: this.modelRuntime.agentModelResolver,
-        }),
-      },
+      settings: () => configService.systemConfig.memory,
+      account: account.currentAccountId,
+      access: sessionAccess,
+      people,
+      http: httpClient,
     })
     // 网上查资料（velaros:web）：搜索与读网页跑在不显示的页面里，独立分区，搜索引擎跟设置走。
     const webPages = new WebSearchPages()
@@ -160,6 +170,9 @@ class MainComposition {
     })
     const computer = createComputerRuntime({ resolveHelper: () => computerLocator.resolve() })
     const conversationRuntime = assembleConversation({
+      people,
+      account: account.currentAccountId,
+      access: sessionAccess,
       feedback: new AgentFeedbackService(account.cloudAccountService, {
         appVersion: app.getVersion(),
         logs: new FeedbackLogReader(storagePathService.getMainLogPath()),
@@ -194,7 +207,6 @@ class MainComposition {
     // 聊天门面（ChatService 与会话检视）。
     const { chatService, assistanceService, sessionInspection, runtimeInspection, historyService } =
       assembleChat({
-        memory: memoryService,
         selectModel,
         conversationRuntime,
         modelResolver: this.modelRuntime.agentModelResolver,
@@ -252,6 +264,7 @@ class MainComposition {
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。
     return {
       features,
+      people,
       computer,
       assistanceService,
       runtimeInspection,
