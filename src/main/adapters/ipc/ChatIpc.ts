@@ -143,10 +143,8 @@ class ChatIpc extends IpcEndpoint {
 
     this.handleResult(
       IpcChannel.Chat_UpdateGoalLifecycle,
-      (event, payload: ChatUpdateGoalLifecycleRequest) => {
-        const win = BrowserWindow.fromWebContents(event.sender)
-        return this.chatService.handleUpdateGoalLifecycle(toNullable(win), payload)
-      }
+      (_event, payload: ChatUpdateGoalLifecycleRequest) =>
+        this.chatService.handleUpdateGoalLifecycle(payload)
     )
 
     this.handleResult(

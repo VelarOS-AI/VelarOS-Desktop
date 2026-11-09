@@ -4,7 +4,6 @@ import type {
   ExecutionHasPendingInteractionRequest,
   ExecutionHasPendingInteractionResult,
   ExecutionProvideGuidanceRequest,
-  ExecutionProvideInputRequest,
   InteractionAnswer,
 } from '@velaros/ipc/protocol'
 import type { BrowserWindow } from 'electron'
@@ -193,7 +192,7 @@ export interface SessionExecutionPort {
     kind: ExecutionHasPendingInteractionRequest['kind'],
     window?: BrowserWindow
   ): Promise<ExecutionHasPendingInteractionResult>
-  input(answer: ExecutionProvideInputRequest['answer']): Promise<void>
+  input(answer: string): Promise<void>
   guidance(
     message: ExecutionProvideGuidanceRequest['message'],
     authorization?: SessionExecutionAuthorization,

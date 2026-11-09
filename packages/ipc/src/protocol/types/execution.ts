@@ -9,11 +9,6 @@ export type ExecutionTaskStatus =
   | 'completed'
   | 'failed'
 
-export interface ExecutionProvideInputRequest {
-  sessionId: string
-  answer: string
-}
-
 /** 交互卡上的回答：按请求身份交回主进程，由它转成 Platform 这个请求认的值。 */
 export interface ExecutionAnswerInteractionRequest {
   sessionId: string

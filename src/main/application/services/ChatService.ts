@@ -15,7 +15,6 @@ import type {
   ExecutionHasPendingInteractionRequest,
   ExecutionHasPendingInteractionResult,
   ExecutionProvideGuidanceRequest,
-  ExecutionProvideInputRequest,
 } from '@velaros/ipc/protocol'
 import type { ChatStreamEventEnvelope, ChatStreamSnapshotRequest } from '@velaros/ipc/protocol'
 import { type BrowserWindow } from 'electron'
@@ -103,15 +102,6 @@ class ChatService {
     })
     await submission.accepted
     confirmSubmitted()
-  }
-
-  /**
-   * 恢复「等待用户输入」的执行（表单/选项卡片提交）。
-   * 按 sessionId 定位当前活跃 execution。
-   */
-  public async handleProvideInput(payload: ExecutionProvideInputRequest): Promise<void> {
-    const runtime = this.conversationRuntime.resolve(payload.sessionId)
-    await runtime.input(payload.answer)
   }
 
   /**
@@ -233,7 +223,6 @@ class ChatService {
 
   /** 用户侧按读取版本更新 Platform 目标，持久写入成功后停止活动执行。 */
   public async handleUpdateGoalLifecycle(
-    _window: Nullable<BrowserWindow>,
     payload: ChatUpdateGoalLifecycleRequest
   ): Promise<ChatUpdateGoalLifecycleResponse> {
     const goal = await this.conversationRuntime.controlGoal(payload.sessionId, {
