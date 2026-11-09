@@ -3,8 +3,8 @@ import type { Person } from '@velaros/ipc'
 
 import { AppError } from '@velaros-ai/velaros/core/error'
 
-import { createSessionAccess } from '../../src/main/application/runtime/SessionAccess'
 import type { SessionAccessApi } from '../../src/main/application/runtime/SessionAccess'
+import { createSessionAccess } from '../../src/main/application/runtime/SessionAccess'
 import type { PeopleServiceApi } from '../../src/main/application/services/PeopleService'
 import { InternalPersonTemplates } from '../../src/main/domain/rules/PeopleRules'
 
