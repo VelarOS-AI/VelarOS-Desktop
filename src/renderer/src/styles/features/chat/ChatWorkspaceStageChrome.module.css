@@ -136,6 +136,9 @@
 
   .content[data-has-stage='true'] .stagePane {
     @apply border-t;
+  }
+
+  .content[data-has-stage='true']:not([data-workspace-stage-expanded='true']) .stagePane {
     flex: 0 0 min(48vh, 28rem);
   }
 
