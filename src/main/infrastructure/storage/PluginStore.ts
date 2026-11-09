@@ -77,6 +77,7 @@ export class PluginStore {
         strict: true,
         onReadEntry: (entry) => {
           const path = entry.path.replace(/^\.\//u, '').replace(/\/$/u, '')
+          const key = path.normalize('NFC').toLowerCase()
           expanded += entry.size
           count++
           if (
@@ -86,7 +87,7 @@ export class PluginStore {
             path.startsWith('/') ||
             path.split('/').some((part) => !part || part === '.' || part === '..') ||
             !['File', 'Directory'].includes(entry.type) ||
-            names.has(path) ||
+            names.has(key) ||
             expanded > PluginLimits.expandedBytes ||
             count > PluginLimits.files
           )
@@ -94,7 +95,7 @@ export class PluginStore {
               'VALIDATION',
               'Plugin archive contains unsafe entries or exceeds limits'
             )
-          names.add(path)
+          names.add(key)
           if (signal.aborted)
             failure ??= new AppError('CANCELLED', 'Plugin installation was cancelled')
         },
