@@ -38,7 +38,7 @@ async function check(source) {
     await writeFile(file, source)
     const messages = []
     checkRendererObjectAssembly(
-      { allTypeScriptFiles: [file] },
+      { rootDir: directory, allTypeScriptFiles: [file] },
       { section: () => ({ add: (message) => messages.push(message) }) }
     )
     return messages

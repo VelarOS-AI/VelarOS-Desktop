@@ -8,10 +8,10 @@ import { layerBoundaries } from './checks/generic/imports/layerBoundaries'
 import { dependencyVersionConsistency } from './checks/generic/packages/dependencyVersionConsistency'
 import { createCodeStyleDefaults } from './engine/checks/code-style/index'
 import { crossFileDuplication } from './engine/checks/duplication/index'
-import { definePlugin } from './engine/index'
+import { defineCheck, definePlugin } from './engine/index'
+import { readProjectSourceAliases, toArchGuardAliases } from './project/architectureAliases.mjs'
 import { VelarosPaths } from './paths'
 import {
-  VelarosAliases,
   VelarosCodeStyleFrontendRoots,
   VelarosCodeStylePerCheckOptions,
   VelarosCodeStylePortablePrefixes,
@@ -29,12 +29,24 @@ import { velarosProjectChecks } from './project-checks'
  * code-style 规则按本地规则的默认级别执行（全仓已清零）；要放宽的在根目录 `arch-guard.config.mjs` 里改。
  */
 function velarosPlugin() {
+  const projectLayerBoundaries = defineCheck({
+    ...layerBoundaries,
+    run({ context, report }) {
+      const options = Object.hasOwn(context.options, 'aliases')
+        ? context.options
+        : {
+            ...context.options,
+            aliases: toArchGuardAliases(context.rootDir, readProjectSourceAliases(context)),
+          }
+      return layerBoundaries.run({ context: { ...context, options }, report })
+    },
+  })
   const checks = [
     ...architectureChecks,
     ...velarosProjectChecks,
     ...velarosCodeStyleChecks,
     forbiddenImports,
-    layerBoundaries,
+    projectLayerBoundaries,
     markdownLinkIntegrity,
     markdownPathLowercase,
     localeKeyParity,
@@ -71,7 +83,6 @@ function velarosPlugin() {
         ),
       },
       'imports/layer-boundaries': {
-        aliases: VelarosAliases,
         layers: VelarosLayers,
         rules: VelarosLayerRules,
         include: ['src/**/*.{ts,tsx}'],
@@ -127,7 +138,6 @@ export {
 } from './checks/architecture'
 export * from './engine/index'
 export {
-  VelarosAliases,
   VelarosAppSharedImplementationAllowlist,
   VelarosForbiddenImports,
   VelarosLayerRules,

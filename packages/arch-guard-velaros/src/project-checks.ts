@@ -1,4 +1,4 @@
-import { type Check, defineCheck } from './engine/index'
+import { type Check, type CheckRunContext, defineCheck } from './engine/index'
 
 /**
  * VelarOS 项目架构检查适配器。
@@ -6,13 +6,13 @@ import { type Check, defineCheck } from './engine/index'
  * 把 `src/project/architecture*Checks.mjs` 里的项目检查包装成 arch-guard 的 `defineCheck` 实例。
  *
  * 工作流程：
- *  1. 在每次 check.run 前把 rootDir 通过 ARCH_GUARD_ROOT env 注入项目检查模块。
- *  2. 动态 import 对应模块。
- *  3. 构造项目检查需要的文件集合。
+ *  1. 动态 import 无项目状态的检查模块。
+ *  2. 从本次 run 的 context 构造项目文件集合与根目录。
+ *  3. 检查按需从同一本 run cache 读取本项目别名。
  *  4. 把 arch-guard 的 CheckReport 包装成项目检查的 report 接口。
  */
 
-interface ProjectArchitectureContext {
+interface ProjectArchitectureContext extends Pick<CheckRunContext, 'rootDir' | 'cache'> {
   /** 应用 `src/` 与各包 `src/` 下纳入扫描的 TS 源码。 */
   readonly allTypeScriptFiles: string[]
   /** 其中属于应用 `src/` 的部分。 */
@@ -47,10 +47,8 @@ interface ProjectCheckSpec {
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx'])
 
 /** 构造项目检查所需的 context 形态。 */
-function buildProjectArchitectureContext(
-  rootDir: string,
-  files: { collect(roots: readonly string[], extensions: ReadonlySet<string>): string[] }
-): ProjectArchitectureContext {
+function buildProjectArchitectureContext(context: CheckRunContext): ProjectArchitectureContext {
+  const { rootDir, files, cache } = context
   const scopedFiles = files.collect(['src', 'packages'], SOURCE_EXTENSIONS)
   const normalizedRoot = rootDir.replaceAll('\\', '/')
   const relativeFiles = scopedFiles.map((file) => ({
@@ -65,6 +63,8 @@ function buildProjectArchitectureContext(
     .map(({ file }) => file)
 
   return {
+    rootDir,
+    cache,
     allTypeScriptFiles: [...sourceFiles, ...packageSourceFiles],
     sourceFiles,
   }
@@ -79,8 +79,6 @@ function adaptProjectCheck(spec: ProjectCheckSpec): Check {
     tags: spec.tags ?? ['velaros', 'project'],
     defaultSeverity: 'error',
     async run({ context, report }) {
-      process.env.ARCH_GUARD_ROOT = context.rootDir
-
       const mod = (await import(spec.moduleSpecifier)) as Record<string, any>
       const fn = mod[spec.exportName] as ProjectCheckFn | undefined
       if (typeof fn !== 'function') {
@@ -90,7 +88,7 @@ function adaptProjectCheck(spec: ProjectCheckSpec): Check {
       }
 
       const projectContext = context.cache.memo('velaros:project-architecture-context', () =>
-        buildProjectArchitectureContext(context.rootDir, context.files)
+        buildProjectArchitectureContext(context)
       )
       const projectReport: ProjectArchitectureReport = {
         section(title) {

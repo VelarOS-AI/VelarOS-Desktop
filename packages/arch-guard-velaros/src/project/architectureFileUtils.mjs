@@ -1,24 +1,6 @@
 // 项目检查共用的文件与路径工具。
 import { existsSync, readdirSync, statSync } from 'node:fs'
-import { dirname, extname, resolve, sep } from 'node:path'
-
-function findProjectRoot(startDir) {
-  if (process.env.ARCH_GUARD_ROOT) return process.env.ARCH_GUARD_ROOT
-
-  let currentDir = startDir
-
-  while (true) {
-    if (existsSync(resolve(currentDir, 'bun.lock')) && existsSync(resolve(currentDir, 'src')))
-      return currentDir
-
-    const parentDir = dirname(currentDir)
-    if (parentDir === currentDir) {
-      throw new Error(`Unable to locate project root from ${startDir}`)
-    }
-
-    currentDir = parentDir
-  }
-}
+import { extname, resolve, sep } from 'node:path'
 
 function collectFiles(dir, allowedExtensions) {
   const entries = readdirSync(dir)
@@ -61,10 +43,4 @@ function stripCodeComments(source) {
   return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
 }
 
-export {
-  collectFilesIfExists,
-  findProjectRoot,
-  isInsideDirectory,
-  normalizePathSeparators,
-  stripCodeComments,
-}
+export { collectFilesIfExists, isInsideDirectory, normalizePathSeparators, stripCodeComments }

@@ -6,18 +6,12 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'bun:test'
 
 import { markdownLinkIntegrity } from '../../../packages/arch-guard-velaros/src/checks/generic/docs/markdownLinkIntegrity'
-import { layerBoundaries } from '../../../packages/arch-guard-velaros/src/checks/generic/imports/layerBoundaries'
 import {
   type Check,
   definePlugin,
   runArchGuard,
 } from '../../../packages/arch-guard-velaros/src/engine'
-import {
-  VelarosAliases,
-  VelarosLayerRules,
-  VelarosLayers,
-} from '../../../packages/arch-guard-velaros/src/policies'
-import { checkSourceBoundaries } from '../../../packages/arch-guard-velaros/src/project/architectureSourceChecks.mjs'
+import velaros from '../../../packages/arch-guard-velaros/src/index'
 
 describe('architecture source checks', () => {
   test('keeps shared, renderer, preload and main imports one-way', async () => {
@@ -42,22 +36,13 @@ describe('architecture source checks', () => {
         'src/preload/value.ts': 'export const preloadValue = 1\n',
       },
       async (repositoryRoot) => {
-        expect(
-          (
-            await runChecks(repositoryRoot, [layerBoundaries], {
-              'imports/layer-boundaries': {
-                aliases: VelarosAliases,
-                layers: VelarosLayers,
-                rules: VelarosLayerRules,
-                include: ['src/**/*.{ts,tsx}'],
-              },
-            })
-          ).sort()
-        ).toEqual([
-          'src/renderer/src/features/panel.ts (renderer) cannot import "../../../main/application/services/value" → main.',
-          'src/renderer/src/features/panel.ts (renderer) cannot import "../../../preload/value" → preload.',
-          'src/shared/constants/value.ts (shared) cannot import "@/features/panel" → renderer.',
-        ])
+        expect((await runProjectChecks(repositoryRoot, 'imports/layer-boundaries')).sort()).toEqual(
+          [
+            'src/renderer/src/features/panel.ts (renderer) cannot import "../../../main/application/services/value" → main.',
+            'src/renderer/src/features/panel.ts (renderer) cannot import "../../../preload/value" → preload.',
+            'src/shared/constants/value.ts (shared) cannot import "@/features/panel" → renderer.',
+          ]
+        )
       }
     )
   })
@@ -156,27 +141,7 @@ describe('architecture source checks', () => {
           "export type Runtime = typeof import('optional-runtime')\n",
       },
       async (repositoryRoot) => {
-        const files = ['OptionalRuntime', 'InlineType'].map((name) =>
-          resolve(repositoryRoot, `src/main/example/${name}.ts`)
-        )
-        const messages: string[] = []
-        const report = {
-          add(message: string) {
-            messages.push(message)
-          },
-          section() {
-            return {
-              add(message: string) {
-                messages.push(message)
-              },
-              addAll(sectionMessages: readonly string[]) {
-                messages.push(...sectionMessages)
-              },
-            }
-          },
-        }
-
-        await checkSourceBoundaries({ allTypeScriptFiles: files, sourceFiles: [] }, report)
+        const messages = await runProjectChecks(repositoryRoot, 'velaros/source-layer-boundaries')
 
         expect(messages).toHaveLength(1)
         expect(messages[0]).toContain('InlineType.ts:1: inline import() type/property references')
@@ -196,28 +161,7 @@ describe('architecture source checks', () => {
         ].join('\n'),
       },
       async (repositoryRoot) => {
-        const sourceFile = resolve(repositoryRoot, 'src/renderer/src/features/example.ts')
-        const messages: string[] = []
-        const report = {
-          add(message: string) {
-            messages.push(message)
-          },
-          section() {
-            return {
-              add(message: string) {
-                messages.push(message)
-              },
-              addAll(sectionMessages: readonly string[]) {
-                messages.push(...sectionMessages)
-              },
-            }
-          },
-        }
-
-        checkSourceBoundaries(
-          { allTypeScriptFiles: [sourceFile], sourceFiles: [sourceFile] },
-          report
-        )
+        const messages = await runProjectChecks(repositoryRoot, 'velaros/source-layer-boundaries')
 
         expect(
           messages.filter((message) => message.includes('root barrel imports are forbidden'))
@@ -236,27 +180,7 @@ describe('architecture source checks', () => {
         'src/renderer/src/features/b.ts': "import { a } from './a'\nexport const b = a + 1\n",
       },
       async (repositoryRoot) => {
-        const sourceFiles = ['a', 'b'].map((name) =>
-          resolve(repositoryRoot, `src/renderer/src/features/${name}.ts`)
-        )
-        const messages: string[] = []
-        const report = {
-          add(message: string) {
-            messages.push(message)
-          },
-          section() {
-            return {
-              add(message: string) {
-                messages.push(message)
-              },
-              addAll(sectionMessages: readonly string[]) {
-                messages.push(...sectionMessages)
-              },
-            }
-          },
-        }
-
-        checkSourceBoundaries({ allTypeScriptFiles: sourceFiles, sourceFiles }, report)
+        const messages = await runProjectChecks(repositoryRoot, 'velaros/source-layer-boundaries')
 
         expect(messages).toContainEqual(expect.stringContaining('renderer runtime import cycle'))
       }
@@ -283,7 +207,17 @@ async function withFixture(
   const repositoryRoot = await mkdtemp(join(tmpdir(), 'velaros-mod-guard-'))
   try {
     await Promise.all(
-      Object.entries(files).map(async ([relativePath, source]) => {
+      Object.entries({
+        'tsconfig.json': JSON.stringify({
+          compilerOptions: {
+            paths: {
+              '@/*': ['./src/renderer/src/*'],
+              '@shared/*': ['./src/shared/*'],
+            },
+          },
+        }),
+        ...files,
+      }).map(async ([relativePath, source]) => {
         const path = join(repositoryRoot, relativePath)
         await mkdir(dirname(path), { recursive: true })
         await writeFile(path, source, 'utf8')
@@ -309,5 +243,18 @@ async function runChecks(
     warnStaleBaseline: false,
     fix: false,
   })
+  return result.aggregate.allViolations.map(({ message }) => message)
+}
+
+async function runProjectChecks(repositoryRoot: string, checkId: string): Promise<string[]> {
+  const result = await runArchGuard({
+    config: { rootDir: repositoryRoot, plugins: [velaros()], checks: [] },
+    filter: { only: [checkId] },
+    reporters: [],
+    logLevel: 'error',
+    ignoreBaseline: true,
+    fix: false,
+  })
+  expect(result.aggregate.executionErrors).toEqual([])
   return result.aggregate.allViolations.map(({ message }) => message)
 }

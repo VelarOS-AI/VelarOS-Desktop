@@ -4,28 +4,14 @@ import { basename, dirname, extname, relative, resolve } from 'node:path'
 
 import ts from 'typescript'
 
+import { readProjectSourceAliases } from './architectureAliases.mjs'
 import {
   isInsideDirectory,
   normalizePathSeparators,
   stripCodeComments,
 } from './architectureFileUtils.mjs'
 import { extractImports, resolveImport } from './architectureImportUtils.mjs'
-import {
-  RENDERER_AGENT_SURFACE_WORKSPACE_BROWSER_FILE,
-  RENDERER_ALIAS_DIR,
-  RENDERER_APP_CONFIG_PROVIDER_MODULE,
-  RENDERER_BUSINESS_COMPONENTS_DIR,
-  RENDERER_BUSINESS_FORBIDDEN_COMPONENT_IMPORT_DIRS,
-  RENDERER_CHAT_HOOKS_DIR,
-  RENDERER_CHAT_PAGE_COMPOSER_SURFACE_DIR,
-  RENDERER_CHAT_PAGE_FILE,
-  RENDERER_CHAT_PAGE_SURFACE_DIR,
-  RENDERER_CHAT_STREAMING_FILE,
-  RENDERER_IPC_FILE,
-  RENDERER_SETTINGS_COMPONENTS_DIR,
-  RENDERER_SETTINGS_HOOKS_DIR,
-  ROOT_DIR,
-} from './architecturePaths.mjs'
+import { createArchitecturePaths } from './architecturePaths.mjs'
 
 const PURE_RE_EXPORT_STATEMENT_PATTERN =
   /^(?:export\s+type\s+\*\s+from\s+['"][^'"]+['"]\s*;?|export\s+\*\s+from\s+['"][^'"]+['"]\s*;?|export\s+type\s+\{[\s\S]*?\}\s+from\s+['"][^'"]+['"]\s*;?|export\s+\{[\s\S]*?\}\s+from\s+['"][^'"]+['"]\s*;?)\s*/
@@ -139,7 +125,7 @@ function extractRuntimeImports(file, source) {
   return [...new Set(imports)]
 }
 
-function findRendererRuntimeImportCycles(sourceFiles) {
+function findRendererRuntimeImportCycles(sourceFiles, aliases) {
   const rendererFiles = sourceFiles.filter(isRendererSource)
   const moduleFileByKey = new Map()
   for (const file of rendererFiles) {
@@ -149,7 +135,7 @@ function findRendererRuntimeImportCycles(sourceFiles) {
   const graph = new Map()
   for (const file of rendererFiles) {
     const dependencies = extractRuntimeImports(file, readFileSync(file, 'utf-8'))
-      .map((specifier) => resolveImport(file, specifier))
+      .map((specifier) => resolveImport(file, specifier, aliases))
       .map((resolvedImport) => moduleFileByKey.get(resolvedImport))
       .filter(Boolean)
     graph.set(file, [...new Set(dependencies)])
@@ -195,10 +181,12 @@ function findRendererRuntimeImportCycles(sourceFiles) {
   return cycles
 }
 
-function checkRendererRuntimeImportCycles(context, report) {
+function checkRendererRuntimeImportCycles(context, report, paths, aliases) {
   const section = report.section('Renderer runtime import cycles')
-  for (const cycle of findRendererRuntimeImportCycles(context.sourceFiles)) {
-    const files = cycle.map((file) => normalizePathSeparators(relative(ROOT_DIR, file))).sort()
+  for (const cycle of findRendererRuntimeImportCycles(context.sourceFiles, aliases)) {
+    const files = cycle
+      .map((file) => normalizePathSeparators(relative(paths.ROOT_DIR, file)))
+      .sort()
     section.add(
       `renderer runtime import cycle: ${files.join(' <-> ')}. Break the runtime edge with a direct owner import or composition injection; cycles can cause TDZ startup crashes and eager bundle expansion.`
     )
@@ -224,8 +212,8 @@ function isPureReExportSource(source) {
   return sawReExport
 }
 
-function checkReExportShims(file, source, report) {
-  const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
+function checkReExportShims(file, source, report, paths) {
+  const relativeFile = normalizePathSeparators(relative(paths.ROOT_DIR, file))
   if (!relativeFile.startsWith('src/') || !isPureReExportSource(source)) return
 
   report
@@ -316,8 +304,8 @@ function allowsMainDirectFileSystemImport(relativeFile) {
   )
 }
 
-function checkMainDirectFileSystemBoundary(file, imports, report) {
-  const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
+function checkMainDirectFileSystemBoundary(file, imports, report, paths) {
+  const relativeFile = normalizePathSeparators(relative(paths.ROOT_DIR, file))
   if (!relativeFile.startsWith('src/main/')) return
 
   const directFileSystemImports = imports.filter((specifier) =>
@@ -332,18 +320,18 @@ function checkMainDirectFileSystemBoundary(file, imports, report) {
     )
 }
 
-function checkRendererIpcFacadeBoundary(file, source, report) {
-  if (file === RENDERER_IPC_FILE) return
+function checkRendererIpcFacadeBoundary(file, source, report, paths) {
+  if (file === paths.RENDERER_IPC_FILE) return
   if (!RENDERER_DIRECT_ELECTRON_API_PATTERN.test(stripCodeComments(source))) return
 
   report
     .section('Renderer IPC facade')
     .add(
-      `${normalizePathSeparators(relative(ROOT_DIR, file))}: window.electron access must stay inside src/renderer/src/ipc.ts; use grouped rendererIpc domains.`
+      `${normalizePathSeparators(relative(paths.ROOT_DIR, file))}: window.electron access must stay inside src/renderer/src/ipc.ts; use grouped rendererIpc domains.`
     )
 }
 
-function checkRendererCanonicalImports(file, source, imports, report) {
+function checkRendererCanonicalImports(file, source, imports, report, paths) {
   const canonicalSection = report.section('Renderer canonical imports')
 
   for (const specifier of imports) {
@@ -360,7 +348,7 @@ function checkRendererCanonicalImports(file, source, imports, report) {
     }
 
     if (
-      file !== RENDERER_CHAT_PAGE_FILE &&
+      file !== paths.RENDERER_CHAT_PAGE_FILE &&
       specifier === '@/features/chat/hooks/useChatPageSurface/index' &&
       /import\s*{[^}]*\buseChatPageSurface\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageSurface\/index['"]/.test(
         source
@@ -372,8 +360,8 @@ function checkRendererCanonicalImports(file, source, imports, report) {
     }
 
     if (
-      !isInsideDirectory(file, RENDERER_CHAT_PAGE_SURFACE_DIR) &&
-      !isInsideDirectory(file, RENDERER_CHAT_PAGE_COMPOSER_SURFACE_DIR) &&
+      !isInsideDirectory(file, paths.RENDERER_CHAT_PAGE_SURFACE_DIR) &&
+      !isInsideDirectory(file, paths.RENDERER_CHAT_PAGE_COMPOSER_SURFACE_DIR) &&
       specifier === '@/features/chat/hooks/useChatPageComposerSurface' &&
       /import\s*{[^}]*\buseChatPageComposerSurface\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageComposerSurface['"]/.test(
         source
@@ -385,8 +373,8 @@ function checkRendererCanonicalImports(file, source, imports, report) {
     }
 
     if (
-      !isInsideDirectory(file, RENDERER_CHAT_PAGE_SURFACE_DIR) &&
-      file !== RENDERER_AGENT_SURFACE_WORKSPACE_BROWSER_FILE &&
+      !isInsideDirectory(file, paths.RENDERER_CHAT_PAGE_SURFACE_DIR) &&
+      file !== paths.RENDERER_AGENT_SURFACE_WORKSPACE_BROWSER_FILE &&
       specifier === '@/features/chat/hooks/useChatPageSurface/index' &&
       /import\s*{[^}]*\buseChatPageWorkspaceBrowserSlice\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageSurface\/index['"]/.test(
         source
@@ -399,13 +387,19 @@ function checkRendererCanonicalImports(file, source, imports, report) {
   }
 }
 
-function checkRendererComponentBoundaries(file, source, imports, report) {
+function checkRendererComponentBoundaries(file, source, imports, report, paths, aliases) {
   const businessSection = report.section('Renderer business components')
   const settingsSection = report.section('Renderer settings components')
 
-  const isRendererBusinessComponent = isInsideDirectory(file, RENDERER_BUSINESS_COMPONENTS_DIR)
-  const isRendererSettingsComponent = isInsideDirectory(file, RENDERER_SETTINGS_COMPONENTS_DIR)
-  const isRendererSettingsHook = isInsideDirectory(file, RENDERER_SETTINGS_HOOKS_DIR)
+  const isRendererBusinessComponent = isInsideDirectory(
+    file,
+    paths.RENDERER_BUSINESS_COMPONENTS_DIR
+  )
+  const isRendererSettingsComponent = isInsideDirectory(
+    file,
+    paths.RENDERER_SETTINGS_COMPONENTS_DIR
+  )
+  const isRendererSettingsHook = isInsideDirectory(file, paths.RENDERER_SETTINGS_HOOKS_DIR)
 
   if (
     isRendererSettingsComponent &&
@@ -417,20 +411,23 @@ function checkRendererComponentBoundaries(file, source, imports, report) {
   }
 
   for (const specifier of imports) {
-    const resolved = resolveImport(file, specifier)
+    const resolved = resolveImport(file, specifier, aliases)
     if (!resolved) continue
 
     if (
       isRendererSettingsComponent &&
-      (isInsideDirectory(resolved, RENDERER_APP_CONFIG_PROVIDER_MODULE) ||
-        isInsideDirectory(resolved, RENDERER_CHAT_HOOKS_DIR))
+      (isInsideDirectory(resolved, paths.RENDERER_APP_CONFIG_PROVIDER_MODULE) ||
+        isInsideDirectory(resolved, paths.RENDERER_CHAT_HOOKS_DIR))
     ) {
       settingsSection.add(
         `${file} -> ${specifier}: components/settings must read app/chat state through hooks/settings facades.`
       )
     }
 
-    if (isRendererSettingsHook && isInsideDirectory(resolved, RENDERER_SETTINGS_COMPONENTS_DIR)) {
+    if (
+      isRendererSettingsHook &&
+      isInsideDirectory(resolved, paths.RENDERER_SETTINGS_COMPONENTS_DIR)
+    ) {
       settingsSection.add(
         `${file} -> ${specifier}: hooks/settings must not import components/settings. Share view models through business domains or hook-local helpers.`
       )
@@ -438,8 +435,8 @@ function checkRendererComponentBoundaries(file, source, imports, report) {
 
     if (
       isRendererBusinessComponent &&
-      (isInsideDirectory(resolved, resolve(RENDERER_ALIAS_DIR, 'features')) ||
-        isInsideDirectory(resolved, resolve(RENDERER_ALIAS_DIR, 'pages')))
+      (isInsideDirectory(resolved, resolve(paths.RENDERER_ALIAS_DIR, 'features')) ||
+        isInsideDirectory(resolved, resolve(paths.RENDERER_ALIAS_DIR, 'pages')))
     ) {
       businessSection.add(
         `${file} -> ${specifier}: components/business must not import renderer features or pages.`
@@ -448,7 +445,7 @@ function checkRendererComponentBoundaries(file, source, imports, report) {
 
     if (
       isRendererBusinessComponent &&
-      RENDERER_BUSINESS_FORBIDDEN_COMPONENT_IMPORT_DIRS.some((directoryPath) =>
+      paths.RENDERER_BUSINESS_FORBIDDEN_COMPONENT_IMPORT_DIRS.some((directoryPath) =>
         isInsideDirectory(resolved, directoryPath)
       )
     ) {
@@ -459,8 +456,8 @@ function checkRendererComponentBoundaries(file, source, imports, report) {
   }
 }
 
-function checkRendererChatBoundaries(file, source, imports, report) {
-  if (file === RENDERER_CHAT_PAGE_FILE) {
+function checkRendererChatBoundaries(file, source, imports, report, paths) {
+  if (file === paths.RENDERER_CHAT_PAGE_FILE) {
     const pageSection = report.section('Renderer chat page surface')
 
     for (const specifier of imports) {
@@ -476,7 +473,7 @@ function checkRendererChatBoundaries(file, source, imports, report) {
     }
   }
 
-  if (file !== RENDERER_CHAT_STREAMING_FILE) return
+  if (file !== paths.RENDERER_CHAT_STREAMING_FILE) return
 
   const runtimeSection = report.section('Renderer chat runtime')
 
@@ -498,9 +495,11 @@ function checkRendererChatBoundaries(file, source, imports, report) {
 }
 
 function checkSourceBoundaries(context, report) {
+  const paths = createArchitecturePaths(context.rootDir)
+  const aliases = readProjectSourceAliases(context)
   for (const file of context.allTypeScriptFiles) {
     const source = readFileSync(file, 'utf-8')
-    checkReExportShims(file, source, report)
+    checkReExportShims(file, source, report, paths)
     checkFilePersistenceGuardrails(file, source, report)
     checkInlineImportTypeReferences(file, source, report)
   }
@@ -511,16 +510,16 @@ function checkSourceBoundaries(context, report) {
     const isRenderer = isRendererSource(file)
 
     checkSourceGlobalGuardrails(file, source, isRenderer, report)
-    checkMainDirectFileSystemBoundary(file, imports, report)
+    checkMainDirectFileSystemBoundary(file, imports, report, paths)
     if (!isRenderer) continue
 
-    checkRendererIpcFacadeBoundary(file, source, report)
-    checkRendererCanonicalImports(file, source, imports, report)
-    checkRendererComponentBoundaries(file, source, imports, report)
-    checkRendererChatBoundaries(file, source, imports, report)
+    checkRendererIpcFacadeBoundary(file, source, report, paths)
+    checkRendererCanonicalImports(file, source, imports, report, paths)
+    checkRendererComponentBoundaries(file, source, imports, report, paths, aliases)
+    checkRendererChatBoundaries(file, source, imports, report, paths)
   }
 
-  checkRendererRuntimeImportCycles(context, report)
+  checkRendererRuntimeImportCycles(context, report, paths, aliases)
 }
 
 export { checkSourceBoundaries }

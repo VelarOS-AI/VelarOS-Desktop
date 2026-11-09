@@ -1,6 +1,6 @@
 // IPC 强绑定检查：原始 ipcMain 注册只在 IPC 适配器里，通道枚举、契约、main 接线与 renderer 门面互相覆盖。
 import { readFileSync } from 'node:fs'
-import { relative, resolve } from 'node:path'
+import { relative } from 'node:path'
 
 import {
   collectFilesIfExists,
@@ -9,29 +9,13 @@ import {
   stripCodeComments,
 } from './architectureFileUtils.mjs'
 import { extractImports } from './architectureImportUtils.mjs'
-import {
-  IPC_CHANNEL_FILE,
-  IPC_CONTRACTS_FILE,
-  MAIN_IPC_BASE_FILE,
-  MAIN_IPC_DIR,
-  MAIN_SOURCE_DIR,
-  MAIN_TYPED_IPC_FILE,
-  PRELOAD_API_FILE,
-  PRELOAD_BRIDGE_FILE,
-  PRELOAD_TYPES_FILE,
-  RENDERER_IPC_CONTRACT_FILE,
-  RENDERER_IPC_FILE,
-  ROOT_DIR,
-  SOURCE_EXTENSIONS,
-} from './architecturePaths.mjs'
+import { createArchitecturePaths } from './architecturePaths.mjs'
 
 const MAIN_ONLY_IPC_CHANNELS = new Set([
   'System_CaptureWindow',
   'Development_GetWorkspaceRoot',
   'System_RelaunchApp',
 ])
-
-const MAIN_IPC_SENDER_POLICY_FILE = resolve(MAIN_IPC_DIR, 'senderPolicy.ts')
 
 const RENDERER_IPC_GROUP_NAMES = [
   'app',
@@ -67,7 +51,7 @@ function collectIpcContractMembers(filePath) {
   )
 }
 
-function checkMainIpcRegistrationShape(context, report) {
+function checkMainIpcRegistrationShape(context, report, paths) {
   const registrationSection = report.section('Main IPC registration layout')
 
   for (const file of context.sourceFiles) {
@@ -75,7 +59,7 @@ function checkMainIpcRegistrationShape(context, report) {
 
     if (
       /(?:\bipcMain|\belectron\.ipcMain)\.handle\s*\(/.test(codeSource) &&
-      !isInsideDirectory(file, MAIN_IPC_DIR)
+      !isInsideDirectory(file, paths.MAIN_IPC_DIR)
     ) {
       registrationSection.add(
         `${file}: ipcMain.handle must live behind typed IPC registration helpers.`
@@ -84,7 +68,7 @@ function checkMainIpcRegistrationShape(context, report) {
 
     if (
       /(?:\bipcMain|\belectron\.ipcMain)\.on\s*\(/.test(codeSource) &&
-      file !== MAIN_TYPED_IPC_FILE
+      file !== paths.MAIN_TYPED_IPC_FILE
     ) {
       registrationSection.add(
         `${file}: ipcMain.on must be registered through typed sync helpers in src/main/adapters/ipc/IpcEndpoint.ts.`
@@ -93,11 +77,13 @@ function checkMainIpcRegistrationShape(context, report) {
   }
 }
 
-function checkIpcContractCoverage(report) {
+function checkIpcContractCoverage(report, paths) {
   const contractSection = report.section('IPC contract coverage')
-  const ipcMembers = collectStringEnumMembers(IPC_CHANNEL_FILE, 'IpcChannel')
-  const sharedIpcContractsSource = stripCodeComments(readFileSync(IPC_CONTRACTS_FILE, 'utf-8'))
-  const sharedIpcContractMembers = collectIpcContractMembers(IPC_CONTRACTS_FILE)
+  const ipcMembers = collectStringEnumMembers(paths.IPC_CHANNEL_FILE, 'IpcChannel')
+  const sharedIpcContractsSource = stripCodeComments(
+    readFileSync(paths.IPC_CONTRACTS_FILE, 'utf-8')
+  )
+  const sharedIpcContractMembers = collectIpcContractMembers(paths.IPC_CONTRACTS_FILE)
 
   if (
     !sharedIpcContractsSource.includes('type IpcRequestContracts') ||
@@ -131,12 +117,12 @@ function checkIpcContractCoverage(report) {
   return ipcMembers
 }
 
-function checkIpcChannelCoverage(ipcMembers, report) {
+function checkIpcChannelCoverage(ipcMembers, report, paths) {
   const coverageSection = report.section('IPC channel wiring coverage')
-  const rendererIpcSource = stripCodeComments(readFileSync(RENDERER_IPC_FILE, 'utf-8'))
+  const rendererIpcSource = stripCodeComments(readFileSync(paths.RENDERER_IPC_FILE, 'utf-8'))
   // 风险分级名单只给通道定级，不注册处理者，不能算作接线。
-  const ipcProducerSource = collectFilesIfExists(MAIN_SOURCE_DIR, SOURCE_EXTENSIONS)
-    .filter((filePath) => filePath !== MAIN_IPC_SENDER_POLICY_FILE)
+  const ipcProducerSource = collectFilesIfExists(paths.MAIN_SOURCE_DIR, paths.SOURCE_EXTENSIONS)
+    .filter((filePath) => filePath !== paths.MAIN_IPC_SENDER_POLICY_FILE)
     .map((filePath) => stripCodeComments(readFileSync(filePath, 'utf-8')))
     .join('\n')
 
@@ -153,10 +139,10 @@ function checkIpcChannelCoverage(ipcMembers, report) {
   }
 }
 
-function checkMainIpcBaseBindings(report) {
+function checkMainIpcBaseBindings(report, paths) {
   const bindingSection = report.section('Main IPC contract bindings')
-  const mainIpcBaseSource = stripCodeComments(readFileSync(MAIN_IPC_BASE_FILE, 'utf-8'))
-  const mainTypedIpcSource = stripCodeComments(readFileSync(MAIN_TYPED_IPC_FILE, 'utf-8'))
+  const mainIpcBaseSource = stripCodeComments(readFileSync(paths.MAIN_IPC_BASE_FILE, 'utf-8'))
+  const mainTypedIpcSource = stripCodeComments(readFileSync(paths.MAIN_TYPED_IPC_FILE, 'utf-8'))
 
   if (
     !mainTypedIpcSource.includes('class IpcTransport implements IpcTransportApi') ||
@@ -197,15 +183,15 @@ function checkMainIpcBaseBindings(report) {
   }
 }
 
-function checkRendererIpcBindings(report) {
+function checkRendererIpcBindings(report, paths) {
   const preloadSection = report.section('Renderer IPC contract bindings')
-  const preloadApiSource = stripCodeComments(readFileSync(PRELOAD_API_FILE, 'utf-8'))
-  const preloadBridgeSource = stripCodeComments(readFileSync(PRELOAD_BRIDGE_FILE, 'utf-8'))
+  const preloadApiSource = stripCodeComments(readFileSync(paths.PRELOAD_API_FILE, 'utf-8'))
+  const preloadBridgeSource = stripCodeComments(readFileSync(paths.PRELOAD_BRIDGE_FILE, 'utf-8'))
   const rendererIpcContractSource = stripCodeComments(
-    readFileSync(RENDERER_IPC_CONTRACT_FILE, 'utf-8')
+    readFileSync(paths.RENDERER_IPC_CONTRACT_FILE, 'utf-8')
   )
-  const rendererIpcSource = stripCodeComments(readFileSync(RENDERER_IPC_FILE, 'utf-8'))
-  const preloadTypesSource = stripCodeComments(readFileSync(PRELOAD_TYPES_FILE, 'utf-8'))
+  const rendererIpcSource = stripCodeComments(readFileSync(paths.RENDERER_IPC_FILE, 'utf-8'))
+  const preloadTypesSource = stripCodeComments(readFileSync(paths.PRELOAD_TYPES_FILE, 'utf-8'))
 
   if (
     !rendererIpcContractSource.includes('export interface RendererIpcApi') ||
@@ -294,16 +280,16 @@ function checkRendererIpcBindings(report) {
   }
 
   for (const filePath of [
-    PRELOAD_API_FILE,
-    PRELOAD_BRIDGE_FILE,
-    RENDERER_IPC_CONTRACT_FILE,
-    RENDERER_IPC_FILE,
+    paths.PRELOAD_API_FILE,
+    paths.PRELOAD_BRIDGE_FILE,
+    paths.RENDERER_IPC_CONTRACT_FILE,
+    paths.RENDERER_IPC_FILE,
   ]) {
     const source = stripCodeComments(readFileSync(filePath, 'utf-8'))
     for (const specifier of extractImports(source)) {
       if (specifier.startsWith('@shared/')) {
         preloadSection.add(
-          `${normalizePathSeparators(relative(ROOT_DIR, filePath))} -> ${specifier}: preload/renderer IPC must import publishable shared contracts from @velaros-ai/velaros/core or app-private IPC from @velaros/ipc.`
+          `${normalizePathSeparators(relative(paths.ROOT_DIR, filePath))} -> ${specifier}: preload/renderer IPC must import publishable shared contracts from @velaros-ai/velaros/core or app-private IPC from @velaros/ipc.`
         )
       }
     }
@@ -311,11 +297,12 @@ function checkRendererIpcBindings(report) {
 }
 
 function checkIpcStrongBindings(context, report) {
-  checkMainIpcRegistrationShape(context, report)
-  const ipcMembers = checkIpcContractCoverage(report)
-  checkIpcChannelCoverage(ipcMembers, report)
-  checkMainIpcBaseBindings(report)
-  checkRendererIpcBindings(report)
+  const paths = createArchitecturePaths(context.rootDir)
+  checkMainIpcRegistrationShape(context, report, paths)
+  const ipcMembers = checkIpcContractCoverage(report, paths)
+  checkIpcChannelCoverage(ipcMembers, report, paths)
+  checkMainIpcBaseBindings(report, paths)
+  checkRendererIpcBindings(report, paths)
 }
 
 export { checkIpcStrongBindings }

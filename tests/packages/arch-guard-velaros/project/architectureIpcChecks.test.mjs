@@ -4,10 +4,11 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { test } from 'node:test'
 
+import velaros, { runArchGuard } from '@velaros/arch-guard-velaros'
+
 test('IPC 门接受单一窄桥合同，并拒绝合同或 renderer 接线缺失', async () => {
   const repository = resolve(import.meta.dirname, '../../../..')
   const root = await mkdtemp(join(tmpdir(), 'velaros-ipc-bindings-'))
-  const previous = process.env.ARCH_GUARD_ROOT
   const files = [
     'packages/ipc/src/channels.ts',
     'packages/ipc/src/contracts.ts',
@@ -31,18 +32,20 @@ test('IPC 门接受单一窄桥合同，并拒绝合同或 renderer 接线缺失
       join(root, 'src/main/producers.ts'),
       names.map((name) => `IpcChannel.${name}`).join('\n')
     )
-    process.env.ARCH_GUARD_ROOT = root
-    const { checkIpcStrongBindings } =
-      await import('../../../../packages/arch-guard-velaros/src/project/architectureIpcChecks.mjs')
-    const check = () => {
-      const messages = []
-      checkIpcStrongBindings(
-        { sourceFiles: [] },
-        { section: () => ({ add: (message) => messages.push(message) }) }
-      )
-      return messages
+    const plugin = velaros()
+    const check = async () => {
+      const result = await runArchGuard({
+        config: { rootDir: root, plugins: [plugin], checks: [] },
+        filter: { only: ['velaros/ipc-strong-bindings'] },
+        reporters: [],
+        ignoreBaseline: true,
+        logLevel: 'error',
+        fix: false,
+      })
+      assert.deepEqual(result.aggregate.executionErrors, [])
+      return result.aggregate.allViolations.map(({ message }) => message)
     }
-    assert.deepEqual(check(), [], '直接消费窄桥不依赖 toolkit 实例或重复映射')
+    assert.deepEqual(await check(), [], '直接消费窄桥不依赖 toolkit 实例或重复映射')
 
     const contractFile = join(root, 'packages/ipc/src/rendererIpcContract.ts')
     const contract = await readFile(contractFile, 'utf8')
@@ -50,7 +53,10 @@ test('IPC 门接受单一窄桥合同，并拒绝合同或 renderer 接线缺失
       contractFile,
       contract.replace('export interface RendererIpcBridge', 'interface MissingBridge')
     )
-    assert.match(check().join('\n'), /canonical RendererIpcApi and payload-only RendererIpcBridge/u)
+    assert.match(
+      (await check()).join('\n'),
+      /canonical RendererIpcApi and payload-only RendererIpcBridge/u
+    )
     await writeFile(contractFile, contract)
 
     const rendererFile = join(root, 'src/renderer/src/ipc.ts')
@@ -60,12 +66,10 @@ test('IPC 门接受单一窄桥合同，并拒绝合同或 renderer 接线缺失
       renderer.replace('window.electron.ipcRenderer.on(', 'otherBridge.on(')
     )
     assert.match(
-      check().join('\n'),
+      (await check()).join('\n'),
       /bind RendererIpcApi directly to the shared narrow preload bridge/u
     )
   } finally {
-    if (previous === undefined) delete process.env.ARCH_GUARD_ROOT
-    else process.env.ARCH_GUARD_ROOT = previous
     await rm(root, { force: true, recursive: true })
   }
 })

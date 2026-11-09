@@ -5,7 +5,7 @@ import { relative } from 'node:path'
 import ts from 'typescript'
 
 import { isInsideDirectory, normalizePathSeparators } from './architectureFileUtils.mjs'
-import { RENDERER_ALIAS_DIR, ROOT_DIR } from './architecturePaths.mjs'
+import { createArchitecturePaths } from './architecturePaths.mjs'
 
 const LARGE_CONTEXT_MEMBER_LIMIT = 12
 const LARGE_PROVIDER_OBJECT_LIMIT = 15
@@ -275,8 +275,8 @@ function hasMixedStateAndActions(names) {
   return actionCount > 0 && actionCount < names.length
 }
 
-function isObjectAssemblyExcludedFile(file) {
-  const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
+function isObjectAssemblyExcludedFile(file, paths) {
+  const relativeFile = normalizePathSeparators(relative(paths.ROOT_DIR, file))
   return OBJECT_ASSEMBLY_EXCLUDED_FILE_PATTERNS.some((pattern) => pattern.test(relativeFile))
 }
 
@@ -492,8 +492,8 @@ function isZodObjectShape(node, factories) {
   )
 }
 
-function checkLargeTypedObjectAssembly(file, source, section) {
-  if (isObjectAssemblyExcludedFile(file)) return
+function checkLargeTypedObjectAssembly(file, source, section, paths) {
+  if (isObjectAssemblyExcludedFile(file, paths)) return
 
   const sourceFile = ts.createSourceFile(
     file,
@@ -573,14 +573,17 @@ function checkLargeConsumerDestructuring(file, source, section) {
 }
 
 function checkRendererObjectAssembly(context, report) {
+  const paths = createArchitecturePaths(context.rootDir)
   const section = report.section('Renderer object assembly')
   const typedObjectSection = report.section('Typed object assembly')
   const sourceFiles = context.allTypeScriptFiles
-  const rendererFiles = sourceFiles.filter((file) => isInsideDirectory(file, RENDERER_ALIAS_DIR))
+  const rendererFiles = sourceFiles.filter((file) =>
+    isInsideDirectory(file, paths.RENDERER_ALIAS_DIR)
+  )
 
   for (const file of sourceFiles) {
     const source = readFileSync(file, 'utf-8')
-    checkLargeTypedObjectAssembly(file, source, typedObjectSection)
+    checkLargeTypedObjectAssembly(file, source, typedObjectSection, paths)
   }
 
   for (const file of rendererFiles) {

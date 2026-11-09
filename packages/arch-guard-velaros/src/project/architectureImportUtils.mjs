@@ -4,9 +4,9 @@ import { dirname, resolve } from 'node:path'
 import { resolveSourceAlias } from './architectureAliases.mjs'
 import { stripCodeComments } from './architectureFileUtils.mjs'
 
-function resolveImport(fromFile, specifier) {
+function resolveImport(fromFile, specifier, aliases) {
   if (specifier.startsWith('.')) return resolve(dirname(fromFile), specifier)
-  return resolveSourceAlias(specifier)
+  return resolveSourceAlias(aliases, specifier)
 }
 
 function extractImports(source) {

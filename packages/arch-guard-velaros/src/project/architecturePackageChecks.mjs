@@ -5,7 +5,7 @@ import { basename, dirname, relative, resolve } from 'node:path'
 // policies.ts 编译到 dist/policies.js，与 dist/project/ 下的检查同级发布；Bun 直接跑源码时解析到 .ts。
 import { VelarosForbiddenImports, VelarosPackageReadmeRequiredSections } from '../policies.js'
 
-import { isAppSourceAliasImport } from './architectureAliases.mjs'
+import { isAppSourceAliasImport, readProjectSourceAliases } from './architectureAliases.mjs'
 import {
   collectFilesIfExists,
   isInsideDirectory,
@@ -13,14 +13,7 @@ import {
   stripCodeComments,
 } from './architectureFileUtils.mjs'
 import { extractImports } from './architectureImportUtils.mjs'
-import {
-  ELECTRON_VITE_CONFIG_FILE,
-  MAIN_SOURCE_DIR,
-  PACKAGE_JSON_PATH,
-  PACKAGES_DIR,
-  ROOT_DIR,
-  SOURCE_EXTENSIONS,
-} from './architecturePaths.mjs'
+import { createArchitecturePaths } from './architecturePaths.mjs'
 
 // 已按职责并入当前 Platform 包或删除的旧能力包；Desktop 直接链接当前 Platform，不再单独安装。
 const RETIRED_PLATFORM_PACKAGES = [
@@ -137,8 +130,8 @@ function packageManifestSupportsSpecifier(packageManifest, specifier) {
 }
 
 /** 包源码不得借用 Desktop 应用源码的别名（@/、@main/、@shared/）。 */
-function isForbiddenPackageImport(specifier) {
-  return isAppSourceAliasImport(specifier)
+function isForbiddenPackageImport(specifier, paths, aliases) {
+  return isAppSourceAliasImport(paths.ROOT_DIR, aliases, specifier)
 }
 
 function packageBuildCleansDist(buildScript) {
@@ -153,32 +146,34 @@ function findPackageNameForPath(filePath, packageRoots) {
     ?.packageName
 }
 
-function collectPackageJsonFiles() {
-  if (!existsSync(PACKAGES_DIR)) return []
+function collectPackageJsonFiles(paths) {
+  if (!existsSync(paths.PACKAGES_DIR)) return []
 
-  return readdirSync(PACKAGES_DIR)
-    .map((entry) => resolve(PACKAGES_DIR, entry, 'package.json'))
+  return readdirSync(paths.PACKAGES_DIR)
+    .map((entry) => resolve(paths.PACKAGES_DIR, entry, 'package.json'))
     .filter((filePath) => existsSync(filePath))
 }
 
-function collectPackageSourceFiles() {
-  if (!existsSync(PACKAGES_DIR)) return []
+function collectPackageSourceFiles(paths) {
+  if (!existsSync(paths.PACKAGES_DIR)) return []
 
-  return readdirSync(PACKAGES_DIR).flatMap((entry) =>
-    collectFilesIfExists(resolve(PACKAGES_DIR, entry, 'src'), SOURCE_EXTENSIONS)
+  return readdirSync(paths.PACKAGES_DIR).flatMap((entry) =>
+    collectFilesIfExists(resolve(paths.PACKAGES_DIR, entry, 'src'), paths.SOURCE_EXTENSIONS)
   )
 }
 
-function checkProductionSourceMapPolicy(report) {
+function checkProductionSourceMapPolicy(report, paths) {
   const buildSection = report.section('Build configuration')
-  const relativeConfigPath = normalizePathSeparators(relative(ROOT_DIR, ELECTRON_VITE_CONFIG_FILE))
+  const relativeConfigPath = normalizePathSeparators(
+    relative(paths.ROOT_DIR, paths.ELECTRON_VITE_CONFIG_FILE)
+  )
 
-  if (!existsSync(ELECTRON_VITE_CONFIG_FILE)) {
+  if (!existsSync(paths.ELECTRON_VITE_CONFIG_FILE)) {
     buildSection.add(`${relativeConfigPath}: Electron Vite config must exist.`)
     return
   }
 
-  const configSource = stripCodeComments(readFileSync(ELECTRON_VITE_CONFIG_FILE, 'utf-8'))
+  const configSource = stripCodeComments(readFileSync(paths.ELECTRON_VITE_CONFIG_FILE, 'utf-8'))
 
   const enableSourceMapsMatch = configSource.match(/^\s*const\s+enableSourceMaps\s*=\s*(.+)$/m)
   if (!enableSourceMapsMatch || !enableSourceMapsMatch[1].includes("mode !== 'production'")) {
@@ -198,13 +193,13 @@ function checkProductionSourceMapPolicy(report) {
   }
 }
 
-function readPackageManifests(report) {
+function readPackageManifests(report, paths) {
   const manifestSection = report.section('Package manifests')
   const packageManifestEntries = []
   const packageManifestsByName = new Map()
   const packageDeclaredInternalDependenciesByName = new Map()
 
-  for (const packageJsonFile of collectPackageJsonFiles()) {
+  for (const packageJsonFile of collectPackageJsonFiles(paths)) {
     try {
       const packageManifest = JSON.parse(readFileSync(packageJsonFile, 'utf-8'))
       const packageDirectory = dirname(packageJsonFile)
@@ -213,7 +208,7 @@ function readPackageManifests(report) {
 
       if (!packageName) {
         manifestSection.add(
-          `${normalizePathSeparators(relative(ROOT_DIR, packageJsonFile))}: package.json must declare a package name.`
+          `${normalizePathSeparators(relative(paths.ROOT_DIR, packageJsonFile))}: package.json must declare a package name.`
         )
         continue
       }
@@ -239,7 +234,7 @@ function readPackageManifests(report) {
       )
     } catch (error) {
       manifestSection.add(
-        `${normalizePathSeparators(relative(ROOT_DIR, packageJsonFile))}: unable to parse package manifest: ${
+        `${normalizePathSeparators(relative(paths.ROOT_DIR, packageJsonFile))}: unable to parse package manifest: ${
           error instanceof Error ? error.message : String(error)
         }`
       )
@@ -253,12 +248,14 @@ function readPackageManifests(report) {
   }
 }
 
-function checkPackageManifestShape(packageContext, report) {
+function checkPackageManifestShape(packageContext, report, paths) {
   const manifestSection = report.section('Package manifests')
 
   for (const packageEntry of packageContext.packageManifestEntries) {
     const { directory, packageJsonFile, packageManifest, packageName } = packageEntry
-    const relativePackageJsonFile = normalizePathSeparators(relative(ROOT_DIR, packageJsonFile))
+    const relativePackageJsonFile = normalizePathSeparators(
+      relative(paths.ROOT_DIR, packageJsonFile)
+    )
     const readmeFile = resolve(directory, 'README.md')
     const publicImports = collectPublicImportsFromPackageManifest(packageManifest)
 
@@ -362,11 +359,13 @@ function checkPackageManifestShape(packageContext, report) {
   }
 }
 
-function checkPackageBuildAndDependencyDeclarations(packageContext, report) {
+function checkPackageBuildAndDependencyDeclarations(packageContext, report, paths) {
   const manifestSection = report.section('Package manifests')
 
   for (const { packageJsonFile, packageManifest } of packageContext.packageManifestEntries) {
-    const relativePackageJsonFile = normalizePathSeparators(relative(ROOT_DIR, packageJsonFile))
+    const relativePackageJsonFile = normalizePathSeparators(
+      relative(paths.ROOT_DIR, packageJsonFile)
+    )
     const publishesDist =
       Array.isArray(packageManifest.files) && packageManifest.files.includes('dist')
     const buildScript = packageManifest.scripts?.build ?? ''
@@ -389,11 +388,11 @@ function checkPackageBuildAndDependencyDeclarations(packageContext, report) {
   }
 }
 
-function checkMainPackageImports(packageContext, report) {
+function checkMainPackageImports(packageContext, report, paths) {
   const mainSection = report.section('Main process package imports')
 
-  for (const file of collectFilesIfExists(MAIN_SOURCE_DIR, SOURCE_EXTENSIONS)) {
-    const relativeMainFile = normalizePathSeparators(relative(ROOT_DIR, file))
+  for (const file of collectFilesIfExists(paths.MAIN_SOURCE_DIR, paths.SOURCE_EXTENSIONS)) {
+    const relativeMainFile = normalizePathSeparators(relative(paths.ROOT_DIR, file))
     const source = readFileSync(file, 'utf-8')
 
     for (const specifier of extractImports(source)) {
@@ -417,7 +416,7 @@ function checkMainPackageImports(packageContext, report) {
   }
 }
 
-function checkPackageSourceImports(packageContext, report) {
+function checkPackageSourceImports(packageContext, report, paths, aliases) {
   const sourceSection = report.section('Package source imports')
   const packageSourceRoots = packageContext.packageManifestEntries
     .map((packageEntry) => ({
@@ -426,7 +425,7 @@ function checkPackageSourceImports(packageContext, report) {
     }))
     .filter((packageRoot) => existsSync(packageRoot.directory))
 
-  for (const file of collectPackageSourceFiles()) {
+  for (const file of collectPackageSourceFiles(paths)) {
     const source = readFileSync(file, 'utf-8')
     const sourcePackageName = findPackageNameForPath(file, packageSourceRoots)
 
@@ -462,7 +461,7 @@ function checkPackageSourceImports(packageContext, report) {
         }
       }
 
-      if (isForbiddenPackageImport(specifier)) {
+      if (isForbiddenPackageImport(specifier, paths, aliases)) {
         sourceSection.add(
           `${file} -> ${specifier}: publishable packages must not depend on Desktop renderer or shared aliases.`
         )
@@ -477,9 +476,9 @@ function checkPackageSourceImports(packageContext, report) {
   }
 }
 
-function checkRootDependencyPolicy(report) {
+function checkRootDependencyPolicy(report, paths) {
   const dependencySection = report.section('Root dependency policy')
-  const packageJson = JSON.parse(readFileSync(PACKAGE_JSON_PATH, 'utf-8'))
+  const packageJson = JSON.parse(readFileSync(paths.PACKAGE_JSON_PATH, 'utf-8'))
   const packageDependencyBuckets = [
     packageJson.dependencies ?? {},
     packageJson.devDependencies ?? {},
@@ -509,15 +508,17 @@ function checkRootDependencyPolicy(report) {
   }
 }
 
-function checkPackageBoundaries(_context, report) {
-  const packageContext = readPackageManifests(report)
+function checkPackageBoundaries(context, report) {
+  const paths = createArchitecturePaths(context.rootDir)
+  const aliases = readProjectSourceAliases(context)
+  const packageContext = readPackageManifests(report, paths)
 
-  checkProductionSourceMapPolicy(report)
-  checkPackageManifestShape(packageContext, report)
-  checkPackageBuildAndDependencyDeclarations(packageContext, report)
-  checkMainPackageImports(packageContext, report)
-  checkPackageSourceImports(packageContext, report)
-  checkRootDependencyPolicy(report)
+  checkProductionSourceMapPolicy(report, paths)
+  checkPackageManifestShape(packageContext, report, paths)
+  checkPackageBuildAndDependencyDeclarations(packageContext, report, paths)
+  checkMainPackageImports(packageContext, report, paths)
+  checkPackageSourceImports(packageContext, report, paths, aliases)
+  checkRootDependencyPolicy(report, paths)
 }
 
 export { checkPackageBoundaries }
