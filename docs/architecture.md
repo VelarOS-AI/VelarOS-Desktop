@@ -24,7 +24,7 @@ Platform 与 UI 的依赖身份由 `resources/runtime-snapshot.json` 固定。Pl
 ## 主线：一次发送
 
 1. **渲染层组请求**：输入区提交后，`useChatExecutionSendMessage` 组装 `ChatSendRequest`，显式携带当前工作会话的 `personId`、本次用户消息与附件、资源空间、模型选择、推理力度和执行模式，经 `Chat_Send` 发给主进程。更早的对话保留在各自 Platform 会话中；请求不携带聊天手动选择的 Feature。
-2. **主进程受理**：`ChatIpc` → `ChatService.handleSend` → `ConversationRuntime.resolve(sessionId).submit(...)`，核验账号租约、Person 归属和会话绑定后，解析模型与资源配置。
+2. **主进程受理**：`ChatIpc` → `ChatService.handleSend` → `ConversationRuntime.resolve(sessionId).submit(...)`，核验 VelarOS Cloud 账号租约、Person 归属和会话绑定后，解析模型与资源配置。
 3. **打开 Platform 会话**：`WorkspaceSession` 显式装配 Person 配置、Feature 引用、记忆适配器及实际可用的领域端口，再用 `createRuntime` 打开会话。真实 Node 执行环境由 `createNodeExecutionEnvironment` 与 `ShellHostRegistry` 提供，主会话和默认子任务共用本次授权与取消边界。每次宿主能力调用仍经过 Kernel；原生工具模型的上下文维护采用授权材料协议，不为其创建执行进程。
 4. **事件回流**：Platform 的运行事件投影成产品消息和状态，`ChatStreamBridge` 先写流恢复日志，再经 `Chat_StreamEvent` 推给窗口；Hook 事件由 `withHookStreamEvents` 记录。Node 输出、退出状态与真实执行回执随运行记录保存。
 

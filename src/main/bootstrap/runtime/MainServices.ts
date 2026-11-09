@@ -50,7 +50,7 @@ export class MainServices implements ApplicationServices {
         () => this.services.hookBridge.reset(),
         () => this.services.hookTaskDelivery.interrupt(),
         () => this.services.velarHookGuideRelay.clear(),
-        // 账号退出只回收 Cloud/Hook 入口；本地聊天、工具与用户 API Key 继续可用。
+        // 账号退出后，人员与执行入口由账号租约拒绝；此处回收 Hook、检视与命令行资源。
         () => this.services.runtimeInspection.interrupt(),
         () => this.services.cliService.interrupt(),
       ],

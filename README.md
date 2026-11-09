@@ -7,6 +7,7 @@ Desktop 负责界面、会话与本地存储、账号和模型配置；Agent 执
 ## 使用与边界
 
 - 官方安装包见 [VelarOS Releases](https://github.com/VelarOS-AI/VelarOS-Releases/releases)。当前发布目标为 Windows x64、macOS Apple Silicon 和 Linux x64。
+- People 的人员管理与工作会话执行需要登录 VelarOS Cloud 账户；配置自有模型凭据不替代产品账号准入。
 - 支持模型供应商配置、项目文件与 Git 状态、人员长期记忆、浏览器和 Feature 能力。记忆设置显式选择本地无向量库或 Mem0 Cloud，故障时跳过，不自动切换或混用。模型与第三方服务可能产生供应商费用。
 - 源码不包含 VelarOS Cloud 服务端、官方发布凭据或模型 API Key。官方账号、更新和插件服务具有各自的服务端配置，源码构建不代表可离线使用全部功能。
 - Agent 的 Node 程序及其子进程使用本机权限。运行不可信任务、Skill 或项目之前，请确认工作目录与授权范围；开发验证使用独立数据目录。
