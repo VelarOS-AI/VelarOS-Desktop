@@ -7,6 +7,7 @@ import { basename, dirname, extname, join, relative, resolve, sep } from 'node:p
 import { fileURLToPath } from 'node:url'
 
 import { resolveGeneratedPath } from '../generatedPaths.mjs'
+import { canonicalJson } from './canonicalJson.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const DEFAULT_INSTALLERS_DIRECTORY = resolveGeneratedPath(
@@ -1185,21 +1186,6 @@ async function publishCompletionManifest({ result, client }) {
   return uploaded
 }
 
-function canonicalize(value) {
-  if (Array.isArray(value)) return value.map(canonicalize)
-  if (!value || typeof value !== 'object') return value
-  return Object.fromEntries(
-    Object.keys(value)
-      .filter((key) => value[key] !== undefined)
-      .sort()
-      .map((key) => [key, canonicalize(value[key])])
-  )
-}
-
-function canonicalJson(value) {
-  return JSON.stringify(canonicalize(value))
-}
-
 function parseCatalogSigningConfig({ privateKeyBase64 = '', keyId = '' } = {}) {
   const normalizedKey = privateKeyBase64.replace(/\s+/gu, '')
   const normalizedKeyId = keyId.trim()
@@ -1514,7 +1500,6 @@ export {
   buildCloudImportCatalog,
   buildSoftwarePlan,
   buildStagedOnlyPlan,
-  canonicalJson,
   GitHubReleaseClient,
   hydratePlanFromStagedPlatforms,
   hydratePlanFromAvailableStagedPlatforms,

@@ -6,12 +6,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, test } from 'node:test'
 
+import { canonicalJson } from '../../../scripts/publishing/canonicalJson.mjs'
 import {
   applyAttestations,
   buildCloudImportCatalog,
   buildSoftwarePlan,
   buildStagedOnlyPlan,
-  canonicalJson,
   GitHubReleaseClient,
   hydratePlanFromAvailableStagedPlatforms,
   hydratePlanFromStagedPlatforms,

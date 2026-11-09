@@ -5,20 +5,11 @@ import { readFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { canonicalJson } from './canonicalJson.mjs'
+
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const API_VERSION = '2022-11-28'
 const NATIVE_SOFTWARE_PLATFORMS = ['darwin-arm64', 'win32-x64', 'linux-x64']
-
-function canonicalize(value) {
-  if (Array.isArray(value)) return value.map(canonicalize)
-  if (!value || typeof value !== 'object') return value
-  return Object.fromEntries(
-    Object.keys(value)
-      .filter((key) => value[key] !== undefined)
-      .sort()
-      .map((key) => [key, canonicalize(value[key])])
-  )
-}
 
 function parseCatalogVerificationConfig({
   privateKeyBase64 = process.env.VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY ?? '',
@@ -216,7 +207,6 @@ class GitHubReleaseProbe {
     ) {
       throw new Error(`${tag} completion receipt 或 catalog 结构无效`)
     }
-    const completionArtifacts = completion.artifacts.map((artifact) => canonicalize(artifact))
     const catalogArtifacts = catalog.artifacts.map(
       ({
         assetId: _assetId,
@@ -225,9 +215,9 @@ class GitHubReleaseProbe {
         sourceCommit: _source,
         softwareProduct: _product,
         ...artifact
-      }) => canonicalize(artifact)
+      }) => artifact
     )
-    if (JSON.stringify(completionArtifacts) !== JSON.stringify(catalogArtifacts)) {
+    if (canonicalJson(completion.artifacts) !== canonicalJson(catalogArtifacts)) {
       throw new Error(`${tag} completion receipt 与 signed catalog 不一致`)
     }
 
@@ -247,7 +237,7 @@ class GitHubReleaseProbe {
       !publicKey ||
       !verify(
         null,
-        Buffer.from(JSON.stringify(canonicalize(payload))),
+        Buffer.from(canonicalJson(payload)),
         publicKey,
         Buffer.from(attestation.signature, 'base64url')
       )
