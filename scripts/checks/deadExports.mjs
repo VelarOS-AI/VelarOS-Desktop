@@ -21,6 +21,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { extname, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import ts from 'typescript'
+
 const SCRIPT_DIR = resolve(fileURLToPath(import.meta.url), '..')
 const ROOT_DIR = resolve(SCRIPT_DIR, '../..')
 
@@ -83,152 +85,129 @@ function listRepositoryFiles(extensions, prefixes = ['']) {
     .filter((path) => existsSync(path))
 }
 
-const DeclarationExportPatterns = [
-  /^export\s+(?:declare\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)/gmu,
-  /^export\s+(?:declare\s+)?(?:abstract\s+)?class\s+([A-Za-z_$][\w$]*)/gmu,
-  /^export\s+(?:declare\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)/gmu,
-  /^export\s+(?:declare\s+)?(?:type|interface)\s+([A-Za-z_$][\w$]*)/gmu,
-  /^export\s+(?:declare\s+)?(?:const\s+)?enum\s+([A-Za-z_$][\w$]*)/gmu,
-]
-// `export { a, b as c }`（不带 from：带 from 的再导出说明有下游门面在消费，不算本文件私有）
-const BracedExportPattern = /^export\s+(?:type\s+)?\{([^}]*)\}(?!\s*from)/gmu
 const IdentifierPattern = /[A-Za-z_$][\w$]*/gu
 
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
-}
-
-/**
- * 机械修复当前探针已经证明只在本文件出现的命名导出。
- *
- * 默认导出刻意不进入检测与修复：调用方可以用任意本地名字导入，标识符全文索引无法证明它未被
- * 使用。命名导出则不同，即便调用方 `import { Foo as Bar }`，源文本仍会出现公开名 Foo。
- */
+/** 仅修改真实顶层命名导出；同一变量声明中有现役导出时交由作者拆分。 */
 function fixDeadExports(entries, scopePrefix) {
   let fixedNames = 0
   let fixedFiles = 0
   const unresolved = []
-
   for (const [file, names] of Object.entries(entries)) {
     if (scopePrefix && !file.startsWith(scopePrefix)) continue
-
     const absolutePath = resolve(ROOT_DIR, file)
-    let source = readFileSync(absolutePath, 'utf8')
+    const source = readFileSync(absolutePath, 'utf8')
+    const { sourceFile, declarations } = collectExportedNames(source, absolutePath)
+    const targets = new Set(names)
     const pending = new Set(names)
-
-    for (const name of names) {
-      const escapedName = escapeRegExp(name)
-      const declarationPattern = new RegExp(
-        `^(?<indent>[\\t ]*)export\\s+(?<declaration>` +
-          `(?:declare\\s+)?(?:` +
-          `(?:async\\s+)?function\\s*\\*?\\s*${escapedName}\\b|` +
-          `(?:abstract\\s+)?class\\s+${escapedName}\\b|` +
-          `(?:const|let|var)\\s+${escapedName}\\b|` +
-          `(?:type|interface)\\s+${escapedName}\\b|` +
-          `(?:const\\s+)?enum\\s+${escapedName}\\b` +
-          `))`,
-        'mu'
-      )
-      if (!declarationPattern.test(source)) continue
-      source = source.replace(declarationPattern, '$<indent>$<declaration>')
-      pending.delete(name)
-      fixedNames += 1
-    }
-
-    source = source.replace(
-      /^export\s+(?<typeKeyword>type\s+)?\{(?<body>[^}]*)\}(?!\s*from)/gmu,
-      (statement, _typeKeyword, _body, _offset, _source, groups) => {
-        const isTypeOnly = !!groups?.typeKeyword
-        const exportEntries = String(groups?.body ?? '')
-          .split(',')
-          .map((entry) => entry.trim())
-          .filter(Boolean)
-        const kept = []
-        let removedAny = false
-
-        for (const entry of exportEntries) {
-          const publicName =
-            entry
-              .split(/\s+as\s+/u)
-              .at(-1)
-              ?.trim() ?? ''
-          if (pending.has(publicName)) {
-            pending.delete(publicName)
-            fixedNames += 1
-            removedAny = true
-          } else {
-            kept.push(entry)
-          }
-        }
-
-        if (!removedAny) return statement
-        if (kept.length === 0) return ''
-        return `export ${isTypeOnly ? 'type ' : ''}{ ${kept.join(', ')} }`
+    const edits = []
+    for (const { statement, exportedNames } of declarations) {
+      if (!exportedNames.some((name) => targets.has(name))) continue
+      if (ts.isExportDeclaration(statement)) {
+        const kept = statement.exportClause.elements.filter(
+          (element) => !targets.has(element.name.text)
+        )
+        const replacement = kept.length
+          ? ts
+              .createPrinter()
+              .printNode(
+                ts.EmitHint.Unspecified,
+                ts.factory.updateNamedExports(statement.exportClause, kept),
+                sourceFile
+              )
+          : ''
+        edits.push(
+          kept.length
+            ? {
+                start: statement.exportClause.getStart(sourceFile),
+                end: statement.exportClause.end,
+                replacement,
+              }
+            : { start: statement.getStart(sourceFile), end: statement.end, replacement }
+        )
+      } else {
+        if (!exportedNames.every((name) => targets.has(name))) continue
+        const modifier = statement.modifiers.find(
+          (item) => item.kind === ts.SyntaxKind.ExportKeyword
+        )
+        edits.push({ start: modifier.getStart(sourceFile), end: modifier.end, replacement: '' })
       }
-    )
-
-    if (pending.size > 0) {
+      for (const name of exportedNames) pending.delete(name)
+    }
+    if (pending.size) {
       for (const name of pending) unresolved.push(`${file} :: ${name}`)
       continue
     }
-    writeFileSync(absolutePath, source, 'utf8')
+    let patched = source
+    for (const edit of edits.sort((left, right) => right.start - left.start)) {
+      patched = patched.slice(0, edit.start) + edit.replacement + patched.slice(edit.end)
+    }
+    writeFileSync(absolutePath, patched, 'utf8')
+    fixedNames += names.length
     fixedFiles += 1
   }
-
-  if (unresolved.length > 0) {
-    throw new Error(`deadExports --fix 无法安全定位以下命名导出：\n${unresolved.join('\n')}`)
+  if (unresolved.length) {
+    throw new Error(
+      `deadExports --fix 无法单独移除以下命名导出，请先拆分同一声明：\n${unresolved.join('\n')}`
+    )
   }
   return { fixedFiles, fixedNames }
 }
 
-/** 采集导出名 → 声明所在行号（用于就近豁免注释）。 */
-function collectExportedNames(source) {
-  const normalizedSource = source.replace(/\r\n?/gu, '\n')
-  const lines = normalizedSource.split('\n')
-  const lineStarts = []
-  let offset = 0
-  for (const line of lines) {
-    lineStarts.push(offset)
-    offset += line.length + 1
+function collectBindingNames(binding, names) {
+  if (ts.isIdentifier(binding)) {
+    names.push(binding.text)
+    return
   }
-  const lineOf = (index) => {
-    let low = 0
-    let high = lineStarts.length - 1
-    while (low < high) {
-      const mid = Math.ceil((low + high) / 2)
-      if (lineStarts[mid] <= index) low = mid
-      else high = mid - 1
-    }
-    return low
+  for (const element of binding.elements) {
+    if (ts.isBindingElement(element)) collectBindingNames(element.name, names)
   }
+}
 
+/** AST 只采集本模块实际导出，使用面仍保留原来的保守标识符索引。 */
+function collectExportedNames(source, filePath) {
+  const sourceFile = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true)
   const names = new Map()
-  const remember = (name, index) => {
-    if (!names.has(name)) names.set(name, lineOf(index))
-  }
-
-  for (const pattern of DeclarationExportPatterns) {
-    pattern.lastIndex = 0
-    let match
-    while ((match = pattern.exec(normalizedSource))) remember(match[1], match.index)
-  }
-
-  BracedExportPattern.lastIndex = 0
-  let bracedMatch
-  while ((bracedMatch = BracedExportPattern.exec(normalizedSource))) {
-    for (const entry of bracedMatch[1].split(',')) {
-      const alias =
-        entry
-          .trim()
-          .split(/\s+as\s+/u)
-          .at(-1)
-          ?.trim() ?? ''
-      if (alias === 'default' || !/^[A-Za-z_$][\w$]*$/u.test(alias)) continue
-      remember(alias, bracedMatch.index)
+  const declarations = []
+  for (const statement of sourceFile.statements) {
+    const exportedNames = []
+    if (ts.isExportDeclaration(statement)) {
+      if (
+        statement.moduleSpecifier ||
+        !statement.exportClause ||
+        !ts.isNamedExports(statement.exportClause)
+      )
+        continue
+      for (const element of statement.exportClause.elements) {
+        if (ts.isIdentifier(element.name) && element.name.text !== 'default')
+          exportedNames.push(element.name.text)
+      }
+    } else {
+      const modifiers = statement.modifiers ?? []
+      if (
+        !modifiers.some((item) => item.kind === ts.SyntaxKind.ExportKeyword) ||
+        modifiers.some((item) => item.kind === ts.SyntaxKind.DefaultKeyword)
+      )
+        continue
+      if (ts.isVariableStatement(statement)) {
+        for (const declaration of statement.declarationList.declarations)
+          collectBindingNames(declaration.name, exportedNames)
+      } else if (
+        (ts.isFunctionDeclaration(statement) ||
+          ts.isClassDeclaration(statement) ||
+          ts.isTypeAliasDeclaration(statement) ||
+          ts.isInterfaceDeclaration(statement) ||
+          ts.isEnumDeclaration(statement)) &&
+        statement.name
+      ) {
+        exportedNames.push(statement.name.text)
+      }
     }
+    if (!exportedNames.length) continue
+    const line = sourceFile.getLineAndCharacterOfPosition(statement.getStart(sourceFile)).line
+    for (const name of exportedNames) names.set(name, line)
+    declarations.push({ statement, exportedNames })
   }
-
-  return { names, lines }
+  return { sourceFile, declarations, names, lines: source.split(/\r?\n/u) }
 }
 
 function isExempt(lines, lineIndex) {
@@ -268,7 +247,7 @@ for (const scanRoot of ScanRoots) {
   for (const file of listRepositoryFiles(ScanExtensions, [`${scanRoot}/`])) {
     if (file.endsWith('.d.ts')) continue
     const source = sourceByFile.get(file) ?? readFileSync(file, 'utf8')
-    const { names, lines } = collectExportedNames(source)
+    const { names, lines } = collectExportedNames(source, file)
     const dead = []
 
     for (const [name, lineIndex] of names) {
