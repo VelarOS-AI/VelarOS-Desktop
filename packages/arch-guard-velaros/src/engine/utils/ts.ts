@@ -65,6 +65,23 @@ function forEachComment(
   source: string,
   visitor: (commentText: string, tokenPos: number, rawText: string) => void
 ): void {
+  // 裸 scanner 无法独立区分正则与除法，也不会恢复模板插值后的文本模式。
+  // 只跳过 AST 已确认的字面量 token，保留插值表达式里的真实注释。
+  const literalEnds = new Map<number, number>()
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isStringLiteralLike(node) ||
+      ts.isTemplateLiteralToken(node) ||
+      ts.isRegularExpressionLiteral(node) ||
+      ts.isJsxText(node)
+    ) {
+      // JSX 空白文本的 getStart() 会落在 end；保留原始起点，排除缺失的零宽 token。
+      const start = ts.isJsxText(node) ? node.pos : node.getStart(sourceFile)
+      if (node.end > start) literalEnds.set(start, node.end)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sourceFile)
   const scanner = ts.createScanner(
     ts.ScriptTarget.Latest,
     false,
@@ -72,6 +89,11 @@ function forEachComment(
     source
   )
   while (scanner.scan() !== ts.SyntaxKind.EndOfFileToken) {
+    const literalEnd = literalEnds.get(scanner.getTokenPos())
+    if (literalEnd !== undefined) {
+      scanner.setTextPos(literalEnd)
+      continue
+    }
     const token = scanner.getToken()
     if (
       token !== ts.SyntaxKind.SingleLineCommentTrivia &&

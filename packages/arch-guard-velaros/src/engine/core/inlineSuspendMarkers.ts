@@ -5,6 +5,8 @@
  */
 import { resolve } from 'node:path'
 
+import { forEachComment, parseSourceFile } from '../utils/ts'
+
 import type { SharedCache } from './context'
 import type { CheckReport } from './report'
 import type { Violation } from './violation'
@@ -88,28 +90,24 @@ function tryParseSuspendFromCommentSlice(
   return parseSuspendBody(after, fileScope)
 }
 
-/** 从一物理行中提取双斜杠注释与单行块注释中的暂缓声明。 */
-function collectSuspendsFromSourceLine(rawLine: string): ParsedSuspend[] {
-  const results: ParsedSuspend[] = []
-
-  const slashSlash = rawLine.indexOf('//')
-  if (slashSlash >= 0) {
-    const commentText = rawLine.slice(slashSlash + 2)
-    const fileSus = tryParseSuspendFromCommentSlice(commentText, true)
-    if (fileSus) results.push(fileSus)
-    const lineSus = tryParseSuspendFromCommentSlice(commentText, false)
-    if (lineSus) results.push(lineSus)
-  }
-
-  const blockSingle = rawLine.match(/\/\*\s*([\s\S]*?)\*\//)
-  if (blockSingle?.[1]) {
-    const inner = blockSingle[1].trim()
-    const fileSus = tryParseSuspendFromCommentSlice(inner, true)
-    if (fileSus) results.push(fileSus)
-    const lineSus = tryParseSuspendFromCommentSlice(inner, false)
-    if (lineSus) results.push(lineSus)
-  }
-
+/** 只记录真实单行注释中的声明，行号沿用源码的物理坐标。 */
+function collectCommentSuspends(filePath: string, text: string): Map<number, ParsedSuspend[]> {
+  const sourceFile = parseSourceFile(filePath, text)
+  const results = new Map<number, ParsedSuspend[]>()
+  forEachComment(sourceFile, text, (_comment, position, rawText) => {
+    if (/[\r\n\u2028\u2029]/u.test(rawText)) return
+    if (rawText.startsWith('/*') && !rawText.endsWith('*/')) return
+    const commentText = rawText.startsWith('//') ? rawText.slice(2) : rawText.slice(2, -2)
+    const parsed = [
+      tryParseSuspendFromCommentSlice(commentText, true),
+      tryParseSuspendFromCommentSlice(commentText, false),
+    ].filter((entry): entry is ParsedSuspend => entry !== null)
+    if (parsed.length === 0) return
+    const line = sourceFile.getLineAndCharacterOfPosition(position).line + 1
+    const existing = results.get(line) ?? []
+    existing.push(...parsed)
+    results.set(line, existing)
+  })
   return results
 }
 
@@ -130,37 +128,6 @@ function suspendCoversViolation(parsed: ParsedSuspend, violation: Violation): bo
   return parsed.scopes.some((s) => scopeMatchesViolation(s, violation))
 }
 
-/** 行 L 为 1-based。 */
-function parseLineScopesSuspends(lines: readonly string[], lineOneBased: number): ParsedSuspend[] {
-  const out: ParsedSuspend[] = []
-  const start = Math.max(0, lineOneBased - LINE_MARKER_LOOKBACK)
-  const end = Math.min(lines.length - 1, lineOneBased - 1)
-
-  for (let i = start; i <= end; i += 1) {
-    const line = lines[i]
-    if (line === undefined) continue
-    for (const p of collectSuspendsFromSourceLine(line)) {
-      if (p.fileScope) continue
-      out.push(p)
-    }
-  }
-  return out
-}
-
-function parseFileHeadFileSuspends(lines: readonly string[]): ParsedSuspend[] {
-  const limit = Math.min(lines.length, FILE_HEAD_SCAN_LINES)
-  const head: ParsedSuspend[] = []
-  for (let i = 0; i < limit; i += 1) {
-    const line = lines[i]
-    if (line === undefined) continue
-    for (const p of collectSuspendsFromSourceLine(line)) {
-      if (!p.fileScope) continue
-      head.push(p)
-    }
-  }
-  return head
-}
-
 function violationHasInlineSuspend(
   violation: Violation,
   cache: SharedCache,
@@ -176,16 +143,16 @@ function violationHasInlineSuspend(
     return false
   }
 
-  const lines = text.split(/\r?\n/)
-
-  for (const p of parseFileHeadFileSuspends(lines)) {
-    if (suspendCoversViolation(p, violation)) return true
-  }
-
+  const comments = cache.memo(`inline-suspends:${absPath}`, () =>
+    collectCommentSuspends(absPath, text)
+  )
   const lineNum = violation.line
-  if (lineNum !== undefined && lineNum >= 1) {
-    for (const p of parseLineScopesSuspends(lines, lineNum)) {
-      if (suspendCoversViolation(p, violation)) return true
+  for (const [line, suspends] of comments) {
+    for (const parsed of suspends) {
+      const coversLocation = parsed.fileScope
+        ? line <= FILE_HEAD_SCAN_LINES
+        : lineNum !== undefined && line <= lineNum && line > lineNum - LINE_MARKER_LOOKBACK
+      if (coversLocation && suspendCoversViolation(parsed, violation)) return true
     }
   }
 
