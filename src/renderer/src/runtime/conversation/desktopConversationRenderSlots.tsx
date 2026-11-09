@@ -1,6 +1,10 @@
 import { lazy, type ReactElement, Suspense } from 'react'
 
-import type { ConversationCardContent, ConversationRenderSlots } from '@velaros-ai/ui/conversation'
+import {
+  type ConversationCardContent,
+  type ConversationRenderSlots,
+  extractMessageText,
+} from '@velaros-ai/ui/conversation'
 
 import { GoalDockCard } from '@/components/business/GoalDockCard'
 import { ChatRunningRuntimeMark } from '@/components/chat/conversation/ChatRunningRuntimeMark'
@@ -50,7 +54,7 @@ const renderConversationCardContent = (
  * 在 `I18nProvider` 处经 `ConversationRenderSlotsProvider` 注入，包内分发器（`MessageContentBlock` /
  * `AssistantMessageBubble` / `ChatConversationPane`）因此不再硬 import 这些宿主件。
  */
-const desktopConversationRenderSlotsImplementation: ConversationRenderSlots = {
+export const desktopConversationRenderSlots: ConversationRenderSlots = {
   workerThreadPanel: ({ threads, sessionId, variant, selectedThreadId, onOpenThread }) => (
     <Suspense fallback={null}>
       <LazyWorkerThreadPanel
@@ -70,7 +74,13 @@ const desktopConversationRenderSlotsImplementation: ConversationRenderSlots = {
       scope="chat-message"
       resetKeys={[message]}
       selfHeal={renderErrorSelfHealPort}
-      fallback={(error, reset) => <ChatMessageRenderFailureAlert error={error} onRetry={reset} />}
+      fallback={(error, reset) => (
+        <ChatMessageRenderFailureAlert
+          error={error}
+          onRetry={reset}
+          degradedText={extractMessageText(message)}
+        />
+      )}
     >
       {children}
     </RenderErrorBoundary>
@@ -82,6 +92,3 @@ const desktopConversationRenderSlotsImplementation: ConversationRenderSlots = {
   // 运行中那一行的执行体标记（替换槽）：画 Velar 帆标。
   runningRuntimeMark: () => <ChatRunningRuntimeMark />,
 }
-
-export const desktopConversationRenderSlots: ConversationRenderSlots =
-  desktopConversationRenderSlotsImplementation
