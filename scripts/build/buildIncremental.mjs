@@ -2,10 +2,11 @@
 // 用途：一键按依赖顺序构建已链接 Platform 与 Electron 应用；输入和产物均未变化时跳过。
 
 import { spawnSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import {
   closeSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   openSync,
   readFileSync,
@@ -13,8 +14,10 @@ import {
   readlinkSync,
   realpathSync,
   renameSync,
+  rmdirSync,
   rmSync,
   statSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { dirname, relative, resolve } from 'node:path'
@@ -29,6 +32,8 @@ const StateDirectory = resolveGeneratedPath(DesktopRoot, 'workspaceState')
 const CachePath = resolve(StateDirectory, 'desktop-build-cache-v1.json')
 const LockPath = resolve(StateDirectory, 'desktop-build-incremental.lock')
 const CacheSchemaVersion = 1
+const LockOwnerNamePattern =
+  /^([1-9]\d*)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.json$/u
 const IgnoredInputDirectoryNames = new Set([
   '.cache',
   '.turbo',
@@ -103,13 +108,26 @@ function outputFingerprint(label, paths) {
   })
 }
 
-function readCache() {
-  if (!existsSync(CachePath)) return { schemaVersion: CacheSchemaVersion, stages: {} }
+function isRecord(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+export function readBuildCache(cachePath = CachePath) {
   try {
-    const cache = readJson(CachePath)
-    if (cache.schemaVersion !== CacheSchemaVersion || typeof cache.stages !== 'object') {
+    const cache = readJson(cachePath)
+    const isValidStage = (stage) =>
+      isRecord(stage) &&
+      typeof stage.inputFingerprint === 'string' &&
+      stage.inputFingerprint.length > 0 &&
+      typeof stage.outputFingerprint === 'string' &&
+      stage.outputFingerprint.length > 0
+    if (
+      !isRecord(cache) ||
+      cache.schemaVersion !== CacheSchemaVersion ||
+      !isRecord(cache.stages) ||
+      !Object.values(cache.stages).every(isValidStage)
+    )
       return { schemaVersion: CacheSchemaVersion, stages: {} }
-    }
     return cache
   } catch {
     return { schemaVersion: CacheSchemaVersion, stages: {} }
@@ -124,35 +142,103 @@ function writeCache(cache) {
 }
 
 function isProcessAlive(pid) {
-  if (!Number.isInteger(pid) || pid <= 0) return false
   try {
     process.kill(pid, 0)
     return true
-  } catch {
-    return false
+  } catch (error) {
+    // 只有明确不存在才允许回收；权限不足或未知探测错误不能证明 owner 已退出。
+    return error.code !== 'ESRCH'
   }
 }
 
-function acquireLock() {
-  mkdirSync(StateDirectory, { recursive: true })
-  if (existsSync(LockPath)) {
-    const ownerPid = Number.parseInt(readFileSync(LockPath, 'utf8'), 10)
-    if (isProcessAlive(ownerPid)) {
-      throw new Error(`已有一键增量构建正在运行（pid ${ownerPid}）。`)
-    }
-    rmSync(LockPath, { force: true })
+function isSameLockDirectory(lockPath, identity) {
+  try {
+    const current = lstatSync(lockPath, { bigint: true })
+    return current.isDirectory() && current.dev === identity.dev && current.ino === identity.ino
+  } catch (error) {
+    if (error.code === 'ENOENT') return false
+    throw error
+  }
+}
+
+function removeEmptyLockDirectory(lockPath, identity) {
+  if (!isSameLockDirectory(lockPath, identity)) return false
+  try {
+    rmdirSync(lockPath)
+    return true
+  } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ENOTEMPTY' || error.code === 'EEXIST')
+      return false
+    throw error
+  }
+}
+
+function removeLockOwner(lockPath, ownerName, identity) {
+  if (!isSameLockDirectory(lockPath, identity)) return false
+  try {
+    unlinkSync(resolve(lockPath, ownerName))
+  } catch (error) {
+    if (error.code === 'ENOENT') return false
+    throw error
+  }
+  return removeEmptyLockDirectory(lockPath, identity)
+}
+
+function readLockOwner(lockPath) {
+  try {
+    const identity = lstatSync(lockPath, { bigint: true })
+    if (!identity.isDirectory()) throw new Error('锁必须是目录。')
+    const entries = readdirSync(lockPath, { withFileTypes: true })
+    if (entries.length !== 1 || !entries[0].isFile()) throw new Error('缺少唯一 owner 记录。')
+    const ownerName = entries[0].name
+    const owner = readJson(resolve(lockPath, ownerName))
+    if (
+      !isRecord(owner) ||
+      !Number.isSafeInteger(owner.pid) ||
+      owner.pid <= 0 ||
+      ownerName.match(LockOwnerNamePattern)?.[1] !== String(owner.pid)
+    )
+      throw new Error('owner 记录无效。')
+    return { identity, ownerName, pid: owner.pid }
+  } catch (error) {
+    throw new Error(`构建锁身份未知，已保留 ${lockPath}；请确认没有构建进程后再处理。`, {
+      cause: error,
+    })
+  }
+}
+
+/** 目录先占位，随机命名的 owner 记录决定释放归属；空锁或坏锁都不能被争用者删除。 */
+export function acquireBuildLock(lockPath = LockPath) {
+  mkdirSync(dirname(lockPath), { recursive: true })
+  try {
+    mkdirSync(lockPath)
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw new Error(`无法取得构建锁 ${lockPath}。`, { cause: error })
+    const owner = readLockOwner(lockPath)
+    if (isProcessAlive(owner.pid)) throw new Error(`已有一键增量构建正在运行（pid ${owner.pid}）。`)
+    if (!removeLockOwner(lockPath, owner.ownerName, owner.identity))
+      throw new Error(`构建锁归属已变化，已保留 ${lockPath}。`)
+    mkdirSync(lockPath)
   }
 
+  const identity = lstatSync(lockPath, { bigint: true })
+  const ownerName = `${process.pid}-${randomUUID()}.json`
   let descriptor
   try {
-    descriptor = openSync(LockPath, 'wx')
-    writeFileSync(descriptor, `${process.pid}\n`, 'utf8')
+    descriptor = openSync(resolve(lockPath, ownerName), 'wx')
+    try {
+      writeFileSync(descriptor, `${JSON.stringify({ pid: process.pid })}\n`, 'utf8')
+    } finally {
+      closeSync(descriptor)
+    }
   } catch (error) {
-    if (descriptor !== undefined) closeSync(descriptor)
-    throw new Error(`无法取得构建锁：${error.message}`)
+    if (isSameLockDirectory(lockPath, identity)) {
+      if (descriptor !== undefined) rmSync(resolve(lockPath, ownerName), { force: true })
+      removeEmptyLockDirectory(lockPath, identity)
+    }
+    throw new Error(`无法写入构建锁 owner ${lockPath}。`, { cause: error })
   }
-  closeSync(descriptor)
-  return () => rmSync(LockPath, { force: true })
+  return () => removeLockOwner(lockPath, ownerName, identity)
 }
 
 function run(command, args, cwd) {
@@ -270,9 +356,9 @@ function main() {
   const options = parseOptions(process.argv.slice(2))
   if (options.help) return printHelp()
 
-  const releaseLock = acquireLock()
+  const releaseLock = acquireBuildLock()
   try {
-    const cache = readCache()
+    const cache = readBuildCache()
     const platformRoot = resolveLinkedPlatformRoot()
     if (platformRoot) {
       console.log(`▸ 检查已链接 Platform：${platformRoot}`)
@@ -317,9 +403,11 @@ function main() {
   }
 }
 
-try {
-  main()
-} catch (error) {
-  console.error(`一键增量构建失败：${error.message}`)
-  process.exit(1)
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    main()
+  } catch (error) {
+    console.error(`一键增量构建失败：${error.message}`)
+    process.exit(1)
+  }
 }
