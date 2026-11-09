@@ -30,6 +30,7 @@ import { useChatStore } from '@/hooks/chat/runtime/models/chatStore'
 import { useI18n } from '@/i18n/core/I18nContext'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 import { useModelPricing } from '@/runtime/ModelPricingContext'
+import { formatCompactTokenCount, formatUsageCost } from '@/utils/tokenUsagePresentation'
 
 import {
   createTokenUsageCalendarSelection,
@@ -46,29 +47,6 @@ import styles from '@/styles/pages/TokenUsagePage.module.css'
 const ChartWidth = 1000
 const ChartHeight = 270
 const ChartInset = { top: 18, right: 12, bottom: 42, left: 54 }
-
-function formatCompactNumber(locale: string, value: number): string {
-  const unit = value >= 1_000_000 ? 'M' : value >= 1_000 ? 'K' : ''
-  const divisor = unit === 'M' ? 1_000_000 : unit === 'K' ? 1_000 : 1
-  const formatted = new Intl.NumberFormat(locale, {
-    maximumFractionDigits: unit === 'M' ? 2 : unit === 'K' ? 1 : 0,
-  }).format(value / divisor)
-  return `${formatted}${unit}`
-}
-
-function formatUsd(value: number): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(value)
-}
-
-function formatAxisTokens(locale: string, value: number): string {
-  if (value === 0) return '0'
-  return formatCompactNumber(locale, value)
-}
 
 function formatUsageRangeDisplay(locale: string, startAt: number, endAt: number): string {
   const start = new Date(startAt)
@@ -164,7 +142,7 @@ function UsageLineChart({
                   y={y + 4}
                   textAnchor="end"
                 >
-                  {formatAxisTokens(locale, maxTokens * ratio)}
+                  {formatCompactTokenCount(locale, maxTokens * ratio)}
                 </text>
               </g>
             )
@@ -196,7 +174,7 @@ function UsageLineChart({
                   width={Math.max(16, plotWidth / Math.max(1, buckets.length))}
                   height={plotHeight}
                   tabIndex={bucket.totalTokens > 0 ? 0 : -1}
-                  aria-label={`${bucket.label}: ${formatCompactNumber(locale, bucket.totalTokens)} Token`}
+                  aria-label={`${bucket.label}: ${formatCompactTokenCount(locale, bucket.totalTokens)} Token`}
                   onMouseEnter={() => setActiveIndex(bucket.totalTokens > 0 ? index : null)}
                   onMouseLeave={() => setActiveIndex(null)}
                   onFocus={() => setActiveIndex(bucket.totalTokens > 0 ? index : null)}
@@ -230,7 +208,7 @@ function UsageLineChart({
             }
           >
             <strong>{activeBucket.label}</strong>
-            <span>{formatCompactNumber(locale, activeBucket.totalTokens)} Token</span>
+            <span>{formatCompactTokenCount(locale, activeBucket.totalTokens)} Token</span>
           </div>
         )}
       </div>
@@ -280,13 +258,8 @@ function ModelIcon({ model }: { model: TokenUsageModelBreakdown }): ReactElement
   )
 }
 
-function ModelRow({
-  model,
-  locale,
-}: {
-  model: TokenUsageModelBreakdown
-  locale: string
-}): ReactElement {
+function ModelRow({ model }: { model: TokenUsageModelBreakdown }): ReactElement {
+  const { locale, t } = useI18n()
   return (
     <li className={styles.modelRow}>
       <span className={styles.modelIdentity}>
@@ -298,8 +271,10 @@ function ModelRow({
           <span>{model.provider}</span>
         </span>
       </span>
-      <span className={styles.modelTokens}>{formatCompactNumber(locale, model.totalTokens)}</span>
-      <span className={styles.modelCost}>{formatUsd(model.costUsd)}</span>
+      <span className={styles.modelTokens}>
+        {formatCompactTokenCount(locale, model.totalTokens)}
+      </span>
+      <span className={styles.modelCost}>{formatUsageCost(model, t)}</span>
       <span className={styles.modelShare}>
         <span className={styles.shareTrack}>
           <span
@@ -409,18 +384,23 @@ export default function TokenUsagePage(): ReactElement {
             <h2>{t('account.tokenUsageTokenGroup')}</h2>
             <div className={styles.metricPrimary}>
               <span>{t('account.tokenUsageTotal')}</span>
-              <strong>{formatCompactNumber(locale, overview.totalTokens)}</strong>
+              <strong>{formatCompactTokenCount(locale, overview.totalTokens)}</strong>
             </div>
             <dl className={styles.metricDetails}>
               <div>
                 <dt>{t('account.tokenUsageInput')}</dt>
-                <dd>{formatCompactNumber(locale, overview.inputTokens)}</dd>
+                <dd>{formatCompactTokenCount(locale, overview.inputTokens)}</dd>
               </div>
               <div>
                 <dt>{t('account.tokenUsageOutput')}</dt>
-                <dd>{formatCompactNumber(locale, overview.outputTokens)}</dd>
+                <dd>{formatCompactTokenCount(locale, overview.outputTokens)}</dd>
               </div>
             </dl>
+            {hydrated && overview.unknownRequests > 0 && (
+              <p role="note">
+                {t('account.tokenUsageUnknownRequests', { count: overview.unknownRequests })}
+              </p>
+            )}
           </article>
 
           <article className={styles.metricGroup}>
@@ -430,7 +410,7 @@ export default function TokenUsagePage(): ReactElement {
                 {t('account.tokenUsageEstimatedCost')}
                 <em>{t('account.tokenUsageEstimateBadge')}</em>
               </span>
-              <strong>{formatUsd(overview.costUsd)}</strong>
+              <strong>{formatUsageCost(overview, t)}</strong>
             </div>
           </article>
         </section>
@@ -456,7 +436,7 @@ export default function TokenUsagePage(): ReactElement {
           ) : (
             <ul className={styles.modelList}>
               {overview.models.slice(0, 6).map((model) => (
-                <ModelRow key={model.key} model={model} locale={locale} />
+                <ModelRow key={model.key} model={model} />
               ))}
             </ul>
           )}

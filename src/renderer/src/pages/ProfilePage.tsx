@@ -38,27 +38,11 @@ import {
   getAuthorizedCloudManagedModels,
 } from '@/runtime/account/cloudAccountModel'
 import { useModelPricing } from '@/runtime/ModelPricingContext'
+import { formatCompactTokenCount, formatUsageCost } from '@/utils/tokenUsagePresentation'
 
 import { buildTokenUsageOverview, formatLocalDateInput } from './tokenUsagePage.model'
 
 import styles from '@/styles/pages/ProfilePage.module.css'
-
-function formatCompactNumber(locale: string, value: number): string {
-  const unit = value >= 1_000_000 ? 'M' : value >= 1_000 ? 'K' : ''
-  const divisor = unit === 'M' ? 1_000_000 : unit === 'K' ? 1_000 : 1
-  return `${new Intl.NumberFormat(locale, {
-    maximumFractionDigits: unit === 'M' ? 2 : unit === 'K' ? 1 : 0,
-  }).format(value / divisor)}${unit}`
-}
-
-function formatEstimatedUsd(value: number): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(value)
-}
 
 export default function ProfilePage(): ReactElement {
   const navigate = useNavigate()
@@ -459,7 +443,7 @@ export default function ProfilePage(): ReactElement {
                       key={bucket.key}
                       className={styles.activityBar}
                       data-active={bucket.totalTokens > 0}
-                      title={`${bucket.label}: ${formatCompactNumber(locale, bucket.totalTokens)} Token`}
+                      title={`${bucket.label}: ${formatCompactTokenCount(locale, bucket.totalTokens)} Token`}
                       style={{ '--profile-usage-level': `${level}%` } as CSSProperties}
                     />
                   )
@@ -473,20 +457,25 @@ export default function ProfilePage(): ReactElement {
               <div className={styles.usageMetrics}>
                 <span>
                   {t('account.profileMonthTokens')}
-                  <strong>{formatCompactNumber(locale, overview.totalTokens)}</strong>
+                  <strong>{formatCompactTokenCount(locale, overview.totalTokens)}</strong>
                 </span>
                 <span>
                   {t('account.tokenUsageInputOutput')}
                   <strong>
-                    {formatCompactNumber(locale, overview.inputTokens)} /{' '}
-                    {formatCompactNumber(locale, overview.outputTokens)}
+                    {formatCompactTokenCount(locale, overview.inputTokens)} /{' '}
+                    {formatCompactTokenCount(locale, overview.outputTokens)}
                   </strong>
                 </span>
                 <span>
                   {t('account.profileEstimatedCost')}
-                  <strong>{formatEstimatedUsd(overview.costUsd)}</strong>
+                  <strong>{formatUsageCost(overview, t)}</strong>
                 </span>
               </div>
+              {hydrated && overview.unknownRequests > 0 && (
+                <p className={styles.loadingHint} role="note">
+                  {t('account.tokenUsageUnknownRequests', { count: overview.unknownRequests })}
+                </p>
+              )}
               {!hydrated && <p className={styles.loadingHint}>{t('account.loading')}</p>}
             </div>
           </section>

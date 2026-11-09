@@ -7,6 +7,7 @@ import { useI18n } from '@/i18n/core/I18nContext'
 import type { TokenUsageBucket } from '@/pages/tokenUsagePage.model'
 import { buildTokenUsageOverview, formatLocalDateInput } from '@/pages/tokenUsagePage.model'
 import { useModelPricing } from '@/runtime/ModelPricingContext'
+import { formatCompactTokenCount, formatUsageCost } from '@/utils/tokenUsagePresentation'
 
 import styles from '@/styles/features/chat/ChatEmptyPlaceholder.module.css'
 
@@ -15,23 +16,6 @@ interface UsageCalendarCell {
   day: Nullable<number>
   key: string
   level: 0 | 1 | 2 | 3 | 4
-}
-
-function formatCompactNumber(locale: string, value: number): string {
-  const unit = value >= 1_000_000 ? 'M' : value >= 1_000 ? 'K' : ''
-  const divisor = unit === 'M' ? 1_000_000 : unit === 'K' ? 1_000 : 1
-  return `${new Intl.NumberFormat(locale, {
-    maximumFractionDigits: unit === 'M' ? 2 : unit === 'K' ? 1 : 0,
-  }).format(value / divisor)}${unit}`
-}
-
-function formatEstimatedUsd(value: number): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(value)
 }
 
 function resolveActivityLevel(value: number, maximum: number): 0 | 1 | 2 | 3 | 4 {
@@ -107,8 +91,8 @@ export function ChatLaunchUsageSummary(): ReactElement {
   const activeDays = overview.buckets.filter((bucket) => bucket.totalTokens > 0).length
   const favoriteModel = toNullable(overview.models[0])
   const loadingValue = hydrated ? null : '…'
-  const totalTokens = loadingValue ?? formatCompactNumber(locale, overview.totalTokens)
-  const cost = loadingValue ?? formatEstimatedUsd(overview.costUsd)
+  const totalTokens = loadingValue ?? formatCompactTokenCount(locale, overview.totalTokens)
+  const cost = loadingValue ?? formatUsageCost(overview, t)
 
   return (
     <section
@@ -132,10 +116,15 @@ export function ChatLaunchUsageSummary(): ReactElement {
             <dd>{totalTokens}</dd>
             <small>
               {t('workspace.launchUsageInputOutput', {
-                input: hydrated ? formatCompactNumber(locale, overview.inputTokens) : '…',
-                output: hydrated ? formatCompactNumber(locale, overview.outputTokens) : '…',
+                input: hydrated ? formatCompactTokenCount(locale, overview.inputTokens) : '…',
+                output: hydrated ? formatCompactTokenCount(locale, overview.outputTokens) : '…',
               })}
             </small>
+            {hydrated && overview.unknownRequests > 0 && (
+              <small role="note">
+                {t('account.tokenUsageUnknownRequests', { count: overview.unknownRequests })}
+              </small>
+            )}
           </div>
           <div className={styles.usageMetric}>
             <dt>{t('workspace.launchUsageActiveDays')}</dt>
@@ -181,7 +170,7 @@ export function ChatLaunchUsageSummary(): ReactElement {
                         cell.bucket
                           ? t('workspace.launchUsageActivityCell', {
                               date: cell.bucket.label,
-                              tokens: formatCompactNumber(locale, cell.bucket.totalTokens),
+                              tokens: formatCompactTokenCount(locale, cell.bucket.totalTokens),
                             })
                           : undefined
                       }
