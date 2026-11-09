@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DesktopFeature } from '@velaros/ipc'
+import { useLatest } from 'ahooks'
 
 import { Result } from '@velaros-ai/velaros/core/result'
 
@@ -10,6 +11,7 @@ import { rendererIpc } from '@/ipc'
 /** 设置页和聊天候选订阅同一个能力库，迟到的列表不会覆盖较新状态。 */
 export function useFeatureCatalog() {
   const { locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const localeLatest = useLatest(locale)
   const [features, setFeatures] = useState<readonly DesktopFeature[]>([])
   const [loading, setLoading] = useState(true)
   const revision = useRef(0)
@@ -18,10 +20,10 @@ export function useFeatureCatalog() {
     (error: unknown): void => {
       messageLatest.current.error({
         title: tLatest.current('settings.featureOperationFailed'),
-        description: translateAppErrorMessage(locale, error),
+        description: translateAppErrorMessage(localeLatest.current, error),
       })
     },
-    [locale, messageLatest, tLatest]
+    [localeLatest, messageLatest, tLatest]
   )
   const refresh = useCallback(async (): Promise<void> => {
     const current = ++revision.current
