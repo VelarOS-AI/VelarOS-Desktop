@@ -1,17 +1,91 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, symlink, utimes, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, symlink, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, parse, relative, resolve } from 'node:path'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
 
 import {
   assertInstalledVelarosPackageVersions,
   installedVelarosPackageDistFingerprint,
   isLinkedPackageDistPath,
+  isPathInside,
   linkedPackageDistFingerprint,
   linkedPackageExportsReady,
   listLinkedVelarosPackageRoots,
 } from '../../../scripts/build/linkedWorkspacePackages.mjs'
+
+test('real linked packages preserve cross-drive and same-prefix directory boundaries', async (t) => {
+  const repository = fileURLToPath(new URL('../../../', import.meta.url))
+  await mkdir(join(repository, 'scratchpad'), { recursive: true })
+  const workspaceParent = await realpath(join(repository, 'scratchpad'))
+  const temporaryParent = await realpath(tmpdir())
+  const owned = []
+  t.after(async () => {
+    for (const [directory, parent, prefix] of owned) {
+      const actual = await realpath(directory)
+      assert.equal(dirname(actual), parent)
+      assert.ok(basename(actual).startsWith(prefix))
+      await rm(actual, { recursive: true, force: true })
+    }
+  })
+  const workspace = await mkdtemp(join(workspaceParent, 'linked-boundary-'))
+  owned.push([workspace, workspaceParent, 'linked-boundary-'])
+  const external = await mkdtemp(join(temporaryParent, 'velaros-linked-boundary-'))
+  owned.push([external, temporaryParent, 'velaros-linked-boundary-'])
+  const desktop = join(workspace, 'desktop')
+  const packages = [
+    { name: '@velaros-ai/external-fixture', root: external },
+    { name: '@velaros-ai/prefix-fixture', root: join(desktop, 'node_modules-other', 'package') },
+  ]
+  await mkdir(join(desktop, 'node_modules/@velaros-ai'), { recursive: true })
+  await writeFile(
+    join(desktop, 'package.json'),
+    JSON.stringify({
+      dependencies: Object.fromEntries(packages.map(({ name }) => [name, '0.0.0'])),
+    })
+  )
+  for (const entry of packages) {
+    await mkdir(join(entry.root, 'dist'), { recursive: true })
+    await mkdir(join(entry.root, 'modules/runtime'), { recursive: true })
+    await writeFile(
+      join(entry.root, 'package.json'),
+      JSON.stringify({
+        name: entry.name,
+        exports: { '.': './dist/index.js', './runtime': './modules/runtime/index.js' },
+      })
+    )
+    await writeFile(join(entry.root, 'dist/index.js'), 'export {}\n')
+    await writeFile(join(entry.root, 'modules/runtime/index.js'), 'export {}\n')
+    await symlink(
+      entry.root,
+      join(desktop, 'node_modules', entry.name),
+      process.platform === 'win32' ? 'junction' : 'dir'
+    )
+    assert.equal(isPathInside(entry.root, join(desktop, 'node_modules')), false)
+  }
+  if (parse(workspace).root.toLowerCase() !== parse(external).root.toLowerCase()) {
+    assert.equal(isAbsolute(relative(join(desktop, 'node_modules'), external)), true)
+    t.diagnostic(`real cross-drive junction: ${parse(workspace).root} → ${parse(external).root}`)
+  }
+  const linked = listLinkedVelarosPackageRoots(desktop)
+  assert.deepEqual(linked.map(({ name }) => name).sort(), packages.map(({ name }) => name).sort())
+  for (const entry of linked) {
+    assert.equal(isLinkedPackageDistPath(join(entry.logicalRoot, 'dist/index.js'), linked), true)
+    assert.equal(
+      isLinkedPackageDistPath(join(entry.realRoot, 'modules/runtime/index.js'), linked),
+      true
+    )
+    assert.equal(
+      isLinkedPackageDistPath(join(entry.logicalRoot, 'modules/runtime/index.js'), linked),
+      true
+    )
+    assert.equal(
+      isLinkedPackageDistPath(join(entry.realRoot, 'dist-other/index.js'), linked),
+      false
+    )
+  }
+})
 
 test('development startup rejects stale installed Platform package versions', async () => {
   const root = await mkdtemp(join(tmpdir(), 'velaros-stale-installed-package-'))

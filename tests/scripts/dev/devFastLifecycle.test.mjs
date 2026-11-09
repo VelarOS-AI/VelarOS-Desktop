@@ -2,15 +2,20 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
+import { acquireBuildLock } from '../../../scripts/build/buildIncremental.mjs'
+
 const repositoryRoot = fileURLToPath(new URL('../../../', import.meta.url))
 const launcher = resolve(repositoryRoot, 'scripts/dev/devFast.mjs')
 const viteModule = import.meta.resolve('vite')
+const packagesModule = pathToFileURL(
+  resolve(repositoryRoot, 'scripts/build/linkedWorkspacePackages.mjs')
+).href
 
 async function fixture(t, mode) {
   const temporaryRoot = await realpath(tmpdir())
@@ -38,12 +43,24 @@ async function fixture(t, mode) {
     assert.ok(basename(actual).startsWith('velaros-dev-lifecycle-'))
     await rm(actual, { recursive: true, force: true })
   })
-  const names = new Set()
-  for (const file of ['mainBundledPlatformPackages.json', 'mainExternalEsmPlatformPackages.json'])
-    for (const name of JSON.parse(
-      await readFile(join(repositoryRoot, 'scripts/build', file), 'utf8')
-    ))
-      names.add(name)
+  const [bundled, external] = await Promise.all(
+    ['mainBundledPlatformPackages.json', 'mainExternalEsmPlatformPackages.json'].map(async (file) =>
+      JSON.parse(await readFile(join(repositoryRoot, 'scripts/build', file), 'utf8'))
+    )
+  )
+  const names = new Set([...bundled, ...external])
+  const externalName = external.find((name) => !bundled.includes(name))
+  if (mode === 'external-watch' && !externalName) {
+    t.skip('The current main package lists have no external-only package.')
+    return null
+  }
+  const runtimeRoot = join(root, 'linked-runtime')
+  const logicalRuntimeRoot = externalName ? join(root, 'node_modules', externalName) : null
+  const rendererRoot = join(root, 'renderer-package')
+  const rendererName = '@velaros-ai/renderer-fixture'
+  if (mode === 'external-watch') names.add(rendererName)
+  for (const source of ['src/main', 'src/preload', 'src/shared', 'packages/ipc/src'])
+    await mkdir(join(root, source), { recursive: true })
   await writeFile(
     join(root, 'package.json'),
     JSON.stringify({
@@ -52,9 +69,31 @@ async function fixture(t, mode) {
     })
   )
   for (const name of names) {
-    const directory = join(root, 'node_modules', name)
+    const logicalRoot = join(root, 'node_modules', name)
+    const directory =
+      mode !== 'external-watch'
+        ? logicalRoot
+        : name === externalName
+          ? runtimeRoot
+          : name === rendererName
+            ? rendererRoot
+            : logicalRoot
     await mkdir(directory, { recursive: true })
-    await writeFile(join(directory, 'package.json'), JSON.stringify({ name, exports: {} }))
+    const exports =
+      mode === 'external-watch' && name === externalName
+        ? { '.': './dist/index.js', './runtime': './modules/runtime/template.js' }
+        : {}
+    await writeFile(join(directory, 'package.json'), JSON.stringify({ name, exports }))
+    if (directory !== logicalRoot) {
+      await mkdir(dirname(logicalRoot), { recursive: true })
+      await symlink(directory, logicalRoot, process.platform === 'win32' ? 'junction' : 'dir')
+      await mkdir(join(directory, 'dist'))
+      await writeFile(join(directory, 'dist/index.js'), 'export const version = 1\n')
+    }
+  }
+  if (mode === 'external-watch') {
+    await mkdir(join(runtimeRoot, 'modules/runtime'), { recursive: true })
+    await writeFile(join(runtimeRoot, 'modules/runtime/template.js'), 'export const template = 1\n')
   }
   await writeFile(
     entry,
@@ -88,7 +127,8 @@ async function fixture(t, mode) {
       process.send(event)
     }
     const children = new Set()
-    globalThis.devLifecycle = { root, entry, mode, record, spawn, children, spawnCount: 0, active: 0 }
+    globalThis.devLifecycle = { root, entry, mode, record, spawn, children, spawnCount: 0, active: 0,
+      runtimeRoot: ${JSON.stringify(runtimeRoot)}, rendererRoot: ${JSON.stringify(rendererRoot)} }
     Object.defineProperty(process.stdin, 'isTTY', { value: true })
     process.on('message', message => {
       if (message.kind === 'restart') process.stdin.emit('data', 'r')
@@ -102,6 +142,8 @@ async function fixture(t, mode) {
     const sources = {
       'fixture:vite': ${JSON.stringify(`
         import { createLogger as createViteLogger, createServer as createViteServer } from ${JSON.stringify(viteModule)}
+        import { resolve } from 'node:path'
+        import { isPathInside } from ${JSON.stringify(packagesModule)}
         const f = globalThis.devLifecycle
         const logger = createViteLogger('silent')
         logger.info = message => f.record({ kind: 'info', message })
@@ -114,8 +156,19 @@ async function fixture(t, mode) {
           const server = await createViteServer({
             ...config, configFile: false, root: f.root, customLogger: logger,
             cacheDir: f.root + '/vite-cache', optimizeDeps: { noDiscovery: true },
-            server: { host: '127.0.0.1', port: 0, watch: null },
+            server: { ...config.server, host: '127.0.0.1', port: 0,
+              watch: f.mode === 'external-watch' ? { ...config.server.watch, ignoreInitial: true } : null },
           })
+          if (f.mode === 'external-watch') {
+            server.watcher.on('all', (event, file) => {
+              if (isPathInside(file, f.runtimeRoot) || isPathInside(file, f.rendererRoot))
+                f.record({ kind: 'renderer.event', event, file: resolve(file) })
+            })
+            const ignored = server.config.server.watch.ignored
+            f.record({ kind: 'renderer.ignored',
+              dist: ignored(resolve(f.runtimeRoot, 'dist/index.js')),
+              modules: ignored(resolve(f.runtimeRoot, 'modules/runtime/template.js')) })
+          }
           const listen = server.listen.bind(server)
           server.listen = async () => {
             await listen()
@@ -132,9 +185,46 @@ async function fixture(t, mode) {
           return server
         }
       `)},
-      'fixture:electron-vite': 'export async function resolveConfig() { return { config: { renderer: {} } } }',
-      'fixture:esbuild': 'export async function build() {}',
-      'fixture:packages': 'export function assertInstalledVelarosPackageVersions() {}\\nexport function installedVelarosPackageDistFingerprint() { return "fixture" }\\nexport function isPathInside() { return false }',
+      'fixture:electron-vite': ${JSON.stringify(`
+        import { isLinkedPackageDistPath, listLinkedVelarosPackageRoots } from ${JSON.stringify(packagesModule)}
+        export async function resolveConfig() {
+          const f = globalThis.devLifecycle
+          const linked = listLinkedVelarosPackageRoots(f.root)
+          return { config: { renderer: { server: { watch: f.mode === 'external-watch'
+            ? { ignored: path => isLinkedPackageDistPath(path, linked) } : null } } } }
+        }
+      `)},
+      'fixture:esbuild': 'export async function build() { globalThis.devLifecycle.record({ kind: "build" }) }',
+      'fixture:packages': ${JSON.stringify(`
+        export { isPathInside, packageOutputDirectories } from ${JSON.stringify(packagesModule)}
+        export function assertInstalledVelarosPackageVersions() {}
+        export function installedVelarosPackageDistFingerprint() { return 'fixture' }
+      `)},
+      'fixture:fs': ${JSON.stringify(`
+        import { existsSync as exists, realpathSync, watch as observe } from 'node:fs'
+        import { resolve } from 'node:path'
+        export { realpathSync }
+        export function watch(root, options, listener) {
+          const f = globalThis.devLifecycle
+          const watcher = observe(root, options, (event, filename) => {
+            if (f.mode === 'external-watch') f.record({ kind: 'main.watch.event', event,
+              file: filename === null ? null : resolve(root, filename) })
+            listener(event, filename)
+          })
+          if (f.mode === 'external-watch') {
+            f.record({ kind: 'main.watch.root', path: resolve(root) })
+            watcher.once('close', () => f.record({ kind: 'main.watch.close', path: resolve(root) }))
+          }
+          return watcher
+        }
+        export function existsSync(path) {
+          const result = exists(path)
+          const f = globalThis.devLifecycle
+          if (f.mode === 'external-watch' && result && resolve(path) === resolve(f.root, '.velaros/workspace/desktop-build-incremental.lock'))
+            f.record({ kind: 'build.locked' })
+          return result
+        }
+      `)},
       'fixture:snapshot': ${JSON.stringify(`
         import { mkdir, rm, writeFile } from 'node:fs/promises'
         import { join } from 'node:path'
@@ -181,6 +271,7 @@ async function fixture(t, mode) {
     const dependencies = new Map([
       ['vite', 'fixture:vite'], ['electron-vite', 'fixture:electron-vite'],
       ['esbuild', 'fixture:esbuild'], ['../build/linkedWorkspacePackages.mjs', 'fixture:packages'],
+      ['node:fs', 'fixture:fs'],
       ['./rendererPackageSnapshot.mjs', 'fixture:snapshot'], ['node:child_process', 'fixture:child-process'],
     ])
     registerHooks({
@@ -244,6 +335,9 @@ async function fixture(t, mode) {
     })
   return {
     root,
+    runtimeRoot,
+    logicalRuntimeRoot,
+    rendererRoot,
     messages,
     waitFor,
     send: (kind) => child.send({ kind }),
@@ -346,5 +440,105 @@ test(
     const serverClosed = result.events.findIndex((event) => event.kind === 'server.close')
     const snapshotDisposed = result.events.findIndex((event) => event.kind === 'snapshot.dispose')
     assert.ok(closed >= 0 && serverClosed > closed && snapshotDisposed > serverClosed)
+  }
+)
+
+test(
+  'external-only outputs survive clean and respect the build lock without auto restarting',
+  { timeout: 10000 },
+  async (t) => {
+    const f = await fixture(t, 'external-watch')
+    if (!f) return
+    await f.waitFor(
+      (events) =>
+        events.some((event) => event.kind === 'child.ready') &&
+        events.some((event) => event.kind === 'main.watch.root' && event.path === f.runtimeRoot)
+    )
+    const roots = f.messages
+      .filter((event) => event.kind === 'main.watch.root')
+      .map((event) => event.path)
+    assert.ok(roots.includes(f.runtimeRoot))
+    assert.equal(new Set(roots).size, roots.length)
+    assert.equal(roots.includes(f.rendererRoot), false)
+    assert.ok(
+      f.messages.some((event) => event.kind === 'renderer.ignored' && event.dist && event.modules)
+    )
+    const initialBuilds = f.messages.filter((event) => event.kind === 'build').length
+    const lockPath = join(f.root, '.velaros/workspace/desktop-build-incremental.lock')
+    const modules = join(f.runtimeRoot, 'modules')
+    const template = join(modules, 'runtime/template.js')
+    const distEntry = join(f.runtimeRoot, 'dist/index.js')
+    const rendererEntry = join(f.rendererRoot, 'dist/index.js')
+    const releaseDist = acquireBuildLock(lockPath)
+    try {
+      await writeFile(rendererEntry, 'export const version = 2\n')
+      await writeFile(distEntry, 'export const version = 2\n')
+      await f.waitFor((events) => events.some((event) => event.kind === 'build.locked'))
+      assert.ok(
+        f.messages.some((event) => event.kind === 'main.watch.event' && event.file === distEntry)
+      )
+      assert.equal(f.messages.filter((event) => event.kind === 'build').length, initialBuilds)
+    } finally {
+      releaseDist()
+    }
+    await f.waitFor((events) =>
+      events.some((event) => event.kind === 'info' && event.message.includes('restart pending'))
+    )
+    assert.equal(f.messages.filter((event) => event.kind === 'build').length, initialBuilds + 2)
+    assert.equal(f.messages.filter((event) => event.kind === 'spawn.attempt').length, 1)
+
+    const releaseModules = acquireBuildLock(lockPath)
+    const moduleEventsStart = f.messages.length
+    const lockedBefore = f.messages.filter((event) => event.kind === 'build.locked').length
+    const isModuleEvent = (event) =>
+      event.kind === 'main.watch.event' &&
+      (event.file === modules || event.file === join(modules, 'runtime') || event.file === template)
+    try {
+      assert.equal(dirname(modules), f.runtimeRoot)
+      assert.equal(dirname(f.runtimeRoot), f.root)
+      await rm(modules, { recursive: true })
+      await f.waitFor((events) =>
+        events
+          .slice(moduleEventsStart)
+          .some((event) => isModuleEvent(event) && event.event === 'rename')
+      )
+      const recreationStart = f.messages.length
+      await mkdir(join(modules, 'runtime'), { recursive: true })
+      await writeFile(template, 'export const template = 2\n')
+      await f.waitFor(
+        (events) =>
+          events.filter((event) => event.kind === 'build.locked').length > lockedBefore &&
+          events.slice(recreationStart).some(isModuleEvent)
+      )
+      assert.equal(await readFile(template, 'utf8'), 'export const template = 2\n')
+      assert.equal(f.messages.filter((event) => event.kind === 'build').length, initialBuilds + 2)
+      assert.equal(f.messages.filter((event) => event.kind === 'spawn.attempt').length, 1)
+    } finally {
+      releaseModules()
+    }
+    await f.waitFor(
+      (events) =>
+        events.filter((event) => event.kind === 'info' && event.message.includes('restart pending'))
+          .length === 2
+    )
+    assert.equal(f.messages.filter((event) => event.kind === 'build').length, initialBuilds + 4)
+    assert.equal(f.messages.filter((event) => event.kind === 'spawn.attempt').length, 1)
+    f.send('shutdown')
+    const result = await f.finish()
+    assert.equal(result.code, 0, result.stderr)
+    assert.equal(result.events.filter((event) => event.kind === 'child.spawn').length, 1)
+    assert.equal(result.events.filter((event) => event.kind === 'snapshot.dispose').length, 1)
+    assert.equal(
+      result.events.filter((event) => event.kind === 'main.watch.close').length,
+      roots.length
+    )
+    assert.equal(
+      result.events.some(
+        (event) =>
+          event.kind === 'renderer.event' &&
+          [distEntry, template, rendererEntry].includes(event.file)
+      ),
+      false
+    )
   }
 )

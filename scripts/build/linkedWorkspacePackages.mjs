@@ -2,11 +2,14 @@
 
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
-import { relative, resolve, sep } from 'node:path'
+import { isAbsolute, relative, resolve, sep } from 'node:path'
 
 function isPathInside(path, root) {
   const relation = relative(resolve(root), resolve(path))
-  return relation === '' || (!relation.startsWith(`..${sep}`) && relation !== '..')
+  return (
+    relation === '' ||
+    (!isAbsolute(relation) && !relation.startsWith(`..${sep}`) && relation !== '..')
+  )
 }
 
 function listLinkedVelarosPackageRoots(desktopRoot) {

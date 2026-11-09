@@ -3,7 +3,7 @@
 
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, realpathSync } from 'node:fs'
+import { existsSync, realpathSync, watch } from 'node:fs'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { basename, dirname, extname, join, resolve, sep } from 'node:path'
@@ -17,6 +17,7 @@ import {
   assertInstalledVelarosPackageVersions,
   installedVelarosPackageDistFingerprint,
   isPathInside,
+  packageOutputDirectories,
 } from '../build/linkedWorkspacePackages.mjs'
 import { resolveGeneratedPath } from '../generatedPaths.mjs'
 import { createRendererPackageSnapshot } from './rendererPackageSnapshot.mjs'
@@ -29,7 +30,7 @@ const require = createRequire(import.meta.url)
 // ## 这份名单是什么、不是什么（2026-08 定案，动它之前读完）
 // 它**不是**「全部 @velaros 依赖」，是「**Electron 主进程内联打包**的那一份」——esbuild 那边
 // `packages: 'external'`，所以一个包只有出现在这张别名表里才会被打进主进程 bundle，同时它的
-// dist 目录才会进 `createElectronWatchRoots` 的重启监听面。renderer 专属包（ui /
+// dist 目录才会内联打包。重建监听还包括下面单独登记的外部 ESM Runtime。renderer 专属包（ui /
 // html-artifacts）与工具链包（cli / arch-guard）刻意不在其中：前者打进主进程没有
 // 意义，后者进了监听面只会让主进程被不相干的改动反复重启。所以这里**不能**无脑等于
 // `package.json` 的依赖集，只能是它的一个子集。
@@ -44,6 +45,9 @@ const require = createRequire(import.meta.url)
 const MainBundledPlatformPackages = require('../build/mainBundledPlatformPackages.json')
 // 原生 ESM Runtime 保留包内 worker / WASM / 模板路径，变更后同样重启主进程。
 const MainExternalEsmPlatformPackages = require('../build/mainExternalEsmPlatformPackages.json')
+const MainPlatformPackages = [
+  ...new Set([...MainBundledPlatformPackages, ...MainExternalEsmPlatformPackages]),
+]
 
 // Desktop 自有源码边界；Platform 包及子路径不在这里手抄，由 package.json#exports
 // 生成。即使公共子路径与 dist 物理目录不同形，开发链也会跟随包 owner 的权威导出表，
@@ -288,9 +292,7 @@ function createAliasMap(root) {
     ...Object.keys(manifest.dependencies ?? {}),
     ...Object.keys(manifest.devDependencies ?? {}),
   ])
-  const stale = [...MainBundledPlatformPackages, ...MainExternalEsmPlatformPackages].filter(
-    (name) => !declared.has(name)
-  )
+  const stale = MainPlatformPackages.filter((name) => !declared.has(name))
   if (stale.length > 0) {
     throw new Error(
       `devFast 主进程内联包名单与 package.json 脱节：${stale.join('、')} 已不是本仓依赖。` +
@@ -316,10 +318,14 @@ function createElectronChangeRoots(root) {
     ...Object.values(DesktopSourceAliases).map((path) => resolve(root, path)),
   ])
 
-  for (const name of MainBundledPlatformPackages) {
+  for (const name of MainPlatformPackages) {
     const packageRoot = resolve(root, 'node_modules', name)
-    addPathIdentity(changeRoots, resolve(packageRoot, 'dist'))
-    addPathIdentity(changeRoots, resolvePackageRealRoot(packageRoot, 'dist'))
+    const realRoot = resolvePackageRealRoot(packageRoot)
+    // 启动时捕获既有产物根；后续 clean 期间的暂缺不能让 modules 事件失去归属。
+    for (const output of packageOutputDirectories({ realRoot })) {
+      addPathIdentity(changeRoots, resolve(packageRoot, output))
+      addPathIdentity(changeRoots, resolve(realRoot, output))
+    }
   }
 
   return [...changeRoots]
@@ -333,11 +339,11 @@ function createElectronWatchRoots(root) {
     ...Object.values(DesktopSourceAliases).map((path) => resolve(root, path)),
   ])
 
-  for (const name of MainBundledPlatformPackages) {
+  for (const name of MainPlatformPackages) {
     const packageRoot = resolve(root, 'node_modules', name)
     // package build 会先清空 dist 再重建；直接 watch dist 会在删除后丢失 watch 根。
     // 本地链接又会让事件路径落到 sibling checkout 的 realpath，而非 node_modules
-    // 的逻辑路径。因此同时观察稳定包根的两种身份，再由 change filter 只接收 dist 事件。
+    // 的逻辑路径。因此观察稳定包根的两种身份，再由 change filter 接收已捕获的产物根事件。
     addPathIdentity(watchRoots, packageRoot)
     addPathIdentity(watchRoots, resolvePackageRealRoot(packageRoot))
   }
@@ -345,11 +351,11 @@ function createElectronWatchRoots(root) {
   return [...watchRoots]
 }
 
-function resolvePackageRealRoot(packageRoot, suffix = '') {
+function resolvePackageRealRoot(packageRoot) {
   try {
-    return resolve(realpathSync(packageRoot), suffix)
+    return realpathSync(packageRoot)
   } catch {
-    return resolve(packageRoot, suffix)
+    return resolve(packageRoot)
   }
 }
 
@@ -367,17 +373,14 @@ function createElectronChangeFilter(root) {
 
   return (filePath) => {
     const resolvedFilePath = resolve(root, filePath)
-    return changeRoots.some(
-      (changeRoot) =>
-        resolvedFilePath === changeRoot || resolvedFilePath.startsWith(changeRoot + sep)
-    )
+    return changeRoots.some((changeRoot) => isPathInside(resolvedFilePath, changeRoot))
   }
 }
 
 function createElectronBuildLockPaths(root) {
   const lockPaths = new Set([resolve(root, DesktopIncrementalBuildLock)])
 
-  for (const name of [...MainBundledPlatformPackages, ...MainExternalEsmPlatformPackages]) {
+  for (const name of MainPlatformPackages) {
     const packageRoot = resolve(root, 'node_modules', name)
     const realPackageRoot = resolvePackageRealRoot(packageRoot)
     lockPaths.add(resolve(realPackageRoot, '../..', PlatformPackageBuildLock))
@@ -763,13 +766,20 @@ async function startRendererAndElectron(options) {
   let isRestarting = false
   let closePromise
   let restartChain = Promise.resolve()
+  let stopWatching
   const close = () => {
     if (closePromise) return closePromise
     isClosing = true
     closePromise = (async () => {
+      const failures = []
+      try {
+        await stopWatching?.()
+      } catch (error) {
+        failures.push(error)
+        server.config.logger.error(error.stack ?? error.message)
+      }
       // 先封闭重启准入，再收取已准入的操作，最终 child 才不会在清理之后复活。
       await restartChain
-      const failures = []
       try {
         await stopElectron(child)
         assertElectronStopped(child)
@@ -861,7 +871,7 @@ async function startRendererAndElectron(options) {
     server.config.logger.info('\nstarting electron app...\n')
 
     if (options.watchElectron) {
-      watchElectronEntrypoints(options, server, electronRuntime)
+      stopWatching = watchElectronEntrypoints(options, server, electronRuntime)
       setupManualElectronRestart(options, server, electronRuntime)
     }
 
@@ -889,15 +899,17 @@ async function startRendererAndElectron(options) {
 
 function watchElectronEntrypoints(options, server, electronRuntime) {
   const shouldRebuild = createElectronChangeFilter(options.root)
-  const watchRoots = createElectronWatchRoots(options.root)
+  const watchRoots = new Set(createElectronWatchRoots(options.root).map(resolvePackageRealRoot))
   const buildLockPaths = createElectronBuildLockPaths(options.root)
-  server.watcher.add(watchRoots)
+  const watchers = []
 
   let timer
   let rebuildChain = Promise.resolve()
+  let closed = false
 
   const flushRebuild = () => {
     clearTimeout(timer)
+    if (closed) return
     if (buildLockPaths.some((lockPath) => existsSync(lockPath))) {
       timer = setTimeout(flushRebuild, 250)
       return
@@ -909,15 +921,48 @@ function watchElectronEntrypoints(options, server, electronRuntime) {
   }
 
   const scheduleRebuild = (filePath) => {
-    if (!shouldRebuild(filePath)) return
+    if (closed || (filePath && !shouldRebuild(filePath))) return
 
     clearTimeout(timer)
     timer = setTimeout(flushRebuild, 250)
   }
 
-  server.watcher.on('add', scheduleRebuild)
-  server.watcher.on('change', scheduleRebuild)
-  server.watcher.on('unlink', scheduleRebuild)
+  const releaseWatchers = () => {
+    closed = true
+    clearTimeout(timer)
+    const failures = []
+    for (const watcher of watchers) {
+      try {
+        watcher.close()
+      } catch (error) {
+        failures.push(error)
+      }
+    }
+    return failures
+  }
+  try {
+    // renderer 的 HMR 为固定快照忽略 linked 产物；Main 持有自己的观察器，不共享该策略。
+    for (const root of watchRoots) {
+      const watcher = watch(root, { recursive: true }, (_event, filename) => {
+        // 没有 filename 时仍属于已选 Main 根，保守重建；不把未知事件当作没有改动。
+        scheduleRebuild(filename === null ? undefined : resolve(root, filename))
+      })
+      watchers.push(watcher)
+      watcher.on('error', (error) => {
+        server.config.logger.error(`Main build watcher failed at ${root}: ${error.message}`)
+      })
+    }
+  } catch (error) {
+    const failures = releaseWatchers()
+    if (failures.length)
+      throw new AggregateError([error, ...failures], 'Main build watcher setup and cleanup failed')
+    throw error
+  }
+  return async () => {
+    const failures = releaseWatchers()
+    await rebuildChain
+    if (failures.length) throw new AggregateError(failures, 'Main build watchers could not close')
+  }
 }
 
 function setupManualElectronRestart(options, server, electronRuntime) {

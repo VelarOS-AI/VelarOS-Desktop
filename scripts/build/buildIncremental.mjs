@@ -24,6 +24,7 @@ import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { resolveGeneratedPath } from '../generatedPaths.mjs'
+import { isPathInside } from './linkedWorkspacePackages.mjs'
 import { verifyElectronOutput } from './verifyElectronOutput.mjs'
 
 const ScriptDirectory = dirname(fileURLToPath(import.meta.url))
@@ -255,12 +256,7 @@ function resolveLinkedPlatformRoot() {
   if (!existsSync(linkedPlatformRoot)) return null
 
   const sourceRoot = realpathSync(linkedPlatformRoot)
-  if (
-    sourceRoot === linkedPlatformRoot ||
-    sourceRoot.startsWith(resolve(DesktopRoot, 'node_modules'))
-  ) {
-    return null
-  }
+  if (isPathInside(sourceRoot, resolve(DesktopRoot, 'node_modules'))) return null
 
   const candidate = resolve(sourceRoot, '../..')
   const manifestPath = resolve(candidate, 'package.json')
