@@ -1,11 +1,12 @@
-import { type ReactElement, useMemo, useState } from 'react'
+import { type ReactElement, useMemo } from 'react'
 
 import { isEmpty, toNullable } from '@velaros-ai/velaros/core'
 
 import { useChatStore } from '@/hooks/chat/runtime/models/chatStore'
+import { useLocalCalendarDay } from '@/hooks/ui/useLocalCalendarDay'
 import { useI18n } from '@/i18n/core/I18nContext'
 import type { TokenUsageBucket } from '@/pages/tokenUsagePage.model'
-import { buildTokenUsageOverview, formatLocalDateInput } from '@/pages/tokenUsagePage.model'
+import { buildTokenUsageOverview } from '@/pages/tokenUsagePage.model'
 import { useModelPricing } from '@/runtime/ModelPricingContext'
 import { formatCompactTokenCount, formatUsageCost } from '@/utils/tokenUsagePresentation'
 
@@ -74,12 +75,12 @@ export function ChatLaunchUsageSummary(): ReactElement {
   const { catalog: pricingCatalog } = useModelPricing()
   const sessions = useChatStore((state) => state.chat.sessions)
   const hydrated = useChatStore((state) => state.diskSessionHydrated)
-  const [now] = useState(Date.now)
+  const now = useLocalCalendarDay()
   const overview = useMemo(
     () =>
       buildTokenUsageOverview({
         sessions,
-        selection: { mode: 'month', anchorDate: formatLocalDateInput(now) },
+        selection: { mode: 'month' },
         locale,
         now,
         pricingCatalog,

@@ -28,6 +28,7 @@ import {
   useDesktopUpdateState,
 } from '@/hooks/app/useDesktopUpdate'
 import { useChatStore } from '@/hooks/chat/runtime/models/chatStore'
+import { useLocalCalendarDay } from '@/hooks/ui/useLocalCalendarDay'
 import { useTimerScope } from '@/hooks/ui/useTimerScope'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
@@ -52,7 +53,7 @@ export default function ProfilePage(): ReactElement {
   const { catalog: pricingCatalog } = useModelPricing()
   const sessions = useChatStore((store) => store.chat.sessions)
   const hydrated = useChatStore((store) => store.diskSessionHydrated)
-  const [now] = useState(Date.now)
+  const now = useLocalCalendarDay()
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [rewards, setRewards] = useState<Nullable<CloudAccountRewardsSnapshot>>(null)
   const [inviteLinkCopied, setInviteLinkCopied] = useState(false)
@@ -185,7 +186,7 @@ export default function ProfilePage(): ReactElement {
     () =>
       buildTokenUsageOverview({
         sessions,
-        selection: { mode: 'month', anchorDate: formatLocalDateInput(now) },
+        selection: { mode: 'month' },
         locale,
         minimumDate,
         now,

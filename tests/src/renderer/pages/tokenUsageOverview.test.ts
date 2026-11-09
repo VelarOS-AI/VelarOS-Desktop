@@ -10,6 +10,7 @@ import { createUsageLedger, updateUsageLedger } from '@/hooks/chat/state/session
 import {
   buildTokenUsageOverview,
   createTokenUsageOverviewBuilder,
+  type TokenUsageRangeSelection,
 } from '@/pages/tokenUsagePage.model'
 
 const now = new Date(2026, 8, 26, 18, 0).getTime()
@@ -206,4 +207,76 @@ void test('missing costs contribute zero without inventing charges', () => {
   assert.equal(overview([]).costUsd, 0)
   assert.equal(overview([usage({ provider: 'openai', model: 'unknown-model' })]).costUsd, 0)
   assert.equal(overview([usage({ provider: 'openai', costUsd: 0 })]).costUsd, 0)
+})
+
+void test('month and week keep daily buckets when account or current-date bounds leave one day', () => {
+  const firstDay = new Date(2026, 10, 1, 12).getTime()
+  const cases: Array<{ selection: TokenUsageRangeSelection; minimumDate?: string }> = [
+    { selection: { mode: 'month' } },
+    { selection: { mode: 'week' }, minimumDate: '2026-11-01' },
+    { selection: { mode: 'month', anchorDate: '2026-12-01' } },
+    { selection: { mode: 'week', anchorDate: '2026-12-10' } },
+  ]
+  for (const entry of cases) {
+    const result = buildTokenUsageOverview({
+      sessions: [],
+      locale: 'en-US',
+      now: firstDay,
+      ...entry,
+    })
+    assert.equal(
+      result.buckets.length,
+      1,
+      `${entry.selection.mode} must not become 24 calendar cells`
+    )
+    assert.equal(result.buckets[0].key, '2026-11-01')
+  }
+})
+
+void test('day and actual single-day custom ranges retain hourly detail after clipping', () => {
+  const firstDay = new Date(2026, 10, 1, 12).getTime()
+  const cases: Array<{
+    selection: TokenUsageRangeSelection
+    minimumDate?: string
+    firstKey: string
+    count: number
+  }> = [
+    { selection: { mode: 'day' }, firstKey: '2026-11-01-0', count: 24 },
+    {
+      selection: { mode: 'custom', startDate: '2026-10-15', endDate: '2026-10-15' },
+      firstKey: '2026-10-15-0',
+      count: 24,
+    },
+    {
+      selection: { mode: 'custom', startDate: '2026-10-30', endDate: '2026-11-01' },
+      minimumDate: '2026-11-01',
+      firstKey: '2026-11-01-0',
+      count: 24,
+    },
+    {
+      selection: { mode: 'custom', startDate: '2026-11-01', endDate: '2026-11-03' },
+      firstKey: '2026-11-01-0',
+      count: 24,
+    },
+    {
+      selection: { mode: 'custom', startDate: '2026-12-01', endDate: '2026-12-03' },
+      firstKey: '2026-11-01-0',
+      count: 24,
+    },
+    {
+      selection: { mode: 'custom', startDate: '2026-10-15', endDate: '2026-10-16' },
+      firstKey: '2026-10-15',
+      count: 2,
+    },
+  ]
+  for (const { count, firstKey, ...entry } of cases) {
+    const result = buildTokenUsageOverview({
+      sessions: [],
+      locale: 'en-US',
+      now: firstDay,
+      ...entry,
+    })
+    assert.equal(result.buckets.length, count)
+    assert.equal(result.buckets[0].key, firstKey)
+  }
 })

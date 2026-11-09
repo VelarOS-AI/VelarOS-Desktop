@@ -128,17 +128,20 @@ export function createTokenUsageCalendarSelection(
   }
 }
 
-interface ResolvedTokenUsageRange {
+interface TokenUsageDateRange {
   end: Date
-  hourly: boolean
   start: Date
 }
 
+interface ResolvedTokenUsageRange extends TokenUsageDateRange {
+  hourly: boolean
+}
+
 function clampRangeToAccountLifetime(
-  range: ResolvedTokenUsageRange,
+  range: TokenUsageDateRange,
   now: number,
   minimumDateValue: LooseOptional<string>
-): ResolvedTokenUsageRange {
+): TokenUsageDateRange {
   const today = startOfLocalDay(new Date(now))
   const maximumEnd = endOfLocalDay(today)
   const parsedMinimum = parseLocalDateInput(minimumDateValue)
@@ -146,20 +149,17 @@ function clampRangeToAccountLifetime(
     ? new Date(Math.min(startOfLocalDay(parsedMinimum).getTime(), today.getTime()))
     : null
 
-  if (range.start.getTime() > today.getTime())
-    return { start: today, end: maximumEnd, hourly: true }
+  if (range.start.getTime() > today.getTime()) return { start: today, end: maximumEnd }
 
   let start = range.start
   const end = new Date(Math.min(range.end.getTime(), maximumEnd.getTime()))
   if (minimumStart) {
     if (end.getTime() < minimumStart.getTime())
-      return { start: minimumStart, end: endOfLocalDay(minimumStart), hourly: true }
+      return { start: minimumStart, end: endOfLocalDay(minimumStart) }
     if (start.getTime() < minimumStart.getTime()) start = minimumStart
   }
 
-  const hourly =
-    startOfLocalDay(start).getTime() === startOfLocalDay(end).getTime() ? true : range.hourly
-  return { start, end, hourly }
+  return { start, end }
 }
 
 function resolveRange(
@@ -168,21 +168,21 @@ function resolveRange(
   minimumDateValue?: string
 ): ResolvedTokenUsageRange {
   const anchor = startOfLocalDay(parseLocalDateInput(selection.anchorDate) ?? new Date(now))
-  let range: ResolvedTokenUsageRange
+  let range: TokenUsageDateRange
 
   switch (selection.mode) {
     case 'day':
-      range = { start: anchor, end: endOfLocalDay(anchor), hourly: true }
+      range = { start: anchor, end: endOfLocalDay(anchor) }
       break
     case 'week': {
       const start = addLocalDays(anchor, -6)
-      range = { start, end: endOfLocalDay(anchor), hourly: false }
+      range = { start, end: endOfLocalDay(anchor) }
       break
     }
     case 'month': {
       const start = new Date(anchor.getFullYear(), anchor.getMonth(), 1)
       const end = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0)
-      range = { start, end: endOfLocalDay(end), hourly: false }
+      range = { start, end: endOfLocalDay(end) }
       break
     }
     case 'custom': {
@@ -195,13 +195,19 @@ function resolveRange(
       range = {
         start,
         end: endOfLocalDay(end),
-        hourly: start.getTime() === end.getTime(),
       }
       break
     }
   }
 
-  return clampRangeToAccountLifetime(range, now, minimumDateValue)
+  const clamped = clampRangeToAccountLifetime(range, now, minimumDateValue)
+  return {
+    ...clamped,
+    hourly:
+      selection.mode === 'day' ||
+      (selection.mode === 'custom' &&
+        startOfLocalDay(clamped.start).getTime() === startOfLocalDay(clamped.end).getTime()),
+  }
 }
 
 function formatProviderLabel(provider: string): string {

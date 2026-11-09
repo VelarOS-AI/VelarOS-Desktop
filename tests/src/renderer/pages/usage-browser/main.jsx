@@ -6,6 +6,10 @@ import { MemoryRouter } from 'react-router-dom'
 
 import { Result } from '@velaros-ai/velaros/core/result'
 
+import '@velaros-ai/ui/styles/tokens/design-tokens.css'
+import '@velaros-ai/ui/styles/tokens/theme-light.css'
+import '@velaros-ai/ui/styles/components/index.css'
+
 import { ChatLaunchUsageSummary } from '@/features/chat/components/ChatLaunchUsageSummary'
 import {
   getChatState,
@@ -77,6 +81,10 @@ function setScenario(name) {
     ['missing-zero', [{ ...missing, costUsd: 0 }]],
   ]).get(name)
   if (!records) throw new Error(`Unsupported usage scenario: ${name}`)
+  installUsageRecords(records)
+}
+
+function installUsageRecords(records) {
   const session = createSession({ id: 'usage-session', folderId: 'usage-folder', space: 'system' })
   session.runtime.usageTelemetry = createUsageLedger(records)
   const folder = {
@@ -139,8 +147,8 @@ window.usageProof = {
   requestCatalog() {
     return new Promise((resolve) => catalogRequests.push({ resolve, settled: false }))
   },
-  completeCatalog() {
-    const request = catalogRequests[0]
+  completeCatalog(index = 0) {
+    const request = catalogRequests[index]
     if (!request || request.settled) throw new Error('Expected one pending catalog request')
     request.settled = true
     request.resolve(
@@ -174,6 +182,13 @@ window.usageProof = {
     flushSync(() => setChatDiskSessionHydrated(true))
   },
   setScenario,
+  setRecords(records) {
+    installUsageRecords(records.map(usage))
+  },
+  setDocumentHidden(hidden) {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: hidden })
+    document.dispatchEvent(new Event('visibilitychange'))
+  },
   completeLateUsage() {
     flushSync(() =>
       setChatState((state) => ({
@@ -207,5 +222,6 @@ window.usageProof = {
   unmount() {
     flushSync(() => root.unmount())
     root = null
+    delete document.hidden
   },
 }

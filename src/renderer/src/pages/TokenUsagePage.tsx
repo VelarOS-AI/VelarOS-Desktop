@@ -27,6 +27,7 @@ import { SegmentedControl } from '@velaros-ai/ui/primitives/forms/SegmentedContr
 import { isEmpty, isPresent } from '@velaros-ai/velaros/core'
 
 import { useChatStore } from '@/hooks/chat/runtime/models/chatStore'
+import { useLocalCalendarDay } from '@/hooks/ui/useLocalCalendarDay'
 import { useI18n } from '@/i18n/core/I18nContext'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 import { useModelPricing } from '@/runtime/ModelPricingContext'
@@ -294,11 +295,8 @@ export default function TokenUsagePage(): ReactElement {
   const { catalog: pricingCatalog } = useModelPricing()
   const sessions = useChatStore((state) => state.chat.sessions)
   const hydrated = useChatStore((state) => state.diskSessionHydrated)
-  const [now] = useState(Date.now)
-  const [rangeSelection, setRangeSelection] = useState<TokenUsageRangeSelection>(() => ({
-    mode: 'month',
-    anchorDate: formatLocalDateInput(now),
-  }))
+  const now = useLocalCalendarDay()
+  const [rangeSelection, setRangeSelection] = useState<TokenUsageRangeSelection>({ mode: 'month' })
   const registeredAt =
     accountState.status === 'ready' ? accountState.snapshot.account.registeredAt : undefined
   const registeredTimestamp = registeredAt ? Date.parse(registeredAt) : Number.NaN
@@ -337,8 +335,7 @@ export default function TokenUsagePage(): ReactElement {
 
   const handleRangeChange = (nextRange: Nullable<Required<CalendarDateRangeValue>>): void => {
     if (!nextRange) {
-      const today = formatLocalDateInput(Date.now())
-      setRangeSelection({ mode: 'day', anchorDate: today })
+      setRangeSelection({ mode: 'day' })
       return
     }
 
