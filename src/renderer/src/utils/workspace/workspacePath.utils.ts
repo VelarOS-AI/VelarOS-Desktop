@@ -1,11 +1,7 @@
 import { type ProjectRootEntry } from '@velaros/ipc'
 
-import { isBlank, isEmpty, toNullable } from '@velaros-ai/velaros/core'
+import { assertPresent, isBlank, isEmpty, toNullable } from '@velaros-ai/velaros/core'
 import { currentPlatform as platformCompatibility } from '@velaros-ai/velaros/core/platform'
-
-function normalizePathForMatch(path: string): string {
-  return platformCompatibility.normalizePathTextForComparison(path)
-}
 
 function looksLikeShellCommandText(value: string): boolean {
   const normalized = value.trim()
@@ -17,7 +13,7 @@ function looksLikeShellCommandText(value: string): boolean {
 }
 
 function readCompactPathSuffix(path: string): Nullable<string> {
-  const normalizedPath = normalizePathForMatch(path)
+  const normalizedPath = platformCompatibility.normalizePathTextForComparison(path)
   const asciiIndex = normalizedPath.indexOf('...')
   const unicodeIndex = normalizedPath.indexOf('…')
   const compactIndex =
@@ -38,14 +34,16 @@ function findCandidateByCompactSuffix(
   candidatePaths: readonly string[]
 ): Nullable<string> {
   const suffix = readCompactPathSuffix(path)
-  const normalizedPath = normalizePathForMatch(path)
+  const normalizedPath = platformCompatibility.normalizePathTextForComparison(path)
   const hasPathSeparator = /[\\/]/.test(path)
 
   if (!suffix && (hasPathSeparator || isBlank(normalizedPath))) return null
 
-  const normalizedSuffix = suffix ? normalizePathForMatch(suffix) : normalizedPath
+  const normalizedSuffix = suffix
+    ? platformCompatibility.normalizePathTextForComparison(suffix)
+    : normalizedPath
   const matchingCandidate = candidatePaths.find((candidate) => {
-    const normalizedCandidate = normalizePathForMatch(candidate)
+    const normalizedCandidate = platformCompatibility.normalizePathTextForComparison(candidate)
 
     return (
       normalizedCandidate === normalizedSuffix ||
@@ -63,10 +61,12 @@ function resolveCompactPathFromRoot(path: string, workspaceRoot?: string): Nulla
   if (!suffix || !normalizedRoot || !platformCompatibility.isAbsolutePathText(normalizedRoot))
     return null
 
-  const rootSegments = normalizePathForMatch(normalizedRoot)
+  const rootSegments = platformCompatibility
+    .normalizePathTextForComparison(normalizedRoot)
     .split('/')
     .filter((value) => !!value)
-  const suffixSegments = normalizePathForMatch(suffix)
+  const suffixSegments = platformCompatibility
+    .normalizePathTextForComparison(suffix)
     .split('/')
     .filter((value) => !!value)
   const maxOverlap = Math.min(rootSegments.length, suffixSegments.length)
@@ -116,19 +116,14 @@ export function resolveWorkspacePath(
   )
 }
 
-function isPathInsideRoot(path: string, root: string): boolean {
-  const normalizedPath = normalizePathForMatch(path)
-  const normalizedRoot = normalizePathForMatch(root)
-
-  return normalizedPath === normalizedRoot || normalizedPath.startsWith(`${normalizedRoot}/`)
-}
-
-function compareRootLengthDescending(left: ProjectRootEntry, right: ProjectRootEntry): number {
-  return normalizePathForMatch(right.path).length - normalizePathForMatch(left.path).length
-}
-
 function getSortedProjectRoots(projectRoots: readonly ProjectRootEntry[]): ProjectRootEntry[] {
-  return [...projectRoots].filter((root) => root.path.trim()).sort(compareRootLengthDescending)
+  return [...projectRoots]
+    .filter((root) => root.path.trim())
+    .sort(
+      (left, right) =>
+        platformCompatibility.normalizePathTextForComparison(right.path).length -
+        platformCompatibility.normalizePathTextForComparison(left.path).length
+    )
 }
 
 export function findWorkspaceRootForPath(
@@ -145,34 +140,24 @@ export function findWorkspaceRootForPath(
 
   return toNullable(
     getSortedProjectRoots(projectRoots).find(
-      (root) => root.exists && isPathInsideRoot(normalizedPath, root.path)
+      (root) => root.exists && platformCompatibility.isPathTextInside(normalizedPath, root.path)
     )
   )
 }
 
-function getRelativePath(path: string, root: string): string {
-  const normalizedPath = normalizePathForMatch(path)
-  const normalizedRoot = normalizePathForMatch(root)
-
-  if (normalizedPath === normalizedRoot) return '.'
-
-  return normalizedPath.slice(normalizedRoot.length).replace(/^\/+/, '')
-}
-
-function getWorkspaceRootName(root: ProjectRootEntry): string {
-  return platformCompatibility.getPathTextBaseName(root.path)
-}
-
 function formatWorkspacePath(path: string, root: ProjectRootEntry): string {
-  const workspaceName = getWorkspaceRootName(root)
-  const relativePath = getRelativePath(path, root.path)
+  const workspaceName = platformCompatibility.getPathTextBaseName(root.path)
+  const relativePath = platformCompatibility.relativePathTextInside(path, root.path)
+  assertPresent(relativePath, '工作区路径必须位于已匹配的项目根内')
 
-  return relativePath === '.' ? workspaceName : `${workspaceName}/${relativePath}`
+  return relativePath === '.'
+    ? workspaceName
+    : `${workspaceName.replace(/\/$/u, '')}/${relativePath}`
 }
 
 function getRootTextCandidates(root: ProjectRootEntry): string[] {
   const normalizedRoot = platformCompatibility.trimTrailingPathTextSeparators(root.path)
-  const slashNormalizedRoot = normalizePathForMatch(root.path)
+  const slashNormalizedRoot = platformCompatibility.normalizePathTextForComparison(root.path)
   const escapedSpaceRoot = normalizedRoot.replaceAll(' ', '\\ ')
 
   return Array.from(new Set([normalizedRoot, slashNormalizedRoot, escapedSpaceRoot])).sort(

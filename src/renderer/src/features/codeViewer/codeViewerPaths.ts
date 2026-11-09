@@ -1,7 +1,7 @@
 import { currentPlatform as platformCompatibility } from '@velaros-ai/velaros/core/platform'
 /** 查看器路径规整：绝对 / 相对聊天路径统一折算成工作区相对路径。 */
 
-/** 与旧 workbench chat 路径语义对齐：根外绝对路径返回 null,根本身返回 '.'。 */
+/** 根外绝对路径返回 null，根本身返回 '.'；包含关系与平台路径规则共用一个实现。 */
 export function resolveWorkspaceRelativePath(
   path: string,
   workspaceRootPath: string
@@ -12,13 +12,7 @@ export function resolveWorkspaceRelativePath(
   if (!platformCompatibility.isAbsolutePathText(trimmedPath))
     return platformCompatibility.stripLeadingPathTextSeparators(trimmedPath.replace(/^\.\//, ''))
 
-  const normalizedPath = platformCompatibility.normalizePathTextForComparison(trimmedPath)
-  const normalizedRoot = platformCompatibility.normalizePathTextForComparison(workspaceRootPath)
-
-  if (normalizedPath === normalizedRoot) return '.'
-  if (!normalizedPath.startsWith(`${normalizedRoot}/`)) return null
-
-  return normalizedPath.slice(normalizedRoot.length).replace(/^\/+/, '')
+  return platformCompatibility.relativePathTextInside(trimmedPath, workspaceRootPath)
 }
 
 export function normalizeWorkspaceRootPath(path: LooseOptional<string>): string {
