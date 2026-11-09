@@ -135,18 +135,22 @@ export class WindowsArchiveUpdater extends AppUpdater {
   async #performPreparation(archive: string, version: string, sha512: string): Promise<void> {
     const helperDirectory = await mkdtemp(join(tmpdir(), 'velaros-update-helper-'))
     const prepared: PreparedWindowsUpdate = { helperDirectory, retiring: false }
-    const job = {
-      appId: this.options.appId,
-      appDir: dirname(this.options.executable),
-      executable: basename(this.options.executable),
-      userDataDir: this.options.userDataDirectory,
-      archive,
-      version,
-      sha512,
-      pid: process.pid,
-      restart: false,
-    }
     try {
+      prepared.workRoot = await mkdtemp(
+        join(dirname(dirname(this.options.executable)), '.velaros-update-')
+      )
+      const job = {
+        appId: this.options.appId,
+        appDir: dirname(this.options.executable),
+        executable: basename(this.options.executable),
+        userDataDir: this.options.userDataDirectory,
+        workRoot: prepared.workRoot,
+        archive,
+        version,
+        sha512,
+        pid: process.pid,
+        restart: false,
+      }
       await mkdir(this.options.userDataDirectory, { recursive: true })
       await copyFile(this.options.nodeExecutable, join(helperDirectory, 'node.exe'))
       await copyFile(this.options.workerFile, join(helperDirectory, 'update.cjs'))
@@ -166,7 +170,6 @@ export class WindowsArchiveUpdater extends AppUpdater {
       )
       const failure = await prepared.helper.closed
       if (failure) throw failure
-      prepared.workRoot = await this.#readPreparedWorkRoot(helperDirectory)
       await this.#armWorker(prepared)
     } catch (error) {
       try {
@@ -251,32 +254,10 @@ export class WindowsArchiveUpdater extends AppUpdater {
     })
   }
 
-  async #readPreparedWorkRoot(helperDirectory: string): Promise<string> {
-    const prepared: unknown = JSON.parse(
-      await readFile(join(helperDirectory, 'prepared.json'), 'utf8')
-    )
-    if (
-      !isPlainObject(prepared) ||
-      !isString(prepared.workRoot) ||
-      !isAbsolute(prepared.workRoot) ||
-      dirname(prepared.workRoot) !== dirname(dirname(this.options.executable)) ||
-      !/^\.velaros-update-[\w-]+$/u.test(basename(prepared.workRoot))
-    )
-      throw new AppError('IO', 'Invalid prepared Windows update cleanup path.')
-    return prepared.workRoot
-  }
-
   async #retirePreparedUpdate(prepared: PreparedWindowsUpdate): Promise<void> {
     if (prepared.helper) await prepared.helper.closed
     if (!prepared.workRoot) {
-      try {
-        prepared.workRoot = await this.#readPreparedWorkRoot(prepared.helperDirectory)
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-      }
-    }
-    if (!prepared.workRoot) {
-      // 复制运行时或写 job 失败，尚无 prepared 资源时，只收回本次确定创建的 helper。
+      // 工作根分配失败时，只有 helper 已被本次准备操作创建。
       await rm(prepared.helperDirectory, { recursive: true, force: true })
       return
     }

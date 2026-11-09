@@ -9,6 +9,8 @@ import {
   readFile,
   realpath,
   rm,
+  rmdir,
+  symlink,
   writeFile,
 } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -67,6 +69,7 @@ async function fixture(t, overrides = {}) {
   await writeFile(archive, await zip.generateAsync({ type: 'nodebuffer' }))
   const job = {
     appDir,
+    workRoot: await mkdtemp(join(root, '.velaros-update-')),
     userDataDir,
     archive,
     sha512: await digest(archive, 'sha512', 'base64'),
@@ -232,14 +235,41 @@ test(
 test('rejects corrupt archives, wrong product, wrong version, and modified staging', async (t) => {
   const first = await fixture(t)
   await assert.rejects(
+    prepare({ ...first.job, workRoot: undefined }, first.helper),
+    /Invalid Windows update job/u
+  )
+  const linkedWorkRoot = join(first.root, '.velaros-update-link')
+  await symlink(
+    first.job.workRoot,
+    linkedWorkRoot,
+    process.platform === 'win32' ? 'junction' : 'dir'
+  )
+  await assert.rejects(
+    prepare({ ...first.job, workRoot: linkedWorkRoot }, first.helper),
+    /work directory must be a real directory/u
+  )
+  await assert.rejects(
     prepare({ ...first.job, sha512: Buffer.alloc(64).toString('base64') }, first.helper),
     /checksum/u
   )
+  assert.deepEqual(await readdir(first.job.workRoot), [])
   const wrong = await fixture(t, { appId: 'another.product' })
   await assert.rejects(prepare(wrong.job, wrong.helper), /different application/u)
+  assert.equal(
+    await readFile(join(wrong.job.workRoot, 'next', wrong.job.executable), 'utf8'),
+    'new exe'
+  )
   const version = await fixture(t, { version: '9.0.0' })
   await assert.rejects(prepare(version.job, version.helper), /version mismatch/u)
+  assert.equal(
+    await readFile(join(version.job.workRoot, 'next', version.job.executable), 'utf8'),
+    'new exe'
+  )
   const prepared = await prepare(first.job, first.helper)
+  await assert.rejects(
+    replaceApplication(first.job, { ...prepared, workRoot: wrong.job.workRoot }),
+    /Invalid prepared Windows update/u
+  )
   await writeFile(join(prepared.workRoot, 'next/resources/app.asar'), 'changed')
   await assert.rejects(replaceApplication(first.job, prepared), /modified/u)
   assert.equal(await readFile(join(first.job.appDir, first.job.executable), 'utf8'), 'old exe')
@@ -329,6 +359,9 @@ for (const action of ['close', 'install', 'replace']) {
     { timeout: 30_000 },
     async (t) => {
       const { root, job } = await fixture(t)
+      assert.equal(dirname(job.workRoot), root)
+      assert.ok(basename(job.workRoot).startsWith('.velaros-update-'))
+      await rmdir(job.workRoot)
       const bundledWorker = join(root, 'worker.cjs')
       await build({
         entryPoints: [workerPath],

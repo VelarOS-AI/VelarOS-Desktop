@@ -54,6 +54,11 @@ async function validateJob(job) {
     !path.isAbsolute(job.appDir) ||
     !path.isAbsolute(job.userDataDir) ||
     !path.isAbsolute(job.archive) ||
+    typeof job.workRoot !== 'string' ||
+    !path.isAbsolute(job.workRoot) ||
+    path.dirname(job.workRoot) !== path.dirname(job.appDir) ||
+    !/^\.velaros-update-[\w-]+$/u.test(path.basename(job.workRoot)) ||
+    path.resolve(job.workRoot).toLowerCase() === path.resolve(job.appDir).toLowerCase() ||
     path.dirname(job.appDir) === job.appDir ||
     path.basename(job.executable) !== job.executable ||
     !job.executable.endsWith('.exe') ||
@@ -78,6 +83,15 @@ async function validateJob(job) {
   const executable = await fs.lstat(path.join(appDir, job.executable))
   if (!executable.isFile() || executable.isSymbolicLink())
     throw new Error('Installed executable is invalid.')
+  const workRoot = await fs.lstat(job.workRoot)
+  if (
+    !workRoot.isDirectory() ||
+    workRoot.isSymbolicLink() ||
+    (await fs.realpath(job.workRoot)).toLowerCase() !== path.resolve(job.workRoot).toLowerCase()
+  )
+    throw new Error(
+      'Windows update work directory must be a real directory and must not be a link.'
+    )
 }
 
 async function readManifest(directory, job) {
@@ -119,54 +133,41 @@ async function prepare(job, helperDir) {
   await validateJob(job)
   if ((await digest(job.archive, 'sha512', 'base64')) !== job.sha512)
     throw new Error('Windows update checksum mismatch.')
-  let workRoot
-  try {
-    workRoot = await fs.mkdtemp(path.join(path.dirname(job.appDir), '.velaros-update-'))
-  } catch (error) {
-    if (error.code === 'EACCES' || error.code === 'EPERM') {
-      throw new Error('更新目录需要管理员权限。请以管理员身份运行应用后重试。')
-    }
-    throw error
-  }
+  const workRoot = job.workRoot
   const stage = path.join(workRoot, 'next')
-  try {
-    await fs.mkdir(stage)
-    let expandedBytes = 0
-    let count = 0
-    const names = new Set()
-    await extractZip(job.archive, {
-      dir: stage,
-      onEntry(entry) {
-        validateEntry(entry.fileName, entry.externalFileAttributes)
-        expandedBytes += entry.uncompressedSize
-        count += 1
-        const name = entry.fileName.toLowerCase()
-        if (
-          expandedBytes > 8 * 1024 ** 3 ||
-          count > 150_000 ||
-          names.has(name) ||
-          entry.generalPurposeBitFlag & 1
-        ) {
-          throw new Error('Invalid or oversized Windows update archive.')
-        }
-        names.add(name)
-      },
-    })
-    const incoming = await readManifest(stage, job)
-    const installed = await readManifest(job.appDir, job)
-    if (incoming.version !== job.version) throw new Error('Windows update version mismatch.')
-    const files = await inventory(stage)
-    const prepared = {
-      workRoot,
-      files,
-      managedEntries: [...new Set([...incoming.entries, ...installed.entries])],
-    }
-    await fs.writeFile(path.join(helperDir, 'prepared.json'), JSON.stringify(prepared))
-    return prepared
-  } catch (error) {
-    await fs.rm(workRoot, { recursive: true, force: true })
-    throw error
+  await fs.mkdir(stage)
+  let expandedBytes = 0
+  let count = 0
+  const names = new Set()
+  await extractZip(job.archive, {
+    dir: stage,
+    onEntry(entry) {
+      validateEntry(entry.fileName, entry.externalFileAttributes)
+      expandedBytes += entry.uncompressedSize
+      count += 1
+      const name = entry.fileName.toLowerCase()
+      if (
+        expandedBytes > 8 * 1024 ** 3 ||
+        count > 150_000 ||
+        names.has(name) ||
+        entry.generalPurposeBitFlag & 1
+      ) {
+        throw new Error('Invalid or oversized Windows update archive.')
+      }
+      names.add(name)
+    },
+  })
+  const incoming = await readManifest(stage, job)
+  const installed = await readManifest(job.appDir, job)
+  if (incoming.version !== job.version) throw new Error('Windows update version mismatch.')
+  const files = await inventory(stage)
+  const prepared = {
+    workRoot,
+    files,
+    managedEntries: [...new Set([...incoming.entries, ...installed.entries])],
   }
+  await fs.writeFile(path.join(helperDir, 'prepared.json'), JSON.stringify(prepared))
+  return prepared
 }
 
 async function retry(operation, timeout = 30_000) {
@@ -185,8 +186,8 @@ async function retry(operation, timeout = 30_000) {
 function validatePrepared(prepared, job) {
   if (
     !prepared ||
-    path.dirname(prepared.workRoot) !== path.dirname(job.appDir) ||
-    !/^\.velaros-update-[\w-]+$/u.test(path.basename(prepared.workRoot)) ||
+    typeof prepared.workRoot !== 'string' ||
+    prepared.workRoot !== job.workRoot ||
     !Array.isArray(prepared.files) ||
     !Array.isArray(prepared.managedEntries)
   ) {
