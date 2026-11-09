@@ -213,6 +213,8 @@ for (const action of ['close', 'install', 'replace']) {
       await build({
         stdin: {
           contents: `
+          import { readdir, readFile } from 'node:fs/promises'
+          import { join } from 'node:path'
           import { WindowsArchiveUpdater } from './src/main/infrastructure/native/WindowsArchiveUpdater.ts'
           const updater = new WindowsArchiveUpdater(JSON.parse(process.env.UPDATE_OPTIONS))
           updater.autoInstallOnAppQuit = true
@@ -222,8 +224,15 @@ for (const action of ['close', 'install', 'replace']) {
             provider: { resolveFiles: () => [{ url: new URL('https://updates.test/update.zip'), info: { sha512: process.env.UPDATE_SHA512 } }] }
           } }
           await updater.doDownloadUpdate(downloadOptions)
-          if (process.env.UPDATE_ACTION === 'replace') await updater.doDownloadUpdate(downloadOptions)
-          process.send({ downloaded: true })
+          let retired
+          if (process.env.UPDATE_ACTION === 'replace') {
+            const name = (await readdir(process.env.TMPDIR)).find(name => name.startsWith('velaros-update-helper-'))
+            const helperDirectory = join(process.env.TMPDIR, name)
+            const { workRoot } = JSON.parse(await readFile(join(helperDirectory, 'prepared.json'), 'utf8'))
+            retired = { helperDirectory, workRoot }
+            await updater.doDownloadUpdate(downloadOptions)
+          }
+          process.send({ downloaded: true, retired })
           process.once('message', (action) => {
             if (action === 'install') updater.quitAndInstall(true, false)
             else process.exit(0)
@@ -298,6 +307,16 @@ for (const action of ['close', 'install', 'replace']) {
       ])
       assert.equal(downloaded.downloaded, true)
       assert.equal(await readFile(join(job.appDir, job.executable), 'utf8'), 'old exe')
+      if (action === 'replace') {
+        await assert.rejects(readFile(join(downloaded.retired.helperDirectory, 'prepared.json')), {
+          code: 'ENOENT',
+        })
+        await assert.rejects(readdir(downloaded.retired.workRoot), { code: 'ENOENT' })
+        assert.deepEqual(await readdir(join(job.userDataDir, 'windows-update-cleanup')), [])
+        await assert.rejects(readFile(join(job.userDataDir, 'windows-update-result.json')), {
+          code: 'ENOENT',
+        })
+      }
       const helperDirectories = (await readdir(root))
         .filter((name) => name.startsWith('velaros-update-helper-'))
         .map((name) => join(root, name))

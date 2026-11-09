@@ -282,10 +282,8 @@ async function run(command, helperDir) {
     process.send({ ready: true })
     // 可以等待任意长的使用时间；父进程退出后才进入有超时的文件释放等待。
     await disconnected
-    if (cancelled) {
-      await fs.rm(prepared.workRoot, { recursive: true, force: true })
-      return
-    }
+    // 父进程在收到真实 close 后接管 prepared 与独立 Node 的回收。
+    if (cancelled) return
     if (!install) return
   } else {
     process.send?.({ ready: true })

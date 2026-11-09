@@ -1,23 +1,45 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { EventEmitter } from 'node:events'
+import { watch } from 'node:fs'
 import * as files from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 
 import { mock, spyOn, test } from 'bun:test'
 
+import { Log } from '@velaros-ai/velaros/core'
+
+import { resolveStandardNodeExecutable } from '@main/infrastructure/StandardNodeRuntime'
+
 const remove = files.rm
 let workRoot = ''
 let failCleanup = true
 const cleanupFailed = Promise.withResolvers<void>()
 const receiptRemoved = Promise.withResolvers<void>()
+let fixtureArchive = ''
+let retiredRemoval: Nullable<{
+  paths: string[]
+  removed: string[]
+  done: ReturnType<typeof Promise.withResolvers<void>>
+}> = null
 
 class ReceiptTestUpdater extends EventEmitter {
   public readonly app = { version: '1.0.1' }
 
   public dispatchError(error: Error): void {
     this.emit('error', error)
+  }
+
+  public async executeDownload(options: {
+    done(event: { downloadedFile: string }): Promise<void>
+  }): Promise<string[]> {
+    await options.done({ downloadedFile: fixtureArchive })
+    return []
+  }
+
+  public dispatchUpdateDownloaded(event: unknown): void {
+    this.emit('update-downloaded', event)
   }
 }
 
@@ -34,6 +56,10 @@ void mock.module('node:fs/promises', () => ({
       throw Object.assign(new Error('The backup is still in use'), { code: 'EPERM' })
     }
     await remove(...args)
+    if (retiredRemoval?.paths.includes(String(args[0]))) {
+      retiredRemoval.removed.push(String(args[0]))
+      if (String(args[0]) === retiredRemoval.paths.at(-1)) retiredRemoval.done.resolve()
+    }
     if (String(args[0]).endsWith('windows-update-result.json')) receiptRemoved.resolve()
   },
 }))
@@ -116,3 +142,153 @@ test('successful update cleanup waits for its publisher and retries both resourc
     await remove(helperDirectory, { recursive: true, force: true })
   }
 })
+
+test('failed arm waits for a real helper close, preserves its error and rollback evidence, then retries retired cleanup', async () => {
+  const temporaryRoot = await files.realpath(tmpdir())
+  const root = await files.mkdtemp(join(temporaryRoot, 'velaros-update-arm-'))
+  const userDataDirectory = join(root, 'profile')
+  const candidateRoot = join(root, '.velaros-update-candidate')
+  const backup = join(candidateRoot, 'previous')
+  const reportFile = join(root, 'watcher.json')
+  const workerFile = join(root, 'worker.cjs')
+  await files.mkdir(backup, { recursive: true })
+  await files.writeFile(join(backup, 'only-backup.bin'), 'unique rollback copy')
+  fixtureArchive = join(root, 'archive.zip')
+  await files.writeFile(
+    workerFile,
+    `
+    const fs = require('node:fs')
+    const path = require('node:path')
+    const directory = process.argv[3]
+    const job = JSON.parse(fs.readFileSync(path.join(directory, 'job.json'), 'utf8'))
+    const root = path.dirname(job.archive)
+    if (process.argv[2] === 'prepare') {
+      fs.writeFileSync(path.join(directory, 'prepared.json'), JSON.stringify({ workRoot: path.join(root, '.velaros-update-candidate') }))
+    } else {
+      process.on('message', () => {})
+      process.send({ error: 'Arm fixture rejected' }, () => {
+        fs.writeFileSync(path.join(root, 'watcher.tmp'), JSON.stringify({ pid: process.pid, directory }))
+        fs.renameSync(path.join(root, 'watcher.tmp'), path.join(root, 'watcher.json'))
+      })
+    }
+  `
+  )
+  const reported = Promise.withResolvers<{ pid: number; directory: string }>()
+  const observer = watch(root, (_event, name) => {
+    if (name !== 'watcher.json') return
+    void files
+      .readFile(reportFile, 'utf8')
+      .then((bytes) => reported.resolve(JSON.parse(bytes)), reported.reject)
+  })
+  let watcherPid: Nullable<number> = null
+  let helperDirectory: Nullable<string> = null
+  let operation: Nullable<Promise<string[]>> = null
+  let settled = false
+  const cleanupFailures: unknown[] = []
+  try {
+    const options = {
+      appId: 'com.velaros.desktop',
+      executable: join(root, 'app', 'VelarOS.exe'),
+      nodeExecutable: resolveStandardNodeExecutable(),
+      workerFile,
+      userDataDirectory,
+    }
+    const updater = new WindowsArchiveUpdater(options)
+    // AppUpdater 下载端口交付现成归档；这里继续经过真实 doDownloadUpdate → prepare/arm 链。
+    const download = Reflect.get(updater, 'doDownloadUpdate')
+    assert.equal(typeof download, 'function')
+    operation = Reflect.apply(download, updater, [
+      {
+        updateInfoAndProvider: {
+          info: { version: '1.0.1' },
+          provider: {
+            resolveFiles: () => [
+              { url: new URL('https://updates.test/update.zip'), info: { sha512: 'fixture' } },
+            ],
+          },
+        },
+      },
+    ])
+    void operation!.then(
+      () => {
+        settled = true
+      },
+      () => {
+        settled = true
+      }
+    )
+    const report = await reported.promise
+    watcherPid = report.pid
+    helperDirectory = report.directory
+    assert.equal(process.kill(watcherPid, 0), true)
+    assert.equal(settled, false)
+    assert.equal(
+      JSON.parse(await files.readFile(join(helperDirectory, 'prepared.json'), 'utf8')).workRoot,
+      candidateRoot
+    )
+    const record = join(
+      userDataDirectory,
+      'windows-update-cleanup',
+      `${basename(helperDirectory)}.json`
+    )
+    await assert.rejects(files.stat(record), { code: 'ENOENT' })
+
+    process.kill(watcherPid)
+    await assert.rejects(operation!, /Arm fixture rejected/u)
+    watcherPid = null
+    assert.equal(
+      await files.readFile(join(backup, 'only-backup.bin'), 'utf8'),
+      'unique rollback copy'
+    )
+    assert.deepEqual(JSON.parse(await files.readFile(record, 'utf8')), {
+      helperDirectory,
+      workRoot: candidateRoot,
+      helperPid: report.pid,
+    })
+    assert.equal(
+      JSON.parse(await files.readFile(join(helperDirectory, 'prepared.json'), 'utf8')).workRoot,
+      candidateRoot
+    )
+
+    assert.equal(dirname(backup), candidateRoot)
+    assert.equal(dirname(candidateRoot), root)
+    await remove(backup, { recursive: true })
+    retiredRemoval = {
+      paths: [candidateRoot, helperDirectory, record],
+      removed: [],
+      done: Promise.withResolvers<void>(),
+    }
+    new WindowsArchiveUpdater(options)
+    await retiredRemoval.done.promise
+    assert.deepEqual(retiredRemoval.removed, retiredRemoval.paths)
+    await assert.rejects(files.stat(record), { code: 'ENOENT' })
+    await assert.rejects(files.stat(helperDirectory), { code: 'ENOENT' })
+    await assert.rejects(files.stat(candidateRoot), { code: 'ENOENT' })
+  } finally {
+    observer.close()
+    if (watcherPid !== null) {
+      try {
+        process.kill(watcherPid)
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ESRCH') {
+          cleanupFailures.push(error)
+          Log.tag('WindowsArchiveUpdaterTest').caught(
+            'Could not stop the arm fixture helper',
+            error
+          )
+        }
+      }
+    }
+    if (operation) await Promise.allSettled([operation])
+    retiredRemoval = null
+    assert.equal(dirname(resolve(root)), temporaryRoot)
+    assert.ok(basename(root).startsWith('velaros-update-arm-'))
+    if (helperDirectory) {
+      assert.equal(dirname(resolve(helperDirectory)), temporaryRoot)
+      assert.ok(basename(helperDirectory).startsWith('velaros-update-helper-'))
+      await remove(helperDirectory, { recursive: true, force: true })
+    }
+    await remove(root, { recursive: true, force: true })
+  }
+  assert.deepEqual(cleanupFailures, [], 'Fixture helper cleanup failed')
+}, 10_000)
