@@ -149,7 +149,11 @@ export class FeatureImport {
       )
       return { directory: content, definition, release }
     } catch (error) {
-      await release()
+      try {
+        await release()
+      } catch (cleanupError) {
+        throw new AggregateError([error, cleanupError], 'Feature import and staging cleanup failed')
+      }
       throw error
     }
   }

@@ -118,10 +118,32 @@ export class PluginStore {
         await readFile(join(content, skill, 'package.json'), 'utf8')
       await mkdir(join(this.root, 'packages'), { recursive: true, mode: 0o700 })
       await rename(content, directory)
-      return { generation, directory }
-    } finally {
-      await rm(staging, { recursive: true, force: true })
+    } catch (error) {
+      try {
+        await rm(staging, { recursive: true, force: true })
+      } catch (cleanupError) {
+        throw new AggregateError(
+          [error, cleanupError],
+          'Plugin archive preparation and staging cleanup failed'
+        )
+      }
+      throw error
     }
+    try {
+      await rm(staging, { recursive: true, force: true })
+    } catch (cleanupError) {
+      // 回执交付前目录仍属于准备者；不能让调用方拿不到它却留下无人负责的已移动内容。
+      try {
+        await this.discard(generation)
+      } catch (rollbackError) {
+        throw new AggregateError(
+          [cleanupError, rollbackError],
+          `Plugin staging cleanup and prepared directory rollback failed: ${directory}`
+        )
+      }
+      throw cleanupError
+    }
+    return { generation, directory }
   }
 
   public async discard(generation: string): Promise<void> {
