@@ -423,6 +423,70 @@ test('取消分发替换会保留旧代次，服务关闭等待取消回执', as
   )
 })
 
+for (const operation of ['enable', 'remove'] as const)
+  test(`关闭等待已受理的 ${operation}，并拒绝后续变更`, async () => {
+    const f = await fixture()
+    await f.installSource()
+    const entered = Promise.withResolvers<void>()
+    const resume = Promise.withResolvers<void>()
+    if (operation === 'enable') {
+      const persist = f.store.setEnabled.bind(f.store)
+      f.store.setEnabled = async (id, enabled) => {
+        entered.resolve()
+        await resume.promise
+        await persist(id, enabled)
+      }
+    } else {
+      const remove = f.registry.remove.bind(f.registry)
+      f.registry.remove = async (id) => {
+        entered.resolve()
+        await resume.promise
+        await remove(id)
+      }
+    }
+    const changing =
+      operation === 'enable' ? f.service.setEnabled('review', false) : f.service.remove('review')
+    await entered.promise
+    let closed = false
+    const closing = f.service.dispose().then(() => {
+      closed = true
+    })
+    try {
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      expect(closed).toBe(false)
+      await expect(f.service.setEnabled('review', true)).rejects.toMatchObject({ code: 'CLOSED' })
+      await expect(f.service.remove('review')).rejects.toMatchObject({ code: 'CLOSED' })
+      await expect(
+        f.service.install({ path: f.source, requestId: randomUUID() })
+      ).rejects.toMatchObject({ code: 'CLOSED' })
+    } finally {
+      resume.resolve()
+      await Promise.allSettled([changing, closing])
+    }
+    expect(closed).toBe(true)
+    await changing
+    const feature = (await f.service.catalog()).find((item) => item.id === 'review')
+    if (operation === 'enable') expect(feature?.enabled).toBe(false)
+    else expect(feature).toBeUndefined()
+  })
+
+test('卸载已经提交时，即使后续回收失败也发布真实目录变更', async () => {
+  const f = await fixture()
+  await f.installSource()
+  let changes = 0
+  f.service.subscribe(() => {
+    changes++
+  })
+  const failure = new Error('fixture collection failed')
+  f.registry.collect = async () => {
+    throw failure
+  }
+  await expect(f.service.remove('review')).rejects.toBe(failure)
+  expect(changes).toBe(1)
+  expect(await f.registry.list()).toEqual([])
+  expect((await f.service.catalog()).some((item) => item.id === 'review')).toBe(false)
+})
+
 test('分发归档中的链接和旧插件额外宿主授权不能进入能力库', async () => {
   const links = await fixture()
   await links.packagePlugin(async (source) => {

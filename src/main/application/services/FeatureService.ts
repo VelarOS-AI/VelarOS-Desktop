@@ -44,7 +44,7 @@ export class FeatureService {
   private readonly queue = createKeyedSerialQueue()
   private readonly listeners = new Set<() => void>()
   private readonly pending = new Map<string, AbortController>()
-  private readonly installations = new Set<Promise<void>>()
+  private readonly mutations = new Set<Promise<unknown>>()
   private readonly definitions = new Map<string, FeatureDefinition>()
   private currentCatalog: FeatureCatalogSnapshot = { request: 0, records: [], features: [] }
   private catalogRequest = 0
@@ -173,33 +173,42 @@ export class FeatureService {
       { unref: true }
     )
     this.pending.set(request.requestId, controller)
-    const operation = (async (): Promise<void> => {
-      await this.initialize()
-      if (request.path)
-        await this.installSource(
-          { directory: request.path, allowDependencyScripts: request.allowDependencyScripts },
-          controller.signal
-        )
-      else if (request.distributionId)
-        await this.installDistribution(
-          request.distributionId,
-          controller.signal,
-          request.allowDependencyScripts
-        )
-      else
-        throw new AppError(
-          'VALIDATION',
-          'Feature installation needs a local path or distribution identity'
-        )
-      await this.registry.collect()
-    })()
-    this.installations.add(operation)
     try {
-      await operation
+      await this.mutate(async () => {
+        await this.initialize()
+        if (request.path)
+          await this.installSource(
+            { directory: request.path, allowDependencyScripts: request.allowDependencyScripts },
+            controller.signal
+          )
+        else if (request.distributionId)
+          await this.installDistribution(
+            request.distributionId,
+            controller.signal,
+            request.allowDependencyScripts
+          )
+        else
+          throw new AppError(
+            'VALIDATION',
+            'Feature installation needs a local path or distribution identity'
+          )
+        await this.registry.collect()
+      })
     } finally {
       this.pending.delete(request.requestId)
       timers.dispose()
-      this.installations.delete(operation)
+    }
+  }
+
+  /** 关闭先封闭变更准入，再等待全部已受理的安装、启停和卸载完成。 */
+  private async mutate<T>(operation: () => Promise<T>): Promise<T> {
+    if (this.disposed) throw new AppError('CLOSED', 'Feature service is closed')
+    const pending = Promise.resolve().then(operation)
+    this.mutations.add(pending)
+    try {
+      return await pending
+    } finally {
+      this.mutations.delete(pending)
     }
   }
 
@@ -231,22 +240,26 @@ export class FeatureService {
     this.pending.get(requestId)?.abort()
   }
 
-  public async setEnabled(id: string, enabled: boolean): Promise<void> {
-    await this.queue.run('state', async () => {
-      const feature = (await this.catalog()).find((item) => item.id === id && item.installed)
-      if (!feature) throw new AppError('NOT_FOUND', 'Feature is not installed')
-      await this.store.setEnabled(id, enabled)
-      await this.catalog()
-      this.changed()
-    })
+  public setEnabled(id: string, enabled: boolean): Promise<void> {
+    return this.mutate(() =>
+      this.queue.run('state', async () => {
+        const feature = (await this.catalog()).find((item) => item.id === id && item.installed)
+        if (!feature) throw new AppError('NOT_FOUND', 'Feature is not installed')
+        await this.store.setEnabled(id, enabled)
+        await this.catalog()
+        this.changed()
+      })
+    )
   }
 
-  public async remove(id: string): Promise<void> {
-    await this.initialize()
-    await this.registry.remove(id)
-    await this.catalog()
-    await this.registry.collect()
-    this.changed()
+  public remove(id: string): Promise<void> {
+    return this.mutate(async () => {
+      await this.initialize()
+      await this.registry.remove(id)
+      await this.catalog()
+      this.changed()
+      await this.registry.collect()
+    })
   }
 
   public resourceRoot(id: string): Nullable<string> {
@@ -364,16 +377,17 @@ export class FeatureService {
         }
       },
       validate: ({ path }, signal) => this.validate(resolve(cwd, path), signal),
-      install: async (input, signal) => {
-        const record = await this.installSource(
-          {
-            directory: resolve(cwd, input.path),
-            allowDependencyScripts: input.allowDependencyScripts,
-          },
-          signal
-        )
-        return (await this.catalog()).find((item) => item.id === record.manifest.name)!
-      },
+      install: (input, signal) =>
+        this.mutate(async () => {
+          const record = await this.installSource(
+            {
+              directory: resolve(cwd, input.path),
+              allowDependencyScripts: input.allowDependencyScripts,
+            },
+            signal
+          )
+          return (await this.catalog()).find((item) => item.id === record.manifest.name)!
+        }),
       remove: async ({ id }, signal) => {
         signal.throwIfAborted()
         await this.remove(id)
@@ -408,7 +422,7 @@ export class FeatureService {
   public async dispose(): Promise<void> {
     this.disposed = true
     for (const controller of this.pending.values()) controller.abort()
-    await Promise.allSettled([...this.installations])
+    await Promise.allSettled([...this.mutations])
     this.listeners.clear()
   }
 }
