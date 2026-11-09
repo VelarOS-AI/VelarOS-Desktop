@@ -7,6 +7,7 @@ import type {
 
 import { mergeChatInputFiles, normalizeIncomingFile } from '@velaros-ai/ui/conversation/composer'
 import {
+  assertPresent,
   isBlank,
   isEmpty,
   isPresent,
@@ -100,35 +101,22 @@ async function buildSerializedImageAttachments(
   files: File[],
   metas: ChatAttachmentMeta[]
 ): Promise<SerializedImageAttachment[]> {
-  const imageMetaByName = new Map<string, ChatAttachmentMeta>()
-  for (const meta of metas) {
-    imageMetaByName.set(meta.name, meta)
-  }
   const imageAttachmentTasks: Array<Promise<SerializedImageAttachment>> = []
 
-  for (const file of files) {
+  for (const [index, file] of files.entries()) {
     if (!isImageFile(file)) continue
+    const meta = metas[index]
+    assertPresent(meta, '图片附件必须保留同一位置的元数据')
 
     imageAttachmentTasks.push(
-      (async () => {
-        const meta =
-          metas.find(
-            (item) =>
-              item.name === file.name &&
-              item.size === file.size &&
-              item.mediaType === file.type &&
-              item.kind === 'image'
-          ) ?? imageMetaByName.get(file.name)
-
-        return {
-          id: meta?.id ?? getAttachmentId(file, 0),
-          kind: 'image' as const,
-          filename: file.name,
-          mediaType: file.type || 'image/png',
-          data: await fileToBase64(file),
-          size: file.size,
-        }
-      })()
+      (async () => ({
+        id: meta.id,
+        kind: 'image' as const,
+        filename: file.name,
+        mediaType: file.type,
+        data: await fileToBase64(file),
+        size: file.size,
+      }))()
     )
   }
 
