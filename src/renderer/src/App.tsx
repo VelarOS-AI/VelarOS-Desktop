@@ -6,7 +6,7 @@ import { lazy, type ReactElement, Suspense, useCallback, useEffect, useRef, useS
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 
 import { AppShell } from '@velaros-ai/ui/product/layout/AppShell'
-import { isFunction, optionalWhen, optionalWhenLazy } from '@velaros-ai/velaros/core'
+import { isFunction, Log, optionalWhen, optionalWhenLazy } from '@velaros-ai/velaros/core'
 
 import { ProductAnalyticsNoticeDialog } from '@/components/settings/ProductAnalyticsNoticeDialog'
 import {
@@ -139,7 +139,9 @@ function MainApp(): ReactElement {
   useEffect(() => {
     if (!isChatPage) return
 
-    void preloadChatPageRoute()
+    void preloadChatPageRoute().catch((error: unknown) => {
+      Log.tag('app-route-preload').warn('Chat page preloading failed', error)
+    })
     return scheduleChatConversationPanePreload()
   }, [isChatPage])
 
