@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "package": {
+    "name": "@file-viewer/pptx",
+    "version": "3.3.1",
+    "registry": "https://registry.npmjs.org",
+    "originalIntegrity": "sha512-vTurR1DW+H7yWcno8GqldoDe9jmGH2ZTwLQ2sw+l8xhnrGbfCzIxl/LYWhh46idfN6JUxNh6fH2s65GMY7+j3w=="
+  },
+  "patch": {
+    "file": "@file-viewer%2Fpptx@3.3.1.patch",
+    "sha256": "23e9ce6296d6e33807bfe3b72859b6649ff4adf250fc72d4acfae323be786c6f"
+  },
+  "upstream": {
+    "repository": "https://github.com/flyfish-dev/file-viewer",
+    "baselineCommit": "7e5e131c5340dbd421e47725c895554ecc75ff11",
+    "fixCommit": "ba763ed58788d5c84d55790ae01123734ce3070f",
+    "pullRequest": "https://github.com/flyfish-dev/file-viewer/pull/468",
+    "pullRequestHeadCommit": "3852b0fc9fa582843e9f78f85be5060781c624ed"
+  },
+  "build": {
+    "bun": "1.4.3",
+    "typescript": "6.0.3",
+    "tsconfig": "packages/renderers/pptx/tsconfig.json",
+    "esmNormalizer": "packages/renderers/pptx/scripts/fix-esm-extensions.mjs"
+  },
+  "files": [
+    {
+      "path": "dist/chart-text.js",
+      "originalSha256": "84142910232eb4ca53ffd9638787544d8f95640d67d8e887c6b3ce78788c2ab8",
+      "patchedSha256": "d07bd0fb37f3fea8be50b3fcfcc3fab18c1e5bbd9fb6f28dffcf3c3c5dc66c21"
+    },
+    {
+      "path": "dist/chart.js",
+      "originalSha256": "fdf743c19446d083d0763064515f4e17dd731f6d81a4b3e8c4f1e1b0537da326",
+      "patchedSha256": "7ac4c0122c2375a863e8ac43b9f393c6ea3298dc72fd534cada7f80ee7342024"
+    },
+    {
+      "path": "dist/chart-text.d.ts",
+      "originalSha256": "4a8289c83a4810c2d63adc8952715580c5ddef82eeb7dcd154883bae42b6f56f",
+      "patchedSha256": "3f30388acff57adce9d508ede452fadbf02edc057e4f5e6c1d12f8e615398b6b"
+    }
+  ],
+  "license": {
+    "name": "Apache-2.0",
+    "originalAndPatchedSha256": "55ce5d9fb8138a058b60c431cb9e68e13dd3f90691f73a757e38f06fed81e69b"
+  },
+  "retirement": "Remove the patch entry, file and provenance after an official upstream fix is published and the actual Desktop consumer regression passes.",
+  "lockfile": {
+    "file": "bun.lock",
+    "gitBlob": "512ff92d2406801dae5bdb4a9a7ff0c37262418c",
+    "unchangedOfficialVersion": true,
+    "patchReference": "patches/@file-viewer%2Fpptx@3.3.1.patch"
+  }
+}
