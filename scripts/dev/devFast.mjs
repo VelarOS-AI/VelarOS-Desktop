@@ -639,13 +639,29 @@ async function forgetElectronProcess(child) {
   }
 }
 
-function startElectron(root, electronArgs, onClose) {
+async function startElectron(root, electronArgs, onClose) {
   const electronPath = require('electron')
   const entry = process.env.ELECTRON_ENTRY || '.'
   const child = spawn(electronPath, [entry, ...getElectronArgs(), ...electronArgs], {
     cwd: root,
     detached: process.platform !== 'win32',
     stdio: 'inherit',
+  })
+
+  await new Promise((resolveStarted, rejectStarted) => {
+    const onSpawn = () => {
+      child.removeListener('error', onError)
+      child.on('error', (error) => {
+        console.error(`Electron process error:\n${error.stack ?? error.message}`)
+      })
+      resolveStarted()
+    }
+    const onError = (error) => {
+      child.removeListener('spawn', onSpawn)
+      rejectStarted(error)
+    }
+    child.once('spawn', onSpawn)
+    child.once('error', onError)
   })
 
   void rememberElectronProcess(child).catch((error) => {
@@ -660,6 +676,11 @@ function startElectron(root, electronArgs, onClose) {
   })
 
   return child
+}
+
+function assertElectronStopped(child) {
+  if (child?.exitCode === null && child.signalCode === null)
+    throw new Error('Electron is still running after the shutdown budget.')
 }
 
 export async function stopElectron(child) {
@@ -736,37 +757,69 @@ async function startRendererAndElectron(options) {
   }
 
   const snapshot = await createRendererPackageSnapshot(options.root)
-  rendererConfig.resolve ??= {}
-  const configuredAliases = rendererConfig.resolve.alias ?? []
-  const aliases = Array.isArray(configuredAliases)
-    ? configuredAliases
-    : Object.entries(configuredAliases).map(([find, replacement]) => ({ find, replacement }))
-  rendererConfig.resolve.alias = [...snapshot.aliases, ...aliases]
-  const server = await createServer(rendererConfig)
-  await server.listen()
-  const serverConfig = server.config.server
-  const protocol = serverConfig.https ? 'https:' : 'http:'
-  const host = resolveRendererHost(serverConfig.host)
-  const port = serverConfig.port
-  process.env.ELECTRON_RENDERER_URL = `${protocol}//${host}:${port}`
-
-  server.config.logger.info('dev server running for the electron renderer process at:\n')
-  server.printUrls()
-
+  let server
+  let child
   let isClosing = false
   let isRestarting = false
-  const onElectronClose = (code) => {
-    if (isClosing || isRestarting) return
-    isClosing = true
-    void server
-      .close()
-      .then(snapshot.dispose)
-      .finally(() => process.exit(code ?? 0))
-  }
-  let child = startElectron(options.root, options.electronArgs, onElectronClose)
-  let pendingRestart = false
+  let closePromise
   let restartChain = Promise.resolve()
+  const close = () => {
+    if (closePromise) return closePromise
+    isClosing = true
+    closePromise = (async () => {
+      // 先封闭重启准入，再收取已准入的操作，最终 child 才不会在清理之后复活。
+      await restartChain
+      const failures = []
+      try {
+        await stopElectron(child)
+        assertElectronStopped(child)
+      } catch (error) {
+        // 主进程仍在保存时不能撤走 renderer 的服务与文件；下一次明确关闭可再尝试。
+        if (child?.exitCode === null && child.signalCode === null) {
+          closePromise = undefined
+          throw error
+        }
+        failures.push(error)
+      }
+      // 进程已关闭或尚未创建；服务清理失败不能再遗失快照的归还。
+      for (const release of [() => server?.close(), snapshot.dispose]) {
+        try {
+          await release()
+        } catch (error) {
+          failures.push(error)
+        }
+      }
+      if (failures.length)
+        throw new AggregateError(
+          failures,
+          `fast dev cleanup failed: ${failures.map((error) => error.message).join('; ')}`
+        )
+    })()
+    return closePromise
+  }
+  const exitAfterClose = (code) => {
+    const operation = close()
+    void operation.then(
+      () => process.exit(process.exitCode || code),
+      (error) => {
+        server.config.logger.error(error.stack ?? error.message)
+        process.exitCode = 1
+        if (closePromise === operation) process.exit(1)
+      }
+    )
+  }
+  const onElectronClose = (code) => {
+    if (!closePromise && !isRestarting) exitAfterClose(code ?? 0)
+  }
+  const registerExitHandlers = () => {
+    process.on('SIGINT', () => exitAfterClose(0))
+    process.on('SIGTERM', () => exitAfterClose(0))
+  }
+  let pendingRestart = false
   const electronRuntime = {
+    assertOpen: () => {
+      if (isClosing) throw new Error('开发环境正在关闭，不能重启 Electron。')
+    },
     getChild: () => child,
     setChild: (nextChild) => {
       child = nextChild
@@ -780,31 +833,58 @@ async function startRendererAndElectron(options) {
     hasPendingRestart: () => pendingRestart,
     restart: () => {
       pendingRestart = false
-      restartChain = restartChain.then(() => restartElectron(options, server, electronRuntime))
-      return restartChain
+      const operation = restartChain.then(() => restartElectron(options, server, electronRuntime))
+      // 操作失败仍交给原调用者；这里只收束串行尾链，让下一次明确请求可以继续。
+      restartChain = operation.catch(() => undefined)
+      return operation
     },
     onElectronClose,
   }
-  server.config.logger.info('\nstarting electron app...\n')
+  try {
+    rendererConfig.resolve ??= {}
+    const configuredAliases = rendererConfig.resolve.alias ?? []
+    const aliases = Array.isArray(configuredAliases)
+      ? configuredAliases
+      : Object.entries(configuredAliases).map(([find, replacement]) => ({ find, replacement }))
+    rendererConfig.resolve.alias = [...snapshot.aliases, ...aliases]
+    server = await createServer(rendererConfig)
+    await server.listen()
+    const serverConfig = server.config.server
+    const protocol = serverConfig.https ? 'https:' : 'http:'
+    const host = resolveRendererHost(serverConfig.host)
+    const port = serverConfig.port
+    process.env.ELECTRON_RENDERER_URL = `${protocol}//${host}:${port}`
 
-  if (options.watchElectron) {
-    watchElectronEntrypoints(options, server, electronRuntime)
-    setupManualElectronRestart(options, server, electronRuntime)
+    server.config.logger.info('dev server running for the electron renderer process at:\n')
+    server.printUrls()
+    child = await startElectron(options.root, options.electronArgs, onElectronClose)
+    server.config.logger.info('\nstarting electron app...\n')
+
+    if (options.watchElectron) {
+      watchElectronEntrypoints(options, server, electronRuntime)
+      setupManualElectronRestart(options, server, electronRuntime)
+    }
+
+    registerExitHandlers()
+  } catch (error) {
+    const closing = close()
+    try {
+      await closing
+    } catch (cleanupError) {
+      const failure = new AggregateError(
+        [error, cleanupError],
+        `fast dev startup failed: ${error.message}; ${cleanupError.message}`
+      )
+      if (closePromise !== closing) {
+        server.config.logger.error(failure.stack ?? failure.message)
+        process.exitCode = 1
+        registerExitHandlers()
+        return
+      }
+      throw failure
+    }
+    throw error
   }
-
-  const close = async () => {
-    isClosing = true
-    await stopElectron(child)
-    await server.close()
-    await snapshot.dispose()
-  }
-
-  process.once('SIGINT', () => {
-    void close().finally(() => process.exit(0))
-  })
-  process.once('SIGTERM', () => {
-    void close().finally(() => process.exit(0))
-  })
 }
 
 function watchElectronEntrypoints(options, server, electronRuntime) {
@@ -890,10 +970,14 @@ async function rebuildElectronEntrypointsAfterChange(options, server, electronRu
 
 async function restartElectron(options, server, electronRuntime) {
   try {
+    electronRuntime.assertOpen()
     electronRuntime.setRestarting(true)
-    await stopElectron(electronRuntime.getChild())
+    const child = electronRuntime.getChild()
+    await stopElectron(child)
+    assertElectronStopped(child)
+    electronRuntime.assertOpen()
     electronRuntime.setChild(
-      startElectron(options.root, options.electronArgs, electronRuntime.onElectronClose)
+      await startElectron(options.root, options.electronArgs, electronRuntime.onElectronClose)
     )
     server.config.logger.info('restarting electron app...\n')
   } finally {
