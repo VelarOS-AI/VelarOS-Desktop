@@ -68,9 +68,8 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['check:i18n-unused', 'node scripts/maintenance/cleanupUnusedI18nKeys.mjs --check'],
   // CSS Module 的名字对得上：样式里的类有组件用，组件引用的类、样式引用的动画有定义。
   ['check:css-modules', 'node scripts/checks/cssModuleClasses.mjs'],
-  // 棘轮探针：归一化器返回键集必须穷举其声明返回类型（白名单归一 + 可选字段 = 静默丢数据）。
+  // 零容忍：归一化器返回键集必须穷举其声明返回类型（白名单归一 + 可选字段 = 静默丢数据）。
   ['check:normalize-keys', 'node scripts/checks/normalizeKeyCoverage.mjs'],
-  ['check:normalize-keys:update', 'node scripts/checks/normalizeKeyCoverage.mjs --update'],
   // 死接口门：每条 IPC 通道两侧都要有人用，渲染端门面的每个方法都要有调用方。
   ['check:ipc-surface', 'node scripts/checks/ipcSurface.mjs'],
   // 安全边界门：每条 renderer request 通道必须显式分级，高危通道必须有 zod 参数 schema。

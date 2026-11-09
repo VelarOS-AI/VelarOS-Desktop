@@ -227,12 +227,7 @@ const ROOT_SCRIPT_METADATA = {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
     summary:
-      '棘轮：normalize* 函数返回的对象必须穷举其声明返回类型的字段集，漏字段即红（豁免写 `// normalize-drop: <字段> -- <原因>`）。',
-  },
-  'check:normalize-keys:update': {
-    category: CATEGORY_LABELS.quality,
-    audience: AUDIENCE_LABELS.rare,
-    summary: '补齐归一化器字段后收紧 normalize-keys 基线。',
+      '零容忍：normalize* 函数返回的对象必须穷举其声明返回类型的字段集，漏字段即红（豁免写 `// normalize-drop: <字段> -- <原因>`）。',
   },
   'check:ipc-surface': {
     category: CATEGORY_LABELS.quality,

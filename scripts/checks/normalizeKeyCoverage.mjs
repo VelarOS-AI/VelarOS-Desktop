@@ -18,9 +18,8 @@
 //     `// normalize-drop: <字段名>[, <字段名>...] -- <原因>`
 //     显式豁免（理由必填，空理由不算数）。
 //
-// 存量以 scripts/checks/normalizeKeyCoverage.baseline.json 逐条冻结（棘轮：只准缩小，新增即红）。
-// 清理完存量后跑 `bun run scripts:run check:normalize-keys:update` 收紧基线。
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+// 漏字段零容忍；不保留允许遗漏的基线或更新入口。
+import { readdirSync, readFileSync } from 'node:fs'
 import { relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -29,10 +28,11 @@ import ts from 'typescript'
 import { readSourceAliases } from '../build/sourceAliases.mjs'
 import { TypecheckPartitions } from '../typecheck/partitions.mjs'
 
+if (process.argv.length > 2) throw new Error('normalizeKeyCoverage 不接受命令行参数。')
+
 const SCRIPT_DIR = resolve(fileURLToPath(import.meta.url), '..')
 const ROOT_DIR = resolve(SCRIPT_DIR, '../..')
 const SCAN_ROOTS = ['src', 'packages']
-const BASELINE_PATH = resolve(SCRIPT_DIR, 'normalizeKeyCoverage.baseline.json')
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx'])
 const EXCLUDED_DIRECTORY_NAMES = new Set([
   'artifacts',
@@ -61,7 +61,6 @@ const TRANSPARENT_TYPE_WRAPPERS = new Set([
 ])
 const NORMALIZE_DROP_PATTERN = /\/\/\s*normalize-drop:\s*([^\n]*)/gu
 const MaxReExportHops = 8
-const shouldUpdateBaseline = process.argv.slice(2).includes('--update')
 
 function toPosix(filePath) {
   return relative(ROOT_DIR, filePath).split(sep).join('/')
@@ -505,30 +504,9 @@ for (const sourceFile of scannedSourceFiles) {
 
 violations.sort((a, b) => a.localeCompare(b))
 
-if (shouldUpdateBaseline) {
-  writeFileSync(BASELINE_PATH, `${JSON.stringify({ violations }, null, 2)}\n`, 'utf8')
-  console.log(`OK: 已把 ${violations.length} 条归一化漏字段写入 ${toPosix(BASELINE_PATH)}。`)
-  process.exit(0)
-}
-
-let baseline = []
-try {
-  baseline = JSON.parse(readFileSync(BASELINE_PATH, 'utf8')).violations ?? []
-} catch {
-  // 基线读不到就当零基线硬门（首次引入 / 文件被删）；不静默回落成「全部豁免」。
-  baseline = []
-}
-
-const baselineSet = new Set(baseline)
-const currentSet = new Set(violations)
-const newViolations = violations.filter((violation) => !baselineSet.has(violation))
-const clearedViolations = baseline.filter((violation) => !currentSet.has(violation))
-
-if (newViolations.length > 0) {
-  console.error(
-    `normalizeKeyCoverage 探针失败：新增 ${newViolations.length} 条归一化漏字段（棘轮只准缩小）。`
-  )
-  for (const violation of newViolations) console.error(`  - ${violation}`)
+if (violations.length > 0) {
+  console.error(`normalizeKeyCoverage 探针失败：存在 ${violations.length} 条归一化漏字段。`)
+  for (const violation of violations) console.error(`  - ${violation}`)
   console.error(
     '请在返回对象里补齐字段；确实要丢弃时在函数体内写' +
       ' `// normalize-drop: <字段名> -- <原因>`（理由必填）。'
@@ -536,14 +514,6 @@ if (newViolations.length > 0) {
   process.exit(1)
 }
 
-if (clearedViolations.length > 0) {
-  console.log(
-    `normalizeKeyCoverage: 已清理 ${clearedViolations.length} 条存量，` +
-      '请跑 `bun run scripts:run check:normalize-keys:update` 收紧基线。'
-  )
-}
-
 console.log(
-  `OK: normalizeKeyCoverage 无新增漏字段（扫描 ${scannedSourceFiles.length} 个源文件，` +
-    `存量基线 ${baseline.length} 条）。`
+  `OK: normalizeKeyCoverage 无归一化漏字段（扫描 ${scannedSourceFiles.length} 个源文件）。`
 )

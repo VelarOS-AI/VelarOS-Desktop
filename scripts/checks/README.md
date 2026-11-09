@@ -15,12 +15,12 @@
 | `deadExports.mjs`                 | 只在本文件使用却 `export` 的命名导出（零容忍；`:fix` 自动去掉，逃生门 `// check:dead-export-ok`）。 |
 | `unreachableSources.mjs`          | 从各进程入口按模块解析走不到的源文件（死文件零容忍；测试不算入口）。                                |
 | `cssModuleClasses.mjs`            | CSS Module 里的类都有组件用到，组件引用的类、样式引用的动画都有定义（死样式与悬空引用零容忍）。     |
-| `normalizeKeyCoverage.mjs`        | `normalize*` 返回的对象键穷举其声明返回类型（棘轮，丢字段须写 `// normalize-drop:`）。              |
+| `normalizeKeyCoverage.mjs`        | `normalize*` 返回的对象键穷举其声明返回类型（零容忍，丢字段须写带原因的 `// normalize-drop:`）。    |
 | `ipcSurface.mjs`                  | 每条 IPC 通道主进程与渲染侧都有人用，门面的每个方法都有调用方（死接口零容忍）。                     |
 | `ipcRiskClassification.mjs`       | 每条 renderer request 通道显式分级，高危通道有 zod 参数 schema（低危表是棘轮）。                    |
 | `silentCatchRatchet.mjs`          | 静默吞错逃生口按文件冻结，只准降不准升。                                                            |
 | `mainUserFacingCopyRatchet.mjs`   | 主进程会给用户看的中文 AppError 文案只准降（改用 `userFacingError` + i18n key）。                   |
 
-带 `:update` 的变体（`check:ipc-risk:update` 等）只用于收紧基线。`runTests.mjs` 是 `bun run test` 的限时逐文件测试运行器，`qualityProcess.mjs` 负责共享截止时间和进程树回收。原生安装包验收显式运行 `bun run test -- --native`；详情见 [测试说明](../../tests/README.md)。
+保留的 `:update` 变体先验证现有基线和本次准入，拒绝新增文件、类别或计数上涨，只发布已允许项的收紧；坏表、缺表和扫描失败不会创建或修复基线，无变化时保留原字节。`normalize-keys` 没有基线或更新入口。`runTests.mjs` 是 `bun run test` 的限时逐文件测试运行器，`qualityProcess.mjs` 负责共享截止时间和进程树回收。原生安装包验收显式运行 `bun run test -- --native`；详情见 [测试说明](../../tests/README.md)。
 
 CI 使用 `bun run check -- --scope source` 与 `bun run check -- --scope tests` 两个并行 job，分别运行完整源码门与完整日常回归，各沿用 240 秒预算及五分钟 job 上限。类型分区保持顺序执行，测试只执行一次。

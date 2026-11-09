@@ -123,6 +123,37 @@ function countChineseAppErrors(source) {
   return count
 }
 
+function isRecord(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+/** 读取既有逐文件额度；update 只能收紧有效表，不能修补或重建它。 */
+function readBaseline() {
+  try {
+    const baseline = JSON.parse(readFileSync(BASELINE_PATH, 'utf8'))
+    if (!isRecord(baseline) || !isRecord(baseline.files)) throw new Error('files 必须是对象。')
+    let total = 0
+    for (const [filePath, count] of Object.entries(baseline.files)) {
+      if (!Number.isSafeInteger(count) || count < 0)
+        throw new Error(`${filePath}: 计数必须是非负安全整数。`)
+      total += count
+    }
+    if (
+      !Number.isSafeInteger(total) ||
+      !Number.isSafeInteger(baseline.total) ||
+      baseline.total !== total
+    )
+      throw new Error('total 必须等于逐文件计数之和。')
+    return baseline
+  } catch (error) {
+    throw new Error(`mainUserFacingCopyRatchet 基线无效 ${toPosix(BASELINE_PATH)}。`, {
+      cause: error,
+    })
+  }
+}
+
+const baseline = readBaseline()
+const baselineFiles = baseline.files
 const currentCounts = {}
 
 for (const filePath of collectSourceFiles(resolve(ROOT_DIR, 'src'))) {
@@ -136,43 +167,6 @@ const sortedCurrent = Object.fromEntries(
     .map((filePath) => [filePath, currentCounts[filePath]])
 )
 const currentTotal = Object.values(sortedCurrent).reduce((sum, count) => sum + count, 0)
-
-if (shouldUpdateBaseline) {
-  writeFileSync(
-    BASELINE_PATH,
-    `${JSON.stringify(
-      {
-        note: '主进程 AppError 中文硬编码文案的逐文件棘轮基线。只准降不准升；新增用户可见错误请走 userFacingError(@shared/UserFacingError)。清理后跑 `bun run scripts:run check:main-user-copy:update` 收紧。',
-        total: currentTotal,
-        files: sortedCurrent,
-      },
-      null,
-      2
-    )}\n`,
-    'utf8'
-  )
-  console.log(
-    `OK: 已冻结 ${Object.keys(sortedCurrent).length} 个主进程文件、共 ${currentTotal} 处中文 AppError 文案到 ` +
-      `${toPosix(BASELINE_PATH)}。`
-  )
-  process.exit(0)
-}
-
-let baselineFiles = null
-try {
-  baselineFiles = JSON.parse(readFileSync(BASELINE_PATH, 'utf8')).files ?? null
-} catch {
-  baselineFiles = null
-}
-
-if (!baselineFiles) {
-  console.error(
-    `mainUserFacingCopyRatchet 探针失败：读不到基线 ${toPosix(BASELINE_PATH)}。` +
-      '基线缺失时**不**静默放行——这条门的全部价值就是那份可提交的冻结点。' +
-      '请恢复该文件，或在确认是首次引入时跑 `bun run scripts:run check:main-user-copy:update`。'
-  )
-  process.exit(1)
-}
 
 const growths = []
 
@@ -197,10 +191,24 @@ if (growths.length > 0) {
     '新增的主进程错误若会经 IPC 回到渲染层给用户看，请改成：\n' +
       "  import { userFacingError } from '@shared/UserFacingError'\n" +
       "  throw userFacingError('CONFLICT', '中文技术文案（只进日志）', { key: 'errors.xxx', params: { … } })\n" +
-      '并在 `src/renderer/src/i18n/messages/{zh-CN,en-US}.ts` 的 `errors` 段补上这条 key。\n' +
-      '若确认只进日志、用户永远看不到，可跑 `bun run scripts:run check:main-user-copy:update` 显式抬基线（会留在 diff 里供 review）。'
+      '并在 `src/renderer/src/i18n/messages/{zh-CN,en-US}.ts` 的 `errors` 段补上这条 key。'
   )
   process.exit(1)
+}
+
+if (shouldUpdateBaseline) {
+  if (shrinks.length > 0) {
+    writeFileSync(
+      BASELINE_PATH,
+      `${JSON.stringify({ ...baseline, total: currentTotal, files: sortedCurrent }, null, 2)}\n`,
+      'utf8'
+    )
+  }
+  console.log(
+    `OK: ${shrinks.length > 0 ? '已收紧' : '无需改写'} ${toPosix(BASELINE_PATH)}（` +
+      `${Object.keys(sortedCurrent).length} 个主进程文件、共 ${currentTotal} 处中文 AppError 文案）。`
+  )
+  process.exit(0)
 }
 
 if (shrinks.length > 0) {
@@ -211,8 +219,6 @@ if (shrinks.length > 0) {
   for (const shrink of shrinks) console.log(`  - ${shrink}`)
 }
 
-const baselineTotal = Object.values(baselineFiles).reduce((sum, count) => sum + count, 0)
-
 console.log(
-  `OK: mainUserFacingCopyRatchet 无新增主进程中文错误文案（当前/基线：${currentTotal}/${baselineTotal}）。`
+  `OK: mainUserFacingCopyRatchet 无新增主进程中文错误文案（当前/基线：${currentTotal}/${baseline.total}）。`
 )

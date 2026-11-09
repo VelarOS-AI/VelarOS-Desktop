@@ -79,6 +79,55 @@ function collectSourceFiles(directory, results = []) {
   return results
 }
 
+function isRecord(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function isCount(value) {
+  return Number.isSafeInteger(value) && value >= 0
+}
+
+function sumByCategory(fileCounts) {
+  const totals = Object.fromEntries(
+    Object.keys(EscapeHatchPatterns).map((category) => [category, 0])
+  )
+  for (const counts of Object.values(fileCounts))
+    for (const [category, count] of Object.entries(counts)) totals[category] += count
+  return totals
+}
+
+/** 旧表是唯一额度来源；损坏、缺失和汇总矛盾都不能通过 update 重新发布。 */
+function readBaseline() {
+  try {
+    const baseline = JSON.parse(readFileSync(BASELINE_PATH, 'utf8'))
+    if (!isRecord(baseline) || !isRecord(baseline.files) || !isRecord(baseline.totals))
+      throw new Error('files 与 totals 必须是对象。')
+
+    for (const [filePath, counts] of Object.entries(baseline.files)) {
+      if (!isRecord(counts)) throw new Error(`${filePath}: 类别计数必须是对象。`)
+      for (const [category, count] of Object.entries(counts)) {
+        if (!Object.hasOwn(EscapeHatchPatterns, category) || !isCount(count))
+          throw new Error(`${filePath}.${category}: 必须是现有类别的非负安全整数。`)
+      }
+    }
+
+    const totals = sumByCategory(baseline.files)
+    if (Object.keys(baseline.totals).length !== Object.keys(totals).length)
+      throw new Error('totals 必须包含全部现有类别。')
+    for (const [category, count] of Object.entries(totals)) {
+      if (
+        !isCount(count) ||
+        !isCount(baseline.totals[category]) ||
+        baseline.totals[category] !== count
+      )
+        throw new Error(`totals.${category}: 必须等于逐文件计数之和。`)
+    }
+    return baseline
+  } catch (error) {
+    throw new Error(`silentCatchRatchet 基线无效 ${toPosix(BASELINE_PATH)}。`, { cause: error })
+  }
+}
+
 /** 只统计实际语法与显式注释，规则自身的说明和诊断字符串不是逃生口。 */
 export function countEscapeHatches(source, filePath = 'source.ts') {
   const sourceFile = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true)
@@ -122,6 +171,8 @@ export function countEscapeHatches(source, filePath = 'source.ts') {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const baseline = readBaseline()
+  const baselineFiles = baseline.files
   const currentCounts = {}
 
   for (const root of SCAN_ROOTS) {
@@ -137,53 +188,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       .map((filePath) => [filePath, currentCounts[filePath]])
   )
 
-  function sumByCategory(fileCounts) {
-    const totals = {}
-    for (const category of Object.keys(EscapeHatchPatterns)) totals[category] = 0
-    for (const counts of Object.values(fileCounts))
-      for (const [category, count] of Object.entries(counts)) totals[category] += count
-    return totals
-  }
-
   const currentTotals = sumByCategory(sortedCurrent)
   const currentGrandTotal = Object.values(currentTotals).reduce((sum, count) => sum + count, 0)
-
-  if (shouldUpdateBaseline) {
-    writeFileSync(
-      BASELINE_PATH,
-      `${JSON.stringify(
-        {
-          note: '静默吞错逃生口的逐文件棘轮基线。任何一格只准降不准升；清理后跑 `bun run scripts:run check:silent-catch:update` 收紧。',
-          totals: currentTotals,
-          files: sortedCurrent,
-        },
-        null,
-        2
-      )}\n`,
-      'utf8'
-    )
-    console.log(
-      `OK: 已冻结 ${Object.keys(sortedCurrent).length} 个文件、共 ${currentGrandTotal} 处逃生口到 ` +
-        `${toPosix(BASELINE_PATH)}。`
-    )
-    process.exit(0)
-  }
-
-  let baselineFiles = null
-  try {
-    baselineFiles = JSON.parse(readFileSync(BASELINE_PATH, 'utf8')).files ?? null
-  } catch {
-    baselineFiles = null
-  }
-
-  if (!baselineFiles) {
-    console.error(
-      `silentCatchRatchet 探针失败：读不到基线 ${toPosix(BASELINE_PATH)}。` +
-        '基线缺失时**不**静默放行——这条门的全部价值就是那份可提交的冻结点。' +
-        '请恢复该文件，或在确认是首次引入时跑 `bun run scripts:run check:silent-catch:update`。'
-    )
-    process.exit(1)
-  }
 
   const growths = []
 
@@ -198,7 +204,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     }
   }
 
-  const baselineTotals = sumByCategory(baselineFiles)
+  const baselineTotals = baseline.totals
   const shrinks = []
 
   for (const [filePath, baselineCounts] of Object.entries(baselineFiles)) {
@@ -214,11 +220,24 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.error(`silentCatchRatchet 探针失败：${growths.length} 格逃生口计数上涨（棘轮只准降）。`)
     for (const growth of growths) console.error(`  - ${growth}`)
     console.error(
-      '新增静默吞错请改成：向上抛、或至少记一条 log。' +
-        '文件被移动/改名时同样会命中这条门——确认无新增后跑' +
-        ' `bun run scripts:run check:silent-catch:update` 显式收紧基线。'
+      '新增静默吞错请改成：向上抛、或至少记一条 log。' + '文件移动或改名不能转移原文件的额度。'
     )
     process.exit(1)
+  }
+
+  if (shouldUpdateBaseline) {
+    if (shrinks.length > 0) {
+      writeFileSync(
+        BASELINE_PATH,
+        `${JSON.stringify({ ...baseline, totals: currentTotals, files: sortedCurrent }, null, 2)}\n`,
+        'utf8'
+      )
+    }
+    console.log(
+      `OK: ${shrinks.length > 0 ? '已收紧' : '无需改写'} ${toPosix(BASELINE_PATH)}（` +
+        `${Object.keys(sortedCurrent).length} 个文件、共 ${currentGrandTotal} 处逃生口）。`
+    )
+    process.exit(0)
   }
 
   if (shrinks.length > 0) {
