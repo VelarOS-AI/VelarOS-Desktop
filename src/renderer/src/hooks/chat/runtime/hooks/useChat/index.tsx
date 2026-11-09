@@ -70,6 +70,7 @@ import { useChatWorkspaceSessionSyncEffect } from './useChatWorkspaceSessionSync
  */
 function useCurrentChatSessionShell(): {
   id: string
+  personId: ChatSession['personId']
   status: ChatSession['runtime']['status']
   workspaceVersion: ChatSession['workspaceVersion']
   rootPath: ChatSession['rootPath']
@@ -77,12 +78,13 @@ function useCurrentChatSessionShell(): {
   space: ChatSession['space']
 } {
   const id = useChatStore((state) => getDisplayedChatSession(state).id)
+  const personId = useChatStore((state) => getDisplayedChatSession(state).personId)
   const status = useChatStore((state) => getDisplayedChatSession(state).runtime.status)
   const workspaceVersion = useChatStore((state) => getDisplayedChatSession(state).workspaceVersion)
   const rootPath = useChatStore((state) => getDisplayedChatSession(state).rootPath)
   const browserSiteUrl = useChatStore((state) => getDisplayedChatSession(state).browserSiteUrl)
   const space = useChatStore((state) => getDisplayedChatSession(state).space)
-  return { id, status, workspaceVersion, rootPath, browserSiteUrl, space }
+  return { id, personId, status, workspaceVersion, rootPath, browserSiteUrl, space }
 }
 
 function ChatProvider({ children }: { children: React.ReactNode }): React.ReactElement {
@@ -159,10 +161,9 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     providerRuntimeConfigs: modelProvider.providerRuntimeConfigs,
   })
 
-  // 等磁盘会话水合完成再同步 workspace root，否则启动期的占位会话会被当成用户切换会话，
-  // 触发一次完整的项目发现扫描。
+  // 只有恢复完成的人员工作会话才拥有工作区，People 引导和空团队的占位会话不参与同步。
   useChatWorkspaceSessionSyncEffect({
-    enabled: isDiskSessionHydrated,
+    enabled: isDiskSessionHydrated && !!currentSession.personId,
     sessionId: currentSession.id,
     workspaceVersion: currentSession.workspaceVersion,
     activeWorkspaceContextRootPath: currentSession.rootPath,
