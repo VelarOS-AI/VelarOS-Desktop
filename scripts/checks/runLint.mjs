@@ -1,5 +1,5 @@
 // 用途：逐分区隔离运行全部 ESLint 规则，避免同一进程长期缓存多个类型程序。
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { constants, getPriority, setPriority } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 
 import { TypecheckPartitions } from '../typecheck/partitions.mjs'
+import { collectLintGlobalDeclarations } from './lintGlobalDeclarations.mjs'
 import { qualityDeadline, runQualityProcess } from './qualityProcess.mjs'
 import { createTypedLintParser } from './typedLintParser.mjs'
 
@@ -47,9 +48,7 @@ for (const partition of partitions) {
   files.forEach((file) => visited.add(file))
   // 子进程仍按原顺序去重文件，只读取自己所属分区的声明；其他分区不会进入它的类型程序。
   if (partitionFlag >= 0 && selectedPartition !== partition.name) continue
-  const declarations = parsed.fileNames.filter(
-    (file) => /\.d\.ts$/u.test(file) || /\bdeclare\b/u.test(readFileSync(file, 'utf8'))
-  )
+  const declarations = collectLintGlobalDeclarations(parsed.fileNames)
   // 每个子组只以自己的文件和原分区的声明文件为程序根，保留导入图与类型选项。
   // 仅缩小 lintFiles 而仍加载整份 tsconfig，不会缩小类型程序的冷启动开销。
   const groupSize = partition.name === 'web' ? 75 : partition.name === 'architecture' ? 150 : 100
