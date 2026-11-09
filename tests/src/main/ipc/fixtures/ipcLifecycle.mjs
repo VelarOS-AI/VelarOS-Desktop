@@ -155,9 +155,10 @@ if (process.argv[2] === 'browser-preview') {
   const { createVelarHooksIpc } = await import(resolve(root, 'src/main/adapters/ipc/VelarHooksIpc.ts'))
   const { VelarHookCommandGateway } = await import(resolve(root, 'src/main/adapters/hooks/VelarHookCommandGateway.ts'))
   const { VelarHookRuntime } = await import(resolve(root, 'src/main/adapters/hooks/VelarHookRuntime.ts'))
+  const { VelarHookGuideRelay } = await import(resolve(root, 'src/main/adapters/hooks/VelarHookGuideRelay.ts'))
   const { AppError } = await import('@velaros-ai/velaros/core/error')
   const runtime = new VelarHookRuntime()
-  let authenticated = false; let executed = 0; let submitted = 0
+  let authenticated = false; let executed = 0
   const assertAuthenticated = () => { if (!authenticated) throw new AppError('AUTH', 'logged out') }
   const gateway = new VelarHookCommandGateway({ runtime, policy: { spaces: [] },
     sessionAccess: { createLease: () => ({ assertCurrent: assertAuthenticated }) },
@@ -172,17 +173,32 @@ if (process.argv[2] === 'browser-preview') {
   await assert.rejects(() => gateway.execute({ kind: 'get_status', sessionId: 'member' }))
   await assert.rejects(() => gateway.execute(null))
   assert.equal(executed, 1)
-  const adapter = createVelarHooksIpc({ submitResult: () => { submitted++ } }, { assertAuthenticated })
+  const relay = new VelarHookGuideRelay()
+  const adapter = createVelarHooksIpc(relay, { assertAuthenticated })
   const release = adapter.register()
-  assert.equal(adapter.register(), release)
-  assert.equal(handlers.size, 1)
-  const invoke = (channel, value) => handlers.get(channel)(trusted, value)
-  assert.equal((await invoke(IpcChannel.Onboarding_GuideResult, { bubbleId: 'bubble', kind: 'next' })).ok, false)
-  assert.equal(submitted, 0)
-  authenticated = true
-  assert.equal((await invoke(IpcChannel.Onboarding_GuideResult, { bubbleId: 'bubble', kind: 'next' })).ok, true)
-  assert.equal(submitted, 1)
-  release()
+  try {
+    assert.equal(adapter.register(), release)
+    assert.equal(handlers.size, 1)
+    const invoke = (value) => handlers.get(IpcChannel.Onboarding_GuideResult)(trusted, value)
+    const answer = { bubbleId: 'bubble', kind: 'next' }
+    relay.register(answer.bubbleId)
+    const waiting = relay.waitForResult(answer.bubbleId, 30_000)
+    assert.equal((await invoke(answer)).ok, false)
+    authenticated = true
+    assert.deepEqual(await invoke(answer), { ok: true, data: true })
+    assert.deepEqual(await waiting, answer)
+    assert.deepEqual(await invoke(answer), { ok: true, data: false })
+
+    relay.register('replacement')
+    assert.deepEqual(await invoke(answer), { ok: true, data: false })
+    assert.equal(relay.currentBubbleId, 'replacement')
+    const replacement = { bubbleId: 'replacement', kind: 'dismiss' }
+    assert.deepEqual(await invoke(replacement), { ok: true, data: true })
+    assert.deepEqual(await relay.waitForResult('replacement', 30_000), replacement)
+  } finally {
+    release()
+    relay.dispose()
+  }
   assert.equal(handlers.size, 0)
 } else if (process.argv[2] === 'assistance') {
   const { createAssistanceIpc } = await import(resolve(root, 'src/main/adapters/ipc/AssistanceIpc.ts'))

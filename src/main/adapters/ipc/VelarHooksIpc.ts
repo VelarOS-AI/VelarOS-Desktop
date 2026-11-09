@@ -18,9 +18,9 @@ class VelarHooksIpc extends IpcEndpoint implements IpcAdapter {
     // renderer 投递用户对动态引导气泡的应答（点选/输入/继续/关闭）。
     this.handleResult(
       IpcChannel.Onboarding_GuideResult,
-      (_event, result: VelarHookGuideBubbleResult): void => {
+      (_event, result: VelarHookGuideBubbleResult): boolean => {
         this.sessionAccess.assertAuthenticated()
-        this.guideRelay.submitResult(result)
+        return this.guideRelay.submitResult(result)
       }
     )
   }

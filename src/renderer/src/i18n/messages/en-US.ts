@@ -1002,6 +1002,8 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     guideInputSend: 'Send',
     guideNext: 'Continue',
     guideDismiss: 'End guide',
+    guideAnswerFailed: 'Could not submit the guide response',
+    guideAnswerExpired: 'This guide has ended or its response has already been handled.',
   },
   tasksPage: {
     backgroundTitle: 'Background tasks',

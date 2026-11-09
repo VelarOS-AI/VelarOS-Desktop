@@ -954,6 +954,8 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     guideInputSend: '发送',
     guideNext: '继续',
     guideDismiss: '结束引导',
+    guideAnswerFailed: '引导应答提交失败',
+    guideAnswerExpired: '此引导已结束或应答已处理。',
   },
   tasksPage: {
     backgroundTitle: '后台任务',

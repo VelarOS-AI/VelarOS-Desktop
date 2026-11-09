@@ -304,7 +304,10 @@ export type IpcRequestContracts = {
     Result<ExecutionHasPendingInteractionResult>
   >
 
-  [IpcChannel.Onboarding_GuideResult]: IpcRequestContract<VelarHookGuideBubbleResult, Result<void>>
+  [IpcChannel.Onboarding_GuideResult]: IpcRequestContract<
+    VelarHookGuideBubbleResult,
+    Result<boolean>
+  >
   [IpcChannel.Config_Get]: IpcRequestContract<ConfigKeyValue, Result<AppConfigMap[ConfigKeyValue]>>
   [IpcChannel.Config_Set]: IpcRequestContract<
     [key: ConfigKeyValue, value: AppConfigMap[ConfigKeyValue]],

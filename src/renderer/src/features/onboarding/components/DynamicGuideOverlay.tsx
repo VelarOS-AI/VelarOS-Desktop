@@ -57,12 +57,12 @@ export interface DynamicGuideAnswer {
 interface DynamicGuideOverlayProps {
   bubbleId: string
   bubble: VelarHookGuideBubbleInput
-  onAnswer: (answer: DynamicGuideAnswer) => void
+  onAnswer: (answer: DynamicGuideAnswer) => Promise<void>
 }
 
 function resolveKnownAnchorId(anchorId: LooseOptional<string>): Nullable<TourAnchorId> {
   if (!anchorId) return null
-  return anchorId in TourAnchorSelectors ? (anchorId as TourAnchorId) : null
+  return Object.hasOwn(TourAnchorSelectors, anchorId) ? (anchorId as TourAnchorId) : null
 }
 
 export function DynamicGuideOverlay({
@@ -82,13 +82,17 @@ export function DynamicGuideOverlay({
   const [inputText, setInputText] = useState('')
   const [holeSettled, setHoleSettled] = useState(false)
   const bubbleRef = useRef<Nullable<HTMLDivElement>>(null)
-  const answeredRef = useRef(false)
+  const submittingRef = useRef(false)
 
-  /** 应答只投一次；宿主收到后收起气泡。 */
-  const answerOnce = useMemoizedFn((answer: DynamicGuideAnswer): void => {
-    if (answeredRef.current) return
-    answeredRef.current = true
-    onAnswer(answer)
+  /** 同一气泡一次只投递一个应答；失败后可由用户明确重试。 */
+  const submitAnswer = useMemoizedFn(async (answer: DynamicGuideAnswer): Promise<void> => {
+    if (submittingRef.current) return
+    submittingRef.current = true
+    try {
+      await onAnswer(answer)
+    } finally {
+      submittingRef.current = false
+    }
   })
 
   const isCentered = !anchorId || anchorTimedOut
@@ -220,7 +224,7 @@ export function DynamicGuideOverlay({
   const options = bubble.options ?? []
   const submitInput = (): void => {
     const text = inputText.trim()
-    if (text) answerOnce({ kind: 'input', text })
+    if (text) void submitAnswer({ kind: 'input', text })
   }
 
   return createPortal(
@@ -283,7 +287,9 @@ export function DynamicGuideOverlay({
                 key={option.id}
                 type="button"
                 className={styles.optionPill}
-                onClick={() => answerOnce({ kind: 'option', optionId: option.id })}
+                onClick={() => {
+                  void submitAnswer({ kind: 'option', optionId: option.id })
+                }}
               >
                 {option.label}
               </button>
@@ -312,7 +318,9 @@ export function DynamicGuideOverlay({
           <button
             type="button"
             className={styles.ghostButton}
-            onClick={() => answerOnce({ kind: 'dismiss' })}
+            onClick={() => {
+              void submitAnswer({ kind: 'dismiss' })
+            }}
           >
             {t('tour.guideDismiss')}
           </button>
@@ -321,7 +329,9 @@ export function DynamicGuideOverlay({
             <button
               type="button"
               className={styles.ctaButton}
-              onClick={() => answerOnce({ kind: 'next' })}
+              onClick={() => {
+                void submitAnswer({ kind: 'next' })
+              }}
             >
               {t('tour.guideNext')}
             </button>

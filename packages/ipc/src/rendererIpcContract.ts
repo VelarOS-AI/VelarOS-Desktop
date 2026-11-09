@@ -241,7 +241,7 @@ interface RendererIpcMethodTable {
     request: ExecutionHasPendingInteractionRequest
   ) => Promise<Result<ExecutionHasPendingInteractionResult>>
   onGuideCommand: (listener: (event: OnboardingGuideCommandEvent) => void) => () => void
-  submitGuideResult: (result: VelarHookGuideBubbleResult) => Promise<Result<void>>
+  submitGuideResult: (result: VelarHookGuideBubbleResult) => Promise<Result<boolean>>
   listProjectDirectory: (
     request: WorkspaceProjectListDirectoryRequest
   ) => Promise<Result<WorkspaceProjectListDirectoryResult>>

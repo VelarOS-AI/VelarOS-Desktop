@@ -5,12 +5,13 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { chromium } from 'playwright'
-import { createServer } from 'vite'
+import { createServer, isCSSRequest } from 'vite'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 
-export async function withRendererBrowser({ fixturePath, boundaryModules = {} }, verify) {
+export async function withRendererBrowser({ fixturePath, boundaryModules = {}, plugins = [] }, verify) {
   const cacheDir = await mkdtemp(join(tmpdir(), 'velaros-renderer-browser-'))
+  const staticImports = new Map()
   let server
   let browser
   try {
@@ -20,7 +21,7 @@ export async function withRendererBrowser({ fixturePath, boundaryModules = {} },
       cacheDir,
       optimizeDeps: { entries: [resolve(root, fixturePath.slice(1))] },
       esbuild: { jsx: 'automatic' },
-      plugins: [{
+      plugins: [...plugins, {
         name: 'renderer-test-boundaries',
         enforce: 'pre',
         resolveId(id) {
@@ -30,6 +31,20 @@ export async function withRendererBrowser({ fixturePath, boundaryModules = {} },
           return boundary ? `\0${boundary}` : null
         },
         load(id) { return boundaryModules[id.slice(1)] ?? null },
+      }, {
+        name: 'renderer-test-static-imports',
+        enforce: 'post',
+        async transform(code, id) {
+          if (isCSSRequest(id)) return
+          // 虚拟端口的输出 URL 有 /@id/ 包装，而图里存原始 id；在 Vite 改写前记录其正式解析结果。
+          const specifiers = this.parse(code).body
+            .filter(statement => statement.type === 'ImportDeclaration' ||
+              statement.type === 'ExportAllDeclaration' || statement.type === 'ExportNamedDeclaration')
+            .flatMap(statement => statement.source ? [statement.source.value] : [])
+          const resolved = await Promise.all(specifiers.map(specifier => this.resolve(specifier, id)))
+          staticImports.set(id, new Set(resolved.filter(dependency => dependency && !dependency.external)
+            .map(dependency => dependency.id)))
+        },
       }],
       resolve: { alias: {
         '@': resolve(root, 'src/renderer/src'),
@@ -45,21 +60,17 @@ export async function withRendererBrowser({ fixturePath, boundaryModules = {} },
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
     const url = `http://127.0.0.1:${server.httpServer.address().port}${fixturePath}`
-    const html = await server.transformIndexHtml(fixturePath, await readFile(resolve(root, fixturePath.slice(1)), 'utf8'))
+    const html = await readFile(resolve(root, fixturePath.slice(1)), 'utf8')
     const sources = await page.evaluate(html => Array.from(
       new DOMParser().parseFromString(html, 'text/html').querySelectorAll('script[type="module"][src]'),
       script => script.getAttribute('src'),
     ), html)
     const client = server.environments.client
-    // HTML 的预热调用不等待入口；先完成真实入口转换，idle 才能覆盖其全部静态导入图。
-    await Promise.all(sources.map(async source => {
+    const entryUrls = sources.map(source => {
       const entry = new URL(source, url)
-      const path = entry.pathname + entry.search
-      if (!await client.transformRequest(path)) throw new Error(`Renderer fixture module was not transformed: ${path}`)
-    }))
-    await client.waitForRequestsIdle()
-    await client.depsOptimizer.scanProcessing
-    await Promise.all(client.depsOptimizer.metadata.depInfoList.map(dependency => dependency.processing))
+      return entry.pathname + entry.search
+    })
+    await warmFixtureModuleGraph(client, entryUrls, staticImports)
     await verify({ page, url, errors })
   } finally {
     try { await browser?.close() }
@@ -68,4 +79,30 @@ export async function withRendererBrowser({ fixturePath, boundaryModules = {} },
       finally { await rm(cacheDir, { recursive: true, force: true }) }
     }
   }
+}
+
+async function warmFixtureModuleGraph(client, entryUrls, staticImports) {
+  const optimizer = client.depsOptimizer
+  let metadata
+  do {
+    metadata = optimizer.metadata
+    const pending = await Promise.all(entryUrls.map(url => client.moduleGraph.ensureEntryFromUrl(url)))
+    const visited = new Set()
+    // idle 只代表 Vite 的首次抓取已结束；逐个等待真实依赖节点，不能把后续图误当成已预热。
+    for (const module of pending) {
+      if (visited.has(module) || module.type === 'asset' || optimizer.isOptimizedDepFile(module.id)) continue
+      visited.add(module)
+      if (!await client.transformRequest(module.url))
+        throw new Error(`Renderer fixture module was not transformed: ${module.url}`)
+      // CSS 的导入由样式插件处理；其余已转换节点均经过上面的静态边记录 hook。
+      if (isCSSRequest(module.url)) continue
+      const staticIds = staticImports.get(module.id)
+      for (const dependency of module.importedModules)
+        if (staticIds.has(dependency.id)) pending.push(dependency)
+    }
+    await client.waitForRequestsIdle()
+    await optimizer.scanProcessing
+    await Promise.all(optimizer.metadata.depInfoList.map(dependency => dependency.processing))
+    // 新依赖发布会使已转换图失效；使用已发布的身份重新转换，直到图与优化产物属于同一代。
+  } while (metadata !== optimizer.metadata)
 }
