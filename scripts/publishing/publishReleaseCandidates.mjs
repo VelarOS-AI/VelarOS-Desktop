@@ -24,7 +24,7 @@ const API_VERSION = '2022-11-28'
 const CANDIDATE_MANIFEST_SCHEMA_VERSION = 1
 const CATALOG_SCHEMA_VERSION = 2
 const STAGED_MANIFEST_SCHEMA_VERSION = 1
-const ALLOWED_CHANNELS = new Set(['stable', 'beta', 'canary'])
+const ALLOWED_CHANNELS = new Set(['stable', 'canary'])
 const ALLOWED_SIGNATURE_STATUSES = new Set(['unsigned', 'signed', 'notarized', 'verified'])
 const PLATFORM_KEY_PATTERN = /^(darwin|win32|linux)-(arm64|x64)$/u
 const NATIVE_PLATFORM_KEYS = ['darwin-arm64', 'win32-x64', 'linux-x64']
@@ -149,7 +149,7 @@ VelarOS 私有 Release 候选上传器
   --installers-dir PATH    三个平台安装包目录
   --catalog PATH           Cloud 候选导入 JSON 输出路径
   --attestations PATH      签名/公证验证步骤生成的 JSON；默认所有可执行产物为 unsigned
-  --channel CHANNEL        stable / beta / canary，默认 stable
+  --channel CHANNEL        stable / canary，默认 stable
   --replace-existing       显式替换同版本 Desktop 资产；默认仍禁止覆盖
   --stage-platform PLATFORM-ARCH
                            只上传当前原生平台资产和 staged 清单，不生成完整候选
@@ -378,7 +378,7 @@ async function createArtifact({
 }
 
 async function buildSoftwarePlan({ installersDirectory, version, channel }) {
-  if (channel !== 'stable' && channel !== 'canary') {
+  if (!ALLOWED_CHANNELS.has(channel)) {
     throw new Error('Desktop 发布通道只支持 stable / canary')
   }
   if (!(await pathExists(installersDirectory))) {
@@ -944,7 +944,7 @@ function validateStagedManifest(manifest, plan, platformKey, sourceCommit) {
     manifest?.state !== 'staged' ||
     manifest?.kind !== plan.kind ||
     manifest?.version !== plan.version ||
-    (manifest?.channel !== undefined && manifest.channel !== plan.channel) ||
+    manifest?.channel !== plan.channel ||
     manifest?.platform !== platform ||
     manifest?.arch !== arch ||
     !Array.isArray(manifest?.artifacts) ||

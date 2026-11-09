@@ -428,7 +428,7 @@ describe('release candidate publisher', () => {
     ])
   })
 
-  test('rejects a staged platform built from a different source commit', async () => {
+  test('rejects a staged platform without the current channel or source commit', async () => {
     const root = await temporaryRoot()
     const installers = join(root, 'installers')
     const manifests = join(root, 'manifests')
@@ -451,6 +451,22 @@ describe('release candidate publisher', () => {
       sourceCommit: 'a'.repeat(40),
     })
 
+    const stagedManifest = client.assets.find((asset) => asset.name.startsWith('staged-'))
+    const manifest = await client.readJsonAsset(stagedManifest)
+    for (const channel of [undefined, 'canary']) {
+      const invalidManifest = { ...manifest, channel }
+      stagedManifest.content = Buffer.from(JSON.stringify(invalidManifest))
+      await assert.rejects(
+        hydratePlanFromStagedPlatforms({
+          plan: { ...stagedPlan, artifacts: [] },
+          platformKeys: ['darwin-arm64'],
+          client,
+          sourceCommit: 'a'.repeat(40),
+        }),
+        /staged manifest 结构或版本不匹配/u
+      )
+    }
+    stagedManifest.content = Buffer.from(JSON.stringify(manifest))
     await assert.rejects(
       hydratePlanFromStagedPlatforms({
         plan: { ...stagedPlan, artifacts: [] },
@@ -778,10 +794,14 @@ describe('release candidate publisher', () => {
     )
   })
 
-  test('rejects unsafe repository names and invalid Cloud source commits', () => {
+  test('rejects unsupported Desktop channels, unsafe repositories and invalid Cloud commits', () => {
     assert.throws(
       () => parseArguments(['--repository', 'owner/repo?token=leak']),
       /owner\/repository/u
+    )
+    assert.throws(
+      () => parseArguments(['--finalize-staged', '--channel', 'beta']),
+      /--channel 只支持 stable \/ canary/u
     )
     assert.equal(validateSourceCommit('abcdef0'), 'abcdef0')
     assert.throws(() => validateSourceCommit('abc123'), /7–64 位十六进制/u)
