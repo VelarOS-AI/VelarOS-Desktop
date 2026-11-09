@@ -471,21 +471,16 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       const person = await this.readPersonOfSession(sessionId, authorization)
       authorization.assertCurrent()
       const active = this.active.get(sessionId)
-      if (active && options.controlActive) {
+      if (active) {
+        // 摘要可显式约定准备期的空值；正文读取和控制操作必须取得真实句柄。
+        if (!active.handle && !options.controlActive && isNotUndefined(missing)) return missing
         if (!active.handle)
-          throw userFacingError('UNAVAILABLE', '会话正在准备，请稍后再操作目标。', {
-            key: 'errors.conversation.goalPreparing',
+          throw userFacingError('UNAVAILABLE', '会话正在准备，请稍后再试。', {
+            key: 'errors.conversation.sessionPreparing',
           })
         const result = await this.withActiveHandle(active, operation)
         authorization.assertCurrent()
         if (options.stopAfter) await this.cancel(sessionId)
-        authorization.assertCurrent()
-        return result
-      }
-      if (active) {
-        const result = active.handle
-          ? await this.withActiveHandle(active, operation)
-          : (missing as T)
         authorization.assertCurrent()
         return result
       }

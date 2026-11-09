@@ -1178,7 +1178,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       confirmationExpired: 'This confirmation request has expired.',
       noGoal: 'This conversation has no goal.',
       goalChanged: 'The goal has changed. Refresh and try again.',
-      goalPreparing: 'The conversation is still starting. Try the goal action again shortly.',
+      sessionPreparing: 'The conversation is still starting. Try again shortly.',
       noNotes: 'This conversation has no working notes yet.',
     },
     browserWorkspace: {

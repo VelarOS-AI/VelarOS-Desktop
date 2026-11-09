@@ -338,6 +338,41 @@ test('an account change while Person ownership is being resolved cannot publish 
   await expect(readdir(f.stateRoot)).rejects.toMatchObject({ code: 'ENOENT' })
 })
 
+test('preparing execution keeps summary defaults but rejects detail reads without a handle', async () => {
+  const f = await fixture()
+  const person = await f.people.create({ templateId: 'engineering', name: '开发人员' })
+  const entered = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  f.beforeConfigure(async () => {
+    entered.resolve()
+    await release.promise
+  })
+  const submission = f.runtime
+    .resolve('session')
+    .submit({} as BrowserWindow, request('session', person.id))
+  try {
+    await entered.promise
+    expect(await f.runtime.getGoal('session')).toBeNull()
+    expect(await f.runtime.listNotes('session')).toEqual({ items: [], nextAfter: null })
+    expect(await f.runtime.debugTrace('session')).toEqual({
+      sessionId: 'session',
+      branches: [],
+      turns: [],
+      omitted: 0,
+    })
+    await expect(f.runtime.readNote('session', { key: 'plan', revision: 1 })).rejects.toMatchObject(
+      {
+        code: 'UNAVAILABLE',
+      }
+    )
+    expect(f.controls).toEqual([])
+    expect(f.opened).toEqual([])
+  } finally {
+    release.resolve()
+    await Promise.allSettled([submission.accepted, submission.completed])
+  }
+})
+
 test('execution and idle control share a durable directory that display changes cannot replace', async () => {
   const f = await fixture()
   const person = await f.people.create({ templateId: 'engineering', name: '开发人员' })

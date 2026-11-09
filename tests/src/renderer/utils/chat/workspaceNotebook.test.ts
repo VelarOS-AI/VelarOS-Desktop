@@ -3,6 +3,11 @@ import { test } from 'node:test'
 
 import type { RendererIpcApi, WorkspaceEntry } from '@velaros/ipc'
 
+import { Result } from '@velaros-ai/velaros/core/result'
+
+import { userFacingError } from '@shared/UserFacingError'
+
+import { translateAppErrorMessage } from '../../../../../src/renderer/src/i18n/core/errorMessage'
 import { readWorkspaceNotebook } from '../../../../../src/renderer/src/utils/chat/workspaceNotebook'
 
 void test('notebook reads all directory and body pages, retains archived notes, and refreshes changed versions', async () => {
@@ -46,6 +51,39 @@ void test('notebook reads all directory and body pages, retains archived notes, 
   const refreshed = await readWorkspaceNotebook(reader, 'session', notes, signal)
   assert.ok(refreshed[0]!.text.endsWith('2'))
   assert.equal(reads, 6)
+})
+
+void test('notebook failures retain the Main error contract and localized retry message', async () => {
+  const failure = userFacingError('UNAVAILABLE', 'Conversation is preparing.', {
+    key: 'errors.conversation.sessionPreparing',
+  })
+  const entry: WorkspaceEntry = {
+    key: 'plan',
+    title: 'Plan',
+    revision: 1,
+    resident: true,
+    ref: { sessionId: 'session', id: 'ref-plan' },
+    chars: 1,
+  }
+  for (const phase of ['directory', 'body']) {
+    const reader: Pick<RendererIpcApi['chat'], 'listWorkingNotes' | 'readWorkingNote'> = {
+      listWorkingNotes: async () =>
+        phase === 'directory'
+          ? Result.fail(failure)
+          : Result.ok({ items: [entry], nextAfter: null }),
+      readWorkingNote: async () => Result.fail(failure),
+    }
+    await assert.rejects(
+      readWorkspaceNotebook(reader, 'session', [], new AbortController().signal),
+      (error: unknown) => {
+        assert.equal(
+          translateAppErrorMessage('en-US', error),
+          'The conversation is still starting. Try again shortly.'
+        )
+        return true
+      }
+    )
+  }
 })
 
 void test('closing or switching the notebook discards an in-flight response', async () => {

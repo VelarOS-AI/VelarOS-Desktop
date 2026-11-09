@@ -3,6 +3,8 @@ import type { RuntimeNoteContent } from '@velaros/ipc'
 
 import { AppError } from '@velaros-ai/velaros/core/error'
 
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
+import { useI18n } from '@/i18n/core/I18nContext'
 import { rendererIpc } from '@/ipc'
 import { readWorkspaceNotebook } from '@/utils/chat/workspaceNotebook'
 
@@ -15,9 +17,10 @@ export function useWorkspaceNotebook(
   loading: boolean
   error: Nullable<string>
 } {
+  const { locale } = useI18n()
   const [notes, setNotes] = useState<readonly RuntimeNoteContent[]>([])
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<Nullable<string>>(null)
+  const [error, setError] = useState<Nullable<AppError>>(null)
   useEffect(() => {
     setNotes([])
     setError(null)
@@ -41,7 +44,7 @@ export function useWorkspaceNotebook(
           setError(null)
         } while (dirty && !scope.signal.aborted)
       } catch (failure) {
-        if (!scope.signal.aborted) setError(AppError.getMessage(failure))
+        if (!scope.signal.aborted) setError(AppError.from(failure))
       } finally {
         reading = false
         if (!scope.signal.aborted) {
@@ -59,5 +62,5 @@ export function useWorkspaceNotebook(
       unsubscribe()
     }
   }, [sessionId, open])
-  return { notes, loading, error }
+  return { notes, loading, error: error ? translateAppErrorMessage(locale, error) : null }
 }

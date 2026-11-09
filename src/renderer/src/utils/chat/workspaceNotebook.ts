@@ -2,6 +2,7 @@ import type { RendererIpcApi, RuntimeNoteContent, WorkspaceEntry } from '@velaro
 
 import { toOptional } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
+import { Result } from '@velaros-ai/velaros/core/result'
 
 type NotebookReader = Pick<RendererIpcApi['chat'], 'listWorkingNotes' | 'readWorkingNote'>
 
@@ -18,9 +19,9 @@ export async function readWorkspaceNotebook(
     signal.throwIfAborted()
     const result = await reader.listWorkingNotes({ sessionId, after: toOptional(after), limit: 64 })
     signal.throwIfAborted()
-    if (!result.ok) throw new AppError('UNAVAILABLE', result.error.message)
-    entries.push(...result.data.items)
-    after = result.data.nextAfter
+    const page = Result.unwrap(result)
+    entries.push(...page.items)
+    after = page.nextAfter
   } while (after)
 
   const notes: RuntimeNoteContent[] = []
@@ -47,8 +48,7 @@ export async function readWorkspaceNotebook(
         limit: 32000,
       })
       signal.throwIfAborted()
-      if (!result.ok) throw new AppError('UNAVAILABLE', result.error.message)
-      const page = result.data
+      const page = Result.unwrap(result)
       if (
         page.offset !== text.length ||
         page.entry.revision !== entry.revision ||

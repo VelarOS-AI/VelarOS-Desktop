@@ -1101,7 +1101,7 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
       confirmationExpired: '确认请求已经过期。',
       noGoal: '当前会话没有目标。',
       goalChanged: '目标已变化，请刷新后重试。',
-      goalPreparing: '会话正在准备，请稍后再操作目标。',
+      sessionPreparing: '会话正在准备，请稍后再试。',
       noNotes: '当前会话尚无工作笔记。',
     },
     browserWorkspace: {
