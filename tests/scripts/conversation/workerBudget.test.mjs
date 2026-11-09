@@ -91,6 +91,7 @@ for (const mode of ['complete', 'cancel', 'deadline']) {
       }
       const handle = await new WorkspaceSession({ shells, nodeExecutable: process.execPath }).open({
         sessionId: `budget-${mode}`,
+        space: 'system',
         binding,
         person: ConversationFixturePerson,
         assertCurrent() {},

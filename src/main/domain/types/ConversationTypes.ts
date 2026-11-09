@@ -59,14 +59,8 @@ export interface ConversationControlOptions {
   /** 当前账号与登录代次的实时授权核验。 */
   assertCurrent(): void
 }
-/**
- * 这一轮交给模型的浏览器用哪个：浏览器工作区用界面上的内置浏览器（`embedded`），
- * 别的工作区用外部浏览器（`external`，优先接用户开着的 Chrome）。
- */
-export type ConversationBrowserMode = 'embedded' | 'external'
-/** 这一轮交给模型的浏览器；每个会话都有，模式按工作区定。 */
+/** 这一轮交给模型的会话受控页面，与人员工作视图共用。 */
 export interface ConversationBrowser {
-  mode: ConversationBrowserMode
   /** 绑好会话的空间端口，取消信号是这一次调用的；登录墙门控由执行会话自己包。 */
   port(signal: AbortSignal): BrowserSpacePort
   /** 每帧交给模型的当前页面条目，和宿主环境条目放在一起。 */
@@ -76,8 +70,8 @@ export interface ConversationBrowser {
 export interface ConversationWorkspaceOptions extends ConversationControlOptions {
   /** 产品层已验证且与本会话固定绑定的人员配置快照。 */
   person?: Person
-  /** 注册的工作区身份；省略时由已有绑定推导内置默认工作区。 */
-  space?: ChatSendRequest['space']
+  /** 产品请求已验证的资源空间；页面是否挂载不改变空间身份。 */
+  space: NonNullable<ChatSendRequest['space']>
   instructions?: string
   agentInstructions?: string
   /** 原始用户选择交给 Platform 解释，不从供应商驱动推断执行策略。 */

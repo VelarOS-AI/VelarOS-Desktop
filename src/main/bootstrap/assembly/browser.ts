@@ -49,11 +49,11 @@ export function assembleBrowser(deps: {
 
 /** 画中画观察窗：账号掉线时取帧租约失效，流随之停下。 */
 export function assembleBrowserPreview(deps: {
-  browser: Pick<BrowserServiceApi, 'getPreviewSite' | 'previewFrames'>
+  browser: Pick<BrowserServiceApi, 'getSite' | 'previewFrames'>
 }): BrowserPreviewService {
   return new BrowserPreviewService({
     createLease: () => sessionAccess.createLease(),
-    context: (sessionId) => deps.browser.getPreviewSite(sessionId),
+    context: (sessionId) => deps.browser.getSite(sessionId),
     source: deps.browser.previewFrames,
   })
 }

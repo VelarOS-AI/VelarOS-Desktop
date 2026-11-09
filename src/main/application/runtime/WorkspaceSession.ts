@@ -85,10 +85,7 @@ import type {
 } from '@velaros-ai/velaros/kernel'
 import { createNodeExecutionEnvironment } from '@velaros-ai/velaros/node'
 
-import {
-  inferWorkspaceSpaceFromBindings,
-  spaceRegistry,
-} from '../../../shared/capabilities/DesktopCapabilityScopeDescriptors'
+import { spaceRegistry } from '../../../shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { userFacingError } from '../../../shared/UserFacingError'
 import { AgentFeedbackCapability } from '../../domain/rules/AgentFeedbackCapability'
 import type {
@@ -142,20 +139,14 @@ export class WorkspaceSession {
    * 只在公开 ESM 入口装配当前 Platform，保留隔离执行器与模板的包内路径。
    * 命令借用应用共用的宿主：这一轮起的后台任务在运行结束后接着跑，关闭时不释放宿主。
    * 标准 Node 程序在会话工作目录运行；事务性项目能力仅在项目空间装配。
-   * 选择 browser Skill 时挂浏览器、开发者工具与 CDP：浏览器会话操作的是界面上这个会话的受控页面，
-   * 别的会话操作外部浏览器里它自己的标签页。
+   * 选择 browser Skill 时挂浏览器、开发者工具与 CDP，统一操作人员工作会话的受控页面。
    */
   public async open(options: ConversationWorkspaceOptions): Promise<ConversationWorkspaceHandle> {
     options.assertCurrent()
     options.signal.throwIfAborted()
     const root = options.workspace
     const browser = options.browser
-    const space =
-      options.space ??
-      inferWorkspaceSpaceFromBindings({
-        workspaceRoot: root,
-        browserSiteUrl: browser?.mode === 'embedded' ? 'bound-page' : undefined,
-      })
+    const space = options.space
     const shellRoot = options.shellRoot
     if (!shellRoot)
       throw userFacingError(
@@ -556,7 +547,7 @@ export class WorkspaceSession {
           featureInstructions,
         ].join('\n'),
         executionDepth: options.executionDepth,
-        // 每帧带上浏览器当前页面（外部浏览器进了站点才有），模型不用先查就知道页面翻到了哪里。
+        // 每帧带上会话当前页面，模型不用先查就知道页面翻到了哪里。
         environment,
         model: options.model,
         protocol: options.toolProtocol ? { transport: options.toolProtocol } : undefined,

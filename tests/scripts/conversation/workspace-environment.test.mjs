@@ -104,7 +104,6 @@ async function open(t, space, launchWorker = false) {
     workspace: descriptor.binding === 'root' ? cwd : undefined,
     shellRoot: cwd,
     browser: {
-      mode: descriptor.binding === 'site' ? 'embedded' : 'external',
       port: () => assert.fail('catalog discovery must not operate the browser'),
       environment: () => ({}),
     },

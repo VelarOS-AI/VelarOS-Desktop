@@ -48,10 +48,7 @@ import {
   describeBrowserPage,
   isListedBrowserArtifact,
 } from '../../domain/rules/BrowserRules'
-import type {
-  ConversationBrowser,
-  ConversationBrowserMode,
-} from '../../domain/types/ConversationTypes'
+import type { ConversationBrowser } from '../../domain/types/ConversationTypes'
 
 import { BrowserUserScriptService } from './BrowserUserScriptService'
 
@@ -106,19 +103,12 @@ type PageCaptureFreezeListener = (event: DesktopBrowserPageCaptureFreezeEvent) =
 /**
  * 浏览器：每个会话进的站点、界面上的受控页面，以及交给模型的浏览器能力。
  *
- * 浏览器运行时一个进程一份，按会话管页面（会话 id 就是聊天会话 id）。每个会话都有浏览器，按工作区分两种：
- * - 浏览器工作区用内置浏览器：界面的 webview 与模型的操作落在同一个运行时会话上。站点就是会话的工作区，
- *   页面自己导航、模型进出站点、界面进出站点都经这里改站点上下文，改完通知界面；界面打开会话时按持久化的地址重新进站。
- * - 日常和项目工作区用外部浏览器：模型进站时优先连接可用的 Chrome，需要时以独立配置启动，
- *   每个会话使用自己的标签页。站点供当前会话使用，工作区仍保留原来的身份与绑定；
- *   浏览器或标签页关闭后，下一次操作在原来的站点上重开。
- * 站点上下文只在内存里。
+ * 浏览器运行时一个进程一份，按人员工作会话管页面，界面的 webview 与模型操作共用同一页面。
+ * 页面导航与模型进出站点统一更新内存中的站点上下文并通知界面，不改变会话的资源空间或执行目录。
  */
 export interface BrowserServiceApi {
-  /** 浏览器工作区里会话当前进的站点；没进、或者是外部浏览器的站点，都是 null。 */
+  /** 人员工作会话当前进的站点；尚未进站时为 null。 */
   getSite(sessionId: string): Nullable<BrowserSiteContext>
-  /** 观察窗读取当前会话的真实页面站点，包含外部浏览器；不改变工作区绑定。 */
-  getPreviewSite(sessionId: string): Nullable<BrowserSiteContext>
   /** 进一个站点：记下站点上下文并通知界面把页面挂出来；页面由界面挂上之后按上下文加载。 */
   enterSite(sessionId: string, url: string): BrowserSiteContext
   /** 离开站点（会话删除时也走这里）：关掉页面会话和后台页面，清掉站点上下文。 */
@@ -144,10 +134,10 @@ export interface BrowserServiceApi {
     request: BrowserUserScriptManageRequest
   ): Promise<BrowserUserScriptMutationResult>
   /**
-   * 这个会话这一轮交给模型的浏览器，模式按工作区定。这一轮运行拿着浏览器期间，内置浏览器的界面没挂着网页时
+   * 这个会话这一轮交给模型的受控页面。这一轮运行拿着浏览器期间，界面没挂着网页时
    * 运行时会要后台页面；这一轮结束要调 settleRun。
    */
-  conversation(sessionId: string, mode: ConversationBrowserMode): ConversationBrowser
+  conversation(sessionId: string): ConversationBrowser
   /** 会话的一轮运行结束：不再给它开后台页面，开着的关掉。 */
   settleRun(sessionId: string): void
   /** 画中画观察窗的取帧源：运行时对会话的页面持续取帧。 */
@@ -193,8 +183,6 @@ export class BrowserService implements BrowserServiceApi {
   >()
   /** 这一轮运行正拿着浏览器的会话：只给它们开后台页面。 */
   private readonly runningSessions = new Set<string>()
-  /** 用外部浏览器的会话（非浏览器工作区）：站点不通知界面，也不开后台页面。 */
-  private readonly externalSessions = new Set<string>()
   private readonly workspaceViewers = new Map<string, Set<number>>()
   private readonly backgroundSessions = new Set<string>()
   private readonly backgroundPreviewListeners = new Set<BackgroundPageListener>()
@@ -229,8 +217,7 @@ export class BrowserService implements BrowserServiceApi {
       // 界面没挂着这个会话的网页、这一轮运行又要用：开一个不显示的页面，运行时接管后加载站点。
       provideBackgroundPage: (sessionId) => {
         const site = this.sites.get(sessionId)
-        if (!site || !this.runningSessions.has(sessionId) || this.externalSessions.has(sessionId))
-          return Promise.resolve(null)
+        if (!site || !this.runningSessions.has(sessionId)) return Promise.resolve(null)
         return Promise.resolve({
           webContents: options.backgroundPages.open(sessionId),
           url: site.url,
@@ -241,11 +228,6 @@ export class BrowserService implements BrowserServiceApi {
   }
 
   public getSite(sessionId: string): Nullable<BrowserSiteContext> {
-    if (this.externalSessions.has(sessionId)) return null
-    return toNullable(this.sites.get(sessionId))
-  }
-
-  public getPreviewSite(sessionId: string): Nullable<BrowserSiteContext> {
     return toNullable(this.sites.get(sessionId))
   }
 
@@ -385,22 +367,17 @@ export class BrowserService implements BrowserServiceApi {
     return this.userScripts.manage(sessionId, this.requireSite(sessionId), request, 'user')
   }
 
-  public conversation(sessionId: string, mode: ConversationBrowserMode): ConversationBrowser {
+  public conversation(sessionId: string): ConversationBrowser {
     this.runningSessions.add(sessionId)
-    if (mode === 'external') this.externalSessions.add(sessionId)
-    else this.externalSessions.delete(sessionId)
     return {
-      mode,
       port: (signal) => this.port(sessionId, signal),
       environment: (): Readonly<Record<string, string>> => {
         const site = this.sites.get(sessionId)
-        // 外部浏览器没进站点时不提：非浏览器工作区大多用不上浏览器，每帧一句「还没进站点」是噪音。
-        if (mode === 'external' && !site) return {}
         const page = describeBrowserPage(
           toNullable(site?.url),
           this.runtime.getTurnContextSnapshot(sessionId)
         )
-        return { browser: mode === 'external' ? `外部浏览器 ${page}` : page }
+        return { browser: page }
       },
     }
   }
@@ -482,28 +459,16 @@ export class BrowserService implements BrowserServiceApi {
    */
   private port(sessionId: string, signal: AbortSignal): BrowserSpacePort {
     const runtime = this.runtime
-    // 没进站点时以拒绝交出去：端口的方法约定返回 Promise。外部浏览器被用户关掉了，先在原来的站点上重开。
+    // 没进站点时以拒绝交出去：端口的方法约定返回 Promise。
     const withSite = <T>(run: (site: BrowserSiteContext) => Promise<T>): Promise<T> =>
-      Promise.resolve().then(async () => {
-        const site = this.requireSite(sessionId)
-        if (this.externalSessions.has(sessionId) && !runtime.hasExternalPage(sessionId))
-          await this.openExternalPage(sessionId, site, signal)
-        return run(site)
-      })
+      Promise.resolve().then(() => run(this.requireSite(sessionId)))
     return {
       isActive: () => this.sites.has(sessionId),
       getContext: () => toNullable(this.sites.get(sessionId)),
       enterSite: async (url) => {
         const context = this.enterSite(sessionId, url)
-        if (this.externalSessions.has(sessionId)) {
-          // 接不上外部浏览器就不算进了站点：state() 如实报没进站点
-          await this.openExternalPage(sessionId, context, signal).catch((error: unknown) => {
-            this.clearSite(sessionId)
-            throw error
-          })
-        }
         // 界面收到通知才把页面挂出来：这里等它挂上并加载到这个地址。
-        else await runtime.openPage(sessionId, context, signal)
+        await runtime.openPage(sessionId, context, signal)
         return this.sites.get(sessionId) ?? context
       },
       leaveSite: () => this.leaveSite(sessionId),
@@ -579,7 +544,7 @@ export class BrowserService implements BrowserServiceApi {
       resetProtocolSession: () =>
         withSite((site) => runtime.resetProtocolSession(sessionId, site, signal)),
       getPageState: () => withSite((site) => runtime.getPageState(sessionId, site, signal)),
-      // 管脚本不碰页面：外部浏览器关着也不用为它重开。
+      // 管脚本只读站点上下文，不要求页面已经挂载。
       manageUserScripts: (request) =>
         Promise.resolve().then(() =>
           this.userScripts.manage(sessionId, this.requireSite(sessionId), request, 'agent')
@@ -588,29 +553,7 @@ export class BrowserService implements BrowserServiceApi {
   }
 
   /**
-   * 外部浏览器进站：复用当前会话的标签页；首次使用或页面关闭后，由 Platform 优先连接现有浏览器，
-   * 需要时以独立配置启动浏览器，再为当前会话打开标签页。
-   */
-  private async openExternalPage(
-    sessionId: string,
-    site: BrowserSiteContext,
-    signal: AbortSignal
-  ): Promise<void> {
-    if (this.runtime.hasExternalPage(sessionId)) {
-      await this.runtime.openPage(sessionId, site, signal)
-      return
-    }
-    await this.runtime.launchExternalBrowserPage(
-      sessionId,
-      site,
-      { url: site.url, spawnIfNoneRunning: true },
-      signal
-    )
-  }
-
-  /**
    * 记下会话的站点：地址跟着页面，工作区根按站点分格（同站点内导航不换根）。
-   * 外部浏览器的站点只给模型用：不通知界面，也不算进会话的工作区。
    */
   private recordSite(
     sessionId: string,
@@ -619,15 +562,14 @@ export class BrowserService implements BrowserServiceApi {
   ): BrowserSiteContext {
     const site = { url, workspaceRoot: this.options.siteWorkspacePath(url) }
     this.sites.set(sessionId, site)
-    if (!this.externalSessions.has(sessionId))
-      this.notify(this.siteListeners, (listener) =>
-        listener(sessionId, toOptional(navigationHistory))
-      )
+    this.notify(this.siteListeners, (listener) =>
+      listener(sessionId, toOptional(navigationHistory))
+    )
     return site
   }
 
   private clearSite(sessionId: string): void {
-    if (!this.sites.delete(sessionId) || this.externalSessions.has(sessionId)) return
+    if (!this.sites.delete(sessionId)) return
     this.notify(this.siteListeners, (listener) => listener(sessionId))
   }
 

@@ -812,7 +812,6 @@ async function fixture(t, generate, overrides = {}) {
     dataDir: join(directory, 'state'),
     shellRoot: () => workspace,
     browser: () => ({
-      mode: 'external',
       port: () => ({ isActive: () => false, getContext: () => null }),
       environment: () => ({}),
     }),
@@ -1895,13 +1894,12 @@ test('a browser session drives its page through velaros:browser and sees the pag
       browser: (request) =>
         request.space === 'browser'
           ? {
-              mode: 'embedded',
               port: () => port,
               environment: () => ({
                 browser: 'https://example.com/「Example」',
               }),
             }
-          : { mode: 'external', port: () => port, environment: () => ({}) },
+          : { port: () => port, environment: () => ({}) },
     }
   )
   const run = f.runtime
@@ -1986,7 +1984,6 @@ test('browser workspace merges its internal Skill with a Person capability once'
         {
           fixtureCapabilities: personDefault ? [BuiltinSkillNames.browser] : [],
           browser: () => ({
-            mode: 'embedded',
             port: () => assert.fail('Loading a Skill must not launch a browser'),
             environment: () => ({}),
           }),

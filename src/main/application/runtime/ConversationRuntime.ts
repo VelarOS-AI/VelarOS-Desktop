@@ -22,6 +22,7 @@ import { resolveNodeRuntimeBinding } from '@velaros-ai/velaros/node'
 import type { ActPresentation } from '@velaros-ai/velaros/renderer'
 import { createActEventProjector } from '@velaros-ai/velaros/renderer'
 
+import { inferWorkspaceSpaceFromBindings } from '../../../shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { ConversationAgentNotice } from '../../../shared/conversation/ConversationAgent'
 import { ConversationCommandOutputNotice } from '../../../shared/conversation/ConversationCommandOutput'
 import { ConversationInteractionNotice } from '../../../shared/conversation/ConversationInteraction'
@@ -975,7 +976,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         ...configuration,
         feedback: this.options.feedback,
         sessionId: request.sessionId,
-        space: request.space,
+        // 页面端口是人员会话共有资源，不能把它的存在当作浏览器空间的选择。
+        space: request.space ?? inferWorkspaceSpaceFromBindings({ workspaceRoot: workspace }),
         workspace,
         shellRoot,
         binding,

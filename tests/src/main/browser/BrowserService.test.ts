@@ -230,7 +230,7 @@ void test('the page leads: navigation moves the site, closing the page clears it
 void test("the model's port opens sites through the page and reads the current site on every call", async (t) => {
   const f = await fixture(t)
   const signal = new AbortController().signal
-  const port = f.service.conversation('s1', 'embedded').port(signal)
+  const port = f.service.conversation('s1').port(signal)
   assert.equal(port.isActive(), false)
   await assert.rejects(
     port.showPage(),
@@ -259,7 +259,7 @@ void test("the model's port opens sites through the page and reads the current s
 
 void test('every frame tells the model which page the session is on', async (t) => {
   const f = await fixture(t)
-  const browser = f.service.conversation('s1', 'embedded')
+  const browser = f.service.conversation('s1')
   assert.deepEqual(browser.environment(), { browser: '还没进站点' })
 
   f.service.enterSite('s1', 'https://example.com')
@@ -336,7 +336,7 @@ void test('scripts the model writes start disabled; the interface keeps its swit
   const draft = { name: '标记', code: 'console.info(1)', match: ['https://example.com/*'] }
 
   const fromModel = await f.service
-    .conversation('s1', 'embedded')
+    .conversation('s1')
     .port(new AbortController().signal)
     .manageUserScripts({ action: 'create', script: { ...draft, enabled: true } })
   assert.equal(fromModel.script?.enabled, false)
@@ -373,13 +373,13 @@ void test('a running session with no page on screen gets a background page at it
   // 没有运行拿着浏览器（比如界面自己的操作）：不开，照旧等界面挂载
   assert.equal(await f.callbacks().provideBackgroundPage('s1'), null)
 
-  f.service.conversation('s1', 'embedded')
+  f.service.conversation('s1')
   assert.deepEqual(await f.callbacks().provideBackgroundPage('s1'), {
     webContents: f.pages.contents.get('s1'),
     url: 'https://example.com/books',
   })
   // 运行着但还没进站点：没有地址可开
-  f.service.conversation('s2', 'embedded')
+  f.service.conversation('s2')
   assert.equal(await f.callbacks().provideBackgroundPage('s2'), null)
   assert.deepEqual(f.pages.opened, ['s1'])
 
@@ -417,7 +417,7 @@ void test('first navigation in a visible workspace never shows a preview while t
   const f = await fixture(t)
   // 工作区先显示空白首页，随后模型才进站；后台页必须仍能供正在等待的模型使用。
   f.service.setWorkspaceVisible('s1', 1, true)
-  f.service.conversation('s1', 'embedded')
+  f.service.conversation('s1')
   f.service.enterSite('s1', 'https://example.com/books')
   const page = await f.callbacks().provideBackgroundPage('s1')
   assert.equal(page?.webContents, f.pages.contents.get('s1'))
@@ -447,7 +447,7 @@ void test('first navigation in a visible workspace never shows a preview while t
 void test('switching away opens the background preview and returning closes it before the webview attaches', async (t) => {
   const f = await fixture(t)
   f.service.setWorkspaceVisible('s1', 1, true)
-  f.service.conversation('s1', 'embedded')
+  f.service.conversation('s1')
   f.service.enterSite('s1', 'https://example.com')
   await f.callbacks().provideBackgroundPage('s1')
   f.service.setWorkspaceVisible('s1', 1, false)
@@ -474,7 +474,7 @@ void test('visibility belongs to each window and session; closing the last viewe
   f.service.setWorkspaceVisible('s1', 1, true)
   f.service.setWorkspaceVisible('s1', 2, true)
   for (const sessionId of ['s1', 's2']) {
-    f.service.conversation(sessionId, 'embedded')
+    f.service.conversation(sessionId)
     f.service.enterSite(sessionId, 'https://example.com')
     await f.callbacks().provideBackgroundPage(sessionId)
   }
@@ -499,58 +499,14 @@ void test('visibility belongs to each window and session; closing the last viewe
   assert.equal(f.previewCalls.at(-1), 'close:s1')
 })
 
-void test('external browser sessions connect or launch on demand, reuse their own tab and reopen it when closed', async (t) => {
+void test('preview streams and model ports use the same session site', async (t) => {
   const f = await fixture(t)
-  const signal = new AbortController().signal
-  const browser = f.service.conversation('p1', 'external')
-  assert.equal(browser.mode, 'external')
-  // 没进站点时每帧不提浏览器
-  assert.deepEqual(browser.environment(), {})
-
-  const port = browser.port(signal)
-  const site = await port.enterSite('https://example.com')
-  // 宿主允许 Platform 连接现有浏览器或按需启动独立浏览器。
-  assert.deepEqual(
-    f.called('launchExternalBrowserPage').map((call) => call.args),
-    [['p1', site, { url: site.url, spawnIfNoneRunning: true }, signal]]
-  )
-  assert.equal(f.called('openPage').length, 0)
-  // 站点只给模型用：不通知界面，不算会话的工作区，也不开后台页面
-  assert.deepEqual(f.siteChanges, [])
-  assert.equal(f.service.getSite('p1'), null)
-  assert.deepEqual(port.getContext(), site)
-  assert.equal(await f.callbacks().provideBackgroundPage('p1'), null)
-  assert.match(browser.environment().browser ?? '', /^外部浏览器 /)
-
-  // 标签页还开着：操作直接做，换站点在原标签页里跳
-  f.answers.hasExternalPage = () => true
-  await port.inspectPage({ maxTextChars: 100 })
-  await port.enterSite('https://docs.example.org')
-  assert.equal(f.called('launchExternalBrowserPage').length, 1)
-  assert.equal(f.called('openPage').length, 1)
-
-  // 用户把 Chrome 关了：下一次操作先在原来的站点上重开
-  f.answers.hasExternalPage = () => false
-  await port.inspectPage({ maxTextChars: 100 })
-  assert.equal(f.called('launchExternalBrowserPage').length, 2)
-  assert.equal(f.called('inspectPage').length, 2)
-  // 管脚本不碰页面，不为它重开
-  await port.manageUserScripts({ action: 'list' })
-  assert.equal(f.called('launchExternalBrowserPage').length, 2)
-
-  await port.leaveSite()
-  assert.deepEqual(f.called('closeSession').at(-1)?.args, ['p1'])
-  assert.deepEqual(f.siteChanges, [])
-})
-
-void test('preview streams can observe external pages without binding a browser workspace', async (t) => {
-  const f = await fixture(t)
-  const port = f.service.conversation('project', 'external').port(new AbortController().signal)
-  assert.equal(f.service.getPreviewSite('project'), null)
+  const port = f.service.conversation('project').port(new AbortController().signal)
+  assert.equal(f.service.getSite('project'), null)
   const site = await port.enterSite('https://example.com/project')
   const preview = new BrowserPreviewService({
     createLease: () => ({ assertCurrent: () => undefined }),
-    context: (sessionId) => f.service.getPreviewSite(sessionId),
+    context: (sessionId) => f.service.getSite(sessionId),
     source: f.service.previewFrames,
   })
   try {
@@ -565,33 +521,17 @@ void test('preview streams can observe external pages without binding a browser 
     )
     assert.equal(f.called('startPreviewFrameStream').length, 1)
     assert.deepEqual(f.called('startPreviewFrameStream')[0]?.args.slice(0, 2), ['project', site])
-    assert.equal(f.service.getSite('project'), null)
-    assert.equal(f.service.getPreviewSite('unrelated'), null)
-    assert.deepEqual(f.siteChanges, [])
+    assert.deepEqual(f.service.getSite('project'), site)
+    assert.deepEqual(port.getContext(), site)
+    assert.equal(f.service.getSite('unrelated'), null)
+    assert.deepEqual(
+      f.siteChanges.map((change) => change.sessionId),
+      ['project']
+    )
     await port.leaveSite()
-    assert.equal(f.service.getPreviewSite('project'), null)
+    assert.equal(f.service.getSite('project'), null)
   } finally {
     await preview.close()
   }
   assert.deepEqual(f.called('stopPreviewFrameStream').at(-1)?.args, ['project'])
-})
-
-void test('external browser startup failures preserve the host error and leave the session unbound', async (t) => {
-  const f = await fixture(t)
-  const signal = new AbortController().signal
-  const failure = new AppError('UNAVAILABLE', '浏览器启动失败')
-  f.answers.launchExternalBrowserPage = () => Promise.reject(failure)
-  const port = f.service.conversation('p1', 'external').port(signal)
-
-  await assert.rejects(port.enterSite('https://example.com'), (error) => {
-    assert.equal(error, failure)
-    return true
-  })
-  // 没接上就不算进了站点
-  assert.equal(port.isActive(), false)
-  assert.equal(port.getContext(), null)
-
-  // 别的失败原样抛出
-  f.answers.launchExternalBrowserPage = () => Promise.reject(new AppError('TIMEOUT', 'slow'))
-  await assert.rejects(port.enterSite('https://example.com'), { code: 'TIMEOUT' })
 })

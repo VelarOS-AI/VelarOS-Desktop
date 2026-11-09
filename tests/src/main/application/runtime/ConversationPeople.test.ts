@@ -227,6 +227,31 @@ test('durable session identity rejects reassignment, other accounts, corrupt fil
   expect(await readdir(store.path('legacy'))).toEqual([])
 })
 
+test('omitted resource space follows request bindings instead of the shared browser page', async () => {
+  const f = await fixture()
+  const person = await f.people.create({ templateId: 'engineering', name: '开发人员' })
+  const runtime = createConversationRuntime({
+    ...f.options,
+    browser: () => ({
+      port: () => {
+        throw new AppError('INVARIANT', 'Admission must not operate the browser.')
+      },
+      environment: () => ({ browser: 'https://example.com/' }),
+    }),
+  })
+  cleanup.push(() => runtime.close())
+  for (const project of [false, true]) {
+    const sessionId = project ? 'project-space' : 'system-space'
+    const payload = request(sessionId, person.id)
+    delete payload.space
+    if (project) payload.workspaceRoot = f.executionRoot
+    const submission = runtime.resolve(sessionId).submit({} as BrowserWindow, payload)
+    await expect(submission.accepted).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+    await expect(submission.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+    expect(f.opened.at(-1)!.space).toBe(project ? 'project' : 'system')
+  }
+})
+
 test('execution fixes the owned Person and memory before model configuration, and only Hooks may recover canonical identity', async () => {
   const f = await fixture()
   const first = await f.people.create({ templateId: 'engineering', name: '开发人员' })

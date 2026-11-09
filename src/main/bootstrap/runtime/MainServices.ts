@@ -154,7 +154,7 @@ export class MainServices implements ApplicationServices {
         name: '画中画取帧',
         dispose: () => unwrapCloseReceipt(closedPreview),
       },
-      // 同理，聊天会话关停、取帧流停下后才释放浏览器运行时：外部浏览器随会话一起收。
+      // 聊天会话关停、取帧流停下后才释放浏览器运行时与受控页面。
       { name: '浏览器运行时', dispose: () => this.services.browserService.close() },
       {
         name: '辅助模型任务',

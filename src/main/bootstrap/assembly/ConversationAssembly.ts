@@ -96,7 +96,7 @@ export function assembleConversation(deps: {
     // 人员会话共用各自的受控页面；展示视图不改变浏览器模块或执行绑定。
     web: deps.web,
     sessions: (request) => deps.sessions(request.sessionId),
-    browser: (request) => deps.browser.conversation(request.sessionId, 'embedded'),
+    browser: (request) => deps.browser.conversation(request.sessionId),
     // 仅采集当前会话树的受控事务，不观察工作目录差量。
     runChanges: createWorkerRunChanges(startRunChangesWorker),
     stream: (window, sourceSessionId, onRecoveryFailure) =>
