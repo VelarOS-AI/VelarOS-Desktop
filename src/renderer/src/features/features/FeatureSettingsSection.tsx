@@ -1,4 +1,4 @@
-import { type ReactElement, useRef, useState } from 'react'
+import { type ReactElement, useEffect, useRef, useState } from 'react'
 import type { DesktopFeature } from '@velaros/ipc'
 
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
@@ -10,19 +10,30 @@ import {
   SettingsSection,
   SettingsStatus,
 } from '@velaros-ai/ui/product/layout/Settings'
-import { isEmpty } from '@velaros-ai/velaros/core'
+import { isEmpty, toNullable } from '@velaros-ai/velaros/core'
 
 import { useI18n } from '@/i18n/core/I18nContext'
 import { resolveDroppedFilePath } from '@/ipc'
 
 import { useFeatureSettings } from './useFeatureSettings'
 
+/** 确认与入口共用当前目录的可卸载条件，不让旧展示快照保留操作资格。 */
+function isRemovableFeature(feature: DesktopFeature): boolean {
+  return feature.installed && !feature.builtin
+}
+
 /** 能力目录直接说明用途，安装来源和内部 Skill 无需用户分别管理。 */
 export function FeatureSettingsSection(): ReactElement {
   const { t } = useI18n()
   const model = useFeatureSettings()
-  const [removal, setRemoval] = useState<DesktopFeature>()
+  const [removalId, setRemovalId] = useState<Nullable<string>>(null)
+  const removal = toNullable(
+    model.features.find((feature) => feature.id === removalId && isRemovableFeature(feature))
+  )
   const fileInput = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (removalId && !removal) setRemovalId(null)
+  }, [removal, removalId])
   return (
     <SettingsSection
       title={t('settings.tabFeatures')}
@@ -78,12 +89,12 @@ export function FeatureSettingsSection(): ReactElement {
                 aria-label={t('settings.featureEnabled')}
               />
             )}
-            {feature.installed && !feature.builtin && (
+            {isRemovableFeature(feature) && (
               <Button
                 size="sm"
                 variant="outline"
                 disabled={model.busy}
-                onClick={() => setRemoval(feature)}
+                onClick={() => setRemovalId(feature.id)}
               >
                 {t('settings.featureRemove')}
               </Button>
@@ -122,7 +133,7 @@ export function FeatureSettingsSection(): ReactElement {
       <SettingsPanelDialog
         open={!!removal}
         onOpenChange={(open) => {
-          if (!open && !model.busy) setRemoval(undefined)
+          if (!open && !model.busy) setRemovalId(null)
         }}
         title={t('settings.featureRemove')}
         description={t('settings.featureRemoveHint', { name: removal?.name ?? '' })}
@@ -134,7 +145,7 @@ export function FeatureSettingsSection(): ReactElement {
               size="sm"
               variant="outline"
               disabled={model.busy}
-              onClick={() => setRemoval(undefined)}
+              onClick={() => setRemovalId(null)}
             >
               {t('common.cancel')}
             </Button>
@@ -142,10 +153,12 @@ export function FeatureSettingsSection(): ReactElement {
               size="sm"
               disabled={model.busy}
               onClick={() => {
-                if (removal)
-                  void model.remove(removal.id).then((removed) => {
-                    if (removed) setRemoval(undefined)
+                if (removal) {
+                  const id = removal.id
+                  void model.remove(id).then((removed) => {
+                    if (removed) setRemovalId((current) => (current === id ? null : current))
                   })
+                }
               }}
             >
               {t('settings.featureRemove')}
