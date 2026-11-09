@@ -73,7 +73,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
     readSidebarRunIndicatorViewedKey(session.memberSessionId)
   )
   const actionsLatest = useLatest(actions)
-  // 重命名作用于成员（工作区）会话：用 workspaceContextId（成员 id），而非 session.id（=folderId）。
+  // 重命名按成员会话 id 寻址；session.id 是 folderId。
   const canRenameSession = isSidebarSessionRenameAllowed(session)
   const isEditing =
     canRenameSession &&
@@ -316,6 +316,8 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
             onClick={(event) => event.stopPropagation()}
             onBlur={actions.onCommitRename}
             onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+
               if (event.key === 'Enter') {
                 event.preventDefault()
                 actions.onCommitRename()

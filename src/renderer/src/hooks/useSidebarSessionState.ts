@@ -2,7 +2,13 @@ import { useCallback, useState } from 'react'
 
 interface UseSidebarSessionStateOptions {
   renameSession: (sessionId: string, title: string) => boolean
-  canRenameSession?: (sessionId: string) => boolean
+  canRenameSession: (sessionId: string) => boolean
+}
+
+interface SidebarSessionEditing {
+  sessionId: string
+  itemId: string
+  title: string
 }
 
 interface UseSidebarSessionStateReturn {
@@ -19,45 +25,41 @@ export function useSidebarSessionState({
   canRenameSession,
   renameSession,
 }: UseSidebarSessionStateOptions): UseSidebarSessionStateReturn {
-  const [editingSessionId, setEditingSessionId] = useState<string>()
-  const [editingItemId, setEditingItemId] = useState<string>()
-  const [editingTitle, setEditingTitle] = useState('')
+  const [editing, setEditing] = useState<Nullable<SidebarSessionEditing>>(null)
 
-  const clearEditingState = useCallback((): void => {
-    setEditingSessionId(undefined)
-    setEditingItemId(undefined)
-    setEditingTitle('')
+  const cancelRename = useCallback((): void => {
+    setEditing(null)
+  }, [])
+
+  const setEditingTitle = useCallback((title: string): void => {
+    setEditing((current) => (current ? { ...current, title } : current))
   }, [])
 
   const beginRename = useCallback(
     (sessionId: string, itemId: string, title: string): void => {
-      if (canRenameSession && !canRenameSession(sessionId)) return
+      if (!canRenameSession(sessionId)) return
 
-      setEditingSessionId(sessionId)
-      setEditingItemId(itemId)
-      setEditingTitle(title)
+      setEditing({ sessionId, itemId, title })
     },
     [canRenameSession]
   )
 
   const commitRename = useCallback((): void => {
-    if (!editingSessionId) return
+    if (!editing) return
 
     // 应用重命名（无效/失败时保留原标题），但无论成败都要退出编辑态——
     // 否则失焦/失败会把输入框「卡住」无法退出。
-    if (!canRenameSession || canRenameSession(editingSessionId)) {
-      renameSession(editingSessionId, editingTitle)
+    if (canRenameSession(editing.sessionId)) {
+      renameSession(editing.sessionId, editing.title)
     }
 
-    clearEditingState()
-  }, [canRenameSession, clearEditingState, editingSessionId, editingTitle, renameSession])
-
-  const cancelRename = clearEditingState
+    setEditing(null)
+  }, [canRenameSession, editing, renameSession])
 
   return {
-    editingSessionId,
-    editingItemId,
-    editingTitle,
+    editingSessionId: editing?.sessionId,
+    editingItemId: editing?.itemId,
+    editingTitle: editing?.title ?? '',
     setEditingTitle,
     beginRename,
     commitRename,

@@ -47,7 +47,9 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     cancelRename,
   } = useSidebarSessionState({
     canRenameSession: (sessionId) => {
-      const session = chatSessionList.sessions.find((item) => item.memberSessionId === sessionId)
+      const session = chatSessionList.folderGroups
+        .flatMap((group) => group.members)
+        .find((item) => item.memberSessionId === sessionId)
       return !!session && isSidebarSessionRenameAllowed(session)
     },
     renameSession: chatSessionList.renameSession,
