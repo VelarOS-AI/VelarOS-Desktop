@@ -53,14 +53,30 @@ function relativeLuminanceChannel(channel: number): number {
   return value <= 0.039_28 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
 }
 
-function resolvePrimaryForeground(color: string): string {
+function relativeLuminance(color: string): number {
   const { r, g, b } = hexToRgb(color)
-  const luminance =
+  return (
     0.2126 * relativeLuminanceChannel(r) +
     0.7152 * relativeLuminanceChannel(g) +
     0.0722 * relativeLuminanceChannel(b)
+  )
+}
 
-  return luminance > 0.42 ? '#111111' : '#ffffff'
+function contrastRatio(firstLuminance: number, secondLuminance: number): number {
+  return (
+    (Math.max(firstLuminance, secondLuminance) + 0.05) /
+    (Math.min(firstLuminance, secondLuminance) + 0.05)
+  )
+}
+
+function resolvePrimaryForeground(color: string): string {
+  const white = '#ffffff'
+  const dark = '#111111'
+  const luminance = relativeLuminance(color)
+  const whiteContrast = contrastRatio(luminance, relativeLuminance(white))
+  const darkContrast = contrastRatio(luminance, relativeLuminance(dark))
+
+  return darkContrast > whiteContrast ? dark : white
 }
 
 function buildPrimaryColorThemeVariables(primaryColor: unknown): PrimaryColorThemeVariables {
