@@ -5,6 +5,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { Result } from '@velaros-ai/velaros/core/result'
 
 import { PeopleSurface } from '@/features/people/PeopleSurface'
+import { getChatState, setChatState } from '@/hooks/chat/runtime/models/chatStore'
+import { selectFolderMemberSession } from '@/hooks/chat/state/session/chatFolderState'
+import { createFolder, createSession } from '@/hooks/chat/state/session/chatSessionFactories'
 
 import '@velaros-ai/ui/styles/tokens/design-tokens.css'
 import '@velaros-ai/ui/styles/tokens/theme-light.css'
@@ -36,8 +39,39 @@ const templates = [
 const people = []
 const requests = []
 const unhandled = []
+const opened = []
 const subscribe = () => () => {}
 window.addEventListener('unhandledrejection', (event) => unhandled.push(String(event.reason)))
+
+if (new URLSearchParams(location.search).has('work-records')) {
+  const person = {
+    id: 'e9212aa1-3122-4413-b75e-3cc7ca6adaad',
+    name: 'Lin',
+    templateId: templates[0].id,
+    templateVersion: templates[0].version,
+    createdAt: 1794182400000,
+    configuration: structuredClone(templates[0].configuration),
+  }
+  people.push(person)
+  const team = createFolder({ id: 'team' })
+  const registered = createSession({
+    id: 'registered',
+    personId: person.id,
+    folderId: team.id,
+    title: 'Registered work',
+  })
+  const unregistered = createSession({
+    id: 'unregistered',
+    personId: person.id,
+    folderId: team.id,
+    title: 'Unregistered work',
+  })
+  setChatState({
+    activeFolderId: team.id,
+    folders: [{ ...team, memberSessionIds: [registered.id], activeMemberSessionId: registered.id }],
+    sessions: [registered, unregistered],
+  })
+}
 
 window.peopleProof = {
   ipc: {
@@ -72,21 +106,22 @@ window.peopleProof = {
     people.push(person)
     request.resolve(Result.ok(structuredClone(person)))
   },
+  selectUnregistered() {
+    const state = getChatState()
+    return selectFolderMemberSession(state, 'unregistered') === state
+  },
   snapshot() {
     return {
       requests: requests.map(({ input, settled }) => ({ input, settled })),
       people: structuredClone(people),
       unhandled: [...unhandled],
+      opened: [...opened],
     }
   },
 }
 
 createRoot(document.getElementById('root')).render(
   <MemoryRouter>
-    <PeopleSurface
-      onOpenWork={() => {
-        throw new Error('Unexpected work navigation')
-      }}
-    />
+    <PeopleSurface onOpenWork={(folderId, sessionId) => opened.push({ folderId, sessionId })} />
   </MemoryRouter>
 )

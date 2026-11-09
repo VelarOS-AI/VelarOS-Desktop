@@ -209,6 +209,7 @@ function PersonWorkRecords({
       return (
         session.personId === personId &&
         team?.archivedAt === null &&
+        team.memberSessionIds.includes(session.id) &&
         !team.archivedMembers.some((entry) => entry.memberSessionId === session.id)
       )
     })

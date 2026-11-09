@@ -21,6 +21,7 @@ import type { BrowserScreenshotArtifact } from '@velaros-ai/capabilities/browser
 import { ChatThinkingVisibilityProvider } from '@velaros-ai/ui/conversation'
 import { Log, optionalWhenLazy, toNullable } from '@velaros-ai/velaros/core'
 import { createAbortError } from '@velaros-ai/velaros/core/error'
+import { currentPlatform as platformCompatibility } from '@velaros-ai/velaros/core/platform'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { ChatWindow } from '@/components/chat/ChatWindow'
@@ -84,6 +85,7 @@ interface WorkspaceFileOpenIntent {
   targetSessionId: string
   path: Nullable<string>
   projectRootPath: Nullable<string>
+  kind: 'project' | 'browser' | 'system'
 }
 
 function PersonExecutionPage({
@@ -226,8 +228,13 @@ function PersonExecutionPage({
           throw createAbortError()
       }
       try {
-        // Browser 空间的文件链接只交给当前站点私有 workspace，校验失败不跨空间回退。
-        if (browserContext) {
+        // 路径归属决定读取端口；相对路径仅使用当前页面来源，失败不跨端口重试。
+        const isBrowserPath =
+          browserContext &&
+          (platformCompatibility.isAbsolutePathText(normalizedPath)
+            ? platformCompatibility.isPathTextInside(normalizedPath, browserContext.workspaceRoot)
+            : isBrowserLayoutActive)
+        if (isBrowserPath) {
           const preview = await rendererIpc.browser.readBrowserWorkspaceFile(owningSessionId, {
             path: normalizedPath,
             maxChars: 1,
@@ -235,7 +242,9 @@ function PersonExecutionPage({
           assertCurrentNavigation()
           if (!preview.ok) return false
 
+          updateChatSession(owningSessionId, (current) => ({ ...current, resourceView: 'browser' }))
           setFileOpenIntent({
+            kind: 'browser',
             targetSessionId: owningSessionId,
             path: normalizedPath,
             projectRootPath: null,
@@ -281,7 +290,9 @@ function PersonExecutionPage({
         }
 
         if (!projectRoot) {
+          updateChatSession(owningSessionId, (current) => ({ ...current, resourceView: 'files' }))
           setFileOpenIntent({
+            kind: 'system',
             targetSessionId: owningSessionId,
             path: normalizedPath,
             projectRootPath: null,
@@ -289,7 +300,9 @@ function PersonExecutionPage({
           return true
         }
 
+        updateChatSession(owningSessionId, (current) => ({ ...current, resourceView: 'files' }))
         setFileOpenIntent({
+          kind: 'project',
           targetSessionId: owningSessionId,
           path: normalizedPath,
           projectRootPath: projectRoot.path,
@@ -304,6 +317,7 @@ function PersonExecutionPage({
     },
     [
       browserContext,
+      isBrowserLayoutActive,
       isNavigationActive,
       navigationScope,
       startNavigation,
@@ -324,15 +338,16 @@ function PersonExecutionPage({
     : session.space
   const isSystemWorkspaceStageActive =
     !displayedProjectRootPath && workspace.isSystemWorkspaceActive
-  const activeRequestedWorkspacePath = activeFileOpenIntent?.projectRootPath
-    ? activeFileOpenIntent.path
-    : null
-  const requestedSystemWorkspacePath = isSystemWorkspaceStageActive
-    ? (activeFileOpenIntent?.path ?? null)
-    : null
-  const requestedBrowserWorkspacePath = isBrowserLayoutActive
-    ? (activeFileOpenIntent?.path ?? null)
-    : null
+  const activeRequestedWorkspacePath =
+    activeFileOpenIntent?.kind === 'project' ? activeFileOpenIntent.path : null
+  const requestedSystemWorkspacePath =
+    isSystemWorkspaceStageActive && activeFileOpenIntent?.kind === 'system'
+      ? (activeFileOpenIntent?.path ?? null)
+      : null
+  const requestedBrowserWorkspacePath =
+    isBrowserLayoutActive && activeFileOpenIntent?.kind === 'browser'
+      ? (activeFileOpenIntent?.path ?? null)
+      : null
   const clearRequestedFileOpenIntent = useCallback((): void => {
     setFileOpenIntent((current) =>
       current === fileOpenIntent && current ? { ...current, path: null } : current

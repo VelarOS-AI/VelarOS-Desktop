@@ -42,6 +42,32 @@ function selectedSnapshot(): ChatFolderRegistrySnapshot {
   }
 }
 
+void test('empty teams retain their metadata through sync and async persistence and restart', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'empty-team-registry-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const path = join(directory, 'folders.json')
+  const snapshot = selectedSnapshot()
+  const emptyTeam = {
+    ...snapshot.folders[0]!,
+    title: 'Release team',
+    titleManuallyEdited: true,
+    isPinned: true,
+    sidebarOrder: 2,
+    archivedAt: null,
+    archivedMembers: [],
+    memberSessionIds: [],
+    activeMemberSessionId: '',
+  }
+  snapshot.folders[0] = emptyTeam
+  const store = new ChatFolderRegistryStore(() => path)
+  store.saveSync(snapshot)
+  const reopened = new ChatFolderRegistryStore(() => path)
+  assert.deepEqual((await reopened.load())?.folders[0], emptyTeam)
+  assert.equal(await reopened.loadActiveMemberSessionId(), null)
+  await reopened.save(snapshot)
+  assert.deepEqual((await new ChatFolderRegistryStore(() => path).load())?.folders[0], emptyTeam)
+})
+
 void test('registry reads wait for previously admitted selection writes', async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'folder-selection-read-'))
   t.after(() => rm(directory, { recursive: true, force: true }))

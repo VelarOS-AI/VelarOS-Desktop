@@ -72,3 +72,25 @@ test(
     })
   }
 )
+
+test(
+  'People only lists registered work and rejects an unregistered member selection',
+  { timeout: 30000 },
+  async () => {
+    await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+      await page.goto(`${url}?work-records`)
+      await page.getByText('Registered work', { exact: true }).waitFor()
+      assert.equal(await page.getByText('Unregistered work', { exact: true }).count(), 0)
+      assert.equal(
+        await page.getByRole('button', { name: 'people.openWork', exact: true }).count(),
+        1
+      )
+      assert.equal(await page.evaluate(() => window.peopleProof.selectUnregistered()), true)
+      await page.getByRole('button', { name: 'people.openWork', exact: true }).click()
+      const state = await page.evaluate(() => window.peopleProof.snapshot())
+      assert.deepEqual(state.opened, [{ folderId: 'team', sessionId: 'registered' }])
+      assert.deepEqual(state.unhandled, [])
+      assert.deepEqual(errors, [])
+    })
+  }
+)

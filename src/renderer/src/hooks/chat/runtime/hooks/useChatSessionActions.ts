@@ -126,7 +126,7 @@ export function useChatSessionActions({
     bumpConversationVersion()
   }, [bumpConversationVersion])
 
-  // sessionId 现在是 folder id；memberSessionId 是成员会话 id（成员即工作区）。
+  // 此入口的 sessionId 表示团队 id，memberSessionId 表示团队已登记的工作会话 id。
   const selectSession = useCallback(
     (sessionId: string, memberSessionId?: LooseOptional<string>): void => {
       const state = getChatState()
@@ -136,7 +136,12 @@ export function useChatSessionActions({
         const target = state.sessions.find((session) => session.id === memberId)
         if (!target || target.folderId !== sessionId) return
         const folder = state.folders.find((entry) => entry.id === target.folderId)
-        if (!folder || isPresent(folder.archivedAt) || findArchivedFolderMember(folder, memberId))
+        if (
+          !folder ||
+          !folder.memberSessionIds.includes(memberId) ||
+          isPresent(folder.archivedAt) ||
+          findArchivedFolderMember(folder, memberId)
+        )
           return
         if (state.activeFolderId === target.folderId && folder?.activeMemberSessionId === memberId)
           return

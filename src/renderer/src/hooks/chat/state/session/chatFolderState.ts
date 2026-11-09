@@ -446,7 +446,12 @@ export function selectFolderMemberSession(state: ChatState, sessionId: string): 
   const session = state.sessions.find((entry) => entry.id === sessionId)
   if (!session) return state
   const folder = state.folders.find((entry) => entry.id === session.folderId)
-  if (!folder || isPresent(folder.archivedAt) || isFolderMemberArchived(folder, sessionId))
+  if (
+    !folder ||
+    !folder.memberSessionIds.includes(sessionId) ||
+    isPresent(folder.archivedAt) ||
+    isFolderMemberArchived(folder, sessionId)
+  )
     return state
   return {
     ...state,

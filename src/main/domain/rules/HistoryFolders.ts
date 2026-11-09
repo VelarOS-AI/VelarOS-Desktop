@@ -2,7 +2,6 @@ import type { ChatFolderRegistryEntry, ChatFolderRegistrySnapshot } from '@velar
 
 import {
   isArray,
-  isEmpty,
   isNonBlankString,
   isNumber,
   isPresent,
@@ -26,7 +25,6 @@ export function normalizeFolderSnapshot(
   const folders = record.folders
     .map((entry) => normalizeEntry(entry, now))
     .filter((entry): entry is ChatFolderRegistryEntry => !!entry)
-    .filter((entry) => !isEmpty(entry.memberSessionIds))
 
   const activeFolderId = isString(record.activeFolderId) ? record.activeFolderId : ''
 

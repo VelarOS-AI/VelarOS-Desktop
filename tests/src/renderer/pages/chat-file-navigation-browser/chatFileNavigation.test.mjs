@@ -263,6 +263,63 @@ test(
 )
 
 test(
+  'file ownership routes project and site artifacts independently of the visible resource view',
+  { timeout: 60000 },
+  async () => {
+    await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+      await page.goto(url)
+      await page.waitForFunction(() => !!window.fileNavigationProof)
+      const { call, snapshot, mount, open } = navigation(page)
+      await mount()
+      const before = await snapshot()
+      const opened = page.getByRole('status', { name: 'Opened file' })
+
+      await page.getByRole('button', { name: 'Web link', exact: true }).click()
+      await page.locator('[data-stage="A"][data-resource-view="browser"]').waitFor()
+      const project = await open('/work/A/from-browser.txt')
+      assert.equal((await snapshot()).requests[project].kind, 'project')
+      await call('complete', project)
+      await page.waitForFunction(
+        () => window.fileNavigationProof.snapshot().resourceView === 'files'
+      )
+      assert.equal(await opened.textContent(), '/work/A/from-browser.txt')
+
+      const artifact = await open('/browser/A/result.txt')
+      assert.equal((await snapshot()).requests[artifact].kind, 'browser')
+      await call('complete', artifact)
+      await page.waitForFunction(
+        () => window.fileNavigationProof.snapshot().resourceView === 'browser'
+      )
+      assert.equal(await opened.textContent(), '/browser/A/result.txt')
+
+      const otherRoot = await open('/work/B/from-site.txt')
+      assert.equal((await snapshot()).requests[otherRoot].kind, 'project')
+      await call('complete', otherRoot)
+      await page.locator('[data-stage="A"][data-preview-root="/work/B"]').waitFor()
+      assert.equal(await opened.textContent(), '/work/B/from-site.txt')
+
+      const rejected = await open('/browser/A/unavailable.txt')
+      await call('complete', rejected, { failure: 'Site artifact unavailable' })
+      await page.waitForFunction(() => window.fileNavigationProof.snapshot().notices.length > 0)
+      const after = await snapshot()
+      assert.equal(
+        after.requests.length,
+        rejected + 1,
+        'A denied site read must not try another port'
+      )
+      assert.equal(after.resourceView, 'files')
+      assert.deepEqual(after.execution, before.execution)
+      assert.equal(after.mainActiveProjectRoot, '/work/A')
+      assert.deepEqual(after.writes, before.writes)
+      assert.deepEqual(after.os, [])
+      assert.deepEqual(after.unexpected, [])
+      assert.deepEqual(after.unhandled, [])
+      assert.deepEqual(errors, [])
+    })
+  }
+)
+
+test(
   'all actual message file callers distinguish cancellation, unavailable, void handling and a missing host',
   { timeout: 60000 },
   async () => {
