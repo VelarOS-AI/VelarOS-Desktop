@@ -44,8 +44,8 @@ let businessCalls = 0
 let originalRetained = false
 const frames = []
 const marker = (request) => {
-  const found = request.compiledPrompt.match(/当前帧标记：(@@s[0-9a-z]+)。普通/) ??
-    request.compiledPrompt.match(/(@@s[0-9a-z]+) execute/)
+  const found = request.protocol.match(/当前帧标记：(@@s[0-9a-z]+)。普通/) ??
+    request.protocol.match(/(@@s[0-9a-z]+) execute/)
   assert(found)
   return found[1]
 }

@@ -5,6 +5,8 @@ import { join, resolve } from 'node:path'
 import { after, test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 
+import { resolveNodeRuntimeBinding } from '@velaros-ai/velaros/node'
+
 const root = resolve(import.meta.dirname, '../../..')
 await mkdir(join(root, '.velaros/workspace'), { recursive: true })
 const build = await mkdtemp(join(root, '.velaros/workspace/worker-budget-test-'))
@@ -27,8 +29,12 @@ const { createShellHostRegistry } = await bundle(
   'src/main/application/services/ShellHostRegistry.ts',
   'shells.mjs'
 )
+const { ConversationFixturePerson } = await bundle(
+  'tests/fixtures/conversationPerson.ts',
+  'person.mjs'
+)
 const marker = (frame) => {
-  const value = [...frame.compiledPrompt.matchAll(/当前帧标记：(@@\w+)。/g)].at(-1)
+  const value = [...frame.protocol.matchAll(/当前帧标记：(@@\w+)。/g)].at(-1)
   assert(value, 'actual runtime frame marker')
   return value[1]
 }
@@ -39,6 +45,15 @@ for (const mode of ['complete', 'cancel', 'deadline']) {
     { timeout: 20000 },
     async (t) => {
       const directory = await mkdtemp(join(build, `${mode}-`))
+      await mkdir(join(directory, 'state'))
+      const binding = await resolveNodeRuntimeBinding({
+        cwd: directory,
+        executable: process.execPath,
+        binding: {
+          executionIdentity: `worker-budget:${mode}`,
+          authorizationScope: 'fixture-authorized-person',
+        },
+      })
       const shells = createShellHostRegistry()
       const controller = new AbortController()
       const childEntered = Promise.withResolvers()
@@ -76,6 +91,9 @@ for (const mode of ['complete', 'cancel', 'deadline']) {
       }
       const handle = await new WorkspaceSession({ shells, nodeExecutable: process.execPath }).open({
         sessionId: `budget-${mode}`,
+        binding,
+        person: ConversationFixturePerson,
+        assertCurrent() {},
         dataDir: join(directory, 'state'),
         shellRoot: directory,
         model,

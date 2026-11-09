@@ -28,8 +28,8 @@ function fixture() {
   const observers = new Map()
   const watches = new Map()
   const events = []
-  const calls = { lists: 0, interrupts: 0, terminations: 0, disposals: 0 }
-  const state = { fast: false, refuse: false, pendingClose: false, cleanupIncomplete: false }
+  const calls = { lists: 0, interrupts: 0, terminations: 0, disposals: 0, commands: 0, observations: 0, support: 0 }
+  const state = { fast: false, refuse: false, pendingClose: false, cleanupIncomplete: false, observation: { available: false, reason: 'fixture backend unavailable' } }
   let sequence = 0
   const publish = (record) => {
     records.set(record.id, record)
@@ -51,7 +51,17 @@ function fixture() {
     terminated, message: 'actual owner receipt',
   })
   const host = {
+    observationSupport() {
+      assert.equal(this, host, 'the real host remains the receiver')
+      calls.support++
+      return state.observation
+    },
+    runObservationCommand: async () => {
+      calls.observations++
+      assert.fail('support queries must not execute observation commands')
+    },
     runCommand: async (_command, options) => {
+      calls.commands++
       const taskId = `task-${++sequence}`
       const record = {
         id: taskId, runId: taskId, sessionId: options.sessionId,
@@ -115,6 +125,22 @@ function fixture() {
     emit: (taskId, text) => watches.get(taskId)?.({ taskId, text, cursor: text.length }),
     markDraining: (taskId) => records.set(taskId, { ...records.get(taskId), status: 'unknown' }),
   }
+}
+
+async function verifyObservationSupport() {
+  const f = fixture()
+  try {
+    const borrowed = f.shells.host('/workspace')
+    assert.equal(borrowed.observationSupport(), f.state.observation)
+    f.state.observation = { available: true }
+    assert.equal(borrowed.observationSupport(), f.state.observation)
+    f.state.observation = { available: false, reason: 'backend changed' }
+    assert.equal(f.shells.host('/workspace').observationSupport(), f.state.observation)
+    assert.equal(f.calls.support, 3)
+    assert.equal(f.calls.commands, 0)
+    assert.equal(f.calls.observations, 0)
+    assert.equal(f.records.size, 0)
+  } finally { await f.shells.dispose() }
 }
 
 async function verifyTaskReceipts() {
@@ -308,15 +334,19 @@ async function verifySessionDeletion(pending) {
   try {
     // SQLite 适配器走实际 Node 宿主；Bun 进程只控制产品端口与任务退出时点。
     execFileSync('node', ['--input-type=module', '-e', `
+      import { join } from 'node:path';
       import { createRuntime } from '@velaros-ai/velaros';
+      import { localContextStorage } from '@velaros-ai/velaros/context/node';
+      const storage = localContextStorage({ path: join(process.argv[1], 'context.sqlite') });
       const platform = await createRuntime({
-        dataDir: process.argv[1], packageEnvironment: false,
-        agents: false, search: false, memory: false,
+        storage,
+        binding: { executionIdentity: 'deletion-fixture', authorizationScope: 'fixture-authorized-person' },
+        runner: { environment: 'node', cwd: process.argv[1], run: async () => { throw new Error('deletion must not execute a program'); } },
       });
       try {
-        const session = await platform.openSession('session');
-        await session.context.append({ kind: 'user', body: 'keep the actual Platform context' });
-      } finally { await platform.close(); }
+        await platform.openSession('session');
+        await storage.put('session', 'keep the actual Platform context');
+      } finally { await platform.close(); await storage.close(); }
     `, platformDirectory], { cwd: repository, encoding: 'utf8', timeout: 15_000 })
     const platformFile = join(platformDirectory, 'context.sqlite')
     const platformBytes = await readFile(platformFile)
@@ -366,7 +396,8 @@ async function verifySessionDeletion(pending) {
 }
 
 const scenario = process.argv[2]
-if (scenario === 'receipts') await verifyTaskReceipts()
+if (scenario === 'observationSupport') await verifyObservationSupport()
+else if (scenario === 'receipts') await verifyTaskReceipts()
 else {
   assert.ok(scenario === 'pendingClose' || scenario === 'cleanupIncomplete', 'Unknown lifecycle scenario')
   await verifySessionDeletion(scenario)

@@ -219,12 +219,15 @@ function completionDelta(body, text) {
       ],
     }
   }
-  const instructions = body.messages
-    .map((message) =>
-      typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
-    )
-    .join('\n')
-  return { role: 'assistant', content: done({ compiledPrompt: instructions }, text) }
+  const tail = body.messages.at(-1).content
+  const protocol =
+    typeof tail === 'string'
+      ? tail
+      : tail
+          .filter((part) => part.type === 'text')
+          .map((part) => part.text)
+          .join('\n')
+  return { role: 'assistant', content: done({ protocol }, text) }
 }
 
 test(
@@ -321,6 +324,31 @@ test(
     assert.equal(usage?.usableContextWindow, 128000 - 12000 - 4096)
     assert.equal(usage?.reservedOutputTokens, 12000 + 4096)
     assert.equal(usage?.percent, (1000 / (128000 - 12000 - 4096)) * 100)
+
+    // 同一 Desktop 适配器的真实 HTTP 请求必须包含动态区和当前协议，不能只发送稳定正文。
+    const wireRequest = {
+      instructions: 'stable instructions',
+      materials: [],
+      compiledPrompt: 'STABLE-FRAME-PROBE',
+      dynamic: { id: 'observation-wire-proof', text: 'CURRENT-OBSERVATION-PROBE' },
+      protocol: '当前帧标记：@@swireproof。普通文本回复以当前标记结束。',
+      response: { type: 'text' },
+      mode: 'work',
+      outputTokens: 512,
+    }
+    const wireModel = (
+      await configuration.configure({ sessionId: 'wire-proof' }, new AbortController().signal)
+    ).model
+    await Array.fromAsync(wireModel.stream(wireRequest, new AbortController().signal))
+    assert.equal(received.length, 2)
+    const wireMessages = JSON.stringify(received[1].messages)
+    for (const value of [
+      wireRequest.compiledPrompt,
+      wireRequest.dynamic.text,
+      wireRequest.protocol,
+    ])
+      assert(wireMessages.includes(value), `the actual provider messages must contain ${value}`)
+    assert.equal(wireRequest.compiledPrompt, 'STABLE-FRAME-PROBE')
   }
 )
 
@@ -565,13 +593,16 @@ test(
 const marker = (request) => {
   // 整理支线带有父任务的历史协议；只有最后一段宿主协议属于当前帧。
   const tag =
-    [...request.compiledPrompt.matchAll(/当前帧标记：(@@s[0-9a-z]+)。/g)].at(-1) ??
-    request.compiledPrompt.match(/(@@s[0-9a-z]+) execute/)
+    [...request.protocol.matchAll(/当前帧标记：(@@s[0-9a-z]+)。/g)].at(-1) ??
+    request.protocol.match(/(@@s[0-9a-z]+) execute/)
   assert(tag, 'The real Runtime must own the ScriptAct protocol')
   return tag[1]
 }
 const done = (request, text = '完成') => `${text}\n${marker(request)} done`
 const execute = (request, code) => `${marker(request)} execute\n${code}\n${marker(request)}\n`
+const executionRootChanged = (error) =>
+  error.code === 'CONFLICT' &&
+  error.context.userMessage?.key === 'errors.conversation.executionRootChanged'
 const message = (text) => ({ role: 'user', textBlocks: [text], toolCalls: [] })
 const request = (workspace, text = '检查工作区') => ({
   sessionId: 'session',
@@ -1328,8 +1359,8 @@ test('a changed workspace fails admission instead of reopening context on a diff
   const other = join(f.workspace, 'another')
   await mkdir(other)
   const second = f.runtime.resolve('session').submit({}, request(other))
-  await assert.rejects(second.accepted, /工作区已经变化/)
-  await assert.rejects(second.completed, /工作区已经变化/)
+  await assert.rejects(second.accepted, executionRootChanged)
+  await assert.rejects(second.completed, executionRootChanged)
 })
 
 test(
@@ -1663,8 +1694,8 @@ test('Desktop retains workspace binding and project access across submissions', 
   const other = join(f.workspace, 'other')
   await mkdir(other)
   const changed = port.submit({}, request(other))
-  await assert.rejects(changed.accepted, /工作区已经变化/)
-  await assert.rejects(changed.completed, /工作区已经变化/)
+  await assert.rejects(changed.accepted, executionRootChanged)
+  await assert.rejects(changed.completed, executionRootChanged)
 })
 
 test('Desktop completion waits for its durable stream delivery barrier', async (t) => {
@@ -1733,6 +1764,44 @@ test('Desktop cannot report successful completion after a stream persistence fai
   assert.equal((await f.runtime.resolve('session').status()).running, false)
 })
 
+test('Desktop assembly forwards actual observation support without starting commands', async (t) => {
+  const f = await fixture(t, async function* (input) {
+    yield { type: 'text', text: done(input) }
+    yield { type: 'finish', reason: 'stop' }
+  })
+  const realHost = f.shells.host.bind(f.shells)
+  const expected = realHost(f.workspace).observationSupport()
+  const queries = []
+  f.shells.host = (cwd) => {
+    const host = realHost(cwd)
+    return {
+      ...host,
+      observationSupport: () => {
+        const support = host.observationSupport()
+        queries.push({ cwd, support })
+        return support
+      },
+      runCommand: async () => assert.fail('support discovery must not start an ordinary command'),
+      runObservationCommand: async () =>
+        assert.fail('support discovery must not start an observation'),
+    }
+  }
+  const run = f.runtime.resolve('session').submit({}, request(f.workspace, 'Return a short answer'))
+  await run.accepted
+  await run.completed
+  assert(
+    queries.length > 0,
+    'the real Desktop runtime must query the host through its Node environment'
+  )
+  assert(
+    queries.some(
+      ({ cwd, support }) =>
+        cwd === f.workspace && JSON.stringify(support) === JSON.stringify(expected)
+    )
+  )
+  if (process.platform === 'win32') assert.equal(expected.available, false)
+})
+
 test('Desktop locale reaches Platform instructions and updates on the next submission', async (t) => {
   const f = await fixture(t, async function* (input) {
     yield { type: 'text', text: done(input) }
@@ -1744,7 +1813,8 @@ test('Desktop locale reaches Platform instructions and updates on the next submi
   await first.completed
   assert.match(f.frames[0].instructions, /面向用户的回复使用English/)
   assert.match(f.frames[0].instructions, /当前是项目工作区/)
-  assert.match(f.frames[0].compiledPrompt, /当前帧标记/)
+  assert.match(f.frames[0].protocol, /当前帧标记/)
+  assert.doesNotMatch(f.frames[0].compiledPrompt, /当前帧标记：@@s/)
   assert.doesNotMatch(f.frames[0].instructions, /user-body-one/)
   assert.doesNotMatch(f.frames[0].instructions, /当前启用目标模式/)
   const normal = port.submit({}, { ...request(f.workspace, 'user-body-two'), locale: 'zh-CN' })
@@ -3115,7 +3185,7 @@ test(
               import assert from 'node:assert/strict';
               import {writeFile} from 'node:fs/promises';
               import {identity} from 'skill:conversation-proof';
-              await assert.rejects(identity(),error=>error.code==='PERMISSION');
+              await assert.rejects(identity(),error=>error.code==='CONFLICT');
               await writeFile('skill-denied.json',JSON.stringify({denied:true}));
               console.log('STALE-SKILL-GRANT-DENIED');
             `
@@ -3172,6 +3242,10 @@ test(
           call.operation === 'identity' &&
           call.status === 'succeeded'
       )
+    )
+    assert(
+      (await readdir(f.workspace)).includes('skill-denied.json'),
+      JSON.stringify(f.events.filter((event) => event.kind === 'conversation-script').at(-1))
     )
     assert.deepEqual(JSON.parse(await readFile(join(f.workspace, 'skill-denied.json'), 'utf8')), {
       denied: true,

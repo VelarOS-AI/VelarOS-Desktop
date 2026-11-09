@@ -239,6 +239,7 @@ void describe('shared shell hosts', () => {
 
   // 两种删除重试各自创建真实 Node/SQLite 资源，不与终态和租约验证共用一次子进程期限。
   for (const [scenario, boundary] of [
+    ['observationSupport', 'observation support is forwarded without caching or command execution'],
     ['receipts', 'terminal receipts and asynchronous lease cleanup'],
     ['pendingClose', 'pending pipe closure retains session files until confirmed retry'],
     ['cleanupIncomplete', 'incomplete cleanup retains session files until confirmed retry'],

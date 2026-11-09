@@ -148,6 +148,7 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
       },
       runObservationCommand: (command, options, signal) =>
         host.runObservationCommand!(command, options, signal),
+      observationSupport: () => host.observationSupport!(),
       listBackgroundTasks: (query) => this.listBackgroundTasks(query),
       terminateBackgroundTask: (request) => this.terminateBackgroundTask(request),
       refreshShellEnvironment: () => host.refreshShellEnvironment(),
