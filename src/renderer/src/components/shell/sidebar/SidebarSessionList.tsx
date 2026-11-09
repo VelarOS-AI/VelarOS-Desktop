@@ -45,6 +45,7 @@ import { useSidebarSessionBackgroundTasks } from '@/hooks/shell/useSidebarSessio
 import { useTimerScope } from '@/hooks/ui/useTimerScope'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { useWorkspaceSpaces } from '@/hooks/workspace/useWorkspaceSpaces'
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 
 import { resolveSidebarFolderAddMenuPosition } from './sidebarFolderAddMenuPosition.pure'
 import {
@@ -100,7 +101,7 @@ function hasTransferType(event: DragEvent<HTMLElement>, type: string): boolean {
 
 export function SidebarSessionList({ control }: SidebarSessionListProps): ReactElement {
   const spaces = useWorkspaceSpaces()
-  const { t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const { locale, t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const timers = useTimerScope('SidebarSessionList')
   const {
     collapsed,
@@ -148,9 +149,11 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
         .flatMap((group) => group.members),
     [folderGroups]
   )
-  const uniqueSessionIds = useMemo(() => [...new Set(memberSessionIds)], [memberSessionIds])
-  const { runningSessionIds, refresh: refreshRunningBackgroundTasks } =
-    useSidebarSessionBackgroundTasks(uniqueSessionIds, { enabled: !collapsed })
+  const {
+    runningSessionIds,
+    error: backgroundTasksError,
+    refresh: refreshRunningBackgroundTasks,
+  } = useSidebarSessionBackgroundTasks(memberSessionIds, { enabled: !collapsed })
 
   useEffect(() => {
     if (isEmpty(folderGroups)) return
@@ -920,6 +923,18 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       >
         {!collapsed && (
           <>
+            {backgroundTasksError && (
+              <div role="alert">
+                <p>{translateAppErrorMessage(locale, backgroundTasksError)}</p>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => void refreshRunningBackgroundTasks()}
+                >
+                  {t('common.refresh')}
+                </Button>
+              </div>
+            )}
             <Stack asChild gap="xs">
               <ul
                 className={`${styles.sessionList} ${

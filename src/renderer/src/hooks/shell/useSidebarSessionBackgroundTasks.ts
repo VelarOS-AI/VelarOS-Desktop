@@ -1,77 +1,141 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 
-import { isBlank, isEmpty } from '@velaros-ai/velaros/core'
+import { isEmpty, Log } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { Result } from '@velaros-ai/velaros/core/result'
 
-import { useMonotonicAsyncRequest } from '@/hooks/useMonotonicAsyncRequest'
 import { rendererIpc } from '@/ipc'
 
 interface UseSidebarSessionBackgroundTasksOptions {
-  enabled?: boolean
-  refreshKey?: number | string
+  enabled: boolean
 }
 
 interface UseSidebarSessionBackgroundTasksResult {
   runningSessionIds: ReadonlySet<string>
+  error: Nullable<AppError>
   refresh: () => Promise<void>
 }
 
+interface SidebarBackgroundScope {
+  sessionIds: readonly string[]
+  enabled: boolean
+}
+
+interface SidebarBackgroundOwner {
+  scope: SidebarBackgroundScope
+  latestRequest: Nullable<symbol>
+}
+
+interface SidebarBackgroundSnapshot {
+  scope: SidebarBackgroundScope
+  runningSessionIds: ReadonlySet<string>
+  error: Nullable<AppError>
+}
+
+const EmptyRunningSessionIds: ReadonlySet<string> = new Set()
+const log = Log.tag('sidebar-background-tasks')
+
 export function useSidebarSessionBackgroundTasks(
   sessionIds: readonly string[],
-  options?: UseSidebarSessionBackgroundTasksOptions
+  { enabled }: UseSidebarSessionBackgroundTasksOptions
 ): UseSidebarSessionBackgroundTasksResult {
-  const enabled = options?.enabled ?? true
-  const refreshKey = options?.refreshKey
-  const { abandonInFlightRequests, completeIfActive, isActive, start } = useMonotonicAsyncRequest()
-  const [runningSessionIds, setRunningSessionIds] = useState<ReadonlySet<string>>(() => new Set())
-
-  const normalizedSessionIds = useMemo(
-    () => [
-      ...new Set(
-        sessionIds.map((sessionId) => sessionId.trim()).filter((sessionId) => !isBlank(sessionId))
-      ),
-    ],
-    [sessionIds]
-  )
+  const members = new Set(sessionIds)
+  const [scope, setScope] = useState<SidebarBackgroundScope>(() => ({
+    sessionIds: [...members],
+    enabled,
+  }))
+  if (
+    scope.enabled !== enabled ||
+    scope.sessionIds.length !== members.size ||
+    scope.sessionIds.some((id) => !members.has(id))
+  ) {
+    setScope({ sessionIds: [...members], enabled })
+  }
+  const currentOwner = useRef<Nullable<SidebarBackgroundOwner>>(null)
+  const [snapshot, setSnapshot] = useState<SidebarBackgroundSnapshot>({
+    scope,
+    runningSessionIds: EmptyRunningSessionIds,
+    error: null,
+  })
 
   const refresh = useCallback(async (): Promise<void> => {
-    if (!enabled || isEmpty(normalizedSessionIds)) {
-      abandonInFlightRequests()
-      setRunningSessionIds(new Set())
-      return
-    }
-
-    const generation = start()
+    const owner = currentOwner.current
+    if (!owner) return
+    const request = Symbol('sidebar-background-read')
+    owner.latestRequest = request
+    const isCurrent = (): boolean =>
+      currentOwner.current === owner && owner.latestRequest === request
+    setSnapshot((current) =>
+      isCurrent()
+        ? {
+            scope: owner.scope,
+            runningSessionIds:
+              current.scope === owner.scope ? current.runningSessionIds : EmptyRunningSessionIds,
+            error: null,
+          }
+        : current
+    )
 
     try {
-      const result = await rendererIpc.chat.listBackgroundTasks(normalizedSessionIds, {
-        onlyRunning: true,
-        limit: Math.min(100, Math.max(1, normalizedSessionIds.length * 5)),
-      })
-
-      if (!isActive(generation)) return
-
-      setRunningSessionIds(
-        new Set(
-          result.ok ? result.data.flatMap((task) => (task.sessionId ? [task.sessionId] : [])) : []
-        )
+      const tasks = Result.unwrap(
+        await rendererIpc.chat.listBackgroundTasks([...owner.scope.sessionIds], {
+          onlyRunning: true,
+        })
       )
-    } finally {
-      completeIfActive(generation, () => {})
+      if (!isCurrent()) return
+      const runningSessionIds = new Set(
+        tasks.flatMap((task) => (task.sessionId ? [task.sessionId] : []))
+      )
+      setSnapshot((current) =>
+        isCurrent()
+          ? {
+              scope: owner.scope,
+              runningSessionIds,
+              error: null,
+            }
+          : current
+      )
+    } catch (error) {
+      log.caught('Load sidebar background tasks failed', error)
+      if (!isCurrent()) return
+      const failure = AppError.from(error, 'IPC')
+      setSnapshot((current) =>
+        isCurrent()
+          ? {
+              scope: owner.scope,
+              runningSessionIds:
+                current.scope === owner.scope ? current.runningSessionIds : EmptyRunningSessionIds,
+              error: failure,
+            }
+          : current
+      )
     }
-  }, [abandonInFlightRequests, completeIfActive, enabled, isActive, normalizedSessionIds, start])
+  }, [])
 
-  useEffect(() => {
-    void refresh()
-  }, [refresh, refreshKey])
-
-  useEffect(() => {
-    if (!enabled || isEmpty(normalizedSessionIds)) return undefined
-
-    return rendererIpc.chat.onBackgroundTasksChanged((event) => {
-      if (!event.sessionId || !normalizedSessionIds.includes(event.sessionId)) return
+  useLayoutEffect(() => {
+    if (!scope.enabled || isEmpty(scope.sessionIds)) return undefined
+    const owner: SidebarBackgroundOwner = { scope, latestRequest: null }
+    currentOwner.current = owner
+    const unsubscribe = rendererIpc.chat.onBackgroundTasksChanged((event) => {
+      if (
+        currentOwner.current !== owner ||
+        !event.sessionId ||
+        !scope.sessionIds.includes(event.sessionId)
+      )
+        return
       void refresh()
     })
-  }, [enabled, normalizedSessionIds, refresh])
+    void refresh()
+    return () => {
+      if (currentOwner.current === owner) currentOwner.current = null
+      unsubscribe()
+    }
+  }, [refresh, scope])
 
-  return { runningSessionIds, refresh }
+  const current = scope.enabled && snapshot.scope === scope
+  return {
+    runningSessionIds: current ? snapshot.runningSessionIds : EmptyRunningSessionIds,
+    error: current ? snapshot.error : null,
+    refresh,
+  }
 }
