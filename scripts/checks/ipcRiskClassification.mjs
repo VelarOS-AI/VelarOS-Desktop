@@ -198,13 +198,17 @@ function collectSchemaChannels() {
 }
 
 function readLowRiskRegistry() {
-  try {
-    const parsed = JSON.parse(readFileSync(LOW_RISK_REGISTRY_PATH, 'utf8'))
-    return parsed?.channels ?? {}
-  } catch {
-    // 登记表读不到就当空表（零基线硬门），不静默回落成「全部豁免」。
-    return {}
-  }
+  const parsed = JSON.parse(readFileSync(LOW_RISK_REGISTRY_PATH, 'utf8'))
+  if (
+    !parsed ||
+    typeof parsed !== 'object' ||
+    Array.isArray(parsed) ||
+    !parsed.channels ||
+    typeof parsed.channels !== 'object' ||
+    Array.isArray(parsed.channels)
+  )
+    throw new Error(`${toPosix(LOW_RISK_REGISTRY_PATH)}: 低危登记表必须包含 channels 对象。`)
+  return parsed
 }
 
 const requestChannels = collectRequestChannels()
@@ -237,38 +241,11 @@ if (structuralFailures.length > 0) {
 
 const requestChannelSet = new Set(requestChannels)
 const highRiskSet = new Set(highRiskChannels)
-const lowRiskRegistry = readLowRiskRegistry()
+const lowRiskDocument = readLowRiskRegistry()
+const lowRiskRegistry = lowRiskDocument.channels
 const unclassifiedChannels = requestChannels
-  .filter((channel) => !highRiskSet.has(channel) && !lowRiskRegistry[channel])
+  .filter((channel) => !highRiskSet.has(channel) && !Object.hasOwn(lowRiskRegistry, channel))
   .sort()
-
-if (shouldUpdateRegistry) {
-  const frozen = {}
-  for (const channel of requestChannels.slice().sort()) {
-    if (highRiskSet.has(channel)) continue
-    frozen[channel] =
-      lowRiskRegistry[channel] ??
-      (schemaChannels.has(channel)
-        ? '存量：已登记 zod 参数 schema，参数面已收窄；门禁引入时冻结为低危。'
-        : '存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。')
-  }
-  writeFileSync(
-    LOW_RISK_REGISTRY_PATH,
-    `${JSON.stringify(
-      {
-        note: '低危 renderer request 通道登记表。key = IpcChannel 成员名，value = 判定为低危的理由（必填）。新增通道要么进 HighRiskRendererIpcChannels，要么在这里写清楚为什么它不需要 zod 参数 schema。',
-        channels: frozen,
-      },
-      null,
-      2
-    )}\n`,
-    'utf8'
-  )
-  console.log(
-    `OK: 已把 ${Object.keys(frozen).length} 条低危通道写入 ${toPosix(LOW_RISK_REGISTRY_PATH)}。`
-  )
-  process.exit(0)
-}
 
 const violations = []
 
@@ -293,9 +270,10 @@ for (const channel of [...highRiskSet].sort()) {
 }
 
 for (const channel of Object.keys(lowRiskRegistry).sort()) {
-  const reason = String(lowRiskRegistry[channel] ?? '').trim()
-  if (!reason) violations.push(`${channel}: 低危登记表里的理由为空，理由必填。`)
-  if (highRiskSet.has(channel))
+  const reason = lowRiskRegistry[channel]
+  if (typeof reason !== 'string' || !reason.trim())
+    violations.push(`${channel}: 低危登记表里的理由必须是非空文本。`)
+  if (highRiskSet.has(channel) && !shouldUpdateRegistry)
     violations.push(`${channel}: 同时出现在高危名单与低危登记表里，分级自相矛盾。`)
 }
 
@@ -307,6 +285,23 @@ if (violations.length > 0) {
   console.error(`ipcRiskClassification 探针失败：${violations.length} 条。`)
   for (const violation of violations) console.error(`  - ${violation}`)
   process.exit(1)
+}
+
+if (shouldUpdateRegistry) {
+  const channels = Object.fromEntries(
+    Object.entries(lowRiskRegistry)
+      .filter(([channel]) => requestChannelSet.has(channel) && !highRiskSet.has(channel))
+      .sort(([left], [right]) => left.localeCompare(right))
+  )
+  writeFileSync(
+    LOW_RISK_REGISTRY_PATH,
+    `${JSON.stringify({ ...lowRiskDocument, channels }, null, 2)}\n`,
+    'utf8'
+  )
+  console.log(
+    `OK: 已保留 ${Object.keys(channels).length} 条有效低危登记并清理已删除或升为高危的通道。`
+  )
+  process.exit(0)
 }
 
 if (staleLowRiskChannels.length > 0) {
