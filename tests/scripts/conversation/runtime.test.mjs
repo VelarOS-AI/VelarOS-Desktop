@@ -15,6 +15,9 @@ import {
   BuiltinSkillNames,
   createSkillRegistry,
 } from '@velaros-ai/capabilities/skills'
+import { createAgentSupervisor } from '@velaros-ai/velaros/agent'
+import { localContextStorage } from '@velaros-ai/velaros/context/node'
+import { AppError } from '@velaros-ai/velaros/core/error'
 import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
 import { nodeRuntimePackages } from '@velaros-ai/velaros/script'
 
@@ -2588,6 +2591,74 @@ for (const operation of ['status', 'pending', 'notes', 'trace']) {
     }
   })
 }
+
+test('Desktop reports the Platform child cleanup AppError instead of successful completion', async (t) => {
+  const storage = localContextStorage({ path: ':memory:' })
+  t.after(() => storage.close())
+  const childFailure = new AppError('UNAVAILABLE', 'child cleanup consumer proof')
+  const supervisor = createAgentSupervisor({
+    storage,
+    concurrency: 1,
+    maxChildren: 1,
+    open: async () => ({
+      async *submit() {
+        yield { type: 'state', runId: 'child-run', status: 'completed' }
+      },
+      async answer() {},
+      async steer() {},
+      cancel() {},
+      async close() {
+        throw childFailure
+      },
+    }),
+  })
+  const signal = new AbortController().signal
+  const job = await supervisor.start(
+    'parent',
+    { task: 'verify child cleanup', profile: 'read' },
+    signal
+  )
+  await assert.rejects(supervisor.wait('parent', job.id, signal), (error) => error === childFailure)
+  let cleanupError
+  const f = await fixture(t, async function* () {}, {
+    open: async () => ({
+      session: {
+        id: 'session',
+        cancel() {},
+        async *submit() {
+          yield {
+            type: 'input',
+            runId: 'run',
+            source: 'submit',
+            ref: { sessionId: 'session', id: 'input' },
+          }
+          yield { type: 'state', runId: 'run', status: 'completed' }
+        },
+      },
+      traceBranches: async () => [],
+      close: async () => {
+        try {
+          await supervisor.close()
+        } catch (error) {
+          cleanupError = error
+          throw error
+        }
+      },
+    }),
+  })
+  const port = f.runtime.resolve('session')
+  const run = port.submit({}, request(f.workspace))
+  await run.accepted
+  await run.completed
+  assert(cleanupError instanceof AppError)
+  assert.equal(cleanupError.code, 'UNAVAILABLE')
+  assert.deepEqual(cleanupError.errors, [childFailure])
+  assert.equal(AppError.from(cleanupError), cleanupError)
+  const terminal = f.events.at(-1).payload
+  assert.equal(terminal.kind, 'error')
+  assert.match(terminal.message, /child cleanup consumer proof/)
+  assert.equal((await port.status()).running, false)
+})
 
 test('close permanently rejects admission and shares the same cleanup receipt', async (t) => {
   let releaseCleanup
