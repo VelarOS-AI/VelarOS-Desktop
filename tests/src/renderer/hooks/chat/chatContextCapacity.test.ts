@@ -48,7 +48,10 @@ const legacyLocalEstimate = {
 }
 
 function reopen(lastContextUsageEstimate: unknown) {
-  const session = createSession({ id: 'context-restore' })
+  const session = createSession({
+    id: 'context-restore',
+    personId: '1a58f3bd-e811-4cb3-b3da-d922f401d402',
+  })
   const entry = createChatSessionDiskEntry(serializeSessionForDiskSnapshot(session))
   const saved = JSON.parse(entry.data) as StoredChatSession
   return restoreSessionFromDisk(
@@ -89,7 +92,10 @@ void test('an event an older version journalled keeps only the current usage fie
 })
 
 void test('the latest provider-reported usage survives saving and reopening the session', () => {
-  const session = createSession({ id: 'context-restore' })
+  const session = createSession({
+    id: 'context-restore',
+    personId: '1a58f3bd-e811-4cb3-b3da-d922f401d402',
+  })
   const saved = serializeSessionForDiskSnapshot({
     ...session,
     runtime: { ...session.runtime, lastContextUsageEstimate: providerUsage },
@@ -121,7 +127,7 @@ void test('starting, streaming and resuming a run keep the last usage until a ne
   const message = { id: 'next', role: 'user' as const, blocks: [], timestamp: 101 }
   session = applyOptimisticUserMessageToSession(session, message)
   assert.deepEqual(session.runtime.lastContextUsageEstimate, providerUsage)
-  session = applySendStartToSession(session, session.messages, 'next run')
+  session = applySendStartToSession(session, 'next run')
   assert.deepEqual(session.runtime.lastContextUsageEstimate, providerUsage)
   session = applyStreamStateToSession(session, { kind: 'turn-start', turn: 1 }).session
   session = applyStreamStateToSession(session, { kind: 'phase', teamPhase: 'executing' }).session

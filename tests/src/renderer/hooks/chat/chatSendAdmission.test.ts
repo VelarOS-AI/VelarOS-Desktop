@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import { applyOlderMessagesToSession } from '../../../../../src/renderer/src/hooks/chat/runtime/hooks/chatMessagePaging.pure'
 import { restoreUnacceptedQueuedSubmission } from '../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChat/pure'
 import { createChatExecutionSendMessage } from '../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChatExecutionActions/useChatExecutionSendMessage'
 import {
@@ -11,9 +12,14 @@ import {
 } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatStore'
 import { getChatStreamConsumer } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatComposerSubmission } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatTypes'
-import { createFreshFolder } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
+import {
+  createAssistantTextMessage,
+  createFreshFolder,
+} from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 import { beginChatStop } from '../../../../../src/renderer/src/hooks/chat/state/stream/chatStopSettlement.pure'
 import { spaceRegistry } from '../../../../../src/shared/capabilities/DesktopCapabilityScopeDescriptors'
+
+const PersonId = '1a58f3bd-e811-4cb3-b3da-d922f401d402'
 
 function gate() {
   let resolve!: () => void
@@ -34,7 +40,8 @@ function submission(overrides: Partial<ChatComposerSubmission> = {}): ChatCompos
 function fixture(
   ports: NonNullable<Parameters<typeof createChatExecutionSendMessage>[1]>['ports'] = {}
 ) {
-  const { session, folder } = createFreshFolder()
+  const { session: unassignedSession, folder } = createFreshFolder()
+  const session = { ...unassignedSession, personId: PersonId }
   setChatState({ sessions: [session], folders: [folder], activeFolderId: folder.id })
   const calls: string[] = []
   const send = createChatExecutionSendMessage(
@@ -76,6 +83,12 @@ void test('sending from the welcome page materializes its placeholder instead of
   const f = fixture()
   const previous = getChatState().sessions[0]!
   setChatState((state) => ({ ...state, activeFolderId: '' }))
+  chatStore.setState(({ placeholder }) => ({
+    placeholder: {
+      ...placeholder!,
+      session: { ...placeholder!.session, personId: PersonId },
+    },
+  }))
   const placeholder = chatStore.getState().placeholder!.session
   assert.notEqual(placeholder.id, previous.id)
 
@@ -134,6 +147,45 @@ void test('send returns true only when the real accepted IPC promise resolves', 
   assert.equal(await pending, true)
 })
 
+void test('send preparation preserves an already admitted history page and its cursor', async () => {
+  const ready = gate()
+  const entered = gate()
+  const f = fixture({
+    prepareWorkspace: async () => {
+      entered.resolve()
+      await ready.promise
+    },
+  })
+  const recent = createAssistantTextMessage('recent')
+  const older = createAssistantTextMessage('older')
+  updateChatSession(f.session.id, (session) => ({
+    ...session,
+    messages: [recent],
+    messagePaging: { loadedFromIndex: 2, totalCount: 3 },
+  }))
+  const pending = f.send(submission(), { sessionId: f.session.id })
+  await entered.promise
+  const optimistic = getChatState().sessions[0]!.messages.at(-1)!
+  updateChatSession(f.session.id, (session) =>
+    applyOlderMessagesToSession(session, {
+      olderMessages: [older],
+      loadedFromIndex: 1,
+      hasMore: true,
+      branchId: session.activeBranchId,
+      beforeIndex: 2,
+    })
+  )
+  ready.resolve()
+  assert.equal(await pending, true)
+  const sent = getChatState().sessions[0]!
+  assert.deepEqual(
+    sent.messages.map((message) => message.id),
+    [older.id, recent.id, optimistic.id]
+  )
+  assert.deepEqual(sent.messagePaging, { loadedFromIndex: 1, totalCount: 3 })
+  assert.deepEqual(f.calls, [`admit:${f.session.id}`])
+})
+
 void test('backend admission and preparation failures return false', async () => {
   for (const stage of ['prepareWorkspace', 'sendRequest'] as const) {
     const f = fixture({
@@ -157,6 +209,12 @@ void test('a missing explicit session fails before effects and never falls back 
 void test('the exact current placeholder may materialize while a stale placeholder id cannot redirect', async () => {
   const f = fixture()
   setChatState({ sessions: [], folders: [], activeFolderId: '' })
+  chatStore.setState(({ placeholder }) => ({
+    placeholder: {
+      ...placeholder!,
+      session: { ...placeholder!.session, personId: PersonId },
+    },
+  }))
   const id = chatStore.getState().placeholder!.session.id
   assert.equal(await f.send(submission(), { sessionId: id }), true)
   assert.equal(

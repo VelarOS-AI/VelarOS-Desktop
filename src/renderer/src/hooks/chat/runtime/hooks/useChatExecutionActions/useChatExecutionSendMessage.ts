@@ -295,7 +295,6 @@ export function createChatExecutionSendMessage(
       userMessageId,
       continuesInterruptedRun
     )
-    const nextMessages = [...currentSession.messages, userMessage]
 
     // 模式粘性：省略时回落会话上次生效值；同时把本次生效值写回会话，作为后续 hook send 省略
     // config 时的回落默认（「省略字段回落 session 默认」契约）。
@@ -325,9 +324,7 @@ export function createChatExecutionSendMessage(
     }
     if (!stillPreparing() || wasChatStreamUserAborted(sessionId)) return false
 
-    updateChatSession(sessionId, (session) =>
-      applySendStartToSession(session, nextMessages, submission.summary)
-    )
+    updateChatSession(sessionId, (session) => applySendStartToSession(session, submission.summary))
 
     updateChatSession(sessionId, (session) => ({
       ...session,

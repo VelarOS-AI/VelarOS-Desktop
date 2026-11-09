@@ -3,7 +3,11 @@ import { isPresent } from '@velaros-ai/velaros/core'
 
 import type { ChatFolder, ChatSession, ChatState } from '../../runtime/models/chatTypes'
 
-import { findArchivedFolderMember, isFolderMemberArchived } from './chatFolderArchiveState.pure'
+import {
+  findArchivedFolderMember,
+  getVisibleFolderMemberSessionIds,
+  isFolderMemberArchived,
+} from './chatFolderArchiveState.pure'
 import { createFolder } from './chatSessionFactories'
 
 export function sortSessions(sessions: ChatSession[]): ChatSession[] {
@@ -114,12 +118,14 @@ function resolveInsertedMemberIds(
 }
 
 function resolveMovedFolderActiveMemberId(
-  activeMemberSessionId: string,
-  memberSessionIds: readonly string[],
+  folder: ChatFolder,
+  memberSessionIds: string[],
   fallbackMemberSessionId: string
 ): string {
-  if (memberSessionIds.includes(activeMemberSessionId)) return activeMemberSessionId
-  return memberSessionIds[0] ?? fallbackMemberSessionId
+  if (memberSessionIds.includes(folder.activeMemberSessionId)) return folder.activeMemberSessionId
+  return (
+    getVisibleFolderMemberSessionIds({ ...folder, memberSessionIds })[0] ?? fallbackMemberSessionId
+  )
 }
 
 export function moveSidebarFolderMember(
@@ -161,7 +167,7 @@ export function moveSidebarFolderMember(
         ...folder,
         memberSessionIds: targetMemberIds,
         activeMemberSessionId: resolveMovedFolderActiveMemberId(
-          folder.activeMemberSessionId,
+          folder,
           targetMemberIds,
           memberSessionId
         ),
@@ -171,11 +177,7 @@ export function moveSidebarFolderMember(
       return {
         ...folder,
         memberSessionIds: sourceMemberIds,
-        activeMemberSessionId: resolveMovedFolderActiveMemberId(
-          folder.activeMemberSessionId,
-          sourceMemberIds,
-          ''
-        ),
+        activeMemberSessionId: resolveMovedFolderActiveMemberId(folder, sourceMemberIds, ''),
       }
 
     if (folder.id === targetFolder.id)

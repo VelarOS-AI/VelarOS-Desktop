@@ -9,7 +9,7 @@ import { CopyIcon } from '@phosphor-icons/react/dist/csr/Copy'
 import { DownloadSimpleIcon } from '@phosphor-icons/react/dist/csr/DownloadSimple'
 import { UserCircleIcon } from '@phosphor-icons/react/dist/csr/UserCircle'
 import { UsersThreeIcon } from '@phosphor-icons/react/dist/csr/UsersThree'
-import type { CloudAccountRewardsSnapshot } from '@velaros/ipc'
+import type { CloudAccountPageTarget, CloudAccountRewardsSnapshot } from '@velaros/ipc'
 import { useNavigate } from 'react-router-dom'
 
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
@@ -44,7 +44,7 @@ import styles from '@/styles/pages/ProfilePage.module.css'
 export default function ProfilePage(): ReactElement {
   const navigate = useNavigate()
   const { locale, t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
-  const { state, refresh, getRewards, openAccountPage } = useCloudAccount()
+  const { state, refresh, getRewards, openAccountPage: requestAccountPage } = useCloudAccount()
   const { catalog: pricingCatalog } = useModelPricing()
   const sessions = useChatStore((store) => store.chat.sessions)
   const hydrated = useChatStore((store) => store.diskSessionHydrated)
@@ -151,6 +151,16 @@ export default function ProfilePage(): ReactElement {
       Log.tag('ProfilePage').caught('manual Desktop update download failed', error)
       messageLatest.current.error({
         title: tLatest.current('account.profileUpdateCheckFailed'),
+        description: translateAppErrorMessage(locale, error),
+      })
+    })
+  }
+
+  const openAccountPage = (target: CloudAccountPageTarget): void => {
+    void requestAccountPage(target).catch((error) => {
+      Log.tag('ProfilePage').caught('open account page failed', error, { target })
+      messageLatest.current.error({
+        title: tLatest.current('browser.navigationFailed'),
         description: translateAppErrorMessage(locale, error),
       })
     })
@@ -301,7 +311,7 @@ export default function ProfilePage(): ReactElement {
                   : t('account.profileCheckForUpdates')}
               </Button>
             )}
-            <Button size="sm" onClick={() => void openAccountPage('manageDevices')}>
+            <Button size="sm" onClick={() => openAccountPage('manageDevices')}>
               {t('account.profileManageDevices')}
             </Button>
           </div>
@@ -389,7 +399,7 @@ export default function ProfilePage(): ReactElement {
                 <button
                   className={styles.rewardWebsiteLink}
                   type="button"
-                  onClick={() => void openAccountPage('credits')}
+                  onClick={() => openAccountPage('credits')}
                 >
                   {t('account.profileViewCreditsOnWebsite')}
                   <ArrowSquareOutIcon size={13} />

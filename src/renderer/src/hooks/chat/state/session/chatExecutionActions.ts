@@ -10,18 +10,13 @@ import {
 } from './chatSessionMessageState'
 import { appendTraceEvent, createTraceEvent } from './chatSessionTraceState'
 
-function applySendStartToSession(
-  session: ChatSession,
-  nextMessages: ChatMessage[],
-  summary: string
-): ChatSession {
+function applySendStartToSession(session: ChatSession, summary: string): ChatSession {
   const startedAt = Date.now()
 
   return {
     ...session,
     // member.title = 工作区身份名，保持不变；对话名由 folder 层按消息派生。
     updatedAt: startedAt,
-    messages: nextMessages,
     isStreaming: true,
     runtime: {
       ...createRuntimeState(),

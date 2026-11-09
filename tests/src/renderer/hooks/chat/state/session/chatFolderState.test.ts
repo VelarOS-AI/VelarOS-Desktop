@@ -3,6 +3,7 @@ import { test } from 'node:test'
 
 import type { ChatState } from '@/hooks/chat/runtime/models/chatTypes'
 import {
+  moveSidebarFolderMember,
   reorderSidebarFolders,
   setSidebarFolderPinned,
 } from '@/hooks/chat/state/session/chatFolderState'
@@ -12,6 +13,7 @@ import {
   restoreFoldersFromRegistry,
   serializeSessionForDiskSnapshot,
 } from '@/hooks/chat/state/session/chatSessionPersistence'
+import { getSelectedChatSession } from '@/hooks/chat/state/session/chatSessionSelection.pure'
 
 import { restoreChatSessionSnapshot } from '../../../../fixtures/chatSessionSnapshot'
 
@@ -54,4 +56,53 @@ void test('folder pinning and ordering have one owner through a disk round trip'
   const folders = restoreFoldersFromRegistry(serializeFolderRegistry(ordered), restored)
   assert.equal(folders[0]!.isPinned, true)
   assert.equal(folders[0]!.sidebarOrder, 0)
+})
+
+void test('moving a member persists a visible fallback while preserving an explicit archived selection', () => {
+  for (const [selected, keepSibling, expected] of [
+    ['visible', true, 'sibling'],
+    ['archived', true, 'archived'],
+    ['visible', false, ''],
+  ] as const) {
+    const state = fixture()
+    const sibling = { ...state.sessions[1]!, id: 'sibling' }
+    const source = {
+      ...state.folders[0]!,
+      memberSessionIds: ['archived', 'visible', ...(keepSibling ? ['sibling'] : [])],
+      activeMemberSessionId: selected,
+    }
+    const target = createFolder({ id: 'destination' })
+    const moved = moveSidebarFolderMember(
+      {
+        ...state,
+        folders: [source, target],
+        sessions: [...state.sessions, ...(keepSibling ? [sibling] : [])],
+      },
+      { memberSessionId: 'visible', targetFolderId: target.id }
+    )
+    const revisited = { ...moved, activeFolderId: source.id }
+    const registry = serializeFolderRegistry(revisited)
+    assert.equal(
+      moved.folders.find((folder) => folder.id === source.id)?.activeMemberSessionId,
+      expected
+    )
+    assert.equal(
+      registry.folders.find((folder) => folder.id === source.id)?.activeMemberSessionId,
+      expected
+    )
+    assert.equal(getSelectedChatSession(revisited)?.id ?? '', keepSibling ? sibling.id : '')
+    assert.deepEqual(
+      registry.folders.find((folder) => folder.id === source.id)?.archivedMembers,
+      source.archivedMembers
+    )
+    assert.strictEqual(
+      moved.sessions.find((session) => session.id === 'archived'),
+      state.sessions[0]
+    )
+    assert.equal(moved.sessions.find((session) => session.id === 'visible')?.folderId, target.id)
+    assert.equal(
+      moved.folders.find((folder) => folder.id === target.id)?.activeMemberSessionId,
+      'visible'
+    )
+  }
 })
