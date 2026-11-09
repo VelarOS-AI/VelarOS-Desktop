@@ -41,9 +41,10 @@ function printUsage() {
   console.log(`Velar Hooks CLI
 
 Folder+Session 模型：--session 既可是对话(folder)id，也可是其中某工作区(成员会话)id。
-所有命令统一解析：folder id → 该对话最近活跃的工作区成员；成员 id 直接命中。
+所有命令统一解析：folder id → 注册表当前选中的工作区成员（activeMemberSessionId）；成员 id 直接命中。
+已有对话没有可用选择时明确报错，请指定成员 id；不按成员更新时间推断。
 不知道 id 就先跑 list 发现；命令返回里的 resolvedSessionId / sessionFound 告诉你实际命中的成员。
-命令级失败会打印 JSON(ok:false) 并以退出码 1 结束——shell 驱动可以直接看 $?。
+命令级失败会以退出码 1 结束；单次命令打印 JSON(ok:false)，follow 报告失败后停止。
 
 Usage:
   node scripts/tools/velar-hooks.mjs list                                                   # 列出所有对话+成员(id/space/标题/活跃/archivedAt)
@@ -159,20 +160,6 @@ function createHookResponseError(response, body) {
     `Velar hooks request failed (${response.status}): ${JSON.stringify(body)}`,
     response.status
   )
-}
-
-function ignoreTransientHookError(error) {
-  if (Number.isInteger(error?.status) && error.status >= 400 && error.status < 500) {
-    throw error
-  }
-  if (
-    error?.code === 'LOGIN_REQUIRED' ||
-    error?.code === 'AUTH' ||
-    error?.code === 'HOOKS_UNAVAILABLE'
-  ) {
-    throw error
-  }
-  return null
 }
 
 async function request(path, options = {}) {
@@ -360,7 +347,7 @@ async function main() {
         // 单源，传错时网关的错误信息会把全表列出来（CLI 抄一份必然随新空间漂）。
         space: optionalFlag(flags, 'space'),
         folderId: optionalFlag(flags, 'folder'),
-        activate: flags.background === true ? false : undefined,
+        activate: optionalBooleanFlag(flags, 'background') === true ? false : undefined,
         browserSiteUrl: optionalFlag(flags, 'browser-site'),
         config: buildSendConfig(flags),
         imageAttachments: buildSendImageAttachments(flags),
@@ -563,58 +550,70 @@ async function main() {
     // SSE 实时进度流：把该会话的运行事件+心跳(带 idleMs)一行一行打印。默认遇到终态
     // (done/aborted/error)自动结束；--keep 保持连接；--timeout-ms 兜底超时。
     const session = requireFlag(flags, 'session')
-    const keep = flags['keep'] === true || flags['keep'] === 'true'
+    const keep = optionalBooleanFlag(flags, 'keep') === true
     const timeoutFlag = optionalFlag(flags, 'timeout-ms')
     const endpoint = await resolveEndpoint()
     const controller = new AbortController()
-    if (timeoutFlag) setTimeout(() => controller.abort(), Number(timeoutFlag))
-    const res = await fetch(
-      `${endpoint.url}/v1/hooks/stream?sessionId=${encodeURIComponent(session)}`,
-      {
-        headers: { Authorization: `Bearer ${endpoint.token}`, Accept: 'text/event-stream' },
-        signal: controller.signal,
-      }
-    ).catch((error) => {
-      throw createHookTransportError(error)
-    })
-    if (!res.ok) {
-      const body = await res.json().catch(() => null)
-      throw createHookResponseError(res, body)
-    }
-    if (!res.body) throw new Error(`Velar hooks stream failed (${res.status}): empty body.`)
-    const reader = res.body.getReader()
-    const decoder = new TextDecoder()
-    let buffer = ''
+    const timeout = timeoutFlag
+      ? setTimeout(() => controller.abort(), Number(timeoutFlag))
+      : undefined
     try {
-      for (;;) {
-        const { done, value } = await reader.read()
-        if (done) break
-        buffer += decoder.decode(value, { stream: true })
-        let boundary
-        while ((boundary = buffer.indexOf('\n\n')) >= 0) {
-          const block = buffer.slice(0, boundary)
-          buffer = buffer.slice(boundary + 2)
-          for (const line of block.split('\n')) {
-            if (!line.startsWith('data:')) continue
-            const json = line.slice(5).trim()
-            if (!json) continue
-            let event
-            try {
-              event = JSON.parse(json)
-            } catch {
-              continue
-            }
-            console.log(JSON.stringify(event))
-            if (!keep && event.type === 'event' && isTerminalStreamEvent(event)) {
-              controller.abort()
-              return
+      const res = await fetch(
+        `${endpoint.url}/v1/hooks/stream?sessionId=${encodeURIComponent(session)}`,
+        {
+          headers: { Authorization: `Bearer ${endpoint.token}`, Accept: 'text/event-stream' },
+          signal: controller.signal,
+        }
+      ).catch((error) => {
+        throw createHookTransportError(error)
+      })
+      if (!res.ok) {
+        const body = await res.json().catch(() => null)
+        throw createHookResponseError(res, body)
+      }
+      if (!res.body) throw new Error(`Velar hooks stream failed (${res.status}): empty body.`)
+      const reader = res.body.getReader()
+      const decoder = new TextDecoder()
+      let buffer = ''
+      try {
+        for (;;) {
+          const { done, value } = await reader.read()
+          if (done) break
+          buffer += decoder.decode(value, { stream: true })
+          let boundary
+          while ((boundary = buffer.indexOf('\n\n')) >= 0) {
+            const block = buffer.slice(0, boundary)
+            buffer = buffer.slice(boundary + 2)
+            for (const line of block.split('\n')) {
+              if (!line.startsWith('data:')) continue
+              const json = line.slice(5).trim()
+              if (!json) continue
+              let event
+              try {
+                event = JSON.parse(json)
+              } catch {
+                continue
+              }
+              console.log(JSON.stringify(event))
+              if (!keep && event.type === 'event' && isTerminalStreamEvent(event)) return
             }
           }
         }
+      } catch (error) {
+        if (controller.signal.aborted) return
+        throw error
+      } finally {
+        try {
+          await reader.cancel()
+        } catch (error) {
+          // 请求已由自己的超时取消，reader 会以同一取消原因拒绝清理。
+          if (!controller.signal.aborted) throw error
+        } finally {
+          reader.releaseLock()
+        }
       }
-    } catch (error) {
-      if (controller.signal.aborted) return
-      throw error
+    } finally {
+      clearTimeout(timeout)
     }
     return
   }
@@ -623,11 +622,16 @@ async function main() {
     const sessionId = requireFlag(flags, 'session')
     const timeoutMs = (Number(optionalFlag(flags, 'timeout')) || 180) * 1000
     const pollMs = (Number(optionalFlag(flags, 'interval')) || 2) * 1000
-    const autoApprove = flags['auto-approve'] === true
-    const post = (kind, extra = {}) =>
-      postHookCommand({ source: 'codex', sessionId, kind, ...extra }).catch(
-        ignoreTransientHookError
-      )
+    const autoApprove = optionalBooleanFlag(flags, 'auto-approve') === true
+    const post = async (kind, extra = {}) => {
+      const result = await postHookCommand({ source: 'codex', sessionId, kind, ...extra })
+      if (result?.ok !== true)
+        throw createHookClientError(
+          result?.error?.code ?? 'HOOK_COMMAND_FAILED',
+          `hook 命令失败 [${result?.error?.code ?? 'UNKNOWN'}]: ${result?.error?.message ?? '(无错误信息)'}`
+        )
+      return result.data
+    }
     const log = (m) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${m}`)
 
     const started = Date.now()
@@ -640,9 +644,9 @@ async function main() {
     )
     while (Date.now() - started < timeoutMs) {
       const q = new URLSearchParams({ afterSequence: String(lastSeq), sessionId })
-      const ev = await request(`/v1/hooks/events?${q.toString()}`).catch(ignoreTransientHookError)
+      const ev = await request(`/v1/hooks/events?${q.toString()}`)
       let agentEvents = 0
-      for (const e of ev?.events ?? []) {
+      for (const e of ev.events) {
         lastSeq = Math.max(lastSeq, e.sequence)
         const p = e.payload ?? {}
         // command.* 是 follow 自身 poll 产生的噪音，跳过、不计入活动。
@@ -653,8 +657,7 @@ async function main() {
       }
       if (agentEvents > 0) sawActivity = true
 
-      const st = await post('get_runtime_status')
-      const s = st?.data ?? {}
+      const s = await post('get_runtime_status')
       const sj = JSON.stringify(s)
       if (sj !== lastStatus) {
         log(
@@ -666,15 +669,11 @@ async function main() {
         if (autoApprove) {
           // 批准结果必须看：命令级失败走 HTTP 200 + ok:false，不看就会打出一行"已批准"
           // 而实际上被平台层拒了（如卡片已过期），后面的等待再也等不到东西。
-          const approval = await post('resolve_confirmation', {
+          await post('resolve_confirmation', {
             approved: true,
             confirmationId: s.pendingConfirmation?.confirmationId,
           })
-          if (approval?.ok === false) {
-            log(`⚠ auto-approve 被拒: [${approval.error?.code}] ${approval.error?.message}`)
-          } else {
-            log(`⏵ auto-approved pending ${s.pendingConfirmation?.cardKind ?? 'confirmation'}`)
-          }
+          log(`⏵ auto-approved pending ${s.pendingConfirmation?.cardKind ?? 'confirmation'}`)
         } else {
           log(
             `⏸ PENDING CONFIRMATION — approve: node scripts/tools/velar-hooks.mjs approve --session ${sessionId} --confirmation-id ${s.pendingConfirmation?.confirmationId}`
