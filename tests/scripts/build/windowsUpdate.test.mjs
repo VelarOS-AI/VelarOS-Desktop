@@ -13,7 +13,7 @@ import {
 } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 
@@ -108,6 +108,127 @@ test('failed directory switch rolls the old application back', async (t) => {
   assert.equal(await readFile(join(job.appDir, 'resources/app.asar'), 'utf8'), 'old asar')
 })
 
+test(
+  'worker failures preserve backup ownership through launch, rollback and publication errors',
+  { timeout: 10_000 },
+  async (t) => {
+    const first = await fixture(t)
+    const parent = spawn(process.execPath, ['-e', ''], { stdio: 'ignore', windowsHide: true })
+    const [parentCode] = await once(parent, 'close')
+    assert.equal(parentCode, 0)
+    const script = join(first.root, 'worker.cjs')
+    await build({
+      entryPoints: [workerPath],
+      outfile: script,
+      bundle: true,
+      platform: 'node',
+      target: 'node24',
+      format: 'cjs',
+      plugins: [
+        {
+          name: 'rollback-failure-port',
+          setup(builder) {
+            builder.onResolve({ filter: /^node:fs\/promises$/ }, (args) => {
+              if (args.namespace !== 'rollback-failure')
+                return { path: 'worker-files', namespace: 'rollback-failure' }
+            })
+            builder.onLoad({ filter: /.*/, namespace: 'rollback-failure' }, () => ({
+              contents: `
+                const fs = require('node:fs/promises')
+                const path = require('node:path')
+                module.exports = { ...fs, async rename(source, target) {
+                  if (process.env.UPDATE_FAILURE_MODE === 'rollback' && path.basename(target) === 'failed')
+                    throw Object.assign(new Error('Rollback fixture cannot move the installed application'), { code: 'EIO' })
+                  if (process.env.UPDATE_FAILURE_MODE === 'promotion' && path.basename(path.dirname(target)) === 'windows-update-cleanup')
+                    throw Object.assign(new Error('Cleanup confirmation fixture cannot publish'), { code: 'EIO' })
+                  return fs.rename(source, target)
+                } }
+              `,
+              loader: 'js',
+            }))
+          },
+        },
+      ],
+    })
+    const runWorker = async (helper, failureMode) => {
+      const worker = spawn(
+        process.execPath,
+        [script, 'apply', helper, failureMode === 'rollback' ? 'restart' : 'exit'],
+        {
+          cwd: helper,
+          stdio: ['ignore', 'ignore', 'pipe'],
+          windowsHide: true,
+          env: { ...process.env, UPDATE_FAILURE_MODE: failureMode },
+        }
+      )
+      t.after(() => {
+        if (worker.exitCode === null && worker.signalCode === null) worker.kill()
+      })
+      let diagnostic = ''
+      worker.stderr.on('data', (bytes) => {
+        diagnostic += bytes.toString()
+      })
+      const [code] = await once(worker, 'close')
+      return { code, diagnostic, pid: worker.pid }
+    }
+    for (const failureMode of ['rollback', 'promotion']) {
+      const { job, helper } = failureMode === 'rollback' ? first : await fixture(t)
+      job.pid = parent.pid
+      const prepared = await prepare(job, helper)
+      await writeFile(join(helper, 'job.json'), JSON.stringify(job))
+      const worker = await runWorker(helper, failureMode)
+      assert.equal(worker.code, 1, worker.diagnostic)
+      const expected =
+        failureMode === 'rollback'
+          ? /Rollback fixture cannot move the installed application/u
+          : /Cleanup confirmation fixture cannot publish/u
+      assert.match(worker.diagnostic, expected)
+      const notification = JSON.parse(
+        await readFile(join(job.userDataDir, 'windows-update-result.json'), 'utf8')
+      )
+      assert.equal(notification.jobId, basename(helper))
+      assert.match(notification.error, expected)
+      if (failureMode === 'rollback') {
+        assert.match(worker.diagnostic, /spawn/iu)
+        assert.match(notification.error, /spawn/iu)
+      }
+      const recordPath = join(
+        job.userDataDir,
+        'windows-update-cleanup',
+        `${notification.jobId}.json`
+      )
+      const recordBytes = await readFile(recordPath, 'utf8')
+      assert.deepEqual(JSON.parse(recordBytes), {
+        workRoot: prepared.workRoot,
+        helperDirectory: helper,
+        helperPid: worker.pid,
+        installedVersion: null,
+      })
+      assert.equal(await readFile(join(job.appDir, job.executable), 'utf8'), 'new exe')
+      assert.equal(
+        await readFile(join(prepared.workRoot, 'previous', job.executable), 'utf8'),
+        'old exe'
+      )
+      assert.equal(
+        JSON.parse(await readFile(join(helper, 'prepared.json'), 'utf8')).workRoot,
+        prepared.workRoot
+      )
+      await assert.rejects(readdir(join(prepared.workRoot, 'failed')), { code: 'ENOENT' })
+      if (failureMode === 'promotion') {
+        const repeated = await runWorker(helper, failureMode)
+        assert.equal(repeated.code, 1, repeated.diagnostic)
+        assert.match(repeated.diagnostic, /already has a cleanup record/u)
+        assert.equal(await readFile(recordPath, 'utf8'), recordBytes)
+        assert.equal(await readFile(join(job.appDir, job.executable), 'utf8'), 'new exe')
+        assert.equal(
+          await readFile(join(prepared.workRoot, 'previous', job.executable), 'utf8'),
+          'old exe'
+        )
+      }
+    }
+  }
+)
+
 test('rejects corrupt archives, wrong product, wrong version, and modified staging', async (t) => {
   const first = await fixture(t)
   await assert.rejects(
@@ -190,8 +311,15 @@ test(
     const result = JSON.parse(
       await readFile(join(job.userDataDir, 'windows-update-result.json'), 'utf8')
     )
-    assert.equal(result.success, true)
-    assert.equal(dirname(result.workRoot), dirname(job.appDir))
+    assert.deepEqual(result, { jobId: basename(helper), error: null })
+    const cleanup = JSON.parse(
+      await readFile(
+        join(job.userDataDir, 'windows-update-cleanup', `${result.jobId}.json`),
+        'utf8'
+      )
+    )
+    assert.equal(cleanup.installedVersion, job.version)
+    assert.equal(dirname(cleanup.workRoot), dirname(job.appDir))
   }
 )
 
@@ -334,10 +462,17 @@ for (const action of ['close', 'install', 'replace']) {
           await delay(50)
         }
       }
-      assert.equal(result?.success, true, JSON.stringify(result))
-      assert.ok(helperDirectories.includes(result.helperDirectory))
-      assert.ok(Number.isSafeInteger(result.helperPid) && result.helperPid > 0)
-      assert.notEqual(result.helperPid, parent.pid)
+      assert.equal(result?.error, null, JSON.stringify(result))
+      const cleanup = JSON.parse(
+        await readFile(
+          join(job.userDataDir, 'windows-update-cleanup', `${result.jobId}.json`),
+          'utf8'
+        )
+      )
+      assert.equal(cleanup.installedVersion, job.version)
+      assert.ok(helperDirectories.includes(cleanup.helperDirectory))
+      assert.ok(Number.isSafeInteger(cleanup.helperPid) && cleanup.helperPid > 0)
+      assert.notEqual(cleanup.helperPid, parent.pid)
       assert.equal(
         (await readdir(root)).filter((name) => name.startsWith('.velaros-update-')).length,
         1

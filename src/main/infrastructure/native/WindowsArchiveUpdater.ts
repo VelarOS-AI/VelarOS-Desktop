@@ -7,7 +7,7 @@ import { AppUpdater } from 'electron-updater'
 import type { DownloadUpdateOptions } from 'electron-updater/out/AppUpdater'
 import { ElectronHttpExecutor } from 'electron-updater/out/electronHttpExecutor.js'
 
-import { isBoolean, isNumber, isPlainObject, isString, Log } from '@velaros-ai/velaros/core'
+import { isNumber, isPlainObject, isString, Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { writeJsonFileAtomically } from '@velaros-ai/velaros/core/utils/FilePersistence'
 
@@ -36,6 +36,7 @@ interface RetiredWindowsUpdate {
   readonly helperDirectory: string
   readonly workRoot: string
   readonly helperPid: Nullable<number>
+  readonly installedVersion: Nullable<string>
 }
 
 const RetiredUpdatesDirectory = 'windows-update-cleanup'
@@ -284,6 +285,7 @@ export class WindowsArchiveUpdater extends AppUpdater {
       workRoot: prepared.workRoot,
       // spawn 失败没有 PID，不能把 prepare 的 PID 冒充成未创建的 watcher。
       helperPid: prepared.helper?.child.pid ?? null,
+      installedVersion: null,
     }
     const receipt = join(
       this.options.userDataDirectory,
@@ -297,6 +299,7 @@ export class WindowsArchiveUpdater extends AppUpdater {
   }
 
   async #cleanupRetiredUpdate(retired: RetiredWindowsUpdate, receipt: string): Promise<void> {
+    if (retired.installedVersion !== null && retired.installedVersion !== this.app.version) return
     if (retired.helperPid !== null) {
       try {
         process.kill(retired.helperPid, 0)
@@ -305,16 +308,21 @@ export class WindowsArchiveUpdater extends AppUpdater {
         if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error
       }
     }
-    try {
-      await lstat(join(retired.workRoot, 'previous'))
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-      await rm(retired.workRoot, { recursive: true, force: true })
-      await rm(retired.helperDirectory, { recursive: true, force: true })
-      await rm(receipt)
-      return
+    if (retired.installedVersion === null) {
+      const previous = await lstat(join(retired.workRoot, 'previous')).catch((error: unknown) => {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+        return null
+      })
+      if (previous)
+        throw new AppError(
+          'CONFLICT',
+          `Windows update rollback backup retained: ${retired.workRoot}`
+        )
     }
-    throw new AppError('CONFLICT', `Windows update rollback backup retained: ${retired.workRoot}`)
+    await rm(retired.workRoot, { recursive: true, force: true })
+    await rm(retired.helperDirectory, { recursive: true, force: true })
+    // 每 job 凭据是最后的资源指针，两个目录都回收后才可删除。
+    await rm(receipt)
   }
 
   async #recoverRetiredUpdates(): Promise<void> {
@@ -346,11 +354,17 @@ export class WindowsArchiveUpdater extends AppUpdater {
           !/^velaros-update-helper-[\w-]+$/u.test(basename(retired.helperDirectory)) ||
           name !== `${basename(retired.helperDirectory)}.json` ||
           !(
+            retired.installedVersion === null ||
+            (isString(retired.installedVersion) &&
+              /^\d+\.\d+\.\d+(?:-[\w.-]+)?$/u.test(retired.installedVersion))
+          ) ||
+          !(
             retired.helperPid === null ||
             (isNumber(retired.helperPid) &&
               Number.isSafeInteger(retired.helperPid) &&
               retired.helperPid > 0)
-          )
+          ) ||
+          (retired.installedVersion !== null && retired.helperPid === null)
         )
           throw new AppError('IO', 'Invalid retired Windows update cleanup receipt.')
         await this.#cleanupRetiredUpdate(
@@ -358,6 +372,7 @@ export class WindowsArchiveUpdater extends AppUpdater {
             workRoot: retired.workRoot,
             helperDirectory: retired.helperDirectory,
             helperPid: retired.helperPid,
+            installedVersion: retired.installedVersion,
           },
           receipt
         )
@@ -374,48 +389,16 @@ export class WindowsArchiveUpdater extends AppUpdater {
     const resultFile = join(this.options.userDataDirectory, 'windows-update-result.json')
     try {
       const result: unknown = JSON.parse(await readFile(resultFile, 'utf8'))
-      if (!isPlainObject(result) || !isBoolean(result.success))
-        throw new AppError('IO', 'Invalid Windows update receipt.')
-      if (!result.success) {
-        await rm(resultFile)
-        this.dispatchError(
-          new AppError(
-            'IO',
-            isString(result.error)
-              ? result.error
-              : 'Windows update failed; the previous version was restored.'
-          )
-        )
-        return
-      }
-      if (result.version !== this.app.version) return
-      const { workRoot, helperDirectory, helperPid } = result
       if (
-        !isString(workRoot) ||
-        !isAbsolute(workRoot) ||
-        dirname(workRoot) !== dirname(dirname(this.options.executable)) ||
-        !/^\.velaros-update-[\w-]+$/u.test(basename(workRoot)) ||
-        !isString(helperDirectory) ||
-        !isAbsolute(helperDirectory) ||
-        dirname(helperDirectory) !== resolve(tmpdir()) ||
-        !/^velaros-update-helper-[\w-]+$/u.test(basename(helperDirectory)) ||
-        !isNumber(helperPid) ||
-        !Number.isSafeInteger(helperPid) ||
-        helperPid <= 0
+        !isPlainObject(result) ||
+        !isString(result.jobId) ||
+        !/^velaros-update-helper-[\w-]+$/u.test(result.jobId) ||
+        !(result.error === null || isString(result.error))
       )
-        throw new AppError('IO', 'Invalid Windows update cleanup receipt.')
-
-      try {
-        // 新实例可能先于发布回执的 helper 退出；未知或仍活跃的进程不能交出备份所有权。
-        process.kill(helperPid, 0)
-        return
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error
-      }
-      await rm(workRoot, { recursive: true, force: true, maxRetries: 8, retryDelay: 500 })
-      await rm(helperDirectory, { recursive: true, force: true, maxRetries: 8, retryDelay: 500 })
-      // 回执同时持有备份和独立 Node 的回收依据；任一步失败都保留以供下次启动重试。
+        throw new AppError('IO', 'Invalid Windows update receipt.')
+      // 单槽只交付通知；资源删除权限始终属于对应 job 的独立凭据。
       await rm(resultFile)
+      if (result.error !== null) this.dispatchError(new AppError('IO', result.error))
     } catch (error) {
       // 首次安装没有上次更新回执；其它清理问题仅影响备份回收。
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT')

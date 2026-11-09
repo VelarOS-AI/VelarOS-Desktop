@@ -9,6 +9,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { mock, spyOn, test } from 'bun:test'
 
 import { Log } from '@velaros-ai/velaros/core'
+import { createCallbackTransport } from '@velaros-ai/velaros/core/logger'
 
 import { resolveStandardNodeExecutable } from '@main/infrastructure/StandardNodeRuntime'
 
@@ -66,32 +67,49 @@ void mock.module('node:fs/promises', () => ({
 
 const { WindowsArchiveUpdater } = await import('@main/infrastructure/native/WindowsArchiveUpdater')
 
-test('successful update cleanup waits for its publisher and retries both resources after a failure', async () => {
+test('successful update cleanup uses its job record, waits for its publisher and retries both resources after a failure', async () => {
   const temporaryRoot = await files.realpath(tmpdir())
   const root = await files.mkdtemp(join(temporaryRoot, 'velaros-update-receipt-'))
   const helperDirectory = await files.mkdtemp(join(temporaryRoot, 'velaros-update-helper-'))
   workRoot = join(root, '.velaros-update-fixture')
   const userDataDirectory = join(root, 'profile')
-  const receipt = join(userDataDirectory, 'windows-update-result.json')
+  const notification = join(userDataDirectory, 'windows-update-result.json')
+  const receipt = join(
+    userDataDirectory,
+    'windows-update-cleanup',
+    `${basename(helperDirectory)}.json`
+  )
   const helper = spawnSync(process.execPath, ['-e', ''], {
     stdio: 'ignore',
     windowsHide: true,
     timeout: 10_000,
   })
   const cleanupReceipt = {
-    version: '1.0.1',
-    success: true,
     workRoot,
     helperDirectory,
     helperPid: helper.pid,
+    installedVersion: '1.0.1',
   }
   const savedReceipt = JSON.stringify(cleanupReceipt)
+  const retirementBlocked = Promise.withResolvers<void>()
+  const retirementLog = createCallbackTransport({
+    id: `${basename(root)}-retirement`,
+    write(record): void {
+      if (
+        record.kind === 'message' &&
+        record.scope === 'WindowsArchiveUpdater' &&
+        record.message === `Retired Windows update retained at ${receipt}`
+      )
+        retirementBlocked.resolve()
+    },
+  })
+  Log.addTransport(retirementLog)
   try {
     assert.equal(helper.error, undefined)
     assert.equal(helper.status, 0)
-    await files.mkdir(workRoot)
-    await files.mkdir(userDataDirectory)
-    await files.writeFile(join(workRoot, 'backup.bin'), 'old application')
+    await files.mkdir(join(workRoot, 'previous'), { recursive: true })
+    await files.mkdir(dirname(receipt), { recursive: true })
+    await files.writeFile(join(workRoot, 'previous/backup.bin'), 'old application')
     await files.writeFile(join(helperDirectory, 'node.exe'), 'retired helper runtime')
     const options = {
       appId: 'com.velaros.desktop',
@@ -107,12 +125,30 @@ test('successful update cleanup waits for its publisher and retries both resourc
       if (pid === process.pid && signal === 0) publisherObserved.resolve()
       return result
     })
+    const failedReceipt = JSON.stringify({ ...cleanupReceipt, installedVersion: null })
+    await files.writeFile(receipt, failedReceipt)
+    await files.writeFile(
+      notification,
+      JSON.stringify({ jobId: basename(helperDirectory), error: null })
+    )
+    new WindowsArchiveUpdater(options)
+    await Promise.all([receiptRemoved.promise, retirementBlocked.promise])
+    assert.equal(await files.readFile(receipt, 'utf8'), failedReceipt)
+    assert.equal(
+      await files.readFile(join(workRoot, 'previous/backup.bin'), 'utf8'),
+      'old application'
+    )
+    await assert.rejects(files.stat(notification), { code: 'ENOENT' })
+
     const activeReceipt = JSON.stringify({ ...cleanupReceipt, helperPid: process.pid })
     await files.writeFile(receipt, activeReceipt)
     new WindowsArchiveUpdater(options)
     await publisherObserved.promise
     assert.equal(await files.readFile(receipt, 'utf8'), activeReceipt)
-    assert.equal(await files.readFile(join(workRoot, 'backup.bin'), 'utf8'), 'old application')
+    assert.equal(
+      await files.readFile(join(workRoot, 'previous/backup.bin'), 'utf8'),
+      'old application'
+    )
     assert.equal(
       await files.readFile(join(helperDirectory, 'node.exe'), 'utf8'),
       'retired helper runtime'
@@ -122,18 +158,29 @@ test('successful update cleanup waits for its publisher and retries both resourc
     new WindowsArchiveUpdater(options)
     await cleanupFailed.promise
     assert.equal(await files.readFile(receipt, 'utf8'), savedReceipt)
-    assert.equal(await files.readFile(join(workRoot, 'backup.bin'), 'utf8'), 'old application')
+    assert.equal(
+      await files.readFile(join(workRoot, 'previous/backup.bin'), 'utf8'),
+      'old application'
+    )
     assert.equal(
       await files.readFile(join(helperDirectory, 'node.exe'), 'utf8'),
       'retired helper runtime'
     )
+    retiredRemoval = {
+      paths: [workRoot, helperDirectory, receipt],
+      removed: [],
+      done: Promise.withResolvers<void>(),
+    }
     new WindowsArchiveUpdater(options)
-    await receiptRemoved.promise
+    await retiredRemoval.done.promise
+    assert.deepEqual(retiredRemoval.removed, retiredRemoval.paths)
     await assert.rejects(files.stat(workRoot), { code: 'ENOENT' })
     await assert.rejects(files.stat(receipt), { code: 'ENOENT' })
     await assert.rejects(files.stat(helperDirectory), { code: 'ENOENT' })
   } finally {
     mock.restore()
+    Log.removeTransport(retirementLog.id)
+    retiredRemoval = null
     assert.equal(dirname(resolve(root)), temporaryRoot)
     assert.ok(basename(root).startsWith('velaros-update-receipt-'))
     assert.equal(dirname(resolve(helperDirectory)), temporaryRoot)
@@ -244,6 +291,7 @@ test('failed arm waits for a real helper close, preserves its error and rollback
       helperDirectory,
       workRoot: candidateRoot,
       helperPid: report.pid,
+      installedVersion: null,
     })
     assert.equal(
       JSON.parse(await files.readFile(join(helperDirectory, 'prepared.json'), 'utf8')).workRoot,

@@ -6,6 +6,10 @@ const path = require('node:path')
 const { spawn } = require('node:child_process')
 const { setTimeout: delay } = require('node:timers/promises')
 const extractZip = require('extract-zip')
+const {
+  writeFileOnce,
+  writeJsonFileAtomically,
+} = require('@velaros-ai/velaros/core/utils/FilePersistence')
 
 const manifestName = 'windows-update-manifest.json'
 
@@ -214,7 +218,15 @@ async function replaceApplication(job, prepared, rename = fs.rename) {
   try {
     await retry(() => rename(stage, job.appDir))
   } catch (error) {
-    await retry(() => fs.rename(backup, job.appDir))
+    try {
+      await retry(() => rename(backup, job.appDir))
+      if (job.restart) await launch(job)
+    } catch (recoveryError) {
+      throw new AggregateError(
+        [error, recoveryError],
+        `Windows update replacement failed: ${error.message}; recovery failed: ${recoveryError.message}`
+      )
+    }
     throw error
   }
   return backup
@@ -290,35 +302,76 @@ async function run(command, helperDir) {
     if (process.connected) process.disconnect()
   }
   const resultPath = path.join(job.userDataDir, 'windows-update-result.json')
+  const jobId = path.basename(helperDir)
+  const cleanupPath = path.join(job.userDataDir, 'windows-update-cleanup', `${jobId}.json`)
+  const cleanup = {
+    workRoot: prepared.workRoot,
+    helperDirectory: helperDir,
+    helperPid: process.pid,
+    installedVersion: null,
+  }
+  // 在任何替换前独占登记；同 job 已有终态不能被新一次失败覆盖或冒用。
+  try {
+    const created = await writeFileOnce(cleanupPath, `${JSON.stringify(cleanup)}\n`, {
+      mode: 0o600,
+    })
+    if (!created) throw new Error('This Windows update job already has a cleanup record.')
+  } catch (error) {
+    throw new Error(
+      `Windows update cleanup record unavailable at ${cleanupPath}; helper=${helperDir}, workRoot=${prepared.workRoot}: ${error.message}`,
+      { cause: error }
+    )
+  }
   let backup
-  let exited = false
+  let failure = null
   try {
     await waitForExit(job.pid)
-    exited = true
     backup = await replaceApplication(job, prepared)
-    await fs.writeFile(
-      resultPath,
-      JSON.stringify({
-        version: job.version,
-        workRoot: prepared.workRoot,
-        helperDirectory: helperDir,
-        helperPid: process.pid,
-        success: true,
-      })
-    )
     if (job.restart) await launch(job)
   } catch (error) {
+    failure = error
     if (backup) {
-      await retry(() => fs.rename(job.appDir, path.join(prepared.workRoot, 'failed')))
-      await retry(() => fs.rename(backup, job.appDir))
+      try {
+        await retry(() => fs.rename(job.appDir, path.join(prepared.workRoot, 'failed')))
+        await retry(() => fs.rename(backup, job.appDir))
+        // 只有旧目录恢复完成后，才可尝试重新打开旧应用。
+        if (job.restart) await launch(job)
+      } catch (recoveryError) {
+        failure = new AggregateError(
+          [error, recoveryError],
+          `Windows update failed: ${error.message}; recovery failed: ${recoveryError.message}`
+        )
+      }
     }
-    await fs.writeFile(
-      resultPath,
-      JSON.stringify({ version: job.version, success: false, error: error.message })
-    )
-    if (exited && job.restart) await launch(job)
-    throw error
   }
+  // 发布属于安装之后的资源交接；发布失败不能把已安装/已启动的应用反向回滚。
+  if (!failure) {
+    try {
+      await writeJsonFileAtomically(
+        cleanupPath,
+        { ...cleanup, installedVersion: job.version },
+        { mode: 0o600, trailingNewline: true }
+      )
+    } catch (error) {
+      failure = new Error(
+        `Windows update installed but cleanup confirmation failed at ${cleanupPath}; helper=${helperDir}, workRoot=${prepared.workRoot}: ${error.message}`,
+        { cause: error }
+      )
+    }
+  }
+  try {
+    await writeJsonFileAtomically(
+      resultPath,
+      { jobId, error: failure?.message ?? null },
+      { mode: 0o600, trailingNewline: true }
+    )
+  } catch (error) {
+    const message = `Windows update notification failed at ${resultPath}: ${error.message}`
+    failure = failure
+      ? new AggregateError([failure, error], `${failure.message}; ${message}`)
+      : new Error(message, { cause: error })
+  }
+  if (failure) throw failure
 }
 
 module.exports = { digest, validateEntry, prepare, replaceApplication, waitForExit, run }
