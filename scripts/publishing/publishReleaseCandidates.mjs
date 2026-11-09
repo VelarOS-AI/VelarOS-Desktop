@@ -1054,7 +1054,6 @@ async function publishPlan({
   plan,
   client,
   manifestDirectory,
-  dryRun,
   sourceRepository,
   sourceCommit,
   replaceExisting = false,
@@ -1069,14 +1068,6 @@ async function publishPlan({
     throw new Error(`${plan.tag} 不是 published prerelease candidate，拒绝修改`)
   }
   if (!release) {
-    if (dryRun) {
-      console.log(`[dry-run] would create public prerelease candidate ${plan.tag}`)
-      return {
-        plan,
-        releaseId: null,
-        assets: plan.artifacts.map((artifact) => ({ artifact, assetId: null })),
-      }
-    }
     release = await client.createCandidateRelease({
       tag: plan.tag,
       title: plan.title,
@@ -1136,13 +1127,11 @@ async function publishPlan({
   const publishedAssets = []
   for (const artifact of plan.artifacts) {
     let remoteAsset = remoteByName.get(artifact.fileName)
-    const uploaded = !remoteAsset && !dryRun
+    const uploaded = !remoteAsset
     if (remoteAsset) {
       console.log(`skip unchanged ${plan.tag}/${artifact.fileName}`)
     } else if (artifact.staged) {
       throw new Error(`${plan.tag} staged 资产在最终发布前消失：${artifact.fileName}`)
-    } else if (dryRun) {
-      console.log(`[dry-run] would upload ${plan.tag}/${artifact.fileName}`)
     } else {
       remoteAsset = await client.uploadAsset(release.id, artifact)
       console.log(`uploaded ${plan.tag}/${artifact.fileName}`)
@@ -1158,8 +1147,6 @@ async function publishPlan({
     console.log(`deferred ${plan.tag}/${manifestArtifact.fileName} until catalog publication`)
   } else if (remoteManifest) {
     console.log(`skip unchanged ${plan.tag}/${manifestArtifact.fileName}`)
-  } else if (dryRun) {
-    console.log(`[dry-run] would upload ${plan.tag}/${manifestArtifact.fileName} last`)
   } else {
     remoteManifest = await client.uploadAsset(release.id, manifestArtifact)
     console.log(`uploaded ${plan.tag}/${manifestArtifact.fileName} last`)
@@ -1480,7 +1467,6 @@ async function run(options) {
         plan,
         client,
         manifestDirectory,
-        dryRun: false,
         sourceRepository: options.sourceRepository,
         sourceCommit,
         replaceExisting: options.replaceExisting,

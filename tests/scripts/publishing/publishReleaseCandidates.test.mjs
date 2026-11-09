@@ -315,7 +315,6 @@ describe('release candidate publisher', () => {
       plan,
       client,
       manifestDirectory: manifests,
-      dryRun: false,
       sourceRepository: 'VelarOS-AI/VelarOS-Desktop',
       sourceCommit: 'abc1234',
     })
@@ -328,7 +327,6 @@ describe('release candidate publisher', () => {
       plan,
       client,
       manifestDirectory: manifests,
-      dryRun: false,
       sourceRepository: 'VelarOS-AI/VelarOS-Desktop',
       sourceCommit: 'abc1234',
     })
@@ -417,7 +415,6 @@ describe('release candidate publisher', () => {
       plan: remotePlan,
       client,
       manifestDirectory: manifests,
-      dryRun: false,
       sourceRepository: 'VelarOS-AI/VelarOS-Desktop',
       sourceCommit: 'a'.repeat(40),
     })
@@ -516,7 +513,6 @@ describe('release candidate publisher', () => {
       plan,
       client,
       manifestDirectory: manifests,
-      dryRun: false,
       sourceRepository: 'VelarOS-AI/VelarOS-Desktop',
       sourceCommit: 'a'.repeat(40),
     })
@@ -535,7 +531,6 @@ describe('release candidate publisher', () => {
       plan,
       client,
       manifestDirectory: manifests,
-      dryRun: false,
       sourceRepository: 'VelarOS-AI/VelarOS-Desktop',
       sourceCommit: 'a'.repeat(40),
       refreshCandidateManifest: true,
@@ -585,7 +580,6 @@ describe('release candidate publisher', () => {
       plan: canaryPlan,
       client,
       manifestDirectory: manifests,
-      dryRun: false,
       sourceRepository: '',
       sourceCommit: 'abc1234',
     })
@@ -599,7 +593,6 @@ describe('release candidate publisher', () => {
         plan: stablePlan,
         client,
         manifestDirectory: manifests,
-        dryRun: false,
         sourceRepository: '',
         sourceCommit: 'def5678',
       }),
@@ -633,7 +626,6 @@ describe('release candidate publisher', () => {
       plan,
       client,
       manifestDirectory: manifests,
-      dryRun: false,
       sourceRepository: '',
       sourceCommit: 'abc1234',
     })
@@ -649,7 +641,6 @@ describe('release candidate publisher', () => {
       plan,
       client,
       manifestDirectory: manifests,
-      dryRun: false,
       sourceRepository: '',
       sourceCommit: 'def5678',
     })
@@ -678,7 +669,6 @@ describe('release candidate publisher', () => {
       plan: firstPlan,
       client,
       manifestDirectory: manifests,
-      dryRun: false,
       sourceRepository: '',
       sourceCommit: '',
     })
@@ -694,7 +684,6 @@ describe('release candidate publisher', () => {
         plan: changedPlan,
         client,
         manifestDirectory: manifests,
-        dryRun: false,
         sourceRepository: '',
         sourceCommit: '',
       }),
@@ -705,7 +694,6 @@ describe('release candidate publisher', () => {
       plan: changedPlan,
       client,
       manifestDirectory: manifests,
-      dryRun: false,
       sourceRepository: '',
       sourceCommit: 'b'.repeat(40),
       replaceExisting: true,
@@ -740,7 +728,6 @@ describe('release candidate publisher', () => {
       plan,
       client,
       manifestDirectory: manifests,
-      dryRun: false,
       sourceRepository: 'one',
       sourceCommit: 'first',
     })
@@ -1003,7 +990,6 @@ describe('release candidate publisher', () => {
       plan,
       client,
       manifestDirectory: manifests,
-      dryRun: false,
       sourceRepository: 'VelarOS-AI/VelarOS-Desktop',
       sourceCommit: 'a'.repeat(40),
       deferCompletionManifest: true,
