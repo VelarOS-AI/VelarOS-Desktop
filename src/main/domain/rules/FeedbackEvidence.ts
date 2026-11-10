@@ -62,6 +62,25 @@ function redactPattern(value: string, pattern: RegExp, replacement: string): Red
   return { text, count }
 }
 
+/** 保留字段名与引用格式，只替换凭据值；URL 查询参数由专属规则处理。 */
+function redactCredentialValues(value: string): RedactionResult {
+  let count = 0
+  const text = value.replace(
+    /((?<![\w?&])\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|cookie|password|passwd|secret|session[_-]?token)\b["']?\s*[:=]\s*)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;{}[\]"']+)/giu,
+    (_match, field: string, credential: string) => {
+      count += 1
+      const quote =
+        credential.startsWith('"') || field.includes('"')
+          ? '"'
+          : credential.startsWith("'")
+            ? "'"
+            : ''
+      return `${field}${quote}[REDACTED_CREDENTIAL]${quote}`
+    }
+  )
+  return { text, count }
+}
+
 /**
  * 对用户描述和文本证据使用同一套本机脱敏规则。
  *
@@ -74,10 +93,6 @@ export function sanitizeFeedbackSensitiveText(input: string): RedactionResult {
       '[REDACTED_PRIVATE_KEY]',
     ],
     [/\bBearer\s+[A-Za-z0-9._~+/-]+=*/giu, 'Bearer [REDACTED_TOKEN]'],
-    [
-      /\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|cookie|password|passwd|secret|session[_-]?token)\b\s*[:=]\s*(?:"[^"]*"|'[^']*'|[^\s,;]+)/giu,
-      '[REDACTED_CREDENTIAL]',
-    ],
     [/\b(?:sk|pk|ghp|github_pat|xox[baprs]|ya29)[-_][A-Za-z0-9._-]{12,}\b/giu, '[REDACTED_TOKEN]'],
     [/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/gu, '[REDACTED_EMAIL]'],
     [/\/Users\/[^/\s]+/gu, '/Users/[REDACTED_USER]'],
@@ -99,7 +114,8 @@ export function sanitizeFeedbackSensitiveText(input: string): RedactionResult {
     text = redacted.text
     count += redacted.count
   }
-  return { text, count }
+  const credentials = redactCredentialValues(text)
+  return { text: credentials.text, count: count + credentials.count }
 }
 
 function normalizeEntryPath(path: string): string {

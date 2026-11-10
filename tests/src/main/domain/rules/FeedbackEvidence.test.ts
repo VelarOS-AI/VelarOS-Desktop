@@ -82,6 +82,41 @@ void test('feedback ZIP keeps text only and redacts credentials before upload', 
   assert.equal(sanitized.report.excludedFileCount, 1)
 })
 
+void test('feedback ZIP redacts short JSON credentials while preserving fields and URL structure', async () => {
+  const source = new JSZip()
+    .file(
+      'settings.json',
+      JSON.stringify({
+        apiKey: 'short-key',
+        accessToken: 'short-access',
+        password: 'quoted-"secret',
+        nested: { secret: 'nested-value' },
+        attempts: 3,
+        note: 'ordinary text',
+        url: 'https://example.test/api?keep=yes&api_key=short-query#details',
+      })
+    )
+    .file('main.log', "api_key=short-log; password='short-password'; ordinary=value")
+  const sanitized = await sanitizeFeedbackEvidencePackage({
+    bytes: await source.generateAsync({ type: 'uint8array' }),
+  })
+  const archive = await JSZip.loadAsync(sanitized.bytes, { checkCRC32: true })
+  const json = await archive.file('evidence/001-settings.json')!.async('string')
+  assert.deepEqual(JSON.parse(json), {
+    apiKey: '[REDACTED_CREDENTIAL]',
+    accessToken: '[REDACTED_CREDENTIAL]',
+    password: '[REDACTED_CREDENTIAL]',
+    nested: { secret: '[REDACTED_CREDENTIAL]' },
+    attempts: 3,
+    note: 'ordinary text',
+    url: 'https://example.test/api?keep=yes&api_key=[REDACTED_SECRET]#details',
+  })
+  assert.equal(
+    await archive.file('evidence/002-main.log')!.async('string'),
+    "api_key=[REDACTED_CREDENTIAL]; password='[REDACTED_CREDENTIAL]'; ordinary=value"
+  )
+})
+
 void test('feedback ZIP rejects a traversal path before reading its contents', async () => {
   const source = new JSZip()
   source.file('../outside.log', 'should never be accepted')
