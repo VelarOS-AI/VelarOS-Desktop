@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import { watch } from 'node:fs'
 import * as files from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 
-import { mock, spyOn, test } from 'bun:test'
+import { mock, test } from 'bun:test'
 
 import { Log } from '@velaros-ai/velaros/core'
 import { createCallbackTransport } from '@velaros-ai/velaros/core/logger'
@@ -17,7 +16,6 @@ const remove = files.rm
 let workRoot = ''
 let failCleanup = true
 let cleanupFailed = Promise.withResolvers<void>()
-const receiptRemoved = Promise.withResolvers<void>()
 let fixtureArchive = ''
 let retiredRemoval: Nullable<{
   paths: string[]
@@ -61,37 +59,34 @@ void mock.module('node:fs/promises', () => ({
       retiredRemoval.removed.push(String(args[0]))
       if (String(args[0]) === retiredRemoval.paths.at(-1)) retiredRemoval.done.resolve()
     }
-    if (String(args[0]).endsWith('windows-update-result.json')) receiptRemoved.resolve()
   },
 }))
 
 const { WindowsArchiveUpdater } = await import('@main/infrastructure/native/WindowsArchiveUpdater')
 
-test('successful update cleanup uses its job record, waits for its publisher and retries both resources after a failure', async () => {
+test('cleanup consumes only matching terminal jobs and retries both resources after a failure', async () => {
   const temporaryRoot = await files.realpath(tmpdir())
   const root = await files.mkdtemp(join(temporaryRoot, 'velaros-update-receipt-'))
   const helperDirectory = await files.mkdtemp(join(temporaryRoot, 'velaros-update-helper-'))
   workRoot = join(root, '.velaros-update-fixture')
   const userDataDirectory = join(root, 'profile')
-  const notification = join(userDataDirectory, 'windows-update-result.json')
   const receipt = join(
     userDataDirectory,
     'windows-update-cleanup',
     `${basename(helperDirectory)}.json`
   )
-  const helper = spawnSync(process.execPath, ['-e', ''], {
-    stdio: 'ignore',
-    windowsHide: true,
-    timeout: 10_000,
-  })
   const cleanupReceipt = {
+    schema: 1,
+    jobId: basename(helperDirectory),
+    workerExited: true,
     workRoot,
     helperDirectory,
-    helperPid: helper.pid,
     installedVersion: '1.0.1',
+    error: null,
   }
   const savedReceipt = JSON.stringify(cleanupReceipt)
-  const retirementBlocked = Promise.withResolvers<void>()
+  let retirementBlocked = Promise.withResolvers<void>()
+  const terminalPending = Promise.withResolvers<void>()
   const retirementLog = createCallbackTransport({
     id: `${basename(root)}-retirement`,
     write(record): void {
@@ -101,12 +96,16 @@ test('successful update cleanup uses its job record, waits for its publisher and
         record.message === `Retired Windows update retained at ${receipt}`
       )
         retirementBlocked.resolve()
+      if (
+        record.kind === 'message' &&
+        record.scope === 'WindowsArchiveUpdater' &&
+        record.message === `Windows update terminal receipt pending at ${receipt}`
+      )
+        terminalPending.resolve()
     },
   })
   Log.addTransport(retirementLog)
   try {
-    assert.equal(helper.error, undefined)
-    assert.equal(helper.status, 0)
     await files.mkdir(join(workRoot, 'previous'), { recursive: true })
     await files.mkdir(dirname(receipt), { recursive: true })
     await files.writeFile(join(workRoot, 'previous/backup.bin'), 'old application')
@@ -118,37 +117,35 @@ test('successful update cleanup uses its job record, waits for its publisher and
       workerFile: join(root, 'worker.cjs'),
       userDataDirectory,
     }
-    const publisherObserved = Promise.withResolvers<void>()
-    const probe = process.kill
-    void spyOn(process, 'kill').mockImplementation((pid, signal) => {
-      const result = probe(pid, signal)
-      if (pid === process.pid && signal === 0) publisherObserved.resolve()
-      return result
-    })
     const failedReceipt = JSON.stringify({ ...cleanupReceipt, installedVersion: null })
     await files.writeFile(receipt, failedReceipt)
-    await files.writeFile(
-      notification,
-      JSON.stringify({ jobId: basename(helperDirectory), error: null })
-    )
     new WindowsArchiveUpdater(options)
-    await Promise.all([receiptRemoved.promise, retirementBlocked.promise])
+    await retirementBlocked.promise
     assert.equal(await files.readFile(receipt, 'utf8'), failedReceipt)
     assert.equal(
       await files.readFile(join(workRoot, 'previous/backup.bin'), 'utf8'),
       'old application'
     )
-    await assert.rejects(files.stat(notification), { code: 'ENOENT' })
-
-    const activeReceipt = JSON.stringify({ ...cleanupReceipt, helperPid: process.pid })
+    const activeReceipt = JSON.stringify({ ...cleanupReceipt, workerExited: false })
     await files.writeFile(receipt, activeReceipt)
     new WindowsArchiveUpdater(options)
-    await publisherObserved.promise
+    await terminalPending.promise
     assert.equal(await files.readFile(receipt, 'utf8'), activeReceipt)
     assert.equal(
       await files.readFile(join(workRoot, 'previous/backup.bin'), 'utf8'),
       'old application'
     )
+    assert.equal(
+      await files.readFile(join(helperDirectory, 'node.exe'), 'utf8'),
+      'retired helper runtime'
+    )
+
+    retirementBlocked = Promise.withResolvers<void>()
+    const wrongTaskReceipt = JSON.stringify({ ...cleanupReceipt, jobId: 'another-task' })
+    await files.writeFile(receipt, wrongTaskReceipt)
+    new WindowsArchiveUpdater(options)
+    await retirementBlocked.promise
+    assert.equal(await files.readFile(receipt, 'utf8'), wrongTaskReceipt)
     assert.equal(
       await files.readFile(join(helperDirectory, 'node.exe'), 'utf8'),
       'retired helper runtime'
@@ -280,10 +277,13 @@ test('early preparation failure keeps the parent-owned work root without prepare
     helperPid = null
     await cleanupFailed.promise
     assert.deepEqual(JSON.parse(await files.readFile(record, 'utf8')), {
+      schema: 1,
+      jobId: basename(helperDirectory),
+      workerExited: true,
       helperDirectory,
       workRoot,
-      helperPid: report.pid,
       installedVersion: null,
+      error: null,
     })
     assert.equal(
       await files.readFile(join(workRoot, 'next/partial.bin'), 'utf8'),
@@ -430,10 +430,13 @@ test('failed arm waits for a real helper close, preserves its error and rollback
       'unique rollback copy'
     )
     assert.deepEqual(JSON.parse(await files.readFile(record, 'utf8')), {
+      schema: 1,
+      jobId: basename(helperDirectory),
+      workerExited: true,
       helperDirectory,
       workRoot: candidateRoot,
-      helperPid: report.pid,
       installedVersion: null,
+      error: null,
     })
     assert.equal(
       JSON.parse(await files.readFile(join(helperDirectory, 'prepared.json'), 'utf8')).workRoot,

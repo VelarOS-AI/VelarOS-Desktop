@@ -18,10 +18,12 @@
 | R12 | D02 browser/capabilities 的 4 个源文件与权限安装、页面挂载、工作环境及身份消费链 | 删除忽略 sessionId 的共享分区转发和无效 memo，唯一调用者直接消费同一常量；会话作用域直接传其真实 id。保留主/渲染共享分区、搜索专用拒绝策略、mobile 视口合同、按注册表校验与显式资源绑定推导；未复制权限或增加猜测。动态注册回执仍负责自己的身份与订阅变化 | 现有分区权限文件与本批交互文件共用一次源码检查通过；分区身份不变，不新增等价测试；`cc49f8da8` |
 | R13 | D03 的 14 个 shared/conversation 源文件、Main 投影生产者、renderer 归约与实际存盘合同 | 交互 notice 复用既有 isContentBlock，删除局部重复枚举与不完整嵌套校验，非法回答、选项及表单不能进入直播后阻断存盘。notice 种类固定最终块类型，不让载荷扩展覆盖。保留运行/回合/请求身份、源码与补丁预算、先后投影和 exact-ID 载荷表；正文/思考/脚本的映射各有真实内容语义，不机械合并 | 交互流经实际归约、消息打包与恢复的回归通过，覆盖坏嵌套字段、原位更新、正常扩展与种类覆盖；共用源码入口 135.5 秒零失败；`fc9d90104` |
 | 只读 | D04 的 24 个 IPC 根源文件与 preload、Main/renderer facade、Hook 参数及存储边界 | 通道名称、线参数和 renderer 便利方法是不同职责，保留编译期及现有静态门的联接。持久化外框不解释产品块，具体校验归 D03；timeline/worker/payload 身份与引用由 Main 存储核对。设置 tab 由 Hook 边界拒绝非法输入，地址共用解析、权限/租约按真实调用方裁决。未发现需要新增协议、重复映射或行为兜底的根因，保留现实现 | 当前全部源码及运行时 helper 调用链只读核对；D04 零代码修改，不新增或重跑等价测试 |
+| R14 | D10 WindowsArchiveUpdater、D27 独立 worker 与 Desktop 自有退出/回收链 | 隔离 worker 复现重启先于终态及自身退出；保留按 job 的资源登记，改由系统控制台宿主中的 PowerShell 在 worker 存活时核路径、持真实句柄并双向确认，退出后原子发布终态再按 restart 启动。Runtime 只消费任务身份匹配的终态，不用 PID 探测授权回收；取消及准备失败仍由真实 close 的父 owner 收尾。未恢复备份与不同安装版本继续保留，交接/重启失败不反向回滚已安装文件；无通用监督器、外部 IPC 或依赖变化 | Runtime 3 项和 worker 10 项实际回归按失败项定向补齐，覆盖 copied Node、系统 PowerShell、无窗口原生启动夹具与真实文件删除；Windows 原生退出/终态先于重启、双错及回收重试通过。未启动用户应用或制作安装包；随本条提交 |
+| 只读 | D08 存储 17、D11 状态 14、D16 启动/preload 28、D20 renderer runtime/contexts 22；D10 另 7 个基础设施文件 | 新读与同 blob 已审继承分别登记。保留原子持久化、账号代次/租约、真实 close 与启动/保存屏障、单向 UI 投影及实际运行资源解析。StandardNodeRuntime 继续解析固定平台包与 ASAR 外可执行文件，不引入 PATH 猜测或二次环境副本。未发现这些剩余范围需新增根修的事实 | 子组逐文件覆盖和首尾哈希保留于 scratchpad；无行为变化，不新增或重跑等价场景。D13 的账号/路由候选与 D15 的清理/死入口候选另排后批 |
 
-本轮按 D01–D28 责任域保守计数：D01–D05 及相关消费链已完整复审；D09 当前无源码；其余 22 域尚未整体闭合，包含已完成子模块的责任域。每批只关闭表内实际范围，不将部分覆盖扩成整域完成；Feature 管理是 D21 的三个文件。
+本轮按 D01–D28 责任域保守计数：D01–D05、D08、D10、D11、D16、D20 及相关消费链已完整复审；D09 当前无源码；其余 17 域尚未整体闭合，包含已完成子模块的责任域。每批只关闭表内实际范围，不将部分覆盖扩成整域完成；更新器只关闭 D27 中的实际任务范围，不将其余根配置/资源算作完成。
 
-下一顺序域为 D06，更新器退出顺序的已证候选另在 D10/D27 独立处理。继续使用既有数据与产品合同，不机械升级依赖或发版。
+权限读取与反馈脱敏两组分别收口 D19 和 D06/D07。D13 的账号及路由、D15 的截图清理及死入口、D23 的旧删除文案为已证后继候选，各按独立范围处理。继续使用既有数据与产品合同，不机械升级依赖或发版。
 
 下表是尚未整体闭合域的当前生产 TS/JS/CSS 文件总数，**不是未审文件数**；部分域已完成表内子组。配置、文档、测试、第三方与生成物另按各域责任核对，不混入源码数量。
 
@@ -29,18 +31,13 @@
 | --- | --- | --- |
 | D06 | main/domain/types、rules | 61 |
 | D07 | main/utils | 5 |
-| D08 | main/infrastructure/storage | 17 |
-| D10 | main/infrastructure 其余、native、process | 8 |
-| D11 | main/application/state | 14 |
 | D12 | main/application/runtime | 23 |
 | D13 | main/application/services | 34 |
 | D14 | main/adapters/ipc | 34 |
 | D15 | main/adapters/hooks、windows | 23 |
-| D16 | main/bootstrap、index、preload | 28 |
 | D17 | renderer/hooks/chat/state | 27 |
 | D18 | renderer/hooks/chat 其余 | 76 |
 | D19 | renderer/hooks 其余 | 48 |
-| D20 | renderer/runtime、contexts | 22 |
 | D21 | renderer/features | 152 |
 | D22 | renderer/components | 57 |
 | D23 | renderer/pages、入口与路由 | 17 |
@@ -61,5 +58,7 @@ Feature renderer 批次共用一次格式与源码入口，全部静态门、lin
 R11 的定向架构修复入口、格式、全部源码门、lint 及四个顺序类型分区直接通过（源码入口 139.1 秒，零失败）；只运行受影响的 SessionSearch 9 项测试（166 毫秒）。未重跑已绿 Feature 浏览器或配置/官网路由测试，没有构建应用；日志在 `scratchpad/clean-code-095-r11-*`。
 
 R12 与交互投影批共用一次定向架构修复、格式及源码入口，全部静态门、lint 和四个顺序类型分区直接通过；两个受影响测试文件通过（1.19 秒）。验证使用原共享锁；未重跑前 11 批场景、真实浏览器或应用构建。日志在 `scratchpad/clean-code-095-r12-r13-*`。
+
+更新器、权限读取与反馈脱敏共用一次定向架构修复、格式及源码入口。全部静态门、其余 lint 分组和四个顺序类型分区通过（155.9 秒）；唯一正则冗余转义修正后，只按原 2GB/45 秒边界复查失败 node-2 分组通过（7.53 秒），格式定向检查也通过。原未执行的权限浏览器与反馈 ZIP 两文件通过（9.21 秒）。原生回归保留初次 Runtime/可移植场景及随后定向通过结果：直接 detached PowerShell 未执行、继承控制台随 worker 结束、File.Replace 空字符串绑定及去掉 SystemRoot 导致 Node 自身启动失败的夹具问题均已定位，只复查实际失败项。最终使用系统 conhost 承接 PowerShell、显式 NullString 原子替换及仅在 native spawn 口注入失败；未重跑旧 Feature/笔记/Node 回归、整组源码入口或生产构建。日志在 `scratchpad/clean-code-095-r14-*`、`scratchpad/clean-code-095-r14-r16-*` 与 `scratchpad/clean-code-095-r15-r16-*`。
 
 对 Platform 未发布的 `59d61148` 关闭读取合同仅作静态影响核对：Desktop 不调用 completedTask、taskMaterials、readTaskMaterial。直接 Session.trace 只在运行投影中使用，停止定时并排空追踪队列后才关闭；历史面板与支线用量使用仍开放的 Runtime.trace/traceBranches，独立改动采集使用自有只读控制租约并在关闭前读完。未发现合法的关闭后 Session 读取用途，未改依赖或增加重开执行环境兜底。

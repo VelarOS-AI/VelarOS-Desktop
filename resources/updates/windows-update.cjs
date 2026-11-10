@@ -221,7 +221,6 @@ async function replaceApplication(job, prepared, rename = fs.rename) {
   } catch (error) {
     try {
       await retry(() => rename(backup, job.appDir))
-      if (job.restart) await launch(job)
     } catch (recoveryError) {
       throw new AggregateError(
         [error, recoveryError],
@@ -247,22 +246,167 @@ async function waitForExit(pid) {
   }
 }
 
-async function launch(job) {
-  const child = spawn(
-    path.join(job.appDir, job.executable),
-    [`--user-data-dir=${job.userDataDir}`],
+// 独立 Node 不能证明自己已退出；系统进程持有真实句柄，终态发布完成后才启动应用。
+const completionScript = String.raw`
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+$helper = [IO.Path]::GetFullPath($env:VELAROS_UPDATE_HELPER)
+$jobId = $env:VELAROS_UPDATE_JOB
+$workerPid = [int]$env:VELAROS_UPDATE_WORKER_PID
+$cleanupPath = $env:VELAROS_UPDATE_CLEANUP
+$phase = 'identity'
+$published = $false
+$terminal = $null
+function Assert-Identity($record) {
+  if ($record.schema -ne 1 -or $record.jobId -cne $jobId -or
+      $record.helperDirectory -cne $helper -or $record.workRoot -cne $job.workRoot) {
+    throw 'Windows update completion does not own its task.'
+  }
+}
+function Write-Receipt($record) {
+  $temporary = $cleanupPath + '.completion.tmp'
+  [IO.File]::WriteAllText($temporary, ($record | ConvertTo-Json -Compress), [Text.UTF8Encoding]::new($false))
+  [IO.File]::Replace($temporary, $cleanupPath, [NullString]::Value)
+}
+try {
+  $job = [IO.File]::ReadAllText((Join-Path $helper 'job.json')) | ConvertFrom-Json
+  if ([IO.Path]::GetFileName($helper) -cne $jobId -or
+      $cleanupPath -cne (Join-Path (Join-Path $job.userDataDir 'windows-update-cleanup') ($jobId + '.json'))) {
+    throw 'Windows update completion paths do not match its task.'
+  }
+  $pending = [IO.File]::ReadAllText($cleanupPath) | ConvertFrom-Json
+  Assert-Identity $pending
+  if ($pending.workerExited -cne $false) { throw 'Windows update job is already terminal.' }
+  $phase = 'worker-handle'
+  $worker = [Diagnostics.Process]::GetProcessById($workerPid)
+  try {
+    $null = $worker.Handle
+    if (-not [String]::Equals([IO.Path]::GetFullPath($worker.MainModule.FileName),
+        (Join-Path $helper 'node.exe'), [StringComparison]::OrdinalIgnoreCase) -or $worker.HasExited) {
+      throw 'Windows update worker does not match its helper runtime.'
+    }
+    $ready = @{ jobId = $jobId; workerPid = $workerPid; observerPid = $PID }
+    $readyPath = Join-Path $helper 'completion-ready.json'
+    [IO.File]::WriteAllText($readyPath + '.tmp', ($ready | ConvertTo-Json -Compress), [Text.UTF8Encoding]::new($false))
+    [IO.File]::Move($readyPath + '.tmp', $readyPath)
+    $phase = 'wait-worker'
+    $worker.WaitForExit()
+  } finally { $worker.Dispose() }
+  $phase = 'terminal'
+  $accepted = [IO.File]::ReadAllText((Join-Path $helper 'completion-accepted.json')) | ConvertFrom-Json
+  if ($accepted.jobId -cne $jobId -or $accepted.workerPid -ne $workerPid -or $accepted.observerPid -ne $PID) {
+    throw 'Windows update worker did not accept its completion handoff.'
+  }
+  $outcome = [IO.File]::ReadAllText((Join-Path $helper 'completion.json')) | ConvertFrom-Json
+  Assert-Identity $outcome
+  Assert-Identity ([IO.File]::ReadAllText($cleanupPath) | ConvertFrom-Json)
+  if ($outcome.restart -isnot [bool] -or
+      ($null -ne $outcome.installedVersion -and $outcome.installedVersion -cne $job.version) -or
+      ($null -ne $outcome.error -and $outcome.error -isnot [string])) {
+    throw 'Invalid Windows update completion outcome.'
+  }
+  $terminal = [ordered]@{
+    schema = 1; jobId = $jobId; helperDirectory = $helper; workRoot = $job.workRoot
+    workerExited = $true; installedVersion = $outcome.installedVersion; error = $outcome.error
+  }
+  Write-Receipt $terminal
+  $published = $true
+  if ($outcome.restart) {
+    $phase = 'restart'
+    Start-Process -FilePath (Join-Path $job.appDir $job.executable) -WorkingDirectory $job.appDir -ArgumentList ('--user-data-dir="' + $job.userDataDir + '"') -WindowStyle Normal
+  }
+} catch {
+  $failure = @{ jobId = $jobId; phase = $phase; error = $_.Exception.ToString() }
+  try {
+    if ($published -and $phase -eq 'restart') {
+      $terminal.error = 'Windows update installed, but restarting failed: ' + $failure.error
+      Write-Receipt $terminal
+    }
+    [IO.File]::WriteAllText((Join-Path $helper 'completion-error.json'), ($failure | ConvertTo-Json -Compress), [Text.UTF8Encoding]::new($false))
+  } catch { exit 2 }
+  exit 1
+}
+`
+
+async function readCompletionFile(file) {
+  try {
+    return JSON.parse(await fs.readFile(file, 'utf8'))
+  } catch (error) {
+    if (error.code === 'ENOENT') return null
+    throw error
+  }
+}
+
+async function handoffCompletion(job, helperDir, cleanupPath, outcome) {
+  if (!process.env.SystemRoot || !path.isAbsolute(process.env.SystemRoot))
+    throw new Error('Windows update completion requires system PowerShell.')
+  await writeJsonFileAtomically(path.join(helperDir, 'completion.json'), outcome)
+  const scriptPath = path.join(helperDir, 'completion.ps1')
+  await fs.writeFile(scriptPath, completionScript)
+  const observer = spawn(
+    path.join(process.env.SystemRoot, 'System32', 'conhost.exe'),
+    [
+      '--headless',
+      path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+      '-NoProfile',
+      '-NonInteractive',
+      '-WindowStyle',
+      'Hidden',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-File',
+      scriptPath,
+    ],
     {
-      cwd: job.appDir,
+      cwd: job.userDataDir,
+      // 系统控制台宿主承接 PowerShell；直接 detached 不执行脚本，继承 worker 控制台又会随它关闭。
       detached: true,
+      windowsHide: true,
       stdio: 'ignore',
-      windowsHide: false,
+      env: {
+        ...process.env,
+        VELAROS_UPDATE_HELPER: helperDir,
+        VELAROS_UPDATE_JOB: outcome.jobId,
+        VELAROS_UPDATE_WORKER_PID: String(process.pid),
+        VELAROS_UPDATE_CLEANUP: cleanupPath,
+      },
     }
   )
-  await new Promise((resolve, reject) => {
-    child.once('spawn', resolve)
-    child.once('error', reject)
+  let failure = null
+  observer.once('close', (code, signal) => {
+    failure ??= new Error(
+      `Windows update completion exited before handoff (code=${code}, signal=${signal}).`
+    )
   })
-  child.unref()
+  observer.once('error', (error) => {
+    failure = error
+  })
+  try {
+    const deadline = Date.now() + 10_000
+    for (;;) {
+      const diagnostic = await readCompletionFile(path.join(helperDir, 'completion-error.json'))
+      if (diagnostic)
+        throw new Error(`Windows update completion ${diagnostic.phase}: ${diagnostic.error}`)
+      if (failure) throw failure
+      const ready = await readCompletionFile(path.join(helperDir, 'completion-ready.json'))
+      if (ready) {
+        if (
+          ready.jobId !== outcome.jobId ||
+          ready.workerPid !== process.pid ||
+          !Number.isSafeInteger(ready.observerPid) ||
+          ready.observerPid <= 0
+        )
+          throw new Error('Windows update completion ready receipt does not own its task.')
+        await writeJsonFileAtomically(path.join(helperDir, 'completion-accepted.json'), ready)
+        return
+      }
+      if (Date.now() >= deadline) throw new Error('Windows update completion did not become ready.')
+      await delay(25)
+    }
+  } finally {
+    // 失败时没有 accepted 回执；系统进程在本 worker 退出后拒绝发布，不会阻止 Node 退出。
+    observer.unref()
+  }
 }
 
 async function run(command, helperDir) {
@@ -302,14 +446,16 @@ async function run(command, helperDir) {
     process.send?.({ ready: true })
     if (process.connected) process.disconnect()
   }
-  const resultPath = path.join(job.userDataDir, 'windows-update-result.json')
   const jobId = path.basename(helperDir)
   const cleanupPath = path.join(job.userDataDir, 'windows-update-cleanup', `${jobId}.json`)
   const cleanup = {
+    schema: 1,
+    jobId,
+    workerExited: false,
     workRoot: prepared.workRoot,
     helperDirectory: helperDir,
-    helperPid: process.pid,
     installedVersion: null,
+    error: null,
   }
   // 在任何替换前独占登记；同 job 已有终态不能被新一次失败覆盖或冒用。
   try {
@@ -323,54 +469,46 @@ async function run(command, helperDir) {
       { cause: error }
     )
   }
-  let backup
+  let installedVersion = null
+  let restartAllowed = false
   let failure = null
   try {
     await waitForExit(job.pid)
-    backup = await replaceApplication(job, prepared)
-    if (job.restart) await launch(job)
+    restartAllowed = true
+    await replaceApplication(job, prepared)
+    installedVersion = job.version
   } catch (error) {
     failure = error
-    if (backup) {
-      try {
-        await retry(() => fs.rename(job.appDir, path.join(prepared.workRoot, 'failed')))
-        await retry(() => fs.rename(backup, job.appDir))
-        // 只有旧目录恢复完成后，才可尝试重新打开旧应用。
-        if (job.restart) await launch(job)
-      } catch (recoveryError) {
-        failure = new AggregateError(
-          [error, recoveryError],
-          `Windows update failed: ${error.message}; recovery failed: ${recoveryError.message}`
-        )
-      }
-    }
-  }
-  // 发布属于安装之后的资源交接；发布失败不能把已安装/已启动的应用反向回滚。
-  if (!failure) {
     try {
-      await writeJsonFileAtomically(
-        cleanupPath,
-        { ...cleanup, installedVersion: job.version },
-        { mode: 0o600, trailingNewline: true }
-      )
-    } catch (error) {
-      failure = new Error(
-        `Windows update installed but cleanup confirmation failed at ${cleanupPath}; helper=${helperDir}, workRoot=${prepared.workRoot}: ${error.message}`,
-        { cause: error }
+      const backup = await fs.lstat(path.join(prepared.workRoot, 'previous')).catch((error) => {
+        if (error.code === 'ENOENT') return null
+        throw error
+      })
+      // 旧目录未恢复时只保留证据，不启动部分安装；退出等待失败也不重复启动仍在运行的应用。
+      if (backup) restartAllowed = false
+    } catch (inspectionError) {
+      restartAllowed = false
+      failure = new AggregateError(
+        [error, inspectionError],
+        `${error.message}; rollback inspection failed: ${inspectionError.message}`
       )
     }
   }
+  // 安装与原生启动交接分开；交接失败不能回滚已完成的安装。
   try {
-    await writeJsonFileAtomically(
-      resultPath,
-      { jobId, error: failure?.message ?? null },
-      { mode: 0o600, trailingNewline: true }
-    )
-  } catch (error) {
-    const message = `Windows update notification failed at ${resultPath}: ${error.message}`
+    await handoffCompletion(job, helperDir, cleanupPath, {
+      ...cleanup,
+      installedVersion,
+      error: failure?.message ?? null,
+      restart: job.restart && restartAllowed,
+    })
+  } catch (handoffError) {
     failure = failure
-      ? new AggregateError([failure, error], `${failure.message}; ${message}`)
-      : new Error(message, { cause: error })
+      ? new AggregateError(
+          [failure, handoffError],
+          `${failure.message}; completion handoff failed: ${handoffError.message}`
+        )
+      : handoffError
   }
   if (failure) throw failure
 }
@@ -378,7 +516,7 @@ async function run(command, helperDir) {
 module.exports = { digest, validateEntry, prepare, replaceApplication, waitForExit, run }
 if (require.main === module) {
   run(process.argv[2], process.argv[3]).catch((error) => {
-    process.send?.({ error: error.message })
+    if (process.connected) process.send({ error: error.message })
     console.error(error.message)
     process.exitCode = 1
     if (process.connected) process.disconnect()
