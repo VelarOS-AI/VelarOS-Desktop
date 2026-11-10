@@ -12,10 +12,10 @@ import { useLatest } from 'ahooks'
 
 import { Log } from '@velaros-ai/velaros/core'
 
+import { SharedBrowserWebviewPartition } from '@shared/browser/browserWebviewPartition'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 
-import { createChatSessionWebviewPartition } from '../../browserSessionPartition.utils'
 import { deriveChatBrowserSiteUrls } from '../chatBrowserWorkspaceDerived'
 import { useBrowserPageStage } from '../useBrowserPageStage'
 
@@ -43,15 +43,9 @@ export function useChatBrowserWorkspaceSurface({
 }: UseChatBrowserWorkspaceSurfaceOptions): ChatBrowserWorkspaceSurfaceModel {
   const { locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const localeLatest = useLatest(locale)
-  // member=session：会话即工作区，浏览器表面的 scope key 就是 sessionId（不再有第二级分区）。
-  const browserSurfaceScopeId = sessionId
   const browserSiteUrls = useMemo(
     () => deriveChatBrowserSiteUrls(browserContext, persistedBrowserSiteUrls),
     [browserContext, persistedBrowserSiteUrls]
-  )
-  const webviewPartition = useMemo(
-    () => createChatSessionWebviewPartition(browserSurfaceScopeId),
-    [browserSurfaceScopeId]
   )
   const browserNavigationHistory = {
     entries: persistedBrowserNavigationHistory,
@@ -59,7 +53,7 @@ export function useChatBrowserWorkspaceSurface({
   }
   const stage = useBrowserPageStage({
     sessionId,
-    scopeId: browserSurfaceScopeId,
+    scopeId: sessionId,
     browserContext,
     navigationHistory: browserNavigationHistory,
     onScreenshotCaptured,
@@ -92,6 +86,6 @@ export function useChatBrowserWorkspaceSurface({
     openBrowserLink: openOrSelectBrowserSite,
     selectBrowserSite: openOrSelectBrowserSite,
     stage,
-    webviewPartition,
+    webviewPartition: SharedBrowserWebviewPartition,
   }
 }
