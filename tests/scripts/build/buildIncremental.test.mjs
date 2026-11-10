@@ -19,7 +19,11 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { test } from 'node:test'
 
-import { acquireBuildLock, readBuildCache } from '../../../scripts/build/buildIncremental.mjs'
+import {
+  acquireBuildLock,
+  electronInputFingerprint,
+  readBuildCache,
+} from '../../../scripts/build/buildIncremental.mjs'
 
 const BuildModuleUrl = new URL('../../../scripts/build/buildIncremental.mjs', import.meta.url)
 
@@ -93,6 +97,36 @@ test('invalid current caches become empty mutable stage records without rewritin
   }
   writeFileSync(cachePath, JSON.stringify(valid))
   assert.deepEqual(readBuildCache(cachePath), valid)
+})
+
+test('package module bytes and manifest changes invalidate the Electron input', (t) => {
+  const { directory } = createFixture(t)
+  writeFileSync(
+    join(directory, 'package.json'),
+    JSON.stringify({ dependencies: { '@velaros-ai/velaros': '1.0.0' } })
+  )
+  const packageRoot = join(directory, 'node_modules/@velaros-ai/velaros')
+  mkdirSync(join(packageRoot, 'dist'), { recursive: true })
+  mkdirSync(join(packageRoot, 'modules/core/dist'), { recursive: true })
+  const manifestPath = join(packageRoot, 'package.json')
+  const manifest = {
+    name: '@velaros-ai/velaros',
+    version: '1.0.0',
+    exports: { '.': './dist/index.js', './core': './modules/core/dist/index.js' },
+  }
+  writeFileSync(manifestPath, JSON.stringify(manifest))
+  writeFileSync(join(packageRoot, 'dist/index.js'), 'export const desktop = 1\n')
+  const corePath = join(packageRoot, 'modules/core/dist/index.js')
+  writeFileSync(corePath, 'export const core = 1\n')
+  const initial = electronInputFingerprint(directory)
+  assert.equal(electronInputFingerprint(directory), initial)
+
+  writeFileSync(corePath, 'export const core = 2\n')
+  const changedModule = electronInputFingerprint(directory)
+  assert.notEqual(changedModule, initial)
+
+  writeFileSync(manifestPath, JSON.stringify({ ...manifest, version: '1.0.1' }))
+  assert.notEqual(electronInputFingerprint(directory), changedModule)
 })
 
 test('empty, incomplete and malformed locks retain their unknown ownership', (t) => {

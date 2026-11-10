@@ -24,7 +24,11 @@ import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { resolveGeneratedPath } from '../generatedPaths.mjs'
-import { isPathInside } from './linkedWorkspacePackages.mjs'
+import {
+  isPathInside,
+  listInstalledVelarosPackageRoots,
+  packageOutputDirectories,
+} from './linkedWorkspacePackages.mjs'
 import { verifyElectronOutput } from './verifyElectronOutput.mjs'
 
 const ScriptDirectory = dirname(fileURLToPath(import.meta.url))
@@ -266,21 +270,7 @@ function resolveLinkedPlatformRoot() {
   return null
 }
 
-function declaredVelarosPackageRoots() {
-  const manifest = readJson(resolve(DesktopRoot, 'package.json'))
-  const names = new Set(
-    [
-      ...Object.keys(manifest.dependencies ?? {}),
-      ...Object.keys(manifest.devDependencies ?? {}),
-    ].filter((name) => name.startsWith('@velaros-ai/'))
-  )
-  return [...names]
-    .sort()
-    .map((name) => ({ name, root: resolve(DesktopRoot, 'node_modules', name) }))
-    .filter((entry) => existsSync(entry.root))
-}
-
-function electronInputFingerprint() {
+export function electronInputFingerprint(desktopRoot = DesktopRoot) {
   // IPC 契约包不单独构建，它的源码直接打进三个进程。
   const sourceTrees = ['src', 'packages/ipc/src', 'tsconfig', 'resources']
   const sourceFiles = [
@@ -295,17 +285,24 @@ function electronInputFingerprint() {
 
   return fingerprint('electron-app:input', (hash) => {
     for (const relativePath of sourceTrees) {
-      const path = resolve(DesktopRoot, relativePath)
+      const path = resolve(desktopRoot, relativePath)
       updateHashWithTree(hash, path, relativePath, {
         ignoredDirectories: IgnoredInputDirectoryNames,
       })
     }
     for (const relativePath of sourceFiles) {
-      const path = resolve(DesktopRoot, relativePath)
+      const path = resolve(desktopRoot, relativePath)
       if (existsSync(path)) updateHashWithFile(hash, path, relativePath)
     }
-    for (const entry of declaredVelarosPackageRoots()) {
-      updateHashWithTree(hash, resolve(entry.root, 'dist'), `linked/${entry.name}/dist`)
+    for (const entry of listInstalledVelarosPackageRoots(desktopRoot)) {
+      updateHashWithFile(
+        hash,
+        resolve(entry.realRoot, 'package.json'),
+        `linked/${entry.name}/package.json`
+      )
+      for (const output of packageOutputDirectories(entry)) {
+        updateHashWithTree(hash, resolve(entry.realRoot, output), `linked/${entry.name}/${output}`)
+      }
     }
   })
 }
