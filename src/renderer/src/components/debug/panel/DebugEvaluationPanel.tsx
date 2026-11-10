@@ -20,6 +20,7 @@ import { debugTraceBranchOptions } from '@/utils/debug/debugTurns'
 import { downloadTextFile } from '@/utils/dom/download.utils'
 
 import type { ChatDebugTurnTrace } from './ChatDebugTurns'
+import { redactDebugExport } from './debugDownloadPackage'
 
 import styles from '@/styles/components/debug/panel/DebugEvaluationPanel.module.css'
 
@@ -70,7 +71,7 @@ function EvaluationRun({ report }: { report: DebugEvaluationReport }): ReactElem
   const download = (): void =>
     downloadTextFile(
       `velaros-evaluation-${report.runId}.json`,
-      stringifyPretty({ ...report, exportedAt: new Date().toISOString() }),
+      stringifyPretty(redactDebugExport({ ...report, exportedAt: new Date().toISOString() })),
       { mimeType: 'application/json;charset=utf-8' }
     )
   return (

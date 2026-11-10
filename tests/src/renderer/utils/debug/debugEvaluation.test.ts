@@ -4,6 +4,11 @@ import { test } from 'node:test'
 import type { ChatDebugTracePage, ChatDebugTurn } from '@velaros/ipc'
 
 import {
+  buildStructuredDebugDownloadPackage,
+  redactDebugExport,
+} from '@/components/debug/panel/debugDownloadPackage'
+
+import {
   buildDebugEvaluation,
   buildDebugEvaluationCsv,
   filterDebugEvaluationReports,
@@ -65,6 +70,28 @@ function execution(
     calls: [],
   }
 }
+
+void test('debug package and evaluation exports redact the same trace without changing live facts', () => {
+  const trace = page([turn(1, { response: 'rejected', error: 'prefix sk-abcdefgh12345678' })])
+  const report = buildDebugEvaluation(trace, 'run')
+  const exported = redactDebugExport({ ...report, exportedAt: 'fixture' })
+  const packaged = buildStructuredDebugDownloadPackage({
+    locale: 'en-US',
+    sessionId: trace.sessionId,
+    activeModule: 'turns',
+    turns: trace,
+    ipcEvents: [],
+    consoleEntries: [],
+  })
+  assert.equal(exported.findings[0]?.message, 'prefix [REDACTED_SECRET]')
+  assert.equal(packaged.turns?.turns[0]?.error, 'prefix [REDACTED_SECRET]')
+  assert.equal(report.findings[0]?.message, 'prefix sk-abcdefgh12345678')
+  assert.equal(trace.turns[0]?.error, report.findings[0]?.message)
+  assert.deepEqual(redactDebugExport({ password: 'short', message: 'Bearer abcdefgh12345678' }), {
+    password: '[REDACTED_SECRET]',
+    message: '[REDACTED_SECRET]',
+  })
+})
 
 void test('replayed requests and late execution receipts do not inflate totals or leave pending work', () => {
   const first = turn(1, { executions: [execution('job', 'running')] })

@@ -22,8 +22,8 @@ const SecretValuePatterns: readonly RegExp[] = [
 function redactSecretText(value: string): string {
   return SecretValuePatterns.reduce(
     (current, pattern) =>
-      current.replace(pattern, (match: string, key?: string) =>
-        key ? `${key}=${RedactedSecret}` : RedactedSecret
+      current.replace(pattern, (_match: string, key: unknown) =>
+        isString(key) ? `${key}=${RedactedSecret}` : RedactedSecret
       ),
     value
   )
@@ -47,7 +47,7 @@ function redactDebugExportValue(value: unknown, seen: WeakSet<object> = new Weak
   return redacted
 }
 
-function redact<T>(value: T): T {
+export function redactDebugExport<T>(value: T): T {
   return redactDebugExportValue(value) as T
 }
 
@@ -79,10 +79,10 @@ export function buildStructuredDebugDownloadPackage({
       id: sessionId,
       activeModule,
     },
-    turns: redact(turns),
+    turns: redactDebugExport(turns),
     observability: {
-      ipc: redact(ipcEvents),
-      console: redact(consoleEntries),
+      ipc: redactDebugExport(ipcEvents),
+      console: redactDebugExport(consoleEntries),
     },
     redaction: {
       enabled: true,
