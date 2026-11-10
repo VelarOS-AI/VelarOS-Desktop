@@ -561,8 +561,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       'Messages, workspace state, and checkpoints in this session will be permanently deleted. This cannot be undone.',
     deleteWorkspaceDialogDescription:
       'Messages, workspace state, and checkpoints in this workspace will be permanently deleted. Its folder and other workspaces are not affected. This cannot be undone.',
-    deleteLastWorkspaceDialogDescription:
-      'This is the last workspace in the chat, so deleting it permanently deletes the whole chat as well. This cannot be undone.',
     restoreWorkspaceDialogTitle: 'Restore only the workspace "{title}"?',
     restoreWorkspaceDialogDescription:
       'The chat returns to the sidebar showing just this workspace; the other {count} workspaces become individually archived and can be restored one by one later.',

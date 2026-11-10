@@ -51,7 +51,7 @@ interface ArchivedFolderView {
   group: SidebarFolderGroup
   axis: ArchiveAxis
   members: ArchivedFolderMemberView[]
-  /** 该对话现存工作区总数（含未归档的）；删最后一个会连整条对话一起没掉，弹窗据此换说法。 */
+  /** 该对话现存工作区总数，用于说明单独恢复时其余成员转为归档的数量。 */
   totalMemberCount: number
   projectName: Nullable<string>
   title: string
@@ -441,15 +441,9 @@ export default function ArchivePage(): ReactElement {
       ? pendingDelete.folder.title
       : pendingDelete.member.workspaceTitle
     : ''
-  // 删掉一条对话的最后一个工作区 = 连整条对话一起没掉（状态层如此，见 deleteFolderMemberFromChatState）。
-  // 不可撤销的操作不许让弹窗说「其他工作区不受影响」这种当场就不成立的话。
   const pendingDeleteDescription =
     pendingDelete?.kind === 'workspace'
-      ? t(
-          pendingDelete.folder.totalMemberCount <= 1
-            ? 'archive.deleteLastWorkspaceDialogDescription'
-            : 'archive.deleteWorkspaceDialogDescription'
-        )
+      ? t('archive.deleteWorkspaceDialogDescription')
       : t('archive.deleteDialogDescription')
 
   return (

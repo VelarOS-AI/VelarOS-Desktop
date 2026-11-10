@@ -514,8 +514,6 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     deleteDialogDescription: '会话中的消息、工作区状态和检查点都会被永久删除，此操作不可撤销。',
     deleteWorkspaceDialogDescription:
       '此工作区中的消息、工作区状态和检查点都会被永久删除，所属文件夹和其他工作区不受影响。此操作不可撤销。',
-    deleteLastWorkspaceDialogDescription:
-      '这是该对话最后一个工作区，删除后整条对话会一并被永久删除。此操作不可撤销。',
     restoreWorkspaceDialogTitle: '只恢复工作区“{title}”吗？',
     restoreWorkspaceDialogDescription:
       '这条对话会回到侧边栏，但只显示这一个工作区；其余 {count} 个工作区会转为「对话内已归档的工作区」，之后可以逐个恢复。',
