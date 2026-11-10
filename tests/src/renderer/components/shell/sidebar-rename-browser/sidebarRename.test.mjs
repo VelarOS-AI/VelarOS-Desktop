@@ -160,3 +160,163 @@ test(
     })
   }
 )
+
+test(
+  'sidebar consumes member self-drops and confines keyboard navigation to its focused non-modal scope',
+  { timeout: 60000 },
+  async () => {
+    const interactionBoundaries = {
+      ...boundaryModules,
+      '@/hooks/app/useDesktopUpdate': `
+        export function useDesktopUpdateState() { return { channel: 'stable' } }
+      `,
+    }
+    delete interactionBoundaries['./sidebar/SidebarHeader']
+    await withRendererBrowser(
+      { fixturePath, boundaryModules: interactionBoundaries },
+      async ({ page, url, errors }) => {
+        await page.goto(url)
+        await page.waitForFunction(() => !!window.sidebarRenameProof)
+        await page.evaluate(() => window.sidebarRenameProof.mount())
+        const snapshot = () => page.evaluate(() => window.sidebarRenameProof.snapshot())
+        const item = (id) => page.locator(`[data-sidebar-session-keyboard-item="${id}"]`)
+        const row = (id) => item(`session:folder:member:${id}`).locator('..')
+        const folder = item('folder:folder').locator('..').locator('..')
+        const outside = page.getByTestId('outside-sidebar')
+        const dragMember = async (id, target) => {
+          const dataTransfer = await page.evaluateHandle(() => new DataTransfer())
+          try {
+            await row(id).dispatchEvent('dragstart', { dataTransfer })
+            const rect = await target.boundingBox()
+            assert.ok(rect)
+            const event = { dataTransfer, clientY: rect.y + rect.height - 1 }
+            await target.dispatchEvent('dragover', event)
+            await target.dispatchEvent('drop', event)
+            await row(id).dispatchEvent('dragend', { dataTransfer })
+          } finally {
+            await dataTransfer.dispose()
+          }
+        }
+        const waitOrder = (ids) =>
+          page.waitForFunction(
+            (ids) => window.sidebarRenameProof.snapshot().visibleMemberIds.join() === ids.join(),
+            ids
+          )
+        const waitFocusedItem = (id) =>
+          page.waitForFunction(
+            (id) =>
+              document.activeElement?.getAttribute('data-sidebar-session-keyboard-item') === id,
+            id
+          )
+        const press = async (key) => {
+          const before = (await snapshot()).keydowns.length
+          await page.keyboard.press(key)
+          await page.waitForFunction(
+            (before) => window.sidebarRenameProof.snapshot().keydowns.length > before,
+            before
+          )
+          return (await snapshot()).keydowns.at(-1)
+        }
+
+        const ignored = await row('A').evaluate((element) => {
+          const dataTransfer = new DataTransfer()
+          dataTransfer.setData('application/x-external-resource', 'external')
+          return ['dragover', 'drop'].map((type) => {
+            const event = new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true })
+            element.dispatchEvent(event)
+            return event.defaultPrevented
+          })
+        })
+        assert.deepEqual(ignored, [false, false], 'unknown drag types keep their event ownership')
+        await dragMember('A', row('A'))
+        assert.deepEqual((await snapshot()).visibleMemberIds, ['A', 'B', 'C'])
+        assert.deepEqual(
+          (await snapshot()).moves,
+          [],
+          'self-drop must not bubble into folder append'
+        )
+        await dragMember('A', row('B'))
+        await waitOrder(['B', 'A', 'C'])
+        await dragMember('A', folder)
+        await waitOrder(['B', 'C', 'A'])
+        const moved = await snapshot()
+        assert.deepEqual(moved.moves, [
+          {
+            memberSessionId: 'A',
+            targetFolderId: 'folder',
+            targetMemberSessionId: 'B',
+            placement: 'after',
+          },
+          {
+            memberSessionId: 'A',
+            targetFolderId: 'folder',
+            targetMemberSessionId: undefined,
+            placement: 'inside',
+          },
+        ])
+        assert.equal(moved.versionBumps, 2, 'ordinary drops still use the production move action')
+
+        await outside.click()
+        assert.equal(await page.evaluate(() => document.hasFocus()), true)
+        const shortcut = await press('Alt')
+        assert.equal(shortcut.prevented, true, JSON.stringify(shortcut))
+        await waitFocusedItem('session:folder:member:A')
+        await press('ArrowUp')
+        await waitFocusedItem('session:folder:member:C')
+        await press('ArrowDown')
+        await waitFocusedItem('session:folder:member:A')
+        await outside.focus()
+        for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) {
+          assert.equal((await press(key)).prevented, false)
+          assert.equal(
+            await outside.evaluate((element) => element === document.activeElement),
+            true
+          )
+        }
+        assert.equal((await snapshot()).sidebarToggles, 0)
+        await press('Alt')
+        await waitFocusedItem('session:folder:member:A')
+        await press('ArrowLeft')
+        await waitFocusedItem('header:brand')
+        assert.equal((await snapshot()).sidebarToggles, 1)
+        await outside.focus()
+        assert.equal((await press('ArrowRight')).prevented, false)
+        assert.equal((await snapshot()).sidebarToggles, 1)
+        await press('Alt')
+        await waitFocusedItem('header:brand')
+        await press('ArrowRight')
+        await waitFocusedItem('session:folder:member:A')
+        assert.equal((await snapshot()).sidebarToggles, 2)
+
+        const archive = folder.getByRole('button', { name: 'sidebar.archiveFolder', exact: true })
+        await archive.focus()
+        await archive.press('Enter')
+        const dialog = page.getByRole('dialog')
+        await dialog.waitFor()
+        const cancel = dialog.getByRole('button', { name: 'common.cancel', exact: true })
+        await cancel.focus()
+        for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Alt']) {
+          assert.equal(
+            (await press(key)).prevented,
+            false,
+            `${key} belongs to the modal interaction`
+          )
+          assert.equal(await cancel.evaluate((element) => element === document.activeElement), true)
+        }
+        assert.equal((await snapshot()).sidebarToggles, 2)
+        await cancel.click()
+        await dialog.waitFor({ state: 'hidden' })
+        await outside.focus()
+        await press('Alt')
+        await waitFocusedItem('session:folder:member:A')
+        const final = await snapshot()
+        assert.deepEqual(final.visibleMemberIds, ['B', 'C', 'A'])
+        assert.deepEqual(final.notices, [])
+        assert.deepEqual(final.unexpectedCalls, [])
+        assert.deepEqual(final.unhandled, [])
+        await page.evaluate(() => window.sidebarRenameProof.unmount())
+        assert.deepEqual(errors, [])
+      }
+    )
+  }
+)

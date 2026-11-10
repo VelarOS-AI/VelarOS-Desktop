@@ -19,7 +19,6 @@ import styles from '@/styles/components/shell/Sidebar.module.css'
 
 interface SidebarSessionHeaderProps {
   keyboardNavigationActive: boolean
-  keyboardNavigationVisualActive?: boolean
   onStartNewFolder: () => string
   onOpenSearch: () => void
   onToggleKeyboardNavigation: () => void
@@ -28,7 +27,6 @@ interface SidebarSessionHeaderProps {
 
 export function SidebarSessionHeader({
   keyboardNavigationActive,
-  keyboardNavigationVisualActive = keyboardNavigationActive,
   onStartNewFolder,
   onOpenSearch,
   onToggleKeyboardNavigation,
@@ -62,17 +60,14 @@ export function SidebarSessionHeader({
           }
           size="icon-sm"
           className={`${styles.sessionNewButton} ${
-            keyboardNavigationVisualActive ? styles.sessionNewButtonActive : ''
+            keyboardNavigationActive ? styles.sessionNewButtonActive : ''
           }`}
           aria-pressed={keyboardNavigationActive}
           onClick={onToggleKeyboardNavigation}
         >
           <KeyboardIcon
             size={13}
-            className={optionalWhen(
-              keyboardNavigationVisualActive,
-              styles.sessionNewButtonActiveIcon
-            )}
+            className={optionalWhen(keyboardNavigationActive, styles.sessionNewButtonActiveIcon)}
           />
         </IconButton>
         <IconButton

@@ -317,11 +317,12 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const updateMemberDragTarget = useCallback(
     (event: DragEvent<HTMLElement>, session: ChatSessionListItem): void => {
       const draggingMemberSessionId = memberDragStateRef.current?.draggingMemberSessionId
-      if (!draggingMemberSessionId || draggingMemberSessionId === session.memberSessionId) return
+      if (!draggingMemberSessionId) return
 
       event.preventDefault()
       event.stopPropagation()
       event.dataTransfer.dropEffect = 'move'
+      if (draggingMemberSessionId === session.memberSessionId) return
 
       const rect = event.currentTarget.getBoundingClientRect()
       const placement: FolderDropPlacement =
@@ -388,17 +389,17 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
         event.dataTransfer.getData(SidebarMemberDragDataType)
       const normalizedTargetMemberSessionId = targetMemberSessionId?.trim()
 
-      if (
-        !draggingMemberSessionId ||
-        (normalizedTargetMemberSessionId &&
-          draggingMemberSessionId === normalizedTargetMemberSessionId)
-      ) {
+      if (!draggingMemberSessionId) {
         resetMemberDragState()
         return
       }
 
       event.preventDefault()
       event.stopPropagation()
+      if (draggingMemberSessionId === normalizedTargetMemberSessionId) {
+        resetMemberDragState()
+        return
+      }
 
       const statePlacement = memberDragStateRef.current?.placement
       const placement =
@@ -433,8 +434,6 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     }
     return ids
   }, [collapsedFolderIds, folderGroups])
-  const visualKeyboardNavigationActive = keyboardNavigationActive
-
   const revealScrollBar = useCallback((): void => {
     setScrollBarVisible(true)
     scrollHideTimerRef.current?.cancel()
@@ -581,7 +580,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   }, [])
 
   useEffect(() => {
-    if (searchOpen) return
+    if (searchOpen || pendingArchiveFolder) return
 
     const handleWindowKeyboardNavigationShortcut = (event: globalThis.KeyboardEvent): void => {
       if (!document.hasFocus()) return
@@ -606,7 +605,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
         return
       }
 
-      if (!keyboardNavigationActive) return
+      if (!keyboardNavigationActive || !getKeyboardRoot()?.contains(document.activeElement)) return
 
       const toggleAction = resolveSidebarKeyboardNavigationToggleAction({
         key: event.key,
@@ -652,8 +651,10 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     collapsed,
     focusActiveKeyboardItem,
     focusAdjacentKeyboardItem,
+    getKeyboardRoot,
     keyboardNavigationActive,
     onToggleSidebar,
+    pendingArchiveFolder,
     searchOpen,
     timers,
   ])
@@ -851,7 +852,6 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       {!collapsed && (
         <SidebarSessionHeader
           keyboardNavigationActive={keyboardNavigationActive}
-          keyboardNavigationVisualActive={visualKeyboardNavigationActive}
           sessionsLabelId={sessionsLabelId}
           onStartNewFolder={actions.onStartNewFolder}
           onOpenSearch={() => setSearchOpen(true)}
@@ -891,7 +891,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
             <Stack asChild gap="xs">
               <ul
                 className={`${styles.sessionList} ${
-                  visualKeyboardNavigationActive ? styles.sessionListKeyboardActive : ''
+                  keyboardNavigationActive ? styles.sessionListKeyboardActive : ''
                 }`}
                 data-tour-id="sidebar-workspace-list"
                 aria-labelledby={sessionsLabelId}

@@ -1,5 +1,5 @@
 // 用途：真实 Sidebar/Row、列表投影与最终重命名动作，只替换外壳与 Main/消息端口。
-import { useSyncExternalStore } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 
@@ -18,6 +18,8 @@ import { chatStore, getChatState, setChatState } from '@/hooks/chat/runtime/mode
 import { createFolder, createSession } from '@/hooks/chat/state/session/chatSessionFactories'
 
 const renames = []
+const moves = []
+const keydowns = []
 const backgroundReads = []
 const backgroundListeners = new Set()
 const notices = []
@@ -25,8 +27,13 @@ const unexpectedCalls = []
 const unhandled = []
 let root
 let actions
+let versionBumps = 0
+let sidebarToggles = 0
 
 window.addEventListener('unhandledrejection', (event) => unhandled.push(String(event.reason)))
+window.addEventListener('keydown', (event) => {
+  keydowns.push({ event, documentFocused: document.hasFocus() })
+})
 
 function unexpected(method) {
   unexpectedCalls.push(method)
@@ -75,7 +82,9 @@ function useSessionList() {
   actions = useChatSessionActions({
     locale: 'en-US',
     flushSessionCache: () => unexpected('flushSessionCache'),
-    bumpConversationVersion: () => unexpected('bumpConversationVersion'),
+    bumpConversationVersion: () => {
+      versionBumps += 1
+    },
   })
   return {
     ...actions,
@@ -89,7 +98,33 @@ function useSessionList() {
       renames.push({ id, title, accepted })
       return accepted
     },
+    moveSidebarFolderMember: (request) => {
+      moves.push(request)
+      actions.moveSidebarFolderMember(request)
+    },
   }
+}
+
+function SidebarFixture() {
+  const [collapsed, setCollapsed] = useState(false)
+  return (
+    <>
+      <Sidebar
+        control={{
+          activePageId: 'chat',
+          collapsed,
+          onNavigate: () => unexpected('navigate'),
+          onToggleSidebar: () => {
+            sidebarToggles += 1
+            setCollapsed((value) => !value)
+          },
+        }}
+      />
+      <button type="button" data-testid="outside-sidebar">
+        Outside sidebar
+      </button>
+    </>
+  )
 }
 
 window.sidebarRenameProof = {
@@ -100,16 +135,7 @@ window.sidebarRenameProof = {
     root ??= createRoot(document.getElementById('root'))
     flushSync(() => {
       setChatState(initialState())
-      root.render(
-        <Sidebar
-          control={{
-            activePageId: 'chat',
-            collapsed: false,
-            onNavigate: () => unexpected('navigate'),
-            onToggleSidebar: () => unexpected('toggleSidebar'),
-          }}
-        />
-      )
+      root.render(<SidebarFixture />)
     })
   },
   renameDirect({ id, title }) {
@@ -135,6 +161,17 @@ window.sidebarRenameProof = {
       ),
       activeMemberId: state.folders[0].activeMemberSessionId,
       renames,
+      moves,
+      keydowns: keydowns.map(({ event, documentFocused }) => ({
+        key: event.key,
+        prevented: event.defaultPrevented,
+        altKey: event.altKey,
+        repeat: event.repeat,
+        documentFocused,
+        targetTag: event.target instanceof Element ? event.target.tagName : null,
+      })),
+      versionBumps,
+      sidebarToggles,
       backgroundReads,
       notices,
       unexpectedCalls,

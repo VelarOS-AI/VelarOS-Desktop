@@ -80,18 +80,17 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   const resolvedSessionTitle = getSidebarSessionDisplayTitle(session, {
     chat: t('sidebar.newChat'),
   })
-  const displayTitle = resolvedSessionTitle
   const [titleRenderState, setTitleRenderState] = useState<SessionTitleRenderState>(() => {
-    const frame = getSidebarSessionTitleDoneFrame(displayTitle)
+    const frame = getSidebarSessionTitleDoneFrame(resolvedSessionTitle)
     return {
       key: 0,
       frame,
       frames: [frame],
       frameIndex: 0,
-      stepMs: getSidebarSessionTitleAnimationStepMs(displayTitle),
+      stepMs: getSidebarSessionTitleAnimationStepMs(resolvedSessionTitle),
     }
   })
-  const targetDisplayTitleRef = useRef(displayTitle)
+  const targetDisplayTitleRef = useRef(resolvedSessionTitle)
   const visibleTitleFrameRef = useRef(titleRenderState.frame)
   const titleAnimationKey = titleRenderState.key
   const titleAnimationActive = titleRenderState.frame.caretVisible
@@ -157,23 +156,23 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   }, [titleRenderState.frame])
 
   useEffect(() => {
-    if (targetDisplayTitleRef.current === displayTitle) return
+    if (targetDisplayTitleRef.current === resolvedSessionTitle) return
 
-    targetDisplayTitleRef.current = displayTitle
+    targetDisplayTitleRef.current = resolvedSessionTitle
     const previousVisibleTitle = visibleTitleFrameRef.current.text
     const frames = isEditing
-      ? [getSidebarSessionTitleDoneFrame(displayTitle)]
-      : buildSidebarSessionTitleAnimationFrames(previousVisibleTitle, displayTitle)
-    const firstFrame = frames[0] ?? getSidebarSessionTitleDoneFrame(displayTitle)
+      ? [getSidebarSessionTitleDoneFrame(resolvedSessionTitle)]
+      : buildSidebarSessionTitleAnimationFrames(previousVisibleTitle, resolvedSessionTitle)
+    const firstFrame = frames[0] ?? getSidebarSessionTitleDoneFrame(resolvedSessionTitle)
 
     setTitleRenderState((current) => ({
       key: current.key + 1,
       frame: firstFrame,
       frames,
       frameIndex: 0,
-      stepMs: getSidebarSessionTitleAnimationStepMs(displayTitle),
+      stepMs: getSidebarSessionTitleAnimationStepMs(resolvedSessionTitle),
     }))
-  }, [displayTitle, isEditing])
+  }, [resolvedSessionTitle, isEditing])
 
   useEffect(() => {
     if (titleRenderState.frameIndex >= titleRenderState.frames.length - 1) return
@@ -332,7 +331,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
             <span className={cx('sessionTitle', titleAnimationActive && 'sessionTitleTyping')}>
               <MarqueeText
                 key={`${session.id}:${titleAnimationKey}`}
-                title={displayTitle}
+                title={resolvedSessionTitle}
                 disabled={titleAnimationActive}
                 active={marqueeActive}
               >
