@@ -1,10 +1,14 @@
-import type { ChatSessionStateDiskEntry } from '@velaros/ipc'
+import type { ChatSessionStateDiskEntry, TeamCatalog } from '@velaros/ipc'
 import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 
 import { isBlank, isEmpty, isPlainObject, isString, Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'
 
+import {
+  assertTeamSessionDescriptor,
+  createTeamSessionProjection,
+} from '@/features/teams/teamCatalogStore'
 import { rendererIpc } from '@/ipc'
 
 import { waitForComposerFiles } from '../../composer/composerPersistence'
@@ -202,7 +206,8 @@ function isFlatWorkspaceSessionRecord(record: unknown): boolean {
 
 export async function loadStartupSessionFromDisk(
   onInteractionError: (error: unknown) => void,
-  isActive: () => boolean
+  isActive: () => boolean,
+  teamCatalog: Nullable<TeamCatalog> = null
 ): Promise<Nullable<RestoredStartupChatDiskState>> {
   markChatStartup('chat-startup-session:request')
   const result = await rendererIpc.chat.loadStartupSessionState()
@@ -211,6 +216,7 @@ export async function loadStartupSessionFromDisk(
   if (!state.activeEntry) return null
 
   const restored = restoreSessionDataFromDisk(state.activeEntry)
+  if (!isAdmittedSession(restored.session, teamCatalog)) return null
   markChatStartup('chat-startup-session:restored')
 
   const [reconciled] = await reconcileSessionsPendingInteractionWithMain(
@@ -229,16 +235,24 @@ export async function loadStartupSessionFromDisk(
 
 export async function loadAllSessionsFromDisk(
   onInteractionError: (error: unknown) => void,
-  isActive: () => boolean
+  isActive: () => boolean,
+  teamCatalog: Nullable<TeamCatalog> = null
 ): Promise<Nullable<RestoredChatDiskState>> {
   markChatStartup('chat-all-sessions:request')
   const result = await rendererIpc.chat.loadAllSessionStates()
   markChatStartup('chat-all-sessions:response')
   const entries = Result.unwrap(result)
-  if (isEmpty(entries)) return null
-
-  const restored = entries.map(restoreSessionDataFromDisk)
+  const restored = entries
+    .map(restoreSessionDataFromDisk)
+    .filter((entry) => isAdmittedSession(entry.session, teamCatalog))
   const sessions = restored.map((entry) => entry.session)
+  const restoredIds = new Set(sessions.map((session) => session.id))
+  if (teamCatalog) {
+    for (const team of teamCatalog.teams)
+      for (const descriptor of team.sessions)
+        if (!restoredIds.has(descriptor.id))
+          sessions.push(createTeamSessionProjection(descriptor, teamCatalog))
+  }
 
   const startupSessions = chooseRestoredChatSessionsForStartup(sessions)
   if (isEmpty(startupSessions)) return null
@@ -251,4 +265,15 @@ export async function loadAllSessionsFromDisk(
   publishRestoredComposerDrafts(restored, isActive)
   markChatStartup('chat-all-sessions:restored')
   return { sessions: sorted, activeSessionId: sorted[0].id }
+}
+
+/** 独立团队会话只能由规范目录认领；目录读取失败不会猜测归属。 */
+function isAdmittedSession(session: ChatSession, catalog: Nullable<TeamCatalog>): boolean {
+  if (session.folderId !== null) return true
+  const descriptor = catalog?.teams
+    .flatMap((team) => team.sessions)
+    .find((entry) => entry.id === session.id)
+  if (!descriptor) return false
+  assertTeamSessionDescriptor(session, descriptor)
+  return true
 }

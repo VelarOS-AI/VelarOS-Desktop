@@ -160,7 +160,9 @@ test('Codex .skill 包安装后进入统一目录，暂存清理后仍可加载�
   expect(feature.source).toBe('codex')
   expect(feature.installed).toBe(true)
   const selected = [{ id: feature.id, generation: feature.generation!, grants: feature.grants }]
-  expect(await f.service.instructions(selected)).toContain('Review the final report')
+  const instructions = await f.service.instructions(selected)
+  expect(instructions).toContain('velaros:features.load({id:"packaged-review"})')
+  expect(instructions).not.toContain('Review the final report')
   const lease = await f.service
     .runtime(selected)
     .acquire(
@@ -176,7 +178,7 @@ test('Codex .skill 包安装后进入统一目录，暂存清理后仍可加载�
   }
 })
 
-test('Codex 显式调用策略控制本轮发现，手动选择传入默认提示并加载原始说明', async () => {
+test('人员引用控制本轮发现，常驻技术入口与按需原始说明分别提供', async () => {
   const f = await fixture()
   await f.installSource('review', false)
   const feature = (await f.service.catalog()).find((item) => item.id === 'review')!
@@ -193,7 +195,9 @@ test('Codex 显式调用策略控制本轮发现，手动选择传入默认提�
     })),
   })
   try {
-    expect(await f.service.instructions(selected)).toContain('Review before delivery')
+    const instructions = await f.service.instructions(selected)
+    expect(instructions).toContain('velaros:features.load({id:"review"})')
+    expect(instructions).not.toContain('Review before delivery')
     expect(
       (await f.service.host(f.root, session).load({ id: 'review' }, new AbortController().signal))
         .instructions

@@ -10,7 +10,10 @@ import { sessionAccess } from '../../application/runtime/SessionAccess'
 import { AssistanceService } from '../../application/services/AssistanceService'
 import { ChatService } from '../../application/services/ChatService'
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
-import { HistoryService } from '../../application/services/HistoryService'
+import {
+  HistoryService,
+  type HistoryServiceOptions,
+} from '../../application/services/HistoryService'
 import { RuntimeInspectionService } from '../../application/services/RuntimeInspectionService'
 import { SessionInspectionService } from '../../application/services/SessionInspectionService'
 import type { ChatFolderRegistryStore } from '../../application/state/ChatFolderRegistryStore'
@@ -29,6 +32,7 @@ export function assembleChat(deps: {
   velarHookRuntime: VelarHookRuntimeApi
   chatFolderRegistryStore: ChatFolderRegistryStore
   chatStateStore: ChatStateStore
+  validateSession: HistoryServiceOptions['validateSession']
 }) {
   const { configService, velarHookRuntime, chatStateStore } = deps
 
@@ -65,6 +69,7 @@ export function assembleChat(deps: {
     recovery: streamRecoveryStore,
     stopSession: (sessionId) => deps.conversationRuntime.deleteSession(sessionId),
     observers: [sessionInspection],
+    validateSession: deps.validateSession,
   })
   return {
     sessionInspection,

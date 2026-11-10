@@ -22,11 +22,13 @@ interface ProductConversationPeerOrigin {
   sessionId: string
   /** 发信同伴的会话标题；manifest 尚未落盘时为 null。 */
   title: Nullable<string>
-  /** 双方所在的对话组 id。 */
-  folderId: string
+  /** Manual 保存所在会话组；Team 父子通信以规范父会话 ID 定位归属。 */
+  folderId: Nullable<string>
 }
 
 export interface ProductConversationMessage extends ChatMessage {
+  /** 团队派发的输入保留组织来源，不标记为用户本人发言。 */
+  teamOrigin?: { teamId: string; personId: string; sessionId: string; title: Nullable<string> }
   browserElementSelections?: BrowserElementSelection[]
   /** 非空 = 这条 user role 消息来自同组同伴，不是用户本人。 */
   peerOrigin?: ProductConversationPeerOrigin

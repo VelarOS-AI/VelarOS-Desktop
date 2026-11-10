@@ -6,6 +6,7 @@ import { withRendererBrowser } from '../../../fixtures/rendererBrowser.mjs'
 
 const fixturePath = '/tests/src/renderer/features/people/browser/index.html'
 const boundaryModules = {
+  '@/runtime/account/CloudAccountContext': `export function useCloudAccount() { return { state: { status: 'ready', snapshot: { account: { id: 'people-browser-account' } } } } }`,
   '@/ipc': `export const rendererIpc = {
     people: {
       getPeopleCatalog: () => window.peopleProof.ipc.people.getPeopleCatalog(),

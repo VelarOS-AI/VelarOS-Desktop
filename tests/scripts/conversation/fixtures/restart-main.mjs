@@ -122,8 +122,8 @@ const runtime = createConversationRuntime({
   workspace: () => workspace,
   shellRoot: () => workspace,
   configure: async () => ({ model, confirmationMode: 'never-ask', toolProtocol: 'text' }),
-  stream: (win, sessionId, onFailure) => (bridge = new ChatStreamBridge({
-    window: win, sourceSessionId: sessionId, recovery, onRecoveryFailure: onFailure,
+  stream: (sessionId, onFailure) => (bridge = new ChatStreamBridge({
+    publish: envelope => window.webContents.send('chat:stream-event', envelope), sourceSessionId: sessionId, recovery, onRecoveryFailure: onFailure,
   })),
 })
 ipcMain.handle('restart-bootstrap', async () => ({
@@ -150,7 +150,7 @@ if (mode === 'resume') {
   await writeFile(join(output, 'restored-ui.json'), JSON.stringify(restored, null, 2))
   await window.webContents.executeJavaScript('window.restartFixture.continue()')
 }
-const run = runtime.resolve('session').submit(window, {
+const run = runtime.resolve('session').submit({
   personId: ConversationFixturePerson.id,
   sessionId: 'session', workspaceRoot: workspace,
   message: { role: 'user', textBlocks: [mode === 'first' ? original : 'Continue the original task, check existing effects before acting.'], toolCalls: [] },

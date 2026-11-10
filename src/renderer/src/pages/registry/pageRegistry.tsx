@@ -51,7 +51,7 @@ export function buildStaticPageDefinitions(
 
 export const PageDefinitions = buildStaticPageDefinitions()
 export const NavigationPages = PageDefinitions.filter((definition) => definition.showInSidebar)
-export const DefaultPageId = 'chat' satisfies PageId
+export const DefaultPageId = 'teams' satisfies PageId
 
 export const PagePathById = PageDefinitions.reduce<Record<PageId, PagePath>>(
   (paths, definition) => {

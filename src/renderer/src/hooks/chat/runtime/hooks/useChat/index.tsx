@@ -11,6 +11,7 @@ import { useStoreWithEqualityFn } from 'zustand/traditional'
 
 import { isEmpty, isPresent, toNullable } from '@velaros-ai/velaros/core'
 
+import { useTeamCatalogBridge } from '@/features/teams/useTeamCatalogBridge'
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@/hooks/chat/config/useChatConfig'
 import { useChatExecutionActions } from '@/hooks/chat/runtime/hooks/useChatExecutionActions'
@@ -103,6 +104,8 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     isSessionStreaming,
     flushAllPendingEvents,
   } = useChatStreaming({ locale })
+
+  useTeamCatalogBridge(discardSessionStreamState)
 
   useChatPersistence(flushAllPendingEvents)
 
@@ -257,11 +260,13 @@ function useRequiredChatActions(): ChatRuntimeActionsContextValue {
 function selectChatSessionListStateSlice(state: ChatStoreState): ChatSessionListStateSlice {
   const folders = state.chat.folders
   const visibleFolderIds = new Set(folders.map((folder) => folder.id))
-  const sessions = state.chat.sessions.filter((session) => visibleFolderIds.has(session.folderId))
+  const sessions = state.chat.sessions.filter(
+    (session) => session.folderId !== null && visibleFolderIds.has(session.folderId)
+  )
   const items = aggregateFolderListItems(sessions, folders)
   const allFolderGroups = toSidebarFolderGroups(sessions, folders)
   const activeFolderId = state.chat.activeFolderId
-  const activeSession = getDisplayedChatSession(state)
+  const activeSession = getSelectedChatSession(state.chat)
   return {
     sessions: items,
     folderGroups: allFolderGroups.filter((group) => !isPresent(group.archivedAt)),
@@ -270,7 +275,7 @@ function selectChatSessionListStateSlice(state: ChatStoreState): ChatSessionList
       (group) => !isPresent(group.archivedAt) && !isEmpty(group.archivedMembers)
     ),
     activeSessionId: activeFolderId,
-    activeMemberSessionId: activeSession.id,
+    activeMemberSessionId: activeSession?.id ?? '',
     diskSessionHydrated: state.diskSessionHydrated,
     isStreaming: items.some((item) => item.id === activeFolderId && item.isStreaming),
   }
@@ -294,7 +299,7 @@ function useChatSessionList(): ChatSessionListContextValue & ChatContextSessionA
 /** App 外壳需要的低频会话字段；值比较后流式 delta 不再触发根组件重渲染。 */
 interface ChatAppShellSlice {
   currentSessionId: string
-  currentSessionFolderId: string
+  currentSessionFolderId: Nullable<string>
   currentSessionResourceView: ChatSession['resourceView']
   currentSessionRootPath: Nullable<string>
   currentSessionWorkspaceVersion: number
@@ -337,7 +342,7 @@ function selectChatAppShellSlice(state: ChatStoreState): ChatAppShellSlice {
     currentSessionWorkspaceVersion: currentSession.workspaceVersion,
     hasStartedChatSession:
       !isEmpty(currentSession.messages) || (currentSession.messagePaging?.totalCount ?? 0) > 0,
-    hasConversation: hasActiveFolder,
+    hasConversation: currentSession.personId !== undefined,
     conversationVersion: state.conversationVersion,
     activeFolderMemberProjections: memberSources.map((member) => ({
       id: member.id,
@@ -409,7 +414,7 @@ function useChat(): UseChatReturn {
     sessions: chat.sessions,
     activeSessionId: activeFolderId,
     currentSession,
-    hasConversation: !!getSelectedChatSession(chat),
+    hasConversation: currentSession.personId !== undefined,
     messages: currentSession.messages,
     queuedMessages,
     isStreaming: currentSession.isStreaming,

@@ -1,11 +1,12 @@
+// Agent 表面共享会话资源映射；不实例化浏览器页面舞台。
 import { useSessionWorkspace } from '@/hooks/workspace/useSessionWorkspace'
 
-export interface UseChatPageWorkspaceSliceParams {
+export interface UseAgentSurfaceWorkspaceParams {
   sessionId: string
   workspaceRefreshKey: number
 }
 
-export interface UseChatPageWorkspaceSliceResult {
+export interface UseAgentSurfaceWorkspaceResult {
   workspaceOverview: ReturnType<typeof useSessionWorkspace>['overview']
   persistedWorkspace: ReturnType<typeof useSessionWorkspace>['persistedWorkspace']
   isWorkspaceMutating: ReturnType<typeof useSessionWorkspace>['isMutating']
@@ -13,10 +14,10 @@ export interface UseChatPageWorkspaceSliceResult {
   leaveBrowserSite: ReturnType<typeof useSessionWorkspace>['leaveBrowserSite']
 }
 
-export function useChatPageWorkspaceSlice({
+export function useAgentSurfaceWorkspace({
   sessionId,
   workspaceRefreshKey,
-}: UseChatPageWorkspaceSliceParams): UseChatPageWorkspaceSliceResult {
+}: UseAgentSurfaceWorkspaceParams): UseAgentSurfaceWorkspaceResult {
   const {
     overview: workspaceOverview,
     persistedWorkspace,

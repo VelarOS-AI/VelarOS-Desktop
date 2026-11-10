@@ -59,7 +59,7 @@ function setup(start) {
   }
   const bridge = new ChatStreamBridge({
     sourceSessionId: 'session',
-    window: { id: 1, isDestroyed: () => false, webContents: { isDestroyed: () => false } },
+    publish: (payload) => sent.push({ channel: 'chat:stream-event', payload }),
     onRecoveryFailure: (error) => failures.push(error),
     recovery: globalThis.__deliveryHost,
   })

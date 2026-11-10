@@ -76,7 +76,10 @@ void describe('browser screenshot composer attachment', () => {
       'utf8'
     )
     const chatPageSource = readFileSync(
-      new URL('../../../../../src/renderer/src/pages/ChatPage.tsx', import.meta.url),
+      new URL(
+        '../../../../../src/renderer/src/features/workbench/ExecutionWorkbench.tsx',
+        import.meta.url
+      ),
       'utf8'
     )
     const composerSurfaceSource = readFileSync(

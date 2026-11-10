@@ -14,6 +14,7 @@ import { Result } from '@velaros-ai/velaros/core/result'
 import { usePeople } from '@/features/people/usePeople'
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { rendererIpc } from '@/ipc'
+import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
 interface MemoryListSnapshot {
   records: readonly PersonMemoryRecord[]
@@ -44,9 +45,10 @@ const EmptySnapshot: MemoryListSnapshot = {
 }
 
 export function useMemorySettings() {
+  const { state: account } = useCloudAccount()
   const memoryConfig = useAppConfig().memory
   const { config, setConfig } = memoryConfig
-  const people = usePeople()
+  const people = usePeople(account.status === 'ready')
   const [selectedPersonId, setSelectedPersonId] = useState<Nullable<string>>(null)
   const [page, setPage] = useState(1)
   const [accountRevision, setAccountRevision] = useState(0)

@@ -388,14 +388,46 @@ void test('父子问答独立成消息且重放不重复', () => {
   assert.deepEqual(messages[1]!.blocks, [{ type: 'text', text: '父回复' }])
   assert.equal(messages[1]!.peerOrigin!.sessionId, first.id)
   assert.equal(messages[1]!.peerOrigin!.relation, 'parent')
-  assert.deepEqual(
-    projectProductConversationMessageForUi(messages[1]!).peerOrigin,
-    messages[1]!.peerOrigin
-  )
+  assert.deepEqual(projectProductConversationMessageForUi(messages[1]!).peerOrigin, {
+    relation: 'parent',
+    sessionId: first.id,
+    title: first.title,
+  })
   assert.deepEqual(
     agent(first, { activity: [...activity('run-1'), ...events] }).workerThreads[0]!.messages,
     messages
   )
+})
+
+void test('Team 父子通信保留规范父会话归属，UI不消费产品组织字段', () => {
+  const parent = createSession({
+    id: 'team-parent',
+    folderId: null,
+    personId: 'e9212aa1-3122-4413-b75e-3cc7ca6adaad',
+  })
+  const session = agent(parent, {
+    activity: [
+      {
+        kind: 'conversation-text',
+        timestamp: 1200,
+        payload: {
+          id: 'conversation:communication:reply:team-q',
+          runId: 'run-1',
+          turnId: 'turn-1',
+          phase: 'accepted',
+          text: 'Parent response',
+        },
+      },
+    ],
+  })
+  const message = session.workerThreads[0]!.messages[0]!
+  assert.equal(message.peerOrigin!.sessionId, parent.id)
+  assert.equal(message.peerOrigin!.folderId, null)
+  assert.deepEqual(projectProductConversationMessageForUi(message).peerOrigin, {
+    relation: 'parent',
+    sessionId: parent.id,
+    title: parent.title,
+  })
 })
 
 void test('同伴显示去掉附注但不改变模型原文及普通用户消息', () => {

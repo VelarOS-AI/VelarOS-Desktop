@@ -283,6 +283,18 @@ function peerMessageDisplayText(text: string): string {
 function buildConversationMessageForUi(
   message: ProductConversationMessage
 ): ConversationChatMessage {
+  const peerOrigin = message.peerOrigin
+    ? {
+        relation: message.peerOrigin.relation,
+        sessionId: message.peerOrigin.sessionId,
+        title: message.peerOrigin.title,
+      }
+    : message.teamOrigin
+      ? {
+          sessionId: message.teamOrigin.sessionId,
+          title: message.teamOrigin.title,
+        }
+      : undefined
   return {
     id: message.id,
     role: message.role,
@@ -291,7 +303,7 @@ function buildConversationMessageForUi(
     turnId: message.turnId,
     blocks: message.blocks.map((block) =>
       projectProductConversationBlockForUi(
-        message.peerOrigin && block.type === 'text'
+        peerOrigin && block.type === 'text'
           ? { ...block, text: peerMessageDisplayText(block.text) }
           : block
       )
@@ -300,9 +312,8 @@ function buildConversationMessageForUi(
     browserElementSelections: message.browserElementSelections,
     serialized: message.serialized,
     guidanceStatus: message.guidanceStatus,
-    // 同伴归属随投影出门：UI 靠它显示「这条不是用户说的，是同组另一条会话投来的」署名。
-    // 本投影是逐字段的，漏一格就等于该字段在界面上根本不存在。
-    peerOrigin: message.peerOrigin,
+    // Manual、Team 派发与父子通信共用来源署名，组织身份留在产品账本。
+    peerOrigin,
     timestamp: message.timestamp,
   }
 }

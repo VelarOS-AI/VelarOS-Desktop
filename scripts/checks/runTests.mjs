@@ -17,6 +17,7 @@ const NativeTests = new Set([
   'tests/scripts/conversation/script-packaged.test.mjs',
   'tests/scripts/conversation/script-process.test.mjs',
   'tests/src/renderer/features/onboarding/browser/onboardingBrowser.test.mjs',
+  'tests/src/renderer/features/teams/browser/teamPage.test.mjs',
 ])
 
 function collectTestFiles(directory) {
@@ -101,7 +102,7 @@ async function worker() {
   }
 }
 
-// 每个文件仍独占进程，避免 Bun mock 串扰；原生 Electron/ASAR 验收显式串行运行。
+// 每个文件仍独占进程，避免 Bun mock 串扰；原生界面集成验收显式串行运行。
 await Promise.all(Array.from({ length: native ? 1 : Math.min(4, availableParallelism()) }, worker))
 process.removeListener('SIGINT', stop)
 process.removeListener('SIGTERM', stop)

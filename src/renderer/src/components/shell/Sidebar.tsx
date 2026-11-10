@@ -7,6 +7,7 @@ import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
 import { WorkspaceCreateDialog } from '@/features/workspace/WorkspaceLauncher'
 import { useChatSessionList } from '@/hooks/chat/runtime/hooks/useChat'
 import { terminateSessionBackgroundTasks } from '@/hooks/chat/runtime/ipc/chatSessionIpcEffects'
+import { selectTeamExecution } from '@/hooks/chat/runtime/models/chatStore'
 import { useSidebarSessionState } from '@/hooks/useSidebarSessionState'
 import { NavigationPages } from '@/pages/registry/pageRegistry'
 import { type PageId } from '@/pages/registry/pageRegistry'
@@ -51,8 +52,8 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     renameSession: chatSessionList.renameSession,
   })
   const navigateToPage = (pageId: PageId): void => {
-    // 主导航回到欢迎页；会话行先选中成员，再直接导航到聊天页。
-    if (pageId === 'chat') chatSessionList.clearActiveSessionSelection()
+    // 模式入口保留 Manual 自身选择；团队执行引用不接管会话组。
+    if (pageId !== 'teams') selectTeamExecution(null)
     onNavigate(pageId)
   }
   const sessionListState = {
@@ -125,21 +126,23 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
 
         <Divider className={styles.sectionDivider} />
 
-        <SidebarSessionList
-          control={{
-            collapsed,
-            sessions: visibleSessions,
-            folderGroups: chatSessionList.folderGroups,
-            activeSessionId: chatSessionList.activeSessionId,
-            activeMemberSessionId: chatSessionList.activeMemberSessionId,
-            activeSessionVisible,
-            isDeleteDisabled: chatSessionList.isStreaming,
-            deletingSessionId: chatSessionList.deletingSessionId,
-            state: sessionListState,
-            actions: sessionListActions,
-            onToggleSidebar,
-          }}
-        />
+        {activePageId === 'chat' && (
+          <SidebarSessionList
+            control={{
+              collapsed,
+              sessions: visibleSessions,
+              folderGroups: chatSessionList.folderGroups,
+              activeSessionId: chatSessionList.activeSessionId,
+              activeMemberSessionId: chatSessionList.activeMemberSessionId,
+              activeSessionVisible,
+              isDeleteDisabled: chatSessionList.isStreaming,
+              deletingSessionId: chatSessionList.deletingSessionId,
+              state: sessionListState,
+              actions: sessionListActions,
+              onToggleSidebar,
+            }}
+          />
+        )}
 
         <SidebarAccountMenu
           collapsed={collapsed}

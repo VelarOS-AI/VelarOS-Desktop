@@ -9,6 +9,7 @@ import { useMemoizedFn } from 'ahooks'
 
 import { isUndefined, Log } from '@velaros-ai/velaros/core'
 
+import { refreshTeamCatalog, teamCatalogStore } from '@/features/teams/teamCatalogStore'
 import { useStreamListener } from '@/hooks/chat/runtime/hooks/useStreamListener'
 import {
   isPostRunStreamEvent,
@@ -148,6 +149,32 @@ export function useChatStreamingListen({
   )
 
   const recoveringGaps = useMemo(() => new Set<string>(), [])
+  const admittingSessions = useMemo(() => new Set<string>(), [])
+  const admitUnknownSession = useMemoizedFn((sessionId: string): void => {
+    if (admittingSessions.has(sessionId)) return
+    admittingSessions.add(sessionId)
+    const epoch = teamCatalogStore.getState().epoch
+    void refreshTeamCatalog()
+      .then(async () => {
+        if (
+          teamCatalogStore.getState().epoch !== epoch ||
+          !chatStore.getState().chat.sessions.some((session) => session.id === sessionId)
+        )
+          return
+        const order = getChatStreamIngressOrder(sessionId)
+        const snapshots = await rendererIpc.chat.getChatStreamSnapshots({
+          cursors: [{ sessionId, afterSequence: order.latestContiguousSequence }],
+        })
+        if (teamCatalogStore.getState().epoch !== epoch) return
+        for (const snapshot of snapshots) applyStreamSnapshot(snapshot)
+      })
+      .catch((error: unknown) =>
+        Log.tag('chat-stream-recovery').caught('新团队会话准入失败，保留主进程恢复日志', error, {
+          sessionId,
+        })
+      )
+      .finally(() => admittingSessions.delete(sessionId))
+  })
   const acceptIncomingItem = useMemoizedFn(
     (sessionId: string, item: ChatStreamSnapshotItem): void => {
       const order = getChatStreamIngressOrder(sessionId)
@@ -175,6 +202,13 @@ export function useChatStreamingListen({
   )
   const handleStreamEvent = useMemoizedFn((envelope: ChatStreamEventEnvelope): void => {
     if (!chatStore.getState().diskSessionHydrated) return
+    // 未知会话不能先推进 consumer 游标；先认领规范描述，再从持久日志恢复全部输入。
+    if (
+      !chatStore.getState().chat.sessions.some((session) => session.id === envelope.sourceSessionId)
+    ) {
+      admitUnknownSession(envelope.sourceSessionId)
+      return
+    }
     // 写盘失败时主进程直接补一条不带序号的错误事件，它不进恢复日志，也不参与合流。
     if (isUndefined(envelope.sequence)) return processStreamEvent(envelope)
     acceptIncomingItem(envelope.sourceSessionId, {

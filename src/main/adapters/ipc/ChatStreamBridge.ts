@@ -1,4 +1,3 @@
-import { IpcChannel, type IpcEventChannel, type IpcEventPayload } from '@velaros/ipc'
 import type {
   ChatStreamEvent,
   ChatStreamEventEnvelope,
@@ -6,7 +5,6 @@ import type {
   StreamStatePayload,
 } from '@velaros/ipc/protocol'
 import { materializeChatRuntimeEvents } from '@velaros/ipc/protocol'
-import type { BrowserWindow } from 'electron'
 
 import { createEventDelivery, type EventDeliveryApi } from '@velaros-ai/velaros'
 import { Log, toOptional } from '@velaros-ai/velaros/core'
@@ -16,16 +14,14 @@ import { userFacingError } from '@shared/UserFacingError'
 
 import type { StreamRecoveryStoreApi } from '../../application/state/StreamRecoveryStore'
 
-import { typedIpc } from './IpcTransport'
-
 /**
  * {@link ChatStreamBridge} 构造参数。
  */
 interface ChatStreamBridgeOptions {
   recovery: Pick<StreamRecoveryStoreApi, 'start' | 'recordEvent'>
   onRecoveryFailure?: (error: unknown) => void
-  /** stream 事件推送目标窗口（发起 chat:send 的窗口）。 */
-  window: BrowserWindow
+  /** 传输端只订阅持久事件，不持有执行与恢复日志的生命周期。 */
+  publish(envelope: ChatStreamEventEnvelope): void
   /** 逻辑会话 id，与 snapshot store 键一致。 */
   sourceSessionId: string
 }
@@ -65,7 +61,7 @@ class ChatStreamBridge {
     this.delivery = started.then(() =>
       createEventDelivery<ChatStreamEvent, ChatStreamEventEnvelope>({
         persist: (event) => options.recovery.recordEvent(options.sourceSessionId, event),
-        deliver: (envelope) => this.sendToWindow(IpcChannel.Chat_StreamEvent, envelope),
+        deliver: (envelope) => this.publish(envelope),
       })
     )
     void this.delivery.catch((error) => this.reportRecoveryFailure(error))
@@ -110,7 +106,7 @@ class ChatStreamBridge {
         sourceSessionId: this.options.sourceSessionId,
       })
     }
-    this.sendToWindow(IpcChannel.Chat_StreamEvent, {
+    this.publish({
       sourceSessionId: this.options.sourceSessionId,
       event: {
         type: 'error',
@@ -124,10 +120,9 @@ class ChatStreamBridge {
   }
 
   /** 窗口销毁或重载时保留已写盘事件，等待恢复请求；发送失败不能变成未处理的 Promise rejection。 */
-  private sendToWindow<C extends IpcEventChannel>(channel: C, payload: IpcEventPayload<C>): void {
+  private publish(envelope: ChatStreamEventEnvelope): void {
     try {
-      if (this.options.window.isDestroyed() || this.options.window.webContents.isDestroyed()) return
-      typedIpc.renderer.send(this.options.window.webContents, channel, payload)
+      this.options.publish(envelope)
     } catch (error) {
       this.log.warn('聊天流 IPC 发送失败，等待窗口恢复后重放', {
         error,

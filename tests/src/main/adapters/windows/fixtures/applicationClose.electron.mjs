@@ -145,7 +145,7 @@ const application = createApplication({
   }),
   openMainWindow: async () => {
     mainWindow = await windows.createMainWindow()
-    bridge = new ChatStreamBridge({ window: mainWindow, sourceSessionId: 'probe', recovery })
+    bridge = new ChatStreamBridge({ publish: envelope => mainWindow.webContents.send('chat:stream-event', envelope), sourceSessionId: 'probe', recovery })
     await bridge.flush()
     const deadline = Date.now() + 10_000
     for (;;) {

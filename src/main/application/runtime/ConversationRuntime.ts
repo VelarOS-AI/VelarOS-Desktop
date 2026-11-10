@@ -2,7 +2,6 @@ import { isAbsolute, relative, sep } from 'node:path'
 
 import type { ChatDebugTracePage, ChatSendRequest, Person } from '@velaros/ipc'
 import type { ChatStreamNoticeEvent, StreamStatePayload } from '@velaros/ipc/protocol'
-import type { BrowserWindow } from 'electron'
 
 import type { SessionsSpacePort } from '@velaros-ai/capabilities/sessions'
 import type { WebSpacePort } from '@velaros-ai/capabilities/web'
@@ -64,6 +63,7 @@ import type {
 } from '../../domain/types/ConversationTypes'
 import type { AgentFeedbackApi } from '../../domain/types/FeedbackTypes'
 import type { PersonMemoryBinding } from '../../domain/types/PersonMemoryTypes'
+import type { TeamExecutionContext } from '../../domain/types/TeamExecutionTypes'
 import type { PeopleServiceApi } from '../services/PeopleService'
 import { ConversationSessionStore } from '../state/ConversationSessionStore'
 import type { ProductAnalyticsMetricsApi } from '../state/ProductAnalyticsMetrics'
@@ -131,11 +131,7 @@ interface ConversationRuntimeOptions extends WorkspaceSessionOptions {
   /** 按当前请求解析模型、服务商与权限。 */
   configure(request: ChatSendRequest, signal: AbortSignal): Promise<ConversationRunConfiguration>
   /** 创建带交付失败回调的产品事件流。 */
-  stream(
-    window: BrowserWindow,
-    sessionId: string,
-    onFailure: (error: unknown) => void
-  ): ConversationStreamSink
+  stream(sessionId: string, onFailure: (error: unknown) => void): ConversationStreamSink
   /** 本会话绑定的项目根；空数组表示不采集，不回退到请求中的工作区。 */
   projectRoots?(sessionId: string): readonly string[]
   /** 首次执行未提供项目根时使用的受管目录；持久执行根固定后不再读取。 */
@@ -144,6 +140,8 @@ interface ConversationRuntimeOptions extends WorkspaceSessionOptions {
   environment?(): Readonly<Record<string, string>>
   /** 本轮按已核验人员取得一次固定的记忆绑定；不给就不接记忆。 */
   memory?(personId: string): Promise<PersonMemoryBinding | undefined>
+  /** 只对已登记团队会话提供组织规则及端口。 */
+  team?(request: ChatSendRequest): Promise<TeamExecutionContext | undefined>
   /** 这一轮交给模型的浏览器（模式按工作区定）；不给就不挂浏览器。 */
   browser?(request: ChatSendRequest): ConversationBrowser | undefined
   /** 网上查资料（velaros:web）的无头页面，所有会话共用；不给就不挂。 */
@@ -229,8 +227,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
 
   public resolve(sessionId: string): SessionExecutionPort {
     return {
-      submit: (window, request, authorization, signal) =>
-        this.submit(window, request, authorization, signal),
+      submit: (request, authorization, signal) => this.submit(request, authorization, signal),
       status: () => this.status(sessionId),
       pending: (kind) => this.pending(sessionId, kind),
       // 输入框里回答一句话的提问；卡片上照样写上这句回答
@@ -640,7 +637,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   private readonly analytics = new WeakMap<ActiveConversationRun, ConversationAnalytics>()
 
   private submit(
-    window: BrowserWindow,
     submittedRequest: ChatSendRequest,
     authorization?: { assertCurrent(): void },
     signal?: AbortSignal
@@ -680,7 +676,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     run.completed = Promise.resolve()
       .then(() =>
         this.consume(
-          window,
           request,
           input,
           run,
@@ -816,7 +811,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   }
 
   private async consume(
-    window: BrowserWindow,
     request: ChatSendRequest,
     input: ConversationInput,
     run: ActiveConversationRun,
@@ -829,9 +823,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       signal.throwIfAborted()
     }
     const startedAt = Date.now()
-    const sink = this.options.stream(window, request.sessionId, (error) =>
-      run.controller.abort(error)
-    )
+    const sink = this.options.stream(request.sessionId, (error) => run.controller.abort(error))
     // 回合 → 所属运行；回合边界与收尾按它读追踪。
     const turns = new Map<string, string>()
     const delivered = new Map<string, string>()
@@ -882,6 +874,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       // 读目标、翻笔记会临时打开同一份会话（界面选中会话就会读目标）：等它们收尾再起跑，发送不因此
       // 被拒。运行已登记为活动，之后进来的控制操作不会再打开会话。
       await Promise.allSettled([this.controlOperations.get(request.sessionId)])
+      assertCurrent()
+      const team = await this.options.team?.(request)
       assertCurrent()
       const person = await this.resolveRunPerson(request, authorization, assertCurrent)
       assertCurrent()
@@ -976,6 +970,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         assertCurrent,
         environment: this.options.environment,
         memory,
+        team,
         browser: this.options.browser?.(request),
         web: this.options.web,
         sessions: this.options.sessions?.(request),

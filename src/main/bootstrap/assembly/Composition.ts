@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 
+import { IpcChannel } from '@velaros/ipc'
 import BetterSqlite3 from 'better-sqlite3'
 import { app } from 'electron'
 
@@ -31,6 +32,8 @@ import { ProjectGitStatusReader } from '../../application/services/ProjectGitSta
 import { SessionPeersService } from '../../application/services/SessionPeersService'
 import type { SessionPermissionServiceApi } from '../../application/services/SessionPermissionService'
 import { createShellHostRegistry } from '../../application/services/ShellHostRegistry'
+import { TeamExecutionService } from '../../application/services/TeamExecutionService'
+import { TeamService } from '../../application/services/TeamService'
 import { findSessionTitle } from '../../domain/rules/InspectionCatalog'
 import { createExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
 import type { CloudDeployment } from '../../domain/types/AccountTypes'
@@ -40,6 +43,7 @@ import { FeatureStore } from '../../infrastructure/storage/FeatureStore'
 import { FeedbackLogReader } from '../../infrastructure/storage/FeedbackLogReader'
 import { PeopleStore } from '../../infrastructure/storage/PeopleStore'
 import { PluginStore } from '../../infrastructure/storage/PluginStore'
+import { TeamStore } from '../../infrastructure/storage/TeamStore'
 import { WebEngineBackoffStore } from '../../infrastructure/storage/WebEngineBackoffStore'
 
 import { assembleAccount } from './account'
@@ -200,9 +204,34 @@ class MainComposition {
       },
       // 会话间通信的服务要读会话目录，得等聊天门面建好才建（见下面）；运行开始时才用到它
       sessions: (sessionId) => sessionPeers.forSession(sessionId),
+      team: (request) => teamExecution.context(request),
     })
     // 一轮运行结束就不再给它开后台页面，开着的关掉。
     conversationRuntime.subscribeRunSettled((sessionId) => browserService.settleRun(sessionId))
+
+    const teams = new TeamService({
+      store: new TeamStore(join(storagePathService.getDataRootDir(), 'storage', 'teams')),
+      people,
+      account: account.currentAccountId,
+      access: sessionAccess,
+      dispatch: (request, signal) => teamExecution.dispatch(request, signal),
+      cancel: async (sessionId) => {
+        await conversationRuntime.resolve(sessionId).cancel()
+      },
+      onChanged: (team) => teamExecution.changed(team),
+    })
+    const teamExecution = new TeamExecutionService({
+      teams,
+      people,
+      runtime: conversationRuntime,
+      roots: workspaceRootService,
+      browser: browserService,
+      recovery: streamRecoveryStore,
+      publish: (envelope) => typedIpc.renderer.broadcast(IpcChannel.Chat_StreamEvent, envelope),
+      changed: () => typedIpc.renderer.broadcast(IpcChannel.Team_Changed, undefined),
+      account: account.currentAccountId,
+      access: sessionAccess,
+    })
 
     // 聊天门面（ChatService 与会话检视）。
     const { chatService, assistanceService, sessionInspection, runtimeInspection, historyService } =
@@ -214,6 +243,7 @@ class MainComposition {
         velarHookRuntime,
         chatStateStore,
         chatFolderRegistryStore,
+        validateSession: (sessionId, snapshot) => teamExecution.assertSnapshot(sessionId, snapshot),
       })
     // 同一个对话里的会话互相交活、传话：消息经界面投（界面持有会话与对话的落盘），这一轮的结局从运行时回来。
     const sessionPeers = new SessionPeersService({
@@ -275,6 +305,8 @@ class MainComposition {
       cliService,
       shellHosts,
       memoryService,
+      teams,
+      teamExecution,
       streamRecoveryStore,
       workspaceRootService,
       browserService,

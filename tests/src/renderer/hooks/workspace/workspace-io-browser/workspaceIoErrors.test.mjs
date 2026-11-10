@@ -21,16 +21,18 @@ const boundaryModules = {
   './workspace/BrowserWorkspaceStage':
     'export function BrowserWorkspaceStage({toolbarSlot}) { return toolbarSlot ?? null }',
   '@/components/chat/ChatWindow': 'export function ChatWindow({mainPane}) { return mainPane }',
-  './useChatPageChatContextSlice':
-    'export function useChatPageChatContextSlice() { return window.workspaceIoProof.useChatContext() }',
-  './useChatPageSessionVmSlice':
-    'export function useChatPageSessionVmSlice(props) { return window.workspaceIoProof.sessionVm(props) }',
-  './useChatPageWorkspaceBrowserSlice':
-    'export function useChatPageWorkspaceBrowserSlice() { throw new Error("Unexpected heavy browser slice") }',
+  '@/features/agentSurface/hooks/useAgentSurfaceRuntimeContext':
+    'export function useAgentSurfaceRuntimeContext() { return window.workspaceIoProof.useChatContext() }',
+  './useExecutionWorkbenchSession':
+    'export function useExecutionWorkbenchSession(props) { return window.workspaceIoProof.sessionVm(props) }',
+  '@/features/agentSurface/hooks/useAgentSurfaceWorkspaceBrowser':
+    'export function useAgentSurfaceWorkspaceBrowser() { throw new Error("Unexpected heavy browser slice") }',
   '@/features/chat/surfaces/ChatSessionPaneSurface':
     'export function ChatSessionPaneSurface(props) { return window.workspaceIoProof.Pane(props) }',
   '@/features/browser/ChatBrowserStageEntryPoint':
     'export function ChatBrowserStageEntryPoint(props) { return window.workspaceIoProof.PageBrowser(props) }',
+  '@/features/chat/surfaces/ChatWorkspaceStageChrome':
+    'import {createElement,Fragment} from "react"; export function ChatWorkspaceStageChrome({children,resourceModule}) { return createElement(Fragment,null,children({}),resourceModule?.active && resourceModule.content) }',
   '@/features/chat/surfaces/ChatCommandConsoleEntryPoint':
     'export function ChatCommandConsoleEntryPoint() { return null }',
   '@/features/chat/surfaces/ChatDebugSplitSurface':
@@ -298,11 +300,11 @@ test(
       const homeFailure = await request('leave', () => click('Home'))
       await call('complete', homeFailure, { failure: 'Leave denied' })
       await page.waitForFunction(() => window.workspaceIoProof.snapshot().notices.length === 4)
-      assert.equal((await snapshot()).homeCount, 0)
+      await waitUrl('https://same.example/new')
       const homeSuccess = await request('leave', () => click('Home'))
       await call('accept', homeSuccess, true)
       await call('complete', homeSuccess)
-      await page.waitForFunction(() => window.workspaceIoProof.snapshot().homeCount === 1)
+      await waitUrl('')
 
       await mount({ mode: 'surface' })
       const oldHome = await request('leave', () => click('Home'))
@@ -314,7 +316,6 @@ test(
       await waitReady()
       await call('complete', oldHome)
       await waitUrl('https://same.example/reopened')
-      assert.equal((await snapshot()).homeCount, 0, '旧A退出回执不得关闭ABA后的新A页面')
       assert.deepEqual((await snapshot()).notices, [])
       await clearErrors(errors)
 

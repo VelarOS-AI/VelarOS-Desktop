@@ -13,6 +13,14 @@
   border-color: color-mix(in srgb, var(--border) 72%, transparent);
 }
 
+.stageModule {
+  @apply flex min-h-0 min-w-0 flex-1 overflow-hidden;
+}
+
+.stageModule[data-active='false'] {
+  @apply hidden;
+}
+
 .content[data-workspace-stage-open='false'] .stagePane,
 .content[data-workspace-stage-open='false'] [data-chat-workspace-stage-splitter='true'] {
   @apply hidden;
@@ -44,10 +52,6 @@
 
 .workspaceStageControlButton {
   @apply shrink-0;
-}
-
-.workspaceStageControlLeadingButton {
-  order: -1;
 }
 
 .workspaceStageControlButton[data-active='true'] {

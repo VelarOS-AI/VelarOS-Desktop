@@ -1,6 +1,6 @@
 # Desktop 架构
 
-VelarOS Desktop 同时提供系统、项目、浏览器三类工作区与可选 People 人员模式。用户可直接创建工作区执行任务，也可从身份模板创建 Person 并安排独立工作会话。Desktop 持有工作区、人员、会话组、账号、配置和产品存储；Platform 提供执行内核、模型、上下文与领域能力，UI 提供展示组件。
+VelarOS Desktop 以长期 Team 组织复杂工作，同时保留 Workspaces 中的日常、项目、浏览器三个轻量入口。People 管理身份模板与独立人员；Team Leader 组织人员、任务和验收。两种模式共用 Workbench、ChatSession 与 ConversationRuntime。Desktop 持有产品组织与存储，Platform 提供执行内核和领域能力，UI 提供受控展示组件。
 
 ## 代码布局
 
@@ -24,8 +24,8 @@ Platform 与 UI 的依赖身份由 `resources/runtime-snapshot.json` 固定。Pl
 ## 主线：一次发送
 
 1. **渲染层组请求**：输入区提交后，`useChatExecutionSendMessage` 组装 `ChatSendRequest`，显式携带执行身份：普通工作区的 `personId` 为 `null`，人员会话为 UUID，以及本次用户消息与附件、资源空间、模型选择、推理力度和执行模式，经 `Chat_Send` 发给主进程。更早的对话保留在各自 Platform 会话中；请求不携带聊天手动选择的 Feature。
-2. **主进程受理**：`ChatIpc` → `ChatService.handleSend` → `ConversationRuntime.resolve(sessionId).submit(...)`，核验 VelarOS Cloud 账号租约、可选 Person 归属和固定会话绑定后，解析模型与资源配置。
-3. **打开 Platform 会话**：`WorkspaceSession` 显式装配空间默认能力、可选 Person 配置与 Feature 引用，以及实际可用的领域端口；仅人员会话装配人员记忆，再用 `createRuntime` 打开会话。真实 Node 执行环境由 `createNodeExecutionEnvironment` 与 `ShellHostRegistry` 提供，主会话和默认子任务共用本次授权与取消边界。每次宿主能力调用仍经过 Kernel；原生工具模型的上下文维护采用授权材料协议，不为其创建执行进程。
+2. **主进程受理**：`ChatIpc` → `ChatService.handleSend` → `ConversationRuntime.resolve(sessionId).submit(...)`，核验 VelarOS Cloud 账号租约、可选 Person 归属和固定会话绑定后，解析模型与资源配置。Team 任务由 `TeamService` 登记规范会话及派发引用，`TeamExecutionService` 持久化输入后进入同一提交入口，不经过 renderer 转发执行。
+3. **打开 Platform 会话**：`WorkspaceSession` 显式装配空间默认能力、可选 Person 配置与 Feature 引用、团队规范及实际可用的领域端口；仅人员会话装配人员记忆，再用 `createRuntime` 打开会话。真实 Node 执行环境由 `createNodeExecutionEnvironment` 与 `ShellHostRegistry` 提供，主会话和默认子任务共用本次授权与取消边界。子 worker 继承人员配置、Feature 技术说明和团队规范，但不继承 `velaros:team` 组织权限。每次宿主能力调用仍经过 Kernel；原生工具模型的上下文维护采用授权材料协议，不为其创建执行进程。
 4. **事件回流**：Platform 的运行事件投影成产品消息和状态，`ChatStreamBridge` 先写流恢复日志，再经 `Chat_StreamEvent` 推给窗口；Hook 事件由 `withHookStreamEvents` 记录。Node 输出、退出状态与真实执行回执随运行记录保存。
 
 请求审计只保存有界元数据、实际内容指纹、准入计量及已发布帧的引用，完整请求只用于 live 编译、发送与当前运行的前缀内存。Desktop 直接消费 Platform 的 `ActRequestSummary`，直播与读盘使用同一守卫；调试详情保留请求元数据、真实指令来源、模型响应与协议判定，不重建历史请求正文。原始用户、助手、脚本和能力结果仍由各自记录保存，帧与 proof 按真实发布引用关联。执行展示不再携带恒为 Node 的语言字段，普通 Markdown 代码语言不受影响。
@@ -33,13 +33,13 @@ Platform 与 UI 的依赖身份由 `resources/runtime-snapshot.json` 固定。Pl
 
 产品消息合同与当前分类校验放在 `packages/ipc/src/protocol/types/message.ts`。用户消息在创建时明确标注输入、引导、交互回答或宿主通知；读盘不从引导状态猜分类，缺失或矛盾的分类拒绝载入。助手消息可仅由 role 标识。执行与引导由各自入口投递，产品账本的分类和署名不重复塞入无人读取的执行请求字段。
 
-团队选择以 folder 注册表的明确成员指针为准：启动仅预读当前可见选择，Hook 组级操作与列表共用该选择，成员 id 精确命中。注册表只接纳已登记成员，不从孤儿会话自动构造团队；读入等待已准入写入完成。自动化只向已登记的普通工作区或人员会话投递，peer `ask` 必须给出现有目标，不自动创建人员、团队或工作会话。
+Manual 会话组选择以 folder 注册表的明确成员指针为准。Team 的成员、任务与工作会话描述由主进程 TeamStore 独立登记，不创建伪造的 folder。既有 Hook 同组协作仍用于已登记的 Manual 会话；Leader 通过 `velaros:team` 招募人员和派发任务。
 
 6. **交互与中止**：需要确认或回答时 Platform 挂起一条待处理请求，卡片经 `Execution_AnswerInteraction` 回答，自动化输入经 Hook 的 `input` 命令回答；聊天框在等待交互时仍可发送引导，主进程先接纳引导，再跳过当时待处理的卡片。`Chat_Abort` 取消本轮，`Execution_ProvideGuidance` 在运行中追加指引。
 
 同伴调用的来源取消会立即结束自己的等待，并撤销尚未交付或尚未准入的输入；配置与打开会话沿用目标运行的取消信号。Platform 已报告接纳 input 或 steer 后，该事实和后续执行由目标会话持有，不因来源的迟到取消改写成未接纳。账号与窗口租约仍独立校验，关闭继续等待真实执行收尾；同目标的并发 ask 各自持有和释放等待边。
 
-7. **持久化**：渲染层在一轮结束与退出前交付完整会话快照（`Chat_SaveSessionState`），主进程 `ChatStateStore` 统一保存消息、载荷与子线程，最后发布唯一 manifest；folder 元数据由 `ChatFolderRegistryStore` 独占（格式见 [chat-session-persistence.md](./chat-session-persistence.md)）。Platform 会话自己的状态由 `ConversationSessionStore` 管。
+7. **持久化**：渲染层在一轮结束与退出前交付完整会话快照（`Chat_SaveSessionState`），主进程 `ChatStateStore` 统一保存消息、载荷与子线程，最后发布唯一 manifest；folder 元数据由 `ChatFolderRegistryStore` 独占（格式见 [chat-session-persistence.md](./chat-session-persistence.md)）。执行上下文归 Platform，`ConversationSessionStore` 负责产品身份与固定执行目录绑定。
 
 渲染侧的对话与成员变换由 `chatFolderState.ts` 持有，选中关系由 `chatSessionSelection.pure.ts` 查询；`chatSessionPersistence.ts` 只负责磁盘协议的恢复与序列化。保存策略和消息载荷助手由调用方直接从所属模块导入。
 
@@ -51,17 +51,25 @@ Platform 与 UI 的依赖身份由 `resources/runtime-snapshot.json` 固定。Pl
 
 ## 人员、团队与工作会话
 
-`PeopleService` 与 `PeopleStore` 提供内部身份模板目录和人员创建。创建只接受姓名与模板 id，生成独立 UUID，并保存模板版本、身份说明、偏好、默认 Feature 引用和工具声明的不可变快照。现有人员不随模板更新而改变，当前没有人员编辑、复制或外部模板接口。产品范围与概念关系见 [People 第一版](people.md)。
+`PeopleService` 与 `PeopleStore` 提供系统和自定义身份模板、人员创建及配置副本。模板包含名称、描述、分类路径、技能标签和创建配置，自定义模板按版本更新。人员保存模板版本、身份说明、偏好、能力引用和工具声明的不可变快照；模板更新不修改已有人。配置副本生成新 UUID 和独立空记忆主体；经验复制尚未接入可验证的完整链路，当前不开放。见 [People](people.md)。
 
-团队复用 `ChatFolder`；它保存组织与成员指针，可以为空。每次从 Person 开始工作都创建新的 `ChatSession`，其 `personId` 固定，团队成员不保存另一份人员副本。同一 Person 可在多个团队同时工作，各会话的消息、Platform context、运行状态和执行目录各自独立；长期记忆按账号与 Person 共享，不按团队或会话隔离。
+`TeamStore` 保存长期 Team 聚合：成员引用、团队规范、任务及规范会话描述。Leader 是团队角色，使用独立工作会话；成员任务各建独立 ChatSession，`folderId: null`，不新增另一执行内核。Task 保存组织阶段与真实派发回执，执行完成与验收通过分别记录。同一 Person 可以跨 Team 工作，长期记忆按账号与 Person 共享，各会话上下文独立。
 
-`startChatSession` 为普通工作区与人员入口共用，先保存工作会话，再原子登记 folder 成员，成功后才发布可见结构。删除最终工作会话保留空团队；显式删除团队才移除团队及其成员。未建立会话时显示三类工作区和 People 可选入口；内存占位会话不落盘、不发送，也不会隐式取得 Person。普通工作区显式保存 `personId: null`，已有人员会话仍保留原有 UUID、配置及长期记忆。
+Team 通过用户页面创建，可新建或复用 Leader Person；已有 Leader 通过 `velaros:team` 管理所属 Team，不提供跨 Team 创建操作。Team 的 `WorkbenchBinding` 只保存任务默认的 `space`、`workspaceRoot`、`browserSiteUrl`，规范会话保存其创建快照，不新增独立 Workspace 实体。Leader 会话使用独立日常目录，成员任务使用团队默认资源。
+
+`TeamService` 先登记规范会话与派发引用，`TeamExecutionService` 将任务输入写入现有 StreamRecoveryStore，再调用同一 Runtime。输入和输出由 renderer 统一投影至 ChatStateStore，主进程不并行改写完整转录。执行流持久化独立于窗口，界面先发现规范描述，再恢复快照和日志。同步保存使用规范描述的派生索引校验归属，组织事实仍由 TeamStore 持有。
+
+Task 的阶段为 `open`、`review`、`accepted`、`cancelled`。人员在运行中提交说明与产物引用，真实完成后才进入 review；Leader 根据产物验收，要求修订时给出原因。派发回执记录实际完成、失败、取消、等待或中断，不复制模型上下文、消息或实时 Run 状态。
+
+`startChatSession` 继续为普通工作区与 People 的 Manual 入口共用。普通工作区显式保存 `personId: null`，人员保存 UUID；未创建占位不落盘。ChatFolder 只管理 Manual 会话组，删除最后会话仍可保留空组。Team 选择由 executionSelection 引用规范 sessionId，消息仍仅使用 chatStore 一份缓存。
+
+Team 任务仅按同一显式项目目录顺序派发；普通工作台保持既有并发方式，该队列不提供跨模式占用锁或文件隔离。应用退出先封闭 Team 新执行，再停止 Runtime、排空待准入派发与收场回执，随后关闭窗口及历史存储。重启将未收场派发标为中断，不自动重新执行。完整关系见 [Team 模式架构](engineering/team-mode-architecture.md)。
 
 执行目录在首次执行前由资源选择或受管默认目录确定，首次绑定后固定。继续工作不能通过切换展示根改变 Node 的 cwd 或执行身份；需要另一执行目录时，为人员建立新的工作会话。
 
 ## 资源空间与执行视图
 
-资源空间描述的唯一来源是 `src/shared/capabilities/DesktopCapabilityScopeDescriptors.ts`，负责资源绑定形态、工具作用域、任务环境与默认领域能力。Person 是人员身份，空间描述不决定人员或长期记忆归属；描述表中的记忆元数据不参与人员长期记忆分区。
+资源预设的唯一来源是 `src/shared/capabilities/DesktopCapabilityScopeDescriptors.ts`，负责初始资源绑定、工具技术说明和默认模块。职业方法来自人员配置，团队规范来自 Team，预设不决定人员身份或记忆归属。
 
 资源空间的登记、校验和注销使用同一注册表键集。会话必须声明已注册的资源空间，退役或缺失值直接拒绝。浏览器设备模式使用 Platform 视口合同的 `mobile` 字段，未指定即桌面；视口尺寸只决定页面显示范围。
 
@@ -73,9 +81,9 @@ Platform 与 UI 的依赖身份由 `resources/runtime-snapshot.json` 固定。Pl
 | 项目（project）   | 项目根 | 在根内读写、运行命令；舞台是文件树 + 查看器（含 Office 预览）+ Git 状态。                                                                               |
 | 浏览器（browser） | 站点   | 人员工作会话使用内嵌 webview；模型经 `velaros:browser`、`velaros:devtools`、`velaros:cdp` 操作界面上同一张页面，产物落在按站点分格的站点工作区。 |
 
-执行视图（ExecutionView）是当前工作会话的聊天、文件、网页及产物展示职责，由 `ChatPage`、`ExecutionResourcesControl` 和现有舞台组件承载，不增加独立持久化实体。打开或关闭视图不创建人员或工作会话，关闭视图也不等于取消运行；停止操作仍通过执行控制入口发出。
+执行视图由 `features/workbench/ExecutionWorkbench` 共用承载。文件与浏览器以内部 WorkbenchStageModule 纳入同一对话列、资源舞台和调试区域，并复用既有 shell contribution；隐藏模块保留编辑草稿和受控页面。ChatPage 组合 Manual 入口，Teams 工作视图复用同一执行组件，不增加视图持久化实体。当前模块合同用于产品内部装配，不提供外部 Workbench UI SDK。
 
-当前工作会话只由团队与成员的显式选择决定。成员选择失效时只在已选团队内恢复，不按相同目录、站点或资源空间合并人员会话。
+Manual 的 folder 选择与 Team 的执行选择分别持有自己的视图引用，不按目录、站点或资源类型合并会话。
 
 项目文件标签支持编辑与保存，沿用原始编码和换行。保存核对打开时的磁盘哈希，外部修改不会静默覆盖草稿；监听目录变化会刷新文件树和未修改的标签，已修改的标签提示冲突。截断内容和历史改动快照只读。编辑器实例不随内容刷新重建，保留光标、滚动位置与撤销记录。
 
@@ -107,7 +115,7 @@ Node 程序及其子进程使用本机访问权限。Node 内部的文件和子�
 
 分层与依赖方向由 `check:main-runtime-boundary` 检查：`bootstrap`（启动与对象图装配，`bootstrap/assembly/Composition.ts` 是组合根）、`application`（`runtime/` 执行协调、`state/` 状态与持久化所有者、`services/` 服务流程）、`domain`（`types/`、`rules/`，不依赖上层）、`adapters`（`ipc/`、`hooks/`、`windows/`）、`infrastructure`（`storage/`、`native/`、`HttpClient.ts`、`StandardNodeRuntime.ts`）、`utils`（无状态纯函数）。
 
-主要服务：配置（`ConfigService`，`config/settings.json`）、账号与设备（`CloudAccountService`、`AccountRuntime`）、模型（`@velaros-ai/velaros/model` 运行时 + `ModelService`）、人员（`PeopleService`）、主聊天（`ConversationRuntime`、`ChatService`）、长期记忆（`MemoryService`）、后台任务与命令台（`ShellHostRegistry`）、项目文件与 Git 状态（`ProjectFileBrowser`、`ProjectGitStatusReader`、`WorkspaceRootService`）、本轮改动（`ConversationRunChanges`）、浏览器（`BrowserService`、`BrowserUserScriptService`）、附件、更新（`DesktopUpdateService`）、Hook（`VelarHookRuntime`、本机 HTTP 端点、命令网关）。
+主要服务：配置（`ConfigService`，`config/settings.json`）、账号与设备（`CloudAccountService`、`AccountRuntime`）、模型（`@velaros-ai/velaros/model` 运行时 + `ModelService`）、人员（`PeopleService`）、团队组织与派发（`TeamService`、`TeamExecutionService`）、主聊天（`ConversationRuntime`、`ChatService`）、长期记忆（`MemoryService`）、后台任务与命令台（`ShellHostRegistry`）、项目文件与 Git 状态（`ProjectFileBrowser`、`ProjectGitStatusReader`、`WorkspaceRootService`）、本轮改动（`ConversationRunChanges`）、浏览器（`BrowserService`、`BrowserUserScriptService`）、附件、更新（`DesktopUpdateService`）、Hook（`VelarHookRuntime`、本机 HTTP 端点、命令网关）。
 
 ## 长期记忆
 
@@ -129,7 +137,7 @@ Desktop 主任务不配置累计模型调用数或 token 额度，worker 通过 
 
 ## 渲染层
 
-- 入口 `main.tsx` → `RootRuntime`（路由、配置、账号、i18n）→ `StartupSequence` → `App`（侧栏、顶栏、页面路由）。页面是静态页表（`pages/registry`）：People、对话、后台任务、归档、个人、用量、设置。路由与导航共用页面表；Person 决定执行主体，团队组织工作会话，当前资源与局部预览决定展示。
+- 入口 `main.tsx` → `RootRuntime`（路由、配置、账号、i18n）→ `StartupSequence` → `App`（侧栏、顶栏、页面路由）。页面是静态页表（`pages/registry`）：Teams、Workspaces、People、后台进程、归档、个人、用量、设置。Teams 提供工作、任务、成员视图；Workspaces 保留 Manual 会话组；People 分人员与模板目录。路由与导航共用页面表，执行视图按规范 sessionId 选择同一会话缓存。
 - 目录：`components/`（通用与业务组件）、`features/`（chat、project、browser、memory、codeViewer、onboarding、shell…）、`hooks/`（聊天运行时与 store、设置、工作区）、`runtime/`（账号、价格、会话投影、会话渲染槽）、`styles/`、`utils/`、`i18n/`、`ipc.ts`（renderer IPC facade，所有调用经 `rendererIpc`）。
 - 设置页是静态的 tab → 分区表：系统、权限、AI 模型、记忆、能力。Feature 变更统一广播，刷新能力页与权限声明；Person 默认引用在主进程装配时解析。
 - 构建期 CSP 注入在 `electron.vite.config.ts`；Vite 陈旧 chunk 的自愈见 [renderer-stale-chunk-selfheal.md](./renderer-stale-chunk-selfheal.md)，widget 的沙箱预览见 [html-artifacts.md](./html-artifacts.md)。
@@ -138,7 +146,7 @@ Desktop 主任务不配置累计模型调用数或 token 额度，worker 通过 
 
 ## 数据根
 
-当前数据格式代际为 6，只接纳同代际标记；不同代际保留原字节并拒绝启动，不读取旧格式或自动迁移，使用新数据目录重新开始。开发版在仓库 `.velaros/data`，正式版在 Electron 的 userData（可用 `VELAROS_DATA_ROOT` 覆盖）。根下有 `config/`（设置）、`logs/`、`electron/`（Electron 自身数据）、`features/`（启停与授权代次）、`skills/`（复用的安装索引、包版本、环境、租约与 npm 缓存）、`plugins/`（发行归档下载与回收）与 `storage/`：`chat/`（`folders.json` 与以完整身份哈希分隔的会话目录）、`people/`（按账号保存不可变人员快照）、`long-term-memory/`（本地适配器按账号与 Person 分区的 Markdown 记忆）、`platform/`（工作会话执行状态、Person 与固定目录绑定）等。Platform 数据跟随当前数据根隔离和回收，不读取或迁移旧的 AppData 共享命名空间。
+当前数据格式代际为 6，只接纳同代际标记；不同代际保留原字节并拒绝启动，不读取旧格式或自动迁移，使用新数据目录重新开始。开发版在仓库 `.velaros/data`，正式版在 Electron 的 userData（可用 `VELAROS_DATA_ROOT` 覆盖）。根下有 `config/`（设置）、`logs/`、`electron/`（Electron 自身数据）、`features/`（启停与授权代次）、`skills/`（复用的安装索引、包版本、环境、租约与 npm 缓存）、`plugins/`（发行归档下载与回收）与 `storage/`：`chat/`（`folders.json` 与以完整身份哈希分隔的会话目录）、`people/`（按账号保存人员快照的 `people.json` 和自定义模板的 `templates.json`）、`teams/`（按账号保存团队聚合的 `teams.json`）、`long-term-memory/`（本地适配器按账号与 Person 分区的 Markdown 记忆）、`platform/`（工作会话执行状态与固定身份、目录绑定）等。Platform 数据跟随当前数据根隔离和回收，不读取或迁移旧的 AppData 共享命名空间。
 
 ## 构建
 
@@ -149,7 +157,8 @@ Desktop 主任务不配置累计模型调用数或 token 额度，worker 通过 
 ## 当前状态
 
 - 已接回当前 Platform：主聊天（ScriptAct）、项目文件与 Git 状态、本轮改动卡（只看不回推）、命令台与后台任务、长期记忆、路径打开与定位、Office 文件预览、浏览器。
-- People 提供人物模板、人员快照和团队工作入口；Feature 统一安装与能力管理，内部 Skill 提供操作知识。旧插件作为发行来源适配，当前分发目录提供 MarkItDown；官方可视化能力复用 widget 展示链路。
+- Team 提供长期团队、Leader 组织工具、独立任务执行与产物验收；People 提供系统及自定义模板、不可变人员快照和配置副本。Manual 保留三类工作区入口，双方复用同一 Workbench 与 Runtime。
+- Feature 统一安装与能力管理，内部 Skill 提供操作知识。旧插件作为发行来源适配，当前分发目录提供 MarkItDown；官方可视化能力复用 widget 展示链路。
 
 ## 工作区与能力组合
 

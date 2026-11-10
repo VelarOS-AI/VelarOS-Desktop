@@ -1,6 +1,7 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
+import { IpcChannel } from '@velaros/ipc'
 import { app } from 'electron'
 
 import type { ComputerSpacePort } from '@velaros-ai/capabilities/computer'
@@ -13,6 +14,7 @@ import type { VelarHookRuntimeApi } from '@main/adapters/hooks/VelarHookRuntime'
 
 import { withHookStreamEvents } from '../../adapters/hooks/HookStreamEvents'
 import { ChatStreamBridge } from '../../adapters/ipc/ChatStreamBridge'
+import { typedIpc } from '../../adapters/ipc/IpcTransport'
 import { createConversationConfiguration } from '../../application/runtime/ConversationConfiguration'
 import { createConversationRuntime } from '../../application/runtime/ConversationRuntime'
 import { createWorkerRunChanges } from '../../application/runtime/RunChangesWorker'
@@ -23,6 +25,7 @@ import type { FeatureService } from '../../application/services/FeatureService'
 import type { MemoryServiceApi } from '../../application/services/MemoryService'
 import type { PeopleServiceApi } from '../../application/services/PeopleService'
 import type { ShellHostRegistryApi } from '../../application/services/ShellHostRegistry'
+import type { TeamExecutionService } from '../../application/services/TeamExecutionService'
 import type { WorkspaceRootServiceApi } from '../../application/services/WorkspaceRootService'
 import type { ExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
 import type { AgentFeedbackApi } from '../../domain/types/FeedbackTypes'
@@ -63,6 +66,7 @@ export function assembleConversation(deps: {
   web: WebSpacePort
   /** 按会话绑好的会话间通信端口。 */
   sessions(sessionId: string): SessionsSpacePort
+  team: TeamExecutionService['context']
 }) {
   const configuration = createConversationConfiguration({
     read: () => ({ chat: deps.configService.chatConfig, system: deps.configService.systemConfig }),
@@ -93,16 +97,17 @@ export function assembleConversation(deps: {
       home: homedir(),
     }),
     memory: async (personId) => deps.memory.forRun(personId),
+    team: deps.team,
     // 人员会话共用各自的受控页面；展示视图不改变浏览器模块或执行绑定。
     web: deps.web,
     sessions: (request) => deps.sessions(request.sessionId),
     browser: (request) => deps.browser.conversation(request.sessionId),
     // 仅采集当前会话树的受控事务，不观察工作目录差量。
     runChanges: createWorkerRunChanges(startRunChangesWorker),
-    stream: (window, sourceSessionId, onRecoveryFailure) =>
+    stream: (sourceSessionId, onRecoveryFailure) =>
       withHookStreamEvents(
         new ChatStreamBridge({
-          window,
+          publish: (envelope) => typedIpc.renderer.broadcast(IpcChannel.Chat_StreamEvent, envelope),
           sourceSessionId,
           onRecoveryFailure,
           recovery: streamRecoveryStore,

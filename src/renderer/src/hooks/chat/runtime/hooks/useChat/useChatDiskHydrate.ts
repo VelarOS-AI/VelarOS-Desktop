@@ -1,8 +1,14 @@
 import { useEffect } from 'react'
+import { useStore } from 'zustand'
 
 import { Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
+import {
+  completeTeamSessionHydration,
+  getTeamCatalog,
+  teamCatalogStore,
+} from '@/features/teams/teamCatalogStore'
 import {
   getChatState,
   setChatDiskSessionHydrated,
@@ -11,6 +17,7 @@ import {
 } from '@/hooks/chat/runtime/models/chatStore'
 import { useMonotonicAsyncRequest } from '@/hooks/useMonotonicAsyncRequest'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
+import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
 import {
   loadAllSessionsFromDisk,
@@ -25,8 +32,11 @@ function markChatStartup(name: string): void {
 }
 
 export function useChatDiskHydrateEffect(): boolean {
+  const { state: account } = useCloudAccount()
+  const isAccountReady = account.status === 'ready'
   // 水合标记放 store：HMR 重挂载后不重复触发磁盘加载，依赖它的副作用也能拿到一致值。
   const isHydrated = useChatStore((state) => state.diskSessionHydrated)
+  const teamEpoch = useStore(teamCatalogStore, (state) => state.epoch)
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const {
     abandonInFlightRequests: abandonDiskSessionHydrate,
@@ -39,10 +49,12 @@ export function useChatDiskHydrateEffect(): boolean {
     if (isHydrated) return
 
     const generation = startDiskSessionHydrate()
-    const isActive = (): boolean => isDiskSessionHydrateGenerationActive(generation)
+    const isActive = (): boolean =>
+      isDiskSessionHydrateGenerationActive(generation) &&
+      teamCatalogStore.getState().epoch === teamEpoch
     const merge = new ChatDiskHydrationMerge(getChatState())
     const reportInteractionError = (error: unknown): void => {
-      if (!isDiskSessionHydrateGenerationActive(generation)) return
+      if (!isActive()) return
       messageLatest.current.error({
         title: tLatest.current('workspace.chatLoadFailed'),
         description: AppError.getMessage(error),
@@ -51,12 +63,24 @@ export function useChatDiskHydrateEffect(): boolean {
 
     void (async (): Promise<void> => {
       markChatStartup('chat-disk-hydrate:started')
+      const catalogRequest = isAccountReady
+        ? getTeamCatalog().catch((error: unknown) => {
+            reportInteractionError(error)
+            return null
+          })
+        : Promise.resolve(null)
       // folder 注册表持有成员分组与明确选择。
       const registry = await loadFolderRegistryFromDisk()
       markChatStartup('chat-folder-registry:loaded')
       if (!isActive()) return
-      const startupState = await loadStartupSessionFromDisk(reportInteractionError, isActive)
-      if (!isDiskSessionHydrateGenerationActive(generation)) return
+      const teamCatalog = await catalogRequest
+      if (!isActive()) return
+      const startupState = await loadStartupSessionFromDisk(
+        reportInteractionError,
+        isActive,
+        teamCatalog
+      )
+      if (!isActive()) return
 
       if (startupState) {
         setChatState((prev) =>
@@ -70,8 +94,8 @@ export function useChatDiskHydrateEffect(): boolean {
         markChatStartup('chat-startup-session:committed-to-store')
       }
 
-      const diskState = await loadAllSessionsFromDisk(reportInteractionError, isActive)
-      if (!isDiskSessionHydrateGenerationActive(generation)) return
+      const diskState = await loadAllSessionsFromDisk(reportInteractionError, isActive, teamCatalog)
+      if (!isActive()) return
 
       if (!diskState) {
         if (registry) {
@@ -84,6 +108,7 @@ export function useChatDiskHydrateEffect(): boolean {
             })
           )
         }
+        if (teamCatalog && isActive()) completeTeamSessionHydration()
         return
       }
 
@@ -96,11 +121,14 @@ export function useChatDiskHydrateEffect(): boolean {
         })
       )
       markChatStartup('chat-all-sessions:committed-to-store')
+      if (teamCatalog && isActive()) completeTeamSessionHydration()
     })()
       .then(() => {
+        if (!isActive()) return
         completeDiskSessionHydrateIfActive(generation, () => setChatDiskSessionHydrated(true))
       })
       .catch((error) => {
+        if (!isActive()) return
         Log.tag('chat-persistence').error('useChatDiskHydrateEffect failed', { error })
         completeDiskSessionHydrateIfActive(generation, () => {
           messageLatest.current.error({
@@ -118,9 +146,11 @@ export function useChatDiskHydrateEffect(): boolean {
     completeDiskSessionHydrateIfActive,
     isDiskSessionHydrateGenerationActive,
     isHydrated,
+    isAccountReady,
     messageLatest,
     tLatest,
     startDiskSessionHydrate,
+    teamEpoch,
   ])
 
   return isHydrated

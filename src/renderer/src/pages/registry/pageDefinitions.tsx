@@ -12,6 +12,7 @@ import { ChatConversationSkeleton } from '@velaros-ai/ui/conversation'
 import { definePage, type PageDefinition } from './pageTypes'
 
 const LazyChatPage = lazy(() => import('../ChatPage'))
+const LazyTeamsPage = lazy(() => import('../TeamsPage'))
 const LazyTasksPage = lazy(() => import('../TasksPage'))
 const LazyPeoplePage = lazy(() => import('../PeoplePage'))
 const LazyProfilePage = lazy(() => import('../ProfilePage'))
@@ -21,23 +22,37 @@ const LazySettingsPage = lazy(() => import('../SettingsPage'))
 
 export const PageDefinitionList = [
   definePage({
+    id: 'teams',
+    path: '/teams',
+    labelKey: 'teams.title',
+    icon: UsersThreeIcon,
+    order: 0,
+    showInSidebar: true,
+    render: ({ chat }) => (
+      <Suspense fallback={<ChatConversationSkeleton />}>
+        <LazyTeamsPage
+          conversationRefreshKey={chat.conversationVersion}
+          onOpenSettingsLocation={chat.onOpenSettingsLocation}
+          debugOpen={chat.debugOpen}
+          onDebugOpenChange={chat.onDebugOpenChange}
+        />
+      </Suspense>
+    ),
+  }),
+  definePage({
     id: 'chat',
     path: '/chat',
-    labelKey: 'common.chat',
+    labelKey: 'teams.workspaces',
     icon: ChatCircleTextIcon,
-    order: 0,
+    order: 5,
     showInSidebar: true,
     render: ({ chat }) => (
       <Suspense fallback={<ChatConversationSkeleton />}>
         <LazyChatPage
           conversationRefreshKey={chat.conversationVersion}
-          browserStartPageActive={chat.browserStartPageActive}
           onOpenSettingsLocation={chat.onOpenSettingsLocation}
-          onCloseBrowserStartPage={chat.onCloseBrowserStartPage}
-          onBrowserLayoutActiveChange={chat.onBrowserLayoutActiveChange}
           debugOpen={chat.debugOpen}
           onDebugOpenChange={chat.onDebugOpenChange}
-          onOpenBrowserStartPage={chat.onOpenBrowserStartPage}
         />
       </Suspense>
     ),

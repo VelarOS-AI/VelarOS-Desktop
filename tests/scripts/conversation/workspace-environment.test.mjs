@@ -156,7 +156,7 @@ test('three workspaces isolate default instructions while exposing authorized on
       assert.match(instructions, /Node.js ESM/)
       assert.equal(instructions.includes('import {commit, inspect, undo}'), space === 'project')
       assert.equal(instructions.includes('inspect({maxTextChars:4000'), space === 'browser')
-      assert.equal(instructions.includes('新增测试'), space === 'project')
+      assert.equal(instructions.includes('新增测试'), false)
       assert.equal(instructions.includes('rgPath'), space === 'project')
     })
   }

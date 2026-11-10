@@ -21,13 +21,11 @@ export interface UseChatBrowserWorkspaceSurfaceOptions {
 }
 
 /**
- * 聊天使用的稳定浏览器工作区视图模型，包含地址、布局标记和导航舞台。
- * 由浏览器工作区表面钩子返回，用于接入表面和外壳钩子。
+ * 浏览器资源模块的地址、页面和导航端口；工作台布局不归模块持有。
  */
 export interface ChatBrowserWorkspaceSurfaceModel {
   browserContext: Nullable<BrowserSiteContext>
   browserSiteUrls: string[]
-  isBrowserLayoutActive: boolean
   openBrowserHome: () => Promise<void>
   openBrowserLink: (url: string) => void
   selectBrowserSite: (url: string) => void

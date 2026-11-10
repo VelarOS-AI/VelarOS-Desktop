@@ -18,6 +18,11 @@ const templates = [
   {
     id: 'product',
     version: 1,
+    origin: 'system',
+    name: 'Product',
+    description: 'Define product requirements.',
+    categoryPath: ['Product'],
+    tags: ['requirements'],
     configuration: {
       instructions: 'Define the product scope and acceptance criteria.',
       preferences: { language: 'auto', responseStyle: 'concise' },
@@ -28,6 +33,11 @@ const templates = [
   {
     id: 'engineering',
     version: 1,
+    origin: 'system',
+    name: 'Engineer',
+    description: 'Implement software.',
+    categoryPath: ['Engineering'],
+    tags: ['development'],
     configuration: {
       instructions: 'Implement the requested software with focused validation.',
       preferences: { language: 'auto', responseStyle: 'concise' },

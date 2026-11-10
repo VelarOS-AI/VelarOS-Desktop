@@ -19,7 +19,7 @@ export function shouldPersistChatSessionToDisk(session: ChatSession): boolean {
   return (
     (session.personId === null || isNonBlankString(session.personId)) &&
     isNonBlankString(session.id) &&
-    isNonBlankString(session.folderId)
+    (session.folderId === null || isNonBlankString(session.folderId))
   )
 }
 

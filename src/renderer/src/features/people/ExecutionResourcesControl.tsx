@@ -2,6 +2,7 @@
 import { type ReactElement, useState } from 'react'
 import { BrowserIcon } from '@phosphor-icons/react/dist/csr/Browser'
 import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen'
+import { useStore } from 'zustand'
 
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
@@ -9,6 +10,7 @@ import { Inline } from '@velaros-ai/ui/primitives/layout/Inline'
 import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
 
+import { teamCatalogStore } from '@/features/teams/teamCatalogStore'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
 
@@ -21,11 +23,20 @@ export function ExecutionResourcesControl({
 }): Nullable<ReactElement> {
   const { t, locale } = useI18n()
   const resources = useExecutionResources(sessionId)
+  const descriptor = useStore(
+    teamCatalogStore,
+    (state) =>
+      state.catalog?.teams
+        .flatMap((team) => team.sessions)
+        .find((entry) => entry.id === sessionId) ?? null
+  )
   const [browserOpen, setBrowserOpen] = useState(false)
   const [url, setUrl] = useState('')
   const session = resources.session
   if (!session || session.personId === undefined) return null
   const hasStarted = session.messages.length > 0 || session.isStreaming
+  const canChooseDirectory =
+    !descriptor && session.folderId !== null && !session.rootPath && !hasStarted
   const open = async (): Promise<void> => {
     if (await resources.openBrowser(url.trim())) setBrowserOpen(false)
   }
@@ -35,16 +46,18 @@ export function ExecutionResourcesControl({
         size="sm"
         variant="ghost"
         disabled={resources.busy}
-        title={session.rootPath ?? t('people.resources.directoryHint')}
+        title={
+          descriptor
+            ? (descriptor.binding.workspaceRoot ?? t('workspace.systemRoot'))
+            : (session.rootPath ?? t('people.resources.directoryHint'))
+        }
         onClick={() => {
-          if (session.rootPath || hasStarted) resources.showFiles()
-          else void resources.chooseDirectory()
+          if (canChooseDirectory) void resources.chooseDirectory()
+          else resources.showFiles()
         }}
       >
         <FolderOpenIcon size={16} />
-        {t(
-          session.rootPath || hasStarted ? 'people.resources.files' : 'people.resources.directory'
-        )}
+        {t(canChooseDirectory ? 'people.resources.directory' : 'people.resources.files')}
       </Button>
       <Button
         size="sm"

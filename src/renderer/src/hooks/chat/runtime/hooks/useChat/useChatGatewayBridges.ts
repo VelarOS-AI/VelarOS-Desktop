@@ -18,10 +18,12 @@ import { AppError, isBlank, isPresent, isTrue, Log, toOptional } from '@velaros-
 import { Result } from '@velaros-ai/velaros/core/result'
 
 import { createCommunicationMessage } from '@shared/conversation/ConversationCommunication'
+import { teamCatalogStore } from '@/features/teams/teamCatalogStore'
 import { preloadChatComposerReasoning } from '@/hooks/chat/composer/useChatComposerDraftState'
 import {
   bumpChatConversationVersion,
   getChatState,
+  selectTeamExecution,
   setChatState,
   updateChatSession,
   useChatStore,
@@ -276,13 +278,21 @@ export function useChatGatewayBridges({
    * 界面永远停在原成员(真机踩坑;send 只在新建分支里激活过 folder)。
    */
   const handleHookFocusSession = useMemoizedFn((event: ChatHookFocusSessionEvent): void => {
-    // 选中只有在聊天页才可见:主窗口停在设置/归档等页面时,先拉回聊天页(hash 路由)。
-    if (!window.location.hash.startsWith('#/chat')) {
-      window.location.hash = '#/chat'
-    }
     const target = getChatState().sessions.find((session) => session.id === event.sessionId)
     // 未登记目标不参与自动化寻址。
     if (!target || target.personId === undefined) return
+    if (target.folderId === null) {
+      const team = teamCatalogStore
+        .getState()
+        .catalog?.teams.find((entry) => entry.sessions.some((session) => session.id === target.id))
+      if (!team) return
+      selectTeamExecution({ teamId: team.id, sessionId: target.id })
+      window.location.hash = `#/teams?${new URLSearchParams({ team: team.id, view: 'work', session: target.id }).toString()}`
+      flushSessionCache(target.id)
+      return
+    }
+    selectTeamExecution(null)
+    if (!window.location.hash.startsWith('#/chat')) window.location.hash = '#/chat'
     const state = getChatState()
     const folder = state.folders.find((entry) => entry.id === target.folderId)
     if (!folder || isPresent(folder.archivedAt)) return

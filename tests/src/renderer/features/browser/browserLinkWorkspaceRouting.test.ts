@@ -7,10 +7,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { mock, spyOn } from 'bun:test'
 
-import {
-  resolveBrowserLinkWorkspaceAction,
-  shouldOpenBrowserSideChatInitially,
-} from '../../../../../src/renderer/src/features/browser/browserLinkWorkspaceRouting'
+import { resolveBrowserLinkWorkspaceAction } from '../../../../../src/renderer/src/features/browser/browserLinkWorkspaceRouting'
 import { shouldPresentBrowserWorkspaceStage } from '../../../../../src/renderer/src/features/browser/browserWorkspacePresentation'
 
 void describe('browser link workspace routing', () => {
@@ -91,65 +88,6 @@ void describe('browser link workspace routing', () => {
     assert.doesNotMatch(stageSource, /setAttribute\(['"]allowpopups['"]/u)
   })
 
-  void test('does not show an inert scroll navigator button on an empty linked chat', () => {
-    const pageSource = readFileSync(
-      new URL('../../../../../src/renderer/src/pages/ChatPage.tsx', import.meta.url),
-      'utf8'
-    )
-    const panelSource = readFileSync(
-      new URL(
-        '../../../../../src/renderer/src/features/chat/surfaces/LinkedChatPanel.tsx',
-        import.meta.url
-      ),
-      'utf8'
-    )
-
-    assert.match(pageSource, /sideChatNavigatorAvailable=\{!conversation\.isLanding\}/u)
-    assert.match(panelSource, /\{navigatorAvailable && \(/u)
-  })
-
-  void test('shares the Platform-owned navigator visibility behavior across the side header and pane', () => {
-    const storeSource = readFileSync(
-      new URL(
-        '../../../../../src/renderer/src/features/chat/surfaces/chatScrollNavigatorStore.ts',
-        import.meta.url
-      ),
-      'utf8'
-    )
-    const panelSource = readFileSync(
-      new URL(
-        '../../../../../src/renderer/src/features/chat/surfaces/LinkedChatPanel.tsx',
-        import.meta.url
-      ),
-      'utf8'
-    )
-    const paneSource = readFileSync(
-      new URL(
-        '../../../../../src/renderer/src/features/chat/surfaces/ChatSessionPaneSurface.tsx',
-        import.meta.url
-      ),
-      'utf8'
-    )
-
-    // 侧边聊天的楼层导航默认收起，点头部的开关才出来。
-    assert.match(storeSource, /createChatScrollNavigatorVisibilityStore\(true\)/u)
-    assert.doesNotMatch(storeSource, /useSyncExternalStore|new Set/u)
-    assert.match(
-      panelSource,
-      /useChatScrollNavigatorHidden\(sideChatScrollNavigatorVisibilityStore\)/u
-    )
-    assert.match(panelSource, /<ChatScrollNavigatorVisibilityToggle/u)
-    assert.match(
-      panelSource,
-      /onHiddenChange=\{sideChatScrollNavigatorVisibilityStore\.setHidden\}/u
-    )
-    assert.doesNotMatch(panelSource, /ListMagnifyingGlassIcon/u)
-    assert.match(
-      paneSource,
-      /useChatScrollNavigatorHidden\([\s\S]*sideChatScrollNavigatorVisibilityStore/u
-    )
-  })
-
   void test('restores the browser stage from the persisted resource view', () => {
     assert.equal(shouldPresentBrowserWorkspaceStage('browser'), true)
     assert.equal(shouldPresentBrowserWorkspaceStage('files'), false)
@@ -182,23 +120,5 @@ void describe('browser link workspace routing', () => {
       }),
       { kind: 'ignore' }
     )
-  })
-
-  void test('starts a browser view without messages with the side chat hidden', () => {
-    assert.equal(
-      shouldOpenBrowserSideChatInitially({
-        browserSiteUrl: 'https://github.com/trending',
-        isLanding: true,
-      }),
-      false
-    )
-    assert.equal(
-      shouldOpenBrowserSideChatInitially({
-        browserSiteUrl: 'https://github.com/trending',
-        isLanding: false,
-      }),
-      true
-    )
-    assert.equal(shouldOpenBrowserSideChatInitially({ isLanding: true }), true)
   })
 })

@@ -161,7 +161,7 @@ function createWorkspaceContext({
   return {
     id,
     personId,
-    folderId: toNullable(folderId?.trim()) ?? '',
+    folderId: toNullable(folderId?.trim()),
     title:
       title?.trim() ||
       (isSiteBoundSpace(space)
@@ -213,7 +213,7 @@ export interface CreateSessionOptions {
   id?: string
   personId?: LooseOptional<string>
   /** 所属 folder id；省略时默认 = 该会话自身 id（自成一个 folder，主要用于测试/独立成员）。 */
-  folderId?: string
+  folderId?: LooseOptional<string>
   /** 工作区名称；省略时由 space/projectRef 派生（系统→Workspace，项目→repo 名，浏览器→站点）。 */
   title?: LooseOptional<string>
   createdAt?: number
@@ -231,7 +231,7 @@ export interface CreateSessionOptions {
 /** 创建一个工作区固定的成员会话（ChatSession）。 */
 export function createSession(options: CreateSessionOptions = {}): ChatSession {
   const id = options.id ?? genSessionId()
-  const folderId = toNullable(options.folderId?.trim()) ?? id
+  const folderId = options.folderId === null ? null : (toNullable(options.folderId?.trim()) ?? id)
   return createWorkspaceContext({
     id,
     personId: options.personId ?? null,

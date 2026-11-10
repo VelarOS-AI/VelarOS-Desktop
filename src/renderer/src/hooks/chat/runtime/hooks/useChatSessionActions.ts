@@ -11,7 +11,13 @@ import { deletePersistedChatSession } from '@/hooks/chat/runtime/ipc/chatSession
 import { isChatSessionBusy } from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
 import { chatSessionLifecycleOperations } from '@/hooks/chat/runtime/models/chatSessionLifecycleOperations'
 import { isWorkspaceSessionRenameAllowed } from '@/hooks/chat/runtime/models/chatSessionRenamePolicy'
-import { chatStore, getChatState, setChatState } from '@/hooks/chat/runtime/models/chatStore'
+import {
+  chatStore,
+  getChatState,
+  getDisplayedChatSession,
+  selectTeamExecution,
+  setChatState,
+} from '@/hooks/chat/runtime/models/chatStore'
 import type { ChatSession, ChatState } from '@/hooks/chat/runtime/models/chatTypes'
 import { saveFolderRegistryToDiskSync } from '@/hooks/chat/state/session/chatSessionDiskIO'
 import { syncSelectedWorkspaceContextForSpace } from '@/hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
@@ -37,7 +43,6 @@ import {
   unarchiveFolderInChatState,
   unarchiveFolderMemberInChatState,
 } from '../../state/session/chatFolderState'
-import { getSelectedChatSession } from '../../state/session/chatSessionSelection.pure'
 
 type ChatSessionGoalMode = ChatSession['goalMode']
 
@@ -107,6 +112,7 @@ export function useChatSessionActions({
 
   const startNewFolder = useCallback(
     (options: { readonly title?: string } = {}): string => {
+      selectTeamExecution(null)
       let folderId = ''
       commitLifecycleChange((prev) => {
         const result = createEmptyFolderInChatState(prev, options)
@@ -120,6 +126,7 @@ export function useChatSessionActions({
   )
 
   const clearActiveSessionSelection = useCallback((): void => {
+    selectTeamExecution(null)
     if (!getChatState().activeFolderId) return
 
     setChatState((prev) => (prev.activeFolderId ? { ...prev, activeFolderId: '' } : prev))
@@ -129,6 +136,7 @@ export function useChatSessionActions({
   // 此入口的 sessionId 表示团队 id，memberSessionId 表示团队已登记的工作会话 id。
   const selectSession = useCallback(
     (sessionId: string, memberSessionId?: LooseOptional<string>): void => {
+      selectTeamExecution(null)
       const state = getChatState()
       const memberId = memberSessionId?.trim()
 
@@ -196,7 +204,7 @@ export function useChatSessionActions({
   const setSessionGoalMode = useCallback(
     (goalMode: ChatSessionGoalMode, options?: { sessionId?: LooseOptional<string> }): void => {
       setChatState((prev) => {
-        const activeId = toNullable(options?.sessionId?.trim()) ?? getSelectedChatSession(prev)?.id
+        const activeId = toNullable(options?.sessionId?.trim()) ?? getDisplayedChatSession().id
         return {
           ...prev,
           sessions: prev.sessions.map((session) =>
@@ -221,7 +229,7 @@ export function useChatSessionActions({
       const nextSelectedModel = model.trim()
 
       setChatState((prev) => {
-        const activeId = toNullable(options?.sessionId?.trim()) ?? getSelectedChatSession(prev)?.id
+        const activeId = toNullable(options?.sessionId?.trim()) ?? getDisplayedChatSession().id
         return {
           ...prev,
           sessions: prev.sessions.map((session) =>

@@ -36,13 +36,16 @@ void describe('chat thinking visibility', () => {
   })
 })
 
-void test('the page owns thinking visibility for both the chat column and worker stage', () => {
+void test('the common workbench owns thinking visibility for the chat and resource modules', () => {
   const page = readFileSync(
-    new URL('../../../../../src/renderer/src/pages/ChatPage.tsx', import.meta.url),
+    new URL(
+      '../../../../../src/renderer/src/features/workbench/ExecutionWorkbench.tsx',
+      import.meta.url
+    ),
     'utf8'
   )
   const source = ts.createSourceFile(
-    'ChatPage.tsx',
+    'ExecutionWorkbench.tsx',
     page,
     ts.ScriptTarget.Latest,
     true,
@@ -65,7 +68,7 @@ void test('the page owns thinking visibility for both the chat column and worker
     /composer\.control\.input\.thinkingVisibility\?\.value/
   )
   assert.match(provider.getText(source), /ChatDebugSplitSurface/)
-  assert.match(provider.getText(source), /LazyChatBrowserStageEntryPoint/)
+  assert.match(page, /LazyChatBrowserStageEntryPoint/)
   const pane = readFileSync(
     new URL(
       '../../../../../src/renderer/src/features/chat/surfaces/ChatSessionPaneSurface.tsx',

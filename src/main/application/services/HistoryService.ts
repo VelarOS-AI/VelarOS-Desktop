@@ -45,6 +45,7 @@ export interface HistoryServiceOptions {
   recovery: Pick<StreamRecoveryStoreApi, 'acknowledge' | 'closeSession' | 'flush'>
   stopSession(sessionId: string): Promise<void>
   observers: readonly HistoryObserver[]
+  validateSession?(sessionId: string, snapshot: ChatSessionStateSaveSnapshot): void
 }
 
 /** 历史写入、恢复和删除由同一 owner 管理，退出回执覆盖全部已接受工作。 */
@@ -69,6 +70,7 @@ export class HistoryService implements HistoryServiceApi {
     this.operations.assertOpen(request.sessionId)
     const { sessionId, snapshot } = structuredClone(request)
     if (!isChatSessionStateSaveSnapshot(snapshot)) return Promise.reject(historySnapshotError())
+    this.options.validateSession?.(sessionId, snapshot)
     this.notify(sessionId, 'saving', (observer) => observer.saving?.(sessionId, snapshot))
     return this.operations.track(sessionId, this.saveSnapshot(sessionId, snapshot))
   }
@@ -91,6 +93,7 @@ export class HistoryService implements HistoryServiceApi {
     this.operations.assertOpen(request.sessionId)
     const { sessionId, snapshot } = structuredClone(request)
     if (!isChatSessionStateSaveSnapshot(snapshot)) throw historySnapshotError()
+    this.options.validateSession?.(sessionId, snapshot)
     const sequence = readChatStreamRecoveryCheckpoint(
       snapshot.session.streamRecoveryCheckpoint
     ).sequence

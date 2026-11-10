@@ -23,6 +23,11 @@ interface PlaceholderConversation {
   session: ChatSession
 }
 
+interface ExecutionSelection {
+  teamId: string
+  sessionId: string
+}
+
 export interface ChatStoreState {
   chat: ChatState
   /** 会话结构变更计数：新建/切换/回退等需要重置滚动或视图的时机 +1。 */
@@ -35,6 +40,8 @@ export interface ChatStoreState {
   queueDrainVersion: number
   /** 没有可见选中成员时持有的占位对话；写入时实体化。 */
   placeholder: Nullable<PlaceholderConversation>
+  /** 只选择团队执行视图，不保存组织关系或另一份会话。 */
+  executionSelection: Nullable<ExecutionSelection>
 }
 
 function createPlaceholderConversation(chat: ChatState): PlaceholderConversation {
@@ -77,6 +84,7 @@ function createChatStoreState(): ChatStoreState {
     queuedSubmissionsBySession: {},
     queueDrainVersion: 0,
     placeholder: null,
+    executionSelection: null,
   })
 }
 
@@ -227,7 +235,62 @@ export function useChatStore<T>(selector: (state: ChatStoreState) => T): T {
 
 /** 界面显示选中成员；没有真实选中成员时显示欢迎页占位会话。 */
 export function getDisplayedChatSession(
-  state: Pick<ChatStoreState, 'chat' | 'placeholder'> = chatStore.getState()
+  state: Pick<ChatStoreState, 'chat' | 'placeholder'> &
+    Partial<Pick<ChatStoreState, 'executionSelection'>> = chatStore.getState()
 ): ChatSession {
+  if (state.executionSelection) {
+    const selected = state.chat.sessions.find(
+      (session) => session.id === state.executionSelection!.sessionId && session.folderId === null
+    )
+    if (selected) return selected
+  }
   return getSelectedChatSession(state.chat) ?? state.placeholder!.session
+}
+
+/** 选中已准入缓存中的团队会话；不存在时不显示其他会话代替。 */
+export function selectTeamExecution(selection: Nullable<ExecutionSelection>): void {
+  chatStore.setState((state) => {
+    if (
+      state.executionSelection?.teamId === selection?.teamId &&
+      state.executionSelection?.sessionId === selection?.sessionId
+    )
+      return state
+    if (
+      selection &&
+      !state.chat.sessions.some(
+        (session) => session.id === selection.sessionId && session.folderId === null
+      )
+    )
+      throw new RendererError('Team execution session has not been admitted')
+    return {
+      ...state,
+      executionSelection: selection,
+      conversationVersion: state.conversationVersion + 1,
+    }
+  })
+}
+
+/** 换号时只移除团队展示缓存，持久会话与组织资料仍由主进程保留。 */
+export function discardTeamSessionProjections(): string[] {
+  const ids = new Set(
+    chatStore
+      .getState()
+      .chat.sessions.filter((session) => session.folderId === null)
+      .map((session) => session.id)
+  )
+  if (!ids.size) return []
+  chatStore.setState((state) =>
+    reconcilePlaceholder({
+      ...state,
+      executionSelection: null,
+      chat: {
+        ...state.chat,
+        sessions: state.chat.sessions.filter((session) => !ids.has(session.id)),
+      },
+      queuedSubmissionsBySession: Object.fromEntries(
+        Object.entries(state.queuedSubmissionsBySession).filter(([id]) => !ids.has(id))
+      ),
+    })
+  )
+  return [...ids]
 }

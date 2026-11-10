@@ -6,6 +6,7 @@ import { type MessageKey } from '@/i18n/messages/index'
 import type { SettingsFocusTarget, SettingsTab } from './settingsRouteContract'
 
 export const PageIds = [
+  'teams',
   'chat',
   'people',
   'tasks',
@@ -21,12 +22,8 @@ export type PagePath = `/${string}`
 export interface PageRouteContext {
   chat: {
     conversationVersion: number
-    browserStartPageActive: boolean
     debugOpen: boolean
-    onCloseBrowserStartPage: () => void
-    onBrowserLayoutActiveChange: (active: boolean) => void
     onDebugOpenChange: (open: boolean | ((previous: boolean) => boolean)) => void
-    onOpenBrowserStartPage: () => void
     onOpenSettingsLocation: (tab: SettingsTab, focus: SettingsFocusTarget) => void
   }
   settings: {

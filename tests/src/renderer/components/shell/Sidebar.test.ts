@@ -16,7 +16,7 @@ import {
 import { createFreshFolder } from '@/hooks/chat/state/session/chatSessionFactories'
 import { PageIds } from '@/pages/registry/pageTypes'
 
-void test('all pages retain person execution sessions and distinguish team creation from member navigation', async () => {
+void test('Manual session navigation remains separate from the primary Teams entry', async () => {
   const initial = createFreshFolder({
     space: 'project',
     projectRef: '/work/Mars',
@@ -27,6 +27,7 @@ void test('all pages retain person execution sessions and distinguish team creat
   folder.title = 'Mars'
   const events: string[] = []
   let list!: SidebarSessionListControl
+  let listRendered = false
   let navigation!: SidebarNavigationControl
   const noop = (): void => {}
   await mock.module('@/hooks/chat/runtime/hooks/useChat', () => ({
@@ -57,6 +58,7 @@ void test('all pages retain person execution sessions and distinguish team creat
   await mock.module('@/components/shell/sidebar/SidebarSessionList', () => ({
     SidebarSessionList: ({ control }: { control: SidebarSessionListControl }) => {
       list = control
+      listRendered = true
       return null
     },
   }))
@@ -74,6 +76,7 @@ void test('all pages retain person execution sessions and distinguish team creat
   }))
   const { Sidebar } = await import('@/components/shell/Sidebar')
   for (const activePageId of PageIds) {
+    listRendered = false
     renderToStaticMarkup(
       createElement(Sidebar, {
         control: {
@@ -86,26 +89,42 @@ void test('all pages retain person execution sessions and distinguish team creat
         },
       })
     )
-    assert.deepEqual(
-      list.folderGroups.map((group) => group.folderId),
-      [folder.id]
-    )
-    assert.deepEqual(
-      list.sessions.map((item) => item.memberSessionId),
-      [session.id]
-    )
-    assert.equal(list.activeSessionVisible, activePageId === 'chat')
-    assert.deepEqual(
-      navigation.pages.map((page) => page.id),
-      ['chat', 'people', 'tasks', 'settings']
-    )
+    if (activePageId === 'chat') {
+      assert(listRendered)
+      const current: SidebarSessionListControl = list
+      assert.deepEqual(
+        current.folderGroups.map((group) => group.folderId),
+        [folder.id]
+      )
+      assert.deepEqual(
+        current.sessions.map((item) => item.memberSessionId),
+        [session.id]
+      )
+      assert.equal(current.activeSessionVisible, true)
+    } else assert.equal(listRendered, false)
+    assert.equal(navigation.pages[0]!.id, 'teams')
+    assert(navigation.pages.some((page) => page.id === 'chat'))
   }
-  assert.equal(list.actions.onStartNewFolder(), 'new-folder')
+  renderToStaticMarkup(
+    createElement(Sidebar, {
+      control: {
+        activePageId: 'chat',
+        collapsed: false,
+        onToggleSidebar: noop,
+        onNavigate: (page) => {
+          events.push(`nav:${page}`)
+        },
+      },
+    })
+  )
+  assert(listRendered)
+  const manualList: SidebarSessionListControl = list
+  assert.equal(manualList.actions.onStartNewFolder(), 'new-folder')
   assert.deepEqual(events.splice(0), ['new-folder', 'nav:chat'])
-  list.actions.onAddPersonToFolder(folder.id)
+  manualList.actions.onAddPersonToFolder(folder.id)
   assert.deepEqual(events.splice(0), [`select:${folder.id}`, 'nav:people'])
-  list.actions.onNavigateChat()
+  manualList.actions.onNavigateChat()
   assert.deepEqual(events.splice(0), ['nav:chat'])
   navigation.onNavigate('chat')
-  assert.deepEqual(events, ['clear', 'nav:chat'])
+  assert.deepEqual(events, ['nav:chat'])
 })

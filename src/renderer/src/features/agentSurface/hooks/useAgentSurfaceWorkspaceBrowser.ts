@@ -1,15 +1,35 @@
+// 需要网页舞台的 Agent 表面在这里组合资源和页面控制，不经工作台私有聚合。
+import { toNullable } from '@velaros-ai/velaros/core'
+
 import {
-  useChatPageWorkspaceBrowserSlice,
-  type UseChatPageWorkspaceBrowserSliceParams,
-  type UseChatPageWorkspaceBrowserSliceResult,
-} from '@/features/chat/hooks/useChatPageSurface/index'
+  type ChatBrowserWorkspaceSurfaceModel,
+  useChatBrowserWorkspaceSurface,
+} from '@/features/browser/hooks/useChatBrowserWorkspaceSurface'
 
-type UseAgentSurfaceWorkspaceBrowserParams = UseChatPageWorkspaceBrowserSliceParams
-type UseAgentSurfaceWorkspaceBrowserResult = UseChatPageWorkspaceBrowserSliceResult
+import {
+  useAgentSurfaceWorkspace,
+  type UseAgentSurfaceWorkspaceParams,
+  type UseAgentSurfaceWorkspaceResult,
+} from './useAgentSurfaceWorkspace'
 
-// @arch-guard:suspend code-style/forbid-trivial-function-wrapper 理由：agent surface 对外适配边界，禁止业务模块直接耦合聊天页内部工作区 hook。
-export function useAgentSurfaceWorkspaceBrowser(
-  params: UseAgentSurfaceWorkspaceBrowserParams
-): UseAgentSurfaceWorkspaceBrowserResult {
-  return useChatPageWorkspaceBrowserSlice(params)
+interface UseAgentSurfaceWorkspaceBrowserResult extends UseAgentSurfaceWorkspaceResult {
+  browserSurface: ChatBrowserWorkspaceSurfaceModel
+}
+
+export function useAgentSurfaceWorkspaceBrowser({
+  sessionId,
+  workspaceRefreshKey,
+}: UseAgentSurfaceWorkspaceParams): UseAgentSurfaceWorkspaceBrowserResult {
+  const workspace = useAgentSurfaceWorkspace({ sessionId, workspaceRefreshKey })
+  const { workspaceOverview, persistedWorkspace, enterBrowserSite, leaveBrowserSite } = workspace
+  const browserSurface = useChatBrowserWorkspaceSurface({
+    browserContext: toNullable(workspaceOverview?.browserSiteContext),
+    enterBrowserSite,
+    leaveBrowserSite,
+    persistedBrowserNavigationHistory: persistedWorkspace.browserNavigationHistory,
+    persistedBrowserNavigationHistoryIndex: persistedWorkspace.browserNavigationHistoryIndex,
+    persistedBrowserSiteUrls: persistedWorkspace.browserSiteUrls,
+    sessionId,
+  })
+  return { ...workspace, browserSurface }
 }

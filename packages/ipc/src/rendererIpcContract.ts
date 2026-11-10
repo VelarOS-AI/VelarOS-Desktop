@@ -95,7 +95,14 @@ import type {
   PersonMemoryRemoveRequest,
   PersonMemoryWriteReceipt,
 } from './desktopMemoryContracts'
-import type { PeopleCatalog, Person, PersonCreateRequest } from './desktopPeopleContracts'
+import type {
+  PeopleCatalog,
+  Person,
+  PersonCloneRequest,
+  PersonCreateRequest,
+  PersonTemplate,
+  PersonTemplateSaveRequest,
+} from './desktopPeopleContracts'
 import {
   type DesktopProjectFilesChangedEvent,
   type DesktopProjectGitStatus,
@@ -118,6 +125,21 @@ import {
   type SystemRevealPathResult,
   type SystemSessionBackgroundTasksTerminateResult,
 } from './desktopSystemContracts'
+import type {
+  Team,
+  TeamArchiveRequest,
+  TeamCatalog,
+  TeamCreateRequest,
+  TeamDispatchReceipt,
+  TeamMemberAddRequest,
+  TeamMemberRemoveRequest,
+  TeamRulesUpdateRequest,
+  TeamTaskAssignRequest,
+  TeamTaskCancelRequest,
+  TeamTaskCreateRequest,
+  TeamTaskDispatchRequest,
+  TeamTaskReviewRequest,
+} from './desktopTeamContracts'
 import type { DesktopFeature, FeatureInstallRequest } from './features'
 import type { PluginPermissionId, PluginPermissionStatus } from './plugins'
 import type {
@@ -172,6 +194,8 @@ export interface RendererIpcBridge {
 interface RendererIpcMethodTable {
   getPeopleCatalog: () => Promise<Result<PeopleCatalog>>
   createPerson: (request: PersonCreateRequest) => Promise<Result<Person>>
+  savePersonTemplate: (request: PersonTemplateSaveRequest) => Promise<Result<PersonTemplate>>
+  clonePerson: (request: PersonCloneRequest) => Promise<Result<Person>>
   onPeopleChanged: (listener: () => void) => () => void
   getUpdateState: () => Promise<Result<DesktopUpdateState>>
   checkForUpdates: () => Promise<Result<DesktopUpdateState>>
@@ -412,7 +436,23 @@ interface RendererIpcMethodTable {
 type RendererIpcMethodPick<K extends keyof RendererIpcMethodTable> = Pick<RendererIpcMethodTable, K>
 
 export interface RendererIpcApi {
-  people: RendererIpcMethodPick<'getPeopleCatalog' | 'createPerson' | 'onPeopleChanged'>
+  teams: {
+    catalog(): Promise<Result<TeamCatalog>>
+    create(request: TeamCreateRequest): Promise<Result<Team>>
+    updateRules(request: TeamRulesUpdateRequest): Promise<Result<Team>>
+    archive(request: TeamArchiveRequest): Promise<Result<Team>>
+    addMember(request: TeamMemberAddRequest): Promise<Result<Team>>
+    removeMember(request: TeamMemberRemoveRequest): Promise<Result<Team>>
+    createTask(request: TeamTaskCreateRequest): Promise<Result<Team>>
+    assignTask(request: TeamTaskAssignRequest): Promise<Result<Team>>
+    dispatchTask(request: TeamTaskDispatchRequest): Promise<Result<TeamDispatchReceipt>>
+    reviewTask(request: TeamTaskReviewRequest): Promise<Result<Team>>
+    cancelTask(request: TeamTaskCancelRequest): Promise<Result<Team>>
+    onChanged(listener: () => void): () => void
+  }
+  people: RendererIpcMethodPick<
+    'getPeopleCatalog' | 'createPerson' | 'savePersonTemplate' | 'clonePerson' | 'onPeopleChanged'
+  >
   app: RendererIpcMethodPick<
     | 'getUpdateState'
     | 'checkForUpdates'

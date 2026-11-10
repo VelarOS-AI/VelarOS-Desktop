@@ -53,17 +53,17 @@ function createArchitecturePaths(rootDir) {
   )
   const RENDERER_CHAT_HOOKS_DIR = resolve(RENDERER_ALIAS_DIR, 'hooks/chat')
 
-  const RENDERER_CHAT_PAGE_SURFACE_DIR = resolve(
+  const RENDERER_EXECUTION_WORKBENCH_FILE = resolve(
     RENDERER_ALIAS_DIR,
-    'features/chat/hooks/useChatPageSurface'
+    'features/workbench/ExecutionWorkbench.tsx'
+  )
+  const RENDERER_EXECUTION_WORKBENCH_SURFACE_DIR = resolve(
+    RENDERER_ALIAS_DIR,
+    'features/workbench/hooks'
   )
   const RENDERER_CHAT_PAGE_COMPOSER_SURFACE_DIR = resolve(
     RENDERER_ALIAS_DIR,
     'features/chat/hooks/useChatPageComposerSurface'
-  )
-  const RENDERER_AGENT_SURFACE_WORKSPACE_BROWSER_FILE = resolve(
-    RENDERER_ALIAS_DIR,
-    'features/agentSurface/hooks/useAgentSurfaceWorkspaceBrowser.ts'
   )
   const RENDERER_CHAT_STREAMING_FILE = resolve(
     RENDERER_ALIAS_DIR,
@@ -84,7 +84,6 @@ function createArchitecturePaths(rootDir) {
     PRELOAD_API_FILE,
     PRELOAD_BRIDGE_FILE,
     PRELOAD_TYPES_FILE,
-    RENDERER_AGENT_SURFACE_WORKSPACE_BROWSER_FILE,
     RENDERER_ALIAS_DIR,
     RENDERER_APP_CONFIG_PROVIDER_MODULE,
     RENDERER_APP_FILE,
@@ -93,7 +92,8 @@ function createArchitecturePaths(rootDir) {
     RENDERER_CHAT_HOOKS_DIR,
     RENDERER_CHAT_PAGE_COMPOSER_SURFACE_DIR,
     RENDERER_CHAT_PAGE_FILE,
-    RENDERER_CHAT_PAGE_SURFACE_DIR,
+    RENDERER_EXECUTION_WORKBENCH_FILE,
+    RENDERER_EXECUTION_WORKBENCH_SURFACE_DIR,
     RENDERER_CHAT_STREAMING_FILE,
     RENDERER_IPC_CONTRACT_FILE,
     RENDERER_IPC_FILE,

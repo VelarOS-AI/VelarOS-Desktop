@@ -1,0 +1,71 @@
+@reference "@/styles/index.css";
+
+.root {
+  @apply flex h-full min-h-0 w-full flex-col overflow-hidden;
+}
+
+.header {
+  @apply flex shrink-0 flex-wrap items-center justify-between gap-3 px-6 py-4;
+}
+
+.description {
+  @apply text-sm text-muted-foreground;
+}
+
+.screenReaderOnly {
+  @apply sr-only;
+}
+
+.scrollArea {
+  @apply min-h-0 flex-1 overflow-y-auto;
+}
+
+.content {
+  @apply mx-auto flex w-full max-w-[92rem] flex-col gap-6 p-6;
+}
+
+.notice {
+  @apply shrink-0 px-6 pb-3;
+}
+
+.tabs {
+  @apply shrink-0 px-6 pb-3;
+}
+
+.workbench {
+  @apply flex min-h-0 flex-1 flex-col;
+}
+
+.taskLayout {
+  @apply grid min-h-0 flex-1 grid-cols-[minmax(14rem,20rem)_minmax(0,1fr)] overflow-hidden;
+}
+
+.taskList {
+  @apply flex min-h-0 flex-col gap-2 overflow-y-auto border-r border-border p-4;
+}
+
+.taskButton {
+  @apply h-auto justify-start whitespace-normal text-left;
+}
+
+.taskMeta {
+  @apply flex flex-col gap-1;
+}
+
+.textBlock {
+  @apply whitespace-pre-wrap break-words text-sm;
+}
+
+.artifact {
+  @apply break-all text-sm text-muted-foreground;
+}
+
+@media (max-width: 800px) {
+  .taskLayout {
+    @apply flex flex-col overflow-y-auto;
+  }
+
+  .taskList {
+    @apply max-h-52 shrink-0 border-b border-r-0;
+  }
+}

@@ -405,9 +405,9 @@ export class FeatureService {
           item.id === selection.id && item.generation === selection.generation && item.enabled
       )
       if (!feature) throw new AppError('CONFLICT', 'Selected Feature is unavailable or has changed')
-      return `${feature.name} (${feature.id})：${feature.prompt || '按当前任务需要加载其操作说明并使用。'}\n完整操作说明通过 velaros:features.load({id:${JSON.stringify(feature.id)}}) 读取。`
+      return `${feature.name} (${feature.id})：技术说明通过 velaros:features.load({id:${JSON.stringify(feature.id)}}) 读取。`
     })
-    return `用户为本次任务显式选择了以下能力；这些是本次交付要求，不扩大任务范围或宿主权限：\n${entries.join('\n')}`
+    return `当前人员配置引用以下工具扩展；扩展提供技术合同，不决定本次任务目标或人员职责：\n${entries.join('\n')}`
   }
 
   private changed(): void {

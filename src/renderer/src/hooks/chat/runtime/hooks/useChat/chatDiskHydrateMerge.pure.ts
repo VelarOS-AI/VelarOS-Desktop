@@ -14,7 +14,7 @@ function hasLiveRuntime(session: Pick<ChatSession, 'isStreaming' | 'runtime'>): 
 
 function hasInMemoryContentOrLiveRun(session: ChatSession): boolean {
   return (
-    (isNonBlankString(session.id) && isNonBlankString(session.folderId)) ||
+    (isNonBlankString(session.id) && session.personId !== undefined) ||
     !isEmpty(session.messages) ||
     hasLiveRuntime(session)
   )
@@ -165,7 +165,8 @@ export class ChatDiskHydrationMerge {
     })
     const sessions = mergeDiskSessionsPreservingInMemory(current, mergedDisk).filter(
       (session) =>
-        !this.deletedSessionIds.has(session.id) && !this.deletedFolderIds.has(session.folderId)
+        !this.deletedSessionIds.has(session.id) &&
+        (session.folderId === null || !this.deletedFolderIds.has(session.folderId))
     )
     const diskFolders = restoreFoldersFromRegistry(registry, sessions)
     const registryFolderIds = new Set(registry?.folders.map((folder) => folder.id) ?? [])

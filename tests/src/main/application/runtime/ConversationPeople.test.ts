@@ -5,7 +5,6 @@ import { join } from 'node:path'
 
 import { type ChatSendRequest, IpcChannel } from '@velaros/ipc'
 import { afterEach, expect, test } from 'bun:test'
-import type { BrowserWindow } from 'electron'
 
 import { AppError } from '@velaros-ai/velaros/core/error'
 import type { ModelDriver } from '@velaros-ai/velaros/model'
@@ -238,10 +237,9 @@ test('durable session identity rejects reassignment, other accounts, corrupt fil
 
 test('ordinary workspaces execute without an implicit Person, retain cold control and reject identity or account changes', async () => {
   const f = await fixture()
-  const window = {} as BrowserWindow
   for (const space of ['system', 'project', 'browser']) {
     const sessionId = `ordinary-${space}`
-    const submission = f.runtime.resolve(sessionId).submit(window, {
+    const submission = f.runtime.resolve(sessionId).submit({
       ...request(sessionId, null),
       space,
       workspaceRoot: space === 'project' ? f.executionRoot : undefined,
@@ -259,9 +257,7 @@ test('ordinary workspaces execute without an implicit Person, retain cold contro
   await expect(readdir(join(f.root, 'people'))).rejects.toMatchObject({ code: 'ENOENT' })
 
   const person = await f.people.create({ templateId: 'engineering', name: '工程人员' })
-  const changed = f.runtime
-    .resolve('ordinary-system')
-    .submit(window, request('ordinary-system', person.id))
+  const changed = f.runtime.resolve('ordinary-system').submit(request('ordinary-system', person.id))
   await expect(changed.accepted).rejects.toMatchObject({ code: 'CONFLICT' })
   await expect(changed.completed).rejects.toMatchObject({ code: 'CONFLICT' })
   f.switchAccount('another-account')
@@ -309,7 +305,7 @@ test('omitted resource space follows request bindings instead of the shared brow
     const payload = request(sessionId, person.id)
     delete payload.space
     if (project) payload.workspaceRoot = f.executionRoot
-    const submission = runtime.resolve(sessionId).submit({} as BrowserWindow, payload)
+    const submission = runtime.resolve(sessionId).submit(payload)
     await expect(submission.accepted).rejects.toMatchObject({ code: 'UNAVAILABLE' })
     await expect(submission.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
     expect(f.opened.at(-1)!.space).toBe(project ? 'project' : 'system')
@@ -320,11 +316,10 @@ test('execution fixes the owned Person and memory before model configuration, an
   const f = await fixture()
   const first = await f.people.create({ templateId: 'engineering', name: '开发人员' })
   const second = await f.people.create({ templateId: 'quality', name: '质量人员' })
-  const window = {} as BrowserWindow
   expect(await f.runtime.getPersonOfSession('welcome')).toBeNull()
   expect(await f.runtime.getGoal('welcome')).toBeNull()
   await expect(readdir(f.stateRoot)).rejects.toMatchObject({ code: 'ENOENT' })
-  const missing = f.runtime.resolve('session').submit(window, request('session'))
+  const missing = f.runtime.resolve('session').submit(request('session'))
   await expect(missing.accepted).rejects.toMatchObject({ code: 'VALIDATION' })
   await expect(missing.completed).rejects.toMatchObject({ code: 'VALIDATION' })
   expect(f.configurations()).toBe(0)
@@ -336,7 +331,7 @@ test('execution fixes the owned Person and memory before model configuration, an
     await release.promise
   })
   const fixedMemory = f.selectedMemory()
-  const starting = f.runtime.resolve('session').submit(window, request('session', first.id))
+  const starting = f.runtime.resolve('session').submit(request('session', first.id))
   await entered.promise
   f.selectMemory(memoryBinding('mem0'))
   release.resolve()
@@ -348,25 +343,25 @@ test('execution fixes the owned Person and memory before model configuration, an
   expect(f.memoryPeople).toEqual([first.id])
   expect((await f.reopen().getPersonOfSession('session'))?.id).toBe(first.id)
 
-  const changing = f.runtime.resolve('session').submit(window, request('session', second.id))
+  const changing = f.runtime.resolve('session').submit(request('session', second.id))
   await expect(changing.accepted).rejects.toMatchObject({ code: 'CONFLICT' })
   await expect(changing.completed).rejects.toMatchObject({ code: 'CONFLICT' })
   expect(f.configurations()).toBe(1)
 
-  const hook = f.runtime.resolve('session').submit(window, {
+  const hook = f.runtime.resolve('session').submit({
     ...request('session'),
     hookSubmission: { commandId: 'trusted-command', deliveryId: 'trusted-delivery' },
   })
   await expect(hook.accepted).rejects.toMatchObject({ code: 'UNAVAILABLE' })
   await expect(hook.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
   expect(f.opened[1].person?.id).toBe(first.id)
-  const ordinary = f.runtime.resolve('session').submit(window, request('session'))
+  const ordinary = f.runtime.resolve('session').submit(request('session'))
   await expect(ordinary.accepted).rejects.toMatchObject({ code: 'VALIDATION' })
   await expect(ordinary.completed).rejects.toMatchObject({ code: 'VALIDATION' })
 
   f.switchAccount('second-account')
   const other = await f.people.create({ templateId: 'research', name: '研究人员' })
-  const foreign = f.runtime.resolve('session').submit(window, request('session', other.id))
+  const foreign = f.runtime.resolve('session').submit(request('session', other.id))
   await expect(foreign.accepted).rejects.toMatchObject({ code: 'PERMISSION' })
   await expect(foreign.completed).rejects.toMatchObject({ code: 'PERMISSION' })
   await expect(f.runtime.debugTrace('session')).rejects.toMatchObject({ code: 'PERMISSION' })
@@ -389,9 +384,7 @@ test('an account change while Person ownership is being resolved cannot publish 
     },
   })
   cleanup.push(() => runtime.close())
-  const starting = runtime
-    .resolve('session')
-    .submit({} as BrowserWindow, request('session', person.id))
+  const starting = runtime.resolve('session').submit(request('session', person.id))
   await entered.promise
   f.switchAccount('second-account')
   release.resolve()
@@ -411,9 +404,7 @@ test('preparing execution keeps summary defaults but rejects detail reads withou
     entered.resolve()
     await release.promise
   })
-  const submission = f.runtime
-    .resolve('session')
-    .submit({} as BrowserWindow, request('session', person.id))
+  const submission = f.runtime.resolve('session').submit(request('session', person.id))
   try {
     await entered.promise
     expect(await f.runtime.getGoal('session')).toBeNull()
@@ -448,9 +439,7 @@ test('execution and idle control share a durable directory that display changes 
       'Model configuration failed before opening execution resources.'
     )
   })
-  const unconfigured = f.runtime
-    .resolve('session')
-    .submit({} as BrowserWindow, request('session', person.id))
+  const unconfigured = f.runtime.resolve('session').submit(request('session', person.id))
   await expect(unconfigured.accepted).rejects.toMatchObject({ code: 'UNAVAILABLE' })
   await expect(unconfigured.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
   expect(
@@ -460,9 +449,7 @@ test('execution and idle control share a durable directory that display changes 
   expect(f.controls).toEqual([])
 
   f.beforeConfigure(async () => {})
-  const starting = f.runtime
-    .resolve('session')
-    .submit({} as BrowserWindow, request('session', person.id))
+  const starting = f.runtime.resolve('session').submit(request('session', person.id))
   await expect(starting.accepted).rejects.toMatchObject({ code: 'UNAVAILABLE' })
   await expect(starting.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
   expect(await store.readExecutionRoot('session', 'first-account', person.id, assertCurrent)).toBe(
@@ -475,7 +462,7 @@ test('execution and idle control share a durable directory that display changes 
   expect(f.controls[0].shellRoot).toBe(f.executionRoot)
   expect(f.controls[0].binding).toEqual(binding)
 
-  const changed = reopened.resolve('session').submit({} as BrowserWindow, {
+  const changed = reopened.resolve('session').submit({
     ...request('session', person.id),
     workspaceRoot: f.previewRoot,
   })
@@ -486,9 +473,7 @@ test('execution and idle control share a durable directory that display changes 
     f.executionRoot
   )
 
-  const retained = reopened
-    .resolve('session')
-    .submit({} as BrowserWindow, request('session', person.id))
+  const retained = reopened.resolve('session').submit(request('session', person.id))
   await expect(retained.accepted).rejects.toMatchObject({ code: 'UNAVAILABLE' })
   await expect(retained.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
   expect(f.opened[1].shellRoot).toBe(f.executionRoot)

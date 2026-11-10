@@ -8,7 +8,7 @@ import { agentSurfaceWorkspaceRefreshKey } from '../agentSurfaceWorkspaceRefresh
 import type { UseAgentSurfacePreflightResult } from './useAgentSurfacePreflight'
 import { useAgentSurfacePreflight } from './useAgentSurfacePreflight'
 
-export interface UseAgentSurfaceRuntimeContextParams {
+interface UseAgentSurfaceRuntimeContextParams {
   onOpenSettingsLocation?: (tab: 'model', focus: 'provider') => void
 }
 

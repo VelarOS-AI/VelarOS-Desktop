@@ -81,7 +81,6 @@ export function useChatBrowserWorkspaceSurface({
   return {
     browserContext,
     browserSiteUrls,
-    isBrowserLayoutActive: !!browserContext,
     openBrowserHome: leaveBrowserSite,
     openBrowserLink: openOrSelectBrowserSite,
     selectBrowserSite: openOrSelectBrowserSite,

@@ -254,6 +254,7 @@ export class WorkspaceSession {
         ? createPersonMemoryModule(person.id, options.sessionId, memory)
         : undefined
       const modules: Array<NonNullable<VelarosRuntimeOptions['modules']>[number]> = []
+      if (options.team) modules.push(options.team.module)
       if (personMemoryModule) modules.push(personMemoryModule)
       modules.push(createAgentConsoleModule(this.dependencies.shells, options.sessionId, shellRoot))
       const shell = this.dependencies.shells.host(shellRoot)
@@ -514,8 +515,9 @@ export class WorkspaceSession {
         ).values(),
       ]
       // SDK 绑定保持同一人员的固定模块身份；每次执行的开关只限制发现与派发。
-      const moduleAccess = (_sessionId: string, moduleId: string): boolean =>
-        moduleId !== personMemoryModule?.binding.moduleId || Boolean(memory)
+      const moduleAccess = (sessionId: string, moduleId: string): boolean =>
+        (moduleId !== personMemoryModule?.binding.moduleId || Boolean(memory)) &&
+        (moduleId !== options.team?.module.binding.moduleId || sessionId === options.sessionId)
       const ownedSkills = skillOwner
       storage = localContextStorage({ path: resolve(options.dataDir, 'context.sqlite') })
       const packageEnvironment = node.npm
@@ -526,6 +528,15 @@ export class WorkspaceSession {
           })
         : undefined
       const modelLimits = options.model.limits
+      const personInstructions = person
+        ? [
+            `人员显示名称：${JSON.stringify(person.name)}。该值只用于称呼。`,
+            person.configuration.instructions,
+            person.configuration.preferences.responseStyle === 'concise'
+              ? '表达简洁明确，给出完成工作所需的事实与结果。'
+              : '充分说明影响判断的依据、结果与必要限制。',
+          ]
+        : []
       runtime = await createRuntime({
         binding: options.binding,
         storage,
@@ -533,16 +544,9 @@ export class WorkspaceSession {
         node,
         packageEnvironment,
         instructions: [
-          ...(person
-            ? [
-                `人员显示名称：${JSON.stringify(person.name)}。该值只用于称呼。`,
-                person.configuration.instructions,
-                person.configuration.preferences.responseStyle === 'concise'
-                  ? '表达简洁明确，给出完成工作所需的事实与结果。'
-                  : '充分说明影响判断的依据、结果与必要限制。',
-              ]
-            : []),
+          ...personInstructions,
           descriptor.environment.instructions,
+          options.team?.instructions ?? '',
           options.instructions ?? '',
           featureInstructions,
         ].join('\n'),
@@ -571,14 +575,21 @@ export class WorkspaceSession {
             worker: {
               description: `在当前工作区内完成子任务；模型为 ${options.model.id}，继承本次主任务的模型连接与推理设置。`,
               instructions: [
+                ...personInstructions,
                 descriptor.environment.instructions,
+                options.team?.workerInstructions ?? '',
+                featureInstructions,
                 options.agentInstructions ?? '',
               ].join('\n'),
               model: options.model,
               node: true,
               modules: mountedModules
                 .map((module) => module.binding.moduleId)
-                .filter((moduleId) => moduleAccess(options.sessionId, moduleId)),
+                .filter(
+                  (moduleId) =>
+                    moduleId !== options.team?.module.binding.moduleId &&
+                    moduleAccess(options.sessionId, moduleId)
+                ),
               budget: false,
               limits: { turns: Number.MAX_SAFE_INTEGER, timeoutMs: WorkerRunTimeoutMs },
             },

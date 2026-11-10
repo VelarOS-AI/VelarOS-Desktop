@@ -103,7 +103,7 @@ test('Person 可视化能力通过真实 Node 与宿主 SDK 交付小部件', { 
   )
   const feature = (await f.options.features.catalog()).find((item) => item.id === 'visualization')
   assert(feature?.generation)
-  const run = f.runtime.resolve('session').submit({}, request(f.workspace, '分析流程并汇总'))
+  const run = f.runtime.resolve('session').submit(request(f.workspace, '分析流程并汇总'))
   await run.accepted
   await run.completed
   assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-8)))
@@ -289,7 +289,7 @@ test(
     const f = await fixture(t, async function* () {}, {
       configure: (request, signal) => configuration.configure(request, signal),
     })
-    const run = f.runtime.resolve('session').submit({}, request(f.workspace, '回答一句话'))
+    const run = f.runtime.resolve('session').submit(request(f.workspace, '回答一句话'))
     await run.accepted
     await run.completed
     assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
@@ -444,9 +444,7 @@ test(
     const f = await fixture(t, async function* () {}, {
       configure: (request, signal) => configuration.configure(request, signal),
     })
-    const run = f.runtime
-      .resolve('session')
-      .submit({}, request(f.workspace, '验证嵌套脚本和原文绑定'))
+    const run = f.runtime.resolve('session').submit(request(f.workspace, '验证嵌套脚本和原文绑定'))
     await run.accepted
     await run.completed
     assert.deepEqual(
@@ -549,7 +547,7 @@ test(
     const f = await fixture(t, async function* () {}, {
       configure: (request, signal) => configuration.configure(request, signal),
     })
-    const run = f.runtime.resolve('session').submit({}, request(f.workspace, '检查恢复'))
+    const run = f.runtime.resolve('session').submit(request(f.workspace, '检查恢复'))
     await run.accepted
     await run.completed
     assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
@@ -679,7 +677,7 @@ test(
     })
     const run = f.runtime
       .resolve('session')
-      .submit({}, request(f.workspace, 'Start a persistent server'))
+      .submit(request(f.workspace, 'Start a persistent server'))
     await run.accepted
     await run.completed
     assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-6)))
@@ -972,7 +970,7 @@ test(
     )
     await writeFile(join(f.workspace, 'hello.txt'), 'before\n')
     const port = f.runtime.resolve('session')
-    const run = port.submit({}, request(f.workspace))
+    const run = port.submit(request(f.workspace))
     await run.accepted
     assert.equal((await port.status()).running, true)
     await run.completed
@@ -1040,7 +1038,7 @@ test(
     t.after(() => reopened.close())
     const continuation = reopened
       .resolve('session')
-      .submit({}, request(f.workspace, '还记得之前的任务吗'))
+      .submit(request(f.workspace, '还记得之前的任务吗'))
     await continuation.accepted
     await continuation.completed
     assert.equal(f.configurations(), 2, 'each send refreshes the host model configuration')
@@ -1059,7 +1057,7 @@ test(
     t.after(() => disabled.close())
     const withoutMemory = disabled
       .resolve('session')
-      .submit({}, request(f.workspace, '关闭人员记忆后继续'))
+      .submit(request(f.workspace, '关闭人员记忆后继续'))
     await withoutMemory.accepted
     await withoutMemory.completed
     assert.equal(f.configurations(), 3)
@@ -1089,7 +1087,7 @@ test('reasoning becomes one thinking segment per turn ahead of its text; a rejec
     }
     yield { type: 'finish', reason: 'stop' }
   })
-  const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+  const run = f.runtime.resolve('session').submit(request(f.workspace))
   await run.accepted
   await run.completed
   assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-4)))
@@ -1129,9 +1127,9 @@ test('cancel interrupts model generation, waits for cleanup, and releases the se
     signal.throwIfAborted()
   })
   const port = f.runtime.resolve('session')
-  const run = port.submit({}, request(f.workspace))
+  const run = port.submit(request(f.workspace))
   await run.accepted
-  assert.throws(() => port.submit({}, request(f.workspace)), /正在运行/)
+  assert.throws(() => port.submit(request(f.workspace)), /正在运行/)
   assert.equal((await port.cancel()).aborted, true)
   await run.completed
   assert.equal(f.events.at(-1).payload.kind, 'aborted')
@@ -1156,7 +1154,7 @@ test(
       yield { type: 'finish', reason: 'stop' }
     })
     const port = f.runtime.resolve('session')
-    const run = port.submit({}, request(f.workspace))
+    const run = port.submit(request(f.workspace))
     await run.accepted
     await until(
       async () => (await port.pending('confirmation')).available || !(await port.status()).running
@@ -1190,7 +1188,7 @@ test(
       yield { type: 'finish', reason: 'stop' }
     })
     const port = f.runtime.resolve('session')
-    const run = port.submit({}, { ...request(f.workspace), locale: 'en-US' })
+    const run = port.submit({ ...request(f.workspace), locale: 'en-US' })
     await run.accepted
     await until(
       async () => (await port.pending('confirmation')).available || !(await port.status()).running
@@ -1230,7 +1228,7 @@ test('shutdown during asynchronous setup cancels admission and closes newly-crea
       }
     },
   })
-  const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+  const run = f.runtime.resolve('session').submit(request(f.workspace))
   await pause(50)
   const closing = f.runtime.close()
   release()
@@ -1258,7 +1256,7 @@ test(
       yield { type: 'finish', reason: 'stop' }
     })
     const port = f.runtime.resolve('session')
-    const run = port.submit({}, request(f.workspace))
+    const run = port.submit(request(f.workspace))
     await run.accepted
     await until(async () => (await port.pending('confirmation')).available)
     const pending = await port.pending('confirmation')
@@ -1300,7 +1298,7 @@ test(
       }
       yield { type: 'finish', reason: 'stop' }
     })
-    const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+    const run = f.runtime.resolve('session').submit(request(f.workspace))
     await run.accepted
     await run.completed
     assert.equal(f.events.at(-1).payload.kind, 'done')
@@ -1322,7 +1320,7 @@ test('rejected provider responses show recovery attempts instead of new request 
     yield { type: 'text', text: done(frame, 'Recovered.') }
     yield { type: 'finish', reason: 'stop' }
   })
-  const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+  const run = f.runtime.resolve('session').submit(request(f.workspace))
   await run.accepted
   await run.completed
   // 事件投影和模型收流并行；等产品运行收尾后核对已交付状态，而非在驱动内部抢读。
@@ -1352,12 +1350,12 @@ test('a changed workspace fails admission instead of reopening context on a diff
     yield { type: 'text', text: done(input) }
     yield { type: 'finish', reason: 'stop' }
   })
-  const first = f.runtime.resolve('session').submit({}, request(f.workspace))
+  const first = f.runtime.resolve('session').submit(request(f.workspace))
   await first.accepted
   await first.completed
   const other = join(f.workspace, 'another')
   await mkdir(other)
-  const second = f.runtime.resolve('session').submit({}, request(other))
+  const second = f.runtime.resolve('session').submit(request(other))
   await assert.rejects(second.accepted, executionRootChanged)
   await assert.rejects(second.completed, executionRootChanged)
 })
@@ -1391,7 +1389,7 @@ test(
       yield { type: 'finish', reason: 'stop' }
     })
     const port = f.runtime.resolve('session')
-    const run = port.submit({}, request(f.workspace))
+    const run = port.submit(request(f.workspace))
     try {
       await run.accepted
       await until(() => firstSignal !== undefined)
@@ -1452,7 +1450,7 @@ test(
       signal.throwIfAborted()
     })
     const port = f.runtime.resolve('session')
-    const run = port.submit({}, request(f.workspace))
+    const run = port.submit(request(f.workspace))
     try {
       await run.accepted
       await until(() => firstSignal !== undefined)
@@ -1501,7 +1499,7 @@ test('a failed state before the first model turn never confirms input admission'
       traceBranches: async () => [],
     }),
   })
-  const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+  const run = f.runtime.resolve('session').submit(request(f.workspace))
   await assert.rejects(run.accepted, /context unavailable/)
   await assert.rejects(run.completed, /context unavailable/)
   assert.equal(closed, true)
@@ -1514,7 +1512,7 @@ test('every run end notifies settled listeners, whether it succeeded or failed',
     yield { type: 'finish', reason: 'stop' }
   })
   const unsubscribe = succeeding.runtime.subscribeRunSettled((sessionId) => settled.push(sessionId))
-  const run = succeeding.runtime.resolve('session').submit({}, request(succeeding.workspace))
+  const run = succeeding.runtime.resolve('session').submit(request(succeeding.workspace))
   await run.accepted
   await run.completed
   assert.deepEqual(settled, ['session'])
@@ -1539,7 +1537,7 @@ test('every run end notifies settled listeners, whether it succeeded or failed',
     }),
   })
   failing.runtime.subscribeRunSettled((sessionId) => settled.push(`failed:${sessionId}`))
-  const failed = failing.runtime.resolve('session').submit({}, request(failing.workspace))
+  const failed = failing.runtime.resolve('session').submit(request(failing.workspace))
   await assert.rejects(failed.completed, /context unavailable/)
   await assert.rejects(failed.accepted, /context unavailable/)
   assert.deepEqual(settled, ['session', 'failed:session'])
@@ -1555,7 +1553,7 @@ test('every run end reports its outcome with what the run said, keyed by the mes
   assert.equal(succeeding.runtime.isRunning('session'), false)
   const withId = request(succeeding.workspace, '查订单')
   withId.message.messageId = 'peer-1'
-  const run = succeeding.runtime.resolve('session').submit({}, withId)
+  const run = succeeding.runtime.resolve('session').submit(withId)
   assert.equal(succeeding.runtime.isRunning('session'), true)
   await run.accepted
   await run.completed
@@ -1586,7 +1584,7 @@ test('every run end reports its outcome with what the run said, keyed by the mes
     }),
   })
   failing.runtime.subscribeRunOutcome((outcome) => outcomes.push(outcome))
-  const failed = failing.runtime.resolve('session').submit({}, request(failing.workspace))
+  const failed = failing.runtime.resolve('session').submit(request(failing.workspace))
   await assert.rejects(failed.completed, /context unavailable/)
   await assert.rejects(failed.accepted, /context unavailable/)
   assert.equal(outcomes[1].status, 'failed')
@@ -1644,7 +1642,7 @@ test('Desktop admits on the input receipt and cancellation uses retained identit
     }),
   })
   const port = f.runtime.resolve('session')
-  const run = port.submit({}, request(f.workspace))
+  const run = port.submit(request(f.workspace))
   await run.accepted
   assert.equal(
     f.events.some((event) => event.payload?.kind === 'turn-start'),
@@ -1683,16 +1681,16 @@ test('Desktop retains workspace binding and project access across submissions', 
   })
   await writeFile(join(f.workspace, 'proof.txt'), 'project-capability-available')
   const port = f.runtime.resolve('session')
-  const first = port.submit({}, request(f.workspace))
+  const first = port.submit(request(f.workspace))
   await first.accepted
   await first.completed
-  const enabled = port.submit({}, request(f.workspace))
+  const enabled = port.submit(request(f.workspace))
   await enabled.accepted
   await enabled.completed
   assert(JSON.stringify(f.frames.at(-1)).includes('project-capability-available'))
   const other = join(f.workspace, 'other')
   await mkdir(other)
-  const changed = port.submit({}, request(other))
+  const changed = port.submit(request(other))
   await assert.rejects(changed.accepted, executionRootChanged)
   await assert.rejects(changed.completed, executionRootChanged)
 })
@@ -1722,7 +1720,7 @@ test('Desktop completion waits for its durable stream delivery barrier', async (
   )
   t.after(() => release())
   const port = f.runtime.resolve('session')
-  const run = port.submit({}, request(f.workspace))
+  const run = port.submit(request(f.workspace))
   await run.accepted
   let completed = false
   const completion = run.completed.then(() => {
@@ -1757,7 +1755,7 @@ test('Desktop cannot report successful completion after a stream persistence fai
       }),
     }
   )
-  const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+  const run = f.runtime.resolve('session').submit(request(f.workspace))
   await run.accepted
   await assert.rejects(run.completed, (error) => error === failure)
   assert.equal((await f.runtime.resolve('session').status()).running, false)
@@ -1785,7 +1783,7 @@ test('Desktop assembly forwards actual observation support without starting comm
         assert.fail('support discovery must not start an observation'),
     }
   }
-  const run = f.runtime.resolve('session').submit({}, request(f.workspace, 'Return a short answer'))
+  const run = f.runtime.resolve('session').submit(request(f.workspace, 'Return a short answer'))
   await run.accepted
   await run.completed
   assert(
@@ -1807,7 +1805,7 @@ test('Desktop locale reaches Platform instructions and updates on the next submi
     yield { type: 'finish', reason: 'stop' }
   })
   const port = f.runtime.resolve('session')
-  const first = port.submit({}, { ...request(f.workspace, 'user-body-one'), locale: 'en-US' })
+  const first = port.submit({ ...request(f.workspace, 'user-body-one'), locale: 'en-US' })
   await first.accepted
   await first.completed
   assert.match(f.frames[0].instructions, /面向用户的回复使用English/)
@@ -1816,7 +1814,7 @@ test('Desktop locale reaches Platform instructions and updates on the next submi
   assert.doesNotMatch(f.frames[0].compiledPrompt, /当前帧标记：@@s/)
   assert.doesNotMatch(f.frames[0].instructions, /user-body-one/)
   assert.doesNotMatch(f.frames[0].instructions, /当前启用目标模式/)
-  const normal = port.submit({}, { ...request(f.workspace, 'user-body-two'), locale: 'zh-CN' })
+  const normal = port.submit({ ...request(f.workspace, 'user-body-two'), locale: 'zh-CN' })
   await normal.accepted
   await normal.completed
   assert.match(f.frames.at(-1).instructions, /面向用户的回复使用简体中文/)
@@ -1832,7 +1830,7 @@ test('Desktop host environment reaches every Platform frame next to the local cl
     },
     { environment: () => ({ os: 'macOS 26.3.1 (arm64)', shell: '/bin/zsh' }) }
   )
-  const run = f.runtime.resolve('session').submit({}, request(f.workspace, '现在几点'))
+  const run = f.runtime.resolve('session').submit(request(f.workspace, '现在几点'))
   await run.accepted
   await run.completed
   const environment = JSON.parse(f.frames[0].materials[0].text).partitions.runtime.environment
@@ -1904,7 +1902,7 @@ test('a browser session drives its page through velaros:browser and sees the pag
   )
   const run = f.runtime
     .resolve('session')
-    .submit({}, { ...request(f.workspace, '看看页面'), space: 'browser' })
+    .submit({ ...request(f.workspace, '看看页面'), space: 'browser' })
   await run.accepted
   await run.completed
   assert(portCalls.includes('getPageState'), JSON.stringify(portCalls))
@@ -1940,7 +1938,7 @@ test('a browser session drives its page through velaros:browser and sees the pag
   // 不是浏览器会话用外部浏览器，没进站点时每帧不提浏览器
   const plain = f.runtime
     .resolve('plain')
-    .submit({}, { ...request(undefined, '随便聊聊'), sessionId: 'plain' })
+    .submit({ ...request(undefined, '随便聊聊'), sessionId: 'plain' })
   await plain.accepted
   await plain.completed
   assert.match(f.frames.at(-1).instructions, /当前是日常工作区/)
@@ -1989,13 +1987,10 @@ test('browser workspace merges its internal Skill with a Person capability once'
           }),
         }
       )
-      const run = f.runtime.resolve('session').submit(
-        {},
-        {
-          ...request(f.workspace, '核对浏览器工作区的 Skill'),
-          space: 'browser',
-        }
-      )
+      const run = f.runtime.resolve('session').submit({
+        ...request(f.workspace, '核对浏览器工作区的 Skill'),
+        space: 'browser',
+      })
       await run.accepted
       await run.completed
       assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
@@ -2057,7 +2052,7 @@ test('every session can import velaros:web and velaros:sessions, and their calls
   )
   const run = f.runtime
     .resolve('session')
-    .submit({}, request(f.workspace, '看看同组会话，再搜一下天气'))
+    .submit(request(f.workspace, '看看同组会话，再搜一下天气'))
   await run.accepted
   await run.completed
   assert.deepEqual(hostCalls, ['sessions.list:session', 'web.openPage'])
@@ -2129,7 +2124,7 @@ test('Desktop reads queued and retained input state from Platform archival ident
     }),
   })
   const port = f.runtime.resolve('session')
-  const run = port.submit({}, request(f.workspace))
+  const run = port.submit(request(f.workspace))
   await run.accepted
   await until(() => f.events.some((event) => event.payload?.kind === 'turn-start'))
   assert.equal((await port.status()).queuedInputs, 1)
@@ -2224,7 +2219,7 @@ test('Desktop refreshes late receipts before close and preserves unknown effects
       traceBranches: async () => [],
     }),
   })
-  const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+  const run = f.runtime.resolve('session').submit(request(f.workspace))
   await run.accepted
   await run.completed
   // 没有 program 事件的执行也单独成卡；收尾追踪读到调用已取消、效果仍未知：卡片按取消收，不在卡上提核对。
@@ -2279,7 +2274,7 @@ test('trace failure does not append diagnostic prose or change success and resou
       traceBranches: async () => [],
     }),
   })
-  const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+  const run = f.runtime.resolve('session').submit(request(f.workspace))
   await run.accepted
   await run.completed
   assert.equal(closed, true)
@@ -2302,7 +2297,7 @@ test('bounded request metadata is visible during model streaming and stays disti
     yield { type: 'finish', reason: 'stop' }
   })
   for (const text of ['first request', 'second request']) {
-    const run = f.runtime.resolve('session').submit({}, request(f.workspace, text))
+    const run = f.runtime.resolve('session').submit(request(f.workspace, text))
     await run.accepted
     await run.completed
     assert.equal(
@@ -2348,10 +2343,10 @@ test(
         },
       }
     )
-    await f.runtime.resolve('session').submit({}, request(f.workspace)).completed
+    await f.runtime.resolve('session').submit(request(f.workspace)).completed
     const listing = f.runtime.listNotes('session')
     await until(() => entered === 1)
-    const second = f.runtime.resolve('session').submit({}, request(f.workspace, '再检查一次'))
+    const second = f.runtime.resolve('session').submit(request(f.workspace, '再检查一次'))
     await pause(10)
     assert.equal(
       f.configurations(),
@@ -2388,7 +2383,7 @@ test('host instructions consume only current modes and omit host state-managemen
   })
   const run = f.runtime
     .resolve('session')
-    .submit({}, { ...request(f.workspace), goalMode: true, promptFeatures: ['plan'] })
+    .submit({ ...request(f.workspace), goalMode: true, promptFeatures: ['plan'] })
   await run.accepted
   await run.completed
   const hostInstructions = f.frames[0].instructions
@@ -2447,19 +2442,17 @@ test('cancelAll aborts every active conversation immediately, waits for release,
     },
   })
   try {
-    const first = f.runtime
-      .resolve('first')
-      .submit({}, { ...request(f.workspace), sessionId: 'first' })
+    const first = f.runtime.resolve('first').submit({ ...request(f.workspace), sessionId: 'first' })
     const second = f.runtime
       .resolve('second')
-      .submit({}, { ...request(f.workspace), sessionId: 'second' })
+      .submit({ ...request(f.workspace), sessionId: 'second' })
     await Promise.all([first.accepted, second.accepted])
     let reentryBlocked = false
     signals.get('first').addEventListener(
       'abort',
       () => {
         try {
-          f.runtime.resolve('reentry').submit({}, { ...request(f.workspace), sessionId: 'reentry' })
+          f.runtime.resolve('reentry').submit({ ...request(f.workspace), sessionId: 'reentry' })
         } catch {
           reentryBlocked = true
         }
@@ -2475,7 +2468,7 @@ test('cancelAll aborts every active conversation immediately, waits for release,
     assert.equal(signals.get('second').aborted, true)
     assert.deepEqual([...cancelled].sort(), ['first', 'second'])
     assert.throws(() =>
-      f.runtime.resolve('third').submit({}, { ...request(f.workspace), sessionId: 'third' })
+      f.runtime.resolve('third').submit({ ...request(f.workspace), sessionId: 'third' })
     )
     await until(() => closing.size === 2)
     assert.equal(settled, false)
@@ -2484,9 +2477,7 @@ test('cancelAll aborts every active conversation immediately, waits for release,
     assert.equal((await f.runtime.resolve('first').status()).running, false)
     assert.equal((await f.runtime.resolve('second').status()).running, false)
     runImmediately = true
-    const next = f.runtime
-      .resolve('first')
-      .submit({}, { ...request(f.workspace), sessionId: 'first' })
+    const next = f.runtime.resolve('first').submit({ ...request(f.workspace), sessionId: 'first' })
     await next.accepted
     await next.completed
     assert.equal(signals.get('first').aborted, false)
@@ -2543,10 +2534,10 @@ test('cancelAll aborts configuration and opening before admission and awaits a l
   try {
     const first = f.runtime
       .resolve('configuring')
-      .submit({}, { ...request(f.workspace), sessionId: 'configuring' })
+      .submit({ ...request(f.workspace), sessionId: 'configuring' })
     const second = f.runtime
       .resolve('opening')
-      .submit({}, { ...request(f.workspace), sessionId: 'opening' })
+      .submit({ ...request(f.workspace), sessionId: 'opening' })
     const refused = Promise.all([assert.rejects(first.accepted), assert.rejects(second.accepted)])
     await until(() => signals.size === 2 && waitingInOpen)
     let settled = false
@@ -2625,7 +2616,7 @@ for (const operation of ['status', 'pending', 'notes', 'trace']) {
       }),
     })
     const port = f.runtime.resolve('session')
-    const run = port.submit({}, request(f.workspace))
+    const run = port.submit(request(f.workspace))
     await run.accepted
     const result = (
       operation === 'status'
@@ -2714,7 +2705,7 @@ test('Desktop reports the Platform child cleanup AppError instead of successful 
     }),
   })
   const port = f.runtime.resolve('session')
-  const run = port.submit({}, request(f.workspace))
+  const run = port.submit(request(f.workspace))
   await run.accepted
   await run.completed
   assert(cleanupError instanceof AppError)
@@ -2762,12 +2753,12 @@ test('close permanently rejects admission and shares the same cleanup receipt', 
     },
   })
   try {
-    const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+    const run = f.runtime.resolve('session').submit(request(f.workspace))
     await run.accepted
     const closing = f.runtime.close()
     assert.equal(f.runtime.close(), closing)
     assert.throws(() =>
-      f.runtime.resolve('other').submit({}, { ...request(f.workspace), sessionId: 'other' })
+      f.runtime.resolve('other').submit({ ...request(f.workspace), sessionId: 'other' })
     )
     await until(() => closeCalls === 1)
     releaseCleanup()
@@ -2775,11 +2766,11 @@ test('close permanently rejects admission and shares the same cleanup receipt', 
     assert.equal(f.runtime.close(), closing)
     assert.equal(closeCalls, 1)
     assert.throws(() =>
-      f.runtime.resolve('other').submit({}, { ...request(f.workspace), sessionId: 'other' })
+      f.runtime.resolve('other').submit({ ...request(f.workspace), sessionId: 'other' })
     )
     await f.runtime.cancelAll()
     assert.throws(() =>
-      f.runtime.resolve('other').submit({}, { ...request(f.workspace), sessionId: 'other' })
+      f.runtime.resolve('other').submit({ ...request(f.workspace), sessionId: 'other' })
     )
   } finally {
     releaseCleanup()
@@ -2823,7 +2814,7 @@ for (const failingPhase of ['preview', 'rejected']) {
         traceBranches: async () => [],
       }),
     })
-    const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+    const run = f.runtime.resolve('session').submit(request(f.workspace))
     await run.accepted
     await run.completed
     assert.equal(injected, true)
@@ -2959,7 +2950,7 @@ test(
       'initial'
     )
 
-    const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+    const run = f.runtime.resolve('session').submit(request(f.workspace))
     await run.accepted
     await run.completed
     assert.equal(
@@ -3035,9 +3026,7 @@ test(
         }),
       }
     )
-    const run = f.runtime
-      .resolve('session')
-      .submit({}, request(f.workspace, '运行并验证 Node 程序。'))
+    const run = f.runtime.resolve('session').submit(request(f.workspace, '运行并验证 Node 程序。'))
     await run.accepted
     await run.completed
     assert.equal(f.frames.length, 2, JSON.stringify(f.events.slice(-5)))
@@ -3215,7 +3204,7 @@ test(
     )
     t.after(() => rm(directory, { recursive: true, force: true }))
     const port = f.runtime.resolve('session')
-    const run = port.submit({}, request(f.workspace, '验证按需加载的能力与授权'))
+    const run = port.submit(request(f.workspace, '验证按需加载的能力与授权'))
     await run.accepted
     await run.completed
     const first = JSON.parse(await readFile(join(f.workspace, 'skill-proof.json'), 'utf8'))
@@ -3310,7 +3299,7 @@ test(
     )
     assert.equal(installed.builtin, true)
     const port = f.runtime.resolve('session')
-    const run = port.submit({}, request(f.workspace, 'Report this VelarOS issue'))
+    const run = port.submit(request(f.workspace, 'Report this VelarOS issue'))
     await run.accepted
     await until(
       async () => (await port.pending('confirmation')).available || !(await port.status()).running
@@ -3393,13 +3382,10 @@ test(
         },
       }
     )
-    const run = f.runtime.resolve('session').submit(
-      {},
-      {
-        ...request(undefined, 'Verify Person capabilities'),
-        space: 'system',
-      }
-    )
+    const run = f.runtime.resolve('session').submit({
+      ...request(undefined, 'Verify Person capabilities'),
+      space: 'system',
+    })
     await run.accepted
     await run.completed
     assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-6)))
@@ -3451,7 +3437,7 @@ test(
     })
     const run = f.runtime
       .resolve('session')
-      .submit({}, request(f.workspace, 'Verify sibling project transactions'))
+      .submit(request(f.workspace, 'Verify sibling project transactions'))
     await run.accepted
     await run.completed
     assert.ok(
@@ -3470,7 +3456,7 @@ test(
       yield { type: 'text', text: done(frame, 'Manifest proof') }
       yield { type: 'finish', reason: 'stop' }
     })
-    const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+    const run = f.runtime.resolve('session').submit(request(f.workspace))
     await run.accepted
     await run.completed
     const summary = await f.runtime.debugTrace('session')
@@ -3526,7 +3512,7 @@ test(
       yield { type: 'text', text }
       yield { type: 'finish', reason: 'stop' }
     })
-    const run = f.runtime.resolve('session').submit({}, request(f.workspace, 'Verify parent reply'))
+    const run = f.runtime.resolve('session').submit(request(f.workspace, 'Verify parent reply'))
     await run.accepted
     await run.completed
     assert.equal(f.events.at(-1).payload.kind, 'done')
@@ -3592,7 +3578,7 @@ test(
         },
       }
     )
-    const run = f.runtime.resolve('session').submit({}, request(f.workspace, 'Verify formal send'))
+    const run = f.runtime.resolve('session').submit(request(f.workspace, 'Verify formal send'))
     await run.accepted
     await run.completed
     assert.equal(f.events.at(-1).payload.kind, 'done')
@@ -3651,7 +3637,7 @@ test('read-only session ignores changes from another session in the same workspa
     }
     yield { type: 'finish', reason: 'stop' }
   })
-  const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+  const run = f.runtime.resolve('session').submit(request(f.workspace))
   await run.completed
   assert.equal(f.events.at(-1).payload.kind, 'done')
   assert(
@@ -3700,7 +3686,7 @@ test('final projection does not reread completed historical turns', async (t) =>
       traceBranches: async () => [],
     }),
   })
-  const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+  const run = f.runtime.resolve('session').submit(request(f.workspace))
   await run.completed
   assert.deepEqual(finalReads, ['turn-19'])
   assert.equal(f.events.at(-1).payload.kind, 'done')
@@ -3741,7 +3727,7 @@ test('project transactions emit bottom change summaries for existing text files'
   )
   await mkdir(join(f.workspace, 'src'))
   await writeFile(join(f.workspace, 'src/editable.txt'), 'before\n')
-  const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+  const run = f.runtime.resolve('session').submit(request(f.workspace))
   await run.accepted
   await run.completed
   const terminal = f.events.at(-1).payload
@@ -3801,7 +3787,7 @@ test(
       }
     )
     await writeFile(join(f.workspace, 'one.txt'), 'before')
-    const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+    const run = f.runtime.resolve('session').submit(request(f.workspace))
     await run.completed
     assert.ok(JSON.stringify(f.frames.at(-1)).includes('RECOVERED-ONCE'))
     assert.equal(await readFile(join(f.workspace, 'one.txt'), 'utf8'), 'after')
@@ -3837,7 +3823,7 @@ test(
         ),
       }
     )
-    const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+    const run = f.runtime.resolve('session').submit(request(f.workspace))
     await run.accepted
     await run.completed
     assert.equal(f.events.filter((event) => event.kind === 'conversation-run-changes').length, 0)
@@ -3887,8 +3873,8 @@ test(
       ),
     })
     const runs = [
-      a.runtime.resolve('session').submit({}, request(a.workspace)),
-      b.runtime.resolve('session').submit({}, request(a.workspace)),
+      a.runtime.resolve('session').submit(request(a.workspace)),
+      b.runtime.resolve('session').submit(request(a.workspace)),
     ]
     await Promise.all(
       runs.map(async (run) => {
@@ -3993,13 +3979,10 @@ test('project browser Skill routes browser, devtools and CDP through the Desktop
           }),
         }
       )
-      const run = f.runtime.resolve('session').submit(
-        {},
-        {
-          ...request(space === 'system' ? undefined : f.workspace, '打开网页并调试'),
-          space,
-        }
-      )
+      const run = f.runtime.resolve('session').submit({
+        ...request(space === 'system' ? undefined : f.workspace, '打开网页并调试'),
+        space,
+      })
       await run.accepted
       await run.completed
       assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
@@ -4058,13 +4041,10 @@ test('Desktop project image host delivers file bytes to the next model frame', a
       )
       const cwd = boundDirectory ? f.workspace : join(f.workspace, '..')
       await writeFile(join(cwd, 'tiny.png'), Buffer.from(png, 'base64'))
-      const run = f.runtime.resolve('session').submit(
-        {},
-        {
-          ...request(boundDirectory ? f.workspace : undefined, '查看图片'),
-          space,
-        }
-      )
+      const run = f.runtime.resolve('session').submit({
+        ...request(boundDirectory ? f.workspace : undefined, '查看图片'),
+        space,
+      })
       await run.accepted
       await run.completed
       assert.equal(f.frames.length, 2)
@@ -4113,7 +4093,7 @@ test('cancel skips discarded change collection but still awaits handle release',
     }),
   })
   const port = f.runtime.resolve('session')
-  const run = port.submit({}, request(f.workspace))
+  const run = port.submit(request(f.workspace))
   await run.accepted
   const receipt = await port.cancel()
   await run.completed
@@ -4177,13 +4157,13 @@ test('slow post-run changes do not block completion, cancellation or the next su
   })
   try {
     const port = f.runtime.resolve('session')
-    const first = port.submit({}, request(f.workspace))
+    const first = port.submit(request(f.workspace))
     await first.completed
     assert.equal(f.runtime.isRunning('session'), false)
     assert.equal(f.events.at(-1).payload.kind, 'done')
     await until(() => started)
     assert.equal((await port.cancel()).aborted, false)
-    const next = port.submit({}, request(f.workspace))
+    const next = port.submit(request(f.workspace))
     await next.completed
     assert.equal(openCount, 2)
     release()
@@ -4241,7 +4221,7 @@ test('deleting a session cancels asynchronous postprocessing before deleting its
       traceBranches: async () => [],
     }),
   })
-  await f.runtime.resolve('session').submit({}, request(f.workspace)).completed
+  await f.runtime.resolve('session').submit(request(f.workspace)).completed
   await until(() => started)
   await f.runtime.deleteSession('session')
   assert.equal(disposed, true)

@@ -1,4 +1,4 @@
-// 从内部模板创建独立人员；身份配置仅预览，不开放修改。
+// 从系统或自定义模板创建独立人员；已有人员的配置始终只读。
 import { type ReactElement, useId, useState } from 'react'
 import type { Person, PersonCreateRequest, PersonTemplate, PersonTemplateId } from '@velaros/ipc'
 
@@ -68,10 +68,16 @@ export function PersonCreateDialog({
             onChange={setTemplateId}
             options={templates.map((item) => ({
               value: item.id,
-              label: t(PersonTemplateMessages[item.id].title),
+              label: PersonTemplateMessages[item.id]
+                ? t(PersonTemplateMessages[item.id]!.title)
+                : item.name,
             }))}
           />
-          <p>{t(PersonTemplateMessages[template.id].description)}</p>
+          <p>
+            {PersonTemplateMessages[template.id]
+              ? t(PersonTemplateMessages[template.id]!.description)
+              : template.description}
+          </p>
         </Stack>
         <Stack gap="xs">
           <Label htmlFor={`${fieldId}-name`}>{t('people.name')}</Label>

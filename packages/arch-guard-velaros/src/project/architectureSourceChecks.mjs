@@ -348,19 +348,19 @@ function checkRendererCanonicalImports(file, source, imports, report, paths) {
     }
 
     if (
-      file !== paths.RENDERER_CHAT_PAGE_FILE &&
-      specifier === '@/features/chat/hooks/useChatPageSurface/index' &&
-      /import\s*{[^}]*\buseChatPageSurface\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageSurface\/index['"]/.test(
+      file !== paths.RENDERER_EXECUTION_WORKBENCH_FILE &&
+      specifier === '@/features/workbench/hooks/useExecutionWorkbenchSurface' &&
+      /import\s*{[^}]*\buseExecutionWorkbenchSurface\b[^}]*}\s*from\s*['"]@\/features\/workbench\/hooks\/useExecutionWorkbenchSurface['"]/.test(
         source
       )
     ) {
       canonicalSection.add(
-        `${file} -> ${specifier}: useChatPageSurface is private to ChatPage. Other surfaces compose the hooks from @/features/agentSurface.`
+        `${file} -> ${specifier}: useExecutionWorkbenchSurface is private to ExecutionWorkbench. Other surfaces compose the shared hooks from @/features/agentSurface.`
       )
     }
 
     if (
-      !isInsideDirectory(file, paths.RENDERER_CHAT_PAGE_SURFACE_DIR) &&
+      !isInsideDirectory(file, paths.RENDERER_EXECUTION_WORKBENCH_SURFACE_DIR) &&
       !isInsideDirectory(file, paths.RENDERER_CHAT_PAGE_COMPOSER_SURFACE_DIR) &&
       specifier === '@/features/chat/hooks/useChatPageComposerSurface' &&
       /import\s*{[^}]*\buseChatPageComposerSurface\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageComposerSurface['"]/.test(
@@ -368,20 +368,19 @@ function checkRendererCanonicalImports(file, source, imports, report, paths) {
       )
     ) {
       canonicalSection.add(
-        `${file} -> ${specifier}: useChatPageComposerSurface is the ChatPage composer implementation; only the ChatPage surface may import it.`
+        `${file} -> ${specifier}: useChatPageComposerSurface is the workbench composer implementation; only the ExecutionWorkbench surface may import it.`
       )
     }
 
     if (
-      !isInsideDirectory(file, paths.RENDERER_CHAT_PAGE_SURFACE_DIR) &&
-      file !== paths.RENDERER_AGENT_SURFACE_WORKSPACE_BROWSER_FILE &&
-      specifier === '@/features/chat/hooks/useChatPageSurface/index' &&
-      /import\s*{[^}]*\buseChatPageWorkspaceBrowserSlice\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageSurface\/index['"]/.test(
+      isInsideDirectory(file, paths.RENDERER_EXECUTION_WORKBENCH_SURFACE_DIR) &&
+      specifier === '@/features/agentSurface/hooks/useAgentSurfaceWorkspaceBrowser' &&
+      /import\s*{[^}]*\buseAgentSurfaceWorkspaceBrowser\b[^}]*}\s*from\s*['"]@\/features\/agentSurface\/hooks\/useAgentSurfaceWorkspaceBrowser['"]/.test(
         source
       )
     ) {
       canonicalSection.add(
-        `${file} -> ${specifier}: shared surfaces must import workspace-browser wiring from @/features/agentSurface, not the ChatPage surface implementation.`
+        `${file} -> ${specifier}: ExecutionWorkbench must use the lightweight workspace hook; browser stage wiring belongs to its lazy resource module.`
       )
     }
   }

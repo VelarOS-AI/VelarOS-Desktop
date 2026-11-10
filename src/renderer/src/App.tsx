@@ -15,7 +15,6 @@ import {
 } from '@/components/shell/RenderErrorBoundary'
 import { Sidebar } from '@/components/shell/Sidebar'
 import { TopBar } from '@/components/shell/TopBar'
-import { shouldPresentBrowserWorkspaceStage } from '@/features/browser/browserWorkspacePresentation'
 import { getDisplayedChatSession, useChatStore } from '@/hooks/chat/runtime/models/chatStore'
 import { PagePathById } from '@/pages/registry/pageRegistry'
 import {
@@ -87,27 +86,18 @@ function MainApp(): ReactElement {
   const navigate = useNavigate()
   const { sidebarCollapsed, toggleSidebar } = useLayout()
   const [chatDebugPanelOpen, setChatDebugPanelOpenState] = useState(false)
-  const [browserLayoutActive, setBrowserLayoutActive] = useState(false)
-  const [browserStartPageActive, setBrowserStartPageActive] = useState(false)
   // App 外壳只订阅低频切片：流式 delta 不触发根组件重渲染（值比较 selector）。
   const { session: chatShellSession } = useChatAppShell()
   const currentPersonId = useChatStore((state) => getDisplayedChatSession(state).personId)
+  const teamExecutionSelected = useChatStore((state) => state.executionSelection !== null)
   const page = getPageIdFromPath(location.pathname)
   const isChatPage = page === 'chat'
-  const isBrowserLayoutCapablePage = isChatPage
-  const pageTransitionSignal = isBrowserLayoutCapablePage
+  const isExecutionPage = isChatPage || (page === 'teams' && teamExecutionSelected)
+  const pageTransitionSignal = isExecutionPage
     ? `${location.pathname}:${chatShellSession.currentSessionId}`
     : location.pathname
   const previousPageTransitionSignalRef = useRef(pageTransitionSignal)
   const [pageTransitionKey, setPageTransitionKey] = useState(0)
-  // 起始页只在当前会话选择浏览器资源视图时显示，不改变执行空间。
-  const isCurrentBrowserWorkspace = shouldPresentBrowserWorkspaceStage(
-    chatShellSession.currentSessionResourceView
-  )
-  const effectiveBrowserStartPageActive =
-    isBrowserLayoutCapablePage &&
-    isCurrentBrowserWorkspace &&
-    (browserStartPageActive || !browserLayoutActive)
   const {
     tab: requestedTabParam,
     focus: requestedFocusParam,
@@ -137,13 +127,13 @@ function MainApp(): ReactElement {
   }
 
   useEffect(() => {
-    if (!isChatPage) return
+    if (!isExecutionPage) return
 
     void preloadChatPageRoute().catch((error: unknown) => {
       Log.tag('app-route-preload').warn('Chat page preloading failed', error)
     })
     return scheduleChatConversationPanePreload()
-  }, [isChatPage])
+  }, [isExecutionPage])
 
   const navigateToPage = (nextPage: PageId): void => {
     void navigate(PagePathById[nextPage])
@@ -151,18 +141,6 @@ function MainApp(): ReactElement {
 
   const setChatDebugPanelOpen = useCallback((next: boolean | ((open: boolean) => boolean)) => {
     setChatDebugPanelOpenState((previous) => (isFunction(next) ? next(previous) : next))
-  }, [])
-  const openBrowserStartPage = useCallback((): void => {
-    setBrowserStartPageActive(true)
-  }, [])
-  const closeBrowserStartPage = useCallback((): void => {
-    setBrowserStartPageActive(false)
-    setBrowserLayoutActive(false)
-  }, [])
-
-  const handleBrowserLayoutActiveChange = useCallback((active: boolean): void => {
-    // 侧边栏展开状态属于用户偏好；浏览器布局装载/卸载不能替用户改写它。
-    setBrowserLayoutActive(active)
   }, [])
 
   useEffect(() => {
@@ -176,18 +154,18 @@ function MainApp(): ReactElement {
     id: chatShellSession.currentSessionId,
   }
 
-  const chatWorkspaceStageTopActions = isBrowserLayoutCapablePage && (
+  const chatWorkspaceStageTopActions = isExecutionPage && (
     <div id={ChatWorkspaceStageTopBarControlsId} className={styles.emptyTopBarControlsHost} />
   )
   const pageTopBarActions = (
     <div id={PageTopBarControlsHostId} className={styles.emptyTopBarControlsHost} />
   )
   const chatTopBarActions = optionalWhen(
-    isBrowserLayoutCapablePage,
+    isExecutionPage,
     <Suspense fallback={null}>
       <LazyChatTopBarControls
         currentSession={chatTopBarSession}
-        enabled={isBrowserLayoutCapablePage && currentPersonId !== undefined}
+        enabled={isExecutionPage && currentPersonId !== undefined}
         region="actions"
         sessionStarted={chatShellSession.hasStartedChatSession}
         debugOpen={chatDebugPanelOpen}
@@ -196,7 +174,7 @@ function MainApp(): ReactElement {
     </Suspense>
   )
   const chatSpaceDock = optionalWhen(
-    isBrowserLayoutCapablePage && chatShellSession.hasConversation,
+    isExecutionPage && chatShellSession.hasConversation,
     <div
       className={styles.chatSpaceDock}
       data-chat-space-dock
@@ -205,7 +183,7 @@ function MainApp(): ReactElement {
       <Suspense fallback={null}>
         <LazyChatTopBarControls
           currentSession={chatTopBarSession}
-          enabled={isBrowserLayoutCapablePage && currentPersonId !== undefined}
+          enabled={isExecutionPage && currentPersonId !== undefined}
           region="dock"
           sessionStarted={chatShellSession.hasStartedChatSession}
         />
@@ -219,7 +197,7 @@ function MainApp(): ReactElement {
       {chatTopBarActions}
     </>
   )
-  const appHeader = isChatPage &&
+  const appHeader = isExecutionPage &&
     chatShellSession.hasConversation &&
     currentPersonId !== undefined && (
       <div className={styles.appHeaderLayer}>
@@ -230,12 +208,8 @@ function MainApp(): ReactElement {
   const routeRenderContext: PageRouteContext = {
     chat: {
       conversationVersion: chatShellSession.conversationVersion,
-      browserStartPageActive: effectiveBrowserStartPageActive,
       debugOpen: chatDebugPanelOpen,
-      onCloseBrowserStartPage: closeBrowserStartPage,
-      onBrowserLayoutActiveChange: handleBrowserLayoutActiveChange,
       onDebugOpenChange: setChatDebugPanelOpen,
-      onOpenBrowserStartPage: openBrowserStartPage,
       onOpenSettingsLocation: openSettingsLocation,
     },
     settings: {

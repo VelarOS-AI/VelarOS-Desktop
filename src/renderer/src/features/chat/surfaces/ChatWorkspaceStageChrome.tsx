@@ -1,10 +1,10 @@
-// 域：**会话页工作区外壳**（左聊天列 + 右舞台的容器；舞台内容本身归 Project/System 舞台组件）。
+// 共用工作台外壳：聊天列、资源模块舞台、worker 页签及舞台控制；不持有执行状态。
 //
 // ## 组织（三块，各自独立，读的顺序）
 //  1. **面板注册与投影**（`buildChatWorkspaceStageSidePanelContributions` → `resolveVisibleShellContributions`
 //     → `projectShellSidePanelsToAuxiliaryTabs`）：worker 线程页签走注册表的排序与错误边界；选中/关闭由
 //     投影统一挂上，**不写在页签对象里**。
-//  2. **尺寸与拖拽**（`clampWorkspaceStage*Width` / `syncWorkspaceStageLayout` / `usePointerResize`）：
+//  2. **尺寸与拖拽**（`useWorkbenchStageLayout`）：
 //     聊天列宽与文件面板宽两根轴，各自 clamp，随容器 ResizeObserver 重算。
 //  3. **贡献点装配**（`buildProjectStageActionContributions`）：右上按钮区经 portal 投进 App 的宿主 div。
 //
@@ -15,8 +15,7 @@
 //    该对象每次渲染都是新引用，挂对象会让 memo 恒失效。加字段时记得同步这张表。
 //  - **自动关闭是一次性边沿**（`workspaceStageHadVisibleContentRef`）：舞台只在「曾经有内容 → 现在没内容」
 //    这一次跳变时自动收起；不是「没内容就收起」。否则用户手动打开的空舞台会被立刻关掉。
-//  - **宽度镜像 ref 是刻意的**：指针拖拽回调需要在同一帧读到最新宽度，state 在下一帧才到；
-//    所以 setState 与 ref 同写。读时一律用 ref，别改成读 state（会拖出橡皮筋）。
+//  - **尺寸所有权**：聊天列和文件栏的宽度及指针生命周期统一交给 useWorkbenchStageLayout。
 //  - **面板 id 即分派键**：`worker-thread:` 前缀决定关闭走 worker 线程的 opened/closed 两个集合。
 import {
   type CSSProperties,
@@ -40,7 +39,6 @@ import {
   groupWorkerThreadsByTranscriptAnchor,
   listWorkerThreadsFromTranscriptPlacement,
 } from '@velaros-ai/ui/conversation'
-import { usePointerResize } from '@velaros-ai/ui/hooks/usePointerResize'
 import { isEmpty, isFunction, optionalWhen, toNullable } from '@velaros-ai/velaros/core'
 
 import { type WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'
@@ -62,6 +60,8 @@ import {
 } from '@/features/shell/contributions/shellContributionRegistry'
 import { ShellActionBar } from '@/features/shell/contributions/ShellContributionSurfaces'
 import { projectShellSidePanelsToAuxiliaryTabs } from '@/features/shell/contributions/shellSidePanelProjection'
+import { useWorkbenchStageLayout } from '@/features/workbench/useWorkbenchStageLayout'
+import type { WorkbenchStageModule } from '@/features/workbench/WorkbenchStageModule'
 import { useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'
 import { type ChatMessage, type ChatWorkerThread } from '@/hooks/chat/runtime/models/chatTypes'
 import { useI18n } from '@/i18n/core/I18nContext'
@@ -91,23 +91,7 @@ const LazyWorkerThreadEditorPanel = lazy(async () =>
   )
 )
 
-const DefaultWorkspaceStageChatRailWidth = 560
-const MinimumWorkspaceStageChatRailWidth = 352
-const MaximumWorkspaceStageChatRailWidth = 720
-const MinimumWorkspaceStageSidePanelWidth = 420
-const DefaultWorkspaceStageFilePanelWidth = 300
-const MinimumWorkspaceStageFilePanelWidth = 220
-const MaximumWorkspaceStageFilePanelWidth = 440
-const MinimumInlineWorkspaceStageWidth = 920
 const EmptyWorkerThreads: ChatWorkerThread[] = []
-type WorkspaceStageResizablePane = 'stage' | 'file'
-
-interface WorkspaceStageResizeContext {
-  containerWidth: number
-  isFilePanelInline: boolean
-  stageWidth: number
-  startWidth: number
-}
 
 interface ChatWorkspaceStageSidePanelContributionsInput {
   activeProjectRoot?: LooseOptional<string>
@@ -192,45 +176,6 @@ function buildChatWorkspaceStageSidePanelContributions({
   })
 }
 
-function clampWorkspaceStageChatRailWidth(
-  width: number,
-  containerWidth = window.innerWidth
-): number {
-  const availableMaximumWidth =
-    containerWidth > 0
-      ? Math.max(
-          MinimumWorkspaceStageChatRailWidth,
-          Math.min(
-            MaximumWorkspaceStageChatRailWidth,
-            containerWidth - MinimumWorkspaceStageSidePanelWidth
-          )
-        )
-      : MaximumWorkspaceStageChatRailWidth
-
-  return Math.max(MinimumWorkspaceStageChatRailWidth, Math.min(availableMaximumWidth, width))
-}
-
-function clampWorkspaceStageFilePanelWidth(
-  width: number,
-  stageWidth = window.innerWidth,
-  isInline: boolean
-): number {
-  const availableMaximumWidth =
-    stageWidth > 0
-      ? Math.max(
-          MinimumWorkspaceStageFilePanelWidth,
-          Math.min(
-            MaximumWorkspaceStageFilePanelWidth,
-            isInline
-              ? stageWidth - MinimumWorkspaceStageSidePanelWidth
-              : Math.floor(stageWidth * 0.82)
-          )
-        )
-      : MaximumWorkspaceStageFilePanelWidth
-
-  return Math.max(MinimumWorkspaceStageFilePanelWidth, Math.min(availableMaximumWidth, width))
-}
-
 type ChatWorkspaceStageChromeChildren =
   ReactNode | ((actions: ChatWorkspaceStageFileActions) => ReactNode)
 
@@ -248,6 +193,7 @@ interface ChatWorkspaceStageChromeProps {
   workerThreads?: ChatWorkerThread[]
   projectRoots?: ProjectRootEntry[]
   workspaceRootPath?: LooseOptional<string>
+  resourceModule?: LooseOptional<WorkbenchStageModule>
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
@@ -276,21 +222,18 @@ export function ChatWorkspaceStageChrome({
   workerThreads = EmptyWorkerThreads,
   projectRoots,
   workspaceRootPath = null,
+  resourceModule = null,
 }: ChatWorkspaceStageChromeProps): ReactElement {
+  const hasResourceModule = Boolean(resourceModule?.active)
   const { debugFeaturesEnabled } = useRendererPreferences()
   const { t } = useI18n()
   const [topBarControlsHost, setTopBarControlsHost] = useState<Nullable<HTMLElement>>(null)
   const [stageFileActions, setStageFileActions] = useState<ChatWorkspaceStageFileActions>(
     EmptyChatWorkspaceStageFileActions
   )
-  const contentRef = useRef<Nullable<HTMLDivElement>>(null)
-  const stagePaneRef = useRef<Nullable<HTMLDivElement>>(null)
-  const [chatRailWidth, setChatRailWidth] = useState(DefaultWorkspaceStageChatRailWidth)
-  const [filePanelWidth, setFilePanelWidth] = useState(DefaultWorkspaceStageFilePanelWidth)
   const [isWorkspaceStageExpanded, setIsWorkspaceStageExpanded] = useState(false)
   const [isWorkspaceStageFilePanelOpen, setIsWorkspaceStageFilePanelOpen] = useState(false)
-  const [isWorkspaceStageFilePanelInline, setIsWorkspaceStageFilePanelInline] = useState(false)
-  const [isWorkspaceStageOpen, setIsWorkspaceStageOpen] = useState(false)
+  const [isWorkspaceStageOpen, setIsWorkspaceStageOpen] = useState(hasResourceModule)
   const [activatedWorkspaceStageKey, setActivatedWorkspaceStageKey] =
     useState<Nullable<string>>(null)
   const [workspaceStageHasEditorTabs, setWorkspaceStageHasEditorTabs] = useState(false)
@@ -303,9 +246,6 @@ export function ChatWorkspaceStageChrome({
     useState<Nullable<FileChangeSummaryListEntry[]>>(null)
   const [activeWorkspaceStageAuxiliaryTabId, setActiveWorkspaceStageAuxiliaryTabId] =
     useState<Nullable<string>>(null)
-  const chatRailWidthRef = useRef(chatRailWidth)
-  const filePanelWidthRef = useRef(filePanelWidth)
-  const isWorkspaceStageFilePanelInlineRef = useRef(isWorkspaceStageFilePanelInline)
   const workspaceStageHadVisibleContentRef = useRef(false)
   const selectedWorkerThreadAutoOpenRef = useRef<Nullable<string>>(null)
   const selectedWorkerThreadOpenRequestKeyRef = useRef(workerThreadOpenRequestKey)
@@ -373,7 +313,10 @@ export function ChatWorkspaceStageChrome({
     () => ({
       space: activeWorkspaceSpace,
       stageVisible:
-        hasProjectStage || hasSystemFileStage || builtinSidePanelContributions.length > 0,
+        hasProjectStage ||
+        hasSystemFileStage ||
+        hasResourceModule ||
+        builtinSidePanelContributions.length > 0,
       stageOpen: isWorkspaceStageOpen,
       hasProjectStage,
       debugFeatures: debugFeaturesEnabled,
@@ -385,6 +328,7 @@ export function ChatWorkspaceStageChrome({
       hasProjectStage,
       hasSystemFileStage,
       isWorkspaceStageOpen,
+      hasResourceModule,
     ]
   )
   const workspaceStageSidePanelContributions = useMemo(
@@ -485,7 +429,10 @@ export function ChatWorkspaceStageChrome({
     ]
   )
   const hasWorkspaceStage =
-    hasProjectStage || hasSystemFileStage || workspaceStageAuxiliaryTabs.length > 0
+    hasProjectStage ||
+    hasSystemFileStage ||
+    Boolean(resourceModule) ||
+    workspaceStageAuxiliaryTabs.length > 0
   const hasRequestedWorkspaceStagePath =
     !!requestedWorkspacePath?.trim() || !!requestedSystemWorkspacePath?.trim()
   const workspaceStageHasPendingEditorTabs =
@@ -494,9 +441,23 @@ export function ChatWorkspaceStageChrome({
     !!pendingReviewFileChangeEntries?.length ||
     workspaceStageAuxiliaryTabs.length > 0
   const workspaceStageHasVisibleContent =
-    workspaceStageHasEditorTabs || workspaceStageHasPendingEditorTabs
+    hasResourceModule || workspaceStageHasEditorTabs || workspaceStageHasPendingEditorTabs
   const shouldMountWorkspaceStage =
     isWorkspaceStageOpen || activatedWorkspaceStageKey === workspaceStageKey
+  const {
+    contentRef,
+    stagePaneRef,
+    chatRailWidth,
+    filePanelWidth,
+    isFilePanelInline,
+    onStageResizePointerDown,
+    onFilePanelResizePointerDown,
+  } = useWorkbenchStageLayout({
+    hasStage: hasWorkspaceStage,
+    debugOpen,
+    expanded: isWorkspaceStageExpanded,
+    open: isWorkspaceStageOpen,
+  })
   const contentStyle = optionalWhen(hasWorkspaceStage, {
     '--chat-workspace-rail-width': `${chatRailWidth}px`,
   } as CSSProperties)
@@ -518,6 +479,12 @@ export function ChatWorkspaceStageChrome({
     },
     [openWorkspaceStage]
   )
+
+  // 资源模块进入同一舞台；关闭舞台不卸载已经打开的文件编辑器。
+  const resourceModuleId = resourceModule?.active ? resourceModule.id : null
+  useEffect(() => {
+    if (resourceModuleId) openWorkspaceStage()
+  }, [openWorkspaceStage, resourceModuleId])
 
   const handleChatRailFileChangeOpen = useCallback(
     (entry: FileChangeSummaryListEntry): void => {
@@ -626,112 +593,6 @@ export function ChatWorkspaceStageChrome({
     workerThreadOpenRequestKey,
   ])
 
-  useEffect(() => {
-    chatRailWidthRef.current = chatRailWidth
-  }, [chatRailWidth])
-
-  useEffect(() => {
-    filePanelWidthRef.current = filePanelWidth
-  }, [filePanelWidth])
-
-  useEffect(() => {
-    isWorkspaceStageFilePanelInlineRef.current = isWorkspaceStageFilePanelInline
-  }, [isWorkspaceStageFilePanelInline])
-
-  /**
-   * 布局重算：容器宽 → 聊天列 clamp，舞台宽 → 文件面板 clamp 与内联/覆盖判定。
-   * 每处 setState 都同时写回镜像 ref——拖拽回调在同一帧要读到新值，state 要到下一帧才可见。
-   */
-  const syncWorkspaceStageLayout = useCallback((): void => {
-    const containerWidth = contentRef.current?.getBoundingClientRect().width ?? window.innerWidth
-    const stageWidth = stagePaneRef.current?.getBoundingClientRect().width ?? 0
-    const nextIsFilePanelInline = stageWidth >= MinimumInlineWorkspaceStageWidth
-
-    setChatRailWidth((currentWidth) => {
-      const nextWidth = clampWorkspaceStageChatRailWidth(currentWidth, containerWidth)
-      chatRailWidthRef.current = nextWidth
-      return nextWidth
-    })
-    setFilePanelWidth((currentWidth) => {
-      const nextWidth = clampWorkspaceStageFilePanelWidth(
-        currentWidth,
-        stageWidth,
-        nextIsFilePanelInline
-      )
-      filePanelWidthRef.current = nextWidth
-      return nextWidth
-    })
-    isWorkspaceStageFilePanelInlineRef.current = nextIsFilePanelInline
-    setIsWorkspaceStageFilePanelInline(nextIsFilePanelInline)
-  }, [])
-
-  useEffect(() => {
-    syncWorkspaceStageLayout()
-
-    const resizeObserver = window.ResizeObserver
-      ? new window.ResizeObserver(() => syncWorkspaceStageLayout())
-      : null
-
-    if (contentRef.current) resizeObserver?.observe(contentRef.current)
-    if (stagePaneRef.current) resizeObserver?.observe(stagePaneRef.current)
-
-    window.addEventListener('resize', syncWorkspaceStageLayout)
-    return () => {
-      resizeObserver?.disconnect()
-      window.removeEventListener('resize', syncWorkspaceStageLayout)
-    }
-  }, [hasWorkspaceStage, syncWorkspaceStageLayout])
-
-  useEffect(() => {
-    syncWorkspaceStageLayout()
-  }, [debugOpen, isWorkspaceStageExpanded, isWorkspaceStageOpen, syncWorkspaceStageLayout])
-
-  const beginWorkspaceStageResize = usePointerResize<
-    WorkspaceStageResizablePane,
-    WorkspaceStageResizeContext
-  >({
-    cursor: 'col-resize',
-    onResizeStart: (pane) => ({
-      containerWidth: contentRef.current?.getBoundingClientRect().width ?? window.innerWidth,
-      isFilePanelInline: isWorkspaceStageFilePanelInlineRef.current,
-      stageWidth: stagePaneRef.current?.getBoundingClientRect().width ?? window.innerWidth,
-      startWidth: pane === 'stage' ? chatRailWidthRef.current : filePanelWidthRef.current,
-    }),
-    onResize: (pane, move, context) => {
-      if (pane === 'stage') {
-        const nextWidth = clampWorkspaceStageChatRailWidth(
-          context.startWidth + move.deltaX,
-          context.containerWidth
-        )
-        chatRailWidthRef.current = nextWidth
-        setChatRailWidth(nextWidth)
-        return
-      }
-
-      const nextWidth = clampWorkspaceStageFilePanelWidth(
-        context.startWidth + move.deltaX,
-        context.stageWidth,
-        context.isFilePanelInline
-      )
-      filePanelWidthRef.current = nextWidth
-      setFilePanelWidth(nextWidth)
-    },
-  })
-
-  const handleWorkspaceStageResizePointerDown = useCallback(
-    (event: Parameters<typeof beginWorkspaceStageResize>[1]): void => {
-      beginWorkspaceStageResize('stage', event)
-    },
-    [beginWorkspaceStageResize]
-  )
-
-  const handleWorkspaceFilePanelResizePointerDown = useCallback(
-    (event: Parameters<typeof beginWorkspaceStageResize>[1]): void => {
-      beginWorkspaceStageResize('file', event)
-    },
-    [beginWorkspaceStageResize]
-  )
-
   const toggleWorkspaceStageFilePanel = useCallback((): void => {
     if (!isWorkspaceStageFilePanelOpen) {
       revealWorkspaceStageProjectFiles()
@@ -767,7 +628,7 @@ export function ChatWorkspaceStageChrome({
     space: activeWorkspaceSpace,
     stageVisible: hasWorkspaceStage,
     stageOpen: isWorkspaceStageOpen,
-    hasProjectStage,
+    hasProjectStage: hasProjectStage && !hasResourceModule,
     debugFeatures: debugFeaturesEnabled,
   }
   const workspaceStageActionContributions = resolveVisibleShellContributions(
@@ -816,47 +677,65 @@ export function ChatWorkspaceStageChrome({
               role="separator"
               aria-orientation="vertical"
               aria-label={t('codeViewer.resizeWorkspaceStagePanes')}
-              onPointerDown={handleWorkspaceStageResizePointerDown}
+              onPointerDown={onStageResizePointerDown}
             />
             <div ref={stagePaneRef} className={styles.stagePane}>
-              <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
-                {!shouldMountWorkspaceStage ? null : workspaceRootPath ? (
-                  <LazyChatProjectWorkspaceStage
-                    key={workspaceStageKey}
-                    sessionId={sessionId}
-                    workspaceRootPath={workspaceRootPath}
-                    activeWorkspacePath={requestedWorkspacePath}
-                    auxiliaryTabs={workspaceStageAuxiliaryTabs}
-                    requestedFileChangeEntry={pendingFileChangeEntry}
-                    requestedReviewFileChangeEntries={pendingReviewFileChangeEntries}
-                    requestedWorkspacePath={requestedWorkspacePath}
-                    embeddedChrome={{
-                      filePanelWidth,
-                      isFilePanelInline: isWorkspaceStageFilePanelInline,
-                      isFilePanelOpen: isWorkspaceStageFilePanelOpen,
-                      onFilePanelResizePointerDown: handleWorkspaceFilePanelResizePointerDown,
-                    }}
-                    onFileActionsChange={setStageFileActions}
-                    onRequestedFileChangeConsumed={() => setPendingFileChangeEntry(null)}
-                    onRequestedReviewFileChangesConsumed={() =>
-                      setPendingReviewFileChangeEntries(null)
-                    }
-                    onStageHasEditorTabsChange={setWorkspaceStageHasEditorTabs}
-                    onStageAuxiliaryTabsInactive={deactivateWorkspaceStageAuxiliaryTab}
-                    onRequestedWorkspacePathConsumed={onRequestedWorkspacePathConsumed}
-                  />
-                ) : (
-                  <LazyChatSystemWorkspaceStage
-                    sessionId={sessionId}
-                    auxiliaryTabs={workspaceStageAuxiliaryTabs}
-                    requestedWorkspacePath={requestedSystemWorkspacePath}
-                    onFileActionsChange={setStageFileActions}
-                    onStageHasEditorTabsChange={setWorkspaceStageHasEditorTabs}
-                    onStageAuxiliaryTabsInactive={deactivateWorkspaceStageAuxiliaryTab}
-                    onRequestedWorkspacePathConsumed={onRequestedSystemWorkspacePathConsumed}
-                  />
-                )}
-              </Suspense>
+              <div
+                className={styles.stageModule}
+                data-active={!hasResourceModule}
+                aria-hidden={hasResourceModule}
+              >
+                <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
+                  {!shouldMountWorkspaceStage ? null : workspaceRootPath ? (
+                    <LazyChatProjectWorkspaceStage
+                      key={workspaceStageKey}
+                      sessionId={sessionId}
+                      workspaceRootPath={workspaceRootPath}
+                      activeWorkspacePath={requestedWorkspacePath}
+                      auxiliaryTabs={workspaceStageAuxiliaryTabs}
+                      requestedFileChangeEntry={pendingFileChangeEntry}
+                      requestedReviewFileChangeEntries={pendingReviewFileChangeEntries}
+                      requestedWorkspacePath={requestedWorkspacePath}
+                      embeddedChrome={{
+                        filePanelWidth,
+                        isFilePanelInline,
+                        isFilePanelOpen: isWorkspaceStageFilePanelOpen,
+                        onFilePanelResizePointerDown,
+                      }}
+                      onFileActionsChange={setStageFileActions}
+                      onRequestedFileChangeConsumed={() => setPendingFileChangeEntry(null)}
+                      onRequestedReviewFileChangesConsumed={() =>
+                        setPendingReviewFileChangeEntries(null)
+                      }
+                      onStageHasEditorTabsChange={setWorkspaceStageHasEditorTabs}
+                      onStageAuxiliaryTabsInactive={deactivateWorkspaceStageAuxiliaryTab}
+                      onRequestedWorkspacePathConsumed={onRequestedWorkspacePathConsumed}
+                    />
+                  ) : (
+                    <LazyChatSystemWorkspaceStage
+                      sessionId={sessionId}
+                      auxiliaryTabs={workspaceStageAuxiliaryTabs}
+                      requestedWorkspacePath={requestedSystemWorkspacePath}
+                      onFileActionsChange={setStageFileActions}
+                      onStageHasEditorTabsChange={setWorkspaceStageHasEditorTabs}
+                      onStageAuxiliaryTabsInactive={deactivateWorkspaceStageAuxiliaryTab}
+                      onRequestedWorkspacePathConsumed={onRequestedSystemWorkspacePathConsumed}
+                    />
+                  )}
+                </Suspense>
+              </div>
+              {resourceModule && (
+                <div
+                  className={styles.stageModule}
+                  data-active={resourceModule.active}
+                  aria-hidden={!resourceModule.active}
+                  data-workbench-module={resourceModule.id}
+                  role="region"
+                  aria-label={resourceModule.label}
+                >
+                  {resourceModule.content}
+                </div>
+              )}
             </div>
           </>
         )}

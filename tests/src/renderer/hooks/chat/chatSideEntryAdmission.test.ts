@@ -385,9 +385,11 @@ void test('peer incoming bridge routes both directions and remains idempotent af
     rendererIpc.chat.saveSessionState = originalSave
   })
   const f = hookFixture()
+  const folderId = f.session.folderId
+  assert(folderId !== null, 'Manual peer fixtures belong to a registered conversation group')
   const other = createSession({
     personId: '1a58f3bd-e811-4cb3-b3da-d922f401d402',
-    folderId: f.session.folderId,
+    folderId,
   })
   setChatState((state) => ({
     ...state,
@@ -404,14 +406,14 @@ void test('peer incoming bridge routes both directions and remains idempotent af
     messageId: 'peer-a-to-b',
     message: 'A to B',
     queued: true,
-    peerOrigin: { sessionId: f.session.id, title: 'A', folderId: f.session.folderId },
+    peerOrigin: { sessionId: f.session.id, title: 'A', folderId },
   }
   const toFirst = {
     ...f.event,
     messageId: 'peer-b-to-a',
     message: 'B to A',
     queued: true,
-    peerOrigin: { sessionId: other.id, title: 'B', folderId: f.session.folderId },
+    peerOrigin: { sessionId: other.id, title: 'B', folderId },
   }
   await f.send(toOther)
   await f.send(toFirst)

@@ -66,13 +66,6 @@ const InternalPopoutWindowSizes: Record<
   >
 > = {
   'command-console': { width: 720, height: 600, minWidth: 480, minHeight: 320, title: 'Console' },
-  'linked-chat': {
-    width: 480,
-    height: 720,
-    minWidth: 360,
-    minHeight: 420,
-    title: 'Current session chat',
-  },
   'browser-panel': { width: 920, height: 640, minWidth: 560, minHeight: 400, title: 'VelarOS' },
 }
 

@@ -162,7 +162,7 @@ export interface ChatSession {
   /** 已应用文本仍在 HTML 协议解析器内时，恢复同一解析状态以免吞掉半段标记。 */
   streamRecoveryPendingState?: LooseOptional<Record<string, unknown>>
   /** 所属 folder id（= 容器/目录 id）。 */
-  folderId: string
+  folderId: Nullable<string>
   title: string
   /** 当前成员在所属 folder 内的置顶状态；只影响 folder 内部成员排序。 */
   isMemberPinned: boolean

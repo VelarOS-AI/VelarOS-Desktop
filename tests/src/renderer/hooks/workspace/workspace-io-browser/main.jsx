@@ -51,7 +51,6 @@ let root
 let settings
 let updateFrame
 let current
-let homeCount = 0
 let attempted = null
 window.addEventListener('unhandledrejection', (event) => unhandled.push(String(event.reason)))
 
@@ -189,16 +188,9 @@ function SurfaceProbe({ sessionId, refreshKey }) {
         Cold enter
       </button>
       <ChatBrowserStageSurface
-        browserSurface={{ ...browserSurface, isBrowserLayoutActive: true }}
-        chatPane={<p>Chat</p>}
-        fullChatPane={<p>Chat</p>}
-        chromeState={{ browserChatPopoutOpen: false }}
-        initialBrowserSideChatOpen={false}
+        browserSurface={browserSurface}
         isWorkspaceMutating={workspace.isMutating}
         sessionId={sessionId}
-        onOpenBrowserHome={() => {
-          homeCount++
-        }}
       />
     </>
   )
@@ -261,11 +253,10 @@ function Pane({ sessionId, onOpenBrowserLink }) {
   )
 }
 
-function PageBrowser({ chatPane, sessionId, browserContext }) {
+function PageBrowser({ sessionId, browserContext }) {
   return (
     <section data-page-ready={browserContext ? sessionId : ''}>
       <output aria-label="Page browser URL">{browserContext?.url ?? ''}</output>
-      {chatPane}
     </section>
   )
 }
@@ -329,7 +320,6 @@ const proof = {
       listeners.length =
         0
     logTransport.clear()
-    homeCount = 0
     attempted = null
     settings = { mode: 'probe', member: 'A', context: true, holdLoads: false, ...options }
     const sessions = ['A', 'B'].map((id) =>
@@ -444,7 +434,6 @@ const proof = {
     return {
       current: current?.sessionId ?? null,
       attempted,
-      homeCount,
       requests: requests.map(({ kind, id, value, settled, accepted }) => ({
         kind,
         id,

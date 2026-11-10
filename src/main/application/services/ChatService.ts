@@ -19,7 +19,7 @@ import type {
 import type { ChatStreamEventEnvelope, ChatStreamSnapshotRequest } from '@velaros/ipc/protocol'
 import { type BrowserWindow } from 'electron'
 
-import { isPresent, Log, toNullable, toOptional } from '@velaros-ai/velaros/core'
+import { isPresent, Log, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { goalArtifact } from '../../domain/rules/ConversationRules'
@@ -68,7 +68,6 @@ class ChatService {
    * 两类运行时均在真实准入后返回；本条执行收尾由独立回执观察，终态由执行流投影。
    */
   public async handleSend(
-    win: BrowserWindow,
     payload: ChatSendRequest,
     authorization: { assertCurrent(): void },
     onSubmitted?: (completed: Promise<void>) => void,
@@ -92,7 +91,7 @@ class ChatService {
 
     // 由运行时在准入成功、开始执行前同步确认。
     authorization.assertCurrent()
-    const submission = runtime.submit(win, payload, authorization, signal)
+    const submission = runtime.submit(payload, authorization, signal)
     // accepted 与 completed 分别观察：Hook 不提前确认，执行失败也不会成为未处理拒绝。
     void submission.completed.catch((error) => {
       this.log.error('Session execution completed with an error', {
@@ -126,11 +125,10 @@ class ChatService {
    * 查询某 session 是否存在指定 kind 的 pending interaction（UI 禁用发送等）。
    */
   public async handleHasPendingInteraction(
-    payload: ExecutionHasPendingInteractionRequest,
-    window?: LooseOptional<BrowserWindow>
+    payload: ExecutionHasPendingInteractionRequest
   ): Promise<ExecutionHasPendingInteractionResult> {
     const runtime = this.conversationRuntime.resolve(payload.sessionId)
-    return runtime.pending(payload.kind, toOptional(window))
+    return runtime.pending(payload.kind)
   }
 
   /**

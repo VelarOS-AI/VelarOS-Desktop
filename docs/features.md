@@ -6,8 +6,8 @@ Feature 内部分开保存产品说明、操作知识和实现：
 
 | 内容 | 职责 |
 | --- | --- |
-| `feature.json` | 稳定身份、展示说明、版本、默认引用附加的要求、调用策略与贡献声明 |
-| Skill Markdown | 如何处理任务、使用工具、验证结果及读取参考资料 |
+| `feature.json` | 稳定身份、展示说明、版本、调用策略与贡献声明 |
+| Skill Markdown | 按需读取的工具技术说明与参考资料 |
 | 工具模块 | TypeScript 声明合同与实际 JavaScript 实现 |
 | 标准 npm 包与资源 | 实现依赖、模板、图片及运行资源 |
 
@@ -17,7 +17,7 @@ Feature 内部分开保存产品说明、操作知识和实现：
 
 - **安装**：静态转换并准备依赖，核验文件与合同后原子发布。失败或取消不替换已有版本。
 - **启用**：能力可以进入当前产品目录。停用立即使后续能力调用失效。
-- **人员默认引用**：`Person.configuration.capabilities` 保存 Feature id。`WorkspaceSession` 在装配时解析已安装且启用的版本，取得内部 `{id, generation, grants}` 快照并附加 `prompt`；引用不会放宽任务范围或宿主权限。
+- **人员默认引用**：`Person.configuration.capabilities` 保存 Feature id。`WorkspaceSession` 解析已安装且启用的版本，取得内部 `{id, generation, grants}` 快照并列出技术说明入口，不再把 Feature 的展示 `prompt` 自动当作交付要求。职业方法来自人员配置，项目协作规范来自 Team，当前目标来自任务。
 
 允许自动调用的已启用能力遵循 `implicit` 策略进入发现目录；`implicit: false` 的能力需由人员默认引用明确纳入。Person 保存引用而不复制能力代码或安装状态，模板更新不修改已有 Person。默认引用缺失或停用时，装配明确失败；具体 Skill 正文与专项依赖仍按需加载。
 

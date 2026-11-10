@@ -1,5 +1,5 @@
-/** 内部人物模板与创建后只读的人员身份快照。 */
-export type PersonTemplateId = 'product' | 'engineering' | 'design' | 'quality' | 'research'
+/** 系统与自定义身份模板；人员始终保存创建时的独立配置快照。 */
+export type PersonTemplateId = string
 
 export interface PersonConfiguration {
   readonly instructions: string
@@ -16,6 +16,11 @@ export interface PersonConfiguration {
 export interface PersonTemplate {
   readonly id: PersonTemplateId
   readonly version: number
+  readonly name: string
+  readonly description: string
+  readonly categoryPath: readonly string[]
+  readonly tags: readonly string[]
+  readonly origin: 'system' | 'custom'
   readonly configuration: PersonConfiguration
 }
 
@@ -35,5 +40,21 @@ export interface PeopleCatalog {
 
 export interface PersonCreateRequest {
   templateId: PersonTemplateId
+  name: string
+}
+
+export interface PersonTemplateSaveRequest {
+  id: Nullable<string>
+  expectedVersion: number
+  name: string
+  description: string
+  categoryPath: string[]
+  tags: string[]
+  configuration: PersonConfiguration
+}
+
+/** 复制创建配置，生成独立人员及空记忆主体；不表示经验复制。 */
+export interface PersonCloneRequest {
+  sourcePersonId: string
   name: string
 }

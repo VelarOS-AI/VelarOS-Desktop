@@ -24,9 +24,9 @@
 | `project` | `root` | 已授权项目根、项目事务、代码查询和文件舞台 |
 | `browser` | `site` | 当前页面与站点资源，内部默认 browser 能力 |
 
-三种普通工作区入口根据空间描述的绑定语义选择目录或站点；人员工作仍可在开始执行前选择资源。三种空间保留各自的资源绑定和授权语义。空间、目录或站点相同不代表人员相同，也不作为工作会话去重条件。描述中的 `memoryScope` 不决定人员长期记忆的范围。
+三种普通工作区入口是同一 Workbench 的初始预设。文件与 Browser 模块共用执行外壳，可以在同一会话中切换展示；空间、目录或站点相同不作为会话去重条件。人员记忆仅按 Person 归属，资源描述不再保存无消费者的记忆范围字段。
 
-`spaceRegistry.register(descriptor)` 是内部可信空间描述装配入口，返回幂等释放函数；它不接管人员创建、Feature 安装、权限或运行资源。描述仍包含稳定 id、展示元数据、绑定形态和环境声明。`defaultForBinding` 描述资源推断默认项，`showInLauncher` 直接控制普通工作区启动页的可见项；People 入口保持独立。不向外部开放人物模板或自定义空间产品接口。
+`spaceRegistry.register(descriptor)` 是内部资源描述装配入口，不接管人员创建、Feature 安装或运行资源。`defaultForBinding` 描述资源推断默认项，`showInLauncher` 控制 Manual 快捷入口。People 的自定义模板属于内部产品页面，不开放外部插件 SDK。
 
 ## 默认能力与按需加载
 

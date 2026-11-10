@@ -8,20 +8,12 @@ import {
 } from '../../../../src/main/domain/rules/WindowPolicy'
 import {
   BrowserArtifactsWindowFrameName,
-  BrowserChatPopoutWindowFrameName,
   BrowserUserScriptsWindowFrameName,
   ChatCommandConsoleWindowFrameName,
 } from '../../../../src/shared/constants/windows'
 
 void describe('internal popout window policy', () => {
-  void test('allows the linked chat popout, the command console and browser panels on about:blank', () => {
-    assert.equal(
-      resolveInternalPopoutWindowKind({
-        frameName: BrowserChatPopoutWindowFrameName,
-        url: 'about:blank',
-      }),
-      'linked-chat'
-    )
+  void test('allows the command console and browser panels on about:blank', () => {
     assert.equal(
       resolveInternalPopoutWindowKind({
         frameName: ChatCommandConsoleWindowFrameName,
@@ -50,14 +42,14 @@ void describe('internal popout window policy', () => {
     )
     assert.equal(
       resolveInternalPopoutWindowKind({
-        frameName: `${BrowserChatPopoutWindowFrameName}:labs.fiction`,
+        frameName: `${BrowserArtifactsWindowFrameName}:labs.fiction`,
         url: 'about:blank',
       }),
       null
     )
     assert.equal(
       resolveInternalPopoutWindowKind({
-        frameName: BrowserChatPopoutWindowFrameName,
+        frameName: BrowserArtifactsWindowFrameName,
         url: 'https://example.com',
       }),
       null

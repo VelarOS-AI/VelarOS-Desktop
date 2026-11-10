@@ -118,7 +118,7 @@ async function fixture() {
     setConfigure: (callback) => { configure = callback },
     setOpen: (callback) => { open = callback },
     setSubmit: (callback) => { submit = callback },
-    start: async () => { await runtime.resolve('target').submit(targetWindow, request).accepted },
+    start: async () => { await runtime.resolve('target').submit(request).accepted },
     routeTasks: () => {
       renderer.send = (_sender, channel, payload) => {
         sent.push([channel, payload])

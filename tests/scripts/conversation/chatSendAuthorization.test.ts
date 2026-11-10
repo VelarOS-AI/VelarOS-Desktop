@@ -42,7 +42,6 @@ const handleSend = new Function(
   `${compiled}\nreturn ChatService.prototype.handleSend;`
 )(AppError, isArray, toNullable) as (
   this: unknown,
-  win: unknown,
   payload: unknown,
   lease: { assertCurrent(): void },
   onSubmitted?: (completed: Promise<void>) => void
@@ -76,7 +75,7 @@ function fixture() {
   }
   const folders = { folders: [{ memberSessionIds: [payload.sessionId] }] }
   const runtime = {
-    submit(_win: unknown, request: unknown) {
+    submit(request: unknown) {
       assert.equal(request, payload)
       submissions += 1
       submitted.resolve()
@@ -115,7 +114,7 @@ void test('ChatService rejects a previous login lease after the folder lookup aw
     return f.folders
   }
   let confirmed = false
-  const sending = handleSend.call(f.context, {}, f.payload, f.authorization, () => {
+  const sending = handleSend.call(f.context, f.payload, f.authorization, () => {
     confirmed = true
   })
   await entered.promise
@@ -139,7 +138,7 @@ void test('ChatService preserves admission and completion receipts for the curre
   let receipt: Promise<void> | undefined
   let returned = false
   const sending = handleSend
-    .call(f.context, {}, f.payload, f.authorization, (completed) => {
+    .call(f.context, f.payload, f.authorization, (completed) => {
       receipt = completed
     })
     .then(() => {

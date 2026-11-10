@@ -12,11 +12,11 @@ void describe('Desktop chat composer parity', () => {
     const sessionSurface = readSource(
       'src/renderer/src/features/chat/surfaces/ChatSessionPaneSurface.tsx'
     )
-    const chatPage = readSource('src/renderer/src/pages/ChatPage.tsx')
+    const workbench = readSource('src/renderer/src/features/workbench/ExecutionWorkbench.tsx')
 
     assert.match(sessionSurface, /<ChatSurfaceComposer/)
-    assert.match(sessionSurface, /variant=\{variant\}/)
+    assert.match(sessionSurface, /variant="default"/)
     assert.doesNotMatch(sessionSurface, /<ChatComposer(?:\s|>)/)
-    assert.doesNotMatch(chatPage, /composerDensity=/)
+    assert.doesNotMatch(workbench, /composerDensity=/)
   })
 })

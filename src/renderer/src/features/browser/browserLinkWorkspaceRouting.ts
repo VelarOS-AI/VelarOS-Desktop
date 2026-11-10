@@ -27,14 +27,3 @@ export function resolveBrowserLinkWorkspaceAction({
     ? { kind: 'ignore' }
     : { kind: 'navigate-current', url: normalizedTargetUrl }
 }
-
-/** 浏览器视图已有页面且没有对话内容时，首屏优先完整展示网页。 */
-export function shouldOpenBrowserSideChatInitially({
-  browserSiteUrl,
-  isLanding,
-}: {
-  browserSiteUrl?: LooseOptional<string>
-  isLanding: boolean
-}): boolean {
-  return !normalizeBrowserDisplayUrl(browserSiteUrl) || !isLanding
-}

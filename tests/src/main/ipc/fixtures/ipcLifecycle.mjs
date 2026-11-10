@@ -1138,6 +1138,14 @@ if (process.argv[2] === 'people') {
   const release = createIpcRegistry({ adapters: [createPeopleIpc({
     catalog: async () => ({ templates: InternalPersonTemplates, people: [] }),
     create: async (request) => { calls.push(request); return person },
+    saveTemplate: async (request) => { calls.push({ kind: 'template', request }); return {
+      id: '92010e02-15d5-43cc-93f5-2da8ad9482f5', version: 1, origin: 'custom',
+      name: request.name, description: request.description, categoryPath: request.categoryPath,
+      tags: request.tags, configuration: request.configuration,
+    } },
+    clone: async (request) => { calls.push({ kind: 'clone', request }); return { ...person,
+      id: '093fe2c4-599e-49d1-b78a-5944866d73ca', name: request.name,
+    } },
   })] }).register()
   try {
     const extraConfiguration = await handlers.get(IpcChannel.People_Create)(trusted, { templateId: 'product', name: 'Analyst', instructions: 'override' })
@@ -1149,6 +1157,20 @@ if (process.argv[2] === 'people') {
     assert.deepEqual(calls, [{ templateId: 'product', name: 'Analyst' }])
     assert.deepEqual(changes, [[IpcChannel.People_Changed, undefined]])
     assert.equal((await handlers.get(IpcChannel.People_GetCatalog)(event('https://evil.example'))).ok, false)
+    const custom = { id: null, expectedVersion: 0, name: 'Custom Engineer', description: 'Focused engineering.',
+      categoryPath: ['Engineering'], tags: ['TypeScript'], configuration: template.configuration }
+    assert.equal((await handlers.get(IpcChannel.People_SaveTemplate)(trusted, { ...custom, id: 'product' })).ok, false)
+    assert.equal((await handlers.get(IpcChannel.People_SaveTemplate)(event('https://evil.example'), custom)).ok, false)
+    const saved = await handlers.get(IpcChannel.People_SaveTemplate)(trusted, custom)
+    assert.equal(saved.ok, true)
+    assert.equal(saved.data.origin, 'custom')
+    const copy = { sourcePersonId: person.id, name: 'Independent Copy' }
+    assert.equal((await handlers.get(IpcChannel.People_Clone)(trusted, { ...copy, memoryId: person.id })).ok, false)
+    assert.equal((await handlers.get(IpcChannel.People_Clone)(event('https://evil.example'), copy)).ok, false)
+    const cloned = await handlers.get(IpcChannel.People_Clone)(trusted, copy)
+    assert.equal(cloned.ok, true)
+    assert.notEqual(cloned.data.id, person.id)
+    assert.equal(changes.length, 3)
   } finally {
     release()
     typedIpc.renderer.broadcast = broadcast
@@ -1297,7 +1319,7 @@ if (process.argv[2] === 'features-duplicate') {
   let signal
   const service = new FeatureService(
     { list: async () => [] },
-    {},
+    { read: async () => ({ features: {} }) },
     {
       prepare: async (_path, abortSignal) => {
         signal = abortSignal
@@ -1307,7 +1329,7 @@ if (process.argv[2] === 'features-duplicate') {
         })
       },
     },
-    {},
+    { catalog: () => [] },
     {}
   )
   const release = createFeatureIpc(service).register()

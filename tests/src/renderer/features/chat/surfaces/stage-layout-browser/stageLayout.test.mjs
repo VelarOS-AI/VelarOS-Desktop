@@ -97,6 +97,30 @@ test(
           .getByRole('textbox', { name: 'Chat draft', exact: true })
           .fill('Unsaved chat draft')
 
+        await page.getByRole('button', { name: 'Browser module', exact: true }).click()
+        const browserDraft = page.getByRole('textbox', { name: 'Browser draft', exact: true })
+        await browserDraft.fill('Unsaved browser draft')
+        assert.equal(
+          await page.getByRole('textbox', { name: 'Editor draft', exact: true }).isVisible(),
+          false
+        )
+        await page
+          .getByRole('button', { name: 'codeViewer.hideWorkspaceStage', exact: true })
+          .click()
+        assert.equal(await browserDraft.isVisible(), false)
+        assert.equal(await page.evaluate(() => window.stageLayoutFixture.browserUnmounts), 0)
+        await show.click()
+        assert.equal(await browserDraft.inputValue(), 'Unsaved browser draft')
+        await page.getByRole('button', { name: 'Files module', exact: true }).click()
+        assert.equal(
+          await page.getByRole('textbox', { name: 'Editor draft', exact: true }).inputValue(),
+          'Unsaved editor draft'
+        )
+        await page.getByRole('button', { name: 'Browser module', exact: true }).click()
+        assert.equal(await browserDraft.inputValue(), 'Unsaved browser draft')
+        assert.equal(await page.evaluate(() => window.stageLayoutFixture.browserMounts), 1)
+        await page.getByRole('button', { name: 'Files module', exact: true }).click()
+
         const readLayout = async () => {
           await page.evaluate(
             () =>

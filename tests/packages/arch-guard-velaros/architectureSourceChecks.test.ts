@@ -186,6 +186,43 @@ describe('architecture source checks', () => {
       }
     )
   })
+
+  test('keeps execution aggregation private while shared surfaces reuse resource hooks', async () => {
+    await withFixture(
+      {
+        'src/renderer/src/features/workbench/ExecutionWorkbench.tsx': [
+          "import { useExecutionWorkbenchSurface } from '@/features/workbench/hooks/useExecutionWorkbenchSurface'",
+          'export const workbench = useExecutionWorkbenchSurface',
+        ].join('\n'),
+        'src/renderer/src/features/workbench/hooks/useExecutionWorkbenchSurface.ts':
+          'export function useExecutionWorkbenchSurface() { return {} }\n',
+        'src/renderer/src/features/workbench/hooks/incorrectBrowser.ts': [
+          "import { useAgentSurfaceWorkspaceBrowser } from '@/features/agentSurface/hooks/useAgentSurfaceWorkspaceBrowser'",
+          'export const incorrect = useAgentSurfaceWorkspaceBrowser',
+        ].join('\n'),
+        'src/renderer/src/features/teams/incorrectAggregate.ts': [
+          "import { useExecutionWorkbenchSurface } from '@/features/workbench/hooks/useExecutionWorkbenchSurface'",
+          'export const incorrect = useExecutionWorkbenchSurface',
+        ].join('\n'),
+        'src/renderer/src/features/agentSurface/hooks/useAgentSurfaceWorkspaceBrowser.ts':
+          'export function useAgentSurfaceWorkspaceBrowser() { return {} }\n',
+        'src/renderer/src/features/browser/resource.ts': [
+          "import { useAgentSurfaceWorkspaceBrowser } from '@/features/agentSurface/hooks/useAgentSurfaceWorkspaceBrowser'",
+          'export const resource = useAgentSurfaceWorkspaceBrowser',
+        ].join('\n'),
+      },
+      async (repositoryRoot) => {
+        const messages = await runProjectChecks(repositoryRoot, 'velaros/source-layer-boundaries')
+        expect(messages).toHaveLength(2)
+        expect(messages).toContainEqual(
+          expect.stringContaining('useExecutionWorkbenchSurface is private to ExecutionWorkbench')
+        )
+        expect(messages).toContainEqual(
+          expect.stringContaining('ExecutionWorkbench must use the lightweight workspace hook')
+        )
+      }
+    )
+  })
 })
 
 async function collectTypeScriptFiles(directory: string): Promise<string[]> {

@@ -31,6 +31,7 @@ function resolveWorkspaceContextUpdatedAt(context: ChatSession): number {
  * （选择维度，selectSession(folderId, memberId) 用）。同 folder 的成员项共享 id，天然可按 folder 分组。
  */
 function toChatSessionListItems(session: ChatSession): ChatSessionListItem[] {
+  if (session.folderId === null) return []
   return [
     {
       id: session.folderId,

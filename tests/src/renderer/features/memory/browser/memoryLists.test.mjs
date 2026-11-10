@@ -6,6 +6,7 @@ import { withRendererBrowser } from '../../../fixtures/rendererBrowser.mjs'
 
 const fixturePath = '/tests/src/renderer/features/memory/browser/index.html'
 const boundaryModules = {
+  '@/runtime/account/CloudAccountContext': `export function useCloudAccount() { return { state: { status: 'ready', snapshot: { account: { id: 'memory-browser-account' } } } } }`,
   '@/ipc': `export const rendererIpc = {
     people: {
       getPeopleCatalog: () => window.memoryProof.request('people', {}),

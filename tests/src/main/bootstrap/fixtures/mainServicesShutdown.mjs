@@ -167,6 +167,8 @@ const services = new MainServices(
   {
     calls,
     conversationRuntime: runtime,
+    teamExecution: { close: mark('team-execution') },
+    teams: { waitForSettlements: async () => calls.push('team-settlements') },
     assistanceService: assistance,
     runtimeInspection: inspection,
     hookBridge: hookState.hookBridge,
@@ -261,7 +263,7 @@ await Promise.race([
   assistanceConfigured.promise,
   assistanceCancelled.then(() => assert.fail('assistance ended before model resolution')),
 ])
-const run = runtime.resolve('active').submit({}, request('active'))
+const run = runtime.resolve('active').submit(request('active'))
 const cancelled = Promise.allSettled([run.accepted, run.completed])
 await Promise.race([
   configured.promise,
@@ -275,7 +277,7 @@ try {
   if (process.argv[2] === 'reentrant-close') assert.equal(reentrantClose, completion)
   const finished = Promise.allSettled([completion])
   // 准入必须在 disposeAsync 返回前关闭，而非等到清理队列走到会话步骤。
-  assert.throws(() => runtime.resolve('immediate').submit({}, request('immediate')))
+  assert.throws(() => runtime.resolve('immediate').submit(request('immediate')))
   assert.equal(services.disposeAsync(), completion)
   if (process.argv[2] === 'cli-close') {
     await new Promise((done) => setImmediate(done))
@@ -300,7 +302,7 @@ try {
   assert.equal(closeCalls, 1)
   assert.equal(environmentCloses, 1)
   assert.deepEqual(unhandled, [])
-  assert.throws(() => runtime.resolve('later').submit({}, request('later')))
+  assert.throws(() => runtime.resolve('later').submit(request('later')))
   if (process.argv[2] === 'windows-close') {
     assert.equal(calls.includes('windows'), true)
     assert.equal(calls.includes('chat-write'), false)
@@ -357,11 +359,13 @@ try {
     assert.equal(outcome.status, 'fulfilled')
   }
   assert.deepEqual(calls, [
+    'team-execution',
     'browser-preview',
     'cli',
     'attachments',
     'consent',
     'cli-interrupt',
+    'team-settlements',
     'features',
     'computer',
     'shell-hosts',
@@ -380,7 +384,7 @@ try {
   assert.equal(ipcReleases, 1)
   assert.equal(closeCalls, 1)
   assert.equal(environmentCloses, 1)
-  assert.throws(() => runtime.resolve('finished').submit({}, request('finished')))
+  assert.throws(() => runtime.resolve('finished').submit(request('finished')))
   assert.deepEqual(unhandled, [])
 } finally {
   process.off('unhandledRejection', onUnhandled)

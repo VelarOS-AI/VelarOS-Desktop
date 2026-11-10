@@ -76,12 +76,12 @@ class ChatIpc extends IpcEndpoint {
           payload.hookSubmission,
           payload.sessionId,
           (onSubmitted, deliveryAuthorization, signal) =>
-            this.chatService.handleSend(win, payload, deliveryAuthorization, onSubmitted, signal)
+            this.chatService.handleSend(payload, deliveryAuthorization, onSubmitted, signal)
         )
         return
       }
       // 普通聊天使用本机模型配置，不依赖 VelarOS Cloud 登录态。
-      await this.chatService.handleSend(win, payload, LocalChatAuthorization)
+      await this.chatService.handleSend(payload, LocalChatAuthorization)
     })
 
     this.handleRaw(
@@ -100,11 +100,8 @@ class ChatIpc extends IpcEndpoint {
 
     this.handleResult(
       IpcChannel.Execution_HasPendingInteraction,
-      async (event, payload: ExecutionHasPendingInteractionRequest) =>
-        this.chatService.handleHasPendingInteraction(
-          payload,
-          toNullable(BrowserWindow.fromWebContents(event.sender))
-        )
+      async (_event, payload: ExecutionHasPendingInteractionRequest) =>
+        this.chatService.handleHasPendingInteraction(payload)
     )
 
     this.handleRaw(IpcChannel.Chat_Abort, async (event, payload: ChatAbortRequest) => {

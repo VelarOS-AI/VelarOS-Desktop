@@ -1,8 +1,7 @@
 /**
- * 聊天页表面：外壳状态、组合器控制组装和会话视图模型。
+ * 工作台执行表面：组合器控制与会话视图模型，资源状态沿用共享 Agent 端口。
  *
- *   useChatPageSessionVmSlice
- *   ├─ useChatPageChromeState           → 会话过渡和浏览器浮窗
+ *   useExecutionWorkbenchSession
  *   ├─ useChatPageComposerSurface       → 草稿、队列和提交
  *   └─ useChatConversationViewModel     → 会话状态和滚动
  */
@@ -11,40 +10,31 @@ import { useEffect, useMemo } from 'react'
 
 import { isEmpty, toNullable } from '@velaros-ai/velaros/core'
 
+import type { UseAgentSurfaceRuntimeContextResult } from '@/features/agentSurface/hooks/useAgentSurfaceRuntimeContext'
+import type { UseAgentSurfaceWorkspaceResult } from '@/features/agentSurface/hooks/useAgentSurfaceWorkspace'
 import { shouldPresentBrowserWorkspaceStage } from '@/features/browser/browserWorkspacePresentation'
-import { useChatPageChromeState } from '@/features/browser/hooks/useChatPageChromeState'
 import { useChatPageComposerSurface } from '@/features/chat/hooks/useChatPageComposerSurface'
 import { useChatConversationViewModel } from '@/hooks/chat/conversation/useChatConversationViewModel'
 import { resolveEffectiveProviderModelSelection } from '@/utils/model/modelOptions.utils'
 
-import type { UseChatPageChatContextSliceResult } from './useChatPageChatContextSlice'
-import type { UseChatPageWorkspaceSliceResult } from './useChatPageWorkspaceSlice'
-
-export interface UseChatPageSessionVmSliceParams {
-  chat: UseChatPageChatContextSliceResult
-  workspaceBrowser: UseChatPageWorkspaceSliceResult
-  onBrowserLayoutActiveChange?: (active: boolean) => void
+interface UseExecutionWorkbenchSessionParams {
+  chat: UseAgentSurfaceRuntimeContextResult
+  workspaceBrowser: UseAgentSurfaceWorkspaceResult
 }
 
-export interface UseChatPageSessionVmSliceResult {
-  chrome: ReturnType<typeof useChatPageChromeState>
+interface UseExecutionWorkbenchSessionResult {
   composer: ReturnType<typeof useChatPageComposerSurface>
   conversation: ReturnType<typeof useChatConversationViewModel>
 }
 
-export function useChatPageSessionVmSlice({
+export function useExecutionWorkbenchSession({
   chat,
   workspaceBrowser,
-  onBrowserLayoutActiveChange,
-}: UseChatPageSessionVmSliceParams): UseChatPageSessionVmSliceResult {
+}: UseExecutionWorkbenchSessionParams): UseExecutionWorkbenchSessionResult {
   const { workspaceOverview } = workspaceBrowser
   const isBrowserLayoutActive = shouldPresentBrowserWorkspaceStage(
     chat.chatRuntime.currentSession.resourceView
   )
-  const chrome = useChatPageChromeState({
-    isBrowserLayoutActive,
-    onBrowserLayoutActiveChange,
-  })
 
   const composer = useChatPageComposerSurface({
     clearPreflightNotice: chat.preflight.clearPreflightNotice,
@@ -102,5 +92,5 @@ export function useChatPageSessionVmSlice({
     onLoadOlderMessages: chat.chatRuntime.loadOlderMessages,
   })
 
-  return { chrome, composer, conversation }
+  return { composer, conversation }
 }

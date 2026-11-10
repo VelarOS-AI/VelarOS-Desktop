@@ -305,13 +305,14 @@ function WorkspaceChrome(props) {
   )
   return (
     <section
-      data-stage={props.sessionId}
+      data-stage={props.resourceModule?.active ? undefined : props.sessionId}
       data-root-ready={props.isSystemWorkspaceActive || !!props.workspaceRootPath}
       data-preview-root={props.workspaceRootPath ?? ''}
       data-preview-space={props.activeWorkspaceSpace}
     >
-      <output aria-label="Opened file">{path ?? ''}</output>
+      {!props.resourceModule?.active && <output aria-label="Opened file">{path ?? ''}</output>}
       {props.children({})}
+      {props.resourceModule?.active && props.resourceModule.content}
     </section>
   )
 }
@@ -337,8 +338,8 @@ function BrowserStage(props) {
       data-resource-view="browser"
       data-page-url={props.browserContext?.url ?? ''}
     >
+      <output aria-label="Browser URL">{props.browserContext?.url ?? 'Browser start page'}</output>
       <output aria-label="Opened file">{props.requestedBrowserWorkspacePath ?? ''}</output>
-      {props.chatPane}
     </section>
   )
 }

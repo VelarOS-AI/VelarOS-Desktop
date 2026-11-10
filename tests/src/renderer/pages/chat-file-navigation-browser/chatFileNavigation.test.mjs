@@ -12,12 +12,12 @@ const boundaryModules = {
     export const resolveDroppedFilePath = () => '';
     export const rendererIpc = new Proxy({}, { get: (_, namespace) => new Proxy({}, { get: (_, method) => (...args) => window.fileNavigationProof.ipc[namespace][method](...args) }) });
   `,
-  './useChatPageChatContextSlice':
-    'export function useChatPageChatContextSlice() { return window.fileNavigationProof.useChatContext() }',
-  './useChatPageSessionVmSlice':
-    'export function useChatPageSessionVmSlice(props) { return window.fileNavigationProof.sessionVm(props) }',
-  './useChatPageWorkspaceBrowserSlice':
-    'export function useChatPageWorkspaceBrowserSlice() { throw new Error("Unexpected heavy browser slice") }',
+  '@/features/agentSurface/hooks/useAgentSurfaceRuntimeContext':
+    'export function useAgentSurfaceRuntimeContext() { return window.fileNavigationProof.useChatContext() }',
+  './useExecutionWorkbenchSession':
+    'export function useExecutionWorkbenchSession(props) { return window.fileNavigationProof.sessionVm(props) }',
+  '@/features/agentSurface/hooks/useAgentSurfaceWorkspaceBrowser':
+    'export function useAgentSurfaceWorkspaceBrowser() { throw new Error("Unexpected heavy browser slice") }',
   '@/features/chat/surfaces/ChatSessionPaneSurface':
     'export function ChatSessionPaneSurface(props) { return window.fileNavigationProof.Pane(props) }',
   '@/features/chat/surfaces/ChatWorkspaceStageChrome':

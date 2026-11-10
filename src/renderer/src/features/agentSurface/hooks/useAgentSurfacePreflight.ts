@@ -5,7 +5,7 @@ import {
 } from '@/hooks/chat/runtime/hooks/useChatPreflight'
 import type { ChatRunStatus } from '@/hooks/chat/runtime/models/chatTypes'
 
-export interface UseAgentSurfacePreflightParams {
+interface UseAgentSurfacePreflightParams {
   runtimeStatus: ChatRunStatus
   onOpenSettingsLocation?: (tab: 'model', focus: 'provider') => void
 }

@@ -1,4 +1,4 @@
-import { lazy, type ReactElement, Suspense, useMemo } from 'react'
+import { lazy, type ReactElement, Suspense } from 'react'
 
 import type { BrowserElementSelection } from '@velaros-ai/capabilities/browser/contracts'
 
@@ -21,7 +21,6 @@ interface ChatBrowserStageEntryPointProps
   extends
     Omit<ChatBrowserStageSurfaceProps, 'browserSurface' | 'stageToolbarSlot'>,
     UseChatBrowserWorkspaceSurfaceOptions {
-  forceBrowserLayoutActive?: boolean
   onBrowserElementPicked: (selection: BrowserElementSelection) => void
 }
 
@@ -32,14 +31,13 @@ export function ChatBrowserStageEntryPoint({
   persistedBrowserNavigationHistory,
   persistedBrowserNavigationHistoryIndex,
   persistedBrowserSiteUrls,
-  forceBrowserLayoutActive = false,
   onBrowserElementPicked,
   onScreenshotCaptured,
   isWorkspaceMutating,
   sessionId,
   ...surfaceProps
 }: ChatBrowserStageEntryPointProps): ReactElement {
-  const baseBrowserSurface = useChatBrowserWorkspaceSurface({
+  const browserSurface = useChatBrowserWorkspaceSurface({
     browserContext,
     enterBrowserSite,
     leaveBrowserSite,
@@ -49,13 +47,6 @@ export function ChatBrowserStageEntryPoint({
     sessionId,
     onScreenshotCaptured,
   })
-  const browserSurface = useMemo(
-    () =>
-      forceBrowserLayoutActive && !baseBrowserSurface.isBrowserLayoutActive
-        ? { ...baseBrowserSurface, isBrowserLayoutActive: true }
-        : baseBrowserSurface,
-    [baseBrowserSurface, forceBrowserLayoutActive]
-  )
   const stageToolbarSlot = (
     <Suspense fallback={null}>
       <LazyBrowserElementPickerButton

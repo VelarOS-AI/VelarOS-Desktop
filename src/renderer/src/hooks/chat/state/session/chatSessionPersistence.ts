@@ -67,6 +67,7 @@ import { createUsageLedger, usageLedgerPage } from './chatUsageLedger'
 const MessageFullLoadThreshold = 80
 const MessageInitialWindow = 60
 const PersistedPersonIdSchema = z.string().uuid().nullable()
+const PersistedFolderIdSchema = z.string().min(1).nullable()
 
 function assertResourceView(value: unknown): ChatSession['resourceView'] {
   if (value === 'files' || value === 'browser') return value
@@ -401,6 +402,8 @@ export function restoreSessionFromDisk(
 ): ChatSession {
   if (!PersistedPersonIdSchema.safeParse(stored.personId).success)
     throw new AppError('VALIDATION', 'Invalid persisted person identity')
+  if (!PersistedFolderIdSchema.safeParse(stored.folderId).success)
+    throw new AppError('VALIDATION', 'Invalid persisted conversation group')
   const resourceView = assertResourceView(stored.resourceView)
   if (!isArray(stored.workerThreads))
     throw new AppError('VALIDATION', 'Invalid persisted worker threads')

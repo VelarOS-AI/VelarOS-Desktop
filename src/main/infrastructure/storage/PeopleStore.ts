@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { lstat, mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import type { Person, PersonTemplate } from '@velaros/ipc'
+import type { Person, PersonTemplate, PersonTemplateSaveRequest } from '@velaros/ipc'
 import { z } from 'zod'
 
 import { stringifyPretty } from '@velaros-ai/velaros/core'
@@ -15,6 +15,7 @@ import {
   createPersonConfigurationSnapshot,
   PeopleStateSchema,
   PeopleStorageLimits,
+  PeopleTemplateStateSchema,
   PersonSchema,
 } from '../../domain/rules/PeopleRules'
 
@@ -27,6 +28,7 @@ interface PeopleAccountPath {
 }
 
 type PeopleState = z.infer<typeof PeopleStateSchema>
+type PeopleTemplateState = z.infer<typeof PeopleTemplateStateSchema>
 
 const MissingFileSchema = z.object({ code: z.literal('ENOENT') })
 
@@ -51,7 +53,7 @@ export class PeopleStore {
   public async create(
     account: string,
     name: string,
-    template: PersonTemplate,
+    template: Pick<PersonTemplate, 'id' | 'version' | 'configuration'>,
     assertCurrent: () => void
   ): Promise<Person> {
     assertCurrent()
@@ -95,6 +97,81 @@ export class PeopleStore {
     })
     assertCurrent()
     return person
+  }
+
+  public async listTemplates(
+    account: string,
+    assertCurrent: () => void
+  ): Promise<readonly PersonTemplate[]> {
+    const scope = this.accountPath(account)
+    const templates = await this.queue.run(scope.accountHash, async () => {
+      const state = await this.readTemplates(scope, assertCurrent)
+      assertCurrent()
+      return state.templates.map(createTemplateSnapshot)
+    })
+    assertCurrent()
+    return Object.freeze(templates)
+  }
+
+  public async saveTemplate(
+    account: string,
+    request: PersonTemplateSaveRequest,
+    assertCurrent: () => void
+  ): Promise<PersonTemplate> {
+    const scope = this.accountPath(account)
+    const requested = structuredClone(request)
+    const template = await this.queue.run(scope.accountHash, async () => {
+      const state = await this.readTemplates(scope, assertCurrent)
+      assertCurrent()
+      const existing = state.templates.find((candidate) => candidate.id === requested.id)
+      if (requested.id !== null && !existing)
+        throw userFacingError('NOT_FOUND', 'Custom Person template does not exist.', {
+          key: 'errors.people.templateNotFound',
+        })
+      if ((existing?.version ?? 0) !== requested.expectedVersion)
+        throw userFacingError('CONFLICT', 'Person template version changed before saving.', {
+          key: 'errors.people.templateConflict',
+        })
+      const nextTemplate = createTemplateSnapshot({
+        id: existing?.id ?? randomUUID(),
+        version: (existing?.version ?? 0) + 1,
+        origin: 'custom',
+        name: requested.name,
+        description: requested.description,
+        categoryPath: requested.categoryPath,
+        tags: requested.tags,
+        configuration: requested.configuration,
+      })
+      const next = PeopleTemplateStateSchema.safeParse({
+        ...state,
+        templates: existing
+          ? state.templates.map((candidate) =>
+              candidate.id === existing.id ? nextTemplate : candidate
+            )
+          : [...state.templates, nextTemplate],
+      })
+      if (
+        !next.success ||
+        Buffer.byteLength(stringifyPretty(next.data)) > PeopleStorageLimits.bytes
+      )
+        throw userFacingError('LIMIT', 'Person template catalog exceeds its storage limits.', {
+          key: 'errors.people.storageInvalid',
+        })
+      await mkdir(scope.directory, { recursive: true })
+      assertCurrent()
+      await this.assertDirectory(scope, assertCurrent)
+      const batch = new SnapshotWriteBatch()
+      try {
+        await batch.stageJson(join(scope.directory, 'templates.json'), next.data)
+        assertCurrent()
+        batch.commit()
+      } finally {
+        batch.dispose()
+      }
+      return nextTemplate
+    })
+    assertCurrent()
+    return template
   }
 
   private accountPath(account: string): PeopleAccountPath {
@@ -159,11 +236,73 @@ export class PeopleStore {
       )
     }
   }
+
+  private async readTemplates(
+    scope: PeopleAccountPath,
+    assertCurrent: () => void
+  ): Promise<PeopleTemplateState> {
+    assertCurrent()
+    const file = join(scope.directory, 'templates.json')
+    try {
+      await this.assertDirectory(scope, assertCurrent)
+      const metadata = await lstat(file)
+      assertCurrent()
+      if (!metadata.isFile() || metadata.size > PeopleStorageLimits.bytes)
+        throw userFacingError(
+          'STORAGE_READ_FAILED',
+          'Person template catalog is not a bounded file.',
+          {
+            key: 'errors.people.storageInvalid',
+          }
+        )
+      const raw = await readFile(file, 'utf8')
+      assertCurrent()
+      if (Buffer.byteLength(raw) > PeopleStorageLimits.bytes)
+        throw userFacingError(
+          'STORAGE_READ_FAILED',
+          'Person template catalog exceeds its read limit.',
+          {
+            key: 'errors.people.storageInvalid',
+          }
+        )
+      const state = PeopleTemplateStateSchema.safeParse(JSON.parse(raw) as unknown)
+      if (!state.success || state.data.accountHash !== scope.accountHash)
+        throw userFacingError(
+          'STORAGE_READ_FAILED',
+          'Person template catalog schema or account is invalid.',
+          {
+            key: 'errors.people.storageInvalid',
+          }
+        )
+      return state.data
+    } catch (error) {
+      assertCurrent()
+      if (MissingFileSchema.safeParse(error).success)
+        return { version: 1, accountHash: scope.accountHash, templates: [] }
+      throw userFacingError(
+        'STORAGE_READ_FAILED',
+        'Person templates could not be read; preserved original.',
+        {
+          key: 'errors.people.storageInvalid',
+        },
+        { cause: error }
+      )
+    }
+  }
 }
 
 function createPersonSnapshot(person: Person): Person {
   return Object.freeze({
     ...person,
     configuration: createPersonConfigurationSnapshot(person.configuration),
+  })
+}
+
+function createTemplateSnapshot(template: PersonTemplate): PersonTemplate {
+  return Object.freeze({
+    ...template,
+    categoryPath: Object.freeze([...template.categoryPath]),
+    tags: Object.freeze([...template.tags]),
+    configuration: createPersonConfigurationSnapshot(template.configuration),
   })
 }
