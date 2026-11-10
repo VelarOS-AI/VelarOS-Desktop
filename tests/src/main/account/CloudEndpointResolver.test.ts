@@ -228,6 +228,63 @@ void test('concurrent callers share the in-flight refresh before returning cache
   assert.deepEqual(await second, await first)
 })
 
+void test('late health reports cannot restore a source removed by a signed manifest', async () => {
+  const fixture = routingFixture()
+  let now = Date.parse('2026-07-15T00:00:00.000Z')
+  let manifest = fixture.signed(fixture.wire)
+  const resolver = createCloudEndpointResolver({
+    ...fixture.options,
+    manifestUrls: ['https://config.example.com/routing.json'],
+    manifestStore: { load: async () => manifest, save: async () => {} },
+    refreshIntervalMs: 1,
+    now: () => new Date(now),
+    fetchImpl: (async () => Response.json(manifest)) as typeof fetch,
+  })
+  const [oldSource] = await resolver.candidates()
+  resolver.markHealthy(oldSource!)
+  const response = Promise.withResolvers<string>()
+  const oldRequest = response.promise.then((result) => {
+    resolver.markHealthy(oldSource!)
+    return result
+  })
+
+  manifest = fixture.signed(
+    fixture.wire
+      .replace('"revision":4', '"revision":5')
+      .replace('primary.example.com', 'next.example.com')
+  )
+  now++
+  const currentSources = ['https://next.example.com/api', fixture.options.embeddedBaseUrl]
+  assert.deepEqual(await resolver.candidates(), currentSources)
+  response.resolve('accepted')
+  assert.equal(await oldRequest, 'accepted')
+  assert.equal(resolver.currentBaseUrl(), currentSources[0])
+  assert.deepEqual(await resolver.candidates(), currentSources)
+
+  resolver.markHealthy(fixture.options.embeddedBaseUrl)
+  resolver.markHealthy('https://unlisted.example.com/api')
+  assert.equal(resolver.currentBaseUrl(), fixture.options.embeddedBaseUrl)
+  assert.deepEqual(await resolver.candidates(), [...currentSources].reverse())
+})
+
+void test('an explicit Cloud override remains the only admitted source', async () => {
+  const fixture = routingFixture()
+  const overrideBaseUrl = 'https://override.example.com/api'
+  const resolver = createCloudEndpointResolver({
+    ...fixture.options,
+    overrideBaseUrl,
+    manifestStore: {
+      load: async () => assert.fail('An explicit override does not load routing manifests.'),
+      save: async () => {},
+    },
+  })
+  resolver.markHealthy(fixture.options.embeddedBaseUrl)
+  resolver.markHealthy(overrideBaseUrl)
+  resolver.markHealthy('https://unlisted.example.com/api')
+  assert.equal(resolver.currentBaseUrl(), overrideBaseUrl)
+  assert.deepEqual(await resolver.candidates(), [overrideBaseUrl])
+})
+
 for (const date of ['2026-07-14T00:00:00.000Z', '2026-08-14T00:00:00.000Z']) {
   void test(`rejects correctly signed routing manifests with an invalid timestamp: ${date}`, async () => {
     const fixture = routingFixture()

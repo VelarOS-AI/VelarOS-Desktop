@@ -101,7 +101,11 @@ class CloudEndpointResolver implements CloudEndpointResolverApi {
   }
 
   public markHealthy(baseUrl: string): void {
-    this.#healthyBaseUrl = normalizeBaseUrl(baseUrl)
+    const normalized = normalizeBaseUrl(baseUrl)
+    const admitted = this.#overrideBaseUrl
+      ? normalized === this.#overrideBaseUrl
+      : normalized === this.#embeddedBaseUrl || this.#orderedOrigins().includes(normalized)
+    if (admitted) this.#healthyBaseUrl = normalized
   }
 
   public expectedDataSourceId(baseUrl: string): string | undefined {
