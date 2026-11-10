@@ -2,14 +2,11 @@
 // 用途：按 full-root-scripts 注册表运行低频 root package script。
 
 import { spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 
 import { getFullRootScriptCommand, getFullRootScriptEntries } from './full-root-scripts.mjs'
 
 const TerminationEscalationDelayMs = 5_000
-
-function quoteShellArg(value) {
-  return `'${String(value).replaceAll("'", "'\\''")}'`
-}
 
 function printHelp() {
   console.log(`VelarOS full root script runner
@@ -104,17 +101,16 @@ function getSignalExitCode(signal) {
 }
 
 function runCommand(command, args) {
-  const commandWithArgs = args.length
-    ? `${command} ${args.map((arg) => quoteShellArg(arg)).join(' ')}`
-    : command
-
-  const child = spawn(commandWithArgs, {
-    cwd: process.cwd(),
-    detached: process.platform !== 'win32',
-    env: process.env,
-    shell: true,
-    stdio: 'inherit',
-  })
+  const child = spawn(
+    process.platform === 'win32' ? 'bun.exe' : 'bun',
+    [fileURLToPath(new URL('./execute.mjs', import.meta.url)), command, ...args],
+    {
+      cwd: process.cwd(),
+      detached: process.platform !== 'win32',
+      env: process.env,
+      stdio: 'inherit',
+    }
+  )
 
   let forwardedSignal = null
   let escalationTimer = null
