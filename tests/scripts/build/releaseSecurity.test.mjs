@@ -1,9 +1,12 @@
 // 用途：锁定正式构建门禁会拒绝源码、source map 文件和内嵌 sourceMappingURL。
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { existsSync } from 'node:fs'
 import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, test } from 'node:test'
 
 import { assertExternalEsmArchive } from '../../../scripts/build/externalEsmArchive.mjs'
@@ -21,7 +24,10 @@ import {
   normalizeAsarEntry,
   verifyProductionBuild,
 } from '../../../scripts/build/releaseSecurity.mjs'
-import { assertSuccessfulMacLaunchSmoke } from '../../../scripts/build/verifyMacLaunch.mjs'
+import {
+  assertSuccessfulMacLaunchSmoke,
+  verifyMacLaunch,
+} from '../../../scripts/build/verifyMacLaunch.mjs'
 
 const repoRoot = join(import.meta.dirname, '../../..')
 const rootRequire = createRequire(import.meta.url)
@@ -446,7 +452,9 @@ test('runs the packaged launch smoke through full startup without user plugins',
   const mainEntry = await readFile(join(repoRoot, 'src/main/index.ts'), 'utf8')
 
   assert.match(launchVerifier, /cwd: '\/'/u)
+  assert.match(launchVerifier, /VELAROS_DATA_ROOT: join\(smokeRoot, 'data'\)/u)
   assert.match(launchVerifier, /VELAROS_SHARED_DATA_ROOT: join\(smokeRoot, 'shared-data'\)/u)
+  assert.match(launchVerifier, /VELAR_HOOKS_PORT: '0'/u)
   assert.match(launchVerifier, /--user-data-dir=\$\{join\(smokeRoot, 'user-data'\)\}/u)
   assert.match(mainEntry, /const result = await application\.start\(\)/u)
   assert.match(
@@ -461,6 +469,103 @@ test('runs the packaged launch smoke through full startup without user plugins',
   )
   assert.match(mainEntry, /await application\.shutdown\(rendered \? 0 : 1\)/u)
 })
+
+for (const failure of ['timeout', 'error']) {
+  test(`launch smoke retains its isolated roots until real child close after ${failure}`, async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const appPath = await fixture({ 'Contents/MacOS/VelarOS Desktop': 'fixture' })
+    const started = Promise.withResolvers()
+    const launchError = new Error('fixture launch error')
+    let settled = false
+    const verification = verifyMacLaunch(appPath, {
+      launch(executable, args, options) {
+        const smokeRoot = dirname(options.env.VELAROS_DATA_ROOT)
+        const child = spawn(
+          process.execPath,
+          [
+            '-e',
+            `
+          process.on('message', message => {
+            if (message === 'close') process.exit(0)
+            else process.send(message)
+          })
+          process.send('ready')
+        `,
+          ],
+          {
+            ...options,
+            cwd: appPath,
+            stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+            windowsHide: true,
+          }
+        )
+        const ready = once(child, 'message')
+        let rootPresentAtClose
+        const closed = new Promise((resolveClose) => {
+          child.once('close', () => {
+            rootPresentAtClose = existsSync(smokeRoot)
+            resolveClose()
+          })
+        })
+        const kill = child.kill.bind(child)
+        t.mock.method(child, 'kill', (signal) => {
+          assert.equal(signal, 'SIGKILL')
+          child.send('stop')
+          return true
+        })
+        started.resolve({
+          child,
+          ready,
+          closed,
+          kill,
+          smokeRoot,
+          executable,
+          args,
+          options,
+          rootPresentAtClose: () => rootPresentAtClose,
+        })
+        return child
+      },
+    }).then(
+      () => {
+        settled = true
+        return null
+      },
+      (error) => {
+        settled = true
+        return error
+      }
+    )
+    const { child, ready, closed, kill, smokeRoot, executable, args, options, rootPresentAtClose } =
+      await started.promise
+    try {
+      assert.equal((await ready)[0], 'ready')
+      assert.equal(executable, join(appPath, 'Contents/MacOS/VelarOS Desktop'))
+      assert.equal(options.env.VELAROS_DATA_ROOT, join(smokeRoot, 'data'))
+      assert.equal(options.env.VELAROS_SHARED_DATA_ROOT, join(smokeRoot, 'shared-data'))
+      assert.equal(options.env.VELAR_HOOKS_PORT, '0')
+      assert.ok(args.includes(`--user-data-dir=${join(smokeRoot, 'user-data')}`))
+      if (failure === 'error') child.emit('error', launchError)
+      const checkpoint = once(child, 'message')
+      if (failure === 'timeout') t.mock.timers.tick(20_000)
+      else child.send('checkpoint')
+      assert.equal((await checkpoint)[0], failure === 'timeout' ? 'stop' : 'checkpoint')
+      assert.equal(settled, false)
+      assert.equal(existsSync(smokeRoot), true)
+      child.send('close')
+      await closed
+      const error = await verification
+      assert.equal(rootPresentAtClose(), true)
+      assert.equal(existsSync(smokeRoot), false)
+      if (failure === 'timeout') assert.match(error.message, /20 秒未完成/u)
+      else assert.equal(error, launchError)
+    } finally {
+      if (child.exitCode === null && child.signalCode === null) kill('SIGKILL')
+      await closed
+      await verification
+    }
+  })
+}
 
 async function esmArchiveFixture() {
   const runtime = {

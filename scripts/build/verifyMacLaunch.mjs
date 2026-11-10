@@ -26,12 +26,12 @@ function assertSuccessfulMacLaunchSmoke({ code, signal, output }) {
   }
 }
 
-async function verifyMacLaunch(appPath = defaultAppPath) {
+async function verifyMacLaunch(appPath = defaultAppPath, { launch = spawn } = {}) {
   const executablePath = join(appPath, 'Contents', 'MacOS', 'VelarOS Desktop')
   await access(executablePath)
   const smokeRoot = await mkdtemp(join(tmpdir(), 'velaros-mac-launch-smoke-'))
   try {
-    const child = spawn(
+    const child = launch(
       executablePath,
       [launchSmokeArgument, `--user-data-dir=${join(smokeRoot, 'user-data')}`],
       {
@@ -39,7 +39,9 @@ async function verifyMacLaunch(appPath = defaultAppPath) {
         env: {
           ...process.env,
           ELECTRON_ENABLE_LOGGING: '1',
+          VELAROS_DATA_ROOT: join(smokeRoot, 'data'),
           VELAROS_SHARED_DATA_ROOT: join(smokeRoot, 'shared-data'),
+          VELAR_HOOKS_PORT: '0',
         },
         stdio: ['ignore', 'pipe', 'pipe'],
       }
@@ -55,17 +57,18 @@ async function verifyMacLaunch(appPath = defaultAppPath) {
     })
 
     const result = await new Promise((resolvePromise, rejectPromise) => {
+      let launchError
       const timeout = setTimeout(() => {
+        launchError ??= new Error('macOS 候选包完整启动烟测 20 秒未完成')
         child.kill('SIGKILL')
-        rejectPromise(new Error('macOS 候选包完整启动烟测 20 秒未完成'))
       }, 20_000)
-      child.once('error', (error) => {
-        clearTimeout(timeout)
-        rejectPromise(error)
+      child.on('error', (error) => {
+        launchError ??= error
       })
-      child.once('exit', (code, signal) => {
+      child.once('close', (code, signal) => {
         clearTimeout(timeout)
-        resolvePromise({ code, signal })
+        if (launchError) rejectPromise(launchError)
+        else resolvePromise({ code, signal })
       })
     })
 
