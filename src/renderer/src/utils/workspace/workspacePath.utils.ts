@@ -14,19 +14,8 @@ function looksLikeShellCommandText(value: string): boolean {
 
 function readCompactPathSuffix(path: string): Nullable<string> {
   const normalizedPath = platformCompatibility.normalizePathTextForComparison(path)
-  const asciiIndex = normalizedPath.indexOf('...')
-  const unicodeIndex = normalizedPath.indexOf('…')
-  const compactIndex =
-    asciiIndex >= 0 && unicodeIndex >= 0
-      ? Math.min(asciiIndex, unicodeIndex)
-      : Math.max(asciiIndex, unicodeIndex)
-
-  if (compactIndex < 0) return null
-
-  const markerLength = normalizedPath.startsWith('...', compactIndex) ? 3 : 1
-  const suffix = normalizedPath.slice(compactIndex + markerLength).replace(/^\/+/, '')
-
-  return isBlank(suffix) ? null : suffix
+  const compact = /^(?:\.{3}|…)\/+(.+)$/u.exec(normalizedPath)
+  return toNullable(compact?.[1])
 }
 
 function findCandidateByCompactSuffix(
@@ -42,7 +31,7 @@ function findCandidateByCompactSuffix(
   const normalizedSuffix = suffix
     ? platformCompatibility.normalizePathTextForComparison(suffix)
     : normalizedPath
-  const matchingCandidate = candidatePaths.find((candidate) => {
+  const matchingCandidates = candidatePaths.filter((candidate) => {
     const normalizedCandidate = platformCompatibility.normalizePathTextForComparison(candidate)
 
     return (
@@ -51,7 +40,8 @@ function findCandidateByCompactSuffix(
     )
   })
 
-  return matchingCandidate?.trim() || null
+  // 展示缩写不能按消息顺序任选一个同后缀文件。
+  return matchingCandidates.length === 1 ? matchingCandidates[0]!.trim() || null : null
 }
 
 function resolveCompactPathFromRoot(path: string, workspaceRoot?: string): Nullable<string> {
@@ -93,6 +83,14 @@ export function resolveWorkspacePath(
   candidatePaths: readonly string[] = []
 ): string {
   const normalizedPath = path.trim()
+  // 完整路径和字面省略号目录拥有自身身份，不能被展示后缀补全改成另一目标。
+  if (
+    !normalizedPath ||
+    platformCompatibility.isAbsolutePathText(normalizedPath) ||
+    /^~[\\/]/.test(normalizedPath) ||
+    looksLikeShellCommandText(normalizedPath)
+  )
+    return normalizedPath
   const normalizedRoot = workspaceRoot?.trim()
   const candidatePath = findCandidateByCompactSuffix(normalizedPath, candidatePaths)
   const compactWorkspacePath = resolveCompactPathFromRoot(normalizedPath, normalizedRoot)
@@ -101,14 +99,7 @@ export function resolveWorkspacePath(
 
   if (compactWorkspacePath) return compactWorkspacePath
 
-  if (
-    !normalizedPath ||
-    platformCompatibility.isAbsolutePathText(normalizedPath) ||
-    /^~[\\/]/.test(normalizedPath) ||
-    looksLikeShellCommandText(normalizedPath) ||
-    !normalizedRoot
-  )
-    return normalizedPath
+  if (!normalizedRoot) return normalizedPath
 
   return platformCompatibility.joinPathText(
     normalizedRoot,

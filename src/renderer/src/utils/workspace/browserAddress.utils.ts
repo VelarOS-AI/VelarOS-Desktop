@@ -69,10 +69,7 @@ export function getBrowserSiteKey(url?: LooseOptional<string>): LooseOptional<st
     const siteHost = browserAddress.siteHost(parsedUrl.hostname)
     return siteHost
       ? `site://${siteHost}${parsedUrl.port ? `:${parsedUrl.port}` : ''}`
-      : parsedUrl
-          .toString()
-          .replace(/[?#].*$/, '')
-          .toLowerCase()
+      : parsedUrl.toString().replace(/[?#].*$/, '')
   } catch (error) {
     // arch-guard:silent-catch-ok 站点键解析失败时使用展示地址作为稳定 fallback。
     getBrowserAddressLog()?.debug('构建浏览器站点键失败', { url, candidate, error })

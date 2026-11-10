@@ -44,6 +44,15 @@ assert.equal(formatWorkspacePathForDisplay(`cd ${base} && node ./run.mjs`, roots
 assert.equal(resolveWorkspacePath('src/File.ts', base), `${base}/src/File.ts`)
 assert.equal(resolveWorkspacePath('node ./run.mjs', base), 'node ./run.mjs')
 
+const literalEllipsis = `${base}/.../reports/File.ts`
+const otherReport = `${base}/out/reports/File.ts`
+assert.equal(resolveWorkspacePath(literalEllipsis, base, [otherReport, literalEllipsis]), literalEllipsis)
+assert.equal(resolveWorkspacePath(`${base}/.../Project/File.ts`, base), `${base}/.../Project/File.ts`)
+assert.equal(resolveWorkspacePath('folder.../File.ts', base, [otherReport]), `${base}/folder.../File.ts`)
+assert.equal(resolveWorkspacePath('.../reports/File.ts', base, [otherReport]), otherReport)
+assert.equal(resolveWorkspacePath('…/reports/File.ts', base, [otherReport]), otherReport)
+assert.equal(resolveWorkspacePath('File.ts', base, [otherReport, literalEllipsis]), `${base}/File.ts`)
+
 const differentCase = `${base.toLowerCase()}/Src/File.ts`
 if (platform === 'linux') {
   assert.equal(findWorkspaceRootForPath(differentCase, roots), null)
