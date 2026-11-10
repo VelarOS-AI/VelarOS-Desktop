@@ -3,7 +3,6 @@ import { extname, resolve } from 'node:path'
 
 /** 递归收集某目录下指定后缀的所有文件。目录不存在时返回空数组。 */
 function collectFiles(dir: string, allowedExtensions: ReadonlySet<string>): string[] {
-  if (!existsSync(dir)) return []
   const files: string[] = []
   walkInto(dir, allowedExtensions, files)
   return files
@@ -13,7 +12,8 @@ function walkInto(dir: string, allowedExtensions: ReadonlySet<string>, out: stri
   let entries: string[]
   try {
     entries = readdirSync(dir)
-  } catch {
+  } catch (error) {
+    if (!(error instanceof Error) || !('code' in error) || error.code !== 'ENOENT') throw error
     return
   }
   for (const entry of entries) {
@@ -21,7 +21,8 @@ function walkInto(dir: string, allowedExtensions: ReadonlySet<string>, out: stri
     let stats
     try {
       stats = statSync(fullPath)
-    } catch {
+    } catch (error) {
+      if (!(error instanceof Error) || !('code' in error) || error.code !== 'ENOENT') throw error
       continue
     }
     if (stats.isDirectory()) {

@@ -368,6 +368,93 @@ test('an info-level check that fails before reporting still exits as incomplete'
   assert.equal(JSON.parse(result.stdout).executionErrors[0].checkId, 'fixture/source')
 })
 
+test('scan IO failures fail run, update and prune without rewriting the baseline', (context) => {
+  const root = fixture(context, { 'src/blocked/a.ts': 'BAD', 'src/readable.ts': 'BAD' })
+  const plugin = pathToFileURL(join(packageRoot, 'dist/engine/plugin.js')).href
+  put(
+    root,
+    'arch-guard.config.mjs',
+    `
+import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+import { relative, resolve, sep } from 'node:path';
+import { defineCheck, defineConfig } from ${JSON.stringify(entry)};
+import { collectFiles } from ${JSON.stringify(plugin)};
+const root = ${JSON.stringify(root)};
+const failure = process.env.ARCH_GUARD_FIXTURE_SCAN_FAILURE;
+if (failure) {
+  const [operation, code] = failure.split(':');
+  const target = resolve(root, operation === 'readdirSync' ? 'src/blocked' : 'src/blocked/a.ts');
+  const original = fs[operation];
+  fs[operation] = (path, ...args) => {
+    if (String(path) === target) {
+      throw Object.assign(new Error(code + ': ' + operation + " '" + target + "'"), { code });
+    }
+    return original(path, ...args);
+  };
+  syncBuiltinESMExports();
+}
+const extensions = new Set(['.ts']);
+const collectors = [
+  ['fixture/context', (context) => context.files.collect(['src', 'missing'], extensions)],
+  ['fixture/utility', () => [
+    ...collectFiles(resolve(root, 'src'), extensions),
+    ...collectFiles(resolve(root, 'missing'), extensions),
+  ]],
+];
+const checks = collectors.map(([id, collect]) => defineCheck({
+  id, title: id, description: 'Scan the actual fixture tree', verifies: ['BAD markers are reported'],
+  run({ context, report }) {
+    for (const file of collect(context)) {
+      if (!fs.readFileSync(file, 'utf8').includes('BAD')) continue;
+      report.add({ ruleId: 'bad', file: relative(root, file).split(sep).join('/'), message: 'BAD marker' });
+    }
+  },
+}));
+checks.push(defineCheck({
+  id: 'fixture/visible', title: 'Readable marker', description: 'A completed independent check',
+  verifies: ['The readable marker still matches its baseline entry'],
+  run({ report }) {
+    if (fs.readFileSync(resolve(root, 'src/readable.ts'), 'utf8').includes('BAD')) {
+      report.add({ ruleId: 'visible', file: 'src/readable.ts', message: 'Readable marker' });
+    }
+  },
+}));
+export default defineConfig({ files: { roots: ['src', 'missing'], extensions: ['.ts'] }, checks });
+`
+  )
+  const env = { ...process.env, ARCH_GUARD_FIXTURE_SCAN_FAILURE: '' }
+  assertStatus(invoke(root, ['baseline', 'update'], env), 0)
+  const baseline = join(root, '.arch-guard/baseline.json')
+  const content = readFileSync(baseline, 'utf8')
+  const stamp = statSync(baseline).mtimeMs
+  assert.equal(JSON.parse(content).entries.length, 5)
+
+  for (const [operation, code] of [
+    ['readdirSync', 'EACCES'],
+    ['statSync', 'EIO'],
+  ]) {
+    const failureEnv = { ...env, ARCH_GUARD_FIXTURE_SCAN_FAILURE: `${operation}:${code}` }
+    const target = join(root, operation === 'readdirSync' ? 'src/blocked' : 'src/blocked/a.ts')
+    const message = `${code}: ${operation} '${target}'`
+    const run = invoke(root, ['run', '--format', 'json'], failureEnv)
+    assertStatus(run, 2)
+    assert.deepEqual(JSON.parse(run.stdout).executionErrors, [
+      { checkId: 'fixture/context', message },
+      { checkId: 'fixture/utility', message },
+    ])
+    assert.equal(readFileSync(baseline, 'utf8'), content)
+    assert.equal(statSync(baseline).mtimeMs, stamp)
+    for (const action of ['update', 'prune']) {
+      const result = invoke(root, ['baseline', action], failureEnv)
+      assertStatus(result, 2)
+      assert.ok((result.stdout + result.stderr).includes(message))
+      assert.equal(readFileSync(baseline, 'utf8'), content)
+      assert.equal(statSync(baseline).mtimeMs, stamp)
+    }
+  }
+})
+
 test('configuration-relative roots and CLI-relative overrides resolve from their actual owners', (context) => {
   const root = fixture(context, {}, { rootDir: 'workspace' })
   put(root, 'workspace/src/a.ts', 'BAD')

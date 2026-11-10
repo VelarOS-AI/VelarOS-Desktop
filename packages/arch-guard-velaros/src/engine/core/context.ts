@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { extname, isAbsolute, relative, resolve } from 'node:path'
 
 import type { FileScopeConfig } from '../config/types'
@@ -64,7 +64,6 @@ class FileCollections {
     const files: string[] = []
     for (const root of scopedRoots) {
       const absoluteRoot = resolve(this.rootDir, root)
-      if (!existsSync(absoluteRoot)) continue
       this.walk(absoluteRoot, scopedExtensions, files)
     }
     files.sort()
@@ -92,7 +91,8 @@ class FileCollections {
     let entries: string[]
     try {
       entries = readdirSync(dir)
-    } catch {
+    } catch (error) {
+      if (!(error instanceof Error) || !('code' in error) || error.code !== 'ENOENT') throw error
       return
     }
     for (const entry of entries) {
@@ -101,7 +101,8 @@ class FileCollections {
       let stats
       try {
         stats = statSync(fullPath)
-      } catch {
+      } catch (error) {
+        if (!(error instanceof Error) || !('code' in error) || error.code !== 'ENOENT') throw error
         continue
       }
       if (stats.isDirectory()) {
