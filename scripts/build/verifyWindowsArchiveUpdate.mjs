@@ -9,6 +9,7 @@ import {
   cp,
   mkdir,
   mkdtemp,
+  readdir,
   readFile,
   realpath,
   rm,
@@ -18,7 +19,7 @@ import {
 import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { basename, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
 import { build } from 'esbuild'
@@ -34,7 +35,7 @@ const root = await realpath(await mkdtemp(join(tmpdir(), 'velaros-update-e2e-中
 const installed = join(root, 'Application')
 const profile = join(root, 'User Data')
 const harness = join(root, 'Harness')
-const receipt = join(profile, 'windows-update-result.json')
+const receiptDirectory = join(profile, 'windows-update-cleanup')
 const startupLog = join(root, 'startup.log')
 const requests = []
 const info = JSON.parse(await readFile(join(unpackedPath, 'windows-update-manifest.json'), 'utf8'))
@@ -71,6 +72,8 @@ const zipSize = (await stat(zipPath)).size
 server.listen(0, '127.0.0.1')
 await once(server, 'listening')
 let child
+let childClosed
+let completedUpdate
 let output = ''
 try {
   await cp(unpackedPath, installed, { recursive: true })
@@ -150,28 +153,55 @@ try {
     cwd: installed,
     stdio: ['ignore', 'pipe', 'pipe'],
   })
+  childClosed = once(child, 'close')
   for (const stream of [child.stdout, child.stderr])
     stream.on('data', (bytes) => {
       output = (output + bytes).slice(-20000)
     })
   const timer = setTimeout(() => child.kill(), 180_000)
-  const [code] = await once(child, 'exit')
-  clearTimeout(timer)
+  const [code] = await childClosed.finally(() => clearTimeout(timer))
   output += await readFile(startupLog, 'utf8').catch((error) => `Startup log: ${error.message}`)
   assert.equal(code, 0, output)
   const deadline = Date.now() + 90_000
   let result
+  let receipt
   while (Date.now() < deadline) {
     try {
+      // 本次空 profile 只准有一个任务；固定其登记身份，不再读取已退役的单槽结果。
+      const names = await readdir(receiptDirectory)
+      if (names.length === 0) {
+        await delay(300)
+        continue
+      }
+      assert.equal(names.length, 1, `Expected one update job: ${JSON.stringify(names)}`)
+      assert.match(names[0], /^velaros-update-helper-[\w-]+\.json$/u)
+      const currentReceipt = join(receiptDirectory, names[0])
+      receipt ??= currentReceipt
+      assert.equal(currentReceipt, receipt)
       result = JSON.parse(await readFile(receipt, 'utf8'))
-      break
+      assert.equal(result.schema, 1)
+      assert.equal(result.jobId, basename(result.helperDirectory))
+      assert.equal(names[0], `${result.jobId}.json`)
+      assert.equal(dirname(result.helperDirectory), resolve(tmpdir()))
+      assert.match(result.jobId, /^velaros-update-helper-[\w-]+$/u)
+      assert.equal(dirname(result.workRoot), root)
+      assert.match(basename(result.workRoot), /^\.velaros-update-[\w-]+$/u)
+      if (result.workerExited === true) break
     } catch (error) {
       if (error.code !== 'ENOENT') throw error
     }
     await delay(300)
   }
-  assert.equal(result?.success, true, JSON.stringify(result) + output)
-  assert.equal(result.version, info.version)
+  assert.equal(result?.workerExited, true, JSON.stringify(result) + output)
+  const job = JSON.parse(await readFile(join(result.helperDirectory, 'job.json'), 'utf8'))
+  assert.equal(job.appId, info.appId)
+  assert.equal(job.appDir, installed)
+  assert.equal(job.pid, child.pid)
+  assert.equal(job.workRoot, result.workRoot)
+  assert.equal(job.version, info.version)
+  assert.equal(result.error, null, JSON.stringify(result))
+  assert.equal(result.installedVersion, info.version)
+  completedUpdate = { ...result, receipt }
   assert.equal(
     await hash(join(installed, info.executable)),
     await hash(join(unpackedPath, info.executable))
@@ -203,7 +233,28 @@ try {
   throw error
 } finally {
   if (child && child.exitCode === null) child.kill()
+  if (childClosed)
+    await childClosed.catch((error) =>
+      console.error(`Update probe process failed: ${error.message}`)
+    )
   server.closeAllConnections()
   server.close()
-  await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 })
+  if (completedUpdate) {
+    await rm(completedUpdate.workRoot, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 500,
+    })
+    await rm(completedUpdate.helperDirectory, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 500,
+    })
+    await rm(completedUpdate.receipt)
+  }
+  if (!child || completedUpdate)
+    await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 })
+  else console.error(`Update probe retained pending or failed job at ${root}`)
 }
