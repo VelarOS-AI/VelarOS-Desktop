@@ -91,6 +91,7 @@
 - 可独立失败的单元（页面、设置分区、单条消息、预览）各包 `RenderErrorBoundary`，传 `selfHeal={renderErrorSelfHealPort}`（见 [renderer-stale-chunk-selfheal.md](./renderer-stale-chunk-selfheal.md)）。
 - 样式统一放在 `src/renderer/src/styles/`，组件样式写 CSS Module，TSX 不写样式类字符串；类名用 `StyleUtils.bindCx(styles)` 组合，`--ui-*` 必须已声明，`styles/` 下主文件名不重复（门：`velaros/renderer-styles`）。颜色、间距、圆角、字号用 token，布局先用 `@velaros-ai/ui` 原语，重构不改变视觉。
 - 用户可见文案进 `i18n/messages/` 的 `zh-CN.ts` 与 `en-US.ts`，两边的键与 `{param}` 一致（门：`i18n/locale-key-parity`）；组件里用 `t(key)`，不写 `isZh ? … : …`（门：`velaros/code-style/forbid-iszh-locale-copy-ternary`）。
+- 中文界面的功能名称与说明统一使用中文：团队、人才库、团队负责人、工作台、能力、技能。品牌、代码标识、路径和文件格式保留正式名称；英文界面使用对应英文文案，不混用界面语言。
 
 ## 7. 注释与文档
 
