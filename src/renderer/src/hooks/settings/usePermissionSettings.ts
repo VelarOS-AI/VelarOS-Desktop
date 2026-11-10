@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { PluginPermissionId, PluginPermissionStatus } from '@velaros/ipc'
 import { type SystemNotificationPermissionStatus } from '@velaros/ipc'
 import { useMemoizedFn } from 'ahooks'
@@ -7,6 +7,7 @@ import { Result } from '@velaros-ai/velaros/core/result'
 
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import type { AppConfigDomainStatus } from '@/hooks/app/provider/appContext.shared'
+import { useMonotonicAsyncRequest } from '@/hooks/useMonotonicAsyncRequest'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { rendererIpc } from '@/ipc'
@@ -43,6 +44,12 @@ export function usePermissionSettings(): UsePermissionSettingsReturn {
   const { t, locale, messageLatest } = useStableGlobalMessageTranslate()
   const [capabilities, setCapabilities] = useState<readonly PluginPermissionStatus[]>([])
   const [busy, setBusy] = useState<PluginPermissionId>()
+  const capabilitiesMounted = useRef(false)
+  const {
+    start: startCapabilitiesRead,
+    isActive: isCapabilitiesReadActive,
+    abandonInFlightRequests: abandonCapabilitiesReads,
+  } = useMonotonicAsyncRequest()
   const advancedRuntime = useAppConfig().advancedRuntime
 
   const [notificationStatus, setNotificationStatus] = useState<SystemNotificationPermissionStatus>(
@@ -50,9 +57,14 @@ export function usePermissionSettings(): UsePermissionSettingsReturn {
   )
 
   const refreshCapabilities = useMemoizedFn(async (): Promise<void> => {
+    if (!capabilitiesMounted.current) return
+    const generation = startCapabilitiesRead()
     try {
-      setCapabilities(Result.unwrap(await rendererIpc.settings.listCapabilityPermissions()))
+      const permissions = Result.unwrap(await rendererIpc.settings.listCapabilityPermissions())
+      if (capabilitiesMounted.current && isCapabilitiesReadActive(generation))
+        setCapabilities(permissions)
     } catch (error) {
+      if (!capabilitiesMounted.current || !isCapabilitiesReadActive(generation)) return
       messageLatest.current.error({
         title: t('settings.permissionOperationFailed'),
         description: translateAppErrorMessage(locale, error),
@@ -76,6 +88,7 @@ export function usePermissionSettings(): UsePermissionSettingsReturn {
 
   // 回到窗口（多半是刚从系统设置授权回来）时重读一次。
   useEffect(() => {
+    capabilitiesMounted.current = true
     const onFocus = (): void => {
       setNotificationStatus(readNotificationPermission())
       void refreshCapabilities()
@@ -84,10 +97,12 @@ export function usePermissionSettings(): UsePermissionSettingsReturn {
     const unsubscribe = rendererIpc.settings.onFeaturesChanged(() => void refreshCapabilities())
     window.addEventListener('focus', onFocus)
     return () => {
+      capabilitiesMounted.current = false
+      abandonCapabilitiesReads()
       unsubscribe()
       window.removeEventListener('focus', onFocus)
     }
-  }, [refreshCapabilities])
+  }, [abandonCapabilitiesReads, refreshCapabilities])
 
   const handleRequestNotification = useMemoizedFn(async (): Promise<void> => {
     if (!advancedRuntime.isReady) return
