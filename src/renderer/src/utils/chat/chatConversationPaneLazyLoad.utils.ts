@@ -4,7 +4,6 @@ interface ChatConversationPaneLazyLoadPolicyInput {
 }
 
 interface ChatConversationPanePreloadTiming {
-  waitForStartupIntro: boolean
   postStartupStableDelayMs: number
   fallbackDelayMs: number
   idleTimeoutMs: number
@@ -26,7 +25,6 @@ export function shouldScheduleChatConversationPanePreload({
 
 export function resolveChatConversationPanePreloadTiming(): ChatConversationPanePreloadTiming {
   return {
-    waitForStartupIntro: false,
     postStartupStableDelayMs: 120,
     fallbackDelayMs: 400,
     idleTimeoutMs: 800,

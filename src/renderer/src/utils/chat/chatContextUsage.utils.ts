@@ -17,8 +17,6 @@ export function resolveChatContextUsageTone(percent: number): ChatContextUsageTo
 export function formatChatContextUsagePercent(percent: number): string {
   if (percent > 0 && percent < 0.1) return '<0.1%'
 
-  if (percent >= 100) return `${Math.round(percent)}%`
-
   if (percent >= 10) return `${Math.round(percent)}%`
 
   return `${percent.toFixed(1)}%`

@@ -18,7 +18,6 @@ type ChatConversationPaneComponent = typeof ChatConversationPane
 
 let loadedChatConversationPane: Nullable<ChatConversationPaneComponent> = null
 let chatConversationPanePreload: Nullable<Promise<ChatConversationPaneComponent>> = null
-const StartupIntroSelector = '.appStartupIntro'
 
 function preloadChatConversationPane(): Promise<ChatConversationPaneComponent> {
   if (loadedChatConversationPane) return Promise.resolve(loadedChatConversationPane)
@@ -73,21 +72,8 @@ export function scheduleChatConversationPanePreload(): () => void {
     delayLease = timers.after(timing.postStartupStableDelayMs, scheduleIdlePreload)
   }
 
-  const scheduleAfterStartupIntro = (): void => {
-    animationFrameLease = null
-
-    if (cancelled) return
-
-    if (!timing.waitForStartupIntro || !document.querySelector(StartupIntroSelector)) {
-      scheduleAfterStableWindow()
-      return
-    }
-
-    animationFrameLease = timers.nextFrame(scheduleAfterStartupIntro)
-  }
-
   if (isFunction(globalThis.requestAnimationFrame)) {
-    animationFrameLease = timers.nextFrame(scheduleAfterStartupIntro)
+    animationFrameLease = timers.nextFrame(scheduleAfterStableWindow)
   } else {
     scheduleIdlePreload()
   }

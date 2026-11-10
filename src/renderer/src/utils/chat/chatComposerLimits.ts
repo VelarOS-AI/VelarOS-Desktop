@@ -1,7 +1,6 @@
 import { type MessageKey } from '@/i18n/messages/index'
 
 const ChatComposerInputMaxChars = 60_000
-const ChatComposerRequestTextMaxChars = 140_000
 const ChatComposerImageMaxBytesPerFile = 10 * 1024 * 1024
 const ChatComposerImageMaxBytesTotal = 20 * 1024 * 1024
 
@@ -21,11 +20,6 @@ type ChatComposerLimitViolation =
       kind: 'image-total'
       actualBytes: number
       maxBytes: number
-    }
-  | {
-      kind: 'request'
-      actualChars: number
-      maxChars: number
     }
 
 interface ChatComposerDraftLimitInput {
@@ -103,13 +97,6 @@ export function getChatComposerDraftLimitViolation({
   const attachmentViolation = getImageAttachmentLimitViolation(files)
   if (attachmentViolation) return attachmentViolation
 
-  if (normalizedInput.length > ChatComposerRequestTextMaxChars)
-    return {
-      kind: 'request',
-      actualChars: normalizedInput.length,
-      maxChars: ChatComposerRequestTextMaxChars,
-    }
-
   return null
 }
 
@@ -133,11 +120,6 @@ export function formatChatComposerLimitViolation(
       return t('chat.composerImagesTooLarge', {
         size: formatByteSize(violation.actualBytes),
         max: formatByteSize(violation.maxBytes),
-      })
-    case 'request':
-      return t('chat.composerRequestTooLong', {
-        count: violation.actualChars,
-        max: violation.maxChars,
       })
   }
 }
