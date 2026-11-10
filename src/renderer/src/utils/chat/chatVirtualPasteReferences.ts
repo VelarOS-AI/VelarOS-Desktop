@@ -2,6 +2,8 @@ import type { AppLocale } from '@velaros/ipc/protocol'
 
 import { isBlank, isEmpty } from '@velaros-ai/velaros/core'
 
+import { translateMessage } from '@/i18n/core/i18n.shared'
+
 export interface ChatVirtualPasteReference {
   id: string
   marker: string
@@ -15,10 +17,7 @@ function formatVirtualPasteReference(
   reference: ChatVirtualPasteReference,
   locale: AppLocale
 ): string {
-  const charUnit = locale === 'zh-CN' ? '字符' : 'chars'
-  const lineUnit = locale === 'zh-CN' ? '行' : 'lines'
-
-  return `粘贴索引 ${reference.id}: ${reference.title} (${reference.charCount} ${charUnit}, ${reference.lineCount} ${lineUnit})`
+  return translateMessage(locale, 'chat.virtualPasteReference', { ...reference })
 }
 
 export function formatVirtualPasteReferencesForMessage(input: {

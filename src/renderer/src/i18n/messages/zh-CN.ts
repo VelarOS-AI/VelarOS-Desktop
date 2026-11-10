@@ -525,6 +525,7 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     restoreErrorFallback: '恢复会话时发生错误，请稍后重试。',
   },
   chat: {
+    virtualPasteReference: '粘贴索引 {id}: {title} ({charCount} 字符, {lineCount} 行)',
     workerThreadDetailLoadFailed: '子任务详情加载失败，请关闭后重新打开。',
     answerQuestion: '发送引导并跳过待处理问题',
 

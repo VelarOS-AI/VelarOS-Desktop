@@ -572,6 +572,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     restoreErrorFallback: 'Something went wrong while restoring the session. Please try again.',
   },
   chat: {
+    virtualPasteReference: 'Paste reference {id}: {title} ({charCount} chars, {lineCount} lines)',
     workerThreadDetailLoadFailed:
       'Could not load sub-task details. Close and reopen the tab to retry.',
     answerQuestion: 'Send guidance and skip pending questions',
