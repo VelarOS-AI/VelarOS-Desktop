@@ -10,8 +10,6 @@ const boundaryModules = {
     'export const rendererIpc = { chat: { hasPendingExecutionInteraction: (...args) => window.interactionRecovery.ipc.chat.hasPendingExecutionInteraction(...args), answerInteraction: (...args) => window.interactionRecovery.ipc.chat.answerInteraction(...args), loadStartupSessionState: (...args) => window.interactionRecovery.ipc.chat.loadStartupSessionState(...args), loadAllSessionStates: (...args) => window.interactionRecovery.ipc.chat.loadAllSessionStates(...args) } }',
   '@/contexts/GlobalMessageContext':
     'export function useGlobalMessage() { return window.interactionRecovery.message }',
-  '@/i18n/core/I18nContext':
-    'export function useI18n() { return { locale: "zh-CN", t: window.interactionRecovery.translate } }',
 }
 async function settled(page, label) {
   await page.waitForFunction(
@@ -105,6 +103,47 @@ test(
       assert.equal(newer.session.isStreaming, true)
       assert.deepEqual(newer.streams, [true, false, true])
       assert.deepEqual(newer.failures, [])
+      assert.deepEqual(errors, [])
+    })
+  }
+)
+
+test(
+  'answer and reconciliation failures use the locale current at notification time',
+  { timeout: 60000 },
+  async () => {
+    await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+      await page.goto(url)
+      await page.waitForFunction(() => !!window.interactionRecovery?.mount)
+      for (const phase of ['answer', 'query']) {
+        await page.evaluate((phase) => {
+          window.interactionRecovery.mount(`localized-${phase}`)
+          window.interactionRecovery.setLocale('zh-CN')
+          window.interactionRecovery.answer(`localized-${phase}`)
+        }, phase)
+        await page.waitForFunction(
+          (phase) => window.interactionRecovery.snapshot().waiting === phase,
+          phase
+        )
+        await page.evaluate((phase) => {
+          window.interactionRecovery.setLocale('en-US')
+          if (phase === 'answer') window.interactionRecovery.releaseAnswer()
+          else window.interactionRecovery.releaseQuery()
+        }, phase)
+        await settled(page, `localized-${phase}`)
+        const state = await page.evaluate(() => window.interactionRecovery.snapshot())
+        pending(state.session)
+        assert.equal(state.session.isStreaming, false)
+        assert.equal(
+          state.notices.at(-1).title,
+          'Could not load conversations. Automatic saving is paused. Restart after fixing the error.'
+        )
+        assert.equal(
+          state.notices.at(-1).description,
+          'The conversation is still starting. Try again shortly.'
+        )
+        assert.deepEqual(state.failures, [])
+      }
       assert.deepEqual(errors, [])
     })
   }

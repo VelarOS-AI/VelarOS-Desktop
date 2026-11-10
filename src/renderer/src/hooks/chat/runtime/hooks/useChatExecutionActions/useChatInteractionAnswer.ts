@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import type { InteractionAnswer } from '@velaros/ipc/protocol'
-import { useMemoizedFn } from 'ahooks'
+import { useLatest, useMemoizedFn } from 'ahooks'
 
 import { answerChatInteraction } from '@/hooks/chat/runtime/ipc/chatExecutionIpcEffects'
 import { getChatState, updateChatSession } from '@/hooks/chat/runtime/models/chatStore'
@@ -51,6 +51,7 @@ export function useChatInteractionAnswer({
 ) => Promise<void> {
   const pendingReplies = useRef(new Set<string>())
   const { locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const localeLatest = useLatest(locale)
   return useMemoizedFn(async (sessionId, requestId, answer): Promise<void> => {
     const session = getChatState().sessions.find((item) => item.id === sessionId)
     if (!session || !findPendingInteraction(session, requestId)) return
@@ -71,7 +72,7 @@ export function useChatInteractionAnswer({
         reconciliationFailed = true
         messageLatest.current.error({
           title: tLatest.current('workspace.chatLoadFailed'),
-          description: translateAppErrorMessage(locale, queryError),
+          description: translateAppErrorMessage(localeLatest.current, queryError),
         })
       })
       const current = getChatState().sessions.find((item) => item.id === sessionId)

@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import type { ProjectRootEntry } from '@velaros/ipc'
+import { useLatest } from 'ahooks'
 
 import { type ConversationActionItem, extractChatActionItems } from '@velaros-ai/ui/conversation'
 import type { ChatMessage } from '@velaros-ai/ui/conversation/contracts'
@@ -48,6 +49,7 @@ export function useChatMessageActionViewModel({
   projectRoots,
 }: UseChatMessageActionViewModelOptions): UseChatMessageActionViewModelReturn {
   const { locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const localeLatest = useLatest(locale)
   const actionItems = useMemo(() => extractChatActionItems(message), [message])
   const actionPathCandidates = useMemo(() => {
     const candidates = new Set<string>()
@@ -78,11 +80,11 @@ export function useChatMessageActionViewModel({
     (error: unknown): void => {
       messageLatest.current.open({
         title: tLatest.current('chat.fileChangeOpenErrorTitle'),
-        description: translateAppErrorMessage(locale, error),
+        description: translateAppErrorMessage(localeLatest.current, error),
         tone: 'error',
       })
     },
-    [locale, messageLatest, tLatest]
+    [localeLatest, messageLatest, tLatest]
   )
   // Light 独立文件窗随内嵌 workbench 摘除退场（Light 归 workbench 独立产品）：
   // 契约名保留给 conversation-ui 投影；有工作区舞台时只在舞台打开，无舞台宿主才走默认应用。

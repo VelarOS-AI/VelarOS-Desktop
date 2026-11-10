@@ -2,6 +2,9 @@
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 
+import { Result } from '@velaros-ai/velaros/core/result'
+
+import { userFacingError } from '@shared/UserFacingError'
 import { useChatInteractionAnswer } from '@/hooks/chat/runtime/hooks/useChatExecutionActions/useChatInteractionAnswer'
 import { reconcileSessionPendingInteractionWithMain } from '@/hooks/chat/runtime/ipc/chatSessionPendingInteractionEffects'
 import {
@@ -16,6 +19,8 @@ import {
 } from '@/hooks/chat/state/session/chatSessionDiskIO'
 import { createFolder, createSession } from '@/hooks/chat/state/session/chatSessionFactories'
 import { serializeSessionForDiskSnapshot } from '@/hooks/chat/state/session/chatSessionPersistence'
+import { I18nContext } from '@/i18n/core/I18nContext'
+import { translateMessage } from '@/i18n/core/i18n.shared'
 
 import { createChatSessionDiskEntry } from '../../../../fixtures/chatSessionSnapshot'
 
@@ -30,12 +35,42 @@ let mode = 'none'
 let releaseQuery
 let queryWaiting = false
 let answerCalls = 0
-const translate = (key) => key
+let locale = 'zh-CN'
+let waiting = null
+let releaseAnswer
 const message = { error: (notice) => notices.push(notice) }
+
+function localizedFailure() {
+  return JSON.parse(
+    JSON.stringify(
+      Result.fail(
+        userFacingError('UNAVAILABLE', 'Fixture is preparing.', {
+          key: 'errors.conversation.sessionPreparing',
+        })
+      )
+    )
+  )
+}
+
+function renderProbe() {
+  const currentLocale = locale
+  root.render(
+    <I18nContext.Provider
+      value={{
+        locale: currentLocale,
+        t: (key, params) => translateMessage(currentLocale, key, params),
+        setLocale: async () => {},
+      }}
+    >
+      <Probe />
+    </I18nContext.Provider>
+  )
+}
 
 function pendingSession() {
   const session = createSession({
     id: 'pending-member',
+    personId: '161b34e3-8fd1-4d55-b353-b2b8369e378f',
     folderId: 'pending-folder',
     space: 'system',
   })
@@ -119,10 +154,16 @@ function report(error) {
 
 window.interactionRecovery = {
   message,
-  translate,
   ipc: {
     chat: {
       async hasPendingExecutionInteraction({ kind }) {
+        if (kind === 'input' && mode === 'localized-answer') return localizedFailure()
+        if (kind === 'input' && mode === 'localized-query') {
+          waiting = 'query'
+          return new Promise((resolve) => {
+            releaseQuery = () => resolve(localizedFailure())
+          })
+        }
         if (mode === `reject-${kind}`) throw new Error(`${kind} query unavailable`)
         if (mode === 'held-input' && kind === 'input') {
           queryWaiting = true
@@ -147,6 +188,12 @@ window.interactionRecovery = {
       },
       async answerInteraction() {
         answerCalls++
+        if (mode === 'localized-answer') {
+          waiting = 'answer'
+          return new Promise((_resolve, reject) => {
+            releaseAnswer = () => reject(new Error('answer unavailable'))
+          })
+        }
         throw new Error('answer unavailable')
       },
       loadStartupSessionState: async () => ({
@@ -159,6 +206,7 @@ window.interactionRecovery = {
   mount(queryMode) {
     mode = queryMode
     queryWaiting = false
+    waiting = null
     const session = pendingSession()
     const folder = {
       ...createFolder({ id: session.folderId }),
@@ -167,7 +215,7 @@ window.interactionRecovery = {
     }
     flushSync(() => {
       setChatState({ sessions: [session], folders: [folder], activeFolderId: folder.id })
-      root.render(<Probe />)
+      renderProbe()
     })
   },
   reconcile(label, queryMode) {
@@ -189,6 +237,11 @@ window.interactionRecovery = {
     })
   },
   answer: (label) => start(label, () => answer('pending-member', 'question', { text: '42' })),
+  setLocale(next) {
+    locale = next
+    flushSync(renderProbe)
+  },
+  releaseAnswer: () => releaseAnswer(),
   releaseQuery: () => releaseQuery(),
   advance() {
     flushSync(() =>
@@ -211,6 +264,7 @@ window.interactionRecovery = {
     failures: [...failures],
     queryWaiting,
     answerCalls,
+    waiting,
     session: getChatState().sessions[0] ? summarize(getChatState().sessions[0]) : null,
     operations: Object.fromEntries(
       [...operations].map(([label, operation]) => [label, { ...operation }])

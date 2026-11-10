@@ -14,6 +14,7 @@ import { createRoot } from 'react-dom/client'
 import { AppError, createAbortError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'
 
+import { userFacingError } from '@shared/UserFacingError'
 import { useChatMessageActionViewModel } from '@/hooks/chat/messages/useChatMessageActionViewModel'
 import { useExecutionResources } from '@/features/people/useExecutionResources'
 import { useChatSessionActions } from '@/hooks/chat/runtime/hooks/useChatSessionActions'
@@ -25,6 +26,8 @@ import {
   setChatState,
 } from '@/hooks/chat/runtime/models/chatStore'
 import { createFolder, createSession } from '@/hooks/chat/state/session/chatSessionFactories'
+import { I18nContext } from '@/i18n/core/I18nContext'
+import { translateMessage } from '@/i18n/core/i18n.shared'
 import ChatPage from '@/pages/ChatPage'
 
 const CandidateContext = createContext(null)
@@ -42,6 +45,7 @@ const replies = []
 let root
 let actions
 let setCandidate
+let setLocale
 let attemptedCandidate = null
 let overrideMode = null
 
@@ -171,6 +175,7 @@ function invoke(namespace, method, args) {
     return readRequest('browser', { sessionId: id, ...value })
   if (namespace === 'system' && (method === 'openPath' || method === 'revealPath')) {
     os.push({ method, id, path: value, directoryOnly: args[2] ?? false })
+    if (overrideMode === 'held-os') return readRequest('os', { sessionId: id, path: value, method })
     return Promise.resolve(Result.ok({ opened: true, revealed: true }))
   }
   unexpected.push({ namespace, method, args })
@@ -227,10 +232,12 @@ function Pane({ sessionId, onOpenProjectPath, onOpenBrowserLink }) {
   const resources = useExecutionResources(sessionId)
   const [path, setPath] = useState('/work/B/file.txt')
   const host =
-    overrideMode === 'absent'
+    overrideMode === 'absent' || overrideMode === 'held-os'
       ? undefined
       : overrideMode
         ? async () => {
+            if (overrideMode === 'held-host')
+              return Result.unwrap(await readRequest('host', { sessionId, path }))
             if (overrideMode === 'cancel') throw createAbortError()
             if (overrideMode === 'reject') throw new AppError('IO', 'Real host failure')
             if (overrideMode === 'false') return false
@@ -354,6 +361,22 @@ function Fixture() {
   )
 }
 
+function LocalizedFixture() {
+  const [locale, updateLocale] = useState('en-US')
+  setLocale = updateLocale
+  return (
+    <I18nContext.Provider
+      value={{
+        locale,
+        t: (key, params) => translateMessage(locale, key, params),
+        setLocale: async (next) => updateLocale(next),
+      }}
+    >
+      <Fixture />
+    </I18nContext.Provider>
+  )
+}
+
 const proof = {
   ipc: new Proxy(
     {},
@@ -398,11 +421,29 @@ const proof = {
     for (const session of state.sessions) overviews.set(session.id, makeOverview(session))
     flushSync(() => {
       setChatState(state)
-      root.render(<Fixture />)
+      root.render(<LocalizedFixture />)
     })
   },
   select(member) {
     flushSync(() => actions.selectSession('folder', member))
+  },
+  setLocale(next) {
+    flushSync(() => setLocale(next))
+  },
+  completeLocalized(index) {
+    const request = requests[index]
+    request.settled = true
+    request.resolve(
+      JSON.parse(
+        JSON.stringify(
+          Result.fail(
+            userFacingError('UNAVAILABLE', 'Fixture is preparing.', {
+              key: 'errors.conversation.sessionPreparing',
+            })
+          )
+        )
+      )
+    )
   },
   hold(member) {
     held.add(member)

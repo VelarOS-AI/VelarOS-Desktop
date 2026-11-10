@@ -31,9 +31,43 @@ const boundaryModules = {
   '@/components/chat/ChatWindow': 'export function ChatWindow({mainPane}) { return mainPane }',
   '@/contexts/GlobalMessageContext':
     'export function useGlobalMessage() { return window.fileNavigationProof.message }',
-  '@/i18n/core/I18nContext':
-    'export function useI18n() { return { locale: "en-US", t: key => key } }',
 }
+
+test(
+  'pending host and system file actions report structured errors in the current locale',
+  { timeout: 60000 },
+  async () => {
+    await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+      await page.goto(url)
+      await page.waitForFunction(() => !!window.fileNavigationProof)
+      const { call, snapshot, mount, open } = navigation(page)
+      for (const host of ['held-host', 'held-os']) {
+        for (const action of ['Body link', 'File action', 'Reveal action']) {
+          await mount({ host })
+          await call('setLocale', 'zh-CN')
+          const request = await open('/work/A/localized.txt', action)
+          assert.equal((await snapshot()).requests[request].input.sessionId, 'A')
+          await call('setLocale', 'en-US')
+          await call('completeLocalized', request)
+          await page.waitForFunction(
+            () => window.fileNavigationProof.snapshot().notices.length === 1
+          )
+          const state = await snapshot()
+          assert.equal(state.notices[0].title, 'Failed to open file')
+          assert.equal(
+            state.notices[0].description,
+            'The conversation is still starting. Try again shortly.'
+          )
+          assert.equal(state.os.length, host === 'held-os' ? 1 : 0)
+          assert.deepEqual(state.unexpected, [])
+          assert.deepEqual(state.unhandled, [])
+        }
+      }
+      await call('unmount')
+      assert.deepEqual(errors, [])
+    })
+  }
+)
 
 function navigation(page) {
   const call = (method, ...args) =>
