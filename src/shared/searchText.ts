@@ -26,7 +26,16 @@ export function createSearchSnippet(
   if (!trimmed || maxChars <= 0) return ''
   const lower = trimmed.toLowerCase()
   const matches = terms.map((term) => lower.indexOf(term)).filter((index) => index >= 0)
-  const first = !isEmpty(matches) ? Math.min(...matches) : 0
+  const matchStart = !isEmpty(matches) ? Math.min(...matches) : 0
+  // 小写转换可能扩展字符（如 İ）；命中偏移必须换回原文，不能直接用于原文切片。
+  let first = 0
+  let lowerOffset = 0
+  for (const character of trimmed) {
+    const nextOffset = lowerOffset + character.toLowerCase().length
+    if (nextOffset > matchStart) break
+    lowerOffset = nextOffset
+    first += character.length
+  }
   const start = clampToCodePointBoundary(
     trimmed,
     Math.max(0, first - Math.floor(maxChars / 3)),

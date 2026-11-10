@@ -183,6 +183,28 @@ void test('tool names and parameters are searchable while opaque and partial blo
   assert.deepEqual(input, original)
 })
 
+void test('search results retain the matching text after a case-expanding Unicode prefix', async () => {
+  const input = source('unicode')
+  input.messages[0].blocks = [
+    { type: 'text', text: `${'İ'.repeat(240)} 😀 NEEDLE ${'suffix '.repeat(80)}` },
+  ]
+  const search = new SessionSearchService({
+    folders: { load: async () => registry('unicode'), getRevision: () => 0 },
+    state: {
+      getRevision: () => 0,
+      async *iterateSearchSessions() {
+        yield input
+      },
+    },
+  })
+  const result = await search.searchSessions({ query: 'needle' })
+  assert.equal(result.groups.length, 1)
+  const snippet = result.groups[0].matches[0].snippet
+  assert.ok(snippet.includes('😀 NEEDLE'))
+  assert.ok(snippet.isWellFormed())
+  assert.ok(snippet.length <= 180)
+})
+
 void test('product ranking preserves relevance, code and topic signals and snippets preserve Unicode', () => {
   assert.ok(Math.abs(rankHistoryText(prepareHistoryQuery('needle'), 'needle', 0, 1) - 0.96) < 1e-12)
   assert.equal(rankHistoryText(prepareHistoryQuery('无关'), 'ordinary text', 8, 10), 0)
