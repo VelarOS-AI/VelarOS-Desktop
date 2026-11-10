@@ -66,6 +66,28 @@ test('local release snapshots verify archive bytes, package identity and the com
       },
     }
     assert.doesNotThrow(() => verifyPlatformSnapshotLock(snapshot, lock))
+    assert.throws(
+      () =>
+        verifyPlatformSnapshotLock(snapshot, {
+          ...lock,
+          workspaces: {
+            ...lock.workspaces,
+            'packages/ipc': { dependencies: { '@velaros-ai/core': '0.4.3' } },
+          },
+        }),
+      /lock identity mismatch/u
+    )
+    assert.throws(
+      () =>
+        verifyPlatformSnapshotLock(snapshot, {
+          ...lock,
+          packages: {
+            ...lock.packages,
+            '@velaros/ipc/@velaros-ai/core': lock.packages['@velaros-ai/core'],
+          },
+        }),
+      /lock identity mismatch/u
+    )
     const legacySpecification = `file:build/runtime-packages/${fileName}`
     assert.throws(
       () =>
@@ -129,6 +151,24 @@ test('local release snapshots verify archive bytes, package identity and the com
     snapshot.packages[0].fileName = '../outside.tgz'
     await writeFile(snapshotFile, JSON.stringify(snapshot))
     await assert.rejects(verifyPlatformSnapshot(root), /Invalid Platform snapshot package/u)
+    snapshot.packages[0].fileName = fileName
+    await writeFile(
+      path.join(root, 'package/package.json'),
+      JSON.stringify({ name: '@velaros-ai/core', version: '0.4.3', overrides: {} })
+    )
+    execFileSync('tar', ['-czf', fileName, 'package'], { cwd: root })
+    const overrideBytes = await readFile(stagingArchive)
+    const overrideHash = createHash('sha256').update(overrideBytes).digest('hex')
+    const overrideArchive = path.join(root, `build/runtime-packages/${overrideHash}/${fileName}`)
+    await mkdir(path.dirname(overrideArchive), { recursive: true })
+    await rename(stagingArchive, overrideArchive)
+    Object.assign(snapshot.packages[0], {
+      sizeBytes: overrideBytes.length,
+      sha256: overrideHash,
+      integrity: `sha512-${createHash('sha512').update(overrideBytes).digest('base64')}`,
+    })
+    await writeFile(snapshotFile, JSON.stringify(snapshot))
+    await assert.rejects(verifyPlatformSnapshot(root), /archive must not contain overrides/u)
   } finally {
     assert.equal(path.dirname(path.resolve(root)), path.resolve(tmpdir()))
     assert.ok(path.basename(root).startsWith('velaros-snapshot-test-'))
@@ -136,9 +176,12 @@ test('local release snapshots verify archive bytes, package identity and the com
   }
 })
 
-test('repository release snapshot accepts the actual Bun overrides lock', async () => {
+test('repository release snapshot uses direct archives without manifest or lock overrides', async () => {
   const { default: ts } = await import('typescript')
   const root = new URL('../../../', import.meta.url)
+  const manifest = JSON.parse(await readFile(new URL('package.json', root), 'utf8'))
+  assert.equal(Object.hasOwn(manifest, 'overrides'), false)
+  assert.equal(Object.hasOwn(manifest, 'resolutions'), false)
   const snapshot = JSON.parse(
     await readFile(new URL('resources/runtime-snapshot.json', root), 'utf8')
   )
@@ -150,26 +193,29 @@ test('repository release snapshot accepts the actual Bun overrides lock', async 
   assert.doesNotThrow(() => verifyPlatformSnapshotLock(snapshot, parsed.config))
 })
 
-test('snapshot overrides cover transitive packages and reject conflicting sources', () => {
+test('formal snapshots reject overrides even when direct archive identities agree', () => {
   const entry = { name: '@velaros-ai/context', fileName: 'context.tgz', integrity: 'sha512-test' }
   const snapshot = { repository: 'VelarOS-AI/VelarOS-Platform', tag: 'v0.6.102', packages: [entry] }
   const specification = `https://github.com/${snapshot.repository}/releases/download/${snapshot.tag}/${entry.fileName}`
   const lock = {
-    overrides: { [entry.name]: specification },
+    workspaces: { '': { devDependencies: { [entry.name]: specification } } },
     packages: { [entry.name]: [`${entry.name}@${specification}`, {}, entry.integrity] },
   }
   assert.doesNotThrow(() => verifyPlatformSnapshotLock(snapshot, lock))
   assert.throws(
     () => verifyPlatformSnapshotLock(snapshot, { ...lock, overrides: {} }),
-    /lock identity mismatch/u
+    /must not contain overrides/u
+  )
+  assert.throws(
+    () => verifyPlatformSnapshotLock(snapshot, { ...lock, resolutions: {} }),
+    /must not contain overrides or resolutions/u
   )
   assert.throws(
     () =>
       verifyPlatformSnapshotLock(snapshot, {
         ...lock,
-        overrides: { [entry.name]: 'https://unexpected.invalid/context.tgz' },
-        workspaces: { '': { dependencies: { [entry.name]: specification } } },
+        overrides: { [entry.name]: specification },
       }),
-    /lock identity mismatch/u
+    /must not contain overrides/u
   )
 })

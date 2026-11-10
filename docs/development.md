@@ -6,7 +6,7 @@
 
 开发工具链使用 Node 24.22.0 LTS 和 Bun 1.4.3；安装包携带同版本 Node，包管理版本由根清单的 `packageManager` 固定。
 
-Desktop 通过固定 GitHub Release 归档消费 Platform 基础包、能力包和 UI。基础与能力包放在主进程运行依赖，使用精确资产 URL；基础包的根 overrides 必须使用同一个 URL，确保能力包的精确 peer 借用唯一基础实例。UI 放在 devDependencies，以固定版本和根 overrides 绑定实际资产。仓内私有包仍使用 workspace:。锁文件记录完整依赖与 integrity，归档来源、版本、提交和校验值记录在 `resources/runtime-snapshot.json`；`build/runtime-packages` 只用于归档核验，不参与解析。先安装 GitHub CLI（`gh`），再准备快照和安装依赖：
+Desktop 通过固定 GitHub Release 归档消费 Platform 基础包、能力包和 UI，三者直接使用精确资产 URL。基础与能力包放在主进程运行依赖，UI 放在 devDependencies。正式消费清单、发布库归档清单和锁文件不保留 overrides 或 resolutions；普通 Bun 解析必须使用唯一基础实例，不能满足时回依赖所属仓修复，不增加本地覆盖。临时开发覆盖不得提交到正式清单或锁文件。仓内私有包仍使用 workspace:。锁文件记录完整依赖与 integrity，归档来源、版本、提交和校验值记录在 `resources/runtime-snapshot.json`；`build/runtime-packages` 只用于归档核验，不参与解析。先安装 GitHub CLI（`gh`），再准备快照和安装依赖：
 
 ```sh
 node scripts/publishing/platformSnapshot.mjs

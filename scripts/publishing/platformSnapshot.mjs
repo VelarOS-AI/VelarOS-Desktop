@@ -13,14 +13,20 @@ function platformSnapshotSpecification(snapshot, entry) {
 }
 
 export function verifyPlatformSnapshotLock(snapshot, lockfile) {
+  if (['overrides', 'resolutions'].some((field) => Object.hasOwn(lockfile, field)))
+    throw new Error('Formal dependency lock must not contain overrides or resolutions')
   for (const entry of snapshot.packages) {
     const specification = platformSnapshotSpecification(snapshot, entry)
     const locked = lockfile.packages?.[entry.name]
+    const workspaceSpecifications = Object.values(lockfile.workspaces ?? {}).flatMap(
+      (workspace) => [workspace.dependencies?.[entry.name], workspace.devDependencies?.[entry.name]]
+    )
     if (
       locked?.[0] !== `${entry.name}@${specification}` ||
       locked.at(-1) !== entry.integrity ||
-      (lockfile.overrides?.[entry.name] ??
-        lockfile.workspaces?.['']?.dependencies?.[entry.name] ??
+      Object.keys(lockfile.packages ?? {}).some((key) => key.endsWith(`/${entry.name}`)) ||
+      workspaceSpecifications.some((value) => value !== undefined && value !== specification) ||
+      (lockfile.workspaces?.['']?.dependencies?.[entry.name] ??
         lockfile.workspaces?.['']?.devDependencies?.[entry.name]) !== specification
     )
       throw new Error(`Platform snapshot lock identity mismatch: ${entry.name}`)
@@ -83,6 +89,10 @@ async function verifyArchive(file, entry) {
       encoding: 'utf8',
     })
   )
+  if (['overrides', 'resolutions'].some((field) => Object.hasOwn(manifest, field)))
+    throw new Error(
+      `Formal snapshot archive must not contain overrides or resolutions: ${entry.name}`
+    )
   if (manifest.name !== entry.name || manifest.version !== entry.version) {
     throw new Error(`Platform snapshot package identity mismatch: ${entry.name}`)
   }
