@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import type { ChatStreamSnapshot } from '@velaros/ipc/protocol'
-import { useMemoizedFn } from 'ahooks'
+import { useLatest, useMemoizedFn } from 'ahooks'
 
 import { updateChatSession } from '@/hooks/chat/runtime/models/chatStore'
 import {
@@ -80,6 +80,7 @@ export function useChatStreamingEventApplicators({
   registry,
   finalize,
 }: UseChatStreamingEventApplicatorsParams): ChatStreamingEventApplicatorsApi {
+  const localeLatest = useLatest(locale)
   const applicator = useMemo(
     () =>
       new ChatStreamEventApplicator({
@@ -87,12 +88,15 @@ export function useChatStreamingEventApplicators({
         finalizePendingStop: finalize.finalizePendingStop,
         getPendingStreamState: registry.getPendingStreamState,
         isSessionStreaming: registry.isSessionStreaming,
-        locale,
+        // 文案在应用时读取；切语言不能更换仍持有积压的应用器和起搏器。
+        get locale(): UseChatStreamingOptions['locale'] {
+          return localeLatest.current
+        },
         markSessionStreaming: registry.markSessionStreaming,
         updateSession: updateChatSession,
       }),
     [
-      locale,
+      localeLatest,
       registry.clearPendingStreamState,
       registry.getPendingStreamState,
       registry.isSessionStreaming,
