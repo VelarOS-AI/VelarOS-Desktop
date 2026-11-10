@@ -28,7 +28,8 @@ export function workerThreadConversation(
           : active
             ? 'running'
             : 'idle'
-  const blocks = messages.flatMap((message) => message.blocks)
+  const currentMessages = messages.filter((message) => message.timestamp >= thread.startedAt)
+  const blocks = currentMessages.flatMap((message) => message.blocks)
   const phase = thread.phase
   runtime.teamPhase =
     phase === 'researching' ||
@@ -44,7 +45,7 @@ export function workerThreadConversation(
   runtime.lastRunFinishedAt = active ? null : thread.updatedAt
   runtime.lastError = thread.error
   const view = projectConversationRuntimeForUi(runtime)
-  const assistant = messages.at(-1)
+  const assistant = currentMessages.at(-1)
   return {
     sessionId: `${sessionId}:${thread.threadId}`,
     activeMemberSessionId: `${sessionId}:${thread.threadId}`,

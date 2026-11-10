@@ -95,49 +95,8 @@
   overflow: visible;
 }
 
-.workerThreadPanelSingle {
-  --worker-thread-layout: single;
-}
-
-.workerThreadPanelTwo {
-  --worker-thread-layout: two;
-}
-
-.workerThreadPanelThree {
-  --worker-thread-layout: three;
-}
-
-.workerThreadPanelGrid {
-  --worker-thread-layout: grid;
-}
-
 .workerThreadSummaryGrid {
   @apply grid min-w-0 gap-1.5;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.workerThreadSummaryGridSingle {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.workerThreadSummaryGridTwo {
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-}
-
-.workerThreadSummaryGridThree {
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-}
-
-.workerThreadSummaryGridGrid {
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-}
-
-.workerThreadPanelSide .workerThreadSummaryGridTwo,
-.workerThreadPanelSide .workerThreadSummaryGridThree,
-.workerThreadPanelSide .workerThreadSummaryGridGrid {
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -324,14 +283,6 @@
 
 .workerThreadDetailBody .workerThreadNestedChatScrollable {
   height: auto;
-}
-
-@media (max-width: 760px) {
-  .workerThreadSummaryGridTwo,
-  .workerThreadSummaryGridThree,
-  .workerThreadSummaryGridGrid {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .landing {

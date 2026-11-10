@@ -4,7 +4,6 @@ import { isEmpty } from '@velaros-ai/velaros/core'
 
 import { type MessageKey } from '@/i18n/messages/index'
 
-type WorkerThreadLayoutKind = 'single' | 'two' | 'three' | 'grid'
 export type WorkerThreadPanelVariant = 'default' | 'side'
 
 const WorkerThreadPhaseMessageKeys: Partial<
@@ -221,9 +220,8 @@ export function createWorkerThreadTranscriptMessages(
   const inputMessage = createWorkerThreadInputMessage(thread)
   if (!inputMessage) return messages
 
-  return [inputMessage, ...messages]
-}
-
-export function resolveWorkerThreadLayoutKind(_count: number): WorkerThreadLayoutKind {
-  return 'single'
+  // 复用 Agent 的历史保留原序，新委派输入位于这次激活与旧历史的边界。
+  const currentIndex = messages.findIndex((message) => message.timestamp >= thread.startedAt)
+  const insertionIndex = currentIndex >= 0 ? currentIndex : messages.length
+  return [...messages.slice(0, insertionIndex), inputMessage, ...messages.slice(insertionIndex)]
 }

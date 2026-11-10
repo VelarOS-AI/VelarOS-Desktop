@@ -20,7 +20,6 @@ import {
   getWorkerThreadStatusLabel,
   getWorkerThreadSummaryText,
   isWorkerThreadActive,
-  resolveWorkerThreadLayoutKind,
   shouldExpandWorkerThreadInline,
   type WorkerThreadPanelVariant,
 } from './workerThreadPresentation.pure'
@@ -135,108 +134,87 @@ export function WorkerThreadPanel({
     count: threads.length,
     current: focusThreadLabel,
   })
-  const layoutKind = resolveWorkerThreadLayoutKind(threads.length)
+  const renderSummaryGrid = (displayThreads: ConversationWorkerThread[]): ReactElement => (
+    <div className={styles.workerThreadSummaryGrid}>
+      {displayThreads.map((thread) => {
+        const index = Math.max(threads.indexOf(thread), 0)
+        const displayName = formatWorkerThreadDisplayName(thread, index, t)
+        const agentLabel = formatWorkerThreadAgentLabel(thread, index, t)
+        const statusLabel = getWorkerThreadStatusLabel(thread, t)
+        const threadIsOpen = showInlineDetails && expandedThreadIds.has(thread.threadId)
+        const activityLabel = t('chat.workerThreadActivityLabel', {
+          name: displayName,
+          status: statusLabel,
+        })
+        const isSelected = selectedThreadId === thread.threadId
 
-  const renderSummaryGrid = (displayThreads: ConversationWorkerThread[]): ReactElement => {
-    const displayLayoutKind = resolveWorkerThreadLayoutKind(displayThreads.length)
-
-    return (
-      <div
-        className={cx(
-          'workerThreadSummaryGrid',
-          displayLayoutKind === 'single' && 'workerThreadSummaryGridSingle',
-          displayLayoutKind === 'two' && 'workerThreadSummaryGridTwo',
-          displayLayoutKind === 'three' && 'workerThreadSummaryGridThree',
-          displayLayoutKind === 'grid' && 'workerThreadSummaryGridGrid'
-        )}
-      >
-        {displayThreads.map((thread) => {
-          const index = Math.max(threads.indexOf(thread), 0)
-          const displayName = formatWorkerThreadDisplayName(thread, index, t)
-          const agentLabel = formatWorkerThreadAgentLabel(thread, index, t)
-          const statusLabel = getWorkerThreadStatusLabel(thread, t)
-          const threadIsOpen = showInlineDetails && expandedThreadIds.has(thread.threadId)
-          const activityLabel = t('chat.workerThreadActivityLabel', {
-            name: displayName,
-            status: statusLabel,
-          })
-          const isSelected = selectedThreadId === thread.threadId
-
-          return (
-            <ToolDisclosureCard
-              key={thread.threadId}
-              className={cx(
-                'workerThreadSummaryCard',
-                isSelected && 'workerThreadSummaryCardSelected'
-              )}
-              statusTone="neutral"
-              statusIcon={renderWorkerThreadStatusIcon(thread, statusLabel)}
-              title={
-                <div className={styles.workerThreadTitleGroup} title={activityLabel}>
-                  {agentLabel !== displayName && (
-                    <span className={styles.workerThreadIdentity} title={agentLabel}>
-                      {agentLabel}
-                    </span>
-                  )}
-                  <div className={styles.workerThreadTitle}>{displayName}</div>
-                </div>
-              }
-              subtitle={<WorkerThreadSummarySubtitle thread={thread} />}
-              meta={
-                (showInlineDetails || !!onOpenThread) && (
-                  <span
-                    className={cx(
-                      'workerThreadOpenArrow',
-                      threadIsOpen && 'workerThreadOpenArrowExpanded'
-                    )}
-                    aria-hidden
-                  >
-                    <CaretRightIcon size={12} weight="bold" />
+        return (
+          <ToolDisclosureCard
+            key={thread.threadId}
+            className={cx(
+              'workerThreadSummaryCard',
+              isSelected && 'workerThreadSummaryCardSelected'
+            )}
+            statusTone="neutral"
+            statusIcon={renderWorkerThreadStatusIcon(thread, statusLabel)}
+            title={
+              <div className={styles.workerThreadTitleGroup} title={activityLabel}>
+                {agentLabel !== displayName && (
+                  <span className={styles.workerThreadIdentity} title={agentLabel}>
+                    {agentLabel}
                   </span>
-                )
-              }
-              open={threadIsOpen}
-              showCaret={false}
-              onOpenChange={
-                showInlineDetails
-                  ? (open) => handleWorkerThreadOpenChange(thread.threadId, open)
-                  : undefined
-              }
-              onClick={
-                showInlineDetails
-                  ? undefined
-                  : () => {
-                      onOpenThread?.(thread.threadId)
-                    }
-              }
-              contentMaxHeight={variant === 'side' ? 360 : 420}
-            >
-              {threadIsOpen && (
-                <WorkerThreadThreadBody
-                  sessionId={sessionId}
-                  thread={thread}
-                  shouldScrollThreadBody={false}
-                  variant="side"
-                  t={t}
-                />
-              )}
-            </ToolDisclosureCard>
-          )
-        })}
-      </div>
-    )
-  }
+                )}
+                <div className={styles.workerThreadTitle}>{displayName}</div>
+              </div>
+            }
+            subtitle={<WorkerThreadSummarySubtitle thread={thread} />}
+            meta={
+              (showInlineDetails || !!onOpenThread) && (
+                <span
+                  className={cx(
+                    'workerThreadOpenArrow',
+                    threadIsOpen && 'workerThreadOpenArrowExpanded'
+                  )}
+                  aria-hidden
+                >
+                  <CaretRightIcon size={12} weight="bold" />
+                </span>
+              )
+            }
+            open={threadIsOpen}
+            showCaret={false}
+            onOpenChange={
+              showInlineDetails
+                ? (open) => handleWorkerThreadOpenChange(thread.threadId, open)
+                : undefined
+            }
+            onClick={
+              showInlineDetails
+                ? undefined
+                : () => {
+                    onOpenThread?.(thread.threadId)
+                  }
+            }
+            contentMaxHeight={variant === 'side' ? 360 : 420}
+          >
+            {threadIsOpen && (
+              <WorkerThreadThreadBody
+                sessionId={sessionId}
+                thread={thread}
+                shouldScrollThreadBody={false}
+                variant="side"
+                t={t}
+              />
+            )}
+          </ToolDisclosureCard>
+        )
+      })}
+    </div>
+  )
 
   return (
     <section
-      className={cx(
-        'workerThreadPanel',
-        variant === 'side' && 'workerThreadPanelSide',
-        layoutKind === 'single' && 'workerThreadPanelSingle',
-        layoutKind === 'two' && 'workerThreadPanelTwo',
-        layoutKind === 'three' && 'workerThreadPanelThree',
-        layoutKind === 'grid' && 'workerThreadPanelGrid'
-      )}
+      className={cx('workerThreadPanel', variant === 'side' && 'workerThreadPanelSide')}
       aria-label={groupLabel}
     >
       <div className={styles.workerThreadPanelViewport}>{renderSummaryGrid(threads)}</div>

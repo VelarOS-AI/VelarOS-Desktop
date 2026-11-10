@@ -5,6 +5,7 @@ import {
   ConversationAgentNotice,
   type ConversationAgentProjection,
 } from '@shared/conversation/ConversationAgent'
+import { workerThreadConversation } from '@/components/chat/conversation/worker-threads/workerThreadConversation.pure'
 import { getWorkerThreadSummaryText } from '@/components/chat/conversation/worker-threads/workerThreadPresentation.pure'
 import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
 import { serializeSessionForDiskSnapshot } from '@/hooks/chat/state/session/chatSessionPersistence'
@@ -67,6 +68,16 @@ void test('reusing an agent retains history but a new activation never shows the
   assert.equal(active.agentName, old.agentName)
   assert.equal(active.title, '制作Excel评审工作簿')
   assert.equal(active.messages[0]?.timestamp, 10)
+  const detail = workerThreadConversation(
+    session.id,
+    projectConversationWorkerThreadForUi(active),
+    t
+  )
+  assert.equal(detail.streamingAssistantMessageId, undefined)
+  assert.equal(detail.hasStreamingThinkingBlock, false)
+  assert.deepEqual(detail.messageRunMarkers, [])
+  assert.equal(detail.messages.at(-1)?.id, `${active.threadId}:coordinator`)
+  assert.equal(detail.messages[0]?.timestamp, previous.startedAt)
   assert.equal(
     getWorkerThreadSummaryText(projectConversationWorkerThreadForUi(old), t),
     previous.answer
@@ -110,11 +121,21 @@ void test('reusing an agent retains history but a new activation never shows the
     getWorkerThreadSummaryText(projectConversationWorkerThreadForUi(session.workerThreads[0]!), t),
     previous.answer
   )
+  const current = workerThreadConversation(
+    session.id,
+    projectConversationWorkerThreadForUi(session.workerThreads[1]!),
+    t
+  )
+  assert.equal(current.streamingAssistantMessageId, current.messages.at(-1)?.id)
+  assert.equal(current.messages.at(-1)?.timestamp, next.startedAt)
+  assert.equal(current.messages[1]?.id, `${active.threadId}:coordinator`)
 })
 
 void test('restored previous activations stay out of the live summary until new reasoning arrives', () => {
   const restored = restoreChatSessionSnapshot(
-    serializeSessionForDiskSnapshot(apply(createSession(), previous))
+    serializeSessionForDiskSnapshot(
+      apply(createSession({ personId: '161b34e3-8fd1-4d55-b353-b2b8369e378f' }), previous)
+    )
   )
   const session = apply(restored, next)
   const active = session.workerThreads[1]!
