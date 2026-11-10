@@ -161,9 +161,9 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     providerRuntimeConfigs: modelProvider.providerRuntimeConfigs,
   })
 
-  // 只有恢复完成的人员工作会话才拥有工作区，People 引导和空团队的占位会话不参与同步。
+  // 已恢复的普通工作区与人员会话共用资源同步，占位会话不参与。
   useChatWorkspaceSessionSyncEffect({
-    enabled: isDiskSessionHydrated && !!currentSession.personId,
+    enabled: isDiskSessionHydrated && currentSession.personId !== undefined,
     sessionId: currentSession.id,
     workspaceVersion: currentSession.workspaceVersion,
     activeWorkspaceContextRootPath: currentSession.rootPath,

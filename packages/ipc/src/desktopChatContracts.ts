@@ -23,8 +23,8 @@ import type {
  */
 export interface ChatSendRequest {
   sessionId: string
-  /** 产品执行会话关联的人员；内部 Hook 可由主进程按已登记目标补全。 */
-  personId?: string
+  /** 普通工作区为 null，人员会话为 UUID；仅内部 Hook 可省略并读取既有绑定。 */
+  personId?: LooseOptional<string>
   message: SerializedMessage
   locale?: AppLocale
   provider?: ChatProviderId

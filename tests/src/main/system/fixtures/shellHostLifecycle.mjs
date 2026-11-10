@@ -298,7 +298,7 @@ async function verifySessionDeletion(pending) {
   const platformRoot = join(directory, 'platform')
   const identity = createConversationFixtureIdentity()
   const sessions = new ConversationSessionStore(platformRoot)
-  await sessions.bindPerson('session', identity.account(), ConversationFixturePerson.id, identity.access.createLease().assertCurrent)
+  await sessions.bindOwner('session', identity.account(), ConversationFixturePerson.id, identity.access.createLease().assertCurrent)
   const platformDirectory = sessions.path('session')
   const memberPath = (sessionId) => join(directory, 'sessions', sessionId)
   const archivePath = (sessionId) => join(memberPath(sessionId), 'archive')

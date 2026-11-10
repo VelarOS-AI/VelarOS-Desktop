@@ -42,7 +42,7 @@ export function SidebarSessionHeader({
     >
       <span className={styles.sessionHeaderTitle}>
         <Text id={sessionsLabelId} className={styles.sessionHeaderLabel}>
-          {t('people.teamTitle')}
+          {t('workspace.groupsTitle')}
         </Text>
       </span>
       <span className={styles.sessionHeaderActions}>

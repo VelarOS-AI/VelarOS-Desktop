@@ -149,14 +149,14 @@ export interface ChatMessagePaging {
 }
 
 /**
- * ChatSession：由人员负责的独立执行会话。
- * 隶属于一个 ChatFolder（folderId），personId 标识负责人员，资源绑定不替代人员身份。
+ * ChatSession：普通工作区或人员工作的独立执行会话。
+ * 隶属于一个 ChatFolder（folderId），personId 为人员 UUID 或普通工作区的 null。
  * state.sessions 是全部执行会话的扁平表；分组由 ChatFolder.memberSessionIds 表达。
  */
 export interface ChatSession {
   id: string
-  /** 执行会话的负责人员；仅未选人的内存占位会话可以省略。 */
-  readonly personId?: string
+  /** 人员会话保存 Person ID；普通工作区为 null，未创建的内存占位才省略。 */
+  readonly personId?: LooseOptional<string>
   /** 与当前消息投影一起持久化的实际流消费游标。 */
   streamRecoveryCheckpoint?: ChatStreamRecoveryCheckpoint
   /** 已应用文本仍在 HTML 协议解析器内时，恢复同一解析状态以免吞掉半段标记。 */
@@ -267,7 +267,7 @@ export type StoredChatSession = Omit<
   ChatSession,
   'turnContexts' | 'workerThreads' | 'goalMode' | 'planMode' | 'personId'
 > & {
-  personId: string
+  personId: Nullable<string>
   isMemberPinned: boolean
   /** 执行模式轴的落盘规范形态（renderer 的 goalMode/planMode 两个布尔在序列化时投影成它）。 */
   executionModes: ExecutionModeId[]

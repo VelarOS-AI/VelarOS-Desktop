@@ -1,4 +1,4 @@
-// 执行资源始终绑定当前人员会话；选择目录或页面不会创建其他人员成员。
+// 普通工作区与人员共用执行资源；选择目录或页面不会创建其他会话。
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { Log } from '@velaros-ai/velaros/core'
@@ -24,6 +24,7 @@ export function useExecutionResources(sessionId: string) {
   const session = useChatStore((state) =>
     state.chat.sessions.find((entry) => entry.id === sessionId)
   )
+  // @arch-guard:suspend code-style/prefer-meaningful-use-memo 理由：异步结果以此引用核验会话与身份代次；普通重渲染不能取消正在进行的资源操作。
   const scope = useMemo(
     () => ({ sessionId, personId: session?.personId }),
     [sessionId, session?.personId]
@@ -41,7 +42,12 @@ export function useExecutionResources(sessionId: string) {
 
   const assertCurrent = (): void => {
     const current = getChatState().sessions.find((entry) => entry.id === scope.sessionId)
-    if (currentScope.current !== scope || !current?.personId || current.personId !== scope.personId)
+    if (
+      currentScope.current !== scope ||
+      !current ||
+      current.personId === undefined ||
+      current.personId !== scope.personId
+    )
       throw createAbortError()
   }
   const mutate = async (operation: () => Promise<void>): Promise<boolean> => {

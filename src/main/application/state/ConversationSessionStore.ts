@@ -17,40 +17,44 @@ const PersonBindingMaximumBytes = 256 * 1024
 const PersonBindingSchema = z.strictObject({
   version: z.literal(1),
   accountHash: z.string().regex(/^[a-f0-9]{64}$/u),
-  personId: PersonIdSchema,
+  personId: PersonIdSchema.nullable(),
   sessionId: z.string().min(1).max(512),
   executionRoot: z.string().min(1).max(32768).refine(isAbsolute).nullable(),
 })
 type PersonBinding = z.infer<typeof PersonBindingSchema>
 const MissingFileSchema = z.object({ code: z.literal('ENOENT') })
 
-/** Desktop 持有人员会话身份、固定执行目录与数据目录映射；上下文归 Platform。 */
+/** Desktop 持有工作区或人员会话的账号、固定执行目录与身份映射；上下文归 Platform。 */
 interface ConversationSessionStoreApi {
   resolveWorkspace(workspace?: string): Promise<string | undefined>
   path(sessionId: string): string
-  executionBinding(sessionId: string, account: string, personId: string): RuntimeSessionBinding
+  executionBinding(
+    sessionId: string,
+    account: string,
+    personId: Nullable<string>
+  ): RuntimeSessionBinding
   exists(sessionId: string): Promise<boolean>
-  readPerson(
+  readOwner(
     sessionId: string,
     account: string,
     assertCurrent: () => void
-  ): Promise<Nullable<string>>
-  bindPerson(
+  ): Promise<Nullable<PersonBinding>>
+  bindOwner(
     sessionId: string,
     account: string,
-    personId: string,
+    personId: Nullable<string>,
     assertCurrent: () => void
   ): Promise<void>
   readExecutionRoot(
     sessionId: string,
     account: string,
-    personId: string,
+    personId: Nullable<string>,
     assertCurrent: () => void
   ): Promise<Nullable<string>>
   bindExecutionRoot(
     sessionId: string,
     account: string,
-    personId: string,
+    personId: Nullable<string>,
     executionRoot: string,
     assertCurrent: () => void
   ): Promise<void>
@@ -70,11 +74,11 @@ export class ConversationSessionStore implements ConversationSessionStoreApi {
     return join(this.root, sha256Hex(sessionId))
   }
 
-  /** 调用前必须核验账号和持久 Person 归属；Host 实际为全本机访问，不以项目路径伪称沙箱。 */
+  /** 调用前核验账号与固定会话归属；普通工作区的授权范围独立于其他会话。 */
   public executionBinding(
     sessionId: string,
     account: string,
-    personId: string
+    personId: Nullable<string>
   ): RuntimeSessionBinding {
     return Object.freeze({
       executionIdentity: sha256Hex(
@@ -85,6 +89,7 @@ export class ConversationSessionStore implements ConversationSessionStoreApi {
           product: 'velaros-desktop',
           account,
           personId,
+          ...(personId === null ? { sessionId } : {}),
           policy: 'danger-full-access',
           revision: 1,
         })
@@ -101,22 +106,22 @@ export class ConversationSessionStore implements ConversationSessionStoreApi {
     }
   }
 
-  public async readPerson(
+  public async readOwner(
     sessionId: string,
     account: string,
     assertCurrent: () => void
-  ): Promise<Nullable<string>> {
+  ): Promise<Nullable<PersonBinding>> {
     const binding = await this.queue.run(sessionId, () =>
       this.readBinding(sessionId, sha256Hex(account), assertCurrent)
     )
     assertCurrent()
-    return binding?.personId ?? null
+    return binding
   }
 
-  public async bindPerson(
+  public async bindOwner(
     sessionId: string,
     account: string,
-    personId: string,
+    personId: Nullable<string>,
     assertCurrent: () => void
   ): Promise<void> {
     assertCurrent()
@@ -168,7 +173,7 @@ export class ConversationSessionStore implements ConversationSessionStoreApi {
   public async readExecutionRoot(
     sessionId: string,
     account: string,
-    personId: string,
+    personId: Nullable<string>,
     assertCurrent: () => void
   ): Promise<Nullable<string>> {
     const binding = await this.queue.run(sessionId, () =>
@@ -186,7 +191,7 @@ export class ConversationSessionStore implements ConversationSessionStoreApi {
   public async bindExecutionRoot(
     sessionId: string,
     account: string,
-    personId: string,
+    personId: Nullable<string>,
     executionRoot: string,
     assertCurrent: () => void
   ): Promise<void> {

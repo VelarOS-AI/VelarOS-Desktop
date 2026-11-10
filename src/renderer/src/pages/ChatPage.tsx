@@ -39,7 +39,7 @@ import {
   type ChatWorkspaceStageFileActions,
   EmptyChatWorkspaceStageFileActions,
 } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
-import { PeopleStartSurface } from '@/features/people/PeopleStartSurface'
+import { WorkspaceStartSurface } from '@/features/workspace/WorkspaceLauncher'
 import { readLocalAttachmentFile } from '@/hooks/chat/runtime/ipc/chatAttachmentIpcEffects'
 import {
   getDisplayedChatSession,
@@ -88,7 +88,7 @@ interface WorkspaceFileOpenIntent {
   kind: 'project' | 'browser' | 'system'
 }
 
-function PersonExecutionPage({
+function ChatExecutionPage({
   conversationRefreshKey,
   browserStartPageActive = false,
   onOpenSettingsLocation,
@@ -465,5 +465,5 @@ function PersonExecutionPage({
 
 export default function ChatPage(props: ChatPageProps): ReactElement {
   const personId = useChatStore((state) => getDisplayedChatSession(state).personId)
-  return personId ? <PersonExecutionPage {...props} /> : <PeopleStartSurface />
+  return personId !== undefined ? <ChatExecutionPage {...props} /> : <WorkspaceStartSurface />
 }

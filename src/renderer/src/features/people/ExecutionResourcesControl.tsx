@@ -24,7 +24,7 @@ export function ExecutionResourcesControl({
   const [browserOpen, setBrowserOpen] = useState(false)
   const [url, setUrl] = useState('')
   const session = resources.session
-  if (!session?.personId) return null
+  if (!session || session.personId === undefined) return null
   const hasStarted = session.messages.length > 0 || session.isStreaming
   const open = async (): Promise<void> => {
     if (await resources.openBrowser(url.trim())) setBrowserOpen(false)

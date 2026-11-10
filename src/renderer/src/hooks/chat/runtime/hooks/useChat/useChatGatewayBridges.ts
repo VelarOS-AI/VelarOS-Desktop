@@ -86,8 +86,11 @@ export function createHookSendTask(
     if (isBlank(messageText)) throw new AppError('VALIDATION', 'Hook task message is empty.')
     const targetSession = getChatState().sessions.find((session) => session.id === event.sessionId)
     if (!targetSession) throw new AppError('NOT_FOUND', 'Hook task target session does not exist.')
-    if (!targetSession.personId?.trim())
-      throw new AppError('VALIDATION', 'Hook task target must belong to a Person.')
+    if (targetSession.personId === undefined)
+      throw new AppError(
+        'VALIDATION',
+        'Hook task target must be a created workspace or Person session.'
+      )
     const targetId = targetSession.id
     if (event.queued && event.peerOrigin) {
       if (targetSession.messages.some((message) => message.id === event.messageId)) return
@@ -279,7 +282,7 @@ export function useChatGatewayBridges({
     }
     const target = getChatState().sessions.find((session) => session.id === event.sessionId)
     // 未登记目标不参与自动化寻址。
-    if (!target?.personId?.trim()) return
+    if (!target || target.personId === undefined) return
     const state = getChatState()
     const folder = state.folders.find((entry) => entry.id === target.folderId)
     if (!folder || isPresent(folder.archivedAt)) return
@@ -308,7 +311,7 @@ export function useChatGatewayBridges({
     const messageText = event.message.trim()
     if (isBlank(messageText)) return
     const targetSession = getChatState().sessions.find((session) => session.id === event.sessionId)
-    if (!targetSession?.personId?.trim()) {
+    if (!targetSession || targetSession.personId === undefined) {
       log.warn('hook guidance dropped: target Person session not found', {
         sessionId: event.sessionId,
       })

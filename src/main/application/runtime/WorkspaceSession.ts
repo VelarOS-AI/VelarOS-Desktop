@@ -158,8 +158,8 @@ export class WorkspaceSession {
       )
     const memory = options.memory
     const person = options.person
-    if (!person)
-      throw userFacingError('VALIDATION', 'An execution session requires a verified person.', {
+    if (memory && !person)
+      throw userFacingError('VALIDATION', 'Person memory requires a verified person.', {
         key: 'errors.people.sessionPersonRequired',
       })
     let session: VelarosSession | undefined
@@ -196,10 +196,11 @@ export class WorkspaceSession {
     }
     try {
       const descriptor = spaceRegistry.get(space)
+      const tools = person?.configuration.tools ?? descriptor.environment.modules
       const defaults = descriptor.defaultSkills
       const features = this.dependencies.features
       const selected: FeatureSelection[] = []
-      const references = person.configuration.capabilities
+      const references = person?.configuration.capabilities ?? []
       if (features && references.length) {
         const catalog = await features.catalog()
         options.assertCurrent()
@@ -219,10 +220,7 @@ export class WorkspaceSession {
         throw userFacingError('UNAVAILABLE', 'Feature service is required by this workspace.', {
           key: 'errors.conversation.featuresUnavailable',
         })
-      const configuredModules = new Set([
-        ...descriptor.environment.modules,
-        ...person.configuration.tools,
-      ])
+      const configuredModules = new Set([...descriptor.environment.modules, ...tools])
       const projectEnabled = Boolean(root) && configuredModules.has(VelarProjectModule.specifier)
       const registry = features?.runtime(selected)
       const featureInstructions = features ? await features.instructions(selected) : ''
@@ -250,15 +248,13 @@ export class WorkspaceSession {
         )
       options.assertCurrent()
       options.signal.throwIfAborted()
-      const grants = [
-        ...person.configuration.tools,
-        ...(skills?.catalog.flatMap((skill) => skill.grants) ?? []),
-      ]
+      const grants = [...tools, ...(skills?.catalog.flatMap((skill) => skill.grants) ?? [])]
       const hostModules: Record<string, OperationModuleDefinition> = {}
-      const personMemoryModule = createPersonMemoryModule(person.id, options.sessionId, memory)
-      const modules: Array<NonNullable<VelarosRuntimeOptions['modules']>[number]> = [
-        personMemoryModule,
-      ]
+      const personMemoryModule = person
+        ? createPersonMemoryModule(person.id, options.sessionId, memory)
+        : undefined
+      const modules: Array<NonNullable<VelarosRuntimeOptions['modules']>[number]> = []
+      if (personMemoryModule) modules.push(personMemoryModule)
       modules.push(createAgentConsoleModule(this.dependencies.shells, options.sessionId, shellRoot))
       const shell = this.dependencies.shells.host(shellRoot)
 
@@ -437,7 +433,7 @@ export class WorkspaceSession {
         const entries: Record<string, string> = { ...hostEnvironment?.() }
         if (
           browser &&
-          (person.configuration.tools.includes(VelarBrowserModule.specifier) ||
+          (tools.includes(VelarBrowserModule.specifier) ||
             skills?.skills.some((skill) => skill.grants.includes(VelarBrowserModule.specifier)))
         )
           Object.assign(entries, browser.environment())
@@ -505,13 +501,13 @@ export class WorkspaceSession {
           : []
       options.assertCurrent()
       options.signal.throwIfAborted()
-      const personModules = Object.values(hostModules).filter((module) =>
-        person.configuration.tools.includes(module.binding.moduleId)
+      const directModules = Object.values(hostModules).filter((module) =>
+        tools.includes(module.binding.moduleId)
       )
       // 人员直接授权与 Skill 授权共用模块身份；直接授权不因另一份 Skill 的撤权而失效。
       const mountedModules = [
         ...new Map(
-          [...skillModules, ...modules, ...personModules].map((module) => [
+          [...skillModules, ...modules, ...directModules].map((module) => [
             module.binding.moduleId,
             module,
           ])
@@ -519,7 +515,7 @@ export class WorkspaceSession {
       ]
       // SDK 绑定保持同一人员的固定模块身份；每次执行的开关只限制发现与派发。
       const moduleAccess = (_sessionId: string, moduleId: string): boolean =>
-        moduleId !== personMemoryModule.binding.moduleId || Boolean(memory)
+        moduleId !== personMemoryModule?.binding.moduleId || Boolean(memory)
       const ownedSkills = skillOwner
       storage = localContextStorage({ path: resolve(options.dataDir, 'context.sqlite') })
       const packageEnvironment = node.npm
@@ -537,11 +533,15 @@ export class WorkspaceSession {
         node,
         packageEnvironment,
         instructions: [
-          `人员显示名称：${JSON.stringify(person.name)}。该值只用于称呼。`,
-          person.configuration.instructions,
-          person.configuration.preferences.responseStyle === 'concise'
-            ? '表达简洁明确，给出完成工作所需的事实与结果。'
-            : '充分说明影响判断的依据、结果与必要限制。',
+          ...(person
+            ? [
+                `人员显示名称：${JSON.stringify(person.name)}。该值只用于称呼。`,
+                person.configuration.instructions,
+                person.configuration.preferences.responseStyle === 'concise'
+                  ? '表达简洁明确，给出完成工作所需的事实与结果。'
+                  : '充分说明影响判断的依据、结果与必要限制。',
+              ]
+            : []),
           descriptor.environment.instructions,
           options.instructions ?? '',
           featureInstructions,

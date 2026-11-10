@@ -34,11 +34,14 @@ function gate() {
   return { promise, resolve }
 }
 
-function hookFixture(ports: Parameters<typeof createHookSendTask>[1] = {}) {
+function hookFixture(
+  ports: Parameters<typeof createHookSendTask>[1] = {},
+  personId: Nullable<string> = '1a58f3bd-e811-4cb3-b3da-d922f401d402'
+) {
   const folder = createFolder()
   const session = createSession({
     folderId: folder.id,
-    personId: '1a58f3bd-e811-4cb3-b3da-d922f401d402',
+    personId,
   })
   setChatState({
     sessions: [session],
@@ -75,7 +78,7 @@ function hookFixture(ports: Parameters<typeof createHookSendTask>[1] = {}) {
 }
 
 void test('Hook model selection is visible in the session and matches the submitted request', async () => {
-  const sent: Array<{ model?: string; provider?: string; personId?: string }> = []
+  const sent: Array<{ model?: string; provider?: string; personId?: Nullable<string> }> = []
   const f = hookFixture({
     sendChat: async (request) => {
       sent.push(request)
@@ -90,6 +93,21 @@ void test('Hook model selection is visible in the session and matches the submit
   assert.equal(session.selectedProvider, 'velar-dev')
   assert.equal(sent[0]?.model, session.selectedModel)
   assert.equal(sent[0]?.personId, session.personId)
+})
+
+void test('Hook sends an ordinary workspace with explicit null identity without creating a Person', async () => {
+  const sent: Array<Nullable<string> | undefined> = []
+  const f = hookFixture(
+    {
+      sendChat: async (request) => {
+        sent.push(request.personId)
+      },
+    },
+    null
+  )
+  await f.send(f.event)
+  assert.deepEqual(sent, [null])
+  assert.equal(getChatState().sessions[0]!.personId, null)
 })
 
 for (const stage of ['prepareWorkspace'] as const) {

@@ -101,7 +101,7 @@ void test('all pages retain person execution sessions and distinguish team creat
     )
   }
   assert.equal(list.actions.onStartNewFolder(), 'new-folder')
-  assert.deepEqual(events.splice(0), ['new-folder', 'nav:people'])
+  assert.deepEqual(events.splice(0), ['new-folder', 'nav:chat'])
   list.actions.onAddPersonToFolder(folder.id)
   assert.deepEqual(events.splice(0), [`select:${folder.id}`, 'nav:people'])
   list.actions.onNavigateChat()

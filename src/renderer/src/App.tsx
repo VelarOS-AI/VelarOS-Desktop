@@ -187,7 +187,7 @@ function MainApp(): ReactElement {
     <Suspense fallback={null}>
       <LazyChatTopBarControls
         currentSession={chatTopBarSession}
-        enabled={isBrowserLayoutCapablePage && Boolean(currentPersonId)}
+        enabled={isBrowserLayoutCapablePage && currentPersonId !== undefined}
         region="actions"
         sessionStarted={chatShellSession.hasStartedChatSession}
         debugOpen={chatDebugPanelOpen}
@@ -205,7 +205,7 @@ function MainApp(): ReactElement {
       <Suspense fallback={null}>
         <LazyChatTopBarControls
           currentSession={chatTopBarSession}
-          enabled={isBrowserLayoutCapablePage && Boolean(currentPersonId)}
+          enabled={isBrowserLayoutCapablePage && currentPersonId !== undefined}
           region="dock"
           sessionStarted={chatShellSession.hasStartedChatSession}
         />
@@ -219,12 +219,14 @@ function MainApp(): ReactElement {
       {chatTopBarActions}
     </>
   )
-  const appHeader = isChatPage && chatShellSession.hasConversation && Boolean(currentPersonId) && (
-    <div className={styles.appHeaderLayer}>
-      <TopBar rightSlot={topBarRightSlot} />
-      {chatSpaceDock}
-    </div>
-  )
+  const appHeader = isChatPage &&
+    chatShellSession.hasConversation &&
+    currentPersonId !== undefined && (
+      <div className={styles.appHeaderLayer}>
+        <TopBar rightSlot={topBarRightSlot} />
+        {chatSpaceDock}
+      </div>
+    )
   const routeRenderContext: PageRouteContext = {
     chat: {
       conversationVersion: chatShellSession.conversationVersion,

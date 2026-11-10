@@ -66,7 +66,7 @@ import { createUsageLedger, usageLedgerPage } from './chatUsageLedger'
 
 const MessageFullLoadThreshold = 80
 const MessageInitialWindow = 60
-const PersistedPersonIdSchema = z.string().uuid()
+const PersistedPersonIdSchema = z.string().uuid().nullable()
 
 function assertResourceView(value: unknown): ChatSession['resourceView'] {
   if (value === 'files' || value === 'browser') return value
@@ -499,7 +499,7 @@ export function serializeSessionForDiskSnapshot(
   session: ChatSession
 ): ChatSessionStateSaveSnapshot {
   if (!PersistedPersonIdSchema.safeParse(session.personId).success)
-    throw new AppError('VALIDATION', 'Cannot persist a session without a valid person identity')
+    throw new AppError('VALIDATION', 'Cannot persist an uncreated execution session')
   assertResourceView(session.resourceView)
   const {
     goalMode: _goalMode,

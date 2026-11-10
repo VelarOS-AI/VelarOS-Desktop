@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url'
 
 import { builtinSkillDirectories, createSkillRegistry } from '@velaros-ai/capabilities/skills'
 import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
+import { resolveNodeRuntimeBinding } from '@velaros-ai/velaros/node'
 import { nodeRuntimePackages } from '@velaros-ai/velaros/script'
 
 const root = resolve(import.meta.dirname, '../../..')
@@ -46,6 +47,7 @@ async function open(t, space, launchWorker = false) {
   const store = join(work, 'skills')
   await mkdir(cwd)
   await mkdir(store)
+  await mkdir(join(work, 'state'))
   const registry = createSkillRegistry({
     directory: store,
     nodeVersion: process.versions.node,
@@ -99,6 +101,12 @@ async function open(t, space, launchWorker = false) {
   const host = new WorkspaceSession({ shells, nodeExecutable: process.execPath, features })
   const descriptor = spaceRegistry.get(space)
   const handle = await host.open({
+    assertCurrent: () => {},
+    binding: await resolveNodeRuntimeBinding({
+      cwd,
+      executable: process.execPath,
+      binding: { executionIdentity: work, authorizationScope: work },
+    }),
     sessionId: 'session',
     space,
     workspace: descriptor.binding === 'root' ? cwd : undefined,
@@ -131,15 +139,17 @@ async function catalog(handle) {
   return JSON.parse(result.result.process.stdout)
 }
 
-test('three workspaces isolate actual model instructions and native capability catalogs', async (t) => {
+test('three workspaces isolate default instructions while exposing authorized on-demand capabilities', async (t) => {
   for (const space of ['system', 'project', 'browser']) {
     await t.test(space, async (t) => {
       const { handle, frames } = await open(t, space)
       const modules = await catalog(handle)
       assert.equal(modules.includes('velaros:features'), true)
       assert.equal(modules.includes('velaros:skills'), false)
+      assert.equal(modules.includes('velaros:person-memory'), false)
       assert.equal(modules.includes('velaros:project'), space === 'project')
-      assert.equal(modules.includes('velaros:browser'), space === 'browser')
+      // 目录包含可按需激活的已授权模块；预设差异在实际装配的工作说明中核验。
+      assert.equal(modules.includes('velaros:browser'), true)
       for await (const event of handle.session.submit('确认工作区'))
         assert.notEqual(event.type, 'error', JSON.stringify(event))
       const instructions = frames[0].instructions
@@ -154,7 +164,7 @@ test('three workspaces isolate actual model instructions and native capability c
 
 test('ordinary workspace loads browser explicitly without inheriting the project task prompt', async (t) => {
   const { handle, frames } = await open(t, 'system')
-  assert.equal((await catalog(handle)).includes('velaros:browser'), false)
+  assert.equal((await catalog(handle)).includes('velaros:browser'), true)
   const loaded = await handle.session.execute({
     source: `import {load} from 'velaros:features';console.log(Boolean((await load({id:'@velaros-ai/skill-browser'})).instructions));`,
   })
@@ -173,15 +183,28 @@ test('workspaces require the product service for explicit or default Features', 
   for (const selection of [
     {
       space: 'system',
-      features: [
-        { id: 'example-feature', generation: '11111111-1111-4111-8111-111111111111', grants: [] },
-      ],
+      person: {
+        id: '11111111-1111-4111-8111-111111111111',
+        name: 'Fixture',
+        templateId: 'engineering',
+        templateVersion: 1,
+        createdAt: 1,
+        configuration: {
+          capabilities: ['example-feature'],
+          tools: [],
+          instructions: '',
+          preferences: { language: 'auto', responseStyle: 'concise' },
+        },
+      },
     },
     { space: 'browser' },
   ]) {
     await assert.rejects(
       host.open({
         ...selection,
+        assertCurrent: () => {},
+        shellRoot: directory,
+        binding: { executionIdentity: 'missing-features', authorizationScope: 'missing-features' },
         sessionId: 'missing-features',
         dataDir: join(directory, 'missing-features'),
         signal: new AbortController().signal,

@@ -118,6 +118,7 @@ function Scene(options) {
               onNavigateChat: () => unexpected('navigate'),
               onStartNewFolder: () => unexpected('startNewFolder'),
               onAddPersonToFolder: () => unexpected('addPerson'),
+              onAddWorkspaceToFolder: () => unexpected('addWorkspace'),
               onReorderFolders: () => unexpected('reorderFolders'),
               onMoveSession: () => unexpected('moveSession'),
               onSetFolderPinned: () => unexpected('pinFolder'),

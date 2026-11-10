@@ -3,13 +3,14 @@ import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import type { ChatSendRequest } from '@velaros/ipc'
+import { type ChatSendRequest, IpcChannel } from '@velaros/ipc'
 import { afterEach, expect, test } from 'bun:test'
 import type { BrowserWindow } from 'electron'
 
 import { AppError } from '@velaros-ai/velaros/core/error'
 import type { ModelDriver } from '@velaros-ai/velaros/model'
 
+import { ChatIpcRequestArgSchemas } from '../../../../../src/main/adapters/ipc/ChatRequestSchemas'
 import { createConversationRuntime } from '../../../../../src/main/application/runtime/ConversationRuntime'
 import { createSessionAccess } from '../../../../../src/main/application/runtime/SessionAccess'
 import { PeopleService } from '../../../../../src/main/application/services/PeopleService'
@@ -28,7 +29,7 @@ afterEach(async () => {
   for (const operation of cleanup.splice(0).reverse()) await operation()
 })
 
-function request(sessionId: string, personId?: string): ChatSendRequest {
+function request(sessionId: string, personId?: Nullable<string>): ChatSendRequest {
   return {
     sessionId,
     personId,
@@ -173,24 +174,32 @@ async function fixture() {
   }
 }
 
+test('chat IPC accepts explicit workspace or Person ownership but rejects an uncreated placeholder', () => {
+  const schema = ChatIpcRequestArgSchemas[IpcChannel.Chat_Send]
+  expect(schema.safeParse([request('workspace', null)]).success).toBe(true)
+  expect(schema.safeParse([request('person', randomUUID())]).success).toBe(true)
+  expect(schema.safeParse([request('placeholder')]).success).toBe(false)
+  expect(schema.safeParse([request('invalid', 'not-a-person')]).success).toBe(false)
+})
+
 test('durable session identity rejects reassignment, other accounts, corrupt files and unbound legacy directories', async () => {
   const root = await mkdtemp(join(tmpdir(), 'velaros-person-bindings-'))
   cleanup.push(() => rm(root, { recursive: true, force: true }))
   const store = new ConversationSessionStore(join(root, 'sessions'))
   const assertCurrent = (): void => {}
-  expect(await store.readPerson('welcome', 'owner', assertCurrent)).toBeNull()
+  expect(await store.readOwner('welcome', 'owner', assertCurrent)).toBeNull()
   await expect(readdir(join(root, 'sessions'))).rejects.toMatchObject({ code: 'ENOENT' })
 
   const personId = randomUUID()
-  await store.bindPerson('session', 'owner', personId, assertCurrent)
+  await store.bindOwner('session', 'owner', personId, assertCurrent)
   const reopened = new ConversationSessionStore(join(root, 'sessions'))
-  expect(await reopened.readPerson('session', 'owner', assertCurrent)).toBe(personId)
+  expect((await reopened.readOwner('session', 'owner', assertCurrent))?.personId).toBe(personId)
   expect(await reopened.readExecutionRoot('session', 'owner', personId, assertCurrent)).toBeNull()
-  await reopened.bindPerson('session', 'owner', personId, assertCurrent)
+  await reopened.bindOwner('session', 'owner', personId, assertCurrent)
   await expect(
-    reopened.bindPerson('session', 'owner', randomUUID(), assertCurrent)
+    reopened.bindOwner('session', 'owner', randomUUID(), assertCurrent)
   ).rejects.toMatchObject({ code: 'CONFLICT' })
-  await expect(reopened.readPerson('session', 'other', assertCurrent)).rejects.toMatchObject({
+  await expect(reopened.readOwner('session', 'other', assertCurrent)).rejects.toMatchObject({
     code: 'PERMISSION',
   })
   const executionRoot = await realpath(root)
@@ -209,22 +218,77 @@ test('durable session identity rejects reassignment, other accounts, corrupt fil
   const path = join(store.path('session'), 'person.json')
   const raw = '{invalid person binding'
   await writeFile(path, raw)
-  await expect(store.readPerson('session', 'owner', assertCurrent)).rejects.toMatchObject({
+  await expect(store.readOwner('session', 'owner', assertCurrent)).rejects.toMatchObject({
     code: 'STORAGE_READ_FAILED',
   })
-  await expect(store.bindPerson('session', 'owner', personId, assertCurrent)).rejects.toMatchObject(
-    { code: 'STORAGE_READ_FAILED' }
-  )
+  await expect(store.bindOwner('session', 'owner', personId, assertCurrent)).rejects.toMatchObject({
+    code: 'STORAGE_READ_FAILED',
+  })
   await expect(
     store.bindExecutionRoot('session', 'owner', personId, executionRoot, assertCurrent)
   ).rejects.toMatchObject({ code: 'STORAGE_READ_FAILED' })
   expect(await readFile(path, 'utf8')).toBe(raw)
 
   await mkdir(store.path('legacy'), { recursive: true })
-  await expect(store.bindPerson('legacy', 'owner', personId, assertCurrent)).rejects.toMatchObject({
+  await expect(store.bindOwner('legacy', 'owner', personId, assertCurrent)).rejects.toMatchObject({
     code: 'STORAGE_READ_FAILED',
   })
   expect(await readdir(store.path('legacy'))).toEqual([])
+})
+
+test('ordinary workspaces execute without an implicit Person, retain cold control and reject identity or account changes', async () => {
+  const f = await fixture()
+  const window = {} as BrowserWindow
+  for (const space of ['system', 'project', 'browser']) {
+    const sessionId = `ordinary-${space}`
+    const submission = f.runtime.resolve(sessionId).submit(window, {
+      ...request(sessionId, null),
+      space,
+      workspaceRoot: space === 'project' ? f.executionRoot : undefined,
+    })
+    await expect(submission.accepted).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+    await expect(submission.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+    const opened = f.opened.at(-1)!
+    expect(opened.space).toBe(space)
+    expect(opened.person).toBeUndefined()
+    expect(opened.memory).toBeUndefined()
+    expect(await f.reopen().getGoal(sessionId)).toBeNull()
+    expect(f.controls.at(-1)?.binding).toEqual(opened.binding)
+  }
+  expect(f.memoryPeople).toEqual([])
+  await expect(readdir(join(f.root, 'people'))).rejects.toMatchObject({ code: 'ENOENT' })
+
+  const person = await f.people.create({ templateId: 'engineering', name: '工程人员' })
+  const changed = f.runtime
+    .resolve('ordinary-system')
+    .submit(window, request('ordinary-system', person.id))
+  await expect(changed.accepted).rejects.toMatchObject({ code: 'CONFLICT' })
+  await expect(changed.completed).rejects.toMatchObject({ code: 'CONFLICT' })
+  f.switchAccount('another-account')
+  await expect(f.runtime.getGoal('ordinary-system')).rejects.toMatchObject({ code: 'PERMISSION' })
+})
+
+test('workspace ownership is explicit, durable and scoped per session', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'velaros-workspace-bindings-'))
+  cleanup.push(() => rm(root, { recursive: true, force: true }))
+  const store = new ConversationSessionStore(join(root, 'sessions'))
+  const assertCurrent = (): void => {}
+  await store.bindOwner('workspace', 'owner', null, assertCurrent)
+  expect((await store.readOwner('workspace', 'owner', assertCurrent))?.personId).toBeNull()
+  await expect(
+    store.bindOwner('workspace', 'owner', randomUUID(), assertCurrent)
+  ).rejects.toMatchObject({ code: 'CONFLICT' })
+  const personId = randomUUID()
+  await store.bindOwner('person', 'owner', personId, assertCurrent)
+  await expect(store.bindOwner('person', 'owner', null, assertCurrent)).rejects.toMatchObject({
+    code: 'CONFLICT',
+  })
+  expect(store.executionBinding('a', 'owner', null).authorizationScope).not.toBe(
+    store.executionBinding('b', 'owner', null).authorizationScope
+  )
+  expect(store.executionBinding('a', 'owner', personId).authorizationScope).toBe(
+    store.executionBinding('b', 'owner', personId).authorizationScope
+  )
 })
 
 test('omitted resource space follows request bindings instead of the shared browser page', async () => {

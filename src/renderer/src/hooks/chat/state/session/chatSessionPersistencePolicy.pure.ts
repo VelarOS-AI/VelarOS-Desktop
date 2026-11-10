@@ -15,9 +15,9 @@ interface ImmediateChatSessionPersistenceOptions {
 }
 
 export function shouldPersistChatSessionToDisk(session: ChatSession): boolean {
-  // 只有已关联人员的真实执行会话进入持久化；占位会话不通过资源或消息被隐式认领。
+  // 普通工作区显式保存 null，人员会话保存 ID；未创建的占位会话仍不落盘。
   return (
-    isNonBlankString(session.personId) &&
+    (session.personId === null || isNonBlankString(session.personId)) &&
     isNonBlankString(session.id) &&
     isNonBlankString(session.folderId)
   )

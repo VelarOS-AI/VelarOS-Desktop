@@ -52,7 +52,7 @@ void test('person identity survives a round trip and missing or invalid identity
   )
   const stored = JSON.parse(entry.data) as StoredChatSession
   assert.equal(restoreSessionFromDisk(stored, entry.payloads).personId, PersonId)
-  for (const personId of [undefined, null, '', 'not-a-person-id']) {
+  for (const personId of [undefined, '', 'not-a-person-id']) {
     const invalid: unknown = { ...stored, personId }
     const before = JSON.stringify(invalid)
     assert.throws(
@@ -61,7 +61,31 @@ void test('person identity survives a round trip and missing or invalid identity
     )
     assert.equal(JSON.stringify(invalid), before)
   }
-  assert.throws(() => serializeSessionForDiskSnapshot(createSession()), /person identity/u)
+  assert.throws(
+    () => serializeSessionForDiskSnapshot({ ...createSession(), personId: undefined }),
+    /uncreated execution session/u
+  )
+})
+
+void test('ordinary workspaces preserve explicit null ownership and resources across cold restoration', () => {
+  for (const space of ['system', 'project', 'browser']) {
+    const session = createSession({
+      personId: null,
+      space,
+      projectRef: space === 'project' ? '/work/project' : null,
+      browserSiteUrl: space === 'browser' ? 'https://example.com/' : null,
+    })
+    const entry = createChatSessionDiskEntry(serializeSessionForDiskSnapshot(session))
+    const restored = restoreSessionFromDisk(
+      JSON.parse(entry.data) as StoredChatSession,
+      entry.payloads
+    )
+    assert.equal(restored.personId, null)
+    assert.equal(restored.space, space)
+    assert.equal(restored.rootPath, session.rootPath)
+    assert.equal(restored.browserSiteUrl, session.browserSiteUrl)
+    assert.equal(restored.resourceView, session.resourceView)
+  }
 })
 
 void test('resource view persists independently of execution space and rejects missing or invalid values', () => {

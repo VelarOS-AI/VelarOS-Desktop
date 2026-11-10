@@ -25,6 +25,7 @@ void mock.module('@/ipc', () => ({
 }))
 
 const { startPersonWork } = await import('@/features/people/personWork')
+const { startChatSession } = await import('@/hooks/chat/state/session/chatSessionCreation')
 const { chatStore, getChatState, setChatDiskSessionHydrated, setChatState } =
   await import('@/hooks/chat/runtime/models/chatStore')
 const { createFolder } = await import('@/hooks/chat/state/session/chatSessionFactories')
@@ -81,4 +82,44 @@ test('a person can start independent sessions across teams, and failed registrat
   rejectRegistry = true
   assert.throws(() => startPersonWork(person, firstTeam), /registry unavailable/u)
   assert.strictEqual(getChatState(), before)
+})
+
+test('ordinary workspaces coexist with person work in one registered group without persisting the placeholder', () => {
+  rejectRegistry = false
+  writes.length = 0
+  setChatState({ folders: [], sessions: [], activeFolderId: '' })
+  setChatDiskSessionHydrated(true)
+  const placeholder = chatStore.getState().placeholder!.session
+  const systemId = startChatSession({ personId: null, space: 'system' })
+  const folderId = getChatState().activeFolderId
+  const projectId = startChatSession({
+    personId: null,
+    folderId,
+    space: 'project',
+    projectRef: '/work/project',
+  })
+  const browserId = startChatSession({
+    personId: null,
+    folderId,
+    space: 'browser',
+    browserSiteUrl: 'https://example.com/',
+  })
+  const personId = startPersonWork(person, folderId)
+  const state = getChatState()
+  assert.equal(state.folders.length, 1)
+  assert.deepEqual(state.folders[0]!.memberSessionIds, [systemId, projectId, browserId, personId])
+  assert.equal(state.sessions.find((session) => session.id === systemId)!.personId, null)
+  assert.equal(
+    state.sessions.find((session) => session.id === projectId)!.rootPath,
+    '/work/project'
+  )
+  assert.equal(state.sessions.find((session) => session.id === browserId)!.resourceView, 'browser')
+  assert.equal(state.sessions.find((session) => session.id === personId)!.personId, person.id)
+  assert.equal(getPersistableChatSessionsForDisk([placeholder, ...state.sessions]).length, 4)
+  assert.deepEqual(
+    writes
+      .filter((write) => write.kind === 'session')
+      .map((write) => (write.value as ChatSessionStateSaveSnapshot).session.personId),
+    [null, null, null, person.id]
+  )
 })

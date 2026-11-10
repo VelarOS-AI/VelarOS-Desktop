@@ -14,8 +14,10 @@ import {
   isNotUndefined,
   isObject,
   isPresent,
+  isUndefined,
   Log,
   toNullable,
+  toOptional,
 } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { resolveNodeRuntimeBinding } from '@velaros-ai/velaros/node'
@@ -302,14 +304,14 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     sessionId: string,
     authorization: ConversationAuthorization
   ): Promise<Nullable<Person>> {
-    const personId = await this.storage.readPerson(
+    const owner = await this.storage.readOwner(
       sessionId,
       authorization.account,
       authorization.assertCurrent
     )
     authorization.assertCurrent()
-    if (!personId) return null
-    const person = await this.options.people.get(personId)
+    if (!owner?.personId) return null
+    const person = await this.options.people.get(owner.personId)
     authorization.assertCurrent()
     return person
   }
@@ -492,7 +494,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           key: 'errors.conversation.noNotes',
         })
       }
-      assertPresent(person, 'An existing conversation must have a canonical Person binding')
       const shellRoot = await this.readExecutionRoot(
         sessionId,
         person,
@@ -731,40 +732,36 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     request: ChatSendRequest,
     authorization: ConversationAuthorization,
     assertCurrent: () => void
-  ): Promise<Person> {
+  ): Promise<Nullable<Person>> {
     assertCurrent()
-    let personId: LooseOptional<string> = request.personId
-    if (!personId && request.hookSubmission) {
-      personId = await this.storage.readPerson(
+    let personId = request.personId
+    if (isUndefined(personId) && request.hookSubmission) {
+      const owner = await this.storage.readOwner(
         request.sessionId,
         authorization.account,
         assertCurrent
       )
       assertCurrent()
+      if (owner) personId = owner.personId
     }
-    if (!personId)
+    if (isUndefined(personId))
       throw userFacingError(
         'VALIDATION',
-        'A Person must be explicitly selected before starting a conversation.',
+        'A workspace or Person must be explicitly selected before starting a conversation.',
         {
           key: 'errors.people.sessionPersonRequired',
         }
       )
-    const person = await this.options.people.get(personId)
+    const person = personId === null ? null : await this.options.people.get(personId)
     assertCurrent()
-    await this.storage.bindPerson(
-      request.sessionId,
-      authorization.account,
-      person.id,
-      assertCurrent
-    )
+    await this.storage.bindOwner(request.sessionId, authorization.account, personId, assertCurrent)
     assertCurrent()
     return person
   }
 
   private async resolveExecutionBinding(
     sessionId: string,
-    person: Person,
+    person: Nullable<Person>,
     authorization: ConversationAuthorization,
     cwd: string
   ): Promise<RuntimeSessionBinding> {
@@ -785,7 +782,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     const binding = await resolveNodeRuntimeBinding({
       cwd,
       executable: this.options.nodeExecutable,
-      binding: this.storage.executionBinding(sessionId, authorization.account, person.id),
+      binding: this.storage.executionBinding(sessionId, authorization.account, person?.id ?? null),
     })
     authorization.assertCurrent()
     return binding
@@ -793,14 +790,14 @@ export class ConversationRuntime implements ConversationRuntimeApi {
 
   private async readExecutionRoot(
     sessionId: string,
-    person: Person,
+    person: Nullable<Person>,
     authorization: ConversationAuthorization,
     assertCurrent: () => void
   ): Promise<Nullable<string>> {
     const root = await this.storage.readExecutionRoot(
       sessionId,
       authorization.account,
-      person.id,
+      person?.id ?? null,
       assertCurrent
     )
     assertCurrent()
@@ -888,15 +885,15 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       assertCurrent()
       const person = await this.resolveRunPerson(request, authorization, assertCurrent)
       assertCurrent()
-      run.person = person
-      const memory = await this.options.memory?.(person.id)
+      run.person = toOptional(person)
+      const memory = person ? await this.options.memory?.(person.id) : undefined
       assertCurrent()
       run.memory = memory
       run.projector = createActEventProjector()
       run.locale = request.locale
       const { provider, ...modelConfiguration } = await this.options.configure(request, signal)
       assertCurrent()
-      const configuration = { ...modelConfiguration, person }
+      const configuration = { ...modelConfiguration, person: toOptional(person) }
       run.provider = provider
       run.modelId = configuration.model.id
       run.modelLimits = configuration.model.limits
@@ -939,7 +936,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       await this.storage.bindExecutionRoot(
         request.sessionId,
         authorization.account,
-        person.id,
+        person?.id ?? null,
         shellRoot,
         assertCurrent
       )

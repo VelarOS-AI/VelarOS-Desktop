@@ -120,7 +120,7 @@ function deriveBrowserWorkspaceContextTitle(browserSiteUrl: Nullable<string>): s
 
 interface CreateWorkspaceContextOptions {
   id?: string
-  personId?: string
+  personId?: LooseOptional<string>
   /** 所属 folder id（= 容器 session id）；迁移期把分组键落到每个工作区上。 */
   folderId?: LooseOptional<string>
   title?: string
@@ -209,9 +209,9 @@ export function createFolder({
   }
 }
 
-interface CreateSessionOptions {
+export interface CreateSessionOptions {
   id?: string
-  personId?: string
+  personId?: LooseOptional<string>
   /** 所属 folder id；省略时默认 = 该会话自身 id（自成一个 folder，主要用于测试/独立成员）。 */
   folderId?: string
   /** 工作区名称；省略时由 space/projectRef 派生（系统→Workspace，项目→repo 名，浏览器→站点）。 */
@@ -234,7 +234,7 @@ export function createSession(options: CreateSessionOptions = {}): ChatSession {
   const folderId = toNullable(options.folderId?.trim()) ?? id
   return createWorkspaceContext({
     id,
-    personId: options.personId,
+    personId: options.personId ?? null,
     folderId,
     title: toOptional(options.title),
     space: options.space ?? WorkspaceSpaceKind.System,

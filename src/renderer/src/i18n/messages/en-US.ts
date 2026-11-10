@@ -4,7 +4,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
   people: {
     title: 'People',
     addPerson: 'Add person',
-    teamTitle: 'Teams',
     description:
       'Create people with independent identities and long-term memory, and assign work across teams.',
     create: 'Create person',
@@ -40,8 +39,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     team: 'Team',
     newTeam: 'Create a new team',
     untitledTeam: 'Untitled team',
-    selectPerson: 'Choose a person to start work',
-    openPeople: 'Open People',
     workRecords: 'Related work',
     noWork: 'This person has no available work records yet.',
     openWork: 'Open work',
@@ -56,7 +53,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       directoryHint:
         'Choose a directory before execution starts. Use a new work session for another directory.',
       browserHint:
-        'The web page belongs to this person’s execution session and does not create another team member.',
+        'The web page belongs to the current execution session and does not create another group member.',
     },
     templates: {
       product: {
@@ -309,6 +306,15 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     contextTokenEstimate: 'Tokens',
   },
   workspace: {
+    groupsTitle: 'Chat groups',
+    startTitle: 'Choose a workspace',
+    startDescription:
+      'Use a daily, project, or browser workspace directly, or choose a person with an independent identity and memory.',
+    addWorkspace: 'Add workspace',
+    createAction: 'Create workspace',
+    creating: 'Creating…',
+    peopleAlternative: 'Assign work through People',
+    browserUrlRequired: 'Enter a web address.',
     systemRoot: 'Daily tasks',
     systemRootHint: 'Everyday tasks and light coding',
     systemStartTitle: 'Start with a daily task',
@@ -1079,12 +1085,13 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
         'Person data could not be read or written. Existing data was preserved. Check local storage and try again.',
       accountRequired: 'Sign in to manage people or access person memory.',
       accountChanged: 'The account has changed. Reopen the current page.',
-      personRequired: 'Choose a person before starting work.',
+      personRequired: 'Choose a workspace or person before starting work.',
       teamUnavailable: 'This team is unavailable. Select another team.',
       workStartFailed: 'Work cannot start yet. Wait for teams to load and try again.',
-      sessionPersonRequired: 'This execution session has no person. Start new work from People.',
+      sessionPersonRequired:
+        'This session has no execution identity. Start from a workspace or People.',
       sessionBindingConflict:
-        'The person or account differs from the saved execution binding. Start new work.',
+        'The execution identity or account differs from the saved binding. Start new work.',
       sessionBindingInvalid:
         'The execution session’s person binding could not be read. Existing data was preserved.',
       resourceLocked: 'This work has started. Create a new work session to use another directory.',

@@ -156,13 +156,16 @@ export function createChatExecutionSendMessage(
       : getDisplayedChatSession(snapshot)
     if (!currentSession) return false
     const sessionId = currentSession.id
-    if (!currentSession.personId) {
+    if (currentSession.personId === undefined) {
       const failure = userFacingError(
         'VALIDATION',
-        'A person must be selected before starting an execution.',
+        'Create a workspace or person work session before starting an execution.',
         { key: 'errors.people.personRequired' }
       )
-      Log.tag('ChatSubmission').warn('未选择人员，不能发起执行', { sessionId, error: failure })
+      Log.tag('ChatSubmission').warn('尚未创建工作区或人员会话，不能发起执行', {
+        sessionId,
+        error: failure,
+      })
       // 只为已有记录显示准入错误；更新占位会话会将其实体化。
       if (state.sessions.some((session) => session.id === sessionId))
         updateChatSession(sessionId, (session) => ({

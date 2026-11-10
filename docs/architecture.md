@@ -1,6 +1,6 @@
 # Desktop 架构
 
-VelarOS Desktop 是以人员为执行主体的 Electron 桌面应用：用户从内部人物模板创建 Person，在团队中为人员建立独立工作会话，再通过聊天与资源视图交付任务。Desktop 持有人员、团队、工作会话、账号、配置和产品存储；Platform 提供执行内核、模型、上下文与领域能力，UI 提供展示组件。
+VelarOS Desktop 同时提供系统、项目、浏览器三类工作区与可选 People 人员模式。用户可直接创建工作区执行任务，也可从身份模板创建 Person 并安排独立工作会话。Desktop 持有工作区、人员、会话组、账号、配置和产品存储；Platform 提供执行内核、模型、上下文与领域能力，UI 提供展示组件。
 
 ## 代码布局
 
@@ -23,9 +23,9 @@ Platform 与 UI 的依赖身份由 `resources/runtime-snapshot.json` 固定。Pl
 
 ## 主线：一次发送
 
-1. **渲染层组请求**：输入区提交后，`useChatExecutionSendMessage` 组装 `ChatSendRequest`，显式携带当前工作会话的 `personId`、本次用户消息与附件、资源空间、模型选择、推理力度和执行模式，经 `Chat_Send` 发给主进程。更早的对话保留在各自 Platform 会话中；请求不携带聊天手动选择的 Feature。
-2. **主进程受理**：`ChatIpc` → `ChatService.handleSend` → `ConversationRuntime.resolve(sessionId).submit(...)`，核验 VelarOS Cloud 账号租约、Person 归属和会话绑定后，解析模型与资源配置。
-3. **打开 Platform 会话**：`WorkspaceSession` 显式装配 Person 配置、Feature 引用、记忆适配器及实际可用的领域端口，再用 `createRuntime` 打开会话。真实 Node 执行环境由 `createNodeExecutionEnvironment` 与 `ShellHostRegistry` 提供，主会话和默认子任务共用本次授权与取消边界。每次宿主能力调用仍经过 Kernel；原生工具模型的上下文维护采用授权材料协议，不为其创建执行进程。
+1. **渲染层组请求**：输入区提交后，`useChatExecutionSendMessage` 组装 `ChatSendRequest`，显式携带执行身份：普通工作区的 `personId` 为 `null`，人员会话为 UUID，以及本次用户消息与附件、资源空间、模型选择、推理力度和执行模式，经 `Chat_Send` 发给主进程。更早的对话保留在各自 Platform 会话中；请求不携带聊天手动选择的 Feature。
+2. **主进程受理**：`ChatIpc` → `ChatService.handleSend` → `ConversationRuntime.resolve(sessionId).submit(...)`，核验 VelarOS Cloud 账号租约、可选 Person 归属和固定会话绑定后，解析模型与资源配置。
+3. **打开 Platform 会话**：`WorkspaceSession` 显式装配空间默认能力、可选 Person 配置与 Feature 引用，以及实际可用的领域端口；仅人员会话装配人员记忆，再用 `createRuntime` 打开会话。真实 Node 执行环境由 `createNodeExecutionEnvironment` 与 `ShellHostRegistry` 提供，主会话和默认子任务共用本次授权与取消边界。每次宿主能力调用仍经过 Kernel；原生工具模型的上下文维护采用授权材料协议，不为其创建执行进程。
 4. **事件回流**：Platform 的运行事件投影成产品消息和状态，`ChatStreamBridge` 先写流恢复日志，再经 `Chat_StreamEvent` 推给窗口；Hook 事件由 `withHookStreamEvents` 记录。Node 输出、退出状态与真实执行回执随运行记录保存。
 
 请求审计只保存有界元数据、实际内容指纹、准入计量及已发布帧的引用，完整请求只用于 live 编译、发送与当前运行的前缀内存。Desktop 直接消费 Platform 的 `ActRequestSummary`，直播与读盘使用同一守卫；调试详情保留请求元数据、真实指令来源、模型响应与协议判定，不重建历史请求正文。原始用户、助手、脚本和能力结果仍由各自记录保存，帧与 proof 按真实发布引用关联。执行展示不再携带恒为 Node 的语言字段，普通 Markdown 代码语言不受影响。
@@ -33,7 +33,7 @@ Platform 与 UI 的依赖身份由 `resources/runtime-snapshot.json` 固定。Pl
 
 产品消息合同与当前分类校验放在 `packages/ipc/src/protocol/types/message.ts`。用户消息在创建时明确标注输入、引导、交互回答或宿主通知；读盘不从引导状态猜分类，缺失或矛盾的分类拒绝载入。助手消息可仅由 role 标识。执行与引导由各自入口投递，产品账本的分类和署名不重复塞入无人读取的执行请求字段。
 
-团队选择以 folder 注册表的明确成员指针为准：启动仅预读当前可见选择，Hook 组级操作与列表共用该选择，成员 id 精确命中。注册表只接纳已登记成员，不从孤儿会话自动构造团队；读入等待已准入写入完成。自动化只向已有且具备 Person 的工作会话投递，peer `ask` 必须给出现有目标，不自动创建人员、团队或工作会话。
+团队选择以 folder 注册表的明确成员指针为准：启动仅预读当前可见选择，Hook 组级操作与列表共用该选择，成员 id 精确命中。注册表只接纳已登记成员，不从孤儿会话自动构造团队；读入等待已准入写入完成。自动化只向已登记的普通工作区或人员会话投递，peer `ask` 必须给出现有目标，不自动创建人员、团队或工作会话。
 
 6. **交互与中止**：需要确认或回答时 Platform 挂起一条待处理请求，卡片经 `Execution_AnswerInteraction` 回答，自动化输入经 Hook 的 `input` 命令回答；聊天框在等待交互时仍可发送引导，主进程先接纳引导，再跳过当时待处理的卡片。`Chat_Abort` 取消本轮，`Execution_ProvideGuidance` 在运行中追加指引。
 
@@ -55,7 +55,7 @@ Platform 与 UI 的依赖身份由 `resources/runtime-snapshot.json` 固定。Pl
 
 团队复用 `ChatFolder`；它保存组织与成员指针，可以为空。每次从 Person 开始工作都创建新的 `ChatSession`，其 `personId` 固定，团队成员不保存另一份人员副本。同一 Person 可在多个团队同时工作，各会话的消息、Platform context、运行状态和执行目录各自独立；长期记忆按账号与 Person 共享，不按团队或会话隔离。
 
-`startPersonWork` 先保存人员工作会话，再原子登记 folder 成员，成功后才发布可见结构。删除最终工作会话保留空团队；显式删除团队才移除团队及其成员。未选择人员时显示 People 引导，内存占位会话不落盘、不发送，也不会隐式取得 Person。
+`startChatSession` 为普通工作区与人员入口共用，先保存工作会话，再原子登记 folder 成员，成功后才发布可见结构。删除最终工作会话保留空团队；显式删除团队才移除团队及其成员。未建立会话时显示三类工作区和 People 可选入口；内存占位会话不落盘、不发送，也不会隐式取得 Person。普通工作区显式保存 `personId: null`，已有人员会话仍保留原有 UUID、配置及长期记忆。
 
 执行目录在首次执行前由资源选择或受管默认目录确定，首次绑定后固定。继续工作不能通过切换展示根改变 Node 的 cwd 或执行身份；需要另一执行目录时，为人员建立新的工作会话。
 
@@ -65,7 +65,7 @@ Platform 与 UI 的依赖身份由 `resources/runtime-snapshot.json` 固定。Pl
 
 资源空间的登记、校验和注销使用同一注册表键集。会话必须声明已注册的资源空间，退役或缺失值直接拒绝。浏览器设备模式使用 Platform 视口合同的 `mobile` 字段，未指定即桌面；视口尺寸只决定页面显示范围。
 
-底层任务环境由描述表的 `environment` 声明，基础 Node/npm、资源操作说明与 Person 的身份指令分别装配。资源空间仍保留 `none`、`root`、`site` 绑定，但用户从 People 创建工作，不先选择三种工作区类型，详见 [工作会话与资源环境](./workspace-environments.md)。
+底层任务环境由描述表的 `environment` 声明，基础 Node/npm、资源操作说明与 Person 的身份指令分别装配。资源空间仍保留 `none`、`root`、`site` 绑定，普通工作区从启动页直接选择三种类型；People 仍从人员入口创建工作，详见 [工作会话与资源环境](./workspace-environments.md)。
 
 | 空间              | 绑定   | 说明                                                                                                                                                    |
 | ----------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |

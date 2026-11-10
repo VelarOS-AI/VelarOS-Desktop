@@ -16,6 +16,7 @@ import { FolderSimpleIcon } from '@phosphor-icons/react/dist/csr/FolderSimple'
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus'
 import { PushPinSimpleIcon } from '@phosphor-icons/react/dist/csr/PushPinSimple'
 import { PushPinSimpleSlashIcon } from '@phosphor-icons/react/dist/csr/PushPinSimpleSlash'
+import { UsersThreeIcon } from '@phosphor-icons/react/dist/csr/UsersThree'
 
 import { MarqueeText } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
@@ -661,7 +662,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
   const renderFolderGroup = (group: (typeof folderGroups)[number]): ReactElement => {
     const folderCollapsed = collapsedFolderIds.has(group.folderId)
-    const folderTitle = group.folderTitle.trim() || group.title.trim() || t('people.teamTitle')
+    const folderTitle = group.folderTitle.trim() || group.title.trim() || t('workspace.groupsTitle')
     const folderHasActiveMember = group.folderId === activeSessionId
 
     return (
@@ -791,6 +792,18 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
           >
             <IconButton
               className={styles.folderAddButton}
+              label={t('workspace.addWorkspace')}
+              size="icon-sm"
+              variant="ghost"
+              onClick={(event) => {
+                event.stopPropagation()
+                actions.onAddWorkspaceToFolder(group.folderId)
+              }}
+            >
+              <PlusIcon className={styles.sessionActionIcon} />
+            </IconButton>
+            <IconButton
+              className={styles.folderAddButton}
               label={t('people.addPerson')}
               size="icon-sm"
               variant="ghost"
@@ -799,7 +812,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
                 actions.onAddPersonToFolder(group.folderId)
               }}
             >
-              <PlusIcon className={styles.sessionActionIcon} />
+              <UsersThreeIcon className={styles.sessionActionIcon} />
             </IconButton>
           </div>
         </div>

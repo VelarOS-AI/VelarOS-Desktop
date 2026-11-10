@@ -97,6 +97,7 @@ interface SidebarSessionListState {
 interface SidebarSessionListActions {
   onNavigateChat: () => void
   onStartNewFolder: () => string
+  onAddWorkspaceToFolder: (folderId: string) => void
   /** 选定团队后打开人员目录，由人员入口创建独立执行会话。 */
   onAddPersonToFolder: (folderId: string) => void
   onReorderFolders: (orderedFolderIds: readonly string[]) => void

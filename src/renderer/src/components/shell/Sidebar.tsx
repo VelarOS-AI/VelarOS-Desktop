@@ -1,9 +1,10 @@
-import { type ReactElement } from 'react'
+import { type ReactElement, useState } from 'react'
 
 import { StyleUtils } from '@velaros-ai/ui'
 import { Divider } from '@velaros-ai/ui/primitives/layout/Divider'
 import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
 
+import { WorkspaceCreateDialog } from '@/features/workspace/WorkspaceLauncher'
 import { useChatSessionList } from '@/hooks/chat/runtime/hooks/useChat'
 import { terminateSessionBackgroundTasks } from '@/hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import { useSidebarSessionState } from '@/hooks/useSidebarSessionState'
@@ -31,6 +32,7 @@ const cx = StyleUtils.bindCx(styles)
 export function Sidebar({ control }: SidebarProps): ReactElement {
   const { activePageId, onNavigate, collapsed, onToggleSidebar } = control
   const chatSessionList = useChatSessionList()
+  const [workspaceFolderId, setWorkspaceFolderId] = useState<Nullable<string>>(null)
   const {
     editingSessionId,
     editingItemId,
@@ -71,8 +73,11 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     onNavigateChat: () => onNavigate('chat'),
     onStartNewFolder: (): string => {
       const folderId = chatSessionList.startNewFolder()
-      onNavigate('people')
+      onNavigate('chat')
       return folderId
+    },
+    onAddWorkspaceToFolder: (folderId: string): void => {
+      setWorkspaceFolderId(folderId)
     },
     onAddPersonToFolder: (folderId: string): void => {
       chatSessionList.selectSession(folderId)
@@ -142,6 +147,16 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
           onNavigate={navigateToPage}
         />
       </Stack>
+      {workspaceFolderId && (
+        <WorkspaceCreateDialog
+          folderId={workspaceFolderId}
+          onClose={() => setWorkspaceFolderId(null)}
+          onCreated={() => {
+            setWorkspaceFolderId(null)
+            onNavigate('chat')
+          }}
+        />
+      )}
     </aside>
   )
 }

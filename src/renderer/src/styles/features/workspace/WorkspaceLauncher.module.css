@@ -1,0 +1,33 @@
+@reference "@/styles/index.css";
+
+.start {
+  @apply mx-auto flex h-full w-full max-w-4xl flex-col items-center justify-center gap-6 overflow-y-auto p-6;
+}
+
+.start h1 {
+  @apply text-2xl font-semibold;
+}
+
+.launcher {
+  @apply flex w-full flex-col gap-4;
+}
+
+.choices {
+  @apply grid w-full grid-cols-1 gap-3 sm:grid-cols-3;
+}
+
+.choice {
+  @apply h-auto min-h-36 flex-col items-start gap-3 whitespace-normal p-5 text-left;
+}
+
+.choiceTitle {
+  @apply text-base font-medium;
+}
+
+.description {
+  @apply text-sm font-normal text-muted-foreground;
+}
+
+.browserForm {
+  @apply flex flex-col gap-3;
+}

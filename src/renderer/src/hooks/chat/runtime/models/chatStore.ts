@@ -40,13 +40,12 @@ export interface ChatStoreState {
 function createPlaceholderConversation(chat: ChatState): PlaceholderConversation {
   const activeFolder = getSelectedChatFolder(chat)
   const placeholder = createFreshFolder()
-  if (!activeFolder) return placeholder
-
   return {
     folder: placeholder.folder,
     session: {
       ...placeholder.session,
-      folderId: activeFolder.id,
+      personId: undefined,
+      folderId: activeFolder?.id ?? placeholder.folder.id,
     },
   }
 }

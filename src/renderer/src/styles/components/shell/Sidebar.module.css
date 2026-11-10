@@ -509,7 +509,7 @@ button.sessionFolderMain {
   color: var(--foreground);
 }
 
-/* 「+」默认折叠；悬浮目录头时显现，悬浮其上在侧栏外浮出工作区与记忆入口。 */
+/* 工作区与人员入口在分组标题悬浮或键盘聚焦时显示。 */
 .folderAddControl {
   @apply relative flex shrink-0 items-center;
   width: 0;
@@ -524,7 +524,7 @@ button.sessionFolderMain {
 .sessionFolderHeader:hover .folderAddControl,
 .sessionListKeyboardActive .sessionFolderHeader:focus-within .folderAddControl,
 .folderAddControl:is(:focus-visible, :has(:focus-visible)) {
-  width: var(--shell-sidebar-action-size);
+  width: calc(var(--shell-sidebar-action-size) * 2);
   opacity: 1;
   pointer-events: auto;
 }

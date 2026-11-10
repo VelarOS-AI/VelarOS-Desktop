@@ -1,5 +1,8 @@
 # 会话与 folder 的持久化
 
+普通工作区与人员会话共用当前格式：元数据 `personId` 必须存在，`null` 表示普通工作区，UUID 表示已选人员。缺席仅用于内存中的未创建占位，不能保存。既有人物 UUID、消息和资源绑定继续有效，不增加旧代际读取或迁移路径。
+
+
 产品转录（会话、folder、消息载荷、流恢复日志）只以主进程写下的磁盘文件为准；renderer 的聊天 store 与 Chromium 存储都不是权威。模型上下文由 Platform 自己保存和恢复，`ConversationSessionStore` 只把产品会话映射到当前数据根的 `storage/platform/<会话 id 哈希>`，Desktop 每轮只提交当前用户输入。开发版的这份目录也在项目 `.velaros/data` 内；不回退或迁移旧 AppData 命名空间。
 
 ## 盘上布局

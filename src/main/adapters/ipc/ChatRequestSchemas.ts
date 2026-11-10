@@ -19,7 +19,7 @@ const UserMessageSchema = z
 const ChatSendRequestSchema = z
   .strictObject({
     sessionId: RequiredStringSchema,
-    personId: z.uuid().optional(),
+    personId: z.uuid().nullable().optional(),
     locale: z.enum(['zh-CN', 'en-US']).optional(),
     provider: RequiredStringSchema.optional(),
     model: z.string().optional(),
@@ -35,10 +35,10 @@ const ChatSendRequestSchema = z
     message: UserMessageSchema,
   })
   .superRefine((request, context) => {
-    if (!request.personId && !request.hookSubmission)
+    if (request.personId === undefined && !request.hookSubmission)
       context.addIssue({
         code: 'custom',
-        message: 'A person must be selected for a new execution.',
+        message: 'Select a workspace or person before starting an execution.',
       })
     if (!request.hookSubmission) return
     if (

@@ -24,7 +24,3 @@
 .instructions {
   @apply whitespace-pre-wrap;
 }
-
-.start {
-  @apply h-full justify-center;
-}
