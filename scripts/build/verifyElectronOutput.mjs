@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// 用途：验证 Electron main、preload 与 renderer 的关键入口均已生成且可用于启动。
+// 用途：验证工作区 SDK 安装图及 Electron main、preload、renderer 的可启动产物。
 
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { GeneratedDirectories } from '../generatedPaths.mjs'
+import { assertInstalledVelarosPackageVersions } from './linkedWorkspacePackages.mjs'
 
 const MainLaunchMarker = 'VELAROS_MAC_LAUNCH_SMOKE_OK'
 const BundledElectronBootstrapMarker = 'Downloading Electron binary...'
@@ -22,6 +23,7 @@ function requireNonEmptyFile(root, relativePath, label) {
 }
 
 export function verifyElectronOutput(root = process.cwd()) {
+  assertInstalledVelarosPackageVersions(root)
   const manifest = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'))
   if (typeof manifest.main !== 'string' || manifest.main.trim().length === 0) {
     throw new Error('package.json#main 必须指向 Electron 主入口。')

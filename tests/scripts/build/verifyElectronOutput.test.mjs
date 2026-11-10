@@ -42,6 +42,33 @@ void test('accepts a non-empty Electron entry matching package.json#main', () =>
   assert.doesNotThrow(() => verifyElectronOutput(root))
 })
 
+void test('rejects stale workspace SDKs even when root SDK and all Electron outputs are current', () => {
+  const root = createFixture("console.log('VELAROS_MAC_LAUNCH_SMOKE_OK')\n")
+  const name = '@velaros-ai/capabilities'
+  const specification =
+    'https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v0.7.8/velaros-ai-capabilities-0.9.7.tgz'
+  const workspace = join(root, 'packages/ipc')
+  for (const [directory, version] of [
+    [root, '0.9.7'],
+    [workspace, '0.9.5'],
+  ]) {
+    const installed = join(directory, 'node_modules', name)
+    mkdirSync(installed, { recursive: true })
+    writeFileSync(join(installed, 'package.json'), JSON.stringify({ name, version }))
+    writeFileSync(
+      join(directory, 'package.json'),
+      JSON.stringify({
+        main: './build/electron/main/index.mjs',
+        dependencies: { [name]: specification },
+      })
+    )
+  }
+  assert.throws(
+    () => verifyElectronOutput(root),
+    /packages[\\/]ipc \/ @velaros-ai\/capabilities.*0\.9\.5/u
+  )
+})
+
 void test('rejects an empty main facade before launch or packaging', () => {
   const root = createFixture('')
   assert.throws(() => verifyElectronOutput(root), /Electron main 产物缺失或为空/u)
