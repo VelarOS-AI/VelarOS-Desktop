@@ -57,19 +57,6 @@ export interface VelarHookSendTargetInput {
   browserSiteUrl: LooseOptional<string>
 }
 
-/** 同伴会话创建前的用户批准请求。 */
-export interface HookApprovalInput {
-  title: string
-  body: string
-  timeoutMs: number
-}
-
-/** 仅真实批准可以继续创建会话。 */
-export interface HookApprovalDecision {
-  approved: boolean
-  reason: Nullable<string>
-}
-
 /** 同伴操作使用当前会话目录的组归属。 */
 export interface PeerContext {
   folderId: string

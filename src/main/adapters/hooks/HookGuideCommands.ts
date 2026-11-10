@@ -9,9 +9,7 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 import { normalizeHookText } from '../../domain/rules/HooksEvents'
 import { HookRendererBridgeReadyTimeoutMs } from '../../domain/rules/HooksWindows'
 import type { SessionLease } from '../../domain/types/AccountTypes'
-import type { HookApprovalDecision, HookApprovalInput } from '../../domain/types/HooksTypes'
 import { type IpcTransportApi } from '../ipc/IpcTransport'
-import { subscribeRendererDisconnection } from '../ipc/RendererConnection'
 
 import type { HookBridgeApi } from './HookBridge'
 import { HookWindowEffects } from './HookWindowEffects'
@@ -26,22 +24,15 @@ export interface HookGuideCommandsOptions {
   controlPlaneAccess(): boolean
 }
 
-/** 引导命令与同伴批准共用气泡通道；等待结束只释放该请求仍持有的气泡。 */
-interface HookGuideCommandsApi extends Pick<VelarHookCommandAdapters, 'guideOp'> {
-  requestApproval(
-    input: HookApprovalInput,
-    authorization: SessionLease
-  ): Promise<HookApprovalDecision>
-}
-
-export class HookGuideCommands implements HookGuideCommandsApi {
+/** 控制面引导命令共用当前气泡通道与窗口准入。 */
+export class HookGuideCommands implements Pick<VelarHookCommandAdapters, 'guideOp'> {
   private readonly effects: HookWindowEffects
 
   constructor(private readonly options: HookGuideCommandsOptions) {
     this.effects = new HookWindowEffects(options.bridge, options.renderer)
   }
 
-  public readonly guideOp: HookGuideCommandsApi['guideOp'] = async (command, authorization) => {
+  public readonly guideOp: VelarHookCommandAdapters['guideOp'] = async (command, authorization) => {
     if (!this.options.controlPlaneAccess())
       throw new AppError(
         'VALIDATION',
@@ -75,44 +66,6 @@ export class HookGuideCommands implements HookGuideCommandsApi {
     return { dispatched: true, bubbleId }
   }
 
-  public async requestApproval(
-    input: HookApprovalInput,
-    authorization: SessionLease
-  ): Promise<HookApprovalDecision> {
-    const window = this.options.resolveWindow()
-    if (!window) return { approved: false, reason: '主窗口不可用，无法向用户征求批准。' }
-    await this.waitForWindow(window, authorization)
-    // 同伴协作保持窗口可见性和当前会话，仅显示批准请求。
-    const bubbleId = this.show(
-      window,
-      {
-        title: input.title,
-        body: input.body,
-        options: [
-          { id: 'approve', label: '批准，新开一条' },
-          { id: 'decline', label: '不用' },
-        ],
-      },
-      authorization
-    )
-    const renderer = window.webContents
-    const releaseDocument = subscribeRendererDisconnection(renderer, () => {
-      if (this.options.relay.currentBubbleId === bubbleId) this.options.relay.clear()
-    })
-    try {
-      const result = await this.options.relay.waitForResult(bubbleId, input.timeoutMs)
-      this.effects.assert(window, authorization)
-      if (!result || this.options.relay.currentBubbleId !== bubbleId)
-        return { approved: false, reason: '批准请求已结束，未收到有效批准。' }
-      if (result.kind === 'option' && result.optionId === 'approve')
-        return { approved: true, reason: null }
-      return { approved: false, reason: '用户拒绝了新开会话。' }
-    } finally {
-      releaseDocument()
-      this.release(window, bubbleId)
-    }
-  }
-
   private show(
     window: BrowserWindow,
     bubble: VelarHookGuideBubbleInput,
@@ -132,16 +85,6 @@ export class HookGuideCommands implements HookGuideCommandsApi {
       throw error
     }
     return bubbleId
-  }
-
-  private release(window: BrowserWindow, bubbleId: string): void {
-    if (this.options.relay.currentBubbleId !== bubbleId) return
-    this.options.relay.clear()
-    if (this.options.bridge.isClosed || window.isDestroyed() || window.webContents.isDestroyed())
-      return
-    this.options.renderer.send(window.webContents, IpcChannel.Onboarding_GuideCommand, {
-      kind: 'hide',
-    })
   }
 
   private async waitForWindow(window: BrowserWindow, authorization: SessionLease): Promise<void> {
