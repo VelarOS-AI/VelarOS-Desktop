@@ -5,7 +5,7 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 import { WorkspaceSpaceKind as Scope, type WorkspaceSpaceKind } from './DesktopCapabilityScopes'
 
 export type SpaceBinding = 'root' | 'site' | 'none'
-export type SpaceToolScope = 'system' | 'project' | 'browser'
+type SpaceToolScope = 'system' | 'project' | 'browser'
 /** 长期记忆按什么分作用域：系统空间共用一份，项目按项目根，浏览器按站点（与站点工作区同一分格）。 */
 type SpaceMemoryScopeKind = 'system' | 'project-root' | 'site'
 

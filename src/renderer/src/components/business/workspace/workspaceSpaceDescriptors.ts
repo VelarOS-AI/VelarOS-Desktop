@@ -2,7 +2,6 @@ import {
   type SpaceBinding,
   type SpaceDescriptor,
   spaceRegistry,
-  type SpaceToolScope,
 } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { type WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { type MessageKey } from '@/i18n/messages/index'
@@ -14,17 +13,12 @@ import { type MessageKey } from '@/i18n/messages/index'
  * 本文件零改动（图标经 `WorkspaceSpaceIcon` 的 iconName 语义名映射）。
  */
 interface WorkspaceSpaceDescriptor {
-  kind: WorkspaceSpaceKind
   /** 分类名（如「日常任务」）——切换器分段、下拉条目、会话来源标签共用。 */
   labelKey: MessageKey
   /** 定位说明（如「处理日常事务与轻量编码」）——悬浮提示等场景使用。 */
   hintKey: MessageKey
   /** 空会话落地页标题——明确当前工作区的任务边界。 */
   startTitleKey: MessageKey
-  /** 成员绑定语义（root|site|none）——空间身份判定的查表出口。 */
-  binding: SpaceBinding
-  /** 工具作用域——renderer 的产品语义分派不再反向依赖具体枚举值。 */
-  toolScope: SpaceToolScope
   /**
    * 是否具备工作区文件级能力（文件变更汇总 / 回退选文件）——绑定项目根（binding=root）
    * 的空间为真。host 无关的会话壳按此能力位分派，不再散写项目枚举判等。
@@ -46,12 +40,9 @@ const toMessageKey = (key: string): MessageKey => key as MessageKey
 
 function projectViewDescriptor(descriptor: SpaceDescriptor): WorkspaceSpaceDescriptor {
   return {
-    kind: descriptor.id,
     labelKey: toMessageKey(descriptor.text.labelKey),
     hintKey: toMessageKey(descriptor.text.hintKey),
     startTitleKey: toMessageKey(descriptor.text.startTitleKey),
-    binding: descriptor.binding,
-    toolScope: descriptor.toolScope,
     supportsProjectFiles: descriptor.binding === 'root',
     supportsGoalMode: descriptor.binding !== 'none',
   }
