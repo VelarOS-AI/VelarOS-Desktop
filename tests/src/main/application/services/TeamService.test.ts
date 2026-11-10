@@ -11,8 +11,8 @@ import {
   type TeamExecutionRequest,
   TeamService,
 } from '../../../../../src/main/application/services/TeamService'
-import { InternalPersonTemplates } from '../../../../../src/main/domain/rules/PeopleRules'
 import { TeamStore } from '../../../../../src/main/infrastructure/storage/TeamStore'
+import { createPersonTemplateFixture } from '../../../../fixtures/personTemplate'
 
 const roots: string[] = []
 const services: TeamService[] = []
@@ -41,9 +41,9 @@ async function fixture(
     const created: Person = {
       id: randomUUID(),
       name,
-      templateId: 'product',
+      templateId: randomUUID(),
       templateVersion: 1,
-      configuration: InternalPersonTemplates[0].configuration,
+      configuration: createPersonTemplateFixture().configuration,
       createdAt: Date.now(),
     }
     people.set(created.id, created)

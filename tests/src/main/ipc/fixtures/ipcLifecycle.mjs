@@ -1128,15 +1128,21 @@ if (process.argv[2] === 'memory') {
 }
 if (process.argv[2] === 'people') {
   const { createPeopleIpc } = await import(resolve(root, 'src/main/adapters/ipc/PeopleIpc.ts'))
-  const { InternalPersonTemplates } = await import(resolve(root, 'src/main/domain/rules/PeopleRules.ts'))
-  const template = InternalPersonTemplates[0]
+  const template = {
+    id: 'c44e379e-d1bb-47d5-9db3-3c07bd3d458a', version: 1, origin: 'custom',
+    name: 'Test template', description: 'Configuration used by the test.', categoryPath: [], tags: [],
+    configuration: {
+      instructions: 'Complete the requested task.',
+      preferences: { language: 'auto', responseStyle: 'concise' }, capabilities: [], tools: [],
+    },
+  }
   const person = { id: '82e3d588-2841-4a0a-873f-c54db4463936', name: 'Analyst', templateId: template.id, templateVersion: template.version, createdAt: 1, configuration: template.configuration }
   const calls = []
   const changes = []
   const broadcast = typedIpc.renderer.broadcast
   typedIpc.renderer.broadcast = (...args) => changes.push(args)
   const release = createIpcRegistry({ adapters: [createPeopleIpc({
-    catalog: async () => ({ templates: InternalPersonTemplates, people: [] }),
+    catalog: async () => ({ templates: [template], people: [] }),
     create: async (request) => { calls.push(request); return person },
     saveTemplate: async (request) => { calls.push({ kind: 'template', request }); return {
       id: '92010e02-15d5-43cc-93f5-2da8ad9482f5', version: 1, origin: 'custom',
@@ -1148,18 +1154,18 @@ if (process.argv[2] === 'people') {
     } },
   })] }).register()
   try {
-    const extraConfiguration = await handlers.get(IpcChannel.People_Create)(trusted, { templateId: 'product', name: 'Analyst', instructions: 'override' })
+    const extraConfiguration = await handlers.get(IpcChannel.People_Create)(trusted, { templateId: template.id, name: 'Analyst', instructions: 'override' })
     assert.equal(extraConfiguration.ok, false)
     assert.equal((await handlers.get(IpcChannel.People_Create)(trusted, { templateId: 'external', name: 'Analyst' })).ok, false)
     assert.deepEqual(calls, [])
-    const created = await handlers.get(IpcChannel.People_Create)(trusted, { templateId: 'product', name: 'Analyst' })
+    const created = await handlers.get(IpcChannel.People_Create)(trusted, { templateId: template.id, name: 'Analyst' })
     assert.deepEqual(created, { ok: true, data: person })
-    assert.deepEqual(calls, [{ templateId: 'product', name: 'Analyst' }])
+    assert.deepEqual(calls, [{ templateId: template.id, name: 'Analyst' }])
     assert.deepEqual(changes, [[IpcChannel.People_Changed, undefined]])
     assert.equal((await handlers.get(IpcChannel.People_GetCatalog)(event('https://evil.example'))).ok, false)
-    const custom = { id: null, expectedVersion: 0, name: 'Custom Engineer', description: 'Focused engineering.',
-      categoryPath: ['Engineering'], tags: ['TypeScript'], configuration: template.configuration }
-    assert.equal((await handlers.get(IpcChannel.People_SaveTemplate)(trusted, { ...custom, id: 'product' })).ok, false)
+    const custom = { id: null, expectedVersion: 0, name: 'Test template', description: 'Configuration used by the test.',
+      categoryPath: [], tags: [], configuration: template.configuration }
+    assert.equal((await handlers.get(IpcChannel.People_SaveTemplate)(trusted, { ...custom, id: 'invalid-template-id' })).ok, false)
     assert.equal((await handlers.get(IpcChannel.People_SaveTemplate)(event('https://evil.example'), custom)).ok, false)
     const saved = await handlers.get(IpcChannel.People_SaveTemplate)(trusted, custom)
     assert.equal(saved.ok, true)

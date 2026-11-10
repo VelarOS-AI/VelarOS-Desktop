@@ -1,4 +1,4 @@
-// 为已有人员建立独立执行会话，团队仅引用人员，不复制身份或记忆。
+// 为人员创建普通工作会话，沿用会话组入口。
 import { type ReactElement, useId, useState } from 'react'
 import type { Person } from '@velaros/ipc'
 import { useNavigate } from 'react-router-dom'
@@ -17,7 +17,7 @@ import { useI18n } from '@/i18n/core/I18nContext'
 
 import { startPersonWork } from './personWork'
 
-const NewTeamSelection = 'new-team'
+const NewGroupSelection = 'new-group'
 
 interface PersonWorkDialogProps {
   person: Person
@@ -31,15 +31,15 @@ export function PersonWorkDialog({ person, onClose }: PersonWorkDialogProps): Re
   const folders = useChatStore((state) => state.chat.folders)
   const activeFolderId = useChatStore((state) => state.chat.activeFolderId)
   const hydrated = useChatStore((state) => state.diskSessionHydrated)
-  const [teamId, setTeamId] = useState(() =>
+  const [folderId, setFolderId] = useState(() =>
     folders.some((folder) => folder.id === activeFolderId && folder.archivedAt === null)
       ? activeFolderId
-      : NewTeamSelection
+      : NewGroupSelection
   )
   const [failure, setFailure] = useState<Nullable<AppError>>(null)
   const start = (): void => {
     try {
-      startPersonWork(person, teamId === NewTeamSelection ? undefined : teamId)
+      startPersonWork(person, folderId === NewGroupSelection ? undefined : folderId)
       onClose()
       void navigate('/chat')
     } catch (error) {
@@ -55,7 +55,6 @@ export function PersonWorkDialog({ person, onClose }: PersonWorkDialogProps): Re
         if (!open) onClose()
       }}
       title={t('people.startWorkTitle', { name: person.name })}
-      description={t('people.startWorkDescription')}
       size="md"
       footer={
         <>
@@ -69,18 +68,18 @@ export function PersonWorkDialog({ person, onClose }: PersonWorkDialogProps): Re
       }
     >
       <Stack gap="md">
-        <Label htmlFor={fieldId}>{t('people.team')}</Label>
+        <Label htmlFor={fieldId}>{t('workspace.groupsTitle')}</Label>
         <Select
           id={fieldId}
-          value={teamId}
-          onChange={setTeamId}
+          value={folderId}
+          onChange={setFolderId}
           options={[
-            { value: NewTeamSelection, label: t('people.newTeam') },
+            { value: NewGroupSelection, label: t('people.newGroup') },
             ...folders
               .filter((folder) => folder.archivedAt === null)
               .map((folder) => ({
                 value: folder.id,
-                label: folder.title || t('people.untitledTeam'),
+                label: folder.title || t('people.untitledGroup'),
               })),
           ]}
         />

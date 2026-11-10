@@ -11,8 +11,6 @@ import type {
 } from '@velaros-ai/velaros/kernel'
 import { scriptContractCompiler } from '@velaros-ai/velaros/script'
 
-import { userFacingError } from '@shared/UserFacingError'
-
 import {
   TeamArchiveRequestSchema,
   TeamMemberAddRequestSchema,
@@ -31,8 +29,12 @@ import type { PeopleServiceApi } from './PeopleService'
 import type { TeamSessionPort } from './TeamService'
 
 interface TeamOperation {
-  descriptor: Omit<OperationDescriptor, 'input'> & { hasInput: boolean }
-  run(input: unknown, call: OperationContext): Promise<unknown>
+  summary: string
+  run(
+    input: unknown,
+    call: OperationContext,
+    effects: OperationDescriptor['effects']
+  ): Promise<unknown>
 }
 
 const TeamDeclarations = `
@@ -82,40 +84,18 @@ export function createTeamOrganizationModule(options: {
   people: Pick<PeopleServiceApi, 'catalog' | 'create'>
 }): OperationModuleDefinition {
   const { session, port, people } = options
-  const requireLeader = (): void => {
-    if (session.purpose !== 'leader')
-      throw userFacingError('FORBIDDEN', 'Only the Team Leader may manage staffing.', {
-        key: 'errors.team.forbidden',
-      })
-  }
   const empty = z.strictObject({})
   const methods: Record<string, TeamOperation> = {
-    get: operation(
-      empty,
-      '读取所属团队、成员、任务与实际派发结果。',
-      false,
-      () => port.get(),
-      false
-    ),
+    get: operation(empty, '读取所属团队、成员、任务与实际派发结果。', () => port.get()),
     submitTaskResult: operation(
       TeamTaskResultRequestSchema.omit({ teamId: true }),
       '提交本次任务的实际产物引用与说明；不等于验收通过。',
-      true,
       (input) => port.submitTaskResult(input)
     ),
   }
   if (session.purpose === 'leader') {
     Object.assign(methods, {
-      catalog: operation(
-        empty,
-        '检索可用人才模板与已有人。',
-        false,
-        async () => {
-          requireLeader()
-          return people.catalog()
-        },
-        false
-      ),
+      catalog: operation(empty, '检索可用人才模板与已有人。', () => people.catalog()),
       recruit: operation(
         z.strictObject({
           expectedRevision: z.number().int().positive(),
@@ -124,9 +104,7 @@ export function createTeamOrganizationModule(options: {
           responsibility: z.string().max(32000),
         }),
         '从身份模板创建具有独立记忆主体的人员并加入团队。',
-        true,
         async (input, call) => {
-          requireLeader()
           const request: PersonCreateRequest = { name: input.name, templateId: input.templateId }
           const person = await people.create(request)
           call.recordEffect('committed')
@@ -140,61 +118,51 @@ export function createTeamOrganizationModule(options: {
       addMember: operation(
         TeamMemberAddRequestSchema.omit({ teamId: true }),
         '复用已有人员加入团队。',
-        true,
         (input) => port.addMember(input)
       ),
       removeMember: operation(
         TeamMemberRemoveRequestSchema.omit({ teamId: true }),
         '移除团队成员关系。',
-        true,
         (input) => port.removeMember(input)
       ),
       updateRules: operation(
         TeamRulesUpdateRequestSchema.omit({ teamId: true }),
         '更新本团队的协作规范。',
-        true,
         (input) => port.updateRules(input)
       ),
       archive: operation(
         TeamArchiveRequestSchema.omit({ teamId: true }),
         '归档或恢复长期团队。',
-        true,
         (input) => port.archive(input)
       ),
       createTask: operation(
         TeamTaskCreateRequestSchema.omit({ teamId: true }),
         '登记任务目标、负责人、依赖和验收标准。',
-        true,
         (input) => port.createTask(input)
       ),
       assignTask: operation(
         TeamTaskAssignRequestSchema.omit({ teamId: true }),
         '为任务指定已有团队成员。',
-        true,
         (input) => port.assignTask(input)
       ),
       dispatchTask: operation(
         TeamTaskDispatchRequestSchema.omit({ teamId: true }),
         '派发任务到独立人员工作会话。',
-        true,
         (input, call) => port.dispatchTask(input, call.signal)
       ),
       waitForTask: operation(
         TeamTaskWaitInputSchema,
         '等待指定派发实际收场并读取已保存结果；执行完成不代表验收通过。',
-        false,
         (input, call) => port.waitForTask(input, call.signal)
       ),
       reviewTask: operation(
         TeamTaskReviewInputSchema,
         '依据产物与检查结果验收或要求修订。',
-        true,
         (input) => port.reviewTask(input)
       ),
       cancelTask: operation(
         TeamTaskCancelRequestSchema.omit({ teamId: true }),
         '取消任务并停止其当前执行。',
-        true,
         (input) => port.cancelTask(input)
       ),
     } satisfies Record<string, TeamOperation>)
@@ -208,10 +176,20 @@ export function createTeamOrganizationModule(options: {
     declarations: contract.declarations,
     template: `import {get} from 'velaros:team'\nconsole.log(await get())`,
     operations: Object.fromEntries(
-      Object.entries(methods).map(([name, value]) => [
-        name,
-        { ...value.descriptor, input: contract.operations[name]!.input },
-      ])
+      Object.entries(methods).map(([name, value]) => {
+        const compiled = contract.operations[name]!
+        return [
+          name,
+          {
+            summary: value.summary,
+            input: compiled.input,
+            output: { type: 'object', additionalProperties: true },
+            effects: compiled.effects,
+            allowedModes: compiled.effects === 'write' ? ['execute'] : ['execute', 'observe'],
+            hasInput: compiled.hasInput,
+          },
+        ]
+      })
     ),
   }
   return createCapabilityModule({
@@ -219,12 +197,15 @@ export function createTeamOrganizationModule(options: {
     instanceId: session.id,
     context: (call) => call,
     implementation: Object.fromEntries(
-      Object.entries(methods).map(([name, value]) => [
-        name,
-        value.descriptor.hasInput
-          ? value.run
-          : (call: OperationContext) => value.run(undefined, call),
-      ])
+      Object.entries(methods).map(([name, value]) => {
+        const compiled = contract.operations[name]!
+        return [
+          name,
+          compiled.hasInput
+            ? (input: unknown, call: OperationContext) => value.run(input, call, compiled.effects)
+            : (call: OperationContext) => value.run({}, call, compiled.effects),
+        ]
+      })
     ),
   })
 }
@@ -232,24 +213,16 @@ export function createTeamOrganizationModule(options: {
 function operation<T>(
   schema: z.ZodType<T>,
   summary: string,
-  write: boolean,
-  run: (input: T, call: OperationContext) => Promise<unknown>,
-  hasInput = true
+  run: (input: T, call: OperationContext) => Promise<unknown>
 ): TeamOperation {
   return {
-    descriptor: {
-      summary,
-      output: { type: 'object', additionalProperties: true },
-      effects: write ? 'write' : 'none',
-      allowedModes: write ? ['execute'] : ['execute', 'observe'],
-      hasInput,
-    },
-    run: async (input, call) => {
+    summary,
+    run: async (input, call, effects) => {
       call.recordEffect('none')
-      const parsed = schema.parse(hasInput ? input : {})
-      if (write) call.recordEffect('unknown')
+      const parsed = schema.parse(input)
+      if (effects === 'write') call.recordEffect('unknown')
       const result = await run(parsed, call)
-      if (write) call.recordEffect('committed')
+      if (effects === 'write') call.recordEffect('committed')
       return result
     },
   }

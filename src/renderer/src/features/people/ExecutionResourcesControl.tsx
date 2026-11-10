@@ -75,7 +75,6 @@ export function ExecutionResourcesControl({
         open={browserOpen}
         onOpenChange={setBrowserOpen}
         title={t('people.resources.browser')}
-        description={t('people.resources.browserHint')}
         footer={
           <>
             <Button

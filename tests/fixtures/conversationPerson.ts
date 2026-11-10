@@ -1,4 +1,4 @@
-/** 会话接缝显式使用内部模板快照与真实登录租约，持久绑定仍由产品存储执行。 */
+/** 会话接缝显式提供最小人员快照与真实登录租约，持久绑定由产品存储执行。 */
 import type { Person } from '@velaros/ipc'
 
 import { AppError } from '@velaros-ai/velaros/core/error'
@@ -6,17 +6,16 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 import type { SessionAccessApi } from '../../src/main/application/runtime/SessionAccess'
 import { createSessionAccess } from '../../src/main/application/runtime/SessionAccess'
 import type { PeopleServiceApi } from '../../src/main/application/services/PeopleService'
-import { InternalPersonTemplates } from '../../src/main/domain/rules/PeopleRules'
 
-const template = InternalPersonTemplates.find((candidate) => candidate.id === 'engineering')!
+import { createPersonTemplateFixture } from './personTemplate'
 
 export const ConversationFixturePerson: Person = Object.freeze({
   id: '82e3d588-2841-4a0a-873f-c54db4463936',
-  name: '测试工程师',
-  templateId: template.id,
-  templateVersion: template.version,
+  name: '测试人员',
+  templateId: '494303d3-69de-46e6-a8cb-989375d91f29',
+  templateVersion: 1,
   createdAt: 1,
-  configuration: template.configuration,
+  configuration: createPersonTemplateFixture().configuration,
 })
 
 interface ConversationFixtureIdentity {

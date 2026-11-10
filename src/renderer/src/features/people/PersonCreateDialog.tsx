@@ -1,4 +1,4 @@
-// 从系统或自定义模板创建独立人员；已有人员的配置始终只读。
+// 人员创建只选择通用模板与姓名，目录负责提供模板名称和职责。
 import { type ReactElement, useId, useState } from 'react'
 import type { Person, PersonCreateRequest, PersonTemplate, PersonTemplateId } from '@velaros/ipc'
 
@@ -8,14 +8,15 @@ import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import { Select } from '@velaros-ai/ui/primitives/forms/Select'
 import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
+import type { AppError } from '@velaros-ai/velaros/core/error'
 
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
-
-import { PersonTemplateMessages } from './peoplePresentation'
 
 interface PersonCreateDialogProps {
   templates: readonly PersonTemplate[]
   creating: boolean
+  error: Nullable<AppError>
   onCreate(request: PersonCreateRequest): Promise<Nullable<Person>>
   onCreated(person: Person): void
   onClose(): void
@@ -24,11 +25,12 @@ interface PersonCreateDialogProps {
 export function PersonCreateDialog({
   templates,
   creating,
+  error,
   onCreate,
   onCreated,
   onClose,
 }: PersonCreateDialogProps): ReactElement {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const fieldId = useId()
   const [templateId, setTemplateId] = useState<PersonTemplateId>(templates[0]!.id)
   const [name, setName] = useState('')
@@ -45,7 +47,6 @@ export function PersonCreateDialog({
         if (!open && !creating) onClose()
       }}
       title={t('people.createTitle')}
-      description={t('people.createDescription')}
       size="md"
       footer={
         <>
@@ -59,6 +60,7 @@ export function PersonCreateDialog({
       }
     >
       <Stack gap="lg">
+        {error && <p role="alert">{translateAppErrorMessage(locale, error)}</p>}
         <Stack gap="xs">
           <Label htmlFor={`${fieldId}-template`}>{t('people.template')}</Label>
           <Select<PersonTemplateId>
@@ -68,16 +70,10 @@ export function PersonCreateDialog({
             onChange={setTemplateId}
             options={templates.map((item) => ({
               value: item.id,
-              label: PersonTemplateMessages[item.id]
-                ? t(PersonTemplateMessages[item.id]!.title)
-                : item.name,
+              label: item.name,
             }))}
           />
-          <p>
-            {PersonTemplateMessages[template.id]
-              ? t(PersonTemplateMessages[template.id]!.description)
-              : template.description}
-          </p>
+          <p>{template.description}</p>
         </Stack>
         <Stack gap="xs">
           <Label htmlFor={`${fieldId}-name`}>{t('people.name')}</Label>

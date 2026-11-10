@@ -49,7 +49,32 @@ test(
       account,
       access,
     })
-    const leader = await people.create({ name: 'Alex', templateId: 'leader' })
+    assert.deepEqual((await people.catalog()).templates, [])
+    const configuration = {
+      instructions: 'CUSTOM_LEADER_PROOF',
+      preferences: { responseStyle: 'concise', language: 'auto' },
+      capabilities: [],
+      tools: [],
+    }
+    const template = await people.saveTemplate({
+      id: null,
+      expectedVersion: 0,
+      name: 'Test profile',
+      description: 'Runtime test configuration.',
+      categoryPath: [],
+      tags: [],
+      configuration,
+    })
+    const memberTemplate = await people.saveTemplate({
+      id: null,
+      expectedVersion: 0,
+      name: 'Test contributor',
+      description: 'Runtime test configuration.',
+      categoryPath: [],
+      tags: [],
+      configuration: { ...configuration, instructions: 'CONTRIBUTOR_PROFILE_PROOF' },
+    })
+    const leader = await people.create({ name: 'Alex', templateId: template.id })
     const project = join(directory, 'project')
     const runtimeDirectory = join(directory, 'runtime')
     await mkdir(project)
@@ -68,9 +93,9 @@ test(
     const leaderProgram = `
     import {get,catalog,recruit,createTask,dispatchTask,waitForTask,reviewTask} from 'velaros:team';
     const talent=await catalog();
-    if(!talent.templates.some(t=>t.id==='engineering')) throw new Error('Missing talent');
+    if(!talent.templates.some(t=>t.id===${JSON.stringify(memberTemplate.id)})) throw new Error('Missing test profile');
     let team=await get();
-    team=await recruit({expectedRevision:team.revision,templateId:'engineering',name:'Sam',responsibility:'Implement and verify the task'});
+    team=await recruit({expectedRevision:team.revision,templateId:${JSON.stringify(memberTemplate.id)},name:'Sam',responsibility:'Complete the task'});
     const person=team.members.find(m=>m.personId!==team.leaderPersonId);
     team=await createTask({expectedRevision:team.revision,title:'Produce artifact',description:'Write and verify the requested file',acceptanceCriteria:'team-result.txt contains team-proof',assigneePersonId:person.personId,dependsOnTaskIds:[],inputRefs:[]});
     const dispatched=await dispatchTask({expectedRevision:team.revision,taskId:team.tasks[0].id});
@@ -116,11 +141,12 @@ test(
             limits: { contextTokens: 128000, inputTokens: 110000, outputTokens: 12000 },
             estimate: async () => ({ tokens: 1000, precision: 'exact', basis: 'fixture' }),
             async *stream(input) {
+              if (isLeader) assert.match(input.instructions, /CUSTOM_LEADER_PROOF/)
               calls++
               const worker = input.instructions.includes('你负责本次派发指定的范围')
               if (worker) {
                 assert.match(input.instructions, /TEAM_RULE_PROOF/)
-                assert.match(input.instructions, /负责软件设计/)
+                assert.match(input.instructions, /CONTRIBUTOR_PROFILE_PROOF/)
               }
               const workerCode =
                 worker && !workerChecked

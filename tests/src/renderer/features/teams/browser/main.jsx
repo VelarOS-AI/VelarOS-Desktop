@@ -1,12 +1,13 @@
 // 用途：真实团队页面、目录钩子、路由与样式，只在 IPC 边界提供确定的组织回执。
-import { createRoot } from 'react-dom/client'
-import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import '@/styles/index.css'
+import '@velaros-ai/ui/styles/tokens/theme-light.css'
 
-import { AppShell } from '@velaros-ai/ui/product/layout/AppShell'
+import { createRoot } from 'react-dom/client'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+
 import { Result } from '@velaros-ai/velaros/core/result'
 
 import '@/errors'
-import { SidebarNavigation } from '@/components/shell/sidebar/SidebarNavigation'
 import { TeamsSurface } from '@/features/teams/TeamsSurface'
 import { useTeamCatalogBridge } from '@/features/teams/useTeamCatalogBridge'
 import {
@@ -21,11 +22,6 @@ import {
 } from '@/hooks/chat/runtime/models/chatStore'
 import { I18nContext } from '@/i18n/core/I18nContext'
 import { translateMessage } from '@/i18n/core/i18n.shared'
-import { NavigationPages, PagePathById } from '@/pages/registry/pageRegistry'
-import { getPageIdFromPath } from '@/utils/app/layout.utils'
-
-import '@/styles/index.css'
-import '@velaros-ai/ui/styles/tokens/theme-light.css'
 
 const listeners = new Map()
 const calls = []
@@ -37,26 +33,18 @@ const configuration = {
   capabilities: [],
   tools: ['velaros:project'],
 }
-const people = [
-  {
-    id: 'e9212aa1-3122-4413-b75e-3cc7ca6adaad',
-    name: 'Jordan Engineer',
-    templateId: 'engineering',
+const people = ['e9212aa1-3122-4413-b75e-3cc7ca6adaad', '5e851178-c208-4ab4-a39e-64cdb7c3ce9b'].map(
+  (id, index) => ({
+    id,
+    name: `Person ${index + 1}`,
+    templateId: '6baf0f6f-b145-41da-b9f6-3077f486ad04',
     templateVersion: 1,
     createdAt: 1,
     configuration,
-  },
-]
-const templates = ['leader', 'engineering'].map((id) => ({
-  id,
-  version: 1,
-  name: id,
-  description: id,
-  categoryPath: [],
-  tags: [],
-  origin: 'system',
-  configuration,
-}))
+  })
+)
+// 已有人员独立于模板目录；目录为空仍可被团队复用。
+const templates = []
 let clock = 1_800_000_000_000
 window.addEventListener('unhandledrejection', (event) => unhandled.push(String(event.reason)))
 
@@ -76,6 +64,10 @@ function commit(request, change) {
 }
 
 window.teamUiProof = {
+  clearPeople() {
+    people.length = 0
+    emit('people')
+  },
   subscribe(kind, listener) {
     const subscriptions = listeners.get(kind) ?? new Set()
     listeners.set(kind, subscriptions)
@@ -86,19 +78,6 @@ window.teamUiProof = {
     calls.push({ kind, request: structuredClone(request) })
     if (kind === 'people.catalog') return Result.ok(structuredClone({ people, templates }))
     if (kind === 'teams.catalog') return Result.ok(structuredClone({ teams }))
-    if (kind === 'people.create') {
-      const person = {
-        id: crypto.randomUUID(),
-        name: request.name,
-        templateId: request.templateId,
-        templateVersion: 1,
-        createdAt: ++clock,
-        configuration,
-      }
-      people.push(person)
-      emit('people')
-      return Result.ok(structuredClone(person))
-    }
     if (kind === 'teams.create') {
       if (
         request.expectedRevision !== 0 ||
@@ -255,34 +234,19 @@ const i18n = {
 
 function Fixture() {
   useTeamCatalogBridge(discardStream)
-  const location = useLocation()
-  const navigate = useNavigate()
   return (
-    <AppShell
-      sidebarCollapsed={false}
-      sidebar={
-        <SidebarNavigation
-          control={{
-            activePageId: getPageIdFromPath(location.pathname),
-            collapsed: false,
-            pages: NavigationPages,
-            onNavigate: (page) => navigate(PagePathById[page]),
-          }}
-        />
-      }
-    >
-      <Routes>
-        <Route path="/teams" element={<TeamsSurface conversationRefreshKey={0} />} />
-        <Route
-          path="*"
-          element={
-            <main>
-              <h1>Workspace entry</h1>
-            </main>
-          }
-        />
-      </Routes>
-    </AppShell>
+    <Routes>
+      <Route path="/teams" element={<TeamsSurface conversationRefreshKey={0} />} />
+      <Route path="/people" element={<h1>People entry</h1>} />
+      <Route
+        path="*"
+        element={
+          <main>
+            <h1>Workspace entry</h1>
+          </main>
+        }
+      />
+    </Routes>
   )
 }
 

@@ -21,6 +21,7 @@ import type {
 } from '../../../../../src/main/domain/types/ConversationTypes'
 import type { PersonMemoryBinding } from '../../../../../src/main/domain/types/PersonMemoryTypes'
 import { PeopleStore } from '../../../../../src/main/infrastructure/storage/PeopleStore'
+import { createPersonTemplateFixture } from '../../../../fixtures/personTemplate'
 
 const cleanup: Array<() => Promise<void>> = []
 
@@ -69,6 +70,7 @@ async function fixture() {
     account: () => account,
     access,
   })
+  const template = await people.saveTemplate(createPersonTemplateFixture())
   const shells = createShellHostRegistry()
   const opened: ConversationWorkspaceOptions[] = []
   const controls: ConversationControlOptions[] = []
@@ -145,6 +147,7 @@ async function fixture() {
     access,
     people,
     runtime,
+    template,
     options,
     opened,
     controls,
@@ -254,9 +257,9 @@ test('ordinary workspaces execute without an implicit Person, retain cold contro
     expect(f.controls.at(-1)?.binding).toEqual(opened.binding)
   }
   expect(f.memoryPeople).toEqual([])
-  await expect(readdir(join(f.root, 'people'))).rejects.toMatchObject({ code: 'ENOENT' })
+  expect((await f.people.catalog()).people).toEqual([])
 
-  const person = await f.people.create({ templateId: 'engineering', name: '工程人员' })
+  const person = await f.people.create({ templateId: f.template.id, name: '工程人员' })
   const changed = f.runtime.resolve('ordinary-system').submit(request('ordinary-system', person.id))
   await expect(changed.accepted).rejects.toMatchObject({ code: 'CONFLICT' })
   await expect(changed.completed).rejects.toMatchObject({ code: 'CONFLICT' })
@@ -289,7 +292,7 @@ test('workspace ownership is explicit, durable and scoped per session', async ()
 
 test('omitted resource space follows request bindings instead of the shared browser page', async () => {
   const f = await fixture()
-  const person = await f.people.create({ templateId: 'engineering', name: '开发人员' })
+  const person = await f.people.create({ templateId: f.template.id, name: '开发人员' })
   const runtime = createConversationRuntime({
     ...f.options,
     browser: () => ({
@@ -314,8 +317,8 @@ test('omitted resource space follows request bindings instead of the shared brow
 
 test('execution fixes the owned Person and memory before model configuration, and only Hooks may recover canonical identity', async () => {
   const f = await fixture()
-  const first = await f.people.create({ templateId: 'engineering', name: '开发人员' })
-  const second = await f.people.create({ templateId: 'quality', name: '质量人员' })
+  const first = await f.people.create({ templateId: f.template.id, name: '开发人员' })
+  const second = await f.people.create({ templateId: f.template.id, name: '质量人员' })
   expect(await f.runtime.getPersonOfSession('welcome')).toBeNull()
   expect(await f.runtime.getGoal('welcome')).toBeNull()
   await expect(readdir(f.stateRoot)).rejects.toMatchObject({ code: 'ENOENT' })
@@ -360,7 +363,8 @@ test('execution fixes the owned Person and memory before model configuration, an
   await expect(ordinary.completed).rejects.toMatchObject({ code: 'VALIDATION' })
 
   f.switchAccount('second-account')
-  const other = await f.people.create({ templateId: 'research', name: '研究人员' })
+  const otherTemplate = await f.people.saveTemplate(createPersonTemplateFixture())
+  const other = await f.people.create({ templateId: otherTemplate.id, name: '另一测试人员' })
   const foreign = f.runtime.resolve('session').submit(request('session', other.id))
   await expect(foreign.accepted).rejects.toMatchObject({ code: 'PERMISSION' })
   await expect(foreign.completed).rejects.toMatchObject({ code: 'PERMISSION' })
@@ -370,7 +374,7 @@ test('execution fixes the owned Person and memory before model configuration, an
 
 test('an account change while Person ownership is being resolved cannot publish a session binding', async () => {
   const f = await fixture()
-  const person = await f.people.create({ templateId: 'product', name: '产品人员' })
+  const person = await f.people.create({ templateId: f.template.id, name: '产品人员' })
   const entered = Promise.withResolvers<void>()
   const release = Promise.withResolvers<void>()
   const runtime = createConversationRuntime({
@@ -397,7 +401,7 @@ test('an account change while Person ownership is being resolved cannot publish 
 
 test('preparing execution keeps summary defaults but rejects detail reads without a handle', async () => {
   const f = await fixture()
-  const person = await f.people.create({ templateId: 'engineering', name: '开发人员' })
+  const person = await f.people.create({ templateId: f.template.id, name: '开发人员' })
   const entered = Promise.withResolvers<void>()
   const release = Promise.withResolvers<void>()
   f.beforeConfigure(async () => {
@@ -430,7 +434,7 @@ test('preparing execution keeps summary defaults but rejects detail reads withou
 
 test('execution and idle control share a durable directory that display changes cannot replace', async () => {
   const f = await fixture()
-  const person = await f.people.create({ templateId: 'engineering', name: '开发人员' })
+  const person = await f.people.create({ templateId: f.template.id, name: '开发人员' })
   const store = new ConversationSessionStore(f.stateRoot)
   const assertCurrent = (): void => {}
   f.beforeConfigure(async () => {

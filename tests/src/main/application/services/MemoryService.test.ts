@@ -10,6 +10,7 @@ import { MemoryService } from '../../../../../src/main/application/services/Memo
 import { PeopleService } from '../../../../../src/main/application/services/PeopleService'
 import { createHttpClient } from '../../../../../src/main/infrastructure/HttpClient'
 import { PeopleStore } from '../../../../../src/main/infrastructure/storage/PeopleStore'
+import { createPersonTemplateFixture } from '../../../../fixtures/personTemplate'
 
 const roots: string[] = []
 afterEach(async () => {
@@ -27,7 +28,8 @@ async function fixture() {
     account: () => account,
     access,
   })
-  const person = await people.create({ templateId: 'product', name: '产品人员' })
+  const template = await people.saveTemplate(createPersonTemplateFixture())
+  const person = await people.create({ templateId: template.id, name: '测试人员' })
   const settings: SystemMemoryConfig = {
     enabled: true,
     provider: 'local',
@@ -126,6 +128,7 @@ test('local memory follows the same Person across tasks and rejects a different 
   f.switchAccount('second-account')
   await expect(service.forRun(f.person.id)).rejects.toMatchObject({ code: 'NOT_FOUND' })
   await expect(first.list()).rejects.toMatchObject({ code: 'AUTH' })
-  const other = await f.people.create({ templateId: 'product', name: '另一产品人员' })
+  const template = await f.people.saveTemplate(createPersonTemplateFixture())
+  const other = await f.people.create({ templateId: template.id, name: '另一测试人员' })
   expect((await (await service.forRun(other.id))!.list()).records).toEqual([])
 })

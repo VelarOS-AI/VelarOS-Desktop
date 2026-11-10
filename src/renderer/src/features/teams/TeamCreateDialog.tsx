@@ -1,11 +1,13 @@
-// 团队创建明确选择新建或复用 Leader，重试保留已创建人员。
+// 团队创建只选择已有人员与工作资源；人员及模板创建统一归人才库。
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 import type { Person, Team, WorkbenchBinding } from '@velaros/ipc'
+import { useNavigate } from 'react-router-dom'
 
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Label } from '@velaros-ai/ui/primitives/display/Label'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import { Select } from '@velaros-ai/ui/primitives/forms/Select'
+import { Inline } from '@velaros-ai/ui/primitives/layout/Inline'
 import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
 import type { AppError } from '@velaros-ai/velaros/core/error'
@@ -15,7 +17,6 @@ import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes
 import { useI18n } from '@/i18n/core/I18nContext'
 import { rendererIpc } from '@/ipc'
 
-import { teamCatalogStore } from './teamCatalogStore'
 import { TeamOperationError } from './TeamOperationError'
 
 interface TeamCreateDialogProps {
@@ -27,8 +28,6 @@ interface TeamCreateDialogProps {
   onClose(): void
 }
 
-const NewLeader = 'new-leader'
-
 export function TeamCreateDialog({
   people,
   busy,
@@ -38,10 +37,10 @@ export function TeamCreateDialog({
   onClose,
 }: TeamCreateDialogProps): ReactElement {
   const { t } = useI18n()
+  const navigate = useNavigate()
   const [name, setName] = useState('')
-  const [leader, setLeader] = useState(NewLeader)
+  const [leader, setLeader] = useState('')
   const [directory, setDirectory] = useState('')
-  const createdLeader = useRef<Nullable<{ epoch: number; id: string }>>(null)
   const mounted = useRef(true)
   useEffect(() => {
     mounted.current = true
@@ -50,25 +49,7 @@ export function TeamCreateDialog({
     }
   }, [])
   const create = async (): Promise<void> => {
-    const epoch = teamCatalogStore.getState().epoch
     const team = await onCreate(async () => {
-      let leaderPersonId = leader
-      if (leader === NewLeader) {
-        const previous = createdLeader.current
-        if (previous?.epoch === epoch) leaderPersonId = previous.id
-        else {
-          const person = Result.unwrap(
-            await rendererIpc.people.createPerson({
-              name: `${name.trim()} ${t('teams.leader')}`,
-              templateId: 'leader',
-            })
-          )
-          if (teamCatalogStore.getState().epoch !== epoch)
-            throw new RendererError('Team creation account changed')
-          createdLeader.current = { epoch, id: person.id }
-          leaderPersonId = person.id
-        }
-      }
       const binding: WorkbenchBinding = {
         space: directory.trim() ? WorkspaceSpaceKind.Project : WorkspaceSpaceKind.System,
         workspaceRoot: directory.trim() || null,
@@ -78,7 +59,7 @@ export function TeamCreateDialog({
         await rendererIpc.teams.create({
           expectedRevision: 0,
           name: name.trim(),
-          leaderPersonId,
+          leaderPersonId: leader,
           binding,
         })
       )
@@ -97,7 +78,7 @@ export function TeamCreateDialog({
           <Button variant="outline" disabled={busy} onClick={onClose}>
             {t('common.cancel')}
           </Button>
-          <Button disabled={busy || !name.trim()} onClick={() => void create()}>
+          <Button disabled={busy || !name.trim() || !leader} onClick={() => void create()}>
             {t('teams.create')}
           </Button>
         </>
@@ -113,17 +94,26 @@ export function TeamCreateDialog({
           disabled={busy}
           onChange={(event) => setName(event.target.value)}
         />
-        <Label htmlFor="team-create-leader">{t('teams.leader')}</Label>
-        <Select
-          id="team-create-leader"
-          value={leader}
-          disabled={busy}
-          onChange={setLeader}
-          options={[
-            { value: NewLeader, label: t('teams.newLeader') },
-            ...people.map((person) => ({ value: person.id, label: person.name })),
-          ]}
-        />
+        {people.length > 0 ? (
+          <Label htmlFor="team-create-leader">{t('teams.leader')}</Label>
+        ) : (
+          <p>{t('people.emptyTitle')}</p>
+        )}
+        <Inline gap="sm" wrap="wrap">
+          {people.length > 0 && (
+            <Select
+              id="team-create-leader"
+              value={leader}
+              disabled={busy}
+              placeholder={t('teams.selectLeader')}
+              onChange={setLeader}
+              options={people.map((person) => ({ value: person.id, label: person.name }))}
+            />
+          )}
+          <Button variant="ghost" disabled={busy} onClick={() => void navigate('/people')}>
+            {t('people.title')}
+          </Button>
+        </Inline>
         <Label htmlFor="team-create-directory">{t('teams.directoryOptional')}</Label>
         <Input
           id="team-create-directory"

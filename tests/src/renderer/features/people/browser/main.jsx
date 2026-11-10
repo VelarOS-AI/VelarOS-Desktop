@@ -1,24 +1,23 @@
 // 用途：真实人员界面与创建生命周期，仅控制 IPC 回执及界面翻译边界。
+import './fixture.css'
+import '@velaros-ai/ui/styles/tokens/theme-light.css'
+
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 
 import { Result } from '@velaros-ai/velaros/core/result'
 
 import { PeopleSurface } from '@/features/people/PeopleSurface'
+import { GlobalMessageProvider } from '@/contexts/GlobalMessageContext'
 import { getChatState, setChatState } from '@/hooks/chat/runtime/models/chatStore'
 import { selectFolderMemberSession } from '@/hooks/chat/state/session/chatFolderState'
 import { createFolder, createSession } from '@/hooks/chat/state/session/chatSessionFactories'
 
-import '@velaros-ai/ui/styles/tokens/design-tokens.css'
-import '@velaros-ai/ui/styles/tokens/theme-light.css'
-import '@velaros-ai/ui/styles/components/index.css'
-import '@velaros-ai/ui/styles/components/product.css'
-
 const templates = [
   {
-    id: 'product',
+    id: '5399aefe-a406-4c95-9839-53b62c5f8caf',
     version: 1,
-    origin: 'system',
+    origin: 'custom',
     name: 'Product',
     description: 'Define product requirements.',
     categoryPath: ['Product'],
@@ -31,9 +30,9 @@ const templates = [
     },
   },
   {
-    id: 'engineering',
+    id: 'c20d2d71-9eb1-4fde-b8bc-fec05a175d77',
     version: 1,
-    origin: 'system',
+    origin: 'custom',
     name: 'Engineer',
     description: 'Implement software.',
     categoryPath: ['Engineering'],
@@ -46,8 +45,10 @@ const templates = [
     },
   },
 ]
+if (new URLSearchParams(location.search).has('empty-templates')) templates.length = 0
 const people = []
 const requests = []
+const templateRequests = []
 const unhandled = []
 const opened = []
 const subscribe = () => () => {}
@@ -91,6 +92,23 @@ window.peopleProof = {
         new Promise((resolve) => {
           requests.push({ input: structuredClone(input), resolve, settled: false })
         }),
+      savePersonTemplate: async (input) => {
+        templateRequests.push(structuredClone(input))
+        const template = {
+          id: input.id ?? crypto.randomUUID(),
+          version: input.expectedVersion + 1,
+          origin: 'custom',
+          name: input.name,
+          description: input.description,
+          categoryPath: input.categoryPath,
+          tags: input.tags,
+          configuration: input.configuration,
+        }
+        const previous = templates.findIndex((entry) => entry.id === template.id)
+        if (previous < 0) templates.push(template)
+        else templates[previous] = template
+        return Result.ok(structuredClone(template))
+      },
       onPeopleChanged: subscribe,
     },
     app: {
@@ -99,6 +117,10 @@ window.peopleProof = {
         onCloudAccountSessionInvalidated: subscribe,
       },
     },
+  },
+  settings: {
+    listFeatures: async () => Result.ok([]),
+    onFeaturesChanged: subscribe,
   },
   completeCreation(index) {
     const request = requests[index]
@@ -124,6 +146,8 @@ window.peopleProof = {
     return {
       requests: requests.map(({ input, settled }) => ({ input, settled })),
       people: structuredClone(people),
+      templates: structuredClone(templates),
+      templateRequests: structuredClone(templateRequests),
       unhandled: [...unhandled],
       opened: [...opened],
     }
@@ -131,7 +155,9 @@ window.peopleProof = {
 }
 
 createRoot(document.getElementById('root')).render(
-  <MemoryRouter>
-    <PeopleSurface onOpenWork={(folderId, sessionId) => opened.push({ folderId, sessionId })} />
+  <MemoryRouter initialEntries={[`/people${location.search}`]}>
+    <GlobalMessageProvider>
+      <PeopleSurface onOpenWork={(folderId, sessionId) => opened.push({ folderId, sessionId })} />
+    </GlobalMessageProvider>
   </MemoryRouter>
 )

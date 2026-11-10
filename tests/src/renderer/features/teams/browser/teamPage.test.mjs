@@ -19,7 +19,7 @@ const boundaryModules = {
     const subscribe = (kind, listener) => window.teamUiProof.subscribe(kind, listener);
     export const rendererIpcAvailable = true;
     export const rendererIpc = {
-      people: { getPeopleCatalog: () => call('people.catalog'), createPerson: request => call('people.create', request), onPeopleChanged: listener => subscribe('people', listener) },
+      people: { getPeopleCatalog: () => call('people.catalog'), onPeopleChanged: listener => subscribe('people', listener) },
       teams: { catalog: () => call('teams.catalog'), create: request => call('teams.create', request), addMember: request => call('teams.addMember', request), createTask: request => call('teams.createTask', request), dispatchTask: request => call('teams.dispatchTask', request), reviewTask: request => call('teams.reviewTask', request), onChanged: listener => subscribe('teams', listener) },
       app: { account: { onCloudAccountSnapshotChanged: listener => subscribe('account', listener), onCloudAccountSessionInvalidated: listener => subscribe('invalidated', listener) } },
       system: { pickDirectory: () => call('directory.pick') },
@@ -39,7 +39,7 @@ const boundaryModules = {
 }
 
 test(
-  'Teams UI creates a Leader and team, adds a member, dispatches work, and reviews the backend result',
+  'Teams UI reuses an existing person as Leader, dispatches work, and reviews the backend result',
   { timeout: 60000 },
   async () => {
     await withRendererBrowser(
@@ -47,35 +47,19 @@ test(
       async ({ page, url, errors }) => {
         await page.setViewportSize({ width: 1440, height: 1000 })
         await page.goto(url)
-        const navigation = page.getByRole('navigation', { name: 'Primary navigation' })
-        for (const name of ['Teams', 'Workspaces', 'People'])
-          assert(await navigation.getByRole('button', { name, exact: true }).isVisible())
         await page.getByRole('button', { name: 'Create team', exact: true }).click()
         const creation = page.getByRole('dialog', { name: 'Create team' })
         await creation.getByLabel('Team name', { exact: true }).fill('Atlas product team')
         assert(
-          await creation
-            .getByRole('combobox', { name: 'Team Leader' })
-            .getByText('Create a new Team Leader')
-            .isVisible()
+          await creation.getByRole('button', { name: 'Create team', exact: true }).isDisabled()
         )
+        await creation.getByRole('combobox', { name: 'Team Leader' }).click()
+        await page.getByRole('option', { name: 'Person 1', exact: true }).click()
         await creation.getByRole('button', { name: 'Create team', exact: true }).click()
         await page.getByTestId('execution-workspace').waitFor()
         let proof = await page.evaluate(() => window.teamUiProof.snapshot())
-        assert.deepEqual(
-          proof.calls
-            .filter(({ kind }) => ['people.create', 'teams.create'].includes(kind))
-            .map(({ kind }) => kind),
-          ['people.create', 'teams.create']
-        )
-        assert.equal(
-          proof.calls.find(({ kind }) => kind === 'people.create').request.templateId,
-          'leader'
-        )
-        assert.equal(
-          proof.teams[0].leaderPersonId,
-          proof.people.find((person) => person.templateId === 'leader').id
-        )
+        assert.equal(proof.teams[0].leaderPersonId, proof.people[0].id)
+        assert(!proof.calls.some(({ kind }) => kind === 'people.create'))
         await page.getByRole('button', { name: 'Files', exact: true }).click()
         proof = await page.evaluate(() => window.teamUiProof.snapshot())
         assert.equal(proof.sessions[0].rootPath, null)
@@ -96,7 +80,7 @@ test(
         await member.getByLabel('Responsibility', { exact: true }).fill('Implement the dashboard')
         await member.getByRole('button', { name: 'Add member', exact: true }).click()
         await member.waitFor({ state: 'hidden' })
-        await page.getByText('Jordan Engineer', { exact: true }).waitFor()
+        await page.getByText('Person 2', { exact: true }).waitFor()
         await mkdir(screenshotDirectory, { recursive: true })
         await page.screenshot({ path: join(screenshotDirectory, 'members.png'), fullPage: true })
 
@@ -111,7 +95,7 @@ test(
           .getByLabel('Acceptance criteria', { exact: true })
           .fill('The dashboard passes focused checks.')
         await task.getByRole('combobox', { name: 'Assignee', exact: true }).click()
-        await page.getByRole('option', { name: 'Jordan Engineer', exact: true }).click()
+        await page.getByRole('option', { name: 'Person 2', exact: true }).click()
         await task.getByRole('button', { name: 'Create task', exact: true }).click()
         await task.waitFor({ state: 'hidden' })
         await page.getByRole('button', { name: 'Dispatch task', exact: true }).click()
@@ -143,10 +127,14 @@ test(
           proof.calls.find(({ kind }) => kind === 'teams.reviewTask').request.decision,
           'accept'
         )
-        await navigation.getByRole('button', { name: 'Workspaces', exact: true }).click()
-        await page.getByRole('heading', { name: 'Workspace entry' }).waitFor()
-        await navigation.getByRole('button', { name: 'Teams', exact: true }).click()
+        await page.getByRole('button', { name: 'Back to teams', exact: true }).click()
         await page.getByText('Atlas product team', { exact: true }).waitFor()
+        await page.evaluate(() => window.teamUiProof.clearPeople())
+        await page.getByRole('button', { name: 'Create team', exact: true }).click()
+        const emptyCreation = page.getByRole('dialog', { name: 'Create team' })
+        await emptyCreation.getByText('No people yet', { exact: true }).waitFor()
+        await emptyCreation.getByRole('button', { name: 'People', exact: true }).click()
+        await page.getByRole('heading', { name: 'People entry', exact: true }).waitFor()
         assert.deepEqual((await page.evaluate(() => window.teamUiProof.snapshot())).unhandled, [])
         assert.deepEqual(errors, [])
       }

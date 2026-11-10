@@ -7,12 +7,15 @@ import { Label } from '@velaros-ai/ui/primitives/display/Label'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
+import type { AppError } from '@velaros-ai/velaros/core/error'
 
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
 
 interface PersonCloneDialogProps {
   person: Person
   creating: boolean
+  error: Nullable<AppError>
   onClone(request: PersonCloneRequest): Promise<Nullable<Person>>
   onCreated(person: Person): void
   onClose(): void
@@ -21,11 +24,12 @@ interface PersonCloneDialogProps {
 export function PersonCloneDialog({
   person,
   creating,
+  error,
   onClone,
   onCreated,
   onClose,
 }: PersonCloneDialogProps): ReactElement {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const id = useId()
   const [name, setName] = useState('')
   const clone = async (): Promise<void> => {
@@ -37,7 +41,7 @@ export function PersonCloneDialog({
       open
       size="md"
       title={t('people.copyConfigurationTitle')}
-      description={t('people.copyConfigurationDescription', { name: person.name })}
+      description={t('people.copyConfigurationDescription')}
       onOpenChange={(open) => {
         if (!open && !creating) onClose()
       }}
@@ -53,6 +57,7 @@ export function PersonCloneDialog({
       }
     >
       <Stack gap="xs">
+        {error && <p role="alert">{translateAppErrorMessage(locale, error)}</p>}
         <Label htmlFor={id}>{t('people.name')}</Label>
         <Input
           id={id}

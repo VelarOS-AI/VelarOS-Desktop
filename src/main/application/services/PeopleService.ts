@@ -11,7 +11,6 @@ import type {
 import { userFacingError } from '@shared/UserFacingError'
 
 import {
-  InternalPersonTemplates,
   PersonCloneRequestSchema,
   PersonCreateRequestSchema,
   PersonIdSchema,
@@ -46,7 +45,7 @@ export class PeopleService implements PeopleServiceApi {
     )
     authorization.assertCurrent()
     return Object.freeze({
-      templates: Object.freeze([...InternalPersonTemplates, ...templates]),
+      templates,
       people,
     })
   }
@@ -61,17 +60,12 @@ export class PeopleService implements PeopleServiceApi {
         { key: 'errors.people.invalidRequest' },
         { cause: parsed.error }
       )
-    let template = InternalPersonTemplates.find(
-      (candidate) => candidate.id === parsed.data.templateId
+    const templates = await this.options.store.listTemplates(
+      authorization.account,
+      authorization.assertCurrent
     )
-    if (!template) {
-      const customTemplates = await this.options.store.listTemplates(
-        authorization.account,
-        authorization.assertCurrent
-      )
-      authorization.assertCurrent()
-      template = customTemplates.find((candidate) => candidate.id === parsed.data.templateId)
-    }
+    authorization.assertCurrent()
+    const template = templates.find((candidate) => candidate.id === parsed.data.templateId)
     if (!template)
       throw userFacingError(
         'NOT_FOUND',

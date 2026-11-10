@@ -1,4 +1,4 @@
-/** 系统与自定义身份模板；人员始终保存创建时的独立配置快照。 */
+/** 通用身份模板；人员始终保存创建时的独立配置快照。 */
 export type PersonTemplateId = string
 
 export interface PersonConfiguration {
@@ -20,7 +20,7 @@ export interface PersonTemplate {
   readonly description: string
   readonly categoryPath: readonly string[]
   readonly tags: readonly string[]
-  readonly origin: 'system' | 'custom'
+  readonly origin: 'custom'
   readonly configuration: PersonConfiguration
 }
 

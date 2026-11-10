@@ -8,19 +8,104 @@
   @apply min-h-0 flex-1 overflow-y-auto;
 }
 
-.content {
-  @apply mx-auto flex w-full max-w-[92rem] flex-col gap-8 p-6;
-  padding-top: var(--ui-space-page);
+.header {
+  @apply flex shrink-0 flex-wrap items-center justify-between gap-3 px-6 py-4;
 }
 
-.header {
+.tabs {
+  @apply shrink-0 px-6 pb-4;
+}
+
+.notice {
+  @apply shrink-0 px-6 pb-4;
+}
+
+.peopleLayout {
+  @apply grid min-h-0 flex-1 grid-cols-[minmax(14rem,18rem)_minmax(0,1fr)] overflow-hidden border-t border-border;
+}
+
+.personList {
+  @apply flex min-h-0 flex-col gap-1 overflow-y-auto border-r border-border p-3;
+}
+
+.personRow {
+  @apply h-auto justify-start whitespace-normal px-3 py-3 text-left;
+}
+
+.personLabel {
+  @apply flex min-w-0 flex-col gap-1;
+}
+
+.metadata {
+  @apply text-sm font-normal text-muted-foreground;
+}
+
+.detailArea {
+  @apply min-h-0 overflow-y-auto;
+}
+
+.detailContent {
+  @apply mx-auto flex w-full max-w-[72rem] flex-col gap-6 p-6;
+}
+
+.detailHeader {
   @apply flex flex-wrap items-center justify-between gap-3;
 }
 
-.description {
-  @apply text-sm text-muted-foreground;
+.instructions {
+  @apply whitespace-pre-wrap break-words;
 }
 
-.instructions {
-  @apply whitespace-pre-wrap;
+.empty {
+  @apply px-6 py-12 text-sm text-muted-foreground;
+}
+
+.templateList {
+  @apply mx-auto flex w-full max-w-[72rem] flex-col px-6;
+}
+
+.templateRow {
+  @apply flex items-start justify-between gap-4 border-b border-border py-4;
+}
+
+.templateMetadata {
+  @apply flex min-w-0 flex-col gap-1;
+}
+
+.templateName {
+  @apply text-sm font-medium;
+}
+
+.templateDescription {
+  @apply line-clamp-2 text-sm text-muted-foreground;
+}
+
+.advanced {
+  @apply border-t border-border pt-3;
+}
+
+.advancedSummary {
+  @apply cursor-pointer text-sm font-medium;
+}
+
+.advancedContent {
+  @apply flex flex-col gap-5 pt-4;
+}
+
+.formGrid {
+  @apply grid grid-cols-1 gap-4 sm:grid-cols-2;
+}
+
+@media (max-width: 800px) {
+  .peopleLayout {
+    @apply flex flex-col overflow-y-auto;
+  }
+
+  .personList {
+    @apply max-h-52 shrink-0 border-b border-r-0;
+  }
+
+  .detailArea {
+    @apply overflow-visible;
+  }
 }
