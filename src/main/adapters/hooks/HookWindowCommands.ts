@@ -4,7 +4,7 @@ import type { IpcEventChannel, IpcEventPayload } from '@velaros/ipc'
 import { buildMainSettingsWindowRoute, IpcChannel } from '@velaros/ipc'
 import type { BrowserWindow } from 'electron'
 
-import { isFalse, toOptional } from '@velaros-ai/velaros/core'
+import { isFalse, Log, toOptional } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
@@ -117,8 +117,15 @@ export class HookWindowCommands implements HookWindowCommandsApi {
     try {
       this.effects.assert(window, authorization)
     } catch (error) {
-      // 已撤销的命令不留下刚发布的截图，且删除失败必须向调用方报告。
-      await this.options.captures.remove(filePath)
+      // 回收本次截图；删除失败留下精确路径，撤销仍按原错误交回网关。
+      try {
+        await this.options.captures.remove(filePath)
+      } catch (cleanupError) {
+        Log.tag('HookWindowCommands').caught(
+          `Failed to remove cancelled capture: ${filePath}`,
+          cleanupError
+        )
+      }
       throw error
     }
     return {

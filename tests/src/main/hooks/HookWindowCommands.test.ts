@@ -8,12 +8,18 @@ import { test } from 'node:test'
 import { IpcChannel } from '@velaros/ipc'
 import type { BrowserWindow } from 'electron'
 
+import { Log } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { createMemoryTransport } from '@velaros-ai/velaros/core/logger'
+
 import { HookBridge } from '@main/adapters/hooks/HookBridge'
 import { HookCaptureStore } from '@main/adapters/hooks/HookCaptureStore'
 import {
   HookWindowCommands,
   type HookWindowCommandsOptions,
 } from '@main/adapters/hooks/HookWindowCommands'
+import { VelarHookCommandGateway } from '@main/adapters/hooks/VelarHookCommandGateway'
+import { VelarHookRuntime } from '@main/adapters/hooks/VelarHookRuntime'
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -328,6 +334,91 @@ void test('logout during artifact publication removes only that command artifact
   await assert.rejects(pending, /lease revoked/)
   assert.deepEqual(removed, ['/captures/owned.png'])
   f.bridge.close()
+})
+
+void test('capture cleanup failure preserves the original AUTH through the gateway and logs its path', async (t) => {
+  const entered = deferred<void>()
+  const written = deferred<string>()
+  const ownedPath = '/captures/revoked-command.png'
+  const cleanupError = Object.assign(new Error('capture removal denied'), { code: 'EACCES' })
+  const original = new AppError('AUTH', 'capture account revoked', new Error('account changed'), {
+    revision: 2,
+  })
+  let revoked = false
+  const authorization = {
+    assertCurrent: () => {
+      if (revoked) throw original
+    },
+  }
+  const removed: string[] = []
+  const f = fixture({
+    captures: {
+      write: async () => {
+        entered.resolve()
+        return written.promise
+      },
+      remove: async (path) => {
+        removed.push(path)
+        throw cleanupError
+      },
+    },
+  })
+  const logs = createMemoryTransport({
+    id: 'hook-capture-cleanup-error',
+    accepts: (record) => record.scope === 'HookWindowCommands',
+  })
+  Log.addTransport(logs)
+  t.after(() => {
+    Log.removeTransport(logs.id)
+    f.bridge.close()
+  })
+  const runtime = new VelarHookRuntime()
+  const unexpected = async (): Promise<never> => assert.fail('Only capture_window is expected')
+  const gateway = new VelarHookCommandGateway({
+    runtime,
+    sessionAccess: { createLease: () => authorization },
+    policy: { spaces: [] },
+    adapters: {
+      sendTask: unexpected,
+      abortSession: unexpected,
+      provideGuidance: unexpected,
+      provideInput: unexpected,
+      focusSession: unexpected,
+      captureWindow: f.controller.captureWindow,
+      showBrowserPreview: unexpected,
+      getStatus: unexpected,
+      getTranscript: unexpected,
+      getDebug: unexpected,
+      resolveConfirmation: unexpected,
+      getRuntimeStatus: unexpected,
+      waitForIdle: unexpected,
+      listSessions: unexpected,
+      navigatePage: unexpected,
+      configOp: unexpected,
+      guideOp: unexpected,
+      bridgePing: unexpected,
+      listPeers: unexpected,
+      sendPeerMessage: unexpected,
+      resolveSessionId: unexpected,
+    },
+  })
+  const pending = gateway.execute({ kind: 'capture_window' }, authorization)
+  await entered.promise
+  revoked = true
+  written.resolve(ownedPath)
+  await assert.rejects(pending, (error) => error === original)
+  assert.deepEqual(removed, [ownedPath])
+  const failed = runtime.listEvents().events.at(-1)
+  assert.equal(failed?.kind, 'command.failed')
+  assert.deepEqual(failed?.payload?.error, {
+    code: 'LOGIN_REQUIRED',
+    message: '请先登录 VelarOS 后再使用 Hooks。',
+  })
+  const record = logs.records.find(
+    (entry) => entry.kind === 'message' && entry.message.includes(ownedPath)
+  )
+  assert.ok(record?.kind === 'message')
+  assert.equal(AppError.getMessage(record.error), cleanupError.message)
 })
 
 void test('application close during artifact publication removes the unfinished capture', async () => {
