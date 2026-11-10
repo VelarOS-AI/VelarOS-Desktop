@@ -207,10 +207,17 @@ function collectValueBindings(sourceFile: ts.SourceFile, moduleSpecifier: string
       addBindingName(node.variableDeclaration.name, nodeScope(node), 'a catch clause variable')
     }
 
+    if (ts.isClassExpression(node) && node.name) {
+      const inner = nodeScope(node)
+      add(node.name.text, inner, 'a named class expression')
+      ts.forEachChild(node, (child) => visit(child, inner))
+      return
+    }
+
     if (isFunctionLike(node)) {
       const inner = nodeScope(node)
-      if ((ts.isFunctionExpression(node) || ts.isClassExpression(node)) && node.name) {
-        add(node.name.text, inner, 'a named function/class expression')
+      if (ts.isFunctionExpression(node) && node.name) {
+        add(node.name.text, inner, 'a named function expression')
       }
       for (const parameter of node.parameters) {
         addBindingName(parameter.name, inner, 'a parameter of the enclosing function')

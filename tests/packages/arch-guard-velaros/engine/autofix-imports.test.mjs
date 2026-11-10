@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
@@ -241,6 +241,35 @@ test('⑤ (c) a parameter that would shadow the new import declines the repair',
   const fixed = runCli(rootDir, 'run', '--fix', '--no-baseline')
   assert.equal(read(rootDir, 'src/a.ts'), before)
   assert.match(fixed.stdout + fixed.stderr, /a parameter of the enclosing function/)
+})
+
+test('⑤ a named class expression blocks a shadowed helper only inside its class', (context) => {
+  const before =
+    'export const Reader = class isString {\n' +
+    '  check(value: unknown): boolean { return typeof value === "string" }\n' +
+    '}\n'
+  const rootDir = makeFixture(
+    {
+      'src/a.ts': before,
+      'src/b.ts':
+        'export const Reader = class isString {}\n' +
+        'export function probe(value: unknown): boolean { return typeof value === "string" }\n',
+    },
+    { helperModule: '@velaros-ai/velaros/core' }
+  )
+  context.after(() => rmSync(rootDir, { recursive: true, force: true }))
+  const fixed = runCli(rootDir, 'run', '--fix', '--no-baseline')
+  assert.equal(fixed.status, 1, fixed.stdout + fixed.stderr)
+  assert.equal(read(rootDir, 'src/a.ts'), before, 'the shadowed repair must leave the bytes alone')
+  assert.match(
+    fixed.stdout + fixed.stderr,
+    /already bound at that position by a named class expression/
+  )
+  assert.match(read(rootDir, 'src/b.ts'), /return isString\(value\)/)
+  assert.match(
+    read(rootDir, 'src/b.ts'),
+    /^import \{ isString \} from '@velaros-ai\/velaros\/core'$/m
+  )
 })
 
 test('⑤ several fixes in one file keep their offsets while the import is added once', () => {
