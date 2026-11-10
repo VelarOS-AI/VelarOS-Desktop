@@ -7,6 +7,34 @@ import type { ChatConfig } from '@velaros/ipc'
 import { mock } from 'bun:test'
 
 import { AppError } from '@velaros-ai/velaros/core/error'
+import { Result } from '@velaros-ai/velaros/core/result'
+
+interface ValidationRequest {
+  resolve(result: Result<{ ok: boolean; message: Nullable<string> }>): void
+  reject(error: unknown): void
+}
+
+const validationRequests: ValidationRequest[] = []
+const validationNotices: unknown[] = []
+const message = {
+  error: (notice: unknown): void => {
+    validationNotices.push(notice)
+  },
+}
+
+void mock.module('@/ipc', () => ({
+  rendererIpc: {
+    settings: {
+      validateProviderRuntime: () =>
+        new Promise<Result<{ ok: boolean; message: Nullable<string> }>>((resolve, reject) => {
+          validationRequests.push({ resolve, reject })
+        }),
+    },
+  },
+}))
+void mock.module('@/contexts/GlobalMessageContext', () => ({
+  useGlobalMessage: () => message,
+}))
 
 const FixtureProvider = 'fixture-provider' as ChatConfig['provider']
 const runtime = {
@@ -66,6 +94,37 @@ void mock.module('@/runtime/account/CloudAccountContext', () => ({
 }))
 const { useProviderPreflightValidation } =
   await import('@/hooks/chat/runtime/hooks/useChatPreflight/useProviderPreflightValidation')
+const { useProviderValidation } = await import('@/hooks/settings/model/useProviderValidation')
+const { getCachedProviderValidation, getProviderValidationSignature } =
+  await import('@/utils/model/providerValidation.utils')
+
+function captureManualValidation(): ReturnType<
+  typeof useProviderValidation
+>['runProviderValidation'] {
+  let validate: Nullable<ReturnType<typeof useProviderValidation>['runProviderValidation']> = null
+  function Capture() {
+    validate = useProviderValidation((key) => key, [runtime]).runProviderValidation
+    return null
+  }
+  renderToStaticMarkup(createElement(Capture))
+  assert.ok(validate)
+  return validate
+}
+
+function credentialedRuntime(apiKey: string): () => void {
+  const previous = { apiKey: runtime.apiKey, apiKeyOptional: runtime.providerScript.apiKeyOptional }
+  runtime.apiKey = apiKey
+  runtime.providerScript.apiKeyOptional = false
+  state.ready = true
+  state.issue = null
+  state.config = null
+  state.error = null
+  state.selectedProvider = FixtureProvider
+  return () => {
+    runtime.apiKey = previous.apiKey
+    runtime.providerScript.apiKeyOptional = previous.apiKeyOptional
+  }
+}
 
 function captureValidation(): ReturnType<
   typeof useProviderPreflightValidation
@@ -133,5 +192,71 @@ void test('a failed credential directory reports its authoritative error instead
     )
   } finally {
     state.issue = null
+  }
+})
+
+for (const preflightOk of [true, false])
+  void test(`a late preflight ${preflightOk ? 'success' : 'failure'} cannot replace a newer manual verdict`, async () => {
+    const restore = credentialedRuntime(`preflight-race-${preflightOk}`)
+    const signature = getProviderValidationSignature(
+      FixtureProvider,
+      runtime.apiKey,
+      runtime.baseURL
+    )
+    const first = validationRequests.length
+    try {
+      const preflight = captureValidation()()
+      const manual = captureManualValidation()({ ...runtime })
+      assert.equal(validationRequests.length, first + 2)
+      validationRequests[first + 1]!.resolve(
+        Result.ok({ ok: !preflightOk, message: 'manual verdict' })
+      )
+      await manual
+      const manualVerdict = getCachedProviderValidation(signature)
+      assert.equal(manualVerdict?.status, preflightOk ? 'invalid' : 'valid')
+      validationRequests[first]!.resolve(
+        Result.ok({ ok: preflightOk, message: 'preflight verdict' })
+      )
+      const result = await preflight
+      assert.equal(!!result.notice, !preflightOk, 'the caller keeps its own operation result')
+      assert.deepEqual(getCachedProviderValidation(signature), manualVerdict)
+    } finally {
+      restore()
+    }
+  })
+
+void test('a rejected preflight settles its own checking ticket and preserves the original rejection', async () => {
+  const restore = credentialedRuntime('preflight-rejected')
+  const signature = getProviderValidationSignature(FixtureProvider, runtime.apiKey, runtime.baseURL)
+  const first = validationRequests.length
+  const failure = new AppError('NETWORK', 'fixture transport rejected')
+  try {
+    const preflight = captureValidation()()
+    validationRequests[first]!.reject(failure)
+    await assert.rejects(preflight, (error: unknown) => error === failure)
+    assert.equal(getCachedProviderValidation(signature)?.status, 'invalid')
+    assert.equal(getCachedProviderValidation(signature)?.message, failure.message)
+  } finally {
+    restore()
+  }
+})
+
+void test('another pending preflight is not treated as a failed provider verdict', async () => {
+  const restore = credentialedRuntime('preflight-concurrent')
+  const signature = getProviderValidationSignature(FixtureProvider, runtime.apiKey, runtime.baseURL)
+  const first = validationRequests.length
+  try {
+    const validate = captureValidation()
+    const earlier = validate()
+    const later = validate()
+    assert.equal(validationRequests.length, first + 2)
+    validationRequests[first + 1]!.resolve(Result.ok({ ok: true, message: null }))
+    assert.equal((await later).notice, undefined)
+    const current = getCachedProviderValidation(signature)
+    validationRequests[first]!.resolve(Result.ok({ ok: false, message: 'earlier rejected' }))
+    assert.ok((await earlier).notice)
+    assert.deepEqual(getCachedProviderValidation(signature), current)
+  } finally {
+    restore()
   }
 })

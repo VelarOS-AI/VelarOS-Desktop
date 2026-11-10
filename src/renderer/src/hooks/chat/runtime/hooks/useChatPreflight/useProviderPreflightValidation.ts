@@ -7,6 +7,7 @@ import { useCallback } from 'react'
 
 import type { ChatNoticeMeta } from '@velaros-ai/ui/conversation'
 import { isBlank, isEmpty, isFalse, optionalWhenLazy, toNullable } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import {
   listDesktopModelProviderPresets,
@@ -24,8 +25,10 @@ import {
   parseCloudManagedModelOptionValue,
 } from '@/utils/model/modelOptions.utils'
 import {
+  beginProviderValidation,
   getCachedProviderValidation,
   getProviderValidationSignature,
+  getProviderValidationSignatureRevision,
   rememberProviderValidation,
   validateProviderRuntimeConfig,
 } from '@/utils/model/providerValidation.utils'
@@ -135,24 +138,34 @@ export function useProviderPreflightValidation(): {
     let providerAvailable = cachedValidation?.status === 'valid'
     let providerMessage = cachedValidation?.message
 
-    if (!cachedValidation) {
-      const result = await validateProviderRuntimeConfig({
-        provider,
-        enabled: true,
-        apiKey: effectiveApiKey,
-        baseURL: effectiveBaseURL,
-        defaultModel: effectiveModel,
-      })
+    if (!cachedValidation || cachedValidation.status === 'checking') {
+      const generation = beginProviderValidation(signature)
+      try {
+        const result = await validateProviderRuntimeConfig({
+          provider,
+          enabled: true,
+          apiKey: effectiveApiKey,
+          baseURL: effectiveBaseURL,
+          defaultModel: effectiveModel,
+          providerScript: providerPreset.providerScript,
+        })
 
-      providerAvailable = result.ok
-      providerMessage = result.ok
-        ? t('settings.providerValidationValid')
-        : result.message || t('settings.providerValidationInvalid')
-      rememberProviderValidation(
-        signature,
-        result.ok ? 'valid' : 'invalid',
-        toNullable(providerMessage)
-      )
+        providerAvailable = result.ok
+        providerMessage = result.ok
+          ? t('settings.providerValidationValid')
+          : result.message || t('settings.providerValidationInvalid')
+        // 本次预检仍返回自己的结果，但共享状态只接受当前票据，不能盖掉较新的手动校验。
+        if (getProviderValidationSignatureRevision(signature) === generation)
+          rememberProviderValidation(
+            signature,
+            result.ok ? 'valid' : 'invalid',
+            toNullable(providerMessage)
+          )
+      } catch (error) {
+        if (getProviderValidationSignatureRevision(signature) === generation)
+          rememberProviderValidation(signature, 'invalid', AppError.getMessage(error))
+        throw error
+      }
     }
 
     const providerPreflight: ProviderPreflightResult = {
