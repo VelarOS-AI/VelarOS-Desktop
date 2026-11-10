@@ -25,6 +25,7 @@ export function PreferencesSettingsSection(): ReactElement {
       <SettingsCard>
         <SettingsRow title={settings.language.label} description={settings.language.hint}>
           <Select
+            aria-label={settings.language.label}
             size="sm"
             value={settings.language.value}
             options={settings.language.options}
@@ -54,6 +55,7 @@ export function PreferencesSettingsSection(): ReactElement {
               <ArrowSquareOutIcon size={16} />
             </IconButton>
             <Switch
+              aria-label={settings.productAnalytics.label}
               checked={settings.productAnalytics.value}
               disabled={settings.productAnalytics.disabled}
               onCheckedChange={settings.productAnalytics.onChange}
@@ -70,6 +72,7 @@ export function PreferencesSettingsSection(): ReactElement {
             description={settings.advancedRuntime.permissionConfirmationMode.hint}
           >
             <Select
+              aria-label={settings.advancedRuntime.permissionConfirmationMode.label}
               size="sm"
               value={settings.advancedRuntime.permissionConfirmationMode.value}
               disabled={settings.advancedRuntime.permissionConfirmationMode.disabled}
@@ -83,6 +86,7 @@ export function PreferencesSettingsSection(): ReactElement {
             description={settings.advancedRuntime.systemNotificationsEnabled.hint}
           >
             <Switch
+              aria-label={settings.advancedRuntime.systemNotificationsEnabled.label}
               size="sm"
               checked={settings.advancedRuntime.systemNotificationsEnabled.value}
               disabled={settings.advancedRuntime.systemNotificationsEnabled.disabled}
@@ -95,6 +99,7 @@ export function PreferencesSettingsSection(): ReactElement {
             description={settings.advancedRuntime.debugFeaturesEnabled.hint}
           >
             <Switch
+              aria-label={settings.advancedRuntime.debugFeaturesEnabled.label}
               size="sm"
               checked={settings.advancedRuntime.debugFeaturesEnabled.value}
               onCheckedChange={settings.advancedRuntime.debugFeaturesEnabled.onChange}
