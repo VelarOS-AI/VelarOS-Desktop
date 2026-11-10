@@ -1,3 +1,4 @@
+import type { FeatureSelection } from '@velaros/ipc'
 import type { ReasoningLevel } from '@velaros/ipc/protocol'
 import { useMemoizedFn } from 'ahooks'
 
@@ -9,6 +10,7 @@ import type { QueuedComposerDraft } from '@/hooks/chat/composer/useQueuedCompose
 import type { ChatVirtualPasteReference } from '@/utils/chat/chatVirtualPasteReferences'
 
 interface ComposerDraftSlice {
+  features?: readonly FeatureSelection[]
   input: string
   files: readonly File[]
   browserElementSelections: readonly BrowserElementSelection[]
@@ -35,6 +37,7 @@ interface ComposerDraftMutableLike {
 
 interface SubmitComposerDraftFn {
   (args: {
+    features?: readonly FeatureSelection[]
     input: string
     files: readonly File[]
     browserElementSelections: readonly BrowserElementSelection[]
@@ -98,6 +101,7 @@ export function createChatPageComposerDraftInteractions({
         browserElementSelections,
         virtualPasteReferences,
         thinkingDepth: draft.thinkingDepth,
+        features: draft.features,
         goalMode: draft.goalMode,
         planMode: draft.planMode,
       })
@@ -117,6 +121,7 @@ export function createChatPageComposerDraftInteractions({
         isGuidance: canGuideCurrentTask,
         virtualPasteReferences,
         thinkingDepth: draft.thinkingDepth,
+        features: draft.features,
         goalMode: draft.goalMode,
         planMode: draft.planMode,
       })
@@ -129,6 +134,7 @@ export function createChatPageComposerDraftInteractions({
           browserElementSelections,
           virtualPasteReferences,
           thinkingDepth: draft.thinkingDepth,
+          features: draft.features,
           goalMode: draft.goalMode,
           planMode: draft.planMode,
         }
@@ -149,6 +155,7 @@ export function createChatPageComposerDraftInteractions({
         virtualPasteReferences: item.virtualPasteReferences,
         isGuidance: true,
         thinkingDepth: item.thinkingDepth,
+        features: item.features,
         goalMode: item.goalMode,
         planMode: item.planMode,
       })

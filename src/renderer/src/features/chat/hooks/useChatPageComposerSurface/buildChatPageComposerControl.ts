@@ -8,6 +8,7 @@ import type { ChatSuggestionItem } from '@velaros/ipc/protocol'
 import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
 import { optionalWhen } from '@velaros-ai/velaros/core'
 
+import { resolveFeatureSelection } from '@/features/features/featureSelection.utils'
 import type { ChatRuntimeState } from '@/hooks/chat/runtime/models/chatTypes'
 
 import type { UseChatPageComposerDraftQueueSubmissionReturn } from './useChatPageComposerDraftQueueSubmission'
@@ -22,6 +23,7 @@ interface BuildChatPageComposerControlArgs {
   stopStreaming: () => void
   wiring: Pick<
     UseChatPageComposerDraftQueueSubmissionReturn,
+    | 'featureCatalog'
     | 'composerDraft'
     | 'composerOptions'
     | 'handleSend'
@@ -69,6 +71,7 @@ export function buildChatPageComposerControl({
   wiring,
 }: BuildChatPageComposerControlArgs): ChatComposerControl {
   const { draft } = wiring.composerDraft
+  const featureCatalog = wiring.featureCatalog
   const isRunActive = resolveChatPageComposerRunActive({
     isStreaming: wiring.isStreaming,
     runtime,
@@ -137,6 +140,33 @@ export function buildChatPageComposerControl({
         onChange: wiring.composerDraft.setShowThinkingProcess,
       },
       features: {
+        ...(featureCatalog
+          ? {
+              availableFeatures: [
+                ...featureCatalog.features
+                  .filter((feature) => feature.installed && feature.enabled && feature.generation)
+                  .map((feature) => ({
+                    id: feature.generation!,
+                    label: feature.name,
+                    builtIn: feature.builtin,
+                    description: feature.description,
+                  })),
+                ...draft.features
+                  .filter(
+                    (selected) =>
+                      !featureCatalog.features.some(
+                        (feature) => feature.enabled && feature.generation === selected.generation
+                      )
+                  )
+                  .map((selected) => ({ id: selected.generation, label: selected.id })),
+              ],
+              selectedFeatureIds: draft.features.map((feature) => feature.generation),
+              onSelectedFeatureIdsChange: (ids: string[]) =>
+                wiring.composerDraft.setFeatures(
+                  resolveFeatureSelection(featureCatalog.features, draft.features, ids)
+                ),
+            }
+          : {}),
         browserElementSelections: draft.browserElementSelections,
         // 语音输入已下线：没有可用的转写，麦克风按钮不显示。
         voiceInput: false,

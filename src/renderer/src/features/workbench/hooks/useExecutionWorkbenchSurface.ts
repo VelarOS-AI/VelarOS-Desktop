@@ -29,6 +29,10 @@ interface ExecutionWorkbenchSurface {
     activeProjectRootPath: Nullable<string>
     isSystemWorkspaceActive: boolean
     projectRoots: ProjectRootEntry[]
+    selectOrCreateProjectWorkspaceContext: ReturnType<
+      typeof useChat
+    >['selectOrCreateActiveSessionProjectWorkspaceContext']
+    addWorkspaceToFolder: ReturnType<typeof useChat>['addWorkspaceToFolder']
   }
   execution: {
     answerInteraction: ReturnType<typeof useChat>['answerInteraction']
@@ -79,6 +83,9 @@ export function useExecutionWorkbenchSurface({
         : null,
       isSystemWorkspaceActive: isUnboundSpace(chat.chatRuntime.currentSession.space),
       projectRoots: workspace.workspaceOverview?.projectRoots ?? [],
+      selectOrCreateProjectWorkspaceContext:
+        chat.chatRuntime.selectOrCreateActiveSessionProjectWorkspaceContext,
+      addWorkspaceToFolder: chat.chatRuntime.addWorkspaceToFolder,
     },
     execution: {
       answerInteraction: chat.chatRuntime.answerInteraction,

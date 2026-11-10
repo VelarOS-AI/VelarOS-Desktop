@@ -16,14 +16,14 @@ import {
 import { createFreshFolder } from '@/hooks/chat/state/session/chatSessionFactories'
 import { PageIds } from '@/pages/registry/pageTypes'
 
-void test('Manual session navigation remains separate from the primary Teams entry', async () => {
+void test('原会话列表保留导航与三类创建，人才和团队仅增加独立入口', async () => {
   const initial = createFreshFolder({
     space: 'project',
     projectRef: '/work/Mars',
     title: 'Mars',
   })
   const folder = initial.folder
-  const session = { ...initial.session, personId: 'e9212aa1-3122-4413-b75e-3cc7ca6adaad' }
+  const session = { ...initial.session, personId: null }
   folder.title = 'Mars'
   const events: string[] = []
   let list!: SidebarSessionListControl
@@ -47,6 +47,10 @@ void test('Manual session navigation remains separate from the primary Teams ent
         return 'new-folder'
       },
       selectSession: (folderId: string) => events.push(`select:${folderId}`),
+      addWorkspaceToFolder: async (folderId: string, space: string) => {
+        events.push(`add:${folderId}:${space}`)
+        return true
+      },
       reorderSidebarFolders: noop,
       moveSidebarFolderMember: noop,
       setSidebarFolderPinned: noop,
@@ -89,21 +93,20 @@ void test('Manual session navigation remains separate from the primary Teams ent
         },
       })
     )
-    if (activePageId === 'chat') {
-      assert(listRendered)
-      const current: SidebarSessionListControl = list
-      assert.deepEqual(
-        current.folderGroups.map((group) => group.folderId),
-        [folder.id]
-      )
-      assert.deepEqual(
-        current.sessions.map((item) => item.memberSessionId),
-        [session.id]
-      )
-      assert.equal(current.activeSessionVisible, true)
-    } else assert.equal(listRendered, false)
-    assert.equal(navigation.pages[0]!.id, 'teams')
-    assert(navigation.pages.some((page) => page.id === 'chat'))
+    assert(listRendered)
+    const current: SidebarSessionListControl = list
+    assert.deepEqual(
+      current.folderGroups.map((group) => group.folderId),
+      [folder.id]
+    )
+    assert.deepEqual(
+      current.sessions.map((item) => item.memberSessionId),
+      [session.id]
+    )
+    assert.equal(current.activeSessionVisible, activePageId === 'chat')
+    assert.equal(navigation.pages[0]!.id, 'chat')
+    assert(navigation.pages.some((page) => page.id === 'people'))
+    assert(navigation.pages.some((page) => page.id === 'teams'))
   }
   renderToStaticMarkup(
     createElement(Sidebar, {
@@ -121,10 +124,11 @@ void test('Manual session navigation remains separate from the primary Teams ent
   const manualList: SidebarSessionListControl = list
   assert.equal(manualList.actions.onStartNewFolder(), 'new-folder')
   assert.deepEqual(events.splice(0), ['new-folder', 'nav:chat'])
-  manualList.actions.onAddPersonToFolder(folder.id)
-  assert.deepEqual(events.splice(0), [`select:${folder.id}`, 'nav:people'])
+  manualList.actions.onAddWorkspaceToFolder(folder.id, 'browser')
+  await Promise.resolve()
+  assert.deepEqual(events.splice(0), [`add:${folder.id}:browser`, 'nav:chat'])
   manualList.actions.onNavigateChat()
   assert.deepEqual(events.splice(0), ['nav:chat'])
   navigation.onNavigate('chat')
-  assert.deepEqual(events, ['nav:chat'])
+  assert.deepEqual(events, ['clear', 'nav:chat'])
 })

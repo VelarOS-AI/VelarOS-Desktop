@@ -184,6 +184,28 @@ test('chat IPC accepts explicit workspace or Person ownership but rejects an unc
   expect(schema.safeParse([request('invalid', 'not-a-person')]).success).toBe(false)
 })
 
+test('普通工作台手选能力传入执行，人员会话拒绝混入手选能力', async () => {
+  const f = await fixture()
+  const features = [{ id: 'review', generation: randomUUID(), grants: ['feature:review'] }]
+  const manual = { ...request('manual-features', null), features }
+  const schema = ChatIpcRequestArgSchemas[IpcChannel.Chat_Send]
+  expect(schema.safeParse([manual]).success).toBe(true)
+  const submission = f.runtime.resolve(manual.sessionId).submit(manual)
+  await expect(submission.accepted).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  await expect(submission.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  expect(f.opened[0].features).toEqual(features)
+  expect(f.opened[0].person).toBeUndefined()
+
+  const person = await f.people.create({ templateId: f.template.id, name: '测试人员' })
+  const mixed = { ...request('person-features', person.id), features }
+  expect(schema.safeParse([mixed]).success).toBe(false)
+  const rejected = f.runtime.resolve(mixed.sessionId).submit(mixed)
+  await expect(rejected.accepted).rejects.toMatchObject({ code: 'VALIDATION' })
+  await expect(rejected.completed).rejects.toMatchObject({ code: 'VALIDATION' })
+  expect(f.opened).toHaveLength(1)
+  expect(f.configurations()).toBe(1)
+})
+
 test('durable session identity rejects reassignment, other accounts, corrupt files and unbound legacy directories', async () => {
   const root = await mkdtemp(join(tmpdir(), 'velaros-person-bindings-'))
   cleanup.push(() => rm(root, { recursive: true, force: true }))

@@ -2,6 +2,7 @@ import type { DragEvent } from 'react'
 
 import { isBlank } from '@velaros-ai/velaros/core'
 
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { SidebarFolderGroup } from '@/hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
 import { type ChatSessionListItem } from '@/hooks/chat/runtime/hooks/useChat/index'
 import { isWorkspaceSessionRenameAllowed } from '@/hooks/chat/runtime/models/chatSessionRenamePolicy'
@@ -70,6 +71,7 @@ export function resolveSidebarKeyboardNavigationToggleAction(
 }
 
 export interface SidebarControl {
+  onShowBrowserStartPage?: () => void
   activePageId: PageId
   onNavigate: (page: PageId) => void
   collapsed: boolean
@@ -97,9 +99,7 @@ interface SidebarSessionListState {
 interface SidebarSessionListActions {
   onNavigateChat: () => void
   onStartNewFolder: () => string
-  onAddWorkspaceToFolder: (folderId: string) => void
-  /** 选定团队后打开人员目录，由人员入口创建独立执行会话。 */
-  onAddPersonToFolder: (folderId: string) => void
+  onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind) => void
   onReorderFolders: (orderedFolderIds: readonly string[]) => void
   onMoveSession: (request: SidebarFolderMemberMoveRequest) => void
   onSetFolderPinned: (folderId: string, pinned: boolean) => void
@@ -119,7 +119,7 @@ interface SidebarSessionListActions {
 export interface SidebarSessionListControl {
   collapsed: boolean
   sessions: ChatSessionListItem[]
-  /** 团队分组及其执行会话。主列表据此渲染；sessions 仍供搜索/键盘导航。 */
+  /** 会话组及其工作台成员，供列表和搜索使用。 */
   folderGroups: SidebarFolderGroup[]
   activeSessionId: string
   activeMemberSessionId: string

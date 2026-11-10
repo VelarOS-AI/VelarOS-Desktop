@@ -12,6 +12,13 @@ type Submission = Parameters<Options['submitComposerDraft']>[0]
 function fixture(active = false, supportsGuidance = true) {
   const files = [new File(['source'], 'source.txt')]
   const draft: Options['draft'] = {
+    features: [
+      {
+        id: 'review',
+        generation: '00000000-0000-4000-8000-000000000001',
+        grants: ['feature:review'],
+      },
+    ],
     input: '先只分析',
     files,
     browserElementSelections: [],
@@ -81,6 +88,7 @@ void test('运行中输入框发送默认排队，保留附件与模式且不提
   assert.equal(f.queued[0].files[0], f.files[0])
   assert.equal(f.queued[0].thinkingDepth, f.draft.thinkingDepth)
   assert.equal(f.queued[0].goalMode, f.draft.goalMode)
+  assert.deepEqual(f.queued[0].features, f.draft.features)
   assert.equal(f.clears, 1)
 })
 
@@ -110,6 +118,7 @@ void test('准入拒绝和提交异常均恢复提交的正文附件', async () 
   assert.equal(f.clears, 1)
   assert.equal(f.restored[0].value, f.draft.input)
   assert.strictEqual(f.restored[0].files, f.files)
+  assert.deepEqual(f.restored[0].features, f.draft.features)
   f.options.submitComposerDraft = async () => {
     throw new Error('admission failed')
   }
@@ -337,7 +346,8 @@ void test('真实提交控制器固定目标会话并返回底层准入结果', 
       showLimitViolation: () => {},
       buildMessage: async () => base,
       validateBeforeSend: async () => true,
-      sendMessage: async (_submission, options) => {
+      sendMessage: async (submission, options) => {
+        assert.deepEqual(submission.features, f.draft.features)
         target = options.sessionId
         return accepted
       },

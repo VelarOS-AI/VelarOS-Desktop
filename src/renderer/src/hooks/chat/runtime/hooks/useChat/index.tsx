@@ -185,9 +185,18 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       answerInteraction,
       stopStreaming,
       translateThinkingBlock,
+      startNewChat: sessionActions.startNewChat,
       startNewFolder: sessionActions.startNewFolder,
       clearActiveSessionSelection: sessionActions.clearActiveSessionSelection,
       selectSession: sessionActions.selectSession,
+      selectActiveSessionWorkspaceContext: sessionActions.selectActiveSessionWorkspaceContext,
+      selectOrCreateActiveSessionProjectWorkspaceContext:
+        sessionActions.selectOrCreateActiveSessionProjectWorkspaceContext,
+      selectOrCreateActiveSessionBrowserWorkspaceContext:
+        sessionActions.selectOrCreateActiveSessionBrowserWorkspaceContext,
+      selectOrCreateActiveSessionSystemWorkspaceContext:
+        sessionActions.selectOrCreateActiveSessionSystemWorkspaceContext,
+      addWorkspaceToFolder: sessionActions.addWorkspaceToFolder,
       reorderSidebarFolders: sessionActions.reorderSidebarFolders,
       moveSidebarFolderMember: sessionActions.moveSidebarFolderMember,
       setSidebarFolderPinned: sessionActions.setSidebarFolderPinned,
@@ -212,6 +221,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       isLoadingOlderMessages,
       loadOlderMessages,
       sendMessage,
+      sessionActions.addWorkspaceToFolder,
       sessionActions.archiveSession,
       sessionActions.archiveWorkspace,
       sessionActions.clearActiveSessionSelection,
@@ -221,11 +231,16 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       sessionActions.renameSession,
       sessionActions.reorderSidebarFolders,
       sessionActions.moveSidebarFolderMember,
+      sessionActions.selectActiveSessionWorkspaceContext,
+      sessionActions.selectOrCreateActiveSessionBrowserWorkspaceContext,
+      sessionActions.selectOrCreateActiveSessionProjectWorkspaceContext,
+      sessionActions.selectOrCreateActiveSessionSystemWorkspaceContext,
       sessionActions.selectSession,
       sessionActions.setSessionGoalMode,
       sessionActions.setSidebarFolderPinned,
       sessionActions.setSidebarFolderMemberPinned,
       sessionActions.setSessionModelSelection,
+      sessionActions.startNewChat,
       sessionActions.startNewFolder,
       sessionActions.unarchiveSession,
       sessionActions.unarchiveWorkspace,
@@ -300,6 +315,7 @@ function useChatSessionList(): ChatSessionListContextValue & ChatContextSessionA
 interface ChatAppShellSlice {
   currentSessionId: string
   currentSessionFolderId: Nullable<string>
+  currentSessionSpace: ChatSession['space']
   currentSessionResourceView: ChatSession['resourceView']
   currentSessionRootPath: Nullable<string>
   currentSessionWorkspaceVersion: number
@@ -337,6 +353,7 @@ function selectChatAppShellSlice(state: ChatStoreState): ChatAppShellSlice {
   return {
     currentSessionId: currentSession.id,
     currentSessionFolderId: currentSession.folderId,
+    currentSessionSpace: currentSession.space,
     currentSessionResourceView: currentSession.resourceView,
     currentSessionRootPath: currentSession.rootPath,
     currentSessionWorkspaceVersion: currentSession.workspaceVersion,
@@ -358,6 +375,7 @@ function areChatAppShellSlicesEqual(left: ChatAppShellSlice, right: ChatAppShell
   return (
     left.currentSessionId === right.currentSessionId &&
     left.currentSessionFolderId === right.currentSessionFolderId &&
+    left.currentSessionSpace === right.currentSessionSpace &&
     left.currentSessionResourceView === right.currentSessionResourceView &&
     left.currentSessionRootPath === right.currentSessionRootPath &&
     left.currentSessionWorkspaceVersion === right.currentSessionWorkspaceVersion &&

@@ -8,6 +8,7 @@ import {
 } from '../../../../src/main/domain/rules/WindowPolicy'
 import {
   BrowserArtifactsWindowFrameName,
+  BrowserChatPopoutWindowFrameName,
   BrowserUserScriptsWindowFrameName,
   ChatCommandConsoleWindowFrameName,
 } from '../../../../src/shared/constants/windows'
@@ -21,7 +22,11 @@ void describe('internal popout window policy', () => {
       }),
       'command-console'
     )
-    for (const frameName of [BrowserArtifactsWindowFrameName, BrowserUserScriptsWindowFrameName])
+    for (const frameName of [
+      BrowserChatPopoutWindowFrameName,
+      BrowserArtifactsWindowFrameName,
+      BrowserUserScriptsWindowFrameName,
+    ])
       assert.equal(
         resolveInternalPopoutWindowKind({ frameName, url: 'about:blank' }),
         'browser-panel'

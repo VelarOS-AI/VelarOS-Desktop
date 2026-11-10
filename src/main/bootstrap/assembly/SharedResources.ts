@@ -1,3 +1,4 @@
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 import BetterSqlite3 from 'better-sqlite3'
@@ -15,7 +16,11 @@ import { createHttpClient } from '../../infrastructure/HttpClient'
 import { createDataRootLock } from '../../infrastructure/storage/DataRootLock'
 import { createDataRootSchemaGuard } from '../../infrastructure/storage/DataRootSchemaGuard'
 import { createFileSecureStorage } from '../../infrastructure/storage/FileSecureStorage'
+import { createProjectDirectoryStore } from '../../infrastructure/storage/ProjectDirectoryStore'
 import { createStoragePathService } from '../../infrastructure/storage/StoragePathService'
+
+/** 默认项目容器由宿主提供，名称和独占创建由存储负责。 */
+export const projectDirectoryStore = createProjectDirectoryStore(join(homedir(), 'VelarOSProjects'))
 
 const { app } = electron
 

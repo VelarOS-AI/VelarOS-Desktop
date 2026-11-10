@@ -22,6 +22,10 @@ export type PagePath = `/${string}`
 export interface PageRouteContext {
   chat: {
     conversationVersion: number
+    browserStartPageActive: boolean
+    onCloseBrowserStartPage: () => void
+    onOpenBrowserStartPage: () => void
+    onBrowserLayoutActiveChange: (active: boolean) => void
     debugOpen: boolean
     onDebugOpenChange: (open: boolean | ((previous: boolean) => boolean)) => void
     onOpenSettingsLocation: (tab: SettingsTab, focus: SettingsFocusTarget) => void

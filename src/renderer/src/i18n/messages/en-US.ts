@@ -20,7 +20,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     copyConfigurationTitle: 'Copy person configuration',
     copyConfigurationDescription: 'Copy configuration without memory.',
     title: 'People',
-    addPerson: 'Add person',
+
     create: 'Create person',
     creating: 'Creating…',
     createTitle: 'Create a person',
@@ -28,7 +28,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     templateUnavailable: 'Template removed',
     templatesEmpty: 'No templates',
     configuration: 'Configuration',
-    newGroup: 'New group',
+
     untitledGroup: 'Untitled group',
     name: 'Name',
     namePlaceholder: 'Enter a recognizable name',
@@ -42,7 +42,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     toolsTitle: 'Default tools',
     capabilities: 'Extended capabilities',
     startWork: 'Start work',
-    startWorkTitle: 'Assign work to {name}',
+
     workRecords: 'Related work',
     noWork: 'This person has no available work records yet.',
     openWork: 'Open work',
@@ -112,6 +112,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     phaseSynthesizing: 'Writing response',
   },
   common: {
+    chat: 'Chat',
     save: 'Save',
     breadcrumb: 'Breadcrumb',
     calendar: 'Calendar',
@@ -320,7 +321,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     noExecution: 'No execution yet',
     unknownPerson: 'Unknown person',
     selectLeader: 'Select a person from the talent pool',
-    workspaces: 'Workspaces',
+
     executionHistory: 'Execution history',
     pendingExecution: 'Waiting for execution',
     phase: {
@@ -348,15 +349,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     },
   },
   workspace: {
-    groupsTitle: 'Chat groups',
-    startTitle: 'Choose a workspace',
-    startDescription:
-      'Use a daily, project, or browser workspace directly, or choose a person with an independent identity and memory.',
-    addWorkspace: 'Add workspace',
-    createAction: 'Create workspace',
-    creating: 'Creating…',
-    peopleAlternative: 'Assign work through People',
-    browserUrlRequired: 'Enter a web address.',
     systemRoot: 'Daily tasks',
     systemRootHint: 'Everyday tasks and light coding',
     systemStartTitle: 'Start with a daily task',
@@ -375,6 +367,56 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     folderRegistrySaveFailedHint:
       'The disk write failed. This folder change was not applied; fix the issue and try again.',
     operationFailed: 'Workspace action failed',
+
+    projectCreateLocationHint: 'Will be created in ~/VelarOSProjects',
+
+    newProjectPlaceholder: 'New project',
+
+    projectNameDialogTitle: 'Project name',
+
+    createProject: 'New project',
+
+    openProject: 'Open existing project',
+
+    recentProjects: 'Recent projects',
+
+    launchUsageActivityCell: '{date}: {tokens} tokens',
+
+    launchUsageActivityHint: 'Darker cells mean higher usage',
+
+    launchUsageActivity: 'Daily activity',
+
+    launchUsageFavoriteModel: 'Top model',
+
+    launchUsageCostHint: 'Totals calculable records only; missing data is skipped',
+
+    launchUsageCost: 'Estimated cost',
+
+    launchUsageActiveDaysHint: 'Grouped by local date',
+
+    launchUsageActiveDays: 'Active days',
+
+    launchUsageInputOutput: 'Input {input} / output {output}',
+
+    launchUsageTokens: 'Total tokens',
+
+    launchUsageRange: 'This month',
+
+    launchUsageSubtitle: 'Model usage recorded by VelarOS',
+
+    launchUsageTitle: 'Usage this month',
+
+    launchAriaLabel: 'Available workspaces',
+
+    launchDescription: 'Choose the workspace that fits this task.',
+
+    launchTitle: 'Start from a workspace',
+
+    launchEyebrow: 'VELAROS',
+
+    select: 'Select workspace',
+
+    add: 'Add workspace',
   },
   browser: {
     stageTitle: 'Browser',
@@ -507,6 +549,22 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     userScriptsFieldEnabled: 'Enable after saving',
     userScriptsFieldEnabledHint:
       'Agent-created scripts remain off until you explicitly enable them.',
+
+    resizeLinkedChat: 'Resize browser linked chat',
+
+    hideLinkedChat: 'Hide linked chat',
+
+    showLinkedChat: 'Show linked chat',
+
+    hideWorkspacePanel: 'Hide browser area',
+
+    showWorkspacePanel: 'Show browser area',
+
+    openLinkedChatWindow: 'Pop out chat',
+
+    linkedChatWindow: 'Current session chat',
+
+    linkedChat: 'Current session',
   },
   sidebar: {
     updateAvailableLabel: 'Download VelarOS {version}',
@@ -530,7 +588,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     expand: 'Expand navigation',
     collapse: 'Collapse navigation',
     newChat: 'New chat',
-    newFolder: 'Create team',
+    newFolder: 'New folder',
     reorderFolder: 'Drag to reorder folder',
     pinFolder: 'Pin folder',
     unpinFolder: 'Unpin folder',
@@ -576,6 +634,12 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     browserPreviewWaiting: 'Waiting for this session to open a browser page…',
     browserPreviewInvalid: 'Invalid observation window target — no browser page to follow.',
     browserPreviewNeverReady: 'No live frames for this page.',
+
+    addWorkspaceToFolder: 'Add workspace to this folder',
+
+    newConversationTitle: 'New conversation',
+
+    sessions: 'Conversations',
   },
   archive: {
     title: 'Archive',
@@ -1097,6 +1161,24 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     guideDismiss: 'End guide',
     guideAnswerFailed: 'Could not submit the guide response',
     guideAnswerExpired: 'This guide has ended or its response has already been handled.',
+
+    workspaceIslandBody:
+      'The island at the top shows the workspaces in this conversation. Switch between them quickly or add a project or web workspace so one goal can continue across environments.',
+
+    workspaceIslandTitle: 'Switch workspaces from the top island',
+
+    workspacePickerBody:
+      'Back on the main screen, choose Daily tasks, Project development, or Web workspace in the highlighted area. VelarOS opens the matching environment when you click one.',
+
+    workspacePickerTitle: 'Choose a workspace to begin',
+
+    openChatBody: 'Click the highlighted Chat item on the left to return to workspace selection.',
+
+    openChatTitle: 'Click Chat to open the main screen',
+
+    stageWorkspaceBody: 'Choose a task environment and switch workspaces from the top island.',
+
+    stageWorkspaceTitle: 'Workspaces and the island',
   },
   tasksPage: {
     backgroundTitle: 'Background tasks',
@@ -1136,8 +1218,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       accountRequired: 'Sign in to manage people or access person memory.',
       accountChanged: 'The account has changed. Reopen the current page.',
       personRequired: 'Choose a workspace or person before starting work.',
-      teamUnavailable: 'This team is unavailable. Select another team.',
-      workStartFailed: 'Work cannot start yet. Wait for teams to load and try again.',
+
       sessionPersonRequired:
         'This session has no execution identity. Start from a workspace or People.',
       sessionBindingConflict:
@@ -1292,6 +1373,12 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
         'The local credential key is corrupted. Please configure the affected credentials again.',
       credentialPayloadInvalid:
         'The local credential data is corrupted. Please configure the affected credentials again.',
+
+      projectNameInvalid: 'Invalid project name. Enter a valid directory name.',
+      projectOutsideRoot: 'The project directory is outside the default project space.',
+      projectExists: 'A project directory with this name already exists. Choose another name.',
+      projectCreateFailed:
+        'Failed to create the project directory. Check directory permissions and try again.',
     },
   },
 })

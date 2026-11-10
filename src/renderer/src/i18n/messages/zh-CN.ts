@@ -20,7 +20,7 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     copyConfigurationTitle: '创建人员配置副本',
     copyConfigurationDescription: '仅复制配置，不复制记忆。',
     title: '人才库',
-    addPerson: '添加人员',
+
     create: '创建人员',
     creating: '正在创建…',
     createTitle: '创建人员',
@@ -28,7 +28,7 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     templateUnavailable: '模板已移除',
     templatesEmpty: '暂无模板',
     configuration: '配置',
-    newGroup: '新建会话组',
+
     untitledGroup: '未命名会话组',
     name: '姓名',
     namePlaceholder: '输入便于识别的姓名',
@@ -42,7 +42,7 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     toolsTitle: '默认工具',
     capabilities: '扩展能力',
     startWork: '开始工作',
-    startWorkTitle: '为 {name} 安排工作',
+
     workRecords: '相关工作',
     noWork: '该人员暂无可查看的工作记录。',
     openWork: '打开工作',
@@ -107,6 +107,7 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     phaseSynthesizing: '生成回复中',
   },
   common: {
+    chat: '聊天',
     save: '保存',
     breadcrumb: '面包屑导航',
     calendar: '日历',
@@ -308,7 +309,7 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     noExecution: '尚未开始执行',
     unknownPerson: '未知人员',
     selectLeader: '从人才库选择人员',
-    workspaces: '工作台',
+
     executionHistory: '执行记录',
     pendingExecution: '等待执行',
     phase: {
@@ -336,14 +337,6 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     },
   },
   workspace: {
-    groupsTitle: '会话组',
-    startTitle: '选择工作区开始',
-    startDescription: '直接使用日常任务、项目或浏览器工作区，也可以选择具有独立身份和记忆的人员。',
-    addWorkspace: '添加工作区',
-    createAction: '创建工作区',
-    creating: '正在创建…',
-    peopleAlternative: '通过人才库安排人员工作',
-    browserUrlRequired: '请输入网页地址。',
     systemRoot: '日常任务',
     systemRootHint: '处理日常事务与轻量编码',
     systemStartTitle: '开始处理日常任务',
@@ -359,6 +352,56 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     sessionSaveFailedHint: '已取消本次关闭。请检查磁盘空间和写入权限后重试。',
     folderRegistrySaveFailedHint: '磁盘写入失败；本次目录变更没有生效，请修复后重试。',
     operationFailed: '工作区操作失败',
+
+    projectCreateLocationHint: '将创建在 ~/VelarOSProjects',
+
+    newProjectPlaceholder: '新项目',
+
+    projectNameDialogTitle: '项目名称',
+
+    createProject: '新建项目',
+
+    openProject: '打开已有项目',
+
+    recentProjects: '最近使用的项目',
+
+    launchUsageActivityCell: '{date}：{tokens} 词元',
+
+    launchUsageActivityHint: '颜色越深，用量越高',
+
+    launchUsageActivity: '每日活动',
+
+    launchUsageFavoriteModel: '常用模型',
+
+    launchUsageCostHint: '仅合计可计算的记录，缺失项已忽略',
+
+    launchUsageCost: '预估费用',
+
+    launchUsageActiveDaysHint: '按本地日期统计',
+
+    launchUsageActiveDays: '活跃天数',
+
+    launchUsageInputOutput: '输入 {input} / 输出 {output}',
+
+    launchUsageTokens: '总词元',
+
+    launchUsageRange: '本月',
+
+    launchUsageSubtitle: '来自 VelarOS 已记录的模型用量',
+
+    launchUsageTitle: '本月使用概览',
+
+    launchAriaLabel: '可用工作区',
+
+    launchDescription: '选择适合当前任务的工作区。',
+
+    launchTitle: '从一个工作区开始',
+
+    launchEyebrow: 'VELAROS',
+
+    select: '选择工作区',
+
+    add: '添加工作区',
   },
   browser: {
     stageTitle: '浏览器',
@@ -486,6 +529,22 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     userScriptsFieldSource: 'JavaScript 源码',
     userScriptsFieldEnabled: '保存后启用',
     userScriptsFieldEnabledHint: '智能体创建的脚本默认关闭，需由你明确启用。',
+
+    resizeLinkedChat: '调整浏览器联动对话宽度',
+
+    hideLinkedChat: '隐藏联动对话',
+
+    showLinkedChat: '显示联动对话',
+
+    hideWorkspacePanel: '隐藏浏览器区域',
+
+    showWorkspacePanel: '显示浏览器区域',
+
+    openLinkedChatWindow: '弹出聊天窗口',
+
+    linkedChatWindow: '当前会话聊天',
+
+    linkedChat: '当前会话',
   },
   sidebar: {
     updateAvailableLabel: '下载 VelarOS {version}',
@@ -507,7 +566,7 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     expand: '展开导航',
     collapse: '收起导航',
     newChat: '新对话',
-    newFolder: '创建团队',
+    newFolder: '新建文件夹',
     reorderFolder: '拖拽调整文件夹顺序',
     pinFolder: '置顶文件夹',
     unpinFolder: '取消置顶文件夹',
@@ -551,6 +610,12 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     browserPreviewWaiting: '等待该会话打开浏览器页面…',
     browserPreviewInvalid: '观察窗参数无效，无法定位浏览器页面。',
     browserPreviewNeverReady: '这张页面取不到实时画面。',
+
+    addWorkspaceToFolder: '在此目录添加工作区',
+
+    newConversationTitle: '新会话',
+
+    sessions: '会话',
   },
   archive: {
     title: '归档',
@@ -1046,6 +1111,24 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     guideDismiss: '结束引导',
     guideAnswerFailed: '引导应答提交失败',
     guideAnswerExpired: '此引导已结束或应答已处理。',
+
+    workspaceIslandBody:
+      '顶部灵动岛显示当前会话里的工作区。你可以在这里快速切换，也可以继续添加项目或网页工作区，让同一个目标在不同环境中衔接。',
+
+    workspaceIslandTitle: '用顶部灵动岛切换工作区',
+
+    workspacePickerBody:
+      '回到主界面后，从高亮区域选择日常任务、项目开发或网页办公。点击任意一个工作区，VelarOS 会为它打开对应的工作环境。',
+
+    workspacePickerTitle: '选择一个工作区开始',
+
+    openChatBody: '点击左侧高亮的「对话」，回到可以选择工作区的主界面。',
+
+    openChatTitle: '点击对话进入主界面',
+
+    stageWorkspaceBody: '选择任务环境，并用顶部灵动岛切换工作区。',
+
+    stageWorkspaceTitle: '工作区与灵动岛',
   },
   tasksPage: {
     backgroundTitle: '后台任务',
@@ -1090,8 +1173,7 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
       accountRequired: '请登录后再管理人员或使用人员记忆。',
       accountChanged: '账号状态已变化，请重新打开当前页面。',
       personRequired: '请选择工作区或人员后再开始工作。',
-      teamUnavailable: '该团队不可用，请重新选择团队。',
-      workStartFailed: '暂时无法开始工作，请等待团队列表加载完成后重试。',
+
       sessionPersonRequired: '该会话尚未确定执行身份，请从工作区或人才库入口开始工作。',
       sessionBindingConflict: '该会话的执行身份或账号与已保存的绑定不一致。请开始新的工作。',
       sessionBindingInvalid: '执行会话的人员绑定无法读取，原有数据已保留。',
@@ -1226,6 +1308,11 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
       cloudStateVersionInvalid: '本地账号状态版本不受支持，请重新登录。',
       credentialKeyInvalid: '本地凭据密钥已损坏，请重新配置相关凭据。',
       credentialPayloadInvalid: '本地凭据数据已损坏，请重新配置相关凭据。',
+
+      projectNameInvalid: '项目名称无效，请输入有效的文件夹名称。',
+      projectOutsideRoot: '项目目录超出默认项目空间。',
+      projectExists: '同名项目文件夹已存在，请更换名称。',
+      projectCreateFailed: '创建项目文件夹失败，请检查目录权限后重试。',
     },
   },
 })

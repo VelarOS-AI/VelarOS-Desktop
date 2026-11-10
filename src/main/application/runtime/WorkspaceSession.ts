@@ -199,7 +199,7 @@ export class WorkspaceSession {
       const tools = person?.configuration.tools ?? descriptor.environment.modules
       const defaults = descriptor.defaultSkills
       const features = this.dependencies.features
-      const selected: FeatureSelection[] = []
+      const selected: FeatureSelection[] = person ? [] : [...(options.features ?? [])]
       const references = person?.configuration.capabilities ?? []
       if (features && references.length) {
         const catalog = await features.catalog()
@@ -216,7 +216,7 @@ export class WorkspaceSession {
           selected.push({ id, generation: feature.generation, grants: feature.grants })
         }
       }
-      if (!features && (!isEmpty(references) || !isEmpty(defaults)))
+      if (!features && (!isEmpty(selected) || !isEmpty(references) || !isEmpty(defaults)))
         throw userFacingError('UNAVAILABLE', 'Feature service is required by this workspace.', {
           key: 'errors.conversation.featuresUnavailable',
         })

@@ -209,7 +209,7 @@ export function createFolder({
   }
 }
 
-export interface CreateSessionOptions {
+interface CreateSessionOptions {
   id?: string
   personId?: LooseOptional<string>
   /** 所属 folder id；省略时默认 = 该会话自身 id（自成一个 folder，主要用于测试/独立成员）。 */

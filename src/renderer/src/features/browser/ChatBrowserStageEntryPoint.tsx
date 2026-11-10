@@ -6,6 +6,7 @@ import {
   useChatBrowserWorkspaceSurface,
   type UseChatBrowserWorkspaceSurfaceOptions,
 } from './hooks/useChatBrowserWorkspaceSurface'
+import { BrowserStageModule, type BrowserStageModuleProps } from './BrowserStageModule'
 import {
   ChatBrowserStageSurface,
   type ChatBrowserStageSurfaceProps,
@@ -19,9 +20,19 @@ const LazyBrowserElementPickerButton = lazy(async () =>
 
 interface ChatBrowserStageEntryPointProps
   extends
-    Omit<ChatBrowserStageSurfaceProps, 'browserSurface' | 'stageToolbarSlot'>,
+    Omit<BrowserStageModuleProps, 'browserSurface' | 'stageToolbarSlot'>,
     UseChatBrowserWorkspaceSurfaceOptions {
   onBrowserElementPicked: (selection: BrowserElementSelection) => void
+  workspaceLayout?: Pick<
+    ChatBrowserStageSurfaceProps,
+    | 'chatPane'
+    | 'fullChatPane'
+    | 'chromeState'
+    | 'debugPane'
+    | 'initialBrowserSideChatOpen'
+    | 'sideChatNavigatorAvailable'
+    | 'onOpenBrowserHome'
+  >
 }
 
 export function ChatBrowserStageEntryPoint({
@@ -35,6 +46,7 @@ export function ChatBrowserStageEntryPoint({
   onScreenshotCaptured,
   isWorkspaceMutating,
   sessionId,
+  workspaceLayout,
   ...surfaceProps
 }: ChatBrowserStageEntryPointProps): ReactElement {
   const browserSurface = useChatBrowserWorkspaceSurface({
@@ -57,13 +69,16 @@ export function ChatBrowserStageEntryPoint({
     </Suspense>
   )
 
-  return (
-    <ChatBrowserStageSurface
-      {...surfaceProps}
-      browserSurface={browserSurface}
-      isWorkspaceMutating={isWorkspaceMutating}
-      sessionId={sessionId}
-      stageToolbarSlot={stageToolbarSlot}
-    />
+  const commonProps = {
+    ...surfaceProps,
+    browserSurface,
+    isWorkspaceMutating,
+    sessionId,
+    stageToolbarSlot,
+  }
+  return workspaceLayout ? (
+    <ChatBrowserStageSurface {...commonProps} {...workspaceLayout} isBrowserLayoutActive />
+  ) : (
+    <BrowserStageModule {...commonProps} />
   )
 }

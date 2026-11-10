@@ -149,7 +149,15 @@ void test('队列经 JSON 冷恢复保留内容、附件、思考深度和会话
   const { waitForComposerFiles } =
     await import('../../../../../src/renderer/src/hooks/chat/composer/composerPersistence')
   const original = new QueuedComposerDraftStore()
-  const first = original.enqueue('a', { ...input('引导一'), thinkingDepth: 'high' })
+  const features = [
+    {
+      id: 'review',
+      generation: '00000000-0000-4000-8000-000000000001',
+      grants: ['feature:review'],
+    },
+  ]
+  const first = original.enqueue('a', { ...input('引导一'), thinkingDepth: 'high', features })
+  features[0].grants.push('velaros:project')
   original.enqueue('a', input('引导二'))
   original.enqueue('b', input('另一个会话'))
   await waitForComposerFiles()
@@ -168,6 +176,13 @@ void test('队列经 JSON 冷恢复保留内容、附件、思考深度和会话
     ['引导一', '引导二']
   )
   assert.equal(restored.snapshot('a').drafts[0].thinkingDepth, 'high')
+  assert.deepEqual(restored.snapshot('a').drafts[0].features, [
+    {
+      id: 'review',
+      generation: features[0].generation,
+      grants: ['feature:review'],
+    },
+  ])
   assert.equal(await restored.snapshot('a').drafts[0].files[0].text(), 'document')
   assert.equal(restored.snapshot('b').drafts[0].value, '另一个会话')
   let calls = 0
@@ -191,6 +206,7 @@ void test('输入草稿及设置经冷恢复按会话独立保留，迟到水合
   const scope = 'draft-roundtrip'
   const draft = {
     input: '未发送消息',
+    features: [],
     files: [],
     browserElementSelections: [],
     thinkingDepth: 'high' as const,

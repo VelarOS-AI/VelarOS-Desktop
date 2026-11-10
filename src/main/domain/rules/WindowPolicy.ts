@@ -3,6 +3,7 @@ import type { RuntimePlatform } from '@velaros-ai/velaros/core/platform/contract
 
 import {
   BrowserArtifactsWindowFrameName,
+  BrowserChatPopoutWindowFrameName,
   BrowserUserScriptsWindowFrameName,
   ChatCommandConsoleWindowFrameName,
 } from '@shared/constants/windows'
@@ -84,6 +85,7 @@ function resolveInternalPopoutWindowKind(input: {
   if (input.url !== 'about:blank') return null
   if (input.frameName === ChatCommandConsoleWindowFrameName) return 'command-console'
   if (
+    input.frameName === BrowserChatPopoutWindowFrameName ||
     input.frameName === BrowserArtifactsWindowFrameName ||
     input.frameName === BrowserUserScriptsWindowFrameName
   )

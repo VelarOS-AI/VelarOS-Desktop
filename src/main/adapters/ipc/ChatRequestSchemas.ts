@@ -2,6 +2,7 @@ import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
 import { isSerializedMessage, type SerializedMessage } from '@velaros/ipc/protocol'
 import { z } from 'zod'
 
+import { SkillLimits } from '@velaros-ai/capabilities/skills/contracts'
 import { isBlank } from '@velaros-ai/velaros/core'
 import { ReasoningLevels } from '@velaros-ai/velaros/model/contracts'
 
@@ -32,9 +33,32 @@ const ChatSendRequestSchema = z
     space: RequiredStringSchema.optional(),
     hookSubmission: HookTaskSubmissionSchema.optional(),
     reasoningLevel: z.enum(ReasoningLevels).optional(),
+    features: z
+      .array(
+        z.strictObject({
+          id: z.string().min(1).max(214),
+          generation: z.uuid(),
+          grants: z
+            .array(
+              z
+                .string()
+                .regex(
+                  /^(?:(?:skill|feature):[a-z][a-z0-9-]*|velaros:[a-z][a-z0-9-]*|project:language:[a-z][a-z0-9-]*)$/u
+                )
+            )
+            .max(SkillLimits.capabilities),
+        })
+      )
+      .max(SkillLimits.selection)
+      .optional(),
     message: UserMessageSchema,
   })
   .superRefine((request, context) => {
+    if (request.personId && request.features?.length)
+      context.addIssue({
+        code: 'custom',
+        message: 'Person capabilities must come from its configuration.',
+      })
     if (request.personId === undefined && !request.hookSubmission)
       context.addIssue({
         code: 'custom',

@@ -41,6 +41,7 @@ const IpcRequestArgSchemas = {
   ...AssistanceIpcRequestArgSchemas,
   ...ConfigIpcRequestArgSchemas,
   [IpcChannel.System_PickDirectory]: EmptyArgsSchema,
+  [IpcChannel.Project_CreateDirectory]: single(z.object({ name: z.string() })),
   ...WorkspaceIpcRequestArgSchemas,
   ...ProjectFilesIpcRequestArgSchemas,
   ...BackgroundTasksIpcRequestArgSchemas,

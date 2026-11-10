@@ -28,12 +28,21 @@ function readRendererSources(): Array<{ path: string; text: string }> {
 void describe('new user tour', () => {
   void test('keeps the stable first-run tour short and deterministic', () => {
     assert.equal(NewUserTour.id, 'new-user')
-    assert.equal(NewUserTour.version, 52)
+    assert.equal(NewUserTour.version, 53)
     assert.equal(NewUserTour.steps[0]?.titleKey, 'tour.welcomeTitle')
     assert.equal(NewUserTour.steps[0]?.stageMenu, true)
     assert.deepEqual(
       NewUserTour.steps.map((step) => step.id),
-      ['welcome', 'open-settings', 'model-setup', 'profile-feedback', 'profile-invite']
+      [
+        'welcome',
+        'open-settings',
+        'model-setup',
+        'open-chat',
+        'workspace-picker',
+        'workspace-island',
+        'profile-feedback',
+        'profile-invite',
+      ]
     )
   })
 
@@ -66,7 +75,7 @@ void describe('new user tour', () => {
   void test('groups configuration and profile guidance into selectable stages', () => {
     assert.deepEqual(
       NewUserTour.stages?.map((stage) => stage.id),
-      ['model', 'community']
+      ['model', 'workspace', 'community']
     )
     for (const stage of NewUserTour.stages ?? []) {
       assert.deepEqual(

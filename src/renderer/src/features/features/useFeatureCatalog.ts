@@ -9,7 +9,7 @@ import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { rendererIpc } from '@/ipc'
 
 /** 设置页和聊天候选订阅同一个能力库，迟到的列表不会覆盖较新状态。 */
-export function useFeatureCatalog() {
+export function useFeatureCatalog(enabled = true) {
   const { locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const localeLatest = useLatest(locale)
   const [features, setFeatures] = useState<readonly DesktopFeature[]>([])
@@ -37,6 +37,7 @@ export function useFeatureCatalog() {
     }
   }, [showError])
   useEffect(() => {
+    if (!enabled) return
     mounted.current = true
     const release = rendererIpc.settings.onFeaturesChanged(() => void refresh())
     void refresh()
@@ -44,6 +45,6 @@ export function useFeatureCatalog() {
       mounted.current = false
       release()
     }
-  }, [refresh])
-  return { features, loading, refresh, showError, mounted }
+  }, [enabled, refresh])
+  return { features, loading: enabled && loading, refresh, showError, mounted }
 }

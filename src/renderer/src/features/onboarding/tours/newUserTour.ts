@@ -1,17 +1,26 @@
-import { OnboardingSidebarPageSelectedEventName } from '@/utils/onboardingInteractionEvents'
+import {
+  OnboardingSidebarPageSelectedEventName,
+  OnboardingWorkspaceDemoSelectedEventName,
+} from '@/utils/onboardingInteractionEvents'
 
 import type { TourDefinition } from '../model/tourTypes'
 
 /** 首次启动只介绍 Desktop 区别于普通聊天软件的产品机制。 */
 export const NewUserTour: TourDefinition = {
   id: 'new-user',
-  version: 52,
+  version: 53,
   stages: [
     {
       id: 'model',
       titleKey: 'tour.stageModelTitle',
       bodyKey: 'tour.stageModelBody',
       stepIds: ['open-settings', 'model-setup'],
+    },
+    {
+      id: 'workspace',
+      titleKey: 'tour.stageWorkspaceTitle',
+      bodyKey: 'tour.stageWorkspaceBody',
+      stepIds: ['open-chat', 'workspace-picker', 'workspace-island'],
     },
     {
       id: 'community',
@@ -51,6 +60,48 @@ export const NewUserTour: TourDefinition = {
       bodyKey: 'tour.quickModelBody',
       anchorId: 'model-provider-card',
       location: { page: 'settings', settingsTab: 'model', settingsFocus: 'provider' },
+      placement: 'bottom',
+      missingAnchor: 'center',
+      advance: { kind: 'next' },
+    },
+    {
+      id: 'open-chat',
+      stageId: 'workspace',
+      titleKey: 'tour.openChatTitle',
+      bodyKey: 'tour.openChatBody',
+      ctaKey: 'tour.doLaterCta',
+      anchorId: 'sidebar-nav-chat',
+      location: { page: 'settings', settingsTab: 'model' },
+      placement: 'right',
+      missingAnchor: 'center',
+      advance: {
+        kind: 'event',
+        eventName: OnboardingSidebarPageSelectedEventName,
+        detailMatches: { page: 'chat' },
+      },
+    },
+    {
+      id: 'workspace-picker',
+      stageId: 'workspace',
+      titleKey: 'tour.workspacePickerTitle',
+      bodyKey: 'tour.workspacePickerBody',
+      ctaKey: 'tour.doLaterCta',
+      anchorId: 'workspace-launcher-options',
+      location: { page: 'chat' },
+      placement: 'left',
+      missingAnchor: 'center',
+      advance: {
+        kind: 'event',
+        eventName: OnboardingWorkspaceDemoSelectedEventName,
+      },
+    },
+    {
+      id: 'workspace-island',
+      stageId: 'workspace',
+      titleKey: 'tour.workspaceIslandTitle',
+      bodyKey: 'tour.workspaceIslandBody',
+      anchorId: 'workspace-dock',
+      location: { page: 'chat' },
       placement: 'bottom',
       missingAnchor: 'center',
       advance: { kind: 'next' },

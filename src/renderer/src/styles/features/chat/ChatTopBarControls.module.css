@@ -72,3 +72,10 @@
   color: var(--status-blue);
   background: color-mix(in srgb, var(--status-blue) 14%, transparent);
 }
+
+.spaceDockControls {
+  display: inline-flex;
+  width: 100%;
+  min-width: 0;
+  justify-content: center;
+}

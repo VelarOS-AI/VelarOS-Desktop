@@ -32,9 +32,7 @@ export function useExecutionWorkbenchSession({
   workspaceBrowser,
 }: UseExecutionWorkbenchSessionParams): UseExecutionWorkbenchSessionResult {
   const { workspaceOverview } = workspaceBrowser
-  const isBrowserLayoutActive = shouldPresentBrowserWorkspaceStage(
-    chat.chatRuntime.currentSession.resourceView
-  )
+  const isBrowserLayoutActive = shouldPresentBrowserWorkspaceStage(chat.chatRuntime.currentSession)
 
   const composer = useChatPageComposerSurface({
     clearPreflightNotice: chat.preflight.clearPreflightNotice,

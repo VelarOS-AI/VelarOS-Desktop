@@ -31,6 +31,8 @@ type ChatRuntimePick = Pick<
   | 'loadOlderMessages'
   | 'answerInteraction'
   | 'translateThinkingBlock'
+  | 'selectOrCreateActiveSessionProjectWorkspaceContext'
+  | 'addWorkspaceToFolder'
 >
 
 export interface UseAgentSurfaceRuntimeContextResult {

@@ -26,7 +26,7 @@ export const PageDefinitionList = [
     path: '/teams',
     labelKey: 'teams.title',
     icon: UsersThreeIcon,
-    order: 0,
+    order: 10,
     showInSidebar: true,
     render: ({ chat }) => (
       <Suspense fallback={<ChatConversationSkeleton />}>
@@ -42,14 +42,18 @@ export const PageDefinitionList = [
   definePage({
     id: 'chat',
     path: '/chat',
-    labelKey: 'teams.workspaces',
+    labelKey: 'common.chat',
     icon: ChatCircleTextIcon,
-    order: 5,
+    order: 0,
     showInSidebar: true,
     render: ({ chat }) => (
       <Suspense fallback={<ChatConversationSkeleton />}>
         <LazyChatPage
           conversationRefreshKey={chat.conversationVersion}
+          browserStartPageActive={chat.browserStartPageActive}
+          onCloseBrowserStartPage={chat.onCloseBrowserStartPage}
+          onOpenBrowserStartPage={chat.onOpenBrowserStartPage}
+          onBrowserLayoutActiveChange={chat.onBrowserLayoutActiveChange}
           onOpenSettingsLocation={chat.onOpenSettingsLocation}
           debugOpen={chat.debugOpen}
           onDebugOpenChange={chat.onDebugOpenChange}
@@ -62,7 +66,7 @@ export const PageDefinitionList = [
     path: '/people',
     labelKey: 'people.title',
     icon: UsersThreeIcon,
-    order: 10,
+    order: 5,
     showInSidebar: true,
     render: () => (
       <Suspense fallback={null}>

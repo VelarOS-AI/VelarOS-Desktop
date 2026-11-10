@@ -7,6 +7,8 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { mock, spyOn } from 'bun:test'
 
+import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+
 import { resolveBrowserLinkWorkspaceAction } from '../../../../../src/renderer/src/features/browser/browserLinkWorkspaceRouting'
 import { shouldPresentBrowserWorkspaceStage } from '../../../../../src/renderer/src/features/browser/browserWorkspacePresentation'
 
@@ -89,8 +91,25 @@ void describe('browser link workspace routing', () => {
   })
 
   void test('restores the browser stage from the persisted resource view', () => {
-    assert.equal(shouldPresentBrowserWorkspaceStage('browser'), true)
-    assert.equal(shouldPresentBrowserWorkspaceStage('files'), false)
+    const person = { personId: 'person', space: WorkspaceSpaceKind.System } as const
+    assert.equal(shouldPresentBrowserWorkspaceStage({ ...person, resourceView: 'browser' }), true)
+    assert.equal(shouldPresentBrowserWorkspaceStage({ ...person, resourceView: 'files' }), false)
+    assert.equal(
+      shouldPresentBrowserWorkspaceStage({
+        personId: null,
+        space: WorkspaceSpaceKind.Browser,
+        resourceView: 'files',
+      }),
+      true
+    )
+    assert.equal(
+      shouldPresentBrowserWorkspaceStage({
+        personId: null,
+        space: WorkspaceSpaceKind.Project,
+        resourceView: 'browser',
+      }),
+      false
+    )
   })
 
   void test('opens the browser view from files without creating a workspace', () => {

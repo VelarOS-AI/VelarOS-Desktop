@@ -25,7 +25,10 @@ import type {
 
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import type { ChatConversationPaneProps, ConversationView } from '@velaros-ai/ui/conversation'
-import { ChatToolRenderCapabilitiesProvider } from '@velaros-ai/ui/conversation'
+import {
+  ChatToolRenderCapabilitiesProvider,
+  useChatScrollNavigatorHidden,
+} from '@velaros-ai/ui/conversation'
 import { type ChatComposerControl, ChatSurfaceComposer } from '@velaros-ai/ui/conversation/composer'
 import { optionalWhen } from '@velaros-ai/velaros/core'
 
@@ -34,6 +37,7 @@ import { ChatContextUsageIndicator } from '@/components/chat/ChatContextUsageInd
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { ChatTaskUsageSummary } from '@/features/chat/components/ChatTaskUsageSummary'
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'
+import { sideChatScrollNavigatorVisibilityStore } from '@/features/chat/surfaces/chatScrollNavigatorStore'
 import { createLiveChatToolRenderCapabilities } from '@/hooks/chat/createLiveChatToolRenderCapabilities'
 import { useThinkingTranslationAvailable } from '@/runtime/conversation/desktopConversationBlockHooks'
 import { DesktopConversationComposerPortProvider } from '@/runtime/conversation/DesktopConversationComposerPortProvider'
@@ -75,6 +79,7 @@ interface ChatSessionPaneSurfaceProps {
   conversationReadOnly?: boolean
   conversationRefreshKey?: string | number
   workspaceSpace: WorkspaceSpaceKind
+  variant?: 'default' | 'side'
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   selectedWorkerThreadId?: LooseOptional<string>
@@ -97,6 +102,7 @@ export function ChatSessionPaneSurface({
   conversationReadOnly = false,
   conversationRefreshKey,
   workspaceSpace,
+  variant = 'default',
   onOpenBrowserLink,
   onOpenFileChange,
   selectedWorkerThreadId = null,
@@ -107,6 +113,9 @@ export function ChatSessionPaneSurface({
 }: ChatSessionPaneSurfaceProps): ReactElement {
   const globalMessage = useGlobalMessage()
   const thinkingTranslationAvailable = useThinkingTranslationAvailable()
+  const sideChatNavigatorHidden = useChatScrollNavigatorHidden(
+    sideChatScrollNavigatorVisibilityStore
+  )
   const toolRenderCapabilities = useMemo(
     () => createLiveChatToolRenderCapabilities((notice) => globalMessage.open(notice)),
     [globalMessage]
@@ -127,7 +136,7 @@ export function ChatSessionPaneSurface({
       ),
     },
   }
-  const composer = <ChatSurfaceComposer control={composerControlWithChrome} variant="default" />
+  const composer = <ChatSurfaceComposer control={composerControlWithChrome} variant={variant} />
 
   return (
     <DesktopConversationComposerPortProvider>
@@ -144,7 +153,9 @@ export function ChatSessionPaneSurface({
           scrollRef={scrollRef}
           streamSlot={streamSlot}
           workspaceSpace={workspaceSpace}
-          variant="default"
+          variant={variant}
+          // 侧边形态的宿主自带头部，导航栏显隐归那条头部；主聊天页没有独立头部，恒显示。
+          scrollNavigatorHidden={variant === 'side' && sideChatNavigatorHidden}
           onOpenBrowserLink={onOpenBrowserLink}
           onOpenFileChange={onOpenFileChange}
           selectedWorkerThreadId={selectedWorkerThreadId}

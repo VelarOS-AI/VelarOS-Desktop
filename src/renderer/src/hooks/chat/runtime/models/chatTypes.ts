@@ -1,3 +1,4 @@
+import type { FeatureSelection } from '@velaros/ipc'
 import type {
   ChatAttachmentMeta,
   ChatSuggestionItem,
@@ -240,6 +241,7 @@ export interface ChatState {
 }
 
 export interface ChatComposerSubmission {
+  features?: readonly FeatureSelection[]
   displayText: string
   summary: string
   attachments: ChatAttachmentMeta[]

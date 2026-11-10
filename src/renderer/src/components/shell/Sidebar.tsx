@@ -1,10 +1,15 @@
-import { type ReactElement, useState } from 'react'
+import { type ReactElement } from 'react'
 
 import { StyleUtils } from '@velaros-ai/ui'
 import { Divider } from '@velaros-ai/ui/primitives/layout/Divider'
 import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
+import { optionalWhenLazy } from '@velaros-ai/velaros/core'
 
-import { WorkspaceCreateDialog } from '@/features/workspace/WorkspaceLauncher'
+import { type WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import {
+  isRootBoundSpace,
+  isSiteBoundSpace,
+} from '@/components/business/workspace/workspaceSpaceDescriptors'
 import { useChatSessionList } from '@/hooks/chat/runtime/hooks/useChat'
 import { terminateSessionBackgroundTasks } from '@/hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import { selectTeamExecution } from '@/hooks/chat/runtime/models/chatStore'
@@ -31,9 +36,8 @@ interface SidebarProps {
 const cx = StyleUtils.bindCx(styles)
 
 export function Sidebar({ control }: SidebarProps): ReactElement {
-  const { activePageId, onNavigate, collapsed, onToggleSidebar } = control
+  const { activePageId, onNavigate, collapsed, onToggleSidebar, onShowBrowserStartPage } = control
   const chatSessionList = useChatSessionList()
-  const [workspaceFolderId, setWorkspaceFolderId] = useState<Nullable<string>>(null)
   const {
     editingSessionId,
     editingItemId,
@@ -52,8 +56,9 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     renameSession: chatSessionList.renameSession,
   })
   const navigateToPage = (pageId: PageId): void => {
-    // 模式入口保留 Manual 自身选择；团队执行引用不接管会话组。
+    // 主导航回到欢迎页；会话行先选中成员，再直接导航到聊天页。
     if (pageId !== 'teams') selectTeamExecution(null)
+    if (pageId === 'chat') chatSessionList.clearActiveSessionSelection()
     onNavigate(pageId)
   }
   const sessionListState = {
@@ -77,12 +82,17 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
       onNavigate('chat')
       return folderId
     },
-    onAddWorkspaceToFolder: (folderId: string): void => {
-      setWorkspaceFolderId(folderId)
-    },
-    onAddPersonToFolder: (folderId: string): void => {
-      chatSessionList.selectSession(folderId)
-      onNavigate('people')
+    onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind): void => {
+      const projectOptions = optionalWhenLazy(isRootBoundSpace(space), () => ({
+        deferProjectBinding: true,
+        forceNew: true,
+      }))
+      void chatSessionList.addWorkspaceToFolder(folderId, space, projectOptions).then((added) => {
+        if (!added) return
+        onNavigate('chat')
+        // 浏览器工作区:成员已建好,翻开浏览器起始页进入浏览器视图。
+        if (isSiteBoundSpace(space)) onShowBrowserStartPage?.()
+      })
     },
     onReorderFolders: chatSessionList.reorderSidebarFolders,
     onMoveSession: chatSessionList.moveSidebarFolderMember,
@@ -126,23 +136,21 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
 
         <Divider className={styles.sectionDivider} />
 
-        {activePageId === 'chat' && (
-          <SidebarSessionList
-            control={{
-              collapsed,
-              sessions: visibleSessions,
-              folderGroups: chatSessionList.folderGroups,
-              activeSessionId: chatSessionList.activeSessionId,
-              activeMemberSessionId: chatSessionList.activeMemberSessionId,
-              activeSessionVisible,
-              isDeleteDisabled: chatSessionList.isStreaming,
-              deletingSessionId: chatSessionList.deletingSessionId,
-              state: sessionListState,
-              actions: sessionListActions,
-              onToggleSidebar,
-            }}
-          />
-        )}
+        <SidebarSessionList
+          control={{
+            collapsed,
+            sessions: visibleSessions,
+            folderGroups: chatSessionList.folderGroups,
+            activeSessionId: chatSessionList.activeSessionId,
+            activeMemberSessionId: chatSessionList.activeMemberSessionId,
+            activeSessionVisible,
+            isDeleteDisabled: chatSessionList.isStreaming,
+            deletingSessionId: chatSessionList.deletingSessionId,
+            state: sessionListState,
+            actions: sessionListActions,
+            onToggleSidebar,
+          }}
+        />
 
         <SidebarAccountMenu
           collapsed={collapsed}
@@ -150,16 +158,6 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
           onNavigate={navigateToPage}
         />
       </Stack>
-      {workspaceFolderId && (
-        <WorkspaceCreateDialog
-          folderId={workspaceFolderId}
-          onClose={() => setWorkspaceFolderId(null)}
-          onCreated={() => {
-            setWorkspaceFolderId(null)
-            onNavigate('chat')
-          }}
-        />
-      )}
     </aside>
   )
 }

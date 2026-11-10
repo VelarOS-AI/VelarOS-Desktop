@@ -1,4 +1,4 @@
-import { resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 
 import { isPlainObject, isString } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
@@ -132,4 +132,25 @@ export function closedStorageResourceError(key: string): AppError {
     { key: 'errors.storage.sessionClosed' },
     { context: { key } }
   )
+}
+/** 规范化单个项目名称，结果必须是项目容器的直接子目录。 */
+export function resolveProjectDirectory(root: string, name: string): string {
+  const normalized = name.trim().normalize('NFC')
+  if (
+    !normalized ||
+    normalized === '.' ||
+    normalized === '..' ||
+    // eslint-disable-next-line no-control-regex -- 名字里不许有控制字符，正则就是要匹配它们
+    /[<>:"/\\|?*\x00-\x1f]/u.test(normalized)
+  ) {
+    throw userFacingError('VALIDATION', '项目名称无效。', {
+      key: 'errors.storage.projectNameInvalid',
+    })
+  }
+  const directory = resolve(root, normalized)
+  if (dirname(directory) !== root)
+    throw userFacingError('SECURITY', '项目目录超出默认项目空间。', {
+      key: 'errors.storage.projectOutsideRoot',
+    })
+  return directory
 }

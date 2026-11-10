@@ -483,6 +483,7 @@ export type IpcRequestContracts = {
     Result<SystemRevealPathResult>
   >
   [IpcChannel.System_PickDirectory]: IpcRequestContract<void, Result<Nullable<string>>>
+  [IpcChannel.Project_CreateDirectory]: IpcRequestContract<{ name: string }, Result<string>>
   [IpcChannel.System_DeleteSession]: IpcRequestContract<DesktopSessionRequest, Result<void>>
   [IpcChannel.System_ListBackgroundTasks]: IpcRequestContract<
     ShellBackgroundTaskQueryOptions,

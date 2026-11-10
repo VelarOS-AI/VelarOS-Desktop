@@ -293,6 +293,7 @@ export const rendererIpc = {
     setProjectFileWatch: (request) => invokeIpc(IpcChannel.Project_SetFileWatch, request),
     searchProjectEntries: (request) => invokeIpc(IpcChannel.Project_SearchEntries, request),
     searchProjectContent: (request) => invokeIpc(IpcChannel.Project_SearchContent, request),
+    createProjectDirectory: (name) => invokeIpc(IpcChannel.Project_CreateDirectory, { name }),
     addProjectRoot: (sessionId, path, options?: DesktopProjectRootAddOptions) =>
       invokeIpc(IpcChannel.Project_AddRoot, {
         sessionId,

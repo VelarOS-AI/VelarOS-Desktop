@@ -26,7 +26,6 @@ import { PersonCloneDialog } from './PersonCloneDialog'
 import { PersonCreateDialog } from './PersonCreateDialog'
 import { PersonTemplateDialog } from './PersonTemplateDialog'
 import { PersonTemplatesPanel } from './PersonTemplatesPanel'
-import { PersonWorkDialog } from './PersonWorkDialog'
 import { usePeople } from './usePeople'
 
 import styles from '@/styles/pages/PeoplePage.module.css'
@@ -36,7 +35,7 @@ const cx = StyleUtils.bindCx(styles)
 type PeopleDialog =
   | { kind: 'create' }
   | { kind: 'template'; templateId: Nullable<string> }
-  | { kind: 'work' | 'clone'; personId: string }
+  | { kind: 'clone'; personId: string }
 
 interface PeopleSurfaceProps {
   onOpenWork(folderId: string, sessionId: string): void
@@ -54,9 +53,7 @@ export function PeopleSurface({ onOpenWork }: PeopleSurfaceProps): ReactElement 
   const templates = model.catalog?.templates ?? []
   const selected = people.find((person) => person.id === selectedId) ?? people[0]
   const dialogPerson =
-    dialog?.kind === 'work' || dialog?.kind === 'clone'
-      ? people.find((person) => person.id === dialog.personId)
-      : undefined
+    dialog?.kind === 'clone' ? people.find((person) => person.id === dialog.personId) : undefined
   const editingTemplate =
     dialog?.kind === 'template' && dialog.templateId
       ? templates.find((template) => template.id === dialog.templateId)
@@ -151,7 +148,6 @@ export function PeopleSurface({ onOpenWork }: PeopleSurfaceProps): ReactElement 
               <PersonDetails
                 person={selected}
                 template={templates.find((template) => template.id === selected.templateId)}
-                onStartWork={() => setDialog({ kind: 'work', personId: selected.id })}
                 onClone={() => setDialog({ kind: 'clone', personId: selected.id })}
                 onOpenWork={onOpenWork}
               />
@@ -170,9 +166,6 @@ export function PeopleSurface({ onOpenWork }: PeopleSurfaceProps): ReactElement 
           onClose={closeDialog}
           onCreated={createdPerson}
         />
-      )}
-      {dialog?.kind === 'work' && dialogPerson && (
-        <PersonWorkDialog person={dialogPerson} onClose={closeDialog} />
       )}
       {dialog?.kind === 'template' &&
         model.catalog &&
@@ -202,13 +195,11 @@ export function PeopleSurface({ onOpenWork }: PeopleSurfaceProps): ReactElement 
 function PersonDetails({
   person,
   template,
-  onStartWork,
   onClone,
   onOpenWork,
 }: {
   person: Person
   template?: PersonTemplate
-  onStartWork(): void
   onClone(): void
   onOpenWork: PeopleSurfaceProps['onOpenWork']
 }): ReactElement {
@@ -229,7 +220,6 @@ function PersonDetails({
           <Button variant="outline" onClick={onClone}>
             {t('people.copyConfiguration')}
           </Button>
-          <Button onClick={onStartWork}>{t('people.startWork')}</Button>
         </Inline>
       </header>
       <SettingsCard>

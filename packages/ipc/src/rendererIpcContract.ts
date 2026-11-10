@@ -421,6 +421,7 @@ interface RendererIpcMethodTable {
   ) => Promise<Result<SystemOpenPathResult>>
   revealPath: (sessionId: string, path: string) => Promise<Result<SystemRevealPathResult>>
   pickDirectory: () => Promise<Result<Nullable<string>>>
+  createProjectDirectory: (name: string) => Promise<Result<string>>
   addProjectRoot: (
     sessionId: string,
     path: string,
@@ -543,6 +544,7 @@ export interface RendererIpcApi {
     | 'setProjectFileWatch'
     | 'searchProjectEntries'
     | 'searchProjectContent'
+    | 'createProjectDirectory'
     | 'addProjectRoot'
     | 'setActiveProjectRoot'
     | 'onProjectFilesChanged'

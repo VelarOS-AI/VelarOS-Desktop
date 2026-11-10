@@ -1,6 +1,6 @@
 # Desktop 架构
 
-VelarOS Desktop 以长期 Team 组织复杂工作，同时保留 Workspaces 中的日常、项目、浏览器三个轻量入口。People 管理身份模板与独立人员；Team Leader 组织人员、任务和验收。两种模式共用 Workbench、ChatSession 与 ConversationRuntime。Desktop 持有产品组织与存储，Platform 提供执行内核和领域能力，UI 提供受控展示组件。
+VelarOS Desktop 保留日常、项目、浏览器三个工作台的原有创建流程、页面和会话组组织，侧边栏另设人才库与团队入口。人才库管理身份模板与独立人员，长期团队由团队负责人组织人员、任务和验收。两种模式共用会话存储与执行内核，界面分别组合。Desktop 持有产品组织与存储，Platform 提供执行内核和领域能力，UI 提供受控展示组件。
 
 ## 代码布局
 
@@ -23,7 +23,7 @@ Platform 与 UI 的依赖身份由 `resources/runtime-snapshot.json` 固定。Pl
 
 ## 主线：一次发送
 
-1. **渲染层组请求**：输入区提交后，`useChatExecutionSendMessage` 组装 `ChatSendRequest`，显式携带执行身份：普通工作区的 `personId` 为 `null`，人员会话为 UUID，以及本次用户消息与附件、资源空间、模型选择、推理力度和执行模式，经 `Chat_Send` 发给主进程。更早的对话保留在各自 Platform 会话中；请求不携带聊天手动选择的 Feature。
+1. **渲染层组请求**：输入区提交后，`useChatExecutionSendMessage` 组装 `ChatSendRequest`，显式携带执行身份：普通工作区的 `personId` 为 `null`，人员会话为 UUID，以及本次用户消息与附件、资源空间、模型选择、推理力度和执行模式，经 `Chat_Send` 发给主进程。更早的对话保留在各自 Platform 会话中；普通工作台携带用户选择的能力及其安装代次和授权快照；人员与团队只使用人员配置中的能力。
 2. **主进程受理**：`ChatIpc` → `ChatService.handleSend` → `ConversationRuntime.resolve(sessionId).submit(...)`，核验 VelarOS Cloud 账号租约、可选 Person 归属和固定会话绑定后，解析模型与资源配置。Team 任务由 `TeamService` 登记规范会话及派发引用，`TeamExecutionService` 持久化输入后进入同一提交入口，不经过 renderer 转发执行。
 3. **打开 Platform 会话**：`WorkspaceSession` 显式装配空间默认能力、可选 Person 配置与 Feature 引用、团队规范及实际可用的领域端口；仅人员会话装配人员记忆，再用 `createRuntime` 打开会话。真实 Node 执行环境由 `createNodeExecutionEnvironment` 与 `ShellHostRegistry` 提供，主会话和默认子任务共用本次授权与取消边界。子 worker 继承人员配置、Feature 技术说明和团队规范，但不继承 `velaros:team` 组织权限。每次宿主能力调用仍经过 Kernel；原生工具模型的上下文维护采用授权材料协议，不为其创建执行进程。
 4. **事件回流**：Platform 的运行事件投影成产品消息和状态，`ChatStreamBridge` 先写流恢复日志，再经 `Chat_StreamEvent` 推给窗口；Hook 事件由 `withHookStreamEvents` 记录。Node 输出、退出状态与真实执行回执随运行记录保存。
@@ -61,7 +61,7 @@ Team 通过用户页面创建，Leader 从人才库选择，模板与人员创�
 
 Task 的阶段为 `open`、`review`、`accepted`、`cancelled`。人员在运行中提交说明与产物引用，真实完成后才进入 review；Leader 根据产物验收，要求修订时给出原因。派发回执记录实际完成、失败、取消、等待或中断，不复制模型上下文、消息或实时 Run 状态。
 
-`startChatSession` 继续为普通工作区与 People 的 Manual 入口共用。普通工作区显式保存 `personId: null`，人员保存 UUID；未创建占位不落盘。ChatFolder 只管理 Manual 会话组，删除最后会话仍可保留空组。Team 选择由 executionSelection 引用规范 sessionId，消息仍仅使用 chatStore 一份缓存。
+普通工作台沿用 `startNewChat` 与 `addWorkspaceToFolder`，显式保存 `personId: null`；未创建占位不落盘。人才库不向旧会话组创建人员会话，团队规范会话保存人员 UUID。ChatFolder 管理原会话组，删除最后会话仍可保留空组。团队选择由 executionSelection 引用规范 sessionId，消息仍仅使用 chatStore 一份缓存。
 
 Team 任务仅按同一显式项目目录顺序派发；普通工作台保持既有并发方式，该队列不提供跨模式占用锁或文件隔离。应用退出先封闭 Team 新执行，再停止 Runtime、排空待准入派发与收场回执，随后关闭窗口及历史存储。重启将未收场派发标为中断，不自动重新执行。完整关系见 [Team 模式架构](engineering/team-mode-architecture.md)。
 
@@ -73,7 +73,7 @@ Team 任务仅按同一显式项目目录顺序派发；普通工作台保持既
 
 资源空间的登记、校验和注销使用同一注册表键集。会话必须声明已注册的资源空间，退役或缺失值直接拒绝。浏览器设备模式使用 Platform 视口合同的 `mobile` 字段，未指定即桌面；视口尺寸只决定页面显示范围。
 
-底层任务环境由描述表的 `environment` 声明，基础 Node/npm、资源操作说明与 Person 的身份指令分别装配。资源空间仍保留 `none`、`root`、`site` 绑定，普通工作区从启动页直接选择三种类型；People 仍从人员入口创建工作，详见 [工作会话与资源环境](./workspace-environments.md)。
+底层任务环境由描述表的 `environment` 声明，基础 Node/npm、资源操作说明与 Person 的身份指令分别装配。资源空间仍保留 `none`、`root`、`site` 绑定，普通工作台从原启动页选择类型，项目保留新建、打开与最近项目入口，浏览器保留独立起始页；人员从团队内安排任务，详见 [工作会话与资源环境](./workspace-environments.md)。
 
 | 空间              | 绑定   | 说明                                                                                                                                                    |
 | ----------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -81,7 +81,7 @@ Team 任务仅按同一显式项目目录顺序派发；普通工作台保持既
 | 项目（project）   | 项目根 | 在根内读写、运行命令；舞台是文件树 + 查看器（含 Office 预览）+ Git 状态。                                                                               |
 | 浏览器（browser） | 站点   | 人员工作会话使用内嵌 webview；模型经 `velaros:browser`、`velaros:devtools`、`velaros:cdp` 操作界面上同一张页面，产物落在按站点分格的站点工作区。 |
 
-执行视图由 `features/workbench/ExecutionWorkbench` 共用承载。文件与浏览器以内部 WorkbenchStageModule 纳入同一对话列、资源舞台和调试区域，并复用既有 shell contribution；隐藏模块保留编辑草稿和受控页面。ChatPage 组合 Manual 入口，Teams 工作视图复用同一执行组件，不增加视图持久化实体。当前模块合同用于产品内部装配，不提供外部 Workbench UI SDK。
+执行视图由 `features/workbench/ExecutionWorkbench` 共用承载。普通工作台保留原类型切换与页面组合；浏览器使用网页主区、联动聊天栏及聊天浮窗。人员与团队的文件、浏览器以内部 WorkbenchStageModule 纳入资源舞台，隐藏模块保留编辑草稿和受控页面。两种界面复用现有会话、文件动作与调试组件，不增加视图持久化实体。当前模块合同用于产品内部装配，不提供外部 Workbench UI SDK。
 
 Manual 的 folder 选择与 Team 的执行选择分别持有自己的视图引用，不按目录、站点或资源类型合并会话。
 
@@ -97,7 +97,7 @@ Manual 的 folder 选择与 Team 的执行选择分别持有自己的视图引�
 
 Node 的每轮输入显示当前任务、有效材料、失败和后台工作；空观察区、空笔记以及内部统计由宿主保存。宿主目录里的同名 `.d.ts` 与 `.mjs` 分别提供正式类型合同和普通 ES 模块客户端，文件名由模块身份确定。
 
-Feature 是统一安装与管理的能力单元，内部区分产品要求、Skill 操作知识、代码模块和 npm 依赖，见 [Feature 能力系统](features.md)。设置页管理能力库，聊天不再提供手动选择。Person 的 `configuration.capabilities` 保存默认 Feature id 引用，主进程在装配时解析当前已安装、已启用的 generation 与 grants；默认引用不可用时明确失败。普通 Markdown 和 Codex Skill 在导入边界转换，正文与资源保留。
+Feature 是统一安装与管理的能力单元，内部区分产品要求、Skill 操作知识、代码模块和 npm 依赖，见 [Feature 能力系统](features.md)。设置页管理能力库，普通工作台保留聊天手动选择，人员与团队使用人员配置。Person 的 `configuration.capabilities` 保存默认 Feature id 引用，主进程在装配时解析当前已安装、已启用的 generation 与 grants；默认引用不可用时明确失败。普通 Markdown 和 Codex Skill 在导入边界转换，正文与资源保留。
 
 Skill 能力由自包含 TypeScript 声明生成合同，代码在独立 Node 进程中运行，每次调用经过 Kernel 并检查安装代次与授权。Person 默认引用与资源空间内部默认项共同形成运行选择，`implicit` 策略决定其他能力能否进入发现目录；Skill 正文与专项 npm 依赖按需加载。一次程序固定其环境快照，新加载的依赖在后续程序执行时生效。升级、卸载或停用阻止旧授权后续调用，已运行程序及后台任务的环境仍由租约保护。
 

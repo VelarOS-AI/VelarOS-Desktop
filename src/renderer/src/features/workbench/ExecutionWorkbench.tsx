@@ -21,9 +21,12 @@ import { createAbortError } from '@velaros-ai/velaros/core/error'
 import { currentPlatform as platformCompatibility } from '@velaros-ai/velaros/core/platform'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import { ChatWindow } from '@/components/chat/ChatWindow'
 import { resolveBrowserLinkWorkspaceAction } from '@/features/browser/browserLinkWorkspaceRouting'
+import { shouldOpenBrowserSideChatInitially } from '@/features/browser/browserLinkWorkspaceRouting'
 import { shouldPresentBrowserWorkspaceStage } from '@/features/browser/browserWorkspacePresentation'
 import { useBrowserWorkspaceVisibility } from '@/features/browser/hooks/useBrowserWorkspaceVisibility'
+import { useChatPageChromeState } from '@/features/browser/hooks/useChatPageChromeState'
 import { ChatCommandConsoleEntryPoint } from '@/features/chat/surfaces/ChatCommandConsoleEntryPoint'
 import { ChatDebugSplitSurface } from '@/features/chat/surfaces/ChatDebugSplitSurface'
 import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
@@ -60,6 +63,10 @@ const log = Log.tag('execution-workbench')
 
 export interface ExecutionWorkbenchProps {
   conversationRefreshKey: number
+  browserStartPageActive?: boolean
+  onBrowserLayoutActiveChange?: (active: boolean) => void
+  onCloseBrowserStartPage?: () => void
+  onOpenBrowserStartPage?: () => void
   onOpenSettingsLocation?: (tab: 'model', focus: 'provider') => void
   debugOpen?: boolean
   onDebugOpenChange?: (open: boolean) => void
@@ -74,6 +81,10 @@ interface WorkspaceFileOpenIntent {
 
 export function ExecutionWorkbench({
   conversationRefreshKey,
+  browserStartPageActive = false,
+  onBrowserLayoutActiveChange,
+  onCloseBrowserStartPage,
+  onOpenBrowserStartPage,
   onOpenSettingsLocation,
   debugOpen = false,
   onDebugOpenChange,
@@ -105,7 +116,15 @@ export function ExecutionWorkbench({
         attachFiles: composer.attachFiles,
       })
   )
-  const isBrowserLayoutActive = shouldPresentBrowserWorkspaceStage(session.resourceView)
+  const isManualWorkspace = session.personId === null
+  const isBrowserLayoutActive = shouldPresentBrowserWorkspaceStage(session)
+  const chromeState = useChatPageChromeState({
+    isBrowserLayoutActive: isManualWorkspace && isBrowserLayoutActive,
+    onBrowserLayoutActiveChange,
+  })
+  useEffect(() => {
+    if (browserStartPageActive && browserContext) onCloseBrowserStartPage?.()
+  }, [browserContext, browserStartPageActive, onCloseBrowserStartPage])
   // 首次使用后保留当前会话的网页舞台；资源切换只隐藏，不撤销页面附着或截图状态。
   const [presentedBrowserSessionId, setPresentedBrowserSessionId] = useState<Nullable<string>>(null)
   useEffect(() => {
@@ -127,7 +146,7 @@ export function ExecutionWorkbench({
   const openBrowserLink = useCallback(
     async (url: string): Promise<void> => {
       const action = resolveBrowserLinkWorkspaceAction({
-        currentView: session.resourceView,
+        currentView: isBrowserLayoutActive ? 'browser' : 'files',
         currentUrl: currentBrowserPageUrlRef.current,
         targetUrl: url,
       })
@@ -139,6 +158,13 @@ export function ExecutionWorkbench({
         const pending = browserLinkOpenInFlightRef.current
         if (pending?.scope === navigationScope && pending.url === action.url) return
         browserLinkOpenInFlightRef.current = request
+        if (isManualWorkspace && action.kind === 'open-browser') {
+          await workspace.addWorkspaceToFolder(session.folderId!, WorkspaceSpaceKind.Browser, {
+            browserSiteUrl: action.url,
+            forceNew: true,
+          })
+          return
+        }
         await enterBrowserSite(action.url)
         if (committedNavigationScope.current !== navigationScope) throw createAbortError()
         updateChatSession(navigationScope.sessionId, (current) => ({
@@ -159,7 +185,17 @@ export function ExecutionWorkbench({
           browserLinkOpenInFlightRef.current = null
       }
     },
-    [enterBrowserSite, localeLatest, messageLatest, navigationScope, session.resourceView, tLatest]
+    [
+      enterBrowserSite,
+      isBrowserLayoutActive,
+      isManualWorkspace,
+      localeLatest,
+      messageLatest,
+      navigationScope,
+      session.folderId,
+      tLatest,
+      workspace.addWorkspaceToFolder,
+    ]
   )
   const [fileOpenIntent, setFileOpenIntent] = useState<Nullable<WorkspaceFileOpenIntent>>(null)
   const {
@@ -278,10 +314,13 @@ export function ExecutionWorkbench({
           return true
         }
 
-        updateChatSession(owningSessionId, (current) => ({ ...current, resourceView: 'files' }))
+        if (isManualWorkspace && !workspace.selectOrCreateProjectWorkspaceContext(projectRoot.path))
+          return false
+        const targetSessionId = isManualWorkspace ? getDisplayedChatSession().id : owningSessionId
+        updateChatSession(targetSessionId, (current) => ({ ...current, resourceView: 'files' }))
         setFileOpenIntent({
           kind: 'project',
-          targetSessionId: owningSessionId,
+          targetSessionId,
           path: normalizedPath,
           projectRootPath: projectRoot.path,
         })
@@ -296,15 +335,18 @@ export function ExecutionWorkbench({
     [
       browserContext,
       isBrowserLayoutActive,
+      isManualWorkspace,
       isNavigationActive,
       navigationScope,
       startNavigation,
       workspace.isSystemWorkspaceActive,
       workspace.projectRoots,
+      workspace.selectOrCreateProjectWorkspaceContext,
     ]
   )
   const openWorkerThreadInStage = useMemoizedFn((threadId: string): void => {
-    updateChatSession(session.id, (current) => ({ ...current, resourceView: 'files' }))
+    if (!isManualWorkspace)
+      updateChatSession(session.id, (current) => ({ ...current, resourceView: 'files' }))
     setSelectedWorkerThreadId(threadId)
     setWorkerThreadOpenRequestKey((current) => current + 1)
   })
@@ -337,7 +379,8 @@ export function ExecutionWorkbench({
     conversation.conversationState.activeMemberSessionId,
   ].join(':workspace:')
   const renderChatPane = (
-    workspaceStageActions: ChatWorkspaceStageFileActions = EmptyChatWorkspaceStageFileActions
+    workspaceStageActions: ChatWorkspaceStageFileActions = EmptyChatWorkspaceStageFileActions,
+    variant: 'default' | 'side' = isManualWorkspace && isBrowserLayoutActive ? 'side' : 'default'
   ): ReactElement => (
     <ChatSessionPaneSurface
       capabilities={{ composer, execution }}
@@ -349,6 +392,7 @@ export function ExecutionWorkbench({
       scrollRef={conversation.scrollRef}
       sessionId={session.id}
       workspaceSpace={session.space}
+      variant={variant}
       onOpenBrowserLink={openBrowserLink}
       onOpenFileChange={
         workspaceStageActions.onOpenFileChange
@@ -373,63 +417,67 @@ export function ExecutionWorkbench({
     />
   )
   const chatPane = renderChatPane()
-  const workspaceChromeChatPane = (
-    <Suspense fallback={chatPane}>
-      <LazyChatWorkspaceStageChrome
-        activeWorkspaceSpace={displayedWorkspaceSpace}
-        debugOpen={debug.open}
-        isSystemWorkspaceActive={isSystemWorkspaceStageActive}
-        messages={session.messages}
-        requestedWorkspacePath={activeRequestedWorkspacePath}
-        requestedSystemWorkspacePath={requestedSystemWorkspacePath}
-        sessionId={session.id}
-        selectedWorkerThreadId={selectedWorkerThreadId}
-        workerThreadOpenRequestKey={workerThreadOpenRequestKey}
-        workerThreads={session.workerThreads}
-        projectRoots={workspace.projectRoots}
-        workspaceRootPath={displayedProjectRootPath}
-        resourceModule={
-          shouldMountBrowser
-            ? {
-                id: 'browser',
-                label: tLatest.current('people.resources.browser'),
-                active: isBrowserLayoutActive,
-                content: (
-                  <Suspense fallback={null}>
-                    <LazyChatBrowserStageEntryPoint
-                      key={session.id}
-                      browserContext={browserContext}
-                      enterBrowserSite={enterBrowserSite}
-                      leaveBrowserSite={leaveBrowserSite}
-                      persistedBrowserNavigationHistory={
-                        persistedWorkspace.browserNavigationHistory
-                      }
-                      persistedBrowserNavigationHistoryIndex={
-                        persistedWorkspace.browserNavigationHistoryIndex
-                      }
-                      persistedBrowserSiteUrls={persistedWorkspace.browserSiteUrls}
-                      isWorkspaceMutating={execution.isWorkspaceMutating}
-                      sessionId={session.id}
-                      onBrowserElementPicked={composer.addBrowserElementSelection}
-                      onScreenshotCaptured={handleBrowserScreenshotCaptured}
-                      onCurrentBrowserUrlChange={handleCurrentBrowserUrlChange}
-                      requestedBrowserWorkspacePath={requestedBrowserWorkspacePath}
-                      onRequestedBrowserWorkspacePathConsumed={clearRequestedFileOpenIntent}
-                    />
-                  </Suspense>
-                ),
-              }
-            : null
-        }
-        onOpenBrowserLink={openBrowserLink}
-        onSelectedWorkerThreadIdChange={setSelectedWorkerThreadId}
-        onRequestedSystemWorkspacePathConsumed={clearRequestedFileOpenIntent}
-        onRequestedWorkspacePathConsumed={clearRequestedFileOpenIntent}
-      >
-        {(workspaceStageActions) => renderChatPane(workspaceStageActions)}
-      </LazyChatWorkspaceStageChrome>
-    </Suspense>
-  )
+  const fullChatPane = renderChatPane(EmptyChatWorkspaceStageFileActions, 'default')
+  const workspaceChromeChatPane =
+    isManualWorkspace && isBrowserLayoutActive ? (
+      chatPane
+    ) : (
+      <Suspense fallback={chatPane}>
+        <LazyChatWorkspaceStageChrome
+          activeWorkspaceSpace={displayedWorkspaceSpace}
+          debugOpen={debug.open}
+          isSystemWorkspaceActive={isSystemWorkspaceStageActive}
+          messages={session.messages}
+          requestedWorkspacePath={activeRequestedWorkspacePath}
+          requestedSystemWorkspacePath={requestedSystemWorkspacePath}
+          sessionId={session.id}
+          selectedWorkerThreadId={selectedWorkerThreadId}
+          workerThreadOpenRequestKey={workerThreadOpenRequestKey}
+          workerThreads={session.workerThreads}
+          projectRoots={workspace.projectRoots}
+          workspaceRootPath={displayedProjectRootPath}
+          resourceModule={
+            !isManualWorkspace && shouldMountBrowser
+              ? {
+                  id: 'browser',
+                  label: tLatest.current('people.resources.browser'),
+                  active: isBrowserLayoutActive,
+                  content: (
+                    <Suspense fallback={null}>
+                      <LazyChatBrowserStageEntryPoint
+                        key={session.id}
+                        browserContext={browserContext}
+                        enterBrowserSite={enterBrowserSite}
+                        leaveBrowserSite={leaveBrowserSite}
+                        persistedBrowserNavigationHistory={
+                          persistedWorkspace.browserNavigationHistory
+                        }
+                        persistedBrowserNavigationHistoryIndex={
+                          persistedWorkspace.browserNavigationHistoryIndex
+                        }
+                        persistedBrowserSiteUrls={persistedWorkspace.browserSiteUrls}
+                        isWorkspaceMutating={execution.isWorkspaceMutating}
+                        sessionId={session.id}
+                        onBrowserElementPicked={composer.addBrowserElementSelection}
+                        onScreenshotCaptured={handleBrowserScreenshotCaptured}
+                        onCurrentBrowserUrlChange={handleCurrentBrowserUrlChange}
+                        requestedBrowserWorkspacePath={requestedBrowserWorkspacePath}
+                        onRequestedBrowserWorkspacePathConsumed={clearRequestedFileOpenIntent}
+                      />
+                    </Suspense>
+                  ),
+                }
+              : null
+          }
+          onOpenBrowserLink={openBrowserLink}
+          onSelectedWorkerThreadIdChange={setSelectedWorkerThreadId}
+          onRequestedSystemWorkspacePathConsumed={clearRequestedFileOpenIntent}
+          onRequestedWorkspacePathConsumed={clearRequestedFileOpenIntent}
+        >
+          {(workspaceStageActions) => renderChatPane(workspaceStageActions)}
+        </LazyChatWorkspaceStageChrome>
+      </Suspense>
+    )
   const debugPane = optionalWhenLazy(debug.open, () => (
     <Suspense fallback={null}>
       <LazyChatDebugPaneSurface
@@ -445,7 +493,42 @@ export function ExecutionWorkbench({
   return (
     <ChatThinkingVisibilityProvider visible={!!composer.control.input.thinkingVisibility?.value}>
       <ChatCommandConsoleEntryPoint sessionId={session.id} />
-      <ChatDebugSplitSurface mainPane={workspaceChromeChatPane} debugPane={debugPane} />
+      {isManualWorkspace && isBrowserLayoutActive ? (
+        <Suspense fallback={<ChatWindow mainPane={chatPane} />}>
+          <LazyChatBrowserStageEntryPoint
+            key={session.id}
+            browserContext={browserContext}
+            enterBrowserSite={enterBrowserSite}
+            leaveBrowserSite={leaveBrowserSite}
+            persistedBrowserNavigationHistory={persistedWorkspace.browserNavigationHistory}
+            persistedBrowserNavigationHistoryIndex={
+              persistedWorkspace.browserNavigationHistoryIndex
+            }
+            persistedBrowserSiteUrls={persistedWorkspace.browserSiteUrls}
+            isWorkspaceMutating={execution.isWorkspaceMutating}
+            sessionId={session.id}
+            onBrowserElementPicked={composer.addBrowserElementSelection}
+            onScreenshotCaptured={handleBrowserScreenshotCaptured}
+            onCurrentBrowserUrlChange={handleCurrentBrowserUrlChange}
+            requestedBrowserWorkspacePath={requestedBrowserWorkspacePath}
+            onRequestedBrowserWorkspacePathConsumed={clearRequestedFileOpenIntent}
+            workspaceLayout={{
+              chatPane,
+              fullChatPane,
+              chromeState,
+              debugPane,
+              initialBrowserSideChatOpen: shouldOpenBrowserSideChatInitially({
+                browserSiteUrl: session.browserSiteUrl,
+                isLanding: conversation.isLanding,
+              }),
+              sideChatNavigatorAvailable: !conversation.isLanding,
+              onOpenBrowserHome: onOpenBrowserStartPage,
+            }}
+          />
+        </Suspense>
+      ) : (
+        <ChatDebugSplitSurface mainPane={workspaceChromeChatPane} debugPane={debugPane} />
+      )}
     </ChatThinkingVisibilityProvider>
   )
 }

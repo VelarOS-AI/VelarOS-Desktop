@@ -1,10 +1,12 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
+import type { FeatureSelection } from '@velaros/ipc'
 import type { ReasoningLevel } from '@velaros/ipc/protocol'
 
 import type { BrowserElementSelection } from '@velaros-ai/capabilities/browser/contracts'
 import type { ChatInputSelectionRange } from '@velaros-ai/ui/conversation/composer'
 import { isBlank, isEmpty, isFunction, isNull, isTrue } from '@velaros-ai/velaros/core'
 
+import { restoreFeatureSelections } from '@/features/features/featureSelectionSnapshot.pure'
 import { clampChatComposerInput } from '@/utils/chat/chatComposerLimits'
 import type { ChatVirtualPasteReference } from '@/utils/chat/chatVirtualPasteReferences'
 
@@ -16,6 +18,7 @@ import {
 } from './composerPersistence'
 
 interface ComposerDraftState {
+  features: readonly FeatureSelection[]
   files: File[]
   browserElementSelections: BrowserElementSelection[]
   input: string
@@ -30,6 +33,7 @@ interface ComposerDraftState {
 }
 
 interface ComposerQueuedDraftLike {
+  features?: readonly FeatureSelection[]
   files: readonly File[]
   browserElementSelections?: readonly BrowserElementSelection[]
   thinkingDepth: ReasoningLevel
@@ -53,6 +57,7 @@ interface UseChatComposerDraftStateReturn {
   removeBrowserElementSelection: (id: string) => void
   replaceWithPrompt: (prompt: string) => void
   restoreMessageDraftIfEmpty: (item: ComposerQueuedDraftLike) => boolean
+  setFeatures: (features: readonly FeatureSelection[]) => void
   setFiles: (files: File[]) => void
   setInput: (input: string) => void
   setThinkingDepth: (depth: ReasoningLevel) => void
@@ -115,6 +120,7 @@ function createEmptyComposerDraftState(
 ): ComposerDraftState {
   return {
     input: '',
+    features: [],
     files: [],
     browserElementSelections: [],
     thinkingDepth: 'medium',
@@ -274,6 +280,7 @@ export function useChatComposerDraftState({
 
       setDraft({
         input: item.value,
+        features: item.features ?? [],
         files: [...item.files],
         browserElementSelections: [...(item.browserElementSelections ?? [])],
         virtualPasteReferences: [...(item.virtualPasteReferences ?? [])],
@@ -289,6 +296,14 @@ export function useChatComposerDraftState({
   const setInput = useCallback(
     (input: string): void => {
       setDraft({ input: clampChatComposerInput(input).value })
+    },
+    [setDraft]
+  )
+  const setFeatures = useCallback(
+    (features: readonly FeatureSelection[]): void => {
+      setDraft({
+        features: features.map((feature) => ({ ...feature, grants: [...feature.grants] })),
+      })
     },
     [setDraft]
   )
@@ -344,6 +359,7 @@ export function useChatComposerDraftState({
     replaceWithPrompt,
     restoreMessageDraftIfEmpty,
     removeBrowserElementSelection,
+    setFeatures,
     setFiles,
     setInput,
     setThinkingDepth,
@@ -368,6 +384,7 @@ export function prepareComposerDraft(
   return normalizeComposerDraftState({
     ...createEmptyComposerDraftState(),
     ...stored,
+    features: restoreFeatureSelections(stored),
     files: restoreComposerFiles(stored.files),
   })
 }

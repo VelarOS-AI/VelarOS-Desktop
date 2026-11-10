@@ -1,11 +1,13 @@
+import { isSiteBoundSpace } from '@/components/business/workspace/workspaceSpaceDescriptors'
 import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
 
 /**
- * 浏览器舞台由持久化的资源视图决定，不改变人员会话的执行空间。
- * 没有 URL 时仍可展示起始页，切回文件视图时卸载浏览器展示。
+ * 普通工作台按空间恢复原浏览器布局；人员按资源视图切换模块，不改变执行空间。
  */
 export function shouldPresentBrowserWorkspaceStage(
-  resourceView: ChatSession['resourceView']
+  session: Pick<ChatSession, 'personId' | 'space' | 'resourceView'>
 ): boolean {
-  return resourceView === 'browser'
+  return session.personId === null
+    ? isSiteBoundSpace(session.space)
+    : session.resourceView === 'browser'
 }

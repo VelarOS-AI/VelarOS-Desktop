@@ -56,7 +56,7 @@ node --test tests/scripts/path/to/example.test.mjs
 
 日常按完整相关批次合并验证，只选最小必要的受影响文件，多个文件经 `bun run test -- <路径…>` 一次运行。主 agent 统一安排，子 agent 不各自整仓检查；保留已通过结果，失败只补实际修复或未覆盖项。不默认启动全量回归、压力测试、长时间 E2E、大型矩阵或反复生产构建。公开接口、持久化和进程边界需要实证时，选择最小真实单轮场景；等价的小删改不新增镜像测试。
 
-Feature 的产品合同通过 `@velaros-ai/capabilities/features` 消费，底层 Skill 环境按公开能力入口接入。Desktop 接缝包括：`FeatureImport.test.ts` 的保真与路径边界、`FeatureService.test.ts` 的导入/启停/撤权/取消、`SkillEnvironmentOwner.test.ts` 的后台租约、`IpcLifecycle.test.ts` 的来源与参数检查，以及 `runtime.test.mjs` 的真实 Node 与宿主 SDK 交付。界面在隔离数据根下打开 `#/settings?tab=features`；人员保存默认能力引用，主进程在执行时核对实际版本与授权，聊天与队列不再保存手选 Feature。
+Feature 的产品合同通过 `@velaros-ai/capabilities/features` 消费，底层 Skill 环境按公开能力入口接入。Desktop 接缝包括：`FeatureImport.test.ts` 的保真与路径边界、`FeatureService.test.ts` 的导入/启停/撤权/取消、`SkillEnvironmentOwner.test.ts` 的后台租约、`IpcLifecycle.test.ts` 的来源与参数检查，以及 `runtime.test.mjs` 的真实 Node 与宿主 SDK 交付。界面在隔离数据根下打开 `#/settings?tab=features`；普通工作台在草稿、队列和发送请求中保留手选能力快照，人员会话使用自身默认引用，主进程分别核对实际版本与授权。
 
 Skill 依赖安装直接使用 Platform 的 `createNpmSkillInstaller`，本地 `file:` 依赖的复制与发布后可读性由该安装器保证。`StandardNodeRuntime.test.ts` 使用应用自带的 Node 与 npm 验证实际安装、锁文件恢复和生命周期脚本授权。
 

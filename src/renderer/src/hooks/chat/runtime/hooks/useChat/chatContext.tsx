@@ -24,6 +24,10 @@ import { type SidebarFolderMemberMoveRequest } from '@/hooks/chat/state/session/
 
 import type { SidebarFolderGroup } from './chatSessionListItems.pure'
 
+export interface StartNewChatOptions {
+  projectRef?: LooseOptional<string>
+}
+
 export interface UseChatReturn {
   sessions: ChatSession[]
   activeSessionId: string
@@ -58,9 +62,27 @@ export interface UseChatReturn {
     blockIndex: number
     text: string
   }) => Promise<void>
+  startNewChat: (options?: StartNewChatOptions) => string
   startNewFolder: (options?: { readonly title?: string }) => string
   clearActiveSessionSelection: () => void
   selectSession: (sessionId: string, memberSessionId?: LooseOptional<string>) => void
+  selectActiveSessionWorkspaceContext: (contextId: string) => boolean
+  selectOrCreateActiveSessionProjectWorkspaceContext: (projectRef: string) => boolean
+  selectOrCreateActiveSessionBrowserWorkspaceContext: (
+    url?: LooseOptional<string>,
+    contextId?: LooseOptional<string>
+  ) => boolean
+  selectOrCreateActiveSessionSystemWorkspaceContext: () => boolean
+  addWorkspaceToFolder: (
+    folderId: string,
+    space: WorkspaceSpaceKind,
+    options?: {
+      projectRef?: LooseOptional<string>
+      browserSiteUrl?: LooseOptional<string>
+      forceNew?: boolean
+      deferProjectBinding?: boolean
+    }
+  ) => Promise<boolean>
   reorderSidebarFolders: (orderedFolderIds: readonly string[]) => void
   moveSidebarFolderMember: (request: SidebarFolderMemberMoveRequest) => void
   setSidebarFolderPinned: (folderId: string, pinned: boolean) => void
@@ -116,9 +138,15 @@ type ChatContextActionSlice = Pick<
 
 type ChatContextSessionActionSlice = Pick<
   UseChatReturn,
+  | 'startNewChat'
   | 'startNewFolder'
   | 'clearActiveSessionSelection'
   | 'selectSession'
+  | 'selectActiveSessionWorkspaceContext'
+  | 'selectOrCreateActiveSessionProjectWorkspaceContext'
+  | 'selectOrCreateActiveSessionBrowserWorkspaceContext'
+  | 'selectOrCreateActiveSessionSystemWorkspaceContext'
+  | 'addWorkspaceToFolder'
   | 'reorderSidebarFolders'
   | 'moveSidebarFolderMember'
   | 'setSidebarFolderPinned'

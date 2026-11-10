@@ -8,6 +8,7 @@ import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
 import type { DesktopCapabilityScope } from './desktopCapabilityContracts'
 import type { VelarHookSendTaskConfig } from './desktopHookContracts'
+import type { FeatureSelection } from './features'
 import type {
   AppLocale,
   ChatSuggestionItem,
@@ -36,6 +37,8 @@ export interface ChatSendRequest {
   executionModes?: ExecutionModeId[]
   workspaceRoot?: LooseOptional<string>
   space?: DesktopCapabilityScope
+  /** 普通工作台手动选择的安装代次与授权；人员能力来自自身配置。 */
+  features?: readonly FeatureSelection[]
   /** 外部 Hook 的投递票据；main 接管本请求后才确认 send_task 已接受。 */
   hookSubmission?: ChatHookTaskSubmission
 }

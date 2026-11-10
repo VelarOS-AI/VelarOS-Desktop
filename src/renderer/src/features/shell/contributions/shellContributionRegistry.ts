@@ -88,6 +88,13 @@ const DefaultShellContributionOrder = 100
 /** 图标词表的回落词条：不认识的 `iconId` 走它（词表本体在 `shellContributionIcons`）。 */
 export const FallbackShellContributionIconId = 'extension'
 
+interface ShellDockContributionInput {
+  id: string
+  render: () => ReactElement
+  order?: number
+  when?: ShellContributionWhen
+}
+
 interface ShellActionContributionInput {
   id: string
   iconId: string
@@ -114,6 +121,18 @@ interface ShellSidePanelContributionInput {
  * 注册出口只做**形状归一**（补默认 order、把可选字段折成 null），不做唯一性校验：
  * 那是整批的性质，放在 {@link buildShellContributionIndex} 里一次算清，免得注册顺序影响报错内容。
  */
+export function defineShellDockContribution(
+  input: ShellDockContributionInput
+): ShellDockContribution {
+  return {
+    id: input.id,
+    axis: 'dock',
+    order: input.order ?? DefaultShellContributionOrder,
+    when: toNullable(input.when),
+    render: input.render,
+  }
+}
+
 export function defineShellActionContribution(
   input: ShellActionContributionInput
 ): ShellActionContribution {

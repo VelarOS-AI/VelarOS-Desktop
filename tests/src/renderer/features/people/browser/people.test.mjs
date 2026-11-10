@@ -26,7 +26,7 @@ const boundaryModules = {
     'export function useI18n() { return { locale: "en-US", t: key => key } }',
   '@/i18n/core/errorMessage':
     'export function translateAppErrorMessage(_locale, error) { return error?.message ?? "" }',
-  // 工作模块仍是真实导入；只切断其错误翻译对整份聊天文案目录的静态依赖。
+  // 只切断错误翻译对整份聊天文案目录的静态依赖。
   '@/i18n/core/i18n.shared': 'export function translateMessage(_locale, key) { return key }',
 }
 
@@ -65,10 +65,10 @@ test(
         await page.evaluate(() => window.peopleProof.completeCreation(0))
         await creation.waitFor({ state: 'hidden' })
         await page.getByRole('heading', { name: 'Lin', exact: true }).waitFor()
-        const workButton = await page
-          .getByRole('button', { name: 'people.startWork', exact: true })
-          .boundingBox()
-        assert(workButton && workButton.x >= 0 && workButton.x + workButton.width <= 1280)
+        assert.equal(
+          await page.getByRole('button', { name: 'people.startWork', exact: true }).count(),
+          0
+        )
         await page
           .getByText('Implement the requested software with focused validation.', { exact: true })
           .waitFor()
