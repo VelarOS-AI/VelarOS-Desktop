@@ -1,6 +1,6 @@
-import type { InteractionBlock } from '@velaros/ipc/protocol'
+import { type InteractionBlock, isContentBlock } from '@velaros/ipc/protocol'
 
-import { isArray, isPlainObject, isString, isUndefined } from '@velaros-ai/velaros/core'
+import { isPlainObject, isString } from '@velaros-ai/velaros/core'
 
 /**
  * 与用户的交互卡沿用可靠 notice 通道：模型的提问、表单、确认与能力申请，以及宿主要用户点头的危险命令和登录墙，
@@ -17,49 +17,11 @@ export const ConversationInteractionLimits = Object.freeze({
   answerChars: 8000,
 })
 
-const InteractionKinds = ['choice', 'form', 'input', 'confirm', 'danger', 'login', 'capability']
-
-const InteractionStatuses = ['pending', 'answered', 'declined', 'expired']
-
-const InteractionFieldKinds = ['text', 'number', 'boolean', 'choice']
-
-/** 只接受种类、状态已知，说明与回答都在约定长度里的交互卡。 */
+/** 直播与存盘使用同一消息块合同，投影只额外校验运行身份与说明长度。 */
 export function isConversationInteractionProjection(
   value: unknown
 ): value is ConversationInteractionProjection {
-  return (
-    isPlainObject(value) &&
-    isString(value.id) &&
-    isString(value.runId) &&
-    isString(value.kind) &&
-    InteractionKinds.includes(value.kind) &&
-    isString(value.status) &&
-    InteractionStatuses.includes(value.status) &&
-    isString(value.message) &&
-    value.message.length <= ConversationInteractionLimits.messageChars &&
-    (isUndefined(value.options) || isInteractionOptions(value.options)) &&
-    (isUndefined(value.fields) ||
-      (isArray(value.fields) &&
-        value.fields.every(
-          (field) =>
-            isPlainObject(field) &&
-            isString(field.id) &&
-            isString(field.label) &&
-            isString(field.kind) &&
-            InteractionFieldKinds.includes(field.kind) &&
-            (isUndefined(field.options) || isInteractionOptions(field.options))
-        ))) &&
-    (isUndefined(value.operation) ||
-      (isPlainObject(value.operation) && isString(value.operation.label))) &&
-    (isUndefined(value.answer) || isPlainObject(value.answer))
-  )
-}
-
-function isInteractionOptions(
-  value: unknown
-): value is NonNullable<ConversationInteractionProjection['options']> {
-  return (
-    isArray(value) &&
-    value.every((option) => isPlainObject(option) && isString(option.id) && isString(option.label))
-  )
+  if (!isPlainObject(value) || !isString(value.runId)) return false
+  const block = { ...value, type: 'interaction' as const }
+  return isContentBlock(block) && block.message.length <= ConversationInteractionLimits.messageChars
 }

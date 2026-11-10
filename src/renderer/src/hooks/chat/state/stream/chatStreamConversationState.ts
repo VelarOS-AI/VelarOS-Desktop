@@ -94,7 +94,7 @@ function applyConversationInteractionToSession(
 ): ChatSession {
   if (!isConversationInteractionProjection(payload)) return session
   const { runId, ...card } = payload
-  const block: InteractionBlock = { type: 'interaction', ...card }
+  const block: InteractionBlock = { ...card, type: 'interaction' }
   return updateRunMessage(session, runId, (blocks) => {
     const index = blocks.findIndex((item) => item.type === 'interaction' && item.id === card.id)
     return index >= 0 ? replaceAt(blocks, index, block) : [...blocks, block]
