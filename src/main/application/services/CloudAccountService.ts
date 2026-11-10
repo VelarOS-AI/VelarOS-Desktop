@@ -364,6 +364,7 @@ export class CloudAccountService implements CloudAccountServiceApi {
   public async submitFeedback(input: CloudFeedbackSubmission): Promise<{ id: string }> {
     const lease = await this.#requireSession()
     const form = await this.#prepareFeedback(input)
+    this.#state.assertLease(lease)
     const response = await this.#fetch(`${this.#endpoints.currentBaseUrl()}/v1/feedback`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${lease.session.accessToken}` },

@@ -1394,6 +1394,78 @@ void describe('CloudAccountService startup request sharing', () => {
     )
   })
 
+  for (const change of ['logout', 'account-change']) {
+    void test(`feedback prepared for an old session is not uploaded after ${change}`, async () => {
+      const entered = Promise.withResolvers<void>()
+      const prepared = Promise.withResolvers<FormData>()
+      const replacement: CloudPasswordSession = {
+        ...Session,
+        account: { ...Session.account, id: 'account-2' },
+        sessionFamilyId: 'family-2',
+        accessToken: 'replacement-access',
+        refreshToken: 'replacement-refresh',
+      }
+      let stored: Nullable<CloudPasswordSession> = Session
+      let uploads = 0
+      const load = async (): Promise<Nullable<CloudPasswordSession>> => stored
+      const service = createService(
+        load,
+        async (request) => {
+          if (request.url.endsWith('/v1/auth/password/session')) return replacement
+          if (request.url.endsWith('/v1/auth/session/logout')) return { signedOut: true }
+          assert(request.url.endsWith('/v1/account/runtime'))
+          assert(stored)
+          return accountRuntime(
+            { ...Snapshot, account: { ...Snapshot.account, ...stored.account } },
+            stored
+          )
+        },
+        (async () => {
+          uploads++
+          return Response.json({ id: 'unexpected-upload' })
+        }) as typeof fetch,
+        {
+          tokens: {
+            ...createTokenStore(load),
+            save: async (session) => {
+              stored = session
+            },
+            clear: async () => {
+              stored = null
+              return true
+            },
+          },
+          prepareFeedback: () => {
+            entered.resolve()
+            return prepared.promise
+          },
+        }
+      )
+      await service.getSnapshot()
+      const upload = service.submitFeedback({
+        message: 'Prepared for the original account.',
+        evidencePackage: {
+          name: 'evidence.zip',
+          mediaType: 'application/zip',
+          bytes: new Uint8Array([1]),
+        },
+        appVersion: 'test',
+        platform: 'test',
+      })
+      const rejected = assert.rejects(upload, { code: 'STALE_SESSION' })
+      await entered.promise
+      if (change === 'logout') await service.signOut()
+      else
+        assert.equal((await service.signIn('other@velaros.cn', 'password')).account.id, 'account-2')
+      prepared.resolve(new FormData())
+      await rejected
+      assert.equal(uploads, 0)
+      assert.equal(stored, change === 'logout' ? null : replacement)
+      if (change === 'logout') await assert.rejects(service.getSnapshot(), { code: 'AUTH' })
+      else assert.equal((await service.getSnapshot()).account.id, 'account-2')
+    })
+  }
+
   void test('clears a same-device replaced session and preserves its reason for the next account check', async () => {
     let clearCount = 0
     const service = new CloudAccountService({
