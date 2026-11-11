@@ -204,10 +204,70 @@ test('the real account heartbeat uses the same stale-read fence', { timeout: 60_
     await page.waitForFunction(
       () => JSON.parse(document.querySelector('#account-state').textContent).status === 'ready'
     )
+    const initialRenders = await page.evaluate(() => window.accountProof.renders())
     await page.clock.fastForward(60_001)
     await page.waitForFunction(
       () =>
         window.accountProof.requests().filter((entry) => entry.method === 'snapshot').length === 2
+    )
+    await page.evaluate(() => {
+      const pending = window.accountProof
+        .requests()
+        .filter((entry) => entry.method === 'snapshot')
+        .at(-1)
+      window.accountProof.succeed(pending.id, {
+        ...window.accountProof.makeSnapshot('heartbeat-account'),
+        updatedAt: '2026-11-11T00:01:00.000Z',
+      })
+    })
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    )
+    assert.equal(
+      await page.evaluate(() => window.accountProof.renders()),
+      initialRenders,
+      '后台心跳回执不能触发账号消费者重绘'
+    )
+    await page.evaluate(() => {
+      window.accountProof.snapshot({
+        ...window.accountProof.makeSnapshot('heartbeat-account'),
+        updatedAt: '2026-11-11T00:02:00.000Z',
+      })
+    })
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    )
+    assert.equal(
+      await page.evaluate(() => window.accountProof.renders()),
+      initialRenders,
+      '无内容变化的广播不重新发布界面状态'
+    )
+    await page.evaluate(() => {
+      const snapshot = window.accountProof.makeSnapshot('heartbeat-account')
+      window.accountProof.snapshot({
+        ...snapshot,
+        account: { ...snapshot.account, displayName: '新名称' },
+        features: { experimentalFeatures: true },
+      })
+    })
+    await page.waitForFunction(
+      () =>
+        JSON.parse(document.querySelector('#account-state').textContent).snapshot.account
+          .displayName === '新名称'
+    )
+    assert.equal(
+      await page
+        .locator('#account-state')
+        .evaluate(
+          (element) => JSON.parse(element.textContent).snapshot.features.experimentalFeatures
+        ),
+      true
+    )
+    assert((await page.evaluate(() => window.accountProof.renders())) > initialRenders)
+    await page.clock.fastForward(60_001)
+    await page.waitForFunction(
+      () =>
+        window.accountProof.requests().filter((entry) => entry.method === 'snapshot').length === 3
     )
     await page.evaluate(() => {
       const pending = window.accountProof

@@ -97,6 +97,21 @@ test(
       assert.deepEqual(initial.input, { personId: PersonId, page: 1, pageSize: 20 })
       await complete(initial.index, { data: read('local', 'local:alex', 'A') })
       await page.getByText('Memory A', { exact: true }).waitFor()
+      const beforeAccountSync = (await snapshot()).requests.length
+      await page.evaluate(() => {
+        window.memoryProof.emit('account', {
+          account: { id: 'memory-browser-account', displayName: '更新资料' },
+        })
+      })
+      await page.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      )
+      assert.equal(
+        (await snapshot()).requests.length,
+        beforeAccountSync,
+        '同一账号的同步不能重读人员或记忆'
+      )
+      assert.equal(await page.getByText('Memory A', { exact: true }).isVisible(), true)
 
       const obsolete = await next(
         () => page.getByRole('button', { name: 'common.refresh', exact: true }).click(),

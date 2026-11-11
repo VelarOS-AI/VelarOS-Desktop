@@ -21,6 +21,7 @@ import { Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'
 
+import { areCloudAccountSnapshotsEqual } from '@shared/CloudAccountSnapshot'
 import { CloudSignInDialog } from '@/components/shell/sidebar/CloudSignInDialog'
 import { useTimerScope } from '@/hooks/ui/useTimerScope'
 import { rendererIpc, rendererIpcAvailable } from '@/ipc'
@@ -82,7 +83,15 @@ export function CloudAccountProvider({
 
   const publishState = useCallback((next: CloudAccountState): void => {
     if (!mounted.current) return
+    const previous = stateRef.current
     stateRef.current = next
+    if (
+      previous.status === 'ready' &&
+      next.status === 'ready' &&
+      previous.isPreview === next.isPreview &&
+      areCloudAccountSnapshotsEqual(previous.snapshot, next.snapshot)
+    )
+      return
     setState(next)
   }, [])
 
@@ -384,19 +393,34 @@ export function CloudAccountProvider({
     }
   }, [heartbeatTimers, previewEnabled, refresh, state.status])
 
-  const value: CloudAccountContextValue = {
-    state,
-    refresh,
-    signIn,
-    signInWithGoogle,
-    signOut,
-    requestSignIn,
-    submitFeedback,
-    getRewards,
-    updateManagedModelSelection,
-    openWebsitePage,
-    openAccountPage,
-  }
+  const value = useMemo<CloudAccountContextValue>(
+    () => ({
+      state,
+      refresh,
+      signIn,
+      signInWithGoogle,
+      signOut,
+      requestSignIn,
+      submitFeedback,
+      getRewards,
+      updateManagedModelSelection,
+      openWebsitePage,
+      openAccountPage,
+    }),
+    [
+      state,
+      refresh,
+      signIn,
+      signInWithGoogle,
+      signOut,
+      requestSignIn,
+      submitFeedback,
+      getRewards,
+      updateManagedModelSelection,
+      openWebsitePage,
+      openAccountPage,
+    ]
+  )
   const dialogRequest = pendingSignInRef.current
   return (
     <CloudAccountContext.Provider value={value}>

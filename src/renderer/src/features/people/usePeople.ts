@@ -55,7 +55,6 @@ export function usePeople(accountId: Nullable<string>) {
     const unsubscribeChanged = rendererIpc.people.onPeopleChanged(() => void refresh())
     const unsubscribeAccount = rendererIpc.app.account.onCloudAccountSnapshotChanged((next) => {
       if (next.account.id !== accountId) invalidate()
-      else void refresh()
     })
     const unsubscribeInvalidated =
       rendererIpc.app.account.onCloudAccountSessionInvalidated(invalidate)

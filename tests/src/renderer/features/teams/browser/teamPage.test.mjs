@@ -117,6 +117,23 @@ test(
         await page.getByRole('tab', { name: labels['teams.members'], exact: true }).click()
         await page.getByRole('heading', { name: '前端工程师', exact: true }).waitFor()
         assert.equal(await page.getByRole('textbox').count(), 0, '成员页不提供管理表单')
+        const beforeSync = await page.evaluate(() => window.teamUiProof.snapshot())
+        await page.evaluate(() => window.teamUiProof.syncAccount())
+        await page.evaluate(
+          () =>
+            new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        )
+        const afterSync = await page.evaluate(() => window.teamUiProof.snapshot())
+        assert.equal(
+          afterSync.calls.length,
+          beforeSync.calls.length,
+          '账号同步不能重读团队与人才目录'
+        )
+        assert.deepEqual(afterSync.selection, beforeSync.selection)
+        assert.equal(
+          await page.getByRole('heading', { name: '前端工程师', exact: true }).isVisible(),
+          true
+        )
         await button('teams.recruitTalent').click()
         await page.getByRole('button', { name: /产品负责人/ }).click()
         const profile = page.getByRole('dialog', { name: '产品负责人', exact: true })

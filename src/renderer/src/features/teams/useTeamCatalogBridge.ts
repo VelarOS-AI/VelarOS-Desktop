@@ -60,7 +60,8 @@ export function useTeamCatalogBridge(discardSessionStreamState: (sessionId: stri
       void refreshTeamCatalog().then(settled, settled)
     }
     const reset = (snapshot: { account: { id: string } }): void => {
-      if (accountOwner.current !== snapshot.account.id) invalidate()
+      if (accountOwner.current === snapshot.account.id) return
+      invalidate()
       accountOwner.current = snapshot.account.id
       if (accountId === snapshot.account.id) refresh()
     }

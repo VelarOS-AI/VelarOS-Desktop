@@ -209,6 +209,10 @@ void test('normal online and offline snapshots stay usable, while logout cancels
   harness.goOffline()
   const offline = await harness.service.getSnapshot()
   assert.equal(offline.runtime?.connection, 'offline-grace')
+  assert.deepEqual(
+    harness.published.map((snapshot) => snapshot?.runtime?.connection),
+    ['online', 'offline-grace']
+  )
   assert.equal(harness.access.authenticated, true)
   const snapshot = harness.service.getSnapshot()
   const stale = assert.rejects(

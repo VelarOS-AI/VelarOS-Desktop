@@ -17,6 +17,7 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 import type { ModelPricingCatalog } from '@velaros-ai/velaros/model/contracts'
 
+import { areCloudAccountSnapshotsEqual } from '@shared/CloudAccountSnapshot'
 import { userFacingError } from '@shared/UserFacingError'
 import { accountMarketToWebsiteMarket } from '@shared/VelarOSOfficialWebsite'
 
@@ -149,6 +150,7 @@ export class CloudAccountService implements CloudAccountServiceApi {
   readonly #fetch: typeof fetch
   readonly #sessionAccess: SessionAccessApi
   readonly #onAccountSnapshot: (snapshot: Nullable<CloudAccountSnapshot>) => void
+  #publishedSnapshot: Nullable<CloudAccountSnapshot> = null
   readonly #analytics: ProductAnalyticsUploader
   readonly #state = new CloudSessionState()
   #pendingRefresh: Nullable<PendingSessionRefresh> = null
@@ -239,7 +241,7 @@ export class CloudAccountService implements CloudAccountServiceApi {
     this.#state.beginLogout()
     this.#sessionAccess.setAuthenticated(false)
     await this.#sessionAccess.waitForTransition()
-    this.#onAccountSnapshot(null)
+    this.#publishSnapshot(null)
     const releaseSharedSession = await this.#state.mutateStored(() => this.#tokens.clear())
     if (session && deviceId && releaseSharedSession)
       await this.#releaseOfflineSeat(session, deviceId)
@@ -803,7 +805,7 @@ export class CloudAccountService implements CloudAccountServiceApi {
     this.#pendingRefresh = null
     // 新登录可能替换当前账号；先锁住旧能力，使旧 Hook/agent lease 永远不能被新会话复活。
     this.#sessionAccess.setAuthenticated(false)
-    this.#onAccountSnapshot(null)
+    this.#publishSnapshot(null)
     const revision = this.#state.beginLogin()
     await this.#state.mutateStored(async () => {
       this.#state.assertRevision(revision)
@@ -859,7 +861,7 @@ export class CloudAccountService implements CloudAccountServiceApi {
     if (isIdentityChanged) {
       // 共享存储换号或建立新登录代次时，旧任务不能继续持有新身份下的能力。
       this.#sessionAccess.setAuthenticated(false)
-      this.#onAccountSnapshot(null)
+      this.#publishSnapshot(null)
     }
     await this.#sessionAccess.waitForTransition()
     this.#state.assertRevision(acceptedRevision)
@@ -873,6 +875,13 @@ export class CloudAccountService implements CloudAccountServiceApi {
     this.#state.assertRevision(revision)
     this.#accountMarket = snapshot.account.market
     this.#sessionAccess.setAuthenticated(true)
+    this.#publishSnapshot(snapshot)
+  }
+
+  #publishSnapshot(snapshot: Nullable<CloudAccountSnapshot>): void {
+    const previous = this.#publishedSnapshot
+    this.#publishedSnapshot = snapshot
+    if (snapshot && previous && areCloudAccountSnapshotsEqual(previous, snapshot)) return
     this.#onAccountSnapshot(snapshot)
   }
 
@@ -915,7 +924,7 @@ export class CloudAccountService implements CloudAccountServiceApi {
       // 共享凭据确实被清除后才关闭本实例，竞争失败不能撤销已续期会话的能力。
       this.#state.beginLogout()
       this.#sessionAccess.setAuthenticated(false)
-      this.#onAccountSnapshot(null)
+      this.#publishSnapshot(null)
       await this.#sessionAccess.waitForTransition()
       if (releaseSharedSession) {
         let deviceId: Nullable<string> = null
@@ -1036,7 +1045,7 @@ export class CloudAccountService implements CloudAccountServiceApi {
   #suspendCloudAccess(): void {
     this.#accountMarket = undefined
     this.#sessionAccess.setAuthenticated(false)
-    this.#onAccountSnapshot(null)
+    this.#publishSnapshot(null)
   }
 
   #publishSessionInvalidationFromError(error: AppError): void {

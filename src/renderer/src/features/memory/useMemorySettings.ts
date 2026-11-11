@@ -48,12 +48,14 @@ export function useMemorySettings() {
   const { state: account } = useCloudAccount()
   const memoryConfig = useAppConfig().memory
   const { config, setConfig } = memoryConfig
-  const people = usePeople(account.status === 'ready' ? account.snapshot.account.id : null)
+  const accountId = account.status === 'ready' ? account.snapshot.account.id : null
+  const people = usePeople(accountId)
   const [selectedPersonId, setSelectedPersonId] = useState<Nullable<string>>(null)
   const [page, setPage] = useState(1)
   const [accountRevision, setAccountRevision] = useState(0)
   const [snapshot, setSnapshot] = useState<MemoryListSnapshot>(EmptySnapshot)
   const currentOwner = useRef<Nullable<MemoryListOwner>>(null)
+  const accountOwner = useRef(accountId)
   const persons = people.catalog?.people ?? []
   const person =
     persons.find((candidate) => candidate.id === selectedPersonId) ?? persons[0] ?? null
@@ -102,14 +104,25 @@ export function useMemorySettings() {
       setSnapshot(EmptySnapshot)
       setAccountRevision((revision) => revision + 1)
     }
-    const unsubscribeAccount = rendererIpc.app.account.onCloudAccountSnapshotChanged(reset)
-    const unsubscribeInvalidated = rendererIpc.app.account.onCloudAccountSessionInvalidated(reset)
+    const adoptAccount = (nextId: Nullable<string>): void => {
+      if (accountOwner.current === nextId) return
+      accountOwner.current = nextId
+      reset()
+    }
+    adoptAccount(accountId)
+    const unsubscribeAccount = rendererIpc.app.account.onCloudAccountSnapshotChanged((next) =>
+      adoptAccount(next.account.id)
+    )
+    const unsubscribeInvalidated = rendererIpc.app.account.onCloudAccountSessionInvalidated(() => {
+      accountOwner.current = null
+      reset()
+    })
     return () => {
       currentOwner.current = null
       unsubscribeAccount()
       unsubscribeInvalidated()
     }
-  }, [])
+  }, [accountId])
 
   useLayoutEffect(() => {
     if (!configReady || !personId) {

@@ -138,32 +138,49 @@ test('人才库只浏览系统简历，分类、搜索、详情和窄屏均不�
   )
 })
 
-test('同一账号同步保留人才库滚动和详情，换号及退出丢弃旧目录回执', { timeout: 45000 }, async () => {
-  await withRendererBrowser(
-    { fixturePath, boundaryModules, plugins: [tailwindcss()] },
-    async ({ page, url, errors }) => {
-      const releaseRead = () =>
-        page.evaluate(async () => {
-          window.peopleProof.releaseRead()
-          await new Promise((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(resolve))
-          )
+test(
+  '账号同步不重读人才库，领域刷新保留滚动和详情，换号丢弃旧回执',
+  { timeout: 45000 },
+  async () => {
+    await withRendererBrowser(
+      { fixturePath, boundaryModules, plugins: [tailwindcss()] },
+      async ({ page, url, errors }) => {
+        const releaseRead = () =>
+          page.evaluate(async () => {
+            window.peopleProof.releaseRead()
+            await new Promise((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(resolve))
+            )
+          })
+        await page.setViewportSize({ width: 900, height: 520 })
+        await page.goto(url)
+        const results = page.getByRole('region', { name: '人才简历', exact: true })
+        await results.locator('article').first().waitFor()
+        const element = await results.elementHandle()
+        assert(element)
+        const bottom = await results.evaluate((node) => {
+          node.scrollTop = node.scrollHeight
+          return node.scrollTop
         })
-      await page.setViewportSize({ width: 900, height: 520 })
-      await page.goto(url)
-      const results = page.getByRole('region', { name: '人才简历', exact: true })
-      await results.locator('article').first().waitFor()
-      const element = await results.elementHandle()
-      assert(element)
-      const bottom = await results.evaluate((node) => {
-        node.scrollTop = node.scrollHeight
-        return node.scrollTop
-      })
-      assert(bottom > 200, '真实列表必须能够滚动')
-      for (let index = 0; index < 3; index++) {
+        assert(bottom > 200, '真实列表必须能够滚动')
+        const initialReads = await page.evaluate(() => window.peopleProof.snapshot().calls.length)
+        for (let index = 0; index < 3; index++) {
+          await page.evaluate(() => window.peopleProof.updateAccount())
+          await page.evaluate(
+            () =>
+              new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+          )
+          assert.equal(
+            await page.evaluate(() => window.peopleProof.snapshot().calls.length),
+            initialReads,
+            '账号同步不能重读人才目录'
+          )
+          assert.equal(await element.evaluate((node) => node.isConnected), true)
+          assert.equal(await results.evaluate((node) => node.scrollTop), bottom)
+        }
         await page.evaluate(() => {
           window.peopleProof.holdNextRead()
-          window.peopleProof.updateAccount()
+          window.peopleProof.changePeople()
         })
         await page.waitForFunction(() => window.peopleProof.snapshot().pending === 1)
         assert.equal(
@@ -175,36 +192,37 @@ test('同一账号同步保留人才库滚动和详情，换号及退出丢弃�
         await releaseRead()
         await page.waitForFunction(() => window.peopleProof.snapshot().pending === 0)
         assert.equal(await results.evaluate((node) => node.scrollTop), bottom)
+        await results.locator('article').last().getByRole('button').click()
+        const profile = page.getByRole('dialog')
+        await profile.waitFor()
+        await page.evaluate(() => {
+          window.peopleProof.holdNextRead()
+          window.peopleProof.changePeople()
+          window.peopleProof.updateAccount()
+        })
+        await page.waitForFunction(() => window.peopleProof.snapshot().pending === 1)
+        assert.equal(await profile.isVisible(), true, '账号同步不能关闭正在查看的简历')
+        await page.evaluate(() => window.peopleProof.updateAccount('other-account'))
+        await page.getByRole('heading', { name: '新账号专属简历', exact: true }).waitFor()
+        await profile.waitFor({ state: 'hidden' })
+        await releaseRead()
+        await page.waitForFunction(() => window.peopleProof.snapshot().pending === 0)
+        assert.equal(
+          await page.getByRole('heading', { name: '新账号专属简历', exact: true }).isVisible(),
+          true
+        )
+        await page.evaluate(() => {
+          window.peopleProof.holdNextRead()
+          window.peopleProof.changePeople()
+        })
+        await page.waitForFunction(() => window.peopleProof.snapshot().pending === 1)
+        await page.evaluate(() => window.peopleProof.invalidateAccount())
+        await page.waitForFunction(() => document.querySelectorAll('article').length === 0)
+        await releaseRead()
+        await page.waitForFunction(() => window.peopleProof.snapshot().pending === 0)
+        assert.equal(await page.locator('article').count(), 0)
+        assert.deepEqual(errors, [])
       }
-      await results.locator('article').last().getByRole('button').click()
-      const profile = page.getByRole('dialog')
-      await profile.waitFor()
-      await page.evaluate(() => {
-        window.peopleProof.holdNextRead()
-        window.peopleProof.updateAccount()
-      })
-      await page.waitForFunction(() => window.peopleProof.snapshot().pending === 1)
-      assert.equal(await profile.isVisible(), true, '账号同步不能关闭正在查看的简历')
-      await page.evaluate(() => window.peopleProof.updateAccount('other-account'))
-      await page.getByRole('heading', { name: '新账号专属简历', exact: true }).waitFor()
-      await profile.waitFor({ state: 'hidden' })
-      await releaseRead()
-      await page.waitForFunction(() => window.peopleProof.snapshot().pending === 0)
-      assert.equal(
-        await page.getByRole('heading', { name: '新账号专属简历', exact: true }).isVisible(),
-        true
-      )
-      await page.evaluate(() => {
-        window.peopleProof.holdNextRead()
-        window.peopleProof.updateAccount('other-account')
-      })
-      await page.waitForFunction(() => window.peopleProof.snapshot().pending === 1)
-      await page.evaluate(() => window.peopleProof.invalidateAccount())
-      await page.waitForFunction(() => document.querySelectorAll('article').length === 0)
-      await releaseRead()
-      await page.waitForFunction(() => window.peopleProof.snapshot().pending === 0)
-      assert.equal(await page.locator('article').count(), 0)
-      assert.deepEqual(errors, [])
-    }
-  )
-})
+    )
+  }
+)

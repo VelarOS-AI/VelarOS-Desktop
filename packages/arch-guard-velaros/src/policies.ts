@@ -17,6 +17,8 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'browser/browserWebviewPartition.ts',
   'capabilities/DesktopCapabilityScopeDescriptors.ts',
   'capabilities/DesktopCapabilityScopes.ts',
+  // Desktop 账号广播与界面状态共用内容判定，同步时间不表示产品数据变化。
+  'CloudAccountSnapshot.ts',
   // 产品会话搜索的词项、高亮与摘要规则；复用 Core 的 Unicode 边界。
   'searchText.ts',
   // Desktop 的会话快照与打字投影共同使用的保存游标，含半条文本偏移；不是 Platform 通用流协议。

@@ -69,8 +69,8 @@ window.memoryProof = {
     events.set(name, listeners)
     return () => listeners.delete(listener)
   },
-  emit(name) {
-    for (const listener of events.get(name) ?? []) listener()
+  emit(name, payload) {
+    for (const listener of events.get(name) ?? []) listener(payload)
   },
   setMemoryConfig(patch) {
     flushSync(() => publishMemory(patch))

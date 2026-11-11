@@ -63,6 +63,9 @@ window.peopleProof = {
   releaseRead() {
     pending.shift()?.()
   },
+  changePeople() {
+    emit('people')
+  },
   updateAccount(id = 'people-browser-account') {
     account = { state: { status: 'ready', snapshot: { account: { id } } } }
     emit('context')

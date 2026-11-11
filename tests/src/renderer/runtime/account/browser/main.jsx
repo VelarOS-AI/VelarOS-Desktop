@@ -13,8 +13,10 @@ const root = createRoot(document.getElementById('root'))
 const operations = new Map()
 let account
 let generation = 0
+let consumerRenders = 0
 
 function Probe() {
+  consumerRenders += 1
   account = useCloudAccount()
   const { catalog } = useModelPricing()
   const [renderCount, setRenderCount] = useState(0)
@@ -63,6 +65,7 @@ function start(label, method) {
 Object.assign(window, {
   accountProof: {
     ...accountIpcProof,
+    renders: () => consumerRenders,
     mount,
     unmount: () => flushSync(() => root.render(null)),
     start,

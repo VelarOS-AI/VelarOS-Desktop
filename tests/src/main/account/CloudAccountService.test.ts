@@ -921,6 +921,47 @@ void test('logout during the shared-session check cannot revive a late rotated c
 })
 
 void describe('CloudAccountService startup request sharing', () => {
+  void test('同步完成不重复通知账号变化，真实内容变更和重新登录仍发布', async () => {
+    let current = Snapshot
+    let reads = 0
+    const published: Array<Nullable<CloudAccountSnapshot>> = []
+    const service = createService(
+      async () => Session,
+      async (options) => {
+        if (options.url.endsWith('/v1/auth/password/session')) return Session
+        if (!options.url.endsWith('/v1/account/runtime')) return {}
+        reads += 1
+        return accountRuntime(current, Session)
+      },
+      fetch,
+      { onAccountSnapshot: (snapshot) => published.push(snapshot) }
+    )
+
+    await service.getSnapshot()
+    assert.equal(published.length, 1)
+    current = { ...current, updatedAt: '2026-11-11T00:01:00.000Z' }
+    const receipt = await service.getSnapshot()
+    assert.equal(reads, 2, '仍需完成后台授权同步')
+    assert.equal(receipt.updatedAt, current.updatedAt, '读取回执仍返回本次同步结果')
+    assert.equal(published.length, 1, '只有同步时间变化时不广播')
+
+    current = { ...current, account: { ...current.account, displayName: '新名称' } }
+    await service.getSnapshot()
+    assert.equal(published.length, 2)
+    current = { ...current, features: { experimentalFeatures: true } }
+    await service.getSnapshot()
+    assert.equal(published.length, 3)
+    current = { ...current, managedModels: [] }
+    await service.getSnapshot()
+    assert.equal(published.length, 4)
+
+    await service.signOut()
+    assert.equal(published.at(-1), null)
+    await service.signIn(Session.account.email, 'test-password')
+    assert.equal(published.at(-1)?.account.id, Session.account.id, '新登录不能被旧快照去重')
+    assert.equal(published.length, 7)
+  })
+
   void test('shares one snapshot request between concurrent main and renderer refreshes', async () => {
     const sessionLoad = deferred<Nullable<CloudPasswordSession>>()
     const snapshotRequest = deferred<unknown>()

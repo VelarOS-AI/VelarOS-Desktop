@@ -54,8 +54,8 @@ const templates = [
 ].map((profile) => ({ ...profile, version: 1, origin: 'system', configuration }))
 window.addEventListener('unhandledrejection', (event) => unhandled.push(String(event.reason)))
 
-function emit(kind) {
-  for (const callback of listeners.get(kind) ?? []) callback()
+function emit(kind, payload) {
+  for (const callback of listeners.get(kind) ?? []) callback(payload)
 }
 function commit(request, change) {
   const team = teams.find((entry) => entry.id === request.teamId)
@@ -69,6 +69,9 @@ function commit(request, change) {
 }
 
 window.teamUiProof = {
+  syncAccount() {
+    emit('account', { account: { id: 'team-browser-account', displayName: '更新资料' } })
+  },
   message(key, params) {
     return translateMessage('zh-CN', key, params)
   },
