@@ -28,14 +28,9 @@ export const PageDefinitionList = [
     icon: UsersThreeIcon,
     order: 10,
     showInSidebar: true,
-    render: ({ chat }) => (
+    render: () => (
       <Suspense fallback={<ChatConversationSkeleton />}>
-        <LazyTeamsPage
-          conversationRefreshKey={chat.conversationVersion}
-          onOpenSettingsLocation={chat.onOpenSettingsLocation}
-          debugOpen={chat.debugOpen}
-          onDebugOpenChange={chat.onDebugOpenChange}
-        />
+        <LazyTeamsPage />
       </Suspense>
     ),
   }),

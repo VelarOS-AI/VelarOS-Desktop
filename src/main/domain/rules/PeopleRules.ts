@@ -12,11 +12,14 @@ const PersonTemplateIdSchema = z.string().uuid()
 export const PersonCreateRequestSchema = z.strictObject({
   templateId: PersonTemplateIdSchema,
   name: z.string().trim().min(1).max(80),
+  extraInstructions: z.string().trim().max(8000).optional(),
+  responseStyle: z.enum(['concise', 'detailed']).optional(),
+  capabilities: z.array(z.string().min(1).max(214)).max(128).optional(),
 })
 
 export const PersonIdSchema = z.string().uuid()
 
-const PersonConfigurationSchema = z.strictObject({
+export const PersonConfigurationSchema = z.strictObject({
   instructions: z.string().min(1).max(32_000),
   preferences: z.strictObject({
     responseStyle: z.enum(['concise', 'detailed']),
@@ -84,6 +87,9 @@ export const PeopleTemplateStateSchema = z.strictObject({
 
 export const PersonSchema = z.strictObject({
   id: PersonIdSchema,
+  specialty: z.string().min(1).max(80),
+  description: z.string().max(2000),
+  tags: z.array(z.string().min(1).max(80)).max(32),
   name: z
     .string()
     .min(1)
@@ -96,7 +102,7 @@ export const PersonSchema = z.strictObject({
 })
 
 export const PeopleStateSchema = z.strictObject({
-  version: z.literal(1),
+  version: z.literal(2),
   accountHash: z.string().regex(/^[a-f0-9]{64}$/u),
   people: z
     .array(PersonSchema)

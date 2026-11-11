@@ -130,6 +130,30 @@ test('系统简历与账号自定义简历合并展示，账户存储仍只接�
   ).toBe(false)
 })
 
+test('创建成员保存独立专业信息与个性化配置，原简历保持不变', async () => {
+  const f = await fixture()
+  const person = await f.service.create({
+    templateId: f.template.id,
+    name: '林澈',
+    extraInstructions: '先说明交付结果。',
+    responseStyle: 'detailed',
+    capabilities: ['project-work', 'project-work'],
+  })
+  expect(person.specialty).toBe(f.template.name)
+  expect(person.description).toBe(f.template.description)
+  expect(person.tags).toEqual(f.template.tags)
+  expect(Object.isFrozen(person.tags)).toBe(true)
+  expect(person.configuration.instructions).toBe(
+    `${f.template.configuration.instructions}\n\n先说明交付结果。`
+  )
+  expect(person.configuration.preferences.responseStyle).toBe('detailed')
+  expect(person.configuration.capabilities).toEqual(['project-work'])
+  expect(f.template.configuration.instructions).not.toContain('先说明交付结果。')
+  const fresh = await f.service.create({ templateId: f.template.id, name: '江禾' })
+  expect(fresh.configuration).toEqual(f.template.configuration)
+  expect((await f.service.get(person.id)).configuration).toEqual(person.configuration)
+})
+
 test('concurrent creation keeps independent identities and isolates hashed account directories', async () => {
   const f = await fixture()
   const [first, second] = await Promise.all([
@@ -354,6 +378,9 @@ test('a Person remains readable and copyable after its template is removed', asy
     {
       id: 'removed-template',
       version: 1,
+      name: '保留的专业',
+      description: '创建时的专业说明。',
+      tags: ['独立成员'],
       configuration: createPersonTemplateFixture().configuration,
     },
     () => {}

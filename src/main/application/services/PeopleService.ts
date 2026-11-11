@@ -12,6 +12,7 @@ import { userFacingError } from '@shared/UserFacingError'
 
 import {
   PersonCloneRequestSchema,
+  PersonConfigurationSchema,
   PersonCreateRequestSchema,
   PersonIdSchema,
   PersonTemplateSaveRequestSchema,
@@ -73,10 +74,31 @@ export class PeopleService implements PeopleServiceApi {
           key: 'errors.people.templateNotFound',
         }
       )
+    const configuration = PersonConfigurationSchema.safeParse({
+      ...template.configuration,
+      instructions: [template.configuration.instructions, parsed.data.extraInstructions]
+        .filter(Boolean)
+        .join('\n\n'),
+      preferences: {
+        ...template.configuration.preferences,
+        responseStyle:
+          parsed.data.responseStyle ?? template.configuration.preferences.responseStyle,
+      },
+      capabilities: [...new Set(parsed.data.capabilities ?? template.configuration.capabilities)],
+    })
+    if (!configuration.success)
+      throw userFacingError(
+        'VALIDATION',
+        'Person configuration exceeds the creation contract.',
+        {
+          key: 'errors.people.invalidRequest',
+        },
+        { cause: configuration.error }
+      )
     const person = await this.options.store.create(
       authorization.account,
       parsed.data.name,
-      template,
+      { ...template, configuration: configuration.data },
       authorization.assertCurrent
     )
     authorization.assertCurrent()
@@ -125,6 +147,9 @@ export class PeopleService implements PeopleServiceApi {
       {
         id: source.templateId,
         version: source.templateVersion,
+        name: source.specialty,
+        description: source.description,
+        tags: source.tags,
         configuration: source.configuration,
       },
       authorization.assertCurrent

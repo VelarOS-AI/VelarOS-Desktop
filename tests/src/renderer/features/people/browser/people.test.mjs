@@ -53,14 +53,7 @@ test('人才库只浏览系统简历，分类、搜索、详情和窄屏均不�
           all: message('people.allProfiles'),
           noMatches: message('people.noMatchingProfiles'),
           profile: message('people.viewProfileOf', { name }),
-          recruit: message('people.recruitToTeam'),
-          management: [
-            'people.create',
-            'people.createTemplate',
-            'people.editTemplate',
-            'people.saveTemplate',
-            'people.copyConfiguration',
-          ].map((key) => message(key)),
+          recruit: message('people.createMember'),
         }
       }, sample.name)
       const categories = page.getByRole('navigation', { name: copy.categories, exact: true })
@@ -122,8 +115,6 @@ test('人才库只浏览系统简历，分类、搜索、详情和窄屏均不�
       await profile.getByRole('heading', { name: '工作方式', exact: true }).waitFor()
       assert((await profile.locator('li').count()) > 0)
       assert.equal(await profile.getByText(/<!--|tools:|version:/u).count(), 0)
-      for (const name of copy.management)
-        assert.equal(await page.getByRole('button', { name, exact: true }).count(), 0)
       await capture('简历详情.png')
 
       await page.keyboard.press('Escape')

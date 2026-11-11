@@ -12,6 +12,9 @@ import { createPersonTemplateFixture } from './personTemplate'
 export const ConversationFixturePerson: Person = Object.freeze({
   id: '82e3d588-2841-4a0a-873f-c54db4463936',
   name: '测试人员',
+  specialty: '测试专业',
+  description: '执行接缝验证。',
+  tags: [],
   templateId: '494303d3-69de-46e6-a8cb-989375d91f29',
   templateVersion: 1,
   createdAt: 1,

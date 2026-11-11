@@ -7,6 +7,9 @@ import { createPersonTemplateFixture } from '../../../../fixtures/personTemplate
 const PersonFixture: Person = {
   id: 'person-context-test',
   name: '林澈',
+  specialty: '前端开发',
+  description: '实现页面。',
+  tags: [],
   templateId: 'frontend-profile',
   templateVersion: 1,
   createdAt: 0,

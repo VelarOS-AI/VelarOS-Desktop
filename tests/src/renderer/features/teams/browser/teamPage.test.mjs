@@ -1,179 +1,116 @@
-// 用途：验证简历实例化、组建失败重试、团队招募及只读进展，不模拟组织决策。
+// 用途：验证从简历直接创建独立成员、个性化快照、失败重试与团队页展示，不调用旧团队组织接口。
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 
 import tailwindcss from '@tailwindcss/vite'
 
+import { SystemPersonTemplateCatalog } from '../../../../../../src/main/infrastructure/storage/SystemPersonTemplateCatalog'
 import { withRendererBrowser } from '../../../fixtures/rendererBrowser.mjs'
 
-const fixturePath = '/tests/src/renderer/features/teams/browser/index.html'
-const screenshotDirectory = process.env.VELAROS_TEST_SCREENSHOT_DIR
+const templates = await new SystemPersonTemplateCatalog(
+  fileURLToPath(new URL('../../../../../../resources/people', import.meta.url))
+).list()
 const boundaryModules = {
-  '@/ipc': `
-    const call = (kind, request) => Promise.resolve(window.teamUiProof.invoke(kind, request));
-    const subscribe = (kind, listener) => window.teamUiProof.subscribe(kind, listener);
-    export const rendererIpcAvailable = true;
-    export const rendererIpc = {
-      people: { getPeopleCatalog: () => call('people.catalog'), createPerson: request => call('people.create', request), onPeopleChanged: listener => subscribe('people', listener) },
-      teams: { catalog: () => call('teams.catalog'), create: request => call('teams.create', request), addMember: request => call('teams.addMember', request), onChanged: listener => subscribe('teams', listener) },
-      app: { account: { onCloudAccountSnapshotChanged: listener => subscribe('account', listener), onCloudAccountSessionInvalidated: listener => subscribe('invalidated', listener) } },
-      system: { pickDirectory: () => call('directory.pick') },
-      browser: { enterBrowserSite: (sessionId, url) => call('browser.enter', { sessionId, url }) },
-    };
-  `,
-  '@/runtime/account/CloudAccountContext': `export function useCloudAccount() { return { state: { status: 'ready', snapshot: { account: { id: 'team-browser-account' } } } } }`,
-  '@/features/workbench/ExecutionWorkbench': `
-    import { createElement } from 'react';
-    import { getDisplayedChatSession, useChatStore } from '@/hooks/chat/runtime/models/chatStore';
-    import { ExecutionResourcesControl } from '@/features/people/ExecutionResourcesControl';
-    export function ExecutionWorkbench() {
-      const session = useChatStore(getDisplayedChatSession);
-      return createElement('section', { 'data-testid': 'execution-workspace', 'data-session-id': session.id }, createElement('h2', {}, '团队工作区'), createElement(ExecutionResourcesControl, { sessionId: session.id }));
-    }
-  `,
+  '@test/peopleCatalog': `export const SystemPersonTemplates = ${JSON.stringify(templates)}`,
+  '@/runtime/account/CloudAccountContext': `export function useCloudAccount() { return { state: { status: 'ready', snapshot: { account: { id: 'members-browser-proof' } } } } }`,
+  '@/contexts/GlobalMessageContext': `export function useGlobalMessage() { return { error: () => {} } }`,
+  '@/ipc': `const call=(kind,request)=>Promise.resolve(window.teamUiProof.invoke(kind,request));const listen=(kind,handler)=>window.teamUiProof.subscribe(kind,handler);
+    export const rendererIpc={people:{getPeopleCatalog:()=>call('people.catalog'),createPerson:request=>call('people.create',request),onPeopleChanged:handler=>listen('people',handler)},
+    settings:{listFeatures:()=>call('features.list'),onFeaturesChanged:handler=>listen('features',handler)},
+    app:{account:{onCloudAccountSnapshotChanged:handler=>listen('account',handler),onCloudAccountSessionInvalidated:handler=>listen('invalidated',handler)}}};`,
 }
 
 test(
-  '从简历组建团队并招募独立成员，重试不重复创建负责人，进展只读展示',
-  { timeout: 60000 },
+  '从简历直接创建独立成员，默认姓名和头像可用，个性化配置随创建入库',
+  { timeout: 45000 },
   async () => {
     await withRendererBrowser(
-      { fixturePath, boundaryModules, plugins: [tailwindcss()] },
+      {
+        fixturePath: '/tests/src/renderer/features/teams/browser/index.html',
+        boundaryModules,
+        plugins: [tailwindcss()],
+      },
       async ({ page, url, errors }) => {
         await page.setViewportSize({ width: 1440, height: 1000 })
         await page.goto(url)
-        await page.waitForFunction(() => !!window.teamUiProof)
-        const labels = await page.evaluate(() =>
-          Object.fromEntries(
-            [
-              'teams.create',
-              'teams.name',
-              'teams.leader',
-              'teams.defaultName',
-              'teams.chooseDirectory',
-              'teams.conversation',
-              'teams.progress',
-              'teams.members',
-              'teams.recruitTalent',
-              'teams.noTasks',
-              'teams.openExecution',
-              'teams.back',
-              'people.recruitToTeam',
-              'people.recruit',
-            ].map((key) => [key, window.teamUiProof.message(key)])
+        await page.getByText('还没有成员，去人才库选择一份简历开始。', { exact: true }).waitFor()
+        await page.getByRole('button', { name: '添加成员', exact: true }).click()
+        const sample = templates[0]
+        const openCreation = async () => {
+          await page.getByRole('button', { name: `查看${sample.name}的简历`, exact: true }).click()
+          await page
+            .getByRole('dialog', { name: sample.name, exact: true })
+            .getByRole('button', { name: '创建成员', exact: true })
+            .click()
+          const dialog = page.getByRole('dialog', { name: '创建成员', exact: true })
+          await dialog.waitFor()
+          return dialog
+        }
+        const creation = await openCreation()
+        const name = creation.getByLabel('姓名', { exact: true })
+        assert((await name.inputValue()).length > 0)
+        assert.notEqual(await name.inputValue(), sample.name)
+        await name.fill('林澈')
+        await creation.getByText('个性化设置', { exact: true }).click()
+        await creation.getByLabel('补充工作要求', { exact: true }).fill('完成后先总结实现结果。')
+        await creation.getByRole('combobox', { name: '表达方式', exact: true }).click()
+        await page.getByRole('option', { name: '详细说明', exact: true }).click()
+        await creation.getByRole('checkbox', { name: '资料整理', exact: true }).check()
+        await page.evaluate(() => window.teamUiProof.holdNextCreate())
+        const submit = creation.getByRole('button', { name: '创建成员', exact: true })
+        await submit.click()
+        assert.equal(await submit.isDisabled(), true)
+        await page.waitForFunction(() => window.teamUiProof.snapshot().pending === 1)
+        await page.evaluate(() => window.teamUiProof.releaseCreate())
+        await page.getByRole('heading', { name: '林澈', exact: true }).waitFor()
+        let snapshot = await page.evaluate(() => window.teamUiProof.snapshot())
+        assert.equal(snapshot.people.length, 1)
+        assert.deepEqual(snapshot.calls.find((call) => call.kind === 'people.create').request, {
+          templateId: sample.id,
+          name: '林澈',
+          extraInstructions: '完成后先总结实现结果。',
+          responseStyle: 'detailed',
+          capabilities: ['sample-feature'],
+        })
+        await page.getByRole('button', { name: '查看林澈', exact: true }).click()
+        const profile = page.getByRole('dialog', { name: '林澈', exact: true })
+        await profile.getByText('完成后先总结实现结果。', { exact: true }).waitFor()
+        await page.keyboard.press('Escape')
+        await page.getByRole('button', { name: '添加成员', exact: true }).click()
+        const second = await openCreation()
+        await second.getByLabel('姓名', { exact: true }).fill('江禾')
+        await page.evaluate(() => window.teamUiProof.failNextCreate())
+        await second.getByRole('button', { name: '创建成员', exact: true }).click()
+        await second.getByRole('alert').waitFor()
+        assert.equal(await second.getByLabel('姓名', { exact: true }).inputValue(), '江禾')
+        await second.getByRole('button', { name: '创建成员', exact: true }).click()
+        await page.getByRole('heading', { name: '江禾', exact: true }).waitFor()
+        snapshot = await page.evaluate(() => window.teamUiProof.snapshot())
+        assert.equal(snapshot.people.length, 2)
+        assert.notEqual(snapshot.people[0].id, snapshot.people[1].id)
+        assert(!snapshot.people[1].configuration.instructions.includes('完成后先总结实现结果。'))
+        assert(
+          snapshot.calls.every((call) =>
+            ['people.catalog', 'people.create', 'features.list'].includes(call.kind)
           )
         )
-        const button = (key) => page.getByRole('button', { name: labels[key], exact: true })
-        const capture = async (name) => {
-          if (!screenshotDirectory) return
-          await mkdir(screenshotDirectory, { recursive: true })
-          await page.screenshot({
-            path: join(screenshotDirectory, name),
-            fullPage: true,
-            animations: 'disabled',
-          })
+        const search = page.getByRole('textbox', { name: '搜索姓名、专业或特点', exact: true })
+        await search.fill('林澈')
+        assert.equal(await page.locator('article').count(), 1)
+        await search.fill('')
+        const directory = process.env.VELAROS_TEST_SCREENSHOT_DIR
+        if (directory) {
+          await mkdir(directory, { recursive: true })
+          await page.screenshot({ path: join(directory, '团队成员.png') })
         }
-
-        await button('teams.create').click()
-        const creation = page.getByRole('dialog', { name: labels['teams.create'], exact: true })
-        assert.equal(
-          await creation.getByLabel(labels['teams.name'], { exact: true }).inputValue(),
-          labels['teams.defaultName']
+        await page.setViewportSize({ width: 390, height: 844 })
+        assert(
+          await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)
         )
-        assert.equal(
-          await creation.getByRole('textbox').count(),
-          1,
-          '目录不要求手工输入，人员不单独命名'
-        )
-        await creation.getByRole('combobox', { name: labels['teams.leader'] }).click()
-        await page.getByRole('option', { name: /前端工程师/ }).click()
-        await creation.getByLabel(labels['teams.name'], { exact: true }).fill('产品团队')
-        await creation
-          .getByRole('button', { name: labels['teams.chooseDirectory'], exact: true })
-          .click()
-        await creation.getByText('项目文件夹', { exact: true }).waitFor()
-        await capture('01-组建团队.png')
-        await page.evaluate(() => window.teamUiProof.rejectTeamCreation())
-        await creation.getByRole('button', { name: labels['teams.create'], exact: true }).click()
-        await creation.getByRole('alert').filter({ hasText: '团队创建暂未完成' }).waitFor()
-        let proof = await page.evaluate(() => window.teamUiProof.snapshot())
-        assert.equal(proof.people.length, 1)
-        assert.equal(proof.teams.length, 0)
-        await creation.getByRole('button', { name: labels['teams.create'], exact: true }).click()
-        await page.getByTestId('execution-workspace').waitFor()
-        proof = await page.evaluate(() => window.teamUiProof.snapshot())
-        assert.equal(
-          proof.calls.filter((call) => call.kind === 'people.create').length,
-          1,
-          '团队创建重试复用已成功创建的负责人'
-        )
-        assert.equal(proof.teams[0].leaderPersonId, proof.people[0].id)
-        assert.equal(proof.people[0].templateId, 'builtin:frontend', '任何简历都可以承担负责人角色')
-        assert.equal(proof.teams[0].binding.workspaceRoot, '/work/项目文件夹')
-        assert.equal(proof.sessions[0].space, 'system', '负责人会话保持独立工作目录')
-
-        await page.getByRole('tab', { name: labels['teams.members'], exact: true }).click()
-        await page.getByRole('heading', { name: '前端工程师', exact: true }).waitFor()
-        assert.equal(await page.getByRole('textbox').count(), 0, '成员页不提供管理表单')
-        const beforeSync = await page.evaluate(() => window.teamUiProof.snapshot())
-        await page.evaluate(() => window.teamUiProof.syncAccount())
-        await page.evaluate(
-          () =>
-            new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-        )
-        const afterSync = await page.evaluate(() => window.teamUiProof.snapshot())
-        assert.equal(
-          afterSync.calls.length,
-          beforeSync.calls.length,
-          '账号同步不能重读团队与人才目录'
-        )
-        assert.deepEqual(afterSync.selection, beforeSync.selection)
-        assert.equal(
-          await page.getByRole('heading', { name: '前端工程师', exact: true }).isVisible(),
-          true
-        )
-        await button('teams.recruitTalent').click()
-        await page.getByRole('button', { name: /产品负责人/ }).click()
-        const profile = page.getByRole('dialog', { name: '产品负责人', exact: true })
-        await profile
-          .getByRole('button', { name: labels['people.recruitToTeam'], exact: true })
-          .click()
-        const recruit = page.getByRole('dialog').filter({
-          has: page.getByRole('button', { name: labels['people.recruit'], exact: true }),
-        })
-        await recruit.getByRole('button', { name: labels['people.recruit'], exact: true }).click()
-        const members = page.getByRole('region', { name: labels['teams.members'], exact: true })
-        await members.getByRole('heading', { name: '产品负责人', exact: true }).waitFor()
-        proof = await page.evaluate(() => window.teamUiProof.snapshot())
-        assert.equal(proof.people.length, 2)
-        assert.equal(new Set(proof.people.map((person) => person.id)).size, 2)
-        assert.equal(proof.teams[0].members.length, 2)
-        await capture('02-团队成员.png')
-
-        await page.getByRole('tab', { name: labels['teams.progress'], exact: true }).click()
-        await page.getByText(labels['teams.noTasks'], { exact: true }).waitFor()
-        await page.evaluate(() => window.teamUiProof.publishTask())
-        await page.getByText('实现项目首页', { exact: true }).waitFor()
-        await button('teams.openExecution').click()
-        await page.getByTestId('execution-workspace').waitFor()
-        proof = await page.evaluate(() => window.teamUiProof.snapshot())
-        assert.equal(proof.selection.sessionId, proof.teams[0].tasks[0].dispatches[0].sessionId)
-        assert(proof.sessions.every((session) => session.folderId === null))
-        await page.getByRole('tab', { name: labels['teams.progress'], exact: true }).click()
-        await page.evaluate(() => window.teamUiProof.publishTaskResult())
-        await page.getByText('首页已实现，关键交互验证通过。', { exact: true }).waitFor()
-        await page.getByText('/work/项目文件夹/index.tsx', { exact: true }).waitFor()
-        await page.evaluate(() => window.teamUiProof.publishAcceptance())
-        await page.getByText('交付符合验收标准。', { exact: true }).waitFor()
-        assert.equal(await page.getByRole('textbox').count(), 0, '进展页只读展示执行层组织结果')
-        await capture('03-团队进展.png')
-        await button('teams.back').click()
-        await page.getByText('产品团队', { exact: true }).waitFor()
-        proof = await page.evaluate(() => window.teamUiProof.snapshot())
-        assert.equal(proof.teams[0].tasks[0].phase, 'accepted')
-        assert.deepEqual(proof.unhandled, [])
+        assert.deepEqual(snapshot.unhandled, [])
         assert.deepEqual(errors, [])
       }
     )

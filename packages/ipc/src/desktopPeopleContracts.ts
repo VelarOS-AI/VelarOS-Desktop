@@ -27,6 +27,9 @@ export interface PersonTemplate {
 export interface Person {
   readonly id: string
   readonly name: string
+  readonly specialty: string
+  readonly description: string
+  readonly tags: readonly string[]
   readonly templateId: PersonTemplateId
   readonly templateVersion: number
   readonly createdAt: number
@@ -41,6 +44,9 @@ export interface PeopleCatalog {
 export interface PersonCreateRequest {
   templateId: PersonTemplateId
   name: string
+  extraInstructions?: string
+  responseStyle?: PersonConfiguration['preferences']['responseStyle']
+  capabilities?: readonly string[]
 }
 
 export interface PersonTemplateSaveRequest {

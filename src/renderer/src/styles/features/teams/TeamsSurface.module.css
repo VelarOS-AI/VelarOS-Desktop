@@ -1,69 +1,68 @@
-@reference "@/styles/index.css";
+@reference '@/styles/index.css';
 
 .root {
-  @apply flex h-full min-h-0 w-full flex-col overflow-hidden;
+  @apply flex h-full min-h-0 flex-col gap-6 overflow-hidden px-8 pb-8 pt-8;
 }
 .header {
-  @apply flex shrink-0 flex-wrap items-center justify-between gap-4 px-8 pb-6 pt-8;
+  @apply flex shrink-0 items-center justify-between gap-4;
 }
-.heading {
-  @apply flex min-w-0 flex-wrap items-center gap-3;
+.header h1 {
+  @apply m-0 text-2xl font-semibold tracking-tight;
 }
-.heading h3 {
-  @apply text-base font-semibold;
+.search {
+  @apply relative flex w-full max-w-sm items-center;
 }
-.tabs {
-  @apply shrink-0;
+.search > svg {
+  @apply pointer-events-none absolute left-3 text-muted-foreground;
 }
-.scrollArea {
-  @apply min-h-0 flex-1 overflow-y-auto;
-}
-.content {
-  @apply mx-auto flex w-full max-w-6xl flex-col gap-6 px-8 pb-8;
-}
-.secondary {
-  @apply text-sm text-muted-foreground;
-}
-.empty {
-  @apply flex flex-1 flex-col items-center justify-center gap-3 p-8 text-sm text-muted-foreground;
+.search input {
+  @apply rounded-full pl-10;
 }
 .notice {
-  @apply flex shrink-0 items-center justify-between gap-3 px-8 pb-4 text-sm;
+  @apply flex items-center justify-between gap-4 text-sm;
 }
-.workbench {
-  @apply flex min-h-0 flex-1 flex-col;
+.results {
+  @apply min-h-0 flex-1 overflow-y-auto;
 }
-.executionNavigation {
-  @apply flex shrink-0 items-center gap-2 border-b border-border px-4 py-1;
+.grid {
+  @apply grid gap-4;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
 }
-.teamGrid {
-  @apply m-0 grid list-none grid-cols-1 gap-4 p-0;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+.card {
+  @apply relative flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-5;
 }
-.teamRow {
-  @apply flex h-full min-h-44 w-full flex-wrap items-start justify-start gap-4 whitespace-normal rounded-xl border border-border bg-card p-6 text-left;
-}
-.teamRow:hover {
+.card:hover {
   @apply border-foreground/20 shadow-sm;
 }
-.teamAvatar {
-  @apply flex size-12 shrink-0 items-center justify-center rounded-xl bg-muted;
+.cardAction {
+  @apply absolute inset-0 cursor-pointer rounded-xl;
 }
-.rowIdentity {
-  @apply flex min-w-0 flex-1 flex-col gap-2 py-1;
+.cardAction:focus-visible {
+  @apply outline-none ring-2 ring-ring ring-offset-2;
 }
-.rowIdentity strong {
-  @apply truncate text-base font-semibold;
+.identity {
+  @apply flex items-center gap-3;
 }
-.rowCounts {
-  @apply flex basis-full items-center justify-between border-t border-border pt-4 text-xs text-muted-foreground;
+.identity h2 {
+  @apply m-0 text-base font-semibold;
 }
-
+.identity p {
+  @apply m-0 mt-1 text-xs text-muted-foreground;
+}
+.description {
+  @apply m-0 text-sm leading-relaxed text-muted-foreground;
+}
+.tags {
+  @apply flex flex-wrap gap-1.5;
+}
+.empty {
+  @apply flex min-h-64 items-center justify-center text-sm text-muted-foreground;
+}
+.profile {
+  @apply flex flex-col gap-4 py-2 text-sm leading-relaxed;
+}
 @media (max-width: 800px) {
-  .header {
-    @apply px-5 pt-6;
-  }
-  .content {
-    @apply px-5;
+  .root {
+    @apply gap-5 px-5 py-6;
   }
 }

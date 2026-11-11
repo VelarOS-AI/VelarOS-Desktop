@@ -53,7 +53,10 @@ export class PeopleStore {
   public async create(
     account: string,
     name: string,
-    template: Pick<PersonTemplate, 'id' | 'version' | 'configuration'>,
+    template: Pick<
+      PersonTemplate,
+      'id' | 'version' | 'name' | 'description' | 'tags' | 'configuration'
+    >,
     assertCurrent: () => void
   ): Promise<Person> {
     assertCurrent()
@@ -63,6 +66,9 @@ export class PeopleStore {
       PersonSchema.parse({
         id: randomUUID(),
         name,
+        specialty: template.name,
+        description: template.description,
+        tags: template.tags,
         templateId: template.id,
         templateVersion: template.version,
         createdAt: Date.now(),
@@ -227,7 +233,7 @@ export class PeopleStore {
     } catch (error) {
       assertCurrent()
       if (MissingFileSchema.safeParse(error).success)
-        return { version: 1, accountHash: scope.accountHash, people: [] }
+        return { version: 2, accountHash: scope.accountHash, people: [] }
       throw userFacingError(
         'STORAGE_READ_FAILED',
         'People catalog could not be read; the original file has been preserved.',
@@ -294,6 +300,7 @@ export class PeopleStore {
 function createPersonSnapshot(person: Person): Person {
   return Object.freeze({
     ...person,
+    tags: Object.freeze([...person.tags]),
     configuration: createPersonConfigurationSnapshot(person.configuration),
   })
 }

@@ -41,6 +41,9 @@ async function fixture(
     const created: Person = {
       id: randomUUID(),
       name,
+      specialty: '测试专业',
+      description: '测试工作。',
+      tags: [],
       templateId: randomUUID(),
       templateVersion: 1,
       configuration: createPersonTemplateFixture().configuration,

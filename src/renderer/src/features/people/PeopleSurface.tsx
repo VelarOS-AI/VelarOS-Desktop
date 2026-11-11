@@ -1,8 +1,7 @@
-// 人才库只呈现可选简历；成员身份和长期记忆在招募到团队时建立。
+// 人才库呈现可选简历；创建后产生独立成员及长期记忆主体。
 import { type ReactElement, useEffect, useState } from 'react'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
 import type { PersonTemplate } from '@velaros/ipc'
-import { useSearchParams } from 'react-router-dom'
 import { Streamdown } from 'streamdown'
 
 import { StyleUtils } from '@velaros-ai/ui/lib/styleUtils'
@@ -16,7 +15,7 @@ import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
-import { TalentRecruitDialog } from './TalentRecruitDialog'
+import { PersonCreateDialog } from './PersonCreateDialog'
 import { usePeople } from './usePeople'
 
 import styles from '@/styles/pages/PeoplePage.module.css'
@@ -27,11 +26,10 @@ export function PeopleSurface(): ReactElement {
   const { t, locale } = useI18n()
   const { state: account } = useCloudAccount()
   const model = usePeople(account.status === 'ready' ? account.snapshot.account.id : null)
-  const [search] = useSearchParams()
   const [category, setCategory] = useState('')
   const [query, setQuery] = useState('')
   const [dialog, setDialog] =
-    useState<Nullable<{ kind: 'profile' | 'recruit'; templateId: string }>>(null)
+    useState<Nullable<{ kind: 'profile' | 'create'; templateId: string }>>(null)
   const templates = model.catalog?.templates ?? []
   const categories = [
     ...new Set(templates.flatMap((template) => template.categoryPath.slice(0, 1))),
@@ -134,8 +132,8 @@ export function PeopleSurface(): ReactElement {
             if (!open) setDialog(null)
           }}
           footer={
-            <Button onClick={() => setDialog({ kind: 'recruit', templateId: selected.id })}>
-              {t('people.recruitToTeam')}
+            <Button onClick={() => setDialog({ kind: 'create', templateId: selected.id })}>
+              {t('people.createMember')}
             </Button>
           }
         >
@@ -155,13 +153,8 @@ export function PeopleSurface(): ReactElement {
           </div>
         </SettingsPanelDialog>
       )}
-      {dialog?.kind === 'recruit' && selected && (
-        <TalentRecruitDialog
-          template={selected}
-          templates={templates}
-          initialTeamId={search.get('team')}
-          onClose={() => setDialog(null)}
-        />
+      {dialog?.kind === 'create' && selected && (
+        <PersonCreateDialog template={selected} onClose={() => setDialog(null)} />
       )}
     </main>
   )
