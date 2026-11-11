@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { realpath } from 'node:fs/promises'
+import { mkdir, realpath } from 'node:fs/promises'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 
 import { createProjectKernel, type ProjectSpacePort } from '@velaros-ai/capabilities/project'
@@ -10,6 +10,7 @@ export async function createWorkspaceProjectResolver(
   root: Nullable<string>,
   options: { dataDir: string; signal: AbortSignal }
 ) {
+  await mkdir(options.dataDir, { recursive: true })
   // Desktop 当前为全本机访问；确认模式不是文件沙箱。每次调用仍核取消与真实根。
   // 内核按本次句柄缓存，事务落到宿主私有目录；不改变会话历史归属或 Node 隔离。
   const defaultProjectRoot = root ? await realpath(root) : undefined

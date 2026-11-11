@@ -21,15 +21,18 @@ import { createWorkerRunChanges } from '../../application/runtime/RunChangesWork
 import type { SessionAccessApi } from '../../application/runtime/SessionAccess'
 import type { BrowserServiceApi } from '../../application/services/BrowserService'
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
+import { ConversationHandoffService } from '../../application/services/ConversationHandoffService'
 import type { FeatureService } from '../../application/services/FeatureService'
 import type { MemoryServiceApi } from '../../application/services/MemoryService'
 import type { PeopleServiceApi } from '../../application/services/PeopleService'
 import type { ShellHostRegistryApi } from '../../application/services/ShellHostRegistry'
 import type { TeamExecutionService } from '../../application/services/TeamExecutionService'
 import type { WorkspaceRootServiceApi } from '../../application/services/WorkspaceRootService'
+import type { ChatStateStoreApi } from '../../application/state/ChatStateStore'
 import type { ExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
 import type { AgentFeedbackApi } from '../../domain/types/FeedbackTypes'
 import { resolveStandardNodeExecutable } from '../../infrastructure/StandardNodeRuntime'
+import { ConversationHandoffFiles } from '../../infrastructure/storage/ConversationHandoffFiles'
 import startRunChangesWorker from '../runtime/runChanges.worker?nodeWorker'
 
 import { productAnalyticsMetrics } from './RendererIntegration'
@@ -47,6 +50,7 @@ const hostEnvironment = {
 
 /** 独立组装主聊天的模型配置、工作区和流交付。 */
 export function assembleConversation(deps: {
+  history: Pick<ChatStateStoreApi, 'loadOlderMessages'>
   people: Pick<PeopleServiceApi, 'get' | 'list'>
   account(): Nullable<string>
   access: Pick<SessionAccessApi, 'createLease'>
@@ -73,7 +77,10 @@ export function assembleConversation(deps: {
     selectModel: deps.selectModel,
     modelResolver: deps.modelResolver,
   })
+  const handoffs = new ConversationHandoffService(deps.history, new ConversationHandoffFiles())
   return createConversationRuntime({
+    handoff: (sessionId, directory, beforeMessageId, signal) =>
+      handoffs.create(sessionId, directory, beforeMessageId, signal),
     people: deps.people,
     account: deps.account,
     access: deps.access,
@@ -89,7 +96,7 @@ export function assembleConversation(deps: {
     configure: (request, signal) => configuration.configure(request, signal),
     projectRoots: (sessionId) =>
       deps.workspaceRootService.getOverview(sessionId).projectRoots.map((root) => root.path),
-    // 系统会话没有项目根，shell 在它的系统工作区里跑（与命令台同一个执行根）。
+    // 项目绑定不改变执行目录，所有会话使用各自固定的基础目录。
     shellRoot: (sessionId) => deps.workspaceRootService.getExecutionRootPath(sessionId),
     environment: () => ({
       ...hostEnvironment,

@@ -1124,6 +1124,8 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
         'Choose a profile, enter a name of up to 80 characters, and check the personal configuration.',
       invalidPersonId: 'The person identity is invalid. Select a person again.',
       personNotFound: 'This member does not exist in the current account. Refresh the member list.',
+      taskPersonChanged:
+        'Another member owns this subtask context. Create a new subtask to change the member.',
       storageInvalid:
         'Person data could not be read or written. Existing data was preserved. Check local storage and try again.',
       accountRequired: 'Sign in to manage people or access person memory.',

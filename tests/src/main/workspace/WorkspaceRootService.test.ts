@@ -59,7 +59,7 @@ void test('overview reads do not materialize scratch; execution creates only the
   }
 })
 
-void test('the active project root drives execution and relative paths; removing it falls back', async () => {
+void test('项目选择不改变会话执行目录及其相对路径', async () => {
   const fixture = await createFixture()
   const { service, root, directories } = fixture
   try {
@@ -68,11 +68,17 @@ void test('the active project root drives execution and relative paths; removing
     await mkdir(first)
     service.addRoot('member', first)
     service.addRoot('member', second, { activate: false })
-    assert.equal(service.getExecutionRootPath('member'), first)
-    assert.equal(service.resolveWorkspaceRootPath('member', 'src/a.ts'), join(first, 'src/a.ts'))
+    assert.equal(service.getExecutionRootPath('member'), directories.scratchPath('member'))
+    assert.equal(
+      service.resolveWorkspaceRootPath('member', 'src/a.ts'),
+      join(directories.scratchPath('member'), 'src/a.ts')
+    )
     const absolute = join(root, 'absolute', 'file')
     assert.equal(service.resolveWorkspaceRootPath('member', absolute), absolute)
-    assert.equal(service.resolveWorkspaceRootPath('member', '  '), first)
+    assert.equal(
+      service.resolveWorkspaceRootPath('member', '  '),
+      directories.scratchPath('member')
+    )
     assert.deepEqual(
       service.getOverview('member').projectRoots.map(({ path, active, exists }) => ({
         path,

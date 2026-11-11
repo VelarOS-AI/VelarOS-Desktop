@@ -55,6 +55,7 @@ import {
   applyOptimisticUserMessageToSession,
   applySendStartToSession,
 } from '../../../state/session/chatExecutionActions'
+import { flushSessionToDisk } from '../../../state/session/chatSessionDiskIO'
 import { genId, genRunId, makeTextBlock } from '../../../state/session/chatSessionFactories'
 import {
   formatChatErrorMessage,
@@ -119,6 +120,7 @@ interface UseChatExecutionSendMessageParams {
 }
 
 interface ChatExecutionSendPorts {
+  flushHistory: typeof flushSessionToDisk
   prepareWorkspace: typeof prepareWorkspaceForOutboundMessage
   sendRequest: typeof sendChatExecutionRequest
   provideGuidance: typeof provideChatExecutionGuidance
@@ -142,6 +144,7 @@ export function createChatExecutionSendMessage(
   options: { ports?: Partial<ChatExecutionSendPorts> } = {}
 ): ChatExecutionSendMessage {
   const ports: ChatExecutionSendPorts = {
+    flushHistory: flushSessionToDisk,
     prepareWorkspace: prepareWorkspaceForOutboundMessage,
     sendRequest: sendChatExecutionRequest,
     provideGuidance: provideChatExecutionGuidance,
@@ -363,6 +366,8 @@ export function createChatExecutionSendMessage(
       ? false
       : (submission.goalMode ?? currentSession.goalMode)
     try {
+      await ports.flushHistory(sessionId)
+      if (!stillPreparing() || wasChatStreamUserAborted(sessionId)) return false
       await ports.sendRequest({
         sessionId,
         personId: currentSession.personId,

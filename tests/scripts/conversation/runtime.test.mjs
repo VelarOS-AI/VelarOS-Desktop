@@ -34,7 +34,8 @@ const result = spawnSync(
     'tests/scripts/conversation/fixtures/runtimeEntry.ts',
     '--target=node',
     '--format=esm',
-    '--packages=external',
+    '--external=@velaros-ai/*',
+    '--external=electron',
     '--outfile',
     bundle,
   ],
@@ -45,6 +46,13 @@ const {
   createConversationRuntime,
   WorkspaceSession,
   ConversationAgentBoard,
+  ConversationHandoffService,
+  ConversationHandoffFiles,
+  ChatStateStore,
+  bindContextPerson,
+  branchTimelineKey,
+  ChatSessionStorageVersion,
+  DEFAULT_ACTIVE_BRANCH_ID,
   createConversationConfiguration,
   createWorkerRunChanges,
   createShellHostRegistry,
@@ -74,6 +82,28 @@ const workerBuild = spawnSync(
   { cwd: root, encoding: 'utf8' }
 )
 assert.equal(workerBuild.status, 0, workerBuild.stderr)
+
+test('child Person binding survives storage reopen and rejects identity replacement', async (t) => {
+  const root = await mkdtemp(join(build, 'owner-'))
+  const path = join(root, 'context.sqlite')
+  const first = localContextStorage({ path })
+  const assertCurrent = () => {}
+  await bindContextPerson(first, 'child', 'person-a', assertCurrent)
+  await first.close()
+  const reopened = localContextStorage({ path })
+  t.after(() => reopened.close())
+  await bindContextPerson(reopened, 'child', 'person-a', assertCurrent)
+  await assert.rejects(bindContextPerson(reopened, 'child', 'person-b', assertCurrent), {
+    code: 'CONFLICT',
+  })
+  await assert.rejects(bindContextPerson(reopened, 'child', null, assertCurrent), {
+    code: 'CONFLICT',
+  })
+  await bindContextPerson(reopened, 'anonymous', null, assertCurrent)
+  await assert.rejects(bindContextPerson(reopened, 'anonymous', 'person-a', assertCurrent), {
+    code: 'CONFLICT',
+  })
+})
 
 test('Person 可视化能力通过真实 Node 与宿主 SDK 交付小部件', { timeout: 60000 }, async (t) => {
   const f = await fixture(
@@ -810,6 +840,7 @@ async function fixture(t, generate, overrides = {}) {
     shells,
     dataDir: join(directory, 'state'),
     shellRoot: () => workspace,
+    projectRoots: () => [workspace],
     browser: () => ({
       port: () => ({ isActive: () => false, getContext: () => null }),
       environment: () => ({}),
@@ -854,6 +885,120 @@ async function fixture(t, generate, overrides = {}) {
     configurations: () => configurations,
   }
 }
+
+test(
+  'Person changes preserve visible handoff with fresh private execution storage',
+  { timeout: 30000 },
+  async (t) => {
+    const people = ['ALPHA', 'BETA'].map((name, index) => ({
+      ...ConversationFixturePerson,
+      id: index ? 'b465f852-1058-40db-a254-cff6906c55b5' : ConversationFixturePerson.id,
+      name,
+      configuration: { ...ConversationFixturePerson.configuration, instructions: `${name}_SKILL` },
+    }))
+    let phase = 0
+    const calls = new Map()
+    const f = await fixture(
+      t,
+      async function* (input) {
+        const person = people[phase === 1 ? 1 : 0]
+        assert(input.instructions.includes(`${person.name}_SKILL`))
+        assert(!input.instructions.includes(`${person.name === 'ALPHA' ? 'BETA' : 'ALPHA'}_SKILL`))
+        const count = (calls.get(phase) ?? 0) + 1
+        calls.set(phase, count)
+        const frame = JSON.stringify(input)
+        if (phase > 0) {
+          assert(!frame.includes('PHASE_0_INTERNAL_EXECUTION'), frame)
+          assert(input.instructions.includes('visible-answer-0'))
+        }
+        if (phase >= 2) assert(!frame.includes('PHASE_1_INTERNAL_EXECUTION'), frame)
+        if (phase === 3) assert(frame.includes('PHASE_2_INTERNAL_EXECUTION'))
+        yield {
+          type: 'text',
+          text:
+            phase !== 3 && count === 1
+              ? execute(input, `console.log('PHASE_${phase}_INTERNAL_EXECUTION')`)
+              : done(input, `visible-answer-${phase}`),
+        }
+        yield { type: 'finish', reason: 'stop' }
+      },
+      {
+        people: {
+          list: async () => people,
+          get: async (id) => {
+            const person = people.find((entry) => entry.id === id)
+            assert(person)
+            return person
+          },
+        },
+        handoff: (...args) => handoffs.create(...args),
+      }
+    )
+    const directory = join(f.workspace, '..', 'history')
+    const history = new ChatStateStore({
+      paths: {
+        getChatSessionsPath: () => directory,
+        getMemberSessionPath: (id) => join(directory, id),
+        getSessionArchivePath: (id) => join(directory, id, 'archive'),
+      },
+      isTurnInput: (message) => message.conversationKind === 'turn-input',
+    })
+    const handoffs = new ConversationHandoffService(history, new ConversationHandoffFiles())
+    const messages = []
+    async function save() {
+      await history.saveSession('session', {
+        version: ChatSessionStorageVersion,
+        session: { id: 'session', activeBranchId: DEFAULT_ACTIVE_BRANCH_ID },
+        timeline: {
+          key: branchTimelineKey(DEFAULT_ACTIVE_BRANCH_ID),
+          messages,
+          messagePaging: null,
+        },
+        workerThreads: [],
+        payloads: {},
+      })
+    }
+    let runtime = f.runtime
+    let currentContextId
+    for (phase = 0; phase < 4; phase++) {
+      if (phase === 3) {
+        await runtime.close()
+        runtime = createConversationRuntime(f.options)
+        t.after(() => runtime.close())
+      }
+      messages.push({
+        id: `u-${phase}`,
+        role: 'user',
+        conversationKind: 'turn-input',
+        timestamp: phase * 2,
+        blocks: [{ type: 'text', text: `visible-task-${phase}` }],
+      })
+      await save()
+      const value = request(f.workspace, `visible-task-${phase}`)
+      value.message.messageId = `u-${phase}`
+      value.personId = people[phase === 1 ? 1 : 0].id
+      const run = runtime.resolve('session').submit(value)
+      await run.accepted
+      await run.completed
+      assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-8)))
+      const entries = await readdir(f.options.dataDir)
+      const state = JSON.parse(
+        await readFile(join(f.options.dataDir, entries[0], 'conversation.json'), 'utf8')
+      )
+      assert.equal(state.contexts.length, Math.min(phase + 1, 3))
+      if (phase === 3) assert.equal(state.currentContextId, currentContextId)
+      else assert.notEqual(state.currentContextId, currentContextId)
+      currentContextId = state.currentContextId
+      messages.push({
+        id: `a-${phase}`,
+        role: 'assistant',
+        timestamp: phase * 2 + 1,
+        blocks: [{ type: 'text', text: `visible-answer-${phase}` }],
+      })
+      await save()
+    }
+  }
+)
 
 test(
   'child recruits an existing Person with independent skill and memory context',

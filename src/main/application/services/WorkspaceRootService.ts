@@ -98,12 +98,12 @@ export class WorkspaceRootService implements WorkspaceRootServiceApi {
     return state.roots.includes(root) && existsSync(root)
   }
 
-  /** 实际执行根：活动项目根，没有时是成员的 scratch 目录。 */
+  /** 执行根固定为会话受管目录；项目选择只影响展示与差异范围。 */
   public getExecutionRootPath(sessionId: string): string {
     const state = this.ensureSessionState(sessionId)
     // scratch 执行根惰性物化：会话状态只记路径，第一次真正作为执行根时才建目录。
-    if (!state.activeRoot) mkdirSync(state.systemWorkspaceRoot, { recursive: true })
-    return state.activeRoot ?? state.systemWorkspaceRoot
+    mkdirSync(state.systemWorkspaceRoot, { recursive: true })
+    return state.systemWorkspaceRoot
   }
 
   /** 把传入的路径解析成绝对路径：相对路径以执行根为基准，空路径就是执行根。 */
@@ -112,7 +112,7 @@ export class WorkspaceRootService implements WorkspaceRootServiceApi {
     if (!trimmedPath) return this.getExecutionRootPath(sessionId)
 
     const state = this.ensureSessionState(sessionId)
-    return resolve(state.activeRoot ?? state.systemWorkspaceRoot, trimmedPath)
+    return resolve(state.systemWorkspaceRoot, trimmedPath)
   }
 
   /** 添加 root；默认设为 active，恢复持久化 roots 时可只注册不激活。 */

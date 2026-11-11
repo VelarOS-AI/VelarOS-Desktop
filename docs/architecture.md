@@ -39,7 +39,9 @@ Manual 会话组选择以 folder 注册表的明确成员指针为准。Team 的
 
 同伴调用的来源取消会立即结束自己的等待，并撤销尚未交付或尚未准入的输入；配置与打开会话沿用目标运行的取消信号。Platform 已报告接纳 input 或 steer 后，该事实和后续执行由目标会话持有，不因来源的迟到取消改写成未接纳。账号与窗口租约仍独立校验，关闭继续等待真实执行收尾；同目标的并发 ask 各自持有和释放等待边。
 
-7. **持久化**：渲染层在一轮结束与退出前交付完整会话快照（`Chat_SaveSessionState`），主进程 `ChatStateStore` 统一保存消息、载荷与子线程，最后发布唯一 manifest；folder 元数据由 `ChatFolderRegistryStore` 独占（格式见 [chat-session-persistence.md](./chat-session-persistence.md)）。执行上下文归 Platform，`ConversationSessionStore` 负责产品身份与固定执行目录绑定。
+7. **持久化**：渲染层在一轮结束与退出前交付完整会话快照（`Chat_SaveSessionState`），主进程 `ChatStateStore` 统一保存消息、载荷与子线程，最后发布唯一 manifest；folder 元数据由 `ChatFolderRegistryStore` 独占（格式见 [chat-session-persistence.md](./chat-session-persistence.md)）。发起执行前等待同一保存队列提交最新可见消息，使换人交接读取到完整产品记录。
+
+`ConversationSessionStore` 的 `conversation.json` 保存稳定产品会话、账号、固定执行目录和当前 `contextId`。每个上下文分别持有人员、执行绑定及私有 Platform 存储目录；连续使用同一人员及执行依赖复用当前上下文，切换人员或依赖时创建新上下文。返回先前人员同样创建新上下文，通过 `ConversationHandoffService` 从产品历史分页生成可见正文与产物资料，不读取内部思考、工具结果、笔记或其他人员记忆。项目事务等资源归产品会话，在换人后继续保留。子任务在自己的 ContextStorage 中固定人员归属，重启后也不能通过改档案续用另一人的内部上下文。
 
 渲染侧的对话与成员变换由 `chatFolderState.ts` 持有，选中关系由 `chatSessionSelection.pure.ts` 查询；`chatSessionPersistence.ts` 只负责磁盘协议的恢复与序列化。保存策略和消息载荷助手由调用方直接从所属模块导入。
 
@@ -67,7 +69,7 @@ Task 的阶段为 `open`、`review`、`accepted`、`cancelled`。人员在运行
 
 Team 任务仅按同一显式项目目录顺序派发；普通工作台保持既有并发方式，该队列不提供跨模式占用锁或文件隔离。应用退出先封闭 Team 新执行，再停止 Runtime、排空待准入派发与收场回执，随后关闭窗口及历史存储。重启将未收场派发标为中断，不自动重新执行。完整关系见 [Team 模式架构](engineering/team-mode-architecture.md)。
 
-执行目录在首次执行前由资源选择或受管默认目录确定，首次绑定后固定。继续工作不能通过切换展示根改变 Node 的 cwd 或执行身份；需要另一执行目录时，为人员建立新的工作会话。
+执行目录始终使用当前会话的受管基础目录，首次执行后固定。绑定和切换展示项目只提供项目环境事实，不改变 Node 的 cwd、人员或能力；模型可通过绝对路径处理绑定项目和其他本机文件。
 
 ## 资源空间与执行视图
 

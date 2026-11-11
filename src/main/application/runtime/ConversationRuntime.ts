@@ -23,7 +23,7 @@ import { resolveNodeRuntimeBinding } from '@velaros-ai/velaros/node'
 import type { ActPresentation } from '@velaros-ai/velaros/renderer'
 import { createActEventProjector } from '@velaros-ai/velaros/renderer'
 
-import { inferWorkspaceSpaceFromBindings } from '../../../shared/capabilities/DesktopCapabilityScopeDescriptors'
+import runtimeSnapshot from '../../../../resources/runtime-snapshot.json'
 import { ConversationAgentNotice } from '../../../shared/conversation/ConversationAgent'
 import { ConversationCommandOutputNotice } from '../../../shared/conversation/ConversationCommandOutput'
 import { ConversationInteractionNotice } from '../../../shared/conversation/ConversationInteraction'
@@ -48,6 +48,7 @@ import {
   toConversationInput,
   usageTelemetryFromProvider,
 } from '../../domain/rules/ConversationRules'
+import type { ConversationHandoff } from '../../domain/types/ConversationHandoffTypes'
 import type { SessionExecutionPort } from '../../domain/types/ConversationTypes'
 import type {
   ActiveConversationRun,
@@ -64,6 +65,7 @@ import type {
 import type { AgentFeedbackApi } from '../../domain/types/FeedbackTypes'
 import type { PersonMemoryBinding } from '../../domain/types/PersonMemoryTypes'
 import type { TeamExecutionContext } from '../../domain/types/TeamExecutionTypes'
+import { sha256Hex } from '../../utils/storage'
 import type { PeopleServiceApi } from '../services/PeopleService'
 import { ConversationSessionStore } from '../state/ConversationSessionStore'
 import type { ProductAnalyticsMetricsApi } from '../state/ProductAnalyticsMetrics'
@@ -120,6 +122,12 @@ interface ConversationStreamSink {
 
 /** Desktop 为当前 Platform 主聊天提供的依赖。 */
 interface ConversationRuntimeOptions extends WorkspaceSessionOptions {
+  handoff(
+    sessionId: string,
+    directory: string,
+    beforeMessageId: Nullable<string>,
+    signal: AbortSignal
+  ): Promise<Nullable<ConversationHandoff>>
   people: Pick<PeopleServiceApi, 'get' | 'list'>
   account(): Nullable<string>
   access: Pick<SessionAccessApi, 'createLease'>
@@ -134,7 +142,7 @@ interface ConversationRuntimeOptions extends WorkspaceSessionOptions {
   stream(sessionId: string, onFailure: (error: unknown) => void): ConversationStreamSink
   /** 本会话绑定的项目根；空数组表示不采集，不回退到请求中的工作区。 */
   projectRoots?(sessionId: string): readonly string[]
-  /** 首次执行未提供项目根时使用的受管目录；持久执行根固定后不再读取。 */
+  /** 会话的受管基础目录；持久执行根固定后不再读取。 */
   shellRoot?(sessionId: string): string | undefined
   /** 宿主环境条目（如操作系统）；Platform 每帧把它和当地时间一起交给模型。 */
   environment?(): Readonly<Record<string, string>>
@@ -301,14 +309,15 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     sessionId: string,
     authorization: ConversationAuthorization
   ): Promise<Nullable<Person>> {
-    const owner = await this.storage.readOwner(
+    const state = await this.storage.read(
       sessionId,
       authorization.account,
       authorization.assertCurrent
     )
     authorization.assertCurrent()
-    if (!owner?.personId) return null
-    const person = await this.options.people.get(owner.personId)
+    const context = state?.contexts.find((entry) => entry.id === state.currentContextId)
+    if (!context?.personId) return null
+    const person = await this.options.people.get(context.personId)
     authorization.assertCurrent()
     return person
   }
@@ -467,7 +476,12 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         throw userFacingError('UNAVAILABLE', '会话正在关闭。', {
           key: 'errors.conversation.closing',
         })
-      const person = await this.readPersonOfSession(sessionId, authorization)
+      const state = await this.storage.read(
+        sessionId,
+        authorization.account,
+        authorization.assertCurrent
+      )
+      const context = state?.contexts.find((entry) => entry.id === state.currentContextId)
       authorization.assertCurrent()
       const active = this.active.get(sessionId)
       if (active) {
@@ -483,39 +497,24 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         authorization.assertCurrent()
         return result
       }
-      const exists = await this.storage.exists(sessionId)
+      const exists = context && (await this.storage.contextExists(sessionId, context.id))
       authorization.assertCurrent()
-      if (!exists) {
+      if (!state || !context || !exists) {
         if (isNotUndefined(missing)) return missing
-        throw userFacingError('NOT_FOUND', '当前会话尚无工作笔记。', {
+        throw userFacingError('NOT_FOUND', 'The conversation has no execution context.', {
           key: 'errors.conversation.noNotes',
         })
       }
-      const shellRoot = await this.readExecutionRoot(
-        sessionId,
-        person,
-        authorization,
+      const shellRoot = await this.canonicalExecutionRoot(
+        state.executionRoot,
         authorization.assertCurrent
       )
-      authorization.assertCurrent()
-      if (!shellRoot) {
-        if (isNotUndefined(missing)) return missing
-        throw userFacingError('NOT_FOUND', '当前会话尚无工作笔记。', {
-          key: 'errors.conversation.noNotes',
-        })
-      }
-      const binding = await this.resolveExecutionBinding(
-        sessionId,
-        person,
-        authorization,
-        shellRoot
-      )
-      authorization.assertCurrent()
+      const binding = context.binding
       const handle = await (
         this.options.control ?? ((options) => this.workspace.openControl(options))
       )({
         sessionId,
-        dataDir: this.storage.path(sessionId),
+        dataDir: this.storage.contextPath(sessionId, context.id),
         shellRoot,
         binding,
         assertCurrent: authorization.assertCurrent,
@@ -729,27 +728,13 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     assertCurrent: () => void
   ): Promise<Nullable<Person>> {
     assertCurrent()
+    const state = await this.storage.read(request.sessionId, authorization.account, assertCurrent)
     let personId = request.personId
-    if (isUndefined(personId) && request.hookSubmission) {
-      const owner = await this.storage.readOwner(
-        request.sessionId,
-        authorization.account,
-        assertCurrent
-      )
-      assertCurrent()
-      if (owner) personId = owner.personId
+    if (isUndefined(personId)) {
+      personId =
+        state?.contexts.find((entry) => entry.id === state.currentContextId)?.personId ?? null
     }
-    if (isUndefined(personId))
-      throw userFacingError(
-        'VALIDATION',
-        'A workspace or Person must be explicitly selected before starting a conversation.',
-        {
-          key: 'errors.people.sessionPersonRequired',
-        }
-      )
     const person = personId === null ? null : await this.options.people.get(personId)
-    assertCurrent()
-    await this.storage.bindOwner(request.sessionId, authorization.account, personId, assertCurrent)
     assertCurrent()
     return person
   }
@@ -761,9 +746,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     cwd: string
   ): Promise<RuntimeSessionBinding> {
     authorization.assertCurrent()
-    const storageDirectory = await this.storage.resolveWorkspace(this.storage.path(sessionId))
+    const storageDirectory = await this.storage.storageRoot()
     authorization.assertCurrent()
-    assertPresent(storageDirectory, 'A bound conversation must have its own storage directory')
     const distance = relative(cwd, storageDirectory)
     // 全本机执行并不允许把宿主事实库放进业务工作目录，避免任务写入覆盖自己的权威记录。
     if (distance !== '..' && !distance.startsWith(`..${sep}`) && !isAbsolute(distance))
@@ -783,29 +767,14 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     return binding
   }
 
-  private async readExecutionRoot(
-    sessionId: string,
-    person: Nullable<Person>,
-    authorization: ConversationAuthorization,
-    assertCurrent: () => void
-  ): Promise<Nullable<string>> {
-    const root = await this.storage.readExecutionRoot(
-      sessionId,
-      authorization.account,
-      person?.id ?? null,
-      assertCurrent
-    )
-    assertCurrent()
-    if (!root) return null
+  private async canonicalExecutionRoot(root: string, assertCurrent: () => void): Promise<string> {
     const current = await this.storage.resolveWorkspace(root)
     assertCurrent()
     if (current !== root)
       throw userFacingError(
         'CONFLICT',
         'The canonical conversation execution directory has changed.',
-        {
-          key: 'errors.conversation.executionRootChanged',
-        }
+        { key: 'errors.conversation.executionRootChanged' }
       )
     return root
   }
@@ -891,54 +860,72 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       run.provider = provider
       run.modelId = configuration.model.id
       run.modelLimits = configuration.model.limits
-      const dataDir = this.storage.path(request.sessionId)
-      const workspaceRoot = request.workspaceRoot?.trim() || undefined
-      const workspace = await this.storage.resolveWorkspace(workspaceRoot)
-      assertCurrent()
-      const fixedRoot = await this.readExecutionRoot(
+      const stored = await this.storage.read(
         request.sessionId,
-        person,
-        authorization,
+        authorization.account,
         assertCurrent
       )
-      assertCurrent()
-      if (fixedRoot && workspace && workspace !== fixedRoot)
-        throw userFacingError(
-          'CONFLICT',
-          'The conversation execution directory cannot be changed.',
-          {
-            key: 'errors.conversation.executionRootChanged',
-          }
-        )
-      const shellRoot =
-        fixedRoot ??
-        workspace ??
-        (await this.storage.resolveWorkspace(this.options.shellRoot?.(request.sessionId)))
+      const shellRoot = stored
+        ? await this.canonicalExecutionRoot(stored.executionRoot, assertCurrent)
+        : await this.storage.resolveWorkspace(this.options.shellRoot?.(request.sessionId))
       assertCurrent()
       if (!shellRoot)
-        throw userFacingError('UNAVAILABLE', 'Conversation has no authorized execution root.', {
+        throw userFacingError('UNAVAILABLE', 'Conversation has no execution directory.', {
           key: 'errors.conversation.executionRootRequired',
         })
-      const binding = await this.resolveExecutionBinding(
+      const baseBinding = await this.resolveExecutionBinding(
         request.sessionId,
         person,
         authorization,
         shellRoot
       )
+      const features = (await this.options.features?.catalog()) ?? []
       assertCurrent()
-      // 配置或身份解析失败不固定目录；真实执行资源可能持久化绑定，打开前必须先固定且不回滚。
-      await this.storage.bindExecutionRoot(
+      const configurationKey = sha256Hex(
+        JSON.stringify({
+          binding: baseBinding,
+          runtime: runtimeSnapshot.packages
+            .filter((item) => item.name !== '@velaros-ai/ui')
+            .map((item) => item.sha256),
+          features: features
+            .filter((item) => item.installed && item.enabled)
+            .map((item) => ({ id: item.id, generation: item.generation }))
+            .sort((a, b) => a.id.localeCompare(b.id)),
+        })
+      )
+      const currentContext = stored?.contexts.find((entry) => entry.id === stored.currentContextId)
+      const reusedContext =
+        currentContext &&
+        currentContext.personId === (person?.id ?? null) &&
+        currentContext.configurationKey === configurationKey
+      const handoff = reusedContext
+        ? currentContext.handoff
+        : stored
+          ? await this.options.handoff(
+              request.sessionId,
+              this.storage.resourcesPath(request.sessionId),
+              request.message.messageId ?? null,
+              signal
+            )
+          : null
+      assertCurrent()
+      const selected = await this.storage.selectContext(
         request.sessionId,
         authorization.account,
-        person?.id ?? null,
-        shellRoot,
+        {
+          personId: person?.id ?? null,
+          executionRoot: shellRoot,
+          configurationKey,
+          binding: baseBinding,
+          handoff,
+        },
         assertCurrent
       )
-      assertCurrent()
+      const binding = selected.context.binding
+      const dataDir = this.storage.contextPath(request.sessionId, selected.context.id)
       // 项目会话开跑前拍下工作区，收尾时比出这一轮改了哪些文件（回答末尾的改动卡）；与打开会话并行
       if (this.options.runChanges) {
-        const registered =
-          this.options.projectRoots?.(request.sessionId) ?? (workspaceRoot ? [workspaceRoot] : [])
+        const registered = this.options.projectRoots?.(request.sessionId) ?? []
         const roots = await Promise.all(
           [...new Set(registered)].map(async (rootPath) => ({
             rootPath,
@@ -965,10 +952,12 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         feedback: this.options.feedback,
         sessionId: request.sessionId,
         // 页面端口是人员会话共有资源，不能把它的存在当作浏览器空间的选择。
-        space: request.space ?? inferWorkspaceSpaceFromBindings({ workspaceRoot: workspace }),
+        space: request.space ?? 'system',
         features: request.features,
         taskQuery: request.message.textBlocks.join('\n'),
-        workspace,
+        resourcesDir: this.storage.resourcesPath(request.sessionId),
+        projects: this.options.projectRoots?.(request.sessionId) ?? [],
+        handoff: selected.context.handoff,
         shellRoot,
         binding,
         assertCurrent,

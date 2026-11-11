@@ -22,6 +22,7 @@ export const ConversationFixturePerson: Person = Object.freeze({
 })
 
 interface ConversationFixtureIdentity {
+  handoff(): Promise<null>
   account(): string
   access: SessionAccessApi
   people: Pick<PeopleServiceApi, 'get' | 'list'>
@@ -31,6 +32,7 @@ export function createConversationFixtureIdentity(): ConversationFixtureIdentity
   const access = createSessionAccess()
   access.setAuthenticated(true)
   return {
+    handoff: async () => null,
     account: () => 'conversation-fixture-account',
     access,
     people: {

@@ -178,6 +178,7 @@ class MainComposition {
     })
     const computer = createComputerRuntime({ resolveHelper: () => computerLocator.resolve() })
     const conversationRuntime = assembleConversation({
+      history: chatStateStore,
       people,
       account: account.currentAccountId,
       access: sessionAccess,

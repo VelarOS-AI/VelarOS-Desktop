@@ -1,67 +1,72 @@
-import { lstat, mkdir, readFile, realpath, rm, rmdir, stat } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { lstat, mkdir, readFile, realpath, rm, rmdir } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 
 import { z } from 'zod'
 
 import type { RuntimeSessionBinding } from '@velaros-ai/velaros'
 import { Log } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 import { createKeyedSerialQueue } from '@velaros-ai/velaros/core/utils/KeyedSerialQueue'
 
 import { userFacingError } from '../../../shared/UserFacingError'
 import { PersonIdSchema } from '../../domain/rules/PeopleRules'
+import type { ConversationHandoff } from '../../domain/types/ConversationHandoffTypes'
 import { SnapshotWriteBatch } from '../../infrastructure/storage/SnapshotWriteBatch'
 import { sha256Hex } from '../../utils/storage'
 
-const PersonBindingFile = 'person.json'
-const PersonBindingMaximumBytes = 256 * 1024
-const PersonBindingSchema = z.strictObject({
-  version: z.literal(1),
-  accountHash: z.string().regex(/^[a-f0-9]{64}$/u),
-  personId: PersonIdSchema.nullable(),
-  sessionId: z.string().min(1).max(512),
-  executionRoot: z.string().min(1).max(32768).refine(isAbsolute).nullable(),
-})
-type PersonBinding = z.infer<typeof PersonBindingSchema>
-const MissingFileSchema = z.object({ code: z.literal('ENOENT') })
-
-/** Desktop 持有工作区或人员会话的账号、固定执行目录与身份映射；上下文归 Platform。 */
-interface ConversationSessionStoreApi {
-  resolveWorkspace(workspace?: string): Promise<string | undefined>
-  path(sessionId: string): string
-  executionBinding(
-    sessionId: string,
-    account: string,
-    personId: Nullable<string>
-  ): RuntimeSessionBinding
-  exists(sessionId: string): Promise<boolean>
-  readOwner(
-    sessionId: string,
-    account: string,
-    assertCurrent: () => void
-  ): Promise<Nullable<PersonBinding>>
-  bindOwner(
-    sessionId: string,
-    account: string,
-    personId: Nullable<string>,
-    assertCurrent: () => void
-  ): Promise<void>
-  readExecutionRoot(
-    sessionId: string,
-    account: string,
-    personId: Nullable<string>,
-    assertCurrent: () => void
-  ): Promise<Nullable<string>>
-  bindExecutionRoot(
-    sessionId: string,
-    account: string,
-    personId: Nullable<string>,
-    executionRoot: string,
-    assertCurrent: () => void
-  ): Promise<void>
-  delete(sessionId: string): Promise<void>
+interface ConversationSessionContext {
+  readonly id: string
+  readonly personId: Nullable<string>
+  readonly createdAt: number
+  readonly configurationKey: string
+  readonly binding: RuntimeSessionBinding
+  readonly handoff: Nullable<ConversationHandoff>
 }
 
-export class ConversationSessionStore implements ConversationSessionStoreApi {
+interface ConversationState {
+  readonly version: 2
+  readonly accountHash: string
+  readonly sessionId: string
+  readonly executionRoot: string
+  readonly currentContextId: string
+  readonly contexts: readonly ConversationSessionContext[]
+}
+
+const MetadataFile = 'conversation.json'
+const MetadataMaximumBytes = 16 * 1024 * 1024
+const ContextIdSchema = z.string().uuid()
+const ContextSchema = z.strictObject({
+  id: ContextIdSchema,
+  personId: PersonIdSchema.nullable(),
+  createdAt: z.number().int().nonnegative().safe(),
+  configurationKey: z.string().regex(/^[a-f0-9]{64}$/u),
+  binding: z.strictObject({
+    executionIdentity: z.string().min(1).max(32768),
+    authorizationScope: z.string().min(1).max(32768),
+  }),
+  handoff: z
+    .strictObject({ path: z.string().min(1).refine(isAbsolute), summary: z.string().max(6000) })
+    .nullable(),
+})
+const ConversationStateSchema = z
+  .strictObject({
+    version: z.literal(2),
+    accountHash: z.string().regex(/^[a-f0-9]{64}$/u),
+    sessionId: z.string().min(1).max(512),
+    executionRoot: z.string().min(1).max(32768).refine(isAbsolute),
+    currentContextId: ContextIdSchema,
+    contexts: z.array(ContextSchema).min(1),
+  })
+  .refine(
+    (state) =>
+      new Set(state.contexts.map((context) => context.id)).size === state.contexts.length &&
+      state.contexts.some((context) => context.id === state.currentContextId)
+  )
+const MissingFileSchema = z.object({ code: z.literal('ENOENT') })
+
+/** 会话保存资源与可见组织关系；contextId 分别持有固定人员及私有 Platform 存储。 */
+export class ConversationSessionStore {
   private readonly queue = createKeyedSerialQueue()
 
   public constructor(private readonly root: string) {}
@@ -70,17 +75,29 @@ export class ConversationSessionStore implements ConversationSessionStoreApi {
     return workspace ? realpath(workspace) : undefined
   }
 
-  public path(sessionId: string): string {
-    return join(this.root, sha256Hex(sessionId))
+  public async storageRoot(): Promise<string> {
+    await mkdir(this.root, { recursive: true })
+    return realpath(this.root)
   }
 
-  /** 调用前核验账号与固定会话归属；普通工作区的授权范围独立于其他会话。 */
+  public path(sessionId: string): string {
+    return join(this.root, sha256Hex(sessionId).slice(0, 32))
+  }
+
+  public contextPath(sessionId: string, contextId: string): string {
+    return join(this.path(sessionId), 'contexts', ContextIdSchema.parse(contextId))
+  }
+
+  public resourcesPath(sessionId: string): string {
+    return join(this.path(sessionId), 'resources')
+  }
+
   public executionBinding(
     sessionId: string,
     account: string,
     personId: Nullable<string>
   ): RuntimeSessionBinding {
-    return Object.freeze({
+    return {
       executionIdentity: sha256Hex(
         JSON.stringify({ product: 'velaros-desktop', account, personId, sessionId })
       ),
@@ -94,142 +111,89 @@ export class ConversationSessionStore implements ConversationSessionStoreApi {
           revision: 1,
         })
       ),
-    })
-  }
-
-  public async exists(sessionId: string): Promise<boolean> {
-    try {
-      return (await stat(this.path(sessionId))).isDirectory()
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
-      throw error
     }
   }
 
-  public async readOwner(
+  public async read(
     sessionId: string,
     account: string,
     assertCurrent: () => void
-  ): Promise<Nullable<PersonBinding>> {
-    const binding = await this.queue.run(sessionId, () =>
-      this.readBinding(sessionId, sha256Hex(account), assertCurrent)
+  ): Promise<Nullable<ConversationState>> {
+    const state = await this.queue.run(sessionId, () =>
+      this.readState(sessionId, sha256Hex(account), assertCurrent)
     )
     assertCurrent()
-    return binding
+    return state
   }
 
-  public async bindOwner(
+  public async selectContext(
     sessionId: string,
     account: string,
-    personId: Nullable<string>,
+    input: {
+      personId: Nullable<string>
+      executionRoot: string
+      configurationKey: string
+      binding: RuntimeSessionBinding
+      handoff: Nullable<ConversationHandoff>
+    },
     assertCurrent: () => void
-  ): Promise<void> {
-    assertCurrent()
-    const binding = PersonBindingSchema.parse({
-      version: 1,
-      accountHash: sha256Hex(account),
-      personId,
-      sessionId,
-      executionRoot: null,
-    })
-    await this.queue.run(sessionId, async () => {
+  ): Promise<{ context: ConversationSessionContext; previousContextId: Nullable<string> }> {
+    return this.queue.run(sessionId, async () => {
+      const state = await this.readState(sessionId, sha256Hex(account), assertCurrent)
       assertCurrent()
-      const current = await this.readBinding(sessionId, binding.accountHash, assertCurrent)
-      assertCurrent()
-      if (current) {
-        if (current.personId !== personId)
-          throw userFacingError('CONFLICT', 'Conversation already belongs to another Person.', {
-            key: 'errors.people.sessionBindingConflict',
-          })
-        return
-      }
-      const directory = this.path(sessionId)
-      const batch = new SnapshotWriteBatch()
-      let committed = false
-      try {
-        await mkdir(directory, { recursive: true })
-        assertCurrent()
-        await batch.stageJson(join(directory, PersonBindingFile), binding)
-        // 最终租约核验与同步发布之间不让出执行权。
-        assertCurrent()
-        batch.commit()
-        committed = true
-      } finally {
-        batch.dispose()
-        if (!committed) {
-          try {
-            // 仅移除本次未提交且仍为空的目录，不回收任何已有会话数据。
-            await rmdir(directory)
-          } catch (error) {
-            if (!MissingFileSchema.safeParse(error).success)
-              Log.tag('ConversationSessionStore').caught('未提交身份目录未能清理，保留原件', error)
-          }
-        }
-      }
-    })
-    assertCurrent()
-  }
-
-  public async readExecutionRoot(
-    sessionId: string,
-    account: string,
-    personId: Nullable<string>,
-    assertCurrent: () => void
-  ): Promise<Nullable<string>> {
-    const binding = await this.queue.run(sessionId, () =>
-      this.readBinding(sessionId, sha256Hex(account), assertCurrent)
-    )
-    assertCurrent()
-    if (binding && binding.personId !== personId)
-      throw userFacingError('CONFLICT', 'Conversation already belongs to another Person.', {
-        key: 'errors.people.sessionBindingConflict',
-      })
-    return binding?.executionRoot ?? null
-  }
-
-  /** 调用方提交真实路径；首次打开执行资源前固定，失败后也不撤销可能已经生效的执行身份。 */
-  public async bindExecutionRoot(
-    sessionId: string,
-    account: string,
-    personId: Nullable<string>,
-    executionRoot: string,
-    assertCurrent: () => void
-  ): Promise<void> {
-    assertCurrent()
-    await this.queue.run(sessionId, async () => {
-      const binding = await this.readBinding(sessionId, sha256Hex(account), assertCurrent)
-      assertCurrent()
-      if (!binding || binding.personId !== personId)
+      if (state && state.executionRoot !== input.executionRoot)
         throw userFacingError(
           'CONFLICT',
-          'Execution requires the canonical conversation Person binding.',
-          {
-            key: 'errors.people.sessionBindingConflict',
-          }
+          'The conversation execution directory cannot be changed.',
+          { key: 'errors.conversation.executionRootChanged' }
         )
-      if (binding.executionRoot) {
-        if (binding.executionRoot !== executionRoot)
-          throw userFacingError(
-            'CONFLICT',
-            'The conversation execution directory cannot be changed.',
-            {
-              key: 'errors.conversation.executionRootChanged',
-            }
-          )
-        return
+      const current =
+        state?.contexts.find((context) => context.id === state.currentContextId) ?? null
+      const reused =
+        current !== null &&
+        current.personId === input.personId &&
+        current.configurationKey === input.configurationKey
+      const id = reused ? current.id : randomUUID()
+      const context: ConversationSessionContext = reused
+        ? current
+        : {
+            id,
+            personId: input.personId,
+            createdAt: Date.now(),
+            configurationKey: input.configurationKey,
+            handoff: input.handoff,
+            binding: {
+              ...input.binding,
+              executionIdentity: sha256Hex(
+                JSON.stringify({ base: input.binding.executionIdentity, contextId: id })
+              ),
+            },
+          }
+      if (!reused) {
+        const next = ConversationStateSchema.parse({
+          version: 2,
+          accountHash: sha256Hex(account),
+          sessionId,
+          executionRoot: input.executionRoot,
+          currentContextId: context.id,
+          contexts: [...(state?.contexts ?? []), context],
+        })
+        await this.write(sessionId, next, state === null, assertCurrent)
       }
-      const next = PersonBindingSchema.parse({ ...binding, executionRoot })
-      const batch = new SnapshotWriteBatch()
-      try {
-        await batch.stageJson(join(this.path(sessionId), PersonBindingFile), next)
-        // 账号、取消检查与原子发布处于同一同步段，撤销后不发布执行目录。
-        assertCurrent()
-        batch.commit()
-      } finally {
-        batch.dispose()
-      }
+      await mkdir(this.contextPath(sessionId, context.id), { recursive: true })
+      await mkdir(this.resourcesPath(sessionId), { recursive: true })
+      assertCurrent()
+      return { context, previousContextId: reused ? null : (state?.currentContextId ?? null) }
     })
-    assertCurrent()
+  }
+
+  public async contextExists(sessionId: string, contextId: string): Promise<boolean> {
+    try {
+      return (await lstat(this.contextPath(sessionId, contextId))).isDirectory()
+    } catch (error) {
+      if (MissingFileSchema.safeParse(error).success) return false
+      throw error
+    }
   }
 
   public async delete(sessionId: string): Promise<void> {
@@ -238,75 +202,86 @@ export class ConversationSessionStore implements ConversationSessionStoreApi {
     )
   }
 
-  private async readBinding(
+  private async write(
+    sessionId: string,
+    state: ConversationState,
+    created: boolean,
+    assertCurrent: () => void
+  ): Promise<void> {
+    if (Buffer.byteLength(JSON.stringify(state)) > MetadataMaximumBytes)
+      throw new AppError('LIMIT', 'Conversation metadata exceeds its storage limit.')
+    const directory = this.path(sessionId)
+    const batch = new SnapshotWriteBatch()
+    let committed = false
+    try {
+      await mkdir(directory, { recursive: true })
+      assertCurrent()
+      await batch.stageJson(join(directory, MetadataFile), state)
+      assertCurrent()
+      batch.commit()
+      committed = true
+    } finally {
+      batch.dispose()
+      if (created && !committed) {
+        try {
+          await rmdir(directory)
+        } catch (error) {
+          if (!MissingFileSchema.safeParse(error).success)
+            Log.tag('ConversationSessionStore').caught('未提交的会话目录未能清理，保留原件', error)
+        }
+      }
+    }
+  }
+
+  private async readState(
     sessionId: string,
     accountHash: string,
     assertCurrent: () => void
-  ): Promise<Nullable<PersonBinding>> {
+  ): Promise<Nullable<ConversationState>> {
     assertCurrent()
     const directory = this.path(sessionId)
     try {
       const metadata = await lstat(directory)
       assertCurrent()
       if (!metadata.isDirectory())
-        throw userFacingError(
-          'STORAGE_READ_FAILED',
-          'Conversation identity path is not a directory.',
-          {
-            key: 'errors.people.sessionBindingInvalid',
-          }
-        )
+        throw new AppError('STORAGE_READ_FAILED', 'Conversation metadata path is not a directory.')
     } catch (error) {
       assertCurrent()
       if (MissingFileSchema.safeParse(error).success) return null
       throw error
     }
-    // 目录存在却没有身份文件属于不完整或其他代际数据，不能默认为当前账号绑定。
-    let binding: PersonBinding
+    let state: ConversationState
     try {
-      const file = join(directory, PersonBindingFile)
-      const metadata = await lstat(file)
-      assertCurrent()
-      if (!metadata.isFile() || metadata.size > PersonBindingMaximumBytes)
-        throw userFacingError(
+      const path = join(directory, MetadataFile)
+      const metadata = await lstat(path)
+      if (!metadata.isFile() || metadata.size > MetadataMaximumBytes)
+        throw new AppError(
           'STORAGE_READ_FAILED',
-          'Conversation Person binding is not a bounded regular file.',
-          {
-            key: 'errors.people.sessionBindingInvalid',
-          }
+          'Conversation metadata is not a bounded regular file.'
         )
-      const raw = await readFile(file, 'utf8')
+      const content = await readFile(path, 'utf8')
       assertCurrent()
-      if (Buffer.byteLength(raw) > PersonBindingMaximumBytes)
-        throw userFacingError(
+      if (Buffer.byteLength(content) > MetadataMaximumBytes)
+        throw new AppError('STORAGE_READ_FAILED', 'Conversation metadata exceeds its read limit.')
+      state = ConversationStateSchema.parse(JSON.parse(content) as unknown)
+      if (state.sessionId !== sessionId)
+        throw new AppError(
           'STORAGE_READ_FAILED',
-          'Conversation Person binding exceeds its read limit.',
-          {
-            key: 'errors.people.sessionBindingInvalid',
-          }
-        )
-      binding = PersonBindingSchema.parse(JSON.parse(raw) as unknown)
-      if (binding.sessionId !== sessionId)
-        throw userFacingError(
-          'STORAGE_READ_FAILED',
-          'Conversation Person binding has a different session identity.',
-          {
-            key: 'errors.people.sessionBindingInvalid',
-          }
+          'Conversation metadata has another session identity.'
         )
     } catch (error) {
       assertCurrent()
       throw userFacingError(
         'STORAGE_READ_FAILED',
-        'Conversation Person binding is invalid; its original data has been preserved.',
+        'Conversation metadata is invalid; its original data has been preserved.',
         { key: 'errors.people.sessionBindingInvalid' },
         { cause: error }
       )
     }
-    if (binding.accountHash !== accountHash)
+    if (state.accountHash !== accountHash)
       throw userFacingError('PERMISSION', 'Conversation belongs to another account.', {
         key: 'errors.people.sessionBindingConflict',
       })
-    return binding
+    return state
   }
 }

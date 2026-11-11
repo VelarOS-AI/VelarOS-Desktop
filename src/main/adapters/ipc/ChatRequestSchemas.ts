@@ -54,11 +54,6 @@ const ChatSendRequestSchema = z
     message: UserMessageSchema,
   })
   .superRefine((request, context) => {
-    if (request.personId === undefined && !request.hookSubmission)
-      context.addIssue({
-        code: 'custom',
-        message: 'Select a workspace or person before starting an execution.',
-      })
     if (!request.hookSubmission) return
     if (
       request.message.messageId !== request.hookSubmission.commandId ||

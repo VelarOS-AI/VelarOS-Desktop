@@ -22,6 +22,7 @@ import type { ModelDriver } from '@velaros-ai/velaros/model'
 import type { NodeExecutionOutput } from '@velaros-ai/velaros/node'
 import type { ActEventProjectorApi, ActPresentation } from '@velaros-ai/velaros/renderer'
 
+import type { ConversationHandoff } from './ConversationHandoffTypes'
 import type { AgentFeedbackApi } from './FeedbackTypes'
 import type { PersonMemoryBinding } from './PersonMemoryTypes'
 import type { TeamExecutionContext } from './TeamExecutionTypes'
@@ -50,7 +51,6 @@ export type ConversationInput = Exclude<Parameters<VelarosSession['submit']>[0],
 export interface ConversationControlOptions {
   sessionId: string
   dataDir: string
-  workspace?: string
   /** 人员会话已持久固定的真实执行目录；展示切换不改变它，也不是目录沙箱证明。 */
   shellRoot: string
   /** 产品身份再绑定实际 Node 环境后的固定执行事实。 */
@@ -67,6 +67,11 @@ export interface ConversationBrowser {
 }
 /** 执行会话的模型、权限及取消边界。 */
 export interface ConversationWorkspaceOptions extends ConversationControlOptions {
+  /** 会话共享的项目事务与交接资源，不随工作人员切换。 */
+  resourcesDir: string
+  /** 用户绑定的项目，仅提供环境事实和差异采集范围。 */
+  projects: readonly string[]
+  handoff: Nullable<ConversationHandoff>
   /** 产品层已验证且与本会话固定绑定的人员配置快照。 */
   person?: Person
   /** 本轮可选的已创建人员快照；匿名子任务不继承主任务人员。 */

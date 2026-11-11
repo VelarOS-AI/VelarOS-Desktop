@@ -107,7 +107,9 @@ async function open(t, project = false, launchWorker = false) {
     }),
     sessionId: 'session',
     space: 'system',
-    workspace: project ? cwd : undefined,
+    resourcesDir: join(work, 'resources'),
+    projects: project ? [cwd] : [],
+    handoff: null,
     shellRoot: cwd,
     browser: {
       port: () => assert.fail('catalog discovery must not operate the browser'),

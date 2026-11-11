@@ -57,6 +57,10 @@ export function saveSessionToDisk(session: ChatSession): void {
   sessionSaveQueue.request(session.id)
 }
 
+export function flushSessionToDisk(sessionId: string): Promise<void> {
+  return sessionSaveQueue.flush(sessionId)
+}
+
 async function writeLatestSessionToDisk(sessionId: string): Promise<void> {
   await waitForComposerFiles()
   const latest = getChatState().sessions.find((entry) => entry.id === sessionId)

@@ -4,8 +4,8 @@ import { browserAddress } from '@velaros-ai/capabilities/browser/renderer'
 
 import { userFacingError } from '../../shared/UserFacingError'
 
-/** 生成稳定的 SHA-256 文本指纹。 */
-export function sha256Hex(value: string): string {
+/** 生成稳定的 SHA-256 内容指纹。 */
+export function sha256Hex(value: string | Uint8Array): string {
   return createHash('sha256').update(value).digest('hex')
 }
 

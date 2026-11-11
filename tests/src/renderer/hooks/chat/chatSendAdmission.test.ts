@@ -63,6 +63,7 @@ function fixture(
     },
     {
       ports: {
+        flushHistory: async () => {},
         prepareWorkspace: async () => {
           calls.push('prepare')
         },
@@ -147,6 +148,25 @@ void test('send returns true only when the real accepted IPC promise resolves', 
   assert.equal(await pending, true)
 })
 
+void test('execution waits for the latest visible history to be committed before admission', async () => {
+  const written = gate()
+  const reached = gate()
+  const f = fixture({
+    flushHistory: async (sessionId) => {
+      assert.equal(sessionId, f.session.id)
+      assert.equal(getChatState().sessions[0]!.messages.at(-1)!.role, 'user')
+      reached.resolve()
+      await written.promise
+    },
+  })
+  const pending = f.send(submission(), { sessionId: f.session.id })
+  await reached.promise
+  assert(!f.calls.some((call) => call.startsWith('admit:')))
+  written.resolve()
+  assert.equal(await pending, true)
+  assert(f.calls.includes(`admit:${f.session.id}`))
+})
+
 void test('send preparation preserves an already admitted history page and its cursor', async () => {
   const ready = gate()
   const entered = gate()
@@ -187,7 +207,7 @@ void test('send preparation preserves an already admitted history page and its c
 })
 
 void test('backend admission and preparation failures return false', async () => {
-  for (const stage of ['prepareWorkspace', 'sendRequest'] as const) {
+  for (const stage of ['prepareWorkspace', 'flushHistory', 'sendRequest'] as const) {
     const f = fixture({
       [stage]: async () => {
         throw new Error(`${stage} rejected`)

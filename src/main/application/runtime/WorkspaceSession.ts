@@ -20,6 +20,8 @@ import {
   featuresOperations,
   VelarFeaturesModule,
 } from '@velaros-ai/capabilities/features'
+import { imageOperations } from '@velaros-ai/capabilities/images'
+import { VelarImagesModule } from '@velaros-ai/capabilities/images/contracts'
 import { createLocalImagePort } from '@velaros-ai/capabilities/images/local'
 import type { MarkItDownLaunchSpec } from '@velaros-ai/capabilities/office'
 import { officeOperations, type OfficeSpacePort } from '@velaros-ai/capabilities/office'
@@ -32,7 +34,6 @@ import {
   createProjectCodeModule,
   createProjectCodeQuery,
   createProjectContextSource,
-  createProjectImagesModule,
   createProjectKernel,
   createProjectObservationProvider,
   createSkillProjectCodeQuery,
@@ -85,6 +86,7 @@ import { rejectedReasons } from '../../utils/async'
 import { sha256Hex } from '../../utils/storage'
 import { createAgentConsoleModule } from '../services/AgentConsoleService'
 import { createPersonMemoryModule } from '../services/PersonMemoryModule'
+import { bindContextPerson } from '../state/ConversationContextOwners'
 
 import { type ConversationContextDependencies, ConversationContexts } from './ConversationContexts'
 import { LoginConfirmation } from './ConversationInteractions'
@@ -121,7 +123,6 @@ export class WorkspaceSession {
   public async open(options: ConversationWorkspaceOptions): Promise<ConversationWorkspaceHandle> {
     options.assertCurrent()
     options.signal.throwIfAborted()
-    const root = options.workspace
     const browser = options.browser
     const shellRoot = options.shellRoot
     if (!shellRoot)
@@ -141,7 +142,12 @@ export class WorkspaceSession {
     let session: VelarosSession | undefined
     let runtime: VelarosRuntime | undefined
     let storage: ContextStorage | undefined
-    const contexts = new ConversationContexts(this.dependencies, options)
+    const contexts = new ConversationContexts(
+      this.dependencies,
+      options,
+      (sessionId, personId, assertCurrent) =>
+        bindContextPerson(storage!, sessionId, personId, assertCurrent)
+    )
     // 审批选项（危险命令的操作身份与风险）或登录墙的标记随请求交给交互卡；回答是卡上给的 { approved, reason }
     const decide = async (
       message: string,
@@ -211,9 +217,9 @@ export class WorkspaceSession {
       const resolveSystemPath = (path: string) =>
         resolve(shellRoot, currentPlatform.normalizeUserPathInput(path, homedir()))
       // 办公工具始终可发现，外部转换资源由插件注册处定位。
-      // 项目里路径相对项目根、出不了项目；系统会话里按上面的换算，整台机器都是它的根。
+      // 路径相对固定执行目录，项目绑定不限制本机文件访问。
       const office: OfficeSpacePort = {
-        getRootPath: () => root ?? parse(shellRoot).root,
+        getRootPath: () => parse(shellRoot).root,
         locateMarkItDown: () => toNullable(this.dependencies.locateMarkItDown?.()),
         inspectEnvironment: async (commands) => ({
           commands: (await shell.inspectEnvironment(commands)).commands,
@@ -233,7 +239,7 @@ export class WorkspaceSession {
             signal
           ),
       }
-      if (!root) office.resolvePath = resolveSystemPath
+      office.resolvePath = resolveSystemPath
       for (const surface of [VelarOfficeDocumentsModule, VelarMarkitdownModule]) {
         hostModules[surface.specifier] = createCapabilityModule({
           surface,
@@ -334,17 +340,20 @@ export class WorkspaceSession {
           instanceId: options.sessionId,
           context: (call) => ({ signal: call.signal, confirm, recordEffect: call.recordEffect }),
         })
-      const resolveProject = await createWorkspaceProjectResolver(toNullable(root), options)
+      const resolveProject = await createWorkspaceProjectResolver(shellRoot, {
+        dataDir: options.resourcesDir,
+        signal: options.signal,
+      })
       options.assertCurrent()
       options.signal.throwIfAborted()
       const projectSources: ContextSourcePort[] = []
       const projectSnapshots: SnapshotObservationProvider[] = []
       {
-        const projectRoot = root ?? shellRoot
+        const projectRoot = shellRoot
         const kernel = await createProjectKernel({
           root: projectRoot,
           transactionStatePath: resolve(
-            options.dataDir,
+            options.resourcesDir,
             'projects',
             sha256Hex(projectRoot),
             'transactions.json'
@@ -374,15 +383,22 @@ export class WorkspaceSession {
         const projectOptions = { instanceId: projectRoot, project, resolveProject }
         modules.push(createProjectCapabilityModule(projectOptions))
         modules.push(createProjectCodeModule(projectOptions))
-        modules.push(
-          createProjectImagesModule({
-            ...projectOptions,
-            resizeImage: createLocalImagePort({ resolvePath: (path) => path }).resizeImage,
-          })
-        )
         projectSources.push(createProjectContextSource({ id: 'project', kernel }))
         projectSnapshots.push(createProjectObservationProvider())
       }
+      const images = createLocalImagePort({ resolvePath: resolveSystemPath })
+      modules.push(
+        createCapabilityModule({
+          surface: VelarImagesModule,
+          implementation: imageOperations,
+          instanceId: shellRoot,
+          context: (call) => ({
+            abortSignal: call.signal,
+            images,
+            attachImage: (image) => call.attach({ type: 'image-data', ...image }),
+          }),
+        })
+      )
       const skillModules =
         skills && registry
           ? await skillCapabilityModules.create({
