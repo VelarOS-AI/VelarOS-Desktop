@@ -7,7 +7,7 @@ import { MemoryRouter } from 'react-router-dom'
 
 import { Result } from '@velaros-ai/velaros/core/result'
 
-import { SystemPersonTemplates } from '../../../../../../src/main/domain/rules/SystemPersonTemplates'
+import { SystemPersonTemplates } from '@test/peopleCatalog'
 import '@/errors'
 import { PeopleSurface } from '@/features/people/PeopleSurface'
 import { I18nContext } from '@/i18n/core/I18nContext'

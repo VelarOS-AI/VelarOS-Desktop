@@ -1,9 +1,10 @@
-/* 人员页验证复用真实原语与基础样式，不编译无关的整应用工具类及 Markdown 样式。 */
+/* 人才库验证复用真实原语、基础样式和简历 Markdown 样式。 */
 @import '@velaros-ai/ui/styles/tokens/design-tokens.css';
 @import '@velaros-ai/ui/styles/components/index.css';
 @import '@velaros-ai/ui/styles/components/product.css';
 @import 'tailwindcss/preflight.css' layer(base);
 @import '@/styles/entry/base/elements.css';
+@import 'streamdown/styles.css';
 @reference '@/styles/index.css';
 
 html,

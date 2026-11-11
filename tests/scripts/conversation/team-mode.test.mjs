@@ -35,6 +35,7 @@ test(
       createSessionAccess,
       PeopleService,
       PeopleStore,
+      SystemPersonTemplateCatalog,
       createShellHostRegistry,
       TeamService,
       TeamExecutionService,
@@ -45,6 +46,7 @@ test(
     access.setAuthenticated(true)
     const account = () => 'team-runtime-proof'
     const people = new PeopleService({
+      templates: new SystemPersonTemplateCatalog(join(root, 'resources/people')),
       store: new PeopleStore(join(directory, 'people')),
       account,
       access,

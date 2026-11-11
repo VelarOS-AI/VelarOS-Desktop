@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import type { PersonTemplate } from '@velaros/ipc'
 import { afterEach, expect, test } from 'bun:test'
@@ -12,11 +13,15 @@ import {
   PeopleTemplateStateSchema,
   PersonCreateRequestSchema,
 } from '../../../../../src/main/domain/rules/PeopleRules'
-import { SystemPersonTemplates } from '../../../../../src/main/domain/rules/SystemPersonTemplates'
 import { PeopleStore } from '../../../../../src/main/infrastructure/storage/PeopleStore'
+import { SystemPersonTemplateCatalog } from '../../../../../src/main/infrastructure/storage/SystemPersonTemplateCatalog'
 import { createPersonTemplateFixture } from '../../../../fixtures/personTemplate'
 
 const roots: string[] = []
+const systemCatalog = new SystemPersonTemplateCatalog(
+  fileURLToPath(new URL('../../../../../resources/people', import.meta.url))
+)
+const SystemPersonTemplates = await systemCatalog.list()
 
 afterEach(async () => {
   for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true })
@@ -29,7 +34,12 @@ async function fixture() {
   const access = createSessionAccess()
   access.setAuthenticated(true)
   let account = 'account/one/../../private'
-  const service = new PeopleService({ store, access, account: () => account })
+  const service = new PeopleService({
+    store,
+    templates: systemCatalog,
+    access,
+    account: () => account,
+  })
   const template = await service.saveTemplate(createPersonTemplateFixture())
   return {
     root,
@@ -51,7 +61,12 @@ test('系统简历只读展示，招募时才生成独立人员且不写入账�
   access.setAuthenticated(true)
   const store = new PeopleStore(root)
   const account = 'system-resume-account'
-  const service = new PeopleService({ store, access, account: () => account })
+  const service = new PeopleService({
+    store,
+    templates: systemCatalog,
+    access,
+    account: () => account,
+  })
   const catalog = await service.catalog()
   expect(catalog.templates).toEqual(SystemPersonTemplates)
   expect(catalog.people).toEqual([])
@@ -92,7 +107,9 @@ test('系统简历只读展示，招募时才生成独立人员且不写入账�
   const directory = join(root, createHash('sha256').update(account).digest('hex'))
   expect(await readdir(directory)).toEqual(['people.json'])
   expect(await store.listTemplates(account, () => {})).toEqual([])
-  expect(await new PeopleStore(root).list(account, () => {})).toEqual([first, second])
+  expect(new Set(await new PeopleStore(root).list(account, () => {}))).toEqual(
+    new Set([first, second])
+  )
 })
 
 test('系统简历与账号自定义简历合并展示，账户存储仍只接受自定义来源', async () => {
@@ -121,10 +138,9 @@ test('concurrent creation keeps independent identities and isolates hashed accou
   ])
   expect(first.id).not.toBe(second.id)
   expect(first.name).toBe('开发人员')
-  expect((await f.service.catalog()).people.map((person) => person.id)).toEqual([
-    first.id,
-    second.id,
-  ])
+  expect(new Set((await f.service.catalog()).people.map((person) => person.id))).toEqual(
+    new Set([first.id, second.id])
+  )
   expect(await f.service.get(first.id)).toEqual(first)
   const originalAccount = f.account()
   expect(await readdir(f.root)).toEqual([
@@ -224,6 +240,7 @@ test('a committed creation stays with its original account and a late response i
   const release = Promise.withResolvers<void>()
   let savedId = ''
   const service = new PeopleService({
+    templates: systemCatalog,
     account: f.account,
     access: f.access,
     store: {

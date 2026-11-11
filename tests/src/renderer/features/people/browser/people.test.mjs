@@ -3,13 +3,19 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 
 import tailwindcss from '@tailwindcss/vite'
 
+import { SystemPersonTemplateCatalog } from '../../../../../../src/main/infrastructure/storage/SystemPersonTemplateCatalog'
 import { withRendererBrowser } from '../../../fixtures/rendererBrowser.mjs'
 
+const templates = await new SystemPersonTemplateCatalog(
+  fileURLToPath(new URL('../../../../../../resources/people', import.meta.url))
+).list()
 const fixturePath = '/tests/src/renderer/features/people/browser/index.html'
 const boundaryModules = {
+  '@test/peopleCatalog': `export const SystemPersonTemplates = ${JSON.stringify(templates)}`,
   '@/runtime/account/CloudAccountContext': `import { useSyncExternalStore } from 'react';
   const subscribe = listener => window.peopleProof.subscribe('context', listener);
   export function useCloudAccount() {
@@ -62,6 +68,15 @@ test('人才库只浏览系统简历，分类、搜索、详情和窄屏均不�
       await categories.waitFor()
       await page.getByRole('button', { name: copy.profile, exact: true }).waitFor()
       assert.equal(await page.locator('article').count(), templates.length)
+      for (const template of templates) {
+        const card = page
+          .locator('article')
+          .filter({ has: page.getByRole('heading', { name: template.name, exact: true }) })
+        assert.equal(
+          (await card.innerText()).replace(/\s+/gu, ' ').trim(),
+          [template.name, template.description, ...template.tags].join(' ')
+        )
+      }
 
       const screenshotDirectory = process.env.VELAROS_TEST_SCREENSHOT_DIR
       const capture = async (filename) => {
@@ -88,7 +103,10 @@ test('人才库只浏览系统简历，分类、搜索、详情和窄屏均不�
       await page.getByText(copy.noMatches, { exact: true }).waitFor()
       assert.equal(await page.locator('article').count(), 0)
       await search.fill('')
-      await page.getByRole('button', { name: copy.profile, exact: true }).click()
+      await page
+        .locator('article')
+        .first()
+        .click({ position: { x: 30, y: 80 } })
       const profile = page.getByRole('dialog', { name: sample.name, exact: true })
       await profile.waitFor()
       await profile.getByText(sample.description, { exact: true }).waitFor()
@@ -101,14 +119,18 @@ test('人才库只浏览系统简历，分类、搜索、详情和窄屏均不�
         await profile.locator('input, textarea, select, [contenteditable="true"]').count(),
         0
       )
-      assert.equal(
-        await profile.getByText(sample.configuration.instructions, { exact: true }).count(),
-        0
-      )
+      await profile.getByRole('heading', { name: '工作方式', exact: true }).waitFor()
+      assert((await profile.locator('li').count()) > 0)
+      assert.equal(await profile.getByText(/<!--|tools:|version:/u).count(), 0)
       for (const name of copy.management)
         assert.equal(await page.getByRole('button', { name, exact: true }).count(), 0)
       await capture('简历详情.png')
 
+      await page.keyboard.press('Escape')
+      await profile.waitFor({ state: 'hidden' })
+      await page.getByRole('button', { name: copy.profile, exact: true }).focus()
+      await page.keyboard.press('Enter')
+      await profile.waitFor()
       await page.keyboard.press('Escape')
       await profile.waitFor({ state: 'hidden' })
       await page.setViewportSize({ width: 390, height: 844 })

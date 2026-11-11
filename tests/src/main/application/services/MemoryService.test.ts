@@ -24,6 +24,7 @@ async function fixture() {
   access.setAuthenticated(true)
   let account = 'first-account'
   const people = new PeopleService({
+    templates: { list: async () => [] },
     store: new PeopleStore(join(root, 'people')),
     account: () => account,
     access,

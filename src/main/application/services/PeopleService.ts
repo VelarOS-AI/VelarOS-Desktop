@@ -16,12 +16,13 @@ import {
   PersonIdSchema,
   PersonTemplateSaveRequestSchema,
 } from '../../domain/rules/PeopleRules'
-import { SystemPersonTemplates } from '../../domain/rules/SystemPersonTemplates'
 import type { PeopleStore } from '../../infrastructure/storage/PeopleStore'
+import type { SystemPersonTemplateCatalog } from '../../infrastructure/storage/SystemPersonTemplateCatalog'
 import type { SessionAccessApi } from '../runtime/SessionAccess'
 
 interface PeopleServiceOptions {
   store: Pick<PeopleStore, 'list' | 'create' | 'listTemplates' | 'saveTemplate'>
+  templates: Pick<SystemPersonTemplateCatalog, 'list'>
   account(): Nullable<string>
   access: Pick<SessionAccessApi, 'createLease'>
 }
@@ -39,14 +40,13 @@ export class PeopleService implements PeopleServiceApi {
 
   public async catalog(): Promise<PeopleCatalog> {
     const authorization = this.authorize()
-    const people = await this.options.store.list(authorization.account, authorization.assertCurrent)
-    const templates = await this.options.store.listTemplates(
-      authorization.account,
-      authorization.assertCurrent
-    )
+    const [people, templates] = await Promise.all([
+      this.options.store.list(authorization.account, authorization.assertCurrent),
+      this.readTemplates(authorization.account, authorization.assertCurrent),
+    ])
     authorization.assertCurrent()
     return Object.freeze({
-      templates: Object.freeze([...SystemPersonTemplates, ...templates]),
+      templates,
       people,
     })
   }
@@ -61,11 +61,9 @@ export class PeopleService implements PeopleServiceApi {
         { key: 'errors.people.invalidRequest' },
         { cause: parsed.error }
       )
-    const template =
-      SystemPersonTemplates.find((candidate) => candidate.id === parsed.data.templateId) ??
-      (
-        await this.options.store.listTemplates(authorization.account, authorization.assertCurrent)
-      ).find((candidate) => candidate.id === parsed.data.templateId)
+    const template = (
+      await this.readTemplates(authorization.account, authorization.assertCurrent)
+    ).find((candidate) => candidate.id === parsed.data.templateId)
     authorization.assertCurrent()
     if (!template)
       throw userFacingError(
@@ -149,6 +147,18 @@ export class PeopleService implements PeopleServiceApi {
         key: 'errors.people.personNotFound',
       })
     return person
+  }
+
+  private async readTemplates(
+    account: string,
+    assertCurrent: () => void
+  ): Promise<readonly PersonTemplate[]> {
+    const [system, custom] = await Promise.all([
+      this.options.templates.list(),
+      this.options.store.listTemplates(account, assertCurrent),
+    ])
+    assertCurrent()
+    return Object.freeze([...system, ...custom])
   }
 
   private authorize(): { account: string; assertCurrent(): void } {

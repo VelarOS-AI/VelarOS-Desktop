@@ -7,4 +7,5 @@ export { TeamExecutionService } from '../../../../src/main/application/services/
 export { TeamService } from '../../../../src/main/application/services/TeamService'
 export { StreamRecoveryStore } from '../../../../src/main/application/state/StreamRecoveryStore'
 export { PeopleStore } from '../../../../src/main/infrastructure/storage/PeopleStore'
+export { SystemPersonTemplateCatalog } from '../../../../src/main/infrastructure/storage/SystemPersonTemplateCatalog'
 export { TeamStore } from '../../../../src/main/infrastructure/storage/TeamStore'

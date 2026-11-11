@@ -51,6 +51,13 @@ const PersonTemplateSchema = z.strictObject({
   ...TemplateMetadataShape,
 })
 
+export const SystemPersonTemplateDocumentSchema = z.strictObject({
+  metadata: PersonTemplateSchema.omit({ origin: true, configuration: true }).extend({
+    tools: PersonConfigurationSchema.shape.tools,
+  }),
+  instructions: PersonConfigurationSchema.shape.instructions,
+})
+
 export const PersonTemplateSaveRequestSchema = z
   .strictObject({
     id: z.string().uuid().nullable(),

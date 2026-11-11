@@ -53,7 +53,7 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
 }
 .card {
-  @apply flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-5;
+  @apply relative flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-5;
   transition:
     border-color 150ms ease,
     box-shadow 150ms ease;
@@ -61,26 +61,20 @@
 .card:hover {
   @apply border-foreground/20 shadow-sm;
 }
-.cardHeading {
-  @apply flex items-center gap-3;
-}
-.cardHeading h3 {
+.card h3 {
   @apply m-0 text-base font-semibold;
 }
-.avatar {
-  @apply flex size-11 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground;
+.cardAction {
+  @apply absolute inset-0 cursor-pointer rounded-xl;
 }
-.cardCategory {
-  @apply mt-1 block text-xs text-muted-foreground;
+.cardAction:focus-visible {
+  @apply outline-none ring-2 ring-ring ring-offset-2;
 }
 .description {
   @apply m-0 min-h-10 text-sm leading-relaxed text-muted-foreground;
 }
 .tags {
   @apply flex flex-wrap gap-1.5;
-}
-.profileLink {
-  @apply mt-auto h-8 justify-between px-0 text-xs font-medium;
 }
 .empty {
   @apply flex min-h-64 items-center justify-center text-sm text-muted-foreground;
@@ -93,6 +87,15 @@
 }
 .profileCategory {
   @apply m-0 text-sm text-muted-foreground;
+}
+.methodology {
+  @apply text-sm leading-relaxed;
+}
+.methodology h2 {
+  @apply mb-3 mt-5 text-base font-semibold;
+}
+.methodology h3 {
+  @apply mb-2 mt-4 font-medium;
 }
 
 @media (max-width: 800px) {

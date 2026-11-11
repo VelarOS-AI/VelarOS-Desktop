@@ -1,10 +1,9 @@
 // 人才库只呈现可选简历；成员身份和长期记忆在招募到团队时建立。
 import { type ReactElement, useEffect, useState } from 'react'
-import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight'
-import { BriefcaseIcon } from '@phosphor-icons/react/dist/csr/Briefcase'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
 import type { PersonTemplate } from '@velaros/ipc'
 import { useSearchParams } from 'react-router-dom'
+import { Streamdown } from 'streamdown'
 
 import { StyleUtils } from '@velaros-ai/ui/lib/styleUtils'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
@@ -150,6 +149,9 @@ export function PeopleSurface(): ReactElement {
                 </Tag>
               ))}
             </div>
+            <Streamdown mode="static" controls={false} className={cx('methodology')}>
+              {selected.configuration.instructions}
+            </Streamdown>
           </div>
         </SettingsPanelDialog>
       )}
@@ -175,15 +177,13 @@ function TalentCard({
   const { t } = useI18n()
   return (
     <article className={cx('card')}>
-      <div className={cx('cardHeading')}>
-        <span className={cx('avatar')}>
-          <BriefcaseIcon size={24} weight="duotone" aria-hidden="true" />
-        </span>
-        <div>
-          <h3>{template.name}</h3>
-          <span className={cx('cardCategory')}>{template.categoryPath.at(-1)}</span>
-        </div>
-      </div>
+      <h3>{template.name}</h3>
+      <button
+        type="button"
+        className={cx('cardAction')}
+        onClick={onOpen}
+        aria-label={t('people.viewProfileOf', { name: template.name })}
+      />
       <p className={cx('description')}>{template.description}</p>
       <div className={cx('tags')}>
         {template.tags.slice(0, 3).map((tag) => (
@@ -192,15 +192,6 @@ function TalentCard({
           </Tag>
         ))}
       </div>
-      <Button
-        variant="ghost"
-        className={cx('profileLink')}
-        onClick={onOpen}
-        aria-label={t('people.viewProfileOf', { name: template.name })}
-      >
-        {t('people.viewProfile')}
-        <ArrowRightIcon size={15} aria-hidden="true" />
-      </Button>
     </article>
   )
 }
