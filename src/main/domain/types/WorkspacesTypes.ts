@@ -1,12 +1,12 @@
 import type { BrowserSiteContext } from '@velaros-ai/capabilities/browser/contracts'
 
 /**
- * 成员会话的工作区状态：用户登记的项目根、当前活动根，以及成员固定的 scratch 目录。
- * 成员 scratch 目录由宿主注入，实际执行使用时才创建。
+ * 会话资源状态：已绑定项目、当前文件视图和固定执行目录。
+ * 执行目录由宿主注入，实际执行使用时才创建。
  */
 export interface WorkspaceSessionState {
   /** 当前会话固定拥有的基础执行目录。 */
-  systemWorkspaceRoot: string
+  executionRoot: string
   /** 用户显式添加的项目根目录。 */
   roots: string[]
   /** 当前文件视图的项目根，不影响执行目录。 */

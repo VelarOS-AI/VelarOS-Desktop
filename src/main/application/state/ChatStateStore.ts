@@ -66,7 +66,7 @@ import { WorkerThreadFiles } from './WorkerThreadFiles'
 interface ChatStateStoreOptions {
   paths: Pick<
     StoragePathServiceApi,
-    'getSessionArchivePath' | 'getMemberSessionPath' | 'getChatSessionsPath'
+    'getSessionArchivePath' | 'getSessionPath' | 'getChatSessionsPath'
   >
   isTurnInput(message: ChatPersistedMessageEnvelope): boolean
 }
@@ -322,7 +322,7 @@ export class ChatStateStore implements ChatStateStoreApi {
     this.revision += 1
     try {
       await this.closeSessionWrites(sessionId)
-      await rm(this.options.paths.getMemberSessionPath(sessionId), { recursive: true, force: true })
+      await rm(this.options.paths.getSessionPath(sessionId), { recursive: true, force: true })
       this.sessionWrites.confirmDeleted(this.options.paths.getSessionArchivePath(sessionId))
     } finally {
       this.revision += 1

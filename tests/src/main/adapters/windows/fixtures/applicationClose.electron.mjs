@@ -68,7 +68,7 @@ const recovery = new StreamRecoveryStore(recoveryOptions)
 const state = new ChatStateStore({
   paths: {
     getSessionArchivePath: archive,
-    getMemberSessionPath: (id) => join(sessions, id),
+    getSessionPath: (id) => join(sessions, id),
     getChatSessionsPath: () => sessions,
   },
   isTurnInput: (message) => message.role === 'user',

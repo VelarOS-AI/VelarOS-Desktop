@@ -30,7 +30,7 @@ async function fixture() {
   const pathOf = (sessionId: string) => join(members, sessionId, 'archive')
   const paths = {
     getSessionArchivePath: pathOf,
-    getMemberSessionPath: (id: string) => join(members, id),
+    getSessionPath: (id: string) => join(members, id),
     getChatSessionsPath: () => members,
   }
   const state = new ChatStateStore({

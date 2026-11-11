@@ -107,8 +107,8 @@ export class WorkspaceRootService implements WorkspaceRootServiceApi {
   public getExecutionRootPath(sessionId: string): string {
     const state = this.ensureSessionState(sessionId)
     // scratch 执行根惰性物化：会话状态只记路径，第一次真正作为执行根时才建目录。
-    mkdirSync(state.systemWorkspaceRoot, { recursive: true })
-    return state.systemWorkspaceRoot
+    mkdirSync(state.executionRoot, { recursive: true })
+    return state.executionRoot
   }
 
   /** 把传入的路径解析成绝对路径：相对路径以执行根为基准，空路径就是执行根。 */
@@ -117,7 +117,7 @@ export class WorkspaceRootService implements WorkspaceRootServiceApi {
     if (!trimmedPath) return this.getExecutionRootPath(sessionId)
 
     const state = this.ensureSessionState(sessionId)
-    return resolve(state.systemWorkspaceRoot, trimmedPath)
+    return resolve(state.executionRoot, trimmedPath)
   }
 
   /** 添加 root；默认设为 active，恢复持久化 roots 时可只注册不激活。 */
@@ -192,7 +192,7 @@ export class WorkspaceRootService implements WorkspaceRootServiceApi {
       })
   }
 
-  /** 确保 session 状态存在；普通 session 只默认拥有应用管理的隐藏系统工作区。 */
+  /** 读取会话资源；未绑定项目时仍保留固定的基础执行目录。 */
   private ensureSessionState(sessionId: string): WorkspaceSessionState {
     this.assertAvailable(sessionId)
     const existingState = this.sessionStates.get(sessionId)
@@ -200,9 +200,8 @@ export class WorkspaceRootService implements WorkspaceRootServiceApi {
 
     const resources = this.resources.read(sessionId)
     const nextState: WorkspaceSessionState = {
-      // system 执行根 = 成员目录下 workspace/ 分区；archive/（聊天存档）在执行根外，
-      // 模型天然不可见，不再依赖保留名黑名单遮掩。目录惰性创建（首次作为执行根时）。
-      systemWorkspaceRoot: this.options.directories.scratchPath(sessionId),
+      // 执行目录与产品存档分开保存，首次执行时再创建目录。
+      executionRoot: this.options.directories.scratchPath(sessionId),
       roots: resources.projectRoots,
       activeRoot: resources.activeProjectRoot,
     }
@@ -220,11 +219,11 @@ export class WorkspaceRootService implements WorkspaceRootServiceApi {
   }
 
   /**
-   * 防止把 app 受管的成员会话容器（scratch/archive 分区）当作普通项目 root 选择。
-   * systemWorkspaceRoot = <member>/workspace，其父级即成员容器目录。
+   * 产品会话目录包含执行数据与聊天存档，不能注册为普通项目。
+   * executionRoot 的父目录即当前产品会话目录。
    */
   private assertRootPathIsSelectable(state: WorkspaceSessionState, resolvedPath: string): void {
-    if (isSameOrChild(dirname(state.systemWorkspaceRoot), resolvedPath)) {
+    if (isSameOrChild(dirname(state.executionRoot), resolvedPath)) {
       throw userFacingError('PERMISSION', 'app 受管的会话工作区目录不能作为项目工作区加入。', {
         key: 'errors.workspaceRoots.managedDirectory',
       })

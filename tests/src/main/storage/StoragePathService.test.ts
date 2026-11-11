@@ -55,7 +55,7 @@ void test('paths cache their own root and keep development runtime state inside 
   }
 })
 
-void test('canonical member identities stay distinct under filename and case folding rules', () => {
+void test('canonical session identities stay distinct under filename and case folding rules', () => {
   const root = mkdtempSync(join(tmpdir(), 'velaros-storage-identities-'))
   try {
     const paths = createStoragePathService({
@@ -64,11 +64,11 @@ void test('canonical member identities stay distinct under filename and case fol
       appPath: () => root,
     })
     const ids = ['a/b', 'a-b', 'A-B', '../a-b', 'CON', '会话:一', '会话/一']
-    const directories = ids.map((id) => paths.getMemberSessionPath(id))
+    const directories = ids.map((id) => paths.getSessionPath(id))
     assert.equal(new Set(directories.map((path) => path.toLowerCase())).size, ids.length)
     for (const path of directories)
       assert.match(relative(paths.getChatSessionsPath(), path), /^[a-f0-9]{64}$/u)
-    assert.equal(paths.getMemberSessionPath(' a-b '), paths.getMemberSessionPath('a-b'))
+    assert.equal(paths.getSessionPath(' a-b '), paths.getSessionPath('a-b'))
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
@@ -122,7 +122,7 @@ void test('colliding readable IDs keep separate history and workspaces through c
       )
     }
     await state.deleteSession('a/b')
-    assert.equal(existsSync(paths.getMemberSessionPath('a/b')), false)
+    assert.equal(existsSync(paths.getSessionPath('a/b')), false)
     for (const sessionId of ids.slice(1)) {
       assert.equal(JSON.parse((await state.loadSession(sessionId))!.data).messages.length, 1)
       assert.equal(

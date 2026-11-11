@@ -28,7 +28,7 @@ export interface StoragePathServiceApi {
   getMainLogPath(): string
   getChatFoldersRegistryPath(): string
   getChatSessionsPath(): string
-  getMemberSessionPath(sessionId: string): string
+  getSessionPath(sessionId: string): string
   getSessionArchivePath(sessionId: string): string
   getSessionArchiveDir(sessionId: string): string
   getSessionScratchPath(sessionId: string): string
@@ -126,8 +126,8 @@ class StoragePathService implements StoragePathServiceApi {
   }
 
   /**
-   * chat 存储根：folders.json 注册表 + sessions/<成员身份哈希>/ 成员目录。
-   * 成员目录内两个分区：archive/（app 私有存档）、workspace/（system 执行根）。
+   * 会话存储根：folders.json 注册表 + sessions/<会话身份哈希>/ 会话目录。
+   * 每个会话包含 archive/（产品存档）和 workspace/（基础执行目录）。
    */
   private getChatDir(): string {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.CHAT_DIR))
@@ -138,29 +138,29 @@ class StoragePathService implements StoragePathServiceApi {
     return join(this.getChatDir(), StoragePaths.CHAT_FOLDERS_FILE)
   }
 
-  /** 所有成员会话容器的父目录路径（枚举用，不建目录）。 */
+  /** 所有会话目录的父路径（枚举用，不建目录）。 */
   public getChatSessionsPath(): string {
     return join(this.getRootDir(), StoragePaths.CHAT_DIR, StoragePaths.CHAT_SESSIONS_DIR)
   }
 
-  /** 使用规范身份的完整哈希，避免路径清洗和文件系统大小写规则合并不同成员。 */
-  public getMemberSessionPath(sessionId: string): string {
+  /** 使用规范身份的完整哈希，避免路径清洗和文件系统大小写规则合并不同会话。 */
+  public getSessionPath(sessionId: string): string {
     return join(this.getChatSessionsPath(), sha256Hex(sessionId.trim()))
   }
 
-  /** app 私有存档区路径（聊天 manifest/消息/载荷/索引）；在模型执行根之外，天然不可见。 */
+  /** 产品存档路径（manifest、消息、载荷和索引），与默认执行目录分开保存。 */
   public getSessionArchivePath(sessionId: string): string {
-    return join(this.getMemberSessionPath(sessionId), StoragePaths.CHAT_SESSION_ARCHIVE_DIR)
+    return join(this.getSessionPath(sessionId), StoragePaths.CHAT_SESSION_ARCHIVE_DIR)
   }
 
-  /** 确保并返回成员存档目录。 */
+  /** 确保并返回会话存档目录。 */
   public getSessionArchiveDir(sessionId: string): string {
     return this.ensureDir(this.getSessionArchivePath(sessionId))
   }
 
-  /** system 空间执行根路径（模型可见 scratch）。 */
+  /** 会话固定的基础执行目录路径。 */
   public getSessionScratchPath(sessionId: string): string {
-    return join(this.getMemberSessionPath(sessionId), StoragePaths.CHAT_SESSION_SCRATCH_DIR)
+    return join(this.getSessionPath(sessionId), StoragePaths.CHAT_SESSION_SCRATCH_DIR)
   }
 
   /**

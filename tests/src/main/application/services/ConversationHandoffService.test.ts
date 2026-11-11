@@ -28,7 +28,7 @@ async function fixture(messages: ProductConversationMessage[]) {
   const history = new ChatStateStore({
     paths: {
       getChatSessionsPath: () => root,
-      getMemberSessionPath: (id) => join(root, id),
+      getSessionPath: (id) => join(root, id),
       getSessionArchivePath: (id) => join(root, id, 'archive'),
     },
     isTurnInput: isConversationTurnInputMessage,

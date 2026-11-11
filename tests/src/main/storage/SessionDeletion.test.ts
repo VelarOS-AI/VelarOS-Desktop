@@ -1,4 +1,4 @@
-/** 删除会话必须排空在途写入，迟到写入不能复活已删除成员。 */
+/** 删除会话必须排空在途写入，迟到写入不能恢复已删除会话。 */
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -46,7 +46,7 @@ function savedSession(id: string, text: string): ChatSessionStateSaveSnapshot {
   }
 }
 
-void test('删除排空在途和排队状态保存，迟到异步及同步快照均不能复活成员', async () => {
+void test('删除排空在途和排队状态保存，迟到异步及同步快照均不能恢复会话', async () => {
   const dataRoot = await mkdtemp(join(tmpdir(), 'velaros-delete-state-write-'))
   process.env.VELAROS_DATA_ROOT = dataRoot
   const store = assembleChatStateStore()
@@ -83,7 +83,7 @@ void test('删除排空在途和排队状态保存，迟到异步及同步快照
     const [pendingSaved, queuedSaved] = await Promise.all([pending, queued, deleting])
     assert.deepEqual(pendingSaved, { status: 'not-committed', reason: 'not-applied' })
     assert.deepEqual(queuedSaved, { status: 'not-committed', reason: 'not-applied' })
-    assert.equal(existsSync(storagePathService.getMemberSessionPath(sessionId)), false)
+    assert.equal(existsSync(storagePathService.getSessionPath(sessionId)), false)
     assert.deepEqual(await store.saveSession(sessionId, savedSession(sessionId, 'after delete')), {
       status: 'not-committed',
       reason: 'not-applied',
@@ -91,7 +91,7 @@ void test('删除排空在途和排队状态保存，迟到异步及同步快照
     assert.deepEqual(store.saveSessionSync(bystanderId, savedSession(bystanderId, 'unrelated')), {
       status: 'committed',
     })
-    assert.equal(existsSync(storagePathService.getMemberSessionPath(bystanderId)), true)
+    assert.equal(existsSync(storagePathService.getSessionPath(bystanderId)), true)
   } finally {
     resume()
     await store.deleteSession(sessionId)

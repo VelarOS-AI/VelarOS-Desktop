@@ -16,7 +16,7 @@ function createWorkspaceRootService(
     onSessionDeleted: options.onSessionDeleted,
     browserSite: options.browserSite,
     directories: {
-      sessionPath: (sessionId) => storagePathService.getMemberSessionPath(sessionId),
+      sessionPath: (sessionId) => storagePathService.getSessionPath(sessionId),
       scratchPath: (sessionId) => storagePathService.getSessionScratchPath(sessionId),
     },
   })

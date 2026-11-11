@@ -305,7 +305,7 @@ async function verifySessionDeletion(pending) {
   const state = new ChatStateStore({
     paths: {
       getChatSessionsPath: () => join(directory, 'sessions'),
-      getMemberSessionPath: memberPath,
+      getSessionPath: memberPath,
       getSessionArchivePath: archivePath,
     },
     isTurnInput: (message) => message.role === 'user',

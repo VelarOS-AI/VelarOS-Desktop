@@ -18,7 +18,7 @@ async function fixture() {
   const state = new ChatStateStore({
     paths: {
       getSessionArchivePath: () => archive,
-      getMemberSessionPath: () => member,
+      getSessionPath: () => member,
       getChatSessionsPath: () => root,
     },
     isTurnInput: (message) => message.role === 'user',

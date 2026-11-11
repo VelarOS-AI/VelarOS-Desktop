@@ -980,7 +980,7 @@ test(
     const history = new ChatStateStore({
       paths: {
         getChatSessionsPath: () => directory,
-        getMemberSessionPath: (id) => join(directory, id),
+        getSessionPath: (id) => join(directory, id),
         getSessionArchivePath: (id) => join(directory, id, 'archive'),
       },
       isTurnInput: (message) => message.conversationKind === 'turn-input',
