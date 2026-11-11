@@ -8,6 +8,11 @@ import { afterEach, expect, test } from 'bun:test'
 
 import { createSessionAccess } from '../../../../../src/main/application/runtime/SessionAccess'
 import { PeopleService } from '../../../../../src/main/application/services/PeopleService'
+import {
+  PeopleTemplateStateSchema,
+  PersonCreateRequestSchema,
+} from '../../../../../src/main/domain/rules/PeopleRules'
+import { SystemPersonTemplates } from '../../../../../src/main/domain/rules/SystemPersonTemplates'
 import { PeopleStore } from '../../../../../src/main/infrastructure/storage/PeopleStore'
 import { createPersonTemplateFixture } from '../../../../fixtures/personTemplate'
 
@@ -38,6 +43,75 @@ async function fixture() {
     },
   }
 }
+
+test('系统简历只读展示，招募时才生成独立人员且不写入账号模板库', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'velaros-system-people-'))
+  roots.push(root)
+  const access = createSessionAccess()
+  access.setAuthenticated(true)
+  const store = new PeopleStore(root)
+  const account = 'system-resume-account'
+  const service = new PeopleService({ store, access, account: () => account })
+  const catalog = await service.catalog()
+  expect(catalog.templates).toEqual(SystemPersonTemplates)
+  expect(catalog.people).toEqual([])
+  expect(await readdir(root)).toEqual([])
+  expect(new Set(catalog.templates.map((template) => template.id)).size).toBe(
+    catalog.templates.length
+  )
+  for (const template of catalog.templates) {
+    expect(template.origin).toBe('system')
+    expect(
+      PersonCreateRequestSchema.safeParse({ templateId: template.id, name: template.name }).success
+    ).toBe(true)
+    expect(Object.isFrozen(template)).toBe(true)
+    expect(Object.isFrozen(template.categoryPath)).toBe(true)
+    expect(Object.isFrozen(template.configuration.tools)).toBe(true)
+  }
+  const template = catalog.templates[0]
+  await expect(
+    service.saveTemplate({
+      ...createPersonTemplateFixture(),
+      id: template.id,
+      expectedVersion: template.version,
+    })
+  ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  expect(await readdir(root)).toEqual([])
+
+  const [first, second] = await Promise.all([
+    service.create({ templateId: template.id, name: '协调人员甲' }),
+    service.create({ templateId: template.id, name: '协调人员乙' }),
+  ])
+  expect(first.id).not.toBe(second.id)
+  expect(first.templateId).toBe(template.id)
+  expect(first.templateVersion).toBe(template.version)
+  expect(first.configuration).toEqual(template.configuration)
+  expect(first.configuration).not.toBe(template.configuration)
+  expect(first.configuration).not.toBe(second.configuration)
+  expect(Object.isFrozen(first.configuration.tools)).toBe(true)
+  const directory = join(root, createHash('sha256').update(account).digest('hex'))
+  expect(await readdir(directory)).toEqual(['people.json'])
+  expect(await store.listTemplates(account, () => {})).toEqual([])
+  expect(await new PeopleStore(root).list(account, () => {})).toEqual([first, second])
+})
+
+test('系统简历与账号自定义简历合并展示，账户存储仍只接受自定义来源', async () => {
+  const f = await fixture()
+  expect((await f.service.catalog()).templates).toEqual([...SystemPersonTemplates, f.template])
+  f.switchAccount('another-account')
+  expect((await f.service.catalog()).templates).toEqual(SystemPersonTemplates)
+  const template = SystemPersonTemplates[0]
+  const person = await f.service.create({ templateId: template.id, name: '新账号人员' })
+  expect(person.templateId).toBe(template.id)
+  expect((await f.service.catalog()).people).toEqual([person])
+  expect(
+    PeopleTemplateStateSchema.safeParse({
+      version: 1,
+      accountHash: createHash('sha256').update(f.account()).digest('hex'),
+      templates: [template],
+    }).success
+  ).toBe(false)
+})
 
 test('concurrent creation keeps independent identities and isolates hashed account directories', async () => {
   const f = await fixture()
@@ -273,7 +347,7 @@ test('a Person remains readable and copyable after its template is removed', asy
     'templates.json'
   )
   await rm(file)
-  expect(await f.service.catalog()).toEqual({ templates: [], people: [person] })
+  expect(await f.service.catalog()).toEqual({ templates: SystemPersonTemplates, people: [person] })
   expect(await f.service.get(person.id)).toEqual(person)
   const copied = await f.service.clone({ sourcePersonId: person.id, name: 'Copy' })
   expect(copied.id).not.toBe(person.id)
@@ -305,7 +379,7 @@ test('custom templates are account isolated and pending saves honor the original
   })
   f.switchAccount('other-account')
   await expect(pending).rejects.toMatchObject({ code: 'AUTH' })
-  expect((await f.service.catalog()).templates).toEqual([])
+  expect((await f.service.catalog()).templates).toEqual(SystemPersonTemplates)
   f.switchAccount(original)
   expect((await f.service.catalog()).templates.find((item) => item.id === template.id)).toEqual(
     template

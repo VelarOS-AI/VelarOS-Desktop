@@ -1,0 +1,13 @@
+@reference "@/styles/index.css";
+
+.description {
+  @apply m-0 text-sm leading-relaxed text-muted-foreground;
+}
+
+.directory {
+  @apply min-w-0 justify-start;
+}
+
+.directory span {
+  @apply truncate;
+}

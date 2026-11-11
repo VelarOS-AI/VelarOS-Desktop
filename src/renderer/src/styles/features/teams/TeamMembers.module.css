@@ -1,0 +1,49 @@
+@reference "@/styles/index.css";
+
+.root {
+  @apply min-h-0 flex-1 overflow-y-auto;
+}
+
+.content {
+  @apply mx-auto w-full max-w-5xl p-6;
+}
+
+.members {
+  @apply m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2;
+}
+
+.member {
+  @apply flex min-w-0 items-start gap-4 rounded-xl border border-border bg-card p-5;
+}
+
+.portrait {
+  @apply flex size-12 shrink-0 items-center justify-center rounded-xl bg-muted text-lg font-semibold text-muted-foreground;
+}
+
+.portrait[data-leader='true'] {
+  @apply bg-primary/10 text-primary;
+}
+
+.identity {
+  @apply flex min-w-0 flex-1 flex-col gap-2;
+}
+
+.name {
+  @apply flex min-w-0 flex-wrap items-center gap-2;
+}
+
+.name h3 {
+  @apply break-words text-base font-semibold;
+}
+
+.responsibility {
+  @apply whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground;
+}
+
+.recruit {
+  @apply min-h-28 rounded-xl border border-dashed border-border;
+}
+
+.recruitButton {
+  @apply flex h-full min-h-28 w-full flex-col gap-2 rounded-xl text-sm text-muted-foreground;
+}

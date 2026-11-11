@@ -1,26 +1,23 @@
-// 用途：单个真实浏览器场景验证团队导航、创建、成员、任务派发与验收展示；不模拟模型。
+// 用途：验证简历实例化、组建失败重试、团队招募及只读进展，不模拟组织决策。
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { fileURLToPath } from 'node:url'
 
 import tailwindcss from '@tailwindcss/vite'
 
 import { withRendererBrowser } from '../../../fixtures/rendererBrowser.mjs'
 
 const fixturePath = '/tests/src/renderer/features/teams/browser/index.html'
-const screenshotDirectory = fileURLToPath(
-  new URL('../../../../../../scratchpad/team-ui-proof/', import.meta.url)
-)
+const screenshotDirectory = process.env.VELAROS_TEST_SCREENSHOT_DIR
 const boundaryModules = {
   '@/ipc': `
     const call = (kind, request) => Promise.resolve(window.teamUiProof.invoke(kind, request));
     const subscribe = (kind, listener) => window.teamUiProof.subscribe(kind, listener);
     export const rendererIpcAvailable = true;
     export const rendererIpc = {
-      people: { getPeopleCatalog: () => call('people.catalog'), onPeopleChanged: listener => subscribe('people', listener) },
-      teams: { catalog: () => call('teams.catalog'), create: request => call('teams.create', request), addMember: request => call('teams.addMember', request), createTask: request => call('teams.createTask', request), dispatchTask: request => call('teams.dispatchTask', request), reviewTask: request => call('teams.reviewTask', request), onChanged: listener => subscribe('teams', listener) },
+      people: { getPeopleCatalog: () => call('people.catalog'), createPerson: request => call('people.create', request), onPeopleChanged: listener => subscribe('people', listener) },
+      teams: { catalog: () => call('teams.catalog'), create: request => call('teams.create', request), addMember: request => call('teams.addMember', request), onChanged: listener => subscribe('teams', listener) },
       app: { account: { onCloudAccountSnapshotChanged: listener => subscribe('account', listener), onCloudAccountSessionInvalidated: listener => subscribe('invalidated', listener) } },
       system: { pickDirectory: () => call('directory.pick') },
       browser: { enterBrowserSite: (sessionId, url) => call('browser.enter', { sessionId, url }) },
@@ -33,13 +30,13 @@ const boundaryModules = {
     import { ExecutionResourcesControl } from '@/features/people/ExecutionResourcesControl';
     export function ExecutionWorkbench() {
       const session = useChatStore(getDisplayedChatSession);
-      return createElement('section', { 'data-testid': 'execution-workspace', 'data-session-id': session.id }, createElement('h2', {}, 'Execution workspace'), createElement(ExecutionResourcesControl, { sessionId: session.id }));
+      return createElement('section', { 'data-testid': 'execution-workspace', 'data-session-id': session.id }, createElement('h2', {}, '团队工作区'), createElement(ExecutionResourcesControl, { sessionId: session.id }));
     }
   `,
 }
 
 test(
-  'Teams UI reuses an existing person as Leader, dispatches work, and reviews the backend result',
+  '从简历组建团队并招募独立成员，重试不重复创建负责人，进展只读展示',
   { timeout: 60000 },
   async () => {
     await withRendererBrowser(
@@ -47,95 +44,119 @@ test(
       async ({ page, url, errors }) => {
         await page.setViewportSize({ width: 1440, height: 1000 })
         await page.goto(url)
-        await page.getByRole('button', { name: 'Create team', exact: true }).click()
-        const creation = page.getByRole('dialog', { name: 'Create team' })
-        await creation.getByLabel('Team name', { exact: true }).fill('Atlas product team')
-        assert(
-          await creation.getByRole('button', { name: 'Create team', exact: true }).isDisabled()
+        await page.waitForFunction(() => !!window.teamUiProof)
+        const labels = await page.evaluate(() =>
+          Object.fromEntries(
+            [
+              'teams.create',
+              'teams.name',
+              'teams.leader',
+              'teams.defaultName',
+              'teams.chooseDirectory',
+              'teams.conversation',
+              'teams.progress',
+              'teams.members',
+              'teams.recruitTalent',
+              'teams.noTasks',
+              'teams.openExecution',
+              'teams.back',
+              'people.recruitToTeam',
+              'people.recruit',
+            ].map((key) => [key, window.teamUiProof.message(key)])
+          )
         )
-        await creation.getByRole('combobox', { name: 'Team Leader' }).click()
-        await page.getByRole('option', { name: 'Person 1', exact: true }).click()
-        await creation.getByRole('button', { name: 'Create team', exact: true }).click()
-        await page.getByTestId('execution-workspace').waitFor()
+        const button = (key) => page.getByRole('button', { name: labels[key], exact: true })
+        const capture = async (name) => {
+          if (!screenshotDirectory) return
+          await mkdir(screenshotDirectory, { recursive: true })
+          await page.screenshot({
+            path: join(screenshotDirectory, name),
+            fullPage: true,
+            animations: 'disabled',
+          })
+        }
+
+        await button('teams.create').click()
+        const creation = page.getByRole('dialog', { name: labels['teams.create'], exact: true })
+        assert.equal(
+          await creation.getByLabel(labels['teams.name'], { exact: true }).inputValue(),
+          labels['teams.defaultName']
+        )
+        assert.equal(
+          await creation.getByRole('textbox').count(),
+          1,
+          '目录不要求手工输入，人员不单独命名'
+        )
+        await creation.getByRole('combobox', { name: labels['teams.leader'] }).click()
+        await page.getByRole('option', { name: /前端工程师/ }).click()
+        await creation.getByLabel(labels['teams.name'], { exact: true }).fill('产品团队')
+        await creation
+          .getByRole('button', { name: labels['teams.chooseDirectory'], exact: true })
+          .click()
+        await creation.getByText('项目文件夹', { exact: true }).waitFor()
+        await capture('01-组建团队.png')
+        await page.evaluate(() => window.teamUiProof.rejectTeamCreation())
+        await creation.getByRole('button', { name: labels['teams.create'], exact: true }).click()
+        await creation.getByRole('alert').filter({ hasText: '团队创建暂未完成' }).waitFor()
         let proof = await page.evaluate(() => window.teamUiProof.snapshot())
+        assert.equal(proof.people.length, 1)
+        assert.equal(proof.teams.length, 0)
+        await creation.getByRole('button', { name: labels['teams.create'], exact: true }).click()
+        await page.getByTestId('execution-workspace').waitFor()
+        proof = await page.evaluate(() => window.teamUiProof.snapshot())
+        assert.equal(
+          proof.calls.filter((call) => call.kind === 'people.create').length,
+          1,
+          '团队创建重试复用已成功创建的负责人'
+        )
         assert.equal(proof.teams[0].leaderPersonId, proof.people[0].id)
-        assert(!proof.calls.some(({ kind }) => kind === 'people.create'))
-        await page.getByRole('button', { name: 'Files', exact: true }).click()
-        proof = await page.evaluate(() => window.teamUiProof.snapshot())
-        assert.equal(proof.sessions[0].rootPath, null)
-        assert(!proof.calls.some(({ kind }) => kind === 'directory.pick'))
-        await page.getByRole('button', { name: 'Open web page', exact: true }).click()
-        const browser = page.getByRole('dialog', { name: 'Open web page' })
-        await browser.getByRole('textbox', { name: 'Web address' }).fill('https://example.com/')
-        await browser.getByRole('button', { name: 'Open', exact: true }).click()
-        await browser.waitFor({ state: 'hidden' })
-        proof = await page.evaluate(() => window.teamUiProof.snapshot())
-        assert(proof.calls.some(({ kind }) => kind === 'browser.enter'))
-        assert.equal(proof.sessions[0].rootPath, null)
-        assert.equal(proof.sessions[0].space, 'system')
+        assert.equal(proof.people[0].templateId, 'builtin:frontend', '任何简历都可以承担负责人角色')
+        assert.equal(proof.teams[0].binding.workspaceRoot, '/work/项目文件夹')
+        assert.equal(proof.sessions[0].space, 'system', '负责人会话保持独立工作目录')
 
-        await page.getByRole('tab', { name: 'Members', exact: true }).click()
-        await page.getByRole('button', { name: 'Add member', exact: true }).click()
-        const member = page.getByRole('dialog', { name: 'Add member' })
-        await member.getByLabel('Responsibility', { exact: true }).fill('Implement the dashboard')
-        await member.getByRole('button', { name: 'Add member', exact: true }).click()
-        await member.waitFor({ state: 'hidden' })
-        await page.getByText('Person 2', { exact: true }).waitFor()
-        await mkdir(screenshotDirectory, { recursive: true })
-        await page.screenshot({ path: join(screenshotDirectory, 'members.png'), fullPage: true })
+        await page.getByRole('tab', { name: labels['teams.members'], exact: true }).click()
+        await page.getByRole('heading', { name: '前端工程师', exact: true }).waitFor()
+        assert.equal(await page.getByRole('textbox').count(), 0, '成员页不提供管理表单')
+        await button('teams.recruitTalent').click()
+        await page.getByRole('button', { name: /产品负责人/ }).click()
+        const profile = page.getByRole('dialog', { name: '产品负责人', exact: true })
+        await profile
+          .getByRole('button', { name: labels['people.recruitToTeam'], exact: true })
+          .click()
+        const recruit = page.getByRole('dialog').filter({
+          has: page.getByRole('button', { name: labels['people.recruit'], exact: true }),
+        })
+        await recruit.getByRole('button', { name: labels['people.recruit'], exact: true }).click()
+        const members = page.getByRole('region', { name: labels['teams.members'], exact: true })
+        await members.getByRole('heading', { name: '产品负责人', exact: true }).waitFor()
+        proof = await page.evaluate(() => window.teamUiProof.snapshot())
+        assert.equal(proof.people.length, 2)
+        assert.equal(new Set(proof.people.map((person) => person.id)).size, 2)
+        assert.equal(proof.teams[0].members.length, 2)
+        await capture('02-团队成员.png')
 
-        await page.getByRole('tab', { name: 'Tasks', exact: true }).click()
-        await page.getByRole('button', { name: 'Create task', exact: true }).click()
-        const task = page.getByRole('dialog', { name: 'Create task' })
-        await task.getByLabel('Task name', { exact: true }).fill('Build dashboard')
-        await task
-          .getByLabel('Task description', { exact: true })
-          .fill('Implement the dashboard view.')
-        await task
-          .getByLabel('Acceptance criteria', { exact: true })
-          .fill('The dashboard passes focused checks.')
-        await task.getByRole('combobox', { name: 'Assignee', exact: true }).click()
-        await page.getByRole('option', { name: 'Person 2', exact: true }).click()
-        await task.getByRole('button', { name: 'Create task', exact: true }).click()
-        await task.waitFor({ state: 'hidden' })
-        await page.getByRole('button', { name: 'Dispatch task', exact: true }).click()
+        await page.getByRole('tab', { name: labels['teams.progress'], exact: true }).click()
+        await page.getByText(labels['teams.noTasks'], { exact: true }).waitFor()
+        await page.evaluate(() => window.teamUiProof.publishTask())
+        await page.getByText('实现项目首页', { exact: true }).waitFor()
+        await button('teams.openExecution').click()
         await page.getByTestId('execution-workspace').waitFor()
         proof = await page.evaluate(() => window.teamUiProof.snapshot())
         assert.equal(proof.selection.sessionId, proof.teams[0].tasks[0].dispatches[0].sessionId)
-        assert.equal(proof.sessions.length, 2)
         assert(proof.sessions.every((session) => session.folderId === null))
-
-        await page.getByRole('tab', { name: 'Tasks', exact: true }).click()
+        await page.getByRole('tab', { name: labels['teams.progress'], exact: true }).click()
         await page.evaluate(() => window.teamUiProof.publishTaskResult())
-        await page.getByText('In review', { exact: true }).first().waitFor()
-        await page
-          .getByText('Implemented dashboard with passing checks.', { exact: true })
-          .waitFor()
-        assert(await page.getByText('/work/dashboard.tsx', { exact: true }).isVisible())
-        await page
-          .getByLabel('Review notes', { exact: true })
-          .fill('Verified the delivery against the criteria.')
-        await page.getByRole('button', { name: 'Accept result', exact: true }).click()
-        await page.getByText('Accepted', { exact: true }).first().waitFor()
-        await page.screenshot({
-          path: join(screenshotDirectory, 'task-accepted.png'),
-          fullPage: true,
-        })
+        await page.getByText('首页已实现，关键交互验证通过。', { exact: true }).waitFor()
+        await page.getByText('/work/项目文件夹/index.tsx', { exact: true }).waitFor()
+        await page.evaluate(() => window.teamUiProof.publishAcceptance())
+        await page.getByText('交付符合验收标准。', { exact: true }).waitFor()
+        assert.equal(await page.getByRole('textbox').count(), 0, '进展页只读展示执行层组织结果')
+        await capture('03-团队进展.png')
+        await button('teams.back').click()
+        await page.getByText('产品团队', { exact: true }).waitFor()
         proof = await page.evaluate(() => window.teamUiProof.snapshot())
         assert.equal(proof.teams[0].tasks[0].phase, 'accepted')
-        assert.equal(
-          proof.calls.find(({ kind }) => kind === 'teams.reviewTask').request.decision,
-          'accept'
-        )
-        await page.getByRole('button', { name: 'Back to teams', exact: true }).click()
-        await page.getByText('Atlas product team', { exact: true }).waitFor()
-        await page.evaluate(() => window.teamUiProof.clearPeople())
-        await page.getByRole('button', { name: 'Create team', exact: true }).click()
-        const emptyCreation = page.getByRole('dialog', { name: 'Create team' })
-        await emptyCreation.getByText('No people yet', { exact: true }).waitFor()
-        await emptyCreation.getByRole('button', { name: 'People', exact: true }).click()
-        await page.getByRole('heading', { name: 'People entry', exact: true }).waitFor()
-        assert.deepEqual((await page.evaluate(() => window.teamUiProof.snapshot())).unhandled, [])
+        assert.deepEqual(proof.unhandled, [])
         assert.deepEqual(errors, [])
       }
     )

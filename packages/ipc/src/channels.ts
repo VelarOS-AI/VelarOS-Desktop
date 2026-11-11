@@ -107,20 +107,10 @@ export enum IpcChannel {
   // 人员管理
   People_GetCatalog = 'people:get-catalog',
   People_Create = 'people:create',
-  People_SaveTemplate = 'people:save-template',
-  People_Clone = 'people:clone',
   People_Changed = 'people:changed',
   Team_GetCatalog = 'team:get-catalog',
   Team_Create = 'team:create',
-  Team_UpdateRules = 'team:update-rules',
-  Team_Archive = 'team:archive',
   Team_AddMember = 'team:add-member',
-  Team_RemoveMember = 'team:remove-member',
-  Team_CreateTask = 'team:create-task',
-  Team_AssignTask = 'team:assign-task',
-  Team_DispatchTask = 'team:dispatch-task',
-  Team_ReviewTask = 'team:review-task',
-  Team_CancelTask = 'team:cancel-task',
   Team_Changed = 'team:changed',
 
   // 长期记忆

@@ -1,5 +1,7 @@
-// 用途：一条真实人员创建主链验证模板选择、重复准入保护与只读详情。
+// 用途：真实人才库的中文消费流程覆盖分类、搜索、简历详情与窄屏；浏览不创建人员或暴露管理表单。
 import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { resolve } from 'node:path'
 import { test } from 'node:test'
 
 import tailwindcss from '@tailwindcss/vite'
@@ -8,153 +10,128 @@ import { withRendererBrowser } from '../../../fixtures/rendererBrowser.mjs'
 
 const fixturePath = '/tests/src/renderer/features/people/browser/index.html'
 const boundaryModules = {
-  '@/runtime/account/CloudAccountContext': `export function useCloudAccount() { return { state: { status: 'ready', snapshot: { account: { id: 'people-browser-account' } } } } }`,
+  '@/runtime/account/CloudAccountContext': `export function useCloudAccount() {
+    return { state: { status: 'ready', snapshot: { account: { id: 'people-browser-account' } } } }
+  }`,
   '@/ipc': `export const rendererIpc = {
     people: {
-      getPeopleCatalog: () => window.peopleProof.ipc.people.getPeopleCatalog(),
-      createPerson: request => window.peopleProof.ipc.people.createPerson(request),
-      savePersonTemplate: request => window.peopleProof.ipc.people.savePersonTemplate(request),
-      onPeopleChanged: listener => window.peopleProof.ipc.people.onPeopleChanged(listener),
+      getPeopleCatalog: () => window.peopleProof.invoke('getPeopleCatalog'),
+      createPerson: request => window.peopleProof.invoke('createPerson', request),
+      onPeopleChanged: () => window.peopleProof.subscribe(),
     },
-    settings: { listFeatures: () => window.peopleProof.settings.listFeatures(), onFeaturesChanged: listener => window.peopleProof.settings.onFeaturesChanged(listener) },
     app: { account: {
-      onCloudAccountSnapshotChanged: listener => window.peopleProof.ipc.app.account.onCloudAccountSnapshotChanged(listener),
-      onCloudAccountSessionInvalidated: listener => window.peopleProof.ipc.app.account.onCloudAccountSessionInvalidated(listener),
+      onCloudAccountSnapshotChanged: () => window.peopleProof.subscribe(),
+      onCloudAccountSessionInvalidated: () => window.peopleProof.subscribe(),
     } },
   }`,
-  '@/i18n/core/I18nContext':
-    'export function useI18n() { return { locale: "en-US", t: key => key } }',
-  '@/i18n/core/errorMessage':
-    'export function translateAppErrorMessage(_locale, error) { return error?.message ?? "" }',
-  // 只切断错误翻译对整份聊天文案目录的静态依赖。
-  '@/i18n/core/i18n.shared': 'export function translateMessage(_locale, key) { return key }',
 }
 
-test(
-  'People creates an identity from catalog metadata and presents a selected read-only profile',
-  { timeout: 30000 },
-  async () => {
-    await withRendererBrowser(
-      { fixturePath, boundaryModules, plugins: [tailwindcss()] },
-      async ({ page, url, errors }) => {
-        await page.setViewportSize({ width: 1280, height: 800 })
-        await page.goto(url)
-        await page.getByRole('button', { name: 'people.create', exact: true }).click()
-        const creation = page.getByRole('dialog', { name: 'people.createTitle' })
-        await creation.getByRole('combobox', { name: 'people.template' }).click()
-        await page.getByRole('option', { name: 'Engineer', exact: true }).click()
-        await creation.getByRole('textbox', { name: 'people.name' }).fill('  Lin  ')
+test('人才库只浏览系统简历，分类、搜索、详情和窄屏均不创建人员', { timeout: 45000 }, async () => {
+  await withRendererBrowser(
+    { fixturePath, boundaryModules, plugins: [tailwindcss()] },
+    async ({ page, url, errors }) => {
+      await page.setViewportSize({ width: 1440, height: 960 })
+      await page.goto(url)
+      await page.waitForFunction(() => window.peopleProof?.snapshot().calls.length > 0)
+      const initial = await page.evaluate(() => window.peopleProof.snapshot())
+      const templates = initial.templates
+      assert(templates.length > 1)
+      const sample = templates[0]
+      const copy = await page.evaluate((name) => {
+        const message = window.peopleProof.message
+        return {
+          categories: message('people.categories'),
+          search: message('people.searchProfiles'),
+          all: message('people.allProfiles'),
+          noMatches: message('people.noMatchingProfiles'),
+          profile: message('people.viewProfileOf', { name }),
+          recruit: message('people.recruitToTeam'),
+          management: [
+            'people.create',
+            'people.createTemplate',
+            'people.editTemplate',
+            'people.saveTemplate',
+            'people.copyConfiguration',
+          ].map((key) => message(key)),
+        }
+      }, sample.name)
+      const categories = page.getByRole('navigation', { name: copy.categories, exact: true })
+      const search = page.getByRole('textbox', { name: copy.search, exact: true })
+      await categories.waitFor()
+      await page.getByRole('button', { name: copy.profile, exact: true }).waitFor()
+      assert.equal(await page.locator('article').count(), templates.length)
 
-        // 同一事件循环点击两次，验证真实 hook 的准入保护，而非只验证 disabled 外观。
-        await creation
-          .getByRole('button', { name: 'people.create', exact: true })
-          .evaluate((button) => {
-            button.click()
-            button.click()
-          })
-        await page.waitForFunction(() => window.peopleProof.snapshot().requests.length === 1)
-        const pending = await page.evaluate(() => window.peopleProof.snapshot())
-        const template = pending.templates.find((entry) => entry.name === 'Engineer')
-        assert.deepEqual(pending.requests[0].input, { name: 'Lin', templateId: template.id })
-        assert.deepEqual(Object.keys(pending.requests[0].input).sort(), ['name', 'templateId'])
-        assert.equal(
-          await creation.getByRole('button', { name: 'people.creating' }).isDisabled(),
-          true
-        )
-
-        await page.evaluate(() => window.peopleProof.completeCreation(0))
-        await creation.waitFor({ state: 'hidden' })
-        await page.getByRole('heading', { name: 'Lin', exact: true }).waitFor()
-        assert.equal(
-          await page.getByRole('button', { name: 'people.startWork', exact: true }).count(),
-          0
-        )
-        await page
-          .getByText('Implement the requested software with focused validation.', { exact: true })
-          .waitFor()
-        assert.equal(await page.locator('input, textarea, [contenteditable="true"]').count(), 0)
-        assert.equal(await page.getByRole('button', { name: /edit|rename|modify/iu }).count(), 0)
-
-        const result = await page.evaluate(() => window.peopleProof.snapshot())
-        assert.equal(result.requests.length, 1)
-        assert.equal(result.people.length, 1)
-        assert.equal(result.people[0].templateId, template.id)
-        assert.deepEqual(result.unhandled, [])
-        assert.deepEqual(errors, [])
+      const screenshotDirectory = process.env.VELAROS_TEST_SCREENSHOT_DIR
+      const capture = async (filename) => {
+        if (!screenshotDirectory) return
+        await mkdir(screenshotDirectory, { recursive: true })
+        await page.screenshot({ path: resolve(screenshotDirectory, filename) })
       }
-    )
-  }
-)
+      await capture('人才库.png')
 
-test(
-  'People only lists registered work and rejects an unregistered member selection',
-  { timeout: 30000 },
-  async () => {
-    await withRendererBrowser(
-      { fixturePath, boundaryModules, plugins: [tailwindcss()] },
-      async ({ page, url, errors }) => {
-        await page.goto(`${url}?work-records`)
-        await page.getByText('Registered work', { exact: true }).waitFor()
-        assert.equal(await page.getByText('Unregistered work', { exact: true }).count(), 0)
-        assert.equal(
-          await page.getByRole('button', { name: 'people.openWork', exact: true }).count(),
-          1
-        )
-        assert.equal(await page.evaluate(() => window.peopleProof.selectUnregistered()), true)
-        await page.getByRole('button', { name: 'people.openWork', exact: true }).click()
-        const state = await page.evaluate(() => window.peopleProof.snapshot())
-        assert.deepEqual(state.opened, [{ folderId: 'team', sessionId: 'registered' }])
-        assert.deepEqual(state.unhandled, [])
-        assert.deepEqual(errors, [])
-      }
-    )
-  }
-)
+      const category = sample.categoryPath[0]
+      await categories.getByRole('button').filter({ hasText: category }).click()
+      const categoryTemplates = templates.filter(
+        (template) => template.categoryPath[0] === category
+      )
+      assert.equal(await page.locator('article').count(), categoryTemplates.length)
+      for (const template of categoryTemplates)
+        await page.getByRole('heading', { name: template.name, exact: true }).waitFor()
+      await categories.getByRole('button').filter({ hasText: copy.all }).click()
+      await search.fill(sample.name)
+      assert.equal(await page.locator('article').count(), 1)
+      await page.getByRole('button', { name: copy.profile, exact: true }).waitFor()
 
-test(
-  'an empty catalog creates a template before offering person creation',
-  { timeout: 30000 },
-  async () => {
-    await withRendererBrowser(
-      { fixturePath, boundaryModules, plugins: [tailwindcss()] },
-      async ({ page, url, errors }) => {
-        await page.goto(`${url}?empty-templates`)
-        assert.equal(
-          await page.getByRole('button', { name: 'people.create', exact: true }).count(),
-          0
-        )
-        await page.getByRole('button', { name: 'people.createTemplate', exact: true }).click()
-        const editor = page.getByRole('dialog', { name: 'people.createTemplate', exact: true })
-        await editor
-          .getByRole('textbox', { name: 'people.templateName', exact: true })
-          .fill('Notes profile')
-        await editor
-          .getByRole('textbox', { name: 'people.templateDescription', exact: true })
-          .fill('Organize supplied notes.')
-        await editor
-          .getByRole('textbox', { name: 'people.instructions', exact: true })
-          .fill('Produce a concise record from the supplied material.')
-        await editor.getByRole('button', { name: 'people.saveTemplate', exact: true }).click()
-        await editor.waitFor({ state: 'hidden' })
-        await page.getByRole('tab', { name: 'people.tabs.templates', exact: true }).click()
-        await page.getByRole('heading', { name: 'Notes profile', exact: true }).waitFor()
-        await page.getByRole('tab', { name: 'people.tabs.people', exact: true }).click()
-        await page.getByRole('button', { name: 'people.create', exact: true }).click()
-        const person = page.getByRole('dialog', { name: 'people.createTitle', exact: true })
-        assert(
-          await person
-            .getByRole('combobox', { name: 'people.template', exact: true })
-            .getByText('Notes profile', { exact: true })
-            .isVisible()
-        )
-        const proof = await page.evaluate(() => window.peopleProof.snapshot())
-        assert.equal(proof.templates.length, 1)
-        assert.equal(proof.templateRequests.length, 1)
-        assert.deepEqual(proof.templateRequests[0].configuration.tools, [])
-        assert.deepEqual(proof.templateRequests[0].configuration.capabilities, [])
-        assert.deepEqual(proof.unhandled, [])
-        assert.deepEqual(errors, [])
-      }
-    )
-  }
-)
+      await search.fill('不存在的简历检索词')
+      await page.getByText(copy.noMatches, { exact: true }).waitFor()
+      assert.equal(await page.locator('article').count(), 0)
+      await search.fill('')
+      await page.getByRole('button', { name: copy.profile, exact: true }).click()
+      const profile = page.getByRole('dialog', { name: sample.name, exact: true })
+      await profile.waitFor()
+      await profile.getByText(sample.description, { exact: true }).waitFor()
+      for (const tag of sample.tags) await profile.getByText(tag, { exact: true }).waitFor()
+      assert.equal(
+        await profile.getByRole('button', { name: copy.recruit, exact: true }).isVisible(),
+        true
+      )
+      assert.equal(
+        await profile.locator('input, textarea, select, [contenteditable="true"]').count(),
+        0
+      )
+      assert.equal(
+        await profile.getByText(sample.configuration.instructions, { exact: true }).count(),
+        0
+      )
+      for (const name of copy.management)
+        assert.equal(await page.getByRole('button', { name, exact: true }).count(), 0)
+      await capture('简历详情.png')
+
+      await page.keyboard.press('Escape')
+      await profile.waitFor({ state: 'hidden' })
+      await page.setViewportSize({ width: 390, height: 844 })
+      await search.waitFor()
+      const bounds = await search.boundingBox()
+      assert(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 391)
+      const layout = await page.evaluate(() => ({
+        viewport: window.innerWidth,
+        body: document.documentElement.scrollWidth,
+        cards: [...document.querySelectorAll('article')].map((card) => {
+          const { x, width } = card.getBoundingClientRect()
+          return { x, width }
+        }),
+      }))
+      assert(layout.body <= layout.viewport + 1)
+      assert(
+        layout.cards.every((card) => card.x >= 0 && card.x + card.width <= layout.viewport + 1)
+      )
+      await capture('人才库-窄屏.png')
+
+      const result = await page.evaluate(() => window.peopleProof.snapshot())
+      assert.deepEqual(result.people, [])
+      assert(result.calls.every((call) => call.method === 'getPeopleCatalog'))
+      assert.deepEqual(result.unhandled, [])
+      assert.deepEqual(errors, [])
+    }
+  )
+})

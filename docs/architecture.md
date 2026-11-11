@@ -51,11 +51,11 @@ Manual 会话组选择以 folder 注册表的明确成员指针为准。Team 的
 
 ## 人员、团队与工作会话
 
-`PeopleService` 与 `PeopleStore` 提供身份模板管理、人员创建及配置副本。模板目录初始为空，不包含预制角色；通用模板包含名称、描述、分类路径、技能标签和创建配置，按版本更新。人员保存模板版本、身份说明、偏好、能力引用和工具声明的不可变快照；模板更新或移除不修改已有人。配置副本生成新 UUID 和独立空记忆主体；经验复制尚未接入可验证的完整链路，当前不开放。见 [People](people.md)。
+`PeopleService` 提供人才简历目录与人员创建，`PeopleStore` 保存账号内的人员实例与自定义简历。系统简历由 `SystemPersonTemplates` 唯一维护，包含稳定标识、版本、专业简介、分类、技能标签及创建配置，不写入账号简历文件。人才库页面只提供分类、搜索和简历浏览，招募到团队时才创建人员；当前不提供模板编辑、配置复制等管理界面。人员保存模板版本、身份说明、偏好、能力引用和工具声明的不可变快照；模板更新或移除不修改已有人。配置副本生成新 UUID 和独立空记忆主体；经验复制尚未接入可验证的完整链路，当前不开放。见 [People](people.md)。
 
 `TeamStore` 保存长期 Team 聚合：成员引用、团队规范、任务及规范会话描述。Leader 是团队角色，使用独立工作会话；成员任务各建独立 ChatSession，`folderId: null`，不新增另一执行内核。Task 保存组织阶段与真实派发回执，执行完成与验收通过分别记录。同一 Person 可以跨 Team 工作，长期记忆按账号与 Person 共享，各会话上下文独立。
 
-Team 通过用户页面创建，Leader 从人才库选择，模板与人员创建统一归 People。Leader 是 Team 的角色，组织权限来自规范来源会话，与人员的模板类别分开。已有 Leader 通过 `velaros:team` 管理所属 Team，不提供跨 Team 创建操作。Team 的 `WorkbenchBinding` 只保存任务默认的 `space`、`workspaceRoot`、`browserSiteUrl`，规范会话保存其创建快照，不新增独立 Workspace 实体。Leader 会话使用独立日常目录，成员任务使用团队默认资源。
+团队从简历选择负责人后组建，也可从简历详情进入招募。招募流程调用人员服务创建独立实例，再建立团队关系；团队保存失败后，本次重试复用已经创建的人员。Leader 是 Team 的角色，组织权限来自规范来源会话，与人员的模板类别分开。已有 Leader 通过 `velaros:team` 管理所属 Team，不提供跨 Team 创建操作。Team 的 `WorkbenchBinding` 只保存任务默认的 `space`、`workspaceRoot`、`browserSiteUrl`，规范会话保存其创建快照，不新增独立 Workspace 实体。Leader 会话使用独立日常目录，成员任务使用团队默认资源。
 
 `TeamService` 先登记规范会话与派发引用，`TeamExecutionService` 将任务输入写入现有 StreamRecoveryStore，再调用同一 Runtime。输入和输出由 renderer 统一投影至 ChatStateStore，主进程不并行改写完整转录。执行流持久化独立于窗口，界面先发现规范描述，再恢复快照和日志。同步保存使用规范描述的派生索引校验归属，组织事实仍由 TeamStore 持有。
 
@@ -157,7 +157,7 @@ Desktop 主任务不配置累计模型调用数或 token 额度，worker 通过 
 ## 当前状态
 
 - 已接回当前 Platform：主聊天（ScriptAct）、项目文件与 Git 状态、本轮改动卡（只看不回推）、命令台与后台任务、长期记忆、路径打开与定位、Office 文件预览、浏览器。
-- Team 提供长期团队、Leader 组织工具、独立任务执行与产物验收；People 提供模板管理、不可变人员快照和配置副本。模板目录初始为空。Manual 保留三类工作区入口，双方复用同一 Workbench 与 Runtime。
+- 团队提供负责人对话、成员与实际进展，组织操作由负责人执行；人才库按分类展示可选简历，招募后生成不可变人员快照。简历配置与人员复制接口仅保留内部合同，当前没有管理界面。原三类工作台独立保留，双方复用同一执行内核。
 - Feature 统一安装与能力管理，内部 Skill 提供操作知识。旧插件作为发行来源适配，当前分发目录提供 MarkItDown；官方可视化能力复用 widget 展示链路。
 
 ## 工作区与能力组合

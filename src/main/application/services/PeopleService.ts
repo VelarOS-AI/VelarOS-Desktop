@@ -16,6 +16,7 @@ import {
   PersonIdSchema,
   PersonTemplateSaveRequestSchema,
 } from '../../domain/rules/PeopleRules'
+import { SystemPersonTemplates } from '../../domain/rules/SystemPersonTemplates'
 import type { PeopleStore } from '../../infrastructure/storage/PeopleStore'
 import type { SessionAccessApi } from '../runtime/SessionAccess'
 
@@ -45,7 +46,7 @@ export class PeopleService implements PeopleServiceApi {
     )
     authorization.assertCurrent()
     return Object.freeze({
-      templates,
+      templates: Object.freeze([...SystemPersonTemplates, ...templates]),
       people,
     })
   }
@@ -60,12 +61,12 @@ export class PeopleService implements PeopleServiceApi {
         { key: 'errors.people.invalidRequest' },
         { cause: parsed.error }
       )
-    const templates = await this.options.store.listTemplates(
-      authorization.account,
-      authorization.assertCurrent
-    )
+    const template =
+      SystemPersonTemplates.find((candidate) => candidate.id === parsed.data.templateId) ??
+      (
+        await this.options.store.listTemplates(authorization.account, authorization.assertCurrent)
+      ).find((candidate) => candidate.id === parsed.data.templateId)
     authorization.assertCurrent()
-    const template = templates.find((candidate) => candidate.id === parsed.data.templateId)
     if (!template)
       throw userFacingError(
         'NOT_FOUND',

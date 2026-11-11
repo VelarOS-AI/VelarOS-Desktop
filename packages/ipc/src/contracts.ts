@@ -89,14 +89,7 @@ import type {
   PersonMemoryRemoveRequest,
   PersonMemoryWriteReceipt,
 } from './desktopMemoryContracts'
-import type {
-  PeopleCatalog,
-  Person,
-  PersonCloneRequest,
-  PersonCreateRequest,
-  PersonTemplate,
-  PersonTemplateSaveRequest,
-} from './desktopPeopleContracts'
+import type { PeopleCatalog, Person, PersonCreateRequest } from './desktopPeopleContracts'
 import {
   type DesktopProjectFilesChangedEvent,
   type DesktopProjectGitStatus,
@@ -126,18 +119,9 @@ import {
 } from './desktopSystemContracts'
 import type {
   Team,
-  TeamArchiveRequest,
   TeamCatalog,
   TeamCreateRequest,
-  TeamDispatchReceipt,
   TeamMemberAddRequest,
-  TeamMemberRemoveRequest,
-  TeamRulesUpdateRequest,
-  TeamTaskAssignRequest,
-  TeamTaskCancelRequest,
-  TeamTaskCreateRequest,
-  TeamTaskDispatchRequest,
-  TeamTaskReviewRequest,
 } from './desktopTeamContracts'
 import type { DesktopFeature, FeatureInstallRequest } from './features'
 import type { PluginPermissionId, PluginPermissionStatus } from './plugins'
@@ -356,24 +340,8 @@ export type IpcRequestContracts = {
   [IpcChannel.People_GetCatalog]: IpcRequestContract<void, Result<PeopleCatalog>>
   [IpcChannel.Team_GetCatalog]: IpcRequestContract<void, Result<TeamCatalog>>
   [IpcChannel.Team_Create]: IpcRequestContract<TeamCreateRequest, Result<Team>>
-  [IpcChannel.Team_UpdateRules]: IpcRequestContract<TeamRulesUpdateRequest, Result<Team>>
-  [IpcChannel.Team_Archive]: IpcRequestContract<TeamArchiveRequest, Result<Team>>
   [IpcChannel.Team_AddMember]: IpcRequestContract<TeamMemberAddRequest, Result<Team>>
-  [IpcChannel.Team_RemoveMember]: IpcRequestContract<TeamMemberRemoveRequest, Result<Team>>
-  [IpcChannel.Team_CreateTask]: IpcRequestContract<TeamTaskCreateRequest, Result<Team>>
-  [IpcChannel.Team_AssignTask]: IpcRequestContract<TeamTaskAssignRequest, Result<Team>>
-  [IpcChannel.Team_DispatchTask]: IpcRequestContract<
-    TeamTaskDispatchRequest,
-    Result<TeamDispatchReceipt>
-  >
-  [IpcChannel.Team_ReviewTask]: IpcRequestContract<TeamTaskReviewRequest, Result<Team>>
-  [IpcChannel.Team_CancelTask]: IpcRequestContract<TeamTaskCancelRequest, Result<Team>>
   [IpcChannel.People_Create]: IpcRequestContract<PersonCreateRequest, Result<Person>>
-  [IpcChannel.People_SaveTemplate]: IpcRequestContract<
-    PersonTemplateSaveRequest,
-    Result<PersonTemplate>
-  >
-  [IpcChannel.People_Clone]: IpcRequestContract<PersonCloneRequest, Result<Person>>
   [IpcChannel.Memory_ListEntries]: IpcRequestContract<
     PersonMemoryListRequest,
     Result<PersonMemoryReadResult>

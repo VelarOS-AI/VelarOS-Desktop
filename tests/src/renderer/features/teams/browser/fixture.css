@@ -1,0 +1,7 @@
+/* 团队消费流程验证加载真实界面基础样式，避免无关 Markdown 和整应用工具类编译。 */
+@import '@velaros-ai/ui/styles/tokens/design-tokens.css';
+@import '@velaros-ai/ui/styles/components/index.css';
+@import '@velaros-ai/ui/styles/components/product.css';
+@import 'tailwindcss/preflight.css' layer(base);
+@import '@/styles/entry/base/elements.css';
+@reference '@/styles/index.css';

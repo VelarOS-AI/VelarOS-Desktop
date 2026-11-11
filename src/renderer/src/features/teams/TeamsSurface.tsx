@@ -29,7 +29,6 @@ import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
 import { TeamCreateDialog } from './TeamCreateDialog'
 import { TeamMembersPanel } from './TeamMembersPanel'
-import { TeamSettingsDialog } from './TeamSettingsDialog'
 import { TeamTasksPanel } from './TeamTasksPanel'
 import { useTeams } from './useTeams'
 
@@ -45,7 +44,6 @@ export function TeamsSurface(workbenchProps: ExecutionWorkbenchProps): ReactElem
   const people = peopleModel.catalog?.people ?? []
   const [search, setSearch] = useSearchParams()
   const [creating, setCreating] = useState(false)
-  const [settingsOpen, setSettingsOpen] = useState(false)
   const teams = model.catalog?.teams ?? []
   const team = teams.find((entry) => entry.id === search.get('team'))
   const view =
@@ -85,7 +83,7 @@ export function TeamsSurface(workbenchProps: ExecutionWorkbenchProps): ReactElem
               <ArrowLeftIcon size={18} />
             </IconButton>
           )}
-          <Title level={2}>{team?.name ?? t('teams.title')}</Title>
+          <Title level={2}>{team?.name ?? t('teams.myTeams')}</Title>
           {team && team.archivedAt !== null && <Tag>{t('teams.archived')}</Tag>}
           {team && (
             <Tabs
@@ -94,18 +92,14 @@ export function TeamsSurface(workbenchProps: ExecutionWorkbenchProps): ReactElem
               className={cx('tabs')}
             >
               <TabsList>
-                <TabsTrigger value="work">{t('teams.work')}</TabsTrigger>
-                <TabsTrigger value="tasks">{t('teams.tasks')}</TabsTrigger>
+                <TabsTrigger value="work">{t('teams.conversation')}</TabsTrigger>
+                <TabsTrigger value="tasks">{t('teams.progress')}</TabsTrigger>
                 <TabsTrigger value="members">{t('teams.members')}</TabsTrigger>
               </TabsList>
             </Tabs>
           )}
         </div>
-        {team ? (
-          <Button variant="ghost" disabled={model.busy} onClick={() => setSettingsOpen(true)}>
-            {t('common.settings')}
-          </Button>
-        ) : (
+        {!team && (
           <Button disabled={model.loading || !model.catalog} onClick={() => setCreating(true)}>
             {t('teams.create')}
           </Button>
@@ -127,7 +121,7 @@ export function TeamsSurface(workbenchProps: ExecutionWorkbenchProps): ReactElem
             {!teams.length ? (
               <p className={cx('empty')}>{t('teams.emptyTitle')}</p>
             ) : (
-              <ul className={cx('teamList')}>
+              <ul className={cx('teamGrid')}>
                 {teams.map((entry) => (
                   <li key={entry.id}>
                     <Button
@@ -135,7 +129,9 @@ export function TeamsSurface(workbenchProps: ExecutionWorkbenchProps): ReactElem
                       className={cx('teamRow')}
                       onClick={() => setSearch({ team: entry.id, view: 'work' })}
                     >
-                      <UsersThreeIcon size={20} />
+                      <span className={cx('teamAvatar')}>
+                        <UsersThreeIcon size={26} weight="duotone" />
+                      </span>
                       <span className={cx('rowIdentity')}>
                         <strong>{entry.name}</strong>
                         <span className={cx('secondary')}>
@@ -144,8 +140,12 @@ export function TeamsSurface(workbenchProps: ExecutionWorkbenchProps): ReactElem
                         </span>
                       </span>
                       <span className={cx('rowCounts')}>
-                        {t('teams.members')} {entry.members.length} · {t('teams.tasks')}{' '}
-                        {entry.tasks.length}
+                        {t('teams.memberCount', { count: entry.members.length })}
+                        <span>
+                          {t('teams.deliveryCount', {
+                            count: entry.tasks.filter((task) => task.phase === 'accepted').length,
+                          })}
+                        </span>
                       </span>
                       {entry.archivedAt !== null && <Tag>{t('teams.archived')}</Tag>}
                     </Button>
@@ -207,20 +207,10 @@ export function TeamsSurface(workbenchProps: ExecutionWorkbenchProps): ReactElem
                 key={`${team.id}:${model.epoch}`}
                 team={team}
                 people={people}
-                busy={model.busy}
-                failure={model.failure}
-                run={model.run}
                 onOpenExecution={openExecution}
               />
             ) : (
-              <TeamMembersPanel
-                key={`${team.id}:${model.epoch}`}
-                team={team}
-                people={people}
-                busy={model.busy}
-                failure={model.failure}
-                run={model.run}
-              />
+              <TeamMembersPanel key={`${team.id}:${model.epoch}`} team={team} people={people} />
             )}
           </RenderErrorBoundary>
         </>
@@ -228,7 +218,7 @@ export function TeamsSurface(workbenchProps: ExecutionWorkbenchProps): ReactElem
       {creating && (
         <TeamCreateDialog
           key={model.epoch}
-          people={people}
+          templates={peopleModel.catalog?.templates ?? []}
           busy={model.busy}
           failure={model.failure}
           onCreate={model.run}
@@ -237,16 +227,6 @@ export function TeamsSurface(workbenchProps: ExecutionWorkbenchProps): ReactElem
             setCreating(false)
             setSearch({ team: created.id, view: 'work' })
           }}
-        />
-      )}
-      {team && settingsOpen && (
-        <TeamSettingsDialog
-          key={`${team.id}:${model.epoch}`}
-          team={team}
-          busy={model.busy}
-          failure={model.failure}
-          run={model.run}
-          onClose={() => setSettingsOpen(false)}
         />
       )}
     </main>

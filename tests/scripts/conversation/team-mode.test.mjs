@@ -49,7 +49,11 @@ test(
       account,
       access,
     })
-    assert.deepEqual((await people.catalog()).templates, [])
+    const initialCatalog = await people.catalog()
+    assert.ok(initialCatalog.templates.length > 0)
+    assert.ok(initialCatalog.templates.every((template) => template.origin === 'system'))
+    assert.deepEqual(initialCatalog.people, [])
+    await assert.rejects(readFile(join(directory, 'people')), { code: 'ENOENT' })
     const configuration = {
       instructions: 'CUSTOM_LEADER_PROOF',
       preferences: { responseStyle: 'concise', language: 'auto' },

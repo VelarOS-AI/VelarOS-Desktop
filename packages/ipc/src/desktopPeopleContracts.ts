@@ -1,5 +1,5 @@
 /** 通用身份模板；人员始终保存创建时的独立配置快照。 */
-export type PersonTemplateId = string
+type PersonTemplateId = string
 
 export interface PersonConfiguration {
   readonly instructions: string
@@ -20,7 +20,7 @@ export interface PersonTemplate {
   readonly description: string
   readonly categoryPath: readonly string[]
   readonly tags: readonly string[]
-  readonly origin: 'custom'
+  readonly origin: 'system' | 'custom'
   readonly configuration: PersonConfiguration
 }
 

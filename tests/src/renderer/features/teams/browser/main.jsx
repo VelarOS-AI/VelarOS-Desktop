@@ -1,13 +1,13 @@
-// 用途：真实团队页面、目录钩子、路由与样式，只在 IPC 边界提供确定的组织回执。
-import '@/styles/index.css'
+// 用途：真实团队与人才页面，仅控制组织、目录和资源端口的确定回执。
+import './fixture.css'
 import '@velaros-ai/ui/styles/tokens/theme-light.css'
 
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-
 import { Result } from '@velaros-ai/velaros/core/result'
 
 import '@/errors'
+import { PeopleSurface } from '@/features/people/PeopleSurface'
 import { TeamsSurface } from '@/features/teams/TeamsSurface'
 import { useTeamCatalogBridge } from '@/features/teams/useTeamCatalogBridge'
 import {
@@ -27,35 +27,40 @@ const listeners = new Map()
 const calls = []
 const unhandled = []
 const teams = []
+const people = []
+let clock = 1_800_000_000_000
+let rejectNextTeamCreation = false
 const configuration = {
   instructions: 'Complete the assigned work.',
   preferences: { language: 'auto', responseStyle: 'concise' },
   capabilities: [],
   tools: ['velaros:project'],
 }
-const people = ['e9212aa1-3122-4413-b75e-3cc7ca6adaad', '5e851178-c208-4ab4-a39e-64cdb7c3ce9b'].map(
-  (id, index) => ({
-    id,
-    name: `Person ${index + 1}`,
-    templateId: '6baf0f6f-b145-41da-b9f6-3077f486ad04',
-    templateVersion: 1,
-    createdAt: 1,
-    configuration,
-  })
-)
-// 已有人员独立于模板目录；目录为空仍可被团队复用。
-const templates = []
-let clock = 1_800_000_000_000
+const templates = [
+  {
+    id: 'builtin:product',
+    name: '产品负责人',
+    description: '梳理需求、协调协作并验收交付。',
+    categoryPath: ['产品'],
+    tags: ['需求分析', '任务规划'],
+  },
+  {
+    id: 'builtin:frontend',
+    name: '前端工程师',
+    description: '开发前端界面并验证交互体验。',
+    categoryPath: ['开发', '前端'],
+    tags: ['界面开发', '交互实现'],
+  },
+].map((profile) => ({ ...profile, version: 1, origin: 'system', configuration }))
 window.addEventListener('unhandledrejection', (event) => unhandled.push(String(event.reason)))
 
 function emit(kind) {
   for (const callback of listeners.get(kind) ?? []) callback()
 }
-
 function commit(request, change) {
   const team = teams.find((entry) => entry.id === request.teamId)
   if (!team || team.revision !== request.expectedRevision)
-    throw new Error('Unexpected team revision in UI request')
+    throw new Error('Unexpected revision in UI request')
   change(team)
   team.revision += 1
   team.updatedAt = ++clock
@@ -64,9 +69,11 @@ function commit(request, change) {
 }
 
 window.teamUiProof = {
-  clearPeople() {
-    people.length = 0
-    emit('people')
+  message(key, params) {
+    return translateMessage('zh-CN', key, params)
+  },
+  rejectTeamCreation() {
+    rejectNextTeamCreation = true
   },
   subscribe(kind, listener) {
     const subscriptions = listeners.get(kind) ?? new Set()
@@ -78,7 +85,26 @@ window.teamUiProof = {
     calls.push({ kind, request: structuredClone(request) })
     if (kind === 'people.catalog') return Result.ok(structuredClone({ people, templates }))
     if (kind === 'teams.catalog') return Result.ok(structuredClone({ teams }))
+    if (kind === 'people.create') {
+      const template = templates.find((profile) => profile.id === request.templateId)
+      if (!template) throw new Error('Unknown profile in UI request')
+      const person = {
+        id: crypto.randomUUID(),
+        name: request.name,
+        templateId: template.id,
+        templateVersion: template.version,
+        configuration: structuredClone(template.configuration),
+        createdAt: ++clock,
+      }
+      people.push(person)
+      emit('people')
+      return Result.ok(structuredClone(person))
+    }
     if (kind === 'teams.create') {
+      if (rejectNextTeamCreation) {
+        rejectNextTeamCreation = false
+        throw new Error('团队创建暂未完成，请重试。')
+      }
       if (
         request.expectedRevision !== 0 ||
         !people.some((person) => person.id === request.leaderPersonId)
@@ -93,7 +119,7 @@ window.teamUiProof = {
         binding: request.binding,
         leaderPersonId: request.leaderPersonId,
         leaderSessionId: sessionId,
-        members: [{ personId: request.leaderPersonId, responsibility: 'Coordinate delivery' }],
+        members: [{ personId: request.leaderPersonId, responsibility: '协调任务与交付' }],
         tasks: [],
         sessions: [
           {
@@ -102,7 +128,7 @@ window.teamUiProof = {
             personId: request.leaderPersonId,
             taskId: null,
             purpose: 'leader',
-            binding: request.binding,
+            binding: { space: 'system', workspaceRoot: null, browserSiteUrl: null },
             createdAt: ++clock,
           },
         ],
@@ -121,67 +147,50 @@ window.teamUiProof = {
           team.members.push({ personId: request.personId, responsibility: request.responsibility })
         })
       )
-    if (kind === 'teams.createTask')
-      return Result.ok(
-        commit(request, (team) => {
-          const { teamId, expectedRevision, ...fields } = request
-          team.tasks.push({
-            ...fields,
-            id: crypto.randomUUID(),
-            phase: 'open',
-            dispatches: [],
-            result: null,
-            review: null,
-            createdAt: ++clock,
-            updatedAt: clock,
-          })
-        })
-      )
-    if (kind === 'teams.dispatchTask') {
-      const inputMessageId = crypto.randomUUID()
-      let session
-      const team = commit(request, (current) => {
-        const task = current.tasks.find((entry) => entry.id === request.taskId)
-        session = {
-          id: crypto.randomUUID(),
-          teamId: current.id,
-          personId: task.assigneePersonId,
-          taskId: task.id,
-          purpose: 'task',
-          binding: current.binding,
-          createdAt: ++clock,
-        }
-        current.sessions.push(session)
-        task.dispatches.push({
-          inputMessageId,
-          sessionId: session.id,
-          createdAt: clock,
-          settled: null,
-        })
-      })
-      return Result.ok({ team, session: structuredClone(session), inputMessageId })
-    }
-    if (kind === 'teams.reviewTask')
-      return Result.ok(
-        commit(request, (team) => {
-          const task = team.tasks.find((entry) => entry.id === request.taskId)
-          if (task.phase !== 'review' || !task.result)
-            throw new Error('Review requires a submitted result')
-          task.phase = request.decision === 'accept' ? 'accepted' : 'open'
-          task.review = { decision: request.decision, reason: request.reason, reviewedAt: ++clock }
-        })
-      )
     if (kind === 'browser.enter')
       return Result.ok({
         projectRoots: [],
         activeProjectRoot: null,
         browserSiteContext: { url: request.url, workspaceRoot: '/work/browser' },
       })
-    if (kind === 'directory.pick')
-      throw new Error('Team UI must not offer a canonical directory replacement')
-    throw new Error(`Unexpected IPC fixture call: ${kind}`)
+    if (kind === 'directory.pick') return Result.ok('/work/项目文件夹')
+    throw new Error(`Unexpected UI port: ${kind}`)
   },
-  // 仅发布后端完成回执夹具；模型执行由独立的真实主进程验收覆盖。
+  // 任务与验收由组织执行层发布，消费界面仅呈现其真实状态。
+  publishTask() {
+    const team = teams[0]
+    const assignee = people.at(-1)
+    const taskId = crypto.randomUUID()
+    const sessionId = crypto.randomUUID()
+    team.tasks.push({
+      id: taskId,
+      title: '实现项目首页',
+      description: '完成首页界面与交互。',
+      acceptanceCriteria: '关键交互通过验证。',
+      assigneePersonId: assignee.id,
+      dependsOnTaskIds: [],
+      inputRefs: [],
+      phase: 'open',
+      dispatches: [
+        { inputMessageId: crypto.randomUUID(), sessionId, createdAt: ++clock, settled: null },
+      ],
+      result: null,
+      review: null,
+      createdAt: clock,
+      updatedAt: clock,
+    })
+    team.sessions.push({
+      id: sessionId,
+      teamId: team.id,
+      personId: assignee.id,
+      taskId,
+      purpose: 'task',
+      binding: team.binding,
+      createdAt: clock,
+    })
+    team.revision += 1
+    emit('teams')
+  },
   publishTaskResult() {
     const team = teams[0]
     const task = team.tasks[0]
@@ -189,12 +198,20 @@ window.teamUiProof = {
     dispatch.settled = { status: 'completed', reason: null, settledAt: ++clock }
     task.result = {
       inputMessageId: dispatch.inputMessageId,
-      summary: 'Implemented dashboard with passing checks.',
-      artifacts: [{ kind: 'file', label: 'Dashboard implementation', path: '/work/dashboard.tsx' }],
+      summary: '首页已实现，关键交互验证通过。',
+      artifacts: [{ kind: 'file', label: '首页实现', path: '/work/项目文件夹/index.tsx' }],
       personId: task.assigneePersonId,
       submittedAt: clock,
     }
     task.phase = 'review'
+    team.revision += 1
+    emit('teams')
+  },
+  publishAcceptance() {
+    const team = teams[0]
+    const task = team.tasks[0]
+    task.phase = 'accepted'
+    task.review = { decision: 'accept', reason: '交付符合验收标准。', reviewedAt: ++clock }
     team.revision += 1
     emit('teams')
   },
@@ -207,12 +224,12 @@ window.teamUiProof = {
       selection: chatStore.getState().executionSelection,
       sessions: chatStore
         .getState()
-        .chat.sessions.map(({ id, folderId, rootPath, space, resourceView }) => ({
+        .chat.sessions.map(({ id, folderId, rootPath, space, personId }) => ({
           id,
           folderId,
           rootPath,
           space,
-          resourceView,
+          personId,
         })),
     })
   },
@@ -224,32 +241,21 @@ setChatDiskSessionHydrated(false)
 await refreshTeamCatalog()
 completeTeamSessionHydration()
 setChatDiskSessionHydrated(true)
-
 const discardStream = () => {}
 const i18n = {
-  locale: 'en-US',
+  locale: 'zh-CN',
   setLocale: async () => {},
-  t: (key, params) => translateMessage('en-US', key, params),
+  t: (key, params) => translateMessage('zh-CN', key, params),
 }
-
 function Fixture() {
   useTeamCatalogBridge(discardStream)
   return (
     <Routes>
       <Route path="/teams" element={<TeamsSurface conversationRefreshKey={0} />} />
-      <Route path="/people" element={<h1>People entry</h1>} />
-      <Route
-        path="*"
-        element={
-          <main>
-            <h1>Workspace entry</h1>
-          </main>
-        }
-      />
+      <Route path="/people" element={<PeopleSurface />} />
     </Routes>
   )
 }
-
 createRoot(document.getElementById('root')).render(
   <I18nContext.Provider value={i18n}>
     <MemoryRouter initialEntries={['/teams']}>

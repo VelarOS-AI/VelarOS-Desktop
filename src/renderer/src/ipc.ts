@@ -218,22 +218,12 @@ export const rendererIpc = {
   people: {
     getPeopleCatalog: () => invokeIpc(IpcChannel.People_GetCatalog),
     createPerson: (request) => invokeIpc(IpcChannel.People_Create, request),
-    savePersonTemplate: (request) => invokeIpc(IpcChannel.People_SaveTemplate, request),
-    clonePerson: (request) => invokeIpc(IpcChannel.People_Clone, request),
     onPeopleChanged: (listener) => onIpc(IpcChannel.People_Changed, listener),
   },
   teams: {
     catalog: () => invokeIpc(IpcChannel.Team_GetCatalog),
     create: (request) => invokeIpc(IpcChannel.Team_Create, request),
-    updateRules: (request) => invokeIpc(IpcChannel.Team_UpdateRules, request),
-    archive: (request) => invokeIpc(IpcChannel.Team_Archive, request),
     addMember: (request) => invokeIpc(IpcChannel.Team_AddMember, request),
-    removeMember: (request) => invokeIpc(IpcChannel.Team_RemoveMember, request),
-    createTask: (request) => invokeIpc(IpcChannel.Team_CreateTask, request),
-    assignTask: (request) => invokeIpc(IpcChannel.Team_AssignTask, request),
-    dispatchTask: (request) => invokeIpc(IpcChannel.Team_DispatchTask, request),
-    reviewTask: (request) => invokeIpc(IpcChannel.Team_ReviewTask, request),
-    cancelTask: (request) => invokeIpc(IpcChannel.Team_CancelTask, request),
     onChanged: (listener) => onIpc(IpcChannel.Team_Changed, listener),
   },
   settings: {
