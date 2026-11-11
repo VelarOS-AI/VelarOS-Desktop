@@ -855,6 +855,87 @@ async function fixture(t, generate, overrides = {}) {
 }
 
 test(
+  'anonymous child execution cannot read its parent Person memory',
+  { timeout: 30000 },
+  async (t) => {
+    const reads = []
+    const f = await fixture(
+      t,
+      async function* (input, _signal, call) {
+        if (call === 1)
+          yield {
+            type: 'text',
+            text: execute(
+              input,
+              `
+      import assert from 'node:assert/strict';
+      import {start,wait} from 'velaros:agents';
+      const child=await start({task:'验证匿名子任务的记忆归属',profile:'worker'});
+      const result=await wait({agentId:child.id});
+      assert.equal(result.status,'succeeded');
+    `
+            ),
+          }
+        else if (call === 2) {
+          assert(!input.instructions.includes('ROOT_PERSON_PRIVATE_MEMORY'))
+          yield {
+            type: 'text',
+            text: execute(
+              input,
+              `
+        import assert from 'node:assert/strict';
+        import {writeFile} from 'node:fs/promises';
+        import {recall} from 'velaros:person-memory';
+        await assert.rejects(recall({query:'CHILD_MEMORY_QUERY'}),error=>error.code==='UNAVAILABLE');
+        await writeFile('anonymous-memory.txt','isolated');
+      `
+            ),
+          }
+        } else yield { type: 'text', text: done(input, '记忆归属已验证。') }
+        yield { type: 'finish', reason: 'stop' }
+      },
+      {
+        memory: async () => ({
+          provider: 'local',
+          source: 'root-person',
+          recall: async (query) => {
+            reads.push(query)
+            return {
+              provider: 'local',
+              source: 'root-person',
+              status: 'completed',
+              records: [
+                {
+                  reference: { source: 'root-person', id: 'private' },
+                  title: '私有经验',
+                  content: 'ROOT_PERSON_PRIVATE_MEMORY',
+                  description: '',
+                  tags: [],
+                  type: 'work',
+                  updatedAt: null,
+                },
+              ],
+            }
+          },
+          list: async () => assert.fail('unexpected memory list'),
+          remember: async () => assert.fail('unexpected memory write'),
+          remove: async () => assert.fail('unexpected memory removal'),
+        }),
+      }
+    )
+    const run = f.runtime.resolve('session').submit(request(f.workspace))
+    await run.accepted
+    await run.completed
+    assert.equal(await readFile(join(f.workspace, 'anonymous-memory.txt'), 'utf8'), 'isolated')
+    assert(!reads.includes('CHILD_MEMORY_QUERY'))
+    assert(
+      f.events.some((event) => event.payload?.kind === 'done'),
+      JSON.stringify(f.events)
+    )
+  }
+)
+
+test(
   'Desktop sends through the real ScriptAct loop, edits a file, runs a command, streams and restores context',
   { timeout: 30000 },
   async (t) => {

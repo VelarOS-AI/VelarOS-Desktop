@@ -25,7 +25,7 @@ Platform 与 UI 的依赖身份由 `resources/runtime-snapshot.json` 固定。Pl
 
 1. **渲染层组请求**：输入区提交后，`useChatExecutionSendMessage` 组装 `ChatSendRequest`，显式携带执行身份：普通工作区的 `personId` 为 `null`，人员会话为 UUID，以及本次用户消息与附件、资源空间、模型选择、推理力度和执行模式，经 `Chat_Send` 发给主进程。更早的对话保留在各自 Platform 会话中；会话携带用户选择的能力快照，装配时与人员默认能力引用合并。
 2. **主进程受理**：`ChatIpc` → `ChatService.handleSend` → `ConversationRuntime.resolve(sessionId).submit(...)`，核验 VelarOS Cloud 账号租约、可选 Person 归属和固定会话绑定后，解析模型与资源配置。Team 任务由 `TeamService` 登记规范会话及派发引用，`TeamExecutionService` 持久化输入后进入同一提交入口，不经过 renderer 转发执行。
-3. **打开 Platform 会话**：`WorkspaceSession` 显式装配空间默认能力、可选 Person 配置与 Feature 引用、团队规范及实际可用的领域端口。`PersonContext` 按当前任务预取当前人员的相关记忆，与技能和偏好一起装配；读取失败跳过，记忆正文保持有界。真实 Node 执行环境由 `createNodeExecutionEnvironment` 与 `ShellHostRegistry` 提供，主会话和默认子任务共用本次授权与取消边界。匿名子 worker 不继承人员身份说明和预取记忆，沿用任务环境、Feature 技术说明与团队工作规范。每次宿主能力调用仍经过 Kernel；原生工具模型的上下文维护采用授权材料协议，不为其创建执行进程。
+3. **打开 Platform 会话**：`WorkspaceSession` 显式装配空间默认能力、可选 Person 配置与 Feature 引用、团队规范及实际可用的领域端口。`PersonContext` 按当前任务预取当前人员的相关记忆，与技能和偏好一起装配；读取失败跳过，记忆正文保持有界。真实 Node 执行环境由 `createNodeExecutionEnvironment` 与 `ShellHostRegistry` 提供，主会话和默认子任务共用本次授权与取消边界。匿名子 worker 不继承人员身份说明和预取记忆，沿用任务环境、Feature 技术说明与团队工作规范。`PersonMemoryModule` 按 Kernel 提供的真实执行会话身份解析记忆绑定，匿名子任务不能借用父任务人员记忆；写入来源也使用真实执行会话。每次宿主能力调用仍经过 Kernel；原生工具模型的上下文维护采用授权材料协议，不为其创建执行进程。
 4. **事件回流**：Platform 的运行事件投影成产品消息和状态，`ChatStreamBridge` 先写流恢复日志，再经 `Chat_StreamEvent` 推给窗口；Hook 事件由 `withHookStreamEvents` 记录。Node 输出、退出状态与真实执行回执随运行记录保存。
 
 请求审计只保存有界元数据、实际内容指纹、准入计量及已发布帧的引用，完整请求只用于 live 编译、发送与当前运行的前缀内存。Desktop 直接消费 Platform 的 `ActRequestSummary`，直播与读盘使用同一守卫；调试详情保留请求元数据、真实指令来源、模型响应与协议判定，不重建历史请求正文。原始用户、助手、脚本和能力结果仍由各自记录保存，帧与 proof 按真实发布引用关联。执行展示不再携带恒为 Node 的语言字段，普通 Markdown 代码语言不受影响。

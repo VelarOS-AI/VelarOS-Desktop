@@ -1,4 +1,4 @@
-// 将本轮固定的人员记忆绑定交付给模型，回执保留提供方的实际状态。
+// 按真实执行会话解析人员记忆，回执保留提供方的实际状态。
 import type {
   PersonMemoryInput,
   PersonMemoryReference,
@@ -44,11 +44,11 @@ const MemoryDeclarations = `declare module 'velaros:person-memory' {
 `
 
 export function createPersonMemoryModule(
-  personId: string,
-  sessionId: string,
-  memory?: PersonMemoryBinding
+  instanceId: string,
+  resolveMemory: (sessionId: string) => PersonMemoryBinding | undefined
 ): OperationModuleDefinition {
-  const requireMemory = (): PersonMemoryBinding => {
+  const requireMemory = (call: OperationContext): PersonMemoryBinding => {
+    const memory = resolveMemory(call.invocation.sessionId)
     if (!memory) throw new AppError('UNAVAILABLE', 'Person memory is disabled for this execution.')
     return memory
   }
@@ -112,20 +112,23 @@ export function createPersonMemoryModule(
   }
   return createCapabilityModule({
     surface,
-    instanceId: personId,
+    instanceId,
     context: (call) => call,
     implementation: {
       async recall(input: { query: string }, call: OperationContext) {
         call.recordEffect('none')
-        return requireMemory().recall(input.query, call.signal)
+        return requireMemory(call).recall(input.query, call.signal)
       },
       async remember(
         input: PersonMemoryInput,
         call: OperationContext
       ): Promise<PersonMemoryWriteReceipt> {
-        const binding = requireMemory()
+        const binding = requireMemory(call)
         call.recordEffect('unknown')
-        const receipt = await binding.remember({ ...input, origin: { sessionId } }, call.signal)
+        const receipt = await binding.remember(
+          { ...input, origin: { sessionId: call.invocation.sessionId } },
+          call.signal
+        )
         recordWriteEffect(call, receipt)
         return receipt
       },
@@ -133,7 +136,7 @@ export function createPersonMemoryModule(
         reference: PersonMemoryReference,
         call: OperationContext
       ): Promise<PersonMemoryWriteReceipt> {
-        const binding = requireMemory()
+        const binding = requireMemory(call)
         call.recordEffect('unknown')
         const receipt = await binding.remove(reference, call.signal)
         recordWriteEffect(call, receipt)
@@ -144,7 +147,7 @@ export function createPersonMemoryModule(
         call: OperationContext
       ): Promise<PersonMemoryWriteReceipt> {
         call.recordEffect('none')
-        const binding = requireMemory()
+        const binding = requireMemory(call)
         if (binding.provider !== 'mem0' || !binding.status)
           throw new AppError(
             'UNAVAILABLE',

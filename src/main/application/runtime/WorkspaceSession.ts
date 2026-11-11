@@ -262,7 +262,9 @@ export class WorkspaceSession {
       const grants = [...tools, ...(skills?.catalog.flatMap((skill) => skill.grants) ?? [])]
       const hostModules: Record<string, OperationModuleDefinition> = {}
       const personMemoryModule = person
-        ? createPersonMemoryModule(person.id, options.sessionId, memory)
+        ? createPersonMemoryModule(options.sessionId, (sessionId) =>
+            sessionId === options.sessionId ? memory : undefined
+          )
         : undefined
       const modules: Array<NonNullable<VelarosRuntimeOptions['modules']>[number]> = []
       if (options.team) modules.push(options.team.module)
