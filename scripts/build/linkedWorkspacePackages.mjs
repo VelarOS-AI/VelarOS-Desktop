@@ -1,8 +1,11 @@
 // 用途：发现 Desktop 明确链接到仓外的 @velaros-ai 包，并校验其公开构建产物是否完整。
 
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
+import { readFile, readdir } from 'node:fs/promises'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
+
+const FingerprintReadBatchSize = 8
 
 function isPathInside(path, root) {
   const relation = relative(resolve(root), resolve(path))
@@ -154,38 +157,46 @@ function packageOutputDirectories(entry) {
   return existsSync(resolve(entry.realRoot, 'modules')) ? ['dist', 'modules'] : ['dist']
 }
 
-function linkedPackageDistFingerprint(entry) {
+async function linkedPackageDistFingerprint(entry) {
   if (!linkedPackageExportsReady(entry)) return null
 
   const hash = createHash('sha256')
   hash.update(readFileSync(resolve(entry.realRoot, 'package.json')))
   hash.update('\0')
-  const visit = (directory) => {
-    for (const child of readdirSync(directory, { withFileTypes: true }).sort((left, right) =>
+  const files = []
+  const visit = async (directory) => {
+    for (const child of (await readdir(directory, { withFileTypes: true })).sort((left, right) =>
       left.name.localeCompare(right.name)
     )) {
       const path = resolve(directory, child.name)
       if (child.isDirectory()) {
-        visit(path)
+        await visit(path)
         continue
       }
       if (!child.isFile()) continue
 
-      const metadata = statSync(path, { bigint: true })
-      hash.update(relative(entry.realRoot, path))
-      hash.update('\0')
-      hash.update(metadata.size.toString())
-      hash.update('\0')
-      hash.update(metadata.mtimeNs.toString())
-      hash.update('\0')
-      // 同大小覆盖可能保留时间戳；依赖预构建缓存必须由实际字节变化失效。
-      hash.update(readFileSync(path))
-      hash.update('\0')
+      files.push(path)
     }
   }
 
   try {
-    for (const output of packageOutputDirectories(entry)) visit(resolve(entry.realRoot, output))
+    for (const output of packageOutputDirectories(entry))
+      await visit(resolve(entry.realRoot, output))
+    // 限量并发读取，避免 Windows 冷盘逐文件同步阻塞；按路径顺序合并，完成顺序不影响指纹。
+    for (let index = 0; index < files.length; index += FingerprintReadBatchSize) {
+      const batch = files.slice(index, index + FingerprintReadBatchSize)
+      const contents = await Promise.all(batch.map((path) => readFile(path)))
+      for (let offset = 0; offset < batch.length; offset++) {
+        const bytes = contents[offset]
+        hash.update(relative(entry.realRoot, batch[offset]))
+        hash.update('\0')
+        hash.update(bytes.length.toString())
+        hash.update('\0')
+        // 只由实际字节决定缓存身份；相同内容重新落盘不应清空整个预构建缓存。
+        hash.update(bytes)
+        hash.update('\0')
+      }
+    }
     return hash.digest('hex')
   } catch {
     return null
@@ -197,15 +208,15 @@ function linkedPackageDistFingerprint(entry) {
  *
  * 本地开发既可能用仓外 symlink，也可能把 Platform dist 复制覆盖进 node_modules。后者不是
  * linked package，旧逻辑完全看不到它，Vite 就会继续复用覆盖前的 optimized deps。这里对全部已
- * 安装 @velaros-ai 包取一个manifest + dist 元数据与内容指纹，供启动链只在内容变化时清缓存。
+ * 安装 @velaros-ai 包取一个 manifest + dist 内容指纹，供启动链只在内容变化时清缓存。
  */
-function installedVelarosPackageDistFingerprint(desktopRoot) {
+async function installedVelarosPackageDistFingerprint(desktopRoot) {
   const entries = listInstalledVelarosPackageRoots(desktopRoot)
   const hash = createHash('sha256')
   for (const entry of entries) {
     hash.update(entry.name)
     hash.update('\0')
-    hash.update(linkedPackageDistFingerprint(entry) ?? 'missing-or-incomplete')
+    hash.update((await linkedPackageDistFingerprint(entry)) ?? 'missing-or-incomplete')
     hash.update('\0')
   }
   return hash.digest('hex')

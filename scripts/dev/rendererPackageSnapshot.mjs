@@ -30,7 +30,7 @@ export async function createRendererPackageSnapshot(root) {
   const directory = await mkdtemp(join(cache, 'renderer-snapshot-'))
   const dispose = () => rm(directory, { recursive: true, force: true })
   try {
-    const fingerprints = entries.map(linkedPackageDistFingerprint)
+    const fingerprints = await Promise.all(entries.map(linkedPackageDistFingerprint))
     if (fingerprints.some((value) => !value))
       throw new Error('链接包正在构建，请等构建完成再启动开发窗口。')
     const aliases = []
@@ -51,7 +51,8 @@ export async function createRendererPackageSnapshot(root) {
         })
       }
     }
-    if (entries.some((entry, index) => linkedPackageDistFingerprint(entry) !== fingerprints[index]))
+    const copiedFingerprints = await Promise.all(entries.map(linkedPackageDistFingerprint))
+    if (copiedFingerprints.some((fingerprint, index) => fingerprint !== fingerprints[index]))
       throw new Error('链接包在复制期间发生变化，请等构建完成再启动开发窗口。')
     return { aliases, dispose, directory }
   } catch (error) {

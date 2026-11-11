@@ -213,11 +213,17 @@ test('linked workspace packages are watched outside node_modules and become read
     await writeFile(resolve(packageRoot, 'dist/core/index.js'), 'export {}\n')
     await writeFile(resolve(packageRoot, 'dist/core/index.d.ts'), 'export {}\n')
     assert.equal(linkedPackageExportsReady(entry), true)
-    const completeFingerprint = linkedPackageDistFingerprint(entry)
+    let yielded = false
+    const pendingFingerprint = linkedPackageDistFingerprint(entry)
+    setImmediate(() => {
+      yielded = true
+    })
+    const completeFingerprint = await pendingFingerprint
+    assert.equal(yielded, true, '读取依赖字节时必须释放启动器事件循环')
     assert.match(completeFingerprint, /^[a-f0-9]{64}$/)
 
     await writeFile(resolve(packageRoot, 'dist/core/extra.js'), 'export const value = 1\n')
-    assert.notEqual(linkedPackageDistFingerprint(entry), completeFingerprint)
+    assert.notEqual(await linkedPackageDistFingerprint(entry), completeFingerprint)
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -245,10 +251,17 @@ test('copied Platform package changes invalidate the renderer dependency fingerp
     const unchangedTimestamp = new Date('2026-01-01T00:00:00.000Z')
     await utimes(resolve(packageRoot, 'dist/index.js'), unchangedTimestamp, unchangedTimestamp)
 
-    const before = installedVelarosPackageDistFingerprint(desktopRoot)
+    const before = await installedVelarosPackageDistFingerprint(desktopRoot)
+    const touchedTimestamp = new Date('2026-01-02T00:00:00.000Z')
+    await utimes(resolve(packageRoot, 'dist/index.js'), touchedTimestamp, touchedTimestamp)
+    assert.equal(
+      await installedVelarosPackageDistFingerprint(desktopRoot),
+      before,
+      '仅时间戳变化不能清空依赖缓存'
+    )
     await writeFile(resolve(packageRoot, 'dist/index.js'), 'export const version = 2\n')
     await utimes(resolve(packageRoot, 'dist/index.js'), unchangedTimestamp, unchangedTimestamp)
-    const after = installedVelarosPackageDistFingerprint(desktopRoot)
+    const after = await installedVelarosPackageDistFingerprint(desktopRoot)
 
     assert.notEqual(after, before)
   } finally {

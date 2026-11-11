@@ -334,6 +334,8 @@ export default defineConfig(({ mode }) => {
       // glob 相对 vite root（src/renderer）解析。
       optimizeDeps: {
         entries: ['index.html', 'src/**/*.{ts,tsx}'],
+        // 扫描已覆盖全部页面依赖，完成的预构建无需继续等待首屏静态导入抓取。
+        holdUntilCrawlEnd: false,
       },
       server: {
         headers: {
@@ -353,14 +355,13 @@ export default defineConfig(({ mode }) => {
                 ignored: (path) => isLinkedPackageDistPath(path, linkedWorkspacePackages),
               }
             : undefined,
-        // PERF GUARD: Chat 是默认右侧路由；提前转换这些冷启动瀑布入口，避免页面首屏后
-        // 再等 conversation / composer 的整条模块图。不要只留下 ChatPage 单文件，Vite dev
-        // 不会替动态入口完整预热其子图。此配置仅影响 dev server，不改变生产分包。
+        // 在 Electron 初始化期间预热入口及两个动态加载边界；静态依赖由 Vite 递归预转换。
+        // 只预热聊天页会使根运行时仍沿浏览器请求逐层转换，拖慢冷启动；无需逐文件列出输入区。
         warmup: {
           clientFiles: [
+            './src/main.tsx',
+            './src/runtime/AppRuntime.tsx',
             './src/pages/ChatPage.tsx',
-            './src/components/chat/composer/**/*.{ts,tsx}',
-            './src/hooks/chat/composer/**/*.{ts,tsx}',
           ],
         },
       },

@@ -730,7 +730,7 @@ function delay(ms) {
 }
 
 async function prepareRendererDependencyCache(root, logger) {
-  const fingerprint = installedVelarosPackageDistFingerprint(root)
+  const fingerprint = await installedVelarosPackageDistFingerprint(root)
   const stateDirectory = join(root, 'node_modules/.cache/velaros-dev')
   const statePath = join(stateDirectory, RendererDependencyFingerprintFile)
   const previous = await readFile(statePath, 'utf8').catch(() => '')
@@ -1035,6 +1035,7 @@ async function main() {
   const options = parseArgs(argv)
 
   const logger = createLogger(options.logLevel)
+  logger.info(`dev launcher loaded in ${Math.round(process.uptime() * 1000)}ms`)
   assertInstalledVelarosPackageVersions(options.root)
   const elapsedMs = await buildElectronEntrypoints(options)
   logger.info(`electron main/preload built with esbuild in ${elapsedMs}ms`)
@@ -1042,7 +1043,11 @@ async function main() {
   if (options.buildOnly) return
 
   await cleanupStaleElectronProcessGroup()
+  const dependencyCheckStartedAt = performance.now()
   await prepareRendererDependencyCache(options.root, logger)
+  logger.info(
+    `renderer dependency cache checked in ${Math.round(performance.now() - dependencyCheckStartedAt)}ms`
+  )
   await startRendererAndElectron(options)
 }
 
