@@ -64,6 +64,8 @@ export interface ConversationBrowser {
   port(signal: AbortSignal): BrowserSpacePort
   /** 每帧交给模型的当前页面条目，和宿主环境条目放在一起。 */
   environment(): Readonly<Record<string, string>>
+  /** 子任务拥有的外部页面随执行上下文释放，主会话页面继续由产品会话持有。 */
+  close?(): Promise<void>
 }
 /** 执行会话的模型、权限及取消边界。 */
 export interface ConversationWorkspaceOptions extends ConversationControlOptions {

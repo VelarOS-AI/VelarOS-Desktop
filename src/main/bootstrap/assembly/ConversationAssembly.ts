@@ -65,7 +65,7 @@ export function assembleConversation(deps: {
   locateMarkItDown?: () => Nullable<MarkItDownLaunchSpec>
   features: FeatureService
   feedback: AgentFeedbackApi
-  browser: Pick<BrowserServiceApi, 'conversation' | 'getSite'>
+  browser: Pick<BrowserServiceApi, 'conversation' | 'externalConversation' | 'getSite'>
   /** 网上查资料的无头页面。 */
   web: WebSpacePort
   /** 按会话绑好的会话间通信端口。 */
@@ -109,6 +109,7 @@ export function assembleConversation(deps: {
     web: deps.web,
     sessions: (request) => deps.sessions(request.sessionId),
     browser: (request) => deps.browser.conversation(request.sessionId),
+    childBrowser: (sessionId) => deps.browser.externalConversation(sessionId),
     // 仅采集当前会话树的受控事务，不观察工作目录差量。
     runChanges: createWorkerRunChanges(startRunChangesWorker),
     stream: (sourceSessionId, onRecoveryFailure) =>

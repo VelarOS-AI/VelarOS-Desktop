@@ -138,6 +138,8 @@ export interface BrowserServiceApi {
    * 运行时会要后台页面；这一轮结束要调 settleRun。
    */
   conversation(sessionId: string): ConversationBrowser
+  /** 子任务使用独立外部页面，并在其上下文关闭时回收。 */
+  externalConversation(sessionId: string): ConversationBrowser
   /** 会话的一轮运行结束：不再给它开后台页面，开着的关掉。 */
   settleRun(sessionId: string): void
   /** 画中画观察窗的取帧源：运行时对会话的页面持续取帧。 */
@@ -369,8 +371,16 @@ export class BrowserService implements BrowserServiceApi {
 
   public conversation(sessionId: string): ConversationBrowser {
     this.runningSessions.add(sessionId)
+    return this.resource(sessionId, 'internal')
+  }
+
+  public externalConversation(sessionId: string): ConversationBrowser {
+    return { ...this.resource(sessionId, 'external'), close: () => this.leaveSite(sessionId) }
+  }
+
+  private resource(sessionId: string, kind: 'internal' | 'external'): ConversationBrowser {
     return {
-      port: (signal) => this.port(sessionId, signal),
+      port: (signal) => this.port(sessionId, signal, kind),
       environment: (): Readonly<Record<string, string>> => {
         const site = this.sites.get(sessionId)
         const page = describeBrowserPage(
@@ -457,7 +467,11 @@ export class BrowserService implements BrowserServiceApi {
    * 模型用的空间端口：会话已经绑好，站点在每次调用时现读，模型进出站点后下一次调用就落在新站点上。
    * 取消信号是这一次调用的。
    */
-  private port(sessionId: string, signal: AbortSignal): BrowserSpacePort {
+  private port(
+    sessionId: string,
+    signal: AbortSignal,
+    kind: 'internal' | 'external'
+  ): BrowserSpacePort {
     const runtime = this.runtime
     // 没进站点时以拒绝交出去：端口的方法约定返回 Promise。
     const withSite = <T>(run: (site: BrowserSiteContext) => Promise<T>): Promise<T> =>
@@ -467,8 +481,9 @@ export class BrowserService implements BrowserServiceApi {
       getContext: () => toNullable(this.sites.get(sessionId)),
       enterSite: async (url) => {
         const context = this.enterSite(sessionId, url)
-        // 界面收到通知才把页面挂出来：这里等它挂上并加载到这个地址。
-        await runtime.openPage(sessionId, context, signal)
+        if (kind === 'external' && !runtime.hasExternalPage(sessionId))
+          await runtime.launchExternalBrowserPage(sessionId, context, {}, signal)
+        else await runtime.openPage(sessionId, context, signal)
         return this.sites.get(sessionId) ?? context
       },
       leaveSite: () => this.leaveSite(sessionId),

@@ -21,6 +21,7 @@ import type {
   ConversationWorkspaceOptions,
 } from '../../domain/types/ConversationTypes'
 import type { PersonMemoryBinding } from '../../domain/types/PersonMemoryTypes'
+import { settleTasks } from '../../utils/async'
 import { sha256Hex } from '../../utils/storage'
 import type { FeatureService } from '../services/FeatureService'
 import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
@@ -210,7 +211,10 @@ export class ConversationContexts {
           projects: JSON.stringify(this.options.projects),
         }),
         close: async () => {
-          await owner?.release()
+          await settleTasks(
+            [() => owner?.release(), () => browser?.close?.()],
+            'Execution context resources could not be released.'
+          )
           this.contexts.delete(request.sessionId)
         },
       }

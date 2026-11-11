@@ -1198,6 +1198,86 @@ test(
 )
 
 test(
+  'child browser SDK calls route to its own resource and release it after execution',
+  { timeout: 30000 },
+  async (t) => {
+    const allocated = []
+    const queried = []
+    const closed = []
+    const counts = new Map()
+    const person = {
+      ...ConversationFixturePerson,
+      configuration: {
+        ...ConversationFixturePerson.configuration,
+        instructions: 'BROWSER_ROOT_CONTEXT',
+      },
+    }
+    const f = await fixture(
+      t,
+      async function* (input) {
+        const main = input.instructions.includes('BROWSER_ROOT_CONTEXT')
+        const count = (counts.get(main) ?? 0) + 1
+        counts.set(main, count)
+        yield {
+          type: 'text',
+          text:
+            main && count === 1
+              ? execute(
+                  input,
+                  `import assert from 'node:assert/strict';import {start,wait} from 'velaros:agents';
+        const child=await start({task:'检查独立浏览器资源',profile:'worker'});
+        assert.equal((await wait({agentId:child.id})).status,'succeeded');`
+                )
+              : !main && count === 1
+                ? execute(
+                    input,
+                    `import assert from 'node:assert/strict';import {state} from 'velaros:browser';
+          assert.deepEqual(await state(),{active:false});console.log('CHILD-BROWSER-ROUTED');`
+                  )
+                : done(input, '浏览器资源归属已确认。'),
+        }
+        yield { type: 'finish', reason: 'stop' }
+      },
+      {
+        people: { list: async () => [person], get: async () => person },
+        childBrowser: (id) => {
+          allocated.push(id)
+          return {
+            port: () => ({
+              isActive: () => {
+                queried.push(id)
+                return false
+              },
+              getContext: () => null,
+            }),
+            environment: () => ({ browser: '独立外部浏览器' }),
+            close: async () => {
+              closed.push(id)
+            },
+          }
+        },
+      }
+    )
+    const run = f.runtime.resolve('session').submit(request(f.workspace))
+    await run.accepted
+    await run.completed
+    assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-8)))
+    assert.equal(allocated.length, 1)
+    assert.notEqual(allocated[0], 'session')
+    assert.deepEqual(queried, allocated)
+    assert.deepEqual(closed, allocated)
+    const trace = await f.runtime.debugTrace('session', { branch: allocated[0] })
+    const browserCalls = trace.turns
+      .flatMap((turn) => turn.executions.flatMap((execution) => execution.calls))
+      .filter((call) => call.module === 'velaros:browser')
+    assert.equal(browserCalls.length, 1)
+    assert.equal(browserCalls[0].status, 'succeeded', JSON.stringify(browserCalls))
+    assert.deepEqual(JSON.parse(browserCalls[0].output), { active: false })
+    assert(f.frames.some((frame) => !frame.instructions.includes('BROWSER_ROOT_CONTEXT')))
+  }
+)
+
+test(
   'Desktop sends through the real ScriptAct loop, edits a file, runs a command, streams and restores context',
   { timeout: 30000 },
   async (t) => {

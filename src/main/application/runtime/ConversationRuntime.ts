@@ -152,6 +152,8 @@ interface ConversationRuntimeOptions extends WorkspaceSessionOptions {
   team?(request: ChatSendRequest): Promise<TeamExecutionContext | undefined>
   /** 这一轮交给模型的浏览器（模式按工作区定）；不给就不挂浏览器。 */
   browser?(request: ChatSendRequest): ConversationBrowser | undefined
+  /** 子任务系统接口使用独立外部页面，不接管主会话内部浏览器。 */
+  childBrowser?(sessionId: string): ConversationBrowser
   /** 网上查资料（velaros:web）的无头页面，所有会话共用；不给就不挂。 */
   web?: WebSpacePort
   /** 这个会话这一轮的会话间通信端口（velaros:sessions）；不给就不挂。 */
@@ -968,6 +970,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           this.options.memory?.(personId) ?? Promise.resolve(undefined),
         team,
         browser: this.options.browser?.(request),
+        childBrowser: this.options.childBrowser,
         web: this.options.web,
         sessions: this.options.sessions?.(request),
         // 小部件在脚本执行时交来：先把欠着的正文发掉，再按所在运行放进运行消息

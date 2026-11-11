@@ -280,6 +280,42 @@ void test('every frame tells the model which page the session is on', async (t) 
   })
 })
 
+void test('child browser resources use independent external pages and release only their own sessions', async (t) => {
+  const f = await fixture(t)
+  const external = new Set<string>()
+  f.answers.hasExternalPage = (id) => external.has(String(id))
+  f.answers.launchExternalBrowserPage = (id) => {
+    external.add(String(id))
+  }
+  const signal = new AbortController().signal
+  const main = f.service.conversation('main')
+  const first = f.service.externalConversation('child-1')
+  const second = f.service.externalConversation('child-2')
+  await main.port(signal).enterSite('https://example.com/main')
+  await first.port(signal).enterSite('https://example.com/first')
+  await second.port(signal).enterSite('https://example.com/second')
+  await first.port(signal).enterSite('https://example.com/continued')
+  assert.deepEqual(
+    f.called('launchExternalBrowserPage').map((call) => call.args[0]),
+    ['child-1', 'child-2']
+  )
+  assert.deepEqual(
+    f.called('openPage').map((call) => call.args[0]),
+    ['main', 'child-1']
+  )
+  assert.equal(f.called('launchExternalBrowserPage')[0]!.args[3], signal)
+  assert.equal(await f.callbacks().provideBackgroundPage('child-1'), null)
+  await first.close!()
+  assert.deepEqual(
+    f.called('closeSession').map((call) => call.args[0]),
+    ['child-1']
+  )
+  assert.equal(f.service.getSite('child-1'), null)
+  assert.equal(f.service.getSite('main')!.url, 'https://example.com/main')
+  assert.equal(f.service.getSite('child-2')!.url, 'https://example.com/second')
+  await second.close!()
+})
+
 void test('artifacts are grouped by the directory Platform writes them to', async (t) => {
   const f = await fixture(t)
   const site = f.service.enterSite('s1', 'https://example.com')
