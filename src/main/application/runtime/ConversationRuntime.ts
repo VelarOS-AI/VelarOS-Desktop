@@ -120,7 +120,7 @@ interface ConversationStreamSink {
 
 /** Desktop 为当前 Platform 主聊天提供的依赖。 */
 interface ConversationRuntimeOptions extends WorkspaceSessionOptions {
-  people: Pick<PeopleServiceApi, 'get'>
+  people: Pick<PeopleServiceApi, 'get' | 'list'>
   account(): Nullable<string>
   access: Pick<SessionAccessApi, 'createLease'>
   analytics?: ProductAnalyticsMetricsApi
@@ -958,6 +958,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         )
       }
       if (changes) this.pendingChanges.set(run, changes)
+      const participants = await this.options.people.list()
+      assertCurrent()
       run.handle = await (this.options.open ?? ((options) => this.workspace.open(options)))({
         ...configuration,
         feedback: this.options.feedback,
@@ -972,6 +974,9 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         assertCurrent,
         environment: this.options.environment,
         memory,
+        participants,
+        memoryForPerson: (personId) =>
+          this.options.memory?.(personId) ?? Promise.resolve(undefined),
         team,
         browser: this.options.browser?.(request),
         web: this.options.web,

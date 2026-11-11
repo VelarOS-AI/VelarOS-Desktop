@@ -1,0 +1,254 @@
+import { homedir } from 'node:os'
+import { resolve } from 'node:path'
+
+import type { FeatureSelection, Person } from '@velaros/ipc'
+
+import {
+  createSkillSession,
+  skillComposition,
+  type SkillSessionApi,
+} from '@velaros-ai/capabilities/skills'
+import type {
+  RuntimeNodeOptions,
+  RuntimeSessionContext,
+  RuntimeSessionContextRequest,
+} from '@velaros-ai/velaros'
+import { createNodeExecutionEnvironment } from '@velaros-ai/velaros/node'
+
+import { userFacingError } from '../../../shared/UserFacingError'
+import type {
+  ConversationBrowser,
+  ConversationWorkspaceOptions,
+} from '../../domain/types/ConversationTypes'
+import type { PersonMemoryBinding } from '../../domain/types/PersonMemoryTypes'
+import { sha256Hex } from '../../utils/storage'
+import type { FeatureService } from '../services/FeatureService'
+import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
+
+import { preparePersonContext } from './PersonContext'
+import { SkillEnvironmentOwner } from './SkillEnvironmentOwner'
+
+export interface ConversationContextDependencies {
+  shells: ShellHostRegistryApi
+  nodeExecutable: string
+  nodePackagesDirectory?: string
+  features?: FeatureService
+}
+
+interface ExecutionContext {
+  readonly person?: Person
+  readonly memory?: PersonMemoryBinding
+  readonly selected: readonly FeatureSelection[]
+  readonly skills?: SkillSessionApi
+  readonly node: RuntimeNodeOptions
+  readonly browser?: ConversationBrowser
+  readonly instructions: string
+  environment(): Readonly<Record<string, string>>
+  close(): Promise<void>
+}
+
+/** 共用能力目录，各执行会话独立持有人员、记忆、按需加载状态和 Node 环境。 */
+export class ConversationContexts {
+  private readonly contexts = new Map<string, ExecutionContext>()
+  private readonly people: ReadonlyMap<string, Person>
+
+  public constructor(
+    private readonly dependencies: ConversationContextDependencies,
+    private readonly options: ConversationWorkspaceOptions
+  ) {
+    this.people = new Map([
+      ...(options.participants ?? []).map((person) => [person.id, person] as const),
+      ...(options.person ? [[options.person.id, options.person] as const] : []),
+    ])
+  }
+
+  public participants(): readonly Person[] {
+    return [...this.people.values()]
+  }
+
+  public get(sessionId: string): ExecutionContext {
+    const context = this.contexts.get(sessionId)
+    if (!context)
+      throw userFacingError('UNAVAILABLE', 'The execution context is not available.', {
+        key: 'errors.conversation.contextUnavailable',
+      })
+    return context
+  }
+
+  public async prepare(
+    request: RuntimeSessionContextRequest,
+    signal: AbortSignal
+  ): Promise<RuntimeSessionContext> {
+    const current = this.contexts.get(request.sessionId) ?? (await this.open(request, signal))
+    return {
+      instructions: current.instructions,
+      node: current.node,
+      environment: () => current.environment(),
+      close: () => current.close(),
+    }
+  }
+
+  public async close(): Promise<void> {
+    const results = await Promise.allSettled(
+      [...this.contexts.values()].map((context) => context.close())
+    )
+    const failures = results.flatMap((result) =>
+      result.status === 'rejected' ? [result.reason] : []
+    )
+    if (failures.length) throw new AggregateError(failures, 'Execution context cleanup failed.')
+  }
+
+  private async open(
+    request: RuntimeSessionContextRequest,
+    signal: AbortSignal
+  ): Promise<ExecutionContext> {
+    const main = request.parentSessionId === null
+    const person = main
+      ? this.options.person
+      : request.profile === 'worker'
+        ? undefined
+        : this.people.get(request.profile!)
+    if (!main && request.profile !== 'worker' && !person)
+      throw userFacingError(
+        'NOT_FOUND',
+        'The requested participant is not an instantiated person.',
+        {
+          key: 'errors.people.personNotFound',
+        }
+      )
+    const assertCurrent = (): void => {
+      this.options.assertCurrent()
+      signal.throwIfAborted()
+    }
+    assertCurrent()
+    const memory = main
+      ? this.options.memory
+      : person
+        ? await this.options.memoryForPerson?.(person.id)
+        : undefined
+    assertCurrent()
+    const features = this.dependencies.features
+    const selected = await this.select(person, assertCurrent)
+    const registry = features?.runtime()
+    let skills: SkillSessionApi | undefined
+    let owner: SkillEnvironmentOwner | undefined
+    try {
+      if (registry) {
+        const catalog = await registry.list()
+        assertCurrent()
+        skills = await createSkillSession({
+          registry,
+          selection: skillComposition.select(
+            catalog,
+            selected.map(({ id, ...selection }) => ({ name: id, ...selection }))
+          ),
+        })
+        owner = new SkillEnvironmentOwner(
+          skills,
+          registry,
+          this.dependencies.shells,
+          request.sessionId
+        )
+      }
+      const [personInstructions, featureInstructions] = await Promise.all([
+        preparePersonContext({
+          person,
+          memory,
+          query: request.task ?? this.options.taskQuery ?? '',
+          signal,
+        }),
+        features ? features.instructions(selected) : '',
+      ])
+      assertCurrent()
+      const execution = createNodeExecutionEnvironment({
+        cwd: this.options.shellRoot,
+        directory: resolve(
+          this.options.dataDir,
+          'executions',
+          sha256Hex(request.sessionId),
+          'node'
+        ),
+        host: this.dependencies.shells.host(this.options.shellRoot),
+        executable: this.dependencies.nodeExecutable,
+        packageDirectory: this.dependencies.nodePackagesDirectory,
+        runtime: skills?.environment,
+        authorize: async () => assertCurrent(),
+        output: (output) => this.options.showCommandOutput(output),
+      })
+      const node: RuntimeNodeOptions = {
+        ...execution,
+        execute: (input, output, cancellation) => execution.execute(input, output, cancellation),
+        acquireRuntime: skills ? (cancellation) => skills!.acquireRuntime(cancellation) : undefined,
+      }
+      const browser = main ? this.options.browser : this.options.childBrowser?.(request.sessionId)
+      const context: ExecutionContext = {
+        person,
+        memory,
+        selected,
+        skills,
+        node,
+        browser,
+        instructions: [
+          ...personInstructions,
+          main ? this.options.instructions : this.options.agentInstructions,
+          main ? this.options.team?.instructions : this.options.team?.workerInstructions,
+          featureInstructions,
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        environment: () => ({
+          ...this.options.environment?.(),
+          ...browser?.environment(),
+          cwd: this.options.shellRoot,
+          home: homedir(),
+        }),
+        close: async () => {
+          await owner?.release()
+          this.contexts.delete(request.sessionId)
+        },
+      }
+      this.contexts.set(request.sessionId, context)
+      return context
+    } catch (error) {
+      const cleanup = await Promise.allSettled([owner ? owner.release() : skills?.release()])
+      const failures = cleanup.flatMap((result) =>
+        result.status === 'rejected' ? [result.reason] : []
+      )
+      if (failures.length)
+        throw new AggregateError(
+          [error, ...failures],
+          'Execution context preparation and cleanup failed.'
+        )
+      throw error
+    }
+  }
+
+  private async select(
+    person: Person | undefined,
+    assertCurrent: () => void
+  ): Promise<readonly FeatureSelection[]> {
+    const selected = new Map((this.options.features ?? []).map((feature) => [feature.id, feature]))
+    const references = person?.configuration.capabilities ?? []
+    const features = this.dependencies.features
+    if (!features && (selected.size || references.length))
+      throw userFacingError('UNAVAILABLE', 'Feature service is required by the selected context.', {
+        key: 'errors.conversation.featuresUnavailable',
+      })
+    if (features && references.length) {
+      const catalog = await features.catalog()
+      assertCurrent()
+      for (const id of references) {
+        if (selected.has(id)) continue
+        const feature = catalog.find(
+          (candidate) => candidate.id === id && candidate.installed && candidate.enabled
+        )
+        if (!feature?.generation)
+          throw userFacingError('UNAVAILABLE', 'A default person capability is unavailable.', {
+            key: 'errors.conversation.featuresUnavailable',
+          })
+        selected.set(id, { id, generation: feature.generation, grants: feature.grants })
+      }
+    }
+    return [...selected.values()]
+  }
+}

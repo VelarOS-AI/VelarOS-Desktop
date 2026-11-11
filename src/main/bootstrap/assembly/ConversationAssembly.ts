@@ -47,7 +47,7 @@ const hostEnvironment = {
 
 /** 独立组装主聊天的模型配置、工作区和流交付。 */
 export function assembleConversation(deps: {
-  people: Pick<PeopleServiceApi, 'get'>
+  people: Pick<PeopleServiceApi, 'get' | 'list'>
   account(): Nullable<string>
   access: Pick<SessionAccessApi, 'createLease'>
   configService: ConfigServiceApi

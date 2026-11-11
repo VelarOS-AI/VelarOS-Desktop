@@ -162,6 +162,7 @@ test('Codex .skill 包安装后进入统一目录，暂存清理后仍可加载�
   const selected = [{ id: feature.id, generation: feature.generation!, grants: feature.grants }]
   const instructions = await f.service.instructions(selected)
   expect(instructions).toContain('velaros:features.load({id:"packaged-review"})')
+  expect(instructions).toContain('Read references/guide.md.')
   expect(instructions).not.toContain('Review the final report')
   const lease = await f.service
     .runtime()
@@ -195,6 +196,7 @@ test('未默认引用的能力仍可发现并按需加载原始说明', async ()
   try {
     const instructions = await f.service.instructions(selected)
     expect(instructions).toContain('velaros:features.load({id:"review"})')
+    expect(instructions).toContain('Check actual evidence.')
     expect(instructions).not.toContain('Review before delivery')
     expect(
       (await f.service.host(f.root, session).load({ id: 'review' }, new AbortController().signal))

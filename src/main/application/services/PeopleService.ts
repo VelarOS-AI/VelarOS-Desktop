@@ -29,6 +29,7 @@ interface PeopleServiceOptions {
 }
 
 export interface PeopleServiceApi {
+  list(): Promise<readonly Person[]>
   catalog(): Promise<PeopleCatalog>
   create(request: PersonCreateRequest): Promise<Person>
   get(personId: string): Promise<Person>
@@ -38,6 +39,13 @@ export interface PeopleServiceApi {
 
 export class PeopleService implements PeopleServiceApi {
   public constructor(private readonly options: PeopleServiceOptions) {}
+
+  public async list(): Promise<readonly Person[]> {
+    const authorization = this.authorize()
+    const people = await this.options.store.list(authorization.account, authorization.assertCurrent)
+    authorization.assertCurrent()
+    return people
+  }
 
   public async catalog(): Promise<PeopleCatalog> {
     const authorization = this.authorize()

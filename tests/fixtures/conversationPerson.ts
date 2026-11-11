@@ -24,7 +24,7 @@ export const ConversationFixturePerson: Person = Object.freeze({
 interface ConversationFixtureIdentity {
   account(): string
   access: SessionAccessApi
-  people: Pick<PeopleServiceApi, 'get'>
+  people: Pick<PeopleServiceApi, 'get' | 'list'>
 }
 
 export function createConversationFixtureIdentity(): ConversationFixtureIdentity {
@@ -34,6 +34,10 @@ export function createConversationFixtureIdentity(): ConversationFixtureIdentity
     account: () => 'conversation-fixture-account',
     access,
     people: {
+      list: async () => {
+        access.assertAuthenticated()
+        return [ConversationFixturePerson]
+      },
       get: async (personId) => {
         access.assertAuthenticated()
         if (personId !== ConversationFixturePerson.id)

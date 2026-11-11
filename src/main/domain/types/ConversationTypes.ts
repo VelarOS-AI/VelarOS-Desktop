@@ -69,6 +69,11 @@ export interface ConversationBrowser {
 export interface ConversationWorkspaceOptions extends ConversationControlOptions {
   /** 产品层已验证且与本会话固定绑定的人员配置快照。 */
   person?: Person
+  /** 本轮可选的已创建人员快照；匿名子任务不继承主任务人员。 */
+  participants?: readonly Person[]
+  memoryForPerson?(personId: string): Promise<PersonMemoryBinding | undefined>
+  /** 为子执行会话分配独立外部浏览器资源。 */
+  childBrowser?(sessionId: string): ConversationBrowser
   /** 产品请求已验证的资源空间；页面是否挂载不改变空间身份。 */
   space: NonNullable<ChatSendRequest['space']>
   /** 当前会话的默认能力选择，与人员默认引用合并。 */

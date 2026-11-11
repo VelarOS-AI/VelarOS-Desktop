@@ -392,15 +392,23 @@ export class FeatureService {
   public async instructions(selected: readonly FeatureSelection[]): Promise<string> {
     if (!selected.length)
       return '产品能力统一通过 velaros:features 的 list/load 查询；内部 Skill 是按需操作知识。'
-    const catalog = await this.catalog()
-    const entries = selected.map((selection) => {
-      const feature = catalog.find(
-        (item) =>
-          item.id === selection.id && item.generation === selection.generation && item.enabled
-      )
-      if (!feature) throw new AppError('CONFLICT', 'Selected Feature is unavailable or has changed')
-      return `${feature.name} (${feature.id})：技术说明通过 velaros:features.load({id:${JSON.stringify(feature.id)}}) 读取。`
-    })
+    const snapshot = await this.readCatalog()
+    const entries = await Promise.all(
+      selected.map(async (selection) => {
+        const feature = snapshot.features.find(
+          (item) =>
+            item.id === selection.id && item.generation === selection.generation && item.enabled
+        )
+        if (!feature)
+          throw new AppError('CONFLICT', 'Selected Feature is unavailable or has changed')
+        const record = snapshot.records.find((item) => item.manifest.name === feature.id)!
+        const instructions = await this.importer.readInstructions(
+          record.directory,
+          record.manifest.contribution.instructions
+        )
+        return `${feature.name} (${feature.id})：能力资源目录 ${JSON.stringify(record.directory)}；完整资源通过 velaros:features.load({id:${JSON.stringify(feature.id)}}) 读取。\n${instructions ?? ''}`
+      })
+    )
     return `当前人员配置引用以下工具扩展；扩展提供技术合同，不决定本次任务目标或人员职责：\n${entries.join('\n')}`
   }
 

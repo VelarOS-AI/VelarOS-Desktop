@@ -1123,7 +1123,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       invalidRequest:
         'Choose a profile, enter a name of up to 80 characters, and check the personal configuration.',
       invalidPersonId: 'The person identity is invalid. Select a person again.',
-      personNotFound: 'This person does not exist in the current account. Refresh the People list.',
+      personNotFound: 'This member does not exist in the current account. Refresh the member list.',
       storageInvalid:
         'Person data could not be read or written. Existing data was preserved. Check local storage and try again.',
       accountRequired: 'Sign in to manage people or access person memory.',
@@ -1215,6 +1215,8 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
         'The execution directory for this work is fixed. Start a new work session to use another directory.',
       featuresUnavailable:
         'This chat cannot use the selected features. Restart the app and try again.',
+      contextUnavailable: 'The execution context is unavailable. Please try again.',
+      browserUnavailable: 'This task has no browser connection. Check the browser configuration.',
       closing: 'This conversation is closing.',
       closingOrInvalid: 'This conversation is closing or its identity is invalid.',
       alreadyRunning: 'This conversation is already running. Add guidance or stop it first.',

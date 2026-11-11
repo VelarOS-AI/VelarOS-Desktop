@@ -16,7 +16,7 @@ function taskSummary(task: ShellBackgroundTaskRecord): ConsoleTaskSummary {
   return { taskId: task.id, command: task.command, status: task.status }
 }
 
-/** 能力绑定宿主会话而非模型给出的身份，子任务共享该工作区的受管后台进程。 */
+/** 后台进程归真实执行会话，模型参数不能改变归属。 */
 export function createAgentConsoleModule(
   shells: ShellHostRegistryApi,
   sessionId: string,
@@ -31,7 +31,7 @@ export function createAgentConsoleModule(
         call.signal.throwIfAborted()
         call.recordEffect('unknown')
         const { task } = await shells.startConsoleCommand({
-          sessionId,
+          sessionId: call.invocation.sessionId,
           cwd,
           command: input.command,
         })
@@ -41,7 +41,9 @@ export function createAgentConsoleModule(
       async list(call: OperationContext): Promise<ConsoleTaskSummary[]> {
         call.signal.throwIfAborted()
         call.recordEffect('none')
-        return (await shells.listBackgroundTasks({ sessionId })).map(taskSummary)
+        return (await shells.listBackgroundTasks({ sessionId: call.invocation.sessionId })).map(
+          taskSummary
+        )
       },
       async read(
         input: { taskId: string; cursor?: number },
@@ -49,7 +51,10 @@ export function createAgentConsoleModule(
       ): Promise<{ text: string; cursor: number; droppedChars: number; status: string }> {
         call.signal.throwIfAborted()
         call.recordEffect('none')
-        const result = await shells.readConsoleOutput({ ...input, sessionId })
+        const result = await shells.readConsoleOutput({
+          ...input,
+          sessionId: call.invocation.sessionId,
+        })
         return {
           text: result.text,
           cursor: result.cursor,
@@ -63,7 +68,11 @@ export function createAgentConsoleModule(
       ): Promise<{ terminated: boolean; status: string; message: string }> {
         call.signal.throwIfAborted()
         call.recordEffect('unknown')
-        const result = await shells.terminateBackgroundTask({ ...input, sessionId, force: true })
+        const result = await shells.terminateBackgroundTask({
+          ...input,
+          sessionId: call.invocation.sessionId,
+          force: true,
+        })
         call.recordEffect('committed')
         return {
           terminated: result.terminated,

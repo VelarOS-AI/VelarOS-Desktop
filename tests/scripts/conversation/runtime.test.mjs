@@ -799,6 +799,7 @@ async function fixture(t, generate, overrides = {}) {
   const options = {
     ...identity,
     people: {
+      list: async () => [person],
       get: async (personId) => {
         await identity.people.get(personId)
         return person
@@ -853,6 +854,122 @@ async function fixture(t, generate, overrides = {}) {
     configurations: () => configurations,
   }
 }
+
+test(
+  'child recruits an existing Person with independent skill and memory context',
+  { timeout: 30000 },
+  async (t) => {
+    const childId = 'b465f852-1058-40db-a254-cff6906c55b5'
+    const rootPerson = {
+      ...ConversationFixturePerson,
+      configuration: {
+        ...ConversationFixturePerson.configuration,
+        instructions: 'ROOT_SKILL_CONTEXT',
+      },
+    }
+    const childPerson = {
+      ...rootPerson,
+      id: childId,
+      name: '江禾',
+      configuration: { ...rootPerson.configuration, instructions: 'CHILD_SKILL_CONTEXT' },
+    }
+    const reads = []
+    const writes = []
+    const f = await fixture(
+      t,
+      async function* (input, _signal, call) {
+        if (call === 1) {
+          assert(input.instructions.includes('ROOT_SKILL_CONTEXT'))
+          assert(!input.instructions.includes('CHILD_SKILL_CONTEXT'))
+          yield {
+            type: 'text',
+            text: execute(
+              input,
+              `
+        import assert from 'node:assert/strict';import {start,wait} from 'velaros:agents';
+        const child=await start({task:'完成独立人员的子任务',profile:${JSON.stringify(childId)}});
+        assert.equal((await wait({agentId:child.id})).status,'succeeded');
+      `
+            ),
+          }
+        } else if (call === 2) {
+          assert(input.instructions.includes('CHILD_SKILL_CONTEXT'))
+          assert(input.instructions.includes('CHILD_PRIVATE_MEMORY'))
+          assert(!input.instructions.includes('ROOT_SKILL_CONTEXT'))
+          assert(!input.instructions.includes('ROOT_PRIVATE_MEMORY'))
+          yield {
+            type: 'text',
+            text: execute(
+              input,
+              `
+        import assert from 'node:assert/strict';import {recall,remember} from 'velaros:person-memory';
+          import {writeFile} from 'node:fs/promises';import {query} from 'velaros:code';
+          await writeFile('person-code.ts','export const answer = 42;');
+          assert.ok(await query({intent:'outline',path:'person-code.ts'}));
+        assert.equal((await recall({query:'子任务的历史决定'})).source,'child-person');
+        assert.equal((await remember({content:'子任务完成经验'})).status,'completed');
+      `
+            ),
+          }
+        } else yield { type: 'text', text: done(input, '人员子任务已完成。') }
+        yield { type: 'finish', reason: 'stop' }
+      },
+      {
+        people: {
+          list: async () => [rootPerson, childPerson],
+          get: async (id) => {
+            const person = [rootPerson, childPerson].find((person) => person.id === id)
+            assert(person)
+            return person
+          },
+        },
+        memory: async (id) => {
+          const source = id === childId ? 'child-person' : 'root-person'
+          return {
+            provider: 'local',
+            source,
+            recall: async (query) => {
+              reads.push({ id, query })
+              return {
+                provider: 'local',
+                source,
+                status: 'completed',
+                records: [
+                  {
+                    reference: { source, id: 'context' },
+                    title: '经验',
+                    content: id === childId ? 'CHILD_PRIVATE_MEMORY' : 'ROOT_PRIVATE_MEMORY',
+                    description: '',
+                    tags: [],
+                    type: 'work',
+                    updatedAt: null,
+                  },
+                ],
+              }
+            },
+            list: async () => assert.fail('unexpected memory list'),
+            remember: async (input) => {
+              writes.push({ id, input })
+              return { provider: 'local', source, status: 'completed', references: [] }
+            },
+            remove: async () => assert.fail('unexpected memory removal'),
+          }
+        },
+      }
+    )
+    const run = f.runtime.resolve('session').submit(request(f.workspace))
+    await run.accepted
+    await run.completed
+    assert(
+      f.events.some((event) => event.payload?.kind === 'done'),
+      JSON.stringify(f.events)
+    )
+    assert(reads.some((item) => item.id === childId && item.query === '完成独立人员的子任务'))
+    assert.equal(writes.length, 1)
+    assert.equal(writes[0].id, childId)
+    assert.notEqual(writes[0].input.origin.sessionId, 'session')
+  }
+)
 
 test(
   'anonymous child execution cannot read its parent Person memory',
@@ -984,11 +1101,11 @@ test(
               import {readFile,writeFile} from 'node:fs/promises';import {join} from 'node:path';
               const catalog=JSON.parse(await readFile(join(process.env.VELAROS_HOST_DIR,'index.json'),'utf8'));
               const moduleId='velaros:person-memory';
-              assert.equal(catalog.capabilities.some(item=>item.module===moduleId),false);
+              assert.equal(catalog.capabilities.some(item=>item.module===moduleId),true);
               await assert.rejects(async()=>{
                 const memory=await import(moduleId);
                 await memory.recall({query:'记忆禁用后不允许读取'});
-              },error=>['PERMISSION','CAPABILITY_DENIED'].includes(error.code));
+              },error=>error.code==='UNAVAILABLE');
               await writeFile('memory-disabled.txt','disabled');
               console.log('PERSON-MEMORY-DISABLED');`
             ),

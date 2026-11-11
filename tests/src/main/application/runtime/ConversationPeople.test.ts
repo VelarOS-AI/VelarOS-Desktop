@@ -405,6 +405,7 @@ test('an account change while Person ownership is being resolved cannot publish 
   const runtime = createConversationRuntime({
     ...f.options,
     people: {
+      list: () => f.people.list(),
       get: async () => {
         entered.resolve()
         await release.promise
