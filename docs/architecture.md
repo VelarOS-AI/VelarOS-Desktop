@@ -23,9 +23,9 @@ Platform 与 UI 的依赖身份由 `resources/runtime-snapshot.json` 固定。Pl
 
 ## 主线：一次发送
 
-1. **渲染层组请求**：输入区提交后，`useChatExecutionSendMessage` 组装 `ChatSendRequest`，显式携带执行身份：普通工作区的 `personId` 为 `null`，人员会话为 UUID，以及本次用户消息与附件、资源空间、模型选择、推理力度和执行模式，经 `Chat_Send` 发给主进程。更早的对话保留在各自 Platform 会话中；普通工作台携带用户选择的能力及其安装代次和授权快照；人员与团队只使用人员配置中的能力。
+1. **渲染层组请求**：输入区提交后，`useChatExecutionSendMessage` 组装 `ChatSendRequest`，显式携带执行身份：普通工作区的 `personId` 为 `null`，人员会话为 UUID，以及本次用户消息与附件、资源空间、模型选择、推理力度和执行模式，经 `Chat_Send` 发给主进程。更早的对话保留在各自 Platform 会话中；会话携带用户选择的能力快照，装配时与人员默认能力引用合并。
 2. **主进程受理**：`ChatIpc` → `ChatService.handleSend` → `ConversationRuntime.resolve(sessionId).submit(...)`，核验 VelarOS Cloud 账号租约、可选 Person 归属和固定会话绑定后，解析模型与资源配置。Team 任务由 `TeamService` 登记规范会话及派发引用，`TeamExecutionService` 持久化输入后进入同一提交入口，不经过 renderer 转发执行。
-3. **打开 Platform 会话**：`WorkspaceSession` 显式装配空间默认能力、可选 Person 配置与 Feature 引用、团队规范及实际可用的领域端口；仅人员会话装配人员记忆，再用 `createRuntime` 打开会话。真实 Node 执行环境由 `createNodeExecutionEnvironment` 与 `ShellHostRegistry` 提供，主会话和默认子任务共用本次授权与取消边界。子 worker 继承人员配置、Feature 技术说明和团队规范，但不继承 `velaros:team` 组织权限。每次宿主能力调用仍经过 Kernel；原生工具模型的上下文维护采用授权材料协议，不为其创建执行进程。
+3. **打开 Platform 会话**：`WorkspaceSession` 显式装配空间默认能力、可选 Person 配置与 Feature 引用、团队规范及实际可用的领域端口。`PersonContext` 按当前任务预取当前人员的相关记忆，与技能和偏好一起装配；读取失败跳过，记忆正文保持有界。真实 Node 执行环境由 `createNodeExecutionEnvironment` 与 `ShellHostRegistry` 提供，主会话和默认子任务共用本次授权与取消边界。匿名子 worker 不继承人员身份说明和预取记忆，沿用任务环境、Feature 技术说明与团队工作规范。每次宿主能力调用仍经过 Kernel；原生工具模型的上下文维护采用授权材料协议，不为其创建执行进程。
 4. **事件回流**：Platform 的运行事件投影成产品消息和状态，`ChatStreamBridge` 先写流恢复日志，再经 `Chat_StreamEvent` 推给窗口；Hook 事件由 `withHookStreamEvents` 记录。Node 输出、退出状态与真实执行回执随运行记录保存。
 
 请求审计只保存有界元数据、实际内容指纹、准入计量及已发布帧的引用，完整请求只用于 live 编译、发送与当前运行的前缀内存。Desktop 直接消费 Platform 的 `ActRequestSummary`，直播与读盘使用同一守卫；调试详情保留请求元数据、真实指令来源、模型响应与协议判定，不重建历史请求正文。原始用户、助手、脚本和能力结果仍由各自记录保存，帧与 proof 按真实发布引用关联。执行展示不再携带恒为 Node 的语言字段，普通 Markdown 代码语言不受影响。
@@ -99,9 +99,9 @@ Manual 的 folder 选择与 Team 的执行选择分别持有自己的视图引�
 
 Node 的每轮输入显示当前任务、有效材料、失败和后台工作；空观察区、空笔记以及内部统计由宿主保存。宿主目录里的同名 `.d.ts` 与 `.mjs` 分别提供正式类型合同和普通 ES 模块客户端，文件名由模块身份确定。
 
-Feature 是统一安装与管理的能力单元，内部区分产品要求、Skill 操作知识、代码模块和 npm 依赖，见 [Feature 能力系统](features.md)。设置页管理能力库，普通工作台保留聊天手动选择，人员与团队使用人员配置。Person 的 `configuration.capabilities` 保存默认 Feature id 引用，主进程在装配时解析当前已安装、已启用的 generation 与 grants；默认引用不可用时明确失败。普通 Markdown 和 Codex Skill 在导入边界转换，正文与资源保留。
+Feature 是统一安装与管理的能力单元，内部区分产品要求、Skill 操作知识、代码模块和 npm 依赖，见 [Feature 能力系统](features.md)。设置页管理能力库，会话选择与人员默认配置共同决定初始引用。Person 的 `configuration.capabilities` 保存默认 Feature id，主进程在装配时解析当前已安装、已启用的 generation 与 grants；默认引用不可用时明确失败。普通 Markdown 和 Codex Skill 在导入边界转换，正文与资源保留。
 
-Skill 能力由自包含 TypeScript 声明生成合同，代码在独立 Node 进程中运行，每次调用经过 Kernel 并检查安装代次与授权。Person 默认引用与资源空间内部默认项共同形成运行选择，`implicit` 策略决定其他能力能否进入发现目录；Skill 正文与专项 npm 依赖按需加载。一次程序固定其环境快照，新加载的依赖在后续程序执行时生效。升级、卸载或停用阻止旧授权后续调用，已运行程序及后台任务的环境仍由租约保护。
+Skill 能力由自包含 TypeScript 声明生成合同，代码在独立 Node 进程中运行，每次调用经过 Kernel 并检查安装代次与授权。Person 默认引用、会话选择与资源空间内部默认项共同形成初始运行选择；全部已启用能力可被发现和按需加载，不以默认引用或 `implicit` 元数据限制发现目录。一次程序固定其环境快照，新加载的依赖在后续程序执行时生效。升级、卸载或停用阻止旧授权后续调用，已运行程序及后台任务的环境仍由租约保护。
 
 browser Skill 可在人员工作会话中使用。Desktop 为同一会话统一提供内嵌受控页面；文件与浏览器展示由 `resourceView` 切换，不改变执行 `space`、固定目录或能力集合。浏览器、开发者工具和 CDP 共用当前会话的页面绑定，具备直接浏览器授权的人员与已加载 Skill 都能取得实际页面环境。
 

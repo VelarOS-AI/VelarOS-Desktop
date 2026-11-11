@@ -291,11 +291,8 @@ export class FeatureService {
     await this.registry.collect()
   }
 
-  /** 固定手动选择；自动发现遵守 Codex 的 implicit 策略。 */
-  public runtime(
-    selected?: readonly FeatureSelection[]
-  ): Pick<SkillRegistryApi, 'list' | 'acquire' | 'assertGranted' | 'collect'> {
-    const explicit = selected ? new Set(selected.map((item) => item.id)) : null
+  /** 默认引用只影响上下文；发现与按需加载使用全部已安装的可用能力。 */
+  public runtime(): Pick<SkillRegistryApi, 'list' | 'acquire' | 'assertGranted' | 'collect'> {
     const available = async (): Promise<
       ReadonlyArray<{ record: SkillRecord; feature: DesktopFeature }>
     > => {
@@ -305,10 +302,7 @@ export class FeatureService {
           record,
           feature: snapshot.features.find((item) => item.id === record.manifest.name)!,
         }))
-        .filter(
-          ({ feature }) =>
-            feature.enabled && (!explicit || feature.implicit || explicit.has(feature.id))
-        )
+        .filter(({ feature }) => feature.enabled)
     }
     return {
       list: async () =>

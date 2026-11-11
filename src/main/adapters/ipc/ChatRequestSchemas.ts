@@ -54,11 +54,6 @@ const ChatSendRequestSchema = z
     message: UserMessageSchema,
   })
   .superRefine((request, context) => {
-    if (request.personId && request.features?.length)
-      context.addIssue({
-        code: 'custom',
-        message: 'Person capabilities must come from its configuration.',
-      })
     if (request.personId === undefined && !request.hookSubmission)
       context.addIssue({
         code: 'custom',

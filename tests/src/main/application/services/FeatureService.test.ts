@@ -164,7 +164,7 @@ test('Codex .skill 包安装后进入统一目录，暂存清理后仍可加载�
   expect(instructions).toContain('velaros:features.load({id:"packaged-review"})')
   expect(instructions).not.toContain('Review the final report')
   const lease = await f.service
-    .runtime(selected)
+    .runtime()
     .acquire(
       selected.map((item) => ({ name: item.id, generation: item.generation, grants: item.grants }))
     )
@@ -178,21 +178,19 @@ test('Codex .skill 包安装后进入统一目录，暂存清理后仍可加载�
   }
 })
 
-test('人员引用控制本轮发现，常驻技术入口与按需原始说明分别提供', async () => {
+test('未默认引用的能力仍可发现并按需加载原始说明', async () => {
   const f = await fixture()
   await f.installSource('review', false)
   const feature = (await f.service.catalog()).find((item) => item.id === 'review')!
   expect(feature.source).toBe('codex')
-  expect(await f.service.runtime([]).list()).toEqual([])
+  expect((await f.service.runtime().list()).map((record) => record.manifest.name)).toEqual([
+    'review',
+  ])
   const selected = [{ id: feature.id, generation: feature.generation!, grants: feature.grants }]
-  const registry = f.service.runtime(selected)
+  const registry = f.service.runtime()
   const session = await createSkillSession({
     registry,
-    selection: selected.map((item) => ({
-      name: item.id,
-      generation: item.generation,
-      grants: item.grants,
-    })),
+    selection: [],
   })
   try {
     const instructions = await f.service.instructions(selected)

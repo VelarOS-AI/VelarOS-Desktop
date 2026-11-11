@@ -71,8 +71,10 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   person?: Person
   /** 产品请求已验证的资源空间；页面是否挂载不改变空间身份。 */
   space: NonNullable<ChatSendRequest['space']>
-  /** 普通工作台的本轮能力选择；人员会话不接受此项。 */
+  /** 当前会话的默认能力选择，与人员默认引用合并。 */
   features?: ChatSendRequest['features']
+  /** 用于当前人员相关记忆检索的任务正文，不承担会话记录存储。 */
+  taskQuery?: string
   instructions?: string
   agentInstructions?: string
   /** 原始用户选择交给 Platform 解释，不从供应商驱动推断执行策略。 */

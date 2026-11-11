@@ -185,7 +185,7 @@ test('chat IPC accepts explicit workspace or Person ownership but rejects an unc
   expect(schema.safeParse([request('invalid', 'not-a-person')]).success).toBe(false)
 })
 
-test('普通工作台手选能力传入执行，人员会话拒绝混入手选能力', async () => {
+test('基础会话与人员会话均将当前选择的能力交给统一执行装配', async () => {
   const f = await fixture()
   const features = [{ id: 'review', generation: randomUUID(), grants: ['feature:review'] }]
   const manual = { ...request('manual-features', null), features }
@@ -199,12 +199,14 @@ test('普通工作台手选能力传入执行，人员会话拒绝混入手选�
 
   const person = await f.people.create({ templateId: f.template.id, name: '测试人员' })
   const mixed = { ...request('person-features', person.id), features }
-  expect(schema.safeParse([mixed]).success).toBe(false)
+  expect(schema.safeParse([mixed]).success).toBe(true)
   const rejected = f.runtime.resolve(mixed.sessionId).submit(mixed)
-  await expect(rejected.accepted).rejects.toMatchObject({ code: 'VALIDATION' })
-  await expect(rejected.completed).rejects.toMatchObject({ code: 'VALIDATION' })
-  expect(f.opened).toHaveLength(1)
-  expect(f.configurations()).toBe(1)
+  await expect(rejected.accepted).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  await expect(rejected.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  expect(f.opened).toHaveLength(2)
+  expect(f.opened[1].features).toEqual(features)
+  expect(f.opened[1].person?.id).toBe(person.id)
+  expect(f.configurations()).toBe(2)
 })
 
 test('durable session identity rejects reassignment, other accounts, corrupt files and unbound legacy directories', async () => {
@@ -365,7 +367,7 @@ test('execution fixes the owned Person and memory before model configuration, an
   await expect(starting.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
   expect(f.opened[0].person).toEqual(first)
   expect(f.opened[0].memory).toBe(fixedMemory)
-  expect(Object.hasOwn(f.opened[0], 'features')).toBe(false)
+  expect(f.opened[0].features).toBeUndefined()
   expect(f.memoryPeople).toEqual([first.id])
   expect((await f.reopen().getPersonOfSession('session'))?.id).toBe(first.id)
 

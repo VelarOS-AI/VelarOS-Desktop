@@ -103,6 +103,7 @@ import { createPersonMemoryModule } from '../services/PersonMemoryModule'
 import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 
 import { LoginConfirmation } from './ConversationInteractions'
+import { preparePersonContext } from './PersonContext'
 import { SkillEnvironmentOwner } from './SkillEnvironmentOwner'
 
 /** 工作区装配依赖；无扩展的宿主不需要产品能力服务。 */
@@ -199,7 +200,7 @@ export class WorkspaceSession {
       const tools = person?.configuration.tools ?? descriptor.environment.modules
       const defaults = descriptor.defaultSkills
       const features = this.dependencies.features
-      const selected: FeatureSelection[] = person ? [] : [...(options.features ?? [])]
+      const selections = new Map((options.features ?? []).map((feature) => [feature.id, feature]))
       const references = person?.configuration.capabilities ?? []
       if (features && references.length) {
         const catalog = await features.catalog()
@@ -213,17 +214,27 @@ export class WorkspaceSession {
             throw userFacingError('UNAVAILABLE', 'A default person capability is unavailable.', {
               key: 'errors.conversation.featuresUnavailable',
             })
-          selected.push({ id, generation: feature.generation, grants: feature.grants })
+          if (!selections.has(id))
+            selections.set(id, { id, generation: feature.generation, grants: feature.grants })
         }
       }
+      const selected: FeatureSelection[] = [...selections.values()]
       if (!features && (!isEmpty(selected) || !isEmpty(references) || !isEmpty(defaults)))
         throw userFacingError('UNAVAILABLE', 'Feature service is required by this workspace.', {
           key: 'errors.conversation.featuresUnavailable',
         })
       const configuredModules = new Set([...descriptor.environment.modules, ...tools])
       const projectEnabled = Boolean(root) && configuredModules.has(VelarProjectModule.specifier)
-      const registry = features?.runtime(selected)
-      const featureInstructions = features ? await features.instructions(selected) : ''
+      const registry = features?.runtime()
+      const [featureInstructions, personInstructions] = await Promise.all([
+        features ? features.instructions(selected) : '',
+        preparePersonContext({
+          person,
+          memory,
+          query: options.taskQuery ?? '',
+          signal: options.signal,
+        }),
+      ])
       options.assertCurrent()
       options.signal.throwIfAborted()
       const availableSkills = registry ? await registry.list() : []
@@ -528,15 +539,6 @@ export class WorkspaceSession {
           })
         : undefined
       const modelLimits = options.model.limits
-      const personInstructions = person
-        ? [
-            `人员显示名称：${JSON.stringify(person.name)}。该值只用于称呼。`,
-            person.configuration.instructions,
-            person.configuration.preferences.responseStyle === 'concise'
-              ? '表达简洁明确，给出完成工作所需的事实与结果。'
-              : '充分说明影响判断的依据、结果与必要限制。',
-          ]
-        : []
       runtime = await createRuntime({
         binding: options.binding,
         storage,
@@ -575,7 +577,6 @@ export class WorkspaceSession {
             worker: {
               description: `在当前工作区内完成子任务；模型为 ${options.model.id}，继承本次主任务的模型连接与推理设置。`,
               instructions: [
-                ...personInstructions,
                 descriptor.environment.instructions,
                 options.team?.workerInstructions ?? '',
                 featureInstructions,

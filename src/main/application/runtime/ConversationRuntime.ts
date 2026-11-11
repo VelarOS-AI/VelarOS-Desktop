@@ -879,14 +879,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       assertCurrent()
       const person = await this.resolveRunPerson(request, authorization, assertCurrent)
       assertCurrent()
-      if (person && request.features?.length)
-        throw userFacingError(
-          'VALIDATION',
-          'Person capabilities must come from its configuration.',
-          {
-            key: 'errors.conversation.featuresUnavailable',
-          }
-        )
       run.person = toOptional(person)
       const memory = person ? await this.options.memory?.(person.id) : undefined
       assertCurrent()
@@ -972,7 +964,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         sessionId: request.sessionId,
         // 页面端口是人员会话共有资源，不能把它的存在当作浏览器空间的选择。
         space: request.space ?? inferWorkspaceSpaceFromBindings({ workspaceRoot: workspace }),
-        ...(!person ? { features: request.features } : {}),
+        features: request.features,
+        taskQuery: request.message.textBlocks.join('\n'),
         workspace,
         shellRoot,
         binding,

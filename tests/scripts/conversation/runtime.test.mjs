@@ -1030,7 +1030,7 @@ test(
     assert.equal((await port.status()).running, false)
     assert.deepEqual(
       memoryReads.map((read) => read.provider),
-      ['local']
+      ['local', 'local']
     )
     await f.runtime.close()
     memoryProvider = 'mem0'
@@ -1044,7 +1044,7 @@ test(
     assert.equal(f.configurations(), 2, 'each send refreshes the host model configuration')
     assert.deepEqual(
       memoryReads.map((read) => read.provider),
-      ['local', 'mem0']
+      ['local', 'local', 'mem0', 'mem0']
     )
     assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
     assert(
@@ -1065,7 +1065,11 @@ test(
     assert.equal(await readFile(join(f.workspace, 'memory-disabled.txt'), 'utf8'), 'disabled')
     assert.deepEqual(
       memoryReads.map((read) => read.provider),
-      ['local', 'mem0']
+      ['local', 'local', 'mem0', 'mem0']
+    )
+    assert.deepEqual(
+      memoryReads.map((read) => read.query),
+      ['检查工作区', '首次执行的人员记忆', '还记得之前的任务吗', '重新打开后的人员记忆']
     )
     assert.equal(f.frames.length, 6)
   }
