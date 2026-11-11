@@ -9,65 +9,69 @@ import { Result } from '@velaros-ai/velaros/core/result'
 import { rendererIpc } from '@/ipc'
 
 interface PeopleSnapshot {
+  accountId: Nullable<string>
   catalog: Nullable<PeopleCatalog>
   loading: boolean
   error: Nullable<AppError>
 }
 
-export function usePeople(enabled: boolean) {
+export function usePeople(accountId: Nullable<string>) {
   const [snapshot, setSnapshot] = useState<PeopleSnapshot>({
+    accountId: null,
     catalog: null,
-    loading: enabled,
+    loading: accountId !== null,
     error: null,
   })
   const currentOwner = useRef<Nullable<{ request: symbol }>>(null)
   const refresh = useCallback(async (): Promise<void> => {
     const owner = currentOwner.current
-    if (!enabled || !owner) return
+    if (!accountId || !owner) return
     const request = Symbol('people-catalog')
     owner.request = request
     setSnapshot((current) => ({ ...current, loading: true, error: null }))
     try {
       const catalog = Result.unwrap(await rendererIpc.people.getPeopleCatalog())
       if (currentOwner.current !== owner || owner.request !== request) return
-      setSnapshot({ catalog, loading: false, error: null })
+      setSnapshot({ accountId, catalog, loading: false, error: null })
     } catch (error) {
       Log.tag('People').caught('读取人才目录失败', error)
       if (currentOwner.current !== owner || owner.request !== request) return
       setSnapshot((current) => ({ ...current, loading: false, error: AppError.from(error, 'IPC') }))
     }
-  }, [enabled])
+  }, [accountId])
 
   useEffect(() => {
-    if (!enabled) {
+    const invalidate = (): void => {
       currentOwner.current = null
-      setSnapshot({ catalog: null, loading: false, error: null })
+      setSnapshot({ accountId: null, catalog: null, loading: false, error: null })
+    }
+    if (!accountId) {
+      invalidate()
       return
     }
-    const reset = (): void => {
-      currentOwner.current = { request: Symbol('people-account') }
-      setSnapshot({ catalog: null, loading: true, error: null })
-      void refresh()
-    }
-    reset()
+    currentOwner.current = { request: Symbol('people-account') }
+    setSnapshot({ accountId, catalog: null, loading: true, error: null })
+    void refresh()
     const unsubscribeChanged = rendererIpc.people.onPeopleChanged(() => void refresh())
-    const unsubscribeAccount = rendererIpc.app.account.onCloudAccountSnapshotChanged(reset)
-    const unsubscribeInvalidated = rendererIpc.app.account.onCloudAccountSessionInvalidated(() => {
-      currentOwner.current = null
-      setSnapshot({ catalog: null, loading: false, error: null })
+    const unsubscribeAccount = rendererIpc.app.account.onCloudAccountSnapshotChanged((next) => {
+      if (next.account.id !== accountId) invalidate()
+      else void refresh()
     })
+    const unsubscribeInvalidated =
+      rendererIpc.app.account.onCloudAccountSessionInvalidated(invalidate)
     return () => {
       currentOwner.current = null
       unsubscribeChanged()
       unsubscribeAccount()
       unsubscribeInvalidated()
     }
-  }, [enabled, refresh])
+  }, [accountId, refresh])
 
+  const current = snapshot.accountId === accountId
   return {
-    ...snapshot,
-    catalog: enabled ? snapshot.catalog : null,
-    loading: enabled && snapshot.loading,
+    catalog: current ? snapshot.catalog : null,
+    loading: accountId !== null && (!current || snapshot.loading),
+    error: current ? snapshot.error : null,
     refresh,
   }
 }

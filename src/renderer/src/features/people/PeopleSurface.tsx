@@ -27,7 +27,7 @@ const cx = StyleUtils.bindCx(styles)
 export function PeopleSurface(): ReactElement {
   const { t, locale } = useI18n()
   const { state: account } = useCloudAccount()
-  const model = usePeople(account.status === 'ready')
+  const model = usePeople(account.status === 'ready' ? account.snapshot.account.id : null)
   const [search] = useSearchParams()
   const [category, setCategory] = useState('')
   const [query, setQuery] = useState('')

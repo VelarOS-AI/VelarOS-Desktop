@@ -10,18 +10,20 @@ import { withRendererBrowser } from '../../../fixtures/rendererBrowser.mjs'
 
 const fixturePath = '/tests/src/renderer/features/people/browser/index.html'
 const boundaryModules = {
-  '@/runtime/account/CloudAccountContext': `export function useCloudAccount() {
-    return { state: { status: 'ready', snapshot: { account: { id: 'people-browser-account' } } } }
+  '@/runtime/account/CloudAccountContext': `import { useSyncExternalStore } from 'react';
+  const subscribe = listener => window.peopleProof.subscribe('context', listener);
+  export function useCloudAccount() {
+    return useSyncExternalStore(subscribe, () => window.peopleProof.account())
   }`,
   '@/ipc': `export const rendererIpc = {
     people: {
       getPeopleCatalog: () => window.peopleProof.invoke('getPeopleCatalog'),
       createPerson: request => window.peopleProof.invoke('createPerson', request),
-      onPeopleChanged: () => window.peopleProof.subscribe(),
+      onPeopleChanged: listener => window.peopleProof.subscribe('people', listener),
     },
     app: { account: {
-      onCloudAccountSnapshotChanged: () => window.peopleProof.subscribe(),
-      onCloudAccountSessionInvalidated: () => window.peopleProof.subscribe(),
+      onCloudAccountSnapshotChanged: listener => window.peopleProof.subscribe('account', listener),
+      onCloudAccountSessionInvalidated: listener => window.peopleProof.subscribe('invalidated', listener),
     } },
   }`,
 }
@@ -131,6 +133,77 @@ test('人才库只浏览系统简历，分类、搜索、详情和窄屏均不�
       assert.deepEqual(result.people, [])
       assert(result.calls.every((call) => call.method === 'getPeopleCatalog'))
       assert.deepEqual(result.unhandled, [])
+      assert.deepEqual(errors, [])
+    }
+  )
+})
+
+test('同一账号同步保留人才库滚动和详情，换号及退出丢弃旧目录回执', { timeout: 45000 }, async () => {
+  await withRendererBrowser(
+    { fixturePath, boundaryModules, plugins: [tailwindcss()] },
+    async ({ page, url, errors }) => {
+      const releaseRead = () =>
+        page.evaluate(async () => {
+          window.peopleProof.releaseRead()
+          await new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve))
+          )
+        })
+      await page.setViewportSize({ width: 900, height: 520 })
+      await page.goto(url)
+      const results = page.getByRole('region', { name: '人才简历', exact: true })
+      await results.locator('article').first().waitFor()
+      const element = await results.elementHandle()
+      assert(element)
+      const bottom = await results.evaluate((node) => {
+        node.scrollTop = node.scrollHeight
+        return node.scrollTop
+      })
+      assert(bottom > 200, '真实列表必须能够滚动')
+      for (let index = 0; index < 3; index++) {
+        await page.evaluate(() => {
+          window.peopleProof.holdNextRead()
+          window.peopleProof.updateAccount()
+        })
+        await page.waitForFunction(() => window.peopleProof.snapshot().pending === 1)
+        assert.equal(
+          await element.evaluate((node) => node.isConnected),
+          true,
+          '后台同步不能卸载滚动区域'
+        )
+        assert.equal(await results.evaluate((node) => node.scrollTop), bottom)
+        await releaseRead()
+        await page.waitForFunction(() => window.peopleProof.snapshot().pending === 0)
+        assert.equal(await results.evaluate((node) => node.scrollTop), bottom)
+      }
+      await results.locator('article').last().getByRole('button').click()
+      const profile = page.getByRole('dialog')
+      await profile.waitFor()
+      await page.evaluate(() => {
+        window.peopleProof.holdNextRead()
+        window.peopleProof.updateAccount()
+      })
+      await page.waitForFunction(() => window.peopleProof.snapshot().pending === 1)
+      assert.equal(await profile.isVisible(), true, '账号同步不能关闭正在查看的简历')
+      await page.evaluate(() => window.peopleProof.updateAccount('other-account'))
+      await page.getByRole('heading', { name: '新账号专属简历', exact: true }).waitFor()
+      await profile.waitFor({ state: 'hidden' })
+      await releaseRead()
+      await page.waitForFunction(() => window.peopleProof.snapshot().pending === 0)
+      assert.equal(
+        await page.getByRole('heading', { name: '新账号专属简历', exact: true }).isVisible(),
+        true
+      )
+      await page.evaluate(() => {
+        window.peopleProof.holdNextRead()
+        window.peopleProof.updateAccount('other-account')
+      })
+      await page.waitForFunction(() => window.peopleProof.snapshot().pending === 1)
+      await page.evaluate(() => window.peopleProof.invalidateAccount())
+      await page.waitForFunction(() => document.querySelectorAll('article').length === 0)
+      await releaseRead()
+      await page.waitForFunction(() => window.peopleProof.snapshot().pending === 0)
+      assert.equal(await page.locator('article').count(), 0)
       assert.deepEqual(errors, [])
     }
   )

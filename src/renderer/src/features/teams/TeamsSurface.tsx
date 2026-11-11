@@ -40,7 +40,7 @@ export function TeamsSurface(workbenchProps: ExecutionWorkbenchProps): ReactElem
   const { t, locale } = useI18n()
   const { state: account } = useCloudAccount()
   const model = useTeams()
-  const peopleModel = usePeople(account.status === 'ready')
+  const peopleModel = usePeople(account.status === 'ready' ? account.snapshot.account.id : null)
   const people = peopleModel.catalog?.people ?? []
   const [search, setSearch] = useSearchParams()
   const [creating, setCreating] = useState(false)

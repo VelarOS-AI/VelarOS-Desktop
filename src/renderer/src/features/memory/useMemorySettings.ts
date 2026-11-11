@@ -48,7 +48,7 @@ export function useMemorySettings() {
   const { state: account } = useCloudAccount()
   const memoryConfig = useAppConfig().memory
   const { config, setConfig } = memoryConfig
-  const people = usePeople(account.status === 'ready')
+  const people = usePeople(account.status === 'ready' ? account.snapshot.account.id : null)
   const [selectedPersonId, setSelectedPersonId] = useState<Nullable<string>>(null)
   const [page, setPage] = useState(1)
   const [accountRevision, setAccountRevision] = useState(0)

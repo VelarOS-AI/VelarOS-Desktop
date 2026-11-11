@@ -15,6 +15,12 @@ import { translateMessage } from '@/i18n/core/i18n.shared'
 
 const calls = []
 const unhandled = []
+const listeners = new Map()
+const pending = []
+let holdNextRead = false
+let account = {
+  state: { status: 'ready', snapshot: { account: { id: 'people-browser-account' } } },
+}
 const i18n = {
   locale: 'zh-CN',
   setLocale: async () => {},
@@ -22,12 +28,61 @@ const i18n = {
 }
 window.addEventListener('unhandledrejection', (event) => unhandled.push(String(event.reason)))
 
+function emit(kind, value) {
+  for (const listener of [...(listeners.get(kind) ?? [])]) listener(value)
+}
+
+function catalog() {
+  return {
+    templates:
+      account.state.snapshot.account.id === 'other-account'
+        ? [
+            ...SystemPersonTemplates,
+            {
+              ...SystemPersonTemplates[0],
+              id: 'e6b2f0c9-c89e-4d54-9ddb-ce300c4841b6',
+              origin: 'custom',
+              name: '新账号专属简历',
+            },
+          ]
+        : SystemPersonTemplates,
+    people: [],
+  }
+}
+
 window.peopleProof = {
-  subscribe: () => () => {},
+  account: () => account,
+  subscribe(kind, listener) {
+    if (!listeners.has(kind)) listeners.set(kind, new Set())
+    listeners.get(kind).add(listener)
+    return () => listeners.get(kind).delete(listener)
+  },
+  holdNextRead() {
+    holdNextRead = true
+  },
+  releaseRead() {
+    pending.shift()?.()
+  },
+  updateAccount(id = 'people-browser-account') {
+    account = { state: { status: 'ready', snapshot: { account: { id } } } }
+    emit('context')
+    emit('account', account.state.snapshot)
+  },
+  invalidateAccount() {
+    account = { state: { status: 'signed-out' } }
+    emit('context')
+    emit('invalidated')
+  },
   invoke(method, request) {
     calls.push({ method, request: structuredClone(request) })
-    if (method === 'getPeopleCatalog')
-      return Promise.resolve(Result.ok({ templates: SystemPersonTemplates, people: [] }))
+    if (method === 'getPeopleCatalog') {
+      const result = Result.ok(catalog())
+      if (holdNextRead) {
+        holdNextRead = false
+        return new Promise((resolve) => pending.push(() => resolve(result)))
+      }
+      return Promise.resolve(result)
+    }
     throw new Error(`浏览人才库时不应执行写入：${method}`)
   },
   message: i18n.t,
@@ -36,6 +91,7 @@ window.peopleProof = {
       templates: structuredClone(SystemPersonTemplates),
       people: [],
       calls: structuredClone(calls),
+      pending: pending.length,
       unhandled: [...unhandled],
     }
   },
