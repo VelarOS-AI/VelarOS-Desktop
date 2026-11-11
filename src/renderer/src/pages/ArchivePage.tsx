@@ -66,6 +66,7 @@ interface ArchivedFolderMemberView {
 type PendingDelete =
   | { kind: 'folder'; folder: ArchivedFolderView }
   | { kind: 'workspace'; folder: ArchivedFolderView; member: ChatSessionListItem }
+  | { kind: 'session'; member: ChatSessionListItem }
 
 /** 只在「整条已归档、且还有别的工作区」时出现——它是唯一一次会改写整条对话归档态的成员操作。 */
 interface PendingWorkspaceRestore {
@@ -113,6 +114,7 @@ export default function ArchivePage(): ReactElement {
   const {
     archivedFolderGroups,
     archivedWorkspaceGroups,
+    archivedRootSessions,
     deleteSession,
     deleteWorkspace,
     deletingSessionId,
@@ -433,8 +435,14 @@ export default function ArchivePage(): ReactElement {
     )
   }
 
-  const hasArchives = !isEmpty(archivedFolders) || !isEmpty(archivedWorkspaces)
-  const hasMatches = !isEmpty(matchedFolders) || !isEmpty(matchedWorkspaces)
+  const matchedSessions = archivedRootSessions.filter(
+    (session) =>
+      !normalizedQuery || session.title.toLocaleLowerCase(locale).includes(normalizedQuery)
+  )
+  const hasArchives =
+    !isEmpty(archivedFolders) || !isEmpty(archivedWorkspaces) || !isEmpty(archivedRootSessions)
+  const hasMatches =
+    !isEmpty(matchedFolders) || !isEmpty(matchedWorkspaces) || !isEmpty(matchedSessions)
   const hasQuery = !!query.trim()
   const pendingDeleteTitle = pendingDelete
     ? pendingDelete.kind === 'folder'
@@ -442,7 +450,7 @@ export default function ArchivePage(): ReactElement {
       : pendingDelete.member.workspaceTitle
     : ''
   const pendingDeleteDescription =
-    pendingDelete?.kind === 'workspace'
+    pendingDelete?.kind === 'workspace' || pendingDelete?.kind === 'session'
       ? t('archive.deleteWorkspaceDialogDescription')
       : t('archive.deleteDialogDescription')
 
@@ -481,6 +489,47 @@ export default function ArchivePage(): ReactElement {
           </section>
         ) : (
           <div className={styles.sections}>
+            {!isEmpty(matchedSessions) && (
+              <section className={styles.section}>
+                <div className={styles.sectionHeader}>
+                  <h2>{t('archive.sectionSessions')}</h2>
+                </div>
+                <div className={styles.sessionCard}>
+                  {matchedSessions.map((session) => (
+                    <article key={session.id} className={styles.workspacePreviewRow}>
+                      <div className={styles.sessionMeta}>
+                        <strong>{session.title || t('sidebar.newChat')}</strong>
+                      </div>
+                      <div className={styles.workspacePreviewActions}>
+                        <Button
+                          variant="secondary"
+                          disabled={isPresent(deletingSessionId)}
+                          onClick={() =>
+                            void unarchiveWorkspace(session.id).catch((error) =>
+                              showActionError(
+                                error,
+                                'archive.restoreErrorTitle',
+                                'archive.restoreErrorFallback'
+                              )
+                            )
+                          }
+                        >
+                          {t('archive.restore')}
+                        </Button>
+                        <IconButton
+                          label={t('archive.deletePermanently')}
+                          variant="destructiveGhost"
+                          disabled={isPresent(deletingSessionId)}
+                          onClick={() => setPendingDelete({ kind: 'session', member: session })}
+                        >
+                          <TrashIcon size={15} />
+                        </IconButton>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )}
             {!isEmpty(matchedFolders) && (
               <section className={styles.section}>
                 <div className={styles.sectionHeader}>

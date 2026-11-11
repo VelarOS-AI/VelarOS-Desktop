@@ -31,7 +31,7 @@ void describe('chat space switcher model', () => {
     })
     try {
       const { folder, session } = createFreshFolder({ space: 'project' })
-      const initial = { folders: [folder], sessions: [session], activeFolderId: folder.id }
+      const initial = { folders: [folder], sessions: [session], activeSessionId: session.id }
       const state = selectOrCreateFolderMemberSession(initial, folder.id, {
         space: id,
         projectRef: '/project',

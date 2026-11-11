@@ -92,7 +92,7 @@ function installUsageRecords(records) {
     activeMemberSessionId: session.id,
   }
   flushSync(() =>
-    setChatState({ sessions: [session], folders: [folder], activeFolderId: folder.id })
+    setChatState({ sessions: [session], folders: [folder], activeSessionId: session.id })
   )
 }
 

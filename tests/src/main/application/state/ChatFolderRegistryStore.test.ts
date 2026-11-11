@@ -25,8 +25,8 @@ void test('a missing registry is empty; malformed or unreadable registries fail 
 
 function selectedSnapshot(): ChatFolderRegistrySnapshot {
   return {
-    version: 1,
-    activeFolderId: 'folder',
+    version: 2,
+    activeSessionId: 'folder-one',
     updatedAt: 1,
     folders: ['folder', 'other'].map((id) => ({
       id,
@@ -42,7 +42,7 @@ function selectedSnapshot(): ChatFolderRegistrySnapshot {
   }
 }
 
-void test('empty teams retain their metadata through sync and async persistence and restart', async (t) => {
+void test('empty folders retain user metadata without selecting a conversation', async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'empty-team-registry-'))
   t.after(() => rm(directory, { recursive: true, force: true }))
   const path = join(directory, 'folders.json')
@@ -59,11 +59,12 @@ void test('empty teams retain their metadata through sync and async persistence 
     activeMemberSessionId: '',
   }
   snapshot.folders[0] = emptyTeam
+  snapshot.activeSessionId = null
   const store = new ChatFolderRegistryStore(() => path)
   store.saveSync(snapshot)
   const reopened = new ChatFolderRegistryStore(() => path)
   assert.deepEqual((await reopened.load())?.folders[0], emptyTeam)
-  assert.equal(await reopened.loadActiveMemberSessionId(), null)
+  assert.equal(await reopened.loadActiveSessionId(), null)
   await reopened.save(snapshot)
   assert.deepEqual((await new ChatFolderRegistryStore(() => path).load())?.folders[0], emptyTeam)
 })
@@ -74,36 +75,32 @@ void test('registry reads wait for previously admitted selection writes', async 
   const store = new ChatFolderRegistryStore(() => join(directory, 'folders.json'))
   const snapshot = selectedSnapshot()
   await store.save(snapshot)
-  snapshot.folders[0]!.activeMemberSessionId = 'folder-two'
+  snapshot.activeSessionId = 'folder-two'
   const saving = store.save(snapshot)
-  const selected = await store.loadActiveMemberSessionId()
+  const selected = await store.loadActiveSessionId()
   await saving
   assert.equal(selected, 'folder-two')
 })
 
-void test('startup does not guess a different member or group when selection is absent or archived', async (t) => {
+void test('startup preserves explicit standalone selection and excludes archived folder selections', async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'folder-selection-startup-'))
   t.after(() => rm(directory, { recursive: true, force: true }))
   const store = new ChatFolderRegistryStore(() => join(directory, 'folders.json'))
-  for (const selection of [
-    'valid',
-    'none',
-    'missing-group',
-    'missing-member',
-    'archived-group',
-    'archived-member',
-  ]) {
+  for (const selection of ['valid', 'none', 'standalone', 'archived-group', 'archived-member']) {
     const snapshot = selectedSnapshot()
-    if (selection === 'none') snapshot.activeFolderId = ''
-    if (selection === 'missing-group') snapshot.activeFolderId = 'missing'
-    if (selection === 'missing-member') snapshot.folders[0]!.activeMemberSessionId = 'other-one'
+    if (selection === 'none') snapshot.activeSessionId = null
+    if (selection === 'standalone') snapshot.activeSessionId = 'standalone-session'
     if (selection === 'archived-group') snapshot.folders[0]!.archivedAt = 1
     if (selection === 'archived-member')
       snapshot.folders[0]!.archivedMembers = [{ memberSessionId: 'folder-one', archivedAt: 1 }]
     await store.save(snapshot)
     assert.equal(
-      await store.loadActiveMemberSessionId(),
-      selection === 'valid' ? 'folder-one' : null,
+      await store.loadActiveSessionId(),
+      selection === 'valid'
+        ? 'folder-one'
+        : selection === 'standalone'
+          ? 'standalone-session'
+          : null,
       selection
     )
   }

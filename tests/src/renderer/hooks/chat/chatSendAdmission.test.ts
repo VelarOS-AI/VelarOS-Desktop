@@ -42,7 +42,7 @@ function fixture(
 ) {
   const { session: unassignedSession, folder } = createFreshFolder()
   const session = { ...unassignedSession, personId: PersonId }
-  setChatState({ sessions: [session], folders: [folder], activeFolderId: folder.id })
+  setChatState({ sessions: [session], folders: [folder], activeSessionId: session.id })
   const calls: string[] = []
   const send = createChatExecutionSendMessage(
     {
@@ -83,13 +83,7 @@ function fixture(
 void test('sending from the welcome page materializes its placeholder instead of choosing another folder', async () => {
   const f = fixture()
   const previous = getChatState().sessions[0]!
-  setChatState((state) => ({ ...state, activeFolderId: '' }))
-  chatStore.setState(({ placeholder }) => ({
-    placeholder: {
-      ...placeholder!,
-      session: { ...placeholder!.session, personId: PersonId },
-    },
-  }))
+  setChatState((state) => ({ ...state, activeSessionId: null }))
   const placeholder = chatStore.getState().placeholder!.session
   assert.notEqual(placeholder.id, previous.id)
 
@@ -228,19 +222,16 @@ void test('a missing explicit session fails before effects and never falls back 
 
 void test('the exact current placeholder may materialize while a stale placeholder id cannot redirect', async () => {
   const f = fixture()
-  setChatState({ sessions: [], folders: [], activeFolderId: '' })
-  chatStore.setState(({ placeholder }) => ({
-    placeholder: {
-      ...placeholder!,
-      session: { ...placeholder!.session, personId: PersonId },
-    },
-  }))
+  setChatState({ sessions: [], folders: [], activeSessionId: '' })
+  assert.equal(chatStore.getState().placeholder!.session.personId, null)
+  assert.equal(chatStore.getState().placeholder!.session.folderId, null)
   const id = chatStore.getState().placeholder!.session.id
   assert.equal(await f.send(submission(), { sessionId: id }), true)
   assert.equal(
     getChatState().sessions.some((session) => session.id === id),
     true
   )
+  assert.deepEqual(getChatState().folders, [])
   assert.equal(await f.send(submission(), { sessionId: `${id}-stale` }), false)
 })
 

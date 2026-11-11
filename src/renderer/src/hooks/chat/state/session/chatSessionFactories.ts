@@ -76,6 +76,8 @@ type WorkspaceContextRuntimeFields = Omit<
   | 'personId'
   | 'folderId'
   | 'title'
+  | 'titleManuallyEdited'
+  | 'archivedAt'
   | 'isMemberPinned'
   | 'space'
   | 'resourceView'
@@ -104,20 +106,6 @@ const createWorkspaceContextRuntimeFields = (createdAt: number): WorkspaceContex
   messagePaging: null,
 })
 
-function deriveWorkspaceContextTitle(rootPath: Nullable<string>, fallback: string): string {
-  if (!rootPath) return fallback
-  const parts = rootPath.split('/').filter((part) => !!part)
-  return parts.at(-1) || fallback
-}
-
-function deriveBrowserWorkspaceContextTitle(browserSiteUrl: Nullable<string>): string {
-  if (!browserSiteUrl) return 'Browser'
-  const withoutProtocol = browserSiteUrl.replace(/^[a-z][a-z0-9+.-]*:\/\//iu, '')
-  const hostWithAuth = withoutProtocol.split(/[/?#]/u)[0]?.trim()
-  const host = hostWithAuth?.split('@').pop()?.split(':')[0]?.trim()
-  return host || 'Browser'
-}
-
 interface CreateWorkspaceContextOptions {
   id?: string
   personId?: LooseOptional<string>
@@ -139,10 +127,10 @@ interface CreateWorkspaceContextOptions {
 
 function createWorkspaceContext({
   id = genWorkspaceContextId(),
-  personId,
+  personId = null,
   folderId,
   title,
-  space = WorkspaceSpaceKind.Project,
+  space = WorkspaceSpaceKind.System,
   resourceView = isSiteBoundSpace(space) ? 'browser' : 'files',
   rootPath = null,
   browserSiteUrl = null,
@@ -161,12 +149,10 @@ function createWorkspaceContext({
   return {
     id,
     personId,
+    archivedAt: null,
+    titleManuallyEdited: false,
     folderId: toNullable(folderId?.trim()),
-    title:
-      title?.trim() ||
-      (isSiteBoundSpace(space)
-        ? deriveBrowserWorkspaceContextTitle(normalizedBrowserSiteUrl)
-        : deriveWorkspaceContextTitle(normalizedRootPath, 'Workspace')),
+    title: title?.trim() ?? '',
     isMemberPinned: false,
     space,
     resourceView,
@@ -231,13 +217,15 @@ interface CreateSessionOptions {
 /** 创建一个工作区固定的成员会话（ChatSession）。 */
 export function createSession(options: CreateSessionOptions = {}): ChatSession {
   const id = options.id ?? genSessionId()
-  const folderId = options.folderId === null ? null : (toNullable(options.folderId?.trim()) ?? id)
+  const folderId = toNullable(options.folderId?.trim())
   return createWorkspaceContext({
     id,
     personId: options.personId ?? null,
     folderId,
     title: toOptional(options.title),
-    space: options.space ?? WorkspaceSpaceKind.System,
+    space:
+      options.space ??
+      (options.projectRef ? WorkspaceSpaceKind.Project : WorkspaceSpaceKind.System),
     resourceView: options.resourceView,
     rootPath: options.projectRef,
     browserSiteUrl: options.browserSiteUrl,

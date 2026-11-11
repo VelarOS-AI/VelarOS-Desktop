@@ -24,10 +24,8 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { goalArtifact } from '../../domain/rules/ConversationRules'
 import type { ConversationRuntimeApi } from '../runtime/ConversationRuntime'
-import type { ChatFolderRegistryStore } from '../state/ChatFolderRegistryStore'
 import type { StreamRecoveryStoreApi } from '../state/StreamRecoveryStore'
 interface ChatServiceOptions {
-  folderRegistryStore: ChatFolderRegistryStore
   conversationRuntime: ConversationRuntimeApi
   recordHookEvent?: (event: VelarHookEventInput) => void
   streamRecovery: Pick<StreamRecoveryStoreApi, 'recordEvent' | 'getSnapshots'>
@@ -53,12 +51,9 @@ interface ChatServiceOptions {
 class ChatService {
   private readonly conversationRuntime: ConversationRuntimeApi
   private readonly log = Log.tag('ChatService')
-  /** 产品文件夹注册表及其写队列由组合根注入。 */
-  private readonly folderRegistryStore: ChatFolderRegistryStore
   private readonly hookEventRecorder: Nullable<(event: VelarHookEventInput) => void>
 
   constructor(private readonly options: ChatServiceOptions) {
-    this.folderRegistryStore = options.folderRegistryStore
     this.conversationRuntime = options.conversationRuntime
     this.hookEventRecorder = toNullable(options.recordHookEvent)
   }
@@ -74,11 +69,6 @@ class ChatService {
     signal?: AbortSignal
   ): Promise<void> {
     authorization.assertCurrent()
-    if (payload.hookSubmission) {
-      const folders = (await this.folderRegistryStore.load())?.folders ?? []
-      if (!folders.some((folder) => folder.memberSessionIds.includes(payload.sessionId)))
-        throw new AppError('VALIDATION', 'Hook target session is not registered.')
-    }
     const runtime = this.conversationRuntime.resolve(payload.sessionId)
     const confirmSubmitted = (): void => {
       this.recordHookEvent('chat.send.accepted', payload.sessionId, {

@@ -1,3 +1,5 @@
+import { isConversationTurnInputMessage } from '@velaros/ipc/protocol'
+
 import { type ChatSession } from '@/hooks/chat/runtime/hooks/useChat/index'
 import { type ChatMessage } from '@/hooks/chat/runtime/models/chatTypes'
 
@@ -7,6 +9,7 @@ import { createRuntimeState } from './chatSessionFactories'
 import {
   appendAssistantFeedbackMessage,
   buildAssistantFailureMessage,
+  deriveSessionTitle,
 } from './chatSessionMessageState'
 import { appendTraceEvent, createTraceEvent } from './chatSessionTraceState'
 
@@ -15,7 +18,6 @@ function applySendStartToSession(session: ChatSession, summary: string): ChatSes
 
   return {
     ...session,
-    // member.title = 工作区身份名，保持不变；对话名由 folder 层按消息派生。
     updatedAt: startedAt,
     isStreaming: true,
     runtime: {
@@ -47,8 +49,13 @@ function applyOptimisticUserMessageToSession(
   const baseSession = session.messages.some((message) => message.id === userMessage.id)
     ? session
     : {
-        // member.title = 工作区身份名，保持不变；对话名由 folder 层按消息派生。
         ...session,
+        title:
+          !session.titleManuallyEdited &&
+          !session.messages.some(isConversationTurnInputMessage) &&
+          !session.messagePaging?.totalCount
+            ? deriveSessionTitle([userMessage])
+            : session.title,
         messages: [...session.messages, userMessage],
       }
 

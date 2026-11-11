@@ -153,11 +153,10 @@ void test('队列经 JSON 冷恢复保留内容、附件、思考深度和会话
     {
       id: 'review',
       generation: '00000000-0000-4000-8000-000000000001',
-      grants: ['feature:review'],
     },
   ]
   const first = original.enqueue('a', { ...input('引导一'), thinkingDepth: 'high', features })
-  features[0].grants.push('velaros:project')
+  features[0].id = 'changed-after-enqueue'
   original.enqueue('a', input('引导二'))
   original.enqueue('b', input('另一个会话'))
   await waitForComposerFiles()
@@ -179,8 +178,7 @@ void test('队列经 JSON 冷恢复保留内容、附件、思考深度和会话
   assert.deepEqual(restored.snapshot('a').drafts[0].features, [
     {
       id: 'review',
-      generation: features[0].generation,
-      grants: ['feature:review'],
+      generation: '00000000-0000-4000-8000-000000000001',
     },
   ])
   assert.equal(await restored.snapshot('a').drafts[0].files[0].text(), 'document')

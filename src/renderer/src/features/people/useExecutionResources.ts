@@ -42,12 +42,7 @@ export function useExecutionResources(sessionId: string) {
 
   const assertCurrent = (): void => {
     const current = getChatState().sessions.find((entry) => entry.id === scope.sessionId)
-    if (
-      currentScope.current !== scope ||
-      !current ||
-      current.personId === undefined ||
-      current.personId !== scope.personId
-    )
+    if (currentScope.current !== scope || !current || current.personId !== scope.personId)
       throw createAbortError()
   }
   const mutate = async (operation: () => Promise<void>): Promise<boolean> => {

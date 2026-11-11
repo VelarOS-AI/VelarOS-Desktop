@@ -47,7 +47,7 @@ function fixture() {
     folders: {
       save: async () => {},
       saveSync: () => {},
-      loadActiveMemberSessionId: async () => 'session',
+      loadActiveSessionId: async () => 'session',
     },
     recovery: {
       acknowledge: async (_id, sequence) => {

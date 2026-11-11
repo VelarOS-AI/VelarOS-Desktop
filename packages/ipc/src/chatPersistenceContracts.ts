@@ -160,7 +160,7 @@ interface ChatSessionSearchMatch {
 /** 按成员会话分组的搜索结果。 */
 export interface ChatSessionSearchResultGroup {
   sessionId: string
-  folderId: string
+  folderId: Nullable<string>
   title: string
   createdAt: number
   updatedAt: number

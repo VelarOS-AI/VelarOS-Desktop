@@ -2,6 +2,5 @@ export { WorkspaceSession } from '../../../../src/main/application/runtime/Works
 export { FeatureService } from '../../../../src/main/application/services/FeatureService'
 export { createShellHostRegistry } from '../../../../src/main/application/services/ShellHostRegistry'
 export { FeatureImport } from '../../../../src/main/infrastructure/storage/FeatureImport'
-export { FeatureStore } from '../../../../src/main/infrastructure/storage/FeatureStore'
 export { PluginStore } from '../../../../src/main/infrastructure/storage/PluginStore'
 export { spaceRegistry } from '../../../../src/shared/capabilities/DesktopCapabilityScopeDescriptors'

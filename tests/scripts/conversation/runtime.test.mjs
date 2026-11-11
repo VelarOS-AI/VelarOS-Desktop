@@ -60,7 +60,6 @@ const {
   createConversationFixtureIdentity,
   AgentFeedbackService,
   FeatureService,
-  FeatureStore,
   FeatureImport,
   PluginStore,
 
@@ -104,6 +103,52 @@ test('child Person binding survives storage reopen and rejects identity replacem
     code: 'CONFLICT',
   })
 })
+
+test(
+  'project defaults preload knowledge without restricting basic conversation tools',
+  { timeout: 30000 },
+  async (t) => {
+    let phase = 'basic'
+    const counts = new Map()
+    const f = await fixture(
+      t,
+      async function* (input) {
+        const count = (counts.get(phase) ?? 0) + 1
+        counts.set(phase, count)
+        assert.equal(input.instructions.includes('## 确认项目与执行位置'), phase === 'person')
+        yield {
+          type: 'text',
+          text:
+            count === 1
+              ? execute(
+                  input,
+                  `
+      import assert from 'node:assert/strict';
+      import {list} from 'velaros:features';
+      import {commit} from 'velaros:project';
+      const feature=(await list()).find(item=>item.id==='@velaros-ai/skill-project');
+      assert.equal(feature.selected,${phase === 'person'});
+      const receipt=await commit({projectRoot:process.cwd(),changes:[{path:'${phase}-project.txt',before:null,after:'${phase}'}]});
+      assert.equal(receipt.status,'applied');
+    `
+                )
+              : done(input, '项目工具及默认引用已核验。'),
+        }
+        yield { type: 'finish', reason: 'stop' }
+      },
+      { fixtureCapabilities: ['@velaros-ai/skill-project'] }
+    )
+    for (phase of ['basic', 'person']) {
+      const value = request(f.workspace)
+      if (phase === 'basic') value.personId = null
+      const run = f.runtime.resolve('session').submit(value)
+      await run.accepted
+      await run.completed
+      assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-8)))
+      assert.equal(await readFile(join(f.workspace, `${phase}-project.txt`), 'utf8'), phase)
+    }
+  }
+)
 
 test('Person 可视化能力通过真实 Node 与宿主 SDK 交付小部件', { timeout: 60000 }, async (t) => {
   const f = await fixture(
@@ -792,6 +837,7 @@ async function fixture(t, generate, overrides = {}) {
         ...builtinSkillDirectories(),
         ...[
           'problem-feedback',
+          'project',
           'office',
           'computeruse',
           ...(overrides.fixtureFeatures ? ['visualization'] : []),
@@ -804,10 +850,6 @@ async function fixture(t, generate, overrides = {}) {
   const featureDirectory = join(directory, 'features')
   const features = new FeatureService(
     skills,
-    new FeatureStore(
-      featureDirectory,
-      createExclusiveSqliteLock(() => new DatabaseSync(join(featureDirectory, 'lock.sqlite')))
-    ),
     new FeatureImport(join(featureDirectory, 'staging')),
     new PluginStore(join(directory, 'plugins'), join(root, 'resources/plugins')),
     {
@@ -3529,7 +3571,6 @@ test(
         description: 'Proves on-demand activation and capability authorization.',
         version: '1.0.0',
         instructions: 'SKILL.md',
-        implicit: true,
       })
     )
     await writeFile(
@@ -3571,7 +3612,7 @@ test(
               let imported=false;
               try { await import('conversation-proof'); imported=true } catch {}
               assert.equal(imported,false,'Dependencies must stay unloaded until activation');
-              assert.equal((await list()).find(feature=>feature.id==='conversation-proof').enabled,true);
+              assert.equal((await list()).find(feature=>feature.id==='conversation-proof').installed,true);
               const [first,second]=await Promise.all([load({id:'conversation-proof'}),load({id:'conversation-proof'})]);
               assert.equal(first.instructions,${JSON.stringify(instructions)});
               assert.deepEqual(first,second);
@@ -3583,8 +3624,8 @@ test(
           return
         }
         if (call === 3) {
-          await f.options.features.setEnabled('conversation-proof', false)
-          await f.options.features.setEnabled('conversation-proof', true)
+          await writeFile(join(source, 'SKILL.md'), `${instructions}\nUpdated installation.`)
+          await f.options.features.install({ path: source, requestId: crypto.randomUUID() })
           const current = (await f.options.features.catalog()).find(
             (feature) => feature.id === 'conversation-proof'
           )
@@ -3721,7 +3762,7 @@ test(
       },
       { feedback, fixtureCapabilities: ['@velaros-ai/skill-problem-feedback'] }
     )
-    const installed = (await f.options.features.runtime().list()).find(
+    const installed = (await f.options.features.runtime.list()).find(
       (skill) => skill.manifest.name === '@velaros-ai/skill-problem-feedback'
     )
     assert.equal(installed.builtin, true)

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { createFreshFolder } from '@/hooks/chat/state/session/chatSessionFactories'
+import { createFreshFolder, createSession } from '@/hooks/chat/state/session/chatSessionFactories'
 import {
   getSelectedChatFolder,
   getSelectedChatSession,
@@ -16,18 +16,18 @@ function fixture() {
     state: {
       folders: [selected.folder, other.folder],
       sessions: [other.session, selected.session],
-      activeFolderId: selected.folder.id,
+      activeSessionId: selected.session.id,
     },
   }
 }
 
-void test('selection follows the explicit folder and preserves empty, missing and archived selections', () => {
+void test('selection follows the actual session identity and excludes missing or archived selections', () => {
   const { state, selected } = fixture()
   assert.strictEqual(getSelectedChatFolder(state), selected.folder)
   assert.strictEqual(getSelectedChatSession(state), selected.session)
-  for (const activeFolderId of ['', 'missing']) {
-    assert.equal(getSelectedChatFolder({ ...state, activeFolderId }), null)
-    assert.equal(getSelectedChatSession({ ...state, activeFolderId }), null)
+  for (const activeSessionId of [null, 'missing']) {
+    assert.equal(getSelectedChatFolder({ ...state, activeSessionId }), null)
+    assert.equal(getSelectedChatSession({ ...state, activeSessionId }), null)
   }
   const archived = {
     ...state,
@@ -37,7 +37,7 @@ void test('selection follows the explicit folder and preserves empty, missing an
   assert.equal(getSelectedChatSession(archived), null)
 })
 
-void test('member recovery stays inside the selected folder and excludes archived members', () => {
+void test('an archived selection never silently selects another folder member', () => {
   const { state, selected, other } = fixture()
   const visible = { ...createFreshFolder().session, folderId: selected.folder.id }
   const folder = {
@@ -50,8 +50,20 @@ void test('member recovery stays inside the selected folder and excludes archive
     folders: [folder, other.folder],
     sessions: [...state.sessions, visible],
   }
-  assert.strictEqual(getSelectedChatSession(recovered), visible)
+  assert.equal(getSelectedChatSession(recovered), null)
+  assert.strictEqual(getSelectedChatSession({ ...recovered, activeSessionId: visible.id }), visible)
   assert.equal(getSelectedChatSession({ ...recovered, sessions: state.sessions }), null)
+})
+
+void test('a standalone conversation is selected without creating a folder', () => {
+  const session = createSession()
+  const state = { folders: [], sessions: [session], activeSessionId: session.id }
+  assert.strictEqual(getSelectedChatSession(state), session)
+  assert.equal(getSelectedChatFolder(state), null)
+  assert.equal(
+    getSelectedChatSession({ ...state, sessions: [{ ...session, archivedAt: 1 }] }),
+    null
+  )
 })
 
 void test('inconsistent member references cannot select a session owned by another folder', () => {

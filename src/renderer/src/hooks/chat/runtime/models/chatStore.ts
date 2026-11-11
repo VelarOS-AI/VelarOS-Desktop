@@ -10,22 +10,13 @@ import { createStore, type StoreApi } from 'zustand/vanilla'
 import { isFunction } from '@velaros-ai/velaros/core'
 
 import { createInitialState, sortSessions } from '../../state/session/chatFolderState'
-import { createFreshFolder } from '../../state/session/chatSessionFactories'
-import {
-  getSelectedChatFolder,
-  getSelectedChatSession,
-} from '../../state/session/chatSessionSelection.pure'
+import { createSession } from '../../state/session/chatSessionFactories'
+import { getSelectedChatSession } from '../../state/session/chatSessionSelection.pure'
 
-import type { ChatFolder, ChatSession, ChatState, QueuedChatSubmission } from './chatTypes'
+import type { ChatSession, ChatState, QueuedChatSubmission } from './chatTypes'
 
 interface PlaceholderConversation {
-  folder: ChatFolder
   session: ChatSession
-}
-
-interface ExecutionSelection {
-  teamId: string
-  sessionId: string
 }
 
 export interface ChatStoreState {
@@ -40,35 +31,18 @@ export interface ChatStoreState {
   queueDrainVersion: number
   /** 没有可见选中成员时持有的占位对话；写入时实体化。 */
   placeholder: Nullable<PlaceholderConversation>
-  /** 只选择团队执行视图，不保存组织关系或另一份会话。 */
-  executionSelection: Nullable<ExecutionSelection>
 }
 
-function createPlaceholderConversation(chat: ChatState): PlaceholderConversation {
-  const activeFolder = getSelectedChatFolder(chat)
-  const placeholder = createFreshFolder()
-  return {
-    folder: placeholder.folder,
-    session: {
-      ...placeholder.session,
-      personId: undefined,
-      folderId: activeFolder?.id ?? placeholder.folder.id,
-    },
-  }
-}
-
-function shouldReusePlaceholder(placeholder: PlaceholderConversation, chat: ChatState): boolean {
-  const activeFolder = getSelectedChatFolder(chat)
-  const expectedFolderId = activeFolder?.id ?? placeholder.folder.id
-  return placeholder.session.folderId === expectedFolderId
+function createPlaceholderConversation(): PlaceholderConversation {
+  return { session: createSession({ personId: null, folderId: null }) }
 }
 
 /** 维护占位会话不变式；chat 未变时保持原引用，避免多余通知。 */
 function reconcilePlaceholder(next: ChatStoreState): ChatStoreState {
   if (!getSelectedChatSession(next.chat)) {
-    if (next.placeholder && shouldReusePlaceholder(next.placeholder, next.chat)) return next
+    if (next.placeholder) return next
 
-    return { ...next, placeholder: createPlaceholderConversation(next.chat) }
+    return { ...next, placeholder: createPlaceholderConversation() }
   }
 
   if (!next.placeholder) return next
@@ -84,7 +58,6 @@ function createChatStoreState(): ChatStoreState {
     queuedSubmissionsBySession: {},
     queueDrainVersion: 0,
     placeholder: null,
-    executionSelection: null,
   })
 }
 
@@ -141,49 +114,14 @@ export function updateChatSession(
 
     const placeholder = prev.placeholder
     if (!getSelectedChatSession(prev.chat) && placeholder && placeholder.session.id === sessionId) {
-      const targetFolder = getSelectedChatFolder(prev.chat)
-      if (targetFolder) {
-        const materializedSession = updater({
-          ...placeholder.session,
-          folderId: targetFolder.id,
-        })
-        return reconcilePlaceholder({
-          ...prev,
-          chat: {
-            ...prev.chat,
-            folders: prev.chat.folders.map((folder) =>
-              folder.id === targetFolder.id
-                ? {
-                    ...folder,
-                    memberSessionIds: folder.memberSessionIds.includes(materializedSession.id)
-                      ? folder.memberSessionIds
-                      : [...folder.memberSessionIds, materializedSession.id],
-                    activeMemberSessionId: materializedSession.id,
-                    updatedAt: Date.now(),
-                  }
-                : folder
-            ),
-            sessions: sortSessions([
-              materializedSession,
-              ...prev.chat.sessions.filter((session) => session.id !== materializedSession.id),
-            ]),
-            activeFolderId: targetFolder.id,
-          },
-        })
-      }
-
+      const session = updater(placeholder.session)
+      if (session === placeholder.session) return prev
       return reconcilePlaceholder({
         ...prev,
         chat: {
-          folders: [placeholder.folder, ...prev.chat.folders],
-          sessions: sortSessions([
-            updater({
-              ...placeholder.session,
-              folderId: placeholder.folder.id,
-            }),
-            ...prev.chat.sessions,
-          ]),
-          activeFolderId: placeholder.folder.id,
+          ...prev.chat,
+          sessions: sortSessions([session, ...prev.chat.sessions]),
+          activeSessionId: session.id,
         },
       })
     }
@@ -235,62 +173,7 @@ export function useChatStore<T>(selector: (state: ChatStoreState) => T): T {
 
 /** 界面显示选中成员；没有真实选中成员时显示欢迎页占位会话。 */
 export function getDisplayedChatSession(
-  state: Pick<ChatStoreState, 'chat' | 'placeholder'> &
-    Partial<Pick<ChatStoreState, 'executionSelection'>> = chatStore.getState()
+  state: Pick<ChatStoreState, 'chat' | 'placeholder'> = chatStore.getState()
 ): ChatSession {
-  if (state.executionSelection) {
-    const selected = state.chat.sessions.find(
-      (session) => session.id === state.executionSelection!.sessionId && session.folderId === null
-    )
-    if (selected) return selected
-  }
   return getSelectedChatSession(state.chat) ?? state.placeholder!.session
-}
-
-/** 选中已准入缓存中的团队会话；不存在时不显示其他会话代替。 */
-export function selectTeamExecution(selection: Nullable<ExecutionSelection>): void {
-  chatStore.setState((state) => {
-    if (
-      state.executionSelection?.teamId === selection?.teamId &&
-      state.executionSelection?.sessionId === selection?.sessionId
-    )
-      return state
-    if (
-      selection &&
-      !state.chat.sessions.some(
-        (session) => session.id === selection.sessionId && session.folderId === null
-      )
-    )
-      throw new RendererError('Team execution session has not been admitted')
-    return {
-      ...state,
-      executionSelection: selection,
-      conversationVersion: state.conversationVersion + 1,
-    }
-  })
-}
-
-/** 换号时只移除团队展示缓存，持久会话与组织资料仍由主进程保留。 */
-export function discardTeamSessionProjections(): string[] {
-  const ids = new Set(
-    chatStore
-      .getState()
-      .chat.sessions.filter((session) => session.folderId === null)
-      .map((session) => session.id)
-  )
-  if (!ids.size) return []
-  chatStore.setState((state) =>
-    reconcilePlaceholder({
-      ...state,
-      executionSelection: null,
-      chat: {
-        ...state.chat,
-        sessions: state.chat.sessions.filter((session) => !ids.has(session.id)),
-      },
-      queuedSubmissionsBySession: Object.fromEntries(
-        Object.entries(state.queuedSubmissionsBySession).filter(([id]) => !ids.has(id))
-      ),
-    })
-  )
-  return [...ids]
 }

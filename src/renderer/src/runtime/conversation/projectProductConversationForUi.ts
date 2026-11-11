@@ -285,16 +285,11 @@ function buildConversationMessageForUi(
 ): ConversationChatMessage {
   const peerOrigin = message.peerOrigin
     ? {
-        relation: message.peerOrigin.relation,
+        ...(message.peerOrigin.relation ? { relation: message.peerOrigin.relation } : {}),
         sessionId: message.peerOrigin.sessionId,
         title: message.peerOrigin.title,
       }
-    : message.teamOrigin
-      ? {
-          sessionId: message.teamOrigin.sessionId,
-          title: message.teamOrigin.title,
-        }
-      : undefined
+    : undefined
   return {
     id: message.id,
     role: message.role,

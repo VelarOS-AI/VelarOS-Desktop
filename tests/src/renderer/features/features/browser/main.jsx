@@ -55,13 +55,11 @@ function feature(id) {
     description: 'Fixture Feature',
     version: '1.0.0',
     prompt: '',
-    implicit: true,
     source: 'native',
     diagnostics: [],
     toolDependencies: [],
     generation: '99883d06-4813-4e5c-8ce7-e270b728176b',
     installed: true,
-    enabled: true,
     builtin: false,
     grants: [],
   }

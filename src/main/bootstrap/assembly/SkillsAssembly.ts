@@ -30,7 +30,7 @@ export function assembleSkills(shells: ShellHostRegistryApi): SkillRegistryApi {
     nodeVersion: resolveStandardNodeVersion(),
     builtins: [
       ...builtinSkillDirectories(runtimeDirectory ? join(runtimeDirectory, 'skills') : undefined),
-      ...['office', 'computeruse', 'visualization'].map((name) =>
+      ...['project', 'office', 'computeruse', 'visualization'].map((name) =>
         join(
           app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'resources'),
           'skills',

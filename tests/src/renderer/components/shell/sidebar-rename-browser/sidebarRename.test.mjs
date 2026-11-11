@@ -43,9 +43,7 @@ test(
         })
       const snapshot = () => proof('snapshot')
       const row = (id) =>
-        page
-          .locator(`[data-sidebar-session-keyboard-item="session:folder:member:${id}"]`)
-          .locator('..')
+        page.locator(`[data-sidebar-session-keyboard-item="session:session:${id}"]`).locator('..')
       const rename = () => row('B').getByRole('button', { name: 'sidebar.rename', exact: true })
       const editor = () => row('B').getByRole('textbox')
       const beginRename = async () => {
@@ -63,16 +61,20 @@ test(
 
       await proof('mount')
       let state = await snapshot()
-      assert.deepEqual(state.aggregateMemberIds, ['A'], 'only current A is in the aggregate list')
+      assert.deepEqual(
+        state.aggregateMemberIds,
+        ['A', 'B', 'C'],
+        'all actual sessions remain independently addressable'
+      )
       assert.deepEqual(state.visibleMemberIds, ['A', 'B', 'C'])
       assert.equal(state.activeMemberId, 'A')
       assert.equal(
         await row('A').getByRole('button', { name: 'sidebar.rename', exact: true }).count(),
-        0
+        1
       )
       assert.equal(
         await row('C').getByRole('button', { name: 'sidebar.rename', exact: true }).count(),
-        0
+        1
       )
       await beginRename()
       assert.equal(await editor().inputValue(), 'System B')
@@ -142,15 +144,15 @@ test(
       assert.deepEqual(state.renames[2], { id: 'B', title: '   ', accepted: false })
       for (const id of ['A', 'C']) {
         assert.equal(
-          await proof('renameDirect', { id, title: 'forbidden rename' }),
-          false,
-          'final store permission must still reject bound project/browser members'
+          await proof('renameDirect', { id, title: `会话 ${id}` }),
+          true,
+          'conversation titles remain editable independently of bound resources'
         )
       }
       state = await snapshot()
       assert.deepEqual(
         state.sessions.map(({ title }) => title),
-        ['Project A', 'Blur title', 'Browser C']
+        ['会话 A', 'Blur title', '会话 C']
       )
       assert.deepEqual(state.notices, [])
       assert.deepEqual(state.unexpectedCalls, [])
@@ -180,7 +182,7 @@ test(
         await page.evaluate(() => window.sidebarRenameProof.mount())
         const snapshot = () => page.evaluate(() => window.sidebarRenameProof.snapshot())
         const item = (id) => page.locator(`[data-sidebar-session-keyboard-item="${id}"]`)
-        const row = (id) => item(`session:folder:member:${id}`).locator('..')
+        const row = (id) => item(`session:session:${id}`).locator('..')
         const folder = item('folder:folder').locator('..').locator('..')
         const outside = page.getByTestId('outside-sidebar')
         const dragMember = async (id, target) => {
@@ -260,11 +262,11 @@ test(
         assert.equal(await page.evaluate(() => document.hasFocus()), true)
         const shortcut = await press('Alt')
         assert.equal(shortcut.prevented, true, JSON.stringify(shortcut))
-        await waitFocusedItem('session:folder:member:A')
+        await waitFocusedItem('session:session:A')
         await press('ArrowUp')
-        await waitFocusedItem('session:folder:member:C')
+        await waitFocusedItem('session:session:C')
         await press('ArrowDown')
-        await waitFocusedItem('session:folder:member:A')
+        await waitFocusedItem('session:session:A')
         await outside.focus()
         for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) {
           assert.equal((await press(key)).prevented, false)
@@ -275,7 +277,7 @@ test(
         }
         assert.equal((await snapshot()).sidebarToggles, 0)
         await press('Alt')
-        await waitFocusedItem('session:folder:member:A')
+        await waitFocusedItem('session:session:A')
         await press('ArrowLeft')
         await waitFocusedItem('header:brand')
         assert.equal((await snapshot()).sidebarToggles, 1)
@@ -285,7 +287,7 @@ test(
         await press('Alt')
         await waitFocusedItem('header:brand')
         await press('ArrowRight')
-        await waitFocusedItem('session:folder:member:A')
+        await waitFocusedItem('session:session:A')
         assert.equal((await snapshot()).sidebarToggles, 2)
 
         const archive = folder.getByRole('button', { name: 'sidebar.archiveFolder', exact: true })
@@ -308,7 +310,7 @@ test(
         await dialog.waitFor({ state: 'hidden' })
         await outside.focus()
         await press('Alt')
-        await waitFocusedItem('session:folder:member:A')
+        await waitFocusedItem('session:session:A')
         const final = await snapshot()
         assert.deepEqual(final.visibleMemberIds, ['B', 'C', 'A'])
         assert.deepEqual(final.notices, [])

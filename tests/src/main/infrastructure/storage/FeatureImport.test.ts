@@ -47,7 +47,7 @@ test('普通 Markdown 自动包装为轻量能力，来源字节保持不变', a
   }
 })
 
-test('Codex 元数据映射展示、显式调用策略和依赖；正文、脚本与相对目录保留', async () => {
+test('Codex 元数据映射展示和依赖，调用策略不成为权限；正文、脚本与相对目录保留', async () => {
   const { source, importer, signal } = await fixture()
   const body =
     '---\nname: report-review\ndescription: Review actual evidence\n---\nRead [reference](references/guide.md), then use scripts/check.mjs.\n'
@@ -68,7 +68,7 @@ test('Codex 元数据映射展示、显式调用策略和依赖；正文、脚�
   try {
     expect(prepared.definition.name).toBe('证据审查')
     expect(prepared.definition.prompt).toBe('最终交付前审查证据')
-    expect(prepared.definition.implicit).toBe(false)
+    expect(Object.hasOwn(prepared.definition, 'implicit')).toBe(false)
     expect(prepared.definition.diagnostics.length).toBe(1)
     expect(await readFile(join(prepared.directory, 'SKILL.md'), 'utf8')).toBe(body)
     expect(await readFile(join(prepared.directory, 'references/guide.md'), 'utf8')).toBe(
@@ -184,7 +184,7 @@ for (const extension of ['zip', 'skill']) {
       expect(prepared.definition.id).toBe('evidence-review')
       expect(prepared.definition.name).toBe('EvidenceReview')
       expect(prepared.definition.source).toBe('codex')
-      expect(prepared.definition.implicit).toBe(false)
+      expect(Object.hasOwn(prepared.definition, 'implicit')).toBe(false)
       expect(prepared.definition.prompt).toBe('Check final evidence')
       expect(
         await importer.readInstructions(prepared.directory, prepared.definition.instructions)

@@ -33,7 +33,7 @@ function initialState() {
     activeMemberSessionId: 'A',
   }
   return {
-    activeFolderId: folder.id,
+    activeSessionId: session.id,
     folders: [folder],
     sessions: ['A', 'B'].map((id) => ({
       ...createSession({ id, folderId: folder.id }),

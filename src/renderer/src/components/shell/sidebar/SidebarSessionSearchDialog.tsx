@@ -33,10 +33,9 @@ interface SidebarSessionSearchDialogProps {
   sessions: ChatSessionListItem[]
   members: ChatSessionListItem[]
   activeSessionId: string
-  activeMemberSessionId: string
   onOpenChange: (open: boolean) => void
   onNavigateChat: () => void
-  onSelectSession: (folderId: string, memberSessionId: string) => void
+  onSelectSession: (sessionId: string) => void
 }
 
 function formatSessionSearchTime(locale: string, timestamp: number): string {
@@ -75,7 +74,6 @@ export function SidebarSessionSearchDialog({
   sessions,
   members,
   activeSessionId,
-  activeMemberSessionId,
   onOpenChange,
   onNavigateChat,
   onSelectSession,
@@ -101,7 +99,7 @@ export function SidebarSessionSearchDialog({
 
   const handleSelectSession = useCallback(
     (session: ChatSessionListItem): void => {
-      onSelectSession(session.id, session.memberSessionId)
+      onSelectSession(session.id)
       onNavigateChat()
       onOpenChange(false)
     },
@@ -111,7 +109,7 @@ export function SidebarSessionSearchDialog({
   const handleSelectGroup = useCallback(
     (view: SidebarSessionSearchGroupView): void => {
       if (!view.session) return
-      onSelectSession(view.group.folderId, view.group.sessionId)
+      onSelectSession(view.group.sessionId)
       onNavigateChat()
       onOpenChange(false)
     },
@@ -175,9 +173,7 @@ export function SidebarSessionSearchDialog({
             <ul className={styles.sessionSearchList}>
               {groupedResults.map((view) => {
                 const session = view.session
-                const active =
-                  view.group.folderId === activeSessionId &&
-                  view.group.sessionId === activeMemberSessionId
+                const active = view.group.sessionId === activeSessionId
                 const createdAt = formatSessionSearchTime(locale, view.group.createdAt)
                 const updatedAt = formatSessionSearchTime(locale, view.group.updatedAt)
                 const timeRange = `${createdAt} - ${updatedAt}`
@@ -231,9 +227,7 @@ export function SidebarSessionSearchDialog({
           ) : (
             <ul className={styles.sessionSearchList}>
               {localResults.map(({ session, title }) => {
-                const active =
-                  session.id === activeSessionId &&
-                  session.memberSessionId === activeMemberSessionId
+                const active = session.id === activeSessionId
                 const createdAt = formatSessionSearchTime(locale, session.createdAt)
                 const updatedAt = formatSessionSearchTime(locale, session.updatedAt)
                 const timeRange = `${createdAt} - ${updatedAt}`

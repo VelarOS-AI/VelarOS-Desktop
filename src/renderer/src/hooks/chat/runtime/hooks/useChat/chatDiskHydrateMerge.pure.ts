@@ -1,23 +1,20 @@
 import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 
-import { isEmpty, isNonBlankString, isNotNull, isPresent } from '@velaros-ai/velaros/core'
+import { isEmpty, isNonBlankString } from '@velaros-ai/velaros/core'
 
 import { isChatSessionBusy } from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
 import type { ChatFolder, ChatSession, ChatState } from '@/hooks/chat/runtime/models/chatTypes'
 
 import { sortSessions } from '../../../state/session/chatFolderState'
 import { restoreFoldersFromRegistry } from '../../../state/session/chatSessionPersistence'
+import { getSelectedChatSession } from '../../../state/session/chatSessionSelection.pure'
 
 function hasLiveRuntime(session: Pick<ChatSession, 'isStreaming' | 'runtime'>): boolean {
   return isChatSessionBusy(session)
 }
 
 function hasInMemoryContentOrLiveRun(session: ChatSession): boolean {
-  return (
-    (isNonBlankString(session.id) && session.personId !== undefined) ||
-    !isEmpty(session.messages) ||
-    hasLiveRuntime(session)
-  )
+  return isNonBlankString(session.id) || !isEmpty(session.messages) || hasLiveRuntime(session)
 }
 
 /**
@@ -112,19 +109,17 @@ export class ChatDiskHydrationMerge {
     string,
     Array<{ previous?: ChatFolder; current: ChatFolder }>
   >()
-  private selectionOverride: Nullable<string> = null
+  private selectionOverride: Nullable<{ id: Nullable<string> }> = null
 
   constructor(private baseline: ChatState) {}
 
   public merge({
     current,
     diskSessions,
-    activeMemberId,
     registry,
   }: {
     current: ChatState
     diskSessions: ChatSession[]
-    activeMemberId: string
     registry: Nullable<ChatFolderRegistrySnapshot>
   }): ChatState {
     const currentSessions = new Map(current.sessions.map((session) => [session.id, session]))
@@ -151,8 +146,8 @@ export class ChatDiskHydrationMerge {
         this.folderChanges.set(id, changes)
       }
     }
-    if (current.activeFolderId !== this.baseline.activeFolderId)
-      this.selectionOverride = current.activeFolderId
+    if (current.activeSessionId !== this.baseline.activeSessionId)
+      this.selectionOverride = { id: current.activeSessionId }
 
     const mergedDisk = diskSessions.map((disk) => {
       let merged = disk
@@ -183,37 +178,33 @@ export class ChatDiskHydrationMerge {
       .filter((folder) => !this.deletedFolderIds.has(folder.id))
     const folders = restoreFoldersFromRegistry(
       {
-        version: 1,
+        version: 2,
         folders: mergedFolders,
-        activeFolderId: '',
+        activeSessionId: null,
         updatedAt: registry?.updatedAt ?? 0,
       },
       sessions
     )
-    // 用户刚建的空任务是当前视图草稿，继续保留到添加工作区或离开应用。
+    // 注册表读取后创建的文件夹可能已经移入会话，不能只保留空文件夹。
     for (const folder of current.folders) {
+      const createdDuringHydration = this.folderChanges
+        .get(folder.id)
+        ?.some((change) => !change.previous)
       if (
-        isEmpty(folder.memberSessionIds) &&
+        (createdDuringHydration || isEmpty(folder.memberSessionIds)) &&
         !this.deletedFolderIds.has(folder.id) &&
         !folders.some((entry) => entry.id === folder.id)
       )
         folders.push(folder)
     }
-    const isVisible = (id: string): boolean =>
-      folders.some((folder) => folder.id === id && !isPresent(folder.archivedAt))
-    const activeFolderId = isNotNull(this.selectionOverride)
-      ? isVisible(this.selectionOverride)
-        ? this.selectionOverride
-        : ''
-      : registry && !registry.activeFolderId
-        ? ''
-        : ([
-            registry?.activeFolderId,
-            sessions.find((session) => session.id === activeMemberId)?.folderId,
-            current.activeFolderId,
-            folders.find((folder) => !isPresent(folder.archivedAt))?.id,
-          ].find((id): id is string => !!id && isVisible(id)) ?? '')
-    const next = { ...current, folders, sessions, activeFolderId }
+    const requested = this.selectionOverride
+      ? this.selectionOverride.id
+      : registry
+        ? registry.activeSessionId
+        : current.activeSessionId
+    const activeSessionId =
+      getSelectedChatSession({ folders, sessions, activeSessionId: requested })?.id ?? null
+    const next = { ...current, folders, sessions, activeSessionId }
     this.baseline = next
     return next
   }

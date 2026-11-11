@@ -29,18 +29,18 @@ export function normalizeSearchLimit(value: LooseOptional<number>): number {
 /** 从完整消息中建立搜索所需的最小文本投影；不缓存运行对象或完整展示块。 */
 export function indexHistorySession(
   source: HistorySearchSource,
-  folder: ChatFolderRegistryEntry
+  folder: Nullable<ChatFolderRegistryEntry>
 ): SearchSession {
   const session = source.session
-  const title = folder.title || (isString(session.title) ? session.title : '')
+  const title = isString(session.title) ? session.title : ''
   return {
     sessionId: source.sessionId,
-    folderId: folder.id,
+    folderId: folder?.id ?? null,
     title,
-    createdAt: isFiniteNumber(session.createdAt) ? session.createdAt : folder.createdAt,
+    createdAt: isFiniteNumber(session.createdAt) ? session.createdAt : (folder?.createdAt ?? 0),
     updatedAt: Math.max(
       isFiniteNumber(session.updatedAt) ? session.updatedAt : 0,
-      folder.updatedAt
+      folder?.updatedAt ?? 0
     ),
     messages: source.messages.map(indexHistoryMessage),
   }

@@ -48,7 +48,7 @@ function fixture(t: TestContext, count = 1) {
     memberSessionIds: sessions.map((session) => session.id),
     activeMemberSessionId: sessions[0].id,
   }
-  setChatState({ folders: [folder], sessions, activeFolderId: '' })
+  setChatState({ folders: [folder], sessions, activeSessionId: null })
   setChatDiskSessionHydrated(true)
   const disk = new Map(sessions.map((session) => [session.id, session]))
   let registry = serializeFolderRegistry(getChatState())
@@ -153,7 +153,7 @@ void test('explicitly selecting the current default keeps that model when the gl
   const f = fixture(t)
   setChatState((state) => ({
     ...state,
-    activeFolderId: f.folder.id,
+    activeSessionId: f.sessions[0].id,
     folders: state.folders.map((folder) => ({ ...folder, archivedAt: null })),
   }))
   f.actions.setSessionModelSelection(DefaultChatConfig.provider, DefaultChatConfig.model)
@@ -207,7 +207,7 @@ void test('selecting the current member preserves the transcript generation', (t
   const f = fixture(t)
   setChatState((state) => ({
     ...state,
-    activeFolderId: f.folder.id,
+    activeSessionId: f.sessions[0].id,
     folders: state.folders.map((folder) => ({ ...folder, archivedAt: null })),
     sessions: state.sessions.map((session) => ({
       ...session,
@@ -216,7 +216,7 @@ void test('selecting the current member preserves the transcript generation', (t
     })),
   }))
   const before = getChatState()
-  f.actions.selectSession(f.folder.id, f.sessions[0].id)
+  f.actions.selectSession(f.sessions[0].id)
   assert.equal(getChatState(), before)
   assert.equal(f.conversationRefreshes(), 0)
   assert.deepEqual(f.cacheFlushes, [])
@@ -226,7 +226,7 @@ void test('selecting another member refreshes and flushes the target transcript'
   const f = fixture(t, 2)
   setChatState((state) => ({
     ...state,
-    activeFolderId: f.folder.id,
+    activeSessionId: f.sessions[0].id,
     folders: state.folders.map((folder) => ({ ...folder, archivedAt: null })),
     sessions: state.sessions.map((session, index) => ({
       ...session,
@@ -234,11 +234,11 @@ void test('selecting another member refreshes and flushes the target transcript'
       rootPath: `/tmp/project-${index}`,
     })),
   }))
-  f.actions.selectSession(f.folder.id, f.sessions[1].id)
+  f.actions.selectSession(f.sessions[1].id)
   assert.equal(getChatState().folders[0].activeMemberSessionId, f.sessions[1].id)
   assert.equal(f.conversationRefreshes(), 1)
   assert.deepEqual(f.cacheFlushes, [f.sessions[1].id])
-  f.actions.selectSession(f.folder.id, f.sessions[1].id)
+  f.actions.selectSession(f.sessions[1].id)
   assert.equal(f.conversationRefreshes(), 1)
 })
 

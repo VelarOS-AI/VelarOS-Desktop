@@ -156,7 +156,7 @@ function liveSession(sessionId: string) {
         runtime: { ...session.runtime, status: 'running', lastRunStartedAt: 1 },
       },
     ],
-    activeFolderId: folder.id,
+    activeSessionId: session.id,
   })
   getChatStreamConsumer(sessionId).prepareForStreamStart()
   const clock = frames()
@@ -197,7 +197,7 @@ function liveSession(sessionId: string) {
         ...state,
         sessions: [state.sessions.find((item) => item.id === sessionId)!, otherSession],
         folders: visible ? [folder] : [folder, other],
-        activeFolderId: visible ? folder.id : other.id,
+        activeSessionId: visible ? sessionId : otherSession.id,
       })
     },
     receive(...events: ChatStreamEvent[]): void {

@@ -1,10 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "@velaros-ai/skill-office",
-  "name": "Office",
+  "name": "文档工具",
   "description": "创建和预览 Word、PowerPoint、Excel，读取和编辑 PDF。",
   "version": "1.0.0",
   "instructions": "SKILL.md",
-  "source": "native",
-  "implicit": true
+  "source": "native"
 }

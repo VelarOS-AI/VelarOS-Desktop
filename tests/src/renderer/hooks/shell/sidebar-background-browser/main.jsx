@@ -12,7 +12,7 @@ import '@velaros-ai/ui/styles/components/index.css'
 
 import { SidebarSessionList } from '@/components/shell/sidebar/SidebarSessionList'
 import {
-  aggregateFolderListItems,
+  toVisibleChatSessionListItems,
   toSidebarFolderGroups,
 } from '@/hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
 import { terminateSessionBackgroundTasks } from '@/hooks/chat/runtime/ipc/chatSessionIpcEffects'
@@ -93,7 +93,7 @@ function Scene(options) {
     [members]
   )
   const sessions = useMemo(
-    () => aggregateFolderListItems(members.sessions, members.folders),
+    () => toVisibleChatSessionListItems(members.sessions, members.folders),
     [members]
   )
   useLayoutEffect(() => {
@@ -107,8 +107,7 @@ function Scene(options) {
             collapsed: options.collapsed,
             sessions,
             folderGroups,
-            activeSessionId: 'folder',
-            activeMemberSessionId: options.ids[0] ?? '',
+            activeSessionId: options.ids[0] ?? '',
             activeSessionVisible: true,
             isDeleteDisabled: false,
             deletingSessionId: null,

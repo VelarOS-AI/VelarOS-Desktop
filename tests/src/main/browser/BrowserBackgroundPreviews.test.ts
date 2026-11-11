@@ -88,6 +88,7 @@ void test('a page that closes before its window is up leaves no window behind', 
 
 void test('a session title comes from its member, else its conversation', () => {
   const catalog = {
+    sessions: [],
     folderCount: 1,
     folders: [
       {

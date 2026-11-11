@@ -157,7 +157,8 @@ export interface ChatMessagePaging {
 export interface ChatSession {
   id: string
   /** 人员会话保存 Person ID；普通工作区为 null，未创建的内存占位才省略。 */
-  readonly personId?: LooseOptional<string>
+  personId: Nullable<string>
+  archivedAt: Nullable<number>
   /** 与当前消息投影一起持久化的实际流消费游标。 */
   streamRecoveryCheckpoint?: ChatStreamRecoveryCheckpoint
   /** 已应用文本仍在 HTML 协议解析器内时，恢复同一解析状态以免吞掉半段标记。 */
@@ -165,6 +166,7 @@ export interface ChatSession {
   /** 所属 folder id（= 容器/目录 id）。 */
   folderId: Nullable<string>
   title: string
+  titleManuallyEdited: boolean
   /** 当前成员在所属 folder 内的置顶状态；只影响 folder 内部成员排序。 */
   isMemberPinned: boolean
   /** 执行空间；资源视图切换不改变执行绑定。 */
@@ -237,7 +239,7 @@ export interface ChatState {
   /** 所有成员会话的扁平表（每个会话工作区固定）。 */
   sessions: ChatSession[]
   /** 当前活跃 folder。 */
-  activeFolderId: string
+  activeSessionId: Nullable<string>
 }
 
 export interface ChatComposerSubmission {

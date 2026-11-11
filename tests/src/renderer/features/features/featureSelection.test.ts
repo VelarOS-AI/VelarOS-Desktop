@@ -12,34 +12,32 @@ const feature: DesktopFeature = {
   description: '',
   version: '1.0.0',
   prompt: '',
-  implicit: true,
   source: 'native',
   diagnostics: [],
   toolDependencies: [],
   generation,
   installed: true,
-  enabled: true,
   builtin: true,
   grants: ['feature:visualization', 'velaros:widget'],
 }
 
-test('只选择已安装启用的能力，固定版本与声明授权', () => {
+test('初始引用只选择已安装能力并固定安装代次', () => {
   expect(resolveFeatureSelection([feature], [], [generation])).toEqual([
-    { id: feature.id, generation, grants: feature.grants },
+    { id: feature.id, generation },
   ])
-  expect(resolveFeatureSelection([{ ...feature, enabled: false }], [], [generation])).toEqual([])
   expect(resolveFeatureSelection([{ ...feature, installed: false }], [], [generation])).toEqual([])
 })
 
-test('列表刷新不替换旧选择或扩大授权，新勾选才取得新代次', () => {
-  const old = { id: feature.id, generation: 'old', grants: ['feature:visualization'] }
+test('列表刷新不替换旧引用，新勾选才取得新安装代次', () => {
+  const old = { id: feature.id, generation: 'old' }
   expect(resolveFeatureSelection([feature], [old], ['old'])).toEqual([old])
   expect(resolveFeatureSelection([feature], [old], [generation])[0]?.generation).toBe(generation)
 })
 
 test('当前能力选择按提交快照恢复，未提供选择时为空', () => {
-  const selected = { id: feature.id, generation, grants: ['feature:visualization'] }
+  const selected = { id: feature.id, generation }
   expect(restoreFeatureSelections({ features: [selected] })).toEqual([selected])
   expect(restoreFeatureSelections({ features: [] })).toEqual([])
   expect(restoreFeatureSelections({})).toEqual([])
+  expect(() => restoreFeatureSelections({ features: [{ ...selected, grants: [] }] })).toThrow()
 })

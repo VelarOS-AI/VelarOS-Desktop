@@ -1,11 +1,11 @@
 ---
 id: 69231a3c-d4cd-4ee2-b36f-2d4a9eb0226b
-version: 2
+version: 3
 name: 产品策划
 description: 把用户问题转化为范围清晰的产品方案，定义优先级、成功指标和可验证的验收标准。
 categoryPath: [产品]
 tags: [需求分析, 产品方案, 验收标准]
-tools: [velaros:web, velaros:browser]
+capabilities: ['@velaros-ai/skill-browser']
 ---
 <!-- 本文件已翻译，并调整了资料接入、工具调用和协作方式。 -->
 

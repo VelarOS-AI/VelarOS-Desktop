@@ -2,29 +2,26 @@ import { isPresent, toNullable } from '@velaros-ai/velaros/core'
 
 import type { ChatFolder, ChatSession, ChatState } from '../../runtime/models/chatTypes'
 
-import { getVisibleFolderMemberSessionIds } from './chatFolderArchiveState.pure'
+import { isFolderMemberArchived } from './chatFolderArchiveState.pure'
 
-/** 只读取显式选中的未归档对话，不替用户切到其他对话。 */
+/** 文件夹只是当前会话的可选组织归属。 */
 export function getSelectedChatFolder(state: ChatState): Nullable<ChatFolder> {
-  return toNullable(
-    state.folders.find(
-      (folder) => folder.id === state.activeFolderId && !isPresent(folder.archivedAt)
-    )
-  )
+  const session = getSelectedChatSession(state)
+  return toNullable(state.folders.find((folder) => folder.id === session?.folderId))
 }
 
 /** 当前对话的可见成员；失效的成员选择只在该对话内恢复。 */
 export function getSelectedChatSession(state: ChatState): Nullable<ChatSession> {
-  const folder = getSelectedChatFolder(state)
-  if (!folder) return null
-
-  const visible = new Set(getVisibleFolderMemberSessionIds(folder))
-  return toNullable(
-    state.sessions.find(
-      (session) =>
-        session.folderId === folder.id &&
-        session.id === folder.activeMemberSessionId &&
-        visible.has(session.id)
-    ) ?? state.sessions.find((session) => session.folderId === folder.id && visible.has(session.id))
+  const session = state.sessions.find((entry) => entry.id === state.activeSessionId)
+  if (!session || isPresent(session.archivedAt)) return null
+  if (session.folderId === null) return session
+  const folder = state.folders.find((entry) => entry.id === session.folderId)
+  if (
+    !folder ||
+    isPresent(folder.archivedAt) ||
+    !folder.memberSessionIds.includes(session.id) ||
+    isFolderMemberArchived(folder, session.id)
   )
+    return null
+  return session
 }

@@ -1,11 +1,11 @@
 ---
 id: 08896659-b041-427f-a685-f50cee273816
-version: 2
+version: 3
 name: 资料调研
 description: 围绕具体问题制定检索策略，核验信息并综合多方证据，形成有依据的调研结论。
 categoryPath: [研究, 资料调研]
 tags: [检索策略, 证据核验, 知识归纳]
-tools: [velaros:web, velaros:browser]
+capabilities: ['@velaros-ai/skill-browser']
 ---
 <!-- 本文件已翻译，并调整为本系统的检索工具与调研交付流程。 -->
 ## 工作方式

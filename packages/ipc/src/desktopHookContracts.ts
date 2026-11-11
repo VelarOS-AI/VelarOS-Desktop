@@ -304,6 +304,7 @@ export interface VelarHookSessionFolderSummary {
 }
 
 export interface VelarHookListSessionsData extends Record<string, unknown> {
+  sessions: VelarHookSessionMemberSummary[]
   folderCount: number
   folders: VelarHookSessionFolderSummary[]
 }

@@ -22,7 +22,7 @@ window.workspaceSyncProof = {
       folderId: 'team',
     })
     setChatState({
-      activeFolderId: '',
+      activeSessionId: null,
       folders: [
         {
           ...createFolder({ id: 'team' }),
@@ -46,8 +46,8 @@ window.workspaceSyncProof = {
   setHydrated(value) {
     flushSync(() => setChatDiskSessionHydrated(value))
   },
-  select(folderId) {
-    flushSync(() => setChatState((state) => ({ ...state, activeFolderId: folderId })))
+  select(sessionId) {
+    flushSync(() => setChatState((state) => ({ ...state, activeSessionId: sessionId })))
   },
   request(method, sessionId) {
     requests.push({ method, sessionId })

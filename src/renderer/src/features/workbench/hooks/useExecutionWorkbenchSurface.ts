@@ -33,6 +33,7 @@ interface ExecutionWorkbenchSurface {
       typeof useChat
     >['selectOrCreateActiveSessionProjectWorkspaceContext']
     addWorkspaceToFolder: ReturnType<typeof useChat>['addWorkspaceToFolder']
+    selectBrowser: ReturnType<typeof useChat>['selectOrCreateActiveSessionBrowserWorkspaceContext']
   }
   execution: {
     answerInteraction: ReturnType<typeof useChat>['answerInteraction']
@@ -86,6 +87,7 @@ export function useExecutionWorkbenchSurface({
       selectOrCreateProjectWorkspaceContext:
         chat.chatRuntime.selectOrCreateActiveSessionProjectWorkspaceContext,
       addWorkspaceToFolder: chat.chatRuntime.addWorkspaceToFolder,
+      selectBrowser: chat.chatRuntime.selectOrCreateActiveSessionBrowserWorkspaceContext,
     },
     execution: {
       answerInteraction: chat.chatRuntime.answerInteraction,

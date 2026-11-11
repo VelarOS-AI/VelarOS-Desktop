@@ -13,7 +13,6 @@ import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/Exclus
 
 import { FeatureService } from '../../../../../src/main/application/services/FeatureService'
 import { FeatureImport } from '../../../../../src/main/infrastructure/storage/FeatureImport'
-import { FeatureStore } from '../../../../../src/main/infrastructure/storage/FeatureStore'
 import { PluginStore } from '../../../../../src/main/infrastructure/storage/PluginStore'
 
 const roots: string[] = []
@@ -62,14 +61,9 @@ async function fixture() {
       return new Response(bytes)
     },
   }
-  const store = new FeatureStore(
-    stateRoot,
-    createExclusiveSqliteLock(() => new Database(join(stateRoot, 'lock.sqlite')))
-  )
   const createService = (): FeatureService =>
     new FeatureService(
       registry,
-      store,
       new FeatureImport(join(stateRoot, 'staging')),
       archives,
       distribution
@@ -108,7 +102,6 @@ async function fixture() {
   return {
     root,
     registry,
-    store,
     archives,
     service,
     createService,
@@ -159,16 +152,14 @@ test('Codex .skill 包安装后进入统一目录，暂存清理后仍可加载�
   expect(feature.name).toBe('PackagedReview')
   expect(feature.source).toBe('codex')
   expect(feature.installed).toBe(true)
-  const selected = [{ id: feature.id, generation: feature.generation!, grants: feature.grants }]
+  const selected = [{ id: feature.id, generation: feature.generation! }]
   const instructions = await f.service.instructions(selected)
   expect(instructions).toContain('velaros:features.load({id:"packaged-review"})')
   expect(instructions).toContain('Read references/guide.md.')
   expect(instructions).not.toContain('Review the final report')
-  const lease = await f.service
-    .runtime()
-    .acquire(
-      selected.map((item) => ({ name: item.id, generation: item.generation, grants: item.grants }))
-    )
+  const lease = await f.service.runtime.acquire(
+    selected.map((item) => ({ name: item.id, generation: item.generation, grants: feature.grants }))
+  )
   try {
     expect(await readFile(join(lease.skills[0]!.directory, 'references/guide.md'), 'utf8')).toBe(
       'Use original evidence.'
@@ -184,11 +175,9 @@ test('未默认引用的能力仍可发现并按需加载原始说明', async ()
   await f.installSource('review', false)
   const feature = (await f.service.catalog()).find((item) => item.id === 'review')!
   expect(feature.source).toBe('codex')
-  expect((await f.service.runtime().list()).map((record) => record.manifest.name)).toEqual([
-    'review',
-  ])
-  const selected = [{ id: feature.id, generation: feature.generation!, grants: feature.grants }]
-  const registry = f.service.runtime()
+  expect((await f.service.runtime.list()).map((record) => record.manifest.name)).toEqual(['review'])
+  const selected = [{ id: feature.id, generation: feature.generation! }]
+  const registry = f.service.runtime
   const session = await createSkillSession({
     registry,
     selection: [],
@@ -207,32 +196,30 @@ test('未默认引用的能力仍可发现并按需加载原始说明', async ()
   }
 })
 
-test('停用和重新启用产生新的授权代次，旧队列不会自动恢复权限', async () => {
+test('目录与初始引用直接使用安装代次，不维护额外启停状态', async () => {
   const f = await fixture()
   await f.installSource()
   const original = (await f.service.catalog()).find((item) => item.id === 'review')!
-  const old = { name: original.id, generation: original.generation!, grants: [] }
-  const registry = f.service.runtime()
-  const lease = await registry.acquire([old])
-  await f.service.setEnabled('review', false)
-  expect(await registry.list()).toEqual([])
-  await expect(registry.acquire([old])).rejects.toThrow('disabled')
-  await f.service.setEnabled('review', true)
-  const current = (await f.service.catalog()).find((item) => item.id === 'review')!
-  expect(current.generation).not.toBe(original.generation)
-  await expect(registry.acquire([old])).rejects.toThrow('changed')
-  await lease.release()
+  const installed = (await f.registry.list()).find((item) => item.manifest.name === original.id)!
+  expect(original.generation).toBe(installed.generation)
+  expect((await f.service.catalog()).find((item) => item.id === original.id)?.generation).toBe(
+    installed.generation
+  )
+  expect(f.service.runtime).toBe(f.registry)
+  await expect(readFile(join(f.root, 'features/state.json'))).rejects.toMatchObject({
+    code: 'ENOENT',
+  })
 })
 
 test('旧目录查询保持完整快照，迟到结果不撤销新安装的资源视图', async () => {
   const f = await fixture()
   await f.installSource()
-  const readState = f.store.read.bind(f.store)
+  const list = f.registry.list.bind(f.registry)
   const entered = Promise.withResolvers<void>()
   const resume = Promise.withResolvers<void>()
   let held = false
-  f.store.read = async () => {
-    const state = await readState()
+  f.registry.list = async () => {
+    const state = await list()
     if (!held) {
       held = true
       entered.resolve()
@@ -253,7 +240,7 @@ test('旧目录查询保持完整快照，迟到结果不撤销新安装的资�
   } finally {
     resume.resolve()
     await querying
-    f.store.read = readState
+    f.registry.list = list
   }
 })
 
@@ -261,13 +248,13 @@ test('较新的目录查询失败不会阻止已有完整查询发布资源视�
   const f = await fixture()
   await f.service.install({ requestId: randomUUID(), path: await f.pluginSource() })
   const reader = f.createService()
-  const readState = f.store.read.bind(f.store)
+  const list = f.registry.list.bind(f.registry)
   const entered = Promise.withResolvers<void>()
   const resume = Promise.withResolvers<void>()
   let held = false
-  f.store.read = async () => {
-    const state = await readState()
-    if (held) throw new Error('fixture state read failed')
+  f.registry.list = async () => {
+    const state = await list()
+    if (held) throw new Error('fixture catalog read failed')
     held = true
     entered.resolve()
     await resume.promise
@@ -276,7 +263,7 @@ test('较新的目录查询失败不会阻止已有完整查询发布资源视�
   const querying = reader.catalog()
   await entered.promise
   try {
-    await expect(reader.catalog()).rejects.toThrow('fixture state read failed')
+    await expect(reader.catalog()).rejects.toThrow('fixture catalog read failed')
     resume.resolve()
     const features = await querying
     expect(features.some((item) => item.installed && item.distributionId === 'markitdown')).toBe(
@@ -285,89 +272,24 @@ test('较新的目录查询失败不会阻止已有完整查询发布资源视�
     expect(reader.resourceRoot('markitdown')).not.toBeNull()
     Reflect.set(
       features.find((item) => item.distributionId === 'markitdown')!,
-      'enabled',
+      'installed',
       false
     )
     expect(reader.resourceRoot('markitdown')).not.toBeNull()
   } finally {
     resume.resolve()
     await querying
-    f.store.read = readState
+    f.registry.list = list
   }
 })
-
-for (const operation of ['acquire', 'assertGranted'] as const)
-  test(`旧产品代次在并发刷新后仍以原物理代次 ${operation}`, async () => {
-    const f = await fixture()
-    await f.installSource()
-    await f.service.setEnabled('review', false)
-    await f.service.setEnabled('review', true)
-    const original = (await f.service.catalog()).find((item) => item.id === 'review')!
-    const previous = await f.registry.list()
-    expect(original.generation).not.toBe(previous[0]!.generation)
-    await f.installSource()
-    const current = await f.registry.list()
-    expect(current[0]!.generation).not.toBe(previous[0]!.generation)
-
-    const list = f.registry.list.bind(f.registry)
-    const snapshots = [previous, current]
-    // 查询已读到的旧索引和随后刷新的新索引都来自真实 Registry，不改服务的私有状态。
-    f.registry.list = () => {
-      const snapshot = snapshots.shift()
-      return snapshot ? Promise.resolve(snapshot) : list()
-    }
-    const readState = f.store.read.bind(f.store)
-    let reads = 0
-    let refreshed = Promise.resolve()
-    f.store.read = () => {
-      const pending = readState()
-      // 旧适配器在第二次状态读取后完成产品校验；刷新在其继续转换物理代次前落位。
-      if (++reads === 2) refreshed = pending.then(() => f.service.initialize())
-      return pending
-    }
-    const generations: string[] = []
-    const acquire = f.registry.acquire.bind(f.registry)
-    const assertGranted = f.registry.assertGranted.bind(f.registry)
-    f.registry.acquire = (selection = []) => {
-      generations.push(...selection.map((item) => item.generation))
-      return acquire(selection)
-    }
-    f.registry.assertGranted = (id, generation, module) => {
-      generations.push(generation)
-      return assertGranted(id, generation, module)
-    }
-    try {
-      const runtime = f.service.runtime()
-      const pending =
-        operation === 'acquire'
-          ? runtime
-              .acquire([{ name: 'review', generation: original.generation!, grants: [] }])
-              .then((lease) => lease.release())
-          : runtime.assertGranted('review', original.generation!, 'velaros:project')
-      const failure = await pending.then(
-        () => null,
-        (error: unknown) => error
-      )
-      await refreshed
-      expect(generations).toEqual([previous[0]!.generation])
-      expect(failure).toMatchObject({
-        code: operation === 'acquire' ? 'CONFLICT' : 'PERMISSION',
-      })
-    } finally {
-      f.registry.list = list
-      f.registry.acquire = acquire
-      f.registry.assertGranted = assertGranted
-      f.store.read = readState
-    }
-  })
 
 test('卸载撤销发现资格，活跃租约继续保护旧安装文件', async () => {
   const f = await fixture()
   await f.installSource()
-  const record = (await f.service.runtime().list())[0]!
-  const lease = await f.service
-    .runtime()
-    .acquire([{ name: 'review', generation: record.generation, grants: [] }])
+  const record = (await f.service.runtime.list())[0]!
+  const lease = await f.service.runtime.acquire([
+    { name: 'review', generation: record.generation, grants: [] },
+  ])
   await f.service.remove('review')
   expect((await f.service.catalog()).some((item) => item.id === 'review')).toBe(false)
   expect(await readFile(join(record.directory, 'SKILL.md'), 'utf8')).toContain('actual evidence')
@@ -376,19 +298,14 @@ test('卸载撤销发现资格，活跃租约继续保护旧安装文件', async
   await expect(readFile(join(record.directory, 'SKILL.md'))).rejects.toThrow('ENOENT')
 })
 
-test('导入失败保留旧版本、启停和授权状态', async () => {
+test('导入失败保留当前安装版本', async () => {
   const f = await fixture()
   await f.installSource()
-  await f.service.setEnabled('review', false)
   const before = (await f.service.catalog()).find((item) => item.id === 'review')!
-  await writeFile(
-    join(f.source, 'agents/openai.yaml'),
-    'policy:\n  allow_implicit_invocation: invalid\n'
-  )
+  await writeFile(join(f.source, 'agents/openai.yaml'), 'interface:\n  display_name: 42\n')
   await expect(f.service.install({ path: f.source, requestId: randomUUID() })).rejects.toThrow()
   const after = (await f.service.catalog()).find((item) => item.id === 'review')!
   expect(after.generation).toBe(before.generation)
-  expect(after.enabled).toBe(false)
 })
 
 test('分发安装在同一索引发布资源和 Skill，校验失败保留当前代次', async () => {
@@ -427,52 +344,38 @@ test('取消分发替换会保留旧代次，服务关闭等待取消回执', as
   )
 })
 
-for (const operation of ['enable', 'remove'] as const)
-  test(`关闭等待已受理的 ${operation}，并拒绝后续变更`, async () => {
-    const f = await fixture()
-    await f.installSource()
-    const entered = Promise.withResolvers<void>()
-    const resume = Promise.withResolvers<void>()
-    if (operation === 'enable') {
-      const persist = f.store.setEnabled.bind(f.store)
-      f.store.setEnabled = async (id, enabled) => {
-        entered.resolve()
-        await resume.promise
-        await persist(id, enabled)
-      }
-    } else {
-      const remove = f.registry.remove.bind(f.registry)
-      f.registry.remove = async (id) => {
-        entered.resolve()
-        await resume.promise
-        await remove(id)
-      }
-    }
-    const changing =
-      operation === 'enable' ? f.service.setEnabled('review', false) : f.service.remove('review')
-    await entered.promise
-    let closed = false
-    const closing = f.service.dispose().then(() => {
-      closed = true
-    })
-    try {
-      await new Promise<void>((resolve) => setImmediate(resolve))
-      expect(closed).toBe(false)
-      await expect(f.service.setEnabled('review', true)).rejects.toMatchObject({ code: 'CLOSED' })
-      await expect(f.service.remove('review')).rejects.toMatchObject({ code: 'CLOSED' })
-      await expect(
-        f.service.install({ path: f.source, requestId: randomUUID() })
-      ).rejects.toMatchObject({ code: 'CLOSED' })
-    } finally {
-      resume.resolve()
-      await Promise.allSettled([changing, closing])
-    }
-    expect(closed).toBe(true)
-    await changing
-    const feature = (await f.service.catalog()).find((item) => item.id === 'review')
-    if (operation === 'enable') expect(feature?.enabled).toBe(false)
-    else expect(feature).toBeUndefined()
+test('关闭等待已受理的卸载，并拒绝后续变更', async () => {
+  const f = await fixture()
+  await f.installSource()
+  const entered = Promise.withResolvers<void>()
+  const resume = Promise.withResolvers<void>()
+  const remove = f.registry.remove.bind(f.registry)
+  f.registry.remove = async (id) => {
+    entered.resolve()
+    await resume.promise
+    await remove(id)
+  }
+  const changing = f.service.remove('review')
+  await entered.promise
+  let closed = false
+  const closing = f.service.dispose().then(() => {
+    closed = true
   })
+  try {
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    expect(closed).toBe(false)
+    await expect(f.service.remove('review')).rejects.toMatchObject({ code: 'CLOSED' })
+    await expect(
+      f.service.install({ path: f.source, requestId: randomUUID() })
+    ).rejects.toMatchObject({ code: 'CLOSED' })
+  } finally {
+    resume.resolve()
+    await Promise.allSettled([changing, closing])
+  }
+  expect(closed).toBe(true)
+  await changing
+  expect((await f.service.catalog()).some((item) => item.id === 'review')).toBe(false)
+})
 
 test('卸载已经提交时，即使后续回收失败也发布真实目录变更', async () => {
   const f = await fixture()

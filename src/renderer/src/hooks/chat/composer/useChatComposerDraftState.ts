@@ -302,7 +302,7 @@ export function useChatComposerDraftState({
   const setFeatures = useCallback(
     (features: readonly FeatureSelection[]): void => {
       setDraft({
-        features: features.map((feature) => ({ ...feature, grants: [...feature.grants] })),
+        features: features.map((feature) => ({ ...feature })),
       })
     },
     [setDraft]

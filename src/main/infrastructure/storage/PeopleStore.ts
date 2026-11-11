@@ -233,7 +233,7 @@ export class PeopleStore {
     } catch (error) {
       assertCurrent()
       if (MissingFileSchema.safeParse(error).success)
-        return { version: 2, accountHash: scope.accountHash, people: [] }
+        return { version: 3, accountHash: scope.accountHash, people: [] }
       throw userFacingError(
         'STORAGE_READ_FAILED',
         'People catalog could not be read; the original file has been preserved.',
@@ -284,7 +284,7 @@ export class PeopleStore {
     } catch (error) {
       assertCurrent()
       if (MissingFileSchema.safeParse(error).success)
-        return { version: 1, accountHash: scope.accountHash, templates: [] }
+        return { version: 2, accountHash: scope.accountHash, templates: [] }
       throw userFacingError(
         'STORAGE_READ_FAILED',
         'Person templates could not be read; preserved original.',

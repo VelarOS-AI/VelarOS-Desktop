@@ -1,7 +1,7 @@
 // 用途：隔离 Electron 并贯通同伴投递、Chat IPC 与真实 ConversationRuntime 的取消准入。
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -56,6 +56,9 @@ const request = { sessionId: 'target', personId: ConversationFixturePerson.id, m
 
 async function fixture() {
   const directory = await mkdtemp(join(tmpdir(), 'velaros-conversation-cancellation-'))
+  const workspace = join(directory, 'workspace')
+  await mkdir(workspace)
+  const shellRoot = await realpath(workspace)
   const bridge = new HookBridge()
   const delivery = new VelarHookTaskDeliveryRegistry()
   const webContents = Object.assign(new EventEmitter(), { id: 7, isDestroyed: () => false })
@@ -91,6 +94,7 @@ async function fixture() {
   const runtime = createConversationRuntime({
     ...createConversationFixtureIdentity(),
     dataDir: join(directory, 'context'),
+    shellRoot: () => shellRoot,
     nodeExecutable: process.execPath,
     configure: (request, signal) => configure(request, signal),
     open: (options) => { state.runSignal = options.signal; return open(options) },
@@ -100,7 +104,6 @@ async function fixture() {
   const renderer = { send: (_sender, channel, payload) => sent.push([channel, payload]) }
   const dependencies = { resolveWindow: () => targetWindow, bridge, delivery, renderer, execution: runtime, createLease: () => account }
   const chatService = new ChatService({
-    folderRegistryStore: { load: async () => ({ folders: [{ memberSessionIds: ['target'] }] }) },
     conversationRuntime: runtime,
     streamRecovery: {},
     sendStreamEvent: () => {},

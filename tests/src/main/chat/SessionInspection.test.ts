@@ -37,8 +37,8 @@ function entry(id: string, folderId: string, updatedAt: number): ChatSessionStat
 
 function fixture() {
   const registry: ChatFolderRegistrySnapshot = {
-    version: 1,
-    activeFolderId: 'folder',
+    version: 2,
+    activeSessionId: 'new',
     updatedAt: 1,
     folders: [
       {
@@ -245,8 +245,8 @@ void test('malformed JSON and non-object data cannot masquerade as existing sess
 void test('catalog preserves unsaved members without inventing a replacement for a deleted selection', async () => {
   const f = fixture()
   f.options.loadFolderRegistry = async () => ({
-    version: 1,
-    activeFolderId: 'folder',
+    version: 2,
+    activeSessionId: 'new',
     updatedAt: 5,
     folders: [
       {

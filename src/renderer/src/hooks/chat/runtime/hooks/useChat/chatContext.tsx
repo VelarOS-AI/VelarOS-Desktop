@@ -26,6 +26,9 @@ import type { SidebarFolderGroup } from './chatSessionListItems.pure'
 
 export interface StartNewChatOptions {
   projectRef?: LooseOptional<string>
+  folderId?: LooseOptional<string>
+  space?: WorkspaceSpaceKind
+  browserSiteUrl?: LooseOptional<string>
 }
 
 export interface UseChatReturn {
@@ -63,9 +66,9 @@ export interface UseChatReturn {
     text: string
   }) => Promise<void>
   startNewChat: (options?: StartNewChatOptions) => string
-  startNewFolder: (options?: { readonly title?: string }) => string
+  startNewFolder: (options: { readonly title: string }) => string
   clearActiveSessionSelection: () => void
-  selectSession: (sessionId: string, memberSessionId?: LooseOptional<string>) => void
+  selectSession: (sessionId: string) => void
   selectActiveSessionWorkspaceContext: (contextId: string) => boolean
   selectOrCreateActiveSessionProjectWorkspaceContext: (projectRef: string) => boolean
   selectOrCreateActiveSessionBrowserWorkspaceContext: (
@@ -113,6 +116,7 @@ export interface UseChatReturn {
 
 export interface ChatSessionListItem {
   id: string
+  folderId: Nullable<string>
   itemId: string
   memberSessionId: string
   workspaceTitle: string
@@ -179,8 +183,8 @@ export interface ChatSessionListContextValue {
   archivedFolderGroups: SidebarFolderGroup[]
   /** 未归档 folder 中被单独归档的工作区，只供归档管理页消费。 */
   archivedWorkspaceGroups: SidebarFolderGroup[]
+  archivedRootSessions: ChatSessionListItem[]
   activeSessionId: string
-  activeMemberSessionId: string
   diskSessionHydrated: boolean
   isStreaming: boolean
   deletingSessionId: Nullable<string>

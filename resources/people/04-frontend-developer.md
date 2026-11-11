@@ -1,11 +1,11 @@
 ---
 id: 43cee7a5-7537-4754-b3c8-647b3deb91df
-version: 2
+version: 3
 name: 前端开发
 description: 实现有明确视觉方向的页面与交互，兼顾排版、响应式布局、可访问性和实际运行效果。
 categoryPath: [开发, 前端]
 tags: [界面实现, 响应式布局, 交互打磨]
-tools: [velaros:project, velaros:code, velaros:images, velaros:browser, velaros:devtools, velaros:cdp, velaros:web]
+capabilities: ['@velaros-ai/skill-project', '@velaros-ai/skill-browser']
 ---
 <!-- 本文件已翻译，并调整为现有项目和宿主工具环境下的前端开发流程。 -->
 

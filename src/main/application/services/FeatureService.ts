@@ -9,11 +9,7 @@ import type {
 
 import type { FeatureHost } from '@velaros-ai/capabilities/features'
 import { createMarkItDownLocator } from '@velaros-ai/capabilities/office/locator'
-import type {
-  SkillEnvironmentLease,
-  SkillRegistryApi,
-  SkillSessionApi,
-} from '@velaros-ai/capabilities/skills'
+import type { SkillRegistryApi, SkillSessionApi } from '@velaros-ai/capabilities/skills'
 import type { SkillInstallRequest, SkillRecord } from '@velaros-ai/capabilities/skills/contracts'
 import { Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
@@ -21,8 +17,8 @@ import { createKeyedSerialQueue } from '@velaros-ai/velaros/core/utils/KeyedSeri
 import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import { PluginDistributionSchema, PluginLimits } from '../../domain/rules/PluginRules'
+import { readFeatureDefinition } from '../../infrastructure/storage/FeatureDefinitionFile'
 import type { FeatureImport } from '../../infrastructure/storage/FeatureImport'
-import type { FeatureStore } from '../../infrastructure/storage/FeatureStore'
 import type { PluginStore } from '../../infrastructure/storage/PluginStore'
 
 interface FeatureDistributionSource {
@@ -51,8 +47,7 @@ export class FeatureService {
   private disposed = false
 
   public constructor(
-    private readonly registry: SkillRegistryApi,
-    private readonly store: FeatureStore,
+    public readonly runtime: SkillRegistryApi,
     private readonly importer: FeatureImport,
     private readonly archives: PluginStore,
     private readonly distribution: FeatureDistributionSource
@@ -73,19 +68,17 @@ export class FeatureService {
     return structuredClone((await this.readCatalog()).features)
   }
 
-  /** 查询只组装自己的安装与授权快照；迟到结果不能替换较新的同步资源视图。 */
+  /** 查询只组装自己的安装快照；迟到结果不能替换较新的同步资源视图。 */
   private async readCatalog(): Promise<FeatureCatalogSnapshot> {
     const request = ++this.catalogRequest
-    const records = await this.registry.list()
+    const records = await this.runtime.list()
     for (const record of records)
       if (!this.definitions.has(record.generation))
-        this.definitions.set(record.generation, await this.store.definition(record))
-    const state = await this.store.read()
+        this.definitions.set(record.generation, await readFeatureDefinition(record))
     const installed = records.map((record): DesktopFeature => ({
       ...this.definitions.get(record.generation)!,
-      generation: this.store.generation(record, state),
+      generation: record.generation,
       installed: true,
-      enabled: state.features[record.manifest.name]?.enabled ?? true,
       builtin: !!record.builtin,
       grants: [
         ...record.manifest.contribution.capabilities.map((item) => item.module),
@@ -106,13 +99,11 @@ export class FeatureService {
         description: item.description,
         version: item.version,
         prompt: '',
-        implicit: true,
         source: 'native',
         diagnostics: [],
         toolDependencies: [],
         generation: null,
         installed: false,
-        enabled: false,
         builtin: false,
         grants: [],
         distributionId: item.id,
@@ -127,7 +118,7 @@ export class FeatureService {
   public async validate(path: string, signal: AbortSignal): Promise<FeatureDefinition> {
     const prepared = await this.importer.prepare(path, signal)
     try {
-      await this.registry.validate(prepared.directory, signal)
+      await this.runtime.validate(prepared.directory, signal)
       return prepared.definition
     } finally {
       await prepared.release()
@@ -148,7 +139,7 @@ export class FeatureService {
         }).resolve()
       )
         throw new AppError('UNAVAILABLE', 'Feature archive is missing its MarkItDown runtime')
-      const record = await this.registry.install(
+      const record = await this.runtime.install(
         { ...request, directory: prepared.directory },
         signal
       )
@@ -192,7 +183,7 @@ export class FeatureService {
             'VALIDATION',
             'Feature installation needs a local path or distribution identity'
           )
-        await this.registry.collect()
+        await this.runtime.collect()
       })
     } finally {
       this.pending.delete(request.requestId)
@@ -200,7 +191,7 @@ export class FeatureService {
     }
   }
 
-  /** 关闭先封闭变更准入，再等待全部已受理的安装、启停和卸载完成。 */
+  /** 关闭先封闭变更准入，再等待全部已受理的安装和卸载完成。 */
   private async mutate<T>(operation: () => Promise<T>): Promise<T> {
     if (this.disposed) throw new AppError('CLOSED', 'Feature service is closed')
     const pending = Promise.resolve().then(operation)
@@ -240,31 +231,19 @@ export class FeatureService {
     this.pending.get(requestId)?.abort()
   }
 
-  public setEnabled(id: string, enabled: boolean): Promise<void> {
-    return this.mutate(() =>
-      this.queue.run('state', async () => {
-        const feature = (await this.catalog()).find((item) => item.id === id && item.installed)
-        if (!feature) throw new AppError('NOT_FOUND', 'Feature is not installed')
-        await this.store.setEnabled(id, enabled)
-        await this.catalog()
-        this.changed()
-      })
-    )
-  }
-
   public remove(id: string): Promise<void> {
     return this.mutate(async () => {
       await this.initialize()
-      await this.registry.remove(id)
+      await this.runtime.remove(id)
       await this.catalog()
       this.changed()
-      await this.registry.collect()
+      await this.runtime.collect()
     })
   }
 
   public resourceRoot(id: string): Nullable<string> {
     const snapshot = this.currentCatalog
-    const feature = snapshot.features.find((item) => item.enabled && item.distributionId === id)
+    const feature = snapshot.features.find((item) => item.installed && item.distributionId === id)
     const record = snapshot.records.find((item) => item.manifest.name === feature?.id)
     return record ? join(record.directory, 'resources') : null
   }
@@ -274,7 +253,7 @@ export class FeatureService {
     plugin: string
   }> {
     return this.currentCatalog.features
-      .filter((item) => item.enabled)
+      .filter((item) => item.installed)
       .flatMap((item) =>
         (item.permissions ?? [])
           .filter(
@@ -288,62 +267,7 @@ export class FeatureService {
   public async collect(): Promise<void> {
     await this.initialize()
     await this.archives.collect()
-    await this.registry.collect()
-  }
-
-  /** 默认引用只影响上下文；发现与按需加载使用全部已安装的可用能力。 */
-  public runtime(): Pick<SkillRegistryApi, 'list' | 'acquire' | 'assertGranted' | 'collect'> {
-    const available = async (): Promise<
-      ReadonlyArray<{ record: SkillRecord; feature: DesktopFeature }>
-    > => {
-      const snapshot = await this.readCatalog()
-      return snapshot.records
-        .map((record) => ({
-          record,
-          feature: snapshot.features.find((item) => item.id === record.manifest.name)!,
-        }))
-        .filter(({ feature }) => feature.enabled)
-    }
-    return {
-      list: async () =>
-        (await available()).map(({ record, feature }) => ({
-          ...record,
-          generation: feature.generation!,
-        })),
-      collect: () => this.registry.collect(),
-      assertGranted: async (id, generation, module) => {
-        const current = (await available()).find(
-          ({ feature }) => feature.id === id && feature.generation === generation
-        )
-        if (!current) throw new AppError('PERMISSION', 'Feature activation is no longer authorized')
-        await this.registry.assertGranted(id, current.record.generation, module)
-      },
-      acquire: async (selection = []): Promise<SkillEnvironmentLease> => {
-        const snapshot = await available()
-        const physical = selection.map((item) => {
-          const current = snapshot.find(
-            ({ feature }) => feature.id === item.name && feature.generation === item.generation
-          )
-          if (!current)
-            throw new AppError(
-              'CONFLICT',
-              'Feature changed or is disabled; select the current version again'
-            )
-          return {
-            ...item,
-            generation: current.record.generation,
-          }
-        })
-        const lease = await this.registry.acquire(physical)
-        return {
-          ...lease,
-          skills: lease.skills.map((record) => ({
-            ...record,
-            generation: selection.find((item) => item.name === record.manifest.name)!.generation,
-          })),
-        }
-      },
-    }
+    await this.runtime.collect()
   }
 
   public host(
@@ -359,8 +283,7 @@ export class FeatureService {
         const feature = (await this.catalog()).find(
           (item) => item.id === id && item.generation === record.generation
         )
-        if (!feature?.enabled)
-          throw new AppError('PERMISSION', 'Feature is unavailable in this run')
+        if (!feature) throw new AppError('CONFLICT', 'Feature installation changed while loading')
         return {
           feature,
           directory: record.directory,
@@ -396,8 +319,7 @@ export class FeatureService {
     const entries = await Promise.all(
       selected.map(async (selection) => {
         const feature = snapshot.features.find(
-          (item) =>
-            item.id === selection.id && item.generation === selection.generation && item.enabled
+          (item) => item.id === selection.id && item.generation === selection.generation
         )
         if (!feature)
           throw new AppError('CONFLICT', 'Selected Feature is unavailable or has changed')
@@ -409,7 +331,7 @@ export class FeatureService {
         return `${feature.name} (${feature.id})：能力资源目录 ${JSON.stringify(record.directory)}；完整资源通过 velaros:features.load({id:${JSON.stringify(feature.id)}}) 读取。\n${instructions ?? ''}`
       })
     )
-    return `当前人员配置引用以下工具扩展；扩展提供技术合同，不决定本次任务目标或人员职责：\n${entries.join('\n')}`
+    return `当前上下文预载以下工具扩展；扩展提供技术合同，不决定本次任务目标或人员职责：\n${entries.join('\n')}`
   }
 
   private changed(): void {

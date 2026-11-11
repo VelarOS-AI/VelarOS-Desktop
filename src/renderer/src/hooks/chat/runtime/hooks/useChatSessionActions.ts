@@ -1,7 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import type { AppLocale } from '@velaros/ipc/protocol'
 
-import { isPresent, Log, toNullable } from '@velaros-ai/velaros/core'
+import { isPresent, Log, toNullable, toOptional } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'
 import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
@@ -13,19 +13,16 @@ import {
   getWorkspaceSpaceDescriptor,
   isRootBoundSpace,
   isSiteBoundSpace,
-  isUnboundSpace,
 } from '@/components/business/workspace/workspaceSpaceDescriptors'
 import { queuedComposerDraftStore } from '@/hooks/chat/composer/QueuedComposerDraftStore'
 import { normalizeManualSessionTitle } from '@/hooks/chat/runtime/hooks/useChat/pure'
 import { deletePersistedChatSession } from '@/hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import { isChatSessionBusy } from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
 import { chatSessionLifecycleOperations } from '@/hooks/chat/runtime/models/chatSessionLifecycleOperations'
-import { isWorkspaceSessionRenameAllowed } from '@/hooks/chat/runtime/models/chatSessionRenamePolicy'
 import {
   chatStore,
   getChatState,
   getDisplayedChatSession,
-  selectTeamExecution,
   setChatState,
 } from '@/hooks/chat/runtime/models/chatStore'
 import type { ChatSession, ChatState } from '@/hooks/chat/runtime/models/chatTypes'
@@ -39,11 +36,7 @@ import {
   syncSystemWorkspaceForSelectedWorkspaceContext,
   syncWorkspaceRootForSelectedWorkspaceContext,
 } from '@/hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
-import {
-  clearPersistedSessionWorkspace,
-  loadPersistedSessionWorkspace,
-  persistSessionWorkspace,
-} from '@/hooks/workspace/sessionWorkspace/persistedWorkspace'
+import { clearPersistedSessionWorkspace } from '@/hooks/workspace/sessionWorkspace/persistedWorkspace'
 import { readMessage } from '@/i18n/core/i18n.shared'
 import { rendererIpc } from '@/ipc'
 import { normalizeBrowserDisplayUrl } from '@/utils/workspace/browserAddress.utils'
@@ -68,7 +61,7 @@ import {
   unarchiveFolderInChatState,
   unarchiveFolderMemberInChatState,
 } from '../../state/session/chatFolderState'
-import { createFreshFolder } from '../../state/session/chatSessionFactories'
+import { createSession } from '../../state/session/chatSessionFactories'
 import {
   getSelectedChatFolder,
   getSelectedChatSession,
@@ -83,7 +76,7 @@ function activateFolderInChatState(state: ChatState, folderId: string): ChatStat
   const folder = state.folders.find((entry) => entry.id === folderId)
   if (!folder || isPresent(folder.archivedAt)) return state
 
-  return state.activeFolderId === folderId ? state : { ...state, activeFolderId: folderId }
+  return selectFolderMemberSession(state, folder.activeMemberSessionId)
 }
 
 interface UseChatSessionActionsOptions {
@@ -98,9 +91,9 @@ interface UseChatSessionActionsOptions {
 
 export interface UseChatSessionActionsReturn {
   startNewChat: (options?: StartNewChatOptions) => string
-  startNewFolder: (options?: { readonly title?: string }) => string
+  startNewFolder: (options: { readonly title: string }) => string
   clearActiveSessionSelection: () => void
-  selectSession: (sessionId: string, memberSessionId?: LooseOptional<string>) => void
+  selectSession: (sessionId: string) => void
   selectActiveSessionWorkspaceContext: (contextId: string) => boolean
   selectOrCreateActiveSessionProjectWorkspaceContext: (projectRef: string) => boolean
   selectOrCreateActiveSessionBrowserWorkspaceContext: (
@@ -160,30 +153,12 @@ export function useChatSessionActions({
     if (chatStore.getState().diskSessionHydrated) {
       for (const session of next.sessions) {
         const previous = current.sessions.find((entry) => entry.id === session.id)
-        if (
-          !previous ||
-          previous.rootPath !== session.rootPath ||
-          previous.browserSiteUrl !== session.browserSiteUrl
-        )
-          saveSessionToDiskSync(session)
+        if (previous !== session) saveSessionToDiskSync(session)
       }
       saveFolderRegistryToDiskSync(next)
     }
     setChatState(next)
   }, [])
-
-  const persistProjectBindingWorkspace = useCallback(
-    (sessionId: string, projectRef: string): void => {
-      const previous = loadPersistedSessionWorkspace(sessionId)
-      persistSessionWorkspace(sessionId, {
-        ...previous,
-        roots: [projectRef, ...previous.roots.filter((root) => root !== projectRef)],
-        activeRoot: projectRef,
-        browserSiteUrl: null,
-      })
-    },
-    []
-  )
 
   // 工作区基础名（本地化）：root 绑定空间用 repo 名，其余用分类名（视图 descriptor labelKey
   // 查表，宪章 §2）；去重编号由 state 原语负责。
@@ -201,95 +176,64 @@ export function useChatSessionActions({
 
   const startNewChat = useCallback(
     (options: StartNewChatOptions = {}): string => {
-      selectTeamExecution(null)
-      let folderId = ''
-      let changed = false
-      commitLifecycleChange((prev) => {
-        // 显式「新建」= 新建一个 folder（目录）+ 一个默认 system 成员会话。
-        // 成员（工作区）保留自己的身份名（系统工作区）；对话名由 folder 层按消息派生（空→新会话）。
-        const { folder, session } = createFreshFolder({
-          projectRef: options.projectRef,
-          title: resolveWorkspaceBaseTitle(
-            options.projectRef ? WorkspaceSpaceKind.Project : WorkspaceSpaceKind.System,
-            options.projectRef
-          ),
-        })
-        folderId = folder.id
-        changed = true
-        return activateFolderInChatState(
-          {
-            ...prev,
-            folders: [folder, ...prev.folders],
-            sessions: sortSessions([session, ...prev.sessions]),
-            activeFolderId: prev.activeFolderId,
-          },
-          folder.id
-        )
+      const session = createSession({
+        personId: null,
+        folderId: options.folderId ?? null,
+        space: options.space,
+        projectRef: options.projectRef,
+        browserSiteUrl: options.browserSiteUrl,
       })
-      if (changed) bumpConversationVersion()
-      return folderId
+      commitLifecycleChange((state) => ({
+        ...state,
+        sessions: sortSessions([session, ...state.sessions]),
+        activeSessionId: session.id,
+        folders: state.folders.map((folder) =>
+          folder.id === session.folderId
+            ? {
+                ...folder,
+                memberSessionIds: [...folder.memberSessionIds, session.id],
+                activeMemberSessionId: session.id,
+              }
+            : folder
+        ),
+      }))
+      bumpConversationVersion()
+      return session.id
     },
-    [bumpConversationVersion, commitLifecycleChange, resolveWorkspaceBaseTitle]
+    [bumpConversationVersion, commitLifecycleChange]
   )
 
   const startNewFolder = useCallback(
-    (options: { readonly title?: string } = {}): string => {
-      selectTeamExecution(null)
+    (options: { readonly title: string }): string => {
       let folderId = ''
       commitLifecycleChange((prev) => {
         const result = createEmptyFolderInChatState(prev, options)
         folderId = result.folder.id
         return result.state
       })
-      bumpConversationVersion()
       return folderId
     },
-    [bumpConversationVersion, commitLifecycleChange]
+    [commitLifecycleChange]
   )
 
   const clearActiveSessionSelection = useCallback((): void => {
-    selectTeamExecution(null)
-    if (!getChatState().activeFolderId) return
+    if (!getChatState().activeSessionId) return
 
-    setChatState((prev) => (prev.activeFolderId ? { ...prev, activeFolderId: '' } : prev))
+    setChatState((prev) => (prev.activeSessionId ? { ...prev, activeSessionId: null } : prev))
     bumpConversationVersion()
   }, [bumpConversationVersion])
 
-  // sessionId 表示会话组，memberSessionId 表示组内工作台会话。
   const selectSession = useCallback(
-    (sessionId: string, memberSessionId?: LooseOptional<string>): void => {
-      selectTeamExecution(null)
+    (sessionId: string): void => {
       const state = getChatState()
-      const memberId = memberSessionId?.trim()
-
-      if (memberId) {
-        const target = state.sessions.find((session) => session.id === memberId)
-        if (!target || target.folderId !== sessionId) return
-        const folder = state.folders.find((entry) => entry.id === target.folderId)
-        if (
-          !folder ||
-          !folder.memberSessionIds.includes(memberId) ||
-          isPresent(folder.archivedAt) ||
-          findArchivedFolderMember(folder, memberId)
-        )
-          return
-        if (state.activeFolderId === target.folderId && folder?.activeMemberSessionId === memberId)
-          return
-        setChatState((prev) => selectFolderMemberSession(prev, memberId))
-        bumpConversationVersion()
-        flushSessionCache(memberId)
-        // 声明空间 → 运行态同步按绑定语义分派（宪章 §2 查表化）。
-        void syncSelectedWorkspaceContextForSpace(target, rendererIpc)
-        return
-      }
-
-      // 只给 folder：激活该 folder（成员保持其活跃成员）。
-      if (state.activeFolderId === sessionId) return
-      const folder = state.folders.find((entry) => entry.id === sessionId)
-      if (!folder || isPresent(folder.archivedAt)) return
-      setChatState((prev) => activateFolderInChatState(prev, sessionId))
+      const target = state.sessions.find((session) => session.id === sessionId)
+      if (!target || state.activeSessionId === sessionId) return
+      const next = selectFolderMemberSession(state, sessionId)
+      if (next === state) return
+      setChatState(next)
       bumpConversationVersion()
-      if (folder.activeMemberSessionId) flushSessionCache(folder.activeMemberSessionId)
+      flushSessionCache(sessionId)
+      void syncSelectedWorkspaceContextForSpace(target, rendererIpc)
     },
     [bumpConversationVersion, flushSessionCache]
   )
@@ -325,11 +269,10 @@ export function useChatSessionActions({
 
   const selectActiveSessionWorkspaceContext = useCallback(
     (contextId: string): boolean => {
-      selectTeamExecution(null)
       const normalizedId = contextId.trim()
       if (!normalizedId) return false
       const target = getChatState().sessions.find((session) => session.id === normalizedId)
-      if (!target || target.personId !== null || target.folderId === null) return false
+      if (!target) return false
       if (getSelectedChatSession(getChatState())?.id === normalizedId) return true
 
       setChatState((prev) => selectFolderMemberSession(prev, normalizedId))
@@ -342,103 +285,71 @@ export function useChatSessionActions({
     [bumpConversationVersion, flushSessionCache]
   )
 
+  const selectWorkspace = useCallback(
+    (
+      space: WorkspaceSpaceKind,
+      options: { projectRef?: string; browserSiteUrl?: string } = {}
+    ): boolean => {
+      const state = getChatState()
+      const current = getSelectedChatSession(state)
+      if (!current) return false
+      const folder = getSelectedChatFolder(state)
+      const next = (() => {
+        if (folder)
+          return selectOrCreateFolderMemberSession(state, folder.id, { space, ...options })
+        const canReuse =
+          current.space === space &&
+          (!isRootBoundSpace(space) || !current.rootPath || current.rootPath === options.projectRef)
+        const session = canReuse
+          ? {
+              ...current,
+              rootPath: isRootBoundSpace(space)
+                ? (options.projectRef ?? current.rootPath)
+                : current.rootPath,
+              browserSiteUrl: isSiteBoundSpace(space)
+                ? (options.browserSiteUrl ?? current.browserSiteUrl)
+                : current.browserSiteUrl,
+            }
+          : createSession({ personId: null, folderId: null, space, ...options })
+        return {
+          ...state,
+          activeSessionId: session.id,
+          sessions: canReuse
+            ? state.sessions.map((entry) => (entry.id === session.id ? session : entry))
+            : sortSessions([session, ...state.sessions]),
+        }
+      })()
+      const target = getSelectedChatSession(next)
+      if (!target) return false
+      commitLifecycleChange(() => next)
+      bumpConversationVersion()
+      flushSessionCache(target.id)
+      void syncSelectedWorkspaceContextForSpace(target, rendererIpc)
+      return true
+    },
+    [bumpConversationVersion, commitLifecycleChange, flushSessionCache]
+  )
+
   const selectOrCreateActiveSessionProjectWorkspaceContext = useCallback(
     (projectRef: string): boolean => {
-      const normalizedProjectRef = projectRef.trim()
-      if (!normalizedProjectRef) return false
-      const folder = getSelectedChatFolder(getChatState())
-      if (!folder) return false
-
-      const existing = getChatState().sessions.find(
-        (session) =>
-          session.folderId === folder.id &&
-          session.personId === null &&
-          isRootBoundSpace(session.space) &&
-          session.rootPath?.trim() === normalizedProjectRef
-      )
-      // 文件导航也经过此入口；重复选择当前成员不能重挂消息树并清掉读者位置。
-      if (existing && getSelectedChatSession(getChatState())?.id === existing.id) return true
-      commitLifecycleChange((prev) =>
-        selectOrCreateFolderMemberSession(prev, folder.id, {
-          space: WorkspaceSpaceKind.Project,
-          projectRef: normalizedProjectRef,
-          title: resolveWorkspaceBaseTitle(WorkspaceSpaceKind.Project, normalizedProjectRef),
-        })
-      )
-      const selected = getSelectedChatSession(getChatState())
-      if (selected) persistProjectBindingWorkspace(selected.id, normalizedProjectRef)
-      bumpConversationVersion()
-      if (existing) flushSessionCache(existing.id)
-      return true
+      const path = projectRef.trim()
+      return !!path && selectWorkspace(WorkspaceSpaceKind.Project, { projectRef: path })
     },
-    [
-      bumpConversationVersion,
-      commitLifecycleChange,
-      flushSessionCache,
-      persistProjectBindingWorkspace,
-      resolveWorkspaceBaseTitle,
-    ]
+    [selectWorkspace]
   )
-
   const selectOrCreateActiveSessionBrowserWorkspaceContext = useCallback(
     (url?: LooseOptional<string>, contextId?: LooseOptional<string>): boolean => {
-      const folder = getSelectedChatFolder(getChatState())
-      if (!folder) return false
-      const normalizedContextId = contextId?.trim()
-      const targetMember = normalizedContextId
-        ? getChatState().sessions.find(
-            (session) =>
-              session.id === normalizedContextId &&
-              session.folderId === folder.id &&
-              session.personId === null &&
-              isSiteBoundSpace(session.space)
-          )
-        : null
-
-      selectTeamExecution(null)
-      commitLifecycleChange((prev) =>
-        targetMember
-          ? selectFolderMemberSession(prev, targetMember.id)
-          : selectOrCreateFolderMemberSession(prev, folder.id, {
-              space: WorkspaceSpaceKind.Browser,
-              browserSiteUrl: url,
-              title: resolveWorkspaceBaseTitle(WorkspaceSpaceKind.Browser),
-            })
-      )
-      bumpConversationVersion()
-      if (targetMember) {
-        flushSessionCache(targetMember.id)
-        if (targetMember.browserSiteUrl) {
-          void syncBrowserWorkspaceForSelectedWorkspaceContext(
-            targetMember.id,
-            targetMember.browserSiteUrl,
-            rendererIpc
-          )
-        }
-      }
-      return true
-    },
-    [bumpConversationVersion, commitLifecycleChange, flushSessionCache, resolveWorkspaceBaseTitle]
-  )
-
-  const selectOrCreateActiveSessionSystemWorkspaceContext = useCallback((): boolean => {
-    const folder = getSelectedChatFolder(getChatState())
-    if (!folder) return false
-    const existing = getChatState().sessions.find(
-      (session) =>
-        session.folderId === folder.id && session.personId === null && isUnboundSpace(session.space)
-    )
-    selectTeamExecution(null)
-    commitLifecycleChange((prev) =>
-      selectOrCreateFolderMemberSession(prev, folder.id, {
-        space: WorkspaceSpaceKind.System,
-        title: resolveWorkspaceBaseTitle(WorkspaceSpaceKind.System),
+      if (contextId) return selectActiveSessionWorkspaceContext(contextId)
+      return selectWorkspace(WorkspaceSpaceKind.Browser, {
+        browserSiteUrl: toOptional(normalizeBrowserDisplayUrl(url)),
       })
-    )
-    bumpConversationVersion()
-    if (existing) flushSessionCache(existing.id)
-    return true
-  }, [bumpConversationVersion, commitLifecycleChange, flushSessionCache, resolveWorkspaceBaseTitle])
+    },
+    [selectActiveSessionWorkspaceContext, selectWorkspace]
+  )
+  const selectOrCreateActiveSessionSystemWorkspaceContext = useCallback(
+    (): boolean => selectWorkspace(WorkspaceSpaceKind.System),
+    [selectWorkspace]
+  )
 
   /**
    * 在指定 folder（不必是当前活跃 folder）上新增一个工作区成员并切过去：原子地激活该 folder +
@@ -479,7 +390,6 @@ export function useChatSessionActions({
         chatSessionLifecycleOperations.snapshot()
       )
         return false
-      selectTeamExecution(null)
       let memberId = ''
       commitLifecycleChange((prev) => {
         const activated = activateFolderInChatState(prev, folderId)
@@ -604,7 +514,7 @@ export function useChatSessionActions({
     if (!normalizedTitle) return false
 
     const targetSession = getChatState().sessions.find((session) => session.id === sessionId)
-    if (!targetSession || !isWorkspaceSessionRenameAllowed(targetSession)) return false
+    if (!targetSession) return false
 
     setChatState((prev) => ({
       ...prev,
@@ -637,7 +547,11 @@ export function useChatSessionActions({
       )
       try {
         commitLifecycleChange((current) => archiveFolderInChatState(current, sessionId))
-        if (state.activeFolderId === sessionId) bumpConversationVersion()
+        if (
+          state.sessions.find((session) => session.id === state.activeSessionId)?.folderId ===
+          sessionId
+        )
+          bumpConversationVersion()
       } finally {
         release()
       }
@@ -667,9 +581,9 @@ export function useChatSessionActions({
       const folder = target ? state.folders.find((entry) => entry.id === target.folderId) : null
       if (
         !target ||
-        !folder ||
-        !folder.memberSessionIds.includes(memberSessionId) ||
-        findArchivedFolderMember(folder, memberSessionId)
+        (folder &&
+          (!folder.memberSessionIds.includes(memberSessionId) ||
+            findArchivedFolderMember(folder, memberSessionId)))
       )
         return
       if (isChatSessionBusy(target))
@@ -680,8 +594,7 @@ export function useChatSessionActions({
       )
       try {
         commitLifecycleChange((current) => archiveFolderMemberInChatState(current, memberSessionId))
-        if (folder.activeMemberSessionId === memberSessionId && state.activeFolderId === folder.id)
-          bumpConversationVersion()
+        if (state.activeSessionId === memberSessionId) bumpConversationVersion()
       } finally {
         release()
       }
@@ -725,7 +638,7 @@ export function useChatSessionActions({
   const deleteMember = useCallback(
     async (member: ChatSession): Promise<void> => {
       await deletePersistedChatSession(member.id)
-      const wasActive = getChatState().activeFolderId === member.folderId
+      const wasActive = getChatState().activeSessionId === member.id
       commitLifecycleChange((state) => deleteFolderMemberFromChatState(state, member.id))
       clearPersistedSessionWorkspace(member.id)
       queuedComposerDraftStore.discardScope(member.id)
@@ -742,8 +655,9 @@ export function useChatSessionActions({
       const folder = target ? state.folders.find((entry) => entry.id === target.folderId) : null
       if (
         !target ||
-        !folder ||
-        (!findArchivedFolderMember(folder, memberSessionId) && !isPresent(folder.archivedAt))
+        (folder
+          ? !findArchivedFolderMember(folder, memberSessionId) && !isPresent(folder.archivedAt)
+          : !isPresent(target.archivedAt))
       )
         return
       if (!chatStore.getState().diskSessionHydrated)

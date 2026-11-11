@@ -76,7 +76,7 @@ test(
       await settle()
       assert.deepEqual((await snapshot()).requests, [], 'People welcome owns no workspace')
       assert.equal((await snapshot()).fileSubscriptions, 1)
-      await proof('select', 'empty-team')
+      await proof('select', null)
       await settle()
       assert.deepEqual((await snapshot()).requests, [], 'an empty team owns no workspace')
 
@@ -88,11 +88,11 @@ test(
         'background Person work receives file events'
       )
       assert.deepEqual((await snapshot()).requests, [])
-      await proof('select', 'team')
+      await proof('select', 'person-work')
       await settle()
       const request = { method: 'system', sessionId: 'person-work' }
       assert.deepEqual((await snapshot()).requests, [request])
-      await proof('select', '')
+      await proof('select', null)
       await settle()
       assert.deepEqual((await snapshot()).requests, [request])
       await proof('select', 'team')

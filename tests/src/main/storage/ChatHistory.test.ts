@@ -107,8 +107,8 @@ function snapshot(count: number): ChatSessionStateSaveSnapshot {
 
 function folderSnapshot(): ChatFolderRegistrySnapshot {
   return {
-    version: 1,
-    activeFolderId: 'folder',
+    version: 2,
+    activeSessionId: 'session',
     updatedAt: 1,
     folders: [
       {
@@ -709,17 +709,11 @@ void test('search reads the complete timeline and observes async, sync, folder a
     )
     folders.folders[0].title = 'canonical title'
     await f.folders.save(folders)
-    assert.equal(
-      (await search.searchSessions({ query: 'canonical title' })).groups[0].folderId,
-      'folder'
-    )
+    assert.equal((await search.searchSessions({ query: 'canonical title' })).groups.length, 0)
     folders.folders[0].title = 'renamed title'
     f.folders.saveSync(folders)
     assert.equal((await search.searchSessions({ query: 'canonical title' })).groups.length, 0)
-    assert.equal(
-      (await search.searchSessions({ query: 'renamed title' })).groups[0].title,
-      'renamed title'
-    )
+    assert.equal((await search.searchSessions({ query: 'original' })).groups[0].title, 'original')
     input.timeline.messages[0].blocks = [{ type: 'text', text: 'revised_unique_token' }]
     await f.state.saveSession('session', input)
     assert.equal((await search.searchSessions({ query: 'early_unique_token' })).groups.length, 0)
@@ -735,7 +729,7 @@ void test('search reads the complete timeline and observes async, sync, folder a
   }
 })
 
-void test('search does not read archived or orphan bytes and preserves visible read failures', async () => {
+void test('search discovers manifests but does not load archived or unregistered timeline bytes', async () => {
   const f = await fixture()
   const search = new SessionSearchService({ state: f.state, folders: f.folders })
   try {
@@ -756,17 +750,17 @@ void test('search does not read archived or orphan bytes and preserves visible r
     await f.folders.save(folders)
     const excluded = ['archived-member', 'archived-folder-member', 'orphan']
     for (const id of excluded) {
-      await mkdir(f.pathOf(id), { recursive: true })
-      await writeFile(join(f.pathOf(id), ChatSessionStateFileName), '{broken excluded manifest')
+      const hidden = snapshot(1)
+      hidden.session.folderId = id === 'orphan' ? 'unregistered-folder' : 'folder'
+      await f.state.saveSession(id, hidden)
+      const path = join(f.pathOf(id), ChatSessionStateFileName)
+      const manifest = JSON.parse(await readFile(path, 'utf8'))
+      manifest.timeline.chunks[0].hash = '0'.repeat(64)
+      await writeFile(path, JSON.stringify(manifest))
     }
     const found = await search.searchSessions({ query: 'needle', limit: 1 })
     assert.equal(found.groups[0].sessionId, 'session')
     assert.equal(found.groups[0].folderId, 'folder')
-    for (const id of excluded)
-      assert.equal(
-        await readFile(join(f.pathOf(id), ChatSessionStateFileName), 'utf8'),
-        '{broken excluded manifest'
-      )
 
     const manifestPath = join(f.pathOf('session'), ChatSessionStateFileName)
     const original = await readFile(manifestPath)
@@ -798,10 +792,6 @@ void test('search does not read archived or orphan bytes and preserves visible r
     folders.folders[0].archivedMembers = []
     await f.folders.save(folders)
     await assert.rejects(fresh.searchSessions({ query: 'needle' }))
-    assert.equal(
-      await readFile(join(f.pathOf('archived-member'), ChatSessionStateFileName), 'utf8'),
-      '{broken excluded manifest'
-    )
   } finally {
     await f.dispose()
   }

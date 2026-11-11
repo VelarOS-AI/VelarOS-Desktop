@@ -66,7 +66,7 @@ test(
           window.workspaceProof.snapshot()
         )
         assert.equal(createdName, '新的项目')
-        assert.equal(state.folders.length, 3)
+        assert.equal(state.folders.length, 0)
         assert.equal(state.sessions.length, 4)
         assert.ok(state.sessions.every((session) => session.personId === null))
         assert.equal(

@@ -220,12 +220,6 @@ export const rendererIpc = {
     createPerson: (request) => invokeIpc(IpcChannel.People_Create, request),
     onPeopleChanged: (listener) => onIpc(IpcChannel.People_Changed, listener),
   },
-  teams: {
-    catalog: () => invokeIpc(IpcChannel.Team_GetCatalog),
-    create: (request) => invokeIpc(IpcChannel.Team_Create, request),
-    addMember: (request) => invokeIpc(IpcChannel.Team_AddMember, request),
-    onChanged: (listener) => onIpc(IpcChannel.Team_Changed, listener),
-  },
   settings: {
     getSystemConfig: () =>
       invokeIpc(IpcChannel.Config_Get, ConfigKey.SYSTEM) as Promise<Result<SystemConfig>>,
@@ -246,7 +240,6 @@ export const rendererIpc = {
     installFeature: (request) => invokeIpc(IpcChannel.Features_Install, request),
     cancelFeatureInstall: (requestId) =>
       invokeIpc(IpcChannel.Features_CancelInstall, { requestId }),
-    setFeatureEnabled: (id, enabled) => invokeIpc(IpcChannel.Features_SetEnabled, { id, enabled }),
     removeFeature: (id) => invokeIpc(IpcChannel.Features_Remove, { id }),
     onFeaturesChanged: (listener) => onIpc(IpcChannel.Features_Changed, listener),
     listCapabilityPermissions: () => invokeIpc(IpcChannel.System_ListCapabilityPermissions),

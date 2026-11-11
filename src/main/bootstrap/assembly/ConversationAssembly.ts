@@ -26,7 +26,6 @@ import type { FeatureService } from '../../application/services/FeatureService'
 import type { MemoryServiceApi } from '../../application/services/MemoryService'
 import type { PeopleServiceApi } from '../../application/services/PeopleService'
 import type { ShellHostRegistryApi } from '../../application/services/ShellHostRegistry'
-import type { TeamExecutionService } from '../../application/services/TeamExecutionService'
 import type { WorkspaceRootServiceApi } from '../../application/services/WorkspaceRootService'
 import type { ChatStateStoreApi } from '../../application/state/ChatStateStore'
 import type { ExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
@@ -70,7 +69,6 @@ export function assembleConversation(deps: {
   web: WebSpacePort
   /** 按会话绑好的会话间通信端口。 */
   sessions(sessionId: string): SessionsSpacePort
-  team: TeamExecutionService['context']
 }) {
   const configuration = createConversationConfiguration({
     read: () => ({ chat: deps.configService.chatConfig, system: deps.configService.systemConfig }),
@@ -104,7 +102,6 @@ export function assembleConversation(deps: {
       home: homedir(),
     }),
     memory: async (personId) => deps.memory.forRun(personId),
-    team: deps.team,
     // 人员会话共用各自的受控页面；展示视图不改变浏览器模块或执行绑定。
     web: deps.web,
     sessions: (request) => deps.sessions(request.sessionId),

@@ -2,7 +2,6 @@ import { type ReactElement, useEffect, useRef, useState } from 'react'
 import type { DesktopFeature } from '@velaros/ipc'
 
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
-import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
 import {
   SettingsCard,
@@ -81,14 +80,6 @@ export function FeatureSettingsSection(): ReactElement {
               )
             }
           >
-            {feature.installed && (
-              <Switch
-                checked={feature.enabled}
-                disabled={model.busy}
-                onCheckedChange={(enabled) => void model.enable(feature.id, enabled)}
-                aria-label={t('settings.featureEnabled')}
-              />
-            )}
             {isRemovableFeature(feature) && (
               <Button
                 size="sm"

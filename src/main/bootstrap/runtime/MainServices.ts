@@ -112,7 +112,6 @@ export class MainServices implements ApplicationServices {
     const stoppedWarmup = this.startup.stop()
     // 应用退出立即永久封闭聊天准入；先观察回执，按依赖顺序收取关闭结果。
     this.services.hookBridge.close()
-    this.services.teamExecution.close()
     this.services.velarHookGuideRelay.dispose()
     const closedHookDelivery = Promise.allSettled([this.services.hookTaskDelivery.close()])
     const closedPreview = Promise.allSettled([this.services.browserPreviewService.close()])
@@ -147,7 +146,6 @@ export class MainServices implements ApplicationServices {
         name: '聊天会话',
         dispose: () => unwrapCloseReceipt(closedConversation),
       },
-      { name: '团队任务回执', dispose: () => this.services.teams.waitForSettlements() },
       // 聊天会话关停后不再有新命令，这时停掉全部后台进程。
       { name: 'Feature 安装', dispose: () => this.services.features.dispose() },
       { name: '桌面控制', dispose: () => this.services.computer.dispose() },

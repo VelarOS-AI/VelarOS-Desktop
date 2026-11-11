@@ -21,7 +21,6 @@ import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import {
   getSidebarSessionDisplayTitle,
   getSidebarSessionKeyboardItemId,
-  isSidebarSessionRenameAllowed,
   SidebarSessionKeyboardItemAttribute,
   type SidebarSessionRowControl,
 } from './sidebarSessionList.shared'
@@ -71,12 +70,8 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
     readSidebarRunIndicatorViewedKey(session.memberSessionId)
   )
   const actionsLatest = useLatest(actions)
-  // 重命名按成员会话 id 寻址；session.id 是 folderId。
-  const canRenameSession = isSidebarSessionRenameAllowed(session)
   const isEditing =
-    canRenameSession &&
-    state.editingSessionId === session.memberSessionId &&
-    state.editingItemId === session.itemId
+    state.editingSessionId === session.memberSessionId && state.editingItemId === session.itemId
   const resolvedSessionTitle = getSidebarSessionDisplayTitle(session, {
     chat: t('sidebar.newChat'),
   })
@@ -94,9 +89,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   const visibleTitleFrameRef = useRef(titleRenderState.frame)
   const titleAnimationKey = titleRenderState.key
   const titleAnimationActive = titleRenderState.frame.caretVisible
-  const isDeletingThisSession =
-    control.deletingSessionId === session.id ||
-    control.deletingSessionId === session.memberSessionId
+  const isDeletingThisSession = control.deletingSessionId === session.id
   const runIndicator = resolveSidebarSessionRunIndicator({
     interactionState: session.interactionState,
     runtimeStatus: session.runtimeStatus,
@@ -105,7 +98,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
     updatedAt: session.updatedAt,
   })
   const isCurrentSessionVisible =
-    control.activeSessionVisible && session.memberSessionId === control.activeMemberSessionId
+    control.activeSessionVisible && session.id === control.activeSessionId
   const runIndicatorKey = toNullable(runIndicator?.key)
   const runIndicatorTone = toNullable(runIndicator?.tone)
   const showRunIndicator = shouldShowSidebarSessionRunIndicator(
@@ -261,10 +254,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
     <li
       className={cx(
         'sessionItem',
-        session.id === control.activeSessionId &&
-          session.memberSessionId === control.activeMemberSessionId
-          ? 'sessionItemActive'
-          : 'sessionItemInactive'
+        session.id === control.activeSessionId ? 'sessionItemActive' : 'sessionItemInactive'
       )}
       draggable={!isEditing && !isDeletingThisSession}
       data-dragging={control.memberDrag.draggingMemberSessionId === session.memberSessionId}
@@ -292,7 +282,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
         disabled={isDeletingThisSession}
         onClick={() => {
           markRunIndicatorViewed()
-          actions.onSelectSession(session.id, session.memberSessionId)
+          actions.onSelectSession(session.id)
           actions.onNavigateChat()
         }}
       >
@@ -357,7 +347,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
           (control.hasRunningBackgroundTasks || terminatingBackgroundTasks) &&
             'sessionActionsWithStatus'
         )}
-        data-can-rename={canRenameSession}
+        data-can-rename="true"
         data-member-pinned={session.isMemberPinned}
         data-session-drag-exempt="true"
         draggable={false}
@@ -406,24 +396,18 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
                 <PushPinSimpleIcon className={styles.sessionActionIcon} />
               )}
             </IconButton>
-            {canRenameSession && (
-              <IconButton
-                label={t('sidebar.rename')}
-                size="icon-sm"
-                className={styles.sessionAction}
-                disabled={isDeletingThisSession}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  actions.onBeginRename(
-                    session.memberSessionId,
-                    session.itemId,
-                    resolvedSessionTitle
-                  )
-                }}
-              >
-                <PencilSimpleIcon className={styles.sessionActionIcon} />
-              </IconButton>
-            )}
+            <IconButton
+              label={t('sidebar.rename')}
+              size="icon-sm"
+              className={styles.sessionAction}
+              disabled={isDeletingThisSession}
+              onClick={(event) => {
+                event.stopPropagation()
+                actions.onBeginRename(session.memberSessionId, session.itemId, resolvedSessionTitle)
+              }}
+            >
+              <PencilSimpleIcon className={styles.sessionActionIcon} />
+            </IconButton>
             <IconButton
               label={t('sidebar.archiveWorkspace')}
               size="icon-sm"

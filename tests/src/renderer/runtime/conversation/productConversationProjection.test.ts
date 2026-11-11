@@ -4,18 +4,17 @@ import { describe, test } from 'node:test'
 import { projectProductConversationMessagesForUi } from '../../../../../src/renderer/src/runtime/conversation/projectProductConversationForUi'
 
 void describe('Desktop product conversation projection', () => {
-  void test('Team task input retains its real Leader source instead of appearing as user-authored input', () => {
+  void test('peer input preserves its actual source without exposing organization metadata', () => {
     type Message = Parameters<typeof projectProductConversationMessagesForUi>[0][number]
     const source: Message = {
-      id: 'team-task-input',
+      id: 'peer-input',
       role: 'user',
       conversationKind: 'turn-input',
       timestamp: 1,
-      teamOrigin: {
-        teamId: 'team',
-        personId: 'leader-person',
+      peerOrigin: {
         sessionId: 'leader-session',
         title: 'Delivery Lead',
+        folderId: null,
       },
       blocks: [{ type: 'text', text: 'Implement the assigned task.' }],
     }
@@ -23,9 +22,7 @@ void describe('Desktop product conversation projection', () => {
     assert.equal(projected.conversationKind, 'turn-input')
     assert.deepEqual(projected.peerOrigin, { sessionId: 'leader-session', title: 'Delivery Lead' })
     assert.deepEqual(projected.blocks, source.blocks)
-    assert.equal(Object.hasOwn(projected, 'teamOrigin'), false)
     assert.equal(Object.hasOwn(projected.peerOrigin!, 'folderId'), false)
-    assert.equal(source.teamOrigin!.teamId, 'team')
     const parent = projectProductConversationMessagesForUi([
       {
         ...source,

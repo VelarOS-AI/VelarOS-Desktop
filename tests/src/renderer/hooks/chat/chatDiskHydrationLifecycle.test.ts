@@ -28,18 +28,17 @@ function diskFixture(): ChatState {
       },
     ],
     sessions: members,
-    activeFolderId: 'task',
+    activeSessionId: 'first',
   }
 }
 
 function beginHydration() {
   const disk = diskFixture()
   const registry = serializeFolderRegistry(disk)
-  const merge = new ChatDiskHydrationMerge({ folders: [], sessions: [], activeFolderId: '' })
+  const merge = new ChatDiskHydrationMerge({ folders: [], sessions: [], activeSessionId: null })
   const current = merge.merge({
-    current: { folders: [], sessions: [], activeFolderId: '' },
+    current: { folders: [], sessions: [], activeSessionId: null },
     diskSessions: [disk.sessions[0]],
-    activeMemberId: 'first',
     registry,
   })
   return { disk, registry, merge, current }
@@ -60,14 +59,13 @@ void test('later hydration keeps archive, title and pin changes while adding unl
   const next = f.merge.merge({
     current,
     diskSessions: f.disk.sessions,
-    activeMemberId: 'later',
     registry: f.registry,
   })
   assert.equal(next.folders[0].title, 'User title')
   assert.equal(next.folders[0].archivedAt, 123)
   assert.equal(next.folders[0].isPinned, true)
   assert.deepEqual(new Set(next.folders[0].memberSessionIds), new Set(['first', 'later']))
-  assert.equal(next.activeFolderId, '')
+  assert.equal(next.activeSessionId, null)
   const restored = restoreFoldersFromRegistry(serializeFolderRegistry(next), next.sessions)
   assert.equal(restored[0].title, 'User title')
   assert.equal(restored[0].archivedAt, 123)
@@ -78,9 +76,8 @@ void test('a deleted task and its unloaded members stay deleted across late hydr
   const draft = createFolder({ id: 'new-task', title: 'New task' })
   const deleted = deleteFolderFromChatState(f.current, 'task')
   const next = f.merge.merge({
-    current: { ...deleted, folders: [draft], activeFolderId: draft.id },
+    current: { ...deleted, folders: [draft], activeSessionId: null },
     diskSessions: f.disk.sessions,
-    activeMemberId: 'first',
     registry: f.registry,
   })
   assert.deepEqual(next.sessions, [])
@@ -88,15 +85,14 @@ void test('a deleted task and its unloaded members stay deleted across late hydr
     next.folders.map((folder) => folder.id),
     [draft.id]
   )
-  assert.equal(next.activeFolderId, draft.id)
+  assert.equal(next.activeSessionId, null)
   const repeated = f.merge.merge({
     current: next,
     diskSessions: f.disk.sessions,
-    activeMemberId: 'first',
     registry: f.registry,
   })
   assert.deepEqual(repeated.sessions, [])
-  assert.equal(repeated.activeFolderId, draft.id)
+  assert.equal(repeated.activeSessionId, null)
 })
 
 void test('deleting one member preserves the late sibling and its archived metadata', () => {
@@ -106,14 +102,12 @@ void test('deleting one member preserves the late sibling and its archived metad
   const tracked = f.merge.merge({
     current: secondVisible,
     diskSessions: f.disk.sessions,
-    activeMemberId: 'first',
     registry: f.registry,
   })
   const current = deleteFolderMemberFromChatState(tracked, 'first')
   const next = f.merge.merge({
     current,
     diskSessions: f.disk.sessions,
-    activeMemberId: 'first',
     registry: f.registry,
   })
   assert.deepEqual(
@@ -136,7 +130,6 @@ void test('member archive and ownership changes made while loading survive with 
   const next = f.merge.merge({
     current,
     diskSessions: f.disk.sessions,
-    activeMemberId: 'first',
     registry: f.registry,
   })
   assert.equal(next.sessions.find((session) => session.id === 'first')?.folderId, destination.id)
@@ -146,6 +139,15 @@ void test('member archive and ownership changes made while loading survive with 
   ])
   assert.deepEqual(next.folders.find((folder) => folder.id === 'task')?.memberSessionIds, ['later'])
   assert.equal(new Set(next.folders.map((folder) => folder.id)).size, next.folders.length)
+  const repeated = f.merge.merge({
+    current: next,
+    diskSessions: f.disk.sessions,
+    registry: f.registry,
+  })
+  assert.deepEqual(
+    repeated.folders.find((folder) => folder.id === destination.id)?.archivedMembers,
+    [{ memberSessionId: 'first', archivedAt: 90 }]
+  )
 })
 
 void test('member title edits survive a late disk snapshot', () => {
@@ -162,7 +164,6 @@ void test('member title edits survive a late disk snapshot', () => {
   const next = f.merge.merge({
     current: edited,
     diskSessions: f.disk.sessions,
-    activeMemberId: 'first',
     registry: f.registry,
   })
   assert.equal(
@@ -185,7 +186,6 @@ void test('a running task with no streaming delta stays authoritative during hyd
       ...session,
       updatedAt: session.updatedAt + 10,
     })),
-    activeMemberId: 'first',
     registry: f.registry,
   })
   assert.equal(
@@ -203,16 +203,14 @@ void test('changes before the first receipt remain authoritative through the sec
   const first = merge.merge({
     current: changed,
     diskSessions: [disk.sessions[0]],
-    activeMemberId: 'first',
     registry,
   })
   const second = merge.merge({
     current: first,
     diskSessions: disk.sessions,
-    activeMemberId: 'first',
     registry,
   })
   assert.equal(second.folders[0].archivedAt, 99)
-  assert.equal(second.activeFolderId, '')
+  assert.equal(second.activeSessionId, null)
   assert.equal(second.sessions.length, 2)
 })

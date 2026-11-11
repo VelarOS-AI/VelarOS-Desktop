@@ -1,11 +1,11 @@
 ---
 id: da29c33f-11b1-4a81-95e5-f412b706c1cf
-version: 1
+version: 2
 name: 故障排查
 description: 通过复现、分层取证和单变量验证定位根因，修复真实问题并核对结果。
 categoryPath: [开发, 调试]
 tags: [问题复现, 根因分析, 修复验证]
-tools: [velaros:project, velaros:code, velaros:browser, velaros:devtools, velaros:cdp, velaros:web]
+capabilities: ['@velaros-ai/skill-project', '@velaros-ai/skill-browser']
 ---
 
 ## 工作方式

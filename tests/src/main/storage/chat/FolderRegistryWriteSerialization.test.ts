@@ -32,7 +32,7 @@ function buildSnapshot(
   folderId: string,
   folders = [buildFolder(folderId, ['shared-member'])]
 ): ChatFolderRegistrySnapshot {
-  return { version: 1, activeFolderId: folderId, updatedAt: 1, folders }
+  return { version: 2, activeSessionId: folderId, updatedAt: 1, folders }
 }
 
 void describe('folders.json 并发写', () => {
@@ -51,7 +51,7 @@ void describe('folders.json 并发写', () => {
         ['fulfilled', 'fulfilled']
       )
       const snapshot = await store.load()
-      assert.equal(snapshot?.activeFolderId, 'folder-b')
+      assert.equal(snapshot?.activeSessionId, 'folder-b')
       assert.deepEqual(
         snapshot?.folders.map((folder) => folder.id),
         ['folder-b']
@@ -91,9 +91,9 @@ void describe('folders.json 并发写', () => {
       const queued = store.save(buildSnapshot('old-b'))
       store.saveSync(buildSnapshot('latest'))
       await Promise.all([first, queued])
-      assert.equal((await store.load())?.activeFolderId, 'latest')
+      assert.equal((await store.load())?.activeSessionId, 'latest')
       await store.save(buildSnapshot('next'))
-      assert.equal((await store.load())?.activeFolderId, 'next')
+      assert.equal((await store.load())?.activeSessionId, 'next')
     } finally {
       await rm(directory, { recursive: true, force: true })
     }

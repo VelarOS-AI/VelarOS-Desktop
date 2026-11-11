@@ -25,13 +25,11 @@ function feature(builtin = false) {
     description: 'Review actual evidence',
     version: '1.0.0',
     prompt: '',
-    implicit: true,
     source: 'native',
     diagnostics: [],
     toolDependencies: [],
     generation: '78c20cd6-65ef-45d8-81d7-cfca172685fb',
     installed: true,
-    enabled: true,
     builtin,
     grants: [],
   }

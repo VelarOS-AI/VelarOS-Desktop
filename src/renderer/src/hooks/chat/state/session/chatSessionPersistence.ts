@@ -58,7 +58,6 @@ import {
 
 import { normalizeArchivedFolderMembers } from './chatFolderArchiveState.pure'
 import { createRuntimeState } from './chatSessionFactories'
-import { deriveSessionTitle } from './chatSessionMessageState'
 import { normalizeStoredNextStepSuggestionCache } from './chatSessionSuggestionCache.pure'
 import { createUsageLedger, usageLedgerPage } from './chatUsageLedger'
 
@@ -77,9 +76,7 @@ function assertResourceView(value: unknown): ChatSession['resourceView'] {
 export const MESSAGE_LOAD_CHUNK = 40
 
 /**
- * 团队注册表是组织和成员指针的唯一真值；未登记会话不会被自动认领。
- * 成员引用按实际存在的会话收敛；空团队仍是可持久化的产品组织。
- *
+ * 文件夹注册表只保存用户组织关系；根层会话无需登记为文件夹成员。
  */
 export function restoreFoldersFromRegistry(
   registry: Nullable<ChatFolderRegistrySnapshot>,
@@ -404,6 +401,10 @@ export function restoreSessionFromDisk(
     throw new AppError('VALIDATION', 'Invalid persisted person identity')
   if (!PersistedFolderIdSchema.safeParse(stored.folderId).success)
     throw new AppError('VALIDATION', 'Invalid persisted conversation group')
+  if (!z.number().finite().nullable().safeParse(stored.archivedAt).success)
+    throw new AppError('VALIDATION', 'Invalid persisted conversation archive state')
+  if (!z.boolean().safeParse(stored.titleManuallyEdited).success)
+    throw new AppError('VALIDATION', 'Invalid persisted conversation title state')
   const resourceView = assertResourceView(stored.resourceView)
   if (!isArray(stored.workerThreads))
     throw new AppError('VALIDATION', 'Invalid persisted worker threads')
@@ -450,7 +451,6 @@ export function restoreSessionFromDisk(
     messagePaging = { loadedFromIndex: alignedStart, totalCount }
   }
   const storedTitle = (stored.title ?? '').trim()
-  const derivedTitle = deriveSessionTitle(messages)
   const { executionModes: _executionModes, ...storedSessionFields } = stored
   const restoredExecutionModes = normalizeExecutionModes(stored.executionModes)
   const resolvedStoredSessionFields = {
@@ -464,7 +464,9 @@ export function restoreSessionFromDisk(
     ...storedSessionFields,
     ...resolvedStoredSessionFields,
     isMemberPinned: isTrue(stored.isMemberPinned),
-    title: storedTitle || derivedTitle,
+    archivedAt: stored.archivedAt,
+    titleManuallyEdited: stored.titleManuallyEdited,
+    title: storedTitle,
     selectedProvider: restoredConversationBackend.selectedProvider,
     selectedModel: restoredConversationBackend.selectedModel,
     turnContexts: normalizeStoredTurnContexts(stored.turnContexts),
@@ -502,7 +504,7 @@ export function serializeSessionForDiskSnapshot(
   session: ChatSession
 ): ChatSessionStateSaveSnapshot {
   if (!PersistedPersonIdSchema.safeParse(session.personId).success)
-    throw new AppError('VALIDATION', 'Cannot persist an uncreated execution session')
+    throw new AppError('VALIDATION', 'Invalid conversation person identity')
   assertResourceView(session.resourceView)
   const {
     goalMode: _goalMode,

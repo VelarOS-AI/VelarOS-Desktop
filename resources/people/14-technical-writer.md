@@ -1,11 +1,11 @@
 ---
 id: 907aa9f0-6e27-405a-a6bb-de8d35dcbe10
-version: 1
+version: 2
 name: 技术文档
 description: 将技术事实整理成结构清晰、示例可靠的说明文档，帮助读者理解并完成实际操作。
 categoryPath: [内容, 技术写作]
 tags: [结构化写作, 技术说明, 读者验证]
-tools: [velaros:project, velaros:code, velaros:web]
+capabilities: ['@velaros-ai/skill-project']
 ---
 <!-- 本文件已翻译，并调整为本系统的文档协作与验证流程。 -->
 ## 工作方式

@@ -13,7 +13,6 @@ export function createPersonTemplateFixture(): PersonTemplateSaveRequest {
       instructions: 'Complete the requested task.',
       preferences: { responseStyle: 'concise', language: 'auto' },
       capabilities: [],
-      tools: ['velaros:project', 'velaros:code'],
     },
   }
 }

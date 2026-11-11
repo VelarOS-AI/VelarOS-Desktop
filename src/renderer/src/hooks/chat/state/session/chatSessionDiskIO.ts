@@ -1,14 +1,10 @@
-import type { ChatSessionStateDiskEntry, TeamCatalog } from '@velaros/ipc'
+import type { ChatSessionStateDiskEntry } from '@velaros/ipc'
 import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 
 import { isBlank, isEmpty, isPlainObject, isString, Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'
 
-import {
-  assertTeamSessionDescriptor,
-  createTeamSessionProjection,
-} from '@/features/teams/teamCatalogStore'
 import { rendererIpc } from '@/ipc'
 
 import { waitForComposerFiles } from '../../composer/composerPersistence'
@@ -28,7 +24,6 @@ import type { ChatSession, ChatState, StoredChatSession } from '../../runtime/mo
 
 import { sortSessions } from './chatFolderState'
 import { restoreSessionFromDisk, serializeSessionForDiskSnapshot } from './chatSessionPersistence'
-import { chooseRestoredChatSessionsForStartup } from './chatSessionPersistencePolicy.pure'
 import { ChatSessionSaveQueue } from './ChatSessionSaveQueue'
 
 const sessionSaveQueue = new ChatSessionSaveQueue(writeLatestSessionToDisk, (error, sessionId) => {
@@ -40,12 +35,10 @@ const sessionSaveQueue = new ChatSessionSaveQueue(writeLatestSessionToDisk, (err
 
 interface RestoredChatDiskState {
   sessions: ChatSession[]
-  activeSessionId: string
 }
 
 interface RestoredStartupChatDiskState {
   session: ChatSession
-  activeSessionId: string
   sessionCount: number
 }
 
@@ -97,12 +90,12 @@ export function saveSessionToDiskSync(session: ChatSession): void {
 /** folder 注册表整表快照：虚拟文件夹元数据的唯一落盘真值。 */
 export function serializeFolderRegistry(state: ChatState): ChatFolderRegistrySnapshot {
   const folders = state.folders
-  const activeFolderId = folders.some((folder) => folder.id === state.activeFolderId)
-    ? state.activeFolderId
-    : ''
+  const activeSessionId = state.sessions.some((session) => session.id === state.activeSessionId)
+    ? state.activeSessionId
+    : null
   return {
-    version: 1,
-    activeFolderId,
+    version: 2,
+    activeSessionId,
     folders: folders.map((folder) => ({
       id: folder.id,
       title: folder.title,
@@ -210,8 +203,7 @@ function isFlatWorkspaceSessionRecord(record: unknown): boolean {
 
 export async function loadStartupSessionFromDisk(
   onInteractionError: (error: unknown) => void,
-  isActive: () => boolean,
-  teamCatalog: Nullable<TeamCatalog> = null
+  isActive: () => boolean
 ): Promise<Nullable<RestoredStartupChatDiskState>> {
   markChatStartup('chat-startup-session:request')
   const result = await rendererIpc.chat.loadStartupSessionState()
@@ -220,7 +212,6 @@ export async function loadStartupSessionFromDisk(
   if (!state.activeEntry) return null
 
   const restored = restoreSessionDataFromDisk(state.activeEntry)
-  if (!isAdmittedSession(restored.session, teamCatalog)) return null
   markChatStartup('chat-startup-session:restored')
 
   const [reconciled] = await reconcileSessionsPendingInteractionWithMain(
@@ -232,52 +223,25 @@ export async function loadStartupSessionFromDisk(
 
   return {
     session: reconciled,
-    activeSessionId: reconciled.id,
     sessionCount: state.sessionCount,
   }
 }
 
 export async function loadAllSessionsFromDisk(
   onInteractionError: (error: unknown) => void,
-  isActive: () => boolean,
-  teamCatalog: Nullable<TeamCatalog> = null
+  isActive: () => boolean
 ): Promise<Nullable<RestoredChatDiskState>> {
   markChatStartup('chat-all-sessions:request')
   const result = await rendererIpc.chat.loadAllSessionStates()
   markChatStartup('chat-all-sessions:response')
   const entries = Result.unwrap(result)
-  const restored = entries
-    .map(restoreSessionDataFromDisk)
-    .filter((entry) => isAdmittedSession(entry.session, teamCatalog))
+  const restored = entries.map(restoreSessionDataFromDisk)
   const sessions = restored.map((entry) => entry.session)
-  const restoredIds = new Set(sessions.map((session) => session.id))
-  if (teamCatalog) {
-    for (const team of teamCatalog.teams)
-      for (const descriptor of team.sessions)
-        if (!restoredIds.has(descriptor.id))
-          sessions.push(createTeamSessionProjection(descriptor, teamCatalog))
-  }
+  if (isEmpty(sessions)) return null
 
-  const startupSessions = chooseRestoredChatSessionsForStartup(sessions)
-  if (isEmpty(startupSessions)) return null
-
-  const reconciled = await reconcileSessionsPendingInteractionWithMain(
-    startupSessions,
-    onInteractionError
-  )
+  const reconciled = await reconcileSessionsPendingInteractionWithMain(sessions, onInteractionError)
   const sorted = sortSessions(reconciled)
   publishRestoredComposerDrafts(restored, isActive)
   markChatStartup('chat-all-sessions:restored')
-  return { sessions: sorted, activeSessionId: sorted[0].id }
-}
-
-/** 独立团队会话只能由规范目录认领；目录读取失败不会猜测归属。 */
-function isAdmittedSession(session: ChatSession, catalog: Nullable<TeamCatalog>): boolean {
-  if (session.folderId !== null) return true
-  const descriptor = catalog?.teams
-    .flatMap((team) => team.sessions)
-    .find((entry) => entry.id === session.id)
-  if (!descriptor) return false
-  assertTeamSessionDescriptor(session, descriptor)
-  return true
+  return { sessions: sorted }
 }

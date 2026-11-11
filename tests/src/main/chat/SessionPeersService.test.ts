@@ -10,6 +10,7 @@ import type { ConversationRunOutcome } from '@main/domain/types/ConversationType
 
 /** 一个对话 f1：项目会话 p1（问话的）、浏览器会话 b1、系统会话 s1；另一个对话 f2 里有 x1。 */
 const catalog: VelarHookListSessionsData = {
+  sessions: [],
   folderCount: 2,
   folders: [
     {
@@ -140,7 +141,25 @@ void test('list shows the sessions of the same conversation with their workspace
       self: false,
     },
   ])
-  await assert.rejects(f.service.list('nobody'), { code: 'VALIDATION' })
+  assert.deepEqual(await f.service.list('nobody'), [])
+})
+
+void test('an independent conversation is listed without a fabricated folder', async () => {
+  const f = fixture(async () => ({
+    ...catalog,
+    sessions: [member('root', 'system', null, '独立会话')],
+  }))
+  assert.deepEqual(await f.service.list('root'), [
+    {
+      id: 'root',
+      workspace: 'system',
+      title: '独立会话',
+      root: null,
+      site: null,
+      running: false,
+      self: true,
+    },
+  ])
 })
 
 void test('ask hands the task to a peer in the background and returns what its run said', async () => {

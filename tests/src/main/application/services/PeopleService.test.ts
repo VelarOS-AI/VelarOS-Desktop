@@ -81,7 +81,6 @@ test('系统简历只读展示，招募时才生成独立人员且不写入账�
     ).toBe(true)
     expect(Object.isFrozen(template)).toBe(true)
     expect(Object.isFrozen(template.categoryPath)).toBe(true)
-    expect(Object.isFrozen(template.configuration.tools)).toBe(true)
   }
   const template = catalog.templates[0]
   await expect(
@@ -103,7 +102,6 @@ test('系统简历只读展示，招募时才生成独立人员且不写入账�
   expect(first.configuration).toEqual(template.configuration)
   expect(first.configuration).not.toBe(template.configuration)
   expect(first.configuration).not.toBe(second.configuration)
-  expect(Object.isFrozen(first.configuration.tools)).toBe(true)
   const directory = join(root, createHash('sha256').update(account).digest('hex'))
   expect(await readdir(directory)).toEqual(['people.json'])
   expect(await store.listTemplates(account, () => {})).toEqual([])
@@ -189,22 +187,20 @@ test('configuration is a deep immutable creation snapshot independent of later t
     configuration: {
       instructions: '记录创建时的配置。',
       preferences: { responseStyle: 'concise', language: 'auto' },
-      capabilities: [] as string[],
-      tools: ['velaros:web'],
+      capabilities: ['@velaros-ai/skill-browser'],
     },
   } satisfies PersonTemplate
   const creating = f.store.create(f.account(), '产品人员', template, () => {})
   template.version = 8
   template.configuration.instructions = '更新后的模板。'
-  template.configuration.tools.push('velaros:browser')
+  template.configuration.capabilities.push('@velaros-ai/skill-project')
   const person = await creating
   expect(person.templateVersion).toBe(7)
   expect(person.configuration.instructions).toBe('记录创建时的配置。')
-  expect(person.configuration.tools).toEqual(['velaros:web'])
+  expect(person.configuration.capabilities).toEqual(['@velaros-ai/skill-browser'])
   expect(Object.isFrozen(person)).toBe(true)
   expect(Object.isFrozen(person.configuration)).toBe(true)
   expect(Object.isFrozen(person.configuration.preferences)).toBe(true)
-  expect(Object.isFrozen(person.configuration.tools)).toBe(true)
   expect(Object.isFrozen(person.configuration.capabilities)).toBe(true)
   expect(Reflect.set(person.configuration.preferences, 'language', 'changed')).toBe(false)
 
@@ -212,7 +208,7 @@ test('configuration is a deep immutable creation snapshot independent of later t
   expect((await reopened.list(f.account(), () => {}))[0]).toEqual(person)
   const catalog = await f.service.catalog()
   expect(Object.isFrozen(catalog.templates)).toBe(true)
-  expect(Object.isFrozen(f.template.configuration.tools)).toBe(true)
+  expect(Object.isFrozen(f.template.configuration.capabilities)).toBe(true)
 })
 
 test('invalid catalogs and account identity mismatches remain byte-for-byte intact on read and create', async () => {

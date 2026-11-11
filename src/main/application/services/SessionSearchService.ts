@@ -83,9 +83,11 @@ export class SessionSearchService implements SessionSearchServiceApi {
         })
     )
     const sessions: SearchSession[] = []
-    for await (const source of this.options.state.iterateSearchSessions([...byMember.keys()])) {
+    const include = (id: string, session: Record<string, unknown>): boolean =>
+      byMember.has(id) || (session.folderId === null && !isPresent(session.archivedAt))
+    for await (const source of this.options.state.iterateSearchSessions(include)) {
       const folder = byMember.get(source.sessionId)
-      if (folder) sessions.push(indexHistorySession(source, folder))
+      sessions.push(indexHistorySession(source, folder ?? null))
     }
     return sessions
   }

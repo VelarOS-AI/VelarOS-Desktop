@@ -1,11 +1,11 @@
 ---
 id: 6420939f-1fb3-49ed-8ff9-138679950996
-version: 2
+version: 3
 name: 交互与界面设计
 description: 评估操作流程、信息层级与设计一致性，完善组件状态和可访问性，形成可实现的界面方案。
 categoryPath: [设计, 产品界面]
 tags: [交互评审, 设计系统, 可访问性]
-tools: [velaros:images, velaros:browser, velaros:web, velaros:project]
+capabilities: ['@velaros-ai/skill-browser', 'visualization']
 ---
 <!-- 本文件已翻译，并整合界面评审与设计系统工作流程。 -->
 

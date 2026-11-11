@@ -8,10 +8,6 @@ import { isUndefined } from '@velaros-ai/velaros/core'
 
 import { ConversationAgentNotice } from '@shared/conversation/ConversationAgent'
 import {
-  ConversationInputNotice,
-  isConversationInputProjection,
-} from '@shared/conversation/ConversationInput'
-import {
   ConversationInteractionNotice,
   isConversationInteractionProjection,
 } from '@shared/conversation/ConversationInteraction'
@@ -53,8 +49,6 @@ export function applyNoticeToSession(
   event: ChatStreamNoticeEvent
 ): ChatSession {
   switch (event.kind) {
-    case ConversationInputNotice:
-      return applyConversationInputToSession(session, event.payload)
     case ConversationScriptNotice:
     case ConversationTextNotice:
     case ConversationThinkingNotice:
@@ -74,38 +68,6 @@ export function applyNoticeToSession(
       return applyConversationRunChangesToSession(session, event.payload)
     default:
       return session
-  }
-}
-
-/** 输入先于输出落盘；重复重放不能插入第二条消息或覆盖后来的执行结果。 */
-function applyConversationInputToSession(session: ChatSession, payload: unknown): ChatSession {
-  if (!isConversationInputProjection(payload)) return session
-  if (session.messages.some((message) => message.id === payload.id)) return session
-  return {
-    ...session,
-    messages: [
-      ...session.messages,
-      {
-        id: payload.id,
-        role: 'user',
-        conversationKind: 'turn-input',
-        runId: payload.id,
-        turnId: payload.id,
-        timestamp: payload.timestamp,
-        blocks: [{ type: 'text', text: payload.text }],
-        teamOrigin: payload.origin,
-        serialized: {
-          messageId: payload.id,
-          role: 'user',
-          runId: payload.id,
-          turnId: payload.id,
-          timestamp: payload.timestamp,
-          textBlocks: [payload.text],
-          toolCalls: [],
-        },
-      },
-    ],
-    updatedAt: Math.max(session.updatedAt, payload.timestamp),
   }
 }
 

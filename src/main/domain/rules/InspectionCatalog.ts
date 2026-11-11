@@ -82,10 +82,16 @@ export function buildVelarHookSessionCatalog(
     (registry?.folders ?? []).map((folder) => [folder.id, folder] as const)
   )
   const membersByFolder = new Map<string, VelarHookSessionMemberSummary[]>()
+  const sessions: VelarHookSessionMemberSummary[] = []
 
   for (const entry of entries) {
     const { session } = entry
-    const folderId = readStringScalar(session.folderId) ?? entry.sessionId
+    const folderId = readStringScalar(session.folderId)
+    if (session.folderId === null) {
+      if (!isNumber(session.archivedAt)) sessions.push(createMemberSummary(entry, session))
+      continue
+    }
+    if (!folderId) continue
     const members = membersByFolder.get(folderId) ?? []
     members.push(createMemberSummary(entry, session))
     membersByFolder.set(folderId, members)
@@ -113,7 +119,7 @@ export function buildVelarHookSessionCatalog(
     )
     .sort((left, right) => right.updatedAt - left.updatedAt)
 
-  return { folderCount: folders.length, folders }
+  return { sessions, folderCount: folders.length, folders }
 }
 
 /** 非法空间数据在只读索引中视为缺席。 */
@@ -126,6 +132,8 @@ export function findSessionTitle(
   catalog: VelarHookListSessionsData,
   sessionId: string
 ): Nullable<string> {
+  const independent = catalog.sessions.find((session) => session.sessionId === sessionId)
+  if (independent) return independent.title
   for (const folder of catalog.folders) {
     const member = folder.members.find((candidate) => candidate.sessionId === sessionId)
     if (member) return member.title?.trim() || folder.title?.trim() || null

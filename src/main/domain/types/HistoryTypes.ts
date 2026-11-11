@@ -107,7 +107,7 @@ export interface SearchMessage {
 /** 产品元数据与完整消息索引。 */
 export interface SearchSession {
   sessionId: string
-  folderId: string
+  folderId: Nullable<string>
   title: string
   createdAt: number
   updatedAt: number

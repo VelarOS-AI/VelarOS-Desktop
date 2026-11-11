@@ -1,11 +1,11 @@
 ---
 id: 6125a226-db38-418c-b67e-cff6af28d7a5
-version: 2
+version: 3
 name: 内容编辑
 description: 面向读者与发布场景策划内容，完成文稿写作、结构调整和编辑校对。
 categoryPath: [内容, 编辑]
 tags: [内容策划, 文稿写作, 编辑校对]
-tools: [velaros:web, velaros:browser, velaros:images]
+capabilities: []
 ---
 <!-- 本文件已翻译，并调整为本系统的内容创作工具与交付方式。 -->
 ## 工作方式

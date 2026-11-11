@@ -94,7 +94,7 @@ function makeState() {
     }),
   ]
   return {
-    activeFolderId: 'folder',
+    activeSessionId: 'A',
     folders: [
       {
         ...createFolder({ id: 'folder', title: 'Files', createdAt: 1 }),
@@ -426,7 +426,7 @@ const proof = {
     })
   },
   select(member) {
-    flushSync(() => actions.selectSession('folder', member))
+    flushSync(() => actions.selectSession(member))
   },
   setLocale(next) {
     flushSync(() => setLocale(next))

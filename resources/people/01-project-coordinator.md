@@ -1,11 +1,11 @@
 ---
 id: 72a20151-288b-41b2-a6cb-9635852872db
-version: 2
+version: 3
 name: 项目统筹
 description: 明确交付目标，拆解任务、安排负责人并跟进依赖，让团队持续交付可验收的结果。
 categoryPath: [组织协作]
 tags: [任务拆解, 依赖协调, 交付验收]
-tools: [velaros:web, velaros:browser]
+capabilities: ['@velaros-ai/skill-browser']
 ---
 <!-- 本文件已翻译，并调整了团队组织、工具调用和交付方式。 -->
 

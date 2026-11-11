@@ -16,7 +16,6 @@ function fixture(active = false, supportsGuidance = true) {
       {
         id: 'review',
         generation: '00000000-0000-4000-8000-000000000001',
-        grants: ['feature:review'],
       },
     ],
     input: '先只分析',

@@ -13,7 +13,6 @@ export { bindContextPerson } from '../../../../src/main/application/state/Conver
 export { resolveStandardNodeExecutable } from '../../../../src/main/infrastructure/StandardNodeRuntime'
 export { ConversationHandoffFiles } from '../../../../src/main/infrastructure/storage/ConversationHandoffFiles'
 export { FeatureImport } from '../../../../src/main/infrastructure/storage/FeatureImport'
-export { FeatureStore } from '../../../../src/main/infrastructure/storage/FeatureStore'
 export { PluginStore } from '../../../../src/main/infrastructure/storage/PluginStore'
 export { ConversationFixturePerson, createConversationFixtureIdentity } from '../../../fixtures/conversationPerson'
 export { branchTimelineKey, ChatSessionStorageVersion, DEFAULT_ACTIVE_BRANCH_ID } from '@velaros/ipc'

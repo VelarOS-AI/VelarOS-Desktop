@@ -11,7 +11,6 @@ import { useStoreWithEqualityFn } from 'zustand/traditional'
 
 import { isEmpty, isPresent, toNullable } from '@velaros-ai/velaros/core'
 
-import { useTeamCatalogBridge } from '@/features/teams/useTeamCatalogBridge'
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@/hooks/chat/config/useChatConfig'
 import { useChatExecutionActions } from '@/hooks/chat/runtime/hooks/useChatExecutionActions'
@@ -48,10 +47,11 @@ import {
   type UseChatReturn,
 } from './chatContext'
 import {
-  aggregateFolderListItems,
   areChatSessionListStateSlicesEqual,
   type ChatSessionListStateSlice,
+  toChatSessionListItems,
   toSidebarFolderGroups,
+  toVisibleChatSessionListItems,
 } from './chatSessionListItems.pure'
 import { useChatDiskHydrateEffect } from './useChatDiskHydrate'
 import { useChatGatewayBridges } from './useChatGatewayBridges'
@@ -105,8 +105,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     flushAllPendingEvents,
   } = useChatStreaming({ locale })
 
-  useTeamCatalogBridge(discardSessionStreamState)
-
   useChatPersistence(flushAllPendingEvents)
 
   const { sendMessage, answerInteraction, stopStreaming } = useChatExecutionActions({
@@ -137,6 +135,9 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   })
 
   const currentSession = useCurrentChatSessionShell()
+  const hasMaterializedSession = useChatStore((state) =>
+    state.chat.sessions.some((session) => session.id === currentSession.id)
+  )
   const queuedSubmissionsBySession = useChatStore((state) => state.queuedSubmissionsBySession)
   const queueDrainVersion = useChatStore((state) => state.queueDrainVersion)
   const nextQueuedSubmission = toNullable(
@@ -166,7 +167,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
   // 已恢复的普通工作区与人员会话共用资源同步，占位会话不参与。
   useChatWorkspaceSessionSyncEffect({
-    enabled: isDiskSessionHydrated && currentSession.personId !== undefined,
+    enabled: isDiskSessionHydrated && hasMaterializedSession,
     sessionId: currentSession.id,
     workspaceVersion: currentSession.workspaceVersion,
     activeWorkspaceContextRootPath: currentSession.rootPath,
@@ -276,12 +277,11 @@ function selectChatSessionListStateSlice(state: ChatStoreState): ChatSessionList
   const folders = state.chat.folders
   const visibleFolderIds = new Set(folders.map((folder) => folder.id))
   const sessions = state.chat.sessions.filter(
-    (session) => session.folderId !== null && visibleFolderIds.has(session.folderId)
+    (session) => session.folderId === null || visibleFolderIds.has(session.folderId)
   )
-  const items = aggregateFolderListItems(sessions, folders)
+  const items = toVisibleChatSessionListItems(sessions, folders)
   const allFolderGroups = toSidebarFolderGroups(sessions, folders)
-  const activeFolderId = state.chat.activeFolderId
-  const activeSession = getSelectedChatSession(state.chat)
+  const activeSessionId = state.chat.activeSessionId
   return {
     sessions: items,
     folderGroups: allFolderGroups.filter((group) => !isPresent(group.archivedAt)),
@@ -289,10 +289,12 @@ function selectChatSessionListStateSlice(state: ChatStoreState): ChatSessionList
     archivedWorkspaceGroups: allFolderGroups.filter(
       (group) => !isPresent(group.archivedAt) && !isEmpty(group.archivedMembers)
     ),
-    activeSessionId: activeFolderId,
-    activeMemberSessionId: activeSession?.id ?? '',
+    archivedRootSessions: sessions
+      .filter((session) => session.folderId === null && isPresent(session.archivedAt))
+      .flatMap(toChatSessionListItems),
+    activeSessionId: activeSessionId ?? '',
     diskSessionHydrated: state.diskSessionHydrated,
-    isStreaming: items.some((item) => item.id === activeFolderId && item.isStreaming),
+    isStreaming: sessions.some((session) => session.id === activeSessionId && session.isStreaming),
   }
 }
 
@@ -359,7 +361,7 @@ function selectChatAppShellSlice(state: ChatStoreState): ChatAppShellSlice {
     currentSessionWorkspaceVersion: currentSession.workspaceVersion,
     hasStartedChatSession:
       !isEmpty(currentSession.messages) || (currentSession.messagePaging?.totalCount ?? 0) > 0,
-    hasConversation: currentSession.personId !== undefined,
+    hasConversation: state.chat.sessions.some((session) => session.id === currentSession.id),
     conversationVersion: state.conversationVersion,
     activeFolderMemberProjections: memberSources.map((member) => ({
       id: member.id,
@@ -418,7 +420,7 @@ function useChat(): UseChatReturn {
   const conversationVersion = useChatStore((state) => state.conversationVersion)
   const queuedSubmissionsBySession = useChatStore((state) => state.queuedSubmissionsBySession)
   const currentSession = useChatStore(getDisplayedChatSession)
-  const activeFolderId = chat.activeFolderId
+  const activeSessionId = chat.activeSessionId
   const queuedMessages = useMemo(
     () =>
       selectQueuedSubmissionsForSession(queuedSubmissionsBySession, currentSession.id).map(
@@ -430,9 +432,9 @@ function useChat(): UseChatReturn {
   return {
     ...actions,
     sessions: chat.sessions,
-    activeSessionId: activeFolderId,
+    activeSessionId: activeSessionId ?? '',
     currentSession,
-    hasConversation: currentSession.personId !== undefined,
+    hasConversation: chat.sessions.some((session) => session.id === currentSession.id),
     messages: currentSession.messages,
     queuedMessages,
     isStreaming: currentSession.isStreaming,

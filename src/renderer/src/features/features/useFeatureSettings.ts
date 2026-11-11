@@ -7,7 +7,7 @@ import { rendererIpc } from '@/ipc'
 
 import { useFeatureCatalog } from './useFeatureCatalog'
 
-/** 导入、分发安装、启停与卸载经过同一服务，重复点击不会并发发布。 */
+/** 导入、分发安装与卸载经过同一服务，重复点击不会并发发布。 */
 export function useFeatureSettings() {
   const catalog = useFeatureCatalog()
   const [busy, setBusy] = useState(false)
@@ -52,8 +52,6 @@ export function useFeatureSettings() {
     busy,
     installation,
     install,
-    enable: (id: string, enabled: boolean) =>
-      mutate(async () => Result.unwrap(await rendererIpc.settings.setFeatureEnabled(id, enabled))),
     remove: (id: string) =>
       mutate(async () => Result.unwrap(await rendererIpc.settings.removeFeature(id))),
     cancel: async (): Promise<void> => {

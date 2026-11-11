@@ -12,7 +12,7 @@ import {
 import { asRecord } from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
 
 /** 当前文件夹注册表格式。 */
-const FolderRegistrySchemaVersion = 1
+const FolderRegistrySchemaVersion = 2
 /** 归一化文件夹注册表并保留有效的活跃文件夹。 */
 export function normalizeFolderSnapshot(
   value: unknown,
@@ -26,11 +26,11 @@ export function normalizeFolderSnapshot(
     .map((entry) => normalizeEntry(entry, now))
     .filter((entry): entry is ChatFolderRegistryEntry => !!entry)
 
-  const activeFolderId = isString(record.activeFolderId) ? record.activeFolderId : ''
+  const activeSessionId = isNonBlankString(record.activeSessionId) ? record.activeSessionId : null
 
   return {
     version: FolderRegistrySchemaVersion,
-    activeFolderId: folders.some((folder) => folder.id === activeFolderId) ? activeFolderId : '',
+    activeSessionId,
     folders,
     updatedAt: isNumber(record.updatedAt) ? record.updatedAt : now,
   }
@@ -92,15 +92,15 @@ export function readSelectedMemberSessionId(
 }
 
 /** 启动只预读当前选中的可见成员；没有有效选择时保留欢迎页。 */
-export function resolveActiveMemberSessionId(
-  snapshot: ChatFolderRegistrySnapshot
-): Nullable<string> {
-  const folder = snapshot.folders.find(
-    (entry) => entry.id === snapshot.activeFolderId && !isPresent(entry.archivedAt)
+export function resolveActiveSessionId(snapshot: ChatFolderRegistrySnapshot): Nullable<string> {
+  const selected = snapshot.activeSessionId
+  if (!selected) return null
+  const folder = snapshot.folders.find((entry) => entry.memberSessionIds.includes(selected))
+  if (
+    folder &&
+    (isPresent(folder.archivedAt) ||
+      folder.archivedMembers?.some((entry) => entry.memberSessionId === selected))
   )
-  if (!folder) return null
-  const selected = readSelectedMemberSessionId(folder)
-  return selected && !folder.archivedMembers?.some((entry) => entry.memberSessionId === selected)
-    ? selected
-    : null
+    return null
+  return selected
 }

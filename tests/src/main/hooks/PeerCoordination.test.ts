@@ -53,6 +53,7 @@ function fixture(t: TestContext, ready = true) {
       handleListHookSessions: async () => ({
         generatedAt: 1,
         sessionCount: 2,
+        sessions: [],
         folderCount: folders.length,
         folders,
       }),

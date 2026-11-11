@@ -23,7 +23,7 @@ export function sortSessions(sessions: ChatSession[]): ChatSession[] {
 
 /** 首屏由 store 的占位会话承载；磁盘水合前不创建持久对话。 */
 export function createInitialState(): ChatState {
-  return { folders: [], sessions: [], activeFolderId: '' }
+  return { folders: [], sessions: [], activeSessionId: null }
 }
 
 interface CreateEmptyFolderInChatStateResult {
@@ -41,7 +41,6 @@ export function createEmptyFolderInChatState(
     state: {
       ...state,
       folders: [folder, ...state.folders],
-      activeFolderId: folder.id,
     },
   }
 }
@@ -105,7 +104,7 @@ type SidebarFolderMemberMovePlacement = 'before' | 'after' | 'inside'
 
 export interface SidebarFolderMemberMoveRequest {
   memberSessionId: string
-  targetFolderId: string
+  targetFolderId: Nullable<string>
   targetMemberSessionId?: LooseOptional<string>
   placement?: SidebarFolderMemberMovePlacement
 }
@@ -139,94 +138,66 @@ export function moveSidebarFolderMember(
   state: ChatState,
   request: SidebarFolderMemberMoveRequest
 ): ChatState {
-  const memberSessionId = request.memberSessionId.trim()
-  const targetFolderId = request.targetFolderId.trim()
-  if (!memberSessionId || !targetFolderId) return state
-
-  const movingSession = state.sessions.find((session) => session.id === memberSessionId)
-  const sourceFolder = movingSession
-    ? state.folders.find((folder) => folder.id === movingSession.folderId)
-    : null
-  const targetFolder = state.folders.find((folder) => folder.id === targetFolderId)
-  if (!movingSession || !sourceFolder || !targetFolder) return state
-
-  const sourceMemberIds = sourceFolder.memberSessionIds.filter((id) => id !== memberSessionId)
-  const sameFolder = sourceFolder.id === targetFolder.id
-  const targetBaseMemberIds = sameFolder
-    ? sourceMemberIds
-    : targetFolder.memberSessionIds.filter((id) => id !== memberSessionId)
-  const targetMemberIds = resolveInsertedMemberIds(
-    targetBaseMemberIds,
-    memberSessionId,
-    request.targetMemberSessionId,
-    request.placement
-  )
-  if (
-    sameFolder &&
-    sourceFolder.memberSessionIds.length === targetMemberIds.length &&
-    sourceFolder.memberSessionIds.every((id, index) => id === targetMemberIds[index])
-  )
-    return state
-
+  const session = state.sessions.find((entry) => entry.id === request.memberSessionId)
+  if (!session) return state
+  const destination = request.targetFolderId?.trim() || null
+  const target = state.folders.find((folder) => folder.id === destination)
+  if (destination && (!target || isPresent(target.archivedAt))) return state
+  const source = state.folders.find((folder) => folder.id === session.folderId)
   const folders = state.folders.map((folder) => {
-    if (folder.id === sourceFolder.id && sameFolder)
+    if (folder.id === destination) {
+      const memberSessionIds = resolveInsertedMemberIds(
+        folder.memberSessionIds,
+        session.id,
+        request.targetMemberSessionId,
+        request.placement
+      )
       return {
         ...folder,
-        memberSessionIds: targetMemberIds,
-        activeMemberSessionId: resolveMovedFolderActiveMemberId(
-          folder,
-          targetMemberIds,
-          memberSessionId
+        memberSessionIds,
+        archivedMembers: folder.archivedMembers.filter(
+          (entry) => entry.memberSessionId !== session.id
         ),
+        activeMemberSessionId:
+          state.activeSessionId === session.id
+            ? session.id
+            : resolveMovedFolderActiveMemberId(folder, memberSessionIds, session.id),
       }
-
-    if (folder.id === sourceFolder.id)
+    }
+    if (folder.id === source?.id) {
+      const memberSessionIds = folder.memberSessionIds.filter((id) => id !== session.id)
       return {
         ...folder,
-        memberSessionIds: sourceMemberIds,
-        activeMemberSessionId: resolveMovedFolderActiveMemberId(folder, sourceMemberIds, ''),
+        memberSessionIds,
+        archivedMembers: folder.archivedMembers.filter(
+          (entry) => entry.memberSessionId !== session.id
+        ),
+        activeMemberSessionId: resolveMovedFolderActiveMemberId(folder, memberSessionIds, ''),
       }
-
-    if (folder.id === targetFolder.id)
-      return {
-        ...folder,
-        memberSessionIds: targetMemberIds,
-        activeMemberSessionId: memberSessionId,
-      }
-
+    }
     return folder
   })
-
-  const activeFolderId =
-    state.activeFolderId === sourceFolder.id &&
-    sourceFolder.activeMemberSessionId === memberSessionId
-      ? targetFolder.id
-      : state.activeFolderId
-
   return {
     ...state,
     folders,
-    sessions: state.sessions.map((session) =>
-      session.id === memberSessionId ? { ...session, folderId: targetFolder.id } : session
+    sessions: state.sessions.map((entry) =>
+      entry.id === session.id ? { ...entry, folderId: destination } : entry
     ),
-    activeFolderId,
   }
 }
 
 export function deleteFolderFromChatState(state: ChatState, folderId: string): ChatState {
   const remainingFolders = state.folders.filter((folder) => folder.id !== folderId)
   const remainingSessions = state.sessions.filter((session) => session.folderId !== folderId)
-  const activeFolderId =
-    state.activeFolderId === folderId ||
-    !remainingFolders.some((folder) => folder.id === state.activeFolderId)
-      ? ''
-      : state.activeFolderId
+  const activeSessionId = remainingSessions.some((session) => session.id === state.activeSessionId)
+    ? state.activeSessionId
+    : null
 
   return {
     ...state,
     folders: remainingFolders,
     sessions: remainingSessions,
-    activeFolderId,
+    activeSessionId,
   }
 }
 
@@ -259,7 +230,10 @@ export function archiveFolderInChatState(
     folders: state.folders.map((folder) =>
       folder.id === folderId ? { ...folder, archivedAt, updatedAt: archivedAt } : folder
     ),
-    activeFolderId: state.activeFolderId === folderId ? '' : state.activeFolderId,
+    activeSessionId:
+      state.sessions.find((session) => session.id === state.activeSessionId)?.folderId === folderId
+        ? null
+        : state.activeSessionId,
   }
 }
 
@@ -290,6 +264,14 @@ export function archiveFolderMemberInChatState(
 ): ChatState {
   const session = state.sessions.find((entry) => entry.id === memberSessionId)
   const folder = session ? state.folders.find((entry) => entry.id === session.folderId) : null
+  if (session?.folderId === null)
+    return {
+      ...state,
+      activeSessionId: state.activeSessionId === memberSessionId ? null : state.activeSessionId,
+      sessions: state.sessions.map((entry) =>
+        entry.id === memberSessionId ? { ...entry, archivedAt, updatedAt: archivedAt } : entry
+      ),
+    }
   if (
     !session ||
     !folder ||
@@ -310,6 +292,7 @@ export function archiveFolderMemberInChatState(
 
   return {
     ...state,
+    activeSessionId: state.activeSessionId === memberSessionId ? null : state.activeSessionId,
     folders: state.folders.map((entry) =>
       entry.id === folder.id
         ? {
@@ -336,6 +319,13 @@ export function unarchiveFolderMemberInChatState(
 ): ChatState {
   const session = state.sessions.find((entry) => entry.id === memberSessionId)
   const folder = session ? state.folders.find((entry) => entry.id === session.folderId) : null
+  if (session?.folderId === null)
+    return {
+      ...state,
+      sessions: state.sessions.map((entry) =>
+        entry.id === memberSessionId ? { ...entry, archivedAt: null, updatedAt: Date.now() } : entry
+      ),
+    }
   if (!session || !folder || !folder.memberSessionIds.includes(memberSessionId)) return state
   if (!findArchivedFolderMember(folder, memberSessionId)) return state
 
@@ -412,14 +402,20 @@ export function restoreSingleMemberFromArchivedFolderInChatState(
   }
 }
 
-/** 永久删除单个工作会话；团队容器保留，直到用户明确删除团队。 */
+/** 永久删除会话；所属文件夹由用户单独删除。 */
 export function deleteFolderMemberFromChatState(
   state: ChatState,
   memberSessionId: string
 ): ChatState {
   const session = state.sessions.find((entry) => entry.id === memberSessionId)
   const folder = session ? state.folders.find((entry) => entry.id === session.folderId) : null
-  if (!session || !folder) return state
+  if (!session) return state
+  if (!folder)
+    return {
+      ...state,
+      sessions: state.sessions.filter((entry) => entry.id !== memberSessionId),
+      activeSessionId: state.activeSessionId === memberSessionId ? null : state.activeSessionId,
+    }
 
   const memberSessionIds = folder.memberSessionIds.filter((id) => id !== memberSessionId)
   const archivedMembers = folder.archivedMembers.filter(
@@ -447,13 +443,15 @@ export function deleteFolderMemberFromChatState(
         : entry
     ),
     sessions: state.sessions.filter((entry) => entry.id !== memberSessionId),
+    activeSessionId: state.activeSessionId === memberSessionId ? null : state.activeSessionId,
   }
 }
 
-/** 把某成员会话设为活跃（并把其所属 folder 设为活跃 folder）。 */
+/** 选择实际会话，文件夹只记录其近期访问成员。 */
 export function selectFolderMemberSession(state: ChatState, sessionId: string): ChatState {
   const session = state.sessions.find((entry) => entry.id === sessionId)
-  if (!session) return state
+  if (!session || isPresent(session.archivedAt)) return state
+  if (session.folderId === null) return { ...state, activeSessionId: session.id }
   const folder = state.folders.find((entry) => entry.id === session.folderId)
   if (
     !folder ||
@@ -464,7 +462,7 @@ export function selectFolderMemberSession(state: ChatState, sessionId: string): 
     return state
   return {
     ...state,
-    activeFolderId: folder.id,
+    activeSessionId: sessionId,
     folders: state.folders.map((folder) =>
       folder.id === session.folderId
         ? {
@@ -547,7 +545,7 @@ function createFolderMemberSession(
   return {
     ...state,
     sessions: [...state.sessions, session],
-    activeFolderId: folder.id,
+    activeSessionId: session.id,
     folders: state.folders.map((entry) =>
       entry.id === folderId
         ? {

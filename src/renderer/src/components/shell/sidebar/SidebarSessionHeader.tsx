@@ -1,6 +1,7 @@
 import { FolderSimpleIcon } from '@phosphor-icons/react/dist/csr/FolderSimple'
 import { KeyboardIcon } from '@phosphor-icons/react/dist/csr/Keyboard'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
+import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus'
 import type { ReactElement } from 'react'
 
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
@@ -19,7 +20,8 @@ import styles from '@/styles/components/shell/Sidebar.module.css'
 
 interface SidebarSessionHeaderProps {
   keyboardNavigationActive: boolean
-  onStartNewFolder: () => string
+  onStartNewFolder: () => void
+  onStartNewChat: () => void
   onOpenSearch: () => void
   onToggleKeyboardNavigation: () => void
   sessionsLabelId?: string
@@ -28,6 +30,7 @@ interface SidebarSessionHeaderProps {
 export function SidebarSessionHeader({
   keyboardNavigationActive,
   onStartNewFolder,
+  onStartNewChat,
   onOpenSearch,
   onToggleKeyboardNavigation,
   sessionsLabelId,
@@ -46,6 +49,14 @@ export function SidebarSessionHeader({
         </Text>
       </span>
       <span className={styles.sessionHeaderActions}>
+        <IconButton
+          label={t('sidebar.newChat')}
+          size="icon-sm"
+          className={styles.sessionNewButton}
+          onClick={onStartNewChat}
+        >
+          <PlusIcon size={13} />
+        </IconButton>
         <IconButton
           {...{
             [SidebarSessionKeyboardItemAttribute]: getSidebarSessionKeyboardItemId(

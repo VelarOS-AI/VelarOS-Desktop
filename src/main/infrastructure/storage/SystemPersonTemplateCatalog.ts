@@ -56,7 +56,7 @@ function parseTemplate(source: string): PersonTemplate {
     metadata: sections ? load(sections[1]) : null,
     instructions: sections?.[2].replace(/^\s*<!--[\s\S]*?-->\s*/u, '').trim(),
   })
-  const { tools, ...template } = metadata
+  const { capabilities, ...template } = metadata
   return Object.freeze({
     ...template,
     origin: 'system',
@@ -65,8 +65,7 @@ function parseTemplate(source: string): PersonTemplate {
     configuration: createPersonConfigurationSnapshot({
       instructions,
       preferences: { responseStyle: 'concise', language: 'auto' },
-      capabilities: [],
-      tools,
+      capabilities,
     }),
   })
 }

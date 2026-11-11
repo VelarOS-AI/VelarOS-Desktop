@@ -56,10 +56,10 @@ export function persistChatSessionToDiskNow(session: ChatSession): void {
   saveSessionToDisk(session)
 }
 
-/** folder 注册表指纹：folders 元数据或 activeFolderId 变化才重写整表。 */
+/** folder 注册表指纹：folders 元数据或 activeSessionId 变化才重写整表。 */
 function buildFolderRegistryFingerprint(state: ChatStoreState['chat']): string {
   const snapshot = serializeFolderRegistry(state)
-  return JSON.stringify({ activeFolderId: snapshot.activeFolderId, folders: snapshot.folders })
+  return JSON.stringify({ activeSessionId: snapshot.activeSessionId, folders: snapshot.folders })
 }
 
 interface FolderRegistryPersistenceTracker {
@@ -157,7 +157,7 @@ export function createChatPersistenceSubscription(
     observed: false,
   }
 
-  // ── folder 注册表：folders/activeFolderId 变化即整表重写（磁盘水合完成前只登记基线） ──
+  // ── folder 注册表：folders/activeSessionId 变化即整表重写（磁盘水合完成前只登记基线） ──
   const evaluateFolderRegistryPersistence = (state: ChatStoreState): void => {
     const plan = planFolderRegistryPersistence(state, folderRegistryTracker)
     folderRegistryTracker = plan.tracker
@@ -217,7 +217,7 @@ export function createChatPersistenceSubscription(
     if (
       hydrationChanged ||
       previous?.chat.folders !== state.chat.folders ||
-      previous?.chat.activeFolderId !== state.chat.activeFolderId
+      previous?.chat.activeSessionId !== state.chat.activeSessionId
     )
       evaluateFolderRegistryPersistence(state)
   }

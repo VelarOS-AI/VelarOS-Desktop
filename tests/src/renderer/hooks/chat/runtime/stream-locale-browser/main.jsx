@@ -108,7 +108,7 @@ window.streamLocaleProof = {
       activeMemberSessionId: session.id,
     }
     flushSync(() => {
-      setChatState({ folders: [folder], sessions: [session], activeFolderId: folder.id })
+      setChatState({ folders: [folder], sessions: [session], activeSessionId: session.id })
       setChatDiskSessionHydrated(true)
       root.render(<Fixture />)
     })

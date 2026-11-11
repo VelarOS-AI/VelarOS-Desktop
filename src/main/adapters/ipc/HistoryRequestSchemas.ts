@@ -20,8 +20,8 @@ const ChatSaveSessionStateRequestSchema = z.looseObject({
 
 const ChatSaveFolderRegistryRequestSchema = z.looseObject({
   snapshot: z.looseObject({
-    version: z.number(),
-    activeFolderId: z.string(),
+    version: z.literal(2),
+    activeSessionId: z.string().min(1).nullable(),
     folders: z.array(LooseRecordSchema),
     updatedAt: z.number(),
   }),

@@ -159,10 +159,12 @@ export function ExecutionWorkbench({
         if (pending?.scope === navigationScope && pending.url === action.url) return
         browserLinkOpenInFlightRef.current = request
         if (isManualWorkspace && action.kind === 'open-browser') {
-          await workspace.addWorkspaceToFolder(session.folderId!, WorkspaceSpaceKind.Browser, {
-            browserSiteUrl: action.url,
-            forceNew: true,
-          })
+          if (session.folderId)
+            await workspace.addWorkspaceToFolder(session.folderId, WorkspaceSpaceKind.Browser, {
+              browserSiteUrl: action.url,
+              forceNew: true,
+            })
+          else workspace.selectBrowser(action.url)
           return
         }
         await enterBrowserSite(action.url)
@@ -195,6 +197,7 @@ export function ExecutionWorkbench({
       session.folderId,
       tLatest,
       workspace.addWorkspaceToFolder,
+      workspace.selectBrowser,
     ]
   )
   const [fileOpenIntent, setFileOpenIntent] = useState<Nullable<WorkspaceFileOpenIntent>>(null)

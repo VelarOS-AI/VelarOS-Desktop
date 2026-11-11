@@ -139,7 +139,7 @@ export class QueuedComposerDraftStore {
           id,
           createdAt: Date.now(),
           value: clampChatComposerInput(input.value).value,
-          features: input.features?.map((feature) => ({ ...feature, grants: [...feature.grants] })),
+          features: input.features?.map((feature) => ({ ...feature })),
           files: [...input.files],
           browserElementSelections: [...input.browserElementSelections],
           virtualPasteReferences: [...input.virtualPasteReferences],

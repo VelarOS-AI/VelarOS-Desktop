@@ -192,9 +192,7 @@ test(
       await page.waitForFunction(() => !!window.sidebarBackgroundProof)
       const { proof, snapshot, complete, next } = harness(page)
       const row = (id) =>
-        page
-          .locator(`[data-sidebar-session-keyboard-item="session:folder:member:${id}"]`)
-          .locator('..')
+        page.locator(`[data-sidebar-session-keyboard-item="session:session:${id}"]`).locator('..')
       const stop = (id) =>
         row(id).getByRole('button', { name: 'Stop background tasks', exact: true })
       const initial = await next(() => proof('mount', { mode: 'list', ids: ['A', 'B'] }))

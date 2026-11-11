@@ -33,8 +33,8 @@ function deferred() {
 
 function registry(...ids: string[]): ChatFolderRegistrySnapshot {
   return {
-    version: 1,
-    activeFolderId: '',
+    version: 2,
+    activeSessionId: null,
     updatedAt: 0,
     folders: ids.map((id) => ({
       id: `folder-${id}`,
@@ -218,50 +218,58 @@ void test('product ranking preserves relevance, code and topic signals and snipp
   }
 })
 
-void test('registry navigation eligibility bounds reads and limits, and changes invalidate the index', async () => {
+void test('folder visibility and standalone archive state define search eligibility', async () => {
   const folders = registry('visible', 'archived-folder')
   folders.folders[0].memberSessionIds.push('B', 'archived-member')
   folders.folders[0].archivedMembers = [{ memberSessionId: 'archived-member', archivedAt: 0 }]
   folders.folders[1].archivedAt = 0
   let revision = 0
-  const reads: string[][] = []
+  let reads = 0
   const search = new SessionSearchService({
     folders: { load: async () => folders, getRevision: () => revision },
     state: {
       getRevision: () => 0,
-      async *iterateSearchSessions(ids) {
-        reads.push([...ids])
-        for (const id of ids) {
+      async *iterateSearchSessions(include) {
+        reads++
+        for (const id of ['visible', 'B', 'archived-member', 'archived-folder']) {
           const item = source(id)
           item.session.folderId = 'untrusted-source-folder'
-          yield item
+          if (include(item.sessionId, item.session)) yield item
         }
-        yield source('orphan')
+        for (const item of [
+          source('orphan'),
+          {
+            ...source('standalone'),
+            session: { title: 'standalone', folderId: null, archivedAt: null },
+          },
+          { ...source('archived-root'), session: { folderId: null, archivedAt: 10 } },
+        ])
+          if (include(item.sessionId, item.session)) yield item
       },
     },
   })
   const result = await search.searchSessions({ query: 'needle', limit: 1 })
-  assert.deepEqual(reads, [['visible', 'B']])
+  assert.equal(reads, 1)
   assert.equal(result.groups.length, 1)
   assert.equal(result.groups[0].folderId, 'folder-visible')
   assert.deepEqual(
     (await search.searchSessions({ query: 'needle' })).groups
       .map((group) => group.sessionId)
       .sort(),
-    ['B', 'visible']
+    ['B', 'standalone', 'visible']
   )
   folders.folders[0].archivedMembers = []
   folders.folders[1].archivedAt = null
   revision++
-  assert.equal((await search.searchSessions({ query: 'needle' })).groups.length, 4)
-  assert.deepEqual(reads[1], ['visible', 'B', 'archived-member', 'archived-folder'])
+  assert.equal((await search.searchSessions({ query: 'needle' })).groups.length, 5)
+  assert.equal(reads, 2)
   folders.folders[0].archivedAt = 0
   revision++
   assert.deepEqual(
     (await search.searchSessions({ query: 'needle' })).groups.map((group) => group.sessionId),
-    ['archived-folder']
+    ['archived-folder', 'standalone']
   )
-  assert.deepEqual(reads[2], ['archived-folder'])
+  assert.equal(reads, 3)
 })
 
 void test('history IPC validates search and read payloads before reaching stores', () => {

@@ -343,7 +343,7 @@ const proof = {
       activeMemberSessionId: settings.member,
     }
     flushSync(() => {
-      setChatState({ activeFolderId: folder.id, folders: [folder], sessions })
+      setChatState({ activeSessionId: settings.member, folders: [folder], sessions })
       root.render(<Fixture />)
     })
   },

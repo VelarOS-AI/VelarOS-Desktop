@@ -118,12 +118,6 @@ import {
   type SystemRevealPathResult,
   type SystemSessionBackgroundTasksTerminateResult,
 } from './desktopSystemContracts'
-import type {
-  Team,
-  TeamCatalog,
-  TeamCreateRequest,
-  TeamMemberAddRequest,
-} from './desktopTeamContracts'
 import type { DesktopFeature, FeatureInstallRequest } from './features'
 import type { PluginPermissionId, PluginPermissionStatus } from './plugins'
 import type {
@@ -305,7 +299,6 @@ interface RendererIpcMethodTable {
   listFeatures: () => Promise<Result<readonly DesktopFeature[]>>
   installFeature: (request: FeatureInstallRequest) => Promise<Result<void>>
   cancelFeatureInstall: (requestId: string) => Promise<Result<void>>
-  setFeatureEnabled: (id: string, enabled: boolean) => Promise<Result<void>>
   removeFeature: (id: string) => Promise<Result<void>>
   onFeaturesChanged: (cb: () => void) => () => void
   listCapabilityPermissions: () => Promise<Result<readonly PluginPermissionStatus[]>>
@@ -419,12 +412,6 @@ interface RendererIpcMethodTable {
 type RendererIpcMethodPick<K extends keyof RendererIpcMethodTable> = Pick<RendererIpcMethodTable, K>
 
 export interface RendererIpcApi {
-  teams: {
-    catalog(): Promise<Result<TeamCatalog>>
-    create(request: TeamCreateRequest): Promise<Result<Team>>
-    addMember(request: TeamMemberAddRequest): Promise<Result<Team>>
-    onChanged(listener: () => void): () => void
-  }
   people: RendererIpcMethodPick<'getPeopleCatalog' | 'createPerson' | 'onPeopleChanged'>
   app: RendererIpcMethodPick<
     | 'getUpdateState'
@@ -551,7 +538,6 @@ export interface RendererIpcApi {
     | 'listFeatures'
     | 'installFeature'
     | 'cancelFeatureInstall'
-    | 'setFeatureEnabled'
     | 'removeFeature'
     | 'onFeaturesChanged'
     | 'listCapabilityPermissions'

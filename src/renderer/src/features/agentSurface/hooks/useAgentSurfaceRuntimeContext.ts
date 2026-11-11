@@ -33,6 +33,7 @@ type ChatRuntimePick = Pick<
   | 'translateThinkingBlock'
   | 'selectOrCreateActiveSessionProjectWorkspaceContext'
   | 'addWorkspaceToFolder'
+  | 'selectOrCreateActiveSessionBrowserWorkspaceContext'
 >
 
 export interface UseAgentSurfaceRuntimeContextResult {

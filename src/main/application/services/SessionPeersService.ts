@@ -78,8 +78,12 @@ export class SessionPeersService implements SessionPeersApi {
   public constructor(private readonly options: SessionPeersOptions) {}
 
   public async list(fromSessionId: string): Promise<SessionPeer[]> {
-    const context = await this.context(fromSessionId)
-    return context.folder.members.map((member) => ({
+    const catalog = await this.options.catalog()
+    const context = findPeerContext(catalog.folders, fromSessionId)
+    const members = context
+      ? context.folder.members
+      : catalog.sessions.filter((member) => member.sessionId === fromSessionId)
+    return members.map((member) => ({
       id: member.sessionId,
       workspace: workspaceOf(member.space),
       title: member.title,

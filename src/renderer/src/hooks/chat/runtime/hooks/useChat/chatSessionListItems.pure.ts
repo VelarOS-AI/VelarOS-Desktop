@@ -6,15 +6,10 @@ import {
   findArchivedFolderMember,
   getVisibleFolderMemberSessionIds,
 } from '../../../state/session/chatFolderArchiveState.pure'
-import { deriveSessionTitle } from '../../../state/session/chatSessionMessageState'
 import { resolveChatSessionInteractionState } from '../../models/chatRuntimeLifecycle'
 import type { ChatFolder, ChatSession } from '../../models/chatTypes'
 
 import type { ChatSessionListItem } from './chatContext'
-
-function resolveChatSessionListItemId(folderId: string, memberSessionId: string): string {
-  return `${folderId}:member:${memberSessionId}`
-}
 
 function hasWorkspaceContextMessages(context: ChatSession): boolean {
   return !isEmpty(context.messages) || (context.messagePaging?.totalCount ?? 0) > 0
@@ -26,16 +21,13 @@ function resolveWorkspaceContextUpdatedAt(context: ChatSession): number {
   return context.runtime.lastRunStartedAt ?? context.updatedAt
 }
 
-/**
- * 一个成员会话 → 一个列表项。`id` = folderId（分组/会话维度），`memberSessionId` = 成员会话 id
- * （选择维度，selectSession(folderId, memberId) 用）。同 folder 的成员项共享 id，天然可按 folder 分组。
- */
-function toChatSessionListItems(session: ChatSession): ChatSessionListItem[] {
-  if (session.folderId === null) return []
+/** 一个会话对应一个列表项，文件夹归属只用于组织展示。 */
+export function toChatSessionListItems(session: ChatSession): ChatSessionListItem[] {
   return [
     {
-      id: session.folderId,
-      itemId: resolveChatSessionListItemId(session.folderId, session.id),
+      id: session.id,
+      folderId: session.folderId,
+      itemId: `session:${session.id}`,
       memberSessionId: session.id,
       workspaceTitle: session.title,
       workspaceSpace: session.space as WorkspaceSpaceKind,
@@ -55,38 +47,28 @@ function toChatSessionListItems(session: ChatSession): ChatSessionListItem[] {
   ]
 }
 
-/**
- * 每个 folder 在侧边栏折叠成一行：把同 folderId 的成员项收敛为「活跃成员」那一项
- * （无活跃标记则取首个）。切换工作区只更新该 folder 的行，而不再多冒一行。
- */
-export function aggregateFolderListItems(
+/** 返回可见的根层会话和文件夹成员，不聚合会话身份。 */
+export function toVisibleChatSessionListItems(
   sessions: readonly ChatSession[],
   folders: readonly ChatFolder[]
 ): ChatSessionListItem[] {
   const folderById = new Map(folders.map((folder) => [folder.id, folder]))
-  const activeMemberByFolder = new Map(
-    folders.map((folder) => [folder.id, folder.activeMemberSessionId])
-  )
-  const items: ChatSessionListItem[] = []
-  const indexByFolder = new Map<string, number>()
-  for (const item of sessions.flatMap((session) => toChatSessionListItems(session))) {
-    const folder = folderById.get(item.id)
-    if (folder && findArchivedFolderMember(folder, item.memberSessionId)) continue
-    const existingIndex = indexByFolder.get(item.id)
-    if (!isPresent(existingIndex)) {
-      indexByFolder.set(item.id, items.length)
-      items.push(item)
-    } else if (activeMemberByFolder.get(item.id) === item.memberSessionId) {
-      items[existingIndex] = item
-    }
-  }
-  return items
+  return sessions
+    .filter((session) => {
+      if (isPresent(session.archivedAt)) return false
+      if (session.folderId === null) return true
+      const folder = folderById.get(session.folderId)
+      return (
+        !!folder &&
+        folder.memberSessionIds.includes(session.id) &&
+        !isPresent(folder.archivedAt) &&
+        !findArchivedFolderMember(folder, session.id)
+      )
+    })
+    .flatMap(toChatSessionListItems)
 }
 
-/**
- * 侧边栏 folder 分组视图：一个 folder（目录/对话）一行，可折叠，展开后是它的各工作区成员行。
- * 这是「切浏览器在侧边栏多冒一行」的修复：工作区不再平铺为顶层独立行，而是嵌套在其 folder 下。
- */
+/** 文件夹分组视图，保留空文件夹和用户命名。 */
 export interface SidebarFolderGroup {
   folderId: string
   folderTitle: string
@@ -171,24 +153,18 @@ export function toSidebarFolderGroups(
           ]
         : []
     })
-    // 对话名（侧边栏一行）= 活跃成员对话内容派生的主题；为空（新会话）时交由侧边栏兜底文案。
-    // 与 member.title（工作区身份名）解耦：成员行/切换器仍显示工作区自己的名称。
-    const activeMemberSession =
-      memberSessions.find((session) => session.id === folder.activeMemberSessionId) ??
-      memberSessions[0]
-    const conversationTitle = deriveSessionTitle(activeMemberSession?.messages ?? [])
     return [
       {
         folderId: folder.id,
         folderTitle: folder.title,
-        title: conversationTitle,
+        title: folder.title,
         isPinned: folder.isPinned,
         archivedAt: folder.archivedAt,
         createdAt: folder.createdAt,
         updatedAt: folder.updatedAt,
         members,
         archivedMembers,
-        activeMemberItemId: resolveChatSessionListItemId(folder.id, folder.activeMemberSessionId),
+        activeMemberItemId: `session:${folder.activeMemberSessionId}`,
       },
     ]
   })
@@ -232,8 +208,8 @@ export interface ChatSessionListStateSlice {
   folderGroups: SidebarFolderGroup[]
   archivedFolderGroups: SidebarFolderGroup[]
   archivedWorkspaceGroups: SidebarFolderGroup[]
+  archivedRootSessions: ChatSessionListItem[]
   activeSessionId: string
-  activeMemberSessionId: string
   diskSessionHydrated: boolean
   isStreaming: boolean
 }
@@ -244,10 +220,10 @@ export function areChatSessionListStateSlicesEqual(
 ): boolean {
   return (
     left.activeSessionId === right.activeSessionId &&
-    left.activeMemberSessionId === right.activeMemberSessionId &&
     left.diskSessionHydrated === right.diskSessionHydrated &&
     left.isStreaming === right.isStreaming &&
     areChatSessionListItemsEqual(left.sessions, right.sessions) &&
+    areChatSessionListItemsEqual(left.archivedRootSessions, right.archivedRootSessions) &&
     areSidebarFolderGroupsEqual(left.folderGroups, right.folderGroups) &&
     areSidebarFolderGroupsEqual(left.archivedFolderGroups, right.archivedFolderGroups) &&
     areSidebarFolderGroupsEqual(left.archivedWorkspaceGroups, right.archivedWorkspaceGroups)
@@ -265,6 +241,7 @@ function areChatSessionListItemsEqual(
     return (
       !!next &&
       item.id === next.id &&
+      item.folderId === next.folderId &&
       item.itemId === next.itemId &&
       item.memberSessionId === next.memberSessionId &&
       item.workspaceTitle === next.workspaceTitle &&

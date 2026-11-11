@@ -182,14 +182,13 @@ export class WorkspaceSession {
       )
       const { skills, node } = contexts.get(options.sessionId)
       const features = this.dependencies.features
-      const registry = features?.runtime()
+      const registry = features?.runtime
       const hostModules: Record<string, OperationModuleDefinition> = {}
       const personMemoryModule = createPersonMemoryModule(
         options.sessionId,
         (sessionId) => contexts.get(sessionId).memory
       )
       const modules: Array<NonNullable<VelarosRuntimeOptions['modules']>[number]> = []
-      if (options.team) modules.push(options.team.module)
       modules.push(personMemoryModule)
       modules.push(createAgentConsoleModule(this.dependencies.shells, options.sessionId, shellRoot))
       const shell = this.dependencies.shells.host(shellRoot)
@@ -424,9 +423,6 @@ export class WorkspaceSession {
           ])
         ).values(),
       ]
-      // SDK 绑定保持同一人员的固定模块身份；每次执行的开关只限制发现与派发。
-      const moduleAccess = (sessionId: string, moduleId: string): boolean =>
-        moduleId !== options.team?.module.binding.moduleId || sessionId === options.sessionId
       storage = localContextStorage({ path: resolve(options.dataDir, 'context.sqlite') })
       const packageEnvironment = node.npm
         ? createEnvironmentRegistry({
@@ -454,7 +450,6 @@ export class WorkspaceSession {
           snapshots: projectSnapshots,
         },
         modules: mountedModules,
-        moduleAccess,
         limits: { turns: Number.MAX_SAFE_INTEGER },
         modelTools: {
           maxChildren: Number.MAX_SAFE_INTEGER,
@@ -482,9 +477,7 @@ export class WorkspaceSession {
                 instructions: '',
                 model: options.model,
                 node: true,
-                modules: mountedModules
-                  .map((module) => module.binding.moduleId)
-                  .filter((moduleId) => moduleId !== options.team?.module.binding.moduleId),
+                modules: mountedModules.map((module) => module.binding.moduleId),
                 budget: false,
                 limits: { turns: Number.MAX_SAFE_INTEGER, timeoutMs: WorkerRunTimeoutMs },
               },

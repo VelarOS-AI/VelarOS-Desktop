@@ -117,12 +117,6 @@ import {
   type SystemSessionBackgroundTasksTerminateRequest,
   type SystemSessionBackgroundTasksTerminateResult,
 } from './desktopSystemContracts'
-import type {
-  Team,
-  TeamCatalog,
-  TeamCreateRequest,
-  TeamMemberAddRequest,
-} from './desktopTeamContracts'
 import type { DesktopFeature, FeatureInstallRequest } from './features'
 import type { PluginPermissionId, PluginPermissionStatus } from './plugins'
 import type {
@@ -324,10 +318,6 @@ export type IpcRequestContracts = {
   [IpcChannel.Features_List]: IpcRequestContract<void, Result<readonly DesktopFeature[]>>
   [IpcChannel.Features_Install]: IpcRequestContract<FeatureInstallRequest, Result<void>>
   [IpcChannel.Features_CancelInstall]: IpcRequestContract<{ requestId: string }, Result<void>>
-  [IpcChannel.Features_SetEnabled]: IpcRequestContract<
-    { id: string; enabled: boolean },
-    Result<void>
-  >
   [IpcChannel.Features_Remove]: IpcRequestContract<{ id: string }, Result<void>>
   [IpcChannel.System_ListCapabilityPermissions]: IpcRequestContract<
     void,
@@ -338,9 +328,6 @@ export type IpcRequestContracts = {
     Result<PluginPermissionStatus>
   >
   [IpcChannel.People_GetCatalog]: IpcRequestContract<void, Result<PeopleCatalog>>
-  [IpcChannel.Team_GetCatalog]: IpcRequestContract<void, Result<TeamCatalog>>
-  [IpcChannel.Team_Create]: IpcRequestContract<TeamCreateRequest, Result<Team>>
-  [IpcChannel.Team_AddMember]: IpcRequestContract<TeamMemberAddRequest, Result<Team>>
   [IpcChannel.People_Create]: IpcRequestContract<PersonCreateRequest, Result<Person>>
   [IpcChannel.Memory_ListEntries]: IpcRequestContract<
     PersonMemoryListRequest,
@@ -526,7 +513,6 @@ export type IpcEventContracts = {
   [IpcChannel.System_ConsoleOutput]: IpcEventContract<SystemConsoleOutputEvent>
   [IpcChannel.Features_Changed]: IpcEventContract<void>
   [IpcChannel.People_Changed]: IpcEventContract<void>
-  [IpcChannel.Team_Changed]: IpcEventContract<void>
   [IpcChannel.Config_ChangedExternally]: IpcEventContract<{ key: 'chat' | 'system' }>
 }
 

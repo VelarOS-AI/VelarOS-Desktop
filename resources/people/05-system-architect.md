@@ -1,11 +1,11 @@
 ---
 id: 58640b6b-3c47-4f11-b6fb-e099214e9352
-version: 2
+version: 3
 name: 系统架构
 description: 梳理组件、数据流和接口边界，比较技术方案，并把关键取舍整理为可执行的架构决策。
 categoryPath: [开发, 架构]
 tags: [系统设计, 接口边界, 技术取舍]
-tools: [velaros:project, velaros:code, velaros:web]
+capabilities: ['@velaros-ai/skill-project']
 ---
 <!-- 本文件已翻译，并整合系统设计与架构决策记录流程。 -->
 

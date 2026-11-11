@@ -19,7 +19,7 @@ void mock.module(
     ...disk,
     serializeFolderRegistry: (state: Parameters<typeof disk.serializeFolderRegistry>[0]) => {
       folderSerializations++
-      return { activeFolderId: state.activeFolderId, folders: state.folders }
+      return { activeSessionId: state.activeSessionId, folders: state.folders }
     },
     saveSessionToDisk: (session: { id: string }) => {
       writes.push(`session:${session.id}`)
@@ -49,7 +49,7 @@ test('subscription skips unrelated updates but retains hydration, folders, struc
     activeMemberSessionId: 'sub',
   }
   chatStore.setState({
-    chat: { sessions: [session], folders: [folder], activeFolderId: 'folder' },
+    chat: { sessions: [session], folders: [folder], activeSessionId: session.id },
     diskSessionHydrated: false,
   })
   const subscription = createChatPersistenceSubscription((error) => {
@@ -117,7 +117,7 @@ test('pre-hydration falling edges, disposal and beforeunload never write session
   const previous = chatStore.getState()
   const session = { ...createSession({ id: 'unhydrated', folderId: 'folder' }), isStreaming: true }
   chatStore.setState({
-    chat: { sessions: [session], folders: [], activeFolderId: '' },
+    chat: { sessions: [session], folders: [], activeSessionId: '' },
     diskSessionHydrated: false,
   })
   writes.length = 0
@@ -144,7 +144,7 @@ test('synchronous saving attempts every session and independent store, reports a
   const previous = chatStore.getState()
   const sessions = ['first', 'second'].map((id) => createSession({ id, folderId: 'folder' }))
   chatStore.setState({
-    chat: { sessions, folders: [], activeFolderId: '' },
+    chat: { sessions, folders: [], activeSessionId: '' },
     diskSessionHydrated: true,
   })
   failedSession = 'first'

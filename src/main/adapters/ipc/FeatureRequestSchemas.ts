@@ -26,6 +26,5 @@ export const FeatureIpcRequestArgSchemas = {
       )
   ),
   [IpcChannel.Features_CancelInstall]: single(z.object({ requestId: z.string().uuid() }).strict()),
-  [IpcChannel.Features_SetEnabled]: single(z.object({ id: Id, enabled: z.boolean() }).strict()),
   [IpcChannel.Features_Remove]: single(z.object({ id: Id }).strict()),
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>

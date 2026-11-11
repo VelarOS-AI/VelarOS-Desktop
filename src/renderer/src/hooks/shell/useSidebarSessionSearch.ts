@@ -97,7 +97,7 @@ export function useSidebarSessionSearch({
       // 搜索结果的 sessionId 是成员会话 id；本地列表项的 id 是 folder id。
       const session = toNullable(
         members.find(
-          (item) => item.id === group.folderId && item.memberSessionId === group.sessionId
+          (item) => item.folderId === group.folderId && item.memberSessionId === group.sessionId
         )
       )
 

@@ -9,8 +9,6 @@ export interface PersonConfiguration {
   }
   /** 引用已安装的 Feature，不复制其代码或环境。 */
   readonly capabilities: readonly string[]
-  /** 可用工具声明仍受本次资源绑定与宿主授权约束。 */
-  readonly tools: readonly string[]
 }
 
 export interface PersonTemplate {

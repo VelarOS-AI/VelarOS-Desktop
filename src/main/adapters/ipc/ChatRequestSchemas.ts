@@ -38,15 +38,6 @@ const ChatSendRequestSchema = z
         z.strictObject({
           id: z.string().min(1).max(214),
           generation: z.uuid(),
-          grants: z
-            .array(
-              z
-                .string()
-                .regex(
-                  /^(?:(?:skill|feature):[a-z][a-z0-9-]*|velaros:[a-z][a-z0-9-]*|project:language:[a-z][a-z0-9-]*)$/u
-                )
-            )
-            .max(SkillLimits.capabilities),
         })
       )
       .max(SkillLimits.selection)

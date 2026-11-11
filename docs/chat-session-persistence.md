@@ -1,13 +1,8 @@
 # 会话与 folder 的持久化
 
-普通工作区与人员会话共用当前格式：元数据 `personId` 必须存在，`null` 表示普通工作区，UUID 表示已选人员。缺席仅用于内存中的未创建占位，不能保存。既有人物 UUID、消息和资源绑定继续有效，不增加旧代际读取或迁移路径。
+会话元数据显式保存 `personId`、`folderId`、`archivedAt` 和 `titleManuallyEdited`。`personId: null` 表示基础会话，UUID 表示已选人员；`folderId: null` 表示根层会话，字符串表示用户文件夹。占位会话采用相同字段合同，但只存在于内存独立占位，不进入保存列表。当前格式不读取或迁移旧会话与旧长期 Team 数据。
 
-`folderId` 为 Manual 会话组 id 或显式 `null`。Team 会话使用 `null`，由账号范围的 TeamStore 中规范会话描述登记，不依据孤儿 manifest 推导团队。人员数据仍保存在原 people.json，自定义模板另存 templates.json；Team 聚合独立存放在 storage/teams 的账号分区。
-
-Team 初次执行先持久化规范会话描述，再向现有流恢复日志写入 conversation-input。Runtime 输出写入同一日志，renderer 从规范描述接纳会话并投影输入与输出，成功保存 ChatStateStore 快照后才确认恢复序号。没有另一份 Team 转录；目录暂不可读时，不用空会话覆盖已保存历史。
-
-
-产品转录（会话、folder、消息载荷、流恢复日志）只以主进程写下的磁盘文件为准；renderer 的聊天 store 与 Chromium 存储都不是权威。模型上下文由 Platform 自己保存和恢复，`ConversationSessionStore` 只把产品会话映射到当前数据根的 `storage/platform/<会话 id 哈希>`，Desktop 每轮只提交当前用户输入。开发版的这份目录也在项目 `.velaros/data` 内；不回退或迁移旧 AppData 命名空间。
+人员实例仍由 PeopleStore 独立保存，长期记忆由当前提供方管理；文件夹与会话组织不拥有人员或记忆。产品转录（会话、folder、消息载荷、流恢复日志）只以主进程写下的磁盘文件为准；renderer 的聊天 store 与 Chromium 存储都不是权威。模型上下文由 Platform 自己保存和恢复，`ConversationSessionStore` 只把产品会话映射到当前数据根的 `storage/platform/<会话 id 哈希>`，Desktop 每轮只提交当前用户输入。开发版的这份目录也在项目 `.velaros/data` 内；不回退或迁移旧 AppData 命名空间。
 
 ## 盘上布局
 
@@ -40,14 +35,14 @@ storage/chat/
 
 ## folder 注册表
 
-- `folders.json`（schema v1）是 folder 的唯一真值：`title`、`titleManuallyEdited`、`isPinned`、`sidebarOrder`、`archivedAt`、`archivedMembers`、`createdAt`、`updatedAt`、`memberSessionIds`、`activeMemberSessionId`，外加顶层 `activeFolderId`。成员的 manifest 不复制这些字段，folder 的改动只重写注册表。
+- `folders.json`（schema v2）是 folder 的唯一真值：`title`、`titleManuallyEdited`、`isPinned`、`sidebarOrder`、`archivedAt`、`archivedMembers`、`createdAt`、`updatedAt`、`memberSessionIds`、`activeMemberSessionId`，外加顶层 `activeSessionId: string | null`。成员 manifest 保存自己的标题、归档状态及文件夹归属，不复制文件夹的排序和成员指针字段，folder 的改动只重写注册表。
 - 保存时校验同一成员只属于一个 folder，违反就拒写并提示用户修复文件；没有成员的 folder 不落盘。只有文件缺失才表示没有注册表，JSON 损坏或顶层格式无效沿错误上报；带旧形状字段（`kind`、`surfaceScope`）的条目拒绝，不做文件迁移。
-- 首屏会话由 `loadActiveMemberSessionId()` 给出：只预读 `activeFolderId` 指向的未归档 folder 中明确选中的可见成员；没有有效选择时保留欢迎页，不按顺序或更新时间改选其他对话。
+- 首屏会话由 `loadActiveSessionId()` 给出，直接预读明确选中的真实会话 ID。文件夹及成员归档使该选择不可见，根层会话按自身 `archivedAt` 判定；没有有效选择时保留欢迎页，不改选其他会话。
 - 成员复用和未绑定项目的首次绑定只检查可见成员。已归档 folder 不隐式打开，已归档成员也不因相同空间或目录而被绑定、改名或恢复，恢复须走明确入口。folder 的置顶与排序只保存在注册表，不再复制到成员状态。
 
-### 归档的两条轴
+### 会话与文件夹归档
 
-- `archivedAt`（整条对话归档）与 `archivedMembers`（对话里单个工作区归档）正交：`archiveFolderInChatState` / `unarchiveFolderInChatState` 只写前者，`archiveFolderMemberInChatState` / `unarchiveFolderMemberInChatState` 只写后者（`src/renderer/src/hooks/chat/state/session/chatFolderState.ts`），归档也不清 `isPinned`。理由：任何一侧顺手改写另一侧，「归档→恢复」就成了有损往返，整条对话再也不能作为整体恢复。
+- 文件夹 `archivedAt` 与文件夹内 `archivedMembers` 正交；根层会话使用自身 `archivedAt`：`archiveFolderInChatState` / `unarchiveFolderInChatState` 只写前者，`archiveFolderMemberInChatState` / `unarchiveFolderMemberInChatState` 只写后者（`src/renderer/src/hooks/chat/state/session/chatFolderState.ts`），归档也不清 `isPinned`。理由：任何一侧顺手改写另一侧，「归档→恢复」就成了有损往返，整条对话再也不能作为整体恢复。
 - 唯一同时写两格的是 `restoreSingleMemberFromArchivedFolderInChatState`：在整条已归档的对话里只恢复一个工作区——folder 解除归档，其余成员各补一条成员归档（时间沿用 folder 原来的 `archivedAt`）；调用前界面要向用户讲明代价。
 - 回归测试：`tests/src/renderer/hooks/chat/chatWorkspaceArchiveState.test.ts`。
 
@@ -68,12 +63,12 @@ storage/chat/
 
 1. 结构变化即时写：`planImmediateChatSessionPersistence` 的指纹，覆盖时间线条数与末条消息、分页、运行与等待交互状态、标题 / 置顶 / 空间 / 根目录等工作区字段、会话选择的供应商与模型、下一步建议缓存与请求快照。这些变更无法重建，等到流结束才写，重载或重启就丢了。显式选择的供应商与模型按成员会话保存，即使等于当前全局默认值也保留具体选择；仅未选择的会话沿用默认值。
 2. 流式下降沿（`isStreaming` 由真变假）：交付统一会话快照。已停止流式展示的会话若补回正文或改动卡，投影游标前进也会触发保存，把补回内容和新游标一起落盘。
-3. folder 注册表指纹（`activeFolderId` 与 folders 元数据）变化：整表重写。
+3. folder 注册表指纹（`activeSessionId` 与 folders 元数据）变化：整表重写。
 4. 卸载时异步写全部；`beforeunload` 必须同步写（`saveSessionToDiskSync` / `saveFolderRegistryToDiskSync`），渲染进程马上销毁，异步 IPC 送不到。每个会话和注册表均尝试保存并聚合失败；待处理附件或同步保存失败会阻止本次关闭，供用户重试。
 
 - 用订阅而不是 effect：流式结束要在状态变更那一刻判定；等到下一次渲染提交，会漏掉此刻没挂载的后台会话，它们的答案就不落盘。
 - 关键不变量：磁盘水合完成（`diskSessionHydrated`）前只登记指纹基线、不写盘，水合后补写一次。水合前内存里只有空壳，这时写盘会把空状态盖回磁盘，清掉用户历史。
-- 全量写（卸载、退出）按 folder 取成员：folder 里只要有一个成员可持久化，其余成员一起写，重启后对话结构完整。其它显式写盘点（调试 trace、思考翻译、卡片结算）走 `persistChatSessionToDiskNow`，同样过 `shouldPersistChatSessionToDisk`。
+- 全量写（卸载、退出）遍历全部实际会话，包含根层会话和空会话；占位不进入该列表。其它显式写盘点（调试 trace、思考翻译、卡片结算）走 `persistChatSessionToDiskNow`，同样过 `shouldPersistChatSessionToDisk`。
 - 分页会话的保存只修补已加载的窗口，总长只增不减，时间线没有缩短的路径（对话不能回溯）。理由：renderer 手上只有尾窗，一份陈旧快照不能有权删磁盘上的历史。
 - `timeline.messagePaging` 必填，`null` 表示完整快照；显式分页即使起点为零也按窗口合并。分页索引必须为非负整数且起点不超过声明总长；非法分页或超出磁盘前缀的窗口拒绝保存，不把非法值修正成完整快照。总长可以落后于新追加的消息，不用于裁剪已有历史。
 - 每份会话快照都带投影游标 `streamRecoveryCheckpoint`，供主进程回收恢复日志；流进行中还带 `streamRecoveryPendingState`，保存尚未配齐的 done/end 收尾信号，供重载后继续收束。

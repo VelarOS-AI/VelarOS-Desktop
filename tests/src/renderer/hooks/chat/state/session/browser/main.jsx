@@ -205,7 +205,7 @@ window.sessionPayloadProof = {
       queuedComposerDraftStore.discardScope(id)
     }
     flushSync(() => {
-      setChatState({ sessions: [], folders: [], activeFolderId: '' })
+      setChatState({ sessions: [], folders: [], activeSessionId: null })
       setChatDiskSessionHydrated(false)
     })
     props = { mode: 'hydrate', ...options }

@@ -25,7 +25,6 @@ import type { ActEventProjectorApi, ActPresentation } from '@velaros-ai/velaros/
 import type { ConversationHandoff } from './ConversationHandoffTypes'
 import type { AgentFeedbackApi } from './FeedbackTypes'
 import type { PersonMemoryBinding } from './PersonMemoryTypes'
-import type { TeamExecutionContext } from './TeamExecutionTypes'
 
 /** 当前提交的回复语言、执行模式与实际接入的长期记忆能力。 */
 export type ConversationHostInstructionOptions = Pick<
@@ -95,8 +94,6 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   environment?: () => Readonly<Record<string, string>>
   /** 本轮固定的人员记忆适配绑定；不交由 Platform 管理。 */
   memory?: PersonMemoryBinding
-  /** 来自当前团队关系的规则和组织端口，不成为人员身份的一部分。 */
-  team?: TeamExecutionContext
   /** 浏览器会话的浏览器；不给就不挂浏览器能力。 */
   browser?: ConversationBrowser
   /** 网上查资料（velaros:web）的无头页面；不给就不挂。 */

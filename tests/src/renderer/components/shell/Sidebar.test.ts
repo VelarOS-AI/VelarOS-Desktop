@@ -10,8 +10,8 @@ import type {
   SidebarSessionListControl,
 } from '@/components/shell/sidebar/sidebarSessionList.shared'
 import {
-  aggregateFolderListItems,
   toSidebarFolderGroups,
+  toVisibleChatSessionListItems,
 } from '@/hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
 import { createFreshFolder } from '@/hooks/chat/state/session/chatSessionFactories'
 import { PageIds } from '@/pages/registry/pageTypes'
@@ -32,15 +32,19 @@ void test('原会话列表保留导航与三类创建，人才和团队仅增加
   const noop = (): void => {}
   await mock.module('@/hooks/chat/runtime/hooks/useChat', () => ({
     useChatSessionList: () => ({
-      sessions: aggregateFolderListItems([session], [folder]),
+      sessions: toVisibleChatSessionListItems([session], [folder]),
       folderGroups: toSidebarFolderGroups([session], [folder]),
-      activeSessionId: folder.id,
+      activeSessionId: session.id,
       activeMemberSessionId: session.id,
       isStreaming: false,
       deletingSessionId: null,
       renameSession: () => true,
       clearActiveSessionSelection: () => {
         events.push('clear')
+      },
+      startNewChat: () => {
+        events.push('new-chat')
+        return 'new-chat'
       },
       startNewFolder: () => {
         events.push('new-folder')
@@ -122,8 +126,8 @@ void test('原会话列表保留导航与三类创建，人才和团队仅增加
   )
   assert(listRendered)
   const manualList: SidebarSessionListControl = list
-  assert.equal(manualList.actions.onStartNewFolder(), 'new-folder')
-  assert.deepEqual(events.splice(0), ['new-folder', 'nav:chat'])
+  assert.equal(manualList.actions.onStartNewFolder('用户文件夹'), 'new-folder')
+  assert.deepEqual(events.splice(0), ['new-folder'])
   manualList.actions.onAddWorkspaceToFolder(folder.id, 'browser')
   await Promise.resolve()
   assert.deepEqual(events.splice(0), [`add:${folder.id}:browser`, 'nav:chat'])

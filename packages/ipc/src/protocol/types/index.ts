@@ -314,9 +314,9 @@ export interface ChatFolderRegistryEntry {
 
 /** folder 注册表磁盘快照（storage/chat/folders.json）。 */
 export interface ChatFolderRegistrySnapshot {
-  version: 1
+  version: 2
   /** 当前活跃 folder；启动恢复 = 其 activeMemberSessionId 指向的成员会话。 */
-  activeFolderId: string
+  activeSessionId: Nullable<string>
   folders: ChatFolderRegistryEntry[]
   updatedAt: number
 }

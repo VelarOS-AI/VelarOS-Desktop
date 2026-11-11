@@ -26,14 +26,6 @@ export const PersonConfigurationSchema = z.strictObject({
     language: z.literal('auto'),
   }),
   capabilities: z.array(z.string().min(1).max(214)).max(128),
-  tools: z
-    .array(
-      z
-        .string()
-        .max(128)
-        .regex(/^velaros:[a-z][a-z0-9-]*$/u)
-    )
-    .max(128),
 })
 
 const TemplateMetadataShape = {
@@ -56,7 +48,7 @@ const PersonTemplateSchema = z.strictObject({
 
 export const SystemPersonTemplateDocumentSchema = z.strictObject({
   metadata: PersonTemplateSchema.omit({ origin: true, configuration: true }).extend({
-    tools: PersonConfigurationSchema.shape.tools,
+    capabilities: PersonConfigurationSchema.shape.capabilities,
   }),
   instructions: PersonConfigurationSchema.shape.instructions,
 })
@@ -75,7 +67,7 @@ export const PersonCloneRequestSchema = z.strictObject({
 })
 
 export const PeopleTemplateStateSchema = z.strictObject({
-  version: z.literal(1),
+  version: z.literal(2),
   accountHash: z.string().regex(/^[a-f0-9]{64}$/u),
   templates: z
     .array(PersonTemplateSchema)
@@ -102,7 +94,7 @@ export const PersonSchema = z.strictObject({
 })
 
 export const PeopleStateSchema = z.strictObject({
-  version: z.literal(2),
+  version: z.literal(3),
   accountHash: z.string().regex(/^[a-f0-9]{64}$/u),
   people: z
     .array(PersonSchema)
@@ -120,6 +112,5 @@ export function createPersonConfigurationSnapshot(
     ...configuration,
     preferences: Object.freeze({ ...configuration.preferences }),
     capabilities: Object.freeze([...configuration.capabilities]),
-    tools: Object.freeze([...configuration.tools]),
   })
 }

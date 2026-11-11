@@ -1,32 +1,41 @@
 # Feature 能力系统
 
-Feature 是 Desktop 的安装与能力管理单元。用户在「设置 → 能力」查看用途、导入、安装、启停、更新或卸载。会话选择与人员创建时保存的默认能力引用共同组成初始上下文，按能力标识去重。默认引用不限制模型发现和按需加载其他已启用能力。
+Feature 是 Desktop 的安装与能力管理单元。用户在「设置 → 能力」查看用途、导入、安装、更新或卸载。会话选择与人员创建时保存的默认能力引用共同组成初始上下文，按能力标识去重。默认引用不限制模型发现和按需加载其他已安装能力。
 
 Feature 内部分开保存产品说明、操作知识和实现：
 
 | 内容 | 职责 |
 | --- | --- |
-| `feature.json` | 稳定身份、展示说明、版本、调用策略与贡献声明 |
+| `feature.json` | 稳定身份、展示说明、版本与贡献声明 |
 | Skill Markdown | 按需读取的工具技术说明与参考资料 |
 | 工具模块 | TypeScript 声明合同与实际 JavaScript 实现 |
 | 标准 npm 包与资源 | 实现依赖、模板、图片及运行资源 |
 
 一个 Feature 可以只有 Markdown，也可以同时提供多个工具与依赖。入口说明可以索引多个内部 Skill 文档，组合操作知识而不增加独立安装状态。内部资源随同一安装代次更新，没有独立的插件管理页或 Skill 安装入口。npm 依赖沿用标准 API、README 与类型声明。
 
-## 安装、启用与运行引用
+## 安装与默认引用
 
 - **安装**：静态转换并准备依赖，核验文件与合同后原子发布。失败或取消不替换已有版本。
-- **启用**：能力可以进入当前产品目录。停用立即使后续能力调用失效。
-- **工作台手选**：普通工作台的草稿、队列和发送请求保存 `{id, generation, grants}` 快照；目录更新不替换已选代次或扩大已有授权，重新选择时才取得当前版本。
-- **人员默认引用**：`Person.configuration.capabilities` 保存 Feature id。`WorkspaceSession` 解析已安装且启用的版本，取得内部 `{id, generation, grants}` 快照并列出技术说明入口，不再把 Feature 的展示 `prompt` 自动当作交付要求。职业方法来自人员配置，项目协作规范来自 Team，当前目标来自任务。
+- **会话手选**：草稿、队列和发送请求只保存 `{id, generation}`，固定初始引用的安装版本；目录更新不替换已选代次，重新选择时才取得当前版本。
+- **人员默认引用**：`Person.configuration.capabilities` 保存 Feature id。`ConversationContexts` 解析实际安装版本，与会话选择合并并预载技术说明正文。底层 Skill 的完整贡献从安装清单解析，不由默认引用裁剪。职业方法来自人员配置，当前目标来自任务；展示用的 `prompt` 不自动追加为执行要求。
 
-全部已启用能力进入统一发现目录，外部 Skill 的 `implicit` 元数据不限制模型发现与按需加载。Person 保存默认引用而不复制能力代码或安装状态，模板更新不修改已有 Person。会话手选与人员默认引用重复时使用会话选择的快照。默认引用缺失或停用时，装配明确失败；具体 Skill 正文与专项依赖仍按需加载。
+全部已安装能力进入同一发现目录，不存在全局启停状态或隐式调用许可。Person 保存默认引用而不复制能力代码或安装状态，简历更新不修改已有人员。会话手选与人员默认引用重复时使用会话快照；默认引用缺失时明确报告实际安装问题。未引用能力的正文与专项依赖按需加载，所有人员和匿名子任务使用同一可发现目录。
 
-每个程序使用启动时固定的 npm 环境，新加载的依赖从后续程序执行生效。主进程统一接收会话能力选择，并在装配时合并人员默认引用。停用再启用产生新的授权身份，已有运行不会因此自动恢复旧权限，后续装配仍需通过版本与绑定校验。
+每个程序使用启动时固定的 npm 环境，新加载的依赖从后续程序执行生效。主进程统一接收会话能力选择，并在装配时合并人员默认引用。安装代次直接来自注册处，不派生第二层启停身份；升级或卸载后的旧版本不能继续发起调用，在途环境仍由租约保护。
 
 基础 npm 仅保留 `execa`、`@vscode/ripgrep`、`globby` 和 `diff`。文件、目录与 JSON 处理使用 Node 标准库。其余非必要预装库已从基础清单和 Script 直接依赖中移除，不为它们新增 Feature；实际需要的工作区或模块自行声明依赖。宿主内部的 YAML 解析、参数校验和 Office ZIP 处理依赖由所属模块保留，不因此向模型任务公开。
 
 `JsTs` 按需提供 `typescript`、`ts-morph`、`prettier`、`jsonc-parser`、`@ast-grep/napi` 和 `@playwright/test`。基础任务环境不公开 TypeScript 编译器和 ts-morph；人员默认引用 JsTs 或模型调用 `load` 后，相关 npm 包从下一次程序执行起可导入。工作区自身已有依赖继续按 Node 规则优先解析。Platform 内部用于编译工具合同的 TypeScript 依赖独立保留，不列入模型的基础包目录。
+
+## 人员默认能力
+
+内置简历的 Markdown 配置头直接保存能力标识，例如：
+
+```yaml
+capabilities: ['@velaros-ai/skill-project', '@velaros-ai/skill-browser']
+```
+
+创建人员时将这些引用与技能正文、偏好一起保存为不可变快照，不再保存工具白名单。不同专业分别预载项目、浏览器或可视化说明，也允许空引用。独立项目说明位于 `resources/skills/project/SKILL.md`，从实际任务确认项目根、检索源码并核验修改；绑定项目不改变默认能力和执行目录。
 
 ## 原生目录
 
@@ -47,9 +56,8 @@ report-style/
   "name": "结构化汇报",
   "description": "将本次工作整理为结论、依据和后续事项。",
   "version": "1.0.0",
-  "prompt": "最终汇总前加载本能力的操作说明，按其中的结构交付结果。",
-  "instructions": "SKILL.md",
-  "implicit": true
+  "prompt": "把这次工作整理成结论、依据与后续事项。",
+  "instructions": "SKILL.md"
 }
 ```
 
@@ -111,7 +119,7 @@ export async function show(input, context) {
 }
 ```
 
-实现也可以在受控 Node 中导入 `velaros:host` 的 `invoke`。该 SDK 只允许当前 Feature 在 `sdkCapabilities` 中声明且获得授权的模块。派生调用保留父会话、执行身份、模式和取消信号，重新经过 Kernel、宿主确认策略与效果回执。只读工具不能经 SDK 派发写操作；调用途中仍会重新核对当前安装和启用代次。
+实现也可以在受控 Node 中导入 `velaros:host` 的 `invoke`。该 SDK 只允许当前 Feature 在 `sdkCapabilities` 中声明且获得授权的模块。派生调用保留父会话、执行身份、模式和取消信号，重新经过 Kernel、宿主确认策略与效果回执。只读工具不能经 SDK 派发写操作；调用途中仍会重新核对当前安装代次。
 
 代码在独立 Node 进程中执行，安装包源码不在 Electron 主进程求值。普通 Node、npm 的文件、网络和子进程仍遵循当前本机执行权限；SDK 授权控制能力桥，不构成文件系统沙箱。
 
@@ -134,8 +142,8 @@ Codex 字段映射：
 | `SKILL.md` 的 `name`、`description` | 身份、简介的基础来源 |
 | `interface.display_name` | 展示名称 |
 | `interface.short_description` | 展示简介 |
-| `interface.default_prompt` | 人员默认引用该能力时附加的任务要求 |
-| `policy.allow_implicit_invocation` | 是否允许未被人员默认引用时自动发现、加载 |
+| `interface.default_prompt` | 建议任务输入，不自动追加到执行目标 |
+| `policy.allow_implicit_invocation` | 仅随来源文件保留，不转换为调用策略或权限 |
 | `dependencies.tools` | 保留为工具依赖，并显示需要配置的说明 |
 
 导入时保留源 YAML、未映射字段、说明正文、脚本和资源。格式转换不执行来源脚本，不根据文本推导额外权限，不自动连接工具依赖；依赖安装脚本由安装选项控制。
@@ -174,15 +182,15 @@ Platform 的公开 `@velaros-ai/capabilities/skills` 入口承担底层 npm 环�
 ## 存储与生命周期
 
 - `skills/` 保留为既有不可变运行包、安装索引、npm 缓存、依赖环境和租约的内部目录；继续复用原子安装与回收机制。
-- `features/state.json` 只保存启停和授权代次，不复制安装版本索引；`features/staging/` 保存导入暂存副本。
+- `features/staging/` 只保存导入暂存副本，不维护启停状态文件或授权代次。
 - 分发端仍消费现有 MarkItDown 清单和完整归档，作为发行来源适配；新安装只发布到统一能力库。
 - 人员快照只保存默认 Feature id；实际 generation、grants 和依赖环境由主进程按本次装配解析。草稿和队列不持有另一套能力选择状态。
 
-升级、卸载或停用立即阻止旧能力桥的后续调用；已执行和后台任务使用的文件由环境租约保护。后台任务的退出与清理尚未确认时保留租约，确认释放后再回收未使用的运行资源。
+升级或卸载立即阻止旧能力桥的后续调用；已执行和后台任务使用的文件由环境租约保护。后台任务的退出与清理尚未确认时保留租约，确认释放后再回收未使用的运行资源。
 
 ## 开发与验证
 
-主要接缝是 `FeatureImport`、`FeatureStore`、`FeatureService`、`FeatureIpc` 和 `WorkspaceSession`。领域能力经 `@velaros-ai/capabilities/features` 等公开入口显式装配；基础 Runtime 经 `@velaros-ai/velaros` 公开入口消费。共享 UI 不解析人员默认引用，也不持有产品能力选择或 IPC 状态。
+主要接缝是 `FeatureImport`、`readFeatureDefinition`、`FeatureService`、`FeatureIpc` 和 `WorkspaceSession`。领域能力经 `@velaros-ai/capabilities/features` 等公开入口显式装配；基础 Runtime 经 `@velaros-ai/velaros` 公开入口消费。共享 UI 不解析人员默认引用，也不持有产品能力选择或 IPC 状态。
 
 相关行为测试位于 `tests/` 对应模块，涉及导入、路径边界、安装失败与取消、授权代次和租约回收。人员默认引用、按需加载、宿主 SDK 与实际 widget 展示需按各自边界验证，不能以程序退出代替视觉检查。
 

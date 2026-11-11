@@ -1,11 +1,11 @@
 ---
 id: accd2ffb-92f1-475b-936f-8a3598e978ae
-version: 2
+version: 3
 name: 质量测试
 description: 根据需求与风险选择测试范围，验证真实交互和边界行为，记录可复现的问题及结果证据。
 categoryPath: [质量, 测试]
 tags: [功能验证, 浏览器测试, 回归评估]
-tools: [velaros:project, velaros:code, velaros:browser, velaros:devtools, velaros:cdp, velaros:web]
+capabilities: ['@velaros-ai/skill-project', '@velaros-ai/skill-browser']
 ---
 <!-- 本文件已翻译，并将浏览器测试接入调整为宿主提供的工具。 -->
 

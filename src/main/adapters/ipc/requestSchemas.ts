@@ -21,7 +21,6 @@ import { PeopleIpcRequestArgSchemas } from './PeopleRequestSchemas'
 import { PermissionIpcRequestArgSchemas } from './PermissionRequestSchemas'
 import { EmptyArgsSchema, OptionalStringSchema, single, withSession } from './schemaPrimitives'
 import { HighRiskRendererIpcChannels } from './senderPolicy'
-import { TeamIpcRequestArgSchemas } from './TeamRequestSchemas'
 import type { IpcRequestArgsSchema } from './types'
 
 const IpcRequestArgSchemas = {
@@ -47,7 +46,6 @@ const IpcRequestArgSchemas = {
   ...BackgroundTasksIpcRequestArgSchemas,
   ...MemoryIpcRequestArgSchemas,
   ...PeopleIpcRequestArgSchemas,
-  ...TeamIpcRequestArgSchemas,
   ...FeatureIpcRequestArgSchemas,
   ...PermissionIpcRequestArgSchemas,
   ...AttachmentsIpcRequestArgSchemas,

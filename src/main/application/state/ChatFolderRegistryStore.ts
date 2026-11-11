@@ -6,10 +6,7 @@ import { writeJsonFileAtomicallySync } from '@velaros-ai/velaros/core/utils/File
 
 import { userFacingError } from '@shared/UserFacingError'
 
-import {
-  normalizeFolderSnapshot,
-  resolveActiveMemberSessionId,
-} from '../../domain/rules/HistoryFolders'
+import { normalizeFolderSnapshot, resolveActiveSessionId } from '../../domain/rules/HistoryFolders'
 import { createSnapshotWriteQueue } from '../../infrastructure/storage/SnapshotWriteQueue'
 /** 单文件注册表共用一个写入键。 */
 const FolderRegistryWriteKey = 'folders'
@@ -19,7 +16,7 @@ export interface ChatFolderRegistryStoreApi {
   save(snapshot: ChatFolderRegistrySnapshot): Promise<void>
   saveSync(snapshot: ChatFolderRegistrySnapshot): void
   load(): Promise<Nullable<ChatFolderRegistrySnapshot>>
-  loadActiveMemberSessionId(): Promise<Nullable<string>>
+  loadActiveSessionId(): Promise<Nullable<string>>
 }
 
 export class ChatFolderRegistryStore implements ChatFolderRegistryStoreApi {
@@ -88,9 +85,9 @@ export class ChatFolderRegistryStore implements ChatFolderRegistryStoreApi {
   }
 
   /** 启动恢复用：活跃 folder 的活跃成员会话 id。 */
-  public async loadActiveMemberSessionId(): Promise<Nullable<string>> {
+  public async loadActiveSessionId(): Promise<Nullable<string>> {
     const snapshot = await this.load()
-    return snapshot ? resolveActiveMemberSessionId(snapshot) : null
+    return snapshot ? resolveActiveSessionId(snapshot) : null
   }
   private parseSnapshot(raw: string): ChatFolderRegistrySnapshot {
     const snapshot = normalizeFolderSnapshot(JSON.parse(raw) as unknown, Date.now())

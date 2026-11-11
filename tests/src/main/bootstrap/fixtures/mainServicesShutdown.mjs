@@ -167,8 +167,6 @@ const services = new MainServices(
   {
     calls,
     conversationRuntime: runtime,
-    teamExecution: { close: mark('team-execution') },
-    teams: { waitForSettlements: async () => calls.push('team-settlements') },
     assistanceService: assistance,
     runtimeInspection: inspection,
     hookBridge: hookState.hookBridge,
@@ -359,13 +357,11 @@ try {
     assert.equal(outcome.status, 'fulfilled')
   }
   assert.deepEqual(calls, [
-    'team-execution',
     'browser-preview',
     'cli',
     'attachments',
     'consent',
     'cli-interrupt',
-    'team-settlements',
     'features',
     'computer',
     'shell-hosts',

@@ -144,7 +144,7 @@ export function buildChatPageComposerControl({
           ? {
               availableFeatures: [
                 ...featureCatalog.features
-                  .filter((feature) => feature.installed && feature.enabled && feature.generation)
+                  .filter((feature) => feature.installed && feature.generation)
                   .map((feature) => ({
                     id: feature.generation!,
                     label: feature.name,
@@ -155,7 +155,7 @@ export function buildChatPageComposerControl({
                   .filter(
                     (selected) =>
                       !featureCatalog.features.some(
-                        (feature) => feature.enabled && feature.generation === selected.generation
+                        (feature) => feature.generation === selected.generation
                       )
                   )
                   .map((selected) => ({ id: selected.generation, label: selected.id })),

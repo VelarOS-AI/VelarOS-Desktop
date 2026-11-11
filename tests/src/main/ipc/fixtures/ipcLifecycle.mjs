@@ -256,7 +256,7 @@ if (process.argv[2] === 'browser-preview') {
   assert.equal((await handlers.get(IpcChannel.Chat_SearchSessions)(event('https://untrusted.example'), {query:'needle'})).ok, false)
   assert.equal(calls.length, 4)
   const save = {sessionId:'s',snapshot:{version:2,session:{},timeline:{key:'branch:main',messages:[],messagePaging:null},workerThreads:[],payloads:{}}}
-  const folders = {version:1,activeFolderId:'',folders:[],updatedAt:1}
+  const folders = {version:2,activeSessionId:null,folders:[],updatedAt:1}
   for (const [channel, input] of [
     [IpcChannel.Chat_SaveSessionState, save],
     [IpcChannel.Chat_DeleteSessionState, {sessionId:'s'}],
@@ -1133,7 +1133,7 @@ if (process.argv[2] === 'people') {
     name: 'Test template', description: 'Configuration used by the test.', categoryPath: [], tags: [],
     configuration: {
       instructions: 'Complete the requested task.',
-      preferences: { language: 'auto', responseStyle: 'concise' }, capabilities: [], tools: [],
+      preferences: { language: 'auto', responseStyle: 'concise' }, capabilities: [],
     },
   }
   const person = { id: '82e3d588-2841-4a0a-873f-c54db4463936', name: 'Analyst', templateId: template.id, templateVersion: template.version, createdAt: 1, configuration: template.configuration }
@@ -1187,7 +1187,6 @@ if (process.argv[2] === 'features') {
       })
     },
     remove: async () => {notifyChange()},
-    setEnabled: async () => {notifyChange()},
     cancel: requestId => controllers.get(requestId)?.abort(),
   }
   const release = createFeatureIpc(registry).register()
@@ -1304,7 +1303,6 @@ if (process.argv[2] === 'features-duplicate') {
   let signal
   const service = new FeatureService(
     { list: async () => [] },
-    { read: async () => ({ features: {} }) },
     {
       prepare: async (_path, abortSignal) => {
         signal = abortSignal

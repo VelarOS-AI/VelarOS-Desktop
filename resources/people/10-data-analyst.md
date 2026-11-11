@@ -1,11 +1,11 @@
 ---
 id: be61ec07-357e-4ac0-a0c2-19fe0beef405
-version: 2
+version: 3
 name: 数据分析
 description: 从数据质量检查到统计分析，解释指标变化，提供可核验的结论和决策依据。
 categoryPath: [数据, 分析]
 tags: [数据剖析, 统计分析, 结果核验]
-tools: [velaros:project, velaros:web, velaros:browser]
+capabilities: ['visualization']
 ---
 <!-- 本文件已翻译，并调整为本系统的数据分析流程与可用工具。 -->
 ## 工作方式

@@ -14,9 +14,7 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { userFacingError } from '@shared/UserFacingError'
 import { isUnboundSpace } from '@/components/business/workspace/workspaceSpaceDescriptors'
-import { teamCatalogStore } from '@/features/teams/teamCatalogStore'
 import {
   provideChatExecutionGuidance,
   sendChatExecutionRequest,
@@ -26,7 +24,6 @@ import {
   hasStaleStreamClaim,
   hasStaleUserAbortForFreshSend,
   isAwaitingInteractionRunStatus,
-  isChatSessionBusy,
   repairOrphanStreamingClaim,
 } from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
 import {
@@ -161,46 +158,6 @@ export function createChatExecutionSendMessage(
       : getDisplayedChatSession(snapshot)
     if (!currentSession) return false
     const sessionId = currentSession.id
-    const teamDescriptor =
-      currentSession.folderId === null
-        ? teamCatalogStore
-            .getState()
-            .catalog?.teams.flatMap((team) => team.sessions)
-            .find((descriptor) => descriptor.id === sessionId)
-        : undefined
-    if (
-      currentSession.folderId === null &&
-      (!teamDescriptor || (teamDescriptor.purpose === 'task' && !isChatSessionBusy(currentSession)))
-    ) {
-      const failure = userFacingError(
-        'CONFLICT',
-        'Task execution must be dispatched from the registered team task.',
-        { key: 'errors.team.taskDispatchRequired' }
-      )
-      updateChatSession(sessionId, (session) => ({
-        ...session,
-        runtime: { ...session.runtime, lastError: formatChatErrorMessage(failure, locale) },
-      }))
-      return false
-    }
-    if (currentSession.personId === undefined) {
-      const failure = userFacingError(
-        'VALIDATION',
-        'Create a workspace or person work session before starting an execution.',
-        { key: 'errors.people.personRequired' }
-      )
-      Log.tag('ChatSubmission').warn('尚未创建工作区或人员会话，不能发起执行', {
-        sessionId,
-        error: failure,
-      })
-      // 只为已有记录显示准入错误；更新占位会话会将其实体化。
-      if (state.sessions.some((session) => session.id === sessionId))
-        updateChatSession(sessionId, (session) => ({
-          ...session,
-          runtime: { ...session.runtime, lastError: formatChatErrorMessage(failure, locale) },
-        }))
-      return false
-    }
     if (currentSession.runtime.status === 'stopping') return false
     const normalizedText = submission.displayText.trim()
     const effectiveWorkspaceRoot =

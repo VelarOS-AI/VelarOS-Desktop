@@ -21,6 +21,7 @@ import { PushPinSimpleSlashIcon } from '@phosphor-icons/react/dist/csr/PushPinSi
 import { MarqueeText } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
+import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import { ScrollArea } from '@velaros-ai/ui/primitives/layout/ScrollArea'
 import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
 import {
@@ -31,7 +32,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@velaros-ai/ui/primitives/overlays/Dialog'
-import { isEmpty, isPresent, optionalWhen, toNullable } from '@velaros-ai/velaros/core'
+import { isEmpty, optionalWhen, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import type { TimerLease } from '@velaros-ai/velaros/core/utils/TimerScope'
 
@@ -106,7 +107,6 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     sessions,
     folderGroups,
     activeSessionId,
-    activeMemberSessionId,
     activeSessionVisible,
     isDeleteDisabled,
     deletingSessionId,
@@ -118,6 +118,8 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const scrollHideTimerRef = useRef<Nullable<TimerLease>>(null)
   const [scrollBarVisible, setScrollBarVisible] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
+  const [newFolderOpen, setNewFolderOpen] = useState(false)
+  const [folderName, setFolderName] = useState('')
   const [collapsedFolderIds, setCollapsedFolderIds] = useState<ReadonlySet<string>>(() =>
     readCollapsedSidebarFolderIds()
   )
@@ -137,15 +139,8 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const keyboardNavigationWasActiveRef = useRef(false)
 
   const memberSessionIds = useMemo(
-    () => folderGroups.flatMap((group) => group.members.map((member) => member.memberSessionId)),
-    [folderGroups]
-  )
-  const searchableMembers = useMemo(
-    () =>
-      folderGroups
-        .filter((group) => !isPresent(group.archivedAt))
-        .flatMap((group) => group.members),
-    [folderGroups]
+    () => sessions.map((session) => session.memberSessionId),
+    [sessions]
   )
   const {
     runningSessionIds,
@@ -349,7 +344,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       setFolderDragState(null)
       const nextState: MemberDragState = {
         draggingMemberSessionId: session.memberSessionId,
-        overFolderId: session.id,
+        overFolderId: session.folderId,
         overMemberSessionId: null,
         placement: 'inside',
       }
@@ -375,7 +370,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       const prev = memberDragStateRef.current
       if (
         prev?.draggingMemberSessionId === draggingMemberSessionId &&
-        prev.overFolderId === session.id &&
+        prev.overFolderId === session.folderId &&
         prev.overMemberSessionId === session.memberSessionId &&
         prev.placement === placement
       )
@@ -383,7 +378,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
       const nextState: MemberDragState = {
         draggingMemberSessionId,
-        overFolderId: session.id,
+        overFolderId: session.folderId,
         overMemberSessionId: session.memberSessionId,
         placement,
       }
@@ -426,7 +421,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const finishMemberDrop = useCallback(
     (
       event: DragEvent<HTMLElement>,
-      targetFolderId: string,
+      targetFolderId: Nullable<string>,
       targetMemberSessionId?: LooseOptional<string>
     ): void => {
       const draggingMemberSessionId =
@@ -471,7 +466,9 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   useEffect(() => cancelAddMenuClose, [cancelAddMenuClose])
 
   const sessionKeyboardItemIds = useMemo(() => {
-    const ids: string[] = []
+    const ids = sessions
+      .filter((session) => session.folderId === null)
+      .map((session) => getSidebarSessionKeyboardItemId('session', session.itemId))
     for (const group of folderGroups) {
       ids.push(getSidebarSessionKeyboardItemId('folder', group.folderId))
       if (collapsedFolderIds.has(group.folderId)) continue
@@ -480,7 +477,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       }
     }
     return ids
-  }, [collapsedFolderIds, folderGroups])
+  }, [collapsedFolderIds, folderGroups, sessions])
 
   const revealScrollBar = useCallback((): void => {
     setScrollBarVisible(true)
@@ -536,19 +533,17 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   }, [getKeyboardItemElements])
 
   const resolveActiveKeyboardItemId = useCallback((): Nullable<string> => {
-    const activeMemberItemId = folderGroups
-      .find((group) => group.folderId === activeSessionId)
-      ?.members.find((member) => member.memberSessionId === activeMemberSessionId)?.itemId
-    if (activeMemberItemId) {
-      const id = getSidebarSessionKeyboardItemId('session', activeMemberItemId)
-      if (sessionKeyboardItemIds.includes(id)) return id
-    }
-    if (activeSessionId) {
-      const folderId = getSidebarSessionKeyboardItemId('folder', activeSessionId)
-      if (sessionKeyboardItemIds.includes(folderId)) return folderId
+    const activeSession = sessions.find((session) => session.id === activeSessionId)
+    if (activeSession) {
+      const itemId = getSidebarSessionKeyboardItemId('session', activeSession.itemId)
+      if (sessionKeyboardItemIds.includes(itemId)) return itemId
+      if (activeSession.folderId) {
+        const folderId = getSidebarSessionKeyboardItemId('folder', activeSession.folderId)
+        if (sessionKeyboardItemIds.includes(folderId)) return folderId
+      }
     }
     return toNullable(sessionKeyboardItemIds[0])
-  }, [activeSessionId, activeMemberSessionId, folderGroups, sessionKeyboardItemIds])
+  }, [activeSessionId, sessions, sessionKeyboardItemIds])
 
   const focusActiveKeyboardItem = useCallback((): void => {
     const nextItemId = resolveActiveKeyboardItemId()
@@ -707,11 +702,44 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     timers,
   ])
 
+  const renderSessionRow = (session: ChatSessionListItem): ReactElement => {
+    const dropPlacement =
+      memberDragState?.overMemberSessionId === session.id &&
+      (memberDragState.placement === 'before' || memberDragState.placement === 'after')
+        ? memberDragState.placement
+        : null
+    return (
+      <SidebarSessionRow
+        key={session.itemId}
+        control={{
+          session,
+          activeSessionId,
+          activeSessionVisible,
+          deletingSessionId,
+          hasRunningBackgroundTasks: runningSessionIds.has(session.id),
+          onRefreshRunningBackgroundTasks: () => {
+            void refreshRunningBackgroundTasks()
+          },
+          state,
+          actions,
+          memberDrag: {
+            draggingMemberSessionId: toNullable(memberDragState?.draggingMemberSessionId),
+            dropPlacement,
+            onBeginSessionDrag: beginMemberDrag,
+            onUpdateSessionDragTarget: updateMemberDragTarget,
+            onFinishSessionDrop: (event, target) =>
+              finishMemberDrop(event, target.folderId, target.id),
+            onEndSessionDrag: endMemberDrag,
+          },
+        }}
+      />
+    )
+  }
+
   const renderFolderGroup = (group: (typeof folderGroups)[number]): ReactElement => {
     const folderCollapsed = collapsedFolderIds.has(group.folderId)
-    const folderTitle =
-      group.folderTitle.trim() || group.title.trim() || t('sidebar.newConversationTitle')
-    const folderHasActiveMember = group.folderId === activeSessionId
+    const folderTitle = group.folderTitle.trim() || t('sidebar.newFolder')
+    const folderHasActiveMember = group.members.some((member) => member.id === activeSessionId)
 
     return (
       <li
@@ -851,43 +879,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
         </div>
 
         {!folderCollapsed && !isEmpty(group.members) && (
-          <ul className={styles.sessionFolderList}>
-            {group.members.map((member) => {
-              const dropPlacement =
-                memberDragState?.overMemberSessionId === member.memberSessionId &&
-                (memberDragState.placement === 'before' || memberDragState.placement === 'after')
-                  ? memberDragState.placement
-                  : null
-
-              return (
-                <SidebarSessionRow
-                  key={member.itemId}
-                  control={{
-                    session: member,
-                    activeSessionId,
-                    activeMemberSessionId,
-                    activeSessionVisible,
-                    deletingSessionId,
-                    hasRunningBackgroundTasks: runningSessionIds.has(member.memberSessionId),
-                    onRefreshRunningBackgroundTasks: () => {
-                      void refreshRunningBackgroundTasks()
-                    },
-                    state,
-                    actions,
-                    memberDrag: {
-                      draggingMemberSessionId: toNullable(memberDragState?.draggingMemberSessionId),
-                      dropPlacement,
-                      onBeginSessionDrag: beginMemberDrag,
-                      onUpdateSessionDragTarget: updateMemberDragTarget,
-                      onFinishSessionDrop: (event, targetSession) =>
-                        finishMemberDrop(event, targetSession.id, targetSession.memberSessionId),
-                      onEndSessionDrag: endMemberDrag,
-                    },
-                  }}
-                />
-              )
-            })}
-          </ul>
+          <ul className={styles.sessionFolderList}>{group.members.map(renderSessionRow)}</ul>
         )}
       </li>
     )
@@ -899,7 +891,11 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
         <SidebarSessionHeader
           keyboardNavigationActive={keyboardNavigationActive}
           sessionsLabelId={sessionsLabelId}
-          onStartNewFolder={actions.onStartNewFolder}
+          onStartNewFolder={() => {
+            setFolderName('')
+            setNewFolderOpen(true)
+          }}
+          onStartNewChat={actions.onStartNewChat}
           onOpenSearch={() => setSearchOpen(true)}
           onToggleKeyboardNavigation={toggleKeyboardNavigation}
         />
@@ -908,9 +904,8 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       <SidebarSessionSearchDialog
         open={searchOpen}
         sessions={sessions}
-        members={searchableMembers}
+        members={sessions}
         activeSessionId={activeSessionId}
-        activeMemberSessionId={activeMemberSessionId}
         onOpenChange={setSearchOpen}
         onNavigateChat={actions.onNavigateChat}
         onSelectSession={actions.onSelectSession}
@@ -941,7 +936,14 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
                 }`}
                 data-tour-id="sidebar-workspace-list"
                 aria-labelledby={sessionsLabelId}
+                onDragOver={(event) => {
+                  if (isMemberDragEvent(event)) event.preventDefault()
+                }}
+                onDrop={(event) => {
+                  if (isMemberDragEvent(event)) finishMemberDrop(event, null)
+                }}
               >
+                {sessions.filter((session) => session.folderId === null).map(renderSessionRow)}
                 {folderGroups.map((group) => renderFolderGroup(group))}
               </ul>
             </Stack>
@@ -979,6 +981,34 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
             document.body
           )
         : null}
+
+      <Dialog open={newFolderOpen} onOpenChange={setNewFolderOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('sidebar.newFolder')}</DialogTitle>
+          </DialogHeader>
+          <Input
+            value={folderName}
+            onChange={(event) => setFolderName(event.currentTarget.value)}
+            aria-label={t('sidebar.folderName')}
+            autoFocus
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setNewFolderOpen(false)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              disabled={!folderName.trim()}
+              onClick={() => {
+                actions.onStartNewFolder(folderName.trim())
+                setNewFolderOpen(false)
+              }}
+            >
+              {t('common.save')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         open={!!pendingArchiveFolder}

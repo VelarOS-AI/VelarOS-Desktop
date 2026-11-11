@@ -8,7 +8,7 @@ import { Result } from '@velaros-ai/velaros/core/result'
 
 import { SidebarSessionSearchDialog } from '@/components/shell/sidebar/SidebarSessionSearchDialog'
 import {
-  aggregateFolderListItems,
+  toVisibleChatSessionListItems,
   toSidebarFolderGroups,
 } from '@/hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
 import { useChatSessionActions } from '@/hooks/chat/runtime/hooks/useChatSessionActions'
@@ -32,7 +32,7 @@ function initialState(missingB) {
     activeMemberSessionId: 'A',
   }
   return {
-    activeFolderId: 'folder',
+    activeSessionId: 'A',
     folders: [folder, createFolder({ id: 'other', title: 'Other', createdAt: 1 })],
     sessions: (missingB ? ['A'] : ['A', 'B']).map((id) =>
       createSession({ id, folderId: 'folder', title: `Member ${id}`, createdAt: 1 })
@@ -54,21 +54,19 @@ function Search() {
   const members = toSidebarFolderGroups(state.sessions, state.folders)
     .filter((folder) => folder.archivedAt == null)
     .flatMap((folder) => folder.members)
-  const active = state.folders.find((folder) => folder.id === state.activeFolderId)
   return (
     <SidebarSessionSearchDialog
       open={open}
-      sessions={aggregateFolderListItems(state.sessions, state.folders)}
+      sessions={toVisibleChatSessionListItems(state.sessions, state.folders)}
       members={members}
-      activeSessionId={state.activeFolderId}
-      activeMemberSessionId={active?.activeMemberSessionId ?? ''}
+      activeSessionId={state.activeSessionId}
       onOpenChange={updateOpen}
       onNavigateChat={() => {
         navigations++
       }}
-      onSelectSession={(folder, member) => {
-        selections.push([folder, member])
-        actions.selectSession(folder, member)
+      onSelectSession={(sessionId) => {
+        selections.push(sessionId)
+        actions.selectSession(sessionId)
       }}
     />
   )
@@ -118,8 +116,8 @@ const proof = {
       }))
     )
   },
-  select(folder, member) {
-    flushSync(() => actions.selectSession(folder, member))
+  select(sessionId) {
+    flushSync(() => actions.selectSession(sessionId))
   },
   request(input) {
     return new Promise((resolve, reject) => {
@@ -146,9 +144,8 @@ const proof = {
       flushed,
       bumps,
       navigations,
-      activeFolderId: state.activeFolderId,
-      activeMember: state.folders.find((folder) => folder.id === state.activeFolderId)
-        ?.activeMemberSessionId,
+      activeSessionId: state.activeSessionId,
+      activeMember: state.activeSessionId,
     }
   },
 }

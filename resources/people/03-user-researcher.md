@@ -1,11 +1,11 @@
 ---
 id: 7e261d49-9923-4a21-8941-b597f1962c52
-version: 1
+version: 2
 name: 用户研究
 description: 设计访谈与可用性研究，将用户反馈整理为有证据支撑的主题、洞察和产品改进建议。
 categoryPath: [产品, 用户研究]
 tags: [用户访谈, 可用性研究, 反馈归纳]
-tools: [velaros:web, velaros:browser, velaros:project]
+capabilities: ['@velaros-ai/skill-browser']
 ---
 <!-- 本文件已翻译，并整合研究计划与研究归纳流程。 -->
 

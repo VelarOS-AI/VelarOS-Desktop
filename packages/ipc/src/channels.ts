@@ -98,7 +98,6 @@ export enum IpcChannel {
   Features_List = 'features:list',
   Features_Install = 'features:install',
   Features_CancelInstall = 'features:cancel-install',
-  Features_SetEnabled = 'features:set-enabled',
   Features_Remove = 'features:remove',
   Features_Changed = 'features:changed',
   System_ListCapabilityPermissions = 'system:list-capability-permissions',
@@ -108,10 +107,6 @@ export enum IpcChannel {
   People_GetCatalog = 'people:get-catalog',
   People_Create = 'people:create',
   People_Changed = 'people:changed',
-  Team_GetCatalog = 'team:get-catalog',
-  Team_Create = 'team:create',
-  Team_AddMember = 'team:add-member',
-  Team_Changed = 'team:changed',
 
   // 长期记忆
   Memory_ListEntries = 'memory:list-entries',

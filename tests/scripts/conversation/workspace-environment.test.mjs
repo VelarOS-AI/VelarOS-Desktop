@@ -31,14 +31,8 @@ const build = spawnSync(
   { cwd: root, encoding: 'utf8' }
 )
 assert.equal(build.status, 0, build.stderr)
-const {
-  WorkspaceSession,
-  createShellHostRegistry,
-  FeatureService,
-  FeatureStore,
-  FeatureImport,
-  PluginStore,
-} = await import(pathToFileURL(bundle).href)
+const { WorkspaceSession, createShellHostRegistry, FeatureService, FeatureImport, PluginStore } =
+  await import(pathToFileURL(bundle).href)
 
 async function open(t, project = false, launchWorker = false) {
   const work = await mkdtemp(join(directory, 'case-'))
@@ -59,10 +53,6 @@ async function open(t, project = false, launchWorker = false) {
   const featureDirectory = join(work, 'features')
   const features = new FeatureService(
     registry,
-    new FeatureStore(
-      featureDirectory,
-      createExclusiveSqliteLock(() => new DatabaseSync(join(featureDirectory, 'lock.sqlite')))
-    ),
     new FeatureImport(join(featureDirectory, 'staging')),
     new PluginStore(join(work, 'plugins'), join(root, 'resources/plugins')),
     {

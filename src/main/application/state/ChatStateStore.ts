@@ -73,7 +73,9 @@ interface ChatStateStoreOptions {
 
 export interface ChatStateStoreApi {
   getRevision(): number
-  iterateSearchSessions(memberSessionIds: readonly string[]): AsyncIterable<HistorySearchSource>
+  iterateSearchSessions(
+    include: (sessionId: string, session: Record<string, unknown>) => boolean
+  ): AsyncIterable<HistorySearchSource>
   saveSession(sessionId: string, input: ChatSessionStateSaveSnapshot): Promise<StorageCommitReceipt>
   saveSessionSync(sessionId: string, input: ChatSessionStateSaveSnapshot): StorageCommitReceipt
   loadSession(sessionId: string): Promise<Nullable<ChatSessionStateDiskEntry>>
@@ -113,30 +115,28 @@ export class ChatStateStore implements ChatStateStoreApi {
 
   /** 搜索复制完整文本信封后即释放读域；不为索引加载图片载荷，也不把 lane 跨 yield 持有。 */
   public async *iterateSearchSessions(
-    memberSessionIds: readonly string[]
+    include: (sessionId: string, session: Record<string, unknown>) => boolean
   ): AsyncIterable<HistorySearchSource> {
-    for (const sessionId of memberSessionIds) {
-      if (this.sessionWrites.isDeleted(this.options.paths.getSessionArchivePath(sessionId)))
-        continue
-      const source = await this.sessionWrites.read(
-        this.options.paths.getSessionArchivePath(sessionId),
-        async () => {
-          const manifest = await this.loadManifest(sessionId)
-          if (!manifest) return null
-          return {
-            sessionId,
-            session: manifest.session,
-            messages: removeMessagePayloadRefs(
-              await this.chunks.loadMessageRange(
-                manifest,
-                manifest.timeline,
-                0,
-                manifest.timeline.messageCount
-              )
-            ),
-          }
+    const base = this.options.paths.getChatSessionsPath()
+    for (const name of this.listSessionStateDirectoryNames()) {
+      const dir = getArchiveDirForMemberDirName(base, name)
+      if (this.sessionWrites.isDeleted(dir)) continue
+      const source = await this.sessionWrites.read(dir, async () => {
+        const manifest = await this.loadManifestFromDirectory(dir)
+        if (!manifest || !include(manifest.sessionId, manifest.session)) return null
+        return {
+          sessionId: manifest.sessionId,
+          session: manifest.session,
+          messages: removeMessagePayloadRefs(
+            await this.chunks.loadMessageRange(
+              manifest,
+              manifest.timeline,
+              0,
+              manifest.timeline.messageCount
+            )
+          ),
         }
-      )
+      })
       if (source) yield source
     }
   }
@@ -280,16 +280,8 @@ export class ChatStateStore implements ChatStateStoreApi {
         const dir = getArchiveDirForMemberDirName(base, name)
         if (this.sessionWrites.isDeleted(dir)) return Promise.resolve(null)
         return this.sessionWrites.read(dir, async () => {
-          const path = getManifestPathInDir(dir)
-          let manifest: SessionManifest
-          try {
-            manifest = parseSessionManifest(await readFile(path))
-          } catch (error) {
-            if (isMissingHistoryPath(error)) return null
-            throw historyWriteError(path, error)
-          }
-          if (this.options.paths.getSessionArchivePath(manifest.sessionId) !== dir)
-            throw historyWriteError(dir)
+          const manifest = await this.loadManifestFromDirectory(dir)
+          if (!manifest) return null
           return this.readEntry(manifest, dir)
         })
       })
@@ -538,11 +530,16 @@ export class ChatStateStore implements ChatStateStoreApi {
     })
   }
 
-  private async loadManifest(sessionId: string): Promise<Nullable<SessionManifest>> {
-    const path = getManifestPathInDir(this.options.paths.getSessionArchivePath(sessionId))
+  private loadManifest(sessionId: string): Promise<Nullable<SessionManifest>> {
+    return this.loadManifestFromDirectory(this.options.paths.getSessionArchivePath(sessionId))
+  }
+
+  private async loadManifestFromDirectory(directory: string): Promise<Nullable<SessionManifest>> {
+    const path = getManifestPathInDir(directory)
     try {
       const manifest = parseSessionManifest(await readFile(path))
-      if (manifest.sessionId !== sessionId) throw historyWriteError(path)
+      if (this.options.paths.getSessionArchivePath(manifest.sessionId) !== directory)
+        throw historyWriteError(path)
       return manifest
     } catch (error) {
       if (isMissingHistoryPath(error)) return null

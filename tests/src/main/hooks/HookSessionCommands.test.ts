@@ -83,7 +83,7 @@ function fixture(t: TestContext) {
       handleLoadSessionDebug: async () => {
         throw new Error('unused debug')
       },
-      handleListHookSessions: async () => ({ folderCount: 0, sessionCount: 0, folders: [] }),
+      handleListHookSessions: async () => ({ sessions: [], folderCount: 0, folders: [] }),
     },
     inspection: {
       status: async () => ({

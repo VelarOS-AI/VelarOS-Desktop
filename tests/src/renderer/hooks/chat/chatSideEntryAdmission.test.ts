@@ -46,7 +46,7 @@ function hookFixture(
   setChatState({
     sessions: [session],
     folders: [{ ...folder, memberSessionIds: [session.id], activeMemberSessionId: session.id }],
-    activeFolderId: folder.id,
+    activeSessionId: session.id,
   })
   const calls: string[] = []
   const send = createHookSendTask(
@@ -93,6 +93,20 @@ void test('Hook model selection is visible in the session and matches the submit
   assert.equal(session.selectedProvider, 'velar-dev')
   assert.equal(sent[0]?.model, session.selectedModel)
   assert.equal(sent[0]?.personId, session.personId)
+})
+
+void test('Hook submits a standalone base conversation without a folder or person', async () => {
+  const f = hookFixture({}, null)
+  setChatState({
+    sessions: [{ ...f.session, folderId: null }],
+    folders: [],
+    activeSessionId: f.session.id,
+  })
+  await f.send(f.event)
+  assert.equal(f.calls.includes('admit'), true)
+  assert.deepEqual(getChatState().folders, [])
+  assert.equal(getChatState().sessions[0].personId, null)
+  assert.equal(getChatState().sessions[0].title, 'do work')
 })
 
 void test('Hook sends an ordinary workspace with explicit null identity without creating a Person', async () => {
@@ -335,32 +349,21 @@ void test('Hook retry with the same message identity cannot be claimed by a time
   )
 })
 
-for (const target of ['missing', 'unassigned'] as const) {
-  void test(`Hook rejects a ${target} target before preparing or publishing state`, async () => {
-    let prepared = false
-    const f = hookFixture({
-      prepareWorkspace: async () => {
-        prepared = true
-      },
-    })
-    if (target === 'unassigned')
-      updateChatSession(f.session.id, (session) => ({ ...session, personId: undefined }))
-    const before = getChatState()
-    await assert.rejects(
-      f.send({
-        ...f.event,
-        sessionId: target === 'missing' ? 'missing-session' : f.session.id,
-        folderId: before.folders[0]!.id,
-        workspaceRoot: '/workspace',
-        activate: false,
-      }),
-      { code: target === 'missing' ? 'NOT_FOUND' : 'VALIDATION' }
-    )
-    assert.strictEqual(getChatState(), before)
-    assert.deepEqual(f.calls, [])
-    assert.equal(prepared, false)
+void test('Hook rejects a missing target before preparing or publishing state', async () => {
+  let prepared = false
+  const f = hookFixture({
+    prepareWorkspace: async () => {
+      prepared = true
+    },
   })
-}
+  const before = getChatState()
+  await assert.rejects(f.send({ ...f.event, sessionId: 'missing-session', activate: false }), {
+    code: 'NOT_FOUND',
+  })
+  assert.strictEqual(getChatState(), before)
+  assert.deepEqual(f.calls, [])
+  assert.equal(prepared, false)
+})
 
 void test('queued peer messages are visible immediately without admission and are replaced on delivery', async () => {
   const f = hookFixture()

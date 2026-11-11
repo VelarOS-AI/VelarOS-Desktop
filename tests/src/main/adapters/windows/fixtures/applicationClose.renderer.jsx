@@ -20,7 +20,7 @@ session.messages = [{
 }]
 const folder = { ...createFolder({ id: 'folder' }), memberSessionIds: ['probe'], activeMemberSessionId: 'probe' }
 chatStore.setState({
-  chat: { sessions: [session], folders: [folder], activeFolderId: 'folder' },
+  chat: { sessions: [session], folders: [folder], activeSessionId: session.id },
   diskSessionHydrated: true,
 })
 

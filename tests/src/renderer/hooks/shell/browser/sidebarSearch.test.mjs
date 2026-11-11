@@ -85,7 +85,7 @@ test(
       await hit().click()
       await page.waitForFunction(() => window.sidebarSearchProof.snapshot().activeMember === 'B')
       let state = await snapshot()
-      assert.deepEqual(state.selections, [['folder', 'B']])
+      assert.deepEqual(state.selections, ['B'])
       assert.deepEqual(state.flushed, ['B'])
       assert.deepEqual(state.io, ['B'])
       assert.equal(state.navigations, 1)
@@ -164,28 +164,13 @@ test(
       assert.equal(await page.getByRole('alert').count(), 0)
       assert.equal(await input().inputValue(), '')
 
-      const beforeWrongTuple = await snapshot()
-      await page.evaluate(() => window.sidebarSearchProof.select('other', 'B'))
-      assert.deepEqual(
-        await snapshot(),
-        beforeWrongTuple,
-        'real selection owner rejects a mismatched folder/member tuple'
-      )
       await proof('moveB')
-      const beforeMovedTuple = await snapshot()
-      await page.evaluate(() => window.sidebarSearchProof.select('folder', 'B'))
-      assert.deepEqual(
-        await snapshot(),
-        beforeMovedTuple,
-        'a result cannot select its member after that member moved to another folder'
-      )
-      await page.evaluate(() => window.sidebarSearchProof.select('other', 'B'))
+      const beforeSelect = await snapshot()
+      await page.evaluate(() => window.sidebarSearchProof.select('B'))
       state = await snapshot()
-      assert.equal(state.activeFolderId, 'other')
+      assert.equal(state.activeSessionId, 'B')
       assert.equal(state.activeMember, 'B')
-      assert.equal(state.bumps, beforeMovedTuple.bumps + 1)
-      assert.deepEqual(state.flushed, [...beforeMovedTuple.flushed, 'B'])
-      assert.deepEqual(state.io, [...beforeMovedTuple.io, 'B'])
+      assert.equal(state.bumps, beforeSelect.bumps)
       await proof('unmount')
       assert.deepEqual(errors, [])
     })

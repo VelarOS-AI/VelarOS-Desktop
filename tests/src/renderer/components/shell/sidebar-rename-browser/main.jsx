@@ -10,7 +10,7 @@ import '@velaros-ai/ui/styles/tokens/theme-light.css'
 
 import { Sidebar } from '@/components/shell/Sidebar'
 import {
-  aggregateFolderListItems,
+  toVisibleChatSessionListItems,
   toSidebarFolderGroups,
 } from '@/hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
 import { useChatSessionActions } from '@/hooks/chat/runtime/hooks/useChatSessionActions'
@@ -47,7 +47,7 @@ function initialState() {
     activeMemberSessionId: 'A',
   }
   return {
-    activeFolderId: folder.id,
+    activeSessionId: 'A',
     folders: [folder],
     sessions: [
       createSession({
@@ -88,10 +88,9 @@ function useSessionList() {
   })
   return {
     ...actions,
-    sessions: aggregateFolderListItems(state.sessions, state.folders),
+    sessions: toVisibleChatSessionListItems(state.sessions, state.folders),
     folderGroups: toSidebarFolderGroups(state.sessions, state.folders),
-    activeSessionId: state.activeFolderId,
-    activeMemberSessionId: state.folders[0].activeMemberSessionId,
+    activeSessionId: state.activeSessionId,
     isStreaming: false,
     renameSession: (id, title) => {
       const accepted = actions.renameSession(id, title)
@@ -153,7 +152,7 @@ window.sidebarRenameProof = {
     const state = getChatState()
     return {
       sessions: state.sessions.map(({ id, title, space }) => ({ id, title, space })),
-      aggregateMemberIds: aggregateFolderListItems(state.sessions, state.folders).map(
+      aggregateMemberIds: toVisibleChatSessionListItems(state.sessions, state.folders).map(
         (session) => session.memberSessionId
       ),
       visibleMemberIds: toSidebarFolderGroups(state.sessions, state.folders).flatMap((group) =>

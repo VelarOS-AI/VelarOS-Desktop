@@ -23,7 +23,7 @@ import '@velaros-ai/ui/styles/components/product.css'
 const writes = []
 const roots = new Map()
 let createdName = null
-setChatState({ folders: [], sessions: [], activeFolderId: '' })
+setChatState({ folders: [], sessions: [], activeSessionId: '' })
 setChatDiskSessionHydrated(true)
 window.workspaceProof = {
   invoke(kind, ...args) {
@@ -60,19 +60,11 @@ function Fixture() {
     },
   })
   const active = useChatStore((state) => getSelectedChatSession(state.chat))
-  const state = useChatStore((state) => state.chat)
   const launch = async (space) => {
-    if (space === 'system') {
-      actions.startNewChat()
-      return
-    }
-    await actions.addWorkspaceToFolder(actions.startNewFolder(), space, {
-      deferProjectBinding: true,
-      forceNew: true,
-    })
+    actions.startNewChat({ space })
   }
   const bind = async (path) => {
-    await actions.addWorkspaceToFolder(state.activeFolderId, 'project', { projectRef: path })
+    actions.selectOrCreateActiveSessionProjectWorkspaceContext(path)
   }
   if (!active) return <ChatEmptyPlaceholder onLaunchWorkspace={launch} />
   if (active.space === 'project' && !active.rootPath)
@@ -92,11 +84,7 @@ function Fixture() {
     <main data-workspace={active.space}>
       <output data-root>{active.rootPath ?? ''}</output>
       <button onClick={() => actions.clearActiveSessionSelection()}>home</button>
-      <button
-        onClick={() =>
-          actions.addWorkspaceToFolder(state.activeFolderId, 'browser', { forceNew: true })
-        }
-      >
+      <button onClick={() => actions.selectOrCreateActiveSessionBrowserWorkspaceContext()}>
         add browser
       </button>
     </main>

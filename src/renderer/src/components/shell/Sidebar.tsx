@@ -12,7 +12,6 @@ import {
 } from '@/components/business/workspace/workspaceSpaceDescriptors'
 import { useChatSessionList } from '@/hooks/chat/runtime/hooks/useChat'
 import { terminateSessionBackgroundTasks } from '@/hooks/chat/runtime/ipc/chatSessionIpcEffects'
-import { selectTeamExecution } from '@/hooks/chat/runtime/models/chatStore'
 import { useSidebarSessionState } from '@/hooks/useSidebarSessionState'
 import { NavigationPages } from '@/pages/registry/pageRegistry'
 import { type PageId } from '@/pages/registry/pageRegistry'
@@ -22,7 +21,6 @@ import { SidebarHeader } from './sidebar/SidebarHeader'
 import { SidebarNavigation } from './sidebar/SidebarNavigation'
 import { SidebarSessionList } from './sidebar/SidebarSessionList'
 import {
-  isSidebarSessionRenameAllowed,
   type SidebarControl,
   SidebarKeyboardRootAttribute,
 } from './sidebar/sidebarSessionList.shared'
@@ -48,16 +46,13 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     cancelRename,
   } = useSidebarSessionState({
     canRenameSession: (sessionId) => {
-      const session = chatSessionList.folderGroups
-        .flatMap((group) => group.members)
-        .find((item) => item.memberSessionId === sessionId)
-      return !!session && isSidebarSessionRenameAllowed(session)
+      const session = chatSessionList.sessions.find((item) => item.memberSessionId === sessionId)
+      return !!session
     },
     renameSession: chatSessionList.renameSession,
   })
   const navigateToPage = (pageId: PageId): void => {
     // 主导航回到欢迎页；会话行先选中成员，再直接导航到聊天页。
-    if (pageId !== 'teams') selectTeamExecution(null)
     if (pageId === 'chat') chatSessionList.clearActiveSessionSelection()
     onNavigate(pageId)
   }
@@ -71,15 +66,18 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
       group.members.map((member) => member.memberSessionId)
     )
   )
-  const visibleSessions = chatSessionList.sessions.filter((session) =>
-    visibleMemberIds.has(session.memberSessionId)
+  const visibleSessions = chatSessionList.sessions.filter(
+    (session) => session.folderId === null || visibleMemberIds.has(session.memberSessionId)
   )
   const activeSessionVisible = activePageId === 'chat'
   const sessionListActions = {
     onNavigateChat: () => onNavigate('chat'),
-    onStartNewFolder: (): string => {
-      const folderId = chatSessionList.startNewFolder()
+    onStartNewChat: (): void => {
+      chatSessionList.startNewChat()
       onNavigate('chat')
+    },
+    onStartNewFolder: (title: string): string => {
+      const folderId = chatSessionList.startNewFolder({ title })
       return folderId
     },
     onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind): void => {
@@ -98,9 +96,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     onMoveSession: chatSessionList.moveSidebarFolderMember,
     onSetFolderPinned: chatSessionList.setSidebarFolderPinned,
     onSetSessionPinned: chatSessionList.setSidebarFolderMemberPinned,
-    onSelectSession: (sessionId: string, memberSessionId?: LooseOptional<string>): void => {
-      chatSessionList.selectSession(sessionId, memberSessionId)
-    },
+    onSelectSession: chatSessionList.selectSession,
     onArchiveFolder: chatSessionList.archiveSession,
     onArchiveWorkspace: chatSessionList.archiveWorkspace,
     onTerminateSessionBackgroundTasks: terminateSessionBackgroundTasks,
@@ -142,7 +138,6 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
             sessions: visibleSessions,
             folderGroups: chatSessionList.folderGroups,
             activeSessionId: chatSessionList.activeSessionId,
-            activeMemberSessionId: chatSessionList.activeMemberSessionId,
             activeSessionVisible,
             isDeleteDisabled: chatSessionList.isStreaming,
             deletingSessionId: chatSessionList.deletingSessionId,

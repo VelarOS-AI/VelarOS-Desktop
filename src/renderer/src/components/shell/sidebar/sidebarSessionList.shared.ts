@@ -5,7 +5,6 @@ import { isBlank } from '@velaros-ai/velaros/core'
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { SidebarFolderGroup } from '@/hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
 import { type ChatSessionListItem } from '@/hooks/chat/runtime/hooks/useChat/index'
-import { isWorkspaceSessionRenameAllowed } from '@/hooks/chat/runtime/models/chatSessionRenamePolicy'
 import { type SidebarFolderMemberMoveRequest } from '@/hooks/chat/state/session/chatFolderState'
 import type { PageDefinition, PageId } from '@/pages/registry/pageRegistry'
 
@@ -98,13 +97,14 @@ interface SidebarSessionListState {
 
 interface SidebarSessionListActions {
   onNavigateChat: () => void
-  onStartNewFolder: () => string
+  onStartNewFolder: (title: string) => string
+  onStartNewChat: () => void
   onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind) => void
   onReorderFolders: (orderedFolderIds: readonly string[]) => void
   onMoveSession: (request: SidebarFolderMemberMoveRequest) => void
   onSetFolderPinned: (folderId: string, pinned: boolean) => void
   onSetSessionPinned: (memberSessionId: string, pinned: boolean) => void
-  onSelectSession: (sessionId: string, memberSessionId?: LooseOptional<string>) => void
+  onSelectSession: (sessionId: string) => void
   /** 归档整个 folder；workspace 成员行不能调用这个目录级动作。 */
   onArchiveFolder: (folderId: string) => Promise<void>
   /** 只归档指定 workspace 成员，保留所属 folder 与其他成员。 */
@@ -122,7 +122,6 @@ export interface SidebarSessionListControl {
   /** 会话组及其工作台成员，供列表和搜索使用。 */
   folderGroups: SidebarFolderGroup[]
   activeSessionId: string
-  activeMemberSessionId: string
   activeSessionVisible: boolean
   isDeleteDisabled: boolean
   deletingSessionId: Nullable<string>
@@ -146,7 +145,6 @@ interface SidebarSessionMemberDragControl {
 export interface SidebarSessionRowControl {
   session: ChatSessionListItem
   activeSessionId: string
-  activeMemberSessionId: string
   activeSessionVisible: boolean
   deletingSessionId: Nullable<string>
   hasRunningBackgroundTasks: boolean
@@ -166,10 +164,4 @@ export function getSidebarSessionDisplayTitle(
   if (isBlank(workspaceTitle) || workspaceTitle === sessionTitle) return sessionTitle
 
   return `${sessionTitle} - ${workspaceTitle}`
-}
-
-export function isSidebarSessionRenameAllowed(
-  session: Pick<ChatSessionListItem, 'workspaceSpace'>
-): boolean {
-  return isWorkspaceSessionRenameAllowed({ space: session.workspaceSpace })
 }

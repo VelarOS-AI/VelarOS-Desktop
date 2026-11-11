@@ -1,11 +1,11 @@
 ---
 id: 2f67bfe9-c288-47ef-9027-315bd970a627
-version: 1
+version: 2
 name: 数据可视化
 description: 根据分析问题选择合适图表，把数据整理成清晰、准确且易于阅读的视觉表达。
 categoryPath: [数据, 可视化]
 tags: [图表设计, 指标表达, 可读性]
-tools: [velaros:project, velaros:web, velaros:browser]
+capabilities: ['visualization']
 ---
 <!-- 本文件已翻译，并调整为本系统的图表制作与交付流程。 -->
 ## 工作方式

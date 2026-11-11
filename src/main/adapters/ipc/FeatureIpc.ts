@@ -31,9 +31,6 @@ class FeatureIpc extends IpcEndpoint implements IpcAdapter {
     this.handleResult(IpcChannel.Features_CancelInstall, (_event, request) =>
       this.features.cancel(request.requestId)
     )
-    this.handleResult(IpcChannel.Features_SetEnabled, (_event, request) =>
-      this.features.setEnabled(request.id, request.enabled)
-    )
     this.handleResult(IpcChannel.Features_Remove, (_event, request) =>
       this.features.remove(request.id)
     )

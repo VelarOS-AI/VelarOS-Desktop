@@ -3,9 +3,12 @@ import { test } from 'node:test'
 
 import type { ChatState } from '@/hooks/chat/runtime/models/chatTypes'
 import {
+  archiveFolderMemberInChatState,
+  deleteFolderMemberFromChatState,
   moveSidebarFolderMember,
   reorderSidebarFolders,
   setSidebarFolderPinned,
+  unarchiveFolderMemberInChatState,
 } from '@/hooks/chat/state/session/chatFolderState'
 import { serializeFolderRegistry } from '@/hooks/chat/state/session/chatSessionDiskIO'
 import { createFolder, createSession } from '@/hooks/chat/state/session/chatSessionFactories'
@@ -38,7 +41,7 @@ function fixture(): ChatState {
     archivedMembers: [{ memberSessionId: archived.id, archivedAt: 1 }],
     activeMemberSessionId: visible.id,
   }
-  return { sessions: [archived, visible], folders: [folder], activeFolderId: folder.id }
+  return { sessions: [archived, visible], folders: [folder], activeSessionId: visible.id }
 }
 
 void test('folder pinning and ordering have one owner through a disk round trip', () => {
@@ -56,6 +59,34 @@ void test('folder pinning and ordering have one owner through a disk round trip'
   const folders = restoreFoldersFromRegistry(serializeFolderRegistry(ordered), restored)
   assert.equal(folders[0]!.isPinned, true)
   assert.equal(folders[0]!.sidebarOrder, 0)
+})
+
+void test('standalone conversations move through folders without changing selection or creating an organization', () => {
+  const session = createSession({ id: 'standalone' })
+  const folder = createFolder({ id: 'folder', title: '用户文件夹' })
+  const state: ChatState = { sessions: [session], folders: [folder], activeSessionId: session.id }
+  const grouped = moveSidebarFolderMember(state, {
+    memberSessionId: session.id,
+    targetFolderId: folder.id,
+  })
+  assert.equal(grouped.activeSessionId, session.id)
+  assert.deepEqual(grouped.folders[0].memberSessionIds, [session.id])
+  const root = moveSidebarFolderMember(grouped, {
+    memberSessionId: session.id,
+    targetFolderId: null,
+  })
+  assert.equal(root.activeSessionId, session.id)
+  assert.equal(root.sessions[0].folderId, null)
+  assert.deepEqual(root.folders[0].memberSessionIds, [])
+  assert.equal(root.folders[0].title, '用户文件夹')
+  const archived = archiveFolderMemberInChatState(root, session.id, 10)
+  assert.equal(archived.activeSessionId, null)
+  assert.equal(archived.sessions[0].archivedAt, 10)
+  const restored = unarchiveFolderMemberInChatState(archived, session.id)
+  assert.equal(restored.sessions[0].archivedAt, null)
+  const deleted = deleteFolderMemberFromChatState(restored, session.id)
+  assert.deepEqual(deleted.sessions, [])
+  assert.equal(deleted.folders[0].title, '用户文件夹')
 })
 
 void test('moving a member persists a visible fallback while preserving an explicit archived selection', () => {
@@ -80,7 +111,7 @@ void test('moving a member persists a visible fallback while preserving an expli
       },
       { memberSessionId: 'visible', targetFolderId: target.id }
     )
-    const revisited = { ...moved, activeFolderId: source.id }
+    const revisited = { ...moved, activeSessionId: keepSibling ? sibling.id : null }
     const registry = serializeFolderRegistry(revisited)
     assert.equal(
       moved.folders.find((folder) => folder.id === source.id)?.activeMemberSessionId,

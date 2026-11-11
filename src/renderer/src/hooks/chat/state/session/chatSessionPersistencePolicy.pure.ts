@@ -15,7 +15,7 @@ interface ImmediateChatSessionPersistenceOptions {
 }
 
 export function shouldPersistChatSessionToDisk(session: ChatSession): boolean {
-  // 普通工作区显式保存 null，人员会话保存 ID；未创建的占位会话仍不落盘。
+  // 占位会话不进入 sessions；这里只校验实际会话的持久化身份。
   return (
     (session.personId === null || isNonBlankString(session.personId)) &&
     isNonBlankString(session.id) &&
@@ -24,11 +24,8 @@ export function shouldPersistChatSessionToDisk(session: ChatSession): boolean {
 }
 
 export function getPersistableChatSessionsForDisk(sessions: readonly ChatSession[]): ChatSession[] {
-  // 未选人的占位会话不随同组的真实工作记录落盘。
   return sessions.filter(shouldPersistChatSessionToDisk)
 }
-
-export { getPersistableChatSessionsForDisk as chooseRestoredChatSessionsForStartup }
 
 function buildTimelineStructureFingerprint(
   messages: ReadonlyArray<ChatSession['messages'][number]>,
@@ -68,6 +65,8 @@ function buildProjectContextFingerprint(context: ChatSession): Record<string, un
     personId: context.personId,
     folderId: context.folderId,
     title: context.title,
+    archivedAt: context.archivedAt,
+    titleManuallyEdited: context.titleManuallyEdited,
     isMemberPinned: context.isMemberPinned,
     space: context.space,
     rootPath: context.rootPath,

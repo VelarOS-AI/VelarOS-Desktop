@@ -188,7 +188,7 @@ test('chat IPC accepts basic conversations, explicit people and omitted current 
 
 test('基础会话与人员会话均将当前选择的能力交给统一执行装配', async () => {
   const f = await fixture()
-  const features = [{ id: 'review', generation: randomUUID(), grants: ['feature:review'] }]
+  const features = [{ id: 'review', generation: randomUUID() }]
   const manual = { ...request('manual-features', null), features }
   const schema = ChatIpcRequestArgSchemas[IpcChannel.Chat_Send]
   expect(schema.safeParse([manual]).success).toBe(true)

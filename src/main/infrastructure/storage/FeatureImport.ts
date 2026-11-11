@@ -224,7 +224,6 @@ export class FeatureImport {
       version: pkg?.version ?? '0.0.0',
       prompt: codex?.interface?.default_prompt ?? '',
       instructions: markdown ? instructions : undefined,
-      implicit: codex?.policy?.allow_implicit_invocation ?? true,
       source: codex ? 'codex' : pkg ? 'native' : 'markdown',
       toolDependencies: codex?.dependencies?.tools?.map((tool) => JSON.stringify(tool)) ?? [],
       diagnostics: codex?.dependencies?.tools?.length

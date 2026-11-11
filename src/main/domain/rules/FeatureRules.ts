@@ -8,7 +8,7 @@ export const FeatureArchiveLimits = Object.freeze({
   rootDepth: 32,
 })
 
-/** Codex 的展示与调用策略只转换已支持字段，原 YAML 随资源保留。 */
+/** Codex 只转换展示及建议输入，来源调用策略随原 YAML 保留，不成为运行权限。 */
 export const CodexSkillMetadataSchema = z
   .object({
     interface: z
@@ -17,10 +17,6 @@ export const CodexSkillMetadataSchema = z
         short_description: z.string().optional(),
         default_prompt: z.string().optional(),
       })
-      .passthrough()
-      .optional(),
-    policy: z
-      .object({ allow_implicit_invocation: z.boolean().optional() })
       .passthrough()
       .optional(),
     dependencies: z
@@ -43,7 +39,6 @@ export const FeatureDefinitionSchema = z
     version: z.string().regex(/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/u),
     prompt: z.string().max(32000).default(''),
     instructions: z.string().max(1024).optional(),
-    implicit: z.boolean().default(true),
     source: z.enum(['native', 'markdown', 'codex']).default('native'),
     diagnostics: z.array(z.string().max(2048)).max(128).default([]),
     toolDependencies: z.array(z.string().max(2048)).max(128).default([]),
@@ -54,21 +49,3 @@ export const FeatureDefinitionSchema = z
       .default([]),
   })
   .strict()
-
-/** 启停代次与安装代次分开，重新启用不会复活旧会话授权。 */
-export const FeatureStateSchema = z
-  .object({
-    version: z.literal(1),
-    features: z.record(
-      z.string(),
-      z
-        .object({
-          enabled: z.boolean(),
-          activation: z.string().uuid(),
-        })
-        .strict()
-    ),
-  })
-  .strict()
-
-export type FeatureState = z.infer<typeof FeatureStateSchema>

@@ -1,11 +1,11 @@
 ---
 id: 45838161-45df-429a-8d2d-d1a84c85781f
-version: 1
+version: 2
 name: 代码审查
 description: 审查代码的正确性、安全性、性能和可维护性，提供定位明确、可以采取行动的改进意见。
 categoryPath: [开发, 代码审查]
 tags: [正确性检查, 安全审查, 可维护性]
-tools: [velaros:project, velaros:code, velaros:web]
+capabilities: ['@velaros-ai/skill-project']
 ---
 <!-- 本文件已翻译，并调整了代码获取与评审反馈方式。 -->
 

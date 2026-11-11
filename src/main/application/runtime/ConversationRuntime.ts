@@ -64,7 +64,6 @@ import type {
 } from '../../domain/types/ConversationTypes'
 import type { AgentFeedbackApi } from '../../domain/types/FeedbackTypes'
 import type { PersonMemoryBinding } from '../../domain/types/PersonMemoryTypes'
-import type { TeamExecutionContext } from '../../domain/types/TeamExecutionTypes'
 import { sha256Hex } from '../../utils/storage'
 import type { PeopleServiceApi } from '../services/PeopleService'
 import { ConversationSessionStore } from '../state/ConversationSessionStore'
@@ -149,7 +148,6 @@ interface ConversationRuntimeOptions extends WorkspaceSessionOptions {
   /** 本轮按已核验人员取得一次固定的记忆绑定；不给就不接记忆。 */
   memory?(personId: string): Promise<PersonMemoryBinding | undefined>
   /** 只对已登记团队会话提供组织规则及端口。 */
-  team?(request: ChatSendRequest): Promise<TeamExecutionContext | undefined>
   /** 这一轮交给模型的浏览器（模式按工作区定）；不给就不挂浏览器。 */
   browser?(request: ChatSendRequest): ConversationBrowser | undefined
   /** 子任务系统接口使用独立外部页面，不接管主会话内部浏览器。 */
@@ -846,8 +844,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       // 被拒。运行已登记为活动，之后进来的控制操作不会再打开会话。
       await Promise.allSettled([this.controlOperations.get(request.sessionId)])
       assertCurrent()
-      const team = await this.options.team?.(request)
-      assertCurrent()
       const person = await this.resolveRunPerson(request, authorization, assertCurrent)
       assertCurrent()
       run.person = toOptional(person)
@@ -890,7 +886,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
             .filter((item) => item.name !== '@velaros-ai/ui')
             .map((item) => item.sha256),
           features: features
-            .filter((item) => item.installed && item.enabled)
+            .filter((item) => item.installed)
             .map((item) => ({ id: item.id, generation: item.generation }))
             .sort((a, b) => a.id.localeCompare(b.id)),
         })
@@ -968,7 +964,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         participants,
         memoryForPerson: (personId) =>
           this.options.memory?.(personId) ?? Promise.resolve(undefined),
-        team,
         browser: this.options.browser?.(request),
         childBrowser: this.options.childBrowser,
         web: this.options.web,

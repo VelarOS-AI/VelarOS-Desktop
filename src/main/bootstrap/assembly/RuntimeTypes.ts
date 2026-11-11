@@ -27,8 +27,6 @@ import type { ProjectGitStatusReaderApi } from '../../application/services/Proje
 import type { RuntimeInspectionApi } from '../../application/services/RuntimeInspectionService'
 import type { SessionSearchServiceApi } from '../../application/services/SessionSearchService'
 import type { ShellHostRegistryApi } from '../../application/services/ShellHostRegistry'
-import type { TeamExecutionService } from '../../application/services/TeamExecutionService'
-import type { TeamServiceApi } from '../../application/services/TeamService'
 import type { ChatFolderRegistryStoreApi } from '../../application/state/ChatFolderRegistryStore'
 import type { ChatStateStoreApi } from '../../application/state/ChatStateStore'
 import type { ProductAnalyticsConsentApi } from '../../application/state/ProductAnalyticsConsent'
@@ -36,11 +34,9 @@ import type { StreamRecoveryStoreApi } from '../../application/state/StreamRecov
 
 /** IPC 层最终会使用的应用服务集合。 */
 interface ServiceBundle {
-  /** Feature 安装、导入、启停和环境装配的唯一产品入口。 */
+  /** Feature 安装、导入和环境装配的唯一产品入口。 */
   features: FeatureService
   people: PeopleServiceApi
-  teams: TeamServiceApi
-  teamExecution: TeamExecutionService
   computer: ComputerRuntimeApi
   runtimeInspection: RuntimeInspectionApi
   assistanceService: AssistanceServiceApi

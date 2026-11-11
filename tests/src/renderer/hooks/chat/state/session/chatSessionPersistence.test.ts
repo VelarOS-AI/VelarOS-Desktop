@@ -62,8 +62,12 @@ void test('person identity survives a round trip and missing or invalid identity
     assert.equal(JSON.stringify(invalid), before)
   }
   assert.throws(
-    () => serializeSessionForDiskSnapshot({ ...createSession(), personId: undefined }),
-    /uncreated execution session/u
+    () =>
+      serializeSessionForDiskSnapshot({
+        ...createSession(),
+        personId: undefined,
+      } as unknown as Parameters<typeof serializeSessionForDiskSnapshot>[0]),
+    /person identity/u
   )
 })
 

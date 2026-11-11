@@ -14,16 +14,14 @@ import type {
 } from '@velaros/ipc/protocol'
 import { useMemoizedFn } from 'ahooks'
 
-import { AppError, isBlank, isPresent, isTrue, Log, toOptional } from '@velaros-ai/velaros/core'
+import { AppError, isBlank, isTrue, Log, toOptional } from '@velaros-ai/velaros/core'
 import { Result } from '@velaros-ai/velaros/core/result'
 
 import { createCommunicationMessage } from '@shared/conversation/ConversationCommunication'
-import { teamCatalogStore } from '@/features/teams/teamCatalogStore'
 import { preloadChatComposerReasoning } from '@/hooks/chat/composer/useChatComposerDraftState'
 import {
   bumpChatConversationVersion,
   getChatState,
-  selectTeamExecution,
   setChatState,
   updateChatSession,
   useChatStore,
@@ -88,11 +86,6 @@ export function createHookSendTask(
     if (isBlank(messageText)) throw new AppError('VALIDATION', 'Hook task message is empty.')
     const targetSession = getChatState().sessions.find((session) => session.id === event.sessionId)
     if (!targetSession) throw new AppError('NOT_FOUND', 'Hook task target session does not exist.')
-    if (targetSession.personId === undefined)
-      throw new AppError(
-        'VALIDATION',
-        'Hook task target must be a created workspace or Person session.'
-      )
     const targetId = targetSession.id
     if (event.queued && event.peerOrigin) {
       if (targetSession.messages.some((message) => message.id === event.messageId)) return
@@ -279,26 +272,9 @@ export function useChatGatewayBridges({
    */
   const handleHookFocusSession = useMemoizedFn((event: ChatHookFocusSessionEvent): void => {
     const target = getChatState().sessions.find((session) => session.id === event.sessionId)
-    // 未登记目标不参与自动化寻址。
-    if (!target || target.personId === undefined) return
-    if (target.folderId === null) {
-      const team = teamCatalogStore
-        .getState()
-        .catalog?.teams.find((entry) => entry.sessions.some((session) => session.id === target.id))
-      if (!team) return
-      selectTeamExecution({ teamId: team.id, sessionId: target.id })
-      window.location.hash = `#/teams?${new URLSearchParams({ team: team.id, view: 'work', session: target.id }).toString()}`
-      flushSessionCache(target.id)
-      return
-    }
-    selectTeamExecution(null)
+    if (!target) return
     if (!window.location.hash.startsWith('#/chat')) window.location.hash = '#/chat'
-    const state = getChatState()
-    const folder = state.folders.find((entry) => entry.id === target.folderId)
-    if (!folder || isPresent(folder.archivedAt)) return
-    if (state.activeFolderId === target.folderId && folder.activeMemberSessionId === target.id)
-      return
-
+    if (getChatState().activeSessionId === target.id) return
     setChatState((prev) => selectFolderMemberSession(prev, target.id))
     bumpChatConversationVersion()
     flushSessionCache(target.id)
@@ -321,7 +297,7 @@ export function useChatGatewayBridges({
     const messageText = event.message.trim()
     if (isBlank(messageText)) return
     const targetSession = getChatState().sessions.find((session) => session.id === event.sessionId)
-    if (!targetSession || targetSession.personId === undefined) {
+    if (!targetSession) {
       log.warn('hook guidance dropped: target Person session not found', {
         sessionId: event.sessionId,
       })

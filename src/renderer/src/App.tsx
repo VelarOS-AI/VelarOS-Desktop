@@ -16,11 +16,8 @@ import {
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'
 
-import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import {
-  getWorkspaceSpaceBinding,
-  isRootBoundSpace,
-} from '@/components/business/workspace/workspaceSpaceDescriptors'
+import { type WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import { isRootBoundSpace } from '@/components/business/workspace/workspaceSpaceDescriptors'
 import { isSiteBoundSpace } from '@/components/business/workspace/workspaceSpaceDescriptors'
 import { ProductAnalyticsNoticeDialog } from '@/components/settings/ProductAnalyticsNoticeDialog'
 import {
@@ -107,17 +104,12 @@ function MainApp(): ReactElement {
   const [browserStartPageActive, setBrowserStartPageActive] = useState(false)
   // App 外壳只订阅低频切片：流式 delta 不触发根组件重渲染（值比较 selector）。
   const { session: chatShellSession, actions: chatShellActions } = useChatAppShell()
-  const {
-    addWorkspaceToFolder,
-    selectOrCreateActiveSessionBrowserWorkspaceContext,
-    startNewChat,
-    startNewFolder,
-  } = chatShellActions
+  const { addWorkspaceToFolder, selectOrCreateActiveSessionBrowserWorkspaceContext, startNewChat } =
+    chatShellActions
   const page = getPageIdFromPath(location.pathname)
   const isChatPage = page === 'chat'
   const currentPersonId = useChatStore((state) => getDisplayedChatSession(state).personId)
-  const teamExecutionSelected = useChatStore((state) => state.executionSelection !== null)
-  const isExecutionPage = isChatPage || (page === 'teams' && teamExecutionSelected)
+  const isExecutionPage = isChatPage
   const isBrowserLayoutCapablePage = isChatPage && currentPersonId === null
   const pageTransitionSignal = isBrowserLayoutCapablePage
     ? `${location.pathname}:${chatShellSession.currentSessionId}`
@@ -191,39 +183,17 @@ function MainApp(): ReactElement {
   }, [])
   const launchWorkspace = useCallback(
     async (space: WorkspaceSpaceKind): Promise<void> => {
-      // 空间可组装（宪章 §2）：启动行为按绑定语义分派——none 直接开聊，root 先建未绑定成员，
-      // site 建成员后翻开起始页。
-      const binding = getWorkspaceSpaceBinding(space)
-      if (binding === 'none') {
-        startNewChat()
-        return
-      }
-
-      if (binding === 'root') {
-        const folderId = startNewFolder()
-        const added = await addWorkspaceToFolder(folderId, space, {
-          deferProjectBinding: true,
-          forceNew: true,
-        })
-        if (!added) throw new AppError('CONFLICT', '无法创建项目工作区。')
-        return
-      }
-
-      const folderId = startNewFolder()
-      const added = await addWorkspaceToFolder(folderId, space)
-      if (added && binding === 'site') setBrowserStartPageActive(true)
+      startNewChat({ space })
+      if (isSiteBoundSpace(space)) setBrowserStartPageActive(true)
     },
-    [addWorkspaceToFolder, startNewChat, startNewFolder]
+    [startNewChat]
   )
   const bindActiveProjectWorkspaceFolder = useCallback(
     async (projectRef: string): Promise<void> => {
-      const folderId = chatShellSession.currentSessionFolderId ?? ''
-      const added = await addWorkspaceToFolder(folderId, WorkspaceSpaceKind.Project, {
-        projectRef,
-      })
-      if (!added) throw new AppError('CONFLICT', '项目工作区已不可用。')
+      if (!chatShellActions.selectOrCreateActiveSessionProjectWorkspaceContext(projectRef))
+        throw new AppError('CONFLICT', '项目工作区已不可用。')
     },
-    [addWorkspaceToFolder, chatShellSession.currentSessionFolderId]
+    [chatShellActions.selectOrCreateActiveSessionProjectWorkspaceContext]
   )
   const openPendingProjectWorkspaceFolder = useCallback(async (): Promise<void> => {
     const projectRef = toNullable(
@@ -238,29 +208,19 @@ function MainApp(): ReactElement {
     },
     [bindActiveProjectWorkspaceFolder]
   )
-  // 顶部切换器「+」在当前 folder 新增一个工作区；项目先进入选择页，浏览器直接进入起始页。
   const addWorkspaceToActiveFolder = useCallback(
     async (space: WorkspaceSpaceKind): Promise<void> => {
-      // 与 launchWorkspace 同款：按绑定语义分派（root 先建未绑定成员，site 建后翻起始页）。
-      const binding = getWorkspaceSpaceBinding(space)
-      if (binding === 'root') {
-        const folderId = chatShellSession.currentSessionFolderId ?? ''
+      const folderId = chatShellSession.currentSessionFolderId
+      if (folderId) {
         const added = await addWorkspaceToFolder(folderId, space, {
-          deferProjectBinding: true,
+          deferProjectBinding: isRootBoundSpace(space),
           forceNew: true,
         })
-        if (!added) throw new AppError('CONFLICT', '无法创建项目工作区。')
-        return
-      }
-
-      const added = await addWorkspaceToFolder(
-        chatShellSession.currentSessionFolderId ?? '',
-        space,
-        undefined
-      )
-      if (added && binding === 'site') setBrowserStartPageActive(true)
+        if (!added) throw new AppError('CONFLICT', '无法创建工作区。')
+      } else startNewChat({ space })
+      if (isSiteBoundSpace(space)) setBrowserStartPageActive(true)
     },
-    [addWorkspaceToFolder, chatShellSession.currentSessionFolderId]
+    [addWorkspaceToFolder, chatShellSession.currentSessionFolderId, startNewChat]
   )
   const closeBrowserStartPage = useCallback((): void => {
     setBrowserStartPageActive(false)
