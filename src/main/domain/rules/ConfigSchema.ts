@@ -78,7 +78,6 @@ const PersistedMemoryConfigSchema = z.object({
 /** 浏览器偏好；搜索引擎枚举与浏览器包共用当前合同。 */
 const PersistedBrowserConfigSchema = z.object({
   searchEngine: z.enum(BrowserSearchEngineIds).optional(),
-  previewWindowEnabled: z.boolean().optional(),
 })
 
 /** 聊天配置持久化 schema。 */

@@ -11,7 +11,6 @@ import type {
   ChatProviderId,
 } from '@velaros-ai/velaros/model/contracts'
 
-import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type {
   ChatComposerSubmission,
   ChatMessage,
@@ -23,7 +22,6 @@ export interface UseChatPageComposerSurfaceParams {
   clearPreflightNotice: () => void
   config: Nullable<ChatConfig>
   currentSession: ChatSession
-  composerWorkspaceSpace?: WorkspaceSpaceKind
   isModelSaving: boolean
   isStreaming: boolean
   locale: AppLocale

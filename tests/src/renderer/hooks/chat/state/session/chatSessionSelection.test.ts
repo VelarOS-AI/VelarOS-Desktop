@@ -43,16 +43,26 @@ void test('an archived selection never silently selects another folder member', 
   const folder = {
     ...selected.folder,
     memberSessionIds: [selected.session.id, visible.id],
-    archivedMembers: [{ memberSessionId: selected.session.id, archivedAt: 1 }],
   }
   const recovered = {
     ...state,
     folders: [folder, other.folder],
-    sessions: [...state.sessions, visible],
+    sessions: [
+      ...state.sessions.map((session) =>
+        session.id === selected.session.id ? { ...session, archivedAt: 1 } : session
+      ),
+      visible,
+    ],
   }
   assert.equal(getSelectedChatSession(recovered), null)
   assert.strictEqual(getSelectedChatSession({ ...recovered, activeSessionId: visible.id }), visible)
-  assert.equal(getSelectedChatSession({ ...recovered, sessions: state.sessions }), null)
+  assert.equal(
+    getSelectedChatSession({
+      ...recovered,
+      sessions: recovered.sessions.filter((session) => session.id !== visible.id),
+    }),
+    null
+  )
 })
 
 void test('a standalone conversation is selected without creating a folder', () => {
@@ -70,7 +80,6 @@ void test('inconsistent member references cannot select a session owned by anoth
   const { state, selected, other } = fixture()
   const foreign = {
     ...selected.folder,
-    activeMemberSessionId: other.session.id,
     memberSessionIds: [other.session.id],
   }
   assert.equal(getSelectedChatSession({ ...state, folders: [foreign, other.folder] }), null)

@@ -19,6 +19,26 @@
   padding: 8px 10px 8px 12px;
 }
 
+.projectTitle {
+  padding: 10px 12px 0;
+  color: var(--foreground-secondary);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.evidence {
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.evidence > summary {
+  padding: 10px 12px;
+  color: var(--foreground-secondary);
+  cursor: pointer;
+}
+
 .headerSummary {
   display: flex;
   min-width: 0;

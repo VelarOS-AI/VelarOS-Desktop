@@ -377,7 +377,6 @@ void test('capture cleanup failure preserves the original AUTH through the gatew
   const gateway = new VelarHookCommandGateway({
     runtime,
     sessionAccess: { createLease: () => authorization },
-    policy: { spaces: [] },
     adapters: {
       sendTask: unexpected,
       abortSession: unexpected,
@@ -385,7 +384,7 @@ void test('capture cleanup failure preserves the original AUTH through the gatew
       provideInput: unexpected,
       focusSession: unexpected,
       captureWindow: f.controller.captureWindow,
-      showBrowserPreview: unexpected,
+      showBrowserWindow: unexpected,
       getStatus: unexpected,
       getTranscript: unexpected,
       getDebug: unexpected,

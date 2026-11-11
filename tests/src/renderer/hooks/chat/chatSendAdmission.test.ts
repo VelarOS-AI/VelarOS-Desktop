@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import type { ChatSendRequest } from '@velaros/ipc'
+
 import { applyOlderMessagesToSession } from '../../../../../src/renderer/src/hooks/chat/runtime/hooks/chatMessagePaging.pure'
 import { restoreUnacceptedQueuedSubmission } from '../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChat/pure'
 import { createChatExecutionSendMessage } from '../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChatExecutionActions/useChatExecutionSendMessage'
@@ -17,7 +19,6 @@ import {
   createFreshFolder,
 } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 import { beginChatStop } from '../../../../../src/renderer/src/hooks/chat/state/stream/chatStopSettlement.pure'
-import { spaceRegistry } from '../../../../../src/shared/capabilities/DesktopCapabilityScopeDescriptors'
 
 const PersonId = '1a58f3bd-e811-4cb3-b3da-d922f401d402'
 
@@ -64,9 +65,6 @@ function fixture(
     {
       ports: {
         flushHistory: async () => {},
-        prepareWorkspace: async () => {
-          calls.push('prepare')
-        },
         sendRequest: async (payload) => {
           calls.push(`admit:${payload.sessionId}`)
         },
@@ -98,28 +96,6 @@ void test('sending from the welcome page materializes its placeholder instead of
     getChatState().sessions.find((session) => session.id === placeholder.id)?.messages.length,
     1
   )
-})
-
-void test('a root-bound Feature workspace keeps its registered identity on send', async () => {
-  const id = 'feature:project-review'
-  const release = spaceRegistry.register({
-    ...spaceRegistry.get('project'),
-    id,
-    defaultForBinding: false,
-  })
-  try {
-    let sentSpace: Nullable<string> = null
-    const f = fixture({
-      sendRequest: async (payload) => {
-        sentSpace = payload.space ?? null
-      },
-    })
-    updateChatSession(f.session.id, (session) => ({ ...session, space: id, rootPath: '/project' }))
-    assert.equal(await f.send(submission(), { sessionId: f.session.id }), true)
-    assert.equal(sentSpace, id)
-  } finally {
-    release()
-  }
 })
 
 void test('send returns true only when the real accepted IPC promise resolves', async () => {
@@ -165,7 +141,7 @@ void test('send preparation preserves an already admitted history page and its c
   const ready = gate()
   const entered = gate()
   const f = fixture({
-    prepareWorkspace: async () => {
+    flushHistory: async () => {
       entered.resolve()
       await ready.promise
     },
@@ -201,7 +177,7 @@ void test('send preparation preserves an already admitted history page and its c
 })
 
 void test('backend admission and preparation failures return false', async () => {
-  for (const stage of ['prepareWorkspace', 'flushHistory', 'sendRequest'] as const) {
+  for (const stage of ['flushHistory', 'sendRequest'] as const) {
     const f = fixture({
       [stage]: async () => {
         throw new Error(`${stage} rejected`)
@@ -240,7 +216,7 @@ void test('stop or session deletion during preparation returns false and prevent
     const ready = gate()
     const entered = gate()
     const f = fixture({
-      prepareWorkspace: async () => {
+      flushHistory: async () => {
         entered.resolve()
         await ready.promise
       },
@@ -368,4 +344,26 @@ void test('a failed deferred receipt preserves its exact submission and explicit
   assert.equal(resumed[f.session.id]?.[0]?.message.guidanceStatus, 'pending')
   assert.strictEqual(resumed[f.session.id]?.[0]?.submission, original)
   assert.equal(resumed.unrelated?.[0]?.message.guidanceStatus, 'paused')
+})
+
+void test('a person selected while a submission is saving only affects the next submission', async () => {
+  const reached = gate()
+  const written = gate()
+  let admittedPerson: ChatSendRequest['personId'] = null
+  const f = fixture({
+    flushHistory: async () => {
+      reached.resolve()
+      await written.promise
+    },
+    sendRequest: async (request) => {
+      admittedPerson = request.personId
+    },
+  })
+  const pending = f.send(submission())
+  await reached.promise
+  updateChatSession(f.session.id, (session) => ({ ...session, personId: null }))
+  written.resolve()
+  assert.equal(await pending, true)
+  assert.equal(admittedPerson, PersonId)
+  assert.equal(getChatState().sessions[0].personId, null)
 })

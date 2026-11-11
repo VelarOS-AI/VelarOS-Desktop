@@ -21,22 +21,6 @@
   @apply mt-1 mb-0 text-sm text-muted-foreground;
 }
 
-.toolbar {
-  @apply flex flex-wrap items-center gap-2;
-}
-
-.searchField {
-  @apply flex h-9 min-w-[14rem] flex-1 items-center gap-2 rounded-lg border border-border bg-background px-2.5 text-muted-foreground;
-}
-
-.searchField:focus-within {
-  border-color: color-mix(in srgb, var(--foreground) 28%, var(--border));
-}
-
-.searchField input {
-  @apply h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-foreground shadow-none outline-none;
-}
-
 .sections {
   @apply flex flex-col gap-6;
 }
@@ -47,14 +31,6 @@
 
 .sectionHeader {
   @apply flex items-center justify-between gap-4 px-0.5;
-}
-
-.sectionTitle {
-  @apply flex min-w-0 items-center gap-1.5 text-muted-foreground;
-}
-
-.sectionTitle h2 {
-  @apply m-0 truncate text-[13px] font-medium;
 }
 
 .sectionHeader > span {
@@ -87,143 +63,24 @@
   @apply flex min-w-0 flex-1 items-center gap-3 border-0 bg-transparent p-0 text-left font-[inherit] text-[inherit] outline-none;
 }
 
-.drawerCaret {
-  @apply flex size-4 shrink-0 items-center justify-center text-muted-foreground transition-transform;
-}
-
-.drawerCaret[data-expanded='true'] {
-  transform: rotate(90deg);
-}
-
-.folderDrawerBody {
-  @apply grid border-t bg-muted/20;
-  grid-template-rows: 0fr;
-  border-top-color: transparent;
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    grid-template-rows 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    opacity 140ms ease,
-    border-color 180ms ease,
-    visibility 0s linear 180ms;
-}
-
-.folderDrawerBody[data-expanded='true'] {
-  grid-template-rows: 1fr;
-  border-top-color: var(--border);
-  opacity: 1;
-  visibility: visible;
-  transition:
-    grid-template-rows 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    opacity 160ms ease 20ms,
-    border-color 180ms ease,
-    visibility 0s linear 0s;
-}
-
-/*
- * 折叠态必须真正 0 高：`grid-template-rows: 0fr` 只把这一格压到 0，而 border-box 下
- * 「高度 0 + 上下 padding」仍会撑出 padding 那么高的空带（折叠后残留的那道缝就是它）。
- * 所以这一层**不许有上下 padding**，行距交给行自己的 py。
- */
-.folderDrawerBodyInner {
-  @apply min-h-0 overflow-hidden;
-  padding-left: 46px;
-}
-
-.workspacePreviewRow {
+.conversationRow {
   @apply flex min-w-0 items-center gap-2.5 px-3.5 py-2;
 }
 
-.workspaceIcon {
-  @apply flex size-7 shrink-0 items-center justify-center rounded-md bg-background text-muted-foreground;
-}
-
-.workspacePreviewMeta {
+.conversationMeta {
   @apply flex min-w-0 flex-1 flex-col;
 }
 
-.workspacePreviewMeta strong {
+.conversationMeta strong {
   @apply truncate text-[13px] font-medium text-foreground;
 }
 
-.workspacePreviewMeta > span {
+.conversationMeta > span {
   @apply truncate text-[11px] text-muted-foreground;
-}
-
-.workspacePreviewActions {
-  @apply pointer-events-none flex shrink-0 items-center gap-1 opacity-0 transition-all;
-  transform: translateX(4px);
-}
-
-.workspacePreviewRow:hover .workspacePreviewActions,
-.workspacePreviewRow:is(:focus-visible, :has(:focus-visible)) .workspacePreviewActions {
-  @apply pointer-events-auto opacity-100;
-  transform: translateX(0);
-}
-
-.workspaceRestoreButton:global(.velar-button) {
-  @apply rounded-lg px-3;
-}
-
-.workspaceRowDate {
-  @apply shrink-0 text-[11px] text-muted-foreground;
-}
-
-.rowIcon {
-  @apply flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground;
-}
-
-.sessionMeta {
-  @apply min-w-0 flex-1;
-}
-
-.sessionMeta h3 {
-  @apply m-0 truncate text-sm font-medium text-foreground;
-}
-
-.sessionMeta > strong {
-  @apply block truncate text-sm font-medium text-foreground;
-}
-
-.metaLine {
-  @apply mt-0.5 flex flex-wrap items-center gap-1.5;
-}
-
-.hostText {
-  @apply truncate text-[11px] text-muted-foreground;
-}
-
-.rowDate {
-  @apply shrink-0 text-xs text-muted-foreground;
-}
-
-.sessionActions {
-  @apply pointer-events-none flex shrink-0 items-center gap-1.5 opacity-0 transition-opacity;
-}
-
-.folderDrawerHeader:hover .sessionActions,
-.folderDrawerHeader:is(:focus-visible, :has(:focus-visible)) .sessionActions {
-  @apply pointer-events-auto opacity-100;
-}
-
-.restoreButton:global(.velar-button) {
-  @apply rounded-lg px-3;
-}
-
-.deleteButton:global(.velar-button) {
-  @apply text-muted-foreground;
-}
-
-.spinIcon {
-  @apply animate-spin;
 }
 
 .emptyState {
   @apply flex flex-col items-center justify-center px-6 py-20 text-center;
-}
-
-.emptyIcon {
-  @apply mb-3 flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground;
 }
 
 .emptyState h2 {
@@ -232,27 +89,4 @@
 
 .emptyState p {
   @apply mt-1 mb-0 text-sm text-muted-foreground;
-}
-
-@media (max-width: 640px) {
-  .searchField {
-    @apply min-w-full;
-  }
-
-  .sessionActions {
-    @apply pointer-events-auto opacity-100;
-  }
-
-  .workspacePreviewActions {
-    @apply pointer-events-auto opacity-100;
-    transform: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .drawerCaret,
-  .folderDrawerBody,
-  .workspacePreviewActions {
-    transition: none;
-  }
 }

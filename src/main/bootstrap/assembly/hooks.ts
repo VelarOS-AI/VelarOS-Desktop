@@ -1,4 +1,3 @@
-import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import type { HookBridgeApi } from '@main/adapters/hooks/HookBridge'
 import type { VelarHookGuideRelayApi } from '@main/adapters/hooks/VelarHookGuideRelay'
 import type { VelarHookRuntimeApi } from '@main/adapters/hooks/VelarHookRuntime'
@@ -8,7 +7,7 @@ import { PeerCoordinationService } from '../../adapters/hooks/PeerCoordinationSe
 import { typedIpc } from '../../adapters/ipc/IpcTransport'
 import { getVelarHookTargetWindow } from '../../adapters/windows/WindowIdentity'
 import { sessionAccess } from '../../application/runtime/SessionAccess'
-import type { BrowserPreviewServiceApi } from '../../application/services/BrowserPreviewService'
+import type { BrowserServiceApi } from '../../application/services/BrowserService'
 import type { ChatService } from '../../application/services/ChatService'
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
 import type { RuntimeInspectionApi } from '../../application/services/RuntimeInspectionService'
@@ -36,7 +35,7 @@ export function assembleHooks(deps: {
   /** 控制面 op 内测门控（official/administrator）。 */
   hasOfficialMemberAccess: () => boolean
   desktopActions: DesktopActions
-  browserPreview: Pick<BrowserPreviewServiceApi, 'describe'>
+  browserService: Pick<BrowserServiceApi, 'showSessionWindow'>
 }) {
   const { hookBridge, hookTaskDelivery, velarHookGuideRelay } = deps
   // 同伴面服务在装配根成型，外部 AI 客户端经 hook 网关的 HTTP 使用它。
@@ -49,9 +48,6 @@ export function assembleHooks(deps: {
   const velarHookCommandGateway = assembleHookCommands({
     execution: deps.execution,
     sessionAccess,
-    commandPolicy: {
-      spaces: spaceRegistry.list().map((space) => ({ id: space.id, binding: space.binding })),
-    },
     peerCoordination,
     hookBridge,
     hookTaskDelivery,
@@ -64,7 +60,7 @@ export function assembleHooks(deps: {
     // 控制面 op 家族（导航/配置/引导气泡）内测门控：official/administrator。
     controlPlaneAccess: deps.hasOfficialMemberAccess,
     desktopActions: deps.desktopActions,
-    browserPreview: deps.browserPreview,
+    browserService: deps.browserService,
     resolveHookTargetWindow: getVelarHookTargetWindow,
   })
   return assembleHookTransport({

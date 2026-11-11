@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { describe, test } from 'node:test'
 
-import { BrowserWebviewPartitions } from '@shared/browser/browserWebviewPartition'
+import { BrowserPartitions } from '@shared/browser/browserPartition'
 import {
   type PermissionSession,
   type SessionPermissionRequestHandler,
@@ -19,7 +19,7 @@ interface CapturedHandlers {
 function installOnFakePartitions(): Map<string, CapturedHandlers> {
   const captured = new Map<string, CapturedHandlers>()
   const service = new SessionPermissionService({ admitRendererPermission: () => false })
-  for (const partition of BrowserWebviewPartitions) {
+  for (const partition of BrowserPartitions) {
     const handlers: CapturedHandlers = {
       permissionRequest: null,
       permissionCheck: null,
@@ -46,8 +46,8 @@ void describe('webview partition permission policy', () => {
   void test('installs every permission handler on every registered browser partition', () => {
     const captured = installOnFakePartitions()
 
-    assert.ok(BrowserWebviewPartitions.length > 0)
-    assert.deepEqual([...captured.keys()].sort(), [...BrowserWebviewPartitions].sort())
+    assert.ok(BrowserPartitions.length > 0)
+    assert.deepEqual([...captured.keys()].sort(), [...BrowserPartitions].sort())
     for (const [partition, handlers] of captured) {
       assert.ok(handlers.permissionRequest, `${partition} 缺少权限请求处理器`)
       assert.ok(handlers.permissionCheck, `${partition} 缺少权限检查处理器`)
@@ -99,11 +99,11 @@ void describe('webview partition permission policy', () => {
     }
   })
 
-  // 「新建一个分区」不可能绕开登记处：持久分区名只允许在 browserWebviewPartition.ts 里出现，
+  // 持久分区名只允许在 browserPartition.ts 里出现，
   // 任何地方再手写一个 'persist:xxx' 都会红，逼着新分区走同一条装策略的路径。
   void test('keeps persistent partition names declared only in the shared registry', () => {
     const sourceRoot = resolve(import.meta.dirname, '../../../../src')
-    const registryFile = join(sourceRoot, 'shared/browser/browserWebviewPartition.ts')
+    const registryFile = join(sourceRoot, 'shared/browser/browserPartition.ts')
     const offenders: string[] = []
 
     const visit = (directory: string): void => {
@@ -122,7 +122,7 @@ void describe('webview partition permission policy', () => {
     }
     visit(sourceRoot)
 
-    assert.deepEqual(offenders, [], `持久分区名必须登记在 browserWebviewPartition.ts：${offenders}`)
+    assert.deepEqual(offenders, [], `持久分区名必须登记在 browserPartition.ts：${offenders}`)
   })
 
   void test('falls back to denying permission requests before the browser runtime attaches', () => {

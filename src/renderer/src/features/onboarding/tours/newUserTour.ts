@@ -1,14 +1,11 @@
-import {
-  OnboardingSidebarPageSelectedEventName,
-  OnboardingWorkspaceDemoSelectedEventName,
-} from '@/utils/onboardingInteractionEvents'
+import { OnboardingSidebarPageSelectedEventName } from '@/utils/onboardingInteractionEvents'
 
 import type { TourDefinition } from '../model/tourTypes'
 
 /** 首次启动只介绍 Desktop 区别于普通聊天软件的产品机制。 */
 export const NewUserTour: TourDefinition = {
   id: 'new-user',
-  version: 53,
+  version: 54,
   stages: [
     {
       id: 'model',
@@ -20,7 +17,7 @@ export const NewUserTour: TourDefinition = {
       id: 'workspace',
       titleKey: 'tour.stageWorkspaceTitle',
       bodyKey: 'tour.stageWorkspaceBody',
-      stepIds: ['open-chat', 'workspace-picker', 'workspace-island'],
+      stepIds: ['open-chat', 'workbench-tools'],
     },
     {
       id: 'community',
@@ -81,26 +78,11 @@ export const NewUserTour: TourDefinition = {
       },
     },
     {
-      id: 'workspace-picker',
-      stageId: 'workspace',
-      titleKey: 'tour.workspacePickerTitle',
-      bodyKey: 'tour.workspacePickerBody',
-      ctaKey: 'tour.doLaterCta',
-      anchorId: 'workspace-launcher-options',
-      location: { page: 'chat' },
-      placement: 'left',
-      missingAnchor: 'center',
-      advance: {
-        kind: 'event',
-        eventName: OnboardingWorkspaceDemoSelectedEventName,
-      },
-    },
-    {
-      id: 'workspace-island',
+      id: 'workbench-tools',
       stageId: 'workspace',
       titleKey: 'tour.workspaceIslandTitle',
       bodyKey: 'tour.workspaceIslandBody',
-      anchorId: 'workspace-dock',
+      anchorId: 'workbench-tools',
       location: { page: 'chat' },
       placement: 'bottom',
       missingAnchor: 'center',

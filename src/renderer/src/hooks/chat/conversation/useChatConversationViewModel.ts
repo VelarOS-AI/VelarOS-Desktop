@@ -11,7 +11,6 @@ import {
 import { isEmpty, last, optionalWhen } from '@velaros-ai/velaros/core'
 import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
-import { getWorkspaceSpaceDescriptor } from '@/components/business/workspace/workspaceSpaceDescriptors'
 import {
   projectConversationMessageRunMarkerForUi,
   projectConversationRuntimeForUi,
@@ -176,7 +175,7 @@ export function useChatConversationViewModel({
   const conversationIdentityState = {
     sessionId: currentSession.id,
     activeMemberSessionId: currentSession.id,
-    supportsProjectFiles: getWorkspaceSpaceDescriptor(currentSession.space).supportsProjectFiles,
+    supportsProjectFiles: true,
   }
   const projectedMessages = useMemo(
     () => projectProductConversationMessagesForUi(messages),
@@ -215,7 +214,6 @@ export function useChatConversationViewModel({
   }
   const conversationWorkspaceState = {
     activeProjectRoot,
-    workspaceSourceRoot: currentSession.workspaceSourceRoot,
     projectRoots: stableProjectRoots,
     billingModel,
     pricingCatalog,

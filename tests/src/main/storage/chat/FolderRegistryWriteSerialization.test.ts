@@ -16,15 +16,12 @@ function buildFolder(folderId: string, memberSessionIds: string[]) {
   return {
     id: folderId,
     title: folderId,
-    titleManuallyEdited: false,
     isPinned: false,
     sidebarOrder: null,
     archivedAt: null,
-    archivedMembers: [],
     createdAt: 1,
     updatedAt: 1,
     memberSessionIds,
-    activeMemberSessionId: memberSessionIds[0] ?? '',
   }
 }
 
@@ -32,7 +29,7 @@ function buildSnapshot(
   folderId: string,
   folders = [buildFolder(folderId, ['shared-member'])]
 ): ChatFolderRegistrySnapshot {
-  return { version: 2, activeSessionId: folderId, updatedAt: 1, folders }
+  return { version: 3, activeSessionId: folderId, updatedAt: 1, folders }
 }
 
 void describe('folders.json 并发写', () => {

@@ -76,7 +76,6 @@ function fixture(t: TestContext) {
       },
     },
     sessions: {
-      resolveHookSessionSpace: async () => 'system',
       handleLoadSessionTranscript: async () => {
         throw new Error('unused transcript')
       },
@@ -129,7 +128,7 @@ function fixture(t: TestContext) {
       },
     },
     peers: {
-      listPeers: async () => ({ folderId: null, peers: [] }),
+      listPeers: async () => ({ peers: [] }),
       sendPeerMessage: async () => {
         throw new Error('unused peer send')
       },
@@ -138,6 +137,7 @@ function fixture(t: TestContext) {
     delivery,
     resolveWindow: () => window,
     abort: async () => ({ aborted: true }),
+    showBrowserWindow: async () => assert.fail('unused browser window'),
   }
   return {
     commands: new HookSessionCommands(options),

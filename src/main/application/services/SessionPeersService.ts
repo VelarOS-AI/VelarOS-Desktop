@@ -9,7 +9,6 @@ import type {
   SessionPeer,
   SessionTellInput,
   SessionTold,
-  SessionWorkspace,
 } from '@velaros-ai/capabilities/sessions/contracts'
 import { isEmpty, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
@@ -20,19 +19,18 @@ import {
   findPeerContext,
   formatPeerMessage,
   resolvePeerTarget,
-  throwNotInFolder,
+  throwPeerSourceMissing,
 } from '../../domain/rules/HooksPeers'
 import type { ConversationRunOutcome } from '../../domain/types/ConversationTypes'
 import type { PeerContext } from '../../domain/types/HooksTypes'
 import type { ConversationRuntimeApi } from '../runtime/ConversationRuntime'
 
-/** 向现有同组人员会话投递消息；主进程接纳运行后完成回执。 */
+/** 向可见目录中的现有会话投递消息；主进程接纳运行后完成回执。 */
 export interface PeerTask {
   sessionId: string
-  folderId: string
   messageId: string
   message: string
-  peerOrigin: { sessionId: string; title: Nullable<string>; folderId: string }
+  peerOrigin: { sessionId: string; title: Nullable<string> }
   queued?: boolean
   activate: false
 }
@@ -44,8 +42,6 @@ interface SessionPeersOptions {
   /** 把一条消息交给界面去投，主进程接下这一轮才回。 */
   deliver(task: PeerTask, signal: AbortSignal): Promise<void>
   guide(task: PeerTask, signal: AbortSignal): Promise<void>
-  /** 浏览器会话眼下所在的站点。 */
-  browserSite(sessionId: string): Nullable<string>
 }
 
 /**
@@ -79,16 +75,11 @@ export class SessionPeersService implements SessionPeersApi {
 
   public async list(fromSessionId: string): Promise<SessionPeer[]> {
     const catalog = await this.options.catalog()
-    const context = findPeerContext(catalog.folders, fromSessionId)
-    const members = context
-      ? context.folder.members
-      : catalog.sessions.filter((member) => member.sessionId === fromSessionId)
+    const context = findPeerContext(catalog, fromSessionId)
+    const members = context?.sessions ?? []
     return members.map((member) => ({
       id: member.sessionId,
-      workspace: workspaceOf(member.space),
       title: member.title,
-      root: member.workspaceRoot,
-      site: member.space === 'browser' ? this.options.browserSite(member.sessionId) : null,
       running: this.options.runtime.isRunning(member.sessionId),
       self: member.sessionId === fromSessionId,
     }))
@@ -116,17 +107,15 @@ export class SessionPeersService implements SessionPeersApi {
       const outcome = await this.deliverAndWait(fromSessionId, task, signal)
       // 仅回显，不再启动来源会话的一轮，避免 ask 相互等待或重复执行。
       if (outcome.answer.trim()) {
-        const peer = context.folder.members.find((member) => member.sessionId === task.sessionId)
+        const peer = context.sessions.find((member) => member.sessionId === task.sessionId)
         await this.options.deliver(
           {
             sessionId: fromSessionId,
-            folderId: context.folderId,
             messageId: `${task.messageId}:answer`,
             message: outcome.answer,
             peerOrigin: {
               sessionId: task.sessionId,
               title: toNullable(peer?.title),
-              folderId: context.folderId,
             },
             queued: true,
             activate: false,
@@ -175,8 +164,8 @@ export class SessionPeersService implements SessionPeersApi {
   }
 
   private async context(fromSessionId: string): Promise<PeerContext> {
-    const context = findPeerContext((await this.options.catalog()).folders, fromSessionId)
-    if (!context) throwNotInFolder(fromSessionId)
+    const context = findPeerContext(await this.options.catalog(), fromSessionId)
+    if (!context) throwPeerSourceMissing()
     return context
   }
 
@@ -186,14 +175,13 @@ export class SessionPeersService implements SessionPeersApi {
     body: string,
     expectsAnswer: boolean
   ): PeerTask {
-    const self = context.folder.members.find((member) => member.sessionId === context.selfSessionId)
+    const self = context.sessions.find((member) => member.sessionId === context.selfSessionId)
     const title = toNullable(self?.title)
     return {
       sessionId,
-      folderId: context.folderId,
       messageId: `peer-${randomUUID()}`,
       message: formatPeerMessage(context.selfSessionId, title, body, expectsAnswer),
-      peerOrigin: { sessionId: context.selfSessionId, title, folderId: context.folderId },
+      peerOrigin: { sessionId: context.selfSessionId, title },
       activate: false,
     }
   }
@@ -291,9 +279,4 @@ export class SessionPeersService implements SessionPeersApi {
       for (const next of this.waiting.get(current)?.values() ?? []) pending.push(next)
     }
   }
-}
-
-/** 同组成员的工作区；认不出的当系统。 */
-function workspaceOf(space: Nullable<string>): SessionWorkspace {
-  return space === 'project' || space === 'browser' ? space : 'system'
 }

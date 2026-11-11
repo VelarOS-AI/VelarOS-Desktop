@@ -6,9 +6,8 @@ import {
 import { isEmpty, optionalWhen, sum } from '@velaros-ai/velaros/core'
 
 import {
-  type ConversationRunChanges,
   type ConversationRunFileChange,
-  isReviewableRunFileChange,
+  type RunFileChanges,
 } from '@shared/conversation/ConversationRunChanges'
 
 /** 回答末尾的改动卡：清单里一个文件一行；合计按列出的文件算，文件数带上没列出的。 */
@@ -31,26 +30,24 @@ interface RunFileDiffLabels {
  * 补丁超出上限没带的文件只给计数与一行说明。
  */
 export function buildMessageFileChangeSummaryModel(
-  changes: Nullable<ConversationRunChanges>,
+  changes: Nullable<RunFileChanges>,
   labels: RunFileDiffLabels
 ): MessageFileChangeSummaryModel {
-  const entries = (changes?.files ?? [])
-    .filter(isReviewableRunFileChange)
-    .map((file): FileChangeSummaryListEntry => {
-      const statsOmitted = file.statsOmitted
-      return {
-        key: JSON.stringify([file.root, file.path]),
-        rootPath: file.root,
-        path: file.path,
-        added: file.additions,
-        removed: file.deletions,
-        addedLabel: optionalWhen(statsOmitted, '+?'),
-        removedLabel: optionalWhen(statsOmitted, '-?'),
-        diffSummaries: !isEmpty(file.patches)
-          ? file.patches.map((patch) => buildRunFileDiffSummary(file, patch, labels))
-          : [buildRunFileDiffSummary(file, '', labels)],
-      }
-    })
+  const entries = (changes?.files ?? []).map((file): FileChangeSummaryListEntry => {
+    const statsOmitted = file.statsOmitted
+    return {
+      key: JSON.stringify([file.root, file.path]),
+      rootPath: file.root,
+      path: file.path,
+      added: file.additions,
+      removed: file.deletions,
+      addedLabel: optionalWhen(statsOmitted, '+?'),
+      removedLabel: optionalWhen(statsOmitted, '-?'),
+      diffSummaries: !isEmpty(file.patches)
+        ? file.patches.map((patch) => buildRunFileDiffSummary(file, patch, labels))
+        : [buildRunFileDiffSummary(file, '', labels)],
+    }
+  })
   const omittedFiles = changes?.omittedFiles ?? 0
   return {
     entries,
@@ -78,6 +75,6 @@ function buildRunFileDiffSummary(
   return buildFileDiffSummaryFromUnifiedPatch(patch, {
     additions: file.additions,
     deletions: file.deletions,
-    binary: false,
+    binary: file.binary,
   })
 }

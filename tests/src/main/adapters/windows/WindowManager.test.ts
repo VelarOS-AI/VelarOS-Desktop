@@ -10,7 +10,27 @@ let navigationFailure: Nullable<Error> = null
 let shuttingDown = false
 let blockUnload = false
 let quitRequests = 0
-const workArea = { x: 0, y: 0, width: 1920, height: 1080 }
+const views: TestView[] = []
+class TestView {
+  public visible = true
+  public bounds: Nullable<Electron.Rectangle> = null
+  public destroyed = false
+  public readonly webContents = {
+    isDestroyed: () => this.destroyed,
+    close: () => {
+      this.destroyed = true
+    },
+  }
+  constructor() {
+    views.push(this)
+  }
+  public setBounds(bounds: Electron.Rectangle): void {
+    this.bounds = bounds
+  }
+  public setVisible(visible: boolean): void {
+    this.visible = visible
+  }
+}
 
 class TestWindow extends EventEmitter {
   public readonly id: number
@@ -19,6 +39,7 @@ class TestWindow extends EventEmitter {
     executeJavaScript(expression: string): Promise<void>
     setWindowOpenHandler(): void
   }
+  public readonly contentView = { addChildView: (_view: TestView) => {} }
   public focusCount = 0
   public readonly expressions: string[] = []
   private destroyed = false
@@ -79,6 +100,13 @@ class TestWindow extends EventEmitter {
   public show(): void {
     this.visible = true
   }
+  public hide(): void {
+    this.visible = false
+    this.emit('hide')
+  }
+  public getContentSize(): number[] {
+    return [1280, 800]
+  }
   public showInactive(): void {
     this.visible = true
   }
@@ -121,11 +149,7 @@ void mock.module('electron', () => ({
   },
   BrowserWindow: TestWindow,
   nativeImage: { createFromPath: () => ({}) },
-  screen: {
-    getDisplayMatching: () => ({ workArea }),
-    getDisplayNearestPoint: () => ({ workArea }),
-    getCursorScreenPoint: () => ({ x: 0, y: 0 }),
-  },
+  WebContentsView: TestView,
   shell: {},
   dialog: {},
   ipcMain: {},
@@ -165,24 +189,35 @@ test('a failed main-window load releases registration so the next focus creates 
   await closeRemainingWindows(manager)
 })
 
-test('a failed preview load is destroyed and the same runtime identity can be opened again', async () => {
+test('native browser creation failures release the view, and hiding preserves the same page for the next show', async () => {
   const manager = fixture()
-  const request = {
-    target: { sessionId: 'browser-session', title: 'Browser', locale: 'en-US' as const },
-  }
-  loadFailure = new Error('preview renderer entry is unavailable')
-  await assert.rejects(manager.showBrowserPreviewWindow(request), loadFailure)
+  const firstView = views.length
+  loadFailure = new Error('browser renderer entry is unavailable')
+  await assert.rejects(manager.browserPages.show('browser-session'), loadFailure)
   assert.equal(created[0]!.isDestroyed(), true)
+  assert.equal(views[firstView]!.destroyed, true)
   loadFailure = null
-  const opened = await manager.showBrowserPreviewWindow(request)
+  await Promise.all([
+    manager.browserPages.show('browser-session'),
+    manager.browserPages.show('browser-session'),
+  ])
   assert.equal(created.length, 2)
-  assert.equal(opened.windowId, created[1]!.id)
-  assert.equal(opened.visible, true)
-  const reused = await manager.showBrowserPreviewWindow({
-    target: { ...request.target, browserScopeId: 'browser-session' },
-  })
-  assert.equal(reused.windowId, opened.windowId)
+  const page = manager.browserPages.get('browser-session')!
+  assert.equal(page.visible, true)
+  assert.equal(page.webContents, views.at(-1)!.webContents)
+  created[1]!.close()
+  assert.equal(created[1]!.isDestroyed(), false)
+  assert.equal(manager.browserPages.get('browser-session')!.visible, false)
+  manager.browserPages.setCaptureFrozen('browser-session', true)
+  assert.equal(views.at(-1)!.visible, false)
+  manager.browserPages.setCaptureFrozen('browser-session', false)
+  assert.equal(views.at(-1)!.visible, true)
+  await manager.browserPages.show('browser-session')
+  assert.equal(manager.browserPages.get('browser-session')!.webContents, page.webContents)
   assert.equal(created.length, 2)
+  await manager.browserPages.close('browser-session')
+  assert.equal(views.at(-1)!.destroyed, true)
+  assert.equal(manager.browserPages.get('browser-session'), null)
   await closeRemainingWindows(manager)
 })
 

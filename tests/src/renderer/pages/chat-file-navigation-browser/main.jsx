@@ -16,9 +16,7 @@ import { Result } from '@velaros-ai/velaros/core/result'
 
 import { userFacingError } from '@shared/UserFacingError'
 import { useChatMessageActionViewModel } from '@/hooks/chat/messages/useChatMessageActionViewModel'
-import { useExecutionResources } from '@/features/people/useExecutionResources'
 import { useChatSessionActions } from '@/hooks/chat/runtime/hooks/useChatSessionActions'
-import { useChatWorkspaceSessionSyncEffect } from '@/hooks/chat/runtime/hooks/useChat/useChatWorkspaceSessionSync'
 import {
   chatStore,
   getChatState,
@@ -57,39 +55,30 @@ function makeState() {
       id: 'A',
       personId: '161b34e3-8fd1-4d55-b353-b2b8369e378f',
       folderId: 'folder',
-      space: 'project',
-      projectRef: '/work/A',
       createdAt: 1,
     }),
     createSession({
       id: 'B',
       personId: '161b34e3-8fd1-4d55-b353-b2b8369e378f',
       folderId: 'folder',
-      space: 'project',
-      projectRef: '/work/B',
       createdAt: 1,
     }),
     createSession({
       id: 'C',
       personId: '161b34e3-8fd1-4d55-b353-b2b8369e378f',
       folderId: 'folder',
-      space: 'system',
       createdAt: 1,
     }),
     createSession({
       id: 'BrowserA',
       personId: '161b34e3-8fd1-4d55-b353-b2b8369e378f',
       folderId: 'folder',
-      space: 'browser',
-      browserSiteUrl: 'https://a.example/',
       createdAt: 1,
     }),
     createSession({
       id: 'BrowserB',
       personId: '161b34e3-8fd1-4d55-b353-b2b8369e378f',
       folderId: 'folder',
-      space: 'browser',
-      browserSiteUrl: 'https://b.example/',
       createdAt: 1,
     }),
   ]
@@ -99,7 +88,6 @@ function makeState() {
       {
         ...createFolder({ id: 'folder', title: 'Files', createdAt: 1 }),
         memberSessionIds: sessions.map((session) => session.id),
-        activeMemberSessionId: 'A',
       },
     ],
     sessions,
@@ -107,20 +95,14 @@ function makeState() {
 }
 
 function makeOverview(session) {
-  const browser = session.space === 'browser'
   return {
-    projectRoots:
-      session.space === 'project'
-        ? ['/work/A', '/work/B'].map((path) => ({
-            path,
-            active: path === session.rootPath,
-            exists: true,
-          }))
-        : [],
-    activeProjectRoot: session.rootPath,
-    browserSiteContext: browser
-      ? { url: session.browserSiteUrl, workspaceRoot: `/browser/${session.id}` }
-      : null,
+    projectRoots: ['/work/A', '/work/B'].map((path) => ({
+      path,
+      active: path === '/work/A',
+      exists: true,
+    })),
+    activeProjectRoot: '/work/A',
+    browserSiteContext: null,
   }
 }
 
@@ -194,17 +176,7 @@ function useChatContext() {
     flushSessionCache: () => {},
     bumpConversationVersion: () => {},
   })
-  useChatWorkspaceSessionSyncEffect({
-    enabled: true,
-    sessionId: currentSession.id,
-    workspaceVersion: currentSession.workspaceVersion,
-    activeWorkspaceContextRootPath: currentSession.rootPath,
-    activeWorkspaceContextBrowserSiteUrl: currentSession.browserSiteUrl,
-    activeWorkspaceContextSpace: currentSession.space,
-    spaceSelectionApi: proof.ipc,
-  })
   return {
-    workspaceRefreshKey: 0,
     chatRuntime: {
       ...actions,
       currentSession,
@@ -229,7 +201,6 @@ function sessionVm({ chat }) {
 }
 
 function Pane({ sessionId, onOpenProjectPath, onOpenBrowserLink }) {
-  const resources = useExecutionResources(sessionId)
   const [path, setPath] = useState('/work/B/file.txt')
   const host =
     overrideMode === 'absent' || overrideMode === 'held-os'
@@ -284,7 +255,6 @@ function Pane({ sessionId, onOpenProjectPath, onOpenBrowserLink }) {
       <button onClick={() => void onOpenBrowserLink('https://preview.example/target')}>
         Web link
       </button>
-      <button onClick={resources.showFiles}>Show files</button>
     </section>
   )
 }
@@ -295,51 +265,14 @@ function rememberIntent(sessionId, path, consume) {
 }
 
 function WorkspaceChrome(props) {
-  const path = props.requestedWorkspacePath ?? props.requestedSystemWorkspacePath
-  const consume = props.requestedWorkspacePath
-    ? props.onRequestedWorkspacePathConsumed
-    : props.onRequestedSystemWorkspacePathConsumed
   useLayoutEffect(
-    () => rememberIntent(props.sessionId, path, consume),
-    [consume, path, props.sessionId]
+    () => rememberIntent(props.sessionId, props.requestedPath, props.onRequestedPathConsumed),
+    [props.sessionId, props.requestedPath, props.onRequestedPathConsumed]
   )
   return (
-    <section
-      data-stage={props.resourceModule?.active ? undefined : props.sessionId}
-      data-root-ready={props.isSystemWorkspaceActive || !!props.workspaceRootPath}
-      data-preview-root={props.workspaceRootPath ?? ''}
-      data-preview-space={props.activeWorkspaceSpace}
-    >
-      {!props.resourceModule?.active && <output aria-label="Opened file">{path ?? ''}</output>}
+    <section data-stage={props.sessionId} data-root-ready="true">
+      <output aria-label="Opened file">{props.requestedPath ?? ''}</output>
       {props.children({})}
-      {props.resourceModule?.active && props.resourceModule.content}
-    </section>
-  )
-}
-
-function BrowserStage(props) {
-  useLayoutEffect(
-    () =>
-      rememberIntent(
-        props.sessionId,
-        props.requestedBrowserWorkspacePath,
-        props.onRequestedBrowserWorkspacePathConsumed
-      ),
-    [
-      props.onRequestedBrowserWorkspacePathConsumed,
-      props.requestedBrowserWorkspacePath,
-      props.sessionId,
-    ]
-  )
-  return (
-    <section
-      data-stage={props.sessionId}
-      data-root-ready={!!props.browserContext}
-      data-resource-view="browser"
-      data-page-url={props.browserContext?.url ?? ''}
-    >
-      <output aria-label="Browser URL">{props.browserContext?.url ?? 'Browser start page'}</output>
-      <output aria-label="Opened file">{props.requestedBrowserWorkspacePath ?? ''}</output>
     </section>
   )
 }
@@ -355,7 +288,12 @@ function Fixture() {
   return (
     <Suspense fallback={<p>Candidate pending</p>}>
       <CandidateContext.Provider value={candidate}>
-        <ChatPage conversationRefreshKey={0} />
+        <ChatPage
+          conversationRefreshKey={0}
+          resources={overviews.get(getDisplayedChatSession().id)}
+          filesOpen={false}
+          onFilesOpenChange={() => {}}
+        />
         <CandidateGate />
       </CandidateContext.Provider>
     </Suspense>
@@ -398,7 +336,6 @@ const proof = {
   sessionVm,
   Pane,
   WorkspaceChrome,
-  BrowserStage,
   message: { open: (notice) => notices.push(notice), error: (notice) => notices.push(notice) },
   mount({ member = 'A', host = null } = {}) {
     root ??= createRoot(document.getElementById('root'))
@@ -418,7 +355,7 @@ const proof = {
     overrideMode = host
     attemptedCandidate = null
     const state = makeState()
-    state.folders[0].activeMemberSessionId = member
+    state.activeSessionId = member
     for (const session of state.sessions) overviews.set(session.id, makeOverview(session))
     flushSync(() => {
       setChatState(state)
@@ -481,12 +418,8 @@ const proof = {
     const session = getDisplayedChatSession()
     return {
       member: session.id,
-      resourceView: session.resourceView,
       execution: {
         personId: session.personId,
-        rootPath: session.rootPath,
-        space: session.space,
-        workspaceVersion: session.workspaceVersion,
       },
       mainActiveProjectRoot: overviews.get(session.id)?.activeProjectRoot ?? null,
       attemptedCandidate,

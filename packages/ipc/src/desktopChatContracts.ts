@@ -6,7 +6,6 @@ import type {
 } from '@velaros-ai/velaros/contracts'
 import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
-import type { DesktopCapabilityScope } from './desktopCapabilityContracts'
 import type { VelarHookSendTaskConfig } from './desktopHookContracts'
 import type { FeatureSelection } from './features'
 import type {
@@ -35,9 +34,7 @@ export interface ChatSendRequest {
   /** Composer 思考力度 5 档（low/medium/high/xhigh/max）；模型不支持的档由 Platform 退到它支持的最高档。 */
   reasoningLevel?: ReasoningLevel
   executionModes?: ExecutionModeId[]
-  workspaceRoot?: LooseOptional<string>
-  space?: DesktopCapabilityScope
-  /** 普通工作台手动选择的安装代次与授权；人员能力来自自身配置。 */
+  /** 会话默认能力引用，与人员默认引用合并，不限制按需加载。 */
   features?: readonly FeatureSelection[]
   /** 外部 Hook 的投递票据；main 接管本请求后才确认 send_task 已接受。 */
   hookSubmission?: ChatHookTaskSubmission
@@ -64,16 +61,14 @@ export interface ChatTranslateThinkingRequest {
 
 export interface ChatGenerateSuggestionsRequest {
   sessionId: string
+  /** 发送前的明确人员选择；null 为基础会话，不读取旧执行绑定。 */
+  personId: Nullable<string>
   phase: 'new-session' | 'next-turn'
   locale: AppLocale
   /** next-turn only：renderer 已裁剪并序列化的最近对话。 */
   transcript?: string
   provider?: ChatProviderId
   model?: string
-  space?: DesktopCapabilityScope
-  workspaceRoot?: string
-  browserSiteUrl?: string
-  workspaceHint?: string
 }
 
 export interface ChatGenerateSuggestionsResponse {
@@ -91,10 +86,7 @@ export interface ChatHookSendTaskEvent {
   /** hook 携带的图片输入（等价 composer 贴图/选图）；renderer 装配进 serialized.imageAttachments。 */
   imageAttachments?: SerializedImageAttachment[]
   hookSubmission?: ChatHookTaskSubmission
-  workspaceRoot?: LooseOptional<string>
-  space?: DesktopCapabilityScope
   folderId?: LooseOptional<string>
-  browserSiteUrl?: LooseOptional<string>
   /** 外部 hook 指定的发送配置覆盖（模型/运行模式/思考力度等）；省略则用目标上下文默认。 */
   config?: VelarHookSendTaskConfig
   /**
@@ -103,7 +95,7 @@ export interface ChatHookSendTaskEvent {
    * renderer 原样落到消息上，下游据此判断「这段 user role 文本不是用户说的」——最要紧的
    * 消费者是记忆证据桥（按 role 判信任级别，不看这个字段就会把机器写的协调消息当用户原话入库）。
    */
-  peerOrigin?: LooseOptional<{ sessionId: string; title: Nullable<string>; folderId: string }>
+  peerOrigin?: LooseOptional<{ sessionId: string; title: Nullable<string> }>
   /**
    * false：目标在后台收下这条消息，界面停在用户正在看的会话上——新成员照样加进对话，但不切过去。
    * 缺省是切过去（外部驱动派任务要看得见）。别的会话交活用 false。
@@ -128,11 +120,25 @@ export interface ChatReadWorkingNoteRequest extends RuntimeNoteRead {
 }
 export type { RuntimeNoteContent, WorkspaceEntry }
 
-/** 调试面板读一个会话的模型回合：branch 省略读根会话，给了就读它的一条支线；after 给了只要这个请求序号之后的回合。 */
+/** 增量序号只属于指定的私有执行上下文。 */
+export interface ChatDebugTraceCursor {
+  contextId: string
+  sequence: number
+}
+
+export interface ChatDebugContext {
+  id: string
+  personId: Nullable<string>
+  createdAt: number
+  isCurrent: boolean
+}
+
+/** 省略 contextId 跟随当前执行上下文；branch 省略时读取该上下文的根会话。 */
 export interface ChatDebugTraceRequest {
   sessionId: string
+  contextId?: string
   branch?: string
-  after?: number
+  cursor?: ChatDebugTraceCursor
   /** 按请求序号读取单回合完整正文；省略时只返回有界摘要。 */
   detailSequence?: number
 }
@@ -231,6 +237,9 @@ export interface ChatDebugTurn {
 
 /** 一个会话的模型回合（按先后）与根会话的支线。 */
 export interface ChatDebugTracePage {
+  /** 实际读取的私有执行上下文；会话尚未执行时为空。 */
+  contextId: Nullable<string>
+  contexts: readonly ChatDebugContext[]
   /** 完整正文仅在显式读取单回合时返回。 */
   fullContent?: boolean
   /** 这次读的会话：根会话或它的一条支线。 */

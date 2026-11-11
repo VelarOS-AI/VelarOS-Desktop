@@ -1,20 +1,4 @@
-/**
- * 域：会话面板表面——把输入区作为插槽传入对话列，并把能力面接到对话列的回调上。
- *
- * 依赖关系：
- *   ChatSessionPaneSurface
- *   └─ ChatConversationSurface（懒加载面板钩子见对应文件）
- *
- * ## 只读会话是**剥能力**，不是禁按钮（安全门口径）
- * `conversationReadOnly` 为真时，所有会写回会话的回调（回答交互卡、继续目标、翻译、解决预检卡、
- * 选落地建议）一律经 `optionalWhen` 变成**不存在**，而不是传进去再 disable。
- * 判据：下游只要拿到回调就可能有路径调用它（键盘、程序化触发、mod 渲染档）；「没有这个能力」比
- * 「有但被禁用」少一整类绕过。加新的写类回调时照抄这个形状。
- *
- * ## 能力面按域分两组（composer / execution）
- * 不是随意分组：composer 组归输入区的生命周期，execution 组归执行链路。新增回调先判它属于哪一域，
- * 别把 `ChatSessionPaneCapabilities` 摊平成扁平总线（那正是 `UseChatReturn` 51 成员的老路，§4.1）。
- */
+/** 组合会话、输入区与交互回调；只读视图不提供写入回调。 */
 import { type ReactElement, type ReactNode, type RefObject, useMemo } from 'react'
 import type {
   ChatSuggestionItem,
@@ -32,7 +16,6 @@ import {
 import { type ChatComposerControl, ChatSurfaceComposer } from '@velaros-ai/ui/conversation/composer'
 import { optionalWhen } from '@velaros-ai/velaros/core'
 
-import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { ChatContextUsageIndicator } from '@/components/chat/ChatContextUsageIndicator'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { ChatTaskUsageSummary } from '@/features/chat/components/ChatTaskUsageSummary'
@@ -78,7 +61,6 @@ interface ChatSessionPaneSurfaceProps {
   streamSlot?: ReactNode
   conversationReadOnly?: boolean
   conversationRefreshKey?: string | number
-  workspaceSpace: WorkspaceSpaceKind
   variant?: 'default' | 'side'
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
@@ -101,7 +83,6 @@ export function ChatSessionPaneSurface({
   streamSlot,
   conversationReadOnly = false,
   conversationRefreshKey,
-  workspaceSpace,
   variant = 'default',
   onOpenBrowserLink,
   onOpenFileChange,
@@ -152,7 +133,6 @@ export function ChatSessionPaneSurface({
           preflightUserActionCard={capabilities.composer.preflightUserActionCard}
           scrollRef={scrollRef}
           streamSlot={streamSlot}
-          workspaceSpace={workspaceSpace}
           variant={variant}
           // 侧边形态的宿主自带头部，导航栏显隐归那条头部；主聊天页没有独立头部，恒显示。
           scrollNavigatorHidden={variant === 'side' && sideChatNavigatorHidden}

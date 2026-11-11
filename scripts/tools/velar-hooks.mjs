@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 用途：通过本机 Velar hooks endpoint 调试对话、工作区成员和运行态。
+// 用途：通过本机 Velar hooks endpoint 调试会话、文件夹组织和运行态。
 import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
@@ -40,22 +40,20 @@ const HooksUnavailableMessage = 'VelarOS Hooks 暂不可用，请确认客户端
 function printUsage() {
   console.log(`Velar Hooks CLI
 
-Folder+Session 模型：--session 既可是对话(folder)id，也可是其中某工作区(成员会话)id。
-所有命令统一解析：folder id → 注册表当前选中的工作区成员（activeMemberSessionId）；成员 id 直接命中。
-已有对话没有可用选择时明确报错，请指定成员 id；不按成员更新时间推断。
-不知道 id 就先跑 list 发现；命令返回里的 resolvedSessionId / sessionFound 告诉你实际命中的成员。
+--session 使用真实会话 id，文件夹只用于整理，不作为执行目标。
+不知道 id 就先跑 list；resolvedSessionId / sessionFound 表示实际会话身份与是否已存在。
 命令级失败会以退出码 1 结束；单次命令打印 JSON(ok:false)，follow 报告失败后停止。
 
 Usage:
-  node scripts/tools/velar-hooks.mjs list                                                   # 列出所有对话+成员(id/space/标题/活跃/archivedAt)
+  node scripts/tools/velar-hooks.mjs list                                                   # 列出可见会话及文件夹组织关系
   node scripts/tools/velar-hooks.mjs ping [--timeout-ms N]                                   # renderer hook 桥活性探测(ping/pong 往返;零副作用,不建会话)
-  node scripts/tools/velar-hooks.mjs events [--after N] [--session ID] [--kind KIND]           # 事件账;--session 同样支持 folder id
-  node scripts/tools/velar-hooks.mjs send --session ID [--command-id ID] [目标空间] [发送配置] <message> # 重试保留 command-id；可用 --background 后台派发
+  node scripts/tools/velar-hooks.mjs events [--after N] [--session ID] [--kind KIND]           # 按实际会话过滤事件账
+  node scripts/tools/velar-hooks.mjs send --session ID [--command-id ID] [发送选项] [发送配置] <message> # 重试保留 command-id
   node scripts/tools/velar-hooks.mjs guide --session ID <message>                              # 运行中追加引导
   node scripts/tools/velar-hooks.mjs input --session ID <answer>                              # 应答会话的"等待输入"追问（等价前端输入框回答）
   node scripts/tools/velar-hooks.mjs focus --session ID                                       # 窗口前置+把目标会话切成界面当前选中（纯界面导航，不发消息；归档对话不切）
   node scripts/tools/velar-hooks.mjs screenshot [--session ID] [--out-dir DIR]                 # 截主窗口存 PNG。省略 --session = 拍当前界面(navigate 之后必须省略,否则会被拉回聊天页)
-  node scripts/tools/velar-hooks.mjs preview --session ID [--scope BROWSER_SCOPE] [--title TITLE] # 画中画观察窗;返回体 frameSource 告诉你到底会不会出帧
+  node scripts/tools/velar-hooks.mjs browser --session ID # 打开会话的独立浏览器窗口
   node scripts/tools/velar-hooks.mjs abort --session ID [reason]                               # 返回 aborted 告诉你当时到底有没有活跃执行
   node scripts/tools/velar-hooks.mjs approve --session ID --confirmation-id ID [回答]                               # 批准或回答等着的交互卡
   node scripts/tools/velar-hooks.mjs reject --session ID --confirmation-id ID [reason]                              # 拒绝确认或跳过提问
@@ -65,7 +63,7 @@ Usage:
   node scripts/tools/velar-hooks.mjs follow --session ID [--timeout S] [--interval S] [--auto-approve]  # 实时监督循环
   node scripts/tools/velar-hooks.mjs status --session ID
   node scripts/tools/velar-hooks.mjs transcript --session ID [--limit N]
-  node scripts/tools/velar-hooks.mjs debug --session ID [--limit N] [--full]                    # providerTurns（调试面板下载等价，按工作区分区）
+  node scripts/tools/velar-hooks.mjs debug --session ID [--limit N] [--full]                    # 产品历史中的请求摘要与执行观测；私有回合追踪在界面按执行上下文读取
   node scripts/tools/velar-hooks.mjs navigate --page settings [--tab model] [--focus provider]     # 主窗口页面导航（控制面，官方账号）
   node scripts/tools/velar-hooks.mjs config get --key chat|system                               # 读配置（控制面，官方账号）
   node scripts/tools/velar-hooks.mjs config patch --key chat --json '{"provider":"<provider-id>","model":"<model-id>"}'   # 改配置：嵌套块深合并、数组整块替换（控制面，官方账号）
@@ -73,14 +71,10 @@ Usage:
   node scripts/tools/velar-hooks.mjs bubble wait [--bubble ID] [--timeout-ms N]                 # 等用户应答（optionId/text/next/dismiss）
   node scripts/tools/velar-hooks.mjs bubble hide
 
-目标空间（send，只在 --session 指向的会话**不存在**、需要新建时生效；已存在的会话按它自己的空间跑）:
-  --space ID              产品空间 id（合法值由宿主注册表决定，传错时错误信息会把全表列出来）
-  --workspace-root PATH   项目根（binding=root 的空间用它绑定目录）
-  --browser-site URL      站点（binding=site 的空间用它绑定站点）
-  --folder ID             把新成员追加进这个已存在的对话（一个对话多个工作区成员）
+发送选项（send；省略 --folder 时新建独立基础会话）:
+  --folder ID             将新会话整理到指定文件夹
   --background            后台派发，保留窗口与当前选择
   --image a.png,b.png     图片输入（等价 composer 贴图，最多 4 张）
-  返回体带 space：这条 send 实际落到的空间（已存在的会话按它自己的空间）。
 
 发送配置（send，等价 UI composer 的选择，省略则用上下文默认）:
   --reasoning low|medium|high|xhigh|max   思考力度 5 档
@@ -336,19 +330,29 @@ async function main() {
   }
 
   if (command === 'send') {
+    const supported = [
+      'session',
+      'command-id',
+      'folder',
+      'background',
+      'image',
+      'reasoning',
+      'model',
+      'provider',
+      'goal-mode',
+      'no-goal-mode',
+    ]
+    const unknown = Object.keys(flags).filter((name) => !supported.includes(name))
+    if (unknown.length)
+      throw new Error(`send 不支持参数：${unknown.map((name) => `--${name}`).join(', ')}`)
     const message = rest.join(' ').trim()
     if (!message) throw new Error('message is required.')
     printCommandResult(
       await postHookCommand({
         ...buildScopedCommand('send_task', flags, message),
         id: optionalFlag(flags, 'command-id'),
-        workspaceRoot: optionalFlag(flags, 'workspace-root'),
-        // 目标空间：只在会话不存在需要新建时生效。合法值不在这里抄一份闭集——宿主注册表是
-        // 单源，传错时网关的错误信息会把全表列出来（CLI 抄一份必然随新空间漂）。
-        space: optionalFlag(flags, 'space'),
         folderId: optionalFlag(flags, 'folder'),
         activate: optionalBooleanFlag(flags, 'background') === true ? false : undefined,
-        browserSiteUrl: optionalFlag(flags, 'browser-site'),
         config: buildSendConfig(flags),
         imageAttachments: buildSendImageAttachments(flags),
       })
@@ -485,13 +489,10 @@ async function main() {
     return
   }
 
-  if (command === 'preview') {
+  if (command === 'browser') {
     printCommandResult(
       await postHookCommand({
-        ...buildScopedCommand('show_browser_preview', flags),
-        browserScopeId: optionalFlag(flags, 'scope'),
-        title: optionalFlag(flags, 'title'),
-        locale: optionalFlag(flags, 'locale'),
+        ...buildScopedCommand('show_browser_window', flags),
       })
     )
     return
@@ -722,7 +723,7 @@ async function main() {
   }
 
   if (command === 'list') {
-    // 列出所有 folder（对话）+ 工作区成员（id/space/标题/消息数/活跃/归档态/执行体绑定），
+    // 目录交付实际会话身份及其文件夹组织关系，
     // 用于发现成员会话 id 以及提前看出「这条对话是归档的 / 由外部引擎执行」。
     printCommandResult(await postHookCommand({ kind: 'list_sessions' }))
     return

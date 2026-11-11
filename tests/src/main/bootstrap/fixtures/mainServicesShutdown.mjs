@@ -91,6 +91,7 @@ runtime.close = () => {
 const assistanceConfigured = deferred()
 let assistanceSignal
 const assistance = new AssistanceService({
+  people: { get: async () => assert.fail('unused person') },
   selectModel: (chat, _system, selection) => ({ ...chat, ...selection }),
   assertAccess: () => sessionAccess.assertAuthenticated(),
   config: {
@@ -205,12 +206,6 @@ const services = new MainServices(
     features: { dispose: mark('features') },
     computer: { dispose: mark('computer') },
     browserService: { close: () => calls.push('browser') },
-    browserPreviewService: {
-      interrupt: async () => {},
-      close: async () => {
-        calls.push('browser-preview')
-      },
-    },
     velarHookHttpServer: { revokeAuthenticatedConnections: noop, stop: async () => {} },
     attachmentService: {
       close: async () => {
@@ -357,7 +352,6 @@ try {
     assert.equal(outcome.status, 'fulfilled')
   }
   assert.deepEqual(calls, [
-    'browser-preview',
     'cli',
     'attachments',
     'consent',

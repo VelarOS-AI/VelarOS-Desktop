@@ -1,53 +1,30 @@
 import { randomUUID } from 'node:crypto'
-import { realpath, stat } from 'node:fs/promises'
-import { basename, relative, sep } from 'node:path'
 
 import {
-  type BrowserWorkspaceArtifactsOverview,
   type DesktopBrowserPageCaptureFreezeEvent,
   type DesktopBrowserPageNavigationRequest,
-  type DesktopBrowserPagePresentationRequest,
-  type DesktopBrowserPageRuntimeRequest,
-  type DesktopBrowserScreenshotRequest,
-  type DesktopBrowserViewportRequest,
-  type ProjectReadFileResult,
-  resolveBrowserRuntimeSessionId,
+  type DesktopBrowserSessionState,
 } from '@velaros/ipc'
 import type { WebContents } from 'electron'
 
 import {
   type BrowserSpacePort,
-  createBrowserSiteWorkspaceFileAccess,
   type ElectronBrowserRuntimeApi,
   type ElectronBrowserRuntimeOptions,
 } from '@velaros-ai/capabilities/browser'
 import {
-  BrowserFileLimits,
-  type BrowserNavigationHistoryRestore,
   type BrowserPageNavigationResult,
   type BrowserPagePreviewFrame,
-  type BrowserPageWindowState,
-  type BrowserScreenshotArtifact,
   type BrowserSearchEngineId,
   type BrowserSiteContext,
-  type BrowserUserScriptManageRequest,
-  type BrowserUserScriptMutationResult,
-  type BrowserViewportOptions,
-  type BrowserViewportResult,
 } from '@velaros-ai/capabilities/browser/contracts'
 import { browserAddress } from '@velaros-ai/capabilities/browser/renderer'
-import { isEmpty, Log, toNullable, toOptional } from '@velaros-ai/velaros/core'
+import { Log, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { userFacingError } from '@shared/UserFacingError'
 
-import {
-  browserArtifactKind,
-  BrowserWorkspaceLimits,
-  clampBrowserWorkspaceLimit,
-  describeBrowserPage,
-  isListedBrowserArtifact,
-} from '../../domain/rules/BrowserRules'
+import { describeBrowserPage } from '../../domain/rules/BrowserRules'
 import type { ConversationBrowser } from '../../domain/types/ConversationTypes'
 
 import { BrowserUserScriptService } from './BrowserUserScriptService'
@@ -58,27 +35,22 @@ export type BrowserRuntimeCallbacks = Required<
     ElectronBrowserRuntimeOptions,
     | 'onSessionSiteChange'
     | 'onSessionPageReady'
-    | 'onSessionViewportChange'
     | 'onSessionClosed'
     | 'provideBackgroundPage'
     | 'onPageCaptureFreeze'
   >
 >
 
-/** 后台页面：界面没挂着会话的网页、这一轮运行又要用网页时，主进程开的不显示的页面。 */
-export interface BrowserBackgroundPagesApi {
-  /** 给会话开一个空白页面；已经有了就给那一个。 */
-  open(sessionId: string): WebContents
-  /** 关掉会话的后台页面；没有就什么都不做。 */
-  close(sessionId: string): void
-  /** 全部关掉。 */
-  closeAll(): void
-  /** 订阅后台页面开关（open 为真是刚开，假是关掉了）；返回退订函数。 */
-  onChanged(listener: BackgroundPageListener): () => void
+/** 宿主持有每个产品会话的原生页面及其独立窗口。 */
+export interface BrowserSessionPagesApi {
+  ensure(sessionId: string): Promise<WebContents>
+  get(sessionId: string): Nullable<{ webContents: WebContents; visible: boolean }>
+  show(sessionId: string): Promise<void>
+  close(sessionId: string): Promise<void>
+  closeAll(): Promise<void>
+  setCaptureFrozen(sessionId: string, frozen: boolean): void
+  onHidden(listener: (sessionId: string) => void): () => void
 }
-
-/** 后台页面开关的通知：open 为真是刚开，假是关掉了。 */
-export type BackgroundPageListener = (sessionId: string, open: boolean) => void
 
 interface BrowserServiceOptions {
   /** 建进程唯一的浏览器运行时，并接上服务的回调。 */
@@ -89,68 +61,35 @@ interface BrowserServiceOptions {
   userScriptsPath: string
   /** 地址栏里不像网址的输入交给哪个搜索引擎。 */
   searchEngine(): BrowserSearchEngineId
-  /** 后台页面由主进程开，只开给正在运行、界面又没挂着网页的会话。 */
-  backgroundPages: BrowserBackgroundPagesApi
+  /** 页面独立于模型运行与渲染界面存活。 */
+  pages: BrowserSessionPagesApi
 }
 
-type SiteChangedListener = (
-  sessionId: string,
-  navigationHistory?: BrowserNavigationHistoryRestore
-) => void
-type ViewportChangedListener = (sessionId: string, viewport: BrowserViewportOptions) => void
+type SiteChangedListener = (sessionId: string) => void
 type PageCaptureFreezeListener = (event: DesktopBrowserPageCaptureFreezeEvent) => void
 
 /**
  * 浏览器：每个会话进的站点、界面上的受控页面，以及交给模型的浏览器能力。
  *
- * 浏览器运行时一个进程一份，按人员工作会话管页面，界面的 webview 与模型操作共用同一页面。
+ * 浏览器运行时一个进程一份，用户与模型操作会话持有的同一原生页面。
  * 页面导航与模型进出站点统一更新内存中的站点上下文并通知界面，不改变会话的资源空间或执行目录。
  */
 export interface BrowserServiceApi {
   /** 人员工作会话当前进的站点；尚未进站时为 null。 */
   getSite(sessionId: string): Nullable<BrowserSiteContext>
-  /** 进一个站点：记下站点上下文并通知界面把页面挂出来；页面由界面挂上之后按上下文加载。 */
-  enterSite(sessionId: string, url: string): BrowserSiteContext
-  /** 离开站点（会话删除时也走这里）：关掉页面会话和后台页面，清掉站点上下文。 */
+  /** 打开站点；页面由宿主按会话创建并交给运行时接管。 */
+  enterSite(sessionId: string, url: string): Promise<BrowserSiteContext>
+  /** 离开站点或删除会话时释放页面、窗口与站点上下文。 */
   leaveSite(sessionId: string): Promise<void>
-  /** 界面把 webview 交给运行时接管；接管后后台页面就关掉。 */
-  attachPage(request: DesktopBrowserPagePresentationRequest): Promise<BrowserPageWindowState>
-  /** 界面收起页面：隐藏但不关，站点上下文保留。 */
-  detachPage(request: DesktopBrowserPageRuntimeRequest): Promise<BrowserPageWindowState>
+  showSessionWindow(sessionId: string): Promise<DesktopBrowserSessionState>
+  getSessionState(sessionId: string): DesktopBrowserSessionState
   navigatePage(request: DesktopBrowserPageNavigationRequest): Promise<BrowserPageNavigationResult>
-  setViewport(request: DesktopBrowserViewportRequest): Promise<BrowserViewportResult>
-  captureScreenshot(request: DesktopBrowserScreenshotRequest): Promise<BrowserScreenshotArtifact>
-  /** 列站点工作区里的产物，按 Platform 落盘的目录分类。 */
-  listArtifacts(sessionId: string, limit?: number): Promise<BrowserWorkspaceArtifactsOverview>
-  /** 读站点工作区里的一个文件给界面预览：相对路径，或浏览器能力返回的、仍在站点工作区里的绝对路径。 */
-  readWorkspaceFile(
-    sessionId: string,
-    path: string,
-    maxChars?: number
-  ): Promise<ProjectReadFileResult>
-  /** 界面管理用户脚本。 */
-  manageUserScripts(
-    sessionId: string,
-    request: BrowserUserScriptManageRequest
-  ): Promise<BrowserUserScriptMutationResult>
-  /**
-   * 这个会话这一轮交给模型的受控页面。这一轮运行拿着浏览器期间，界面没挂着网页时
-   * 运行时会要后台页面；这一轮结束要调 settleRun。
-   */
+  /** 主任务复用产品会话的内部页面。 */
   conversation(sessionId: string): ConversationBrowser
   /** 子任务使用独立外部页面，并在其上下文关闭时回收。 */
   externalConversation(sessionId: string): ConversationBrowser
-  /** 会话的一轮运行结束：不再给它开后台页面，开着的关掉。 */
-  settleRun(sessionId: string): void
-  /** 画中画观察窗的取帧源：运行时对会话的页面持续取帧。 */
-  readonly previewFrames: Pick<
-    ElectronBrowserRuntimeApi,
-    'startPreviewFrameStream' | 'stopPreviewFrameStream'
-  >
   /** 订阅站点上下文变化；返回退订函数。 */
   onSiteChanged(listener: SiteChangedListener): () => void
-  /** 订阅受控页面的视口变化（模型或主进程改的）；返回退订函数。 */
-  onViewportChanged(listener: ViewportChangedListener): () => void
   /**
    * 订阅截图定格：截图要临时改动页面画面（画元素编号、按一屏切块重画）时，请界面盖上此刻这一屏（frame），
    * 截完拿掉（frame 为 null）。界面盖好要回执 confirmPageCaptureFrozen，截图才开始。返回退订函数。
@@ -158,16 +97,8 @@ export interface BrowserServiceApi {
   onPageCaptureFreeze(listener: PageCaptureFreezeListener): () => void
   /** 界面盖好了这一次的定格图：在等它的截图开始截。 */
   confirmPageCaptureFrozen(freezeId: string): void
-  /** 工作区从挂载起就登记可见性，网页尚未接管时也算；一个窗口只释放自己的登记。 */
-  setWorkspaceVisible(sessionId: string, ownerId: number, visible: boolean): void
-  /** 窗口关闭或重载时收回它的全部可见性登记。 */
-  releaseWorkspaceVisibility(ownerId: number): void
-  /**
-   * 订阅画中画需求：后台页面存在且工作区没有在任何界面显示时打开；工作区回到前台或后台页面关闭时收起。
-   */
-  onBackgroundPreviewChanged(listener: BackgroundPageListener): () => void
-  /** 应用退出：释放运行时，关掉全部后台页面。 */
-  close(): void
+  /** 应用退出时释放运行时、页面与窗口。 */
+  close(): Promise<void>
 }
 
 export class BrowserService implements BrowserServiceApi {
@@ -175,56 +106,45 @@ export class BrowserService implements BrowserServiceApi {
   private readonly runtime: ElectronBrowserRuntimeApi
   private readonly userScripts: BrowserUserScriptService
   private readonly sites = new Map<string, BrowserSiteContext>()
+  /** 子任务始终由外部浏览器接管，启动失败也不切换内部页面。 */
+  private readonly externalSessions = new Set<string>()
   private readonly siteListeners = new Set<SiteChangedListener>()
-  private readonly viewportListeners = new Set<ViewportChangedListener>()
   private readonly captureFreezeListeners = new Set<PageCaptureFreezeListener>()
   /** 在等界面盖好定格图的截图：freezeId → 会话与放行函数。 */
   private readonly pendingCaptureFreezes = new Map<
     string,
     { sessionId: string; proceed: () => void }
   >()
-  /** 这一轮运行正拿着浏览器的会话：只给它们开后台页面。 */
-  private readonly runningSessions = new Set<string>()
-  private readonly workspaceViewers = new Map<string, Set<number>>()
-  private readonly backgroundSessions = new Set<string>()
-  private readonly backgroundPreviewListeners = new Set<BackgroundPageListener>()
-  private readonly releaseBackgroundPages: () => void
-  public readonly previewFrames: BrowserServiceApi['previewFrames'] = {
-    startPreviewFrameStream: (...args) => this.runtime.startPreviewFrameStream(...args),
-    stopPreviewFrameStream: (sessionId) => this.runtime.stopPreviewFrameStream(sessionId),
-  }
+  private readonly releaseHidden: () => void
 
   public constructor(private readonly options: BrowserServiceOptions) {
-    this.releaseBackgroundPages = options.backgroundPages.onChanged((sessionId, open) => {
-      if (open) this.backgroundSessions.add(sessionId)
-      else this.backgroundSessions.delete(sessionId)
-      this.notifyBackgroundPreview(sessionId)
-    })
     this.runtime = options.createRuntime({
       // 页面自己导航（点链接、重定向、前进后退）：站点上下文跟着页面走。
-      onSessionSiteChange: (sessionId, url, navigationHistory) =>
-        this.recordSite(sessionId, url, navigationHistory),
+      onSessionSiteChange: (sessionId, url) => this.recordSite(sessionId, url),
       onSessionPageReady: (sessionId, url) => {
         const site = this.sites.get(sessionId)
         if (site) void this.userScripts.inject(sessionId, site, url)
+        this.notify(this.siteListeners, (listener) => listener(sessionId))
       },
-      onSessionViewportChange: (sessionId, viewport) =>
-        this.notify(this.viewportListeners, (listener) => listener(sessionId, viewport)),
       // 截图要临时改动页面画面：界面盖上定格图、回执了才截，截完请它拿掉。
       onPageCaptureFreeze: (sessionId, frame) => this.freezePageForCapture(sessionId, frame),
-      onSessionClosed: (sessionId) => {
-        options.backgroundPages.close(sessionId)
-        this.clearSite(sessionId)
-      },
-      // 界面没挂着这个会话的网页、这一轮运行又要用：开一个不显示的页面，运行时接管后加载站点。
-      provideBackgroundPage: (sessionId) => {
+      onSessionClosed: (sessionId) => this.clearSite(sessionId),
+      // 首次使用时创建空白原生页面，由运行时加载；窗口显示与否不改变页面身份。
+      provideBackgroundPage: async (sessionId) => {
         const site = this.sites.get(sessionId)
-        if (!site || !this.runningSessions.has(sessionId)) return Promise.resolve(null)
-        return Promise.resolve({
-          webContents: options.backgroundPages.open(sessionId),
+        if (!site || this.externalSessions.has(sessionId)) return null
+        return {
+          webContents: await options.pages.ensure(sessionId),
           url: site.url,
-        })
+        }
       },
+    })
+    this.releaseHidden = options.pages.onHidden((sessionId) => {
+      this.settleCaptureFreezes((pending) => pending.sessionId === sessionId)
+      options.pages.setCaptureFrozen(sessionId, false)
+      void this.runtime
+        .hideSession(sessionId)
+        .catch((error) => this.log.caught('Failed to hide browser session', error))
     })
     this.userScripts = new BrowserUserScriptService(this.runtime, options.userScriptsPath)
   }
@@ -233,7 +153,14 @@ export class BrowserService implements BrowserServiceApi {
     return toNullable(this.sites.get(sessionId))
   }
 
-  public enterSite(sessionId: string, url: string): BrowserSiteContext {
+  public async enterSite(sessionId: string, url: string): Promise<BrowserSiteContext> {
+    const site = this.resolveSite(sessionId, url)
+    await this.runtime.openPage(sessionId, site)
+    if (this.options.pages.get(sessionId)?.visible) await this.runtime.showPage(sessionId, site)
+    return this.getSite(sessionId) ?? site
+  }
+
+  private resolveSite(sessionId: string, url: string): BrowserSiteContext {
     const address = browserAddress.resolveSearchOrNavigationInput(url, this.options.searchEngine())
     if (!address)
       throw userFacingError('VALIDATION', '浏览器工作区的网址不能为空。', {
@@ -244,137 +171,49 @@ export class BrowserService implements BrowserServiceApi {
 
   public async leaveSite(sessionId: string): Promise<void> {
     await this.runtime.closeSession(sessionId)
-    this.options.backgroundPages.close(sessionId)
+    await this.options.pages.close(sessionId)
+    this.externalSessions.delete(sessionId)
     this.clearSite(sessionId)
   }
 
-  public async attachPage(
-    request: DesktopBrowserPagePresentationRequest
-  ): Promise<BrowserPageWindowState> {
-    const sessionId = resolveBrowserRuntimeSessionId(request)
-    const state = await this.runtime.presentPage(
-      sessionId,
-      this.requireSite(request.sessionId),
-      request.webContentsId,
-      request.navigationHistory
-    )
-    // 界面的 webview 换下了后台页面，后台页面没用了。
-    this.options.backgroundPages.close(sessionId)
-    return state
+  public async showSessionWindow(sessionId: string): Promise<DesktopBrowserSessionState> {
+    await this.options.pages.show(sessionId)
+    const site = this.getSite(sessionId)
+    if (site) await this.runtime.showPage(sessionId, site)
+    return this.getSessionState(sessionId)
   }
 
-  public detachPage(request: DesktopBrowserPageRuntimeRequest): Promise<BrowserPageWindowState> {
-    return this.runtime.hideSession(resolveBrowserRuntimeSessionId(request))
+  public getSessionState(sessionId: string): DesktopBrowserSessionState {
+    const page = this.options.pages.get(sessionId)
+    const contents = page?.webContents
+    const snapshot = this.runtime.getTurnContextSnapshot(sessionId)
+    return {
+      site: this.getSite(sessionId),
+      url: contents?.getURL() ?? '',
+      title: contents?.getTitle() ?? '',
+      visible: page?.visible ?? false,
+      loading: contents?.isLoading() ?? false,
+      canGoBack: contents?.navigationHistory.canGoBack() ?? false,
+      canGoForward: contents?.navigationHistory.canGoForward() ?? false,
+      error: snapshot?.lastNavigationError?.errorDescription ?? null,
+    }
   }
 
   public navigatePage(
     request: DesktopBrowserPageNavigationRequest
   ): Promise<BrowserPageNavigationResult> {
-    return this.runtime.navigatePage(
-      resolveBrowserRuntimeSessionId(request),
-      this.requireSite(request.sessionId),
-      { action: request.action, url: request.url }
-    )
-  }
-
-  public setViewport(request: DesktopBrowserViewportRequest): Promise<BrowserViewportResult> {
-    return this.runtime.setViewport(
-      resolveBrowserRuntimeSessionId(request),
-      this.requireSite(request.sessionId),
-      { width: request.width, height: request.height, mobile: request.mobile }
-    )
-  }
-
-  public captureScreenshot(
-    request: DesktopBrowserScreenshotRequest
-  ): Promise<BrowserScreenshotArtifact> {
-    return this.runtime.captureScreenshot(
-      resolveBrowserRuntimeSessionId(request),
-      this.requireSite(request.sessionId),
-      request
-    )
-  }
-
-  public async listArtifacts(
-    sessionId: string,
-    limit?: number
-  ): Promise<BrowserWorkspaceArtifactsOverview> {
-    const site = this.requireSite(sessionId)
-    const entries = await createBrowserSiteWorkspaceFileAccess(site).listFiles({
-      recursive: true,
-      limit: BrowserFileLimits.listItems,
+    return this.runtime.navigatePage(request.sessionId, this.requireSite(request.sessionId), {
+      action: request.action,
+      url: request.url,
     })
-    // 列出来的是解开符号链接后的真实路径（macOS 的 /var 就是 /private/var），相对路径按根的真实路径算。
-    const root = isEmpty(entries) ? site.workspaceRoot : await realpath(site.workspaceRoot)
-    const artifacts = entries
-      .filter((entry) => entry.type === 'file')
-      .map((entry) => {
-        const relativePath = relative(root, entry.path).split(sep).join('/')
-        return {
-          kind: browserArtifactKind(relativePath),
-          path: entry.path,
-          relativePath,
-          name: basename(entry.path),
-        }
-      })
-      .filter((artifact) => isListedBrowserArtifact(artifact.relativePath))
-    const stamped = await Promise.all(
-      artifacts.map(async (artifact) => ({ ...artifact, ...(await this.fileStamp(artifact.path)) }))
-    )
-    // 新的在前：条数到了上限截掉的是最旧的
-    stamped.sort((left, right) => right.modifiedAt - left.modifiedAt)
-    return {
-      browserContext: site,
-      artifacts: stamped.slice(
-        0,
-        clampBrowserWorkspaceLimit(limit, BrowserWorkspaceLimits.artifacts)
-      ),
-    }
-  }
-
-  /** 文件的大小与修改时间；刚被删掉之类读不到的记 0，照样列出来。 */
-  private async fileStamp(path: string): Promise<{ size: number; modifiedAt: number }> {
-    try {
-      const info = await stat(path)
-      return { size: info.size, modifiedAt: info.mtimeMs }
-    } catch (error) {
-      this.log.debug('站点文件读不到大小与时间', { path, error: AppError.getMessage(error) })
-      return { size: 0, modifiedAt: 0 }
-    }
-  }
-
-  public readWorkspaceFile(
-    sessionId: string,
-    path: string,
-    maxChars?: number
-  ): Promise<ProjectReadFileResult> {
-    const site = this.requireSite(sessionId)
-    const target = path.trim()
-    if (!target)
-      throw userFacingError('VALIDATION', '浏览器工作区的文件路径不能为空。', {
-        key: 'errors.browserWorkspace.pathRequired',
-      })
-    return createBrowserSiteWorkspaceFileAccess(site).readWorkspacePath(
-      target,
-      1,
-      undefined,
-      clampBrowserWorkspaceLimit(maxChars, BrowserWorkspaceLimits.previewChars)
-    )
-  }
-
-  public manageUserScripts(
-    sessionId: string,
-    request: BrowserUserScriptManageRequest
-  ): Promise<BrowserUserScriptMutationResult> {
-    return this.userScripts.manage(sessionId, this.requireSite(sessionId), request, 'user')
   }
 
   public conversation(sessionId: string): ConversationBrowser {
-    this.runningSessions.add(sessionId)
     return this.resource(sessionId, 'internal')
   }
 
   public externalConversation(sessionId: string): ConversationBrowser {
+    this.externalSessions.add(sessionId)
     return { ...this.resource(sessionId, 'external'), close: () => this.leaveSite(sessionId) }
   }
 
@@ -392,19 +231,9 @@ export class BrowserService implements BrowserServiceApi {
     }
   }
 
-  public settleRun(sessionId: string): void {
-    this.runningSessions.delete(sessionId)
-    this.options.backgroundPages.close(sessionId)
-  }
-
   public onSiteChanged(listener: SiteChangedListener): () => void {
     this.siteListeners.add(listener)
     return () => this.siteListeners.delete(listener)
-  }
-
-  public onViewportChanged(listener: ViewportChangedListener): () => void {
-    this.viewportListeners.add(listener)
-    return () => this.viewportListeners.delete(listener)
   }
 
   public onPageCaptureFreeze(listener: PageCaptureFreezeListener): () => void {
@@ -416,51 +245,19 @@ export class BrowserService implements BrowserServiceApi {
     const pending = this.pendingCaptureFreezes.get(freezeId)
     if (!pending) return
     this.pendingCaptureFreezes.delete(freezeId)
+    this.options.pages.setCaptureFrozen(pending.sessionId, true)
     pending.proceed()
   }
 
-  public setWorkspaceVisible(sessionId: string, ownerId: number, visible: boolean): void {
-    const wasVisible = this.workspaceViewers.has(sessionId)
-    const viewers = this.workspaceViewers.get(sessionId) ?? new Set<number>()
-    if (visible) viewers.add(ownerId)
-    else viewers.delete(ownerId)
-    if (viewers.size > 0) this.workspaceViewers.set(sessionId, viewers)
-    else this.workspaceViewers.delete(sessionId)
-    if (
-      wasVisible !== this.workspaceViewers.has(sessionId) &&
-      this.backgroundSessions.has(sessionId)
-    )
-      this.notifyBackgroundPreview(sessionId)
-  }
-
-  public releaseWorkspaceVisibility(ownerId: number): void {
-    for (const sessionId of this.workspaceViewers.keys())
-      this.setWorkspaceVisible(sessionId, ownerId, false)
-  }
-
-  public onBackgroundPreviewChanged(listener: BackgroundPageListener): () => void {
-    this.backgroundPreviewListeners.add(listener)
-    return () => this.backgroundPreviewListeners.delete(listener)
-  }
-
-  private notifyBackgroundPreview(sessionId: string): void {
-    const open = this.backgroundSessions.has(sessionId) && !this.workspaceViewers.has(sessionId)
-    this.notify(this.backgroundPreviewListeners, (listener) => listener(sessionId, open))
-  }
-
-  public close(): void {
+  public async close(): Promise<void> {
     this.siteListeners.clear()
-    this.viewportListeners.clear()
     this.captureFreezeListeners.clear()
     this.settleCaptureFreezes(() => true)
     this.sites.clear()
-    this.runningSessions.clear()
+    this.externalSessions.clear()
+    this.releaseHidden()
     this.runtime.dispose()
-    this.options.backgroundPages.closeAll()
-    this.releaseBackgroundPages()
-    this.backgroundSessions.clear()
-    this.workspaceViewers.clear()
-    this.backgroundPreviewListeners.clear()
+    await this.options.pages.closeAll()
   }
 
   /**
@@ -480,14 +277,20 @@ export class BrowserService implements BrowserServiceApi {
       isActive: () => this.sites.has(sessionId),
       getContext: () => toNullable(this.sites.get(sessionId)),
       enterSite: async (url) => {
-        const context = this.enterSite(sessionId, url)
+        const context = this.resolveSite(sessionId, url)
         if (kind === 'external' && !runtime.hasExternalPage(sessionId))
           await runtime.launchExternalBrowserPage(sessionId, context, {}, signal)
         else await runtime.openPage(sessionId, context, signal)
+        if (kind === 'internal' && this.options.pages.get(sessionId)?.visible)
+          await runtime.showPage(sessionId, this.requireSite(sessionId), signal)
         return this.sites.get(sessionId) ?? context
       },
       leaveSite: () => this.leaveSite(sessionId),
-      showPage: () => withSite((site) => runtime.showPage(sessionId, site, signal)),
+      showPage: () =>
+        withSite(async (site) => {
+          if (kind === 'internal') await this.options.pages.show(sessionId)
+          return runtime.showPage(sessionId, site, signal)
+        }),
       inspectPage: (options) =>
         withSite((site) => runtime.inspectPage(sessionId, site, options, signal)),
       captureScreenshot: (options) =>
@@ -570,16 +373,10 @@ export class BrowserService implements BrowserServiceApi {
   /**
    * 记下会话的站点：地址跟着页面，工作区根按站点分格（同站点内导航不换根）。
    */
-  private recordSite(
-    sessionId: string,
-    url: string,
-    navigationHistory?: LooseOptional<BrowserNavigationHistoryRestore>
-  ): BrowserSiteContext {
+  private recordSite(sessionId: string, url: string): BrowserSiteContext {
     const site = { url, workspaceRoot: this.options.siteWorkspacePath(url) }
     this.sites.set(sessionId, site)
-    this.notify(this.siteListeners, (listener) =>
-      listener(sessionId, toOptional(navigationHistory))
-    )
+    this.notify(this.siteListeners, (listener) => listener(sessionId))
     return site
   }
 
@@ -606,9 +403,16 @@ export class BrowserService implements BrowserServiceApi {
     sessionId: string,
     frame: Nullable<BrowserPagePreviewFrame>
   ): Promise<void> {
-    if (!frame) this.settleCaptureFreezes((pending) => pending.sessionId === sessionId)
+    if (!frame) {
+      this.options.pages.setCaptureFrozen(sessionId, false)
+      this.settleCaptureFreezes((pending) => pending.sessionId === sessionId)
+    }
     const event = { sessionId, freezeId: randomUUID(), frame }
-    if (!frame || this.captureFreezeListeners.size === 0) {
+    if (
+      !frame ||
+      !this.options.pages.get(sessionId)?.visible ||
+      this.captureFreezeListeners.size === 0
+    ) {
       this.notify(this.captureFreezeListeners, (listener) => listener(event))
       return Promise.resolve()
     }

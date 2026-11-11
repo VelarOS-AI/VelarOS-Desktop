@@ -145,7 +145,6 @@ function liveSession(sessionId: string) {
   const folder = {
     ...createFolder({ id: `${sessionId}-folder` }),
     memberSessionIds: [sessionId],
-    activeMemberSessionId: sessionId,
   }
   setChatState({
     folders: [folder],
@@ -191,7 +190,6 @@ function liveSession(sessionId: string) {
       const other = {
         ...createFolder({ id: `${sessionId}-other` }),
         memberSessionIds: [otherSession.id],
-        activeMemberSessionId: otherSession.id,
       }
       setChatState({
         ...state,

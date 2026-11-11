@@ -7,7 +7,8 @@ import type { IpcSenderEventLike, IpcSenderSecurityOptions } from './types'
 
 /** 高风险通道必须配置参数 schema。 */
 export const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new Set([
-  IpcChannel.Browser_SetWorkspaceVisibility,
+  IpcChannel.Browser_ShowSessionWindow,
+  IpcChannel.Browser_GetSessionState,
   IpcChannel.Chat_ListWorkingNotes,
   IpcChannel.Chat_ReadWorkingNote,
   IpcChannel.Chat_GetGoalLifecycle,
@@ -30,8 +31,6 @@ export const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new S
   IpcChannel.Chat_HookTaskFailed,
   IpcChannel.Chat_GenerateSuggestions,
   IpcChannel.Chat_TranslateThinking,
-  IpcChannel.Chat_StartBrowserPreviewStream,
-  IpcChannel.Chat_StopBrowserPreviewStream,
   IpcChannel.Chat_SaveSessionState,
   IpcChannel.Chat_DeleteSessionState,
   IpcChannel.Chat_SaveSessionStateSync,
@@ -51,15 +50,15 @@ export const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new S
   IpcChannel.System_RequestCapabilityPermission,
   IpcChannel.Memory_ListEntries,
   IpcChannel.Memory_RemoveEntry,
-  IpcChannel.Project_CreateDirectory,
   IpcChannel.Project_AddRoot,
+  IpcChannel.Project_RemoveRoot,
   IpcChannel.Project_WriteFile,
   IpcChannel.Project_SetFileWatch,
   IpcChannel.System_DeleteSession,
   IpcChannel.System_OpenPath,
   IpcChannel.System_RevealPath,
   IpcChannel.Project_SetActiveRoot,
-  IpcChannel.System_SetSystemWorkspaceActive,
+  IpcChannel.Project_ClearActiveRoot,
   IpcChannel.System_TerminateBackgroundTask,
   IpcChannel.System_TerminateSessionBackgroundTasks,
   // 命令台跑用户敲的命令、读它的输出、往里写输入、改终端尺寸：都走可信 sender 门与参数 schema。

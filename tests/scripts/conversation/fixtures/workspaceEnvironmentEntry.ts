@@ -3,4 +3,3 @@ export { FeatureService } from '../../../../src/main/application/services/Featur
 export { createShellHostRegistry } from '../../../../src/main/application/services/ShellHostRegistry'
 export { FeatureImport } from '../../../../src/main/infrastructure/storage/FeatureImport'
 export { PluginStore } from '../../../../src/main/infrastructure/storage/PluginStore'
-export { spaceRegistry } from '../../../../src/shared/capabilities/DesktopCapabilityScopeDescriptors'

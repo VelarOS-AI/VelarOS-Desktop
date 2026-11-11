@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
+import { Select } from '@velaros-ai/ui/primitives/forms/Select'
 import { ScrollArea } from '@velaros-ai/ui/primitives/layout/ScrollArea'
 import { isEmpty } from '@velaros-ai/velaros/core'
 
@@ -62,7 +63,12 @@ function DebugModulePanel({
 
   switch (moduleId) {
     case 'evaluation':
-      return <DebugEvaluationPanel trace={turnTrace} />
+      return (
+        <DebugEvaluationPanel
+          key={`${turnTrace.page?.contextId}:${turnTrace.page?.sessionId}`}
+          trace={turnTrace}
+        />
+      )
     case 'turns':
       return <ChatDebugTurns trace={turnTrace} />
     case 'ipc':
@@ -108,7 +114,7 @@ export function DebugModuleSections({
   turnTrace,
   collected,
 }: DebugModuleSectionsProps): ReactElement {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
 
   const badgeCounts: Record<DebugModuleId, number> = {
     evaluation: new Set(turnTrace.page?.turns.map((turn) => turn.runId)).size,
@@ -139,6 +145,34 @@ export function DebugModuleSections({
           aria-labelledby={`debug-tab-${activeModule}`}
         >
           <div className={styles.tabPanel}>
+            {(activeModule === 'turns' || activeModule === 'evaluation') &&
+              turnTrace.contexts.length > 1 && (
+                <Select
+                  size="xs"
+                  aria-label={t('debug.turns.contextSelection')}
+                  value={turnTrace.contextId ?? '__current__'}
+                  options={[
+                    { value: '__current__', label: t('debug.turns.contextCurrent') },
+                    ...turnTrace.contexts
+                      .map((context, index) => ({
+                        value: context.id,
+                        label: t('debug.turns.contextEntry', {
+                          number: index + 1,
+                          time: new Intl.DateTimeFormat(locale, {
+                            month: '2-digit',
+                            day: '2-digit',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          }).format(context.createdAt),
+                        }),
+                      }))
+                      .reverse(),
+                  ]}
+                  onChange={(value) =>
+                    turnTrace.setContextId(value === '__current__' ? null : value)
+                  }
+                />
+              )}
             <DebugModulePanel
               moduleId={activeModule}
 

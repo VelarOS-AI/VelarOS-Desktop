@@ -24,7 +24,7 @@ export function withoutConversationPreviews(messages: ChatMessage[]): ChatMessag
   return messages.flatMap((message) => {
     if (!message.blocks.some(isPreviewBlock)) return [message]
     const blocks = message.blocks.filter((block) => !isPreviewBlock(block))
-    return isEmpty(blocks) && !message.transactionChanges?.length ? [] : [{ ...message, blocks }]
+    return isEmpty(blocks) ? [] : [{ ...message, blocks }]
   })
 }
 
@@ -128,7 +128,7 @@ export function updateRunMessage(
     let next = kept && !sameBlocks(message.blocks, kept) ? { ...message, blocks: kept } : message
     if (tail && 'segment' in tail && tail.segment === index)
       next = { ...next, blocks: [...next.blocks, ...added] }
-    if (!kept || !isEmpty(next.blocks) || next.transactionChanges?.length) messages.push(next)
+    if (!kept || !isEmpty(next.blocks)) messages.push(next)
     if (tail && 'after' in tail && tail.position === index) {
       const scope = session.messages[last]
       messages.push({

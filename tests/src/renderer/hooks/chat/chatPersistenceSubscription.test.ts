@@ -46,7 +46,6 @@ test('subscription skips unrelated updates but retains hydration, folders, struc
   const folder = {
     ...createFolder({ id: 'folder' }),
     memberSessionIds: ['sub'],
-    activeMemberSessionId: 'sub',
   }
   chatStore.setState({
     chat: { sessions: [session], folders: [folder], activeSessionId: session.id },

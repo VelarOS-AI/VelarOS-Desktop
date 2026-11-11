@@ -2,8 +2,6 @@ import { isPresent, toNullable } from '@velaros-ai/velaros/core'
 
 import type { ChatFolder, ChatSession, ChatState } from '../../runtime/models/chatTypes'
 
-import { isFolderMemberArchived } from './chatFolderArchiveState.pure'
-
 /** 文件夹只是当前会话的可选组织归属。 */
 export function getSelectedChatFolder(state: ChatState): Nullable<ChatFolder> {
   const session = getSelectedChatSession(state)
@@ -16,12 +14,7 @@ export function getSelectedChatSession(state: ChatState): Nullable<ChatSession> 
   if (!session || isPresent(session.archivedAt)) return null
   if (session.folderId === null) return session
   const folder = state.folders.find((entry) => entry.id === session.folderId)
-  if (
-    !folder ||
-    isPresent(folder.archivedAt) ||
-    !folder.memberSessionIds.includes(session.id) ||
-    isFolderMemberArchived(folder, session.id)
-  )
+  if (!folder || isPresent(folder.archivedAt) || !folder.memberSessionIds.includes(session.id))
     return null
   return session
 }

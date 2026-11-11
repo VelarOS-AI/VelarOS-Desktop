@@ -5,11 +5,11 @@ import type { BrowserSiteContext } from '@velaros-ai/capabilities/browser/contra
  * 成员 scratch 目录由宿主注入，实际执行使用时才创建。
  */
 export interface WorkspaceSessionState {
-  /** 每个成员固定拥有的 scratch 执行根（<member>/workspace，system 空间执行根）。 */
+  /** 当前会话固定拥有的基础执行目录。 */
   systemWorkspaceRoot: string
   /** 用户显式添加的项目根目录。 */
   roots: string[]
-  /** 当前默认项目根，相对路径和命令从这里解析。 */
+  /** 当前文件视图的项目根，不影响执行目录。 */
   activeRoot: Nullable<string>
 }
 

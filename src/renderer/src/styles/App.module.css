@@ -7,82 +7,6 @@
   min-height: 0;
 }
 
-.appHeaderLayer {
-  position: relative;
-  z-index: 40;
-  flex: 0 0 auto;
-}
-
-.chatSpaceDock {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  z-index: 30;
-  display: flex;
-  width: min(560px, calc(100% - 32px));
-  height: 32px;
-  align-items: flex-start;
-  justify-content: center;
-  pointer-events: none;
-  transform: translateX(-50%);
-  -webkit-app-region: no-drag;
-}
-
-.chatSpaceDock::before {
-  content: '';
-  position: absolute;
-  top: 8px;
-  left: 50%;
-  width: 34px;
-  height: 3px;
-  border-radius: 999px;
-  background: var(--primary);
-  transform: translateX(-50%);
-}
-
-/*
- * 收起态的**唤出热区**：dock 本体 `pointer-events: none`，靠这块 56×24 的透明区接住鼠标。
- *
- * `z-index: 0` 不能省。它和下面的 `.chatSpaceDock > *` 都是「定位 + 没有 z-index」的元素，
- * 同层里谁在上只看 DOM 顺序，而伪元素 `::after` 排在真实子节点**之后**——于是这块透明区盖住了
- * 展开后正中间那颗空间芯片的上半截，把它的 hover 和点击整个吃掉（正中间是哪颗随空间数量变，
- * 五个空间时是第三颗）。压到 0、让子节点显式抬到 1，热区只在收起态起作用。
- */
-.chatSpaceDock::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 50%;
-  z-index: 0;
-  width: 56px;
-  height: 24px;
-  pointer-events: auto;
-  transform: translateX(-50%);
-}
-
-.chatSpaceDock > * {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 1;
-  width: 100%;
-  opacity: 0;
-  pointer-events: none;
-  transform: translate3d(0, calc(-100% - 6px), 0);
-  -webkit-app-region: no-drag;
-  transition:
-    transform 180ms ease,
-    opacity 180ms ease;
-}
-
-.chatSpaceDock:hover > *,
-.chatSpaceDock:has(:focus-visible) > *,
-.chatSpaceDock:has([data-space-dock-menu-open='true']) > * {
-  opacity: 1;
-  pointer-events: auto;
-  transform: translate3d(0, 0, 0);
-}
-
 .pageTransitionSweep {
   position: absolute;
   inset: 0;
@@ -136,10 +60,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chatSpaceDock > * {
-    transition: none;
-  }
-
   .pageTransitionSweep {
     display: none;
   }

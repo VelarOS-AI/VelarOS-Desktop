@@ -20,11 +20,6 @@ import { ConversationScriptNotice } from '@shared/conversation/ConversationScrip
 import { ConversationTextNotice } from '@shared/conversation/ConversationText'
 import { ConversationThinkingNotice } from '@shared/conversation/ConversationThinking'
 import {
-  ConversationTransactionChangesNotice,
-  isConversationTransactionProjection,
-  transactionChangeKey,
-} from '@shared/conversation/ConversationTransactionChanges'
-import {
   ConversationWidgetNotice,
   isConversationWidgetProjection,
 } from '@shared/conversation/ConversationWidget'
@@ -33,13 +28,7 @@ import { type ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
 import { applyConversationAgentToSession } from './chatStreamConversationAgentState'
 import { applyConversationContentToSession } from './chatStreamConversationContentState'
 import { applyConversationRequestToSession } from './chatStreamConversationContext'
-import {
-  conversationRunMessageId,
-  replaceAt,
-  runSegmentIndexes,
-  updateRunMessage,
-} from './chatStreamConversationMessages'
-import { appendAssistantMessage, createAssistantMessage } from './chatStreamMessage.shared'
+import { replaceAt, runSegmentIndexes, updateRunMessage } from './chatStreamConversationMessages'
 
 /**
  * 产品消息写进会话：脚本卡、交互卡、小部件、子 Agent 线程、回合思考与正文、封存请求、本轮改动。
@@ -62,8 +51,6 @@ export function applyNoticeToSession(
 
     case ConversationRequestNotice:
       return applyConversationRequestToSession(session, event.payload)
-    case ConversationTransactionChangesNotice:
-      return applyConversationTransactionToSession(session, event.payload)
     case ConversationRunChangesNotice:
       return applyConversationRunChangesToSession(session, event.payload)
     default:
@@ -99,40 +86,6 @@ function applyConversationInteractionToSession(
     const index = blocks.findIndex((item) => item.type === 'interaction' && item.id === card.id)
     return index >= 0 ? replaceAt(blocks, index, block) : [...blocks, block]
   })
-}
-
-/** 独立提交事实：没有正文也建消息，按运行、根、事务及生命周期去重。 */
-function applyConversationTransactionToSession(
-  session: ChatSession,
-  payload: unknown
-): ChatSession {
-  if (!isConversationTransactionProjection(payload)) return session
-  const { runId, ...change } = payload
-  const indexes = runSegmentIndexes(session.messages, runId)
-  const last = indexes.at(-1)
-  if (isUndefined(last))
-    return appendAssistantMessage(session, {
-      ...createAssistantMessage([]),
-      id: conversationRunMessageId(runId),
-      transactionChanges: [change],
-    })
-  if (
-    indexes.some((index) =>
-      session.messages[index]?.transactionChanges?.some(
-        (item) => transactionChangeKey(item) === transactionChangeKey(change)
-      )
-    )
-  )
-    return session
-  return {
-    ...session,
-    messages: session.messages.map((item, index) =>
-      index === last
-        ? { ...item, transactionChanges: [...(item.transactionChanges ?? []), change] }
-        : item
-    ),
-    updatedAt: Date.now(),
-  }
 }
 
 /**

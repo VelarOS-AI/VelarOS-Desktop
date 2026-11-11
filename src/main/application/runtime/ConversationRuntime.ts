@@ -1,6 +1,11 @@
 import { isAbsolute, relative, sep } from 'node:path'
 
-import type { ChatDebugTracePage, ChatSendRequest, Person } from '@velaros/ipc'
+import type {
+  ChatDebugTracePage,
+  ChatDebugTraceRequest,
+  ChatSendRequest,
+  Person,
+} from '@velaros/ipc'
 import type { ChatStreamNoticeEvent, StreamStatePayload } from '@velaros/ipc/protocol'
 
 import type { SessionsSpacePort } from '@velaros-ai/capabilities/sessions'
@@ -11,7 +16,6 @@ import type { RuntimeNoteRead } from '@velaros-ai/velaros/contracts'
 import {
   assertPresent,
   isNotUndefined,
-  isObject,
   isPresent,
   isUndefined,
   Log,
@@ -32,11 +36,6 @@ import { ConversationRunChangesNotice } from '../../../shared/conversation/Conve
 import { ConversationScriptNotice } from '../../../shared/conversation/ConversationScript'
 import { ConversationTextNotice } from '../../../shared/conversation/ConversationText'
 import { ConversationThinkingNotice } from '../../../shared/conversation/ConversationThinking'
-import {
-  ConversationTransactionChangesNotice,
-  isConversationTransactionChange,
-  transactionChangeKey,
-} from '../../../shared/conversation/ConversationTransactionChanges'
 import { ConversationWidgetNotice } from '../../../shared/conversation/ConversationWidget'
 import { userFacingError } from '../../../shared/UserFacingError'
 import {
@@ -66,7 +65,10 @@ import type { AgentFeedbackApi } from '../../domain/types/FeedbackTypes'
 import type { PersonMemoryBinding } from '../../domain/types/PersonMemoryTypes'
 import { sha256Hex } from '../../utils/storage'
 import type { PeopleServiceApi } from '../services/PeopleService'
-import { ConversationSessionStore } from '../state/ConversationSessionStore'
+import {
+  type ConversationContextRead,
+  ConversationSessionStore,
+} from '../state/ConversationSessionStore'
 import type { ProductAnalyticsMetricsApi } from '../state/ProductAnalyticsMetrics'
 
 import { ConversationAgentBoard } from './ConversationAgents'
@@ -99,7 +101,7 @@ interface ConversationAuthorization {
 
 /** 会话控制操作遇到运行中的会话怎么办：readActive 读活动运行时；controlActive 改活动运行时，stopAfter 改完停下这一轮。 */
 type SessionControlOptions =
-  | { readActive: true; controlActive?: undefined; stopAfter?: undefined }
+  | { readActive: true; contextId?: string; controlActive?: undefined; stopAfter?: undefined }
   | { controlActive: true; stopAfter: boolean; readActive?: undefined }
 
 /** 回合追踪投到的几块账：脚本卡、子 Agent 线程与脚本卡上的运行中输出。 */
@@ -189,10 +191,10 @@ export interface ConversationRuntimeApi {
   ): ReturnType<VelarosSession['listNotes']>
   /** 读取指定笔记正文。 */
   readNote(sessionId: string, input: RuntimeNoteRead): ReturnType<VelarosSession['readNote']>
-  /** 调试面板：这个会话（或它的一条支线）after 之后的模型回合摘要。 */
+  /** 调试面板按私有执行上下文读取根会话或支线的模型回合。 */
   debugTrace(
     sessionId: string,
-    input?: { branch?: string; after?: number; detailSequence?: number }
+    input?: Omit<ChatDebugTraceRequest, 'sessionId'>
   ): Promise<ChatDebugTracePage>
   /** 停止会话并删除其 Platform 数据。 */
   deleteSession(sessionId: string): Promise<void>
@@ -408,15 +410,30 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   }
 
   /** 调试面板读这个会话（或它的一条支线）的模型回合：运行中读活动运行时，空闲时临时打开控制会话。 */
-  public debugTrace(
-    sessionId: string,
-    input: { branch?: string; after?: number; detailSequence?: number } = {}
-  ) {
+  public debugTrace(sessionId: string, input: Omit<ChatDebugTraceRequest, 'sessionId'> = {}) {
     return this.withSessionHandle(
       sessionId,
-      (handle) => readDebugTrace((query) => handle.trace(query), sessionId, input),
-      { readActive: true },
-      { sessionId: input.branch ?? sessionId, branches: [], turns: [], omitted: 0 }
+      async (handle, selected) => ({
+        ...(await readDebugTrace((query) => handle.trace(query), sessionId, {
+          branch: input.branch,
+          detailSequence: input.detailSequence,
+          after:
+            input.cursor && input.cursor.contextId === selected.context?.id
+              ? input.cursor.sequence
+              : undefined,
+        })),
+        contextId: selected.context!.id,
+        contexts: selected.contexts,
+      }),
+      { readActive: true, contextId: input.contextId },
+      (selected): ChatDebugTracePage => ({
+        contextId: selected.context?.id ?? null,
+        contexts: selected.contexts,
+        sessionId: input.branch ?? sessionId,
+        branches: [],
+        turns: [],
+        omitted: 0,
+      })
     )
   }
 
@@ -449,7 +466,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       sessionId,
       (handle) => operation(handle.session),
       options,
-      missing
+      isNotUndefined(missing) ? () => missing : undefined
     )
   }
 
@@ -459,9 +476,9 @@ export class ConversationRuntime implements ConversationRuntimeApi {
    */
   private async withSessionHandle<T>(
     sessionId: string,
-    operation: (handle: ConversationControlHandle) => Promise<T>,
+    operation: (handle: ConversationControlHandle, selected: ConversationContextRead) => Promise<T>,
     options: SessionControlOptions,
-    missing?: T
+    missing?: (selected: ConversationContextRead) => T
   ): Promise<T> {
     if (!sessionId.trim() || this.closing || this.deleting.has(sessionId))
       throw userFacingError('UNAVAILABLE', '会话正在关闭或身份无效。', {
@@ -476,22 +493,29 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         throw userFacingError('UNAVAILABLE', '会话正在关闭。', {
           key: 'errors.conversation.closing',
         })
-      const state = await this.storage.read(
+      const selected = await this.storage.readContext(
         sessionId,
         authorization.account,
+        options.readActive ? options.contextId : undefined,
         authorization.assertCurrent
       )
-      const context = state?.contexts.find((entry) => entry.id === state.currentContextId)
+      const { context } = selected
       authorization.assertCurrent()
-      const active = this.active.get(sessionId)
+      const running = this.active.get(sessionId)
+      const preparingCurrent =
+        !running?.contextId &&
+        !running?.handle &&
+        (!context || selected.contexts.some((entry) => entry.id === context.id && entry.isCurrent))
+      const active = running?.contextId === context?.id || preparingCurrent ? running : undefined
       if (active) {
         // 摘要可显式约定准备期的空值；正文读取和控制操作必须取得真实句柄。
-        if (!active.handle && !options.controlActive && isNotUndefined(missing)) return missing
-        if (!active.handle)
+        if ((!context || !active.handle) && !options.controlActive && missing)
+          return missing(selected)
+        if (!context || !active.handle)
           throw userFacingError('UNAVAILABLE', '会话正在准备，请稍后再试。', {
             key: 'errors.conversation.sessionPreparing',
           })
-        const result = await this.withActiveHandle(active, operation)
+        const result = await this.withActiveHandle(active, (handle) => operation(handle, selected))
         authorization.assertCurrent()
         if (options.stopAfter) await this.cancel(sessionId)
         authorization.assertCurrent()
@@ -499,14 +523,14 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       }
       const exists = context && (await this.storage.contextExists(sessionId, context.id))
       authorization.assertCurrent()
-      if (!state || !context || !exists) {
-        if (isNotUndefined(missing)) return missing
+      if (!context || !exists) {
+        if (missing) return missing(selected)
         throw userFacingError('NOT_FOUND', 'The conversation has no execution context.', {
           key: 'errors.conversation.noNotes',
         })
       }
       const shellRoot = await this.canonicalExecutionRoot(
-        state.executionRoot,
+        selected.executionRoot!,
         authorization.assertCurrent
       )
       const binding = context.binding
@@ -521,7 +545,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       })
       try {
         authorization.assertCurrent()
-        const result = await operation(handle)
+        const result = await operation(handle, selected)
         authorization.assertCurrent()
         return result
       } finally {
@@ -919,13 +943,14 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         },
         assertCurrent
       )
+      run.contextId = selected.context.id
       const binding = selected.context.binding
       const dataDir = this.storage.contextPath(request.sessionId, selected.context.id)
-      // 项目会话开跑前拍下工作区，收尾时比出这一轮改了哪些文件（回答末尾的改动卡）；与打开会话并行
+      // 本轮项目清单同时用于环境事实与文件观察，运行中新增绑定从下一轮生效。
+      const registered = [...new Set(this.options.projectRoots?.(request.sessionId) ?? [])]
       if (this.options.runChanges) {
-        const registered = this.options.projectRoots?.(request.sessionId) ?? []
         const roots = await Promise.all(
-          [...new Set(registered)].map(async (rootPath) => ({
+          registered.map(async (rootPath) => ({
             rootPath,
             root: await this.storage.resolveWorkspace(rootPath).catch((error: unknown) => {
               Log.tag('ConversationRunChanges').warn('绑定项目不可达，本轮不采集该项目', {
@@ -949,12 +974,10 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         ...configuration,
         feedback: this.options.feedback,
         sessionId: request.sessionId,
-        // 页面端口是人员会话共有资源，不能把它的存在当作浏览器空间的选择。
-        space: request.space ?? 'system',
         features: request.features,
         taskQuery: request.message.textBlocks.join('\n'),
         resourcesDir: this.storage.resourcesPath(request.sessionId),
-        projects: this.options.projectRoots?.(request.sessionId) ?? [],
+        projects: registered,
         handoff: selected.context.handoff,
         shellRoot,
         binding,
@@ -1115,13 +1138,21 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     // 终态与资源释放不等改动卡；后台结果携带原 runId，经同一恢复日志补入对应消息。
     if (changes) {
       const track = changes
-      this.pendingChanges.delete(run)
       const runId = lastTurn ? toNullable(turns.get(lastTurn)) : null
-      const collect = admitted && !signal.aborted && run.presentation?.status !== 'cancelled'
+      let collect = admitted && !signal.aborted && run.presentation?.status !== 'cancelled'
+      // 最终文件状态在释放本轮执行权之前读取，下一轮不会混入本轮差异。
+      if (collect && runId) {
+        try {
+          await track.capture(signal, { turnIds: [...turns.keys()] })
+        } catch (error) {
+          Log.tag('ConversationRunChanges').caught('运行结束时改动采集失败', error)
+          collect = false
+        }
+      }
+      this.pendingChanges.delete(run)
       this.enqueuePostprocessing(request.sessionId, run.completed, async (backgroundSignal) => {
         try {
           if (!collect || !runId) return
-          await track.capture(backgroundSignal, { turnIds: [...turns.keys()] })
           backgroundSignal.throwIfAborted()
           const projection = await track.finish(runId, true, backgroundSignal)
           if (!projection) return
@@ -1258,20 +1289,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           })
           delivered.set(id, trace.requestSummary.fingerprint)
         }
-      }
-      for (const invocation of trace.invocations) {
-        const summary: unknown = invocation.summary
-        if (!isObject(summary) || !('projectChange' in summary)) continue
-        const change = summary.projectChange
-        if (!isConversationTransactionChange(change)) continue
-        const id = `transaction:${trace.runId}:${transactionChangeKey(change)}`
-        if (delivered.has(id)) continue
-        sink.handleEvent({
-          type: 'notice',
-          kind: ConversationTransactionChangesNotice,
-          payload: { ...change, runId: trace.runId },
-        })
-        delivered.set(id, id)
       }
       scripts.trace(trace)
       agents.trace(trace, (executionId) => scripts.cardOf(executionId))

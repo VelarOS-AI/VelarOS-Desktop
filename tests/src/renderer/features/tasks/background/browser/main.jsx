@@ -58,11 +58,7 @@ function ScopeSuspender({ suspend, ids }) {
 function Scene(value) {
   const roster = useMemo(
     () => ({
-      folderGroups: [
-        {
-          members: value.ids.map((memberSessionId) => ({ memberSessionId })),
-        },
-      ],
+      sessions: value.ids.map((id) => ({ id })),
     }),
     [value.ids]
   )

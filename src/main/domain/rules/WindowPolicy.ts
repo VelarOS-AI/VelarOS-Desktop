@@ -1,12 +1,7 @@
 import { toNullable } from '@velaros-ai/velaros/core'
 import type { RuntimePlatform } from '@velaros-ai/velaros/core/platform/contracts'
 
-import {
-  BrowserArtifactsWindowFrameName,
-  BrowserChatPopoutWindowFrameName,
-  BrowserUserScriptsWindowFrameName,
-  ChatCommandConsoleWindowFrameName,
-} from '@shared/constants/windows'
+import { ChatCommandConsoleWindowFrameName } from '@shared/constants/windows'
 
 /**
  * `shell.openExternal` 的协议白名单。
@@ -50,8 +45,7 @@ export function resolveManagedWindowFrameOptions(
   return platform === 'darwin' ? { titleBarStyle: 'hiddenInset' } : { autoHideMenuBar: true }
 }
 
-/** `browser-background` 是浏览器会话的后台页面：装的是网页，不收应用消息，也不算用户开着的窗口。 */
-type VelarWindowKind = 'main' | 'browser-preview' | 'browser-background'
+type VelarWindowKind = 'main' | 'browser' | 'web-search'
 
 interface VelarWindowIdentity {
   kind: VelarWindowKind
@@ -69,12 +63,12 @@ function selectHookTargetWindow<W>(input: {
 export { selectHookTargetWindow }
 export type { VelarWindowIdentity, VelarWindowKind }
 
-type InternalPopoutWindowKind = 'command-console' | 'browser-panel'
+type InternalPopoutWindowKind = 'command-console'
 
 /**
  * `window.open` 的内部放行名单。
  *
- * 这里只认命令台与浏览器面板这几个固定的 frameName，并且初始地址必须是
+ * 只接受命令台的固定 frameName，初始地址必须是
  * about:blank；业务内容由现有 renderer 通过 portal 写入，任意 URL 即使冒用 frameName
  * 也必须继续交给外部导航策略。
  */
@@ -84,76 +78,8 @@ function resolveInternalPopoutWindowKind(input: {
 }): Nullable<InternalPopoutWindowKind> {
   if (input.url !== 'about:blank') return null
   if (input.frameName === ChatCommandConsoleWindowFrameName) return 'command-console'
-  if (
-    input.frameName === BrowserChatPopoutWindowFrameName ||
-    input.frameName === BrowserArtifactsWindowFrameName ||
-    input.frameName === BrowserUserScriptsWindowFrameName
-  )
-    return 'browser-panel'
   return null
 }
 
 export { resolveInternalPopoutWindowKind }
 export type { InternalPopoutWindowKind }
-
-interface BrowserPreviewWorkArea {
-  x: number
-  y: number
-  width: number
-  height: number
-}
-
-interface BrowserPreviewWindowBounds extends BrowserPreviewWorkArea {}
-
-const BrowserPreviewWindowDefaultSize = { width: 320, height: 180 } as const
-export const BrowserPreviewWindowMinimumSize = { width: 240, height: 135 } as const
-const BrowserPreviewWindowMargin = 24
-const BrowserPreviewWindowCascadeStep = 24
-/** 新窗口之间的固定间距；已有窗口的位置和尺寸由用户控制。 */
-const BrowserPreviewWindowGap = 20
-const BrowserPreviewWindowMaxCascadeIndex = 5
-/**
- * 新画中画窗口的位置：从屏幕右下角起往上排，一列排满再往左开一列，挨个避开已经开着的画中画（用户拖过的按它现在的位置算）。
- * 创建时使用固定默认尺寸；整块屏幕都排满了，才退回在右下角按个数错开叠放。
- */
-export function computeBrowserPreviewWindowBounds(
-  workArea: BrowserPreviewWorkArea,
-  occupied: readonly BrowserPreviewWindowBounds[]
-): BrowserPreviewWindowBounds {
-  const availableWidth = Math.max(1, workArea.width - BrowserPreviewWindowMargin * 2)
-  const availableHeight = Math.max(1, workArea.height - BrowserPreviewWindowMargin * 2)
-  const width = Math.min(BrowserPreviewWindowDefaultSize.width, availableWidth)
-  const height = Math.min(BrowserPreviewWindowDefaultSize.height, availableHeight)
-  const right = workArea.x + workArea.width - BrowserPreviewWindowMargin
-  const bottom = workArea.y + workArea.height - BrowserPreviewWindowMargin
-  const columns = Math.max(
-    1,
-    Math.floor((availableWidth + BrowserPreviewWindowGap) / (width + BrowserPreviewWindowGap))
-  )
-  const rows = Math.max(
-    1,
-    Math.floor((availableHeight + BrowserPreviewWindowGap) / (height + BrowserPreviewWindowGap))
-  )
-  for (let column = 0; column < columns; column += 1) {
-    for (let row = 0; row < rows; row += 1) {
-      const slot = {
-        x: right - width - column * (width + BrowserPreviewWindowGap),
-        y: bottom - height - row * (height + BrowserPreviewWindowGap),
-        width,
-        height,
-      }
-      if (!occupied.some((bounds) => overlaps(bounds, slot))) return slot
-    }
-  }
-  const cascadeIndex = occupied.length % (BrowserPreviewWindowMaxCascadeIndex + 1)
-  const offset = Math.min(
-    cascadeIndex * BrowserPreviewWindowCascadeStep,
-    Math.max(0, Math.min(availableWidth - width, availableHeight - height))
-  )
-  return { x: right - width - offset, y: bottom - height - offset, width, height }
-}
-
-/** 两个窗口有没有重叠（贴边不算）。 */
-function overlaps(a: BrowserPreviewWindowBounds, b: BrowserPreviewWindowBounds): boolean {
-  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
-}

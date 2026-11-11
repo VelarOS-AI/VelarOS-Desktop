@@ -4,103 +4,54 @@ import {
   isArray,
   isNonBlankString,
   isNumber,
-  isPresent,
   isString,
   numberOrNull,
   trimmedStringOrEmpty,
 } from '@velaros-ai/velaros/core'
 import { asRecord } from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
 
-/** 当前文件夹注册表格式。 */
-const FolderRegistrySchemaVersion = 2
-/** 归一化文件夹注册表并保留有效的活跃文件夹。 */
+const FolderRegistrySchemaVersion = 3
+
+/** 当前格式的文件夹只保存组织元数据，成员归档由各会话自身保存。 */
 export function normalizeFolderSnapshot(
   value: unknown,
   now: number
 ): Nullable<ChatFolderRegistrySnapshot> {
   const record = asRecord(value)
-  if (!record || record.version !== FolderRegistrySchemaVersion) return null
-  if (!isArray(record.folders)) return null
-
+  if (!record || record.version !== FolderRegistrySchemaVersion || !isArray(record.folders))
+    return null
   const folders = record.folders
     .map((entry) => normalizeEntry(entry, now))
     .filter((entry): entry is ChatFolderRegistryEntry => !!entry)
-
-  const activeSessionId = isNonBlankString(record.activeSessionId) ? record.activeSessionId : null
-
   return {
     version: FolderRegistrySchemaVersion,
-    activeSessionId,
+    activeSessionId: isNonBlankString(record.activeSessionId) ? record.activeSessionId : null,
     folders,
     updatedAt: isNumber(record.updatedAt) ? record.updatedAt : now,
   }
 }
 
-/** 校验单个文件夹的成员与归档状态。 */
+/** 只读取当前组织合同，不保存资源身份或组内活跃成员指针。 */
 export function normalizeEntry(value: unknown, now: number): Nullable<ChatFolderRegistryEntry> {
   const record = asRecord(value)
   if (!record) return null
-  if (Object.hasOwn(record, 'kind') || Object.hasOwn(record, 'surfaceScope')) return null
-
   const id = trimmedStringOrEmpty(record.id)
   if (!id) return null
-  const memberSessionIds = isArray(record.memberSessionIds)
-    ? record.memberSessionIds.filter((memberId): memberId is string => isNonBlankString(memberId))
-    : []
-  const memberSessionIdSet = new Set(memberSessionIds)
-  const archivedMemberIds = new Set<string>()
-  const archivedMembers = isArray(record.archivedMembers)
-    ? record.archivedMembers.flatMap((value) => {
-        const entry = asRecord(value)
-        const memberSessionId = trimmedStringOrEmpty(entry?.memberSessionId)
-        if (
-          !memberSessionId ||
-          !memberSessionIdSet.has(memberSessionId) ||
-          archivedMemberIds.has(memberSessionId) ||
-          !isNumber(entry?.archivedAt)
-        )
-          return []
-        archivedMemberIds.add(memberSessionId)
-        return [{ memberSessionId, archivedAt: entry.archivedAt }]
-      })
-    : []
-
-  // 字段跟随当前合同；完整键集由 normalize-keys 门检查。
   return {
     id,
     title: isString(record.title) ? record.title : '',
-    titleManuallyEdited: !!record.titleManuallyEdited,
     isPinned: !!record.isPinned,
     sidebarOrder: numberOrNull(record.sidebarOrder),
     archivedAt: numberOrNull(record.archivedAt),
-    archivedMembers,
     createdAt: isNumber(record.createdAt) ? record.createdAt : now,
     updatedAt: isNumber(record.updatedAt) ? record.updatedAt : now,
-    memberSessionIds,
-    activeMemberSessionId: isString(record.activeMemberSessionId)
-      ? record.activeMemberSessionId
-      : '',
+    memberSessionIds: isArray(record.memberSessionIds)
+      ? record.memberSessionIds.filter((id): id is string => isNonBlankString(id))
+      : [],
   } satisfies ChatFolderRegistryEntry
 }
 
-/** 成员选择只读取注册表明确记录的身份，不从更新时间或排列顺序猜测。 */
-export function readSelectedMemberSessionId(
-  folder: Pick<ChatFolderRegistryEntry, 'activeMemberSessionId' | 'memberSessionIds'>
-): Nullable<string> {
-  const selected = folder.activeMemberSessionId
-  return selected && folder.memberSessionIds.includes(selected) ? selected : null
-}
-
-/** 启动只预读当前选中的可见成员；没有有效选择时保留欢迎页。 */
+/** 全局选择始终为真实会话身份，归档检查由会话读取边界执行。 */
 export function resolveActiveSessionId(snapshot: ChatFolderRegistrySnapshot): Nullable<string> {
-  const selected = snapshot.activeSessionId
-  if (!selected) return null
-  const folder = snapshot.folders.find((entry) => entry.memberSessionIds.includes(selected))
-  if (
-    folder &&
-    (isPresent(folder.archivedAt) ||
-      folder.archivedMembers?.some((entry) => entry.memberSessionId === selected))
-  )
-    return null
-  return selected
+  return snapshot.activeSessionId
 }

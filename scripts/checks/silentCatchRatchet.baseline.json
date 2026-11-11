@@ -1,7 +1,7 @@
 {
   "note": "静默吞错逃生口的逐文件棘轮基线。任何一格只准降不准升；清理后跑 `bun run scripts:run check:silent-catch:update` 收紧。",
   "totals": {
-    "escapeComment": 27,
+    "escapeComment": 19,
     "catchToEmptyValue": 0,
     "emptyCatchBlock": 0
   },
@@ -15,9 +15,6 @@
     "src/main/domain/rules/AccountSession.ts": {
       "escapeComment": 1
     },
-    "src/main/domain/rules/HistoryPayloads.ts": {
-      "escapeComment": 1
-    },
     "src/main/domain/rules/InspectionProjections.ts": {
       "escapeComment": 1
     },
@@ -26,12 +23,6 @@
     },
     "src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts": {
       "escapeComment": 5
-    },
-    "src/renderer/src/features/browser/hooks/useBrowserUserScriptsPanel.ts": {
-      "escapeComment": 1
-    },
-    "src/renderer/src/features/project/ChatProjectWorkspaceStage.tsx": {
-      "escapeComment": 1
     },
     "src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatGatewayBridges.ts": {
       "escapeComment": 2
@@ -42,17 +33,11 @@
     "src/renderer/src/hooks/debug/debugPreview.utils.ts": {
       "escapeComment": 1
     },
-    "src/renderer/src/pages/ArchivePage.tsx": {
-      "escapeComment": 1
-    },
     "src/renderer/src/utils/app/staleModuleRecovery.ts": {
       "escapeComment": 2
     },
     "src/renderer/src/utils/debug/runtimeInspectionBuffer.ts": {
       "escapeComment": 1
-    },
-    "src/renderer/src/utils/workspace/browserAddress.utils.ts": {
-      "escapeComment": 4
     }
   }
 }

@@ -15,7 +15,7 @@ import {
   findPeerContext,
   formatPeerMessage,
   resolvePeerTarget,
-  throwNotInFolder,
+  throwPeerSourceMissing,
 } from '../../domain/rules/HooksPeers'
 import { HookRendererBridgeReadyTimeoutMs } from '../../domain/rules/HooksWindows'
 import type { SessionLease } from '../../domain/types/AccountTypes'
@@ -59,26 +59,23 @@ export class PeerCoordinationService implements PeerCoordinationApi {
     const target = await this.options.sessions.resolveHookMemberSessionId(input.toSessionId)
     const window = await this.readyWindow(authorization)
     const context = await this.resolveContext(input.fromSessionId)
-    if (!context) throwNotInFolder(input.fromSessionId)
+    if (!context) throwPeerSourceMissing()
     const sessionId = resolvePeerTarget({ context, targetSessionId: target.sessionId })
-    const self = context.folder.members.find((member) => member.sessionId === context.selfSessionId)
+    const self = context.sessions.find((member) => member.sessionId === context.selfSessionId)
     this.effects.send(window, authorization, IpcChannel.Chat_HookSendTask, {
       sessionId,
-      folderId: context.folderId,
       messageId: `peer:${randomUUID()}`,
       timestamp: Date.now(),
       message: formatPeerMessage(context.selfSessionId, toNullable(self?.title), input.message),
       peerOrigin: {
         sessionId: context.selfSessionId,
         title: toNullable(self?.title),
-        folderId: context.folderId,
       },
     })
     return {
       delivered: true,
       fromSessionId: context.selfSessionId,
       toSessionId: sessionId,
-      folderId: context.folderId,
     }
   }
 
@@ -86,7 +83,7 @@ export class PeerCoordinationService implements PeerCoordinationApi {
     const { sessionId } = await this.options.sessions.resolveHookMemberSessionId(rawId)
     const catalog = await this.options.sessions.handleListHookSessions()
     this.assertOpen()
-    return findPeerContext(catalog.folders, sessionId)
+    return findPeerContext(catalog, sessionId)
   }
 
   private assertOpen(): void {

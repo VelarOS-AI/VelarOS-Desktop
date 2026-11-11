@@ -236,7 +236,7 @@ export async function readDebugTrace(
   trace: (query: ActTraceQuery) => Promise<ActTracePage>,
   sessionId: string,
   input: { branch?: string; after?: number; detailSequence?: number } = {}
-): Promise<ChatDebugTracePage> {
+): Promise<Omit<ChatDebugTracePage, 'contextId' | 'contexts'>> {
   const turns: ChatDebugTurn[] = []
   let branches: ActTracePage['branches'] = []
   const fullContent = isNumber(input.detailSequence)

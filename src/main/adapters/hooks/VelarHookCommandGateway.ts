@@ -11,10 +11,9 @@ import {
   normalizeHookError,
   parseHookCommand,
   readHookCommandIdentity,
-  validateHookExecutionTarget,
 } from '../../domain/rules/HooksCommands'
 import type { SessionLease } from '../../domain/types/AccountTypes'
-import type { HookCommandIdentity, HookCommandPolicy } from '../../domain/types/HooksTypes'
+import type { HookCommandIdentity } from '../../domain/types/HooksTypes'
 
 import type { VelarHookRuntimeApi } from './VelarHookRuntime'
 
@@ -30,7 +29,7 @@ export interface VelarHookCommandAdapters {
   provideInput: VelarHookCommandAdapter<'provide_input'>
   focusSession: VelarHookCommandAdapter<'focus_session'>
   captureWindow: VelarHookCommandAdapter<'capture_window'>
-  showBrowserPreview: VelarHookCommandAdapter<'show_browser_preview'>
+  showBrowserWindow: VelarHookCommandAdapter<'show_browser_window'>
   getStatus: VelarHookCommandAdapter<'get_status'>
   getTranscript: VelarHookCommandAdapter<'get_transcript'>
   getDebug: VelarHookCommandAdapter<'get_debug'>
@@ -53,7 +52,6 @@ interface VelarHookCommandGatewayOptions {
   runtime: Pick<VelarHookRuntimeApi, 'recordEvent'>
   adapters: VelarHookCommandAdapters
   sessionAccess: Pick<SessionAccessApi, 'createLease'>
-  policy: HookCommandPolicy
 }
 
 /** 外来命令经过字段校验、账号租约和能力门后才能进入领域适配器。 */
@@ -102,13 +100,6 @@ export class VelarHookCommandGateway implements VelarHookCommandGatewayApi {
       command = { ...command, id: commandId, sessionId: resolved.sessionId }
       this.recordCommandEvent('command.received', command, commandId)
       received = true
-      const targetError = resolved.found
-        ? null
-        : validateHookExecutionTarget(command, this.options.policy)
-      if (targetError) {
-        this.recordCommandEvent('command.rejected', command, commandId, { error: targetError })
-        return { ok: false, commandId, kind: command.kind, status: 'rejected', error: targetError }
-      }
       this.recordCommandEvent('command.accepted', command, commandId)
       const data = await this.dispatch(command, authorization)
       authorization.assertCurrent()
@@ -160,8 +151,8 @@ export class VelarHookCommandGateway implements VelarHookCommandGatewayApi {
         return this.options.adapters.focusSession(command, authorization)
       case 'capture_window':
         return this.options.adapters.captureWindow(command, authorization)
-      case 'show_browser_preview':
-        return this.options.adapters.showBrowserPreview(command, authorization)
+      case 'show_browser_window':
+        return this.options.adapters.showBrowserWindow(command, authorization)
       case 'get_status':
         return this.options.adapters.getStatus(command, authorization)
       case 'get_transcript':

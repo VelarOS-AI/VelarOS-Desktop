@@ -92,7 +92,6 @@ void describe('浏览器配置单源', () => {
 
     assert.deepEqual(normalized.browser, {
       searchEngine: DefaultBrowserSearchEngine,
-      previewWindowEnabled: true,
     })
   })
 
@@ -102,7 +101,7 @@ void describe('浏览器配置单源', () => {
       browser: { searchEngine: 'bing', automationMode: 'external' } as never,
     })
 
-    assert.deepEqual(normalized.browser, { searchEngine: 'bing', previewWindowEnabled: true })
+    assert.deepEqual(normalized.browser, { searchEngine: 'bing' })
   })
 
   void test('非法枚举在持久化边界拒绝，不交给归一化器重复校验', () => {

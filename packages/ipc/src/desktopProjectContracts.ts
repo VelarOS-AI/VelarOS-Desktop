@@ -26,20 +26,6 @@ export interface DesktopProjectGitStatus {
   truncated: boolean
 }
 
-export interface ProjectReadFileResult {
-  path: string
-  content: string
-  totalLines: number
-  startLine: number
-  endLine: number
-  totalChars: number
-  returnedChars: number
-  truncated: boolean
-  hasMore?: boolean
-  remainingLines?: number
-  nextStartLine?: LooseOptional<number>
-}
-
 export interface DesktopProjectRootsChangedEvent {
   sessionId: string
   overview: DesktopSpaceOverview
@@ -55,7 +41,7 @@ export interface DesktopProjectFilesChangedEvent {
 }
 
 export interface DesktopProjectRootAddOptions {
-  /** 默认添加后激活；恢复持久化 roots 时可关闭，避免抢占当前活动工作区。 */
+  /** 默认添加后选中此项目的文件视图；不改变执行目录。 */
   activate?: boolean
 }
 

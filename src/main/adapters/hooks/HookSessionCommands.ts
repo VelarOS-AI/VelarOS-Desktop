@@ -1,17 +1,11 @@
 import { randomUUID } from 'node:crypto'
 
-import type { AppBrowserPreviewWindowRequest } from '@velaros/ipc'
+import type { DesktopBrowserSessionState } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
 import type { BrowserWindow } from 'electron'
 
 import { isEmpty, isFalse, toOptional } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
-
-import {
-  inferWorkspaceSpaceFromBindings,
-  parseOptionalWorkspaceSpaceKind,
-} from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
-import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
 import type { RuntimeInspectionApi } from '../../application/services/RuntimeInspectionService'
 import type { SessionInspectionApi } from '../../application/services/SessionInspectionService'
@@ -20,11 +14,6 @@ import { hookInteractionAnswer } from '../../domain/rules/HooksConfirmation'
 import { normalizeHookText } from '../../domain/rules/HooksEvents'
 import type { SessionLease } from '../../domain/types/AccountTypes'
 import type { SessionExecutionResolver } from '../../domain/types/ConversationTypes'
-import type {
-  HookBrowserFrameSource,
-  HookBrowserPreviewState,
-  VelarHookSendTargetInput,
-} from '../../domain/types/HooksTypes'
 
 import type { HookWindowCommandsApi } from './HookWindowCommands'
 import type { PeerCoordinationApi } from './PeerCoordinationService'
@@ -36,10 +25,7 @@ export interface HookSessionCommandsOptions {
   runtime: Pick<VelarHookRuntimeApi, 'listEvents'>
   sessions: Pick<
     SessionInspectionApi,
-    | 'resolveHookSessionSpace'
-    | 'handleLoadSessionTranscript'
-    | 'handleLoadSessionDebug'
-    | 'handleListHookSessions'
+    'handleLoadSessionTranscript' | 'handleLoadSessionDebug' | 'handleListHookSessions'
   >
   inspection: Pick<RuntimeInspectionApi, 'status' | 'wait'>
   execution: SessionExecutionResolver
@@ -52,13 +38,7 @@ export interface HookSessionCommandsOptions {
     input: { sessionId: string; reason: Nullable<string> },
     authorization: SessionLease
   ): Promise<{ aborted: boolean; retainedInputIds?: string[] }>
-  browserPreview?: {
-    show(input: {
-      target: AppBrowserPreviewWindowRequest
-      ownerWindow: BrowserWindow
-    }): Promise<HookBrowserPreviewState>
-    describe(): HookBrowserFrameSource
-  }
+  showBrowserWindow(sessionId: string): Promise<DesktopBrowserSessionState>
 }
 
 /** 会话命令经当前执行路由控制任务，桌面服务只提供调度、预览和中断反馈端口。 */
@@ -83,12 +63,6 @@ export class HookSessionCommands implements HookSessionCommandsApi {
       activate: command.activate,
       authorization,
     })
-    const space = await this.resolveSendTargetSpace({
-      sessionId,
-      requestedSpace: command.space,
-      workspaceRoot: normalizeHookText(command.workspaceRoot),
-      browserSiteUrl: normalizeHookText(command.browserSiteUrl),
-    })
     const imageAttachments = (command.imageAttachments ?? [])
       .filter((item) => !!item?.data?.trim() && item.mediaType?.startsWith('image/'))
       .slice(0, 4)
@@ -96,11 +70,8 @@ export class HookSessionCommands implements HookSessionCommandsApi {
     const commandId = command.id?.trim() || `hook:${randomUUID()}`
     const task = {
       sessionId,
-      workspaceRoot: toOptional(normalizeHookText(command.workspaceRoot)),
-      space: toOptional(command.space),
       folderId: toOptional(normalizeHookText(command.folderId)),
       activate: command.activate,
-      browserSiteUrl: toOptional(normalizeHookText(command.browserSiteUrl)),
       messageId: commandId,
       message: command.message.trim(),
       config: toOptional(command.config),
@@ -126,7 +97,6 @@ export class HookSessionCommands implements HookSessionCommandsApi {
       sessionId,
       surface,
       windowFocused: !isFalse(command.activate),
-      space,
     }
   }
 
@@ -194,35 +164,12 @@ export class HookSessionCommands implements HookSessionCommandsApi {
     return { delivered: true }
   }
 
-  public readonly showBrowserPreview: HookSessionCommandsApi['showBrowserPreview'] = async (
+  public readonly showBrowserWindow: HookSessionCommandsApi['showBrowserWindow'] = async (
     command,
     authorization
   ) => {
-    const showBrowserPreviewWindow = this.options.browserPreview?.show
-    if (!showBrowserPreviewWindow) {
-      throw new AppError('VALIDATION', 'Browser picture-in-picture window is unavailable.')
-    }
-
-    const sessionId = command.sessionId.trim()
-    const browserScopeId = normalizeHookText(command.browserScopeId)
-    const { window: ownerWindow } = await this.options.windows.focus(sessionId, {
-      authorization,
-    })
     authorization.assertCurrent()
-    const windowState = await showBrowserPreviewWindow({
-      target: {
-        sessionId,
-        browserScopeId: toOptional(browserScopeId),
-        title: normalizeHookText(command.title) ?? `Browser ${browserScopeId ?? sessionId}`,
-        locale: command.locale === 'en-US' ? 'en-US' : 'zh-CN',
-      },
-      ownerWindow,
-    })
-    return {
-      opened: true,
-      ...windowState,
-      frameSource: this.options.browserPreview!.describe(),
-    }
+    return { ...(await this.options.showBrowserWindow(command.sessionId.trim())) }
   }
 
   public readonly getStatus: HookSessionCommandsApi['getStatus'] = async (command) => ({
@@ -318,19 +265,5 @@ export class HookSessionCommands implements HookSessionCommandsApi {
       authorization
     )
     return { ...data }
-  }
-
-  /**
-   * 这条 send 落到哪个空间：已存在的会话按它自己的空间，新建的按调用方给的 `space`，都没有时由绑定参数反推。
-   * 绑定参数必须一起传：不传就只能回落 system，而那是个错的结论。
-   */
-  private async resolveSendTargetSpace(
-    input: VelarHookSendTargetInput
-  ): Promise<WorkspaceSpaceKind> {
-    return (
-      (await this.options.sessions.resolveHookSessionSpace(input.sessionId)) ??
-      parseOptionalWorkspaceSpaceKind(input.requestedSpace, 'hook.send_task.space') ??
-      inferWorkspaceSpaceFromBindings(input)
-    )
   }
 }

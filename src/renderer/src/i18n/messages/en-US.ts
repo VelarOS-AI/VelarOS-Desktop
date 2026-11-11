@@ -19,15 +19,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     title: 'People',
 
     create: 'Create person',
-    resources: {
-      directory: 'Choose directory',
-      files: 'Files',
-      browser: 'Open web page',
-      open: 'Open',
-      url: 'Web address',
-      directoryHint:
-        'Choose a directory before execution starts. Use a new work session for another directory.',
-    },
     memorySettings: {
       description:
         'Memory belongs to each person. Each execution uses one provider; failed memory operations are skipped.',
@@ -258,15 +249,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     title: 'Teams',
   },
   workspace: {
-    systemRoot: 'Daily tasks',
-    systemRootHint: 'Everyday tasks and light coding',
-    systemStartTitle: 'Start with a daily task',
-    projectRoot: 'Project coding',
-    projectRootHint: 'Focused coding bound to a project folder',
-    projectStartTitle: 'Start a project workspace',
-    browserSite: 'Web work',
-    browserSiteHint: 'Automated web tasks in the managed browser',
-    browserStartTitle: 'Start a browser task',
     chatLoadFailed:
       'Could not load conversations. Automatic saving is paused. Restart after fixing the error.',
     folderRegistrySaveFailed: 'Failed to save conversation folders',
@@ -276,204 +258,35 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     folderRegistrySaveFailedHint:
       'The disk write failed. This folder change was not applied; fix the issue and try again.',
     operationFailed: 'Workspace action failed',
-
-    projectCreateLocationHint: 'Will be created in ~/VelarOSProjects',
-
-    newProjectPlaceholder: 'New project',
-
-    projectNameDialogTitle: 'Project name',
-
-    createProject: 'New project',
-
-    openProject: 'Open existing project',
-
-    recentProjects: 'Recent projects',
-
-    launchUsageActivityCell: '{date}: {tokens} tokens',
-
-    launchUsageActivityHint: 'Darker cells mean higher usage',
-
-    launchUsageActivity: 'Daily activity',
-
-    launchUsageFavoriteModel: 'Top model',
-
-    launchUsageCostHint: 'Totals calculable records only; missing data is skipped',
-
-    launchUsageCost: 'Estimated cost',
-
-    launchUsageActiveDaysHint: 'Grouped by local date',
-
-    launchUsageActiveDays: 'Active days',
-
-    launchUsageInputOutput: 'Input {input} / output {output}',
-
-    launchUsageTokens: 'Total tokens',
-
-    launchUsageRange: 'This month',
-
-    launchUsageSubtitle: 'Model usage recorded by VelarOS',
-
-    launchUsageTitle: 'Usage this month',
-
-    launchAriaLabel: 'Available workspaces',
-
-    launchDescription: 'Choose the workspace that fits this task.',
-
-    launchTitle: 'Start from a workspace',
-
-    launchEyebrow: 'VELAROS',
-
-    select: 'Select workspace',
-
-    add: 'Add workspace',
+  },
+  workbench: {
+    startTitle: 'What would you like to do?',
+    person: 'Choose a person',
+    baseSession: 'Base conversation',
+    searchPeople: 'Search your people',
+    browser: 'Browser',
+    projects: 'Projects',
+    addProject: 'Bind project',
+    removeProject: 'Unbind project',
+    files: 'Files',
+    hideFiles: 'Hide files',
+    showFiles: 'Show files',
+    localFiles: 'Local files',
+    expandFiles: 'Expand files',
+    toggleFileTree: 'Toggle file tree',
   },
   browser: {
-    stageTitle: 'Browser',
-    stageLoading: 'Mounting the controlled browser here…',
-    startPage: 'Browser start page',
-    startSearchInput: 'Search or enter address',
-    startSearchPlaceholder: 'Search or enter address',
-    home: 'Home',
-    goBack: 'Back',
-    goForward: 'Forward',
-    reload: 'Reload',
-    addressInput: 'Browser address',
-    switchAddress: 'Switch address',
-    savedSites: 'Saved site addresses',
+    windowTitle: 'Browser',
+    windowBack: 'Back',
+    windowForward: 'Forward',
+    windowReload: 'Reload',
+    windowAddressPlaceholder: 'Enter a URL or search',
+    windowAddressLabel: 'URL or search',
+    windowOpen: 'Go',
+    windowReadFailed: 'Unable to read the page. Reopen the browser.',
+    windowNavigateFailed: 'Page action failed. Please try again.',
+    windowOpenFailed: 'Unable to open this address. Check it and try again.',
     navigationFailed: 'Navigation failed',
-    pageUnavailable: 'This site can’t be reached',
-    pageUnavailableDescription: '{site} could not be loaded.',
-    pageUnavailableTry: 'Try:',
-    pageUnavailableCheckNetwork: 'Checking the network connection',
-    pageUnavailableCheckProxy: 'Checking proxy, firewall, and DNS settings',
-    captureScreenshot: 'Capture screenshot',
-    emulatedViewport: 'Emulated page viewport',
-    switchToDesktopViewport: 'Switch to desktop site',
-    switchToFullscreenViewport: 'Fill browser area',
-    switchToMobileViewport: 'Switch to mobile site',
-    viewportFailed: 'Failed to switch browser view',
-    viewportResolution: 'Page resolution',
-    viewportResolutionDescription:
-      'Choose a common device preset, or drag the canvas edges to resize it.',
-    viewportGroupDesktop: 'Desktop',
-    viewportGroupTablet: 'Tablet',
-    viewportGroupPhone: 'Phone',
-    viewportPresetDesktopFhd: 'PC · Full HD',
-    viewportPresetMacBook14: 'MacBook 14-inch',
-    viewportPresetLaptop1440: 'Laptop · 1440',
-    viewportPresetLaptop1366: 'Laptop · 1366',
-    viewportPresetIPadAir: 'iPad Air',
-    viewportPresetIPadPro11: 'iPad Pro 11-inch',
-    viewportPresetIPhoneProMax: 'iPhone 14 Pro Max',
-    viewportPresetIPhoneStandard: 'iPhone 13 / 14',
-    viewportPresetPixel7: 'Pixel 7',
-    viewportPresetGalaxyS20: 'Galaxy S20',
-    viewportWidth: 'Width',
-    viewportHeight: 'Height',
-    applyViewport: 'Apply',
-    resizeViewport: 'Drag to resize the page viewport',
-    moreActions: 'More browser actions',
-    pageZoom: 'Page zoom',
-    zoomIn: 'Zoom in',
-    zoomOut: 'Zoom out',
-    resetZoom: 'Reset zoom',
-    zoomFailed: 'Zoom failed',
-    zoomUnavailable: 'This browser page cannot adjust zoom yet.',
-    openScreenshot: 'Open screenshot',
-    screenshotAddedToComposer: 'Added to the chat input',
-    screenshotAttachFailed: 'Screenshot saved, but could not be added to the chat input',
-    screenshotSaved: 'Saved',
-    screenshotFailed: 'Screenshot failed',
-    finishPickingElement: 'Finish element picking',
-    workspaceArtifacts: 'Saved items',
-    workspaceArtifactsEmpty: 'Nothing saved for this site yet.',
-    workspaceArtifactsRefresh: 'Refresh',
-    workspaceArtifactsOpen: 'Open',
-    workspaceArtifactsReveal: 'Show in folder',
-    workspaceArtifactsOpenFolder: "Open this site's folder",
-    workspaceArtifactsNoPreview: 'No preview for this kind of file; open it instead.',
-    workspaceArtifactsTruncated: '… {count} more characters not shown',
-    workspaceArtifactsCopyPath: 'Copy path',
-    workspaceArtifactsCopiedPath: 'Path copied',
-    workspaceArtifactsCount: '{count} items',
-    workspaceArtifactsKindEmpty: 'No {kind} yet.',
-    workspaceArtifactKindScreenshot: 'Screenshots',
-    workspaceArtifactKindExport: 'Exports',
-    workspaceArtifactKindRecording: 'Recordings',
-    workspaceArtifactKindDiagnostic: 'Diagnostics',
-    workspaceArtifactKindFile: 'Files',
-    workspaceArtifactKindTabLabel: '{kind}, {count} items',
-    userScripts: 'Page scripts',
-    userScriptsNoActivePage: 'No active page',
-    userScriptsGlobal: 'Enable page scripts',
-    userScriptsGlobalEnabledHint: 'Matching scripts load when a page navigates.',
-    userScriptsGlobalDisabledHint: 'All automatic script loading is paused.',
-    userScriptsFilter: 'Filter page scripts',
-    userScriptsCurrentSite: 'This site',
-    userScriptsAll: 'All',
-    userScriptsErrors: 'Errors',
-    userScriptsEmpty: 'No page scripts yet. Import a plain JavaScript file or create one.',
-    userScriptsCurrentSiteEmpty: 'No scripts match the current page.',
-    userScriptsErrorsEmpty: 'No script errors.',
-    userScriptsImport: 'Import JavaScript',
-    userScriptsCreate: 'Create script',
-    userScriptsEdit: 'Edit script',
-    userScriptsRunNow: 'Run now',
-    userScriptsRunNowNotMatched: 'This script does not match the current page.',
-    userScriptsReloadHint:
-      'Enable and disable changes apply on the next navigation. Reload the page to apply them now.',
-    userScriptsToggleScript: 'Enable {name}',
-    userScriptsDelete: 'Delete {name}',
-    userScriptsMoveUp: 'Move {name} up',
-    userScriptsMoveDown: 'Move {name} down',
-    userScriptsDeleteConfirm: 'Delete “{name}”? This cannot be undone.',
-    userScriptsStatusError: 'Error',
-    userScriptsStatusOff: 'Off',
-    userScriptsStatusInjected: 'Injected',
-    userScriptsStatusSkipped: 'Unsupported',
-    userScriptsStatusReady: 'Ready',
-    userScriptsStatusNotMatched: 'Not matched',
-    userScriptsOriginAgent: 'Agent',
-    userScriptsOriginImported: 'Imported',
-    userScriptsOriginUser: 'User',
-    userScriptsRisk: 'Elevated access',
-    userScriptsRiskHint:
-      'This script uses the page main world or matches a very broad set of sites.',
-    userScriptsEditorDescription:
-      'Use narrow match rules. Scripts run automatically only when both the global and script switches are enabled.',
-    userScriptsEditorRisk:
-      'This script can affect page-owned JavaScript or a broad set of sites. Review the source and match rules before enabling it.',
-    userScriptsEditorEmpty: 'Pick a script on the left to edit it, or create a new one.',
-    userScriptsDiscardConfirm: 'Discard the unsaved changes to this script?',
-    userScriptsFieldName: 'Name',
-    userScriptsFieldVersion: 'Version',
-    userScriptsFieldDescription: 'Description',
-    userScriptsFieldRunAt: 'Run at',
-    userScriptsFieldWorld: 'Execution world',
-    userScriptsWorldIsolated: 'Isolated (recommended)',
-    userScriptsWorldMain: 'Page main world',
-    userScriptsFieldMatches: 'Match rules (one per line)',
-    userScriptsFieldExcludes: 'Exclude rules (one per line)',
-    userScriptsFieldSource: 'JavaScript source',
-    userScriptsFieldEnabled: 'Enable after saving',
-    userScriptsFieldEnabledHint:
-      'Agent-created scripts remain off until you explicitly enable them.',
-
-    resizeLinkedChat: 'Resize browser linked chat',
-
-    hideLinkedChat: 'Hide linked chat',
-
-    showLinkedChat: 'Show linked chat',
-
-    hideWorkspacePanel: 'Hide browser area',
-
-    showWorkspacePanel: 'Show browser area',
-
-    openLinkedChatWindow: 'Pop out chat',
-
-    linkedChatWindow: 'Current session chat',
-
-    linkedChat: 'Current session',
   },
   sidebar: {
     updateAvailableLabel: 'Download VelarOS {version}',
@@ -540,49 +353,24 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     terminateBackgroundTasksErrorTitle: 'Failed to stop background tasks',
     terminateBackgroundTasksErrorFallback:
       'Something went wrong while stopping background tasks for this session.',
-    browserPreviewTitle: 'Browser observation',
-    browserPreviewWaiting: 'Waiting for this session to open a browser page…',
-    browserPreviewInvalid: 'Invalid observation window target — no browser page to follow.',
-    browserPreviewNeverReady: 'No live frames for this page.',
-
-    addWorkspaceToFolder: 'Add workspace to this folder',
 
     sessions: 'Conversations',
   },
   archive: {
     title: 'Archive',
-    subtitle:
-      'Archived folders and workspaces stay out of the sidebar while their messages and workspace data remain available.',
-    searchPlaceholder: 'Search archived folders and workspaces',
+    searchPlaceholder: 'Search archived folders and conversations',
     sectionFolders: 'Archived chats',
-    sectionWorkspaces: 'Archived workspaces inside chats',
     sectionSessions: 'Archived chats',
-    folderCount: '{count} folders',
-    workspaceCount: '{count} archived workspaces',
-    spaceSystem: 'System',
-    spaceProject: 'Project',
-    spaceBrowser: 'Browser',
     restore: 'Unarchive',
-    restoring: 'Restoring…',
     deletePermanently: 'Delete permanently',
     emptyTitle: 'Archive is empty',
-    emptyDescription: 'Folders and workspaces you archive will appear here.',
     noResultsTitle: 'No matching sessions',
-    noResultsDescription: 'Try a different search term.',
     deleteDialogTitle: 'Permanently delete "{title}"?',
     deleteDialogDescription:
       'Messages, workspace state, and checkpoints in this session will be permanently deleted. This cannot be undone.',
-    deleteWorkspaceDialogDescription:
-      'Messages, workspace state, and checkpoints in this workspace will be permanently deleted. Its folder and other workspaces are not affected. This cannot be undone.',
-    restoreWorkspaceDialogTitle: 'Restore only the workspace "{title}"?',
-    restoreWorkspaceDialogDescription:
-      'The chat returns to the sidebar showing just this workspace; the other {count} workspaces become individually archived and can be restored one by one later.',
-    restoreWorkspaceConfirmAction: 'Restore only this workspace',
     deleteConfirmAction: 'Delete permanently',
     deleteErrorTitle: 'Failed to permanently delete session',
-    deleteErrorFallback: 'Something went wrong while deleting the session. Please try again.',
     restoreErrorTitle: 'Failed to unarchive session',
-    restoreErrorFallback: 'Something went wrong while restoring the session. Please try again.',
   },
   chat: {
     virtualPasteReference: 'Paste reference {id}: {title} ({charCount} chars, {lineCount} lines)',
@@ -655,9 +443,12 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     goalDockActionRemove: 'Remove goal',
     fileLinkUnavailable: 'The file does not exist or is unavailable to this conversation.',
     fileChangeOpenErrorTitle: 'Failed to open file',
-    fileChangeSummaryFilesChanged: '{count} files changed',
+    fileChangeSummaryObserved: 'Run changes · {count} files',
+    fileChangeSummaryControlled: 'Transaction records · {count} files',
+    fileChangeSummaryPreviouslyDirty: '{count} of these files already had changes before the run',
+    fileChangeSummaryGitBaselineUnavailable: 'The initial Git status could not be read',
     fileChangeSummaryReview: 'Review',
-    fileChangeSummaryUnavailable: "Couldn't read this run's file changes",
+    fileChangeSummaryUnavailable: 'Some files could not be compared',
     fileChangeSummaryPatchOmitted: 'Too large to keep a line-by-line diff',
     fileChangeSummaryMoreFiles: '{count} more files not listed',
     preflightProviderTitle: 'Current model provider is unavailable',
@@ -766,6 +557,9 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     turns: {
       loadDetails: 'Load full turn',
       branchRoot: 'Main session',
+      contextSelection: 'Execution context',
+      contextCurrent: 'Follow current execution',
+      contextEntry: 'Execution {number} · {time}',
       branch: {
         agent: 'Sub-task {number}',
         search: 'Search {number}',
@@ -898,11 +692,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     emptyDirectory: 'Directory is empty',
     diffReadOnlyHint: 'Read-only diff view',
     resizeFilePane: 'Resize file pane',
-    expandWorkspaceStage: 'Expand workspace stage',
-    restoreWorkspaceStage: 'Restore workspace stage',
-    toggleFileTree: 'Toggle file tree',
-    showWorkspaceStage: 'Show workspace stage',
-    hideWorkspaceStage: 'Hide workspace stage',
     resizeWorkspaceStagePanes: 'Resize workspace stage panes',
   },
   userActionForm: {
@@ -946,9 +735,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     languageHint: 'Switch the desktop interface language.',
     browserPreferencesTitle: 'Browser',
     browserSearchEngineLabel: 'Browser search engine',
-    browserPreviewWindowLabel: 'Browser preview window',
-    browserPreviewWindowHint:
-      'Watch browser tasks in a floating window. Turning this off closes existing previews and prevents new ones from opening.',
     browserSearchEngineHint:
       'Used for keyword input in the address bar. Failed Google searches fall back to Bing.',
     browserSearchEngineGoogleLabel: 'Google',
@@ -1071,22 +857,18 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     guideAnswerExpired: 'This guide has ended or its response has already been handled.',
 
     workspaceIslandBody:
-      'The island at the top shows the workspaces in this conversation. Switch between them quickly or add a project or web workspace so one goal can continue across environments.',
+      'Choose a person, open the browser, or bind projects here. Your conversation stays in place.',
 
-    workspaceIslandTitle: 'Switch workspaces from the top island',
-
-    workspacePickerBody:
-      'Back on the main screen, choose Daily tasks, Project development, or Web workspace in the highlighted area. VelarOS opens the matching environment when you click one.',
-
-    workspacePickerTitle: 'Choose a workspace to begin',
+    workspaceIslandTitle: 'Add what your task needs',
 
     openChatBody: 'Click the highlighted Chat item on the left to return to workspace selection.',
 
     openChatTitle: 'Click Chat to open the main screen',
 
-    stageWorkspaceBody: 'Choose a task environment and switch workspaces from the top island.',
+    stageWorkspaceBody:
+      'Start with a base conversation and add people, the browser, or projects when needed.',
 
-    stageWorkspaceTitle: 'Workspaces and the island',
+    stageWorkspaceTitle: 'One workbench',
   },
   tasksPage: {
     backgroundTitle: 'Background tasks',
@@ -1123,10 +905,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
         'The execution identity or account differs from the saved binding. Start new work.',
       sessionBindingInvalid:
         'The execution session’s person binding could not be read. Existing data was preserved.',
-      resourceLocked: 'This work has started. Create a new work session to use another directory.',
-      resourceUnavailable:
-        'The selected directory is unavailable. Check the directory and try again.',
-      browserUnavailable: 'The selected page is unavailable. Check the address and try again.',
     },
     config: {
       unavailable: 'The settings service is unavailable.',
@@ -1181,8 +959,9 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       consoleUnavailable: 'The command could not start in the console: {command}',
     },
     peer: {
-      notInFolder: 'This session is not part of any conversation, so it has no peer sessions.',
-      selfTarget: 'A session cannot message itself. Pick another session in this conversation.',
+      selfTarget: 'A session cannot message itself. Pick another session.',
+      sourceMissing: 'The source session is not in the visible directory.',
+      targetMissing: 'The target session is not in the visible directory.',
       outsideFolder:
         'Session {sessionId} is not in this conversation. Peer messages stay within one conversation.',
       noWindow: 'The main window is unavailable, so the peer message could not be delivered.',
@@ -1221,7 +1000,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     browserWorkspace: {
       urlRequired: 'The browser workspace address cannot be empty.',
       urlInvalid: 'Invalid browser address: {url}',
-      pathRequired: 'The browser workspace file path is required.',
       siteNotEntered: 'This session has not opened a website yet.',
       userScriptUrlMismatch: "The current page doesn't match this script's rules: {url}",
     },
@@ -1229,10 +1007,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       loadTimeout: 'The page did not finish loading within {seconds} s: {url}',
       fileDownload:
         "This address is a file to download, {filename} ({mimeType}), not a web page, so read cannot read it. Download it first (for example: curl -L -o '{filename}' '{url}'), then read the downloaded file.",
-    },
-    browserPreview: {
-      noFramePort: 'Browser preview is unavailable in this host.',
-      sitePending: 'This browser session has not opened a site yet. Waiting for the page.',
     },
     assistance: {
       translationEmpty: 'There is no reasoning text to translate.',
@@ -1273,12 +1047,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
         'The local credential key is corrupted. Please configure the affected credentials again.',
       credentialPayloadInvalid:
         'The local credential data is corrupted. Please configure the affected credentials again.',
-
-      projectNameInvalid: 'Invalid project name. Enter a valid directory name.',
-      projectOutsideRoot: 'The project directory is outside the default project space.',
-      projectExists: 'A project directory with this name already exists. Choose another name.',
-      projectCreateFailed:
-        'Failed to create the project directory. Check directory permissions and try again.',
     },
   },
 })

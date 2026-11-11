@@ -90,7 +90,7 @@ void test('项目选择不改变会话执行目录及其相对路径', async () 
         { path: second, active: false, exists: false },
       ]
     )
-    service.setSystemWorkspaceActive('member')
+    service.clearActiveProjectRoot('member')
     assert.equal(service.getOverview('member').activeProjectRoot, null)
     assert.equal(service.getExecutionRootPath('member'), directories.scratchPath('member'))
     assert.equal(
@@ -121,6 +121,41 @@ void test('known-root queries never create a session and only confirm roots that
   }
 })
 
+void test('项目绑定在重启后恢复，移除绑定只更新资源配置', async () => {
+  const fixture = await createFixture()
+  try {
+    const first = join(fixture.root, 'first')
+    const second = join(fixture.root, 'second')
+    await mkdir(first)
+    await writeFile(join(first, 'keep.txt'), '用户内容')
+    fixture.service.addRoot('member', first)
+    fixture.service.addRoot('member', second, { activate: false })
+    await fixture.service.close()
+    const reopened = new WorkspaceRootService({ directories: fixture.directories })
+    try {
+      assert.deepEqual(
+        reopened.getOverview('member').projectRoots.map(({ path }) => path),
+        [first, second]
+      )
+      assert.equal(reopened.getOverview('member').activeProjectRoot, first)
+      reopened.removeRoot('member', first)
+      assert.equal(reopened.getOverview('member').activeProjectRoot, null)
+      assert.equal(await readFile(join(first, 'keep.txt'), 'utf8'), '用户内容')
+      assert.equal(existsSync(fixture.directories.scratchPath('member')), false)
+      assert.deepEqual(
+        JSON.parse(
+          await readFile(join(fixture.directories.sessionPath('member'), 'resources.json'), 'utf8')
+        ).projectRoots,
+        [second]
+      )
+    } finally {
+      await reopened.close()
+    }
+  } finally {
+    await fixture.close()
+  }
+})
+
 void test('root notifications cannot let a consumer mutate another consumer state', async () => {
   const fixture = await createFixture()
   const { service, root } = fixture
@@ -138,7 +173,7 @@ void test('root notifications cannot let a consumer mutate another consumer stat
     service.addRoot('member', join(root, 'project'))
     assert.deepEqual(events, [['member']])
     unsubscribe()
-    service.setSystemWorkspaceActive('member')
+    service.clearActiveProjectRoot('member')
     assert.deepEqual(events, [['member'], ['member']])
   } finally {
     await fixture.close()
@@ -186,26 +221,29 @@ void test('deletion shares a receipt, revokes admission immediately, and preserv
   }
 })
 
-void test('a failed cleanup still drops the binding and reports the failure', async () => {
+void test('a failed deletion reports failure and retains the persisted resource configuration', async () => {
   const fixture = await createFixture()
   const { root, directories } = fixture
   const failure = new Error('injected directory failure')
+  let failing = false
   const deleted: string[] = []
   const service = new WorkspaceRootService({
     onSessionDeleted: (id) => deleted.push(id),
     directories: {
       ...directories,
       sessionPath: (id) => {
-        if (id === 'bad') throw failure
+        if (id === 'bad' && failing) throw failure
         return directories.sessionPath(id)
       },
     },
   })
   try {
     service.addRoot('bad', join(root, 'project'))
+    failing = true
     await assert.rejects(service.deleteSession('bad'), (error) => error === failure)
     assert.deepEqual(deleted, [])
-    assert.equal(service.getActiveRootPath('bad'), null)
+    failing = false
+    assert.equal(service.getActiveRootPath('bad'), join(root, 'project'))
   } finally {
     await service.close()
     await fixture.close()

@@ -12,11 +12,8 @@ const VelarosForbiddenImports: Readonly<Record<string, string>> = {
 const VelarosNoTailwindMarker = '@velaros-no-tailwind'
 
 const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
-  // 浏览器 webview 分区登记与视口设备语义：主进程装权限基线、渲染层挂 webview 共用同一份。
-  'browser/browserViewport.ts',
-  'browser/browserWebviewPartition.ts',
-  'capabilities/DesktopCapabilityScopeDescriptors.ts',
-  'capabilities/DesktopCapabilityScopes.ts',
+  // 浏览器分区登记：浏览器窗口与主进程权限基线共用。
+  'browser/browserPartition.ts',
   // Desktop 账号广播与界面状态共用内容判定，同步时间不表示产品数据变化。
   'CloudAccountSnapshot.ts',
   // 产品会话搜索的词项、高亮与摘要规则；复用 Core 的 Unicode 边界。
@@ -27,7 +24,6 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'conversation/ProductConversation.ts',
   // 父子与同组通信投影为 Desktop 私有引导消息；主进程与 renderer 共用，Core 无对应产品语义。
   'conversation/ConversationCommunication.ts',
-  // Team 主进程持久输入与 renderer 快照投影共用的产品 notice。
   // Desktop 将 ScriptAct 预览投影到已有聊天流的私有 notice，不属于 Platform 执行契约。
   'conversation/ConversationText.ts',
   // Desktop 可靠流的脚本执行卡 notice 信封；调用摘要直接引用 Platform，shared 只存产品协议。
@@ -42,10 +38,6 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'conversation/ConversationCommandOutput.ts',
   // 本轮改动卡的 notice 信封与校验；改动由主进程拿工作区检查点比出，随运行消息落盘，渲染层读回时再校验。
   'conversation/ConversationRunChanges.ts',
-  // Desktop 事务改动卡的 notice、持久化投影与边界校验；两端共用产品协议，不承载项目事务实现。
-  'conversation/ConversationTransactionChanges.ts',
-  // 旧会话读入时换掉退役块（HTML 制品、旧动作卡、没有来源的产品卡）；主进程与渲染层共用同一套换法。
-  'conversation/RetiredConversationBlocks.ts',
   // 主进程与调试面共用的封存请求 notice，正文投影来自 Platform。
   'conversation/ConversationRequest.ts',
   // 模型思考摘要按回合投影到已有聊天流的私有 notice，思考本身来自 Platform 的 reasoning 事件。

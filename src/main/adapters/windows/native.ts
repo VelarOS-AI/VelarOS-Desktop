@@ -1,13 +1,9 @@
 import { access, stat } from 'node:fs/promises'
 
-import type {
-  DesktopBrowserScreenshotRequest,
-  SystemOpenPathResult,
-  SystemRevealPathResult,
-} from '@velaros/ipc'
+import type { SystemOpenPathResult, SystemRevealPathResult } from '@velaros/ipc'
 import { BrowserWindow, dialog, type IpcMainInvokeEvent, shell } from 'electron'
 
-import { isFiniteNumber, Log, optionalWhen, toNullable } from '@velaros-ai/velaros/core'
+import { Log, toNullable } from '@velaros-ai/velaros/core'
 import { readStringScalar } from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
 
 import { userFacingError } from '@shared/UserFacingError'
@@ -26,18 +22,6 @@ export function withResolvedDesktopSession<T extends SessionRequest>(
       readStringScalar(request?.sessionId) ??
       `window:${BrowserWindow.fromWebContents(event.sender)?.id ?? 0}`,
   } as ResolvedSessionRequest<T>
-}
-
-/** 浏览器截图借用发送窗口的会话，只交付有限的尺寸值。 */
-export function normalizeDesktopBrowserScreenshotRequest(
-  event: IpcMainInvokeEvent,
-  request?: LooseOptional<DesktopBrowserScreenshotRequest>
-): DesktopBrowserScreenshotRequest {
-  return {
-    ...withResolvedDesktopSession(event, request),
-    width: optionalWhen(isFiniteNumber, request?.width),
-    height: optionalWhen(isFiniteNumber, request?.height),
-  }
 }
 
 /** 用户选择本机目录，取消或空结果统一返回 null。 */

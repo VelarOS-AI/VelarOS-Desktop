@@ -153,7 +153,6 @@ export function applyConversationAgentToSession(
               relation: 'parent',
               sessionId: session.id,
               title: session.title,
-              folderId: session.folderId,
             },
             text: event.payload.text,
             timestamp: event.timestamp!,

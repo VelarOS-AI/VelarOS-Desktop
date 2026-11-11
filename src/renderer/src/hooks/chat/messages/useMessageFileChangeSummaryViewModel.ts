@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 
-import type { ConversationRunChanges } from '@shared/conversation/ConversationRunChanges'
+import type { RunFileChanges } from '@shared/conversation/ConversationRunChanges'
 import { useI18n } from '@/i18n/core/I18nContext'
 import {
   buildMessageFileChangeSummaryModel,
@@ -13,7 +13,7 @@ interface MessageFileChangeSummaryViewModel extends MessageFileChangeSummaryMode
 }
 /** 本轮受控写入只展开归档的逐次差异，不读取磁盘倒推历史。 */
 export function useMessageFileChangeSummaryViewModel(
-  changes: Nullable<ConversationRunChanges>
+  changes: Nullable<RunFileChanges>
 ): MessageFileChangeSummaryViewModel {
   const { t } = useI18n()
   const omittedLabel = t('chat.fileChangeSummaryPatchOmitted')

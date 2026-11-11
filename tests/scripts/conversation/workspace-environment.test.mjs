@@ -96,7 +96,6 @@ async function open(t, project = false, launchWorker = false) {
       binding: { executionIdentity: work, authorizationScope: work },
     }),
     sessionId: 'session',
-    space: 'system',
     resourcesDir: join(work, 'resources'),
     projects: project ? [cwd] : [],
     handoff: null,
@@ -173,7 +172,6 @@ test('引用默认能力时需要能力服务', async (t) => {
   const host = new WorkspaceSession({ shells, nodeExecutable: process.execPath })
   for (const selection of [
     {
-      space: 'system',
       person: {
         id: '11111111-1111-4111-8111-111111111111',
         name: 'Fixture',
@@ -182,7 +180,6 @@ test('引用默认能力时需要能力服务', async (t) => {
         createdAt: 1,
         configuration: {
           capabilities: ['example-feature'],
-          tools: [],
           instructions: '',
           preferences: { language: 'auto', responseStyle: 'concise' },
         },

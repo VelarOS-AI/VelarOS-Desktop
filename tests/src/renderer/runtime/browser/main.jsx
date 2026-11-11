@@ -17,7 +17,7 @@ Object.assign(window, {
   startupProof: {
     unhandled,
     mount: () => {
-      if (window.location.hash.startsWith('#/browser-preview')) {
+      if (window.location.hash.startsWith('#/browser?')) {
         flushSync(() => root.render(<RootRuntime />))
         return
       }

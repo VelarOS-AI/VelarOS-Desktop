@@ -34,7 +34,6 @@ VelarOS Desktop 内维护的架构检查工具，统一提供 CLI、检查引擎
 | `velaros/renderer-registries`                                  | 页面注册表单一来源                                                                                                        |
 | `velaros/main-bundle-platform-packages`                        | 主进程对 `@velaros-ai/*` 只用静态导入，内联与外部 ESM 名单完整互斥                                                        |
 | `velaros/model-runtime-composition`                            | 模型运行时只在 bootstrap 创建                                                                                             |
-| `velaros/no-enum-dispatch-regression`                          | 空间差异查空间描述，不对 `WorkspaceSpaceKind` 写分支                                                                      |
 | `velaros/renderer-styles`                                      | 样式集中到 styles、CSS Module 写法、`--ui-*` 已声明、样式主文件名不重复                                                   |
 | `velaros/shared-core-single-source`                            | `src/shared` 只放登记过的产品私有契约，不复制 core 的实现                                                                 |
 | `imports/layer-boundaries`                                     | shared、renderer、preload、main 四层互不越界                                                                              |

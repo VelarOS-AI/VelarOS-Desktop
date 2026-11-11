@@ -1,8 +1,7 @@
 import type {
-  DesktopCapabilityScope,
   VelarHookCommand,
   VelarHookHttpEndpoint,
-  VelarHookSessionFolderSummary,
+  VelarHookSessionMemberSummary,
 } from '@velaros/ipc'
 
 /** PNG 快照的持久化输入；目录缺席时采用宿主默认目录。 */
@@ -36,45 +35,13 @@ export interface VelarHookEndpointRecord extends VelarHookHttpEndpoint {
 /** 命令登记所需的身份字段，非法载荷不会进入领域适配器。 */
 export type HookCommandIdentity = Pick<VelarHookCommand, 'kind' | 'id' | 'source' | 'sessionId'>
 
-/** 组合根提供当前产品能力事实，网关不加载无人值守执行器。 */
-export interface HookCommandPolicy {
-  spaces: ReadonlyArray<{
-    id: DesktopCapabilityScope
-    binding: 'root' | 'site' | 'none'
-  }>
-}
-
 export interface HookCommandError {
   code: string
   message: string
 }
 
-/** 发送目标：成员身份，以及新建成员时的空间与绑定参数。 */
-export interface VelarHookSendTargetInput {
-  sessionId: string
-  requestedSpace: LooseOptional<string>
-  workspaceRoot: LooseOptional<string>
-  browserSiteUrl: LooseOptional<string>
-}
-
-/** 同伴操作使用当前会话目录的组归属。 */
+/** 同伴操作只寻址当前目录中的真实会话。 */
 export interface PeerContext {
-  folderId: string
-  folder: VelarHookSessionFolderSummary
   selfSessionId: string
-}
-/** 桌面原生观察窗的状态回执。 */
-export interface HookBrowserPreviewState {
-  windowId: number
-  visible: boolean
-  alwaysOnTop: boolean
-  movable: boolean
-  resizable: boolean
-  bounds: { x: number; y: number; width: number; height: number }
-}
-/** 观察窗的帧能力描述。 */
-export interface HookBrowserFrameSource {
-  available: boolean
-  reason: 'ok' | 'no-frame-port'
-  message: string
+  sessions: readonly VelarHookSessionMemberSummary[]
 }

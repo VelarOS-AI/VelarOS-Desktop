@@ -73,18 +73,11 @@ export class SessionSearchService implements SessionSearchServiceApi {
   private async buildIndex(): Promise<SearchSession[]> {
     const folders = (await this.options.folders.load())?.folders ?? []
     const byMember = new Map(
-      folders
-        .filter((folder) => !isPresent(folder.archivedAt))
-        .flatMap((folder) => {
-          const archived = new Set(folder.archivedMembers?.map((member) => member.memberSessionId))
-          return folder.memberSessionIds
-            .filter((id) => !archived.has(id))
-            .map((id) => [id, folder] as const)
-        })
+      folders.flatMap((folder) => folder.memberSessionIds.map((id) => [id, folder] as const))
     )
     const sessions: SearchSession[] = []
-    const include = (id: string, session: Record<string, unknown>): boolean =>
-      byMember.has(id) || (session.folderId === null && !isPresent(session.archivedAt))
+    const include = (_id: string, session: Record<string, unknown>): boolean =>
+      !isPresent(session.archivedAt)
     for await (const source of this.options.state.iterateSearchSessions(include)) {
       const folder = byMember.get(source.sessionId)
       sessions.push(indexHistorySession(source, folder ?? null))

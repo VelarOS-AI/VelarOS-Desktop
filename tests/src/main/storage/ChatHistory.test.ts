@@ -107,21 +107,19 @@ function snapshot(count: number): ChatSessionStateSaveSnapshot {
 
 function folderSnapshot(): ChatFolderRegistrySnapshot {
   return {
-    version: 2,
+    version: 3,
     activeSessionId: 'session',
     updatedAt: 1,
     folders: [
       {
         id: 'folder',
         title: 'original',
-        titleManuallyEdited: false,
         isPinned: false,
         sidebarOrder: 1,
         archivedAt: null,
         createdAt: 1,
         updatedAt: 1,
         memberSessionIds: ['session'],
-        activeMemberSessionId: 'session',
       },
     ],
   }
@@ -729,7 +727,7 @@ void test('search reads the complete timeline and observes async, sync, folder a
   }
 })
 
-void test('search discovers manifests but does not load archived or unregistered timeline bytes', async () => {
+void test('search discovers manifests but does not load individually archived timeline bytes', async () => {
   const f = await fixture()
   const search = new SessionSearchService({ state: f.state, folders: f.folders })
   try {
@@ -738,20 +736,18 @@ void test('search discovers manifests but does not load archived or unregistered
     await f.state.saveSession('session', input)
     const folders = folderSnapshot()
     folders.folders[0].memberSessionIds.push('archived-member', 'missing-member')
-    folders.folders[0].archivedMembers = [{ memberSessionId: 'archived-member', archivedAt: 0 }]
     folders.folders.push({
       ...folders.folders[0],
       id: 'archived-folder',
       archivedAt: 0,
       memberSessionIds: ['archived-folder-member'],
-      activeMemberSessionId: 'archived-folder-member',
-      archivedMembers: [],
     })
     await f.folders.save(folders)
     const excluded = ['archived-member', 'archived-folder-member', 'orphan']
     for (const id of excluded) {
       const hidden = snapshot(1)
       hidden.session.folderId = id === 'orphan' ? 'unregistered-folder' : 'folder'
+      hidden.session.archivedAt = 0
       await f.state.saveSession(id, hidden)
       const path = join(f.pathOf(id), ChatSessionStateFileName)
       const manifest = JSON.parse(await readFile(path, 'utf8'))
@@ -789,9 +785,32 @@ void test('search discovers manifests but does not load archived or unregistered
     await writeFile(manifestPath, original)
     assert.equal((await fresh.searchSessions({ query: 'needle' })).groups[0].sessionId, 'session')
 
-    folders.folders[0].archivedMembers = []
-    await f.folders.save(folders)
-    await assert.rejects(fresh.searchSessions({ query: 'needle' }))
+    const restoredPath = join(f.pathOf('archived-member'), ChatSessionStateFileName)
+    const restored = JSON.parse(await readFile(restoredPath, 'utf8'))
+    restored.session.archivedAt = null
+    await writeFile(restoredPath, JSON.stringify(restored))
+    await assert.rejects(
+      new SessionSearchService({ state: f.state, folders: f.folders }).searchSessions({
+        query: 'needle',
+      })
+    )
+  } finally {
+    await f.dispose()
+  }
+})
+
+void test('startup reads actual session archive state before loading its timeline', async () => {
+  const f = await fixture()
+  try {
+    const input = snapshot(1)
+    input.session.archivedAt = 0
+    await f.state.saveSession('archived', input)
+    const path = join(f.pathOf('archived'), ChatSessionStateFileName)
+    const manifest = JSON.parse(await readFile(path, 'utf8'))
+    manifest.timeline.chunks[0].hash = '0'.repeat(64)
+    await writeFile(path, JSON.stringify(manifest))
+    assert.equal((await f.state.loadStartupSessionState('archived')).activeEntry, null)
+    await assert.rejects(f.state.loadSession('archived'))
   } finally {
     await f.dispose()
   }

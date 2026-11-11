@@ -55,7 +55,6 @@ export const DefaultSystemConfig: SystemConfig = {
 /** 出厂值单源在浏览器包（`BrowserConfigDefaults`）；这里只做形状装配，不再写第二份字面量。 */
 export const DefaultBrowserConfig: DesktopBrowserConfig = {
   searchEngine: DefaultBrowserSearchEngine,
-  previewWindowEnabled: true,
 }
 
 export const DefaultRendererPreferences: RendererPreferences = {

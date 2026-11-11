@@ -3,7 +3,7 @@ import { desktopCapturer, Notification, session, shell, systemPreferences } from
 
 import { Log } from '@velaros-ai/velaros/core'
 
-import { BrowserWebviewPartitions } from '@shared/browser/browserWebviewPartition'
+import { BrowserPartitions } from '@shared/browser/browserPartition'
 
 import { typedIpc } from '../../adapters/ipc/IpcTransport'
 import {
@@ -113,13 +113,13 @@ export function assembleSessionPermissions(): SessionPermissionServiceApi {
   })
 }
 
-/** app ready 后、窗口创建前，给默认会话和登记的 webview 分区装齐权限基线。 */
+/** app ready 后、窗口创建前，给默认会话和浏览器分区安装权限基线。 */
 export function installSessionPermissions(
   permissions: SessionPermissionServiceApi
 ): readonly string[] {
   permissions.installRendererSession(session.defaultSession)
-  for (const partition of BrowserWebviewPartitions) {
+  for (const partition of BrowserPartitions) {
     permissions.installBrowserSession(session.fromPartition(partition))
   }
-  return BrowserWebviewPartitions
+  return BrowserPartitions
 }

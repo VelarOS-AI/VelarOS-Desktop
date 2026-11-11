@@ -20,8 +20,9 @@ import {
   ConversationRunChangesLimits as Limits,
   type ConversationRunChangesProjection,
   type ConversationRunFileChange,
-  isReviewableRunFileChange,
+  type RunFileChanges,
 } from '../../../shared/conversation/ConversationRunChanges'
+import { ProjectRunSnapshot } from '../../infrastructure/storage/ProjectRunSnapshot'
 
 /** 只读完整追踪；调用方必须持有当前根会话的句柄。 */
 type TraceReader = (query: ActTraceQuery) => Promise<ActTracePage>
@@ -40,7 +41,7 @@ interface Commit {
   fileStats: Record<string, { additions: number; deletions: number }>
 }
 
-/** 一次 submit 的受控写入账；不接触工作区文件。 */
+/** 一轮的文件观察与事务证据；capture 必须在下一轮取得执行权前完成。 */
 export interface ConversationRunChangesTrack {
   ready(
     signal: AbortSignal,
@@ -62,20 +63,76 @@ export interface ConversationRunChangesApi {
 const log = Log.tag('ConversationRunChanges')
 const ProjectWriteOperations = ['commit', 'edit', 'patch', 'undo']
 
-/** 以运行前的调用身份为边界，只保存本轮权威提交；同文件多次补丁保持独立。 */
+/** 对开始时绑定的项目采集文件净变化，并单独保留本轮主、子任务的事务依据。 */
 export function createConversationRunChanges(): ConversationRunChangesApi {
   return {
-    begin: (sessionId, root, rootPath) => new ControlledRunChanges(sessionId, [{ root, rootPath }]),
-    beginMany: (sessionId, roots) => new ControlledRunChanges(sessionId, roots),
+    begin: (sessionId, root, rootPath) => new RunChanges(sessionId, [{ root, rootPath }]),
+    beginMany: (sessionId, roots) => new RunChanges(sessionId, roots),
   }
 }
 
-class ControlledRunChanges implements ConversationRunChangesTrack {
+class RunChanges implements ConversationRunChangesTrack {
+  private readonly controlled: ControlledRunChanges
+  private readonly projects: Array<{ root: string; snapshot: ProjectRunSnapshot }>
+
+  public constructor(sessionId: string, roots: readonly BoundRoot[]) {
+    const uniqueRoots = [...new Map(roots.map((root) => [rootKey(root.root), root])).values()]
+    this.controlled = new ControlledRunChanges(sessionId, uniqueRoots)
+    this.projects = uniqueRoots.map(({ rootPath }) => ({
+      root: rootPath,
+      snapshot: new ProjectRunSnapshot(rootPath),
+    }))
+  }
+
+  public async ready(signal: AbortSignal, read: TraceReader): Promise<void> {
+    await Promise.all([
+      this.controlled.ready(signal, read),
+      ...this.projects.map(({ snapshot }) => snapshot.ready(signal)),
+    ])
+  }
+
+  public async capture(
+    signal?: AbortSignal,
+    scope?: { turnIds?: readonly string[] }
+  ): Promise<void> {
+    await Promise.all([
+      this.controlled.capture(signal, scope),
+      ...this.projects.map(({ snapshot }) => snapshot.capture(signal)),
+    ])
+  }
+
+  public async finish(
+    runId: Nullable<string>,
+    collect: boolean
+  ): Promise<Nullable<ConversationRunChangesProjection>> {
+    if (!runId || !collect) return null
+    const controlled = await this.controlled.finish()
+    const projects = this.projects
+      .map(({ root, snapshot }) => ({
+        root,
+        ...snapshot.finish(),
+        controlled: controlled.get(root)!,
+      }))
+      .filter(
+        ({ observed, controlled }) =>
+          observed.files.length ||
+          observed.omittedFiles ||
+          observed.error ||
+          controlled.files.length ||
+          controlled.omittedFiles ||
+          controlled.error
+      )
+    return projects.length ? { runId, capturedAt: Date.now(), projects } : null
+  }
+}
+
+class ControlledRunChanges {
   private read?: TraceReader
   private baseline = new Set<string>()
   private readonly cursors = new Map<string, TraceCursor>()
   private commits: Commit[] = []
   private enabled = false
+  private error: Nullable<string> = null
   private readonly roots: Map<string, string>
 
   public constructor(
@@ -102,6 +159,7 @@ class ControlledRunChanges implements ConversationRunChangesTrack {
       this.enabled = true
     } catch (error) {
       log.caught('受控写入基线读取失败，本轮不采集', error)
+      this.error = 'Controlled write baseline is unavailable.'
     }
   }
 
@@ -128,14 +186,18 @@ class ControlledRunChanges implements ConversationRunChangesTrack {
     } catch (error) {
       if (!signal?.aborted) log.caught('受控写入回执读取失败', error)
       this.commits = []
+      this.error = 'Controlled write receipts are unavailable.'
     }
   }
 
-  public async finish(
-    runId: Nullable<string>,
-    collect: boolean
-  ): Promise<Nullable<ConversationRunChangesProjection>> {
-    if (!this.enabled || !runId || !collect) return null
+  public async finish(): Promise<Map<string, RunFileChanges>> {
+    const groups = new Map<string, RunFileChanges>(
+      [...this.roots.values()].map((root) => [
+        root,
+        { files: [], omittedFiles: 0, error: this.error },
+      ])
+    )
+    if (!this.enabled) return groups
     const files = new Map<string, ConversationRunFileChange>()
     const originals = new Map<string, Commit>()
     const seen = new Set<string>()
@@ -157,7 +219,7 @@ class ControlledRunChanges implements ConversationRunChangesTrack {
         commit.lifecycle === 'rolled_back'
       )
       for (const path of commit.paths) {
-        if (!safePath(path) || !isReviewableRunFileChange({ path, binary: false })) continue
+        if (!safePath(path)) continue
         const key = `${root}\0${path}`
         let file = files.get(key)
         const isFirstChange = !file
@@ -233,15 +295,9 @@ class ControlledRunChanges implements ConversationRunChangesTrack {
         }
       }
     }
-    if (!files.size) return null
-    return {
-      runId,
-      root: files.values().next().value!.root,
-      capturedAt: Date.now(),
-      files: [...files.values()],
-      omittedFiles: omittedFiles.size,
-      error: null,
-    }
+    for (const file of files.values()) groups.get(file.root)!.files.push(file)
+    for (const key of omittedFiles) groups.get(key.split('\0')[0]!)!.omittedFiles++
+    return groups
   }
 }
 

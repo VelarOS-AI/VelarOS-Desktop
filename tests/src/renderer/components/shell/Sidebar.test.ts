@@ -16,10 +16,8 @@ import {
 import { createFreshFolder } from '@/hooks/chat/state/session/chatSessionFactories'
 import { PageIds } from '@/pages/registry/pageTypes'
 
-void test('原会话列表保留导航与三类创建，人才和团队仅增加独立入口', async () => {
+void test('侧栏统一基础会话创建并保留人才和团队入口', async () => {
   const initial = createFreshFolder({
-    space: 'project',
-    projectRef: '/work/Mars',
     title: 'Mars',
   })
   const folder = initial.folder
@@ -35,7 +33,6 @@ void test('原会话列表保留导航与三类创建，人才和团队仅增加
       sessions: toVisibleChatSessionListItems([session], [folder]),
       folderGroups: toSidebarFolderGroups([session], [folder]),
       activeSessionId: session.id,
-      activeMemberSessionId: session.id,
       isStreaming: false,
       deletingSessionId: null,
       renameSession: () => true,
@@ -51,10 +48,6 @@ void test('原会话列表保留导航与三类创建，人才和团队仅增加
         return 'new-folder'
       },
       selectSession: (folderId: string) => events.push(`select:${folderId}`),
-      addWorkspaceToFolder: async (folderId: string, space: string) => {
-        events.push(`add:${folderId}:${space}`)
-        return true
-      },
       reorderSidebarFolders: noop,
       moveSidebarFolderMember: noop,
       setSidebarFolderPinned: noop,
@@ -104,7 +97,7 @@ void test('原会话列表保留导航与三类创建，人才和团队仅增加
       [folder.id]
     )
     assert.deepEqual(
-      current.sessions.map((item) => item.memberSessionId),
+      current.sessions.map((item) => item.id),
       [session.id]
     )
     assert.equal(current.activeSessionVisible, activePageId === 'chat')
@@ -128,9 +121,9 @@ void test('原会话列表保留导航与三类创建，人才和团队仅增加
   const manualList: SidebarSessionListControl = list
   assert.equal(manualList.actions.onStartNewFolder('用户文件夹'), 'new-folder')
   assert.deepEqual(events.splice(0), ['new-folder'])
-  manualList.actions.onAddWorkspaceToFolder(folder.id, 'browser')
+  manualList.actions.onStartNewChat(folder.id)
   await Promise.resolve()
-  assert.deepEqual(events.splice(0), [`add:${folder.id}:browser`, 'nav:chat'])
+  assert.deepEqual(events.splice(0), ['new-chat', 'nav:chat'])
   manualList.actions.onNavigateChat()
   assert.deepEqual(events.splice(0), ['nav:chat'])
   navigation.onNavigate('chat')

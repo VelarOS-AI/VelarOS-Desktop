@@ -1,10 +1,10 @@
 import { join } from 'node:path'
 
 import { is } from '@electron-toolkit/utils'
-import { type AppBrowserPreviewWindowRequest, IpcChannel } from '@velaros/ipc'
+import { IpcChannel } from '@velaros/ipc'
 import { app, BrowserWindow, nativeImage, shell } from 'electron'
 
-import { isEmpty, isFunction, Log } from '@velaros-ai/velaros/core'
+import { Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { currentPlatform } from '@velaros-ai/velaros/core/platform'
 import { optionalWhen, optionalWhenLazy } from '@velaros-ai/velaros/core/utils/optionalWhen'
@@ -20,14 +20,13 @@ import {
 } from '../../domain/rules/WindowPolicy'
 import { IpcEndpoint } from '../ipc/IpcEndpoint'
 
-import { BrowserPreviewWindows } from './BrowserPreviewWindows'
+import { BrowserSessionWindows } from './BrowserSessionWindows'
 import { CommandConsoleWindows } from './CommandConsoleWindows'
 import { pickDirectory } from './native'
-import { listAppWindows, listBrowserBackgroundWindows, tagVelarWindow } from './WindowIdentity'
+import { tagVelarWindow } from './WindowIdentity'
 
 type ManagedWindowOptions = Electron.BrowserWindowConstructorOptions & {
-  allowEmbeddedWebviews?: boolean
-  showWhenReady?: boolean | (() => boolean)
+  showWhenReady?: boolean
   rendererRoute?: string
   onCreated?: (window: BrowserWindow) => void
   onClosed?: (window: BrowserWindow) => void
@@ -66,7 +65,6 @@ const InternalPopoutWindowSizes: Record<
   >
 > = {
   'command-console': { width: 720, height: 600, minWidth: 480, minHeight: 320, title: 'Console' },
-  'browser-panel': { width: 920, height: 640, minWidth: 560, minHeight: 400, title: 'VelarOS' },
 }
 
 class WindowManager extends IpcEndpoint {
@@ -76,9 +74,7 @@ class WindowManager extends IpcEndpoint {
   private readonly windowLog = Log.tag('MainWindow')
   /** Desktop 主窗口：聊天、任务、归档与设置。 */
   private mainWindow: Nullable<BrowserWindow> = null
-  /** Browser 子 Agent 的观察窗由独立 owner 持有。 */
-  private readonly browserPreview: BrowserPreviewWindows
-  private browserPreviewEnabled = true
+  public readonly browserPages: BrowserSessionWindows
   /** `window.open` 创建的命令台子窗，按发起它的 renderer webContents 归属。 */
   private readonly commandConsoleWindows = new CommandConsoleWindows()
   /** 应用图标按进程缓存，避免每次创建窗口都重复解码图片。 */
@@ -86,62 +82,16 @@ class WindowManager extends IpcEndpoint {
 
   constructor(private readonly options: WindowManagerOptions) {
     super()
-    this.browserPreview = new BrowserPreviewWindows({
-      isEnabled: () => this.browserPreviewEnabled,
+    this.browserPages = new BrowserSessionWindows({
+      isShuttingDown: options.isShuttingDown,
       createWindow: (windowOptions) => this.createManagedWindow(windowOptions),
-      resolveOwnerWindow: (candidate) =>
-        this.getAliveWindow(candidate) ?? this.getAliveWindow(this.mainWindow),
     })
   }
-
-  public readonly showBrowserPreviewWindow = (input: {
-    target: AppBrowserPreviewWindowRequest
-    ownerWindow?: LooseOptional<BrowserWindow>
-  }): ReturnType<BrowserPreviewWindows['showBrowserPreviewWindow']> =>
-    this.browserPreview.showBrowserPreviewWindow(input)
-
-  /** 持久化设置生效后立即关闭浮窗；后续异步创建也受同一开关约束。 */
-  public readonly setBrowserPreviewEnabled = (enabled: boolean): void => {
-    this.browserPreviewEnabled = enabled
-    if (!enabled) this.browserPreview.closeAll()
-  }
-
-  /** 浏览器工作区的会话在后台跑：给它开观察窗，不抢焦点；语言跟系统。 */
-  public readonly showBackgroundBrowserPreview = async (
-    sessionId: string,
-    title: string
-  ): Promise<void> => {
-    if (!this.browserPreviewEnabled) return
-    await this.browserPreview.showBrowserPreviewWindow({
-      target: {
-        sessionId,
-        title,
-        locale: app.getLocale().toLowerCase().startsWith('zh') ? 'zh-CN' : 'en-US',
-      },
-      activate: false,
-    })
-  }
-
-  /** 关掉某个浏览器会话的观察窗。 */
-  public readonly closeBrowserPreviewWindow = (sessionId: string): void =>
-    this.browserPreview.closeFor(sessionId)
 
   /** 注册窗口相关 IPC handler。 */
   protected registerHandlers(): void {
     this.handleResult(IpcChannel.System_PickDirectory, () => pickDirectory())
     this.handleRaw(IpcChannel.App_FocusCommandConsoleWindow, this.handleFocusCommandConsoleWindow)
-    this.handleRaw(
-      IpcChannel.App_CloseBrowserPreviewWindow,
-      this.browserPreview.handleCloseBrowserPreviewWindow
-    )
-    this.handleEvent(
-      IpcChannel.App_ActivateBrowserPreviewWindow,
-      this.browserPreview.handleActivateBrowserPreviewWindow
-    )
-    this.handleEvent(
-      IpcChannel.App_MoveBrowserPreviewWindow,
-      this.browserPreview.handleMoveBrowserPreviewWindow
-    )
   }
 
   /** 注册 app 级窗口事件：快捷键安装与 macOS Dock 激活补窗。 */
@@ -209,10 +159,6 @@ class WindowManager extends IpcEndpoint {
       {
         ...this.DEFAULT_VELAROS_WINDOW_SIZE,
         ...this.DEFAULT_MAIN_WINDOW_MIN_SIZE,
-        webPreferences: {
-          webviewTag: true,
-        },
-        allowEmbeddedWebviews: true,
         onCreated: (window) => {
           tagVelarWindow(window, 'main')
           this.mainWindow = window
@@ -229,12 +175,6 @@ class WindowManager extends IpcEndpoint {
           if (this.mainWindow === window) {
             this.mainWindow = null
             this.commandConsoleWindows.releaseOwner(ownerContentsId)
-            this.browserPreview.closeAll()
-            // 非 macOS 上关了主窗口应用就该退出；后台页面也算窗口，留着会拦住退出。
-            if (!this.options.isShuttingDown())
-              currentPlatform.handleAllWindowsClosed(() => {
-                for (const page of listBrowserBackgroundWindows()) page.destroy()
-              })
             this.options.onMainWindowClosed?.()
           }
         },
@@ -271,7 +211,6 @@ class WindowManager extends IpcEndpoint {
   /** 创建带统一 Desktop 默认项的独立业务窗口。 */
   private async createManagedWindow(
     {
-      allowEmbeddedWebviews = false,
       showWhenReady = true,
       rendererRoute,
       onCreated,
@@ -291,11 +230,9 @@ class WindowManager extends IpcEndpoint {
       onCreated?.(window)
       window.on('ready-to-show', () => {
         if (this.options.isShuttingDown()) return
-        const shouldShow = isFunction(showWhenReady) ? showWhenReady() : showWhenReady
-        if (shouldShow) window.show()
+        if (showWhenReady) window.show()
       })
       this.configureExternalNavigation(window)
-      if (allowEmbeddedWebviews) this.configureEmbeddedWebviews(window)
       await this.loadRendererRoute(window, rendererRoute)
       return window
     } catch (error) {
@@ -450,28 +387,6 @@ class WindowManager extends IpcEndpoint {
     }
   }
 
-  /** 收紧 webview 权限，禁止外部页面携带 preload/node 权限进入 renderer。 */
-  private configureEmbeddedWebviews(window: BrowserWindow): void {
-    window.webContents.on('will-attach-webview', (event, webPreferences, params) => {
-      const src = params.src
-      if (src && src !== 'about:blank') {
-        event.preventDefault()
-        this.windowLog.warn('blocked unexpected embedded browser initial src', { src })
-        return
-      }
-
-      // about:blank 只是让 Electron 建出页面的占位，不真加载：加载过页面的 webContents 不能再
-      // 恢复导航历史，页面交给浏览器运行时接管后，由它恢复上次的前进后退历史或按站点打开。
-      delete params.src
-      delete webPreferences.preload
-      webPreferences.nodeIntegration = false
-      webPreferences.contextIsolation = true
-      webPreferences.sandbox = true
-      webPreferences.javascript = true
-      webPreferences.devTools = is.dev
-    })
-  }
-
   /** 开发环境加载 Vite dev server，生产环境加载构建后的 renderer/index.html。 */
   private async loadRendererRoute(window: BrowserWindow, route?: string): Promise<void> {
     if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
@@ -550,10 +465,10 @@ class WindowManager extends IpcEndpoint {
     this.watchWindowShortcuts(window)
   }
 
-  /** macOS Dock 激活但没有窗口时需要重新拉起主窗口；浏览器后台页面不算。 */
+  /** macOS Dock 激活时独立浏览器不能代替主窗口。 */
   private readonly handleAppActivate = (): void => {
     if (this.options.isShuttingDown()) return
-    if (isEmpty(listAppWindows())) {
+    if (!this.getAliveWindow(this.mainWindow)) {
       void this.createMainWindow().catch((error) => {
         this.windowLog.caught('main window recreate failed', error)
       })

@@ -1,6 +1,6 @@
 import { memo, useMemo, useState } from 'react'
 import { ArrowClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowClockwise'
-import type { ChatDebugTracePage, ChatDebugTurn } from '@velaros/ipc'
+import type { ChatDebugContext, ChatDebugTracePage, ChatDebugTurn } from '@velaros/ipc'
 import type { ReactElement } from 'react'
 
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
@@ -29,6 +29,9 @@ const RootBranch = '__root__'
 
 export interface ChatDebugTurnTrace {
   rootSessionId: string
+  contextId: Nullable<string>
+  contexts: readonly ChatDebugContext[]
+  setContextId: (contextId: Nullable<string>) => void
   page: Nullable<ChatDebugTracePage>
   branches: DebugTraceBranch[]
   loading: boolean
@@ -83,11 +86,13 @@ const TurnItem = memo(function TurnItem({
   turn,
   onOpenBranch,
   rootSessionId,
+  contextId,
   branch,
 }: {
   turn: ChatDebugTurn
   onOpenBranch: (sessionId: string) => void
   rootSessionId: string
+  contextId: string
   branch: Nullable<string>
 }): ReactElement {
   const [open, setOpen] = useState(false)
@@ -126,6 +131,7 @@ const TurnItem = memo(function TurnItem({
         {open && (
           <LoadedTurnBody
             rootSessionId={rootSessionId}
+            contextId={contextId}
             branch={branch}
             sequence={turn.sequence}
             onOpenBranch={onOpenBranch}
@@ -138,17 +144,19 @@ const TurnItem = memo(function TurnItem({
 
 function LoadedTurnBody({
   rootSessionId,
+  contextId,
   branch,
   sequence,
   onOpenBranch,
 }: {
   rootSessionId: string
+  contextId: string
   branch: Nullable<string>
   sequence: number
   onOpenBranch: (sessionId: string) => void
 }): ReactElement {
   const { t } = useI18n()
-  const { turn, error } = useDebugTurnDetail(rootSessionId, branch, sequence)
+  const { turn, error } = useDebugTurnDetail(rootSessionId, contextId, branch, sequence)
   return (
     <div className={styles.turnBody}>
       {turn ? (
@@ -219,9 +227,10 @@ export function ChatDebugTurns({ trace }: ChatDebugTurnsProps): ReactElement {
       ) : (
         turns.map((turn) => (
           <TurnItem
-            key={turn.turnId}
+            key={`${page!.contextId}:${page!.sessionId}:${turn.turnId}`}
             turn={turn}
             rootSessionId={trace.rootSessionId}
+            contextId={page!.contextId!}
             branch={branch}
             onOpenBranch={setBranch}
           />

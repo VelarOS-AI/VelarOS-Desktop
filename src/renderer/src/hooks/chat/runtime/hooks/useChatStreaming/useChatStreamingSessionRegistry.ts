@@ -39,7 +39,7 @@ import type { ChatStreamingSessionRegistry } from './types'
 export function useChatStreamingSessionRegistry(): ChatStreamingSessionRegistry {
   const s = chatStreamingStore
 
-  // 活跃成员会话 id（= folder.activeMemberSessionId），而非 folder id。
+  // 当前真实会话 ID；文件夹不参与执行寻址。
   // stream scope 全程按成员会话 id 编址（见发送路径），这里必须返回同一个 id，
   // 否则中断/收尾会算出错配的 scope 而找不到在跑的流，留下卡在「准备中」的孤儿状态。
   const getActiveSessionId = useMemoizedFn((): string => getDisplayedChatSession().id)

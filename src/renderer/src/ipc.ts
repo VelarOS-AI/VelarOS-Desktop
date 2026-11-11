@@ -34,10 +34,6 @@ function sendSyncIpc<C extends IpcRequestChannel>(
   return window.electron.ipcRenderer.sendSync(channel, ...args)
 }
 
-function sendIpc<C extends IpcRequestChannel>(channel: C, ...args: IpcRequestArgs<C>): void {
-  window.electron.ipcRenderer.send(channel, ...args)
-}
-
 function onIpc<C extends IpcEventChannel>(
   channel: C,
   listener: (payload: IpcEventPayload<C>) => void
@@ -60,10 +56,6 @@ export const rendererIpc = {
     reloadWindowIgnoringCache: () => invokeIpc(IpcChannel.App_ReloadWindowIgnoringCache),
     onUpdateStateChanged: (listener) => onIpc(IpcChannel.App_UpdateStateChanged, listener),
     focusCommandConsoleWindow: () => invokeIpc(IpcChannel.App_FocusCommandConsoleWindow),
-    closeBrowserPreviewWindow: () => invokeIpc(IpcChannel.App_CloseBrowserPreviewWindow),
-    activateBrowserPreviewWindow: () => sendIpc(IpcChannel.App_ActivateBrowserPreviewWindow),
-    moveBrowserPreviewWindow: (position) =>
-      sendIpc(IpcChannel.App_MoveBrowserPreviewWindow, position),
     account: {
       signInCloudAccount: (request) => invokeIpc(IpcChannel.Account_SignIn, request),
       signInCloudAccountWithGoogle: (request?) =>
@@ -84,57 +76,20 @@ export const rendererIpc = {
     },
   },
   browser: {
-    attachBrowserPage: (sessionId, browserScopeId, webContentsId, navigationHistory?) =>
-      invokeIpc(IpcChannel.Browser_AttachPage, {
-        sessionId,
-        browserScopeId,
-        webContentsId,
-        navigationHistory,
-      }),
-    detachBrowserPage: (sessionId, browserScopeId?) =>
-      invokeIpc(IpcChannel.Browser_DetachPage, { sessionId, browserScopeId }),
-    setBrowserWorkspaceVisibility: (sessionId, visible) =>
-      invokeIpc(IpcChannel.Browser_SetWorkspaceVisibility, { sessionId, visible }),
-    navigateBrowserPage: (sessionId, browserScopeId, options) =>
+    showSessionWindow: (sessionId) =>
+      invokeIpc(IpcChannel.Browser_ShowSessionWindow, { sessionId }),
+    getSessionState: (sessionId) => invokeIpc(IpcChannel.Browser_GetSessionState, { sessionId }),
+    navigateBrowserPage: (sessionId, options) =>
       invokeIpc(IpcChannel.Browser_NavigatePage, {
         sessionId,
-        browserScopeId,
         ...options,
       }),
-    setBrowserViewport: (sessionId, browserScopeId, viewport) =>
-      invokeIpc(IpcChannel.Browser_SetViewport, {
-        sessionId,
-        browserScopeId,
-        ...viewport,
-      }),
-    captureBrowserPageScreenshot: (sessionId, browserScopeId, options?) =>
-      invokeIpc(IpcChannel.Browser_CapturePageScreenshot, {
-        sessionId,
-        browserScopeId,
-        ...options,
-      }),
-    getBrowserWorkspaceArtifacts: (sessionId, options?) =>
-      invokeIpc(IpcChannel.Browser_GetWorkspaceArtifacts, {
-        sessionId,
-        ...options,
-      }),
-    readBrowserWorkspaceFile: (sessionId, request) =>
-      invokeIpc(IpcChannel.Browser_ReadWorkspaceFile, {
-        sessionId,
-        ...request,
-      }),
-    manageBrowserUserScripts: (sessionId, request) =>
-      invokeIpc(IpcChannel.Browser_ManageUserScripts, {
-        sessionId,
-        request,
-      }),
-    onBrowserViewportChanged: (listener) => onIpc(IpcChannel.Browser_ViewportChanged, listener),
     onBrowserPageCaptureFreeze: (listener) => onIpc(IpcChannel.Browser_PageCaptureFreeze, listener),
     confirmBrowserPageCaptureFrozen: (freezeId) =>
       invokeIpc(IpcChannel.Browser_PageCaptureFrozen, { freezeId }),
     enterBrowserSite: (sessionId, url) =>
       invokeIpc(IpcChannel.Browser_EnterSite, { sessionId, url }),
-    leaveBrowserSite: (sessionId) => invokeIpc(IpcChannel.Browser_LeaveSite, { sessionId }),
+
     onBrowserSiteChanged: (listener) => onIpc(IpcChannel.Browser_SiteChanged, listener),
   },
   chat: {
@@ -158,10 +113,6 @@ export const rendererIpc = {
     searchSessions: (request) => invokeIpc(IpcChannel.Chat_SearchSessions, request),
     loadOlderMessages: (request) => invokeIpc(IpcChannel.Chat_LoadOlderMessages, request),
     loadWorkerThreadDetail: (request) => invokeIpc(IpcChannel.Chat_LoadWorkerThreadDetail, request),
-    startBrowserPreviewStream: (request) =>
-      invokeIpc(IpcChannel.Chat_StartBrowserPreviewStream, request),
-    stopBrowserPreviewStream: () => invokeIpc(IpcChannel.Chat_StopBrowserPreviewStream),
-    onBrowserPreviewEvent: (listener) => onIpc(IpcChannel.Chat_BrowserPreviewEvent, listener),
     listWorkingNotes: (request) => invokeIpc(IpcChannel.Chat_ListWorkingNotes, request),
     readWorkingNote: (request) => invokeIpc(IpcChannel.Chat_ReadWorkingNote, request),
     onWorkingNotesChanged: (listener) => onIpc(IpcChannel.Chat_WorkingNotesChanged, listener),
@@ -266,17 +217,16 @@ export const rendererIpc = {
         directoryOnly,
       }),
     revealPath: (sessionId, path) => invokeIpc(IpcChannel.System_RevealPath, { sessionId, path }),
-    setSystemWorkspaceActive: (sessionId) =>
-      invokeIpc(IpcChannel.System_SetSystemWorkspaceActive, { sessionId }),
   },
   project: {
+    clearActiveProjectRoot: (sessionId) =>
+      invokeIpc(IpcChannel.Project_ClearActiveRoot, { sessionId }),
     listProjectDirectory: (request) => invokeIpc(IpcChannel.Project_ListDirectory, request),
     readProjectFile: (request) => invokeIpc(IpcChannel.Project_ReadFile, request),
     writeProjectFile: (request) => invokeIpc(IpcChannel.Project_WriteFile, request),
     setProjectFileWatch: (request) => invokeIpc(IpcChannel.Project_SetFileWatch, request),
     searchProjectEntries: (request) => invokeIpc(IpcChannel.Project_SearchEntries, request),
     searchProjectContent: (request) => invokeIpc(IpcChannel.Project_SearchContent, request),
-    createProjectDirectory: (name) => invokeIpc(IpcChannel.Project_CreateDirectory, { name }),
     addProjectRoot: (sessionId, path, options?: DesktopProjectRootAddOptions) =>
       invokeIpc(IpcChannel.Project_AddRoot, {
         sessionId,
@@ -288,6 +238,8 @@ export const rendererIpc = {
         sessionId,
         path,
       }),
+    removeProjectRoot: (sessionId, path) =>
+      invokeIpc(IpcChannel.Project_RemoveRoot, { sessionId, path }),
     onProjectRootsChanged: (listener) => onIpc(IpcChannel.Project_RootsChanged, listener),
     onProjectFilesChanged: (listener) => onIpc(IpcChannel.Project_FilesChanged, listener),
     getProjectGitStatus: (request) => invokeIpc(IpcChannel.Project_GetGitStatus, request),

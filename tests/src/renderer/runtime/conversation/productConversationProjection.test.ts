@@ -14,7 +14,6 @@ void describe('Desktop product conversation projection', () => {
       peerOrigin: {
         sessionId: 'leader-session',
         title: 'Delivery Lead',
-        folderId: null,
       },
       blocks: [{ type: 'text', text: 'Implement the assigned task.' }],
     }
@@ -22,7 +21,6 @@ void describe('Desktop product conversation projection', () => {
     assert.equal(projected.conversationKind, 'turn-input')
     assert.deepEqual(projected.peerOrigin, { sessionId: 'leader-session', title: 'Delivery Lead' })
     assert.deepEqual(projected.blocks, source.blocks)
-    assert.equal(Object.hasOwn(projected.peerOrigin!, 'folderId'), false)
     const parent = projectProductConversationMessagesForUi([
       {
         ...source,
@@ -31,7 +29,6 @@ void describe('Desktop product conversation projection', () => {
           relation: 'parent',
           sessionId: 'parent-session',
           title: 'Parent',
-          folderId: null,
         },
       },
     ])[0]!

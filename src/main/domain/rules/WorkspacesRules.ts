@@ -39,7 +39,8 @@ export const WorkspaceIpcRequestArgSchemas = {
   ),
   [IpcChannel.System_DeleteSession]: optionalSingle(OptionalSessionRequestSchema),
   [IpcChannel.Project_SetActiveRoot]: single(DesktopProjectRootRequestSchema),
-  [IpcChannel.System_SetSystemWorkspaceActive]: optionalSingle(OptionalSessionRequestSchema),
+  [IpcChannel.Project_RemoveRoot]: single(DesktopProjectRootRequestSchema),
+  [IpcChannel.Project_ClearActiveRoot]: optionalSingle(OptionalSessionRequestSchema),
   [IpcChannel.System_OpenPath]: single(
     withSession({ path: RequiredStringSchema, directoryOnly: z.boolean().optional() })
   ),

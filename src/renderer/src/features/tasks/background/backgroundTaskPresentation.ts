@@ -1,36 +1,9 @@
-import { isBlank, isPresent } from '@velaros-ai/velaros/core'
+import { isPresent } from '@velaros-ai/velaros/core'
 
 type BackgroundTaskDurationTranslate = (
   key: 'status.elapsedSeconds' | 'status.elapsedMinutesSeconds' | 'status.elapsedHoursMinutes',
   params: Record<string, string | number>
 ) => string
-
-interface SidebarBackgroundTaskSessionMember {
-  memberSessionId: string
-}
-
-interface SidebarBackgroundTaskFolderGroup {
-  members: readonly SidebarBackgroundTaskSessionMember[]
-}
-
-export function getSidebarBackgroundTaskSessionIds(
-  folderGroups: readonly SidebarBackgroundTaskFolderGroup[]
-): string[] {
-  const sessionIds: string[] = []
-  const seen = new Set<string>()
-
-  for (const group of folderGroups) {
-    for (const member of group.members) {
-      const sessionId = member.memberSessionId.trim()
-      if (isBlank(sessionId) || seen.has(sessionId)) continue
-
-      seen.add(sessionId)
-      sessionIds.push(sessionId)
-    }
-  }
-
-  return sessionIds
-}
 
 export function formatBackgroundTaskDuration(
   startedAt: number,

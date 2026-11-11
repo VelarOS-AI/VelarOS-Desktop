@@ -6,15 +6,10 @@ import {
   selectHookTargetWindow,
   type VelarWindowIdentity,
 } from '../../../../src/main/domain/rules/WindowPolicy'
-import {
-  BrowserArtifactsWindowFrameName,
-  BrowserChatPopoutWindowFrameName,
-  BrowserUserScriptsWindowFrameName,
-  ChatCommandConsoleWindowFrameName,
-} from '../../../../src/shared/constants/windows'
+import { ChatCommandConsoleWindowFrameName } from '../../../../src/shared/constants/windows'
 
 void describe('internal popout window policy', () => {
-  void test('allows the command console and browser panels on about:blank', () => {
+  void test('allows the command console on about:blank', () => {
     assert.equal(
       resolveInternalPopoutWindowKind({
         frameName: ChatCommandConsoleWindowFrameName,
@@ -22,15 +17,6 @@ void describe('internal popout window policy', () => {
       }),
       'command-console'
     )
-    for (const frameName of [
-      BrowserChatPopoutWindowFrameName,
-      BrowserArtifactsWindowFrameName,
-      BrowserUserScriptsWindowFrameName,
-    ])
-      assert.equal(
-        resolveInternalPopoutWindowKind({ frameName, url: 'about:blank' }),
-        'browser-panel'
-      )
   })
 
   void test('rejects unknown names and URL spoofing', () => {
@@ -47,14 +33,14 @@ void describe('internal popout window policy', () => {
     )
     assert.equal(
       resolveInternalPopoutWindowKind({
-        frameName: `${BrowserArtifactsWindowFrameName}:labs.fiction`,
+        frameName: `${ChatCommandConsoleWindowFrameName}:labs.fiction`,
         url: 'about:blank',
       }),
       null
     )
     assert.equal(
       resolveInternalPopoutWindowKind({
-        frameName: BrowserArtifactsWindowFrameName,
+        frameName: ChatCommandConsoleWindowFrameName,
         url: 'https://example.com',
       }),
       null
@@ -63,7 +49,7 @@ void describe('internal popout window policy', () => {
 })
 
 void test('Hook commands require a registered main window even when preview windows remain', () => {
-  const preview = { identity: { kind: 'browser-preview' } as VelarWindowIdentity }
+  const preview = { identity: { kind: 'browser' } as VelarWindowIdentity }
   const untagged = { identity: null }
   const main = { identity: { kind: 'main' } as VelarWindowIdentity }
   const identityOf = (window: { identity: VelarWindowIdentity | null }) => window.identity

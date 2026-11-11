@@ -2,8 +2,6 @@ import type { ChatGenerateSuggestionsRequest, ChatGenerateSuggestionsResponse } 
 import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
 import { z } from 'zod'
 
-import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
-
 import { RequiredStringSchema, single, withSession } from '../../adapters/ipc/schemaPrimitives'
 import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
 
@@ -74,8 +72,9 @@ export function buildChatSuggestionsSystemPrompt(
   const phaseGuidance =
     phase === 'new-session'
       ? [
-          'Infer a few useful things the user may want to do now from the supplied long-term memories.',
-          'Only suggest intentions strongly supported by multiple memories. Do not expose private memory details or pretend certainty.',
+          'Suggest a few useful starting tasks supported by the selected person profile or supplied long-term memories.',
+          'A person profile describes expertise and preferences, not an assigned task. Without a selected person, only use intentions supported by multiple memories.',
+          'Do not expose private memory details or pretend certainty.',
         ]
       : [
           'Suggest the most likely useful next actions after the completed assistant turn in the supplied recent conversation.',
@@ -96,12 +95,9 @@ export function buildChatSuggestionsSystemPrompt(
 }
 
 const ChatGenerateSuggestionsRequestSchema = withSession({
+  personId: z.uuid().nullable(),
   phase: z.enum(['new-session', 'next-turn']),
   locale: z.enum(['zh-CN', 'en-US']),
-  space: z.string().refine(spaceRegistry.isRegistered).optional(),
-  workspaceRoot: z.string().max(4_096).optional(),
-  browserSiteUrl: z.string().max(4_096).optional(),
-  workspaceHint: z.string().max(4_096).optional(),
   transcript: z.string().max(60_000).optional(),
   provider: z.string().max(120).optional(),
   model: z.string().max(300).optional(),

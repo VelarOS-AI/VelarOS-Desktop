@@ -294,28 +294,20 @@ export interface ChatGetGoalLifecycleResponse {
 export interface ChatFolderRegistryEntry {
   id: string
   title: string
-  titleManuallyEdited: boolean
   isPinned: boolean
   sidebarOrder: Nullable<number>
   /** 归档时间；null 表示正常显示，非空表示仅在归档页显示。 */
   archivedAt?: LooseOptional<number>
-  /** 单独归档的成员；成员仍留在 folder 中，恢复时可回到原位置。 */
-  archivedMembers?: Array<{
-    memberSessionId: string
-    archivedAt: number
-  }>
   createdAt: number
   updatedAt: number
-  /** 成员会话 id（每个成员一个固定资源范围）。 */
+  /** 仅保存会话的组织归属。 */
   memberSessionIds: string[]
-  /** 当前活跃成员会话 id。 */
-  activeMemberSessionId: string
 }
 
 /** folder 注册表磁盘快照（storage/chat/folders.json）。 */
 export interface ChatFolderRegistrySnapshot {
-  version: 2
-  /** 当前活跃 folder；启动恢复 = 其 activeMemberSessionId 指向的成员会话。 */
+  version: 3
+  /** 当前选中的实际会话 id，可以属于文件夹或独立存在。 */
   activeSessionId: Nullable<string>
   folders: ChatFolderRegistryEntry[]
   updatedAt: number
@@ -382,7 +374,7 @@ export interface ChatHookFocusSessionEvent {
 
 /** hook provide_guidance：向运行中的会话追加用户引导（renderer 负责入会话+持久化）。 */
 export interface ChatHookProvideGuidanceEvent {
-  peerOrigin?: { sessionId: string; title: Nullable<string>; folderId: string }
+  peerOrigin?: { sessionId: string; title: Nullable<string> }
   sessionId: string
   messageId: string
   message: string

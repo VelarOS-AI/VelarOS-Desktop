@@ -94,20 +94,17 @@ export function serializeFolderRegistry(state: ChatState): ChatFolderRegistrySna
     ? state.activeSessionId
     : null
   return {
-    version: 2,
+    version: 3,
     activeSessionId,
     folders: folders.map((folder) => ({
       id: folder.id,
       title: folder.title,
-      titleManuallyEdited: folder.titleManuallyEdited,
       isPinned: folder.isPinned,
       sidebarOrder: folder.sidebarOrder,
       archivedAt: folder.archivedAt,
-      archivedMembers: folder.archivedMembers.map((entry) => ({ ...entry })),
       createdAt: folder.createdAt,
       updatedAt: folder.updatedAt,
       memberSessionIds: [...folder.memberSessionIds],
-      activeMemberSessionId: folder.activeMemberSessionId,
     })),
     updatedAt: Date.now(),
   }

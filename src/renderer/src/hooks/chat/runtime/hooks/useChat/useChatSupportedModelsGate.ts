@@ -12,7 +12,6 @@ import { setChatState } from '@/hooks/chat/runtime/models/chatStore'
 import { useCloudManagedModelConfigs } from '@/runtime/account/CloudAccountContext'
 import {
   getCloudManagedModelSelectionValue,
-  getVelarManagedModelUseCase,
   parseCloudManagedModelOptionValue,
 } from '@/utils/model/modelOptions.utils'
 
@@ -51,13 +50,10 @@ export function useChatSupportedModelsGateEffect(params: {
           if (!managedModel?.enabled) return session
           const selectedModel =
             session.selectedModel || (chatProvider === provider ? chatModel : '')
-          const useCase = getVelarManagedModelUseCase(session.space)
           const allowedModels = new Set(
             managedModel.providerId === 'velaros'
               ? managedModel.routePolicy.models
-                  .filter(
-                    (model) => model.status === 'available' && model.useCases.includes(useCase)
-                  )
+                  .filter((model) => model.status === 'available')
                   .map((model) => model.id)
               : managedModel.models
                   .filter((model) => model.status === 'available')
@@ -67,7 +63,7 @@ export function useChatSupportedModelsGateEffect(params: {
 
           const nextSelectedModel = parseCloudManagedModelOptionValue(
             managedModel.providerId,
-            getCloudManagedModelSelectionValue(managedModel, useCase, selectedModel)
+            getCloudManagedModelSelectionValue(managedModel, undefined, selectedModel)
           )
           if (!nextSelectedModel) return session
           if (nextSelectedModel === selectedModel) return session

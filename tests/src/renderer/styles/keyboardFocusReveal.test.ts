@@ -34,10 +34,6 @@ function focusWithinSelectors(path: string): string[] {
  * 点完移开它们也不消失。
  */
 const AllowedFocusWithin = [
-  'src/renderer/src/styles/features/browser/BrowserWorkspaceStage.module.css .addressForm:focus-within',
-  'src/renderer/src/styles/features/browser/BrowserWorkspaceStage.module.css .addressForm:focus-within .addressInput',
-  'src/renderer/src/styles/features/browser/BrowserWorkspaceStage.module.css .startSearchBox:focus-within',
-  'src/renderer/src/styles/pages/ArchivePage.module.css .searchField:focus-within',
   'src/renderer/src/styles/components/shell/Sidebar.module.css .sessionListKeyboardActive .sessionItem:focus-within',
   'src/renderer/src/styles/components/shell/Sidebar.module.css .sessionListKeyboardActive .sessionFolderHeader:focus-within',
   'src/renderer/src/styles/components/shell/Sidebar.module.css .sessionListKeyboardActive .sessionFolderHeader:focus-within:not(:hover)',
@@ -56,7 +52,6 @@ void describe('keyboard focus reveal', () => {
 
   void test('hover actions follow keyboard focus, not a clicked button', () => {
     const sidebar = readSource('src/renderer/src/styles/components/shell/Sidebar.module.css')
-    const archive = readSource('src/renderer/src/styles/pages/ArchivePage.module.css')
 
     assert.match(
       sidebar,
@@ -65,10 +60,6 @@ void describe('keyboard focus reveal', () => {
     assert.match(
       sidebar,
       /\.sessionItem:not\(:hover\):not\(:focus-visible, :has\(:focus-visible\)\)\n\s+\.sessionActionsWithStatus/u
-    )
-    assert.match(
-      archive,
-      /\.folderDrawerHeader:hover \.sessionActions,\n\.folderDrawerHeader:is\(:focus-visible, :has\(:focus-visible\)\) \.sessionActions \{/u
     )
   })
 })

@@ -45,7 +45,7 @@ function hookFixture(
   })
   setChatState({
     sessions: [session],
-    folders: [{ ...folder, memberSessionIds: [session.id], activeMemberSessionId: session.id }],
+    folders: [{ ...folder, memberSessionIds: [session.id] }],
     activeSessionId: session.id,
   })
   const calls: string[] = []
@@ -61,7 +61,7 @@ function hookFixture(
       },
     },
     {
-      prepareWorkspace: async () => {},
+      flushHistory: async () => {},
       sendChat: async () => {
         calls.push('admit')
       },
@@ -124,7 +124,7 @@ void test('Hook sends an ordinary workspace with explicit null identity without 
   assert.equal(getChatState().sessions[0]!.personId, null)
 })
 
-for (const stage of ['prepareWorkspace'] as const) {
+for (const stage of ['flushHistory'] as const) {
   for (const action of ['stop', 'delete', 'supersede'] as const) {
     void test(`Hook ${stage}: ${action} before admission never launches the old input`, async () => {
       const entered = gate()
@@ -158,7 +158,7 @@ void test('Hook rejects concurrent input while the first input is preparing', as
   const entered = gate()
   const released = gate()
   const f = hookFixture({
-    prepareWorkspace: async () => {
+    flushHistory: async () => {
       entered.resolve()
       await released.promise
     },
@@ -199,7 +199,7 @@ void test('Hook late admission error reports failure without settling a new inpu
 
 void test('Hook own preparation failure settles its state and remains reportable to sender', async () => {
   const f = hookFixture({
-    prepareWorkspace: async () => {
+    flushHistory: async () => {
       throw new Error('workspace unavailable')
     },
   })
@@ -318,7 +318,7 @@ void test('Hook retry with the same message identity cannot be claimed by a time
   const retryReady = gate()
   let preparation = 0
   const f = hookFixture({
-    prepareWorkspace: async () => {
+    flushHistory: async () => {
       if (preparation++ === 0) {
         oldEntered.resolve()
         await oldReady.promise
@@ -352,7 +352,7 @@ void test('Hook retry with the same message identity cannot be claimed by a time
 void test('Hook rejects a missing target before preparing or publishing state', async () => {
   let prepared = false
   const f = hookFixture({
-    prepareWorkspace: async () => {
+    flushHistory: async () => {
       prepared = true
     },
   })

@@ -33,19 +33,17 @@ function deferred() {
 
 function registry(...ids: string[]): ChatFolderRegistrySnapshot {
   return {
-    version: 2,
+    version: 3,
     activeSessionId: null,
     updatedAt: 0,
     folders: ids.map((id) => ({
       id: `folder-${id}`,
       title: id,
-      titleManuallyEdited: false,
       isPinned: false,
       sidebarOrder: null,
       createdAt: 0,
       updatedAt: 0,
       memberSessionIds: [id],
-      activeMemberSessionId: id,
     })),
   }
 }
@@ -218,10 +216,10 @@ void test('product ranking preserves relevance, code and topic signals and snipp
   }
 })
 
-void test('folder visibility and standalone archive state define search eligibility', async () => {
+void test('session archive state defines eligibility while folders only provide organization', async () => {
   const folders = registry('visible', 'archived-folder')
   folders.folders[0].memberSessionIds.push('B', 'archived-member')
-  folders.folders[0].archivedMembers = [{ memberSessionId: 'archived-member', archivedAt: 0 }]
+  const archived = new Set(['archived-member', 'archived-folder'])
   folders.folders[1].archivedAt = 0
   let revision = 0
   let reads = 0
@@ -234,6 +232,7 @@ void test('folder visibility and standalone archive state define search eligibil
         for (const id of ['visible', 'B', 'archived-member', 'archived-folder']) {
           const item = source(id)
           item.session.folderId = 'untrusted-source-folder'
+          item.session.archivedAt = archived.has(id) ? 0 : null
           if (include(item.sessionId, item.session)) yield item
         }
         for (const item of [
@@ -256,18 +255,20 @@ void test('folder visibility and standalone archive state define search eligibil
     (await search.searchSessions({ query: 'needle' })).groups
       .map((group) => group.sessionId)
       .sort(),
-    ['B', 'standalone', 'visible']
+    ['B', 'orphan', 'standalone', 'visible']
   )
-  folders.folders[0].archivedMembers = []
+  archived.clear()
   folders.folders[1].archivedAt = null
   revision++
-  assert.equal((await search.searchSessions({ query: 'needle' })).groups.length, 5)
+  assert.equal((await search.searchSessions({ query: 'needle' })).groups.length, 6)
   assert.equal(reads, 2)
   folders.folders[0].archivedAt = 0
   revision++
   assert.deepEqual(
-    (await search.searchSessions({ query: 'needle' })).groups.map((group) => group.sessionId),
-    ['archived-folder', 'standalone']
+    (await search.searchSessions({ query: 'needle' })).groups
+      .map((group) => group.sessionId)
+      .sort(),
+    ['B', 'archived-folder', 'archived-member', 'orphan', 'standalone', 'visible']
   )
   assert.equal(reads, 3)
 })

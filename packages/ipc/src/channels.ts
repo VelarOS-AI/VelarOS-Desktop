@@ -7,9 +7,6 @@ export enum IpcChannel {
   App_RestartToUpdate = 'app:restart-to-update',
   App_ReloadWindowIgnoringCache = 'app:reload-window-ignoring-cache',
   App_FocusCommandConsoleWindow = 'app:focus-command-console-window',
-  App_CloseBrowserPreviewWindow = 'app:close-browser-preview-window',
-  App_ActivateBrowserPreviewWindow = 'app:activate-browser-preview-window',
-  App_MoveBrowserPreviewWindow = 'app:move-browser-preview-window',
   App_UpdateStateChanged = 'app:update-state-changed',
 
   // VelarOS 账户
@@ -42,9 +39,6 @@ export enum IpcChannel {
   Chat_TranslateThinking = 'chat:translate-thinking',
   Chat_GenerateSuggestions = 'chat:generate-suggestions',
   Chat_GetStreamSnapshots = 'chat:get-stream-snapshots',
-  Chat_StartBrowserPreviewStream = 'chat:start-browser-preview-stream',
-  Chat_StopBrowserPreviewStream = 'chat:stop-browser-preview-stream',
-  Chat_BrowserPreviewEvent = 'chat:browser-preview-event',
   /** 异步保存单个 session 完整状态到磁盘文件。 */
   Chat_SaveSessionState = 'chat:save-session-state',
   /** 删除单个成员 session 的聊天磁盘状态。 */
@@ -128,23 +122,15 @@ export enum IpcChannel {
   Desktop_GetSpaceOverview = 'desktop:get-space-overview',
 
   // Browser
-  Browser_GetWorkspaceArtifacts = 'browser:get-workspace-artifacts',
-  Browser_ManageUserScripts = 'browser:manage-user-scripts',
-  Browser_ReadWorkspaceFile = 'browser:read-workspace-file',
-  Browser_AttachPage = 'browser:attach-page',
-  Browser_DetachPage = 'browser:detach-page',
-  Browser_SetWorkspaceVisibility = 'browser:set-workspace-visibility',
+  Browser_ShowSessionWindow = 'browser:show-session-window',
+  Browser_GetSessionState = 'browser:get-session-state',
   Browser_NavigatePage = 'browser:navigate-page',
-  Browser_SetViewport = 'browser:set-viewport',
   Browser_EnterSite = 'browser:enter-site',
   Browser_SiteChanged = 'browser:site-changed',
-  Browser_ViewportChanged = 'browser:viewport-changed',
   Browser_PageCaptureFreeze = 'browser:page-capture-freeze',
   Browser_PageCaptureFrozen = 'browser:page-capture-frozen',
   Project_RootsChanged = 'project:roots-changed',
   Project_FilesChanged = 'project:files-changed',
-  Browser_CapturePageScreenshot = 'browser:capture-page-screenshot',
-  Browser_LeaveSite = 'browser:leave-site',
 
   // System
   System_RequestNotificationPermission = 'system:request-notification-permission',
@@ -152,7 +138,6 @@ export enum IpcChannel {
   System_OpenPath = 'system:open-path',
   System_RevealPath = 'system:reveal-path',
   System_PickDirectory = 'system:pick-directory',
-  Project_CreateDirectory = 'project:create-directory',
   System_DeleteSession = 'system:delete-session',
   System_ListBackgroundTasks = 'system:list-background-tasks',
   System_BackgroundTasksChanged = 'system:background-tasks-changed',
@@ -166,8 +151,9 @@ export enum IpcChannel {
   System_InterruptConsole = 'system:interrupt-console',
   System_ResizeConsole = 'system:resize-console',
   Project_AddRoot = 'project:add-root',
+  Project_RemoveRoot = 'project:remove-root',
   Project_SetActiveRoot = 'project:set-active-root',
-  System_SetSystemWorkspaceActive = 'system:set-system-workspace-active',
+  Project_ClearActiveRoot = 'project:clear-active-root',
   Project_GetGitStatus = 'project:get-git-status',
 }
 

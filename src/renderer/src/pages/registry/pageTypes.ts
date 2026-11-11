@@ -1,4 +1,5 @@
 import type { IconProps } from '@phosphor-icons/react/lib'
+import type { DesktopSpaceOverview } from '@velaros/ipc'
 import type { ComponentType, ReactElement } from 'react'
 
 import { type MessageKey } from '@/i18n/messages/index'
@@ -22,10 +23,9 @@ export type PagePath = `/${string}`
 export interface PageRouteContext {
   chat: {
     conversationVersion: number
-    browserStartPageActive: boolean
-    onCloseBrowserStartPage: () => void
-    onOpenBrowserStartPage: () => void
-    onBrowserLayoutActiveChange: (active: boolean) => void
+    resources: Nullable<DesktopSpaceOverview>
+    filesOpen: boolean
+    onFilesOpenChange: (open: boolean) => void
     debugOpen: boolean
     onDebugOpenChange: (open: boolean | ((previous: boolean) => boolean)) => void
     onOpenSettingsLocation: (tab: SettingsTab, focus: SettingsFocusTarget) => void

@@ -80,8 +80,6 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   memoryForPerson?(personId: string): Promise<PersonMemoryBinding | undefined>
   /** 为子执行会话分配独立外部浏览器资源。 */
   childBrowser?(sessionId: string): ConversationBrowser
-  /** 产品请求已验证的资源空间；页面是否挂载不改变空间身份。 */
-  space: NonNullable<ChatSendRequest['space']>
   /** 当前会话的默认能力选择，与人员默认引用合并。 */
   features?: ChatSendRequest['features']
   /** 用于当前人员相关记忆检索的任务正文，不承担会话记录存储。 */
@@ -145,6 +143,8 @@ export interface ConversationRunOutcome {
 }
 /** 单次运行的资源及当前展示快照。 */
 export interface ActiveConversationRun {
+  /** 本轮句柄实际使用的私有执行存储身份，选定后不再改变。 */
+  contextId?: string
   /** 准入时核验的不可变人员快照，整个运行及其能力装配共用。 */
   person?: Person
   /** 提供方在本轮准备时固定，不随后续设置变化而切换。 */

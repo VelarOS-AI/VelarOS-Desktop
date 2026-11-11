@@ -5,17 +5,11 @@ import type {
 } from '@velaros/ipc'
 import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 
-import { Log, toNullable } from '@velaros-ai/velaros/core'
-import { AppError } from '@velaros-ai/velaros/core/error'
+import { Log } from '@velaros-ai/velaros/core'
 import { asRecord } from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
 
-import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-
-import { readSelectedMemberSessionId } from '../../domain/rules/HistoryFolders'
 import { buildVelarHookSessionCatalog } from '../../domain/rules/InspectionCatalog'
-import { toIndexedSpace } from '../../domain/rules/InspectionCatalog'
 import {
-  ChatHookSessionRecordSchema,
   compactHookTranscriptMessage,
   historyEventPayload,
   parseChatHookSessionRecord,
@@ -25,7 +19,6 @@ import {
 import type {
   ChatHookDebugData,
   ChatHookTranscriptData,
-  HookSessionIndexEntry,
   SessionCatalogEntry,
   SessionHistoryEvent,
 } from '../../domain/types/InspectionTypes'
@@ -45,7 +38,6 @@ export interface SessionInspectionOptions {
 /** 会话寻址、目录、转录和调试的只读产品接口。 */
 export interface SessionInspectionApi extends HistoryObserver {
   resolveHookMemberSessionId(sessionId: string): Promise<{ sessionId: string; found: boolean }>
-  resolveHookSessionSpace(sessionId: string): Promise<Nullable<WorkspaceSpaceKind>>
   handleListHookSessions(): Promise<VelarHookListSessionsData>
   handleLoadSessionDebug(request: {
     sessionId: string
@@ -62,16 +54,16 @@ export class SessionInspectionService implements SessionInspectionApi {
   public readonly name = 'hooks'
   private readonly log = Log.tag('SessionInspectionService')
   private readonly knownSessions = new Set<string>()
-  private sessionIndex: Nullable<Map<string, HookSessionIndexEntry>> = null
+  private sessionIndex: Nullable<Set<string>> = null
 
-  private loading?: Promise<Map<string, HookSessionIndexEntry>>
-  private readonly updates = new Map<string, HookSessionIndexEntry>()
+  private loading?: Promise<Set<string>>
+  private readonly updates = new Set<string>()
   private readonly deletedSessions = new Set<string>()
 
   constructor(private readonly deps: SessionInspectionOptions) {}
 
   public saved(sessionId: string, snapshot: ChatSessionStateSaveSnapshot): void {
-    this.noteSessionSaved(sessionId, snapshot.session)
+    this.noteSessionSaved(sessionId)
     const known = this.knownSessions.has(sessionId)
     this.knownSessions.add(sessionId)
     this.deps.analytics.recordSessionSaved(sessionId, !known)
@@ -107,15 +99,10 @@ export class SessionInspectionService implements SessionInspectionApi {
   }
 
   /** 保存路径回调：用保存快照的 session 对象就地更新索引（索引未建则跳过，懒建时会读到）。 */
-  private noteSessionSaved(sessionId: string, session: unknown): void {
+  private noteSessionSaved(sessionId: string): void {
     this.deletedSessions.delete(sessionId)
-    const record = ChatHookSessionRecordSchema.parse(session)
-    const entry = {
-      folderId: record.folderId,
-      space: toIndexedSpace(record.space),
-    }
-    this.sessionIndex?.set(sessionId, entry)
-    if (this.loading) this.updates.set(sessionId, entry)
+    this.sessionIndex?.add(sessionId)
+    if (this.loading) this.updates.add(sessionId)
   }
 
   /** 删除路径回调：索引同步剔除。 */
@@ -124,37 +111,14 @@ export class SessionInspectionService implements SessionInspectionApi {
     this.updates.delete(sessionId)
     this.sessionIndex?.delete(sessionId)
   }
-  /** 精确成员直接命中；组 ID 使用注册表当前选择，不根据保存时间猜目标。 */
+  /** 只接受实际会话身份，文件夹不能代表某个隐式目标。 */
   public async resolveHookMemberSessionId(
     rawSessionId: string
   ): Promise<{ sessionId: string; found: boolean }> {
     const sessionId = rawSessionId.trim()
     if (!sessionId) return { sessionId, found: false }
     const index = await this.ensureSessionIndex()
-    if (index.has(sessionId)) return { sessionId, found: true }
-
-    const registry = await this.deps.loadFolderRegistry()
-    const folder = registry?.folders.find((entry) => entry.id === sessionId)
-    if (!folder) return { sessionId, found: false }
-    const selected = readSelectedMemberSessionId(folder)
-    if (
-      !selected ||
-      this.deletedSessions.has(selected) ||
-      index.get(selected)?.folderId !== folder.id
-    )
-      throw new AppError(
-        'NOT_FOUND',
-        'Hook group has no available selected member; specify a member session ID.'
-      )
-    return { sessionId: selected, found: true }
-  }
-
-  /** 调用方已完成组寻址；这里只查确定成员的空间，新成员尚无空间。 */
-  public async resolveHookSessionSpace(
-    memberSessionId: string
-  ): Promise<Nullable<WorkspaceSpaceKind>> {
-    const index = await this.ensureSessionIndex()
-    return toNullable(index.get(memberSessionId.trim())?.space)
+    return { sessionId, found: index.has(sessionId) }
   }
 
   /** 列出 folder 及成员，供 hook 发现真实成员会话 id。 */
@@ -178,9 +142,6 @@ export class SessionInspectionService implements SessionInspectionApi {
       ...registry,
       folders: registry.folders.map((folder) => ({
         ...folder,
-        activeMemberSessionId: this.deletedSessions.has(folder.activeMemberSessionId)
-          ? ''
-          : folder.activeMemberSessionId,
         memberSessionIds: folder.memberSessionIds.filter((id) => !this.deletedSessions.has(id)),
       })),
     }
@@ -209,7 +170,6 @@ export class SessionInspectionService implements SessionInspectionApi {
     return {
       found: true,
       sessionId,
-      space: session.space,
       platform,
       // full 扩大摘要窗口；完整模型回合由 Platform trace 按页读取。
       context: projectHookSessionContextState(session, {
@@ -240,13 +200,12 @@ export class SessionInspectionService implements SessionInspectionApi {
       found: true,
       sessionId,
       title: session.title,
-      space: session.space,
       messageCount: allMessages.length,
       messages: allMessages.slice(-limit).map((message) => compactHookTranscriptMessage(message)),
     }
   }
 
-  private ensureSessionIndex(): Promise<Map<string, HookSessionIndexEntry>> {
+  private ensureSessionIndex(): Promise<Set<string>> {
     if (this.sessionIndex) return Promise.resolve(this.sessionIndex)
     if (this.loading) return this.loading
     const loading = Promise.resolve()
@@ -258,9 +217,9 @@ export class SessionInspectionService implements SessionInspectionApi {
     return loading
   }
 
-  private async buildSessionIndex(): Promise<Map<string, HookSessionIndexEntry>> {
+  private async buildSessionIndex(): Promise<Set<string>> {
     const entries = await this.deps.loadAllSessions()
-    const index = new Map<string, HookSessionIndexEntry>()
+    const index = new Set<string>()
     for (const entry of entries) {
       if (this.deletedSessions.has(entry.sessionId)) continue
       const record = parseChatHookSessionRecord(entry.data)
@@ -268,12 +227,9 @@ export class SessionInspectionService implements SessionInspectionApi {
         this.log.warn('Hook 会话索引忽略了无效的会话对象', { sessionId: entry.sessionId })
         continue
       }
-      index.set(entry.sessionId, {
-        folderId: record.folderId,
-        space: toIndexedSpace(record.space),
-      })
+      index.add(entry.sessionId)
     }
-    for (const [id, entry] of this.updates) index.set(id, entry)
+    for (const id of this.updates) index.add(id)
     this.updates.clear()
     this.sessionIndex = index
     return index

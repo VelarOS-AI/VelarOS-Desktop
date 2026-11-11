@@ -13,7 +13,6 @@ import type {
 import type { BrowserElementSelection } from '@velaros-ai/capabilities/browser/contracts'
 import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
-import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { ChatStreamRecoveryCheckpoint } from '@shared/conversation/ChatStreamRecoveryCheckpoint'
 import type { ConversationRequestProjection } from '@shared/conversation/ConversationRequest'
 import type { ProductConversationMessage } from '@shared/conversation/ProductConversation'
@@ -156,7 +155,7 @@ export interface ChatMessagePaging {
  */
 export interface ChatSession {
   id: string
-  /** 人员会话保存 Person ID；普通工作区为 null，未创建的内存占位才省略。 */
+  /** 当前选择的已创建人员；基础会话为 null。 */
   personId: Nullable<string>
   archivedAt: Nullable<number>
   /** 与当前消息投影一起持久化的实际流消费游标。 */
@@ -169,12 +168,6 @@ export interface ChatSession {
   titleManuallyEdited: boolean
   /** 当前成员在所属 folder 内的置顶状态；只影响 folder 内部成员排序。 */
   isMemberPinned: boolean
-  /** 执行空间；资源视图切换不改变执行绑定。 */
-  space: WorkspaceSpaceKind
-  /** 当前资源展示，与人员身份和执行空间独立。 */
-  resourceView: 'files' | 'browser'
-  rootPath: Nullable<string>
-  browserSiteUrl: Nullable<string>
   /**
    * 执行模式轴 · 目标模式（会话粘性）。
    *
@@ -188,7 +181,6 @@ export interface ChatSession {
   planMode: boolean
   selectedProvider: Nullable<ChatProviderId>
   selectedModel: string
-  workspaceVersion: number
   createdAt: number
   updatedAt: number
   messages: ChatMessage[]
@@ -202,35 +194,27 @@ export interface ChatSession {
   workerThreads: ChatWorkerThread[]
   /** 线性主线 id，仍用于持久化 timeline key 与分页加载。 */
   activeBranchId: string
-  workspaceSourceRoot: Nullable<string>
   messagePaging: LooseOptional<ChatMessagePaging>
 }
 
 /**
  * Folder（用户语义的「目录」/一段对话）：轻量会话分组。
- * 成员是各自工作区固定的 ChatSession；分组由 memberSessionIds 表达，活跃成员 activeMemberSessionId。
+ * 文件夹只管理名称、排列、整组归档和成员引用；全局选择始终指向真实会话。
  */
 export interface ChatFolder {
   id: string
   title: string
-  titleManuallyEdited: boolean
   /** 侧边栏置顶状态。 */
   isPinned: boolean
   /** 侧边栏手动排序序号；null 表示回退到 createdAt 排序。 */
   sidebarOrder: Nullable<number>
   /** 归档时间；归档只隐藏 folder，不删除成员会话及其磁盘状态。 */
   archivedAt: Nullable<number>
-  /** 单独归档的工作区成员；保留成员关系以便原位恢复。 */
-  archivedMembers: Array<{
-    memberSessionId: string
-    archivedAt: number
-  }>
   createdAt: number
   updatedAt: number
   /** 成员会话 id（每个成员一个固定工作区）。 */
   memberSessionIds: string[]
   /** 当前活跃成员会话 id（侧边栏折叠态 + 右侧切换器共用）。 */
-  activeMemberSessionId: string
 }
 
 export interface ChatState {
@@ -255,9 +239,6 @@ export interface ChatComposerSubmission {
   /** 执行模式轴（缺席 = 回落会话粘性值）。 */
   goalMode?: boolean
   planMode?: boolean
-  space?: WorkspaceSpaceKind
-  /** 嵌入式 Agent 表面按请求覆盖项目根目录。 */
-  workspaceRootOverride?: LooseOptional<string>
 }
 
 export interface QueuedChatSubmission {

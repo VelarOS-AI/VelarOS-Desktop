@@ -29,11 +29,6 @@ export function getBrowserWorkspaceDirectoryName(url: string): string {
   return `${readableName}-${digest}`
 }
 
-/** 网站的可读名字，与站点工作区同一个分格：公网站点是主域名，本地地址是 host（带端口）。 */
-export function getBrowserSiteName(url: string): string {
-  return normalizeBrowserWorkspaceSiteKey(url).replace(/^(?:site|local):\/\//u, '')
-}
-
 /**
  * 归一化浏览器网站 key。
  *

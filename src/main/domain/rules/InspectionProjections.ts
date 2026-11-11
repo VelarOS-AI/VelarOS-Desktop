@@ -28,11 +28,10 @@ import type { ChatHookSessionRecord } from '../types/InspectionTypes'
  */
 
 export const ChatHookSessionRecordSchema = z.object({
-  /** 会话所属 folder（对话容器）id；缺失/空白视为孤儿成员（自身即 folder）。 */
+  /** 文件夹仅表达组织归属，独立会话为 null。 */
   folderId: z.string().trim().min(1).nullable().catch(null),
   /** 投影透传字段：保持原始值，由投影/调用方宽容处理。 */
   title: z.unknown().optional(),
-  space: z.unknown().optional(),
   messages: z.array(z.unknown()).catch([]),
   /** 子 Agent 线程（ScriptAct 子任务），调试投影原样截断后给出。 */
   workerThreads: z.array(z.unknown()).catch([]),
@@ -193,12 +192,11 @@ export {
   projectHookSessionContextState,
 }
 
-/** 历史 Hook 只交付当前产品标题和空间的标量摘要。 */
+/** 历史 Hook 只交付当前产品标题的标量摘要。 */
 export function historyEventPayload(value: unknown): Record<string, unknown> {
   const session: Record<string, unknown> = isPlainObject(value) ? value : {}
   return {
     title: isNonBlankString(session.title) ? session.title.trim() : null,
-    space: isNonBlankString(session.space) ? session.space.trim() : null,
   }
 }
 

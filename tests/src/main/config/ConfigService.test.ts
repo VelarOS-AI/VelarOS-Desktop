@@ -225,28 +225,10 @@ void test('public configuration writes return the normalized value persisted by 
   service.setConfigByKeyPublic('system', enabled)
   assert.equal(service.systemConfig.advancedRuntime.systemNotificationsEnabled, true)
 
-  const browser = { ...service.browserConfig, previewWindowEnabled: false }
+  const browser = { ...service.browserConfig, searchEngine: 'google' as const }
   assert.deepEqual(service.setConfigByKeyPublic('browser', browser), browser)
   const chat = { provider: 'openai' as const, model: 'gpt-5.5' }
   assert.deepEqual(service.setConfigByKeyPublic('chat', chat), service.chatConfig)
-})
-
-void test('a post-commit browser apply error remains a failure with readable persisted truth', () => {
-  const { store, modelProviders } = createInjectedProviderStore()
-  const service = createConfigService(store, modelProviders, {
-    onBrowserConfigChanged: (config) => {
-      if (!config.previewWindowEnabled) throw new Error('browser apply failed')
-    },
-  })
-  assert.throws(
-    () =>
-      service.setConfigByKeyPublic('browser', {
-        ...service.browserConfig,
-        previewWindowEnabled: false,
-      }),
-    /browser apply failed/u
-  )
-  assert.equal(service.browserConfig.previewWindowEnabled, false)
 })
 
 void test('one broken settings subscriber does not prevent the next subscriber from updating', async () => {
@@ -279,28 +261,4 @@ void test('tool protocol choices persist while old configuration follows the run
     createConfigService(store, modelProviders)
     assert.equal(store.value.system.advancedRuntime.toolProtocol, toolProtocol)
   }
-})
-
-void test('browser preview preference persists and applies on startup and successful writes only', () => {
-  const { store, modelProviders } = createInjectedProviderStore()
-  const applied: boolean[] = []
-  const service = createConfigService(store, modelProviders, {
-    onBrowserConfigChanged: (config) => applied.push(config.previewWindowEnabled),
-  })
-  assert.deepEqual(applied, [true])
-  service.browserConfig = { ...service.browserConfig, previewWindowEnabled: false }
-  assert.deepEqual(applied, [true, false])
-  const reopened = createConfigService(store, modelProviders, {
-    onBrowserConfigChanged: (config) => applied.push(config.previewWindowEnabled),
-  })
-  assert.equal(reopened.browserConfig.previewWindowEnabled, false)
-  assert.deepEqual(applied, [true, false, false])
-  store.writeStore = () => {
-    throw new Error('disk write failed')
-  }
-  assert.throws(() => {
-    service.browserConfig = { ...service.browserConfig, previewWindowEnabled: true }
-  }, /disk write failed/u)
-  assert.equal(service.browserConfig.previewWindowEnabled, false)
-  assert.deepEqual(applied, [true, false, false])
 })

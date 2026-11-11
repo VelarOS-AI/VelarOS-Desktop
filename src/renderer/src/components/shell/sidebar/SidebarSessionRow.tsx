@@ -1,5 +1,6 @@
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 import { ArchiveIcon } from '@phosphor-icons/react/dist/csr/Archive'
+import { ChatCircleTextIcon } from '@phosphor-icons/react/dist/csr/ChatCircleText'
 import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple'
 import { PushPinSimpleIcon } from '@phosphor-icons/react/dist/csr/PushPinSimple'
 import { PushPinSimpleSlashIcon } from '@phosphor-icons/react/dist/csr/PushPinSimpleSlash'
@@ -13,7 +14,6 @@ import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import { optionalWhen, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
-import { WorkspaceSpaceStatusIcon } from '@/components/business/workspace/WorkspaceSpaceStatusIcon'
 import { useTimerScope } from '@/hooks/ui/useTimerScope'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
@@ -67,11 +67,10 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
     readSidebarRunIndicatorFeatureActivatedAt()
   )
   const [viewedRunIndicatorKey, setViewedRunIndicatorKey] = useState<Nullable<string>>(() =>
-    readSidebarRunIndicatorViewedKey(session.memberSessionId)
+    readSidebarRunIndicatorViewedKey(session.id)
   )
   const actionsLatest = useLatest(actions)
-  const isEditing =
-    state.editingSessionId === session.memberSessionId && state.editingItemId === session.itemId
+  const isEditing = state.editingSessionId === session.id
   const resolvedSessionTitle = getSidebarSessionDisplayTitle(session, {
     chat: t('sidebar.newChat'),
   })
@@ -124,13 +123,13 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   const markRunIndicatorViewed = (): void => {
     if (!runIndicator) return
 
-    writeSidebarRunIndicatorViewedKey(session.memberSessionId, runIndicator.key)
+    writeSidebarRunIndicatorViewedKey(session.id, runIndicator.key)
     setViewedRunIndicatorKey(runIndicator.key)
   }
 
   useEffect(() => {
-    setViewedRunIndicatorKey(readSidebarRunIndicatorViewedKey(session.memberSessionId))
-  }, [session.memberSessionId])
+    setViewedRunIndicatorKey(readSidebarRunIndicatorViewedKey(session.id))
+  }, [session.id])
 
   useEffect(() => {
     if (
@@ -140,9 +139,9 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
     )
       return
 
-    writeSidebarRunIndicatorViewedKey(session.memberSessionId, runIndicatorKey)
+    writeSidebarRunIndicatorViewedKey(session.id, runIndicatorKey)
     setViewedRunIndicatorKey((current) => (current === runIndicatorKey ? current : runIndicatorKey))
-  }, [isCurrentSessionVisible, runIndicatorKey, runIndicatorTone, session.memberSessionId])
+  }, [isCurrentSessionVisible, runIndicatorKey, runIndicatorTone, session.id])
 
   useEffect(() => {
     visibleTitleFrameRef.current = titleRenderState.frame
@@ -209,7 +208,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
 
     try {
       const terminatedCount = await actionsLatest.current.onTerminateSessionBackgroundTasks(
-        session.memberSessionId
+        session.id
       )
       messageLatest.current.open({
         title:
@@ -237,7 +236,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
 
   const handleArchiveWorkspace = async (): Promise<void> => {
     try {
-      await actionsLatest.current.onArchiveWorkspace(session.memberSessionId)
+      await actionsLatest.current.onArchiveWorkspace(session.id)
     } catch (error) {
       const appError = AppError.from(error)
       messageLatest.current.open({
@@ -257,7 +256,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
         session.id === control.activeSessionId ? 'sessionItemActive' : 'sessionItemInactive'
       )}
       draggable={!isEditing && !isDeletingThisSession}
-      data-dragging={control.memberDrag.draggingMemberSessionId === session.memberSessionId}
+      data-dragging={control.memberDrag.draggingMemberSessionId === session.id}
       data-drop-placement={optionalWhen(
         !!control.memberDrag.dropPlacement,
         control.memberDrag.dropPlacement
@@ -273,7 +272,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
         {...{
           [SidebarSessionKeyboardItemAttribute]: getSidebarSessionKeyboardItemId(
             'session',
-            session.itemId
+            session.id
           ),
         }}
         variant="ghost"
@@ -286,10 +285,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
           actions.onNavigateChat()
         }}
       >
-        <WorkspaceSpaceStatusIcon
-          space={session.workspaceSpace}
-          running={runIndicator?.tone === 'running'}
-        />
+        <ChatCircleTextIcon size={16} />
         {isEditing ? (
           <Input
             value={state.editingTitle}
@@ -387,7 +383,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
               onMouseDown={(event) => event.preventDefault()}
               onClick={(event) => {
                 event.stopPropagation()
-                actions.onSetSessionPinned(session.memberSessionId, !session.isMemberPinned)
+                actions.onSetSessionPinned(session.id, !session.isMemberPinned)
               }}
             >
               {session.isMemberPinned ? (
@@ -403,7 +399,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
               disabled={isDeletingThisSession}
               onClick={(event) => {
                 event.stopPropagation()
-                actions.onBeginRename(session.memberSessionId, session.itemId, resolvedSessionTitle)
+                actions.onBeginRename(session.id, resolvedSessionTitle)
               }}
             >
               <PencilSimpleIcon className={styles.sessionActionIcon} />

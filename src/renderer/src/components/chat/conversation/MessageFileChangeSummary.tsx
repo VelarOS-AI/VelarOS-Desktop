@@ -5,8 +5,9 @@ import { FileChangeSummaryList, type FileChangeSummaryListEntry } from '@velaros
 import type { ChatMessage } from '@velaros-ai/ui/conversation/contracts'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
-import { isEmpty, isPresent, optionalWhen } from '@velaros-ai/velaros/core'
+import { isPresent, optionalWhen } from '@velaros-ai/velaros/core'
 
+import type { ProjectRunChanges } from '@shared/conversation/ConversationRunChanges'
 import { useMessageFileChangeSummaryViewModel } from '@/hooks/chat/messages/useMessageFileChangeSummaryViewModel'
 import { useI18n } from '@/i18n/core/I18nContext'
 import { conversationMessageRunChanges } from '@/runtime/conversation/projectProductConversationForUi'
@@ -19,67 +20,113 @@ interface MessageFileChangeSummaryProps {
 }
 
 /**
- * 回答末尾的本轮更改：新记录只展示本会话受控写入，审核展开已保存的逐次差异，不读当前磁盘倒推。
- * 点开文件仍在项目舞台打开当前内容。没有事务流水卡片、撤销或恢复入口。
+ * 每个绑定项目单独展示运行期间的文件净变化，事务证据单独展开，不叠加统计。
  */
 export const MessageFileChangeSummary = memo(
   ({ message, onOpenEntry }: MessageFileChangeSummaryProps): Nullable<ReactElement> => {
-    const { t } = useI18n()
     const changes = conversationMessageRunChanges(message)
-    const summary = useMessageFileChangeSummaryViewModel(changes)
-
     if (!changes) return null
-
-    if (changes.error && isEmpty(summary.entries))
-      return (
-        <div className={styles.root}>
-          <div className={styles.feedback}>{t('chat.fileChangeSummaryUnavailable')}</div>
-        </div>
-      )
-
-    if (isEmpty(summary.entries)) return null
-
     return (
-      <div className={styles.root}>
-        {changes.error && (
-          <div className={styles.feedback}>{t('chat.fileChangeSummaryUnavailable')}</div>
-        )}
-        <div className={styles.header}>
-          <div className={styles.headerSummary}>
-            <Text>{t('chat.fileChangeSummaryFilesChanged', { count: summary.fileCount })}</Text>
-            <Text className={styles.added}>+{summary.statsOmitted ? '?' : summary.totalAdded}</Text>
-            <Text className={styles.removed}>
-              -{summary.statsOmitted ? '?' : summary.totalRemoved}
-            </Text>
-          </div>
-
-          <Button
-            variant="ghost"
-            size="sm"
-            hoverBackground={false}
-            className={styles.reviewButton}
-            onClick={summary.expandAll}
-          >
-            <MagnifyingGlassIcon size={15} />
-            {t('chat.fileChangeSummaryReview')}
-          </Button>
-        </div>
-        <FileChangeSummaryList
-          entries={summary.entries}
-          expandedKeys={summary.expandedKeys}
-          onToggleEntry={summary.toggleEntryExpanded}
-          onOpenEntry={optionalWhen(isPresent(onOpenEntry), (entry: FileChangeSummaryListEntry) => {
-            void onOpenEntry?.(entry)
-          })}
-        />
-        {summary.omittedFiles > 0 && (
-          <div className={styles.feedback}>
-            {t('chat.fileChangeSummaryMoreFiles', { count: summary.omittedFiles })}
-          </div>
-        )}
-      </div>
+      <>
+        {changes.projects.map((project) => (
+          <ProjectFileChangeSummary
+            key={project.root}
+            project={project}
+            onOpenEntry={onOpenEntry}
+          />
+        ))}
+      </>
     )
   }
 )
+
+function ProjectFileChangeSummary({
+  project,
+  onOpenEntry,
+}: { project: ProjectRunChanges } & Pick<
+  MessageFileChangeSummaryProps,
+  'onOpenEntry'
+>): ReactElement {
+  const { t } = useI18n()
+  const summary = useMessageFileChangeSummaryViewModel(project.observed)
+  const controlled = useMessageFileChangeSummaryViewModel(project.controlled)
+  const dirty = project.observed.files.filter((file) =>
+    project.baselineDirtyPaths?.includes(file.path)
+  )
+  const openEntry = optionalWhen(isPresent(onOpenEntry), (entry: FileChangeSummaryListEntry) => {
+    void onOpenEntry?.(entry)
+  })
+
+  return (
+    <div className={styles.root}>
+      <div className={styles.projectTitle} title={project.root}>
+        {project.root.split(/[\\/]/u).filter(Boolean).at(-1) ?? project.root}
+      </div>
+      {project.observed.error && (
+        <div className={styles.feedback}>{t('chat.fileChangeSummaryUnavailable')}</div>
+      )}
+      <div className={styles.header}>
+        <div className={styles.headerSummary}>
+          <Text>{t('chat.fileChangeSummaryObserved', { count: summary.fileCount })}</Text>
+          <Text className={styles.added}>+{summary.statsOmitted ? '?' : summary.totalAdded}</Text>
+          <Text className={styles.removed}>
+            -{summary.statsOmitted ? '?' : summary.totalRemoved}
+          </Text>
+        </div>
+
+        <Button
+          variant="ghost"
+          size="sm"
+          hoverBackground={false}
+          className={styles.reviewButton}
+          onClick={summary.expandAll}
+        >
+          <MagnifyingGlassIcon size={15} />
+          {t('chat.fileChangeSummaryReview')}
+        </Button>
+      </div>
+      <FileChangeSummaryList
+        entries={summary.entries}
+        expandedKeys={summary.expandedKeys}
+        onToggleEntry={summary.toggleEntryExpanded}
+        onOpenEntry={openEntry}
+      />
+      {dirty.length > 0 && (
+        <div className={styles.feedback} title={dirty.map((file) => file.path).join('\n')}>
+          {t('chat.fileChangeSummaryPreviouslyDirty', { count: dirty.length })}
+        </div>
+      )}
+      {project.baselineDirtyPaths === null && (
+        <div className={styles.feedback}>{t('chat.fileChangeSummaryGitBaselineUnavailable')}</div>
+      )}
+      {summary.omittedFiles > 0 && (
+        <div className={styles.feedback}>
+          {t('chat.fileChangeSummaryMoreFiles', { count: summary.omittedFiles })}
+        </div>
+      )}
+      {(controlled.fileCount > 0 || project.controlled.error) && (
+        <details className={styles.evidence}>
+          <summary>
+            {t('chat.fileChangeSummaryControlled', { count: controlled.fileCount })}
+          </summary>
+          {project.controlled.error && (
+            <div className={styles.feedback}>{t('chat.fileChangeSummaryUnavailable')}</div>
+          )}
+          <FileChangeSummaryList
+            entries={controlled.entries}
+            expandedKeys={controlled.expandedKeys}
+            onToggleEntry={controlled.toggleEntryExpanded}
+            onOpenEntry={openEntry}
+          />
+          {controlled.omittedFiles > 0 && (
+            <div className={styles.feedback}>
+              {t('chat.fileChangeSummaryMoreFiles', { count: controlled.omittedFiles })}
+            </div>
+          )}
+        </details>
+      )}
+    </div>
+  )
+}
 
 MessageFileChangeSummary.displayName = 'MessageFileChangeSummary'

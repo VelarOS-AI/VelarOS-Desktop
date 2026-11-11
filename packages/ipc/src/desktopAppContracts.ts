@@ -1,7 +1,5 @@
 /** Desktop 窗口与更新的请求、状态合同。 */
-import type { AppBrowserPreviewWindowIdentity } from './browserPreviewContracts'
 import type { DesktopUpdateChannel, DesktopUpdatePolicy } from './desktopConfigContracts'
-import type { AppLocale } from './protocol'
 
 export interface AppOpenSettingsWindowRequest {
   tab?: string
@@ -34,14 +32,4 @@ export interface DesktopUpdateState {
   bytesPerSecond?: number
   retryAttempt?: number
   error?: string
-}
-
-export interface AppBrowserPreviewWindowRequest extends AppBrowserPreviewWindowIdentity {
-  title: string
-  locale: AppLocale
-}
-
-export interface AppBrowserPreviewWindowMoveRequest {
-  x: number
-  y: number
 }

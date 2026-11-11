@@ -5,5 +5,3 @@ export interface ChatWorkspaceStageFileActions {
   onOpenProjectPath?: (path: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
 }
-
-export const EmptyChatWorkspaceStageFileActions: ChatWorkspaceStageFileActions = {}

@@ -46,8 +46,6 @@ export function isWorkerThreadActive(thread: Pick<ConversationWorkerThread, 'sta
   return thread.status !== 'completed' && thread.status !== 'failed' && thread.status !== 'aborted'
 }
 
-type WorkerThreadSummaryTone = 'running' | 'completed' | 'failed' | 'waiting'
-
 function normalizeSummaryText(value: LooseOptional<string>): Nullable<string> {
   const normalized = value?.replace(/\s+/gu, ' ').trim()
   return normalized ? normalized : null
@@ -114,24 +112,6 @@ function getActiveWorkerThreadSummaryText(
       return firstSummarySentence(block.text)
     default:
       return null
-  }
-}
-
-export function resolveWorkerThreadSummaryTone(
-  thread: ConversationWorkerThread
-): WorkerThreadSummaryTone {
-  switch (thread.status) {
-    case 'completed':
-      return 'completed'
-    case 'failed':
-    case 'aborted':
-      return 'failed'
-    case 'awaiting_confirmation':
-    case 'awaiting_input':
-    case 'pending':
-      return 'waiting'
-    default:
-      return 'running'
   }
 }
 

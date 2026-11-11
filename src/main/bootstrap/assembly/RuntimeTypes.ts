@@ -6,12 +6,13 @@ import type { WorkspaceRootServiceApi } from '@main/application/services/Workspa
 import type { HookBridgeApi } from '../../adapters/hooks/HookBridge'
 import type { VelarHookHttpServerApi } from '../../adapters/hooks/VelarHookHttpServer'
 import type { HookTaskDeliveryApi } from '../../adapters/hooks/VelarHookTaskDeliveryRegistry'
-import type { WindowManager } from '../../adapters/windows/WindowManager'
 import type { ConversationRuntimeApi } from '../../application/runtime/ConversationRuntime'
 import type { AssistanceServiceApi } from '../../application/services/AssistanceService'
 import type { AttachmentServiceApi } from '../../application/services/AttachmentService'
-import type { BrowserPreviewServiceApi } from '../../application/services/BrowserPreviewService'
-import type { BrowserServiceApi } from '../../application/services/BrowserService'
+import type {
+  BrowserServiceApi,
+  BrowserSessionPagesApi,
+} from '../../application/services/BrowserService'
 import type { ChatService } from '../../application/services/ChatService'
 import type { CliServiceApi } from '../../application/services/CliService'
 import type { CloudAccountServiceApi } from '../../application/services/CloudAccountService'
@@ -54,8 +55,6 @@ interface ServiceBundle {
   workspaceRootService: WorkspaceRootServiceApi
   /** 浏览器空间：站点上下文、受控页面与交给模型的浏览器能力。 */
   browserService: BrowserServiceApi
-  /** 画中画观察窗的取帧流。 */
-  browserPreviewService: BrowserPreviewServiceApi
   /** VelarOS Cloud 登录、授权、兑换与反馈。 */
   cloudAccountService: CloudAccountServiceApi
   /** 产品改进选择的订阅、同步与退出回执。 */
@@ -86,16 +85,8 @@ interface ServiceBundle {
 
 /** 应用层交给 Hook 控制面的桌面动作。 */
 interface DesktopActions {
-  /** 浏览器浮窗偏好；关闭时收起已有窗口。 */
-  setBrowserPreviewEnabled: WindowManager['setBrowserPreviewEnabled']
-  /** hook 控制面 navigate_page：把主窗口导航到指定 hash 路由并聚焦。 */
   focusMainWindowAtPagePath: (pagePath: string) => Promise<void>
-  /** hook 的 preview：给一个浏览器会话开画中画观察窗。 */
-  showBrowserPreviewWindow: WindowManager['showBrowserPreviewWindow']
-  /** 浏览器工作区的会话在后台跑（界面切走了）：给它开画中画，不抢焦点。 */
-  showBackgroundBrowserPreview: WindowManager['showBackgroundBrowserPreview']
-  /** 关掉某个浏览器会话的画中画。 */
-  closeBrowserPreviewWindow: WindowManager['closeBrowserPreviewWindow']
+  browserPages: BrowserSessionPagesApi
 }
 
 export type { DesktopActions, ServiceBundle }

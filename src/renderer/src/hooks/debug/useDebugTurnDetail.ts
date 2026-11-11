@@ -9,6 +9,7 @@ import { rendererIpc } from '@/ipc'
 
 export function useDebugTurnDetail(
   sessionId: string,
+  contextId: string,
   branch: Nullable<string>,
   sequence: number
 ): {
@@ -25,6 +26,7 @@ export function useDebugTurnDetail(
       try {
         const result = await rendererIpc.chat.getDebugTrace({
           sessionId,
+          contextId,
           branch: toOptional(branch),
           detailSequence: sequence,
         })
@@ -40,6 +42,6 @@ export function useDebugTurnDetail(
     return () => {
       active = false
     }
-  }, [sessionId, branch, sequence])
+  }, [sessionId, contextId, branch, sequence])
   return { turn, error }
 }

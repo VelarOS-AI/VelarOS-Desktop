@@ -132,7 +132,6 @@ export {
   architectureChecks,
   mainBundlePlatformPackages,
   modelRuntimeComposition,
-  noEnumDispatchRegression,
   rendererStyles,
   sharedCoreSingleSource,
 } from './checks/architecture'

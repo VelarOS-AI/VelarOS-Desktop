@@ -12,6 +12,5 @@ void test('a folder created with an explicit title keeps it in the sidebar', () 
   })
 
   assert.equal(result.folder.title, '周报整理')
-  assert.equal(result.folder.titleManuallyEdited, true)
   assert.equal(result.state.activeSessionId, null)
 })

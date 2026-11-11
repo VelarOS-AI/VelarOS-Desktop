@@ -114,7 +114,6 @@ export class MainServices implements ApplicationServices {
     this.services.hookBridge.close()
     this.services.velarHookGuideRelay.dispose()
     const closedHookDelivery = Promise.allSettled([this.services.hookTaskDelivery.close()])
-    const closedPreview = Promise.allSettled([this.services.browserPreviewService.close()])
     const closedInspection = Promise.allSettled([this.services.runtimeInspection.close()])
     const closedAssistance = Promise.allSettled([this.services.assistanceService.close()])
     const closedConversation = Promise.allSettled([this.services.conversationRuntime.close()])
@@ -150,11 +149,7 @@ export class MainServices implements ApplicationServices {
       { name: 'Feature 安装', dispose: () => this.services.features.dispose() },
       { name: '桌面控制', dispose: () => this.services.computer.dispose() },
       { name: '后台命令', dispose: () => this.services.shellHosts.dispose() },
-      {
-        name: '画中画取帧',
-        dispose: () => unwrapCloseReceipt(closedPreview),
-      },
-      // 聊天会话关停、取帧流停下后才释放浏览器运行时与受控页面。
+      // 聊天会话关停后释放浏览器运行时与受控页面。
       { name: '浏览器运行时', dispose: () => this.services.browserService.close() },
       {
         name: '辅助模型任务',

@@ -16,7 +16,6 @@ import {
   restoreFoldersFromRegistry,
   serializeSessionForDiskSnapshot,
 } from '@/hooks/chat/state/session/chatSessionPersistence'
-import { getSelectedChatSession } from '@/hooks/chat/state/session/chatSessionSelection.pure'
 
 import { restoreChatSessionSnapshot } from '../../../../fixtures/chatSessionSnapshot'
 
@@ -25,21 +24,17 @@ function fixture(): ChatState {
     id: 'archived',
     personId: '1a58f3bd-e811-4cb3-b3da-d922f401d402',
     folderId: 'folder',
-    space: 'project',
-    projectRef: '/repo',
     title: 'Archived',
   })
   const visible = createSession({
     id: 'visible',
     personId: '1a58f3bd-e811-4cb3-b3da-d922f401d402',
     folderId: 'folder',
-    space: 'system',
   })
+  archived.archivedAt = 1
   const folder = {
     ...createFolder({ id: 'folder' }),
     memberSessionIds: [archived.id, visible.id],
-    archivedMembers: [{ memberSessionId: archived.id, archivedAt: 1 }],
-    activeMemberSessionId: visible.id,
   }
   return { sessions: [archived, visible], folders: [folder], activeSessionId: visible.id }
 }
@@ -87,53 +82,4 @@ void test('standalone conversations move through folders without changing select
   const deleted = deleteFolderMemberFromChatState(restored, session.id)
   assert.deepEqual(deleted.sessions, [])
   assert.equal(deleted.folders[0].title, '用户文件夹')
-})
-
-void test('moving a member persists a visible fallback while preserving an explicit archived selection', () => {
-  for (const [selected, keepSibling, expected] of [
-    ['visible', true, 'sibling'],
-    ['archived', true, 'archived'],
-    ['visible', false, ''],
-  ] as const) {
-    const state = fixture()
-    const sibling = { ...state.sessions[1]!, id: 'sibling' }
-    const source = {
-      ...state.folders[0]!,
-      memberSessionIds: ['archived', 'visible', ...(keepSibling ? ['sibling'] : [])],
-      activeMemberSessionId: selected,
-    }
-    const target = createFolder({ id: 'destination' })
-    const moved = moveSidebarFolderMember(
-      {
-        ...state,
-        folders: [source, target],
-        sessions: [...state.sessions, ...(keepSibling ? [sibling] : [])],
-      },
-      { memberSessionId: 'visible', targetFolderId: target.id }
-    )
-    const revisited = { ...moved, activeSessionId: keepSibling ? sibling.id : null }
-    const registry = serializeFolderRegistry(revisited)
-    assert.equal(
-      moved.folders.find((folder) => folder.id === source.id)?.activeMemberSessionId,
-      expected
-    )
-    assert.equal(
-      registry.folders.find((folder) => folder.id === source.id)?.activeMemberSessionId,
-      expected
-    )
-    assert.equal(getSelectedChatSession(revisited)?.id ?? '', keepSibling ? sibling.id : '')
-    assert.deepEqual(
-      registry.folders.find((folder) => folder.id === source.id)?.archivedMembers,
-      source.archivedMembers
-    )
-    assert.strictEqual(
-      moved.sessions.find((session) => session.id === 'archived'),
-      state.sessions[0]
-    )
-    assert.equal(moved.sessions.find((session) => session.id === 'visible')?.folderId, target.id)
-    assert.equal(
-      moved.folders.find((folder) => folder.id === target.id)?.activeMemberSessionId,
-      'visible'
-    )
-  }
 })

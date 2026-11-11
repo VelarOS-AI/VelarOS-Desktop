@@ -15,7 +15,6 @@ import type {
 import { useMemoizedFn } from 'ahooks'
 
 import { AppError, isBlank, isTrue, Log, toOptional } from '@velaros-ai/velaros/core'
-import { Result } from '@velaros-ai/velaros/core/result'
 
 import { createCommunicationMessage } from '@shared/conversation/ConversationCommunication'
 import { preloadChatComposerReasoning } from '@/hooks/chat/composer/useChatComposerDraftState'
@@ -27,10 +26,6 @@ import {
   useChatStore,
 } from '@/hooks/chat/runtime/models/chatStore'
 import type { ChatMessage, ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
-import {
-  prepareWorkspaceForOutboundMessage,
-  syncSelectedWorkspaceContextForSpace,
-} from '@/hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 import { rendererIpc } from '@/ipc'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
@@ -39,7 +34,7 @@ import {
   applyOptimisticUserMessageToSession,
 } from '../../../state/session/chatExecutionActions'
 import { selectFolderMemberSession } from '../../../state/session/chatFolderState'
-import { saveSessionToDisk } from '../../../state/session/chatSessionDiskIO'
+import { flushSessionToDisk, saveSessionToDisk } from '../../../state/session/chatSessionDiskIO'
 import { genRunId, makeTextBlock } from '../../../state/session/chatSessionFactories'
 import {
   resolveLatestMessageRunScope,
@@ -62,7 +57,7 @@ interface UseChatGatewayBridgesOptions {
 }
 
 interface HookSendPorts {
-  prepareWorkspace: typeof prepareWorkspaceForOutboundMessage
+  flushHistory: typeof flushSessionToDisk
   sendChat: typeof rendererIpc.chat.sendChat
 }
 
@@ -77,7 +72,7 @@ export function createHookSendTask(
   overrides: Partial<HookSendPorts> = {}
 ): (event: ChatHookSendTaskEvent) => Promise<void> {
   const ports: HookSendPorts = {
-    prepareWorkspace: prepareWorkspaceForOutboundMessage,
+    flushHistory: flushSessionToDisk,
     sendChat: (request) => rendererIpc.chat.sendChat(request),
     ...overrides,
   }
@@ -111,7 +106,6 @@ export function createHookSendTask(
         'VALIDATION',
         'Hook task target is busy; use guidance or wait for the current run.'
       )
-    const requestedBrowserSiteUrl = event.browserSiteUrl?.trim()
     // 新模型：一个成员会话即一个 chat 单元，sessionId === workspaceContextId === 成员 id。
     const memberId = targetSession.id
     const runId = genRunId()
@@ -153,7 +147,6 @@ export function createHookSendTask(
 
     // 外部 hook 可像 UI composer 一样覆盖本次发送的运行参数；省略字段回落上下文默认。
     const config = { ...event.config }
-    const isSystemSpace = targetSession.space === 'system'
     const sessionForSend = targetSession
     // 执行模式轴单独回落：显式声明覆盖会话粘性，省略则沿用会话当前值。
     const effectiveExecutionModes = resolveHookExecutionModes({
@@ -173,7 +166,7 @@ export function createHookSendTask(
           messages: session.messages.map((message) =>
             message.id === userMessage.id ? userMessage : message
           ),
-          goalMode: isSystemSpace ? false : effectiveExecutionModes.includes('goal'),
+          goalMode: effectiveExecutionModes.includes('goal'),
           planMode: effectiveExecutionModes.includes('plan'),
         },
         userMessage
@@ -192,44 +185,15 @@ export function createHookSendTask(
         throw new AppError('EXECUTION_ABORTED', 'Hook task preparation was stopped or superseded.')
     }
     try {
-      let browserSiteUrl = sessionForSend.browserSiteUrl
-      if (requestedBrowserSiteUrl) {
-        const overview = Result.unwrap(
-          await rendererIpc.browser.enterBrowserSite(memberId, requestedBrowserSiteUrl)
-        )
-        assertPreparing()
-        const actualUrl = overview.browserSiteContext?.url
-        if (!actualUrl) throw new AppError('NOT_FOUND', 'Hook browser resource is unavailable.')
-        browserSiteUrl = actualUrl
-        updateChatSession(memberId, (session) => ({
-          ...session,
-          browserSiteUrl: actualUrl,
-          resourceView: 'browser',
-          updatedAt: Date.now(),
-        }))
-        saveSessionToDisk(getChatState().sessions.find((session) => session.id === memberId)!)
-      }
-      // 与 UI 发送路径一致：先把工作区上下文同步到 main（project root 注册 /
-      // browser 站点绑定 / system 同步）。hook 会话缺这一步时 main 侧无工作区——
-      // 浏览器常驻工具集、browser mode、fs watcher 的 root 门控全部失效。
-      await ports.prepareWorkspace(memberId, {
-        activeWorkspaceContextRootPath: event.workspaceRoot?.trim() || sessionForSend.rootPath,
-        activeWorkspaceContextBrowserSiteUrl: browserSiteUrl,
-        activeWorkspaceContextSpace: sessionForSend.space,
-        spaceSelectionApi: rendererIpc,
-      })
+      await ports.flushHistory(memberId)
       assertPreparing()
       await ports.sendChat({
         hookSubmission: event.hookSubmission,
         sessionId: memberId,
         personId: sessionForSend.personId,
-        workspaceRoot: event.workspaceRoot?.trim() || sessionForSend.rootPath || undefined,
         message: serializeUserMessage(userMessage),
         locale,
-        space: sessionForSend.space,
-        executionModes: isSystemSpace
-          ? effectiveExecutionModes.filter((mode) => mode !== 'goal')
-          : effectiveExecutionModes,
+        executionModes: effectiveExecutionModes,
         provider: config.provider || sessionForSend.selectedProvider || undefined,
         model: config.model?.trim() || sessionForSend.selectedModel || undefined,
         requireExactModel: isTrue(config.requireExactModel),
@@ -264,12 +228,7 @@ export function useChatGatewayBridges({
   const isDiskSessionHydrated = useChatStore((state) => state.diskSessionHydrated)
   const accountStatus = useCloudAccount().state.status
 
-  /**
-   * hook 可见性操作(focus/send/screenshot/approve…)的会话选中:主进程窗口前置后发来
-   * Chat_HookFocusSession,这里把目标会话切成 UI 当前选中——等价侧边栏点击(选中+版本 bump+
-   * 积压回放+工作区同步四件套同款)。缺这一步时 focus/send 对已存在会话只有 OS 级窗口聚焦,
-   * 界面永远停在原成员(真机踩坑;send 只在新建分支里激活过 folder)。
-   */
+  // 聚焦使用真实会话选择，并回放目标后台流。
   const handleHookFocusSession = useMemoizedFn((event: ChatHookFocusSessionEvent): void => {
     const target = getChatState().sessions.find((session) => session.id === event.sessionId)
     if (!target) return
@@ -278,9 +237,6 @@ export function useChatGatewayBridges({
     setChatState((prev) => selectFolderMemberSession(prev, target.id))
     bumpChatConversationVersion()
     flushSessionCache(target.id)
-    // 与 UI 选中路径同款:工作区上下文跟随选中同步到 main,防「声明 vs 运行态」双脑分裂
-    //（按空间绑定语义分派,宪章 §2 查表化）。
-    void syncSelectedWorkspaceContextForSpace(target, rendererIpc)
   })
 
   const handleHookSendTask = useMemoizedFn(

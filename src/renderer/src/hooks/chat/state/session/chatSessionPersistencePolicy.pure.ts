@@ -59,7 +59,7 @@ function buildRuntimeInteractionFingerprint(session: ChatSession): Record<string
   }
 }
 
-function buildProjectContextFingerprint(context: ChatSession): Record<string, unknown> {
+function buildConversationFingerprint(context: ChatSession): Record<string, unknown> {
   return {
     id: context.id,
     personId: context.personId,
@@ -68,9 +68,6 @@ function buildProjectContextFingerprint(context: ChatSession): Record<string, un
     archivedAt: context.archivedAt,
     titleManuallyEdited: context.titleManuallyEdited,
     isMemberPinned: context.isMemberPinned,
-    space: context.space,
-    rootPath: context.rootPath,
-    browserSiteUrl: context.browserSiteUrl,
     active: buildTimelineStructureFingerprint(context.messages, context.messagePaging),
     runtimeInteraction: {
       isStreaming: context.isStreaming,
@@ -80,7 +77,6 @@ function buildProjectContextFingerprint(context: ChatSession): Record<string, un
       lastRunStartedAt: context.runtime.lastRunStartedAt,
       lastRunFinishedAt: context.runtime.lastRunFinishedAt,
     },
-    workspaceSourceRoot: context.workspaceSourceRoot,
   }
 }
 
@@ -95,10 +91,7 @@ export function buildImmediateChatSessionPersistenceFingerprint(
     runtimeInteraction: buildRuntimeInteractionFingerprint(session),
     // 已结束会话仍会补回正文或改动卡。随实际投影游标一起保存，流式预览沿用收尾写盘。
     settledSequence: session.isStreaming ? undefined : session.streamRecoveryCheckpoint?.sequence,
-    workspaceContext: buildProjectContextFingerprint(session),
-    projectRef: session.rootPath,
-    resourceView: session.resourceView,
-    workspaceSourceRoot: session.workspaceSourceRoot,
+    workspaceContext: buildConversationFingerprint(session),
     selectedProvider: session.selectedProvider,
     selectedModel: session.selectedModel,
     // 建议在 run 结束后异步返回；单独纳入即时指纹，确保无需等待下一次消息或卸载就落盘。

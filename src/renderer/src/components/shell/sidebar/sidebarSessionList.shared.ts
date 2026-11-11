@@ -1,8 +1,5 @@
 import type { DragEvent } from 'react'
 
-import { isBlank } from '@velaros-ai/velaros/core'
-
-import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { SidebarFolderGroup } from '@/hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
 import { type ChatSessionListItem } from '@/hooks/chat/runtime/hooks/useChat/index'
 import { type SidebarFolderMemberMoveRequest } from '@/hooks/chat/state/session/chatFolderState'
@@ -70,7 +67,6 @@ export function resolveSidebarKeyboardNavigationToggleAction(
 }
 
 export interface SidebarControl {
-  onShowBrowserStartPage?: () => void
   activePageId: PageId
   onNavigate: (page: PageId) => void
   collapsed: boolean
@@ -91,15 +87,13 @@ export interface SidebarNavigationControl {
 
 interface SidebarSessionListState {
   editingSessionId?: string
-  editingItemId?: string
   editingTitle: string
 }
 
 interface SidebarSessionListActions {
   onNavigateChat: () => void
   onStartNewFolder: (title: string) => string
-  onStartNewChat: () => void
-  onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind) => void
+  onStartNewChat: (folderId?: string) => void
   onReorderFolders: (orderedFolderIds: readonly string[]) => void
   onMoveSession: (request: SidebarFolderMemberMoveRequest) => void
   onSetFolderPinned: (folderId: string, pinned: boolean) => void
@@ -110,7 +104,7 @@ interface SidebarSessionListActions {
   /** 只归档指定 workspace 成员，保留所属 folder 与其他成员。 */
   onArchiveWorkspace: (memberSessionId: string) => Promise<void>
   onTerminateSessionBackgroundTasks: (sessionId: string) => Promise<number>
-  onBeginRename: (sessionId: string, itemId: string, title: string) => void
+  onBeginRename: (sessionId: string, title: string) => void
   onCommitRename: () => void
   onCancelRename: () => void
   onEditingTitleChange: (title: string) => void
@@ -155,13 +149,8 @@ export interface SidebarSessionRowControl {
 }
 
 export function getSidebarSessionDisplayTitle(
-  session: Pick<ChatSessionListItem, 'title' | 'workspaceTitle'>,
+  session: Pick<ChatSessionListItem, 'title'>,
   labels: SidebarSessionTitleLabels
 ): string {
-  const sessionTitle = session.title.trim() || labels.chat
-  const workspaceTitle = session.workspaceTitle.trim()
-
-  if (isBlank(workspaceTitle) || workspaceTitle === sessionTitle) return sessionTitle
-
-  return `${sessionTitle} - ${workspaceTitle}`
+  return session.title.trim() || labels.chat
 }

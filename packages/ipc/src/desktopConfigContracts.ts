@@ -30,10 +30,9 @@ export interface AuxiliaryModelConfig {
 }
 export type AuxiliaryModelConfigs = Record<AuxiliaryModelTaskId, AuxiliaryModelConfig>
 
-/** 浏览器设置。用内置还是外部浏览器不是设置：浏览器工作区用内置的，别的工作区用外部的。 */
+/** 浏览器偏好；内部与外部页面由执行会话的资源装配决定。 */
 export interface DesktopBrowserConfig {
   searchEngine: BrowserSearchEngineId
-  previewWindowEnabled: boolean
 }
 export type PermissionConfirmationMode = 'standard-open' | 'never-ask'
 export type SystemNotificationPermissionStatus = 'granted' | 'denied' | 'unknown'

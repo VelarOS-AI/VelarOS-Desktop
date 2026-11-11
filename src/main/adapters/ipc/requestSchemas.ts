@@ -1,5 +1,5 @@
 import { IpcChannel, type IpcRequestArgs, type IpcRequestChannel } from '@velaros/ipc'
-import { z } from 'zod'
+import { type z } from 'zod'
 
 import { isEmpty } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
@@ -19,7 +19,7 @@ import { FeatureIpcRequestArgSchemas } from './FeatureRequestSchemas'
 import { HistoryIpcRequestArgSchemas } from './HistoryRequestSchemas'
 import { PeopleIpcRequestArgSchemas } from './PeopleRequestSchemas'
 import { PermissionIpcRequestArgSchemas } from './PermissionRequestSchemas'
-import { EmptyArgsSchema, OptionalStringSchema, single, withSession } from './schemaPrimitives'
+import { EmptyArgsSchema, single, withSession } from './schemaPrimitives'
 import { HighRiskRendererIpcChannels } from './senderPolicy'
 import type { IpcRequestArgsSchema } from './types'
 
@@ -28,19 +28,11 @@ const IpcRequestArgSchemas = {
   ...AccountIpcRequestArgSchemas,
   ...ChatIpcRequestArgSchemas,
   ...HistoryIpcRequestArgSchemas,
-  [IpcChannel.Chat_StartBrowserPreviewStream]: single(
-    withSession({
-      browserScopeId: OptionalStringSchema,
-      maxWidth: z.number().int().min(240).max(1_280).optional(),
-      quality: z.number().int().min(35).max(90).optional(),
-    })
-  ),
-  [IpcChannel.Chat_StopBrowserPreviewStream]: EmptyArgsSchema,
-  [IpcChannel.Browser_SetWorkspaceVisibility]: single(withSession({ visible: z.boolean() })),
+  [IpcChannel.Browser_ShowSessionWindow]: single(withSession({})),
+  [IpcChannel.Browser_GetSessionState]: single(withSession({})),
   ...AssistanceIpcRequestArgSchemas,
   ...ConfigIpcRequestArgSchemas,
   [IpcChannel.System_PickDirectory]: EmptyArgsSchema,
-  [IpcChannel.Project_CreateDirectory]: single(z.object({ name: z.string() })),
   ...WorkspaceIpcRequestArgSchemas,
   ...ProjectFilesIpcRequestArgSchemas,
   ...BackgroundTasksIpcRequestArgSchemas,

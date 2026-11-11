@@ -4,8 +4,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 
 for (const scenario of [
-  'browser-preview',
-  'browser-workspace-visibility',
+  'browser-window',
   'chat-notes',
   'hooks',
   'assistance',

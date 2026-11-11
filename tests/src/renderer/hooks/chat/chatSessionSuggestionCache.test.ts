@@ -28,6 +28,7 @@ const Suggestions = [
 
 function buildKey(finishedAt = 100): string {
   return buildNextStepSuggestionCacheKey({
+    personId: null,
     sessionId: 'session-1',
     finishedAt,
     locale: 'zh-CN',

@@ -1,7 +1,5 @@
 import { join } from 'node:path'
 
-import type { DesktopBrowserConfig } from '@velaros/ipc'
-
 import { AppError } from '@velaros-ai/velaros/core/error'
 import type {
   ModelProviderCollectionApi,
@@ -20,8 +18,7 @@ import { dataRootSchemaGuard, storagePathService } from './SharedResources'
 export function assembleConfiguration(
   providers: ModelProviderCollectionApi,
   scripts: Pick<ProviderScriptRegistryPort, 'supportsProvider'>,
-  variables: Readonly<Record<string, string | undefined>>,
-  onBrowserConfigChanged?: (config: DesktopBrowserConfig) => void
+  variables: Readonly<Record<string, string | undefined>>
 ) {
   const filePath = join(storagePathService.getConfigDir(), 'settings.json')
   try {
@@ -32,7 +29,6 @@ export function assembleConfiguration(
     })
     return createConfigService(configStore, providers, {
       isProviderScriptAvailable: (provider) => scripts.supportsProvider(provider),
-      onBrowserConfigChanged,
     })
   } catch (error) {
     if (error instanceof AppError && error.context.configPath === filePath) throw error

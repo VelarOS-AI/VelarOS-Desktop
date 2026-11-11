@@ -21,7 +21,6 @@ import { useI18n } from '@/i18n/core/I18nContext'
 import { useCloudManagedModelConfigs } from '@/runtime/account/CloudAccountContext'
 import {
   getCloudManagedModelSelectionValue,
-  getVelarManagedModelUseCase,
   parseCloudManagedModelOptionValue,
 } from '@/utils/model/modelOptions.utils'
 import {
@@ -98,11 +97,7 @@ export function useProviderPreflightValidation(): {
         }
       const selectedManagedModelId = parseCloudManagedModelOptionValue(
         managedModel.providerId,
-        getCloudManagedModelSelectionValue(
-          managedModel,
-          getVelarManagedModelUseCase(currentSession.space),
-          currentSession.selectedModel
-        )
+        getCloudManagedModelSelectionValue(managedModel, undefined, currentSession.selectedModel)
       )
       const selectedManagedModel =
         managedModel.providerId === 'velaros'
@@ -184,7 +179,6 @@ export function useProviderPreflightValidation(): {
     error,
     currentSession.selectedModel,
     currentSession.selectedProvider,
-    currentSession.space,
     managedModels,
     modelProvider.isReady,
     modelProvider.issue,

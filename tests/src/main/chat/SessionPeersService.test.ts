@@ -16,28 +16,22 @@ const catalog: VelarHookListSessionsData = {
     {
       folderId: 'f1',
       title: '书店对账',
-      activeMemberSessionId: 'p1',
       updatedAt: 1,
       archivedAt: null,
-      members: [
-        member('p1', 'project', '/work/shop', '项目开发'),
-        member('b1', 'browser', null, '网页办公'),
-        member('s1', 'system', null, '日常任务'),
-      ],
+      members: [member('p1', '项目开发'), member('b1', '网页办公'), member('s1', '日常任务')],
     },
     {
       folderId: 'f2',
       title: '别的',
-      activeMemberSessionId: 'x1',
       updatedAt: 1,
       archivedAt: null,
-      members: [member('x1', 'system', null, '日常任务')],
+      members: [member('x1', '日常任务')],
     },
   ],
 }
 
-function member(sessionId: string, space: string, workspaceRoot: Nullable<string>, title: string) {
-  return { sessionId, space, workspaceRoot, title, messageCount: 1, updatedAt: 1 }
+function member(sessionId: string, title: string) {
+  return { sessionId, title, messageCount: 1, updatedAt: 1 }
 }
 
 /** 假运行时：哪些会话在跑、一轮收场的通知；假投递：记下交上去的消息。 */
@@ -77,7 +71,6 @@ function fixture(loadCatalog = async (): Promise<VelarHookListSessionsData> => c
       signal.throwIfAborted()
       delivered.push(task)
     },
-    browserSite: (sessionId) => (sessionId === 'b1' ? 'https://shop.example.com/' : null),
   })
   return {
     service,
@@ -109,37 +102,29 @@ function fixture(loadCatalog = async (): Promise<VelarHookListSessionsData> => c
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 const signal = () => new AbortController().signal
 
-void test('list shows the sessions of the same conversation with their workspace, site and whether they run', async () => {
+void test('list spans the visible directory and reports identity, title and live execution state', async () => {
   const f = fixture()
   f.running.add('b1')
   assert.deepEqual(await f.service.list('p1'), [
     {
       id: 'p1',
-      workspace: 'project',
       title: '项目开发',
-      root: '/work/shop',
-      site: null,
       running: false,
       self: true,
     },
     {
       id: 'b1',
-      workspace: 'browser',
       title: '网页办公',
-      root: null,
-      site: 'https://shop.example.com/',
       running: true,
       self: false,
     },
     {
       id: 's1',
-      workspace: 'system',
       title: '日常任务',
-      root: null,
-      site: null,
       running: false,
       self: false,
     },
+    { id: 'x1', title: '日常任务', running: false, self: false },
   ])
   assert.deepEqual(await f.service.list('nobody'), [])
 })
@@ -147,19 +132,17 @@ void test('list shows the sessions of the same conversation with their workspace
 void test('an independent conversation is listed without a fabricated folder', async () => {
   const f = fixture(async () => ({
     ...catalog,
-    sessions: [member('root', 'system', null, '独立会话')],
+    sessions: [member('root', '独立会话')],
   }))
-  assert.deepEqual(await f.service.list('root'), [
-    {
-      id: 'root',
-      workspace: 'system',
-      title: '独立会话',
-      root: null,
-      site: null,
-      running: false,
-      self: true,
-    },
-  ])
+  const peers = await f.service.list('root')
+  assert.deepEqual(
+    peers.map(({ id }) => id),
+    ['root', 'p1', 'b1', 's1', 'x1']
+  )
+  assert.deepEqual(
+    peers.filter(({ self }) => self).map(({ id }) => id),
+    ['root']
+  )
 })
 
 void test('ask hands the task to a peer in the background and returns what its run said', async () => {
@@ -168,11 +151,10 @@ void test('ask hands the task to a peer in the background and returns what its r
   await flush()
   const [task] = f.delivered
   assert.equal(task!.sessionId, 'b1')
-  assert.equal(task!.folderId, 'f1')
   assert.equal(task!.activate, false)
-  assert.deepEqual(task!.peerOrigin, { sessionId: 'p1', title: '项目开发', folderId: 'f1' })
+  assert.deepEqual(task!.peerOrigin, { sessionId: 'p1', title: '项目开发' })
   assert.match(task!.message, /查一下订单 42 的状态/)
-  assert.match(task!.message, /原样交回/)
+  assert.match(task!.message, /等待本轮结果/)
 
   f.finish(task!, { answer: '订单 42 已发货' })
   assert.deepEqual(await asked, {
@@ -208,24 +190,13 @@ void test('ask waits for a busy peer to finish its run before handing the task o
   assert.equal((await asked).status, 'waiting')
 })
 
-void test('ask rejects automatic creation and invalid existing targets without delivery', async () => {
+void test('ask rejects absent identities and self targets without delivery', async () => {
   const f = fixture()
-  await assert.rejects(
-    f.service.ask(
-      'p1',
-      { workspace: 'browser', site: 'https://shop.example.com/', task: '下单' },
-      signal()
-    ),
-    { code: 'VALIDATION' }
-  )
-  await assert.rejects(f.service.ask('p1', { workspace: 'project', task: '看看' }, signal()), {
+  await assert.rejects(f.service.ask('p1', { task: '没说交给谁' } as never, signal()), {
     code: 'VALIDATION',
   })
-  await assert.rejects(f.service.ask('p1', { task: '没说交给谁' }, signal()), {
-    code: 'VALIDATION',
-  })
-  await assert.rejects(f.service.ask('p1', { to: 'x1', task: '别的对话的' }, signal()), {
-    code: 'VALIDATION',
+  await assert.rejects(f.service.ask('p1', { to: 'missing', task: '核验' }, signal()), {
+    code: 'NOT_FOUND',
   })
   await assert.rejects(f.service.ask('p1', { to: 'p1', task: '交给自己' }, signal()), {
     code: 'VALIDATION',
@@ -233,6 +204,15 @@ void test('ask rejects automatic creation and invalid existing targets without d
   assert.deepEqual(f.delivered, [])
   assert.deepEqual(f.queued, [])
   assert.deepEqual(f.listeners(), { settled: 0, outcomes: 0 })
+})
+
+void test('ask can target a real session in another folder', async () => {
+  const f = fixture()
+  const pending = f.service.ask('p1', { to: 'x1', task: '交叉核验' }, signal())
+  await flush()
+  assert.equal(f.delivered[0]?.sessionId, 'x1')
+  f.finish(f.delivered[0]!, { answer: '已核验' })
+  assert.equal((await pending).answer, '已核验')
 })
 
 void test('two sessions waiting on each other would deadlock: the second ask is refused', async () => {

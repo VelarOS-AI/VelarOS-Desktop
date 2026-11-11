@@ -235,8 +235,10 @@ test('基础会话无需人员，换人创建私有上下文并保留可见会�
 test('项目展示绑定不选择执行模式', async () => {
   const f = await fixture()
   const person = await f.people.create({ templateId: f.template.id, name: '开发人员' })
+  let projects: string[] = []
   const runtime = createConversationRuntime({
     ...f.options,
+    projectRoots: () => projects,
     browser: () => ({
       port: () => {
         throw new AppError('INVARIANT', 'Admission must not operate the browser.')
@@ -246,14 +248,15 @@ test('项目展示绑定不选择执行模式', async () => {
   })
   cleanup.push(() => runtime.close())
   for (const project of [false, true]) {
-    const sessionId = project ? 'project-space' : 'system-space'
+    const sessionId = project ? 'bound-project' : 'basic'
+    projects = project ? [f.previewRoot] : []
     const payload = request(sessionId, person.id)
-    delete payload.space
-    if (project) payload.workspaceRoot = f.executionRoot
     const submission = runtime.resolve(sessionId).submit(payload)
     await expect(submission.accepted).rejects.toMatchObject({ code: 'UNAVAILABLE' })
     await expect(submission.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
-    expect(f.opened.at(-1)!.space).toBe('system')
+    expect(f.opened.at(-1)!.projects).toEqual(projects)
+    expect(f.opened.at(-1)!.shellRoot).toBe(f.executionRoot)
+    expect(Object.hasOwn(f.opened.at(-1)!, 'space')).toBe(false)
   }
 })
 
@@ -354,6 +357,8 @@ test('preparing execution keeps summary defaults but rejects detail reads withou
     expect(await f.runtime.getGoal('session')).toBeNull()
     expect(await f.runtime.listNotes('session')).toEqual({ items: [], nextAfter: null })
     expect(await f.runtime.debugTrace('session')).toEqual({
+      contextId: null,
+      contexts: [],
       sessionId: 'session',
       branches: [],
       turns: [],
@@ -406,10 +411,7 @@ test('execution and idle control share a durable directory that display changes 
   expect(f.controls[0].shellRoot).toBe(f.executionRoot)
   expect(f.controls[0].binding).toEqual(binding)
 
-  const changed = reopened.resolve('session').submit({
-    ...request('session', person.id),
-    workspaceRoot: f.previewRoot,
-  })
+  const changed = reopened.resolve('session').submit(request('session', person.id))
   await expect(changed.accepted).rejects.toMatchObject({ code: 'UNAVAILABLE' })
   await expect(changed.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
   expect(f.opened).toHaveLength(2)

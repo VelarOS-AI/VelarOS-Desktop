@@ -87,7 +87,7 @@ export function useChatSuggestions({
     setLanding(clearChatSuggestionItems)
     setFollowUp(clearChatSuggestionItems)
     setSelectedFollowUpId(null)
-  }, [currentSession.id])
+  }, [currentSession.id, currentSession.personId])
 
   useEffect(() => {
     if (!enabled) {
@@ -99,9 +99,7 @@ export function useChatSuggestions({
     const cacheKey = [
       'new-session',
       currentSession.id,
-      currentSession.space,
-      currentSession.rootPath ?? '',
-      currentSession.browserSiteUrl ?? '',
+      currentSession.personId ?? '',
       locale,
       modelConfigKey,
     ].join(':')
@@ -116,12 +114,9 @@ export function useChatSuggestions({
     void rendererIpc.chat
       .generateChatSuggestions({
         sessionId: currentSession.id,
+        personId: currentSession.personId,
         phase: 'new-session',
         locale,
-        space: currentSession.space,
-        workspaceRoot: toOptional(currentSession.rootPath),
-        browserSiteUrl: toOptional(currentSession.browserSiteUrl),
-        workspaceHint: currentSession.rootPath?.trim() || currentSession.browserSiteUrl?.trim(),
         provider: toOptional(currentSession.selectedProvider),
         model: currentSession.selectedModel || undefined,
       })
@@ -139,12 +134,10 @@ export function useChatSuggestions({
       active = false
     }
   }, [
-    currentSession.browserSiteUrl,
     currentSession.id,
-    currentSession.rootPath,
+    currentSession.personId,
     currentSession.selectedModel,
     currentSession.selectedProvider,
-    currentSession.space,
     enabled,
     isStreaming,
     locale,
@@ -165,6 +158,7 @@ export function useChatSuggestions({
 
     const cacheKey = buildNextStepSuggestionCacheKey({
       sessionId: currentSession.id,
+      personId: currentSession.personId,
       finishedAt,
       locale,
       selectedProvider: currentSession.selectedProvider,
@@ -200,13 +194,10 @@ export function useChatSuggestions({
     void rendererIpc.chat
       .generateChatSuggestions({
         sessionId: currentSession.id,
+        personId: currentSession.personId,
         phase: 'next-turn',
         locale,
         transcript,
-        space: currentSession.space,
-        workspaceRoot: toOptional(currentSession.rootPath),
-        browserSiteUrl: toOptional(currentSession.browserSiteUrl),
-        workspaceHint: currentSession.rootPath?.trim() || currentSession.browserSiteUrl?.trim(),
         provider: toOptional(currentSession.selectedProvider),
         model: currentSession.selectedModel || undefined,
       })
@@ -216,7 +207,11 @@ export function useChatSuggestions({
         const suggestionCache = createNextStepSuggestionCache(cacheKey, suggestions, Date.now())
         updateChatSession(currentSession.id, (session) => {
           // 请求返回时会话可能已经开始了下一轮；旧轮次的建议不能覆盖新轮次缓存。
-          if (session.runtime.lastRunFinishedAt !== finishedAt) return session
+          if (
+            session.runtime.lastRunFinishedAt !== finishedAt ||
+            session.personId !== currentSession.personId
+          )
+            return session
           return { ...session, nextStepSuggestionCache: suggestionCache }
         })
         if (!active) return
@@ -230,12 +225,10 @@ export function useChatSuggestions({
       active = false
     }
   }, [
-    currentSession.browserSiteUrl,
     currentSession.id,
-    currentSession.rootPath,
+    currentSession.personId,
     currentSession.selectedModel,
     currentSession.selectedProvider,
-    currentSession.space,
     currentSession.nextStepSuggestionCache,
     diskSessionHydrated,
     enabled,

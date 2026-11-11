@@ -1,8 +1,6 @@
 import type { ExecutionPendingInteractionSnapshot } from '@velaros/ipc/protocol'
 import type { z } from 'zod'
 
-import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-
 import type {
   ChatHookSessionRecordSchema,
   projectHookPlatformDebug,
@@ -25,21 +23,8 @@ export type ChatHookDebugData = {
   found: boolean
   sessionId: string
   error?: 'session_data_parse_failed'
-  space?: unknown
   context?: Record<string, unknown>
   platform?: ReturnType<typeof projectHookPlatformDebug>
-}
-
-export interface HookSessionIndexEntry {
-  folderId: Nullable<string>
-  /**
-   * 会话自己的空间（磁盘记录的 `space`，非法/缺席即 null）。
-   *
-   * 进索引而不是临时读盘：空间门要在**每次 send** 之前判"这个会话此刻能不能干活"，
-   * 而索引本来就随保存/删除回调维护——为一个布尔判定退回 O(N) 全量扫盘是本服务当初
-   * 建索引要消灭的那件事。
-   */
-  space: Nullable<WorkspaceSpaceKind>
 }
 
 /** hook get_transcript 的数据契约（found=false 时仅回 sessionId/error）。 */
@@ -48,7 +33,6 @@ export type ChatHookTranscriptData = {
   sessionId: string
   error?: 'session_data_parse_failed'
   title?: unknown
-  space?: unknown
   messageCount?: number
   messages?: Array<Record<string, unknown>>
 }

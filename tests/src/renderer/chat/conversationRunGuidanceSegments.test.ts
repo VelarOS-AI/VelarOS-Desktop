@@ -162,11 +162,8 @@ void test('the change card goes on the last segment, and a segment whose blocks 
     kind: ConversationRunChangesNotice,
     payload: {
       runId: 'run-1',
-      root: '/repo',
       capturedAt: 5,
-      files: [],
-      omittedFiles: 0,
-      error: null,
+      projects: [],
     },
   })
   assert.equal(session.messages[0]?.runChanges, undefined)
@@ -183,7 +180,7 @@ void test('peer notices preserve their chronological boundary while old tools up
         id: 'peer-message',
         role: 'user',
         conversationKind: 'system-notice',
-        peerOrigin: { sessionId: 'peer', title: 'Peer', folderId: 'folder' },
+        peerOrigin: { sessionId: 'peer', title: 'Peer' },
         blocks: [{ type: 'text', text: 'peer reply' }],
         timestamp: 2,
       },

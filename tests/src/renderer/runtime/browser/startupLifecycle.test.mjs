@@ -12,13 +12,14 @@ const boundaryModules = {
   '@/i18n/core/I18nContext': `export function useI18n() { return { t: key => key, locale: 'en-US' } }`,
   '@/i18n/core/I18nProvider': `export function I18nProvider({children}) { return children }
     export function StaticI18nProvider({children}) { return children }`,
+  // RootRuntime 使用相对路径导入配置 Provider；按实际导入边界替换，避免挂载真实配置订阅。
+  '../hooks/app/provider/AppConfigProvider': `export function AppConfigProvider({children}) { return children }`,
 }
 const appModule = /\/src\/renderer\/src\/runtime\/AppRuntime\.tsx(?:\?|$)/u
-const previewModule =
-  /\/src\/renderer\/src\/features\/browser\/BrowserPreviewWindowPage\.tsx(?:\?|$)/u
+const browserModule = /\/src\/renderer\/src\/features\/browser\/BrowserWindowPage\.tsx(?:\?|$)/u
 
 test(
-  'startup and preview module failures reach the existing boundary without a second unhandled rejection',
+  'startup and browser module failures reach the existing boundary without a second unhandled rejection',
   { timeout: 60_000 },
   async () => {
     await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
@@ -39,16 +40,16 @@ test(
         1
       )
 
-      await page.route(previewModule, (route) =>
+      await page.route(browserModule, (route) =>
         route.fulfill({
           contentType: 'application/javascript',
-          body: `throw new Error('preview module fixture failure'); export const BrowserPreviewWindowPage = () => null`,
+          body: `throw new Error('browser module fixture failure'); export const BrowserWindowPage = () => null`,
         })
       )
-      await page.goto(`${url}?fixture=preview#/browser-preview?locale=en-US`)
+      await page.goto(`${url}?fixture=browser#/browser?sessionId=s1`)
       await page.waitForFunction(() => !!window.startupProof)
       await page.evaluate(() => window.startupProof.mount())
-      await page.getByText('preview module fixture failure', { exact: true }).waitFor()
+      await page.getByText('browser module fixture failure', { exact: true }).waitFor()
       assert.equal(
         await page.getByRole('button', { name: 'common.renderErrorReload', exact: true }).count(),
         1

@@ -9,16 +9,8 @@
 }
 
 .stagePane {
-  @apply flex min-h-0 min-w-0 flex-1 overflow-hidden;
+  @apply flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden;
   border-color: color-mix(in srgb, var(--border) 72%, transparent);
-}
-
-.stageModule {
-  @apply flex min-h-0 min-w-0 flex-1 overflow-hidden;
-}
-
-.stageModule[data-active='false'] {
-  @apply hidden;
 }
 
 .content[data-workspace-stage-open='false'] .stagePane,
@@ -43,20 +35,6 @@
 
 .content[data-has-stage='false'] .chatRail {
   flex: 1 1 auto;
-}
-
-.workspaceStageControls {
-  display: contents;
-  -webkit-app-region: no-drag;
-}
-
-.workspaceStageControlButton {
-  @apply shrink-0;
-}
-
-.workspaceStageControlButton[data-active='true'] {
-  color: var(--primary);
-  background: color-mix(in srgb, var(--primary) 10%, transparent);
 }
 
 .workspaceStageResizeHandle {
@@ -107,14 +85,6 @@
   @apply flex min-h-0 min-w-0 flex-1 overflow-hidden bg-card;
 }
 
-.workerThreadStageTabIcon {
-  @apply flex flex-none items-center;
-}
-
-.workerThreadStageTabIcon[data-running='true'] {
-  color: var(--status-green);
-}
-
 .workerThreadStageBody {
   @apply flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden;
 }
@@ -159,6 +129,20 @@
   }
 }
 
-.workspaceStageControlLeadingButton {
-  order: -1;
+.fileStageHeader {
+  display: flex;
+  height: 38px;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-inline: 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.fileStageHeader > div {
+  display: flex;
+  align-items: center;
+  gap: 2px;
 }

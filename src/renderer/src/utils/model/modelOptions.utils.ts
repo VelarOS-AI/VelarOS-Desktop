@@ -14,8 +14,6 @@ import type {
   ProviderModelCatalog,
 } from '@velaros-ai/velaros/model/contracts'
 
-import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
-import type { WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
   getDesktopAvailableProviderModels,
   isDesktopModelProviderIdSupported,
@@ -54,19 +52,6 @@ const VelarManagedModelOptionPrefix = 'velar-model:'
 
 function toVelarManagedModelOptionValue(model: string): string {
   return `${VelarManagedModelOptionPrefix}${model}`
-}
-
-export function getVelarManagedModelUseCase(
-  workspaceSpace: WorkspaceSpaceKindValue
-): CloudManagedModelUseCase {
-  switch (spaceRegistry.get(workspaceSpace).toolScope) {
-    case 'browser':
-      return 'browser'
-    case 'project':
-      return 'project'
-    case 'system':
-      return 'daily'
-  }
 }
 
 export function getVelarManagedModelSelectionValue(
@@ -284,7 +269,6 @@ export function buildAvailableProviderModelOptions({
   selectedModel,
   managedModels,
   providerCatalogs = {},
-  workspaceSpace,
   t,
 }: {
   config: Nullable<ChatConfig>
@@ -293,7 +277,6 @@ export function buildAvailableProviderModelOptions({
   selectedModel: string
   managedModels?: readonly CloudManagedModelConfig[]
   providerCatalogs?: Partial<Record<ChatProviderId, ProviderModelCatalog>>
-  workspaceSpace?: WorkspaceSpaceKindValue
   t: Translate
 }): ProviderModelSelectOption[] {
   const effectiveSelection = resolveEffectiveProviderModelSelection({
@@ -314,11 +297,9 @@ export function buildAvailableProviderModelOptions({
       if (preset.managedByCloud) {
         if (!managed || !managed.enabled || managed.unavailableReason === 'not-authorized')
           return []
-        models = buildCloudManagedModelOptions(
-          managed,
-          t,
-          workspaceSpace ? getVelarManagedModelUseCase(workspaceSpace) : undefined
-        ).filter((model) => !model.disabled)
+        models = buildCloudManagedModelOptions(managed, t, undefined).filter(
+          (model) => !model.disabled
+        )
       } else {
         if (
           !runtime.enabled ||
@@ -341,11 +322,7 @@ export function buildAvailableProviderModelOptions({
       }
       if (isEmpty(models)) return []
       const preferred = managed
-        ? getCloudManagedModelSelectionValue(
-            managed,
-            workspaceSpace ? getVelarManagedModelUseCase(workspaceSpace) : undefined,
-            selectedModel
-          )
+        ? getCloudManagedModelSelectionValue(managed, undefined, selectedModel)
         : effectiveSelection && effectiveSelection.provider === preset.id
           ? effectiveSelection.model
           : runtime.defaultModel

@@ -30,7 +30,6 @@ import {
 import { AppError } from '@velaros-ai/velaros/core/error'
 import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
-import { assertWorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import {
   ConversationRequestCacheEntries,
   isConversationRequestProjection,
@@ -56,7 +55,6 @@ import {
   withSettledScripts,
 } from '../stream/chatStreamConversationMessages'
 
-import { normalizeArchivedFolderMembers } from './chatFolderArchiveState.pure'
 import { createRuntimeState } from './chatSessionFactories'
 import { normalizeStoredNextStepSuggestionCache } from './chatSessionSuggestionCache.pure'
 import { createUsageLedger, usageLedgerPage } from './chatUsageLedger'
@@ -68,10 +66,6 @@ const MessageInitialWindow = 60
 const PersistedPersonIdSchema = z.string().uuid().nullable()
 const PersistedFolderIdSchema = z.string().min(1).nullable()
 
-function assertResourceView(value: unknown): ChatSession['resourceView'] {
-  if (value === 'files' || value === 'browser') return value
-  throw new AppError('VALIDATION', 'Invalid conversation resource view')
-}
 /** 每次向上翻页加载的消息数（实际对齐到轮次边界） */
 export const MESSAGE_LOAD_CHUNK = 40
 
@@ -82,42 +76,12 @@ export function restoreFoldersFromRegistry(
   registry: Nullable<ChatFolderRegistrySnapshot>,
   sessions: readonly ChatSession[]
 ): ChatFolder[] {
-  const registryFolders: ChatFolder[] = (registry?.folders ?? []).map((entry) => ({
-    id: entry.id,
-    title: entry.title,
-    titleManuallyEdited: entry.titleManuallyEdited,
-    isPinned: entry.isPinned,
-    sidebarOrder: entry.sidebarOrder,
-    archivedAt: toNullable(entry.archivedAt),
-    archivedMembers: normalizeArchivedFolderMembers(
-      entry.archivedMembers ?? [],
-      entry.memberSessionIds
-    ),
-    createdAt: entry.createdAt,
-    updatedAt: entry.updatedAt,
-    memberSessionIds: [...entry.memberSessionIds],
-    activeMemberSessionId: entry.activeMemberSessionId,
+  const byId = new Map(sessions.map((session) => [session.id, session]))
+  return (registry?.folders ?? []).map((folder) => ({
+    ...folder,
+    archivedAt: toNullable(folder.archivedAt),
+    memberSessionIds: folder.memberSessionIds.filter((id) => byId.get(id)?.folderId === folder.id),
   }))
-  const sessionById = new Map(sessions.map((session) => [session.id, session]))
-
-  return registryFolders.map((folder) => {
-    const memberSessionIds = folder.memberSessionIds.filter(
-      (memberId) => sessionById.get(memberId)?.folderId === folder.id
-    )
-    const archivedMembers = normalizeArchivedFolderMembers(folder.archivedMembers, memberSessionIds)
-    const archivedMemberIds = new Set(archivedMembers.map((entry) => entry.memberSessionId))
-    const visibleMemberSessionIds = memberSessionIds.filter(
-      (memberSessionId) => !archivedMemberIds.has(memberSessionId)
-    )
-    return {
-      ...folder,
-      memberSessionIds,
-      archivedMembers,
-      activeMemberSessionId: visibleMemberSessionIds.includes(folder.activeMemberSessionId)
-        ? folder.activeMemberSessionId
-        : (visibleMemberSessionIds[0] ?? ''),
-    }
-  })
 }
 
 function normalizeStoredChatProvider(value: unknown): Nullable<ChatProviderId> {
@@ -308,10 +272,6 @@ function normalizeStoredWorkerThreadOutput(value: unknown): Nullable<string> {
     : value
 }
 
-function normalizeProjectRef(value: unknown): Nullable<string> {
-  return isNonBlankString(value) ? value.trim() : null
-}
-
 /** 读回当前封存请求摘要。 */
 function normalizeStoredTurnContexts(value: unknown): ChatTurnContextSnapshot[] {
   if (isUndefined(value)) return []
@@ -405,7 +365,6 @@ export function restoreSessionFromDisk(
     throw new AppError('VALIDATION', 'Invalid persisted conversation archive state')
   if (!z.boolean().safeParse(stored.titleManuallyEdited).success)
     throw new AppError('VALIDATION', 'Invalid persisted conversation title state')
-  const resourceView = assertResourceView(stored.resourceView)
   if (!isArray(stored.workerThreads))
     throw new AppError('VALIDATION', 'Invalid persisted worker threads')
   const [restoredMessages, ...workerMessages] = restoreDesktopConversationMessageGroups(
@@ -415,8 +374,6 @@ export function restoreSessionFromDisk(
   const workerThreads = assignWorkerThreadNames(
     stored.workerThreads.map((thread, index) => restoreWorkerThread(thread, workerMessages[index]))
   )
-  const resolvedSpace = assertWorkspaceSpaceKind(stored.space)
-  // 成员即会话：每条磁盘记录就是一个工作区固定的成员会话，无需容器内 context 隔离元数据校验。
   const interrupted =
     stored.isStreaming ||
     stored.runtime?.status === 'running' ||
@@ -454,8 +411,6 @@ export function restoreSessionFromDisk(
   const { executionModes: _executionModes, ...storedSessionFields } = stored
   const restoredExecutionModes = normalizeExecutionModes(stored.executionModes)
   const resolvedStoredSessionFields = {
-    space: resolvedSpace,
-    resourceView,
     goalMode: restoredExecutionModes.includes('goal'),
     planMode: restoredExecutionModes.includes('plan'),
   }
@@ -472,20 +427,14 @@ export function restoreSessionFromDisk(
     turnContexts: normalizeStoredTurnContexts(stored.turnContexts),
     nextStepSuggestionCache: normalizeStoredNextStepSuggestionCache(stored.nextStepSuggestionCache),
     workerThreads: settleScripts ? withSettledWorkerThreads(workerThreads) : workerThreads,
-    rootPath: normalizeProjectRef(stored.rootPath),
     activeBranchId: stored.activeBranchId || `main-${stored.createdAt}`,
-    workspaceSourceRoot: isNonBlankString(stored.workspaceSourceRoot)
-      ? stored.workspaceSourceRoot
-      : null,
     isStreaming: false,
     runtime: normalizeRestoredRuntime(stored),
     messages,
     messagePaging,
     messageRunMarkers: stored.messageRunMarkers ?? [],
     trace: stored.trace ?? [],
-    workspaceVersion: stored.workspaceVersion ?? 0,
   } as ChatSession
-  // 成员即会话：恢复出的 restored 本身就是一个工作区固定的成员会话，无需再水化容器内 contexts。
   return restored
 }
 
@@ -505,7 +454,6 @@ export function serializeSessionForDiskSnapshot(
 ): ChatSessionStateSaveSnapshot {
   if (!PersistedPersonIdSchema.safeParse(session.personId).success)
     throw new AppError('VALIDATION', 'Invalid conversation person identity')
-  assertResourceView(session.resourceView)
   const {
     goalMode: _goalMode,
     planMode: _planMode,

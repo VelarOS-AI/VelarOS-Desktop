@@ -2,7 +2,6 @@ import { createAssistanceIpc } from '../adapters/ipc/AssistanceIpc'
 import { createAttachmentIpc } from '../adapters/ipc/AttachmentIpc'
 import { createBackgroundTasksIpc } from '../adapters/ipc/BackgroundTasksIpc'
 import { createBrowserIpc } from '../adapters/ipc/BrowserIpc'
-import { createBrowserPreviewIpc } from '../adapters/ipc/BrowserPreviewIpc'
 import { ChatIpc } from '../adapters/ipc/ChatIpc'
 import { createCloudAccountIpc } from '../adapters/ipc/CloudAccountIpc'
 import { createConfigIpc } from '../adapters/ipc/ConfigIpc'
@@ -15,14 +14,12 @@ import { createMemoryIpc } from '../adapters/ipc/MemoryIpc'
 import { ModelIpc } from '../adapters/ipc/ModelIpc'
 import { createPeopleIpc } from '../adapters/ipc/PeopleIpc'
 import { createProjectFilesIpc } from '../adapters/ipc/ProjectFilesIpc'
-import { createStorageIpc } from '../adapters/ipc/StorageIpc'
 import { createVelarHooksIpc } from '../adapters/ipc/VelarHooksIpc'
 import { createWorkspaceIpc } from '../adapters/ipc/WorkspaceIpc'
 import { sessionAccess } from '../application/runtime/SessionAccess'
 
 import { assemblePermissions } from './assembly/RendererIntegration'
 import type { ServiceBundle } from './assembly/RuntimeTypes'
-import { projectDirectoryStore } from './assembly/SharedResources'
 
 /** 组装业务适配器，并将生命周期交给 IPC 注册器。 */
 export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegistryApi {
@@ -37,8 +34,7 @@ export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegist
       }),
       createAttachmentIpc(services.attachmentService),
       createWorkspaceIpc(services.workspaceRootService),
-      createBrowserIpc({ browser: services.browserService, roots: services.workspaceRootService }),
-      createBrowserPreviewIpc(services.browserPreviewService),
+      createBrowserIpc({ browser: services.browserService }),
       createProjectFilesIpc({
         files: services.projectFileBrowser,
         git: services.projectGitStatusReader,
@@ -49,7 +45,6 @@ export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegist
         shells: services.shellHosts,
         roots: services.workspaceRootService,
       }),
-      createStorageIpc(projectDirectoryStore),
       createMemoryIpc(services.memoryService),
       createPeopleIpc(services.people),
       createFeatureIpc(services.features),

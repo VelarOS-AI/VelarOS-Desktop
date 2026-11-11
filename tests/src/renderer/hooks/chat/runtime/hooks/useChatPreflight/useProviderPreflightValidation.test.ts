@@ -82,7 +82,6 @@ void mock.module('@/hooks/chat/runtime/hooks/useChat', () => ({
     currentSession: {
       selectedProvider: state.selectedProvider,
       selectedModel: 'gpt-5',
-      space: 'system',
     },
   }),
 }))

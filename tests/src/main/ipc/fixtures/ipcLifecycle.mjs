@@ -55,100 +55,24 @@ const event = (url) => {
 }
 const trusted = event('file:///desktop/index.html')
 
-if (process.argv[2] === 'browser-workspace-visibility') {
+if (process.argv[2] === 'browser-window') {
   const { createBrowserIpc } = await import(resolve(root, 'src/main/adapters/ipc/BrowserIpc.ts'))
-  const calls = []
+  const shown = []
+  const state = { site: null, url: '', title: '', loading: false, visible: true, canGoBack: false, canGoForward: false, error: null }
   const browser = {
-    setWorkspaceVisible: (...args) => calls.push(['visible', ...args]),
-    releaseWorkspaceVisibility: (ownerId) => calls.push(['release', ownerId]),
+    showSessionWindow: async (sessionId) => { shown.push(sessionId); return state },
+    getSessionState: () => state,
     onSiteChanged: () => () => {},
     onPageCaptureFreeze: () => () => {},
-    onViewportChanged: () => () => {},
   }
-  const release = createBrowserIpc({ browser, roots: {} }).register()
-  const sender = Object.assign(new EventEmitter(), { id: 7 })
-  const caller = { ...trusted, sender }
-  const update = handlers.get(IpcChannel.Browser_SetWorkspaceVisibility)
-  const request = { sessionId: 's1', visible: true }
-  assert.equal((await update(caller, { ...request, visible: 'yes' })).ok, false)
-  assert.equal((await update({ ...event('https://evil.example'), sender }, request)).ok, false)
-  assert.deepEqual(calls, [])
-  await update(caller, request)
-  await update(caller, request)
-  assert.equal(sender.listenerCount('destroyed'), 1)
-  assert.deepEqual(calls.at(-1), ['visible', 's1', 7, true])
-  sender.emit('did-start-navigation', { isMainFrame: true, isSameDocument: true })
-  sender.emit('did-start-navigation', { isMainFrame: false, isSameDocument: false })
-  assert.equal(calls.filter(([kind]) => kind === 'release').length, 0)
-  sender.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false })
-  assert.deepEqual(calls.at(-1), ['release', 7])
-  assert.equal(sender.listenerCount('did-start-navigation'), 0)
-  await update(caller, request)
-  sender.emit('render-process-gone')
-  assert.deepEqual(calls.at(-1), ['release', 7])
-  sender.emit('destroyed')
-  assert.equal(sender.listenerCount('did-start-navigation'), 0)
-  assert.equal(sender.listenerCount('render-process-gone'), 0)
-  const second = Object.assign(new EventEmitter(), { id: 8 })
-  await update({ ...trusted, sender: second }, request)
-  release()
-  assert.deepEqual(calls.at(-1), ['release', 8])
-  assert.equal(second.listenerCount('destroyed'), 0)
-  assert.equal(handlers.size, 0)
-}
-
-if (process.argv[2] === 'browser-preview') {
-  const { createBrowserPreviewIpc } = await import(resolve(root, 'src/main/adapters/ipc/BrowserPreviewIpc.ts'))
-  const { BrowserPreviewService } = await import(resolve(root, 'src/main/application/services/BrowserPreviewService.ts'))
-  let starts = 0; let stops = 0; let emit
-  const service = new BrowserPreviewService({
-    createLease: () => ({ assertCurrent: () => {} }),
-    context: () => ({ url: 'https://example.com' }),
-    source: {
-      startPreviewFrameStream: async (_id, _context, _options, onEvent) => { starts++; emit = onEvent },
-      stopPreviewFrameStream: async () => { stops++ },
-    },
-  })
-  const release = createBrowserPreviewIpc(service).register()
-  const sent = []
-  let destroyed = false
-  const sender = Object.assign(new EventEmitter(), { id: 1, isDestroyed: () => destroyed, send: (...args) => sent.push(args) })
-  const caller = { ...trusted, sender }
-  const start = handlers.get(IpcChannel.Chat_StartBrowserPreviewStream)
-  assert.equal((await start(caller, { sessionId: '' })).ok, false)
-  assert.equal((await start({ ...event('https://untrusted.example'), sender }, { sessionId: 'session' })).ok, false)
-  assert.equal(starts, 0)
-  assert.equal((await start(caller, { sessionId: 'session' })).ok, true)
-  const frame = { kind: 'frame', frame: { dataUrl: 'data:image/jpeg;base64,AA==', width: 1, height: 1, url: 'https://example.com', title: null, capturedAt: 1 } }
-  emit(frame)
-  assert.deepEqual(sent, [[IpcChannel.Chat_BrowserPreviewEvent, frame]])
-  assert.equal((await handlers.get(IpcChannel.Chat_StopBrowserPreviewStream)(caller)).ok, true)
-  assert.equal(stops, 1)
-  assert.equal(sender.listenerCount('destroyed'), 0)
-  assert.equal((await start(caller, { sessionId: 'session' })).ok, true)
-  sender.emit('did-start-navigation', { isMainFrame: true, isSameDocument: true })
-  sender.emit('did-start-navigation', { isMainFrame: false, isSameDocument: false })
-  assert.equal(stops, 1)
-  emit(frame)
-  assert.equal(sent.length, 2)
-  sender.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false })
-  await service.stop(sender.id)
-  assert.equal(stops, 2)
-  assert.equal(sender.eventNames().length, 0)
-  emit(frame)
-  assert.equal(sent.length, 2)
-  assert.equal((await start(caller, { sessionId: 'session' })).ok, true)
-  sender.emit('render-process-gone')
-  await service.stop(sender.id)
-  assert.equal(stops, 3)
-  assert.equal(sender.eventNames().length, 0)
-  assert.equal((await start(caller, { sessionId: 'session' })).ok, true)
-  destroyed = true
-  sender.emit('destroyed')
-  await service.close()
-  assert.equal(stops, 4)
-  emit(frame)
-  assert.equal(sent.length, 2)
+  const release = createBrowserIpc({ browser }).register()
+  const show = handlers.get(IpcChannel.Browser_ShowSessionWindow)
+  assert.equal((await show(trusted, { sessionId: '' })).ok, false)
+  assert.equal((await show(event('https://evil.example'), { sessionId: 's1' })).ok, false)
+  assert.deepEqual(shown, [])
+  assert.deepEqual(await show(trusted, { sessionId: 's1' }), { ok: true, data: state })
+  assert.deepEqual(shown, ['s1'])
+  assert.deepEqual(await handlers.get(IpcChannel.Browser_GetSessionState)(trusted, { sessionId: 's1' }), { ok: true, data: state })
   release()
   assert.equal(handlers.size, 0)
 } else if (process.argv[2] === 'hooks') {
@@ -160,7 +84,7 @@ if (process.argv[2] === 'browser-preview') {
   const runtime = new VelarHookRuntime()
   let authenticated = false; let executed = 0
   const assertAuthenticated = () => { if (!authenticated) throw new AppError('AUTH', 'logged out') }
-  const gateway = new VelarHookCommandGateway({ runtime, policy: { spaces: [] },
+  const gateway = new VelarHookCommandGateway({ runtime,
     sessionAccess: { createLease: () => ({ assertCurrent: assertAuthenticated }) },
     adapters: {
       resolveSessionId: async (sessionId) => ({ sessionId, found: true }),
@@ -213,7 +137,7 @@ if (process.argv[2] === 'browser-preview') {
   const translate = handlers.get(IpcChannel.Chat_TranslateThinking)
   assert.deepEqual(await translate(trusted, { sessionId: 'session', messageId: 'message', blockIndex: 0, locale: 'en-US', text: 'thinking' }), { ok: true, data: { text: 'translated' } })
   const suggestions = handlers.get(IpcChannel.Chat_GenerateSuggestions)
-  assert.equal((await suggestions(trusted, { sessionId: 'session', locale: 'en-US', phase: 'new-session' })).ok, true)
+  assert.equal((await suggestions(trusted, { sessionId: 'session', personId: null, locale: 'en-US', phase: 'new-session' })).ok, true)
   assert.equal(calls, 2)
   assert.equal((await translate(trusted, { sessionId: 'session', messageId: 'message', blockIndex: 0, locale: 'en-US', text: 3 })).ok, false)
   assert.equal((await translate(event('https://untrusted.example'), { sessionId: 'session', messageId: 'message', blockIndex: 0, locale: 'en-US', text: 'thinking' })).ok, false)
@@ -320,7 +244,8 @@ if (process.argv[2] === 'desktop-domains') {
     'System_OpenPath',
     'System_ReadLocalAttachmentFile',
     'System_RevealPath',
-    'System_SetSystemWorkspaceActive',
+    'Project_ClearActiveRoot',
+    'Project_RemoveRoot',
   ]
   assert.deepEqual([...handlers.keys()].sort(), expected.map((name) => IpcChannel[name]).sort())
   const invoke = async (channel, request) => {
@@ -340,11 +265,11 @@ if (process.argv[2] === 'desktop-domains') {
       ['roots.getOverview', ['project-member']],
     ]
   )
-  await invoke(IpcChannel.System_SetSystemWorkspaceActive, { sessionId: 'workspace-member' })
+  await invoke(IpcChannel.Project_ClearActiveRoot, { sessionId: 'workspace-member' })
   assert.deepEqual(
     calls.slice(-2).map((call) => [call.name, call.args]),
     [
-      ['roots.setSystemWorkspaceActive', ['workspace-member']],
+      ['roots.clearActiveProjectRoot', ['workspace-member']],
       ['roots.getOverview', ['workspace-member']],
     ]
   )
@@ -625,8 +550,8 @@ if (process.argv[2] === 'desktop-domains') {
   const { assembleSessionPermissions, installSessionPermissions } = await import(
     resolve(root, 'src/main/bootstrap/assembly/RendererIntegration.ts')
   )
-  const { BrowserWebviewPartitions } = await import(
-    resolve(root, 'src/shared/browser/browserWebviewPartition.ts')
+  const { BrowserPartitions } = await import(
+    resolve(root, 'src/shared/browser/browserPartition.ts')
   )
   const captures = new Map()
   resolvePermissionSession = (partition) => {
@@ -645,8 +570,8 @@ if (process.argv[2] === 'desktop-domains') {
     }
   }
   const service = assembleSessionPermissions()
-  assert.deepEqual(installSessionPermissions(service), BrowserWebviewPartitions)
-  assert.deepEqual([...captures.keys()], ['default', ...BrowserWebviewPartitions])
+  assert.deepEqual(installSessionPermissions(service), BrowserPartitions)
+  assert.deepEqual([...captures.keys()], ['default', ...BrowserPartitions])
   const contents = (url) => ({ isDestroyed: () => false, getURL: () => url })
   for (const [partition, handlers] of captures) {
     assert.equal(typeof handlers.request, 'function')
@@ -714,10 +639,6 @@ if (process.argv[2] === 'desktop-domains') {
     { sessionId: 'explicit', field: 1 }
   )
   assert.deepEqual(native.withResolvedDesktopSession(event), { sessionId: 'window:42' })
-  assert.deepEqual(
-    native.normalizeDesktopBrowserScreenshotRequest(event, { width: NaN, height: 60 }),
-    { sessionId: 'window:42', width: undefined, height: 60 }
-  )
   assert.equal(await native.pickDirectory(), null)
   openDialog = async (options) => {
     assert.deepEqual(options.properties, ['openDirectory', 'createDirectory'])

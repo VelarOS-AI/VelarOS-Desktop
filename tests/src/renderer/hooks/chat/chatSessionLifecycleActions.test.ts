@@ -16,6 +16,7 @@ import {
 import { chatSessionLifecycleOperations } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatSessionLifecycleOperations'
 import {
   getChatState,
+  getDisplayedChatSession,
   setChatDiskSessionHydrated,
   setChatState,
 } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatStore'
@@ -46,7 +47,6 @@ function fixture(t: TestContext, count = 1) {
     ...createFolder({ id: 'lifecycle-task', title: 'Task' }),
     archivedAt: 10,
     memberSessionIds: sessions.map((session) => session.id),
-    activeMemberSessionId: sessions[0].id,
   }
   setChatState({ folders: [folder], sessions, activeSessionId: null })
   setChatDiskSessionHydrated(true)
@@ -59,6 +59,7 @@ function fixture(t: TestContext, count = 1) {
     deleteSessionState: rendererIpc.chat.deleteSessionState,
     deleteSession: rendererIpc.chat.deleteSession,
     saveFolderRegistrySync: rendererIpc.chat.saveFolderRegistrySync,
+    saveSessionStateSync: rendererIpc.chat.saveSessionStateSync,
   }
   const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
   Object.defineProperty(globalThis, 'window', {
@@ -77,6 +78,7 @@ function fixture(t: TestContext, count = 1) {
     return Result.ok(undefined)
   }
   rendererIpc.chat.deleteSession = async () => Result.ok(undefined)
+  rendererIpc.chat.saveSessionStateSync = () => Result.ok(undefined)
   rendererIpc.chat.saveFolderRegistrySync = (request) => {
     registry = request.snapshot
     return Result.ok(undefined)
@@ -211,8 +213,6 @@ void test('selecting the current member preserves the transcript generation', (t
     folders: state.folders.map((folder) => ({ ...folder, archivedAt: null })),
     sessions: state.sessions.map((session) => ({
       ...session,
-      space: 'project',
-      rootPath: '/tmp/project-a',
     })),
   }))
   const before = getChatState()
@@ -228,14 +228,12 @@ void test('selecting another member refreshes and flushes the target transcript'
     ...state,
     activeSessionId: f.sessions[0].id,
     folders: state.folders.map((folder) => ({ ...folder, archivedAt: null })),
-    sessions: state.sessions.map((session, index) => ({
+    sessions: state.sessions.map((session) => ({
       ...session,
-      space: 'project',
-      rootPath: `/tmp/project-${index}`,
     })),
   }))
   f.actions.selectSession(f.sessions[1].id)
-  assert.equal(getChatState().folders[0].activeMemberSessionId, f.sessions[1].id)
+  assert.equal(getChatState().activeSessionId, f.sessions[1].id)
   assert.equal(f.conversationRefreshes(), 1)
   assert.deepEqual(f.cacheFlushes, [f.sessions[1].id])
   f.actions.selectSession(f.sessions[1].id)
@@ -343,4 +341,46 @@ void test('deletion waits for the complete restored member list', async (t) => {
   await assert.rejects(f.actions.deleteSession(f.folder.id), /restoring/i)
   assert.deepEqual(f.calls, [])
   assert.equal(getChatState().sessions.length, 1)
+})
+
+void test('person selection applies to the next run without resetting visible history or transcript generation', (t) => {
+  const f = fixture(t)
+  const session = {
+    ...f.sessions[0],
+    messages: [{ id: 'visible', role: 'assistant' as const, timestamp: 10, blocks: [] }],
+    isStreaming: true,
+  }
+  setChatState({
+    folders: [{ ...f.folder, archivedAt: null }],
+    sessions: [session],
+    activeSessionId: session.id,
+  })
+  const writes: unknown[] = []
+  rendererIpc.chat.saveSessionStateSync = (request) => {
+    writes.push(request.snapshot.session.personId)
+    return Result.ok(undefined)
+  }
+  f.actions.setSessionPersonId(null)
+  const selected = getDisplayedChatSession()
+  assert.equal(selected.id, session.id)
+  assert.equal(selected.personId, null)
+  assert.strictEqual(selected.messages, session.messages)
+  assert.equal(selected.isStreaming, true)
+  assert.equal(f.conversationRefreshes(), 0)
+  assert.deepEqual(writes, [null])
+})
+
+void test('model and mode preferences stay in the placeholder until a conversation is materialized', (t) => {
+  const f = fixture(t)
+  setChatState({ folders: [], sessions: [], activeSessionId: null })
+  const id = getDisplayedChatSession().id
+  f.actions.setSessionModelSelection('velaros', 'selected-model')
+  f.actions.setSessionGoalMode(true)
+  assert.equal(getChatState().sessions.length, 0)
+  assert.equal(getDisplayedChatSession().id, id)
+  assert.equal(getDisplayedChatSession().selectedModel, 'selected-model')
+  assert.equal(getDisplayedChatSession().goalMode, true)
+  assert.equal(f.actions.ensureCurrentSession(), id)
+  assert.equal(getChatState().sessions[0].selectedModel, 'selected-model')
+  assert.equal(getChatState().sessions[0].goalMode, true)
 })

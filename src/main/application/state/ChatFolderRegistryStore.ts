@@ -84,7 +84,7 @@ export class ChatFolderRegistryStore implements ChatFolderRegistryStoreApi {
     }
   }
 
-  /** 启动恢复用：活跃 folder 的活跃成员会话 id。 */
+  /** 启动恢复直接读取全局选中的实际会话 id。 */
   public async loadActiveSessionId(): Promise<Nullable<string>> {
     const snapshot = await this.load()
     return snapshot ? resolveActiveSessionId(snapshot) : null

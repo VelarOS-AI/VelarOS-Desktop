@@ -11,7 +11,7 @@ import type {
 } from '@velaros/ipc'
 import type { ChatLoadWorkerThreadDetailResponse } from '@velaros/ipc/protocol'
 
-import { Log } from '@velaros-ai/velaros/core'
+import { isPresent, Log } from '@velaros-ai/velaros/core'
 
 import {
   createMessagePayloadBlob,
@@ -300,8 +300,20 @@ export class ChatStateStore implements ChatStateStoreApi {
     activeSessionId: Nullable<string>
   ): Promise<ChatStartupSessionStateResponse> {
     const sessionCount = this.listSessionStateDirectoryNames().length
+    const directory = activeSessionId
+      ? this.options.paths.getSessionArchivePath(activeSessionId)
+      : null
+    const activeEntry =
+      activeSessionId && directory && !this.sessionWrites.isDeleted(directory)
+        ? await this.sessionWrites.read(directory, async () => {
+            const manifest = await this.loadManifest(activeSessionId)
+            return manifest && !isPresent(manifest.session.archivedAt)
+              ? this.readEntry(manifest, directory)
+              : null
+          })
+        : null
     return {
-      activeEntry: activeSessionId ? await this.loadSession(activeSessionId) : null,
+      activeEntry,
       sessionCount,
     }
   }

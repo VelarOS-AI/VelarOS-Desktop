@@ -29,8 +29,6 @@ const ChatSendRequestSchema = z
       .array(z.enum(['goal', 'plan']))
       .max(2)
       .optional(),
-    workspaceRoot: z.string().nullish(),
-    space: RequiredStringSchema.optional(),
     hookSubmission: HookTaskSubmissionSchema.optional(),
     reasoningLevel: z.enum(ReasoningLevels).optional(),
     features: z
@@ -108,8 +106,14 @@ export const ChatIpcRequestArgSchemas = {
   ),
   [IpcChannel.Chat_GetDebugTrace]: single(
     withSession({
+      contextId: z.uuid().optional(),
       branch: z.string().min(1).max(512).optional(),
-      after: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+      cursor: z
+        .strictObject({
+          contextId: z.uuid(),
+          sequence: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+        })
+        .optional(),
       detailSequence: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).optional(),
     })
   ),

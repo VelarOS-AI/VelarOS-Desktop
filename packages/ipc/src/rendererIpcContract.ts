@@ -1,15 +1,6 @@
 import type {
-  BrowserCaptureScreenshotOptions,
-  BrowserNavigationHistoryRestore,
   BrowserPageNavigationOptions,
   BrowserPageNavigationResult,
-  BrowserPagePreviewStreamEvent,
-  BrowserPageWindowState,
-  BrowserScreenshotArtifact,
-  BrowserUserScriptManageRequest,
-  BrowserUserScriptMutationResult,
-  BrowserViewportOptions,
-  BrowserViewportResult,
 } from '@velaros-ai/capabilities/browser/contracts'
 import type { Result } from '@velaros-ai/velaros/core/result'
 import type {
@@ -28,7 +19,6 @@ import type {
   ValidateProviderRuntimeRequest,
 } from '@velaros-ai/velaros/model/contracts'
 
-import type { ChatBrowserPreviewStreamRequest } from './browserPreviewContracts'
 import type { IpcChannel } from './channels'
 import type {
   ChatLoadOlderMessagesRequest,
@@ -46,13 +36,11 @@ import type {
   IpcRequestChannel,
   IpcResponse,
 } from './contracts'
-import type { AppBrowserPreviewWindowMoveRequest, DesktopUpdateState } from './desktopAppContracts'
+import type { DesktopUpdateState } from './desktopAppContracts'
 import {
-  type BrowserWorkspaceArtifactsOverview,
   type DesktopBrowserPageCaptureFreezeEvent,
+  type DesktopBrowserSessionState,
   type DesktopBrowserSiteChangedEvent,
-  type DesktopBrowserViewportChangedEvent,
-  type DesktopBrowserWorkspaceFileRequest,
 } from './desktopBrowserContracts'
 import {
   type ChatDebugTracePage,
@@ -102,7 +90,6 @@ import {
   type DesktopProjectGitStatusRequest,
   type DesktopProjectRootAddOptions,
   type DesktopProjectRootsChangedEvent,
-  type ProjectReadFileResult,
 } from './desktopProjectContracts'
 import type { DesktopSpaceOverview } from './desktopSpaceContracts'
 import {
@@ -182,9 +169,6 @@ interface RendererIpcMethodTable {
   reloadWindowIgnoringCache: () => Promise<void>
   onUpdateStateChanged: (listener: (state: DesktopUpdateState) => void) => () => void
   focusCommandConsoleWindow: () => Promise<boolean>
-  closeBrowserPreviewWindow: () => Promise<void>
-  activateBrowserPreviewWindow: () => void
-  moveBrowserPreviewWindow: (position: AppBrowserPreviewWindowMoveRequest) => void
 
   signInCloudAccount: (request: CloudAccountSignInRequest) => Promise<Result<CloudAccountSnapshot>>
   signInCloudAccountWithGoogle: (
@@ -227,9 +211,6 @@ interface RendererIpcMethodTable {
   loadWorkerThreadDetail: (
     request: ChatLoadWorkerThreadDetailRequest
   ) => Promise<Result<ChatLoadWorkerThreadDetailResponse>>
-  startBrowserPreviewStream: (request: ChatBrowserPreviewStreamRequest) => Promise<Result<void>>
-  stopBrowserPreviewStream: () => Promise<Result<void>>
-  onBrowserPreviewEvent: (listener: (event: BrowserPagePreviewStreamEvent) => void) => () => void
   listWorkingNotes: (request: ChatListWorkingNotesRequest) => Promise<Result<ChatWorkingNotesPage>>
   readWorkingNote: (request: ChatReadWorkingNoteRequest) => Promise<Result<RuntimeNoteContent>>
   onWorkingNotesChanged: (listener: (event: { sessionId: string }) => void) => () => void
@@ -279,8 +260,7 @@ interface RendererIpcMethodTable {
   onHookProvideGuidance: (cb: (event: ChatHookProvideGuidanceEvent) => void) => () => void
   getChatStreamSnapshots: (request?: ChatStreamSnapshotRequest) => Promise<ChatStreamSnapshot[]>
   onBrowserSiteChanged: (cb: (event: DesktopBrowserSiteChangedEvent) => void) => () => void
-  onBrowserViewportChanged: (cb: (event: DesktopBrowserViewportChangedEvent) => void) => () => void
-  /** 截图要临时改动页面画面时主进程请界面盖上（frame）或拿掉（null）页面的定格图。 */
+
   onBrowserPageCaptureFreeze: (
     cb: (event: DesktopBrowserPageCaptureFreezeEvent) => void
   ) => () => void
@@ -318,46 +298,16 @@ interface RendererIpcMethodTable {
   getDesktopSpaceOverview: (sessionId: string) => Promise<Result<DesktopSpaceOverview>>
   /** 主进程侧改了配置（如 hook 控制面 config_op）后的失效通知；收到即重读，别沿用手上的快照。 */
   onConfigChangedExternally: (listener: (event: { key: 'chat' | 'system' }) => void) => () => void
-  getBrowserWorkspaceArtifacts: (
-    sessionId: string,
-    options?: { limit?: number }
-  ) => Promise<Result<BrowserWorkspaceArtifactsOverview>>
-  manageBrowserUserScripts: (
-    sessionId: string,
-    request: BrowserUserScriptManageRequest
-  ) => Promise<Result<BrowserUserScriptMutationResult>>
-  readBrowserWorkspaceFile: (
-    sessionId: string,
-    request: Omit<DesktopBrowserWorkspaceFileRequest, 'sessionId'>
-  ) => Promise<Result<ProjectReadFileResult>>
-  attachBrowserPage: (
-    sessionId: string,
-    browserScopeId: LooseOptional<string>,
-    webContentsId: number,
-    navigationHistory?: BrowserNavigationHistoryRestore
-  ) => Promise<Result<BrowserPageWindowState>>
-  detachBrowserPage: (
-    sessionId: string,
-    browserScopeId?: LooseOptional<string>
-  ) => Promise<Result<BrowserPageWindowState>>
-  setBrowserWorkspaceVisibility: (sessionId: string, visible: boolean) => Promise<Result<void>>
+
+  showSessionWindow: (sessionId: string) => Promise<Result<DesktopBrowserSessionState>>
+  getSessionState: (sessionId: string) => Promise<Result<DesktopBrowserSessionState>>
   navigateBrowserPage: (
     sessionId: string,
-    browserScopeId: LooseOptional<string>,
     options: BrowserPageNavigationOptions
   ) => Promise<Result<BrowserPageNavigationResult>>
-  setBrowserViewport: (
-    sessionId: string,
-    browserScopeId: LooseOptional<string>,
-    viewport: BrowserViewportOptions
-  ) => Promise<Result<BrowserViewportResult>>
-  enterBrowserSite: (sessionId: string, url: string) => Promise<Result<DesktopSpaceOverview>>
-  captureBrowserPageScreenshot: (
-    sessionId: string,
-    browserScopeId: LooseOptional<string>,
-    options?: BrowserCaptureScreenshotOptions
-  ) => Promise<Result<BrowserScreenshotArtifact>>
-  leaveBrowserSite: (sessionId: string) => Promise<Result<DesktopSpaceOverview>>
+
+  enterBrowserSite: (sessionId: string, url: string) => Promise<Result<DesktopBrowserSessionState>>
+
   requestSystemNotificationPermission: () => Promise<Result<SystemNotificationPermissionStatus>>
   readLocalAttachmentFile: (
     request: SystemLocalAttachmentFileRequest
@@ -396,14 +346,14 @@ interface RendererIpcMethodTable {
   ) => Promise<Result<SystemOpenPathResult>>
   revealPath: (sessionId: string, path: string) => Promise<Result<SystemRevealPathResult>>
   pickDirectory: () => Promise<Result<Nullable<string>>>
-  createProjectDirectory: (name: string) => Promise<Result<string>>
   addProjectRoot: (
     sessionId: string,
     path: string,
     options?: DesktopProjectRootAddOptions
   ) => Promise<Result<DesktopSpaceOverview>>
   setActiveProjectRoot: (sessionId: string, path: string) => Promise<Result<DesktopSpaceOverview>>
-  setSystemWorkspaceActive: (sessionId: string) => Promise<Result<DesktopSpaceOverview>>
+  removeProjectRoot: (sessionId: string, path: string) => Promise<Result<DesktopSpaceOverview>>
+  clearActiveProjectRoot: (sessionId: string) => Promise<Result<DesktopSpaceOverview>>
   getProjectGitStatus: (
     request: DesktopProjectGitStatusRequest
   ) => Promise<Result<DesktopProjectGitStatus>>
@@ -422,9 +372,6 @@ export interface RendererIpcApi {
     | 'reloadWindowIgnoringCache'
     | 'onUpdateStateChanged'
     | 'focusCommandConsoleWindow'
-    | 'closeBrowserPreviewWindow'
-    | 'activateBrowserPreviewWindow'
-    | 'moveBrowserPreviewWindow'
   > & {
     account: RendererIpcMethodPick<
       | 'signInCloudAccount'
@@ -457,9 +404,6 @@ export interface RendererIpcApi {
     | 'searchSessions'
     | 'loadOlderMessages'
     | 'loadWorkerThreadDetail'
-    | 'startBrowserPreviewStream'
-    | 'stopBrowserPreviewStream'
-    | 'onBrowserPreviewEvent'
     | 'listWorkingNotes'
     | 'readWorkingNote'
     | 'onWorkingNotesChanged'
@@ -493,9 +437,7 @@ export interface RendererIpcApi {
   >
   hooks: RendererIpcMethodPick<'onGuideCommand' | 'submitGuideResult'>
   desktop: RendererIpcMethodPick<'getDesktopSpaceOverview'>
-  system: RendererIpcMethodPick<
-    'pickDirectory' | 'openPath' | 'revealPath' | 'setSystemWorkspaceActive'
-  >
+  system: RendererIpcMethodPick<'pickDirectory' | 'openPath' | 'revealPath'>
   project: RendererIpcMethodPick<
     | 'listProjectDirectory'
     | 'readProjectFile'
@@ -503,28 +445,21 @@ export interface RendererIpcApi {
     | 'setProjectFileWatch'
     | 'searchProjectEntries'
     | 'searchProjectContent'
-    | 'createProjectDirectory'
     | 'addProjectRoot'
+    | 'removeProjectRoot'
     | 'setActiveProjectRoot'
+    | 'clearActiveProjectRoot'
     | 'onProjectFilesChanged'
     | 'onProjectRootsChanged'
     | 'getProjectGitStatus'
   >
   browser: RendererIpcMethodPick<
-    | 'attachBrowserPage'
-    | 'detachBrowserPage'
-    | 'setBrowserWorkspaceVisibility'
+    | 'showSessionWindow'
+    | 'getSessionState'
     | 'navigateBrowserPage'
-    | 'setBrowserViewport'
-    | 'captureBrowserPageScreenshot'
-    | 'getBrowserWorkspaceArtifacts'
-    | 'manageBrowserUserScripts'
-    | 'readBrowserWorkspaceFile'
-    | 'onBrowserViewportChanged'
     | 'onBrowserPageCaptureFreeze'
     | 'confirmBrowserPageCaptureFrozen'
     | 'enterBrowserSite'
-    | 'leaveBrowserSite'
     | 'onBrowserSiteChanged'
   >
   settings: RendererIpcMethodPick<

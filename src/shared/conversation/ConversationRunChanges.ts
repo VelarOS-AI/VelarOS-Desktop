@@ -10,7 +10,7 @@ import {
 } from '@velaros-ai/velaros/core'
 
 /**
- * 本轮更改沿用可靠 notice 通道，记录在对应运行的助手消息上。只汇总本次运行的受控写入。逐次补丁独立保留，不推算跨会话净差异。
+ * 本轮更改按绑定项目保存实际文件净变化及独立事务证据，沿用可靠 notice 通道。
  */
 export const ConversationRunChangesNotice = 'conversation-run-changes'
 
@@ -20,7 +20,7 @@ type ConversationRunFileStatus = 'added' | 'deleted' | 'modified'
 export interface ConversationRunFileChange {
   /** 多项目汇总的所属根。 */
   root: string
-  /** 逐次受控写入的独立补丁，不推算跨写入净差异。 */
+  /** 观察记录保存首尾净差异；事务记录保存逐次独立补丁。 */
   patches: string[]
   /** 相对项目根、`/` 分隔。 */
   path: string
@@ -34,31 +34,26 @@ export interface ConversationRunFileChange {
   statsOmitted: boolean
 }
 
-/** 资源产物留在文件区；即使 Git 将 SVG、PDF 等识别为文本，也不混进代码审核卡。 */
-const RunChangeAssetExtension =
-  /\.(?:avif|bmp|gif|heic|heif|ico|icns|jpe?g|png|svgz?|tiff?|webp|psd|ai|eps|pdf|docx?|xlsx?|pptx?|odt|ods|odp|rtf|mp3|wav|ogg|flac|aac|m4a|mp4|webm|mov|mkv|avi|woff2?|ttf|otf|eot|zip|gz|tgz|bz2|xz|7z|rar|tar|exe|dll|so|dylib|bin|wasm|sqlite3?|db)$/iu
-
-/** 新记录在限额前筛选；历史记录显示和审核也沿用同一规则。 */
-export function isReviewableRunFileChange(
-  file: Pick<ConversationRunFileChange, 'path' | 'binary'>
-): boolean {
-  // 依赖锁文件仍由 Git 管理，但不占代码审核清单及增删统计。
-  const name = file.path.split(/[\\/]/u).pop() ?? ''
-  const lockfile =
-    /(?:\.lockb?$|^(?:package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml)$)/iu.test(name)
-  return !file.binary && !RunChangeAssetExtension.test(file.path) && !lockfile
-}
-
 /** 一次运行的本轮改动。 */
-export interface ConversationRunChanges {
-  /** 项目根，与会话登记的写法一致；`files` 里的路径相对它。 */
-  root: string
-  capturedAt: number
+export interface RunFileChanges {
   files: ConversationRunFileChange[]
   /** 改动的文件超出清单上限、没有列出的个数。 */
   omittedFiles: number
-  /** 比不出来的原因；有它时 `files` 为空，卡片如实说读不出来。 */
+  /** 读取失败或扫描不完整的原因；已确认的变化仍可保留。 */
   error: Nullable<string>
+}
+
+export interface ProjectRunChanges {
+  root: string
+  /** null 表示 Git 基线不可读取；非 Git 项目为空数组。 */
+  baselineDirtyPaths: Nullable<string[]>
+  observed: RunFileChanges
+  controlled: RunFileChanges
+}
+
+export interface ConversationRunChanges {
+  capturedAt: number
+  projects: ProjectRunChanges[]
 }
 
 /** notice 载荷：本轮改动，外加它所在的运行。 */
@@ -87,8 +82,29 @@ const FileStatuses: readonly string[] = ['added', 'deleted', 'modified']
 export function isConversationRunChanges(value: unknown): value is ConversationRunChanges {
   if (
     !isPlainObject(value) ||
-    !isNonBlankString(value.root) ||
     !isFiniteNumber(value.capturedAt) ||
+    !isArray(value.projects) ||
+    value.projects.length > ConversationRunChangesLimits.files
+  )
+    return false
+  return value.projects.every(
+    (project) =>
+      isPlainObject(project) &&
+      isNonBlankString(project.root) &&
+      project.root.length <= ConversationRunChangesLimits.pathChars &&
+      (isNull(project.baselineDirtyPaths) ||
+        (isArray(project.baselineDirtyPaths) && project.baselineDirtyPaths.every(isString))) &&
+      isRunFileChanges(project.observed) &&
+      isRunFileChanges(project.controlled) &&
+      [...project.observed.files, ...project.controlled.files].every(
+        (file) => file.root === project.root
+      )
+  )
+}
+
+function isRunFileChanges(value: unknown): value is RunFileChanges {
+  if (
+    !isPlainObject(value) ||
     !isCount(value.omittedFiles) ||
     !(
       isNull(value.error) ||

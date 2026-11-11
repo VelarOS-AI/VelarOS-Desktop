@@ -1,11 +1,4 @@
-import type {
-  BrowserPageNavigationResult,
-  BrowserPagePreviewStreamEvent,
-  BrowserPageWindowState,
-  BrowserScreenshotArtifact,
-  BrowserUserScriptMutationResult,
-  BrowserViewportResult,
-} from '@velaros-ai/capabilities/browser/contracts'
+import type { BrowserPageNavigationResult } from '@velaros-ai/capabilities/browser/contracts'
 import type { Result } from '@velaros-ai/velaros/core/result'
 import type {
   ShellBackgroundTaskQueryOptions,
@@ -24,7 +17,6 @@ import type {
 } from '@velaros-ai/velaros/model/contracts'
 
 import type { AppConfigMap, ConfigKeyValue } from './appConfigContracts'
-import type { ChatBrowserPreviewStreamRequest } from './browserPreviewContracts'
 import type { IpcChannel } from './channels'
 import type {
   ChatLoadOlderMessagesRequest,
@@ -35,23 +27,14 @@ import type {
   ChatSessionStateDiskEntry,
   ChatStartupSessionStateResponse,
 } from './chatPersistenceContracts'
-import type { AppBrowserPreviewWindowMoveRequest, DesktopUpdateState } from './desktopAppContracts'
+import type { DesktopUpdateState } from './desktopAppContracts'
 import {
-  type BrowserWorkspaceArtifactsOverview,
   type DesktopBrowserPageCaptureFreezeEvent,
   type DesktopBrowserPageCaptureFrozenRequest,
   type DesktopBrowserPageNavigationRequest,
-  type DesktopBrowserPagePresentationRequest,
-  type DesktopBrowserPageRuntimeRequest,
-  type DesktopBrowserScreenshotRequest,
+  type DesktopBrowserSessionState,
   type DesktopBrowserSiteChangedEvent,
   type DesktopBrowserSiteRequest,
-  type DesktopBrowserUserScriptsRequest,
-  type DesktopBrowserViewportChangedEvent,
-  type DesktopBrowserViewportRequest,
-  type DesktopBrowserWorkspaceArtifactsRequest,
-  type DesktopBrowserWorkspaceFileRequest,
-  type DesktopBrowserWorkspaceVisibilityRequest,
 } from './desktopBrowserContracts'
 import {
   type ChatDebugTracePage,
@@ -97,7 +80,6 @@ import {
   type DesktopProjectRootAddRequest,
   type DesktopProjectRootRequest,
   type DesktopProjectRootsChangedEvent,
-  type ProjectReadFileResult,
 } from './desktopProjectContracts'
 import type { DesktopSessionRequest, DesktopSpaceOverview } from './desktopSpaceContracts'
 import {
@@ -176,12 +158,6 @@ export type IpcRequestContracts = {
   [IpcChannel.App_RestartToUpdate]: IpcRequestContract<void, Result<void>>
   [IpcChannel.App_ReloadWindowIgnoringCache]: IpcRequestContract<void, void>
   [IpcChannel.App_FocusCommandConsoleWindow]: IpcRequestContract<void, boolean>
-  [IpcChannel.App_CloseBrowserPreviewWindow]: IpcRequestContract<void, void>
-  [IpcChannel.App_ActivateBrowserPreviewWindow]: IpcRequestContract<void, void>
-  [IpcChannel.App_MoveBrowserPreviewWindow]: IpcRequestContract<
-    AppBrowserPreviewWindowMoveRequest,
-    void
-  >
 
   [IpcChannel.Account_SignIn]: IpcRequestContract<
     CloudAccountSignInRequest,
@@ -232,11 +208,6 @@ export type IpcRequestContracts = {
     ChatStreamSnapshotRequest | undefined,
     ChatStreamSnapshot[]
   >
-  [IpcChannel.Chat_StartBrowserPreviewStream]: IpcRequestContract<
-    ChatBrowserPreviewStreamRequest,
-    Result<void>
-  >
-  [IpcChannel.Chat_StopBrowserPreviewStream]: IpcRequestContract<void, Result<void>>
   [IpcChannel.Chat_SaveSessionState]: IpcRequestContract<ChatSaveSessionStateRequest, Result<void>>
   [IpcChannel.Chat_DeleteSessionState]: IpcRequestContract<DesktopSessionRequest, Result<void>>
   [IpcChannel.Chat_SaveSessionStateSync]: IpcRequestContract<
@@ -373,53 +344,25 @@ export type IpcRequestContracts = {
     DesktopSessionRequest,
     Result<DesktopSpaceOverview>
   >
-  [IpcChannel.Browser_GetWorkspaceArtifacts]: IpcRequestContract<
-    DesktopBrowserWorkspaceArtifactsRequest,
-    Result<BrowserWorkspaceArtifactsOverview>
+  [IpcChannel.Browser_ShowSessionWindow]: IpcRequestContract<
+    DesktopSessionRequest,
+    Result<DesktopBrowserSessionState>
   >
-  [IpcChannel.Browser_ManageUserScripts]: IpcRequestContract<
-    DesktopBrowserUserScriptsRequest,
-    Result<BrowserUserScriptMutationResult>
-  >
-  [IpcChannel.Browser_ReadWorkspaceFile]: IpcRequestContract<
-    DesktopBrowserWorkspaceFileRequest,
-    Result<ProjectReadFileResult>
-  >
-  [IpcChannel.Browser_AttachPage]: IpcRequestContract<
-    DesktopBrowserPagePresentationRequest,
-    Result<BrowserPageWindowState>
-  >
-  [IpcChannel.Browser_DetachPage]: IpcRequestContract<
-    DesktopBrowserPageRuntimeRequest,
-    Result<BrowserPageWindowState>
-  >
-  [IpcChannel.Browser_SetWorkspaceVisibility]: IpcRequestContract<
-    DesktopBrowserWorkspaceVisibilityRequest,
-    Result<void>
+  [IpcChannel.Browser_GetSessionState]: IpcRequestContract<
+    DesktopSessionRequest,
+    Result<DesktopBrowserSessionState>
   >
   [IpcChannel.Browser_NavigatePage]: IpcRequestContract<
     DesktopBrowserPageNavigationRequest,
     Result<BrowserPageNavigationResult>
   >
-  [IpcChannel.Browser_SetViewport]: IpcRequestContract<
-    DesktopBrowserViewportRequest,
-    Result<BrowserViewportResult>
-  >
   [IpcChannel.Browser_EnterSite]: IpcRequestContract<
     DesktopBrowserSiteRequest,
-    Result<DesktopSpaceOverview>
-  >
-  [IpcChannel.Browser_CapturePageScreenshot]: IpcRequestContract<
-    DesktopBrowserScreenshotRequest,
-    Result<BrowserScreenshotArtifact>
+    Result<DesktopBrowserSessionState>
   >
   [IpcChannel.Browser_PageCaptureFrozen]: IpcRequestContract<
     DesktopBrowserPageCaptureFrozenRequest,
     Result<void>
-  >
-  [IpcChannel.Browser_LeaveSite]: IpcRequestContract<
-    DesktopSessionRequest,
-    Result<DesktopSpaceOverview>
   >
   [IpcChannel.System_RequestNotificationPermission]: IpcRequestContract<
     void,
@@ -438,7 +381,6 @@ export type IpcRequestContracts = {
     Result<SystemRevealPathResult>
   >
   [IpcChannel.System_PickDirectory]: IpcRequestContract<void, Result<Nullable<string>>>
-  [IpcChannel.Project_CreateDirectory]: IpcRequestContract<{ name: string }, Result<string>>
   [IpcChannel.System_DeleteSession]: IpcRequestContract<DesktopSessionRequest, Result<void>>
   [IpcChannel.System_ListBackgroundTasks]: IpcRequestContract<
     ShellBackgroundTaskQueryOptions,
@@ -480,7 +422,11 @@ export type IpcRequestContracts = {
     DesktopProjectRootRequest,
     Result<DesktopSpaceOverview>
   >
-  [IpcChannel.System_SetSystemWorkspaceActive]: IpcRequestContract<
+  [IpcChannel.Project_RemoveRoot]: IpcRequestContract<
+    DesktopProjectRootRequest,
+    Result<DesktopSpaceOverview>
+  >
+  [IpcChannel.Project_ClearActiveRoot]: IpcRequestContract<
     DesktopSessionRequest,
     Result<DesktopSpaceOverview>
   >
@@ -502,10 +448,8 @@ export type IpcEventContracts = {
   [IpcChannel.Chat_HookBridgePing]: IpcEventContract<ChatHookBridgePingEvent>
   [IpcChannel.Chat_HookProvideGuidance]: IpcEventContract<ChatHookProvideGuidanceEvent>
   [IpcChannel.Onboarding_GuideCommand]: IpcEventContract<OnboardingGuideCommandEvent>
-  [IpcChannel.Chat_BrowserPreviewEvent]: IpcEventContract<BrowserPagePreviewStreamEvent>
   [IpcChannel.Chat_WorkingNotesChanged]: IpcEventContract<{ sessionId: string }>
   [IpcChannel.Browser_SiteChanged]: IpcEventContract<DesktopBrowserSiteChangedEvent>
-  [IpcChannel.Browser_ViewportChanged]: IpcEventContract<DesktopBrowserViewportChangedEvent>
   [IpcChannel.Browser_PageCaptureFreeze]: IpcEventContract<DesktopBrowserPageCaptureFreezeEvent>
   [IpcChannel.Project_RootsChanged]: IpcEventContract<DesktopProjectRootsChangedEvent>
   [IpcChannel.Project_FilesChanged]: IpcEventContract<DesktopProjectFilesChangedEvent>

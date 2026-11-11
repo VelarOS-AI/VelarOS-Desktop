@@ -10,7 +10,6 @@ import type React from 'react'
 
 import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
-import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { ChatSessionInteractionState } from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
 import type {
   ChatComposerSubmission,
@@ -25,10 +24,7 @@ import { type SidebarFolderMemberMoveRequest } from '@/hooks/chat/state/session/
 import type { SidebarFolderGroup } from './chatSessionListItems.pure'
 
 export interface StartNewChatOptions {
-  projectRef?: LooseOptional<string>
   folderId?: LooseOptional<string>
-  space?: WorkspaceSpaceKind
-  browserSiteUrl?: LooseOptional<string>
 }
 
 export interface UseChatReturn {
@@ -69,23 +65,8 @@ export interface UseChatReturn {
   startNewFolder: (options: { readonly title: string }) => string
   clearActiveSessionSelection: () => void
   selectSession: (sessionId: string) => void
-  selectActiveSessionWorkspaceContext: (contextId: string) => boolean
-  selectOrCreateActiveSessionProjectWorkspaceContext: (projectRef: string) => boolean
-  selectOrCreateActiveSessionBrowserWorkspaceContext: (
-    url?: LooseOptional<string>,
-    contextId?: LooseOptional<string>
-  ) => boolean
-  selectOrCreateActiveSessionSystemWorkspaceContext: () => boolean
-  addWorkspaceToFolder: (
-    folderId: string,
-    space: WorkspaceSpaceKind,
-    options?: {
-      projectRef?: LooseOptional<string>
-      browserSiteUrl?: LooseOptional<string>
-      forceNew?: boolean
-      deferProjectBinding?: boolean
-    }
-  ) => Promise<boolean>
+  ensureCurrentSession: () => string
+  setSessionPersonId: (personId: Nullable<string>) => void
   reorderSidebarFolders: (orderedFolderIds: readonly string[]) => void
   moveSidebarFolderMember: (request: SidebarFolderMemberMoveRequest) => void
   setSidebarFolderPinned: (folderId: string, pinned: boolean) => void
@@ -106,7 +87,7 @@ export interface UseChatReturn {
   deleteSession: (sessionId: string) => Promise<void>
   archiveWorkspace: (memberSessionId: string) => Promise<void>
   unarchiveWorkspace: (memberSessionId: string) => Promise<void>
-  /** 只恢复整条已归档对话里的一个工作区；其余成员转为单独归档（仅归档页使用）。 */
+  /** 将归档文件夹中的一个会话恢复到根层。 */
   unarchiveWorkspaceOnlyFromArchivedFolder: (memberSessionId: string) => Promise<void>
   deleteWorkspace: (memberSessionId: string) => Promise<void>
   hasOlderMessages: boolean
@@ -117,12 +98,7 @@ export interface UseChatReturn {
 export interface ChatSessionListItem {
   id: string
   folderId: Nullable<string>
-  itemId: string
-  memberSessionId: string
-  workspaceTitle: string
-  workspaceSpace: WorkspaceSpaceKind
-  workspaceRoot: Nullable<string>
-  browserSiteUrl: Nullable<string>
+  archivedAt: Nullable<number>
   isMemberPinned: boolean
   title: string
   createdAt: number
@@ -146,11 +122,8 @@ type ChatContextSessionActionSlice = Pick<
   | 'startNewFolder'
   | 'clearActiveSessionSelection'
   | 'selectSession'
-  | 'selectActiveSessionWorkspaceContext'
-  | 'selectOrCreateActiveSessionProjectWorkspaceContext'
-  | 'selectOrCreateActiveSessionBrowserWorkspaceContext'
-  | 'selectOrCreateActiveSessionSystemWorkspaceContext'
-  | 'addWorkspaceToFolder'
+  | 'ensureCurrentSession'
+  | 'setSessionPersonId'
   | 'reorderSidebarFolders'
   | 'moveSidebarFolderMember'
   | 'setSidebarFolderPinned'
@@ -181,9 +154,7 @@ export interface ChatSessionListContextValue {
   folderGroups: SidebarFolderGroup[]
   /** 已归档 folder，只供归档管理页消费。 */
   archivedFolderGroups: SidebarFolderGroup[]
-  /** 未归档 folder 中被单独归档的工作区，只供归档管理页消费。 */
-  archivedWorkspaceGroups: SidebarFolderGroup[]
-  archivedRootSessions: ChatSessionListItem[]
+  archivedSessions: ChatSessionListItem[]
   activeSessionId: string
   diskSessionHydrated: boolean
   isStreaming: boolean

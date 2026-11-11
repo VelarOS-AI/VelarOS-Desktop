@@ -12,7 +12,7 @@ import { numberOrNull } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
-import { WebSearchPartition } from '@shared/browser/browserWebviewPartition'
+import { WebSearchPartition } from '@shared/browser/browserPartition'
 import { userFacingError } from '@shared/UserFacingError'
 
 import { tagVelarWindow } from './WindowIdentity'
@@ -39,7 +39,7 @@ const DevToolsProtocolVersion = '1.3'
 /**
  * `velaros:web` 的无头页面：不显示的窗口，独立分区——不带用户在内置浏览器里的登录，也不往里留浏览痕迹；
  * 权限请求一律拒绝，弹窗一律不开，下载一律取消，静音。同时最多开 MaxOpenPages 个，多的排队；关页面就是释放。
- * 不算应用窗口（打 `browser-background` 标，见 `listAppWindows`）。搜索引擎的跳转链接在同一个分区里问一跳拿真实地址。
+ * 不算应用窗口（标记为 `web-search`，见 `listAppWindows`）。搜索引擎的跳转链接在同一分区里解析真实地址。
  * 页面禁了脚本时，读页面的那段脚本改经 DevTools 协议跑（见 `evaluateInPage`）。
  */
 export class WebSearchPages implements Pick<WebSpacePort, 'openPage' | 'resolveRedirect'> {
@@ -109,7 +109,7 @@ export class WebSearchPages implements Pick<WebSpacePort, 'openPage' | 'resolveR
         backgroundThrottling: false,
       },
     })
-    tagVelarWindow(window, 'browser-background')
+    tagVelarWindow(window, 'web-search')
     const contents = window.webContents
     contents.setAudioMuted(true)
     contents.setWindowOpenHandler(() => ({ action: 'deny' }))

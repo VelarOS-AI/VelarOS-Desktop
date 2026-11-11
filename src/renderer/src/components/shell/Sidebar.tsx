@@ -3,13 +3,7 @@ import { type ReactElement } from 'react'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Divider } from '@velaros-ai/ui/primitives/layout/Divider'
 import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
-import { optionalWhenLazy } from '@velaros-ai/velaros/core'
 
-import { type WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import {
-  isRootBoundSpace,
-  isSiteBoundSpace,
-} from '@/components/business/workspace/workspaceSpaceDescriptors'
 import { useChatSessionList } from '@/hooks/chat/runtime/hooks/useChat'
 import { terminateSessionBackgroundTasks } from '@/hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import { useSidebarSessionState } from '@/hooks/useSidebarSessionState'
@@ -34,11 +28,10 @@ interface SidebarProps {
 const cx = StyleUtils.bindCx(styles)
 
 export function Sidebar({ control }: SidebarProps): ReactElement {
-  const { activePageId, onNavigate, collapsed, onToggleSidebar, onShowBrowserStartPage } = control
+  const { activePageId, onNavigate, collapsed, onToggleSidebar } = control
   const chatSessionList = useChatSessionList()
   const {
     editingSessionId,
-    editingItemId,
     editingTitle,
     setEditingTitle,
     beginRename,
@@ -46,7 +39,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     cancelRename,
   } = useSidebarSessionState({
     canRenameSession: (sessionId) => {
-      const session = chatSessionList.sessions.find((item) => item.memberSessionId === sessionId)
+      const session = chatSessionList.sessions.find((item) => item.id === sessionId)
       return !!session
     },
     renameSession: chatSessionList.renameSession,
@@ -58,39 +51,24 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
   }
   const sessionListState = {
     editingSessionId,
-    editingItemId,
     editingTitle,
   }
   const visibleMemberIds = new Set(
-    chatSessionList.folderGroups.flatMap((group) =>
-      group.members.map((member) => member.memberSessionId)
-    )
+    chatSessionList.folderGroups.flatMap((group) => group.members.map((member) => member.id))
   )
   const visibleSessions = chatSessionList.sessions.filter(
-    (session) => session.folderId === null || visibleMemberIds.has(session.memberSessionId)
+    (session) => session.folderId === null || visibleMemberIds.has(session.id)
   )
   const activeSessionVisible = activePageId === 'chat'
   const sessionListActions = {
     onNavigateChat: () => onNavigate('chat'),
-    onStartNewChat: (): void => {
-      chatSessionList.startNewChat()
+    onStartNewChat: (folderId?: string): void => {
+      chatSessionList.startNewChat({ folderId })
       onNavigate('chat')
     },
     onStartNewFolder: (title: string): string => {
       const folderId = chatSessionList.startNewFolder({ title })
       return folderId
-    },
-    onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind): void => {
-      const projectOptions = optionalWhenLazy(isRootBoundSpace(space), () => ({
-        deferProjectBinding: true,
-        forceNew: true,
-      }))
-      void chatSessionList.addWorkspaceToFolder(folderId, space, projectOptions).then((added) => {
-        if (!added) return
-        onNavigate('chat')
-        // 浏览器工作区:成员已建好,翻开浏览器起始页进入浏览器视图。
-        if (isSiteBoundSpace(space)) onShowBrowserStartPage?.()
-      })
     },
     onReorderFolders: chatSessionList.reorderSidebarFolders,
     onMoveSession: chatSessionList.moveSidebarFolderMember,

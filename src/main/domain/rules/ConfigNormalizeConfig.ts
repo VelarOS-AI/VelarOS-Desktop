@@ -64,7 +64,6 @@ export function normalizeOpenRouterConfig(
 export function normalizeBrowserConfig(input: PersistedBrowserConfigInput): DesktopBrowserConfig {
   return {
     searchEngine: input?.searchEngine ?? DefaultBrowserConfig.searchEngine,
-    previewWindowEnabled: input?.previewWindowEnabled ?? DefaultBrowserConfig.previewWindowEnabled,
   }
 }
 

@@ -15,6 +15,7 @@ import type {
   WorkspaceRootServiceOptions,
   WorkspaceSessionState,
 } from '../../domain/types/WorkspacesTypes'
+import { ConversationResourceStore } from '../../infrastructure/storage/ConversationResourceStore'
 import { rejectedReasons } from '../../utils/async'
 
 const log = Log.tag('WorkspaceRootService')
@@ -29,7 +30,8 @@ export interface WorkspaceRootServiceApi {
   getExecutionRootPath(sessionId: string): string
   resolveWorkspaceRootPath(sessionId: string, path?: string): string
   addRoot(sessionId: string, path: string, options?: WorkspaceRootAddOptions): void
-  setSystemWorkspaceActive(sessionId: string): void
+  removeRoot(sessionId: string, path: string): void
+  clearActiveProjectRoot(sessionId: string): void
   deleteSession(sessionId: string): Promise<void>
   close(): Promise<void>
 }
@@ -41,8 +43,11 @@ export class WorkspaceRootService implements WorkspaceRootServiceApi {
   private readonly projectRootsListeners = new Set<ProjectRootsListener>()
   private readonly deleting = new Map<string, Promise<void>>()
   private closing?: Promise<void>
+  private readonly resources: ConversationResourceStore
 
-  constructor(private readonly options: WorkspaceRootServiceOptions) {}
+  constructor(private readonly options: WorkspaceRootServiceOptions) {
+    this.resources = new ConversationResourceStore(options.directories.sessionPath)
+  }
 
   /** 工作区概览：项目根取自会话绑定状态，浏览器站点取自浏览器服务。 */
   public getOverview(sessionId: string): DesktopSpaceOverview {
@@ -120,15 +125,26 @@ export class WorkspaceRootService implements WorkspaceRootServiceApi {
     const state = this.ensureSessionState(sessionId)
     const resolvedPath = resolve(path)
     this.assertRootPathIsSelectable(state, resolvedPath)
-    state.roots = mergeRoots(state.roots, resolvedPath)
-    if (options.activate ?? true) state.activeRoot = resolvedPath
-    this.notifyProjectRootsChanged(sessionId)
+    this.saveRoots(sessionId, {
+      ...state,
+      roots: mergeRoots(state.roots, resolvedPath),
+      activeRoot: (options.activate ?? true) ? resolvedPath : state.activeRoot,
+    })
   }
 
-  /** 切回当前成员的 scratch 执行目录。 */
-  public setSystemWorkspaceActive(sessionId: string): void {
-    this.ensureSessionState(sessionId).activeRoot = null
-    this.notifyProjectRootsChanged(sessionId)
+  public removeRoot(sessionId: string, path: string): void {
+    const state = this.ensureSessionState(sessionId)
+    const root = resolve(path)
+    this.saveRoots(sessionId, {
+      ...state,
+      roots: state.roots.filter((entry) => entry !== root),
+      activeRoot: state.activeRoot === root ? null : state.activeRoot,
+    })
+  }
+
+  /** 清除文件视图的活动项目选择，不改变绑定项目或执行目录。 */
+  public clearActiveProjectRoot(sessionId: string): void {
+    this.saveRoots(sessionId, { ...this.ensureSessionState(sessionId), activeRoot: null })
   }
 
   /** 同一删除共用回执；删除开始即封闭该会话的准入，用户的项目目录不动。 */
@@ -182,15 +198,25 @@ export class WorkspaceRootService implements WorkspaceRootServiceApi {
     const existingState = this.sessionStates.get(sessionId)
     if (existingState) return existingState
 
+    const resources = this.resources.read(sessionId)
     const nextState: WorkspaceSessionState = {
       // system 执行根 = 成员目录下 workspace/ 分区；archive/（聊天存档）在执行根外，
       // 模型天然不可见，不再依赖保留名黑名单遮掩。目录惰性创建（首次作为执行根时）。
       systemWorkspaceRoot: this.options.directories.scratchPath(sessionId),
-      roots: [],
-      activeRoot: null,
+      roots: resources.projectRoots,
+      activeRoot: resources.activeProjectRoot,
     }
     this.sessionStates.set(sessionId, nextState)
     return nextState
+  }
+
+  private saveRoots(sessionId: string, state: WorkspaceSessionState): void {
+    this.resources.write(sessionId, {
+      projectRoots: state.roots,
+      activeProjectRoot: state.activeRoot,
+    })
+    this.sessionStates.set(sessionId, state)
+    this.notifyProjectRootsChanged(sessionId)
   }
 
   /**

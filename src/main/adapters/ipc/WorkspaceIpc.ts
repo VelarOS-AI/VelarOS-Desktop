@@ -9,7 +9,7 @@ import {
 
 import { type IpcAdapter, IpcEndpoint } from './IpcEndpoint'
 
-/** 会话工作区的根目录与空间切换，以及按会话解析路径后交给系统打开或定位。 */
+/** 项目绑定与文件视图选择，以及按固定执行目录解析系统路径。 */
 class WorkspaceIpc extends IpcEndpoint implements IpcAdapter {
   constructor(private readonly roots: WorkspaceRootServiceApi) {
     super()
@@ -27,18 +27,23 @@ class WorkspaceIpc extends IpcEndpoint implements IpcAdapter {
       this.roots.addRoot(normalized.sessionId, normalized.path, { activate: normalized.activate })
       return this.roots.getOverview(normalized.sessionId)
     })
+    this.handleResult(IpcChannel.Project_RemoveRoot, (event, request) => {
+      const { sessionId, path } = withResolvedDesktopSession(event, request)
+      this.roots.removeRoot(sessionId, path)
+      return this.roots.getOverview(sessionId)
+    })
     // 选中一个根：还没登记的先登记。
     this.handleResult(IpcChannel.Project_SetActiveRoot, (event, request) => {
       const normalized = withResolvedDesktopSession(event, request)
       this.roots.addRoot(normalized.sessionId, normalized.path, { activate: true })
       return this.roots.getOverview(normalized.sessionId)
     })
-    this.handleResult(IpcChannel.System_SetSystemWorkspaceActive, (event, request) => {
+    this.handleResult(IpcChannel.Project_ClearActiveRoot, (event, request) => {
       const { sessionId } = withResolvedDesktopSession(event, request)
-      this.roots.setSystemWorkspaceActive(sessionId)
+      this.roots.clearActiveProjectRoot(sessionId)
       return this.roots.getOverview(sessionId)
     })
-    // 相对路径按会话的执行根解析：项目会话落在项目根，系统会话落在系统工作区。
+    // 相对路径始终按会话固定执行目录解析。
     this.handleResult(IpcChannel.System_OpenPath, (event, request) => {
       const normalized = withResolvedDesktopSession(event, request)
       return openPathWithSystemDefault(

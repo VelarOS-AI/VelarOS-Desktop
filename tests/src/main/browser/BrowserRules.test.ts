@@ -4,32 +4,10 @@ import { test } from 'node:test'
 import type { BrowserTurnContextSnapshot } from '@velaros-ai/capabilities/browser/contracts'
 
 import {
-  browserArtifactKind,
   type BrowserWebAuthnAccountDialogOptions,
   describeBrowserPage,
-  isListedBrowserArtifact,
   selectBrowserWebAuthnAccount,
 } from '@main/domain/rules/BrowserRules'
-
-void test('artifact kinds follow the artifacts/<category> directory, everything else is a file', () => {
-  assert.equal(
-    browserArtifactKind('artifacts/screenshots/recovery/target-action.png'),
-    'screenshot'
-  )
-  assert.equal(browserArtifactKind('artifacts/exports/page.pdf'), 'export')
-  assert.equal(browserArtifactKind('artifacts/recordings/run.gif'), 'recording')
-  assert.equal(browserArtifactKind('artifacts/performance/trace.json.gz'), 'diagnostic')
-  assert.equal(browserArtifactKind('artifacts/memory/heap.heapsnapshot'), 'diagnostic')
-  assert.equal(browserArtifactKind('artifacts/unknown/thing.txt'), 'file')
-  assert.equal(browserArtifactKind('artifacts'), 'file')
-  assert.equal(browserArtifactKind('downloads/report.csv'), 'file')
-})
-
-void test('the panel skips hidden files and the compressed copies of screenshots made for the model', () => {
-  assert.equal(isListedBrowserArtifact('artifacts/screenshots/browser-1.png'), true)
-  assert.equal(isListedBrowserArtifact('artifacts/screenshots/model/browser-1-model.webp'), false)
-  assert.equal(isListedBrowserArtifact('downloads/.DS_Store'), false)
-})
 
 void test('the page line says where the session is and what is waiting on the user', () => {
   const snapshot: BrowserTurnContextSnapshot = {

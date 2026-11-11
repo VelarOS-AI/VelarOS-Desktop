@@ -1,47 +1,6 @@
-import type { BrowserWorkspaceArtifactKind } from '@velaros/ipc'
-
 import type { BrowserWebAuthnAccountSelectionRequest } from '@velaros-ai/capabilities/browser'
 import type { BrowserTurnContextSnapshot } from '@velaros-ai/capabilities/browser/contracts'
 import { isEmpty, toNullable } from '@velaros-ai/velaros/core'
-
-/** 站点工作区的上限：制品面板列多少条、文件预览读多少字符。 */
-export const BrowserWorkspaceLimits = {
-  artifacts: { default: 120, max: 1_000 },
-  previewChars: { default: 500_000, max: 1_000_000 },
-} as const
-
-/** 请求里的条数收进 [1, max]；没给或不是有限数时用默认值。 */
-export function clampBrowserWorkspaceLimit(
-  value: LooseOptional<number>,
-  limit: { readonly default: number; readonly max: number }
-): number {
-  if (!value || !Number.isFinite(value)) return limit.default
-  return Math.min(limit.max, Math.max(1, Math.trunc(value)))
-}
-
-/** Platform 在站点工作区 `artifacts/` 下按类别分目录落盘；目录名到面板分类的对照。 */
-const ArtifactKindByDirectory: Readonly<Record<string, BrowserWorkspaceArtifactKind>> = {
-  screenshots: 'screenshot',
-  exports: 'export',
-  recordings: 'recording',
-  performance: 'diagnostic',
-  memory: 'diagnostic',
-}
-
-/** 按相对站点工作区根的路径（`/` 分隔）给制品分类；不在 `artifacts/` 类别目录下的都是 file。 */
-export function browserArtifactKind(relativePath: string): BrowserWorkspaceArtifactKind {
-  const [top, directory] = relativePath.split('/')
-  return (top === 'artifacts' && directory && ArtifactKindByDirectory[directory]) || 'file'
-}
-
-/**
- * 制品面板列不列这个文件：点开头的隐藏文件不列；截图交给模型的压缩副本（`artifacts/screenshots/model/`）
- * 与原图是同一张，也不列。
- */
-export function isListedBrowserArtifact(relativePath: string): boolean {
-  const name = relativePath.split('/').at(-1) ?? ''
-  return !name.startsWith('.') && !relativePath.startsWith('artifacts/screenshots/model/')
-}
 
 /**
  * 每帧交给模型的当前页面：地址、标题，加载失败与待处理的弹窗、下载、权限请求。只读运行时的缓存态，

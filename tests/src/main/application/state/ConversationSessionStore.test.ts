@@ -65,6 +65,24 @@ test('同一人员连续执行复用上下文，换人及再次返回均使用�
   )
   expect(state?.currentContextId).toBe(returned.context.id)
   expect(state?.contexts).toHaveLength(3)
+  const historical = await f.store.readContext(
+    'session',
+    'account',
+    first.context.id,
+    f.assertCurrent
+  )
+  expect(historical.context?.binding).toEqual(first.context.binding)
+  expect(historical.contexts.map(({ id, isCurrent }) => ({ id, isCurrent }))).toEqual([
+    { id: first.context.id, isCurrent: false },
+    { id: second.context.id, isCurrent: false },
+    { id: returned.context.id, isCurrent: true },
+  ])
+  await expect(
+    f.store.readContext('session', 'account', randomUUID(), f.assertCurrent)
+  ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  expect((await f.store.read('session', 'account', f.assertCurrent))?.currentContextId).toBe(
+    returned.context.id
+  )
 })
 
 test('执行依赖变化切换上下文，共享项目资源与用户文件继续保留', async () => {

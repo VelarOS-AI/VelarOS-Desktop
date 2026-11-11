@@ -11,15 +11,6 @@ import {
 } from '@main/adapters/hooks/VelarHookCommandGateway'
 import { VelarHookHttpServer } from '@main/adapters/hooks/VelarHookHttpServer'
 import { VelarHookRuntime } from '@main/adapters/hooks/VelarHookRuntime'
-import { type HookCommandPolicy } from '@main/domain/types/HooksTypes'
-
-const policy: HookCommandPolicy = {
-  spaces: [
-    { id: 'system', binding: 'none' },
-    { id: 'project', binding: 'root' },
-    { id: 'browser', binding: 'site' },
-  ],
-}
 
 function fixture(overrides: Partial<VelarHookCommandAdapters> = {}) {
   const events: VelarHookEvent[] = []
@@ -39,7 +30,7 @@ function fixture(overrides: Partial<VelarHookCommandAdapters> = {}) {
     provideInput: record,
     focusSession: record,
     captureWindow: record,
-    showBrowserPreview: record,
+    showBrowserWindow: record,
     getStatus: record,
     getTranscript: record,
     getDebug: record,
@@ -54,7 +45,7 @@ function fixture(overrides: Partial<VelarHookCommandAdapters> = {}) {
     listPeers: record,
     sendPeerMessage: record,
     resolveSessionId: async (sessionId) => ({
-      sessionId: sessionId === 'folder' ? 'member' : sessionId,
+      sessionId,
       found: sessionId !== 'new',
     }),
     ...overrides,
@@ -69,7 +60,7 @@ function fixture(overrides: Partial<VelarHookCommandAdapters> = {}) {
       }
     },
   }
-  const gateway = new VelarHookCommandGateway({ runtime, adapters, sessionAccess, policy })
+  const gateway = new VelarHookCommandGateway({ runtime, adapters, sessionAccess })
   return {
     gateway,
     events,
@@ -129,28 +120,26 @@ void test('unknown and malformed commands cannot enter adapters', async () => {
   assert.equal(f.commands.length, 0)
 })
 
-void test('new project members can join a folder; existing members keep their own binding', async () => {
+void test('new base sessions can be organized in a folder without a resource binding', async () => {
   const f = fixture()
   const created = await f.gateway.execute({
     kind: 'send_task',
     sessionId: 'new',
     folderId: 'folder',
     message: 'work',
-    space: 'project',
-    workspaceRoot: '/project',
   })
   assert.equal(created.ok, true)
   assert.equal(
     (f.commands[0] as Extract<VelarHookCommand, { kind: 'send_task' }>).folderId,
     'folder'
   )
-  const missing = await f.gateway.execute({
+  const retired = await f.gateway.execute({
     kind: 'send_task',
     sessionId: 'new',
     message: 'work',
     space: 'project',
   })
-  assert.equal(missing.error?.code, 'INVALID_WORKSPACE_ROOT')
+  assert.equal(retired.error?.code, 'INVALID_COMMAND')
   const unknown = await f.gateway.execute({
     kind: 'send_task',
     sessionId: 'new',
@@ -162,9 +151,8 @@ void test('new project members can join a folder; existing members keep their ow
     (
       await f.gateway.execute({
         kind: 'send_task',
-        sessionId: 'folder',
+        sessionId: 'member',
         message: 'continue',
-        space: 'project',
       })
     ).ok,
     true

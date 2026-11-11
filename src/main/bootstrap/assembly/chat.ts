@@ -11,6 +11,7 @@ import { AssistanceService } from '../../application/services/AssistanceService'
 import { ChatService } from '../../application/services/ChatService'
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
 import { HistoryService } from '../../application/services/HistoryService'
+import type { PeopleServiceApi } from '../../application/services/PeopleService'
 import { RuntimeInspectionService } from '../../application/services/RuntimeInspectionService'
 import { SessionInspectionService } from '../../application/services/SessionInspectionService'
 import type { ChatFolderRegistryStore } from '../../application/state/ChatFolderRegistryStore'
@@ -29,6 +30,7 @@ export function assembleChat(deps: {
   velarHookRuntime: VelarHookRuntimeApi
   chatFolderRegistryStore: ChatFolderRegistryStore
   chatStateStore: ChatStateStore
+  people: Pick<PeopleServiceApi, 'get'>
 }) {
   const { configService, velarHookRuntime, chatStateStore } = deps
 
@@ -49,6 +51,7 @@ export function assembleChat(deps: {
     config: configService,
     selectModel: deps.selectModel,
     modelResolver: deps.modelResolver,
+    people: deps.people,
     assertAccess: () => sessionAccess.assertAuthenticated(),
   })
   const chatService = new ChatService({

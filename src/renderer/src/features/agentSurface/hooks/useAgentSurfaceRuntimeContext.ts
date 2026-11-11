@@ -3,8 +3,6 @@ import { useChatConfig } from '@/hooks/chat/config/useChatConfig'
 import { useChat } from '@/hooks/chat/runtime/hooks/useChat'
 import { useI18n } from '@/i18n/core/I18nContext'
 
-import { agentSurfaceWorkspaceRefreshKey } from '../agentSurfaceWorkspaceRefreshKey'
-
 import type { UseAgentSurfacePreflightResult } from './useAgentSurfacePreflight'
 import { useAgentSurfacePreflight } from './useAgentSurfacePreflight'
 
@@ -31,9 +29,6 @@ type ChatRuntimePick = Pick<
   | 'loadOlderMessages'
   | 'answerInteraction'
   | 'translateThinkingBlock'
-  | 'selectOrCreateActiveSessionProjectWorkspaceContext'
-  | 'addWorkspaceToFolder'
-  | 'selectOrCreateActiveSessionBrowserWorkspaceContext'
 >
 
 export interface UseAgentSurfaceRuntimeContextResult {
@@ -46,7 +41,6 @@ export interface UseAgentSurfaceRuntimeContextResult {
   chatRuntime: ChatRuntimePick
   preflight: UseAgentSurfacePreflightResult
   chatConfig: Pick<ReturnType<typeof useChatConfig>, 'config' | 'isSaving'>
-  workspaceRefreshKey: number
 }
 
 export function useAgentSurfaceRuntimeContext({
@@ -62,10 +56,6 @@ export function useAgentSurfaceRuntimeContext({
   })
 
   const { config, isSaving: isModelSaving } = useChatConfig()
-  const workspaceRefreshKey = agentSurfaceWorkspaceRefreshKey(
-    chatRuntime.currentSession.workspaceVersion,
-    chatRuntime.conversationVersion
-  )
 
   return {
     i18n: { t: i18n.t, locale: i18n.locale },
@@ -75,6 +65,5 @@ export function useAgentSurfaceRuntimeContext({
     chatRuntime,
     preflight,
     chatConfig: { config, isSaving: isModelSaving },
-    workspaceRefreshKey,
   }
 }

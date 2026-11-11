@@ -8,7 +8,7 @@ import {
 } from '@velaros-ai/capabilities/computer'
 import { createMarkItDownLocator } from '@velaros-ai/capabilities/office/locator'
 import { createLocalFileSearch } from '@velaros-ai/capabilities/project'
-import { Log, toNullable } from '@velaros-ai/velaros/core'
+import { Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { type ModelRuntimeCompositionApi } from '@velaros-ai/velaros/model'
 
@@ -19,7 +19,6 @@ import { getVelarHookTargetWindow } from '../../adapters/windows/WindowIdentity'
 import { sessionAccess } from '../../application/runtime/SessionAccess'
 import { AgentFeedbackService } from '../../application/services/AgentFeedbackService'
 import { AttachmentService } from '../../application/services/AttachmentService'
-import { linkPreviewsToBackgroundPages } from '../../application/services/BrowserBackgroundPreviews'
 import { FeatureService } from '../../application/services/FeatureService'
 import { MemoryService } from '../../application/services/MemoryService'
 import { ModelService } from '../../application/services/ModelService'
@@ -29,7 +28,6 @@ import { ProjectGitStatusReader } from '../../application/services/ProjectGitSta
 import { SessionPeersService } from '../../application/services/SessionPeersService'
 import type { SessionPermissionServiceApi } from '../../application/services/SessionPermissionService'
 import { createShellHostRegistry } from '../../application/services/ShellHostRegistry'
-import { findSessionTitle } from '../../domain/rules/InspectionCatalog'
 import { createExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
 import type { CloudDeployment } from '../../domain/types/AccountTypes'
 import { loadNodePtyTerminal } from '../../infrastructure/native/NodePtyTerminal'
@@ -41,7 +39,7 @@ import { SystemPersonTemplateCatalog } from '../../infrastructure/storage/System
 import { WebEngineBackoffStore } from '../../infrastructure/storage/WebEngineBackoffStore'
 
 import { assembleAccount } from './account'
-import { assembleBrowser, assembleBrowserPreview } from './browser'
+import { assembleBrowser } from './browser'
 import { assembleChat } from './chat'
 import { assembleChatStores } from './chatStores'
 import { cliService } from './cli'
@@ -83,8 +81,7 @@ class MainComposition {
     const configService = assembleConfiguration(
       this.modelRuntime.providerCollection,
       this.modelRuntime.providerScriptRegistry,
-      this.modelRuntime.localModelEnvironment.variables,
-      (config) => this.desktopActions.setBrowserPreviewEnabled(config.previewWindowEnabled)
+      this.modelRuntime.localModelEnvironment.variables
     )
 
     const selectModel = createExecutionChatConfigResolver(this.modelRuntime.providerCollection)
@@ -108,8 +105,8 @@ class MainComposition {
     const browserService = assembleBrowser({
       configService,
       sessionPermissions: this.sessionPermissions,
+      pages: this.desktopActions.browserPages,
     })
-    const browserPreviewService = assembleBrowserPreview({ browser: browserService })
     const workspaceRootService = createWorkspaceRootService({
       browserSite: (sessionId) => browserService.getSite(sessionId),
       onSessionDeleted: (sessionId) => {
@@ -198,7 +195,6 @@ class MainComposition {
       sessions: (sessionId) => sessionPeers.forSession(sessionId),
     })
     // 一轮运行结束就不再给它开后台页面，开着的关掉。
-    conversationRuntime.subscribeRunSettled((sessionId) => browserService.settleRun(sessionId))
 
     // 聊天门面（ChatService 与会话检视）。
     const { chatService, assistanceService, sessionInspection, runtimeInspection, historyService } =
@@ -210,6 +206,7 @@ class MainComposition {
         velarHookRuntime,
         chatStateStore,
         chatFolderRegistryStore,
+        people,
       })
     // 同一个对话里的会话互相交活、传话：消息经界面投（界面持有会话与对话的落盘），这一轮的结局从运行时回来。
     const sessionPeers = new SessionPeersService({
@@ -231,15 +228,6 @@ class MainComposition {
         execution: conversationRuntime,
         guide: true,
       }),
-      browserSite: (sessionId) => toNullable(browserService.getSite(sessionId)?.url),
-    })
-    // 浏览器工作区的会话在后台跑、界面切走了：画中画看着它的后台页面。
-    const { showBackgroundBrowserPreview, closeBrowserPreviewWindow } = this.desktopActions
-    linkPreviewsToBackgroundPages({
-      browser: browserService,
-      sessionTitle: async (sessionId) =>
-        findSessionTitle(await sessionInspection.handleListHookSessions(), sessionId),
-      windows: { show: showBackgroundBrowserPreview, close: closeBrowserPreviewWindow },
     })
     // Velar Hooks 引导中继 / 命令网关 / 本机 loopback HTTP 服务。
     const velarHookHttpServer = assembleHooks({
@@ -254,7 +242,7 @@ class MainComposition {
       configService,
       hasOfficialMemberAccess: account.hasOfficialMemberAccess,
       desktopActions: this.desktopActions,
-      browserPreview: browserPreviewService,
+      browserService,
     })
 
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。
@@ -274,7 +262,6 @@ class MainComposition {
       streamRecoveryStore,
       workspaceRootService,
       browserService,
-      browserPreviewService,
       cloudAccountService: account.cloudAccountService,
       productAnalyticsConsent: account.productAnalyticsConsent,
       desktopUpdateService: assembleUpdates(account.cloudAccountService),

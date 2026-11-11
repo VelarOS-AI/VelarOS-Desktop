@@ -59,6 +59,33 @@ test('server token rejection remains distinct from account login', () => {
   assert.doesNotMatch(result.stderr, /请先登录|transport-test/)
 })
 
+test('send uses base sessions and rejects unknown resource flags before transport', () => {
+  for (const flag of ['space', 'workspace-root', 'browser-site']) {
+    const result = runCli("globalThis.fetch=async()=>{throw new Error('transport must not run')}", [
+      'send',
+      '--session',
+      'session',
+      `--${flag}`,
+      'value',
+      'work',
+    ])
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, new RegExp(`--${flag}`))
+    assert.doesNotMatch(result.stderr, /transport must not run/)
+  }
+  const result = runCli(
+    'globalThis.fetch=async(_url,options)=>new Response(JSON.stringify({ok:true,data:JSON.parse(options.body)}))',
+    ['send', '--session', 'session', '--folder', 'folder', 'work']
+  )
+  assert.equal(result.status, 0, result.stderr)
+  const command = JSON.parse(result.stdout).data
+  assert.equal(command.sessionId, 'session')
+  assert.equal(command.folderId, 'folder')
+  assert.equal(Object.hasOwn(command, 'space'), false)
+  assert.equal(Object.hasOwn(command, 'workspaceRoot'), false)
+  assert.equal(Object.hasOwn(command, 'browserSiteUrl'), false)
+})
+
 test('bare and explicit true flags preserve background dispatch and auto approval', () => {
   for (const spelling of ['bare', 'explicit']) {
     const background = spelling === 'bare' ? '--background' : '--background=true'
@@ -194,13 +221,13 @@ test('follow never converts failed event, status or approval requests into compl
   }
 })
 
-test('help describes explicit folder selection without contacting hooks', () => {
+test('help describes real session targets without contacting hooks', () => {
   const result = runCli(
     "globalThis.fetch = async () => { throw new Error('Help must not contact Hooks') }",
     ['--help']
   )
   assert.equal(result.status, 0, result.stderr)
-  assert.match(result.stdout, /注册表当前选中的工作区成员（activeMemberSessionId）/)
-  assert.match(result.stdout, /没有可用选择时明确报错/)
-  assert.doesNotMatch(result.stdout, /最近活跃的工作区成员/)
+  assert.match(result.stdout, /--session 使用真实会话 id/)
+  assert.match(result.stdout, /文件夹只用于整理，不作为执行目标/)
+  assert.doesNotMatch(result.stdout, /activeMemberSessionId/)
 })

@@ -22,14 +22,11 @@ function fixture(t: TestContext, ready = true) {
     {
       folderId: 'folder',
       title: 'team',
-      activeMemberSessionId: 'self',
       updatedAt: 1,
       archivedAt: null,
       members: ['self', 'peer'].map((sessionId) => ({
         sessionId,
         title: sessionId,
-        space: 'project',
-        workspaceRoot: '/work',
         messageCount: 0,
         updatedAt: 1,
       })),
@@ -80,7 +77,7 @@ function fixture(t: TestContext, ready = true) {
   }
 }
 
-void test('peer message stays in the same folder, preserves source identity and does not focus the window', async (t) => {
+void test('peer delivery preserves actual source identity and does not focus the window', async (t) => {
   const f = fixture(t)
   const result = await f.service.sendPeerMessage(
     { fromSessionId: 'self', toSessionId: 'peer', message: 'hello' },
@@ -91,7 +88,6 @@ void test('peer message stays in the same folder, preserves source identity and 
   assert.deepEqual(f.messages[0]?.peerOrigin, {
     sessionId: 'self',
     title: 'self',
-    folderId: 'folder',
   })
   assert.match(f.messages[0]?.message as string, /hello/)
 })
@@ -117,6 +113,28 @@ void test('cold renderer waits for readiness before a peer message is dispatched
   assert.equal(f.messages.length, 0)
   f.bridge.markReady(f.sender)
   assert.equal((await pending).delivered, true)
+})
+
+void test('a visible real session in another folder can receive a peer message', async (t) => {
+  const f = fixture(t)
+  f.folders.push({
+    folderId: 'other',
+    title: null,
+    updatedAt: 1,
+    archivedAt: null,
+    members: [{ sessionId: 'foreign', title: null, messageCount: 0, updatedAt: 1 }],
+  })
+  assert.equal(
+    (
+      await f.service.sendPeerMessage(
+        { fromSessionId: 'self', toSessionId: 'foreign', message: '交叉核验' },
+        f.authorization
+      )
+    ).toSessionId,
+    'foreign'
+  )
+  assert.equal(f.messages[0]?.sessionId, 'foreign')
+  assert.equal(Object.hasOwn(f.messages[0]!, 'folderId'), false)
 })
 
 void test('a peer removed while waiting for renderer readiness is not addressed using an old catalog', async (t) => {

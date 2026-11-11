@@ -7,16 +7,14 @@ interface UseSidebarSessionStateOptions {
 
 interface SidebarSessionEditing {
   sessionId: string
-  itemId: string
   title: string
 }
 
 interface UseSidebarSessionStateReturn {
   editingSessionId?: string
-  editingItemId?: string
   editingTitle: string
   setEditingTitle: (title: string) => void
-  beginRename: (sessionId: string, itemId: string, title: string) => void
+  beginRename: (sessionId: string, title: string) => void
   commitRename: () => void
   cancelRename: () => void
 }
@@ -36,10 +34,10 @@ export function useSidebarSessionState({
   }, [])
 
   const beginRename = useCallback(
-    (sessionId: string, itemId: string, title: string): void => {
+    (sessionId: string, title: string): void => {
       if (!canRenameSession(sessionId)) return
 
-      setEditing({ sessionId, itemId, title })
+      setEditing({ sessionId, title })
     },
     [canRenameSession]
   )
@@ -58,7 +56,6 @@ export function useSidebarSessionState({
 
   return {
     editingSessionId: editing?.sessionId,
-    editingItemId: editing?.itemId,
     editingTitle: editing?.title ?? '',
     setEditingTitle,
     beginRename,

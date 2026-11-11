@@ -13,7 +13,7 @@ import {
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { type ChatProviderId, ReasoningLevels } from '@velaros-ai/velaros/model/contracts'
 
-import type { HookCommandError, HookCommandIdentity, HookCommandPolicy } from '../types/HooksTypes'
+import type { HookCommandError, HookCommandIdentity } from '../types/HooksTypes'
 
 const Text = z.string()
 const RequiredText = Text.refine(isNonBlankString, 'must not be blank')
@@ -61,7 +61,7 @@ function commandSchema<Kind extends VelarHookCommandKind, Shape extends z.ZodRaw
   shape: Shape
 ) {
   return z
-    .object({
+    .strictObject({
       kind: z.literal(kind),
       id: Text.optional(),
       source: Text.optional(),
@@ -76,11 +76,8 @@ const CommandSchemas = {
   send_task: commandSchema('send_task', {
     ...Session,
     message: RequiredText,
-    workspaceRoot: Text.optional(),
-    space: z.enum(['system', 'project', 'browser']).optional(),
     folderId: Text.optional(),
     activate: z.boolean().optional(),
-    browserSiteUrl: Text.optional(),
     config: Config.optional(),
     imageAttachments: z.array(ImageAttachment).optional(),
   }),
@@ -89,12 +86,7 @@ const CommandSchemas = {
   provide_input: commandSchema('provide_input', { ...Session, answer: RequiredText }),
   focus_session: commandSchema('focus_session', Session),
   capture_window: commandSchema('capture_window', { outputDir: Text.optional() }),
-  show_browser_preview: commandSchema('show_browser_preview', {
-    ...Session,
-    browserScopeId: RequiredText.optional(),
-    title: RequiredText.optional(),
-    locale: z.enum(['zh-CN', 'en-US']).optional(),
-  }),
+  show_browser_window: commandSchema('show_browser_window', Session),
   get_status: commandSchema('get_status', Session),
   get_transcript: commandSchema('get_transcript', { ...Session, limit: NumberValue.optional() }),
   get_debug: commandSchema('get_debug', {
@@ -212,28 +204,6 @@ function validateHookCommand(command: VelarHookCommand): Nullable<HookCommandErr
     default:
       return null
   }
-}
-
-/** 新成员需要完整的空间绑定（项目根 / 站点）；既有成员继续使用自己的绑定。 */
-export function validateHookExecutionTarget(
-  command: VelarHookCommand,
-  policy: HookCommandPolicy
-): Nullable<HookCommandError> {
-  if (command.kind !== 'send_task') return null
-  const descriptor = policy.spaces.find((entry) => entry.id === command.space)
-  if (command.space && !descriptor)
-    return { code: 'INVALID_SPACE', message: `unknown space "${command.space}".` }
-  if (descriptor?.binding === 'root' && !isNonBlankString(command.workspaceRoot))
-    return {
-      code: 'INVALID_WORKSPACE_ROOT',
-      message: `space "${descriptor.id}" requires workspaceRoot.`,
-    }
-  if (descriptor?.binding === 'site' && !isNonBlankString(command.browserSiteUrl))
-    return {
-      code: 'INVALID_BROWSER_SITE',
-      message: `space "${descriptor.id}" requires browserSiteUrl.`,
-    }
-  return null
 }
 
 /** 任务内容指纹使用 Core 稳定序列化；附件 UI 标识不影响内容去重。 */

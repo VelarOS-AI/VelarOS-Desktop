@@ -78,14 +78,11 @@ function measureAnchorElement(element: HTMLElement): SpotlightRect {
   const includeMenuPanels = element.dataset.tourIncludeMenuPanels
   if (!includeMenuPanels) return renderedAnchorRect
 
-  const menuPanels =
-    includeMenuPanels === 'workspace-dock'
-      ? Array.from(document.querySelectorAll<HTMLElement>('[data-tour-workspace-dock-menu]'))
-      : Array.from(
-          element
-            .closest('.velar-cascading-menu-grid')
-            ?.querySelectorAll<HTMLElement>('.velar-cascading-menu-submenu-panel') ?? []
-        )
+  const menuPanels = Array.from(
+    element
+      .closest('.velar-cascading-menu-grid')
+      ?.querySelectorAll<HTMLElement>('.velar-cascading-menu-submenu-panel') ?? []
+  )
   const panelRects = [
     renderedAnchorRect,
     ...menuPanels

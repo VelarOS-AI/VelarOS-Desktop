@@ -2,7 +2,6 @@
 
 import type { ChatProviderId, ReasoningLevel } from '@velaros-ai/velaros/model/contracts'
 
-import type { DesktopCapabilityScope } from './desktopCapabilityContracts'
 import type { ExecutionModeId, InteractionValue } from './protocol'
 
 export type VelarHookEventKind =
@@ -27,7 +26,7 @@ export type VelarHookCommandKind =
   | 'provide_input'
   | 'focus_session'
   | 'capture_window'
-  | 'show_browser_preview'
+  | 'show_browser_window'
   | 'get_status'
   | 'get_transcript'
   | 'get_debug'
@@ -109,18 +108,12 @@ interface VelarHookSerializedImageAttachment {
 export interface VelarHookSendTaskCommand extends VelarHookBaseCommand {
   kind: 'send_task'
   message: string
-  workspaceRoot?: string
-  /** 新建成员的显式产品空间；具体绑定语义由空间 descriptor 声明。 */
-  space?: DesktopCapabilityScope
   /**
-   * 目标 folder（对话）id。存在时把本次 sessionId 作为**新成员**追加；不存在时以该 id
-   * 创建 folder。省略才生成独立随机 folder。调用方因此可以稳定维护一段多工作区对话。
+   * 可选文件夹 id，仅用于整理新会话；省略时创建独立会话。
    */
   folderId?: string
   /** false 在后台派发，保留窗口与当前会话；省略时选中目标。 */
   activate?: boolean
-  /** 浏览器工作区成员的目标站点 URL；给了则把新成员建成 browser 工作区。 */
-  browserSiteUrl?: string
   /** 本次发送的运行参数覆盖；等价 UI composer 的模型/运行模式/思考力度等选择。 */
   config?: VelarHookSendTaskConfig
   /** 图片输入（等价 composer 贴图/选图）；renderer 会按 image part 发给模型。 */
@@ -182,22 +175,9 @@ interface VelarHookCaptureWindowCommand {
   outputDir?: string
 }
 
-/**
- * 显示某条浏览器会话的系统级画中画观察窗。
- * 窗口由 Electron 主进程创建，不嵌在主窗口 DOM 中，可独立移动、缩放和跨桌面置顶。
- */
-interface VelarHookShowBrowserPreviewCommand extends VelarHookBaseCommand {
-  kind: 'show_browser_preview'
-  /**
-   * 浏览器运行时作用域 id；省略时观察 `sessionId` 本身那张页面。
-   *
-   * 只有一个聊天会话挂了多张浏览器页面时才需要显式指定。
-   */
-  browserScopeId?: string
-  /** 观察窗标题；省略时使用 Browser <sessionId>。 */
-  title?: string
-  /** 观察窗界面语言；省略时使用 zh-CN。 */
-  locale?: 'zh-CN' | 'en-US'
+/** 打开会话的独立浏览器窗口。 */
+interface VelarHookShowBrowserWindowCommand extends VelarHookBaseCommand {
+  kind: 'show_browser_window'
 }
 
 interface VelarHookGetStatusCommand extends VelarHookBaseCommand {
@@ -270,7 +250,7 @@ interface VelarHookWaitForIdleCommand extends VelarHookBaseCommand {
   startupGraceMs?: number
 }
 
-/** 列出所有 folder（对话）及其工作区成员（id/space/标题/活跃），用于发现成员会话 id。无需 sessionId。 */
+/** 列出可见的真实会话及其文件夹组织关系，用于发现实际会话 id。 */
 interface VelarHookListSessionsCommand {
   kind: 'list_sessions'
   id?: string
@@ -281,8 +261,6 @@ interface VelarHookListSessionsCommand {
 
 export interface VelarHookSessionMemberSummary {
   sessionId: string
-  space: Nullable<string>
-  workspaceRoot: Nullable<string>
   title: Nullable<string>
   messageCount: number
   updatedAt: number
@@ -291,7 +269,6 @@ export interface VelarHookSessionMemberSummary {
 export interface VelarHookSessionFolderSummary {
   folderId: string
   title: Nullable<string>
-  activeMemberSessionId: string
   updatedAt: number
   /**
    * 归档时间；非 null = 该对话只在归档页显示。
@@ -433,24 +410,20 @@ interface VelarHookBridgePingCommand {
  * 它也是同伴通信的**信任边界**：跨 folder 不可寻址。这条判决让同伴面不需要任何机器级发现——
  * 组名单本来就在注册表里，进程也只有一个（`SingleInstanceGuard` + `DataRootLock`）。
  */
-export interface VelarHookPeerSummary {
+interface VelarHookPeerSummary {
   sessionId: string
-  /** 该同伴的产品空间；注册表里有、manifest 还没落盘时为 null。 */
-  space: Nullable<string>
-  workspaceRoot: Nullable<string>
   title: Nullable<string>
   updatedAt: number
   /** 是否为本次调用方自己（同伴表含自己，便于调用方核对身份）。 */
   isSelf: boolean
 }
 
-/** 列出与 `sessionId` 同组的成员会话。只读、无副作用、不聚焦窗口。 */
+/** 列出当前可见目录中的会话。只读，不聚焦窗口。 */
 interface VelarHookListPeersCommand extends VelarHookBaseCommand {
   kind: 'list_peers'
 }
 
 export interface VelarHookListPeersData extends Record<string, unknown> {
-  folderId: Nullable<string>
   peers: VelarHookPeerSummary[]
 }
 
@@ -465,7 +438,7 @@ export interface VelarHookListPeersData extends Record<string, unknown> {
  */
 interface VelarHookSendPeerMessageCommand extends VelarHookBaseCommand {
   kind: 'send_peer_message'
-  /** 目标同伴的成员会话 id；必须与 `sessionId` 同组，否则判 PEER_NOT_IN_FOLDER。 */
+  /** 目标为当前目录中的实际会话 id，不以文件夹身份寻址。 */
   toSessionId: string
   message: string
 }
@@ -474,7 +447,6 @@ export interface VelarHookSendPeerMessageData extends Record<string, unknown> {
   delivered: boolean
   fromSessionId: string
   toSessionId: string
-  folderId: string
 }
 
 export type VelarHookCommand =
@@ -484,7 +456,7 @@ export type VelarHookCommand =
   | VelarHookProvideInputCommand
   | VelarHookFocusSessionCommand
   | VelarHookCaptureWindowCommand
-  | VelarHookShowBrowserPreviewCommand
+  | VelarHookShowBrowserWindowCommand
   | VelarHookGetStatusCommand
   | VelarHookGetTranscriptCommand
   | VelarHookGetDebugCommand

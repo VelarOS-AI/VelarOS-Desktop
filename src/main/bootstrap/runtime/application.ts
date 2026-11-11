@@ -73,10 +73,7 @@ export function assembleApplication(): AssembledApplication {
         return new MainServices(
           new MainComposition(modelRuntime, configuration.deployment, sessionPermissions, {
             focusMainWindowAtPagePath: windows.focusMainWindowAtPagePath,
-            showBrowserPreviewWindow: windows.showBrowserPreviewWindow,
-            showBackgroundBrowserPreview: windows.showBackgroundBrowserPreview,
-            closeBrowserPreviewWindow: windows.closeBrowserPreviewWindow,
-            setBrowserPreviewEnabled: windows.setBrowserPreviewEnabled,
+            browserPages: windows.browserPages,
           }).createServiceBundle(),
           windows.closeAllWindows
         )

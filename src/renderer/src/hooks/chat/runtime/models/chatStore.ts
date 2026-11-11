@@ -92,7 +92,8 @@ export const setChatState: Dispatch<SetStateAction<ChatState>> = (action) => {
  */
 export function updateChatSession(
   sessionId: string,
-  updater: (session: ChatSession) => ChatSession
+  updater: (session: ChatSession) => ChatSession,
+  options: { materializePlaceholder?: boolean } = {}
 ): void {
   chatStore.setState((prev) => {
     let didUpdate = false
@@ -116,6 +117,7 @@ export function updateChatSession(
     if (!getSelectedChatSession(prev.chat) && placeholder && placeholder.session.id === sessionId) {
       const session = updater(placeholder.session)
       if (session === placeholder.session) return prev
+      if (options.materializePlaceholder === false) return { ...prev, placeholder: { session } }
       return reconcilePlaceholder({
         ...prev,
         chat: {

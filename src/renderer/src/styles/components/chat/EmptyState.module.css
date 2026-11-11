@@ -31,21 +31,6 @@
   text-align: center;
 }
 
-.workspaceLabel {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--foreground-tertiary);
-  font-size: 10px;
-  font-weight: 550;
-  letter-spacing: 0.02em;
-}
-
-.workspaceLabel > span {
-  display: inline-flex;
-  align-items: center;
-}
-
 .title {
   margin-top: 10px;
   color: var(--foreground);
@@ -54,14 +39,6 @@
   letter-spacing: -0.03em;
   line-height: 1.16;
   text-wrap: balance;
-}
-
-.subtitle {
-  max-width: 31rem;
-  margin-top: 8px;
-  color: var(--foreground-tertiary);
-  font-size: 13px;
-  line-height: 1.55;
 }
 
 .promptSection {
@@ -158,12 +135,6 @@
 .root[data-compact='true'] .title {
   margin-top: 8px;
   font-size: 22px;
-}
-
-.root[data-compact='true'] .subtitle {
-  max-width: 24rem;
-  margin-top: 6px;
-  font-size: 12px;
 }
 
 @media (max-width: 760px) {

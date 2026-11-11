@@ -51,7 +51,6 @@ export interface UseChatPageComposerDraftQueueSubmissionReturn {
 
 export function useChatPageComposerDraftQueueSubmission({
   clearPreflightNotice,
-  composerWorkspaceSpace,
   config,
   currentSession,
   isModelSaving,
@@ -65,8 +64,7 @@ export function useChatPageComposerDraftQueueSubmission({
   setSessionModelSelection,
   validateBeforeSend,
 }: UseChatPageComposerSurfaceParams): UseChatPageComposerDraftQueueSubmissionReturn {
-  const isManualWorkspace = currentSession.personId === null
-  const featureCatalog = useFeatureCatalog(isManualWorkspace)
+  const featureCatalog = useFeatureCatalog()
   const composerDraftScopeKey = currentSession.id
 
   // 单一交互状态：run 推进（流式/运行中）与等待交互互斥，不再各自组合原始信号。
@@ -94,7 +92,6 @@ export function useChatPageComposerDraftQueueSubmission({
     providerRuntimeConfigs,
     selectedProvider: currentSession.selectedProvider,
     selectedModel: currentSession.selectedModel,
-    workspaceSpace: composerWorkspaceSpace ?? currentSession.space,
   })
 
   const composerDraft = useChatComposerDraftState({
@@ -180,7 +177,7 @@ export function useChatPageComposerDraftQueueSubmission({
         browserElementSelections: [],
         virtualPasteReferences: [],
         thinkingDepth: draft.thinkingDepth,
-        features: isManualWorkspace ? draft.features : undefined,
+        features: draft.features,
         goalMode: true,
         planMode: draft.planMode,
       })
@@ -196,7 +193,7 @@ export function useChatPageComposerDraftQueueSubmission({
       browserElementSelections: item.browserElementSelections,
       isGuidance: false,
       thinkingDepth: item.thinkingDepth,
-      features: isManualWorkspace ? item.features : undefined,
+      features: item.features,
       goalMode: item.goalMode,
       planMode: item.planMode,
       virtualPasteReferences: item.virtualPasteReferences,
@@ -219,7 +216,7 @@ export function useChatPageComposerDraftQueueSubmission({
         browserElementSelections: [],
         virtualPasteReferences: [],
         thinkingDepth: draft.thinkingDepth,
-        features: isManualWorkspace ? draft.features : undefined,
+        features: draft.features,
         goalMode: draft.goalMode,
         planMode: draft.planMode,
       },
@@ -246,7 +243,7 @@ export function useChatPageComposerDraftQueueSubmission({
   })
 
   return {
-    featureCatalog: isManualWorkspace ? featureCatalog : null,
+    featureCatalog,
     composerDraft: {
       ...composerDraft,
       scopeKey: composerDraftScopeKey,

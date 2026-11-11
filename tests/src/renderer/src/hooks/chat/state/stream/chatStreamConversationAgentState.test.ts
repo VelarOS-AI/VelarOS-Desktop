@@ -422,7 +422,6 @@ void test('Team 父子通信保留规范父会话归属，UI不消费产品组�
   })
   const message = session.workerThreads[0]!.messages[0]!
   assert.equal(message.peerOrigin!.sessionId, parent.id)
-  assert.equal(message.peerOrigin!.folderId, null)
   assert.deepEqual(projectProductConversationMessageForUi(message).peerOrigin, {
     relation: 'parent',
     sessionId: parent.id,
@@ -458,7 +457,6 @@ void test('同伴显示去掉附注但不改变模型原文及普通用户消息
 
 void test('新会话工厂保留显式模型及执行模式', () => {
   const session = createSession({
-    space: 'project',
     selectedModel: 'inherited-model',
     goalMode: true,
     planMode: true,
@@ -466,7 +464,7 @@ void test('新会话工厂保留显式模型及执行模式', () => {
   assert.equal(session.selectedModel, 'inherited-model')
   assert.equal(session.goalMode, true)
   assert.equal(session.planMode, true)
-  assert.equal(createSession({ space: 'system', goalMode: true }).goalMode, false)
+  assert.equal(createSession({ goalMode: true }).goalMode, true)
 })
 
 void test('父消息切开后续回合且重复快照保持位置', () => {

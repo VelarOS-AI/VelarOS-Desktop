@@ -13,8 +13,6 @@ import {
 import { AppError } from '@velaros-ai/velaros/core/error'
 import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
-import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { isUnboundSpace } from '@/components/business/workspace/workspaceSpaceDescriptors'
 import {
   provideChatExecutionGuidance,
   sendChatExecutionRequest,
@@ -44,8 +42,6 @@ import type {
   ChatMessage,
   QueuedChatSubmission,
 } from '@/hooks/chat/runtime/models/chatTypes'
-import { prepareWorkspaceForOutboundMessage } from '@/hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
-import { rendererIpc } from '@/ipc'
 
 import {
   applyGuidanceAcceptedToSession,
@@ -118,7 +114,6 @@ interface UseChatExecutionSendMessageParams {
 
 interface ChatExecutionSendPorts {
   flushHistory: typeof flushSessionToDisk
-  prepareWorkspace: typeof prepareWorkspaceForOutboundMessage
   sendRequest: typeof sendChatExecutionRequest
   provideGuidance: typeof provideChatExecutionGuidance
 }
@@ -142,7 +137,6 @@ export function createChatExecutionSendMessage(
 ): ChatExecutionSendMessage {
   const ports: ChatExecutionSendPorts = {
     flushHistory: flushSessionToDisk,
-    prepareWorkspace: prepareWorkspaceForOutboundMessage,
     sendRequest: sendChatExecutionRequest,
     provideGuidance: provideChatExecutionGuidance,
     ...options.ports,
@@ -160,13 +154,6 @@ export function createChatExecutionSendMessage(
     const sessionId = currentSession.id
     if (currentSession.runtime.status === 'stopping') return false
     const normalizedText = submission.displayText.trim()
-    const effectiveWorkspaceRoot =
-      submission.workspaceRootOverride?.trim() || currentSession.rootPath
-    const sessionSpace =
-      submission.space ??
-      currentSession.space ??
-      (effectiveWorkspaceRoot ? WorkspaceSpaceKind.Project : WorkspaceSpaceKind.System)
-    const isSystemSpace = isUnboundSpace(sessionSpace)
     const hasAttachments =
       !isEmpty(submission.attachments) ||
       (!!submission.serialized.imageAttachments && !isEmpty(submission.serialized.imageAttachments))
@@ -298,37 +285,17 @@ export function createChatExecutionSendMessage(
         getChatState().sessions.find((entry) => entry.id === sessionId),
         userMessage.id
       )
-    try {
-      await ports.prepareWorkspace(sessionId, {
-        activeWorkspaceContextRootPath: effectiveWorkspaceRoot,
-        activeWorkspaceContextBrowserSiteUrl: currentSession.browserSiteUrl,
-        activeWorkspaceContextSpace: sessionSpace,
-        spaceSelectionApi: rendererIpc,
-      })
-    } catch (error) {
-      if (stillPreparing()) handleExecutionFailureForSession(sessionId, error)
-      return false
-    }
-    if (!stillPreparing() || wasChatStreamUserAborted(sessionId)) return false
 
     updateChatSession(sessionId, (session) => applySendStartToSession(session, submission.summary))
 
-    updateChatSession(sessionId, (session) => ({
-      ...session,
-      workspaceSourceRoot: effectiveWorkspaceRoot || session.workspaceSourceRoot,
-    }))
-
     // 目标模式的最终生效值只算这一次。
-    const effectiveGoalMode = isSystemSpace
-      ? false
-      : (submission.goalMode ?? currentSession.goalMode)
+    const effectiveGoalMode = submission.goalMode ?? currentSession.goalMode
     try {
       await ports.flushHistory(sessionId)
       if (!stillPreparing() || wasChatStreamUserAborted(sessionId)) return false
       await ports.sendRequest({
         sessionId,
         personId: currentSession.personId,
-        workspaceRoot: effectiveWorkspaceRoot || undefined,
         message: serializeUserMessage(userMessage),
         locale,
         provider: toOptionalProvider(currentSession.selectedProvider),
@@ -337,10 +304,9 @@ export function createChatExecutionSendMessage(
           ...(effectiveGoalMode ? ['goal'] : []),
           ...(effectivePlanMode ? ['plan'] : []),
         ]),
-        space: sessionSpace,
         model: currentSession.selectedModel || undefined,
         reasoningLevel: submission.thinkingDepth,
-        features: currentSession.personId === null ? submission.features : undefined,
+        features: submission.features,
       })
       updateChatSession(sessionId, (session) =>
         session.runtime.pendingSubmissionId === userMessage.id

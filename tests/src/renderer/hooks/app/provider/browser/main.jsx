@@ -1,4 +1,4 @@
-import { StrictMode, useLayoutEffect, useRef, useState } from 'react'
+import { StrictMode, useLayoutEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 
@@ -14,8 +14,6 @@ import { AppConfigErrorNotice } from '@/runtime/config/AppConfigErrorNotice'
 import { AppConfigStatus } from '@/components/settings/AppConfigStatus'
 import { ModelProviderConfigCard } from '@/components/business/model/ModelProviderConfigCard'
 import { BrowserPreferencesSettingsSection } from '@/features/browser/BrowserPreferencesSettingsSection'
-import { BrowserHeaderControls } from '@/features/browser/chrome/BrowserHeaderControls'
-import { BrowserWorkspaceStage } from '@/features/browser/workspace/BrowserWorkspaceStage'
 import { useMemorySettings } from '@/features/memory/useMemorySettings'
 import {
   AppConfigProvider,
@@ -101,7 +99,11 @@ const chatConfig = {
   },
 }
 const memoryEntry = {
-  id: 'fixture-entry',
+  reference: { source: 'local:fixture-account:fixture-person', id: 'fixture-entry' },
+  type: 'work',
+  description: '',
+  tags: [],
+  updatedAt: null,
   title: 'Saved fact',
   content: 'A real independent entry',
 }
@@ -116,14 +118,56 @@ window.configProofPorts = {
   message,
   translate,
   chatConfig,
-  account: { openWebsitePage: async () => {} },
+  account: {
+    state: { status: 'ready', snapshot: { account: { id: 'fixture-account' } } },
+    openWebsitePage: async () => {},
+  },
+  people: {
+    catalog: () =>
+      Result.ok({
+        templates: [],
+        people: [
+          {
+            id: 'fixture-person',
+            name: 'Fixture',
+            specialty: 'Testing',
+            description: '',
+            tags: [],
+            templateId: 'fixture-template',
+            templateVersion: 1,
+            createdAt: 1,
+            configuration: {
+              instructions: '',
+              preferences: { responseStyle: 'concise', language: 'auto' },
+              capabilities: [],
+            },
+          },
+        ],
+      }),
+  },
   managedModels: [],
   memory: {
-    listScopes: () => Result.ok([{ scope: 'system', count: memoryEntries.length }]),
-    listEntries: () => Result.ok(copy(memoryEntries)),
-    remove: () => {
-      memoryEntries = []
-      return Result.ok(undefined)
+    listEntries: () =>
+      Result.ok({
+        provider: 'local',
+        source: memoryEntry.reference.source,
+        status: 'completed',
+        records: copy(memoryEntries),
+        total: memoryEntries.length,
+        nextPage: null,
+      }),
+    remove: (request) => {
+      const before = memoryEntries.length
+      memoryEntries = memoryEntries.filter(
+        (entry) => entry.reference.source !== request.source || entry.reference.id !== request.id
+      )
+      return Result.ok({
+        provider: 'local',
+        source: request.source,
+        status: 'completed',
+        references: [{ source: request.source, id: request.id }],
+        removed: memoryEntries.length < before,
+      })
     },
   },
 }
@@ -202,8 +246,6 @@ function SettingsProbe() {
   const memory = useMemorySettings()
   const permission = usePermissionSettings()
   const analytics = useProductAnalyticsNotice()
-  const viewportRef = useRef(null)
-  const webviewRef = useRef(null)
   useLayoutEffect(() => {
     views = { model, preferences, memory, permission, analytics }
   })
@@ -249,13 +291,15 @@ function SettingsProbe() {
       </button>
       <button
         id="remove-memory"
-        disabled={memory.loading || !memory.scopes[0]?.entries.length}
-        onClick={() => void memory.remove('system', memory.scopes[0].entries[0])}
+        disabled={memory.loading || !memory.records.length}
+        onClick={() =>
+          void memory.remove({ personId: memory.personId, ...memory.records[0].reference })
+        }
       >
         Remove entry
       </button>
       <output id="memory-state">
-        {JSON.stringify({ loading: memory.loading, count: memory.scopes[0]?.entries.length ?? 0 })}
+        {JSON.stringify({ loading: memory.loading, count: memory.records.length })}
       </output>
       <output id="analytics-state">
         {JSON.stringify({ open: analytics.open, pending: analytics.pending })}
@@ -282,29 +326,6 @@ function SettingsProbe() {
       </button>
       <div id="browser-settings">
         <BrowserPreferencesSettingsSection />
-      </div>
-      <div id="browser-header">
-        <BrowserHeaderControls
-          controller={{
-            browserContext: null,
-            addressUrl: '',
-            addressLabel: '',
-            isCapturing: false,
-            isNavigating: false,
-            pageState: { canGoBack: false, canGoForward: false },
-            navigate: async () => {},
-            captureScreenshot: async () => {},
-          }}
-          onNavigateAddress={(url) => navigations.push({ source: 'header', url })}
-        />
-      </div>
-      <div id="browser-stage">
-        <BrowserWorkspaceStage
-          viewportRef={viewportRef}
-          webviewRef={webviewRef}
-          webviewPartition="fixture"
-          onNavigateAddress={(url) => navigations.push({ source: 'stage', url })}
-        />
       </div>
     </>
   )

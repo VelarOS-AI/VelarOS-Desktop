@@ -21,7 +21,6 @@ export const TourAnchorSelectors = {
   'sidebar-session-new-folder': '[data-tour-id="sidebar-session-new-folder"]',
   'sidebar-workspace-list': '[data-tour-id="sidebar-workspace-list"]',
   'sidebar-folder-add': '[data-tour-id="sidebar-folder-add"]',
-  'sidebar-folder-add-menu': '[data-tour-id="sidebar-folder-add-menu"]',
   'sidebar-folder-archive-confirm': '[data-tour-id="sidebar-folder-archive-confirm"]',
   /** 侧边栏底部账号入口（重开新手引导的入口）。 */
   'sidebar-account': '[data-tour-id="sidebar-account"]',
@@ -49,22 +48,8 @@ export const TourAnchorSelectors = {
   'chat-add-menu-trigger': '[data-tour-id="chat-add-menu-trigger"]',
   'chat-add-menu': '[data-tour-id="chat-add-menu"]',
   'chat-result-link': '[data-tour-id="chat-result-link"]',
-  /** 顶部工作区切换 dock（复用既有属性；无会话时不存在）。 */
-  'workspace-dock': '[data-chat-space-dock]',
-  'workspace-dock-system': '[data-tour-id="workspace-dock-system"]',
-  'workspace-dock-project': '[data-tour-id="workspace-dock-project"]',
-  'workspace-dock-browser': '[data-tour-id="workspace-dock-browser"]',
-  /** 右侧无会话占位页的三种工作区启动入口。 */
-  'workspace-launcher-options': '[data-tour-id="workspace-launcher-options"]',
-  'project-setup-folder-actions': '[data-tour-id="project-setup-folder-actions"]',
-  'browser-main-pane': '[data-tour-id="browser-main-pane"]',
-  'browser-automation-stage': '[data-tour-id="browser-automation-stage"]',
-  'browser-start-search': '[data-tour-id="browser-start-search"]',
-  'browser-toolbar': '[data-tour-id="browser-toolbar"]',
-  'browser-address': '[data-tour-id="browser-address"]',
-  'browser-element-picker-button': '[data-tour-id="browser-element-picker-button"]',
-  'chat-browser-element-selection': '[data-plugin-id="browser-element"]',
-  'browser-layout-controls': '[data-tour-id="browser-layout-controls"]',
+  /** 统一工作台的人员、浏览器和项目入口。 */
+  'workbench-tools': '[data-tour-id="workbench-tools"]',
 } as const satisfies Record<string, string>
 
 export type TourAnchorId = keyof typeof TourAnchorSelectors

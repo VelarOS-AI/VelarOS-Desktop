@@ -53,7 +53,7 @@ function turn(sequence: number, overrides: Partial<ChatDebugTurn> = {}): ChatDeb
   }
 }
 function page(turns: ChatDebugTurn[]): ChatDebugTracePage {
-  return { sessionId: 'root', branches: [], omitted: 0, turns }
+  return { contextId: 'context', contexts: [], sessionId: 'root', branches: [], omitted: 0, turns }
 }
 function execution(
   executionId: string,

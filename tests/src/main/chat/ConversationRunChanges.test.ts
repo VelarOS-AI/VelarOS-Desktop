@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { after, test } from 'node:test'
 
 import type { ActTracePage, ActTraceQuery } from '@velaros-ai/velaros'
 
@@ -9,13 +12,33 @@ import {
 } from '@shared/conversation/ConversationRunChanges'
 import { createConversationRunChanges } from '@main/application/runtime/ConversationRunChanges'
 
+const Root = mkdtempSync(join(tmpdir(), 'velaros-controlled-'))
+const Second = join(Root, 'second')
+mkdirSync(Second)
+after(() => rmSync(Root, { recursive: true, force: true }))
+
 const diff = '--- a/a.ts\n+++ b/a.ts\n@@ -1,1 +1,1 @@\n-before\n+after'
 
-void test('file limits count omitted root and path identities once after filtering assets', async () => {
+void test('同一真实项目的绑定别名共用一份观察与事务分组', async () => {
   let records: Invocation[] = []
   const track = createConversationRunChanges().beginMany('s', [
-    { root: '/real', rootPath: '/real' },
-    { root: '/second', rootPath: '/second' },
+    { root: Root, rootPath: Root },
+    { root: Root, rootPath: `${Root}/` },
+  ])
+  await track.ready(new AbortController().signal, async () => page('s', records))
+  records = [invocation('alias')]
+  await track.capture()
+  const result = await track.finish('run', true)
+  assert.equal(result?.projects.length, 1)
+  assert.equal(result?.projects[0]?.controlled.files.length, 1)
+  assert.equal(isConversationRunChangesProjection(result), true)
+})
+
+void test('file limits count omitted root and path identities once, including assets', async () => {
+  let records: Invocation[] = []
+  const track = createConversationRunChanges().beginMany('s', [
+    { root: Root, rootPath: Root },
+    { root: Second, rootPath: Second },
   ])
   await track.ready(new AbortController().signal, async () => page('s', records))
   const paths = Array.from({ length: Limits.files + 2 }, (_, index) => `file-${index}.ts`)
@@ -25,18 +48,21 @@ void test('file limits count omitted root and path identities once after filteri
       changedFiles: [...paths.slice(Limits.files), 'image.svg', 'bun.lock'],
       diff: '',
     }),
-    invocation('other-root', { root: '/second', changedFiles: [paths[Limits.files]!], diff: '' }),
+    invocation('other-root', { root: Second, changedFiles: [paths[Limits.files]!], diff: '' }),
   ]
   await track.capture()
   const result = await track.finish('run', true)
-  assert.equal(result?.files.length, Limits.files)
-  assert.equal(result?.omittedFiles, 3)
+  assert.equal(result?.projects.flatMap((project) => project.controlled.files).length, Limits.files)
+  assert.equal(
+    result?.projects.reduce((sum, project) => sum + project.controlled.omittedFiles, 0),
+    5
+  )
   assert.equal(isConversationRunChangesProjection(result), true)
 })
 
 void test('the patch-file budget applies across the whole run while retaining every file count', async () => {
   let records: Invocation[] = []
-  const track = createConversationRunChanges().begin('s', '/real', '/real')
+  const track = createConversationRunChanges().begin('s', Root, Root)
   await track.ready(new AbortController().signal, async () => page('s', records))
   const paths = Array.from({ length: Limits.patchFiles + 1 }, (_, index) => `file-${index}.ts`)
   records = [
@@ -47,16 +73,24 @@ void test('the patch-file budget applies across the whole run while retaining ev
   ]
   await track.capture()
   const result = await track.finish('run', true)
-  assert.equal(result?.files.length, paths.length)
-  assert.equal(result?.files.filter((file) => file.patches.length).length, Limits.patchFiles)
-  assert.equal(result?.files.at(-1)?.patchOmitted, true)
-  assert.equal(result?.files.at(-1)?.additions, 1)
+  assert.equal(result?.projects.flatMap((project) => project.controlled.files).length, paths.length)
+  assert.equal(
+    result?.projects
+      .flatMap((project) => project.controlled.files)
+      .filter((file) => file.patches.length).length,
+    Limits.patchFiles
+  )
+  assert.equal(
+    result?.projects.flatMap((project) => project.controlled.files).at(-1)?.patchOmitted,
+    true
+  )
+  assert.equal(result?.projects.flatMap((project) => project.controlled.files).at(-1)?.additions, 1)
   assert.equal(isConversationRunChangesProjection(result), true)
 })
 
 void test('cumulative per-file line limits remove earlier previews while retaining measured counts', async () => {
   let records: Invocation[] = []
-  const track = createConversationRunChanges().begin('s', '/real', '/real')
+  const track = createConversationRunChanges().begin('s', Root, Root)
   await track.ready(new AbortController().signal, async () => page('s', records))
   records = [
     invocation('boundary', {
@@ -64,33 +98,49 @@ void test('cumulative per-file line limits remove earlier previews while retaini
     }),
   ]
   await track.capture()
-  assert.equal((await track.finish('run', true))?.files[0]?.patches.length, 1)
+  assert.equal(
+    (await track.finish('run', true))?.projects.flatMap((project) => project.controlled.files)[0]
+      ?.patches.length,
+    1
+  )
   records.push(invocation('over', { fileStats: { 'a.ts': { additions: 1, deletions: 0 } } }))
   await track.capture()
   const result = await track.finish('run', true)
-  assert.deepEqual(result?.files[0]?.patches, [])
-  assert.equal(result?.files[0]?.additions, Limits.patchLinesPerFile + 1)
-  assert.equal(result?.files[0]?.patchOmitted, true)
+  assert.deepEqual(result?.projects.flatMap((project) => project.controlled.files)[0]?.patches, [])
+  assert.equal(
+    result?.projects.flatMap((project) => project.controlled.files)[0]?.additions,
+    Limits.patchLinesPerFile + 1
+  )
+  assert.equal(
+    result?.projects.flatMap((project) => project.controlled.files)[0]?.patchOmitted,
+    true
+  )
   assert.equal(isConversationRunChangesProjection(result), true)
 })
 
 void test('per-file character budgets include all retained patches', async () => {
   let records: Invocation[] = []
-  const track = createConversationRunChanges().begin('s', '/real', '/real')
+  const track = createConversationRunChanges().begin('s', Root, Root)
   await track.ready(new AbortController().signal, async () => page('s', records))
   const patch = diff.replace('+after', `+${'x'.repeat(Math.ceil(Limits.patchCharsPerFile / 2))}`)
   records = [invocation('first', { diff: patch }), invocation('second', { diff: patch })]
   await track.capture()
   const result = await track.finish('run', true)
-  assert.equal(result?.files[0]?.patches.length, 1)
-  assert.equal(result?.files[0]?.additions, 2)
-  assert.equal(result?.files[0]?.patchOmitted, true)
+  assert.equal(
+    result?.projects.flatMap((project) => project.controlled.files)[0]?.patches.length,
+    1
+  )
+  assert.equal(result?.projects.flatMap((project) => project.controlled.files)[0]?.additions, 2)
+  assert.equal(
+    result?.projects.flatMap((project) => project.controlled.files)[0]?.patchOmitted,
+    true
+  )
   assert.equal(isConversationRunChangesProjection(result), true)
 })
 
 void test('multiple operations on one file do not use omitted previews to infer its status', async () => {
   let records: Invocation[] = []
-  const track = createConversationRunChanges().begin('s', '/real', '/real')
+  const track = createConversationRunChanges().begin('s', Root, Root)
   await track.ready(new AbortController().signal, async () => page('s', records))
   records = [invocation('add', { diff: '' }), invocation('delete', { diff: '' })].map(
     (record, index) => {
@@ -103,13 +153,19 @@ void test('multiple operations on one file do not use omitted previews to infer 
   )
   await track.capture()
   const result = await track.finish('run', true)
-  assert.equal(result?.files[0]?.status, 'modified')
-  assert.equal(result?.files[0]?.patchOmitted, true)
+  assert.equal(
+    result?.projects.flatMap((project) => project.controlled.files)[0]?.status,
+    'modified'
+  )
+  assert.equal(
+    result?.projects.flatMap((project) => project.controlled.files)[0]?.patchOmitted,
+    true
+  )
 })
 
 void test('truncated multi-file patches retain complete per-file counts from the transaction fact', async () => {
   let active = false
-  const track = createConversationRunChanges().begin('s', '/real', '/real')
+  const track = createConversationRunChanges().begin('s', Root, Root)
   await track.ready(new AbortController().signal, async () =>
     page(
       's',
@@ -132,29 +188,39 @@ void test('truncated multi-file patches retain complete per-file counts from the
   await track.capture()
   const result = await track.finish('run', true)
   assert.deepEqual(
-    result?.files.map((file) => ({
-      path: file.path,
-      additions: file.additions,
-      deletions: file.deletions,
-      statsOmitted: file.statsOmitted,
-    })),
+    result?.projects
+      .flatMap((project) => project.controlled.files)
+      .map((file) => ({
+        path: file.path,
+        additions: file.additions,
+        deletions: file.deletions,
+        statsOmitted: file.statsOmitted,
+      })),
     [
       { path: 'a.ts', additions: 8, deletions: 3, statsOmitted: false },
       { path: 'new.ts', additions: 60, deletions: 0, statsOmitted: false },
     ]
   )
-  assert.ok(result?.files.every((file) => file.patchOmitted))
+  assert.ok(
+    result?.projects
+      .flatMap((project) => project.controlled.files)
+      .every((file) => file.patchOmitted)
+  )
 })
 
 void test('legacy truncated receipts mark unknown counts instead of presenting zero as measured', async () => {
   let active = false
-  const track = createConversationRunChanges().begin('s', '/real', '/real')
+  const track = createConversationRunChanges().begin('s', Root, Root)
   await track.ready(new AbortController().signal, async () =>
     page('s', active ? [invocation('large', { diffTruncated: true })] : [])
   )
   active = true
   await track.capture()
-  assert.equal((await track.finish('run', true))?.files[0]?.statsOmitted, true)
+  assert.equal(
+    (await track.finish('run', true))?.projects.flatMap((project) => project.controlled.files)[0]
+      ?.statsOmitted,
+    true
+  )
 })
 type Invocation = ActTracePage['turns'][number]['invocations'][number]
 function invocation(
@@ -186,7 +252,7 @@ function invocation(
     diagnostic: {
       code: 'PROJECT_TRANSACTION_COMMITTED',
       message: JSON.stringify({
-        root: options.root ?? '/real',
+        root: options.root ?? Root,
         transactionId: options.transactionId ?? id,
         lifecycle: options.lifecycle ?? 'applied',
         changedFiles: options.changedFiles ?? ['a.ts'],
@@ -260,7 +326,7 @@ void test('uses full invocation bodies, excludes baseline, foreign roots, shells
     assert.equal(query.fullContent, true)
     return page('s', records)
   }
-  const track = createConversationRunChanges().begin('s', '/real', '/registered')
+  const track = createConversationRunChanges().begin('s', Root, '/registered')
   await track.ready(new AbortController().signal, read)
   const fresh = invocation('new')
   records = [
@@ -274,16 +340,19 @@ void test('uses full invocation bodies, excludes baseline, foreign roots, shells
   await track.capture()
   const result = await track.finish('run', true)
   assert.ok(result)
-  assert.equal(result.files.length, 1)
-  assert.equal(result.files[0].root, '/registered')
-  assert.equal(result.files[0].patches.length, 1)
-  assert.equal(result.files[0].additions, 1)
+  assert.equal(result.projects.flatMap((project) => project.controlled.files).length, 1)
+  assert.equal(
+    result.projects.flatMap((project) => project.controlled.files)[0].root,
+    '/registered'
+  )
+  assert.equal(result.projects.flatMap((project) => project.controlled.files)[0].patches.length, 1)
+  assert.equal(result.projects.flatMap((project) => project.controlled.files)[0].additions, 1)
   assert.equal(isConversationRunChangesProjection(result), true)
 })
 
 void test('keeps repeated writes and undo as independent patches without fabricating net changes', async () => {
   let records: Invocation[] = []
-  const track = createConversationRunChanges().begin('s', '/real', '/real')
+  const track = createConversationRunChanges().begin('s', Root, Root)
   await track.ready(new AbortController().signal, async () => page('s', records))
   records = [
     invocation('edit', { transactionId: 'tx' }),
@@ -291,16 +360,22 @@ void test('keeps repeated writes and undo as independent patches without fabrica
   ]
   await track.capture()
   const result = await track.finish('run', true)
-  assert.equal(result?.files[0].patches.length, 2)
-  assert.match(result!.files[0].patches![1], /\+before/u)
-  assert.match(result!.files[0].patches![1], /-after/u)
-  assert.equal(result?.files[0].additions, 2)
-  assert.equal(result?.files[0].deletions, 2)
+  assert.equal(result?.projects.flatMap((project) => project.controlled.files)[0].patches.length, 2)
+  assert.match(
+    result!.projects.flatMap((project) => project.controlled.files)[0].patches![1],
+    /\+before/u
+  )
+  assert.match(
+    result!.projects.flatMap((project) => project.controlled.files)[0].patches![1],
+    /-after/u
+  )
+  assert.equal(result?.projects.flatMap((project) => project.controlled.files)[0].additions, 2)
+  assert.equal(result?.projects.flatMap((project) => project.controlled.files)[0].deletions, 2)
 })
 
 void test('counts a commit once across retries, including a prior run, and preserves its undo', async () => {
   let records = [invocation('previous', { operation: 'commit', transactionId: 'old' })]
-  const track = createConversationRunChanges().begin('s', '/real', '/real')
+  const track = createConversationRunChanges().begin('s', Root, Root)
   await track.ready(new AbortController().signal, async () => page('s', records))
   records = [
     ...records,
@@ -310,14 +385,16 @@ void test('counts a commit once across retries, including a prior run, and prese
     invocation('undo', { lifecycle: 'rolled_back', transactionId: 'new' }),
   ]
   await track.capture()
-  const file = (await track.finish('run', true))?.files[0]
+  const file = (await track.finish('run', true))?.projects.flatMap(
+    (project) => project.controlled.files
+  )[0]
   assert.equal(file?.patches.length, 2)
   assert.match(file!.patches![1], /\+before/u)
 })
 
 void test('truncated commit bodies retain only the separate host transaction fact', async () => {
   let records: Invocation[] = []
-  const track = createConversationRunChanges().begin('s', '/real', '/real')
+  const track = createConversationRunChanges().begin('s', Root, Root)
   await track.ready(new AbortController().signal, async () => page('s', records))
   const truncated = { ...invocation('large'), truncated: true, body: 'incomplete json' }
   records = [
@@ -329,7 +406,7 @@ void test('truncated commit bodies retain only the separate host transaction fac
         operation: 'commit',
         effect: 'committed',
         projectChange: {
-          root: '/real',
+          root: Root,
           transactionId: 'tx',
           lifecycle: 'applied',
           changedFiles: ['large.ts'],
@@ -341,7 +418,9 @@ void test('truncated commit bodies retain only the separate host transaction fac
     },
   ]
   await track.capture()
-  const file = (await track.finish('run', true))?.files[0]
+  const file = (await track.finish('run', true))?.projects.flatMap(
+    (project) => project.controlled.files
+  )[0]
   assert.equal(file?.path, 'large.ts')
   assert.equal(file.patchOmitted, true)
   assert.deepEqual(file.patches, [])
@@ -349,7 +428,7 @@ void test('truncated commit bodies retain only the separate host transaction fac
 
 void test('a complete receipt restores paths omitted from the diagnostic without parsing partial hunks', async () => {
   let records: Invocation[] = []
-  const track = createConversationRunChanges().begin('s', '/real', '/real')
+  const track = createConversationRunChanges().begin('s', Root, Root)
   await track.ready(new AbortController().signal, async () => page('s', records))
   const item = invocation('large', { operation: 'commit' })
   const record = JSON.parse(item.body!)
@@ -360,7 +439,9 @@ void test('a complete receipt restores paths omitted from the diagnostic without
   await track.capture()
   const result = await track.finish('run', true)
   assert.deepEqual(
-    result?.files.map((file) => [file.path, file.patchOmitted, file.patches]),
+    result?.projects
+      .flatMap((project) => project.controlled.files)
+      .map((file) => [file.path, file.patchOmitted, file.patches]),
     [
       ['a.ts', true, []],
       ['b.ts', true, []],
@@ -384,14 +465,14 @@ void test('includes owned child invocations and keeps same paths in bound roots 
     },
   ]
   const track = createConversationRunChanges().beginMany('s', [
-    { root: '/real', rootPath: '/real' },
-    { root: '/second', rootPath: '/second' },
+    { root: Root, rootPath: Root },
+    { root: Second, rootPath: Second },
   ])
   await track.ready(new AbortController().signal, async ({ sessionId }) =>
     page(
       sessionId!,
       active
-        ? [invocation(sessionId!, { sessionId, root: sessionId === 's' ? '/real' : '/second' })]
+        ? [invocation(sessionId!, { sessionId, root: sessionId === 's' ? Root : Second })]
         : [],
       active ? branches : []
     )
@@ -399,29 +480,34 @@ void test('includes owned child invocations and keeps same paths in bound roots 
   active = true
   await track.capture()
   assert.deepEqual(
-    (await track.finish('run', true))?.files.map((file) => file.root),
-    ['/real', '/second']
+    (await track.finish('run', true))?.projects
+      .flatMap((project) => project.controlled.files)
+      .map((file) => file.root),
+    [Root, Second]
   )
 })
 
 void test('summary-only receipts retain file identity, and truncated bodies are never parsed', async () => {
   let records: Invocation[] = []
-  const track = createConversationRunChanges().begin('s', '/real', '/real')
+  const track = createConversationRunChanges().begin('s', Root, Root)
   await track.ready(new AbortController().signal, async () => page('s', records))
   records = [invocation('summary', { diff: '' }), { ...invocation('truncated'), truncated: true }]
   await track.capture()
   const result = await track.finish('run', true)
-  assert.equal(result?.files.length, 1)
-  assert.deepEqual(result?.files[0].patches, [])
-  assert.equal(result?.error, null)
-  assert.equal(result?.omittedFiles, 0)
+  assert.equal(result?.projects.flatMap((project) => project.controlled.files).length, 1)
+  assert.deepEqual(result?.projects.flatMap((project) => project.controlled.files)[0].patches, [])
+  assert.equal(result?.projects[0]?.controlled.error, null)
+  assert.equal(
+    result?.projects.reduce((sum, project) => sum + project.controlled.omittedFiles, 0),
+    0
+  )
 })
 
 void test('does not share baseline across sessions or emit without collection', async () => {
-  const track = createConversationRunChanges().begin('other', '/real', '/real')
+  const track = createConversationRunChanges().begin('other', Root, Root)
   await track.ready(new AbortController().signal, async () => page('s', [invocation('wrong')]))
   await track.capture()
-  assert.equal(await track.finish('run', true), null)
+  assert.match((await track.finish('run', true))!.projects[0]!.controlled.error!, /baseline/u)
   assert.equal(await track.finish(null, true), null)
   assert.equal(await track.finish('run', false), null)
 })
@@ -430,7 +516,7 @@ void test('paginates activity independently and keeps only complete patches with
   let active = false
   const seen: Array<number | undefined> = []
   const large = `--- a/a.ts\n+++ b/a.ts\n@@ -1,1 +1,1 @@\n-before\n+${'x'.repeat(270000)}`
-  const track = createConversationRunChanges().begin('s', '/real', '/real')
+  const track = createConversationRunChanges().begin('s', Root, Root)
   await track.ready(new AbortController().signal, async (query) => {
     if (!active) return page('s', [])
     seen.push(query.activityAfter)
@@ -448,9 +534,12 @@ void test('paginates activity independently and keeps only complete patches with
   await track.capture()
   const result = await track.finish('run', true)
   assert.deepEqual(seen, [undefined, 10])
-  assert.equal(result?.files[0].patches.length, 1)
-  assert.equal(result?.files[0].additions, 2)
-  assert.equal(result?.files[0].patchOmitted, true)
+  assert.equal(result?.projects.flatMap((project) => project.controlled.files)[0].patches.length, 1)
+  assert.equal(result?.projects.flatMap((project) => project.controlled.files)[0].additions, 2)
+  assert.equal(
+    result?.projects.flatMap((project) => project.controlled.files)[0].patchOmitted,
+    true
+  )
   assert.equal(isConversationRunChangesProjection(result), true)
 })
 
@@ -458,7 +547,7 @@ void test('final collection reads only the baseline tail and new records, retain
   let active = false
   const queries: ActTraceQuery[] = []
   const old = invocation('old', { transactionId: 'old-tx' })
-  const track = createConversationRunChanges().begin('s', '/real', '/real')
+  const track = createConversationRunChanges().begin('s', Root, Root)
   await track.ready(new AbortController().signal, async (query) => {
     queries.push(query)
     const result = page(
@@ -491,15 +580,21 @@ void test('final collection reads only the baseline tail and new records, retain
   assert.equal(queries[1]!.after, 100, '不从头重建历史请求正文')
   assert.equal(queries[1]!.activityAfter, 200, '只重读基线尾活动，保留迟到回执')
   const result = await track.finish('run', true)
-  assert.equal(result?.files[0]?.patches.length, 1)
-  assert.match(result!.files[0]!.patches![0]!, /\+before/u)
+  assert.equal(
+    result?.projects.flatMap((project) => project.controlled.files)[0]?.patches.length,
+    1
+  )
+  assert.match(
+    result!.projects.flatMap((project) => project.controlled.files)[0]!.patches![0]!,
+    /\+before/u
+  )
 })
 
 void test('cancellation during final collection stops before reading further history pages', async () => {
   const controller = new AbortController()
   let active = false
   let reads = 0
-  const track = createConversationRunChanges().begin('s', '/real', '/real')
+  const track = createConversationRunChanges().begin('s', Root, Root)
   await track.ready(controller.signal, async () => {
     const result = page('s', [])
     if (!active) return result
@@ -508,14 +603,14 @@ void test('cancellation during final collection stops before reading further his
     return { ...result, sessionActivity: { ...result.sessionActivity, nextAfter: 10 } }
   })
   active = true
-  await track.capture(controller.signal)
+  await assert.rejects(track.capture(controller.signal), { name: 'AbortError' })
   assert.equal(reads, 1)
   assert.equal(await track.finish('run', false), null)
 })
 
 void test('independent activity pagination never reconstructs already exhausted model pages', async () => {
   const queries: ActTraceQuery[] = []
-  const track = createConversationRunChanges().begin('s', '/real', '/real')
+  const track = createConversationRunChanges().begin('s', Root, Root)
   await track.ready(new AbortController().signal, async (query) => {
     queries.push(query)
     const result = page('s', [])
@@ -531,7 +626,7 @@ void test('independent activity pagination never reconstructs already exhausted 
 
 void test('late collection excludes a newer run and its activity even when they share the session', async () => {
   let active = false
-  const track = createConversationRunChanges().begin('s', '/real', '/real')
+  const track = createConversationRunChanges().begin('s', Root, Root)
   await track.ready(new AbortController().signal, async () => {
     if (!active) return page('s', [])
     const result = page('s', [invocation('newer')])
@@ -558,5 +653,8 @@ void test('late collection excludes a newer run and its activity even when they 
   active = true
   await track.capture(undefined, { turnIds: ['old'] })
   const result = await track.finish('old-run', true)
-  assert.equal(result?.files[0]?.patches.length, 1)
+  assert.equal(
+    result?.projects.flatMap((project) => project.controlled.files)[0]?.patches.length,
+    1
+  )
 })

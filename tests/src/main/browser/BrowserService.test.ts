@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 
 import type { DesktopBrowserPageCaptureFreezeEvent } from '@velaros/ipc'
@@ -9,15 +9,12 @@ import type { WebContents } from 'electron'
 
 import type { ElectronBrowserRuntimeApi } from '@velaros-ai/capabilities/browser'
 import type {
-  BrowserNavigationHistoryRestore,
   BrowserPagePreviewFrame,
   BrowserTurnContextSnapshot,
   BrowserUserScriptLastRun,
 } from '@velaros-ai/capabilities/browser/contracts'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
-import { linkPreviewsToBackgroundPages } from '@main/application/services/BrowserBackgroundPreviews'
-import { BrowserPreviewService } from '@main/application/services/BrowserPreviewService'
 import {
   type BrowserRuntimeCallbacks,
   BrowserService,
@@ -31,6 +28,7 @@ async function fixture(t: TestContext) {
   const calls: Array<{ method: RuntimeMethod; args: unknown[] }> = []
   const answers: Partial<Record<RuntimeMethod, (...args: unknown[]) => unknown>> = {
     getTurnContextSnapshot: () => null,
+    hideSession: async () => undefined,
     runUserScript: (): BrowserUserScriptLastRun => ({
       status: 'success',
       url: 'https://example.com/a',
@@ -55,9 +53,11 @@ async function fixture(t: TestContext) {
     opened: [] as string[],
     closed: [] as string[],
     closedAll: 0,
-    listeners: new Set<(sessionId: string, open: boolean) => void>(),
+    hidden: new Set<(sessionId: string) => void>(),
+    visible: new Set<string>(),
+    frozen: [] as Array<[string, boolean]>,
   }
-  const service = new BrowserService({
+  const service: BrowserService = new BrowserService({
     createRuntime: (given) => {
       callbacks = given
       return runtime
@@ -65,50 +65,50 @@ async function fixture(t: TestContext) {
     siteWorkspacePath: (url) => join(root, 'sites', new URL(url).hostname),
     userScriptsPath: join(root, 'user-scripts'),
     searchEngine: () => 'bing',
-    backgroundPages: {
-      open: (sessionId) => {
+    pages: {
+      ensure: async (sessionId) => {
         pages.opened.push(sessionId)
-        const contents = pages.contents.get(sessionId) ?? ({} as WebContents)
-        const wasOpen = pages.contents.has(sessionId)
+        const contents =
+          pages.contents.get(sessionId) ??
+          ({
+            getURL: () => service.getSite(sessionId)?.url ?? '',
+            getTitle: () => '页面',
+            isLoading: () => false,
+            navigationHistory: { canGoBack: () => false, canGoForward: () => false },
+          } as WebContents)
         pages.contents.set(sessionId, contents)
-        if (!wasOpen) for (const listener of pages.listeners) listener(sessionId, true)
         return contents
       },
-      close: (sessionId) => {
-        pages.closed.push(sessionId)
-        if (pages.contents.delete(sessionId))
-          for (const listener of pages.listeners) listener(sessionId, false)
+      get: (sessionId) => {
+        const webContents = pages.contents.get(sessionId)
+        return webContents ? { webContents, visible: pages.visible.has(sessionId) } : null
       },
-      closeAll: () => {
+      show: async (sessionId) => {
+        await callbacks.provideBackgroundPage(sessionId)
+        pages.visible.add(sessionId)
+      },
+      close: async (sessionId) => {
+        pages.closed.push(sessionId)
+        pages.contents.delete(sessionId)
+        pages.visible.delete(sessionId)
+      },
+      closeAll: async () => {
         pages.closedAll += 1
-        for (const sessionId of pages.contents.keys())
-          for (const listener of pages.listeners) listener(sessionId, false)
         pages.contents.clear()
       },
-      onChanged: (listener) => {
-        pages.listeners.add(listener)
-        return () => pages.listeners.delete(listener)
+      setCaptureFrozen: (sessionId, frozen) => {
+        pages.frozen.push([sessionId, frozen])
+      },
+      onHidden: (listener) => {
+        pages.hidden.add(listener)
+        return () => pages.hidden.delete(listener)
       },
     },
   })
-  const siteChanges: Array<{ sessionId: string; history?: BrowserNavigationHistoryRestore }> = []
-  service.onSiteChanged((sessionId, history) => siteChanges.push({ sessionId, history }))
-  const previewCalls: string[] = []
-  const unlinkPreviews = linkPreviewsToBackgroundPages({
-    browser: service,
-    sessionTitle: async () => '浏览器任务',
-    windows: {
-      show: async (sessionId) => {
-        previewCalls.push(`show:${sessionId}`)
-      },
-      close: (sessionId) => {
-        previewCalls.push(`close:${sessionId}`)
-      },
-    },
-  })
+  const siteChanges: Array<{ sessionId: string }> = []
+  service.onSiteChanged((sessionId) => siteChanges.push({ sessionId }))
   t.after(async () => {
-    unlinkPreviews()
-    service.close()
+    await service.close()
     await rm(root, { recursive: true, force: true })
   })
   const called = (method: RuntimeMethod) => calls.filter((call) => call.method === method)
@@ -121,7 +121,6 @@ async function fixture(t: TestContext) {
     answers,
     siteChanges,
     pages,
-    previewCalls,
   }
 }
 
@@ -136,6 +135,8 @@ const FrozenFrame: BrowserPagePreviewFrame = {
 
 void test('a capture that moves the page on screen starts once the interface has covered it, and the release takes the cover off', async (t) => {
   const f = await fixture(t)
+  await f.service.enterSite('s1', 'https://example.com')
+  await f.service.showSessionWindow('s1')
   const events: DesktopBrowserPageCaptureFreezeEvent[] = []
   f.service.onPageCaptureFreeze((event) => events.push(event))
   const freeze = (frame: Nullable<BrowserPagePreviewFrame>) =>
@@ -165,6 +166,8 @@ void test('a capture that moves the page on screen starts once the interface has
 
 void test('a freeze the interface never confirms is let through by its release; with nobody listening there is no wait', async (t) => {
   const f = await fixture(t)
+  await f.service.enterSite('s1', 'https://example.com')
+  await f.service.showSessionWindow('s1')
   const freeze = (frame: Nullable<BrowserPagePreviewFrame>) =>
     Promise.resolve(f.callbacks().onPageCaptureFreeze('s1', frame))
 
@@ -187,15 +190,15 @@ async function waitFor(check: () => boolean | Promise<boolean>): Promise<void> {
 
 void test('entering a site records it with its site workspace and tells the listeners', async (t) => {
   const f = await fixture(t)
-  const site = f.service.enterSite('s1', 'example.com')
+  const site = await f.service.enterSite('s1', 'example.com')
   assert.equal(new URL(site.url).hostname, 'example.com')
   assert.equal(site.workspaceRoot, join(f.root, 'sites', 'example.com'))
   assert.deepEqual(f.service.getSite('s1'), site)
-  assert.deepEqual(f.siteChanges, [{ sessionId: 's1', history: undefined }])
+  assert.deepEqual(f.siteChanges, [{ sessionId: 's1' }])
 
   // 不像网址的输入按设置里的搜索引擎搜
-  assert.match(f.service.enterSite('s2', 'velaros 浏览器').url, /bing\.com/)
-  assert.throws(
+  assert.match((await f.service.enterSite('s2', 'velaros 浏览器')).url, /bing\.com/)
+  await assert.rejects(
     () => f.service.enterSite('s3', '   '),
     (error) => error instanceof AppError && error.code === 'VALIDATION'
   )
@@ -204,21 +207,21 @@ void test('entering a site records it with its site workspace and tells the list
 
 void test('the page leads: navigation moves the site, closing the page clears it once', async (t) => {
   const f = await fixture(t)
-  f.service.enterSite('s1', 'https://example.com')
+  await f.service.enterSite('s1', 'https://example.com')
   const history = { entries: [{ url: 'https://docs.example.org/' }], index: 0 }
   f.callbacks().onSessionSiteChange('s1', 'https://docs.example.org/', history)
   assert.deepEqual(f.service.getSite('s1'), {
     url: 'https://docs.example.org/',
     workspaceRoot: join(f.root, 'sites', 'docs.example.org'),
   })
-  assert.deepEqual(f.siteChanges.at(-1), { sessionId: 's1', history })
+  assert.deepEqual(f.siteChanges.at(-1), { sessionId: 's1' })
 
   f.callbacks().onSessionClosed('s1')
   f.callbacks().onSessionClosed('s1')
   assert.equal(f.service.getSite('s1'), null)
   assert.equal(f.siteChanges.length, 3)
 
-  f.service.enterSite('s1', 'https://example.com')
+  await f.service.enterSite('s1', 'https://example.com')
   await f.service.leaveSite('s1')
   assert.deepEqual(
     f.called('closeSession').map((call) => call.args),
@@ -262,7 +265,7 @@ void test('every frame tells the model which page the session is on', async (t) 
   const browser = f.service.conversation('s1')
   assert.deepEqual(browser.environment(), { browser: '还没进站点' })
 
-  f.service.enterSite('s1', 'https://example.com')
+  await f.service.enterSite('s1', 'https://example.com')
   const snapshot: BrowserTurnContextSnapshot = {
     url: 'https://example.com/pricing',
     title: '价格',
@@ -316,59 +319,9 @@ void test('child browser resources use independent external pages and release on
   await second.close!()
 })
 
-void test('artifacts are grouped by the directory Platform writes them to', async (t) => {
+void test('model scripts start disabled, can be explicitly enabled, and inject when the page is ready', async (t) => {
   const f = await fixture(t)
-  const site = f.service.enterSite('s1', 'https://example.com')
-  const files = [
-    'artifacts/screenshots/browser-1.png',
-    'artifacts/screenshots/model/browser-1-model.webp',
-    'artifacts/exports/page-1.pdf',
-    'artifacts/recordings/checkout.gif',
-    'artifacts/performance/trace-1.json.gz',
-    'artifacts/memory/heap-1.heapsnapshot',
-    'downloads/report.csv',
-    '.DS_Store',
-  ]
-  for (const [index, file] of files.entries()) {
-    await mkdir(dirname(join(site.workspaceRoot, file)), { recursive: true })
-    await writeFile(join(site.workspaceRoot, file), 'x')
-    // 越往后写的越新
-    const modified = new Date(Date.UTC(2026, 8, 27, 8, index))
-    await utimes(join(site.workspaceRoot, file), modified, modified)
-  }
-
-  const overview = await f.service.listArtifacts('s1')
-  assert.deepEqual(overview.browserContext, site)
-  assert.deepEqual(
-    overview.artifacts.map((artifact) => [artifact.kind, artifact.relativePath]).sort(),
-    [
-      ['diagnostic', 'artifacts/memory/heap-1.heapsnapshot'],
-      ['diagnostic', 'artifacts/performance/trace-1.json.gz'],
-      ['export', 'artifacts/exports/page-1.pdf'],
-      ['file', 'downloads/report.csv'],
-      ['recording', 'artifacts/recordings/checkout.gif'],
-      ['screenshot', 'artifacts/screenshots/browser-1.png'],
-    ]
-  )
-  // 新的在前，带大小与修改时间；到了上限截掉的是旧的
-  assert.deepEqual(
-    (await f.service.listArtifacts('s1', 2)).artifacts.map((artifact) => [
-      artifact.relativePath,
-      artifact.size,
-      artifact.modifiedAt,
-    ]),
-    [
-      ['downloads/report.csv', 1, Date.UTC(2026, 8, 27, 8, 6)],
-      ['artifacts/memory/heap-1.heapsnapshot', 1, Date.UTC(2026, 8, 27, 8, 5)],
-    ]
-  )
-  assert.equal((await f.service.readWorkspaceFile('s1', 'downloads/report.csv')).content, 'x')
-  await assert.rejects(f.service.readWorkspaceFile('s1', '../outside.txt'))
-})
-
-void test('scripts the model writes start disabled; the interface keeps its switch and page-ready injects', async (t) => {
-  const f = await fixture(t)
-  f.service.enterSite('s1', 'https://example.com')
+  await f.service.enterSite('s1', 'https://example.com')
   const draft = { name: '标记', code: 'console.info(1)', match: ['https://example.com/*'] }
 
   const fromModel = await f.service
@@ -378,12 +331,15 @@ void test('scripts the model writes start disabled; the interface keeps its swit
   assert.equal(fromModel.script?.enabled, false)
   assert.equal(fromModel.script?.source, 'agent')
 
-  const fromUser = await f.service.manageUserScripts('s1', {
-    action: 'create',
-    script: { ...draft, name: '启用的', enabled: true },
-  })
-  assert.equal(fromUser.script?.enabled, true)
-  assert.equal(fromUser.script?.source, 'user')
+  const enabledScript = await f.service
+    .conversation('s1')
+    .port(new AbortController().signal)
+    .manageUserScripts({
+      action: 'set_enabled',
+      id: fromModel.script!.id,
+      enabled: true,
+    })
+  assert.equal(enabledScript.script?.enabled, true)
 
   f.callbacks().onSessionPageReady('s1', 'https://example.com/a')
   await waitFor(() => f.called('runUserScript').length > 0)
@@ -394,180 +350,48 @@ void test('scripts the model writes start disabled; the interface keeps its swit
   ]
   assert.equal(sessionId, 's1')
   assert.equal(page.url, 'https://example.com/a')
-  assert.equal(candidate.script.id, fromUser.script?.id)
+  assert.equal(candidate.script.id, enabledScript.script?.id)
   assert.equal(f.called('runUserScript').length, 1)
   // 这次注入的结果记进脚本的上次运行
   await waitFor(async () => {
-    const { overview } = await f.service.manageUserScripts('s1', { action: 'list' })
+    const { overview } = await f.service
+      .conversation('s1')
+      .port(new AbortController().signal)
+      .manageUserScripts({ action: 'list' })
     return overview.scripts.some((script) => script.lastRun?.documentId === 'document-1')
   })
 })
 
-void test('a running session with no page on screen gets a background page at its site; it goes when the interface takes over, the run ends or the site is left', async (t) => {
+void test('native pages are retained between model runs and window visibility changes, and released on leave', async (t) => {
   const f = await fixture(t)
-  f.service.enterSite('s1', 'https://example.com/books')
-  // 没有运行拿着浏览器（比如界面自己的操作）：不开，照旧等界面挂载
-  assert.equal(await f.callbacks().provideBackgroundPage('s1'), null)
-
-  f.service.conversation('s1')
-  assert.deepEqual(await f.callbacks().provideBackgroundPage('s1'), {
-    webContents: f.pages.contents.get('s1'),
-    url: 'https://example.com/books',
-  })
-  // 运行着但还没进站点：没有地址可开
-  f.service.conversation('s2')
-  assert.equal(await f.callbacks().provideBackgroundPage('s2'), null)
-  assert.deepEqual(f.pages.opened, ['s1'])
-
-  // 界面的 webview 接管之后关掉
-  await f.service.attachPage({ sessionId: 's1', webContentsId: 7 })
-  assert.equal(f.called('presentPage').length, 1)
-  assert.deepEqual(f.pages.closed, ['s1'])
-
-  // 这一轮结束：关掉，之后不再开
-  f.service.settleRun('s1')
-  assert.deepEqual(f.pages.closed, ['s1', 's1'])
-  assert.equal(await f.callbacks().provideBackgroundPage('s1'), null)
-
-  // 离开站点、运行时关掉会话、应用退出也都关
-  await f.service.leaveSite('s1')
-  f.callbacks().onSessionClosed('s2')
-  assert.deepEqual(f.pages.closed, ['s1', 's1', 's1', 's2'])
-  f.service.close()
-  assert.equal(f.pages.closedAll, 1)
-})
-
-void test('background preview subscriptions stop delivering after release', async (t) => {
-  const f = await fixture(t)
-  const changes: Array<[string, boolean]> = []
-  const unsubscribe = f.service.onBackgroundPreviewChanged((sessionId, open) =>
-    changes.push([sessionId, open])
-  )
-  for (const listener of f.pages.listeners) listener('s1', true)
-  unsubscribe()
-  for (const listener of f.pages.listeners) listener('s1', false)
-  assert.deepEqual(changes, [['s1', true]])
-})
-
-void test('first navigation in a visible workspace never shows a preview while the webview is loading', async (t) => {
-  const f = await fixture(t)
-  // 工作区先显示空白首页，随后模型才进站；后台页必须仍能供正在等待的模型使用。
-  f.service.setWorkspaceVisible('s1', 1, true)
-  f.service.conversation('s1')
-  f.service.enterSite('s1', 'https://example.com/books')
-  const page = await f.callbacks().provideBackgroundPage('s1')
-  assert.equal(page?.webContents, f.pages.contents.get('s1'))
-  await new Promise((resolve) => setTimeout(resolve, 0))
+  await f.service.enterSite('main', 'https://example.com/books')
+  const first = await f.callbacks().provideBackgroundPage('main')
+  f.service.conversation('main')
+  f.service.conversation('main')
+  assert.equal((await f.callbacks().provideBackgroundPage('main'))?.webContents, first?.webContents)
+  await f.service.showSessionWindow('main')
+  assert.equal(f.service.getSessionState('main').visible, true)
+  for (const hidden of f.pages.hidden) hidden('main')
+  await Promise.resolve()
+  assert.equal(f.called('hideSession').at(-1)?.args[0], 'main')
+  assert.equal(f.pages.closed.length, 0)
   assert.equal(
-    f.previewCalls.some((call) => call.startsWith('show:')),
-    false
+    f.called('presentPage').length,
+    0,
+    'showing never reattaches or reloads the native page'
   )
-
-  // presentPage 尚未完成时也保持前台，不依赖网页加载速度或延迟计时器。
-  const attaching = Promise.withResolvers<unknown>()
-  f.answers.presentPage = () => attaching.promise
-  const attached = f.service.attachPage({ sessionId: 's1', webContentsId: 7 })
-  await new Promise((resolve) => setTimeout(resolve, 0))
-  assert.equal(
-    f.previewCalls.some((call) => call.startsWith('show:')),
-    false
-  )
-  attaching.resolve(undefined)
-  await attached
-  assert.equal(
-    f.previewCalls.some((call) => call.startsWith('show:')),
-    false
-  )
+  await f.service.leaveSite('main')
+  assert.deepEqual(f.pages.closed, ['main'])
+  assert.equal(f.service.getSessionState('main').site, null)
 })
 
-void test('switching away opens the background preview and returning closes it before the webview attaches', async (t) => {
+void test('hiding the native window releases a pending capture cover and restores its view', async (t) => {
   const f = await fixture(t)
-  f.service.setWorkspaceVisible('s1', 1, true)
-  f.service.conversation('s1')
-  f.service.enterSite('s1', 'https://example.com')
-  await f.callbacks().provideBackgroundPage('s1')
-  f.service.setWorkspaceVisible('s1', 1, false)
-  await new Promise((resolve) => setTimeout(resolve, 0))
-  assert.deepEqual(
-    f.previewCalls.filter((call) => call.startsWith('show:')),
-    ['show:s1']
-  )
-  f.service.setWorkspaceVisible('s1', 1, true)
-  assert.equal(f.previewCalls.at(-1), 'close:s1')
-
-  // 已开始异步查标题时切回，也不能迟到地弹窗。
-  f.service.setWorkspaceVisible('s1', 1, false)
-  f.service.setWorkspaceVisible('s1', 1, true)
-  await new Promise((resolve) => setTimeout(resolve, 0))
-  assert.deepEqual(
-    f.previewCalls.filter((call) => call.startsWith('show:')),
-    ['show:s1']
-  )
-})
-
-void test('visibility belongs to each window and session; closing the last viewer restores the preview', async (t) => {
-  const f = await fixture(t)
-  f.service.setWorkspaceVisible('s1', 1, true)
-  f.service.setWorkspaceVisible('s1', 2, true)
-  for (const sessionId of ['s1', 's2']) {
-    f.service.conversation(sessionId)
-    f.service.enterSite(sessionId, 'https://example.com')
-    await f.callbacks().provideBackgroundPage(sessionId)
-  }
-  await new Promise((resolve) => setTimeout(resolve, 0))
-  assert.deepEqual(
-    f.previewCalls.filter((call) => call.startsWith('show:')),
-    ['show:s2']
-  )
-  f.service.releaseWorkspaceVisibility(1)
-  await new Promise((resolve) => setTimeout(resolve, 0))
-  assert.deepEqual(
-    f.previewCalls.filter((call) => call.startsWith('show:')),
-    ['show:s2']
-  )
-  f.service.releaseWorkspaceVisibility(2)
-  await new Promise((resolve) => setTimeout(resolve, 0))
-  assert.deepEqual(
-    f.previewCalls.filter((call) => call.startsWith('show:')),
-    ['show:s2', 'show:s1']
-  )
-  f.service.settleRun('s1')
-  assert.equal(f.previewCalls.at(-1), 'close:s1')
-})
-
-void test('preview streams and model ports use the same session site', async (t) => {
-  const f = await fixture(t)
-  const port = f.service.conversation('project').port(new AbortController().signal)
-  assert.equal(f.service.getSite('project'), null)
-  const site = await port.enterSite('https://example.com/project')
-  const preview = new BrowserPreviewService({
-    createLease: () => ({ assertCurrent: () => undefined }),
-    context: (sessionId) => f.service.getSite(sessionId),
-    source: f.service.previewFrames,
-  })
-  try {
-    await preview.start(
-      {
-        id: 100,
-        isDestroyed: () => false,
-        onDisconnected: () => () => undefined,
-        send: () => undefined,
-      },
-      { sessionId: 'project' }
-    )
-    assert.equal(f.called('startPreviewFrameStream').length, 1)
-    assert.deepEqual(f.called('startPreviewFrameStream')[0]?.args.slice(0, 2), ['project', site])
-    assert.deepEqual(f.service.getSite('project'), site)
-    assert.deepEqual(port.getContext(), site)
-    assert.equal(f.service.getSite('unrelated'), null)
-    assert.deepEqual(
-      f.siteChanges.map((change) => change.sessionId),
-      ['project']
-    )
-    await port.leaveSite()
-    assert.equal(f.service.getSite('project'), null)
-  } finally {
-    await preview.close()
-  }
-  assert.deepEqual(f.called('stopPreviewFrameStream').at(-1)?.args, ['project'])
+  await f.service.enterSite('s1', 'https://example.com')
+  await f.service.showSessionWindow('s1')
+  f.service.onPageCaptureFreeze(() => {})
+  const freezing = f.callbacks().onPageCaptureFreeze('s1', FrozenFrame)
+  for (const hidden of f.pages.hidden) hidden('s1')
+  await freezing
+  assert.deepEqual(f.pages.frozen.at(-1), ['s1', false])
 })

@@ -10,7 +10,7 @@ import type {
   ConversationRunChangesTrack,
 } from './ConversationRunChanges'
 
-/** 改动采集只在工作线程读追踪和整理补丁；主进程只接收有界投影。 */
+/** 工作线程读取项目文件与执行追踪、整理补丁；主进程只接收有界投影。 */
 export function createWorkerRunChanges(
   startWorker: (options: WorkerOptions) => Worker
 ): ConversationRunChangesApi {

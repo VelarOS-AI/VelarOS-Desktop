@@ -1,24 +1,24 @@
 {
   "schemaVersion": 1,
   "repository": "VelarOS-AI/VelarOS-Platform",
-  "tag": "v0.7.10",
-  "sourceCommit": "f2f55afb71d4ce6266eacbdf6531eb3c063b6379",
+  "tag": "v0.7.11",
+  "sourceCommit": "44f3a6fb93d60b172da95cc921354d50f5826a0c",
   "packages": [
     {
       "name": "@velaros-ai/velaros",
-      "version": "0.10.0",
-      "fileName": "velaros-ai-velaros-0.10.0.tgz",
-      "sizeBytes": 2266307,
-      "sha256": "740ee0adf5bccf67e0384869b63f5da6d9210356c8f6e4a51b91a9a8992b0763",
-      "integrity": "sha512-+4u+UJn3JZ6FOAyM5t5Wz0Lr7OcpwP+UUtrr6MaSd5s6cDKyp/d7cC3V+KIVxHR3AoxOfJ8QXnbmAcc7yeaPKg=="
+      "version": "0.11.0",
+      "fileName": "velaros-ai-velaros-0.11.0.tgz",
+      "sizeBytes": 2266304,
+      "sha256": "f98eff3492b105f862c794cd75b5b642a099e25f211845e430777a9bdfa2f3e0",
+      "integrity": "sha512-KYq0GWLG+arkhvE6v7JriIHozMedsuKkOyPI4hLCP49tkDBQx1DKb5ngS6nPeQbBjW9HSHjrlS+DR/w9nV5KUA=="
     },
     {
       "name": "@velaros-ai/capabilities",
-      "version": "0.10.0",
-      "fileName": "velaros-ai-capabilities-0.10.0.tgz",
-      "sizeBytes": 7170704,
-      "sha256": "9ef5a988eceb5fbb24fdc98871aee7e1467b451eb28622d1d415285db6bf6301",
-      "integrity": "sha512-7CLtmAhMq+nqBuZBdf161mi8ickmo9Snf2+rYrkqB1XIW8w6tWyBWiAUtSzhsZz0/TSblknVZVo7+To5eFBueA=="
+      "version": "0.11.0",
+      "fileName": "velaros-ai-capabilities-0.11.0.tgz",
+      "sizeBytes": 7165747,
+      "sha256": "b77732fc2db816b974b9606e9c4eab547726042789ea9f5f3445650d645009c2",
+      "integrity": "sha512-wgueWQFDdaNh++4XzVY+Ih0NhDGBefE24xpQWpHDlRVYno0mk/6SX6kB+5c2hzR6RqsyFxgvkt/U4E0UlD/wRQ=="
     },
     {
       "name": "@velaros-ai/ui",

@@ -19,7 +19,6 @@ import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import type { ChatConversationPaneProps, ConversationView } from '@velaros-ai/ui/conversation'
 import { ChatConversationSkeleton } from '@velaros-ai/ui/conversation'
 
-import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { ChatLandingPane } from '@/components/chat/panes/ChatLandingPane'
 import {
   scheduleChatConversationPanePreload,
@@ -45,7 +44,6 @@ interface ChatConversationSurfaceProps {
   /** 宿主收起了滚动导航栏；只有自带头部的宿主（侧边聊天）会传。 */
   scrollNavigatorHidden?: boolean
   streamSlot?: ReactNode
-  workspaceSpace: WorkspaceSpaceKind
   variant?: ChatConversationSurfaceVariant
   landingSuggestions?: ChatSuggestionItem[]
   onOpenBrowserLink?: (url: string) => void | Promise<void>
@@ -77,7 +75,6 @@ export function ChatConversationSurface({
   scrollRef,
   scrollNavigatorHidden = false,
   streamSlot,
-  workspaceSpace,
   variant = 'default',
   landingSuggestions,
   onOpenBrowserLink,
@@ -113,7 +110,6 @@ export function ChatConversationSurface({
   if (isLanding && !preflightUserActionCard)
     return (
       <ChatLandingPane
-        workspaceSpace={workspaceSpace}
         composer={composer}
         sideLayout={landingSideLayout}
         variant={variant}

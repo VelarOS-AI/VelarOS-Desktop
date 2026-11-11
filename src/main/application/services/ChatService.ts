@@ -73,7 +73,6 @@ class ChatService {
     const confirmSubmitted = (): void => {
       this.recordHookEvent('chat.send.accepted', payload.sessionId, {
         commandId: toNullable(payload.hookSubmission?.commandId),
-        workspaceRoot: toNullable(payload.workspaceRoot),
         source: 'chat-service',
       })
       onSubmitted?.(submission.completed)
@@ -203,8 +202,9 @@ class ChatService {
   /** 调试面板：这个会话（或它的一条支线）的模型回合摘要。 */
   public async handleGetDebugTrace(payload: ChatDebugTraceRequest) {
     return this.conversationRuntime.debugTrace(payload.sessionId, {
+      contextId: payload.contextId,
       branch: payload.branch,
-      after: payload.after,
+      cursor: payload.cursor,
       detailSequence: payload.detailSequence,
     })
   }

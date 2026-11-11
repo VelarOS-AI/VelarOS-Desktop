@@ -45,10 +45,9 @@ export const PageDefinitionList = [
       <Suspense fallback={<ChatConversationSkeleton />}>
         <LazyChatPage
           conversationRefreshKey={chat.conversationVersion}
-          browserStartPageActive={chat.browserStartPageActive}
-          onCloseBrowserStartPage={chat.onCloseBrowserStartPage}
-          onOpenBrowserStartPage={chat.onOpenBrowserStartPage}
-          onBrowserLayoutActiveChange={chat.onBrowserLayoutActiveChange}
+          resources={chat.resources}
+          filesOpen={chat.filesOpen}
+          onFilesOpenChange={chat.onFilesOpenChange}
           onOpenSettingsLocation={chat.onOpenSettingsLocation}
           debugOpen={chat.debugOpen}
           onDebugOpenChange={chat.onDebugOpenChange}

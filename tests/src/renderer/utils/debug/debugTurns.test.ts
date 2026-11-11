@@ -97,8 +97,10 @@ function turn(sequence: number, overrides: Partial<ChatDebugTurn> = {}): ChatDeb
 }
 
 function page(turns: ChatDebugTurn[], sessionId = 'root', omitted = 0): ChatDebugTracePage {
-  return { sessionId, branches: [], turns, omitted }
+  return { contextId: 'context', contexts: [], sessionId, branches: [], turns, omitted }
 }
+
+const cursor = (sequence: number) => ({ contextId: 'context', sequence })
 
 const execution = (status: ChatDebugTurn['executions'][number]['status']) => ({
   executionId: status,
@@ -122,12 +124,12 @@ void describe('debug panel turns', () => {
   void test('an incremental read starts after the second-to-last turn, so the last one is read again', () => {
     assert.equal(debugTraceRefreshCursor(null), null)
     assert.equal(debugTraceRefreshCursor(page([turn(10)])), null)
-    assert.equal(debugTraceRefreshCursor(page([turn(10), turn(20), turn(30)])), 20)
+    assert.deepEqual(debugTraceRefreshCursor(page([turn(10), turn(20), turn(30)])), cursor(20))
   })
 
   void test('an incremental page replaces the turns after the cursor and keeps the earlier ones', () => {
     const previous = page([turn(10), turn(20), turn(30, { response: null })], 'root', 2)
-    const merged = mergeDebugTracePage(previous, page([turn(30), turn(40)]), 20)
+    const merged = mergeDebugTracePage(previous, page([turn(30), turn(40)]), cursor(20))
     assert.deepEqual(
       merged.turns.map((item) => [item.sequence, item.response]),
       [
@@ -140,7 +142,10 @@ void describe('debug panel turns', () => {
     assert.equal(merged.omitted, 2)
     // 整页读（没有 after）或换了会话时整页替换
     assert.equal(mergeDebugTracePage(previous, page([turn(50)]), null).turns.length, 1)
-    assert.equal(mergeDebugTracePage(previous, page([turn(50)], 'branch'), 20).turns.length, 1)
+    assert.equal(
+      mergeDebugTracePage(previous, page([turn(50)], 'branch'), cursor(20)).turns.length,
+      1
+    )
   })
 
   void test('an earlier asynchronous execution stays in the refresh window until it settles', () => {
@@ -150,24 +155,37 @@ void describe('debug panel turns', () => {
       turn(30),
       turn(40),
     ])
-    assert.equal(debugTraceRefreshCursor(snapshot), 10)
+    assert.deepEqual(debugTraceRefreshCursor(snapshot), cursor(10))
     const settled = mergeDebugTracePage(
       snapshot,
       page([turn(20, { executions: [execution('succeeded')] }), turn(30), turn(40)]),
-      10
+      cursor(10)
     )
     assert.equal(settled.turns[1]?.executions[0]?.status, 'succeeded')
-    assert.equal(debugTraceRefreshCursor(settled), 30)
+    assert.deepEqual(debugTraceRefreshCursor(settled), cursor(30))
   })
 
   void test('the panel retains every turn after incremental refresh', () => {
     const previous = page(Array.from({ length: 200 }, (_, index) => turn((index + 1) * 10)))
     // 重读最后一个回合并追加一个，保留全部 201 个回合
-    const merged = mergeDebugTracePage(previous, page([turn(2_000), turn(2_010)]), 1_990)
+    const merged = mergeDebugTracePage(previous, page([turn(2_000), turn(2_010)]), cursor(1_990))
     assert.equal(merged.turns.length, 201)
     assert.equal(merged.omitted, 0)
     assert.equal(merged.turns[0]!.sequence, 10)
     assert.equal(merged.turns.at(-1)!.sequence, 2_010)
+  })
+
+  void test('a new execution context replaces old turns even when its request sequences restart', () => {
+    const previous = page([turn(10), turn(20), turn(30)])
+    const next = { ...page([turn(10)]), contextId: 'another-context' }
+    assert.equal(mergeDebugTracePage(previous, next, cursor(20)), next)
+    assert.equal(
+      mergeDebugTracePage(previous, page([turn(30)]), {
+        contextId: 'another-context',
+        sequence: 20,
+      }).turns.length,
+      1
+    )
   })
 
   void test('a turn is coloured by what went wrong first: failure, then still running, then warnings', () => {

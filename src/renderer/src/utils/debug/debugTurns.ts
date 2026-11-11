@@ -1,4 +1,4 @@
-import type { ChatDebugTracePage, ChatDebugTurn } from '@velaros/ipc'
+import type { ChatDebugTraceCursor, ChatDebugTracePage, ChatDebugTurn } from '@velaros/ipc'
 
 import { isEmpty, isNull } from '@velaros-ai/velaros/core'
 
@@ -48,7 +48,9 @@ export function debugTraceBranchOptions(
  * 增量刷新从哪个请求序号之后读：最后一个回合要重读（它的执行、子任务可能还在推进），之后的是新回合；
  * 不到两个回合时整页重读。
  */
-export function debugTraceRefreshCursor(page: Nullable<ChatDebugTracePage>): Nullable<number> {
+export function debugTraceRefreshCursor(
+  page: Nullable<ChatDebugTracePage>
+): Nullable<ChatDebugTraceCursor> {
   const turns = page?.turns ?? []
   const unsettled = turns.findIndex(
     (turn) =>
@@ -59,17 +61,29 @@ export function debugTraceRefreshCursor(page: Nullable<ChatDebugTracePage>): Nul
       turn.agents.some((agent) => agent.status === 'running' || agent.status === 'awaiting_input')
   )
   const index = unsettled >= 0 ? Math.min(unsettled, turns.length - 1) : turns.length - 1
-  return index < 1 ? null : turns[index - 1]!.sequence
+  return index < 1 || !page?.contextId
+    ? null
+    : { contextId: page.contextId, sequence: turns[index - 1]!.sequence }
 }
 
-/** 把读回来的一页接到面板上：after 为 null 是整页替换；给了就把 after 之后的旧回合换成新读的。 */
+/** 增量页只与同一执行上下文、同一支线合并。 */
 export function mergeDebugTracePage(
   previous: Nullable<ChatDebugTracePage>,
   next: ChatDebugTracePage,
-  after: Nullable<number>
+  cursor: Nullable<ChatDebugTraceCursor>
 ): ChatDebugTracePage {
-  if (isNull(after) || !previous || previous.sessionId !== next.sessionId) return next
-  const turns = [...previous.turns.filter((turn) => turn.sequence <= after), ...next.turns]
+  if (
+    isNull(cursor) ||
+    !previous ||
+    previous.sessionId !== next.sessionId ||
+    previous.contextId !== next.contextId ||
+    cursor.contextId !== next.contextId
+  )
+    return next
+  const turns = [
+    ...previous.turns.filter((turn) => turn.sequence <= cursor.sequence),
+    ...next.turns,
+  ]
   return {
     ...next,
     turns,

@@ -4,7 +4,6 @@ import { useChatSessionList } from '@/hooks/chat/runtime/hooks/useChat'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 
-import { getSidebarBackgroundTaskSessionIds } from './backgroundTaskPresentation'
 import { useBackgroundTasks } from './useBackgroundTasks'
 
 export function useBackgroundTasksPageModel(): ReturnType<typeof useBackgroundTasks> {
@@ -20,8 +19,8 @@ export function useBackgroundTasksPageModel(): ReturnType<typeof useBackgroundTa
     [locale, messageLatest]
   )
   const sessionIds = useMemo(
-    () => getSidebarBackgroundTaskSessionIds(chatSessionList.folderGroups),
-    [chatSessionList.folderGroups]
+    () => chatSessionList.sessions.map((session) => session.id),
+    [chatSessionList.sessions]
   )
 
   return useBackgroundTasks({ onError: reportError, sessionIds })

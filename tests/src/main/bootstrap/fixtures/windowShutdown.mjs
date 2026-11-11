@@ -9,6 +9,7 @@ const windows = []
 mock.module('electron', () => ({
   app: { isPackaged: false },
   BrowserWindow: { getAllWindows: () => windows },
+  WebContentsView: class {},
   nativeImage: {},
   dialog: {},
   screen: {},
@@ -38,11 +39,6 @@ const window = {
   },
 }
 const manager = new WindowManager({ canOpenWindows: () => true, isShuttingDown: () => closing })
-const showPreview = manager.showBrowserPreviewWindow
-await assert.rejects(
-  showPreview({ target: { sessionId: '', title: 'Preview', locale: 'en-US' } }),
-  /Invalid browser picture-in-picture target/u
-)
 manager.createMainWindow = async () => {
   created++
   return window

@@ -1,4 +1,5 @@
 import { type ReactElement, type ReactNode, useCallback, useRef } from 'react'
+import { ChatCircleTextIcon } from '@phosphor-icons/react/dist/csr/ChatCircleText'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
 
 import { StyleUtils } from '@velaros-ai/ui'
@@ -15,7 +16,6 @@ import {
 import { isBlank, isEmpty } from '@velaros-ai/velaros/core'
 
 import { extractSearchTerms } from '@shared/searchText'
-import { WorkspaceSpaceStatusIcon } from '@/components/business/workspace/WorkspaceSpaceStatusIcon'
 import { type ChatSessionListItem } from '@/hooks/chat/runtime/hooks/useChat/index'
 import {
   type SidebarSessionSearchGroupView,
@@ -187,12 +187,7 @@ export function SidebarSessionSearchDialog({
                       className={cx('sessionSearchResult', active && 'sessionSearchResultActive')}
                       onClick={() => handleSelectGroup(view)}
                     >
-                      {session && (
-                        <WorkspaceSpaceStatusIcon
-                          space={session.workspaceSpace}
-                          running={session.isStreaming}
-                        />
-                      )}
+                      {session && <ChatCircleTextIcon size={16} />}
                       <span className={styles.sessionSearchResultContent}>
                         <span className={styles.sessionSearchResultBody}>
                           <span className={styles.sessionSearchTitleRow}>
@@ -233,16 +228,13 @@ export function SidebarSessionSearchDialog({
                 const timeRange = `${createdAt} - ${updatedAt}`
 
                 return (
-                  <li key={session.itemId} className={styles.sessionSearchListItem}>
+                  <li key={session.id} className={styles.sessionSearchListItem}>
                     <Button
                       variant="ghost"
                       className={cx('sessionSearchResult', active && 'sessionSearchResultActive')}
                       onClick={() => handleSelectSession(session)}
                     >
-                      <WorkspaceSpaceStatusIcon
-                        space={session.workspaceSpace}
-                        running={session.isStreaming}
-                      />
+                      <ChatCircleTextIcon size={16} />
                       <span className={styles.sessionSearchResultContent}>
                         <span className={styles.sessionSearchResultBody}>
                           <span className={styles.sessionSearchTitleRow}>

@@ -9,14 +9,12 @@ import type {
   ChatProviderId,
 } from '@velaros-ai/velaros/model/contracts'
 
-import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useI18n } from '@/i18n/core/I18nContext'
 import { useCloudAccount, useCloudManagedModelConfigs } from '@/runtime/account/CloudAccountContext'
 import {
   buildAvailableProviderModelOptions,
   getCloudManagedModelSelectionValue,
-  getVelarManagedModelUseCase,
   parseCloudManagedModelOptionValue,
   resolveEffectiveProviderModelSelection,
 } from '@/utils/model/modelOptions.utils'
@@ -36,7 +34,6 @@ interface UseChatComposerOptionsInput {
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   selectedProvider: Nullable<ChatProviderId>
   selectedModel: string
-  workspaceSpace: WorkspaceSpaceKind
 }
 
 interface UseChatComposerOptionsReturn {
@@ -53,7 +50,6 @@ export function useChatComposerOptions({
   providerRuntimeConfigs,
   selectedProvider,
   selectedModel,
-  workspaceSpace,
 }: UseChatComposerOptionsInput): UseChatComposerOptionsReturn {
   const { t } = useI18n()
   const { setProviderRuntimeConfig } = useAppConfig().modelProvider
@@ -89,7 +85,6 @@ export function useChatComposerOptions({
         selectedModel,
         managedModels,
         providerCatalogs,
-        workspaceSpace,
         t,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- providerValidationRevision 是有意加的重算信号：服务商校验结果变了，候选模型要跟着刷新
@@ -103,16 +98,11 @@ export function useChatComposerOptions({
       selectedModel,
       selectedProvider,
       t,
-      workspaceSpace,
     ]
   )
   const execution: ChatInputExecutionControl = {}
   const visibleModel = managedModel
-    ? getCloudManagedModelSelectionValue(
-        managedModel,
-        getVelarManagedModelUseCase(workspaceSpace),
-        selectedModel
-      )
+    ? getCloudManagedModelSelectionValue(managedModel, undefined, selectedModel)
     : (effectiveSelection?.model ?? '')
   const handleModelSelectionChange = useCallback(
     (provider: ChatProviderId, model: string): void => {

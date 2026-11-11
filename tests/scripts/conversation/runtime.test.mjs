@@ -1039,6 +1039,177 @@ test(
       })
       await save()
     }
+    await runtime.close()
+    const cold = createConversationRuntime({
+      ...f.options,
+      configure: async () => assert.fail('Historical trace reads must not configure a model'),
+      open: async () => assert.fail('Historical trace reads must not open an execution session'),
+      nodeExecutable: 'unavailable-node-for-read-only-trace',
+      shells: new Proxy(
+        {},
+        { get: () => assert.fail('Historical trace reads must not start shell resources') }
+      ),
+      people: {
+        list: async () => assert.fail('Historical trace reads must not load personnel'),
+        get: async () => assert.fail('Historical trace reads use the persisted binding'),
+      },
+    })
+    t.after(() => cold.close())
+    const current = await cold.debugTrace('session')
+    assert.equal(current.contextId, currentContextId)
+    assert.deepEqual(
+      current.contexts.map(({ personId, isCurrent }) => ({ personId, isCurrent })),
+      [
+        { personId: people[0].id, isCurrent: false },
+        { personId: people[1].id, isCurrent: false },
+        { personId: people[0].id, isCurrent: true },
+      ]
+    )
+    for (const [index, context] of current.contexts.entries()) {
+      const historical = await cold.debugTrace('session', { contextId: context.id })
+      assert.equal(historical.contextId, context.id)
+      const details = await Promise.all(
+        historical.turns.map((turn) =>
+          cold.debugTrace('session', {
+            contextId: context.id,
+            detailSequence: turn.sequence,
+          })
+        )
+      )
+      const responses = details
+        .flatMap((page) => page.turns.map((turn) => turn.detail.response))
+        .join('\n')
+      assert(responses.includes(`visible-answer-${index}`))
+      assert(!responses.includes(`visible-answer-${index === 0 ? 1 : 0}`))
+      const sequence = historical.turns[0].sequence
+      const detail = await cold.debugTrace('session', {
+        contextId: context.id,
+        detailSequence: sequence,
+      })
+      assert(
+        detail.turns[0].executions.some((execution) =>
+          execution.source.includes(`PHASE_${index}_INTERNAL_EXECUTION`)
+        )
+      )
+    }
+    const reset = await cold.debugTrace('session', {
+      cursor: { contextId: current.contexts[0].id, sequence: Number.MAX_SAFE_INTEGER },
+    })
+    assert.equal(reset.contextId, current.contextId)
+    assert.deepEqual(
+      reset.turns.map((turn) => turn.sequence),
+      current.turns.map((turn) => turn.sequence)
+    )
+    await assert.rejects(cold.debugTrace('session', { contextId: crypto.randomUUID() }), {
+      code: 'NOT_FOUND',
+    })
+  }
+)
+
+test(
+  'a delayed debug snapshot reads its own private context after another person starts',
+  { timeout: 30000 },
+  async (t) => {
+    const people = ['ALPHA', 'BETA'].map((name, index) => ({
+      ...ConversationFixturePerson,
+      id: index ? 'b465f852-1058-40db-a254-cff6906c55b5' : ConversationFixturePerson.id,
+      name,
+    }))
+    const configured = Promise.withResolvers()
+    const configureReady = Promise.withResolvers()
+    const snapshotRead = Promise.withResolvers()
+    const snapshotReady = Promise.withResolvers()
+    const modelEntered = Promise.withResolvers()
+    const responseReady = Promise.withResolvers()
+    let second = false
+    const f = await fixture(
+      t,
+      async function* (frame) {
+        if (second) {
+          modelEntered.resolve()
+          await responseReady.promise
+        }
+        yield { type: 'text', text: done(frame, second ? 'B_CONTEXT_RESULT' : 'A_CONTEXT_RESULT') }
+        yield { type: 'finish', reason: 'stop' }
+      },
+      {
+        people: {
+          list: async () => people,
+          get: async (id) => {
+            const person = people.find((person) => person.id === id)
+            assert(person)
+            return person
+          },
+        },
+      }
+    )
+    const firstRequest = request(f.workspace)
+    firstRequest.personId = people[0].id
+    const first = f.runtime.resolve('session').submit(firstRequest)
+    await first.accepted
+    await first.completed
+    const initial = await f.runtime.debugTrace('session')
+    assert(initial.contextId)
+    const storage = Reflect.get(f.runtime, 'storage')
+    const readContext = storage.readContext.bind(storage)
+    let captured
+    storage.readContext = async (...args) => {
+      const selected = await readContext(...args)
+      captured = selected
+      snapshotRead.resolve()
+      await snapshotReady.promise
+      return selected
+    }
+    const controls = []
+    f.options.control = async (options) => {
+      controls.push(options)
+      return new WorkspaceSession({
+        shells: f.shells,
+        nodeExecutable: process.execPath,
+      }).openControl(options)
+    }
+    const configure = f.options.configure
+    f.options.configure = async (...args) => {
+      configured.resolve()
+      await configureReady.promise
+      return configure(...args)
+    }
+    second = true
+    const nextRequest = request(f.workspace)
+    nextRequest.personId = people[1].id
+    const next = f.runtime.resolve('session').submit(nextRequest)
+    let reading
+    try {
+      await configured.promise
+      reading = f.runtime.debugTrace('session', { detailSequence: initial.turns[0].sequence })
+      await snapshotRead.promise
+      assert.equal(captured.context.id, initial.contextId)
+      assert.equal(captured.contexts.find(({ id }) => id === initial.contextId).isCurrent, true)
+      configureReady.resolve()
+      await Promise.race([
+        modelEntered.promise,
+        next.completed.then(() =>
+          assert.fail('The second execution settled before its model was held')
+        ),
+      ])
+      const current = await readContext('session', f.options.account(), undefined, () => {})
+      assert.notEqual(current.context.id, initial.contextId)
+      assert.equal(current.context.personId, people[1].id)
+      snapshotReady.resolve()
+      const page = await reading
+      assert.equal(page.contextId, initial.contextId)
+      assert.match(page.turns[0].detail.response, /A_CONTEXT_RESULT/)
+      assert.doesNotMatch(page.turns[0].detail.response, /B_CONTEXT_RESULT/)
+      assert.equal(controls.length, 1)
+      assert.equal(controls[0].dataDir, storage.contextPath('session', initial.contextId))
+      assert.deepEqual(controls[0].binding, captured.context.binding)
+    } finally {
+      snapshotReady.resolve()
+      configureReady.resolve()
+      responseReady.resolve()
+      storage.readContext = readContext
+      await Promise.allSettled([reading, next.accepted, next.completed])
+    }
   }
 )
 
@@ -3392,7 +3563,7 @@ test(
             call === 1
               ? execute(
                   input,
-                  `import {commit, undo} from 'velaros:project'; import {execaCommand} from 'execa';await commit({changes:[{path:'hello.txt',oldText:'before',newText:'after'}]});await execaCommand('printf created > created.txt',{shell:true});`
+                  `import {commit} from 'velaros:project'; import {execa} from 'execa';await commit({changes:[{path:'hello.txt',oldText:'before',newText:'after'}]});await execa(process.execPath,['-e',"require('node:fs').writeFileSync('created.txt','created')"]);`
                 )
               : done(input),
         }
@@ -3433,14 +3604,22 @@ test(
     const { payload } = f.events[changesAt]
     const script = f.events.find((event) => event.kind === 'conversation-script')
     assert.equal(payload.runId, script.payload.runId, 'the changes belong to the run message')
-    assert.equal(payload.root, f.workspace)
-    assert.equal(payload.error, null)
+    assert.equal(payload.projects[0].root, f.workspace)
+    assert.equal(payload.projects[0].observed.error, null)
     assert.deepEqual(
-      payload.files.map((file) => [file.path, file.status, file.additions, file.deletions]),
-      [['hello.txt', 'modified', 1, 1]]
+      payload.projects[0].observed.files.map((file) => [
+        file.path,
+        file.status,
+        file.additions,
+        file.deletions,
+      ]),
+      [
+        ['created.txt', 'added', 1, 0],
+        ['hello.txt', 'modified', 1, 1],
+      ]
     )
-    assert.match(payload.files[0].patches[0], /^-before$/mu)
-    assert.match(payload.files[0].patches[0], /^\+after$/mu)
+    assert.match(payload.projects[0].observed.files[1].patches[0], /^-before$/mu)
+    assert.match(payload.projects[0].observed.files[1].patches[0], /^\+after$/mu)
     // 检查点比完就删；用户的暂存区、分支没被动过。
     assert.equal(git('for-each-ref', 'refs/velaros'), '')
     assert.equal(git('status', '--porcelain'), ' M hello.txt\n?? created.txt\n')
@@ -4108,13 +4287,7 @@ test('read-only session ignores changes from another session in the same workspa
   const run = f.runtime.resolve('session').submit(request(f.workspace))
   await run.completed
   assert.equal(f.events.at(-1).payload.kind, 'done')
-  assert(
-    !f.events.some(
-      (event) =>
-        event.kind === 'conversation-run-changes' ||
-        event.kind === 'conversation-transaction-changes'
-    )
-  )
+  assert(!f.events.some((event) => event.kind === 'conversation-run-changes'))
   const assembly = await readFile(
     join(root, 'src/main/bootstrap/assembly/ConversationAssembly.ts'),
     'utf8'
@@ -4164,14 +4337,6 @@ test('project transactions emit bottom change summaries for existing text files'
   const f = await fixture(
     t,
     async function* (input, _signal, call) {
-      if (call === 1) {
-        assert.match(input.instructions, /修改项目文件优先用 commit/)
-        assert.match(input.instructions, /不强制所有写入走事务/)
-        assert.match(input.instructions, /node:fs\/promises/)
-        assert.match(input.instructions, /commit\(\{changes\}\)/)
-        assert.match(input.instructions, /可直接用 Node 或命令/)
-        assert.match(input.instructions, /不为补记录重复写入/)
-      }
       yield {
         type: 'text',
         text:
@@ -4203,14 +4368,14 @@ test('project transactions emit bottom change summaries for existing text files'
   await until(() => f.events.some((event) => event.kind === 'conversation-run-changes'))
   const notice = f.events.find((event) => event.kind === 'conversation-run-changes')
   assert(notice, 'missing bottom change summary')
-  assert(Array.isArray(notice.payload.files[0].patches))
-  assert.equal(notice.payload.files[0].statsOmitted, false)
+  assert(Array.isArray(notice.payload.projects[0].observed.files[0].patches))
+  assert.equal(notice.payload.projects[0].observed.files[0].statsOmitted, false)
   assert.deepEqual(
-    notice.payload.files.map((file) => file.path),
+    notice.payload.projects[0].observed.files.map((file) => file.path),
     ['src/editable.txt']
   )
-  assert.equal(notice.payload.files[0].additions, 1)
-  assert.equal(notice.payload.files[0].deletions, 1)
+  assert.equal(notice.payload.projects[0].observed.files[0].additions, 1)
+  assert.equal(notice.payload.projects[0].observed.files[0].deletions, 1)
   assert(f.events.indexOf(notice) > f.events.findIndex((event) => event.payload?.kind === 'done'))
   assert.equal(await readFile(join(f.workspace, 'src/editable.txt'), 'utf8'), 'after\n')
 })
@@ -4264,7 +4429,7 @@ test(
     const cards = f.events.filter((e) => e.kind === 'conversation-run-changes')
     assert.equal(cards.length, 1)
     assert.deepEqual(
-      cards[0].payload.files.map((file) => [file.path, file.patches.length]),
+      cards[0].payload.projects[0].controlled.files.map((file) => [file.path, file.patches.length]),
       [
         ['one.txt', 1],
         ['two.txt', 1],
@@ -4274,15 +4439,27 @@ test(
 )
 
 test(
-  'bound projects exclude direct fs writes without taking workspace snapshots',
+  'bound projects observe direct Node and command writes without transaction receipts',
   { timeout: 60000 },
   async (t) => {
     const f = await fixture(
       t,
       async function* (input, _signal, call) {
-        if (call === 1)
-          await writeFile(join(f.workspace, 'direct.txt'), 'outside controlled writes')
-        yield { type: 'text', text: done(input) }
+        yield {
+          type: 'text',
+          text:
+            call === 1
+              ? execute(
+                  input,
+                  `
+          import {writeFile} from 'node:fs/promises';
+          import {execa} from 'execa';
+          await writeFile('direct.txt','direct Node write');
+          await execa(process.execPath,['-e',"require('node:fs').writeFileSync('command.txt','command write')"]);
+        `
+                )
+              : done(input),
+        }
         yield { type: 'finish', reason: 'stop' }
       },
       {
@@ -4294,16 +4471,20 @@ test(
     const run = f.runtime.resolve('session').submit(request(f.workspace))
     await run.accepted
     await run.completed
-    assert.equal(f.events.filter((event) => event.kind === 'conversation-run-changes').length, 0)
-    assert.equal(
-      await readFile(join(f.workspace, 'direct.txt'), 'utf8'),
-      'outside controlled writes'
+    await until(() => f.events.some((event) => event.kind === 'conversation-run-changes'))
+    const project = f.events.find((event) => event.kind === 'conversation-run-changes').payload
+      .projects[0]
+    assert.deepEqual(
+      project.observed.files.map((file) => file.path),
+      ['command.txt', 'direct.txt']
     )
+    assert.deepEqual(project.controlled.files, [])
+    assert.equal(await readFile(join(f.workspace, 'direct.txt'), 'utf8'), 'direct Node write')
   }
 )
 
 test(
-  'two sessions in the same directory only report their own controlled writes',
+  'two sessions can share a project while retaining independent transaction evidence',
   { timeout: 60000 },
   async (t) => {
     let entered = 0
@@ -4336,6 +4517,8 @@ test(
       ),
     })
     const b = await fixture(t, makeModel('session-b'), {
+      projectRoots: () => [a.workspace],
+      shellRoot: () => a.workspace,
       runChanges: createWorkerRunChanges(
         (options) => new Worker(pathToFileURL(workerBundle), options)
       ),
@@ -4361,10 +4544,10 @@ test(
         (event) => event.kind === 'conversation-run-changes'
       )
       assert.equal(notices.length, 1)
-      assert(Array.isArray(notices[0].payload.files[0].patches))
-      assert.equal(notices[0].payload.files[0].statsOmitted, false)
+      assert(Array.isArray(notices[0].payload.projects[0].controlled.files[0].patches))
+      assert.equal(notices[0].payload.projects[0].controlled.files[0].statsOmitted, false)
       assert.deepEqual(
-        notices[0].payload.files.map((file) => file.path),
+        notices[0].payload.projects[0].controlled.files.map((file) => file.path),
         [`${name}.txt`]
       )
     }
@@ -4582,19 +4765,16 @@ test('slow post-run changes do not block completion, cancellation or the next su
     runChanges: {
       beginMany: () => ({
         ready: async () => {},
-        capture: async () => {
+        capture: async () => {},
+        finish: async (runId) => {
           started = true
           await blocked
+          return {
+            runId,
+            capturedAt: 1,
+            projects: [],
+          }
         },
-        finish: async (runId) => ({
-          runId,
-          source: 'controlled',
-          capturedAt: 1,
-          root: '/project',
-          files: [],
-          omittedFiles: 0,
-          error: null,
-        }),
         dispose: async () => {
           disposed++
         },
@@ -4654,14 +4834,14 @@ test('deleting a session cancels asynchronous postprocessing before deleting its
     runChanges: {
       beginMany: () => ({
         ready: async () => {},
-        capture: async (signal) => {
+        capture: async () => {},
+        finish: async (_runId, _collect, signal) => {
           started = true
           if (!signal.aborted)
             await new Promise((resolve) =>
               signal.addEventListener('abort', resolve, { once: true })
             )
-        },
-        finish: async () => {
+          signal.throwIfAborted()
           assert.fail('cancelled collection must not insert a card')
         },
         dispose: async () => {

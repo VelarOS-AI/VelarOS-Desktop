@@ -42,6 +42,7 @@ function fixture(overrides: Partial<AssistanceServiceOptions> = {}) {
     },
   }
   const service = new AssistanceService({
+    people: { get: async () => assert.fail('base suggestions must not read a person') },
     config,
     selectModel: (chat, _system, selection) => ({
       ...chat,
@@ -117,6 +118,7 @@ void test('disabled auxiliary features do not resolve models or read suggestion 
     assert.deepEqual(
       await service.generateSuggestions({
         sessionId: 'session',
+        personId: null,
         locale: 'en-US',
         phase,
         transcript: 'conversation',
@@ -217,7 +219,12 @@ void test('close aborts a live stream, waits for its cleanup and permanently sea
   await closing
   await assert.rejects(service.translateThinking(request), { code: 'UNAVAILABLE' })
   await assert.rejects(
-    service.generateSuggestions({ sessionId: 's', locale: 'en-US', phase: 'new-session' }),
+    service.generateSuggestions({
+      sessionId: 's',
+      personId: null,
+      locale: 'en-US',
+      phase: 'new-session',
+    }),
     { code: 'UNAVAILABLE' }
   )
 })
@@ -250,7 +257,12 @@ void test('denied account access cannot read memory or resolve a model', async (
   })
   await assert.rejects(service.translateThinking(request), (error) => error === denied)
   await assert.rejects(
-    service.generateSuggestions({ sessionId: 'session', locale: 'en-US', phase: 'new-session' }),
+    service.generateSuggestions({
+      sessionId: 'session',
+      personId: null,
+      locale: 'en-US',
+      phase: 'new-session',
+    }),
     (error) => error === denied
   )
 })

@@ -1,16 +1,14 @@
 # 无屏幕接管的运行验证
 
-先跑隔离数据根下的 `bun run scripts:run dev:smoke`；更细的验证使用 CDP 或本机 velar-hooks。不要接管用户屏幕，也不要在用户正在使用的会话中发送测试任务。
+先在隔离数据根下运行 `bun run scripts:run dev:smoke`，需要进一步验证时使用 CDP 或本机 velar-hooks。不要接管用户屏幕，也不要在用户正在使用的会话中发送测试任务。验证同时隔离 `VELAROS_DATA_ROOT`、`VELAROS_SHARED_DATA_ROOT`，并用 `VELAR_HOOKS_PORT=0` 选择测试端口，避免读取真实账号或占用既有端点。
 
-调试脚本设置的 CDP 设备或视口覆盖由脚本在 `finally` 中清除，再断开连接；应用不轮询和重置调试视口。
+调试脚本设置的 CDP 设备或视口覆盖须在 `finally` 中清除，再断开连接；应用不轮询和重置调试视口。
 
 ## 连接与发现
 
-主进程在回环地址启动 Hook HTTP 服务，将地址与本次 token 写入当前 Electron userData 的 `velaros-hooks-endpoint.json`。`VELAROS_DATA_ROOT` 隔离开发数据；`VELAR_HOOKS_PORT` 与 `VELAR_HOOKS_ENDPOINT_FILE` 可隔离端口和端点文件。端点文件在退出时删除，不在文档或日志中记录 token。
+主进程在回环地址启动 Hook HTTP 服务，将地址与本次 token 写入 Electron userData 的 `velaros-hooks-endpoint.json`。`VELAR_HOOKS_PORT` 与 `VELAR_HOOKS_ENDPOINT_FILE` 可显式隔离端口和端点文件。退出时删除端点文件，不在文档或日志中记录 token。
 
 CLI 从当前数据根寻找端点。显式提供 `VELAR_HOOKS_URL` 和 `VELAR_HOOKS_TOKEN` 时不读取端点文件。认证、回环 Host 与浏览器来源校验由服务端执行。
-
-参数与回答格式以当前 CLI 为准：
 
 ```sh
 node scripts/tools/velar-hooks.mjs --help
@@ -18,22 +16,29 @@ node scripts/tools/velar-hooks.mjs ping
 node scripts/tools/velar-hooks.mjs list
 node scripts/tools/velar-hooks.mjs runtime --session ID
 node scripts/tools/velar-hooks.mjs debug --session ID
+node scripts/tools/velar-hooks.mjs browser --session ID
 ```
 
-`ping` 只做 renderer 桥往返，不创建会话。`--session` 可传 folder 或成员 id；用返回的 `resolvedSessionId`、`sessionFound` 核对实际目标。命令级失败会返回 `ok:false` 并让 CLI 以退出码 1 结束。
+`list` 返回本机根层会话和文件夹中的真实会话，文件夹只提供组织信息。`--session` 只接受真实 `sessionId`，不能使用文件夹 ID 寻找当前成员；以列表返回的身份及命令的 `resolvedSessionId`、`sessionFound` 核对目标。HTTP 事件查询和进度流也使用真实 `sessionId` 查询参数。
 
-HTTP 事件查询和进度流统一使用 `sessionId` 查询参数；CLI 的 `--session` 由工具转换为该字段。
+本机历史与可见会话目录不按账号分区，目录列出某会话不表示当前账号可继续它的执行。执行和读取私有 Platform 上下文仍受既有 `accountHash` 与当前租约校验。不要为通过验证而改写这些绑定。
 
-成员 id 精确寻址；folder id 使用注册表当前选中的成员，与列表的 `activeMemberSessionId` 共用选择规则，不根据成员更新时间推断。已存在的组没有可用选择时返回错误，需明确指定成员 id。
+`ping` 只做 renderer 桥往返，不创建会话。命令级失败返回 `ok:false`，CLI 以退出码 1 结束。
 
 ## 驱动与判读
 
-- 在隔离会话中用 `send`、`guide`、`input` 驱动真实链路；重试发送保持相同 `--command-id`，避免重复投递。
-- `wait` 读取 `settleReason`，区分完成、原本空闲、未开始、等待用户与超时；单看 `running:false` 无法区分这些情况。事件账不跨应用重启。
-- `approve` / `reject` 使用 `runtime` 返回的当前 `confirmationId`；问题的选项与字段也从当前交互读取，不复用旧卡片身份。
-- `transcript` 读取目标会话归档；`debug` 经主进程读取 Platform 请求与执行记录，摘要、完整内容及分页以当前参数和回执为准。
-- `preview` 已接入浏览器观察窗，回执的 `frameSource` 描述可用帧来源；没有可用目标时按错误回执处理。
-- `screenshot --session ID` 会选择目标会话；导航后检查当前页时省略 `--session`，避免重新切回聊天页。首次懒加载可能仍在加载，按真实就绪状态等待。
-- 修改配置后主进程会广播变更，renderer 重新读取配置。不要用旧快照整块覆盖其他窗口刚提交的改动。
+- 在隔离会话中使用 `send`、`guide` 和 `input` 驱动真实链路；发送重试保持相同 `--command-id`，避免重复投递。会话不再声明旧工作区类型。
+- `wait` 读取 `settleReason`，区分完成、原本空闲、未开始、等待用户与超时；单看 `running:false` 无法区分。事件账不跨应用重启。
+- `approve` / `reject` 使用 `runtime` 返回的当前 `confirmationId`，问题选项与字段也从当前交互读取，不复用旧卡片身份。
+- `transcript` 读取目标产品会话归档；`debug` 经主进程读取 Platform 请求与执行记录，导出内容以当前参数和回执为准。调试面板另支持选择历史 `contextId`，增量游标携带同一上下文身份，不混用其他上下文的序号。
+- `browser --session ID` 对应 `show_browser_window`，打开目标产品会话的真实内部浏览器窗口；它只控制窗口展示，不加载 Feature。窗口关闭后页面继续保留，不再提供图片观察窗或预览帧来源回执。
+- `screenshot --session ID` 选择目标会话后截取主窗口；导航后检查当前页面应省略 `--session`，避免重新切回聊天页。此命令不替代浏览器页面截图能力。首次懒加载按实际就绪状态等待。
+- 配置修改后主进程广播变更，renderer 重新读取配置；不要用旧快照整块覆盖其他窗口刚提交的改动。
 
-测试结束后关闭本次启动的进程并清理本次创建的测试会话。保留真实授权、取消、身份与存储错误，不能为让冒烟通过而关闭这些检查。
+## 资源生命周期验证
+
+项目绑定通过 Main 的 `resources.json` 保存，可在重启后核对多个项目与活动视图是否恢复。它不改变执行 cwd；改动卡按绑定项目分别显示实际净变化和事务证据，最终文件快照应早于下一轮执行。
+
+主会话浏览器由主进程持有同一 `WebContentsView`。验证窗口隐藏、重新显示与下一轮执行后，页面内对象、未提交表单及导航状态仍属于同一页面；明确离开站点、删除会话或退出后才释放。子任务使用各自外部浏览器，按系统端口路由分配，在其上下文关闭时回收。验证原生 view 截图定格时，还需核对隐藏与恢复，不用截图窗口冒充可交互页面。
+
+原生窗口测试使用隐藏的真实 Electron 实例，浏览器 DOM 验证使用无头 Chromium 或隔离 CDP。测试结束后关闭本次启动的进程、删除测试会话并清理测试数据。保留真实授权、取消、身份、文件冲突与存储错误，不关闭这些检查来通过冒烟。

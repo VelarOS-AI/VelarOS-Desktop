@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { lstat, mkdir, readFile, realpath, rm, rmdir } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 
+import type { ChatDebugContext } from '@velaros/ipc'
 import { z } from 'zod'
 
 import type { RuntimeSessionBinding } from '@velaros-ai/velaros'
@@ -31,6 +32,12 @@ interface ConversationState {
   readonly executionRoot: string
   readonly currentContextId: string
   readonly contexts: readonly ConversationSessionContext[]
+}
+
+export interface ConversationContextRead {
+  readonly context: Nullable<ConversationSessionContext>
+  readonly executionRoot: Nullable<string>
+  readonly contexts: readonly ChatDebugContext[]
 }
 
 const MetadataFile = 'conversation.json'
@@ -124,6 +131,31 @@ export class ConversationSessionStore {
     )
     assertCurrent()
     return state
+  }
+
+  /** 只选择已归档的执行上下文，不创建目录或改变当前执行身份。 */
+  public async readContext(
+    sessionId: string,
+    account: string,
+    contextId: string | undefined,
+    assertCurrent: () => void
+  ): Promise<ConversationContextRead> {
+    if (contextId !== undefined) ContextIdSchema.parse(contextId)
+    const state = await this.read(sessionId, account, assertCurrent)
+    const context =
+      state?.contexts.find((entry) => entry.id === (contextId ?? state.currentContextId)) ?? null
+    if (contextId !== undefined && !context)
+      throw new AppError('NOT_FOUND', 'The execution context does not belong to this conversation.')
+    return {
+      context,
+      executionRoot: state?.executionRoot ?? null,
+      contexts: (state?.contexts ?? []).map(({ id, personId, createdAt }) => ({
+        id,
+        personId,
+        createdAt,
+        isCurrent: id === state!.currentContextId,
+      })),
+    }
   }
 
   public async selectContext(

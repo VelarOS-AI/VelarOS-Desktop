@@ -31,6 +31,7 @@ import type { ExecutionChatConfigResolver } from '../../domain/rules/ModelExecut
 import { resolveAuxiliaryModelRuntime } from '../runtime/AuxiliaryModelRuntime'
 
 import type { ConfigServiceApi } from './ConfigService'
+import type { PeopleServiceApi } from './PeopleService'
 
 /** 统一请求层的流式调用不重试，失败由上层 AppError 处理。 */
 const AiSdkMaxRetries = 0
@@ -48,6 +49,7 @@ export interface AssistanceServiceOptions {
   config: Pick<ConfigServiceApi, 'systemConfig' | 'chatConfig'>
   selectModel: ExecutionChatConfigResolver
   modelResolver: AgentModelResolverApi
+  people: Pick<PeopleServiceApi, 'get'>
   requests?: ModelRequestClientApi
   thinkingTranslationTimeoutMs?: number
   readSuggestionMemories?(request: ChatGenerateSuggestionsRequest): SuggestionMemoryContext
@@ -143,16 +145,12 @@ export class AssistanceService implements AssistanceServiceApi {
     const memories = this.options.readSuggestionMemories?.(payload) ?? { count: 0, content: '' }
 
     // 新会话推荐宁缺毋滥：稳定 Claim 不够时直接返回空，不让模型从零猜用户。
-    if (payload.phase === 'new-session' && memories.count < MinimumNewSessionSuggestionMemoryCount)
+    if (
+      payload.phase === 'new-session' &&
+      payload.personId === null &&
+      memories.count < MinimumNewSessionSuggestionMemoryCount
+    )
       return { suggestions: [], memoryCount: memories.count }
-
-    const promptSections = [
-      payload.workspaceHint?.trim() ? `Workspace context:\n${payload.workspaceHint.trim()}` : '',
-      memories.count ? `Relevant long-term memories:\n${memories.content}` : '',
-      payload.phase === 'next-turn'
-        ? `Recent conversation:\n${transcript.slice(-ChatSuggestionTranscriptMaxChars)}`
-        : '',
-    ].filter((section) => !isBlank(section))
 
     const draftSet = await this.runAuxiliaryTask({
       taskId: 'chatSuggestions',
@@ -161,8 +159,21 @@ export class AssistanceService implements AssistanceServiceApi {
       timeoutMs: ChatSuggestionsTimeoutMs,
       label: `chat.suggestions.${payload.phase}`,
       timeoutMessage: '聊天建议生成请求超时。',
-      execute: ({ model, modelRequestOptions, abortSignal }) =>
-        this.requests.generateObject<ChatSuggestionDraftSet>({
+      execute: async ({ model, modelRequestOptions, abortSignal }) => {
+        const person =
+          payload.personId === null ? null : await this.options.people.get(payload.personId)
+        this.assertAvailable()
+        abortSignal.throwIfAborted()
+        const promptSections = [
+          person
+            ? `Selected person profile:\n${JSON.stringify({ name: person.name, specialty: person.specialty, description: person.description, tags: person.tags, skills: person.configuration.instructions, preferences: person.configuration.preferences })}`
+            : '',
+          memories.count ? `Relevant long-term memories:\n${memories.content}` : '',
+          payload.phase === 'next-turn'
+            ? `Recent conversation:\n${transcript.slice(-ChatSuggestionTranscriptMaxChars)}`
+            : '',
+        ].filter((section) => !isBlank(section))
+        return this.requests.generateObject<ChatSuggestionDraftSet>({
           endpoint: `chat.suggestions.${payload.phase}`,
           system: buildChatSuggestionsSystemPrompt(payload.phase, payload.locale),
           model,
@@ -173,7 +184,8 @@ export class AssistanceService implements AssistanceServiceApi {
           schemaDescription: 'Ordered optional chat composer suggestions with confidence scores.',
           maxRetries: AiSdkMaxRetries,
           abortSignal,
-        }),
+        })
+      },
     })
 
     return {

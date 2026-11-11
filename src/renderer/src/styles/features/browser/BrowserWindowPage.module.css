@@ -1,0 +1,85 @@
+.page {
+  height: 100vh;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.toolbar {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--browser-toolbar-height);
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.toolbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  height: 32px;
+  min-width: 32px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.toolbar button:hover:not(:disabled) {
+  background: var(--background-muted);
+}
+.toolbar button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.toolbar button:focus-visible,
+.toolbar input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+.toolbar input {
+  min-width: 100px;
+  flex: 1;
+  height: 34px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--card);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 13px;
+}
+.toolbar .openButton {
+  padding: 0 12px;
+  background: var(--background-muted);
+  font-size: 13px;
+}
+.error {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--status-red);
+}
+.freeze {
+  position: absolute;
+  top: var(--browser-toolbar-height);
+  left: 0;
+  width: 100%;
+  height: calc(100% - var(--browser-toolbar-height));
+  object-fit: fill;
+  pointer-events: none;
+}
+.loading {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

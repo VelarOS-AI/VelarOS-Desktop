@@ -7,6 +7,7 @@ import type { ChatSessionNextStepSuggestionCache } from '../../runtime/models/ch
 
 interface NextStepSuggestionCacheKeyInput {
   sessionId: string
+  personId: Nullable<string>
   finishedAt: number
   locale: AppLocale
   selectedProvider: Nullable<ChatProviderId>
@@ -19,6 +20,7 @@ export function buildNextStepSuggestionCacheKey(input: NextStepSuggestionCacheKe
   return JSON.stringify([
     'next-turn',
     input.sessionId,
+    input.personId,
     input.finishedAt,
     input.locale,
     input.selectedProvider ?? '',

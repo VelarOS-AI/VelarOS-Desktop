@@ -9,7 +9,7 @@ import React, { useContext, useMemo } from 'react'
 import { useLatest } from 'ahooks'
 import { useStoreWithEqualityFn } from 'zustand/traditional'
 
-import { isEmpty, isPresent, toNullable } from '@velaros-ai/velaros/core'
+import { isPresent, toNullable } from '@velaros-ai/velaros/core'
 
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@/hooks/chat/config/useChatConfig'
@@ -31,13 +31,6 @@ import {
 } from '@/hooks/chat/runtime/models/chatStore'
 import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
 import { useI18n } from '@/i18n/core/I18nContext'
-import { rendererIpc } from '@/ipc'
-
-import { isFolderMemberArchived } from '../../../state/session/chatFolderArchiveState.pure'
-import {
-  getSelectedChatFolder,
-  getSelectedChatSession,
-} from '../../../state/session/chatSessionSelection.pure'
 
 import {
   type ChatContextSessionActionSlice,
@@ -49,7 +42,7 @@ import {
 import {
   areChatSessionListStateSlicesEqual,
   type ChatSessionListStateSlice,
-  toChatSessionListItems,
+  toChatSessionListItem,
   toSidebarFolderGroups,
   toVisibleChatSessionListItems,
 } from './chatSessionListItems.pure'
@@ -61,31 +54,16 @@ import {
 } from './useChatQueuedSubmissionDrain'
 import { useChatSupportedModelsGateEffect } from './useChatSupportedModelsGate'
 import { useChatThinkingTranslation } from './useChatThinkingTranslation'
-import { useChatWorkspaceFilesChangedSyncEffect } from './useChatWorkspaceFilesChangedSync'
-import { useChatWorkspaceSessionSyncEffect } from './useChatWorkspaceSessionSync'
 
 /**
  * 当前会话的外壳：身份、运行状态与工作区坐标——ChatProvider 只看这些。订阅整份会话的话，流式输出
  * 每一帧改消息内容，Provider 都要把全部 hook 重跑一遍、多出一次提交；逐字段取原始值，内容变化
  * 不再唤醒它。
  */
-function useCurrentChatSessionShell(): {
-  id: string
-  personId: ChatSession['personId']
-  status: ChatSession['runtime']['status']
-  workspaceVersion: ChatSession['workspaceVersion']
-  rootPath: ChatSession['rootPath']
-  browserSiteUrl: ChatSession['browserSiteUrl']
-  space: ChatSession['space']
-} {
+function useCurrentChatSessionShell(): { id: string; status: ChatSession['runtime']['status'] } {
   const id = useChatStore((state) => getDisplayedChatSession(state).id)
-  const personId = useChatStore((state) => getDisplayedChatSession(state).personId)
   const status = useChatStore((state) => getDisplayedChatSession(state).runtime.status)
-  const workspaceVersion = useChatStore((state) => getDisplayedChatSession(state).workspaceVersion)
-  const rootPath = useChatStore((state) => getDisplayedChatSession(state).rootPath)
-  const browserSiteUrl = useChatStore((state) => getDisplayedChatSession(state).browserSiteUrl)
-  const space = useChatStore((state) => getDisplayedChatSession(state).space)
-  return { id, personId, status, workspaceVersion, rootPath, browserSiteUrl, space }
+  return { id, status }
 }
 
 function ChatProvider({ children }: { children: React.ReactNode }): React.ReactElement {
@@ -93,7 +71,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const { modelProvider } = useAppConfig()
   const { config: chatConfig } = useChatConfig()
 
-  const isDiskSessionHydrated = useChatDiskHydrateEffect()
+  useChatDiskHydrateEffect()
 
   const {
     prepareSessionStreamStart,
@@ -135,9 +113,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   })
 
   const currentSession = useCurrentChatSessionShell()
-  const hasMaterializedSession = useChatStore((state) =>
-    state.chat.sessions.some((session) => session.id === currentSession.id)
-  )
   const queuedSubmissionsBySession = useChatStore((state) => state.queuedSubmissionsBySession)
   const queueDrainVersion = useChatStore((state) => state.queueDrainVersion)
   const nextQueuedSubmission = toNullable(
@@ -165,20 +140,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     providerRuntimeConfigs: modelProvider.providerRuntimeConfigs,
   })
 
-  // 已恢复的普通工作区与人员会话共用资源同步，占位会话不参与。
-  useChatWorkspaceSessionSyncEffect({
-    enabled: isDiskSessionHydrated && hasMaterializedSession,
-    sessionId: currentSession.id,
-    workspaceVersion: currentSession.workspaceVersion,
-    activeWorkspaceContextRootPath: currentSession.rootPath,
-    activeWorkspaceContextBrowserSiteUrl: currentSession.browserSiteUrl,
-    activeWorkspaceContextSpace: currentSession.space,
-    spaceSelectionApi: rendererIpc,
-  })
-  useChatWorkspaceFilesChangedSyncEffect({
-    enabled: isDiskSessionHydrated,
-  })
-
   // @arch-guard:suspend code-style/prefer-meaningful-use-memo 理由：Context value 需要引用稳定；Provider 随 store 每次变更重渲染，不缓存会击穿全部动作消费方。
   const actionsValue = useMemo<ChatRuntimeActionsContextValue>(
     () => ({
@@ -187,17 +148,11 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       stopStreaming,
       translateThinkingBlock,
       startNewChat: sessionActions.startNewChat,
+      ensureCurrentSession: sessionActions.ensureCurrentSession,
+      setSessionPersonId: sessionActions.setSessionPersonId,
       startNewFolder: sessionActions.startNewFolder,
       clearActiveSessionSelection: sessionActions.clearActiveSessionSelection,
       selectSession: sessionActions.selectSession,
-      selectActiveSessionWorkspaceContext: sessionActions.selectActiveSessionWorkspaceContext,
-      selectOrCreateActiveSessionProjectWorkspaceContext:
-        sessionActions.selectOrCreateActiveSessionProjectWorkspaceContext,
-      selectOrCreateActiveSessionBrowserWorkspaceContext:
-        sessionActions.selectOrCreateActiveSessionBrowserWorkspaceContext,
-      selectOrCreateActiveSessionSystemWorkspaceContext:
-        sessionActions.selectOrCreateActiveSessionSystemWorkspaceContext,
-      addWorkspaceToFolder: sessionActions.addWorkspaceToFolder,
       reorderSidebarFolders: sessionActions.reorderSidebarFolders,
       moveSidebarFolderMember: sessionActions.moveSidebarFolderMember,
       setSidebarFolderPinned: sessionActions.setSidebarFolderPinned,
@@ -222,7 +177,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       isLoadingOlderMessages,
       loadOlderMessages,
       sendMessage,
-      sessionActions.addWorkspaceToFolder,
       sessionActions.archiveSession,
       sessionActions.archiveWorkspace,
       sessionActions.clearActiveSessionSelection,
@@ -232,16 +186,14 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       sessionActions.renameSession,
       sessionActions.reorderSidebarFolders,
       sessionActions.moveSidebarFolderMember,
-      sessionActions.selectActiveSessionWorkspaceContext,
-      sessionActions.selectOrCreateActiveSessionBrowserWorkspaceContext,
-      sessionActions.selectOrCreateActiveSessionProjectWorkspaceContext,
-      sessionActions.selectOrCreateActiveSessionSystemWorkspaceContext,
       sessionActions.selectSession,
       sessionActions.setSessionGoalMode,
       sessionActions.setSidebarFolderPinned,
       sessionActions.setSidebarFolderMemberPinned,
       sessionActions.setSessionModelSelection,
       sessionActions.startNewChat,
+      sessionActions.ensureCurrentSession,
+      sessionActions.setSessionPersonId,
       sessionActions.startNewFolder,
       sessionActions.unarchiveSession,
       sessionActions.unarchiveWorkspace,
@@ -284,14 +236,20 @@ function selectChatSessionListStateSlice(state: ChatStoreState): ChatSessionList
   const activeSessionId = state.chat.activeSessionId
   return {
     sessions: items,
-    folderGroups: allFolderGroups.filter((group) => !isPresent(group.archivedAt)),
+    folderGroups: allFolderGroups
+      .filter((group) => !isPresent(group.archivedAt))
+      .map((group) => ({
+        ...group,
+        members: group.members.filter((session) => !isPresent(session.archivedAt)),
+      })),
     archivedFolderGroups: allFolderGroups.filter((group) => isPresent(group.archivedAt)),
-    archivedWorkspaceGroups: allFolderGroups.filter(
-      (group) => !isPresent(group.archivedAt) && !isEmpty(group.archivedMembers)
-    ),
-    archivedRootSessions: sessions
-      .filter((session) => session.folderId === null && isPresent(session.archivedAt))
-      .flatMap(toChatSessionListItems),
+    archivedSessions: sessions
+      .filter(
+        (session) =>
+          isPresent(session.archivedAt) &&
+          !folders.some((folder) => folder.id === session.folderId && isPresent(folder.archivedAt))
+      )
+      .map(toChatSessionListItem),
     activeSessionId: activeSessionId ?? '',
     diskSessionHydrated: state.diskSessionHydrated,
     isStreaming: sessions.some((session) => session.id === activeSessionId && session.isStreaming),
@@ -316,86 +274,29 @@ function useChatSessionList(): ChatSessionListContextValue & ChatContextSessionA
 /** App 外壳需要的低频会话字段；值比较后流式 delta 不再触发根组件重渲染。 */
 interface ChatAppShellSlice {
   currentSessionId: string
-  currentSessionFolderId: Nullable<string>
-  currentSessionSpace: ChatSession['space']
-  currentSessionResourceView: ChatSession['resourceView']
-  currentSessionRootPath: Nullable<string>
-  currentSessionWorkspaceVersion: number
-  /** 当前会话是否已有对话内容（消息或分页历史）。 */
+  personId: Nullable<string>
   hasStartedChatSession: boolean
   hasConversation: boolean
   conversationVersion: number
-  /** 当前 folder 成员的工作区投影（顶栏切换器消费的窄字段集）。 */
-  activeFolderMemberProjections: ChatAppShellMemberProjection[]
 }
-
-interface ChatAppShellMemberProjection {
-  id: string
-  space: ChatSession['space']
-  title: string
-  rootPath: Nullable<string>
-  browserSiteUrl: Nullable<string>
-}
-
 function selectChatAppShellSlice(state: ChatStoreState): ChatAppShellSlice {
-  const currentSession = getDisplayedChatSession(state)
-  const hasActiveFolder = !!getSelectedChatSession(state.chat)
-  const folder = hasActiveFolder ? getSelectedChatFolder(state.chat) : null
-  const byId = new Map(state.chat.sessions.map((session) => [session.id, session]))
-  const members = folder
-    ? folder.memberSessionIds
-        .map((memberId) => byId.get(memberId))
-        .filter(
-          (session): session is ChatSession =>
-            !!session && !isFolderMemberArchived(folder, session.id)
-        )
-    : []
-  const memberSources = isEmpty(members) ? [currentSession] : members
-
+  const session = getDisplayedChatSession(state)
   return {
-    currentSessionId: currentSession.id,
-    currentSessionFolderId: currentSession.folderId,
-    currentSessionSpace: currentSession.space,
-    currentSessionResourceView: currentSession.resourceView,
-    currentSessionRootPath: currentSession.rootPath,
-    currentSessionWorkspaceVersion: currentSession.workspaceVersion,
+    currentSessionId: session.id,
+    personId: session.personId,
     hasStartedChatSession:
-      !isEmpty(currentSession.messages) || (currentSession.messagePaging?.totalCount ?? 0) > 0,
-    hasConversation: state.chat.sessions.some((session) => session.id === currentSession.id),
+      session.messages.length > 0 || (session.messagePaging?.totalCount ?? 0) > 0,
+    hasConversation: state.chat.sessions.some((entry) => entry.id === session.id),
     conversationVersion: state.conversationVersion,
-    activeFolderMemberProjections: memberSources.map((member) => ({
-      id: member.id,
-      space: member.space,
-      title: member.title,
-      rootPath: member.rootPath,
-      browserSiteUrl: member.browserSiteUrl,
-    })),
   }
 }
-
 function areChatAppShellSlicesEqual(left: ChatAppShellSlice, right: ChatAppShellSlice): boolean {
   return (
     left.currentSessionId === right.currentSessionId &&
-    left.currentSessionFolderId === right.currentSessionFolderId &&
-    left.currentSessionSpace === right.currentSessionSpace &&
-    left.currentSessionResourceView === right.currentSessionResourceView &&
-    left.currentSessionRootPath === right.currentSessionRootPath &&
-    left.currentSessionWorkspaceVersion === right.currentSessionWorkspaceVersion &&
+    left.personId === right.personId &&
     left.hasStartedChatSession === right.hasStartedChatSession &&
     left.hasConversation === right.hasConversation &&
-    left.conversationVersion === right.conversationVersion &&
-    left.activeFolderMemberProjections.length === right.activeFolderMemberProjections.length &&
-    left.activeFolderMemberProjections.every((member, index) => {
-      const next = right.activeFolderMemberProjections[index]
-      return (
-        !!next &&
-        member.id === next.id &&
-        member.space === next.space &&
-        member.title === next.title &&
-        member.rootPath === next.rootPath &&
-        member.browserSiteUrl === next.browserSiteUrl
-      )
-    })
+    left.conversationVersion === right.conversationVersion
   )
 }
 

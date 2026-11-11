@@ -22,10 +22,15 @@ const boundaryModules = {
       validateProviderRuntime: async () => ({ ok: true, data: { ok: true, message: null } }),
       listCapabilityPermissions: async () => ({ ok: true, data: [] }),
       onFeaturesChanged: () => () => {},
-      listMemoryScopes: async () => ports().memory.listScopes(),
-      listMemoryEntries: async () => ports().memory.listEntries(),
-      removeMemoryEntry: async () => ports().memory.remove(),
-    } };
+      listMemoryEntries: async request => ports().memory.listEntries(request),
+      removeMemoryEntry: async request => ports().memory.remove(request),
+    }, people: {
+      getPeopleCatalog: async () => ports().people.catalog(),
+      onPeopleChanged: () => () => {},
+    }, app: { account: {
+      onCloudAccountSnapshotChanged: () => () => {},
+      onCloudAccountSessionInvalidated: () => () => {},
+    } } };
   `,
   '@/contexts/GlobalMessageContext':
     'export function useGlobalMessage() { return window.configProofPorts.message }',
@@ -313,31 +318,14 @@ test(
       )
       assert.equal(await page.locator('#memory-toggle').isDisabled(), true)
       assert.equal(await page.locator('#provider-inputs input[type=password]').isDisabled(), true)
-      assert.equal(await page.locator('#browser-settings button[role=switch]').isDisabled(), true)
+      assert.equal(await page.locator('#browser-settings').getByRole('combobox').isDisabled(), true)
       await page.locator('#language').click()
       await page.locator('#primary').click()
       assert.equal((await state(page)).locale, 'en-US')
       assert.equal((await state(page)).primaryColor, '#ff0000')
-      await page.waitForFunction(
-        () => JSON.parse(document.querySelector('#memory-state').textContent).count === 1
-      )
-      await page.locator('#remove-memory').click()
-      await page.waitForFunction(
-        () => JSON.parse(document.querySelector('#memory-state').textContent).count === 0
-      )
+      assert.equal(JSON.parse(await page.locator('#memory-state').textContent()).count, 0)
+      assert.equal(await page.locator('#remove-memory').isDisabled(), true)
 
-      for (const selector of ['#browser-header input', '#browser-stage input']) {
-        const input = page.locator(selector).first()
-        await input.fill('https://example.com/path')
-        await input.press('Enter')
-        await input.fill('words needing a search engine')
-        await input.press('Enter')
-        assert.equal(await input.inputValue(), 'words needing a search engine')
-      }
-      assert.deepEqual(
-        (await snapshot(page)).navigations.map((navigation) => navigation.url),
-        ['https://example.com/path', 'https://example.com/path']
-      )
       await page.locator('#system-status button').click()
       await page
         .locator('#browser-settings')
@@ -350,6 +338,13 @@ test(
       )
       assert.equal((await state(page)).system.issue, null)
       assert.equal((await state(page)).browser.issue, null)
+      await page.waitForFunction(
+        () => JSON.parse(document.querySelector('#memory-state').textContent).count === 1
+      )
+      await page.locator('#remove-memory').click()
+      await page.waitForFunction(
+        () => JSON.parse(document.querySelector('#memory-state').textContent).count === 0
+      )
       assert.deepEqual(errors, [])
     })
   }

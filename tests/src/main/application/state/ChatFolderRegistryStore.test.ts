@@ -25,19 +25,17 @@ void test('a missing registry is empty; malformed or unreadable registries fail 
 
 function selectedSnapshot(): ChatFolderRegistrySnapshot {
   return {
-    version: 2,
+    version: 3,
     activeSessionId: 'folder-one',
     updatedAt: 1,
     folders: ['folder', 'other'].map((id) => ({
       id,
       title: id,
-      titleManuallyEdited: false,
       isPinned: false,
       sidebarOrder: null,
       createdAt: 1,
       updatedAt: 1,
       memberSessionIds: [`${id}-one`, `${id}-two`],
-      activeMemberSessionId: `${id}-one`,
     })),
   }
 }
@@ -50,13 +48,10 @@ void test('empty folders retain user metadata without selecting a conversation',
   const emptyTeam = {
     ...snapshot.folders[0]!,
     title: 'Release team',
-    titleManuallyEdited: true,
     isPinned: true,
     sidebarOrder: 2,
     archivedAt: null,
-    archivedMembers: [],
     memberSessionIds: [],
-    activeMemberSessionId: '',
   }
   snapshot.folders[0] = emptyTeam
   snapshot.activeSessionId = null
@@ -82,25 +77,23 @@ void test('registry reads wait for previously admitted selection writes', async 
   assert.equal(selected, 'folder-two')
 })
 
-void test('startup preserves explicit standalone selection and excludes archived folder selections', async (t) => {
+void test('registry selection uses an actual session ID independently of folder display metadata', async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'folder-selection-startup-'))
   t.after(() => rm(directory, { recursive: true, force: true }))
   const store = new ChatFolderRegistryStore(() => join(directory, 'folders.json'))
-  for (const selection of ['valid', 'none', 'standalone', 'archived-group', 'archived-member']) {
+  for (const selection of ['valid', 'none', 'standalone', 'archived-group']) {
     const snapshot = selectedSnapshot()
     if (selection === 'none') snapshot.activeSessionId = null
     if (selection === 'standalone') snapshot.activeSessionId = 'standalone-session'
     if (selection === 'archived-group') snapshot.folders[0]!.archivedAt = 1
-    if (selection === 'archived-member')
-      snapshot.folders[0]!.archivedMembers = [{ memberSessionId: 'folder-one', archivedAt: 1 }]
     await store.save(snapshot)
     assert.equal(
       await store.loadActiveSessionId(),
-      selection === 'valid'
-        ? 'folder-one'
+      selection === 'none'
+        ? null
         : selection === 'standalone'
           ? 'standalone-session'
-          : null,
+          : 'folder-one',
       selection
     )
   }

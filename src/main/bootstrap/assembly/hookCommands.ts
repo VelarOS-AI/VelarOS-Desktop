@@ -18,20 +18,18 @@ import { type VelarHookRuntimeApi } from '../../adapters/hooks/VelarHookRuntime'
 import { type HookTaskDeliveryApi } from '../../adapters/hooks/VelarHookTaskDeliveryRegistry'
 import { typedIpc } from '../../adapters/ipc/IpcTransport'
 import type { SessionAccessApi } from '../../application/runtime/SessionAccess'
-import type { BrowserPreviewServiceApi } from '../../application/services/BrowserPreviewService'
+import type { BrowserServiceApi } from '../../application/services/BrowserService'
 import type { ChatService } from '../../application/services/ChatService'
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
 import type { RuntimeInspectionApi } from '../../application/services/RuntimeInspectionService'
 import type { SessionInspectionApi } from '../../application/services/SessionInspectionService'
 import type { SessionExecutionResolver } from '../../domain/types/ConversationTypes'
-import { type HookCommandPolicy } from '../../domain/types/HooksTypes'
 
 import type { DesktopActions } from './RuntimeTypes'
 
 interface HookCommandCompositionOptions {
   velarHookRuntime: VelarHookRuntimeApi
   sessionAccess: Pick<SessionAccessApi, 'createLease'>
-  commandPolicy: HookCommandPolicy
   chatService: ChatService
   sessionInspection: SessionInspectionApi
   runtimeInspection: RuntimeInspectionApi
@@ -42,8 +40,7 @@ interface HookCommandCompositionOptions {
   /** 控制面 op 内测门控（official/administrator）。 */
   controlPlaneAccess: () => boolean
   desktopActions: DesktopActions
-  /** 画中画观察窗此刻能不能出帧，随 preview 的回执交给驱动方。 */
-  browserPreview: Pick<BrowserPreviewServiceApi, 'describe'>
+  browserService: Pick<BrowserServiceApi, 'showSessionWindow'>
   /** hook 目标窗口窄查询（WindowIdentity 标签判定，装配层注入）。 */
   resolveHookTargetWindow: () => Nullable<BrowserWindow>
   /** 同组会话横向协调；装配根建好后同时交给本网关与 `peer:*` 工具，两边共用一个实例。 */
@@ -91,16 +88,12 @@ export function assembleHookCommands(
     resolveWindow: deps.resolveHookTargetWindow,
     abort: (window, input, authorization) =>
       deps.chatService.handleAbortAndReport(window, input, authorization),
-    browserPreview: {
-      show: deps.desktopActions.showBrowserPreviewWindow,
-      describe: () => deps.browserPreview.describe(),
-    },
+    showBrowserWindow: (sessionId) => deps.browserService.showSessionWindow(sessionId),
   })
 
   return new VelarHookCommandGateway({
     runtime: deps.velarHookRuntime,
     sessionAccess: deps.sessionAccess,
-    policy: deps.commandPolicy,
     adapters: {
       focusSession: windowCommands.focusSession,
       captureWindow: windowCommands.captureWindow,
@@ -112,7 +105,7 @@ export function assembleHookCommands(
       abortSession: sessionCommands.abortSession,
       provideGuidance: sessionCommands.provideGuidance,
       provideInput: sessionCommands.provideInput,
-      showBrowserPreview: sessionCommands.showBrowserPreview,
+      showBrowserWindow: sessionCommands.showBrowserWindow,
       getStatus: sessionCommands.getStatus,
       getTranscript: sessionCommands.getTranscript,
       getDebug: sessionCommands.getDebug,

@@ -107,7 +107,7 @@ export function assembleConversation(deps: {
     sessions: (request) => deps.sessions(request.sessionId),
     browser: (request) => deps.browser.conversation(request.sessionId),
     childBrowser: (sessionId) => deps.browser.externalConversation(sessionId),
-    // 仅采集当前会话树的受控事务，不观察工作目录差量。
+    // 观察本轮绑定项目的实际文件变化，另存主、子任务的事务回执。
     runChanges: createWorkerRunChanges(startRunChangesWorker),
     stream: (sourceSessionId, onRecoveryFailure) =>
       withHookStreamEvents(

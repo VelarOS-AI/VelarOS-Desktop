@@ -60,21 +60,6 @@ function mergeChangedFields<T extends object>(disk: T, baseline: T, current: T):
   return merged
 }
 
-function mergeMemberRecords<T extends { memberSessionId: string }>(
-  disk: T[],
-  baseline: T[],
-  current: T[]
-): T[] {
-  const previous = new Map(baseline.map((entry) => [entry.memberSessionId, entry]))
-  const latest = new Map(current.map((entry) => [entry.memberSessionId, entry]))
-  const merged = new Map(disk.map((entry) => [entry.memberSessionId, entry]))
-  for (const id of previous.keys()) if (!latest.has(id)) merged.delete(id)
-  for (const [id, entry] of latest) {
-    if (previous.get(id) !== entry) merged.set(id, entry)
-  }
-  return [...merged.values()]
-}
-
 function mergeHydratedFolder(
   disk: ChatFolder,
   baseline: ChatFolder,
@@ -88,11 +73,6 @@ function mergeHydratedFolder(
     // 首个成员先显示时，磁盘注册表里的其余成员尚未到达；修改归档或标题不能丢掉这些成员。
     memberSessionIds: [...new Set([...current.memberSessionIds, ...disk.memberSessionIds])].filter(
       (id) => !removedMembers.has(id)
-    ),
-    archivedMembers: mergeMemberRecords(
-      disk.archivedMembers,
-      baseline.archivedMembers,
-      current.archivedMembers
     ),
   }
 }
@@ -178,7 +158,7 @@ export class ChatDiskHydrationMerge {
       .filter((folder) => !this.deletedFolderIds.has(folder.id))
     const folders = restoreFoldersFromRegistry(
       {
-        version: 2,
+        version: 3,
         folders: mergedFolders,
         activeSessionId: null,
         updatedAt: registry?.updatedAt ?? 0,
