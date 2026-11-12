@@ -101,7 +101,7 @@ window.peopleProof = {
 }
 
 createRoot(document.getElementById('root')).render(
-  <MemoryRouter initialEntries={['/people']}>
+  <MemoryRouter initialEntries={['/teams?view=library']}>
     <I18nContext.Provider value={i18n}>
       <PeopleSurface />
     </I18nContext.Provider>

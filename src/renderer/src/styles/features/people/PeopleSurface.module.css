@@ -1,31 +1,62 @@
 @reference "@/styles/index.css";
 
 .root {
-  @apply flex h-full min-h-0 w-full flex-col overflow-hidden;
+  @apply flex h-full min-h-0 w-full flex-col gap-6 overflow-hidden px-8 pb-8 pt-8;
 }
 .header {
-  @apply flex shrink-0 items-center justify-between gap-6 px-8 pb-6 pt-8;
+  @apply flex shrink-0 items-center justify-between gap-6;
 }
 .header h1 {
   @apply m-0 text-2xl font-semibold tracking-tight;
 }
+.header p {
+  @apply m-0 mt-2 text-sm leading-relaxed text-muted-foreground;
+}
+.header > button {
+  @apply shrink-0 gap-2;
+}
+.workspace {
+  @apply flex min-h-0 flex-1 flex-col gap-6;
+}
+.toolbar {
+  @apply flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-border pb-5;
+}
+.tabs {
+  @apply shrink-0;
+}
+.tab {
+  @apply gap-2;
+}
 .search {
-  @apply relative flex w-full max-w-sm items-center;
+  @apply relative flex w-full max-w-xs items-center;
 }
 .search > svg {
   @apply pointer-events-none absolute left-3 text-muted-foreground;
 }
 .search input {
-  @apply h-10 rounded-full bg-muted/40 pl-10;
+  @apply h-10 bg-muted/40 pl-10;
 }
 .notice {
-  @apply flex shrink-0 items-center justify-between gap-4 px-8 pb-4 text-sm;
+  @apply flex shrink-0 items-center justify-between gap-4 text-sm;
+}
+.loading {
+  @apply flex flex-1 items-center justify-center;
+}
+.members {
+  @apply m-0 flex min-h-0 flex-1 flex-col;
 }
 .catalog {
-  @apply flex min-h-0 flex-1 gap-7 overflow-hidden px-8 pb-8;
+  @apply m-0 flex min-h-0 flex-1 gap-7 overflow-hidden;
+}
+.members[data-state='inactive'],
+.catalog[data-state='inactive'] {
+  @apply hidden;
 }
 .categories {
   @apply flex w-40 shrink-0 flex-col gap-1 overflow-y-auto pt-1;
+}
+.categories > h2 {
+  @apply m-0 mb-2 px-3 text-xs font-medium text-muted-foreground;
 }
 .category {
   @apply h-11 w-full justify-between gap-3 rounded-lg px-3 text-sm font-normal text-muted-foreground;
@@ -40,13 +71,16 @@
   @apply min-h-0 min-w-0 flex-1 overflow-y-auto pr-1;
 }
 .resultHeading {
-  @apply mb-5 flex items-baseline gap-3;
+  @apply mb-5 flex items-baseline justify-between gap-3;
 }
 .resultHeading h2 {
   @apply m-0 text-base font-medium;
 }
 .resultHeading > span {
-  @apply text-xs text-muted-foreground;
+  @apply shrink-0 text-xs text-muted-foreground;
+}
+.resultHeading p {
+  @apply m-0 mt-2 text-xs leading-relaxed text-muted-foreground;
 }
 .grid {
   @apply grid grid-cols-1 gap-4;
@@ -73,14 +107,23 @@
 .description {
   @apply m-0 min-h-10 text-sm leading-relaxed text-muted-foreground;
 }
+.identity {
+  @apply flex items-center gap-3;
+}
+.identity p {
+  @apply m-0 mt-1 text-xs text-muted-foreground;
+}
 .tags {
   @apply flex flex-wrap gap-1.5;
 }
 .empty {
-  @apply flex min-h-64 items-center justify-center text-sm text-muted-foreground;
+  @apply flex min-h-64 flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-border px-5 py-10 text-center text-sm text-muted-foreground;
+}
+.empty p {
+  @apply m-0;
 }
 .profile {
-  @apply flex flex-col gap-4 py-2;
+  @apply flex flex-col gap-4 py-2 text-sm leading-relaxed;
 }
 .profile h3 {
   @apply m-0 text-sm font-medium;
@@ -99,17 +142,29 @@
 }
 
 @media (max-width: 800px) {
+  .root {
+    @apply gap-5 px-5 py-6;
+  }
   .header {
-    @apply flex-col items-stretch gap-4 px-5 pt-6;
+    @apply flex-col items-stretch gap-4;
+  }
+  .header > button {
+    @apply self-start;
+  }
+  .toolbar {
+    @apply flex-col items-stretch;
   }
   .search {
     @apply max-w-none;
   }
   .catalog {
-    @apply flex-col gap-5 px-5 pb-5;
+    @apply flex-col gap-5;
   }
   .categories {
     @apply w-full shrink-0 flex-row overflow-x-auto overflow-y-hidden;
+  }
+  .categories > h2 {
+    @apply hidden;
   }
   .category {
     @apply w-auto shrink-0;

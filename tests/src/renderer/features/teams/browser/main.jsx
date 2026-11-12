@@ -10,7 +10,6 @@ import { Result } from '@velaros-ai/velaros/core/result'
 
 import '@/errors'
 import { PeopleSurface } from '@/features/people/PeopleSurface'
-import { TeamsSurface } from '@/features/teams/TeamsSurface'
 import { I18nContext } from '@/i18n/core/I18nContext'
 import { translateMessage } from '@/i18n/core/i18n.shared'
 
@@ -100,8 +99,7 @@ createRoot(document.getElementById('root')).render(
   <I18nContext.Provider value={i18n}>
     <MemoryRouter initialEntries={['/teams']}>
       <Routes>
-        <Route path="/teams" element={<TeamsSurface />} />
-        <Route path="/people" element={<PeopleSurface />} />
+        <Route path="/teams" element={<PeopleSurface />} />
       </Routes>
     </MemoryRouter>
   </I18nContext.Provider>

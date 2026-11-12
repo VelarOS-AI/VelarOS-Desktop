@@ -16,7 +16,7 @@ import {
 import { createFreshFolder } from '@/hooks/chat/state/session/chatSessionFactories'
 import { PageIds } from '@/pages/registry/pageTypes'
 
-void test('侧栏统一基础会话创建并保留人才和团队入口', async () => {
+void test('侧栏统一基础会话创建与团队入口，人才库收进团队页', async () => {
   const initial = createFreshFolder({
     title: 'Mars',
   })
@@ -102,7 +102,7 @@ void test('侧栏统一基础会话创建并保留人才和团队入口', async 
     )
     assert.equal(current.activeSessionVisible, activePageId === 'chat')
     assert.equal(navigation.pages[0]!.id, 'chat')
-    assert(navigation.pages.some((page) => page.id === 'people'))
+    assert(!navigation.pages.some((page) => page.path === '/people'))
     assert(navigation.pages.some((page) => page.id === 'teams'))
   }
   renderToStaticMarkup(

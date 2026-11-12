@@ -187,7 +187,7 @@ export function ChatTopBarControls({
                 className={styles.catalogButton}
                 onClick={() => {
                   changeOpen(false)
-                  void navigate('/people')
+                  void navigate('/teams?view=library')
                 }}
               >
                 <PlusIcon size={15} />

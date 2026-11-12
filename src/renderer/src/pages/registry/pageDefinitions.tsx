@@ -14,7 +14,6 @@ import { definePage, type PageDefinition } from './pageTypes'
 const LazyChatPage = lazy(() => import('../ChatPage'))
 const LazyTeamsPage = lazy(() => import('../TeamsPage'))
 const LazyTasksPage = lazy(() => import('../TasksPage'))
-const LazyPeoplePage = lazy(() => import('../PeoplePage'))
 const LazyProfilePage = lazy(() => import('../ProfilePage'))
 const LazyTokenUsagePage = lazy(() => import('../TokenUsagePage'))
 const LazyArchivePage = lazy(() => import('../ArchivePage'))
@@ -52,19 +51,6 @@ export const PageDefinitionList = [
           debugOpen={chat.debugOpen}
           onDebugOpenChange={chat.onDebugOpenChange}
         />
-      </Suspense>
-    ),
-  }),
-  definePage({
-    id: 'people',
-    path: '/people',
-    labelKey: 'people.title',
-    icon: UsersThreeIcon,
-    order: 5,
-    showInSidebar: true,
-    render: () => (
-      <Suspense fallback={null}>
-        <LazyPeoplePage />
       </Suspense>
     ),
   }),

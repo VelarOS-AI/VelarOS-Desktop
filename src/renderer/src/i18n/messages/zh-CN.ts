@@ -17,6 +17,13 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     noMembers: '还没有成员，去人才库选择一份简历开始。',
     noMatchingMembers: '没有找到相关成员',
     title: '人才库',
+    teamDescription: '管理你的成员，从人才库发现适合下一项工作的伙伴。',
+    membersDescription: '已创建的成员可以在聊天中选择，共享各自积累的工作经验。',
+    libraryDescription: '选择一份简历，创建拥有独立身份和记忆的成员。',
+    memberCount: '{count} 位成员',
+    browseProfiles: '浏览人才库',
+    directoryViews: '成员与人才',
+    clearSearch: '清除搜索',
 
     create: '创建人员',
     memorySettings: {

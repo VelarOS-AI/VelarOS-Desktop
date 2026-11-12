@@ -1,7 +1,6 @@
 // 从简历创建独立成员，默认内容可直接使用，个性化配置按需展开。
 import { type ReactElement, useId, useState } from 'react'
 import type { PersonTemplate } from '@velaros/ipc'
-import { useNavigate } from 'react-router-dom'
 
 import { StyleUtils } from '@velaros-ai/ui/lib/styleUtils'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
@@ -37,12 +36,13 @@ const DefaultPersonNames = [
 export function PersonCreateDialog({
   template,
   onClose,
+  onCreated,
 }: {
   template: PersonTemplate
   onClose(): void
+  onCreated(): void
 }): ReactElement {
   const { t, locale } = useI18n()
-  const navigate = useNavigate()
   const fields = useId()
   const [name, setName] = useState(
     () => DefaultPersonNames[Math.floor(Math.random() * DefaultPersonNames.length)]
@@ -56,10 +56,7 @@ export function PersonCreateDialog({
   )
   const [expanded, setExpanded] = useState(false)
   const catalog = useFeatureCatalog(expanded)
-  const model = usePersonCreation(() => {
-    onClose()
-    void navigate('/teams')
-  })
+  const model = usePersonCreation(onCreated)
   return (
     <SettingsPanelDialog
       open

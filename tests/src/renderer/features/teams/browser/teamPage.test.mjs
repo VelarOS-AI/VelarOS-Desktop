@@ -1,4 +1,4 @@
-// 用途：验证从简历直接创建独立成员、个性化快照、失败重试与团队页展示，不调用旧团队组织接口。
+// 用途：验证统一团队页的视图切换、简历创建、个性化快照和失败重试。
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -38,6 +38,11 @@ test(
         await page.goto(url)
         await page.getByText('还没有成员，去人才库选择一份简历开始。', { exact: true }).waitFor()
         await page.getByRole('button', { name: '添加成员', exact: true }).click()
+        await page.getByRole('tab', { name: /^人才库/u }).waitFor()
+        assert.equal(
+          await page.getByRole('tab', { name: /^人才库/u }).getAttribute('aria-selected'),
+          'true'
+        )
         const sample = templates[0]
         const openCreation = async () => {
           await page.getByRole('button', { name: `查看${sample.name}的简历`, exact: true }).click()
@@ -66,6 +71,10 @@ test(
         await page.waitForFunction(() => window.teamUiProof.snapshot().pending === 1)
         await page.evaluate(() => window.teamUiProof.releaseCreate())
         await page.getByRole('heading', { name: '林澈', exact: true }).waitFor()
+        assert.equal(
+          await page.getByRole('tab', { name: /^我的成员/u }).getAttribute('aria-selected'),
+          'true'
+        )
         let snapshot = await page.evaluate(() => window.teamUiProof.snapshot())
         assert.equal(snapshot.people.length, 1)
         assert.deepEqual(snapshot.calls.find((call) => call.kind === 'people.create').request, {
@@ -73,7 +82,7 @@ test(
           name: '林澈',
           extraInstructions: '完成后先总结实现结果。',
           responseStyle: 'detailed',
-          capabilities: ['sample-feature'],
+          capabilities: [...sample.configuration.capabilities, 'sample-feature'],
         })
         await page.getByRole('button', { name: '查看林澈', exact: true }).click()
         const profile = page.getByRole('dialog', { name: '林澈', exact: true })
@@ -100,6 +109,24 @@ test(
         const search = page.getByRole('textbox', { name: '搜索姓名、专业或特点', exact: true })
         await search.fill('林澈')
         assert.equal(await page.locator('article').count(), 1)
+        const reads = snapshot.calls.filter((call) => call.kind === 'people.catalog').length
+        await page.getByRole('tab', { name: /^人才库/u }).click()
+        const profileSearch = page.getByRole('textbox', { name: '搜索岗位、擅长方向', exact: true })
+        await profileSearch.fill(sample.name)
+        assert.equal(await page.locator('article').count(), 1)
+        await page.getByRole('tab', { name: /^我的成员/u }).click()
+        assert.equal(await search.inputValue(), '林澈')
+        assert.equal(await page.locator('article').count(), 1)
+        await search.fill('不存在的成员')
+        await page.getByText('没有找到相关成员', { exact: true }).waitFor()
+        await page.getByRole('button', { name: '清除搜索', exact: true }).click()
+        assert.equal(await search.inputValue(), '')
+        assert.equal(await page.locator('article').count(), 2)
+        await page.getByRole('tab', { name: /^人才库/u }).click()
+        assert.equal(await profileSearch.inputValue(), sample.name)
+        await page.getByRole('tab', { name: /^我的成员/u }).click()
+        snapshot = await page.evaluate(() => window.teamUiProof.snapshot())
+        assert.equal(snapshot.calls.filter((call) => call.kind === 'people.catalog').length, reads)
         await search.fill('')
         const directory = process.env.VELAROS_TEST_SCREENSHOT_DIR
         if (directory) {
@@ -110,6 +137,7 @@ test(
         assert(
           await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)
         )
+        if (directory) await page.screenshot({ path: join(directory, '团队成员-窄屏.png') })
         assert.deepEqual(snapshot.unhandled, [])
         assert.deepEqual(errors, [])
       }
