@@ -1,6 +1,6 @@
 // 从简历创建独立成员，默认内容可直接使用，个性化配置按需展开。
 import { type ReactElement, useId, useState } from 'react'
-import type { PersonTemplate } from '@velaros/ipc'
+import type { Person, PersonTemplate } from '@velaros/ipc'
 
 import { StyleUtils } from '@velaros-ai/ui/lib/styleUtils'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
@@ -40,7 +40,7 @@ export function PersonCreateDialog({
 }: {
   template: PersonTemplate
   onClose(): void
-  onCreated(): void
+  onCreated(person: Person): void
 }): ReactElement {
   const { t, locale } = useI18n()
   const fields = useId()
@@ -84,7 +84,7 @@ export function PersonCreateDialog({
     >
       <div className={cx('form')}>
         <div className={cx('identity')}>
-          <PersonAvatar name={name} />
+          <PersonAvatar seed={template.id} />
           <div>
             <strong>{template.name}</strong>
             <p>{template.description}</p>

@@ -34,6 +34,50 @@ window.teamUiProof = {
   releaseCreate() {
     pending.shift()?.()
   },
+  seedDesignRoster() {
+    const samples = [
+      {
+        id: '00000000-0000-4000-8000-000000000002',
+        name: '程墨',
+        specialty: '项目统筹',
+        description: '明确交付目标，拆解任务、协调负责人，让工作有序推进。',
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000003',
+        name: '许诺',
+        specialty: '产品策划',
+        description: '把用户问题转成清晰需求，梳理流程与验收标准。',
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000004',
+        name: '林澈',
+        specialty: '前端开发',
+        description: '将设计落成响应式界面，完善交互与页面性能。',
+      },
+    ]
+    people.splice(
+      0,
+      people.length,
+      ...samples.map((sample) => {
+        const template = SystemPersonTemplates.find(
+          (candidate) => candidate.name === sample.specialty
+        )
+        return {
+          ...sample,
+          tags: [],
+          templateId: template.id,
+          templateVersion: template.version,
+          createdAt: 0,
+          configuration: {
+            ...structuredClone(template.configuration),
+            instructions:
+              '## 工作方式\n\n- 明确目标与交付标准；\n- 拆解任务并协调负责人；\n- 跟进依赖，汇总结果与风险。',
+          },
+        }
+      })
+    )
+    emit('people')
+  },
   subscribe(kind, callback) {
     const current = listeners.get(kind) ?? new Set()
     listeners.set(kind, current)

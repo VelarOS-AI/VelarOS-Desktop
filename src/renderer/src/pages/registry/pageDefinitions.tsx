@@ -23,7 +23,7 @@ export const PageDefinitionList = [
   definePage({
     id: 'teams',
     path: '/teams',
-    labelKey: 'teams.title',
+    labelKey: 'people.directoryTitle',
     icon: UsersThreeIcon,
     order: 10,
     showInSidebar: true,

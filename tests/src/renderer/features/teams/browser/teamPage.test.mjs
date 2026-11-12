@@ -1,6 +1,6 @@
-// 用途：验证统一团队页的视图切换、简历创建、个性化快照和失败重试。
+// 用途：验证人才中心的招募、内联选择、稳定头像与失败重试，保存设计对照截图。
 import assert from 'node:assert/strict'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -69,10 +69,8 @@ test(
         const sample = templates[0]
         const openCreation = async () => {
           await page.getByRole('button', { name: `查看${sample.name}的简历`, exact: true }).click()
-          await page
-            .getByRole('dialog', { name: sample.name, exact: true })
-            .getByRole('button', { name: '创建成员', exact: true })
-            .click()
+          await page.getByRole('region', { name: sample.name, exact: true }).waitFor()
+          await page.getByRole('button', { name: '招募', exact: true }).click()
           const dialog = page.getByRole('dialog', { name: '创建成员', exact: true })
           await dialog.waitFor()
           return dialog
@@ -94,7 +92,7 @@ test(
         await page.waitForFunction(() => window.teamUiProof.snapshot().pending === 1)
         await page.evaluate(() => window.teamUiProof.releaseCreate())
         await page.getByRole('heading', { name: '林澈', exact: true }).waitFor()
-        assert.equal(await page.locator('article [data-slot="tag"]').count(), 0)
+        assert.equal(await page.locator('main [data-slot="tag"]').count(), 0)
         assert.deepEqual(await readHeaderControls(), headerControls)
         assert.equal(
           await page.getByRole('tab', { name: /^我的成员/u }).getAttribute('aria-selected'),
@@ -110,10 +108,18 @@ test(
           capabilities: [...sample.configuration.capabilities, 'sample-feature'],
         })
         await page.getByRole('button', { name: '查看林澈', exact: true }).click()
-        const profile = page.getByRole('dialog', { name: '林澈', exact: true })
+        const profile = page.getByRole('region', { name: '林澈', exact: true })
         await profile.getByText('完成后先总结实现结果。', { exact: true }).waitFor()
         assert.equal(await profile.locator('[data-slot="tag"]').count(), 0)
-        await page.keyboard.press('Escape')
+        const portrait = await profile.locator('img').getAttribute('src')
+        assert(portrait?.includes('portrait-'))
+        assert.equal(
+          await page
+            .getByRole('button', { name: '查看林澈', exact: true })
+            .locator('img')
+            .getAttribute('src'),
+          portrait
+        )
         await page.getByRole('button', { name: '招募', exact: true }).click()
         const second = await openCreation()
         await second.getByLabel('姓名', { exact: true }).fill('江禾')
@@ -132,22 +138,29 @@ test(
             ['people.catalog', 'people.create', 'features.list'].includes(call.kind)
           )
         )
-        const search = page.getByRole('textbox', { name: '搜索姓名、专业或特点', exact: true })
+        const search = page.getByRole('textbox', { name: '搜索成员', exact: true })
+        const memberRows = page
+          .getByRole('navigation', { name: '我的成员', exact: true })
+          .getByRole('button')
+        const templateRows = page
+          .getByRole('navigation', { name: '人才简历', exact: true })
+          .getByRole('button')
         await search.fill('林澈')
-        assert.equal(await page.locator('article').count(), 1)
+        assert.equal(await memberRows.count(), 1)
         const reads = snapshot.calls.filter((call) => call.kind === 'people.catalog').length
         await page.getByRole('tab', { name: /^人才库/u }).click()
-        const profileSearch = page.getByRole('textbox', { name: '搜索岗位、擅长方向', exact: true })
+        const profileSearch = page.getByRole('textbox', { name: '搜索人才', exact: true })
         await profileSearch.fill(sample.name)
-        assert.equal(await page.locator('article').count(), 1)
+        assert.equal(await templateRows.count(), 1)
         await page.getByRole('tab', { name: /^我的成员/u }).click()
         assert.equal(await search.inputValue(), '林澈')
-        assert.equal(await page.locator('article').count(), 1)
+        assert.equal(await memberRows.count(), 1)
+        assert.equal(await profile.locator('img').getAttribute('src'), portrait)
         await search.fill('不存在的成员')
         await page.getByText('没有找到相关成员', { exact: true }).waitFor()
         await page.getByRole('button', { name: '清除搜索', exact: true }).click()
         assert.equal(await search.inputValue(), '')
-        assert.equal(await page.locator('article').count(), 2)
+        assert.equal(await memberRows.count(), 2)
         await page.getByRole('tab', { name: /^人才库/u }).click()
         assert.equal(await profileSearch.inputValue(), sample.name)
         await page.getByRole('tab', { name: /^我的成员/u }).click()
@@ -164,6 +177,58 @@ test(
           await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)
         )
         if (directory) await page.screenshot({ path: join(directory, '团队成员-窄屏.png') })
+        if (directory) {
+          await page.setViewportSize({ width: 1487, height: 1058 })
+          await page.evaluate(() => window.teamUiProof.seedDesignRoster())
+          await page.getByRole('heading', { name: '程墨', exact: true }).waitFor()
+          await page.evaluate(() =>
+            Promise.all([...document.images].map((image) => image.decode()))
+          )
+          await page.evaluate(() => {
+            if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+          })
+          await writeFile(
+            join(directory, 'layout.json'),
+            JSON.stringify(
+              await page.evaluate(() =>
+                [
+                  ...document.querySelectorAll(
+                    'main, header, header input, header [role="tablist"], main h3, main nav[aria-label="我的成员"]'
+                  ),
+                ].map((element) => ({
+                  text: element.textContent?.slice(0, 24),
+                  font: getComputedStyle(element).fontFamily,
+                  size: getComputedStyle(element).fontSize,
+                  lineHeight: getComputedStyle(element).lineHeight,
+                  bounds: element.getBoundingClientRect().toJSON(),
+                }))
+              ),
+              null,
+              2
+            )
+          )
+          const cdp = await page.context().newCDPSession(page)
+          try {
+            await cdp.send('DOM.enable')
+            await cdp.send('CSS.enable')
+            const document = await cdp.send('DOM.getDocument')
+            const headingNode = await cdp.send('DOM.querySelector', {
+              nodeId: document.root.nodeId,
+              selector: 'main h3',
+            })
+            const fonts = await cdp.send('CSS.getPlatformFontsForNode', {
+              nodeId: headingNode.nodeId,
+            })
+            await writeFile(join(directory, 'fonts.json'), JSON.stringify(fonts, null, 2))
+          } finally {
+            await cdp.detach()
+          }
+          await page.screenshot({ path: join(directory, '人才中心-设计对照.png') })
+          await page.locator('header').screenshot({ path: join(directory, '人才中心-头部.png') })
+          await page
+            .getByRole('region', { name: '程墨', exact: true })
+            .screenshot({ path: join(directory, '人才中心-档案.png') })
+        }
         assert.deepEqual(snapshot.unhandled, [])
         assert.deepEqual(errors, [])
       }

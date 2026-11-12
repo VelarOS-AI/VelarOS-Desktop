@@ -1,5 +1,14 @@
 @reference '@/styles/index.css';
 
 .avatar {
-  @apply flex size-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary;
+  @apply block shrink-0 rounded-full bg-muted object-cover;
+}
+.sm {
+  @apply size-10;
+}
+.md {
+  @apply size-16;
+}
+.lg {
+  @apply size-30;
 }

@@ -1,19 +1,16 @@
-// 团队页在同一目录中浏览成员与人才简历，创建后回到成员列表。
-import { type ReactElement, useEffect, useState } from 'react'
+// 人才中心统一成员与简历的列表、详情和招募流程，选择只属于当前账号界面。
+import { type ReactElement, type ReactNode, useEffect, useState } from 'react'
+import { BriefcaseIcon } from '@phosphor-icons/react/dist/csr/Briefcase'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
-import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus'
 import { UsersThreeIcon } from '@phosphor-icons/react/dist/csr/UsersThree'
-import type { Person, PersonTemplate } from '@velaros/ipc'
 import { useSearchParams } from 'react-router-dom'
 import { Streamdown } from 'streamdown'
 
 import { StyleUtils } from '@velaros-ai/ui/lib/styleUtils'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Spin } from '@velaros-ai/ui/primitives/display/Spin'
-import { Tag } from '@velaros-ai/ui/primitives/display/Tag'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@velaros-ai/ui/primitives/layout/Tabs'
-import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
 
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
@@ -27,8 +24,6 @@ import styles from '@/styles/features/people/PeopleSurface.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 
-type PeopleDialog = { kind: 'profile' | 'create' | 'member'; id: string }
-
 export function PeopleSurface(): ReactElement {
   const { t, locale } = useI18n()
   const { state: account } = useCloudAccount()
@@ -39,7 +34,9 @@ export function PeopleSurface(): ReactElement {
   const [category, setCategory] = useState('')
   const [profileQuery, setProfileQuery] = useState('')
   const [memberQuery, setMemberQuery] = useState('')
-  const [dialog, setDialog] = useState<Nullable<PeopleDialog>>(null)
+  const [selectedMemberId, setSelectedMemberId] = useState<Nullable<string>>(null)
+  const [selectedTemplateId, setSelectedTemplateId] = useState<Nullable<string>>(null)
+  const [creatingTemplateId, setCreatingTemplateId] = useState<Nullable<string>>(null)
   const templates = model.catalog?.templates ?? []
   const people = model.catalog?.people ?? []
   const categories = [
@@ -62,10 +59,17 @@ export function PeopleSurface(): ReactElement {
       .toLocaleLowerCase(locale)
       .includes(normalizedMemberQuery)
   )
-  const selectedTemplate = templates.find((template) => template.id === dialog?.id)
-  const selectedPerson = people.find((person) => person.id === dialog?.id)
+  const selectedPerson =
+    visiblePeople.find((person) => person.id === selectedMemberId) ?? visiblePeople[0]
+  const selectedTemplate =
+    visibleTemplates.find((template) => template.id === selectedTemplateId) ?? visibleTemplates[0]
+  const creatingTemplate = templates.find((template) => template.id === creatingTemplateId)
+
   useEffect(() => {
-    if (!model.catalog) setDialog(null)
+    if (model.catalog) return
+    setSelectedMemberId(null)
+    setSelectedTemplateId(null)
+    setCreatingTemplateId(null)
   }, [model.catalog])
 
   const changeView = (value: string): void => {
@@ -73,7 +77,7 @@ export function PeopleSurface(): ReactElement {
   }
 
   return (
-    <main className={cx('root')}>
+    <main className={cx('root')} aria-label={t('people.directoryTitle')}>
       <Tabs value={view} onValueChange={changeView} className={cx('workspace')}>
         <header className={cx('header')}>
           <TabsList aria-label={t('people.directoryViews')} className={cx('tabs')}>
@@ -87,7 +91,7 @@ export function PeopleSurface(): ReactElement {
             </TabsTrigger>
           </TabsList>
           <div className={cx('search')}>
-            <MagnifyingGlassIcon size={18} aria-hidden="true" />
+            <MagnifyingGlassIcon size={20} aria-hidden="true" />
             <Input
               value={isLibrary ? profileQuery : memberQuery}
               onChange={(event) =>
@@ -112,28 +116,43 @@ export function PeopleSurface(): ReactElement {
           </div>
         ) : (
           <>
-            <TabsContent value="members" className={cx('members')}>
-              <section className={cx('results')} aria-label={t('people.members')}>
-                <div className={cx('resultHeading')}>
+            <TabsContent value="members" className={cx('content')}>
+              <section className={cx('section')} aria-label={t('people.members')}>
+                <div className={cx('sectionHeading')}>
                   <h2>{t('people.members')}</h2>
-                  <Button size="sm" onClick={() => changeView('library')}>
-                    <PlusIcon size={16} aria-hidden="true" />
-                    {t('people.recruit')}
-                  </Button>
+                  <Button onClick={() => changeView('library')}>{t('people.recruit')}</Button>
                 </div>
-                {visiblePeople.length ? (
-                  <div className={cx('grid')}>
-                    {visiblePeople.map((person) => (
-                      <MemberCard
-                        key={person.id}
-                        person={person}
-                        onOpen={() => setDialog({ kind: 'member', id: person.id })}
-                      />
-                    ))}
+                {selectedPerson ? (
+                  <div className={cx('directory')}>
+                    <nav className={cx('roster')} aria-label={t('people.members')}>
+                      {visiblePeople.map((person) => (
+                        <Button
+                          key={person.id}
+                          variant="ghost"
+                          className={cx('row')}
+                          aria-pressed={person.id === selectedPerson.id}
+                          aria-label={t('people.viewMember', { name: person.name })}
+                          onClick={() => setSelectedMemberId(person.id)}
+                        >
+                          <PersonAvatar seed={person.id} size="md" />
+                          <span className={cx('rowIdentity')}>
+                            <strong>{person.name}</strong>
+                            <span>{person.specialty}</span>
+                          </span>
+                        </Button>
+                      ))}
+                    </nav>
+                    <ProfileDetails
+                      name={selectedPerson.name}
+                      specialty={selectedPerson.specialty}
+                      description={selectedPerson.description}
+                      instructions={selectedPerson.configuration.instructions}
+                      avatar={<PersonAvatar seed={selectedPerson.id} size="lg" />}
+                    />
                   </div>
                 ) : (
                   <div className={cx('empty')}>
-                    <UsersThreeIcon size={32} aria-hidden="true" />
+                    <UsersThreeIcon size={36} aria-hidden="true" />
                     <p>{t(people.length ? 'people.noMatchingMembers' : 'people.noMembers')}</p>
                     <Button
                       variant="outline"
@@ -145,53 +164,79 @@ export function PeopleSurface(): ReactElement {
                 )}
               </section>
             </TabsContent>
-            <TabsContent value="library" className={cx('catalog')}>
-              <nav className={cx('categories')} aria-label={t('people.categories')}>
-                <h2>{t('people.categories')}</h2>
-                <Button
-                  variant="ghost"
-                  className={cx('category')}
-                  aria-pressed={!activeCategory}
-                  onClick={() => setCategory('')}
-                >
-                  <span>{t('people.allProfiles')}</span>
-                  <span className={cx('count')}>{templates.length}</span>
-                </Button>
-                {categories.map((name) => (
+            <TabsContent value="library" className={cx('content')}>
+              <section className={cx('section')} aria-label={t('people.profiles')}>
+                <div className={cx('sectionHeading')}>
+                  <h2>{t('people.profiles')}</h2>
                   <Button
-                    key={name}
+                    disabled={!selectedTemplate}
+                    onClick={() => setCreatingTemplateId(selectedTemplate!.id)}
+                  >
+                    {t('people.recruit')}
+                  </Button>
+                </div>
+                <nav className={cx('categories')} aria-label={t('people.categories')}>
+                  <Button
                     variant="ghost"
                     className={cx('category')}
-                    aria-pressed={activeCategory === name}
-                    onClick={() => setCategory(name)}
+                    aria-pressed={!activeCategory}
+                    onClick={() => setCategory('')}
                   >
-                    <span>{name}</span>
-                    <span className={cx('count')}>
-                      {templates.filter((template) => template.categoryPath[0] === name).length}
-                    </span>
+                    <span>{t('people.allProfiles')}</span>
+                    <span className={cx('count')}>{templates.length}</span>
                   </Button>
-                ))}
-              </nav>
-              <section className={cx('results')} aria-label={t('people.profiles')}>
-                <div className={cx('resultHeading')}>
-                  <div>
-                    <h2>{activeCategory || t('people.allProfiles')}</h2>
-                    <p>{t('people.libraryDescription')}</p>
-                  </div>
-                </div>
-                {visibleTemplates.length ? (
-                  <div className={cx('grid')}>
-                    {visibleTemplates.map((template) => (
-                      <TalentCard
-                        key={template.id}
-                        template={template}
-                        onOpen={() => setDialog({ kind: 'profile', id: template.id })}
-                      />
-                    ))}
+                  {categories.map((name) => (
+                    <Button
+                      key={name}
+                      variant="ghost"
+                      className={cx('category')}
+                      aria-pressed={activeCategory === name}
+                      onClick={() => setCategory(name)}
+                    >
+                      <span>{name}</span>
+                      <span className={cx('count')}>
+                        {templates.filter((template) => template.categoryPath[0] === name).length}
+                      </span>
+                    </Button>
+                  ))}
+                </nav>
+                {selectedTemplate ? (
+                  <div className={cx('directory')}>
+                    <nav className={cx('roster')} aria-label={t('people.profiles')}>
+                      {visibleTemplates.map((template) => (
+                        <Button
+                          key={template.id}
+                          variant="ghost"
+                          className={cx('row')}
+                          aria-pressed={template.id === selectedTemplate.id}
+                          aria-label={t('people.viewProfileOf', { name: template.name })}
+                          onClick={() => setSelectedTemplateId(template.id)}
+                        >
+                          <span className={cx('professionIcon')}>
+                            <BriefcaseIcon size={26} aria-hidden="true" />
+                          </span>
+                          <span className={cx('rowIdentity')}>
+                            <strong>{template.name}</strong>
+                            <span>{template.categoryPath.join(' / ')}</span>
+                          </span>
+                        </Button>
+                      ))}
+                    </nav>
+                    <ProfileDetails
+                      name={selectedTemplate.name}
+                      specialty={selectedTemplate.categoryPath.join(' / ')}
+                      description={selectedTemplate.description}
+                      instructions={selectedTemplate.configuration.instructions}
+                      avatar={
+                        <span className={cx('professionPortrait')}>
+                          <BriefcaseIcon size={44} aria-hidden="true" />
+                        </span>
+                      }
+                    />
                   </div>
                 ) : (
                   <div className={cx('empty')}>
-                    <MagnifyingGlassIcon size={32} aria-hidden="true" />
+                    <MagnifyingGlassIcon size={36} aria-hidden="true" />
                     <p>
                       {t(
                         normalizedProfileQuery ? 'people.noMatchingProfiles' : 'people.noProfiles'
@@ -209,109 +254,48 @@ export function PeopleSurface(): ReactElement {
           </>
         )}
       </Tabs>
-      {dialog?.kind === 'profile' && selectedTemplate && (
-        <SettingsPanelDialog
-          open
-          title={selectedTemplate.name}
-          description={selectedTemplate.description}
-          onOpenChange={(open) => {
-            if (!open) setDialog(null)
-          }}
-          footer={
-            <Button onClick={() => setDialog({ kind: 'create', id: selectedTemplate.id })}>
-              {t('people.createMember')}
-            </Button>
-          }
-        >
-          <div className={cx('profile')}>
-            <p className={cx('profileCategory')}>{selectedTemplate.categoryPath.join(' / ')}</p>
-            <h3>{t('people.strengths')}</h3>
-            <div className={cx('tags')}>
-              {selectedTemplate.tags.map((tag) => (
-                <Tag key={tag} variant="secondary">
-                  {tag}
-                </Tag>
-              ))}
-            </div>
-            <Streamdown mode="static" controls={false} className={cx('methodology')}>
-              {selectedTemplate.configuration.instructions}
-            </Streamdown>
-          </div>
-        </SettingsPanelDialog>
-      )}
-      {dialog?.kind === 'create' && selectedTemplate && (
+      {creatingTemplate && (
         <PersonCreateDialog
-          template={selectedTemplate}
-          onClose={() => setDialog(null)}
-          onCreated={() => {
-            setDialog(null)
+          template={creatingTemplate}
+          onClose={() => setCreatingTemplateId(null)}
+          onCreated={(person) => {
+            setCreatingTemplateId(null)
+            setSelectedMemberId(person.id)
             setMemberQuery('')
             changeView('members')
           }}
         />
       )}
-      {dialog?.kind === 'member' && selectedPerson && (
-        <SettingsPanelDialog
-          open
-          title={selectedPerson.name}
-          description={selectedPerson.specialty}
-          onOpenChange={(open) => {
-            if (!open) setDialog(null)
-          }}
-        >
-          <div className={cx('profile')}>
-            <PersonAvatar name={selectedPerson.name} />
-            <p>{selectedPerson.description}</p>
-            <Streamdown mode="static" controls={false} className={cx('methodology')}>
-              {selectedPerson.configuration.instructions}
-            </Streamdown>
-          </div>
-        </SettingsPanelDialog>
-      )}
     </main>
   )
 }
 
-function MemberCard({ person, onOpen }: { person: Person; onOpen(): void }): ReactElement {
-  const { t } = useI18n()
+function ProfileDetails({
+  name,
+  specialty,
+  description,
+  instructions,
+  avatar,
+}: {
+  name: string
+  specialty: string
+  description: string
+  instructions: string
+  avatar: ReactNode
+}): ReactElement {
   return (
-    <article className={cx('card')}>
-      <div className={cx('identity')}>
-        <PersonAvatar name={person.name} />
+    <section className={cx('detail')} aria-label={name}>
+      <div className={cx('detailIdentity')}>
+        {avatar}
         <div>
-          <h3>{person.name}</h3>
-          <p>{person.specialty}</p>
+          <h3>{name}</h3>
+          <p>{specialty}</p>
         </div>
       </div>
-      <p className={cx('description')}>{person.description}</p>
-      <button
-        type="button"
-        className={cx('cardAction')}
-        onClick={onOpen}
-        aria-label={t('people.viewMember', { name: person.name })}
-      />
-    </article>
-  )
-}
-
-function TalentCard({
-  template,
-  onOpen,
-}: {
-  template: PersonTemplate
-  onOpen(): void
-}): ReactElement {
-  const { t } = useI18n()
-  return (
-    <article className={cx('card')}>
-      <h3>{template.name}</h3>
-      <button
-        type="button"
-        className={cx('cardAction')}
-        onClick={onOpen}
-        aria-label={t('people.viewProfileOf', { name: template.name })}
-      />
-      <p className={cx('description')}>{template.description}</p>
-    </article>
+      <p className={cx('description')}>{description}</p>
+      <Streamdown mode="static" controls={false} className={cx('methodology')}>
+        {instructions}
+      </Streamdown>
+    </section>
   )
 }

@@ -161,7 +161,7 @@ export function ChatTopBarControls({
                     aria-pressed={person.id === session.personId}
                     onClick={() => choosePerson(person.id)}
                   >
-                    <PersonAvatar name={person.name} />
+                    <PersonAvatar seed={person.id} />
                     <span className={styles.resourceText}>
                       <strong>{person.name}</strong>
                       <small>{person.specialty}</small>
@@ -211,11 +211,7 @@ export function ChatTopBarControls({
                 </div>
                 {session.personId ? (
                   <div className={styles.bindingRow}>
-                    {selected ? (
-                      <PersonAvatar name={selected.name} />
-                    ) : (
-                      <UserCircleIcon size={28} />
-                    )}
+                    {selected ? <PersonAvatar seed={selected.id} /> : <UserCircleIcon size={28} />}
                     <span className={styles.resourceText}>
                       <strong>
                         {selected?.name ??

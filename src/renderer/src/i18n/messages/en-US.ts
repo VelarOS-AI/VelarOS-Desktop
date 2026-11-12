@@ -2,6 +2,7 @@ import { conversationEnUSMessages, mergeConversationMessages } from '@velaros-ai
 
 export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, {
   people: {
+    directoryTitle: 'Talent center',
     createMember: 'Create member',
     addMember: 'Add member',
     recruit: 'Recruit',
@@ -12,13 +13,12 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     styleConcise: 'Concise',
     styleDetailed: 'Detailed',
     defaultFeatures: 'Default capabilities',
-    searchMembers: 'Search names, specialties or strengths',
+    searchMembers: 'Search members',
     members: 'My members',
     viewMember: 'View {name}',
     noMembers: 'No members yet. Choose a profile from the talent library to get started.',
     noMatchingMembers: 'No matching members',
     title: 'Talent library',
-    libraryDescription: 'Choose a profile to create a member with their own identity and memory.',
     browseProfiles: 'Browse talent library',
     directoryViews: 'Members and talent',
     clearSearch: 'Clear search',
@@ -52,13 +52,12 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       page: 'Page {page}',
     },
 
-    searchProfiles: 'Search roles and strengths',
+    searchProfiles: 'Search talent',
     categories: 'Talent categories',
     allProfiles: 'All talent',
     profiles: 'Talent profiles',
     noMatchingProfiles: 'No matching profiles. Try another keyword.',
     noProfiles: 'No profiles available',
-    strengths: 'Strengths',
     viewProfileOf: 'View {name} profile',
   },
   taskUsage: {
@@ -248,9 +247,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     contextCapacityProvisional:
       'Model capacity is unconfirmed. Usage reflects a provisional budget that adjusts after a context limit response.',
     contextTokenEstimate: 'Tokens',
-  },
-  teams: {
-    title: 'Teams',
   },
   workspace: {
     chatLoadFailed:
