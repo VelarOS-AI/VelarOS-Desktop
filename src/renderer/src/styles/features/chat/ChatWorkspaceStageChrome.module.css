@@ -1,16 +1,7 @@
 @reference "@/styles/index.css";
 
 .root {
-  @apply relative flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card;
-}
-
-.reopenFiles {
-  position: absolute;
-  top: 10px;
-  right: 12px;
-  z-index: 10;
-  border: 1px solid var(--border);
-  background: var(--card);
+  @apply flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card;
 }
 
 .content {

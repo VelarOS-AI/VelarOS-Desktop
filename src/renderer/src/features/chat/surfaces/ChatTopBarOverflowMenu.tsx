@@ -6,6 +6,7 @@ import { WrenchIcon } from '@phosphor-icons/react/dist/csr/Wrench'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitives/overlays/Popover'
 
+import { ChromeBrowserIcon } from '@/components/ChromeBrowserIcon'
 import { useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 
@@ -24,32 +25,32 @@ interface ChatTopBarOverflowMenuProps {
   sessionStarted: boolean
   debugOpen: boolean
   onToggleDebugPane?: (open: boolean) => void
+  onOpenBrowser(): Promise<boolean>
+  browserBusy: boolean
 }
 
-/**
- * 聊天页右上角的「⋯」溢出菜单 —— **低频开关的唯一收纳处**。
- *
- * 顶栏右侧原来是一排平铺图标：舞台按钮之外还挂着指令记账本、调试面板扳手。这些低频入口统一收进
- * 一个菜单，顶栏只留高频的舞台控制。长期记忆的开关与浏览在设置页，不在这里。
- */
+/** 顶栏更多菜单，集中提供浏览器、工作笔记、命令台与调试入口。 */
 export function ChatTopBarOverflowMenu({
   sessionId,
   sessionStarted,
   debugOpen,
   onToggleDebugPane,
-}: ChatTopBarOverflowMenuProps): Nullable<ReactElement> {
+  onOpenBrowser,
+  browserBusy,
+}: ChatTopBarOverflowMenuProps): ReactElement {
   const { t } = useStableGlobalMessageTranslate()
   const { debugFeaturesEnabled } = useRendererPreferences()
   const commandConsoleOpen = useChatCommandConsoleOpen()
-  // 有命令开着控制台收输入：「⋯」上挂个点，命令台那一行标出几条。
+  // 命令等待输入时，在入口和菜单项显示状态。
   const awaitingInput = useChatCommandConsoleAwaitingInput()
   const [open, setOpen] = useState(false)
   const showWorkspaceItems = sessionStarted
   const showDebugItem = debugFeaturesEnabled && !!onToggleDebugPane
 
-  // 命令台恒在（它不依赖会话内容，空会话也能翻历史命令），所以这里不再判「全空则不渲染」。
-
   const menuLabel = t('chat.topBarMoreActions')
+  const openBrowser = async (): Promise<void> => {
+    if (await onOpenBrowser()) setOpen(false)
+  }
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -81,6 +82,15 @@ export function ChatTopBarOverflowMenu({
         className={styles.overflowPanel}
       >
         <nav className={styles.overflowMenuList} aria-label={menuLabel}>
+          <button
+            type="button"
+            role="menuitem"
+            disabled={browserBusy}
+            onClick={() => void openBrowser()}
+          >
+            <ChromeBrowserIcon size={17} />
+            <span>{t('workbench.browser')}</span>
+          </button>
           {showWorkspaceItems && <WorkspaceNotebook sessionId={sessionId} />}
           <button
             type="button"

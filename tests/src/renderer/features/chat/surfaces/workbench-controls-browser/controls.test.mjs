@@ -38,7 +38,7 @@ const boundaryModules = {
 }
 
 test(
-  'one workbench entry binds people and projects while the real file area preserves drafts and layout',
+  'top-bar tools and flat bindings keep browser access and file drafts available',
   { timeout: 90_000 },
   async () => {
     const screenshots = resolve('.velaros/workspace/workbench-controls')
@@ -55,13 +55,15 @@ test(
         await page.setViewportSize({ width: 1280, height: 800 })
         await page.goto(url)
         const entry = page.getByRole('button', { name: '工作台', exact: true })
+        const toolbar = page.locator('.controls-toolbar')
         await entry.waitFor()
-        assert.equal(await page.locator('.controls-toolbar button').count(), 1)
+        assert.equal(await toolbar.locator('button').count(), 3)
         await entry.click()
         await page.getByText('未绑定人员', { exact: true }).waitFor()
         await page.getByText('未绑定项目', { exact: true }).waitFor()
         await page.screenshot({ path: resolve(screenshots, '01-empty.png') })
-        await page.getByRole('button', { name: '浏览器', exact: true }).click()
+        await toolbar.locator('[data-tour-id="chat-topbar-more"]').click()
+        await page.getByRole('menuitem', { name: '浏览器', exact: true }).click()
         await entry.click()
         await page.getByRole('button', { name: '绑定人员', exact: true }).click()
         await page.getByRole('textbox', { name: '搜索已创建的人员' }).fill('林乔')
@@ -125,8 +127,8 @@ test(
           false
         )
         await page.getByRole('button', { name: '切换文件树', exact: true }).click()
-        await page.getByRole('button', { name: '收起文件面板', exact: true }).click()
-        await page.getByRole('button', { name: '打开文件面板', exact: true }).click()
+        await toolbar.getByRole('button', { name: '收起文件面板', exact: true }).click()
+        await toolbar.getByRole('button', { name: '打开文件面板', exact: true }).click()
         assert.equal(
           await page.getByRole('textbox', { name: '文件内容' }).inputValue(),
           '未保存的项目草稿'
@@ -144,8 +146,10 @@ test(
         await page.setViewportSize({ width: 1280, height: 800 })
         await page.screenshot({ path: resolve(screenshots, '03-files.png') })
         await entry.click()
-        const browserButton = page.getByRole('button', { name: '浏览器', exact: true })
+        await toolbar.locator('[data-tour-id="chat-topbar-more"]').click()
+        const browserButton = page.getByRole('menuitem', { name: '浏览器', exact: true })
         assert.equal(await browserButton.locator('svg circle').count(), 2)
+        await page.screenshot({ path: resolve(screenshots, '05-more.png') })
         await browserButton.click()
         const snapshot = await page.evaluate(() => window.controlsProof.snapshot())
         const browserCalls = snapshot.calls.filter(

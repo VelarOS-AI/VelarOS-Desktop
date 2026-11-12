@@ -168,18 +168,6 @@ export function ChatWorkspaceStageChrome({
   const rootLabel = selectedRoot?.split(/[\\/]/).filter(Boolean).at(-1)
   return (
     <section className={styles.root}>
-      {!open && (
-        <IconButton
-          size="icon-sm"
-          variant="ghost"
-          className={styles.reopenFiles}
-          label={t('workbench.showFiles')}
-          title={t('workbench.showFiles')}
-          onClick={reveal}
-        >
-          <SidebarSimpleIcon size={18} />
-        </IconButton>
-      )}
       <div
         ref={layout.contentRef}
         className={styles.content}

@@ -145,6 +145,7 @@ function MainApp(): ReactElement {
                   <Suspense fallback={null}>
                     <LazyChatTopBarControls
                       resources={resources}
+                      filesOpen={filesOpen}
                       onFilesOpenChange={onFilesOpenChange}
                       debugOpen={debugOpen}
                       onToggleDebugPane={setDebugOpen}

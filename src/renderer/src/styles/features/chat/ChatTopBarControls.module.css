@@ -73,14 +73,18 @@
   background: color-mix(in srgb, var(--status-blue) 14%, transparent);
 }
 
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
 .resourcePanel {
   width: min(320px, calc(100vw - 24px));
   padding: 12px;
 }
 .resourceHeader,
 .resourceHeader > div,
-.sectionHeading,
-.resourceFooter {
+.sectionHeading {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -148,9 +152,6 @@
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
-.bindingRow {
-  background: color-mix(in srgb, var(--muted) 55%, transparent);
-}
 .resourceRow > svg,
 .bindingRow > svg {
   flex: none;
@@ -196,20 +197,6 @@
 }
 .projectRow > button:first-child {
   flex: 1;
-}
-.resourceFooter {
-  gap: 6px;
-  padding-top: 8px;
-  border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
-}
-.browserButton {
-  flex: 1;
-  justify-content: flex-start;
-  gap: 8px;
-}
-.browserButton > svg:last-child {
-  margin-left: auto;
-  color: var(--muted-foreground);
 }
 .personPicker {
   display: flex;

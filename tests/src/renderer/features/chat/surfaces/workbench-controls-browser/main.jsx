@@ -130,6 +130,7 @@ function Fixture() {
       <header className="controls-toolbar">
         <ChatTopBarControls
           resources={resources}
+          filesOpen={open}
           onFilesOpenChange={setOpen}
           debugOpen={false}
           onToggleDebugPane={noop}
