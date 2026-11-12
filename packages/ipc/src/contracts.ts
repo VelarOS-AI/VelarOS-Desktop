@@ -1,5 +1,4 @@
 import type {
-  BrowserPageNavigationResult,
   BrowserPageZoomResult,
   BrowserScreenshotArtifact,
   BrowserUserScriptMutationResult,
@@ -377,7 +376,7 @@ export type IpcRequestContracts = {
   >
   [IpcChannel.Browser_NavigatePage]: IpcRequestContract<
     DesktopBrowserPageNavigationRequest,
-    Result<BrowserPageNavigationResult>
+    Result<void>
   >
   [IpcChannel.Browser_OpenHome]: IpcRequestContract<
     DesktopSessionRequest,

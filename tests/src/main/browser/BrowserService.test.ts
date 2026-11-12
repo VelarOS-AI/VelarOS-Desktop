@@ -55,6 +55,7 @@ async function fixture(t: TestContext) {
     closed: [] as string[],
     closedAll: 0,
     hidden: new Set<(sessionId: string) => void>(),
+    changed: new Set<(sessionId: string) => void>(),
     visible: new Set<string>(),
     zoom: new Map<string, number>(),
     loaded: new Map<string, string>(),
@@ -108,6 +109,10 @@ async function fixture(t: TestContext) {
       onHidden: (listener) => {
         pages.hidden.add(listener)
         return () => pages.hidden.delete(listener)
+      },
+      onChanged: (listener) => {
+        pages.changed.add(listener)
+        return () => pages.changed.delete(listener)
       },
       onZoomRequested: (listener) => {
         pages.zoomRequested.add(listener)
@@ -400,15 +405,34 @@ void test('opening the browser home navigates the same native page without relea
   await f.service.enterSite('main', 'https://example.com/books')
   await f.service.showSessionWindow('main')
   const contents = f.pages.contents.get('main')
+  f.answers.getTurnContextSnapshot = (): BrowserTurnContextSnapshot => ({
+    url: 'https://example.com/books',
+    title: 'Failed page',
+    loadState: 'error',
+    lastNavigationError: {
+      url: 'https://example.com/books',
+      errorCode: 503,
+      errorDescription: 'HTTP 503',
+    },
+    visible: true,
+    viewport: null,
+    pendingEvents: { dialog: 0, download: 0, permission: 0 },
+    recentErrorCount: 1,
+    capturedAt: 1,
+  })
   const state = await f.service.openHome('main')
   assert.equal(f.pages.contents.get('main'), contents)
   assert.equal(state.site, null)
-  assert.equal(state.url, 'about:blank')
+  assert.equal(state.url, '')
+  assert.equal(state.title, '')
+  assert.equal(state.error, null)
   assert.equal(state.visible, true)
   assert.equal(f.called('closeSession').length, 0)
   assert.deepEqual(f.pages.closed, [])
   f.callbacks().onSessionSiteChange('main', 'about:blank')
   assert.equal(f.service.getSite('main'), null)
+  f.callbacks().onSessionPageReady('main', 'https://example.com/books')
+  assert.equal(f.service.getSite('main')?.url, 'https://example.com/books')
   await f.service.conversation('main').port(new AbortController().signal).leaveSite()
   assert.deepEqual(f.pages.closed, ['main'])
 })

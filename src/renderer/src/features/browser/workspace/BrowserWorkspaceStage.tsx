@@ -207,7 +207,7 @@ export function BrowserWorkspaceStage({
     return () => window.removeEventListener('keydown', handleKey, true)
   }, [actions, hasPage])
 
-  const errorCode = error?.match(/\b[A-Z][A-Z0-9_]{2,}\b/)?.[0]
+  const errorCode = error?.match(/\bHTTP\s+\d{3}\b|\b[A-Z][A-Z0-9_]{2,}\b/)?.[0]
   return (
     <div className={styles.viewportShell}>
       <div

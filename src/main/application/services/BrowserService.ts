@@ -20,7 +20,6 @@ import {
 import {
   type BrowserCaptureScreenshotOptions,
   BrowserFileLimits,
-  type BrowserPageNavigationResult,
   type BrowserPagePreviewFrame,
   type BrowserPageZoomOptions,
   type BrowserPageZoomResult,
@@ -72,6 +71,7 @@ export interface BrowserSessionPagesApi {
   close(sessionId: string): Promise<void>
   closeAll(): Promise<void>
   onHidden(listener: (sessionId: string) => void): () => void
+  onChanged(listener: (sessionId: string, committedUrl?: string) => void): () => void
   onZoomRequested(
     listener: (sessionId: string, options: BrowserPageZoomOptions) => void
   ): () => void
@@ -126,7 +126,7 @@ export interface BrowserServiceApi {
     path: string,
     maxChars?: number
   ): Promise<ProjectReadFileResult>
-  navigatePage(request: DesktopBrowserPageNavigationRequest): Promise<BrowserPageNavigationResult>
+  navigatePage(request: DesktopBrowserPageNavigationRequest): Promise<void>
   /** 主任务复用产品会话的内部页面。 */
   conversation(sessionId: string): ConversationBrowser
   /** 子任务使用独立外部页面，并在其上下文关闭时回收。 */
@@ -160,6 +160,7 @@ export class BrowserService implements BrowserServiceApi {
   >()
   private readonly releaseHidden: () => void
   private readonly releaseZoom: () => void
+  private readonly releaseChanged: () => void
 
   public constructor(private readonly options: BrowserServiceOptions) {
     this.runtime = options.createRuntime({
@@ -169,9 +170,8 @@ export class BrowserService implements BrowserServiceApi {
         else this.recordSite(sessionId, url)
       },
       onSessionPageReady: (sessionId, url) => {
-        const site = this.sites.get(sessionId)
-        if (site) void this.userScripts.inject(sessionId, site, url)
-        this.notify(this.siteListeners, (listener) => listener(sessionId))
+        const site = this.recordSite(sessionId, url)
+        void this.userScripts.inject(sessionId, site, url)
       },
       onSessionViewportChange: (sessionId) =>
         this.notify(this.siteListeners, (listener) => listener(sessionId)),
@@ -198,6 +198,15 @@ export class BrowserService implements BrowserServiceApi {
       void this.setPageZoom(sessionId, options).catch((error) =>
         this.log.caught('Failed to zoom browser page', error)
       )
+    })
+    this.releaseChanged = options.pages.onChanged((sessionId, committedUrl) => {
+      // 新 guest 的初始空白导航不代表用户离开正在请求的站点。
+      if (
+        !options.pages.get(sessionId) ||
+        (committedUrl === 'about:blank' && this.runtime.getTurnContextSnapshot(sessionId))
+      )
+        this.clearSite(sessionId)
+      this.notify(this.siteListeners, (listener) => listener(sessionId))
     })
     this.userScripts = new BrowserUserScriptService(this.runtime, options.userScriptsPath)
   }
@@ -243,16 +252,17 @@ export class BrowserService implements BrowserServiceApi {
   public getSessionState(sessionId: string): DesktopBrowserSessionState {
     const page = this.options.pages.get(sessionId)
     const contents = page?.webContents
+    const site = this.getSite(sessionId)
     const snapshot = this.runtime.getTurnContextSnapshot(sessionId)
     return {
-      site: this.getSite(sessionId),
-      url: contents?.getURL() ?? '',
-      title: contents?.getTitle() ?? '',
+      site,
+      url: site ? contents?.getURL() || site.url : '',
+      title: site ? (contents?.getTitle() ?? '') : '',
       visible: page?.visible ?? false,
       loading: contents?.isLoading() ?? false,
       canGoBack: contents?.navigationHistory.canGoBack() ?? false,
       canGoForward: contents?.navigationHistory.canGoForward() ?? false,
-      error: snapshot?.lastNavigationError?.errorDescription ?? null,
+      error: site ? (snapshot?.lastNavigationError?.errorDescription ?? null) : null,
       viewport: snapshot?.viewport ?? null,
       zoomFactor: contents?.getZoomFactor() ?? 1,
     }
@@ -365,13 +375,17 @@ export class BrowserService implements BrowserServiceApi {
     )
   }
 
-  public navigatePage(
-    request: DesktopBrowserPageNavigationRequest
-  ): Promise<BrowserPageNavigationResult> {
-    return this.runtime.navigatePage(request.sessionId, this.requireSite(request.sessionId), {
-      action: request.action,
-      url: request.url,
-    })
+  /** 手动导航交给当前页面的原生历史；模型操作仍走运行时端口。 */
+  public async navigatePage(request: DesktopBrowserPageNavigationRequest): Promise<void> {
+    if (request.action === 'goto') {
+      await this.enterSite(request.sessionId, request.url ?? '')
+      return
+    }
+    const contents = await this.options.pages.ensure(request.sessionId)
+    const history = contents.navigationHistory
+    if (request.action === 'back' && history.canGoBack()) history.goBack()
+    else if (request.action === 'forward' && history.canGoForward()) history.goForward()
+    else if (request.action === 'reload') contents.reload()
   }
 
   public conversation(sessionId: string): ConversationBrowser {
@@ -422,6 +436,7 @@ export class BrowserService implements BrowserServiceApi {
     this.externalSessions.clear()
     this.releaseHidden()
     this.releaseZoom()
+    this.releaseChanged()
     this.runtime.dispose()
     await this.options.pages.closeAll()
   }

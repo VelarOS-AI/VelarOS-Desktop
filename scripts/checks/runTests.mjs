@@ -11,6 +11,8 @@ const started = performance.now()
 const deadline = qualityDeadline(280_000)
 const NativeTests = new Set([
   'tests/src/main/adapters/windows/ApplicationClose.electron.test.mjs',
+  'tests/src/main/adapters/windows/BrowserSessionWindows.electron.test.mjs',
+  'tests/src/main/browser/BrowserWindow.electron.test.mjs',
   'tests/scripts/browser/navigation-stability.test.mjs',
   'tests/scripts/browser/pptx-chart-layout.test.mjs',
   'tests/scripts/conversation/restart.test.mjs',

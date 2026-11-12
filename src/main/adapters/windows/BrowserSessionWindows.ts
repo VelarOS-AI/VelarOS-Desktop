@@ -34,10 +34,11 @@ interface SessionWindowSlot {
   current: Nullable<SessionWindow>
 }
 
-/** 每个会话的独立窗口只创建一张 guest 页面；原界面的浮层与缩放由 DOM 正常合成。 */
+/** 每个会话的独立窗口同时只接入一张 guest；浮层与缩放由 DOM 正常合成。 */
 export class BrowserSessionWindows implements BrowserSessionPagesApi {
   private readonly sessions = new Map<string, SessionWindowSlot>()
   private readonly hiddenListeners = new Set<(sessionId: string) => void>()
+  private readonly changedListeners = new Set<(sessionId: string, committedUrl?: string) => void>()
   private readonly zoomListeners = new Set<
     (sessionId: string, options: BrowserPageZoomOptions) => void
   >()
@@ -122,6 +123,11 @@ export class BrowserSessionWindows implements BrowserSessionPagesApi {
     return () => this.hiddenListeners.delete(listener)
   }
 
+  public onChanged(listener: (sessionId: string, committedUrl?: string) => void): () => void {
+    this.changedListeners.add(listener)
+    return () => this.changedListeners.delete(listener)
+  }
+
   public onZoomRequested(
     listener: (sessionId: string, options: BrowserPageZoomOptions) => void
   ): () => void {
@@ -141,7 +147,7 @@ export class BrowserSessionWindows implements BrowserSessionPagesApi {
   }
 
   private async create(sessionId: string, slot: SessionWindowSlot): Promise<SessionWindow> {
-    const page = Promise.withResolvers<Nullable<WebContents>>()
+    let page = Promise.withResolvers<Nullable<WebContents>>()
     try {
       await this.options.createWindow({
         width: 1280,
@@ -162,27 +168,51 @@ export class BrowserSessionWindows implements BrowserSessionPagesApi {
             panels: new Map(),
           }
           slot.current = current
-          let pageClaimed = false
+          let attaching = false
           window.webContents.on('will-attach-webview', (event, preferences, params) => {
             if (
-              pageClaimed ||
+              attaching ||
+              (current.contents && !current.contents.isDestroyed()) ||
               params.src !== 'about:blank' ||
               params.partition !== SharedBrowserPartition
             ) {
               event.preventDefault()
               return
             }
-            pageClaimed = true
+            attaching = true
             delete preferences.preload
             preferences.nodeIntegration = false
             preferences.contextIsolation = true
             preferences.sandbox = true
             preferences.backgroundThrottling = false
           })
-          window.webContents.once('did-attach-webview', (_event, contents) => {
+          window.webContents.on('did-attach-webview', (_event, contents) => {
+            attaching = false
             current.contents = contents
             this.observeZoom(sessionId, contents)
+            // 运行时先处理同一次原生事件，再读取状态；不复制导航或加载状态。
+            const changed = (committedUrl?: string): void => {
+              queueMicrotask(() => {
+                for (const listener of this.changedListeners) listener(sessionId, committedUrl)
+              })
+            }
+            contents.on('did-start-loading', () => changed())
+            contents.on('did-stop-loading', () => changed())
+            contents.on('did-fail-load', () => changed())
+            contents.on('page-title-updated', () => changed())
+            contents.on('did-navigate', (_event, url) => changed(url))
+            contents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
+              if (isMainFrame) changed(url)
+            })
+            contents.once('destroyed', () => {
+              if (window.isDestroyed()) return
+              current.contents = null
+              page = Promise.withResolvers<Nullable<WebContents>>()
+              current.page = page.promise
+              changed()
+            })
             page.resolve(contents)
+            changed()
           })
           window.on('close', (event) => {
             if (this.options.isShuttingDown()) return

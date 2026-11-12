@@ -53,7 +53,12 @@ export function useBrowserWindow(sessionId: string) {
   })
   const applyState = useMemoizedFn((next: DesktopBrowserSessionState): void => {
     if (!mounted.current) return
-    if (next.viewport && !sameViewport(next.viewport, expectedViewport.current)) {
+    if (
+      next.viewport &&
+      state?.viewport &&
+      !sameViewport(next.viewport, state.viewport) &&
+      !sameViewport(next.viewport, expectedViewport.current)
+    ) {
       expectedViewport.current = null
       setViewMode(null)
     }

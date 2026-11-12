@@ -1,7 +1,6 @@
 import type {
   BrowserCaptureScreenshotOptions,
   BrowserPageNavigationOptions,
-  BrowserPageNavigationResult,
   BrowserPageZoomOptions,
   BrowserPageZoomResult,
   BrowserScreenshotArtifact,
@@ -342,7 +341,7 @@ interface RendererIpcMethodTable {
   navigateBrowserPage: (
     sessionId: string,
     options: BrowserPageNavigationOptions
-  ) => Promise<Result<BrowserPageNavigationResult>>
+  ) => Promise<Result<void>>
 
   enterBrowserSite: (sessionId: string, url: string) => Promise<Result<DesktopBrowserSessionState>>
 
