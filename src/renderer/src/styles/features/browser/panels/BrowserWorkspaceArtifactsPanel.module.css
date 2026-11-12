@@ -1,0 +1,379 @@
+/* 独立窗口里铺满：顶栏；下面左边按种类分，中间是内容，选中一项右边出预览。 */
+.window {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  color: var(--foreground);
+  background: var(--background);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-3);
+  padding: var(--ui-space-3) var(--ui-space-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.titleStack {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.titleRow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+}
+
+.title {
+  font-size: var(--ui-font-heading);
+  font-weight: 650;
+}
+
+.meta {
+  overflow: hidden;
+  color: var(--muted-foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.headerActions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--ui-space-1);
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.kinds {
+  display: flex;
+  width: 10.5rem;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--ui-space-2);
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+}
+
+.kind {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--ui-radius-control);
+  color: var(--muted-foreground);
+  background: transparent;
+  font-size: var(--ui-font-body-md);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--ui-transition-fast);
+}
+
+.kind:hover {
+  color: var(--foreground);
+  background: var(--muted);
+}
+
+.kind[data-active='true'] {
+  color: var(--foreground);
+  background: var(--accent);
+  font-weight: 600;
+}
+
+.kindIcon {
+  display: inline-flex;
+}
+
+.kindLabel {
+  flex: 1;
+}
+
+.kindCount {
+  color: var(--muted-foreground);
+  font-size: var(--ui-font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.content {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  padding: var(--ui-space-4);
+  overflow-y: auto;
+}
+
+.error {
+  display: block;
+  margin-bottom: var(--ui-space-3);
+  color: var(--status-red);
+}
+
+.empty {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ui-space-3);
+  color: var(--muted-foreground);
+}
+
+/* 截图墙：卡片随窗口宽度自动排列。 */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  gap: var(--ui-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-panel);
+  color: inherit;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--ui-transition-fast);
+}
+
+.card:hover {
+  background: var(--muted);
+}
+
+.card[data-selected='true'] {
+  border-color: color-mix(in srgb, var(--status-blue) 45%, var(--border));
+  background: color-mix(in srgb, var(--status-blue) 7%, transparent);
+}
+
+.thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius-control);
+  background: var(--muted);
+}
+
+/* 网页没设底色时截图是透明的，按浏览器的默认画布垫成白的。 */
+.thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #fff;
+  object-fit: cover;
+  object-position: top center;
+}
+
+.thumbPlaceholder {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted-foreground);
+}
+
+.cardText {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ui-space-2);
+  padding: 0 2px;
+}
+
+.cardTime {
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardSize {
+  flex: 0 0 auto;
+  color: var(--muted-foreground);
+  font-size: var(--ui-font-caption);
+}
+
+/* 截图以外一行一个。 */
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  padding: var(--ui-space-2) 10px;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-control);
+  color: inherit;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--muted);
+}
+
+.row[data-selected='true'] {
+  border-color: color-mix(in srgb, var(--status-blue) 45%, var(--border));
+  background: color-mix(in srgb, var(--status-blue) 7%, transparent);
+}
+
+.rowIcon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--muted-foreground);
+}
+
+.rowText {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.rowName,
+.rowPath {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowName {
+  font-weight: 550;
+}
+
+.rowPath,
+.rowMeta {
+  color: var(--muted-foreground);
+  font-size: var(--ui-font-caption);
+}
+
+.rowMeta {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 右边的预览：图看大图，文字看内容；底下是操作。 */
+.preview {
+  display: flex;
+  width: 20rem;
+  min-height: 0;
+  flex: 0 0 auto;
+  flex-direction: column;
+  border-left: 1px solid var(--border);
+}
+
+.previewHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-3) var(--ui-space-3) var(--ui-space-2) var(--ui-space-4);
+}
+
+.previewTitleStack {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.previewTitle {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.previewMeta {
+  color: var(--muted-foreground);
+  font-size: var(--ui-font-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.previewBody {
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--ui-space-4) var(--ui-space-3);
+  overflow: auto;
+}
+
+.previewImageButton {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.previewImage {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  background: #fff;
+  border-radius: var(--ui-radius-control);
+}
+
+.previewText {
+  margin: 0;
+  padding: 10px;
+  border-radius: var(--ui-radius-control);
+  background: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.previewPlaceholder {
+  display: flex;
+  min-height: 10rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ui-space-2);
+  color: var(--muted-foreground);
+  text-align: center;
+}
+
+.previewActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 10px var(--ui-space-4);
+  border-top: 1px solid var(--border);
+}

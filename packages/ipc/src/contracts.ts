@@ -1,4 +1,11 @@
-import type { BrowserPageNavigationResult } from '@velaros-ai/capabilities/browser/contracts'
+import type {
+  BrowserPageNavigationResult,
+  BrowserPageZoomResult,
+  BrowserScreenshotArtifact,
+  BrowserUserScriptMutationResult,
+  BrowserViewportResult,
+  ProjectReadFileResult,
+} from '@velaros-ai/capabilities/browser/contracts'
 import type { Result } from '@velaros-ai/velaros/core/result'
 import type {
   ShellBackgroundTaskQueryOptions,
@@ -29,12 +36,20 @@ import type {
 } from './chatPersistenceContracts'
 import type { DesktopUpdateState } from './desktopAppContracts'
 import {
+  type BrowserWorkspaceArtifactsOverview,
   type DesktopBrowserPageCaptureFreezeEvent,
   type DesktopBrowserPageCaptureFrozenRequest,
   type DesktopBrowserPageNavigationRequest,
+  type DesktopBrowserPageZoomRequest,
+  type DesktopBrowserPanelWindowRequest,
+  type DesktopBrowserScreenshotRequest,
   type DesktopBrowserSessionState,
   type DesktopBrowserSiteChangedEvent,
   type DesktopBrowserSiteRequest,
+  type DesktopBrowserUserScriptsRequest,
+  type DesktopBrowserViewportRequest,
+  type DesktopBrowserWorkspaceArtifactsRequest,
+  type DesktopBrowserWorkspaceFileRequest,
 } from './desktopBrowserContracts'
 import {
   type ChatDebugTracePage,
@@ -348,6 +363,10 @@ export type IpcRequestContracts = {
     DesktopSessionRequest,
     Result<DesktopBrowserSessionState>
   >
+  [IpcChannel.Browser_ShowPanelWindow]: IpcRequestContract<
+    DesktopBrowserPanelWindowRequest,
+    Result<void>
+  >
   [IpcChannel.Browser_GetSessionState]: IpcRequestContract<
     DesktopSessionRequest,
     Result<DesktopBrowserSessionState>
@@ -355,6 +374,34 @@ export type IpcRequestContracts = {
   [IpcChannel.Browser_NavigatePage]: IpcRequestContract<
     DesktopBrowserPageNavigationRequest,
     Result<BrowserPageNavigationResult>
+  >
+  [IpcChannel.Browser_OpenHome]: IpcRequestContract<
+    DesktopSessionRequest,
+    Result<DesktopBrowserSessionState>
+  >
+  [IpcChannel.Browser_SetViewport]: IpcRequestContract<
+    DesktopBrowserViewportRequest,
+    Result<BrowserViewportResult>
+  >
+  [IpcChannel.Browser_SetPageZoom]: IpcRequestContract<
+    DesktopBrowserPageZoomRequest,
+    Result<BrowserPageZoomResult>
+  >
+  [IpcChannel.Browser_CapturePageScreenshot]: IpcRequestContract<
+    DesktopBrowserScreenshotRequest,
+    Result<BrowserScreenshotArtifact>
+  >
+  [IpcChannel.Browser_ManageUserScripts]: IpcRequestContract<
+    DesktopBrowserUserScriptsRequest,
+    Result<BrowserUserScriptMutationResult>
+  >
+  [IpcChannel.Browser_GetWorkspaceArtifacts]: IpcRequestContract<
+    DesktopBrowserWorkspaceArtifactsRequest,
+    Result<BrowserWorkspaceArtifactsOverview>
+  >
+  [IpcChannel.Browser_ReadWorkspaceFile]: IpcRequestContract<
+    DesktopBrowserWorkspaceFileRequest,
+    Result<ProjectReadFileResult>
   >
   [IpcChannel.Browser_EnterSite]: IpcRequestContract<
     DesktopBrowserSiteRequest,

@@ -123,7 +123,15 @@ export enum IpcChannel {
 
   // Browser
   Browser_ShowSessionWindow = 'browser:show-session-window',
+  Browser_ShowPanelWindow = 'browser:show-panel-window',
   Browser_GetSessionState = 'browser:get-session-state',
+  Browser_OpenHome = 'browser:open-home',
+  Browser_SetViewport = 'browser:set-viewport',
+  Browser_SetPageZoom = 'browser:set-page-zoom',
+  Browser_CapturePageScreenshot = 'browser:capture-page-screenshot',
+  Browser_ManageUserScripts = 'browser:manage-user-scripts',
+  Browser_GetWorkspaceArtifacts = 'browser:get-workspace-artifacts',
+  Browser_ReadWorkspaceFile = 'browser:read-workspace-file',
   Browser_NavigatePage = 'browser:navigate-page',
   Browser_EnterSite = 'browser:enter-site',
   Browser_SiteChanged = 'browser:site-changed',

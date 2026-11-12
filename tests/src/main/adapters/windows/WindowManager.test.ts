@@ -4,31 +4,35 @@ import { resolve } from 'node:path'
 
 import { mock, test } from 'bun:test'
 
+import { SharedBrowserPartition } from '@shared/browser/browserPartition'
+
 const created: TestWindow[] = []
 let loadFailure: Nullable<Error> = null
 let navigationFailure: Nullable<Error> = null
 let shuttingDown = false
 let blockUnload = false
 let quitRequests = 0
-const views: TestView[] = []
-class TestView {
-  public visible = true
-  public bounds: Nullable<Electron.Rectangle> = null
-  public destroyed = false
-  public readonly webContents = {
-    isDestroyed: () => this.destroyed,
-    close: () => {
-      this.destroyed = true
-    },
+const guests: TestGuest[] = []
+let guestAttachment: Nullable<{ entered(): void; ready: Promise<void> }> = null
+
+class TestGuest extends EventEmitter {
+  public readonly id = 10_000 + guests.length
+  private destroyed = false
+
+  constructor(public readonly preferences: Electron.WebPreferences) {
+    super()
+    guests.push(this)
   }
-  constructor() {
-    views.push(this)
+  public isDestroyed(): boolean {
+    return this.destroyed
   }
-  public setBounds(bounds: Electron.Rectangle): void {
-    this.bounds = bounds
+  public destroy(): void {
+    if (this.destroyed) return
+    this.destroyed = true
+    this.emit('destroyed')
   }
-  public setVisible(visible: boolean): void {
-    this.visible = visible
+  public close(): void {
+    this.destroy()
   }
 }
 
@@ -39,7 +43,7 @@ class TestWindow extends EventEmitter {
     executeJavaScript(expression: string): Promise<void>
     setWindowOpenHandler(): void
   }
-  public readonly contentView = { addChildView: (_view: TestView) => {} }
+  public guest: Nullable<TestGuest> = null
   public focusCount = 0
   public readonly expressions: string[] = []
   private destroyed = false
@@ -63,10 +67,38 @@ class TestWindow extends EventEmitter {
     return created.filter((window) => !window.isDestroyed())
   }
   public async loadFile(): Promise<void> {
-    if (loadFailure) throw loadFailure
+    await this.loadRenderer()
   }
   public async loadURL(): Promise<void> {
+    await this.loadRenderer()
+  }
+  private async loadRenderer(): Promise<void> {
     if (loadFailure) throw loadFailure
+    if (!this.options.webPreferences?.webviewTag) return
+    if (guestAttachment) {
+      guestAttachment.entered()
+      await guestAttachment.ready
+    }
+    const event = {
+      defaultPrevented: false,
+      preventDefault() {
+        this.defaultPrevented = true
+      },
+    }
+    const preferences: Electron.WebPreferences = {
+      preload: 'untrusted.js',
+      nodeIntegration: true,
+      contextIsolation: false,
+      sandbox: false,
+      backgroundThrottling: true,
+    }
+    this.webContents.emit('will-attach-webview', event, preferences, {
+      src: 'about:blank',
+      partition: SharedBrowserPartition,
+    })
+    if (event.defaultPrevented) return
+    this.guest = new TestGuest(preferences)
+    this.webContents.emit('did-attach-webview', {}, this.guest)
   }
   public isDestroyed(): boolean {
     return this.destroyed
@@ -74,6 +106,7 @@ class TestWindow extends EventEmitter {
   public destroy(): void {
     if (this.destroyed) return
     this.destroyed = true
+    this.guest?.destroy()
     this.emit('closed')
   }
   public close(): void {
@@ -149,7 +182,6 @@ void mock.module('electron', () => ({
   },
   BrowserWindow: TestWindow,
   nativeImage: { createFromPath: () => ({}) },
-  WebContentsView: TestView,
   shell: {},
   dialog: {},
   ipcMain: {},
@@ -163,6 +195,8 @@ const { WindowManager } = await import('@main/adapters/windows/WindowManager')
 function fixture(): InstanceType<typeof WindowManager> {
   for (const window of created) window.destroy()
   created.length = 0
+  guests.length = 0
+  guestAttachment = null
   loadFailure = null
   navigationFailure = null
   shuttingDown = false
@@ -189,35 +223,83 @@ test('a failed main-window load releases registration so the next focus creates 
   await closeRemainingWindows(manager)
 })
 
-test('native browser creation failures release the view, and hiding preserves the same page for the next show', async () => {
+test('browser ownership waits for the attached guest, load failures create none, and hiding preserves the page', async () => {
   const manager = fixture()
-  const firstView = views.length
   loadFailure = new Error('browser renderer entry is unavailable')
   await assert.rejects(manager.browserPages.show('browser-session'), loadFailure)
   assert.equal(created[0]!.isDestroyed(), true)
-  assert.equal(views[firstView]!.destroyed, true)
+  assert.equal(guests.length, 0)
+  assert.equal(manager.browserPages.get('browser-session'), null)
   loadFailure = null
-  await Promise.all([
+  const entered = Promise.withResolvers<void>()
+  const ready = Promise.withResolvers<void>()
+  guestAttachment = { entered: () => entered.resolve(), ready: ready.promise }
+  const showing = Promise.all([
     manager.browserPages.show('browser-session'),
     manager.browserPages.show('browser-session'),
   ])
+  await entered.promise
+  let pageReady = false
+  const ensuring = manager.browserPages.ensure('browser-session').then((contents) => {
+    pageReady = true
+    return contents
+  })
+  try {
+    assert.equal(manager.browserPages.get('browser-session'), null)
+    await Promise.resolve()
+    assert.equal(pageReady, false)
+  } finally {
+    ready.resolve()
+  }
+  const [, ensured] = await Promise.all([showing, ensuring])
   assert.equal(created.length, 2)
+  assert.equal(guests.length, 1)
   const page = manager.browserPages.get('browser-session')!
   assert.equal(page.visible, true)
-  assert.equal(page.webContents, views.at(-1)!.webContents)
+  assert.equal(page.webContents, guests[0])
+  assert.equal(ensured, guests[0])
+  assert.deepEqual(guests[0]!.preferences, {
+    nodeIntegration: false,
+    contextIsolation: true,
+    sandbox: true,
+    backgroundThrottling: false,
+  })
   created[1]!.close()
   assert.equal(created[1]!.isDestroyed(), false)
   assert.equal(manager.browserPages.get('browser-session')!.visible, false)
-  manager.browserPages.setCaptureFrozen('browser-session', true)
-  assert.equal(views.at(-1)!.visible, false)
-  manager.browserPages.setCaptureFrozen('browser-session', false)
-  assert.equal(views.at(-1)!.visible, true)
+  assert.equal(guests[0]!.isDestroyed(), false)
   await manager.browserPages.show('browser-session')
   assert.equal(manager.browserPages.get('browser-session')!.webContents, page.webContents)
   assert.equal(created.length, 2)
+  assert.equal(guests.length, 1)
   await manager.browserPages.close('browser-session')
-  assert.equal(views.at(-1)!.destroyed, true)
+  assert.equal(guests[0]!.isDestroyed(), true)
   assert.equal(manager.browserPages.get('browser-session'), null)
+  await closeRemainingWindows(manager)
+})
+
+test('browser panels reuse separate windows and close with their product session', async () => {
+  const manager = fixture()
+  await manager.browserPages.show('browser-session')
+  const page = manager.browserPages.get('browser-session')!.webContents
+  await Promise.all([
+    manager.browserPages.showPanel('browser-session', 'scripts'),
+    manager.browserPages.showPanel('browser-session', 'scripts'),
+  ])
+  assert.equal(created.length, 2)
+  assert.equal(created[1]!.guest, null)
+  assert.equal(created[1]!.focusCount, 2)
+  await manager.browserPages.showPanel('browser-session', 'artifacts')
+  assert.equal(created.length, 3)
+  assert.equal(created[2]!.guest, null)
+  assert.equal(guests.length, 1)
+  assert.equal(manager.browserPages.get('browser-session')!.webContents, page)
+  await manager.browserPages.close('browser-session')
+  assert.equal(
+    created.every((window) => window.isDestroyed()),
+    true
+  )
+  assert.equal(page.isDestroyed(), true)
   await closeRemainingWindows(manager)
 })
 

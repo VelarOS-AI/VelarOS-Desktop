@@ -1,6 +1,15 @@
 import type {
+  BrowserCaptureScreenshotOptions,
   BrowserPageNavigationOptions,
   BrowserPageNavigationResult,
+  BrowserPageZoomOptions,
+  BrowserPageZoomResult,
+  BrowserScreenshotArtifact,
+  BrowserUserScriptManageRequest,
+  BrowserUserScriptMutationResult,
+  BrowserViewportOptions,
+  BrowserViewportResult,
+  ProjectReadFileResult,
 } from '@velaros-ai/capabilities/browser/contracts'
 import type { Result } from '@velaros-ai/velaros/core/result'
 import type {
@@ -38,7 +47,9 @@ import type {
 } from './contracts'
 import type { DesktopUpdateState } from './desktopAppContracts'
 import {
+  type BrowserWorkspaceArtifactsOverview,
   type DesktopBrowserPageCaptureFreezeEvent,
+  type DesktopBrowserPanel,
   type DesktopBrowserSessionState,
   type DesktopBrowserSiteChangedEvent,
 } from './desktopBrowserContracts'
@@ -300,7 +311,33 @@ interface RendererIpcMethodTable {
   onConfigChangedExternally: (listener: (event: { key: 'chat' | 'system' }) => void) => () => void
 
   showSessionWindow: (sessionId: string) => Promise<Result<DesktopBrowserSessionState>>
+  showBrowserPanelWindow: (sessionId: string, panel: DesktopBrowserPanel) => Promise<Result<void>>
   getSessionState: (sessionId: string) => Promise<Result<DesktopBrowserSessionState>>
+  openBrowserHome: (sessionId: string) => Promise<Result<DesktopBrowserSessionState>>
+  setBrowserViewport: (
+    sessionId: string,
+    options: BrowserViewportOptions
+  ) => Promise<Result<BrowserViewportResult>>
+  setBrowserPageZoom: (
+    sessionId: string,
+    options: BrowserPageZoomOptions
+  ) => Promise<Result<BrowserPageZoomResult>>
+  captureBrowserPageScreenshot: (
+    sessionId: string,
+    options: BrowserCaptureScreenshotOptions
+  ) => Promise<Result<BrowserScreenshotArtifact>>
+  manageBrowserUserScripts: (
+    sessionId: string,
+    request: BrowserUserScriptManageRequest
+  ) => Promise<Result<BrowserUserScriptMutationResult>>
+  getBrowserWorkspaceArtifacts: (
+    sessionId: string,
+    options?: { limit?: number }
+  ) => Promise<Result<BrowserWorkspaceArtifactsOverview>>
+  readBrowserWorkspaceFile: (
+    sessionId: string,
+    options: { path: string; maxChars?: number }
+  ) => Promise<Result<ProjectReadFileResult>>
   navigateBrowserPage: (
     sessionId: string,
     options: BrowserPageNavigationOptions
@@ -453,7 +490,15 @@ export interface RendererIpcApi {
   >
   browser: RendererIpcMethodPick<
     | 'showSessionWindow'
+    | 'showBrowserPanelWindow'
     | 'getSessionState'
+    | 'openBrowserHome'
+    | 'setBrowserViewport'
+    | 'setBrowserPageZoom'
+    | 'captureBrowserPageScreenshot'
+    | 'manageBrowserUserScripts'
+    | 'getBrowserWorkspaceArtifacts'
+    | 'readBrowserWorkspaceFile'
     | 'navigateBrowserPage'
     | 'onBrowserPageCaptureFreeze'
     | 'confirmBrowserPageCaptureFrozen'

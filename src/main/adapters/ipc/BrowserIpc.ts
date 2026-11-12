@@ -21,8 +21,33 @@ class BrowserIpc extends IpcEndpoint implements IpcAdapter {
     this.handleResult(IpcChannel.Browser_ShowSessionWindow, (_event, request) =>
       browser.showSessionWindow(request.sessionId)
     )
+    this.handleResult(IpcChannel.Browser_ShowPanelWindow, (_event, request) =>
+      browser.showPanelWindow(request.sessionId, request.panel)
+    )
     this.handleResult(IpcChannel.Browser_GetSessionState, (_event, request) =>
       browser.getSessionState(request.sessionId)
+    )
+    this.handleResult(IpcChannel.Browser_OpenHome, (_event, request) =>
+      browser.openHome(request.sessionId)
+    )
+    this.handleResult(IpcChannel.Browser_SetViewport, (_event, { sessionId, ...options }) =>
+      browser.setViewport(sessionId, options)
+    )
+    this.handleResult(IpcChannel.Browser_SetPageZoom, (_event, { sessionId, ...options }) =>
+      browser.setPageZoom(sessionId, options)
+    )
+    this.handleResult(
+      IpcChannel.Browser_CapturePageScreenshot,
+      (_event, { sessionId, ...options }) => browser.captureScreenshot(sessionId, options)
+    )
+    this.handleResult(IpcChannel.Browser_ManageUserScripts, (_event, { sessionId, request }) =>
+      browser.manageUserScripts(sessionId, request)
+    )
+    this.handleResult(IpcChannel.Browser_GetWorkspaceArtifacts, (_event, request) =>
+      browser.listArtifacts(request.sessionId, request.limit)
+    )
+    this.handleResult(IpcChannel.Browser_ReadWorkspaceFile, (_event, request) =>
+      browser.readWorkspaceFile(request.sessionId, request.path, request.maxChars)
     )
     this.handleResult(IpcChannel.Browser_NavigatePage, (event, request) =>
       browser.navigatePage(withResolvedDesktopSession(event, request))

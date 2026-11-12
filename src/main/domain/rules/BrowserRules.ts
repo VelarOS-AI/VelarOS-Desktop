@@ -1,6 +1,39 @@
+import type { BrowserWorkspaceArtifactKind } from '@velaros/ipc'
+
 import type { BrowserWebAuthnAccountSelectionRequest } from '@velaros-ai/capabilities/browser'
 import type { BrowserTurnContextSnapshot } from '@velaros-ai/capabilities/browser/contracts'
 import { isEmpty, toNullable } from '@velaros-ai/velaros/core'
+
+export const BrowserWorkspaceLimits = {
+  artifacts: { default: 120, max: 1_000 },
+  previewChars: { default: 500_000, max: 1_000_000 },
+} as const
+
+export function clampBrowserWorkspaceLimit(
+  value: LooseOptional<number>,
+  limit: { readonly default: number; readonly max: number }
+): number {
+  if (!value || !Number.isFinite(value)) return limit.default
+  return Math.min(limit.max, Math.max(1, Math.trunc(value)))
+}
+
+const ArtifactKindByDirectory: Readonly<Record<string, BrowserWorkspaceArtifactKind>> = {
+  screenshots: 'screenshot',
+  exports: 'export',
+  recordings: 'recording',
+  performance: 'diagnostic',
+  memory: 'diagnostic',
+}
+
+export function browserArtifactKind(relativePath: string): BrowserWorkspaceArtifactKind {
+  const [top, directory] = relativePath.split('/')
+  return (top === 'artifacts' && directory && ArtifactKindByDirectory[directory]) || 'file'
+}
+
+export function isListedBrowserArtifact(relativePath: string): boolean {
+  const name = relativePath.split('/').at(-1) ?? ''
+  return !name.startsWith('.') && !relativePath.startsWith('artifacts/screenshots/model/')
+}
 
 /**
  * 每帧交给模型的当前页面：地址、标题，加载失败与待处理的弹窗、下载、权限请求。只读运行时的缓存态，

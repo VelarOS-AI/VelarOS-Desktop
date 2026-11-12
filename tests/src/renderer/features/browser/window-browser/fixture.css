@@ -1,0 +1,6 @@
+@import '@velaros-ai/ui/styles/tokens/design-tokens.css';
+@import '@velaros-ai/ui/styles/components/index.css';
+@import '@velaros-ai/ui/styles/components/product.css';
+@import 'tailwindcss/preflight.css' layer(base);
+@import '@/styles/entry/base/elements.css';
+@reference '@/styles/index.css';

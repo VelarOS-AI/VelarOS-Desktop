@@ -78,7 +78,22 @@ export const rendererIpc = {
   browser: {
     showSessionWindow: (sessionId) =>
       invokeIpc(IpcChannel.Browser_ShowSessionWindow, { sessionId }),
+    showBrowserPanelWindow: (sessionId, panel) =>
+      invokeIpc(IpcChannel.Browser_ShowPanelWindow, { sessionId, panel }),
     getSessionState: (sessionId) => invokeIpc(IpcChannel.Browser_GetSessionState, { sessionId }),
+    openBrowserHome: (sessionId) => invokeIpc(IpcChannel.Browser_OpenHome, { sessionId }),
+    setBrowserViewport: (sessionId, options) =>
+      invokeIpc(IpcChannel.Browser_SetViewport, { sessionId, ...options }),
+    setBrowserPageZoom: (sessionId, options) =>
+      invokeIpc(IpcChannel.Browser_SetPageZoom, { sessionId, ...options }),
+    captureBrowserPageScreenshot: (sessionId, options) =>
+      invokeIpc(IpcChannel.Browser_CapturePageScreenshot, { sessionId, ...options }),
+    manageBrowserUserScripts: (sessionId, request) =>
+      invokeIpc(IpcChannel.Browser_ManageUserScripts, { sessionId, request }),
+    getBrowserWorkspaceArtifacts: (sessionId, options) =>
+      invokeIpc(IpcChannel.Browser_GetWorkspaceArtifacts, { sessionId, ...options }),
+    readBrowserWorkspaceFile: (sessionId, options) =>
+      invokeIpc(IpcChannel.Browser_ReadWorkspaceFile, { sessionId, ...options }),
     navigateBrowserPage: (sessionId, options) =>
       invokeIpc(IpcChannel.Browser_NavigatePage, {
         sessionId,

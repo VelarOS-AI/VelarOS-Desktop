@@ -15,7 +15,7 @@ import {
 const repository = fileURLToPath(new URL('../../../../../', import.meta.url))
 
 test(
-  'real native page survives hidden window close and capture cover visibility changes',
+  'one real guest serves model-first creation, DOM overlays and repeated window use without losing state',
   { timeout: 30_000 },
   async () => {
     await mkdir(join(repository, 'scratchpad'), { recursive: true })

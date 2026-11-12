@@ -1,30 +1,51 @@
 import { randomUUID } from 'node:crypto'
+import { realpath, stat } from 'node:fs/promises'
+import { basename, relative, sep } from 'node:path'
 
 import {
+  type BrowserWorkspaceArtifactsOverview,
   type DesktopBrowserPageCaptureFreezeEvent,
   type DesktopBrowserPageNavigationRequest,
+  type DesktopBrowserPanel,
   type DesktopBrowserSessionState,
 } from '@velaros/ipc'
 import type { WebContents } from 'electron'
 
 import {
   type BrowserSpacePort,
+  createBrowserSiteWorkspaceFileAccess,
   type ElectronBrowserRuntimeApi,
   type ElectronBrowserRuntimeOptions,
 } from '@velaros-ai/capabilities/browser'
 import {
+  type BrowserCaptureScreenshotOptions,
+  BrowserFileLimits,
   type BrowserPageNavigationResult,
   type BrowserPagePreviewFrame,
+  type BrowserPageZoomOptions,
+  type BrowserPageZoomResult,
+  type BrowserScreenshotArtifact,
   type BrowserSearchEngineId,
   type BrowserSiteContext,
+  type BrowserUserScriptManageRequest,
+  type BrowserUserScriptMutationResult,
+  type BrowserViewportOptions,
+  type BrowserViewportResult,
+  type ProjectReadFileResult,
 } from '@velaros-ai/capabilities/browser/contracts'
 import { browserAddress } from '@velaros-ai/capabilities/browser/renderer'
-import { Log, toNullable } from '@velaros-ai/velaros/core'
+import { isEmpty, Log, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { userFacingError } from '@shared/UserFacingError'
 
-import { describeBrowserPage } from '../../domain/rules/BrowserRules'
+import {
+  browserArtifactKind,
+  BrowserWorkspaceLimits,
+  clampBrowserWorkspaceLimit,
+  describeBrowserPage,
+  isListedBrowserArtifact,
+} from '../../domain/rules/BrowserRules'
 import type { ConversationBrowser } from '../../domain/types/ConversationTypes'
 
 import { BrowserUserScriptService } from './BrowserUserScriptService'
@@ -35,6 +56,7 @@ export type BrowserRuntimeCallbacks = Required<
     ElectronBrowserRuntimeOptions,
     | 'onSessionSiteChange'
     | 'onSessionPageReady'
+    | 'onSessionViewportChange'
     | 'onSessionClosed'
     | 'provideBackgroundPage'
     | 'onPageCaptureFreeze'
@@ -46,10 +68,13 @@ export interface BrowserSessionPagesApi {
   ensure(sessionId: string): Promise<WebContents>
   get(sessionId: string): Nullable<{ webContents: WebContents; visible: boolean }>
   show(sessionId: string): Promise<void>
+  showPanel(sessionId: string, panel: DesktopBrowserPanel): Promise<void>
   close(sessionId: string): Promise<void>
   closeAll(): Promise<void>
-  setCaptureFrozen(sessionId: string, frozen: boolean): void
   onHidden(listener: (sessionId: string) => void): () => void
+  onZoomRequested(
+    listener: (sessionId: string, options: BrowserPageZoomOptions) => void
+  ): () => void
 }
 
 interface BrowserServiceOptions {
@@ -82,7 +107,25 @@ export interface BrowserServiceApi {
   /** 离开站点或删除会话时释放页面、窗口与站点上下文。 */
   leaveSite(sessionId: string): Promise<void>
   showSessionWindow(sessionId: string): Promise<DesktopBrowserSessionState>
+  showPanelWindow(sessionId: string, panel: DesktopBrowserPanel): Promise<void>
   getSessionState(sessionId: string): DesktopBrowserSessionState
+  openHome(sessionId: string): Promise<DesktopBrowserSessionState>
+  setViewport(sessionId: string, options: BrowserViewportOptions): Promise<BrowserViewportResult>
+  setPageZoom(sessionId: string, options: BrowserPageZoomOptions): Promise<BrowserPageZoomResult>
+  captureScreenshot(
+    sessionId: string,
+    options: BrowserCaptureScreenshotOptions
+  ): Promise<BrowserScreenshotArtifact>
+  manageUserScripts(
+    sessionId: string,
+    request: BrowserUserScriptManageRequest
+  ): Promise<BrowserUserScriptMutationResult>
+  listArtifacts(sessionId: string, limit?: number): Promise<BrowserWorkspaceArtifactsOverview>
+  readWorkspaceFile(
+    sessionId: string,
+    path: string,
+    maxChars?: number
+  ): Promise<ProjectReadFileResult>
   navigatePage(request: DesktopBrowserPageNavigationRequest): Promise<BrowserPageNavigationResult>
   /** 主任务复用产品会话的内部页面。 */
   conversation(sessionId: string): ConversationBrowser
@@ -116,16 +159,22 @@ export class BrowserService implements BrowserServiceApi {
     { sessionId: string; proceed: () => void }
   >()
   private readonly releaseHidden: () => void
+  private readonly releaseZoom: () => void
 
   public constructor(private readonly options: BrowserServiceOptions) {
     this.runtime = options.createRuntime({
       // 页面自己导航（点链接、重定向、前进后退）：站点上下文跟着页面走。
-      onSessionSiteChange: (sessionId, url) => this.recordSite(sessionId, url),
+      onSessionSiteChange: (sessionId, url) => {
+        if (url === 'about:blank') this.clearSite(sessionId)
+        else this.recordSite(sessionId, url)
+      },
       onSessionPageReady: (sessionId, url) => {
         const site = this.sites.get(sessionId)
         if (site) void this.userScripts.inject(sessionId, site, url)
         this.notify(this.siteListeners, (listener) => listener(sessionId))
       },
+      onSessionViewportChange: (sessionId) =>
+        this.notify(this.siteListeners, (listener) => listener(sessionId)),
       // 截图要临时改动页面画面：界面盖上定格图、回执了才截，截完请它拿掉。
       onPageCaptureFreeze: (sessionId, frame) => this.freezePageForCapture(sessionId, frame),
       onSessionClosed: (sessionId) => this.clearSite(sessionId),
@@ -141,10 +190,14 @@ export class BrowserService implements BrowserServiceApi {
     })
     this.releaseHidden = options.pages.onHidden((sessionId) => {
       this.settleCaptureFreezes((pending) => pending.sessionId === sessionId)
-      options.pages.setCaptureFrozen(sessionId, false)
       void this.runtime
         .hideSession(sessionId)
         .catch((error) => this.log.caught('Failed to hide browser session', error))
+    })
+    this.releaseZoom = options.pages.onZoomRequested((sessionId, options) => {
+      void this.setPageZoom(sessionId, options).catch((error) =>
+        this.log.caught('Failed to zoom browser page', error)
+      )
     })
     this.userScripts = new BrowserUserScriptService(this.runtime, options.userScriptsPath)
   }
@@ -183,6 +236,10 @@ export class BrowserService implements BrowserServiceApi {
     return this.getSessionState(sessionId)
   }
 
+  public showPanelWindow(sessionId: string, panel: DesktopBrowserPanel): Promise<void> {
+    return this.options.pages.showPanel(sessionId, panel)
+  }
+
   public getSessionState(sessionId: string): DesktopBrowserSessionState {
     const page = this.options.pages.get(sessionId)
     const contents = page?.webContents
@@ -196,7 +253,116 @@ export class BrowserService implements BrowserServiceApi {
       canGoBack: contents?.navigationHistory.canGoBack() ?? false,
       canGoForward: contents?.navigationHistory.canGoForward() ?? false,
       error: snapshot?.lastNavigationError?.errorDescription ?? null,
+      viewport: snapshot?.viewport ?? null,
+      zoomFactor: contents?.getZoomFactor() ?? 1,
     }
+  }
+
+  /** 返回首页只导航同一原生页面；模型离开站点仍使用 leaveSite 的释放语义。 */
+  public async openHome(sessionId: string): Promise<DesktopBrowserSessionState> {
+    const contents = await this.options.pages.ensure(sessionId)
+    await contents.loadURL('about:blank')
+    this.clearSite(sessionId)
+    return this.getSessionState(sessionId)
+  }
+
+  public setViewport(
+    sessionId: string,
+    options: BrowserViewportOptions
+  ): Promise<BrowserViewportResult> {
+    return this.runtime.setViewport(sessionId, this.requireSite(sessionId), options)
+  }
+
+  public async setPageZoom(
+    sessionId: string,
+    options: BrowserPageZoomOptions,
+    signal?: AbortSignal
+  ): Promise<BrowserPageZoomResult> {
+    const result = await this.runtime.setPageZoom(
+      sessionId,
+      this.requireSite(sessionId),
+      options,
+      signal
+    )
+    this.notify(this.siteListeners, (listener) => listener(sessionId))
+    return result
+  }
+
+  public captureScreenshot(
+    sessionId: string,
+    options: BrowserCaptureScreenshotOptions
+  ): Promise<BrowserScreenshotArtifact> {
+    return this.runtime.captureScreenshot(sessionId, this.requireSite(sessionId), options)
+  }
+
+  public manageUserScripts(
+    sessionId: string,
+    request: BrowserUserScriptManageRequest
+  ): Promise<BrowserUserScriptMutationResult> {
+    return this.userScripts.manage(sessionId, this.requireSite(sessionId), request, 'user')
+  }
+
+  public async listArtifacts(
+    sessionId: string,
+    limit?: number
+  ): Promise<BrowserWorkspaceArtifactsOverview> {
+    const site = this.requireSite(sessionId)
+    const entries = await createBrowserSiteWorkspaceFileAccess(site).listFiles({
+      recursive: true,
+      limit: BrowserFileLimits.listItems,
+    })
+    const root = isEmpty(entries) ? site.workspaceRoot : await realpath(site.workspaceRoot)
+    const artifacts = entries
+      .filter((entry) => entry.type === 'file')
+      .map((entry) => {
+        const relativePath = relative(root, entry.path).split(sep).join('/')
+        return {
+          kind: browserArtifactKind(relativePath),
+          path: entry.path,
+          relativePath,
+          name: basename(entry.path),
+        }
+      })
+      .filter((artifact) => isListedBrowserArtifact(artifact.relativePath))
+    const stamped = await Promise.all(
+      artifacts.map(async (artifact) => ({ ...artifact, ...(await this.fileStamp(artifact.path)) }))
+    )
+    stamped.sort((left, right) => right.modifiedAt - left.modifiedAt)
+    return {
+      browserContext: site,
+      artifacts: stamped.slice(
+        0,
+        clampBrowserWorkspaceLimit(limit, BrowserWorkspaceLimits.artifacts)
+      ),
+    }
+  }
+
+  private async fileStamp(path: string): Promise<{ size: number; modifiedAt: number }> {
+    try {
+      const info = await stat(path)
+      return { size: info.size, modifiedAt: info.mtimeMs }
+    } catch (error) {
+      this.log.debug('站点文件读不到大小与时间', { path, error: AppError.getMessage(error) })
+      return { size: 0, modifiedAt: 0 }
+    }
+  }
+
+  public readWorkspaceFile(
+    sessionId: string,
+    path: string,
+    maxChars?: number
+  ): Promise<ProjectReadFileResult> {
+    const target = path.trim()
+    if (!target)
+      throw userFacingError('VALIDATION', '浏览器工作区的文件路径不能为空。', {
+        key: 'errors.browserWorkspace.pathRequired',
+      })
+    return createBrowserSiteWorkspaceFileAccess(this.requireSite(sessionId)).readWorkspacePath(
+      target,
+      1,
+      undefined,
+      clampBrowserWorkspaceLimit(maxChars, BrowserWorkspaceLimits.previewChars)
+    )
   }
 
   public navigatePage(
@@ -245,7 +411,6 @@ export class BrowserService implements BrowserServiceApi {
     const pending = this.pendingCaptureFreezes.get(freezeId)
     if (!pending) return
     this.pendingCaptureFreezes.delete(freezeId)
-    this.options.pages.setCaptureFrozen(pending.sessionId, true)
     pending.proceed()
   }
 
@@ -256,6 +421,7 @@ export class BrowserService implements BrowserServiceApi {
     this.sites.clear()
     this.externalSessions.clear()
     this.releaseHidden()
+    this.releaseZoom()
     this.runtime.dispose()
     await this.options.pages.closeAll()
   }
@@ -317,8 +483,7 @@ export class BrowserService implements BrowserServiceApi {
         withSite((site) => runtime.dragTargets(sessionId, site, options, signal)),
       waitForPage: (options) =>
         withSite((site) => runtime.waitForPage(sessionId, site, options, signal)),
-      setPageZoom: (options) =>
-        withSite((site) => runtime.setPageZoom(sessionId, site, options, signal)),
+      setPageZoom: (options) => this.setPageZoom(sessionId, options, signal),
       configureNetwork: (options) =>
         withSite((site) => runtime.configureNetwork(sessionId, site, options, signal)),
       readNetworkRequestDetails: (options) =>
@@ -404,7 +569,6 @@ export class BrowserService implements BrowserServiceApi {
     frame: Nullable<BrowserPagePreviewFrame>
   ): Promise<void> {
     if (!frame) {
-      this.options.pages.setCaptureFrozen(sessionId, false)
       this.settleCaptureFreezes((pending) => pending.sessionId === sessionId)
     }
     const event = { sessionId, freezeId: randomUUID(), frame }

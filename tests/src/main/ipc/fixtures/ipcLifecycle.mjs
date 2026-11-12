@@ -58,10 +58,19 @@ const trusted = event('file:///desktop/index.html')
 if (process.argv[2] === 'browser-window') {
   const { createBrowserIpc } = await import(resolve(root, 'src/main/adapters/ipc/BrowserIpc.ts'))
   const shown = []
-  const state = { site: null, url: '', title: '', loading: false, visible: true, canGoBack: false, canGoForward: false, error: null }
+  const state = { site: null, url: '', title: '', loading: false, visible: true, canGoBack: false, canGoForward: false, error: null, viewport: null, zoomFactor: 1 }
+  const controls = []
   const browser = {
     showSessionWindow: async (sessionId) => { shown.push(sessionId); return state },
+    showPanelWindow: async (...args) => { controls.push(['panel', ...args]) },
     getSessionState: () => state,
+    openHome: async (sessionId) => { controls.push(['home', sessionId]); return state },
+    setViewport: async (...args) => { controls.push(['viewport', ...args]); return {} },
+    setPageZoom: async (...args) => { controls.push(['zoom', ...args]); return {} },
+    captureScreenshot: async (...args) => { controls.push(['screenshot', ...args]); return {} },
+    manageUserScripts: async (...args) => { controls.push(['scripts', ...args]); return {} },
+    listArtifacts: async (...args) => { controls.push(['artifacts', ...args]); return {} },
+    readWorkspaceFile: async (...args) => { controls.push(['read', ...args]); return {} },
     onSiteChanged: () => () => {},
     onPageCaptureFreeze: () => () => {},
   }
@@ -73,6 +82,27 @@ if (process.argv[2] === 'browser-window') {
   assert.deepEqual(await show(trusted, { sessionId: 's1' }), { ok: true, data: state })
   assert.deepEqual(shown, ['s1'])
   assert.deepEqual(await handlers.get(IpcChannel.Browser_GetSessionState)(trusted, { sessionId: 's1' }), { ok: true, data: state })
+  for (const [channel, request] of [
+    [IpcChannel.Browser_OpenHome, { sessionId: 's1' }],
+    [IpcChannel.Browser_SetViewport, { sessionId: 's1', width: 1440, height: 900, mobile: false }],
+    [IpcChannel.Browser_SetPageZoom, { sessionId: 's1', action: 'set', zoomFactor: 1.25 }],
+    [IpcChannel.Browser_CapturePageScreenshot, { sessionId: 's1', fullPage: false }],
+    [IpcChannel.Browser_ManageUserScripts, { sessionId: 's1', request: { action: 'list' } }],
+    [IpcChannel.Browser_GetWorkspaceArtifacts, { sessionId: 's1', limit: 10 }],
+    [IpcChannel.Browser_ReadWorkspaceFile, { sessionId: 's1', path: 'notes.txt' }],
+  ]) {
+    assert.equal((await handlers.get(channel)(event('https://evil.example'), request)).ok, false)
+    assert.equal((await handlers.get(channel)(trusted, request)).ok, true)
+  }
+  assert.deepEqual(controls.map(([kind]) => kind), ['home', 'viewport', 'zoom', 'screenshot', 'scripts', 'artifacts', 'read'])
+  assert.deepEqual(controls[1], ['viewport', 's1', { width: 1440, height: 900, mobile: false }])
+  assert.equal((await handlers.get(IpcChannel.Browser_SetViewport)(trusted, { sessionId: 's1', width: -1, height: 900 })).ok, false)
+  assert.equal((await handlers.get(IpcChannel.Browser_ManageUserScripts)(trusted, { sessionId: 's1', request: { action: 'list', actor: 'agent' } })).ok, false)
+  const panel = handlers.get(IpcChannel.Browser_ShowPanelWindow)
+  assert.equal((await panel(trusted, { sessionId: 's1', panel: 'unknown' })).ok, false)
+  assert.equal((await panel(event('https://evil.example'), { sessionId: 's1', panel: 'artifacts' })).ok, false)
+  for (const name of ['artifacts', 'scripts']) assert.equal((await panel(trusted, { sessionId: 's1', panel: name })).ok, true)
+  assert.deepEqual(controls.slice(-2), [['panel', 's1', 'artifacts'], ['panel', 's1', 'scripts']])
   release()
   assert.equal(handlers.size, 0)
 } else if (process.argv[2] === 'hooks') {

@@ -14,12 +14,13 @@ import { UpdatesIpcRequestArgSchemas } from '../../domain/rules/UpdatesRules'
 import { WorkspaceIpcRequestArgSchemas } from '../../domain/rules/WorkspacesRules'
 
 import { AccountIpcRequestArgSchemas } from './AccountRequestSchemas'
+import { BrowserIpcRequestArgSchemas } from './BrowserRequestSchemas'
 import { ChatIpcRequestArgSchemas } from './ChatRequestSchemas'
 import { FeatureIpcRequestArgSchemas } from './FeatureRequestSchemas'
 import { HistoryIpcRequestArgSchemas } from './HistoryRequestSchemas'
 import { PeopleIpcRequestArgSchemas } from './PeopleRequestSchemas'
 import { PermissionIpcRequestArgSchemas } from './PermissionRequestSchemas'
-import { EmptyArgsSchema, single, withSession } from './schemaPrimitives'
+import { EmptyArgsSchema } from './schemaPrimitives'
 import { HighRiskRendererIpcChannels } from './senderPolicy'
 import type { IpcRequestArgsSchema } from './types'
 
@@ -28,8 +29,7 @@ const IpcRequestArgSchemas = {
   ...AccountIpcRequestArgSchemas,
   ...ChatIpcRequestArgSchemas,
   ...HistoryIpcRequestArgSchemas,
-  [IpcChannel.Browser_ShowSessionWindow]: single(withSession({})),
-  [IpcChannel.Browser_GetSessionState]: single(withSession({})),
+  ...BrowserIpcRequestArgSchemas,
   ...AssistanceIpcRequestArgSchemas,
   ...ConfigIpcRequestArgSchemas,
   [IpcChannel.System_PickDirectory]: EmptyArgsSchema,

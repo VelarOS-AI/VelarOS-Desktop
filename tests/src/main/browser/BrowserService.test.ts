@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -10,6 +10,7 @@ import type { WebContents } from 'electron'
 import type { ElectronBrowserRuntimeApi } from '@velaros-ai/capabilities/browser'
 import type {
   BrowserPagePreviewFrame,
+  BrowserPageZoomOptions,
   BrowserTurnContextSnapshot,
   BrowserUserScriptLastRun,
 } from '@velaros-ai/capabilities/browser/contracts'
@@ -55,7 +56,9 @@ async function fixture(t: TestContext) {
     closedAll: 0,
     hidden: new Set<(sessionId: string) => void>(),
     visible: new Set<string>(),
-    frozen: [] as Array<[string, boolean]>,
+    zoom: new Map<string, number>(),
+    loaded: new Map<string, string>(),
+    zoomRequested: new Set<(sessionId: string, options: BrowserPageZoomOptions) => void>(),
   }
   const service: BrowserService = new BrowserService({
     createRuntime: (given) => {
@@ -71,8 +74,13 @@ async function fixture(t: TestContext) {
         const contents =
           pages.contents.get(sessionId) ??
           ({
-            getURL: () => service.getSite(sessionId)?.url ?? '',
+            getURL: () => pages.loaded.get(sessionId) ?? service.getSite(sessionId)?.url ?? '',
             getTitle: () => '页面',
+            getZoomFactor: () => pages.zoom.get(sessionId) ?? 1,
+            loadURL: async (url: string) => {
+              pages.loaded.set(sessionId, url)
+              callbacks.onSessionSiteChange(sessionId, url)
+            },
             isLoading: () => false,
             navigationHistory: { canGoBack: () => false, canGoForward: () => false },
           } as WebContents)
@@ -87,6 +95,7 @@ async function fixture(t: TestContext) {
         await callbacks.provideBackgroundPage(sessionId)
         pages.visible.add(sessionId)
       },
+      showPanel: async () => {},
       close: async (sessionId) => {
         pages.closed.push(sessionId)
         pages.contents.delete(sessionId)
@@ -96,12 +105,13 @@ async function fixture(t: TestContext) {
         pages.closedAll += 1
         pages.contents.clear()
       },
-      setCaptureFrozen: (sessionId, frozen) => {
-        pages.frozen.push([sessionId, frozen])
-      },
       onHidden: (listener) => {
         pages.hidden.add(listener)
         return () => pages.hidden.delete(listener)
+      },
+      onZoomRequested: (listener) => {
+        pages.zoomRequested.add(listener)
+        return () => pages.zoomRequested.delete(listener)
       },
     },
   })
@@ -385,13 +395,116 @@ void test('native pages are retained between model runs and window visibility ch
   assert.equal(f.service.getSessionState('main').site, null)
 })
 
-void test('hiding the native window releases a pending capture cover and restores its view', async (t) => {
+void test('opening the browser home navigates the same native page without releasing its window', async (t) => {
+  const f = await fixture(t)
+  await f.service.enterSite('main', 'https://example.com/books')
+  await f.service.showSessionWindow('main')
+  const contents = f.pages.contents.get('main')
+  const state = await f.service.openHome('main')
+  assert.equal(f.pages.contents.get('main'), contents)
+  assert.equal(state.site, null)
+  assert.equal(state.url, 'about:blank')
+  assert.equal(state.visible, true)
+  assert.equal(f.called('closeSession').length, 0)
+  assert.deepEqual(f.pages.closed, [])
+  f.callbacks().onSessionSiteChange('main', 'about:blank')
+  assert.equal(f.service.getSite('main'), null)
+  await f.service.conversation('main').port(new AbortController().signal).leaveSite()
+  assert.deepEqual(f.pages.closed, ['main'])
+})
+
+void test('window controls use runtime viewport, real page zoom and the shared screenshot route', async (t) => {
+  const f = await fixture(t)
+  const site = await f.service.enterSite('main', 'https://example.com')
+  await f.service.showSessionWindow('main')
+  const viewport = { width: 1440, height: 900, mobile: false }
+  const snapshot: BrowserTurnContextSnapshot = {
+    url: site.url,
+    title: '页面',
+    loadState: 'loaded',
+    lastNavigationError: null,
+    visible: true,
+    viewport,
+    pendingEvents: { dialog: 0, download: 0, permission: 0 },
+    recentErrorCount: 0,
+    capturedAt: 1,
+  }
+  f.answers.getTurnContextSnapshot = () => snapshot
+  await f.service.setViewport('main', viewport)
+  assert.deepEqual(f.called('setViewport').at(-1)?.args, ['main', site, viewport])
+  assert.deepEqual(f.service.getSessionState('main').viewport, viewport)
+  f.answers.setPageZoom = (sessionId, _site, options) => {
+    const factor = (options as BrowserPageZoomOptions).zoomFactor ?? 1
+    f.pages.zoom.set(String(sessionId), factor)
+    return { url: site.url, zoomFactor: factor, previousZoomFactor: 1, capturedAt: 1 }
+  }
+  for (const listener of f.pages.zoomRequested)
+    listener('main', { action: 'set', zoomFactor: 1.25 })
+  await waitFor(() => f.service.getSessionState('main').zoomFactor === 1.25)
+  const screenshot = {
+    width: 1440,
+    height: 900,
+    fullPage: false,
+    waitForDomStable: false,
+    waitForNetworkIdle: false,
+  }
+  await f.service.captureScreenshot('main', screenshot)
+  assert.deepEqual(f.called('captureScreenshot').at(-1)?.args, ['main', site, screenshot])
+  await f.service.close()
+  assert.equal(f.pages.zoomRequested.size, 0)
+})
+
+void test('user script management preserves the user enabled choice in the shared script store', async (t) => {
+  const f = await fixture(t)
+  await f.service.enterSite('s1', 'https://example.com')
+  const created = await f.service.manageUserScripts('s1', {
+    action: 'create',
+    script: {
+      name: '用户脚本',
+      code: 'console.info(1)',
+      match: ['https://example.com/*'],
+      enabled: true,
+    },
+  })
+  assert.equal(created.script?.source, 'user')
+  assert.equal(created.script?.enabled, true)
+  const listed = await f.service.manageUserScripts('s1', { action: 'list' })
+  assert.equal(listed.overview.scripts[0]?.id, created.script?.id)
+})
+
+void test('the artifact panel lists and reads real site files through the Platform file boundary', async (t) => {
+  const f = await fixture(t)
+  const site = await f.service.enterSite('s1', 'https://example.com')
+  await mkdir(join(site.workspaceRoot, 'artifacts/screenshots/model'), { recursive: true })
+  await writeFile(join(site.workspaceRoot, 'artifacts/screenshots/page.png'), 'image')
+  await writeFile(join(site.workspaceRoot, 'artifacts/screenshots/model/copy.png'), 'model copy')
+  await writeFile(join(site.workspaceRoot, 'notes.txt'), 'actual site text')
+  await writeFile(join(site.workspaceRoot, '.hidden'), 'hidden')
+  const overview = await f.service.listArtifacts('s1')
+  assert.deepEqual(overview.artifacts.map((item) => item.relativePath).sort(), [
+    'artifacts/screenshots/page.png',
+    'notes.txt',
+  ])
+  assert.equal(overview.artifacts.find((item) => item.kind === 'screenshot')?.size, 5)
+  assert.equal((await f.service.readWorkspaceFile('s1', 'notes.txt')).content, 'actual site text')
+  await writeFile(join(f.root, 'outside.txt'), 'outside')
+  await assert.rejects(f.service.readWorkspaceFile('s1', join(f.root, 'outside.txt')))
+})
+
+void test('hiding the browser window releases a pending capture handshake', async (t) => {
   const f = await fixture(t)
   await f.service.enterSite('s1', 'https://example.com')
   await f.service.showSessionWindow('s1')
   f.service.onPageCaptureFreeze(() => {})
-  const freezing = f.callbacks().onPageCaptureFreeze('s1', FrozenFrame)
+  let released = false
+  const freezing = Promise.resolve(f.callbacks().onPageCaptureFreeze('s1', FrozenFrame)).then(
+    () => {
+      released = true
+    }
+  )
+  await Promise.resolve()
+  assert.equal(released, false)
   for (const hidden of f.pages.hidden) hidden('s1')
   await freezing
-  assert.deepEqual(f.pages.frozen.at(-1), ['s1', false])
+  assert.equal(released, true)
 })

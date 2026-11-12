@@ -1,5 +1,8 @@
-import { BrowserSessionToolbarHeight } from '@velaros/ipc'
-import { type BrowserWindow, type WebContents, WebContentsView } from 'electron'
+import type { DesktopBrowserPanel } from '@velaros/ipc'
+import type { BrowserWindow, WebContents } from 'electron'
+
+import type { BrowserPageZoomOptions } from '@velaros-ai/capabilities/browser/contracts'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { SharedBrowserPartition } from '@shared/browser/browserPartition'
 
@@ -21,7 +24,9 @@ interface BrowserSessionWindowsOptions {
 
 interface SessionWindow {
   window: BrowserWindow
-  view: WebContentsView
+  contents: Nullable<WebContents>
+  page: Promise<Nullable<WebContents>>
+  panels: Map<DesktopBrowserPanel, Promise<BrowserWindow>>
 }
 
 interface SessionWindowSlot {
@@ -29,23 +34,29 @@ interface SessionWindowSlot {
   current: Nullable<SessionWindow>
 }
 
-/** 每个产品会话持有同一张原生网页；窗口关闭只隐藏，资源释放由会话生命周期决定。 */
+/** 每个会话的独立窗口只创建一张 guest 页面；原界面的浮层与缩放由 DOM 正常合成。 */
 export class BrowserSessionWindows implements BrowserSessionPagesApi {
   private readonly sessions = new Map<string, SessionWindowSlot>()
   private readonly hiddenListeners = new Set<(sessionId: string) => void>()
+  private readonly zoomListeners = new Set<
+    (sessionId: string, options: BrowserPageZoomOptions) => void
+  >()
 
   constructor(private readonly options: BrowserSessionWindowsOptions) {}
 
+  /** 模型先使用浏览器时也等待同一张 guest 就绪，不另建后台页面。 */
   public async ensure(sessionId: string): Promise<WebContents> {
-    return (await this.ensureWindow(sessionId)).view.webContents
+    const contents = await (await this.ensureWindow(sessionId)).page
+    if (!contents || contents.isDestroyed()) throw new AppError('CLOSED', 'Browser page is closed')
+    return contents
   }
 
   public get(sessionId: string): Nullable<{ webContents: WebContents; visible: boolean }> {
     const current = this.sessions.get(sessionId)?.current
-    if (!current || current.window.isDestroyed() || current.view.webContents.isDestroyed())
-      return null
+    const contents = current?.contents
+    if (!current || current.window.isDestroyed() || !contents || contents.isDestroyed()) return null
     return {
-      webContents: current.view.webContents,
+      webContents: contents,
       visible: current.window.isVisible() && !current.window.isMinimized(),
     }
   }
@@ -57,11 +68,48 @@ export class BrowserSessionWindows implements BrowserSessionPagesApi {
     window.focus()
   }
 
+  /** 面板沿用原独立窗口尺寸；重复点击只唤起原窗口。 */
+  public async showPanel(sessionId: string, panel: DesktopBrowserPanel): Promise<void> {
+    const current = await this.ensureWindow(sessionId)
+    let pending = current.panels.get(panel)
+    if (!pending) {
+      const opening = Promise.resolve().then(() =>
+        this.options.createWindow({
+          width: 920,
+          height: 640,
+          minWidth: 560,
+          minHeight: 400,
+          title: 'VelarOS',
+          showWhenReady: true,
+          rendererRoute: `/browser?${new URLSearchParams({ sessionId, panel })}`,
+          onCreated: (window) => tagVelarWindow(window, 'browser'),
+          onClosed: () => {
+            if (current.panels.get(panel) === opening) current.panels.delete(panel)
+          },
+        })
+      )
+      current.panels.set(panel, opening)
+      pending = opening
+    }
+    try {
+      const window = await pending
+      if (window.isMinimized()) window.restore()
+      window.show()
+      window.focus()
+    } catch (error) {
+      if (current.panels.get(panel) === pending) current.panels.delete(panel)
+      throw error
+    }
+  }
+
   public async close(sessionId: string): Promise<void> {
     const slot = this.sessions.get(sessionId)
     if (!slot) return
     this.sessions.delete(sessionId)
-    const { window } = await slot.ready
+    const { window, panels } = await slot.ready
+    const results = await Promise.allSettled(panels.values())
+    for (const result of results)
+      if (result.status === 'fulfilled' && !result.value.isDestroyed()) result.value.destroy()
     if (!window.isDestroyed()) window.destroy()
   }
 
@@ -69,14 +117,16 @@ export class BrowserSessionWindows implements BrowserSessionPagesApi {
     await Promise.all([...this.sessions.keys()].map((sessionId) => this.close(sessionId)))
   }
 
-  public setCaptureFrozen(sessionId: string, frozen: boolean): void {
-    const current = this.sessions.get(sessionId)?.current
-    if (current && !current.view.webContents.isDestroyed()) current.view.setVisible(!frozen)
-  }
-
   public onHidden(listener: (sessionId: string) => void): () => void {
     this.hiddenListeners.add(listener)
     return () => this.hiddenListeners.delete(listener)
+  }
+
+  public onZoomRequested(
+    listener: (sessionId: string, options: BrowserPageZoomOptions) => void
+  ): () => void {
+    this.zoomListeners.add(listener)
+    return () => this.zoomListeners.delete(listener)
   }
 
   private ensureWindow(sessionId: string): Promise<SessionWindow> {
@@ -91,17 +141,9 @@ export class BrowserSessionWindows implements BrowserSessionPagesApi {
   }
 
   private async create(sessionId: string, slot: SessionWindowSlot): Promise<SessionWindow> {
-    const view = new WebContentsView({
-      webPreferences: {
-        partition: SharedBrowserPartition,
-        sandbox: true,
-        contextIsolation: true,
-        nodeIntegration: false,
-        backgroundThrottling: false,
-      },
-    })
+    const page = Promise.withResolvers<Nullable<WebContents>>()
     try {
-      const window = await this.options.createWindow({
+      await this.options.createWindow({
         width: 1280,
         height: 860,
         minWidth: 560,
@@ -109,22 +151,39 @@ export class BrowserSessionWindows implements BrowserSessionPagesApi {
         title: 'VelarOS',
         titleBarStyle: 'default',
         showWhenReady: false,
+        webPreferences: { webviewTag: true, backgroundThrottling: false },
         rendererRoute: `/browser?${new URLSearchParams({ sessionId })}`,
         onCreated: (window) => {
           tagVelarWindow(window, 'browser')
-          slot.current = { window, view }
-          window.contentView.addChildView(view)
-          const layout = (): void => {
-            const [width, height] = window.getContentSize()
-            view.setBounds({
-              x: 0,
-              y: BrowserSessionToolbarHeight,
-              width,
-              height: Math.max(0, height - BrowserSessionToolbarHeight),
-            })
+          const current: SessionWindow = {
+            window,
+            contents: null,
+            page: page.promise,
+            panels: new Map(),
           }
-          layout()
-          window.on('resize', layout)
+          slot.current = current
+          let pageClaimed = false
+          window.webContents.on('will-attach-webview', (event, preferences, params) => {
+            if (
+              pageClaimed ||
+              params.src !== 'about:blank' ||
+              params.partition !== SharedBrowserPartition
+            ) {
+              event.preventDefault()
+              return
+            }
+            pageClaimed = true
+            delete preferences.preload
+            preferences.nodeIntegration = false
+            preferences.contextIsolation = true
+            preferences.sandbox = true
+            preferences.backgroundThrottling = false
+          })
+          window.webContents.once('did-attach-webview', (_event, contents) => {
+            current.contents = contents
+            this.observeZoom(sessionId, contents)
+            page.resolve(contents)
+          })
           window.on('close', (event) => {
             if (this.options.isShuttingDown()) return
             event.preventDefault()
@@ -137,14 +196,31 @@ export class BrowserSessionWindows implements BrowserSessionPagesApi {
         onClosed: () => {
           if (this.sessions.get(sessionId) === slot) this.sessions.delete(sessionId)
           slot.current = null
-          if (!view.webContents.isDestroyed()) view.webContents.close()
+          page.resolve(null)
         },
       })
-      return { window, view }
+      return slot.current!
     } catch (error) {
       if (this.sessions.get(sessionId) === slot) this.sessions.delete(sessionId)
-      if (!view.webContents.isDestroyed()) view.webContents.close()
+      page.resolve(null)
       throw error
     }
+  }
+
+  private observeZoom(sessionId: string, contents: WebContents): void {
+    contents.on('before-input-event', (event, input) => {
+      if (input.type !== 'keyDown' || !(input.control || input.meta) || input.alt) return
+      const action =
+        input.key === '+' || input.key === '=' || input.code === 'NumpadAdd'
+          ? 'in'
+          : input.key === '-' || input.code === 'NumpadSubtract'
+            ? 'out'
+            : input.key === '0' || input.code === 'Numpad0'
+              ? 'reset'
+              : null
+      if (!action) return
+      event.preventDefault()
+      for (const listener of this.zoomListeners) listener(sessionId, { action })
+    })
   }
 }
