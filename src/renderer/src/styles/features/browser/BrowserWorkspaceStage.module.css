@@ -74,25 +74,25 @@
 
 .addressExternalButton {
   @apply absolute p-0;
-  top: 0;
-  right: 2.05rem;
+  top: 50%;
+  right: var(--ui-space-1);
   z-index: 4;
   line-height: 0;
   opacity: 0;
   pointer-events: none;
-  transform: translateX(0.25rem);
+  transform: translate(0.25rem, -50%);
 }
 
 .addressForm:hover .addressExternalButton:not(:disabled),
 .addressExternalButton:focus-visible {
   opacity: 1;
   pointer-events: auto;
-  transform: translateX(0);
+  transform: translate(0, -50%);
 }
 .addressForm .addressInput:focus ~ .addressExternalButton:not(:disabled) {
   opacity: 0;
   pointer-events: none;
-  transform: translateX(0.25rem);
+  transform: translate(0.25rem, -50%);
 }
 
 .addressExternalButton:hover:not(:disabled) {
@@ -106,6 +106,7 @@
 
 .addressExternalButton:disabled {
   @apply cursor-default text-muted-foreground;
+  opacity: 0;
 }
 .addressExternalTooltip {
   @apply absolute whitespace-nowrap bg-card px-3 font-semibold;
@@ -830,10 +831,6 @@
 
   .addressForm {
     justify-self: stretch;
-  }
-
-  .addressExternalButton {
-    right: 1.9rem;
   }
 
   .chromeActions {

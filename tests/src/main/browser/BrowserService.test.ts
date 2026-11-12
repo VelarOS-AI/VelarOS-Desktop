@@ -377,6 +377,17 @@ void test('model scripts start disabled, can be explicitly enabled, and inject w
   })
 })
 
+void test('showing a redirected page uses its current site instead of repeating the original navigation', async (t) => {
+  const f = await fixture(t)
+  await f.service.enterSite('main', 'https://example.com')
+  await f.service.showSessionWindow('main')
+  f.answers.openPage = () =>
+    f.callbacks().onSessionSiteChange('main', 'https://example.com/verified')
+  await f.service.enterSite('main', 'https://example.com/redirect')
+  assert.deepEqual(f.called('showPage').at(-1)?.args, ['main', f.service.getSite('main')])
+  assert.equal(f.service.getSite('main')?.url, 'https://example.com/verified')
+})
+
 void test('native pages are retained between model runs and window visibility changes, and released on leave', async (t) => {
   const f = await fixture(t)
   await f.service.enterSite('main', 'https://example.com/books')
@@ -411,8 +422,8 @@ void test('opening the browser home navigates the same native page without relea
     loadState: 'error',
     lastNavigationError: {
       url: 'https://example.com/books',
-      errorCode: 503,
-      errorDescription: 'HTTP 503',
+      errorCode: -102,
+      errorDescription: 'ERR_CONNECTION_REFUSED',
     },
     visible: true,
     viewport: null,

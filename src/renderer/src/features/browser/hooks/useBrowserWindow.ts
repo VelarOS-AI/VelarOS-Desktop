@@ -64,9 +64,7 @@ export function useBrowserWindow(sessionId: string) {
     }
     setState(next)
     setError(next.error)
-    document.title = next.title
-      ? `${next.title} · ${t('browser.windowTitle')}`
-      : t('browser.windowTitle')
+    document.title = next.url && next.url !== 'about:blank' ? next.url : t('browser.windowTitle')
   })
   const refresh = useCallback(async (): Promise<void> => {
     applyState(Result.unwrap(await rendererIpc.browser.getSessionState(sessionId)))

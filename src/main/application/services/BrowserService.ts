@@ -218,7 +218,9 @@ export class BrowserService implements BrowserServiceApi {
   public async enterSite(sessionId: string, url: string): Promise<BrowserSiteContext> {
     const site = this.resolveSite(sessionId, url)
     await this.runtime.openPage(sessionId, site)
-    if (this.options.pages.get(sessionId)?.visible) await this.runtime.showPage(sessionId, site)
+    const currentSite = this.getSite(sessionId) ?? site
+    if (this.options.pages.get(sessionId)?.visible)
+      await this.runtime.showPage(sessionId, currentSite)
     return this.getSite(sessionId) ?? site
   }
 
@@ -254,15 +256,18 @@ export class BrowserService implements BrowserServiceApi {
     const contents = page?.webContents
     const site = this.getSite(sessionId)
     const snapshot = this.runtime.getTurnContextSnapshot(sessionId)
+    const url = contents?.getURL()
+    const failure = snapshot?.lastNavigationError
     return {
       site,
-      url: site ? contents?.getURL() || site.url : '',
+      url: site ? (url && url !== 'about:blank' ? url : site.url) : '',
       title: site ? (contents?.getTitle() ?? '') : '',
       visible: page?.visible ?? false,
       loading: contents?.isLoading() ?? false,
       canGoBack: contents?.navigationHistory.canGoBack() ?? false,
       canGoForward: contents?.navigationHistory.canGoForward() ?? false,
-      error: site ? (snapshot?.lastNavigationError?.errorDescription ?? null) : null,
+      // HTTP 响应有可交互的站点正文；仅网络加载失败使用宿主错误页。
+      error: site && failure && failure.errorCode < 0 ? failure.errorDescription : null,
       viewport: snapshot?.viewport ?? null,
       zoomFactor: contents?.getZoomFactor() ?? 1,
     }

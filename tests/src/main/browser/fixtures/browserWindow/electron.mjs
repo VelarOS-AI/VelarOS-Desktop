@@ -28,8 +28,20 @@ async function until(check, message) {
 async function run() {
   const windows = []
   const rendererErrors = []
+  const reportedUrls = []
+  const requests = []
   const server = createServer((request, response) => {
-    response.writeHead(request.url === '/error' ? 503 : 200, { 'Content-Type': 'text/html' })
+    requests.push(request.url)
+    if (request.url === '/redirect') {
+      response.writeHead(302, { Location: '/verified' })
+      response.end()
+      return
+    }
+    response.writeHead(request.url === '/error' ? 429 : 200, { 'Content-Type': 'text/html; charset=utf-8' })
+    if (request.url === '/error') {
+      response.end('<title>验证页面</title><button id="verify" onclick="this.textContent=\'验证完成\'">继续验证</button>')
+      return
+    }
     response.end(`<title>${request.url}</title><input id="draft"><a id="next" href="/next">Next</a><script>window.identity=Math.random()</script>`)
   })
   server.listen(0, '127.0.0.1')
@@ -59,6 +71,7 @@ async function run() {
     userScriptsPath: join(directory, 'scripts'), searchEngine: () => 'bing',
   })
   const releaseIpc = createBrowserIpc({ browser }).register()
+  const releaseChanges = browser.onSiteChanged(id => reportedUrls.push(browser.getSessionState(id).url))
   try {
     process.stdout.write('OPEN_WINDOW\n')
     await browser.showSessionWindow('integration')
@@ -74,12 +87,14 @@ async function run() {
     let contents = await pages.ensure('integration')
     await until(() => evaluate('document.body.textContent.includes("VelarOS")'), 'Home did not render')
     assert.equal(browser.getSessionState('integration').error, null)
+    assert.equal(await evaluate('document.title'), '浏览器')
     const enter = async path => {
       await evaluate(`(() => { const input=document.querySelector('input[aria-label="浏览器地址"]'); input.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(`${site}${path}`)}); input.dispatchEvent(new Event('input',{bubbles:true})); })()`)
       await evaluate(`document.querySelector('form[aria-label="浏览器地址"]').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}))`)
       await until(() => contents.getURL() === `${site}${path}` && !contents.isLoading(), `Did not navigate to ${path}`)
     }
     await enter('/first')
+    await until(() => evaluate(`document.title === ${JSON.stringify(`${site}/first`)}`), 'Window title did not display the current URL')
     const fullscreen = () => evaluate('document.querySelector("[data-emulated-viewport]").getAttribute("data-emulated-viewport") === "false"')
     await until(fullscreen, 'First navigation abandoned the adaptive viewport')
     await click('切换到电脑版网页')
@@ -110,11 +125,25 @@ async function run() {
     await click('前进')
     await until(() => contents.getURL() === `${site}/next`, 'Forward did not navigate')
     await enter('/error')
-    await until(() => evaluate('document.body.textContent.includes("无法访问此站点")'), 'HTTP failure did not render')
-    assert.ok(await evaluate('document.body.textContent.includes("HTTP 503")'))
+    assert.equal(browser.getSessionState('integration').error, null)
+    assert.equal(await evaluate('document.body.textContent.includes("无法访问此站点")'), false)
+    await contents.executeJavaScript('document.querySelector("#verify").click()')
+    assert.equal(await contents.executeJavaScript('document.querySelector("#verify").textContent'), '验证完成')
+    // 页面展示后的重定向不能被后续的显示操作重新导航回原请求。
+    await browser.enterSite('integration', `${site}/redirect`)
+    assert.equal(browser.getSite('integration')?.url, `${site}/verified`)
+    assert.equal(requests.filter(path => path === '/redirect').length, 1)
+    const unavailable = createServer()
+    unavailable.listen(0, '127.0.0.1')
+    await once(unavailable, 'listening')
+    const unavailableUrl = `http://127.0.0.1:${unavailable.address().port}`
+    await new Promise(resolve => unavailable.close(resolve))
+    await assert.rejects(contents.loadURL(unavailableUrl))
+    await until(() => evaluate('document.body.textContent.includes("无法访问此站点")'), 'Network failure did not render')
     await click('首页')
     await until(() => browser.getSite('integration') === null, 'Home did not clear site')
     await until(() => evaluate('!!document.querySelector("form[aria-label=\\"搜索或输入网址\\"]")'), 'Home is still displaying an error')
+    assert.equal(await evaluate('document.title'), '浏览器')
     await enter('/recovered')
     await until(() => evaluate('!document.body.textContent.includes("无法访问此站点")'), 'New page retained the previous error')
     assert.equal(contents.id, identity)
@@ -123,10 +152,12 @@ async function run() {
     contents = await pages.ensure('integration')
     await until(() => evaluate('!!document.querySelector("form[aria-label=\\"搜索或输入网址\\"]")'), 'Reloaded window did not render home')
     await enter('/after-reload')
+    assert.equal(reportedUrls.includes('about:blank'), false)
     assert.deepEqual(rendererErrors, [])
     process.stdout.write('BROWSER_WINDOW_INTEGRATION_PASS\n')
   } finally {
     releaseIpc()
+    releaseChanges()
     await browser.close()
     await new Promise(resolve => server.close(resolve))
     app.quit()
