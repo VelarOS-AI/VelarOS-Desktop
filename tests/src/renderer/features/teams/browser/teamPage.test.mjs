@@ -37,12 +37,30 @@ test(
         await page.setViewportSize({ width: 1440, height: 1000 })
         await page.goto(url)
         await page.getByText('还没有成员，去人才库选择一份简历开始。', { exact: true }).waitFor()
+        const readHeaderControls = async () => {
+          const header = page.locator('header')
+          const search = await header.getByRole('textbox').boundingBox()
+          const tabs = await header.getByRole('tablist').boundingBox()
+          assert(search && tabs)
+          return { search, tabs }
+        }
+        const headerControls = await readHeaderControls()
+        assert(headerControls.tabs.y >= headerControls.search.y + headerControls.search.height)
+        const members = page.getByRole('region', { name: '我的成员', exact: true })
+        const heading = await members
+          .getByRole('heading', { name: '我的成员', exact: true })
+          .boundingBox()
+        const addMember = await members
+          .getByRole('button', { name: '添加成员', exact: true })
+          .boundingBox()
+        assert(heading && addMember && addMember.x >= heading.x + heading.width)
         await page.getByRole('button', { name: '添加成员', exact: true }).click()
         await page.getByRole('tab', { name: /^人才库/u }).waitFor()
         assert.equal(
           await page.getByRole('tab', { name: /^人才库/u }).getAttribute('aria-selected'),
           'true'
         )
+        assert.deepEqual(await readHeaderControls(), headerControls)
         const sample = templates[0]
         const openCreation = async () => {
           await page.getByRole('button', { name: `查看${sample.name}的简历`, exact: true }).click()
@@ -71,6 +89,7 @@ test(
         await page.waitForFunction(() => window.teamUiProof.snapshot().pending === 1)
         await page.evaluate(() => window.teamUiProof.releaseCreate())
         await page.getByRole('heading', { name: '林澈', exact: true }).waitFor()
+        assert.deepEqual(await readHeaderControls(), headerControls)
         assert.equal(
           await page.getByRole('tab', { name: /^我的成员/u }).getAttribute('aria-selected'),
           'true'

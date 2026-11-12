@@ -76,18 +76,11 @@ export function PeopleSurface(): ReactElement {
     <main className={cx('root')}>
       <Tabs value={view} onValueChange={changeView} className={cx('workspace')}>
         <header className={cx('header')}>
-          <h1>{t('teams.title')}</h1>
+          <div>
+            <h1>{t('teams.title')}</h1>
+            <p className={cx('intro')}>{t('people.teamDescription')}</p>
+          </div>
           <div className={cx('toolbar')}>
-            <TabsList aria-label={t('people.directoryViews')} className={cx('tabs')}>
-              <TabsTrigger value="members" className={cx('tab')}>
-                {t('people.members')}
-                {model.catalog && <span className={cx('count')}>{people.length}</span>}
-              </TabsTrigger>
-              <TabsTrigger value="library" className={cx('tab')}>
-                {t('people.title')}
-                {model.catalog && <span className={cx('count')}>{templates.length}</span>}
-              </TabsTrigger>
-            </TabsList>
             <div className={cx('search')}>
               <MagnifyingGlassIcon size={18} aria-hidden="true" />
               <Input
@@ -101,14 +94,17 @@ export function PeopleSurface(): ReactElement {
                 aria-label={t(isLibrary ? 'people.searchProfiles' : 'people.searchMembers')}
               />
             </div>
-            {!isLibrary && (
-              <Button onClick={() => changeView('library')}>
-                <PlusIcon size={16} aria-hidden="true" />
-                {t('people.addMember')}
-              </Button>
-            )}
+            <TabsList aria-label={t('people.directoryViews')} className={cx('tabs')}>
+              <TabsTrigger value="members" className={cx('tab')}>
+                {t('people.members')}
+                {model.catalog && <span className={cx('count')}>{people.length}</span>}
+              </TabsTrigger>
+              <TabsTrigger value="library" className={cx('tab')}>
+                {t('people.title')}
+                {model.catalog && <span className={cx('count')}>{templates.length}</span>}
+              </TabsTrigger>
+            </TabsList>
           </div>
-          <p className={cx('intro')}>{t('people.teamDescription')}</p>
         </header>
         {model.error && (
           <div className={cx('notice')} role="alert">
@@ -128,7 +124,13 @@ export function PeopleSurface(): ReactElement {
               <section className={cx('results')} aria-label={t('people.members')}>
                 <div className={cx('resultHeading')}>
                   <div>
-                    <h2>{t('people.members')}</h2>
+                    <div className={cx('memberHeading')}>
+                      <h2>{t('people.members')}</h2>
+                      <Button size="sm" onClick={() => changeView('library')}>
+                        <PlusIcon size={16} aria-hidden="true" />
+                        {t('people.addMember')}
+                      </Button>
+                    </div>
                     <p>{t('people.membersDescription')}</p>
                   </div>
                   <span>{t('people.memberCount', { count: visiblePeople.length })}</span>
