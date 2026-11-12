@@ -168,7 +168,7 @@ export function usePreferencesSettings(): UsePreferencesSettingsReturn {
       hint: t('settings.productAnalyticsHint'),
       detailsLabel: t('settings.productAnalyticsDetails'),
       value: advancedRuntime?.productAnalyticsEnabled ?? false,
-      disabled: !advancedConfig.isReady || advancedConfig.isSaving,
+      disabled: !advancedConfig.isReady,
       onChange: (productAnalyticsEnabled) => {
         void setAdvancedRuntimeConfig((current) => ({
           productAnalyticsEnabled,
@@ -192,7 +192,7 @@ export function usePreferencesSettings(): UsePreferencesSettingsReturn {
         label: t('settings.permissionConfirmationModeLabel'),
         hint: t('settings.permissionConfirmationModeHint'),
         value: advancedRuntime?.permissionConfirmationMode ?? null,
-        disabled: !advancedConfig.isReady || advancedConfig.isSaving,
+        disabled: !advancedConfig.isReady,
         options: permissionConfirmationModeOptions,
         onChange: (permissionConfirmationMode) => {
           updateAdvancedRuntimeConfig({ permissionConfirmationMode })
@@ -203,10 +203,7 @@ export function usePreferencesSettings(): UsePreferencesSettingsReturn {
         hint: t('settings.systemNotificationsEnabledHint'),
         value:
           !!advancedRuntime?.systemNotificationsEnabled && notificationPermission === 'granted',
-        disabled:
-          !advancedConfig.isReady ||
-          advancedConfig.isSaving ||
-          notificationPermission !== 'granted',
+        disabled: !advancedConfig.isReady || notificationPermission !== 'granted',
         onChange: (systemNotificationsEnabled) => {
           if (!systemNotificationsEnabled) {
             updateAdvancedRuntimeConfig({ systemNotificationsEnabled })

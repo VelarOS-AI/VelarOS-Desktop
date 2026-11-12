@@ -8,8 +8,7 @@ import { useI18n } from '@/i18n/core/I18nContext'
 /** 辅助任务的开关使用统一配置写路径，已打开的会话同步更新。 */
 export function useAuxiliaryModelSettings(): AuxiliaryModelSettingsCardProps {
   const { t } = useI18n()
-  const { auxiliaryModels, isReady, isSaving, setAuxiliaryModelEnabled } =
-    useAppConfig().modelProvider
+  const { auxiliaryModels, isReady, setAuxiliaryModelEnabled } = useAppConfig().modelProvider
 
   return useMemo(
     () => ({
@@ -18,13 +17,13 @@ export function useAuxiliaryModelSettings(): AuxiliaryModelSettingsCardProps {
         title: t(`settings.auxiliaryModelTask.${taskId}.label`),
         description: t(`settings.auxiliaryModelTask.${taskId}.hint`),
         enabled: auxiliaryModels?.[taskId].enabled ?? false,
-        disabled: !isReady || isSaving,
+        disabled: !isReady,
         enabledLabel: t(`settings.auxiliaryModelTask.${taskId}.enabledLabel`),
         onEnabledChange: (enabled: boolean): void => {
           void setAuxiliaryModelEnabled(taskId, enabled)
         },
       })),
     }),
-    [auxiliaryModels, isReady, isSaving, setAuxiliaryModelEnabled, t]
+    [auxiliaryModels, isReady, setAuxiliaryModelEnabled, t]
   )
 }

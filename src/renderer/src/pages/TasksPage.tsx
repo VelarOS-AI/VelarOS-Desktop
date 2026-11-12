@@ -99,12 +99,7 @@ export default function TasksPage(): ReactElement {
         size="md"
         footer={
           <>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={termination?.submitting}
-              onClick={() => setTermination(null)}
-            >
+            <Button variant="outline" size="sm" onClick={() => setTermination(null)}>
               {t('common.cancel')}
             </Button>
             <Button

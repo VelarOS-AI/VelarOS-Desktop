@@ -22,7 +22,6 @@ export interface UseChatPageComposerSurfaceParams {
   clearPreflightNotice: () => void
   config: Nullable<ChatConfig>
   currentSession: ChatSession
-  isModelSaving: boolean
   isStreaming: boolean
   locale: AppLocale
   messages: ChatMessage[]

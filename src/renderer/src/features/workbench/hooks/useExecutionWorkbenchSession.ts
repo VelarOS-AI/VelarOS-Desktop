@@ -34,7 +34,6 @@ export function useExecutionWorkbenchSession({
     clearPreflightNotice: chat.preflight.clearPreflightNotice,
     config: chat.chatConfig.config,
     currentSession: chat.chatRuntime.currentSession,
-    isModelSaving: chat.chatConfig.isSaving,
     isStreaming: chat.chatRuntime.isStreaming,
     locale: chat.i18n.locale,
     messages: chat.chatRuntime.messages,

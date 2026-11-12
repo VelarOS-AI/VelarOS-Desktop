@@ -10,6 +10,7 @@ import '@velaros-ai/ui/styles/components/index.css'
 import '@velaros-ai/ui/styles/components/product.css'
 
 import { DefaultBrowserConfig, DefaultSystemConfig } from '@shared/constants/config'
+import { ProductAnalyticsNoticeDialog } from '@/components/settings/ProductAnalyticsNoticeDialog'
 import { AppConfigErrorNotice } from '@/runtime/config/AppConfigErrorNotice'
 import { AppConfigStatus } from '@/components/settings/AppConfigStatus'
 import { ModelProviderConfigCard } from '@/components/business/model/ModelProviderConfigCard'
@@ -181,7 +182,7 @@ function describeDomain(domain) {
   }
 }
 
-function Probe({ showViews, debugSync }) {
+function Probe({ showViews, debugSync, showAnalyticsDialog }) {
   const config = useAppConfig()
   const preferences = useRendererPreferences()
   useLayoutEffect(() => {
@@ -204,6 +205,7 @@ function Probe({ showViews, debugSync }) {
         })}
       </output>
       <AppConfigErrorNotice />
+      {showAnalyticsDialog && <ProductAnalyticsNoticeDialog />}
       {debugSync && <DebugSyncProbe />}
       {showViews && <SettingsProbe />}
     </>
@@ -331,11 +333,20 @@ function SettingsProbe() {
   )
 }
 
-function mount({ strict = false, showViews = false, debugSync = false } = {}) {
+function mount({
+  strict = false,
+  showViews = false,
+  debugSync = false,
+  showAnalyticsDialog = false,
+} = {}) {
   if (!root) root = createRoot(document.getElementById('root'))
   const children = (
     <AppConfigProvider key={++renderKey}>
-      <Probe showViews={showViews} debugSync={debugSync} />
+      <Probe
+        showViews={showViews}
+        debugSync={debugSync}
+        showAnalyticsDialog={showAnalyticsDialog}
+      />
     </AppConfigProvider>
   )
   flushSync(() => root.render(strict ? <StrictMode>{children}</StrictMode> : children))

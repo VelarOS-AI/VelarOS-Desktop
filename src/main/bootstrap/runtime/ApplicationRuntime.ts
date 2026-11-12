@@ -28,8 +28,8 @@ interface ApplicationOptions {
   openMainWindow(): Promise<void>
   /** 二次启动时唤起主窗口；应用协调器保证只在启动成功后调用。 */
   focusMainWindow(): Promise<void>
-  /** 在服务永久关闭前等待主窗口实际关闭；false 表示本轮被取消。 */
-  closeMainWindow(): Promise<boolean>
+  /** 在释放服务前等待主窗口关闭，保存失败不取消退出。 */
+  closeMainWindow(): Promise<void>
 }
 
 /** 主程序启动的真实回执；只有 ready 表示服务和主窗口均已就绪。 */
@@ -41,7 +41,7 @@ export interface ApplicationApi {
   readonly canOpenWindows: boolean
   /** 重复调用等待同一轮真实启动结果。 */
   start(): Promise<ApplicationStartResult>
-  /** 先请求主窗口保存并关闭，再停服务退出；窗口拒绝时保留运行，重复调用共享本轮回执。 */
+  /** 先请求主窗口保存并关闭，再停服务退出；重复调用共享同一退出回执。 */
   shutdown(exitCode?: number): Promise<void>
 }
 
@@ -136,16 +136,11 @@ class Application implements ApplicationApi {
   }
 
   private async finishShutdown(): Promise<void> {
-    let closed = false
     try {
-      closed = await this.options.closeMainWindow()
-    } finally {
-      if (!closed) {
-        this.completion = undefined
-        this.exitCode = 0
-      }
+      await this.options.closeMainWindow()
+    } catch (error) {
+      this.log.caught('main window close failed; continuing shutdown', error)
     }
-    if (!closed) return
     try {
       await this.services?.disposeAsync()
     } catch (error) {

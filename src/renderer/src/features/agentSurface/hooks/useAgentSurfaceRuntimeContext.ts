@@ -40,7 +40,7 @@ export interface UseAgentSurfaceRuntimeContextResult {
   }
   chatRuntime: ChatRuntimePick
   preflight: UseAgentSurfacePreflightResult
-  chatConfig: Pick<ReturnType<typeof useChatConfig>, 'config' | 'isSaving'>
+  chatConfig: Pick<ReturnType<typeof useChatConfig>, 'config'>
 }
 
 export function useAgentSurfaceRuntimeContext({
@@ -55,7 +55,7 @@ export function useAgentSurfaceRuntimeContext({
     runtimeStatus: chatRuntime.runtime.status,
   })
 
-  const { config, isSaving: isModelSaving } = useChatConfig()
+  const { config } = useChatConfig()
 
   return {
     i18n: { t: i18n.t, locale: i18n.locale },
@@ -64,6 +64,6 @@ export function useAgentSurfaceRuntimeContext({
     },
     chatRuntime,
     preflight,
-    chatConfig: { config, isSaving: isModelSaving },
+    chatConfig: { config },
   }
 }

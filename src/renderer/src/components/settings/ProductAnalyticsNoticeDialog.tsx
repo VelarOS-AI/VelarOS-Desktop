@@ -17,19 +17,18 @@ import styles from '@/styles/components/settings/ProductAnalyticsNoticeDialog.mo
 
 export function ProductAnalyticsNoticeDialog(): Nullable<ReactElement> {
   const { t } = useStableGlobalMessageTranslate()
-  const { open, pending, resolve } = useProductAnalyticsNotice()
+  const { open, pending, resolve, dismiss } = useProductAnalyticsNotice()
 
   if (!open) return null
 
   return (
-    <Dialog open>
-      <DialogContent
-        className={styles.dialog}
-        showClose={false}
-        onEscapeKeyDown={(event) => event.preventDefault()}
-        onPointerDownOutside={(event) => event.preventDefault()}
-        onInteractOutside={(event) => event.preventDefault()}
-      >
+    <Dialog
+      open
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) dismiss()
+      }}
+    >
+      <DialogContent className={styles.dialog}>
         <DialogHeader>
           <DialogTitle>{t('settings.productAnalyticsLabel')}</DialogTitle>
           <DialogDescription>{t('settings.productAnalyticsNoticeDescription')}</DialogDescription>

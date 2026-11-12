@@ -13,6 +13,7 @@ import {
   queuedComposerDraftStore,
 } from '../../composer/QueuedComposerDraftStore'
 import {
+  getComposerDraftFiles,
   installComposerDraft,
   prepareComposerDraft,
   snapshotComposerDraft,
@@ -55,7 +56,10 @@ export function flushSessionToDisk(sessionId: string): Promise<void> {
 }
 
 async function writeLatestSessionToDisk(sessionId: string): Promise<void> {
-  await waitForComposerFiles()
+  await waitForComposerFiles([
+    ...getComposerDraftFiles(sessionId),
+    ...queuedComposerDraftStore.snapshot(sessionId).drafts.flatMap((draft) => draft.files),
+  ])
   const latest = getChatState().sessions.find((entry) => entry.id === sessionId)
   if (!latest) return
   const snapshot = serializeSessionForDiskSnapshot(latest)

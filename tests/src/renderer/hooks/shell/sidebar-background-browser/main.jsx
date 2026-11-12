@@ -77,14 +77,12 @@ function Scene(options) {
         personId: 'e9212aa1-3122-4413-b75e-3cc7ca6adaad',
         folderId: 'folder',
         title: `Member ${id}${options.titleSuffix}`,
-        space: 'system',
         createdAt: 1,
       })
     )
     const folder = {
-      ...createFolder({ id: 'folder', title: 'Workspaces', createdAt: 1 }),
+      ...createFolder({ id: 'folder', title: 'Conversations', createdAt: 1 }),
       memberSessionIds: options.ids,
-      activeMemberSessionId: options.ids[0] ?? '',
     }
     return { sessions, folders: [folder] }
   }, [options.ids, options.titleSuffix])
@@ -109,15 +107,13 @@ function Scene(options) {
             folderGroups,
             activeSessionId: options.ids[0] ?? '',
             activeSessionVisible: true,
-            isDeleteDisabled: false,
-            deletingSessionId: null,
+            pendingOperationIds: new Set(),
             state: { editingTitle: '' },
             onToggleSidebar: () => unexpected('toggleSidebar'),
             actions: {
               onNavigateChat: () => unexpected('navigate'),
               onStartNewFolder: () => unexpected('startNewFolder'),
-              onAddPersonToFolder: () => unexpected('addPerson'),
-              onAddWorkspaceToFolder: () => unexpected('addWorkspace'),
+              onStartNewChat: () => unexpected('startNewChat'),
               onReorderFolders: () => unexpected('reorderFolders'),
               onMoveSession: () => unexpected('moveSession'),
               onSetFolderPinned: () => unexpected('pinFolder'),

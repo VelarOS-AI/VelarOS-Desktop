@@ -81,7 +81,7 @@ export interface UseChatReturn {
     options?: { sessionId?: LooseOptional<string> }
   ) => void
   renameSession: (sessionId: string, title: string) => boolean
-  deletingSessionId: Nullable<string>
+  pendingOperationIds: ReadonlySet<string>
   archiveSession: (sessionId: string) => Promise<void>
   unarchiveSession: (sessionId: string) => Promise<void>
   deleteSession: (sessionId: string) => Promise<void>
@@ -141,12 +141,12 @@ type ChatContextSessionActionSlice = Pick<
 >
 
 /**
- * Provider 装配的全部动作 + 少量随动作生命周期变化的标记（删除中/加载更早消息中）。
+ * Provider 装配的全部动作 + 少量随动作生命周期变化的标记（会话操作中/加载更早消息中）。
  * 动作本体都是 memoized 函数，Context value 仅在这两个标记变化时更换引用。
  */
 export type ChatRuntimeActionsContextValue = ChatContextActionSlice &
   ChatContextSessionActionSlice &
-  Pick<UseChatReturn, 'deletingSessionId' | 'isLoadingOlderMessages' | 'loadOlderMessages'>
+  Pick<UseChatReturn, 'pendingOperationIds' | 'isLoadingOlderMessages' | 'loadOlderMessages'>
 
 export interface ChatSessionListContextValue {
   sessions: ChatSessionListItem[]
@@ -158,7 +158,7 @@ export interface ChatSessionListContextValue {
   activeSessionId: string
   diskSessionHydrated: boolean
   isStreaming: boolean
-  deletingSessionId: Nullable<string>
+  pendingOperationIds: ReadonlySet<string>
 }
 
 const chatContextHotData = import.meta.hot?.data as LooseOptional<{

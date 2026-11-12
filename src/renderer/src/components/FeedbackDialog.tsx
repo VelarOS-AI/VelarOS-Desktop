@@ -65,7 +65,6 @@ export function FeedbackDialog({
     setError(null)
   }
   const handleOpenChange = (nextOpen: boolean): void => {
-    if (submitting) return
     if (!nextOpen) {
       setError(null)
       if (submitted) reset()
@@ -208,7 +207,7 @@ export function FeedbackDialog({
           )}
           {!!error && <p className={styles.error}>{error}</p>}
           <footer>
-            <Button variant="outline" disabled={submitting} onClick={() => handleOpenChange(false)}>
+            <Button variant="outline" onClick={() => handleOpenChange(false)}>
               {t('common.close')}
             </Button>
             <Button

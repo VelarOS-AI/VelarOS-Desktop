@@ -34,7 +34,7 @@ export function BrowserPreferencesSettingsSection(): ReactElement {
           <Select
             size="sm"
             value={config?.searchEngine ?? null}
-            disabled={!browser.isReady || browser.isSaving}
+            disabled={!browser.isReady}
             options={searchEngineOptions}
             onChange={(value) => {
               void setConfig({ searchEngine: value })

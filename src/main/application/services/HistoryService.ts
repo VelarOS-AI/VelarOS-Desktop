@@ -24,7 +24,6 @@ export interface HistoryObserver {
   saving?(sessionId: string, snapshot: ChatSessionStateSaveSnapshot): void
   saved?(sessionId: string, snapshot: ChatSessionStateSaveSnapshot): void | Promise<void>
   loaded?(entry: ChatSessionStateDiskEntry, source: 'load-all' | 'startup'): void | Promise<void>
-  deleting?(sessionId: string): void
   deleted?(sessionId: string): void | Promise<void>
   closeSession?(sessionId: string): void | Promise<void>
   close?(): void | Promise<void>
@@ -154,11 +153,7 @@ export class HistoryService implements HistoryServiceApi {
 
   /** 立即拒绝本服务的迟到写入，停止执行并排空各写者后再删除文件。 */
   public deleteSession(sessionId: string): Promise<void> {
-    return this.operations.deleteSession(
-      sessionId,
-      () => this.notify(sessionId, 'deleting', (observer) => observer.deleting?.(sessionId)),
-      () => this.deleteStoredSession(sessionId)
-    )
+    return this.operations.deleteSession(sessionId, () => this.deleteStoredSession(sessionId))
   }
 
   private async deleteStoredSession(sessionId: string): Promise<void> {
@@ -201,26 +196,14 @@ export class HistoryService implements HistoryServiceApi {
   }
 
   private async closeAll(): Promise<void> {
-    const failures: unknown[] = []
-    try {
-      await this.operations.drain()
-      // @arch-guard:suspend code-style/require-error-logging 理由：排空失败先收下，恢复日志与观察者照常收尾，之后一并抛出。
-    } catch (error) {
-      failures.push(error)
-    }
-    try {
-      await settleTasks(
-        [
-          () => this.options.recovery.flush(),
-          ...this.options.observers.map((observer) => () => observer.close?.()),
-        ],
-        'History operations failed'
-      )
-      // @arch-guard:suspend code-style/require-error-logging 理由：与排空失败一并以 AggregateError 抛出。
-    } catch (error) {
-      failures.push(error)
-    }
-    if (!isEmpty(failures)) throw new AggregateError(failures, 'Chat history shutdown failed')
+    await this.operations.drain()
+    await settleTasks(
+      [
+        () => this.options.recovery.flush(),
+        ...this.options.observers.map((observer) => () => observer.close?.()),
+      ],
+      'Chat history shutdown failed'
+    )
   }
 
   private notify(

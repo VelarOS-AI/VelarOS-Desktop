@@ -102,6 +102,26 @@ void test('项目选择不改变会话执行目录及其相对路径', async () 
   }
 })
 
+void test('损坏的项目绑定保留原件并报告错误，不阻止固定执行目录使用', async () => {
+  const fixture = await createFixture()
+  const { service, directories } = fixture
+  try {
+    await mkdir(directories.sessionPath('member'), { recursive: true })
+    const resourcesPath = join(directories.sessionPath('member'), 'resources.json')
+    await writeFile(resourcesPath, '{broken bindings')
+    assert.equal(service.getExecutionRootPath('member'), directories.scratchPath('member'))
+    assert.equal(
+      service.resolveWorkspaceRootPath('member', 'notes.md'),
+      join(directories.scratchPath('member'), 'notes.md')
+    )
+    assert.throws(() => service.getOverview('member'))
+    assert.throws(() => service.addRoot('member', join(fixture.root, 'project')))
+    assert.equal(await readFile(resourcesPath, 'utf8'), '{broken bindings')
+  } finally {
+    await fixture.close()
+  }
+})
+
 void test('known-root queries never create a session and only confirm roots that still exist', async () => {
   const fixture = await createFixture()
   const { service, root } = fixture

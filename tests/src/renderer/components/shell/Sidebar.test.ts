@@ -34,7 +34,7 @@ void test('侧栏统一基础会话创建并保留人才和团队入口', async 
       folderGroups: toSidebarFolderGroups([session], [folder]),
       activeSessionId: session.id,
       isStreaming: false,
-      deletingSessionId: null,
+      pendingOperationIds: new Set(),
       renameSession: () => true,
       clearActiveSessionSelection: () => {
         events.push('clear')

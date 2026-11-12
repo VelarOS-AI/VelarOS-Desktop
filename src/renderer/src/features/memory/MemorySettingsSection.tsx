@@ -310,12 +310,7 @@ export function MemorySettingsSection(): ReactElement {
         size="md"
         footer={
           <>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={removal?.submitting}
-              onClick={() => setRemoval(null)}
-            >
+            <Button size="sm" variant="outline" onClick={() => setRemoval(null)}>
               {t('common.cancel')}
             </Button>
             <Button

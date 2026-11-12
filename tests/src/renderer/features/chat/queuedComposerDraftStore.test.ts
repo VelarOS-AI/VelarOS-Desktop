@@ -1,11 +1,24 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import type { ChatSessionStateSaveSnapshot } from '@velaros/ipc'
+
+import { Result } from '@velaros-ai/velaros/core/result'
+
+import {
+  prepareComposerFiles,
+  waitForComposerFiles,
+} from '../../../../../src/renderer/src/hooks/chat/composer/composerPersistence'
 import {
   type EnqueueQueuedComposerDraftInput,
   prepareQueuedComposerDrafts,
   QueuedComposerDraftStore,
+  queuedComposerDraftStore,
 } from '../../../../../src/renderer/src/hooks/chat/composer/QueuedComposerDraftStore'
+import { chatStore } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatStore'
+import { flushSessionToDisk } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionDiskIO'
+import { createSession } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
+import { rendererIpc } from '../../../../../src/renderer/src/ipc'
 
 function input(value: string): EnqueueQueuedComposerDraftInput {
   return {
@@ -146,8 +159,6 @@ void test('真删除释放该任务附件，迟到失败不复活队列，其他
 })
 
 void test('队列经 JSON 冷恢复保留内容、附件、思考深度和会话隔离', async () => {
-  const { waitForComposerFiles } =
-    await import('../../../../../src/renderer/src/hooks/chat/composer/composerPersistence')
   const original = new QueuedComposerDraftStore()
   const features = [
     {
@@ -159,7 +170,9 @@ void test('队列经 JSON 冷恢复保留内容、附件、思考深度和会话
   features[0].id = 'changed-after-enqueue'
   original.enqueue('a', input('引导二'))
   original.enqueue('b', input('另一个会话'))
-  await waitForComposerFiles()
+  await waitForComposerFiles(
+    ['a', 'b'].flatMap((id) => original.snapshot(id).drafts.flatMap((draft) => draft.files))
+  )
   const restored = new QueuedComposerDraftStore()
   restored.install(
     'a',
@@ -191,6 +204,41 @@ void test('队列经 JSON 冷恢复保留内容、附件、思考深度和会话
   assert.equal(calls, 0)
   await restored.submit('a', first, async () => true)
   assert.equal(restored.snapshot('a').drafts.length, 1)
+})
+
+void test('其他草稿的附件读取未完成不阻塞当前会话真实保存', { timeout: 1000 }, async () => {
+  const previous = chatStore.getState()
+  const originalSave = rendererIpc.chat.saveSessionState
+  const pending = Promise.withResolvers<ArrayBuffer>()
+  const file = new File(['pending'], 'pending.txt')
+  Object.defineProperty(file, 'arrayBuffer', { value: () => pending.promise })
+  prepareComposerFiles('another-draft', [file])
+  const id = 'independent-save'
+  const saved: ChatSessionStateSaveSnapshot[] = []
+  try {
+    chatStore.setState({
+      chat: { sessions: [createSession({ id })], folders: [], activeSessionId: id },
+      diskSessionHydrated: true,
+    })
+    queuedComposerDraftStore.enqueue(id, input('healthy attachment'))
+    rendererIpc.chat.saveSessionState = async (request) => {
+      assert.equal(request.sessionId, id)
+      saved.push(request.snapshot)
+      return Result.ok(undefined)
+    }
+    await flushSessionToDisk(id)
+    assert.equal(saved.length, 1)
+    assert.deepEqual(saved[0].session.composer, {
+      draft: null,
+      queue: queuedComposerDraftStore.serialize(id),
+    })
+  } finally {
+    rendererIpc.chat.saveSessionState = originalSave
+    queuedComposerDraftStore.discardScope(id)
+    chatStore.setState(previous, true)
+    pending.resolve(new ArrayBuffer(0))
+    await waitForComposerFiles([file])
+  }
 })
 
 void test('输入草稿及设置经冷恢复按会话独立保留，迟到水合不覆盖编辑', async () => {

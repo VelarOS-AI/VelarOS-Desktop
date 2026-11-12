@@ -626,3 +626,41 @@ test(
     })
   }
 )
+
+test(
+  'analytics notice can close during a failed save without granting consent',
+  { timeout: 60000 },
+  async () => {
+    await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+      await open(page, url, { showAnalyticsDialog: true })
+      await page.evaluate(() =>
+        window.configProof.configure({
+          productAnalyticsEnabled: true,
+          productAnalyticsNoticeRequired: true,
+          productAnalyticsNoticeResolved: false,
+          productAnalyticsConsentDecision: 'unresolved',
+          productAnalyticsConsentReceiptRecorded: false,
+        })
+      )
+      await hydrate(page)
+      const dialog = page.getByRole('dialog')
+      await dialog
+        .getByRole('button', { name: 'settings.productAnalyticsNoticeDecline', exact: true })
+        .click()
+      const saving = await call(page, 'system', 'set')
+      await page.keyboard.press('Escape')
+      await dialog.waitFor({ state: 'hidden' })
+      await respond(page, saving, { failure: 'consent write failed' })
+      await respond(page, await call(page, 'system', 'get', 1))
+      await page.waitForFunction(
+        () => window.configProof.state().system.issue === 'consent write failed'
+      )
+      assert.equal(await dialog.count(), 0)
+      const consent = (await snapshot(page)).backend.system.advancedRuntime
+      assert.equal(consent.productAnalyticsNoticeResolved, false)
+      assert.equal(consent.productAnalyticsConsentDecision, 'unresolved')
+      assert.equal(consent.productAnalyticsConsentReceiptRecorded, false)
+      assert.deepEqual(errors, [])
+    })
+  }
+)

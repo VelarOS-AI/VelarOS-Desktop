@@ -117,7 +117,7 @@ void test('deletion survives an in-flight stale load and a later committed save 
   }
   const resolved = f.service.resolveHookMemberSessionId('new')
   await entered.promise
-  f.service.deleting('new')
+  f.service.deleted('new')
   loading.resolve([entry('new', 'folder', 2)])
   assert.equal((await resolved).found, false)
   f.service.saved('new', snapshot('folder', 5))
@@ -146,7 +146,7 @@ void test('catalog includes standalone and grouped real sessions, never fabricat
       payloads: {},
     },
   ]
-  f.service.deleting('new')
+  f.service.deleted('new')
   const catalog = await f.service.handleListHookSessions()
   assert.deepEqual(
     catalog.sessions.map(({ sessionId }) => sessionId),
@@ -174,7 +174,7 @@ void test('debug completing after deletion does not expose deleted session data'
   }
   const reading = f.service.handleLoadSessionDebug({ sessionId: 'new' })
   await entered.promise
-  f.service.deleting('new')
+  f.service.deleted('new')
   ready.resolve()
   assert.deepEqual(await reading, { found: false, sessionId: 'new' })
 })

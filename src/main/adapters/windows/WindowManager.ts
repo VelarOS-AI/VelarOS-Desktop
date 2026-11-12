@@ -100,26 +100,28 @@ class WindowManager extends IpcEndpoint {
     app.on('activate', this.handleAppActivate)
   }
 
-  /** 应用仍持有全部服务时尝试关闭主窗口；renderer 拒绝卸载即取消本轮退出。 */
-  public readonly requestMainWindowClose = (): Promise<boolean> => {
-    const window = this.getAliveWindow(this.mainWindow)
-    if (!window) return Promise.resolve(true)
+  /** 应用仍持有全部服务时保存并关闭主窗口。 */
+  public readonly requestMainWindowClose = (): Promise<void> =>
+    this.closeWindow(this.getAliveWindow(this.mainWindow))
+
+  private closeWindow(window: Nullable<BrowserWindow>): Promise<void> {
+    if (!window || window.isDestroyed()) return Promise.resolve()
     const contents = window.webContents
     return new Promise((resolve, reject) => {
       const cleanup = (): void => {
         window.removeListener('closed', closed)
-        contents.removeListener('will-prevent-unload', cancelled)
+        contents.removeListener('will-prevent-unload', allowUnload)
       }
       const closed = (): void => {
         cleanup()
-        resolve(true)
+        resolve()
       }
-      const cancelled = (): void => {
-        cleanup()
-        resolve(false)
+      const allowUnload = (event: Electron.Event): void => {
+        // Electron 在此事件中通过 preventDefault 允许卸载，不取消用户退出。
+        event.preventDefault()
       }
       window.once('closed', closed)
-      contents.once('will-prevent-unload', cancelled)
+      contents.on('will-prevent-unload', allowUnload)
       try {
         window.close()
       } catch (error) {
@@ -131,19 +133,7 @@ class WindowManager extends IpcEndpoint {
 
   /** close() 只发起关窗；等待 closed 才能确认 renderer 的 beforeunload 同步落盘已结束。 */
   public readonly closeAllWindows = async (): Promise<void> => {
-    await Promise.all(
-      BrowserWindow.getAllWindows().map(
-        (window) =>
-          new Promise<void>((resolve) => {
-            if (window.isDestroyed()) {
-              resolve()
-              return
-            }
-            window.once('closed', () => resolve())
-            window.close()
-          })
-      )
-    )
+    await Promise.all(BrowserWindow.getAllWindows().map((window) => this.closeWindow(window)))
   }
 
   /** macOS Dock 图标与窗口共用同一套应用图标资源。 */

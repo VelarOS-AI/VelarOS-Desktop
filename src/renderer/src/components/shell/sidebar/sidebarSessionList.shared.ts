@@ -117,8 +117,7 @@ export interface SidebarSessionListControl {
   folderGroups: SidebarFolderGroup[]
   activeSessionId: string
   activeSessionVisible: boolean
-  isDeleteDisabled: boolean
-  deletingSessionId: Nullable<string>
+  pendingOperationIds: ReadonlySet<string>
   state: SidebarSessionListState
   actions: SidebarSessionListActions
   onToggleSidebar: () => void
@@ -140,7 +139,7 @@ export interface SidebarSessionRowControl {
   session: ChatSessionListItem
   activeSessionId: string
   activeSessionVisible: boolean
-  deletingSessionId: Nullable<string>
+  pendingOperationIds: ReadonlySet<string>
   hasRunningBackgroundTasks: boolean
   onRefreshRunningBackgroundTasks: () => void
   state: SidebarSessionListState

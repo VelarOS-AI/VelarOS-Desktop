@@ -168,7 +168,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       unarchiveWorkspaceOnlyFromArchivedFolder:
         sessionActions.unarchiveWorkspaceOnlyFromArchivedFolder,
       deleteWorkspace: sessionActions.deleteWorkspace,
-      deletingSessionId: sessionActions.deletingSessionId,
+      pendingOperationIds: sessionActions.pendingOperationIds,
       isLoadingOlderMessages,
       loadOlderMessages,
     }),
@@ -182,7 +182,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       sessionActions.clearActiveSessionSelection,
       sessionActions.deleteSession,
       sessionActions.deleteWorkspace,
-      sessionActions.deletingSessionId,
+      sessionActions.pendingOperationIds,
       sessionActions.renameSession,
       sessionActions.reorderSidebarFolders,
       sessionActions.moveSidebarFolderMember,
@@ -267,7 +267,7 @@ function useChatSessionList(): ChatSessionListContextValue & ChatContextSessionA
   return {
     ...actions,
     ...listSlice,
-    deletingSessionId: actions.deletingSessionId,
+    pendingOperationIds: actions.pendingOperationIds,
   }
 }
 

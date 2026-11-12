@@ -4,11 +4,12 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
 
-void test('cancelled quit retains live services and repeated quit or SIGTERM releases ownership only after accepted close', async () => {
-  const { stdout } = await promisify(execFile)(
-    process.execPath,
-    [join(import.meta.dirname, 'fixtures/applicationQuit.ts')],
-    { timeout: 10_000 }
-  )
-  assert.match(stdout, /graceful shutdown ordering verified/u)
-})
+for (const mode of ['normal', 'close-failure'])
+  void test(`shutdown completes after ${mode} and repeated requests share cleanup`, async () => {
+    const { stdout } = await promisify(execFile)(
+      process.execPath,
+      [join(import.meta.dirname, 'fixtures/applicationQuit.ts'), mode],
+      { timeout: 10_000 }
+    )
+    assert.match(stdout, /graceful shutdown ordering verified/u)
+  })

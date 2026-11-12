@@ -121,7 +121,7 @@ export function useModelSettings(): UseModelSettingsReturn {
     managedByCloud,
     provider: {
       value: providerSettings.provider.selected,
-      disabled: !modelProvider.isReady || modelProvider.isSaving,
+      disabled: !modelProvider.isReady,
       options: providerOptions,
       onChange: handleProviderChange,
     },

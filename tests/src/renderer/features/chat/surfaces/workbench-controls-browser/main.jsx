@@ -14,6 +14,7 @@ import { ChatWorkspaceStageChrome } from '@/features/chat/surfaces/ChatWorkspace
 import '@/features/workbench/ProjectFileStage'
 import '@/features/workbench/LocalFileStage'
 import { useExecutionResources } from '@/features/people/useExecutionResources'
+import { useChatPersistence } from '@/hooks/chat/runtime/hooks/useChatPersistence'
 import {
   getDisplayedChatSession,
   setChatDiskSessionHydrated,
@@ -95,6 +96,8 @@ window.controlsProof = {
     if (
       [
         IpcChannel.Project_SetFileWatch,
+        IpcChannel.Chat_SaveFolderRegistry,
+        IpcChannel.Chat_SaveSessionState,
         IpcChannel.Chat_SaveFolderRegistrySync,
         IpcChannel.Chat_SaveSessionStateSync,
       ].includes(channel)
@@ -122,6 +125,7 @@ const i18n = {
 const noop = () => {}
 setChatDiskSessionHydrated(true)
 function Fixture() {
+  useChatPersistence()
   const resources = useExecutionResources()
   const [open, setOpen] = useState(false)
   const session = getDisplayedChatSession()

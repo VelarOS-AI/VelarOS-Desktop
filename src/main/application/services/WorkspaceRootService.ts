@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
-import { dirname, resolve } from 'node:path'
+import { resolve } from 'node:path'
 
 import type { DesktopSpaceOverview } from '@velaros/ipc'
 
@@ -104,10 +104,10 @@ export class WorkspaceRootService implements WorkspaceRootServiceApi {
 
   /** 执行根固定为会话受管目录；项目选择只影响展示与差异范围。 */
   public getExecutionRootPath(sessionId: string): string {
-    const state = this.ensureSessionState(sessionId)
-    // scratch 执行根惰性物化：会话状态只记路径，第一次真正作为执行根时才建目录。
-    mkdirSync(state.executionRoot, { recursive: true })
-    return state.executionRoot
+    this.assertAvailable(sessionId)
+    const executionRoot = this.options.directories.scratchPath(sessionId)
+    mkdirSync(executionRoot, { recursive: true })
+    return executionRoot
   }
 
   /** 把传入的路径解析成绝对路径：相对路径以执行根为基准，空路径就是执行根。 */
@@ -115,15 +115,15 @@ export class WorkspaceRootService implements WorkspaceRootServiceApi {
     const trimmedPath = path?.trim()
     if (!trimmedPath) return this.getExecutionRootPath(sessionId)
 
-    const state = this.ensureSessionState(sessionId)
-    return resolve(state.executionRoot, trimmedPath)
+    this.assertAvailable(sessionId)
+    return resolve(this.options.directories.scratchPath(sessionId), trimmedPath)
   }
 
   /** 添加 root；默认设为 active，恢复持久化 roots 时可只注册不激活。 */
   public addRoot(sessionId: string, path: string, options: WorkspaceRootAddOptions = {}): void {
     const state = this.ensureSessionState(sessionId)
     const resolvedPath = resolve(path)
-    this.assertRootPathIsSelectable(state, resolvedPath)
+    this.assertRootPathIsSelectable(sessionId, resolvedPath)
     this.saveRoots(sessionId, {
       ...state,
       roots: mergeRoots(state.roots, resolvedPath),
@@ -194,8 +194,6 @@ export class WorkspaceRootService implements WorkspaceRootServiceApi {
 
     const resources = this.resources.read(sessionId)
     const nextState: WorkspaceSessionState = {
-      // 执行目录与产品存档分开保存，首次执行时再创建目录。
-      executionRoot: this.options.directories.scratchPath(sessionId),
       roots: resources.projectRoots,
       activeRoot: resources.activeProjectRoot,
     }
@@ -214,10 +212,9 @@ export class WorkspaceRootService implements WorkspaceRootServiceApi {
 
   /**
    * 产品会话目录包含执行数据与聊天存档，不能注册为普通项目。
-   * executionRoot 的父目录即当前产品会话目录。
    */
-  private assertRootPathIsSelectable(state: WorkspaceSessionState, resolvedPath: string): void {
-    if (isSameOrChild(dirname(state.executionRoot), resolvedPath)) {
+  private assertRootPathIsSelectable(sessionId: string, resolvedPath: string): void {
+    if (isSameOrChild(this.options.directories.sessionPath(sessionId), resolvedPath)) {
       throw userFacingError('PERMISSION', 'app 受管的会话工作区目录不能作为项目工作区加入。', {
         key: 'errors.workspaceRoots.managedDirectory',
       })

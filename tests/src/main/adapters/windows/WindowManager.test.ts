@@ -87,7 +87,7 @@ class TestWindow extends EventEmitter {
     if (event.defaultPrevented) return
     if (blockUnload) {
       this.webContents.emit('will-prevent-unload', event)
-      return
+      if (!event.defaultPrevented) return
     }
     this.destroy()
   }
@@ -234,7 +234,7 @@ test('navigation failure reaches the caller without reporting a focused page', a
   await closeRemainingWindows(manager)
 })
 
-test('ordinary main close keeps platform policy; quit veto leaves the window open and retry removes receipt listeners', async () => {
+test('ordinary main close keeps platform policy; application quit ignores unload veto and removes receipt listeners', async () => {
   const manager = fixture()
   let window = await manager.createMainWindow()
   window.close()
@@ -248,12 +248,9 @@ test('ordinary main close keeps platform policy; quit veto leaves the window ope
   }
   shuttingDown = true
   blockUnload = true
-  assert.equal(await manager.requestMainWindowClose(), false)
-  assert.equal(window.isDestroyed(), false)
-  assert.equal(window.webContents.listenerCount('will-prevent-unload'), 0)
-  blockUnload = false
-  assert.equal(await manager.requestMainWindowClose(), true)
+  await manager.requestMainWindowClose()
   assert.equal(window.isDestroyed(), true)
   assert.equal(window.webContents.listenerCount('will-prevent-unload'), 0)
-  assert.equal(await manager.requestMainWindowClose(), true)
+  await manager.requestMainWindowClose()
+  blockUnload = false
 })

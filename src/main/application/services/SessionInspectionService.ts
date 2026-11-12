@@ -89,10 +89,6 @@ export class SessionInspectionService implements SessionInspectionApi {
     })
   }
 
-  public deleting(sessionId: string): void {
-    this.noteSessionDeleted(sessionId)
-  }
-
   public deleted(sessionId: string): void {
     this.knownSessions.delete(sessionId)
     this.noteSessionDeleted(sessionId)

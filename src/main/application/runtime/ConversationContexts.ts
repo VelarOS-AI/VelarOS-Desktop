@@ -251,12 +251,12 @@ export class ConversationContexts {
         key: 'errors.conversation.featuresUnavailable',
       })
     if (features && references.length) {
-      const catalog = await features.catalog()
+      const catalog = await features.runtime.list()
       assertCurrent()
       for (const id of references) {
         if (selected.has(id)) continue
-        const feature = catalog.find((candidate) => candidate.id === id && candidate.installed)
-        if (!feature?.generation)
+        const feature = catalog.find((candidate) => candidate.manifest.name === id)
+        if (!feature)
           throw userFacingError('UNAVAILABLE', 'A default person capability is unavailable.', {
             key: 'errors.conversation.featuresUnavailable',
           })

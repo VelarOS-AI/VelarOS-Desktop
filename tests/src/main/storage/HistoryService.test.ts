@@ -7,6 +7,7 @@ import {
   HistoryService,
   type HistoryServiceOptions,
 } from '@main/application/services/HistoryService'
+import { SessionInspectionService } from '@main/application/services/SessionInspectionService'
 
 function gate() {
   let resolve!: () => void
@@ -215,7 +216,7 @@ void test('failed deletion waits for sibling closers and still closes observers 
   await service.close()
 })
 
-void test('shutdown reports pending write failures only after recovery and all observer closes settle', async () => {
+void test('shutdown reports recovery and observer close failures after pending writes settle', async () => {
   const { options, calls } = fixture()
   const write = gate()
   const observer = gate()
@@ -342,6 +343,32 @@ void test('deletion drains committed recovery acknowledgements before closing th
   await service.close()
 })
 
+for (const source of ['save', 'acknowledgement'] as const)
+  void test(`deletion waits for a failed ${source} without treating it as an active writer`, async () => {
+    const { options, calls } = fixture()
+    const entered = gate()
+    const release = gate()
+    const failure = new Error(`${source} failed`)
+    const fail = async (): Promise<never> => {
+      entered.resolve()
+      await release.promise
+      throw failure
+    }
+    if (source === 'save') options.state.saveSession = fail
+    else options.recovery.acknowledge = fail
+    const service = new HistoryService(options)
+    const saving = assert.rejects(service.saveSession(request()), (error) => error === failure)
+    await entered.promise
+    const deleting = service.deleteSession('session')
+    await tick()
+    assert.ok(!calls.includes('delete-files'))
+    release.resolve()
+    await Promise.all([saving, deleting])
+    assert.ok(calls.includes('recovery-close'))
+    assert.ok(calls.includes('delete-files'))
+    await service.close()
+  })
+
 void test('a delayed load cannot restore or observe a session after deletion starts', async () => {
   const { options, calls } = fixture()
   const read = gate()
@@ -366,7 +393,7 @@ void test('a delayed load cannot restore or observe a session after deletion sta
   await service.close()
 })
 
-void test('a pending sync-save acknowledgement failure participates in shutdown without skipping observers', async () => {
+void test('a failed sync-save acknowledgement settles without blocking shutdown or observers', async () => {
   const { options, calls } = fixture()
   const acknowledgement = gate()
   options.recovery.acknowledge = async () => {
@@ -384,14 +411,13 @@ void test('a pending sync-save acknowledgement failure participates in shutdown 
   const service = new HistoryService(options)
   service.saveSessionSync(request())
   const closing = service.close()
-  const result = assert.rejects(closing, AggregateError)
   acknowledgement.resolve()
-  await result
+  await closing
   assert.ok(calls.includes('ledger-close'))
   assert.ok(calls.includes('recovery-flush'))
 })
 
-void test('failed session termination leaves real entries readable to storage but never relabels them absent', async () => {
+void test('failed session termination preserves access to stored history and allows deletion to be retried', async () => {
   const { options } = fixture()
   const entry = { sessionId: 'session', data: '{"title":"still on disk"}', payloads: {} }
   options.state.loadAllSessions = async () => [entry]
@@ -400,14 +426,30 @@ void test('failed session termination leaves real entries readable to storage bu
   options.stopSession = async () => {
     throw failure
   }
+  const inspection = new SessionInspectionService({
+    analytics: { recordSessionSaved: () => {}, markSessionLoaded: () => {} },
+    recordHistoryEvent: () => {},
+    loadSession: async () => entry,
+    loadAllSessions: options.state.loadAllSessions,
+    loadFolderRegistry: async () => null,
+  })
+  options.observers = [inspection]
   const service = new HistoryService(options)
+  assert.equal((await inspection.resolveHookMemberSessionId('session')).found, true)
   await assert.rejects(service.deleteSession('session'), (error) => error === failure)
   assert.deepEqual(await options.state.loadAllSessions(), [entry])
-  await assert.rejects(service.loadSessions(), { code: 'STORAGE_RESOURCE_CLOSED' })
-  await assert.rejects(service.loadStartupSession(), { code: 'STORAGE_RESOURCE_CLOSED' })
+  assert.deepEqual(await service.loadSessions(), [entry])
+  assert.deepEqual(await service.loadStartupSession(), { activeEntry: entry, sessionCount: 1 })
+  assert.equal((await inspection.resolveHookMemberSessionId('session')).found, true)
+  assert.deepEqual(
+    (await inspection.handleListHookSessions()).sessions.map(({ sessionId }) => sessionId),
+    ['session']
+  )
   options.stopSession = async () => {}
   await service.deleteSession('session')
   assert.deepEqual(await service.loadSessions(), [])
   assert.deepEqual(await service.loadStartupSession(), { activeEntry: null, sessionCount: 1 })
+  assert.equal((await inspection.resolveHookMemberSessionId('session')).found, false)
+  assert.deepEqual((await inspection.handleListHookSessions()).sessions, [])
   await service.close()
 })

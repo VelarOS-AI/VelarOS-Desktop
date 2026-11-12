@@ -180,3 +180,27 @@ test(
     })
   }
 )
+
+test(
+  'a running conversation can select the model for its next turn',
+  { timeout: 60000 },
+  async () => {
+    await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+      await open(page, url)
+      await page.evaluate(() => {
+        window.composerLifecycle.mount('model-selection')
+        window.composerLifecycle.setRunning(true)
+      })
+      await page.waitForFunction(() =>
+        window.composerLifecycle.snapshot().models.includes('next-model')
+      )
+      assert.equal((await snapshot(page)).modelDisabled, false)
+      await page.evaluate(() => window.composerLifecycle.chooseModel('next-model'))
+      await page.waitForFunction(() => window.composerLifecycle.snapshot().model === 'next-model')
+      const state = await snapshot(page)
+      assert.equal(state.status, 'running')
+      assert.deepEqual(state.sends, [])
+      assert.deepEqual(errors, [])
+    })
+  }
+)

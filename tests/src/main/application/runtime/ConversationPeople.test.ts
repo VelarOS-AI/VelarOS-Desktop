@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, mkdtemp, readdir, realpath, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -14,6 +14,7 @@ import { createConversationRuntime } from '../../../../../src/main/application/r
 import { createSessionAccess } from '../../../../../src/main/application/runtime/SessionAccess'
 import { PeopleService } from '../../../../../src/main/application/services/PeopleService'
 import { createShellHostRegistry } from '../../../../../src/main/application/services/ShellHostRegistry'
+import { WorkspaceRootService } from '../../../../../src/main/application/services/WorkspaceRootService'
 import { ConversationSessionStore } from '../../../../../src/main/application/state/ConversationSessionStore'
 import type {
   ConversationControlOptions,
@@ -260,6 +261,35 @@ test('项目展示绑定不选择执行模式', async () => {
   }
 })
 
+test('损坏的项目绑定只跳过项目上下文，基础会话仍能进入执行', async () => {
+  const f = await fixture()
+  const workspace = new WorkspaceRootService({
+    directories: {
+      sessionPath: (id) => join(f.root, 'resources', id),
+      scratchPath: () => f.executionRoot,
+    },
+  })
+  await mkdir(join(f.root, 'resources', 'session'), { recursive: true })
+  const resourcesPath = join(f.root, 'resources', 'session', 'resources.json')
+  await writeFile(resourcesPath, '{broken bindings')
+  const runtime = createConversationRuntime({
+    ...f.options,
+    shellRoot: (id) => workspace.getExecutionRootPath(id),
+    projectRoots: (id) => workspace.getOverview(id).projectRoots.map((root) => root.path),
+  })
+  cleanup.push(async () => {
+    await runtime.close()
+    await workspace.close()
+  })
+  const submission = runtime.resolve('session').submit(request('session'))
+  await expect(submission.accepted).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  await expect(submission.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  expect(f.opened).toHaveLength(1)
+  expect(f.opened[0].shellRoot).toBe(f.executionRoot)
+  expect(f.opened[0].projects).toEqual([])
+  expect(await readFile(resourcesPath, 'utf8')).toBe('{broken bindings')
+})
+
 test('执行固定本轮人员与提供方，后续请求使用当前人员上下文', async () => {
   const f = await fixture()
   const first = await f.people.create({ templateId: f.template.id, name: '开发人员' })
@@ -340,6 +370,70 @@ test('an account change while Person ownership is being resolved cannot publish 
   expect(f.configurations()).toBe(0)
   expect(f.memoryPeople).toEqual([])
   await expect(readdir(f.stateRoot)).rejects.toMatchObject({ code: 'ENOENT' })
+})
+
+test('stopping and deleting an active conversation require its account but do not reload Person configuration', async () => {
+  const f = await fixture()
+  const person = await f.people.create({ templateId: f.template.id, name: '开发人员' })
+  const unavailable = new AppError('STORAGE_READ_FAILED', 'Person configuration is unreadable.')
+  let failPersonReads = false
+  let personReads = 0
+  let hold = false
+  let entered = Promise.withResolvers<void>()
+  const runtime = createConversationRuntime({
+    ...f.options,
+    people: {
+      list: () => f.people.list(),
+      get: async (id) => {
+        personReads += 1
+        if (failPersonReads) throw unavailable
+        return f.people.get(id)
+      },
+    },
+    configure: async (_request, signal) => {
+      if (hold) {
+        entered.resolve()
+        await new Promise<void>((resolve) =>
+          signal.addEventListener('abort', () => resolve(), { once: true })
+        )
+        signal.throwIfAborted()
+      }
+      return f.options.configure()
+    },
+  })
+  cleanup.push(() => runtime.close())
+  const port = runtime.resolve('session')
+  const first = port.submit(request('session', person.id))
+  await expect(first.accepted).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  await expect(first.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  failPersonReads = true
+  await expect(runtime.getPersonOfSession('session')).rejects.toBe(unavailable)
+  const readsBeforeControl = personReads
+  f.switchAccount('second-account')
+  await expect(port.cancel()).rejects.toMatchObject({ code: 'PERMISSION' })
+  await expect(runtime.deleteSession('session')).rejects.toMatchObject({ code: 'PERMISSION' })
+  expect(personReads).toBe(readsBeforeControl)
+  f.switchAccount('first-account')
+
+  hold = true
+  for (const action of ['stop', 'delete']) {
+    failPersonReads = false
+    entered = Promise.withResolvers<void>()
+    const starting = port.submit(request('session', person.id))
+    const settled = Promise.allSettled([starting.accepted, starting.completed])
+    await entered.promise
+    failPersonReads = true
+    const readsBeforeStop = personReads
+    expect((await port.status()).running).toBe(true)
+    expect(await port.pending('input')).toEqual({ available: false })
+    if (action === 'stop') expect((await port.cancel()).aborted).toBe(true)
+    else await runtime.deleteSession('session')
+    await settled
+    expect(personReads).toBe(readsBeforeStop)
+    expect((await port.status()).running).toBe(false)
+  }
+  const store = new ConversationSessionStore(f.stateRoot)
+  expect(await store.read('session', 'first-account', () => {})).toBeNull()
 })
 
 test('preparing execution keeps summary defaults but rejects detail reads without a handle', async () => {

@@ -252,11 +252,8 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     chatLoadFailed:
       'Could not load conversations. Automatic saving is paused. Restart after fixing the error.',
     folderRegistrySaveFailed: 'Failed to save conversation folders',
-    sessionSaveFailed: 'Failed to save conversation data',
-    sessionSaveFailedHint:
-      'Closing was cancelled. Check disk space and permissions, then try again.',
     folderRegistrySaveFailedHint:
-      'The disk write failed. This folder change was not applied; fix the issue and try again.',
+      'Changes have not been saved to disk. Check disk space and write permissions.',
     operationFailed: 'Workspace action failed',
   },
   workbench: {
@@ -349,12 +346,10 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     archiveFolderDialogTitle: 'Archive folder “{title}”?',
     archiveFolderDialogDescription:
       'The folder will be hidden from the sidebar while its workspaces and messages are kept.',
-    deleteWhileStreaming: 'A session cannot be deleted while streaming is in progress.',
     lifecycleRestoring: 'Tasks are still restoring. Try deleting again shortly.',
-    deleteAlreadyInProgress: 'Another session is currently being deleted. Please wait a moment.',
+    deleteAlreadyInProgress: 'Deletion is already in progress. Please wait a moment.',
     archiveConfirmAction: 'Archive',
-    archiveWhileStreaming: 'A session cannot be archived while streaming is in progress.',
-    archiveAlreadyInProgress: 'Another session is being updated. Please wait a moment.',
+    archiveAlreadyInProgress: 'This item is being updated. Please wait a moment.',
     terminateBackgroundTasks: 'Stop background tasks',
     terminateBackgroundTasksPending: 'Stopping…',
     terminateBackgroundTasksSuccess: 'Stopped {count} background tasks.',

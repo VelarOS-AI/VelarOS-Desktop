@@ -88,7 +88,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   const visibleTitleFrameRef = useRef(titleRenderState.frame)
   const titleAnimationKey = titleRenderState.key
   const titleAnimationActive = titleRenderState.frame.caretVisible
-  const isDeletingThisSession = control.deletingSessionId === session.id
+  const isPendingThisSession = control.pendingOperationIds.has(session.id)
   const runIndicator = resolveSidebarSessionRunIndicator({
     interactionState: session.interactionState,
     runtimeStatus: session.runtimeStatus,
@@ -255,7 +255,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
         'sessionItem',
         session.id === control.activeSessionId ? 'sessionItemActive' : 'sessionItemInactive'
       )}
-      draggable={!isEditing && !isDeletingThisSession}
+      draggable={!isEditing && !isPendingThisSession}
       data-dragging={control.memberDrag.draggingMemberSessionId === session.id}
       data-drop-placement={optionalWhen(
         !!control.memberDrag.dropPlacement,
@@ -278,7 +278,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
         variant="ghost"
         size="sm"
         className={styles.sessionMain}
-        disabled={isDeletingThisSession}
+        disabled={isPendingThisSession}
         onClick={() => {
           markRunIndicatorViewed()
           actions.onSelectSession(session.id)
@@ -359,7 +359,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
                 }
                 size="icon-sm"
                 className={cx('sessionAction', 'sessionTerminateBackgroundButton')}
-                disabled={isDeletingThisSession || terminatingBackgroundTasks}
+                disabled={isPendingThisSession || terminatingBackgroundTasks}
                 onClick={(event) => {
                   event.stopPropagation()
                   void handleTerminateSessionBackgroundTasks()
@@ -379,7 +379,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
               size="icon-sm"
               className={cx('sessionAction', 'sessionMemberPinButton')}
               data-pinned={session.isMemberPinned}
-              disabled={isDeletingThisSession}
+              disabled={isPendingThisSession}
               onMouseDown={(event) => event.preventDefault()}
               onClick={(event) => {
                 event.stopPropagation()
@@ -396,7 +396,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
               label={t('sidebar.rename')}
               size="icon-sm"
               className={styles.sessionAction}
-              disabled={isDeletingThisSession}
+              disabled={isPendingThisSession}
               onClick={(event) => {
                 event.stopPropagation()
                 actions.onBeginRename(session.id, resolvedSessionTitle)
@@ -408,7 +408,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
               label={t('sidebar.archiveWorkspace')}
               size="icon-sm"
               className={styles.sessionAction}
-              disabled={isDeletingThisSession}
+              disabled={isPendingThisSession}
               onClick={(event) => {
                 event.stopPropagation()
                 void handleArchiveWorkspace()

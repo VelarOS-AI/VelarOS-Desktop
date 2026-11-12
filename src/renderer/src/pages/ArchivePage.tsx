@@ -63,7 +63,7 @@ export default function ArchivePage(): ReactElement {
       <Button
         size="sm"
         variant="ghost"
-        disabled={list.deletingSessionId === session.id}
+        disabled={list.pendingOperationIds.has(session.id)}
         onClick={() =>
           void perform(
             () =>
@@ -80,7 +80,7 @@ export default function ArchivePage(): ReactElement {
         size="icon-sm"
         variant="ghost"
         label={t('archive.deletePermanently')}
-        disabled={list.deletingSessionId === session.id}
+        disabled={list.pendingOperationIds.has(session.id)}
         onClick={() => setPendingDelete({ kind: 'session', id: session.id, title: session.title })}
       >
         <TrashIcon size={16} />
@@ -134,7 +134,7 @@ export default function ArchivePage(): ReactElement {
                         <Button
                           size="sm"
                           variant="ghost"
-                          disabled={list.deletingSessionId === folder.folderId}
+                          disabled={list.pendingOperationIds.has(folder.folderId)}
                           onClick={() =>
                             void perform(() => list.unarchiveSession(folder.folderId), 'restore')
                           }
@@ -145,7 +145,7 @@ export default function ArchivePage(): ReactElement {
                           size="icon-sm"
                           variant="ghost"
                           label={t('archive.deletePermanently')}
-                          disabled={list.deletingSessionId === folder.folderId}
+                          disabled={list.pendingOperationIds.has(folder.folderId)}
                           onClick={() =>
                             setPendingDelete({
                               kind: 'folder',
@@ -195,7 +195,7 @@ export default function ArchivePage(): ReactElement {
                 {t('common.cancel')}
               </Button>
               <Button
-                disabled={!!list.deletingSessionId}
+                disabled={!!pendingDelete && list.pendingOperationIds.has(pendingDelete.id)}
                 onClick={() => {
                   if (!pendingDelete) return
                   const target = pendingDelete
@@ -206,7 +206,8 @@ export default function ArchivePage(): ReactElement {
                         : list.deleteWorkspace(target.id),
                     'delete'
                   ).then((deleted) => {
-                    if (deleted) setPendingDelete(null)
+                    if (deleted)
+                      setPendingDelete((current) => (current === target ? null : current))
                   })
                 }}
               >

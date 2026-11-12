@@ -53,7 +53,6 @@ export function useChatPageComposerDraftQueueSubmission({
   clearPreflightNotice,
   config,
   currentSession,
-  isModelSaving,
   isStreaming,
   locale,
   providerRuntimeConfigs,
@@ -85,9 +84,6 @@ export function useChatPageComposerDraftQueueSubmission({
 
   const composerOptions = useChatComposerOptions({
     config,
-    isAwaitingInteraction,
-    isModelSaving,
-    isStreaming,
     onModelSelectionChange: handleComposerModelSelectionChange,
     providerRuntimeConfigs,
     selectedProvider: currentSession.selectedProvider,

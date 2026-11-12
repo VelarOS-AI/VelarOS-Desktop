@@ -31,10 +31,7 @@ import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
 
-import {
-  hasPendingComposerFiles,
-  subscribeComposerPersistence,
-} from '../../composer/composerPersistence'
+import { subscribeComposerPersistence } from '../../composer/composerPersistence'
 import {
   saveFolderRegistryToDisk,
   saveFolderRegistryToDiskSync,
@@ -305,25 +302,18 @@ export function useChatPersistence(flushPendingStreamText?: () => void): void {
     }
   }, [reportFolderRegistryWriteError])
 
-  const handleBeforeUnload = useMemoizedFn((event: BeforeUnloadEvent): void => {
-    if (hasPendingComposerFiles()) {
-      event.preventDefault()
-      event.returnValue = ''
-      return
-    }
+  const handleBeforeUnload = useMemoizedFn((): void => {
     try {
       flushPendingStreamTextLatest.current?.()
+    } catch (error) {
+      Log.tag('chat-persistence').caught('关闭前刷新流式内容失败，继续保存已有状态', error)
+    }
+    try {
       persistAllChatSessionsSync()
     } catch (error) {
-      event.preventDefault()
-      event.returnValue = ''
-      Log.tag('chat-persistence').caught('窗口关闭前保存失败，保留会话供重试', error)
-      messageLatest.current.error({
-        title: tLatest.current('workspace.sessionSaveFailed'),
-        description:
-          translateAppErrorMessage(locale, error) ||
-          tLatest.current('workspace.sessionSaveFailedHint'),
-      })
+      const causes: readonly unknown[] = error instanceof AggregateError ? error.errors : [error]
+      for (const cause of causes)
+        Log.tag('chat-persistence').caught('窗口关闭前保存失败，继续关闭', cause)
     }
   })
 

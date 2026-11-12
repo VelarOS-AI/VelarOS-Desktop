@@ -8,7 +8,6 @@ import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 import { queuedComposerDraftStore } from '@/hooks/chat/composer/QueuedComposerDraftStore'
 import { normalizeManualSessionTitle } from '@/hooks/chat/runtime/hooks/useChat/pure'
 import { deletePersistedChatSession } from '@/hooks/chat/runtime/ipc/chatSessionIpcEffects'
-import { isChatSessionBusy } from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
 import { chatSessionLifecycleOperations } from '@/hooks/chat/runtime/models/chatSessionLifecycleOperations'
 import {
   chatStore,
@@ -17,11 +16,7 @@ import {
   setChatState,
   updateChatSession,
 } from '@/hooks/chat/runtime/models/chatStore'
-import type { ChatSession, ChatState } from '@/hooks/chat/runtime/models/chatTypes'
-import {
-  saveFolderRegistryToDiskSync,
-  saveSessionToDiskSync,
-} from '@/hooks/chat/state/session/chatSessionDiskIO'
+import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
 import { readMessage } from '@/i18n/core/i18n.shared'
 
 import { discardComposerDraft } from '../../composer/useChatComposerDraftState'
@@ -79,7 +74,7 @@ export interface UseChatSessionActionsReturn {
     options?: { sessionId?: LooseOptional<string> }
   ) => void
   renameSession: (sessionId: string, title: string) => boolean
-  deletingSessionId: Nullable<string>
+  pendingOperationIds: ReadonlySet<string>
   archiveSession: (sessionId: string) => Promise<void>
   unarchiveSession: (sessionId: string) => Promise<void>
   deleteSession: (sessionId: string) => Promise<void>
@@ -94,30 +89,15 @@ export function useChatSessionActions({
   flushSessionCache,
   bumpConversationVersion,
 }: UseChatSessionActionsOptions): UseChatSessionActionsReturn {
-  const deletingSessionId = useSyncExternalStore(
+  const pendingOperationIds = useSyncExternalStore(
     chatSessionLifecycleOperations.subscribe,
     chatSessionLifecycleOperations.snapshot,
     chatSessionLifecycleOperations.snapshot
   )
-  const commitLifecycleChange = useCallback((mutate: (state: ChatState) => ChatState): void => {
-    const current = getChatState()
-    const next = mutate(current)
-    if (next === current) return
-    // 同步注册表提交成功后才发布结构变化；写盘失败仍保留可重试的原状态。
-    if (chatStore.getState().diskSessionHydrated) {
-      for (const session of next.sessions) {
-        const previous = current.sessions.find((entry) => entry.id === session.id)
-        if (previous !== session) saveSessionToDiskSync(session)
-      }
-      saveFolderRegistryToDiskSync(next)
-    }
-    setChatState(next)
-  }, [])
-
   const startNewChat = useCallback(
     (options: StartNewChatOptions = {}): string => {
       const session = createSession({ folderId: options.folderId ?? null })
-      commitLifecycleChange((state) => ({
+      setChatState((state) => ({
         ...state,
         sessions: sortSessions([session, ...state.sessions]),
         activeSessionId: session.id,
@@ -133,25 +113,25 @@ export function useChatSessionActions({
       bumpConversationVersion()
       return session.id
     },
-    [bumpConversationVersion, commitLifecycleChange]
+    [bumpConversationVersion]
   )
 
   const ensureCurrentSession = useCallback((): string => {
     const session = getDisplayedChatSession()
     if (getChatState().sessions.some((entry) => entry.id === session.id)) return session.id
-    commitLifecycleChange((state) => ({
+    setChatState((state) => ({
       ...state,
       sessions: sortSessions([session, ...state.sessions]),
       activeSessionId: session.id,
     }))
     return session.id
-  }, [commitLifecycleChange])
+  }, [])
 
   const setSessionPersonId = useCallback(
     (personId: Nullable<string>): void => {
       if (getDisplayedChatSession().personId === personId) return
       const id = ensureCurrentSession()
-      commitLifecycleChange((state) => ({
+      setChatState((state) => ({
         ...state,
         sessions: state.sessions.map((session) =>
           session.id === id
@@ -160,21 +140,18 @@ export function useChatSessionActions({
         ),
       }))
     },
-    [commitLifecycleChange, ensureCurrentSession]
+    [ensureCurrentSession]
   )
 
-  const startNewFolder = useCallback(
-    (options: { readonly title: string }): string => {
-      let folderId = ''
-      commitLifecycleChange((prev) => {
-        const result = createEmptyFolderInChatState(prev, options)
-        folderId = result.folder.id
-        return result.state
-      })
-      return folderId
-    },
-    [commitLifecycleChange]
-  )
+  const startNewFolder = useCallback((options: { readonly title: string }): string => {
+    let folderId = ''
+    setChatState((prev) => {
+      const result = createEmptyFolderInChatState(prev, options)
+      folderId = result.folder.id
+      return result.state
+    })
+    return folderId
+  }, [])
 
   const clearActiveSessionSelection = useCallback((): void => {
     if (!getChatState().activeSessionId) return
@@ -207,7 +184,12 @@ export function useChatSessionActions({
 
   const moveSidebarFolderMemberState = useCallback(
     (request: SidebarFolderMemberMoveRequest): void => {
-      if (chatSessionLifecycleOperations.snapshot()) return
+      const pending = chatSessionLifecycleOperations.snapshot()
+      if (
+        pending.has(request.memberSessionId) ||
+        (request.targetFolderId !== null && pending.has(request.targetFolderId))
+      )
+        return
       let changed = false
       setChatState((prev) => {
         const next = moveSidebarFolderMember(prev, request)
@@ -287,16 +269,12 @@ export function useChatSessionActions({
       const state = getChatState()
       const folder = state.folders.find((entry) => entry.id === sessionId)
       if (!folder || isPresent(folder.archivedAt)) return
-      if (
-        state.sessions.some((member) => member.folderId === sessionId && isChatSessionBusy(member))
-      )
-        throw new AppError('VALIDATION', readMessage(locale, 'sidebar.archiveWhileStreaming'))
       const release = chatSessionLifecycleOperations.begin(
-        sessionId,
+        [sessionId],
         readMessage(locale, 'sidebar.archiveAlreadyInProgress')
       )
       try {
-        commitLifecycleChange((current) => archiveFolderInChatState(current, sessionId))
+        setChatState((current) => archiveFolderInChatState(current, sessionId))
         if (
           state.sessions.find((session) => session.id === state.activeSessionId)?.folderId ===
           sessionId
@@ -306,22 +284,22 @@ export function useChatSessionActions({
         release()
       }
     },
-    [bumpConversationVersion, commitLifecycleChange, locale]
+    [bumpConversationVersion, locale]
   )
 
   const unarchiveSession = useCallback(
     async (sessionId: string): Promise<void> => {
       const release = chatSessionLifecycleOperations.begin(
-        sessionId,
+        [sessionId],
         readMessage(locale, 'sidebar.archiveAlreadyInProgress')
       )
       try {
-        commitLifecycleChange((state) => unarchiveFolderInChatState(state, sessionId))
+        setChatState((state) => unarchiveFolderInChatState(state, sessionId))
       } finally {
         release()
       }
     },
-    [commitLifecycleChange, locale]
+    [locale]
   )
 
   const archiveWorkspace = useCallback(
@@ -330,65 +308,63 @@ export function useChatSessionActions({
       const target = state.sessions.find((session) => session.id === memberSessionId)
       const folder = target ? state.folders.find((entry) => entry.id === target.folderId) : null
       if (!target || isPresent(target.archivedAt) || isPresent(folder?.archivedAt)) return
-      if (isChatSessionBusy(target))
-        throw new AppError('VALIDATION', readMessage(locale, 'sidebar.archiveWhileStreaming'))
       const release = chatSessionLifecycleOperations.begin(
-        memberSessionId,
+        [memberSessionId],
         readMessage(locale, 'sidebar.archiveAlreadyInProgress')
       )
       try {
-        commitLifecycleChange((current) => archiveFolderMemberInChatState(current, memberSessionId))
+        setChatState((current) => archiveFolderMemberInChatState(current, memberSessionId))
         if (state.activeSessionId === memberSessionId) bumpConversationVersion()
       } finally {
         release()
       }
     },
-    [bumpConversationVersion, commitLifecycleChange, locale]
+    [bumpConversationVersion, locale]
   )
 
   const unarchiveWorkspace = useCallback(
     async (memberSessionId: string): Promise<void> => {
       const release = chatSessionLifecycleOperations.begin(
-        memberSessionId,
+        [memberSessionId],
         readMessage(locale, 'sidebar.archiveAlreadyInProgress')
       )
       try {
-        commitLifecycleChange((state) => unarchiveFolderMemberInChatState(state, memberSessionId))
+        setChatState((state) => unarchiveFolderMemberInChatState(state, memberSessionId))
       } finally {
         release()
       }
     },
-    [commitLifecycleChange, locale]
+    [locale]
   )
 
   /** 将归档文件夹中的会话恢复到根层，不改变其他成员。 */
   const unarchiveWorkspaceOnlyFromArchivedFolder = useCallback(
     async (memberSessionId: string): Promise<void> => {
       const release = chatSessionLifecycleOperations.begin(
-        memberSessionId,
+        [memberSessionId],
         readMessage(locale, 'sidebar.archiveAlreadyInProgress')
       )
       try {
-        commitLifecycleChange((state) =>
+        setChatState((state) =>
           restoreSingleMemberFromArchivedFolderInChatState(state, memberSessionId)
         )
       } finally {
         release()
       }
     },
-    [commitLifecycleChange, locale]
+    [locale]
   )
 
   const deleteMember = useCallback(
     async (member: ChatSession): Promise<void> => {
       await deletePersistedChatSession(member.id)
       const wasActive = getChatState().activeSessionId === member.id
-      commitLifecycleChange((state) => deleteFolderMemberFromChatState(state, member.id))
+      setChatState((state) => deleteFolderMemberFromChatState(state, member.id))
       queuedComposerDraftStore.discardScope(member.id)
       discardComposerDraft(member.id)
       if (wasActive) bumpConversationVersion()
     },
-    [bumpConversationVersion, commitLifecycleChange]
+    [bumpConversationVersion]
   )
 
   const deleteWorkspace = useCallback(
@@ -405,10 +381,8 @@ export function useChatSessionActions({
         return
       if (!chatStore.getState().diskSessionHydrated)
         throw new AppError('UNAVAILABLE', readMessage(locale, 'sidebar.lifecycleRestoring'))
-      if (isChatSessionBusy(target))
-        throw new AppError('VALIDATION', readMessage(locale, 'sidebar.deleteWhileStreaming'))
       const release = chatSessionLifecycleOperations.begin(
-        memberSessionId,
+        [memberSessionId],
         readMessage(locale, 'sidebar.deleteAlreadyInProgress')
       )
       try {
@@ -428,28 +402,24 @@ export function useChatSessionActions({
       if (!chatStore.getState().diskSessionHydrated)
         throw new AppError('UNAVAILABLE', readMessage(locale, 'sidebar.lifecycleRestoring'))
       const members = state.sessions.filter((session) => session.folderId === sessionId)
-      if (members.some(isChatSessionBusy))
-        throw new AppError('VALIDATION', readMessage(locale, 'sidebar.deleteWhileStreaming'))
       const release = chatSessionLifecycleOperations.begin(
-        sessionId,
+        [sessionId, ...members.map((member) => member.id)],
         readMessage(locale, 'sidebar.deleteAlreadyInProgress')
       )
       try {
         for (const member of members) {
           const current = getChatState().sessions.find((session) => session.id === member.id)
           if (!current || current.folderId !== sessionId) continue
-          if (isChatSessionBusy(current))
-            throw new AppError('VALIDATION', readMessage(locale, 'sidebar.deleteWhileStreaming'))
           await deleteMember(current)
         }
         // 空任务本身也有删除入口；异步清理期间新出现的成员不会被未清盘的整表删除吞掉。
         if (!getChatState().sessions.some((session) => session.folderId === sessionId))
-          commitLifecycleChange((current) => deleteFolderFromChatState(current, sessionId))
+          setChatState((current) => deleteFolderFromChatState(current, sessionId))
       } finally {
         release()
       }
     },
-    [commitLifecycleChange, deleteMember, locale]
+    [deleteMember, locale]
   )
 
   return {
@@ -466,7 +436,7 @@ export function useChatSessionActions({
     setSessionGoalMode,
     setSessionModelSelection,
     renameSession,
-    deletingSessionId,
+    pendingOperationIds,
     archiveSession,
     unarchiveSession,
     deleteSession,

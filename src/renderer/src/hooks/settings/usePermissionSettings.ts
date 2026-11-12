@@ -146,7 +146,7 @@ export function usePermissionSettings(): UsePermissionSettingsReturn {
       })),
       {
         id: 'notification',
-        busy: !advancedRuntime.isReady || advancedRuntime.isSaving,
+        busy: !advancedRuntime.isReady,
         canRequest: true,
         title: t('settings.systemNotificationsPermissionLabel'),
         description: t('settings.systemNotificationsPermissionHint'),

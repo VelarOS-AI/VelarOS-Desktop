@@ -27,9 +27,6 @@ import { useChatProviderModelCatalogs } from './useChatProviderModelCatalogs'
 
 interface UseChatComposerOptionsInput {
   config: Nullable<ChatConfig>
-  isAwaitingInteraction: boolean
-  isModelSaving: boolean
-  isStreaming: boolean
   onModelSelectionChange: (provider: ChatProviderId, model: string) => void
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   selectedProvider: Nullable<ChatProviderId>
@@ -43,9 +40,6 @@ interface UseChatComposerOptionsReturn {
 
 export function useChatComposerOptions({
   config,
-  isAwaitingInteraction,
-  isModelSaving,
-  isStreaming,
   onModelSelectionChange,
   providerRuntimeConfigs,
   selectedProvider,
@@ -153,15 +147,11 @@ export function useChatComposerOptions({
       provider: effectiveSelection?.provider ?? '',
       model: visibleModel,
       providers: providerModelOptions,
-      disabled: isStreaming || isModelSaving || isAwaitingInteraction,
       onChange: (provider, model) => handleModelSelectionChange(provider as ChatProviderId, model),
     }
   }, [
     effectiveSelection?.provider,
     handleModelSelectionChange,
-    isAwaitingInteraction,
-    isModelSaving,
-    isStreaming,
     providerModelOptions,
     t,
     visibleModel,

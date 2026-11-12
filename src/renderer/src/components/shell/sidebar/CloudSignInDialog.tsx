@@ -1,4 +1,4 @@
-import { type ReactElement, useState } from 'react'
+import { type ReactElement } from 'react'
 import type { CloudWebsitePageTarget } from '@velaros/ipc'
 
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
@@ -22,15 +22,11 @@ export function CloudSignInDialog({
   readonly openWebsitePage: (target: CloudWebsitePageTarget) => Promise<void>
 }): ReactElement {
   const { t } = useI18n()
-  const [submitting, setSubmitting] = useState(false)
 
   return (
     <SettingsPanelDialog
       open={open}
-      onOpenChange={(nextOpen) => {
-        if (submitting) return
-        onOpenChange(nextOpen)
-      }}
+      onOpenChange={onOpenChange}
       title={t('account.signInTitle')}
       description={t('account.signInDescription')}
       size="md"
@@ -41,7 +37,6 @@ export function CloudSignInDialog({
         signIn={signIn}
         signInWithGoogle={signInWithGoogle}
         openWebsitePage={openWebsitePage}
-        onSubmittingChange={setSubmitting}
         onSignedIn={() => {
           onOpenChange(false)
         }}

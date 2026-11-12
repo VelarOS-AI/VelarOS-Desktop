@@ -4,10 +4,11 @@ import { createRoot } from 'react-dom/client'
 import { useChatPersistence } from '../../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChatPersistence'
 import { chatStore } from '../../../../../../src/renderer/src/hooks/chat/runtime/models/chatStore'
 import { createFolder, createSession } from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
+import { prepareComposerFiles } from '../../../../../../src/renderer/src/hooks/chat/composer/composerPersistence'
 import { I18nContext } from '../../../../../../src/renderer/src/i18n/core/I18nContext'
 
 window.probeReports = []
-window.probeMessage = { error: value => window.probeReports.push(value) }
+window.probeMessage = { error: value => { window.probeReports.push(value); console.error('UNEXPECTED_PROBE_TOAST', value) } }
 window.probeImageData = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jMhsAAAAASUVORK5CYII='
 const session = createSession({ id: 'probe', folderId: 'folder' })
 session.messages = [{
@@ -18,7 +19,11 @@ session.messages = [{
     imageAttachments: [{ id: 'image', kind: 'image', filename: 'clipboard.png', mediaType: 'image/png', size: 68, data: window.probeImageData }],
   },
 }]
-const folder = { ...createFolder({ id: 'folder' }), memberSessionIds: ['probe'], activeMemberSessionId: 'probe' }
+const folder = { ...createFolder({ id: 'folder' }), memberSessionIds: ['probe'] }
+// 另一个草稿尚未读完附件，也不能阻止当前窗口关闭。
+const pendingFile = new File(['pending'], 'pending.txt')
+Object.defineProperty(pendingFile, 'arrayBuffer', { value: () => new Promise(() => {}) })
+prepareComposerFiles('another-draft', [pendingFile])
 chatStore.setState({
   chat: { sessions: [session], folders: [folder], activeSessionId: session.id },
   diskSessionHydrated: true,

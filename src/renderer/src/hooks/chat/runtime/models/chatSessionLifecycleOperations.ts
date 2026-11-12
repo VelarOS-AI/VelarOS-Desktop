@@ -1,11 +1,11 @@
 import { AppError } from '@velaros-ai/velaros/core/error'
 
-/** 归档与删除属于任务状态；互斥不随 React 重绘或视图重挂载失效。 */
+/** 记录归档、恢复和删除的实际目标；无关目标可以同时操作。 */
 class ChatSessionLifecycleOperations {
-  private pendingId: Nullable<string> = null
+  private pendingIds: ReadonlySet<string> = new Set()
   private readonly listeners = new Set<() => void>()
 
-  public readonly snapshot = (): Nullable<string> => this.pendingId
+  public readonly snapshot = (): ReadonlySet<string> => this.pendingIds
 
   public readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener)
@@ -14,15 +14,17 @@ class ChatSessionLifecycleOperations {
     }
   }
 
-  public begin(id: string, conflictMessage: string): () => void {
-    if (this.pendingId) throw new AppError('CONFLICT', conflictMessage)
-    this.pendingId = id
+  public begin(ids: readonly string[], conflictMessage: string): () => void {
+    const targets = new Set(ids)
+    if ([...targets].some((id) => this.pendingIds.has(id)))
+      throw new AppError('CONFLICT', conflictMessage)
+    this.pendingIds = new Set([...this.pendingIds, ...targets])
     this.notify()
     let released = false
     return () => {
       if (released) return
       released = true
-      this.pendingId = null
+      this.pendingIds = new Set([...this.pendingIds].filter((id) => !targets.has(id)))
       this.notify()
     }
   }

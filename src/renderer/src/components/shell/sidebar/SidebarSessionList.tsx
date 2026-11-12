@@ -101,8 +101,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     folderGroups,
     activeSessionId,
     activeSessionVisible,
-    isDeleteDisabled,
-    deletingSessionId,
+    pendingOperationIds,
     state,
   } = control
   const { actions, onToggleSidebar } = control
@@ -665,7 +664,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
           session,
           activeSessionId,
           activeSessionVisible,
-          deletingSessionId,
+          pendingOperationIds,
           hasRunningBackgroundTasks: runningSessionIds.has(session.id),
           onRefreshRunningBackgroundTasks: () => {
             void refreshRunningBackgroundTasks()
@@ -797,7 +796,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
               size="icon-sm"
               variant="ghost"
               className={`${styles.sessionAction} ${styles.sessionFolderArchiveButton}`}
-              disabled={isDeleteDisabled || deletingSessionId === group.folderId}
+              disabled={pendingOperationIds.has(group.folderId)}
               draggable={false}
               onClick={(event) => {
                 event.stopPropagation()

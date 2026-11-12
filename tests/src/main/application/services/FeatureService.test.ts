@@ -3,6 +3,7 @@ import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'n
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
+import type { DesktopFeature } from '@velaros/ipc'
 import { Database } from 'bun:sqlite'
 import { afterEach, expect, test } from 'bun:test'
 import JSZip from 'jszip'
@@ -196,6 +197,103 @@ test('未默认引用的能力仍可发现并按需加载原始说明', async ()
   }
 })
 
+test('引用和加载只读取目标定义，明确引用损坏项及失效代次仍失败', async () => {
+  const f = await fixture()
+  await f.installSource()
+  const source = join(f.root, 'broken-display')
+  await mkdir(source)
+  await writeFile(
+    join(source, 'package.json'),
+    JSON.stringify({
+      name: 'broken-display',
+      version: '1.0.0',
+      agentSkill: { instructions: 'SKILL.md' },
+    })
+  )
+  await writeFile(join(source, 'SKILL.md'), 'Valid technical instructions.')
+  await writeFile(join(source, 'feature.json'), '{')
+  const signal = new AbortController().signal
+  const broken = await f.registry.install({ directory: source }, signal)
+  const installed = (await f.registry.list()).find((record) => record.manifest.name === 'review')!
+  const selected = [{ id: installed.manifest.name, generation: installed.generation }]
+  const reader = f.createService()
+  await expect(reader.catalog()).rejects.toThrow(SyntaxError)
+  expect(await reader.instructions(selected)).toContain('Check actual evidence.')
+  const session = await createSkillSession({ registry: f.registry, selection: [] })
+  const host = reader.host(f.root, session)
+  try {
+    const loaded = await host.load({ id: 'review' }, signal)
+    expect(loaded.feature.generation).toBe(installed.generation)
+    expect(loaded.instructions).toContain('Check actual evidence.')
+    await expect(
+      reader.instructions([{ id: broken.manifest.name, generation: broken.generation }])
+    ).rejects.toThrow(SyntaxError)
+    await expect(host.load({ id: broken.manifest.name }, signal)).rejects.toThrow(SyntaxError)
+    const updated = await f.registry.install({ directory: installed.directory }, signal)
+    expect(updated.generation).not.toBe(installed.generation)
+    await expect(reader.instructions(selected)).rejects.toMatchObject({ code: 'CONFLICT' })
+    await expect(host.load({ id: 'review' }, signal)).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect(
+      await reader.instructions([{ id: updated.manifest.name, generation: updated.generation }])
+    ).toContain('Check actual evidence.')
+    await expect(reader.catalog()).rejects.toThrow(SyntaxError)
+  } finally {
+    await session.release()
+  }
+})
+
+test('无关展示损坏不改变安装成功回执，变更通知与目标加载正常', async () => {
+  const f = await fixture()
+  const source = join(f.root, 'broken-display')
+  await mkdir(source)
+  await writeFile(
+    join(source, 'package.json'),
+    JSON.stringify({
+      name: 'broken-display',
+      version: '1.0.0',
+      agentSkill: { instructions: 'SKILL.md' },
+    })
+  )
+  await writeFile(join(source, 'SKILL.md'), 'Valid technical instructions.')
+  await writeFile(join(source, 'feature.json'), '{')
+  const signal = new AbortController().signal
+  await f.registry.install({ directory: source }, signal)
+  let changes = 0
+  f.service.subscribe(() => {
+    changes++
+  })
+  await f.installSource()
+  expect(changes).toBe(1)
+  const session = await createSkillSession({ registry: f.registry, selection: [] })
+  let installed: DesktopFeature
+  try {
+    installed = await f.service.host(f.root, session).install({ path: f.source }, signal)
+    expect(installed.id).toBe('review')
+    expect(installed.installed).toBe(true)
+    expect(changes).toBe(2)
+  } finally {
+    await session.release()
+  }
+  const current = (await f.registry.list()).find((item) => item.manifest.name === installed.id)!
+  expect(installed.generation).toBe(current.generation)
+  const loading = await createSkillSession({ registry: f.registry, selection: [] })
+  try {
+    const loaded = await f.service.host(f.root, loading).load({ id: installed.id }, signal)
+    expect(loaded.instructions).toContain('Check actual evidence.')
+    expect(loaded.feature.generation).toBe(installed.generation)
+    await expect(f.service.install({ path: source, requestId: randomUUID() })).rejects.toThrow(
+      SyntaxError
+    )
+    expect(changes).toBe(2)
+    expect(
+      (await f.registry.list()).find((item) => item.manifest.name === installed.id)?.generation
+    ).toBe(current.generation)
+    await expect(f.service.catalog()).rejects.toThrow(SyntaxError)
+  } finally {
+    await loading.release()
+  }
+})
+
 test('目录与初始引用直接使用安装代次，不维护额外启停状态', async () => {
   const f = await fixture()
   await f.installSource()
@@ -296,6 +394,64 @@ test('卸载撤销发现资格，活跃租约继续保护旧安装文件', async
   await lease.release()
   await f.service.collect()
   await expect(readFile(join(record.directory, 'SKILL.md'))).rejects.toThrow('ENOENT')
+})
+
+test('卸载独立于损坏的展示定义，迟到目录也不能恢复已移除的资源视图', async () => {
+  const f = await fixture()
+  await f.service.install({ requestId: randomUUID(), path: await f.pluginSource() })
+  const plugin = (await f.service.catalog()).find((item) => item.distributionId === 'markitdown')!
+  expect(f.service.resourceRoot('markitdown')).not.toBeNull()
+  const source = join(f.root, 'broken-display')
+  await mkdir(source)
+  await writeFile(
+    join(source, 'package.json'),
+    JSON.stringify({
+      name: 'broken-display',
+      version: '1.0.0',
+      agentSkill: { instructions: 'SKILL.md' },
+    })
+  )
+  await writeFile(join(source, 'SKILL.md'), 'Valid technical instructions.')
+  await writeFile(join(source, 'feature.json'), '{')
+  const list = f.registry.list.bind(f.registry)
+  const entered = Promise.withResolvers<void>()
+  const resume = Promise.withResolvers<void>()
+  let held = false
+  f.registry.list = async () => {
+    const state = await list()
+    if (!held) {
+      held = true
+      entered.resolve()
+      await resume.promise
+    }
+    return state
+  }
+  const querying = f.service.catalog()
+  await entered.promise
+  try {
+    // 技术清单合法且由真实安装记录持有；损坏正文在安装前存在，不修改已校验文件。
+    await f.registry.install({ directory: source }, new AbortController().signal)
+    let changes = 0
+    f.service.subscribe(() => {
+      changes++
+    })
+    await f.service.remove(plugin.id)
+    expect(changes).toBe(1)
+    expect(f.service.resourceRoot('markitdown')).toBeNull()
+    resume.resolve()
+    expect((await querying).some((item) => item.id === plugin.id && item.installed)).toBe(true)
+    expect(f.service.resourceRoot('markitdown')).toBeNull()
+    await expect(f.service.catalog()).rejects.toThrow()
+    await f.service.remove('broken-display')
+    expect(changes).toBe(2)
+    expect(await f.registry.list()).toEqual([])
+    expect((await f.service.catalog()).find((item) => item.id === plugin.id)?.installed).toBe(false)
+    expect(await readFile(join(source, 'feature.json'), 'utf8')).toBe('{')
+  } finally {
+    resume.resolve()
+    await querying
+    f.registry.list = list
+  }
 })
 
 test('导入失败保留当前安装版本', async () => {

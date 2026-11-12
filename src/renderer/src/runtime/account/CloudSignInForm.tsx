@@ -3,7 +3,7 @@ import type { CloudWebsitePageTarget } from '@velaros/ipc'
 
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
-import { isPresent, Log } from '@velaros-ai/velaros/core'
+import { Log } from '@velaros-ai/velaros/core'
 
 import { GoogleBrandIcon } from '@/components/GoogleBrandIcon'
 import { useI18n } from '@/i18n/core/I18nContext'
@@ -17,13 +17,11 @@ export function CloudSignInForm({
   signInWithGoogle,
   openWebsitePage,
   onSignedIn,
-  onSubmittingChange,
 }: {
   readonly signIn: (email: string, password: string) => Promise<void>
   readonly signInWithGoogle: () => Promise<void>
   readonly openWebsitePage: (target: CloudWebsitePageTarget) => Promise<void>
   readonly onSignedIn?: () => void
-  readonly onSubmittingChange?: (submitting: boolean) => void
 }): ReactElement {
   const { t } = useI18n()
   const [email, setEmail] = useState('')
@@ -31,17 +29,12 @@ export function CloudSignInForm({
   const [submitting, setSubmitting] = useState<Nullable<CloudSignInMethod>>(null)
   const [error, setError] = useState<Nullable<string>>(null)
 
-  const setSubmittingMethod = (method: Nullable<CloudSignInMethod>): void => {
-    setSubmitting(method)
-    onSubmittingChange?.(isPresent(method))
-  }
-
   const handleSignInFailure = (reason: unknown, method: CloudSignInMethod): void => {
     setError(method === 'password' ? t('account.signInFailed') : t('account.googleSignInFailed'))
   }
 
   const performSignIn = async (method: CloudSignInMethod): Promise<void> => {
-    setSubmittingMethod(method)
+    setSubmitting(method)
     setError(null)
     try {
       if (method === 'password') await signIn(email.trim(), password)
@@ -52,7 +45,7 @@ export function CloudSignInForm({
       Log.tag('cloud-account').warn('VelarOS account sign in failed', reason)
       handleSignInFailure(reason, method)
     } finally {
-      setSubmittingMethod(null)
+      setSubmitting(null)
     }
   }
 

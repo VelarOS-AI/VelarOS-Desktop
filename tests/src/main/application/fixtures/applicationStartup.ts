@@ -101,7 +101,7 @@ const application = createApplication({
     focused++
     order.push('focus')
   },
-  closeMainWindow: async () => true,
+  closeMainWindow: async () => {},
 })
 
 const startup = application.start()

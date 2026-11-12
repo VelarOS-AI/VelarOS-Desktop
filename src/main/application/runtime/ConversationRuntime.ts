@@ -291,7 +291,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         }),
       cancel: async () => {
         const authorization = this.authorize()
-        await this.readPersonOfSession(sessionId, authorization)
+        await this.storage.read(sessionId, authorization.account, authorization.assertCurrent)
         authorization.assertCurrent()
         const result = await this.cancel(sessionId)
         authorization.assertCurrent()
@@ -566,7 +566,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
 
   public async deleteSession(sessionId: string): Promise<void> {
     const authorization = this.authorize()
-    await this.readPersonOfSession(sessionId, authorization)
+    await this.storage.read(sessionId, authorization.account, authorization.assertCurrent)
     authorization.assertCurrent()
     this.deleting.add(sessionId)
     try {
@@ -623,7 +623,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     operation: (session: ConversationWorkspaceHandle['session']) => Promise<T>
   ): Promise<T> {
     const authorization = this.authorize()
-    await this.readPersonOfSession(sessionId, authorization)
+    await this.storage.read(sessionId, authorization.account, authorization.assertCurrent)
     authorization.assertCurrent()
     const run = this.active.get(sessionId)
     if (!run?.handle)
@@ -901,7 +901,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         authorization,
         shellRoot
       )
-      const features = (await this.options.features?.catalog()) ?? []
+      const features = (await this.options.features?.runtime.list()) ?? []
       assertCurrent()
       const configurationKey = sha256Hex(
         JSON.stringify({
@@ -910,8 +910,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
             .filter((item) => item.name !== '@velaros-ai/ui')
             .map((item) => item.sha256),
           features: features
-            .filter((item) => item.installed)
-            .map((item) => ({ id: item.id, generation: item.generation }))
+            .map((item) => ({ id: item.manifest.name, generation: item.generation }))
             .sort((a, b) => a.id.localeCompare(b.id)),
         })
       )
@@ -947,7 +946,15 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       const binding = selected.context.binding
       const dataDir = this.storage.contextPath(request.sessionId, selected.context.id)
       // 本轮项目清单同时用于环境事实与文件观察，运行中新增绑定从下一轮生效。
-      const registered = [...new Set(this.options.projectRoots?.(request.sessionId) ?? [])]
+      let registered: string[] = []
+      try {
+        registered = [...new Set(this.options.projectRoots?.(request.sessionId) ?? [])]
+      } catch (error) {
+        Log.tag('ConversationRunChanges').caught(
+          '项目绑定读取失败，本轮跳过项目上下文与改动采集',
+          error
+        )
+      }
       if (this.options.runChanges) {
         const roots = await Promise.all(
           registered.map(async (rootPath) => ({
@@ -1486,7 +1493,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
 
   private async status(sessionId: string): ReturnType<SessionExecutionPort['status']> {
     const authorization = this.authorize()
-    await this.readPersonOfSession(sessionId, authorization)
+    await this.storage.read(sessionId, authorization.account, authorization.assertCurrent)
     authorization.assertCurrent()
     const run = this.active.get(sessionId)
     const pending =
@@ -1513,7 +1520,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     kind: 'input' | 'confirmation'
   ): ReturnType<SessionExecutionPort['pending']> {
     const authorization = this.authorize()
-    await this.readPersonOfSession(sessionId, authorization)
+    await this.storage.read(sessionId, authorization.account, authorization.assertCurrent)
     authorization.assertCurrent()
     const run = this.active.get(sessionId)
     const request = (

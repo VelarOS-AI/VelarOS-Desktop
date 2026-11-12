@@ -233,11 +233,12 @@ test(
           assert.equal(await dialog().getByRole('textbox').isDisabled(), true)
           assert.equal(
             await dialog().getByRole('button', { name: 'common.close', exact: true }).isDisabled(),
-            true
+            false
           )
           await page.keyboard.press('Escape')
-          assert.equal(await dialog().count(), 1, 'a pending real request keeps the dialog open')
+          assert.equal(await dialog().count(), 0, 'a pending request does not block closing')
           await proof('finishSubmission', { id, fail: true })
+          await reopen()
           await dialog().getByText('account.feedbackSubmitFailed', { exact: true }).waitFor()
           assert.equal(await submit().isEnabled(), true)
           await submit().click()

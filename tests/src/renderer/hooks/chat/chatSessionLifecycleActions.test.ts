@@ -3,12 +3,14 @@ import { test, type TestContext } from 'node:test'
 
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
+import type { ChatSessionStateSaveSnapshot } from '@velaros/ipc'
 
 import { Result } from '@velaros-ai/velaros/core/result'
 
 import { DefaultChatConfig } from '@shared/constants/config'
 
 import { queuedComposerDraftStore } from '../../../../../src/renderer/src/hooks/chat/composer/QueuedComposerDraftStore'
+import { createChatPersistenceSubscription } from '../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChatPersistence'
 import {
   useChatSessionActions,
   type UseChatSessionActionsReturn,
@@ -21,7 +23,10 @@ import {
   setChatState,
 } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatStore'
 import type { StoredChatSession } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatTypes'
-import { serializeFolderRegistry } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionDiskIO'
+import {
+  flushSessionToDisk,
+  serializeFolderRegistry,
+} from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionDiskIO'
 import {
   createFolder,
   createSession,
@@ -34,6 +39,18 @@ import {
 import { planImmediateChatSessionPersistence } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistencePolicy.pure'
 import { rendererIpc } from '../../../../../src/renderer/src/ipc'
 import { resolveEffectiveProviderModelSelection } from '../../../../../src/renderer/src/utils/model/modelOptions.utils'
+
+function restoreSavedSession(snapshot: ChatSessionStateSaveSnapshot) {
+  const stored = JSON.parse(
+    JSON.stringify({
+      ...snapshot.session,
+      messages: snapshot.timeline.messages,
+      messagePaging: snapshot.timeline.messagePaging,
+      workerThreads: snapshot.workerThreads,
+    })
+  ) as StoredChatSession
+  return restoreSessionFromDisk(stored, snapshot.payloads)
+}
 
 function fixture(t: TestContext, count = 1) {
   const sessions = Array.from({ length: count }, (_, index) =>
@@ -53,6 +70,7 @@ function fixture(t: TestContext, count = 1) {
   const disk = new Map(sessions.map((session) => [session.id, session]))
   let registry = serializeFolderRegistry(getChatState())
   const calls: string[] = []
+  const registryFailure = Promise.withResolvers<unknown>()
   let conversationRefreshes = 0
   const cacheFlushes: string[] = []
   const original = {
@@ -60,6 +78,8 @@ function fixture(t: TestContext, count = 1) {
     deleteSession: rendererIpc.chat.deleteSession,
     saveFolderRegistrySync: rendererIpc.chat.saveFolderRegistrySync,
     saveSessionStateSync: rendererIpc.chat.saveSessionStateSync,
+    saveFolderRegistry: rendererIpc.chat.saveFolderRegistry,
+    saveSessionState: rendererIpc.chat.saveSessionState,
   }
   const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
   Object.defineProperty(globalThis, 'window', {
@@ -78,16 +98,32 @@ function fixture(t: TestContext, count = 1) {
     return Result.ok(undefined)
   }
   rendererIpc.chat.deleteSession = async () => Result.ok(undefined)
-  rendererIpc.chat.saveSessionStateSync = () => Result.ok(undefined)
-  rendererIpc.chat.saveFolderRegistrySync = (request) => {
+  rendererIpc.chat.saveSessionStateSync = () => {
+    throw new Error('lifecycle actions must use the persistence subscription')
+  }
+  rendererIpc.chat.saveFolderRegistrySync = () => {
+    throw new Error('lifecycle actions must use the persistence subscription')
+  }
+  rendererIpc.chat.saveSessionState = async (request) => {
+    disk.set(request.sessionId, restoreSavedSession(request.snapshot))
+    return Result.ok(undefined)
+  }
+  rendererIpc.chat.saveFolderRegistry = async (request) => {
     registry = request.snapshot
     return Result.ok(undefined)
   }
-  t.after(() => {
-    Object.assign(rendererIpc.chat, original)
-    if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow)
-    else Reflect.deleteProperty(globalThis, 'window')
-    for (const session of sessions) queuedComposerDraftStore.discardScope(session.id)
+  const subscription = createChatPersistenceSubscription((error) => registryFailure.resolve(error))
+  t.after(async () => {
+    try {
+      subscription.dispose()
+      const ids = new Set([...sessions, ...getChatState().sessions].map((session) => session.id))
+      await Promise.all([...ids].map((id) => flushSessionToDisk(id)))
+    } finally {
+      Object.assign(rendererIpc.chat, original)
+      if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow)
+      else Reflect.deleteProperty(globalThis, 'window')
+      for (const session of sessions) queuedComposerDraftStore.discardScope(session.id)
+    }
   })
   let captured: UseChatSessionActionsReturn | undefined
   function Capture() {
@@ -108,6 +144,7 @@ function fixture(t: TestContext, count = 1) {
     folder,
     disk,
     calls,
+    registryFailure: registryFailure.promise,
     cacheFlushes,
     conversationRefreshes: () => conversationRefreshes,
     restoredFolders: () => restoreFoldersFromRegistry(registry, [...disk.values()]),
@@ -122,18 +159,9 @@ void test('explicit model selections persist independently for empty member sess
 
   const plan = planImmediateChatSessionPersistence(getChatState().sessions, baseline.fingerprints)
   assert.equal(plan.sessions.length, 2)
-  const restored = plan.sessions.map((session) => {
-    const snapshot = serializeSessionForDiskSnapshot(session)
-    const stored = JSON.parse(
-      JSON.stringify({
-        ...snapshot.session,
-        messages: snapshot.timeline.messages,
-        messagePaging: snapshot.timeline.messagePaging,
-        workerThreads: snapshot.workerThreads,
-      })
-    ) as StoredChatSession
-    return restoreSessionFromDisk(stored, snapshot.payloads)
-  })
+  const restored = plan.sessions.map((session) =>
+    restoreSavedSession(serializeSessionForDiskSnapshot(session))
+  )
   assert.deepEqual(
     restored.map(({ selectedProvider, selectedModel }) => ({ selectedProvider, selectedModel })),
     [
@@ -250,7 +278,7 @@ void test('disk deletion failure retains the task and reports failure with a ret
   assert.equal(getChatState().folders[0], f.folder)
   assert.equal(getChatState().sessions[0], f.sessions[0])
   assert.equal(f.restoredFolders().length, 1)
-  assert.equal(chatSessionLifecycleOperations.snapshot(), null)
+  assert.equal(chatSessionLifecycleOperations.snapshot().size, 0)
 })
 
 void test('partial task deletion settles confirmed members and retry only deletes the remaining members', async (t) => {
@@ -289,37 +317,108 @@ void test('duplicate delete and restore are blocked before React rerenders', asy
   try {
     await assert.rejects(f.actions.deleteSession(f.folder.id), { code: 'CONFLICT' })
     await assert.rejects(f.actions.unarchiveSession(f.folder.id), { code: 'CONFLICT' })
-    assert.equal(chatSessionLifecycleOperations.snapshot(), f.folder.id)
+    assert.deepEqual(
+      [...chatSessionLifecycleOperations.snapshot()],
+      [f.folder.id, f.sessions[0].id]
+    )
   } finally {
     release()
     await deleting
   }
-  assert.equal(chatSessionLifecycleOperations.snapshot(), null)
+  assert.equal(chatSessionLifecycleOperations.snapshot().size, 0)
 })
 
-void test('archive write failure does not publish or later roll back the user title', async (t) => {
+void test('unrelated session operations and moves proceed while overlapping deletion is pending', async (t) => {
+  const f = fixture(t, 3)
+  const [first, second, movable] = f.sessions
+  const firstGate = Promise.withResolvers<void>()
+  const secondGate = Promise.withResolvers<void>()
+  rendererIpc.chat.deleteSessionState = async (id) => {
+    f.calls.push(id)
+    await (id === first.id ? firstGate.promise : secondGate.promise)
+    f.disk.delete(id)
+    return Result.ok(undefined)
+  }
+  const deletingFirst = f.actions.deleteWorkspace(first.id)
+  const deletingSecond = f.actions.deleteWorkspace(second.id)
+  try {
+    assert.deepEqual([...chatSessionLifecycleOperations.snapshot()], [first.id, second.id])
+    await assert.rejects(f.actions.deleteWorkspace(first.id), { code: 'CONFLICT' })
+    await assert.rejects(f.actions.deleteSession(f.folder.id), { code: 'CONFLICT' })
+
+    f.actions.moveSidebarFolderMember({ memberSessionId: movable.id, targetFolderId: null })
+    assert.equal(
+      getChatState().sessions.find((session) => session.id === movable.id)?.folderId,
+      null
+    )
+    await f.actions.archiveWorkspace(movable.id)
+    assert.notEqual(
+      getChatState().sessions.find((session) => session.id === movable.id)?.archivedAt,
+      null
+    )
+    firstGate.resolve()
+    await deletingFirst
+    assert.deepEqual([...chatSessionLifecycleOperations.snapshot()], [second.id])
+  } finally {
+    firstGate.resolve()
+    secondGate.resolve()
+    await Promise.all([deletingFirst, deletingSecond])
+  }
+  assert.deepEqual(f.calls, [first.id, second.id])
+  assert.deepEqual(
+    getChatState().sessions.map((session) => session.id),
+    [movable.id]
+  )
+  assert.equal(chatSessionLifecycleOperations.snapshot().size, 0)
+})
+
+void test('background archive save failure does not block organization changes or roll back later edits', async (t) => {
   const f = fixture(t)
   setChatState((state) => ({
     ...state,
     folders: state.folders.map((folder) => ({ ...folder, archivedAt: null })),
   }))
-  const saved = rendererIpc.chat.saveFolderRegistrySync
-  rendererIpc.chat.saveFolderRegistrySync = () => {
-    throw new Error('registry unavailable')
+  const saved = rendererIpc.chat.saveFolderRegistry
+  const error = new Error('registry unavailable')
+  rendererIpc.chat.saveFolderRegistry = async () => {
+    throw error
   }
-  await assert.rejects(f.actions.archiveSession(f.folder.id), /registry unavailable/)
-  assert.equal(getChatState().folders[0].archivedAt, null)
-  setChatState((state) => ({
-    ...state,
-    folders: state.folders.map((folder) => ({ ...folder, title: 'Latest user title' })),
-  }))
-  rendererIpc.chat.saveFolderRegistrySync = saved
-  await f.actions.archiveSession(f.folder.id)
+  try {
+    await f.actions.archiveSession(f.folder.id)
+    assert.notEqual(getChatState().folders[0].archivedAt, null)
+    setChatState((state) => ({
+      ...state,
+      folders: state.folders.map((folder) => ({ ...folder, title: 'Latest user title' })),
+    }))
+    assert.equal(await f.registryFailure, error)
+  } finally {
+    rendererIpc.chat.saveFolderRegistry = saved
+  }
   assert.equal(getChatState().folders[0].title, 'Latest user title')
   assert.notEqual(getChatState().folders[0].archivedAt, null)
 })
 
-void test('an awaiting run remains busy even when the streaming flag is false', async (t) => {
+void test('new conversations and person selection remain usable when background saving fails', async (t) => {
+  const f = fixture(t)
+  const saved = rendererIpc.chat.saveSessionState
+  const error = new Error('session storage unavailable')
+  rendererIpc.chat.saveSessionState = async () => {
+    throw error
+  }
+  const id = f.actions.startNewChat()
+  f.actions.setSessionPersonId(f.sessions[0].personId)
+  assert.equal(getDisplayedChatSession().id, id)
+  assert.equal(getDisplayedChatSession().personId, f.sessions[0].personId)
+  try {
+    await assert.rejects(flushSessionToDisk(id), error)
+  } finally {
+    rendererIpc.chat.saveSessionState = saved
+  }
+  await flushSessionToDisk(id)
+  assert.equal(f.disk.get(id)?.personId, f.sessions[0].personId)
+})
+
+void test('running sessions can be archived and deletion delegates cancellation to Main', async (t) => {
   const f = fixture(t)
   setChatState((state) => ({
     ...state,
@@ -330,9 +429,15 @@ void test('an awaiting run remains busy even when the streaming flag is false', 
       runtime: { ...session.runtime, status: 'awaiting-input' },
     })),
   }))
-  await assert.rejects(f.actions.archiveSession(f.folder.id))
-  await assert.rejects(f.actions.deleteSession(f.folder.id))
-  assert.deepEqual(f.calls, [])
+  await f.actions.archiveWorkspace(f.sessions[0].id)
+  assert.notEqual(getChatState().sessions[0].archivedAt, null)
+  assert.equal(getChatState().sessions[0].runtime.status, 'awaiting-input')
+  await f.actions.archiveSession(f.folder.id)
+  assert.notEqual(getChatState().folders[0].archivedAt, null)
+  assert.equal(getChatState().sessions[0].runtime.status, 'awaiting-input')
+  await flushSessionToDisk(f.sessions[0].id)
+  await f.actions.deleteSession(f.folder.id)
+  assert.deepEqual(f.calls, [f.sessions[0].id])
 })
 
 void test('deletion waits for the complete restored member list', async (t) => {
@@ -343,7 +448,7 @@ void test('deletion waits for the complete restored member list', async (t) => {
   assert.equal(getChatState().sessions.length, 1)
 })
 
-void test('person selection applies to the next run without resetting visible history or transcript generation', (t) => {
+void test('person selection applies to the next run without resetting visible history or transcript generation', async (t) => {
   const f = fixture(t)
   const session = {
     ...f.sessions[0],
@@ -356,9 +461,10 @@ void test('person selection applies to the next run without resetting visible hi
     activeSessionId: session.id,
   })
   const writes: unknown[] = []
-  rendererIpc.chat.saveSessionStateSync = (request) => {
+  const saved = rendererIpc.chat.saveSessionState
+  rendererIpc.chat.saveSessionState = async (request) => {
     writes.push(request.snapshot.session.personId)
-    return Result.ok(undefined)
+    return saved(request)
   }
   f.actions.setSessionPersonId(null)
   const selected = getDisplayedChatSession()
@@ -367,6 +473,7 @@ void test('person selection applies to the next run without resetting visible hi
   assert.strictEqual(selected.messages, session.messages)
   assert.equal(selected.isStreaming, true)
   assert.equal(f.conversationRefreshes(), 0)
+  await flushSessionToDisk(session.id)
   assert.deepEqual(writes, [null])
 })
 

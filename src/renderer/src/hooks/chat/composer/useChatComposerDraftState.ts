@@ -371,6 +371,10 @@ export function useChatComposerDraftState({
   }
 }
 
+export function getComposerDraftFiles(scopeId: string): readonly File[] {
+  return composerDraftsByScopeCache[scopeId]?.files ?? []
+}
+
 export function snapshotComposerDraft(scopeId: string) {
   const draft = composerDraftsByScopeCache[scopeId]
   return draft ? { ...draft, files: serializeComposerFiles(draft.files) } : null

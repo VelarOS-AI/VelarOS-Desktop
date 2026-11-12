@@ -13,7 +13,6 @@ import type { SkillRegistryApi, SkillSessionApi } from '@velaros-ai/capabilities
 import type { SkillInstallRequest, SkillRecord } from '@velaros-ai/capabilities/skills/contracts'
 import { Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
-import { createKeyedSerialQueue } from '@velaros-ai/velaros/core/utils/KeyedSerialQueue'
 import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import { PluginDistributionSchema, PluginLimits } from '../../domain/rules/PluginRules'
@@ -37,7 +36,6 @@ interface FeatureCatalogSnapshot {
 
 /** 唯一产品能力库；底层安装索引与租约继续由已验证的 npm 环境所有者持有。 */
 export class FeatureService {
-  private readonly queue = createKeyedSerialQueue()
   private readonly listeners = new Set<() => void>()
   private readonly pending = new Map<string, AbortController>()
   private readonly mutations = new Set<Promise<unknown>>()
@@ -68,15 +66,21 @@ export class FeatureService {
     return structuredClone((await this.readCatalog()).features)
   }
 
-  /** 查询只组装自己的安装快照；迟到结果不能替换较新的同步资源视图。 */
-  private async readCatalog(): Promise<FeatureCatalogSnapshot> {
-    const request = ++this.catalogRequest
-    const records = await this.runtime.list()
-    for (const record of records)
-      if (!this.definitions.has(record.generation))
-        this.definitions.set(record.generation, await readFeatureDefinition(record))
-    const installed = records.map((record): DesktopFeature => ({
-      ...this.definitions.get(record.generation)!,
+  private async readInstalledFeature(record: SkillRecord): Promise<DesktopFeature> {
+    let definition = this.definitions.get(record.generation)
+    if (!definition) {
+      definition = await readFeatureDefinition(record)
+      this.definitions.set(record.generation, definition)
+    }
+    return this.describeInstalledFeature(record, definition)
+  }
+
+  private describeInstalledFeature(
+    record: SkillRecord,
+    definition: FeatureDefinition
+  ): DesktopFeature {
+    return {
+      ...definition,
       generation: record.generation,
       installed: true,
       builtin: !!record.builtin,
@@ -85,7 +89,15 @@ export class FeatureService {
         ...(record.manifest.contribution.hostCapabilities ?? []),
         ...(record.manifest.contribution.sdkCapabilities ?? []),
       ],
-    }))
+    }
+  }
+
+  /** 查询只组装自己的安装快照；迟到结果不能替换较新的同步资源视图。 */
+  private async readCatalog(): Promise<FeatureCatalogSnapshot> {
+    const request = ++this.catalogRequest
+    const records = await this.runtime.list()
+    const installed: DesktopFeature[] = []
+    for (const record of records) installed.push(await this.readInstalledFeature(record))
     for (const item of this.archives.catalog()) {
       const existing = installed.find((feature) => feature.distributionId === item.id)
       if (existing) {
@@ -128,7 +140,7 @@ export class FeatureService {
   private async installSource(
     request: SkillInstallRequest,
     signal: AbortSignal
-  ): Promise<SkillRecord> {
+  ): Promise<DesktopFeature> {
     const prepared = await this.importer.prepare(request.directory, signal)
     try {
       const definition = prepared.definition
@@ -139,14 +151,26 @@ export class FeatureService {
         }).resolve()
       )
         throw new AppError('UNAVAILABLE', 'Feature archive is missing its MarkItDown runtime')
+      const distribution = definition.distributionId
+        ? this.archives.catalog().find((item) => item.id === definition.distributionId)
+        : undefined
       const record = await this.runtime.install(
         { ...request, directory: prepared.directory },
         signal
       )
       this.definitions.set(record.generation, definition)
-      await this.catalog()
+      const feature = {
+        ...this.describeInstalledFeature(record, definition),
+        ...(distribution ? { availableVersion: distribution.version } : {}),
+      }
+      const snapshot = this.currentCatalog
+      this.currentCatalog = {
+        request: ++this.catalogRequest,
+        records: [...snapshot.records.filter((item) => item.manifest.name !== feature.id), record],
+        features: [...snapshot.features.filter((item) => item.id !== feature.id), feature],
+      }
       this.changed()
-      return record
+      return feature
     } finally {
       await prepared.release()
     }
@@ -166,7 +190,6 @@ export class FeatureService {
     this.pending.set(request.requestId, controller)
     try {
       await this.mutate(async () => {
-        await this.initialize()
         if (request.path)
           await this.installSource(
             { directory: request.path, allowDependencyScripts: request.allowDependencyScripts },
@@ -233,9 +256,13 @@ export class FeatureService {
 
   public remove(id: string): Promise<void> {
     return this.mutate(async () => {
-      await this.initialize()
       await this.runtime.remove(id)
-      await this.catalog()
+      const snapshot = this.currentCatalog
+      this.currentCatalog = {
+        request: ++this.catalogRequest,
+        records: snapshot.records.filter((item) => item.manifest.name !== id),
+        features: snapshot.features.filter((item) => item.id !== id),
+      }
       this.changed()
       await this.runtime.collect()
     })
@@ -280,12 +307,12 @@ export class FeatureService {
       list: () => this.catalog(),
       load: async ({ id }, signal) => {
         const record = await session.activate(id, signal)
-        const feature = (await this.catalog()).find(
-          (item) => item.id === id && item.generation === record.generation
+        const current = (await this.runtime.list()).find(
+          (item) => item.manifest.name === id && item.generation === record.generation
         )
-        if (!feature) throw new AppError('CONFLICT', 'Feature installation changed while loading')
+        if (!current) throw new AppError('CONFLICT', 'Feature installation changed while loading')
         return {
-          feature,
+          feature: structuredClone(await this.readInstalledFeature(current)),
           directory: record.directory,
           instructions: await this.importer.readInstructions(
             record.directory,
@@ -296,14 +323,14 @@ export class FeatureService {
       validate: ({ path }, signal) => this.validate(resolve(cwd, path), signal),
       install: (input, signal) =>
         this.mutate(async () => {
-          const record = await this.installSource(
+          const feature = await this.installSource(
             {
               directory: resolve(cwd, input.path),
               allowDependencyScripts: input.allowDependencyScripts,
             },
             signal
           )
-          return (await this.catalog()).find((item) => item.id === record.manifest.name)!
+          return structuredClone(feature)
         }),
       remove: async ({ id }, signal) => {
         signal.throwIfAborted()
@@ -315,15 +342,15 @@ export class FeatureService {
   public async instructions(selected: readonly FeatureSelection[]): Promise<string> {
     if (!selected.length)
       return '产品能力统一通过 velaros:features 的 list/load 查询；内部 Skill 是按需操作知识。'
-    const snapshot = await this.readCatalog()
+    const records = await this.runtime.list()
     const entries = await Promise.all(
       selected.map(async (selection) => {
-        const feature = snapshot.features.find(
-          (item) => item.id === selection.id && item.generation === selection.generation
+        const record = records.find(
+          (item) => item.manifest.name === selection.id && item.generation === selection.generation
         )
-        if (!feature)
+        if (!record)
           throw new AppError('CONFLICT', 'Selected Feature is unavailable or has changed')
-        const record = snapshot.records.find((item) => item.manifest.name === feature.id)!
+        const feature = await this.readInstalledFeature(record)
         const instructions = await this.importer.readInstructions(
           record.directory,
           record.manifest.contribution.instructions

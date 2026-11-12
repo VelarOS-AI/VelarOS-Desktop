@@ -9,9 +9,6 @@ interface StoredFile {
 }
 const files = new WeakMap<File, StoredFile>()
 const pending = new Map<File, Promise<void>>()
-export function hasPendingComposerFiles(): boolean {
-  return pending.size > 0
-}
 const listeners = new Set<(scopeId: string) => void>()
 
 export function subscribeComposerPersistence(listener: (scopeId: string) => void): () => void {
@@ -54,8 +51,8 @@ export function prepareComposerFiles(scopeId: string, attachments: readonly File
   }
 }
 
-export async function waitForComposerFiles(): Promise<void> {
-  await Promise.all(pending.values())
+export async function waitForComposerFiles(attachments: readonly File[]): Promise<void> {
+  await Promise.all(attachments.map((file) => pending.get(file)))
 }
 
 export function serializeComposerFiles(attachments: readonly File[]): StoredFile[] {

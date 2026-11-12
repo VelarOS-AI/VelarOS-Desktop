@@ -157,7 +157,7 @@ test(
         )
         assert.equal(browserCalls.length, 2)
         assert.match(browserCalls[0].args[0].sessionId, /^session-/)
-        assert.ok(snapshot.calls.some((call) => call.channel === 'chat:save-folder-registry-sync'))
+        assert.ok(snapshot.calls.some((call) => call.channel === 'chat:save-folder-registry'))
         assert.deepEqual(snapshot.notices, [])
         await entry.click()
         await page.getByRole('button', { name: '解除人员绑定', exact: true }).click()

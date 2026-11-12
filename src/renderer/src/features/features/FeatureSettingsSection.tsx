@@ -124,7 +124,7 @@ export function FeatureSettingsSection(): ReactElement {
       <SettingsPanelDialog
         open={!!removal}
         onOpenChange={(open) => {
-          if (!open && !model.busy) setRemovalId(null)
+          if (!open) setRemovalId(null)
         }}
         title={t('settings.featureRemove')}
         description={t('settings.featureRemoveHint', { name: removal?.name ?? '' })}
@@ -132,12 +132,7 @@ export function FeatureSettingsSection(): ReactElement {
         chroming="soft"
         footer={
           <>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={model.busy}
-              onClick={() => setRemovalId(null)}
-            >
+            <Button size="sm" variant="outline" onClick={() => setRemovalId(null)}>
               {t('common.cancel')}
             </Button>
             <Button

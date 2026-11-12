@@ -23,7 +23,7 @@ export function AppConfigStatus({ status }: { status: AppConfigDomainStatus }): 
           <Button
             size="sm"
             variant="ghost"
-            disabled={status.isLoading || status.isSaving}
+            disabled={status.isLoading}
             onClick={() => void status.refresh()}
           >
             {t('common.refresh')}

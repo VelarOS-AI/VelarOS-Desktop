@@ -66,7 +66,7 @@ export function PersonCreateDialog({
       title={t('people.createMember')}
       size="md"
       onOpenChange={(open) => {
-        if (!open && !model.busy) onClose()
+        if (!open) onClose()
       }}
       footer={
         <Button

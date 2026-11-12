@@ -44,14 +44,16 @@ function Probe() {
     currentSession: session,
     runtime: session.runtime,
     config: null,
-    isModelSaving: false,
     isStreaming: session.runtime.status === 'running',
     locale: 'zh-CN',
     providerRuntimeConfigs,
     queuedMessages,
     clearPreflightNotice: () => {},
     setSessionGoalMode: () => {},
-    setSessionModelSelection: () => {},
+    setSessionModelSelection: (selectedProvider, selectedModel) => {
+      session = { ...session, selectedProvider, selectedModel }
+      render()
+    },
     validateBeforeSend: async () => {
       validating = true
       return validation === 'held'
@@ -139,7 +141,10 @@ window.composerLifecycle = {
           provider: request.provider,
           source: 'remote',
           fetchedAt: Date.now(),
-          models: [{ id: 'fixture-model', label: 'Fixture model' }],
+          models: [
+            { id: 'fixture-model', label: 'Fixture model' },
+            { id: 'next-model', label: 'Next model' },
+          ],
         },
       }),
     },
@@ -177,7 +182,16 @@ window.composerLifecycle = {
   rejectValidation: () => {
     validation = false
   },
+  chooseModel: (model) =>
+    flushSync(() => surface.composerOptions.modelSelector.onChange('openai', model)),
   snapshot: () => ({
+    model: session.selectedModel,
+    models:
+      surface.composerOptions.modelSelector?.providers.flatMap((provider) =>
+        provider.models.map((model) => model.value)
+      ) ?? [],
+    modelDisabled: surface.composerOptions.modelSelector?.disabled ?? false,
+    status: session.runtime.status,
     sends: [...sends],
     notices: [...notices],
     signInRequests,

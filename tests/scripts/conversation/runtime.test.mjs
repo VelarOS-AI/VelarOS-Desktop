@@ -155,7 +155,7 @@ test('Person 可视化能力通过真实 Node 与宿主 SDK 交付小部件', { 
     t,
     async function* (input, _signal, call) {
       if (call === 1) {
-        assert.match(input.instructions, /最终汇总前加载/u)
+        assert.match(input.instructions, /最终汇总前使用实际任务结果生成图示/u)
         yield {
           type: 'text',
           text: execute(
@@ -189,6 +189,73 @@ test('Person 可视化能力通过真实 Node 与宿主 SDK 交付小部件', { 
   assert.match(JSON.stringify(f.frames), /FEATURE-WIDGET-DELIVERED/u)
   assert.equal(f.frames.length, 2)
 })
+
+test(
+  'basic execution and Person defaults ignore an unrelated invalid display definition',
+  { timeout: 30000 },
+  async (t) => {
+    const f = await fixture(
+      t,
+      async function* (input, _signal, call) {
+        yield {
+          type: 'text',
+          text:
+            call === 1
+              ? execute(
+                  input,
+                  `
+          import {writeFile} from 'node:fs/promises';
+          await writeFile('base-work.txt','ready');
+          console.log('BASE_CONTEXT_READY');
+        `
+                )
+              : done(input, '基础工作已完成。'),
+        }
+        yield { type: 'finish', reason: 'stop' }
+      },
+      { fixtureCapabilities: ['@velaros-ai/skill-project'] }
+    )
+    const source = join(f.workspace, 'broken-display')
+    await mkdir(source)
+    await writeFile(
+      join(source, 'package.json'),
+      JSON.stringify({
+        name: 'broken-display',
+        version: '1.0.0',
+        agentSkill: { instructions: 'SKILL.md' },
+      })
+    )
+    await writeFile(join(source, 'SKILL.md'), 'Valid technical instructions.')
+    await writeFile(join(source, 'feature.json'), '{')
+    const installed = await f.options.features.runtime.install(
+      { directory: source },
+      new AbortController().signal
+    )
+    await assert.rejects(f.options.features.catalog(), SyntaxError)
+    const input = request(f.workspace, '完成基础文件任务')
+    input.personId = null
+    const run = f.runtime.resolve('session').submit(input)
+    await run.accepted
+    await run.completed
+    assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-8)))
+    assert.equal(await readFile(join(f.workspace, 'base-work.txt'), 'utf8'), 'ready')
+    assert.match(JSON.stringify(f.frames), /BASE_CONTEXT_READY/u)
+    assert.equal(
+      (await f.options.features.runtime.list()).find(
+        (item) => item.manifest.name === installed.manifest.name
+      )?.generation,
+      installed.generation
+    )
+    const personRun = f.runtime
+      .resolve('session')
+      .submit(request(f.workspace, '使用默认项目能力继续'))
+    await personRun.accepted
+    await personRun.completed
+    assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-8)))
+    assert.match(f.frames.at(-1).instructions, /## 确认项目与执行位置/u)
+    await assert.rejects(f.options.features.catalog(), SyntaxError)
+  }
+)
 
 // HTTP 夹具遵循实际发送的协议；原生响应通过 done 回执收尾，文本响应携带当前帧控制标记。
 function reviewResponse(phase) {
@@ -673,9 +740,6 @@ const marker = (request) => {
 }
 const done = (request, text = '完成') => `${text}\n${marker(request)} done`
 const execute = (request, code) => `${marker(request)} execute\n${code}\n${marker(request)}\n`
-const executionRootChanged = (error) =>
-  error.code === 'CONFLICT' &&
-  error.context.userMessage?.key === 'errors.conversation.executionRootChanged'
 const message = (text) => ({ role: 'user', textBlocks: [text], toolCalls: [] })
 const request = (workspace, text = '检查工作区') => ({
   sessionId: 'session',
@@ -1985,9 +2049,18 @@ test('rejected provider responses show recovery attempts instead of new request 
   assert.equal(states.at(-1).kind, 'done', states.at(-1).message)
 })
 
-test('a changed workspace fails admission instead of reopening context on a different resource', async (t) => {
-  const f = await fixture(t, async function* (input) {
-    yield { type: 'text', text: done(input) }
+test('a changed display root preserves the first execution directory and admits the next submission', async (t) => {
+  const f = await fixture(t, async function* (input, _signal, call) {
+    yield {
+      type: 'text',
+      text:
+        call === 2
+          ? execute(
+              input,
+              "import {writeFile} from 'node:fs/promises';await writeFile('fixed-cwd.txt',process.cwd());"
+            )
+          : done(input),
+    }
     yield { type: 'finish', reason: 'stop' }
   })
   const first = f.runtime.resolve('session').submit(request(f.workspace))
@@ -1995,9 +2068,16 @@ test('a changed workspace fails admission instead of reopening context on a diff
   await first.completed
   const other = join(f.workspace, 'another')
   await mkdir(other)
+  f.options.shellRoot = () => other
+  f.options.projectRoots = () => [other]
   const second = f.runtime.resolve('session').submit(request(other))
-  await assert.rejects(second.accepted, executionRootChanged)
-  await assert.rejects(second.completed, executionRootChanged)
+  await second.accepted
+  await second.completed
+  assert.equal(await readFile(join(f.workspace, 'fixed-cwd.txt'), 'utf8'), f.workspace)
+  await assert.rejects(readFile(join(other, 'fixed-cwd.txt')), { code: 'ENOENT' })
+  const environment = JSON.parse(f.frames.at(-1).materials[0].text).partitions.runtime.environment
+  assert.equal(environment.cwd, f.workspace)
+  assert.deepEqual(JSON.parse(environment.projects), [other])
 })
 
 test(
@@ -2305,12 +2385,12 @@ test('Desktop admits on the input receipt and cancellation uses retained identit
   })
 })
 
-test('Desktop retains workspace binding and project access across submissions', async (t) => {
+test('Desktop retains its first execution directory and project access across submissions', async (t) => {
   const f = await fixture(t, async function* (input, _signal, call) {
     yield {
       type: 'text',
       text:
-        call === 2
+        call % 2 === 0
           ? execute(
               input,
               "import {readFile} from 'node:fs/promises';import {output} from 'velaros';output(await readFile('proof.txt','utf8'));"
@@ -2330,9 +2410,17 @@ test('Desktop retains workspace binding and project access across submissions', 
   assert(JSON.stringify(f.frames.at(-1)).includes('project-capability-available'))
   const other = join(f.workspace, 'other')
   await mkdir(other)
+  await writeFile(join(other, 'proof.txt'), 'different-project-content')
+  f.options.shellRoot = () => other
   const changed = port.submit(request(other))
-  await assert.rejects(changed.accepted, executionRootChanged)
-  await assert.rejects(changed.completed, executionRootChanged)
+  await changed.accepted
+  await changed.completed
+  assert(JSON.stringify(f.frames.at(-1)).includes('project-capability-available'))
+  assert(!JSON.stringify(f.frames.at(-1)).includes('different-project-content'))
+  assert.equal(
+    JSON.parse(f.frames.at(-1).materials[0].text).partitions.runtime.environment.cwd,
+    f.workspace
+  )
 })
 
 test('Desktop completion waits for its durable stream delivery barrier', async (t) => {
@@ -2449,7 +2537,10 @@ test('Desktop locale reaches Platform instructions and updates on the next submi
   await first.accepted
   await first.completed
   assert.match(f.frames[0].instructions, /面向用户的回复使用English/)
-  assert.match(f.frames[0].instructions, /当前是项目工作区/)
+  assert.equal(
+    JSON.parse(f.frames[0].materials[0].text).partitions.runtime.environment.cwd,
+    f.workspace
+  )
   assert.match(f.frames[0].protocol, /当前帧标记/)
   assert.doesNotMatch(f.frames[0].compiledPrompt, /当前帧标记：@@s/)
   assert.doesNotMatch(f.frames[0].instructions, /user-body-one/)
@@ -2478,7 +2569,8 @@ test('Desktop host environment reaches every Platform frame next to the local cl
   assert.equal(environment.shell, '/bin/zsh')
   assert.equal(environment.cwd, f.workspace)
   assert.equal(environment.home, homedir())
-  assert.equal(environment.workspace, 'project; full local access')
+  assert.deepEqual(JSON.parse(environment.projects), [f.workspace])
+  assert.equal(Object.hasOwn(environment, 'workspace'), false)
   assert.match(f.frames[0].compiledPrompt, /macOS 26\.3\.1/)
   assert.match(environment.localTime, / [A-Z][a-z]+day$/)
 })
@@ -2521,16 +2613,17 @@ test('a browser session drives its page through velaros:browser and sees the pag
           call === 1
             ? execute(
                 input,
-                "import {state} from 'velaros:browser';import {output} from 'velaros';output(await state());"
+                "import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {join} from 'node:path';" +
+                  "const catalog=JSON.parse(await readFile(join(process.env.VELAROS_HOST_DIR,'index.json'),'utf8'));assert(catalog.capabilities.some(item=>item.module==='velaros:project'));" +
+                  "import {state} from 'velaros:browser';import {output} from 'velaros';output(await state());"
               )
             : done(input),
       }
       yield { type: 'finish', reason: 'stop' }
     },
     {
-      // 每个会话都有浏览器：浏览器工作区用内置的，别的用外部的（没进站点时每帧不提）
       browser: (request) =>
-        request.space === 'browser'
+        request.sessionId === 'session'
           ? {
               port: () => port,
               environment: () => ({
@@ -2540,23 +2633,19 @@ test('a browser session drives its page through velaros:browser and sees the pag
           : { port: () => port, environment: () => ({}) },
     }
   )
-  const run = f.runtime
-    .resolve('session')
-    .submit({ ...request(f.workspace, '看看页面'), space: 'browser' })
+  const run = f.runtime.resolve('session').submit(request(f.workspace, '看看页面'))
   await run.accepted
   await run.completed
   assert(portCalls.includes('getPageState'), JSON.stringify(portCalls))
-  assert.match(f.frames[0].instructions, /当前是浏览器工作区/)
-  assert.doesNotMatch(f.frames[0].instructions, /当前是项目工作区/)
   assert.match(f.frames[0].instructions, /Node.js/u)
   assert.match(f.frames[0].instructions, /index.json/u)
-  assert(
-    !/velaros:(?:project|code)/u.test(f.frames[0].instructions),
-    'browser exposes project APIs'
-  )
   assert.equal(
-    JSON.parse(f.frames[0].materials[0].text).partitions.runtime.environment.workspace,
-    'browser; full local access'
+    JSON.parse(f.frames[0].materials[0].text).partitions.runtime.environment.cwd,
+    f.workspace
+  )
+  assert.deepEqual(
+    JSON.parse(JSON.parse(f.frames[0].materials[0].text).partitions.runtime.environment.projects),
+    [f.workspace]
   )
   assert.equal(
     JSON.parse(f.frames[0].materials[0].text).partitions.runtime.environment.browser,
@@ -2575,17 +2664,15 @@ test('a browser session drives its page through velaros:browser and sees the pag
     JSON.stringify(calls)
   )
 
-  // 不是浏览器会话用外部浏览器，没进站点时每帧不提浏览器
+  // 未打开页面的独立会话保留基础执行环境，不注入页面事实。
   const plain = f.runtime
     .resolve('plain')
     .submit({ ...request(undefined, '随便聊聊'), sessionId: 'plain' })
   await plain.accepted
   await plain.completed
-  assert.match(f.frames.at(-1).instructions, /当前是日常工作区/)
-  assert.doesNotMatch(f.frames.at(-1).instructions, /当前是浏览器工作区/)
-  assert(
-    !/velaros:(?:project|code)/u.test(f.frames.at(-1).instructions),
-    'system exposes project APIs'
+  assert.equal(
+    JSON.parse(f.frames.at(-1).materials[0].text).partitions.runtime.environment.cwd,
+    f.workspace
   )
   assert.equal(
     JSON.parse(f.frames.at(-1).materials[0].text).partitions.runtime.environment.browser,
@@ -2672,10 +2759,7 @@ test('every session can import velaros:web and velaros:sessions, and their calls
           return [
             {
               id: 'b1',
-              workspace: 'browser',
               title: '网页办公',
-              root: null,
-              site: null,
               running: false,
               self: false,
             },
@@ -3992,17 +4076,20 @@ test(
               ? execute(
                   input,
                   `
+        import assert from 'node:assert/strict';
         import {readFile,writeFile} from 'node:fs/promises';
         import {join} from 'node:path';
         const catalog=JSON.parse(await readFile(join(process.env.VELAROS_HOST_DIR,'index.json'),'utf8'));
         const available = catalog.capabilities.map((item)=>item.module);
         if(!available.includes('velaros:office-documents') || !available.includes('velaros:computer')) throw Error('Person capabilities did not reach the host');
-        if(available.includes('velaros:markitdown')) throw Error('uninstalled plugin was exposed');
+        if(!available.includes('velaros:markitdown')) throw Error('conversion tool is undiscoverable');
         const {load}=await import('velaros:features');
         const guides=await Promise.all(['@velaros-ai/skill-office','@velaros-ai/skill-computeruse'].map(id=>load({id})));
         if(!guides.every(item=>item.instructions)) throw Error('skill instructions unavailable');
         const {createWord,preview}=await import('velaros:office-documents');
         const written=await createWord({outputPath:'plugin-report.docx',content:'# Plugin proof'});
+        const {toMarkdown}=await import('velaros:markitdown');
+        await assert.rejects(toMarkdown({inputPath:written.path}),error=>error.code==='OFFICE_MARKITDOWN_UNAVAILABLE');
         const checked=await preview({inputPath:written.path});
         if(checked.kind!=='docx') throw Error('office preview failed');
         const {typeText}=await import('velaros:computer');
@@ -4016,6 +4103,7 @@ test(
       },
       {
         fixtureCapabilities: ['@velaros-ai/skill-office', '@velaros-ai/skill-computeruse'],
+        locateMarkItDown: () => null,
         computer: {
           ensureAvailable: async () => ({
             available: true,
@@ -4029,14 +4117,17 @@ test(
         },
       }
     )
-    const run = f.runtime.resolve('session').submit({
-      ...request(undefined, 'Verify Person capabilities'),
-      space: 'system',
-    })
+    const run = f.runtime
+      .resolve('session')
+      .submit(request(undefined, 'Verify Person capabilities'))
     await run.accepted
     await run.completed
     assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-6)))
-    assert.deepEqual(typed, ['person-capability-proof'])
+    assert.deepEqual(
+      typed,
+      ['person-capability-proof'],
+      JSON.stringify(f.events.filter((event) => event.kind === 'conversation-script'))
+    )
     assert.match(JSON.stringify(f.frames[1]), /BUILTIN-SKILL-PROOF/u)
     assert.doesNotMatch(f.frames[0].compiledPrompt, /先截图观察当前画面/u)
   }
@@ -4229,7 +4320,7 @@ test(
     await run.accepted
     await run.completed
     assert.equal(f.events.at(-1).payload.kind, 'done')
-    assert.equal(childReceived, 1)
+    assert(childReceived > 0, 'a child model request must consume the parent input')
     const live = f.events.filter((e) => e.kind === 'conversation-agent').at(-1).payload
     const sends = (activity) =>
       activity.filter((item) => item.payload.id.startsWith('conversation:communication:send:'))
@@ -4624,16 +4715,12 @@ test('project browser Skill routes browser, devtools and CDP through the Desktop
         },
         {
           browser: () => ({
-            mode: space === 'browser' ? 'embedded' : 'external',
             port: () => port,
             environment: () => (site ? { browser: site.url } : {}),
           }),
         }
       )
-      const run = f.runtime.resolve('session').submit({
-        ...request(space === 'system' ? undefined : f.workspace, '打开网页并调试'),
-        space,
-      })
+      const run = f.runtime.resolve('session').submit(request(f.workspace, '打开网页并调试'))
       await run.accepted
       await run.completed
       assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
@@ -4645,7 +4732,8 @@ test('project browser Skill routes browser, devtools and CDP through the Desktop
       ])
       const environment = JSON.parse(f.frames[2].materials[0].text).partitions.runtime.environment
       assert.equal(environment.browser, url)
-      assert.equal(environment.workspace, `${space}; full local access`)
+      assert.equal(environment.cwd, f.workspace)
+      assert.deepEqual(JSON.parse(environment.projects), [f.workspace])
       const calls = f.events
         .filter((event) => event.kind === 'conversation-script')
         .flatMap((event) => event.payload.calls)

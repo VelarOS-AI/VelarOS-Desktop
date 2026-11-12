@@ -72,6 +72,13 @@ test(
         dialog.getByRole('button', { name: 'Uninstall', exact: true }).click()
       )
       assert.equal((await snapshot()).requests[removing].input, 'review')
+      await page.keyboard.press('Escape')
+      await dialog.waitFor({ state: 'hidden' })
+      assert.equal(
+        (await snapshot()).requests[removing].settled,
+        false,
+        'closing does not cancel an accepted uninstall request'
+      )
       await publish({ catalog: 'absent' })
       await complete(removing, { failure: 'Fixture collection failed after committed removal.' })
       await dialog.waitFor({ state: 'hidden' })

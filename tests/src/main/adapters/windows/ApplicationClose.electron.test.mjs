@@ -23,7 +23,7 @@ const aliases = {
 }
 
 test(
-  'real Electron save failure cancels quit with live services and lock; retry closes before durable tail replay',
+  'real Electron exits after save failure or pending attachments and preserves committed data and shutdown ordering',
   { timeout: 45_000 },
   async () => {
     await mkdir(join(repository, 'scratchpad'), { recursive: true })
@@ -128,36 +128,42 @@ window.addEventListener('unhandledrejection', event => window.reportProbeError(e
         server.listen(0, '127.0.0.1', resolve)
       })
       const address = server.address()
-      const args = [main, runtime, `http://127.0.0.1:${address.port}`]
-      if (process.platform === 'linux' && process.getuid?.() === 0) args.unshift('--no-sandbox')
-      const result = await runQualityProcess(electron, args, {
-        cwd: repository,
-        deadline: qualityDeadline(30_000),
-        env: {
-          ELECTRON_RUN_AS_NODE: undefined,
-          VELAROS_DATA_ROOT: join(runtime, 'data'),
-          VELAROS_SHARED_DATA_ROOT: join(runtime, 'shared'),
-          VELAR_HOOKS_PORT: '0',
-        },
-      })
-      if (result.exitCode !== 0) {
-        const artifact = join(repository, 'scratchpad', 'd17-native-close-renderer-failure.js')
-        await writeFile(artifact, script)
-        await writeFile(`${artifact}.map`, await readFile(`${renderer}.map`))
-        process.stderr.write(`Native renderer failure artifacts: ${artifact} and .map\n`)
+      for (const mode of ['normal', 'save-failure']) {
+        const runRoot = join(runtime, mode)
+        await mkdir(join(runRoot, 'electron', 'logs'), { recursive: true })
+        // 场景通过环境变量传入，避免额外裸位置参数让 Windows Electron 在执行入口前退出。
+        const args = [main, runRoot, `http://127.0.0.1:${address.port}`]
+        if (process.platform === 'linux' && process.getuid?.() === 0) args.unshift('--no-sandbox')
+        const result = await runQualityProcess(electron, args, {
+          cwd: repository,
+          deadline: qualityDeadline(30_000),
+          env: {
+            ELECTRON_RUN_AS_NODE: undefined,
+            VELAROS_DATA_ROOT: join(runRoot, 'data'),
+            VELAROS_SHARED_DATA_ROOT: join(runRoot, 'shared'),
+            VELAR_HOOKS_PORT: '0',
+            VELAROS_CLOSE_PROBE_MODE: mode,
+          },
+        })
+        if (result.exitCode !== 0) {
+          const artifact = join(repository, 'scratchpad', 'd17-native-close-renderer-failure.js')
+          await writeFile(artifact, script)
+          await writeFile(`${artifact}.map`, await readFile(`${renderer}.map`))
+          process.stderr.write(`Native renderer failure artifacts: ${artifact} and .map\n`)
+        }
+        assert.equal(result.timedOut, false, result.output)
+        assert.equal(result.exitCode, 0, `${mode}: ${result.output}`)
+        assert.match(result.output, /APPLICATION_CLOSE_NATIVE_PASS/u)
+        assert.deepEqual(JSON.parse(await readFile(join(runRoot, 'result.json'), 'utf8')), {
+          mode,
+          closed: true,
+          tailVerified: true,
+          disposalCount: 1,
+          releasedLocks: 1,
+          acknowledged: mode === 'save-failure' ? 0 : 1,
+          errorLogged: mode === 'save-failure',
+        })
       }
-      assert.equal(result.timedOut, false, result.output)
-      assert.equal(result.exitCode, 0, result.output)
-      assert.match(result.output, /APPLICATION_CLOSE_NATIVE_PASS/u)
-      assert.deepEqual(JSON.parse(await readFile(join(runtime, 'result.json'), 'utf8')), {
-        cancelled: true,
-        closed: true,
-        tailVerified: true,
-        disposalCount: 1,
-        releasedLocks: 1,
-        acknowledged: 1,
-        reports: 2,
-      })
     } finally {
       try {
         if (server)

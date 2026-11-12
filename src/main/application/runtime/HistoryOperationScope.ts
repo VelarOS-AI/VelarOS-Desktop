@@ -5,12 +5,11 @@ import { userFacingError } from '@shared/UserFacingError'
 /** 聊天存储的写入准入、会话删除与应用退出共用同一批在途回执。 */
 export class HistoryOperationScope {
   private readonly pending = new Map<Promise<unknown>, Nullable<string>>()
-  private readonly closedSessions = new Set<string>()
   private readonly deletions = new Map<string, { promise: Promise<void>; complete: boolean }>()
   private closing?: Promise<void>
 
   public assertOpen(sessionId?: string): void {
-    if (this.closing || (sessionId && this.closedSessions.has(sessionId)))
+    if (this.closing || (sessionId && this.deletions.has(sessionId)))
       throw userFacingError('STORAGE_RESOURCE_CLOSED', 'Chat history is closed.', {
         key: 'errors.storage.sessionClosed',
       })
@@ -29,17 +28,11 @@ export class HistoryOperationScope {
     return operation
   }
 
-  public deleteSession(
-    sessionId: string,
-    onDeleting: () => void,
-    deleteStored: () => Promise<void>
-  ): Promise<void> {
+  public deleteSession(sessionId: string, deleteStored: () => Promise<void>): Promise<void> {
     this.assertOpen()
     const existing = this.deletions.get(sessionId)
     if (existing) return existing.promise
-    this.closedSessions.add(sessionId)
-    onDeleting()
-    const deletion = this.track(null, deleteStored())
+    const deletion = this.track(null, Promise.resolve().then(deleteStored))
     const receipt = { promise: deletion, complete: false }
     this.deletions.set(sessionId, receipt)
     void deletion.then(
@@ -57,15 +50,13 @@ export class HistoryOperationScope {
   }
 
   public async drain(sessionId?: string): Promise<void> {
-    const failures: unknown[] = []
     for (;;) {
       const operations = [...this.pending]
         .filter(([, id]) => !isPresent(sessionId) || id === sessionId)
         .map(([operation]) => operation)
       if (isEmpty(operations)) break
-      const results = await Promise.allSettled(operations)
-      for (const result of results) if (result.status === 'rejected') failures.push(result.reason)
+      // 原操作回执负责交付失败；排空只确认这些操作已经结束。
+      await Promise.allSettled(operations)
     }
-    if (!isEmpty(failures)) throw new AggregateError(failures, 'Pending history operations failed')
   }
 }
