@@ -1,0 +1,56 @@
+@import '@velaros-ai/ui/styles/tokens/design-tokens.css';
+@import '@velaros-ai/ui/styles/components/index.css';
+@import '@velaros-ai/ui/styles/components/product.css';
+@import 'tailwindcss/preflight.css' layer(base);
+@import '@/styles/entry/base/elements.css';
+@reference '@/styles/index.css';
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+body {
+  font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  background: var(--background);
+  color: var(--foreground);
+}
+.controls-fixture {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+}
+.controls-toolbar {
+  display: flex;
+  height: 54px;
+  align-items: center;
+  justify-content: flex-end;
+  padding-inline: 18px;
+  border-bottom: 1px solid var(--border);
+}
+.controls-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.controls-chat {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 24px;
+  min-width: 0;
+}
+.controls-chat h1 {
+  font-size: 22px;
+  font-weight: 500;
+}
+.controls-chat input {
+  width: min(100%, 400px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+}

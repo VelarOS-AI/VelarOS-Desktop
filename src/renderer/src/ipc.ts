@@ -219,8 +219,6 @@ export const rendererIpc = {
     revealPath: (sessionId, path) => invokeIpc(IpcChannel.System_RevealPath, { sessionId, path }),
   },
   project: {
-    clearActiveProjectRoot: (sessionId) =>
-      invokeIpc(IpcChannel.Project_ClearActiveRoot, { sessionId }),
     listProjectDirectory: (request) => invokeIpc(IpcChannel.Project_ListDirectory, request),
     readProjectFile: (request) => invokeIpc(IpcChannel.Project_ReadFile, request),
     writeProjectFile: (request) => invokeIpc(IpcChannel.Project_WriteFile, request),

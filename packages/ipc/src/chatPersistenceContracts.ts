@@ -2,6 +2,8 @@ import { isArray, isFiniteNumber, isRecord, isString } from '@velaros-ai/velaros
 
 /** Desktop 产品会话快照的当前格式。 */
 export const ChatSessionStorageVersion = 2
+/** 文件夹与独立会话组织注册表的当前格式。 */
+export const ChatFolderRegistryVersion = 3
 /** 活动时间线没有显式标识时使用的产品主线。 */
 export const DEFAULT_ACTIVE_BRANCH_ID = 'main'
 /** 产品磁盘时间线的统一键；主进程、renderer 和投影共用。 */

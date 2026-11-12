@@ -38,11 +38,6 @@ class WorkspaceIpc extends IpcEndpoint implements IpcAdapter {
       this.roots.addRoot(normalized.sessionId, normalized.path, { activate: true })
       return this.roots.getOverview(normalized.sessionId)
     })
-    this.handleResult(IpcChannel.Project_ClearActiveRoot, (event, request) => {
-      const { sessionId } = withResolvedDesktopSession(event, request)
-      this.roots.clearActiveProjectRoot(sessionId)
-      return this.roots.getOverview(sessionId)
-    })
     // 相对路径始终按会话固定执行目录解析。
     this.handleResult(IpcChannel.System_OpenPath, (event, request) => {
       const normalized = withResolvedDesktopSession(event, request)

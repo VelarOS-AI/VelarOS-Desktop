@@ -31,7 +31,6 @@ export interface WorkspaceRootServiceApi {
   resolveWorkspaceRootPath(sessionId: string, path?: string): string
   addRoot(sessionId: string, path: string, options?: WorkspaceRootAddOptions): void
   removeRoot(sessionId: string, path: string): void
-  clearActiveProjectRoot(sessionId: string): void
   deleteSession(sessionId: string): Promise<void>
   close(): Promise<void>
 }
@@ -140,11 +139,6 @@ export class WorkspaceRootService implements WorkspaceRootServiceApi {
       roots: state.roots.filter((entry) => entry !== root),
       activeRoot: state.activeRoot === root ? null : state.activeRoot,
     })
-  }
-
-  /** 清除文件视图的活动项目选择，不改变绑定项目或执行目录。 */
-  public clearActiveProjectRoot(sessionId: string): void {
-    this.saveRoots(sessionId, { ...this.ensureSessionState(sessionId), activeRoot: null })
   }
 
   /** 同一删除共用回执；删除开始即封闭该会话的准入，用户的项目目录不动。 */

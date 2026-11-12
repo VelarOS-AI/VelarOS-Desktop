@@ -426,10 +426,6 @@ export type IpcRequestContracts = {
     DesktopProjectRootRequest,
     Result<DesktopSpaceOverview>
   >
-  [IpcChannel.Project_ClearActiveRoot]: IpcRequestContract<
-    DesktopSessionRequest,
-    Result<DesktopSpaceOverview>
-  >
   [IpcChannel.Project_GetGitStatus]: IpcRequestContract<
     DesktopProjectGitStatusRequest,
     Result<DesktopProjectGitStatus>

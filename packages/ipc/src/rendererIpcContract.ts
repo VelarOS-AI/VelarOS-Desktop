@@ -353,7 +353,6 @@ interface RendererIpcMethodTable {
   ) => Promise<Result<DesktopSpaceOverview>>
   setActiveProjectRoot: (sessionId: string, path: string) => Promise<Result<DesktopSpaceOverview>>
   removeProjectRoot: (sessionId: string, path: string) => Promise<Result<DesktopSpaceOverview>>
-  clearActiveProjectRoot: (sessionId: string) => Promise<Result<DesktopSpaceOverview>>
   getProjectGitStatus: (
     request: DesktopProjectGitStatusRequest
   ) => Promise<Result<DesktopProjectGitStatus>>
@@ -448,7 +447,6 @@ export interface RendererIpcApi {
     | 'addProjectRoot'
     | 'removeProjectRoot'
     | 'setActiveProjectRoot'
-    | 'clearActiveProjectRoot'
     | 'onProjectFilesChanged'
     | 'onProjectRootsChanged'
     | 'getProjectGitStatus'

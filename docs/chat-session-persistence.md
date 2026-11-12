@@ -43,7 +43,7 @@ storage/platform/<会话身份 SHA-256 前 32 位>/
 
 ## 文件夹注册表与选择
 
-`folders.json` 当前格式为 v3。顶层保存 `activeSessionId: string | null`、`folders` 与 `updatedAt`。每个文件夹保存 `id`、`title`、`isPinned`、`sidebarOrder`、`archivedAt`、创建和更新时间，以及 `memberSessionIds`。它只组织真实会话，不保存资源类型、执行身份或组内活动成员指针；空文件夹也可保存。
+`folders.json` 当前格式为 v3，由 `@velaros/ipc` 的 `ChatFolderRegistryVersion` 统一定义，渲染序列化、IPC 参数校验和 Main 读取共同使用。顶层保存 `activeSessionId: string | null`、`folders` 与 `updatedAt`。每个文件夹保存 `id`、`title`、`isPinned`、`sidebarOrder`、`archivedAt`、创建和更新时间，以及 `memberSessionIds`。它只组织真实会话，不保存资源类型、执行身份或组内活动成员指针；空文件夹也可保存。
 
 会话 manifest 保存自己的标题、`titleManuallyEdited`、`archivedAt` 与可空 `folderId`。根层会话不需要虚拟文件夹；会话移动只调整组织归属。保存注册表时拒绝同一会话属于多个文件夹，文件夹变更只重写注册表。只有文件缺失才表示没有注册表，顶层 JSON 或版本无效沿错误上报，不做迁移。
 

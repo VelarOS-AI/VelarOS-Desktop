@@ -10,6 +10,7 @@ import {
   useMemo,
   useState,
 } from 'react'
+import { ArrowsInSimpleIcon } from '@phosphor-icons/react/dist/csr/ArrowsInSimple'
 import { ArrowsOutSimpleIcon } from '@phosphor-icons/react/dist/csr/ArrowsOutSimple'
 import { RobotIcon } from '@phosphor-icons/react/dist/csr/Robot'
 import { SidebarSimpleIcon } from '@phosphor-icons/react/dist/csr/SidebarSimple'
@@ -90,6 +91,9 @@ export function ChatWorkspaceStageChrome({
     else setExpanded(false)
   }, [open])
   useEffect(() => {
+    if (projectRoot) setFilePanelOpen(true)
+  }, [projectRoot])
+  useEffect(() => {
     if (requestedPath) {
       setActiveThread(null)
       reveal()
@@ -161,8 +165,21 @@ export function ChatWorkspaceStageChrome({
       }
     })
   const selectedRoot = projectRoot
+  const rootLabel = selectedRoot?.split(/[\\/]/).filter(Boolean).at(-1)
   return (
     <section className={styles.root}>
+      {!open && (
+        <IconButton
+          size="icon-sm"
+          variant="ghost"
+          className={styles.reopenFiles}
+          label={t('workbench.showFiles')}
+          title={t('workbench.showFiles')}
+          onClick={reveal}
+        >
+          <SidebarSimpleIcon size={18} />
+        </IconButton>
+      )}
       <div
         ref={layout.contentRef}
         className={styles.content}
@@ -184,13 +201,17 @@ export function ChatWorkspaceStageChrome({
             />
             <div ref={layout.stagePaneRef} className={styles.stagePane}>
               <header className={styles.fileStageHeader}>
-                <span>{t('workbench.files')}</span>
+                <span title={selectedRoot ?? t('workbench.files')}>
+                  {rootLabel ?? t('workbench.files')}
+                </span>
                 <div>
                   {selectedRoot && (
                     <IconButton
                       size="icon-sm"
                       variant="ghost"
                       label={t('workbench.toggleFileTree')}
+                      title={t('workbench.toggleFileTree')}
+                      aria-pressed={filePanelOpen}
                       onClick={() => setFilePanelOpen(!filePanelOpen)}
                     >
                       <SidebarSimpleIcon size={16} />
@@ -199,10 +220,16 @@ export function ChatWorkspaceStageChrome({
                   <IconButton
                     size="icon-sm"
                     variant="ghost"
-                    label={t('workbench.expandFiles')}
+                    label={t(expanded ? 'workbench.restoreFiles' : 'workbench.expandFiles')}
+                    title={t(expanded ? 'workbench.restoreFiles' : 'workbench.expandFiles')}
+                    aria-pressed={expanded}
                     onClick={() => setExpanded(!expanded)}
                   >
-                    <ArrowsOutSimpleIcon size={16} />
+                    {expanded ? (
+                      <ArrowsInSimpleIcon size={16} />
+                    ) : (
+                      <ArrowsOutSimpleIcon size={16} />
+                    )}
                   </IconButton>
                   <IconButton
                     size="icon-sm"

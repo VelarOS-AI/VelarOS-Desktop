@@ -1,4 +1,4 @@
-import type { ChatSessionStateDiskEntry } from '@velaros/ipc'
+import { ChatFolderRegistryVersion, type ChatSessionStateDiskEntry } from '@velaros/ipc'
 import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 
 import { isBlank, isEmpty, isPlainObject, isString, Log } from '@velaros-ai/velaros/core'
@@ -94,7 +94,7 @@ export function serializeFolderRegistry(state: ChatState): ChatFolderRegistrySna
     ? state.activeSessionId
     : null
   return {
-    version: 3,
+    version: ChatFolderRegistryVersion,
     activeSessionId,
     folders: folders.map((folder) => ({
       id: folder.id,

@@ -377,6 +377,7 @@ export function CodeViewerFileTree({
           className={styles.searchInput}
           value={searchQuery}
           placeholder={t('codeViewer.searchPlaceholder')}
+          aria-label={t('codeViewer.searchPlaceholder')}
           spellCheck={false}
           onChange={(event) => {
             const query = event.target.value

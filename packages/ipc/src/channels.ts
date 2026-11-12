@@ -153,7 +153,6 @@ export enum IpcChannel {
   Project_AddRoot = 'project:add-root',
   Project_RemoveRoot = 'project:remove-root',
   Project_SetActiveRoot = 'project:set-active-root',
-  Project_ClearActiveRoot = 'project:clear-active-root',
   Project_GetGitStatus = 'project:get-git-status',
 }
 

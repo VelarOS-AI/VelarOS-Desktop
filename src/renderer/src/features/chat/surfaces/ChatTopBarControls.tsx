@@ -1,8 +1,10 @@
 import { type ReactElement, useState } from 'react'
-import { BrowserIcon } from '@phosphor-icons/react/dist/csr/Browser'
+import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft'
+import { ArrowUpRightIcon } from '@phosphor-icons/react/dist/csr/ArrowUpRight'
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check'
 import { FolderSimpleIcon } from '@phosphor-icons/react/dist/csr/FolderSimple'
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus'
+import { SquaresFourIcon } from '@phosphor-icons/react/dist/csr/SquaresFour'
 import { UserCircleIcon } from '@phosphor-icons/react/dist/csr/UserCircle'
 import { XIcon } from '@phosphor-icons/react/dist/csr/X'
 import { useNavigate } from 'react-router-dom'
@@ -13,6 +15,7 @@ import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitives/overlays/Popover'
 import { Log } from '@velaros-ai/velaros/core'
 
+import { ChromeBrowserIcon } from '@/components/ChromeBrowserIcon'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { PersonAvatar } from '@/features/people/PersonAvatar'
 import type { useExecutionResources } from '@/features/people/useExecutionResources'
@@ -28,17 +31,17 @@ import styles from '@/styles/features/chat/ChatTopBarControls.module.css'
 
 interface ChatTopBarControlsProps {
   resources: ReturnType<typeof useExecutionResources>
-  filesOpen: boolean
   onFilesOpenChange(open: boolean): void
   debugOpen: boolean
   onToggleDebugPane(open: boolean): void
 }
+
 function projectName(path: string): string {
   return path.replace(/\\/g, '/').split('/').filter(Boolean).at(-1) ?? path
 }
+
 export function ChatTopBarControls({
   resources,
-  filesOpen,
   onFilesOpenChange,
   debugOpen,
   onToggleDebugPane,
@@ -49,8 +52,8 @@ export function ChatTopBarControls({
   const { state: account } = useCloudAccount()
   const { session, actions } = useChatAppShell()
   const people = usePeople(account.status === 'ready' ? account.snapshot.account.id : null)
-  const [personOpen, setPersonOpen] = useState(false)
-  const [projectsOpen, setProjectsOpen] = useState(false)
+  const [open, setOpen] = useState(false)
+  const [pickingPerson, setPickingPerson] = useState(false)
   const [query, setQuery] = useState('')
   const instances = people.catalog?.people ?? []
   const selected = instances.find((person) => person.id === session.personId)
@@ -61,10 +64,16 @@ export function ChatTopBarControls({
       .includes(query.trim().toLocaleLowerCase(locale))
   )
   const projects = resources.overview?.projectRoots ?? []
+
+  const changeOpen = (next: boolean): void => {
+    setOpen(next)
+    if (!next) setPickingPerson(false)
+  }
   const choosePerson = (id: Nullable<string>): void => {
     try {
       actions.setSessionPersonId(id)
-      setPersonOpen(false)
+      setPickingPerson(false)
+      setQuery('')
     } catch (error) {
       Log.tag('Workbench').caught('选择人员失败', error)
       message.error({
@@ -73,186 +82,233 @@ export function ChatTopBarControls({
       })
     }
   }
+  const openProject = async (path: string): Promise<void> => {
+    if (!(await resources.selectProject(path))) return
+    onFilesOpenChange(true)
+    changeOpen(false)
+  }
+  const bindProject = async (): Promise<void> => {
+    if (await resources.addProject()) onFilesOpenChange(true)
+  }
+  const openBrowser = async (): Promise<void> => {
+    if (await resources.showBrowser()) changeOpen(false)
+  }
+
   return (
-    <div className={styles.controls} data-tour-id="workbench-tools">
-      <Popover open={personOpen} onOpenChange={setPersonOpen}>
-        <PopoverAnchor asChild>
-          <Button
-            size="sm"
-            variant="ghost"
-            className={styles.resourceButton}
-            aria-label={t('workbench.person')}
-            onClick={() => setPersonOpen(!personOpen)}
-          >
-            {selected ? <PersonAvatar name={selected.name} /> : <UserCircleIcon size={18} />}
-            <span>
-              {selected?.name ?? t(session.personId ? 'workbench.person' : 'workbench.baseSession')}
-            </span>
-          </Button>
-        </PopoverAnchor>
-        <PopoverContent align="end" sideOffset={8} className={styles.resourcePanel}>
-          <Input
-            size="sm"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t('workbench.searchPeople')}
-            aria-label={t('workbench.searchPeople')}
-          />
-          <div className={styles.resourceList}>
-            <button
-              type="button"
-              className={styles.resourceRow}
-              data-active={session.personId === null}
-              onClick={() => choosePerson(null)}
-            >
-              <UserCircleIcon size={24} />
-              <span>{t('workbench.baseSession')}</span>
-              {session.personId === null && <CheckIcon size={15} />}
-            </button>
-            {visible.map((person) => (
-              <button
-                type="button"
-                key={person.id}
-                className={styles.resourceRow}
-                data-active={person.id === session.personId}
-                onClick={() => choosePerson(person.id)}
+    <Popover open={open} onOpenChange={changeOpen}>
+      <PopoverAnchor asChild>
+        <IconButton
+          size="icon-sm"
+          variant="ghost"
+          label={t('workbench.resources')}
+          title={t('workbench.resources')}
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          data-active={open}
+          data-tour-id="workbench-tools"
+          onClick={() => changeOpen(!open)}
+        >
+          <SquaresFourIcon size={18} />
+        </IconButton>
+      </PopoverAnchor>
+      <PopoverContent
+        align="end"
+        sideOffset={8}
+        widthStrategy="content"
+        className={styles.resourcePanel}
+        role="dialog"
+        aria-label={t('workbench.resources')}
+      >
+        <header className={styles.resourceHeader}>
+          <div>
+            {pickingPerson && (
+              <IconButton
+                size="icon-sm"
+                variant="ghost"
+                label={t('workbench.back')}
+                onClick={() => setPickingPerson(false)}
               >
-                <PersonAvatar name={person.name} />
-                <span className={styles.resourceText}>
-                  <strong>{person.name}</strong>
-                  <small>{person.specialty}</small>
-                </span>
-                {person.id === session.personId && <CheckIcon size={15} />}
-              </button>
-            ))}
-            {people.loading && <p className={styles.resourceNote}>{t('common.loading')}</p>}
-            {people.error && (
-              <p className={styles.resourceNote} role="alert">
-                {translateAppErrorMessage(locale, people.error)}
-              </p>
+                <ArrowLeftIcon size={16} />
+              </IconButton>
             )}
+            <strong>{t(pickingPerson ? 'workbench.person' : 'workbench.resources')}</strong>
           </div>
-          {!instances.length && !people.loading && (
+          <IconButton
+            size="icon-sm"
+            variant="ghost"
+            label={t('common.close')}
+            onClick={() => changeOpen(false)}
+          >
+            <XIcon size={15} />
+          </IconButton>
+        </header>
+        {pickingPerson ? (
+          <div className={styles.personPicker}>
+            <Input
+              size="sm"
+              autoFocus
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t('workbench.searchPeople')}
+              aria-label={t('workbench.searchPeople')}
+            />
+            <div className={styles.resourceList}>
+              {visible.map((person) => (
+                <button
+                  type="button"
+                  key={person.id}
+                  className={styles.resourceRow}
+                  aria-pressed={person.id === session.personId}
+                  onClick={() => choosePerson(person.id)}
+                >
+                  <PersonAvatar name={person.name} />
+                  <span className={styles.resourceText}>
+                    <strong>{person.name}</strong>
+                    <small>{person.specialty}</small>
+                  </span>
+                  {person.id === session.personId && <CheckIcon size={15} />}
+                </button>
+              ))}
+              {people.loading && <p className={styles.resourceNote}>{t('common.loading')}</p>}
+              {people.error && (
+                <p className={styles.resourceNote} role="alert">
+                  {translateAppErrorMessage(locale, people.error)}
+                </p>
+              )}
+              {!visible.length && !people.loading && !people.error && (
+                <p className={styles.resourceNote}>
+                  {t(instances.length ? 'people.noMatchingMembers' : 'people.noMembers')}
+                </p>
+              )}
+            </div>
             <Button
               size="sm"
               variant="ghost"
+              className={styles.catalogButton}
               onClick={() => {
-                setPersonOpen(false)
+                changeOpen(false)
                 void navigate('/people')
               }}
             >
+              <PlusIcon size={15} />
               {t('people.addMember')}
             </Button>
-          )}
-        </PopoverContent>
-      </Popover>
-      <Button
-        size="sm"
-        variant="ghost"
-        className={styles.resourceButton}
-        onClick={() => void resources.showBrowser()}
-      >
-        <BrowserIcon size={18} />
-        <span>{t('workbench.browser')}</span>
-      </Button>
-      <Popover open={projectsOpen} onOpenChange={setProjectsOpen}>
-        <PopoverAnchor asChild>
-          <Button
-            size="sm"
-            variant="ghost"
-            className={styles.resourceButton}
-            onClick={() => setProjectsOpen(!projectsOpen)}
-          >
-            <FolderSimpleIcon size={18} />
-            <span>
-              {t('workbench.projects')}
-              {projects.length ? ` · ${projects.length}` : ''}
-            </span>
-          </Button>
-        </PopoverAnchor>
-        <PopoverContent align="end" sideOffset={8} className={styles.resourcePanel}>
-          <div className={styles.resourceList}>
-            {projects.map((project) => (
-              <div key={project.path} className={styles.projectRow}>
-                <button
-                  type="button"
-                  className={styles.resourceRow}
-                  data-active={project.active}
-                  title={project.path}
-                  onClick={() => {
-                    void resources.selectProject(project.path).then((selected) => {
-                      if (selected) onFilesOpenChange(true)
-                    })
-                    setProjectsOpen(false)
-                  }}
-                >
-                  <FolderSimpleIcon size={18} />
-                  <span className={styles.resourceText}>
-                    <strong>{projectName(project.path)}</strong>
-                    <small>{project.path}</small>
-                  </span>
-                  {project.active && <CheckIcon size={15} />}
-                </button>
-                <IconButton
-                  size="icon-sm"
-                  variant="ghost"
-                  label={t('workbench.removeProject')}
-                  onClick={() => void resources.removeProject(project.path)}
-                >
-                  <XIcon size={14} />
-                </IconButton>
-              </div>
-            ))}
-            {resources.error && (
-              <p className={styles.resourceNote} role="alert">
-                {translateAppErrorMessage(locale, resources.error)}
-              </p>
-            )}
           </div>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              void resources.clearProject().then((cleared) => {
-                if (cleared) onFilesOpenChange(true)
-              })
-              setProjectsOpen(false)
-            }}
-          >
-            {t('workbench.localFiles')}
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={resources.busy}
-            onClick={() => {
-              void resources.addProject().then((added) => {
-                if (added) onFilesOpenChange(true)
-              })
-              setProjectsOpen(false)
-            }}
-          >
-            <PlusIcon size={16} />
-            {t('workbench.addProject')}
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              onFilesOpenChange(!filesOpen)
-              setProjectsOpen(false)
-            }}
-          >
-            {t(filesOpen ? 'workbench.hideFiles' : 'workbench.showFiles')}
-          </Button>
-        </PopoverContent>
-      </Popover>
-      <ChatTopBarOverflowMenu
-        sessionId={session.currentSessionId}
-        sessionStarted={session.hasStartedChatSession}
-        debugOpen={debugOpen}
-        onToggleDebugPane={onToggleDebugPane}
-      />
-    </div>
+        ) : (
+          <>
+            <section className={styles.resourceSection} aria-label={t('workbench.currentPerson')}>
+              <div className={styles.sectionHeading}>
+                <span>{t('workbench.currentPerson')}</span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className={styles.bindButton}
+                  onClick={() => setPickingPerson(true)}
+                >
+                  {t(session.personId ? 'workbench.changePerson' : 'workbench.bindPerson')}
+                </Button>
+              </div>
+              <div className={styles.bindingRow}>
+                {selected ? <PersonAvatar name={selected.name} /> : <UserCircleIcon size={28} />}
+                <span className={styles.resourceText}>
+                  <strong>
+                    {selected?.name ??
+                      t(
+                        session.personId
+                          ? people.loading
+                            ? 'common.loading'
+                            : 'workbench.personUnavailable'
+                          : 'workbench.noPerson'
+                      )}
+                  </strong>
+                  {selected?.specialty && <small>{selected.specialty}</small>}
+                </span>
+                {session.personId && (
+                  <IconButton
+                    size="icon-sm"
+                    variant="ghost"
+                    label={t('workbench.unbindPerson')}
+                    onClick={() => choosePerson(null)}
+                  >
+                    <XIcon size={14} />
+                  </IconButton>
+                )}
+              </div>
+            </section>
+            <section className={styles.resourceSection} aria-label={t('workbench.projects')}>
+              <div className={styles.sectionHeading}>
+                <span>{t('workbench.projects')}</span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className={styles.bindButton}
+                  disabled={resources.busy}
+                  onClick={() => void bindProject()}
+                >
+                  <PlusIcon size={14} />
+                  {t('workbench.addProject')}
+                </Button>
+              </div>
+              <div className={styles.resourceList}>
+                {projects.map((project) => (
+                  <div key={project.path} className={styles.projectRow}>
+                    <button
+                      type="button"
+                      className={styles.resourceRow}
+                      title={project.path}
+                      aria-label={t('workbench.openProject', { name: projectName(project.path) })}
+                      onClick={() => void openProject(project.path)}
+                    >
+                      <FolderSimpleIcon size={20} />
+                      <span className={styles.resourceText}>
+                        <strong>{projectName(project.path)}</strong>
+                      </span>
+                      <ArrowUpRightIcon size={14} />
+                    </button>
+                    <IconButton
+                      size="icon-sm"
+                      variant="ghost"
+                      label={t('workbench.removeProject')}
+                      disabled={resources.busy}
+                      onClick={() => void resources.removeProject(project.path)}
+                    >
+                      <XIcon size={14} />
+                    </IconButton>
+                  </div>
+                ))}
+                {!projects.length && !resources.loading && !resources.error && (
+                  <p className={styles.resourceNote}>{t('workbench.noProjects')}</p>
+                )}
+                {resources.loading && <p className={styles.resourceNote}>{t('common.loading')}</p>}
+                {resources.error && (
+                  <p className={styles.resourceNote} role="alert">
+                    {translateAppErrorMessage(locale, resources.error)}
+                  </p>
+                )}
+              </div>
+            </section>
+            <footer className={styles.resourceFooter}>
+              <Button
+                size="sm"
+                variant="ghost"
+                className={styles.browserButton}
+                disabled={resources.busy}
+                onClick={() => void openBrowser()}
+              >
+                <ChromeBrowserIcon size={18} />
+                {t('workbench.browser')}
+                <ArrowUpRightIcon size={14} />
+              </Button>
+              <ChatTopBarOverflowMenu
+                sessionId={session.currentSessionId}
+                sessionStarted={session.hasStartedChatSession}
+                debugOpen={debugOpen}
+                onToggleDebugPane={onToggleDebugPane}
+              />
+            </footer>
+          </>
+        )}
+      </PopoverContent>
+    </Popover>
   )
 }

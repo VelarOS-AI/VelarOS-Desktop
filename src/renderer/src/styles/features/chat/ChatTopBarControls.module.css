@@ -73,58 +73,91 @@
   background: color-mix(in srgb, var(--status-blue) 14%, transparent);
 }
 
-.controls {
+.resourcePanel {
+  width: min(320px, calc(100vw - 24px));
+  padding: 12px;
+}
+.resourceHeader,
+.resourceHeader > div,
+.sectionHeading,
+.resourceFooter {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+}
+.resourceHeader {
+  min-height: 28px;
+  gap: 12px;
+  padding-bottom: 8px;
+}
+.resourceHeader > div {
   gap: 4px;
 }
-.resourceButton {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 180px;
+.resourceHeader strong {
+  font-size: 13px;
+  font-weight: 600;
 }
-.resourceButton > span[aria-hidden='true'] {
-  width: 24px;
-  height: 24px;
-  font-size: 10px;
+.resourceSection {
+  padding-block: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
 }
-.resourceButton > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.sectionHeading {
+  min-height: 26px;
+  margin-bottom: 4px;
+  color: var(--muted-foreground);
+  font-size: 12px;
 }
-.resourcePanel {
-  width: 300px;
-  padding: 8px;
+.bindButton {
+  height: 26px;
+  padding-inline: 6px;
+  gap: 4px;
+  color: var(--foreground);
+  font-size: 12px;
 }
 .resourceList {
   display: flex;
-  max-height: 340px;
+  max-height: 240px;
   flex-direction: column;
   gap: 2px;
   overflow-y: auto;
-  margin-block: 6px;
 }
-.resourceRow {
+.resourceRow,
+.bindingRow {
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
   min-width: 0;
-  padding: 9px 8px;
+  min-height: 42px;
+  padding: 8px;
   border: 0;
   border-radius: 8px;
   background: transparent;
+  color: var(--foreground);
   text-align: left;
+}
+.resourceRow {
   cursor: pointer;
 }
 .resourceRow:hover,
 .resourceRow:focus-visible,
-.resourceRow[data-active='true'] {
+.resourceRow[aria-pressed='true'] {
   background: var(--muted);
 }
-.resourceRow > span[aria-hidden='true'] {
+.resourceRow:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.bindingRow {
+  background: color-mix(in srgb, var(--muted) 55%, transparent);
+}
+.resourceRow > svg,
+.bindingRow > svg {
+  flex: none;
+  color: var(--muted-foreground);
+}
+.resourceRow > span[aria-hidden='true'],
+.bindingRow > span[aria-hidden='true'] {
   width: 30px;
   height: 30px;
   font-size: 11px;
@@ -134,7 +167,7 @@
   flex: 1;
   min-width: 0;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 .resourceText strong {
   overflow: hidden;
@@ -151,8 +184,9 @@
   font-size: 11px;
 }
 .resourceNote {
-  margin: 10px 8px;
+  margin: 8px;
   font-size: 12px;
+  line-height: 1.6;
   color: var(--muted-foreground);
 }
 .projectRow {
@@ -162,4 +196,28 @@
 }
 .projectRow > button:first-child {
   flex: 1;
+}
+.resourceFooter {
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+}
+.browserButton {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 8px;
+}
+.browserButton > svg:last-child {
+  margin-left: auto;
+  color: var(--muted-foreground);
+}
+.personPicker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.catalogButton {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 8px;
 }

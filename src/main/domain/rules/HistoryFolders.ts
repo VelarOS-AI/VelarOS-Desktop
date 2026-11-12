@@ -1,3 +1,4 @@
+import { ChatFolderRegistryVersion } from '@velaros/ipc'
 import type { ChatFolderRegistryEntry, ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 
 import {
@@ -10,21 +11,19 @@ import {
 } from '@velaros-ai/velaros/core'
 import { asRecord } from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
 
-const FolderRegistrySchemaVersion = 3
-
 /** 当前格式的文件夹只保存组织元数据，成员归档由各会话自身保存。 */
 export function normalizeFolderSnapshot(
   value: unknown,
   now: number
 ): Nullable<ChatFolderRegistrySnapshot> {
   const record = asRecord(value)
-  if (!record || record.version !== FolderRegistrySchemaVersion || !isArray(record.folders))
+  if (!record || record.version !== ChatFolderRegistryVersion || !isArray(record.folders))
     return null
   const folders = record.folders
     .map((entry) => normalizeEntry(entry, now))
     .filter((entry): entry is ChatFolderRegistryEntry => !!entry)
   return {
-    version: FolderRegistrySchemaVersion,
+    version: ChatFolderRegistryVersion,
     activeSessionId: isNonBlankString(record.activeSessionId) ? record.activeSessionId : null,
     folders,
     updatedAt: isNumber(record.updatedAt) ? record.updatedAt : now,

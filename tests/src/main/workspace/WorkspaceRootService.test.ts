@@ -90,7 +90,7 @@ void test('项目选择不改变会话执行目录及其相对路径', async () 
         { path: second, active: false, exists: false },
       ]
     )
-    service.clearActiveProjectRoot('member')
+    service.removeRoot('member', first)
     assert.equal(service.getOverview('member').activeProjectRoot, null)
     assert.equal(service.getExecutionRootPath('member'), directories.scratchPath('member'))
     assert.equal(
@@ -173,7 +173,7 @@ void test('root notifications cannot let a consumer mutate another consumer stat
     service.addRoot('member', join(root, 'project'))
     assert.deepEqual(events, [['member']])
     unsubscribe()
-    service.clearActiveProjectRoot('member')
+    service.removeRoot('member', join(root, 'project'))
     assert.deepEqual(events, [['member'], ['member']])
   } finally {
     await fixture.close()

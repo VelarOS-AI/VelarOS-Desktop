@@ -180,7 +180,15 @@ if (process.argv[2] === 'browser-window') {
   assert.equal((await handlers.get(IpcChannel.Chat_SearchSessions)(event('https://untrusted.example'), {query:'needle'})).ok, false)
   assert.equal(calls.length, 4)
   const save = {sessionId:'s',snapshot:{version:2,session:{},timeline:{key:'branch:main',messages:[],messagePaging:null},workerThreads:[],payloads:{}}}
-  const folders = {version:2,activeSessionId:null,folders:[],updatedAt:1}
+  const { serializeFolderRegistry } = await import(resolve(root, 'src/renderer/src/hooks/chat/state/session/chatSessionDiskIO.ts'))
+  const { createSession } = await import(resolve(root, 'src/renderer/src/hooks/chat/state/session/chatSessionFactories.ts'))
+  const folders = serializeFolderRegistry({sessions:[createSession({id:'s'})],activeSessionId:'s',folders:[]})
+  const previousFolders = {...folders, version:2}
+  assert.equal((await invoke(IpcChannel.Chat_SaveFolderRegistry, {snapshot:previousFolders})).ok, false)
+  const rejectedFolders = {...trusted, returnValue:'pending'}
+  native.emit(IpcChannel.Chat_SaveFolderRegistrySync, rejectedFolders, {snapshot:previousFolders})
+  assert.equal(rejectedFolders.returnValue.ok, false)
+  assert.equal(calls.length, 4)
   for (const [channel, input] of [
     [IpcChannel.Chat_SaveSessionState, save],
     [IpcChannel.Chat_DeleteSessionState, {sessionId:'s'}],
@@ -244,7 +252,6 @@ if (process.argv[2] === 'desktop-domains') {
     'System_OpenPath',
     'System_ReadLocalAttachmentFile',
     'System_RevealPath',
-    'Project_ClearActiveRoot',
     'Project_RemoveRoot',
   ]
   assert.deepEqual([...handlers.keys()].sort(), expected.map((name) => IpcChannel[name]).sort())
@@ -265,11 +272,11 @@ if (process.argv[2] === 'desktop-domains') {
       ['roots.getOverview', ['project-member']],
     ]
   )
-  await invoke(IpcChannel.Project_ClearActiveRoot, { sessionId: 'workspace-member' })
+  await invoke(IpcChannel.Project_RemoveRoot, { sessionId: 'workspace-member', path: '/project' })
   assert.deepEqual(
     calls.slice(-2).map((call) => [call.name, call.args]),
     [
-      ['roots.clearActiveProjectRoot', ['workspace-member']],
+      ['roots.removeRoot', ['workspace-member', '/project']],
       ['roots.getOverview', ['workspace-member']],
     ]
   )

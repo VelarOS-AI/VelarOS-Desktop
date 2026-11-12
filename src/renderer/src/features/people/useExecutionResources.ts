@@ -53,10 +53,6 @@ export function useExecutionResources() {
           await rendererIpc.project.setActiveProjectRoot(session.currentSessionId, path)
         )
       }),
-    clearProject: () =>
-      perform(async () => {
-        Result.unwrap(await rendererIpc.project.clearActiveProjectRoot(session.currentSessionId))
-      }),
     removeProject: (path: string) =>
       perform(async () => {
         Result.unwrap(await rendererIpc.project.removeProjectRoot(session.currentSessionId, path))

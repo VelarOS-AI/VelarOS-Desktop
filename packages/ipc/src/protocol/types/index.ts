@@ -1,6 +1,9 @@
 import type { SerializedError } from '@velaros-ai/velaros/core/error'
 
-import type { ChatPersistedWorkerThread } from '../../chatPersistenceContracts'
+import type {
+  ChatFolderRegistryVersion,
+  ChatPersistedWorkerThread,
+} from '../../chatPersistenceContracts'
 
 import type { StreamToolResultEffects, StreamToolResultModelImage } from './agent'
 import type { StreamStatePayload } from './chatRuntime'
@@ -306,7 +309,7 @@ export interface ChatFolderRegistryEntry {
 
 /** folder 注册表磁盘快照（storage/chat/folders.json）。 */
 export interface ChatFolderRegistrySnapshot {
-  version: 3
+  version: typeof ChatFolderRegistryVersion
   /** 当前选中的实际会话 id，可以属于文件夹或独立存在。 */
   activeSessionId: Nullable<string>
   folders: ChatFolderRegistryEntry[]
