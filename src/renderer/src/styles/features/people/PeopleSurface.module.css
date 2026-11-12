@@ -4,23 +4,13 @@
   @apply flex h-full min-h-0 w-full flex-col gap-6 overflow-hidden px-8 pb-8 pt-8;
 }
 .header {
-  @apply grid shrink-0 items-start gap-6 border-b border-border pb-5;
-  grid-template-columns: minmax(0, 1fr) auto;
+  @apply flex shrink-0 items-center justify-between gap-4 border-b border-border pb-5;
 }
-.header h1 {
-  @apply m-0 text-2xl font-semibold tracking-tight;
-}
-.intro {
-  @apply m-0 mt-2 text-sm leading-relaxed text-muted-foreground;
-}
-.memberHeading > button {
+.resultHeading > button {
   @apply shrink-0 gap-2;
 }
 .workspace {
   @apply flex min-h-0 flex-1 flex-col gap-6;
-}
-.toolbar {
-  @apply flex min-w-0 flex-col items-end gap-3;
 }
 .tabs {
   @apply shrink-0 p-0;
@@ -72,16 +62,10 @@
   @apply min-h-0 min-w-0 flex-1 overflow-y-auto pr-1;
 }
 .resultHeading {
-  @apply mb-5 flex items-baseline justify-between gap-3;
+  @apply mb-5 flex items-center justify-between gap-3;
 }
 .resultHeading h2 {
   @apply m-0 text-base font-medium;
-}
-.memberHeading {
-  @apply flex items-center gap-3;
-}
-.resultHeading > span {
-  @apply shrink-0 text-xs text-muted-foreground;
 }
 .resultHeading p {
   @apply m-0 mt-2 text-xs leading-relaxed text-muted-foreground;
@@ -150,7 +134,7 @@
     @apply gap-5 px-5 py-6;
   }
   .header {
-    @apply grid-cols-1 gap-4;
+    @apply flex-wrap;
   }
   .search {
     @apply w-full min-w-0;

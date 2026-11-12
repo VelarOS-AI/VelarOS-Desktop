@@ -43,18 +43,6 @@ export function FeatureDetailsDialog({
       chroming="soft"
     >
       <div className={cx('details')}>
-        <dl className={cx('metadata')}>
-          <div>
-            <dt>{t('settings.featureVersion')}</dt>
-            <dd>{feature.version}</dd>
-          </div>
-          <div>
-            <dt>{t('settings.featureStatus')}</dt>
-            <dd>
-              {t(feature.installed ? 'settings.featureInstalled' : 'settings.featureNotInstalled')}
-            </dd>
-          </div>
-        </dl>
         {!!feature.prompt && (
           <section>
             <h3>{t('settings.featureSuggestedTask')}</h3>
@@ -80,7 +68,6 @@ export function FeatureDetailsDialog({
           </section>
         )}
         <section>
-          <h3>{t('settings.featureInstructions')}</h3>
           {state.status === 'loading' && (
             <p role="status">{t('settings.featureInstructionsLoading')}</p>
           )}

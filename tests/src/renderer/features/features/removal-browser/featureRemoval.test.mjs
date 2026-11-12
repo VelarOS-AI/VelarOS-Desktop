@@ -102,7 +102,11 @@ test(
           await details.getByText('original evidence', { exact: true }).isVisible(),
           true
         )
-        assert.equal(await details.getByText('Installed', { exact: true }).isVisible(), true)
+        assert.equal(await details.getByText('Installed', { exact: true }).count(), 0)
+        assert.equal(
+          await details.getByRole('heading', { name: 'Feature instructions', exact: true }).count(),
+          0
+        )
         await capture('feature-details.png')
         await page.setViewportSize({ width: 390, height: 750 })
         assert.equal(
@@ -157,7 +161,7 @@ test(
         )
         await complete(updatedRead, { instructions: 'New version instructions.' })
         await complete(oldVersionRead, { instructions: 'Old version instructions.' })
-        assert.equal(await details.getByText('2.0.0', { exact: true }).isVisible(), true)
+        assert.equal(await details.getByText('2.0.0', { exact: true }).count(), 0)
         assert.equal(
           await details.getByText('New version instructions.', { exact: true }).isVisible(),
           true

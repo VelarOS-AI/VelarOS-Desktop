@@ -67,7 +67,7 @@ test('人才库只浏览系统简历，分类、搜索、详情和窄屏均不�
           .filter({ has: page.getByRole('heading', { name: template.name, exact: true }) })
         assert.equal(
           (await card.innerText()).replace(/\s+/gu, ' ').trim(),
-          [template.name, template.description, ...template.tags].join(' ')
+          [template.name, template.description].join(' ')
         )
       }
 

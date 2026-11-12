@@ -76,34 +76,26 @@ export function PeopleSurface(): ReactElement {
     <main className={cx('root')}>
       <Tabs value={view} onValueChange={changeView} className={cx('workspace')}>
         <header className={cx('header')}>
-          <div>
-            <h1>{t('teams.title')}</h1>
-            <p className={cx('intro')}>{t('people.teamDescription')}</p>
-          </div>
-          <div className={cx('toolbar')}>
-            <div className={cx('search')}>
-              <MagnifyingGlassIcon size={18} aria-hidden="true" />
-              <Input
-                value={isLibrary ? profileQuery : memberQuery}
-                onChange={(event) =>
-                  isLibrary
-                    ? setProfileQuery(event.target.value)
-                    : setMemberQuery(event.target.value)
-                }
-                placeholder={t(isLibrary ? 'people.searchProfiles' : 'people.searchMembers')}
-                aria-label={t(isLibrary ? 'people.searchProfiles' : 'people.searchMembers')}
-              />
-            </div>
-            <TabsList aria-label={t('people.directoryViews')} className={cx('tabs')}>
-              <TabsTrigger value="members" className={cx('tab')}>
-                {t('people.members')}
-                {model.catalog && <span className={cx('count')}>{people.length}</span>}
-              </TabsTrigger>
-              <TabsTrigger value="library" className={cx('tab')}>
-                {t('people.title')}
-                {model.catalog && <span className={cx('count')}>{templates.length}</span>}
-              </TabsTrigger>
-            </TabsList>
+          <TabsList aria-label={t('people.directoryViews')} className={cx('tabs')}>
+            <TabsTrigger value="members" className={cx('tab')}>
+              {t('people.members')}
+              {model.catalog && <span className={cx('count')}>{people.length}</span>}
+            </TabsTrigger>
+            <TabsTrigger value="library" className={cx('tab')}>
+              {t('people.title')}
+              {model.catalog && <span className={cx('count')}>{templates.length}</span>}
+            </TabsTrigger>
+          </TabsList>
+          <div className={cx('search')}>
+            <MagnifyingGlassIcon size={18} aria-hidden="true" />
+            <Input
+              value={isLibrary ? profileQuery : memberQuery}
+              onChange={(event) =>
+                isLibrary ? setProfileQuery(event.target.value) : setMemberQuery(event.target.value)
+              }
+              placeholder={t(isLibrary ? 'people.searchProfiles' : 'people.searchMembers')}
+              aria-label={t(isLibrary ? 'people.searchProfiles' : 'people.searchMembers')}
+            />
           </div>
         </header>
         {model.error && (
@@ -123,17 +115,11 @@ export function PeopleSurface(): ReactElement {
             <TabsContent value="members" className={cx('members')}>
               <section className={cx('results')} aria-label={t('people.members')}>
                 <div className={cx('resultHeading')}>
-                  <div>
-                    <div className={cx('memberHeading')}>
-                      <h2>{t('people.members')}</h2>
-                      <Button size="sm" onClick={() => changeView('library')}>
-                        <PlusIcon size={16} aria-hidden="true" />
-                        {t('people.addMember')}
-                      </Button>
-                    </div>
-                    <p>{t('people.membersDescription')}</p>
-                  </div>
-                  <span>{t('people.memberCount', { count: visiblePeople.length })}</span>
+                  <h2>{t('people.members')}</h2>
+                  <Button size="sm" onClick={() => changeView('library')}>
+                    <PlusIcon size={16} aria-hidden="true" />
+                    {t('people.recruit')}
+                  </Button>
                 </div>
                 {visiblePeople.length ? (
                   <div className={cx('grid')}>
@@ -192,7 +178,6 @@ export function PeopleSurface(): ReactElement {
                     <h2>{activeCategory || t('people.allProfiles')}</h2>
                     <p>{t('people.libraryDescription')}</p>
                   </div>
-                  <span>{t('people.profileCount', { count: visibleTemplates.length })}</span>
                 </div>
                 {visibleTemplates.length ? (
                   <div className={cx('grid')}>
@@ -277,13 +262,6 @@ export function PeopleSurface(): ReactElement {
           <div className={cx('profile')}>
             <PersonAvatar name={selectedPerson.name} />
             <p>{selectedPerson.description}</p>
-            <div className={cx('tags')}>
-              {selectedPerson.tags.map((tag) => (
-                <Tag key={tag} variant="secondary">
-                  {tag}
-                </Tag>
-              ))}
-            </div>
             <Streamdown mode="static" controls={false} className={cx('methodology')}>
               {selectedPerson.configuration.instructions}
             </Streamdown>
@@ -306,13 +284,6 @@ function MemberCard({ person, onOpen }: { person: Person; onOpen(): void }): Rea
         </div>
       </div>
       <p className={cx('description')}>{person.description}</p>
-      <div className={cx('tags')}>
-        {person.tags.slice(0, 3).map((tag) => (
-          <Tag key={tag} variant="outline">
-            {tag}
-          </Tag>
-        ))}
-      </div>
       <button
         type="button"
         className={cx('cardAction')}
@@ -341,13 +312,6 @@ function TalentCard({
         aria-label={t('people.viewProfileOf', { name: template.name })}
       />
       <p className={cx('description')}>{template.description}</p>
-      <div className={cx('tags')}>
-        {template.tags.slice(0, 3).map((tag) => (
-          <Tag key={tag} variant="outline">
-            {tag}
-          </Tag>
-        ))}
-      </div>
     </article>
   )
 }

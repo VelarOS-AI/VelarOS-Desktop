@@ -45,16 +45,21 @@ test(
           return { search, tabs }
         }
         const headerControls = await readHeaderControls()
-        assert(headerControls.tabs.y >= headerControls.search.y + headerControls.search.height)
+        assert.equal(await page.locator('header').getByRole('heading').count(), 0)
+        assert(headerControls.tabs.x + headerControls.tabs.width <= headerControls.search.x)
+        assert.equal(
+          headerControls.tabs.y + headerControls.tabs.height / 2,
+          headerControls.search.y + headerControls.search.height / 2
+        )
         const members = page.getByRole('region', { name: '我的成员', exact: true })
         const heading = await members
           .getByRole('heading', { name: '我的成员', exact: true })
           .boundingBox()
         const addMember = await members
-          .getByRole('button', { name: '添加成员', exact: true })
+          .getByRole('button', { name: '招募', exact: true })
           .boundingBox()
-        assert(heading && addMember && addMember.x >= heading.x + heading.width)
-        await page.getByRole('button', { name: '添加成员', exact: true }).click()
+        assert(heading && addMember && addMember.x >= headerControls.search.x)
+        await page.getByRole('button', { name: '招募', exact: true }).click()
         await page.getByRole('tab', { name: /^人才库/u }).waitFor()
         assert.equal(
           await page.getByRole('tab', { name: /^人才库/u }).getAttribute('aria-selected'),
@@ -89,6 +94,7 @@ test(
         await page.waitForFunction(() => window.teamUiProof.snapshot().pending === 1)
         await page.evaluate(() => window.teamUiProof.releaseCreate())
         await page.getByRole('heading', { name: '林澈', exact: true }).waitFor()
+        assert.equal(await page.locator('article [data-slot="tag"]').count(), 0)
         assert.deepEqual(await readHeaderControls(), headerControls)
         assert.equal(
           await page.getByRole('tab', { name: /^我的成员/u }).getAttribute('aria-selected'),
@@ -106,8 +112,9 @@ test(
         await page.getByRole('button', { name: '查看林澈', exact: true }).click()
         const profile = page.getByRole('dialog', { name: '林澈', exact: true })
         await profile.getByText('完成后先总结实现结果。', { exact: true }).waitFor()
+        assert.equal(await profile.locator('[data-slot="tag"]').count(), 0)
         await page.keyboard.press('Escape')
-        await page.getByRole('button', { name: '添加成员', exact: true }).click()
+        await page.getByRole('button', { name: '招募', exact: true }).click()
         const second = await openCreation()
         await second.getByLabel('姓名', { exact: true }).fill('江禾')
         await page.evaluate(() => window.teamUiProof.failNextCreate())
