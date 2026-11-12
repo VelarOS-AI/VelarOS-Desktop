@@ -74,50 +74,50 @@ export function PeopleSurface(): ReactElement {
 
   return (
     <main className={cx('root')}>
-      <header className={cx('header')}>
-        <div>
-          <h1>{t('teams.title')}</h1>
-          <p>{t('people.teamDescription')}</p>
-        </div>
-        {!isLibrary && (
-          <Button onClick={() => changeView('library')}>
-            <PlusIcon size={16} aria-hidden="true" />
-            {t('people.addMember')}
-          </Button>
-        )}
-      </header>
-      {model.error && (
-        <div className={cx('notice')} role="alert">
-          <p>{translateAppErrorMessage(locale, model.error)}</p>
-          <Button variant="ghost" size="sm" onClick={() => void model.refresh()}>
-            {t('common.refresh')}
-          </Button>
-        </div>
-      )}
       <Tabs value={view} onValueChange={changeView} className={cx('workspace')}>
-        <div className={cx('toolbar')}>
-          <TabsList aria-label={t('people.directoryViews')} className={cx('tabs')}>
-            <TabsTrigger value="members" className={cx('tab')}>
-              {t('people.members')}
-              {model.catalog && <span className={cx('count')}>{people.length}</span>}
-            </TabsTrigger>
-            <TabsTrigger value="library" className={cx('tab')}>
-              {t('people.title')}
-              {model.catalog && <span className={cx('count')}>{templates.length}</span>}
-            </TabsTrigger>
-          </TabsList>
-          <div className={cx('search')}>
-            <MagnifyingGlassIcon size={18} aria-hidden="true" />
-            <Input
-              value={isLibrary ? profileQuery : memberQuery}
-              onChange={(event) =>
-                isLibrary ? setProfileQuery(event.target.value) : setMemberQuery(event.target.value)
-              }
-              placeholder={t(isLibrary ? 'people.searchProfiles' : 'people.searchMembers')}
-              aria-label={t(isLibrary ? 'people.searchProfiles' : 'people.searchMembers')}
-            />
+        <header className={cx('header')}>
+          <h1>{t('teams.title')}</h1>
+          <div className={cx('toolbar')}>
+            <TabsList aria-label={t('people.directoryViews')} className={cx('tabs')}>
+              <TabsTrigger value="members" className={cx('tab')}>
+                {t('people.members')}
+                {model.catalog && <span className={cx('count')}>{people.length}</span>}
+              </TabsTrigger>
+              <TabsTrigger value="library" className={cx('tab')}>
+                {t('people.title')}
+                {model.catalog && <span className={cx('count')}>{templates.length}</span>}
+              </TabsTrigger>
+            </TabsList>
+            <div className={cx('search')}>
+              <MagnifyingGlassIcon size={18} aria-hidden="true" />
+              <Input
+                value={isLibrary ? profileQuery : memberQuery}
+                onChange={(event) =>
+                  isLibrary
+                    ? setProfileQuery(event.target.value)
+                    : setMemberQuery(event.target.value)
+                }
+                placeholder={t(isLibrary ? 'people.searchProfiles' : 'people.searchMembers')}
+                aria-label={t(isLibrary ? 'people.searchProfiles' : 'people.searchMembers')}
+              />
+            </div>
+            {!isLibrary && (
+              <Button onClick={() => changeView('library')}>
+                <PlusIcon size={16} aria-hidden="true" />
+                {t('people.addMember')}
+              </Button>
+            )}
           </div>
-        </div>
+          <p className={cx('intro')}>{t('people.teamDescription')}</p>
+        </header>
+        {model.error && (
+          <div className={cx('notice')} role="alert">
+            <p>{translateAppErrorMessage(locale, model.error)}</p>
+            <Button variant="ghost" size="sm" onClick={() => void model.refresh()}>
+              {t('common.refresh')}
+            </Button>
+          </div>
+        )}
         {model.loading && !model.catalog ? (
           <div className={cx('loading')}>
             <Spin spinning />
