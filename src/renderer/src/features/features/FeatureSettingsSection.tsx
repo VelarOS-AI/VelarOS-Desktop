@@ -1,6 +1,7 @@
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 import type { DesktopFeature } from '@velaros/ipc'
 
+import { StyleUtils } from '@velaros-ai/ui/lib/styleUtils'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
 import {
@@ -14,17 +15,24 @@ import { isEmpty, toNullable } from '@velaros-ai/velaros/core'
 import { useI18n } from '@/i18n/core/I18nContext'
 import { resolveDroppedFilePath } from '@/ipc'
 
+import { FeatureDetailsDialog } from './FeatureDetailsDialog'
 import { useFeatureSettings } from './useFeatureSettings'
+
+import styles from '@/styles/features/FeatureSettingsSection.module.css'
+
+const cx = StyleUtils.bindCx(styles)
 
 /** 确认与入口共用当前目录的可卸载条件，不让旧展示快照保留操作资格。 */
 function isRemovableFeature(feature: DesktopFeature): boolean {
   return feature.installed && !feature.builtin
 }
 
-/** 能力目录直接说明用途，安装来源和内部 Skill 无需用户分别管理。 */
+/** 能力目录展示用途，整卡打开当前版本详情，管理按钮保持独立操作。 */
 export function FeatureSettingsSection(): ReactElement {
   const { t } = useI18n()
   const model = useFeatureSettings()
+  const [selectedId, setSelectedId] = useState<Nullable<string>>(null)
+  const selected = model.features.find((feature) => feature.id === selectedId)
   const [removalId, setRemovalId] = useState<Nullable<string>>(null)
   const removal = toNullable(
     model.features.find((feature) => feature.id === removalId && isRemovableFeature(feature))
@@ -33,6 +41,9 @@ export function FeatureSettingsSection(): ReactElement {
   useEffect(() => {
     if (removalId && !removal) setRemovalId(null)
   }, [removal, removalId])
+  useEffect(() => {
+    if (selectedId && !selected) setSelectedId(null)
+  }, [selected, selectedId])
   return (
     <SettingsSection
       title={t('settings.tabFeatures')}
@@ -70,7 +81,7 @@ export function FeatureSettingsSection(): ReactElement {
         </SettingsCard>
       )}
       {model.features.map((feature) => (
-        <SettingsCard key={feature.id}>
+        <SettingsCard key={feature.id} className={cx('card')}>
           <SettingsRow
             title={`${feature.name} · ${feature.version}`}
             description={feature.description}
@@ -82,6 +93,7 @@ export function FeatureSettingsSection(): ReactElement {
           >
             {isRemovableFeature(feature) && (
               <Button
+                className={cx('cardControl')}
                 size="sm"
                 variant="outline"
                 disabled={model.busy}
@@ -92,6 +104,7 @@ export function FeatureSettingsSection(): ReactElement {
             )}
             {!feature.installed && feature.distributionId && (
               <Button
+                className={cx('cardControl')}
                 size="sm"
                 disabled={model.busy}
                 onClick={() => void model.install({ distributionId: feature.distributionId })}
@@ -104,6 +117,7 @@ export function FeatureSettingsSection(): ReactElement {
               feature.availableVersion &&
               feature.availableVersion !== feature.version && (
                 <Button
+                  className={cx('cardControl')}
                   size="sm"
                   disabled={model.busy}
                   onClick={() => void model.install({ distributionId: feature.distributionId })}
@@ -112,6 +126,13 @@ export function FeatureSettingsSection(): ReactElement {
                 </Button>
               )}
           </SettingsRow>
+          <button
+            type="button"
+            className={cx('cardAction')}
+            aria-label={t('settings.featureViewDetails', { name: feature.name })}
+            aria-haspopup="dialog"
+            onClick={() => setSelectedId(feature.id)}
+          />
           {feature.diagnostics.map((message) => (
             <SettingsRow
               key={message}
@@ -121,6 +142,13 @@ export function FeatureSettingsSection(): ReactElement {
           ))}
         </SettingsCard>
       ))}
+      {selected && (
+        <FeatureDetailsDialog
+          key={`${selected.id}:${selected.generation}`}
+          feature={selected}
+          onClose={() => setSelectedId(null)}
+        />
+      )}
       <SettingsPanelDialog
         open={!!removal}
         onOpenChange={(open) => {

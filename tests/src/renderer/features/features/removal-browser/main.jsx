@@ -1,4 +1,7 @@
 // 用途：真实能力设置 Section、hooks 与共享对话框；仅控制 Main 目录/卸载回执和通知出口。
+import './fixture.css'
+import '@velaros-ai/ui/styles/tokens/theme-light.css'
+
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 
@@ -17,7 +20,7 @@ let root
 
 window.addEventListener('unhandledrejection', (event) => unhandled.push(String(event.reason)))
 
-function feature(builtin = false) {
+function feature(builtin = false, overrides = {}) {
   return {
     schemaVersion: 1,
     id: 'review',
@@ -32,6 +35,7 @@ function feature(builtin = false) {
     installed: true,
     builtin,
     grants: [],
+    ...overrides,
   }
 }
 
@@ -69,8 +73,12 @@ window.featureRemovalProof = {
       request.method === 'list'
         ? response.catalog === 'absent'
           ? []
-          : [feature(response.catalog === 'builtin')]
-        : undefined
+          : (response.features ?? [{}]).map((overrides) =>
+              feature(response.catalog === 'builtin', overrides)
+            )
+        : request.method === 'instructions'
+          ? (response.instructions ?? null)
+          : undefined
     const result = response.failure
       ? Result.fail(new AppError('UNAVAILABLE', response.failure))
       : Result.ok(data)

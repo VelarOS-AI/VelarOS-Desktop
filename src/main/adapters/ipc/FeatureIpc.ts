@@ -18,6 +18,9 @@ class FeatureIpc extends IpcEndpoint implements IpcAdapter {
       )
     )
     this.handleResult(IpcChannel.Features_List, () => this.features.catalog())
+    this.handleResult(IpcChannel.Features_ReadInstructions, (_event, selection) =>
+      this.features.readInstructions(selection)
+    )
     this.handleResult(IpcChannel.Features_Install, async (_event, request) => {
       // 每次调用独占取消记录；重复 id 的失败回执不能删除仍在执行的那次安装。
       const installation = { requestId: request.requestId }

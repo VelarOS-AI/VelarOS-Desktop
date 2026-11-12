@@ -114,7 +114,7 @@ import {
   type SystemSessionBackgroundTasksTerminateRequest,
   type SystemSessionBackgroundTasksTerminateResult,
 } from './desktopSystemContracts'
-import type { DesktopFeature, FeatureInstallRequest } from './features'
+import type { DesktopFeature, FeatureInstallRequest, FeatureSelection } from './features'
 import type { PluginPermissionId, PluginPermissionStatus } from './plugins'
 import type {
   WorkspaceProjectListDirectoryRequest,
@@ -302,6 +302,10 @@ export type IpcRequestContracts = {
   >
 
   [IpcChannel.Features_List]: IpcRequestContract<void, Result<readonly DesktopFeature[]>>
+  [IpcChannel.Features_ReadInstructions]: IpcRequestContract<
+    FeatureSelection,
+    Result<Nullable<string>>
+  >
   [IpcChannel.Features_Install]: IpcRequestContract<FeatureInstallRequest, Result<void>>
   [IpcChannel.Features_CancelInstall]: IpcRequestContract<{ requestId: string }, Result<void>>
   [IpcChannel.Features_Remove]: IpcRequestContract<{ id: string }, Result<void>>

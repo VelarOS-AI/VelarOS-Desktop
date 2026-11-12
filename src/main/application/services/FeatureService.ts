@@ -66,6 +66,22 @@ export class FeatureService {
     return structuredClone((await this.readCatalog()).features)
   }
 
+  /** 查看说明只持有确切版本的只读租约，不激活会话能力；卸载不能提前回收正在读取的文件。 */
+  public async readInstructions(selection: FeatureSelection): Promise<Nullable<string>> {
+    const lease = await this.runtime.acquire([
+      { name: selection.id, generation: selection.generation, grants: [] },
+    ])
+    try {
+      const record = lease.skills[0]!
+      return await this.importer.readInstructions(
+        record.directory,
+        record.manifest.contribution.instructions
+      )
+    } finally {
+      await lease.release()
+    }
+  }
+
   private async readInstalledFeature(record: SkillRecord): Promise<DesktopFeature> {
     let definition = this.definitions.get(record.generation)
     if (!definition) {

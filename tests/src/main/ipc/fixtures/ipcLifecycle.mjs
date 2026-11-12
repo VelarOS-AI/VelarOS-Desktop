@@ -1126,12 +1126,14 @@ if (process.argv[2] === 'features') {
   const broadcast = typedIpc.renderer.broadcast
   typedIpc.renderer.broadcast = (...args) => changes.push(args)
   let installs = 0; let signal
+  const reads = []
   const skill = { manifest: { name: 'example' } }
   let notifyChange
   let complete
   const controllers = new Map()
   const registry = {
     catalog: async () => [skill],
+    readInstructions: async selection => { reads.push(selection); return '# Example instructions' },
     collect: async () => [],
     subscribe: listener => {notifyChange = listener; return () => {notifyChange = undefined}},
     install: async (_request) => {
@@ -1148,6 +1150,15 @@ if (process.argv[2] === 'features') {
     cancel: requestId => controllers.get(requestId)?.abort(),
   }
   const release = createFeatureIpc(registry).register()
+  const read = handlers.get(IpcChannel.Features_ReadInstructions)
+  const selection = { id: 'example', generation: crypto.randomUUID() }
+  assert.equal((await read(event('https://evil.example'), selection)).ok, false)
+  assert.equal((await read(trusted, { id: 'example' })).ok, false)
+  assert.equal((await read(trusted, { ...selection, generation: '../outside' })).ok, false)
+  assert.equal((await read(trusted, { ...selection, path: '/tmp/outside' })).ok, false)
+  assert.deepEqual(reads, [])
+  assert.deepEqual(await read(trusted, selection), { ok: true, data: '# Example instructions' })
+  assert.deepEqual(reads, [selection])
   const install = handlers.get(IpcChannel.Features_Install)
   const request = { path: '/tmp/example', requestId: crypto.randomUUID() }
   assert.equal((await install(event('https://evil.example'), request)).ok, false)

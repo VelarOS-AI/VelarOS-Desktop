@@ -11,6 +11,9 @@ const Id = z.string().min(1).max(214)
 /** 安装来源只能二选一，调用方不能在请求中放宽宿主确认策略。 */
 export const FeatureIpcRequestArgSchemas = {
   [IpcChannel.Features_List]: EmptyArgsSchema,
+  [IpcChannel.Features_ReadInstructions]: single(
+    z.object({ id: Id, generation: z.string().uuid() }).strict()
+  ),
   [IpcChannel.Features_Install]: single(
     z
       .object({

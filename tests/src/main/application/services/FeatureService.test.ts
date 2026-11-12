@@ -171,6 +171,29 @@ test('Codex .skill 包安装后进入统一目录，暂存清理后仍可加载�
   }
 })
 
+test('详情只读当前安装版本，拒绝过期代次并在读取后释放租约', async () => {
+  const f = await fixture()
+  await f.installSource()
+  const first = (await f.service.catalog()).find((item) => item.id === 'review')!
+  const selection = { id: first.id, generation: first.generation! }
+  const instructions = await f.service.readInstructions(selection)
+  expect(instructions).toContain('Check actual evidence.')
+  expect(instructions).not.toContain('Review before delivery')
+  await f.installSource('review', false)
+  await expect(f.service.readInstructions(selection)).rejects.toMatchObject({ code: 'CONFLICT' })
+  const current = (await f.registry.list()).find((item) => item.manifest.name === 'review')!
+  expect(
+    await f.service.readInstructions({ id: 'review', generation: current.generation })
+  ).toContain('Check actual evidence.')
+  await f.service.remove('review')
+  await expect(readFile(join(current.directory, 'SKILL.md'))).rejects.toMatchObject({
+    code: 'ENOENT',
+  })
+  await expect(
+    f.service.readInstructions({ id: 'review', generation: current.generation })
+  ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+})
+
 test('未默认引用的能力仍可发现并按需加载原始说明', async () => {
   const f = await fixture()
   await f.installSource('review', false)

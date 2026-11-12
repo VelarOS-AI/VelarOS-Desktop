@@ -116,7 +116,7 @@ import {
   type SystemRevealPathResult,
   type SystemSessionBackgroundTasksTerminateResult,
 } from './desktopSystemContracts'
-import type { DesktopFeature, FeatureInstallRequest } from './features'
+import type { DesktopFeature, FeatureInstallRequest, FeatureSelection } from './features'
 import type { PluginPermissionId, PluginPermissionStatus } from './plugins'
 import type {
   WorkspaceProjectListDirectoryRequest,
@@ -288,6 +288,7 @@ interface RendererIpcMethodTable {
 
   // 长期记忆：有记忆的作用域、作用域里的条目、删一条
   listFeatures: () => Promise<Result<readonly DesktopFeature[]>>
+  readFeatureInstructions: (selection: FeatureSelection) => Promise<Result<Nullable<string>>>
   installFeature: (request: FeatureInstallRequest) => Promise<Result<void>>
   cancelFeatureInstall: (requestId: string) => Promise<Result<void>>
   removeFeature: (id: string) => Promise<Result<void>>
@@ -514,6 +515,7 @@ export interface RendererIpcApi {
     | 'setChatConfig'
     | 'onConfigChangedExternally'
     | 'listFeatures'
+    | 'readFeatureInstructions'
     | 'installFeature'
     | 'cancelFeatureInstall'
     | 'removeFeature'
