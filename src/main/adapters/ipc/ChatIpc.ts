@@ -31,7 +31,6 @@ import { BrowserWindow } from 'electron'
 import { toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
-import { sessionAccess } from '../../application/runtime/SessionAccess'
 import type { ChatService } from '../../application/services/ChatService'
 import type { HookBridgeApi } from '../hooks/HookBridge'
 import type { HookTaskDeliveryApi } from '../hooks/VelarHookTaskDeliveryRegistry'
@@ -111,7 +110,6 @@ class ChatIpc extends IpcEndpoint {
 
     // hook 桥就绪上报：主进程据此决定何时可以向该窗口投递 Chat_HookSendTask。
     this.handleRaw(IpcChannel.Chat_HookBridgeReady, (event): void => {
-      sessionAccess.assertAuthenticated()
       this.hookBridge.markReady(event.sender)
     })
 
@@ -119,7 +117,6 @@ class ChatIpc extends IpcEndpoint {
     this.handleRaw(
       IpcChannel.Chat_HookBridgePong,
       (event, payload: ChatHookBridgePingEvent): void => {
-        sessionAccess.assertAuthenticated()
         this.hookBridge.resolvePong(event.sender.id, payload.nonce)
       }
     )
@@ -127,7 +124,6 @@ class ChatIpc extends IpcEndpoint {
     this.handleRaw(
       IpcChannel.Chat_HookTaskFailed,
       (event, payload: ChatHookTaskFailureRequest): void => {
-        sessionAccess.assertAuthenticated()
         this.hookTaskDelivery.fail(event.sender.id, payload)
       }
     )

@@ -52,7 +52,7 @@ export function assembleConversation(deps: {
   history: Pick<ChatStateStoreApi, 'loadOlderMessages'>
   people: Pick<PeopleServiceApi, 'get' | 'list'>
   account(): Nullable<string>
-  access: Pick<SessionAccessApi, 'createLease'>
+  access: Pick<SessionAccessApi, 'createLease' | 'createExecutionLease'>
   configService: ConfigServiceApi
   modelResolver: AgentModelResolverApi
   selectModel: ExecutionChatConfigResolver

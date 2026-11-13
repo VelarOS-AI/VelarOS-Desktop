@@ -96,8 +96,12 @@ import { WorkspaceSession, type WorkspaceSessionOptions } from './WorkspaceSessi
 
 interface ConversationAuthorization {
   readonly account: string
+  readonly accountId: Nullable<string>
   assertCurrent(): void
 }
+
+// 未登录会话使用独立的本机所有者，不取得任何账号的人员或内部上下文。
+const LocalConversationOwner = 'velaros-desktop:local'
 
 /** 会话控制操作遇到运行中的会话怎么办：readActive 读活动运行时；controlActive 改活动运行时，stopAfter 改完停下这一轮。 */
 type SessionControlOptions =
@@ -131,7 +135,7 @@ interface ConversationRuntimeOptions extends WorkspaceSessionOptions {
   ): Promise<Nullable<ConversationHandoff>>
   people: Pick<PeopleServiceApi, 'get' | 'list'>
   account(): Nullable<string>
-  access: Pick<SessionAccessApi, 'createLease'>
+  access: Pick<SessionAccessApi, 'createLease' | 'createExecutionLease'>
   analytics?: ProductAnalyticsMetricsApi
 
   feedback?: AgentFeedbackApi
@@ -325,26 +329,20 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   }
 
   private authorize(previous?: { assertCurrent(): void }): ConversationAuthorization {
-    const lease = this.options.access.createLease()
-    const account = this.options.account()
-    if (!account)
-      throw userFacingError(
-        'AUTH',
-        'Conversation operations require an authenticated account identity.',
-        {
-          key: 'errors.people.accountRequired',
-        }
-      )
+    const accountId = this.options.account()
+    const lease = accountId
+      ? this.options.access.createLease()
+      : this.options.access.createExecutionLease()
     const assertCurrent = (): void => {
       lease.assertCurrent()
       previous?.assertCurrent()
-      if (this.options.account() !== account)
+      if (this.options.account() !== accountId)
         throw userFacingError('AUTH', 'Account changed during a conversation operation.', {
           key: 'errors.people.accountChanged',
         })
     }
     assertCurrent()
-    return { account, assertCurrent }
+    return { account: accountId ?? LocalConversationOwner, accountId, assertCurrent }
   }
 
   public async getGoal(sessionId: string): Promise<Nullable<GoalState>> {
@@ -975,7 +973,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         )
       }
       if (changes) this.pendingChanges.set(run, changes)
-      const participants = await this.options.people.list()
+      const participants = authorization.accountId ? await this.options.people.list() : []
       assertCurrent()
       run.handle = await (this.options.open ?? ((options) => this.workspace.open(options)))({
         ...configuration,

@@ -65,7 +65,7 @@ async function fixture() {
   let activeRoot = executionRoot
   const access = createSessionAccess()
   access.setAuthenticated(true)
-  let account = 'first-account'
+  let account: Nullable<string> = 'first-account'
   const people = new PeopleService({
     templates: { list: async () => [createPersonTemplateFixture()] },
     store: new PeopleStore(join(root, 'people')),
@@ -176,6 +176,10 @@ async function fixture() {
       access.setAuthenticated(false)
       access.setAuthenticated(true)
     },
+    signOut(): void {
+      account = null
+      access.setAuthenticated(false)
+    },
   }
 }
 
@@ -231,6 +235,37 @@ test('基础会话无需人员，换人创建私有上下文并保留可见会�
   expect(f.opened[1].resourcesDir).toBe(first.resourcesDir)
   f.switchAccount('another-account')
   await expect(f.runtime.getGoal('session')).rejects.toMatchObject({ code: 'PERMISSION' })
+})
+
+test('未登录基础会话进入本机执行，不读取账号人员，并可重新打开', async () => {
+  const f = await fixture()
+  f.signOut()
+  const submission = f.runtime.resolve('local-session').submit(request('local-session', null))
+  await expect(submission.accepted).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  await expect(submission.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  expect(f.opened).toHaveLength(1)
+  expect(f.opened[0].person).toBeUndefined()
+  expect(f.opened[0].memory).toBeUndefined()
+  expect(f.opened[0].participants).toEqual([])
+  expect(await f.reopen().getGoal('local-session')).toBeNull()
+  f.switchAccount('first-account')
+  await expect(f.runtime.getGoal('local-session')).rejects.toMatchObject({ code: 'PERMISSION' })
+})
+
+test('未登录不能读取已登录会话的私有上下文或绑定账号人员', async () => {
+  const f = await fixture()
+  const person = await f.people.create({ templateId: f.template.id, name: '账号成员' })
+  const submission = f.runtime
+    .resolve('private-session')
+    .submit(request('private-session', person.id))
+  await expect(submission.accepted).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  await expect(submission.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  f.signOut()
+  await expect(f.runtime.getGoal('private-session')).rejects.toMatchObject({ code: 'PERMISSION' })
+  const rejected = f.runtime.resolve('local-person').submit(request('local-person', person.id))
+  await expect(rejected.accepted).rejects.toMatchObject({ code: 'AUTH' })
+  await expect(rejected.completed).rejects.toMatchObject({ code: 'AUTH' })
+  expect(f.opened).toHaveLength(1)
 })
 
 test('项目展示绑定不选择执行模式', async () => {

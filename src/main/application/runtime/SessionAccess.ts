@@ -9,6 +9,8 @@ export interface SessionAccessApi {
   readonly revision: number
   assertAuthenticated(): void
   createLease(): SessionLease
+  /** 本机执行无需登录，但不能跨越后续登录或退出的代次。 */
+  createExecutionLease(): SessionLease
   setAuthenticated(authenticated: boolean): void
   /** 等待已触发的所有订阅回执，包含等待期间发生的状态变化。 */
   waitForTransition(): Promise<void>
@@ -36,10 +38,14 @@ class SessionAccess implements SessionAccessApi {
 
   public createLease(): SessionLease {
     this.assertAuthenticated()
+    return this.createExecutionLease()
+  }
+
+  public createExecutionLease(): SessionLease {
     const revision = this.generation
     return Object.freeze({
       assertCurrent: (): void => {
-        if (!this.active || revision !== this.generation)
+        if (revision !== this.generation)
           throw new AppError('AUTH', 'VelarOS 登录状态已失效，请重新登录。')
       },
     })

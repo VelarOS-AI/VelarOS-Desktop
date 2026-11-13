@@ -3,6 +3,18 @@ import { test } from 'node:test'
 
 import { createSessionAccess } from '../../../../src/main/application/runtime/SessionAccess'
 
+void test('local execution works signed out and is revoked when account identity changes', () => {
+  const access = createSessionAccess()
+  const local = access.createExecutionLease()
+  local.assertCurrent()
+  assert.throws(() => access.createLease())
+  access.setAuthenticated(true)
+  assert.throws(() => local.assertCurrent())
+  access.setAuthenticated(false)
+  assert.throws(() => local.assertCurrent())
+  access.createExecutionLease().assertCurrent()
+})
+
 void test('a lease survives account refresh but cannot cross logout and a new login', () => {
   const access = createSessionAccess()
   assert.throws(() => access.createLease())

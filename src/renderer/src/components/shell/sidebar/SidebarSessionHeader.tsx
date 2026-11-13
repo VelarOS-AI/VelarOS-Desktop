@@ -53,7 +53,7 @@ export function SidebarSessionHeader({
           label={t('sidebar.newChat')}
           size="icon-sm"
           className={styles.sessionNewButton}
-          onClick={onStartNewChat}
+          onClick={() => onStartNewChat()}
         >
           <PlusIcon size={13} />
         </IconButton>
