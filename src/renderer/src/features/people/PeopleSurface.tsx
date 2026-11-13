@@ -91,7 +91,7 @@ export function PeopleSurface(): ReactElement {
             </TabsTrigger>
           </TabsList>
           <div className={cx('search')}>
-            <MagnifyingGlassIcon size={20} aria-hidden="true" />
+            <MagnifyingGlassIcon size={18} aria-hidden="true" />
             <Input
               value={isLibrary ? profileQuery : memberQuery}
               onChange={(event) =>
@@ -229,7 +229,7 @@ export function PeopleSurface(): ReactElement {
                       instructions={selectedTemplate.configuration.instructions}
                       avatar={
                         <span className={cx('professionPortrait')}>
-                          <BriefcaseIcon size={44} aria-hidden="true" />
+                          <BriefcaseIcon size={28} aria-hidden="true" />
                         </span>
                       }
                     />

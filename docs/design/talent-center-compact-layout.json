@@ -1,0 +1,152 @@
+[
+  {
+    "text": "我的成员1人才库14",
+    "size": "16px",
+    "lineHeight": "24px",
+    "bounds": {
+      "x": 24,
+      "y": 24,
+      "width": 205.125,
+      "height": 38,
+      "top": 24,
+      "right": 229.125,
+      "bottom": 62,
+      "left": 24
+    }
+  },
+  {
+    "text": "",
+    "size": "14px",
+    "lineHeight": "20px",
+    "bounds": {
+      "x": 663,
+      "y": 25,
+      "width": 288,
+      "height": 36,
+      "top": 25,
+      "right": 951,
+      "bottom": 61,
+      "left": 663
+    }
+  },
+  {
+    "text": "程墨项目统筹",
+    "size": "16px",
+    "lineHeight": "24px",
+    "bounds": {
+      "x": 24,
+      "y": 159,
+      "width": 231.75,
+      "height": 597,
+      "top": 159,
+      "right": 255.75,
+      "bottom": 756,
+      "left": 24
+    }
+  },
+  {
+    "text": "",
+    "size": "16px",
+    "lineHeight": "24px",
+    "bounds": {
+      "x": 279.75,
+      "y": 163,
+      "width": 64,
+      "height": 64,
+      "top": 163,
+      "right": 343.75,
+      "bottom": 227,
+      "left": 279.75
+    }
+  },
+  {
+    "text": "程墨",
+    "size": "24px",
+    "lineHeight": "32px",
+    "bounds": {
+      "x": 359.75,
+      "y": 167,
+      "width": 56,
+      "height": 32,
+      "top": 167,
+      "right": 415.75,
+      "bottom": 199,
+      "left": 359.75
+    }
+  },
+  {
+    "text": "明确交付目标，拆解任务、安排负责人并跟进依赖，让",
+    "size": "14px",
+    "lineHeight": "24px",
+    "bounds": {
+      "x": 279.75,
+      "y": 243,
+      "width": 647.25,
+      "height": 24,
+      "top": 243,
+      "right": 927,
+      "bottom": 267,
+      "left": 279.75
+    }
+  },
+  {
+    "text": "建立工作范围",
+    "size": "14px",
+    "lineHeight": "20px",
+    "bounds": {
+      "x": 279.75,
+      "y": 416,
+      "width": 647.25,
+      "height": 20,
+      "top": 416,
+      "right": 927,
+      "bottom": 436,
+      "left": 279.75
+    }
+  },
+  {
+    "text": "编排任务",
+    "size": "14px",
+    "lineHeight": "20px",
+    "bounds": {
+      "x": 279.75,
+      "y": 580,
+      "width": 647.25,
+      "height": 20,
+      "top": 580,
+      "right": 927,
+      "bottom": 600,
+      "left": 279.75
+    }
+  },
+  {
+    "text": "跟进与调整",
+    "size": "14px",
+    "lineHeight": "20px",
+    "bounds": {
+      "x": 279.75,
+      "y": 800,
+      "width": 647.25,
+      "height": 20,
+      "top": 800,
+      "right": 927,
+      "bottom": 820,
+      "left": 279.75
+    }
+  },
+  {
+    "text": "验收与汇报",
+    "size": "14px",
+    "lineHeight": "20px",
+    "bounds": {
+      "x": 279.75,
+      "y": 892,
+      "width": 647.25,
+      "height": 20,
+      "top": 892,
+      "right": 927,
+      "bottom": 912,
+      "left": 279.75
+    }
+  }
+]

@@ -228,6 +228,37 @@ test(
           await page
             .getByRole('region', { name: '程墨', exact: true })
             .screenshot({ path: join(directory, '人才中心-档案.png') })
+          await page.setViewportSize({ width: 975, height: 780 })
+          await page.evaluate(() => window.teamUiProof.seedDesignRoster(true))
+          await page.waitForFunction(
+            () =>
+              document.querySelector('nav[aria-label="我的成员"]')?.querySelectorAll('button')
+                .length === 1
+          )
+          await page.evaluate(async () => {
+            await Promise.all([...document.images].map((image) => image.decode()))
+            if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+          })
+          await page.screenshot({ path: join(directory, '人才中心-常规尺寸.png') })
+          await writeFile(
+            join(directory, 'compact-layout.json'),
+            JSON.stringify(
+              await page.evaluate(() =>
+                [
+                  ...document.querySelectorAll(
+                    'header input, header [role="tablist"], main nav[aria-label="我的成员"], section[aria-label="程墨"] h3, section[aria-label="程墨"] > p, section[aria-label="程墨"] img'
+                  ),
+                ].map((element) => ({
+                  text: element.textContent?.slice(0, 24),
+                  size: getComputedStyle(element).fontSize,
+                  lineHeight: getComputedStyle(element).lineHeight,
+                  bounds: element.getBoundingClientRect().toJSON(),
+                }))
+              ),
+              null,
+              2
+            )
+          )
         }
         assert.deepEqual(snapshot.unhandled, [])
         assert.deepEqual(errors, [])

@@ -4,11 +4,11 @@
   @apply block shrink-0 rounded-full bg-muted object-cover;
 }
 .sm {
-  @apply size-10;
+  @apply size-8;
 }
 .md {
-  @apply size-16;
+  @apply size-10;
 }
 .lg {
-  @apply size-30;
+  @apply size-16;
 }

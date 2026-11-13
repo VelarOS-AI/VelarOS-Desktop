@@ -1,5 +1,22 @@
 # 人才中心设计核对
 
+## 2026-11-13 实际窗口尺寸校准
+
+- source visual truth path: `docs/design/talent-center-size-reference.png`，为用户反馈截图裁出的页面内容区；该截图是“尺寸过大”的问题证据，不是新的字号复刻目标。
+- implementation screenshot path: `docs/design/talent-center-compact.png`。
+- viewport: 975 × 780 CSS px，deviceScaleFactor = 1；对应带侧栏应用的实际内容宽度。
+- source / implementation pixels: 均为 975 × 780；原截图去除 Windows 标题栏和应用侧栏，并裁掉底部 3px 边框，无缩放。
+- state: 我的成员；一个程墨，项目统筹，使用系统简历完整说明与同款本地头像。
+- full-view comparison evidence: [尺寸调整前后](docs/design/talent-center-size-comparison.png)。两侧均为完整页面内容区，1950 × 780 的并排图可直接读清字号、头像和布局，无需额外放大裁切。
+- 主题差异：问题截图使用用户配置的蓝色，隔离截图使用默认靛蓝色。本轮没有改动主题种子；此对照只判断尺寸、布局和内容密度，不据此宣称颜色逐像素一致。
+- [实际尺寸记录](docs/design/talent-center-compact-layout.json)：正文 14px / 24px 行高，姓名 24px，档案头像 64px；输入框 36px、切换容器 38px；列表宽 231.75px，右侧正文可用宽 647.25px。
+- [P1 已关闭] 原实现直接沿用生成图的展示字号，在有侧栏的窗口中显著偏大。当前统一收紧字号、头像、行高和间距，布局比例按实际内容区域计算，不再用窗口宽度推断列表宽度。
+- 保留原生成稿的切换、搜索、列表与档案结构；旧稿仅作为结构与配色参考，不再作为字号和密度的验收标准。
+- 本轮成员招募、切换、搜索、头像稳定性与窄屏回归通过。首次冷启动在依赖预构建期间超时，逐文件定向复查通过，没有增加超时或内存限额。
+- 本轮提交前 `bun run format` 与 `bun run check -- --scope source` 通过，包含代码规范、分区类型检查与架构门禁。
+
+## 2026-11-12 初版图稿核对（历史）
+
 - source visual truth path: `docs/design/talent-center-reference.png`
 - implementation screenshot path: `docs/design/talent-center-implementation.png`
 - viewport: 1487 × 1058 CSS px，deviceScaleFactor = 1。
@@ -20,7 +37,7 @@
 ## Required Fidelity Surfaces
 
 - Fonts / typography：头部、区块标题、姓名、专业和正文使用明确的层级；正文保留正常换行与列表标记。通过 CDP 取得的[实际字体记录](docs/design/talent-center-fonts.json)确认本机中文使用 Microsoft YaHei Bold，非字体名称猜测。其余平台沿用苹方及系统无衬线回退。
-- Spacing / layout rhythm：同尺寸比较核对了头部位置、约 400px 列表、120px 档案头像、分隔线和正文节奏。左右区域独立滚动，窄窗口改为纵向排列。
+- Spacing / layout rhythm：初版按生成稿核对，随后依据用户真实窗口反馈改为正文 14px、姓名 24px、档案头像 64px，列表占可用宽度约 25% 且有上下限。响应式判断使用页面容器宽度，侧栏占用空间被正确计入；左右区域独立滚动，窄窗口改为纵向排列。
 - Colors / tokens：使用现有 `primary`、`border`、`muted` 等产品令牌，主色与定稿一致。
 - Image quality：六张本地插画以 512 × 512 WebP 保存，总计 137,680 字节；圆形裁切没有白边或变形。同一人员在列表、档案与聊天选择器使用同一图，浏览器用例核对了头像 URL 一致且切换后不变。
 - Copy / content：招募、成员与人才库入口均保留，未加入标签、说明横幅或虚构统计。

@@ -34,7 +34,7 @@ window.teamUiProof = {
   releaseCreate() {
     pending.shift()?.()
   },
-  seedDesignRoster() {
+  seedDesignRoster(fullProfile = false) {
     const samples = [
       {
         id: '00000000-0000-4000-8000-000000000002',
@@ -58,20 +58,23 @@ window.teamUiProof = {
     people.splice(
       0,
       people.length,
-      ...samples.map((sample) => {
+      ...(fullProfile ? samples.slice(0, 1) : samples).map((sample) => {
         const template = SystemPersonTemplates.find(
           (candidate) => candidate.name === sample.specialty
         )
         return {
           ...sample,
+          id: fullProfile ? '00000000-0000-4000-8000-000000000006' : sample.id,
+          description: fullProfile ? template.description : sample.description,
           tags: [],
           templateId: template.id,
           templateVersion: template.version,
           createdAt: 0,
           configuration: {
             ...structuredClone(template.configuration),
-            instructions:
-              '## 工作方式\n\n- 明确目标与交付标准；\n- 拆解任务并协调负责人；\n- 跟进依赖，汇总结果与风险。',
+            instructions: fullProfile
+              ? template.configuration.instructions
+              : '## 工作方式\n\n- 明确目标与交付标准；\n- 拆解任务并协调负责人；\n- 跟进依赖，汇总结果与风险。',
           },
         }
       })
