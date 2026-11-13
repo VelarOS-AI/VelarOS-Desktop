@@ -203,12 +203,13 @@ gh run watch <运行ID> --repo VelarOS-AI/VelarOS-Desktop --exit-status
 
 证书/profile 到期时更新 environment secrets，再运行 `check_only=true`。profile 仍须满足 App ID、WebAuthn group 和至少 30 天有效期；缺少配置时直接报出对应变量名，不降级为未签名包。
 
-### 三平台 Actions 正式打包
+### Actions 正式打包
 
-[Release Desktop (all platforms)](../.github/workflows/release-desktop.yml) 通过手动触发并行构建 macOS arm64、Windows x64 和 Linux x64。Mac 复用上述签名、公证工作流并仅上传 staged 资产；Windows/Linux 在目标系统打包后真实启动应用，Windows 另验证立即更新及退出后更新。三个平台全部成功后，独立 finalizer 强制要求三个 staged 平台，统一签署完整 catalog 和完成回执。
+[Release Desktop](../.github/workflows/release-desktop.yml) 默认并行构建 macOS arm64、Windows x64 和 Linux x64，也可选择 `platforms=windows` 仅发布 Windows x64。Mac 复用上述签名、公证工作流；Windows/Linux 在目标系统打包。所选平台全部成功上传 staged 资产后，独立 finalizer 强制要求这些平台齐全，统一签署 catalog 和完成回执。依赖、来源与资产完整性检查保留；发版验证范围遵循 [开发约定](development.md#发版执行策略)。
 
 ```powershell
 gh workflow run release-desktop.yml --repo VelarOS-AI/VelarOS-Desktop --ref main -f channel=stable
+gh workflow run release-desktop.yml --repo VelarOS-AI/VelarOS-Desktop --ref main -f channel=stable -f platforms=windows
 gh run list --repo VelarOS-AI/VelarOS-Desktop --workflow release-desktop.yml --limit 5
 ```
 
@@ -216,13 +217,13 @@ gh run list --repo VelarOS-AI/VelarOS-Desktop --workflow release-desktop.yml --l
 
 发布工作流不修改仓库可见性。源码公开前完成 [开源检查](./open-source.md)，公开之后也不因构建额度或发布失败自动恢复私有；维护者明确要求临时公开时，由发布操作者在发布验证后手动恢复并核对可见性。发布 environment 应限制可发布的分支和审批人；来自 fork 的贡献检查不能取得发布 secrets。
 
-安装包以公开发行仓库中的不可变资产为准；Actions artifact 只是额外备份，存储额度耗尽不会阻断已验证产物的发布。若历史运行在备份或汇总阶段失败，先核对三个平台的构建、启动验证和 staged 上传全部通过，再用原始 40 位提交恢复汇总；不要重建或覆盖同版本安装包：
+安装包以公开发行仓库中的不可变资产为准；Actions artifact 只是额外备份，存储额度耗尽不会阻断已验证产物的发布。若历史运行在备份或汇总阶段失败，先核对所选平台的构建与 staged 上传全部通过，再用原始 40 位提交恢复汇总；不要重建或覆盖同版本安装包：
 
 ```bash
 gh workflow run release-desktop.yml --repo VelarOS-AI/VelarOS-Desktop --ref main -f channel=stable -f finalize_only=true -f source_commit=<original-40-character-commit>
 ```
 
-恢复流程仍要求三个平台齐全，并逐项校验源提交、文件大小及 SHA-256；缺少任一平台或来源不一致都会失败。
+仅恢复 Windows 时额外传入 `-f platforms=windows`。恢复流程仍要求所选平台齐全，并逐项校验源提交、文件大小及 SHA-256；缺少任一所选平台或来源不一致都会失败。单平台发布后，其他平台继续使用 Cloud 中原有的正式版本。
 
 ### 共同前置条件
 

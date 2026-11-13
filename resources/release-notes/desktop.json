@@ -3,6 +3,25 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.5",
+      "releasedAt": "2026-11-13",
+      "title": {
+        "zh": "人物子任务姓名展示",
+        "en": "Person names for child tasks"
+      },
+      "added": { "zh": [], "en": [] },
+      "fixed": {
+        "zh": [
+          "绑定人物的子 Agent 在原名称位置显示人物姓名，未绑定的子任务沿用默认名称。",
+          "人物姓名在续跑、历史详情和重启后保留，同一人物参与多个子任务时显示相同姓名。"
+        ],
+        "en": [
+          "Show the bound person's name in the existing child-agent name position while anonymous workers retain their default names.",
+          "Preserve person names across resumed tasks, historical details and restarts, including multiple child tasks using the same person."
+        ]
+      }
+    },
+    {
       "version": "0.3.4",
       "releasedAt": "2026-11-13",
       "title": {

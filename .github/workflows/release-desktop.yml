@@ -1,5 +1,5 @@
-name: Release Desktop (all platforms)
-run-name: Desktop · ${{ inputs.channel }} · ${{ inputs.dry_run && 'build only' || 'publish' }}
+name: Release Desktop
+run-name: Desktop · ${{ inputs.platforms }} · ${{ inputs.channel }} · ${{ inputs.dry_run && 'build only' || 'publish' }}
 
 on:
   workflow_dispatch:
@@ -9,12 +9,17 @@ on:
         type: choice
         options: [stable, canary]
         default: stable
+      platforms:
+        description: Platforms to build and publish
+        type: choice
+        options: [all, windows]
+        default: all
       dry_run:
         description: Build and verify without publishing
         type: boolean
         default: false
       finalize_only:
-        description: Finalize three previously verified and uploaded platforms without rebuilding
+        description: Finalize the selected previously uploaded platforms without rebuilding
         type: boolean
         default: false
       source_commit:
@@ -30,7 +35,7 @@ concurrency:
 
 jobs:
   mac:
-    if: ${{ !inputs.finalize_only }}
+    if: ${{ !inputs.finalize_only && inputs.platforms != 'windows' }}
     uses: ./.github/workflows/release-mac.yml
     with:
       channel: ${{ inputs.channel }}
@@ -43,14 +48,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - runner: windows-2022
-            target: win
-            platform: win32-x64
-          - runner: ubuntu-22.04
-            target: linux
-            platform: linux-x64
-    runs-on: ${{ matrix.runner }}
+        target: ${{ fromJSON(inputs.platforms == 'windows' && '["win"]' || '["win","linux"]') }}
+    runs-on: ${{ matrix.target == 'win' && 'windows-2022' || 'ubuntu-22.04' }}
     environment: release-candidates
     timeout-minutes: 120
     defaults:
@@ -62,7 +61,7 @@ jobs:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       VELAROS_DESKTOP_UPDATE_CHANNEL: ${{ inputs.channel }}
       PACKAGE_TARGET: ${{ matrix.target }}
-      PACKAGE_PLATFORM: ${{ matrix.platform }}
+      PACKAGE_PLATFORM: ${{ matrix.target == 'win' && 'win32-x64' || 'linux-x64' }}
     steps:
       - name: Preserve source line endings
         run: git config --global core.autocrlf false
@@ -133,7 +132,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: desktop-${{ matrix.platform }}-${{ github.sha }}-${{ github.run_attempt }}
+          name: desktop-${{ env.PACKAGE_PLATFORM }}-${{ github.sha }}-${{ github.run_attempt }}
           path: |
             artifacts/desktop/*.exe
             artifacts/desktop/*.zip
@@ -147,7 +146,7 @@ jobs:
 
   finalize:
     needs: [mac, native]
-    if: ${{ !cancelled() && !inputs.dry_run && (inputs.finalize_only || (needs.mac.result == 'success' && needs.native.result == 'success')) }}
+    if: ${{ !cancelled() && !inputs.dry_run && (inputs.finalize_only || (needs.native.result == 'success' && (needs.mac.result == 'success' || (inputs.platforms == 'windows' && needs.mac.result == 'skipped')))) }}
     runs-on: ubuntu-22.04
     environment: release-candidates
     timeout-minutes: 20
@@ -179,17 +178,20 @@ jobs:
         with:
           node-version: ${{ steps.node.outputs.version }}
           package-manager-cache: false
-      - name: Sign the complete three-platform catalog
+      - name: Sign the complete selected-platform catalog
         env:
           VELAROS_RELEASE_REPOSITORY: ${{ vars.VELAROS_RELEASE_REPOSITORY }}
           VELAROS_RELEASE_REPO_TOKEN: ${{ secrets.VELAROS_RELEASE_REPO_TOKEN }}
           VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY: ${{ secrets.VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY }}
           VELAROS_RELEASE_ATTESTATION_KEY_ID: ${{ vars.VELAROS_RELEASE_ATTESTATION_KEY_ID }}
           RELEASE_CHANNEL: ${{ inputs.channel }}
+          RELEASE_PLATFORMS: ${{ inputs.platforms }}
         run: |
+          required_platforms=(--require-staged-platform win32-x64)
+          if [ "$RELEASE_PLATFORMS" != windows ]; then
+            required_platforms+=(--require-staged-platform darwin-arm64 --require-staged-platform linux-x64)
+          fi
           node scripts/publishing/publishReleaseCandidates.mjs --finalize-staged \
             --channel "$RELEASE_CHANNEL" --source-commit "$RELEASE_SOURCE_COMMIT" \
             --source-repository "$GITHUB_REPOSITORY" \
-            --require-staged-platform darwin-arm64 \
-            --require-staged-platform win32-x64 \
-            --require-staged-platform linux-x64
+            "${required_platforms[@]}"

@@ -1,15 +1,25 @@
 // 用途：锁定 Desktop 原生发布、手动 macOS Actions 和安装包配置边界。
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { readdir, readFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { runInNewContext } from 'node:vm'
 
 import { parse } from 'yaml'
 
 import { getFullRootScriptCommand } from '../../../scripts/package-scripts/full-root-scripts.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
+
+function evaluateWorkflowExpression(expression, context) {
+  return runInNewContext(
+    expression.slice(3, -3),
+    { fromJSON: JSON.parse, cancelled: () => false, ...context },
+    { timeout: 1000 }
+  )
+}
 
 test('macOS Actions publishes only explicitly dispatched immutable native builds', async () => {
   const workflowDirectory = resolve(repoRoot, '.github/workflows')
@@ -45,7 +55,7 @@ test('macOS Actions publishes only explicitly dispatched immutable native builds
   assert.match(cleanup.run, /VelarOS_Developer_ID.provisionprofile/u)
 })
 
-test('three-platform release finalizes only after immutable native builds', async () => {
+test('selected-platform release finalizes only after its immutable native builds', async () => {
   const workflow = parse(
     await readFile(resolve(repoRoot, '.github/workflows/release-desktop.yml'), 'utf8')
   )
@@ -53,31 +63,93 @@ test('three-platform release finalizes only after immutable native builds', asyn
   assert.equal(workflow.concurrency['cancel-in-progress'], false)
   assert.equal(workflow.jobs.mac.uses, './.github/workflows/release-mac.yml')
   assert.equal(workflow.jobs.mac.with.stage_only, true)
-  assert.equal(workflow.jobs.mac.if, '${{ !inputs.finalize_only }}')
+  assert.deepEqual(workflow.on.workflow_dispatch.inputs.platforms.options, ['all', 'windows'])
+  assert.equal(workflow.on.workflow_dispatch.inputs.platforms.default, 'all')
+  for (const platforms of ['all', 'windows']) {
+    assert.equal(
+      evaluateWorkflowExpression(workflow.jobs.mac.if, {
+        inputs: { platforms, finalize_only: false },
+      }),
+      platforms === 'all'
+    )
+  }
   const native = workflow.jobs.native
   assert.equal(native.if, '${{ !inputs.finalize_only }}')
   assert.equal(native.strategy['fail-fast'], false)
-  assert.deepEqual(native.strategy.matrix.include, [
-    { runner: 'windows-2022', target: 'win', platform: 'win32-x64' },
-    { runner: 'ubuntu-22.04', target: 'linux', platform: 'linux-x64' },
-  ])
+  for (const [platforms, targets] of [
+    ['all', ['win', 'linux']],
+    ['windows', ['win']],
+  ]) {
+    assert.deepEqual(
+      Array.from(
+        evaluateWorkflowExpression(native.strategy.matrix.target, { inputs: { platforms } })
+      ),
+      targets
+    )
+  }
+  for (const [target, runner, platform] of [
+    ['win', 'windows-2022', 'win32-x64'],
+    ['linux', 'ubuntu-22.04', 'linux-x64'],
+  ]) {
+    assert.equal(evaluateWorkflowExpression(native['runs-on'], { matrix: { target } }), runner)
+    assert.equal(
+      evaluateWorkflowExpression(native.env.PACKAGE_PLATFORM, { matrix: { target } }),
+      platform
+    )
+  }
   const buildIndex = native.steps.findIndex((step) => step.run?.includes('package:$PACKAGE_TARGET'))
   const uploadIndex = native.steps.findIndex((step) => step.run?.includes('--stage-platform'))
   assert.ok(buildIndex >= 0 && uploadIndex > buildIndex)
   const finalize = workflow.jobs.finalize
   assert.deepEqual(finalize.needs, ['mac', 'native'])
-  assert.equal(
-    finalize.if,
-    "${{ !cancelled() && !inputs.dry_run && (inputs.finalize_only || (needs.mac.result == 'success' && needs.native.result == 'success')) }}"
-  )
+  for (const [platforms, mac, nativeResult, expected] of [
+    ['all', 'success', 'success', true],
+    ['all', 'skipped', 'success', false],
+    ['windows', 'skipped', 'success', true],
+    ['windows', 'skipped', 'failure', false],
+    ['windows', 'failure', 'success', false],
+  ]) {
+    assert.equal(
+      evaluateWorkflowExpression(finalize.if, {
+        inputs: { platforms, finalize_only: false, dry_run: false },
+        needs: { mac: { result: mac }, native: { result: nativeResult } },
+      }),
+      expected
+    )
+  }
   assert.equal(workflow.on.workflow_dispatch.inputs.finalize_only.default, false)
   assert.match(finalize.steps[0].run, /\^\[a-f0-9\]\{40\}\$/u)
   const checkout = finalize.steps.find((step) => step.uses?.startsWith('actions/checkout@'))
   assert.equal(checkout.with.ref, '${{ env.RELEASE_SOURCE_COMMIT }}')
   const publisher = finalize.steps.find((step) => step.run?.includes('--finalize-staged'))
   assert.match(publisher.run, /--source-commit "\$RELEASE_SOURCE_COMMIT"/u)
-  for (const platform of ['darwin-arm64', 'win32-x64', 'linux-x64']) {
-    assert.ok(publisher.run.includes(`--require-staged-platform ${platform}`))
+  assert.equal(publisher.env.RELEASE_PLATFORMS, '${{ inputs.platforms }}')
+  for (const [platforms, required] of [
+    ['windows', ['win32-x64']],
+    ['all', ['win32-x64', 'darwin-arm64', 'linux-x64']],
+  ]) {
+    const argumentsSent = execFileSync(
+      'bash',
+      ['--noprofile', '--norc', '-c', `node() { printf '%s\\n' "$@"; }\n${publisher.run}`],
+      {
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          RELEASE_PLATFORMS: platforms,
+          RELEASE_CHANNEL: 'stable',
+          RELEASE_SOURCE_COMMIT: 'a'.repeat(40),
+          GITHUB_REPOSITORY: 'VelarOS-AI/VelarOS-Desktop',
+        },
+      }
+    )
+      .trim()
+      .split(/\r?\n/u)
+    assert.deepEqual(
+      argumentsSent.flatMap((argument, index) =>
+        argument === '--require-staged-platform' ? [argumentsSent[index + 1]] : []
+      ),
+      required
+    )
   }
   for (const job of [native, finalize]) {
     for (const step of job.steps) {
