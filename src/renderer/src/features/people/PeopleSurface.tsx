@@ -1,6 +1,5 @@
 // 人才中心统一成员与简历的列表、详情和招募流程，选择只属于当前账号界面。
 import { type ReactElement, type ReactNode, useEffect, useState } from 'react'
-import { BriefcaseIcon } from '@phosphor-icons/react/dist/csr/Briefcase'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
 import { UsersThreeIcon } from '@phosphor-icons/react/dist/csr/UsersThree'
 import { useSearchParams } from 'react-router-dom'
@@ -12,6 +11,7 @@ import { Spin } from '@velaros-ai/ui/primitives/display/Spin'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@velaros-ai/ui/primitives/layout/Tabs'
 
+import { PersonMemoryDrawer } from '@/features/memory/PersonMemoryDrawer'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
@@ -37,6 +37,7 @@ export function PeopleSurface(): ReactElement {
   const [selectedMemberId, setSelectedMemberId] = useState<Nullable<string>>(null)
   const [selectedTemplateId, setSelectedTemplateId] = useState<Nullable<string>>(null)
   const [creatingTemplateId, setCreatingTemplateId] = useState<Nullable<string>>(null)
+  const [memoryPersonId, setMemoryPersonId] = useState<Nullable<string>>(null)
   const templates = model.catalog?.templates ?? []
   const people = model.catalog?.people ?? []
   const categories = [
@@ -64,15 +65,18 @@ export function PeopleSurface(): ReactElement {
   const selectedTemplate =
     visibleTemplates.find((template) => template.id === selectedTemplateId) ?? visibleTemplates[0]
   const creatingTemplate = templates.find((template) => template.id === creatingTemplateId)
+  const memoryPerson = people.find((person) => person.id === memoryPersonId)
 
   useEffect(() => {
     if (model.catalog) return
     setSelectedMemberId(null)
     setSelectedTemplateId(null)
     setCreatingTemplateId(null)
+    setMemoryPersonId(null)
   }, [model.catalog])
 
   const changeView = (value: string): void => {
+    setMemoryPersonId(null)
     void setSearchParams(value === 'library' ? { view: 'library' } : {})
   }
 
@@ -120,7 +124,6 @@ export function PeopleSurface(): ReactElement {
               <section className={cx('section')} aria-label={t('people.members')}>
                 <div className={cx('sectionHeading')}>
                   <h2>{t('people.members')}</h2>
-                  <Button onClick={() => changeView('library')}>{t('people.recruit')}</Button>
                 </div>
                 {selectedPerson ? (
                   <div className={cx('directory')}>
@@ -148,6 +151,15 @@ export function PeopleSurface(): ReactElement {
                       description={selectedPerson.description}
                       instructions={selectedPerson.configuration.instructions}
                       avatar={<PersonAvatar seed={selectedPerson.id} size="lg" />}
+                      actions={
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setMemoryPersonId(selectedPerson.id)}
+                        >
+                          {t('people.memory.view')}
+                        </Button>
+                      }
                     />
                   </div>
                 ) : (
@@ -212,9 +224,6 @@ export function PeopleSurface(): ReactElement {
                           aria-label={t('people.viewProfileOf', { name: template.name })}
                           onClick={() => setSelectedTemplateId(template.id)}
                         >
-                          <span className={cx('professionIcon')}>
-                            <BriefcaseIcon size={26} aria-hidden="true" />
-                          </span>
                           <span className={cx('rowIdentity')}>
                             <strong>{template.name}</strong>
                             <span>{template.categoryPath.join(' / ')}</span>
@@ -227,11 +236,6 @@ export function PeopleSurface(): ReactElement {
                       specialty={selectedTemplate.categoryPath.join(' / ')}
                       description={selectedTemplate.description}
                       instructions={selectedTemplate.configuration.instructions}
-                      avatar={
-                        <span className={cx('professionPortrait')}>
-                          <BriefcaseIcon size={28} aria-hidden="true" />
-                        </span>
-                      }
                     />
                   </div>
                 ) : (
@@ -254,6 +258,14 @@ export function PeopleSurface(): ReactElement {
           </>
         )}
       </Tabs>
+      {!isLibrary && memoryPerson && account.status === 'ready' && (
+        <PersonMemoryDrawer
+          key={`${account.snapshot.account.id}:${memoryPerson.id}`}
+          personId={memoryPerson.id}
+          personName={memoryPerson.name}
+          onClose={() => setMemoryPersonId(null)}
+        />
+      )}
       {creatingTemplate && (
         <PersonCreateDialog
           template={creatingTemplate}
@@ -276,21 +288,24 @@ function ProfileDetails({
   description,
   instructions,
   avatar,
+  actions,
 }: {
   name: string
   specialty: string
   description: string
   instructions: string
-  avatar: ReactNode
+  avatar?: ReactNode
+  actions?: ReactNode
 }): ReactElement {
   return (
     <section className={cx('detail')} aria-label={name}>
       <div className={cx('detailIdentity')}>
         {avatar}
-        <div>
+        <div className={cx('detailName')}>
           <h3>{name}</h3>
           <p>{specialty}</p>
         </div>
+        {actions}
       </div>
       <p className={cx('description')}>{description}</p>
       <Streamdown mode="static" controls={false} className={cx('methodology')}>

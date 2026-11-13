@@ -93,6 +93,37 @@ window.teamUiProof = {
       return Result.ok(structuredClone({ templates: SystemPersonTemplates, people }))
     if (kind === 'features.list')
       return Result.ok([{ id: 'sample-feature', name: '资料整理', installed: true }])
+    if (kind === 'memory.entries') {
+      const person = people.find((candidate) => candidate.id === request.personId)
+      const source = `local:${person.id}`
+      return Result.ok({
+        provider: 'local',
+        source,
+        status: 'completed',
+        nextPage: null,
+        total: 2,
+        records: [
+          {
+            reference: { source, id: 'work-preference' },
+            type: 'user',
+            title: `${person.name}的工作偏好`,
+            description: '汇报时先给结论，再说明进度与需要协调的问题。',
+            content: '先说明本次交付结果，再列出尚未解决的依赖与下一步安排。',
+            tags: [],
+            updatedAt: '2026-11-13T09:30:00+08:00',
+          },
+          {
+            reference: { source, id: 'review' },
+            type: 'work',
+            title: '任务验收经验',
+            description: '开始工作前明确验收标准，完成后核对实际结果。',
+            content: '任务需要明确的输入、产物、负责人和验收条件。',
+            tags: [],
+            updatedAt: '2026-11-12T14:20:00+08:00',
+          },
+        ],
+      })
+    }
     if (kind === 'people.create') {
       if (failNext) {
         failNext = false

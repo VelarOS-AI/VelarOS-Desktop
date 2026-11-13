@@ -15,6 +15,7 @@ const templates = await new SystemPersonTemplateCatalog(
 ).list()
 const fixturePath = '/tests/src/renderer/features/people/browser/index.html'
 const boundaryModules = {
+  '@/hooks/app/provider/AppConfigProvider': `export function useAppConfig() { return { memory: { config: { enabled: true, provider: 'local', mem0: { apiKey: '' } }, isReady: true, isLoading: false, isSaving: false, issue: null } } }`,
   '@test/peopleCatalog': `export const SystemPersonTemplates = ${JSON.stringify(templates)}`,
   '@/runtime/account/CloudAccountContext': `import { useSyncExternalStore } from 'react';
   const subscribe = listener => window.peopleProof.subscribe('context', listener);
@@ -145,7 +146,7 @@ test('领域刷新保留列表滚动与选中详情，账号切换丢弃旧回�
         })
       await page.setViewportSize({ width: 1000, height: 620 })
       await page.goto(url)
-      const roster = page.getByRole('navigation', { name: '人才简历', exact: true })
+      const roster = page.getByRole('navigation', { name: '人才库', exact: true })
       await roster.getByRole('button').first().waitFor()
       const element = await roster.elementHandle()
       assert(element)

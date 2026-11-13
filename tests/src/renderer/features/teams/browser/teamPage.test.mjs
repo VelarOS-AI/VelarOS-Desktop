@@ -17,9 +17,10 @@ const boundaryModules = {
   '@test/peopleCatalog': `export const SystemPersonTemplates = ${JSON.stringify(templates)}`,
   '@/runtime/account/CloudAccountContext': `export function useCloudAccount() { return { state: { status: 'ready', snapshot: { account: { id: 'members-browser-proof' } } } } }`,
   '@/contexts/GlobalMessageContext': `export function useGlobalMessage() { return { error: () => {} } }`,
+  '@/hooks/app/provider/AppConfigProvider': `export function useAppConfig() { return { memory: { config: { enabled: true, provider: 'local', mem0: { apiKey: '' } }, isReady: true, isLoading: false, isSaving: false, issue: null } } }`,
   '@/ipc': `const call=(kind,request)=>Promise.resolve(window.teamUiProof.invoke(kind,request));const listen=(kind,handler)=>window.teamUiProof.subscribe(kind,handler);
     export const rendererIpc={people:{getPeopleCatalog:()=>call('people.catalog'),createPerson:request=>call('people.create',request),onPeopleChanged:handler=>listen('people',handler)},
-    settings:{listFeatures:()=>call('features.list'),onFeaturesChanged:handler=>listen('features',handler)},
+    settings:{listFeatures:()=>call('features.list'),onFeaturesChanged:handler=>listen('features',handler),listMemoryEntries:request=>call('memory.entries',request)},
     app:{account:{onCloudAccountSnapshotChanged:handler=>listen('account',handler),onCloudAccountSessionInvalidated:handler=>listen('invalidated',handler)}}};`,
 }
 
@@ -52,15 +53,8 @@ test(
           headerControls.search.y + headerControls.search.height / 2
         )
         const members = page.getByRole('region', { name: '我的成员', exact: true })
-        const heading = await members
-          .getByRole('heading', { name: '我的成员', exact: true })
-          .boundingBox()
-        const addMember = await members
-          .getByRole('button', { name: '招募', exact: true })
-          .boundingBox()
-        assert(heading && addMember && addMember.x >= headerControls.search.x)
-        await page.getByRole('button', { name: '招募', exact: true }).click()
-        await page.getByRole('tab', { name: /^人才库/u }).waitFor()
+        assert.equal(await members.getByRole('button', { name: '招募', exact: true }).count(), 0)
+        await page.getByRole('tab', { name: /^人才库/u }).click()
         assert.equal(
           await page.getByRole('tab', { name: /^人才库/u }).getAttribute('aria-selected'),
           'true'
@@ -120,7 +114,29 @@ test(
             .getAttribute('src'),
           portrait
         )
-        await page.getByRole('button', { name: '招募', exact: true }).click()
+        assert.equal(
+          (await page.evaluate(() => window.teamUiProof.snapshot())).calls.filter(
+            (call) => call.kind === 'memory.entries'
+          ).length,
+          0
+        )
+        await profile.getByRole('button', { name: '查看记忆', exact: true }).click()
+        const memory = page.getByRole('dialog', { name: '林澈的记忆', exact: true })
+        await memory.getByText('林澈的工作偏好', { exact: true }).waitFor()
+        const memoryRead = (await page.evaluate(() => window.teamUiProof.snapshot())).calls.find(
+          (call) => call.kind === 'memory.entries'
+        )
+        assert.equal(memoryRead.request.personId, snapshot.people[0].id)
+        const drawerBounds = await memory.boundingBox()
+        assert(drawerBounds && drawerBounds.x > 0 && drawerBounds.x + drawerBounds.width === 1440)
+        await page.keyboard.press('Escape')
+        await memory.waitFor({ state: 'hidden' })
+        assert(
+          await profile
+            .getByRole('button', { name: '查看记忆', exact: true })
+            .evaluate((button) => button === document.activeElement)
+        )
+        await page.getByRole('tab', { name: /^人才库/u }).click()
         const second = await openCreation()
         await second.getByLabel('姓名', { exact: true }).fill('江禾')
         await page.evaluate(() => window.teamUiProof.failNextCreate())
@@ -135,7 +151,9 @@ test(
         assert(!snapshot.people[1].configuration.instructions.includes('完成后先总结实现结果。'))
         assert(
           snapshot.calls.every((call) =>
-            ['people.catalog', 'people.create', 'features.list'].includes(call.kind)
+            ['people.catalog', 'people.create', 'features.list', 'memory.entries'].includes(
+              call.kind
+            )
           )
         )
         const search = page.getByRole('textbox', { name: '搜索成员', exact: true })
@@ -143,7 +161,7 @@ test(
           .getByRole('navigation', { name: '我的成员', exact: true })
           .getByRole('button')
         const templateRows = page
-          .getByRole('navigation', { name: '人才简历', exact: true })
+          .getByRole('navigation', { name: '人才库', exact: true })
           .getByRole('button')
         await search.fill('林澈')
         assert.equal(await memberRows.count(), 1)
@@ -259,6 +277,15 @@ test(
               2
             )
           )
+          await page.getByRole('button', { name: '查看记忆', exact: true }).click()
+          const memory = page.getByRole('dialog', { name: '程墨的记忆', exact: true })
+          await memory.getByText('程墨的工作偏好', { exact: true }).waitFor()
+          await page.screenshot({ path: join(directory, '成员记忆-侧栏.png') })
+          await page.setViewportSize({ width: 390, height: 844 })
+          const bounds = await memory.boundingBox()
+          assert(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 391)
+          await page.screenshot({ path: join(directory, '成员记忆-窄屏.png') })
+          await page.keyboard.press('Escape')
         }
         assert.deepEqual(snapshot.unhandled, [])
         assert.deepEqual(errors, [])

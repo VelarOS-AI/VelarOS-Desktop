@@ -16,6 +16,7 @@ import { AppConfigStatus } from '@/components/settings/AppConfigStatus'
 import { ModelProviderConfigCard } from '@/components/business/model/ModelProviderConfigCard'
 import { BrowserPreferencesSettingsSection } from '@/features/browser/BrowserPreferencesSettingsSection'
 import { useMemorySettings } from '@/features/memory/useMemorySettings'
+import { usePersonMemory } from '@/features/memory/usePersonMemory'
 import {
   AppConfigProvider,
   useAppConfig,
@@ -246,6 +247,7 @@ function SettingsProbe() {
   const model = useModelSettings()
   const preferences = usePreferencesSettings()
   const memory = useMemorySettings()
+  const entries = usePersonMemory('fixture-person')
   const permission = usePermissionSettings()
   const analytics = useProductAnalyticsNotice()
   useLayoutEffect(() => {
@@ -293,15 +295,15 @@ function SettingsProbe() {
       </button>
       <button
         id="remove-memory"
-        disabled={memory.loading || !memory.records.length}
+        disabled={entries.loading || !entries.records.length}
         onClick={() =>
-          void memory.remove({ personId: memory.personId, ...memory.records[0].reference })
+          void entries.remove({ personId: 'fixture-person', ...entries.records[0].reference })
         }
       >
         Remove entry
       </button>
       <output id="memory-state">
-        {JSON.stringify({ loading: memory.loading, count: memory.records.length })}
+        {JSON.stringify({ loading: entries.loading, count: entries.records.length })}
       </output>
       <output id="analytics-state">
         {JSON.stringify({ open: analytics.open, pending: analytics.pending })}

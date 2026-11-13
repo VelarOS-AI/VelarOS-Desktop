@@ -98,7 +98,7 @@ const receipt = await remember({
 
 `remember` 创建随机 UUID，并通过 `expectedRevision: null` 要求只新建该条目。未给标题时取正文首行前 100 字；空描述转换为正文的单行摘要，最多 200 字，以满足既有本地协议。正文最多 20,000 字；类型为 `user`、`feedback`、`work` 或 `reference`；最多 8 个标签，每个最多 32 字且不含逗号和换行。它不读取旧采集计划，不自动覆盖或整理已有记忆。
 
-管理页读取采用有界分页，接口页大小为 1–100，设置页每次请求 20 条。本地实现仍由原记忆库读取当前范围再分页，不承诺新的索引或全文搜索服务。
+成员侧栏读取采用有界分页，接口页大小为 1–100，每次请求 20 条。本地实现仍由原记忆库读取当前范围再分页，不承诺新的索引或全文搜索服务。
 
 ## Mem0 Cloud 适配器
 
@@ -109,7 +109,7 @@ const receipt = await remember({
 实际协议调用为：
 
 - `recall`：`POST /v3/memories/search/`，固定人员过滤，`top_k: 20`。
-- 设置页列表：`POST /v3/memories/?page=...&page_size=...`，固定人员过滤；不跟随服务端返回的任意分页 URL。
+- 成员记忆列表：`POST /v3/memories/?page=...&page_size=...`，固定人员过滤；不跟随服务端返回的任意分页 URL。
 - `remember`：`POST /v3/memories/add/`，使用 `infer: false` 保存明确事实；只有完成响应携带实际条目 ID 时才报告完成，否则保留受理或未知状态。
 - 删除：先 `GET /v1/memories/{id}/` 核对条目 ID 与人员 `app_id`，再执行 `DELETE`，显式设置 `delete_linked=false`。
 - 状态：`GET /v1/event/{id}/`，只查当前绑定实际提交过的事件，核对事件 ID 与可用的原请求归属。
@@ -134,7 +134,9 @@ HTTP 通过现有 `HttpClientApi` 传递取消信号，单次超时为 15 秒；
 
 默认启用本地提供方。选中 Mem0 但缺少 API key 时，操作明确跳过或未保存，不改用本地。
 
-设置页提供启停、提供方选择、密码形式的 API key 编辑，以及按 Person 的条目浏览、正文查看和删除。API key 使用局部草稿，只有点击保存才提交配置；提供方切换通过现有配置保存链路完成。关闭记忆只限制新执行的模块发现与调用，仍允许在设置页浏览和删除已存条目。
+设置页只提供启停、提供方选择和密码形式的 API key 编辑，不读取人员目录或记忆条目。API key 使用局部草稿，只有点击保存才提交配置；提供方切换通过现有配置保存链路完成。
+
+人才中心「我的成员」的档案提供「查看记忆」按钮，点击后才打开对应成员的右侧记忆时间线。侧栏复用当前提供方的分页接口，每页按条目更新时间从近到远展示；没有时间的记录明确显示未记录更新时间，不虚构事件或时间。它展示当前已存条目，不是历史修订日志；展开可查看原始正文，并保留精确来源删除、刷新和翻页。关闭侧栏后废弃未完成读取，重新打开从第一页读取；不同账号与成员的侧栏状态不复用。关闭记忆只限制新执行的模块发现与调用，仍允许浏览和删除已存条目。
 
 `Memory_ListEntries` 接收 `personId` 与分页参数；`Memory_RemoveEntry` 接收 `personId`、原 `source` 和 `id`。主进程对每个管理操作重新固定当前设置并核验人员。切换后新发起的旧来源删除会被拒绝，不能自动改为当前提供方的同名 ID。
 
@@ -146,7 +148,7 @@ HTTP 通过现有 `HttpClientApi` 传递取消信号，单次超时为 15 秒；
 
 - [PersonMemory](../tests/src/main/application/services/PersonMemory.test.ts)：本地真实库、云端请求与回执适配、来源隔离、不重试、取消及账号 lease。
 - [MemoryService](../tests/src/main/application/services/MemoryService.test.ts)：配置快照、人员准入、账号隔离与云故障不访问本地。
-- [设置页浏览器场景](../tests/src/renderer/features/memory/browser/memoryLists.test.mjs)：实际组件的提供方切换、过期读取与固定来源删除。
+- [成员记忆侧栏与配置浏览器场景](../tests/src/renderer/features/memory/browser/memoryLists.test.mjs)：实际组件的时间排序、分页、关闭与账号失效后的过期读取、提供方切换和固定来源删除；设置页不读取人员记忆。
 - [真实 Node 会话场景](../tests/scripts/conversation/runtime.test.mjs)：同一账号与 Person 会话从本地绑定、云端绑定到禁用记忆的重新打开，使用受控提供方 I/O，保留真实 Runtime、Kernel 和冷控制追踪。
 
 这些文件的存在不代表当前提交已经通过验证；以本次固定源码、依赖和环境对应的实际回执为准。云端测试使用可注入 HTTP 传输核对协议，不等同于有效项目密钥的 Mem0 实连、服务端配置验收或记忆质量评测。

@@ -92,6 +92,12 @@
   @apply min-w-0;
   overflow-wrap: anywhere;
 }
+.detailName {
+  @apply flex-1;
+}
+.detailIdentity > button {
+  @apply shrink-0;
+}
 .detailIdentity p {
   @apply m-0 mt-1 text-sm text-muted-foreground;
 }
@@ -131,19 +137,6 @@
 }
 .category[aria-pressed='true'] {
   @apply bg-muted font-medium text-foreground;
-}
-.professionIcon,
-.professionPortrait {
-  @apply flex shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary;
-}
-.professionIcon {
-  @apply size-10;
-}
-.professionIcon > svg {
-  @apply size-5;
-}
-.professionPortrait {
-  @apply size-16;
 }
 .empty {
   @apply flex min-h-64 flex-1 flex-col items-center justify-center gap-5 px-5 py-10 text-center text-sm text-muted-foreground;

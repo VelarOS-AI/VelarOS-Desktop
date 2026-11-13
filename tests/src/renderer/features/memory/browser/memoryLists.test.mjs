@@ -1,6 +1,8 @@
-// 用途：真实设置入口只验证提供方切换后的旧响应和固定来源删除。
+// 用途：验证成员记忆侧栏的分页、过期回执与固定来源删除，设置不读取成员记忆。
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+
+import tailwindcss from '@tailwindcss/vite'
 
 import { withRendererBrowser } from '../../../fixtures/rendererBrowser.mjs'
 
@@ -76,89 +78,189 @@ function harness(page) {
 }
 
 test(
-  'memory settings discard an old provider read and retain the original deletion target',
-  { timeout: 30000 },
+  'member memory discards an old provider read and retains the original deletion target',
+  { timeout: 45000 },
   async () => {
-    await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
-      await page.goto(url)
-      await page.waitForFunction(() => !!window.memoryProof)
-      const { proof, snapshot, complete, next } = harness(page)
-      const people = await next(() => proof('mount'), 'people')
-      const initial = await next(
-        () =>
-          complete(people.index, {
-            data: {
-              templates: [],
-              people: [{ id: PersonId, name: 'Alex' }],
-            },
-          }),
-        'entries'
-      )
-      assert.deepEqual(initial.input, { personId: PersonId, page: 1, pageSize: 20 })
-      await complete(initial.index, { data: read('local', 'local:alex', 'A') })
-      await page.getByText('Memory A', { exact: true }).waitFor()
-      const beforeAccountSync = (await snapshot()).requests.length
-      await page.evaluate(() => {
-        window.memoryProof.emit('account', {
-          account: { id: 'memory-browser-account', displayName: '更新资料' },
+    await withRendererBrowser(
+      { fixturePath, boundaryModules, plugins: [tailwindcss()] },
+      async ({ page, url, errors }) => {
+        await page.goto(url)
+        await page.waitForFunction(() => !!window.memoryProof)
+        const { proof, snapshot, complete, next } = harness(page)
+        const initial = await next(() => proof('mount'), 'entries')
+        assert.deepEqual(initial.input, { personId: PersonId, page: 1, pageSize: 20 })
+        await complete(initial.index, { data: read('local', 'local:alex', 'A') })
+        await page.getByText('Memory A', { exact: true }).waitFor()
+        const beforeAccountSync = (await snapshot()).requests.length
+        await page.evaluate(() => {
+          window.memoryProof.emit('account', {
+            account: { id: 'memory-browser-account', displayName: '更新资料' },
+          })
         })
-      })
-      await page.evaluate(
-        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-      )
-      assert.equal(
-        (await snapshot()).requests.length,
-        beforeAccountSync,
-        '同一账号的同步不能重读人员或记忆'
-      )
-      assert.equal(await page.getByText('Memory A', { exact: true }).isVisible(), true)
+        await page.evaluate(
+          () =>
+            new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        )
+        assert.equal(
+          (await snapshot()).requests.length,
+          beforeAccountSync,
+          '同一账号的同步不能重读人员或记忆'
+        )
+        assert.equal(await page.getByText('Memory A', { exact: true }).isVisible(), true)
 
-      const obsolete = await next(
-        () => page.getByRole('button', { name: 'common.refresh', exact: true }).click(),
-        'entries'
-      )
-      const providerChange = await next(async () => {
+        const obsolete = await next(
+          () => page.getByRole('button', { name: 'common.refresh', exact: true }).click(),
+          'entries'
+        )
+        const cloud = await next(() => proof('setMemoryConfig', { provider: 'mem0' }), 'entries')
+        await complete(cloud.index, { data: read('mem0', 'mem0:alex', 'C') })
+        await complete(obsolete.index, { data: read('local', 'local:alex', 'A') })
+        await page.getByText('Memory C', { exact: true }).waitFor()
+        assert.equal(await page.getByText('Memory A', { exact: true }).count(), 0)
+
+        await page
+          .getByRole('button', { name: 'people.memorySettings.remove', exact: true })
+          .click()
+        const dialog = page.getByRole('dialog', {
+          name: 'people.memorySettings.removeTitle',
+          exact: true,
+        })
+        const switched = await next(
+          () => proof('setMemoryConfig', { provider: 'local' }),
+          'entries'
+        )
+        await complete(switched.index, { data: read('local', 'local:alex', 'A') })
+        const deletion = await next(
+          () =>
+            dialog
+              .getByRole('button', { name: 'people.memorySettings.remove', exact: true })
+              .click(),
+          'remove'
+        )
+        assert.deepEqual(deletion.input, { personId: PersonId, source: 'mem0:alex', id: 'C' })
+        const beforeFailure = (await snapshot()).requests.length
+        await complete(deletion.index, {
+          data: {
+            provider: 'local',
+            source: 'local:alex',
+            status: 'not-saved',
+            references: [],
+          },
+        })
+        await dialog.getByText('people.memorySettings.notSaved', { exact: true }).waitFor()
+        assert.equal(await dialog.count(), 1)
+        assert.equal(
+          (await snapshot()).requests.length,
+          beforeFailure,
+          'a rejected deletion must not trigger a retry or refresh'
+        )
+        await proof('unmount')
+        const beforeSettings = (await snapshot()).requests.length
+        await proof('mount', 'settings')
         await page
           .getByRole('combobox', { name: 'people.memorySettings.provider', exact: true })
-          .click()
-        await page.getByRole('option', { name: 'people.memorySettings.mem0', exact: true }).click()
-      }, 'config')
-      assert.deepEqual(providerChange.input, { provider: 'mem0' })
-      const cloud = await next(() => complete(providerChange.index, { data: undefined }), 'entries')
-      await complete(cloud.index, { data: read('mem0', 'mem0:alex', 'C') })
-      await complete(obsolete.index, { data: read('local', 'local:alex', 'A') })
-      await page.getByText('Memory C', { exact: true }).waitFor()
-      assert.equal(await page.getByText('Memory A', { exact: true }).count(), 0)
+          .waitFor()
+        assert.equal(await page.getByRole('dialog').count(), 0)
+        assert.equal(
+          await page
+            .getByRole('button', { name: 'people.memorySettings.remove', exact: true })
+            .count(),
+          0
+        )
+        assert.equal((await snapshot()).requests.length, beforeSettings, '设置不读取人员目录或记忆')
+        const providerChange = await next(async () => {
+          await page
+            .getByRole('combobox', { name: 'people.memorySettings.provider', exact: true })
+            .click()
+          await page
+            .getByRole('option', { name: 'people.memorySettings.mem0', exact: true })
+            .click()
+        }, 'config')
+        assert.deepEqual(providerChange.input, { provider: 'mem0' })
+        await complete(providerChange.index, { data: undefined })
+        await page.getByLabel('people.memorySettings.apiKey', { exact: true }).waitFor()
+        assert.equal((await snapshot()).requests.length, beforeSettings + 1)
+        await proof('unmount')
+        assert.deepEqual((await snapshot()).unhandled, [])
+        assert.deepEqual(errors, [])
+      }
+    )
+  }
+)
 
-      await page.getByRole('button', { name: 'people.memorySettings.remove', exact: true }).click()
-      const dialog = page.getByRole('dialog')
-      const switched = await next(() => proof('setMemoryConfig', { provider: 'local' }), 'entries')
-      await complete(switched.index, { data: read('local', 'local:alex', 'A') })
-      const deletion = await next(
-        () =>
-          dialog.getByRole('button', { name: 'people.memorySettings.remove', exact: true }).click(),
-        'remove'
-      )
-      assert.deepEqual(deletion.input, { personId: PersonId, source: 'mem0:alex', id: 'C' })
-      const beforeFailure = (await snapshot()).requests.length
-      await complete(deletion.index, {
-        data: {
-          provider: 'local',
-          source: 'local:alex',
-          status: 'not-saved',
-          references: [],
-        },
-      })
-      await dialog.getByText('people.memorySettings.notSaved', { exact: true }).waitFor()
-      assert.equal(await dialog.count(), 1)
-      assert.equal(
-        (await snapshot()).requests.length,
-        beforeFailure,
-        'a rejected deletion must not trigger a retry or refresh'
-      )
-      await proof('unmount')
-      assert.deepEqual((await snapshot()).unhandled, [])
-      assert.deepEqual(errors, [])
-    })
+test(
+  'timeline orders entries, pages by person, and discards responses after close or account invalidation',
+  { timeout: 45000 },
+  async () => {
+    await withRendererBrowser(
+      { fixturePath, boundaryModules, plugins: [tailwindcss()] },
+      async ({ page, url, errors }) => {
+        await page.goto(url)
+        await page.waitForFunction(() => !!window.memoryProof)
+        const { proof, snapshot, complete, next } = harness(page)
+        const initial = await next(() => proof('mount'), 'entries')
+        const older = read('local', 'local:alex', 'older').records[0]
+        const newer = read('local', 'local:alex', 'newer').records[0]
+        await complete(initial.index, {
+          data: {
+            ...read('local', 'local:alex', 'older'),
+            nextPage: 2,
+            total: 3,
+            records: [
+              { ...older, updatedAt: '2026-11-12T10:00:00Z' },
+              { ...newer, updatedAt: '2026-11-13T10:00:00Z' },
+            ],
+          },
+        })
+        const timeline = page.getByRole('list', { name: 'people.memory.timeline', exact: true })
+        assert.deepEqual(await timeline.getByRole('heading').allTextContents(), [
+          'Memory newer',
+          'Memory older',
+        ])
+        const latest = timeline.getByRole('listitem').first()
+        await latest.getByText('settings.memoryShowContent', { exact: true }).click()
+        await latest.getByText('Memory content newer', { exact: true }).waitFor()
+        const secondPage = await next(
+          () =>
+            page
+              .getByRole('button', { name: 'people.memorySettings.nextPage', exact: true })
+              .click(),
+          'entries'
+        )
+        assert.deepEqual(secondPage.input, { personId: PersonId, page: 2, pageSize: 20 })
+        await complete(secondPage.index, { data: read('local', 'local:alex', 'undated') })
+        await page.getByText('people.memory.unknownDate', { exact: true }).waitFor()
+        const pending = await next(
+          () => page.getByRole('button', { name: 'common.refresh', exact: true }).click(),
+          'entries'
+        )
+        await page.keyboard.press('Escape')
+        await page.getByRole('dialog').waitFor({ state: 'hidden' })
+        const other = await next(() => proof('mount', 'other'), 'entries')
+        assert.equal(other.input.personId, 'other-person')
+        assert.equal(other.input.page, 1)
+        await complete(other.index, { data: read('local', 'local:sam', 'Sam') })
+        await complete(pending.index, { data: read('local', 'local:alex', 'stale') })
+        await page.getByText('Memory Sam', { exact: true }).waitFor()
+        assert.equal(await page.getByText('Memory stale', { exact: true }).count(), 0)
+        const invalidated = await next(
+          () => page.getByRole('button', { name: 'common.refresh', exact: true }).click(),
+          'entries'
+        )
+        await page.evaluate(() => window.memoryProof.emit('invalidated'))
+        await complete(invalidated.index, {
+          data: read('local', 'local:sam', 'after-invalidation'),
+        })
+        assert.equal(await timeline.getByRole('listitem').count(), 0)
+        assert.equal(
+          (await snapshot()).requests.length,
+          invalidated.index + 1,
+          '失效账号不重新发起读取'
+        )
+        await proof('unmount')
+        assert.deepEqual((await snapshot()).unhandled, [])
+        assert.deepEqual(errors, [])
+      }
+    )
   }
 )

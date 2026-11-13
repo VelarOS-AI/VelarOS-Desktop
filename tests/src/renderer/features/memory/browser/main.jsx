@@ -1,4 +1,7 @@
-// 用途：实际人员记忆设置组件，仅替换 IPC、外层配置与本地化端口。
+// 用途：实际记忆配置与成员侧栏，仅替换 IPC、外层配置与本地化端口。
+import '../../teams/browser/fixture.css'
+import '@velaros-ai/ui/styles/tokens/theme-light.css'
+import '@velaros-ai/velaros/core'
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
@@ -7,6 +10,7 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'
 
 import { MemorySettingsSection } from '@/features/memory/MemorySettingsSection'
+import { PersonMemoryDrawer } from '@/features/memory/PersonMemoryDrawer'
 
 const requests = []
 const unhandled = []
@@ -55,9 +59,22 @@ window.memoryProof = {
       () => config
     )
   },
-  mount() {
+  mount(surface = 'memory') {
     root ??= createRoot(document.getElementById('root'))
-    flushSync(() => root.render(<MemorySettingsSection />))
+    flushSync(() =>
+      root.render(
+        surface === 'settings' ? (
+          <MemorySettingsSection />
+        ) : (
+          <PersonMemoryDrawer
+            key={surface}
+            personId={surface === 'other' ? 'other-person' : 'f11d45b8-ae41-4db6-97de-c9b89d89c12a'}
+            personName={surface === 'other' ? 'Sam' : 'Alex'}
+            onClose={() => window.memoryProof.unmount()}
+          />
+        )
+      )
+    )
   },
   unmount() {
     flushSync(() => root.unmount())

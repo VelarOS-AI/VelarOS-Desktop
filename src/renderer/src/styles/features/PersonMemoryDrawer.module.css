@@ -1,0 +1,74 @@
+@reference '@/styles/index.css';
+
+.drawer.drawer {
+  @apply fixed inset-y-0 left-auto right-0 flex h-dvh max-h-none w-full max-w-lg flex-col gap-0 overflow-hidden rounded-none border-y-0 border-l border-r-0 border-border bg-background p-0 text-foreground;
+  transform: none;
+  animation: none;
+}
+.header {
+  @apply flex shrink-0 items-start justify-between gap-4 border-b border-border p-5;
+}
+.header > div:first-child {
+  @apply flex min-w-0 flex-col gap-1;
+  overflow-wrap: anywhere;
+}
+.headerActions {
+  @apply flex shrink-0 items-center gap-1;
+}
+.body {
+  @apply min-h-0 flex-1 overflow-y-auto px-6 py-5;
+}
+.loading {
+  @apply flex justify-center py-4;
+}
+.empty {
+  @apply m-0 py-10 text-center text-sm leading-6 text-muted-foreground;
+}
+.timeline {
+  @apply m-0 list-none border-l border-border p-0 pl-5;
+}
+.timeline:empty {
+  @apply hidden;
+}
+.entry {
+  @apply relative pb-7;
+}
+.entry:last-child {
+  @apply pb-1;
+}
+.entry::before {
+  @apply absolute -left-6 top-1.5 size-2 rounded-full bg-primary ring-4 ring-background;
+  content: '';
+}
+.entryMeta {
+  @apply flex flex-wrap items-center justify-between gap-2 text-xs leading-5 text-muted-foreground;
+}
+.entryHeading {
+  @apply mt-1 flex items-center justify-between gap-3;
+}
+.entryHeading h3 {
+  @apply m-0 min-w-0 text-sm font-semibold leading-6;
+  overflow-wrap: anywhere;
+}
+.entryHeading > button {
+  @apply shrink-0;
+}
+.description {
+  @apply m-0 mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-muted-foreground;
+}
+.content {
+  @apply mt-2 text-xs;
+}
+.content summary {
+  @apply cursor-pointer text-muted-foreground hover:text-foreground;
+}
+.content pre {
+  @apply mb-0 mt-3 whitespace-pre-wrap break-words rounded-md bg-muted/50 p-3 text-sm leading-6;
+  font-family: inherit;
+}
+.pagination {
+  @apply flex shrink-0 items-center justify-between gap-2 border-t border-border px-4 py-3 text-xs text-muted-foreground;
+}
+.removalTarget {
+  @apply text-sm text-muted-foreground;
+}
