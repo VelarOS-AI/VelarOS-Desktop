@@ -23,7 +23,6 @@ import { usePeople } from '@/features/people/usePeople'
 import { useChatAppShell } from '@/hooks/chat/runtime/hooks/useChat'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
-import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
 import { ChatTopBarOverflowMenu } from './ChatTopBarOverflowMenu'
 
@@ -51,9 +50,8 @@ export function ChatTopBarControls({
   const { t, locale } = useI18n()
   const navigate = useNavigate()
   const message = useGlobalMessage()
-  const { state: account } = useCloudAccount()
   const { session, actions } = useChatAppShell()
-  const people = usePeople(account.status === 'ready' ? account.snapshot.account.id : null)
+  const people = usePeople()
   const [open, setOpen] = useState(false)
   const [pickingPerson, setPickingPerson] = useState(false)
   const [query, setQuery] = useState('')

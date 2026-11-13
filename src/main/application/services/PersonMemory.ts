@@ -23,7 +23,6 @@ import { LocalPersonMemory } from '../../infrastructure/storage/LocalPersonMemor
 
 interface PersonMemoryBindingOptions {
   readonly owner: PersonMemoryOwner
-  readonly assertCurrent: () => void
   readonly provider:
     | { readonly id: 'local'; readonly root: string }
     | { readonly id: 'mem0'; readonly apiKey: string; readonly http: HttpClientApi }
@@ -41,23 +40,18 @@ export function createPersonMemoryBinding(
           apiKey: options.provider.apiKey,
           http: options.provider.http,
           owner: options.owner,
-          assertCurrent: options.assertCurrent,
         })
-  const assertCurrent = options.assertCurrent
 
   async function read(
     operation: () => Promise<Omit<PersonMemoryReadResult, 'provider' | 'source' | 'status'>>,
     signal?: AbortSignal
   ): Promise<PersonMemoryReadResult> {
-    assertCurrent()
     signal?.throwIfAborted()
     try {
       const result = await operation()
-      assertCurrent()
       signal?.throwIfAborted()
       return { provider: adapter.provider, source: adapter.source, status: 'completed', ...result }
     } catch (error) {
-      assertCurrent()
       signal?.throwIfAborted()
       const failure = memoryFailure(error)
       log.warn('人员记忆读取失败，跳过本次读取', { provider: adapter.provider, code: failure.code })
@@ -76,14 +70,11 @@ export function createPersonMemoryBinding(
     signal?: AbortSignal,
     event?: PersonMemoryReference
   ): Promise<PersonMemoryWriteReceipt> {
-    assertCurrent()
     signal?.throwIfAborted()
     try {
       const result = await operation()
-      assertCurrent()
       return result
     } catch (error) {
-      assertCurrent()
       signal?.throwIfAborted()
       const failure = memoryFailure(error)
       log.warn('人员记忆操作失败，不重试或切换提供方', {

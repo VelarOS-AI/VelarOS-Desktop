@@ -1256,7 +1256,7 @@ test(
           assert.fail('The second execution settled before its model was held')
         ),
       ])
-      const current = await readContext('session', f.options.account(), undefined, () => {})
+      const current = await readContext('session', 'velaros-desktop:local', undefined, () => {})
       assert.notEqual(current.context.id, initial.contextId)
       assert.equal(current.context.personId, people[1].id)
       snapshotReady.resolve()
@@ -1618,22 +1618,16 @@ test(
       {
         memory: async (personId) => {
           const provider = memoryProvider
-          const accountId = f.options.account()
-          const lease = f.options.access.createLease()
           assert.equal(personId, ConversationFixturePerson.id)
           await f.options.people.get(personId)
-          lease.assertCurrent()
-          assert.equal(f.options.account(), accountId)
           if (provider === 'disabled') return undefined
           const source = `${provider}:fixture-person-memory`
-          // 只替换提供方 I/O；执行归属、账号代次和取消仍走真实夹具合同。
+          // 只替换提供方 I/O；本机人物归属和执行取消仍走真实夹具合同。
           return Object.freeze({
             provider,
             source,
             recall: async (query, signal) => {
-              lease.assertCurrent()
               signal?.throwIfAborted()
-              assert.equal(f.options.account(), accountId)
               memoryReads.push({ provider, personId, query })
               return { provider, source, status: 'completed', records: [] }
             },

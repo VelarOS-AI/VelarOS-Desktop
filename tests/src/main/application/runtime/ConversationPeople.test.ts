@@ -65,12 +65,9 @@ async function fixture() {
   let activeRoot = executionRoot
   const access = createSessionAccess()
   access.setAuthenticated(true)
-  let account: Nullable<string> = 'first-account'
   const people = new PeopleService({
     templates: { list: async () => [createPersonTemplateFixture()] },
     store: new PeopleStore(join(root, 'people')),
-    account: () => account,
-    access,
   })
   const template = createPersonTemplateFixture()
   const shells = createShellHostRegistry()
@@ -99,7 +96,6 @@ async function fixture() {
     nodeExecutable: process.execPath,
     shells,
     people,
-    account: () => account,
     access,
     shellRoot: () => activeRoot,
     configure: async () => {
@@ -171,13 +167,11 @@ async function fixture() {
       runtimes.push(reopened)
       return reopened
     },
-    switchAccount(next: string): void {
-      account = next
+    switchAccount(_next: string): void {
       access.setAuthenticated(false)
       access.setAuthenticated(true)
     },
     signOut(): void {
-      account = null
       access.setAuthenticated(false)
     },
   }
@@ -234,10 +228,10 @@ test('基础会话无需人员，换人创建私有上下文并保留可见会�
   expect(f.opened[1].dataDir).not.toBe(first.dataDir)
   expect(f.opened[1].resourcesDir).toBe(first.resourcesDir)
   f.switchAccount('another-account')
-  await expect(f.runtime.getGoal('session')).rejects.toMatchObject({ code: 'PERMISSION' })
+  expect(await f.runtime.getGoal('session')).toBeNull()
 })
 
-test('未登录基础会话进入本机执行，不读取账号人员，并可重新打开', async () => {
+test('未登录基础会话进入本机执行，不创建隐式人员，并可跨登录重新打开', async () => {
   const f = await fixture()
   f.signOut()
   const submission = f.runtime.resolve('local-session').submit(request('local-session', null))
@@ -249,10 +243,10 @@ test('未登录基础会话进入本机执行，不读取账号人员，并可�
   expect(f.opened[0].participants).toEqual([])
   expect(await f.reopen().getGoal('local-session')).toBeNull()
   f.switchAccount('first-account')
-  await expect(f.runtime.getGoal('local-session')).rejects.toMatchObject({ code: 'PERMISSION' })
+  expect(await f.runtime.getGoal('local-session')).toBeNull()
 })
 
-test('未登录不能读取已登录会话的私有上下文或绑定账号人员', async () => {
+test('本机人物与会话不因账号退出失去绑定，未知人物仍被拒绝', async () => {
   const f = await fixture()
   const person = await f.people.create({ templateId: f.template.id, name: '账号成员' })
   const submission = f.runtime
@@ -261,10 +255,10 @@ test('未登录不能读取已登录会话的私有上下文或绑定账号人�
   await expect(submission.accepted).rejects.toMatchObject({ code: 'UNAVAILABLE' })
   await expect(submission.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
   f.signOut()
-  await expect(f.runtime.getGoal('private-session')).rejects.toMatchObject({ code: 'PERMISSION' })
-  const rejected = f.runtime.resolve('local-person').submit(request('local-person', person.id))
-  await expect(rejected.accepted).rejects.toMatchObject({ code: 'AUTH' })
-  await expect(rejected.completed).rejects.toMatchObject({ code: 'AUTH' })
+  expect(await f.runtime.getGoal('private-session')).toBeNull()
+  const rejected = f.runtime.resolve('local-person').submit(request('local-person', randomUUID()))
+  await expect(rejected.accepted).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  await expect(rejected.completed).rejects.toMatchObject({ code: 'NOT_FOUND' })
   expect(f.opened).toHaveLength(1)
 })
 
@@ -373,10 +367,10 @@ test('执行固定本轮人员与提供方，后续请求使用当前人员上�
   const otherTemplate = createPersonTemplateFixture()
   const other = await f.people.create({ templateId: otherTemplate.id, name: '另一测试人员' })
   const foreign = f.runtime.resolve('session').submit(request('session', other.id))
-  await expect(foreign.accepted).rejects.toMatchObject({ code: 'PERMISSION' })
-  await expect(foreign.completed).rejects.toMatchObject({ code: 'PERMISSION' })
-  await expect(f.runtime.debugTrace('session')).rejects.toMatchObject({ code: 'PERMISSION' })
-  expect(f.configurations()).toBe(4)
+  await expect(foreign.accepted).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  await expect(foreign.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  expect(f.opened.at(-1)?.person?.id).toBe(other.id)
+  expect(f.configurations()).toBe(5)
 })
 
 test('an account change while Person ownership is being resolved cannot publish a session binding', async () => {
@@ -407,7 +401,7 @@ test('an account change while Person ownership is being resolved cannot publish 
   await expect(readdir(f.stateRoot)).rejects.toMatchObject({ code: 'ENOENT' })
 })
 
-test('stopping and deleting an active conversation require its account but do not reload Person configuration', async () => {
+test('stopping and deleting local conversations survive account changes and do not reload Person configuration', async () => {
   const f = await fixture()
   const person = await f.people.create({ templateId: f.template.id, name: '开发人员' })
   const unavailable = new AppError('STORAGE_READ_FAILED', 'Person configuration is unreadable.')
@@ -445,8 +439,7 @@ test('stopping and deleting an active conversation require its account but do no
   await expect(runtime.getPersonOfSession('session')).rejects.toBe(unavailable)
   const readsBeforeControl = personReads
   f.switchAccount('second-account')
-  await expect(port.cancel()).rejects.toMatchObject({ code: 'PERMISSION' })
-  await expect(runtime.deleteSession('session')).rejects.toMatchObject({ code: 'PERMISSION' })
+  await port.cancel()
   expect(personReads).toBe(readsBeforeControl)
   f.switchAccount('first-account')
 
@@ -468,7 +461,7 @@ test('stopping and deleting an active conversation require its account but do no
     expect((await port.status()).running).toBe(false)
   }
   const store = new ConversationSessionStore(f.stateRoot)
-  expect(await store.read('session', 'first-account', () => {})).toBeNull()
+  expect(await store.read('session', 'velaros-desktop:local', () => {})).toBeNull()
 })
 
 test('preparing execution keeps summary defaults but rejects detail reads without a handle', async () => {
@@ -521,7 +514,7 @@ test('execution and idle control share a durable directory that display changes 
   await expect(unconfigured.accepted).rejects.toMatchObject({ code: 'UNAVAILABLE' })
   await expect(unconfigured.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
   expect(
-    (await store.read('session', 'first-account', assertCurrent))?.executionRoot ?? null
+    (await store.read('session', 'velaros-desktop:local', assertCurrent))?.executionRoot ?? null
   ).toBeNull()
   expect(await f.runtime.getGoal('session')).toBeNull()
   expect(f.controls).toEqual([])
@@ -530,9 +523,9 @@ test('execution and idle control share a durable directory that display changes 
   const starting = f.runtime.resolve('session').submit(request('session', person.id))
   await expect(starting.accepted).rejects.toMatchObject({ code: 'UNAVAILABLE' })
   await expect(starting.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
-  expect((await store.read('session', 'first-account', assertCurrent))?.executionRoot ?? null).toBe(
-    f.executionRoot
-  )
+  expect(
+    (await store.read('session', 'velaros-desktop:local', assertCurrent))?.executionRoot ?? null
+  ).toBe(f.executionRoot)
   const binding = f.opened[0].binding
   f.selectRoot(f.previewRoot)
   const reopened = f.reopen()
@@ -544,9 +537,9 @@ test('execution and idle control share a durable directory that display changes 
   await expect(changed.accepted).rejects.toMatchObject({ code: 'UNAVAILABLE' })
   await expect(changed.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
   expect(f.opened).toHaveLength(2)
-  expect((await store.read('session', 'first-account', assertCurrent))?.executionRoot ?? null).toBe(
-    f.executionRoot
-  )
+  expect(
+    (await store.read('session', 'velaros-desktop:local', assertCurrent))?.executionRoot ?? null
+  ).toBe(f.executionRoot)
 
   const retained = reopened.resolve('session').submit(request('session', person.id))
   await expect(retained.accepted).rejects.toMatchObject({ code: 'UNAVAILABLE' })

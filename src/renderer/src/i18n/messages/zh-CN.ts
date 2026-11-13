@@ -973,8 +973,6 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
       personNotFound: '当前账号中不存在该成员，请刷新团队列表。',
       taskPersonChanged: '此子任务已由另一位成员执行，请创建新子任务来更换成员。',
       storageInvalid: '人员数据无法读取或写入，原有数据已保留。请检查本地存储后重试。',
-      accountRequired: '请登录后再管理人员或使用人员记忆。',
-      accountChanged: '账号状态已变化，请重新打开当前页面。',
 
       sessionPersonRequired: '该会话尚未确定执行身份，请从工作区或人才库入口开始工作。',
       sessionBindingConflict: '该会话的执行身份或账号与已保存的绑定不一致。请开始新的工作。',

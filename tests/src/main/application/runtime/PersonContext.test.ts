@@ -52,6 +52,8 @@ test('匿名执行不读取人员记忆，人员执行使用当前任务预取�
   expect(recall).toHaveBeenCalledTimes(1)
   expect(recall).toHaveBeenCalledWith('页面任务', signal)
   expect(context.join('\n')).toContain(PersonFixture.name)
+  expect(context.join('\n')).toContain(PersonFixture.specialty)
+  expect(context.join('\n')).toContain(PersonFixture.description)
   expect(context.join('\n')).toContain(PersonFixture.configuration.instructions)
   expect(context.join('\n')).toContain('组件使用现有设计变量。')
 })

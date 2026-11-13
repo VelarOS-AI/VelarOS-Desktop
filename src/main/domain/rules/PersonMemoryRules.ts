@@ -1,4 +1,4 @@
-// 核对人员记忆输入并生成不含原始账号和凭据的稳定归属。
+// 核对人员记忆输入并生成不含凭据的本机人物归属。
 import { createHash } from 'node:crypto'
 
 import type { PersonMemoryProviderId, PersonMemoryReference } from '@velaros/ipc'
@@ -70,10 +70,6 @@ export const PersonMemoryPageSchema = z.strictObject({
 export const PersonMemoryQuerySchema = z.string().trim().min(1).max(2_000)
 
 const PersonMemoryOwnerSchema = z.strictObject({
-  accountId: z
-    .string()
-    .min(1)
-    .refine((id) => id.trim().length > 0),
   personId: z.uuid(),
 })
 
@@ -82,10 +78,10 @@ const PersonMemoryReferenceSchema = z.strictObject({
   id: z.string().min(1).max(200),
 })
 
-/** 使用 JSON 元组保留完整身份，避免拼接分隔符产生碰撞。 */
+/** 人物 UUID 是本机记忆主体，账号登录不改变提供方中的范围。 */
 export function personMemoryNamespace(owner: PersonMemoryOwner): string {
-  const { accountId, personId } = PersonMemoryOwnerSchema.parse(owner)
-  return `velaros-person-${fingerprint([accountId, personId])}`
+  const { personId } = PersonMemoryOwnerSchema.parse(owner)
+  return `velaros-person-${fingerprint([personId])}`
 }
 
 export function personMemorySource(

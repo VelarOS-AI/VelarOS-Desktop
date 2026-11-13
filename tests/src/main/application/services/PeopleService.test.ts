@@ -1,5 +1,4 @@
-// 服务器简历只读发布，已招募人员在本地保存独立快照并继续受账号租约保护。
-import { createHash } from 'node:crypto'
+// 服务器简历只读发布，已招募人员在本地保存独立快照不依赖账号登录。
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,7 +8,6 @@ import { afterEach, expect, test } from 'bun:test'
 
 import { AppError } from '@velaros-ai/velaros/core/error'
 
-import { createSessionAccess } from '../../../../../src/main/application/runtime/SessionAccess'
 import { PeopleService } from '../../../../../src/main/application/services/PeopleService'
 import { PeopleStore } from '../../../../../src/main/infrastructure/storage/PeopleStore'
 import { createPersonTemplateFixture } from '../../../../fixtures/personTemplate'
@@ -23,9 +21,6 @@ async function fixture() {
   const root = await mkdtemp(join(tmpdir(), 'velaros-remote-people-'))
   roots.push(root)
   const store = new PeopleStore(root)
-  const access = createSessionAccess()
-  access.setAuthenticated(true)
-  let account = 'account/one/../../private'
   let templates: readonly PersonTemplate[] = [createPersonTemplateFixture()]
   let unavailable = false
   let reads = 0
@@ -36,20 +31,15 @@ async function fixture() {
       return templates
     },
   }
-  const service = new PeopleService({ store, templates: catalog, access, account: () => account })
+  const service = new PeopleService({ store, templates: catalog })
   return {
     root,
     store,
-    access,
     service,
     catalog,
     template: templates[0],
     reads: () => reads,
-    account: () => account,
-    directory: () => join(root, createHash('sha256').update(account).digest('hex')),
-    switchAccount: (next: string): void => {
-      account = next
-    },
+    directory: () => root,
     publish: (next: readonly PersonTemplate[]): void => {
       templates = next
     },
@@ -72,9 +62,7 @@ test('读取简历不写本地目录，招募才保存可重开的独立成员�
   expect(first.configuration).toEqual(f.template.configuration)
   expect(first.configuration).not.toBe(second.configuration)
   expect(await readdir(f.directory())).toEqual(['people.json'])
-  expect(new Set(await new PeopleStore(f.root).list(f.account(), () => {}))).toEqual(
-    new Set([first, second])
-  )
+  expect(new Set(await new PeopleStore(f.root).list())).toEqual(new Set([first, second]))
 })
 
 test('服务器故障不阻断本地成员读取、选择或复制，也不回退到旧模板文件', async () => {
@@ -146,18 +134,18 @@ test('招募保留专业说明并保存个性化配置，所有配置副本保�
   expect(Object.isFrozen(person.configuration.capabilities)).toBe(true)
 })
 
-test('本地文件损坏和账号哈希不匹配时保留原件并明确拒绝写入', async () => {
+test('本地文件损坏、重复身份或不支持的格式保留原件并拒绝写入', async () => {
   const f = await fixture()
   await f.service.create({ templateId: f.template.id, name: '测试成员' })
   const file = join(f.directory(), 'people.json')
   const valid = JSON.parse(await readFile(file, 'utf8')) as {
-    accountHash: string
+    version: number
     people: unknown[]
   }
   for (const raw of [
     '{invalid',
     JSON.stringify({ ...valid, people: [...valid.people, ...valid.people] }),
-    JSON.stringify({ ...valid, accountHash: '0'.repeat(64) }),
+    JSON.stringify({ ...valid, version: 3 }),
   ]) {
     await writeFile(file, raw)
     await expect(f.service.list()).rejects.toMatchObject({ code: 'STORAGE_READ_FAILED' })
@@ -168,79 +156,30 @@ test('本地文件损坏和账号哈希不匹配时保留原件并明确拒绝�
   }
 })
 
-test('服务器目录共用不影响本地成员的账号隔离', async () => {
+test('本机目录可由新服务实例重新打开，不需要账号或登录状态', async () => {
   const f = await fixture()
-  const first = await f.service.create({ templateId: f.template.id, name: '账号一' })
-  const original = f.account()
-  f.switchAccount('account/two')
-  expect(await f.service.list()).toEqual([])
-  expect(await f.service.listTemplates()).toEqual([f.template])
-  await expect(f.service.get(first.id)).rejects.toMatchObject({ code: 'NOT_FOUND' })
-  await expect(
-    f.service.clone({ sourcePersonId: first.id, name: '禁止跨账号复制' })
-  ).rejects.toMatchObject({ code: 'NOT_FOUND' })
-  const second = await f.service.create({ templateId: f.template.id, name: '账号二' })
-  f.switchAccount(original)
-  expect(await f.service.list()).toEqual([first])
-  expect(second.id).not.toBe(first.id)
+  const first = await f.service.create({ templateId: f.template.id, name: '本机成员' })
+  const reopened = new PeopleService({ store: new PeopleStore(f.root), templates: f.catalog })
+  expect(await reopened.list()).toEqual([first])
+  const copied = await reopened.clone({ sourcePersonId: first.id, name: '本机副本' })
+  expect(copied.id).not.toBe(first.id)
+  expect((await f.service.list()).map((person) => person.id)).toEqual([first.id, copied.id])
+  const state = JSON.parse(await readFile(join(f.root, 'people.json'), 'utf8'))
+  expect(state.version).toBe(4)
+  expect('accountHash' in state).toBe(false)
 })
 
-for (const revoke of ['account', 'login']) {
-  test(`远程简历迟到时拒绝已失效的 ${revoke} 招募`, async () => {
-    const f = await fixture()
-    const pending = Promise.withResolvers<readonly PersonTemplate[]>()
-    const entered = Promise.withResolvers<void>()
-    const service = new PeopleService({
-      store: f.store,
-      account: f.account,
-      access: f.access,
-      templates: {
-        list: () => {
-          entered.resolve()
-          return pending.promise
-        },
-      },
-    })
-    const creating = service.create({ templateId: f.template.id, name: '迟到招募' })
-    await entered.promise
-    if (revoke === 'account') f.switchAccount('later-account')
-    else {
-      f.access.setAuthenticated(false)
-      f.access.setAuthenticated(true)
-    }
-    pending.resolve([f.template])
-    await expect(creating).rejects.toMatchObject({ code: 'AUTH' })
-    expect(await readdir(f.root)).toEqual([])
-  })
-}
-
-test('已提交的招募仍属于原账号，换号后不发布迟到回执', async () => {
+test('远程招募等待期间的本地写入仍由存储队列合并，不丢失成员', async () => {
   const f = await fixture()
-  const original = f.account()
-  const persisted = Promise.withResolvers<void>()
-  const release = Promise.withResolvers<void>()
-  const service = new PeopleService({
-    templates: f.catalog,
-    account: f.account,
-    access: f.access,
-    store: {
-      list: f.store.list.bind(f.store),
-      create: async (account, name, template, assertCurrent) => {
-        const person = await f.store.create(account, name, template, assertCurrent)
-        persisted.resolve()
-        await release.promise
-        return person
-      },
-    },
-  })
-  const creating = service.create({ templateId: f.template.id, name: '原账号成员' })
-  await persisted.promise
-  f.switchAccount('later-account')
-  release.resolve()
-  await expect(creating).rejects.toMatchObject({ code: 'AUTH' })
-  expect(await f.service.list()).toEqual([])
-  f.switchAccount(original)
-  expect(await f.service.list()).toHaveLength(1)
+  const pending = Promise.withResolvers<readonly PersonTemplate[]>()
+  const service = new PeopleService({ store: f.store, templates: { list: () => pending.promise } })
+  const creating = service.create({ templateId: f.template.id, name: '等待中的成员' })
+  const first = await f.service.create({ templateId: f.template.id, name: '已完成的成员' })
+  pending.resolve([f.template])
+  const second = await creating
+  expect(new Set((await service.list()).map((person) => person.id))).toEqual(
+    new Set([first.id, second.id])
+  )
 })
 
 test('创建前核验请求，空姓名与额外配置不触发远程目录读取', async () => {

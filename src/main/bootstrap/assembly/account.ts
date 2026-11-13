@@ -80,7 +80,6 @@ export function assembleAccount(deps: {
     secureStorage: createFileSecureStorage(join(sharedAccountRoot, 'credential-storage.key')),
   })
   let officialMemberAccess = false
-  let currentAccountId: Nullable<string> = null
   const productAnalyticsConsent = assembleProductAnalyticsConsent(configService, {
     recordConsent: (decision, signal) =>
       cloudAccountService.recordProductAnalyticsConsent(decision, signal),
@@ -98,7 +97,6 @@ export function assembleAccount(deps: {
       BrowserWindow.getAllWindows().some((window) => !window.isDestroyed() && window.isFocused()) &&
       powerMonitor.getSystemIdleTime() < 5 * 60,
     onAccountSnapshot: (snapshot) => {
-      currentAccountId = toNullable(snapshot?.account.id)
       productAnalyticsMetrics.setRuntimeIdentity(toNullable(snapshot?.account.id))
       officialMemberAccess =
         snapshot?.account.membershipLevel === 'ultra' || !!snapshot?.account.administrator
@@ -135,6 +133,5 @@ export function assembleAccount(deps: {
     cloudAccountService,
     productAnalyticsConsent,
     hasOfficialMemberAccess: () => officialMemberAccess,
-    currentAccountId: () => (sessionAccess.authenticated ? currentAccountId : null),
   }
 }

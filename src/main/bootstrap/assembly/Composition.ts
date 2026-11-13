@@ -94,8 +94,6 @@ class MainComposition {
     const people = new PeopleService({
       store: new PeopleStore(join(storagePathService.getDataRootDir(), 'storage', 'people')),
       templates: { list: () => account.cloudAccountService.listPersonTemplates() },
-      account: account.currentAccountId,
-      access: sessionAccess,
     })
 
     // 浏览器运行时一个进程一份；空间概览里的站点上下文从它读。
@@ -133,8 +131,6 @@ class MainComposition {
     const memoryService = new MemoryService({
       root: storagePathService.getMemoryDir(),
       settings: () => configService.systemConfig.memory,
-      account: account.currentAccountId,
-      access: sessionAccess,
       people,
       http: httpClient,
     })
@@ -161,7 +157,6 @@ class MainComposition {
     const conversationRuntime = assembleConversation({
       history: chatStateStore,
       people,
-      account: account.currentAccountId,
       access: sessionAccess,
       feedback: new AgentFeedbackService(account.cloudAccountService, {
         appVersion: app.getVersion(),

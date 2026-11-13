@@ -332,9 +332,13 @@ export class CloudAccountService implements CloudAccountServiceApi {
     }
   }
 
-  /** 公开模型价格只用于本地估算用户所选服务商的成本，不代表 Velar 计费能力。 */
+  /** 公开人才简历独立于账号登录，使用相同的服务器路由与响应校验。 */
   public async listPersonTemplates(): Promise<readonly PersonTemplate[]> {
-    const response = await this.#authorizedJson<unknown>('/v1/people/templates')
+    this.#requireConfigured()
+    const { value: response } = await this.#requestJsonAcrossEndpoints<unknown>(
+      '/v1/people/templates',
+      { method: 'GET', errorContext: '公开人才库目录' }
+    )
     const catalog = PersonTemplateCatalogResponseSchema.safeParse(response)
     if (!catalog.success)
       throw userFacingError(

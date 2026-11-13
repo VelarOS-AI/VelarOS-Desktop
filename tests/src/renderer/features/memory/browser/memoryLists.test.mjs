@@ -189,7 +189,7 @@ test(
 )
 
 test(
-  'timeline orders entries, pages by person, and discards responses after close or account invalidation',
+  'timeline orders entries, pages by person, and discards responses after close while account changes leave local memory intact',
   { timeout: 45000 },
   async () => {
     await withRendererBrowser(
@@ -251,11 +251,12 @@ test(
         await complete(invalidated.index, {
           data: read('local', 'local:sam', 'after-invalidation'),
         })
-        assert.equal(await timeline.getByRole('listitem').count(), 0)
+        await page.getByText('Memory after-invalidation', { exact: true }).waitFor()
+        assert.equal(await timeline.getByRole('listitem').count(), 1)
         assert.equal(
           (await snapshot()).requests.length,
           invalidated.index + 1,
-          '失效账号不重新发起读取'
+          '账号退出不清除或重新读取本机记忆'
         )
         await proof('unmount')
         assert.deepEqual((await snapshot()).unhandled, [])

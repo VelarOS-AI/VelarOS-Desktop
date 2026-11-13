@@ -1,4 +1,4 @@
-// 用途：验证人才中心的分类、搜索、行选择、内联简历及账号隔离，浏览不创建人员。
+// 用途：验证人才中心的分类、搜索、行选择、内联简历及登录状态独立，浏览不创建人员。
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -189,29 +189,34 @@ test('领域刷新保留列表滚动与选中详情，账号切换丢弃旧回�
       })
       await page.waitForFunction(() => window.peopleProof.snapshot().pending === 1)
       assert.equal(await profile.isVisible(), true)
-      await page.evaluate(() => window.peopleProof.updateAccount('other-account'))
-      const newProfile = roster.getByRole('button', {
-        name: '查看新账号专属简历的简历',
-        exact: true,
-      })
-      await newProfile.waitFor()
-      await profile.waitFor({ state: 'hidden' })
-      await newProfile.click()
-      await page.getByRole('heading', { name: '新账号专属简历', exact: true }).waitFor()
-      await releaseRead()
-      assert.equal(
-        await page.getByRole('heading', { name: '新账号专属简历', exact: true }).isVisible(),
-        true
+      const readsBeforeAccountChange = await page.evaluate(
+        () => window.peopleProof.snapshot().calls.length
       )
+      await page.evaluate(() => window.peopleProof.updateAccount('other-account'))
+      await profile.waitFor()
+      assert.equal(await element.evaluate((node) => node.isConnected), true)
+      assert.equal(
+        await page.evaluate(() => window.peopleProof.snapshot().calls.length),
+        readsBeforeAccountChange
+      )
+      await releaseRead()
+      await profile.waitFor()
       await page.evaluate(() => {
         window.peopleProof.holdNextRead()
         window.peopleProof.refreshTemplates()
       })
       await page.waitForFunction(() => window.peopleProof.snapshot().pending === 1)
+      const readsBeforeSignOut = await page.evaluate(
+        () => window.peopleProof.snapshot().calls.length
+      )
       await page.evaluate(() => window.peopleProof.invalidateAccount())
-      await roster.waitFor({ state: 'hidden' })
+      await roster.waitFor()
       await releaseRead()
-      assert.equal(await roster.count(), 0)
+      await profile.waitFor()
+      assert.equal(
+        await page.evaluate(() => window.peopleProof.snapshot().calls.length),
+        readsBeforeSignOut
+      )
       assert.deepEqual(errors, [])
     }
   )

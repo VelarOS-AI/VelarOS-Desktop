@@ -77,19 +77,12 @@ export class Mem0CloudMemory implements PersonMemoryAdapter {
   private readonly namespace: string
   private readonly apiKey: string
   private readonly http: HttpClientApi
-  private readonly assertCurrent: () => void
   /** 有界、非持久的归属记录，不保存重试任务或请求正文。 */
   private readonly events = new Map<string, 'remember' | 'capture'>()
 
-  public constructor(options: {
-    apiKey: string
-    owner: PersonMemoryOwner
-    http: HttpClientApi
-    assertCurrent: () => void
-  }) {
+  public constructor(options: { apiKey: string; owner: PersonMemoryOwner; http: HttpClientApi }) {
     this.apiKey = options.apiKey.trim()
     this.http = options.http
-    this.assertCurrent = options.assertCurrent
     this.namespace = personMemoryNamespace(options.owner)
     this.source = personMemorySource(this.provider, this.namespace, this.apiKey)
   }
@@ -270,7 +263,6 @@ export class Mem0CloudMemory implements PersonMemoryAdapter {
     path: string,
     options: Omit<JsonRequestOptions, 'url' | 'headers'>
   ): Promise<unknown> {
-    this.assertCurrent()
     if (!this.apiKey) throw new AppError('UNAVAILABLE', 'Mem0 API key is not configured')
     options.signal?.throwIfAborted()
     return this.http.requestJson<unknown>({

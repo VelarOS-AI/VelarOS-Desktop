@@ -160,12 +160,14 @@ function createService(
   })
 }
 
-void test('server talent catalog uses the authenticated Cloud route and validates every profile', async () => {
+void test('server talent catalog uses the public Cloud route without loading credentials and validates every profile', async () => {
   const template = createPersonTemplateFixture()
   let response: unknown = { schemaVersion: 1, templates: [template] }
   const requests: JsonRequestOptions[] = []
   const service = createService(
-    async () => Session,
+    async () => {
+      throw new Error('Public talent reads must not load credentials')
+    },
     async (request) => {
       requests.push(request)
       return response
@@ -174,7 +176,7 @@ void test('server talent catalog uses the authenticated Cloud route and validate
   const templates = await service.listPersonTemplates()
   assert.deepEqual(templates, [template])
   assert.equal(requests[0].url, 'https://cloud.example.com/api/v1/people/templates')
-  assert.equal(requests[0].headers?.Authorization, 'Bearer access-token')
+  assert.equal(requests[0].headers?.Authorization, undefined)
   assert(Object.isFrozen(templates[0].configuration))
   assert(Object.isFrozen(templates[0].categoryPath))
   for (const invalid of [

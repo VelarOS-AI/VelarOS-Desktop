@@ -51,8 +51,7 @@ const hostEnvironment = {
 export function assembleConversation(deps: {
   history: Pick<ChatStateStoreApi, 'loadOlderMessages'>
   people: Pick<PeopleServiceApi, 'get' | 'list'>
-  account(): Nullable<string>
-  access: Pick<SessionAccessApi, 'createLease' | 'createExecutionLease'>
+  access: Pick<SessionAccessApi, 'createExecutionLease'>
   configService: ConfigServiceApi
   modelResolver: AgentModelResolverApi
   selectModel: ExecutionChatConfigResolver
@@ -80,7 +79,6 @@ export function assembleConversation(deps: {
     handoff: (sessionId, directory, beforeMessageId, signal) =>
       handoffs.create(sessionId, directory, beforeMessageId, signal),
     people: deps.people,
-    account: deps.account,
     access: deps.access,
     analytics: productAnalyticsMetrics,
     features: deps.features,

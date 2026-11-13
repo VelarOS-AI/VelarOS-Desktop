@@ -1,4 +1,4 @@
-// 人才中心统一成员与简历的列表、详情和招募流程，选择只属于当前账号界面。
+// 人才中心统一成员与简历的列表、详情和招募流程，选择只属于当前本机界面。
 import { type ReactElement, type ReactNode, useEffect, useState } from 'react'
 import { ArrowClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowClockwise'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
@@ -16,7 +16,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@velaros-ai/ui/primiti
 import { PersonMemoryDrawer } from '@/features/memory/PersonMemoryDrawer'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
-import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
 import { PersonAvatar } from './PersonAvatar'
 import { PersonCreateDialog } from './PersonCreateDialog'
@@ -29,15 +28,11 @@ const cx = StyleUtils.bindCx(styles)
 
 export function PeopleSurface(): ReactElement {
   const { t, locale } = useI18n()
-  const { state: account } = useCloudAccount()
-  const model = usePeople(account.status === 'ready' ? account.snapshot.account.id : null)
+  const model = usePeople()
   const [searchParams, setSearchParams] = useSearchParams()
   const view = searchParams.get('view') === 'library' ? 'library' : 'members'
   const isLibrary = view === 'library'
-  const library = usePersonTemplates(
-    account.status === 'ready' ? account.snapshot.account.id : null,
-    isLibrary
-  )
+  const library = usePersonTemplates(isLibrary)
   const active = isLibrary ? library : model
   const loaded = isLibrary ? library.templates !== null : model.people !== null
   const [category, setCategory] = useState('')
@@ -279,9 +274,9 @@ export function PeopleSurface(): ReactElement {
           </>
         )}
       </Tabs>
-      {!isLibrary && memoryPerson && account.status === 'ready' && (
+      {!isLibrary && memoryPerson && (
         <PersonMemoryDrawer
-          key={`${account.snapshot.account.id}:${memoryPerson.id}`}
+          key={memoryPerson.id}
           personId={memoryPerson.id}
           personName={memoryPerson.name}
           onClose={() => setMemoryPersonId(null)}

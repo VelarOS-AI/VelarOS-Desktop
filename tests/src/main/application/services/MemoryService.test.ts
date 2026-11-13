@@ -5,7 +5,6 @@ import { join } from 'node:path'
 import type { SystemMemoryConfig } from '@velaros/ipc'
 import { afterEach, expect, test } from 'bun:test'
 
-import { createSessionAccess } from '../../../../../src/main/application/runtime/SessionAccess'
 import { MemoryService } from '../../../../../src/main/application/services/MemoryService'
 import { PeopleService } from '../../../../../src/main/application/services/PeopleService'
 import { createHttpClient } from '../../../../../src/main/infrastructure/HttpClient'
@@ -20,14 +19,9 @@ afterEach(async () => {
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), 'velaros-memory-service-'))
   roots.push(root)
-  const access = createSessionAccess()
-  access.setAuthenticated(true)
-  let account = 'first-account'
   const people = new PeopleService({
     templates: { list: async () => [createPersonTemplateFixture()] },
     store: new PeopleStore(join(root, 'people')),
-    account: () => account,
-    access,
   })
   const template = createPersonTemplateFixture()
   const person = await people.create({ templateId: template.id, name: '测试人员' })
@@ -43,14 +37,7 @@ async function fixture() {
     options: {
       root: join(root, 'memory'),
       settings: () => settings,
-      account: () => account,
-      access,
       people,
-    },
-    switchAccount(next: string): void {
-      account = next
-      access.setAuthenticated(false)
-      access.setAuthenticated(true)
     },
   }
 }
@@ -111,7 +98,7 @@ test('an explicitly selected cloud failure neither reads nor writes the local ca
   ])
 })
 
-test('local memory follows the same Person across tasks and rejects a different account', async () => {
+test('local memory follows the same Person across tasks and service instances and isolates other people', async () => {
   const f = await fixture()
   const service = new MemoryService({
     ...f.options,
@@ -126,9 +113,16 @@ test('local memory follows the same Person across tasks and rejects a different 
   })
   const next = (await service.forRun(f.person.id))!
   expect((await next.recall('版本')).records[0]?.content).toBe('发布前核对版本。')
-  f.switchAccount('second-account')
-  await expect(service.forRun(f.person.id)).rejects.toMatchObject({ code: 'NOT_FOUND' })
-  await expect(first.list()).rejects.toMatchObject({ code: 'AUTH' })
+  const reopened = new MemoryService({
+    ...f.options,
+    http: createHttpClient(async () => {
+      throw new Error('Local memory must not use HTTP.')
+    }),
+  })
+  expect((await reopened.listEntries({ personId: f.person.id })).records[0]?.content).toBe(
+    '发布前核对版本。'
+  )
+  expect((await first.list()).records).toHaveLength(1)
   const template = createPersonTemplateFixture()
   const other = await f.people.create({ templateId: template.id, name: '另一测试人员' })
   expect((await (await service.forRun(other.id))!.list()).records).toEqual([])

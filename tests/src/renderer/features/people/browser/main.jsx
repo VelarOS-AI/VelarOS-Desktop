@@ -33,21 +33,7 @@ function emit(kind, value) {
 }
 
 function catalog() {
-  return {
-    templates:
-      account.state.snapshot.account.id === 'other-account'
-        ? [
-            ...ServerPersonTemplates,
-            {
-              ...ServerPersonTemplates[0],
-              id: 'e6b2f0c9-c89e-4d54-9ddb-ce300c4841b6',
-              origin: 'server',
-              name: '新账号专属简历',
-            },
-          ]
-        : ServerPersonTemplates,
-    people: [],
-  }
+  return { templates: ServerPersonTemplates, people: [] }
 }
 
 window.peopleProof = {

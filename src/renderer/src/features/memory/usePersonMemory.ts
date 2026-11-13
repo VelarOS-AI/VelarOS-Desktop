@@ -1,4 +1,4 @@
-// 成员记忆按账号、提供方、连接和页码隔离回执；删除始终使用原始条目引用。
+// 成员记忆按人物、提供方、连接和页码隔离回执；删除始终使用原始条目引用。
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type {
   PersonMemoryProviderId,
@@ -12,7 +12,6 @@ import { Result } from '@velaros-ai/velaros/core/result'
 
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { rendererIpc } from '@/ipc'
-import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
 interface MemoryListSnapshot {
   records: readonly PersonMemoryRecord[]
@@ -41,15 +40,11 @@ const EmptySnapshot: MemoryListSnapshot = {
 }
 
 export function usePersonMemory(personId: string) {
-  const { state: account } = useCloudAccount()
   const memoryConfig = useAppConfig().memory
   const config = memoryConfig.config
-  const accountId = account.status === 'ready' ? account.snapshot.account.id : null
   const [page, setPage] = useState(1)
-  const [accountRevision, setAccountRevision] = useState(0)
   const [snapshot, setSnapshot] = useState<MemoryListSnapshot>(EmptySnapshot)
   const currentOwner = useRef<Nullable<MemoryListOwner>>(null)
-  const accountOwner = useRef(accountId)
   const provider = config?.provider ?? 'local'
   const apiKey = config?.mem0.apiKey ?? ''
   const configReady = config !== null
@@ -86,34 +81,7 @@ export function usePersonMemory(personId: string) {
   }, [])
 
   useLayoutEffect(() => {
-    const reset = (): void => {
-      currentOwner.current = null
-      setPage(1)
-      setSnapshot(EmptySnapshot)
-      setAccountRevision((revision) => revision + 1)
-    }
-    const adoptAccount = (nextId: Nullable<string>): void => {
-      if (accountOwner.current === nextId) return
-      accountOwner.current = nextId
-      reset()
-    }
-    adoptAccount(accountId)
-    const unsubscribeAccount = rendererIpc.app.account.onCloudAccountSnapshotChanged((next) =>
-      adoptAccount(next.account.id)
-    )
-    const unsubscribeInvalidated = rendererIpc.app.account.onCloudAccountSessionInvalidated(() => {
-      accountOwner.current = null
-      reset()
-    })
-    return () => {
-      currentOwner.current = null
-      unsubscribeAccount()
-      unsubscribeInvalidated()
-    }
-  }, [accountId])
-
-  useLayoutEffect(() => {
-    if (!configReady || !accountId || accountOwner.current !== accountId) {
+    if (!configReady) {
       currentOwner.current = null
       setSnapshot(EmptySnapshot)
       return
@@ -131,7 +99,7 @@ export function usePersonMemory(personId: string) {
     return () => {
       if (currentOwner.current === owner) currentOwner.current = null
     }
-  }, [personId, provider, apiKey, page, accountId, accountRevision, configReady, refresh])
+  }, [personId, provider, apiKey, page, configReady, refresh])
 
   const remove = useCallback(
     async (request: PersonMemoryRemoveRequest): Promise<'removed' | 'not-saved' | 'unknown'> => {
@@ -184,7 +152,6 @@ export function usePersonMemory(personId: string) {
     ...snapshot,
     configStatus: memoryConfig,
     provider,
-    accountRevision,
     page,
     setPage,
     refresh,

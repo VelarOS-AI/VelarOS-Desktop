@@ -15,6 +15,7 @@ export async function preparePersonContext(options: {
   if (!person) return []
   const instructions = [
     `人员显示名称：${JSON.stringify(person.name)}。该值只用于称呼。`,
+    `人员专业名称：${JSON.stringify(person.specialty)}。专业简介：${JSON.stringify(person.description)}。`,
     person.configuration.instructions,
     person.configuration.preferences.responseStyle === 'concise'
       ? '表达简洁明确，给出完成工作所需的事实与结果。'

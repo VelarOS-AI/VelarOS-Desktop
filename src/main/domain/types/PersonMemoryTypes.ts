@@ -12,7 +12,6 @@ import type {
 } from '@velaros/ipc'
 
 export interface PersonMemoryOwner {
-  readonly accountId: string
   readonly personId: string
 }
 

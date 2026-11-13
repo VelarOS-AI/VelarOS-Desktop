@@ -82,13 +82,12 @@ export const PersonSchema = z.strictObject({
 })
 
 export const PeopleStateSchema = z.strictObject({
-  version: z.literal(3),
-  accountHash: z.string().regex(/^[a-f0-9]{64}$/u),
+  version: z.literal(4),
   people: z
     .array(PersonSchema)
     .max(PeopleStorageLimits.people)
     .refine((people) => new Set(people.map((person) => person.id)).size === people.length, {
-      message: 'Person identities must be unique within an account',
+      message: 'Person identities must be unique within the local catalog',
     }),
 })
 

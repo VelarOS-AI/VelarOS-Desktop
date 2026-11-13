@@ -65,7 +65,7 @@ export function PersonMemoryDrawer({
 
   useEffect(() => {
     setRemoval(null)
-  }, [memory.accountRevision])
+  }, [personId])
 
   const confirmRemoval = async (): Promise<void> => {
     if (!removal || removal.submitting || removal.issue === 'unknown') return

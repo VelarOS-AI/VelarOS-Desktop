@@ -1018,8 +1018,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
         'Another member owns this subtask context. Create a new subtask to change the member.',
       storageInvalid:
         'Person data could not be read or written. Existing data was preserved. Check local storage and try again.',
-      accountRequired: 'Sign in to manage people or access person memory.',
-      accountChanged: 'The account has changed. Reopen the current page.',
 
       sessionPersonRequired:
         'This session has no execution identity. Start from a workspace or People.',

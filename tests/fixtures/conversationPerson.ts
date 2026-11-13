@@ -1,4 +1,4 @@
-/** 会话接缝显式提供最小人员快照与真实登录租约，持久绑定由产品存储执行。 */
+/** 会话接缝显式提供本机人员快照与真实执行租约，持久绑定由产品存储执行。 */
 import type { Person } from '@velaros/ipc'
 
 import { AppError } from '@velaros-ai/velaros/core/error'
@@ -23,7 +23,6 @@ export const ConversationFixturePerson: Person = Object.freeze({
 
 interface ConversationFixtureIdentity {
   handoff(): Promise<null>
-  account(): string
   access: SessionAccessApi
   people: Pick<PeopleServiceApi, 'get' | 'list'>
 }
@@ -33,17 +32,12 @@ export function createConversationFixtureIdentity(): ConversationFixtureIdentity
   access.setAuthenticated(true)
   return {
     handoff: async () => null,
-    account: () => 'conversation-fixture-account',
     access,
     people: {
-      list: async () => {
-        access.assertAuthenticated()
-        return [ConversationFixturePerson]
-      },
+      list: async () => [ConversationFixturePerson],
       get: async (personId) => {
-        access.assertAuthenticated()
         if (personId !== ConversationFixturePerson.id)
-          throw new AppError('NOT_FOUND', 'Person does not belong to the fixture account.')
+          throw new AppError('NOT_FOUND', 'Person does not exist in the local fixture catalog.')
         return ConversationFixturePerson
       },
     },
