@@ -45,6 +45,8 @@ export interface ConversationAgentProjection {
   task: string
   /** 选用的子任务配置名。 */
   profile: string
+  /** 已绑定人员的姓名快照；匿名子任务不携带。 */
+  personName?: string
   /** 本次执行绑定的模型标识；尚未解析时缺席。 */
   model?: string
   phase: 'researching' | 'executing' | 'synthesizing' | 'verifying' | 'requesting-model'
@@ -83,6 +85,7 @@ export function isConversationAgentProjection(
     isString(value.task) &&
     value.task.length <= ConversationAgentTextMaxChars &&
     isString(value.profile) &&
+    (isUndefined(value.personName) || isNonBlankString(value.personName)) &&
     (isUndefined(value.model) || isString(value.model)) &&
     isString(value.phase) &&
     ['researching', 'executing', 'synthesizing', 'verifying', 'requesting-model'].includes(

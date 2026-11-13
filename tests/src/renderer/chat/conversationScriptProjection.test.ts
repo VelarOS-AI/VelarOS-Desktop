@@ -25,6 +25,7 @@ import {
   projectConversationWorkerThreadForUi,
   projectProductConversationMessagesForUi,
 } from '@/runtime/conversation/projectProductConversationForUi'
+import { formatWorkerThreadAgentLabel } from '@/utils/chat/workerThreadDisplay.utils'
 
 import {
   createChatSessionDiskEntry,
@@ -293,6 +294,42 @@ void test('duplicate display names are allocated uniquely and resumed cards shar
     restoreChatSessionSnapshot(serializeSessionForDiskSnapshot(restored)).workerThreads,
     restored.workerThreads
   )
+})
+
+void test('person names occupy the original agent label across duplicate members, resume and restart', () => {
+  const profile = 'c40184da-ad7a-48a3-ac08-8ca18f7cedac'
+  let session = agentThread(createSession())
+  for (const [agentId, personName] of [
+    ['person-job-1', '程墨'],
+    ['person-job-2', '程墨'],
+    ['person-job-3', 'Atlas'],
+  ] as const) {
+    session = agentThread(session, {
+      id: `conversation:agent:execution:${agentId}:0`,
+      agentId,
+      profile,
+      personName,
+      model: 'provider/model',
+    })
+  }
+  session = agentThread(session, {
+    id: 'conversation:agent:resume:person-job-1:0',
+    agentId: 'person-job-1',
+    profile,
+    personName: '程墨',
+    model: 'provider/model',
+  })
+  session = restoreChatSessionSnapshot(serializeSessionForDiskSnapshot(session))
+  const projected = session.workerThreads.map(projectConversationWorkerThreadForUi)
+  assert.deepEqual(
+    projected.map((thread) => thread.agentName),
+    ['Atlas', '程墨', '程墨', 'Atlas', '程墨']
+  )
+  assert.equal(
+    formatWorkerThreadAgentLabel(projected[1]!, 1, translateMessage.bind(null, 'zh-CN')),
+    '程墨（model）'
+  )
+  assert.equal(session.workerThreads[0]?.personName, undefined)
 })
 
 void test('saved activations of the same agent keep separate script anchors and their actual task and answer', () => {

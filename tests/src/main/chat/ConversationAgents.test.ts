@@ -180,6 +180,27 @@ void test('a child retains the model bound to its execution', () => {
   )
 })
 
+void test('person-bound children project the member name while anonymous workers stay unnamed', () => {
+  const emitted: ConversationAgentProjection[] = []
+  const target = new ConversationAgentBoard(
+    (payload) => emitted.push(payload),
+    () => 'provider/model',
+    (profile) => (profile === 'person-1' ? '程墨' : null)
+  )
+  target.trace(
+    trace([
+      agent({ profile: 'person-1' }),
+      agent({ id: 'anonymous', sessionId: 'agent:s:anonymous' }),
+    ]),
+    anchorOf
+  )
+  assert.equal(emitted[0]?.personName, '程墨')
+  assert.equal(emitted[1]?.personName, undefined)
+  target.trace(trace([agent({ profile: 'person-1', status: 'completed' })]), anchorOf)
+  target.settle()
+  assert.equal(emitted.findLast((item) => item.agentId === 'job-1')?.personName, '程墨')
+})
+
 void test('each start or resume is one thread that walks from running to its outcome; unchanged reads emit nothing', () => {
   const { emitted, board: target } = board()
   target.trace(trace([agent()]), anchorOf)

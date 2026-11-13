@@ -327,6 +327,7 @@ function restoreWorkerThread(
     messages,
   }
   if (isNonBlankString(thread.anchorId)) normalized.anchorId = thread.anchorId
+  if (isNonBlankString(thread.personName)) normalized.personName = thread.personName
   return normalized
 }
 

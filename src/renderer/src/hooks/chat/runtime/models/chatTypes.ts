@@ -129,6 +129,8 @@ export interface ChatWorkerThread {
   anchorId?: string
   title: string
   agentName: Nullable<string>
+  /** 人员姓名与匿名 Agent 昵称分开保存，允许同一人员用于多个子任务。 */
+  personName?: string
   phase: Nullable<TeamExecutionPhase>
   status: Nullable<ExecutionTaskStatus>
   subagentType: Nullable<string>

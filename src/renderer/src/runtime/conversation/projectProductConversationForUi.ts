@@ -348,7 +348,7 @@ export function projectConversationWorkerThreadForUi(
     threadId: thread.threadId,
     anchorId: thread.anchorId,
     title: thread.title,
-    agentName: thread.agentName,
+    agentName: thread.personName ?? thread.agentName,
     phase: thread.phase && isConversationTeamExecutionPhase(thread.phase) ? thread.phase : null,
     status: thread.status,
     subagentType: thread.subagentType,

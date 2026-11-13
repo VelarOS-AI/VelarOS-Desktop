@@ -210,6 +210,7 @@ export function applyConversationAgentToSession(
     prior &&
     (prior.status === 'aborted' || prior.status === 'failed') &&
     prior.messages.some((message) => messages.some((item) => item.id === message.id))
+  const personName = payload.personName ?? previous?.personName
   const thread: ChatWorkerThread = {
     threadId: payload.id,
     title:
@@ -222,6 +223,7 @@ export function applyConversationAgentToSession(
       '',
     agentId,
     agentName: toNullable(previous?.agentName),
+    ...(personName ? { personName } : {}),
     phase: payload.phase,
     status: payload.status,
     subagentType: payload.profile,

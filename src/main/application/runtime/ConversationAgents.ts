@@ -52,7 +52,8 @@ export class ConversationAgentBoard {
 
   public constructor(
     private readonly emit: (projection: ConversationAgentProjection) => void,
-    private readonly model: () => string | undefined = () => undefined
+    private readonly model: () => string | undefined = () => undefined,
+    private readonly personName: (profile: string) => Nullable<string> = () => null
   ) {}
 
   public live(job: Readonly<AgentJob>, event: ActRunEvent): void {
@@ -110,6 +111,7 @@ export class ConversationAgentBoard {
     }
     const seen = new Map<string, number>()
     for (const agent of trace.agents) {
+      const personName = this.personName(agent.profile)
       const key = `${agent.executionId}:${agent.id}`
       const count = seen.get(key) ?? 0
       seen.set(key, count + 1)
@@ -121,6 +123,7 @@ export class ConversationAgentBoard {
           anchorId: anchorOf(agent.executionId),
           task: agent.task.slice(0, ConversationAgentTextMaxChars),
           profile: agent.profile,
+          ...(personName ? { personName } : {}),
           status: StatusBySummary[agent.status],
           answer: agent.answer.slice(0, ConversationAgentTextMaxChars),
           error: agent.error,

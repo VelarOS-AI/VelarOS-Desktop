@@ -819,9 +819,11 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     const scripts = new ConversationScriptBoard((payload) =>
       sink.handleEvent({ type: 'notice', kind: ConversationScriptNotice, payload })
     )
+    let participants: readonly Person[] = []
     const agents = new ConversationAgentBoard(
       (payload) => sink.handleEvent({ type: 'notice', kind: ConversationAgentNotice, payload }),
-      () => run.modelId
+      () => run.modelId,
+      (profile) => participants.find((person) => person.id === profile)?.name ?? null
     )
     const interactions = new ConversationInteractionBoard((payload) =>
       sink.handleEvent({ type: 'notice', kind: ConversationInteractionNotice, payload })
@@ -964,7 +966,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         )
       }
       if (changes) this.pendingChanges.set(run, changes)
-      const participants = await this.options.people.list()
+      participants = await this.options.people.list()
       assertCurrent()
       run.handle = await (this.options.open ?? ((options) => this.workspace.open(options)))({
         ...configuration,
