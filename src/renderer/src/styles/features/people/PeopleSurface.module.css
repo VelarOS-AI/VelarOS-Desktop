@@ -23,7 +23,7 @@
   @apply border-primary bg-primary text-primary-foreground shadow-none;
 }
 .count {
-  @apply text-xs font-normal opacity-80;
+  @apply min-w-4 text-center text-xs font-normal opacity-80;
 }
 .search {
   @apply relative flex w-72 min-w-0 items-center;
@@ -53,7 +53,10 @@
 .sectionHeading h2 {
   @apply m-0 text-xl font-semibold tracking-tight;
 }
-.sectionHeading > button {
+.sectionActions {
+  @apply flex items-center gap-2;
+}
+.recruit {
   @apply h-9 shrink-0 rounded-lg px-4 text-sm;
 }
 .directory {
@@ -164,7 +167,7 @@
   .search input {
     @apply h-10;
   }
-  .sectionHeading > button {
+  .recruit {
     @apply h-10;
   }
   .directory {

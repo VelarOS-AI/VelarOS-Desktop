@@ -1,5 +1,6 @@
 // 人才中心统一成员与简历的列表、详情和招募流程，选择只属于当前账号界面。
 import { type ReactElement, type ReactNode, useEffect, useState } from 'react'
+import { ArrowClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowClockwise'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
 import { UsersThreeIcon } from '@phosphor-icons/react/dist/csr/UsersThree'
 import { useSearchParams } from 'react-router-dom'
@@ -7,6 +8,7 @@ import { Streamdown } from 'streamdown'
 
 import { StyleUtils } from '@velaros-ai/ui/lib/styleUtils'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Spin } from '@velaros-ai/ui/primitives/display/Spin'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@velaros-ai/ui/primitives/layout/Tabs'
@@ -19,6 +21,7 @@ import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 import { PersonAvatar } from './PersonAvatar'
 import { PersonCreateDialog } from './PersonCreateDialog'
 import { usePeople } from './usePeople'
+import { usePersonTemplates } from './usePersonTemplates'
 
 import styles from '@/styles/features/people/PeopleSurface.module.css'
 
@@ -31,6 +34,12 @@ export function PeopleSurface(): ReactElement {
   const [searchParams, setSearchParams] = useSearchParams()
   const view = searchParams.get('view') === 'library' ? 'library' : 'members'
   const isLibrary = view === 'library'
+  const library = usePersonTemplates(
+    account.status === 'ready' ? account.snapshot.account.id : null,
+    isLibrary
+  )
+  const active = isLibrary ? library : model
+  const loaded = isLibrary ? library.templates !== null : model.people !== null
   const [category, setCategory] = useState('')
   const [profileQuery, setProfileQuery] = useState('')
   const [memberQuery, setMemberQuery] = useState('')
@@ -38,8 +47,8 @@ export function PeopleSurface(): ReactElement {
   const [selectedTemplateId, setSelectedTemplateId] = useState<Nullable<string>>(null)
   const [creatingTemplateId, setCreatingTemplateId] = useState<Nullable<string>>(null)
   const [memoryPersonId, setMemoryPersonId] = useState<Nullable<string>>(null)
-  const templates = model.catalog?.templates ?? []
-  const people = model.catalog?.people ?? []
+  const templates = library.templates ?? []
+  const people = model.people ?? []
   const categories = [
     ...new Set(templates.flatMap((template) => template.categoryPath.slice(0, 1))),
   ]
@@ -68,12 +77,12 @@ export function PeopleSurface(): ReactElement {
   const memoryPerson = people.find((person) => person.id === memoryPersonId)
 
   useEffect(() => {
-    if (model.catalog) return
+    if (model.people) return
     setSelectedMemberId(null)
     setSelectedTemplateId(null)
     setCreatingTemplateId(null)
     setMemoryPersonId(null)
-  }, [model.catalog])
+  }, [model.people])
 
   const changeView = (value: string): void => {
     setMemoryPersonId(null)
@@ -87,11 +96,11 @@ export function PeopleSurface(): ReactElement {
           <TabsList aria-label={t('people.directoryViews')} className={cx('tabs')}>
             <TabsTrigger value="members" className={cx('tab')}>
               {t('people.members')}
-              {model.catalog && <span className={cx('count')}>{people.length}</span>}
+              <span className={cx('count')}>{model.people?.length ?? '—'}</span>
             </TabsTrigger>
             <TabsTrigger value="library" className={cx('tab')}>
               {t('people.title')}
-              {model.catalog && <span className={cx('count')}>{templates.length}</span>}
+              <span className={cx('count')}>{library.templates?.length ?? '—'}</span>
             </TabsTrigger>
           </TabsList>
           <div className={cx('search')}>
@@ -106,19 +115,19 @@ export function PeopleSurface(): ReactElement {
             />
           </div>
         </header>
-        {model.error && (
+        {active.error && (
           <div className={cx('notice')} role="alert">
-            <p>{translateAppErrorMessage(locale, model.error)}</p>
-            <Button variant="ghost" size="sm" onClick={() => void model.refresh()}>
+            <p>{translateAppErrorMessage(locale, active.error)}</p>
+            <Button variant="ghost" size="sm" onClick={() => void active.refresh()}>
               {t('common.refresh')}
             </Button>
           </div>
         )}
-        {model.loading && !model.catalog ? (
+        {active.loading && !loaded ? (
           <div className={cx('loading')}>
             <Spin spinning />
           </div>
-        ) : (
+        ) : active.error && !loaded ? null : (
           <>
             <TabsContent value="members" className={cx('content')}>
               <section className={cx('section')} aria-label={t('people.members')}>
@@ -180,12 +189,24 @@ export function PeopleSurface(): ReactElement {
               <section className={cx('section')} aria-label={t('people.profiles')}>
                 <div className={cx('sectionHeading')}>
                   <h2>{t('people.profiles')}</h2>
-                  <Button
-                    disabled={!selectedTemplate}
-                    onClick={() => setCreatingTemplateId(selectedTemplate!.id)}
-                  >
-                    {t('people.recruit')}
-                  </Button>
+                  <div className={cx('sectionActions')}>
+                    <IconButton
+                      label={t('common.refresh')}
+                      variant="ghost"
+                      size="icon-sm"
+                      disabled={library.loading}
+                      onClick={() => void library.refresh()}
+                    >
+                      <ArrowClockwiseIcon size={16} />
+                    </IconButton>
+                    <Button
+                      className={cx('recruit')}
+                      disabled={!selectedTemplate}
+                      onClick={() => setCreatingTemplateId(selectedTemplate!.id)}
+                    >
+                      {t('people.recruit')}
+                    </Button>
+                  </div>
                 </div>
                 <nav className={cx('categories')} aria-label={t('people.categories')}>
                   <Button

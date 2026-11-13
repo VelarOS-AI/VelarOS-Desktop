@@ -3,20 +3,16 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
-import { fileURLToPath } from 'node:url'
 
 import tailwindcss from '@tailwindcss/vite'
 
-import { SystemPersonTemplateCatalog } from '../../../../../../src/main/infrastructure/storage/SystemPersonTemplateCatalog'
+import templates from '../../../../../fixtures/personTemplates.json'
 import { withRendererBrowser } from '../../../fixtures/rendererBrowser.mjs'
 
-const templates = await new SystemPersonTemplateCatalog(
-  fileURLToPath(new URL('../../../../../../resources/people', import.meta.url))
-).list()
 const fixturePath = '/tests/src/renderer/features/people/browser/index.html'
 const boundaryModules = {
   '@/hooks/app/provider/AppConfigProvider': `export function useAppConfig() { return { memory: { config: { enabled: true, provider: 'local', mem0: { apiKey: '' } }, isReady: true, isLoading: false, isSaving: false, issue: null } } }`,
-  '@test/peopleCatalog': `export const SystemPersonTemplates = ${JSON.stringify(templates)}`,
+  '@test/peopleCatalog': `export const ServerPersonTemplates = ${JSON.stringify(templates)}`,
   '@/runtime/account/CloudAccountContext': `import { useSyncExternalStore } from 'react';
   const subscribe = listener => window.peopleProof.subscribe('context', listener);
   export function useCloudAccount() {
@@ -24,7 +20,8 @@ const boundaryModules = {
   }`,
   '@/ipc': `export const rendererIpc = {
     people: {
-      getPeopleCatalog: () => window.peopleProof.invoke('getPeopleCatalog'),
+      listPeople: () => window.peopleProof.invoke('listPeople'),
+      listPersonTemplates: () => window.peopleProof.invoke('listPersonTemplates'),
       createPerson: request => window.peopleProof.invoke('createPerson', request),
       onPeopleChanged: listener => window.peopleProof.subscribe('people', listener),
     },
@@ -125,7 +122,9 @@ test(
 
         const result = await page.evaluate(() => window.peopleProof.snapshot())
         assert.deepEqual(result.people, [])
-        assert(result.calls.every((call) => call.method === 'getPeopleCatalog'))
+        assert(
+          result.calls.every((call) => ['listPeople', 'listPersonTemplates'].includes(call.method))
+        )
         assert.deepEqual(result.unhandled, [])
         assert.deepEqual(errors, [])
       }
@@ -171,7 +170,7 @@ test('领域刷新保留列表滚动与选中详情，账号切换丢弃旧回�
       }
       await page.evaluate(() => {
         window.peopleProof.holdNextRead()
-        window.peopleProof.changePeople()
+        window.peopleProof.refreshTemplates()
       })
       await page.waitForFunction(() => window.peopleProof.snapshot().pending === 1)
       assert.equal(await element.evaluate((node) => node.isConnected), true)
@@ -185,7 +184,7 @@ test('领域刷新保留列表滚动与选中详情，账号切换丢弃旧回�
       await profile.waitFor()
       await page.evaluate(() => {
         window.peopleProof.holdNextRead()
-        window.peopleProof.changePeople()
+        window.peopleProof.refreshTemplates()
         window.peopleProof.updateAccount()
       })
       await page.waitForFunction(() => window.peopleProof.snapshot().pending === 1)
@@ -206,7 +205,7 @@ test('领域刷新保留列表滚动与选中详情，账号切换丢弃旧回�
       )
       await page.evaluate(() => {
         window.peopleProof.holdNextRead()
-        window.peopleProof.changePeople()
+        window.peopleProof.refreshTemplates()
       })
       await page.waitForFunction(() => window.peopleProof.snapshot().pending === 1)
       await page.evaluate(() => window.peopleProof.invalidateAccount())

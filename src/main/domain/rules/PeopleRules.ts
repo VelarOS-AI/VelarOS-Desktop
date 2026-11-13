@@ -1,5 +1,9 @@
 /** 通用身份模板、只读人员快照与持久化边界。 */
-import type { PersonConfiguration } from '@velaros/ipc'
+import type {
+  PersonConfiguration,
+  PersonTemplate,
+  PersonTemplateCatalogResponse,
+} from '@velaros/ipc'
 import { z } from 'zod'
 
 export const PeopleStorageLimits = Object.freeze({
@@ -42,39 +46,23 @@ const TemplateMetadataShape = {
 const PersonTemplateSchema = z.strictObject({
   id: PersonTemplateIdSchema,
   version: z.number().int().positive().safe(),
-  origin: z.literal('custom'),
+  origin: z.literal('server'),
   ...TemplateMetadataShape,
 })
 
-export const SystemPersonTemplateDocumentSchema = z.strictObject({
-  metadata: PersonTemplateSchema.omit({ origin: true, configuration: true }).extend({
-    capabilities: PersonConfigurationSchema.shape.capabilities,
-  }),
-  instructions: PersonConfigurationSchema.shape.instructions,
-})
-
-export const PersonTemplateSaveRequestSchema = z
-  .strictObject({
-    id: z.string().uuid().nullable(),
-    expectedVersion: z.number().int().nonnegative().safe(),
-    ...TemplateMetadataShape,
-  })
-  .refine((request) => request.id !== null || request.expectedVersion === 0)
+export const PersonTemplateCatalogResponseSchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  templates: z
+    .array(PersonTemplateSchema)
+    .max(1000)
+    .refine(
+      (templates) => new Set(templates.map((template) => template.id)).size === templates.length
+    ),
+}) satisfies z.ZodType<PersonTemplateCatalogResponse>
 
 export const PersonCloneRequestSchema = z.strictObject({
   sourcePersonId: PersonIdSchema,
   name: z.string().trim().min(1).max(80),
-})
-
-export const PeopleTemplateStateSchema = z.strictObject({
-  version: z.literal(2),
-  accountHash: z.string().regex(/^[a-f0-9]{64}$/u),
-  templates: z
-    .array(PersonTemplateSchema)
-    .max(PeopleStorageLimits.people)
-    .refine(
-      (templates) => new Set(templates.map((template) => template.id)).size === templates.length
-    ),
 })
 
 export const PersonSchema = z.strictObject({
@@ -105,6 +93,16 @@ export const PeopleStateSchema = z.strictObject({
 })
 
 /** 复制全部可变成员，模板与人员之间不共享可写配置。 */
+export function createPersonTemplateSnapshot(template: PersonTemplate): PersonTemplate {
+  return Object.freeze({
+    ...template,
+    categoryPath: Object.freeze([...template.categoryPath]),
+    tags: Object.freeze([...template.tags]),
+    configuration: createPersonConfigurationSnapshot(template.configuration),
+  })
+}
+
+/** 创建时复制配置，后续服务器简历更新不会改动本地人员。 */
 export function createPersonConfigurationSnapshot(
   configuration: PersonConfiguration
 ): PersonConfiguration {

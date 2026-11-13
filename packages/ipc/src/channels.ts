@@ -99,7 +99,8 @@ export enum IpcChannel {
   System_RequestCapabilityPermission = 'system:request-capability-permission',
 
   // 人员管理
-  People_GetCatalog = 'people:get-catalog',
+  People_List = 'people:list',
+  People_ListTemplates = 'people:list-templates',
   People_Create = 'people:create',
   People_Changed = 'people:changed',
 

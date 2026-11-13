@@ -1087,7 +1087,7 @@ if (process.argv[2] === 'memory') {
 if (process.argv[2] === 'people') {
   const { createPeopleIpc } = await import(resolve(root, 'src/main/adapters/ipc/PeopleIpc.ts'))
   const template = {
-    id: 'c44e379e-d1bb-47d5-9db3-3c07bd3d458a', version: 1, origin: 'custom',
+    id: 'c44e379e-d1bb-47d5-9db3-3c07bd3d458a', version: 1, origin: 'server',
     name: 'Test template', description: 'Configuration used by the test.', categoryPath: [], tags: [],
     configuration: {
       instructions: 'Complete the requested task.',
@@ -1100,7 +1100,8 @@ if (process.argv[2] === 'people') {
   const broadcast = typedIpc.renderer.broadcast
   typedIpc.renderer.broadcast = (...args) => changes.push(args)
   const release = createIpcRegistry({ adapters: [createPeopleIpc({
-    catalog: async () => ({ templates: [template], people: [] }),
+    list: async () => [],
+    listTemplates: async () => [template],
     create: async (request) => { calls.push(request); return person },
   })] }).register()
   try {
@@ -1112,8 +1113,11 @@ if (process.argv[2] === 'people') {
     assert.deepEqual(created, { ok: true, data: person })
     assert.deepEqual(calls, [{ templateId: template.id, name: 'Analyst' }])
     assert.deepEqual(changes, [[IpcChannel.People_Changed, undefined]])
-    assert.equal((await handlers.get(IpcChannel.People_GetCatalog)(event('https://evil.example'))).ok, false)
-    assert.deepEqual([...handlers.keys()].sort(), [IpcChannel.People_GetCatalog, IpcChannel.People_Create].sort())
+    assert.equal((await handlers.get(IpcChannel.People_List)(event('https://evil.example'))).ok, false)
+    assert.equal((await handlers.get(IpcChannel.People_ListTemplates)(event('https://evil.example'))).ok, false)
+    assert.deepEqual(await handlers.get(IpcChannel.People_List)(trusted), { ok: true, data: [] })
+    assert.deepEqual(await handlers.get(IpcChannel.People_ListTemplates)(trusted), { ok: true, data: [template] })
+    assert.deepEqual([...handlers.keys()].sort(), [IpcChannel.People_List, IpcChannel.People_ListTemplates, IpcChannel.People_Create].sort())
   } finally {
     release()
     typedIpc.renderer.broadcast = broadcast

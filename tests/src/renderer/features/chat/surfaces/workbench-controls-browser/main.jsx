@@ -50,7 +50,7 @@ window.controlsProof = {
   invoke(channel, ...args) {
     calls.push({ channel, args: structuredClone(args) })
     const request = args[0]
-    if (channel === IpcChannel.People_GetCatalog) return Result.ok({ templates: [], people })
+    if (channel === IpcChannel.People_List) return Result.ok(people)
     if (channel === IpcChannel.Desktop_GetSpaceOverview) return Result.ok(structuredClone(overview))
     if (channel === IpcChannel.System_PickDirectory) return Result.ok(projectPath)
     if (channel === IpcChannel.Project_AddRoot || channel === IpcChannel.Project_SetActiveRoot) {

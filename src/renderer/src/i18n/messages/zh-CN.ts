@@ -966,10 +966,8 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
    */
   errors: {
     people: {
-      systemCatalogInvalid: '内置人才简历无法加载，请检查应用资源后重试。',
+      serverCatalogInvalid: '服务器人才库数据无法加载，请稍后重试。',
       templateNotFound: '找不到该身份模板，请刷新后重试。',
-      templateConflict: '模板已更新，请重新打开后编辑。',
-      invalidTemplate: '模板内容无效，请检查名称与配置。',
       invalidRequest: '请选择简历，填写不超过 80 个字符的姓名，并检查个性化配置。',
       invalidPersonId: '人员标识无效，请重新选择人员。',
       personNotFound: '当前账号中不存在该成员，请刷新团队列表。',

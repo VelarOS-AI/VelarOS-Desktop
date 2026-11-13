@@ -10,6 +10,7 @@ import {
   type CloudPasswordSession,
   type CloudVelarManagedModelConfig,
   type CloudWebsitePageTarget,
+  type PersonTemplate,
 } from '@velaros/ipc'
 
 import { isNull, Log, toNullable } from '@velaros-ai/velaros/core'
@@ -38,6 +39,10 @@ import {
   requireTrustedGoogleUrl,
   WebsitePagePaths,
 } from '../../domain/rules/AccountSession'
+import {
+  createPersonTemplateSnapshot,
+  PersonTemplateCatalogResponseSchema,
+} from '../../domain/rules/PeopleRules'
 import type {
   AuthorizedJsonOptions,
   CloudAccountHttpClient,
@@ -328,6 +333,21 @@ export class CloudAccountService implements CloudAccountServiceApi {
   }
 
   /** 公开模型价格只用于本地估算用户所选服务商的成本，不代表 Velar 计费能力。 */
+  public async listPersonTemplates(): Promise<readonly PersonTemplate[]> {
+    const response = await this.#authorizedJson<unknown>('/v1/people/templates')
+    const catalog = PersonTemplateCatalogResponseSchema.safeParse(response)
+    if (!catalog.success)
+      throw userFacingError(
+        'VALIDATION',
+        'Server person template catalog is invalid.',
+        {
+          key: 'errors.people.serverCatalogInvalid',
+        },
+        { cause: catalog.error }
+      )
+    return Object.freeze(catalog.data.templates.map(createPersonTemplateSnapshot))
+  }
+
   public async getPublicModelCostCatalog(): Promise<ModelPricingCatalog> {
     this.#requireConfigured()
     if (

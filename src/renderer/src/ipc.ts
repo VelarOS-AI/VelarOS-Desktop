@@ -182,7 +182,8 @@ export const rendererIpc = {
     submitGuideResult: (result) => invokeIpc(IpcChannel.Onboarding_GuideResult, result),
   },
   people: {
-    getPeopleCatalog: () => invokeIpc(IpcChannel.People_GetCatalog),
+    listPeople: () => invokeIpc(IpcChannel.People_List),
+    listPersonTemplates: () => invokeIpc(IpcChannel.People_ListTemplates),
     createPerson: (request) => invokeIpc(IpcChannel.People_Create, request),
     onPeopleChanged: (listener) => onIpc(IpcChannel.People_Changed, listener),
   },

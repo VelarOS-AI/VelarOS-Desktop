@@ -35,7 +35,6 @@ import { FeatureImport } from '../../infrastructure/storage/FeatureImport'
 import { FeedbackLogReader } from '../../infrastructure/storage/FeedbackLogReader'
 import { PeopleStore } from '../../infrastructure/storage/PeopleStore'
 import { PluginStore } from '../../infrastructure/storage/PluginStore'
-import { SystemPersonTemplateCatalog } from '../../infrastructure/storage/SystemPersonTemplateCatalog'
 import { WebEngineBackoffStore } from '../../infrastructure/storage/WebEngineBackoffStore'
 
 import { assembleAccount } from './account'
@@ -94,9 +93,7 @@ class MainComposition {
 
     const people = new PeopleService({
       store: new PeopleStore(join(storagePathService.getDataRootDir(), 'storage', 'people')),
-      templates: new SystemPersonTemplateCatalog(
-        join(app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'resources'), 'people')
-      ),
+      templates: { list: () => account.cloudAccountService.listPersonTemplates() },
       account: account.currentAccountId,
       access: sessionAccess,
     })

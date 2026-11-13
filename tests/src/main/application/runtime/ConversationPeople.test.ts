@@ -67,12 +67,12 @@ async function fixture() {
   access.setAuthenticated(true)
   let account = 'first-account'
   const people = new PeopleService({
-    templates: { list: async () => [] },
+    templates: { list: async () => [createPersonTemplateFixture()] },
     store: new PeopleStore(join(root, 'people')),
     account: () => account,
     access,
   })
-  const template = await people.saveTemplate(createPersonTemplateFixture())
+  const template = createPersonTemplateFixture()
   const shells = createShellHostRegistry()
   const opened: ConversationWorkspaceOptions[] = []
   const controls: ConversationControlOptions[] = []
@@ -335,7 +335,7 @@ test('执行固定本轮人员与提供方，后续请求使用当前人员上�
   await expect(ordinary.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
 
   f.switchAccount('second-account')
-  const otherTemplate = await f.people.saveTemplate(createPersonTemplateFixture())
+  const otherTemplate = createPersonTemplateFixture()
   const other = await f.people.create({ templateId: otherTemplate.id, name: '另一测试人员' })
   const foreign = f.runtime.resolve('session').submit(request('session', other.id))
   await expect(foreign.accepted).rejects.toMatchObject({ code: 'PERMISSION' })

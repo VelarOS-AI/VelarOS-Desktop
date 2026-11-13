@@ -24,12 +24,12 @@ async function fixture() {
   access.setAuthenticated(true)
   let account = 'first-account'
   const people = new PeopleService({
-    templates: { list: async () => [] },
+    templates: { list: async () => [createPersonTemplateFixture()] },
     store: new PeopleStore(join(root, 'people')),
     account: () => account,
     access,
   })
-  const template = await people.saveTemplate(createPersonTemplateFixture())
+  const template = createPersonTemplateFixture()
   const person = await people.create({ templateId: template.id, name: '测试人员' })
   const settings: SystemMemoryConfig = {
     enabled: true,
@@ -129,7 +129,7 @@ test('local memory follows the same Person across tasks and rejects a different 
   f.switchAccount('second-account')
   await expect(service.forRun(f.person.id)).rejects.toMatchObject({ code: 'NOT_FOUND' })
   await expect(first.list()).rejects.toMatchObject({ code: 'AUTH' })
-  const template = await f.people.saveTemplate(createPersonTemplateFixture())
+  const template = createPersonTemplateFixture()
   const other = await f.people.create({ templateId: template.id, name: '另一测试人员' })
   expect((await (await service.forRun(other.id))!.list()).records).toEqual([])
 })

@@ -7,12 +7,15 @@ import { type IpcAdapter, IpcEndpoint } from './IpcEndpoint'
 import { typedIpc } from './IpcTransport'
 
 class PeopleIpc extends IpcEndpoint implements IpcAdapter {
-  public constructor(private readonly people: Pick<PeopleServiceApi, 'catalog' | 'create'>) {
+  public constructor(
+    private readonly people: Pick<PeopleServiceApi, 'list' | 'listTemplates' | 'create'>
+  ) {
     super()
   }
 
   protected registerHandlers(): void {
-    this.handleResult(IpcChannel.People_GetCatalog, () => this.people.catalog())
+    this.handleResult(IpcChannel.People_List, () => this.people.list())
+    this.handleResult(IpcChannel.People_ListTemplates, () => this.people.listTemplates())
     this.handleResult(IpcChannel.People_Create, async (_event, request) => {
       const person = await this.people.create(request)
       typedIpc.renderer.broadcast(IpcChannel.People_Changed, undefined)
@@ -21,6 +24,8 @@ class PeopleIpc extends IpcEndpoint implements IpcAdapter {
   }
 }
 
-export function createPeopleIpc(people: Pick<PeopleServiceApi, 'catalog' | 'create'>): IpcAdapter {
+export function createPeopleIpc(
+  people: Pick<PeopleServiceApi, 'list' | 'listTemplates' | 'create'>
+): IpcAdapter {
   return new PeopleIpc(people)
 }

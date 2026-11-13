@@ -11,7 +11,7 @@ const boundaryModules = {
   '@/runtime/account/CloudAccountContext': `export function useCloudAccount() { return { state: { status: 'ready', snapshot: { account: { id: 'memory-browser-account' } } } } }`,
   '@/ipc': `export const rendererIpc = {
     people: {
-      getPeopleCatalog: () => window.memoryProof.request('people', {}),
+      listPeople: () => window.memoryProof.request('people', {}),
       onPeopleChanged: listener => window.memoryProof.on('people', listener),
     },
     app: { account: {

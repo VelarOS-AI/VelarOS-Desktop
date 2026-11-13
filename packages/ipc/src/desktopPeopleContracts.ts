@@ -18,7 +18,7 @@ export interface PersonTemplate {
   readonly description: string
   readonly categoryPath: readonly string[]
   readonly tags: readonly string[]
-  readonly origin: 'system' | 'custom'
+  readonly origin: 'server'
   readonly configuration: PersonConfiguration
 }
 
@@ -34,9 +34,9 @@ export interface Person {
   readonly configuration: PersonConfiguration
 }
 
-export interface PeopleCatalog {
+export interface PersonTemplateCatalogResponse {
+  readonly schemaVersion: 1
   readonly templates: readonly PersonTemplate[]
-  readonly people: readonly Person[]
 }
 
 export interface PersonCreateRequest {
@@ -45,16 +45,6 @@ export interface PersonCreateRequest {
   extraInstructions?: string
   responseStyle?: PersonConfiguration['preferences']['responseStyle']
   capabilities?: readonly string[]
-}
-
-export interface PersonTemplateSaveRequest {
-  id: Nullable<string>
-  expectedVersion: number
-  name: string
-  description: string
-  categoryPath: string[]
-  tags: string[]
-  configuration: PersonConfiguration
 }
 
 /** 复制创建配置，生成独立人员及空记忆主体；不表示经验复制。 */

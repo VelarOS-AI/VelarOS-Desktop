@@ -86,7 +86,7 @@ import type {
   PersonMemoryRemoveRequest,
   PersonMemoryWriteReceipt,
 } from './desktopMemoryContracts'
-import type { PeopleCatalog, Person, PersonCreateRequest } from './desktopPeopleContracts'
+import type { Person, PersonCreateRequest, PersonTemplate } from './desktopPeopleContracts'
 import {
   type DesktopProjectFilesChangedEvent,
   type DesktopProjectGitStatus,
@@ -316,7 +316,8 @@ export type IpcRequestContracts = {
     { id: PluginPermissionId },
     Result<PluginPermissionStatus>
   >
-  [IpcChannel.People_GetCatalog]: IpcRequestContract<void, Result<PeopleCatalog>>
+  [IpcChannel.People_List]: IpcRequestContract<void, Result<readonly Person[]>>
+  [IpcChannel.People_ListTemplates]: IpcRequestContract<void, Result<readonly PersonTemplate[]>>
   [IpcChannel.People_Create]: IpcRequestContract<PersonCreateRequest, Result<Person>>
   [IpcChannel.Memory_ListEntries]: IpcRequestContract<
     PersonMemoryListRequest,

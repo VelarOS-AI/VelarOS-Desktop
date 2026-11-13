@@ -57,7 +57,7 @@ export function ChatTopBarControls({
   const [open, setOpen] = useState(false)
   const [pickingPerson, setPickingPerson] = useState(false)
   const [query, setQuery] = useState('')
-  const instances = people.catalog?.people ?? []
+  const instances = people.people ?? []
   const selected = instances.find((person) => person.id === session.personId)
   const visible = instances.filter((person) =>
     [person.name, person.specialty]

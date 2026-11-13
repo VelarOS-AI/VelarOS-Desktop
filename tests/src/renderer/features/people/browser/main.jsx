@@ -7,7 +7,7 @@ import { MemoryRouter } from 'react-router-dom'
 
 import { Result } from '@velaros-ai/velaros/core/result'
 
-import { SystemPersonTemplates } from '@test/peopleCatalog'
+import { ServerPersonTemplates } from '@test/peopleCatalog'
 import '@/errors'
 import { PeopleSurface } from '@/features/people/PeopleSurface'
 import { I18nContext } from '@/i18n/core/I18nContext'
@@ -37,15 +37,15 @@ function catalog() {
     templates:
       account.state.snapshot.account.id === 'other-account'
         ? [
-            ...SystemPersonTemplates,
+            ...ServerPersonTemplates,
             {
-              ...SystemPersonTemplates[0],
+              ...ServerPersonTemplates[0],
               id: 'e6b2f0c9-c89e-4d54-9ddb-ce300c4841b6',
-              origin: 'custom',
+              origin: 'server',
               name: '新账号专属简历',
             },
           ]
-        : SystemPersonTemplates,
+        : ServerPersonTemplates,
     people: [],
   }
 }
@@ -63,8 +63,8 @@ window.peopleProof = {
   releaseRead() {
     pending.shift()?.()
   },
-  changePeople() {
-    emit('people')
+  refreshTemplates() {
+    document.querySelector('section[aria-label="人才库"] button[aria-label="刷新"]').click()
   },
   updateAccount(id = 'people-browser-account') {
     account = { state: { status: 'ready', snapshot: { account: { id } } } }
@@ -78,8 +78,9 @@ window.peopleProof = {
   },
   invoke(method, request) {
     calls.push({ method, request: structuredClone(request) })
-    if (method === 'getPeopleCatalog') {
-      const result = Result.ok(catalog())
+    if (method === 'listPeople') return Promise.resolve(Result.ok([]))
+    if (method === 'listPersonTemplates') {
+      const result = Result.ok(catalog().templates)
       if (holdNextRead) {
         holdNextRead = false
         return new Promise((resolve) => pending.push(() => resolve(result)))
@@ -91,7 +92,7 @@ window.peopleProof = {
   message: i18n.t,
   snapshot() {
     return {
-      templates: structuredClone(SystemPersonTemplates),
+      templates: structuredClone(ServerPersonTemplates),
       people: [],
       calls: structuredClone(calls),
       pending: pending.length,

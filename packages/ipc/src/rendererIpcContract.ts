@@ -93,7 +93,7 @@ import type {
   PersonMemoryRemoveRequest,
   PersonMemoryWriteReceipt,
 } from './desktopMemoryContracts'
-import type { PeopleCatalog, Person, PersonCreateRequest } from './desktopPeopleContracts'
+import type { Person, PersonCreateRequest, PersonTemplate } from './desktopPeopleContracts'
 import {
   type DesktopProjectFilesChangedEvent,
   type DesktopProjectGitStatus,
@@ -167,7 +167,8 @@ export interface RendererIpcBridge {
 }
 
 interface RendererIpcMethodTable {
-  getPeopleCatalog: () => Promise<Result<PeopleCatalog>>
+  listPeople: () => Promise<Result<readonly Person[]>>
+  listPersonTemplates: () => Promise<Result<readonly PersonTemplate[]>>
   createPerson: (request: PersonCreateRequest) => Promise<Result<Person>>
   onPeopleChanged: (listener: () => void) => () => void
   getUpdateState: () => Promise<Result<DesktopUpdateState>>
@@ -398,7 +399,9 @@ interface RendererIpcMethodTable {
 type RendererIpcMethodPick<K extends keyof RendererIpcMethodTable> = Pick<RendererIpcMethodTable, K>
 
 export interface RendererIpcApi {
-  people: RendererIpcMethodPick<'getPeopleCatalog' | 'createPerson' | 'onPeopleChanged'>
+  people: RendererIpcMethodPick<
+    'listPeople' | 'listPersonTemplates' | 'createPerson' | 'onPeopleChanged'
+  >
   app: RendererIpcMethodPick<
     | 'getUpdateState'
     | 'checkForUpdates'

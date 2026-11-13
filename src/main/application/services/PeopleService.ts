@@ -1,12 +1,5 @@
 /** 人员目录与创建流程，所有异步操作绑定准入时的账号和登录租约。 */
-import type {
-  PeopleCatalog,
-  Person,
-  PersonCloneRequest,
-  PersonCreateRequest,
-  PersonTemplate,
-  PersonTemplateSaveRequest,
-} from '@velaros/ipc'
+import type { Person, PersonCloneRequest, PersonCreateRequest, PersonTemplate } from '@velaros/ipc'
 
 import { userFacingError } from '@shared/UserFacingError'
 
@@ -15,25 +8,22 @@ import {
   PersonConfigurationSchema,
   PersonCreateRequestSchema,
   PersonIdSchema,
-  PersonTemplateSaveRequestSchema,
 } from '../../domain/rules/PeopleRules'
 import type { PeopleStore } from '../../infrastructure/storage/PeopleStore'
-import type { SystemPersonTemplateCatalog } from '../../infrastructure/storage/SystemPersonTemplateCatalog'
 import type { SessionAccessApi } from '../runtime/SessionAccess'
 
 interface PeopleServiceOptions {
-  store: Pick<PeopleStore, 'list' | 'create' | 'listTemplates' | 'saveTemplate'>
-  templates: Pick<SystemPersonTemplateCatalog, 'list'>
+  store: Pick<PeopleStore, 'list' | 'create'>
+  templates: { list(): Promise<readonly PersonTemplate[]> }
   account(): Nullable<string>
   access: Pick<SessionAccessApi, 'createLease'>
 }
 
 export interface PeopleServiceApi {
   list(): Promise<readonly Person[]>
-  catalog(): Promise<PeopleCatalog>
+  listTemplates(): Promise<readonly PersonTemplate[]>
   create(request: PersonCreateRequest): Promise<Person>
   get(personId: string): Promise<Person>
-  saveTemplate(request: PersonTemplateSaveRequest): Promise<PersonTemplate>
   clone(request: PersonCloneRequest): Promise<Person>
 }
 
@@ -47,17 +37,11 @@ export class PeopleService implements PeopleServiceApi {
     return people
   }
 
-  public async catalog(): Promise<PeopleCatalog> {
+  public async listTemplates(): Promise<readonly PersonTemplate[]> {
     const authorization = this.authorize()
-    const [people, templates] = await Promise.all([
-      this.options.store.list(authorization.account, authorization.assertCurrent),
-      this.readTemplates(authorization.account, authorization.assertCurrent),
-    ])
+    const templates = await this.options.templates.list()
     authorization.assertCurrent()
-    return Object.freeze({
-      templates,
-      people,
-    })
+    return templates
   }
 
   public async create(request: PersonCreateRequest): Promise<Person> {
@@ -70,9 +54,9 @@ export class PeopleService implements PeopleServiceApi {
         { key: 'errors.people.invalidRequest' },
         { cause: parsed.error }
       )
-    const template = (
-      await this.readTemplates(authorization.account, authorization.assertCurrent)
-    ).find((candidate) => candidate.id === parsed.data.templateId)
+    const template = (await this.options.templates.list()).find(
+      (candidate) => candidate.id === parsed.data.templateId
+    )
     authorization.assertCurrent()
     if (!template)
       throw userFacingError(
@@ -111,27 +95,6 @@ export class PeopleService implements PeopleServiceApi {
     )
     authorization.assertCurrent()
     return person
-  }
-
-  public async saveTemplate(request: PersonTemplateSaveRequest): Promise<PersonTemplate> {
-    const authorization = this.authorize()
-    const parsed = PersonTemplateSaveRequestSchema.safeParse(request)
-    if (!parsed.success)
-      throw userFacingError(
-        'VALIDATION',
-        'Person template does not match the current metadata contract.',
-        {
-          key: 'errors.people.invalidTemplate',
-        },
-        { cause: parsed.error }
-      )
-    const template = await this.options.store.saveTemplate(
-      authorization.account,
-      parsed.data,
-      authorization.assertCurrent
-    )
-    authorization.assertCurrent()
-    return template
   }
 
   public async clone(request: PersonCloneRequest): Promise<Person> {
@@ -180,18 +143,6 @@ export class PeopleService implements PeopleServiceApi {
         key: 'errors.people.personNotFound',
       })
     return person
-  }
-
-  private async readTemplates(
-    account: string,
-    assertCurrent: () => void
-  ): Promise<readonly PersonTemplate[]> {
-    const [system, custom] = await Promise.all([
-      this.options.templates.list(),
-      this.options.store.listTemplates(account, assertCurrent),
-    ])
-    assertCurrent()
-    return Object.freeze([...system, ...custom])
   }
 
   private authorize(): { account: string; assertCurrent(): void } {

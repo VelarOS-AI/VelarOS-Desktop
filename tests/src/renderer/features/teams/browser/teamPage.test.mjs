@@ -3,23 +3,19 @@ import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { fileURLToPath } from 'node:url'
 
 import tailwindcss from '@tailwindcss/vite'
 
-import { SystemPersonTemplateCatalog } from '../../../../../../src/main/infrastructure/storage/SystemPersonTemplateCatalog'
+import templates from '../../../../../fixtures/personTemplates.json'
 import { withRendererBrowser } from '../../../fixtures/rendererBrowser.mjs'
 
-const templates = await new SystemPersonTemplateCatalog(
-  fileURLToPath(new URL('../../../../../../resources/people', import.meta.url))
-).list()
 const boundaryModules = {
-  '@test/peopleCatalog': `export const SystemPersonTemplates = ${JSON.stringify(templates)}`,
+  '@test/peopleCatalog': `export const ServerPersonTemplates = ${JSON.stringify(templates)}`,
   '@/runtime/account/CloudAccountContext': `export function useCloudAccount() { return { state: { status: 'ready', snapshot: { account: { id: 'members-browser-proof' } } } } }`,
   '@/contexts/GlobalMessageContext': `export function useGlobalMessage() { return { error: () => {} } }`,
   '@/hooks/app/provider/AppConfigProvider': `export function useAppConfig() { return { memory: { config: { enabled: true, provider: 'local', mem0: { apiKey: '' } }, isReady: true, isLoading: false, isSaving: false, issue: null } } }`,
   '@/ipc': `const call=(kind,request)=>Promise.resolve(window.teamUiProof.invoke(kind,request));const listen=(kind,handler)=>window.teamUiProof.subscribe(kind,handler);
-    export const rendererIpc={people:{getPeopleCatalog:()=>call('people.catalog'),createPerson:request=>call('people.create',request),onPeopleChanged:handler=>listen('people',handler)},
+    export const rendererIpc={people:{listPeople:()=>call('people.list'),listPersonTemplates:()=>call('templates.list'),createPerson:request=>call('people.create',request),onPeopleChanged:handler=>listen('people',handler)},
     settings:{listFeatures:()=>call('features.list'),onFeaturesChanged:handler=>listen('features',handler),listMemoryEntries:request=>call('memory.entries',request)},
     app:{account:{onCloudAccountSnapshotChanged:handler=>listen('account',handler),onCloudAccountSessionInvalidated:handler=>listen('invalidated',handler)}}};`,
 }
@@ -54,7 +50,14 @@ test(
         )
         const members = page.getByRole('region', { name: '我的成员', exact: true })
         assert.equal(await members.getByRole('button', { name: '招募', exact: true }).count(), 0)
+        assert.equal(
+          (await page.evaluate(() => window.teamUiProof.snapshot())).calls.filter(
+            (call) => call.kind === 'templates.list'
+          ).length,
+          0
+        )
         await page.getByRole('tab', { name: /^人才库/u }).click()
+        await page.getByRole('tab', { name: /^人才库/u, selected: true }).waitFor()
         assert.equal(
           await page.getByRole('tab', { name: /^人才库/u }).getAttribute('aria-selected'),
           'true'
@@ -131,6 +134,7 @@ test(
         assert(drawerBounds && drawerBounds.x > 0 && drawerBounds.x + drawerBounds.width === 1440)
         await page.keyboard.press('Escape')
         await memory.waitFor({ state: 'hidden' })
+        await page.waitForFunction(() => document.activeElement?.textContent?.trim() === '查看记忆')
         assert(
           await profile
             .getByRole('button', { name: '查看记忆', exact: true })
@@ -151,9 +155,13 @@ test(
         assert(!snapshot.people[1].configuration.instructions.includes('完成后先总结实现结果。'))
         assert(
           snapshot.calls.every((call) =>
-            ['people.catalog', 'people.create', 'features.list', 'memory.entries'].includes(
-              call.kind
-            )
+            [
+              'people.list',
+              'templates.list',
+              'people.create',
+              'features.list',
+              'memory.entries',
+            ].includes(call.kind)
           )
         )
         const search = page.getByRole('textbox', { name: '搜索成员', exact: true })
@@ -165,7 +173,7 @@ test(
           .getByRole('button')
         await search.fill('林澈')
         assert.equal(await memberRows.count(), 1)
-        const reads = snapshot.calls.filter((call) => call.kind === 'people.catalog').length
+        const reads = snapshot.calls.filter((call) => call.kind === 'people.list').length
         await page.getByRole('tab', { name: /^人才库/u }).click()
         const profileSearch = page.getByRole('textbox', { name: '搜索人才', exact: true })
         await profileSearch.fill(sample.name)
@@ -183,7 +191,20 @@ test(
         assert.equal(await profileSearch.inputValue(), sample.name)
         await page.getByRole('tab', { name: /^我的成员/u }).click()
         snapshot = await page.evaluate(() => window.teamUiProof.snapshot())
-        assert.equal(snapshot.calls.filter((call) => call.kind === 'people.catalog').length, reads)
+        assert.equal(snapshot.calls.filter((call) => call.kind === 'people.list').length, reads)
+        await page.evaluate(() => window.teamUiProof.disconnectTemplates())
+        await page.getByRole('tab', { name: /^人才库/u }).click()
+        await page.getByRole('alert').waitFor()
+        await page.getByRole('tab', { name: /^我的成员/u }).click()
+        await page.getByRole('alert').waitFor({ state: 'hidden' })
+        assert.equal(await page.getByRole('alert').count(), 0)
+        assert.equal(await memberRows.count(), 2)
+        assert.equal(
+          (await page.evaluate(() => window.teamUiProof.snapshot())).calls.filter(
+            (call) => call.kind === 'people.list'
+          ).length,
+          reads
+        )
         await search.fill('')
         const directory = process.env.VELAROS_TEST_SCREENSHOT_DIR
         if (directory) {

@@ -31,7 +31,7 @@ Feature 内部分开保存产品说明、操作知识和实现：
 
 ## 人员默认能力
 
-内置简历的 Markdown 配置头直接保存能力标识，例如：
+服务器简历的 Markdown 配置头直接保存能力标识，例如：
 
 ```yaml
 capabilities: ['@velaros-ai/skill-project', '@velaros-ai/skill-browser']

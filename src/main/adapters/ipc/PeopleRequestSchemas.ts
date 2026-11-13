@@ -7,6 +7,7 @@ import { EmptyArgsSchema, single } from './schemaPrimitives'
 import type { IpcRequestArgsSchema } from './types'
 
 export const PeopleIpcRequestArgSchemas = {
-  [IpcChannel.People_GetCatalog]: EmptyArgsSchema,
+  [IpcChannel.People_List]: EmptyArgsSchema,
+  [IpcChannel.People_ListTemplates]: EmptyArgsSchema,
   [IpcChannel.People_Create]: single(PersonCreateRequestSchema),
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>

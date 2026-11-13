@@ -1,8 +1,19 @@
 // 用途：真实简历创建与成员页面，仅替换账号、IPC 和全局通知边界。
 import './fixture.css'
 import '@velaros-ai/ui/styles/tokens/theme-light.css'
+// 招募与记忆均按需打开；夹具显式预加载这些原语，避免首次交互触发依赖预构建重载。
+import '@velaros-ai/ui/conversation'
+import '@velaros-ai/ui/primitives/display/Label'
+import '@velaros-ai/ui/primitives/forms/Select'
+import '@velaros-ai/ui/primitives/forms/Textarea'
+import '@velaros-ai/ui/primitives/overlays/Dialog'
+import '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
+import '@velaros-ai/ui/product/layout/Settings'
+import '@phosphor-icons/react/dist/csr/Trash'
+import '@phosphor-icons/react/dist/csr/X'
+import 'ahooks'
 
-import { SystemPersonTemplates } from '@test/peopleCatalog'
+import { ServerPersonTemplates } from '@test/peopleCatalog'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
@@ -20,11 +31,15 @@ const unhandled = []
 const pending = []
 let holdNext = false
 let failNext = false
+let templatesUnavailable = false
 const emit = (kind) => {
   for (const listener of listeners.get(kind) ?? []) listener()
 }
 window.addEventListener('unhandledrejection', (event) => unhandled.push(String(event.reason)))
 window.teamUiProof = {
+  disconnectTemplates() {
+    templatesUnavailable = true
+  },
   holdNextCreate() {
     holdNext = true
   },
@@ -59,7 +74,7 @@ window.teamUiProof = {
       0,
       people.length,
       ...(fullProfile ? samples.slice(0, 1) : samples).map((sample) => {
-        const template = SystemPersonTemplates.find(
+        const template = ServerPersonTemplates.find(
           (candidate) => candidate.name === sample.specialty
         )
         return {
@@ -89,8 +104,11 @@ window.teamUiProof = {
   },
   invoke(kind, request) {
     calls.push({ kind, request: structuredClone(request) })
-    if (kind === 'people.catalog')
-      return Result.ok(structuredClone({ templates: SystemPersonTemplates, people }))
+    if (kind === 'people.list') return Result.ok(structuredClone(people))
+    if (kind === 'templates.list') {
+      if (templatesUnavailable) throw Error('服务器人才库暂时不可用。')
+      return Result.ok(structuredClone(ServerPersonTemplates))
+    }
     if (kind === 'features.list')
       return Result.ok([{ id: 'sample-feature', name: '资料整理', installed: true }])
     if (kind === 'memory.entries') {
@@ -130,7 +148,7 @@ window.teamUiProof = {
         throw Error('本次创建失败，请重试。')
       }
       const commit = () => {
-        const template = SystemPersonTemplates.find((profile) => profile.id === request.templateId)
+        const template = ServerPersonTemplates.find((profile) => profile.id === request.templateId)
         const person = {
           id: crypto.randomUUID(),
           name: request.name,

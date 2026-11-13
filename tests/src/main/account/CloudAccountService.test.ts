@@ -30,6 +30,7 @@ import type {
   HttpClientApi,
   JsonRequestOptions,
 } from '../../../../src/main/infrastructure/HttpClient'
+import { createPersonTemplateFixture } from '../../../fixtures/personTemplate'
 
 import { accountRuntime } from './accountRuntime.fixture'
 
@@ -158,6 +159,42 @@ function createService(
     ...overrides,
   })
 }
+
+void test('server talent catalog uses the authenticated Cloud route and validates every profile', async () => {
+  const template = createPersonTemplateFixture()
+  let response: unknown = { schemaVersion: 1, templates: [template] }
+  const requests: JsonRequestOptions[] = []
+  const service = createService(
+    async () => Session,
+    async (request) => {
+      requests.push(request)
+      return response
+    }
+  )
+  const templates = await service.listPersonTemplates()
+  assert.deepEqual(templates, [template])
+  assert.equal(requests[0].url, 'https://cloud.example.com/api/v1/people/templates')
+  assert.equal(requests[0].headers?.Authorization, 'Bearer access-token')
+  assert(Object.isFrozen(templates[0].configuration))
+  assert(Object.isFrozen(templates[0].categoryPath))
+  for (const invalid of [
+    { schemaVersion: 2, templates: [template] },
+    { schemaVersion: 1, templates: [template, template] },
+    { schemaVersion: 1, templates: [{ ...template, origin: 'system' }] },
+    {
+      schemaVersion: 1,
+      templates: [{ ...template, configuration: { ...template.configuration, instructions: '' } }],
+    },
+  ]) {
+    response = invalid
+    await assert.rejects(
+      service.listPersonTemplates(),
+      (error) => error instanceof AppError && error.code === 'VALIDATION'
+    )
+  }
+  response = { schemaVersion: 1, templates: [] }
+  assert.deepEqual(await service.listPersonTemplates(), [])
+})
 
 async function nextTurn(): Promise<void> {
   await new Promise<void>((resolve) => setImmediate(resolve))

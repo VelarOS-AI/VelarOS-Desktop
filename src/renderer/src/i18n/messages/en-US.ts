@@ -1008,11 +1008,8 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
   },
   errors: {
     people: {
-      systemCatalogInvalid:
-        'Bundled profiles could not be loaded. Check application resources and try again.',
+      serverCatalogInvalid: 'The server talent library could not be loaded. Try again later.',
       templateNotFound: 'Identity template not found. Refresh and try again.',
-      templateConflict: 'The template has changed. Reopen it before editing.',
-      invalidTemplate: 'Invalid template. Check its name and configuration.',
       invalidRequest:
         'Choose a profile, enter a name of up to 80 characters, and check the personal configuration.',
       invalidPersonId: 'The person identity is invalid. Select a person again.',

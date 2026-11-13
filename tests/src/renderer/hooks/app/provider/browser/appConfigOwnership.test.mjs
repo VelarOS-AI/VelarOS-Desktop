@@ -25,7 +25,7 @@ const boundaryModules = {
       listMemoryEntries: async request => ports().memory.listEntries(request),
       removeMemoryEntry: async request => ports().memory.remove(request),
     }, people: {
-      getPeopleCatalog: async () => ports().people.catalog(),
+      listPeople: async () => ports().people.catalog(),
       onPeopleChanged: () => () => {},
     }, app: { account: {
       onCloudAccountSnapshotChanged: () => () => {},
