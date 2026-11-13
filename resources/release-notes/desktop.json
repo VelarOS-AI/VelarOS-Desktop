@@ -3,6 +3,42 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.4",
+      "releasedAt": "2026-11-13",
+      "title": {
+        "zh": "人才中心与人物协作",
+        "en": "Talent center and person collaboration"
+      },
+      "added": {
+        "zh": [
+          "团队与人才库合并为人才中心，提供紧凑的列表与档案布局、稳定人物头像和独立搜索。",
+          "人才库公开从服务器获取，招募后的成员保存为本地独立快照；本地成员与记忆免登录使用。",
+          "成员档案可打开记忆时间线，支持查看、分页和删除；设置页集中管理记忆提供方。",
+          "统一聊天与工作台，可为会话绑定或更换人物；人物子任务和已有会话之间可协作，各自保持独立上下文与人物记忆。"
+        ],
+        "en": [
+          "Combine teams and the talent library in a compact talent center with list and profile views, stable portraits and separate searches.",
+          "Read the public talent library from the server and keep recruited members as independent local snapshots. Local members and memories work without signing in.",
+          "Open a member memory timeline to inspect, paginate and delete entries, with memory provider configuration in Settings.",
+          "Unify chat and the workbench with optional person binding and switching. Person-bound child tasks and existing conversations can collaborate while keeping private contexts and person memories separate."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "恢复未登录时使用本地模型进行普通聊天、文件操作、子任务和会话协作。",
+          "恢复浏览器界面与导航交互，为子任务分配独立页面，并修正首页、视口、地址及页面重载状态。",
+          "完善工作台项目与文件面板、人物切换时的可见资料交接，以及能力详情展示。",
+          "升级至 Platform v0.7.13。本次使用新的本机成员目录和记忆范围，旧账号目录原件保留，不自动迁移。"
+        ],
+        "en": [
+          "Restore ordinary chat, file operations, child tasks and conversation collaboration with locally configured models while signed out.",
+          "Restore browser navigation and controls, give child tasks separate pages, and correct home, viewport, address and reload state.",
+          "Improve workbench project and file panels, visible handoff when switching people, and capability details.",
+          "Upgrade to Platform v0.7.13. This release uses a new local member directory and memory scope; original account directories remain untouched and are not migrated automatically."
+        ]
+      }
+    },
+    {
       "version": "0.3.3",
       "releasedAt": "2026-11-07",
       "title": {
