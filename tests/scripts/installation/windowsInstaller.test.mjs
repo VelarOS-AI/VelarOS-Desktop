@@ -70,7 +70,6 @@ test(
         minify: true,
       })
       const header = `Unicode true
-!include MUI2.nsh
 !include LogicLib.nsh
 !define isUpdated '0 = 1'
 RequestExecutionLevel user
@@ -85,7 +84,10 @@ InstallDir "${program}"
 OutFile "${install}"
 !include "${include}"
 !insertmacro customPageAfterChangeDir
-Page instfiles
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "English"
+!insertmacro MUI_LANGUAGE "SimpChinese"
+!insertmacro customHeader
 Function .onInit
   !insertmacro customInit
 FunctionEnd
@@ -98,7 +100,7 @@ Section
 SectionEnd
 `
       )
-      run(compiler, ['/V2', script])
+      run(compiler, ['/WX', '/V2', script])
       run(install, ['/S', `/DATA_DIR="${data}"`])
       const readLocation = () =>
         new TextDecoder('utf-16le').decode(readFileSync(join(defaults, 'data-root.path'))).trim()
@@ -117,7 +119,10 @@ OutFile "${seed}"
 !define BUILD_UNINSTALLER
 !include "${include}"
 !insertmacro customUnWelcomePage
-UninstPage instfiles
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "English"
+!insertmacro MUI_LANGUAGE "SimpChinese"
+!insertmacro customHeader
 Function un.onInit
   !insertmacro customUnInit
 FunctionEnd
@@ -129,7 +134,7 @@ Section Uninstall
 SectionEnd
 `
       )
-      run(compiler, ['/V2', script])
+      run(compiler, ['/WX', '/V2', script])
       run(seed, ['/S'])
       const uninstall = join(program, 'Uninstall-fixture.exe')
       // _?= disables NSIS self-copy so the process result also waits for the real uninstall section.

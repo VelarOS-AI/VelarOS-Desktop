@@ -3,7 +3,7 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
-      "version": "0.3.6",
+      "version": "0.3.7",
       "releasedAt": "2026-11-18",
       "title": {
         "zh": "安装与数据管理",
