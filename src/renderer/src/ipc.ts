@@ -198,6 +198,8 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.Config_Set, ConfigKey.BROWSER, config) as Promise<
         Result<DesktopBrowserConfig>
       >,
+    getTavilyConfigured: () => invokeIpc(IpcChannel.Config_GetTavilyConfigured),
+    setTavilyApiKey: (apiKey) => invokeIpc(IpcChannel.Config_SetTavilyApiKey, apiKey),
     getChatConfig: () =>
       invokeIpc(IpcChannel.Config_Get, ConfigKey.CHAT) as Promise<Result<ChatConfig>>,
     setChatConfig: (config) =>

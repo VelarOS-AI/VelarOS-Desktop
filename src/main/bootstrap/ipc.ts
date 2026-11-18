@@ -20,6 +20,7 @@ import { sessionAccess } from '../application/runtime/SessionAccess'
 
 import { assemblePermissions } from './assembly/RendererIntegration'
 import type { ServiceBundle } from './assembly/RuntimeTypes'
+import { tavilyCredentials } from './assembly/SharedResources'
 
 /** 组装业务适配器，并将生命周期交给 IPC 注册器。 */
 export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegistryApi {
@@ -50,7 +51,7 @@ export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegist
       createFeatureIpc(services.features),
       createDesktopUpdateIpc(services.desktopUpdateService),
       createCloudAccountIpc(services.cloudAccountService),
-      createConfigIpc(services.configService),
+      createConfigIpc(services.configService, tavilyCredentials),
       createDesktopPermissionIpc(assemblePermissions(services.configService, services.features)),
       new ChatIpc(services.chatService, services.hookBridge, services.hookTaskDelivery),
       createVelarHooksIpc(services.velarHookGuideRelay, sessionAccess),

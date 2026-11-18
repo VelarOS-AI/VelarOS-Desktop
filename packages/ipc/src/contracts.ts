@@ -299,6 +299,8 @@ export type IpcRequestContracts = {
     [key: ConfigKeyValue, value: AppConfigMap[ConfigKeyValue]],
     Result<AppConfigMap[ConfigKeyValue]>
   >
+  [IpcChannel.Config_GetTavilyConfigured]: IpcRequestContract<void, Result<boolean>>
+  [IpcChannel.Config_SetTavilyApiKey]: IpcRequestContract<string, Result<boolean>>
 
   [IpcChannel.Features_List]: IpcRequestContract<void, Result<readonly DesktopFeature[]>>
   [IpcChannel.Features_ReadInstructions]: IpcRequestContract<

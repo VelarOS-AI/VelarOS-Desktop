@@ -106,4 +106,5 @@ const ConfigKeySchema = z.enum([ConfigKey.CHAT, ConfigKey.SYSTEM, ConfigKey.BROW
 
 export const ConfigIpcRequestArgSchemas = {
   [IpcChannel.Config_Set]: tuple([ConfigKeySchema, LooseRecordSchema]),
+  [IpcChannel.Config_SetTavilyApiKey]: tuple([z.string().max(512).trim()]),
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>

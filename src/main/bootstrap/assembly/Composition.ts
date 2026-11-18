@@ -52,6 +52,7 @@ import {
   shellEnvironment,
   storagePathService,
   streamRecoveryStore,
+  tavilyCredentials,
 } from './SharedResources'
 import { assembleSkills } from './SkillsAssembly'
 import { assembleUpdates } from './Updates'
@@ -134,7 +135,7 @@ class MainComposition {
       people,
       http: httpClient,
     })
-    // 网上查资料（velaros:web）：搜索与读网页跑在不显示的页面里，独立分区，搜索引擎跟设置走。
+    // 支持 Tavily 接口搜索，浏览器搜索与网页读取使用独立的无头页面分区。
     const webPages = new WebSearchPages()
     const pluginStore = new PluginStore(
       join(storagePathService.getDataRootDir(), 'plugins'),
@@ -180,6 +181,7 @@ class MainComposition {
         openPage: (signal) => webPages.openPage(signal),
         resolveRedirect: (url, signal) => webPages.resolveRedirect(url, signal),
         searchEngine: () => configService.browserConfig.searchEngine,
+        tavilyApiKey: () => tavilyCredentials.getApiKey(),
         // Google 搜不通之后的退避跨重启记着
         engineBackoff: new WebEngineBackoffStore(storagePathService.getWebEngineBackoffPath()),
       },

@@ -285,6 +285,8 @@ interface RendererIpcMethodTable {
   setSystemConfig: (config: SystemConfig) => Promise<Result<SystemConfig>>
   getBrowserConfig: () => Promise<Result<DesktopBrowserConfig>>
   setBrowserConfig: (config: DesktopBrowserConfig) => Promise<Result<DesktopBrowserConfig>>
+  getTavilyConfigured: () => Promise<Result<boolean>>
+  setTavilyApiKey: (apiKey: string) => Promise<Result<boolean>>
 
   // 长期记忆：有记忆的作用域、作用域里的条目、删一条
   listFeatures: () => Promise<Result<readonly DesktopFeature[]>>
@@ -513,6 +515,8 @@ export interface RendererIpcApi {
     | 'setSystemConfig'
     | 'getBrowserConfig'
     | 'setBrowserConfig'
+    | 'getTavilyConfigured'
+    | 'setTavilyApiKey'
     | 'getChatConfig'
     | 'setChatConfig'
     | 'onConfigChangedExternally'

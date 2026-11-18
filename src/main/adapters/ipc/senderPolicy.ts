@@ -48,6 +48,7 @@ export const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new S
   IpcChannel.Chat_SaveFolderRegistry,
   IpcChannel.Chat_SaveFolderRegistrySync,
   IpcChannel.Config_Set,
+  IpcChannel.Config_SetTavilyApiKey,
   IpcChannel.Execution_ProvideGuidance,
   IpcChannel.Execution_AnswerInteraction,
   // 记忆是用户资产：读正文、删条目都走可信 sender 门与参数 schema。
