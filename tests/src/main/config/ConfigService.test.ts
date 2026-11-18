@@ -55,7 +55,7 @@ function createInjectedProviderStore(): {
       chat: {
         ...defaults.chat,
         provider: InjectedProviderId,
-        model: modelProviders.requireCatalog(InjectedProviderId).defaultModel,
+        model: InjectedProviderManifest.defaultModel,
       },
       system: {
         ...defaults.system,
@@ -165,7 +165,6 @@ void test('normalizing disk writes cannot re-enable a selected but unavailable p
   const store = createConfigStore({
     filePath: join(directory, 'settings.json'),
     normalizer: createConfigNormalizer(initial.modelProviders),
-    isWritable: () => true,
   })
   store.writeStore(initial.store.value)
   const service = createConfigService(store, initial.modelProviders, {
@@ -196,7 +195,7 @@ void test('public configuration writes return the normalized value persisted by 
   const { modelProviders } = createInjectedProviderStore()
   const normalizer = createConfigNormalizer(modelProviders)
   const filePath = join(directory, 'settings.json')
-  const store = createConfigStore({ filePath, normalizer, isWritable: () => true })
+  const store = createConfigStore({ filePath, normalizer })
   const service = createConfigService(store, modelProviders, {
     isProviderScriptAvailable: () => false,
   })
@@ -217,7 +216,7 @@ void test('public configuration writes return the normalized value persisted by 
     )?.enabled,
     false
   )
-  const reopened = createConfigStore({ filePath, normalizer, isWritable: () => true })
+  const reopened = createConfigStore({ filePath, normalizer })
   assert.deepEqual(actual, reopened.store.system)
   const enabled = service.systemConfig
   enabled.advancedRuntime.systemNotificationsPermissionStatus = 'granted'

@@ -13,8 +13,8 @@ import { resolveDataRoot } from '../../domain/rules/StorageRules'
 import { StreamRecoveryFileName } from '../../domain/rules/StreamingRules'
 import { createHttpClient } from '../../infrastructure/HttpClient'
 import { createDataRootLock } from '../../infrastructure/storage/DataRootLock'
-import { createDataRootSchemaGuard } from '../../infrastructure/storage/DataRootSchemaGuard'
 import { createFileSecureStorage } from '../../infrastructure/storage/FileSecureStorage'
+import { readInstalledDataRoot } from '../../infrastructure/storage/InstalledDataLocation'
 import { createStoragePathService } from '../../infrastructure/storage/StoragePathService'
 
 const { app } = electron
@@ -29,6 +29,8 @@ export const storagePathService = createStoragePathService({
       argv: process.argv,
       env: process.env,
       cwd: process.cwd(),
+      installedDataRoot: () =>
+        development ? null : readInstalledDataRoot(join(app.getPath('appData'), 'VelarOS Desktop')),
       platformDefault: development
         ? join(process.cwd(), StoragePaths.DEV_ROOT_DIR)
         : app.getPath('userData'),
@@ -40,12 +42,6 @@ export const dataRootLock = createDataRootLock({
   dataRoot: () => storagePathService.getDataRootDir(),
   version: () => app.getVersion(),
   openConnection: (path) => new BetterSqlite3(path, { timeout: 0 }),
-})
-
-export const dataRootSchemaGuard = createDataRootSchemaGuard({
-  filePath: () => join(storagePathService.getDataRootDir(), 'run', 'schema-generation.json'),
-  version: () => app.getVersion(),
-  supportedGeneration: 7,
 })
 
 export const appLocalSecureStorage = createFileSecureStorage(() =>

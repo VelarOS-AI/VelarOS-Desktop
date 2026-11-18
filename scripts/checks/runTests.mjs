@@ -10,6 +10,7 @@ const repositoryRoot = fileURLToPath(new URL('../..', import.meta.url))
 const started = performance.now()
 const deadline = qualityDeadline(280_000)
 const NativeTests = new Set([
+  'tests/scripts/installation/windowsInstaller.test.mjs',
   'tests/src/main/adapters/windows/ApplicationClose.electron.test.mjs',
   'tests/src/main/adapters/windows/BrowserSessionWindows.electron.test.mjs',
   'tests/src/main/browser/BrowserWindow.electron.test.mjs',

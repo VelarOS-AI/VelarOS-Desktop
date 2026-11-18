@@ -6,6 +6,15 @@ import { build } from 'esbuild'
 export default async function prepareWindowsUpdater(context) {
   if (context.electronPlatformName !== 'win32') return
   await build({
+    entryPoints: [join(context.packager.projectDir, 'resources/installation/manageData.mjs')],
+    outfile: join(context.appOutDir, 'resources/manage-data.cjs'),
+    bundle: true,
+    platform: 'node',
+    target: 'node24',
+    format: 'cjs',
+    minify: true,
+  })
+  await build({
     entryPoints: [join(context.packager.projectDir, 'resources/updates/windows-update.cjs')],
     outfile: join(context.appOutDir, 'resources/windows-update.cjs'),
     bundle: true,

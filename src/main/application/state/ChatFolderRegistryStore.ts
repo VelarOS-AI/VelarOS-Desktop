@@ -1,7 +1,8 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, rename } from 'node:fs/promises'
 
 import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 
+import { Log } from '@velaros-ai/velaros/core'
 import { writeJsonFileAtomicallySync } from '@velaros-ai/velaros/core/utils/FilePersistence'
 
 import { userFacingError } from '@shared/UserFacingError'
@@ -75,13 +76,27 @@ export class ChatFolderRegistryStore implements ChatFolderRegistryStoreApi {
   }
 
   public async load(): Promise<Nullable<ChatFolderRegistrySnapshot>> {
-    await this.writes.flush(FolderRegistryWriteKey)
-    try {
-      return this.parseSnapshot(await readFile(this.resolveRegistryPath(), 'utf-8'))
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
-      throw error
-    }
+    return this.writes.read(FolderRegistryWriteKey, async () => {
+      const path = this.resolveRegistryPath()
+      let raw: string
+      try {
+        raw = await readFile(path, 'utf-8')
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+        throw error
+      }
+      try {
+        return this.parseSnapshot(raw)
+      } catch (error) {
+        Log.tag('ChatFolderRegistryStore').warn('会话目录损坏，已隔离原文件。', { path, error })
+        try {
+          await rename(path, `${path}.corrupt-${Date.now()}`)
+        } catch (renameError) {
+          if ((renameError as NodeJS.ErrnoException).code !== 'ENOENT') throw renameError
+        }
+        return null
+      }
+    })
   }
 
   /** 启动恢复直接读取全局选中的实际会话 id。 */

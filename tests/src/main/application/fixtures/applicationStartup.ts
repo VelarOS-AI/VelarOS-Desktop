@@ -86,9 +86,6 @@ const application = createApplication({
       },
     }
   },
-  commitStorage: () => {
-    order.push('commit')
-  },
   prepareWindows: () => {
     order.push('window-handlers')
   },
@@ -159,7 +156,7 @@ if (['secondary', 'blocked', 'prepare-failed'].includes(scenario!)) {
   } else {
     warmup.resolve()
     await setImmediate()
-    assert.deepEqual(order.slice(6), ['handlers', 'commit', 'window-handlers', 'window'])
+    assert.deepEqual(order.slice(6), ['handlers', 'window-handlers', 'window'])
     assert.equal(focused, 0, 'second instance must wait for the renderer as well')
     opened.resolve()
     assert.equal(await startup, 'ready')
@@ -174,7 +171,7 @@ if (['secondary', 'blocked', 'prepare-failed'].includes(scenario!)) {
     if (scenario === 'cleanup-failed') assert.equal(errors.length, 2)
   }
   if (['stopping', 'warmup-failed', 'escalation'].includes(scenario!)) {
-    for (const step of ['handlers', 'commit', 'window-handlers', 'window', 'focus'])
+    for (const step of ['handlers', 'window-handlers', 'window', 'focus'])
       assert.equal(order.includes(step), false, step)
   }
 }

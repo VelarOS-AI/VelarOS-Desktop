@@ -54,7 +54,6 @@ const application = createApplication({
   prepareBeforeReady: () => undefined,
   prepareAfterReady: () => undefined,
   acquireStorage: () => true,
-  commitStorage: () => undefined,
   prepareWindows: () => undefined,
   openMainWindow: async () => undefined,
   focusMainWindow: async () => undefined,

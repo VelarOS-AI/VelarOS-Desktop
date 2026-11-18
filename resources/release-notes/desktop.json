@@ -3,13 +3,44 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.6",
+      "releasedAt": "2026-11-18",
+      "title": {
+        "zh": "安装与数据管理",
+        "en": "Installation and data management"
+      },
+      "added": {
+        "zh": [
+          "Windows 安装可选择聊天、成员、记忆与设置的数据目录，重新安装保留已选位置。",
+          "Windows 卸载可选择仅删除软件或同时清除本用户应用数据，默认保留数据。"
+        ],
+        "en": [
+          "Choose a dedicated Windows data folder for chats, members, memories and settings, retaining the selected location on reinstall.",
+          "Choose whether Windows uninstall retains or deletes this user’s application data. Data is retained by default."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "损坏会话单独标记并只读展示，无法显示的隐藏，正常历史与新会话不受影响。",
+          "隔离损坏的文件夹注册表，搜索跳过损坏会话；不再因全局旧数据标记阻止应用启动。"
+        ],
+        "en": [
+          "Show recognizable damaged conversations as read-only records and hide unreadable ones without blocking healthy history or new chats.",
+          "Quarantine damaged folder registries and skip damaged conversations in search. Old global data markers no longer prevent startup."
+        ]
+      }
+    },
+    {
       "version": "0.3.5",
       "releasedAt": "2026-11-13",
       "title": {
         "zh": "人物子任务姓名展示",
         "en": "Person names for child tasks"
       },
-      "added": { "zh": [], "en": [] },
+      "added": {
+        "zh": [],
+        "en": []
+      },
       "fixed": {
         "zh": [
           "绑定人物的子 Agent 在原名称位置显示人物姓名，未绑定的子任务沿用默认名称。",

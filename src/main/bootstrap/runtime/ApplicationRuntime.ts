@@ -16,10 +16,8 @@ interface ApplicationOptions {
   prepareBeforeReady(): void
   /** 就绪后配置日志、权限和运行环境。 */
   prepareAfterReady(): void
-  /** 取得数据目录所有权并检查格式；拒绝时由宿主展示原因。 */
+  /** 取得数据目录所有权；格式由各存储项独立检查。 */
   acquireStorage(): boolean
-  /** 服务迁移完成后确认数据格式。 */
-  commitStorage(): void
   /** 数据检查与 Electron ready 之后创建唯一的服务所有者。 */
   createServices(): ApplicationServices
   /** 服务和数据就绪后注册窗口 IPC 与 app 激活事件。 */
@@ -107,7 +105,6 @@ class Application implements ApplicationApi {
       await this.services.warmup()
       if (this.isShuttingDown) return 'stopped'
       this.services.registerHandlers()
-      this.options.commitStorage()
       this.windowsEnabled = true
       this.options.prepareWindows()
       await this.options.openMainWindow()

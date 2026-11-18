@@ -119,6 +119,8 @@ export interface ChatSaveSessionStateRequest {
 
 export interface ChatSessionStateDiskEntry {
   sessionId: string
+  /** 摘要仍可辨认，正文不可使用；只读展示，禁止回存为空会话。 */
+  corrupted?: true
   /** 产品会话快照的 JSON 字符串。 */
   data: string
   payloads: Record<string, string>

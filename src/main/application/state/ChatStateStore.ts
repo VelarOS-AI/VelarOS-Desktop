@@ -13,6 +13,7 @@ import type { ChatLoadWorkerThreadDetailResponse } from '@velaros/ipc/protocol'
 
 import { isPresent, Log } from '@velaros-ai/velaros/core'
 
+import { describeCorruptedSession } from '../../domain/rules/CorruptedSession'
 import {
   createMessagePayloadBlob,
   messagePayloadReferences,
@@ -121,22 +122,27 @@ export class ChatStateStore implements ChatStateStoreApi {
     for (const name of this.listSessionStateDirectoryNames()) {
       const dir = getArchiveDirForMemberDirName(base, name)
       if (this.sessionWrites.isDeleted(dir)) continue
-      const source = await this.sessionWrites.read(dir, async () => {
-        const manifest = await this.loadManifestFromDirectory(dir)
-        if (!manifest || !include(manifest.sessionId, manifest.session)) return null
-        return {
-          sessionId: manifest.sessionId,
-          session: manifest.session,
-          messages: removeMessagePayloadRefs(
-            await this.chunks.loadMessageRange(
-              manifest,
-              manifest.timeline,
-              0,
-              manifest.timeline.messageCount
-            )
-          ),
-        }
-      })
+      const source = await this.sessionWrites
+        .read(dir, async () => {
+          const manifest = await this.loadManifestFromDirectory(dir)
+          if (!manifest || !include(manifest.sessionId, manifest.session)) return null
+          return {
+            sessionId: manifest.sessionId,
+            session: manifest.session,
+            messages: removeMessagePayloadRefs(
+              await this.chunks.loadMessageRange(
+                manifest,
+                manifest.timeline,
+                0,
+                manifest.timeline.messageCount
+              )
+            ),
+          }
+        })
+        .catch((error: unknown) => {
+          Log.tag('ChatStateStore').warn('搜索已跳过无法读取的会话。', { dir, error })
+          return null
+        })
       if (source) yield source
     }
   }
@@ -272,27 +278,22 @@ export class ChatStateStore implements ChatStateStoreApi {
     )
   }
 
-  /** 全部已启动读取结算后整体报错；损坏不能变成已恢复的完整子集。 */
+  /** 每个会话独立恢复；可辨认的坏摘要只读显示，其余隐藏，原文件不改动。 */
   public async loadAllSessions(): Promise<ChatSessionStateDiskEntry[]> {
     const base = this.options.paths.getChatSessionsPath()
     const results = await Promise.allSettled(
       this.listSessionStateDirectoryNames().map((name) => {
         const dir = getArchiveDirForMemberDirName(base, name)
         if (this.sessionWrites.isDeleted(dir)) return Promise.resolve(null)
-        return this.sessionWrites.read(dir, async () => {
-          const manifest = await this.loadManifestFromDirectory(dir)
-          if (!manifest) return null
-          return this.readEntry(manifest, dir)
-        })
+        return this.sessionWrites.read(dir, async () => this.readVisibleEntry(dir))
       })
     )
     const entries: ChatSessionStateDiskEntry[] = []
-    const failures: unknown[] = []
     for (const result of results) {
-      if (result.status === 'rejected') failures.push(result.reason)
+      if (result.status === 'rejected')
+        Log.tag('ChatStateStore').warn('已隐藏无法读取的会话。', { error: result.reason })
       else if (result.value) entries.push(result.value)
     }
-    if (failures.length > 0) throw new AggregateError(failures, '会话历史读取失败。')
     return entries
   }
 
@@ -306,10 +307,10 @@ export class ChatStateStore implements ChatStateStoreApi {
     const activeEntry =
       activeSessionId && directory && !this.sessionWrites.isDeleted(directory)
         ? await this.sessionWrites.read(directory, async () => {
-            const manifest = await this.loadManifest(activeSessionId)
-            return manifest && !isPresent(manifest.session.archivedAt)
-              ? this.readEntry(manifest, directory)
-              : null
+            const entry = await this.readVisibleEntry(directory)
+            if (!entry || entry.corrupted) return null
+            const session = JSON.parse(entry.data) as Record<string, unknown>
+            return !isPresent(session.archivedAt) ? entry : null
           })
         : null
     return {
@@ -546,6 +547,28 @@ export class ChatStateStore implements ChatStateStoreApi {
     return this.loadManifestFromDirectory(this.options.paths.getSessionArchivePath(sessionId))
   }
 
+  private async readVisibleEntry(directory: string): Promise<Nullable<ChatSessionStateDiskEntry>> {
+    try {
+      const manifest = await this.loadManifestFromDirectory(directory)
+      return manifest ? await this.readEntry(manifest, directory) : null
+    } catch (error) {
+      Log.tag('ChatStateStore').warn('会话数据损坏，仅保留可辨认摘要。', { directory, error })
+      try {
+        const raw: unknown = JSON.parse(await readFile(getManifestPathInDir(directory), 'utf8'))
+        return describeCorruptedSession(
+          raw,
+          (id) => this.options.paths.getSessionArchivePath(id) === directory
+        )
+      } catch (summaryError) {
+        Log.tag('ChatStateStore').warn('会话摘要无法辨认，已隐藏。', {
+          directory,
+          error: summaryError,
+        })
+        return null
+      }
+    }
+  }
+
   private async loadManifestFromDirectory(directory: string): Promise<Nullable<SessionManifest>> {
     const path = getManifestPathInDir(directory)
     try {
@@ -582,7 +605,8 @@ export class ChatStateStore implements ChatStateStoreApi {
           return true
         } catch (error) {
           if (isMissingHistoryPath(error)) return false
-          throw error
+          Log.tag('ChatStateStore').warn('会话索引不可读，已隐藏。', { path, error })
+          return false
         }
       })
       .map((entry) => entry.name)

@@ -16,17 +16,13 @@ function fixture(t: TestContext) {
   t.after(() => rmSync(directory, { recursive: true, force: true }))
   const filePath = join(directory, 'settings.json')
   const normalizer = createConfigNormalizer(createTestModelProviderCollection())
-  let writable = true
-  const store = createConfigStore({ filePath, normalizer, isWritable: () => writable })
+  const store = createConfigStore({ filePath, normalizer })
   return {
     directory,
     filePath,
     normalizer,
     store,
     read: () => JSON.parse(readFileSync(filePath, 'utf8')),
-    lock: () => {
-      writable = false
-    },
     backups: () => readdirSync(directory).filter((file) => file.includes('.bak.')),
   }
 }
@@ -61,7 +57,6 @@ void test('writing a normalized read never re-enters the model catalog normaliza
         return f.normalizer.normalizeStore(input)
       },
     },
-    isWritable: () => true,
   })
   assert.ok(store.store.chat.provider)
   assert.equal(normalizations, 0)
@@ -91,7 +86,6 @@ void test('auxiliary switches survive disk reloads independently of model overri
       const restarted = createConfigStore({
         filePath: f.filePath,
         normalizer: f.normalizer,
-        isWritable: () => true,
       })
       assert.deepEqual(restarted.store.system.auxiliaryModels[task], {
         provider: '',
@@ -120,7 +114,6 @@ void test('provider cache capability preserves false, true and absence across di
     const restarted = createConfigStore({
       filePath: f.filePath,
       normalizer: f.normalizer,
-      isWritable: () => true,
     })
     assert.equal(
       restarted.store.system.providerRuntimeConfigs.find((r) => r.provider === 'openai')!
@@ -168,18 +161,6 @@ void test('invalid existing configuration reports its path and preserves the ori
   }
 })
 
-void test('read-only configuration performs no implicit write or corruption recovery', (t) => {
-  const f = fixture(t)
-  f.lock()
-  assert.ok(f.store.store.chat.provider)
-  assert.deepEqual(readdirSync(f.directory), [])
-  writeFileSync(f.filePath, '{ invalid')
-  assert.throws(() => f.store.store, { code: 'VALIDATION' })
-  assert.throws(() => f.store.writeStore(f.normalizer.defaultStore), /does not permit/)
-  assert.equal(readFileSync(f.filePath, 'utf8'), '{ invalid')
-  assert.deepEqual(f.backups(), [])
-})
-
 void test('normalizer and filesystem errors leave the existing configuration intact', (t) => {
   const f = fixture(t)
   writeFileSync(f.filePath, '{}')
@@ -194,7 +175,6 @@ void test('normalizer and filesystem errors leave the existing configuration int
         throw error
       },
     },
-    isWritable: () => true,
   })
   assert.throws(
     () => broken.store,
@@ -205,7 +185,6 @@ void test('normalizer and filesystem errors leave the existing configuration int
   const inaccessible = createConfigStore({
     filePath: join(f.filePath, 'settings.json'),
     normalizer: f.normalizer,
-    isWritable: () => true,
   })
   assert.throws(() => inaccessible.store)
   assert.equal(readFileSync(f.filePath, 'utf8'), '{}')
@@ -255,7 +234,11 @@ void test('normalization drops retired context, embedding and memory settings', 
     'memoryEmbedding',
   ])
     assert.equal(Object.hasOwn(result.system, key), false)
-  assert.deepEqual(result.system.memory, { enabled: false })
+  assert.deepEqual(result.system.memory, {
+    enabled: false,
+    provider: 'local',
+    mem0: { apiKey: '' },
+  })
 })
 
 void test('settings written by an older version lose the retired items and keep the rest', (t) => {

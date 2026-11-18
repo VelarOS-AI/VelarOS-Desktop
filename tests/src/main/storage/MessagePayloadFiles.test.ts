@@ -169,10 +169,8 @@ void test('referenced missing or malformed payload bytes fail the whole response
       if (body === null) await rm(path)
       else await writeFile(path, body)
       await assert.rejects(f.state.loadSession('session'), { code: 'STORAGE_READ_FAILED' })
-      await assert.rejects(f.state.loadStartupSessionState('session'), {
-        code: 'STORAGE_READ_FAILED',
-      })
-      await assert.rejects(f.state.loadAllSessions(), AggregateError)
+      assert.equal((await f.state.loadStartupSessionState('session')).activeEntry, null)
+      assert.equal((await f.state.loadAllSessions())[0]?.corrupted, true)
       await assert.rejects(f.state.loadOlderMessages('session', 1, 1), {
         code: 'STORAGE_READ_FAILED',
       })

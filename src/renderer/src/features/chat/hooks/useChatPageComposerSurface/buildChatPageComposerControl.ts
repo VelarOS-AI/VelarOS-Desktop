@@ -19,6 +19,7 @@ interface BuildChatPageComposerControlArgs {
   onSelectFollowUpSuggestion?: (id: string) => void
   onOpenFile?: (file: File) => void | Promise<void>
   placeholder: string
+  readOnly?: boolean
   runtime: ChatRuntimeState
   stopStreaming: () => void
   wiring: Pick<
@@ -66,6 +67,7 @@ export function buildChatPageComposerControl({
   onSelectFollowUpSuggestion,
   onOpenFile,
   placeholder,
+  readOnly = false,
   runtime,
   stopStreaming,
   wiring,
@@ -90,20 +92,26 @@ export function buildChatPageComposerControl({
           onSelect: onSelectFollowUpSuggestion,
         },
         // 卡片上的回答与主输入框的引导各有入口；等待交互时仍可补充或改变方向。
-        disabled: runtime.status === 'stopping' || wiring.isPreflightPending,
+        disabled: readOnly || runtime.status === 'stopping' || wiring.isPreflightPending,
         onValueChange: wiring.composerDraft.setInput,
         onSelectionChange: wiring.composerDraft.setSelection,
         virtualPasteReferences: draft.virtualPasteReferences,
         onVirtualPasteReferencesChange: wiring.composerDraft.setVirtualPasteReferences,
-        onSend: wiring.handleSend,
+        onSend: () => {
+          if (!readOnly) return wiring.handleSend()
+        },
       },
       attachments: {
         files: draft.files,
         onOpenFile,
-        onFilesChange: optionalWhen(!wiring.isPreflightPending, wiring.composerDraft.setFiles),
+        onFilesChange: optionalWhen(
+          !readOnly && !wiring.isPreflightPending,
+          wiring.composerDraft.setFiles
+        ),
       },
       queue: {
-        canEnqueue: isRunActive && runtime.status !== 'stopping' && !wiring.isPreflightPending,
+        canEnqueue:
+          !readOnly && isRunActive && runtime.status !== 'stopping' && !wiring.isPreflightPending,
         answering: wiring.isAwaitingInteraction && runtime.status !== 'stopping',
         errorMessage: wiring.queuedComposerDrafts.errorMessage,
         queuedDrafts: wiring.queuedComposerDrafts.drafts,

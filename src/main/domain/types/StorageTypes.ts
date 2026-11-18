@@ -4,6 +4,7 @@ export interface DataRootResolverInput {
   readonly env: Readonly<Record<string, string | undefined>>
   readonly platformDefault: string
   readonly cwd: string
+  readonly installedDataRoot?: () => Nullable<string>
 }
 
 /** 持锁者信息只用于诊断；目录所有权由 SQLite 排他事务决定。 */
@@ -17,26 +18,6 @@ export interface DataRootLockRecord {
 export type DataRootLockHolder = DataRootLockRecord | { readonly unknown: true }
 export type DataRootLockAcquisition =
   { readonly acquired: true } | { readonly acquired: false; readonly heldBy: DataRootLockHolder }
-
-interface SchemaGenerationRecord {
-  readonly generation: number
-  readonly writerVersion: string
-}
-
-export type SchemaGenerationReadResult =
-  | { readonly kind: 'absent' }
-  | { readonly kind: 'record'; readonly record: SchemaGenerationRecord }
-  | { readonly kind: 'corrupt' }
-
-export type SchemaGenerationAssessment =
-  | { readonly blocked: false }
-  | {
-      readonly blocked: true
-      readonly reason: 'mismatch' | 'corrupt'
-      readonly rootGeneration: Nullable<number>
-      readonly writerVersion: string
-      readonly supportedGeneration: number
-    }
 
 /** 同步写入递增代际，在途异步保存持有同一个状态。 */
 export interface SnapshotWriteState {

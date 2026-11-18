@@ -153,6 +153,7 @@ win:
   # 无代码签名证书：产物未签名，用户会看到 SmartScreen 提示，仍可运行。
 
 nsis:
+  include: resources/installation/installer.nsh
   # Windows 产物是有向导的 Setup.exe，不是免安装 portable exe。
   artifactName: VelarOS-Desktop-Setup-${version}-${arch}.${ext}
   oneClick: false

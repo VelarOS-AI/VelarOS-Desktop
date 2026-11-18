@@ -491,6 +491,9 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     restoreErrorTitle: 'Failed to unarchive session',
   },
   chat: {
+    corruptedSessionTitle: '{title} (damaged)',
+    corruptedSessionHint:
+      'This conversation has damaged data. The original files are preserved. Start a new conversation to continue.',
     virtualPasteReference: 'Paste reference {id}: {title} ({charCount} chars, {lineCount} lines)',
     workerThreadDetailLoadFailed:
       'Could not load sub-task details. Close and reopen the tab to retry.',

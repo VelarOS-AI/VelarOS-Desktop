@@ -5,23 +5,21 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { userFacingError } from '@shared/UserFacingError'
 
-import type {
-  DataRootLockRecord,
-  DataRootResolverInput,
-  SchemaGenerationAssessment,
-  SchemaGenerationReadResult,
-} from '../types/StorageTypes'
+import type { DataRootLockRecord, DataRootResolverInput } from '../types/StorageTypes'
 
 const DATA_ROOT_FLAG = '--data-root'
 const DATA_ROOT_ENV_KEY = 'VELAROS_DATA_ROOT'
 
-/** 按固定次序解析数据根目录：flag > env > 宿主默认。 */
+/** 按固定次序解析数据根目录：flag > env > 安装位置 > 宿主默认。 */
 export function resolveDataRoot(input: DataRootResolverInput): string {
   const flagValue = readDataRootFlag(input.argv)
   if (flagValue) return resolve(input.cwd, flagValue)
 
   const envValue = trimToNull(input.env[DATA_ROOT_ENV_KEY])
   if (envValue) return resolve(input.cwd, envValue)
+
+  const installed = input.installedDataRoot?.()
+  if (installed) return resolve(input.cwd, installed)
 
   return resolve(input.cwd, input.platformDefault)
 }
@@ -68,47 +66,6 @@ export function parseLockRecord(value: unknown): Nullable<DataRootLockRecord> {
     version: isString(value.version) ? value.version : 'unknown',
     startedAt: isString(value.startedAt) ? value.startedAt : 'unknown',
   }
-}
-
-/** 标记必须携带正整数代际，其他内容保守判为损坏。 */
-export function parseSchemaGeneration(value: unknown): SchemaGenerationReadResult {
-  if (
-    !isPlainObject(value) ||
-    !Number.isSafeInteger(value.generation) ||
-    Number(value.generation) < 1
-  )
-    return { kind: 'corrupt' }
-  return {
-    kind: 'record',
-    record: {
-      generation: Number(value.generation),
-      writerVersion: isString(value.writerVersion) ? value.writerVersion : 'unknown',
-    },
-  }
-}
-
-/** 按宿主支持的格式代际评估写入准入。 */
-export function assessSchemaGeneration(
-  read: SchemaGenerationReadResult,
-  supportedGeneration: number
-): SchemaGenerationAssessment {
-  if (read.kind === 'corrupt')
-    return {
-      blocked: true,
-      reason: 'corrupt',
-      rootGeneration: null,
-      writerVersion: 'unknown',
-      supportedGeneration,
-    }
-  if (read.kind === 'record' && read.record.generation !== supportedGeneration)
-    return {
-      blocked: true,
-      reason: 'mismatch',
-      rootGeneration: read.record.generation,
-      writerVersion: read.record.writerVersion,
-      supportedGeneration,
-    }
-  return { blocked: false }
 }
 
 /** 将共享加密错误映射到 Desktop 的用户提示键。 */

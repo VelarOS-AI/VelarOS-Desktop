@@ -78,6 +78,7 @@ export function useChatPageComposerSurface(
   const control = buildChatPageComposerControl({
     onOpenFile: openAttachedFile,
     placeholder: params.placeholder,
+    readOnly: Boolean(params.currentSession.corrupted),
     followUpSuggestions: suggestions.followUp,
     selectedFollowUpSuggestionId: toOptional(suggestions.selectedFollowUpId),
     onSelectFollowUpSuggestion: suggestions.selectFollowUp,

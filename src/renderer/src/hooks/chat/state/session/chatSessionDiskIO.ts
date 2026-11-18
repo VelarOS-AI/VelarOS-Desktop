@@ -1,10 +1,20 @@
 import { ChatFolderRegistryVersion, type ChatSessionStateDiskEntry } from '@velaros/ipc'
 import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
+import type { AppLocale } from '@velaros/ipc/protocol'
 
-import { isBlank, isEmpty, isPlainObject, isString, Log } from '@velaros-ai/velaros/core'
+import {
+  isBlank,
+  isEmpty,
+  isFiniteNumber,
+  isNonBlankString,
+  isPlainObject,
+  isString,
+  Log,
+} from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'
 
+import { translateMessage } from '@/i18n/core/i18n.shared'
 import { rendererIpc } from '@/ipc'
 
 import { waitForComposerFiles } from '../../composer/composerPersistence'
@@ -24,7 +34,9 @@ import { captureChatStreamRecoveryPendingState } from '../../runtime/models/chat
 import type { ChatSession, ChatState, StoredChatSession } from '../../runtime/models/chatTypes'
 
 import { sortSessions } from './chatFolderState'
+import { createAssistantTextMessage, createSession } from './chatSessionFactories'
 import { restoreSessionFromDisk, serializeSessionForDiskSnapshot } from './chatSessionPersistence'
+import { shouldPersistChatSessionToDisk } from './chatSessionPersistencePolicy.pure'
 import { ChatSessionSaveQueue } from './ChatSessionSaveQueue'
 
 const sessionSaveQueue = new ChatSessionSaveQueue(writeLatestSessionToDisk, (error, sessionId) => {
@@ -62,6 +74,7 @@ async function writeLatestSessionToDisk(sessionId: string): Promise<void> {
   ])
   const latest = getChatState().sessions.find((entry) => entry.id === sessionId)
   if (!latest) return
+  if (!shouldPersistChatSessionToDisk(latest)) return
   const snapshot = serializeSessionForDiskSnapshot(latest)
   snapshot.session.composer = {
     draft: snapshotComposerDraft(latest.id),
@@ -77,6 +90,7 @@ async function writeLatestSessionToDisk(sessionId: string): Promise<void> {
 }
 
 export function saveSessionToDiskSync(session: ChatSession): void {
+  if (!shouldPersistChatSessionToDisk(session)) return
   const snapshot = serializeSessionForDiskSnapshot(session)
   snapshot.session.composer = {
     draft: snapshotComposerDraft(session.id),
@@ -172,6 +186,42 @@ function restoreSessionDataFromDisk(entry: ChatSessionStateDiskEntry): RestoredS
   }
 }
 
+function restoreVisibleSession(
+  entry: ChatSessionStateDiskEntry,
+  locale: AppLocale
+): Nullable<RestoredSessionData> {
+  try {
+    if (!entry.corrupted) return restoreSessionDataFromDisk(entry)
+  } catch (error) {
+    Log.tag('chat-persistence').warn('会话正文无法恢复，改为损坏摘要。', {
+      sessionId: entry.sessionId,
+      error,
+    })
+  }
+  try {
+    const value: unknown = JSON.parse(entry.data)
+    if (!isPlainObject(value) || value.id !== entry.sessionId || !isNonBlankString(value.title))
+      return null
+    const session = createSession({
+      id: entry.sessionId,
+      title: translateMessage(locale, 'chat.corruptedSessionTitle', { title: value.title }),
+      createdAt: isFiniteNumber(value.createdAt) ? value.createdAt : 0,
+    })
+    session.corrupted = true
+    session.updatedAt = isFiniteNumber(value.updatedAt) ? value.updatedAt : session.createdAt
+    session.messages = [
+      createAssistantTextMessage(translateMessage(locale, 'chat.corruptedSessionHint')),
+    ]
+    return { session }
+  } catch (error) {
+    Log.tag('chat-persistence').warn('会话摘要无法显示，已隐藏。', {
+      sessionId: entry.sessionId,
+      error,
+    })
+    return null
+  }
+}
+
 function publishRestoredComposerDrafts(
   entries: RestoredSessionData[],
   isActive: () => boolean
@@ -204,7 +254,8 @@ function isFlatWorkspaceSessionRecord(record: unknown): boolean {
 
 export async function loadStartupSessionFromDisk(
   onInteractionError: (error: unknown) => void,
-  isActive: () => boolean
+  isActive: () => boolean,
+  locale: AppLocale = 'zh-CN'
 ): Promise<Nullable<RestoredStartupChatDiskState>> {
   markChatStartup('chat-startup-session:request')
   const result = await rendererIpc.chat.loadStartupSessionState()
@@ -212,7 +263,8 @@ export async function loadStartupSessionFromDisk(
   const state = Result.unwrap(result)
   if (!state.activeEntry) return null
 
-  const restored = restoreSessionDataFromDisk(state.activeEntry)
+  const restored = restoreVisibleSession(state.activeEntry, locale)
+  if (!restored || restored.session.corrupted) return null
   markChatStartup('chat-startup-session:restored')
 
   const [reconciled] = await reconcileSessionsPendingInteractionWithMain(
@@ -230,18 +282,25 @@ export async function loadStartupSessionFromDisk(
 
 export async function loadAllSessionsFromDisk(
   onInteractionError: (error: unknown) => void,
-  isActive: () => boolean
+  isActive: () => boolean,
+  locale: AppLocale = 'zh-CN'
 ): Promise<Nullable<RestoredChatDiskState>> {
   markChatStartup('chat-all-sessions:request')
   const result = await rendererIpc.chat.loadAllSessionStates()
   markChatStartup('chat-all-sessions:response')
   const entries = Result.unwrap(result)
-  const restored = entries.map(restoreSessionDataFromDisk)
+  const restored = entries.flatMap((entry) => {
+    const visible = restoreVisibleSession(entry, locale)
+    return visible ? [visible] : []
+  })
   const sessions = restored.map((entry) => entry.session)
   if (isEmpty(sessions)) return null
 
-  const reconciled = await reconcileSessionsPendingInteractionWithMain(sessions, onInteractionError)
-  const sorted = sortSessions(reconciled)
+  const reconciled = await reconcileSessionsPendingInteractionWithMain(
+    sessions.filter((session) => !session.corrupted),
+    onInteractionError
+  )
+  const sorted = sortSessions([...reconciled, ...sessions.filter((session) => session.corrupted)])
   publishRestoredComposerDrafts(restored, isActive)
   markChatStartup('chat-all-sessions:restored')
   return { sessions: sorted }

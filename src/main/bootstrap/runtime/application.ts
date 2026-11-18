@@ -8,13 +8,11 @@ import { WindowManager } from '../../adapters/windows/WindowManager'
 import {
   buildConfigLoadFailureDialog,
   buildDataRootLockedDialog,
-  buildSchemaGenerationBlockedDialog,
 } from '../../domain/rules/StartupDialogCopy'
 import { readApplicationEnvironment, resolveAppDisplayName } from '../../utils/application'
 import { MainComposition } from '../assembly/Composition'
 import { assembleSessionPermissions } from '../assembly/RendererIntegration'
 import { closeStorage, dataRootLock } from '../assembly/SharedResources'
-import { dataRootSchemaGuard } from '../assembly/SharedResources'
 
 import { ApplicationEnvironment } from './ApplicationEnvironment'
 import {
@@ -59,15 +57,8 @@ export function assembleApplication(): AssembledApplication {
       }
       app.once('will-quit', closeStorage)
       process.once('exit', closeStorage)
-      const schema = dataRootSchemaGuard.evaluate()
-      if (schema.blocked) {
-        const copy = buildSchemaGenerationBlockedDialog(schema)
-        dialog.showErrorBox(copy.title, copy.detail)
-        return false
-      }
       return true
     },
-    commitStorage: () => dataRootSchemaGuard.commit(),
     createServices: (): ApplicationServices => {
       try {
         return new MainServices(

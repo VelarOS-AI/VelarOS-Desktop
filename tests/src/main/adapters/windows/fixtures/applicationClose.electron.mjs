@@ -113,7 +113,6 @@ const application = createApplication({
     app.once('will-quit', () => { lock.release(); releasedLocks++ })
     return true
   },
-  commitStorage: () => undefined,
   prepareWindows: () => windows.registerAppHandlers(),
   focusMainWindow: windows.focusMainWindow,
   closeMainWindow: windows.requestMainWindowClose,

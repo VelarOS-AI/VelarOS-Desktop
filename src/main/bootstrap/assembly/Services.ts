@@ -12,7 +12,7 @@ import { createConfigNormalizer } from '../../application/services/ConfigNormali
 import { createConfigService } from '../../application/services/ConfigService'
 import { createConfigStore } from '../../application/state/ConfigStore'
 
-import { dataRootSchemaGuard, storagePathService } from './SharedResources'
+import { storagePathService } from './SharedResources'
 
 /** 配置组装只注入模型目录、宿主环境和文件位置。 */
 export function assembleConfiguration(
@@ -25,7 +25,6 @@ export function assembleConfiguration(
     const configStore = createConfigStore({
       filePath,
       normalizer: createConfigNormalizer(providers, variables),
-      isWritable: () => dataRootSchemaGuard.isWritable(),
     })
     return createConfigService(configStore, providers, {
       isProviderScriptAvailable: (provider) => scripts.supportsProvider(provider),

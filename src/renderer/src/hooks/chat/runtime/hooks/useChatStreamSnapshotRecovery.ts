@@ -20,7 +20,10 @@ export function useChatStreamSnapshotRecovery({
 }: UseChatStreamSnapshotRecoveryOptions): void {
   const hydrated = useChatStore((state) => state.diskSessionHydrated)
   const sessionIds = useChatStore((state) =>
-    state.chat.sessions.map((session) => session.id).join('\0')
+    state.chat.sessions
+      .filter((session) => !session.corrupted)
+      .map((session) => session.id)
+      .join('\0')
   )
   const { abandonInFlightRequests, completeIfActive, isActive, start } = useMonotonicAsyncRequest()
 
@@ -30,10 +33,12 @@ export function useChatStreamSnapshotRecovery({
 
     const recoverSnapshots = async (): Promise<void> => {
       try {
-        const cursors = getChatState().sessions.map((session) => ({
-          sessionId: session.id,
-          afterSequence: getChatStreamProjectionCheckpoint(session.id).snapshot().sequence,
-        }))
+        const cursors = getChatState()
+          .sessions.filter((session) => !session.corrupted)
+          .map((session) => ({
+            sessionId: session.id,
+            afterSequence: getChatStreamProjectionCheckpoint(session.id).snapshot().sequence,
+          }))
         const snapshots = await rendererIpc.chat.getChatStreamSnapshots({ cursors })
 
         if (!isActive(generation)) return

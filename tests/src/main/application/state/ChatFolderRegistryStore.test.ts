@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -8,16 +8,22 @@ import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 
 import { ChatFolderRegistryStore } from '../../../../../src/main/application/state/ChatFolderRegistryStore'
 
-void test('a missing registry is empty; malformed or unreadable registries fail loading', async (t) => {
+void test('a missing registry is empty; malformed registries are quarantined and unreadable registries retain errors', async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'folder-registry-errors-'))
   t.after(() => rm(directory, { recursive: true, force: true }))
   const path = join(directory, 'folders.json')
   const store = new ChatFolderRegistryStore(() => path)
   assert.equal(await store.load(), null)
   await writeFile(path, '{broken')
-  await assert.rejects(store.load(), SyntaxError)
+  assert.equal(await store.load(), null)
+  const quarantine = (await readdir(directory)).find((name) =>
+    name.startsWith('folders.json.corrupt-')
+  )!
+  assert.equal(await readFile(join(directory, quarantine), 'utf8'), '{broken')
   await writeFile(path, JSON.stringify({ version: 999 }))
-  await assert.rejects(store.load(), { code: 'VALIDATION' })
+  assert.equal(await store.load(), null)
+  await store.save(selectedSnapshot())
+  assert.equal((await store.load())?.activeSessionId, 'folder-one')
   await rm(path)
   await mkdir(path)
   await assert.rejects(store.load(), { code: 'EISDIR' })

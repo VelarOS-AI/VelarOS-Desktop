@@ -183,7 +183,9 @@ export class ChatDiskHydrationMerge {
         ? registry.activeSessionId
         : current.activeSessionId
     const activeSessionId =
-      getSelectedChatSession({ folders, sessions, activeSessionId: requested })?.id ?? null
+      (sessions.find((session) => session.id === requested)?.corrupted
+        ? sessions.find((session) => !session.corrupted)?.id
+        : getSelectedChatSession({ folders, sessions, activeSessionId: requested })?.id) ?? null
     const next = { ...current, folders, sessions, activeSessionId }
     this.baseline = next
     return next

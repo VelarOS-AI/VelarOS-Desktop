@@ -11,6 +11,7 @@ import {
 } from '@/hooks/chat/runtime/models/chatStore'
 import { useMonotonicAsyncRequest } from '@/hooks/useMonotonicAsyncRequest'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
+import { useI18n } from '@/i18n/core/I18nContext'
 
 import {
   loadAllSessionsFromDisk,
@@ -27,6 +28,7 @@ function markChatStartup(name: string): void {
 export function useChatDiskHydrateEffect(): boolean {
   // 水合标记放 store：HMR 重挂载后不重复触发磁盘加载，依赖它的副作用也能拿到一致值。
   const isHydrated = useChatStore((state) => state.diskSessionHydrated)
+  const { locale } = useI18n()
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const {
     abandonInFlightRequests: abandonDiskSessionHydrate,
@@ -55,7 +57,11 @@ export function useChatDiskHydrateEffect(): boolean {
       const registry = await loadFolderRegistryFromDisk()
       markChatStartup('chat-folder-registry:loaded')
       if (!isActive()) return
-      const startupState = await loadStartupSessionFromDisk(reportInteractionError, isActive)
+      const startupState = await loadStartupSessionFromDisk(
+        reportInteractionError,
+        isActive,
+        locale
+      )
       if (!isActive()) return
 
       if (startupState) {
@@ -69,7 +75,7 @@ export function useChatDiskHydrateEffect(): boolean {
         markChatStartup('chat-startup-session:committed-to-store')
       }
 
-      const diskState = await loadAllSessionsFromDisk(reportInteractionError, isActive)
+      const diskState = await loadAllSessionsFromDisk(reportInteractionError, isActive, locale)
       if (!isActive()) return
 
       if (!diskState) {
@@ -102,6 +108,7 @@ export function useChatDiskHydrateEffect(): boolean {
         if (!isActive()) return
         Log.tag('chat-persistence').error('useChatDiskHydrateEffect failed', { error })
         completeDiskSessionHydrateIfActive(generation, () => {
+          setChatDiskSessionHydrated(true)
           messageLatest.current.error({
             title: tLatest.current('workspace.chatLoadFailed'),
             description: AppError.getMessage(error),
@@ -117,6 +124,7 @@ export function useChatDiskHydrateEffect(): boolean {
     completeDiskSessionHydrateIfActive,
     isDiskSessionHydrateGenerationActive,
     isHydrated,
+    locale,
     messageLatest,
     tLatest,
     startDiskSessionHydrate,

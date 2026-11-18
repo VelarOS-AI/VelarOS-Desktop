@@ -161,7 +161,7 @@ export function useChatPageComposerDraftQueueSubmission({
     locale,
     resolveComposerOptionsBeforeSend,
     sendMessage,
-    validateBeforeSend,
+    validateBeforeSend: async () => !currentSession.corrupted && (await validateBeforeSend()),
   })
 
   const continueGoal = useMemoizedFn(async (input: string): Promise<boolean> => {

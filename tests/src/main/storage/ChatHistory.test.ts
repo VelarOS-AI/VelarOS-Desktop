@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -547,10 +547,39 @@ void test('missing, corrupt or mismatched chunks stop partial saves before any a
     )
     await writeFile(latestChunk, '{broken chunk')
     await assert.rejects(f.state.loadSession('session'), { code: 'STORAGE_READ_FAILED' })
-    await assert.rejects(f.state.loadStartupSessionState('session'), {
-      code: 'STORAGE_READ_FAILED',
-    })
-    await assert.rejects(f.state.loadAllSessions(), AggregateError)
+    assert.equal((await f.state.loadStartupSessionState('session')).activeEntry, null)
+    assert.equal((await f.state.loadAllSessions())[0]?.corrupted, true)
+  } finally {
+    await f.dispose()
+  }
+})
+
+void test('mixed history restores healthy sessions, marks recognizable damage and hides unreadable manifests without rewriting originals', async () => {
+  const f = await fixture()
+  try {
+    for (const id of ['healthy', 'damaged', 'hidden']) await f.state.saveSession(id, snapshot(1))
+    const damagedPath = join(f.pathOf('damaged'), ChatSessionStateFileName)
+    const damaged = JSON.parse(await readFile(damagedPath, 'utf8'))
+    damaged.version = 999
+    const damagedBytes = JSON.stringify(damaged)
+    await writeFile(damagedPath, damagedBytes)
+    const hiddenPath = join(f.pathOf('hidden'), ChatSessionStateFileName)
+    await writeFile(hiddenPath, '{unreadable')
+    const entries = await f.state.loadAllSessions()
+    assert.deepEqual(entries.map((entry) => entry.sessionId).sort(), ['damaged', 'healthy'])
+    assert.equal(entries.find((entry) => entry.sessionId === 'damaged')?.corrupted, true)
+    assert.equal(entries.find((entry) => entry.sessionId === 'healthy')?.corrupted, undefined)
+    assert.equal((await f.state.loadStartupSessionState('damaged')).activeEntry, null)
+    assert.equal(
+      (await f.state.loadStartupSessionState('healthy')).activeEntry?.sessionId,
+      'healthy'
+    )
+    assert.equal(await readFile(damagedPath, 'utf8'), damagedBytes)
+    assert.equal(await readFile(hiddenPath, 'utf8'), '{unreadable')
+    await f.state.saveSession('healthy', snapshot(2))
+    assert.equal((await allMessages(f.state, 'healthy')).length, 2)
+    await assert.rejects(f.state.saveSession('damaged', snapshot(1)))
+    assert.equal(await readFile(damagedPath, 'utf8'), damagedBytes)
   } finally {
     await f.dispose()
   }
@@ -673,7 +702,7 @@ void test('deleting queued history seals writes and subsequent reads never creat
   }
 })
 
-void test('missing group data is empty while unreadable or corrupt data rejects without touching the file', async () => {
+void test('missing group data is empty, unreadable data rejects, and corrupt bytes are quarantined', async () => {
   const f = await fixture()
   try {
     assert.equal(await f.folders.load(), null)
@@ -681,8 +710,11 @@ void test('missing group data is empty while unreadable or corrupt data rejects 
     await assert.rejects(f.folders.load(), { code: 'EISDIR' })
     await rm(f.folderPath, { recursive: true })
     await writeFile(f.folderPath, '{broken groups')
-    await assert.rejects(f.folders.load(), SyntaxError)
-    assert.equal(await readFile(f.folderPath, 'utf8'), '{broken groups')
+    assert.equal(await f.folders.load(), null)
+    const quarantined = (await readdir(f.root)).find((name) =>
+      name.startsWith('folders.json.corrupt-')
+    )!
+    assert.equal(await readFile(join(f.root, quarantined), 'utf8'), '{broken groups')
   } finally {
     await f.dispose()
   }
@@ -761,38 +793,61 @@ void test('search discovers manifests but does not load individually archived ti
     const manifestPath = join(f.pathOf('session'), ChatSessionStateFileName)
     const original = await readFile(manifestPath)
     await writeFile(manifestPath, '{broken visible manifest')
-    const fresh = new SessionSearchService({ state: f.state, folders: f.folders })
-    await assert.rejects(fresh.searchSessions({ query: 'needle' }))
+    assert.deepEqual(
+      (
+        await new SessionSearchService({ state: f.state, folders: f.folders }).searchSessions({
+          query: 'needle',
+        })
+      ).groups,
+      []
+    )
     assert.equal(await readFile(manifestPath, 'utf8'), '{broken visible manifest')
     const wrongIdentity = JSON.parse(original.toString('utf8')) as SessionManifest
     wrongIdentity.sessionId = 'orphan'
     const wrongBytes = JSON.stringify(wrongIdentity)
     await writeFile(manifestPath, wrongBytes)
-    await assert.rejects(fresh.searchSessions({ query: 'needle' }))
+    assert.deepEqual(
+      (
+        await new SessionSearchService({ state: f.state, folders: f.folders }).searchSessions({
+          query: 'needle',
+        })
+      ).groups,
+      []
+    )
     assert.equal(await readFile(manifestPath, 'utf8'), wrongBytes)
     await rm(manifestPath)
     await mkdir(manifestPath)
-    await assert.rejects(
-      fresh.searchSessions({ query: 'needle' }),
-      (error: unknown) =>
-        error instanceof Error &&
-        Reflect.get(error, 'code') === 'STORAGE_READ_FAILED' &&
-        error.cause instanceof Error &&
-        Reflect.get(error.cause, 'code') === 'EISDIR'
+    assert.deepEqual(
+      (
+        await new SessionSearchService({ state: f.state, folders: f.folders }).searchSessions({
+          query: 'needle',
+        })
+      ).groups,
+      []
     )
     assert.equal((await stat(manifestPath)).isDirectory(), true)
     await rm(manifestPath, { recursive: true })
     await writeFile(manifestPath, original)
-    assert.equal((await fresh.searchSessions({ query: 'needle' })).groups[0].sessionId, 'session')
+    assert.equal(
+      (
+        await new SessionSearchService({ state: f.state, folders: f.folders }).searchSessions({
+          query: 'needle',
+        })
+      ).groups[0].sessionId,
+      'session'
+    )
 
     const restoredPath = join(f.pathOf('archived-member'), ChatSessionStateFileName)
     const restored = JSON.parse(await readFile(restoredPath, 'utf8'))
     restored.session.archivedAt = null
     await writeFile(restoredPath, JSON.stringify(restored))
-    await assert.rejects(
-      new SessionSearchService({ state: f.state, folders: f.folders }).searchSessions({
-        query: 'needle',
-      })
+    assert.equal(
+      (
+        await new SessionSearchService({ state: f.state, folders: f.folders }).searchSessions({
+          query: 'needle',
+        })
+      ).groups[0].sessionId,
+      'session'
     )
   } finally {
     await f.dispose()

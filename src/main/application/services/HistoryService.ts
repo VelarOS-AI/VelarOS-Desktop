@@ -128,7 +128,8 @@ export class HistoryService implements HistoryServiceApi {
       return true
     })
     for (const entry of entries)
-      this.notify(entry.sessionId, 'loaded', (observer) => observer.loaded?.(entry, 'load-all'))
+      if (!entry.corrupted)
+        this.notify(entry.sessionId, 'loaded', (observer) => observer.loaded?.(entry, 'load-all'))
     return entries
   }
 

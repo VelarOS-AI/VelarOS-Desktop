@@ -12,7 +12,6 @@ import { createTestModelProviderCollection } from '../../model/modelProviderFixt
 
 let configDirectory = ''
 void mock.module('@main/bootstrap/assembly/SharedResources', () => ({
-  dataRootSchemaGuard: { isWritable: () => true },
   storagePathService: { getConfigDir: () => configDirectory },
 }))
 const { assembleConfiguration } = await import('@main/bootstrap/assembly/Services')

@@ -17,6 +17,7 @@ interface ImmediateChatSessionPersistenceOptions {
 export function shouldPersistChatSessionToDisk(session: ChatSession): boolean {
   // 占位会话不进入 sessions；这里只校验实际会话的持久化身份。
   return (
+    !session.corrupted &&
     (session.personId === null || isNonBlankString(session.personId)) &&
     isNonBlankString(session.id) &&
     (session.folderId === null || isNonBlankString(session.folderId))
