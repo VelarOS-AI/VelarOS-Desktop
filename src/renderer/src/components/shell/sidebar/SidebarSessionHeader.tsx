@@ -50,14 +50,6 @@ export function SidebarSessionHeader({
       </span>
       <span className={styles.sessionHeaderActions}>
         <IconButton
-          label={t('sidebar.newChat')}
-          size="icon-sm"
-          className={styles.sessionNewButton}
-          onClick={() => onStartNewChat()}
-        >
-          <PlusIcon size={13} />
-        </IconButton>
-        <IconButton
           {...{
             [SidebarSessionKeyboardItemAttribute]: getSidebarSessionKeyboardItemId(
               'session-action',
@@ -110,6 +102,14 @@ export function SidebarSessionHeader({
           onClick={() => onStartNewFolder()}
         >
           <FolderSimpleIcon size={13} />
+        </IconButton>
+        <IconButton
+          label={t('sidebar.newChat')}
+          size="icon-sm"
+          className={styles.sessionNewButton}
+          onClick={() => onStartNewChat()}
+        >
+          <PlusIcon size={13} />
         </IconButton>
       </span>
     </Inline>

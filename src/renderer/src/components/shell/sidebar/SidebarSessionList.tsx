@@ -901,7 +901,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       </ScrollArea>
 
       <Dialog open={newFolderOpen} onOpenChange={setNewFolderOpen}>
-        <DialogContent>
+        <DialogContent className={styles.newFolderDialog} aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>{t('sidebar.newFolder')}</DialogTitle>
           </DialogHeader>
@@ -909,13 +909,15 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
             value={folderName}
             onChange={(event) => setFolderName(event.currentTarget.value)}
             aria-label={t('sidebar.folderName')}
+            placeholder={t('sidebar.folderName')}
             autoFocus
           />
           <DialogFooter>
-            <Button variant="outline" onClick={() => setNewFolderOpen(false)}>
+            <Button variant="ghost" size="sm" onClick={() => setNewFolderOpen(false)}>
               {t('common.cancel')}
             </Button>
             <Button
+              size="sm"
               disabled={!folderName.trim()}
               onClick={() => {
                 actions.onStartNewFolder(folderName.trim())

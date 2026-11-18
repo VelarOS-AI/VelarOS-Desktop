@@ -790,6 +790,35 @@ button.sessionAction:hover {
   box-shadow: none;
 }
 
+:global(.velar-dialog-content).newFolderDialog {
+  display: grid;
+  gap: var(--ui-space-4);
+  width: min(92vw, 22.5rem);
+  max-width: 22.5rem;
+  padding: var(--ui-space-5);
+  background: var(--popover);
+  border-color: var(--border);
+  box-shadow: var(--ui-shadow-overlay);
+}
+
+.newFolderDialog :global(.velar-dialog-header) {
+  padding-right: var(--ui-space-6);
+}
+
+.newFolderDialog :global(.velar-dialog-title) {
+  font-size: var(--ui-font-body);
+  line-height: var(--ui-line-default);
+}
+
+.newFolderDialog :global(.velar-dialog-close-button) {
+  top: var(--ui-space-4);
+  right: var(--ui-space-4);
+}
+
+.newFolderDialog :global(.velar-dialog-footer) {
+  margin-top: 0;
+}
+
 :global(.velar-dialog-content).sessionSearchDialog {
   width: min(88vw, 27rem);
   max-width: 27rem;
