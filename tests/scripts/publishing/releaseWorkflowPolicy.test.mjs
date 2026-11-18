@@ -13,6 +13,20 @@ import { getFullRootScriptCommand } from '../../../scripts/package-scripts/full-
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 
+test('Workbench native release keeps dependency provenance authenticated through staging', async () => {
+  const workflow = parse(
+    await readFile(resolve(repoRoot, '.github/workflows/release-workbench.yml'), 'utf8')
+  )
+  const native = workflow.jobs.native
+  assert.equal(native.environment, 'release-candidates')
+  assert.equal(native.env.GH_TOKEN, '${{ secrets.ONCE_BUILD_TOKEN }}')
+  const provenanceSteps = native.steps.filter((step) => step.run?.includes('validate-source'))
+  assert.equal(provenanceSteps.length, 2)
+  for (const step of provenanceSteps) {
+    assert.equal(step.env?.GH_TOKEN ?? native.env.GH_TOKEN, '${{ secrets.ONCE_BUILD_TOKEN }}')
+  }
+})
+
 function evaluateWorkflowExpression(expression, context) {
   return runInNewContext(
     expression.slice(3, -3),
