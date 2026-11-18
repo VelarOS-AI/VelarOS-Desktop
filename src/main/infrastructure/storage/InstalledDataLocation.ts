@@ -11,7 +11,16 @@ import {
 const LocationFile = 'data-root.path'
 const OwnershipFile = '.velaros-desktop-data'
 const OwnershipValue = 'com.velaros.desktop:data:1'
-const ManagedDirectories = ['config', 'storage', 'logs', 'run', 'skills', 'plugins', 'features', 'electron']
+const ManagedDirectories = [
+  'config',
+  'storage',
+  'logs',
+  'run',
+  'skills',
+  'plugins',
+  'features',
+  'electron',
+]
 
 /** 安装器与应用共用同一位置文件；固定用户目录只保存定位信息和 Electron 缓存。 */
 export function readInstalledDataRoot(defaultRoot: string): Nullable<string> {

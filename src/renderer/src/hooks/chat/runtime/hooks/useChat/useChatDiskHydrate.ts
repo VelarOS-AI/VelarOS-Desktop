@@ -108,7 +108,6 @@ export function useChatDiskHydrateEffect(): boolean {
         if (!isActive()) return
         Log.tag('chat-persistence').error('useChatDiskHydrateEffect failed', { error })
         completeDiskSessionHydrateIfActive(generation, () => {
-          setChatDiskSessionHydrated(true)
           messageLatest.current.error({
             title: tLatest.current('workspace.chatLoadFailed'),
             description: AppError.getMessage(error),
