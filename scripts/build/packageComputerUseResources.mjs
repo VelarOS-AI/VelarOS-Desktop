@@ -48,6 +48,7 @@ export async function packageComputerUseResources(repoRoot) {
       ['--find-links', wheels, '-r', join(source, requirement)],
       join(repoRoot, 'build/cache/pip')
     )
+    await pruneComputerPython(staging)
     await checkComputerPython(staging)
     await writeFile(
       join(staging, 'package.json'),
@@ -59,6 +60,34 @@ export async function packageComputerUseResources(repoRoot) {
   } finally {
     await rm(staging, { recursive: true, force: true })
   }
+}
+
+/** 构建工具和缓存不属于运行资源；保留 PyAutoGUI 依赖的 Tcl/Tk 与所有运行包。 */
+export async function pruneComputerPython(root) {
+  const python = join(root, 'python')
+  for (const directory of [
+    'include',
+    'libs',
+    'Lib/idlelib',
+    'Lib/turtledemo',
+    'Lib/ensurepip',
+    'Lib/site-packages/pip',
+  ])
+    await rm(join(python, directory), { recursive: true, force: true })
+  const prune = async (directory) => {
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      const path = join(directory, entry.name)
+      if (
+        entry.name === '__pycache__' ||
+        (directory === join(python, 'Lib/site-packages') &&
+          /^pip-[^/]+\.dist-info$/u.test(entry.name)) ||
+        (directory === join(python, 'Scripts') && /^pip(?:\d+(?:\.\d+)*)?\.exe$/u.test(entry.name))
+      )
+        await rm(path, { recursive: true, force: true })
+      else if (entry.isDirectory()) await prune(path)
+    }
+  }
+  await prune(python)
 }
 
 // 发布失败仍保留可用的旧资源；所有移动与清理目标必须直接位于指定构建根。
@@ -132,7 +161,7 @@ export async function checkComputerPython(root) {
     process.platform === 'darwin'
       ? 'import Quartz, ApplicationServices'
       : process.platform === 'win32'
-        ? 'import pywinauto, win32api'
+        ? 'import pywinauto, win32api, pyautogui, tkinter'
         : 'import Xlib'
   await checkPython(root, `import PIL, mss, av; ${platformImports}`)
 }

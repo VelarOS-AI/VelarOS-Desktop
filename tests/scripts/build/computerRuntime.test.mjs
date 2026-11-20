@@ -8,6 +8,7 @@ import { test } from 'node:test'
 import {
   checkComputerPython,
   computerRuntimeSourceHash,
+  pruneComputerPython,
   publishComputerRuntime,
 } from '../../../scripts/build/packageComputerUseResources.mjs'
 
@@ -18,6 +19,49 @@ test('a missing required desktop helper rejects the runtime before Python is lau
       checkComputerPython(directory),
       /missing required helper: computer_desktop.py/
     )
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test('runtime pruning removes build files while retaining Python sources and GUI dependencies', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'velaros-computer-prune-'))
+  const removed = [
+    'include/Python.h',
+    'libs/python312.lib',
+    'Lib/idlelib/idle.py',
+    'Lib/turtledemo/demo.py',
+    'Lib/ensurepip/_bundled/pip.whl',
+    'Lib/site-packages/pip/__init__.py',
+    'Lib/site-packages/pip-25.0.dist-info/METADATA',
+    'Lib/site-packages/PIL/__pycache__/Image.cpython-312.pyc',
+    'Scripts/pip.exe',
+    'Scripts/pip3.12.exe',
+  ]
+  const retained = [
+    'LICENSE.txt',
+    'python.exe',
+    'python312.dll',
+    'Lib/encodings/utf_8.py',
+    'Lib/tkinter/__init__.py',
+    'tcl/tk8.6/tk.tcl',
+    'Lib/site-packages/PIL/Image.py',
+    'Lib/site-packages/pillow-11.3.0.dist-info/METADATA',
+    'Scripts/other.exe',
+  ]
+  try {
+    for (const path of [...removed, ...retained]) {
+      const parts = path.split('/')
+      const name = parts.pop()
+      await mkdir(join(directory, 'python', ...parts), { recursive: true })
+      await writeFile(join(directory, 'python', ...parts, name), path)
+    }
+    await pruneComputerPython(directory)
+    await pruneComputerPython(directory)
+    for (const path of removed)
+      await assert.rejects(readFile(join(directory, 'python', path)), { code: 'ENOENT' })
+    for (const path of retained)
+      assert.equal(await readFile(join(directory, 'python', path), 'utf8'), path)
   } finally {
     await rm(directory, { recursive: true, force: true })
   }
