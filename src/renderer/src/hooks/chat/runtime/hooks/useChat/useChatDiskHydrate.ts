@@ -4,6 +4,7 @@ import { Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
 import {
+  ensureCurrentChatSession,
   getChatState,
   setChatDiskSessionHydrated,
   setChatState,
@@ -102,7 +103,10 @@ export function useChatDiskHydrateEffect(): boolean {
     })()
       .then(() => {
         if (!isActive()) return
-        completeDiskSessionHydrateIfActive(generation, () => setChatDiskSessionHydrated(true))
+        completeDiskSessionHydrateIfActive(generation, () => {
+          setChatDiskSessionHydrated(true)
+          ensureCurrentChatSession()
+        })
       })
       .catch((error) => {
         if (!isActive()) return

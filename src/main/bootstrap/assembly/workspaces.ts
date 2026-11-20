@@ -1,3 +1,5 @@
+import { join } from 'node:path'
+
 import { WorkspaceRootService } from '../../application/services/WorkspaceRootService'
 import type { WorkspaceRootServiceOptions } from '../../domain/types/WorkspacesTypes'
 
@@ -16,6 +18,7 @@ function createWorkspaceRootService(
     onSessionDeleted: options.onSessionDeleted,
     browserSite: options.browserSite,
     directories: {
+      recentProjectsPath: join(storagePathService.getConfigDir(), 'recent-projects.json'),
       sessionPath: (sessionId) => storagePathService.getSessionPath(sessionId),
       scratchPath: (sessionId) => storagePathService.getSessionScratchPath(sessionId),
     },

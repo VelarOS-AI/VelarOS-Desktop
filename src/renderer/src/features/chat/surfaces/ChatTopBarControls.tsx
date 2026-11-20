@@ -53,7 +53,9 @@ export function ChatTopBarControls({
   const { session, actions } = useChatAppShell()
   const people = usePeople()
   const [open, setOpen] = useState(false)
-  const [pickingPerson, setPickingPerson] = useState(false)
+  const [picker, setPicker] = useState<Nullable<'person' | 'project'>>(null)
+  const pickingPerson = picker === 'person'
+  const pickingProject = picker === 'project'
   const [query, setQuery] = useState('')
   const instances = people.people ?? []
   const selected = instances.find((person) => person.id === session.personId)
@@ -64,15 +66,21 @@ export function ChatTopBarControls({
       .includes(query.trim().toLocaleLowerCase(locale))
   )
   const projects = resources.overview?.projectRoots ?? []
+  const visibleProjects = resources.recentProjects.filter((path) =>
+    path.toLocaleLowerCase(locale).includes(query.trim().toLocaleLowerCase(locale))
+  )
 
   const changeOpen = (next: boolean): void => {
     setOpen(next)
-    if (!next) setPickingPerson(false)
+    if (!next) {
+      setPicker(null)
+      setQuery('')
+    }
   }
   const choosePerson = (id: Nullable<string>): void => {
     try {
       actions.setSessionPersonId(id)
-      setPickingPerson(false)
+      setPicker(null)
       setQuery('')
     } catch (error) {
       Log.tag('Workbench').caught('选择人员失败', error)
@@ -88,7 +96,16 @@ export function ChatTopBarControls({
     changeOpen(false)
   }
   const bindProject = async (): Promise<void> => {
-    if (await resources.addProject()) onFilesOpenChange(true)
+    if (!(await resources.addProject())) return
+    setPicker(null)
+    setQuery('')
+    onFilesOpenChange(true)
+  }
+  const chooseProject = async (path: string): Promise<void> => {
+    if (!(await resources.selectProject(path))) return
+    setPicker(null)
+    setQuery('')
+    onFilesOpenChange(true)
   }
 
   return (
@@ -119,17 +136,28 @@ export function ChatTopBarControls({
         >
           <header className={styles.resourceHeader}>
             <div>
-              {pickingPerson && (
+              {picker && (
                 <IconButton
                   size="icon-sm"
                   variant="ghost"
                   label={t('workbench.back')}
-                  onClick={() => setPickingPerson(false)}
+                  onClick={() => {
+                    setPicker(null)
+                    setQuery('')
+                  }}
                 >
                   <ArrowLeftIcon size={16} />
                 </IconButton>
               )}
-              <strong>{t(pickingPerson ? 'workbench.person' : 'workbench.resources')}</strong>
+              <strong>
+                {t(
+                  pickingPerson
+                    ? 'workbench.person'
+                    : pickingProject
+                      ? 'workbench.chooseProject'
+                      : 'workbench.resources'
+                )}
+              </strong>
             </div>
             <IconButton
               size="icon-sm"
@@ -192,6 +220,57 @@ export function ChatTopBarControls({
                 {t('people.addMember')}
               </Button>
             </div>
+          ) : pickingProject ? (
+            <div className={styles.personPicker}>
+              <Input
+                size="sm"
+                autoFocus
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={t('workbench.searchProjects')}
+                aria-label={t('workbench.searchProjects')}
+              />
+              <div className={styles.resourceList}>
+                {visibleProjects.map((path) => (
+                  <button
+                    type="button"
+                    key={path}
+                    className={styles.resourceRow}
+                    title={path}
+                    disabled={resources.busy}
+                    aria-pressed={projects.some((project) => project.path === path)}
+                    onClick={() => void chooseProject(path)}
+                  >
+                    <FolderSimpleIcon size={20} />
+                    <span className={styles.resourceText}>
+                      <strong>{projectName(path)}</strong>
+                      <small>{path}</small>
+                    </span>
+                    {projects.some((project) => project.path === path) && <CheckIcon size={15} />}
+                  </button>
+                ))}
+                {resources.busy && <p className={styles.resourceNote}>{t('common.loading')}</p>}
+                {!visibleProjects.length && !resources.busy && (
+                  <p className={styles.resourceNote}>
+                    {t(
+                      resources.recentProjects.length
+                        ? 'workbench.noMatchingProjects'
+                        : 'workbench.noRecentProjects'
+                    )}
+                  </p>
+                )}
+              </div>
+              <Button
+                size="sm"
+                variant="ghost"
+                className={styles.catalogButton}
+                disabled={resources.busy}
+                onClick={() => void bindProject()}
+              >
+                <PlusIcon size={15} />
+                {t('workbench.chooseDirectory')}
+              </Button>
+            </div>
           ) : (
             <>
               <section className={styles.resourceSection} aria-label={t('workbench.currentPerson')}>
@@ -201,7 +280,7 @@ export function ChatTopBarControls({
                     size="sm"
                     variant="ghost"
                     className={styles.bindButton}
-                    onClick={() => setPickingPerson(true)}
+                    onClick={() => setPicker('person')}
                   >
                     {!session.personId && <PlusIcon size={14} />}
                     {t(session.personId ? 'workbench.changePerson' : 'workbench.bindPerson')}
@@ -238,7 +317,10 @@ export function ChatTopBarControls({
                     variant="ghost"
                     className={styles.bindButton}
                     disabled={resources.busy}
-                    onClick={() => void bindProject()}
+                    onClick={() => {
+                      setPicker('project')
+                      void resources.loadRecentProjects()
+                    }}
                   >
                     <PlusIcon size={14} />
                     {t('workbench.addProject')}

@@ -276,6 +276,7 @@ if (process.argv[2] === 'desktop-domains') {
   const release = createIpcRegistry({ adapters }).register()
   const expected = [
     'Desktop_GetSpaceOverview',
+    'Project_ListRecent',
     'Project_AddRoot',
     'Project_SetActiveRoot',
     'System_DeleteSession',

@@ -28,7 +28,6 @@ interface UseModelSettingsReturn {
   }
   footer: {
     configStatus: AppConfigDomainStatus
-    saveState: ReturnType<typeof useChatConfig>['saveState']
     error: ReturnType<typeof useChatConfig>['error']
   }
 }
@@ -40,7 +39,7 @@ export function useModelSettings(): UseModelSettingsReturn {
   const managedModels = useCloudManagedModelConfigs()
   const { modelProvider } = useAppConfig()
   const { providerRuntimeConfigs, setProviderRuntimeConfig } = modelProvider
-  const { config: cfg, error: chatConfigError, saveState, replaceConfig } = useChatConfig()
+  const { config: cfg, error: chatConfigError, replaceConfig } = useChatConfig()
   const providerSettings = useProviderModelSettings({
     initialProvider: toNullable(cfg?.provider),
     providerRuntimeConfigs,
@@ -141,6 +140,7 @@ export function useModelSettings(): UseModelSettingsReturn {
       visible: canConfigureBaseURL,
       disabled: !modelProvider.isReady,
       onChange: handleBaseURLChange,
+      onBlur: providerSettings.baseURL.handleBlur,
     },
   }
   return {
@@ -150,7 +150,6 @@ export function useModelSettings(): UseModelSettingsReturn {
     },
     footer: {
       configStatus: modelProvider,
-      saveState,
       error: chatConfigError,
     },
   }

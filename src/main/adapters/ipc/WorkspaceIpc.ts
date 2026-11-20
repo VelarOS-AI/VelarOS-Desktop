@@ -16,6 +16,7 @@ class WorkspaceIpc extends IpcEndpoint implements IpcAdapter {
   }
 
   protected registerHandlers(): void {
+    this.handleResult(IpcChannel.Project_ListRecent, () => this.roots.listRecentProjects())
     this.handleResult(IpcChannel.Desktop_GetSpaceOverview, (event, request) =>
       this.roots.getOverview(withResolvedDesktopSession(event, request).sessionId)
     )

@@ -239,6 +239,7 @@ export const rendererIpc = {
     revealPath: (sessionId, path) => invokeIpc(IpcChannel.System_RevealPath, { sessionId, path }),
   },
   project: {
+    listRecentProjects: () => invokeIpc(IpcChannel.Project_ListRecent),
     listProjectDirectory: (request) => invokeIpc(IpcChannel.Project_ListDirectory, request),
     readProjectFile: (request) => invokeIpc(IpcChannel.Project_ReadFile, request),
     writeProjectFile: (request) => invokeIpc(IpcChannel.Project_WriteFile, request),

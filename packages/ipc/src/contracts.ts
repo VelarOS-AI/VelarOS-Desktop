@@ -343,6 +343,7 @@ export type IpcRequestContracts = {
     WorkspaceProjectListDirectoryRequest,
     Result<WorkspaceProjectListDirectoryResult>
   >
+  [IpcChannel.Project_ListRecent]: IpcRequestContract<void, Result<string[]>>
   [IpcChannel.Project_ReadFile]: IpcRequestContract<
     WorkspaceProjectReadFileRequest,
     Result<WorkspaceProjectReadFileResult>

@@ -294,6 +294,7 @@ test('损坏的项目绑定只跳过项目上下文，基础会话仍能进入�
   const f = await fixture()
   const workspace = new WorkspaceRootService({
     directories: {
+      recentProjectsPath: join(f.root, 'recent-projects.json'),
       sessionPath: (id) => join(f.root, 'resources', id),
       scratchPath: () => f.executionRoot,
     },

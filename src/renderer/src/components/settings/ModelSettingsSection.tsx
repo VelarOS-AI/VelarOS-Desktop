@@ -20,7 +20,7 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
 
   return (
     <SettingsSection title={t('settings.tabModel')}>
-      <AppConfigStatus status={footer.configStatus} />
+      <AppConfigStatus status={footer.configStatus} showSaving={false} />
       <ModelProviderConfigCard
         cardRef={providerCardRef}
         control={providerCard.control}
@@ -43,7 +43,6 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
       </SettingsSection>
 
       <ModelSettingsStatusBlock
-        saveState={footer.saveState}
         errorMessage={footer.error && translateAppErrorMessage(locale, footer.error)}
       />
     </SettingsSection>

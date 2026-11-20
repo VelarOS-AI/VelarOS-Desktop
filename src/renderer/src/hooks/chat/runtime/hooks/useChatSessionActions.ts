@@ -11,6 +11,7 @@ import { deletePersistedChatSession } from '@/hooks/chat/runtime/ipc/chatSession
 import { chatSessionLifecycleOperations } from '@/hooks/chat/runtime/models/chatSessionLifecycleOperations'
 import {
   chatStore,
+  ensureCurrentChatSession as ensureCurrentSession,
   getChatState,
   getDisplayedChatSession,
   setChatState,
@@ -115,17 +116,6 @@ export function useChatSessionActions({
     },
     [bumpConversationVersion]
   )
-
-  const ensureCurrentSession = useCallback((): string => {
-    const session = getDisplayedChatSession()
-    if (getChatState().sessions.some((entry) => entry.id === session.id)) return session.id
-    setChatState((state) => ({
-      ...state,
-      sessions: sortSessions([session, ...state.sessions]),
-      activeSessionId: session.id,
-    }))
-    return session.id
-  }, [])
 
   const setSessionPersonId = useCallback(
     (personId: Nullable<string>): void => {

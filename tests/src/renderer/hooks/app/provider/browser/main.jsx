@@ -36,6 +36,7 @@ const operations = new Map()
 const notices = []
 const navigations = []
 const chatWrites = []
+const validations = []
 let context
 let views
 let root
@@ -120,6 +121,10 @@ window.configProofPorts = {
   message,
   translate,
   chatConfig,
+  validate(request) {
+    validations.push(copy(request))
+    return { ok: true, data: { ok: true, message: null } }
+  },
   account: {
     state: { status: 'ready', snapshot: { account: { id: 'fixture-account' } } },
     openWebsitePage: async () => {},
@@ -257,7 +262,7 @@ function SettingsProbe() {
   return (
     <>
       <div id="system-status">
-        <AppConfigStatus status={model.footer.configStatus} />
+        <AppConfigStatus status={model.footer.configStatus} showSaving={false} />
       </div>
       <div id="provider-inputs">
         <ModelProviderConfigCard
@@ -421,6 +426,7 @@ window.configProof = {
       notices: copy(notices),
       navigations: copy(navigations),
       chatWrites: copy(chatWrites),
+      validations: copy(validations),
       backend: copy(backend),
     }
   },

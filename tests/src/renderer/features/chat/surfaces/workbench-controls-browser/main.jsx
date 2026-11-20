@@ -32,6 +32,7 @@ const people = [
   { id: '4fc74129-7db7-4b1b-944a-b27af0255748', name: '林乔', specialty: '前端开发' },
 ]
 const projectPath = 'D:/项目/网站项目'
+const recentProjects = ['D:/项目/桌面项目', 'D:/项目/历史项目']
 const emitOverview = (sessionId) => {
   for (const listener of listeners.get(IpcChannel.Project_RootsChanged) ?? [])
     listener({ sessionId, overview: structuredClone(overview) })
@@ -53,7 +54,11 @@ window.controlsProof = {
     if (channel === IpcChannel.People_List) return Result.ok(people)
     if (channel === IpcChannel.Desktop_GetSpaceOverview) return Result.ok(structuredClone(overview))
     if (channel === IpcChannel.System_PickDirectory) return Result.ok(projectPath)
+    if (channel === IpcChannel.Project_ListRecent) return Result.ok([...recentProjects])
     if (channel === IpcChannel.Project_AddRoot || channel === IpcChannel.Project_SetActiveRoot) {
+      const recentIndex = recentProjects.indexOf(request.path)
+      if (recentIndex >= 0) recentProjects.splice(recentIndex, 1)
+      recentProjects.unshift(request.path)
       if (!overview.projectRoots.some((entry) => entry.path === request.path))
         overview.projectRoots.push({ path: request.path, active: false, exists: true })
       overview.activeProjectRoot = request.path

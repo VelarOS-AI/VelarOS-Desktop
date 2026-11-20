@@ -16,6 +16,7 @@ export interface WorkspaceRootServiceOptions {
   browserSite?: (sessionId: string) => Nullable<BrowserSiteContext>
 
   directories: {
+    recentProjectsPath: string
     sessionPath(sessionId: string): string
     scratchPath(sessionId: string): string
   }

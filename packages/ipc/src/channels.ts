@@ -112,6 +112,7 @@ export enum IpcChannel {
 
   // Desktop 聊天页项目侧栏
   Project_ListDirectory = 'project:list-directory',
+  Project_ListRecent = 'project:list-recent',
   Project_ReadFile = 'project:read-file',
   Project_WriteFile = 'project:write-file',
   Project_SetFileWatch = 'project:set-file-watch',

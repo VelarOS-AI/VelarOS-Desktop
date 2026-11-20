@@ -19,7 +19,9 @@ const boundaryModules = {
       getChatConfig: () => ports().request('chat', 'get'),
       setChatConfig: value => ports().request('chat', 'set', value),
       onConfigChangedExternally: listener => ports().subscribe(listener),
-      validateProviderRuntime: async () => ({ ok: true, data: { ok: true, message: null } }),
+      validateProviderRuntime: async request => ports().validate(request),
+      getTavilyConfigured: async () => ({ ok: true, data: false }),
+      setTavilyApiKey: async key => ({ ok: true, data: !!key.trim() }),
       listCapabilityPermissions: async () => ({ ok: true, data: [] }),
       onFeaturesChanged: () => () => {},
       listMemoryEntries: async request => ports().memory.listEntries(request),
@@ -351,6 +353,42 @@ test(
 )
 
 test(
+  'model inputs allow clearing and typing through external refreshes, saving only on blur',
+  { timeout: 60000 },
+  async () => {
+    await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+      await open(page, url, { showViews: true })
+      await hydrate(page)
+      const key = page.locator('#provider-inputs input[type=password]')
+      const baseURL = page.locator('#provider-inputs input').nth(1)
+      await key.fill('')
+      await key.pressSequentially('replacement-key')
+      assert.equal((await snapshot(page)).calls.filter((c) => c.method === 'set').length, 0)
+      await key.fill('')
+      await baseURL.fill('')
+      await respond(page, await call(page, 'system', 'set'))
+      assert.equal(await key.inputValue(), '')
+      assert.equal(await baseURL.inputValue(), '')
+      await baseURL.blur()
+      await respond(page, await call(page, 'system', 'set', 1))
+      await page.waitForFunction(() => !window.configProof.state().system.saving)
+      assert.equal(await baseURL.inputValue(), '')
+      await key.pressSequentially('new-key')
+      await page.evaluate(() => window.configProof.external('system'))
+      await respond(page, await call(page, 'system', 'get', 1))
+      await page.waitForFunction(() => !window.configProof.state().system.loading)
+      assert.equal(await key.inputValue(), 'new-key')
+      assert.equal(await key.evaluate((input) => input === document.activeElement), true)
+      assert.equal((await snapshot(page)).calls.filter((c) => c.method === 'set').length, 2)
+      assert.deepEqual((await snapshot(page)).validations, [])
+      await key.blur()
+      await respond(page, await call(page, 'system', 'set', 2))
+      assert.deepEqual(errors, [])
+    })
+  }
+)
+
+test(
   'real field inputs preserve queued drafts, one save error notice and independent OS permission truth',
   { timeout: 60000 },
   async () => {
@@ -368,9 +406,15 @@ test(
       const key = page.locator('#provider-inputs input[type=password]')
       const baseURL = page.locator('#provider-inputs input').nth(1)
       await key.fill('A')
+      assert.equal((await snapshot(page)).calls.filter((c) => c.method === 'set').length, 0)
+      assert.deepEqual((await snapshot(page)).validations, [])
+      assert.equal(await key.evaluate((input) => input === document.activeElement), true)
+      await key.blur()
       const first = await call(page, 'system', 'set')
+      assert.doesNotMatch(await page.locator('#system-status').innerText(), /common.saving/u)
       await baseURL.fill('https://new.example/v1')
       await key.fill('B')
+      await key.blur()
       await key.fill('A')
       const normalized = structuredClone(first.value)
       normalized.providerRuntimeConfigs.find(
@@ -394,6 +438,9 @@ test(
         'https://new.example/v1'
       )
       await respond(page, third)
+      assert.equal(await key.inputValue(), 'A')
+      assert.equal(await key.evaluate((input) => input === document.activeElement), true)
+      await key.blur()
       const fourth = await call(page, 'system', 'set', 3)
       const lastNormalized = structuredClone(fourth.value)
       lastNormalized.providerRuntimeConfigs.find(
@@ -407,6 +454,7 @@ test(
       )
 
       await baseURL.fill('https://rejected.example/v1')
+      await baseURL.blur()
       await respond(page, await call(page, 'system', 'set', 4), { failure: 'field write failed' })
       await respond(page, await call(page, 'system', 'get', 1))
       await page.waitForFunction(
@@ -424,10 +472,14 @@ test(
         ).length,
         1
       )
-      await page.waitForFunction(
-        () =>
-          document.querySelectorAll('#provider-inputs input')[1].value === 'https://new.example/v1'
-      )
+      assert.equal(await baseURL.inputValue(), 'https://rejected.example/v1')
+      assert.deepEqual((await snapshot(page)).validations, [])
+      await page
+        .locator('#provider-inputs')
+        .getByRole('button', { name: 'settings.providerValidationAction' })
+        .click()
+      await page.waitForFunction(() => window.configProof.snapshot().validations.length === 1)
+      assert.equal((await snapshot(page)).validations[0].baseURL, 'https://rejected.example/v1')
 
       await page.locator('#decline').click()
       await respond(page, await call(page, 'system', 'set', 5), {

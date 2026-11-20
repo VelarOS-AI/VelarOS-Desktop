@@ -65,6 +65,7 @@ export const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new S
   IpcChannel.Memory_ListEntries,
   IpcChannel.Memory_RemoveEntry,
   IpcChannel.Project_AddRoot,
+  IpcChannel.Project_ListRecent,
   IpcChannel.Project_RemoveRoot,
   IpcChannel.Project_WriteFile,
   IpcChannel.Project_SetFileWatch,

@@ -78,6 +78,12 @@ test(
           '4fc74129-7db7-4b1b-944a-b27af0255748'
         )
         await page.getByRole('button', { name: '绑定项目', exact: true }).click()
+        const projectSearch = page.getByRole('textbox', { name: '搜索最近的项目' })
+        await projectSearch.fill('桌面')
+        await page.getByRole('button', { name: /桌面项目/ }).waitFor()
+        assert.equal(await page.getByRole('button', { name: /历史项目/ }).count(), 0)
+        await page.screenshot({ path: resolve(screenshots, '06-recent-projects.png') })
+        await page.getByRole('button', { name: '选择文件夹', exact: true }).click()
         const project = page.getByRole('button', { name: '打开项目 网站项目', exact: true })
         await project.waitFor()
         await page.screenshot({ path: resolve(screenshots, '02-bound.png') })
@@ -162,6 +168,18 @@ test(
         await entry.click()
         await page.getByRole('button', { name: '解除人员绑定', exact: true }).click()
         await page.getByText('未绑定人员', { exact: true }).waitFor()
+        await page.getByRole('button', { name: '解除绑定', exact: true }).click()
+        await page.getByText('未绑定项目', { exact: true }).waitFor()
+        await page.getByRole('button', { name: '绑定项目', exact: true }).click()
+        await page.getByRole('textbox', { name: '搜索最近的项目' }).fill('网站')
+        await page.getByRole('button', { name: /网站项目 D:\/项目\/网站项目/ }).click()
+        await page.getByRole('button', { name: '打开项目 网站项目', exact: true }).waitFor()
+        assert.equal(
+          (await page.evaluate(() => window.controlsProof.snapshot())).calls.filter(
+            (call) => call.channel === 'system:pick-directory'
+          ).length,
+          1
+        )
         await page.getByRole('button', { name: '解除绑定', exact: true }).click()
         await page.getByText('未绑定项目', { exact: true }).waitFor()
         await page.setViewportSize({ width: 420, height: 740 })

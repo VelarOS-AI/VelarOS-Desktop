@@ -9,10 +9,6 @@
   font-size: var(--ui-font-body-sm);
 }
 
-.feedbackSaving {
-  color: var(--foreground-secondary);
-}
-
 .feedbackError {
   color: var(--status-red);
 }

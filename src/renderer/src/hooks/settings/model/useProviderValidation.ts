@@ -7,10 +7,7 @@ import type {
   ChatProviderId,
 } from '@velaros-ai/velaros/model/contracts'
 
-import {
-  getDesktopModelProviderPreset,
-  resolveDesktopProviderModel,
-} from '@shared/DesktopModelCatalog'
+import { getDesktopModelProviderPreset } from '@shared/DesktopModelCatalog'
 import { useStableGlobalMessageWithProvidedT } from '@/hooks/useStableMessaging'
 import { type MessageKey } from '@/i18n/messages/index'
 import {
@@ -38,12 +35,6 @@ interface UseProviderValidationReturn {
     apiKey: string,
     baseURL: string
   ) => ProviderValidationState
-  hydrateProviderValidationState: (
-    provider: ChatProviderId,
-    apiKey: string,
-    baseURL: string,
-    options?: { autoValidate?: boolean; useCache?: boolean }
-  ) => void
   runProviderValidation: (runtimeConfig: AgentProviderRuntimeConfig) => Promise<void>
 }
 
@@ -97,30 +88,6 @@ export function useProviderValidation(
     [globalMessageLatest, tLatest]
   )
 
-  const hydrateProviderValidationState = useCallback(
-    (
-      provider: ChatProviderId,
-      apiKey: string,
-      baseURL: string,
-      options?: { autoValidate?: boolean; useCache?: boolean }
-    ): void => {
-      const preset = getDesktopModelProviderPreset(provider, providerRuntimeConfigs)
-      if (isBlank(apiKey) && !preset.apiKeyOptional) return
-      const signature = getProviderValidationSignature(provider, apiKey, baseURL)
-      if ((options?.useCache ?? true) && getCachedProviderValidation(signature)) return
-      if (options?.autoValidate)
-        void runProviderValidation({
-          provider,
-          enabled: true,
-          apiKey,
-          baseURL,
-          defaultModel: resolveDesktopProviderModel(provider, undefined, providerRuntimeConfigs),
-          providerScript: preset.providerScript,
-        })
-    },
-    [providerRuntimeConfigs, runProviderValidation]
-  )
-
   const getProviderValidationState = (
     provider: ChatProviderId,
     apiKey: string,
@@ -145,5 +112,5 @@ export function useProviderValidation(
         : null,
     }
   }
-  return { getProviderValidationState, hydrateProviderValidationState, runProviderValidation }
+  return { getProviderValidationState, runProviderValidation }
 }

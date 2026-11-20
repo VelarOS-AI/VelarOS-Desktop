@@ -9,7 +9,6 @@ import { ModelSettingsStatusBlock } from '@/components/business/model/ModelSetti
 void test('a configuration loading error is visible before any save has occurred', () => {
   const markup = renderToStaticMarkup(
     createElement(ModelSettingsStatusBlock, {
-      saveState: { status: 'idle' },
       errorMessage: 'Configuration could not be loaded.',
     })
   )

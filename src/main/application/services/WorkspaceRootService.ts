@@ -16,12 +16,14 @@ import type {
   WorkspaceSessionState,
 } from '../../domain/types/WorkspacesTypes'
 import { ConversationResourceStore } from '../../infrastructure/storage/ConversationResourceStore'
+import { RecentProjectStore } from '../../infrastructure/storage/RecentProjectStore'
 import { rejectedReasons } from '../../utils/async'
 
 const log = Log.tag('WorkspaceRootService')
 
 /** 成员会话登记的项目根与执行目录；文件、命令等能力由 Platform 会话自己持有。 */
 export interface WorkspaceRootServiceApi {
+  listRecentProjects(): string[]
   getOverview(sessionId: string): DesktopSpaceOverview
   addProjectRootsListener(listener: ProjectRootsListener): () => void
   getActiveRootPath(sessionId: string): Nullable<string>
@@ -43,9 +45,16 @@ export class WorkspaceRootService implements WorkspaceRootServiceApi {
   private readonly deleting = new Map<string, Promise<void>>()
   private closing?: Promise<void>
   private readonly resources: ConversationResourceStore
+  private readonly recentProjects: RecentProjectStore
 
   constructor(private readonly options: WorkspaceRootServiceOptions) {
     this.resources = new ConversationResourceStore(options.directories.sessionPath)
+    this.recentProjects = new RecentProjectStore(options.directories.recentProjectsPath)
+  }
+
+  public listRecentProjects(): string[] {
+    this.assertAvailable()
+    return this.recentProjects.list()
   }
 
   /** 工作区概览：项目根取自会话绑定状态，浏览器站点取自浏览器服务。 */
@@ -129,6 +138,13 @@ export class WorkspaceRootService implements WorkspaceRootServiceApi {
       roots: mergeRoots(state.roots, resolvedPath),
       activeRoot: (options.activate ?? true) ? resolvedPath : state.activeRoot,
     })
+    if (options.activate ?? true) {
+      try {
+        this.recentProjects.remember(resolvedPath)
+      } catch (error) {
+        log.caught('记录最近项目失败', error)
+      }
+    }
   }
 
   public removeRoot(sessionId: string, path: string): void {

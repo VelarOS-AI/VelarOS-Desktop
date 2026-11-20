@@ -3,6 +3,30 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.9",
+      "releasedAt": "2026-11-20",
+      "title": {
+        "zh": "模型配置与工作台改进",
+        "en": "Model settings and workbench improvements"
+      },
+      "added": {
+        "zh": ["绑定项目时可搜索和选择最近使用的项目，也可选择新的文件夹。"],
+        "en": ["Search and select recent projects when binding a project, or choose a new folder."]
+      },
+      "fixed": {
+        "zh": [
+          "模型密钥和服务地址改为失去焦点后保存，移除保存中提示，校验由按钮触发。",
+          "修复保存回执打断输入、清空后回填和保存失败丢失草稿的问题。",
+          "启动恢复后没有选中会话时，自动在侧边栏创建一个新对话。"
+        ],
+        "en": [
+          "Save model credentials and service addresses on blur, hide saving indicators, and validate only on request.",
+          "Prevent save responses from interrupting typing, refilling cleared inputs, or discarding drafts after failures.",
+          "Create a new sidebar conversation when startup restoration leaves no selected conversation."
+        ]
+      }
+    },
+    {
       "version": "0.3.8",
       "releasedAt": "2026-11-18",
       "title": {

@@ -242,6 +242,7 @@ interface RendererIpcMethodTable {
   listProjectDirectory: (
     request: WorkspaceProjectListDirectoryRequest
   ) => Promise<Result<WorkspaceProjectListDirectoryResult>>
+  listRecentProjects: () => Promise<Result<string[]>>
   readProjectFile: (
     request: WorkspaceProjectReadFileRequest
   ) => Promise<Result<WorkspaceProjectReadFileResult>>
@@ -480,6 +481,7 @@ export interface RendererIpcApi {
   desktop: RendererIpcMethodPick<'getDesktopSpaceOverview'>
   system: RendererIpcMethodPick<'pickDirectory' | 'openPath' | 'revealPath'>
   project: RendererIpcMethodPick<
+    | 'listRecentProjects'
     | 'listProjectDirectory'
     | 'readProjectFile'
     | 'writeProjectFile'

@@ -15,11 +15,13 @@ export function useExecutionResources() {
   const view = useSessionWorkspace(session.currentSessionId, session.hasConversation)
   const { locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const [busySessionId, setBusySessionId] = useState<Nullable<string>>(null)
+  const [recentProjects, setRecentProjects] = useState<string[]>([])
   const perform = async (operation: () => Promise<void | boolean>): Promise<boolean> => {
     const id = session.currentSessionId
     setBusySessionId(id)
     try {
-      return (await operation()) !== false
+      const result = await operation()
+      return result !== false && getDisplayedChatSession().id === id
     } catch (error) {
       Log.tag('SessionResources').caught('操作会话资源失败', error)
       if (getDisplayedChatSession().id === id)
@@ -35,6 +37,12 @@ export function useExecutionResources() {
   return {
     ...view,
     busy: busySessionId === session.currentSessionId,
+    recentProjects,
+    loadRecentProjects: () =>
+      perform(async () => {
+        setRecentProjects([])
+        setRecentProjects(Result.unwrap(await rendererIpc.project.listRecentProjects()))
+      }),
     showBrowser: () =>
       perform(async () => {
         const id = actions.ensureCurrentSession()
@@ -49,9 +57,8 @@ export function useExecutionResources() {
       }),
     selectProject: (path: string) =>
       perform(async () => {
-        Result.unwrap(
-          await rendererIpc.project.setActiveProjectRoot(session.currentSessionId, path)
-        )
+        const id = actions.ensureCurrentSession()
+        Result.unwrap(await rendererIpc.project.setActiveProjectRoot(id, path))
       }),
     removeProject: (path: string) =>
       perform(async () => {

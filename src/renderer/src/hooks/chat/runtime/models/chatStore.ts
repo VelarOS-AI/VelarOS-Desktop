@@ -1,6 +1,6 @@
 /**
  * 聊天状态的唯一写入口，供 React、流事件与 IPC 共用，并在 HMR 时保留实例。
- * 没有可见选中成员时持有占位对话；占位不进入侧栏或磁盘，首次写入才实体化。
+ * 没有可见选中成员时持有占位对话；启动恢复完成或首次写入时登记为侧栏中的真实会话。
  * 每次状态更新都维护这份不变式。更新返回同一对象时保持引用，避免流式事件重复通知。
  */
 import type { Dispatch, SetStateAction } from 'react'
@@ -75,6 +75,18 @@ if (import.meta.hot) {
 
 export function getChatState(): ChatState {
   return chatStore.getState().chat
+}
+
+/** 启动或显式绑定资源时，将当前占位对话登记为侧栏中的真实会话。 */
+export function ensureCurrentChatSession(): string {
+  const session = getDisplayedChatSession()
+  if (!getChatState().sessions.some((entry) => entry.id === session.id))
+    setChatState((state) => ({
+      ...state,
+      sessions: sortSessions([session, ...state.sessions]),
+      activeSessionId: session.id,
+    }))
+  return session.id
 }
 
 /** 按 React 状态更新约定写入，并维护占位会话不变式。 */

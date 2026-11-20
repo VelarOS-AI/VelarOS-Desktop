@@ -58,38 +58,34 @@ function buildSettingsOptions(managedModels: readonly CloudManagedModelConfig[])
 void describe('injected provider model availability', () => {
   void test('an edited Base URL wins over the provider default, including an empty draft', () => {
     const runtimeConfig = { baseURL: 'http://localhost:3001/v1' }
-    const preset = { defaultBaseURL: 'http://localhost:3001/v1' }
 
     assert.equal(
       resolveProviderBaseURLInputValue(
         ProviderId,
         { [ProviderId]: 'https://gateway.example/v1' },
-        runtimeConfig,
-        preset
+        runtimeConfig
       ),
       'https://gateway.example/v1'
     )
     assert.equal(
-      resolveProviderBaseURLInputValue(ProviderId, { [ProviderId]: '' }, runtimeConfig, preset),
+      resolveProviderBaseURLInputValue(ProviderId, { [ProviderId]: '' }, runtimeConfig),
       ''
     )
   })
 
   void test('an API key draft survives stale persisted snapshots, including an empty draft', () => {
     const runtimeConfig = { apiKey: 'stale-persisted-key' }
-    const preset = { defaultApiKey: '' }
 
     assert.equal(
       resolveProviderApiKeyInputValue(
         ProviderId,
         { [ProviderId]: 'current-user-input' },
-        runtimeConfig,
-        preset
+        runtimeConfig
       ),
       'current-user-input'
     )
     assert.equal(
-      resolveProviderApiKeyInputValue(ProviderId, { [ProviderId]: '' }, runtimeConfig, preset),
+      resolveProviderApiKeyInputValue(ProviderId, { [ProviderId]: '' }, runtimeConfig),
       ''
     )
   })

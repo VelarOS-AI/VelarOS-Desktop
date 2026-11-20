@@ -17,6 +17,7 @@ import {
 } from '../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions'
 import { chatSessionLifecycleOperations } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatSessionLifecycleOperations'
 import {
+  ensureCurrentChatSession,
   getChatState,
   getDisplayedChatSession,
   setChatDiskSessionHydrated,
@@ -151,6 +152,25 @@ function fixture(t: TestContext, count = 1) {
   }
 }
 
+void test('startup registers the displayed new conversation once and preserves a restored selection', (t) => {
+  const f = fixture(t, 0)
+  const displayed = getDisplayedChatSession()
+  const id = ensureCurrentChatSession()
+  assert.equal(id, displayed.id)
+  assert.equal(getChatState().activeSessionId, id)
+  assert.deepEqual(
+    getChatState().sessions.map((session) => session.id),
+    [id]
+  )
+  assert.equal(ensureCurrentChatSession(), id)
+  assert.equal(getChatState().sessions.length, 1)
+  const restored = createSession({ id: 'restored-chat' })
+  setChatState({ folders: [], sessions: [restored], activeSessionId: restored.id })
+  assert.equal(ensureCurrentChatSession(), restored.id)
+  assert.equal(getChatState().sessions.length, 1)
+  assert.equal(f.actions.ensureCurrentSession(), restored.id)
+})
+
 void test('explicit model selections persist independently for empty member sessions and restore on restart', (t) => {
   const f = fixture(t, 2)
   const baseline = planImmediateChatSessionPersistence(f.sessions, {}, { baselineOnly: true })
@@ -159,9 +179,9 @@ void test('explicit model selections persist independently for empty member sess
 
   const plan = planImmediateChatSessionPersistence(getChatState().sessions, baseline.fingerprints)
   assert.equal(plan.sessions.length, 2)
-  const restored = plan.sessions.map((session) =>
-    restoreSavedSession(serializeSessionForDiskSnapshot(session))
-  )
+  const restored = [...plan.sessions]
+    .sort((left, right) => left.id.localeCompare(right.id))
+    .map((session) => restoreSavedSession(serializeSessionForDiskSnapshot(session)))
   assert.deepEqual(
     restored.map(({ selectedProvider, selectedModel }) => ({ selectedProvider, selectedModel })),
     [
@@ -175,29 +195,32 @@ void test('explicit model selections persist independently for empty member sess
   )
 
   const before = getChatState().sessions[0]
-  f.actions.setSessionModelSelection('velaros', 'model-a', { sessionId: before.id })
+  f.actions.setSessionModelSelection(before.selectedProvider!, before.selectedModel, {
+    sessionId: before.id,
+  })
   assert.equal(getChatState().sessions[0], before)
 })
 
 void test('explicitly selecting the current default keeps that model when the global default changes', (t) => {
   const f = fixture(t)
+  const currentDefault = { ...DefaultChatConfig, model: 'initial-model' }
   setChatState((state) => ({
     ...state,
     activeSessionId: f.sessions[0].id,
     folders: state.folders.map((folder) => ({ ...folder, archivedAt: null })),
   }))
-  f.actions.setSessionModelSelection(DefaultChatConfig.provider, DefaultChatConfig.model)
+  f.actions.setSessionModelSelection(currentDefault.provider, currentDefault.model)
   const session = getChatState().sessions[0]
-  assert.equal(session.selectedProvider, DefaultChatConfig.provider)
-  assert.equal(session.selectedModel, DefaultChatConfig.model)
+  assert.equal(session.selectedProvider, currentDefault.provider)
+  assert.equal(session.selectedModel, currentDefault.model)
   assert.deepEqual(
     resolveEffectiveProviderModelSelection({
-      config: { ...DefaultChatConfig, model: 'another-model' },
+      config: { ...currentDefault, model: 'another-model' },
       providerRuntimeConfigs: [],
       selectedProvider: session.selectedProvider,
       selectedModel: session.selectedModel,
     }),
-    { provider: DefaultChatConfig.provider, model: DefaultChatConfig.model }
+    currentDefault
   )
 })
 

@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { isEmpty } from '@velaros-ai/velaros/core'
 
 import {
+  EmptyArgsSchema,
   OptionalSessionRequestSchema,
   optionalSingle,
   RequiredStringSchema,
@@ -34,6 +35,7 @@ const DesktopProjectRootRequestSchema = withSession({
 const SystemPathActionRequestSchema = withSession({ path: RequiredStringSchema })
 
 export const WorkspaceIpcRequestArgSchemas = {
+  [IpcChannel.Project_ListRecent]: EmptyArgsSchema,
   [IpcChannel.Project_AddRoot]: single(
     DesktopProjectRootRequestSchema.extend({ activate: z.boolean().optional() })
   ),

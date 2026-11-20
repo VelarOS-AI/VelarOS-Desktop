@@ -11,6 +11,7 @@ import { type WorkspaceRootServiceOptions } from '@main/domain/types/WorkspacesT
 async function createFixture(overrides: Partial<WorkspaceRootServiceOptions> = {}) {
   const root = await mkdtemp(join(tmpdir(), 'velaros-workspace-roots-'))
   const directories = {
+    recentProjectsPath: join(root, 'recent-projects.json'),
     sessionPath: (id: string) => join(root, 'members', id),
     scratchPath: (id: string) => join(root, 'members', id, 'workspace'),
   }
@@ -34,6 +35,31 @@ void test('the overview carries the browser site the session is on', async () =>
   try {
     assert.deepEqual(fixture.service.getOverview('browser-member').browserSiteContext, site)
     assert.equal(fixture.service.getOverview('member').browserSiteContext, null)
+  } finally {
+    await fixture.close()
+  }
+})
+
+void test('recent projects persist across sessions and restart, deduplicate and survive unbinding', async () => {
+  const fixture = await createFixture()
+  const first = join(fixture.root, 'first')
+  const second = join(fixture.root, 'second')
+  await mkdir(first)
+  await mkdir(second)
+  try {
+    fixture.service.addRoot('first-session', first)
+    fixture.service.addRoot('second-session', second)
+    fixture.service.addRoot('second-session', first)
+    assert.deepEqual(fixture.service.listRecentProjects(), [first, second])
+    fixture.service.removeRoot('second-session', first)
+    const restarted = new WorkspaceRootService({ directories: fixture.directories })
+    try {
+      assert.deepEqual(restarted.listRecentProjects(), [first, second])
+      await rm(second, { recursive: true })
+      assert.deepEqual(restarted.listRecentProjects(), [first])
+    } finally {
+      await restarted.close()
+    }
   } finally {
     await fixture.close()
   }

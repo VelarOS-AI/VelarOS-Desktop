@@ -53,6 +53,7 @@ export interface ModelProviderConfigCardControl {
     visible: boolean
     disabled?: boolean
     onChange: (value: string) => void
+    onBlur: () => void
   }
 }
 
@@ -158,6 +159,7 @@ function ModelProviderConfigCardImpl({
                 disabled={baseURL.disabled}
                 placeholder={copy.baseUrlLabel}
                 onChange={(event) => baseURL.onChange(event.target.value)}
+                onBlur={baseURL.onBlur}
               />
             </SettingsRow>
           )}
