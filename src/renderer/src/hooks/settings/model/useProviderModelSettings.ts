@@ -247,7 +247,6 @@ export function useProviderModelSettings({
     (field: 'apiKey' | 'baseURL', drafts: ProviderInputDrafts): void => {
       if (!selectedProvider || !runtimeConfig || !Object.hasOwn(drafts, selectedProvider)) return
       const value = drafts[selectedProvider] ?? ''
-      if (value === runtimeConfig[field]) return
       const writeKey = `${selectedProvider}:${field}`
       const ticket = {}
       draftWrites.current.set(writeKey, ticket)

@@ -383,6 +383,23 @@ test(
       assert.deepEqual((await snapshot(page)).validations, [])
       await key.blur()
       await respond(page, await call(page, 'system', 'set', 2))
+      await page.waitForFunction(() => !window.configProof.state().system.saving)
+      await key.fill('temporary-key')
+      await key.blur()
+      const pending = await call(page, 'system', 'set', 3)
+      await key.fill('new-key')
+      await key.blur()
+      await respond(page, pending)
+      const reverted = await call(page, 'system', 'set', 4)
+      assert.equal(
+        reverted.value.providerRuntimeConfigs.find(
+          (runtime) => runtime.provider === 'openai-compatible-gateway'
+        ).apiKey,
+        'new-key'
+      )
+      await respond(page, reverted)
+      await page.waitForFunction(() => !window.configProof.state().system.saving)
+      assert.equal(await key.inputValue(), 'new-key')
       assert.deepEqual(errors, [])
     })
   }

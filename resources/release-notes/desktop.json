@@ -3,7 +3,7 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
-      "version": "0.3.9",
+      "version": "0.3.10",
       "releasedAt": "2026-11-20",
       "title": {
         "zh": "模型配置与工作台改进",
