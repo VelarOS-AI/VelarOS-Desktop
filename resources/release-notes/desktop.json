@@ -3,6 +3,24 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.11",
+      "releasedAt": "2026-11-20",
+      "title": {
+        "zh": "安装速度优化",
+        "en": "Faster installation"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": ["减少 Windows 安装过程中需要解压和复制的文件数量，改善安装速度。"],
+        "en": [
+          "Reduce the number of files extracted and copied by the Windows installer to improve installation speed."
+        ]
+      }
+    },
+    {
       "version": "0.3.10",
       "releasedAt": "2026-11-20",
       "title": {
