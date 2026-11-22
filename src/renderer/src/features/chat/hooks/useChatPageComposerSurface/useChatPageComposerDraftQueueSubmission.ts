@@ -55,6 +55,7 @@ export function useChatPageComposerDraftQueueSubmission({
   currentSession,
   isStreaming,
   locale,
+  onOpenModelSettings,
   providerRuntimeConfigs,
   queuedMessages,
   runtime,
@@ -86,6 +87,7 @@ export function useChatPageComposerDraftQueueSubmission({
   const composerOptions = useChatComposerOptions({
     config,
     onModelSelectionChange: handleComposerModelSelectionChange,
+    onOpenModelSettings,
     providerRuntimeConfigs,
     selectedProvider: currentSession.selectedProvider,
     selectedModel: currentSession.selectedModel,

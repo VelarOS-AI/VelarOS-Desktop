@@ -18,6 +18,7 @@ import { resolveEffectiveProviderModelSelection } from '@/utils/model/modelOptio
 
 interface UseExecutionWorkbenchSessionParams {
   chat: UseAgentSurfaceRuntimeContextResult
+  onOpenModelSettings?: () => void
   resources: Nullable<DesktopSpaceOverview>
 }
 
@@ -28,6 +29,7 @@ interface UseExecutionWorkbenchSessionResult {
 
 export function useExecutionWorkbenchSession({
   chat,
+  onOpenModelSettings,
   resources,
 }: UseExecutionWorkbenchSessionParams): UseExecutionWorkbenchSessionResult {
   const composer = useChatPageComposerSurface({
@@ -37,6 +39,7 @@ export function useExecutionWorkbenchSession({
     isStreaming: chat.chatRuntime.isStreaming,
     locale: chat.i18n.locale,
     messages: chat.chatRuntime.messages,
+    onOpenModelSettings,
     placeholder: chat.i18n.t('chat.placeholder'),
     providerRuntimeConfigs: chat.system.providerRuntimeConfigs,
     queuedMessages: chat.chatRuntime.queuedMessages,

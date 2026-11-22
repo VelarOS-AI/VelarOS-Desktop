@@ -43,8 +43,8 @@ interface HookCommandCompositionOptions {
   browserService: Pick<BrowserServiceApi, 'showSessionWindow'>
   /** hook 目标窗口窄查询（WindowIdentity 标签判定，装配层注入）。 */
   resolveHookTargetWindow: () => Nullable<BrowserWindow>
-  /** 同组会话横向协调；装配根建好后同时交给本网关与 `peer:*` 工具，两边共用一个实例。 */
   execution: SessionExecutionResolver
+  /** 网关与 `peer:*` 工具共用的会话间消息协调。 */
   peerCoordination: PeerCoordinationApi
 }
 

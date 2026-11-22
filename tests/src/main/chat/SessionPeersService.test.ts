@@ -215,6 +215,34 @@ void test('ask can target a real session in another folder', async () => {
   assert.equal((await pending).answer, '已核验')
 })
 
+void test('independent sessions with identical titles can ask and guide by ID without folders', async () => {
+  const f = fixture(async () => ({
+    sessions: [member('source', '会话'), member('target', '会话')],
+    folderCount: 0,
+    folders: [],
+  }))
+  const source = f.service.forSession('source')
+  assert.deepEqual(
+    (await source.list()).filter((peer) => !peer.self).map(({ id }) => id),
+    ['target']
+  )
+
+  const answer = source.ask({ to: 'target', task: '核对结果' }, signal())
+  await flush()
+  const [task] = f.delivered
+  assert.equal(task?.sessionId, 'target')
+  assert.equal(task?.peerOrigin.sessionId, 'source')
+  f.running.add('target')
+  assert.deepEqual(await source.tell({ to: 'target', message: '同时核对两项' }, signal()), {
+    session: 'target',
+    status: 'queued',
+  })
+  assert.equal(f.queued[0]?.sessionId, 'target')
+  f.finish(task!, { answer: '两项均已核对' })
+  assert.equal((await answer).answer, '两项均已核对')
+  assert.equal(f.queued[1]?.sessionId, 'source')
+})
+
 void test('two sessions waiting on each other would deadlock: the second ask is refused', async () => {
   const f = fixture()
   const first = f.service.ask('p1', { to: 'b1', task: '先做这个' }, signal())

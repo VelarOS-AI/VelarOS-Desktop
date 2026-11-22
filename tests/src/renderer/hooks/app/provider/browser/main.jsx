@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'
 import { OpenRouterFreeModelId } from '@velaros-ai/velaros/model/catalog'
+import { ComposerCapabilityControls } from '@velaros-ai/ui/conversation/composer'
 import '@velaros-ai/ui/styles/tokens/design-tokens.css'
 import '@velaros-ai/ui/styles/components/index.css'
 import '@velaros-ai/ui/styles/components/product.css'
@@ -28,6 +29,7 @@ import { usePermissionSettings } from '@/hooks/settings/usePermissionSettings'
 import { usePreferencesSettings } from '@/hooks/settings/usePreferencesSettings'
 import { useProductAnalyticsNotice } from '@/hooks/settings/useProductAnalyticsNotice'
 import { useChatConfigState } from '@/hooks/chat/config/useChatConfigState'
+import { useChatComposerOptions } from '@/hooks/chat/composer/useChatComposerOptions'
 
 const copy = (value) => structuredClone(value)
 const calls = []
@@ -189,7 +191,7 @@ function describeDomain(domain) {
   }
 }
 
-function Probe({ showViews, debugSync, showAnalyticsDialog, showTavily }) {
+function Probe({ showViews, debugSync, showAnalyticsDialog, showTavily, showModelSetup }) {
   const config = useAppConfig()
   const preferences = useRendererPreferences()
   useLayoutEffect(() => {
@@ -213,6 +215,7 @@ function Probe({ showViews, debugSync, showAnalyticsDialog, showTavily }) {
       </output>
       <AppConfigErrorNotice />
       {showAnalyticsDialog && <ProductAnalyticsNoticeDialog />}
+      {showModelSetup && <ComposerModelSetupProbe />}
       {debugSync && <DebugSyncProbe />}
       {showViews && <SettingsProbe />}
       {showTavily && (
@@ -226,6 +229,21 @@ function Probe({ showViews, debugSync, showAnalyticsDialog, showTavily }) {
         </>
       )}
     </>
+  )
+}
+
+function ComposerModelSetupProbe() {
+  const { providerRuntimeConfigs } = useAppConfig().modelProvider
+  const options = useChatComposerOptions({
+    config: null,
+    onModelSelectionChange: () => {},
+    onOpenModelSettings: () => navigations.push('composer-model-settings'),
+    providerRuntimeConfigs,
+    selectedProvider: null,
+    selectedModel: '',
+  })
+  return (
+    <ComposerCapabilityControls controls={options.capabilityControls ?? []} placement="toolbar" />
   )
 }
 
@@ -357,6 +375,7 @@ function mount({
   debugSync = false,
   showAnalyticsDialog = false,
   showTavily = false,
+  showModelSetup = false,
 } = {}) {
   if (!root) root = createRoot(document.getElementById('root'))
   const children = (
@@ -366,6 +385,7 @@ function mount({
         debugSync={debugSync}
         showAnalyticsDialog={showAnalyticsDialog}
         showTavily={showTavily}
+        showModelSetup={showModelSetup}
       />
     </AppConfigProvider>
   )

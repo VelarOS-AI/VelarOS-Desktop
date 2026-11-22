@@ -2,6 +2,7 @@ import type { VelarHookListPeersData, VelarHookListSessionsData } from '@velaros
 
 import { toNullable } from '@velaros-ai/velaros/core'
 
+import { PeerGuidanceFooter, PeerTaskFooter } from '@shared/conversation/ProductConversation'
 import { userFacingError } from '@shared/UserFacingError'
 
 import type { PeerContext } from '../types/HooksTypes'
@@ -67,8 +68,6 @@ export function formatPeerMessage(
     '',
     body.trim(),
     '',
-    expectsAnswer
-      ? '（这条任务来自另一个会话，不是用户本人。它正在等待本轮结果；请清楚说明工作结果。）'
-      : '（这条消息来自另一个会话，不是用户本人。需要回复时使用 velaros:sessions 的 tell。）',
+    expectsAnswer ? PeerTaskFooter : PeerGuidanceFooter,
   ].join('\n')
 }

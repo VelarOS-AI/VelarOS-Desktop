@@ -96,7 +96,7 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   browser?: ConversationBrowser
   /** 网上查资料（velaros:web）的无头页面；不给就不挂。 */
   web?: WebSpacePort
-  /** 同一个对话里的会话互相交活、传话（velaros:sessions），已绑好这个会话；不给就不挂。 */
+  /** 绑定当前会话身份的 velaros:sessions 通信端口。 */
   sessions?: SessionsSpacePort
   feedback?: AgentFeedbackApi
   /** 把模型用 `velaros:widget` 交来的小部件显示到对话里。 */

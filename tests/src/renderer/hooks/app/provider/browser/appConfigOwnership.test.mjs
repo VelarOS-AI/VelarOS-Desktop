@@ -20,6 +20,7 @@ const boundaryModules = {
       setChatConfig: value => ports().request('chat', 'set', value),
       onConfigChangedExternally: listener => ports().subscribe(listener),
       validateProviderRuntime: async request => ports().validate(request),
+      listProviderModels: request => ports().request('provider-models', 'get', request),
       getTavilyConfigured: () => ports().request('tavily', 'get'),
       setTavilyApiKey: key => ports().request('tavily', 'set', key),
       listCapabilityPermissions: async () => ({ ok: true, data: [] }),
@@ -742,6 +743,42 @@ test(
         ).length,
         1
       )
+      assert.deepEqual(errors, [])
+    })
+  }
+)
+
+test(
+  'the composer opens model settings once configuration confirms there is no provider',
+  { timeout: 60000 },
+  async () => {
+    await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+      await page.goto(url)
+      await page.waitForFunction(() => !!window.configProof)
+      const previous = (await snapshot(page)).backend.system
+      const disabled = previous.providerRuntimeConfigs.map((provider) => ({
+        ...provider,
+        enabled: false,
+      }))
+      await page.evaluate((config) => window.configProof.external('system', config), {
+        ...previous,
+        providerRuntimeConfigs: disabled,
+      })
+      await page.evaluate(() => window.configProof.mount({ showModelSetup: true }))
+      const action = page.getByRole('button', { name: 'chat.configureModel' })
+      assert.equal(await action.count(), 0)
+      await hydrate(page)
+      await action.click()
+      assert.deepEqual((await snapshot(page)).navigations, ['composer-model-settings'])
+
+      const provider = disabled.find((entry) => entry.provider === 'openai-compatible-gateway')
+      assert.ok(provider)
+      await page.evaluate((config) => window.configProof.external('system', config), {
+        ...previous,
+        providerRuntimeConfigs: [{ ...provider, enabled: true }],
+      })
+      await respond(page, await call(page, 'system', 'get', 1))
+      await action.waitFor({ state: 'hidden' })
       assert.deepEqual(errors, [])
     })
   }

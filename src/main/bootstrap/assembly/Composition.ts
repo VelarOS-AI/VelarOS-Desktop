@@ -202,7 +202,7 @@ class MainComposition {
         chatFolderRegistryStore,
         people,
       })
-    // 同一个对话里的会话互相交活、传话：消息经界面投（界面持有会话与对话的落盘），这一轮的结局从运行时回来。
+    // 界面投递会话间消息，运行时返回目标会话的结果。
     const sessionPeers = new SessionPeersService({
       catalog: () => sessionInspection.handleListHookSessions(),
       runtime: conversationRuntime,

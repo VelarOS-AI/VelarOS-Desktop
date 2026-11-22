@@ -32,7 +32,7 @@ export interface PeerCoordinationOptions {
   resolveWindow(): Nullable<BrowserWindow>
 }
 
-/** 现有同组会话寻址与投递；异步操作后确认归属及调用生命周期。 */
+/** 本机会话寻址与投递；异步操作后确认归属及调用生命周期。 */
 export interface PeerCoordinationApi {
   listPeers(sessionId: string): Promise<VelarHookListPeersData>
   sendPeerMessage(

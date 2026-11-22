@@ -27,8 +27,8 @@ import { AppError } from '@velaros-ai/velaros/core/error'
  * ## 使用方式
  * 主进程（会经 IPC 回到渲染层、且用户真的要读懂的错误）：
  * ```ts
- * throw userFacingError('VALIDATION', `会话 ${sessionId} 不在本对话组内。`, {
- *   key: 'errors.peer.outsideFolder',
+ * throw userFacingError('VALIDATION', `会话 ${sessionId} 正在等待本会话的结果。`, {
+ *   key: 'errors.peer.deadlock',
  *   params: { sessionId },
  * })
  * ```

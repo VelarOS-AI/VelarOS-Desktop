@@ -4,6 +4,12 @@ import type { BrowserElementSelection } from '@velaros-ai/capabilities/browser/c
 
 import type { ConversationRunChanges } from './ConversationRunChanges'
 
+/** 会话来信写入账本的模型指令，展示时从正文末尾移除。 */
+export const PeerTaskFooter =
+  '（这条任务来自另一个会话，不是用户本人。它正在等待本轮结果；请清楚说明工作结果。）'
+export const PeerGuidanceFooter =
+  '（这条消息来自另一个会话，不是用户本人。需要回复时使用 velaros:sessions 的 tell。）'
+
 /**
  * Desktop 会话账本里的块就是 IPC 的通用块；UI 不能直接消费这组类型，必须经过 renderer composition
  * boundary 的单向投影。

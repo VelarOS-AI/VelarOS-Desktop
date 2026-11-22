@@ -440,23 +440,24 @@ void test('Team 父子通信保留规范父会话归属，UI不消费产品组�
 })
 
 void test('同伴显示去掉附注但不改变模型原文及普通用户消息', () => {
-  for (const ask of [true, false]) {
-    const text = `[同组会话消息 · 来自 同伴（peer）]\n\n回复正文\n\n${
-      ask
-        ? '（这是同一个对话里的另一个会话交来的活，不是用户本人说的。它在等你这一轮的回答：你这一轮说的话会原样交回给它，做完把结果说清楚。）'
-        : '（这条消息来自同一个对话里的另一个会话，不是用户本人。要回话用 velaros:sessions 的 tell 回给它。）'
-    }`
+  const footers = [
+    '（这条任务来自另一个会话，不是用户本人。它正在等待本轮结果；请清楚说明工作结果。）',
+    '（这条消息来自另一个会话，不是用户本人。需要回复时使用 velaros:sessions 的 tell。）',
+    '（这是同一个对话里的另一个会话交来的活，不是用户本人说的。它在等你这一轮的回答：你这一轮说的话会原样交回给它，做完把结果说清楚。）',
+    '（这条消息来自同一个对话里的另一个会话，不是用户本人。要回话用 velaros:sessions 的 tell 回给它。）',
+  ]
+  const displayText = '[会话消息 · 来自 同伴（peer）]\n\n回复正文'
+  for (const [index, footer] of footers.entries()) {
+    const text = `${displayText}\n\n${footer}`
     const message = {
-      id: `peer-${ask}`,
+      id: `peer-${index}`,
       role: 'user' as const,
       timestamp: 1,
       blocks: [{ type: 'text' as const, text }],
-      peerOrigin: { sessionId: 'peer', title: '同伴', folderId: 'folder' },
+      peerOrigin: { sessionId: 'peer', title: '同伴' },
     }
     const shown = projectProductConversationMessageForUi(message)
-    assert.deepEqual(shown.blocks, [
-      { type: 'text', text: text.split('\n\n').slice(0, -1).join('\n\n') },
-    ])
+    assert.deepEqual(shown.blocks, [{ type: 'text', text: displayText }])
     assert.equal(message.blocks[0]!.text, text)
     assert.deepEqual(
       projectProductConversationMessageForUi({ ...message, peerOrigin: undefined }).blocks,

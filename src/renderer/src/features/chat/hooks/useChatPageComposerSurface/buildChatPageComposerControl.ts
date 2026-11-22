@@ -187,5 +187,6 @@ export function buildChatPageComposerControl({
       },
     },
     modelSelector: wiring.composerOptions.modelSelector,
+    capabilityControls: wiring.composerOptions.capabilityControls,
   }
 }

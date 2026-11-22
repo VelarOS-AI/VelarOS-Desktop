@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import type { ChatConfig } from '@velaros/ipc'
 
+import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
 import type { ChatComposerModelSelectorControl } from '@velaros-ai/ui/conversation/composer'
 import type { ChatInputExecutionControl } from '@velaros-ai/ui/conversation/composer'
 import { isEmpty } from '@velaros-ai/velaros/core'
@@ -9,8 +10,9 @@ import type {
   ChatProviderId,
 } from '@velaros-ai/velaros/model/contracts'
 
+import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useI18n } from '@/i18n/core/I18nContext'
-import { useCloudManagedModelConfigs } from '@/runtime/account/CloudAccountContext'
+import { useCloudAccount, useCloudManagedModelConfigs } from '@/runtime/account/CloudAccountContext'
 import {
   buildAvailableProviderModelOptions,
   getCloudManagedModelSelectionValue,
@@ -27,6 +29,7 @@ import { useChatProviderModelCatalogs } from './useChatProviderModelCatalogs'
 interface UseChatComposerOptionsInput {
   config: Nullable<ChatConfig>
   onModelSelectionChange: (provider: ChatProviderId, model: string) => void
+  onOpenModelSettings?: () => void
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   selectedProvider: Nullable<ChatProviderId>
   selectedModel: string
@@ -35,16 +38,20 @@ interface UseChatComposerOptionsInput {
 interface UseChatComposerOptionsReturn {
   execution: ChatInputExecutionControl
   modelSelector?: ChatComposerModelSelectorControl
+  capabilityControls?: ChatComposerControl['capabilityControls']
 }
 
 export function useChatComposerOptions({
   config,
   onModelSelectionChange,
+  onOpenModelSettings,
   providerRuntimeConfigs,
   selectedProvider,
   selectedModel,
 }: UseChatComposerOptionsInput): UseChatComposerOptionsReturn {
   const { t } = useI18n()
+  const { isReady } = useAppConfig().modelProvider
+  const { state: accountState } = useCloudAccount()
   const managedModels = useCloudManagedModelConfigs()
   const providerValidationRevision = useSyncExternalStore(
     subscribeProviderValidation,
@@ -61,7 +68,7 @@ export function useChatComposerOptions({
       }),
     [config, providerRuntimeConfigs, selectedModel, selectedProvider]
   )
-  const providerCatalogs = useChatProviderModelCatalogs({
+  const { catalogs: providerCatalogs, hasConfiguredProvider } = useChatProviderModelCatalogs({
     providerRuntimeConfigs,
   })
   const managedModel = managedModels.find(
@@ -124,8 +131,27 @@ export function useChatComposerOptions({
     visibleModel,
   ])
 
+  const needsModelSetup =
+    isReady &&
+    accountState.status !== 'loading' &&
+    !hasConfiguredProvider &&
+    !managedModels.some(
+      (entry) => entry.enabled || entry.unavailableReason === 'catalog-unavailable'
+    )
   return {
     execution,
     modelSelector,
+    capabilityControls:
+      needsModelSetup && onOpenModelSettings
+        ? [
+            {
+              id: 'configure-model',
+              kind: 'action',
+              placement: 'toolbar',
+              label: t('chat.configureModel'),
+              onAction: onOpenModelSettings,
+            },
+          ]
+        : undefined,
   }
 }

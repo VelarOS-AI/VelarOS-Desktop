@@ -41,7 +41,15 @@ export function ExecutionWorkbench({
   onDebugOpenChange,
 }: ExecutionWorkbenchProps): ReactElement {
   const chat = useAgentSurfaceRuntimeContext({ onOpenSettingsLocation })
-  const { composer, conversation } = useExecutionWorkbenchSession({ chat, resources })
+  const openModelSettings = useCallback(
+    () => onOpenSettingsLocation?.('model', 'provider'),
+    [onOpenSettingsLocation]
+  )
+  const { composer, conversation } = useExecutionWorkbenchSession({
+    chat,
+    resources,
+    onOpenModelSettings: onOpenSettingsLocation ? openModelSettings : undefined,
+  })
   const session = chat.chatRuntime.currentSession
   const { locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const projects = resources?.projectRoots ?? []
