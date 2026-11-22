@@ -40,7 +40,6 @@ export function useExecutionResources() {
     recentProjects,
     loadRecentProjects: () =>
       perform(async () => {
-        setRecentProjects([])
         setRecentProjects(Result.unwrap(await rendererIpc.project.listRecentProjects()))
       }),
     showBrowser: () =>

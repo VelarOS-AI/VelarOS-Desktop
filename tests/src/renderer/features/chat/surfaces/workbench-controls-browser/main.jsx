@@ -32,9 +32,18 @@ const overview = { projectRoots: [], activeProjectRoot: null, browserSiteContext
 const people = [
   { id: '6e5d4d34-7329-417c-bfaf-7eb09428e356', name: '程墨', specialty: '项目统筹' },
   { id: '4fc74129-7db7-4b1b-944a-b27af0255748', name: '林乔', specialty: '前端开发' },
+  ...Array.from({ length: 8 }, (_, index) => ({
+    id: `f2964571-eb71-47d4-8328-${String(index).padStart(12, '0')}`,
+    name: `成员 ${index + 1}`,
+    specialty: '设计',
+  })),
 ]
 const projectPath = 'D:/项目/网站项目'
-const recentProjects = ['D:/项目/桌面项目', 'D:/项目/历史项目']
+const recentProjects = [
+  'D:/项目/桌面项目',
+  'D:/项目/历史项目',
+  ...Array.from({ length: 8 }, (_, index) => `D:/项目/参考目录 ${index + 1}`),
+]
 const emitOverview = (sessionId) => {
   for (const listener of listeners.get(IpcChannel.Project_RootsChanged) ?? [])
     listener({ sessionId, overview: structuredClone(overview) })
@@ -140,7 +149,7 @@ function Fixture() {
     <div className="controls-fixture">
       <div className="controls-toolbar">
         <TopBar
-          leftSlot={<ChatTopBarResources resources={resources} onFilesOpenChange={setOpen} />}
+          leftSlot={<ChatTopBarResources resources={resources} />}
           rightSlot={
             <ChatTopBarControls
               resources={resources}

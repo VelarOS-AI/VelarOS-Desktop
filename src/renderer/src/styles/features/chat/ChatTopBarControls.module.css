@@ -68,7 +68,11 @@
   width: min(320px, calc(100vw - 24px));
   max-height: min(520px, calc(100dvh - 64px));
   padding: 12px;
-  overflow-y: auto;
+  overflow: hidden;
+}
+
+.resourcePanel > :not(.resourceList, .projectSection) {
+  flex-shrink: 0;
 }
 
 .resourceHeading {
@@ -84,6 +88,7 @@
   flex-direction: column;
   gap: 2px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .resourceRow {
@@ -212,6 +217,42 @@
   gap: 2px;
 }
 
-.directoryButton {
-  justify-content: flex-start;
+.projectSection {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.projectSection + .projectSection {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.projectSectionHeader {
+  display: flex;
+  flex: none;
+  min-height: 24px;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 8px 4px;
+  color: var(--muted-foreground);
+}
+
+.projectSectionHeader h3 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.projectSectionHeader .directoryButton {
+  height: 26px;
+  padding-inline: 6px;
+  font-size: 12px;
+}
+
+.recentBoundLabel {
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: 11px;
 }

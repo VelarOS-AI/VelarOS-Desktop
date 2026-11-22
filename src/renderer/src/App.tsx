@@ -144,11 +144,7 @@ function MainApp(): ReactElement {
             <TopBar
               leftSlot={
                 <Suspense fallback={null}>
-                  <LazyChatTopBarResources
-                    key={session.currentSessionId}
-                    resources={resources}
-                    onFilesOpenChange={onFilesOpenChange}
-                  />
+                  <LazyChatTopBarResources key={session.currentSessionId} resources={resources} />
                 </Suspense>
               }
               rightSlot={

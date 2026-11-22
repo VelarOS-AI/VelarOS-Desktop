@@ -26,13 +26,9 @@ import styles from '@/styles/features/chat/ChatTopBarControls.module.css'
 
 interface ChatTopBarResourcesProps {
   resources: ReturnType<typeof useExecutionResources>
-  onFilesOpenChange(open: boolean): void
 }
 
-export function ChatTopBarResources({
-  resources,
-  onFilesOpenChange,
-}: ChatTopBarResourcesProps): ReactElement {
+export function ChatTopBarResources({ resources }: ChatTopBarResourcesProps): ReactElement {
   const { t, locale } = useI18n()
   const navigate = useNavigate()
   const message = useGlobalMessage()
@@ -52,17 +48,10 @@ export function ChatTopBarResources({
   const visiblePeople = instances.filter((person) =>
     `${person.name} ${person.specialty}`.toLocaleLowerCase(locale).includes(search)
   )
-  const recentProjects = resources.recentProjects.filter(
-    (path) =>
-      path.toLocaleLowerCase(locale).includes(search) &&
-      !projects.some((project) => project.path === path)
+  const boundProjectPaths = new Set(projects.map((project) => project.path))
+  const recentProjects = resources.recentProjects.filter((path) =>
+    path.toLocaleLowerCase(locale).includes(search)
   )
-  const showProjectSearchNote =
-    !recentProjects.length &&
-    (search || !projects.length) &&
-    !resources.busy &&
-    !resources.loading &&
-    !resources.error
 
   const changePicker = (next: typeof picker): void => {
     setPicker(next)
@@ -81,10 +70,10 @@ export function ChatTopBarResources({
       })
     }
   }
-  const showProjectFiles = async (select: () => Promise<boolean>): Promise<void> => {
+  const chooseProject = async (select: () => Promise<boolean>): Promise<void> => {
     if (!(await select())) return
-    onFilesOpenChange(true)
-    changePicker(null)
+    setQuery('')
+    await resources.loadRecentProjects()
   }
 
   return (
@@ -107,7 +96,7 @@ export function ChatTopBarResources({
           placeholder={t('workbench.searchPeople')}
           aria-label={t('workbench.searchPeople')}
         />
-        <div className={styles.resourceList}>
+        <div className={styles.resourceList} role="group" aria-label={t('people.members')}>
           {visiblePeople.map((person) => (
             <button
               type="button"
@@ -173,18 +162,36 @@ export function ChatTopBarResources({
           placeholder={t('workbench.searchProjects')}
           aria-label={t('workbench.searchProjects')}
         />
-        {projects.length > 0 && (
-          <div className={styles.resourceList} role="group" aria-label={t('workbench.projects')}>
+        <section
+          className={styles.projectSection}
+          role="group"
+          aria-label={t('workbench.projects')}
+        >
+          <header className={styles.projectSectionHeader}>
+            <h3>{t('workbench.projects')}</h3>
+            <Button
+              size="sm"
+              variant="ghost"
+              className={styles.directoryButton}
+              title={t('workbench.chooseDirectory')}
+              disabled={resources.busy}
+              onClick={() => void chooseProject(resources.addProject)}
+            >
+              <PlusIcon size={15} />
+              {t('workbench.addProject')}
+            </Button>
+          </header>
+          <div className={styles.resourceList}>
             {projects.map((project) => (
               <div key={project.path} className={styles.projectRow}>
                 <button
                   type="button"
                   className={styles.resourceRow}
                   title={project.path}
-                  aria-label={t('workbench.openProject', { name: projectName(project.path) })}
+                  aria-label={t('workbench.selectProject', { name: projectName(project.path) })}
                   aria-pressed={project === activeProject}
                   disabled={resources.busy}
-                  onClick={() => void showProjectFiles(() => resources.selectProject(project.path))}
+                  onClick={() => void chooseProject(() => resources.selectProject(project.path))}
                 >
                   {project === activeProject ? (
                     <FolderOpenIcon size={18} weight="fill" />
@@ -209,49 +216,58 @@ export function ChatTopBarResources({
                 </IconButton>
               </div>
             ))}
+            {!projects.length && !resources.loading && !resources.error && (
+              <p className={styles.resourceNote}>{t('workbench.noBoundProjects')}</p>
+            )}
+            {resources.error && (
+              <p className={styles.resourceNote} role="alert">
+                {translateAppErrorMessage(locale, resources.error)}
+              </p>
+            )}
           </div>
-        )}
-        <div className={styles.resourceList}>
-          {recentProjects.map((path) => (
-            <button
-              type="button"
-              key={path}
-              className={styles.resourceRow}
-              title={path}
-              disabled={resources.busy}
-              onClick={() => void showProjectFiles(() => resources.selectProject(path))}
-            >
-              <FolderSimpleIcon size={20} />
-              <span className={styles.resourceText}>
-                <strong>{projectName(path)}</strong>
-                <small>{path}</small>
-              </span>
-            </button>
-          ))}
-          {(resources.busy || resources.loading) && (
-            <p className={styles.resourceNote}>{t('common.loading')}</p>
-          )}
-          {resources.error && (
-            <p className={styles.resourceNote} role="alert">
-              {translateAppErrorMessage(locale, resources.error)}
-            </p>
-          )}
-          {showProjectSearchNote && (
-            <p className={styles.resourceNote}>
-              {t(search ? 'workbench.noMatchingProjects' : 'workbench.noRecentProjects')}
-            </p>
-          )}
-        </div>
-        <Button
-          size="sm"
-          variant="ghost"
-          className={styles.directoryButton}
-          disabled={resources.busy}
-          onClick={() => void showProjectFiles(resources.addProject)}
+        </section>
+        <section
+          className={styles.projectSection}
+          role="group"
+          aria-label={t('workbench.recentProjects')}
         >
-          <PlusIcon size={15} />
-          {t('workbench.chooseDirectory')}
-        </Button>
+          <header className={styles.projectSectionHeader}>
+            <h3>{t('workbench.recentProjects')}</h3>
+          </header>
+          <div className={styles.resourceList}>
+            {recentProjects.map((path) => {
+              const bound = boundProjectPaths.has(path)
+              return (
+                <button
+                  type="button"
+                  key={path}
+                  className={styles.resourceRow}
+                  title={path}
+                  disabled={resources.busy}
+                  onClick={() => void chooseProject(() => resources.selectProject(path))}
+                >
+                  <FolderSimpleIcon size={18} />
+                  <span className={styles.resourceText}>
+                    <strong>{projectName(path)}</strong>
+                    <small>{path}</small>
+                  </span>
+                  {bound && <span className={styles.recentBoundLabel}>{t('workbench.bound')}</span>}
+                </button>
+              )
+            })}
+            {!recentProjects.length && (
+              <p className={styles.resourceNote}>
+                {t(
+                  resources.busy
+                    ? 'common.loading'
+                    : search
+                      ? 'workbench.noMatchingProjects'
+                      : 'workbench.noRecentProjects'
+                )}
+              </p>
+            )}
+          </div>
+        </section>
       </BindingPicker>
     </div>
   )

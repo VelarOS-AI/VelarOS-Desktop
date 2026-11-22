@@ -37,6 +37,19 @@ const boundaryModules = {
   '@/features/codeViewer/CodeViewerDiffPane': `export const CodeViewerDiffPane = () => null`,
 }
 
+async function verifyScrollableList(page, list) {
+  await list.getByRole('button').first().waitFor()
+  const { clientHeight, scrollHeight } = await list.evaluate((element) => ({
+    clientHeight: element.clientHeight,
+    scrollHeight: element.scrollHeight,
+  }))
+  assert.ok(clientHeight <= 184 && scrollHeight > clientHeight)
+  await list.hover()
+  await page.mouse.wheel(0, 240)
+  await page.waitForFunction((element) => element.scrollTop > 0, await list.elementHandle())
+  await list.evaluate((element) => element.scrollTo(0, 0))
+}
+
 test(
   'split top-bar bindings and tools preserve browser access and file drafts',
   { timeout: 90_000 },
@@ -83,6 +96,7 @@ test(
         await consoleButton.click()
         assert.equal(await consoleButton.getAttribute('data-active'), 'true')
         await bindPerson.click()
+        await verifyScrollableList(page, page.getByRole('group', { name: '我的成员' }))
         await page.getByRole('textbox', { name: '搜索已创建的人员' }).fill('林乔')
         await page.getByRole('button', { name: /林乔 前端开发/ }).click()
         const boundPerson = bindings.getByRole('button', { name: '选择人员 · 林乔' })
@@ -92,21 +106,35 @@ test(
           '4fc74129-7db7-4b1b-944a-b27af0255748'
         )
         await bindProject.click()
-        const projectSearch = page.getByRole('textbox', { name: '搜索最近的项目' })
+        const projectDialog = page.getByRole('dialog', { name: '选择项目', exact: true })
+        const boundProjects = projectDialog.getByRole('group', { name: '已绑定项目' })
+        const recentProjects = projectDialog.getByRole('group', { name: '最近绑定' })
+        const projectSearch = projectDialog.getByRole('textbox', { name: '搜索最近绑定的项目' })
+        await verifyScrollableList(page, recentProjects.getByRole('button').first().locator('..'))
         await projectSearch.fill('桌面')
-        await page.getByRole('button', { name: /桌面项目/ }).waitFor()
-        assert.equal(await page.getByRole('button', { name: /历史项目/ }).count(), 0)
+        await recentProjects.getByRole('button', { name: /桌面项目/ }).waitFor()
+        assert.equal(await recentProjects.getByRole('button', { name: /历史项目/ }).count(), 0)
         await page.screenshot({ path: resolve(screenshots, '06-recent-projects.png') })
-        await page.getByRole('button', { name: '选择文件夹', exact: true }).click()
+        await boundProjects.getByRole('button', { name: '绑定项目', exact: true }).click()
         const boundProject = bindings.getByRole('button', { name: '选择项目 · 网站项目' })
         await boundProject.locator('svg').waitFor()
-        const project = page.getByRole('button', { name: '打开项目 网站项目', exact: true })
+        const project = boundProjects.getByRole('button', {
+          name: '切换项目 网站项目',
+          exact: true,
+        })
+        const recentWebsite = recentProjects.getByRole('button', { name: /网站项目.*已绑定/ })
+        await recentWebsite.waitFor()
+        assert.equal(await projectSearch.inputValue(), '')
+        assert.equal(
+          await tools.getByRole('button', { name: '打开文件面板' }).getAttribute('aria-pressed'),
+          'false'
+        )
         await page.screenshot({ path: resolve(screenshots, '02-bound.png') })
-        await boundProject.click()
-        await page
-          .getByRole('dialog', { name: '选择项目', exact: true })
-          .screenshot({ path: resolve(screenshots, '02-bound-panel.png') })
+        await projectDialog.screenshot({ path: resolve(screenshots, '02-bound-panel.png') })
         await project.click()
+        await projectDialog.waitFor()
+        await projectSearch.press('Escape')
+        await tools.getByRole('button', { name: '打开文件面板' }).click()
         await page.getByText('README.md', { exact: true }).waitFor()
         await page.getByText('README.md', { exact: true }).click()
         await page.getByRole('textbox', { name: '文件内容' }).fill('未保存的项目草稿')
@@ -180,32 +208,67 @@ test(
         await boundPerson.click()
         await page.getByRole('button', { name: '解除人员绑定', exact: true }).click()
         await bindPerson.waitFor()
+        await tools.getByRole('button', { name: '收起文件面板', exact: true }).click()
         await boundProject.click()
-        await page.getByRole('button', { name: '解除绑定', exact: true }).click()
+        await boundProjects.getByRole('button', { name: '解除绑定', exact: true }).click()
         await bindProject.waitFor()
-        await page.getByRole('textbox', { name: '搜索最近的项目' }).fill('网站')
-        await page.getByRole('button', { name: /网站项目 D:\/项目\/网站项目/ }).click()
+        await projectSearch.fill('网站')
+        assert.equal(await recentWebsite.count(), 0)
+        await recentProjects.getByRole('button', { name: /网站项目 D:\/项目\/网站项目/ }).click()
         await boundProject.waitFor()
+        await recentWebsite.waitFor()
         assert.equal(
           (await page.evaluate(() => window.controlsProof.snapshot())).calls.filter(
             (call) => call.channel === 'system:pick-directory'
           ).length,
           1
         )
-        await boundProject.click()
-        await page.getByRole('button', { name: /桌面项目 D:\/项目\/桌面项目/ }).click()
+        await recentProjects.getByRole('button', { name: /桌面项目 D:\/项目\/桌面项目/ }).click()
         const secondProject = bindings.getByRole('button', { name: '选择项目 · 桌面项目' })
         await secondProject.getByText('+1', { exact: true }).waitFor()
+        await recentProjects.getByRole('button', { name: /桌面项目.*已绑定/ }).waitFor()
+        await recentProjects
+          .getByRole('button')
+          .first()
+          .getByText('桌面项目', { exact: true })
+          .waitFor()
+        assert.equal(await boundProjects.getByRole('button', { name: /^切换项目 / }).count(), 2)
+        assert.equal(
+          await tools.getByRole('button', { name: '打开文件面板' }).getAttribute('aria-pressed'),
+          'false'
+        )
         await page.setViewportSize({ width: 420, height: 740 })
-        await secondProject.click()
-        const projectDialog = page.getByRole('dialog', { name: '选择项目', exact: true })
-        const firstProject = projectDialog.getByRole('button', { name: '打开项目 网站项目' })
-        await firstProject.waitFor()
+        const firstProject = projectDialog.getByRole('button', { name: '切换项目 网站项目' })
+        await firstProject.click()
+        await projectDialog
+          .getByRole('button', { name: '切换项目 网站项目', pressed: true })
+          .waitFor()
+        assert.equal(
+          await tools.getByRole('button', { name: '打开文件面板' }).getAttribute('aria-pressed'),
+          'false'
+        )
+        await projectSearch.focus()
         const searchBounds = await projectDialog.getByRole('textbox').boundingBox()
         const projectBounds = await firstProject.boundingBox()
         assert.ok(
           searchBounds && projectBounds && searchBounds.y + searchBounds.height <= projectBounds.y
         )
+        const unbind = await firstProject
+          .locator('..')
+          .getByRole('button', { name: '解除绑定' })
+          .elementHandle()
+        await projectSearch.hover()
+        await page.waitForFunction((button) => getComputedStyle(button).opacity === '0', unbind)
+        await firstProject.hover()
+        await page.waitForFunction((button) => getComputedStyle(button).opacity === '1', unbind)
+        const hoverBackgrounds = await firstProject.evaluate((button) => ({
+          action: getComputedStyle(button).backgroundColor,
+          row: getComputedStyle(button.parentElement).backgroundColor,
+        }))
+        assert.equal(hoverBackgrounds.action, 'rgba(0, 0, 0, 0)')
+        assert.notEqual(hoverBackgrounds.row, hoverBackgrounds.action)
+        await projectDialog.getByRole('textbox').hover()
+        await page.waitForFunction((button) => getComputedStyle(button).opacity === '0', unbind)
         await page.screenshot({
           path: resolve(screenshots, '04-narrow.png'),
           animations: 'disabled',
@@ -218,18 +281,3 @@ test(
     )
   }
 )
-        const unbind = await firstProject
-          .locator('..')
-          .getByRole('button', { name: '解除绑定' })
-          .elementHandle()
-        await page.waitForFunction((button) => getComputedStyle(button).opacity === '0', unbind)
-        await firstProject.hover()
-        await page.waitForFunction((button) => getComputedStyle(button).opacity === '1', unbind)
-        const hoverBackgrounds = await firstProject.evaluate((button) => ({
-          action: getComputedStyle(button).backgroundColor,
-          row: getComputedStyle(button.parentElement).backgroundColor,
-        }))
-        assert.equal(hoverBackgrounds.action, 'rgba(0, 0, 0, 0)')
-        assert.notEqual(hoverBackgrounds.row, hoverBackgrounds.action)
-        await projectDialog.getByRole('textbox').hover()
-        await page.waitForFunction((button) => getComputedStyle(button).opacity === '0', unbind)
