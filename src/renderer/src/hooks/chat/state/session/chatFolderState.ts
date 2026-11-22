@@ -9,6 +9,19 @@ import { getSelectedChatSession } from './chatSessionSelection.pure'
 export function sortSessions(sessions: ChatSession[]): ChatSession[] {
   return [...sessions].sort((left, right) => right.updatedAt - left.updatedAt)
 }
+
+export function listRootSidebarSessions(sessions: readonly ChatSession[]): ChatSession[] {
+  return sessions
+    .filter((session) => session.folderId === null && !isPresent(session.archivedAt))
+    .sort((left, right) => {
+      if (left.isMemberPinned !== right.isMemberPinned) return left.isMemberPinned ? -1 : 1
+      if (left.rootSidebarOrder !== null && right.rootSidebarOrder !== null)
+        return left.rootSidebarOrder - right.rootSidebarOrder
+      if (left.rootSidebarOrder !== right.rootSidebarOrder)
+        return left.rootSidebarOrder === null ? -1 : 1
+      return right.updatedAt - left.updatedAt || left.id.localeCompare(right.id)
+    })
+}
 export function createInitialState(): ChatState {
   return { folders: [], sessions: [], activeSessionId: null }
 }
@@ -62,29 +75,51 @@ export function moveSidebarFolderMember(
   request: SidebarFolderMemberMoveRequest
 ): ChatState {
   const session = state.sessions.find((entry) => entry.id === request.memberSessionId)
-  if (!session) return state
+  if (!session || isPresent(session.archivedAt)) return state
   const destination = request.targetFolderId
   const target = destination ? state.folders.find((folder) => folder.id === destination) : null
   if (destination && (!target || isPresent(target.archivedAt))) return state
+  const targetId = request.targetMemberSessionId
+  if (
+    targetId &&
+    (targetId === session.id ||
+      !state.sessions.some(
+        (entry) =>
+          entry.id === targetId && entry.folderId === destination && !isPresent(entry.archivedAt)
+      ))
+  )
+    return state
+  if (!destination && !targetId && session.folderId === null) return state
+
+  const rootOrder = new Map<string, number>()
+  const insertionIndex = (ids: readonly string[]): number => {
+    const index = targetId ? ids.indexOf(targetId) : -1
+    return index < 0 ? ids.length : index + (request.placement === 'after' ? 1 : 0)
+  }
+  if (!destination) {
+    const ids = listRootSidebarSessions(state.sessions)
+      .filter((entry) => entry.id !== session.id)
+      .map((entry) => entry.id)
+    ids.splice(insertionIndex(ids), 0, session.id)
+    ids.forEach((id, index) => rootOrder.set(id, index))
+  }
   const folders = state.folders.map((folder) => {
     if (folder.id !== session.folderId && folder.id !== destination) return folder
     const ids = folder.memberSessionIds.filter((id) => id !== session.id)
-    if (folder.id === destination) {
-      const index = request.targetMemberSessionId ? ids.indexOf(request.targetMemberSessionId) : -1
-      ids.splice(
-        index >= 0 ? index + (request.placement === 'after' ? 1 : 0) : ids.length,
-        0,
-        session.id
-      )
-    }
+    if (folder.id === destination) ids.splice(insertionIndex(ids), 0, session.id)
     return { ...folder, memberSessionIds: ids, updatedAt: Date.now() }
   })
   return {
     ...state,
     folders,
-    sessions: state.sessions.map((entry) =>
-      entry.id === session.id ? { ...entry, folderId: destination } : entry
-    ),
+    sessions: state.sessions.map((entry) => {
+      const order = rootOrder.get(entry.id)
+      if (entry.id === session.id)
+        return { ...entry, folderId: destination, rootSidebarOrder: order ?? null }
+      return order !== undefined && order !== entry.rootSidebarOrder
+        ? { ...entry, rootSidebarOrder: order }
+        : entry
+    }),
   }
 }
 export function deleteFolderFromChatState(state: ChatState, id: string): ChatState {

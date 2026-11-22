@@ -69,6 +69,7 @@ function buildConversationFingerprint(context: ChatSession): Record<string, unkn
     archivedAt: context.archivedAt,
     titleManuallyEdited: context.titleManuallyEdited,
     isMemberPinned: context.isMemberPinned,
+    rootSidebarOrder: context.rootSidebarOrder,
     active: buildTimelineStructureFingerprint(context.messages, context.messagePaging),
     runtimeInteraction: {
       isStreaming: context.isStreaming,

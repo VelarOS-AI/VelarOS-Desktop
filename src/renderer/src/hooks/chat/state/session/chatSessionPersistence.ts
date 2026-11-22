@@ -420,6 +420,7 @@ export function restoreSessionFromDisk(
     ...storedSessionFields,
     ...resolvedStoredSessionFields,
     isMemberPinned: isTrue(stored.isMemberPinned),
+    rootSidebarOrder: isFiniteNumber(stored.rootSidebarOrder) ? stored.rootSidebarOrder : null,
     archivedAt: stored.archivedAt,
     titleManuallyEdited: stored.titleManuallyEdited,
     title: storedTitle,

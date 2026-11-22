@@ -34,7 +34,11 @@ const { loadAllSessionsFromDisk, loadStartupSessionFromDisk, saveSessionToDiskSy
 
 void test('restoration isolates malformed bodies and hides unusable metadata; damaged placeholders never save or auto-select', async () => {
   const good = createChatSessionDiskEntry(
-    serializeSessionForDiskSnapshot(createSession({ id: 'good', title: 'Healthy', personId: null }))
+    serializeSessionForDiskSnapshot({
+      ...createSession({ id: 'good', title: 'Healthy', personId: null }),
+      isMemberPinned: true,
+      rootSidebarOrder: 2,
+    })
   )
   entries = [
     {
@@ -72,6 +76,9 @@ void test('restoration isolates malformed bodies and hides unusable metadata; da
   assert.equal(shouldPersistChatSessionToDisk(damaged), false)
   saveSessionToDiskSync(damaged)
   assert.equal(writes, 0)
-  assert.equal(state!.sessions.find((session) => session.id === 'good')?.corrupted, undefined)
+  const restored = state!.sessions.find((session) => session.id === 'good')
+  assert.equal(restored?.corrupted, undefined)
+  assert.equal(restored?.isMemberPinned, true)
+  assert.equal(restored?.rootSidebarOrder, 2)
   assert.deepEqual(errors, [])
 })

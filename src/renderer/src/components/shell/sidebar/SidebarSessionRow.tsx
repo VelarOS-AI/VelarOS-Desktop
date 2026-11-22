@@ -86,7 +86,6 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   })
   const targetDisplayTitleRef = useRef(resolvedSessionTitle)
   const visibleTitleFrameRef = useRef(titleRenderState.frame)
-  const titleAnimationKey = titleRenderState.key
   const titleAnimationActive = titleRenderState.frame.caretVisible
   const isPendingThisSession = control.pendingOperationIds.has(session.id)
   const runIndicator = resolveSidebarSessionRunIndicator({
@@ -316,10 +315,9 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
           <span className={styles.sessionTitleWrap}>
             <span className={cx('sessionTitle', titleAnimationActive && 'sessionTitleTyping')}>
               <MarqueeText
-                key={`${session.id}:${titleAnimationKey}`}
                 title={resolvedSessionTitle}
                 disabled={titleAnimationActive}
-                active={marqueeActive}
+                active={marqueeActive && !control.memberDrag.draggingMemberSessionId}
               >
                 {titleRenderState.frame.text}
               </MarqueeText>

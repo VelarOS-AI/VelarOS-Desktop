@@ -170,8 +170,10 @@ export interface ChatSession {
   folderId: Nullable<string>
   title: string
   titleManuallyEdited: boolean
-  /** 当前成员在所属 folder 内的置顶状态；只影响 folder 内部成员排序。 */
+  /** 当前会话在根层或所属文件夹内的置顶状态。 */
   isMemberPinned: boolean
+  /** 根层会话的手动排序序号；未手动排列的会话按最近活动展示。 */
+  rootSidebarOrder: Nullable<number>
   /**
    * 执行模式轴 · 目标模式（会话粘性）。
    *

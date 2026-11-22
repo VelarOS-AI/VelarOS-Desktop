@@ -1,5 +1,6 @@
 import { isPresent } from '@velaros-ai/velaros/core'
 
+import { listRootSidebarSessions } from '../../../state/session/chatFolderState'
 import { resolveChatSessionInteractionState } from '../../models/chatRuntimeLifecycle'
 import type { ChatFolder, ChatSession } from '../../models/chatTypes'
 
@@ -28,19 +29,18 @@ export function toVisibleChatSessionListItems(
   sessions: readonly ChatSession[],
   folders: readonly ChatFolder[]
 ): ChatSessionListItem[] {
-  return sessions
-    .filter(
-      (session) =>
-        !isPresent(session.archivedAt) &&
-        (session.folderId === null ||
-          folders.some(
-            (folder) =>
-              folder.id === session.folderId &&
-              !isPresent(folder.archivedAt) &&
-              folder.memberSessionIds.includes(session.id)
-          ))
-    )
-    .map(toChatSessionListItem)
+  const members = sessions.filter(
+    (session) =>
+      session.folderId !== null &&
+      !isPresent(session.archivedAt) &&
+      folders.some(
+        (folder) =>
+          folder.id === session.folderId &&
+          !isPresent(folder.archivedAt) &&
+          folder.memberSessionIds.includes(session.id)
+      )
+  )
+  return [...listRootSidebarSessions(sessions), ...members].map(toChatSessionListItem)
 }
 export interface SidebarFolderGroup {
   folderId: string

@@ -3,6 +3,28 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.13",
+      "releasedAt": "2026-11-22",
+      "title": {
+        "zh": "会话栏排序与长标题滚动",
+        "en": "Session sidebar ordering and title scrolling"
+      },
+      "added": {
+        "zh": ["可把会话拖进文件夹，松手后会展开目标文件夹。"],
+        "en": ["Drag a conversation into a folder to move it there and open the destination."]
+      },
+      "fixed": {
+        "zh": [
+          "置顶会话和文件夹显示在会话栏顶部，根层会话拖动后的顺序会保留。",
+          "长标题循环滚动时消除整段空白和接缝闪烁。"
+        ],
+        "en": [
+          "Pinned conversations and folders appear at the top of the sidebar. Root conversations keep their drag order.",
+          "Long titles scroll continuously without a blank stretch or a flash at the loop seam."
+        ]
+      }
+    },
+    {
       "version": "0.3.12",
       "releasedAt": "2026-11-22",
       "title": {

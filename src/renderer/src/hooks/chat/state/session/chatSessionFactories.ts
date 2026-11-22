@@ -89,6 +89,7 @@ export function createSession(options: CreateSessionOptions = {}): ChatSession {
     titleManuallyEdited: false,
     archivedAt: null,
     isMemberPinned: false,
+    rootSidebarOrder: null,
     createdAt,
     updatedAt: createdAt,
   }

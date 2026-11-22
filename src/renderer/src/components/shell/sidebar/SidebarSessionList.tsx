@@ -92,6 +92,14 @@ function hasTransferType(event: DragEvent<HTMLElement>, type: string): boolean {
   return Array.from(event.dataTransfer.types).includes(type)
 }
 
+function getDropPlacement(
+  event: DragEvent<HTMLElement>,
+  element: Element = event.currentTarget
+): FolderDropPlacement {
+  const rect = element.getBoundingClientRect()
+  return event.clientY > rect.top + rect.height / 2 ? 'after' : 'before'
+}
+
 export function SidebarSessionList({ control }: SidebarSessionListProps): ReactElement {
   const { locale, t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const timers = useTimerScope('SidebarSessionList')
@@ -126,6 +134,25 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const [keyboardNavigationActive, setKeyboardNavigationActive] = useState(false)
   const sidebarWasCollapsedRef = useRef(collapsed)
   const keyboardNavigationWasActiveRef = useRef(false)
+
+  const sidebarEntries = useMemo(
+    () =>
+      [
+        ...sessions
+          .filter((session) => session.folderId === null)
+          .map((session) => ({
+            kind: 'session' as const,
+            session,
+            pinned: session.isMemberPinned,
+          })),
+        ...folderGroups.map((group) => ({
+          kind: 'folder' as const,
+          group,
+          pinned: group.isPinned,
+        })),
+      ].sort((left, right) => Number(right.pinned) - Number(left.pinned)),
+    [folderGroups, sessions]
+  )
 
   const memberSessionIds = useMemo(() => sessions.map((session) => session.id), [sessions])
   const {
@@ -202,7 +229,6 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     event.stopPropagation()
     event.dataTransfer.effectAllowed = 'move'
     event.dataTransfer.setData(SidebarFolderDragDataType, folderId)
-    event.dataTransfer.setData('text/plain', folderId)
     memberDragStateRef.current = null
     setMemberDragState(null)
     const nextState: FolderDragState = {
@@ -217,13 +243,29 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const updateFolderDragTarget = useCallback(
     (event: DragEvent<HTMLElement>, folderId: string): void => {
       const draggingFolderId = folderDragStateRef.current?.draggingFolderId
-      if (!draggingFolderId || draggingFolderId === folderId) return
+      if (!draggingFolderId || !hasTransferType(event, SidebarFolderDragDataType)) return
+
+      const source = folderGroups.find((group) => group.folderId === draggingFolderId)
+      const target = folderGroups.find((group) => group.folderId === folderId)
+      if (draggingFolderId === folderId || source?.isPinned !== target?.isPinned) {
+        if (folderDragStateRef.current?.overFolderId) {
+          const state: FolderDragState = {
+            draggingFolderId,
+            overFolderId: null,
+            placement: 'before',
+          }
+          folderDragStateRef.current = state
+          setFolderDragState(state)
+        }
+        return
+      }
 
       event.preventDefault()
       event.dataTransfer.dropEffect = 'move'
-      const rect = event.currentTarget.getBoundingClientRect()
-      const placement: FolderDropPlacement =
-        event.clientY > rect.top + rect.height / 2 ? 'after' : 'before'
+      const placement = getDropPlacement(
+        event,
+        event.currentTarget.firstElementChild ?? event.currentTarget
+      )
 
       const prev = folderDragStateRef.current
       if (
@@ -237,30 +279,38 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       folderDragStateRef.current = nextState
       setFolderDragState(nextState)
     },
-    []
+    [folderGroups]
   )
 
   const finishFolderDrop = useCallback(
     (event: DragEvent<HTMLElement>, targetFolderId: string): void => {
-      const draggingFolderId =
-        folderDragStateRef.current?.draggingFolderId ||
-        event.dataTransfer.getData(SidebarFolderDragDataType) ||
-        event.dataTransfer.getData('text/plain')
-      if (!draggingFolderId || draggingFolderId === targetFolderId) {
+      const draggingFolderId = folderDragStateRef.current?.draggingFolderId
+      if (!draggingFolderId || !hasTransferType(event, SidebarFolderDragDataType)) return
+      const source = folderGroups.find((group) => group.folderId === draggingFolderId)
+      const target = folderGroups.find((group) => group.folderId === targetFolderId)
+      if (
+        !source ||
+        !target ||
+        draggingFolderId === targetFolderId ||
+        source.isPinned !== target.isPinned
+      ) {
         folderDragStateRef.current = null
         setFolderDragState(null)
         return
       }
 
       event.preventDefault()
-      const placement = folderDragStateRef.current?.placement ?? 'before'
+      const placement = getDropPlacement(
+        event,
+        event.currentTarget.firstElementChild ?? event.currentTarget
+      )
       actions.onReorderFolders(
         resolveReorderedFolderIds(draggingFolderId, targetFolderId, placement)
       )
       folderDragStateRef.current = null
       setFolderDragState(null)
     },
-    [actions, resolveReorderedFolderIds]
+    [actions, folderGroups, resolveReorderedFolderIds]
   )
 
   const endFolderDrag = useCallback((): void => {
@@ -270,7 +320,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
   const isMemberDragEvent = useCallback(
     (event: DragEvent<HTMLElement>): boolean =>
-      !!memberDragStateRef.current || hasTransferType(event, SidebarMemberDragDataType),
+      !!memberDragStateRef.current && hasTransferType(event, SidebarMemberDragDataType),
     []
   )
 
@@ -290,12 +340,11 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       event.stopPropagation()
       event.dataTransfer.effectAllowed = 'move'
       event.dataTransfer.setData(SidebarMemberDragDataType, session.id)
-      event.dataTransfer.setData('text/plain', session.id)
       folderDragStateRef.current = null
       setFolderDragState(null)
       const nextState: MemberDragState = {
         draggingMemberSessionId: session.id,
-        overFolderId: session.folderId,
+        overFolderId: null,
         overMemberSessionId: null,
         placement: 'inside',
       }
@@ -308,35 +357,35 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const updateMemberDragTarget = useCallback(
     (event: DragEvent<HTMLElement>, session: ChatSessionListItem): void => {
       const draggingMemberSessionId = memberDragStateRef.current?.draggingMemberSessionId
-      if (!draggingMemberSessionId) return
+      if (!draggingMemberSessionId || !isMemberDragEvent(event)) return
 
-      event.preventDefault()
       event.stopPropagation()
-      event.dataTransfer.dropEffect = 'move'
-      if (draggingMemberSessionId === session.id) return
-
-      const rect = event.currentTarget.getBoundingClientRect()
-      const placement: FolderDropPlacement =
-        event.clientY > rect.top + rect.height / 2 ? 'after' : 'before'
+      const canReorder =
+        draggingMemberSessionId !== session.id && !pendingOperationIds.has(session.id)
+      event.preventDefault()
+      event.dataTransfer.dropEffect = canReorder ? 'move' : 'none'
+      const placement = canReorder ? getDropPlacement(event) : 'inside'
+      const overFolderId = canReorder ? session.folderId : null
+      const overMemberSessionId = canReorder ? session.id : null
       const prev = memberDragStateRef.current
       if (
         prev?.draggingMemberSessionId === draggingMemberSessionId &&
-        prev.overFolderId === session.folderId &&
-        prev.overMemberSessionId === session.id &&
+        prev.overFolderId === overFolderId &&
+        prev.overMemberSessionId === overMemberSessionId &&
         prev.placement === placement
       )
         return
 
       const nextState: MemberDragState = {
         draggingMemberSessionId,
-        overFolderId: session.folderId,
-        overMemberSessionId: session.id,
+        overFolderId,
+        overMemberSessionId,
         placement,
       }
       memberDragStateRef.current = nextState
       setMemberDragState(nextState)
     },
-    []
+    [isMemberDragEvent, pendingOperationIds]
   )
 
   const updateMemberFolderDropTarget = useCallback(
@@ -344,8 +393,9 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       const draggingMemberSessionId = memberDragStateRef.current?.draggingMemberSessionId
       if (!draggingMemberSessionId) return
 
-      event.preventDefault()
       event.stopPropagation()
+      if (pendingOperationIds.has(targetFolderId)) return
+      event.preventDefault()
       event.dataTransfer.dropEffect = 'move'
 
       const prev = memberDragStateRef.current
@@ -366,7 +416,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       memberDragStateRef.current = nextState
       setMemberDragState(nextState)
     },
-    []
+    [pendingOperationIds]
   )
 
   const finishMemberDrop = useCallback(
@@ -375,39 +425,38 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       targetFolderId: Nullable<string>,
       targetMemberSessionId?: LooseOptional<string>
     ): void => {
-      const draggingMemberSessionId =
-        memberDragStateRef.current?.draggingMemberSessionId ||
-        event.dataTransfer.getData(SidebarMemberDragDataType)
-      const normalizedTargetMemberSessionId = targetMemberSessionId?.trim()
-
-      if (!draggingMemberSessionId) {
-        resetMemberDragState()
-        return
-      }
+      const draggingMemberSessionId = memberDragStateRef.current?.draggingMemberSessionId
+      if (!draggingMemberSessionId || !isMemberDragEvent(event)) return
 
       event.preventDefault()
       event.stopPropagation()
 
-      if (draggingMemberSessionId === normalizedTargetMemberSessionId) {
+      if (
+        draggingMemberSessionId === targetMemberSessionId ||
+        pendingOperationIds.has(draggingMemberSessionId) ||
+        (!!targetFolderId && pendingOperationIds.has(targetFolderId)) ||
+        (!!targetMemberSessionId && pendingOperationIds.has(targetMemberSessionId))
+      ) {
         resetMemberDragState()
         return
       }
-      const statePlacement = memberDragStateRef.current?.placement
-      const placement =
-        normalizedTargetMemberSessionId &&
-        (statePlacement === 'before' || statePlacement === 'after')
-          ? statePlacement
-          : 'inside'
-
       actions.onMoveSession({
         memberSessionId: draggingMemberSessionId,
         targetFolderId,
-        targetMemberSessionId: normalizedTargetMemberSessionId,
-        placement,
+        targetMemberSessionId,
+        placement: targetMemberSessionId ? getDropPlacement(event) : 'inside',
       })
+      if (targetFolderId && collapsedFolderIds.has(targetFolderId)) toggleFolder(targetFolderId)
       resetMemberDragState()
     },
-    [actions, resetMemberDragState]
+    [
+      actions,
+      collapsedFolderIds,
+      isMemberDragEvent,
+      pendingOperationIds,
+      resetMemberDragState,
+      toggleFolder,
+    ]
   )
 
   const endMemberDrag = useCallback((): void => {
@@ -415,10 +464,13 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   }, [resetMemberDragState])
 
   const sessionKeyboardItemIds = useMemo(() => {
-    const ids = sessions
-      .filter((session) => session.folderId === null)
-      .map((session) => getSidebarSessionKeyboardItemId('session', session.id))
-    for (const group of folderGroups) {
+    const ids: string[] = []
+    for (const entry of sidebarEntries) {
+      if (entry.kind === 'session') {
+        ids.push(getSidebarSessionKeyboardItemId('session', entry.session.id))
+        continue
+      }
+      const { group } = entry
       ids.push(getSidebarSessionKeyboardItemId('folder', group.folderId))
       if (collapsedFolderIds.has(group.folderId)) continue
       for (const member of group.members) {
@@ -426,7 +478,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       }
     }
     return ids
-  }, [collapsedFolderIds, folderGroups, sessions])
+  }, [collapsedFolderIds, sidebarEntries])
 
   const revealScrollBar = useCallback((): void => {
     setScrollBarVisible(true)
@@ -659,7 +711,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
         : null
     return (
       <SidebarSessionRow
-        key={session.id}
+        key={getSidebarSessionKeyboardItemId('session', session.id)}
         control={{
           session,
           activeSessionId,
@@ -692,7 +744,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
     return (
       <li
-        key={group.folderId}
+        key={getSidebarSessionKeyboardItemId('folder', group.folderId)}
         className={styles.sessionFolderGroup}
         data-dragging={folderDragState?.draggingFolderId === group.folderId}
         data-drop-placement={optionalWhen(
@@ -778,6 +830,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
               variant="ghost"
               className={`${styles.sessionAction} ${styles.sessionFolderPinButton}`}
               data-pinned={group.isPinned}
+              disabled={pendingOperationIds.has(group.folderId)}
               draggable={false}
               onClick={(event) => {
                 event.stopPropagation()
@@ -886,14 +939,30 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
                 data-tour-id="sidebar-workspace-list"
                 aria-labelledby={sessionsLabelId}
                 onDragOver={(event) => {
-                  if (isMemberDragEvent(event)) event.preventDefault()
+                  if (!isMemberDragEvent(event)) return
+                  event.preventDefault()
+                  event.dataTransfer.dropEffect = 'move'
+                  const prev = memberDragStateRef.current
+                  if (prev && (prev.overFolderId || prev.overMemberSessionId)) {
+                    const next: MemberDragState = {
+                      ...prev,
+                      overFolderId: null,
+                      overMemberSessionId: null,
+                      placement: 'inside',
+                    }
+                    memberDragStateRef.current = next
+                    setMemberDragState(next)
+                  }
                 }}
                 onDrop={(event) => {
                   if (isMemberDragEvent(event)) finishMemberDrop(event, null)
                 }}
               >
-                {sessions.filter((session) => session.folderId === null).map(renderSessionRow)}
-                {folderGroups.map((group) => renderFolderGroup(group))}
+                {sidebarEntries.map((entry) =>
+                  entry.kind === 'session'
+                    ? renderSessionRow(entry.session)
+                    : renderFolderGroup(entry.group)
+                )}
               </ul>
             </Stack>
           </>

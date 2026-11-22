@@ -7,6 +7,7 @@ import { Result } from '@velaros-ai/velaros/core/result'
 
 import '@velaros-ai/ui/styles/tokens/design-tokens.css'
 import '@velaros-ai/ui/styles/tokens/theme-light.css'
+import '@velaros-ai/ui/styles/components/index.css'
 
 import { Sidebar } from '@/components/shell/Sidebar'
 import {
@@ -40,39 +41,46 @@ function unexpected(method) {
   throw new Error(`Unexpected fixture call: ${method}`)
 }
 
-function initialState() {
+function initialState(withRootSessions) {
   const folder = {
     ...createFolder({ id: 'folder', title: 'Mixed workspaces', createdAt: 1 }),
     memberSessionIds: ['A', 'B', 'C'],
-    activeMemberSessionId: 'A',
   }
   return {
     activeSessionId: 'A',
-    folders: [folder],
+    folders: withRootSessions
+      ? [folder, createFolder({ id: 'empty', title: 'Empty folder', createdAt: 2 })]
+      : [folder],
     sessions: [
       createSession({
         id: 'A',
         folderId: folder.id,
         title: 'Project A',
-        space: 'project',
-        projectRef: '/work/ProjectA',
         createdAt: 1,
       }),
       createSession({
         id: 'B',
         folderId: folder.id,
         title: 'System B',
-        space: 'system',
         createdAt: 1,
       }),
       createSession({
         id: 'C',
         folderId: folder.id,
         title: 'Browser C',
-        space: 'browser',
-        browserSiteUrl: 'https://example.com',
         createdAt: 1,
       }),
+      ...(withRootSessions
+        ? [
+            createSession({
+              id: 'R1',
+              title: 'A long conversation title that stays visible throughout every scrolling loop',
+              createdAt: 6,
+            }),
+            createSession({ id: 'R2', title: 'Root two', createdAt: 5 }),
+            createSession({ id: 'R3', title: 'Root three', createdAt: 4 }),
+          ]
+        : []),
     ],
   }
 }
@@ -130,10 +138,10 @@ window.sidebarRenameProof = {
   useSessionList,
   unexpected,
   message: { open: (notice) => notices.push(notice), error: (notice) => notices.push(notice) },
-  mount() {
+  mount(withRootSessions = false) {
     root ??= createRoot(document.getElementById('root'))
     flushSync(() => {
-      setChatState(initialState())
+      setChatState(initialState(withRootSessions))
       root.render(<SidebarFixture />)
     })
   },
@@ -151,14 +159,19 @@ window.sidebarRenameProof = {
   snapshot() {
     const state = getChatState()
     return {
-      sessions: state.sessions.map(({ id, title, space }) => ({ id, title, space })),
+      sessions: state.sessions.map(({ id, title, folderId, isMemberPinned }) => ({
+        id,
+        title,
+        folderId,
+        isMemberPinned,
+      })),
       aggregateMemberIds: toVisibleChatSessionListItems(state.sessions, state.folders).map(
-        (session) => session.memberSessionId
+        (session) => session.id
       ),
       visibleMemberIds: toSidebarFolderGroups(state.sessions, state.folders).flatMap((group) =>
-        group.members.map((member) => member.memberSessionId)
+        group.members.map((member) => member.id)
       ),
-      activeMemberId: state.folders[0].activeMemberSessionId,
+      activeMemberId: state.activeSessionId,
       renames,
       moves,
       keydowns: keydowns.map(({ event, documentFocused }) => ({

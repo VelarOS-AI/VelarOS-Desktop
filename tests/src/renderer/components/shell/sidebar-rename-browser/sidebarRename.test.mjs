@@ -30,6 +30,111 @@ const boundaryModules = {
 }
 
 test(
+  'pins and reorders root sessions and drops them into a collapsed folder',
+  { timeout: 60000 },
+  async () => {
+    await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+      await page.goto(url)
+      await page.waitForFunction(() => !!window.sidebarRenameProof)
+      await page.evaluate(() => window.sidebarRenameProof.mount(true))
+      const item = (kind, id) =>
+        page.locator(`[data-sidebar-session-keyboard-item="${kind}:${id}"]`)
+      const row = (id) => item('session', id).locator('..')
+      const folder = item('folder', 'empty')
+      const order = () =>
+        page
+          .locator('[data-tour-id="sidebar-workspace-list"] > li')
+          .evaluateAll((rows) =>
+            rows.map((entry) =>
+              entry
+                .querySelector('[data-sidebar-session-keyboard-item]')
+                .getAttribute('data-sidebar-session-keyboard-item')
+            )
+          )
+      for (const id of ['R2', 'R3']) {
+        await row(id).hover()
+        await row(id).getByRole('button', { name: 'sidebar.pinWorkspace', exact: true }).click()
+      }
+      assert.deepEqual((await order()).slice(0, 3), ['session:R2', 'session:R3', 'session:R1'])
+
+      await row('R3').dragTo(row('R2'), {
+        sourcePosition: { x: 35, y: 10 },
+        targetPosition: { x: 35, y: 3 },
+      })
+      assert.deepEqual((await order()).slice(0, 3), ['session:R3', 'session:R2', 'session:R1'])
+
+      await folder.locator('..').hover()
+      await folder
+        .locator('..')
+        .getByRole('button', { name: 'sidebar.pinFolder', exact: true })
+        .click()
+      assert.deepEqual((await order()).slice(0, 4), [
+        'session:R3',
+        'session:R2',
+        'folder:empty',
+        'session:R1',
+      ])
+      await folder.click()
+      assert.equal(await folder.getAttribute('aria-expanded'), 'false')
+      await row('R3').dragTo(folder, {
+        sourcePosition: { x: 35, y: 10 },
+        targetPosition: { x: 35, y: 10 },
+      })
+      const state = await page.evaluate(() => window.sidebarRenameProof.snapshot())
+      assert.deepEqual(
+        state.sessions.find((session) => session.id === 'R3'),
+        {
+          id: 'R3',
+          title: 'Root three',
+          folderId: 'empty',
+          isMemberPinned: true,
+        }
+      )
+      assert.equal(await folder.getAttribute('aria-expanded'), 'true')
+      assert.equal(await folder.locator('..').locator('..').locator(row('R3')).count(), 1)
+      assert.deepEqual(errors, [])
+    })
+  }
+)
+
+test(
+  'long titles roll continuously with a small gap and respect reduced motion',
+  { timeout: 60000 },
+  async () => {
+    await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+      await page.goto(url)
+      await page.waitForFunction(() => !!window.sidebarRenameProof)
+      await page.evaluate(() => window.sidebarRenameProof.mount(true))
+      const row = page.locator('[data-sidebar-session-keyboard-item="session:R1"]').locator('..')
+      const marquee = row.locator('.velar-marquee-text')
+      await row.hover()
+      await marquee.locator('[aria-hidden="true"]').waitFor({ state: 'visible' })
+      const loop = await marquee.evaluate((element) => {
+        const track = element.firstElementChild
+        const [first, second] = track.children
+        const animation = track.getAnimations()[0]
+        animation.pause()
+        animation.currentTime = 0
+        const width = element.getBoundingClientRect().width
+        const gap = second.getBoundingClientRect().left - first.getBoundingClientRect().right
+        animation.currentTime = animation.effect.getTiming().duration - 0.01
+        const seam = second.getBoundingClientRect().left - element.getBoundingClientRect().left
+        return { width, gap, seam }
+      })
+      assert.ok(loop.gap > 0 && loop.gap < loop.width / 2, JSON.stringify(loop))
+      assert.ok(Math.abs(loop.seam) < 1, JSON.stringify(loop))
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await marquee.locator('[aria-hidden="true"]').waitFor({ state: 'hidden' })
+      assert.equal(
+        await marquee.evaluate((element) => element.getAnimations({ subtree: true }).length),
+        0
+      )
+      assert.deepEqual(errors, [])
+    })
+  }
+)
+
+test(
   'sidebar renames visible non-current members without treating IME confirmation as commit',
   { timeout: 60000 },
   async () => {
@@ -43,7 +148,7 @@ test(
         })
       const snapshot = () => proof('snapshot')
       const row = (id) =>
-        page.locator(`[data-sidebar-session-keyboard-item="session:session:${id}"]`).locator('..')
+        page.locator(`[data-sidebar-session-keyboard-item="session:${id}"]`).locator('..')
       const rename = () => row('B').getByRole('button', { name: 'sidebar.rename', exact: true })
       const editor = () => row('B').getByRole('textbox')
       const beginRename = async () => {
@@ -182,7 +287,7 @@ test(
         await page.evaluate(() => window.sidebarRenameProof.mount())
         const snapshot = () => page.evaluate(() => window.sidebarRenameProof.snapshot())
         const item = (id) => page.locator(`[data-sidebar-session-keyboard-item="${id}"]`)
-        const row = (id) => item(`session:session:${id}`).locator('..')
+        const row = (id) => item(`session:${id}`).locator('..')
         const folder = item('folder:folder').locator('..').locator('..')
         const outside = page.getByTestId('outside-sidebar')
         const dragMember = async (id, target) => {
@@ -262,11 +367,11 @@ test(
         assert.equal(await page.evaluate(() => document.hasFocus()), true)
         const shortcut = await press('Alt')
         assert.equal(shortcut.prevented, true, JSON.stringify(shortcut))
-        await waitFocusedItem('session:session:A')
+        await waitFocusedItem('session:A')
         await press('ArrowUp')
-        await waitFocusedItem('session:session:C')
+        await waitFocusedItem('session:C')
         await press('ArrowDown')
-        await waitFocusedItem('session:session:A')
+        await waitFocusedItem('session:A')
         await outside.focus()
         for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) {
           assert.equal((await press(key)).prevented, false)
@@ -277,7 +382,7 @@ test(
         }
         assert.equal((await snapshot()).sidebarToggles, 0)
         await press('Alt')
-        await waitFocusedItem('session:session:A')
+        await waitFocusedItem('session:A')
         await press('ArrowLeft')
         await waitFocusedItem('header:brand')
         assert.equal((await snapshot()).sidebarToggles, 1)
@@ -287,7 +392,7 @@ test(
         await press('Alt')
         await waitFocusedItem('header:brand')
         await press('ArrowRight')
-        await waitFocusedItem('session:session:A')
+        await waitFocusedItem('session:A')
         assert.equal((await snapshot()).sidebarToggles, 2)
 
         const archive = folder.getByRole('button', { name: 'sidebar.archiveFolder', exact: true })
@@ -310,7 +415,7 @@ test(
         await dialog.waitFor({ state: 'hidden' })
         await outside.focus()
         await press('Alt')
-        await waitFocusedItem('session:session:A')
+        await waitFocusedItem('session:A')
         const final = await snapshot()
         assert.deepEqual(final.visibleMemberIds, ['B', 'C', 'A'])
         assert.deepEqual(final.notices, [])
