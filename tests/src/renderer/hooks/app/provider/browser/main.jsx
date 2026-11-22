@@ -14,6 +14,7 @@ import { ProductAnalyticsNoticeDialog } from '@/components/settings/ProductAnaly
 import { AppConfigErrorNotice } from '@/runtime/config/AppConfigErrorNotice'
 import { AppConfigStatus } from '@/components/settings/AppConfigStatus'
 import { ModelProviderConfigCard } from '@/components/business/model/ModelProviderConfigCard'
+import { ModelSettingsSection } from '@/components/settings/ModelSettingsSection'
 import { BrowserPreferencesSettingsSection } from '@/features/browser/BrowserPreferencesSettingsSection'
 import { useMemorySettings } from '@/features/memory/useMemorySettings'
 import { usePersonMemory } from '@/features/memory/usePersonMemory'
@@ -188,7 +189,7 @@ function describeDomain(domain) {
   }
 }
 
-function Probe({ showViews, debugSync, showAnalyticsDialog }) {
+function Probe({ showViews, debugSync, showAnalyticsDialog, showTavily }) {
   const config = useAppConfig()
   const preferences = useRendererPreferences()
   useLayoutEffect(() => {
@@ -214,6 +215,16 @@ function Probe({ showViews, debugSync, showAnalyticsDialog }) {
       {showAnalyticsDialog && <ProductAnalyticsNoticeDialog />}
       {debugSync && <DebugSyncProbe />}
       {showViews && <SettingsProbe />}
+      {showTavily && (
+        <>
+          <div id="model-settings">
+            <ModelSettingsSection />
+          </div>
+          <div id="browser-settings">
+            <BrowserPreferencesSettingsSection />
+          </div>
+        </>
+      )}
     </>
   )
 }
@@ -345,6 +356,7 @@ function mount({
   showViews = false,
   debugSync = false,
   showAnalyticsDialog = false,
+  showTavily = false,
 } = {}) {
   if (!root) root = createRoot(document.getElementById('root'))
   const children = (
@@ -353,6 +365,7 @@ function mount({
         showViews={showViews}
         debugSync={debugSync}
         showAnalyticsDialog={showAnalyticsDialog}
+        showTavily={showTavily}
       />
     </AppConfigProvider>
   )

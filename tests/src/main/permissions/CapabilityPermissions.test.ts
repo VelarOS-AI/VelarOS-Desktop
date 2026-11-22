@@ -40,3 +40,40 @@ test('capability permissions are registered, read without prompting, and refresh
   expect(opened).toHaveLength(1)
   expect(requested).toEqual(['screen-recording'])
 })
+
+test('Windows desktop capabilities are granted without invoking a permission prompt', async () => {
+  const service = new DesktopPermissionService({
+    platform: 'win32',
+    isNotificationSupported: () => true,
+    getNotificationPermissionStatus: () => 'unknown',
+    openExternal: async () => {
+      throw new Error('Unexpected system settings request')
+    },
+    capabilities: {
+      list: () => [
+        { id: 'screen-recording', plugin: 'Computer Use' },
+        { id: 'accessibility', plugin: 'Computer Use' },
+      ],
+      status: () => {
+        throw new Error('Unexpected native permission check')
+      },
+      request: async () => {
+        throw new Error('Unexpected native permission request')
+      },
+    },
+  })
+
+  expect(
+    service.listCapabilityPermissions().map(({ id, status, canRequest }) => ({
+      id,
+      status,
+      canRequest,
+    }))
+  ).toEqual([
+    { id: 'screen-recording', status: 'granted', canRequest: false },
+    { id: 'accessibility', status: 'granted', canRequest: false },
+  ])
+  await expect(service.requestCapabilityPermission('screen-recording')).rejects.toMatchObject({
+    code: 'UNAVAILABLE',
+  })
+})

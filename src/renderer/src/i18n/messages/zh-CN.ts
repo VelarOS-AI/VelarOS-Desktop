@@ -822,7 +822,7 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     featureNeedsConfiguration: '需要配置',
     permissionScreenRecording: '屏幕录制',
     permissionAccessibility: '辅助功能',
-    permissionCapabilityHint: '{names} 使用此权限。授权后返回此窗口刷新状态。',
+    permissionCapabilityHint: '{names} 使用此权限。',
     permissionManual: '请在系统设置中管理',
     permissionOperationFailed: '权限操作失败',
 
@@ -840,7 +840,7 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     browserSearchEngineGoogleLabel: 'Google',
     browserSearchEngineBingLabel: 'Bing',
     tavilyApiKeyLabel: 'Tavily API Key',
-    tavilyApiKeyHint: '保存后，助手的网页搜索只使用 Tavily。移除密钥可恢复浏览器搜索。',
+    tavilyApiKeyHint: '验证通过后自动保存，助手的网页搜索将使用 Tavily。移除密钥可恢复浏览器搜索。',
     tavilyApiKeyConfigured: '已配置',
     tavilyApiKeyRemove: '移除',
     tavilyApiKeyError: '无法读取或保存 Tavily 设置。',
@@ -992,6 +992,11 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
    * 只进日志的技术文案不进这张表。
    */
   errors: {
+    tavily: {
+      invalidApiKey: 'Tavily 拒绝了此接口密钥，请检查后重试。',
+      verificationUnavailable: '暂时无法验证 Tavily 接口密钥，请检查网络或稍后重试。',
+      settingsChanged: 'Tavily 设置已在另一窗口更新，请重新打开设置后再试。',
+    },
     people: {
       serverCatalogInvalid: '服务器人才库数据无法加载，请稍后重试。',
       templateNotFound: '找不到该身份模板，请刷新后重试。',

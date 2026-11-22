@@ -1,18 +1,13 @@
 import { memo, type ReactElement, type RefObject } from 'react'
-import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle'
-import { XCircleIcon } from '@phosphor-icons/react/dist/csr/XCircle'
 
 import { StyleUtils } from '@velaros-ai/ui'
-import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import { type SelectOption } from '@velaros-ai/ui/primitives/forms/Select'
 import { Select } from '@velaros-ai/ui/primitives/forms/Select'
 import { SettingsCard, SettingsRow } from '@velaros-ai/ui/product/layout/Settings'
 import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
-import styles from '@/styles/components/business/model/ModelProviderConfigCard.module.css'
-
-const cx = StyleUtils.bindCx(styles)
+import { ModelApiKeyField } from '@/components/business/model/ModelApiKeyField'
 
 interface ModelProviderValidationState {
   status: 'idle' | 'checking' | 'valid' | 'invalid'
@@ -71,15 +66,14 @@ function ModelProviderConfigCardImpl({
   control,
 }: ModelProviderConfigCardProps): ReactElement {
   const { provider, apiKey, baseURL } = control
-  const isApiKeyInvalid = apiKey.validationState?.status === 'invalid'
-  const apiKeyValidationStatus = apiKey.validationState?.status
-  const shouldShowApiKeyStatusIcon =
-    apiKeyValidationStatus === 'valid' || apiKeyValidationStatus === 'invalid'
+  const validationStatus = apiKey.validationState?.status
+  const isApiKeyValid = validationStatus === 'valid'
+  const showValidationStatus = isApiKeyValid || validationStatus === 'invalid'
   return (
     <SettingsCard
       ref={cardRef}
       data-business-model-provider-config-card
-      className={StyleUtils.cn(cx('root'), 'velar-settings-card-overflow-visible', className)}
+      className={StyleUtils.cn('velar-settings-card-overflow-visible', className)}
     >
       <SettingsRow title={copy.providerLabel} description={copy.providerHint} control="md">
         <Select
@@ -94,59 +88,29 @@ function ModelProviderConfigCardImpl({
       {!control.managedByCloud && (
         <>
           <SettingsRow title={copy.apiKeyLabel} description={apiKey.hint} control="md">
-            <div className={cx('apiKeyRow', shouldShowApiKeyStatusIcon && 'apiKeyRowWithStatus')}>
-              <div className={cx('apiKeyInputWrap')}>
-                <Input
-                  className={cx('apiKeyInput', isApiKeyInvalid && 'controlInvalid')}
-                  size="sm"
-                  type="password"
-                  placeholder={copy.apiKeyLabel}
-                  value={apiKey.value}
-                  disabled={apiKey.disabled}
-                  onChange={(event) => {
-                    apiKey.onChange(event.target.value)
-                  }}
-                  onBlur={apiKey.onBlur}
-                />
-                {apiKeyValidationStatus === 'valid' && (
-                  <span
-                    className={cx('apiKeyStatusOverlay', 'apiKeyStateSuccess')}
-                    role="img"
-                    aria-label={copy.validationValidLabel}
-                  >
-                    <CheckCircleIcon
-                      className={cx('apiKeyStateIcon')}
-                      size={17}
-                      weight="fill"
-                      aria-hidden="true"
-                    />
-                  </span>
-                )}
-                {apiKeyValidationStatus === 'invalid' && (
-                  <span
-                    className={cx('apiKeyStatusOverlay', 'apiKeyStateError')}
-                    role="img"
-                    aria-label={copy.validationInvalidLabel}
-                  >
-                    <XCircleIcon
-                      className={cx('apiKeyStateIcon')}
-                      size={17}
-                      weight="fill"
-                      aria-hidden="true"
-                    />
-                  </span>
-                )}
-              </div>
-              <Button
-                className={cx('apiKeyAction')}
-                size="sm"
-                variant={apiKey.validationState?.status === 'valid' ? 'outline' : 'secondary'}
-                disabled={apiKey.actionDisabled}
-                onClick={apiKey.onValidate}
-              >
-                {apiKey.actionLabel}
-              </Button>
-            </div>
+            <ModelApiKeyField
+              label={copy.apiKeyLabel}
+              value={apiKey.value}
+              disabled={apiKey.disabled}
+              onChange={apiKey.onChange}
+              onBlur={apiKey.onBlur}
+              status={
+                showValidationStatus
+                  ? {
+                      isValid: isApiKeyValid,
+                      label: isApiKeyValid
+                        ? copy.validationValidLabel
+                        : copy.validationInvalidLabel,
+                    }
+                  : undefined
+              }
+              action={{
+                label: apiKey.actionLabel,
+                disabled: apiKey.actionDisabled,
+                variant: isApiKeyValid ? 'outline' : 'secondary',
+                onClick: apiKey.onValidate,
+              }}
+            />
           </SettingsRow>
 
           {baseURL.visible && (

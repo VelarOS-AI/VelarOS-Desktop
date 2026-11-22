@@ -38,7 +38,11 @@ export class DesktopPermissionService implements DesktopPermissionServiceApi {
     const declarations = this.options.capabilities?.list() ?? []
     return [...new Set(declarations.map((item) => item.id))].map((id) => ({
       id,
-      status: this.options.capabilities?.status(id) ?? 'unknown',
+      // Windows 的桌面捕获与常规 UI Automation 无需单独的系统授权。
+      status:
+        this.options.platform === 'win32'
+          ? 'granted'
+          : (this.options.capabilities?.status(id) ?? 'unknown'),
       plugins: [
         ...new Set(declarations.filter((item) => item.id === id).map((item) => item.plugin)),
       ],

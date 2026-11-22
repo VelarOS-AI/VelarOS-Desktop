@@ -862,8 +862,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     featureNeedsConfiguration: 'Configuration needed',
     permissionScreenRecording: 'Screen recording',
     permissionAccessibility: 'Accessibility',
-    permissionCapabilityHint:
-      'Used by {names}. Return to this window after granting access to refresh the status.',
+    permissionCapabilityHint: 'Used by {names}.',
     permissionManual: 'Manage in system settings',
     permissionOperationFailed: 'Permission operation failed',
 
@@ -884,7 +883,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     browserSearchEngineBingLabel: 'Bing',
     tavilyApiKeyLabel: 'Tavily API Key',
     tavilyApiKeyHint:
-      'Save a key to use only Tavily for assistant web searches. Remove it to restore browser search.',
+      'A verified key is saved automatically and enables Tavily for assistant web searches. Remove it to restore browser search.',
     tavilyApiKeyConfigured: 'Configured',
     tavilyApiKeyRemove: 'Remove',
     tavilyApiKeyError: 'Could not load or save Tavily settings.',
@@ -1035,6 +1034,12 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     bgStarted: 'Started',
   },
   errors: {
+    tavily: {
+      invalidApiKey: 'Tavily rejected this API key. Check the key and try again.',
+      verificationUnavailable:
+        'Could not verify the Tavily API key. Check your connection or try again later.',
+      settingsChanged: 'Tavily settings changed in another window. Reopen settings and try again.',
+    },
     people: {
       serverCatalogInvalid: 'The server talent library could not be loaded. Try again later.',
       templateNotFound: 'Identity template not found. Refresh and try again.',

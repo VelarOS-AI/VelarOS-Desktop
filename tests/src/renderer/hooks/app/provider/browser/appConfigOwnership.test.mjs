@@ -20,8 +20,8 @@ const boundaryModules = {
       setChatConfig: value => ports().request('chat', 'set', value),
       onConfigChangedExternally: listener => ports().subscribe(listener),
       validateProviderRuntime: async request => ports().validate(request),
-      getTavilyConfigured: async () => ({ ok: true, data: false }),
-      setTavilyApiKey: async key => ({ ok: true, data: !!key.trim() }),
+      getTavilyConfigured: () => ports().request('tavily', 'get'),
+      setTavilyApiKey: key => ports().request('tavily', 'set', key),
       listCapabilityPermissions: async () => ({ ok: true, data: [] }),
       onFeaturesChanged: () => () => {},
       listMemoryEntries: async request => ports().memory.listEntries(request),
@@ -89,6 +89,57 @@ async function hydrate(page) {
     () => window.configProof.state().system.ready && window.configProof.state().browser.ready
   )
 }
+
+test(
+  'Tavily uses the model key layout and reflects verification and removal receipts',
+  { timeout: 60000 },
+  async () => {
+    await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+      await open(page, url, { showTavily: true })
+      await hydrate(page)
+      await respond(page, await call(page, 'tavily', 'get'), { value: false })
+
+      const row = page
+        .locator('#model-settings [data-slot=settings-row]')
+        .filter({ has: page.locator('input[aria-label="settings.tavilyApiKeyLabel"]') })
+      const key = row.locator('input[type=password]')
+      const verify = row.getByRole('button', { name: 'settings.providerValidationAction' })
+      assert.equal(await row.getAttribute('data-control'), 'md')
+      assert.equal(await page.locator('#browser-settings input[type=password]').count(), 0)
+      assert.equal(await verify.isDisabled(), true)
+
+      await key.fill(' rejected-key ')
+      await verify.click()
+      const failed = await call(page, 'tavily', 'set')
+      assert.equal(failed.value, 'rejected-key')
+      assert.equal(
+        await row
+          .getByRole('button', { name: 'settings.providerValidationCheckingAction' })
+          .isDisabled(),
+        true
+      )
+      await respond(page, failed, { failure: 'Tavily rejected the key' })
+      await page.locator('#model-settings').getByRole('alert').waitFor()
+      assert.equal(await key.inputValue(), ' rejected-key ')
+
+      await key.fill('accepted-key')
+      await verify.click()
+      await respond(page, await call(page, 'tavily', 'set', 1), { value: true })
+      const remove = row.getByRole('button', { name: 'settings.tavilyApiKeyRemove' })
+      await remove.waitFor()
+      assert.equal(await key.inputValue(), '')
+      assert.equal(await key.getAttribute('placeholder'), 'settings.providerValidationVerified')
+
+      await remove.click()
+      const removal = await call(page, 'tavily', 'set', 2)
+      assert.equal(removal.value, '')
+      await respond(page, removal, { value: false })
+      await verify.waitFor()
+      assert.equal(await verify.isDisabled(), true)
+      assert.deepEqual(errors, [])
+    })
+  }
+)
 
 test(
   'configuration updates serialize intentions and recover Main truth before the next write',

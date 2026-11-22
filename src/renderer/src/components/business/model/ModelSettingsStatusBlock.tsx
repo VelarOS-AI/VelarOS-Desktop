@@ -12,7 +12,11 @@ function ModelSettingsStatusBlockImpl({
   return (
     <div className={styles.footer}>
       <div className={styles.feedback}>
-        {!!errorMessage && <div className={styles.feedbackError}>{errorMessage}</div>}
+        {!!errorMessage && (
+          <div className={styles.feedbackError} role="alert">
+            {errorMessage}
+          </div>
+        )}
       </div>
     </div>
   )
