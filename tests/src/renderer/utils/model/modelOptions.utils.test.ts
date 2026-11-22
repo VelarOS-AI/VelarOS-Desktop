@@ -5,8 +5,46 @@ import type { ChatConfig } from '@velaros/ipc'
 
 import {
   buildAvailableProviderModelOptions,
+  getCloudManagedModelSelectionValue,
   resolveEffectiveProviderModelSelection,
 } from '@/utils/model/modelOptions.utils'
+
+void test('a missing network catalog preserves the explicitly selected model and its label', () => {
+  const provider = 'openai-compatible-gateway'
+  const options = buildAvailableProviderModelOptions({
+    config: { provider, model: 'default-model' },
+    providerRuntimeConfigs: [],
+    selectedProvider: provider,
+    selectedModel: 'pinned-model',
+    t: (key) => key,
+  })
+  assert.equal(options[0]?.value, provider)
+  assert.equal(options[0]?.defaultModel, 'pinned-model')
+  assert.deepEqual(options[0]?.models, [
+    { value: 'pinned-model', label: 'pinned-model', disabled: true },
+  ])
+})
+
+void test('a managed catalog that currently omits the selected model does not show its default', () => {
+  assert.equal(
+    getCloudManagedModelSelectionValue(
+      {
+        providerId: 'velar-dev',
+        enabled: true,
+        access: 'admin-authorized',
+        displayName: 'Velar Dev',
+        managed: true,
+        protocol: 'openai-chat-completions',
+        endpointPath: '/v1/velar-dev',
+        models: [],
+        defaultModel: 'default-model',
+      },
+      undefined,
+      'pinned-model'
+    ),
+    'pinned-model'
+  )
+})
 
 void test('an explicit session selection works without loading the global chat default', () => {
   assert.deepEqual(

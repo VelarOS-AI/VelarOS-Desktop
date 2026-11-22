@@ -36,6 +36,7 @@ export interface CodeViewerFileTab {
   label: string
   content: string
   truncated: boolean
+  binary?: boolean
   virtual?: boolean
   /** 打开后希望滚动到的 1-based 行号（来自内容搜索命中）。 */
   focusLine?: number

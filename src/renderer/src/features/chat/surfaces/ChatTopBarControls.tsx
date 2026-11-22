@@ -2,9 +2,9 @@ import { type ReactElement, useState } from 'react'
 import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft'
 import { ArrowUpRightIcon } from '@phosphor-icons/react/dist/csr/ArrowUpRight'
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check'
+import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen'
 import { FolderSimpleIcon } from '@phosphor-icons/react/dist/csr/FolderSimple'
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus'
-import { SidebarSimpleIcon } from '@phosphor-icons/react/dist/csr/SidebarSimple'
 import { SquaresFourIcon } from '@phosphor-icons/react/dist/csr/SquaresFour'
 import { UserCircleIcon } from '@phosphor-icons/react/dist/csr/UserCircle'
 import { XIcon } from '@phosphor-icons/react/dist/csr/X'
@@ -379,7 +379,7 @@ export function ChatTopBarControls({
         data-active={filesOpen}
         onClick={() => onFilesOpenChange(!filesOpen)}
       >
-        <SidebarSimpleIcon size={18} />
+        {filesOpen ? <FolderOpenIcon size={18} /> : <FolderSimpleIcon size={18} />}
       </IconButton>
       <ChatTopBarOverflowMenu
         sessionId={session.currentSessionId}

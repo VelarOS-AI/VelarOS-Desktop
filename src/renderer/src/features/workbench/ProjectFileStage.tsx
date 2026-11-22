@@ -8,9 +8,11 @@ import {
   useState,
 } from 'react'
 import { FileCodeIcon } from '@phosphor-icons/react/dist/csr/FileCode'
+import type { ProjectRootEntry } from '@velaros/ipc'
 import { useLatest, useMemoizedFn } from 'ahooks'
 
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
+import { FileTypeIcon } from '@velaros-ai/ui/primitives/display/FileTypeIcon'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import { isEmpty, isFalse, Log, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
@@ -45,6 +47,10 @@ import { useCodeViewerDrafts } from '@/features/codeViewer/useCodeViewerDrafts'
 import { useWorkspaceFilesChangedRefresh } from '@/hooks/workspace/useWorkspaceFilesChangedRefresh'
 import { useI18n } from '@/i18n/core/I18nContext'
 import { rendererIpc } from '@/ipc'
+import {
+  findWorkspaceRootForPath,
+  resolveWorkspacePath,
+} from '@/utils/workspace/workspacePath.utils'
 
 import chatStyles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
 import styles from '@/styles/features/CodeViewer.module.css'
@@ -52,7 +58,7 @@ import styles from '@/styles/features/CodeViewer.module.css'
 const FileReadMaxChars = 1_500_000
 
 interface ProjectFileStageProps {
-  activeWorkspacePath?: LooseOptional<string>
+  projectRoots: readonly ProjectRootEntry[]
   auxiliaryTabs?: CodeViewerAuxiliaryTab[]
   embeddedChrome: {
     filePanelWidth: number
@@ -62,14 +68,13 @@ interface ProjectFileStageProps {
   }
   onRequestedFileChangeConsumed?: () => void
   onRequestedReviewFileChangesConsumed?: () => void
-  onRequestedWorkspacePathConsumed?: () => void
-  onStageHasEditorTabsChange?: (hasTabs: boolean) => void
+  onRequestedFilesConsumed(files: ReadonlyArray<{ path: string }>): void
   onStageAuxiliaryTabsInactive?: () => void
   requestedFileChangeEntry?: LooseOptional<FileChangeSummaryListEntry>
   requestedReviewFileChangeEntries?: LooseOptional<FileChangeSummaryListEntry[]>
-  requestedWorkspacePath?: LooseOptional<string>
+  requestedFiles: ReadonlyArray<{ path: string }>
   sessionId: string
-  workspaceRootPath: string
+  workspaceRootPath: Nullable<string>
 }
 
 interface StageOpenError {
@@ -103,22 +108,21 @@ function buildDiffTabFromEntry(entry: FileChangeSummaryListEntry): Nullable<Code
 }
 
 export function ProjectFileStage({
-  activeWorkspacePath = null,
+  projectRoots,
   auxiliaryTabs = [],
   embeddedChrome,
   onRequestedFileChangeConsumed,
   onRequestedReviewFileChangesConsumed,
-  onRequestedWorkspacePathConsumed,
-  onStageHasEditorTabsChange,
+  onRequestedFilesConsumed,
   onStageAuxiliaryTabsInactive,
   requestedFileChangeEntry = null,
   requestedReviewFileChangeEntries = null,
-  requestedWorkspacePath = null,
+  requestedFiles,
   sessionId,
   workspaceRootPath,
 }: ProjectFileStageProps): ReactElement {
   const { t } = useI18n()
-  const [contentTabs, setContentTabs] = useCodeViewerDrafts(`${sessionId}:${workspaceRootPath}`)
+  const [contentTabs, setContentTabs] = useCodeViewerDrafts(sessionId)
   const [activeContentTabId, setActiveContentTabId] = useState<Nullable<string>>(() =>
     toNullable(contentTabs[0]?.id)
   )
@@ -129,7 +133,8 @@ export function ProjectFileStage({
     EMPTY_CODE_VIEWER_GIT_DECORATIONS
   )
   const [filesChangedCount, setFilesChangedCount] = useState(0)
-  const lastAutoOpenedPathRef = useRef<Nullable<string>>(null)
+  const dispatchedFiles = useRef(new WeakSet<{ path: string }>())
+  const focusVersion = useRef(0)
   const fileReadVersions = useRef(new Map<string, number>())
   const contentTabsLatest = useLatest(contentTabs)
   const activeContentTabIdLatest = useLatest(activeContentTabId)
@@ -181,6 +186,8 @@ export function ProjectFileStage({
   })
 
   const selectContentTab = useMemoizedFn((tabId: string): void => {
+    focusVersion.current += 1
+    setOpenError(null)
     setActiveContentTabId(tabId)
     onStageAuxiliaryTabsInactive?.()
   })
@@ -190,14 +197,16 @@ export function ProjectFileStage({
     async (
       path: string,
       previewRendererId: string,
-      options: { focus?: boolean; projectRoot?: string } = {}
+      projectRoot: Nullable<string>,
+      shouldFocus: () => boolean
     ): Promise<boolean> => {
-      const projectRoot = options.projectRoot ?? workspaceRootPath
-      const absolutePath = platformCompatibility.joinPathText(projectRoot, path)
+      const absolutePath = projectRoot
+        ? platformCompatibility.joinPathText(projectRoot, path)
+        : path
       const label = fileNameOfPath(path)
       const baseTab = {
         kind: 'preview',
-        id: `binary-preview:${projectRoot}:${path}`,
+        id: `binary-preview:${platformCompatibility.normalizePathTextForComparison(absolutePath)}`,
         path,
         label,
         rendererId: previewRendererId,
@@ -208,7 +217,7 @@ export function ProjectFileStage({
         const file = Result.unwrap(
           await rendererIpc.chat.readLocalAttachmentFile({ sessionId, path: absolutePath })
         )
-        setOpenError(null)
+        if (shouldFocus()) setOpenError(null)
         upsertContentTab(
           {
             ...baseTab,
@@ -220,17 +229,50 @@ export function ProjectFileStage({
               data: file.data,
             },
           },
-          { focus: options.focus }
+          { focus: shouldFocus() }
         )
       } catch (error) {
         // 读取失败（超大/不可读）按降级链落 preview 卡:提示 + 系统默认应用打开。
-        setOpenError(null)
+        if (shouldFocus()) setOpenError(null)
         upsertContentTab(
           { ...baseTab, file: null, loadError: AppError.from(error).message },
-          { focus: options.focus }
+          { focus: shouldFocus() }
         )
       }
       return true
+    }
+  )
+
+  const openLocalTextFile = useMemoizedFn(
+    async (path: string, shouldFocus: () => boolean): Promise<boolean> => {
+      try {
+        const file = Result.unwrap(
+          await rendererIpc.chat.readLocalAttachmentFile({ sessionId, path })
+        )
+        const content = new TextDecoder().decode(file.data.subarray(0, FileReadMaxChars * 4))
+        const truncated =
+          content.length > FileReadMaxChars || file.data.length > FileReadMaxChars * 4
+        const visibleContent = content.slice(0, FileReadMaxChars)
+        const binary =
+          visibleContent.includes('\u0000') || /\uFFFD{4,}/u.test(visibleContent.slice(0, 4_000))
+        if (shouldFocus()) setOpenError(null)
+        upsertContentTab(
+          {
+            kind: 'file',
+            id: `system-file:${platformCompatibility.normalizePathTextForComparison(path)}`,
+            path,
+            label: file.name || fileNameOfPath(path),
+            content: binary ? '' : visibleContent,
+            truncated,
+            binary,
+          },
+          { focus: shouldFocus() }
+        )
+        return true
+      } catch (error) {
+        if (shouldFocus()) setOpenError({ path, message: AppError.from(error).message })
+        return false
+      }
     }
   )
 
@@ -240,17 +282,17 @@ export function ProjectFileStage({
       options: {
         focus?: boolean
         focusLine?: number
-        projectRoot?: string
+        projectRoot?: LooseOptional<string>
         existingOnly?: boolean
       } = {}
     ): Promise<boolean> => {
-      const projectRoot = options.projectRoot ?? workspaceRootPath
+      const { projectRoot = workspaceRootPath } = options
+      const version = isFalse(options.focus) ? null : ++focusVersion.current
+      const shouldFocus = (): boolean => version === focusVersion.current
       const previewRenderer = resolveCodeViewerPreviewRenderer(path)
       if (previewRenderer)
-        return openWorkspacePreviewFile(path, previewRenderer.id, {
-          focus: options.focus,
-          projectRoot,
-        })
+        return openWorkspacePreviewFile(path, previewRenderer.id, projectRoot, shouldFocus)
+      if (!projectRoot) return openLocalTextFile(path, shouldFocus)
 
       const readKey = `${projectRoot}:${path}`
       const readVersion = (fileReadVersions.current.get(readKey) ?? 0) + 1
@@ -265,7 +307,7 @@ export function ProjectFileStage({
           })
         )
         if (fileReadVersions.current.get(readKey) !== readVersion) return false
-        if (!isFalse(options.focus)) setOpenError(null)
+        if (shouldFocus()) setOpenError(null)
         upsertContentTab(
           {
             kind: 'file',
@@ -279,12 +321,12 @@ export function ProjectFileStage({
             diskContent: file.content,
             revision: file.revision,
           },
-          { focus: options.focus, existingOnly: options.existingOnly }
+          { focus: shouldFocus(), existingOnly: options.existingOnly }
         )
         return true
       } catch (error) {
         if (fileReadVersions.current.get(readKey) !== readVersion) return false
-        setOpenError({ path, message: AppError.from(error).message })
+        if (shouldFocus()) setOpenError({ path, message: AppError.from(error).message })
         return false
       }
     }
@@ -302,6 +344,7 @@ export function ProjectFileStage({
       !tab ||
       tab.kind !== 'file' ||
       !tab.revision ||
+      !tab.projectRoot ||
       tab.externalRevision ||
       tab.virtual ||
       tab.truncated ||
@@ -313,7 +356,7 @@ export function ProjectFileStage({
       const saved = Result.unwrap(
         await rendererIpc.project.writeProjectFile({
           sessionId,
-          projectRoot: tab.projectRoot ?? workspaceRootPath,
+          projectRoot: tab.projectRoot,
           path: tab.path,
           content: tab.content,
           expectedRevision: tab.revision,
@@ -360,15 +403,6 @@ export function ProjectFileStage({
       })
     )
   })
-
-  const openProjectPath = useMemoizedFn(
-    async (path: string, options: { quiet?: boolean } = {}): Promise<void> => {
-      const relativePath = resolveWorkspaceRelativePath(path, workspaceRootPath)
-      if (!relativePath || relativePath === '.') return
-
-      await openWorkspaceFile(relativePath, { focus: !options.quiet })
-    }
-  )
 
   const openFileChangeEntry = useMemoizedFn(
     async (entry: FileChangeSummaryListEntry): Promise<void> => {
@@ -440,43 +474,24 @@ export function ProjectFileStage({
   ])
 
   useEffect(() => {
-    const path = activeWorkspacePath?.trim()
-    if (!path || !workspaceRootPath) return
-
-    const autoOpenKey = `${workspaceRootPath}:${path}`
-    const requestedPath = requestedWorkspacePath?.trim()
-    const consumeRequestedPath = requestedPath === path ? onRequestedWorkspacePathConsumed : null
-    if (lastAutoOpenedPathRef.current === autoOpenKey) {
-      consumeRequestedPath?.()
-      return
+    if (isEmpty(requestedFiles)) return
+    for (const request of requestedFiles) {
+      if (dispatchedFiles.current.has(request)) continue
+      dispatchedFiles.current.add(request)
+      const workspacePath = resolveWorkspacePath(request.path)
+      const projectRoot = findWorkspaceRootForPath(workspacePath, projectRoots)?.path ?? null
+      const path = projectRoot
+        ? resolveWorkspaceRelativePath(workspacePath, projectRoot)
+        : workspacePath
+      if (path && path !== '.') void openWorkspaceFile(path, { projectRoot })
     }
-    lastAutoOpenedPathRef.current = autoOpenKey
-
-    void openProjectPath(path, { quiet: requestedPath !== path }).then(() =>
-      consumeRequestedPath?.()
-    )
-  }, [
-    activeWorkspacePath,
-    onRequestedWorkspacePathConsumed,
-    openProjectPath,
-    requestedWorkspacePath,
-    workspaceRootPath,
-  ])
-
-  const hasEditorTabs =
-    !isEmpty(contentTabs) ||
-    !isEmpty(auxiliaryTabs) ||
-    !!activeWorkspacePath?.trim() ||
-    !!requestedFileChangeEntry ||
-    !!requestedReviewFileChangeEntries?.length
-
-  useEffect(() => {
-    onStageHasEditorTabsChange?.(hasEditorTabs)
-  }, [hasEditorTabs, onStageHasEditorTabsChange])
+    onRequestedFilesConsumed(requestedFiles)
+  }, [onRequestedFilesConsumed, openWorkspaceFile, projectRoots, requestedFiles])
 
   useWorkspaceFilesChangedRefresh({
     sessionId,
     rootPath: workspaceRootPath,
+    enabled: !!workspaceRootPath,
     onChanged: () => {
       setFilesChangedCount((count) => count + 1)
     },
@@ -526,7 +541,7 @@ export function ProjectFileStage({
     if (filesChangedCount <= 0) return
 
     for (const tab of contentTabsLatest.current) {
-      if (tab.kind !== 'file' || tab.virtual) continue
+      if (tab.kind !== 'file' || tab.projectRoot !== workspaceRootPath || tab.virtual) continue
       void openWorkspaceFile(tab.path, {
         projectRoot: tab.projectRoot,
         focus: false,
@@ -536,34 +551,37 @@ export function ProjectFileStage({
   }, [activeContentTabIdLatest, contentTabsLatest, filesChangedCount, openWorkspaceFile])
 
   const selectedTreePath =
-    activeContentTab?.kind === 'file' && !activeContentTab.virtual
+    activeContentTab?.kind === 'file' && activeContentTab.projectRoot === workspaceRootPath
       ? activeContentTab.path
-      : activeContentTab?.kind === 'preview'
-        ? activeContentTab.path
+      : activeContentTab?.kind === 'preview' && workspaceRootPath
+        ? resolveWorkspaceRelativePath(activeContentTab.absolutePath, workspaceRootPath)
         : null
 
   return (
     <div
       className={`${chatStyles.embeddedProjectViewer} ${styles.viewerShell}`}
-      data-file-panel-open={embeddedChrome.isFilePanelOpen}
+      data-file-panel-open={!!workspaceRootPath && embeddedChrome.isFilePanelOpen}
       data-file-panel-inline={embeddedChrome.isFilePanelInline}
       style={
         { '--code-viewer-file-pane-width': `${embeddedChrome.filePanelWidth}px` } as CSSProperties
       }
     >
-      <aside className={styles.viewerFilePane}>
-        <CodeViewerFileTree
-          sessionId={sessionId}
-          workspaceRootPath={workspaceRootPath}
-          selectedPath={selectedTreePath}
-          gitDecorations={gitDecorations}
-          refreshKey={filesChangedCount}
-          onOpenFile={(path, options) => {
-            void openWorkspaceFile(path, { focusLine: options?.focusLine })
-          }}
-        />
-      </aside>
-      {embeddedChrome.isFilePanelOpen && (
+      {workspaceRootPath && (
+        <aside className={styles.viewerFilePane}>
+          <CodeViewerFileTree
+            key={workspaceRootPath}
+            sessionId={sessionId}
+            workspaceRootPath={workspaceRootPath}
+            selectedPath={selectedTreePath}
+            gitDecorations={gitDecorations}
+            refreshKey={filesChangedCount}
+            onOpenFile={(path, options) => {
+              void openWorkspaceFile(path, { focusLine: options?.focusLine })
+            }}
+          />
+        </aside>
+      )}
+      {workspaceRootPath && embeddedChrome.isFilePanelOpen && (
         <div
           className={styles.viewerFileResizeHandle}
           role="separator"
@@ -606,36 +624,44 @@ export function ProjectFileStage({
           {activeAuxiliaryTab ? (
             activeAuxiliaryTab.content
           ) : activeContentTab ? (
-            activeContentTab.kind === 'file' ? (
+            activeContentTab.kind === 'file' && activeContentTab.binary ? (
+              <div className={styles.viewerEmpty}>
+                <FileTypeIcon fileName={activeContentTab.label} size={24} />
+                <Text>{activeContentTab.label}</Text>
+                <Text tone="secondary">{t('codeViewer.binaryPreviewUnsupported')}</Text>
+              </div>
+            ) : activeContentTab.kind === 'file' ? (
               <div className={styles.codePaneHost}>
-                {!activeContentTab.virtual && !activeContentTab.truncated && (
-                  <div className={styles.fileToolbar}>
-                    <span>
-                      {t(
-                        isCodeViewerFileDirty(activeContentTab)
-                          ? 'codeViewer.unsaved'
-                          : 'codeViewer.saved'
-                      )}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={
-                        !isCodeViewerFileDirty(activeContentTab) ||
-                        !!savingTabId ||
-                        !!activeContentTab.externalRevision
-                      }
-                      onClick={() => {
-                        void saveContent(activeContentTab.id)
-                      }}
-                    >
-                      {t(
-                        savingTabId === activeContentTab.id
-                          ? 'codeViewer.saving'
-                          : 'codeViewer.save'
-                      )}
-                    </button>
-                  </div>
-                )}
+                {!!activeContentTab.projectRoot &&
+                  !activeContentTab.virtual &&
+                  !activeContentTab.truncated && (
+                    <div className={styles.fileToolbar}>
+                      <span>
+                        {t(
+                          isCodeViewerFileDirty(activeContentTab)
+                            ? 'codeViewer.unsaved'
+                            : 'codeViewer.saved'
+                        )}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={
+                          !isCodeViewerFileDirty(activeContentTab) ||
+                          !!savingTabId ||
+                          !!activeContentTab.externalRevision
+                        }
+                        onClick={() => {
+                          void saveContent(activeContentTab.id)
+                        }}
+                      >
+                        {t(
+                          savingTabId === activeContentTab.id
+                            ? 'codeViewer.saving'
+                            : 'codeViewer.save'
+                        )}
+                      </button>
+                    </div>
+                  )}
                 {!!activeContentTab.externalRevision && (
                   <div className={styles.fileNotice} role="status">
                     <span>{t('codeViewer.externalChange')}</span>
@@ -666,7 +692,11 @@ export function ProjectFileStage({
                   content={activeContentTab.content}
                   path={activeContentTab.path}
                   focusLine={activeContentTab.focusLine}
-                  editable={!activeContentTab.virtual && !activeContentTab.truncated}
+                  editable={
+                    !!activeContentTab.projectRoot &&
+                    !activeContentTab.virtual &&
+                    !activeContentTab.truncated
+                  }
                   onChange={(content) => editContent(activeContentTab.id, content)}
                   onSave={() => {
                     void saveContent(activeContentTab.id)

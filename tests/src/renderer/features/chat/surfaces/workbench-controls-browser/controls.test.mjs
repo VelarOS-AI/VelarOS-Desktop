@@ -28,9 +28,9 @@ const boundaryModules = {
   '@/features/chat/surfaces/WorkspaceNotebook': `export const WorkspaceNotebook = () => null`,
   '@/features/codeViewer/CodeViewerCodePane': `
     import { createElement, useEffect } from 'react'
-    export function CodeViewerCodePane({content,onChange}) {
+    export function CodeViewerCodePane({content,onChange,editable}) {
       useEffect(() => { window.controlsProof.editorMounts++; return () => window.controlsProof.editorUnmounts++ }, [])
-      return createElement('textarea', {'aria-label':'文件内容', value:content, onChange:event=>onChange(event.target.value)})
+      return createElement('textarea', {'aria-label':'文件内容', value:content, readOnly:!editable, onChange:event=>onChange?.(event.target.value)})
     }
   `,
   '@/features/codeViewer/CodeViewerPreviewPane': `export const CodeViewerPreviewPane = () => null`,
@@ -151,6 +151,27 @@ test(
         )
         await page.setViewportSize({ width: 1280, height: 800 })
         await page.screenshot({ path: resolve(screenshots, '03-files.png') })
+        await page.getByRole('button', { name: '打开两个附件' }).click()
+        await page.getByRole('tab', { name: /slow.txt/ }).waitFor()
+        const fastTab = page.getByRole('tab', { name: /fast.txt/ })
+        assert.equal(await fastTab.getAttribute('aria-selected'), 'true')
+        assert.equal(await page.getByRole('tab').count(), 3)
+        await page.getByRole('tab', { name: /README.md/ }).click()
+        assert.equal(
+          await page.getByRole('textbox', { name: '文件内容' }).inputValue(),
+          '未保存的项目草稿'
+        )
+        await page.getByRole('button', { name: '重开同一附件' }).click()
+        await page.getByRole('tab', { name: /fast.txt/, selected: true }).waitFor()
+        assert.equal(await page.getByRole('tab').count(), 3)
+        const attachmentReads = (await page.evaluate(() => window.controlsProof.snapshot())).calls
+          .filter((call) => call.channel === 'system:read-local-attachment-file')
+          .map((call) => call.args[0].path)
+        assert.deepEqual(attachmentReads, [
+          'D:/输出/slow.txt',
+          'D:/输出/fast.txt',
+          'D:/输出/fast.txt',
+        ])
         await entry.click()
         await toolbar.locator('[data-tour-id="chat-topbar-more"]').click()
         const browserButton = page.getByRole('menuitem', { name: '浏览器', exact: true })

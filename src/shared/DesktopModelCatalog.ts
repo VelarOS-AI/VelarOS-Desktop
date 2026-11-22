@@ -177,17 +177,6 @@ export function resolveDesktopProviderModel(
   return requested && preset.modelSuggestions.includes(requested) ? requested : preset.defaultModel
 }
 
-export function getDesktopVisibleProviderModels(
-  provider: ChatProviderId,
-  models: string[],
-  runtimeConfigs: readonly AgentProviderRuntimeConfig[] = []
-): string[] {
-  const preset = getDesktopModelProviderPreset(provider, runtimeConfigs)
-  if (preset.adapterKind === 'provider-script')
-    return [...new Set(models.map((model) => model.trim()).filter((model) => !isBlank(model)))]
-  return modelCatalog.visibleModels(provider, models)
-}
-
 /** 供应商和模型均指定时启用配置文件覆盖；缺省使用当前聊天模型。 */
 export function isDesktopAuxiliaryModelConfigured(
   config: LooseOptional<AuxiliaryModelConfig>

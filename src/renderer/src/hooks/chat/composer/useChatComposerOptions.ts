@@ -121,7 +121,7 @@ export function useChatComposerOptions({
     [managedModels, onModelSelectionChange, setProviderRuntimeConfig, updateManagedModelSelection]
   )
   useEffect(() => {
-    if (!effectiveSelection) return
+    if (!effectiveSelection || selectedModel.trim()) return
     if (pendingProviders.includes(effectiveSelection.provider)) return
     const providerOptions = providerModelOptions.find(
       (entry) => entry.value === effectiveSelection.provider
@@ -135,6 +135,7 @@ export function useChatComposerOptions({
     handleModelSelectionChange,
     pendingProviders,
     providerModelOptions,
+    selectedModel,
     visibleModel,
   ])
   const modelSelector = useMemo((): ChatComposerModelSelectorControl | undefined => {

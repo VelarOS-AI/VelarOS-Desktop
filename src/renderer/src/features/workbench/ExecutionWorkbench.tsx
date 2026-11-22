@@ -1,5 +1,5 @@
 /** 统一会话工作台：聊天恒在，文件与子任务按需打开，浏览器使用独立窗口。 */
-import { lazy, type ReactElement, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, type ReactElement, Suspense, useCallback, useState } from 'react'
 import type { DesktopSpaceOverview } from '@velaros/ipc'
 
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
@@ -17,7 +17,6 @@ import { getDisplayedChatSession } from '@/hooks/chat/runtime/models/chatStore'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { rendererIpc } from '@/ipc'
-import { findWorkspaceRootForPath } from '@/utils/workspace/workspacePath.utils'
 
 import { useExecutionWorkbenchSession } from './hooks/useExecutionWorkbenchSession'
 
@@ -33,11 +32,6 @@ export interface ExecutionWorkbenchProps {
   debugOpen?: boolean
   onDebugOpenChange?: (open: boolean) => void
 }
-interface FileOpenIntent {
-  sessionId: string
-  path: Nullable<string>
-  local: boolean
-}
 export function ExecutionWorkbench({
   conversationRefreshKey,
   resources,
@@ -51,19 +45,14 @@ export function ExecutionWorkbench({
   const { composer, conversation } = useExecutionWorkbenchSession({ chat, resources })
   const session = chat.chatRuntime.currentSession
   const { locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
-  const [intent, setIntent] = useState<Nullable<FileOpenIntent>>(null)
   const [worker, setWorker] = useState<{
     sessionId: string
     id: Nullable<string>
     request: number
   }>({ sessionId: session.id, id: null, request: 0 })
-  const activeIntent = intent?.sessionId === session.id ? intent : null
   const selectedWorker = worker.sessionId === session.id ? worker.id : null
   const projects = resources?.projectRoots ?? []
-  const projectRoot = activeIntent?.local ? null : (resources?.activeProjectRoot ?? null)
-  useEffect(() => {
-    setIntent((current) => (current?.local ? null : current))
-  }, [resources])
+  const projectRoot = resources?.activeProjectRoot ?? null
   const openBrowser = useCallback(
     async (url: string): Promise<void> => {
       try {
@@ -87,17 +76,6 @@ export function ExecutionWorkbench({
     },
     [resources?.activeProjectRoot, session.id]
   )
-  const openPath = useCallback(
-    async (path: string): Promise<boolean> => {
-      const project = findWorkspaceRootForPath(path, projects)
-      if (project) await selectFileProject(project.path)
-      if (getDisplayedChatSession().id !== session.id) return false
-      setIntent({ sessionId: session.id, path, local: !project })
-      onFilesOpenChange(true)
-      return true
-    },
-    [onFilesOpenChange, projects, selectFileProject, session.id]
-  )
   const openWorker = useCallback(
     (id: string): void => {
       setWorker((current) => ({ sessionId: session.id, id, request: current.request + 1 }))
@@ -105,11 +83,6 @@ export function ExecutionWorkbench({
     },
     [onFilesOpenChange, session.id]
   )
-  const consumePath = useCallback((): void => {
-    setIntent((current) =>
-      current?.sessionId === session.id ? { ...current, path: null } : current
-    )
-  }, [session.id])
   const renderChat = (actions: ChatWorkspaceStageFileActions): ReactElement => (
     <ChatSessionPaneSurface
       capabilities={{
@@ -127,18 +100,17 @@ export function ExecutionWorkbench({
       scrollRef={conversation.scrollRef}
       sessionId={session.id}
       onOpenBrowserLink={openBrowser}
-      onOpenProjectPath={openPath}
+      onOpenProjectPath={actions.onOpenProjectPath}
       selectedWorkerThreadId={selectedWorker}
       onOpenWorkerThread={openWorker}
       onOpenFileChange={async (entry: FileChangeSummaryListEntry) => {
         await selectFileProject(entry.rootPath)
-        setIntent(null)
-        await actions.onOpenFileChange?.(entry)
+        if (getDisplayedChatSession().id === session.id) await actions.onOpenFileChange?.(entry)
       }}
       onReviewFileChanges={async (entries: FileChangeSummaryListEntry[]) => {
         await selectFileProject(entries[0]?.rootPath)
-        setIntent(null)
-        await actions.onReviewFileChanges?.(entries)
+        if (getDisplayedChatSession().id === session.id)
+          await actions.onReviewFileChanges?.(entries)
       }}
       onFollowLockedChange={conversation.setFollowLocked}
     />
@@ -152,8 +124,6 @@ export function ExecutionWorkbench({
       debugOpen={debugOpen}
       projectRoots={projects}
       projectRoot={projectRoot}
-      requestedPath={activeIntent?.path ?? null}
-      onRequestedPathConsumed={consumePath}
       workerThreads={session.workerThreads}
       selectedWorkerThreadId={selectedWorker}
       workerThreadOpenRequestKey={worker.request}

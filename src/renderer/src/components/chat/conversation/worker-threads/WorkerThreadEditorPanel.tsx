@@ -22,6 +22,7 @@ interface WorkerThreadEditorPanelProps {
   projectRoots?: ProjectRootEntry[]
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+  onOpenProjectPath?: (path: string) => void
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
 }
 
@@ -32,6 +33,7 @@ export function WorkerThreadEditorPanel({
   projectRoots,
   onOpenBrowserLink,
   onOpenFileChange,
+  onOpenProjectPath,
   onReviewFileChanges,
 }: WorkerThreadEditorPanelProps): ReactElement {
   const { t } = useI18n()
@@ -55,6 +57,7 @@ export function WorkerThreadEditorPanel({
         projectRoots={projectRoots}
         onOpenBrowserLink={onOpenBrowserLink}
         onOpenFileChange={onOpenFileChange}
+        onOpenProjectPath={onOpenProjectPath}
         onReviewFileChanges={onReviewFileChanges}
         t={t}
       />

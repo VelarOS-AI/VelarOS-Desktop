@@ -305,6 +305,9 @@ export function createChatExecutionSendMessage(
           ...(effectivePlanMode ? ['plan'] : []),
         ]),
         model: currentSession.selectedModel || undefined,
+        ...(currentSession.selectedProvider && currentSession.selectedModel
+          ? { requireExactModel: true }
+          : {}),
         reasoningLevel: submission.thinkingDepth,
         features: submission.features,
       })

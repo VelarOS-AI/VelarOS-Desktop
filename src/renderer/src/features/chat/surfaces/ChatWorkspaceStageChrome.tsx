@@ -12,8 +12,9 @@ import {
 } from 'react'
 import { ArrowsInSimpleIcon } from '@phosphor-icons/react/dist/csr/ArrowsInSimple'
 import { ArrowsOutSimpleIcon } from '@phosphor-icons/react/dist/csr/ArrowsOutSimple'
+import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen'
+import { FolderSimpleIcon } from '@phosphor-icons/react/dist/csr/FolderSimple'
 import { RobotIcon } from '@phosphor-icons/react/dist/csr/Robot'
-import { SidebarSimpleIcon } from '@phosphor-icons/react/dist/csr/SidebarSimple'
 import { XIcon } from '@phosphor-icons/react/dist/csr/X'
 import type { ProjectRootEntry } from '@velaros/ipc'
 
@@ -34,9 +35,6 @@ import styles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
 const ProjectFileStage = lazy(async () => ({
   default: (await import('@/features/workbench/ProjectFileStage')).ProjectFileStage,
 }))
-const LocalFileStage = lazy(async () => ({
-  default: (await import('@/features/workbench/LocalFileStage')).LocalFileStage,
-}))
 const WorkerThreadPanel = lazy(async () => ({
   default: (await import('@/components/chat/conversation/worker-threads/WorkerThreadEditorPanel'))
     .WorkerThreadEditorPanel,
@@ -49,8 +47,6 @@ interface Props {
   debugOpen: boolean
   projectRoots: ProjectRootEntry[]
   projectRoot: Nullable<string>
-  requestedPath: Nullable<string>
-  onRequestedPathConsumed(): void
   workerThreads: ChatWorkerThread[]
   selectedWorkerThreadId: Nullable<string>
   workerThreadOpenRequestKey: number
@@ -65,8 +61,6 @@ export function ChatWorkspaceStageChrome({
   debugOpen,
   projectRoots,
   projectRoot,
-  requestedPath,
-  onRequestedPathConsumed,
   workerThreads,
   selectedWorkerThreadId,
   workerThreadOpenRequestKey,
@@ -79,6 +73,7 @@ export function ChatWorkspaceStageChrome({
   const [mounted, setMounted] = useState(open)
   const [openedThreads, setOpenedThreads] = useState<ReadonlySet<string>>(() => new Set())
   const [activeThread, setActiveThread] = useState<Nullable<string>>(null)
+  const [requestedFiles, setRequestedFiles] = useState<Array<{ path: string }>>([])
   const [fileChange, setFileChange] = useState<Nullable<FileChangeSummaryListEntry>>(null)
   const [review, setReview] = useState<Nullable<FileChangeSummaryListEntry[]>>(null)
   const layout = useWorkbenchStageLayout({ hasStage: mounted || open, debugOpen, expanded, open })
@@ -94,17 +89,23 @@ export function ChatWorkspaceStageChrome({
     if (projectRoot) setFilePanelOpen(true)
   }, [projectRoot])
   useEffect(() => {
-    if (requestedPath) {
-      setActiveThread(null)
-      reveal()
-    }
-  }, [requestedPath, reveal])
-  useEffect(() => {
     if (!selectedWorkerThreadId) return
     setOpenedThreads((current) => new Set([...current, selectedWorkerThreadId]))
     setActiveThread(selectedWorkerThreadId)
     reveal()
   }, [reveal, selectedWorkerThreadId, workerThreadOpenRequestKey])
+  const openProjectPath = useCallback(
+    (path: string): void => {
+      setRequestedFiles((current) => [...current, { path }])
+      if (!layout.isFilePanelInline) setFilePanelOpen(false)
+      reveal()
+    },
+    [layout.isFilePanelInline, reveal]
+  )
+  const consumeRequestedFiles = useCallback((dispatched: ReadonlyArray<{ path: string }>): void => {
+    const consumed = new Set(dispatched)
+    setRequestedFiles((current) => current.filter((request) => !consumed.has(request)))
+  }, [])
   const openFileChange = useCallback(
     (entry: FileChangeSummaryListEntry): void => {
       setActiveThread(null)
@@ -123,7 +124,11 @@ export function ChatWorkspaceStageChrome({
     },
     [reveal]
   )
-  const fileActions = { onOpenFileChange: openFileChange, onReviewFileChanges: reviewFiles }
+  const fileActions = {
+    onOpenFileChange: openFileChange,
+    onOpenProjectPath: openProjectPath,
+    onReviewFileChanges: reviewFiles,
+  }
   const threads = useMemo(
     () => workerThreads.map(projectConversationWorkerThreadForUi),
     [workerThreads]
@@ -157,6 +162,7 @@ export function ChatWorkspaceStageChrome({
               activeProjectRoot={projectRoot}
               projectRoots={projectRoots}
               onOpenBrowserLink={onOpenBrowserLink}
+              onOpenProjectPath={openProjectPath}
               onOpenFileChange={openFileChange}
               onReviewFileChanges={reviewFiles}
             />
@@ -202,7 +208,11 @@ export function ChatWorkspaceStageChrome({
                       aria-pressed={filePanelOpen}
                       onClick={() => setFilePanelOpen(!filePanelOpen)}
                     >
-                      <SidebarSimpleIcon size={16} />
+                      {filePanelOpen ? (
+                        <FolderOpenIcon size={16} />
+                      ) : (
+                        <FolderSimpleIcon size={16} />
+                      )}
                     </IconButton>
                   )}
                   <IconButton
@@ -230,36 +240,25 @@ export function ChatWorkspaceStageChrome({
                 </div>
               </header>
               <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
-                {selectedRoot ? (
-                  <ProjectFileStage
-                    key={`${sessionId}:${selectedRoot}`}
-                    sessionId={sessionId}
-                    workspaceRootPath={selectedRoot}
-                    requestedWorkspacePath={requestedPath}
-                    activeWorkspacePath={requestedPath}
-                    auxiliaryTabs={auxiliaryTabs}
-                    requestedFileChangeEntry={fileChange}
-                    requestedReviewFileChangeEntries={review}
-                    embeddedChrome={{
-                      filePanelWidth: layout.filePanelWidth,
-                      isFilePanelInline: layout.isFilePanelInline,
-                      isFilePanelOpen: filePanelOpen,
-                      onFilePanelResizePointerDown: layout.onFilePanelResizePointerDown,
-                    }}
-                    onRequestedFileChangeConsumed={() => setFileChange(null)}
-                    onRequestedReviewFileChangesConsumed={() => setReview(null)}
-                    onRequestedWorkspacePathConsumed={onRequestedPathConsumed}
-                    onStageAuxiliaryTabsInactive={() => setActiveThread(null)}
-                  />
-                ) : (
-                  <LocalFileStage
-                    sessionId={sessionId}
-                    auxiliaryTabs={auxiliaryTabs}
-                    requestedWorkspacePath={requestedPath}
-                    onRequestedWorkspacePathConsumed={onRequestedPathConsumed}
-                    onStageAuxiliaryTabsInactive={() => setActiveThread(null)}
-                  />
-                )}
+                <ProjectFileStage
+                  sessionId={sessionId}
+                  workspaceRootPath={selectedRoot}
+                  projectRoots={projectRoots}
+                  requestedFiles={requestedFiles}
+                  auxiliaryTabs={auxiliaryTabs}
+                  requestedFileChangeEntry={fileChange}
+                  requestedReviewFileChangeEntries={review}
+                  embeddedChrome={{
+                    filePanelWidth: layout.filePanelWidth,
+                    isFilePanelInline: layout.isFilePanelInline,
+                    isFilePanelOpen: filePanelOpen,
+                    onFilePanelResizePointerDown: layout.onFilePanelResizePointerDown,
+                  }}
+                  onRequestedFileChangeConsumed={() => setFileChange(null)}
+                  onRequestedReviewFileChangesConsumed={() => setReview(null)}
+                  onRequestedFilesConsumed={consumeRequestedFiles}
+                  onStageAuxiliaryTabsInactive={() => setActiveThread(null)}
+                />
               </Suspense>
             </div>
           </>

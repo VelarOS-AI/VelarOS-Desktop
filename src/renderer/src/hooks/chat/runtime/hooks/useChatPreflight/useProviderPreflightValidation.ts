@@ -74,14 +74,13 @@ export function useProviderPreflightValidation(): {
     const isCurrentChatProvider = provider === config?.provider
     const effectiveApiKey = runtimeConfig?.apiKey || providerPreset.defaultApiKey || ''
     const effectiveBaseURL = runtimeConfig?.baseURL || ''
-    const effectiveModel = resolveDesktopProviderModel(
-      provider,
+    const effectiveModel =
       currentSession.selectedModel ||
-        (isCurrentChatProvider ? config!.model : '') ||
-        runtimeConfig?.defaultModel ||
-        '',
-      providerRuntimeConfigs
-    )
+      resolveDesktopProviderModel(
+        provider,
+        (isCurrentChatProvider ? config!.model : '') || runtimeConfig?.defaultModel || '',
+        providerRuntimeConfigs
+      )
     const signature = getProviderValidationSignature(provider, effectiveApiKey, effectiveBaseURL)
 
     if (providerPreset.managedByCloud) {
@@ -133,7 +132,7 @@ export function useProviderPreflightValidation(): {
     let providerAvailable = cachedValidation?.status === 'valid'
     let providerMessage = cachedValidation?.message
 
-    if (!cachedValidation || cachedValidation.status === 'checking') {
+    if (!providerAvailable) {
       const generation = beginProviderValidation(signature)
       try {
         const result = await validateProviderRuntimeConfig({

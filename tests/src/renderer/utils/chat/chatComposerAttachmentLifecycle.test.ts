@@ -2,11 +2,35 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
 import {
+  prepareComposerFiles,
+  resolveComposerFilePath,
+  restoreComposerFiles,
+  serializeComposerFiles,
+} from '../../../../../src/renderer/src/hooks/chat/composer/composerPersistence'
+import {
   buildComposerMessage,
   mergeChatComposerFiles,
 } from '../../../../../src/renderer/src/utils/chat/chatComposer.utils'
 
 void describe('chat composer attachment lifecycle', () => {
+  void test('drafts persist a large ordinary file as metadata without opening its contents', async () => {
+    const source = new File([], 'archive.zip', { lastModified: 42 })
+    const size = 4 * 1024 ** 3
+    Object.defineProperty(source, 'size', { value: size })
+    const read = () => assert.fail('ordinary attachments must not be read into the renderer')
+    Object.defineProperty(source, 'arrayBuffer', { value: read })
+    prepareComposerFiles('session-large-file', [source])
+    const stored = serializeComposerFiles([source])
+    assert.deepEqual(stored[0]?.bytes, [])
+    assert.equal(stored[0]?.size, size)
+    const [restored] = restoreComposerFiles([{ ...stored[0]!, path: 'D:/files/archive.zip' }])
+    assert.ok(restored)
+    const message = await buildComposerMessage('', [restored], 'en-US', [], {
+      resolveFilePath: resolveComposerFilePath,
+    })
+    assert.equal(message.attachments[0]?.size, size)
+    assert.equal(message.attachments[0]?.path, 'D:/files/archive.zip')
+  })
   void test('uses the Electron File-to-path bridge instead of the retired File.path field', async () => {
     const source = new File(['report'], 'report.txt', {
       type: 'text/plain',

@@ -29,6 +29,7 @@ interface WorkerThreadThreadBodyProps {
   projectRoots?: ProjectRootEntry[]
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+  onOpenProjectPath?: (path: string) => void
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   t: (key: MessageKey, params?: Record<string, string | number>) => string
 }
@@ -42,6 +43,7 @@ export function WorkerThreadThreadBody({
   projectRoots,
   onOpenBrowserLink,
   onOpenFileChange,
+  onOpenProjectPath,
   onReviewFileChanges,
   t,
 }: WorkerThreadThreadBodyProps): ReactElement {
@@ -77,6 +79,7 @@ export function WorkerThreadThreadBody({
           onFollowLockedChange={setFollowLocked}
           onOpenBrowserLink={onOpenBrowserLink}
           onOpenFileChange={onOpenFileChange}
+          onOpenProjectPath={onOpenProjectPath}
           onReviewFileChanges={onReviewFileChanges}
         />
       </ConversationActionPortProvider>

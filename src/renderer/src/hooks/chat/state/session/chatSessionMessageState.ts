@@ -55,7 +55,9 @@ function isConnectionInterruptedError(error: AppError, message: string): boolean
   const normalized = message.toLowerCase()
 
   return (
+    code === 'network' ||
     code === 'und_err_socket' ||
+    normalized.includes('net::err_') ||
     normalized.includes('und_err_socket') ||
     normalized.includes('other side closed') ||
     normalized.includes('socket closed') ||
