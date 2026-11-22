@@ -608,34 +608,6 @@ export function ProjectFileStage({
           ) : activeContentTab ? (
             activeContentTab.kind === 'file' ? (
               <div className={styles.codePaneHost}>
-                {!activeContentTab.virtual && !activeContentTab.truncated && (
-                  <div className={styles.fileToolbar}>
-                    <span>
-                      {t(
-                        isCodeViewerFileDirty(activeContentTab)
-                          ? 'codeViewer.unsaved'
-                          : 'codeViewer.saved'
-                      )}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={
-                        !isCodeViewerFileDirty(activeContentTab) ||
-                        !!savingTabId ||
-                        !!activeContentTab.externalRevision
-                      }
-                      onClick={() => {
-                        void saveContent(activeContentTab.id)
-                      }}
-                    >
-                      {t(
-                        savingTabId === activeContentTab.id
-                          ? 'codeViewer.saving'
-                          : 'codeViewer.save'
-                      )}
-                    </button>
-                  </div>
-                )}
                 {!!activeContentTab.externalRevision && (
                   <div className={styles.fileNotice} role="status">
                     <span>{t('codeViewer.externalChange')}</span>
@@ -672,6 +644,34 @@ export function ProjectFileStage({
                     void saveContent(activeContentTab.id)
                   }}
                 />
+                {!activeContentTab.virtual && !activeContentTab.truncated && (
+                  <div className={styles.fileStatusBar}>
+                    <span role="status">
+                      {t(
+                        isCodeViewerFileDirty(activeContentTab)
+                          ? 'codeViewer.unsaved'
+                          : 'codeViewer.saved'
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={
+                        !isCodeViewerFileDirty(activeContentTab) ||
+                        !!savingTabId ||
+                        !!activeContentTab.externalRevision
+                      }
+                      onClick={() => {
+                        void saveContent(activeContentTab.id)
+                      }}
+                    >
+                      {t(
+                        savingTabId === activeContentTab.id
+                          ? 'codeViewer.saving'
+                          : 'codeViewer.save'
+                      )}
+                    </button>
+                  </div>
+                )}
               </div>
             ) : activeContentTab.kind === 'preview' ? (
               <CodeViewerPreviewPane

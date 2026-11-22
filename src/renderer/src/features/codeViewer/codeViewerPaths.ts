@@ -25,3 +25,9 @@ export function fileNameOfPath(path: string): string {
   const name = normalized.split('/').pop()
   return name || normalized || path
 }
+
+export function fileExtensionOfPath(path: string): string {
+  const name = fileNameOfPath(path)
+  const dotIndex = name.lastIndexOf('.')
+  return dotIndex > 0 ? name.slice(dotIndex + 1).toLowerCase() : ''
+}

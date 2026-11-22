@@ -13,6 +13,7 @@ import { FileTypeIcon } from '@velaros-ai/ui/primitives/display/FileTypeIcon'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import { isPresent } from '@velaros-ai/velaros/core'
 
+import { renderErrorSelfHealPort } from '@/components/shell/RenderErrorBoundary'
 import { useI18n } from '@/i18n/core/I18nContext'
 
 import { getCodeViewerPreviewRenderer } from './codeViewerPreviewRegistry'
@@ -74,6 +75,7 @@ export function CodeViewerPreviewPane({
     return fallbackCard(t('codeViewer.previewTooLarge'))
 
   const RendererComponent = renderer.component
+  const failureFallback = fallbackCard(t('codeViewer.previewRenderFailed'))
   const loading: ReactNode = (
     <div className={styles.previewLoading} role="status">
       <Text tone="secondary">{t('common.loading')}</Text>
@@ -84,11 +86,12 @@ export function CodeViewerPreviewPane({
     <div className={styles.previewPaneHost}>
       <RenderErrorBoundary
         scope="code-viewer-preview"
+        selfHeal={renderErrorSelfHealPort}
         resetKeys={[tab.file]}
-        fallback={() => fallbackCard(t('codeViewer.previewRenderFailed'))}
+        fallback={() => failureFallback}
       >
         <Suspense fallback={loading}>
-          <RendererComponent file={tab.file} />
+          <RendererComponent file={tab.file} failureFallback={failureFallback} />
         </Suspense>
       </RenderErrorBoundary>
     </div>

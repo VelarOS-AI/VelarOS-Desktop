@@ -2,17 +2,20 @@
  * 查看器的内嵌预览渲染器。
  *
  * 按扩展名（首选）/ mediaType（兜底）挑一个渲染器；没有命中的类型走既有降级链（文本 → 二进制提示 →
- * 系统默认应用打开）。渲染组件都是 lazy 的，重依赖各自分 chunk，这份清单本身零重量。
+ * 系统默认应用打开）。重依赖由各渲染器按需加载。
  */
-import type { ComponentType } from 'react'
+import type { ComponentType, ReactElement } from 'react'
 
 import { toNullable } from '@velaros-ai/velaros/core'
 
+import { imagePreviewRenderer } from './image/imagePreviewRenderer'
 import { officePreviewRenderer } from './office/officePreviewRenderer'
+import { fileExtensionOfPath } from './codeViewerPaths'
 import type { CodeViewerPreviewFile } from './codeViewerTypes'
 
 export interface CodeViewerPreviewRendererProps {
   file: CodeViewerPreviewFile
+  failureFallback: ReactElement
 }
 
 export interface CodeViewerPreviewRenderer {
@@ -28,15 +31,10 @@ export interface CodeViewerPreviewRenderer {
   component: ComponentType<CodeViewerPreviewRendererProps>
 }
 
-const PreviewRenderers: readonly CodeViewerPreviewRenderer[] = [officePreviewRenderer]
-
-/** 提取小写扩展名（不带点）；无扩展名返回 ''。 */
-function fileExtensionOfPath(path: string): string {
-  const name = path.replace(/\\/g, '/').split('/').pop() ?? ''
-  const dotIndex = name.lastIndexOf('.')
-  if (dotIndex <= 0) return ''
-  return name.slice(dotIndex + 1).toLowerCase()
-}
+const PreviewRenderers: readonly CodeViewerPreviewRenderer[] = [
+  officePreviewRenderer,
+  imagePreviewRenderer,
+]
 
 /** 按扩展名（首选）/ mediaType（兜底）解析命中的渲染器；未命中返回 null。 */
 export function resolveCodeViewerPreviewRenderer(
@@ -47,11 +45,8 @@ export function resolveCodeViewerPreviewRenderer(
   const normalizedMediaType = mediaType.trim().toLowerCase()
 
   return toNullable(
-    PreviewRenderers.find(
-      (renderer) =>
-        (!!extension && renderer.extensions.includes(extension)) ||
-        (!!normalizedMediaType && !!renderer.matchesMediaType?.(normalizedMediaType))
-    )
+    PreviewRenderers.find((renderer) => renderer.extensions.includes(extension)) ??
+      PreviewRenderers.find((renderer) => renderer.matchesMediaType?.(normalizedMediaType))
   )
 }
 
