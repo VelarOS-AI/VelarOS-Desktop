@@ -68,6 +68,16 @@ export function composeDesktopInstructionManifest(
       text: `执行代码首行用${language}注释说明用途，30 字内（Shell #，Node //）。`,
     }),
     block({
+      id: 'desktop.browser.routing',
+      audience,
+      enabled: audience !== 'auxiliary',
+      enabledReason: 'main and worker browser routing',
+      text:
+        audience === 'worker'
+          ? '查资料和读取网页用后台的 velaros:web。需要用户会话里的登录或交互时，把网址、发现和待操作事项交给主任务。任务明确要求外部浏览器时用 velaros:external-browser。'
+          : '查资料和读取网页用后台的 velaros:web。需要在用户可见的页面交互时用 velaros:browser，它会唤起当前会话的内置浏览器。任务明确要求外部浏览器时用 velaros:external-browser。',
+    }),
+    block({
       id: 'desktop.memory.use',
       audience,
       enabled: Boolean(options.memoryEnabled),

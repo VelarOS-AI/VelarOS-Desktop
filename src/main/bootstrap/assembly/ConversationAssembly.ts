@@ -104,7 +104,7 @@ export function assembleConversation(deps: {
     web: deps.web,
     sessions: (request) => deps.sessions(request.sessionId),
     browser: (request) => deps.browser.conversation(request.sessionId),
-    childBrowser: (sessionId) => deps.browser.externalConversation(sessionId),
+    externalBrowser: (sessionId) => deps.browser.externalConversation(`external:${sessionId}`),
     // 观察本轮绑定项目的实际文件变化，另存主、子任务的事务回执。
     runChanges: createWorkerRunChanges(startRunChangesWorker),
     stream: (sourceSessionId, onRecoveryFailure) =>

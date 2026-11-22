@@ -43,6 +43,7 @@ interface ExecutionContext {
   readonly skills?: SkillSessionApi
   readonly node: RuntimeNodeOptions
   readonly browser?: ConversationBrowser
+  readonly externalBrowser?: ConversationBrowser
   readonly instructions: string
   environment(): Readonly<Record<string, string>>
   close(): Promise<void>
@@ -190,7 +191,8 @@ export class ConversationContexts {
         execute: (input, output, cancellation) => execution.execute(input, output, cancellation),
         acquireRuntime: skills ? (cancellation) => skills!.acquireRuntime(cancellation) : undefined,
       }
-      const browser = main ? this.options.browser : this.options.childBrowser?.(request.sessionId)
+      const browser = main ? this.options.browser : undefined
+      const externalBrowser = this.options.externalBrowser?.(request.sessionId)
       const context: ExecutionContext = {
         person,
         memory,
@@ -198,6 +200,7 @@ export class ConversationContexts {
         skills,
         node,
         browser,
+        externalBrowser,
         instructions: [
           ...personInstructions,
           main && this.options.handoff
@@ -211,13 +214,14 @@ export class ConversationContexts {
         environment: () => ({
           ...this.options.environment?.(),
           ...browser?.environment(),
+          ...externalBrowser?.environment(),
           cwd: this.options.shellRoot,
           home: homedir(),
           projects: JSON.stringify(this.options.projects),
         }),
         close: async () => {
           await settleTasks(
-            [() => owner?.release(), () => browser?.close?.()],
+            [() => owner?.release(), () => browser?.close?.(), () => externalBrowser?.close?.()],
             'Execution context resources could not be released.'
           )
           this.contexts.delete(request.sessionId)

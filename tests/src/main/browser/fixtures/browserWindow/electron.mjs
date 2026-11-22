@@ -49,6 +49,7 @@ async function run() {
   const site = `http://127.0.0.1:${server.address().port}`
   const pages = new BrowserSessionWindows({
     isShuttingDown: () => false,
+    placement: () => ({ width: 880, height: 640, minWidth: 560, minHeight: 360 }),
     createWindow: async ({ onCreated, onClosed, rendererRoute, showWhenReady, ...options }) => {
       assert.equal(showWhenReady, new URL(rendererRoute, 'http://velaros.local').searchParams.has('panel'))
       const window = new BrowserWindow({ ...options, show: false, skipTaskbar: true, paintWhenInitiallyHidden: true,

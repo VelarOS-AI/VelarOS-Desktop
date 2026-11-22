@@ -52,6 +52,7 @@ async function fixture(t: TestContext) {
   const pages = {
     contents: new Map<string, WebContents>(),
     opened: [] as string[],
+    shown: [] as string[],
     closed: [] as string[],
     closedAll: 0,
     hidden: new Set<(sessionId: string) => void>(),
@@ -94,6 +95,7 @@ async function fixture(t: TestContext) {
       },
       show: async (sessionId) => {
         await callbacks.provideBackgroundPage(sessionId)
+        pages.shown.push(sessionId)
         pages.visible.add(sessionId)
       },
       showPanel: async () => {},
@@ -256,6 +258,7 @@ void test("the model's port opens sites through the page and reads the current s
   )
 
   const site = await port.enterSite('https://example.com')
+  assert.deepEqual(f.pages.shown, ['s1'])
   assert.equal(port.isActive(), true)
   assert.deepEqual(port.getContext(), site)
   assert.deepEqual(f.called('openPage').at(-1)?.args, ['s1', site, signal])
@@ -273,6 +276,35 @@ void test("the model's port opens sites through the page and reads the current s
   await port.leaveSite()
   assert.equal(port.isActive(), false)
   assert.deepEqual(f.called('closeSession').at(-1)?.args, ['s1'])
+})
+
+void test('hiding an automatically shown browser keeps it hidden for the rest of the run', async (t) => {
+  const f = await fixture(t)
+  const { signal } = new AbortController()
+  const browser = f.service.conversation('s1')
+  await browser.port(signal).enterSite('https://example.com')
+  const contents = f.pages.contents.get('s1')
+  f.pages.visible.delete('s1')
+  for (const listener of f.pages.hidden) listener('s1')
+
+  await browser.port(signal).enterSite('https://example.com/another-page')
+  await browser.port(signal).navigatePage({ action: 'reload' })
+  assert.deepEqual(f.pages.shown, ['s1'])
+  assert.equal(f.pages.contents.get('s1'), contents)
+
+  const nextRun = f.service.conversation('s1')
+  await nextRun.port(signal).getPageState()
+  assert.deepEqual(f.pages.shown, ['s1'])
+  await nextRun.port(signal).navigatePage({ action: 'reload' })
+  assert.deepEqual(f.pages.shown, ['s1', 's1'])
+  assert.equal(f.pages.contents.get('s1'), contents)
+
+  const explicitRun = f.service.conversation('s1')
+  await explicitRun.port(signal).showPage()
+  f.pages.visible.delete('s1')
+  for (const listener of f.pages.hidden) listener('s1')
+  await explicitRun.port(signal).navigatePage({ action: 'reload' })
+  assert.deepEqual(f.pages.shown, ['s1', 's1', 's1'])
 })
 
 void test('every frame tells the model which page the session is on', async (t) => {
@@ -298,7 +330,7 @@ void test('every frame tells the model which page the session is on', async (t) 
   })
 })
 
-void test('child browser resources use independent external pages and release only their own sessions', async (t) => {
+void test('explicit external resources open lazily and release only their own pages', async (t) => {
   const f = await fixture(t)
   const external = new Set<string>()
   f.answers.hasExternalPage = (id) => external.has(String(id))
@@ -309,6 +341,9 @@ void test('child browser resources use independent external pages and release on
   const main = f.service.conversation('main')
   const first = f.service.externalConversation('child-1')
   const second = f.service.externalConversation('child-2')
+  const unused = f.service.externalConversation('unused')
+  await unused.close!()
+  assert.deepEqual(f.called('closeSession'), [])
   await main.port(signal).enterSite('https://example.com/main')
   await first.port(signal).enterSite('https://example.com/first')
   await second.port(signal).enterSite('https://example.com/second')
@@ -322,6 +357,7 @@ void test('child browser resources use independent external pages and release on
     ['main', 'child-1']
   )
   assert.equal(f.called('launchExternalBrowserPage')[0]!.args[3], signal)
+  assert.deepEqual(f.pages.shown, ['main'])
   assert.equal(await f.callbacks().provideBackgroundPage('child-1'), null)
   await first.close!()
   assert.deepEqual(

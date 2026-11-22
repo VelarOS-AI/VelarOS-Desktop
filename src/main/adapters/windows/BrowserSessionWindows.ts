@@ -20,6 +20,7 @@ interface SessionWindowOptions extends Electron.BrowserWindowConstructorOptions 
 interface BrowserSessionWindowsOptions {
   createWindow(options: SessionWindowOptions): Promise<BrowserWindow>
   isShuttingDown(): boolean
+  placement(): Pick<SessionWindowOptions, 'x' | 'y' | 'width' | 'height' | 'minWidth' | 'minHeight'>
 }
 
 interface SessionWindow {
@@ -62,8 +63,9 @@ export class BrowserSessionWindows implements BrowserSessionPagesApi {
     }
   }
 
-  public async show(sessionId: string): Promise<void> {
+  public async show(sessionId: string, signal?: AbortSignal): Promise<void> {
     const { window } = await this.ensureWindow(sessionId)
+    signal?.throwIfAborted()
     if (window.isMinimized()) window.restore()
     window.show()
     window.focus()
@@ -150,10 +152,7 @@ export class BrowserSessionWindows implements BrowserSessionPagesApi {
     let page = Promise.withResolvers<Nullable<WebContents>>()
     try {
       await this.options.createWindow({
-        width: 1280,
-        height: 860,
-        minWidth: 560,
-        minHeight: 360,
+        ...this.options.placement(),
         title: 'VelarOS',
         titleBarStyle: 'default',
         showWhenReady: false,
