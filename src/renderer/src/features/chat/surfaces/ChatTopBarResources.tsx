@@ -1,5 +1,6 @@
 import { type ReactElement, type ReactNode, useState } from 'react'
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check'
+import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen'
 import { FolderPlusIcon } from '@phosphor-icons/react/dist/csr/FolderPlus'
 import { FolderSimpleIcon } from '@phosphor-icons/react/dist/csr/FolderSimple'
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus'
@@ -159,10 +160,19 @@ export function ChatTopBarResources({
         onOpenChange={(open) => changePicker(open ? 'project' : null)}
         label={t('workbench.addProject')}
         title={t('workbench.chooseProject')}
+        showHeading={false}
         name={projectLabel}
         extraCount={projects.length - 1}
         icon={activeProject ? <FolderSimpleIcon size={18} /> : <FolderPlusIcon size={18} />}
       >
+        <Input
+          size="sm"
+          autoFocus
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={t('workbench.searchProjects')}
+          aria-label={t('workbench.searchProjects')}
+        />
         {projects.length > 0 && (
           <div className={styles.resourceList} role="group" aria-label={t('workbench.projects')}>
             {projects.map((project) => (
@@ -176,16 +186,22 @@ export function ChatTopBarResources({
                   disabled={resources.busy}
                   onClick={() => void showProjectFiles(() => resources.selectProject(project.path))}
                 >
-                  <FolderSimpleIcon size={20} />
+                  {project === activeProject ? (
+                    <FolderOpenIcon size={18} weight="fill" />
+                  ) : (
+                    <FolderSimpleIcon size={18} />
+                  )}
                   <span className={styles.resourceText}>
                     <strong>{projectName(project.path)}</strong>
                   </span>
-                  {project === activeProject && <CheckIcon size={15} />}
                 </button>
                 <IconButton
                   size="icon-sm"
                   variant="ghost"
+                  hoverBackground={false}
+                  className={styles.removeProjectButton}
                   label={t('workbench.removeProject')}
+                  title={t('workbench.removeProject')}
                   disabled={resources.busy}
                   onClick={() => void resources.removeProject(project.path)}
                 >
@@ -195,14 +211,6 @@ export function ChatTopBarResources({
             ))}
           </div>
         )}
-        <Input
-          size="sm"
-          autoFocus
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={t('workbench.searchProjects')}
-          aria-label={t('workbench.searchProjects')}
-        />
         <div className={styles.resourceList}>
           {recentProjects.map((path) => (
             <button
@@ -254,6 +262,7 @@ interface BindingPickerProps {
   onOpenChange(open: boolean): void
   label: string
   title: string
+  showHeading?: boolean
   name: Nullable<string>
   icon: ReactNode
   extraCount?: number
@@ -265,6 +274,7 @@ function BindingPicker({
   onOpenChange,
   label,
   title,
+  showHeading = true,
   name,
   icon,
   extraCount = 0,
@@ -297,7 +307,7 @@ function BindingPicker({
         role="dialog"
         aria-label={title}
       >
-        <strong className={styles.resourceHeading}>{title}</strong>
+        {showHeading && <strong className={styles.resourceHeading}>{title}</strong>}
         {children}
       </PopoverContent>
     </Popover>

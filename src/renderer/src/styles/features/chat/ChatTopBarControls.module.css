@@ -103,9 +103,7 @@
   cursor: pointer;
 }
 
-.resourceRow:hover:not(:disabled),
-.resourceRow:focus-visible,
-.resourceRow[aria-pressed='true'] {
+.resourceRow:where(:hover:not(:disabled), :focus-visible, [aria-pressed='true']) {
   background: var(--muted);
 }
 
@@ -160,19 +158,58 @@
   line-height: 1.6;
 }
 
-.projectRow,
-.pickerActions {
+.projectRow {
   display: flex;
   align-items: center;
   gap: 2px;
+  padding-inline-end: 4px;
+  border-radius: 8px;
 }
 
-.projectRow > button:first-child {
+.projectRow:hover,
+.projectRow:focus-within {
+  background: color-mix(in srgb, var(--muted) 75%, transparent);
+}
+
+.projectRow > .resourceRow {
   flex: 1;
+  min-height: 36px;
+  background: transparent;
+}
+
+.projectRow > .resourceRow[aria-pressed='true'] > svg {
+  color: var(--foreground);
+}
+
+.projectRow > .resourceRow[aria-pressed='true'] strong {
+  font-weight: 600;
+}
+
+.projectRow .removeProjectButton {
+  color: var(--muted-foreground);
+  opacity: 0;
+}
+
+.projectRow:hover .removeProjectButton,
+.projectRow:focus-within .removeProjectButton {
+  opacity: 1;
+}
+
+.projectRow .removeProjectButton:hover:not(:disabled) {
+  color: var(--foreground);
+}
+
+@media (hover: none) {
+  .projectRow .removeProjectButton {
+    opacity: 1;
+  }
 }
 
 .pickerActions {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
+  gap: 2px;
 }
 
 .directoryButton {

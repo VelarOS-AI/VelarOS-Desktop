@@ -198,11 +198,19 @@ test(
         await secondProject.getByText('+1', { exact: true }).waitFor()
         await page.setViewportSize({ width: 420, height: 740 })
         await secondProject.click()
-        await page.getByRole('button', { name: '打开项目 网站项目', exact: true }).waitFor()
-        await page.screenshot({ path: resolve(screenshots, '04-narrow.png') })
-        const bounds = await page
-          .getByRole('dialog', { name: '选择项目', exact: true })
-          .boundingBox()
+        const projectDialog = page.getByRole('dialog', { name: '选择项目', exact: true })
+        const firstProject = projectDialog.getByRole('button', { name: '打开项目 网站项目' })
+        await firstProject.waitFor()
+        const searchBounds = await projectDialog.getByRole('textbox').boundingBox()
+        const projectBounds = await firstProject.boundingBox()
+        assert.ok(
+          searchBounds && projectBounds && searchBounds.y + searchBounds.height <= projectBounds.y
+        )
+        await page.screenshot({
+          path: resolve(screenshots, '04-narrow.png'),
+          animations: 'disabled',
+        })
+        const bounds = await projectDialog.boundingBox()
         assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 420)
         assert.deepEqual((await page.evaluate(() => window.controlsProof.snapshot())).unhandled, [])
         assert.deepEqual(errors, [])
@@ -210,3 +218,18 @@ test(
     )
   }
 )
+        const unbind = await firstProject
+          .locator('..')
+          .getByRole('button', { name: '解除绑定' })
+          .elementHandle()
+        await page.waitForFunction((button) => getComputedStyle(button).opacity === '0', unbind)
+        await firstProject.hover()
+        await page.waitForFunction((button) => getComputedStyle(button).opacity === '1', unbind)
+        const hoverBackgrounds = await firstProject.evaluate((button) => ({
+          action: getComputedStyle(button).backgroundColor,
+          row: getComputedStyle(button.parentElement).backgroundColor,
+        }))
+        assert.equal(hoverBackgrounds.action, 'rgba(0, 0, 0, 0)')
+        assert.notEqual(hoverBackgrounds.row, hoverBackgrounds.action)
+        await projectDialog.getByRole('textbox').hover()
+        await page.waitForFunction((button) => getComputedStyle(button).opacity === '0', unbind)
