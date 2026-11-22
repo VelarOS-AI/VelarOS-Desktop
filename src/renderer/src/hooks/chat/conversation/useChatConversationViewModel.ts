@@ -72,6 +72,24 @@ function findLastUserMessage(messages: readonly ChatMessage[]): Nullable<ChatMes
   return null
 }
 
+/** 只看当前输入之后实际在执行的工具。 */
+function hasRunningTool(messages: readonly ChatMessage[]): boolean {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index]
+    if (!message || isConversationTurnInputMessage(message)) return false
+    if (
+      message.role === 'assistant' &&
+      message.blocks.some(
+        (block) =>
+          (block.type === 'script-execution' && block.status === 'running') ||
+          (block.type === 'tool-call' && block.isRunning)
+      )
+    )
+      return true
+  }
+  return false
+}
+
 /**
  * 域：把会话运行态**组装成会话面板的单一 view model**，并挂上滚动跟随策略。
  *
@@ -154,15 +172,28 @@ export function useChatConversationViewModel({
     return () => observer.disconnect()
   }, [isStreaming, currentSession.id, runtime.status, scrollRef])
   const streamingAssistantMessage = optionalWhen(
-    isStreaming && last(messages)?.role === 'assistant',
-    last(messages)
+    isStreaming &&
+      lastMessage?.role === 'assistant' &&
+      lastMessage.timestamp >= (runtime.lastRunStartedAt ?? 0),
+    lastMessage
+  )
+  const presentationRuntime = projectConversationRuntimeForUi(
+    runtime.status === 'running' &&
+      runtime.teamPhase !== 'collecting-context' &&
+      hasRunningTool(messages)
+      ? { ...runtime, teamPhase: 'executing' }
+      : runtime
   )
   const { liveTraceSummary, hasStreamingThinkingBlock } = readConversationLiveActivity(
     {
-      runtime: projectConversationRuntimeForUi(runtime),
+      runtime: presentationRuntime,
       message: streamingAssistantMessage
         ? projectProductConversationMessageForUi(streamingAssistantMessage)
         : undefined,
+      waitMessage:
+        presentationRuntime.teamPhase === 'collecting-context'
+          ? conversationTranslator.translate(locale, 'status.phaseCollectingContext')
+          : undefined,
       locale,
       pathFormatter: (path) =>
         formatWorkspacePathForDisplay(
@@ -205,7 +236,7 @@ export function useChatConversationViewModel({
   }
 
   const conversationRuntimeState = {
-    runtime: projectConversationRuntimeForUi(runtime),
+    runtime: presentationRuntime,
     isStreaming,
     streamingAssistantMessageId: streamingAssistantMessage?.id,
     hasStreamingThinkingBlock,

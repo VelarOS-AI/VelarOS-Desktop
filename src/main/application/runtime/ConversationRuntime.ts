@@ -854,7 +854,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     let changes: Nullable<ConversationRunChangesTrack> = null
     try {
       assertCurrent()
-      sink.handleExecutionState({ kind: 'phase', teamPhase: 'collecting-context' })
+      sink.handleExecutionState({ kind: 'phase', teamPhase: 'preparing' })
       // 读目标、翻笔记会临时打开同一份会话（界面选中会话就会读目标）：等它们收尾再起跑，发送不因此
       // 被拒。运行已登记为活动，之后进来的控制操作不会再打开会话。
       await Promise.allSettled([this.controlOperations.get(request.sessionId)])
@@ -968,8 +968,21 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       if (changes) this.pendingChanges.set(run, changes)
       participants = await this.options.people.list()
       assertCurrent()
+      const model = configuration.model
       run.handle = await (this.options.open ?? ((options) => this.workspace.open(options)))({
         ...configuration,
+        model: {
+          id: model.id,
+          limits: model.limits,
+          nativeTools: model.nativeTools,
+          dispatchAware: model.dispatchAware,
+          estimate: (request) => model.estimate(request),
+          stream: (request, signal, beforeDispatch) => {
+            if (request.mode === 'maintenance' && !signal.aborted)
+              sink.handleExecutionState({ kind: 'phase', teamPhase: 'collecting-context' })
+            return model.stream(request, signal, beforeDispatch)
+          },
+        },
         feedback: this.options.feedback,
         sessionId: request.sessionId,
         features: request.features,

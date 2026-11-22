@@ -275,18 +275,22 @@ export function createChatExecutionSendMessage(
     const effectivePlanMode = submission.planMode ?? currentSession.planMode
 
     prepareSessionStreamStart(sessionId)
-    markSessionStreaming(sessionId, true)
     updateChatSession(sessionId, (session) =>
-      applyOptimisticUserMessageToSession({ ...session, planMode: effectivePlanMode }, userMessage)
+      applySendStartToSession(
+        applyOptimisticUserMessageToSession(
+          { ...session, planMode: effectivePlanMode },
+          userMessage
+        ),
+        submission.summary
+      )
     )
+    markSessionStreaming(sessionId, true)
 
     const stillPreparing = () =>
       isCurrentPreparedSubmission(
         getChatState().sessions.find((entry) => entry.id === sessionId),
         userMessage.id
       )
-
-    updateChatSession(sessionId, (session) => applySendStartToSession(session, submission.summary))
 
     // 目标模式的最终生效值只算这一次。
     const effectiveGoalMode = submission.goalMode ?? currentSession.goalMode

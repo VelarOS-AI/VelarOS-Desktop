@@ -75,6 +75,7 @@ export function usageTelemetryFromProvider(
   const telemetry: Extract<StreamStatePayload, { kind: 'usage-telemetry' }> = {
     kind: 'usage-telemetry',
     requestId: usage.requestId,
+    scope: 'chat',
     timestamp: context.timestamp,
     turn: context.turn,
     model: context.model,
@@ -96,12 +97,13 @@ export function usageTelemetryFromProvider(
 /** 使用持久请求账补齐失败和缺计数的请求；重读仍沿同一身份修正。 */
 export function usageTelemetryFromTrace(
   trace: Pick<ActTurnTrace, 'runId' | 'turnId' | 'turn' | 'modelAccounting'>,
-  context: { provider?: string; model: string; timestamp: number }
+  context: { provider?: string; model: string; timestamp: number; scope?: 'chat' | 'auxiliary' }
 ): Extract<StreamStatePayload, { kind: 'usage-telemetry' }> {
   const usage = trace.modelAccounting.usage
   return {
     kind: 'usage-telemetry',
     requestId: `${trace.runId}:${trace.turnId}`,
+    scope: 'chat',
     turn: trace.turn + 1,
     ...context,
     inputTokens: usage.inputTokens,

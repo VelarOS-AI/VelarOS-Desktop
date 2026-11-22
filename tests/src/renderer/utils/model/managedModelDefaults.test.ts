@@ -156,7 +156,7 @@ describe('Velar managed model defaults', () => {
       expect(pricedModel.help).toContain('OpenRouter')
       expect(pricedModel.help).toContain('$0.20')
       expect(pricedModel.help).toContain('$1.2')
-      expect(pricedModel.help).toContain(locale === 'zh-CN' ? '每百万词元' : 'per 1M tokens')
+      expect(pricedModel.help).toContain(locale === 'zh-CN' ? '每百万 token' : 'per 1M tokens')
       expect(pricedModel.help).not.toMatch(/[{}]/)
 
       const unconfiguredDevModel = buildVelarDevManagedModelOptions(

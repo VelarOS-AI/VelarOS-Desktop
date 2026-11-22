@@ -28,6 +28,7 @@ const StreamStatePayloadSchema: z.ZodType<StreamStatePayload> = z.discriminatedU
   z.object({
     kind: z.literal('usage-telemetry'),
     requestId: z.string(),
+    scope: z.enum(['chat', 'auxiliary']).optional(),
     coverage: z.enum(['known', 'unknown', 'inflight']).optional(),
     turn: z.number().nullable(),
     provider: z.string().nullish(),

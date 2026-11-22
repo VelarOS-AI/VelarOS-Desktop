@@ -456,6 +456,7 @@ test(
       (event) => event.payload?.kind === 'usage-telemetry'
     )?.payload
     assert.equal(telemetry?.inputTokens, 1000)
+    assert.equal(telemetry?.scope, 'chat')
     // 供应商报告的前缀缓存命中随用量带到界面，费用按缓存价算那一截
     assert.equal(telemetry?.cacheReadInputTokens, 600)
     const usage = f.events.find(
@@ -700,6 +701,18 @@ test(
     )
     assert(httpMaterial(received[1], 'context-maintenance'))
     assert(received[2].tools.some((tool) => tool.function.name === 'done'))
+    assert(
+      f.events.some(
+        ({ payload }) => payload?.kind === 'phase' && payload.teamPhase === 'collecting-context'
+      ),
+      'render actual context maintenance as context compression'
+    )
+    assert(
+      f.events.some(
+        ({ payload }) => payload?.kind === 'usage-telemetry' && payload.scope === 'auxiliary'
+      ),
+      'keep the compression request separate from normal chat usage'
+    )
     assert(
       f.events.some(
         (event) =>

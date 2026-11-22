@@ -52,7 +52,11 @@ export function ChatTopBarControls({
 
   return (
     <div className={styles.controls} data-tour-id="workbench-actions">
-      {session.hasStartedChatSession && <WorkspaceNotebook sessionId={session.currentSessionId} />}
+      {session.hasStartedChatSession && (
+        <div hidden>
+          <WorkspaceNotebook sessionId={session.currentSessionId} />
+        </div>
+      )}
       <IconButton
         size="icon-sm"
         variant="ghost"

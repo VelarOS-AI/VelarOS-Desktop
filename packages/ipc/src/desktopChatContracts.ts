@@ -206,7 +206,7 @@ export interface ChatDebugTurn {
   usage: Nullable<{
     inputTokens: number
     outputTokens: number
-    cacheReadTokens: number
+    cacheReadTokens: Nullable<number>
     cacheWriteTokens: number
   }>
   timing: {

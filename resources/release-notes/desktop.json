@@ -3,6 +3,28 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.14",
+      "releasedAt": "2026-11-22",
+      "title": {
+        "zh": "工具调用兼容性与用量显示",
+        "en": "Tool compatibility and usage display"
+      },
+      "fixed": {
+        "zh": [
+          "提高模型调用工具的兼容性，改进多行脚本和大段原文的处理。",
+          "缓存命中率仅统计正常聊天请求，中文界面统一使用 token。",
+          "运行状态紧跟当前消息，并区分工具执行与上下文压缩。",
+          "隐藏会话顶部的工作笔记按钮。"
+        ],
+        "en": [
+          "Improve model tool-call compatibility and handling of multiline scripts and long raw text.",
+          "Calculate cache hit rates from normal chat requests and use token consistently in Chinese labels.",
+          "Keep the status below the current message and show tool execution and context compression distinctly.",
+          "Hide the working notes button in the conversation toolbar."
+        ]
+      }
+    },
+    {
       "version": "0.3.13",
       "releasedAt": "2026-11-22",
       "title": {

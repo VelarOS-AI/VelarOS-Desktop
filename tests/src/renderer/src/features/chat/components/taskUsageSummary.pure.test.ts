@@ -36,6 +36,8 @@ void test('cache numerator and denominator use the same known requests, excludin
     usage('cache-only', { inputTokens: null, cacheReadInputTokens: 500 }),
     usage('unknown', { inputTokens: null, cacheReadInputTokens: undefined, coverage: 'unknown' }),
     usage('inflight', { inputTokens: 100, cacheReadInputTokens: 100, coverage: 'inflight' }),
+    usage('auxiliary', { scope: 'auxiliary', inputTokens: 9000, cacheReadInputTokens: 9000 }),
+    usage('context:legacy:turn', { inputTokens: 1000, cacheReadInputTokens: 1000 }),
     usage('output-missing', {
       inputTokens: 300,
       outputTokens: null,
@@ -62,5 +64,11 @@ void test('late accounting replaces a request instead of increasing coverage; em
   assert.equal(summary.requests, 1)
   assert.equal(summary.cacheKnownRequests, 1)
   assert.equal(summary.cacheKnownReadTokens, 800)
+  assert.equal(
+    summarizeChatTaskUsage(
+      updateUsageLedger(updated, usage('request', { cacheReadInputTokens: null }))
+    ).cacheKnownReadTokens,
+    800
+  )
   assert.equal(summarizeChatTaskUsage(undefined).requests, 0)
 })

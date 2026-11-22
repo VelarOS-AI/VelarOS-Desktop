@@ -83,6 +83,13 @@ function put(
     // 同一请求不会随着后来的模型选择更换身份，缺身份的补账保留首次已知事实。
     if (root.value.provider) corrected.provider = root.value.provider
     if (root.value.model && root.value.model !== 'auto') corrected.model = root.value.model
+    if (root.value.scope && !value.scope) corrected.scope = root.value.scope
+    if (
+      root.value.inputTokens === value.inputTokens &&
+      isPresent(root.value.cacheReadInputTokens) &&
+      !isPresent(value.cacheReadInputTokens)
+    )
+      corrected.cacheReadInputTokens = root.value.cacheReadInputTokens
     if (isPresent(root.value.costUsd) && !isPresent(value.costUsd))
       corrected.costUsd = root.value.costUsd
     return node(key, corrected, root.left, root.right, root.order)

@@ -18,6 +18,8 @@ export interface StreamUsageTelemetryPayload {
   kind: 'usage-telemetry'
   /** 单次模型请求身份；恢复或补齐用量沿用同一身份。 */
   requestId: string
+  /** 辅助请求参与用量账，当前聊天的缓存比例只计算主线请求。 */
+  scope?: 'chat' | 'auxiliary'
   /** 已报告、尚在请求中或供应方缺失；缺失不等于零。 */
   coverage?: 'known' | 'unknown' | 'inflight'
   turn: Nullable<number>

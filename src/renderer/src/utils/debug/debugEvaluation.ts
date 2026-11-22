@@ -134,7 +134,7 @@ export function buildDebugEvaluation(
       usageReported: usages.length,
       inputTokens: usages.reduce((sum, usage) => sum + usage.inputTokens, 0),
       outputTokens: usages.reduce((sum, usage) => sum + usage.outputTokens, 0),
-      cacheReadTokens: usages.reduce((sum, usage) => sum + usage.cacheReadTokens, 0),
+      cacheReadTokens: usages.reduce((sum, usage) => sum + (usage.cacheReadTokens ?? 0), 0),
       modelTimeMs: timings.reduce((sum, value) => sum + value, 0),
       modelP50Ms: percentile(timings, 0.5),
       modelP95Ms: percentile(timings, 0.95),

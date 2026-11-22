@@ -177,7 +177,7 @@ function debugTurn(trace: ActTurnTrace, fullContent: boolean): ChatDebugTurn {
       ? {
           inputTokens: count(usage.inputTokens),
           outputTokens: count(usage.outputTokens),
-          cacheReadTokens: count(usage.cacheReadTokens),
+          cacheReadTokens: isNumber(usage.cacheReadTokens) ? usage.cacheReadTokens : null,
           cacheWriteTokens: count(usage.cacheWriteTokens),
         }
       : null,

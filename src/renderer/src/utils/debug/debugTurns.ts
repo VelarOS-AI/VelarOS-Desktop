@@ -1,10 +1,11 @@
 import type { ChatDebugTraceCursor, ChatDebugTracePage, ChatDebugTurn } from '@velaros/ipc'
 
-import { isEmpty, isNull } from '@velaros-ai/velaros/core'
+import { isEmpty, isNull, isPresent } from '@velaros-ai/velaros/core'
 
 import type { I18nContextValue } from '@/i18n/core/i18n.shared'
 import type { ChatTraceTone } from '@/utils/chat/chatTrace.utils'
 import { formatWorkerTaskTitle } from '@/utils/chat/workerThreadDisplay.utils'
+import { formatExactNumber } from '@/utils/numberFormat.utils'
 
 export type DebugTraceBranch = ChatDebugTracePage['branches'][number] & { title?: string }
 
@@ -111,10 +112,11 @@ export function debugTurnTone(turn: ChatDebugTurn): ChatTraceTone {
   return 'neutral'
 }
 
-/** 几个回合的合计：供应方报告的输入、缓存命中、输出与模型耗时；没报用量的回合不计。 */
+/** 累计实际用量，缓存比例的分母只包括同时报告缓存读取量的请求。 */
 export function debugTraceTotals(turns: readonly ChatDebugTurn[]): {
   inputTokens: number
   cacheReadTokens: number
+  cacheInputTokens: number
   outputTokens: number
   modelMs: number
 } {
@@ -122,11 +124,25 @@ export function debugTraceTotals(turns: readonly ChatDebugTurn[]): {
     (total, turn) => ({
       inputTokens: total.inputTokens + (turn.usage?.inputTokens ?? 0),
       cacheReadTokens: total.cacheReadTokens + (turn.usage?.cacheReadTokens ?? 0),
+      cacheInputTokens:
+        total.cacheInputTokens +
+        (isPresent(turn.usage?.cacheReadTokens) ? turn.usage.inputTokens : 0),
       outputTokens: total.outputTokens + (turn.usage?.outputTokens ?? 0),
       modelMs: total.modelMs + (turn.timing.modelMs ?? 0),
     }),
-    { inputTokens: 0, cacheReadTokens: 0, outputTokens: 0, modelMs: 0 }
+    { inputTokens: 0, cacheReadTokens: 0, cacheInputTokens: 0, outputTokens: 0, modelMs: 0 }
   )
+}
+
+/** 同时展示缓存读取量与已报告输入的命中率。 */
+export function formatDebugCache(
+  locale: string,
+  cacheReadTokens: Nullable<number>,
+  cacheInputTokens: number
+): string {
+  if (isNull(cacheReadTokens) || cacheInputTokens <= 0) return '—'
+  const rate = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 })
+  return `${formatExactNumber(locale, cacheReadTokens)} · ${rate.format(cacheReadTokens / cacheInputTokens)}`
 }
 
 /** 合并历史追踪中重复的供应商前缀，保留不同的模型命名空间。 */

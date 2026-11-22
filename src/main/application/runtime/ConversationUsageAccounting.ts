@@ -43,6 +43,7 @@ export class ConversationUsageAccounting {
       usageTelemetryFromTrace(trace, {
         model,
         provider,
+        scope: currentRequest ? 'chat' : 'auxiliary',
         timestamp: Number.isFinite(archivedAt) ? archivedAt : Date.now(),
       })
     )

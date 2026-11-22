@@ -9,6 +9,7 @@ import {
   debugTraceRefreshCursor,
   debugTraceTotals,
   debugTurnTone,
+  formatDebugCache,
   formatDebugDuration,
   formatDebugModel,
   mergeDebugTraceBranches,
@@ -206,13 +207,20 @@ void describe('debug panel turns', () => {
     assert.equal(debugTurnTone(turn(10, { completions: [passed] })), 'success')
   })
 
-  void test('totals add up reported usage and model time; turns without usage count as zero', () => {
-    assert.deepEqual(debugTraceTotals([turn(10), turn(20, { usage: null })]), {
-      inputTokens: 100,
-      cacheReadTokens: 40,
-      outputTokens: 10,
-      modelMs: 2_000,
+  void test('cache rates distinguish missing and explicit zero reads and use known inputs', () => {
+    const unknown = turn(20, {
+      usage: { inputTokens: 200, outputTokens: 15, cacheReadTokens: null, cacheWriteTokens: 0 },
     })
+    assert.deepEqual(debugTraceTotals([turn(10), unknown, turn(30, { usage: null })]), {
+      inputTokens: 300,
+      cacheReadTokens: 40,
+      cacheInputTokens: 100,
+      outputTokens: 25,
+      modelMs: 3_000,
+    })
+    assert.equal(formatDebugCache('zh-CN', null, 200), '—')
+    assert.equal(formatDebugCache('zh-CN', 0, 200), '0 · 0%')
+    assert.equal(formatDebugCache('zh-CN', 40, 100), '40 · 40%')
   })
 
   void test('durations read as milliseconds under a second and seconds after', () => {

@@ -6,7 +6,7 @@ import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 import { isEmpty, isNotNull, isNull } from '@velaros-ai/velaros/core'
 
 import { useI18n } from '@/i18n/core/I18nContext'
-import { formatDebugDuration } from '@/utils/debug/debugTurns'
+import { formatDebugCache, formatDebugDuration } from '@/utils/debug/debugTurns'
 import { formatExactNumber } from '@/utils/numberFormat.utils'
 
 import { DebugJsonBlock } from './DebugJsonBlock'
@@ -233,7 +233,11 @@ export function ChatDebugTurnBody({ turn, onOpenBranch }: ChatDebugTurnBodyProps
             turn.usage
               ? t('debug.turns.usage', {
                   input: tokens(turn.usage.inputTokens),
-                  cache: tokens(turn.usage.cacheReadTokens),
+                  cache: formatDebugCache(
+                    locale,
+                    turn.usage.cacheReadTokens,
+                    turn.usage.inputTokens
+                  ),
                   output: tokens(turn.usage.outputTokens),
                 })
               : t('debug.turns.noUsage'),

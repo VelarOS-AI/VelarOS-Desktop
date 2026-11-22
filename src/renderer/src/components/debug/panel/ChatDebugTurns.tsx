@@ -15,6 +15,7 @@ import {
   debugTraceBranchOptions,
   debugTraceTotals,
   debugTurnTone,
+  formatDebugCache,
   formatDebugDuration,
   formatDebugModel,
 } from '@/utils/debug/debugTurns'
@@ -110,7 +111,7 @@ const TurnItem = memo(function TurnItem({
     turn.usage
       ? t('debug.turns.usage', {
           input: tokens(turn.usage.inputTokens),
-          cache: tokens(turn.usage.cacheReadTokens),
+          cache: formatDebugCache(locale, turn.usage.cacheReadTokens, turn.usage.inputTokens),
           output: tokens(turn.usage.outputTokens),
         })
       : t('debug.turns.noUsage'),
@@ -200,7 +201,7 @@ export function ChatDebugTurns({ trace }: ChatDebugTurnsProps): ReactElement {
           {t('debug.turns.totals', {
             turns: page?.turns.length ?? 0,
             input: tokens(totals.inputTokens),
-            cache: tokens(totals.cacheReadTokens),
+            cache: formatDebugCache(locale, totals.cacheReadTokens, totals.cacheInputTokens),
             output: tokens(totals.outputTokens),
             time: formatDebugDuration(totals.modelMs),
           })}

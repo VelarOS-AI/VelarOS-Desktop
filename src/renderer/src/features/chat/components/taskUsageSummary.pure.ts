@@ -22,6 +22,8 @@ export function summarizeChatTaskUsage(
   if (!records) return result
   for (const entry of usageLedgerPage(records)) {
     if (isPresent(startedAt) && entry.timestamp < startedAt) continue
+    if (entry.scope === 'auxiliary' || (!entry.scope && entry.requestId.startsWith('context:')))
+      continue
     result.requests++
     result.inputTokens += entry.inputTokens ?? 0
     result.outputTokens += entry.outputTokens ?? 0
