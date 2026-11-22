@@ -850,7 +850,8 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     productAnalyticsHint:
       '分享基础使用时长、版本与系统类型；登录后额外分享任务、脚本执行和耗时等数字指标。不包含对话、源码、文件、路径、命令或凭据。',
     productAnalyticsDetails: '查看产品改进数据说明',
-    productAnalyticsNoticeDescription: '分享软件使用过程中的非隐私数据，可在“设置 > 偏好”关闭。',
+    productAnalyticsNoticeDescription:
+      '帮助我们改善软件的稳定性和使用体验。允许后会发送使用统计，可随时在设置的「偏好」中关闭。',
     productAnalyticsNoticeDecline: '拒绝',
     productAnalyticsNoticeAllow: '允许',
     advancedRuntimeLabel: '高级运行时',

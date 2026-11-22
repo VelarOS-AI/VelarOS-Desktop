@@ -894,7 +894,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       'Share basic usage time, version and operating system. Signed-in users also share numeric task, ScriptAct and timing metrics. No conversations, source code, files, paths, commands or credentials.',
     productAnalyticsDetails: 'View product improvement data details',
     productAnalyticsNoticeDescription:
-      'Share non-private data from normal software use. You can turn this off in Settings > Preferences.',
+      'Help us improve stability and usability. If you allow it, VelarOS sends usage statistics. You can turn this off in Settings under Preferences.',
     productAnalyticsNoticeDecline: 'Decline',
     productAnalyticsNoticeAllow: 'Allow',
     advancedRuntimeLabel: 'Advanced runtime',

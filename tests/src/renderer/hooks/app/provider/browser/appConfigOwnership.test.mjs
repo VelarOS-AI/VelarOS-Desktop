@@ -748,6 +748,46 @@ test(
 )
 
 test(
+  'closing the analytics notice saves it across renderer restarts without granting consent',
+  { timeout: 60000 },
+  async () => {
+    await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+      const options = { showAnalyticsDialog: true }
+      await open(page, url, options)
+      await page.evaluate(() =>
+        window.configProof.configure({ productAnalyticsNoticeRequired: true })
+      )
+      await hydrate(page)
+      const dialog = page.getByRole('dialog')
+      await dialog.waitFor()
+      assert.equal(await dialog.evaluate((node) => getComputedStyle(node).width), '400px')
+      await page.setViewportSize({ width: 360, height: 640 })
+      assert.ok(
+        await dialog.evaluate((node) => parseFloat(getComputedStyle(node).width) < innerWidth)
+      )
+
+      await dialog.getByRole('button', { name: 'Close dialog' }).click()
+      await dialog.waitFor({ state: 'hidden' })
+      const write = await call(page, 'system', 'set')
+      const consent = write.value.advancedRuntime
+      assert.equal(consent.productAnalyticsEnabled, false)
+      assert.equal(consent.productAnalyticsNoticeRequired, false)
+      assert.equal(consent.productAnalyticsNoticeResolved, true)
+      assert.equal(consent.productAnalyticsConsentDecision, 'unresolved')
+      assert.equal(consent.productAnalyticsConsentReceiptRecorded, false)
+      await respond(page, write)
+
+      await page.evaluate((options) => window.configProof.mount(options), options)
+      await respond(page, await call(page, 'system', 'get', 1))
+      await respond(page, await call(page, 'browser', 'get', 1))
+      await page.waitForFunction(() => window.configProof.state().system.ready)
+      assert.equal(await dialog.count(), 0)
+      assert.deepEqual(errors, [])
+    })
+  }
+)
+
+test(
   'analytics notice can close during a failed save without granting consent',
   { timeout: 60000 },
   async () => {
