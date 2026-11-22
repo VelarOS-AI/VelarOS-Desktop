@@ -97,7 +97,7 @@ export function useChatSessionActions({
   )
   const startNewChat = useCallback(
     (options: StartNewChatOptions = {}): string => {
-      const session = createSession({ folderId: options.folderId ?? null })
+      const session = createSession(options)
       setChatState((state) => ({
         ...state,
         sessions: sortSessions([session, ...state.sessions]),

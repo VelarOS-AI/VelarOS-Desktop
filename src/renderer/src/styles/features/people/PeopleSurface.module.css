@@ -1,117 +1,166 @@
 @reference '@/styles/index.css';
 
 .root {
-  @apply flex h-full min-h-0 w-full flex-col overflow-hidden p-6;
-  /* 侧栏会占用窗口宽度，响应式判断以当前页面的可用空间为准。 */
+  @apply h-full min-h-0 w-full overflow-hidden bg-background px-6;
   container: talent-center / inline-size;
-  font-family: 'Microsoft YaHei', 'PingFang SC', 'Segoe UI', sans-serif;
 }
 .workspace {
-  @apply flex min-h-0 flex-1 flex-col gap-5;
+  @apply mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col;
 }
 .header {
-  @apply flex shrink-0 items-center justify-between gap-4 border-b border-border pb-5;
-}
-.tabs {
-  @apply shrink-0 overflow-hidden rounded-lg p-0 shadow-none;
-}
-.tab {
-  @apply h-9 gap-2 rounded-md px-4 text-sm font-medium;
-}
-.tab[data-state='active'],
-.tab[data-state='active']:hover {
-  @apply border-primary bg-primary text-primary-foreground shadow-none;
-}
-.count {
-  @apply min-w-4 text-center text-xs font-normal opacity-80;
-}
-.search {
-  @apply relative flex w-72 min-w-0 items-center;
-}
-.search > svg {
-  @apply pointer-events-none absolute left-3 text-muted-foreground;
-}
-.search input {
-  @apply h-9 w-full rounded-lg border-transparent bg-muted/60 pl-10 text-sm shadow-none;
+  @apply shrink-0 border-b border-border pb-5 pt-7;
 }
 .notice {
-  @apply flex shrink-0 items-center justify-between gap-4 text-sm;
+  @apply mt-4 flex shrink-0 items-center justify-between gap-4 rounded-lg border border-border px-3 py-2 text-sm;
+}
+.notice p {
+  @apply m-0 min-w-0;
+  overflow-wrap: anywhere;
 }
 .loading {
   @apply flex flex-1 items-center justify-center;
 }
-.content,
-.section {
-  @apply m-0 flex min-h-0 min-w-0 flex-1 flex-col;
+.content.content {
+  @apply m-0 flex min-h-0 flex-1 flex-col;
 }
 .content[data-state='inactive'] {
   @apply hidden;
 }
-.sectionHeading {
-  @apply mb-5 flex shrink-0 items-center justify-between gap-4;
+.toolbar {
+  @apply flex shrink-0 flex-wrap items-center gap-2 py-4;
 }
-.sectionHeading h2 {
-  @apply m-0 text-xl font-semibold tracking-tight;
+.search,
+.memberSearch {
+  @apply mr-auto min-w-36 flex-1;
 }
-.sectionActions {
-  @apply flex items-center gap-2;
+.search {
+  max-width: 30rem;
 }
-.recruit {
-  @apply h-9 shrink-0 rounded-lg px-4 text-sm;
+.memberSearch {
+  @apply max-w-72;
 }
-.directory {
-  @apply flex min-h-0 min-w-0 flex-1 overflow-hidden;
+.search > div,
+.memberSearch > div {
+  @apply w-full;
 }
-.roster {
-  @apply flex min-h-0 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border pr-3;
-  width: clamp(13rem, 25%, 17rem);
+.visuallyHidden {
+  @apply sr-only;
 }
-.row {
-  @apply h-auto min-h-16 w-full shrink-0 justify-start gap-3 whitespace-normal rounded-md border-l-2 border-transparent px-3 py-3 text-left font-normal;
+.category.category {
+  @apply max-w-full;
 }
-.row[aria-pressed='true'],
-.row[aria-pressed='true']:hover {
-  @apply border-l-primary bg-primary/5 text-foreground;
+.results {
+  @apply m-0 mb-2 shrink-0 text-sm text-muted-foreground;
 }
-.rowIdentity {
-  @apply flex min-w-0 flex-col gap-0.5;
+.profiles,
+.members {
+  @apply m-0 min-h-0 list-none overflow-y-auto overscroll-contain p-0 pb-6;
+  scrollbar-gutter: stable;
 }
-.rowIdentity > strong {
-  @apply text-sm font-semibold;
+.profiles {
+  @apply grid content-start grid-cols-2 gap-3;
 }
-.rowIdentity > span {
-  @apply truncate text-xs text-muted-foreground;
+.profiles li,
+.members li {
+  @apply min-w-0;
 }
-.detail {
-  @apply min-h-0 min-w-0 flex-1 overflow-y-auto px-6 pb-6 pt-1;
+.profileCard.profileCard {
+  @apply relative flex h-full min-h-28 w-full flex-col items-start justify-start gap-1.5 whitespace-normal rounded-xl border border-border bg-background p-4 text-start font-normal text-foreground;
+  overflow-wrap: anywhere;
 }
-.detailIdentity {
-  @apply flex items-center gap-4;
+.profileCard.profileCard:hover,
+.profileCard.profileCard:focus-visible {
+  @apply border-primary/45 bg-primary/5;
 }
-.detailIdentity h3 {
-  @apply m-0 text-2xl font-semibold tracking-tight;
+.profileCard:focus-visible {
+  @apply -outline-offset-2;
 }
-.detailIdentity > div {
+.cardCategory {
+  @apply max-w-full pr-6 text-xs font-medium leading-5 text-muted-foreground;
+}
+.profileCard strong {
+  @apply max-w-full text-base font-semibold leading-snug;
+}
+.cardDescription {
+  @apply max-w-full text-sm leading-6 text-muted-foreground;
+}
+.cardArrow {
+  @apply pointer-events-none absolute right-4 top-4 text-muted-foreground;
+}
+.profileCard:hover .cardArrow,
+.profileCard:focus-visible .cardArrow {
+  @apply text-primary;
+}
+.members {
+  @apply grid content-start gap-3;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+}
+.members li {
+  @apply w-full max-w-80;
+}
+.memberRow.memberRow {
+  @apply h-full min-h-16 w-full justify-start gap-3 rounded-xl border border-border px-3 py-2 text-start;
+}
+.memberRow > svg:last-child {
+  @apply shrink-0 text-muted-foreground;
+}
+.memberIdentity {
+  @apply flex min-w-0 flex-1 flex-col gap-0.5 whitespace-normal;
+  overflow-wrap: anywhere;
+}
+.memberIdentity strong {
+  @apply text-sm font-semibold leading-5 text-foreground;
+}
+.memberIdentity > span {
+  @apply text-sm font-normal leading-5 text-muted-foreground;
+}
+.empty.empty {
+  @apply min-h-0 flex-1 overflow-y-auto;
+}
+.empty h2 {
+  @apply m-0 text-base font-semibold text-foreground;
+}
+
+.profilePanel.profilePanel {
+  @apply fixed inset-y-0 left-auto right-0 flex h-dvh max-h-none w-full max-w-xl flex-col overflow-y-auto overscroll-contain rounded-none border-y-0 border-l border-r-0 border-border bg-background p-0 text-foreground;
+  transform: none;
+  animation: none;
+}
+.profileHeader {
+  @apply flex shrink-0 flex-col items-start gap-4 border-b border-border px-6 pb-6 pt-4;
+}
+.profileToolbar {
+  @apply flex w-full flex-wrap items-center justify-between gap-2;
+}
+.back.back {
+  @apply -ml-2 px-2 text-muted-foreground;
+}
+.profileHeading {
+  @apply flex max-w-full items-center gap-3;
+}
+.profileHeading > div {
   @apply min-w-0;
   overflow-wrap: anywhere;
 }
-.detailName {
-  @apply flex-1;
+.profileHeading p {
+  @apply m-0 text-sm leading-5 text-muted-foreground;
 }
-.detailIdentity > button {
-  @apply shrink-0;
+.profileHeading .profileTitle {
+  @apply m-0 mt-1 text-2xl font-semibold leading-tight tracking-tight text-foreground;
 }
-.detailIdentity p {
-  @apply m-0 mt-1 text-sm text-muted-foreground;
+.profileHeader .profileDescription {
+  @apply m-0 max-w-full text-sm leading-6 text-foreground;
+  overflow-wrap: anywhere;
 }
-.description {
-  @apply m-0 mt-4 text-sm leading-6 text-foreground;
+.profileActions {
+  @apply ml-auto flex flex-wrap items-center justify-end gap-2;
 }
 .methodology {
-  @apply mt-6 border-t border-border pt-5 text-sm leading-6;
+  @apply shrink-0 px-6 py-5 text-sm leading-6;
+  overflow-wrap: anywhere;
 }
 .methodology h2 {
-  @apply mb-3 mt-0 text-lg font-semibold;
+  @apply mb-3 mt-0 text-base font-semibold;
 }
 .methodology h2:not(:first-child) {
   @apply mt-6;
@@ -132,51 +181,20 @@
 .methodology ol {
   @apply list-decimal;
 }
-.categories {
-  @apply mb-4 flex shrink-0 gap-1 overflow-x-auto pb-1;
-}
-.category {
-  @apply h-8 shrink-0 gap-2 rounded-lg px-3 text-xs font-normal text-muted-foreground;
-}
-.category[aria-pressed='true'] {
-  @apply bg-muted font-medium text-foreground;
-}
-.empty {
-  @apply flex min-h-64 flex-1 flex-col items-center justify-center gap-5 px-5 py-10 text-center text-sm text-muted-foreground;
-}
-.empty p {
-  @apply m-0;
-}
 
-@media (max-width: 800px) {
+@media (max-width: 720px) {
   .root {
-    @apply p-5;
+    @apply px-4;
+  }
+  .profilePanel.profilePanel {
+    @apply max-w-none border-l-0;
   }
 }
-
-@container talent-center (max-width: 640px) {
+@container talent-center (max-width: 600px) {
   .header {
-    @apply flex-wrap gap-3 pb-4;
+    @apply gap-3 pb-4 pt-5;
   }
-  .tab {
-    @apply h-10;
-  }
-  .search {
-    @apply w-full;
-  }
-  .search input {
-    @apply h-10;
-  }
-  .recruit {
-    @apply h-10;
-  }
-  .directory {
-    @apply flex-col overflow-y-auto;
-  }
-  .roster {
-    @apply max-h-56 w-full shrink-0 border-b border-r-0 pb-4 pr-0;
-  }
-  .detail {
-    @apply shrink-0 overflow-visible px-0 py-5;
+  .profiles {
+    @apply grid-cols-1;
   }
 }

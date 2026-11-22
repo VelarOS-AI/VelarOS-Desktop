@@ -428,8 +428,7 @@ void test('new conversations and person selection remain usable when background 
   rendererIpc.chat.saveSessionState = async () => {
     throw error
   }
-  const id = f.actions.startNewChat()
-  f.actions.setSessionPersonId(f.sessions[0].personId)
+  const id = f.actions.startNewChat({ personId: f.sessions[0].personId })
   assert.equal(getDisplayedChatSession().id, id)
   assert.equal(getDisplayedChatSession().personId, f.sessions[0].personId)
   try {

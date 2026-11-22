@@ -20,9 +20,9 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { Result } from '@velaros-ai/velaros/core/result'
 
 import '@/errors'
-import { PeopleSurface } from '@/features/people/PeopleSurface'
 import { I18nContext } from '@/i18n/core/I18nContext'
 import { translateMessage } from '@/i18n/core/i18n.shared'
+import TeamsPage from '@/pages/TeamsPage'
 
 const listeners = new Map()
 const calls = []
@@ -49,53 +49,6 @@ window.teamUiProof = {
   releaseCreate() {
     pending.shift()?.()
   },
-  seedDesignRoster(fullProfile = false) {
-    const samples = [
-      {
-        id: '00000000-0000-4000-8000-000000000002',
-        name: '程墨',
-        specialty: '项目统筹',
-        description: '明确交付目标，拆解任务、协调负责人，让工作有序推进。',
-      },
-      {
-        id: '00000000-0000-4000-8000-000000000003',
-        name: '许诺',
-        specialty: '产品策划',
-        description: '把用户问题转成清晰需求，梳理流程与验收标准。',
-      },
-      {
-        id: '00000000-0000-4000-8000-000000000004',
-        name: '林澈',
-        specialty: '前端开发',
-        description: '将设计落成响应式界面，完善交互与页面性能。',
-      },
-    ]
-    people.splice(
-      0,
-      people.length,
-      ...(fullProfile ? samples.slice(0, 1) : samples).map((sample) => {
-        const template = ServerPersonTemplates.find(
-          (candidate) => candidate.name === sample.specialty
-        )
-        return {
-          ...sample,
-          id: fullProfile ? '00000000-0000-4000-8000-000000000006' : sample.id,
-          description: fullProfile ? template.description : sample.description,
-          tags: [],
-          templateId: template.id,
-          templateVersion: template.version,
-          createdAt: 0,
-          configuration: {
-            ...structuredClone(template.configuration),
-            instructions: fullProfile
-              ? template.configuration.instructions
-              : '## 工作方式\n\n- 明确目标与交付标准；\n- 拆解任务并协调负责人；\n- 跟进依赖，汇总结果与风险。',
-          },
-        }
-      })
-    )
-    emit('people')
-  },
   subscribe(kind, callback) {
     const current = listeners.get(kind) ?? new Set()
     listeners.set(kind, current)
@@ -104,6 +57,7 @@ window.teamUiProof = {
   },
   invoke(kind, request) {
     calls.push({ kind, request: structuredClone(request) })
+    if (kind === 'chat.start') return 'new-session'
     if (kind === 'people.list') return Result.ok(structuredClone(people))
     if (kind === 'templates.list') {
       if (templatesUnavailable) throw Error('服务器人才库暂时不可用。')
@@ -195,7 +149,8 @@ createRoot(document.getElementById('root')).render(
   <I18nContext.Provider value={i18n}>
     <MemoryRouter initialEntries={['/teams']}>
       <Routes>
-        <Route path="/teams" element={<PeopleSurface />} />
+        <Route path="/teams" element={<TeamsPage />} />
+        <Route path="/chat" element={<p>聊天页</p>} />
       </Routes>
     </MemoryRouter>
   </I18nContext.Provider>

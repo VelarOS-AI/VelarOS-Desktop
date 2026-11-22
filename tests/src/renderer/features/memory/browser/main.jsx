@@ -10,7 +10,7 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'
 
 import { MemorySettingsSection } from '@/features/memory/MemorySettingsSection'
-import { PersonMemoryDrawer } from '@/features/memory/PersonMemoryDrawer'
+import { PersonMemoryPanel } from '@/features/memory/PersonMemoryPanel'
 
 const requests = []
 const unhandled = []
@@ -66,11 +66,10 @@ window.memoryProof = {
         surface === 'settings' ? (
           <MemorySettingsSection />
         ) : (
-          <PersonMemoryDrawer
+          <PersonMemoryPanel
             key={surface}
             personId={surface === 'other' ? 'other-person' : 'f11d45b8-ae41-4db6-97de-c9b89d89c12a'}
             personName={surface === 'other' ? 'Sam' : 'Alex'}
-            onClose={() => window.memoryProof.unmount()}
           />
         )
       )

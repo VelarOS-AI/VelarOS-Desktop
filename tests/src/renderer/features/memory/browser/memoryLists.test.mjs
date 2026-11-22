@@ -234,8 +234,8 @@ test(
           () => page.getByRole('button', { name: 'common.refresh', exact: true }).click(),
           'entries'
         )
-        await page.keyboard.press('Escape')
-        await page.getByRole('dialog').waitFor({ state: 'hidden' })
+        await proof('unmount')
+        await page.getByRole('region', { name: 'people.memory.title' }).waitFor({ state: 'hidden' })
         const other = await next(() => proof('mount', 'other'), 'entries')
         assert.equal(other.input.personId, 'other-person')
         assert.equal(other.input.page, 1)

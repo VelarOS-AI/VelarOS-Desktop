@@ -13,33 +13,3 @@
   @apply mx-auto flex w-full max-w-5xl flex-col pb-7;
   gap: 26px;
 }
-
-/* 标题与 tab 同一行（产品判决）；格子多到放不下时由 `.tabsList` 自己横向滚动，不换行。 */
-.header {
-  @apply flex items-center justify-between gap-4;
-}
-
-@media (max-width: 960px) {
-  .header {
-    @apply flex-col items-start;
-  }
-}
-
-.pageTitle {
-  @apply m-0 font-semibold tracking-[-0.03em] text-foreground;
-  font-size: 21px;
-}
-
-.tabsList {
-  padding: 0;
-  border: 0;
-  box-shadow: none;
-  /* 溢出兜底：格子多到一屏放不下时横向滚动，而不是换行或被裁掉。 */
-  max-width: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.tabsList::-webkit-scrollbar {
-  display: none;
-}
