@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
 /**
- * 顶栏发出打开或聚焦请求，聊天工作台持有命令台窗口及其会话资源。
+ * 顶栏切换命令台开合，聊天工作台持有窗口及其会话资源。
  * activationRequest 每次请求都会递增，窗口已打开时也能收到并聚焦；带了 focusTaskId 就选中那条任务。
  * 会话切换时仍由 ChatPage 负责关掉，避免上一条会话的命令串入当前窗口。
  *
@@ -39,6 +39,11 @@ export function setChatCommandConsoleOpen(open: boolean): void {
 /** 打开命令台（已开就聚焦）；给了任务 id 就选中它。 */
 export function requestChatCommandConsoleOpen(focusTaskId: Nullable<string> = null): void {
   publish({ ...state, open: true, activationRequest: state.activationRequest + 1, focusTaskId })
+}
+
+export function toggleChatCommandConsole(): void {
+  if (state.open) setChatCommandConsoleOpen(false)
+  else requestChatCommandConsoleOpen()
 }
 
 export function setChatCommandConsoleAwaitingInput(awaitingInput: number): void {

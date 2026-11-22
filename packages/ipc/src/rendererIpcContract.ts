@@ -315,6 +315,7 @@ interface RendererIpcMethodTable {
   onConfigChangedExternally: (listener: (event: { key: 'chat' | 'system' }) => void) => () => void
 
   showSessionWindow: (sessionId: string) => Promise<Result<DesktopBrowserSessionState>>
+  toggleSessionWindow: (sessionId: string) => Promise<Result<DesktopBrowserSessionState>>
   showBrowserPanelWindow: (sessionId: string, panel: DesktopBrowserPanel) => Promise<Result<void>>
   getSessionState: (sessionId: string) => Promise<Result<DesktopBrowserSessionState>>
   openBrowserHome: (sessionId: string) => Promise<Result<DesktopBrowserSessionState>>
@@ -497,6 +498,7 @@ export interface RendererIpcApi {
   >
   browser: RendererIpcMethodPick<
     | 'showSessionWindow'
+    | 'toggleSessionWindow'
     | 'showBrowserPanelWindow'
     | 'getSessionState'
     | 'openBrowserHome'

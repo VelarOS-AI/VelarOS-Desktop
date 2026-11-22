@@ -67,6 +67,7 @@ export interface BrowserSessionPagesApi {
   ensure(sessionId: string): Promise<WebContents>
   get(sessionId: string): Nullable<{ webContents: WebContents; visible: boolean }>
   show(sessionId: string, signal?: AbortSignal): Promise<void>
+  toggle(sessionId: string): Promise<boolean>
   showPanel(sessionId: string, panel: DesktopBrowserPanel): Promise<void>
   close(sessionId: string): Promise<void>
   closeAll(): Promise<void>
@@ -107,6 +108,7 @@ export interface BrowserServiceApi {
   /** 离开站点或删除会话时释放页面、窗口与站点上下文。 */
   leaveSite(sessionId: string): Promise<void>
   showSessionWindow(sessionId: string): Promise<DesktopBrowserSessionState>
+  toggleSessionWindow(sessionId: string): Promise<DesktopBrowserSessionState>
   showPanelWindow(sessionId: string, panel: DesktopBrowserPanel): Promise<void>
   getSessionState(sessionId: string): DesktopBrowserSessionState
   openHome(sessionId: string): Promise<DesktopBrowserSessionState>
@@ -242,6 +244,16 @@ export class BrowserService implements BrowserServiceApi {
 
   public async showSessionWindow(sessionId: string): Promise<DesktopBrowserSessionState> {
     await this.options.pages.show(sessionId)
+    return this.focusSessionPage(sessionId)
+  }
+
+  public async toggleSessionWindow(sessionId: string): Promise<DesktopBrowserSessionState> {
+    const shown = await this.options.pages.toggle(sessionId)
+    if (shown && this.options.pages.get(sessionId)?.visible) return this.focusSessionPage(sessionId)
+    return this.getSessionState(sessionId)
+  }
+
+  private async focusSessionPage(sessionId: string): Promise<DesktopBrowserSessionState> {
     const site = this.getSite(sessionId)
     if (site) await this.runtime.showPage(sessionId, site)
     return this.getSessionState(sessionId)

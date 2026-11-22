@@ -110,6 +110,7 @@ const UserScript = z.discriminatedUnion('action', [
 /** 独立浏览器窗口只暴露明确的宿主动作，运行时继续执行能力参数与路径校验。 */
 export const BrowserIpcRequestArgSchemas = {
   [IpcChannel.Browser_ShowSessionWindow]: single(Session),
+  [IpcChannel.Browser_ToggleSessionWindow]: single(Session),
   [IpcChannel.Browser_ShowPanelWindow]: single(
     Session.extend({ panel: z.enum(['artifacts', 'scripts']) })
   ),

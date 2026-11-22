@@ -66,9 +66,17 @@ export class BrowserSessionWindows implements BrowserSessionPagesApi {
   public async show(sessionId: string, signal?: AbortSignal): Promise<void> {
     const { window } = await this.ensureWindow(sessionId)
     signal?.throwIfAborted()
-    if (window.isMinimized()) window.restore()
-    window.show()
-    window.focus()
+    showWindow(window)
+  }
+
+  public async toggle(sessionId: string): Promise<boolean> {
+    const { window } = await this.ensureWindow(sessionId)
+    if (window.isVisible() && !window.isMinimized()) {
+      window.hide()
+      return false
+    }
+    showWindow(window)
+    return true
   }
 
   /** 面板沿用原独立窗口尺寸；重复点击只唤起原窗口。 */
@@ -96,9 +104,7 @@ export class BrowserSessionWindows implements BrowserSessionPagesApi {
     }
     try {
       const window = await pending
-      if (window.isMinimized()) window.restore()
-      window.show()
-      window.focus()
+      showWindow(window)
     } catch (error) {
       if (current.panels.get(panel) === pending) current.panels.delete(panel)
       throw error
@@ -252,4 +258,10 @@ export class BrowserSessionWindows implements BrowserSessionPagesApi {
       for (const listener of this.zoomListeners) listener(sessionId, { action })
     })
   }
+}
+
+function showWindow(window: BrowserWindow): void {
+  if (window.isMinimized()) window.restore()
+  window.show()
+  window.focus()
 }

@@ -42,10 +42,10 @@ export function useExecutionResources() {
       perform(async () => {
         setRecentProjects(Result.unwrap(await rendererIpc.project.listRecentProjects()))
       }),
-    showBrowser: () =>
+    toggleBrowser: () =>
       perform(async () => {
         const id = actions.ensureCurrentSession()
-        Result.unwrap(await rendererIpc.browser.showSessionWindow(id))
+        Result.unwrap(await rendererIpc.browser.toggleSessionWindow(id))
       }),
     addProject: () =>
       perform(async () => {

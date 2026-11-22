@@ -21,6 +21,9 @@ class BrowserIpc extends IpcEndpoint implements IpcAdapter {
     this.handleResult(IpcChannel.Browser_ShowSessionWindow, (_event, request) =>
       browser.showSessionWindow(request.sessionId)
     )
+    this.handleResult(IpcChannel.Browser_ToggleSessionWindow, (_event, request) =>
+      browser.toggleSessionWindow(request.sessionId)
+    )
     this.handleResult(IpcChannel.Browser_ShowPanelWindow, (_event, request) =>
       browser.showPanelWindow(request.sessionId, request.panel)
     )

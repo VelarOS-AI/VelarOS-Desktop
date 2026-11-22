@@ -370,6 +370,10 @@ export type IpcRequestContracts = {
     DesktopSessionRequest,
     Result<DesktopBrowserSessionState>
   >
+  [IpcChannel.Browser_ToggleSessionWindow]: IpcRequestContract<
+    DesktopSessionRequest,
+    Result<DesktopBrowserSessionState>
+  >
   [IpcChannel.Browser_ShowPanelWindow]: IpcRequestContract<
     DesktopBrowserPanelWindowRequest,
     Result<void>

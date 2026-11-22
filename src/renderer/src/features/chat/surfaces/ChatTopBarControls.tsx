@@ -12,7 +12,7 @@ import { useChatAppShell } from '@/hooks/chat/runtime/hooks/useChat'
 import { useI18n } from '@/i18n/core/I18nContext'
 
 import {
-  requestChatCommandConsoleOpen,
+  toggleChatCommandConsole,
   useChatCommandConsoleAwaitingInput,
   useChatCommandConsoleOpen,
 } from './chatCommandConsoleOpenStore'
@@ -21,7 +21,7 @@ import { WorkspaceNotebook } from './WorkspaceNotebook'
 import styles from '@/styles/features/chat/ChatTopBarControls.module.css'
 
 interface ChatTopBarControlsProps {
-  resources: Pick<ReturnType<typeof useExecutionResources>, 'busy' | 'showBrowser'>
+  resources: Pick<ReturnType<typeof useExecutionResources>, 'busy' | 'toggleBrowser'>
   filesOpen: boolean
   onFilesOpenChange(open: boolean): void
   debugOpen: boolean
@@ -52,7 +52,7 @@ export function ChatTopBarControls({
         label={t('workbench.browser')}
         title={t('workbench.browser')}
         disabled={resources.busy}
-        onClick={() => void resources.showBrowser()}
+        onClick={() => void resources.toggleBrowser()}
       >
         <ChromeBrowserIcon size={18} />
       </IconButton>
@@ -66,9 +66,10 @@ export function ChatTopBarControls({
             ? t('commandConsole.awaitingInput', { count: awaitingInput })
             : consoleLabel
         }
+        aria-pressed={consoleOpen}
         data-active={consoleOpen}
         data-attention={awaitingInput > 0}
-        onClick={() => requestChatCommandConsoleOpen()}
+        onClick={toggleChatCommandConsole}
       >
         <TerminalWindowIcon size={18} />
       </IconButton>

@@ -10,9 +10,14 @@ import { Result } from '@velaros-ai/velaros/core/result'
 
 import '@/errors'
 import { TopBar } from '@/components/shell/TopBar'
+import { ChatCommandConsoleWindow } from '@/features/chat/surfaces/ChatCommandConsoleWindow'
 import { ChatTopBarControls } from '@/features/chat/surfaces/ChatTopBarControls'
 import { ChatTopBarResources } from '@/features/chat/surfaces/ChatTopBarResources'
 import { ChatWorkspaceStageChrome } from '@/features/chat/surfaces/ChatWorkspaceStageChrome'
+import {
+  setChatCommandConsoleOpen,
+  useChatCommandConsoleWindowState,
+} from '@/features/chat/surfaces/chatCommandConsoleOpenStore'
 import '@/features/workbench/ProjectFileStage'
 import '@/features/workbench/LocalFileStage'
 import { useExecutionResources } from '@/features/people/useExecutionResources'
@@ -26,6 +31,7 @@ import { translateMessage } from '@/i18n/core/i18n.shared'
 
 const calls = []
 const notices = []
+let browserVisible = false
 const unhandled = []
 const listeners = new Map()
 const overview = { projectRoots: [], activeProjectRoot: null, browserSiteContext: null }
@@ -85,20 +91,22 @@ window.controlsProof = {
       emitOverview(request.sessionId)
       return Result.ok(structuredClone(overview))
     }
-    if (channel === IpcChannel.Browser_ShowSessionWindow) {
+    if (channel === IpcChannel.Browser_ToggleSessionWindow) {
       if (args.length !== 1 || typeof request.sessionId !== 'string' || !request.sessionId)
         throw Error('Browser request lost its product session identity')
+      browserVisible = !browserVisible
       return Result.ok({
         site: null,
         url: '',
         title: '',
-        visible: true,
+        visible: browserVisible,
         loading: false,
         canGoBack: false,
         canGoForward: false,
         error: null,
       })
     }
+    if (channel === IpcChannel.App_FocusCommandConsoleWindow) return true
     if (channel === IpcChannel.Project_ListDirectory)
       return Result.ok({ entries: [{ name: 'README.md', path: 'README.md', type: 'file' }] })
     if (channel === IpcChannel.Project_GetGitStatus) return Result.ok({ entries: [] })
@@ -125,6 +133,7 @@ window.controlsProof = {
     return structuredClone({
       calls,
       notices,
+      browserVisible,
       unhandled,
       overview,
       editorMounts: this.editorMounts,
@@ -143,10 +152,20 @@ setChatDiskSessionHydrated(true)
 function Fixture() {
   useChatPersistence()
   const resources = useExecutionResources()
+  const consoleWindow = useChatCommandConsoleWindowState()
   const [open, setOpen] = useState(false)
   const session = getDisplayedChatSession()
   return (
     <div className="controls-fixture">
+      {consoleWindow.open && (
+        <ChatCommandConsoleWindow
+          title="控制台"
+          activationRequest={consoleWindow.activationRequest}
+          onClose={() => setChatCommandConsoleOpen(false)}
+        >
+          <main>控制台内容</main>
+        </ChatCommandConsoleWindow>
+      )}
       <div className="controls-toolbar">
         <TopBar
           leftSlot={<ChatTopBarResources resources={resources} />}

@@ -62,6 +62,11 @@ async function fixture(t: TestContext) {
     loaded: new Map<string, string>(),
     zoomRequested: new Set<(sessionId: string, options: BrowserPageZoomOptions) => void>(),
   }
+  const show = async (sessionId: string): Promise<void> => {
+    await callbacks.provideBackgroundPage(sessionId)
+    pages.shown.push(sessionId)
+    pages.visible.add(sessionId)
+  }
   const service: BrowserService = new BrowserService({
     createRuntime: (given) => {
       callbacks = given
@@ -93,10 +98,14 @@ async function fixture(t: TestContext) {
         const webContents = pages.contents.get(sessionId)
         return webContents ? { webContents, visible: pages.visible.has(sessionId) } : null
       },
-      show: async (sessionId) => {
-        await callbacks.provideBackgroundPage(sessionId)
-        pages.shown.push(sessionId)
-        pages.visible.add(sessionId)
+      show,
+      toggle: async (sessionId) => {
+        if (pages.visible.delete(sessionId)) {
+          for (const listener of pages.hidden) listener(sessionId)
+          return false
+        }
+        await show(sessionId)
+        return true
       },
       showPanel: async () => {},
       close: async (sessionId) => {
@@ -431,11 +440,13 @@ void test('native pages are retained between model runs and window visibility ch
   f.service.conversation('main')
   f.service.conversation('main')
   assert.equal((await f.callbacks().provideBackgroundPage('main'))?.webContents, first?.webContents)
-  await f.service.showSessionWindow('main')
-  assert.equal(f.service.getSessionState('main').visible, true)
-  for (const hidden of f.pages.hidden) hidden('main')
-  await Promise.resolve()
+  assert.equal((await f.service.toggleSessionWindow('main')).visible, true)
+  const hidden = await f.service.toggleSessionWindow('main')
+  assert.equal(hidden.visible, false)
+  assert.equal(hidden.url, 'https://example.com/books')
   assert.equal(f.called('hideSession').at(-1)?.args[0], 'main')
+  assert.equal((await f.service.toggleSessionWindow('main')).visible, true)
+  assert.equal(f.pages.contents.get('main'), first?.webContents)
   assert.equal(f.pages.closed.length, 0)
   assert.equal(
     f.called('presentPage').length,

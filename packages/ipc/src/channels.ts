@@ -128,6 +128,7 @@ export enum IpcChannel {
 
   // Browser
   Browser_ShowSessionWindow = 'browser:show-session-window',
+  Browser_ToggleSessionWindow = 'browser:toggle-session-window',
   Browser_ShowPanelWindow = 'browser:show-panel-window',
   Browser_GetSessionState = 'browser:get-session-state',
   Browser_OpenHome = 'browser:open-home',

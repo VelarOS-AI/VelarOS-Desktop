@@ -62,6 +62,7 @@ if (process.argv[2] === 'browser-window') {
   const controls = []
   const browser = {
     showSessionWindow: async (sessionId) => { shown.push(sessionId); return state },
+    toggleSessionWindow: async (sessionId) => { controls.push(['toggle', sessionId]); return { ...state, visible: false } },
     showPanelWindow: async (...args) => { controls.push(['panel', ...args]) },
     getSessionState: () => state,
     openHome: async (sessionId) => { controls.push(['home', sessionId]); return state },
@@ -81,6 +82,11 @@ if (process.argv[2] === 'browser-window') {
   assert.deepEqual(shown, [])
   assert.deepEqual(await show(trusted, { sessionId: 's1' }), { ok: true, data: state })
   assert.deepEqual(shown, ['s1'])
+  const toggle = handlers.get(IpcChannel.Browser_ToggleSessionWindow)
+  assert.equal((await toggle(trusted, { sessionId: '' })).ok, false)
+  assert.equal((await toggle(event('https://evil.example'), { sessionId: 's1' })).ok, false)
+  assert.deepEqual(await toggle(trusted, { sessionId: 's1' }), { ok: true, data: { ...state, visible: false } })
+  assert.deepEqual(controls.shift(), ['toggle', 's1'])
   assert.deepEqual(await handlers.get(IpcChannel.Browser_GetSessionState)(trusted, { sessionId: 's1' }), { ok: true, data: state })
   for (const [channel, request] of [
     [IpcChannel.Browser_OpenHome, { sessionId: 's1' }],

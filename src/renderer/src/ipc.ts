@@ -78,6 +78,8 @@ export const rendererIpc = {
   browser: {
     showSessionWindow: (sessionId) =>
       invokeIpc(IpcChannel.Browser_ShowSessionWindow, { sessionId }),
+    toggleSessionWindow: (sessionId) =>
+      invokeIpc(IpcChannel.Browser_ToggleSessionWindow, { sessionId }),
     showBrowserPanelWindow: (sessionId, panel) =>
       invokeIpc(IpcChannel.Browser_ShowPanelWindow, { sessionId, panel }),
     getSessionState: (sessionId) => invokeIpc(IpcChannel.Browser_GetSessionState, { sessionId }),
