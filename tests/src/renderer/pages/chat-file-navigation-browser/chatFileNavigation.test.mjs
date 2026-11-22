@@ -1,4 +1,4 @@
-// 用途：真实页面导航保留成员/请求归属，动作消费取消与不可用而不绕回系统打开。
+// 用途：真实页面导航保留成员与请求归属，文件打开和系统定位分别报告结果。
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
@@ -14,7 +14,7 @@ const boundaryModules = {
   `,
   '@/features/agentSurface/hooks/useAgentSurfaceRuntimeContext':
     'export function useAgentSurfaceRuntimeContext() { return window.fileNavigationProof.useChatContext() }',
-  './useExecutionWorkbenchSession':
+  './hooks/useExecutionWorkbenchSession':
     'export function useExecutionWorkbenchSession(props) { return window.fileNavigationProof.sessionVm(props) }',
   '@/features/chat/surfaces/ChatSessionPaneSurface':
     'export function ChatSessionPaneSurface(props) { return window.fileNavigationProof.Pane(props) }',
@@ -38,7 +38,11 @@ test(
       await page.waitForFunction(() => !!window.fileNavigationProof)
       const { call, snapshot, mount, open } = navigation(page)
       for (const host of ['held-host', 'held-os']) {
-        for (const action of ['Body link', 'File action', 'Reveal action']) {
+        const actions =
+          host === 'held-host'
+            ? ['Body link', 'File action']
+            : ['Body link', 'File action', 'Reveal action']
+        for (const action of actions) {
           await mount({ host })
           await call('setLocale', 'zh-CN')
           const request = await open('/work/A/localized.txt', action)
@@ -96,7 +100,7 @@ function navigation(page) {
 }
 
 test(
-  'all actual message file callers distinguish cancellation, unavailable, void handling and a missing host',
+  'message file open handles host results and reveal always uses the system',
   { timeout: 60000 },
   async () => {
     await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
@@ -105,7 +109,7 @@ test(
       const { call, snapshot, mount } = navigation(page)
       for (const host of ['false', 'reject', 'cancel', 'void', 'absent']) {
         await mount({ host })
-        for (const [index, action] of ['Body link', 'File action', 'Reveal action'].entries()) {
+        for (const [index, action] of ['Body link', 'File action'].entries()) {
           await page.getByRole('button', { name: action, exact: true }).click()
           if (host === 'false' || host === 'reject')
             await page.waitForFunction(
@@ -113,11 +117,12 @@ test(
               index + 1
             )
         }
+        await page.getByRole('button', { name: 'Reveal action', exact: true }).click()
         const state = await snapshot()
-        assert.equal(state.notices.length, host === 'false' || host === 'reject' ? 3 : 0, host)
+        assert.equal(state.notices.length, host === 'false' || host === 'reject' ? 2 : 0, host)
         assert.deepEqual(
           state.os.map((io) => io.method),
-          host === 'absent' ? ['openPath', 'openPath', 'revealPath'] : [],
+          host === 'absent' ? ['openPath', 'openPath', 'revealPath'] : ['revealPath'],
           host
         )
         assert.deepEqual(state.unexpected, [], host)

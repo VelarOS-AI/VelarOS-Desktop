@@ -10,7 +10,10 @@ import { createStore, type StoreApi } from 'zustand/vanilla'
 import { isFunction } from '@velaros-ai/velaros/core'
 
 import { createInitialState, sortSessions } from '../../state/session/chatFolderState'
-import { createSession } from '../../state/session/chatSessionFactories'
+import {
+  createSession,
+  inheritChatSessionConfiguration,
+} from '../../state/session/chatSessionFactories'
 import { getSelectedChatSession } from '../../state/session/chatSessionSelection.pure'
 
 import type { ChatSession, ChatState, QueuedChatSubmission } from './chatTypes'
@@ -97,6 +100,17 @@ export const setChatState: Dispatch<SetStateAction<ChatState>> = (action) => {
 
     return reconcilePlaceholder({ ...prev, chat })
   })
+}
+
+/** 返回欢迎页时创建沿用刚离开会话配置的占位对话。 */
+export function clearChatSessionSelection(previous: ChatSession): string {
+  const session = createSession(inheritChatSessionConfiguration(previous))
+  chatStore.setState((current) => ({
+    ...current,
+    chat: { ...current.chat, activeSessionId: null },
+    placeholder: { session },
+  }))
+  return session.id
 }
 
 /**

@@ -165,6 +165,23 @@ void test('member title edits survive a late disk snapshot', () => {
   )
 })
 
+void test('a model chosen after the first hydration receipt survives the full snapshot', () => {
+  const f = beginHydration()
+  const selected = {
+    ...f.current.sessions[0],
+    selectedProvider: 'openai' as const,
+    selectedModel: 'selected-during-startup',
+  }
+  const result = f.merge.merge({
+    current: { ...f.current, sessions: [selected] },
+    diskSessions: f.disk.sessions,
+    registry: f.registry,
+  })
+  const restored = result.sessions.find((session) => session.id === selected.id)
+  assert.equal(restored?.selectedProvider, selected.selectedProvider)
+  assert.equal(restored?.selectedModel, selected.selectedModel)
+})
+
 void test('a running task with no streaming delta stays authoritative during hydration', () => {
   const f = beginHydration()
   const live = {

@@ -14,7 +14,7 @@ import type {
 } from '@velaros/ipc/protocol'
 import { useMemoizedFn } from 'ahooks'
 
-import { AppError, isBlank, isTrue, Log, toOptional } from '@velaros-ai/velaros/core'
+import { AppError, isBlank, Log, toOptional } from '@velaros-ai/velaros/core'
 
 import { createCommunicationMessage } from '@shared/conversation/ConversationCommunication'
 import { preloadChatComposerReasoning } from '@/hooks/chat/composer/useChatComposerDraftState'
@@ -148,6 +148,10 @@ export function createHookSendTask(
     // 外部 hook 可像 UI composer 一样覆盖本次发送的运行参数；省略字段回落上下文默认。
     const config = { ...event.config }
     const sessionForSend = targetSession
+    const provider = config.provider ?? sessionForSend.selectedProvider
+    const sessionModel =
+      provider === sessionForSend.selectedProvider ? sessionForSend.selectedModel : ''
+    const model = config.model?.trim() || sessionModel
     // 执行模式轴单独回落：显式声明覆盖会话粘性，省略则沿用会话当前值。
     const effectiveExecutionModes = resolveHookExecutionModes({
       executionModes: config.executionModes,
@@ -161,8 +165,6 @@ export function createHookSendTask(
       applyOptimisticUserMessageToSession(
         {
           ...session,
-          selectedProvider: config.provider || session.selectedProvider,
-          selectedModel: config.model?.trim() || session.selectedModel,
           messages: session.messages.map((message) =>
             message.id === userMessage.id ? userMessage : message
           ),
@@ -194,9 +196,9 @@ export function createHookSendTask(
         message: serializeUserMessage(userMessage),
         locale,
         executionModes: effectiveExecutionModes,
-        provider: config.provider || sessionForSend.selectedProvider || undefined,
-        model: config.model?.trim() || sessionForSend.selectedModel || undefined,
-        requireExactModel: isTrue(config.requireExactModel),
+        provider: toOptional(provider),
+        model: model || undefined,
+        requireExactModel: config.requireExactModel ?? (!!provider && !!model),
         reasoningLevel: config.reasoningLevel,
       })
       updateChatSession(memberId, (session) =>

@@ -13,8 +13,8 @@ import type { BrowserElementSelection } from '@velaros-ai/capabilities/browser/c
 import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
 import { toOptional } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
-import { readStringScalar } from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
 
+import { resolveComposerFilePath } from '@/hooks/chat/composer/composerPersistence'
 import type { QueuedComposerDraft } from '@/hooks/chat/composer/useQueuedComposerDrafts'
 import { translateMessage } from '@/i18n/core/i18n.shared'
 import { rendererIpc } from '@/ipc'
@@ -69,7 +69,7 @@ export function useChatPageComposerSurface(
     wiring.composerDraft.replaceWithPrompt(suggestion.prompt)
   })
   const openAttachedFile = (file: File): void => {
-    const filePath = readStringScalar((file as File & { path?: unknown }).path)?.trim()
+    const filePath = resolveComposerFilePath(file).trim()
     if (!filePath) return
 
     void rendererIpc.system.openPath(params.currentSession.id, filePath)

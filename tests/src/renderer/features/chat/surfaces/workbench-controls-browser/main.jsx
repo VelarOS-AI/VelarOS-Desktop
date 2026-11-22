@@ -166,6 +166,20 @@ window.controlsProof = {
         truncated: false,
         revision: null,
       })
+    if (channel === IpcChannel.System_ReadLocalAttachmentFile) {
+      const data = new TextEncoder().encode(request.path)
+      const result = Result.ok({
+        path: request.path,
+        name: request.path.split('/').at(-1),
+        data,
+        size: data.length,
+        mediaType: 'text/plain',
+      })
+      if (request.path.endsWith('slow.txt')) {
+        return new Promise((resolve) => setTimeout(resolve, 150, result))
+      }
+      return result
+    }
     if (
       [
         IpcChannel.Project_SetFileWatch,
@@ -237,12 +251,10 @@ function Fixture() {
           debugOpen={false}
           projectRoots={resources.overview?.projectRoots ?? []}
           projectRoot={resources.overview?.activeProjectRoot ?? null}
-          requestedPath={null}
-          onRequestedPathConsumed={() => {}}
           workerThreads={session.workerThreads}
           onOpenBrowserLink={async () => {}}
         >
-          {({ onOpenWorkerThread, selectedWorkerThreadId }) => (
+          {({ onOpenProjectPath, onOpenWorkerThread, selectedWorkerThreadId }) => (
             <section className="controls-chat">
               <h1>今天想完成什么？</h1>
               <input aria-label="消息草稿" defaultValue="未发送的需求" />
@@ -252,6 +264,21 @@ function Fixture() {
                 selectedThreadId={selectedWorkerThreadId}
                 onOpenThread={onOpenWorkerThread}
               />
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenProjectPath('file:///D:/%E8%BE%93%E5%87%BA/slow.txt')
+                  onOpenProjectPath('D:/输出/fast.txt')
+                }}
+              >
+                打开两个附件
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenProjectPath('file://localhost/D:/%E8%BE%93%E5%87%BA/fast.txt')}
+              >
+                重开同一附件
+              </button>
             </section>
           )}
         </ChatWorkspaceStageChrome>

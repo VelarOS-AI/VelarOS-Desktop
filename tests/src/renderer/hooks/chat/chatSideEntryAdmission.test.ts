@@ -77,21 +77,33 @@ function hookFixture(
   return { session, event, calls, send }
 }
 
-void test('Hook model selection is visible in the session and matches the submitted request', async () => {
-  const sent: Array<{ model?: string; provider?: string; personId?: Nullable<string> }> = []
+void test('a one-run Hook model controls the request without overwriting the session choice', async () => {
+  const sent: Array<{
+    model?: string
+    provider?: string
+    personId?: Nullable<string>
+    requireExactModel?: boolean
+  }> = []
   const f = hookFixture({
     sendChat: async (request) => {
       sent.push(request)
     },
   })
+  updateChatSession(f.session.id, (session) => ({
+    ...session,
+    selectedProvider: 'openai',
+    selectedModel: 'saved-model',
+  }))
   await f.send({
     ...f.event,
     config: { provider: 'velar-dev', model: 'velar-dev/gpt-6-astra', reasoningLevel: 'high' },
   })
   const session = getChatState().sessions[0]!
-  assert.equal(session.selectedModel, 'velar-dev/gpt-6-astra')
-  assert.equal(session.selectedProvider, 'velar-dev')
-  assert.equal(sent[0]?.model, session.selectedModel)
+  assert.equal(session.selectedModel, 'saved-model')
+  assert.equal(session.selectedProvider, 'openai')
+  assert.equal(sent[0]?.model, 'velar-dev/gpt-6-astra')
+  assert.equal(sent[0]?.provider, 'velar-dev')
+  assert.equal(sent[0]?.requireExactModel, true)
   assert.equal(sent[0]?.personId, session.personId)
 })
 

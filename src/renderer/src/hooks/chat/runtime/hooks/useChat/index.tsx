@@ -11,8 +11,6 @@ import { useStoreWithEqualityFn } from 'zustand/traditional'
 
 import { isPresent, toNullable } from '@velaros-ai/velaros/core'
 
-import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
-import { useChatConfig } from '@/hooks/chat/config/useChatConfig'
 import { useChatExecutionActions } from '@/hooks/chat/runtime/hooks/useChatExecutionActions'
 import { useChatMessagePaging } from '@/hooks/chat/runtime/hooks/useChatMessagePaging'
 import { useChatPersistence } from '@/hooks/chat/runtime/hooks/useChatPersistence'
@@ -52,7 +50,6 @@ import {
   selectQueuedSubmissionsForSession,
   useChatQueuedSubmissionDrainEffect,
 } from './useChatQueuedSubmissionDrain'
-import { useChatSupportedModelsGateEffect } from './useChatSupportedModelsGate'
 import { useChatThinkingTranslation } from './useChatThinkingTranslation'
 
 /**
@@ -68,8 +65,6 @@ function useCurrentChatSessionShell(): { id: string; status: ChatSession['runtim
 
 function ChatProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const { locale } = useI18n()
-  const { modelProvider } = useAppConfig()
-  const { config: chatConfig } = useChatConfig()
 
   useChatDiskHydrateEffect()
 
@@ -132,12 +127,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     queueDrainVersion,
     setQueuedSubmissionsBySession: setQueuedChatSubmissionsBySession,
     setQueueDrainVersion: setChatQueueDrainVersion,
-  })
-
-  useChatSupportedModelsGateEffect({
-    config: chatConfig,
-    isProviderDirectoryReady: modelProvider.isReady,
-    providerRuntimeConfigs: modelProvider.providerRuntimeConfigs,
   })
 
   // @arch-guard:suspend code-style/prefer-meaningful-use-memo 理由：Context value 需要引用稳定；Provider 随 store 每次变更重渲染，不缓存会击穿全部动作消费方。

@@ -11,7 +11,6 @@ import { isBlank, isEmpty, optionalWhenLazy, truncate } from '@velaros-ai/velaro
 
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { translateMessage } from '@/i18n/core/i18n.shared'
-import { resolveDroppedFilePath } from '@/ipc'
 import { buildComposerMessage } from '@/utils/chat/chatComposer.utils'
 import {
   formatChatComposerLimitViolation,
@@ -20,6 +19,8 @@ import {
 import type { ChatVirtualPasteReference } from '@/utils/chat/chatVirtualPasteReferences'
 
 import type { ChatComposerSubmission } from '../runtime/models/chatTypes'
+
+import { resolveComposerFilePath } from './composerPersistence'
 
 interface SubmitComposerDraftInput {
   features?: readonly FeatureSelection[]
@@ -180,7 +181,7 @@ export function createChatComposerSubmission({
     }
 
     const baseSubmission = await buildMessage(input, [...files], locale, virtualPasteReferences, {
-      resolveFilePath: resolveDroppedFilePath,
+      resolveFilePath: resolveComposerFilePath,
     })
     if (!isCurrentSession()) return false
     const browserElementContext = formatBrowserElementSelectionsForPrompt(browserElementSelections)

@@ -3,6 +3,46 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.12",
+      "releasedAt": "2026-11-22",
+      "title": {
+        "zh": "子任务侧栏与文件预览",
+        "en": "Child task sidebar and file previews"
+      },
+      "added": {
+        "zh": [
+          "子任务有独立侧栏，可从顶部机器人按钮或聊天中的子任务卡打开。同一个子 Agent 的历次任务显示在同一张卡里。",
+          "派发和续跑子任务时可单独指定标题。",
+          "新会话沿用上一个会话的模型、推理设置和执行模式。",
+          "文件侧栏可直接预览 PNG、JPG、GIF、WebP 和 SVG 等图片。",
+          "人才中心新增成员档案与人才库浏览界面。"
+        ],
+        "en": [
+          "Open the dedicated child task sidebar from the robot button or a task card in chat. Each agent’s task history appears in one card.",
+          "Set an optional title when starting or resuming a child task.",
+          "New conversations inherit the previous conversation’s model, reasoning settings, and execution modes.",
+          "Preview image files such as PNG, JPG, GIF, WebP, and SVG in the file sidebar.",
+          "Browse member profiles and the talent library in the team directory."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "文件保存状态移到编辑器底部，文件面板和子任务面板可直接切换。",
+          "模型列表刷新、会话恢复或外部任务执行时，保留会话已选的模型。",
+          "统一项目文件和本机附件的打开方式，切换面板时保留文件草稿。",
+          "浏览器与控制台按钮支持打开和收起，浏览器新窗口在同一显示器上相对桌面应用居中。",
+          "可在设置中验证 Tavily 密钥，并查看 Windows 权限状态。"
+        ],
+        "en": [
+          "Show file save status below the editor and switch directly between the file and child task panels.",
+          "Keep the selected conversation model through catalog refreshes, session recovery, and external task runs.",
+          "Open project files and local attachments through the same viewer and keep drafts when switching panels.",
+          "Toggle the browser and console from the toolbar. New browser windows center over Desktop on the same display.",
+          "Verify Tavily keys and view Windows permission status from Settings."
+        ]
+      }
+    },
+    {
       "version": "0.3.11",
       "releasedAt": "2026-11-20",
       "title": {

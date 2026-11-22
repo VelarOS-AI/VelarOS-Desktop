@@ -17,6 +17,8 @@
 
 同一次运行的回合思考、正文与脚本卡落在同一条助手消息里（`conversation:run:<runId>`），思考块排在同一回合的正文前面；由 `applyNoticeToSession`（`src/renderer/src/hooks/chat/state/stream/chatStreamConversationState.ts`）按 id 原位替换，重放幂等。投影到界面时，每张卡的描述只取它脚本第一行的注释，没写注释时界面按第一次调用的「模块 · 操作」兜底；回合里的旁白照常作为正文显示（`scriptExecutionProjection.ts`）。子 Agent 的运行记录保存在会话的 `workerThreads` 中，聊天卡挂在 `anchorId` 对应的脚本卡后面。工作台顶栏在会话有子 Agent 时显示机器人按钮，打开独立子任务侧栏。侧栏按 `agentId` 展示一张卡，展开后按时间显示该 Agent 的历次任务和回答。点击聊天卡会收起文件面板并展开对应的 Agent 卡。上次停在运行中的会话恢复时，还在编写或执行中的卡按取消收掉，还在跑的子 Agent 线程按中断收掉。
 
+`velaros:agents.start` 和 `resume` 接受可选的 `title`。本次派发标题随追踪传到聊天卡和侧栏，任务说明仍从 `task` 或 `input` 读取。未提供标题时沿用会话原有的标题生成规则。
+
 ## 一条事件从 IPC 到屏幕
 
 1. 主进程 `ChatStreamBridge` 先把事件写进会话的流恢复日志、拿到序号，落盘成功才经 `Chat_StreamEvent` 投递给窗口。写盘失败时补一条不带序号的错误事件。

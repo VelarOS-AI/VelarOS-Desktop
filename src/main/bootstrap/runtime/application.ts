@@ -9,6 +9,7 @@ import {
   buildConfigLoadFailureDialog,
   buildDataRootLockedDialog,
 } from '../../domain/rules/StartupDialogCopy'
+import { fetchThroughSystemProxy } from '../../infrastructure/native/SystemHttpTransport'
 import { readApplicationEnvironment, resolveAppDisplayName } from '../../utils/application'
 import { MainComposition } from '../assembly/Composition'
 import { assembleSessionPermissions } from '../assembly/RendererIntegration'
@@ -33,7 +34,10 @@ interface AssembledApplication {
 export function assembleApplication(): AssembledApplication {
   const variables = Object.freeze({ ...process.env })
   const configuration = readApplicationEnvironment(variables)
-  const modelRuntime = createModelRuntimeComposition({ environment: variables })
+  const modelRuntime = createModelRuntimeComposition({
+    environment: variables,
+    fetch: fetchThroughSystemProxy,
+  })
   const sessionPermissions = assembleSessionPermissions()
   const environment = new ApplicationEnvironment({
     sessionPermissions,

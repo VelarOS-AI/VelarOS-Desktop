@@ -157,11 +157,19 @@ void test('phase origin and historical turn times survive a cold board and late 
 
 void test('resuming a child preserves agent identity across execution cards', () => {
   const { emitted, board: target } = board()
-  target.trace(trace([agent()]), anchorOf)
-  target.trace(trace([agent({ executionId: 'later-execution', task: '继续复核' })]), anchorOf)
+  target.trace(trace([agent({ title: '整理资料' })]), anchorOf)
+  target.trace(
+    trace([agent({ executionId: 'later-execution', title: '复核资料', task: '继续复核' })]),
+    anchorOf
+  )
   assert.notEqual(emitted[0]?.id, emitted[1]?.id)
   assert.equal(emitted[0]?.agentId, 'job-1')
   assert.equal(emitted[1]?.agentId, 'job-1')
+  assert.deepEqual(
+    emitted.map((item) => item.title),
+    ['整理资料', '复核资料']
+  )
+  assert.equal(emitted[1]?.task, '继续复核')
 })
 
 void test('a child retains the model bound to its execution', () => {

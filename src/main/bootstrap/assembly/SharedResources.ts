@@ -12,6 +12,7 @@ import { StreamRecoveryStore } from '../../application/state/StreamRecoveryStore
 import { resolveDataRoot } from '../../domain/rules/StorageRules'
 import { StreamRecoveryFileName } from '../../domain/rules/StreamingRules'
 import { createHttpClient } from '../../infrastructure/HttpClient'
+import { fetchThroughSystemProxy } from '../../infrastructure/native/SystemHttpTransport'
 import { createDataRootLock } from '../../infrastructure/storage/DataRootLock'
 import { createFileSecureStorage } from '../../infrastructure/storage/FileSecureStorage'
 import { readInstalledDataRoot } from '../../infrastructure/storage/InstalledDataLocation'
@@ -73,7 +74,7 @@ export const streamRecoveryStore = new StreamRecoveryStore({
 })
 
 /** 生产 Fetch 由启动组装绑定，账号与嵌入请求共用相同的 Cloud 错误语义。 */
-export const httpClient = createHttpClient()
+export const httpClient = createHttpClient(fetchThroughSystemProxy)
 
 /** 应用持有共享登录环境，工作区、Git 与外部 CLI 只借用读取。 */
 export const shellEnvironment = createShellEnvironment()

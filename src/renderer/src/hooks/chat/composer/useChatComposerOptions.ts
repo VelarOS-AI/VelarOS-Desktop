@@ -1,17 +1,16 @@
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
+import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import type { ChatConfig } from '@velaros/ipc'
 
 import type { ChatComposerModelSelectorControl } from '@velaros-ai/ui/conversation/composer'
 import type { ChatInputExecutionControl } from '@velaros-ai/ui/conversation/composer'
-import { isEmpty, Log } from '@velaros-ai/velaros/core'
+import { isEmpty } from '@velaros-ai/velaros/core'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
 } from '@velaros-ai/velaros/model/contracts'
 
-import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useI18n } from '@/i18n/core/I18nContext'
-import { useCloudAccount, useCloudManagedModelConfigs } from '@/runtime/account/CloudAccountContext'
+import { useCloudManagedModelConfigs } from '@/runtime/account/CloudAccountContext'
 import {
   buildAvailableProviderModelOptions,
   getCloudManagedModelSelectionValue,
@@ -46,8 +45,6 @@ export function useChatComposerOptions({
   selectedModel,
 }: UseChatComposerOptionsInput): UseChatComposerOptionsReturn {
   const { t } = useI18n()
-  const { setProviderRuntimeConfig } = useAppConfig().modelProvider
-  const { updateManagedModelSelection } = useCloudAccount()
   const managedModels = useCloudManagedModelConfigs()
   const providerValidationRevision = useSyncExternalStore(
     subscribeProviderValidation,
@@ -64,7 +61,7 @@ export function useChatComposerOptions({
       }),
     [config, providerRuntimeConfigs, selectedModel, selectedProvider]
   )
-  const { catalogs: providerCatalogs, pendingProviders } = useChatProviderModelCatalogs({
+  const providerCatalogs = useChatProviderModelCatalogs({
     providerRuntimeConfigs,
   })
   const managedModel = managedModels.find(
@@ -84,7 +81,6 @@ export function useChatComposerOptions({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- providerValidationRevision 是有意加的重算信号：服务商校验结果变了，候选模型要跟着刷新
     [
       config,
-      effectiveSelection?.provider,
       managedModels,
       providerCatalogs,
       providerValidationRevision,
@@ -104,39 +100,10 @@ export function useChatComposerOptions({
       const managedSelection = providerManagedModel
         ? parseCloudManagedModelOptionValue(providerManagedModel.providerId, model)
         : undefined
-      if (managedSelection && providerManagedModel) {
-        onModelSelectionChange(provider, managedSelection)
-        void setProviderRuntimeConfig(provider, {
-          enabled: true,
-          defaultModel: managedSelection,
-        })
-        if (providerManagedModel.providerId === 'velaros')
-          void updateManagedModelSelection(managedSelection).catch((error) => {
-            Log.tag('cloud-account').warn('Failed to update the managed model selection', error)
-          })
-        return
-      }
-      onModelSelectionChange(provider, model)
+      onModelSelectionChange(provider, managedSelection ?? model)
     },
-    [managedModels, onModelSelectionChange, setProviderRuntimeConfig, updateManagedModelSelection]
+    [managedModels, onModelSelectionChange]
   )
-  useEffect(() => {
-    if (!effectiveSelection) return
-    if (pendingProviders.includes(effectiveSelection.provider)) return
-    const providerOptions = providerModelOptions.find(
-      (entry) => entry.value === effectiveSelection.provider
-    )
-    if (providerOptions?.models.some((model) => model.value === visibleModel && !model.disabled))
-      return
-    const firstConcreteModel = providerOptions?.models.find((model) => !model.disabled)?.value
-    if (firstConcreteModel) handleModelSelectionChange(providerOptions!.value, firstConcreteModel)
-  }, [
-    effectiveSelection,
-    handleModelSelectionChange,
-    pendingProviders,
-    providerModelOptions,
-    visibleModel,
-  ])
   const modelSelector = useMemo((): ChatComposerModelSelectorControl | undefined => {
     if (isEmpty(providerModelOptions)) return undefined
 

@@ -400,6 +400,25 @@ export function installComposerDraft(scopeId: string, draft: Nullable<ComposerDr
   for (const listener of composerDraftListeners) listener()
 }
 
+/** 新会话沿用思考设置，仍以空输入和独立的草稿开始。 */
+export function inheritComposerConfiguration(
+  fromScopeId: string,
+  toScopeId: string,
+  goalMode: boolean,
+  planMode: boolean
+): void {
+  const source = composerDraftsByScopeCache[fromScopeId]
+  if (!source && !goalMode && !planMode) return
+
+  const empty = createEmptyComposerDraftState({ goalMode })
+  installComposerDraft(toScopeId, {
+    ...empty,
+    planMode,
+    thinkingDepth: source?.thinkingDepth ?? empty.thinkingDepth,
+    showThinkingProcess: source?.showThinkingProcess ?? empty.showThinkingProcess,
+  })
+}
+
 export function discardComposerDraft(scopeId: string): void {
   delete composerDraftsByScopeCache[scopeId]
   for (const listener of composerDraftListeners) listener()

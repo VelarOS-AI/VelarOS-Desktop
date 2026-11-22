@@ -1,7 +1,7 @@
 import { type MessageKey } from '@/i18n/messages/index'
 
 const ChatComposerInputMaxChars = 60_000
-const ChatComposerImageMaxBytesPerFile = 10 * 1024 * 1024
+export const ChatComposerInlineFileMaxBytes = 10 * 1024 * 1024
 const ChatComposerImageMaxBytesTotal = 20 * 1024 * 1024
 
 type ChatComposerLimitViolation =
@@ -60,12 +60,12 @@ function getImageAttachmentLimitViolation(
       continue
     }
 
-    if (file.size > ChatComposerImageMaxBytesPerFile)
+    if (file.size > ChatComposerInlineFileMaxBytes)
       return {
         kind: 'image-file',
         fileName: file.name,
         actualBytes: file.size,
-        maxBytes: ChatComposerImageMaxBytesPerFile,
+        maxBytes: ChatComposerInlineFileMaxBytes,
       }
 
     totalBytes += file.size

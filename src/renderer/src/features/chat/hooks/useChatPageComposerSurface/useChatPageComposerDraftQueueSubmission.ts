@@ -2,7 +2,7 @@
  * 草稿状态、进程通信与组件桥接、草稿队列、发送交互和恢复消息接线。
  * 这里集中组装组合器提交路径的各个子钩子，避免页面表面层直接感知细节。
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { UserActionCard, UserActionCardResult } from '@velaros/ipc/protocol'
 import { useLatest, useMemoizedFn } from 'ahooks'
 
@@ -76,10 +76,11 @@ export function useChatPageComposerDraftQueueSubmission({
   const [pendingPreflightDecisionMessage, setPendingPreflightDecisionMessage] =
     useState<Nullable<ChatMessage>>(null)
 
-  const handleComposerModelSelectionChange = useMemoizedFn(
+  const handleComposerModelSelectionChange = useCallback(
     (provider: ChatProviderId, model: string): void => {
-      setSessionModelSelection(provider, model)
-    }
+      setSessionModelSelection(provider, model, { sessionId: composerDraftScopeKey })
+    },
+    [composerDraftScopeKey, setSessionModelSelection]
   )
 
   const composerOptions = useChatComposerOptions({

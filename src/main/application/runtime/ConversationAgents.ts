@@ -121,6 +121,7 @@ export class ConversationAgentBoard {
           id: `conversation:agent:${key}:${count}`,
           agentId: agent.id,
           anchorId: anchorOf(agent.executionId),
+          ...(agent.title ? { title: agent.title } : {}),
           task: agent.task.slice(0, ConversationAgentTextMaxChars),
           profile: agent.profile,
           ...(personName ? { personName } : {}),
@@ -217,6 +218,7 @@ export class ConversationAgentBoard {
     const transcript = this.transcript(childSessionId)
     const nextContent = {
       ...content,
+      title: content.title ?? current?.content.title,
       task: content.task || current?.content.task || '',
       answer: content.answer || current?.content.answer || '',
       model: current?.content.model ?? content.model ?? this.model(),

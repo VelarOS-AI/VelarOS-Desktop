@@ -118,6 +118,36 @@ void test('send returns true only when the real accepted IPC promise resolves', 
   assert.equal(await pending, true)
 })
 
+void test('the session model is sent exactly and an older send receipt cannot reset a later choice', async () => {
+  const accepted = gate()
+  const reached = gate()
+  const requests: ChatSendRequest[] = []
+  const f = fixture({
+    sendRequest: async (request) => {
+      requests.push(request)
+      reached.resolve()
+      await accepted.promise
+    },
+  })
+  updateChatSession(f.session.id, (session) => ({
+    ...session,
+    selectedProvider: 'openai',
+    selectedModel: 'original-model',
+  }))
+  const pending = f.send(submission(), { sessionId: f.session.id })
+  await reached.promise
+  assert.equal(requests[0]?.provider, 'openai')
+  assert.equal(requests[0]?.model, 'original-model')
+  assert.equal(requests[0]?.requireExactModel, true)
+  updateChatSession(f.session.id, (session) => ({ ...session, selectedModel: 'later-model' }))
+  accepted.resolve()
+  assert.equal(await pending, true)
+  assert.equal(
+    getChatState().sessions.find((session) => session.id === f.session.id)?.selectedModel,
+    'later-model'
+  )
+})
+
 void test('execution waits for the latest visible history to be committed before admission', async () => {
   const written = gate()
   const reached = gate()

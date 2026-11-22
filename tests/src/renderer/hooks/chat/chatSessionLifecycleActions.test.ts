@@ -10,6 +10,12 @@ import { Result } from '@velaros-ai/velaros/core/result'
 import { DefaultChatConfig } from '@shared/constants/config'
 
 import { queuedComposerDraftStore } from '../../../../../src/renderer/src/hooks/chat/composer/QueuedComposerDraftStore'
+import {
+  discardComposerDraft,
+  installComposerDraft,
+  preloadChatComposerReasoning,
+  snapshotComposerDraft,
+} from '../../../../../src/renderer/src/hooks/chat/composer/useChatComposerDraftState'
 import { createChatPersistenceSubscription } from '../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChatPersistence'
 import {
   useChatSessionActions,
@@ -438,6 +444,52 @@ void test('new conversations and person selection remain usable when background 
   }
   await flushSessionToDisk(id)
   assert.equal(f.disk.get(id)?.personId, f.sessions[0].personId)
+})
+
+void test('new and welcome-page conversations inherit model, reasoning, and execution modes', (t) => {
+  const f = fixture(t)
+  const previous = {
+    ...f.sessions[0],
+    selectedProvider: 'openai' as const,
+    selectedModel: 'chosen-model',
+    goalMode: true,
+    planMode: true,
+  }
+  setChatState({
+    folders: [{ ...f.folder, archivedAt: null }],
+    sessions: [previous],
+    activeSessionId: previous.id,
+  })
+  preloadChatComposerReasoning(previous.id, 'high')
+  const priorDraft = snapshotComposerDraft(previous.id)
+  assert.ok(priorDraft)
+  discardComposerDraft(previous.id)
+  installComposerDraft(previous.id, {
+    ...priorDraft,
+    input: 'previous draft',
+    files: [],
+    showThinkingProcess: true,
+  })
+
+  const newSessionId = f.actions.startNewChat()
+  f.actions.clearActiveSessionSelection()
+  const welcome = getDisplayedChatSession()
+  const created = getChatState().sessions.find((session) => session.id === newSessionId)!
+  for (const session of [created, welcome]) {
+    assert.equal(session.selectedProvider, previous.selectedProvider)
+    assert.equal(session.selectedModel, previous.selectedModel)
+    assert.equal(session.goalMode, true)
+    assert.equal(session.planMode, true)
+    assert.equal(session.personId, null)
+    const draft = snapshotComposerDraft(session.id)
+    assert.equal(draft?.thinkingDepth, 'high')
+    assert.equal(draft?.showThinkingProcess, true)
+    assert.equal(draft?.input, '')
+  }
+  assert.equal(snapshotComposerDraft(previous.id)?.input, 'previous draft')
+  t.after(() => {
+    for (const id of [previous.id, newSessionId, welcome.id]) discardComposerDraft(id)
+  })
 })
 
 void test('running sessions can be archived and deletion delegates cancellation to Main', async (t) => {

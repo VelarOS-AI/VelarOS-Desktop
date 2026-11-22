@@ -21,6 +21,7 @@ import {
   describeThisDevice,
   readMachineIdentifier,
 } from '../../infrastructure/native/AccountDevice'
+import { fetchThroughSystemProxy } from '../../infrastructure/native/SystemHttpTransport'
 import { createFileSecureStorage } from '../../infrastructure/storage/FileSecureStorage'
 
 import { assembleProductAnalyticsConsent, productAnalyticsMetrics } from './RendererIntegration'
@@ -53,6 +54,7 @@ export function assembleAccount(deps: {
           'https://8.152.209.233/velaros-desktop-routing.global.json',
         ]
   const cloudEndpointResolver = createCloudEndpointResolver({
+    fetchImpl: fetchThroughSystemProxy,
     market: cloudMarket,
     embeddedBaseUrl: deploymentConfiguration.cloudBaseUrl,
     // 显式环境变量只用于本地/预发覆盖；生产默认走签名路由清单。
@@ -91,7 +93,7 @@ export function assembleAccount(deps: {
     http: httpClient,
     tokens: cloudAccountStore,
     openExternal: (url) => shell.openExternal(url),
-    fetch,
+    fetch: fetchThroughSystemProxy,
     sessionAccess,
     isActivelyUsed: () =>
       BrowserWindow.getAllWindows().some((window) => !window.isDestroyed() && window.isFocused()) &&

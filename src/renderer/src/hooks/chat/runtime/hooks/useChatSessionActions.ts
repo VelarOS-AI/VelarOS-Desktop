@@ -11,6 +11,7 @@ import { deletePersistedChatSession } from '@/hooks/chat/runtime/ipc/chatSession
 import { chatSessionLifecycleOperations } from '@/hooks/chat/runtime/models/chatSessionLifecycleOperations'
 import {
   chatStore,
+  clearChatSessionSelection,
   ensureCurrentChatSession as ensureCurrentSession,
   getChatState,
   getDisplayedChatSession,
@@ -20,7 +21,10 @@ import {
 import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
 import { readMessage } from '@/i18n/core/i18n.shared'
 
-import { discardComposerDraft } from '../../composer/useChatComposerDraftState'
+import {
+  discardComposerDraft,
+  inheritComposerConfiguration,
+} from '../../composer/useChatComposerDraftState'
 import type { SidebarFolderMemberMoveRequest } from '../../state/session/chatFolderState'
 import {
   archiveFolderInChatState,
@@ -38,7 +42,10 @@ import {
   unarchiveFolderInChatState,
   unarchiveFolderMemberInChatState,
 } from '../../state/session/chatFolderState'
-import { createSession } from '../../state/session/chatSessionFactories'
+import {
+  createSession,
+  inheritChatSessionConfiguration,
+} from '../../state/session/chatSessionFactories'
 
 import type { StartNewChatOptions } from './useChat/chatContext'
 
@@ -97,7 +104,9 @@ export function useChatSessionActions({
   )
   const startNewChat = useCallback(
     (options: StartNewChatOptions = {}): string => {
-      const session = createSession(options)
+      const previous = getDisplayedChatSession()
+      const session = createSession({ ...inheritChatSessionConfiguration(previous), ...options })
+      inheritComposerConfiguration(previous.id, session.id, session.goalMode, session.planMode)
       setChatState((state) => ({
         ...state,
         sessions: sortSessions([session, ...state.sessions]),
@@ -146,7 +155,9 @@ export function useChatSessionActions({
   const clearActiveSessionSelection = useCallback((): void => {
     if (!getChatState().activeSessionId) return
 
-    setChatState((prev) => (prev.activeSessionId ? { ...prev, activeSessionId: null } : prev))
+    const previous = getDisplayedChatSession()
+    const sessionId = clearChatSessionSelection(previous)
+    inheritComposerConfiguration(previous.id, sessionId, previous.goalMode, previous.planMode)
     bumpConversationVersion()
   }, [bumpConversationVersion])
 

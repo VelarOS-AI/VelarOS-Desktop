@@ -44,6 +44,13 @@ assert.equal(formatWorkspacePathForDisplay(`cd ${base} && node ./run.mjs`, roots
 assert.equal(resolveWorkspacePath('src/File.ts', base), `${base}/src/File.ts`)
 assert.equal(resolveWorkspacePath('node ./run.mjs', base), 'node ./run.mjs')
 
+const rootFileUrl = platform === 'win32' ? `file:///${base}` : `file://${base}`
+const linkedFile = resolveWorkspacePath(`${rootFileUrl}/%E6%8A%A5%E5%91%8A%20%2520.txt`, base)
+assert.equal(linkedFile, `${base}/报告 %20.txt`)
+assert.equal(resolveWorkspacePath(linkedFile, base), linkedFile)
+assert.equal(findWorkspaceRootForPath(linkedFile, roots), root)
+assert.equal(resolveWorkspacePath('file://server/share/report.txt', base), 'file://server/share/report.txt')
+
 const literalEllipsis = `${base}/.../reports/File.ts`
 const otherReport = `${base}/out/reports/File.ts`
 assert.equal(resolveWorkspacePath(literalEllipsis, base, [otherReport, literalEllipsis]), literalEllipsis)

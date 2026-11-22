@@ -6,11 +6,9 @@
 import type { ChatConfig } from '@velaros/ipc'
 import type { AppLocale } from '@velaros/ipc/protocol'
 
-import type {
-  AgentProviderRuntimeConfig,
-  ChatProviderId,
-} from '@velaros-ai/velaros/model/contracts'
+import type { AgentProviderRuntimeConfig } from '@velaros-ai/velaros/model/contracts'
 
+import type { UseChatReturn } from '@/hooks/chat/runtime/hooks/useChat/chatContext'
 import type {
   ChatComposerSubmission,
   ChatMessage,
@@ -33,7 +31,7 @@ export interface UseChatPageComposerSurfaceParams {
     submission: ChatComposerSubmission,
     options?: { sessionId?: LooseOptional<string> }
   ) => Promise<boolean>
-  setSessionModelSelection: (provider: ChatProviderId, model: string) => void
+  setSessionModelSelection: UseChatReturn['setSessionModelSelection']
   setSessionGoalMode: (enabled: ChatSession['goalMode']) => void
   stopStreaming: () => void
   validateBeforeSend: () => Promise<boolean>

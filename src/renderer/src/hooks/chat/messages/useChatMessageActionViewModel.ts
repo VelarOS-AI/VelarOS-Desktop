@@ -39,6 +39,7 @@ interface UseChatMessageActionViewModelReturn {
   formatPathForDisplay: (path: string) => string
   hasActionItems: boolean
   openPathInLight: (path: string) => Promise<void>
+  revealMessagePath: (path: string) => Promise<void>
 }
 
 export function useChatMessageActionViewModel({
@@ -112,7 +113,6 @@ export function useChatMessageActionViewModel({
   )
   const revealMessagePath = useCallback(
     async (path: string): Promise<void> => {
-      if (onOpenProjectPath) return openPathInLight(path)
       const resolvedPath = resolveMessagePath(path)
 
       try {
@@ -122,7 +122,7 @@ export function useChatMessageActionViewModel({
         notifyOpenError(error)
       }
     },
-    [notifyOpenError, onOpenProjectPath, openPathInLight, resolveMessagePath, sessionId]
+    [notifyOpenError, resolveMessagePath, sessionId]
   )
   const handleOpenAction = useCallback(
     (item: ConversationActionItem): void => {
@@ -165,5 +165,6 @@ export function useChatMessageActionViewModel({
     formatPathForDisplay,
     hasActionItems: actionItems.length > 0,
     openPathInLight,
+    revealMessagePath,
   }
 }

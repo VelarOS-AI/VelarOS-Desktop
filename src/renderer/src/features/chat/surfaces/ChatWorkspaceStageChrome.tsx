@@ -35,9 +35,6 @@ import styles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
 const ProjectFileStage = lazy(async () => ({
   default: (await import('@/features/workbench/ProjectFileStage')).ProjectFileStage,
 }))
-const LocalFileStage = lazy(async () => ({
-  default: (await import('@/features/workbench/LocalFileStage')).LocalFileStage,
-}))
 const WorkerAgentSidebar = lazy(async () => ({
   default: (await import('@/components/chat/conversation/worker-threads/WorkerAgentSidebar'))
     .WorkerAgentSidebar,
@@ -49,9 +46,6 @@ interface Props {
   debugOpen: boolean
   projectRoots: ProjectRootEntry[]
   projectRoot: Nullable<string>
-  requestedPath: Nullable<string>
-  onRequestedPathConsumed(): void
-  onOpenProjectPath?(path: string): unknown
   workerThreads: ChatWorkerThread[]
   onOpenBrowserLink(url: string): Promise<void>
 }
@@ -62,9 +56,6 @@ export function ChatWorkspaceStageChrome({
   debugOpen,
   projectRoots,
   projectRoot,
-  requestedPath,
-  onRequestedPathConsumed,
-  onOpenProjectPath,
   workerThreads,
   onOpenBrowserLink,
 }: Props): ReactElement {
@@ -80,6 +71,7 @@ export function ChatWorkspaceStageChrome({
     id: null,
     scrollRequest: 0,
   })
+  const [requestedFiles, setRequestedFiles] = useState<Array<{ path: string }>>([])
   const [fileChange, setFileChange] = useState<Nullable<FileChangeSummaryListEntry>>(null)
   const [review, setReview] = useState<Nullable<FileChangeSummaryListEntry[]>>(null)
   const hasStage = filesMounted || open
@@ -99,6 +91,18 @@ export function ChatWorkspaceStageChrome({
   useEffect(() => {
     if (projectRoot) setFilePanelOpen(true)
   }, [projectRoot])
+  const openProjectPath = useCallback(
+    (path: string): void => {
+      setRequestedFiles((current) => [...current, { path }])
+      if (!layout.isFilePanelInline) setFilePanelOpen(false)
+      revealFiles()
+    },
+    [layout.isFilePanelInline, revealFiles]
+  )
+  const consumeRequestedFiles = useCallback((dispatched: ReadonlyArray<{ path: string }>): void => {
+    const consumed = new Set(dispatched)
+    setRequestedFiles((current) => current.filter((request) => !consumed.has(request)))
+  }, [])
   const openFileChange = useCallback(
     (entry: FileChangeSummaryListEntry): void => {
       setReview(null)
@@ -117,7 +121,7 @@ export function ChatWorkspaceStageChrome({
   )
   const fileActions = {
     onOpenFileChange: openFileChange,
-    onOpenProjectPath,
+    onOpenProjectPath: openProjectPath,
     onReviewFileChanges: reviewFiles,
   }
   const selectedRoot = projectRoot
@@ -218,32 +222,23 @@ export function ChatWorkspaceStageChrome({
               {(filesMounted || filesOpen) && (
                 <div className={styles.fileStageBody} hidden={!filesOpen}>
                   <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
-                    {selectedRoot ? (
-                      <ProjectFileStage
-                        key={`${sessionId}:${selectedRoot}`}
-                        sessionId={sessionId}
-                        workspaceRootPath={selectedRoot}
-                        requestedWorkspacePath={requestedPath}
-                        activeWorkspacePath={requestedPath}
-                        requestedFileChangeEntry={fileChange}
-                        requestedReviewFileChangeEntries={review}
-                        embeddedChrome={{
-                          filePanelWidth: layout.filePanelWidth,
-                          isFilePanelInline: layout.isFilePanelInline,
-                          isFilePanelOpen: filePanelOpen,
-                          onFilePanelResizePointerDown: layout.onFilePanelResizePointerDown,
-                        }}
-                        onRequestedFileChangeConsumed={() => setFileChange(null)}
-                        onRequestedReviewFileChangesConsumed={() => setReview(null)}
-                        onRequestedWorkspacePathConsumed={onRequestedPathConsumed}
-                      />
-                    ) : (
-                      <LocalFileStage
-                        sessionId={sessionId}
-                        requestedWorkspacePath={requestedPath}
-                        onRequestedWorkspacePathConsumed={onRequestedPathConsumed}
-                      />
-                    )}
+                    <ProjectFileStage
+                      sessionId={sessionId}
+                      workspaceRootPath={selectedRoot}
+                      projectRoots={projectRoots}
+                      requestedFiles={requestedFiles}
+                      requestedFileChangeEntry={fileChange}
+                      requestedReviewFileChangeEntries={review}
+                      embeddedChrome={{
+                        filePanelWidth: layout.filePanelWidth,
+                        isFilePanelInline: layout.isFilePanelInline,
+                        isFilePanelOpen: filePanelOpen,
+                        onFilePanelResizePointerDown: layout.onFilePanelResizePointerDown,
+                      }}
+                      onRequestedFileChangeConsumed={() => setFileChange(null)}
+                      onRequestedReviewFileChangesConsumed={() => setReview(null)}
+                      onRequestedFilesConsumed={consumeRequestedFiles}
+                    />
                   </Suspense>
                 </div>
               )}

@@ -214,6 +214,7 @@ export function applyConversationAgentToSession(
   const thread: ChatWorkerThread = {
     threadId: payload.id,
     title:
+      payload.title ||
       (resumesInterrupted && prior?.title) ||
       previous?.title ||
       payload.task

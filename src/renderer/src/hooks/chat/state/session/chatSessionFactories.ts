@@ -70,6 +70,14 @@ interface CreateSessionOptions {
   planMode?: boolean
 }
 
+/** 新对话从当前对话取得独立的模型与执行模式配置。 */
+export function inheritChatSessionConfiguration(
+  session: ChatSession
+): Pick<ChatSession, 'selectedProvider' | 'selectedModel' | 'goalMode' | 'planMode'> {
+  const { selectedProvider, selectedModel, goalMode, planMode } = session
+  return { selectedProvider, selectedModel, goalMode, planMode }
+}
+
 /** 人员与能力由执行装配，基础会话没有资源类型或附加指令。 */
 export function createSession(options: CreateSessionOptions = {}): ChatSession {
   const createdAt = options.createdAt ?? Date.now()

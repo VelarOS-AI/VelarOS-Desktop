@@ -293,6 +293,16 @@ void test('resuming an interrupted child preserves its task title and old run ti
   assert.equal(replay.workerThreads[1]!.title, thread.title)
 })
 
+void test('explicit titles label each activation independently of the task text and prior run', () => {
+  const initial = agent(createSession(), { title: '启动调研' })
+  const continued = agent(initial, { ...resumed, title: '核对资料' })
+  assert.deepEqual(
+    continued.workerThreads.map((thread) => thread.title),
+    ['启动调研', '核对资料']
+  )
+  assert.equal(continued.workerThreads[1]!.input, resumed.task)
+})
+
 void test('late history repairs the continuation title and replayed timestamp', () => {
   const initial = agent(createSession())
   const pending = agent(initial, { ...resumed, activity: [] })

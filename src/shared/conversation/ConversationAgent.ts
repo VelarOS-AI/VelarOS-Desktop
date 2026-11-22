@@ -41,6 +41,8 @@ export interface ConversationAgentProjection {
   agentId: string
   /** 派发或续跑它的那张脚本卡；对不上时为 null，界面按时间落位。 */
   anchorId: Nullable<string>
+  /** 本次派发或续跑指定的展示标题。 */
+  title?: string
   /** 交代的任务（续跑时是这一段的说明），有界。 */
   task: string
   /** 选用的子任务配置名。 */
@@ -82,6 +84,8 @@ export function isConversationAgentProjection(
     value.id.startsWith('conversation:agent:') &&
     isNonBlankString(value.agentId) &&
     (isNull(value.anchorId) || isString(value.anchorId)) &&
+    (isUndefined(value.title) ||
+      (isNonBlankString(value.title) && value.title.length <= ConversationAgentTextMaxChars)) &&
     isString(value.task) &&
     value.task.length <= ConversationAgentTextMaxChars &&
     isString(value.profile) &&

@@ -1,6 +1,6 @@
 import { type ProjectRootEntry } from '@velaros/ipc'
 
-import { assertPresent, isBlank, isEmpty, toNullable } from '@velaros-ai/velaros/core'
+import { assertPresent, isBlank, isEmpty, Log, toNullable } from '@velaros-ai/velaros/core'
 import { currentPlatform as platformCompatibility } from '@velaros-ai/velaros/core/platform'
 
 function looksLikeShellCommandText(value: string): boolean {
@@ -83,6 +83,7 @@ export function resolveWorkspacePath(
   candidatePaths: readonly string[] = []
 ): string {
   const normalizedPath = path.trim()
+  if (/^file:/iu.test(normalizedPath)) return decodeLocalFileUrl(normalizedPath) ?? normalizedPath
   // 完整路径和字面省略号目录拥有自身身份，不能被展示后缀补全改成另一目标。
   if (
     !normalizedPath ||
@@ -105,6 +106,23 @@ export function resolveWorkspacePath(
     normalizedRoot,
     platformCompatibility.stripLeadingPathTextSeparators(normalizedPath)
   )
+}
+
+/** 文件卡也可能直接提交 URI；只在入口解码本机路径，保留原生文件名里的百分号。 */
+function decodeLocalFileUrl(value: string): Nullable<string> {
+  if (!/^file:\//iu.test(value) || /[\\\p{Cc}]/u.test(value) || !URL.canParse(value)) return null
+  const url = new URL(value)
+  if (url.hostname || url.search || url.hash || url.pathname.startsWith('//')) return null
+  if (/%(?:2f|5c|00)/iu.test(url.pathname)) return null
+
+  try {
+    const path = decodeURIComponent(url.pathname)
+    if (/\p{Cc}/u.test(path)) return null
+    return /^\/[A-Za-z]:\//u.test(path) ? path.slice(1) : path
+  } catch (error) {
+    Log.tag('WorkspacePath').debug('文件链接包含无效的 UTF-8 路径', { error })
+    return null
+  }
 }
 
 function getSortedProjectRoots(projectRoots: readonly ProjectRootEntry[]): ProjectRootEntry[] {

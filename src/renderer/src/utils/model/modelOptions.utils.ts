@@ -183,6 +183,12 @@ export function getCloudManagedModelSelectionValue(
   useCase?: CloudManagedModelUseCase,
   sessionModel?: string
 ): string {
+  const explicitModel = sessionModel?.trim()
+  if (!useCase && explicitModel)
+    return managedModel.providerId === 'velaros'
+      ? toVelarManagedModelOptionValue(explicitModel)
+      : explicitModel
+
   if (managedModel.providerId === 'velaros')
     return getVelarManagedModelSelectionValue(managedModel, useCase, sessionModel)
 
@@ -247,10 +253,12 @@ export function resolveEffectiveProviderModelSelection({
 }): Nullable<ChatConfig> {
   const provider = selectedProvider ?? config?.provider
   if (!provider) return null
+  const explicitModel = selectedModel.trim()
+  if (explicitModel) return { provider, model: explicitModel }
   const runtimeConfig = providerRuntimeConfigs.find((runtime) => runtime.provider === provider)
   const defaultModel =
     config && provider === config.provider ? config.model : runtimeConfig?.defaultModel
-  const requestedModel = selectedModel.trim() || defaultModel || ''
+  const requestedModel = defaultModel || ''
   const preset = listDesktopModelProviderPresets(providerRuntimeConfigs).find(
     (entry) => entry.id === provider
   )
@@ -287,57 +295,75 @@ export function buildAvailableProviderModelOptions({
   })
   const resolvedManagedModels = managedModels ?? []
 
-  return listDesktopModelProviderPresets(providerRuntimeConfigs).flatMap(
-    (preset): ProviderModelSelectOption[] => {
-      const managed = preset.managedByCloud
-        ? resolvedManagedModels.find((entry) => entry.providerId === preset.id)
-        : undefined
-      const runtime = resolveDesktopProviderRuntimeConfig(preset.id, providerRuntimeConfigs)
-      let models: ModelSelectOption[]
-      if (preset.managedByCloud) {
-        if (!managed || !managed.enabled || managed.unavailableReason === 'not-authorized')
-          return []
-        models = buildCloudManagedModelOptions(managed, t, undefined).filter(
-          (model) => !model.disabled
-        )
-      } else {
-        if (
-          !runtime.enabled ||
-          (!preset.apiKeyOptional && isEmpty((runtime.apiKey || preset.defaultApiKey || '').trim()))
-        )
-          return []
-        const catalog = providerCatalogs[preset.id]
-        if (!catalog || catalog.provider !== preset.id) return []
-        const signature = getProviderValidationSignature(
-          preset.id,
-          runtime.apiKey || preset.defaultApiKey || '',
-          runtime.baseURL || preset.defaultBaseURL
-        )
-        if (getCachedProviderValidation(signature)?.status !== 'valid') return []
-        models = getDesktopAvailableProviderModels(catalog).map((entry) => ({
-          value: entry.id.trim(),
-          label: entry.label || entry.id.trim(),
-          disabled: false,
-        }))
-      }
-      if (isEmpty(models)) return []
-      const preferred = managed
-        ? getCloudManagedModelSelectionValue(managed, undefined, selectedModel)
-        : effectiveSelection && effectiveSelection.provider === preset.id
-          ? effectiveSelection.model
-          : runtime.defaultModel
-      const defaultModel = models.some((model) => model.value === preferred)
-        ? preferred
-        : models[0].value
-      return [
-        {
-          value: preset.id,
-          label: preset.label,
-          description: preset.description,
-          defaultModel,
-          models,
-        },
-      ]
+  const presets = listDesktopModelProviderPresets(providerRuntimeConfigs)
+  const options = presets.flatMap((preset): ProviderModelSelectOption[] => {
+    const managed = preset.managedByCloud
+      ? resolvedManagedModels.find((entry) => entry.providerId === preset.id)
+      : undefined
+    const runtime = resolveDesktopProviderRuntimeConfig(preset.id, providerRuntimeConfigs)
+    let models: ModelSelectOption[]
+    if (preset.managedByCloud) {
+      if (!managed || !managed.enabled || managed.unavailableReason === 'not-authorized') return []
+      models = buildCloudManagedModelOptions(managed, t, undefined).filter(
+        (model) => !model.disabled
+      )
+    } else {
+      if (
+        !runtime.enabled ||
+        (!preset.apiKeyOptional && isEmpty((runtime.apiKey || preset.defaultApiKey || '').trim()))
+      )
+        return []
+      const catalog = providerCatalogs[preset.id]
+      if (!catalog || catalog.provider !== preset.id) return []
+      const signature = getProviderValidationSignature(
+        preset.id,
+        runtime.apiKey || preset.defaultApiKey || '',
+        runtime.baseURL || preset.defaultBaseURL
+      )
+      if (getCachedProviderValidation(signature)?.status !== 'valid') return []
+      models = getDesktopAvailableProviderModels(catalog).map((entry) => ({
+        value: entry.id.trim(),
+        label: entry.label || entry.id.trim(),
+        disabled: false,
+      }))
     }
-  )
+    if (isEmpty(models)) return []
+    const sessionModel = effectiveSelection?.provider === preset.id ? selectedModel : undefined
+    const preferred = managed
+      ? getCloudManagedModelSelectionValue(managed, undefined, sessionModel)
+      : effectiveSelection && effectiveSelection.provider === preset.id
+        ? effectiveSelection.model
+        : runtime.defaultModel
+    const defaultModel = models.some((model) => model.value === preferred)
+      ? preferred
+      : models[0].value
+    return [
+      {
+        value: preset.id,
+        label: preset.label,
+        description: preset.description,
+        defaultModel,
+        models,
+      },
+    ]
+  })
+  if (!effectiveSelection || !selectedModel.trim()) return options
+
+  const { provider, model } = effectiveSelection
+  const managed = resolvedManagedModels.find((entry) => entry.providerId === provider)
+  const value = managed?.providerId === 'velaros' ? toVelarManagedModelOptionValue(model) : model
+  const availableProvider = options.find((entry) => entry.value === provider)
+  if (availableProvider?.models.some((option) => option.value === value)) return options
+
+  // 目录暂时缺席时保留当前模型的显示与身份；用户仍可明确选择其它可用模型。
+  const retained = { value, label: model, disabled: true }
+  if (availableProvider) availableProvider.models.push(retained)
+  else
+    options.unshift({
+      value: provider,
+      label: presets.find((preset) => preset.id === provider)?.label ?? provider,
+      defaultModel: value,
+      models: [retained],
+    })
+  return options
 }

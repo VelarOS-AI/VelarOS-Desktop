@@ -50,17 +50,14 @@ function createResolver() {
   return createExecutionChatConfigResolver(createTestModelProviderCollection([ProviderManifest]))
 }
 
-void test('rejects an unavailable exact model instead of falling back to the provider default', () => {
+void test('an explicit model outside the static recommendations is sent as requested', () => {
   const resolve = createResolver()
-  assert.throws(
-    () =>
-      resolve(chatConfig, systemConfig, {
-        provider: FixtureProvider,
-        model: 'missing-model',
-        requireExactModel: true,
-      }),
-    /\u6307\u5b9a\u6a21\u578b fixture-provider\/missing-model \u4e0d\u53ef\u7528\u3002/u
-  )
+  const result = resolve(chatConfig, systemConfig, {
+    provider: FixtureProvider,
+    model: 'remote-model',
+    requireExactModel: true,
+  })
+  assert.deepEqual(result, { provider: FixtureProvider, model: 'remote-model' })
 })
 
 void test('accepts an explicitly configured exact provider and model', () => {

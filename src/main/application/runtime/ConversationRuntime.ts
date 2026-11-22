@@ -1352,41 +1352,39 @@ export class ConversationRuntime implements ConversationRuntimeApi {
             inputId: event.inputId,
           })
         break
-      case 'rejected':
-        run.requestRecovery = {
-          attempt: (run.requestRecovery?.attempt ?? 0) + 1,
+      case 'model-retry':
+        run.isReconnecting = true
+        sink.handleExecutionState({
+          kind: 'reconnecting',
+          attempt: event.attempt,
+          maxAttempts: event.maxAttempts,
           message: event.message,
-        }
+        })
         break
       case 'turn':
-        if (run.presentation?.turn === prior?.turn) break
-        // 新请求证明运行时实际选择了恢复；仅被拒而直接失败时不虚报重连。
-        if (run.requestRecovery) {
-          sink.handleExecutionState({
-            kind: 'reconnecting',
-            ...run.requestRecovery,
-          })
-          break
-        }
+        if (run.isReconnecting || run.presentation?.turn === prior?.turn) break
         sink.handleExecutionState({
           kind: 'turn-start',
           turn: run.presentation?.turn ?? 0,
         })
         break
       case 'accepted':
-        run.requestRecovery = undefined
-        if (run.presentation?.messages.length === prior?.messages.length) break
+        if (!run.isReconnecting && run.presentation?.messages.length === prior?.messages.length)
+          break
+        run.isReconnecting = false
         sink.handleExecutionState({
           kind: 'turn-end',
           turn: run.presentation?.turn ?? 0,
         })
         break
       case 'text':
-        if (!prior?.preview && !run.requestRecovery)
+        if (run.isReconnecting || !prior?.preview) {
+          run.isReconnecting = false
           sink.handleExecutionState({
             kind: 'phase',
             teamPhase: 'synthesizing',
           })
+        }
         break
       case 'interaction':
         this.interactions.get(run)?.open(event.runId, event.request)
@@ -1401,7 +1399,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         break
       case 'state':
         // 每次传输重发都会紧跟 thinking；响应接受前不能用它抹掉恢复进度。
-        if (event.status === 'thinking' && run.requestRecovery) break
+        if (event.status === 'thinking' && run.isReconnecting) break
         if (event.status === 'thinking' || event.status === 'executing')
           sink.handleExecutionState({
             kind: 'phase',

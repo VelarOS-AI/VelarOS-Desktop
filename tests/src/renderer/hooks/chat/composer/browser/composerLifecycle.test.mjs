@@ -7,7 +7,7 @@ import { withRendererBrowser } from '../../../../fixtures/rendererBrowser.mjs'
 const fixturePath = '/tests/src/renderer/hooks/chat/composer/browser/index.html'
 const boundaryModules = {
   '@/ipc':
-    'export const resolveDroppedFilePath = () => ""; export const rendererIpc = { settings: { listFeatures: (...args) => window.composerLifecycle.ipc.settings.listFeatures(...args), onFeaturesChanged: (...args) => window.composerLifecycle.ipc.settings.onFeaturesChanged(...args), listProviderModels: (...args) => window.composerLifecycle.ipc.settings.listProviderModels(...args) } }',
+    'export const rendererIpcAvailable = true; export const resolveDroppedFilePath = () => ""; export const rendererIpc = { settings: { listFeatures: (...args) => window.composerLifecycle.ipc.settings.listFeatures(...args), onFeaturesChanged: (...args) => window.composerLifecycle.ipc.settings.onFeaturesChanged(...args), listProviderModels: (...args) => window.composerLifecycle.ipc.settings.listProviderModels(...args) } }',
   '@/contexts/GlobalMessageContext':
     'export function useGlobalMessage() { return window.composerLifecycle.message }',
   '@/i18n/core/I18nContext':
@@ -200,6 +200,18 @@ test(
       const state = await snapshot(page)
       assert.equal(state.status, 'running')
       assert.deepEqual(state.sends, [])
+      await page.evaluate(() => window.composerLifecycle.updateProvider({ enabled: false }))
+      assert.equal((await snapshot(page)).visibleModel, 'next-model')
+      assert.equal((await snapshot(page)).model, 'next-model')
+      await page.evaluate(() => {
+        window.composerLifecycle.mount('default-model-selection', '')
+        window.composerLifecycle.updateProvider({ enabled: true, defaultModel: 'remote-default' })
+      })
+      await page.waitForFunction(() =>
+        window.composerLifecycle.snapshot().models.includes('next-model')
+      )
+      assert.equal((await snapshot(page)).model, '')
+      assert.equal((await snapshot(page)).visibleModel, 'remote-default')
       assert.deepEqual(errors, [])
     })
   }

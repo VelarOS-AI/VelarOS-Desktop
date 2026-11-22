@@ -10,7 +10,7 @@ const root = createRoot(document.getElementById('root'))
 const operations = new Map()
 const sends = []
 const notices = []
-const providerRuntimeConfigs = [
+let providerRuntimeConfigs = [
   {
     provider: 'openai',
     enabled: true,
@@ -86,11 +86,11 @@ function Probe() {
 function render() {
   flushSync(() => root.render(<Probe />))
 }
-function mount(id) {
+function mount(id, selectedModel = 'fixture-model') {
   session = createSession({
     id,
     selectedProvider: 'openai',
-    selectedModel: 'fixture-model',
+    selectedModel,
     space: 'system',
   })
   validation = true
@@ -184,8 +184,13 @@ window.composerLifecycle = {
   },
   chooseModel: (model) =>
     flushSync(() => surface.composerOptions.modelSelector.onChange('openai', model)),
+  updateProvider(patch) {
+    providerRuntimeConfigs = providerRuntimeConfigs.map((config) => ({ ...config, ...patch }))
+    render()
+  },
   snapshot: () => ({
     model: session.selectedModel,
+    visibleModel: surface.composerOptions.modelSelector?.model,
     models:
       surface.composerOptions.modelSelector?.providers.flatMap((provider) =>
         provider.models.map((model) => model.value)
