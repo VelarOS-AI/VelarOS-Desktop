@@ -24,7 +24,7 @@ const boundaryModules = {
   `,
   '@/runtime/account/CloudAccountContext': `export const useCloudAccount = () => ({state:{status:'ready',snapshot:{account:{id:'fixture-account'}}}})`,
   '@/contexts/GlobalMessageContext': `export const useGlobalMessage = () => ({error: value => window.controlsProof.notices.push(value)})`,
-  '@/hooks/app/provider/AppConfigProvider': `export const useRendererPreferences = () => ({debugFeaturesEnabled:false})`,
+  '@/hooks/app/provider/AppConfigProvider': `export const useRendererPreferences = () => ({debugFeaturesEnabled:true})`,
   '@/features/chat/surfaces/WorkspaceNotebook': `export const WorkspaceNotebook = () => null`,
   '@/features/codeViewer/CodeViewerCodePane': `
     import { createElement, useEffect } from 'react'
@@ -38,7 +38,7 @@ const boundaryModules = {
 }
 
 test(
-  'top-bar tools and flat bindings keep browser access and file drafts available',
+  'split top-bar bindings and tools preserve browser access and file drafts',
   { timeout: 90_000 },
   async () => {
     const screenshots = resolve('.velaros/workspace/workbench-controls')
@@ -54,41 +54,57 @@ test(
         page.setDefaultTimeout(6_000)
         await page.setViewportSize({ width: 1280, height: 800 })
         await page.goto(url)
-        const entry = page.getByRole('button', { name: '工作台', exact: true })
         const toolbar = page.locator('.controls-toolbar')
-        await entry.waitFor()
-        assert.equal(await toolbar.locator('button').count(), 3)
-        await entry.click()
-        await page.getByText('未绑定人员', { exact: true }).waitFor()
-        await page.getByText('未绑定项目', { exact: true }).waitFor()
+        const bindings = toolbar.locator('[data-tour-id="workbench-tools"]')
+        const tools = toolbar.locator('[data-tour-id="workbench-actions"]')
+        const bindPerson = bindings.getByRole('button', { name: '绑定人员', exact: true })
+        const bindProject = bindings.getByRole('button', { name: '绑定项目', exact: true })
+        const browserButton = tools.getByRole('button', { name: '浏览器', exact: true })
+        await bindPerson.waitFor()
+        assert.equal(await bindings.getByRole('button').count(), 2)
+        assert.equal(await tools.getByRole('button').count(), 4)
+        assert.equal(
+          await tools.getByRole('button').last().getAttribute('aria-label'),
+          '打开文件面板'
+        )
+        const bindingsBounds = await bindings.boundingBox()
+        const toolsBounds = await tools.boundingBox()
+        assert.ok(
+          bindingsBounds && toolsBounds && bindingsBounds.x + bindingsBounds.width < toolsBounds.x
+        )
         await page.screenshot({ path: resolve(screenshots, '01-empty.png') })
-        await toolbar.locator('[data-tour-id="chat-topbar-more"]').click()
-        await page.getByRole('menuitem', { name: '浏览器', exact: true }).click()
-        await entry.click()
-        await page.getByRole('button', { name: '绑定人员', exact: true }).click()
+        await browserButton.click()
+        const debug = tools.getByRole('button', { name: '调试面板', exact: true })
+        await debug.click()
+        assert.equal(await debug.getAttribute('aria-pressed'), 'true')
+        await debug.click()
+        assert.equal(await debug.getAttribute('aria-pressed'), 'false')
+        const consoleButton = tools.getByRole('button', { name: '控制台', exact: true })
+        await consoleButton.click()
+        assert.equal(await consoleButton.getAttribute('data-active'), 'true')
+        await bindPerson.click()
         await page.getByRole('textbox', { name: '搜索已创建的人员' }).fill('林乔')
         await page.getByRole('button', { name: /林乔 前端开发/ }).click()
-        await page
-          .getByRole('region', { name: '当前人员' })
-          .locator('strong')
-          .filter({ hasText: '林乔' })
-          .waitFor()
+        const boundPerson = bindings.getByRole('button', { name: '选择人员 · 林乔' })
+        await boundPerson.locator('img').waitFor()
         assert.equal(
           (await page.evaluate(() => window.controlsProof.snapshot())).personId,
           '4fc74129-7db7-4b1b-944a-b27af0255748'
         )
-        await page.getByRole('button', { name: '绑定项目', exact: true }).click()
+        await bindProject.click()
         const projectSearch = page.getByRole('textbox', { name: '搜索最近的项目' })
         await projectSearch.fill('桌面')
         await page.getByRole('button', { name: /桌面项目/ }).waitFor()
         assert.equal(await page.getByRole('button', { name: /历史项目/ }).count(), 0)
         await page.screenshot({ path: resolve(screenshots, '06-recent-projects.png') })
         await page.getByRole('button', { name: '选择文件夹', exact: true }).click()
+        const boundProject = bindings.getByRole('button', { name: '选择项目 · 网站项目' })
+        await boundProject.locator('svg').waitFor()
         const project = page.getByRole('button', { name: '打开项目 网站项目', exact: true })
-        await project.waitFor()
         await page.screenshot({ path: resolve(screenshots, '02-bound.png') })
+        await boundProject.click()
         await page
-          .getByRole('dialog', { name: '工作台', exact: true })
+          .getByRole('dialog', { name: '选择项目', exact: true })
           .screenshot({ path: resolve(screenshots, '02-bound-panel.png') })
         await project.click()
         await page.getByText('README.md', { exact: true }).waitFor()
@@ -151,11 +167,7 @@ test(
         )
         await page.setViewportSize({ width: 1280, height: 800 })
         await page.screenshot({ path: resolve(screenshots, '03-files.png') })
-        await entry.click()
-        await toolbar.locator('[data-tour-id="chat-topbar-more"]').click()
-        const browserButton = page.getByRole('menuitem', { name: '浏览器', exact: true })
         assert.equal(await browserButton.locator('svg circle').count(), 2)
-        await page.screenshot({ path: resolve(screenshots, '05-more.png') })
         await browserButton.click()
         const snapshot = await page.evaluate(() => window.controlsProof.snapshot())
         const browserCalls = snapshot.calls.filter(
@@ -165,26 +177,32 @@ test(
         assert.match(browserCalls[0].args[0].sessionId, /^session-/)
         assert.ok(snapshot.calls.some((call) => call.channel === 'chat:save-folder-registry'))
         assert.deepEqual(snapshot.notices, [])
-        await entry.click()
+        await boundPerson.click()
         await page.getByRole('button', { name: '解除人员绑定', exact: true }).click()
-        await page.getByText('未绑定人员', { exact: true }).waitFor()
+        await bindPerson.waitFor()
+        await boundProject.click()
         await page.getByRole('button', { name: '解除绑定', exact: true }).click()
-        await page.getByText('未绑定项目', { exact: true }).waitFor()
-        await page.getByRole('button', { name: '绑定项目', exact: true }).click()
+        await bindProject.waitFor()
         await page.getByRole('textbox', { name: '搜索最近的项目' }).fill('网站')
         await page.getByRole('button', { name: /网站项目 D:\/项目\/网站项目/ }).click()
-        await page.getByRole('button', { name: '打开项目 网站项目', exact: true }).waitFor()
+        await boundProject.waitFor()
         assert.equal(
           (await page.evaluate(() => window.controlsProof.snapshot())).calls.filter(
             (call) => call.channel === 'system:pick-directory'
           ).length,
           1
         )
-        await page.getByRole('button', { name: '解除绑定', exact: true }).click()
-        await page.getByText('未绑定项目', { exact: true }).waitFor()
+        await boundProject.click()
+        await page.getByRole('button', { name: /桌面项目 D:\/项目\/桌面项目/ }).click()
+        const secondProject = bindings.getByRole('button', { name: '选择项目 · 桌面项目' })
+        await secondProject.getByText('+1', { exact: true }).waitFor()
         await page.setViewportSize({ width: 420, height: 740 })
+        await secondProject.click()
+        await page.getByRole('button', { name: '打开项目 网站项目', exact: true }).waitFor()
         await page.screenshot({ path: resolve(screenshots, '04-narrow.png') })
-        const bounds = await page.getByRole('dialog', { name: '工作台', exact: true }).boundingBox()
+        const bounds = await page
+          .getByRole('dialog', { name: '选择项目', exact: true })
+          .boundingBox()
         assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 420)
         assert.deepEqual((await page.evaluate(() => window.controlsProof.snapshot())).unhandled, [])
         assert.deepEqual(errors, [])

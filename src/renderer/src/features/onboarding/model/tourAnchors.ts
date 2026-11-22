@@ -48,8 +48,9 @@ export const TourAnchorSelectors = {
   'chat-add-menu-trigger': '[data-tour-id="chat-add-menu-trigger"]',
   'chat-add-menu': '[data-tour-id="chat-add-menu"]',
   'chat-result-link': '[data-tour-id="chat-result-link"]',
-  /** 统一工作台的人员、浏览器和项目入口。 */
+  /** 左侧绑定入口和右侧工具栏各自高亮。 */
   'workbench-tools': '[data-tour-id="workbench-tools"]',
+  'workbench-actions': '[data-tour-id="workbench-actions"]',
 } as const satisfies Record<string, string>
 
 export type TourAnchorId = keyof typeof TourAnchorSelectors

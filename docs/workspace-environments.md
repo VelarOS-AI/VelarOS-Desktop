@@ -14,7 +14,7 @@
 
 Node 使用会话受管的基础目录，首次执行后固定。绑定项目、切换当前展示项目及打开文件都不会改变 cwd、人员或执行绑定；模型通过绝对路径处理项目和其他本机文件。
 
-顶部项目入口可以绑定多个目录。`WorkspaceRootService` 持有本机会话资源状态，`ConversationResourceStore` 将 `projectRoots` 与 `activeProjectRoot` 保存到 Main 的会话目录 `resources.json`。重启后从该文件恢复，不由渲染缓存重建。当前活动根只决定文件视图，移除绑定不删除项目文件。
+顶栏左侧的项目入口可以绑定多个目录，并显示当前项目的图标和名称。`WorkspaceRootService` 持有本机会话资源状态，`ConversationResourceStore` 将 `projectRoots` 与 `activeProjectRoot` 保存到 Main 的会话目录 `resources.json`。重启后从该文件恢复，不由渲染缓存重建。当前活动根只决定文件视图，移除绑定不删除项目文件。
 
 `ExecutionWorkbench` 复用聊天、项目文件和本地文件展示组件。文件标签保留编码、换行、光标、滚动位置与撤销记录；保存核对打开时的磁盘哈希，发现外部修改时提示冲突。截断文件和历史差异只读。跨根文件预览携带自己的项目路径，不改写活动项目或绑定；切换会话清理预览，迟到读取不覆盖新请求。
 
@@ -22,7 +22,7 @@ Node 使用会话受管的基础目录，首次执行后固定。绑定项目、
 
 ## 独立浏览器窗口
 
-更多菜单中的浏览器入口通过 `rendererIpc.browser.showSessionWindow(sessionId)` 打开当前产品会话的独立窗口。主任务首次交互时自动唤起，并和用户共用 `BrowserSessionWindows` 接入的同一 `webview` 页面。窗口关闭只隐藏，保留表单、导航及页面内状态；本轮可以显式再次唤起。离开站点、删除会话或退出应用时释放页面。
+顶栏右侧的浏览器按钮通过 `rendererIpc.browser.showSessionWindow(sessionId)` 打开当前产品会话的独立窗口。主任务首次交互时自动唤起，并和用户共用 `BrowserSessionWindows` 接入的同一 `webview` 页面。窗口关闭只隐藏，保留表单、导航及页面内状态；本轮可以显式再次唤起。离开站点、删除会话或退出应用时释放页面。
 
 窗口使用独立 `#/browser` 轻量路由，提供地址输入、后退、前进与刷新，不恢复聊天记录或运行主应用启动序列。显示按钮不加载能力，隐藏窗口也不阻止模型继续操作已绑定的页面。
 

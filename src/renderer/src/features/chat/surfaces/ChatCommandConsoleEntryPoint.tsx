@@ -27,13 +27,11 @@ function awaitingInput(tasks: readonly SystemBackgroundTaskRecord[]): SystemBack
 
 /**
  * PERF GUARD: 常驻入口只保留窗口位，外加一个后台任务起停的监听：Agent 起了等用户输入的交互式命令时
- * 打开命令台（已经开着就聚焦）并选中它，用户在它的终端里打字；同时数当前会话还有几条收输入，菜单入口挂角标。
+ * 打开命令台（已经开着就聚焦）并选中它，用户在它的终端里打字。当前会话等待输入的任务数交给顶栏显示。
  * 命令详情、终端与原生子窗在首次打开后加载。
  * 不要让 ChatPage 直接渲染 ChatCommandConsoleSurface，否则关闭状态也会加载完整命令台。
  *
- * 触发按钮**只有一份**，在顶栏的「⋯」溢出菜单里（`ChatTopBarOverflowMenu`）。它与本组件
- * 隔着一整棵浮层子树，因此窗口位住在模块级 store 里，不在这里 useState——见
- * `chatCommandConsoleOpenStore` 的判决。
+ * 顶栏的 `ChatTopBarControls` 通过 `chatCommandConsoleOpenStore` 向工作台发出打开请求。
  */
 export function ChatCommandConsoleEntryPoint({
   sessionId,

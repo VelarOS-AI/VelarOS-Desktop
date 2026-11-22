@@ -3,7 +3,10 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { getTourAnchorScrollBlock } from '../../../../../src/renderer/src/features/onboarding/model/tourAnchors'
+import {
+  getTourAnchorScrollBlock,
+  TourAnchorSelectors,
+} from '../../../../../src/renderer/src/features/onboarding/model/tourAnchors'
 import {
   advanceTour,
   getTourCurrentStep,
@@ -28,7 +31,7 @@ function readRendererSources(): Array<{ path: string; text: string }> {
 void describe('new user tour', () => {
   void test('keeps the stable first-run tour short and deterministic', () => {
     assert.equal(NewUserTour.id, 'new-user')
-    assert.equal(NewUserTour.version, 54)
+    assert.equal(NewUserTour.version, 55)
     assert.equal(NewUserTour.steps[0]?.titleKey, 'tour.welcomeTitle')
     assert.equal(NewUserTour.steps[0]?.stageMenu, true)
     assert.deepEqual(
@@ -39,6 +42,7 @@ void describe('new user tour', () => {
         'model-setup',
         'open-chat',
         'workbench-tools',
+        'workbench-actions',
         'profile-feedback',
         'profile-invite',
       ]
@@ -62,11 +66,27 @@ void describe('new user tour', () => {
     assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'welcome')
     assert.deepEqual(tourStore.getState().visitedStageIds, ['model'])
 
+    selectTourStage('workspace')
+    advanceTour()
+    const bindingsAnchor = getTourCurrentStep(tourStore.getState())?.anchorId
+    advanceTour()
+    const actionsAnchor = getTourCurrentStep(tourStore.getState())?.anchorId
+    assert.equal(
+      bindingsAnchor && TourAnchorSelectors[bindingsAnchor],
+      '[data-tour-id="workbench-tools"]'
+    )
+    assert.equal(
+      actionsAnchor && TourAnchorSelectors[actionsAnchor],
+      '[data-tour-id="workbench-actions"]'
+    )
+    advanceTour()
+    assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'welcome')
+
     selectTourStage('community')
     assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'profile-feedback')
     leaveTourStage()
     assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'welcome')
-    assert.deepEqual(tourStore.getState().visitedStageIds, ['model', 'community'])
+    assert.deepEqual(tourStore.getState().visitedStageIds, ['model', 'workspace', 'community'])
 
     requestTourStart('')
   })

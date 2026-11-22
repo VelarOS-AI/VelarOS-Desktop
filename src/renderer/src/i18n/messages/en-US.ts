@@ -261,15 +261,9 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     operationFailed: 'Workspace action failed',
   },
   workbench: {
-    resources: 'Workbench',
-    back: 'Back',
-    currentPerson: 'Current person',
     bindPerson: 'Bind person',
-    changePerson: 'Change',
     unbindPerson: 'Unbind person',
-    noPerson: 'No person bound',
     personUnavailable: 'Person unavailable',
-    noProjects: 'No projects bound',
     openProject: 'Open project {name}',
     restoreFiles: 'Restore file panel',
     startTitle: 'What would you like to do?',
@@ -506,7 +500,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
 
     placeholder: 'Ask VelarOS Desktop…',
     workspaceAriaLabel: 'Chat workspace',
-    topBarMoreActions: 'More',
     workspaceNotebookTitle: 'Working notes',
     workspaceNotebookDescription:
       'Plans, constraints and work records for the current task, updated automatically.',
@@ -996,16 +989,21 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     guideAnswerExpired: 'This guide has ended or its response has already been handled.',
 
     workspaceIslandBody:
-      'Choose a person, open the browser, or bind projects here. Your conversation stays in place.',
+      'Use the person and project icons on the left to link them to this chat. The toolbar shows the person’s avatar and name and the current project’s icon and name.',
 
-    workspaceIslandTitle: 'Add what your task needs',
+    workspaceIslandTitle: 'Link a person and projects',
 
-    openChatBody: 'Click the highlighted Chat item on the left to return to workspace selection.',
+    workspaceActionsTitle: 'Open workbench tools',
+
+    workspaceActionsBody:
+      'Open the browser or console from the right side of the toolbar. The far-right button toggles the file sidebar. The debug panel appears here when debugging is enabled.',
+
+    openChatBody: 'Click the highlighted Chat item on the left to return to the workbench.',
 
     openChatTitle: 'Click Chat to open the main screen',
 
     stageWorkspaceBody:
-      'Start with a base conversation and add people, the browser, or projects when needed.',
+      'Use the chat toolbar to link a person and projects and open the browser, console, or file sidebar.',
 
     stageWorkspaceTitle: 'One workbench',
   },

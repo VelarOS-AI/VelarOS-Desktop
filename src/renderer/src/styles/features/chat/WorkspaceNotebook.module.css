@@ -73,15 +73,6 @@
   line-height: 16px;
 }
 
-.trigger {
-  @apply flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[13px] text-foreground;
-}
-
-.trigger:hover,
-.trigger[data-active='true'] {
-  background: var(--surface-settings-card);
-}
-
 .heading {
   @apply flex min-w-0 items-center gap-2 text-[13px] text-foreground;
 }

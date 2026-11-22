@@ -9,7 +9,9 @@ import { IpcChannel } from '@velaros/ipc'
 import { Result } from '@velaros-ai/velaros/core/result'
 
 import '@/errors'
+import { TopBar } from '@/components/shell/TopBar'
 import { ChatTopBarControls } from '@/features/chat/surfaces/ChatTopBarControls'
+import { ChatTopBarResources } from '@/features/chat/surfaces/ChatTopBarResources'
 import { ChatWorkspaceStageChrome } from '@/features/chat/surfaces/ChatWorkspaceStageChrome'
 import '@/features/workbench/ProjectFileStage'
 import '@/features/workbench/LocalFileStage'
@@ -136,16 +138,22 @@ function Fixture() {
   const session = getDisplayedChatSession()
   return (
     <div className="controls-fixture">
-      <header className="controls-toolbar">
-        <ChatTopBarControls
-          resources={resources}
-          filesOpen={open}
-          onFilesOpenChange={setOpen}
-          debugOpen={false}
-          onToggleDebugPane={noop}
+      <div className="controls-toolbar">
+        <TopBar
+          leftSlot={<ChatTopBarResources resources={resources} onFilesOpenChange={setOpen} />}
+          rightSlot={
+            <ChatTopBarControls
+              resources={resources}
+              filesOpen={open}
+              onFilesOpenChange={setOpen}
+              debugOpen={debugOpen}
+              onToggleDebugPane={setDebugOpen}
+            />
+          }
         />
-      </header>
+      </div>
       <div className="controls-body">
+  const [debugOpen, setDebugOpen] = useState(false)
         <ChatWorkspaceStageChrome
           sessionId={session.id}
           open={open}

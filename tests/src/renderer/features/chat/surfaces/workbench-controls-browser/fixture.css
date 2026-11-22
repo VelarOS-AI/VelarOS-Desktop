@@ -21,14 +21,6 @@ body {
   height: 100%;
   flex-direction: column;
 }
-.controls-toolbar {
-  display: flex;
-  height: 54px;
-  align-items: center;
-  justify-content: flex-end;
-  padding-inline: 18px;
-  border-bottom: 1px solid var(--border);
-}
 .controls-body {
   display: flex;
   flex: 1;

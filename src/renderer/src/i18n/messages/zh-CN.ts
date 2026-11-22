@@ -248,15 +248,9 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     operationFailed: '工作区操作失败',
   },
   workbench: {
-    resources: '工作台',
-    back: '返回',
-    currentPerson: '当前人员',
     bindPerson: '绑定人员',
-    changePerson: '更换',
     unbindPerson: '解除人员绑定',
-    noPerson: '未绑定人员',
     personUnavailable: '人员信息暂不可用',
-    noProjects: '未绑定项目',
     openProject: '打开项目 {name}',
     restoreFiles: '还原文件面板',
     startTitle: '今天想完成什么？',
@@ -481,7 +475,6 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     answerQuestion: '发送引导并跳过待处理问题',
 
     workspaceAriaLabel: '聊天区域',
-    topBarMoreActions: '更多',
     workspaceNotebookTitle: '工作笔记',
     workspaceNotebookDescription: '当前任务的计划、约束与工作记录，随任务进展自动更新。',
     workingNotesActive: '当前使用',
@@ -946,15 +939,21 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     guideAnswerFailed: '引导应答提交失败',
     guideAnswerExpired: '此引导已结束或应答已处理。',
 
-    workspaceIslandBody: '在这里选择人员、打开浏览器或绑定项目。会话记录始终保留。',
+    workspaceIslandBody:
+      '点击顶栏左侧的人员或项目图标进行绑定。绑定后，这里会显示人员头像和姓名，以及当前项目的图标和名称。',
 
-    workspaceIslandTitle: '按需扩展工作台',
+    workspaceIslandTitle: '绑定人员和项目',
 
-    openChatBody: '点击左侧高亮的「对话」，回到可以选择工作区的主界面。',
+    workspaceActionsTitle: '打开工作台工具',
+
+    workspaceActionsBody:
+      '浏览器和控制台都在顶栏右侧，最右侧的按钮切换文件侧栏。启用调试功能后，调试面板入口也在这里。',
+
+    openChatBody: '点击左侧高亮的「对话」，回到聊天工作台。',
 
     openChatTitle: '点击对话进入主界面',
 
-    stageWorkspaceBody: '从基础会话开始，按需选择人员、浏览器和项目。',
+    stageWorkspaceBody: '在聊天顶栏绑定人员和项目，并打开浏览器、控制台或文件侧栏。',
 
     stageWorkspaceTitle: '统一工作台',
   },

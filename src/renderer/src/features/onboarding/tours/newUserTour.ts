@@ -5,7 +5,7 @@ import type { TourDefinition } from '../model/tourTypes'
 /** 首次启动只介绍 Desktop 区别于普通聊天软件的产品机制。 */
 export const NewUserTour: TourDefinition = {
   id: 'new-user',
-  version: 54,
+  version: 55,
   stages: [
     {
       id: 'model',
@@ -17,7 +17,7 @@ export const NewUserTour: TourDefinition = {
       id: 'workspace',
       titleKey: 'tour.stageWorkspaceTitle',
       bodyKey: 'tour.stageWorkspaceBody',
-      stepIds: ['open-chat', 'workbench-tools'],
+      stepIds: ['open-chat', 'workbench-tools', 'workbench-actions'],
     },
     {
       id: 'community',
@@ -83,6 +83,17 @@ export const NewUserTour: TourDefinition = {
       titleKey: 'tour.workspaceIslandTitle',
       bodyKey: 'tour.workspaceIslandBody',
       anchorId: 'workbench-tools',
+      location: { page: 'chat' },
+      placement: 'bottom',
+      missingAnchor: 'center',
+      advance: { kind: 'next' },
+    },
+    {
+      id: 'workbench-actions',
+      stageId: 'workspace',
+      titleKey: 'tour.workspaceActionsTitle',
+      bodyKey: 'tour.workspaceActionsBody',
+      anchorId: 'workbench-actions',
       location: { page: 'chat' },
       placement: 'bottom',
       missingAnchor: 'center',

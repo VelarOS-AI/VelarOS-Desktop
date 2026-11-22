@@ -1,6 +1,7 @@
 import { type ReactElement, useState } from 'react'
 import { BookOpenTextIcon } from '@phosphor-icons/react/dist/csr/BookOpenText'
 
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitives/overlays/Popover'
 import { isEmpty } from '@velaros-ai/velaros/core'
 
@@ -17,22 +18,22 @@ export function WorkspaceNotebook({ sessionId }: { sessionId: string }): ReactEl
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverAnchor asChild>
-        <button
-          type="button"
-          role="menuitem"
-          className={styles.trigger}
+        <IconButton
+          size="icon-sm"
+          variant="ghost"
+          label={t('chat.workspaceNotebookTitle')}
+          title={t('chat.workspaceNotebookTitle')}
           aria-haspopup="dialog"
           aria-expanded={open}
           data-active={open}
           onClick={() => setOpen(!open)}
         >
-          <BookOpenTextIcon size={17} />
-          <span>{t('chat.workspaceNotebookTitle')}</span>
-        </button>
+          <BookOpenTextIcon size={18} />
+        </IconButton>
       </PopoverAnchor>
       <PopoverContent
-        align="start"
-        side="left"
+        align="end"
+        side="bottom"
         sideOffset={8}
         widthStrategy="content"
         className={styles.popover}

@@ -1,168 +1,133 @@
 @reference "@/styles/index.css";
 
-.overflowButton {
-  @apply relative shrink-0 shadow-none;
+.controls,
+.bindings {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
-/* 有命令开着控制台收输入：右上角一个蓝点。 */
-.overflowButton[data-attention='true']::after {
-  content: '';
+.bindings {
+  min-width: 0;
+}
+
+.bindings .bindingTrigger {
+  min-width: 28px;
+  max-width: 168px;
+  flex-shrink: 1;
+  gap: 6px;
+  padding-inline: 6px;
+  font-size: 12px;
+}
+
+.bindingTrigger > img {
+  width: 20px;
+  height: 20px;
+}
+
+.bindingTrigger > svg {
+  flex: none;
+}
+
+.bindingName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bindingCount {
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+
+.consoleButton {
+  position: relative;
+}
+
+.consoleButton[data-attention='true']::after {
   position: absolute;
   top: 4px;
   right: 4px;
   width: 6px;
   height: 6px;
-  border-radius: 9999px;
+  border-radius: 50%;
   background: var(--status-blue);
+  content: '';
 }
 
-.overflowAnchor {
-  @apply shrink-0;
+.filePanelIcon {
+  transform: scaleX(-1);
 }
 
-/* 面板不留内边距：菜单行自己带 padding，行的高亮铺满整格（圆角靠 overflow 裁）。
-   宽度随最长那一行自适应（`width: max-content`），不写死档位——文案改了不用回来调数字。 */
-.overflowPanel {
-  width: max-content;
-  min-width: 0;
-  max-width: min(320px, calc(100vw - 32px));
-  padding: 0;
-  overflow: hidden;
-}
-
-.overflowMenuList {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-}
-
-/*
-  行样式写在容器上（后代选择器），而不是让每个菜单项各自带一个 class：
-  记账本的触发器来自另一个组件，它只需要「排进这张菜单」，不该为了对齐样式再抄一份行样式。
-*/
-.overflowMenuList button {
-  @apply flex h-[34px] w-full cursor-pointer items-center gap-2 whitespace-nowrap border-0 bg-transparent px-2.5 text-left text-[13px] text-foreground outline-none transition-colors;
-}
-
-.overflowMenuList button:hover:not(:disabled),
-.overflowMenuList button:focus-visible,
-.overflowMenuList button[data-active='true'] {
-  @apply bg-muted;
-}
-
-.overflowMenuList button[data-active='true'] {
-  @apply font-medium;
-}
-
-.overflowMenuList button:disabled {
-  @apply cursor-default text-muted-foreground;
-}
-
-.overflowMenuList button svg {
-  @apply shrink-0 text-muted-foreground;
-}
-
-.overflowMenuList button[data-active='true'] svg {
-  @apply text-foreground;
-}
-
-/* 命令台那一行：几条命令在收输入。 */
-.overflowBadge {
-  @apply ml-auto inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-medium;
-  color: var(--status-blue);
-  background: color-mix(in srgb, var(--status-blue) 14%, transparent);
-}
-
-.controls {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
 .resourcePanel {
-  width: min(320px, calc(100vw - 24px));
-  padding: 12px;
-}
-.resourceHeader,
-.resourceHeader > div,
-.sectionHeading {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  gap: 8px;
+  width: min(320px, calc(100vw - 24px));
+  max-height: min(520px, calc(100dvh - 64px));
+  padding: 12px;
+  overflow-y: auto;
 }
-.resourceHeader {
-  min-height: 28px;
-  gap: 12px;
-  padding-bottom: 8px;
-}
-.resourceHeader > div {
-  gap: 4px;
-}
-.resourceHeader strong {
+
+.resourceHeading {
+  padding: 2px 2px 4px;
   font-size: 13px;
   font-weight: 600;
 }
-.resourceSection {
-  padding-block: 10px;
-  border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
-}
-.sectionHeading {
-  min-height: 26px;
-  margin-bottom: 4px;
-  color: var(--muted-foreground);
-  font-size: 12px;
-}
-.bindButton {
-  height: 26px;
-  padding-inline: 6px;
-  gap: 4px;
-  color: var(--foreground);
-  font-size: 12px;
-}
+
 .resourceList {
   display: flex;
-  max-height: 240px;
+  min-height: 0;
+  max-height: 184px;
   flex-direction: column;
   gap: 2px;
   overflow-y: auto;
 }
-.resourceRow,
-.bindingRow {
+
+.resourceRow {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 10px;
   width: 100%;
   min-width: 0;
-  min-height: 42px;
-  padding: 8px;
+  min-height: 38px;
+  padding: 6px 8px;
   border: 0;
   border-radius: 8px;
   background: transparent;
   color: var(--foreground);
   text-align: left;
-}
-.resourceRow {
   cursor: pointer;
 }
-.resourceRow:hover,
+
+.resourceRow:hover:not(:disabled),
 .resourceRow:focus-visible,
 .resourceRow[aria-pressed='true'] {
   background: var(--muted);
 }
+
 .resourceRow:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
-.resourceRow > svg,
-.bindingRow > svg {
+
+.resourceRow:disabled {
+  cursor: default;
+}
+
+.resourceRow > svg {
   flex: none;
   color: var(--muted-foreground);
 }
-.resourceRow > span[aria-hidden='true'],
-.bindingRow > span[aria-hidden='true'] {
-  width: 30px;
-  height: 30px;
-  font-size: 11px;
+
+.resourceRow > img {
+  width: 28px;
+  height: 28px;
 }
+
 .resourceText {
   display: flex;
   flex: 1;
@@ -170,41 +135,46 @@
   flex-direction: column;
   gap: 3px;
 }
-.resourceText strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  font-weight: 500;
-}
+
+.resourceText strong,
 .resourceText small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.resourceText strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.resourceText small {
   color: var(--muted-foreground);
   font-size: 11px;
 }
+
 .resourceNote {
-  margin: 8px;
+  margin: 6px 8px;
+  color: var(--muted-foreground);
   font-size: 12px;
   line-height: 1.6;
-  color: var(--muted-foreground);
 }
-.projectRow {
+
+.projectRow,
+.pickerActions {
   display: flex;
   align-items: center;
   gap: 2px;
 }
+
 .projectRow > button:first-child {
   flex: 1;
 }
-.personPicker {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+
+.pickerActions {
+  justify-content: space-between;
 }
-.catalogButton {
-  width: 100%;
+
+.directoryButton {
   justify-content: flex-start;
-  gap: 8px;
 }

@@ -44,6 +44,9 @@ import styles from '@/styles/App.module.css'
 const LazyChatTopBarControls = lazy(async () => ({
   default: (await import('./features/chat/surfaces/ChatTopBarControls')).ChatTopBarControls,
 }))
+const LazyChatTopBarResources = lazy(async () => ({
+  default: (await import('./features/chat/surfaces/ChatTopBarResources')).ChatTopBarResources,
+}))
 const settingsSearchParamKeys = ['tab', 'focus', 'request'] as const
 let chatPagePreload: Nullable<Promise<unknown>> = null
 function preloadChatPageRoute(): Promise<unknown> {
@@ -139,6 +142,15 @@ function MainApp(): ReactElement {
         header={
           isChatPage ? (
             <TopBar
+              leftSlot={
+                <Suspense fallback={null}>
+                  <LazyChatTopBarResources
+                    key={session.currentSessionId}
+                    resources={resources}
+                    onFilesOpenChange={onFilesOpenChange}
+                  />
+                </Suspense>
+              }
               rightSlot={
                 <>
                   <div id={PageTopBarControlsHostId} className={styles.emptyTopBarControlsHost} />

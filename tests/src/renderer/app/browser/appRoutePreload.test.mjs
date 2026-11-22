@@ -12,7 +12,8 @@ const boundaryModules = {
     export const rendererIpc = { app: { reloadWindowIgnoringCache: async () => {} } }`,
   '@/i18n/core/I18nContext': `export function useI18n() { return { t: key => key, locale: 'en-US' } }`,
   '@/runtime/account/CloudAccountContext': `export function useCloudAccount() { return {} }`,
-  './contexts/GlobalMessageContext': `export function GlobalMessageProvider({children}) { return children }`,
+  './contexts/GlobalMessageContext': `export function GlobalMessageProvider({children}) { return children }
+    export function useGlobalMessage() { return { error() {} } }`,
   './hooks/chat/runtime/hooks/useChat': `export function ChatProvider({children}) { return children }
     export function useChatAppShell() { return { session: {
       currentSessionId: 'fixture', currentSessionResourceView: 'files', hasConversation: false,
@@ -68,7 +69,7 @@ test(
         })
         assert.deepEqual(proof.warnings, [
           {
-            message: 'Chat page preloading failed',
+            message: '聊天页面预加载失败',
             args: ['Error: App route import fixture rejected'],
           },
         ])
