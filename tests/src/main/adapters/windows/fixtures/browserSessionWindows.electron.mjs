@@ -26,7 +26,7 @@ async function run() {
   let attached = 0
   const pages = new BrowserSessionWindows({
     isShuttingDown: () => false,
-    placement: () => resolveBrowserWindowPlacement(screen.getPrimaryDisplay().workArea, null, []),
+    placement: () => resolveBrowserWindowPlacement(screen.getPrimaryDisplay().workArea, null),
     createWindow: async ({ onCreated, onClosed, rendererRoute, showWhenReady, ...options }) => {
       const panel = new URL(rendererRoute, 'http://velaros.local').searchParams.get('panel')
       assert.equal(showWhenReady, !!panel)

@@ -89,12 +89,7 @@ class WindowManager extends IpcEndpoint {
       placement: () => {
         const desktop = this.getAliveWindow(this.mainWindow)?.getBounds() ?? null
         const display = desktop ? screen.getDisplayMatching(desktop) : screen.getPrimaryDisplay()
-        const others = screen.getAllDisplays().filter(({ id }) => id !== display.id)
-        return resolveBrowserWindowPlacement(
-          display.workArea,
-          desktop,
-          others.map(({ workArea }) => workArea)
-        )
+        return resolveBrowserWindowPlacement(display.workArea, desktop)
       },
     })
   }

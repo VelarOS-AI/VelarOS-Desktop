@@ -156,6 +156,10 @@ class TestWindow extends EventEmitter {
       height: this.options.height ?? 820,
     }
   }
+  public setPosition(x: number, y: number): void {
+    this.options.x = x
+    this.options.y = y
+  }
   public setAlwaysOnTop(): void {}
   public isAlwaysOnTop(): boolean {
     return !!this.options.alwaysOnTop
@@ -186,8 +190,9 @@ void mock.module('electron', () => ({
   nativeImage: { createFromPath: () => ({}) },
   screen: {
     getPrimaryDisplay: () => displays[0],
-    getDisplayMatching: () => displays[0],
-    getAllDisplays: () => displays,
+    getDisplayMatching: ({ x }: Electron.Rectangle) =>
+      displays.find(({ workArea }) => x >= workArea.x && x < workArea.x + workArea.width) ??
+      displays[0],
   },
   shell: {},
   dialog: {},
@@ -218,22 +223,19 @@ async function closeRemainingWindows(manager: InstanceType<typeof WindowManager>
   await manager.closeAllWindows()
 }
 
-test('the browser opens smaller beside Desktop or on the other display', async () => {
-  for (const otherDisplay of [false, true]) {
-    const manager = fixture()
-    if (otherDisplay)
-      displays = [
-        { id: 1, workArea: { x: 0, y: 0, width: 1280, height: 820 } },
-        { id: 2, workArea: { x: -1024, y: 0, width: 1024, height: 740 } },
-      ]
-    await manager.createMainWindow()
-    await manager.browserPages.show('session')
-    const [desktop, browser] = created.map((window) => window.getBounds())
-    assert(desktop && browser)
-    assert.deepEqual(browser, { x: otherDisplay ? -1024 : 1296, y: 0, width: 880, height: 640 })
-    assert(browser.x >= desktop.x + desktop.width || browser.x + browser.width <= desktop.x)
-    await closeRemainingWindows(manager)
-  }
+test('the browser centers on Desktop on its display when first opened', async () => {
+  const manager = fixture()
+  displays = [PrimaryDisplay, { id: 2, workArea: { x: -1920, y: 40, width: 1920, height: 1000 } }]
+  await manager.createMainWindow()
+  created[0]!.setPosition(-1740, 100)
+  await manager.browserPages.show('session')
+  const browser = created[1]!
+  assert.deepEqual(browser.getBounds(), { x: -1540, y: 190, width: 880, height: 640 })
+  browser.setPosition(-1500, 200)
+  browser.close()
+  await manager.browserPages.show('session')
+  assert.deepEqual(browser.getBounds(), { x: -1500, y: 200, width: 880, height: 640 })
+  await closeRemainingWindows(manager)
 })
 
 test('a failed main-window load releases registration so the next focus creates a usable window', async () => {
