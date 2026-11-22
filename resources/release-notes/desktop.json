@@ -9,6 +9,10 @@
         "zh": "工具调用兼容性与用量显示",
         "en": "Tool compatibility and usage display"
       },
+      "added": {
+        "zh": [],
+        "en": []
+      },
       "fixed": {
         "zh": [
           "提高模型调用工具的兼容性，改进多行脚本和大段原文的处理。",
