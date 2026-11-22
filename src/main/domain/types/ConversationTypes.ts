@@ -63,7 +63,7 @@ export interface ConversationBrowser {
   port(signal: AbortSignal): BrowserSpacePort
   /** 每帧交给模型的当前页面条目，和宿主环境条目放在一起。 */
   environment(): Readonly<Record<string, string>>
-  /** 子任务拥有的外部页面随执行上下文释放，主会话页面继续由产品会话持有。 */
+  /** 显式打开的外部页面随执行上下文释放，内置页面由产品会话持有。 */
   close?(): Promise<void>
 }
 /** 执行会话的模型、权限及取消边界。 */
@@ -78,8 +78,8 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   /** 本轮可选的已创建人员快照；匿名子任务不继承主任务人员。 */
   participants?: readonly Person[]
   memoryForPerson?(personId: string): Promise<PersonMemoryBinding | undefined>
-  /** 为子执行会话分配独立外部浏览器资源。 */
-  childBrowser?(sessionId: string): ConversationBrowser
+  /** 为主、子执行会话提供显式使用的外部浏览器资源。 */
+  externalBrowser?(sessionId: string): ConversationBrowser
   /** 当前会话的默认能力选择，与人员默认引用合并。 */
   features?: ChatSendRequest['features']
   /** 用于当前人员相关记忆检索的任务正文，不承担会话记录存储。 */

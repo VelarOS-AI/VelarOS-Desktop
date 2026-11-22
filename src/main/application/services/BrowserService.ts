@@ -66,7 +66,7 @@ export type BrowserRuntimeCallbacks = Required<
 export interface BrowserSessionPagesApi {
   ensure(sessionId: string): Promise<WebContents>
   get(sessionId: string): Nullable<{ webContents: WebContents; visible: boolean }>
-  show(sessionId: string): Promise<void>
+  show(sessionId: string, signal?: AbortSignal): Promise<void>
   showPanel(sessionId: string, panel: DesktopBrowserPanel): Promise<void>
   close(sessionId: string): Promise<void>
   closeAll(): Promise<void>
@@ -149,7 +149,7 @@ export class BrowserService implements BrowserServiceApi {
   private readonly runtime: ElectronBrowserRuntimeApi
   private readonly userScripts: BrowserUserScriptService
   private readonly sites = new Map<string, BrowserSiteContext>()
-  /** 子任务始终由外部浏览器接管，启动失败也不切换内部页面。 */
+  /** 外部浏览器使用独立身份，启动失败也不接入内置页面。 */
   private readonly externalSessions = new Set<string>()
   private readonly siteListeners = new Set<SiteChangedListener>()
   private readonly captureFreezeListeners = new Set<PageCaptureFreezeListener>()
@@ -394,24 +394,49 @@ export class BrowserService implements BrowserServiceApi {
   }
 
   public conversation(sessionId: string): ConversationBrowser {
-    return this.resource(sessionId, 'internal')
+    // 一个运行只自动唤起一次。用户在此之后隐藏窗口，除显式显示外继续使用同一页面。
+    let presented: Promise<void> | undefined
+    return this.resource(sessionId, 'internal', (signal) => {
+      signal.throwIfAborted()
+      return (presented ??= this.presentOnFirstUse(sessionId, signal).catch((error: unknown) => {
+        presented = undefined
+        throw error
+      }))
+    })
   }
 
   public externalConversation(sessionId: string): ConversationBrowser {
-    this.externalSessions.add(sessionId)
-    return { ...this.resource(sessionId, 'external'), close: () => this.leaveSite(sessionId) }
+    return {
+      ...this.resource(sessionId, 'external'),
+      close: async () => {
+        if (this.externalSessions.has(sessionId)) await this.leaveSite(sessionId)
+      },
+    }
   }
 
-  private resource(sessionId: string, kind: 'internal' | 'external'): ConversationBrowser {
+  private async presentOnFirstUse(sessionId: string, signal: AbortSignal): Promise<void> {
+    const { pages } = this.options
+    if (pages.get(sessionId)?.visible) return
+    await pages.show(sessionId, signal)
+    if (pages.get(sessionId)?.visible)
+      await this.runtime.showPage(sessionId, this.requireSite(sessionId), signal)
+  }
+
+  private resource(
+    sessionId: string,
+    kind: 'internal' | 'external',
+    present?: (signal: AbortSignal) => Promise<void>
+  ): ConversationBrowser {
     return {
-      port: (signal) => this.port(sessionId, signal, kind),
+      port: (signal) => this.port(sessionId, signal, kind, present),
       environment: (): Readonly<Record<string, string>> => {
         const site = this.sites.get(sessionId)
+        if (kind === 'external' && !site) return {}
         const page = describeBrowserPage(
           toNullable(site?.url),
           this.runtime.getTurnContextSnapshot(sessionId)
         )
-        return { browser: page }
+        return kind === 'internal' ? { browser: page } : { externalBrowser: page }
       },
     }
   }
@@ -453,28 +478,39 @@ export class BrowserService implements BrowserServiceApi {
   private port(
     sessionId: string,
     signal: AbortSignal,
-    kind: 'internal' | 'external'
+    kind: 'internal' | 'external',
+    present?: (signal: AbortSignal) => Promise<void>
   ): BrowserSpacePort {
     const runtime = this.runtime
     // 没进站点时以拒绝交出去：端口的方法约定返回 Promise。
     const withSite = <T>(run: (site: BrowserSiteContext) => Promise<T>): Promise<T> =>
       Promise.resolve().then(() => run(this.requireSite(sessionId)))
+    const interact = <T>(run: (site: BrowserSiteContext) => Promise<T>): Promise<T> =>
+      withSite(async () => {
+        await present?.(signal)
+        signal.throwIfAborted()
+        return run(this.requireSite(sessionId))
+      })
     return {
       isActive: () => this.sites.has(sessionId),
       getContext: () => toNullable(this.sites.get(sessionId)),
       enterSite: async (url) => {
+        signal.throwIfAborted()
         const context = this.resolveSite(sessionId, url)
-        if (kind === 'external' && !runtime.hasExternalPage(sessionId))
+        if (kind === 'external' && !runtime.hasExternalPage(sessionId)) {
+          this.externalSessions.add(sessionId)
           await runtime.launchExternalBrowserPage(sessionId, context, {}, signal)
-        else await runtime.openPage(sessionId, context, signal)
-        if (kind === 'internal' && this.options.pages.get(sessionId)?.visible)
-          await runtime.showPage(sessionId, this.requireSite(sessionId), signal)
+        } else await runtime.openPage(sessionId, context, signal)
+        await present?.(signal)
         return this.sites.get(sessionId) ?? context
       },
       leaveSite: () => this.leaveSite(sessionId),
       showPage: () =>
         withSite(async (site) => {
-          if (kind === 'internal') await this.options.pages.show(sessionId)
+          if (kind === 'internal') {
+            await this.options.pages.show(sessionId, signal)
+            await present?.(signal)
+          }
           return runtime.showPage(sessionId, site, signal)
         }),
       inspectPage: (options) =>
@@ -482,25 +518,25 @@ export class BrowserService implements BrowserServiceApi {
       captureScreenshot: (options) =>
         withSite((site) => runtime.captureScreenshot(sessionId, site, options, signal)),
       performTargetAction: (options) =>
-        withSite((site) => runtime.performTargetAction(sessionId, site, options, signal)),
+        interact((site) => runtime.performTargetAction(sessionId, site, options, signal)),
       navigatePage: (options) =>
-        withSite((site) => runtime.navigatePage(sessionId, site, options, signal)),
+        interact((site) => runtime.navigatePage(sessionId, site, options, signal)),
       getPageDiagnostics: (options) =>
         withSite((site) => runtime.getPageDiagnostics(sessionId, site, options, signal)),
       insertText: (options) =>
-        withSite((site) => runtime.insertText(sessionId, site, options, signal)),
-      pressKey: (options) => withSite((site) => runtime.pressKey(sessionId, site, options, signal)),
-      keyDown: (input) => withSite((site) => runtime.keyDown(sessionId, site, input, signal)),
-      keyUp: (input) => withSite((site) => runtime.keyUp(sessionId, site, input, signal)),
+        interact((site) => runtime.insertText(sessionId, site, options, signal)),
+      pressKey: (options) => interact((site) => runtime.pressKey(sessionId, site, options, signal)),
+      keyDown: (input) => interact((site) => runtime.keyDown(sessionId, site, input, signal)),
+      keyUp: (input) => interact((site) => runtime.keyUp(sessionId, site, input, signal)),
       moveMouse: (options) =>
-        withSite((site) => runtime.moveMouse(sessionId, site, options, signal)),
-      mouseDown: (input) => withSite((site) => runtime.mouseDown(sessionId, site, input, signal)),
-      mouseUp: (input) => withSite((site) => runtime.mouseUp(sessionId, site, input, signal)),
-      mouseWheel: (input) => withSite((site) => runtime.mouseWheel(sessionId, site, input, signal)),
+        interact((site) => runtime.moveMouse(sessionId, site, options, signal)),
+      mouseDown: (input) => interact((site) => runtime.mouseDown(sessionId, site, input, signal)),
+      mouseUp: (input) => interact((site) => runtime.mouseUp(sessionId, site, input, signal)),
+      mouseWheel: (input) => interact((site) => runtime.mouseWheel(sessionId, site, input, signal)),
       clickCoordinates: (options) =>
-        withSite((site) => runtime.clickCoordinates(sessionId, site, options, signal)),
+        interact((site) => runtime.clickCoordinates(sessionId, site, options, signal)),
       dragTargets: (options) =>
-        withSite((site) => runtime.dragTargets(sessionId, site, options, signal)),
+        interact((site) => runtime.dragTargets(sessionId, site, options, signal)),
       waitForPage: (options) =>
         withSite((site) => runtime.waitForPage(sessionId, site, options, signal)),
       setPageZoom: (options) => this.setPageZoom(sessionId, options, signal),
@@ -532,14 +568,14 @@ export class BrowserService implements BrowserServiceApi {
       handlePermission: (options) =>
         withSite((site) => runtime.handlePermission(sessionId, site, options, signal)),
       uploadFile: (options) =>
-        withSite((site) => runtime.uploadFile(sessionId, site, options, signal)),
+        interact((site) => runtime.uploadFile(sessionId, site, options, signal)),
       fetchResource: (options) =>
         withSite((site) => runtime.fetchResource(sessionId, site, options, signal)),
       exportPagePdf: (options) =>
         withSite((site) => runtime.exportPagePdf(sessionId, site, options, signal)),
       listFrames: () => withSite((site) => runtime.listFrames(sessionId, site, signal)),
       evaluateScript: (options) =>
-        withSite((site) => runtime.evaluateScript(sessionId, site, options, signal)),
+        interact((site) => runtime.evaluateScript(sessionId, site, options, signal)),
       sendProtocolCommand: (command) =>
         withSite((site) => runtime.sendProtocolCommand(sessionId, site, command, signal)),
       readProtocolEvents: (query) =>

@@ -12,6 +12,8 @@ let navigationFailure: Nullable<Error> = null
 let shuttingDown = false
 let blockUnload = false
 let quitRequests = 0
+const PrimaryDisplay = { id: 1, workArea: { x: 0, y: 0, width: 2300, height: 1000 } }
+let displays = [PrimaryDisplay]
 const guests: TestGuest[] = []
 let guestAttachment: Nullable<{ entered(): void; ready: Promise<void> }> = null
 
@@ -182,6 +184,11 @@ void mock.module('electron', () => ({
   },
   BrowserWindow: TestWindow,
   nativeImage: { createFromPath: () => ({}) },
+  screen: {
+    getPrimaryDisplay: () => displays[0],
+    getDisplayMatching: () => displays[0],
+    getAllDisplays: () => displays,
+  },
   shell: {},
   dialog: {},
   ipcMain: {},
@@ -202,6 +209,7 @@ function fixture(): InstanceType<typeof WindowManager> {
   shuttingDown = false
   blockUnload = false
   quitRequests = 0
+  displays = [PrimaryDisplay]
   return new WindowManager({ canOpenWindows: () => true, isShuttingDown: () => shuttingDown })
 }
 
@@ -209,6 +217,24 @@ async function closeRemainingWindows(manager: InstanceType<typeof WindowManager>
   shuttingDown = true
   await manager.closeAllWindows()
 }
+
+test('the browser opens smaller beside Desktop or on the other display', async () => {
+  for (const otherDisplay of [false, true]) {
+    const manager = fixture()
+    if (otherDisplay)
+      displays = [
+        { id: 1, workArea: { x: 0, y: 0, width: 1280, height: 820 } },
+        { id: 2, workArea: { x: -1024, y: 0, width: 1024, height: 740 } },
+      ]
+    await manager.createMainWindow()
+    await manager.browserPages.show('session')
+    const [desktop, browser] = created.map((window) => window.getBounds())
+    assert(desktop && browser)
+    assert.deepEqual(browser, { x: otherDisplay ? -1024 : 1296, y: 0, width: 880, height: 640 })
+    assert(browser.x >= desktop.x + desktop.width || browser.x + browser.width <= desktop.x)
+    await closeRemainingWindows(manager)
+  }
+})
 
 test('a failed main-window load releases registration so the next focus creates a usable window', async () => {
   const manager = fixture()

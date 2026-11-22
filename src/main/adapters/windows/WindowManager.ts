@@ -2,7 +2,7 @@ import { join } from 'node:path'
 
 import { is } from '@electron-toolkit/utils'
 import { IpcChannel } from '@velaros/ipc'
-import { app, BrowserWindow, nativeImage, shell } from 'electron'
+import { app, BrowserWindow, nativeImage, screen, shell } from 'electron'
 
 import { Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
@@ -12,6 +12,7 @@ import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import productionAppIconPath from '../../../renderer/public/velaros-icon.png?asset'
 import developmentAppIconPath from '../../../renderer/public/velaros-icon-dev.png?asset'
+import { resolveBrowserWindowPlacement } from '../../domain/rules/BrowserWindowPlacement'
 import {
   type InternalPopoutWindowKind,
   resolveAllowedExternalUrl,
@@ -85,6 +86,16 @@ class WindowManager extends IpcEndpoint {
     this.browserPages = new BrowserSessionWindows({
       isShuttingDown: options.isShuttingDown,
       createWindow: (windowOptions) => this.createManagedWindow(windowOptions),
+      placement: () => {
+        const desktop = this.getAliveWindow(this.mainWindow)?.getBounds() ?? null
+        const display = desktop ? screen.getDisplayMatching(desktop) : screen.getPrimaryDisplay()
+        const others = screen.getAllDisplays().filter(({ id }) => id !== display.id)
+        return resolveBrowserWindowPlacement(
+          display.workArea,
+          desktop,
+          others.map(({ workArea }) => workArea)
+        )
+      },
     })
   }
 

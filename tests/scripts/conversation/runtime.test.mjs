@@ -1479,7 +1479,7 @@ test(
 )
 
 test(
-  'child browser SDK calls route to its own resource and release it after execution',
+  'workers get background research and explicit external browser tools without internal browser access',
   { timeout: 30000 },
   async (t) => {
     const allocated = []
@@ -1512,7 +1512,15 @@ test(
               : !main && count === 1
                 ? execute(
                     input,
-                    `import assert from 'node:assert/strict';import {state} from 'velaros:browser';
+                    `import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';
+          import {state} from 'velaros:external-browser';
+          const {capabilities}=JSON.parse(await readFile(process.env.VELAROS_HOST_DIR+'/index.json','utf8'));
+          const modules=capabilities.map(item=>item.module);
+          assert(modules.includes('velaros:web'));
+          for(const name of ['browser','devtools','cdp']){
+            assert(!modules.includes('velaros:'+name));
+            assert(modules.includes('velaros:external-'+name));
+          }
           assert.deepEqual(await state(),{active:false});console.log('CHILD-BROWSER-ROUTED');`
                   )
                 : done(input, '浏览器资源归属已确认。'),
@@ -1521,7 +1529,11 @@ test(
       },
       {
         people: { list: async () => [person], get: async () => person },
-        childBrowser: (id) => {
+        web: {
+          searchEngine: () => 'bing',
+          openPage: async () => assert.fail('catalog discovery must not open a research page'),
+        },
+        externalBrowser: (id) => {
           allocated.push(id)
           return {
             port: () => ({
@@ -1531,7 +1543,7 @@ test(
               },
               getContext: () => null,
             }),
-            environment: () => ({ browser: '独立外部浏览器' }),
+            environment: () => ({ externalBrowser: '独立外部浏览器' }),
             close: async () => {
               closed.push(id)
             },
@@ -1543,14 +1555,15 @@ test(
     await run.accepted
     await run.completed
     assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-8)))
-    assert.equal(allocated.length, 1)
-    assert.notEqual(allocated[0], 'session')
-    assert.deepEqual(queried, allocated)
-    assert.deepEqual(closed, allocated)
-    const trace = await f.runtime.debugTrace('session', { branch: allocated[0] })
+    assert.equal(allocated.length, 2)
+    const childId = allocated.find((id) => id !== 'session')
+    assert(childId)
+    assert.deepEqual(queried, [childId])
+    assert.deepEqual(new Set(closed), new Set(allocated))
+    const trace = await f.runtime.debugTrace('session', { branch: childId })
     const browserCalls = trace.turns
       .flatMap((turn) => turn.executions.flatMap((execution) => execution.calls))
-      .filter((call) => call.module === 'velaros:browser')
+      .filter((call) => call.module === 'velaros:external-browser')
     assert.equal(browserCalls.length, 1)
     assert.equal(browserCalls[0].status, 'succeeded', JSON.stringify(browserCalls))
     assert.deepEqual(JSON.parse(browserCalls[0].output), { active: false })

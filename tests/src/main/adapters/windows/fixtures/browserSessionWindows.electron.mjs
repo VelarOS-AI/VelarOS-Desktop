@@ -3,9 +3,10 @@ import { once } from 'node:events'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, screen } from 'electron'
 
 import { BrowserSessionWindows } from '../../../../../../src/main/adapters/windows/BrowserSessionWindows'
+import { resolveBrowserWindowPlacement } from '../../../../../../src/main/domain/rules/BrowserWindowPlacement'
 import { SharedBrowserPartition } from '../../../../../../src/shared/browser/browserPartition'
 
 app.setPath('userData', join(process.argv[2], 'electron'))
@@ -25,6 +26,7 @@ async function run() {
   let attached = 0
   const pages = new BrowserSessionWindows({
     isShuttingDown: () => false,
+    placement: () => resolveBrowserWindowPlacement(screen.getPrimaryDisplay().workArea, null, []),
     createWindow: async ({ onCreated, onClosed, rendererRoute, showWhenReady, ...options }) => {
       const panel = new URL(rendererRoute, 'http://velaros.local').searchParams.get('panel')
       assert.equal(showWhenReady, !!panel)

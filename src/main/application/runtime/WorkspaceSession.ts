@@ -3,16 +3,8 @@ import { parse, resolve } from 'node:path'
 
 import {
   type BrowserOperationContext,
-  browserOperations,
-  cdpOperations,
   createBrowserLoginGate,
-  devtoolsOperations,
 } from '@velaros-ai/capabilities/browser'
-import {
-  VelarBrowserModule,
-  VelarCdpModule,
-  VelarDevtoolsModule,
-} from '@velaros-ai/capabilities/browser/contracts'
 import { computerOperations, type ComputerSpacePort } from '@velaros-ai/capabilities/computer'
 import { VelarComputerModule } from '@velaros-ai/capabilities/computer/contracts'
 import {
@@ -88,6 +80,7 @@ import { createAgentConsoleModule } from '../services/AgentConsoleService'
 import { createPersonMemoryModule } from '../services/PersonMemoryModule'
 import { bindContextPerson } from '../state/ConversationContextOwners'
 
+import { createConversationBrowserModules } from './ConversationBrowserModules'
 import { type ConversationContextDependencies, ConversationContexts } from './ConversationContexts'
 import { LoginConfirmation } from './ConversationInteractions'
 
@@ -123,7 +116,6 @@ export class WorkspaceSession {
   public async open(options: ConversationWorkspaceOptions): Promise<ConversationWorkspaceHandle> {
     options.assertCurrent()
     options.signal.throwIfAborted()
-    const browser = options.browser
     const shellRoot = options.shellRoot
     if (!shellRoot)
       throw userFacingError(
@@ -278,48 +270,36 @@ export class WorkspaceSession {
             }),
           })
         )
-      if (browser) {
-        // 登录墙门控一轮一份：同一个站点这一轮最多问一次，问过之后批准还是拒绝都不再拦。
+      const mountBrowser = (resource: 'browser' | 'externalBrowser') => {
         const gate = createBrowserLoginGate({
           requestLoginCompletion: ({ message }) =>
             decide(message, options.signal, LoginConfirmation),
         })
-        const requireBrowser = (call: OperationContext) => {
-          const current = contexts.get(call.invocation.sessionId).browser
+        return (call: OperationContext): BrowserOperationContext => {
+          const current = contexts.get(call.invocation.sessionId)[resource]
           if (!current)
             throw userFacingError('UNAVAILABLE', 'The execution session has no browser resource.', {
               key: 'errors.conversation.browserUnavailable',
             })
-          return current
+          return {
+            abortSignal: call.signal,
+            browser: gate.wrap(current.port(call.signal)),
+            attachImage: (image) => call.attach({ type: 'image-data', ...image }),
+          }
         }
-        const mount = (call: OperationContext): BrowserOperationContext => ({
-          abortSignal: call.signal,
-          browser: gate.wrap(requireBrowser(call).port(call.signal)),
-          attachImage: (image) => call.attach({ type: 'image-data', ...image }),
-        })
-        const instanceId = options.sessionId
-        const browserModules = [
-          createCapabilityModule({
-            surface: VelarBrowserModule,
-            implementation: browserOperations,
-            instanceId,
-            context: mount,
-          }),
-          createCapabilityModule({
-            surface: VelarDevtoolsModule,
-            implementation: devtoolsOperations,
-            instanceId,
-            context: mount,
-          }),
-          createCapabilityModule({
-            surface: VelarCdpModule,
-            implementation: cdpOperations,
-            instanceId,
-            context: mount,
-          }),
-        ]
-        for (const module of browserModules) hostModules[module.binding.moduleId] = module
       }
+      const internalBrowserModules = options.browser
+        ? createConversationBrowserModules(options.sessionId, 'internal', mountBrowser('browser'))
+        : []
+      const externalBrowserModules = options.externalBrowser
+        ? createConversationBrowserModules(
+            options.sessionId,
+            'external',
+            mountBrowser('externalBrowser')
+          )
+        : []
+      for (const module of [...internalBrowserModules, ...externalBrowserModules])
+        hostModules[module.binding.moduleId] = module
       if (this.dependencies.computer)
         hostModules[VelarComputerModule.specifier] = createCapabilityModule({
           surface: VelarComputerModule,
@@ -423,6 +403,12 @@ export class WorkspaceSession {
           ])
         ).values(),
       ]
+      const internalModuleIds = new Set(
+        internalBrowserModules.map((module) => module.binding.moduleId)
+      )
+      const workerModuleIds = mountedModules
+        .map((module) => module.binding.moduleId)
+        .filter((id) => !internalModuleIds.has(id))
       storage = localContextStorage({ path: resolve(options.dataDir, 'context.sqlite') })
       const packageEnvironment = node.npm
         ? createEnvironmentRegistry({
@@ -477,7 +463,7 @@ export class WorkspaceSession {
                 instructions: '',
                 model: options.model,
                 node: true,
-                modules: mountedModules.map((module) => module.binding.moduleId),
+                modules: workerModuleIds,
                 budget: false,
                 limits: { turns: Number.MAX_SAFE_INTEGER, timeoutMs: WorkerRunTimeoutMs },
               },
