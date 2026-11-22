@@ -893,7 +893,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       'Share basic usage time, version and operating system. Signed-in users also share numeric task, ScriptAct and timing metrics. No conversations, source code, files, paths, commands or credentials.',
     productAnalyticsDetails: 'View product improvement data details',
     productAnalyticsNoticeDescription:
-      'Share product usage metrics? Signed-out users share only basic usage time, version and system information. Signed-in users also share task outcomes, ScriptAct execution counts, token totals and durations. Reports exclude conversations, source code, files, paths, commands, arguments, results and credentials. You can turn sharing off in Settings; declining does not affect product use.',
+      'Share non-private data from normal software use. You can turn this off in Settings > Preferences.',
     productAnalyticsNoticeDecline: 'Decline',
     productAnalyticsNoticeAllow: 'Allow',
     advancedRuntimeLabel: 'Advanced runtime',
