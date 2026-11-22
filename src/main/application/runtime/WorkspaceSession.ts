@@ -256,7 +256,7 @@ export class WorkspaceSession {
             context: (call) => ({ abortSignal: call.signal, web }),
           })
         )
-      // 同一个对话里的会话互相交活、传话：每个会话都挂，要用时 import。
+      // 每个会话按自己的身份挂载本机会话通信能力。
       const sessions = options.sessions
       if (sessions)
         modules.push(

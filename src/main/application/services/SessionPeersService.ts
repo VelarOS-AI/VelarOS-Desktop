@@ -36,7 +36,7 @@ export interface PeerTask {
 }
 
 interface SessionPeersOptions {
-  /** 会话目录：对话与它的成员（界面落盘的那份）。 */
+  /** 本机落盘的会话目录。 */
   catalog(): Promise<VelarHookListSessionsData>
   runtime: Pick<ConversationRuntimeApi, 'isRunning' | 'subscribeRunOutcome' | 'subscribeRunSettled'>
   /** 把一条消息交给界面去投，主进程接下这一轮才回。 */
@@ -45,18 +45,18 @@ interface SessionPeersOptions {
 }
 
 /**
- * 同一个对话里的会话互相交活、传话：模型经 velaros:sessions 调，这里做。
+ * 本机会话通过 velaros:sessions 交活和传话，按真实会话 ID 寻址。
  *
- * ask 向已有人员会话提交任务并等待结果；目标正在运行时等待其结束，再投递本次任务。
+ * ask 向已有会话提交任务并等待结果；目标正在运行时等待其结束，再投递本次任务。
  * 每个任务独立跟踪消息身份和取消状态，允许多个目标并发执行；
  * 两个会话互相等对方回答会成死结，交之前按「谁在等谁」查一遍，成环就不交。
  */
 interface SessionPeersApi {
-  /** 问话的会话眼里的同组会话。 */
+  /** 来源会话可访问的本机会话。 */
   list(fromSessionId: string): Promise<SessionPeer[]>
-  /** 向指定同组会话提交任务，等待对应运行结果。 */
+  /** 向指定会话提交任务，等待对应运行结果。 */
   ask(fromSessionId: string, request: SessionAskInput, signal: AbortSignal): Promise<SessionAnswer>
-  /** 给同组的会话传一句话，不等它做完。 */
+  /** 给指定会话的活动运行追加引导。 */
   tell(fromSessionId: string, request: SessionTellInput, signal: AbortSignal): Promise<SessionTold>
   /** 绑好问话会话的端口：交给这个会话这一轮的 velaros:sessions。 */
   forSession(sessionId: string): SessionsSpacePort

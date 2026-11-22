@@ -25,6 +25,7 @@ export interface UseChatPageComposerSurfaceParams {
   isStreaming: boolean
   locale: AppLocale
   messages: ChatMessage[]
+  onOpenModelSettings?: () => void
   placeholder: string
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   queuedMessages: ChatMessage[]

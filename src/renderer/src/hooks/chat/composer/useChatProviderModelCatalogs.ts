@@ -62,6 +62,7 @@ export function useChatProviderModelCatalogs({
 }): {
   catalogs: Partial<Record<ChatProviderId, ProviderModelCatalog>>
   pendingProviders: ChatProviderId[]
+  hasConfiguredProvider: boolean
 } {
   const [owner] = useState(() => Symbol('chat-provider-catalogs'))
   const timers = useTimerScope('chat-provider-catalogs')
@@ -96,5 +97,8 @@ export function useChatProviderModelCatalogs({
       catalogs.remove(owner)
     }
   }, [owner, timers])
-  return useMemo(() => catalogs.read(requests), [requests, revision, validationRevision])
+  return useMemo(
+    () => ({ ...catalogs.read(requests), hasConfiguredProvider: requests.length > 0 }),
+    [requests, revision, validationRevision]
+  )
 }

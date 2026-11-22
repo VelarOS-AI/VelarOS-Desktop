@@ -41,7 +41,7 @@ export function createPeerTaskDelivery(deps: {
     authorization.assertCurrent()
     const window = deps.resolveWindow()
     if (!window)
-      throw userFacingError('UNAVAILABLE', '主窗口不可用，同组消息暂时无法送达。', {
+      throw userFacingError('UNAVAILABLE', '主窗口不可用，会话消息暂时无法送达。', {
         key: 'errors.peer.noWindow',
       })
     const ready = await deps.bridge.waitFor(

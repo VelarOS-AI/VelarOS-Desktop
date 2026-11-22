@@ -30,9 +30,11 @@ import {
   type ConversationRunChanges,
   isConversationRunChanges,
 } from '@shared/conversation/ConversationRunChanges'
-import type {
-  ProductConversationContentBlock,
-  ProductConversationMessage,
+import {
+  PeerGuidanceFooter,
+  PeerTaskFooter,
+  type ProductConversationContentBlock,
+  type ProductConversationMessage,
 } from '@shared/conversation/ProductConversation'
 import type {
   ChatMessageRunMarker,
@@ -270,6 +272,9 @@ export function conversationMessageRunChanges(
 }
 
 const PeerMessageFooters = [
+  PeerTaskFooter,
+  PeerGuidanceFooter,
+  // 已保存的早期会话正文含有这两种附注。
   '（这是同一个对话里的另一个会话交来的活，不是用户本人说的。它在等你这一轮的回答：你这一轮说的话会原样交回给它，做完把结果说清楚。）',
   '（这条消息来自同一个对话里的另一个会话，不是用户本人。要回话用 velaros:sessions 的 tell 回给它。）',
 ]

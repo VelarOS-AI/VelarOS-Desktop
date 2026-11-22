@@ -583,6 +583,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     preflightProviderInvalidDescription:
       'Could not verify the provider connection. Check the network, proxy, and provider settings before retrying.',
     openModelSettings: 'Open settings',
+    configureModel: 'Configure model',
     apiKeyInvalid:
       'The API key is missing or invalid. Check the current provider API key in Settings > AI Model.',
     connectionInterrupted: 'The connection dropped. Check your network or try again later.',
@@ -1098,12 +1099,10 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       selfTarget: 'A session cannot message itself. Pick another session.',
       sourceMissing: 'The source session is not in the visible directory.',
       targetMissing: 'The target session is not in the visible directory.',
-      outsideFolder:
-        'Session {sessionId} is not in this conversation. Peer messages stay within one conversation.',
       noWindow: 'The main window is unavailable, so the peer message could not be delivered.',
       deadlock:
         'Session {sessionId} is waiting for this session to answer, so it cannot take more work from it.',
-      askTarget: 'Choose an existing person session in this team as the target.',
+      askTarget: 'Choose an existing session as the target.',
     },
     chatFolder: {
       snapshotInvalid: 'The folder data is invalid, so writing folders.json was refused.',
