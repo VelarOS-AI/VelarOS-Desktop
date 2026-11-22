@@ -1309,8 +1309,8 @@ test(
               input,
               `
         import assert from 'node:assert/strict';import {start,wait} from 'velaros:agents';
-        const child=await start({task:'完成独立人员的子任务',profile:${JSON.stringify(childId)}});
-        assert.equal((await wait({agentId:child.id})).status,'succeeded');
+        const child=await start({title:'独立人员任务',task:'完成独立人员的子任务',profile:${JSON.stringify(childId)}});
+        assert.equal((await wait({id:child.id})).status,'succeeded');
       `
             ),
           }
@@ -1391,6 +1391,7 @@ test(
     assert(children.length > 0)
     assert(children.every((event) => event.payload.profile === childId))
     assert(children.every((event) => event.payload.personName === childPerson.name))
+    assert(children.every((event) => event.payload.title === '独立人员任务'))
     assert.equal(writes.length, 1)
     assert.equal(writes[0].id, childId)
     assert.notEqual(writes[0].input.origin.sessionId, 'session')
@@ -1414,7 +1415,7 @@ test(
       import assert from 'node:assert/strict';
       import {start,wait} from 'velaros:agents';
       const child=await start({task:'验证匿名子任务的记忆归属',profile:'worker'});
-      const result=await wait({agentId:child.id});
+      const result=await wait({id:child.id});
       assert.equal(result.status,'succeeded');
     `
             ),
@@ -2047,13 +2048,18 @@ test('rejected provider responses show recovery attempts instead of new request 
   )
   assert.equal(states.filter((state) => state.kind === 'turn-start').length, 1)
   const recoveryStart = states.indexOf(reconnects[0])
+  const firstRecoveredText = states.findIndex(
+    (state, index) =>
+      index > recoveryStart && state.kind === 'phase' && state.teamPhase === 'synthesizing'
+  )
   const accepted = states.findIndex(
     (state, index) => index > recoveryStart && state.kind === 'turn-end'
   )
-  assert(accepted > recoveryStart)
+  assert(firstRecoveredText > states.indexOf(reconnects[1]))
+  assert(accepted > firstRecoveredText)
   assert(
     states
-      .slice(recoveryStart, accepted)
+      .slice(recoveryStart, firstRecoveredText)
       .every((state) => state.kind !== 'phase' && state.kind !== 'turn-start')
   )
   assert.equal(f.frames.length, 3)

@@ -156,7 +156,7 @@ describe('Velar managed model defaults', () => {
       expect(pricedModel.help).toContain('OpenRouter')
       expect(pricedModel.help).toContain('$0.20')
       expect(pricedModel.help).toContain('$1.2')
-      expect(pricedModel.help).toContain(locale === 'zh-CN' ? '每百万 Token' : 'per 1M tokens')
+      expect(pricedModel.help).toContain(locale === 'zh-CN' ? '每百万词元' : 'per 1M tokens')
       expect(pricedModel.help).not.toMatch(/[{}]/)
 
       const unconfiguredDevModel = buildVelarDevManagedModelOptions(
@@ -173,7 +173,7 @@ describe('Velar managed model defaults', () => {
     }
   })
 
-  test('never falls back to shared Velar auto or embedding options without authorization', () => {
+  test('shows only the saved model as disabled without authorization', () => {
     const config: ChatConfig = {
       provider: 'velaros',
       model: 'velaros/auto',
@@ -186,10 +186,9 @@ describe('Velar managed model defaults', () => {
       t: translate,
     })
 
-    expect(providers.some((provider) => provider.value === 'velaros')).toBeFalse()
-    expect(
-      providers.flatMap((provider) => provider.models).map((model) => model.value)
-    ).not.toContain('velaros/embedding')
+    expect(providers.find((provider) => provider.value === 'velaros')?.models).toEqual([
+      { value: 'velaros/embedding', label: 'velaros/embedding', disabled: true },
+    ])
   })
 
   test('shows Velar Dev only from the authorized dynamic Cloud catalog', () => {
@@ -237,7 +236,7 @@ describe('Velar managed model defaults', () => {
     expect(unauthorized.some((provider) => provider.value === 'velar-dev')).toBeFalse()
   })
 
-  test('uses the chat-fetched gateway catalog and removes the auto placeholder', () => {
+  test('offers only concrete gateway models and keeps a saved auto value disabled', () => {
     const values = new Map<string, string>()
     Object.defineProperty(globalThis, 'window', {
       configurable: true,
@@ -289,7 +288,10 @@ describe('Velar managed model defaults', () => {
 
     const gateway = providers.find((provider) => provider.value === 'openai-compatible-gateway')
     expect(gateway?.defaultModel).toBe('gpt-5.6-sol')
-    expect(gateway?.models.map((model) => model.value)).toEqual(['gpt-5.6-sol'])
+    expect(gateway?.models).toEqual([
+      { value: 'gpt-5.6-sol', label: 'GPT-5.6 Sol', disabled: false },
+      { value: 'auto', label: 'auto', disabled: true },
+    ])
   })
 
   test('keeps the enabled Dev catalog independent of a disabled production service', () => {

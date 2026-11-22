@@ -15,6 +15,8 @@ import { createChatSessionDiskEntry } from '../../../../fixtures/chatSessionSnap
 let entries: ChatSessionStateDiskEntry[] = []
 let writes = 0
 void mock.module('@/ipc', () => ({
+  rendererIpcAvailable: true,
+  resolveDroppedFilePath: () => '',
   rendererIpc: {
     chat: {
       loadAllSessionStates: async () => Result.ok(entries),

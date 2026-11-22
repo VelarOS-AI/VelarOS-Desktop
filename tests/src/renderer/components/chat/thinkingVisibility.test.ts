@@ -68,7 +68,7 @@ void test('the common workbench owns thinking visibility for the chat and resour
     /composer\.control\.input\.thinkingVisibility\?\.value/
   )
   assert.match(provider.getText(source), /ChatDebugSplitSurface/)
-  assert.match(page, /LazyChatBrowserStageEntryPoint/)
+  assert.match(page, /ChatWorkspaceStageChrome/)
   const pane = readFileSync(
     new URL(
       '../../../../../src/renderer/src/features/chat/surfaces/ChatSessionPaneSurface.tsx',
