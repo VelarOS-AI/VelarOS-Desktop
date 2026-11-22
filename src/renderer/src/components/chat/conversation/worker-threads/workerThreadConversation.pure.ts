@@ -13,10 +13,18 @@ import {
 export function workerThreadConversation(
   sessionId: string,
   thread: ConversationWorkerThread,
-  t: (key: MessageKey, params?: Record<string, string | number>) => string
+  t: (key: MessageKey, params?: Record<string, string | number>) => string,
+  activationOnly = false
 ): ConversationView {
   const active = isWorkerThreadActive(thread)
-  const messages = createWorkerThreadTranscriptMessages(thread, t)
+  // 续跑详情会带回旧活动；侧栏已经按激活顺序展示旧详情。
+  const visibleThread = activationOnly
+    ? {
+        ...thread,
+        messages: thread.messages.filter((message) => message.timestamp >= thread.startedAt),
+      }
+    : thread
+  const messages = createWorkerThreadTranscriptMessages(visibleThread, t)
   const runtime = createRuntimeState()
   runtime.status =
     thread.status === 'awaiting_input'

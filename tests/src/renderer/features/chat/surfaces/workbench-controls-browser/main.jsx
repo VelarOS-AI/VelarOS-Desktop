@@ -6,9 +6,16 @@ import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { IpcChannel } from '@velaros/ipc'
 
+import {
+  ConversationBlockHooksProvider,
+  ConversationLocalizationProvider,
+  ConversationRenderSlotsProvider,
+  createConversationRenderSlots,
+} from '@velaros-ai/ui/conversation'
 import { Result } from '@velaros-ai/velaros/core/result'
 
 import '@/errors'
+import { WorkerThreadPanel } from '@/components/chat/conversation/worker-threads/WorkerThreadPanel'
 import { TopBar } from '@/components/shell/TopBar'
 import { ChatCommandConsoleWindow } from '@/features/chat/surfaces/ChatCommandConsoleWindow'
 import { ChatTopBarControls } from '@/features/chat/surfaces/ChatTopBarControls'
@@ -19,15 +26,18 @@ import {
   useChatCommandConsoleWindowState,
 } from '@/features/chat/surfaces/chatCommandConsoleOpenStore'
 import '@/features/workbench/ProjectFileStage'
-import '@/features/workbench/LocalFileStage'
 import { useExecutionResources } from '@/features/people/useExecutionResources'
 import { useChatPersistence } from '@/hooks/chat/runtime/hooks/useChatPersistence'
 import {
   getDisplayedChatSession,
   setChatDiskSessionHydrated,
+  setChatState,
+  useChatStore,
 } from '@/hooks/chat/runtime/models/chatStore'
 import { I18nContext } from '@/i18n/core/I18nContext'
 import { translateMessage } from '@/i18n/core/i18n.shared'
+import { desktopConversationBlockHooks } from '@/runtime/conversation/desktopConversationBlockHooks'
+import { projectConversationWorkerThreadForUi } from '@/runtime/conversation/projectProductConversationForUi'
 
 const calls = []
 const notices = []
@@ -54,11 +64,50 @@ const emitOverview = (sessionId) => {
   for (const listener of listeners.get(IpcChannel.Project_RootsChanged) ?? [])
     listener({ sessionId, overview: structuredClone(overview) })
 }
+function workerThread(threadId, agentId, agentName, title, startedAt, history = []) {
+  return {
+    threadId,
+    agentId,
+    agentName,
+    title,
+    startedAt,
+    updatedAt: startedAt + 10,
+    status: 'completed',
+    input: title,
+    output: null,
+    error: null,
+    model: null,
+    phase: null,
+    subagentType: null,
+    messages: [
+      ...history,
+      {
+        id: threadId,
+        role: 'assistant',
+        timestamp: startedAt + 5,
+        blocks: [{ type: 'text', text: `${title}的回答` }],
+      },
+    ],
+  }
+}
+
 window.addEventListener('unhandledrejection', (event) => unhandled.push(String(event.reason)))
 window.controlsProof = {
   notices,
   editorMounts: 0,
   editorUnmounts: 0,
+  addWorkers() {
+    const first = workerThread('first', 'agent-a', 'Atlas', '第一项调研', 100)
+    const resumed = workerThread('resumed', 'agent-a', 'Atlas', '续做调研', 200, first.messages)
+    const other = workerThread('other', 'agent-b', 'Beacon', '独立任务', 150)
+    const sessionId = getDisplayedChatSession().id
+    setChatState((state) => ({
+      ...state,
+      sessions: state.sessions.map((session) =>
+        session.id === sessionId ? { ...session, workerThreads: [first, other, resumed] } : session
+      ),
+    }))
+  },
   subscribe(channel, listener) {
     const set = listeners.get(channel) ?? new Set()
     listeners.set(channel, set)
@@ -147,14 +196,16 @@ const i18n = {
   setLocale: async () => {},
   t: (key, params) => translateMessage('zh-CN', key, params),
 }
-const noop = () => {}
+const renderSlots = createConversationRenderSlots()
 setChatDiskSessionHydrated(true)
 function Fixture() {
   useChatPersistence()
   const resources = useExecutionResources()
   const consoleWindow = useChatCommandConsoleWindowState()
-  const [open, setOpen] = useState(false)
-  const session = getDisplayedChatSession()
+  const [active, onChange] = useState(null)
+  const sidePanel = { active, onChange }
+  const [debugOpen, setDebugOpen] = useState(false)
+  const session = useChatStore(getDisplayedChatSession)
   return (
     <div className="controls-fixture">
       {consoleWindow.open && (
@@ -172,8 +223,7 @@ function Fixture() {
           rightSlot={
             <ChatTopBarControls
               resources={resources}
-              filesOpen={open}
-              onFilesOpenChange={setOpen}
+              sidePanel={sidePanel}
               debugOpen={debugOpen}
               onToggleDebugPane={setDebugOpen}
             />
@@ -181,26 +231,27 @@ function Fixture() {
         />
       </div>
       <div className="controls-body">
-  const [debugOpen, setDebugOpen] = useState(false)
         <ChatWorkspaceStageChrome
           sessionId={session.id}
-          open={open}
-          onOpenChange={setOpen}
+          sidePanel={sidePanel}
           debugOpen={false}
           projectRoots={resources.overview?.projectRoots ?? []}
           projectRoot={resources.overview?.activeProjectRoot ?? null}
           requestedPath={null}
-          onRequestedPathConsumed={noop}
-          workerThreads={[]}
-          selectedWorkerThreadId={null}
-          workerThreadOpenRequestKey={0}
-          onSelectedWorkerThreadIdChange={noop}
+          onRequestedPathConsumed={() => {}}
+          workerThreads={session.workerThreads}
           onOpenBrowserLink={async () => {}}
         >
-          {() => (
+          {({ onOpenWorkerThread, selectedWorkerThreadId }) => (
             <section className="controls-chat">
               <h1>今天想完成什么？</h1>
               <input aria-label="消息草稿" defaultValue="未发送的需求" />
+              <WorkerThreadPanel
+                sessionId={session.id}
+                threads={session.workerThreads.map(projectConversationWorkerThreadForUi)}
+                selectedThreadId={selectedWorkerThreadId}
+                onOpenThread={onOpenWorkerThread}
+              />
             </section>
           )}
         </ChatWorkspaceStageChrome>
@@ -210,8 +261,14 @@ function Fixture() {
 }
 createRoot(document.getElementById('root')).render(
   <I18nContext.Provider value={i18n}>
-    <MemoryRouter>
-      <Fixture />
-    </MemoryRouter>
+    <ConversationLocalizationProvider value={i18n}>
+      <ConversationRenderSlotsProvider slots={renderSlots}>
+        <ConversationBlockHooksProvider value={desktopConversationBlockHooks}>
+          <MemoryRouter>
+            <Fixture />
+          </MemoryRouter>
+        </ConversationBlockHooksProvider>
+      </ConversationRenderSlotsProvider>
+    </ConversationLocalizationProvider>
   </I18nContext.Provider>
 )

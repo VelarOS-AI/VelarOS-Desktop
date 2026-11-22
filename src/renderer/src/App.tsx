@@ -19,6 +19,7 @@ import { PageTopBarControlsHostId } from './features/chat/surfaces/chatTopBarCon
 import { DynamicGuideHost } from './features/onboarding/components/DynamicGuideHost'
 import { TourHost } from './features/onboarding/components/TourHost'
 import { useExecutionResources } from './features/people/useExecutionResources'
+import type { WorkbenchSidePanelControl } from './features/workbench/workbenchSidePanel'
 import { useLayout } from './hooks/app/navigation/useLayout'
 import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValues'
 import { ChatProvider, useChatAppShell } from './hooks/chat/runtime/hooks/useChat'
@@ -73,14 +74,20 @@ function MainApp(): ReactElement {
   const { session } = useChatAppShell()
   const resources = useExecutionResources()
   const [debugOpen, setDebugOpen] = useState(false)
-  const [files, setFiles] = useState({ sessionId: session.currentSessionId, open: false })
-  const filesOpen = files.sessionId === session.currentSessionId && files.open
-  const onFilesOpenChange = useCallback(
-    (open: boolean): void => {
-      setFiles({ sessionId: session.currentSessionId, open })
+  const [panel, setPanel] = useState<{
+    sessionId: string
+    active: WorkbenchSidePanelControl['active']
+  }>({ sessionId: session.currentSessionId, active: null })
+  const onPanelChange = useCallback(
+    (active: WorkbenchSidePanelControl['active']): void => {
+      setPanel({ sessionId: session.currentSessionId, active })
     },
     [session.currentSessionId]
   )
+  const sidePanel: WorkbenchSidePanelControl = {
+    active: panel.sessionId === session.currentSessionId ? panel.active : null,
+    onChange: onPanelChange,
+  }
   const page = getPageIdFromPath(location.pathname)
   const isChatPage = page === 'chat'
   const previousPath = useRef(location.pathname)
@@ -114,8 +121,7 @@ function MainApp(): ReactElement {
     chat: {
       conversationVersion: session.conversationVersion,
       resources: resources.overview,
-      filesOpen,
-      onFilesOpenChange,
+      sidePanel,
       debugOpen,
       onDebugOpenChange: setDebugOpen,
       onOpenSettingsLocation: openSettingsLocation,
@@ -153,8 +159,7 @@ function MainApp(): ReactElement {
                   <Suspense fallback={null}>
                     <LazyChatTopBarControls
                       resources={resources}
-                      filesOpen={filesOpen}
-                      onFilesOpenChange={onFilesOpenChange}
+                      sidePanel={sidePanel}
                       debugOpen={debugOpen}
                       onToggleDebugPane={setDebugOpen}
                     />

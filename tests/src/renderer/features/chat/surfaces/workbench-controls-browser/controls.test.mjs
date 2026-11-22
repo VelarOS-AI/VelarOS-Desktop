@@ -24,7 +24,10 @@ const boundaryModules = {
   `,
   '@/runtime/account/CloudAccountContext': `export const useCloudAccount = () => ({state:{status:'ready',snapshot:{account:{id:'fixture-account'}}}})`,
   '@/contexts/GlobalMessageContext': `export const useGlobalMessage = () => ({error: value => window.controlsProof.notices.push(value)})`,
-  '@/hooks/app/provider/AppConfigProvider': `export const useRendererPreferences = () => ({debugFeaturesEnabled:true})`,
+  '@/hooks/app/provider/AppConfigProvider': `
+    export const useRendererPreferences = () => ({debugFeaturesEnabled:true})
+    export const useAppConfig = () => ({modelProvider:{}})
+  `,
   '@/features/chat/surfaces/WorkspaceNotebook': `export const WorkspaceNotebook = () => null`,
   '@/features/codeViewer/CodeViewerCodePane': `
     import { createElement, useEffect } from 'react'
@@ -76,6 +79,8 @@ test(
         await bindPerson.waitFor()
         assert.equal(await bindings.getByRole('button').count(), 2)
         assert.equal(await tools.getByRole('button').count(), 4)
+        const openWorkers = tools.getByRole('button', { name: '打开子任务面板', exact: true })
+        assert.equal(await openWorkers.count(), 0)
         assert.equal(
           await tools.getByRole('button').last().getAttribute('aria-label'),
           '打开文件面板'
@@ -148,6 +153,40 @@ test(
         await page.getByText('README.md', { exact: true }).waitFor()
         await page.getByText('README.md', { exact: true }).click()
         await page.getByRole('textbox', { name: '文件内容' }).fill('未保存的项目草稿')
+        await page.evaluate(() => window.controlsProof.addWorkers())
+        await openWorkers.click()
+        const workerPanel = page.getByRole('region', { name: '子任务运行', exact: true })
+        await workerPanel.getByText('Atlas', { exact: true }).waitFor()
+        assert.equal(await workerPanel.getByText('Atlas', { exact: true }).count(), 1)
+        assert.equal(await workerPanel.getByText('Beacon', { exact: true }).count(), 1)
+        assert.equal(await page.getByRole('tab').count(), 0)
+        await tools.getByRole('button', { name: '打开文件面板', exact: true }).click()
+        assert.equal(await workerPanel.count(), 0)
+        await page.locator('.controls-chat').getByText('第一项调研', { exact: true }).click()
+        const oldReply = workerPanel
+          .getByRole('region', { name: /^第一项调研/ })
+          .getByText('第一项调研的回答', { exact: true })
+        const newReply = workerPanel
+          .getByRole('region', { name: /^续做调研/ })
+          .getByText('续做调研的回答', { exact: true })
+        await oldReply.waitFor()
+        await newReply.waitFor()
+        assert.equal(await oldReply.count(), 1)
+        await page.waitForFunction(() => {
+          const previous = document.querySelector('section[aria-label^="第一项调研"]')
+          const current = document.querySelector('section[aria-label^="续做调研"]')
+          return (
+            previous &&
+            current &&
+            previous.compareDocumentPosition(current) & Node.DOCUMENT_POSITION_FOLLOWING
+          )
+        })
+        assert.equal(await page.getByRole('textbox', { name: '文件内容' }).count(), 0)
+        await tools.getByRole('button', { name: '打开文件面板', exact: true }).click()
+        assert.equal(
+          await page.getByRole('textbox', { name: '文件内容' }).inputValue(),
+          '未保存的项目草稿'
+        )
         const chatDraft = page.getByRole('textbox', { name: '消息草稿', exact: true })
         await chatDraft.fill('继续完善首页')
         const readLayout = () =>

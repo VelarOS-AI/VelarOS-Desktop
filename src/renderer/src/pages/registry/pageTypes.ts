@@ -2,6 +2,7 @@ import type { IconProps } from '@phosphor-icons/react/lib'
 import type { DesktopSpaceOverview } from '@velaros/ipc'
 import type { ComponentType, ReactElement } from 'react'
 
+import type { WorkbenchSidePanelControl } from '@/features/workbench/workbenchSidePanel'
 import { type MessageKey } from '@/i18n/messages/index'
 
 import type { SettingsFocusTarget, SettingsTab } from './settingsRouteContract'
@@ -23,8 +24,7 @@ export interface PageRouteContext {
   chat: {
     conversationVersion: number
     resources: Nullable<DesktopSpaceOverview>
-    filesOpen: boolean
-    onFilesOpenChange: (open: boolean) => void
+    sidePanel: WorkbenchSidePanelControl
     debugOpen: boolean
     onDebugOpenChange: (open: boolean | ((previous: boolean) => boolean)) => void
     onOpenSettingsLocation: (tab: SettingsTab, focus: SettingsFocusTarget) => void

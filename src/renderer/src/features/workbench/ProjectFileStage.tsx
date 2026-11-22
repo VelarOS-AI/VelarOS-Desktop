@@ -33,7 +33,6 @@ import { CodeViewerPreviewPane } from '@/features/codeViewer/CodeViewerPreviewPa
 import { resolveCodeViewerPreviewRenderer } from '@/features/codeViewer/codeViewerPreviewRegistry'
 import { CodeViewerTabBar } from '@/features/codeViewer/CodeViewerTabBar'
 import {
-  type CodeViewerAuxiliaryTab,
   type CodeViewerContentTab,
   type CodeViewerDiffTab,
   type CodeViewerGitDecorations,
@@ -53,7 +52,6 @@ const FileReadMaxChars = 1_500_000
 
 interface ProjectFileStageProps {
   activeWorkspacePath?: LooseOptional<string>
-  auxiliaryTabs?: CodeViewerAuxiliaryTab[]
   embeddedChrome: {
     filePanelWidth: number
     isFilePanelInline: boolean
@@ -64,7 +62,6 @@ interface ProjectFileStageProps {
   onRequestedReviewFileChangesConsumed?: () => void
   onRequestedWorkspacePathConsumed?: () => void
   onStageHasEditorTabsChange?: (hasTabs: boolean) => void
-  onStageAuxiliaryTabsInactive?: () => void
   requestedFileChangeEntry?: LooseOptional<FileChangeSummaryListEntry>
   requestedReviewFileChangeEntries?: LooseOptional<FileChangeSummaryListEntry[]>
   requestedWorkspacePath?: LooseOptional<string>
@@ -104,13 +101,11 @@ function buildDiffTabFromEntry(entry: FileChangeSummaryListEntry): Nullable<Code
 
 export function ProjectFileStage({
   activeWorkspacePath = null,
-  auxiliaryTabs = [],
   embeddedChrome,
   onRequestedFileChangeConsumed,
   onRequestedReviewFileChangesConsumed,
   onRequestedWorkspacePathConsumed,
   onStageHasEditorTabsChange,
-  onStageAuxiliaryTabsInactive,
   requestedFileChangeEntry = null,
   requestedReviewFileChangeEntries = null,
   requestedWorkspacePath = null,
@@ -134,10 +129,7 @@ export function ProjectFileStage({
   const contentTabsLatest = useLatest(contentTabs)
   const activeContentTabIdLatest = useLatest(activeContentTabId)
 
-  const activeAuxiliaryTab = toNullable(auxiliaryTabs.find((tab) => tab.active))
-  const activeContentTab = activeAuxiliaryTab
-    ? null
-    : toNullable(contentTabs.find((tab) => tab.id === activeContentTabId))
+  const activeContentTab = toNullable(contentTabs.find((tab) => tab.id === activeContentTabId))
 
   const upsertContentTab = useMemoizedFn(
     (
@@ -155,10 +147,7 @@ export function ProjectFileStage({
           existing.kind === 'file' && tab.kind === 'file' ? mergeCodeViewerFile(existing, tab) : tab
         return next
       })
-      if (focus) {
-        setActiveContentTabId(tab.id)
-        onStageAuxiliaryTabsInactive?.()
-      }
+      if (focus) setActiveContentTabId(tab.id)
     }
   )
 
@@ -182,7 +171,6 @@ export function ProjectFileStage({
 
   const selectContentTab = useMemoizedFn((tabId: string): void => {
     setActiveContentTabId(tabId)
-    onStageAuxiliaryTabsInactive?.()
   })
 
   /** 注册表命中的二进制预览文件：走附件读取通道拿字节,读取失败也建 preview 选项卡（降级卡外开）。 */
@@ -465,7 +453,6 @@ export function ProjectFileStage({
 
   const hasEditorTabs =
     !isEmpty(contentTabs) ||
-    !isEmpty(auxiliaryTabs) ||
     !!activeWorkspacePath?.trim() ||
     !!requestedFileChangeEntry ||
     !!requestedReviewFileChangeEntries?.length
@@ -575,8 +562,7 @@ export function ProjectFileStage({
       <section className={styles.viewerMainPane}>
         <CodeViewerTabBar
           contentTabs={contentTabs}
-          activeContentTabId={activeAuxiliaryTab ? null : activeContentTabId}
-          auxiliaryTabs={auxiliaryTabs}
+          activeContentTabId={activeContentTabId}
           onSelectContentTab={selectContentTab}
           onCloseContentTab={closeContentTab}
         />
@@ -603,9 +589,7 @@ export function ProjectFileStage({
               </button>
             </div>
           )}
-          {activeAuxiliaryTab ? (
-            activeAuxiliaryTab.content
-          ) : activeContentTab ? (
+          {activeContentTab ? (
             activeContentTab.kind === 'file' ? (
               <div className={styles.codePaneHost}>
                 {!!activeContentTab.externalRevision && (

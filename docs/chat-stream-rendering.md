@@ -15,7 +15,7 @@
 - 运行状态 `state`：阶段、轮次、用量与上下文占用、限流等待、等待确认或输入，以及终态 `done` / `aborted`。用量带上供应商报告的前缀缓存读写（没报告就不带），费用估算按缓存价算那一截。`done` 带上这次运行里改过的目标的状态（目标完成时界面把「已处理」那一行换成目标完成摘要，`conversationDone`，`src/main/domain/rules/ConversationRules.ts`）。Platform 的完成检查结果不在界面上显示，只在运行没完成时用它的原因码解释终态。
 - `error` 与 `end`：主进程在 `done` / `aborted` 之后补一条 `end`，出错时发 `error` 再补 `end`。
 
-同一次运行的回合思考、正文与脚本卡落在同一条助手消息里（`conversation:run:<runId>`），思考块排在同一回合的正文前面；由 `applyNoticeToSession`（`src/renderer/src/hooks/chat/state/stream/chatStreamConversationState.ts`）按 id 原位替换，重放幂等。投影到界面时，每张卡的描述只取它脚本第一行的注释，没写注释时界面按第一次调用的「模块 · 操作」兜底；回合里的旁白照常作为正文显示（`scriptExecutionProjection.ts`）。子 Agent 线程不进消息，写在会话的 `workerThreads` 里（按线程身份原位替换、跨运行保留），画成原来的子 Agent 卡（`WorkerThreadPanel`），挂在 `anchorId` 那张脚本卡后面，点开进侧栏看任务与回答。上次停在运行中的会话恢复时，还在编写或执行中的卡按取消收掉，还在跑的子 Agent 线程按中断收掉。
+同一次运行的回合思考、正文与脚本卡落在同一条助手消息里（`conversation:run:<runId>`），思考块排在同一回合的正文前面；由 `applyNoticeToSession`（`src/renderer/src/hooks/chat/state/stream/chatStreamConversationState.ts`）按 id 原位替换，重放幂等。投影到界面时，每张卡的描述只取它脚本第一行的注释，没写注释时界面按第一次调用的「模块 · 操作」兜底；回合里的旁白照常作为正文显示（`scriptExecutionProjection.ts`）。子 Agent 的运行记录保存在会话的 `workerThreads` 中，聊天卡挂在 `anchorId` 对应的脚本卡后面。工作台顶栏在会话有子 Agent 时显示机器人按钮，打开独立子任务侧栏。侧栏按 `agentId` 展示一张卡，展开后按时间显示该 Agent 的历次任务和回答。点击聊天卡会收起文件面板并展开对应的 Agent 卡。上次停在运行中的会话恢复时，还在编写或执行中的卡按取消收掉，还在跑的子 Agent 线程按中断收掉。
 
 ## 一条事件从 IPC 到屏幕
 

@@ -7,26 +7,6 @@
  * 依赖 @velaros-ai/ui 零件与 CodeMirror 基础包,具体预览格式(office 等)由注册的
  * 拓展渲染器承载,内核只认注册表不认格式。
  */
-import type { ReactNode } from 'react'
-
-/**
- * 编辑区右侧附加选项卡（worker 线程面板 / 技能预览 / mod 面板）。
- *
- * 这是**壳 `ui.sidePanels` 注册表的投影**（蓝图 §10.6），不是宿主随手拼的数组：
- * 唯一的生产者是 `projectShellSidePanelsToAuxiliaryTabs`。
- * （随迁移删掉了自由字符串 `kind`——它从来没有消费者，注册项的身份现在由贡献 id 与 `source` 承担。）
- */
-export interface CodeViewerAuxiliaryTab {
-  id: string
-  title: string
-  label: ReactNode
-  icon?: ReactNode
-  active: boolean
-  onSelect: () => void
-  onClose: () => void
-  content: ReactNode
-}
-
 /** 文本文件选项卡。virtual=true 表示只读改动快照；真实文件保留磁盘版本与草稿。 */
 export interface CodeViewerFileTab {
   kind: 'file'

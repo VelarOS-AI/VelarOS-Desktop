@@ -5,3 +5,8 @@ export interface ChatWorkspaceStageFileActions {
   onOpenProjectPath?: (path: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
 }
+
+export interface ChatWorkspaceStageActions extends ChatWorkspaceStageFileActions {
+  selectedWorkerThreadId: Nullable<string>
+  onOpenWorkerThread(threadId: string): void
+}

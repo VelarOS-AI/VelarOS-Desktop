@@ -1,4 +1,4 @@
-/** 未绑定项目的本地文件预览与子任务页签。 */
+/** 未绑定项目的本地文件预览。 */
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 import { FileIcon } from '@phosphor-icons/react/dist/csr/File'
 import type { SystemLocalAttachmentFileResult } from '@velaros/ipc'
@@ -6,7 +6,7 @@ import { useMemoizedFn } from 'ahooks'
 
 import { FileTypeIcon } from '@velaros-ai/ui/primitives/display/FileTypeIcon'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
-import { isEmpty, toNullable } from '@velaros-ai/velaros/core'
+import { toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'
 
@@ -16,7 +16,6 @@ import { CodeViewerPreviewPane } from '@/features/codeViewer/CodeViewerPreviewPa
 import { resolveCodeViewerPreviewRenderer } from '@/features/codeViewer/codeViewerPreviewRegistry'
 import { CodeViewerTabBar } from '@/features/codeViewer/CodeViewerTabBar'
 import type {
-  CodeViewerAuxiliaryTab,
   CodeViewerContentTab,
   CodeViewerPreviewFile,
 } from '@/features/codeViewer/codeViewerTypes'
@@ -29,10 +28,8 @@ import styles from '@/styles/features/CodeViewer.module.css'
 const FileDecodeMaxChars = 1_500_000
 
 interface LocalFileStageProps {
-  auxiliaryTabs?: CodeViewerAuxiliaryTab[]
   onRequestedWorkspacePathConsumed?: () => void
   onStageHasEditorTabsChange?: (hasTabs: boolean) => void
-  onStageAuxiliaryTabsInactive?: () => void
   requestedWorkspacePath?: LooseOptional<string>
   sessionId: string
 }
@@ -93,10 +90,8 @@ function decodeLocalAttachmentFile(file: SystemLocalAttachmentFileResult): Syste
 }
 
 export function LocalFileStage({
-  auxiliaryTabs = [],
   onRequestedWorkspacePathConsumed,
   onStageHasEditorTabsChange,
-  onStageAuxiliaryTabsInactive,
   requestedWorkspacePath = null,
   sessionId,
 }: LocalFileStageProps): ReactElement {
@@ -104,8 +99,7 @@ export function LocalFileStage({
   const [openFile, setOpenFile] = useState<Nullable<SystemWorkspaceOpenFile>>(null)
   const [fileError, setFileError] = useState<Nullable<SystemWorkspaceFileError>>(null)
   const latestOpenPathRef = useRef<Nullable<string>>(null)
-  const hasEditorTabs = !!openFile || !isEmpty(auxiliaryTabs)
-  const activeAuxiliaryTab = toNullable(auxiliaryTabs.find((tab) => tab.active))
+  const hasEditorTabs = !!openFile
 
   const handleOpenFile = useMemoizedFn(async (path: string): Promise<void> => {
     const normalizedPath = path.trim()
@@ -123,7 +117,6 @@ export function LocalFileStage({
       )
 
       if (latestOpenPathRef.current === normalizedPath) {
-        onStageAuxiliaryTabsInactive?.()
         setOpenFile(decodeLocalAttachmentFile(file))
       }
     } catch (error) {
@@ -177,15 +170,12 @@ export function LocalFileStage({
       <section className={styles.viewerMainPane}>
         <CodeViewerTabBar
           contentTabs={fileContentTab ? [fileContentTab] : []}
-          activeContentTabId={activeAuxiliaryTab ? null : toNullable(fileContentTab?.id)}
-          auxiliaryTabs={auxiliaryTabs}
-          onSelectContentTab={() => onStageAuxiliaryTabsInactive?.()}
+          activeContentTabId={toNullable(fileContentTab?.id)}
+          onSelectContentTab={() => {}}
           onCloseContentTab={() => setOpenFile(null)}
         />
         <div className={styles.viewerContent}>
-          {activeAuxiliaryTab ? (
-            activeAuxiliaryTab.content
-          ) : openFile ? (
+          {openFile ? (
             fileContentTab?.kind === 'preview' ? (
               <CodeViewerPreviewPane
                 tab={fileContentTab}

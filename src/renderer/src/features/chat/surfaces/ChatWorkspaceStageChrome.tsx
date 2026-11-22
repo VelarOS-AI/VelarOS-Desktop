@@ -1,4 +1,4 @@
-/** 按需文件舞台，聊天与编辑器实例在收起时保留。 */
+/** 文件与子任务共用右侧布局，编辑器实例在收起时保留。 */
 import {
   type CSSProperties,
   lazy,
@@ -7,27 +7,28 @@ import {
   Suspense,
   useCallback,
   useEffect,
-  useMemo,
   useState,
 } from 'react'
 import { ArrowsInSimpleIcon } from '@phosphor-icons/react/dist/csr/ArrowsInSimple'
 import { ArrowsOutSimpleIcon } from '@phosphor-icons/react/dist/csr/ArrowsOutSimple'
-import { RobotIcon } from '@phosphor-icons/react/dist/csr/Robot'
-import { SidebarSimpleIcon } from '@phosphor-icons/react/dist/csr/SidebarSimple'
+import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen'
+import { FolderSimpleIcon } from '@phosphor-icons/react/dist/csr/FolderSimple'
 import { XIcon } from '@phosphor-icons/react/dist/csr/X'
 import type { ProjectRootEntry } from '@velaros/ipc'
 
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 
-import type { CodeViewerAuxiliaryTab } from '@/features/codeViewer/codeViewerTypes'
+import {
+  RenderErrorBoundary,
+  renderErrorSelfHealPort,
+} from '@/components/shell/RenderErrorBoundary'
 import { useWorkbenchStageLayout } from '@/features/workbench/useWorkbenchStageLayout'
+import type { WorkbenchSidePanelControl } from '@/features/workbench/workbenchSidePanel'
 import type { ChatWorkerThread } from '@/hooks/chat/runtime/models/chatTypes'
 import { useI18n } from '@/i18n/core/I18nContext'
-import { projectConversationWorkerThreadForUi } from '@/runtime/conversation/projectProductConversationForUi'
-import { formatWorkerThreadDisplayName } from '@/utils/chat/workerThreadDisplay.utils'
 
-import type { ChatWorkspaceStageFileActions } from './chatWorkspaceStageFileActions'
+import type { ChatWorkspaceStageActions } from './chatWorkspaceStageFileActions'
 
 import styles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
 
@@ -37,163 +38,144 @@ const ProjectFileStage = lazy(async () => ({
 const LocalFileStage = lazy(async () => ({
   default: (await import('@/features/workbench/LocalFileStage')).LocalFileStage,
 }))
-const WorkerThreadPanel = lazy(async () => ({
-  default: (await import('@/components/chat/conversation/worker-threads/WorkerThreadEditorPanel'))
-    .WorkerThreadEditorPanel,
+const WorkerAgentSidebar = lazy(async () => ({
+  default: (await import('@/components/chat/conversation/worker-threads/WorkerAgentSidebar'))
+    .WorkerAgentSidebar,
 }))
 interface Props {
   sessionId: string
-  children(actions: ChatWorkspaceStageFileActions): ReactNode
-  open: boolean
-  onOpenChange(open: boolean): void
+  children(actions: ChatWorkspaceStageActions): ReactNode
+  sidePanel: WorkbenchSidePanelControl
   debugOpen: boolean
   projectRoots: ProjectRootEntry[]
   projectRoot: Nullable<string>
   requestedPath: Nullable<string>
   onRequestedPathConsumed(): void
+  onOpenProjectPath?(path: string): unknown
   workerThreads: ChatWorkerThread[]
-  selectedWorkerThreadId: Nullable<string>
-  workerThreadOpenRequestKey: number
-  onSelectedWorkerThreadIdChange(id: Nullable<string>): void
   onOpenBrowserLink(url: string): Promise<void>
 }
 export function ChatWorkspaceStageChrome({
   sessionId,
   children,
-  open,
-  onOpenChange,
+  sidePanel,
   debugOpen,
   projectRoots,
   projectRoot,
   requestedPath,
   onRequestedPathConsumed,
+  onOpenProjectPath,
   workerThreads,
-  selectedWorkerThreadId,
-  workerThreadOpenRequestKey,
-  onSelectedWorkerThreadIdChange,
   onOpenBrowserLink,
 }: Props): ReactElement {
   const { t } = useI18n()
+  const { active, onChange: onPanelChange } = sidePanel
+  const filesOpen = active === 'files'
+  const workersOpen = active === 'workers' && workerThreads.length > 0
+  const open = filesOpen || workersOpen
   const [expanded, setExpanded] = useState(false)
   const [filePanelOpen, setFilePanelOpen] = useState(true)
-  const [mounted, setMounted] = useState(open)
-  const [openedThreads, setOpenedThreads] = useState<ReadonlySet<string>>(() => new Set())
-  const [activeThread, setActiveThread] = useState<Nullable<string>>(null)
+  const [filesMounted, setFilesMounted] = useState(filesOpen)
+  const [worker, setWorker] = useState<{ id: Nullable<string>; scrollRequest: number }>({
+    id: null,
+    scrollRequest: 0,
+  })
   const [fileChange, setFileChange] = useState<Nullable<FileChangeSummaryListEntry>>(null)
   const [review, setReview] = useState<Nullable<FileChangeSummaryListEntry[]>>(null)
-  const layout = useWorkbenchStageLayout({ hasStage: mounted || open, debugOpen, expanded, open })
-  const reveal = useCallback((): void => {
-    setMounted(true)
-    onOpenChange(true)
-  }, [onOpenChange])
+  const hasStage = filesMounted || open
+  const layout = useWorkbenchStageLayout({ hasStage, debugOpen, expanded, open })
+  const revealFiles = useCallback((): void => onPanelChange('files'), [onPanelChange])
+  const openWorker = useCallback(
+    (id: string): void => {
+      setWorker((current) => ({ id, scrollRequest: current.scrollRequest + 1 }))
+      onPanelChange('workers')
+    },
+    [onPanelChange]
+  )
   useEffect(() => {
-    if (open) setMounted(true)
-    else setExpanded(false)
-  }, [open])
+    if (filesOpen) setFilesMounted(true)
+  }, [filesOpen])
+  useEffect(() => setExpanded(false), [active])
   useEffect(() => {
     if (projectRoot) setFilePanelOpen(true)
   }, [projectRoot])
-  useEffect(() => {
-    if (requestedPath) {
-      setActiveThread(null)
-      reveal()
-    }
-  }, [requestedPath, reveal])
-  useEffect(() => {
-    if (!selectedWorkerThreadId) return
-    setOpenedThreads((current) => new Set([...current, selectedWorkerThreadId]))
-    setActiveThread(selectedWorkerThreadId)
-    reveal()
-  }, [reveal, selectedWorkerThreadId, workerThreadOpenRequestKey])
   const openFileChange = useCallback(
     (entry: FileChangeSummaryListEntry): void => {
-      setActiveThread(null)
       setReview(null)
       setFileChange(entry)
-      reveal()
+      revealFiles()
     },
-    [reveal]
+    [revealFiles]
   )
   const reviewFiles = useCallback(
     (entries: FileChangeSummaryListEntry[]): void => {
-      setActiveThread(null)
       setFileChange(null)
       setReview(entries)
-      reveal()
+      revealFiles()
     },
-    [reveal]
+    [revealFiles]
   )
-  const fileActions = { onOpenFileChange: openFileChange, onReviewFileChanges: reviewFiles }
-  const threads = useMemo(
-    () => workerThreads.map(projectConversationWorkerThreadForUi),
-    [workerThreads]
-  )
-  const auxiliaryTabs: CodeViewerAuxiliaryTab[] = threads
-    .filter((thread) => openedThreads.has(thread.threadId))
-    .map((thread, index) => {
-      const label = formatWorkerThreadDisplayName(thread, index, t)
-      return {
-        id: `worker:${thread.threadId}`,
-        label,
-        title: label,
-        icon: <RobotIcon size={14} />,
-        active: activeThread === thread.threadId,
-        onSelect: () => {
-          setActiveThread(thread.threadId)
-          onSelectedWorkerThreadIdChange(thread.threadId)
-        },
-        onClose: () => {
-          setOpenedThreads(
-            (current) => new Set([...current].filter((id) => id !== thread.threadId))
-          )
-          if (activeThread === thread.threadId) setActiveThread(null)
-          if (selectedWorkerThreadId === thread.threadId) onSelectedWorkerThreadIdChange(null)
-        },
-        content: (
-          <Suspense fallback={null}>
-            <WorkerThreadPanel
-              thread={thread}
-              sessionId={sessionId}
-              activeProjectRoot={projectRoot}
-              projectRoots={projectRoots}
-              onOpenBrowserLink={onOpenBrowserLink}
-              onOpenFileChange={openFileChange}
-              onReviewFileChanges={reviewFiles}
-            />
-          </Suspense>
-        ),
-      }
-    })
+  const fileActions = {
+    onOpenFileChange: openFileChange,
+    onOpenProjectPath,
+    onReviewFileChanges: reviewFiles,
+  }
   const selectedRoot = projectRoot
   const rootLabel = selectedRoot?.split(/[\\/]/).filter(Boolean).at(-1)
+  const panelLabel = workersOpen
+    ? t('chat.workerThreadsGroupTitle')
+    : (rootLabel ?? t('workbench.files'))
+  const expandLabel = t(
+    workersOpen
+      ? expanded
+        ? 'workbench.restoreWorkers'
+        : 'workbench.expandWorkers'
+      : expanded
+        ? 'workbench.restoreFiles'
+        : 'workbench.expandFiles'
+  )
+  const closeLabel = t(workersOpen ? 'workbench.hideWorkers' : 'workbench.hideFiles')
   return (
     <section className={styles.root}>
       <div
         ref={layout.contentRef}
         className={styles.content}
-        data-has-stage={mounted || open}
+        data-has-stage={hasStage}
         data-workspace-stage-expanded={expanded && open}
         data-workspace-stage-open={open}
         style={{ '--chat-workspace-rail-width': `${layout.chatRailWidth}px` } as CSSProperties}
       >
-        <div className={styles.chatRail}>{children(fileActions)}</div>
-        {(mounted || open) && (
+        <div className={styles.chatRail}>
+          {children({
+            ...fileActions,
+            selectedWorkerThreadId: workersOpen ? worker.id : null,
+            onOpenWorkerThread: openWorker,
+          })}
+        </div>
+        {hasStage && (
           <>
             <div
               className={styles.workspaceStageResizeHandle}
               data-chat-workspace-stage-splitter="true"
               role="separator"
               aria-orientation="vertical"
-              aria-label={t('codeViewer.resizeWorkspaceStagePanes')}
+              aria-label={t(
+                workersOpen ? 'workbench.resizeWorkers' : 'codeViewer.resizeWorkspaceStagePanes'
+              )}
               onPointerDown={layout.onStageResizePointerDown}
             />
-            <div ref={layout.stagePaneRef} className={styles.stagePane}>
+            <div
+              ref={layout.stagePaneRef}
+              className={styles.stagePane}
+              role="region"
+              aria-label={panelLabel}
+            >
               <header className={styles.fileStageHeader}>
-                <span title={selectedRoot ?? t('workbench.files')}>
-                  {rootLabel ?? t('workbench.files')}
+                <span title={workersOpen ? panelLabel : (selectedRoot ?? panelLabel)}>
+                  {panelLabel}
                 </span>
                 <div>
-                  {selectedRoot && (
+                  {filesOpen && selectedRoot && (
                     <IconButton
                       size="icon-sm"
                       variant="ghost"
@@ -202,14 +184,18 @@ export function ChatWorkspaceStageChrome({
                       aria-pressed={filePanelOpen}
                       onClick={() => setFilePanelOpen(!filePanelOpen)}
                     >
-                      <SidebarSimpleIcon size={16} />
+                      {filePanelOpen ? (
+                        <FolderOpenIcon size={16} />
+                      ) : (
+                        <FolderSimpleIcon size={16} />
+                      )}
                     </IconButton>
                   )}
                   <IconButton
                     size="icon-sm"
                     variant="ghost"
-                    label={t(expanded ? 'workbench.restoreFiles' : 'workbench.expandFiles')}
-                    title={t(expanded ? 'workbench.restoreFiles' : 'workbench.expandFiles')}
+                    label={expandLabel}
+                    title={expandLabel}
                     aria-pressed={expanded}
                     onClick={() => setExpanded(!expanded)}
                   >
@@ -222,45 +208,68 @@ export function ChatWorkspaceStageChrome({
                   <IconButton
                     size="icon-sm"
                     variant="ghost"
-                    label={t('workbench.hideFiles')}
-                    onClick={() => onOpenChange(false)}
+                    label={closeLabel}
+                    onClick={() => onPanelChange(null)}
                   >
                     <XIcon size={16} />
                   </IconButton>
                 </div>
               </header>
-              <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
-                {selectedRoot ? (
-                  <ProjectFileStage
-                    key={`${sessionId}:${selectedRoot}`}
-                    sessionId={sessionId}
-                    workspaceRootPath={selectedRoot}
-                    requestedWorkspacePath={requestedPath}
-                    activeWorkspacePath={requestedPath}
-                    auxiliaryTabs={auxiliaryTabs}
-                    requestedFileChangeEntry={fileChange}
-                    requestedReviewFileChangeEntries={review}
-                    embeddedChrome={{
-                      filePanelWidth: layout.filePanelWidth,
-                      isFilePanelInline: layout.isFilePanelInline,
-                      isFilePanelOpen: filePanelOpen,
-                      onFilePanelResizePointerDown: layout.onFilePanelResizePointerDown,
-                    }}
-                    onRequestedFileChangeConsumed={() => setFileChange(null)}
-                    onRequestedReviewFileChangesConsumed={() => setReview(null)}
-                    onRequestedWorkspacePathConsumed={onRequestedPathConsumed}
-                    onStageAuxiliaryTabsInactive={() => setActiveThread(null)}
-                  />
-                ) : (
-                  <LocalFileStage
-                    sessionId={sessionId}
-                    auxiliaryTabs={auxiliaryTabs}
-                    requestedWorkspacePath={requestedPath}
-                    onRequestedWorkspacePathConsumed={onRequestedPathConsumed}
-                    onStageAuxiliaryTabsInactive={() => setActiveThread(null)}
-                  />
-                )}
-              </Suspense>
+              {(filesMounted || filesOpen) && (
+                <div className={styles.fileStageBody} hidden={!filesOpen}>
+                  <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
+                    {selectedRoot ? (
+                      <ProjectFileStage
+                        key={`${sessionId}:${selectedRoot}`}
+                        sessionId={sessionId}
+                        workspaceRootPath={selectedRoot}
+                        requestedWorkspacePath={requestedPath}
+                        activeWorkspacePath={requestedPath}
+                        requestedFileChangeEntry={fileChange}
+                        requestedReviewFileChangeEntries={review}
+                        embeddedChrome={{
+                          filePanelWidth: layout.filePanelWidth,
+                          isFilePanelInline: layout.isFilePanelInline,
+                          isFilePanelOpen: filePanelOpen,
+                          onFilePanelResizePointerDown: layout.onFilePanelResizePointerDown,
+                        }}
+                        onRequestedFileChangeConsumed={() => setFileChange(null)}
+                        onRequestedReviewFileChangesConsumed={() => setReview(null)}
+                        onRequestedWorkspacePathConsumed={onRequestedPathConsumed}
+                      />
+                    ) : (
+                      <LocalFileStage
+                        sessionId={sessionId}
+                        requestedWorkspacePath={requestedPath}
+                        onRequestedWorkspacePathConsumed={onRequestedPathConsumed}
+                      />
+                    )}
+                  </Suspense>
+                </div>
+              )}
+              {workersOpen && (
+                <div className={styles.workerSidebar}>
+                  <RenderErrorBoundary
+                    scope="worker-sidebar"
+                    selfHeal={renderErrorSelfHealPort}
+                    fallback={() => <p role="alert">{t('chat.workerThreadDetailLoadFailed')}</p>}
+                  >
+                    <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
+                      <WorkerAgentSidebar
+                        sessionId={sessionId}
+                        threads={workerThreads}
+                        selectedThreadId={worker.id}
+                        onSelectThread={(id) => setWorker((current) => ({ ...current, id }))}
+                        scrollRequest={worker.scrollRequest}
+                        projectRoot={projectRoot}
+                        projectRoots={projectRoots}
+                        fileActions={fileActions}
+                        onOpenBrowserLink={onOpenBrowserLink}
+                      />
+                    </Suspense>
+                  </RenderErrorBoundary>
+                </div>
+              )}
             </div>
           </>
         )}

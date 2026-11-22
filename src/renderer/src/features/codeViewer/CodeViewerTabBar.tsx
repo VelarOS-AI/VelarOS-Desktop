@@ -5,21 +5,19 @@ import { XIcon } from '@phosphor-icons/react/dist/csr/X'
 import type { MouseEvent, ReactElement } from 'react'
 
 import { FileTypeIcon } from '@velaros-ai/ui/primitives/display/FileTypeIcon'
-import { isEmpty, toNullable } from '@velaros-ai/velaros/core'
+import { isEmpty } from '@velaros-ai/velaros/core'
 
 import { useI18n } from '@/i18n/core/I18nContext'
 
 import { isCodeViewerFileDirty } from './codeViewerFileState'
-import type { CodeViewerAuxiliaryTab, CodeViewerContentTab } from './codeViewerTypes'
+import type { CodeViewerContentTab } from './codeViewerTypes'
 import { useCodeViewerTabOverflow } from './useCodeViewerTabOverflow'
 
 import styles from '@/styles/features/CodeViewer.module.css'
 
 interface CodeViewerTabBarProps {
   contentTabs: CodeViewerContentTab[]
-  /** 当前激活的内容选项卡;附加选项卡激活时为 null（active 状态在 auxiliaryTabs 项上）。 */
   activeContentTabId: Nullable<string>
-  auxiliaryTabs: CodeViewerAuxiliaryTab[]
   onSelectContentTab: (tabId: string) => void
   onCloseContentTab: (tabId: string) => void
 }
@@ -27,25 +25,17 @@ interface CodeViewerTabBarProps {
 export function CodeViewerTabBar({
   contentTabs,
   activeContentTabId,
-  auxiliaryTabs,
   onSelectContentTab,
   onCloseContentTab,
 }: CodeViewerTabBarProps): Nullable<ReactElement> {
   const { t } = useI18n()
-  const overflow = useCodeViewerTabOverflow(
-    toNullable(activeContentTabId ?? auxiliaryTabs.find((tab) => tab.active)?.id),
-    contentTabs.length + auxiliaryTabs.length
-  )
+  const overflow = useCodeViewerTabOverflow(activeContentTabId, contentTabs.length)
 
-  if (isEmpty(contentTabs) && isEmpty(auxiliaryTabs)) return null
+  if (isEmpty(contentTabs)) return null
 
   const closeContentTab = (event: MouseEvent, tabId: string): void => {
     event.stopPropagation()
     onCloseContentTab(tabId)
-  }
-  const closeAuxiliaryTab = (event: MouseEvent, tab: CodeViewerAuxiliaryTab): void => {
-    event.stopPropagation()
-    tab.onClose()
   }
 
   return (
@@ -88,31 +78,6 @@ export function CodeViewerTabBar({
               title={t('codeViewer.closeTab')}
               className={styles.tabClose}
               onClick={(event) => closeContentTab(event, tab.id)}
-            >
-              <XIcon size={11} />
-            </span>
-          </button>
-        ))}
-        {auxiliaryTabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={tab.active}
-            className={styles.tab}
-            data-active={tab.active}
-            title={tab.title}
-            onClick={tab.onSelect}
-          >
-            {!!tab.icon && <span className={styles.tabIcon}>{tab.icon}</span>}
-            <span className={styles.tabLabel}>{tab.label}</span>
-            <span
-              role="button"
-              tabIndex={-1}
-              aria-label={t('codeViewer.closeTab')}
-              title={t('codeViewer.closeTab')}
-              className={styles.tabClose}
-              onClick={(event) => closeAuxiliaryTab(event, tab)}
             >
               <XIcon size={11} />
             </span>

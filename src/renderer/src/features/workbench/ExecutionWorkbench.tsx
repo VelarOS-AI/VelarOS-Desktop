@@ -12,7 +12,7 @@ import { ChatCommandConsoleEntryPoint } from '@/features/chat/surfaces/ChatComma
 import { ChatDebugSplitSurface } from '@/features/chat/surfaces/ChatDebugSplitSurface'
 import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
 import { ChatWorkspaceStageChrome } from '@/features/chat/surfaces/ChatWorkspaceStageChrome'
-import type { ChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
+import type { ChatWorkspaceStageActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { getDisplayedChatSession } from '@/hooks/chat/runtime/models/chatStore'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
@@ -20,6 +20,7 @@ import { rendererIpc } from '@/ipc'
 import { findWorkspaceRootForPath } from '@/utils/workspace/workspacePath.utils'
 
 import { useExecutionWorkbenchSession } from './hooks/useExecutionWorkbenchSession'
+import type { WorkbenchSidePanelControl } from './workbenchSidePanel'
 
 const DebugPane = lazy(async () => ({
   default: (await import('@/features/chat/surfaces/ChatDebugPaneSurface')).ChatDebugPaneSurface,
@@ -27,8 +28,7 @@ const DebugPane = lazy(async () => ({
 export interface ExecutionWorkbenchProps {
   conversationRefreshKey: number
   resources: Nullable<DesktopSpaceOverview>
-  filesOpen: boolean
-  onFilesOpenChange(open: boolean): void
+  sidePanel: WorkbenchSidePanelControl
   onOpenSettingsLocation?: (tab: 'model', focus: 'provider') => void
   debugOpen?: boolean
   onDebugOpenChange?: (open: boolean) => void
@@ -41,8 +41,7 @@ interface FileOpenIntent {
 export function ExecutionWorkbench({
   conversationRefreshKey,
   resources,
-  filesOpen,
-  onFilesOpenChange,
+  sidePanel,
   onOpenSettingsLocation,
   debugOpen = false,
   onDebugOpenChange,
@@ -51,14 +50,9 @@ export function ExecutionWorkbench({
   const { composer, conversation } = useExecutionWorkbenchSession({ chat, resources })
   const session = chat.chatRuntime.currentSession
   const { locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const onPanelChange = sidePanel.onChange
   const [intent, setIntent] = useState<Nullable<FileOpenIntent>>(null)
-  const [worker, setWorker] = useState<{
-    sessionId: string
-    id: Nullable<string>
-    request: number
-  }>({ sessionId: session.id, id: null, request: 0 })
   const activeIntent = intent?.sessionId === session.id ? intent : null
-  const selectedWorker = worker.sessionId === session.id ? worker.id : null
   const projects = resources?.projectRoots ?? []
   const projectRoot = activeIntent?.local ? null : (resources?.activeProjectRoot ?? null)
   useEffect(() => {
@@ -93,24 +87,17 @@ export function ExecutionWorkbench({
       if (project) await selectFileProject(project.path)
       if (getDisplayedChatSession().id !== session.id) return false
       setIntent({ sessionId: session.id, path, local: !project })
-      onFilesOpenChange(true)
+      onPanelChange('files')
       return true
     },
-    [onFilesOpenChange, projects, selectFileProject, session.id]
-  )
-  const openWorker = useCallback(
-    (id: string): void => {
-      setWorker((current) => ({ sessionId: session.id, id, request: current.request + 1 }))
-      onFilesOpenChange(true)
-    },
-    [onFilesOpenChange, session.id]
+    [onPanelChange, projects, selectFileProject, session.id]
   )
   const consumePath = useCallback((): void => {
     setIntent((current) =>
       current?.sessionId === session.id ? { ...current, path: null } : current
     )
   }, [session.id])
-  const renderChat = (actions: ChatWorkspaceStageFileActions): ReactElement => (
+  const renderChat = (actions: ChatWorkspaceStageActions): ReactElement => (
     <ChatSessionPaneSurface
       capabilities={{
         composer,
@@ -128,17 +115,18 @@ export function ExecutionWorkbench({
       sessionId={session.id}
       onOpenBrowserLink={openBrowser}
       onOpenProjectPath={openPath}
-      selectedWorkerThreadId={selectedWorker}
-      onOpenWorkerThread={openWorker}
+      selectedWorkerThreadId={actions.selectedWorkerThreadId}
+      onOpenWorkerThread={actions.onOpenWorkerThread}
       onOpenFileChange={async (entry: FileChangeSummaryListEntry) => {
         await selectFileProject(entry.rootPath)
         setIntent(null)
-        await actions.onOpenFileChange?.(entry)
+        if (getDisplayedChatSession().id === session.id) await actions.onOpenFileChange?.(entry)
       }}
       onReviewFileChanges={async (entries: FileChangeSummaryListEntry[]) => {
         await selectFileProject(entries[0]?.rootPath)
         setIntent(null)
-        await actions.onReviewFileChanges?.(entries)
+        if (getDisplayedChatSession().id === session.id)
+          await actions.onReviewFileChanges?.(entries)
       }}
       onFollowLockedChange={conversation.setFollowLocked}
     />
@@ -147,19 +135,14 @@ export function ExecutionWorkbench({
     <ChatWorkspaceStageChrome
       key={session.id}
       sessionId={session.id}
-      open={filesOpen}
-      onOpenChange={onFilesOpenChange}
+      sidePanel={sidePanel}
       debugOpen={debugOpen}
       projectRoots={projects}
       projectRoot={projectRoot}
       requestedPath={activeIntent?.path ?? null}
       onRequestedPathConsumed={consumePath}
+      onOpenProjectPath={openPath}
       workerThreads={session.workerThreads}
-      selectedWorkerThreadId={selectedWorker}
-      workerThreadOpenRequestKey={worker.request}
-      onSelectedWorkerThreadIdChange={(id) =>
-        setWorker((current) => ({ ...current, sessionId: session.id, id }))
-      }
       onOpenBrowserLink={openBrowser}
     >
       {renderChat}

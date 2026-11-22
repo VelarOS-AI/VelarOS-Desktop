@@ -291,8 +291,7 @@ function Fixture() {
         <ChatPage
           conversationRefreshKey={0}
           resources={overviews.get(getDisplayedChatSession().id)}
-          filesOpen={false}
-          onFilesOpenChange={() => {}}
+          sidePanel={{ active: null, onChange: () => {} }}
         />
         <CandidateGate />
       </CandidateContext.Provider>

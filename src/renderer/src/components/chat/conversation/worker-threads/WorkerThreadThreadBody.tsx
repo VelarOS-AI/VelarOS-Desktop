@@ -25,10 +25,12 @@ interface WorkerThreadThreadBodyProps {
   thread: ConversationWorkerThread
   shouldScrollThreadBody: boolean
   variant: 'default' | 'side'
+  activationOnly?: boolean
   activeProjectRoot?: LooseOptional<string>
   projectRoots?: ProjectRootEntry[]
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+  onOpenProjectPath?: (path: string) => void
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   t: (key: MessageKey, params?: Record<string, string | number>) => string
 }
@@ -38,21 +40,23 @@ export function WorkerThreadThreadBody({
   thread,
   shouldScrollThreadBody,
   variant,
+  activationOnly = false,
   activeProjectRoot,
   projectRoots,
   onOpenBrowserLink,
   onOpenFileChange,
+  onOpenProjectPath,
   onReviewFileChanges,
   t,
 }: WorkerThreadThreadBodyProps): ReactElement {
   const detail = useWorkerThreadDetail(sessionId, thread)
   const conversation = useMemo(
     () => ({
-      ...workerThreadConversation(sessionId, detail.thread, t),
+      ...workerThreadConversation(sessionId, detail.thread, t, activationOnly),
       activeProjectRoot,
       projectRoots,
     }),
-    [sessionId, detail.thread, t, activeProjectRoot, projectRoots]
+    [sessionId, detail.thread, t, activeProjectRoot, projectRoots, activationOnly]
   )
   const { scrollRef, followLocked, setFollowLocked } = useScrollToBottom<HTMLDivElement>(
     detail.thread.updatedAt,
@@ -77,6 +81,7 @@ export function WorkerThreadThreadBody({
           onFollowLockedChange={setFollowLocked}
           onOpenBrowserLink={onOpenBrowserLink}
           onOpenFileChange={onOpenFileChange}
+          onOpenProjectPath={onOpenProjectPath}
           onReviewFileChanges={onReviewFileChanges}
         />
       </ConversationActionPortProvider>

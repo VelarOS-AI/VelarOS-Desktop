@@ -18,20 +18,24 @@ import stageStyles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.
 interface WorkerThreadEditorPanelProps {
   thread: ConversationWorkerThread
   sessionId: string
+  activationOnly?: boolean
   activeProjectRoot?: LooseOptional<string>
   projectRoots?: ProjectRootEntry[]
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+  onOpenProjectPath?: (path: string) => void
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
 }
 
 export function WorkerThreadEditorPanel({
   thread,
   sessionId,
+  activationOnly = false,
   activeProjectRoot,
   projectRoots,
   onOpenBrowserLink,
   onOpenFileChange,
+  onOpenProjectPath,
   onReviewFileChanges,
 }: WorkerThreadEditorPanelProps): ReactElement {
   const { t } = useI18n()
@@ -49,12 +53,14 @@ export function WorkerThreadEditorPanel({
       <WorkerThreadThreadBody
         sessionId={sessionId}
         thread={thread}
-        shouldScrollThreadBody
-        variant="default"
+        activationOnly={activationOnly}
+        shouldScrollThreadBody={!activationOnly}
+        variant={activationOnly ? 'side' : 'default'}
         activeProjectRoot={activeProjectRoot}
         projectRoots={projectRoots}
         onOpenBrowserLink={onOpenBrowserLink}
         onOpenFileChange={onOpenFileChange}
+        onOpenProjectPath={onOpenProjectPath}
         onReviewFileChanges={onReviewFileChanges}
         t={t}
       />
