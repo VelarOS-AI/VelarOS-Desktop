@@ -22,7 +22,7 @@ void describe('installed Platform model input modalities', () => {
         provider: 'openai-compatible-gateway',
         model: 'gpt-5.6-sol',
         apiKey: 'test-key',
-        baseURL: 'https://gateway.example.test/v1',
+        baseURL: 'https://gateway.example.test',
       },
       {
         providerRuntimeConfigs: [

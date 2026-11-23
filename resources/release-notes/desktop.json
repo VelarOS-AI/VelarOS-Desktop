@@ -3,6 +3,30 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.15",
+      "releasedAt": "2026-11-23",
+      "title": {
+        "zh": "自定义模型地址与会话体验",
+        "en": "Custom model endpoints and conversation improvements"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "OpenAI 兼容网关地址可省略末尾的 /v1，连接校验、模型列表和聊天会使用同一地址。",
+          "支持独立会话之间协作，并可从聊天模型菜单直接打开模型设置。",
+          "记住产品改进提示的关闭状态，可在偏好设置中重新开启用量统计。"
+        ],
+        "en": [
+          "Accept OpenAI-compatible gateway URLs with or without a trailing /v1 for connection checks, model discovery, and chat.",
+          "Support collaboration between standalone conversations and open model settings from the chat model menu.",
+          "Remember when the product improvement prompt is dismissed and let users enable usage statistics in Preferences."
+        ]
+      }
+    },
+    {
       "version": "0.3.14",
       "releasedAt": "2026-11-22",
       "title": {
