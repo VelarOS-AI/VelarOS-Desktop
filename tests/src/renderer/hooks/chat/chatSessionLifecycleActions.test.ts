@@ -472,10 +472,15 @@ void test('new and welcome-page conversations inherit model, reasoning, and exec
   })
 
   const newSessionId = f.actions.startNewChat()
+  const initialInput = 'Report a VelarOS problem'
+  const feedbackSessionId = f.actions.startNewChat({ initialInput })
+  assert.equal(getDisplayedChatSession().id, feedbackSessionId)
+  assert.deepEqual(getDisplayedChatSession().messages, [])
   f.actions.clearActiveSessionSelection()
   const welcome = getDisplayedChatSession()
   const created = getChatState().sessions.find((session) => session.id === newSessionId)!
-  for (const session of [created, welcome]) {
+  const feedback = getChatState().sessions.find((session) => session.id === feedbackSessionId)!
+  for (const session of [created, feedback, welcome]) {
     assert.equal(session.selectedProvider, previous.selectedProvider)
     assert.equal(session.selectedModel, previous.selectedModel)
     assert.equal(session.goalMode, true)
@@ -484,11 +489,12 @@ void test('new and welcome-page conversations inherit model, reasoning, and exec
     const draft = snapshotComposerDraft(session.id)
     assert.equal(draft?.thinkingDepth, 'high')
     assert.equal(draft?.showThinkingProcess, true)
-    assert.equal(draft?.input, '')
+    assert.equal(draft?.input, session.id === feedbackSessionId ? initialInput : '')
   }
   assert.equal(snapshotComposerDraft(previous.id)?.input, 'previous draft')
   t.after(() => {
-    for (const id of [previous.id, newSessionId, welcome.id]) discardComposerDraft(id)
+    for (const id of [previous.id, newSessionId, feedbackSessionId, welcome.id])
+      discardComposerDraft(id)
   })
 })
 

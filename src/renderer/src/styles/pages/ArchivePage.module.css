@@ -67,6 +67,22 @@
   @apply flex min-w-0 items-center gap-2.5 px-3.5 py-2;
 }
 
+.rowActions {
+  @apply flex shrink-0 items-center gap-2;
+}
+
+@media (hover: hover) {
+  .rowActions {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  :is(.folderDrawerHeader, .conversationRow):is(:hover, :has(:focus-visible)) > .rowActions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
 .conversationMeta {
   @apply flex min-w-0 flex-1 flex-col;
 }

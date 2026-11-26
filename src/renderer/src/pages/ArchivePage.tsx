@@ -54,37 +54,41 @@ export default function ArchivePage(): ReactElement {
       return false
     }
   }
+  const renderActions = (target: PendingDelete, restore: () => Promise<void>): ReactElement => {
+    const disabled = list.pendingOperationIds.has(target.id)
+    return (
+      <div className={styles.rowActions}>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={disabled}
+          onClick={() => void perform(restore, 'restore')}
+        >
+          {t('archive.restore')}
+        </Button>
+        <IconButton
+          size="icon-sm"
+          variant="ghost"
+          label={t('archive.deletePermanently')}
+          disabled={disabled}
+          onClick={() => setPendingDelete(target)}
+        >
+          <TrashIcon size={16} />
+        </IconButton>
+      </div>
+    )
+  }
   const renderSession = (session: ChatSessionListItem, archivedFolder = false): ReactElement => (
     <div key={session.id} className={styles.conversationRow}>
       <ChatCircleTextIcon size={18} />
       <div className={styles.conversationMeta}>
         <strong>{session.title || t('sidebar.newChat')}</strong>
       </div>
-      <Button
-        size="sm"
-        variant="ghost"
-        disabled={list.pendingOperationIds.has(session.id)}
-        onClick={() =>
-          void perform(
-            () =>
-              archivedFolder
-                ? list.unarchiveWorkspaceOnlyFromArchivedFolder(session.id)
-                : list.unarchiveWorkspace(session.id),
-            'restore'
-          )
-        }
-      >
-        {t('archive.restore')}
-      </Button>
-      <IconButton
-        size="icon-sm"
-        variant="ghost"
-        label={t('archive.deletePermanently')}
-        disabled={list.pendingOperationIds.has(session.id)}
-        onClick={() => setPendingDelete({ kind: 'session', id: session.id, title: session.title })}
-      >
-        <TrashIcon size={16} />
-      </IconButton>
+      {renderActions({ kind: 'session', id: session.id, title: session.title }, () =>
+        archivedFolder
+          ? list.unarchiveWorkspaceOnlyFromArchivedFolder(session.id)
+          : list.unarchiveWorkspace(session.id)
+      )}
     </div>
   )
   return (
@@ -131,31 +135,10 @@ export default function ArchivePage(): ReactElement {
                           <FolderSimpleIcon size={20} />
                           <strong>{folder.title}</strong>
                         </button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={list.pendingOperationIds.has(folder.folderId)}
-                          onClick={() =>
-                            void perform(() => list.unarchiveSession(folder.folderId), 'restore')
-                          }
-                        >
-                          {t('archive.restore')}
-                        </Button>
-                        <IconButton
-                          size="icon-sm"
-                          variant="ghost"
-                          label={t('archive.deletePermanently')}
-                          disabled={list.pendingOperationIds.has(folder.folderId)}
-                          onClick={() =>
-                            setPendingDelete({
-                              kind: 'folder',
-                              id: folder.folderId,
-                              title: folder.title,
-                            })
-                          }
-                        >
-                          <TrashIcon size={16} />
-                        </IconButton>
+                        {renderActions(
+                          { kind: 'folder', id: folder.folderId, title: folder.title },
+                          () => list.unarchiveSession(folder.folderId)
+                        )}
                       </div>
                       {expanded.has(folder.folderId) && (
                         <div>{folder.members.map((session) => renderSession(session, true))}</div>

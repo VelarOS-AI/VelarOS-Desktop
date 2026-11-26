@@ -7,6 +7,7 @@ import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle'
 import { CoinsIcon } from '@phosphor-icons/react/dist/csr/Coins'
 import { CopyIcon } from '@phosphor-icons/react/dist/csr/Copy'
 import { DownloadSimpleIcon } from '@phosphor-icons/react/dist/csr/DownloadSimple'
+import { RobotIcon } from '@phosphor-icons/react/dist/csr/Robot'
 import { UserCircleIcon } from '@phosphor-icons/react/dist/csr/UserCircle'
 import { UsersThreeIcon } from '@phosphor-icons/react/dist/csr/UsersThree'
 import type { CloudAccountPageTarget, CloudAccountRewardsSnapshot } from '@velaros/ipc'
@@ -23,6 +24,7 @@ import {
   downloadDesktopUpdate,
   useDesktopUpdateState,
 } from '@/hooks/app/useDesktopUpdate'
+import { useChatAppShell } from '@/hooks/chat/runtime/hooks/useChat'
 import { useChatStore } from '@/hooks/chat/runtime/models/chatStore'
 import { useLocalCalendarDay } from '@/hooks/ui/useLocalCalendarDay'
 import { useTimerScope } from '@/hooks/ui/useTimerScope'
@@ -45,6 +47,7 @@ export default function ProfilePage(): ReactElement {
   const navigate = useNavigate()
   const { locale, t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const { state, refresh, getRewards, openAccountPage: requestAccountPage } = useCloudAccount()
+  const { actions: chatActions } = useChatAppShell()
   const { catalog: pricingCatalog } = useModelPricing()
   const sessions = useChatStore((store) => store.chat.sessions)
   const hydrated = useChatStore((store) => store.diskSessionHydrated)
@@ -503,6 +506,18 @@ export default function ProfilePage(): ReactElement {
               <Button variant="outline" size="sm" onClick={() => setFeedbackOpen(true)}>
                 <ChatCircleTextIcon size={15} />
                 {t('account.menuFeedback')}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!hydrated}
+                onClick={() => {
+                  chatActions.startNewChat({ initialInput: t('account.feedbackAgentPrompt') })
+                  void navigate(PagePathById.chat)
+                }}
+              >
+                <RobotIcon size={15} />
+                {t('account.feedbackAgent')}
               </Button>
             </div>
           </section>

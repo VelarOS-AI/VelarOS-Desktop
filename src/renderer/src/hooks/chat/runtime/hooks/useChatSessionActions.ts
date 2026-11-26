@@ -103,10 +103,16 @@ export function useChatSessionActions({
     chatSessionLifecycleOperations.snapshot
   )
   const startNewChat = useCallback(
-    (options: StartNewChatOptions = {}): string => {
+    ({ initialInput, ...options }: StartNewChatOptions = {}): string => {
       const previous = getDisplayedChatSession()
       const session = createSession({ ...inheritChatSessionConfiguration(previous), ...options })
-      inheritComposerConfiguration(previous.id, session.id, session.goalMode, session.planMode)
+      inheritComposerConfiguration(
+        previous.id,
+        session.id,
+        session.goalMode,
+        session.planMode,
+        initialInput
+      )
       setChatState((state) => ({
         ...state,
         sessions: sortSessions([session, ...state.sessions]),

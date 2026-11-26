@@ -26,6 +26,7 @@ import type { SidebarFolderGroup } from './chatSessionListItems.pure'
 export interface StartNewChatOptions {
   folderId?: LooseOptional<string>
   personId?: LooseOptional<string>
+  initialInput?: string
 }
 
 export interface UseChatReturn {

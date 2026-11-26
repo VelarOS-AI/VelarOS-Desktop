@@ -224,6 +224,9 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     registerPrompt: 'New to VelarOS?',
     registerLink: 'Sign up on the website',
     feedbackTitle: 'Feedback',
+    feedbackAgent: 'Ask Agent to report a problem',
+    feedbackAgentPrompt:
+      'Use the Problem Feedback capability to help me report a product issue to VelarOS. Start by asking what happened.',
     feedbackDescription:
       'Describe the issue and attach one ZIP evidence package. Unsent content remains when you close this window.',
     feedbackPlaceholder:
