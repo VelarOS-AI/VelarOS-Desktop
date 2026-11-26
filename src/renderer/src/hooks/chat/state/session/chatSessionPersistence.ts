@@ -52,7 +52,7 @@ import type {
 import { withSettledWorkerThreads } from '../stream/chatStreamConversationAgentState'
 import {
   withoutConversationPreviews,
-  withSettledScripts,
+  withSettledActivities,
 } from '../stream/chatStreamConversationMessages'
 
 import { createRuntimeState } from './chatSessionFactories'
@@ -384,7 +384,7 @@ export function restoreSessionFromDisk(
     interrupted || !isAwaitingInteractionRunStatus(stored.runtime?.status ?? 'idle')
   const allMessages = withoutConversationPreviews(restoredMessages).map((message) => {
     if (!settleScripts) return message
-    const settled = withSettledScripts(message)
+    const settled = withSettledActivities(message)
     return interrupted && settled.guidanceStatus === 'accepted'
       ? { ...settled, guidanceStatus: 'paused' as const }
       : settled

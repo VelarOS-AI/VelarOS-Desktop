@@ -32,6 +32,13 @@ const blocks = {
   },
   widget: { type: 'widget', id: 'widget', title: 'Preview', code: '<p>Answer</p>', height: 240 },
   'tool-call': { type: 'tool-call', toolCallId: 'tool', toolName: 'custom:run', args: {} },
+  'media-generation': {
+    type: 'media-generation',
+    id: 'video',
+    kind: 'video',
+    status: 'ready',
+    src: 'velaros-media://generated/0123456789abcdef0123456789abcdef/00000000-0000-0000-0000-000000000000.mp4',
+  },
   'assistant-generated-file': {
     type: 'assistant-generated-file',
     id: 'image',
@@ -75,6 +82,7 @@ test('known discriminants do not make malformed fields into valid blocks', () =>
     { ...blocks.widget, height: Infinity },
     { ...blocks['tool-call'], args: [] },
     { ...blocks['tool-call'], isRunning: 'yes' },
+    { ...blocks['media-generation'], src: 'file:///other-directory/video.mp4' },
     { ...blocks['assistant-generated-file'], size: -1 },
     { ...blocks['assistant-source'], url: 42 },
     { type: 'toString' },

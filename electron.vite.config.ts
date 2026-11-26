@@ -100,7 +100,8 @@ export const rendererDevCsp = buildCsp({
   'frame-src': FrameSources,
   'script-src': ScriptSources,
   'style-src': StyleSources,
-  'img-src': ["'self'", 'data:', 'blob:', 'https:', 'http:'],
+  'img-src': ["'self'", 'data:', 'blob:', 'https:', 'http:', 'velaros-media:'],
+  'media-src': ["'self'", 'velaros-media:'],
   'font-src': ["'self'", 'data:'],
   'connect-src': ["'self'", 'ws:', 'wss:', 'http:', 'https:'],
 })

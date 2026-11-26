@@ -18,7 +18,7 @@ import type {
   VelarosSession,
 } from '@velaros-ai/velaros'
 import type { WidgetView } from '@velaros-ai/velaros/act/agents'
-import type { ModelDriver } from '@velaros-ai/velaros/model'
+import type { MediaGenerationApi, ModelDriver } from '@velaros-ai/velaros/model'
 import type { NodeExecutionOutput } from '@velaros-ai/velaros/node'
 import type { ActEventProjectorApi, ActPresentation } from '@velaros-ai/velaros/renderer'
 
@@ -125,10 +125,11 @@ export interface ConversationWorkspaceHandle extends ConversationControlHandle {
   session: VelarosSession
 }
 /** 本轮的模型与权限配置，外加解析出的服务商（用量记录按它计价）。 */
-export type ConversationRunConfiguration = Pick<
-  ConversationWorkspaceOptions,
-  'model' | 'confirmationMode' | 'toolProtocol'
-> & { provider: string }
+export type ConversationRunConfiguration =
+  | (Pick<ConversationWorkspaceOptions, 'model' | 'confirmationMode' | 'toolProtocol'> & {
+      provider: string
+    })
+  | { provider: string; modelId: string; mediaGenerator: MediaGenerationApi }
 /** 一轮运行怎么收场，给等它回答的一方（别的会话交来的活）。 */
 export interface ConversationRunOutcome {
   sessionId: string

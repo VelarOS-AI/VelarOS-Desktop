@@ -49,6 +49,12 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
       signal
     )
     signal.throwIfAborted()
+    if (resolved.mediaGenerator)
+      return {
+        provider: resolved.providerId,
+        modelId: resolved.model,
+        mediaGenerator: resolved.mediaGenerator,
+      }
     // 只在同一会话、同一路由配置下复用超限反馈；切换端点、凭据或模型元数据后重新解析。
     const key = createHash('sha256')
       .update(

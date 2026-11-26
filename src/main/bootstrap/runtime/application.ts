@@ -4,6 +4,10 @@ import { isString } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { createModelRuntimeComposition } from '@velaros-ai/velaros/model'
 
+import {
+  handleConversationMedia,
+  registerConversationMedia,
+} from '../../adapters/windows/ConversationMediaProtocol'
 import { WindowManager } from '../../adapters/windows/WindowManager'
 import {
   buildConfigLoadFailureDialog,
@@ -13,7 +17,7 @@ import { fetchThroughSystemProxy } from '../../infrastructure/native/SystemHttpT
 import { readApplicationEnvironment, resolveAppDisplayName } from '../../utils/application'
 import { MainComposition } from '../assembly/Composition'
 import { assembleSessionPermissions } from '../assembly/RendererIntegration'
-import { closeStorage, dataRootLock } from '../assembly/SharedResources'
+import { closeStorage, dataRootLock, storagePathService } from '../assembly/SharedResources'
 
 import { ApplicationEnvironment } from './ApplicationEnvironment'
 import {
@@ -49,9 +53,14 @@ export function assembleApplication(): AssembledApplication {
     canOpenWindows: () => application.canOpenWindows,
   })
   const application: ApplicationApi = createApplication({
-    prepareBeforeReady: () => environment.prepareBeforeReady(),
-    prepareAfterReady: () =>
-      environment.prepareAfterReady({ applyDockIcon: () => windows.applyDockIcon() }),
+    prepareBeforeReady: () => {
+      registerConversationMedia()
+      environment.prepareBeforeReady()
+    },
+    prepareAfterReady: () => {
+      handleConversationMedia(storagePathService.getConversationRuntimeDir())
+      environment.prepareAfterReady({ applyDockIcon: () => windows.applyDockIcon() })
+    },
     acquireStorage: () => {
       const acquired = dataRootLock.acquire()
       if (!acquired.acquired) {

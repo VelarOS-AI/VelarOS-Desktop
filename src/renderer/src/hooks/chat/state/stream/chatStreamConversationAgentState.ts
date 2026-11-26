@@ -17,7 +17,7 @@ import { applyConversationContentToSession } from './chatStreamConversationConte
 import {
   conversationRunMessageId,
   withoutConversationPreviews,
-  withSettledScripts,
+  withSettledActivities,
 } from './chatStreamConversationMessages'
 
 /**
@@ -255,6 +255,6 @@ export function withSettledWorkerThreads(threads: ChatWorkerThread[]): ChatWorke
     ...thread,
     status:
       thread.status === 'running' || thread.status === 'awaiting_input' ? 'aborted' : thread.status,
-    messages: withoutConversationPreviews(thread.messages).map(withSettledScripts),
+    messages: withoutConversationPreviews(thread.messages).map(withSettledActivities),
   }))
 }

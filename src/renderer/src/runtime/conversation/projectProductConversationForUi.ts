@@ -221,6 +221,7 @@ function buildProductConversationBlockForUi(
     case 'script-execution':
       return projectScriptExecutionBlockForUi(block)
     case 'text':
+    case 'media-generation':
     case 'assistant-generated-file':
     case 'thinking':
     case 'interaction':

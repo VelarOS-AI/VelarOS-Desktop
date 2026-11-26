@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { type ChatSendRequest, IpcChannel } from '@velaros/ipc'
+import type { ChatStreamNoticeEvent, StreamStatePayload } from '@velaros/ipc/protocol'
 import { afterEach, expect, test } from 'bun:test'
 
 import { AppError } from '@velaros-ai/velaros/core/error'
@@ -547,4 +548,44 @@ test('execution and idle control share a durable directory that display changes 
   await expect(retained.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
   expect(f.opened[2].shellRoot).toBe(f.executionRoot)
   expect(f.opened[2].binding).toEqual(binding)
+})
+
+test('媒体运行准入后发布占位，保存成品后在同一个运行里发布引用', async () => {
+  const f = await fixture()
+  const notices: ChatStreamNoticeEvent[] = []
+  const states: StreamStatePayload[] = []
+  const generated = Promise.withResolvers<{ bytes: Uint8Array; mediaType: string }>()
+  const runtime = createConversationRuntime({
+    ...f.options,
+    configure: async () => ({
+      provider: 'test',
+      modelId: 'test-video',
+      mediaGenerator: { kind: 'video', generate: () => generated.promise },
+    }),
+    stream: () => ({
+      flush: async () => {},
+      handleEvent: (event) => notices.push(event),
+      handleExecutionState: (state) => states.push(state),
+    }),
+  })
+  cleanup.push(() => runtime.close())
+  const sessionId = 'generated-media-test'
+  const reply = runtime.resolve(sessionId).submit(request(sessionId))
+  await reply.accepted
+  expect(notices).toMatchObject([
+    { kind: 'conversation-media', payload: { block: { kind: 'video', status: 'generating' } } },
+  ])
+  generated.resolve({ bytes: Uint8Array.of(1, 2, 3), mediaType: 'video/mp4' })
+  await reply.completed
+  expect(notices[1]).toMatchObject({
+    kind: 'conversation-media',
+    payload: { block: { status: 'ready', src: expect.stringMatching(/^velaros-media:/) } },
+  })
+  expect(states.at(-1)?.kind).toBe('done')
+  const store = new ConversationSessionStore(f.stateRoot)
+  const files = await readdir(join(store.path(sessionId), 'media'))
+  expect(files).toHaveLength(1)
+  expect(Array.from(await readFile(join(store.path(sessionId), 'media', files[0]!)))).toEqual([
+    1, 2, 3,
+  ])
 })

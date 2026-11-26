@@ -187,6 +187,13 @@ export interface ToolCallBlock {
   modelImage?: StreamToolResultModelImage
 }
 
+/** Media shown inline in the chat. The ready state carries a local asset URL. */
+export type MediaGenerationBlock = {
+  type: 'media-generation'
+  id: string
+  kind: 'image' | 'video' | 'audio'
+} & ({ status: 'generating' | 'failed' | 'cancelled' } | { status: 'ready'; src: string })
+
 interface AssistantGeneratedFileBlock {
   type: 'assistant-generated-file'
   id: string
@@ -211,6 +218,7 @@ export type ContentBlock =
   | ScriptExecutionBlock
   | InteractionBlock
   | WidgetBlock
+  | MediaGenerationBlock
   | AssistantGeneratedFileBlock
   | AssistantSourceBlock
 

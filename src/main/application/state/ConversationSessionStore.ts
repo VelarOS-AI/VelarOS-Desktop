@@ -8,6 +8,7 @@ import { z } from 'zod'
 import type { RuntimeSessionBinding } from '@velaros-ai/velaros'
 import { Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
+import { writeFileAtomically } from '@velaros-ai/velaros/core/utils/FilePersistence'
 import { createKeyedSerialQueue } from '@velaros-ai/velaros/core/utils/KeyedSerialQueue'
 
 import { userFacingError } from '../../../shared/UserFacingError'
@@ -40,6 +41,11 @@ export interface ConversationContextRead {
   readonly contexts: readonly ChatDebugContext[]
 }
 
+const GeneratedMediaExtensions = new Map([
+  ['image/png', 'png'],
+  ['video/mp4', 'mp4'],
+  ['audio/mpeg', 'mp3'],
+])
 const MetadataFile = 'conversation.json'
 const MetadataMaximumBytes = 16 * 1024 * 1024
 const ContextIdSchema = z.string().uuid()
@@ -226,6 +232,23 @@ export class ConversationSessionStore {
       if (MissingFileSchema.safeParse(error).success) return false
       throw error
     }
+  }
+
+  public async saveMedia(
+    sessionId: string,
+    id: string,
+    media: { mediaType: string; bytes: Uint8Array }
+  ): Promise<string> {
+    const extension = GeneratedMediaExtensions.get(media.mediaType)
+    if (!extension) throw new AppError('PROTOCOL', 'Unsupported generated media type.')
+    await writeFileAtomically(
+      join(this.path(sessionId), 'media', `${id}.${extension}`),
+      media.bytes,
+      {
+        mode: 0o600,
+      }
+    )
+    return `velaros-media://generated/${sha256Hex(sessionId).slice(0, 32)}/${id}.${extension}`
   }
 
   public async delete(sessionId: string): Promise<void> {

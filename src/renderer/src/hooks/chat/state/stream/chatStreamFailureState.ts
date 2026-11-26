@@ -64,11 +64,7 @@ export function applyErrorState(
     setLastAssistantMessageRunMarker(
       {
         ...nextSession,
-        messages: appendAssistantFeedbackMessage(
-          session.messages,
-          buildAssistantFailureMessage(message),
-          'error'
-        ),
+        messages: messagesWithFailureFeedback(session.messages, message),
       },
       'failed',
       message,
@@ -104,11 +100,7 @@ export function applyStreamErrorToSession(session: ChatSession, message: string)
     setLastAssistantMessageRunMarker(
       {
         ...nextSession,
-        messages: appendAssistantFeedbackMessage(
-          session.messages,
-          buildAssistantFailureMessage(message),
-          'error'
-        ),
+        messages: messagesWithFailureFeedback(session.messages, message),
       },
       'failed',
       message,
@@ -122,4 +114,28 @@ export function applyStreamErrorToSession(session: ChatSession, message: string)
   )
 
   return markRunningToolCallsFinishedOnInterrupt(traceSession, message)
+}
+
+/** 专用媒体已在原位显示生成失败，同一轮无需另加错误气泡。 */
+function messagesWithFailureFeedback(
+  messages: ChatSession['messages'],
+  message: string
+): ChatSession['messages'] {
+  const latest = messages.at(-1)
+  if (
+    latest?.role === 'assistant' &&
+    latest.blocks.some(
+      (block) =>
+        block.type === 'media-generation' &&
+        (block.status === 'failed' || block.status === 'generating')
+    )
+  ) {
+    const blocks = latest.blocks.map((block) =>
+      block.type === 'media-generation' && block.status === 'generating'
+        ? { ...block, status: 'failed' as const }
+        : block
+    )
+    return [...messages.slice(0, -1), { ...latest, blocks }]
+  }
+  return appendAssistantFeedbackMessage(messages, buildAssistantFailureMessage(message), 'error')
 }

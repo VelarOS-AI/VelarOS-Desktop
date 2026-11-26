@@ -47,6 +47,12 @@ interface ProviderModelSelectOption {
   models: ModelSelectOption[]
 }
 
+const MediaModelLabels = {
+  image: 'chat.generatedMediaModelImage',
+  video: 'chat.generatedMediaModelVideo',
+  audio: 'chat.generatedMediaModelAudio',
+} satisfies Record<'image' | 'video' | 'audio', MessageKey>
+
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 const VelarManagedModelOptionPrefix = 'velar-model:'
 
@@ -324,6 +330,7 @@ export function buildAvailableProviderModelOptions({
       models = getDesktopAvailableProviderModels(catalog).map((entry) => ({
         value: entry.id.trim(),
         label: entry.label || entry.id.trim(),
+        meta: entry.mediaGeneration ? t(MediaModelLabels[entry.mediaGeneration]) : undefined,
         disabled: false,
       }))
     }

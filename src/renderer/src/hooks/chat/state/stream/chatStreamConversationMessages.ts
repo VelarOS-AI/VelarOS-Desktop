@@ -1,4 +1,4 @@
-import { isRunGuidanceMessage, type ScriptExecutionBlock } from '@velaros/ipc/protocol'
+import { isRunGuidanceMessage } from '@velaros/ipc/protocol'
 
 import { isEmpty, isUndefined } from '@velaros-ai/velaros/core'
 
@@ -28,20 +28,24 @@ export function withoutConversationPreviews(messages: ChatMessage[]): ChatMessag
   })
 }
 
-/** 上次停在运行中的会话恢复时，编写中或执行中的脚本卡不会再有消息，按取消收掉。 */
-export function withSettledScripts(message: ChatMessage): ChatMessage {
-  if (!message.blocks.some(isUnsettledScript)) return message
+/** 上次停在运行中的会话恢复时，将未结算的脚本和媒体占位按取消收掉。 */
+export function withSettledActivities(message: ChatMessage): ChatMessage {
+  if (!message.blocks.some(isUnsettledActivity)) return message
   return {
     ...message,
     blocks: message.blocks.map((block) =>
-      isUnsettledScript(block) ? { ...block, status: 'cancelled' } : block
+      isUnsettledActivity(block) ? { ...block, status: 'cancelled' } : block
     ),
   }
 }
 
-function isUnsettledScript(block: Block): block is ScriptExecutionBlock {
+function isUnsettledActivity(
+  block: Block
+): block is Extract<Block, { type: 'script-execution' | 'media-generation' }> {
   return (
-    block.type === 'script-execution' && ['writing', 'queued', 'running'].includes(block.status)
+    (block.type === 'script-execution' &&
+      ['writing', 'queued', 'running'].includes(block.status)) ||
+    (block.type === 'media-generation' && block.status === 'generating')
   )
 }
 

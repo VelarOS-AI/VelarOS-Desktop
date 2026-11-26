@@ -3,6 +3,28 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.16",
+      "releasedAt": "2026-11-26",
+      "title": {
+        "zh": "聊天内生成媒体",
+        "en": "Media generation in chat"
+      },
+      "added": {
+        "zh": [
+          "支持在当前聊天中生成并预览图片、播放视频与语音。生成时显示对应的骨架占位，完成后原位替换。"
+        ],
+        "en": [
+          "Generate and preview images and play video and speech inside the conversation. A media-shaped placeholder gives way to the result as soon as it is ready."
+        ]
+      },
+      "fixed": {
+        "zh": ["统一归档列表的恢复与删除操作，恢复个人页的 Agent 反馈入口。"],
+        "en": [
+          "Align restore and delete controls in the archive and restore the Agent feedback entry on the profile page."
+        ]
+      }
+    },
+    {
       "version": "0.3.15",
       "releasedAt": "2026-11-23",
       "title": {

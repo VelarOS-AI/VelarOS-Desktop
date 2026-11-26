@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
+import type { MediaGenerationBlock } from '@velaros/ipc/protocol'
+
 import { hasVisibleAssistantProviderArtifacts } from '@velaros-ai/ui/conversation'
 
 import { createSession } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 import { serializeSessionForDiskSnapshot } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
+import { withSettledActivities } from '../../../../../src/renderer/src/hooks/chat/state/stream/chatStreamConversationMessages'
+import { applyNoticeToSession } from '../../../../../src/renderer/src/hooks/chat/state/stream/chatStreamConversationState'
+import { projectProductConversationMessageForUi } from '../../../../../src/renderer/src/runtime/conversation/projectProductConversationForUi'
 
 void describe('assistant provider artifacts', () => {
   void test('generated images remain in the timeline without a second payload copy', () => {
@@ -78,4 +83,36 @@ void describe('assistant provider artifacts', () => {
       false
     )
   })
+})
+
+void test('媒体完成替换原占位，快照只保存本地媒体引用', () => {
+  const session = createSession({ id: 'media-generation' })
+  const apply = (previous: typeof session, block: MediaGenerationBlock): typeof session =>
+    applyNoticeToSession(previous, {
+      type: 'notice',
+      kind: 'conversation-media',
+      payload: { runId: 'run-media', block },
+    })
+  const pending = {
+    type: 'media-generation',
+    id: 'media',
+    kind: 'video',
+    status: 'generating',
+  } as const
+  const running = apply(session, pending)
+  const message = running.messages[0]!
+  assert.equal(message.blocks[0], pending)
+  assert.deepEqual(withSettledActivities(message).blocks, [{ ...pending, status: 'cancelled' }])
+  const completed = {
+    ...pending,
+    status: 'ready',
+    src: 'velaros-media://generated/0123456789abcdef0123456789abcdef/00000000-0000-0000-0000-000000000000.mp4',
+  } as const
+  const finished = apply(running, completed)
+  const result = finished.messages[0]!
+  assert.equal(result.id, message.id)
+  assert.deepEqual(projectProductConversationMessageForUi(result).blocks, [completed])
+  const snapshot = serializeSessionForDiskSnapshot(finished)
+  assert.deepEqual(snapshot.timeline.messages[0]!.blocks, [completed])
+  assert.deepEqual(snapshot.payloads, {})
 })

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { isAbsolute, relative, sep } from 'node:path'
 
 import type {
@@ -6,7 +7,11 @@ import type {
   ChatSendRequest,
   Person,
 } from '@velaros/ipc'
-import type { ChatStreamNoticeEvent, StreamStatePayload } from '@velaros/ipc/protocol'
+import type {
+  ChatStreamNoticeEvent,
+  MediaGenerationBlock,
+  StreamStatePayload,
+} from '@velaros/ipc/protocol'
 
 import type { SessionsSpacePort } from '@velaros-ai/capabilities/sessions'
 import type { WebSpacePort } from '@velaros-ai/capabilities/web'
@@ -735,6 +740,83 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     return { accepted, completed: run.completed }
   }
 
+  /** 专用媒体端点直接消费本次提示词，沿用会话的准入、取消和流交付。 */
+  private async consumeMedia({
+    request,
+    input,
+    run,
+    sink,
+    selected,
+    accept,
+    assertCurrent,
+    startedAt,
+  }: {
+    request: ChatSendRequest
+    input: ConversationInput
+    run: ActiveConversationRun
+    sink: ConversationStreamSink
+    selected: Extract<ConversationRunConfiguration, { mediaGenerator: unknown }>
+    accept(): void
+    assertCurrent(): void
+    startedAt: number
+  }): Promise<void> {
+    const prompt = input.text?.trim()
+    if (!prompt || request.message.imageAttachments?.length)
+      throw userFacingError('VALIDATION', '媒体生成需要一条文字提示。', {
+        key: 'errors.conversation.mediaTextRequired',
+      })
+    const { mediaGenerator, provider, modelId } = selected
+    run.provider = provider
+    run.modelId = modelId
+    const id = randomUUID()
+    const publish = (
+      state: { status: 'generating' | 'cancelled' | 'failed' } | { status: 'ready'; src: string }
+    ): void => {
+      const block: MediaGenerationBlock = {
+        type: 'media-generation',
+        id,
+        kind: mediaGenerator.kind,
+        ...state,
+      }
+      sink.handleEvent({
+        type: 'notice',
+        kind: 'conversation-media',
+        payload: { runId: id, block },
+      })
+    }
+    const signal = run.controller.signal
+    publish({ status: 'generating' })
+    await sink.flush()
+    accept()
+    try {
+      assertCurrent()
+      const media = await mediaGenerator.generate(prompt, signal)
+      assertCurrent()
+      const src = await this.storage.saveMedia(request.sessionId, id, media)
+      assertCurrent()
+      publish({ status: 'ready', src })
+    } catch (error) {
+      const stopped = signal.aborted
+      Log.tag('ConversationMedia').debug('媒体生成未完成', { error: AppError.getMessage(error) })
+      publish({ status: stopped ? 'cancelled' : 'failed' })
+      const message = stopped ? '运行已停止。' : '媒体生成失败。'
+      const failure = userFacingError('UNAVAILABLE', message, {
+        key: 'errors.conversation.mediaGenerationFailed',
+      }).toJSON()
+      sink.handleExecutionState(
+        stopped
+          ? { kind: 'aborted', message, executionId: request.sessionId }
+          : { kind: 'error', ...failure }
+      )
+      run.outcome = runOutcome(request, run, stopped ? 'cancelled' : 'failed', message)
+      await sink.flush()
+      return
+    }
+    sink.handleExecutionState(conversationDone({ goal: null, startedAt }))
+    run.outcome = runOutcome(request, run, 'completed', null)
+    await sink.flush()
+  }
+
   private async resolveRunPerson(
     request: ChatSendRequest,
     authorization: ConversationAuthorization,
@@ -867,8 +949,22 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       run.memory = memory
       run.projector = createActEventProjector()
       run.locale = request.locale
-      const { provider, ...modelConfiguration } = await this.options.configure(request, signal)
+      const configured = await this.options.configure(request, signal)
       assertCurrent()
+      if ('mediaGenerator' in configured) {
+        await this.consumeMedia({
+          request,
+          input,
+          run,
+          sink,
+          selected: configured,
+          accept,
+          assertCurrent,
+          startedAt,
+        })
+        return
+      }
+      const { provider, ...modelConfiguration } = configured
       const configuration = { ...modelConfiguration, person: toOptional(person) }
       run.provider = provider
       run.modelId = configuration.model.id

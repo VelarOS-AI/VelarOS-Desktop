@@ -1,10 +1,11 @@
 import {
   type ChatStreamNoticeEvent,
   type InteractionBlock,
+  isContentBlock,
   type WidgetBlock,
 } from '@velaros/ipc/protocol'
 
-import { isUndefined } from '@velaros-ai/velaros/core'
+import { isPlainObject, isString, isUndefined } from '@velaros-ai/velaros/core'
 
 import { ConversationAgentNotice } from '@shared/conversation/ConversationAgent'
 import {
@@ -42,6 +43,23 @@ export function applyNoticeToSession(
     case ConversationTextNotice:
     case ConversationThinkingNotice:
       return applyConversationContentToSession(session, event)
+    case 'conversation-media': {
+      const payload = event.payload
+      if (
+        !isPlainObject(payload) ||
+        !isString(payload.runId) ||
+        !isContentBlock(payload.block) ||
+        payload.block.type !== 'media-generation'
+      )
+        return session
+      const { runId, block } = payload
+      return updateRunMessage(session, runId, (blocks) => {
+        const index = blocks.findIndex(
+          (item) => item.type === 'media-generation' && item.id === block.id
+        )
+        return index >= 0 ? replaceAt(blocks, index, block) : [...blocks, block]
+      })
+    }
     case ConversationAgentNotice:
       return applyConversationAgentToSession(session, event.payload)
     case ConversationWidgetNotice:
