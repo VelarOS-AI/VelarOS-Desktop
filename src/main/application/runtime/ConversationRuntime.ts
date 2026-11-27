@@ -7,11 +7,7 @@ import type {
   ChatSendRequest,
   Person,
 } from '@velaros/ipc'
-import type {
-  ChatStreamNoticeEvent,
-  MediaGenerationBlock,
-  StreamStatePayload,
-} from '@velaros/ipc/protocol'
+import type { ChatStreamNoticeEvent, StreamStatePayload } from '@velaros/ipc/protocol'
 
 import type { SessionsSpacePort } from '@velaros-ai/capabilities/sessions'
 import type { WebSpacePort } from '@velaros-ai/capabilities/web'
@@ -87,6 +83,7 @@ import {
   pendingSnapshot,
   platformAnswer,
 } from './ConversationInteractions'
+import { ConversationMediaBatch } from './ConversationMediaBatch'
 import type {
   ConversationRunChangesApi,
   ConversationRunChangesTrack,
@@ -236,6 +233,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     Set<{ controller: AbortController; completed: Promise<void> }>
   >()
   private readonly storage: ConversationSessionStore
+  private readonly media = new ConversationMediaBatch()
 
   public constructor(private readonly options: ConversationRuntimeOptions) {
     this.workspace = new WorkspaceSession(options)
@@ -760,45 +758,31 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     assertCurrent(): void
     startedAt: number
   }): Promise<void> {
-    const prompt = input.text?.trim()
-    if (!prompt || request.message.imageAttachments?.length)
+    const text = input.text?.trim()
+    if (!text || request.message.imageAttachments?.length)
       throw userFacingError('VALIDATION', '媒体生成需要一条文字提示。', {
         key: 'errors.conversation.mediaTextRequired',
       })
     const { mediaGenerator, provider, modelId } = selected
     run.provider = provider
     run.modelId = modelId
-    const id = randomUUID()
-    const publish = (
-      state: { status: 'generating' | 'cancelled' | 'failed' } | { status: 'ready'; src: string }
-    ): void => {
-      const block: MediaGenerationBlock = {
-        type: 'media-generation',
-        id,
-        kind: mediaGenerator.kind,
-        ...state,
-      }
-      sink.handleEvent({
-        type: 'notice',
-        kind: 'conversation-media',
-        payload: { runId: id, block },
-      })
-    }
+    const runId = randomUUID()
     const signal = run.controller.signal
-    publish({ status: 'generating' })
-    await sink.flush()
-    accept()
-    try {
-      assertCurrent()
-      const media = await mediaGenerator.generate(prompt, signal)
-      assertCurrent()
-      const src = await this.storage.saveMedia(request.sessionId, id, media)
-      assertCurrent()
-      publish({ status: 'ready', src })
-    } catch (error) {
-      const stopped = signal.aborted
-      Log.tag('ConversationMedia').debug('媒体生成未完成', { error: AppError.getMessage(error) })
-      publish({ status: stopped ? 'cancelled' : 'failed' })
+    const [result] = await this.media.generate({
+      generator: mediaGenerator,
+      prompts: [text],
+      signal,
+      assertCurrent,
+      publish: (block) =>
+        sink.handleEvent({ type: 'notice', kind: 'conversation-media', payload: { runId, block } }),
+      save: (id, media) => this.storage.saveMedia(request.sessionId, id, media),
+      prepared: async () => {
+        await sink.flush()
+        accept()
+      },
+    })
+    const stopped = signal.aborted
+    if (stopped || result?.status !== 'ready') {
       const message = stopped ? '运行已停止。' : '媒体生成失败。'
       const failure = userFacingError('UNAVAILABLE', message, {
         key: 'errors.conversation.mediaGenerationFailed',
@@ -1113,6 +1097,28 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           })
         },
         showCommandOutput: (output) => commandOutput.write(output),
+        generateMedia: async (generator, prompts, toolSignal) => {
+          const runId = lastTurn && turns.get(lastTurn)
+          if (!runId)
+            throw new AppError('INVARIANT', 'Media generation requires an active model turn.')
+          text.flush()
+          const results = await this.media.generate({
+            generator,
+            prompts,
+            signal: AbortSignal.any([signal, toolSignal]),
+            assertCurrent,
+            publish: (block) =>
+              sink.handleEvent({
+                type: 'notice',
+                kind: 'conversation-media',
+                payload: { runId, block },
+              }),
+            save: (id, media) => this.storage.saveMedia(request.sessionId, id, media),
+            prepared: () => sink.flush(),
+          })
+          await sink.flush()
+          return results
+        },
         showAgentEvent: (job, event) => agents.live(job, event),
         locale: request.locale,
         executionModes: request.executionModes,

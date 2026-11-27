@@ -67,6 +67,7 @@ import type {
 
 import { userFacingError } from '../../../shared/UserFacingError'
 import { AgentFeedbackCapability } from '../../domain/rules/AgentFeedbackCapability'
+import { MediaGenerationCapability } from '../../domain/rules/MediaGenerationCapability'
 import { LongTermMemoryModuleId } from '../../domain/rules/MemoryEntryRules'
 import type {
   ConversationControlHandle,
@@ -84,10 +85,13 @@ import { bindContextPerson } from '../state/ConversationContextOwners'
 import { createConversationBrowserModules } from './ConversationBrowserModules'
 import { type ConversationContextDependencies, ConversationContexts } from './ConversationContexts'
 import { LoginConfirmation } from './ConversationInteractions'
+import type { ConversationMediaCatalog } from './ConversationMediaCatalog'
+import { createConversationMediaModule } from './ConversationMediaModule'
 
 /** 工作区装配依赖；无扩展的宿主不需要产品能力服务。 */
 export interface WorkspaceSessionOptions extends ConversationContextDependencies {
   computer?: ComputerSpacePort
+  mediaCatalog?: ConversationMediaCatalog
   locateMarkItDown?: () => Nullable<MarkItDownLaunchSpec>
 }
 
@@ -176,6 +180,15 @@ export class WorkspaceSession {
         createMemoryModule(options.sessionId, (sessionId) => contexts.memoryFor(sessionId)),
         createAgentConsoleModule(this.dependencies.shells, options.sessionId, shellRoot),
       ]
+      if (this.dependencies.mediaCatalog && options.generateMedia)
+        modules.push(
+          createConversationMediaModule({
+            sessionId: options.sessionId,
+            catalog: this.dependencies.mediaCatalog,
+            generate: options.generateMedia,
+            assertCurrent: () => options.assertCurrent(),
+          })
+        )
       const shell = this.dependencies.shells.host(shellRoot)
 
       if (skills && features)
@@ -401,7 +414,7 @@ export class WorkspaceSession {
       )
       const workerModuleIds = mountedModules
         .map((module) => module.binding.moduleId)
-        .filter((id) => !internalModuleIds.has(id))
+        .filter((id) => !internalModuleIds.has(id) && id !== MediaGenerationCapability.specifier)
       storage = localContextStorage({ path: resolve(options.dataDir, 'context.sqlite') })
       const packageEnvironment = node.npm
         ? createEnvironmentRegistry({

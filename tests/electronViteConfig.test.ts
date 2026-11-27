@@ -76,6 +76,13 @@ function readDirective(csp: string, directive: string): string[] {
 }
 
 void describe('renderer CSP', () => {
+  void test('发布版和开发版允许加载聊天归档中的图片、视频和音频', () => {
+    for (const csp of [rendererBuildCsp, rendererDevCsp]) {
+      assert.ok(readDirective(csp, 'img-src').includes('velaros-media://generated'))
+      assert.deepEqual(readDirective(csp, 'media-src'), ["'self'", 'velaros-media://generated'])
+    }
+  })
+
   void test('生产态禁止制品直连任意外部 origin', () => {
     assert.deepEqual(readDirective(rendererBuildCsp, 'connect-src'), ["'self'"])
   })

@@ -1,18 +1,13 @@
 /** 所有已配置服务共用远端目录；设置、校验及窗口恢复都会驱动已挂载工作区刷新。 */
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 
-import { isBlank } from '@velaros-ai/velaros/core'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
-  ListProviderModelsRequest,
   ProviderModelCatalog,
 } from '@velaros-ai/velaros/model/contracts'
 
-import {
-  listDesktopModelProviderPresets,
-  resolveDesktopProviderRuntimeConfig,
-} from '@shared/DesktopModelCatalog'
+import { buildDesktopProviderCatalogRequests } from '@shared/DesktopModelCatalog'
 import { useTimerScope } from '@/hooks/ui/useTimerScope'
 import { rendererIpc } from '@/ipc'
 import { createProviderModelCatalogStore } from '@/utils/model/providerModelCatalog.store'
@@ -31,29 +26,6 @@ const catalogs = createProviderModelCatalogStore({
   validationStatus: (signature) => getCachedProviderValidation(signature)?.status,
   rememberValidation: rememberProviderValidation,
 })
-
-function buildDesktopProviderCatalogRequests(
-  providerRuntimeConfigs: AgentProviderRuntimeConfig[]
-): ListProviderModelsRequest[] {
-  return listDesktopModelProviderPresets(providerRuntimeConfigs).flatMap((preset) => {
-    if (preset.managedByCloud) return []
-    const runtime = resolveDesktopProviderRuntimeConfig(preset.id, providerRuntimeConfigs)
-    const apiKey = (runtime.apiKey || preset.defaultApiKey || '').trim()
-    const baseURL = (runtime.baseURL || preset.defaultBaseURL).trim()
-    if (!runtime.enabled || (!preset.apiKeyOptional && isBlank(apiKey)) || isBlank(baseURL))
-      return []
-    return [
-      {
-        provider: preset.id,
-        apiKey,
-        baseURL,
-        defaultModel: runtime.defaultModel,
-        purpose: 'chat' as const,
-        adapter: runtime.adapter,
-      },
-    ]
-  })
-}
 
 export function useChatProviderModelCatalogs({
   providerRuntimeConfigs,

@@ -82,6 +82,7 @@ const WidgetCdnSources = [
 const ScriptSources = ["'self'", "'unsafe-inline'", 'velaros-grammar:', ...WidgetCdnSources]
 const StyleSources = ["'self'", "'unsafe-inline'", ...WidgetCdnSources]
 const FrameSources = ["'self'", 'blob:']
+const GeneratedMediaSource = 'velaros-media://generated'
 
 function buildCsp(directives: Record<string, string[]>): string {
   return Object.entries(directives)
@@ -100,8 +101,8 @@ export const rendererDevCsp = buildCsp({
   'frame-src': FrameSources,
   'script-src': ScriptSources,
   'style-src': StyleSources,
-  'img-src': ["'self'", 'data:', 'blob:', 'https:', 'http:', 'velaros-media:'],
-  'media-src': ["'self'", 'velaros-media:'],
+  'img-src': ["'self'", 'data:', 'blob:', 'https:', 'http:', GeneratedMediaSource],
+  'media-src': ["'self'", GeneratedMediaSource],
   'font-src': ["'self'", 'data:'],
   'connect-src': ["'self'", 'ws:', 'wss:', 'http:', 'https:'],
 })
@@ -115,7 +116,8 @@ export const rendererBuildCsp = buildCsp({
   'frame-src': FrameSources,
   'script-src': ScriptSources,
   'style-src': StyleSources,
-  'img-src': ["'self'", 'data:', 'blob:', ...WidgetCdnSources],
+  'img-src': ["'self'", 'data:', 'blob:', GeneratedMediaSource, ...WidgetCdnSources],
+  'media-src': ["'self'", GeneratedMediaSource],
   'font-src': ["'self'", 'data:'],
   // 默认切断出网：壳自己不发任何直连请求（网络一律走 IPC 到 main），制品里的图表库也都是
   // 纯计算 + DOM。真需要访问外部接口的制品应当走一次显式授权，而不是让所有制品共享一条常开的

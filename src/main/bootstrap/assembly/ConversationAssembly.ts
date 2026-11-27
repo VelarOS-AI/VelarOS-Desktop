@@ -8,7 +8,7 @@ import type { ComputerSpacePort } from '@velaros-ai/capabilities/computer'
 import type { MarkItDownLaunchSpec } from '@velaros-ai/capabilities/office'
 import type { SessionsSpacePort } from '@velaros-ai/capabilities/sessions'
 import type { WebSpacePort } from '@velaros-ai/capabilities/web'
-import type { AgentModelResolverApi } from '@velaros-ai/velaros/model'
+import type { AgentModelResolverApi, ProviderModelCatalogApi } from '@velaros-ai/velaros/model'
 
 import type { VelarHookRuntimeApi } from '@main/adapters/hooks/VelarHookRuntime'
 
@@ -16,6 +16,7 @@ import { withHookStreamEvents } from '../../adapters/hooks/HookStreamEvents'
 import { ChatStreamBridge } from '../../adapters/ipc/ChatStreamBridge'
 import { typedIpc } from '../../adapters/ipc/IpcTransport'
 import { createConversationConfiguration } from '../../application/runtime/ConversationConfiguration'
+import { createConversationMediaCatalog } from '../../application/runtime/ConversationMediaCatalog'
 import { createConversationRuntime } from '../../application/runtime/ConversationRuntime'
 import { createWorkerRunChanges } from '../../application/runtime/RunChangesWorker'
 import type { SessionAccessApi } from '../../application/runtime/SessionAccess'
@@ -54,6 +55,7 @@ export function assembleConversation(deps: {
   access: Pick<SessionAccessApi, 'createExecutionLease'>
   configService: ConfigServiceApi
   modelResolver: AgentModelResolverApi
+  providerCatalog: Pick<ProviderModelCatalogApi, 'listProviderModels'>
   selectModel: ExecutionChatConfigResolver
   workspaceRootService: WorkspaceRootServiceApi
   velarHookRuntime: VelarHookRuntimeApi
@@ -83,6 +85,11 @@ export function assembleConversation(deps: {
     analytics: productAnalyticsMetrics,
     features: deps.features,
     computer: deps.computer,
+    mediaCatalog: createConversationMediaCatalog({
+      readSystem: () => deps.configService.systemConfig,
+      providerCatalog: deps.providerCatalog,
+      modelResolver: deps.modelResolver,
+    }),
     locateMarkItDown: deps.locateMarkItDown,
     feedback: deps.feedback,
     nodeExecutable: resolveStandardNodeExecutable(),

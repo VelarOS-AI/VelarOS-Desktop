@@ -554,17 +554,24 @@ test('execution and idle control share a durable directory that display changes 
   expect(f.opened[2].binding).toEqual(binding)
 })
 
-test('媒体运行准入后发布占位，保存成品后在同一个运行里发布引用', async () => {
+test('直接选择媒体模型始终只生成一份，保存后在同一个运行里替换占位', async () => {
   const f = await fixture()
   const notices: ChatStreamNoticeEvent[] = []
   const states: StreamStatePayload[] = []
+  const prompts: string[] = []
   const generated = Promise.withResolvers<{ bytes: Uint8Array; mediaType: string }>()
   const runtime = createConversationRuntime({
     ...f.options,
     configure: async () => ({
       provider: 'test',
       modelId: 'test-video',
-      mediaGenerator: { kind: 'video', generate: () => generated.promise },
+      mediaGenerator: {
+        kind: 'video',
+        generate: (prompt) => {
+          prompts.push(prompt)
+          return generated.promise
+        },
+      },
     }),
     stream: () => ({
       flush: async () => {},
@@ -574,13 +581,16 @@ test('媒体运行准入后发布占位，保存成品后在同一个运行里�
   })
   cleanup.push(() => runtime.close())
   const sessionId = 'generated-media-test'
-  const reply = runtime.resolve(sessionId).submit(request(sessionId))
+  const submission = request(sessionId)
+  submission.message.textBlocks = ['请生成三个海边视频']
+  const reply = runtime.resolve(sessionId).submit(submission)
   await reply.accepted
   expect(notices).toMatchObject([
     { kind: 'conversation-media', payload: { block: { kind: 'video', status: 'generating' } } },
   ])
   generated.resolve({ bytes: Uint8Array.of(1, 2, 3), mediaType: 'video/mp4' })
   await reply.completed
+  expect(prompts).toEqual(['请生成三个海边视频'])
   expect(notices[1]).toMatchObject({
     kind: 'conversation-media',
     payload: { block: { status: 'ready', src: expect.stringMatching(/^velaros-media:/) } },

@@ -9,6 +9,7 @@ import {
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
+  ListProviderModelsRequest,
   ModelProviderPreset,
   ProviderModelCatalog,
   ProviderModelCatalogEntry,
@@ -160,6 +161,30 @@ export function resolveDesktopProviderRuntimeConfig(
     runtimeConfigs.find((entry) => entry.provider === provider) ??
     getDesktopDefaultProviderRuntimeConfig(provider, runtimeConfigs)
   )
+}
+
+/** 使用设置中已启用的供应商及凭据查询实际模型目录。 */
+export function buildDesktopProviderCatalogRequests(
+  providerRuntimeConfigs: readonly AgentProviderRuntimeConfig[]
+): ListProviderModelsRequest[] {
+  return listDesktopModelProviderPresets(providerRuntimeConfigs).flatMap((preset) => {
+    if (preset.managedByCloud) return []
+    const runtime = resolveDesktopProviderRuntimeConfig(preset.id, providerRuntimeConfigs)
+    const apiKey = (runtime.apiKey || preset.defaultApiKey || '').trim()
+    const baseURL = (runtime.baseURL || preset.defaultBaseURL).trim()
+    if (!runtime.enabled || (!preset.apiKeyOptional && isBlank(apiKey)) || isBlank(baseURL))
+      return []
+    return [
+      {
+        provider: preset.id,
+        apiKey,
+        baseURL,
+        defaultModel: runtime.defaultModel,
+        purpose: 'chat',
+        adapter: runtime.adapter,
+      },
+    ]
+  })
 }
 
 export function resolveDesktopProviderModel(

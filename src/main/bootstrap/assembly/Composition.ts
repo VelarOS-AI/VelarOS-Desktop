@@ -171,6 +171,7 @@ class MainComposition {
       },
       configService,
       modelResolver: this.modelRuntime.agentModelResolver,
+      providerCatalog: this.modelRuntime.providerModelCatalogService,
       selectModel,
       workspaceRootService,
       velarHookRuntime,

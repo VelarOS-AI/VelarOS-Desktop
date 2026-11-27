@@ -66,6 +66,11 @@ export interface ConversationBrowser {
   /** 显式打开的外部页面随执行上下文释放，内置页面由产品会话持有。 */
   close?(): Promise<void>
 }
+export interface ConversationMediaOutcome {
+  id: string
+  status: 'ready' | 'failed' | 'cancelled'
+}
+
 /** 执行会话的模型、权限及取消边界。 */
 export interface ConversationWorkspaceOptions extends ConversationControlOptions {
   /** 会话共享的项目事务与交接资源，不随工作人员切换。 */
@@ -101,6 +106,12 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   feedback?: AgentFeedbackApi
   /** 把模型用 `velaros:widget` 交来的小部件显示到对话里。 */
   showWidget(widget: WidgetView): void
+  /** 把语言模型生成的媒体发布到当前聊天。 */
+  generateMedia?(
+    generator: MediaGenerationApi,
+    prompts: readonly string[],
+    signal: AbortSignal
+  ): Promise<ConversationMediaOutcome[]>
   /** 把 Node 执行进程跑着时吐出的输出画到它所在的脚本卡上。 */
   showCommandOutput(output: NodeExecutionOutput): void
   /** 子任务沿同一产品投影显示实时正文、思考和脚本。 */
