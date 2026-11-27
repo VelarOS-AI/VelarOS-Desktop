@@ -53,7 +53,7 @@ resources/    依赖快照、插件与应用资源
 6. 需要回答时，Platform 挂起待处理请求，界面经 `Execution_AnswerInteraction` 回答。等待交互时仍可发送引导；主进程先接纳引导，再跳过当时待处理的卡片。`Chat_Abort` 取消本轮，`Execution_ProvideGuidance` 追加运行指引。
 7. 收尾等待真实执行与句柄释放。文件最终快照在释放本轮执行权前完成；补丁整理与改动卡发布随后在后台执行，并按原 `runId` 补入对应消息。消息、载荷与子线程经 `ChatStateStore` 发布唯一 manifest，文件夹注册表由独立所有者保存。
 
-供应方凭据验证、远端模型目录和模型请求共用宿主 HTTP 传输，由 Chromium 按系统代理规则解析请求。Platform 决定重试时发布实际尝试次数，渲染进程显示重连进度。会话选中的模型不随目录或网络状态改变。
+供应方凭据验证、远端模型目录和模型请求共用宿主 HTTP 传输，由 Chromium 按系统代理规则解析请求。模型请求使用会话选中的供应商和模型，未指定时读取全局默认值。Platform 发布实际重连次数，聊天页面显示重连进度与最终失败结果。
 
 消息消费的唯一写路径是 `useChatStreamingListen` → `ChatStreamEventApplicator` → zustand store；展示组件来自 `@velaros-ai/ui/conversation`。流式节奏见 [聊天流渲染](chat-stream-rendering.md)，存储细节见 [会话持久化](chat-session-persistence.md)。
 

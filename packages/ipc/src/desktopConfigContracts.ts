@@ -60,16 +60,8 @@ export interface SystemMemoryConfig {
 }
 export type DesktopUpdateChannel = 'stable' | 'canary'
 export type DesktopUpdatePolicy = 'optional' | 'required'
-export const OpenAIGatewayProviderIds = ['openai-compatible-gateway', 'openai-responses'] as const
-export type OpenAIGatewayProviderId = (typeof OpenAIGatewayProviderIds)[number]
-interface OpenAIGatewayPreference {
-  provider: OpenAIGatewayProviderId
-  connectionHash: string
-}
 export interface SystemConfig {
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
-  /** 由主进程根据完整模型响应确认的同一网关协议。 */
-  openAIGatewayPreference?: OpenAIGatewayPreference
   openRouter: OpenRouterRoutingConfig
   auxiliaryModels: AuxiliaryModelConfigs
   memory: SystemMemoryConfig

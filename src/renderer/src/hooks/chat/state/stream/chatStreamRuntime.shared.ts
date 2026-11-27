@@ -36,7 +36,6 @@ function clearPendingRuntimeState(): Pick<
   | 'awaitingInputQuestion'
   | 'connectionRetryAttempt'
   | 'connectionRetryMaxAttempts'
-  | 'connectionRetryMessage'
 > {
   return {
     awaitingConfirmationId: null,
@@ -46,7 +45,6 @@ function clearPendingRuntimeState(): Pick<
     awaitingInputQuestion: null,
     connectionRetryAttempt: null,
     connectionRetryMaxAttempts: null,
-    connectionRetryMessage: null,
   }
 }
 

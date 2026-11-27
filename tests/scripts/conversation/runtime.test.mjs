@@ -2177,7 +2177,7 @@ test(
 
 test('rejected provider responses show recovery attempts instead of new request rounds', async (t) => {
   const f = await fixture(t, async function* (frame, _signal, call) {
-    if (call <= 2) {
+    if (call <= 5) {
       yield {
         type: 'error',
         code: 'provider',
@@ -2196,9 +2196,10 @@ test('rejected provider responses show recovery attempts instead of new request 
   const states = f.events.filter((event) => event.type === 'state').map((event) => event.payload)
   const reconnects = states.filter((state) => state.kind === 'reconnecting')
   assert.deepEqual(
-    reconnects.map((state) => state.attempt),
-    [1, 2]
+    reconnects,
+    [1, 2, 3, 4, 5].map((attempt) => ({ kind: 'reconnecting', attempt, maxAttempts: 5 }))
   )
+  assert.ok(!JSON.stringify(f.events).includes('temporary disconnect'))
   assert.equal(states.filter((state) => state.kind === 'turn-start').length, 1)
   const recoveryStart = states.indexOf(reconnects[0])
   const firstRecoveredText = states.findIndex(
@@ -2208,15 +2209,37 @@ test('rejected provider responses show recovery attempts instead of new request 
   const accepted = states.findIndex(
     (state, index) => index > recoveryStart && state.kind === 'turn-end'
   )
-  assert(firstRecoveredText > states.indexOf(reconnects[1]))
+  assert(firstRecoveredText > states.indexOf(reconnects.at(-1)))
   assert(accepted > firstRecoveredText)
   assert(
     states
       .slice(recoveryStart, firstRecoveredText)
       .every((state) => state.kind !== 'phase' && state.kind !== 'turn-start')
   )
-  assert.equal(f.frames.length, 3)
+  assert.equal(f.frames.length, 6)
   assert.equal(states.at(-1).kind, 'done', states.at(-1).message)
+})
+
+test('an interrupted model request reports one final error after the fifth reconnect', async (t) => {
+  const f = await fixture(t, async function* (_frame, _signal, call) {
+    yield {
+      type: 'error',
+      code: 'provider',
+      message: `connection interrupted on request ${call}`,
+      retryAfterMs: 0,
+    }
+  })
+  const run = f.runtime.resolve('session').submit(request(f.workspace))
+  await run.accepted
+  await run.completed
+
+  const states = f.events.filter((event) => event.type === 'state').map((event) => event.payload)
+  const reports = states.filter((state) => state.kind === 'reconnecting' || state.kind === 'error')
+  assert.deepEqual(reports, [
+    ...[1, 2, 3, 4, 5].map((attempt) => ({ kind: 'reconnecting', attempt, maxAttempts: 5 })),
+    { kind: 'error', message: 'connection interrupted on request 6' },
+  ])
+  assert.equal(f.frames.length, 6)
 })
 
 test('a changed display root preserves the first execution directory and admits the next submission', async (t) => {

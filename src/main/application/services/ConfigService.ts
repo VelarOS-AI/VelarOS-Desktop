@@ -11,12 +11,6 @@ import {
   isDesktopModelProviderPresetSupported,
 } from '@shared/DesktopModelCatalog'
 
-import {
-  hashGatewayConnection,
-  isOpenAIGatewayProvider,
-  type OpenAIGatewaySwitch,
-  planOpenAIGatewaySelection,
-} from '../../domain/rules/OpenAIGatewaySelection'
 import type { ConfigBinding, ConfigStoreShape } from '../../domain/types/ConfigTypes'
 import type { ConfigStoreApi } from '../state/ConfigStore'
 
@@ -39,7 +33,6 @@ export interface ConfigServiceApi {
   onSystemConfigChanged(
     listener: (previous: SystemConfig, next: SystemConfig) => void | Promise<void>
   ): () => void
-  rememberOpenAIGatewaySwitch(attempt: OpenAIGatewaySwitch, expectedChat: ChatConfig): boolean
   refreshProviderScriptAvailability(): void
   getConfigByKeyPublic(key: string): AppConfigMap[ConfigKeyValue]
   setConfigByKeyPublic(key: string, value: unknown): AppConfigMap[ConfigKeyValue]
@@ -61,10 +54,7 @@ class ConfigService implements ConfigServiceApi {
     [ConfigKey.SYSTEM]: {
       get: () => this.systemConfig,
       set: (value) => {
-        this.systemConfig = {
-          ...(value as SystemConfig),
-          openAIGatewayPreference: this.systemConfig.openAIGatewayPreference,
-        }
+        this.systemConfig = value as SystemConfig
       },
     },
     [ConfigKey.BROWSER]: {
@@ -92,18 +82,11 @@ class ConfigService implements ConfigServiceApi {
 
   set chatConfig(config: ChatConfig) {
     const current = this.configStore.store
-    const preference = current.system.openAIGatewayPreference
-    const explicitlySelectedGateway =
-      current.chat.provider !== config.provider && isOpenAIGatewayProvider(config.provider)
     this.writeStore({
       ...current,
       chat: config,
       system: {
         ...current.system,
-        openAIGatewayPreference:
-          explicitlySelectedGateway && preference?.provider !== config.provider
-            ? undefined
-            : preference,
         providerRuntimeConfigs: current.system.providerRuntimeConfigs.map((runtime) =>
           runtime.provider === config.provider
             ? {
@@ -127,50 +110,6 @@ class ConfigService implements ConfigServiceApi {
       system: config,
     })
     this.notifySystemConfigChanged(previous)
-  }
-
-  /** 成功后一次保存同一连接的预设和聊天默认值，避免覆盖在途设置编辑。 */
-  public rememberOpenAIGatewaySwitch(
-    attempt: OpenAIGatewaySwitch,
-    expectedChat: ChatConfig
-  ): boolean {
-    const current = this.configStore.store
-    const planned = planOpenAIGatewaySelection(current.system, attempt.from.provider)
-    const connectionHash = hashGatewayConnection(attempt.from)
-    if (
-      planned.provider !== attempt.from.provider ||
-      !planned.fallback ||
-      hashGatewayConnection(planned.fallback.from) !== connectionHash ||
-      hashGatewayConnection(planned.fallback.to) !== hashGatewayConnection(attempt.to)
-    )
-      return false
-
-    const { from, to } = planned.fallback
-    const switchChat =
-      current.chat.provider === from.provider &&
-      current.chat.provider === expectedChat.provider &&
-      current.chat.model === expectedChat.model
-    const chat = switchChat ? { ...current.chat, provider: to.provider } : current.chat
-    this.writeStore({
-      ...current,
-      chat,
-      system: {
-        ...current.system,
-        openAIGatewayPreference: { provider: to.provider, connectionHash },
-        providerRuntimeConfigs: current.system.providerRuntimeConfigs.map((config) =>
-          config.provider === to.provider
-            ? {
-                ...config,
-                baseURL: from.baseURL,
-                apiKey: from.apiKey,
-                defaultModel: switchChat ? chat.model : config.defaultModel || from.defaultModel,
-              }
-            : config
-        ),
-      },
-    })
-    this.notifySystemConfigChanged(current.system)
-    return true
   }
 
   private notifySystemConfigChanged(previous: SystemConfig): void {

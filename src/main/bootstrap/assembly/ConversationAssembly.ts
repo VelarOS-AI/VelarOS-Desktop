@@ -73,11 +73,6 @@ export function assembleConversation(deps: {
     read: () => ({ chat: deps.configService.chatConfig, system: deps.configService.systemConfig }),
     selectModel: deps.selectModel,
     modelResolver: deps.modelResolver,
-    onGatewaySwitch: (attempt, expectedChat) => {
-      if (!deps.configService.rememberOpenAIGatewaySwitch(attempt, expectedChat)) return
-      typedIpc.renderer.broadcast(IpcChannel.Config_ChangedExternally, { key: 'system' })
-      typedIpc.renderer.broadcast(IpcChannel.Config_ChangedExternally, { key: 'chat' })
-    },
   })
   const handoffs = new ConversationHandoffService(deps.history, new ConversationHandoffFiles())
   return createConversationRuntime({

@@ -76,7 +76,6 @@ export interface StreamReconnectingPayload {
   kind: 'reconnecting'
   attempt: number
   maxAttempts?: LooseOptional<number>
-  message?: LooseOptional<string>
 }
 
 export interface StreamDonePayload {

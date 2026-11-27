@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
@@ -12,8 +13,8 @@ import { createConfigNormalizer } from '../../../../src/main/application/service
 import { createConfigService } from '../../../../src/main/application/services/ConfigService'
 import { createConfigStore } from '../../../../src/main/application/state/ConfigStore'
 import { createExecutionChatConfigResolver } from '../../../../src/main/domain/rules/ModelExecutionChatConfig'
-import { planOpenAIGatewaySelection } from '../../../../src/main/domain/rules/OpenAIGatewaySelection'
 import type { ConfigStoreShape } from '../../../../src/main/domain/types/ConfigTypes'
+import { createDesktopModelFetchForProvider } from '../../../../src/main/infrastructure/native/DesktopModelTransport'
 import { createTestModelProviderCollection } from '../model/modelProviderFixture'
 
 class MemoryConfigStore {
@@ -266,41 +267,39 @@ void test('tool protocol choices persist while old configuration follows the run
   }
 })
 
-void test('a successful gateway switch updates saved settings and sends the next pinned request directly', async (t) => {
-  const provider = 'openai-compatible-gateway'
-  const alternate = 'openai-responses'
-  const chat = { provider, model: 'gpt-5.5' } as const
+void test('gateway requests use the selected protocol and expose its refusal without sending another request', async (t) => {
+  const chat = { provider: 'openai-compatible-gateway', model: 'gpt-5.5' } as const
   const baseURL = 'https://gateway.invalid/v1'
   const apiKey = 'test-key'
-  const routes: string[] = []
+  const responsesError = 'This account only allows Codex official clients'
+  const routes: Array<{ path: string; usesCodexUserAgent: boolean }> = []
+  const fetch: typeof globalThis.fetch = async (input, init) => {
+    const request = new Request(input, init)
+    assert.equal(request.headers.get('authorization'), 'Bearer test-key')
+    if (request.method === 'GET') return Response.json({ data: [{ id: chat.model }] })
+    const path = new URL(request.url).pathname
+    routes.push({
+      path,
+      usesCodexUserAgent: request.headers.get('user-agent')?.startsWith('codex-tui/') ?? false,
+    })
+    if (path === '/v1/responses') {
+      const refusal = JSON.stringify({
+        error: { message: responsesError, type: 'forbidden_error' },
+      })
+      return new Response(
+        `${refusal}event: response.failed\ndata: {"error":{"message":"fixture stream error"}}\n\n`,
+        { status: 403, headers: { 'content-type': 'application/json' } }
+      )
+    }
+    return Response.json({ error: { message: 'Forbidden' } }, { status: 403 })
+  }
   const gateway = createModelRuntimeComposition({
     environment: {},
     providerScripts: { configPaths: [] },
-    fetch: async (input, init) => {
-      const request = new Request(input, init)
-      assert.equal(request.headers.get('authorization'), 'Bearer test-key')
-      if (request.method === 'GET') return Response.json({ data: [{ id: chat.model }] })
-      routes.push(request.url)
-      if (request.url === `${baseURL}/chat/completions`)
-        return Response.json({ error: { message: 'Forbidden' } }, { status: 403 })
-      assert.equal(request.url, `${baseURL}/responses`)
-      const message = { type: 'message', id: 'message-1', phase: 'final_answer' }
-      const events = [
-        {
-          type: 'response.created',
-          response: { id: 'response-1', created_at: 1, model: chat.model },
-        },
-        { type: 'response.output_item.added', output_index: 0, item: message },
-        { type: 'response.output_text.delta', item_id: message.id, delta: 'OK' },
-        { type: 'response.output_item.done', output_index: 0, item: message },
-        { type: 'response.completed', response: { usage: { input_tokens: 5, output_tokens: 1 } } },
-      ]
-      return new Response(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(''), {
-        headers: { 'content-type': 'text/event-stream' },
-      })
-    },
+    fetch,
+    fetchForProvider: createDesktopModelFetchForProvider(fetch),
   })
-  const root = mkdtempSync(join(tmpdir(), 'velaros-gateway-preference-'))
+  const root = mkdtempSync(join(tmpdir(), 'velaros-gateway-selection-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const storeOptions = {
     filePath: join(root, 'settings.json'),
@@ -308,32 +307,32 @@ void test('a successful gateway switch updates saved settings and sends the next
   }
   const store = createConfigStore(storeOptions)
   const defaults = store.store
-  store.writeStore({
+  const stored = {
     ...defaults,
     chat,
     system: {
       ...defaults.system,
+      openAIGatewayPreference: {
+        provider: 'openai-responses',
+        connectionHash: createHash('sha256')
+          .update(JSON.stringify([baseURL, apiKey]))
+          .digest('hex'),
+      },
       providerRuntimeConfigs: defaults.system.providerRuntimeConfigs.map((config) =>
-        config.provider === provider ? { ...config, baseURL, apiKey } : config
+        config.provider === chat.provider || config.provider === 'openai-responses'
+          ? { ...config, baseURL, apiKey }
+          : config
       ),
     },
-  })
+  }
+  writeFileSync(storeOptions.filePath, JSON.stringify(stored))
   const service = createConfigService(store, gateway.providerCollection)
   const configuration = createConversationConfiguration({
     read: () => ({ chat: service.chatConfig, system: service.systemConfig }),
     selectModel: createExecutionChatConfigResolver(gateway.providerCollection),
     modelResolver: gateway.agentModelResolver,
-    onGatewaySwitch: (attempt, expected) => {
-      assert.equal(service.rememberOpenAIGatewaySwitch(attempt, expected), true)
-    },
   })
   const signal = new AbortController().signal
-  const input = {
-    ...chat,
-    sessionId: 'gateway-session',
-    requireExactModel: true,
-    message: { role: 'user' as const, textBlocks: ['test'], toolCalls: [] },
-  }
   const request: ModelTurnRequest = {
     instructions: 'fixture',
     materials: [],
@@ -341,25 +340,31 @@ void test('a successful gateway switch updates saved settings and sends the next
     mode: 'work',
     outputTokens: 100,
   }
-  for (const expected of [
-    [`${baseURL}/chat/completions`, `${baseURL}/responses`],
-    [`${baseURL}/responses`],
-  ]) {
-    routes.length = 0
-    const configured = await configuration.configure(input, signal)
+  for (const provider of [chat.provider, 'openai-responses'] as const) {
+    const configured = await configuration.configure(
+      {
+        provider,
+        model: chat.model,
+        sessionId: 'gateway-session',
+        requireExactModel: true,
+        message: { role: 'user', textBlocks: ['test'], toolCalls: [] },
+      },
+      signal
+    )
+    assert.equal(configured.provider, provider)
     assert('model' in configured)
     const events = await Array.fromAsync(configured.model.stream(request, signal))
-    assert.deepEqual(events.at(-1), { type: 'finish', reason: 'stop' })
-    assert.deepEqual(routes, expected)
+    assert.deepEqual(events.at(-1), {
+      type: 'error',
+      code: 'provider',
+      message: provider === chat.provider ? 'Forbidden' : responsesError,
+      httpStatus: 403,
+    })
   }
-  const reopened = createConfigService(createConfigStore(storeOptions), gateway.providerCollection)
-  assert.deepEqual(reopened.chatConfig, { ...chat, provider: alternate })
-  assert.equal(planOpenAIGatewaySelection(reopened.systemConfig, provider).provider, alternate)
-  reopened.systemConfig = {
-    ...reopened.systemConfig,
-    providerRuntimeConfigs: reopened.systemConfig.providerRuntimeConfigs.map((config) =>
-      config.provider === alternate ? { ...config, baseURL: 'https://other.invalid/v1' } : config
-    ),
-  }
-  assert.deepEqual(planOpenAIGatewaySelection(reopened.systemConfig, provider), { provider })
+  assert.deepEqual(routes, [
+    { path: '/v1/chat/completions', usesCodexUserAgent: false },
+    { path: '/v1/responses', usesCodexUserAgent: true },
+  ])
+  assert.deepEqual(store.store.chat, chat)
+  assert.ok(!Object.hasOwn(store.store.system, 'openAIGatewayPreference'))
 })

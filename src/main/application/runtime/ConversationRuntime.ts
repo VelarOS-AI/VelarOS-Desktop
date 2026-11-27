@@ -1463,7 +1463,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           kind: 'reconnecting',
           attempt: event.attempt,
           maxAttempts: event.maxAttempts,
-          message: event.message,
         })
         break
       case 'turn':

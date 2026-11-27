@@ -9,7 +9,7 @@ import type {
   StreamUsageTelemetryPayload,
 } from '@velaros/ipc/protocol'
 
-import { isPresent, toNullable } from '@velaros-ai/velaros/core'
+import { isPresent, toNullable, toOptional } from '@velaros-ai/velaros/core'
 
 import { type ChatSession, type ChatTraceEvent } from '@/hooks/chat/runtime/hooks/useChat/index'
 
@@ -39,7 +39,6 @@ export function applyPhaseState(
       teamPhase: payload.teamPhase ?? session.runtime.teamPhase,
       connectionRetryAttempt: null,
       connectionRetryMaxAttempts: null,
-      connectionRetryMessage: null,
     }),
   }
 }
@@ -56,7 +55,6 @@ export function applyTurnStartState(
         activeTurn: payload.turn ?? session.runtime.activeTurn,
         connectionRetryAttempt: null,
         connectionRetryMaxAttempts: null,
-        connectionRetryMessage: null,
       }),
       'turn-start',
       {
@@ -123,7 +121,6 @@ export function applyTurnEndState(
         completedTurns: payload.turn ?? session.runtime.completedTurns,
         connectionRetryAttempt: null,
         connectionRetryMaxAttempts: null,
-        connectionRetryMessage: null,
       }),
       'turn-end',
       {
@@ -137,29 +134,15 @@ export function applyReconnectingState(
   session: ChatSession,
   payload: StreamReconnectingPayload
 ): ChatStreamSessionUpdateResult {
-  // 重连总次数可缺席（服务商没给上限时是无限重连）：缺席即 null，不沿用上一次的上限——
-  // 沿用会让 UI 显示「3/5」这种由两次不同重连拼出来的假进度。
-  const maxAttempts = toNullable(payload.maxAttempts)
-  const errorMessage = payload.message?.trim() || null
-
-  const reconnectingTracePayload: Omit<ChatTraceEvent, 'id' | 'kind' | 'timestamp'> = {}
-  if (isPresent(session.runtime.activeTurn)) {
-    reconnectingTracePayload.turn = session.runtime.activeTurn
-  }
-  if (isPresent(errorMessage)) {
-    reconnectingTracePayload.summary = errorMessage
-  }
-
   return {
     session: appendSessionTrace(
       createRuntimeUpdatedSession(session, {
         status: 'running',
         connectionRetryAttempt: payload.attempt,
-        connectionRetryMaxAttempts: maxAttempts,
-        connectionRetryMessage: errorMessage,
+        connectionRetryMaxAttempts: toNullable(payload.maxAttempts),
       }),
       'reconnecting',
-      reconnectingTracePayload
+      { turn: toOptional(session.runtime.activeTurn) }
     ),
   }
 }

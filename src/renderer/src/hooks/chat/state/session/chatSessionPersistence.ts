@@ -253,7 +253,6 @@ function normalizeRestoredRuntime(
     activeTurn: null,
     connectionRetryAttempt: null,
     connectionRetryMaxAttempts: null,
-    connectionRetryMessage: null,
     awaitingConfirmationId: restoredPendingInteraction.awaitingConfirmationId,
     awaitingConfirmationExecutionId: restoredPendingInteraction.awaitingConfirmationExecutionId,
     awaitingConfirmationMessage: restoredPendingInteraction.awaitingConfirmationMessage,

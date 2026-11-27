@@ -3,6 +3,27 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.18",
+      "releasedAt": "2026-11-27",
+      "title": {
+        "zh": "按所选网关发送与网络重连",
+        "en": "Explicit gateway selection and reconnection"
+      },
+      "added": { "zh": [], "en": [] },
+      "fixed": {
+        "zh": [
+          "聊天按当前会话选中的网关协议发送，移除了自动切换协议。",
+          "网络中断时每轮最多重连 5 次，聊天仅在最终失败时显示错误。",
+          "继续或重发时按本次运行计时，修正「已处理」耗时。"
+        ],
+        "en": [
+          "Send chat requests using the gateway protocol selected for the conversation.",
+          "Retry interrupted model requests up to five times per turn and display an error only if the turn fails.",
+          "Show the duration of the current run when continuing or resending a message."
+        ]
+      }
+    },
+    {
       "version": "0.3.17",
       "releasedAt": "2026-11-27",
       "title": {
