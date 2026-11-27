@@ -46,7 +46,7 @@ export async function withRendererBrowser({ fixturePath, boundaryModules = {}, p
             .map(dependency => dependency.id)))
         },
       }],
-      resolve: { alias: {
+      resolve: { dedupe: ['react', 'react-dom'], alias: {
         '@': resolve(root, 'src/renderer/src'),
         '@shared': resolve(root, 'src/shared'),
         '@ipc': resolve(root, 'packages/ipc/src'),

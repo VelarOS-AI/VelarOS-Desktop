@@ -48,6 +48,7 @@ interface Props {
   projectRoot: Nullable<string>
   workerThreads: ChatWorkerThread[]
   onOpenBrowserLink(url: string): Promise<void>
+  onSelectFileProject(root: string): Promise<boolean>
 }
 export function ChatWorkspaceStageChrome({
   sessionId,
@@ -58,6 +59,7 @@ export function ChatWorkspaceStageChrome({
   projectRoot,
   workerThreads,
   onOpenBrowserLink,
+  onSelectFileProject,
 }: Props): ReactElement {
   const { t } = useI18n()
   const { active, onChange: onPanelChange } = sidePanel
@@ -73,7 +75,6 @@ export function ChatWorkspaceStageChrome({
   })
   const [requestedFiles, setRequestedFiles] = useState<Array<{ path: string }>>([])
   const [fileChange, setFileChange] = useState<Nullable<FileChangeSummaryListEntry>>(null)
-  const [review, setReview] = useState<Nullable<FileChangeSummaryListEntry[]>>(null)
   const hasStage = filesMounted || open
   const layout = useWorkbenchStageLayout({ hasStage, debugOpen, expanded, open })
   const revealFiles = useCallback((): void => onPanelChange('files'), [onPanelChange])
@@ -105,19 +106,20 @@ export function ChatWorkspaceStageChrome({
   }, [])
   const openFileChange = useCallback(
     (entry: FileChangeSummaryListEntry): void => {
-      setReview(null)
       setFileChange(entry)
       revealFiles()
     },
     [revealFiles]
   )
   const reviewFiles = useCallback(
-    (entries: FileChangeSummaryListEntry[]): void => {
-      setFileChange(null)
-      setReview(entries)
+    async (entries: FileChangeSummaryListEntry[]): Promise<void> => {
+      const root = entries[0]?.rootPath
+      if (root && !(await onSelectFileProject(root))) return
+
+      setFilePanelOpen(true)
       revealFiles()
     },
-    [revealFiles]
+    [onSelectFileProject, revealFiles]
   )
   const fileActions = {
     onOpenFileChange: openFileChange,
@@ -228,7 +230,6 @@ export function ChatWorkspaceStageChrome({
                       projectRoots={projectRoots}
                       requestedFiles={requestedFiles}
                       requestedFileChangeEntry={fileChange}
-                      requestedReviewFileChangeEntries={review}
                       embeddedChrome={{
                         filePanelWidth: layout.filePanelWidth,
                         isFilePanelInline: layout.isFilePanelInline,
@@ -236,7 +237,6 @@ export function ChatWorkspaceStageChrome({
                         onFilePanelResizePointerDown: layout.onFilePanelResizePointerDown,
                       }}
                       onRequestedFileChangeConsumed={() => setFileChange(null)}
-                      onRequestedReviewFileChangesConsumed={() => setReview(null)}
                       onRequestedFilesConsumed={consumeRequestedFiles}
                     />
                   </Suspense>

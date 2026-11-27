@@ -28,7 +28,7 @@ export interface CodeViewerFileTab {
 }
 
 /** 只读 diff 选项卡（before/after 全文来自聊天改动预览快照）。 */
-export interface CodeViewerDiffTab {
+interface CodeViewerDiffTab {
   kind: 'diff'
   id: string
   path: string

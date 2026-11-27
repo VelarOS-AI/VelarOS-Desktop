@@ -37,7 +37,11 @@ import {
 import { I18nContext } from '@/i18n/core/I18nContext'
 import { translateMessage } from '@/i18n/core/i18n.shared'
 import { desktopConversationBlockHooks } from '@/runtime/conversation/desktopConversationBlockHooks'
-import { projectConversationWorkerThreadForUi } from '@/runtime/conversation/projectProductConversationForUi'
+import { desktopConversationRenderSlots } from '@/runtime/conversation/desktopConversationRenderSlots'
+import {
+  projectConversationWorkerThreadForUi,
+  projectProductConversationMessageForUi,
+} from '@/runtime/conversation/projectProductConversationForUi'
 
 const calls = []
 const notices = []
@@ -55,6 +59,35 @@ const people = [
   })),
 ]
 const projectPath = 'D:/项目/网站项目'
+const reviewProjects = [
+  { root: projectPath, paths: ['README.md', 'docs/guide.md'] },
+  { root: 'D:/项目/桌面项目', paths: ['notes.md'] },
+].map(({ root, paths }) => ({
+  root,
+  files: paths.map((path) => ({
+    root,
+    path,
+    status: 'modified',
+    additions: 1,
+    deletions: 1,
+    binary: false,
+    patchOmitted: false,
+    patches: [`--- a/${path}\n+++ b/${path}\n@@ -1 +1 @@\n-before\n+after\n`],
+    statsOmitted: false,
+  })),
+  omittedFiles: 0,
+  error: null,
+}))
+const reviewedMessage = projectProductConversationMessageForUi({
+  id: 'reviewed',
+  role: 'assistant',
+  timestamp: 1,
+  blocks: [],
+  runChanges: {
+    capturedAt: 2,
+    projects: reviewProjects,
+  },
+})
 const recentProjects = [
   'D:/项目/桌面项目',
   'D:/项目/历史项目',
@@ -253,11 +286,26 @@ function Fixture() {
           projectRoot={resources.overview?.activeProjectRoot ?? null}
           workerThreads={session.workerThreads}
           onOpenBrowserLink={async () => {}}
+          onSelectFileProject={(root) =>
+            root === resources.overview?.activeProjectRoot
+              ? Promise.resolve(true)
+              : resources.selectProject(root)
+          }
         >
-          {({ onOpenProjectPath, onOpenWorkerThread, selectedWorkerThreadId }) => (
+          {({
+            onOpenProjectPath,
+            onOpenWorkerThread,
+            selectedWorkerThreadId,
+            onReviewFileChanges,
+          }) => (
             <section className="controls-chat">
               <h1>今天想完成什么？</h1>
               <input aria-label="消息草稿" defaultValue="未发送的需求" />
+              {resources.overview?.projectRoots.some(({ path }) => path === projectPath) &&
+                desktopConversationRenderSlots.messageFileChangeSummary({
+                  message: reviewedMessage,
+                  onReviewEntries: onReviewFileChanges,
+                })}
               <WorkerThreadPanel
                 sessionId={session.id}
                 threads={session.workerThreads.map(projectConversationWorkerThreadForUi)}

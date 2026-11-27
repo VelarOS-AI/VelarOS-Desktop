@@ -1,4 +1,4 @@
-/* 改动卡：头部一行合计与「审核」，下面的文件行与差异表由共享包的 FileChangeSummaryList 画。 */
+/* 改动卡按项目逐行汇总，文件与差异由共享的 FileChangeSummaryList 绘制。 */
 .root {
   width: 100%;
   min-width: 0;
@@ -8,6 +8,10 @@
   border-radius: 10px;
   background: var(--background-muted);
   animation: change-summary-enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.project + .project {
+  border-block-start: 1px solid var(--border);
 }
 
 .header {
@@ -20,12 +24,10 @@
 }
 
 .projectTitle {
-  padding: 10px 12px 0;
   color: var(--foreground-secondary);
   font-size: 12px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-weight: 500;
+  max-width: 40%;
 }
 
 .headerSummary {
@@ -38,21 +40,29 @@
   font-size: 13px;
   font-weight: 650;
   line-height: 1.4;
+  white-space: nowrap;
 }
 
-.headerSummary > span:first-child {
+.projectTitle,
+.fileCount {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.headerActions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
 }
 
 /*
  * 「审核」是共享 Button 原语（ghost、sm 档），这里收紧高度、内边距与字号。全局样式表先于应用模块加载
  * （见 globalStyles.ts），单类就压得住原语的同名声明；原语的 `.velar-button:focus-visible` 更具体，聚焦环照常显示。
  */
-.reviewButton {
-  flex-shrink: 0;
+.reviewButton,
+.expandButton {
   height: 26px;
   padding-inline: 8px;
   border-radius: var(--ui-radius-control-sm);
@@ -62,9 +72,19 @@
   box-shadow: none;
 }
 
-.reviewButton:hover {
+.expandButton {
+  width: 26px;
+  padding-inline: 0;
+}
+
+.reviewButton:hover,
+.expandButton:hover {
   transform: none;
   color: var(--foreground);
+}
+
+.expandButton[aria-expanded='true'] .chevron {
+  transform: rotate(90deg);
 }
 
 /*

@@ -36,7 +36,6 @@ import { resolveCodeViewerPreviewRenderer } from '@/features/codeViewer/codeView
 import { CodeViewerTabBar } from '@/features/codeViewer/CodeViewerTabBar'
 import {
   type CodeViewerContentTab,
-  type CodeViewerDiffTab,
   type CodeViewerGitDecorations,
   type CodeViewerGitStatusKind,
   type CodeViewerPreviewTab,
@@ -65,10 +64,8 @@ interface ProjectFileStageProps {
     onFilePanelResizePointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void
   }
   onRequestedFileChangeConsumed?: () => void
-  onRequestedReviewFileChangesConsumed?: () => void
   onRequestedFilesConsumed(files: ReadonlyArray<{ path: string }>): void
   requestedFileChangeEntry?: LooseOptional<FileChangeSummaryListEntry>
-  requestedReviewFileChangeEntries?: LooseOptional<FileChangeSummaryListEntry[]>
   requestedFiles: ReadonlyArray<{ path: string }>
   sessionId: string
   workspaceRootPath: Nullable<string>
@@ -88,30 +85,12 @@ function resolveGitStatusKind(
   return 'modified'
 }
 
-function buildDiffTabFromEntry(entry: FileChangeSummaryListEntry): Nullable<CodeViewerDiffTab> {
-  const previews = entry.previews ?? []
-  const firstPreview = previews[0]
-  const lastPreview = previews[previews.length - 1]
-  if (!firstPreview || !lastPreview) return null
-
-  return {
-    kind: 'diff',
-    id: `diff:${entry.rootPath ?? ''}:${entry.path}`,
-    path: entry.path,
-    label: fileNameOfPath(entry.path),
-    beforeContent: firstPreview.beforeContent,
-    afterContent: lastPreview.afterContent,
-  }
-}
-
 export function ProjectFileStage({
   projectRoots,
   embeddedChrome,
   onRequestedFileChangeConsumed,
-  onRequestedReviewFileChangesConsumed,
   onRequestedFilesConsumed,
   requestedFileChangeEntry = null,
-  requestedReviewFileChangeEntries = null,
   requestedFiles,
   sessionId,
   workspaceRootPath,
@@ -420,27 +399,6 @@ export function ProjectFileStage({
     }
   )
 
-  const reviewFileChangeEntries = useMemoizedFn(
-    async (entries: readonly FileChangeSummaryListEntry[]): Promise<void> => {
-      if (isEmpty(entries)) return
-
-      const diffTabs = entries
-        .map((entry) => buildDiffTabFromEntry(entry))
-        .filter((tab): tab is CodeViewerDiffTab => !!tab)
-
-      if (isEmpty(diffTabs)) {
-        // 没有可用预览快照时退化为打开首个文件的当前内容。
-        const firstEntry = entries[0]
-        if (firstEntry) await openFileChangeEntry(firstEntry)
-        return
-      }
-
-      diffTabs.forEach((tab, index) => {
-        upsertContentTab(tab, { focus: index === 0 })
-      })
-    }
-  )
-
   useEffect(() => {
     if (!requestedFileChangeEntry) return
 
@@ -448,18 +406,6 @@ export function ProjectFileStage({
       onRequestedFileChangeConsumed?.()
     )
   }, [onRequestedFileChangeConsumed, openFileChangeEntry, requestedFileChangeEntry])
-
-  useEffect(() => {
-    if (!requestedReviewFileChangeEntries?.length) return
-
-    void reviewFileChangeEntries(requestedReviewFileChangeEntries).finally(() =>
-      onRequestedReviewFileChangesConsumed?.()
-    )
-  }, [
-    onRequestedReviewFileChangesConsumed,
-    requestedReviewFileChangeEntries,
-    reviewFileChangeEntries,
-  ])
 
   useEffect(() => {
     if (isEmpty(requestedFiles)) return

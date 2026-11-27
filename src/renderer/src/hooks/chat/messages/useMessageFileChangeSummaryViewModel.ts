@@ -9,7 +9,6 @@ import {
 interface MessageFileChangeSummaryViewModel extends MessageFileChangeSummaryModel {
   expandedKeys: ReadonlySet<string>
   toggleEntryExpanded(key: string): void
-  expandAll(): void
 }
 /** 本轮受控写入只展开归档的逐次差异，不读取磁盘倒推历史。 */
 export function useMessageFileChangeSummaryViewModel(
@@ -30,8 +29,5 @@ export function useMessageFileChangeSummaryViewModel(
       return next
     })
   }, [])
-  const expandAll = useCallback((): void => {
-    setExpandedKeys(new Set(model.entries.map((entry) => entry.key)))
-  }, [model.entries])
-  return { ...model, expandedKeys, toggleEntryExpanded, expandAll }
+  return { ...model, expandedKeys, toggleEntryExpanded }
 }

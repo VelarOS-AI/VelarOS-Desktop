@@ -86,8 +86,12 @@ export const desktopConversationRenderSlots: ConversationRenderSlots = {
     </RenderErrorBoundary>
   ),
   // 回答末尾的本轮改动卡（项目会话）：改了哪些文件、各增删多少行，展开看差异、点开进项目舞台；不带回推。
-  messageFileChangeSummary: ({ message, onOpenEntry }) => (
-    <MessageFileChangeSummary message={message} onOpenEntry={onOpenEntry} />
+  messageFileChangeSummary: ({ message, onOpenEntry, onReviewEntries }) => (
+    <MessageFileChangeSummary
+      message={message}
+      onOpenEntry={onOpenEntry}
+      onReviewEntries={onReviewEntries}
+    />
   ),
   // 运行中那一行的执行体标记（替换槽）：画 Velar 帆标。
   runningRuntimeMark: () => <ChatRunningRuntimeMark />,
