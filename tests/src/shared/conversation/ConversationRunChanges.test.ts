@@ -18,21 +18,21 @@ const file: ConversationRunFileChange = {
   patchOmitted: false,
   statsOmitted: false,
 }
-function changes(files: unknown[], controlled: unknown[] = []): unknown {
+function changes(files: unknown[]): unknown {
   return {
     capturedAt: 1,
     projects: [
       {
         root: '/project',
-        baselineDirtyPaths: ['a.ts'],
-        observed: { files, omittedFiles: 0, error: null },
-        controlled: { files: controlled, omittedFiles: 0, error: null },
+        files,
+        omittedFiles: 0,
+        error: null,
       },
     ],
   }
 }
 
-void test('按项目分别校验观察差异与事务证据，拒绝旧格式', () => {
+void test('按项目校验提交补丁，拒绝旧格式', () => {
   assert.equal(isConversationRunChanges(changes([file])), true)
   assert.equal(
     isConversationRunChanges({
@@ -46,7 +46,14 @@ void test('按项目分别校验观察差异与事务证据，拒绝旧格式', 
   )
   for (const status of [['modified'], { toString: null }, null, 1])
     assert.equal(isConversationRunChanges(changes([{ ...file, status }])), false)
-  assert.equal(isConversationRunChanges(changes([file], ['bad'])), false)
+  assert.equal(isConversationRunChanges(changes([{ ...file, root: '/elsewhere' }])), false)
+  assert.equal(
+    isConversationRunChanges({
+      capturedAt: 1,
+      projects: [{ root: file.root, observed: { files: [file] }, controlled: { files: [] } }],
+    }),
+    false
+  )
 })
 
 void test('补丁有累计上限，超限仍可保留文件身份', () => {

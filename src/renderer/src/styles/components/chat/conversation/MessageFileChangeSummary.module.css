@@ -28,17 +28,6 @@
   white-space: nowrap;
 }
 
-.evidence {
-  border-top: 1px solid var(--border);
-  font-size: 12px;
-}
-
-.evidence > summary {
-  padding: 10px 12px;
-  color: var(--foreground-secondary);
-  cursor: pointer;
-}
-
 .headerSummary {
   display: flex;
   min-width: 0;

@@ -166,7 +166,7 @@ interface ConversationRuntimeOptions extends WorkspaceSessionOptions {
   control?(options: ConversationControlOptions): Promise<ConversationControlHandle>
   /** 注入执行会话的资源所有者。 */
   open?(options: ConversationWorkspaceOptions): Promise<ConversationWorkspaceHandle>
-  /** 项目会话每轮的本轮改动：开跑前拍下工作区，收尾时比出这一轮改了哪些文件；不给就没有改动卡。 */
+  /** 按绑定项目汇总本轮提交回执；不给就没有改动卡。 */
   runChanges?: ConversationRunChangesApi
 }
 
@@ -1017,7 +1017,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       run.contextId = selected.context.id
       const binding = selected.context.binding
       const dataDir = this.storage.contextPath(request.sessionId, selected.context.id)
-      // 本轮项目清单同时用于环境事实与文件观察，运行中新增绑定从下一轮生效。
+      // 项目清单同时用于执行装配与提交归属，运行中新增绑定从下一轮生效。
       let registered: string[] = []
       try {
         registered = [...new Set(this.options.projectRoots?.(request.sessionId) ?? [])]
@@ -1127,7 +1127,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         signal,
       })
       assertCurrent()
-      // 检查点要在模型动手之前拍好；等不到这一轮就不出改动卡，照常开跑
+      // 确认历史事务身份后再开跑，避免重试把旧提交算进本轮。
       await changes?.ready(signal, (query) => run.handle!.trace(query), { dataDir, binding })
       assertCurrent()
       const session = run.handle.session
@@ -1249,7 +1249,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       const track = changes
       const runId = lastTurn ? toNullable(turns.get(lastTurn)) : null
       let collect = admitted && !signal.aborted && run.presentation?.status !== 'cancelled'
-      // 最终文件状态在释放本轮执行权之前读取，下一轮不会混入本轮差异。
+      // 在释放执行权之前读取本轮的事务回执，随后在后台整理补丁。
       if (collect && runId) {
         try {
           await track.capture(signal, { turnIds: [...turns.keys()] })

@@ -112,7 +112,7 @@ export function assembleConversation(deps: {
     sessions: (request) => deps.sessions(request.sessionId),
     browser: (request) => deps.browser.conversation(request.sessionId),
     externalBrowser: (sessionId) => deps.browser.externalConversation(`external:${sessionId}`),
-    // 观察本轮绑定项目的实际文件变化，另存主、子任务的事务回执。
+    // 按本轮绑定项目归档主、子任务的提交补丁。
     runChanges: createWorkerRunChanges(startRunChangesWorker),
     stream: (sourceSessionId, onRecoveryFailure) =>
       withHookStreamEvents(

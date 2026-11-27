@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { execFileSync, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { homedir, tmpdir } from 'node:os'
@@ -3838,9 +3838,8 @@ test(
   }
 )
 
-/** 真实跑 git 的执行器（本轮改动的检查点用）：参数不经 shell，环境只叠加请求给的几项。 */
 test(
-  'a project run reports its changes asynchronously through a worker after it ends',
+  'a project run reports only committed patches asynchronously after it ends',
   { timeout: 30000 },
   async (t) => {
     const f = await fixture(
@@ -3852,7 +3851,12 @@ test(
             call === 1
               ? execute(
                   input,
-                  `import {commit} from 'velaros:project'; import {execa} from 'execa';await commit({changes:[{path:'hello.txt',oldText:'before',newText:'after'}]});await execa(process.execPath,['-e',"require('node:fs').writeFileSync('created.txt','created')"]);`
+                  `import {commit} from 'velaros:project';
+                   import {writeFile} from 'node:fs/promises';
+                   import {execa} from 'execa';
+                   await commit({changes:[{path:'hello.txt',oldText:'before',newText:'after'}]});
+                   await writeFile('direct.txt', 'direct Node write');
+                   await execa(process.execPath,['-e',"require('node:fs').writeFileSync('created.txt','created')"]);`
                 )
               : done(input),
         }
@@ -3864,20 +3868,7 @@ test(
         ),
       }
     )
-    const git = (...args) => execFileSync('git', args, { cwd: f.workspace, encoding: 'utf8' })
-    git('init', '--quiet')
     await writeFile(join(f.workspace, 'hello.txt'), 'before\n')
-    git('add', '-A')
-    git(
-      '-c',
-      'user.name=Velaros',
-      '-c',
-      'user.email=test@velaros.local',
-      'commit',
-      '--quiet',
-      '-m',
-      'initial'
-    )
 
     const run = f.runtime.resolve('session').submit(request(f.workspace))
     await run.accepted
@@ -3894,24 +3885,20 @@ test(
     const script = f.events.find((event) => event.kind === 'conversation-script')
     assert.equal(payload.runId, script.payload.runId, 'the changes belong to the run message')
     assert.equal(payload.projects[0].root, f.workspace)
-    assert.equal(payload.projects[0].observed.error, null)
+    assert.equal(payload.projects[0].error, null)
     assert.deepEqual(
-      payload.projects[0].observed.files.map((file) => [
+      payload.projects[0].files.map((file) => [
         file.path,
         file.status,
         file.additions,
         file.deletions,
       ]),
-      [
-        ['created.txt', 'added', 1, 0],
-        ['hello.txt', 'modified', 1, 1],
-      ]
+      [['hello.txt', 'modified', 1, 1]]
     )
-    assert.match(payload.projects[0].observed.files[1].patches[0], /^-before$/mu)
-    assert.match(payload.projects[0].observed.files[1].patches[0], /^\+after$/mu)
-    // 检查点比完就删；用户的暂存区、分支没被动过。
-    assert.equal(git('for-each-ref', 'refs/velaros'), '')
-    assert.equal(git('status', '--porcelain'), ' M hello.txt\n?? created.txt\n')
+    assert.match(payload.projects[0].files[0].patches[0], /^-before$/mu)
+    assert.match(payload.projects[0].files[0].patches[0], /^\+after$/mu)
+    assert.equal(await readFile(join(f.workspace, 'direct.txt'), 'utf8'), 'direct Node write')
+    assert.equal(await readFile(join(f.workspace, 'created.txt'), 'utf8'), 'created')
   }
 )
 
@@ -4665,14 +4652,14 @@ test('project transactions emit bottom change summaries for existing text files'
   await until(() => f.events.some((event) => event.kind === 'conversation-run-changes'))
   const notice = f.events.find((event) => event.kind === 'conversation-run-changes')
   assert(notice, 'missing bottom change summary')
-  assert(Array.isArray(notice.payload.projects[0].observed.files[0].patches))
-  assert.equal(notice.payload.projects[0].observed.files[0].statsOmitted, false)
+  assert(Array.isArray(notice.payload.projects[0].files[0].patches))
+  assert.equal(notice.payload.projects[0].files[0].statsOmitted, false)
   assert.deepEqual(
-    notice.payload.projects[0].observed.files.map((file) => file.path),
+    notice.payload.projects[0].files.map((file) => file.path),
     ['src/editable.txt']
   )
-  assert.equal(notice.payload.projects[0].observed.files[0].additions, 1)
-  assert.equal(notice.payload.projects[0].observed.files[0].deletions, 1)
+  assert.equal(notice.payload.projects[0].files[0].additions, 1)
+  assert.equal(notice.payload.projects[0].files[0].deletions, 1)
   assert(f.events.indexOf(notice) > f.events.findIndex((event) => event.payload?.kind === 'done'))
   assert.equal(await readFile(join(f.workspace, 'src/editable.txt'), 'utf8'), 'after\n')
 })
@@ -4726,57 +4713,12 @@ test(
     const cards = f.events.filter((e) => e.kind === 'conversation-run-changes')
     assert.equal(cards.length, 1)
     assert.deepEqual(
-      cards[0].payload.projects[0].controlled.files.map((file) => [file.path, file.patches.length]),
+      cards[0].payload.projects[0].files.map((file) => [file.path, file.patches.length]),
       [
         ['one.txt', 1],
         ['two.txt', 1],
       ]
     )
-  }
-)
-
-test(
-  'bound projects observe direct Node and command writes without transaction receipts',
-  { timeout: 60000 },
-  async (t) => {
-    const f = await fixture(
-      t,
-      async function* (input, _signal, call) {
-        yield {
-          type: 'text',
-          text:
-            call === 1
-              ? execute(
-                  input,
-                  `
-          import {writeFile} from 'node:fs/promises';
-          import {execa} from 'execa';
-          await writeFile('direct.txt','direct Node write');
-          await execa(process.execPath,['-e',"require('node:fs').writeFileSync('command.txt','command write')"]);
-        `
-                )
-              : done(input),
-        }
-        yield { type: 'finish', reason: 'stop' }
-      },
-      {
-        runChanges: createWorkerRunChanges(
-          (options) => new Worker(pathToFileURL(workerBundle), options)
-        ),
-      }
-    )
-    const run = f.runtime.resolve('session').submit(request(f.workspace))
-    await run.accepted
-    await run.completed
-    await until(() => f.events.some((event) => event.kind === 'conversation-run-changes'))
-    const project = f.events.find((event) => event.kind === 'conversation-run-changes').payload
-      .projects[0]
-    assert.deepEqual(
-      project.observed.files.map((file) => file.path),
-      ['command.txt', 'direct.txt']
-    )
-    assert.deepEqual(project.controlled.files, [])
-    assert.equal(await readFile(join(f.workspace, 'direct.txt'), 'utf8'), 'direct Node write')
   }
 )
 
@@ -4841,10 +4783,10 @@ test(
         (event) => event.kind === 'conversation-run-changes'
       )
       assert.equal(notices.length, 1)
-      assert(Array.isArray(notices[0].payload.projects[0].controlled.files[0].patches))
-      assert.equal(notices[0].payload.projects[0].controlled.files[0].statsOmitted, false)
+      assert(Array.isArray(notices[0].payload.projects[0].files[0].patches))
+      assert.equal(notices[0].payload.projects[0].files[0].statsOmitted, false)
       assert.deepEqual(
-        notices[0].payload.projects[0].controlled.files.map((file) => file.path),
+        notices[0].payload.projects[0].files.map((file) => file.path),
         [`${name}.txt`]
       )
     }

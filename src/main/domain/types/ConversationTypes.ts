@@ -75,7 +75,7 @@ export interface ConversationMediaOutcome {
 export interface ConversationWorkspaceOptions extends ConversationControlOptions {
   /** 会话共享的项目事务与交接资源，不随工作人员切换。 */
   resourcesDir: string
-  /** 本轮开始时绑定的项目，用于预载项目能力、提供环境事实和采集文件变化。 */
+  /** 本轮开始时绑定的项目，用于预载项目能力、提供环境事实和归档提交。 */
   projects: readonly string[]
   handoff: Nullable<ConversationHandoff>
   /** 产品层已验证且与本会话固定绑定的人员配置快照。 */

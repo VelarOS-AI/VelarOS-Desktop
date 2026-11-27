@@ -1,6 +1,6 @@
 import { isAbsolute, normalize } from 'node:path'
 
-import { formatPatch, parsePatch, reversePatch } from 'diff'
+import { formatPatch, parsePatch } from 'diff'
 
 import type { ActTracePage, ActTraceQuery, RuntimeSessionBinding } from '@velaros-ai/velaros'
 import {
@@ -20,9 +20,8 @@ import {
   ConversationRunChangesLimits as Limits,
   type ConversationRunChangesProjection,
   type ConversationRunFileChange,
-  type RunFileChanges,
+  type ProjectRunChanges,
 } from '../../../shared/conversation/ConversationRunChanges'
-import { ProjectRunSnapshot } from '../../infrastructure/storage/ProjectRunSnapshot'
 
 /** 只读完整追踪；调用方必须持有当前根会话的句柄。 */
 type TraceReader = (query: ActTraceQuery) => Promise<ActTracePage>
@@ -32,7 +31,6 @@ interface Commit {
   key: string
   transactionKey: string
   root: string
-  lifecycle: 'applied' | 'rolled_back'
   paths: string[]
   diff: string
   patchOmitted: boolean
@@ -41,7 +39,7 @@ interface Commit {
   fileStats: Record<string, { additions: number; deletions: number }>
 }
 
-/** 一轮的文件观察与事务证据；capture 必须在下一轮取得执行权前完成。 */
+/** 跟踪本轮主任务和子任务的项目提交回执。 */
 export interface ConversationRunChangesTrack {
   ready(
     signal: AbortSignal,
@@ -61,9 +59,8 @@ export interface ConversationRunChangesApi {
   beginMany(sessionId: string, roots: readonly BoundRoot[]): ConversationRunChangesTrack
 }
 const log = Log.tag('ConversationRunChanges')
-const ProjectWriteOperations = ['commit', 'edit', 'patch', 'undo']
 
-/** 对开始时绑定的项目采集文件净变化，并单独保留本轮主、子任务的事务依据。 */
+/** 对本轮开始时绑定的项目收集提交回执与补丁。 */
 export function createConversationRunChanges(): ConversationRunChangesApi {
   return {
     begin: (sessionId, root, rootPath) => new RunChanges(sessionId, [{ root, rootPath }]),
@@ -72,63 +69,9 @@ export function createConversationRunChanges(): ConversationRunChangesApi {
 }
 
 class RunChanges implements ConversationRunChangesTrack {
-  private readonly controlled: ControlledRunChanges
-  private readonly projects: Array<{ root: string; snapshot: ProjectRunSnapshot }>
-
-  public constructor(sessionId: string, roots: readonly BoundRoot[]) {
-    const uniqueRoots = [...new Map(roots.map((root) => [rootKey(root.root), root])).values()]
-    this.controlled = new ControlledRunChanges(sessionId, uniqueRoots)
-    this.projects = uniqueRoots.map(({ rootPath }) => ({
-      root: rootPath,
-      snapshot: new ProjectRunSnapshot(rootPath),
-    }))
-  }
-
-  public async ready(signal: AbortSignal, read: TraceReader): Promise<void> {
-    await Promise.all([
-      this.controlled.ready(signal, read),
-      ...this.projects.map(({ snapshot }) => snapshot.ready(signal)),
-    ])
-  }
-
-  public async capture(
-    signal?: AbortSignal,
-    scope?: { turnIds?: readonly string[] }
-  ): Promise<void> {
-    await Promise.all([
-      this.controlled.capture(signal, scope),
-      ...this.projects.map(({ snapshot }) => snapshot.capture(signal)),
-    ])
-  }
-
-  public async finish(
-    runId: Nullable<string>,
-    collect: boolean
-  ): Promise<Nullable<ConversationRunChangesProjection>> {
-    if (!runId || !collect) return null
-    const controlled = await this.controlled.finish()
-    const projects = this.projects
-      .map(({ root, snapshot }) => ({
-        root,
-        ...snapshot.finish(),
-        controlled: controlled.get(root)!,
-      }))
-      .filter(
-        ({ observed, controlled }) =>
-          observed.files.length ||
-          observed.omittedFiles ||
-          observed.error ||
-          controlled.files.length ||
-          controlled.omittedFiles ||
-          controlled.error
-      )
-    return projects.length ? { runId, capturedAt: Date.now(), projects } : null
-  }
-}
-
-class ControlledRunChanges {
   private read?: TraceReader
-  private baseline = new Set<string>()
+  private readonly previousInvocations = new Set<string>()
+  private readonly previousTransactions = new Set<string>()
   private readonly cursors = new Map<string, TraceCursor>()
   private commits: Commit[] = []
   private enabled = false
@@ -148,18 +91,16 @@ class ControlledRunChanges {
     try {
       const records = await readInvocations(read, this.sessionId, this.cursors, true)
       signal.throwIfAborted()
-      this.baseline = new Set(
-        records.map(({ sessionId, invocation }) => `${sessionId}:${invocation.id}`)
-      )
-      // 保留旧事务原件供本轮 undo 反向展示；收尾只读基线尾部和新记录。
-      this.commits = records.flatMap(({ sessionId, invocation }) => {
+      for (const { sessionId, invocation } of records) {
         const commit = readCommit(sessionId, invocation)
-        return commit && this.roots.has(rootKey(commit.root)) ? [commit] : []
-      })
+        if (commit && this.roots.has(rootKey(commit.root)))
+          this.previousTransactions.add(commit.transactionKey)
+        else this.previousInvocations.add(`${sessionId}:${invocation.id}`)
+      }
       this.enabled = true
     } catch (error) {
-      log.caught('受控写入基线读取失败，本轮不采集', error)
-      this.error = 'Controlled write baseline is unavailable.'
+      log.caught('历史项目提交读取失败，本轮不采集', error)
+      this.error = 'Project commit baseline is unavailable.'
     }
   }
 
@@ -180,44 +121,44 @@ class ControlledRunChanges {
       const commits = new Map(this.commits.map((commit) => [commit.key, commit]))
       for (const { sessionId, invocation } of records) {
         const commit = readCommit(sessionId, invocation)
-        if (commit && this.roots.has(rootKey(commit.root))) commits.set(commit.key, commit)
+        if (
+          commit &&
+          !this.previousInvocations.has(commit.key) &&
+          this.roots.has(rootKey(commit.root))
+        )
+          commits.set(commit.key, commit)
       }
       this.commits = [...commits.values()]
     } catch (error) {
-      if (!signal?.aborted) log.caught('受控写入回执读取失败', error)
+      signal?.throwIfAborted()
+      log.caught('项目提交回执读取失败', error)
       this.commits = []
-      this.error = 'Controlled write receipts are unavailable.'
+      this.error = 'Project commit receipts are unavailable.'
     }
   }
 
-  public async finish(): Promise<Map<string, RunFileChanges>> {
-    const groups = new Map<string, RunFileChanges>(
+  public async finish(
+    runId: Nullable<string>,
+    collect: boolean
+  ): Promise<Nullable<ConversationRunChangesProjection>> {
+    if (!runId || !collect) return null
+    const groups = new Map<string, ProjectRunChanges>(
       [...this.roots.values()].map((root) => [
         root,
-        { files: [], omittedFiles: 0, error: this.error },
+        { root, files: [], omittedFiles: 0, error: this.error },
       ])
     )
-    if (!this.enabled) return groups
     const files = new Map<string, ConversationRunFileChange>()
-    const originals = new Map<string, Commit>()
-    const seen = new Set<string>()
+    const seen = new Set(this.previousTransactions)
     const omittedFiles = new Set<string>()
     const patchedFiles = new Set<string>()
     let patchChars = 0
     for (const commit of this.commits) {
-      // 传输重试可以有新的调用号，同一次提交或撤回只计一次（包括本轮之前的记录）。
-      const eventKey = JSON.stringify([commit.transactionKey, commit.lifecycle])
-      if (seen.has(eventKey)) continue
-      seen.add(eventKey)
-      if (commit.lifecycle === 'applied') originals.set(commit.transactionKey, commit)
-      if (this.baseline.has(commit.key)) continue
-      const original =
-        commit.lifecycle === 'rolled_back' ? originals.get(commit.transactionKey) : commit
+      // 重试可能有新调用号，同一事务在本轮和历史记录中只计一次。
+      if (seen.has(commit.transactionKey)) continue
+      seen.add(commit.transactionKey)
       const root = this.roots.get(rootKey(commit.root))!
-      const patches = splitPatches(
-        original?.patchOmitted ? '' : (original?.diff ?? ''),
-        commit.lifecycle === 'rolled_back'
-      )
+      const patches = splitPatches(commit.patchOmitted ? '' : commit.diff)
       for (const path of commit.paths) {
         if (!safePath(path)) continue
         const key = `${root}\0${path}`
@@ -242,28 +183,16 @@ class ControlledRunChanges {
           files.set(key, file)
         }
         // 状态只表述独立操作；多次操作不伪装为首尾净状态。
-        if (isFirstChange && original && path in original.newRevisions) {
-          const added = !(path in original.oldRevisions)
-          const deleted = original.newRevisions[path] === 'deleted'
-          file.status =
-            commit.lifecycle === 'rolled_back'
-              ? added
-                ? 'deleted'
-                : deleted
-                  ? 'added'
-                  : 'modified'
-              : deleted
-                ? 'deleted'
-                : added
-                  ? 'added'
-                  : 'modified'
+        if (isFirstChange && path in commit.newRevisions) {
+          const added = !(path in commit.oldRevisions)
+          const deleted = commit.newRevisions[path] === 'deleted'
+          file.status = deleted ? 'deleted' : added ? 'added' : 'modified'
         } else file.status = 'modified'
-        if (!original || original.patchOmitted) file.patchOmitted = true
-        const stats = commit.fileStats[path] ?? original?.fileStats[path]
+        if (commit.patchOmitted) file.patchOmitted = true
+        const stats = commit.fileStats[path]
         if (stats) {
-          const reversed = commit.lifecycle === 'rolled_back' && !commit.fileStats[path]
-          file.additions += reversed ? stats.deletions : stats.additions
-          file.deletions += reversed ? stats.additions : stats.deletions
+          file.additions += stats.additions
+          file.deletions += stats.deletions
         } else if (!patches.has(path)) file.statsOmitted = true
         const filePatches = patches.get(path) ?? []
         if (!stats)
@@ -297,7 +226,10 @@ class ControlledRunChanges {
     }
     for (const file of files.values()) groups.get(file.root)!.files.push(file)
     for (const key of omittedFiles) groups.get(key.split('\0')[0]!)!.omittedFiles++
-    return groups
+    const projects = [...groups.values()].filter(
+      ({ files, omittedFiles, error }) => files.length || omittedFiles || error
+    )
+    return projects.length ? { runId, capturedAt: Date.now(), projects } : null
   }
 }
 
@@ -408,7 +340,8 @@ function readCommit(sessionId: string, invocation: Invocation): Nullable<Commit>
       !projectChange ||
       moduleId !== 'velaros:project' ||
       effect !== 'committed' ||
-      !ProjectWriteOperations.includes(operation)
+      operation !== 'commit' ||
+      projectChange.lifecycle !== 'applied'
     )
       return null
     return {
@@ -419,7 +352,6 @@ function readCommit(sessionId: string, invocation: Invocation): Nullable<Commit>
         projectChange.transactionId,
       ]),
       root: projectChange.root,
-      lifecycle: projectChange.lifecycle,
       paths: [...projectChange.changedFiles],
       diff: projectChange.diff,
       patchOmitted: projectChange.patchOmitted,
@@ -439,7 +371,7 @@ function readCommit(sessionId: string, invocation: Invocation): Nullable<Commit>
       prepared.executionId !== invocation.executionId ||
       !isPlainObject(prepared.binding) ||
       prepared.binding.moduleId !== 'velaros:project' ||
-      !ProjectWriteOperations.includes(String(prepared.operation)) ||
+      prepared.operation !== 'commit' ||
       receipt.effect !== 'committed'
     )
       return null
@@ -456,13 +388,13 @@ function readCommit(sessionId: string, invocation: Invocation): Nullable<Commit>
       !isPlainObject(fact) ||
       !isString(fact.root) ||
       !isString(fact.transactionId) ||
-      !['applied', 'rolled_back'].includes(String(fact.lifecycle)) ||
+      fact.lifecycle !== 'applied' ||
       !isArray(fact.changedFiles) ||
       !fact.changedFiles.every(isString)
     )
       return null
     const value = isPlainObject(receipt.value) ? receipt.value : {}
-    if (value.alreadyUndone || isFalse(value.changed)) return null
+    if (isFalse(value.changed)) return null
     // 领域诊断有独立的字符上限。完整成功回执仍在时，用它恢复被该上限省掉的路径。
     const completePaths = value.changedFiles
     const paths =
@@ -476,7 +408,6 @@ function readCommit(sessionId: string, invocation: Invocation): Nullable<Commit>
       key: `${sessionId}:${invocation.id}`,
       transactionKey: JSON.stringify([sessionId, rootKey(fact.root), fact.transactionId]),
       root: fact.root,
-      lifecycle: fact.lifecycle as Commit['lifecycle'],
       paths,
       diff: isString(value.diff) ? value.diff : '',
       patchOmitted: isTrue(value.diffTruncated) || !value.diff,
@@ -525,17 +456,14 @@ function safePath(path: string): boolean {
   )
 }
 function splitPatches(
-  diff: string,
-  undo: boolean
+  diff: string
 ): Map<string, Array<{ text: string; additions: number; deletions: number }>> {
   const result = new Map<string, Array<{ text: string; additions: number; deletions: number }>>()
   if (!diff) return result
   try {
-    const parsed = parsePatch(diff)
-    for (const forward of undo ? [...parsed].reverse() : parsed) {
-      const path = forward.newFileName?.replace(/^b\//u, '')
+    for (const patch of parsePatch(diff)) {
+      const path = patch.newFileName?.replace(/^b\//u, '')
       if (!path || !safePath(path)) continue
-      const patch = undo ? reversePatch(forward) : forward
       const lines = patch.hunks.flatMap((hunk) => hunk.lines)
       const parts = result.get(path) ?? []
       parts.push({

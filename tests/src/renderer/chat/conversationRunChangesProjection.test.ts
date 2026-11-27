@@ -32,9 +32,9 @@ const changes: ConversationRunChanges = {
   projects: [
     {
       root: '/project',
-      baselineDirtyPaths: ['src/edited.ts'],
-      observed: { files: [edited], omittedFiles: 0, error: null },
-      controlled: { files: [{ ...edited, additions: 5 }], omittedFiles: 0, error: null },
+      files: [edited],
+      omittedFiles: 0,
+      error: null,
     },
   ],
 }
@@ -60,7 +60,7 @@ const notice = (payload: unknown) => ({
   payload,
 })
 
-void test('差异投递至原运行，重放不重复写入，事务数不叠加观察统计', () => {
+void test('提交补丁投递至原运行，重放不重复写入', () => {
   const started = applyNoticeToSession(createSession({ id: 's' }), scriptNotice)
   const updated = applyNoticeToSession(started, notice({ ...changes, runId: 'run-1' }))
   const product = updated.messages.find((item) => item.id === 'conversation:run:run-1')!
@@ -70,7 +70,7 @@ void test('差异投递至原运行，重放不重复写入，事务数不叠加
   const restored = conversationMessageRunChanges(
     projectProductConversationMessageForUi(JSON.parse(JSON.stringify(product)))
   )!
-  const model = buildMessageFileChangeSummaryModel(restored.projects[0]!.observed, Labels)
+  const model = buildMessageFileChangeSummaryModel(restored.projects[0]!, Labels)
   assert.equal(model.totalAdded, 1)
   assert.equal(model.entries[0]?.rootPath, '/project')
   assert.deepEqual(
@@ -88,26 +88,22 @@ void test('多个项目相同路径独立路由，资产与锁文件保留可见
   const groups = ['/a', '/b'].map((root) => ({
     ...changes.projects[0]!,
     root,
-    observed: {
-      files: [
-        { ...edited, root },
-        {
-          ...edited,
-          root,
-          path: 'logo.png',
-          binary: true,
-          patches: [],
-          patchOmitted: true,
-          statsOmitted: true,
-        },
-        { ...edited, root, path: 'bun.lock' },
-      ],
-      omittedFiles: 0,
-      error: null,
-    },
+    files: [
+      { ...edited, root },
+      {
+        ...edited,
+        root,
+        path: 'logo.png',
+        binary: true,
+        patches: [],
+        patchOmitted: true,
+        statsOmitted: true,
+      },
+      { ...edited, root, path: 'bun.lock' },
+    ],
   }))
   const entries = groups.flatMap(
-    (project) => buildMessageFileChangeSummaryModel(project.observed, Labels).entries
+    (project) => buildMessageFileChangeSummaryModel(project, Labels).entries
   )
   assert.equal(entries.length, 6)
   assert.equal(new Set(entries.map((entry) => entry.key)).size, 6)

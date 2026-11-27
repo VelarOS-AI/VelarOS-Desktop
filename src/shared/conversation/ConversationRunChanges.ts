@@ -10,17 +10,17 @@ import {
 } from '@velaros-ai/velaros/core'
 
 /**
- * 本轮更改按绑定项目保存实际文件净变化及独立事务证据，沿用可靠 notice 通道。
+ * 本轮提交按绑定项目分组，沿用可靠 notice 通道。
  */
 export const ConversationRunChangesNotice = 'conversation-run-changes'
 
-/** 文件在这一轮里是新建、删除还是修改；改名按删除加新建算。 */
+/** 单次提交中的文件状态；同一文件多次提交时显示为修改。 */
 type ConversationRunFileStatus = 'added' | 'deleted' | 'modified'
 
 export interface ConversationRunFileChange {
   /** 多项目汇总的所属根。 */
   root: string
-  /** 观察记录保存首尾净差异；事务记录保存逐次独立补丁。 */
+  /** 按提交顺序保留逐次补丁。 */
   patches: string[]
   /** 相对项目根、`/` 分隔。 */
   path: string
@@ -39,16 +39,12 @@ export interface RunFileChanges {
   files: ConversationRunFileChange[]
   /** 改动的文件超出清单上限、没有列出的个数。 */
   omittedFiles: number
-  /** 读取失败或扫描不完整的原因；已确认的变化仍可保留。 */
+  /** 读取提交回执失败的原因。 */
   error: Nullable<string>
 }
 
-export interface ProjectRunChanges {
+export interface ProjectRunChanges extends RunFileChanges {
   root: string
-  /** null 表示 Git 基线不可读取；非 Git 项目为空数组。 */
-  baselineDirtyPaths: Nullable<string[]>
-  observed: RunFileChanges
-  controlled: RunFileChanges
 }
 
 export interface ConversationRunChanges {
@@ -92,13 +88,8 @@ export function isConversationRunChanges(value: unknown): value is ConversationR
       isPlainObject(project) &&
       isNonBlankString(project.root) &&
       project.root.length <= ConversationRunChangesLimits.pathChars &&
-      (isNull(project.baselineDirtyPaths) ||
-        (isArray(project.baselineDirtyPaths) && project.baselineDirtyPaths.every(isString))) &&
-      isRunFileChanges(project.observed) &&
-      isRunFileChanges(project.controlled) &&
-      [...project.observed.files, ...project.controlled.files].every(
-        (file) => file.root === project.root
-      )
+      isRunFileChanges(project) &&
+      project.files.every((file) => file.root === project.root)
   )
 }
 
