@@ -3,6 +3,28 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.19",
+      "releasedAt": "2026-11-27",
+      "title": {
+        "zh": "聊天支持并行生成媒体",
+        "en": "Parallel media generation in chat"
+      },
+      "added": {
+        "zh": [
+          "语言模型可按需调用图片、视频和音频生成工具，同一轮并行生成的成品在聊天中一起显示。"
+        ],
+        "en": [
+          "Language models can call image, video, and audio generation tools on demand. Parallel results appear together in chat."
+        ]
+      },
+      "fixed": {
+        "zh": ["修复发布版无法加载本地生成媒体的问题，生成期间保留进度和计时。"],
+        "en": [
+          "Fix loading of generated media in release builds and keep generation progress and duration visible."
+        ]
+      }
+    },
+    {
       "version": "0.3.18",
       "releasedAt": "2026-11-27",
       "title": {
