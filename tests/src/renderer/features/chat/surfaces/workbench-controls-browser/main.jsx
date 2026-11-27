@@ -189,8 +189,10 @@ window.controlsProof = {
       })
     }
     if (channel === IpcChannel.App_FocusCommandConsoleWindow) return true
-    if (channel === IpcChannel.Project_ListDirectory)
-      return Result.ok({ entries: [{ name: 'README.md', path: 'README.md', type: 'file' }] })
+    if (channel === IpcChannel.Project_ListDirectory) {
+      const name = request.projectRoot === projectPath ? 'README.md' : 'notes.md'
+      return Result.ok({ entries: [{ name, path: name, type: 'file' }] })
+    }
     if (channel === IpcChannel.Project_GetGitStatus) return Result.ok({ entries: [] })
     if (channel === IpcChannel.Project_ReadFile)
       return Result.ok({
@@ -286,11 +288,7 @@ function Fixture() {
           projectRoot={resources.overview?.activeProjectRoot ?? null}
           workerThreads={session.workerThreads}
           onOpenBrowserLink={async () => {}}
-          onSelectFileProject={(root) =>
-            root === resources.overview?.activeProjectRoot
-              ? Promise.resolve(true)
-              : resources.selectProject(root)
-          }
+          onSelectFileProject={resources.selectProject}
         >
           {({
             onOpenProjectPath,

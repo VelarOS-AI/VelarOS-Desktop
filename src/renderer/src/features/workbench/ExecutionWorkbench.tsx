@@ -27,6 +27,7 @@ const DebugPane = lazy(async () => ({
 export interface ExecutionWorkbenchProps {
   conversationRefreshKey: number
   resources: Nullable<DesktopSpaceOverview>
+  onSelectFileProject: (root: string) => Promise<boolean>
   sidePanel: WorkbenchSidePanelControl
   onOpenSettingsLocation?: (tab: 'model', focus: 'provider') => void
   debugOpen?: boolean
@@ -35,6 +36,7 @@ export interface ExecutionWorkbenchProps {
 export function ExecutionWorkbench({
   conversationRefreshKey,
   resources,
+  onSelectFileProject,
   sidePanel,
   onOpenSettingsLocation,
   debugOpen = false,
@@ -70,24 +72,6 @@ export function ExecutionWorkbench({
     },
     [locale, messageLatest, session.id, tLatest]
   )
-  const selectFileProject = useCallback(
-    async (root?: LooseOptional<string>): Promise<boolean> => {
-      try {
-        if (root && root !== projectRoot)
-          Result.unwrap(await rendererIpc.project.setActiveProjectRoot(session.id, root))
-        return getDisplayedChatSession().id === session.id
-      } catch (error) {
-        Log.tag('Workbench').caught('切换文件项目失败', error)
-        if (getDisplayedChatSession().id === session.id)
-          messageLatest.current.error({
-            title: tLatest.current('workspace.operationFailed'),
-            description: translateAppErrorMessage(locale, error),
-          })
-        return false
-      }
-    },
-    [locale, messageLatest, projectRoot, session.id, tLatest]
-  )
   const renderChat = (actions: ChatWorkspaceStageActions): ReactElement => (
     <ChatSessionPaneSurface
       capabilities={{
@@ -109,7 +93,9 @@ export function ExecutionWorkbench({
       selectedWorkerThreadId={actions.selectedWorkerThreadId}
       onOpenWorkerThread={actions.onOpenWorkerThread}
       onOpenFileChange={async (entry: FileChangeSummaryListEntry) => {
-        if (await selectFileProject(entry.rootPath)) await actions.onOpenFileChange?.(entry)
+        const root = entry.rootPath
+        if (root && root !== projectRoot && !(await onSelectFileProject(root))) return
+        if (getDisplayedChatSession().id === session.id) await actions.onOpenFileChange?.(entry)
       }}
       onReviewFileChanges={actions.onReviewFileChanges}
       onFollowLockedChange={conversation.setFollowLocked}
@@ -125,7 +111,7 @@ export function ExecutionWorkbench({
       projectRoot={projectRoot}
       workerThreads={session.workerThreads}
       onOpenBrowserLink={openBrowser}
-      onSelectFileProject={selectFileProject}
+      onSelectFileProject={onSelectFileProject}
     >
       {renderChat}
     </ChatWorkspaceStageChrome>

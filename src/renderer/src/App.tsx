@@ -121,6 +121,7 @@ function MainApp(): ReactElement {
     chat: {
       conversationVersion: session.conversationVersion,
       resources: resources.overview,
+      onSelectFileProject: resources.selectProject,
       sidePanel,
       debugOpen,
       onDebugOpenChange: setDebugOpen,

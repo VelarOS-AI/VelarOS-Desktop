@@ -64,7 +64,18 @@ test(
         fixturePath:
           '/tests/src/renderer/features/chat/surfaces/workbench-controls-browser/index.html',
         boundaryModules,
-        plugins: [tailwindcss()],
+        plugins: [
+          tailwindcss(),
+          {
+            name: 'workbench-diff-dependencies',
+            config: () => ({
+              // 展开差异时才加载的 Markdown 依赖提前预构建，避免交互途中重载页面。
+              optimizeDeps: {
+                include: ['@streamdown/code', '@streamdown/math', '@streamdown/mermaid'],
+              },
+            }),
+          },
+        ],
       },
       async ({ page, url, errors }) => {
         page.setDefaultTimeout(6_000)
@@ -399,6 +410,25 @@ test(
         })
         const bounds = await projectDialog.boundingBox()
         assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 420)
+
+        await projectSearch.press('Escape')
+        await page.setViewportSize({ width: 1280, height: 800 })
+        await review.click()
+        const websiteTreeFile = stage.getByRole('button', { name: 'README.md', exact: true })
+        await websiteTreeFile.waitFor()
+        await desktopChanges.getByRole('button', { name: '审核', exact: true }).click()
+        const desktopStage = page.getByRole('region', { name: '桌面项目', exact: true })
+        await desktopStage.getByRole('button', { name: 'notes.md', exact: true }).waitFor()
+        assert.equal(await stage.count(), 0)
+        await secondProject.waitFor()
+        await review.click()
+        await websiteTreeFile.waitFor()
+        assert.equal(await desktopStage.count(), 0)
+        const projectSwitches = (await page.evaluate(() => window.controlsProof.snapshot())).calls
+          .filter((call) => call.channel === 'project:set-active-root')
+          .map((call) => call.args[0].path)
+        assert.deepEqual(projectSwitches.slice(-2), ['D:/项目/桌面项目', 'D:/项目/网站项目'])
+
         assert.deepEqual((await page.evaluate(() => window.controlsProof.snapshot())).unhandled, [])
         assert.deepEqual(errors, [])
       }

@@ -24,6 +24,7 @@ export interface PageRouteContext {
   chat: {
     conversationVersion: number
     resources: Nullable<DesktopSpaceOverview>
+    onSelectFileProject: (root: string) => Promise<boolean>
     sidePanel: WorkbenchSidePanelControl
     debugOpen: boolean
     onDebugOpenChange: (open: boolean | ((previous: boolean) => boolean)) => void

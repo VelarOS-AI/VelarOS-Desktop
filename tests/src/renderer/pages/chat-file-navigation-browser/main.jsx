@@ -291,6 +291,11 @@ function Fixture() {
         <ChatPage
           conversationRefreshKey={0}
           resources={overviews.get(getDisplayedChatSession().id)}
+          onSelectFileProject={async (path) => {
+            const id = getDisplayedChatSession().id
+            Result.unwrap(await invoke('project', 'setActiveProjectRoot', [id, path]))
+            return getDisplayedChatSession().id === id
+          }}
           sidePanel={{ active: null, onChange: () => {} }}
         />
         <CandidateGate />

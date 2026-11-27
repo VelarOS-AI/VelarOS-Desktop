@@ -114,7 +114,7 @@ export function ChatWorkspaceStageChrome({
   const reviewFiles = useCallback(
     async (entries: FileChangeSummaryListEntry[]): Promise<void> => {
       const root = entries[0]?.rootPath
-      if (root && !(await onSelectFileProject(root))) return
+      if (!root || !(await onSelectFileProject(root))) return
 
       setFilePanelOpen(true)
       revealFiles()

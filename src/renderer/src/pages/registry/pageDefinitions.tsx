@@ -45,6 +45,7 @@ export const PageDefinitionList = [
         <LazyChatPage
           conversationRefreshKey={chat.conversationVersion}
           resources={chat.resources}
+          onSelectFileProject={chat.onSelectFileProject}
           sidePanel={chat.sidePanel}
           onOpenSettingsLocation={chat.onOpenSettingsLocation}
           debugOpen={chat.debugOpen}
