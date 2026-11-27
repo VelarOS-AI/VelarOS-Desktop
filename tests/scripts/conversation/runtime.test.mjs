@@ -106,21 +106,23 @@ test('child Person binding survives storage reopen and rejects identity replacem
 })
 
 test(
-  'project defaults preload knowledge without restricting basic conversation tools',
+  'project binding preloads Feature knowledge internally for the next run',
   { timeout: 30000 },
   async (t) => {
-    let phase = 'basic'
-    const counts = new Map()
+    let phase
+    let hasProject
+    let hasPerson
+    let calls
+    const heading = '## 确认项目与执行位置'
     const f = await fixture(
       t,
       async function* (input) {
-        const count = (counts.get(phase) ?? 0) + 1
-        counts.set(phase, count)
-        assert.equal(input.instructions.includes('## 确认项目与执行位置'), phase === 'person')
+        const selected = hasProject || hasPerson
+        assert.equal(input.instructions.split(heading).length - 1, Number(selected))
         yield {
           type: 'text',
           text:
-            count === 1
+            ++calls === 1
               ? execute(
                   input,
                   `
@@ -128,7 +130,7 @@ test(
       import {list} from 'velaros:features';
       import {commit} from 'velaros:project';
       const feature=(await list()).find(item=>item.id==='@velaros-ai/skill-project');
-      assert.equal(feature.selected,${phase === 'person'});
+      assert.equal(feature.selected,${selected});
       const receipt=await commit({projectRoot:process.cwd(),changes:[{path:'${phase}-project.txt',before:null,after:'${phase}'}]});
       assert.equal(receipt.status,'applied');
     `
@@ -139,15 +141,24 @@ test(
       },
       { fixtureCapabilities: ['@velaros-ai/skill-project'] }
     )
-    for (phase of ['basic', 'person']) {
+    f.options.projectRoots = () => (hasProject ? [f.workspace] : [])
+    for ([phase, hasProject, hasPerson] of [
+      ['basic', false, false],
+      ['bound', true, false],
+      ['unbound', false, false],
+      ['person', false, true],
+      ['person-bound', true, true],
+    ]) {
+      calls = 0
       const value = request(f.workspace)
-      if (phase === 'basic') value.personId = null
+      if (!hasPerson) value.personId = null
       const run = f.runtime.resolve('session').submit(value)
       await run.accepted
       await run.completed
       assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-8)))
       assert.equal(await readFile(join(f.workspace, `${phase}-project.txt`), 'utf8'), phase)
     }
+    assert.ok(!JSON.stringify(f.events).includes(heading))
   }
 )
 
@@ -214,7 +225,7 @@ test(
         }
         yield { type: 'finish', reason: 'stop' }
       },
-      { fixtureCapabilities: ['@velaros-ai/skill-project'] }
+      { fixtureCapabilities: ['@velaros-ai/skill-project'], projectRoots: () => [] }
     )
     const source = join(f.workspace, 'broken-display')
     await mkdir(source)
@@ -1330,6 +1341,7 @@ test(
           }
         } else if (call === 2) {
           assert(input.instructions.includes('CHILD_SKILL_CONTEXT'))
+          assert.match(input.instructions, /## 确认项目与执行位置/u)
           assert(input.materials.some(({ text }) => text.includes('CHILD_PRIVATE_MEMORY')))
           assert(input.instructions.includes('velaros:long-term-memory'))
           assert(!input.instructions.includes('ROOT_SKILL_CONTEXT'))
@@ -3943,6 +3955,7 @@ test(
       },
       {
         nodeExecutable: resolveStandardNodeExecutable(),
+        projectRoots: () => [],
         sessions: () => ({
           list: async () => {
             hostCalls.push('list')
@@ -3966,7 +3979,7 @@ test(
       // 项目常用事务合同常驻，减少模型查询声明的往返；基础说明预算独立守住。
       projectContractChars: 1100,
     }
-    // 工作目录随系统临时路径变化；先验证真实绑定，再度量固定指令。
+    // 工作目录随系统临时路径变化；单独度量基础指令与常驻事务合同。
     const instructions = f.frames[0].instructions
     const workspacePath = JSON.stringify(f.workspace)
     assert.ok(instructions.includes(`cwd:${workspacePath}`), instructions)
@@ -4042,7 +4055,7 @@ test(
       nodeVersion: process.versions.node,
       builtins: [
         ...builtinSkillDirectories(),
-        ...['problem-feedback', 'office', 'computeruse'].map((id) =>
+        ...['problem-feedback', 'project', 'office', 'computeruse'].map((id) =>
           join(root, 'resources/skills', id)
         ),
       ],

@@ -50,6 +50,8 @@ interface ExecutionContext {
   close(): Promise<void>
 }
 
+const ProjectFeatureId = '@velaros-ai/skill-project'
+
 /** 共用能力目录，各执行会话独立持有人员、记忆、按需加载状态和 Node 环境。 */
 export class ConversationContexts {
   private readonly contexts = new Map<string, ExecutionContext>()
@@ -255,8 +257,11 @@ export class ConversationContexts {
     assertCurrent: () => void
   ): Promise<readonly FeatureSelection[]> {
     const selected = new Map((this.options.features ?? []).map((feature) => [feature.id, feature]))
-    const references = person?.configuration.capabilities ?? []
     const features = this.dependencies.features
+    const references = [
+      ...(person?.configuration.capabilities ?? []),
+      ...(features && this.options.projects.length ? [ProjectFeatureId] : []),
+    ]
     if (!features && (selected.size || references.length))
       throw userFacingError('UNAVAILABLE', 'Feature service is required by the selected context.', {
         key: 'errors.conversation.featuresUnavailable',
@@ -268,7 +273,7 @@ export class ConversationContexts {
         if (selected.has(id)) continue
         const feature = catalog.find((candidate) => candidate.manifest.name === id)
         if (!feature)
-          throw userFacingError('UNAVAILABLE', 'A default person capability is unavailable.', {
+          throw userFacingError('UNAVAILABLE', `Default capability ${id} is unavailable.`, {
             key: 'errors.conversation.featuresUnavailable',
           })
         selected.set(id, { id, generation: feature.generation })
