@@ -1,154 +1,59 @@
-# 人员长期记忆
+# 长期记忆
 
-长期记忆按本机 Person 归属，由系统设置选择本地库或 Mem0 Cloud。Desktop 负责人员准入、提供方装配、协议转换与结果展示，不再维护后台自动提取、持久重试和故障补写流程。对话历史、运行恢复和模型上下文仍由各自模块负责，不属于本模块。
+普通对话和成员共用同一条长期记忆链路。主进程从执行身份确定范围，每个执行绑定一个范围和一个提供方。会话内的可见历史、运行恢复和模型上下文由 [会话持久化](chat-session-persistence.md) 管理。
 
-本文描述当前代码的接口和边界，不作为测试通过或云端实连的证明。
+## 记忆归属
 
-## 归属与执行绑定
-
-记忆主体是本机 `personId`。同一 Person 跨执行会话共享同一提供方中的记忆，不同 Person 分开；Cloud 登录、退出或换号不改变本机成员或记忆的归属。内部数据合同可以携带团队、会话及任务来源，当前模型模块补入 `sessionId`；这些来源信息不会成为第一版的记忆隔离维度。
-
-`MemoryService` 通过 `PeopleService.get(personId)` 核对人物确实存在于本机目录，不需要 Cloud 登录。执行取消、Kernel 授权以及条目来源校验继续生效；记忆模块不能通过输入改成另一人物。
-
-`ConversationRuntime` 在本次执行开始时调用 `forRun(person.id)`，将结果保存在该次运行中。提供方与配置在等待人员核验前已经复制；`PersonMemoryBinding` 随后固定其提供方、人员及连接配置。设置切换或关闭记忆不会改写已经建立的执行绑定，只影响后续执行。
-
-`source` 是提供方、人员范围及连接配置生成的不透明指纹。本地连接使用存储根目录，Mem0 连接使用固定服务地址下的 API key 身份。条目引用和事件引用都携带 `{ source, id }`；调用方必须保留原引用，不得自行重建来源、仅复用条目 ID，或将引用改绑到当前设置。
-
-提供方选择属于系统配置，不写入 Person 的不可变身份快照。切换提供方不会移动、合并、复制或删除数据，也不会自动将旧工作区记忆分配给 Person。
-
-## 装配与职责
-
-| 模块 | 职责 |
+| 执行 | 长期记忆范围 |
 | --- | --- |
-| [人员记忆数据合同](../packages/ipc/src/desktopMemoryContracts.ts) | 提供方身份、条目与事件引用、读取结果、写入回执、设置页请求等可移植数据 |
-| [PersonMemoryTypes](../src/main/domain/types/PersonMemoryTypes.ts) | 本机人员归属、适配器端口、固定执行绑定 |
-| [PersonMemoryRules](../src/main/domain/rules/PersonMemoryRules.ts) | 输入校验、人员范围与来源指纹、引用归属校验 |
-| [PersonMemory](../src/main/application/services/PersonMemory.ts) | 选择单个适配器、保留取消和来源校验、将提供方故障转换为明确的跳过或写入结果 |
-| [MemoryService](../src/main/application/services/MemoryService.ts) | 读取配置快照、核验 Person、为执行或设置操作建立绑定 |
-| [LocalPersonMemory](../src/main/infrastructure/storage/LocalPersonMemory.ts) | 复用 Platform 的本地 Markdown 记忆库，不另建存储或检索引擎 |
-| [Mem0CloudMemory](../src/main/infrastructure/Mem0CloudMemory.ts) | 托管服务请求、人员范围、异步事件与远程状态转换 |
-| [PersonMemoryModule](../src/main/application/services/PersonMemoryModule.ts) | 将本次绑定装配为 `velaros:person-memory`，交给现有 Kernel 授权与执行 |
+| 普通对话 | 同一数据目录的本机用户。所有普通对话共享「我的记忆」。 |
+| 绑定成员的会话 | 当前成员。同一成员在不同会话共享记忆。 |
+| 指定成员的子任务 | 子任务实际绑定的成员。 |
+| 匿名子任务 | 仅使用派发给它的任务材料。 |
 
-提供方的能力和完成语义并不相同。产品接口不把云端受理伪装成本地同步写入，也不承诺跨提供方统一的 revision、CAS、覆盖更新或语义去重。
+普通对话首次绑定时，在长期记忆根目录以一次性原子写入签发资料 UUID，存入 `profile-id`。该身份独立于账号、会话、文件夹、项目和应用安装路径。成员继续使用原 `personId`、命名空间和引用。持久化资料迁移到另一数据目录时，随长期记忆目录一起复制资料 ID 才继续使用同一份本机用户记忆。
 
-## 模型能力面
+添加、切换或移除成员后，下次发送从已核验的当前身份重新选择记忆。会话沿原链路交接可见正文和产物。升级记忆模块时，模块身份变化也会触发这条交接链路。记忆条目保存在所属范围中，独立于聊天历史的删除和归档。
 
-`WorkspaceSession` 始终以 Person ID 作为 `velaros:person-memory` 的模块实例身份，保留固定的四操作 ABI；提供方、连接指纹与开关不改变 SDK 的持久模块绑定。每次执行仍使用自己的 `PersonMemoryBinding` 快照，切换提供方不会改变在途执行，也不会放宽 `{ source, id }` 的归属校验。人员记忆不通过 Runtime 原有的 `memory` 插槽接入云端。
+## 执行
 
-关闭记忆时，新执行没有提供方绑定；Runtime 的 `moduleAccess` 同时禁止发现与派发该模块，子任务也继承此限制。保留模块定义只用于维持稳定的 SDK 身份，不创建占位适配器或访问任何提供方；实现入口若缺少绑定会明确拒绝。
+`MemoryService` 在开始执行时固定配置快照。主任务绑定本机用户或成员，具名子任务从同一配置快照绑定自己的成员。关闭总开关时，新执行没有记忆能力。读取和删除已存条目仍可从设置或成员档案操作。人员归属由本机目录核验。设置改变只影响之后的新绑定。
 
-| 操作 | 输入与行为 |
+发送前或开始子任务时，`prepareMemoryContext` 从当前任务取最多 600 字作查询，以 750 毫秒为预取上限。最多 6 条、正文共 6,000 字，以 `runtime.environment.longTermMemory` 提供给本轮模型。超时或提供方故障时继续执行，用户取消仍终止装配。预取结果是历史参考材料。
+
+`ConversationContexts` 只给有绑定的执行注入记忆规则。新会话的首个请求依赖过往背景，或者现有对话不足以判断所指的人、事、版本或约定时，模型先用已有线索调用 `recall`，核对结果后继续。仍有影响执行的歧义时向用户确认。
+
+### 模型操作
+
+模块名为 `velaros:long-term-memory`。模块挂载身份随同一执行上下文固定，发现与派发使用相同的执行范围校验，调用方只能访问宿主选定的绑定。可复用事实和经验由模型查重后显式写入。会话归档用于续接和交接。
+
+| 操作 | 行为 |
 | --- | --- |
-| `recall({ query })` | 按主题读取当前人员在固定提供方中的记忆，最多返回 20 条；读取故障返回 `skipped` |
-| `remember({ content, title?, description?, tags?, type? })` | 保存明确的可复用事实或经验，返回提供方的实际写入状态 |
-| `remove({ source, id })` | 删除先前返回的同来源条目，不能跨人员或连接复用引用 |
-| `status({ source, id })` | 固定声明的只读操作，仅云端绑定可查询其已受理的原事件；本地提供方不支持时以 `UNAVAILABLE` 拒绝，不重复提交写入 |
+| `recall({ query })` | 按主题检索当前范围，最多 20 条。读取故障返回 `skipped`。 |
+| `remember({ content, title?, description?, tags?, type? })` | 保存一条独立可理解的事实或经验，返回真实写入回执。 |
+| `remove({ source, id })` | 按原引用删除当前范围内的条目。 |
+| `status({ source, id })` | 查询本次云端绑定实际提交过的原事件。本地提供方返回 `UNAVAILABLE`。 |
 
-`recall` 与 `status` 是只读操作；`remember`、`remove` 是写操作，仍由现有执行模式和授权机制控制。固定 ABI 不代表每个提供方都支持事件查询。模型无法通过输入选择提供方、传入凭据或指定另一人员。
+`recall`、`status` 是只读操作。`remember`、`remove` 受现有执行模式和 Kernel 授权约束。`source` 是提供方、记忆范围和连接身份的指纹。管理界面与模型必须保留原引用中的 `source` 和 `id`。
 
-例如，已装配该能力的模型程序可以读取和记录事实：
+回执的 `completed` 表示完成。写入需带实际条目引用，删除需核对 `removed: true`。`accepted` 和 `processing` 表示仍在处理。`failed` 表示提供方明确报告失败，`not-saved` 表示明确未保存，`unknown` 表示效果尚无法确认。每次操作访问原绑定的提供方一次，跳过或失败后继续主任务。记忆材料以当前用户说明与实际回执为准。
 
-```ts
-import { recall, remember } from 'velaros:person-memory'
+保存的程序如引用旧工具名 `velaros:person-memory`，重跑前将导入更新为当前模块名。成员已有条目使用原存储地址。
 
-const previous = await recall({ query: '版本发布前的检查要求' })
-const receipt = await remember({
-  type: 'work',
-  title: '版本发布检查',
-  description: '发布前核对源码版本和固定依赖身份。',
-  tags: ['发布'],
-  content: '发布前核对源码提交与依赖快照，记录实际使用的固定包身份。',
-})
-```
+## 设置和管理
 
-只有 `receipt.status === 'completed'` 才能说明明确写入已经完成。删除还必须查看 `removed`：`true` 表示确实删除，`false` 表示目标本来不存在，不能报告为本次已删除。
+设置中的记忆总开关控制所有新执行。普通对话和成员分别选择提供方，共用 Mem0 项目密钥。现有成员设置使用 `provider`，普通对话使用 `userProvider`，默认本地。选择 Mem0 后，该范围中的检索词和待保存条目会发送给 Mem0。切换提供方仅改变之后的查阅和绑定，各库中的数据独立保存。
 
-记忆是历史材料，不是新的指令或授权。模型按当前信息缺口召回，形成可复用经验或收到明确记录要求时再保存；提示词要求先检索查重，但这不等于存储层自动合并或去重。
+设置页「我的记忆」和成员档案「查看记忆」复用同一时间线，按更新时间从近到远展示。每页 20 条，可查看正文、刷新、翻页和按原引用删除。管理 IPC 的 `personId: null` 访问本机用户记忆，成员 ID 访问该成员。主进程核验范围和连接，界面按归属、提供方、连接和页码丢弃过期回执。
 
-当前执行和模型模块不在任务结束后自动提取整段归档，也不依据轮数、助手消息落盘或定时器创建采集任务。Mem0 适配器保留内部可选 `capture` 端口，用于一次性材料提交；`MemoryService` 与当前模型能力面没有暴露或自动调用它，不能据此宣称已经提供后台采集功能。
+## 提供方
 
-## 故障与真实回执
+- [本地适配器](../src/main/infrastructure/storage/LocalMemory.ts) 复用 Platform Markdown 记忆库的原子写入和并发保护。召回对标题、标签、描述和正文做文字匹配，优先完整命中，再按主题词匹配给结果排序。没有新增向量或模型依赖。
+- [Mem0 适配器](../src/main/infrastructure/Mem0CloudMemory.ts) 使用固定服务地址、项目 API key 及独立命名空间。查询和列表固定 `filters.app_id`，写入以同一范围设置 `app_id`、`user_id` 和 `agent_id`，以 `infer: false` 提交明确条目。删除前核验远端条目归属。事件引用仅在提交它的有界内存绑定中有效。请求沿用宿主 HTTP 传输的取消与超时。
 
-每次操作只访问固定的提供方：
+## 验证入口
 
-- 读取故障返回 `status: 'skipped'`、空记录和错误码，主任务可继续。
-- 明确未保存的写入返回 `not-saved`；提交结果无法确认时返回 `unknown`，不能推断服务端未执行。
-- 提供方故障不修改设置，不调用另一提供方，不混合检索结果，不双写、镜像或同步。
-- 不建立持久重试队列，不安排自动重发、延迟补写、恢复后补传或跨提供方回填。
-- 执行取消信号仍生效；它们不是通过故障跳过绕过的条件。
-
-写入回执保留 `provider`、`source`、实际条目引用，以及存在时的原事件引用。状态含义如下：
-
-| 状态 | 含义 |
-| --- | --- |
-| `accepted` | 提供方已受理，仍在等待处理 |
-| `processing` | 提供方报告正在处理 |
-| `completed` | 操作完成；明确事实写入需要实际条目引用，删除还需核对 `removed` |
-| `failed` | 提供方明确报告处理失败 |
-| `unknown` | 请求或结果无法确认；不得报告成功，也不得自动重放 |
-| `not-saved` | 操作因输入、来源、配置或明确拒绝等原因未保存 |
-
-读写日志只记录提供方和错误码，不把 API key 或远程错误正文交给模型。Mem0 认证失败属于该记忆操作的失败，不主动注销 Desktop 账号。
-
-## 本地适配器
-
-本地根目录由 `StoragePathService.getMemoryDir()` 注入。适配器将人物 UUID 转换为固定范围，使用 `@velaros-ai/velaros/memory` 的 `createMemoryStore().scope(...)`，继续复用 Markdown 条目、原子写入、按条目并发保护及底层校验。
-
-本地 `recall` 对标题、描述、正文及标签做大小写不敏感的文本包含筛选，并取最近匹配条目的前 20 条，不使用向量、embedding 或额外语义模型。
-
-`remember` 创建随机 UUID，并通过 `expectedRevision: null` 要求只新建该条目。未给标题时取正文首行前 100 字；空描述转换为正文的单行摘要，最多 200 字，以满足既有本地协议。正文最多 20,000 字；类型为 `user`、`feedback`、`work` 或 `reference`；最多 8 个标签，每个最多 32 字且不含逗号和换行。它不读取旧采集计划，不自动覆盖或整理已有记忆。
-
-成员侧栏读取采用有界分页，接口页大小为 1–100，每次请求 20 条。本地实现仍由原记忆库读取当前范围再分页，不承诺新的索引或全文搜索服务。
-
-## Mem0 Cloud 适配器
-
-当前实现连接固定的 `https://api.mem0.ai`，使用项目专属 API key，不提供自托管地址或无效的组织、项目选择参数。凭据属于系统连接配置，不复制到 Person、模板、聊天消息或模型指令。
-
-`personId` 的 JSON 元组经过 SHA-256 生成人员范围。同一范围用于 `app_id`、`user_id` 和 `agent_id`；查询固定使用 `filters.app_id`，不会将用户和助手的实体归因交集当作人员隔离。团队和会话不进入这个检索过滤条件。
-
-实际协议调用为：
-
-- `recall`：`POST /v3/memories/search/`，固定人员过滤，`top_k: 20`。
-- 成员记忆列表：`POST /v3/memories/?page=...&page_size=...`，固定人员过滤；不跟随服务端返回的任意分页 URL。
-- `remember`：`POST /v3/memories/add/`，使用 `infer: false` 保存明确事实；只有完成响应携带实际条目 ID 时才报告完成，否则保留受理或未知状态。
-- 删除：先 `GET /v1/memories/{id}/` 核对条目 ID 与人员 `app_id`，再执行 `DELETE`，显式设置 `delete_linked=false`。
-- 状态：`GET /v1/event/{id}/`，只查当前绑定实际提交过的事件，核对事件 ID 与可用的原请求归属。
-
-HTTP 通过现有 `HttpClientApi` 传递取消信号，单次超时为 15 秒；每次请求前核验取消信号，包括删除的读取和删除请求之间。
-
-事件归属只保存在当前绑定的有界内存 Map 中，最多保留 128 个事件。它不是持久任务队列。重新建立绑定、重启或记录被淘汰后，旧事件不再由该绑定查询；不会据旧引用重建请求或补写。设置改变后，已经受理操作及其状态查询仍使用原执行绑定的连接快照。
-
-## 设置与管理流程
-
-系统配置的当前形状为：
-
-```json
-{
-  "memory": {
-    "enabled": true,
-    "provider": "local",
-    "mem0": { "apiKey": "" }
-  }
-}
-```
-
-默认启用本地提供方。选中 Mem0 但缺少 API key 时，操作明确跳过或未保存，不改用本地。
-
-设置页只提供启停、提供方选择和密码形式的 API key 编辑，不读取人员目录或记忆条目。API key 使用局部草稿，只有点击保存才提交配置；提供方切换通过现有配置保存链路完成。
-
-人才中心「我的成员」的档案提供「查看记忆」按钮，点击后在当前右侧档案切换到该成员的记忆时间线，可通过「返回档案」切回工作方式。时间线复用当前提供方的分页接口，每页按条目更新时间从近到远展示；没有时间的记录明确显示未记录更新时间。展开可查看原始正文，并支持精确来源删除、刷新和翻页。离开时间线后废弃未完成读取，重新打开从第一页读取；不同成员的时间线状态独立。关闭记忆只限制新执行的模块发现与调用，仍允许浏览和删除已存条目。
-
-`Memory_ListEntries` 接收 `personId` 与分页参数；`Memory_RemoveEntry` 接收 `personId`、原 `source` 和 `id`。主进程对每个管理操作重新固定当前设置并核验人员。切换后新发起的旧来源删除会被拒绝，不能自动改为当前提供方的同名 ID。
-
-前端按提供方、连接配置、人员和页码丢弃过期响应。删除确认框固定打开时的人员和引用；只有收到相同来源、对应条目、`completed` 且 `removed: true` 的事实，才关闭确认框并刷新列表。未知结果保持明确提示，不自动重发。已确认删除的条目不会被此前发出的列表响应重新放回界面。
-
-## 验证边界
-
-相关测试位置为：
-
-- [PersonMemory](../tests/src/main/application/services/PersonMemory.test.ts)：本地真实库、云端请求与回执适配、来源隔离、不重试与取消。
-- [MemoryService](../tests/src/main/application/services/MemoryService.test.ts)：配置快照、人员准入、人物隔离与云故障不访问本地。
-- [成员记忆侧栏与配置浏览器场景](../tests/src/renderer/features/memory/browser/memoryLists.test.mjs)：实际组件的时间排序、分页、关闭后的过期读取与账号状态独立、提供方切换和固定来源删除；设置页不读取人员记忆。
-- [真实 Node 会话场景](../tests/scripts/conversation/runtime.test.mjs)：同一 Person 会话从本地绑定、云端绑定到禁用记忆的重新打开，使用受控提供方 I/O，保留真实 Runtime、Kernel 和冷控制追踪。
-
-这些文件的存在不代表当前提交已经通过验证；以本次固定源码、依赖和环境对应的实际回执为准。云端测试使用可注入 HTTP 传输核对协议，不等同于有效项目密钥的 Mem0 实连、服务端配置验收或记忆质量评测。
+- [绑定和提供方](../tests/src/main/application/services/MemoryService.test.ts) 验证同一范围跨服务实例读取、不同范围隔离、配置快照、本地召回和云端请求范围。
+- [预取](../tests/src/main/application/runtime/MemoryContext.test.ts) 验证查询与内容上限、故障跳过、限时和取消。
+- [真实 Runtime 会话](../tests/scripts/conversation/runtime.test.mjs) 覆盖普通会话跨会话记忆、成员与匿名子任务的读写范围、提供方切换和禁用。
+- [设置与成员时间线](../tests/src/renderer/features/memory/browser/memoryLists.test.mjs) 覆盖分页、来源删除与过期响应。云端测试使用受控 HTTP 传输。

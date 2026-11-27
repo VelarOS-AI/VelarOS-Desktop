@@ -1,22 +1,26 @@
-// 人员记忆的产品装配：每次执行固定一个提供方，不提供故障转移或后台补写。
+// 为执行和管理请求绑定本机用户或成员记忆及其提供方。
 import type {
-  PersonMemoryListRequest,
-  PersonMemoryReadResult,
-  PersonMemoryRemoveRequest,
-  PersonMemoryWriteReceipt,
+  MemoryListRequest,
+  MemoryReadResult,
+  MemoryRemoveRequest,
+  MemoryWriteReceipt,
   SystemMemoryConfig,
 } from '@velaros/ipc'
 
-import type { PersonMemoryBinding } from '../../domain/types/PersonMemoryTypes'
-import type { HttpClientApi } from '../../infrastructure/HttpClient'
+import { Log } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
+import type { MemoryBinding, MemoryOwner, MemoryResolver } from '../../domain/types/MemoryTypes'
+import type { HttpClientApi } from '../../infrastructure/HttpClient'
+import { memoryProfileId } from '../../infrastructure/storage/MemoryProfile'
+
+import { createMemoryBinding } from './MemoryBinding'
 import type { PeopleServiceApi } from './PeopleService'
-import { createPersonMemoryBinding } from './PersonMemory'
 
 export interface MemoryServiceApi {
-  forRun(personId: string): Promise<PersonMemoryBinding | undefined>
-  listEntries(request: PersonMemoryListRequest): Promise<PersonMemoryReadResult>
-  removeEntry(request: PersonMemoryRemoveRequest): Promise<PersonMemoryWriteReceipt>
+  forRun(): MemoryResolver | undefined
+  listEntries(request: MemoryListRequest): Promise<MemoryReadResult>
+  removeEntry(request: MemoryRemoveRequest): Promise<MemoryWriteReceipt>
 }
 
 interface MemoryServiceOptions {
@@ -26,20 +30,32 @@ interface MemoryServiceOptions {
   http: HttpClientApi
 }
 
+const log = Log.tag('MemoryService')
+
 export class MemoryService implements MemoryServiceApi {
   public constructor(private readonly options: MemoryServiceOptions) {}
 
-  public forRun(personId: string): Promise<PersonMemoryBinding | undefined> {
+  public forRun(): MemoryResolver | undefined {
     const settings = this.snapshot()
-    return settings.enabled ? this.bind(personId, settings) : Promise.resolve(undefined)
+    if (!settings.enabled) return undefined
+    return async (personId) => {
+      if (personId !== null) return this.bind(personId, settings)
+      try {
+        return await this.bind(null, settings)
+      } catch (error) {
+        const failure = AppError.from(error, 'IO')
+        log.warn('本机用户记忆绑定失败，跳过本轮记忆', { code: failure.code })
+        return undefined
+      }
+    }
   }
 
-  public async listEntries(request: PersonMemoryListRequest): Promise<PersonMemoryReadResult> {
+  public async listEntries(request: MemoryListRequest): Promise<MemoryReadResult> {
     const binding = await this.bind(request.personId, this.snapshot())
     return binding.list({ page: request.page, pageSize: request.pageSize })
   }
 
-  public async removeEntry(request: PersonMemoryRemoveRequest): Promise<PersonMemoryWriteReceipt> {
+  public async removeEntry(request: MemoryRemoveRequest): Promise<MemoryWriteReceipt> {
     const binding = await this.bind(request.personId, this.snapshot())
     return binding.remove({ source: request.source, id: request.id })
   }
@@ -49,12 +65,19 @@ export class MemoryService implements MemoryServiceApi {
     return { ...settings, mem0: { ...settings.mem0 } }
   }
 
-  private async bind(personId: string, settings: SystemMemoryConfig): Promise<PersonMemoryBinding> {
-    await this.options.people.get(personId)
-    return createPersonMemoryBinding({
-      owner: { personId },
+  private async bind(
+    personId: Nullable<string>,
+    settings: SystemMemoryConfig
+  ): Promise<MemoryBinding> {
+    const owner: MemoryOwner =
+      personId === null
+        ? { kind: 'user', id: memoryProfileId(this.options.root) }
+        : { kind: 'person', id: (await this.options.people.get(personId)).id }
+    const provider = owner.kind === 'user' ? settings.userProvider : settings.provider
+    return createMemoryBinding({
+      owner,
       provider:
-        settings.provider === 'local'
+        provider === 'local'
           ? { id: 'local', root: this.options.root }
           : { id: 'mem0', apiKey: settings.mem0.apiKey, http: this.options.http },
     })

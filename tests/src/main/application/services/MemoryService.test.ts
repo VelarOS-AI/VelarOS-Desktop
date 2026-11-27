@@ -28,6 +28,7 @@ async function fixture() {
   const settings: SystemMemoryConfig = {
     enabled: true,
     provider: 'local',
+    userProvider: 'local',
     mem0: { apiKey: 'original-key' },
   }
   return {
@@ -62,7 +63,7 @@ test('service snapshots provider and key before awaiting Person ownership', asyn
       return Response.json({ results: [] })
     }),
   })
-  const pending = service.forRun(f.person.id)
+  const pending = service.forRun()!(f.person.id)
   await entered.promise
   f.settings.provider = 'local'
   f.settings.mem0.apiKey = 'changed-key'
@@ -83,10 +84,10 @@ test('an explicitly selected cloud failure neither reads nor writes the local ca
       return new Response('unavailable', { status: 503 })
     }),
   })
-  const local = (await service.forRun(f.person.id))!
+  const local = (await service.forRun()!(f.person.id))!
   await local.remember({ content: 'LOCAL-ONLY-SENTINEL', title: '本地记录' })
   f.settings.provider = 'mem0'
-  const cloud = (await service.forRun(f.person.id))!
+  const cloud = (await service.forRun()!(f.person.id))!
   const read = await cloud.recall('LOCAL-ONLY-SENTINEL')
   expect(read.provider).toBe('mem0')
   expect(read.status).toBe('skipped')
@@ -106,12 +107,12 @@ test('local memory follows the same Person across tasks and service instances an
       throw new Error('Local memory must not use HTTP.')
     }),
   })
-  const first = (await service.forRun(f.person.id))!
+  const first = (await service.forRun()!(f.person.id))!
   await first.remember({
     content: '发布前核对版本。',
     origin: { sessionId: 'session-one', taskId: 'task-one' },
   })
-  const next = (await service.forRun(f.person.id))!
+  const next = (await service.forRun()!(f.person.id))!
   expect((await next.recall('版本')).records[0]?.content).toBe('发布前核对版本。')
   const reopened = new MemoryService({
     ...f.options,
@@ -125,5 +126,56 @@ test('local memory follows the same Person across tasks and service instances an
   expect((await first.list()).records).toHaveLength(1)
   const template = createPersonTemplateFixture()
   const other = await f.people.create({ templateId: template.id, name: '另一测试人员' })
-  expect((await (await service.forRun(other.id))!.list()).records).toEqual([])
+  expect((await (await service.forRun()!(other.id))!.list()).records).toEqual([])
+})
+
+test('普通对话记忆跨绑定持久，按主题召回，成员提供方设置与原引用互相隔离', async () => {
+  const f = await fixture()
+  f.settings.provider = 'mem0'
+  const filters: Array<{ app_id: string }> = []
+  const options = {
+    ...f.options,
+    http: createHttpClient(async (_url, init) => {
+      filters.push(JSON.parse(String(init?.body)).filters)
+      return Response.json({ results: [] })
+    }),
+  }
+  const firstService = new MemoryService(options)
+  const bind = firstService.forRun()!
+  const plain = (await bind(null))!
+  const receipt = await plain.remember({
+    title: '周报格式',
+    tags: ['周报'],
+    content: '先写结论，再列风险。',
+  })
+  expect(plain.provider).toBe('local')
+  expect(receipt.status).toBe('completed')
+  const member = (await bind(f.person.id))!
+  expect(member.provider).toBe('mem0')
+  expect((await member.recall('周报')).records).toEqual([])
+  const reopened = new MemoryService(options)
+  const next = (await reopened.forRun()!(null))!
+  expect(next.source).toBe(plain.source)
+  expect((await next.recall('请按之前约定的顺序写一份周报')).records[0]?.content).toBe(
+    '先写结论，再列风险。'
+  )
+  expect((await reopened.listEntries({ personId: null })).records).toHaveLength(1)
+  const reference = receipt.references[0]!
+  const wrongScope = await reopened.removeEntry({ personId: f.person.id, ...reference })
+  expect(wrongScope).toMatchObject({ status: 'not-saved', failureCode: 'FORBIDDEN' })
+  expect((await reopened.removeEntry({ personId: null, ...reference })).removed).toBe(true)
+
+  f.settings.userProvider = 'mem0'
+  expect((await bind(null))?.provider).toBe('local')
+  await (await reopened.forRun()!(null))!.recall('周报')
+  const separate = new MemoryService({ ...options, root: join(options.root, 'other-profile') })
+  await (await separate.forRun()!(null))!.recall('周报')
+  expect(filters.map(({ app_id }) => app_id)).toEqual([
+    expect.stringMatching(/^velaros-person-/),
+    expect.stringMatching(/^velaros-user-/),
+    expect.stringMatching(/^velaros-user-/),
+  ])
+  expect(new Set(filters.map(({ app_id }) => app_id)).size).toBe(3)
+  f.settings.enabled = false
+  expect(reopened.forRun()).toBeUndefined()
 })

@@ -24,7 +24,7 @@ import type { ActEventProjectorApi, ActPresentation } from '@velaros-ai/velaros/
 
 import type { ConversationHandoff } from './ConversationHandoffTypes'
 import type { AgentFeedbackApi } from './FeedbackTypes'
-import type { PersonMemoryBinding } from './PersonMemoryTypes'
+import type { MemoryBinding } from './MemoryTypes'
 
 /** 当前提交的回复语言、执行模式与实际接入的长期记忆能力。 */
 export type ConversationHostInstructionOptions = Pick<
@@ -77,21 +77,21 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   person?: Person
   /** 本轮可选的已创建人员快照；匿名子任务不继承主任务人员。 */
   participants?: readonly Person[]
-  memoryForPerson?(personId: string): Promise<PersonMemoryBinding | undefined>
+  memoryForPerson?(personId: string): Promise<MemoryBinding | undefined>
   /** 为主、子执行会话提供显式使用的外部浏览器资源。 */
   externalBrowser?(sessionId: string): ConversationBrowser
   /** 当前会话的默认能力选择，与人员默认引用合并。 */
   features?: ChatSendRequest['features']
   /** 用于当前人员相关记忆检索的任务正文，不承担会话记录存储。 */
   taskQuery?: string
-  instructions?: string
-  agentInstructions?: string
+  locale?: ChatSendRequest['locale']
+  executionModes?: ChatSendRequest['executionModes']
   /** 原始用户选择交给 Platform 解释，不从供应商驱动推断执行策略。 */
   executionDepth?: ChatSendRequest['reasoningLevel']
   /** 每帧随当地时间交给模型的宿主环境条目。 */
   environment?: () => Readonly<Record<string, string>>
-  /** 本轮固定的人员记忆适配绑定；不交由 Platform 管理。 */
-  memory?: PersonMemoryBinding
+  /** 主执行固定的长期记忆绑定，作用域由 Desktop 解析。 */
+  memory?: MemoryBinding
   /** 浏览器会话的浏览器；不给就不挂浏览器能力。 */
   browser?: ConversationBrowser
   /** 网上查资料（velaros:web）的无头页面；不给就不挂。 */
@@ -148,8 +148,6 @@ export interface ActiveConversationRun {
   contextId?: string
   /** 准入时核验的不可变人员快照，整个运行及其能力装配共用。 */
   person?: Person
-  /** 提供方在本轮准备时固定，不随后续设置变化而切换。 */
-  memory?: PersonMemoryBinding
   controller: AbortController
   completed: Promise<void>
   handle?: ConversationWorkspaceHandle

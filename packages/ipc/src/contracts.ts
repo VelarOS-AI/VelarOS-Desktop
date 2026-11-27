@@ -81,10 +81,10 @@ import type {
   VelarHookGuideBubbleResult,
 } from './desktopHookContracts'
 import type {
-  PersonMemoryListRequest,
-  PersonMemoryReadResult,
-  PersonMemoryRemoveRequest,
-  PersonMemoryWriteReceipt,
+  MemoryListRequest,
+  MemoryReadResult,
+  MemoryRemoveRequest,
+  MemoryWriteReceipt,
 } from './desktopMemoryContracts'
 import type { Person, PersonCreateRequest, PersonTemplate } from './desktopPeopleContracts'
 import {
@@ -321,13 +321,10 @@ export type IpcRequestContracts = {
   [IpcChannel.People_List]: IpcRequestContract<void, Result<readonly Person[]>>
   [IpcChannel.People_ListTemplates]: IpcRequestContract<void, Result<readonly PersonTemplate[]>>
   [IpcChannel.People_Create]: IpcRequestContract<PersonCreateRequest, Result<Person>>
-  [IpcChannel.Memory_ListEntries]: IpcRequestContract<
-    PersonMemoryListRequest,
-    Result<PersonMemoryReadResult>
-  >
+  [IpcChannel.Memory_ListEntries]: IpcRequestContract<MemoryListRequest, Result<MemoryReadResult>>
   [IpcChannel.Memory_RemoveEntry]: IpcRequestContract<
-    PersonMemoryRemoveRequest,
-    Result<PersonMemoryWriteReceipt>
+    MemoryRemoveRequest,
+    Result<MemoryWriteReceipt>
   >
 
   [IpcChannel.Model_ListProviderModels]: IpcRequestContract<

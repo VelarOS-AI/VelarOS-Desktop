@@ -7,6 +7,7 @@ export { WorkspaceSession } from '../../../../src/main/application/runtime/Works
 export { AgentFeedbackService } from '../../../../src/main/application/services/AgentFeedbackService'
 export { ConversationHandoffService } from '../../../../src/main/application/services/ConversationHandoffService'
 export { FeatureService } from '../../../../src/main/application/services/FeatureService'
+export { MemoryService } from '../../../../src/main/application/services/MemoryService'
 export { createShellHostRegistry } from '../../../../src/main/application/services/ShellHostRegistry'
 export { ChatStateStore } from '../../../../src/main/application/state/ChatStateStore'
 export { bindContextPerson } from '../../../../src/main/application/state/ConversationContextOwners'

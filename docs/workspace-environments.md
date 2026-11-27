@@ -46,4 +46,4 @@ Node 使用会话受管的基础目录，首次执行后固定。绑定项目、
 
 Desktop 持有会话组织、人员快照、项目绑定和窗口生命周期；Platform 的公开入口提供执行、上下文、能力及浏览器运行时；UI 只接收展示合同与回调。产品资源由 Main 持久化，渲染层仅保存交互状态，不另建工作区类型或团队执行聚合。
 
-相关实现包括 `ConversationRuntime`、`ConversationContexts`、`ConversationSessionStore`、`WorkspaceRootService`、`ConversationResourceStore`、`BrowserService`、`BrowserSessionWindows` 与 `features/workbench/`。验证范围遵循 [开发约定](development.md)，记忆合同见 [人员长期记忆](memory.md)。
+相关实现包括 `ConversationRuntime`、`ConversationContexts`、`ConversationSessionStore`、`WorkspaceRootService`、`ConversationResourceStore`、`BrowserService`、`BrowserSessionWindows` 与 `features/workbench/`。验证范围遵循 [开发约定](development.md)，记忆合同见 [长期记忆](memory.md)。

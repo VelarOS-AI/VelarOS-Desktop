@@ -1,6 +1,6 @@
-// 设置页仅管理记忆开关、提供方与连接密钥。
+// 配置两种记忆的提供方，并按需打开本机用户的记忆时间线。
 import { type ReactElement, useEffect, useRef, useState } from 'react'
-import type { PersonMemoryProviderId } from '@velaros/ipc'
+import type { MemoryProviderId } from '@velaros/ipc'
 
 import { StyleUtils } from '@velaros-ai/ui/lib/styleUtils'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
@@ -12,15 +12,29 @@ import { SettingsCard, SettingsRow, SettingsSection } from '@velaros-ai/ui/produ
 import { AppConfigStatus } from '@/components/settings/AppConfigStatus'
 import { useI18n } from '@/i18n/core/I18nContext'
 
+import { MemoryPanel } from './MemoryPanel'
 import { useMemorySettings } from './useMemorySettings'
 
 import styles from '@/styles/features/MemorySettingsSection.module.css'
 
 const cx = StyleUtils.bindCx(styles)
+const ProviderRows = [
+  {
+    key: 'userProvider',
+    title: 'people.memorySettings.userProvider',
+    hint: 'people.memorySettings.userProviderHint',
+  },
+  {
+    key: 'provider',
+    title: 'people.memorySettings.provider',
+    hint: 'people.memorySettings.providerHint',
+  },
+] as const
 
 export function MemorySettingsSection(): ReactElement {
   const { t } = useI18n()
   const memory = useMemorySettings()
+  const [showMyMemory, setShowMyMemory] = useState(false)
   const [apiKeyDraft, setApiKeyDraft] = useState(memory.apiKey)
   const [savingApiKey, setSavingApiKey] = useState(false)
   const apiKeyPending = useRef(false)
@@ -61,25 +75,24 @@ export function MemorySettingsSection(): ReactElement {
             onCheckedChange={memory.setEnabled}
           />
         </SettingsRow>
-        <SettingsRow
-          title={t('people.memorySettings.provider')}
-          description={t('people.memorySettings.providerHint')}
-        >
-          <label htmlFor="person-memory-provider" className={cx('controlLabel')}>
-            {t('people.memorySettings.provider')}
-          </label>
-          <Select<PersonMemoryProviderId>
-            id="person-memory-provider"
-            value={memory.provider}
-            disabled={configBusy}
-            onChange={memory.setProvider}
-            options={[
-              { value: 'local', label: t('people.memorySettings.local') },
-              { value: 'mem0', label: t('people.memorySettings.mem0') },
-            ]}
-          />
-        </SettingsRow>
-        {memory.provider === 'mem0' && (
+        {ProviderRows.map(({ key, title, hint }) => (
+          <SettingsRow key={key} title={t(title)} description={t(hint)}>
+            <label htmlFor={`memory-${key}`} className={cx('controlLabel')}>
+              {t(title)}
+            </label>
+            <Select<MemoryProviderId>
+              id={`memory-${key}`}
+              value={memory[key]}
+              disabled={configBusy}
+              onChange={(provider) => memory.setProvider(key, provider)}
+              options={[
+                { value: 'local', label: t('people.memorySettings.local') },
+                { value: 'mem0', label: t('people.memorySettings.mem0') },
+              ]}
+            />
+          </SettingsRow>
+        ))}
+        {(memory.provider === 'mem0' || memory.userProvider === 'mem0') && (
           <SettingsRow
             title={t('people.memorySettings.apiKey')}
             description={t('people.memorySettings.apiKeyHint')}
@@ -106,7 +119,23 @@ export function MemorySettingsSection(): ReactElement {
             </div>
           </SettingsRow>
         )}
+        <SettingsRow title={t('people.memorySettings.myMemory')}>
+          <Button
+            size="sm"
+            variant="outline"
+            aria-expanded={showMyMemory}
+            disabled={configBusy}
+            onClick={() => setShowMyMemory((visible) => !visible)}
+          >
+            {t(showMyMemory ? 'people.memorySettings.hideMyMemory' : 'people.memory.view')}
+          </Button>
+        </SettingsRow>
       </SettingsCard>
+      {showMyMemory && (
+        <SettingsCard>
+          <MemoryPanel personId={null} title={t('people.memorySettings.myMemory')} />
+        </SettingsCard>
+      )}
     </SettingsSection>
   )
 }

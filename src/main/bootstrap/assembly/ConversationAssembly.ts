@@ -99,7 +99,7 @@ export function assembleConversation(deps: {
       shell: shellEnvironment.getShellPath(),
       home: homedir(),
     }),
-    memory: async (personId) => deps.memory.forRun(personId),
+    memoryForRun: () => deps.memory.forRun(),
     // 人员会话共用各自的受控页面；展示视图不改变浏览器模块或执行绑定。
     web: deps.web,
     sessions: (request) => deps.sessions(request.sessionId),

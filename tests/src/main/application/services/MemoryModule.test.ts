@@ -1,10 +1,10 @@
-import type { PersonMemoryInput } from '@velaros/ipc'
+import type { MemoryInput } from '@velaros/ipc'
 import { expect, test } from 'bun:test'
 
 import type { OperationContext, OperationModuleDefinition } from '@velaros-ai/velaros/kernel'
 
-import { createPersonMemoryModule } from '../../../../../src/main/application/services/PersonMemoryModule'
-import type { PersonMemoryBinding } from '../../../../../src/main/domain/types/PersonMemoryTypes'
+import { createMemoryModule } from '../../../../../src/main/application/services/MemoryModule'
+import type { MemoryBinding } from '../../../../../src/main/domain/types/MemoryTypes'
 
 function callContext(module: OperationModuleDefinition, sessionId: string): OperationContext {
   return {
@@ -26,8 +26,8 @@ function callContext(module: OperationModuleDefinition, sessionId: string): Oper
 
 test('记忆按真实执行会话路由，匿名子任务不借用父任务人员绑定', async () => {
   const reads: string[] = []
-  const writes: Array<{ owner: string; input: PersonMemoryInput }> = []
-  function memory(owner: string): PersonMemoryBinding {
+  const writes: Array<{ owner: string; input: MemoryInput }> = []
+  function memory(owner: string): MemoryBinding {
     return {
       provider: 'local',
       source: owner,
@@ -52,7 +52,7 @@ test('记忆按真实执行会话路由，匿名子任务不借用父任务人�
     ['main', memory('lin')],
     ['child', memory('jiang')],
   ])
-  const module = createPersonMemoryModule('conversation', (id) => memories.get(id))
+  const module = createMemoryModule('conversation', (id) => memories.get(id))
   for (const id of ['main', 'child'])
     await module.operations.recall.run({ query: '项目约定' }, callContext(module, id))
   await expect(

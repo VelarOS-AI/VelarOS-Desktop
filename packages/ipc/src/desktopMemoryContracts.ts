@@ -1,16 +1,16 @@
-/** 长期记忆设置和人员记忆的可移植产品数据，不携带凭据或运行端口。 */
+/** 长期记忆设置和条目的可移植产品数据，不携带凭据或运行端口。 */
 import type { MemoryType } from '@velaros-ai/velaros/memory/contracts'
 
-export type PersonMemoryProviderId = 'local' | 'mem0'
+export type MemoryProviderId = 'local' | 'mem0'
 
-/** source 固定提供方、连接配置及人员，避免旧请求作用于切换后的库。 */
-export interface PersonMemoryReference {
+/** source 固定提供方、连接配置及记忆范围，避免旧请求作用于切换后的库。 */
+export interface MemoryReference {
   readonly source: string
   readonly id: string
 }
 
-export interface PersonMemoryRecord {
-  readonly reference: PersonMemoryReference
+export interface MemoryRecord {
+  readonly reference: MemoryReference
   readonly type: MemoryType
   readonly title: string
   readonly description: string
@@ -20,63 +20,56 @@ export interface PersonMemoryRecord {
   readonly score?: number
 }
 
-interface PersonMemoryOrigin {
+interface MemoryOrigin {
   readonly teamId?: string
   readonly sessionId?: string
   readonly taskId?: string
 }
 
-export interface PersonMemoryInput {
+export interface MemoryInput {
   readonly content: string
   readonly type?: MemoryType
   readonly title?: string
   readonly description?: string
   readonly tags?: readonly string[]
-  readonly origin?: PersonMemoryOrigin
+  readonly origin?: MemoryOrigin
 }
 
-export interface PersonMemoryCaptureInput {
-  readonly messages: ReadonlyArray<{
-    readonly role: 'user' | 'assistant'
-    readonly content: string
-  }>
-  readonly origin?: PersonMemoryOrigin
-}
-
-export interface PersonMemoryPageRequest {
+export interface MemoryPageRequest {
   readonly page?: number
   readonly pageSize?: number
 }
 
-export interface PersonMemoryListRequest extends PersonMemoryPageRequest {
-  readonly personId: string
+/** null 访问本机用户记忆，人员 ID 访问成员记忆。 */
+export interface MemoryListRequest extends MemoryPageRequest {
+  readonly personId: Nullable<string>
 }
 
-export interface PersonMemoryRemoveRequest extends PersonMemoryReference {
-  readonly personId: string
+export interface MemoryRemoveRequest extends MemoryReference {
+  readonly personId: Nullable<string>
 }
 
-export interface PersonMemoryPage {
-  readonly records: readonly PersonMemoryRecord[]
+export interface MemoryPage {
+  readonly records: readonly MemoryRecord[]
   readonly total: number
   readonly nextPage: Nullable<number>
 }
 
-export interface PersonMemoryWriteReceipt {
-  readonly provider: PersonMemoryProviderId
+export interface MemoryWriteReceipt {
+  readonly provider: MemoryProviderId
   readonly source: string
   readonly status: 'accepted' | 'processing' | 'completed' | 'failed' | 'unknown' | 'not-saved'
-  readonly references: readonly PersonMemoryReference[]
-  readonly event?: PersonMemoryReference
+  readonly references: readonly MemoryReference[]
+  readonly event?: MemoryReference
   readonly removed?: boolean
   readonly failureCode?: string
 }
 
-export interface PersonMemoryReadResult {
-  readonly provider: PersonMemoryProviderId
+export interface MemoryReadResult {
+  readonly provider: MemoryProviderId
   readonly source: string
   readonly status: 'completed' | 'skipped'
-  readonly records: readonly PersonMemoryRecord[]
+  readonly records: readonly MemoryRecord[]
   readonly total?: number
   readonly nextPage?: LooseOptional<number>
   readonly failureCode?: string

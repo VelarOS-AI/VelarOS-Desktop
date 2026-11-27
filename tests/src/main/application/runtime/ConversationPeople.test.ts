@@ -21,7 +21,7 @@ import type {
   ConversationControlOptions,
   ConversationWorkspaceOptions,
 } from '../../../../../src/main/domain/types/ConversationTypes'
-import type { PersonMemoryBinding } from '../../../../../src/main/domain/types/PersonMemoryTypes'
+import type { MemoryBinding } from '../../../../../src/main/domain/types/MemoryTypes'
 import { PeopleStore } from '../../../../../src/main/infrastructure/storage/PeopleStore'
 import { createPersonTemplateFixture } from '../../../../fixtures/personTemplate'
 
@@ -39,7 +39,7 @@ function request(sessionId: string, personId?: Nullable<string>): ChatSendReques
   }
 }
 
-function memoryBinding(provider: 'local' | 'mem0'): PersonMemoryBinding {
+function memoryBinding(provider: 'local' | 'mem0', source = `${provider}-test`): MemoryBinding {
   const unused = async (): Promise<never> => {
     throw new AppError(
       'INVARIANT',
@@ -48,7 +48,7 @@ function memoryBinding(provider: 'local' | 'mem0'): PersonMemoryBinding {
   }
   return {
     provider,
-    source: `${provider}-test`,
+    source,
     recall: unused,
     list: unused,
     remember: unused,
@@ -74,7 +74,8 @@ async function fixture() {
   const shells = createShellHostRegistry()
   const opened: ConversationWorkspaceOptions[] = []
   const controls: ConversationControlOptions[] = []
-  const memoryPeople: string[] = []
+  const memoryPeople: Array<Nullable<string>> = []
+  const userMemory = memoryBinding('local', 'user-test')
   let selectedMemory = memoryBinding('local')
   let configurations = 0
   let beforeConfigure = async (): Promise<void> => {}
@@ -104,9 +105,12 @@ async function fixture() {
       await beforeConfigure()
       return { provider: 'test', model, confirmationMode: 'standard-open' as const }
     },
-    memory: async (personId: string) => {
-      memoryPeople.push(personId)
-      return selectedMemory
+    memoryForRun: () => {
+      const snapshot = selectedMemory
+      return async (personId: Nullable<string>) => {
+        memoryPeople.push(personId)
+        return personId === null ? userMemory : snapshot
+      }
     },
     open: async (workspace: ConversationWorkspaceOptions): Promise<never> => {
       opened.push(workspace)
@@ -154,7 +158,7 @@ async function fixture() {
     memoryPeople,
     configurations: () => configurations,
     selectedMemory: () => selectedMemory,
-    selectMemory(binding: PersonMemoryBinding): void {
+    selectMemory(binding: MemoryBinding): void {
       selectedMemory = binding
     },
     beforeConfigure(operation: () => Promise<void>): void {
@@ -217,7 +221,7 @@ test('基础会话无需人员，换人创建私有上下文并保留可见会�
   await expect(basic.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
   const first = f.opened[0]
   expect(first.person).toBeUndefined()
-  expect(first.memory).toBeUndefined()
+  expect(first.memory?.source).toBe('user-test')
   expect(await f.reopen().getGoal('session')).toBeNull()
   expect(f.controls[0].dataDir).toBe(first.dataDir)
   expect(f.controls[0].binding).toEqual(first.binding)
@@ -240,7 +244,7 @@ test('未登录基础会话进入本机执行，不创建隐式人员，并可�
   await expect(submission.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
   expect(f.opened).toHaveLength(1)
   expect(f.opened[0].person).toBeUndefined()
-  expect(f.opened[0].memory).toBeUndefined()
+  expect(f.opened[0].memory?.source).toBe('user-test')
   expect(f.opened[0].participants).toEqual([])
   expect(await f.reopen().getGoal('local-session')).toBeNull()
   f.switchAccount('first-account')

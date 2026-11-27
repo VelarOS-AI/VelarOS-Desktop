@@ -40,22 +40,27 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     },
     memorySettings: {
       description:
-        'Memory belongs to each person. Each execution uses one provider; failed memory operations are skipped.',
+        'Regular chats share this local profile’s memory, and each member has their own memory.',
       enabled: 'Enable long-term memory',
       enabledHint:
         'When disabled, new work does not read or write memory. Existing data is retained.',
-      provider: 'Memory provider',
+      provider: 'Member memory provider',
+      userProvider: 'Regular chat memory provider',
+      userProviderHint:
+        'With cloud memory selected, regular chats send memory queries and entries to Mem0.',
+      myMemory: 'My memory',
+      hideMyMemory: 'Hide memory',
       local: 'Local memory',
       mem0: 'Mem0 Cloud',
       providerHint:
         'Switching affects subsequent work and does not migrate or merge provider data.',
       apiKey: 'Mem0 API key',
       apiKeyHint: 'Use a project-specific Mem0 API key to connect to the cloud memory service.',
-      empty: 'This provider has no memory for the selected person yet.',
+      empty: 'This provider has no entries for this memory scope yet.',
       loadFailed: 'The selected provider could not return memory. This operation was skipped.',
       remove: 'Delete memory',
       removeTitle: 'Delete this memory?',
-      removeDescription: 'Delete only this person’s memory from the current provider.',
+      removeDescription: 'This entry will be deleted from the displayed memory scope and provider.',
       notSaved:
         'The operation was not saved. Check the selected provider before submitting it again.',
       unknown: 'The provider has not confirmed the result. Do not treat it as completed.',
@@ -1062,8 +1067,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       storageInvalid:
         'Person data could not be read or written. Existing data was preserved. Check local storage and try again.',
 
-      sessionPersonRequired:
-        'This session has no execution identity. Start from a workspace or People.',
       sessionBindingConflict:
         'The execution identity or account differs from the saved binding. Start new work.',
       sessionBindingInvalid:

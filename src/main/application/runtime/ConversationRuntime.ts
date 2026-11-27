@@ -44,7 +44,6 @@ import { ConversationThinkingNotice } from '../../../shared/conversation/Convers
 import { ConversationWidgetNotice } from '../../../shared/conversation/ConversationWidget'
 import { userFacingError } from '../../../shared/UserFacingError'
 import {
-  buildHostInstructions,
   contextUsageFromProvider,
   conversationDone,
   stalledMessage,
@@ -52,6 +51,7 @@ import {
   toConversationInput,
   usageTelemetryFromProvider,
 } from '../../domain/rules/ConversationRules'
+import { LongTermMemoryModuleId } from '../../domain/rules/MemoryEntryRules'
 import type { ConversationHandoff } from '../../domain/types/ConversationHandoffTypes'
 import type { SessionExecutionPort } from '../../domain/types/ConversationTypes'
 import type {
@@ -67,7 +67,7 @@ import type {
   ConversationWorkspaceOptions,
 } from '../../domain/types/ConversationTypes'
 import type { AgentFeedbackApi } from '../../domain/types/FeedbackTypes'
-import type { PersonMemoryBinding } from '../../domain/types/PersonMemoryTypes'
+import type { MemoryResolver } from '../../domain/types/MemoryTypes'
 import { sha256Hex } from '../../utils/storage'
 import type { PeopleServiceApi } from '../services/PeopleService'
 import {
@@ -154,8 +154,8 @@ interface ConversationRuntimeOptions extends WorkspaceSessionOptions {
   shellRoot?(sessionId: string): string | undefined
   /** 宿主环境条目（如操作系统）；Platform 每帧把它和当地时间一起交给模型。 */
   environment?(): Readonly<Record<string, string>>
-  /** 本轮按已核验人员取得一次固定的记忆绑定；不给就不接记忆。 */
-  memory?(personId: string): Promise<PersonMemoryBinding | undefined>
+  /** 固定记忆设置，并为主执行和已指定成员的子任务绑定范围。 */
+  memoryForRun?(): MemoryResolver | undefined
   /** 只对已登记团队会话提供组织规则及端口。 */
   /** 主任务使用的会话内置浏览器。 */
   browser?(request: ChatSendRequest): ConversationBrowser | undefined
@@ -944,11 +944,9 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       const person = await this.resolveRunPerson(request, authorization, assertCurrent)
       assertCurrent()
       run.person = toOptional(person)
-      const memory = person ? await this.options.memory?.(person.id) : undefined
-      assertCurrent()
-      run.memory = memory
       run.projector = createActEventProjector()
       run.locale = request.locale
+      const bindMemory = this.options.memoryForRun?.()
       const configured = await this.options.configure(request, signal)
       assertCurrent()
       if ('mediaGenerator' in configured) {
@@ -964,6 +962,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         })
         return
       }
+      const memory = await bindMemory?.(person?.id ?? null)
+      assertCurrent()
       const { provider, ...modelConfiguration } = configured
       const configuration = { ...modelConfiguration, person: toOptional(person) }
       run.provider = provider
@@ -993,6 +993,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       const configurationKey = sha256Hex(
         JSON.stringify({
           binding: baseBinding,
+          memoryModule: LongTermMemoryModuleId,
           runtime: runtimeSnapshot.packages
             .filter((item) => item.name !== '@velaros-ai/ui')
             .map((item) => item.sha256),
@@ -1092,8 +1093,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         environment: this.options.environment,
         memory,
         participants,
-        memoryForPerson: (personId) =>
-          this.options.memory?.(personId) ?? Promise.resolve(undefined),
+        memoryForPerson: memory ? bindMemory : undefined,
         browser: this.options.browser?.(request),
         externalBrowser: this.options.externalBrowser,
         web: this.options.web,
@@ -1114,12 +1114,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         },
         showCommandOutput: (output) => commandOutput.write(output),
         showAgentEvent: (job, event) => agents.live(job, event),
-        instructions: buildHostInstructions({
-          locale: request.locale,
-          executionModes: request.executionModes,
-          memoryEnabled: Boolean(memory),
-        }),
-        agentInstructions: buildHostInstructions({ locale: request.locale }, 'worker'),
+        locale: request.locale,
+        executionModes: request.executionModes,
         executionDepth: request.reasoningLevel,
         dataDir,
         signal,

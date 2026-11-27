@@ -1,41 +1,34 @@
-// 每次执行固定一个人员记忆绑定；失败只跳过，不切换提供方或安排补写。
+// 每次执行固定一个长期记忆绑定；失败只跳过，不切换提供方或安排补写。
 import type {
-  PersonMemoryCaptureInput,
-  PersonMemoryInput,
-  PersonMemoryPageRequest,
-  PersonMemoryReadResult,
-  PersonMemoryReference,
-  PersonMemoryWriteReceipt,
+  MemoryInput,
+  MemoryPageRequest,
+  MemoryReadResult,
+  MemoryReference,
+  MemoryWriteReceipt,
 } from '@velaros/ipc'
 import { z } from 'zod'
 
 import { Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
-import type {
-  PersonMemoryAdapter,
-  PersonMemoryBinding,
-  PersonMemoryOwner,
-} from '../../domain/types/PersonMemoryTypes'
+import type { MemoryAdapter, MemoryBinding, MemoryOwner } from '../../domain/types/MemoryTypes'
 import type { HttpClientApi } from '../../infrastructure/HttpClient'
 import { Mem0CloudMemory } from '../../infrastructure/Mem0CloudMemory'
-import { LocalPersonMemory } from '../../infrastructure/storage/LocalPersonMemory'
+import { LocalMemory } from '../../infrastructure/storage/LocalMemory'
 
-interface PersonMemoryBindingOptions {
-  readonly owner: PersonMemoryOwner
+interface MemoryBindingOptions {
+  readonly owner: MemoryOwner
   readonly provider:
     | { readonly id: 'local'; readonly root: string }
     | { readonly id: 'mem0'; readonly apiKey: string; readonly http: HttpClientApi }
 }
 
-const log = Log.tag('PersonMemory')
+const log = Log.tag('Memory')
 
-export function createPersonMemoryBinding(
-  options: PersonMemoryBindingOptions
-): PersonMemoryBinding {
-  const adapter: PersonMemoryAdapter =
+export function createMemoryBinding(options: MemoryBindingOptions): MemoryBinding {
+  const adapter: MemoryAdapter =
     options.provider.id === 'local'
-      ? new LocalPersonMemory({ root: options.provider.root, owner: options.owner })
+      ? new LocalMemory({ root: options.provider.root, owner: options.owner })
       : new Mem0CloudMemory({
           apiKey: options.provider.apiKey,
           http: options.provider.http,
@@ -43,9 +36,9 @@ export function createPersonMemoryBinding(
         })
 
   async function read(
-    operation: () => Promise<Omit<PersonMemoryReadResult, 'provider' | 'source' | 'status'>>,
+    operation: () => Promise<Omit<MemoryReadResult, 'provider' | 'source' | 'status'>>,
     signal?: AbortSignal
-  ): Promise<PersonMemoryReadResult> {
+  ): Promise<MemoryReadResult> {
     signal?.throwIfAborted()
     try {
       const result = await operation()
@@ -54,7 +47,7 @@ export function createPersonMemoryBinding(
     } catch (error) {
       signal?.throwIfAborted()
       const failure = memoryFailure(error)
-      log.warn('人员记忆读取失败，跳过本次读取', { provider: adapter.provider, code: failure.code })
+      log.warn('长期记忆读取失败，跳过本次读取', { provider: adapter.provider, code: failure.code })
       return {
         provider: adapter.provider,
         source: adapter.source,
@@ -66,10 +59,10 @@ export function createPersonMemoryBinding(
   }
 
   async function write(
-    operation: () => Promise<PersonMemoryWriteReceipt>,
+    operation: () => Promise<MemoryWriteReceipt>,
     signal?: AbortSignal,
-    event?: PersonMemoryReference
-  ): Promise<PersonMemoryWriteReceipt> {
+    event?: MemoryReference
+  ): Promise<MemoryWriteReceipt> {
     signal?.throwIfAborted()
     try {
       const result = await operation()
@@ -77,7 +70,7 @@ export function createPersonMemoryBinding(
     } catch (error) {
       signal?.throwIfAborted()
       const failure = memoryFailure(error)
-      log.warn('人员记忆操作失败，不重试或切换提供方', {
+      log.warn('长期记忆操作失败，不重试或切换提供方', {
         provider: adapter.provider,
         code: failure.code,
       })
@@ -95,36 +88,29 @@ export function createPersonMemoryBinding(
     }
   }
 
-  const capture = adapter.capture?.bind(adapter)
   const status = adapter.status?.bind(adapter)
   return Object.freeze({
     provider: adapter.provider,
     source: adapter.source,
     recall: (query: string, signal?: AbortSignal) =>
       read(async () => ({ records: await adapter.recall(query, signal) }), signal),
-    list: (request?: PersonMemoryPageRequest, signal?: AbortSignal) =>
+    list: (request?: MemoryPageRequest, signal?: AbortSignal) =>
       read(() => adapter.list(request, signal), signal),
-    remember: (input: PersonMemoryInput, signal?: AbortSignal) =>
+    remember: (input: MemoryInput, signal?: AbortSignal) =>
       write(() => adapter.remember(input, signal), signal),
-    remove: (reference: PersonMemoryReference, signal?: AbortSignal) =>
+    remove: (reference: MemoryReference, signal?: AbortSignal) =>
       write(() => adapter.remove(reference, signal), signal),
-    ...(capture
-      ? {
-          capture: (input: PersonMemoryCaptureInput, signal?: AbortSignal) =>
-            write(() => capture(input, signal), signal),
-        }
-      : {}),
     ...(status
       ? {
-          status: (event: PersonMemoryReference, signal?: AbortSignal) =>
+          status: (event: MemoryReference, signal?: AbortSignal) =>
             write(() => status(event, signal), signal, event),
         }
       : {}),
-  } satisfies PersonMemoryBinding)
+  } satisfies MemoryBinding)
 }
 
 function memoryFailure(error: unknown): AppError {
   return error instanceof z.ZodError
-    ? new AppError('VALIDATION', 'Invalid person memory input')
+    ? new AppError('VALIDATION', 'Invalid long-term memory input')
     : AppError.from(error, 'UNKNOWN')
 }

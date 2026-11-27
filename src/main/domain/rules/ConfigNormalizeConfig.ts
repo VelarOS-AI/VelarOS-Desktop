@@ -73,6 +73,7 @@ export function normalizeMemoryConfig(input: PersistedMemoryConfigInput): System
   return {
     enabled: input?.enabled ?? defaults.enabled,
     provider: input?.provider ?? defaults.provider,
+    userProvider: input?.userProvider ?? defaults.userProvider,
     mem0: { apiKey: input?.mem0?.apiKey ?? defaults.mem0.apiKey },
   }
 }

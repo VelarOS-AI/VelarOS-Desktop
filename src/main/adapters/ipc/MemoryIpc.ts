@@ -4,7 +4,7 @@ import type { MemoryServiceApi } from '../../application/services/MemoryService'
 
 import { type IpcAdapter, IpcEndpoint } from './IpcEndpoint'
 
-/** 人员记忆设置：只访问本次明确选择的提供方与人员。 */
+/** 记忆管理按请求固定本机用户或成员范围及其提供方。 */
 class MemoryIpc extends IpcEndpoint implements IpcAdapter {
   constructor(private readonly memory: MemoryServiceApi) {
     super()

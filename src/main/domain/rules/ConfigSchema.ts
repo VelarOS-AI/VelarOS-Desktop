@@ -72,6 +72,7 @@ const PersistedAdvancedRuntimeConfigSchema = z.object({
 const PersistedMemoryConfigSchema = z.object({
   enabled: z.boolean().optional(),
   provider: z.enum(['local', 'mem0']).optional(),
+  userProvider: z.enum(['local', 'mem0']).optional(),
   mem0: z.object({ apiKey: z.string().default('') }).optional(),
 })
 

@@ -13,7 +13,7 @@ import { SearchField } from '@velaros-ai/ui/primitives/forms/SearchField'
 import { Tabs, TabsContent } from '@velaros-ai/ui/primitives/layout/Tabs'
 
 import { PageTabsHeader } from '@/components/shell/PageTabsHeader'
-import { PersonMemoryPanel } from '@/features/memory/PersonMemoryPanel'
+import { MemoryPanel } from '@/features/memory/MemoryPanel'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
 
@@ -201,7 +201,13 @@ export function PeopleSurface({ onStartConversation }: PeopleSurfaceProps): Reac
             </>
           }
           body={
-            memoryOpen ? <PersonMemoryPanel personId={member.id} personName={member.name} /> : null
+            memoryOpen ? (
+              <MemoryPanel
+                key={member.id}
+                personId={member.id}
+                title={t('people.memory.title', { name: member.name })}
+              />
+            ) : null
           }
         />
       )}

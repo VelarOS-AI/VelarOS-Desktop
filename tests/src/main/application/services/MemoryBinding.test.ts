@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-import { createPersonMemoryBinding } from '@main/application/services/PersonMemory'
+import { createMemoryBinding } from '@main/application/services/MemoryBinding'
 import { createHttpClient } from '@main/infrastructure/HttpClient'
 
 const FirstPerson = 'f11d45b8-ae41-4db6-97de-c9b89d89c12a'
@@ -16,20 +16,23 @@ const CompleteEventId = 'ad9d4eb5-dc1b-428c-b68a-4f3f4a012126'
 void test('local memory persists by person and rejects references from another owner', async () => {
   const root = await mkdtemp(join(tmpdir(), 'velaros-person-memory-'))
   try {
-    const first = createPersonMemoryBinding({
-      owner: { personId: FirstPerson },
+    const first = createMemoryBinding({
+      owner: { kind: 'person', id: FirstPerson },
       provider: { id: 'local', root },
     })
     const saved = await first.remember({ content: '发布前核对版本。', title: '版本检查' })
     assert.equal(saved.status, 'completed')
     const reference = saved.references[0]!
-    const reopened = createPersonMemoryBinding({
-      owner: { personId: FirstPerson },
+    const reopened = createMemoryBinding({
+      owner: { kind: 'person', id: FirstPerson },
       provider: { id: 'local', root },
     })
     assert.equal((await reopened.recall('版本')).records[0]?.content, '发布前核对版本。')
-    for (const owner of [{ personId: SecondPerson }]) {
-      const other = createPersonMemoryBinding({
+    for (const owner of [
+      { kind: 'person', id: SecondPerson },
+      { kind: 'user', id: FirstPerson },
+    ] as const) {
+      const other = createMemoryBinding({
         owner,
         provider: { id: 'local', root },
       })
@@ -44,7 +47,7 @@ void test('local memory persists by person and rejects references from another o
   }
 })
 
-void test('Mem0 binds all extraction speakers to one app scope and only queries events it submitted', async () => {
+void test('Mem0 writes explicit memories to one app scope and only queries its own events', async () => {
   let appId = ''
   let deleteCount = 0
   let requestCount = 0
@@ -58,8 +61,9 @@ void test('Mem0 binds all extraction speakers to one app scope and only queries 
       assert.equal(body.user_id, appId)
       assert.equal(body.agent_id, appId)
       assert.equal(appId.includes('account-a'), false)
+      assert.equal(body.infer, false)
       return Response.json(
-        body.infer
+        body.messages[0].content === '待确认的版本检查要求'
           ? { event_id: EventId, status: 'PENDING' }
           : { event_id: CompleteEventId, status: 'SUCCEEDED', results: [{ id: MemoryId }] }
       )
@@ -83,24 +87,19 @@ void test('Mem0 binds all extraction speakers to one app scope and only queries 
     }
     return Response.json({ id: MemoryId, memory: 'Other person memory', app_id: 'another-person' })
   })
-  const binding = createPersonMemoryBinding({
-    owner: { personId: FirstPerson },
+  const binding = createMemoryBinding({
+    owner: { kind: 'person', id: FirstPerson },
     provider: { id: 'mem0', apiKey: 'project-key', http },
   })
   const direct = await binding.remember({ content: '发布前核对版本。' })
   assert.equal(direct.status, 'completed')
   assert.equal(direct.references[0]?.id, MemoryId)
-  const capture = await binding.capture!({
-    messages: [
-      { role: 'user', content: '发布前核对版本。' },
-      { role: 'assistant', content: '先检查版本清单。' },
-    ],
-  })
-  assert.equal(capture.status, 'accepted')
-  assert.equal((await binding.status!(capture.event!)).status, 'completed')
+  const queued = await binding.remember({ content: '待确认的版本检查要求' })
+  assert.equal(queued.status, 'accepted')
+  assert.equal((await binding.status!(queued.event!)).status, 'completed')
   assert.equal((await binding.recall('版本')).records[0]?.reference.source, binding.source)
-  const other = createPersonMemoryBinding({
-    owner: { personId: SecondPerson },
+  const other = createMemoryBinding({
+    owner: { kind: 'person', id: SecondPerson },
     provider: { id: 'mem0', apiKey: 'project-key', http },
   })
   const before = requestCount
@@ -119,12 +118,12 @@ void test('provider failure skips once and keeps the original connection instead
     return new Response('unavailable', { status: 503 })
   })
   const provider = { id: 'mem0', apiKey: 'original-key', http } as const
-  const binding = createPersonMemoryBinding({
-    owner: { personId: FirstPerson },
+  const binding = createMemoryBinding({
+    owner: { kind: 'person', id: FirstPerson },
     provider,
   })
-  const switched = createPersonMemoryBinding({
-    owner: { personId: FirstPerson },
+  const switched = createMemoryBinding({
+    owner: { kind: 'person', id: FirstPerson },
     provider: { ...provider, apiKey: 'new-key' },
   })
   assert.notEqual(switched.source, binding.source)
@@ -156,8 +155,8 @@ void test('cancellation propagates and prevents a later delete without retrying'
       return Response.json({ id: MemoryId, memory: 'memory', app_id: namespace })
     return Response.json({ results: [] })
   })
-  const binding = createPersonMemoryBinding({
-    owner: { personId: FirstPerson },
+  const binding = createMemoryBinding({
+    owner: { kind: 'person', id: FirstPerson },
     provider: { id: 'mem0', apiKey: 'key', http },
   })
   activeAbort.abort()

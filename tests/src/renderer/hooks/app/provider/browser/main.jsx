@@ -18,7 +18,7 @@ import { ModelProviderConfigCard } from '@/components/business/model/ModelProvid
 import { ModelSettingsSection } from '@/components/settings/ModelSettingsSection'
 import { BrowserPreferencesSettingsSection } from '@/features/browser/BrowserPreferencesSettingsSection'
 import { useMemorySettings } from '@/features/memory/useMemorySettings'
-import { usePersonMemory } from '@/features/memory/usePersonMemory'
+import { useMemoryEntries } from '@/features/memory/useMemoryEntries'
 import {
   AppConfigProvider,
   useAppConfig,
@@ -281,7 +281,7 @@ function SettingsProbe() {
   const model = useModelSettings()
   const preferences = usePreferencesSettings()
   const memory = useMemorySettings()
-  const entries = usePersonMemory('fixture-person')
+  const entries = useMemoryEntries('fixture-person')
   const permission = usePermissionSettings()
   const analytics = useProductAnalyticsNotice()
   useLayoutEffect(() => {

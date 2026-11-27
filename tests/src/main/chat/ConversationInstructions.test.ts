@@ -12,7 +12,7 @@ void test('Desktop 只保留产品规则，不重复注入 Platform 默认执行
     assert.match(manifest.text, /你是 VelarOS 助手/)
     assert.doesNotMatch(manifest.text, /执行策略|委派策略|默认由当前 agent|全量验证/)
     assert(manifest.blocks.every((item) => !item.id.startsWith('desktop.delegation.')))
-    assert.doesNotMatch(manifest.text, /当前启用计划模式|velaros:person-memory/)
+    assert.doesNotMatch(manifest.text, /当前启用计划模式|velaros:long-term-memory/)
   }
 })
 
@@ -25,16 +25,16 @@ void test('Platform 策略迁移不改变显式模式、记忆和回复语言', 
   assert.match(instructions, /面向用户的回复使用English/)
   assert.match(instructions, /当前启用目标模式/)
   assert.match(instructions, /当前启用计划模式：先列出可验证的步骤/)
-  assert.match(instructions, /velaros:person-memory/)
+  assert.match(instructions, /velaros:long-term-memory/)
 })
 
 void test('memory recall is driven by missing information rather than trigger words', () => {
   const instructions = buildHostInstructions({ memoryEnabled: true })
-  assert.match(instructions, /仅当当前上下文缺少影响本次决策/)
-  assert.match(instructions, /不因“之前、继续”等词机械召回/)
-  assert.match(instructions, /不新增授权或确认要求/)
-  assert.match(instructions, /velaros:person-memory/)
-  assert.doesNotMatch(buildHostInstructions({ memoryEnabled: false }), /velaros:person-memory/)
+  assert.match(instructions, /当新会话的第一条请求依赖过往背景/)
+  assert.match(instructions, /不足以判断用户指的是谁、哪件事、哪个版本或哪条约定/)
+  assert.match(instructions, /仍有影响执行的歧义时再向用户确认/)
+  assert.match(instructions, /velaros:long-term-memory/)
+  assert.doesNotMatch(buildHostInstructions({ memoryEnabled: false }), /velaros:long-term-memory/)
 })
 
 void test('structured manifest identifies every enabled block and excludes specialist rules', () => {

@@ -7,7 +7,7 @@ import type {
   OpenRouterRoutingConfig,
 } from '@velaros-ai/velaros/model/contracts'
 
-import type { PersonMemoryProviderId } from './desktopMemoryContracts'
+import type { MemoryProviderId } from './desktopMemoryContracts'
 import type { AppLocale } from './protocol'
 
 export interface ChatConfig {
@@ -51,8 +51,10 @@ export interface SystemAdvancedRuntimeConfig {
 export interface SystemMemoryConfig {
   /** 长期记忆总开关：关掉后对话里不再读写记忆，已有的记忆留在盘上。 */
   enabled: boolean
-  /** 每次执行固定选中的提供方；故障不会修改该选择。 */
-  provider: PersonMemoryProviderId
+  /** 成员记忆提供方，每次执行固定此选择。 */
+  provider: MemoryProviderId
+  /** 普通对话独立选择提供方，默认本地。 */
+  userProvider: MemoryProviderId
   /** Mem0 Cloud 使用项目专属 API key；不属于 Person 身份快照。 */
   mem0: { apiKey: string }
 }

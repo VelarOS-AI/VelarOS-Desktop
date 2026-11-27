@@ -1,9 +1,5 @@
-// 按真实执行会话解析人员记忆，回执保留提供方的实际状态。
-import type {
-  PersonMemoryInput,
-  PersonMemoryReference,
-  PersonMemoryWriteReceipt,
-} from '@velaros/ipc'
+// 按真实执行会话解析长期记忆，回执保留提供方的实际状态。
+import type { MemoryInput, MemoryReference, MemoryWriteReceipt } from '@velaros/ipc'
 
 import { createCapabilityModule } from '@velaros-ai/velaros'
 import { AppError } from '@velaros-ai/velaros/core/error'
@@ -13,7 +9,8 @@ import type {
   OperationSurface,
 } from '@velaros-ai/velaros/kernel'
 
-import type { PersonMemoryBinding } from '../../domain/types/PersonMemoryTypes'
+import { LongTermMemoryModuleId } from '../../domain/rules/MemoryEntryRules'
+import type { MemoryBinding } from '../../domain/types/MemoryTypes'
 
 const ReferenceInput = {
   type: 'object',
@@ -27,41 +24,42 @@ const ReferenceInput = {
 
 const ResultOutput = { type: 'object', additionalProperties: true } as const
 
-const MemoryDeclarations = `declare module 'velaros:person-memory' {
+const MemoryDeclarations = `declare module '${LongTermMemoryModuleId}' {
   export interface Reference { source: string; id: string }
   export interface Record { reference: Reference; title: string; content: string; description: string; tags: readonly string[] }
   export interface ReadResult { provider: 'local' | 'mem0'; source: string; status: 'completed' | 'skipped'; records: readonly Record[]; failureCode?: string }
   export interface Receipt { provider: 'local' | 'mem0'; source: string; status: 'accepted' | 'processing' | 'completed' | 'failed' | 'unknown' | 'not-saved'; references: readonly Reference[]; event?: Reference; removed?: boolean; failureCode?: string }
-  /** 根据缺失的信息按主题检索当前人员的长期记忆；skipped 表示本次读取失败并跳过。 */
+  /** 根据缺失的信息按主题检索当前作用域的长期记忆；skipped 表示本次读取失败并跳过。 */
   export function recall(input: { query: string }): Promise<ReadResult>
   /** 写入可复用事实或经验。只有 completed 才可说明已保存；其他状态按实际回执处理。 */
   export function remember(input: { content: string; title?: string; description?: string; tags?: readonly string[]; type?: 'user' | 'feedback' | 'work' | 'reference' }): Promise<Receipt>
-  /** 删除此前返回的同来源条目；不得改变 source 或跨人员复用引用。 */
+  /** 删除此前返回的同来源条目；必须保留原始 source 和 id。 */
   export function remove(reference: Reference): Promise<Receipt>
   /** 仅查询当前云端绑定已受理的原事件；本地提供方不支持时返回 UNAVAILABLE。 */
   export function status(event: Reference): Promise<Receipt>
 }
 `
 
-export function createPersonMemoryModule(
+export function createMemoryModule(
   instanceId: string,
-  resolveMemory: (sessionId: string) => PersonMemoryBinding | undefined
+  resolveMemory: (sessionId: string) => MemoryBinding | undefined
 ): OperationModuleDefinition {
-  const requireMemory = (call: OperationContext): PersonMemoryBinding => {
+  const requireMemory = (call: OperationContext): MemoryBinding => {
     const memory = resolveMemory(call.invocation.sessionId)
-    if (!memory) throw new AppError('UNAVAILABLE', 'Person memory is disabled for this execution.')
+    if (!memory)
+      throw new AppError('UNAVAILABLE', 'Long-term memory is unavailable for this execution.')
     return memory
   }
   const surface: OperationSurface = {
-    specifier: 'velaros:person-memory',
-    namespace: 'personMemory',
+    specifier: LongTermMemoryModuleId,
+    namespace: 'longTermMemory',
     revision: '1',
     methods: ['recall', 'remember', 'remove', 'status'],
     declarations: MemoryDeclarations,
-    template: `import { recall } from 'velaros:person-memory'\nconst result = await recall({ query: '与当前任务有关的历史决定' })`,
+    template: `import { recall } from '${LongTermMemoryModuleId}'\nconst result = await recall({ query: '与当前任务有关的历史决定' })`,
     operations: {
       recall: {
-        summary: '按主题读取当前人员在选定提供方中的长期记忆；失败跳过。',
+        summary: '按主题读取当前作用域在选定提供方中的长期记忆；失败跳过。',
         input: {
           type: 'object',
           properties: { query: { type: 'string', minLength: 1, maxLength: 2000 } },
@@ -74,7 +72,7 @@ export function createPersonMemoryModule(
         hasInput: true,
       },
       remember: {
-        summary: '保存当前人员的可复用事实或经验，不切换提供方或安排故障补写。',
+        summary: '在当前作用域保存可复用的事实或经验。',
         input: {
           type: 'object',
           properties: {
@@ -93,7 +91,7 @@ export function createPersonMemoryModule(
         hasInput: true,
       },
       remove: {
-        summary: '删除同一人员和提供方中的原引用条目。',
+        summary: '使用条目的原始引用删除当前作用域内的记忆。',
         input: ReferenceInput,
         output: ResultOutput,
         effects: 'write',
@@ -119,10 +117,7 @@ export function createPersonMemoryModule(
         call.recordEffect('none')
         return requireMemory(call).recall(input.query, call.signal)
       },
-      async remember(
-        input: PersonMemoryInput,
-        call: OperationContext
-      ): Promise<PersonMemoryWriteReceipt> {
+      async remember(input: MemoryInput, call: OperationContext): Promise<MemoryWriteReceipt> {
         const binding = requireMemory(call)
         call.recordEffect('unknown')
         const receipt = await binding.remember(
@@ -133,19 +128,16 @@ export function createPersonMemoryModule(
         return receipt
       },
       async remove(
-        reference: PersonMemoryReference,
+        reference: MemoryReference,
         call: OperationContext
-      ): Promise<PersonMemoryWriteReceipt> {
+      ): Promise<MemoryWriteReceipt> {
         const binding = requireMemory(call)
         call.recordEffect('unknown')
         const receipt = await binding.remove(reference, call.signal)
         recordWriteEffect(call, receipt)
         return receipt
       },
-      async status(
-        event: PersonMemoryReference,
-        call: OperationContext
-      ): Promise<PersonMemoryWriteReceipt> {
+      async status(event: MemoryReference, call: OperationContext): Promise<MemoryWriteReceipt> {
         call.recordEffect('none')
         const binding = requireMemory(call)
         if (binding.provider !== 'mem0' || !binding.status)
@@ -159,7 +151,7 @@ export function createPersonMemoryModule(
   })
 }
 
-function recordWriteEffect(call: OperationContext, receipt: PersonMemoryWriteReceipt): void {
+function recordWriteEffect(call: OperationContext, receipt: MemoryWriteReceipt): void {
   if (receipt.status === 'completed')
     call.recordEffect(receipt.removed === false ? 'none' : 'committed')
   else if (receipt.status === 'not-saved') call.recordEffect('none')

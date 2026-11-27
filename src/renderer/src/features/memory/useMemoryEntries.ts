@@ -1,10 +1,6 @@
-// 成员记忆按人物、提供方、连接和页码隔离回执；删除始终使用原始条目引用。
+// 按记忆归属、提供方、连接和页码隔离回执；删除始终使用原始条目引用。
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
-import type {
-  PersonMemoryProviderId,
-  PersonMemoryRecord,
-  PersonMemoryRemoveRequest,
-} from '@velaros/ipc'
+import type { MemoryProviderId, MemoryRecord, MemoryRemoveRequest } from '@velaros/ipc'
 
 import { Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
@@ -14,7 +10,7 @@ import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { rendererIpc } from '@/ipc'
 
 interface MemoryListSnapshot {
-  records: readonly PersonMemoryRecord[]
+  records: readonly MemoryRecord[]
   nextPage: Nullable<number>
   loading: boolean
   skipped: boolean
@@ -23,14 +19,14 @@ interface MemoryListSnapshot {
 
 interface MemoryListOwner {
   request: symbol
-  personId: string
-  provider: PersonMemoryProviderId
+  personId: Nullable<string>
+  provider: MemoryProviderId
   page: number
   source: Nullable<string>
 }
 
 const MemoryPageSize = 20
-const log = Log.tag('person-memory')
+const log = Log.tag('memory-entries')
 const EmptySnapshot: MemoryListSnapshot = {
   records: [],
   nextPage: null,
@@ -39,20 +35,20 @@ const EmptySnapshot: MemoryListSnapshot = {
   error: null,
 }
 
-export function usePersonMemory(personId: string) {
+export function useMemoryEntries(personId: Nullable<string>) {
   const memoryConfig = useAppConfig().memory
   const config = memoryConfig.config
   const [page, setPage] = useState(1)
   const [snapshot, setSnapshot] = useState<MemoryListSnapshot>(EmptySnapshot)
   const currentOwner = useRef<Nullable<MemoryListOwner>>(null)
-  const provider = config?.provider ?? 'local'
-  const apiKey = config?.mem0.apiKey ?? ''
+  const provider = (personId === null ? config?.userProvider : config?.provider) ?? 'local'
+  const apiKey = provider === 'mem0' ? (config?.mem0.apiKey ?? '') : ''
   const configReady = config !== null
 
   const refresh = useCallback(async (): Promise<void> => {
     const owner = currentOwner.current
     if (!owner) return
-    const request = Symbol('person-memory-list')
+    const request = Symbol('memory-list')
     owner.request = request
     setSnapshot((current) => ({ ...current, loading: true, skipped: false, error: null }))
     try {
@@ -74,7 +70,7 @@ export function usePersonMemory(personId: string) {
         error: null,
       })
     } catch (error) {
-      log.caught('Failed to load person memory', error)
+      log.caught('Failed to load memory entries', error)
       if (currentOwner.current !== owner || owner.request !== request) return
       setSnapshot((current) => ({ ...current, loading: false, error: AppError.from(error, 'IPC') }))
     }
@@ -87,7 +83,7 @@ export function usePersonMemory(personId: string) {
       return
     }
     const owner: MemoryListOwner = {
-      request: Symbol('person-memory-context'),
+      request: Symbol('memory-list-context'),
       personId,
       provider,
       page,
@@ -102,7 +98,7 @@ export function usePersonMemory(personId: string) {
   }, [personId, provider, apiKey, page, configReady, refresh])
 
   const remove = useCallback(
-    async (request: PersonMemoryRemoveRequest): Promise<'removed' | 'not-saved' | 'unknown'> => {
+    async (request: MemoryRemoveRequest): Promise<'removed' | 'not-saved' | 'unknown'> => {
       const owner = currentOwner.current
       const visibleOwner =
         owner && owner.personId === request.personId && owner.source === request.source
@@ -126,7 +122,7 @@ export function usePersonMemory(personId: string) {
             : 'unknown'
         if (visibleOwner && currentOwner.current === visibleOwner) {
           // 已确认删除的记录不能被此前发出的读取重新放回界面。
-          visibleOwner.request = Symbol('person-memory-removed')
+          visibleOwner.request = Symbol('memory-entry-removed')
           setSnapshot((current) => ({
             ...current,
             records: current.records.filter(
@@ -138,7 +134,7 @@ export function usePersonMemory(personId: string) {
         }
         return 'removed'
       } catch (error) {
-        log.caught('Failed to remove person memory', error, {
+        log.caught('Failed to remove memory entry', error, {
           personId: request.personId,
           id: request.id,
         })

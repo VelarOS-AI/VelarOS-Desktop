@@ -106,7 +106,7 @@ class StoragePathService implements StoragePathServiceApi {
 
   /**
    * 长期记忆库的根目录：一个作用域一个子目录，一条记忆一个 Markdown 文件（Platform ADR 0010）。
-   * 不预建，记忆库第一次写入时才建。
+   * 本机用户首次绑定时为此目录签发稳定的记忆身份。
    */
   public getMemoryDir(): string {
     return join(this.getRootDir(), StoragePaths.LONG_TERM_MEMORY_DIR)

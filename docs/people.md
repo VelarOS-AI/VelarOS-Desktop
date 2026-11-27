@@ -1,6 +1,6 @@
 # People：人才库与本机人员
 
-本文汇总 People 第一版的产品决策和当前实现边界，供其他会话独立接手。代码布局、开发命令与规范分别见 [架构](architecture.md)、[开发约定](development.md) 和 [代码规范](code-standard.md)。记忆提供方的详细合同见 [人员长期记忆](memory.md)。
+本文汇总 People 第一版的产品决策和当前实现边界，供其他会话独立接手。代码布局、开发命令与规范分别见 [架构](architecture.md)、[开发约定](development.md) 和 [代码规范](code-standard.md)。记忆提供方的详细合同见 [长期记忆](memory.md)。
 
 ## 产品目标
 
@@ -109,7 +109,7 @@ Mem0 Cloud 是当前主要的第三方记忆接入方案，使用其托管服务
 
 **提供方故障直接跳过该记忆操作，不自动切换、混读、双写、同步、重试提交或故障补写。** 读取失败不阻断正常任务，写入失败如实表示未保存。权限、账号失效、取消与身份错误继续按原有机制处理，不能当作普通记忆故障忽略。
 
-切换提供方不迁移数据。Mem0 的受理与完成分别展示，不把已受理请求报告为已完成。当前模型通过 `velaros:person-memory` 使用 `recall`、`remember`、`remove` 和 `status`；不再运行旧版后台归档提取和采集重试系统。
+切换提供方不迁移数据。Mem0 的受理与完成分别展示，不把已受理请求报告为已完成。当前模型通过 `velaros:long-term-memory` 使用 `recall`、`remember`、`remove` 和 `status`；不再运行旧版后台归档提取和采集重试系统。
 
 关闭记忆后，新执行禁止发现和调用该模块，也不访问任何提供方。会话历史、运行恢复和模型上下文继续存在，它们不属于人员长期记忆适配器。
 
@@ -146,7 +146,7 @@ Desktop 通过公开包入口消费固定发行快照，不修改依赖内部实
 | 会话组织与持久化 | `src/renderer/src/hooks/chat/state/session/` |
 | 实际执行与固定绑定 | `ConversationRuntime`、`WorkspaceSession`、`ConversationSessionStore` |
 | 资源视图 | `ExecutionResourcesControl`、`ChatPage`、现有文件与浏览器 Stage |
-| 记忆提供方 | `MemoryService`、`PersonMemory`、`LocalPersonMemory`、`Mem0CloudMemory` |
+| 记忆提供方 | `MemoryService`、`MemoryBinding`、`LocalMemory`、`Mem0CloudMemory` |
 
 相关验证覆盖匿名基础聊天、公开人才库、实际招募、人物绑定与切换、跨会话与重启记忆、时间线分页和删除、人物子任务、已有会话协作，以及简历更新、下架、空目录和人才库离线时的真实人物执行。Mem0 协议场景使用提供方 I/O 模拟，未使用真实云端凭据，不能据此宣称 Mem0 Cloud 实连验收完成。
 

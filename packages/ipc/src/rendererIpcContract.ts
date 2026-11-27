@@ -88,10 +88,10 @@ import type {
   VelarHookGuideBubbleResult,
 } from './desktopHookContracts'
 import type {
-  PersonMemoryListRequest,
-  PersonMemoryReadResult,
-  PersonMemoryRemoveRequest,
-  PersonMemoryWriteReceipt,
+  MemoryListRequest,
+  MemoryReadResult,
+  MemoryRemoveRequest,
+  MemoryWriteReceipt,
 } from './desktopMemoryContracts'
 import type { Person, PersonCreateRequest, PersonTemplate } from './desktopPeopleContracts'
 import {
@@ -298,10 +298,8 @@ interface RendererIpcMethodTable {
   onFeaturesChanged: (cb: () => void) => () => void
   listCapabilityPermissions: () => Promise<Result<readonly PluginPermissionStatus[]>>
   requestCapabilityPermission: (id: PluginPermissionId) => Promise<Result<PluginPermissionStatus>>
-  listMemoryEntries: (request: PersonMemoryListRequest) => Promise<Result<PersonMemoryReadResult>>
-  removeMemoryEntry: (
-    request: PersonMemoryRemoveRequest
-  ) => Promise<Result<PersonMemoryWriteReceipt>>
+  listMemoryEntries: (request: MemoryListRequest) => Promise<Result<MemoryReadResult>>
+  removeMemoryEntry: (request: MemoryRemoveRequest) => Promise<Result<MemoryWriteReceipt>>
 
   // Models
   listProviderModels: (request: ListProviderModelsRequest) => Promise<Result<ProviderModelCatalog>>

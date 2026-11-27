@@ -237,6 +237,7 @@ void test('normalization drops retired context, embedding and memory settings', 
   assert.deepEqual(result.system.memory, {
     enabled: false,
     provider: 'local',
+    userProvider: 'local',
     mem0: { apiKey: '' },
   })
 })
@@ -251,7 +252,7 @@ void test('settings written by an older version lose the retired items and keep 
       ...written,
       system: {
         ...written.system,
-        memory: { enabled: false },
+        memory: { enabled: false, provider: 'mem0' },
         advancedRuntime: {
           ...written.system.advancedRuntime,
           maxConcurrentSubAgents: 6,
@@ -271,6 +272,8 @@ void test('settings written by an older version lose the retired items and keep 
   const store = f.store.store
   assert.deepEqual(Object.keys(store).sort(), ['browser', 'chat', 'system'])
   assert.equal(store.system.memory.enabled, false)
+  assert.equal(store.system.memory.provider, 'mem0')
+  assert.equal(store.system.memory.userProvider, 'local')
   assert.equal(store.system.advancedRuntime.permissionConfirmationMode, 'standard-open')
   assert.equal(store.system.advancedRuntime.toolProtocol, 'text')
   assert.equal(Object.hasOwn(store.system, 'mcpServers'), false)

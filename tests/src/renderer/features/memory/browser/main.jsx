@@ -10,7 +10,7 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'
 
 import { MemorySettingsSection } from '@/features/memory/MemorySettingsSection'
-import { PersonMemoryPanel } from '@/features/memory/PersonMemoryPanel'
+import { MemoryPanel } from '@/features/memory/MemoryPanel'
 
 const requests = []
 const unhandled = []
@@ -34,7 +34,7 @@ function publishMemory(patch, saving = false) {
 
 config = {
   memory: {
-    config: { enabled: false, provider: 'local', mem0: { apiKey: '' } },
+    config: { enabled: false, provider: 'local', userProvider: 'local', mem0: { apiKey: '' } },
     isReady: true,
     isLoading: false,
     isSaving: false,
@@ -66,10 +66,10 @@ window.memoryProof = {
         surface === 'settings' ? (
           <MemorySettingsSection />
         ) : (
-          <PersonMemoryPanel
+          <MemoryPanel
             key={surface}
             personId={surface === 'other' ? 'other-person' : 'f11d45b8-ae41-4db6-97de-c9b89d89c12a'}
-            personName={surface === 'other' ? 'Sam' : 'Alex'}
+            title={surface === 'other' ? 'Sam' : 'Alex'}
           />
         )
       )

@@ -59,6 +59,7 @@ const {
   ConversationFixturePerson,
   createConversationFixtureIdentity,
   AgentFeedbackService,
+  MemoryService,
   FeatureService,
   FeatureImport,
   PluginStore,
@@ -1329,15 +1330,16 @@ test(
           }
         } else if (call === 2) {
           assert(input.instructions.includes('CHILD_SKILL_CONTEXT'))
-          assert(input.instructions.includes('CHILD_PRIVATE_MEMORY'))
+          assert(input.materials.some(({ text }) => text.includes('CHILD_PRIVATE_MEMORY')))
+          assert(input.instructions.includes('velaros:long-term-memory'))
           assert(!input.instructions.includes('ROOT_SKILL_CONTEXT'))
-          assert(!input.instructions.includes('ROOT_PRIVATE_MEMORY'))
+          assert(!input.materials.some(({ text }) => text.includes('ROOT_PRIVATE_MEMORY')))
           yield {
             type: 'text',
             text: execute(
               input,
               `
-        import assert from 'node:assert/strict';import {recall,remember} from 'velaros:person-memory';
+        import assert from 'node:assert/strict';import {recall,remember} from 'velaros:long-term-memory';
           import {writeFile} from 'node:fs/promises';import {query} from 'velaros:code';
           await writeFile('person-code.ts','export const answer = 42;');
           assert.ok(await query({intent:'outline',path:'person-code.ts'}));
@@ -1358,7 +1360,7 @@ test(
             return person
           },
         },
-        memory: async (id) => {
+        memoryForRun: () => async (id) => {
           const source = id === childId ? 'child-person' : 'root-person'
           return {
             provider: 'local',
@@ -1412,6 +1414,145 @@ test(
 )
 
 test(
+  'regular conversations recall saved memory across sessions and select a new scope on member changes',
+  { timeout: 30000 },
+  async (t) => {
+    const otherMember = { ...ConversationFixturePerson, id: '65687e49-d8f8-4faf-8a57-2393488d4887' }
+    const members = [ConversationFixturePerson, otherMember]
+    const people = {
+      list: async () => members,
+      get: async (id) => {
+        const member = members.find((person) => person.id === id)
+        assert(member, id)
+        return member
+      },
+    }
+    const settings = {
+      enabled: true,
+      provider: 'local',
+      userProvider: 'local',
+      mem0: { apiKey: '' },
+    }
+    const userFact = '普通对话约定是先写结论再列风险'
+    const memberFact = '成员约定是按项目汇报'
+    let phase
+    let firstFrame
+    const f = await fixture(
+      t,
+      async function* (input, _signal, call) {
+        if (call !== firstFrame) {
+          yield { type: 'text', text: done(input, '记忆操作完成。') }
+        } else {
+          assert.match(input.instructions, /当新会话的第一条请求依赖过往背景/)
+          const environment = JSON.parse(input.materials[0].text).partitions.runtime.environment
+          const memories = JSON.parse(environment.longTermMemory ?? '[]')
+          assert.deepEqual(
+            memories.map((record) => record.content),
+            phase.prefetched
+          )
+          if (phase.save || phase.recall) {
+            yield {
+              type: 'text',
+              text: execute(
+                input,
+                phase.save
+                  ? `import assert from 'node:assert/strict';
+                     import {remember} from 'velaros:long-term-memory';
+                     const receipt=await remember({title:'周报格式',tags:['周报'],content:${JSON.stringify(phase.save)}});
+                     assert.equal(receipt.status,'completed');assert.equal(receipt.references.length,1);console.log('MEMORY-ROUNDTRIP-OK');`
+                  : `import assert from 'node:assert/strict';
+                     import {recall} from 'velaros:long-term-memory';
+                     const found=await recall({query:'周报格式'});
+                     assert.deepEqual(found.records.map(record=>record.content),${JSON.stringify(phase.recall)});console.log('MEMORY-ROUNDTRIP-OK');`
+              ),
+            }
+          } else yield { type: 'text', text: done(input, '已核对本轮的记忆范围。') }
+        }
+        yield { type: 'finish', reason: 'stop' }
+      },
+      {
+        people,
+        memoryForRun: () => memory.forRun(),
+      }
+    )
+    const memory = new MemoryService({
+      root: join(f.options.dataDir, 'memory-fixture'),
+      settings: () => settings,
+      people,
+      http: { requestJson: async () => assert.fail('Local memory must not use HTTP') },
+    })
+    const member = ConversationFixturePerson.id
+    const scenarios = [
+      {
+        sessionId: 'plain-one',
+        personId: null,
+        text: '记住周报格式',
+        prefetched: [],
+        save: userFact,
+      },
+      {
+        sessionId: 'plain-two',
+        personId: null,
+        text: '请按之前约定的顺序写一份周报',
+        prefetched: [userFact],
+      },
+      {
+        sessionId: 'plain-two',
+        personId: member,
+        text: '记住周报格式',
+        prefetched: [],
+        save: memberFact,
+      },
+      {
+        sessionId: 'member-reopen',
+        personId: member,
+        text: '这次也照那个惯例',
+        prefetched: [],
+        recall: [memberFact],
+      },
+      {
+        sessionId: 'plain-two',
+        personId: otherMember.id,
+        text: '请按之前约定的顺序写一份周报',
+        prefetched: [],
+        recall: [],
+      },
+      {
+        sessionId: 'plain-two',
+        personId: null,
+        text: '请按之前约定的顺序写一份周报',
+        prefetched: [userFact],
+      },
+    ]
+    for (phase of scenarios) {
+      firstFrame = f.frames.length + 1
+      const eventStart = f.events.length
+      const run = f.runtime.resolve(phase.sessionId).submit({
+        ...request(f.workspace, phase.text),
+        sessionId: phase.sessionId,
+        personId: phase.personId,
+      })
+      await run.accepted
+      await run.completed
+      const events = f.events.slice(eventStart)
+      assert(
+        events.some((event) => event.payload?.kind === 'done'),
+        JSON.stringify(events)
+      )
+      if (phase.save || phase.recall) assert(JSON.stringify(events).includes('MEMORY-ROUNDTRIP-OK'))
+    }
+    assert.deepEqual(
+      (await memory.listEntries({ personId: null })).records.map((entry) => entry.content),
+      [userFact]
+    )
+    assert.deepEqual(
+      (await memory.listEntries({ personId: member })).records.map((entry) => entry.content),
+      [memberFact]
+    )
+  }
+)
+
+test(
   'anonymous child execution cannot read its parent Person memory',
   { timeout: 30000 },
   async (t) => {
@@ -1434,16 +1575,17 @@ test(
             ),
           }
         else if (call === 2) {
-          assert(!input.instructions.includes('ROOT_PERSON_PRIVATE_MEMORY'))
+          assert(!input.materials.some(({ text }) => text.includes('ROOT_PERSON_PRIVATE_MEMORY')))
+          assert(!input.instructions.includes('velaros:long-term-memory'))
           yield {
             type: 'text',
             text: execute(
               input,
               `
         import assert from 'node:assert/strict';
-        import {writeFile} from 'node:fs/promises';
-        import {recall} from 'velaros:person-memory';
-        await assert.rejects(recall({query:'CHILD_MEMORY_QUERY'}),error=>error.code==='UNAVAILABLE');
+        import {readFile,writeFile} from 'node:fs/promises';import {join} from 'node:path';
+        const catalog=JSON.parse(await readFile(join(process.env.VELAROS_HOST_DIR,'index.json'),'utf8'));
+        assert(!catalog.capabilities.some(item=>item.module==='velaros:long-term-memory'));
         await writeFile('anonymous-memory.txt','isolated');
       `
             ),
@@ -1452,7 +1594,7 @@ test(
         yield { type: 'finish', reason: 'stop' }
       },
       {
-        memory: async () => ({
+        memoryForRun: () => async () => ({
           provider: 'local',
           source: 'root-person',
           recall: async (query) => {
@@ -1484,7 +1626,7 @@ test(
     await run.accepted
     await run.completed
     assert.equal(await readFile(join(f.workspace, 'anonymous-memory.txt'), 'utf8'), 'isolated')
-    assert(!reads.includes('CHILD_MEMORY_QUERY'))
+    assert.deepEqual(reads, ['检查工作区'])
     assert(
       f.events.some((event) => event.payload?.kind === 'done'),
       JSON.stringify(f.events)
@@ -1603,7 +1745,7 @@ test(
               input,
               `import assert from 'node:assert/strict';
               import {commit, undo} from 'velaros:project'; import {execa} from 'execa';import {output} from 'velaros';
-              import {recall,status} from 'velaros:person-memory';
+              import {recall,status} from 'velaros:long-term-memory';
               await commit({changes:[{path:'hello.txt',oldText:'before',newText:'after'}]});
               output((await execa(process.execPath,['-e',"require('node:fs').writeFileSync('shell-proof.txt','verified')"])).exitCode);
               const memory=await recall({query:'首次执行的人员记忆'});
@@ -1618,7 +1760,7 @@ test(
             text: execute(
               input,
               `import assert from 'node:assert/strict';
-              import {recall,status} from 'velaros:person-memory';
+              import {recall,status} from 'velaros:long-term-memory';
               const memory=await recall({query:'重新打开后的人员记忆'});
               assert.equal(memory.provider,'mem0');
               assert.equal(typeof status,'function');
@@ -1633,12 +1775,7 @@ test(
               `import assert from 'node:assert/strict';
               import {readFile,writeFile} from 'node:fs/promises';import {join} from 'node:path';
               const catalog=JSON.parse(await readFile(join(process.env.VELAROS_HOST_DIR,'index.json'),'utf8'));
-              const moduleId='velaros:person-memory';
-              assert.equal(catalog.capabilities.some(item=>item.module===moduleId),true);
-              await assert.rejects(async()=>{
-                const memory=await import(moduleId);
-                await memory.recall({query:'记忆禁用后不允许读取'});
-              },error=>error.code==='UNAVAILABLE');
+              assert(!catalog.capabilities.some(item=>item.module==='velaros:long-term-memory'));
               await writeFile('memory-disabled.txt','disabled');
               console.log('PERSON-MEMORY-DISABLED');`
             ),
@@ -1647,30 +1784,33 @@ test(
         yield { type: 'finish', reason: 'stop' }
       },
       {
-        memory: async (personId) => {
+        memoryForRun: () => {
           const provider = memoryProvider
-          assert.equal(personId, ConversationFixturePerson.id)
-          await f.options.people.get(personId)
           if (provider === 'disabled') return undefined
-          const source = `${provider}:fixture-person-memory`
-          // 只替换提供方 I/O；本机人物归属和执行取消仍走真实夹具合同。
-          return Object.freeze({
-            provider,
-            source,
-            recall: async (query, signal) => {
-              signal?.throwIfAborted()
-              memoryReads.push({ provider, personId, query })
-              return { provider, source, status: 'completed', records: [] }
-            },
-            list: async () => assert.fail('This execution does not browse stored memories'),
-            remember: async () => assert.fail('This execution does not write memories'),
-            remove: async () => assert.fail('This execution does not remove memories'),
-            ...(provider === 'mem0'
-              ? {
-                  status: async () => assert.fail('This execution has not submitted a cloud event'),
-                }
-              : {}),
-          })
+          return async (personId) => {
+            assert.equal(personId, ConversationFixturePerson.id)
+            await f.options.people.get(personId)
+            const source = `${provider}:fixture-person-memory`
+            // 只替换提供方 I/O；本机人物归属和执行取消仍走真实夹具合同。
+            return Object.freeze({
+              provider,
+              source,
+              recall: async (query, signal) => {
+                signal?.throwIfAborted()
+                memoryReads.push({ provider, personId, query })
+                return { provider, source, status: 'completed', records: [] }
+              },
+              list: async () => assert.fail('This execution does not browse stored memories'),
+              remember: async () => assert.fail('This execution does not write memories'),
+              remove: async () => assert.fail('This execution does not remove memories'),
+              ...(provider === 'mem0'
+                ? {
+                    status: async () =>
+                      assert.fail('This execution has not submitted a cloud event'),
+                  }
+                : {}),
+            })
+          }
         },
         control: async (options) => {
           const handle = await new WorkspaceSession({

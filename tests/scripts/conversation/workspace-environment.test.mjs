@@ -133,14 +133,10 @@ test('基础会话挂载可用能力，不根据项目展示绑定追加工作�
     await t.test(project ? '绑定项目' : '基础会话', async (t) => {
       const { handle, frames } = await open(t, project)
       const modules = await catalog(handle)
-      for (const id of [
-        'velaros:features',
-        'velaros:person-memory',
-        'velaros:project',
-        'velaros:browser',
-      ])
+      for (const id of ['velaros:features', 'velaros:project', 'velaros:browser'])
         assert(modules.includes(id), id)
       assert(!modules.includes('velaros:skills'))
+      assert(!modules.includes('velaros:long-term-memory'))
       for await (const event of handle.session.submit('确认执行环境'))
         assert.notEqual(event.type, 'error', JSON.stringify(event))
       assert.match(frames[0].instructions, /Node.js ESM/)

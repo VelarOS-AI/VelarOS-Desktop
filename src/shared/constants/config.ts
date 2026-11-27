@@ -38,7 +38,7 @@ export const DefaultSystemConfig: SystemConfig = {
   providerRuntimeConfigs: createDesktopDefaultProviderRuntimeConfigs(),
   openRouter: { useFreeModelsForDebug: false },
   auxiliaryModels: createDefaultAuxiliaryModelConfigs(),
-  memory: { enabled: true, provider: 'local', mem0: { apiKey: '' } },
+  memory: { enabled: true, provider: 'local', userProvider: 'local', mem0: { apiKey: '' } },
   advancedRuntime: {
     toolProtocol: 'auto',
     productAnalyticsEnabled: true,

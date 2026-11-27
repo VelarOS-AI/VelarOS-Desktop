@@ -1,4 +1,4 @@
-// 用途：验证成员记忆侧栏的分页、过期回执与固定来源删除，设置不读取成员记忆。
+// 用途：验证本机用户与成员时间线、提供方切换及原引用删除。
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
@@ -180,6 +180,40 @@ test(
         await complete(providerChange.index, { data: undefined })
         await page.getByLabel('people.memorySettings.apiKey', { exact: true }).waitFor()
         assert.equal((await snapshot()).requests.length, beforeSettings + 1)
+
+        const mine = await next(
+          () => page.getByRole('button', { name: 'people.memory.view', exact: true }).click(),
+          'entries'
+        )
+        assert.deepEqual(mine.input, { personId: null, page: 1, pageSize: 20 })
+        await complete(mine.index, { data: read('local', 'local:user', 'U') })
+        await page.getByText('Memory U', { exact: true }).waitFor()
+        await page
+          .getByRole('button', { name: 'people.memorySettings.remove', exact: true })
+          .click()
+        const myDialog = page.getByRole('dialog', {
+          name: 'people.memorySettings.removeTitle',
+          exact: true,
+        })
+        const removeMine = await next(
+          () =>
+            myDialog
+              .getByRole('button', { name: 'people.memorySettings.remove', exact: true })
+              .click(),
+          'remove'
+        )
+        assert.deepEqual(removeMine.input, { personId: null, source: 'local:user', id: 'U' })
+        await complete(removeMine.index, {
+          data: {
+            provider: 'local',
+            source: 'local:user',
+            status: 'completed',
+            removed: true,
+            references: [{ source: 'local:user', id: 'U' }],
+          },
+        })
+        await myDialog.waitFor({ state: 'hidden' })
+        assert.equal(await page.getByText('Memory U', { exact: true }).count(), 0)
         await proof('unmount')
         assert.deepEqual((await snapshot()).unhandled, [])
         assert.deepEqual(errors, [])

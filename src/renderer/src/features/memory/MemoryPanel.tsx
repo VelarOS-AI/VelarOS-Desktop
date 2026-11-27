@@ -1,8 +1,8 @@
-// 成员档案中的记忆时间线，按更新时间展示条目并保留原始来源删除确认。
+// 本机用户和成员共用的记忆时间线，按更新时间展示条目并保留原始来源删除确认。
 import { type ReactElement, useEffect, useId, useState } from 'react'
 import { ArrowClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowClockwise'
 import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash'
-import type { PersonMemoryProviderId, PersonMemoryRemoveRequest } from '@velaros/ipc'
+import type { MemoryProviderId, MemoryRemoveRequest } from '@velaros/ipc'
 
 import { StyleUtils } from '@velaros-ai/ui/lib/styleUtils'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
@@ -16,14 +16,14 @@ import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
 import type { MessageKey } from '@/i18n/messages/index'
 
-import { usePersonMemory } from './usePersonMemory'
+import { useMemoryEntries } from './useMemoryEntries'
 
-import styles from '@/styles/features/PersonMemoryPanel.module.css'
+import styles from '@/styles/features/MemoryPanel.module.css'
 
 interface MemoryRemoval {
   token: symbol
-  request: PersonMemoryRemoveRequest
-  provider: PersonMemoryProviderId
+  request: MemoryRemoveRequest
+  provider: MemoryProviderId
   title: string
   submitting: boolean
   issue: Nullable<'not-saved' | 'unknown'>
@@ -37,15 +37,15 @@ const MemoryTypeLabels: Record<MemoryType, MessageKey> = {
   reference: 'settings.memoryTypeReference',
 }
 
-export function PersonMemoryPanel({
+export function MemoryPanel({
   personId,
-  personName,
+  title,
 }: {
-  personId: string
-  personName: string
+  personId: Nullable<string>
+  title: string
 }): ReactElement {
   const { t, locale } = useI18n()
-  const memory = usePersonMemory(personId)
+  const memory = useMemoryEntries(personId)
   const heading = useId()
   const [removal, setRemoval] = useState<Nullable<MemoryRemoval>>(null)
   const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
@@ -74,7 +74,7 @@ export function PersonMemoryPanel({
     <section className={cx('panel')} aria-labelledby={heading}>
       <div className={cx('header')}>
         <div>
-          <h2 id={heading}>{t('people.memory.title', { name: personName })}</h2>
+          <h2 id={heading}>{title}</h2>
           <p>
             {t('people.memory.timeline')} ·{' '}
             {t(
@@ -138,7 +138,7 @@ export function PersonMemoryPanel({
                     label={t('people.memorySettings.remove')}
                     onClick={() =>
                       setRemoval({
-                        token: Symbol('person-memory-removal'),
+                        token: Symbol('memory-entry-removal'),
                         request: { personId, ...entry.reference },
                         provider: memory.provider,
                         title: entry.title,
@@ -207,7 +207,7 @@ export function PersonMemoryPanel({
         }
       >
         <p className={cx('removalTarget')}>
-          {personName} ·{' '}
+          {title} ·{' '}
           {t(
             removal?.provider === 'mem0'
               ? 'people.memorySettings.mem0'

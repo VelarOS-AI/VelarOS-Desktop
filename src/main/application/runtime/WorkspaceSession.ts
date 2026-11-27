@@ -67,6 +67,7 @@ import type {
 
 import { userFacingError } from '../../../shared/UserFacingError'
 import { AgentFeedbackCapability } from '../../domain/rules/AgentFeedbackCapability'
+import { LongTermMemoryModuleId } from '../../domain/rules/MemoryEntryRules'
 import type {
   ConversationControlHandle,
   ConversationControlOptions,
@@ -77,7 +78,7 @@ import { createWorkspaceProjectResolver } from '../../infrastructure/storage/Wor
 import { rejectedReasons } from '../../utils/async'
 import { sha256Hex } from '../../utils/storage'
 import { createAgentConsoleModule } from '../services/AgentConsoleService'
-import { createPersonMemoryModule } from '../services/PersonMemoryModule'
+import { createMemoryModule } from '../services/MemoryModule'
 import { bindContextPerson } from '../state/ConversationContextOwners'
 
 import { createConversationBrowserModules } from './ConversationBrowserModules'
@@ -125,12 +126,6 @@ export class WorkspaceSession {
           key: 'errors.conversation.executionRootRequired',
         }
       )
-    const memory = options.memory
-    const person = options.person
-    if (memory && !person)
-      throw userFacingError('VALIDATION', 'Person memory requires a verified person.', {
-        key: 'errors.people.sessionPersonRequired',
-      })
     let session: VelarosSession | undefined
     let runtime: VelarosRuntime | undefined
     let storage: ContextStorage | undefined
@@ -176,13 +171,11 @@ export class WorkspaceSession {
       const features = this.dependencies.features
       const registry = features?.runtime
       const hostModules: Record<string, OperationModuleDefinition> = {}
-      const personMemoryModule = createPersonMemoryModule(
-        options.sessionId,
-        (sessionId) => contexts.get(sessionId).memory
-      )
-      const modules: Array<NonNullable<VelarosRuntimeOptions['modules']>[number]> = []
-      modules.push(personMemoryModule)
-      modules.push(createAgentConsoleModule(this.dependencies.shells, options.sessionId, shellRoot))
+      // Platform 持久化挂载身份；记忆开关只控制当前执行的发现与派发。
+      const modules: Array<NonNullable<VelarosRuntimeOptions['modules']>[number]> = [
+        createMemoryModule(options.sessionId, (sessionId) => contexts.memoryFor(sessionId)),
+        createAgentConsoleModule(this.dependencies.shells, options.sessionId, shellRoot),
+      ]
       const shell = this.dependencies.shells.host(shellRoot)
 
       if (skills && features)
@@ -436,6 +429,8 @@ export class WorkspaceSession {
           snapshots: projectSnapshots,
         },
         modules: mountedModules,
+        moduleAccess: (sessionId, moduleId) =>
+          moduleId !== LongTermMemoryModuleId || Boolean(contexts.memoryFor(sessionId)),
         limits: { turns: Number.MAX_SAFE_INTEGER },
         modelTools: {
           maxChildren: Number.MAX_SAFE_INTEGER,
