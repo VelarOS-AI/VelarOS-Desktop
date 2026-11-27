@@ -116,3 +116,38 @@ void test('媒体完成替换原占位，快照只保存本地媒体引用', () 
   assert.deepEqual(snapshot.timeline.messages[0]!.blocks, [completed])
   assert.deepEqual(snapshot.payloads, {})
 })
+
+void test('图片乱序完成时逐张排到未完成占位左侧，快照保留完成顺序', () => {
+  let session = createSession({ id: 'image-completion-order' })
+  const prompts = [1, 2, 3].map((number): MediaGenerationBlock => ({
+    type: 'media-generation',
+    id: `00000000-0000-0000-0000-00000000000${number}`,
+    kind: 'image',
+    status: 'generating',
+  }))
+  const apply = (block: MediaGenerationBlock): void => {
+    session = applyNoticeToSession(session, {
+      type: 'notice',
+      kind: 'conversation-media',
+      payload: { runId: 'images', block },
+    })
+  }
+  for (const pending of prompts) apply(pending)
+  const [first, second, third] = prompts
+  const ready = (block: MediaGenerationBlock): MediaGenerationBlock => ({
+    ...block,
+    status: 'ready',
+    src: `velaros-media://generated/0123456789abcdef0123456789abcdef/${block.id}.png`,
+  })
+  apply(ready(third!))
+  assert.deepEqual(session.messages[0]!.blocks, [ready(third!), first, second])
+  apply(ready(second!))
+  apply(ready(first!))
+  apply(ready(third!))
+  const snapshot = serializeSessionForDiskSnapshot(session)
+  assert.deepEqual(snapshot.timeline.messages[0]!.blocks, [
+    ready(third!),
+    ready(second!),
+    ready(first!),
+  ])
+})

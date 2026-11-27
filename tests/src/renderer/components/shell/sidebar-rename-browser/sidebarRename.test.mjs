@@ -107,7 +107,10 @@ test(
       await page.evaluate(() => window.sidebarRenameProof.mount(true))
       const row = page.locator('[data-sidebar-session-keyboard-item="session:R1"]').locator('..')
       const marquee = row.locator('.velar-marquee-text')
-      await row.hover()
+      const restingLine = await marquee.evaluate((element) =>
+        element.firstElementChild.firstElementChild.getBoundingClientRect().toJSON()
+      )
+      await marquee.hover()
       await marquee.locator('[aria-hidden="true"]').waitFor({ state: 'visible' })
       const loop = await marquee.evaluate((element) => {
         const track = element.firstElementChild
@@ -116,11 +119,17 @@ test(
         animation.pause()
         animation.currentTime = 0
         const width = element.getBoundingClientRect().width
+        const line = first.getBoundingClientRect().toJSON()
         const gap = second.getBoundingClientRect().left - first.getBoundingClientRect().right
         animation.currentTime = animation.effect.getTiming().duration - 0.01
         const seam = second.getBoundingClientRect().left - element.getBoundingClientRect().left
-        return { width, gap, seam }
+        // 位移轨道不能再被浏览器滚动，否则两种位移会叠加。
+        element.scrollLeft = 15
+        return { width, line, gap, seam, scrollLeft: element.scrollLeft }
       })
+      assert.equal(loop.line.height, restingLine.height, JSON.stringify(loop))
+      assert.ok(Math.abs(loop.line.top - restingLine.top) < 1, JSON.stringify(loop))
+      assert.equal(loop.scrollLeft, 0)
       assert.ok(loop.gap > 0 && loop.gap < loop.width / 2, JSON.stringify(loop))
       assert.ok(Math.abs(loop.seam) < 1, JSON.stringify(loop))
       await page.emulateMedia({ reducedMotion: 'reduce' })

@@ -2,6 +2,7 @@ import {
   type ChatStreamNoticeEvent,
   type InteractionBlock,
   isContentBlock,
+  type MediaGenerationBlock,
   type WidgetBlock,
 } from '@velaros/ipc/protocol'
 
@@ -52,13 +53,7 @@ export function applyNoticeToSession(
         payload.block.type !== 'media-generation'
       )
         return session
-      const { runId, block } = payload
-      return updateRunMessage(session, runId, (blocks) => {
-        const index = blocks.findIndex(
-          (item) => item.type === 'media-generation' && item.id === block.id
-        )
-        return index >= 0 ? replaceAt(blocks, index, block) : [...blocks, block]
-      })
+      return applyConversationMediaToSession(session, payload.runId, payload.block)
     }
     case ConversationAgentNotice:
       return applyConversationAgentToSession(session, event.payload)
@@ -74,6 +69,42 @@ export function applyNoticeToSession(
     default:
       return session
   }
+}
+
+/** 图片按完成顺序排在当前图片组的占位前面，结算时保留原消息段。 */
+function applyConversationMediaToSession(
+  session: ChatSession,
+  runId: string,
+  block: MediaGenerationBlock
+): ChatSession {
+  for (const messageIndex of runSegmentIndexes(session.messages, runId)) {
+    const message = session.messages[messageIndex]!
+    const index = message.blocks.findIndex(
+      (item) => item.type === 'media-generation' && item.id === block.id
+    )
+    if (index < 0) continue
+    const blocks = replaceAt(message.blocks, index, block)
+    if (block.kind === 'image' && block.status === 'ready') {
+      let target = index
+      while (target > 0) {
+        const preceding = blocks[target - 1]!
+        if (
+          preceding.type !== 'media-generation' ||
+          preceding.kind !== 'image' ||
+          preceding.status === 'ready'
+        )
+          break
+        target -= 1
+      }
+      if (target !== index) {
+        blocks.splice(index, 1)
+        blocks.splice(target, 0, block)
+      }
+    }
+    const messages = session.messages.with(messageIndex, { ...message, blocks })
+    return { ...session, messages, updatedAt: Date.now() }
+  }
+  return updateRunMessage(session, runId, (blocks) => [...blocks, block])
 }
 
 /** 小部件：按交来的先后接在运行消息后面，同一个小部件的重放原位替换。 */
