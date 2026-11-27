@@ -248,3 +248,93 @@ void test('Desktop preserves received usage after cancellation while stopping su
   })
   await assert.rejects(iterator.next(), { name: 'AbortError' })
 })
+
+void test('an initial gateway 403 tries the other protocol once and keeps it after completion', async () => {
+  const { driver, limits } = fixture()
+  driver.stream = async function* () {
+    yield { type: 'error', code: 'provider', message: 'Forbidden', httpStatus: 403 }
+  }
+  let resolved = 0
+  let saved = 0
+  let registered = 0
+  const alternate: ModelDriver = {
+    ...driver,
+    id: 'openai-responses/unknown-model',
+    async *stream() {
+      yield { type: 'text', text: 'OK' }
+      assert.equal(saved, resolved - 1)
+      yield { type: 'finish', reason: 'stop' }
+    },
+  }
+  const model = new ConversationModelDriver(driver, limits, undefined, {
+    resolve: async () => {
+      resolved++
+      return alternate
+    },
+    onSuccess: () => {
+      saved++
+    },
+  })
+  const signal = new AbortController().signal
+  const result = await Array.fromAsync(
+    model.stream(Request, signal, async () => {
+      registered++
+    })
+  )
+  assert.deepEqual(result, [
+    { type: 'text', text: 'OK' },
+    { type: 'finish', reason: 'stop' },
+  ])
+  assert.equal(model.id, alternate.id)
+  assert.equal(registered, 1)
+  assert.equal(saved, 1)
+  alternate.stream = async function* () {
+    yield { type: 'finish', reason: 'stop' }
+  }
+  await Array.fromAsync(model.stream(Request, signal))
+  assert.equal(resolved, 1)
+  assert.equal(saved, 1)
+})
+
+void test('a gateway failure after output leaves the current protocol in use', async () => {
+  const { driver, limits } = fixture()
+  driver.stream = async function* () {
+    yield { type: 'text', text: 'partial' }
+    yield { type: 'error', code: 'provider', message: 'Forbidden', httpStatus: 403 }
+  }
+  const model = new ConversationModelDriver(driver, limits, undefined, {
+    resolve: async () => assert.fail('partial output must prevent fallback'),
+    onSuccess: () => assert.fail('no protocol change'),
+  })
+  const results = await Array.fromAsync(model.stream(Request, new AbortController().signal))
+  assert.deepEqual(
+    results.map((event) => event.type),
+    ['text', 'error']
+  )
+})
+
+void test('a failed alternate does not become the preferred gateway protocol', async () => {
+  const { driver, limits } = fixture()
+  const refusal = {
+    type: 'error',
+    code: 'provider',
+    message: 'Forbidden',
+    httpStatus: 403,
+  } as const
+  driver.stream = async function* () {
+    yield refusal
+  }
+  let resolved = 0
+  const model = new ConversationModelDriver(driver, limits, undefined, {
+    resolve: async () => {
+      resolved++
+      return { ...driver, id: 'openai-responses/unknown-model' }
+    },
+    onSuccess: () => assert.fail('rejected requests cannot change settings'),
+  })
+  const signal = new AbortController().signal
+  assert.deepEqual(await Array.fromAsync(model.stream(Request, signal)), [refusal])
+  assert.deepEqual(await Array.fromAsync(model.stream(Request, signal)), [refusal])
+  assert.equal(model.id, driver.id)
+  assert.equal(resolved, 1)
+})

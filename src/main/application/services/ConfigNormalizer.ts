@@ -117,6 +117,7 @@ class ConfigNormalizer implements ConfigNormalizerApi {
         input?.providerRuntimeConfigs ?? [],
         persistedDynamicProviderIds
       ),
+      openAIGatewayPreference: input?.openAIGatewayPreference,
       openRouter: normalizeOpenRouterConfig(input?.openRouter),
       auxiliaryModels: this.normalizeAuxiliaryModelConfigs(input?.auxiliaryModels),
       memory: normalizeMemoryConfig(input?.memory),

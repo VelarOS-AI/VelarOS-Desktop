@@ -3,6 +3,30 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.17",
+      "releasedAt": "2026-11-27",
+      "title": {
+        "zh": "Codex CLI 网关与会话记忆",
+        "en": "Codex CLI gateway and chat memory"
+      },
+      "added": {
+        "zh": [
+          "AI 模型设置新增 Codex CLI 网关，支持 OpenAI Responses API。该预设使用与实测 Codex CLI 一致的 User-Agent。",
+          "启用记忆后，普通对话可以召回其他会话中保存的相关记忆。"
+        ],
+        "en": [
+          "Add a Codex CLI gateway for the OpenAI Responses API. The preset uses the User-Agent captured from Codex CLI.",
+          "When memory is enabled, ordinary chats can recall relevant memories saved in other chats."
+        ]
+      },
+      "fixed": {
+        "zh": ["同一网关首个请求收到 HTTP 403 时，可尝试另一种协议，并记住成功的选择。"],
+        "en": [
+          "When the first request to a gateway returns HTTP 403, retry with the other protocol and remember the successful choice."
+        ]
+      }
+    },
+    {
       "version": "0.3.16",
       "releasedAt": "2026-11-26",
       "title": {

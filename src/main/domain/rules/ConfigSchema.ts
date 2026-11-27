@@ -1,4 +1,9 @@
-import { ConfigKey, IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
+import {
+  ConfigKey,
+  IpcChannel,
+  type IpcRequestChannel,
+  OpenAIGatewayProviderIds,
+} from '@velaros/ipc'
 import { z } from 'zod'
 
 import { BrowserSearchEngineIds } from '@velaros-ai/capabilities/browser/contracts'
@@ -90,6 +95,12 @@ const PersistedChatConfigSchema = z.object({
 /** 系统配置持久化 schema；未知字段由归一化器过滤。 */
 const PersistedSystemConfigSchema = z.looseObject({
   providerRuntimeConfigs: z.array(PersistedProviderRuntimeConfigSchema).optional(),
+  openAIGatewayPreference: z
+    .object({
+      provider: z.enum(OpenAIGatewayProviderIds),
+      connectionHash: z.string().regex(/^[a-f0-9]{64}$/u),
+    })
+    .optional(),
   openRouter: PersistedOpenRouterRoutingConfigSchema.optional(),
   auxiliaryModels: z.record(z.string(), PersistedAuxiliaryModelConfigSchema).optional(),
   memory: PersistedMemoryConfigSchema.optional(),

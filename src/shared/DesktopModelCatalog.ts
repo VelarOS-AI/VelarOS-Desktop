@@ -17,6 +17,12 @@ import type {
 
 import { userFacingError } from './UserFacingError'
 
+const DesktopProviderLabels: Partial<Record<ChatProviderId, string>> = {
+  velaros: 'VelarOS',
+  'velar-dev': 'VelarOS-Dev',
+  'openai-responses': 'Codex CLI',
+}
+
 const UnsupportedDesktopProviderIds = new Set(['ollama', 'lmstudio', 'airjelly'])
 
 /** 产品供应商边界同时约束内置目录、脚本注入与历史配置。 */
@@ -63,12 +69,7 @@ export const BuiltInDesktopModelProviderPresets: readonly ModelProviderPreset[] 
           : sharedSuggestions
       return {
         ...manifest,
-        label:
-          manifest.id === 'velaros'
-            ? 'VelarOS'
-            : manifest.id === 'velar-dev'
-              ? 'VelarOS-Dev'
-              : manifest.label,
+        label: DesktopProviderLabels[manifest.id] ?? manifest.label,
         description:
           manifest.id === 'openai-compatible-gateway'
             ? '连接任意 OpenAI-compatible 聚合网关或本地服务。'
