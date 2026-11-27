@@ -3,6 +3,28 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.21",
+      "releasedAt": "2026-11-27",
+      "title": {
+        "zh": "执行过程与项目改动审核",
+        "en": "Execution activity and project review"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "将思考过程开关移到输入框的「+」菜单。将「已处理」放到执行过程开头，最终答复保持可见。",
+          "加载项目工具后，提示模型优先使用项目事务写入并保留可审核补丁。"
+        ],
+        "en": [
+          "Move the reasoning switch to the composer add menu and group processed activity before the final answer.",
+          "When project tools load, prefer project transactions so applied edits retain reviewable patches."
+        ]
+      }
+    },
+    {
       "version": "0.3.20",
       "releasedAt": "2026-11-27",
       "title": {

@@ -19,7 +19,7 @@ Desktop 负责界面、会话与本地存储、账号和模型配置；Agent 执
 
 准备 Git、Node 24.22.0、Bun 1.4.3 和 GitHub CLI（`gh`）。依赖版本以 [package.json](./package.json)、[锁文件](./bun.lock) 与 [依赖快照清单](./resources/runtime-snapshot.json) 为准。
 
-Desktop 仓库保持私有，克隆源码需要仓库访问权限。Platform 与 UI 的固定 Release 归档均已公开，快照恢复核对实际版本与校验值。不要把访问令牌写入 `.npmrc`、源码或提交记录。
+Platform 与 UI 的固定 Release 归档公开下载，快照恢复核对实际版本与校验值。不要把访问令牌写入 `.npmrc`、源码或提交记录。
 
 ```bash
 git clone https://github.com/VelarOS-AI/VelarOS-Desktop.git
