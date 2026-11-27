@@ -3,11 +3,11 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
-      "version": "0.3.21",
+      "version": "0.3.22",
       "releasedAt": "2026-11-27",
       "title": {
-        "zh": "执行过程与项目改动审核",
-        "en": "Execution activity and project review"
+        "zh": "会话执行状态与媒体布局",
+        "en": "Conversation activity and media layout"
       },
       "added": {
         "zh": [],
@@ -16,11 +16,15 @@
       "fixed": {
         "zh": [
           "将思考过程开关移到输入框的「+」菜单。将「已处理」放到执行过程开头，最终答复保持可见。",
-          "加载项目工具后，提示模型优先使用项目事务写入并保留可审核补丁。"
+          "加载项目工具后，提示模型优先使用项目事务写入并保留可审核补丁。",
+          "图片生成时以叠放卡片占位，完成一张就展示一张。成品等高排列并自动换行，视频和音频各占一行。",
+          "修复长会话标题的滚动抖动。"
         ],
         "en": [
           "Move the reasoning switch to the composer add menu and group processed activity before the final answer.",
-          "When project tools load, prefer project transactions so applied edits retain reviewable patches."
+          "When project tools load, prefer project transactions so applied edits retain reviewable patches.",
+          "Stack placeholders while images generate. Show each result as it completes in wrapping, equal-height rows, with videos and audio on separate rows.",
+          "Fix flicker when scrolling long conversation titles."
         ]
       }
     },
