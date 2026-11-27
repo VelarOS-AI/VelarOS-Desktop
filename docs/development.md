@@ -95,6 +95,8 @@ Skill 依赖安装直接使用 Platform 的 `createNpmSkillInstaller`，本地 `
 
 模型设置的密钥和服务地址在编辑期间只更新当前供应商草稿，失去焦点后提交对应字段；保存失败保留输入，旧回执不覆盖后续编辑。设置页只在点击校验按钮时验证连接，不在输入或失焦时自动校验，也不显示保存中提示。
 
+AI 模型设置提供同级的 OpenAI-compatible Gateway（Chat Completions）和 Codex CLI（Responses）。聊天在同一网关收到首个 HTTP 403 且尚无响应数据时可尝试另一项一次。两项已配置时须使用相同地址与密钥才能切换。另一项成功完成响应后，Desktop 保存成功协议，并同步当前仍指向该网关的聊天默认设置。
+
 自动翻译和下一步建议默认关闭，可在「AI 模型 → 辅助模型功能」分别开启或关闭，开关通过各任务的 `enabled` 保存并同步到已打开的会话。开启后使用当前会话选择的聊天模型及其供应商凭据。需要单独覆盖时，在数据根的 `config/settings.json` 中设置 `system.auxiliaryModels.thinkingTranslation` 或 `system.auxiliaryModels.chatSuggestions` 的 `provider` 与 `model`；两个值均填写时采用该覆盖。空值沿用当前聊天。工具调用协议可在同文件的 `system.advancedRuntime.toolProtocol` 配置为 `auto`、`tools` 或 `text`。
 
 新会话建议最多四条，下一步建议最多三条；提示与展示使用相同上限，材料不足时可以返回空列表。结构化输出由 schema 校验，展示只负责修剪空白、排序和去重。

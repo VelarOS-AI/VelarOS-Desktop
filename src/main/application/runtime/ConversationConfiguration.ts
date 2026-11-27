@@ -2,11 +2,19 @@ import { createHash } from 'node:crypto'
 
 import type { ChatConfig, ChatSendRequest, SystemConfig } from '@velaros/ipc'
 
-import type { AgentModelResolverApi } from '@velaros-ai/velaros/model'
+import type {
+  AgentModelResolverApi,
+  ModelDriver,
+  ResolvedAgentModelRuntime,
+} from '@velaros-ai/velaros/model'
 import { createAiSdkModelDriver } from '@velaros-ai/velaros/model'
 
 import { ConversationContextCapacity } from '../../domain/rules/ConversationContextCapacity'
 import type { ExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
+import {
+  type OpenAIGatewaySwitch,
+  planOpenAIGatewaySelection,
+} from '../../domain/rules/OpenAIGatewaySelection'
 import type { ConversationRunConfiguration } from '../../domain/types/ConversationTypes'
 
 import { ConversationModelDriver } from './ConversationModelDriver'
@@ -20,6 +28,7 @@ interface ConversationConfigurationOptions {
   selectModel: ExecutionChatConfigResolver
   /** 产品共享的供应商解析器；与执行栈独立持有。 */
   modelResolver: Pick<AgentModelResolverApi, 'resolve'>
+  onGatewaySwitch(attempt: OpenAIGatewaySwitch, expectedChat: ChatConfig): void
 }
 /** 当前聊天的模型、工作区权限配置入口。 */
 interface ConversationConfigurationApi {
@@ -43,8 +52,9 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
     const { chat, system } = this.options.read()
     const { permissionConfirmationMode, toolProtocol } = system.advancedRuntime
     const selected = this.options.selectModel(chat, system, request)
+    const route = planOpenAIGatewaySelection(system, selected.provider)
     const resolved = await this.options.modelResolver.resolve(
-      { ...selected, reasoningLevel: request.reasoningLevel },
+      { ...selected, provider: route.provider, reasoningLevel: request.reasoningLevel },
       system,
       signal
     )
@@ -76,7 +86,42 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
     this.capacities.set(key, capacity)
     if (this.capacities.size > ConversationConfiguration.CapacityCacheEntries)
       this.capacities.delete(this.capacities.keys().next().value!)
-    const driver = createAiSdkModelDriver({
+    const fallback = route.fallback
+    return {
+      model: new ConversationModelDriver(
+        this.createDriver(resolved, request.sessionId, capacity),
+        capacity,
+        resolved.providerId === 'velar-dev' ? this.devRequests : undefined,
+        fallback && {
+          resolve: async (signal) => {
+            const alternate = await this.options.modelResolver.resolve(
+              {
+                provider: fallback.to.provider,
+                model: selected.model,
+                apiKey: fallback.from.apiKey,
+                baseURL: fallback.from.baseURL,
+                reasoningLevel: request.reasoningLevel,
+              },
+              system,
+              signal
+            )
+            return this.createDriver(alternate, request.sessionId, capacity)
+          },
+          onSuccess: () => this.options.onGatewaySwitch(fallback, chat),
+        }
+      ),
+      provider: resolved.providerId,
+      confirmationMode: permissionConfirmationMode,
+      toolProtocol: toolProtocol === 'auto' ? undefined : toolProtocol,
+    }
+  }
+
+  private createDriver(
+    resolved: ResolvedAgentModelRuntime,
+    sessionId: string,
+    capacity: ConversationContextCapacity
+  ): ModelDriver {
+    return createAiSdkModelDriver({
       id: resolved.model.startsWith(`${resolved.providerId}/`)
         ? resolved.model
         : `${resolved.providerId}/${resolved.model}`,
@@ -84,7 +129,7 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
         ...resolved.modelRequestOptions,
         runtimeContext: {
           ...resolved.modelRequestOptions?.runtimeContext,
-          sessionId: request.sessionId,
+          sessionId,
         },
       }),
       limits: {
@@ -93,16 +138,6 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
         inputTokens: capacity.inputTokens,
       },
     })
-    return {
-      model: new ConversationModelDriver(
-        driver,
-        capacity,
-        resolved.providerId === 'velar-dev' ? this.devRequests : undefined
-      ),
-      provider: resolved.providerId,
-      confirmationMode: permissionConfirmationMode,
-      toolProtocol: toolProtocol === 'auto' ? undefined : toolProtocol,
-    }
   }
 }
 

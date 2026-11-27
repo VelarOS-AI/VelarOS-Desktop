@@ -27,6 +27,11 @@ void test('Desktop built-ins omit arbitrary JS adapters and use concise gateway 
     '连接任意 OpenAI-compatible 聚合网关或本地服务。'
   )
   assert.equal(getDesktopModelProviderPreset('openai-compatible-gateway').defaultModel, '')
+  const codex = getDesktopModelProviderPreset('openai-responses')
+  assert.equal(codex.label, 'Codex CLI')
+  assert.equal(codex.baseURLConfigurable, true)
+  assert.equal(codex.adapterKind, 'openai-sdk')
+  assert.equal(codex.defaultModel, '')
   assert.equal(getDesktopModelProviderPreset('velaros').label, 'VelarOS')
   assert.equal(getDesktopModelProviderPreset('velar-dev').label, 'VelarOS-Dev')
   assert.deepEqual(getDesktopModelProviderPreset('openai-compatible-gateway').modelSuggestions, [])
