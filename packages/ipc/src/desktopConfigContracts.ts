@@ -73,3 +73,21 @@ export interface RendererPreferences {
   showTranslationKeys: boolean
   primaryColor: string
 }
+export type WebSearchProvider = 'browser' | 'tavily' | 'custom'
+
+interface CustomWebSearchEndpoint {
+  name: string
+  endpoint: string
+}
+
+export interface WebSearchSettings {
+  provider: WebSearchProvider
+  tavilyConfigured: boolean
+  custom: Nullable<CustomWebSearchEndpoint>
+}
+
+export type WebSearchSettingsUpdate =
+  | { action: 'select'; provider: WebSearchProvider }
+  | { action: 'save'; provider: 'tavily'; apiKey: string }
+  | ({ action: 'save'; provider: 'custom'; apiKey: string } & CustomWebSearchEndpoint)
+  | { action: 'remove'; provider: 'tavily' | 'custom' }

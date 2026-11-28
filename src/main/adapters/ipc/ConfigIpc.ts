@@ -5,7 +5,7 @@ import type { AppConfigMap, ConfigKeyValue } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
 
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
-import type { TavilySettingsService } from '../../application/services/TavilySettingsService'
+import type { WebSearchSettingsService } from '../../application/services/WebSearchSettingsService'
 
 import { type IpcAdapter } from './IpcEndpoint'
 import { IpcEndpoint } from './IpcEndpoint'
@@ -13,7 +13,7 @@ import { IpcEndpoint } from './IpcEndpoint'
 class ConfigIpc extends IpcEndpoint implements IpcAdapter {
   constructor(
     private readonly configService: ConfigServiceApi,
-    private readonly tavily: TavilySettingsService
+    private readonly webSearch: WebSearchSettingsService
   ) {
     super()
   }
@@ -31,9 +31,9 @@ class ConfigIpc extends IpcEndpoint implements IpcAdapter {
         // value 来自 renderer，服务层返回实际写入的规范快照。
         this.configService.setConfigByKeyPublic(key, value)
     )
-    this.handleResult(IpcChannel.Config_GetTavilyConfigured, () => this.tavily.isConfigured())
-    this.handleResult(IpcChannel.Config_SetTavilyApiKey, (_event, apiKey) =>
-      this.tavily.setApiKey(apiKey)
+    this.handleResult(IpcChannel.Config_GetWebSearchSettings, () => this.webSearch.getSettings())
+    this.handleResult(IpcChannel.Config_UpdateWebSearchSettings, (_event, update) =>
+      this.webSearch.update(update)
     )
   }
 }
@@ -41,7 +41,7 @@ class ConfigIpc extends IpcEndpoint implements IpcAdapter {
 /** 为配置服务创建 IPC 入口。 */
 export function createConfigIpc(
   service: ConfigServiceApi,
-  tavily: TavilySettingsService
+  webSearch: WebSearchSettingsService
 ): IpcAdapter {
-  return new ConfigIpc(service, tavily)
+  return new ConfigIpc(service, webSearch)
 }

@@ -28,6 +28,7 @@ import type { ProjectGitStatusReaderApi } from '../../application/services/Proje
 import type { RuntimeInspectionApi } from '../../application/services/RuntimeInspectionService'
 import type { SessionSearchServiceApi } from '../../application/services/SessionSearchService'
 import type { ShellHostRegistryApi } from '../../application/services/ShellHostRegistry'
+import type { WebSearchSettingsService } from '../../application/services/WebSearchSettingsService'
 import type { ChatFolderRegistryStoreApi } from '../../application/state/ChatFolderRegistryStore'
 import type { ChatStateStoreApi } from '../../application/state/ChatStateStore'
 import type { ProductAnalyticsConsentApi } from '../../application/state/ProductAnalyticsConsent'
@@ -63,6 +64,7 @@ interface ServiceBundle {
   desktopUpdateService: DesktopUpdateServiceApi
   /** 配置读写与运行时配置快照。 */
   configService: ConfigServiceApi
+  webSearchSettings: WebSearchSettingsService
   /** 聊天入口服务，负责把 renderer 请求交给执行协调器。 */
   chatService: ChatService
   /** 主聊天运行由应用生命周期独立管理。 */
