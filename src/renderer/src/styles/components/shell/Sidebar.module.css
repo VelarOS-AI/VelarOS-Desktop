@@ -596,6 +596,7 @@ button.sessionFolderMain {
 }
 
 button.sessionMain {
+  justify-content: flex-start;
   min-height: var(--shell-sidebar-item-height);
   gap: var(--shell-sidebar-item-gap);
   padding-inline: var(--shell-sidebar-item-padding-x);
@@ -604,7 +605,7 @@ button.sessionMain {
 }
 
 .sessionMain {
-  @apply flex min-w-0 flex-1 items-center justify-start overflow-hidden rounded-md border-transparent bg-transparent py-1 text-left shadow-none;
+  @apply flex min-w-0 flex-1 items-center overflow-hidden rounded-md border-transparent bg-transparent py-1 text-left shadow-none;
   width: 100%;
   min-height: var(--shell-sidebar-item-height);
   gap: var(--shell-sidebar-item-gap);
@@ -669,9 +670,8 @@ button.sessionMain {
   overflow: hidden;
   opacity: 0;
   justify-content: flex-end;
-  transition:
-    width 0.14s ease,
-    opacity 0.12s ease;
+  /* 操作位一次让出空间，淡入期间标题的裁切宽度保持固定。 */
+  transition: opacity 0.12s ease;
   pointer-events: none;
 }
 

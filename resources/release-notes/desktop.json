@@ -3,6 +3,19 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.23",
+      "releasedAt": "2026-11-28",
+      "title": {
+        "zh": "侧栏标题滚动",
+        "en": "Sidebar title scrolling"
+      },
+      "added": { "zh": [], "en": [] },
+      "fixed": {
+        "zh": ["修复悬停长会话标题时的闪烁和抖动，滚动期间保持标题行和悬停范围稳定。"],
+        "en": ["Keep the title row and hover target steady while long sidebar titles scroll."]
+      }
+    },
+    {
       "version": "0.3.22",
       "releasedAt": "2026-11-27",
       "title": {

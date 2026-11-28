@@ -108,27 +108,46 @@ test(
       const row = page.locator('[data-sidebar-session-keyboard-item="session:R1"]').locator('..')
       const marquee = row.locator('.velar-marquee-text')
       const restingLine = await marquee.evaluate((element) =>
-        element.firstElementChild.firstElementChild.getBoundingClientRect().toJSON()
+        element.querySelector('.velar-marquee-text-item').getBoundingClientRect().toJSON()
       )
       await marquee.hover()
       await marquee.locator('[aria-hidden="true"]').waitFor({ state: 'visible' })
+      const actionTransitions = await row
+        .locator('[data-can-rename]')
+        .evaluate((actions) => getComputedStyle(actions).transitionProperty.split(/,\s*/u))
+      assert.deepEqual(actionTransitions, ['opacity'])
       const loop = await marquee.evaluate((element) => {
-        const track = element.firstElementChild
+        const track = element.querySelector('.velar-marquee-text-track')
+        const staticText = element.querySelector('.velar-marquee-text-item')
         const [first, second] = track.children
         const animation = track.getAnimations()[0]
         animation.pause()
         animation.currentTime = 0
         const width = element.getBoundingClientRect().width
         const line = first.getBoundingClientRect().toJSON()
-        const gap = second.getBoundingClientRect().left - first.getBoundingClientRect().right
+        const staticAtStart = staticText.getBoundingClientRect().toJSON()
+        const firstText = document.createRange()
+        firstText.selectNodeContents(first)
+        const gap = second.getBoundingClientRect().left - firstText.getBoundingClientRect().right
         animation.currentTime = animation.effect.getTiming().duration - 0.01
         const seam = second.getBoundingClientRect().left - element.getBoundingClientRect().left
+        const staticAtSeam = staticText.getBoundingClientRect().toJSON()
         // 位移轨道不能再被浏览器滚动，否则两种位移会叠加。
         element.scrollLeft = 15
-        return { width, line, gap, seam, scrollLeft: element.scrollLeft }
+        return {
+          width,
+          line,
+          staticAtStart,
+          staticAtSeam,
+          gap,
+          seam,
+          scrollLeft: element.scrollLeft,
+        }
       })
       assert.equal(loop.line.height, restingLine.height, JSON.stringify(loop))
       assert.ok(Math.abs(loop.line.top - restingLine.top) < 1, JSON.stringify(loop))
+      assert.ok(Math.abs(loop.staticAtStart.left - restingLine.left) < 1, JSON.stringify(loop))
+      assert.deepEqual(loop.staticAtStart, loop.staticAtSeam)
       assert.equal(loop.scrollLeft, 0)
       assert.ok(loop.gap > 0 && loop.gap < loop.width / 2, JSON.stringify(loop))
       assert.ok(Math.abs(loop.seam) < 1, JSON.stringify(loop))
