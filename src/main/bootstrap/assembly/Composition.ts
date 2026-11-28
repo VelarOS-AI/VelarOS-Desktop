@@ -8,6 +8,7 @@ import {
 } from '@velaros-ai/capabilities/computer'
 import { createMarkItDownLocator } from '@velaros-ai/capabilities/office/locator'
 import { createLocalFileSearch } from '@velaros-ai/capabilities/project'
+import { webOperations, type WebSpacePort } from '@velaros-ai/capabilities/web'
 import { Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { type ModelRuntimeCompositionApi } from '@velaros-ai/velaros/model'
@@ -28,14 +29,17 @@ import { ProjectGitStatusReader } from '../../application/services/ProjectGitSta
 import { SessionPeersService } from '../../application/services/SessionPeersService'
 import type { SessionPermissionServiceApi } from '../../application/services/SessionPermissionService'
 import { createShellHostRegistry } from '../../application/services/ShellHostRegistry'
+import { WebSearchSettingsService } from '../../application/services/WebSearchSettingsService'
 import { createExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
 import type { CloudDeployment } from '../../domain/types/AccountTypes'
 import { loadNodePtyTerminal } from '../../infrastructure/native/NodePtyTerminal'
+import { fetchThroughSystemProxy } from '../../infrastructure/native/SystemHttpTransport'
 import { FeatureImport } from '../../infrastructure/storage/FeatureImport'
 import { FeedbackLogReader } from '../../infrastructure/storage/FeedbackLogReader'
 import { PeopleStore } from '../../infrastructure/storage/PeopleStore'
 import { PluginStore } from '../../infrastructure/storage/PluginStore'
 import { WebEngineBackoffStore } from '../../infrastructure/storage/WebEngineBackoffStore'
+import { WebSearchCredentialStore } from '../../infrastructure/storage/WebSearchCredentialStore'
 
 import { assembleAccount } from './account'
 import { assembleBrowser } from './browser'
@@ -48,11 +52,11 @@ import { assembleHookState } from './HooksAssembly'
 import type { DesktopActions, ServiceBundle } from './RuntimeTypes'
 import { assembleConfiguration } from './Services'
 import {
+  appLocalSecureStorage,
   httpClient,
   shellEnvironment,
   storagePathService,
   streamRecoveryStore,
-  tavilyCredentials,
 } from './SharedResources'
 import { assembleSkills } from './SkillsAssembly'
 import { assembleUpdates } from './Updates'
@@ -135,8 +139,30 @@ class MainComposition {
       people,
       http: httpClient,
     })
-    // 支持 Tavily 接口搜索，浏览器搜索与网页读取使用独立的无头页面分区。
+    // 浏览器搜索与网页读取使用独立的无头页面分区。
     const webPages = new WebSearchPages()
+    const webPort: WebSpacePort = {
+      openPage: (signal) => webPages.openPage(signal),
+      resolveRedirect: (url, signal) => webPages.resolveRedirect(url, signal),
+      searchEngine: () => configService.browserConfig.searchEngine,
+      fetchSearchApi: fetchThroughSystemProxy,
+      engineBackoff: new WebEngineBackoffStore(storagePathService.getWebEngineBackoffPath()),
+    }
+    const webSearchSettings = new WebSearchSettingsService(
+      new WebSearchCredentialStore(
+        () => join(storagePathService.getConfigDir(), 'web-search-credentials.bin'),
+        appLocalSecureStorage
+      ),
+      fetchThroughSystemProxy,
+      (connection) =>
+        webOperations.search(
+          { query: 'VelarOS', limit: 1 },
+          {
+            abortSignal: AbortSignal.timeout(10_000),
+            web: { ...webPort, searchApi: () => connection },
+          }
+        )
+    )
     const pluginStore = new PluginStore(
       join(storagePathService.getDataRootDir(), 'plugins'),
       join(app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'resources'), 'plugins')
@@ -179,12 +205,8 @@ class MainComposition {
       memory: memoryService,
       browser: browserService,
       web: {
-        openPage: (signal) => webPages.openPage(signal),
-        resolveRedirect: (url, signal) => webPages.resolveRedirect(url, signal),
-        searchEngine: () => configService.browserConfig.searchEngine,
-        tavilyApiKey: () => tavilyCredentials.getApiKey(),
-        // Google 搜不通之后的退避跨重启记着
-        engineBackoff: new WebEngineBackoffStore(storagePathService.getWebEngineBackoffPath()),
+        ...webPort,
+        searchApi: () => webSearchSettings.getApiConnection(),
       },
       // 会话间通信的服务要读会话目录，得等聊天门面建好才建（见下面）；运行开始时才用到它
       sessions: (sessionId) => sessionPeers.forSession(sessionId),
@@ -242,6 +264,7 @@ class MainComposition {
 
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。
     return {
+      webSearchSettings,
       features,
       people,
       computer,

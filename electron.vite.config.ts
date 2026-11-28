@@ -317,6 +317,7 @@ export default defineConfig(({ mode }) => {
         // Renderer 任何模式都不输出 map；主进程/预加载仅允许显式 dev:sourcemap 调试。
         sourcemap: false,
         minify: isProduction,
+        license: { fileName: 'licenses/renderer-dependencies.md' },
         reportCompressedSize: !isProduction,
         rollupOptions: {
           input: resolve('src/renderer/index.html'),

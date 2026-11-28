@@ -1,10 +1,10 @@
 import { isFiniteNumber, isPlainObject, isString } from '@velaros-ai/velaros/core'
 
-/** 小部件展示沿用可靠 notice 通道：模型用 `velaros:widget` 的 `show` 交来一个，就在运行消息里画一个。 */
+/** 小部件展示沿用可靠 notice 通道，按本轮的展示身份新增或原位替换。 */
 export const ConversationWidgetNotice = 'conversation-widget'
 
 interface ConversationWidgetProjection {
-  /** 小部件身份：交来它的那次调用的身份。 */
+  /** 同一轮内唯一的展示身份，由 Platform 根据展示键或调用身份生成。 */
   id: string
   runId: string
   /** 给用户看的标题。 */

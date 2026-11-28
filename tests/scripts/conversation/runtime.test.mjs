@@ -162,12 +162,15 @@ test(
   }
 )
 
-test('Person 可视化能力通过真实 Node 与宿主 SDK 交付小部件', { timeout: 60000 }, async (t) => {
+test('Person 可视化说明首选在最终答复直接展示 Mermaid', { timeout: 60000 }, async (t) => {
+  const diagram = ['```mermaid', 'flowchart LR', 'A[资料] --> B[分析] --> C[结论]', '```'].join(
+    '\n'
+  )
   const f = await fixture(
     t,
     async function* (input, _signal, call) {
       if (call === 1) {
-        assert.match(input.instructions, /最终汇总前使用实际任务结果生成图示/u)
+        assert.match(input.instructions, /按本次任务的实际结果选择合适的呈现方式/u)
         yield {
           type: 'text',
           text: execute(
@@ -176,14 +179,14 @@ test('Person 可视化能力通过真实 Node 与宿主 SDK 交付小部件', { 
         import assert from 'node:assert/strict';
         import {load} from 'velaros:features';
         const loaded = await load({id:'visualization'});
-        assert.match(loaded.instructions,/根据内容选择表现方式/);
-        import {showMermaid} from 'feature:visualization';
-        await showMermaid({title:'Feature 验收流程',source:'flowchart LR\\n A[资料] --> B[分析] --> C[结论]'});
-        console.log('FEATURE-WIDGET-DELIVERED');
+        assert.match(loaded.instructions,/聊天会用内置 Mermaid 渲染器直接展示/);
+        assert.match(loaded.instructions,/需要自定义 Canvas 或复杂交互时，再调用/);
+        assert.match(loaded.instructions,/只有收到生成或渲染错误时才修正/);
+        console.log('VISUALIZATION-INSTRUCTIONS-LOADED');
       `
           ),
         }
-      } else yield { type: 'text', text: done(input, '已按人员能力交付可视化汇报。') }
+      } else yield { type: 'text', text: done(input, diagram) }
       yield { type: 'finish', reason: 'stop' }
     },
     { fixtureFeatures: true, fixtureCapabilities: ['visualization'] }
@@ -194,11 +197,12 @@ test('Person 可视化能力通过真实 Node 与宿主 SDK 交付小部件', { 
   await run.accepted
   await run.completed
   assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-8)))
-  const widget = f.events.find((event) => event.kind === 'conversation-widget')
-  assert(widget, JSON.stringify(f.events.slice(-12)))
-  assert.equal(widget.payload.title, 'Feature 验收流程')
-  assert.match(widget.payload.code, /mermaid@12\.3\.0/u)
-  assert.match(JSON.stringify(f.frames), /FEATURE-WIDGET-DELIVERED/u)
+  assert(!f.events.some((event) => event.kind === 'conversation-widget'))
+  const reply = f.events.findLast(
+    (event) => event.kind === 'conversation-text' && event.payload.phase === 'accepted'
+  )
+  assert.equal(reply?.payload.text.trim(), diagram)
+  assert.match(JSON.stringify(f.frames), /VISUALIZATION-INSTRUCTIONS-LOADED/u)
   assert.equal(f.frames.length, 2)
 })
 

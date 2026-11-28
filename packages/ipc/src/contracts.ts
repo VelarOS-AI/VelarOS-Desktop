@@ -75,7 +75,11 @@ import type {
   CloudVelarManagedModelConfig,
   CloudWebsitePageTarget,
 } from './desktopCloudContracts'
-import type { SystemNotificationPermissionStatus } from './desktopConfigContracts'
+import type {
+  SystemNotificationPermissionStatus,
+  WebSearchSettings,
+  WebSearchSettingsUpdate,
+} from './desktopConfigContracts'
 import type {
   OnboardingGuideCommandEvent,
   VelarHookGuideBubbleResult,
@@ -299,8 +303,11 @@ export type IpcRequestContracts = {
     [key: ConfigKeyValue, value: AppConfigMap[ConfigKeyValue]],
     Result<AppConfigMap[ConfigKeyValue]>
   >
-  [IpcChannel.Config_GetTavilyConfigured]: IpcRequestContract<void, Result<boolean>>
-  [IpcChannel.Config_SetTavilyApiKey]: IpcRequestContract<string, Result<boolean>>
+  [IpcChannel.Config_GetWebSearchSettings]: IpcRequestContract<void, Result<WebSearchSettings>>
+  [IpcChannel.Config_UpdateWebSearchSettings]: IpcRequestContract<
+    WebSearchSettingsUpdate,
+    Result<WebSearchSettings>
+  >
 
   [IpcChannel.Features_List]: IpcRequestContract<void, Result<readonly DesktopFeature[]>>
   [IpcChannel.Features_ReadInstructions]: IpcRequestContract<

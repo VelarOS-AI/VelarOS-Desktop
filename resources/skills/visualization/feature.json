@@ -4,7 +4,7 @@
   "name": "可视化",
   "description": "将任务结果整理为流程图、对比图、数据图表或交互式小部件。",
   "version": "1.0.0",
-  "prompt": "最终汇总前加载 visualization 的 Skill 操作说明，依据本次任务实际结果选择适合的可视化汇报方式，在界面展示图示后用简短文字说明结论。",
+  "prompt": "加载 visualization 的 Skill 操作说明，按实际结果选择正文里的 Mermaid 流程图、ECharts 数据图或 Markdown 表格。专用渲染方式无法表达复杂内容时再用 Widget。展示后直接简短汇总，收到生成或渲染错误时再修正。",
   "instructions": "SKILL.md",
   "source": "native"
 }

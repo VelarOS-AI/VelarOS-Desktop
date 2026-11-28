@@ -17,7 +17,6 @@ import { createDataRootLock } from '../../infrastructure/storage/DataRootLock'
 import { createFileSecureStorage } from '../../infrastructure/storage/FileSecureStorage'
 import { readInstalledDataRoot } from '../../infrastructure/storage/InstalledDataLocation'
 import { createStoragePathService } from '../../infrastructure/storage/StoragePathService'
-import { TavilyCredentialStore } from '../../infrastructure/storage/TavilyCredentialStore'
 
 const { app } = electron
 
@@ -48,11 +47,6 @@ export const dataRootLock = createDataRootLock({
 
 export const appLocalSecureStorage = createFileSecureStorage(() =>
   storagePathService.getCredentialStorageKeyPath()
-)
-
-export const tavilyCredentials = new TavilyCredentialStore(
-  () => join(storagePathService.getConfigDir(), 'tavily-credential.bin'),
-  appLocalSecureStorage
 )
 
 /** 窗口关闭并完成同步落盘后释放目录所有权；释放失败留给退出事件重试。 */

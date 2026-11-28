@@ -107,7 +107,7 @@ function applyConversationMediaToSession(
   return updateRunMessage(session, runId, (blocks) => [...blocks, block])
 }
 
-/** 小部件：按交来的先后接在运行消息后面，同一个小部件的重放原位替换。 */
+/** 小部件：首次展示追加到本轮末尾，校正与重放按本轮展示身份更新原消息段。 */
 function applyConversationWidgetToSession(session: ChatSession, payload: unknown): ChatSession {
   if (!isConversationWidgetProjection(payload)) return session
   const block: WidgetBlock = {

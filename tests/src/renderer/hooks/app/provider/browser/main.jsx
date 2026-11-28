@@ -191,7 +191,7 @@ function describeDomain(domain) {
   }
 }
 
-function Probe({ showViews, debugSync, showAnalyticsDialog, showTavily, showModelSetup }) {
+function Probe({ showViews, debugSync, showAnalyticsDialog, showWebSearch, showModelSetup }) {
   const config = useAppConfig()
   const preferences = useRendererPreferences()
   useLayoutEffect(() => {
@@ -218,7 +218,7 @@ function Probe({ showViews, debugSync, showAnalyticsDialog, showTavily, showMode
       {showModelSetup && <ComposerModelSetupProbe />}
       {debugSync && <DebugSyncProbe />}
       {showViews && <SettingsProbe />}
-      {showTavily && (
+      {showWebSearch && (
         <>
           <div id="model-settings">
             <ModelSettingsSection />
@@ -374,7 +374,7 @@ function mount({
   showViews = false,
   debugSync = false,
   showAnalyticsDialog = false,
-  showTavily = false,
+  showWebSearch = false,
   showModelSetup = false,
 } = {}) {
   if (!root) root = createRoot(document.getElementById('root'))
@@ -384,7 +384,7 @@ function mount({
         showViews={showViews}
         debugSync={debugSync}
         showAnalyticsDialog={showAnalyticsDialog}
-        showTavily={showTavily}
+        showWebSearch={showWebSearch}
         showModelSetup={showModelSetup}
       />
     </AppConfigProvider>

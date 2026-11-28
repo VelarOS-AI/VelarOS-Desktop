@@ -21,8 +21,8 @@ const boundaryModules = {
       onConfigChangedExternally: listener => ports().subscribe(listener),
       validateProviderRuntime: async request => ports().validate(request),
       listProviderModels: request => ports().request('provider-models', 'get', request),
-      getTavilyConfigured: () => ports().request('tavily', 'get'),
-      setTavilyApiKey: key => ports().request('tavily', 'set', key),
+      getWebSearchSettings: () => ports().request('search', 'get'),
+      updateWebSearchSettings: update => ports().request('search', 'set', update),
       listCapabilityPermissions: async () => ({ ok: true, data: [] }),
       onFeaturesChanged: () => () => {},
       listMemoryEntries: async request => ports().memory.listEntries(request),
@@ -92,51 +92,74 @@ async function hydrate(page) {
 }
 
 test(
-  'Tavily uses the model key layout and reflects verification and removal receipts',
+  'custom search uses the model key layout and reflects verification and switch receipts',
   { timeout: 60000 },
   async () => {
     await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
-      await open(page, url, { showTavily: true })
+      await open(page, url, { showWebSearch: true })
       await hydrate(page)
-      await respond(page, await call(page, 'tavily', 'get'), { value: false })
+      const browser = { provider: 'browser', tavilyConfigured: false, custom: null }
+      await respond(page, await call(page, 'search', 'get'), { value: browser })
 
-      const row = page
-        .locator('#model-settings [data-slot=settings-row]')
-        .filter({ has: page.locator('input[aria-label="settings.tavilyApiKeyLabel"]') })
+      const model = page.locator('#model-settings')
+      const selector = model.locator('#web-search-provider')
+      await selector.click()
+      await page.getByRole('option', { name: 'settings.webSearchCustom' }).click()
+      await model.getByRole('textbox', { name: 'settings.webSearchName' }).fill('FreeLLMAPI')
+      const endpoint = 'https://example.com/freellm/v1/search'
+      await model.getByRole('textbox', { name: 'settings.webSearchEndpoint' }).fill(endpoint)
+
+      const row = model
+        .locator('[data-slot=settings-card]')
+        .filter({ has: page.locator('#web-search-provider') })
+        .locator('[data-slot=settings-row]')
+        .filter({ has: page.locator('input[type=password]') })
       const key = row.locator('input[type=password]')
-      const verify = row.getByRole('button', { name: 'settings.providerValidationAction' })
+      const verify = row.getByRole('button', { name: 'settings.webSearchSave' })
       assert.equal(await row.getAttribute('data-control'), 'md')
       assert.equal(await page.locator('#browser-settings input[type=password]').count(), 0)
       assert.equal(await verify.isDisabled(), true)
 
       await key.fill(' rejected-key ')
       await verify.click()
-      const failed = await call(page, 'tavily', 'set')
-      assert.equal(failed.value, 'rejected-key')
+      const failed = await call(page, 'search', 'set')
+      assert.deepEqual(failed.value, {
+        action: 'save',
+        provider: 'custom',
+        name: 'FreeLLMAPI',
+        endpoint,
+        apiKey: 'rejected-key',
+      })
       assert.equal(
         await row
           .getByRole('button', { name: 'settings.providerValidationCheckingAction' })
           .isDisabled(),
         true
       )
-      await respond(page, failed, { failure: 'Tavily rejected the key' })
-      await page.locator('#model-settings').getByRole('alert').waitFor()
+      await respond(page, failed, { failure: 'Gateway rejected the key' })
+      await model.getByRole('alert').waitFor()
       assert.equal(await key.inputValue(), ' rejected-key ')
 
       await key.fill('accepted-key')
       await verify.click()
-      await respond(page, await call(page, 'tavily', 'set', 1), { value: true })
-      const remove = row.getByRole('button', { name: 'settings.tavilyApiKeyRemove' })
+      const custom = { name: 'FreeLLMAPI', endpoint }
+      await respond(page, await call(page, 'search', 'set', 1), {
+        value: { ...browser, provider: 'custom', custom },
+      })
+      const remove = row.getByRole('button', { name: 'settings.webSearchRemove' })
       await remove.waitFor()
       assert.equal(await key.inputValue(), '')
       assert.equal(await key.getAttribute('placeholder'), 'settings.providerValidationVerified')
 
-      await remove.click()
-      const removal = await call(page, 'tavily', 'set', 2)
-      assert.equal(removal.value, '')
-      await respond(page, removal, { value: false })
-      await verify.waitFor()
-      assert.equal(await verify.isDisabled(), true)
+      await selector.click()
+      await page.getByRole('option', { name: 'settings.webSearchBrowser' }).click()
+      await model.getByRole('button', { name: 'settings.webSearchActivate' }).click()
+      const switchProvider = await call(page, 'search', 'set', 2)
+      assert.deepEqual(switchProvider.value, { action: 'select', provider: 'browser' })
+      await respond(page, switchProvider, { value: { ...browser, custom } })
+      await model
+        .getByRole('button', { name: 'settings.webSearchActivate' })
+        .waitFor({ state: 'hidden' })
       assert.deepEqual(errors, [])
     })
   }

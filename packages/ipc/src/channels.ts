@@ -79,8 +79,8 @@ export enum IpcChannel {
   // Config
   Config_Get = 'config:get',
   Config_Set = 'config:set',
-  Config_GetTavilyConfigured = 'config:getTavilyConfigured',
-  Config_SetTavilyApiKey = 'config:setTavilyApiKey',
+  Config_GetWebSearchSettings = 'config:getWebSearchSettings',
+  Config_UpdateWebSearchSettings = 'config:updateWebSearchSettings',
   /**
    * 主进程侧改了配置后的失效通知（renderer 收到即重读）。
    *

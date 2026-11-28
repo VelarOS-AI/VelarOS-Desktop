@@ -1,5 +1,3 @@
-import { net } from 'electron'
-
 import { createAssistanceIpc } from '../adapters/ipc/AssistanceIpc'
 import { createAttachmentIpc } from '../adapters/ipc/AttachmentIpc'
 import { createBackgroundTasksIpc } from '../adapters/ipc/BackgroundTasksIpc'
@@ -19,17 +17,12 @@ import { createProjectFilesIpc } from '../adapters/ipc/ProjectFilesIpc'
 import { createVelarHooksIpc } from '../adapters/ipc/VelarHooksIpc'
 import { createWorkspaceIpc } from '../adapters/ipc/WorkspaceIpc'
 import { sessionAccess } from '../application/runtime/SessionAccess'
-import { TavilySettingsService } from '../application/services/TavilySettingsService'
 
 import { assemblePermissions } from './assembly/RendererIntegration'
 import type { ServiceBundle } from './assembly/RuntimeTypes'
-import { tavilyCredentials } from './assembly/SharedResources'
 
 /** 组装业务适配器，并将生命周期交给 IPC 注册器。 */
 export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegistryApi {
-  const tavilySettings = new TavilySettingsService(tavilyCredentials, (url, init) =>
-    net.fetch(url.toString(), init)
-  )
   return createIpcRegistry({
     adapters: [
       createAssistanceIpc(services.assistanceService),
@@ -57,7 +50,7 @@ export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegist
       createFeatureIpc(services.features),
       createDesktopUpdateIpc(services.desktopUpdateService),
       createCloudAccountIpc(services.cloudAccountService),
-      createConfigIpc(services.configService, tavilySettings),
+      createConfigIpc(services.configService, services.webSearchSettings),
       createDesktopPermissionIpc(assemblePermissions(services.configService, services.features)),
       new ChatIpc(services.chatService, services.hookBridge, services.hookTaskDelivery),
       createVelarHooksIpc(services.velarHookGuideRelay, sessionAccess),

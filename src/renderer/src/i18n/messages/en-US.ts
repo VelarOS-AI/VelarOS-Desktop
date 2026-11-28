@@ -515,6 +515,10 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     restoreErrorTitle: 'Failed to unarchive session',
   },
   chat: {
+    inlineChartLoading: 'Drawing chart…',
+    inlineChartInvalid: 'The chart data is invalid.',
+    inlineChartFailed: 'The chart could not be rendered.',
+    inlineChartLabel: 'Data chart',
     corruptedSessionTitle: '{title} (damaged)',
     corruptedSessionHint:
       'This conversation has damaged data. The original files are preserved. Start a new conversation to continue.',
@@ -892,12 +896,19 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       'Used for keyword input in the address bar. Failed Google searches fall back to Bing.',
     browserSearchEngineGoogleLabel: 'Google',
     browserSearchEngineBingLabel: 'Bing',
-    tavilyApiKeyLabel: 'Tavily API Key',
-    tavilyApiKeyHint:
-      'A verified key is saved automatically and enables Tavily for assistant web searches. Remove it to restore browser search.',
-    tavilyApiKeyConfigured: 'Configured',
-    tavilyApiKeyRemove: 'Remove',
-    tavilyApiKeyError: 'Could not load or save Tavily settings.',
+    webSearchProvider: 'Web search provider',
+    webSearchActive: 'Currently using {provider}',
+    webSearchBrowser: 'Browser search',
+    webSearchCustom: 'Custom provider',
+    webSearchName: 'Provider name',
+    webSearchEndpoint: 'Search endpoint',
+    webSearchEndpointHint: 'Enter the full URL, such as https://example.com/freellm/v1/search.',
+    webSearchCustomKeyHint:
+      'Verification runs one search. When changing the endpoint, enter its API key.',
+    webSearchActivate: 'Switch',
+    webSearchSave: 'Save and enable',
+    webSearchRemove: 'Remove',
+    webSearchSettingsError: 'Could not load or save web search settings.',
     primaryColorLabel: 'Primary color',
     primaryColorHint: 'Choose any system UI accent color. The editor keeps its own color system.',
     productAnalyticsLabel: 'Help us improve VelarOS',
@@ -1045,11 +1056,15 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     bgStarted: 'Started',
   },
   errors: {
-    tavily: {
-      invalidApiKey: 'Tavily rejected this API key. Check the key and try again.',
-      verificationUnavailable:
+    webSearchSettings: {
+      invalidTavilyKey: 'Tavily rejected this API key. Check the key and try again.',
+      tavilyVerificationUnavailable:
         'Could not verify the Tavily API key. Check your connection or try again later.',
-      settingsChanged: 'Tavily settings changed in another window. Reopen settings and try again.',
+      customVerificationFailed:
+        'The test search failed. Check the endpoint, API key, and provider search settings.',
+      missingKey: 'Enter the API key for this search provider first.',
+      settingsChanged:
+        'Web search settings changed in another window. Reopen settings and try again.',
     },
     network: {
       unsupportedProtocol: 'This request requires an HTTP or HTTPS address.',

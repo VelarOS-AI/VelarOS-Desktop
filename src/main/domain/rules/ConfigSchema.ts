@@ -3,8 +3,10 @@ import { z } from 'zod'
 
 import { BrowserSearchEngineIds } from '@velaros-ai/capabilities/browser/contracts'
 
-import { LooseRecordSchema, tuple } from '../../adapters/ipc/schemaPrimitives'
+import { EmptyArgsSchema, LooseRecordSchema, tuple } from '../../adapters/ipc/schemaPrimitives'
 import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
+
+import { WebSearchSettingsUpdateSchema } from './WebSearchSettingsRules'
 
 const PersistedProviderScriptManifestSchema = z.object({
   id: z.string().trim(),
@@ -107,5 +109,6 @@ const ConfigKeySchema = z.enum([ConfigKey.CHAT, ConfigKey.SYSTEM, ConfigKey.BROW
 
 export const ConfigIpcRequestArgSchemas = {
   [IpcChannel.Config_Set]: tuple([ConfigKeySchema, LooseRecordSchema]),
-  [IpcChannel.Config_SetTavilyApiKey]: tuple([z.string().max(512).trim()]),
+  [IpcChannel.Config_GetWebSearchSettings]: EmptyArgsSchema,
+  [IpcChannel.Config_UpdateWebSearchSettings]: tuple([WebSearchSettingsUpdateSchema]),
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>
