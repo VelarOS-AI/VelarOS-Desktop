@@ -1,0 +1,31 @@
+.figure {
+  min-inline-size: 0;
+  margin: 0.75em 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius-panel);
+  background: var(--background-panel);
+}
+
+.title {
+  margin-block-end: 8px;
+  color: var(--foreground);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.viewport {
+  block-size: 300px;
+}
+
+.plot,
+.status {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.status {
+  display: grid;
+  place-items: center;
+  color: var(--foreground-secondary);
+}

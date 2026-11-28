@@ -18,6 +18,11 @@ extraResources:
     to: computer-use
   - from: resources/skills
     to: skills
+  - from: node_modules/echarts
+    to: licenses/echarts
+    filter:
+      - NOTICE
+      - licenses/**
   # 从父目录映射，保留运行环境根目录下的 node_modules。
   - from: build/cache
     to: .

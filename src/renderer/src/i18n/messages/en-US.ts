@@ -515,6 +515,10 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     restoreErrorTitle: 'Failed to unarchive session',
   },
   chat: {
+    inlineChartLoading: 'Drawing chart…',
+    inlineChartInvalid: 'The chart data is invalid.',
+    inlineChartFailed: 'The chart could not be rendered.',
+    inlineChartLabel: 'Data chart',
     corruptedSessionTitle: '{title} (damaged)',
     corruptedSessionHint:
       'This conversation has damaged data. The original files are preserved. Start a new conversation to continue.',

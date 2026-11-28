@@ -176,7 +176,7 @@ Platform 的公开 `@velaros-ai/capabilities/skills` 入口承担底层 npm 环�
 
 ## 内置可视化
 
-内置可视化能力的稳定身份为 `visualization`。模型优先在最终答复正文用 `mermaid` 围栏展示流程、关系与常见数据图，或用 Markdown 表格呈现精确对照。聊天正文使用随应用打包的 Mermaid 渲染器。
+内置可视化能力的稳定身份为 `visualization`。模型用正文的 `mermaid` 围栏展示流程与关系，用 `echarts` 围栏展示柱状图、折线图、饼图和散点图，用 Markdown 表格对照精确数值。两个渲染器都随应用打包。ECharts 围栏接收受控的 JSON 数据，Desktop 按需加载渲染器并在正文内展示。字段和示例见[可视化 Skill](../resources/skills/visualization/SKILL.md)。
 
 专用渲染器无法表达的自定义 Canvas 或复杂交互可使用 `velaros:widget.show`。已有的 `feature:visualization.showMermaid({title, source})` 用于需要在 Widget 内运行 Mermaid 的情况，依赖 jsDelivr 上的 Mermaid 12.3.0。图示展示后直接汇总，收到生成或渲染错误时再修正。
 

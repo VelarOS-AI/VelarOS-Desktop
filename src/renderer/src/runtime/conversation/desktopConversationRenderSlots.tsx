@@ -8,6 +8,7 @@ import {
 
 import { GoalDockCard } from '@/components/business/GoalDockCard'
 import { ChatRunningRuntimeMark } from '@/components/chat/conversation/ChatRunningRuntimeMark'
+import { InlineChatChart } from '@/components/chat/conversation/InlineChatChart'
 import { MessageFileChangeSummary } from '@/components/chat/conversation/MessageFileChangeSummary'
 import { UserActionCard } from '@/components/chat/conversation/UserActionCard'
 import {
@@ -68,6 +69,8 @@ export const desktopConversationRenderSlots: ConversationRenderSlots = {
   ),
   // 会话卡片内容：宿主渲染专属卡并处理回传、导航与 i18n；身份一律读 `content.kind`。
   conversationCardContent: renderConversationCardContent,
+  messageCodeBlock: ({ language, code, isStreaming }) =>
+    language === 'echarts' ? <InlineChatChart code={code} isStreaming={isStreaming} /> : null,
   // 单消息渲染错误边界（含 staleModuleRecovery 自愈耦合，留宿主）。
   renderMessageBoundary: ({ message, children }) => (
     <RenderErrorBoundary
