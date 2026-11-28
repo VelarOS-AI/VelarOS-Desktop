@@ -176,9 +176,9 @@ Platform 的公开 `@velaros-ai/capabilities/skills` 入口承担底层 npm 环�
 
 ## 内置可视化
 
-`Widget` 是官方可视化能力，稳定身份为 `visualization`。内置能力的展示标题统一使用英文 PascalCase。作为人员默认引用时，要求模型在最终汇总前加载说明，依据真实结果生成流程图、比较图、数据图或交互小部件。设置卡片只展示名称、版本与简介，任务要求保留在模型提示中。
+内置可视化能力的稳定身份为 `visualization`。模型优先在最终答复正文用 `mermaid` 围栏展示流程、关系与常见数据图，或用 Markdown 表格呈现精确对照。聊天正文使用随应用打包的 Mermaid 渲染器。
 
-`feature:visualization.showMermaid({title, source})` 将文本包装为小部件，通过宿主 SDK 调用现有 widget。Mermaid 渲染器固定为 12.3.0，从 jsDelivr 加载，需要网络；失败时显示来源文本。自包含 SVG/HTML 可以沿用 `velaros:widget.show`。
+专用渲染器无法表达的自定义 Canvas 或复杂交互可使用 `velaros:widget.show`。已有的 `feature:visualization.showMermaid({title, source})` 用于需要在 Widget 内运行 Mermaid 的情况，依赖 jsDelivr 上的 Mermaid 12.3.0。图示展示后直接汇总，收到生成或渲染错误时再修正。
 
 展示回执只证明内容已交给界面。实际图形和交互需要通过浏览器或截图核对，不能将程序成功退出当作视觉验收。widget 的沙箱与持久化见 [HTML 工件](html-artifacts.md)。
 
