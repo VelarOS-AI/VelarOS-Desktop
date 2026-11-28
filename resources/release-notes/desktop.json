@@ -3,6 +3,34 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.24",
+      "releasedAt": "2026-11-28",
+      "title": {
+        "zh": "自定义网页搜索与正文图表",
+        "en": "Custom web search and inline charts"
+      },
+      "added": {
+        "zh": [
+          "可在模型设置中选择网页搜索厂商，并接入 FreeLLMAPI 或兼容的搜索接口。",
+          "可视化能力支持在聊天正文直接展示 ECharts 柱状图、折线图、饼图和散点图。"
+        ],
+        "en": [
+          "Choose a web search provider in Model settings and connect FreeLLMAPI or a compatible endpoint.",
+          "Display ECharts bar, line, pie, and scatter charts directly in chat."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "修复小部件在内容恢复高度后被延迟收缩裁切的问题。",
+          "同一轮可使用相同展示键原位校正小部件，减少重复卡片。"
+        ],
+        "en": [
+          "Prevent stale resize events from clipping widget previews after their height recovers.",
+          "Reuse a widget key to update the same card during a run."
+        ]
+      }
+    },
+    {
       "version": "0.3.23",
       "releasedAt": "2026-11-28",
       "title": {
