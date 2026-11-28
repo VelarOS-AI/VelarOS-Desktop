@@ -3,6 +3,21 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.25",
+      "releasedAt": "2026-11-28",
+      "title": {
+        "zh": "统一网页搜索设置",
+        "en": "Consistent web search settings"
+      },
+      "added": { "zh": [], "en": [] },
+      "fixed": {
+        "zh": ["自定义搜索只需接口地址和密钥，验证通过后启用。接口遵循 Tavily Search API。"],
+        "en": [
+          "Set up custom search with a Tavily Search API endpoint and key. The connection is enabled after verification."
+        ]
+      }
+    },
+    {
       "version": "0.3.24",
       "releasedAt": "2026-11-28",
       "title": {
