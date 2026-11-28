@@ -7,6 +7,7 @@ import {
   type ConversationScriptProjection,
 } from '@shared/conversation/ConversationScript'
 import { ConversationTextNotice } from '@shared/conversation/ConversationText'
+import { ConversationWidgetNotice } from '@shared/conversation/ConversationWidget'
 import { type ChatMessage } from '@/hooks/chat/runtime/models/chatTypes'
 import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
 import { conversationNoticeText } from '@/hooks/chat/state/stream/chatStreamConversationContentState'
@@ -14,6 +15,39 @@ import { applyNoticeToSession } from '@/hooks/chat/state/stream/chatStreamConver
 import { applyStreamStateToSession } from '@/hooks/chat/state/stream/chatStreamRuntimeState'
 
 type Session = ReturnType<typeof createSession>
+
+void test('a widget revision stays in its original segment and distinct widgets are retained', () => {
+  const show = (session: Session, id: string, title: string) =>
+    applyNoticeToSession(session, {
+      type: 'notice',
+      kind: ConversationWidgetNotice,
+      payload: {
+        runId: 'run-1',
+        id,
+        title,
+        code: `<svg><title>${title}</title></svg>`,
+        height: 300,
+      },
+    })
+
+  let session = show(createSession({ id: 's' }), 'widget-key:chart', 'First')
+  session = applied(guide(session, 'guidance-1', '校正图表'), 'guidance-1')
+  session = show(session, 'call-comparison', 'Comparison')
+  session = show(session, 'widget-key:chart', 'Corrected')
+  session = show(session, 'widget-key:chart', 'Corrected')
+
+  assert.deepEqual(
+    session.messages.map(({ id, blocks }) => [
+      id,
+      blocks.flatMap((block) => (block.type === 'widget' ? [block.title] : [])),
+    ]),
+    [
+      ['conversation:run:run-1', ['Corrected']],
+      ['guidance-1', []],
+      ['conversation:run:run-1:guidance-1', ['Comparison']],
+    ]
+  )
+})
 
 const script = (
   session: Session,

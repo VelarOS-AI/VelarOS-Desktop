@@ -139,7 +139,7 @@ export interface InteractionBlock {
 /** 模型用 `velaros:widget` 交来的小部件：HTML 片段或 SVG，界面在沙箱里显示。 */
 export interface WidgetBlock {
   type: 'widget'
-  /** 交来它的那次调用的身份，同一个小部件的重放原位替换。 */
+  /** 同一轮内唯一的展示身份，校正或事件重放都会原位替换。 */
   id: string
   title: string
   code: string

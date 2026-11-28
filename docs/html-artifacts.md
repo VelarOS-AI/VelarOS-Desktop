@@ -1,6 +1,6 @@
 # Widget 与 HTML 沙箱预览
 
-模型用 `velaros:widget` 的 `show({ title, code, height? })` 交来一段 HTML 片段或 SVG，聊天里画成一个沙箱 iframe。流式的 `<artifact>` 协议已经整条删掉：Platform 不产生 `html-artifact` 块，Desktop 没有协议解析，界面没有生成层。
+模型用 `velaros:widget` 的 `show({ title, code, height?, key? })` 交来一段 HTML 片段或 SVG，聊天里画成一个沙箱 iframe。首次展示时可以为卡片指定 `key`，在同一轮内沿用该键提交校正稿，就会替换原卡片的标题、内容和高度。使用另一个键或省略键会新增卡片。
 
 ## 分工
 
