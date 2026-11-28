@@ -75,18 +75,16 @@ export class WebSearchSettingsService {
       settings.tavilyApiKey = update.apiKey
       return
     }
-    const { endpoint, name } = update
+    const { endpoint } = update
     const existing = settings.custom
     const apiKey = update.apiKey || (existing?.endpoint === endpoint ? existing.apiKey : '')
     if (!apiKey) throw missingKey()
-    if (existing?.endpoint !== endpoint || existing.apiKey !== apiKey) {
-      await this.verifyCustom({ provider: 'custom', endpoint, apiKey }).catch(() => {
-        throw userFacingError('NETWORK', 'Custom search verification failed', {
-          key: 'errors.webSearchSettings.customVerificationFailed',
-        })
+    await this.verifyCustom({ provider: 'custom', endpoint, apiKey }).catch(() => {
+      throw userFacingError('NETWORK', 'Custom search verification failed', {
+        key: 'errors.webSearchSettings.customVerificationFailed',
       })
-    }
-    settings.custom = { endpoint, name, apiKey }
+    })
+    settings.custom = { endpoint, apiKey }
   }
 
   private async verifyTavily(apiKey: string): Promise<void> {
@@ -125,7 +123,7 @@ function searchSettingsReceipt(settings: StoredWebSearchSettings): WebSearchSett
   return {
     provider,
     tavilyConfigured: Boolean(tavilyApiKey),
-    custom: custom && { name: custom.name, endpoint: custom.endpoint },
+    custom: custom && { endpoint: custom.endpoint },
   }
 }
 

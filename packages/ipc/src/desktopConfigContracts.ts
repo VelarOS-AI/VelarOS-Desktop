@@ -76,7 +76,6 @@ export interface RendererPreferences {
 export type WebSearchProvider = 'browser' | 'tavily' | 'custom'
 
 interface CustomWebSearchEndpoint {
-  name: string
   endpoint: string
 }
 

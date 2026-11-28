@@ -18,26 +18,24 @@ export function WebSearchSettingsCard(): ReactElement {
   const { t, locale } = useI18n()
   const { settings, isSaving, error, clearError, update } = useWebSearchSettings()
   const [draftProvider, setDraftProvider] = useState<Nullable<WebSearchProvider>>(null)
-  const [draftName, setDraftName] = useState<Nullable<string>>(null)
   const [draftEndpoint, setDraftEndpoint] = useState<Nullable<string>>(null)
   const [draftKey, setDraftKey] = useState('')
   const provider = draftProvider ?? settings?.provider ?? 'browser'
   const custom = settings?.custom
-  const name = draftName ?? custom?.name ?? ''
   const endpoint = draftEndpoint ?? custom?.endpoint ?? ''
   const apiKey = draftKey.trim()
   const labels: Record<WebSearchProvider, string> = {
     browser: t('settings.webSearchBrowser'),
     tavily: 'Tavily',
-    custom: custom?.name ?? t('settings.webSearchCustom'),
+    custom: t('settings.webSearchCustom'),
   }
   const canEdit = settings !== null && !isSaving
   const isCustom = provider === 'custom'
   const configured = isCustom ? Boolean(custom) : settings?.tavilyConfigured === true
   const sameEndpoint = endpoint.trim() === custom?.endpoint
-  const hasEdits = Boolean(draftKey || (isCustom && (draftName !== null || draftEndpoint !== null)))
+  const hasEdits = Boolean(draftKey || (isCustom && draftEndpoint !== null))
   const canSave = isCustom
-    ? Boolean(name.trim() && endpoint.trim() && (apiKey || (configured && sameEndpoint)))
+    ? Boolean(endpoint.trim() && (apiKey || (configured && sameEndpoint)))
     : Boolean(apiKey)
   const showRemove = configured && !hasEdits
   const canActivate = !hasEdits && (provider === 'browser' || configured)
@@ -45,7 +43,7 @@ export function WebSearchSettingsCard(): ReactElement {
     ? 'settings.providerValidationCheckingAction'
     : showRemove
       ? 'settings.webSearchRemove'
-      : 'settings.webSearchSave'
+      : 'settings.webSearchVerify'
   const errorMessage = error
     ? readUserFacingErrorMessage(error)
       ? translateAppErrorMessage(locale, error)
@@ -53,7 +51,6 @@ export function WebSearchSettingsCard(): ReactElement {
     : null
 
   const resetDraft = (): void => {
-    setDraftName(null)
     setDraftEndpoint(null)
     setDraftKey('')
   }
@@ -68,7 +65,7 @@ export function WebSearchSettingsCard(): ReactElement {
   const submitKey = (): void => {
     if (provider === 'browser') return
     if (showRemove) submit({ action: 'remove', provider })
-    else if (provider === 'custom') submit({ action: 'save', provider, name, endpoint, apiKey })
+    else if (provider === 'custom') submit({ action: 'save', provider, endpoint, apiKey })
     else submit({ action: 'save', provider, apiKey })
   }
 
@@ -102,38 +99,23 @@ export function WebSearchSettingsCard(): ReactElement {
           />
         </SettingsRow>
         {isCustom && (
-          <>
-            <SettingsRow title={t('settings.webSearchName')} control="md">
-              <Input
-                aria-label={t('settings.webSearchName')}
-                size="sm"
-                value={name}
-                disabled={!canEdit}
-                maxLength={80}
-                onChange={(event) => {
-                  setDraftName(event.currentTarget.value)
-                  clearError()
-                }}
-              />
-            </SettingsRow>
-            <SettingsRow
-              title={t('settings.webSearchEndpoint')}
-              description={t('settings.webSearchEndpointHint')}
-              control="md"
-            >
-              <Input
-                aria-label={t('settings.webSearchEndpoint')}
-                size="sm"
-                value={endpoint}
-                disabled={!canEdit}
-                maxLength={2048}
-                onChange={(event) => {
-                  setDraftEndpoint(event.currentTarget.value)
-                  clearError()
-                }}
-              />
-            </SettingsRow>
-          </>
+          <SettingsRow
+            title={t('settings.webSearchEndpoint')}
+            description={t('settings.webSearchEndpointHint')}
+            control="md"
+          >
+            <Input
+              aria-label={t('settings.webSearchEndpoint')}
+              size="sm"
+              value={endpoint}
+              disabled={!canEdit}
+              maxLength={2048}
+              onChange={(event) => {
+                setDraftEndpoint(event.currentTarget.value)
+                clearError()
+              }}
+            />
+          </SettingsRow>
         )}
         {provider !== 'browser' && (
           <SettingsRow

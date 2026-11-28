@@ -7,7 +7,6 @@ const ApiKeySchema = z
   .max(512)
   .regex(/^[\x21-\x7e]*$/u)
 const CustomEndpointSchema = z.object({
-  name: z.string().trim().min(1).max(80),
   endpoint: z
     .string()
     .trim()

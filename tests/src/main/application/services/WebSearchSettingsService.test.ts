@@ -36,11 +36,10 @@ test('custom settings verify the gateway, keep credentials out of receipts and r
   const custom = {
     provider: 'custom',
     action: 'save',
-    name: 'FreeLLMAPI',
     endpoint: 'https://example.com/freellm/v1/search',
     apiKey: 'test-key',
   } as const
-  const expected = { name: custom.name, endpoint: custom.endpoint }
+  const expected = { endpoint: custom.endpoint }
   expect(await service.update(WebSearchSettingsUpdateSchema.parse(custom))).toEqual({
     provider: 'custom',
     tavilyConfigured: false,
