@@ -128,6 +128,7 @@ export const rendererIpc = {
       sendSyncIpc(IpcChannel.Chat_SaveFolderRegistrySync, request),
     loadFolderRegistry: () => invokeIpc(IpcChannel.Chat_LoadFolderRegistry),
     searchSessions: (request) => invokeIpc(IpcChannel.Chat_SearchSessions, request),
+    forkSession: (request) => invokeIpc(IpcChannel.Chat_ForkSession, request),
     loadOlderMessages: (request) => invokeIpc(IpcChannel.Chat_LoadOlderMessages, request),
     loadWorkerThreadDetail: (request) => invokeIpc(IpcChannel.Chat_LoadWorkerThreadDetail, request),
     listWorkingNotes: (request) => invokeIpc(IpcChannel.Chat_ListWorkingNotes, request),

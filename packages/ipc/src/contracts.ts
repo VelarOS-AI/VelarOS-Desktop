@@ -25,6 +25,7 @@ import type {
 import type { AppConfigMap, ConfigKeyValue } from './appConfigContracts'
 import type { IpcChannel } from './channels'
 import type {
+  ChatForkSessionRequest,
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
   ChatSaveSessionStateRequest,
@@ -255,6 +256,10 @@ export type IpcRequestContracts = {
   [IpcChannel.Chat_SearchSessions]: IpcRequestContract<
     ChatSessionSearchRequest,
     Result<ChatSessionSearchResponse>
+  >
+  [IpcChannel.Chat_ForkSession]: IpcRequestContract<
+    ChatForkSessionRequest,
+    Result<ChatSessionStateDiskEntry>
   >
   [IpcChannel.Chat_LoadOlderMessages]: IpcRequestContract<
     ChatLoadOlderMessagesRequest,

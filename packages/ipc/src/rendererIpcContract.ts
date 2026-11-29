@@ -29,6 +29,7 @@ import type {
 
 import type { IpcChannel } from './channels'
 import type {
+  ChatForkSessionRequest,
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
   ChatSaveSessionStateRequest,
@@ -218,6 +219,7 @@ interface RendererIpcMethodTable {
   saveFolderRegistrySync: (request: ChatSaveFolderRegistryRequest) => Result<void>
   loadFolderRegistry: () => Promise<Result<Nullable<ChatFolderRegistrySnapshot>>>
   searchSessions: (request: ChatSessionSearchRequest) => Promise<Result<ChatSessionSearchResponse>>
+  forkSession: (request: ChatForkSessionRequest) => Promise<Result<ChatSessionStateDiskEntry>>
   loadOlderMessages: (
     request: ChatLoadOlderMessagesRequest
   ) => Promise<Result<ChatLoadOlderMessagesResponse>>
@@ -445,6 +447,7 @@ export interface RendererIpcApi {
     | 'saveFolderRegistrySync'
     | 'loadFolderRegistry'
     | 'searchSessions'
+    | 'forkSession'
     | 'loadOlderMessages'
     | 'loadWorkerThreadDetail'
     | 'listWorkingNotes'

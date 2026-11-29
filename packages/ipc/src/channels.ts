@@ -58,6 +58,7 @@ export enum IpcChannel {
   /** 跨会话关键词搜索聊天内容。 */
   Chat_SearchSessions = 'chat:search-sessions',
   /** 启动后按需加载某个 session 的较老消息（向上翻页）。 */
+  Chat_ForkSession = 'chat:fork-session',
   Chat_LoadOlderMessages = 'chat:load-older-messages',
   /** 按需加载子 Agent 执行线程详情。 */
   Chat_LoadWorkerThreadDetail = 'chat:load-worker-thread-detail',

@@ -78,11 +78,16 @@ export class SessionInspectionService implements SessionInspectionApi {
     })
   }
 
-  public loaded(entry: ChatSessionStateDiskEntry, source: 'load-all' | 'startup'): void {
+  public loaded(entry: ChatSessionStateDiskEntry, source: 'load-all' | 'startup' | 'fork'): void {
     this.knownSessions.add(entry.sessionId)
-    this.deps.analytics.markSessionLoaded(entry.sessionId)
+    if (source === 'fork') {
+      this.noteSessionSaved(entry.sessionId)
+      this.deps.analytics.recordSessionSaved(entry.sessionId, true)
+    } else {
+      this.deps.analytics.markSessionLoaded(entry.sessionId)
+    }
     this.deps.recordHistoryEvent({
-      kind: 'session.loaded',
+      kind: source === 'fork' ? 'session.created' : 'session.loaded',
       source: 'velar',
       sessionId: entry.sessionId,
       payload: { source, ...historyEventPayload(JSON.parse(entry.data)) },

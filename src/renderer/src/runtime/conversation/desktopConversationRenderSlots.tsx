@@ -7,6 +7,7 @@ import {
 } from '@velaros-ai/ui/conversation'
 
 import { GoalDockCard } from '@/components/business/GoalDockCard'
+import { ChatForkButton } from '@/components/chat/conversation/ChatForkButton'
 import { ChatRunningRuntimeMark } from '@/components/chat/conversation/ChatRunningRuntimeMark'
 import { InlineChatChart } from '@/components/chat/conversation/InlineChatChart'
 import { MessageFileChangeSummary } from '@/components/chat/conversation/MessageFileChangeSummary'
@@ -56,6 +57,9 @@ const renderConversationCardContent = (
  * `AssistantMessageBubble` / `ChatConversationPane`）因此不再硬 import 这些宿主件。
  */
 export const desktopConversationRenderSlots: ConversationRenderSlots = {
+  assistantFooterActions: ({ message, sessionId }) => (
+    <ChatForkButton messageId={message.id} sessionId={sessionId} />
+  ),
   workerThreadPanel: ({ threads, sessionId, variant, selectedThreadId, onOpenThread }) => (
     <Suspense fallback={null}>
       <LazyWorkerThreadPanel

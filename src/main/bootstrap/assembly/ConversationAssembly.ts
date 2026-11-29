@@ -50,7 +50,7 @@ const hostEnvironment = {
 
 /** 独立组装主聊天的模型配置、工作区和流交付。 */
 export function assembleConversation(deps: {
-  history: Pick<ChatStateStoreApi, 'loadOlderMessages'>
+  history: Pick<ChatStateStoreApi, 'loadOlderMessages' | 'getForkMessageCount'>
   people: Pick<PeopleServiceApi, 'get' | 'list'>
   access: Pick<SessionAccessApi, 'createExecutionLease'>
   configService: ConfigServiceApi
@@ -80,6 +80,9 @@ export function assembleConversation(deps: {
   return createConversationRuntime({
     handoff: (sessionId, directory, beforeMessageId, signal) =>
       handoffs.create(sessionId, directory, beforeMessageId, signal),
+    initialForkHandoff: (sessionId, signal) => handoffs.createForFork(sessionId, signal),
+    readForkHistory: (sessionId, beforeIndex, count, signal) =>
+      handoffs.readForkHistory(sessionId, beforeIndex, count, signal),
     people: deps.people,
     access: deps.access,
     analytics: productAnalyticsMetrics,

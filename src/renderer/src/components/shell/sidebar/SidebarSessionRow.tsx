@@ -1,5 +1,6 @@
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 import { ArchiveIcon } from '@phosphor-icons/react/dist/csr/Archive'
+import { ArrowsSplitIcon } from '@phosphor-icons/react/dist/csr/ArrowsSplit'
 import { ChatCircleTextIcon } from '@phosphor-icons/react/dist/csr/ChatCircleText'
 import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple'
 import { PushPinSimpleIcon } from '@phosphor-icons/react/dist/csr/PushPinSimple'
@@ -284,7 +285,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
           actions.onNavigateChat()
         }}
       >
-        <ChatCircleTextIcon size={16} />
+        {session.isFork ? <ArrowsSplitIcon size={16} /> : <ChatCircleTextIcon size={16} />}
         {isEditing ? (
           <Input
             value={state.editingTitle}

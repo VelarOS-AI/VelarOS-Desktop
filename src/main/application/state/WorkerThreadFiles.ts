@@ -20,7 +20,12 @@ export class WorkerThreadFiles {
   ): Promise<StoredWorkerThreadDetailFile> {
     const path = getWorkerThreadDetailPath(dir, ref.detailRef)
     try {
-      return parseWorkerThreadDetail(await readFile(path), sessionId, ref.threadId, ref.detailRef)
+      return parseWorkerThreadDetail(
+        await readFile(path),
+        ref.sourceSessionId ?? sessionId,
+        ref.threadId,
+        ref.detailRef
+      )
     } catch (error) {
       throw historyWriteError(path, error)
     }
@@ -33,7 +38,12 @@ export class WorkerThreadFiles {
   ): StoredWorkerThreadDetailFile {
     const path = getWorkerThreadDetailPath(dir, ref.detailRef)
     try {
-      return parseWorkerThreadDetail(readFileSync(path), sessionId, ref.threadId, ref.detailRef)
+      return parseWorkerThreadDetail(
+        readFileSync(path),
+        ref.sourceSessionId ?? sessionId,
+        ref.threadId,
+        ref.detailRef
+      )
     } catch (error) {
       throw historyWriteError(path, error)
     }

@@ -99,6 +99,7 @@ export interface UseChatReturn {
 
 export interface ChatSessionListItem {
   id: string
+  isFork: boolean
   folderId: Nullable<string>
   archivedAt: Nullable<number>
   isMemberPinned: boolean

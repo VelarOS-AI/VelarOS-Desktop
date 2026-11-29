@@ -515,6 +515,8 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     restoreErrorTitle: 'Failed to unarchive session',
   },
   chat: {
+    forkAnswer: 'Branch to new chat',
+    forkUnavailable: 'A branch cannot be created from this answer yet.',
     inlineChartLoading: 'Drawing chart…',
     inlineChartInvalid: 'The chart data is invalid.',
     inlineChartFailed: 'The chart could not be rendered.',

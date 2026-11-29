@@ -47,6 +47,9 @@ class HistoryIpc extends IpcEndpoint implements IpcAdapter {
       this.options.search.searchSessions(request)
     )
     this.handleResult(IpcChannel.Chat_LoadFolderRegistry, () => this.options.folders.load())
+    this.handleResult(IpcChannel.Chat_ForkSession, (_event, request) =>
+      this.options.service.forkSession(request)
+    )
     this.handleResult(IpcChannel.Chat_LoadOlderMessages, (_event, request) =>
       this.options.state.loadOlderMessages(
         request.sessionId,

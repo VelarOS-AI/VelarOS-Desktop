@@ -1,4 +1,5 @@
 import type {
+  ChatForkSessionRequest,
   ChatSaveSessionStateRequest,
   ChatSessionStateDiskEntry,
   ChatSessionStateSaveSnapshot,
@@ -23,7 +24,10 @@ export interface HistoryObserver {
   name: string
   saving?(sessionId: string, snapshot: ChatSessionStateSaveSnapshot): void
   saved?(sessionId: string, snapshot: ChatSessionStateSaveSnapshot): void | Promise<void>
-  loaded?(entry: ChatSessionStateDiskEntry, source: 'load-all' | 'startup'): void | Promise<void>
+  loaded?(
+    entry: ChatSessionStateDiskEntry,
+    source: 'load-all' | 'startup' | 'fork'
+  ): void | Promise<void>
   deleted?(sessionId: string): void | Promise<void>
   closeSession?(sessionId: string): void | Promise<void>
   close?(): void | Promise<void>
@@ -39,6 +43,7 @@ export interface HistoryServiceOptions {
     | 'loadStartupSessionState'
     | 'closeSessionWrites'
     | 'deleteSession'
+    | 'forkSession'
   >
   folders: Pick<ChatFolderRegistryStoreApi, 'save' | 'saveSync' | 'loadActiveSessionId'>
   recovery: Pick<StreamRecoveryStoreApi, 'acknowledge' | 'closeSession' | 'flush'>
@@ -50,6 +55,7 @@ export interface HistoryServiceOptions {
 export interface HistoryServiceApi {
   saveSession(request: ChatSaveSessionStateRequest): Promise<void>
   saveSessionSync(request: ChatSaveSessionStateRequest): void
+  forkSession(request: ChatForkSessionRequest): Promise<ChatSessionStateDiskEntry>
   saveFolders(snapshot: ChatFolderRegistrySnapshot): Promise<void>
   saveFoldersSync(snapshot: ChatFolderRegistrySnapshot): void
   loadSessions(): Promise<ChatSessionStateDiskEntry[]>
@@ -102,6 +108,21 @@ export class HistoryService implements HistoryServiceApi {
       .catch((error) => {
         this.log.error('history recovery acknowledgement failed', { sessionId, error })
       })
+  }
+
+  public forkSession(request: ChatForkSessionRequest): Promise<ChatSessionStateDiskEntry> {
+    const { sessionId, messageId } = request
+    this.operations.assertOpen(sessionId)
+    return this.operations.track(sessionId, this.publishFork(sessionId, messageId))
+  }
+
+  private async publishFork(
+    sessionId: string,
+    messageId: string
+  ): Promise<ChatSessionStateDiskEntry> {
+    const entry = await this.options.state.forkSession(sessionId, messageId)
+    this.notify(entry.sessionId, 'fork', (observer) => observer.loaded?.(entry, 'fork'))
+    return entry
   }
 
   public saveFolders(snapshot: ChatFolderRegistrySnapshot): Promise<void> {

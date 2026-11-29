@@ -36,6 +36,7 @@ function fixture() {
     state: {
       saveSession: async () => ({ status: 'committed' }),
       saveSessionSync: () => ({ status: 'committed' }),
+      forkSession: async () => ({ sessionId: 'fork', data: '{}', payloads: {} }),
       loadAllSessions: async () => [],
       loadStartupSessionState: async () => ({ activeEntry: null, sessionCount: 0 }),
       closeSessionWrites: async () => {

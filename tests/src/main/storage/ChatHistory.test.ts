@@ -21,6 +21,7 @@ import type { SessionManifest } from '@main/domain/types/HistoryTypes'
 import {
   ChatSessionStateFileName,
   getChunkPath,
+  getMessagePayloadPath,
   getWorkerThreadDetailPath,
 } from '@main/utils/history'
 
@@ -144,6 +145,109 @@ void test('chunked history preserves opaque product fields and pages at injected
     assert.equal(older.loadedFromIndex, 90)
     assert.equal(older.hasMore, true)
     assert.deepEqual(older.messages, input.timeline.messages.slice(90, 120))
+  } finally {
+    await f.dispose()
+  }
+})
+
+void test('conversation branches retain sliced history and share files through nested forks and source deletion', async () => {
+  const f = await fixture()
+  try {
+    const source = snapshot(150)
+    const sourceMarkers = [
+      { messageId: 'm-91', status: 'completed', timestamp: 92 },
+      { messageId: 'm-141', status: 'completed', timestamp: 142 },
+    ]
+    source.session.messageRunMarkers = sourceMarkers
+    source.payloads = {
+      'm-91': 'visible payload',
+      'm-93': 'later payload',
+      'worker-message': 'worker payload',
+    }
+    source.workerThreads[0]!.startedAt = 4
+    source.workerThreads.push({ threadId: 'later', startedAt: 100, messages: [] })
+    await f.state.saveSession('source', source)
+    await assert.rejects(f.state.forkSession('source', 'm-90'))
+
+    const first = await f.state.forkSession('source', 'm-91')
+    const full = await allMessages(f.state, first.sessionId)
+    assert.deepEqual(full, source.timeline.messages.slice(0, 92))
+    assert.equal(first.payloads['m-91'], 'visible payload')
+    assert.equal(first.payloads['m-93'], undefined)
+    const branch = await manifestOf(f.pathOf(first.sessionId))
+    const sourceRoot = await manifestOf(f.pathOf('source'))
+    assert.equal(branch.timeline.chunks.at(-1)?.end, 92)
+    assert.equal(branch.timeline.chunks.at(-1)?.inherited?.end, 128)
+    assert.deepEqual(
+      branch.workerThreads.map((thread) => thread.threadId),
+      ['worker']
+    )
+
+    const originalChunk = sourceRoot.timeline.chunks[1]!
+    const branchChunk = getChunkPath(
+      f.pathOf(first.sessionId),
+      branch.timeline.key,
+      originalChunk.hash
+    )
+    const originalChunkPath = getChunkPath(
+      f.pathOf('source'),
+      branch.timeline.key,
+      originalChunk.hash
+    )
+    assert.equal((await stat(branchChunk)).ino, (await stat(originalChunkPath)).ino)
+    assert.equal((await stat(branchChunk)).nlink, 2)
+    assert.equal((await stat(await detailPathOf(f.pathOf(first.sessionId)))).nlink, 2)
+    assert.equal(
+      (
+        await stat(
+          getMessagePayloadPath(
+            f.pathOf(first.sessionId),
+            (await readdir(join(f.pathOf(first.sessionId), 'payloads')))[0]!.slice(0, -5)
+          )
+        )
+      ).nlink,
+      2
+    )
+
+    const newMessage = { ...message(92), id: 'new-answer' }
+    const tail = snapshot(0)
+    tail.session.messageRunMarkers = [
+      ...sourceMarkers.slice(0, 1),
+      { messageId: newMessage.id, status: 'completed', timestamp: 155 },
+    ]
+    tail.workerThreads = []
+    tail.timeline.messages = [newMessage]
+    tail.timeline.messagePaging = { loadedFromIndex: 92, totalCount: 93 }
+    f.state.saveSessionSync(first.sessionId, tail)
+    assert.deepEqual(await allMessages(f.state, first.sessionId), [...full, newMessage])
+    const nested = await f.state.forkSession(first.sessionId, newMessage.id)
+    await f.state.deleteSession('source')
+    await f.state.deleteSession(first.sessionId)
+    assert.equal(
+      (
+        await stat(
+          getChunkPath(f.pathOf(nested.sessionId), branch.timeline.key, originalChunk.hash)
+        )
+      ).nlink,
+      1
+    )
+    assert.deepEqual(await allMessages(f.state, nested.sessionId), [...full, newMessage])
+    assert.equal(
+      (await f.state.loadWorkerThreadDetail(nested.sessionId, 'worker')).payloads['worker-message'],
+      'worker payload'
+    )
+
+    const afterRestart = new ChatStateStore({ paths: f.paths, isTurnInput: () => false })
+    const reloaded = await afterRestart.loadSession(nested.sessionId)
+    assert.deepEqual(JSON.parse(reloaded!.data).forkOrigin, {
+      sessionId: first.sessionId,
+      messageId: newMessage.id,
+    })
+    assert.equal(await afterRestart.getForkMessageCount(nested.sessionId), 93)
+    assert.deepEqual(
+      (await afterRestart.loadOlderMessages(nested.sessionId, 92, 5)).messages,
+      full.slice(87)
+    )
   } finally {
     await f.dispose()
   }

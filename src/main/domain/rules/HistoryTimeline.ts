@@ -38,17 +38,31 @@ const TimelineRefSchema = z
         start: z.number().int().nonnegative(),
         end: z.number().int().positive(),
         hash: z.string().regex(ObjectHashPattern),
+        inherited: z
+          .object({
+            sessionId: z.string().min(1),
+            key: z.string().min(1),
+            end: z.number().int().positive(),
+          })
+          .optional(),
       })
     ),
   })
   .refine(
     (timeline) =>
-      timeline.chunks.length === Math.ceil(timeline.messageCount / MessageChunkSize) &&
-      timeline.chunks.every(
-        (chunk, index) =>
-          chunk.start === index * MessageChunkSize &&
-          chunk.end === Math.min(chunk.start + MessageChunkSize, timeline.messageCount)
-      )
+      (timeline.chunks.at(-1)?.end ?? 0) === timeline.messageCount &&
+      timeline.chunks.every((chunk, index) => {
+        const previous = timeline.chunks[index - 1]
+        return (
+          chunk.start === (previous?.end ?? 0) &&
+          chunk.start < chunk.end &&
+          (chunk.inherited
+            ? (!previous || Boolean(previous.inherited)) &&
+              chunk.end <= chunk.inherited.end &&
+              chunk.inherited.end - chunk.start <= MessageChunkSize
+            : chunk.end === Math.min(chunk.start + MessageChunkSize, timeline.messageCount))
+        )
+      })
   )
 
 const SessionManifestSchema = z
@@ -59,10 +73,13 @@ const SessionManifestSchema = z
     session: z.record(z.string(), z.unknown()),
     timeline: TimelineRefSchema,
     workerThreads: WorkerThreadRefsSchema,
+    fork: z.object({ sessionId: z.string().min(1), messageId: z.string().min(1) }).optional(),
   })
   .refine(
     (manifest) =>
-      manifest.timeline.key === branchTimelineKey(resolveActiveBranchId(manifest.session))
+      manifest.timeline.key === branchTimelineKey(resolveActiveBranchId(manifest.session)) &&
+      Boolean(manifest.fork) === Boolean(manifest.timeline.chunks[0]?.inherited) &&
+      (Boolean(manifest.fork) || manifest.workerThreads.every((thread) => !thread.sourceSessionId))
   )
 
 const MessageChunkSchema = z.object({
@@ -125,11 +142,12 @@ export function buildSessionManifest(
   key: string,
   messages: StoredMessageEnvelope[],
   workerThreads: WorkerThreadRef[],
-  savedAt: number
+  savedAt: number,
+  existing: Nullable<SessionManifest>
 ): SessionManifest {
   const sessionId = readStringScalar(session.id) ?? ''
-  const chunks: MessageChunkRef[] = []
-  for (let start = 0; start < messages.length; start += MessageChunkSize) {
+  const chunks = existing?.timeline.chunks.filter((chunk) => chunk.inherited) ?? []
+  for (let start = chunks.at(-1)?.end ?? 0; start < messages.length; start += MessageChunkSize) {
     const chunk = createMessageChunk(
       sessionId,
       key,
@@ -145,6 +163,7 @@ export function buildSessionManifest(
     session,
     timeline: { key, messageCount: messages.length, chunks },
     workerThreads,
+    ...(existing?.fork && { fork: existing.fork }),
   }
 }
 
@@ -201,6 +220,7 @@ export function manifestContentFingerprint(manifest: Nullable<SessionManifest>):
     session: manifest.session,
     timeline: manifest.timeline,
     workerThreads: manifest.workerThreads,
+    fork: manifest.fork,
   })
 }
 

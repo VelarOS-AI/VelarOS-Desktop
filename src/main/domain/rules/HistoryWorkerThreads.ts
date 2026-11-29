@@ -14,6 +14,7 @@ export const WorkerThreadRefsSchema = z
       threadId: z.string().refine((value) => value.trim().length > 0),
       summary: z.record(z.string(), z.unknown()),
       detailRef: z.string().regex(ObjectHashPattern),
+      sourceSessionId: z.string().min(1).optional(),
     })
   )
   .refine((threads) => new Set(threads.map((thread) => thread.threadId)).size === threads.length)

@@ -79,6 +79,11 @@ import { createWorkspaceProjectResolver } from '../../infrastructure/storage/Wor
 import { rejectedReasons } from '../../utils/async'
 import { sha256Hex } from '../../utils/storage'
 import { createAgentConsoleModule } from '../services/AgentConsoleService'
+import {
+  ConversationForkHistoryModuleId,
+  createConversationForkHistoryModule,
+  type ReadConversationForkHistory,
+} from '../services/ConversationForkHistoryModule'
 import { createMemoryModule } from '../services/MemoryModule'
 import { bindContextPerson } from '../state/ConversationContextOwners'
 
@@ -90,6 +95,7 @@ import { createConversationMediaModule } from './ConversationMediaModule'
 
 /** 工作区装配依赖；无扩展的宿主不需要产品能力服务。 */
 export interface WorkspaceSessionOptions extends ConversationContextDependencies {
+  readForkHistory?: ReadConversationForkHistory
   computer?: ComputerSpacePort
   mediaCatalog?: ConversationMediaCatalog
   locateMarkItDown?: () => Nullable<MarkItDownLaunchSpec>
@@ -180,6 +186,14 @@ export class WorkspaceSession {
         createMemoryModule(options.sessionId, (sessionId) => contexts.memoryFor(sessionId)),
         createAgentConsoleModule(this.dependencies.shells, options.sessionId, shellRoot),
       ]
+      if (options.handoff && 'prefixEnd' in options.handoff && this.dependencies.readForkHistory)
+        modules.push(
+          createConversationForkHistoryModule(
+            options.sessionId,
+            options.handoff.prefixEnd,
+            this.dependencies.readForkHistory
+          )
+        )
       if (this.dependencies.mediaCatalog && options.generateMedia)
         modules.push(
           createConversationMediaModule({
@@ -414,7 +428,12 @@ export class WorkspaceSession {
       )
       const workerModuleIds = mountedModules
         .map((module) => module.binding.moduleId)
-        .filter((id) => !internalModuleIds.has(id) && id !== MediaGenerationCapability.specifier)
+        .filter(
+          (id) =>
+            !internalModuleIds.has(id) &&
+            id !== MediaGenerationCapability.specifier &&
+            id !== ConversationForkHistoryModuleId
+        )
       storage = localContextStorage({ path: resolve(options.dataDir, 'context.sqlite') })
       const packageEnvironment = node.npm
         ? createEnvironmentRegistry({
@@ -442,8 +461,10 @@ export class WorkspaceSession {
           snapshots: projectSnapshots,
         },
         modules: mountedModules,
-        moduleAccess: (sessionId, moduleId) =>
-          moduleId !== LongTermMemoryModuleId || Boolean(contexts.memoryFor(sessionId)),
+        moduleAccess: (sessionId, moduleId) => {
+          if (moduleId === ConversationForkHistoryModuleId) return sessionId === options.sessionId
+          return moduleId !== LongTermMemoryModuleId || Boolean(contexts.memoryFor(sessionId))
+        },
         limits: { turns: Number.MAX_SAFE_INTEGER },
         modelTools: {
           maxChildren: Number.MAX_SAFE_INTEGER,

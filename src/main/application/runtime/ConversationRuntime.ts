@@ -134,6 +134,10 @@ interface ConversationRuntimeOptions extends WorkspaceSessionOptions {
     beforeMessageId: Nullable<string>,
     signal: AbortSignal
   ): Promise<Nullable<ConversationHandoff>>
+  initialForkHandoff?(
+    sessionId: string,
+    signal: AbortSignal
+  ): Promise<Nullable<ConversationHandoff>>
   people: Pick<PeopleServiceApi, 'get' | 'list'>
   access: Pick<SessionAccessApi, 'createExecutionLease'>
   analytics?: ProductAnalyticsMetricsApi
@@ -1000,7 +1004,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
               request.message.messageId ?? null,
               signal
             )
-          : null
+          : ((await this.options.initialForkHandoff?.(request.sessionId, signal)) ?? null)
       assertCurrent()
       const selected = await this.storage.selectContext(
         request.sessionId,

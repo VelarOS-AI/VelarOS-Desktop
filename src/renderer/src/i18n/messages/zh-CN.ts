@@ -492,6 +492,8 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     restoreErrorTitle: '取消归档失败',
   },
   chat: {
+    forkAnswer: '分支到新聊天',
+    forkUnavailable: '这条回答暂时无法创建分支。',
     inlineChartLoading: '正在绘制图表…',
     inlineChartInvalid: '图表数据格式无效。',
     inlineChartFailed: '图表渲染失败。',

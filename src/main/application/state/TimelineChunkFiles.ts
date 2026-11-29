@@ -29,22 +29,24 @@ export class TimelineChunkFiles {
     batch: SnapshotWriteBatchApi
   ): Promise<void> {
     await batch.prepareAll(
-      plan.manifest.timeline.chunks.map((ref) =>
-        batch.stageImmutable(
-          getChunkPath(dir, plan.manifest.timeline.key, ref.hash),
-          createMessageChunk(
-            plan.manifest.sessionId,
-            plan.manifest.timeline.key,
-            ref.start,
-            plan.messages.slice(ref.start, ref.end)
+      plan.manifest.timeline.chunks
+        .filter((ref) => !ref.inherited)
+        .map((ref) =>
+          batch.stageImmutable(
+            getChunkPath(dir, plan.manifest.timeline.key, ref.hash),
+            createMessageChunk(
+              plan.manifest.sessionId,
+              plan.manifest.timeline.key,
+              ref.start,
+              plan.messages.slice(ref.start, ref.end)
+            )
           )
         )
-      )
     )
   }
 
   public prepareSync(dir: string, plan: SessionSavePlan, batch: SnapshotWriteBatchApi): void {
-    for (const ref of plan.manifest.timeline.chunks)
+    for (const ref of plan.manifest.timeline.chunks.filter((chunk) => !chunk.inherited))
       batch.stageImmutableSync(
         getChunkPath(dir, plan.manifest.timeline.key, ref.hash),
         createMessageChunk(
@@ -75,13 +77,9 @@ export class TimelineChunkFiles {
     const refs = timeline.chunks.filter((chunk) => chunk.end > start && chunk.start < end)
     const results = await Promise.allSettled(
       refs.map(async (ref) => {
-        const path = getChunkPath(
-          this.paths.getSessionArchivePath(manifest.sessionId),
-          timeline.key,
-          ref.hash
-        )
+        const path = this.chunkPath(manifest.sessionId, timeline.key, ref)
         try {
-          return parseMessageChunk(await readFile(path), manifest.sessionId, timeline.key, ref)
+          return this.parseChunk(await readFile(path), manifest.sessionId, timeline.key, ref)
         } catch (error) {
           throw historyWriteError(path, error)
         }
@@ -122,11 +120,33 @@ export class TimelineChunkFiles {
     timelineKey: string,
     ref: MessageChunkRef
   ): StoredMessageChunk {
-    const path = getChunkPath(this.paths.getSessionArchivePath(sessionId), timelineKey, ref.hash)
+    const path = this.chunkPath(sessionId, timelineKey, ref)
     try {
-      return parseMessageChunk(readFileSync(path), sessionId, timelineKey, ref)
+      return this.parseChunk(readFileSync(path), sessionId, timelineKey, ref)
     } catch (error) {
       throw historyWriteError(path, error)
     }
+  }
+
+  private chunkPath(sessionId: string, key: string, ref: MessageChunkRef): string {
+    return getChunkPath(
+      this.paths.getSessionArchivePath(sessionId),
+      ref.inherited?.key ?? key,
+      ref.hash
+    )
+  }
+
+  private parseChunk(
+    raw: Uint8Array,
+    sessionId: string,
+    key: string,
+    ref: MessageChunkRef
+  ): StoredMessageChunk {
+    const source = ref.inherited
+    const chunk = parseMessageChunk(raw, source?.sessionId ?? sessionId, source?.key ?? key, {
+      ...ref,
+      end: source?.end ?? ref.end,
+    })
+    return { ...chunk, end: ref.end, messages: chunk.messages.slice(0, ref.end - ref.start) }
   }
 }

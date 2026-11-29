@@ -1,6 +1,7 @@
+import { randomUUID } from 'node:crypto'
 import { lstatSync, readdirSync, readFileSync, rmSync } from 'node:fs'
-import { readFile, rm } from 'node:fs/promises'
-import { join } from 'node:path'
+import { link, lstat, mkdir, readFile, rm } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 
 import type {
   ChatLoadOlderMessagesResponse,
@@ -13,7 +14,10 @@ import type { ChatLoadWorkerThreadDetailResponse } from '@velaros/ipc/protocol'
 
 import { isPresent, Log } from '@velaros-ai/velaros/core'
 
+import { userFacingError } from '@shared/UserFacingError'
+
 import { describeCorruptedSession } from '../../domain/rules/CorruptedSession'
+import { buildForkManifest } from '../../domain/rules/HistoryFork'
 import {
   createMessagePayloadBlob,
   messagePayloadReferences,
@@ -79,6 +83,8 @@ export interface ChatStateStoreApi {
   ): AsyncIterable<HistorySearchSource>
   saveSession(sessionId: string, input: ChatSessionStateSaveSnapshot): Promise<StorageCommitReceipt>
   saveSessionSync(sessionId: string, input: ChatSessionStateSaveSnapshot): StorageCommitReceipt
+  forkSession(sessionId: string, messageId: string): Promise<ChatSessionStateDiskEntry>
+  getForkMessageCount(sessionId: string): Promise<number>
   loadSession(sessionId: string): Promise<Nullable<ChatSessionStateDiskEntry>>
   loadAllSessions(): Promise<ChatSessionStateDiskEntry[]>
   loadStartupSessionState(
@@ -160,7 +166,9 @@ export class ChatStateStore implements ChatStateStoreApi {
           if (!isCurrent()) return false
           if (shouldIgnoreDestructiveEmptySave(parsed.timeline, existing)) return false
           const oldMessages =
-            parsed.timeline.messagePaging && existing?.timeline.key === parsed.timeline.key
+            existing &&
+            (parsed.timeline.messagePaging || existing.fork) &&
+            existing.timeline.key === parsed.timeline.key
               ? await this.chunks.loadMessageRange(
                   existing,
                   existing.timeline,
@@ -213,7 +221,9 @@ export class ChatStateStore implements ChatStateStoreApi {
           const existing = this.loadManifestSync(sessionId)
           if (shouldIgnoreDestructiveEmptySave(parsed.timeline, existing)) return false
           const oldMessages =
-            parsed.timeline.messagePaging && existing?.timeline.key === parsed.timeline.key
+            existing &&
+            (parsed.timeline.messagePaging || existing.fork) &&
+            existing.timeline.key === parsed.timeline.key
               ? this.chunks.loadMessageRangeSync(
                   existing,
                   existing.timeline,
@@ -222,17 +232,15 @@ export class ChatStateStore implements ChatStateStoreApi {
                 )
               : []
           const retained = new Map<string, StoredWorkerThreadDetailFile>()
-          for (const thread of parsed.workerThreads) {
-            const ref = existing?.workerThreads.find((entry) => entry.threadId === thread.threadId)
-            if (thread.messages.length === 0 && ref)
-              retained.set(
-                thread.threadId,
-                this.workerThreads.loadSync(
-                  this.options.paths.getSessionArchivePath(sessionId),
-                  sessionId,
-                  ref
-                )
+          for (const ref of retainedWorkerRefs(existing, parsed)) {
+            retained.set(
+              ref.threadId,
+              this.workerThreads.loadSync(
+                this.options.paths.getSessionArchivePath(sessionId),
+                sessionId,
+                ref
               )
+            )
           }
           const plan = this.buildSavePlan(sessionId, parsed, existing, oldMessages, retained)
           const dir = this.options.paths.getSessionArchivePath(sessionId)
@@ -263,6 +271,84 @@ export class ChatStateStore implements ChatStateStoreApi {
     } finally {
       this.revision += 1
     }
+  }
+
+  public async forkSession(
+    sessionId: string,
+    messageId: string
+  ): Promise<ChatSessionStateDiskEntry> {
+    const sourceDir = this.options.paths.getSessionArchivePath(sessionId)
+    const id = randomUUID()
+    const dir = this.options.paths.getSessionArchivePath(id)
+    let entry: Nullable<ChatSessionStateDiskEntry> = null
+    try {
+      const committed = await this.sessionWrites.run(dir, (batch) =>
+        this.sessionWrites.read(sourceDir, async () => {
+          const source = await this.loadManifest(sessionId)
+          if (!source || isPresent(source.session.archivedAt))
+            throw userFacingError('VALIDATION', '源会话不可用。', { key: 'chat.forkUnavailable' })
+          const messages = await this.chunks.loadMessageRange(
+            source,
+            source.timeline,
+            0,
+            source.timeline.messageCount
+          )
+          const manifest = buildForkManifest(source, messages, id, messageId)
+          const visible = messages.slice(0, manifest.timeline.messageCount)
+          const inheritedDetails = await Promise.all(
+            manifest.workerThreads.map((thread) =>
+              this.workerThreads.load(sourceDir, sessionId, thread)
+            )
+          )
+          const payloadHashes = new Set(
+            messagePayloadReferences([
+              ...visible,
+              ...inheritedDetails.flatMap((detail) => detail.messages),
+            ]).values()
+          )
+          const paths = [
+            ...manifest.timeline.chunks.map((ref) =>
+              getChunkPath('', ref.inherited?.key ?? manifest.timeline.key, ref.hash)
+            ),
+            ...manifest.workerThreads.map((thread) =>
+              getWorkerThreadDetailPath('', thread.detailRef)
+            ),
+            ...[...payloadHashes].map((hash) => getMessagePayloadPath('', hash)),
+          ]
+          for (const path of paths) {
+            const from = join(sourceDir, path)
+            const to = join(dir, path)
+            if (!(await lstat(from)).isFile()) throw historyWriteError(from)
+            await mkdir(dirname(to), { recursive: true })
+            await link(from, to)
+          }
+          await batch.prepareReferences(dir, new Set(paths.map((path) => join(dir, path))))
+          entry = await this.readEntry(manifest, dir)
+          await batch.stageJson(getManifestPathInDir(dir), manifest)
+        })
+      )
+      if (!committed || !entry) throw historySnapshotError()
+      return entry
+    } catch (error) {
+      // 发布屏障失败时清单可能已经可见，保留它实际引用的对象。
+      try {
+        if (!lstatSync(getManifestPathInDir(dir), { throwIfNoEntry: false }))
+          await rm(dir, { recursive: true, force: true })
+      } catch (cleanupError) {
+        Log.tag('ChatStateStore').warn('保留创建分支时暂存的对象。', { id, error: cleanupError })
+      }
+      throw error
+    } finally {
+      this.revision += 1
+    }
+  }
+
+  public getForkMessageCount(sessionId: string): Promise<number> {
+    const dir = this.options.paths.getSessionArchivePath(sessionId)
+    return this.sessionWrites.read(dir, async () => {
+      const manifest = await this.loadManifest(sessionId)
+      return manifest?.timeline.chunks.findLast((chunk) => chunk.inherited)?.end ?? 0
+    })
   }
 
   public loadSession(sessionId: string): Promise<Nullable<ChatSessionStateDiskEntry>> {
@@ -412,6 +498,7 @@ export class ChatStateStore implements ChatStateStoreApi {
       data: JSON.stringify({
         ...manifest.session,
         id: manifest.sessionId,
+        ...(manifest.fork && { forkOrigin: manifest.fork }),
         messages: removeMessagePayloadRefs(window.messages),
         messagePaging: window.messagePaging,
         workerThreads: manifest.workerThreads.map((ref) => ({
@@ -429,12 +516,7 @@ export class ChatStateStore implements ChatStateStoreApi {
     parsed: ParsedSessionSaveInput,
     existing: Nullable<SessionManifest>
   ): Promise<Map<string, StoredWorkerThreadDetailFile>> {
-    const refs =
-      existing?.workerThreads.filter((ref) =>
-        parsed.workerThreads.some(
-          (thread) => thread.threadId === ref.threadId && thread.messages.length === 0
-        )
-      ) ?? []
+    const refs = retainedWorkerRefs(existing, parsed)
     const results = await Promise.allSettled(
       refs.map(
         async (ref) =>
@@ -479,13 +561,25 @@ export class ChatStateStore implements ChatStateStoreApi {
     const incoming = parsed.timeline.messages.map(attach)
     const paging = parsed.timeline.messagePaging
     if (paging && paging.loadedFromIndex > previousMessages.length) throw historySnapshotError()
-    const messages = paging
-      ? mergeLoadedMessages(previousMessages, incoming, paging.loadedFromIndex)
-      : incoming
+    const prefixCount = existing?.timeline.chunks.findLast((chunk) => chunk.inherited)?.end ?? 0
+    const loadedFrom = paging?.loadedFromIndex ?? 0
+    const localStart = Math.max(prefixCount, loadedFrom)
+    if (prefixCount > previousMessages.length) throw historySnapshotError()
+    const messages =
+      paging || prefixCount
+        ? mergeLoadedMessages(previousMessages, incoming.slice(localStart - loadedFrom), localStart)
+        : incoming
     const workerDetails = new Map<string, StoredWorkerThreadDetailFile>()
-    const workers: WorkerThreadRef[] = []
+    const workers = existing?.workerThreads.filter((thread) => thread.sourceSessionId) ?? []
     const allMessages = [...messages]
+    const frozenThreads = new Set(workers.map((thread) => thread.threadId))
+    for (const worker of workers) {
+      const detail = retained.get(worker.threadId)
+      if (!detail) throw historySnapshotError()
+      allMessages.push(...detail.messages)
+    }
     for (const thread of parsed.workerThreads) {
+      if (frozenThreads.has(thread.threadId)) continue
       const { threadId, messages: threadMessages, ...summary } = thread
       const retainedDetail = retained.get(threadId)
       let detailRef: string
@@ -507,19 +601,27 @@ export class ChatStateStore implements ChatStateStoreApi {
       }
       workers.push({ threadId, summary, detailRef })
     }
+    const { forkOrigin: _forkOrigin, ...session } = parsed.session
+    if (existing?.fork && parsed.timeline.key !== existing.timeline.key)
+      throw historySnapshotError()
     const manifest = buildSessionManifest(
-      parsed.session,
+      session,
       parsed.timeline.key,
       messages,
       workers,
-      Date.now()
+      Date.now(),
+      existing
     )
     const references = new Set<string>(
-      manifest.timeline.chunks.map((ref) => getChunkPath(dir, manifest.timeline.key, ref.hash))
+      manifest.timeline.chunks.map((ref) =>
+        getChunkPath(dir, ref.inherited?.key ?? manifest.timeline.key, ref.hash)
+      )
     )
     for (const worker of workers) references.add(getWorkerThreadDetailPath(dir, worker.detailRef))
     for (const hash of messagePayloadReferences(allMessages).values())
       references.add(getMessagePayloadPath(dir, hash))
+    for (const hash of payloads.keys())
+      if (!references.has(getMessagePayloadPath(dir, hash))) payloads.delete(hash)
     return { manifest, messages, workerDetails, payloads, references }
   }
 
@@ -611,6 +713,20 @@ export class ChatStateStore implements ChatStateStoreApi {
       })
       .map((entry) => entry.name)
   }
+}
+
+function retainedWorkerRefs(
+  manifest: Nullable<SessionManifest>,
+  parsed: ParsedSessionSaveInput
+): WorkerThreadRef[] {
+  const unloaded = new Set(
+    parsed.workerThreads
+      .filter((thread) => thread.messages.length === 0)
+      .map((thread) => thread.threadId)
+  )
+  return (
+    manifest?.workerThreads.filter((ref) => ref.sourceSessionId || unloaded.has(ref.threadId)) ?? []
+  )
 }
 
 /** 仅 ENOENT 表示尚未创建；读盘和回收复用同一明确 IO 边界。 */

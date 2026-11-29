@@ -158,6 +158,7 @@ export interface ChatSession {
   /** 损坏历史仅展示摘要，不参与执行和持久化。 */
   corrupted?: true
   id: string
+  forkOrigin?: { sessionId: string; messageId: string }
   /** 当前选择的已创建人员；基础会话为 null。 */
   personId: Nullable<string>
   archivedAt: Nullable<number>

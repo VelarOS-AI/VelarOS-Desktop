@@ -14,6 +14,8 @@ export interface MessageChunkRef {
   start: number
   end: number
   hash: string
+  /** 原始分片的身份和区间，引用只公开本清单的 end。 */
+  inherited?: { sessionId: string; key: string; end: number }
 }
 
 export interface MessageTimelineRef {
@@ -27,6 +29,7 @@ export interface WorkerThreadRef {
   threadId: string
   summary: Record<string, unknown>
   detailRef: string
+  sourceSessionId?: string
 }
 
 /** 一次会话快照唯一的可变发布根。 */
@@ -37,6 +40,7 @@ export interface SessionManifest {
   session: Record<string, unknown>
   timeline: MessageTimelineRef
   workerThreads: WorkerThreadRef[]
+  fork?: { sessionId: string; messageId: string }
 }
 
 export interface StoredMessageChunk {

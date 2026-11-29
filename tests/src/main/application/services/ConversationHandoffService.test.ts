@@ -48,7 +48,17 @@ async function fixture(messages: ProductConversationMessage[]) {
   ])
   await history.saveSession('chat', {
     version: ChatSessionStorageVersion,
-    session: { id: 'chat', activeBranchId: DEFAULT_ACTIVE_BRANCH_ID },
+    session: {
+      id: 'chat',
+      activeBranchId: DEFAULT_ACTIVE_BRANCH_ID,
+      messageRunMarkers: messages
+        .filter((message) => message.role === 'assistant')
+        .map((message) => ({
+          messageId: message.id,
+          status: 'completed',
+          timestamp: message.timestamp,
+        })),
+    },
     timeline: {
       key: branchTimelineKey(DEFAULT_ACTIVE_BRANCH_ID),
       messages: packed.messages,
@@ -57,7 +67,11 @@ async function fixture(messages: ProductConversationMessage[]) {
     payloads: packed.payloads,
     workerThreads: packed.workerThreads,
   })
-  return { root, service: new ConversationHandoffService(history, new ConversationHandoffFiles()) }
+  return {
+    root,
+    history,
+    service: new ConversationHandoffService(history, new ConversationHandoffFiles()),
+  }
 }
 
 function user(id: string, text = '用户需求'): ProductConversationMessage {
@@ -168,12 +182,41 @@ test('分页按原先顺序保留完整可见历史，常驻摘要保持有界',
   expect((await readFile(result!.path, 'utf8')).length).toBeGreaterThan(100_000)
 })
 
+test('分支交接通过自身冻结历史读取，排除后续回答与内部思考', async () => {
+  const f = await fixture([
+    user('first', '从这里继续'),
+    {
+      id: 'answer',
+      role: 'assistant',
+      timestamp: 2,
+      blocks: [
+        { type: 'thinking', text: 'PRIVATE_BRANCH_REASONING' },
+        { type: 'text', text: '分叉回答' },
+      ],
+    },
+    { ...user('later', '分叉后才说的话'), timestamp: 3 },
+  ])
+  const branch = await f.history.forkSession('chat', 'answer')
+  await f.history.deleteSession('chat')
+  const signal = new AbortController().signal
+  const handoff = await f.service.createForFork(branch.sessionId, signal)
+  expect(handoff).toEqual({ prefixEnd: 2, summary: 'user: 从这里继续\n\nassistant: 分叉回答' })
+  expect(await f.service.readForkHistory(branch.sessionId, 2, 2, signal)).toEqual({
+    beforeIndex: null,
+    messages: [
+      { role: 'user', text: '从这里继续' },
+      { role: 'assistant', text: '分叉回答' },
+    ],
+  })
+})
+
 test('没有可见资料时不制造交接，取消和读盘失败直接结束', async () => {
   const f = await fixture([])
   expect(await f.service.create('chat', f.root, null, new AbortController().signal)).toBeNull()
   await expect(f.service.create('chat', f.root, null, AbortSignal.abort())).rejects.toBeDefined()
   const failed = new ConversationHandoffService(
     {
+      getForkMessageCount: async () => 0,
       loadOlderMessages: async () => {
         throw new Error('disk failure')
       },

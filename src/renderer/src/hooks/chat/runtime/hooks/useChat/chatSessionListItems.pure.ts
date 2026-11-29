@@ -9,6 +9,7 @@ import type { ChatSessionListItem } from './chatContext'
 export function toChatSessionListItem(session: ChatSession): ChatSessionListItem {
   return {
     id: session.id,
+    isFork: Boolean(session.forkOrigin),
     folderId: session.folderId,
     title: session.title,
     archivedAt: session.archivedAt,
@@ -96,6 +97,7 @@ function sameItems(
       const next = right[index]!
       return (
         item.id === next.id &&
+        item.isFork === next.isFork &&
         item.folderId === next.folderId &&
         item.title === next.title &&
         item.archivedAt === next.archivedAt &&

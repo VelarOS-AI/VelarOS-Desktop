@@ -59,7 +59,10 @@ const ContextSchema = z.strictObject({
     authorizationScope: z.string().min(1).max(32768),
   }),
   handoff: z
-    .strictObject({ path: z.string().min(1).refine(isAbsolute), summary: z.string().max(6000) })
+    .union([
+      z.strictObject({ path: z.string().min(1).refine(isAbsolute), summary: z.string().max(6000) }),
+      z.strictObject({ prefixEnd: z.number().int().positive(), summary: z.string().max(6000) }),
+    ])
     .nullable(),
 })
 const ConversationStateSchema = z

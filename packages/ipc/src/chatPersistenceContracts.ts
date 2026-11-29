@@ -131,6 +131,11 @@ export interface ChatStartupSessionStateResponse {
   sessionCount: number
 }
 
+export interface ChatForkSessionRequest {
+  sessionId: string
+  messageId: string
+}
+
 export interface ChatLoadOlderMessagesRequest {
   sessionId: string
   branchId?: LooseOptional<string>

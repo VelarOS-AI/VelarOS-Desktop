@@ -168,7 +168,7 @@ interface StoredSessionComposer {
   queue: ReturnType<typeof queuedComposerDraftStore.serialize>
 }
 
-function restoreSessionDataFromDisk(entry: ChatSessionStateDiskEntry): RestoredSessionData {
+export function restoreSessionDataFromDisk(entry: ChatSessionStateDiskEntry): RestoredSessionData {
   const parsed = JSON.parse(entry.data) as unknown
   if (!isFlatWorkspaceSessionRecord(parsed))
     throw new AppError('VALIDATION', 'Unsupported persisted conversation format')
