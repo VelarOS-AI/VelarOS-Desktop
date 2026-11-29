@@ -44,7 +44,8 @@ export interface ConversationRunChangesTrack {
   ready(
     signal: AbortSignal,
     read: TraceReader,
-    context?: { dataDir: string; binding: RuntimeSessionBinding }
+    context?: { dataDir: string; binding: RuntimeSessionBinding },
+    checkpoints?: ReadonlyMap<string, number>
   ): Promise<void>
   dispose?(): Promise<void>
   capture(signal?: AbortSignal, scope?: { turnIds?: readonly string[] }): Promise<void>
@@ -85,9 +86,20 @@ class RunChanges implements ConversationRunChangesTrack {
     this.roots = new Map(roots.map(({ root, rootPath }) => [rootKey(root), rootPath]))
   }
 
-  public async ready(signal: AbortSignal, read: TraceReader): Promise<void> {
+  public async ready(
+    signal: AbortSignal,
+    read: TraceReader,
+    _context?: { dataDir: string; binding: RuntimeSessionBinding },
+    checkpoints?: ReadonlyMap<string, number>
+  ): Promise<void> {
     if (!this.roots.size || signal.aborted) return
     this.read = read
+    if (checkpoints) {
+      for (const [id, sequence] of checkpoints)
+        this.cursors.set(id, { after: sequence, activityAfter: sequence })
+      this.enabled = true
+      return
+    }
     try {
       const records = await readInvocations(read, this.sessionId, this.cursors, true)
       signal.throwIfAborted()

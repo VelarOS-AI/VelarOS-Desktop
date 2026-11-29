@@ -63,6 +63,16 @@ function reduceStreamStateToSession(
       return applyUsageTelemetryState(session, payload)
     case 'context-usage-estimate':
       return applyContextUsageEstimateState(session, payload)
+    case 'context-compacted':
+      return {
+        session: {
+          ...session,
+          runtime: {
+            ...session.runtime,
+            lastCompactionAt: Math.max(session.runtime.lastCompactionAt ?? 0, payload.timestamp),
+          },
+        },
+      }
     case 'turn-start':
       return applyTurnStartState(session, payload)
     case 'turn-end':

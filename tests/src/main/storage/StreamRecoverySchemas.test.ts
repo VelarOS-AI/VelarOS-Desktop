@@ -33,6 +33,7 @@ const StateSamples: Record<StreamStatePayload['kind'], StreamStatePayload> = {
     kind: 'awaiting-confirmation',
   },
   'awaiting-input': { executionId: 'e1', kind: 'awaiting-input', question: '叫什么？' },
+  'context-compacted': { kind: 'context-compacted', timestamp: 1 },
   'context-usage-estimate': {
     contextWindow: 8192,
     estimatedTokens: 10,

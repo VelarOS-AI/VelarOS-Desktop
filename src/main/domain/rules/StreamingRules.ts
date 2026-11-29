@@ -19,6 +19,7 @@ const SerializedErrorSchema: z.ZodType<SerializedError> = z.object({
 })
 
 const StreamStatePayloadSchema: z.ZodType<StreamStatePayload> = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('context-compacted'), timestamp: z.number() }),
   z.object({ kind: z.literal('input-applied'), inputId: z.string() }),
   z.object({
     kind: z.literal('phase'),

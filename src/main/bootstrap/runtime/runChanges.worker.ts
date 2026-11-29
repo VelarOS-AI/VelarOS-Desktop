@@ -41,9 +41,25 @@ parentPort!.on(
       try {
         let value: unknown
         switch (message.operation) {
-          case 'ready':
-            await track.ready(new AbortController().signal, (query) => control.trace(query))
+          case 'ready': {
+            const branches = await control.traceBranches()
+            const sessions = [sessionId, ...branches.map((branch) => branch.sessionId)]
+            const checkpoints = new Map(
+              await Promise.all(
+                sessions.map(async (id) => {
+                  const snapshot = await storage.selectSnapshot(id, [{ latest: true }])
+                  return [id, snapshot?.records[0]?.sequence ?? 0] as const
+                })
+              )
+            )
+            await track.ready(
+              new AbortController().signal,
+              (query) => control.trace(query),
+              undefined,
+              checkpoints
+            )
             break
+          }
           case 'capture':
             await track.capture(undefined, message.args)
             break

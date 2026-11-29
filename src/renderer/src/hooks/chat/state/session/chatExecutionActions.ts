@@ -25,6 +25,7 @@ function applySendStartToSession(session: ChatSession, summary: string): ChatSes
       status: 'running',
       teamPhase: 'creating-task',
       usageTelemetry: session.runtime.usageTelemetry,
+      lastCompactionAt: session.runtime.lastCompactionAt,
       lastContextUsageEstimate: session.runtime.lastContextUsageEstimate,
       lastRunStartedAt: session.runtime.lastRunStartedAt ?? startedAt,
       pendingSubmissionId: session.runtime.pendingSubmissionId,

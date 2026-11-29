@@ -1054,6 +1054,15 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       participants = await this.options.people.list()
       assertCurrent()
       const model = configuration.model
+      let compressingContext = false
+      let lastReportedCompaction: number | undefined
+      const reportCompaction = async (): Promise<void> => {
+        const timestamp = await run.handle?.lastContextCompaction?.()
+        if (timestamp !== undefined && timestamp !== lastReportedCompaction) {
+          lastReportedCompaction = timestamp
+          sink.handleExecutionState({ kind: 'context-compacted', timestamp })
+        }
+      }
       run.handle = await (this.options.open ?? ((options) => this.workspace.open(options)))({
         ...configuration,
         model: {
@@ -1062,10 +1071,21 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           nativeTools: model.nativeTools,
           dispatchAware: model.dispatchAware,
           estimate: (request) => model.estimate(request),
-          stream: (request, signal, beforeDispatch) => {
-            if (request.mode === 'maintenance' && !signal.aborted)
+          async *stream(request, signal, beforeDispatch) {
+            if (
+              !signal.aborted &&
+              request.mode === 'maintenance' &&
+              request.materials.some((material) => material.origin === 'context-maintenance') &&
+              !compressingContext
+            ) {
+              compressingContext = true
               sink.handleExecutionState({ kind: 'phase', teamPhase: 'collecting-context' })
-            return model.stream(request, signal, beforeDispatch)
+            } else if (!signal.aborted && request.mode === 'work' && compressingContext) {
+              await reportCompaction()
+              compressingContext = false
+              sink.handleExecutionState({ kind: 'phase', teamPhase: 'researching' })
+            }
+            yield* model.stream(request, signal, beforeDispatch)
           },
         },
         feedback: this.options.feedback,
@@ -1132,6 +1152,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       })
       assertCurrent()
       // 确认历史事务身份后再开跑，避免重试把旧提交算进本轮。
+      await reportCompaction()
       await changes?.ready(signal, (query) => run.handle!.trace(query), { dataDir, binding })
       assertCurrent()
       const session = run.handle.session

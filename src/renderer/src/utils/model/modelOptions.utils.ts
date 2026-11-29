@@ -354,7 +354,7 @@ export function buildAvailableProviderModelOptions({
       },
     ]
   })
-  if (!effectiveSelection || !selectedModel.trim()) return options
+  if (!effectiveSelection?.model.trim()) return options
 
   const { provider, model } = effectiveSelection
   const managed = resolvedManagedModels.find((entry) => entry.providerId === provider)

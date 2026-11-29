@@ -74,6 +74,7 @@ export interface ChatRuntimeState {
   connectionRetryAttempt: Nullable<number>
   connectionRetryMaxAttempts: Nullable<number>
   lastRunStartedAt: Nullable<number>
+  lastCompactionAt?: number
   lastRunFinishedAt: Nullable<number>
   awaitingConfirmationId?: LooseOptional<string>
   awaitingConfirmationExecutionId: Nullable<string>
@@ -240,6 +241,7 @@ export interface ChatComposerSubmission {
   browserElementSelections?: BrowserElementSelection[]
   serialized: SerializedMessage
   isGuidance?: boolean
+  sendWithoutGuidance?: boolean
   /** Composer 思考力度 5 档（low/medium/high/xhigh/max）；映射到 chat:send 的 reasoningLevel。 */
   thinkingDepth?: ReasoningLevel
   /** 执行模式轴（缺席 = 回落会话粘性值）。 */

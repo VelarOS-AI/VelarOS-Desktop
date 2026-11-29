@@ -119,6 +119,7 @@ export interface StreamAwaitingInputPayload {
 }
 
 export type StreamStatePayload =
+  | { kind: 'context-compacted'; timestamp: number }
   | StreamInputAppliedPayload
   | StreamPhasePayload
   | StreamUsageTelemetryPayload

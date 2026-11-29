@@ -97,8 +97,8 @@ export function buildChatPageComposerControl({
         onSelectionChange: wiring.composerDraft.setSelection,
         virtualPasteReferences: draft.virtualPasteReferences,
         onVirtualPasteReferencesChange: wiring.composerDraft.setVirtualPasteReferences,
-        onSend: () => {
-          if (!readOnly) return wiring.handleSend()
+        onSend: (draft) => {
+          if (!readOnly) return wiring.handleSend(draft)
         },
       },
       attachments: {

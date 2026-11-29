@@ -1,8 +1,9 @@
 import { type ReactElement, useMemo } from 'react'
 
-import { ChatTaskUsagePopover } from '@velaros-ai/ui/conversation'
+import { ChatTaskUsagePopover, summarizeChatCacheRates } from '@velaros-ai/ui/conversation'
 
 import { useChatStore } from '@/hooks/chat/runtime/models/chatStore'
+import { usageLedgerPage } from '@/hooks/chat/state/session/chatUsageLedger'
 import { useI18n } from '@/i18n/core/I18nContext'
 
 import { summarizeChatTaskUsage } from './taskUsageSummary.pure'
@@ -19,10 +20,20 @@ export function ChatTaskUsageSummary({ sessionId }: { sessionId: string }): Reac
       state.chat.sessions.find((session) => session.id === sessionId)?.runtime.lastRunStartedAt
   )
   const summary = useMemo(() => summarizeChatTaskUsage(records, startedAt), [records, startedAt])
+  const lastCompactionAt = useChatStore(
+    (state) =>
+      state.chat.sessions.find((session) => session.id === sessionId)?.runtime.lastCompactionAt
+  )
+  const cacheRates = useMemo(
+    () =>
+      summarizeChatCacheRates(records ? usageLedgerPage(records) : [], lastCompactionAt, startedAt),
+    [records, lastCompactionAt, startedAt]
+  )
   return (
     <ChatTaskUsagePopover
       locale={locale}
       total={summary}
+      cacheRates={cacheRates}
       labels={{
         title: t('taskUsage.title'),
         requests: t('taskUsage.requests'),

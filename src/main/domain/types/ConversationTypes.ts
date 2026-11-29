@@ -134,6 +134,7 @@ export interface ConversationControlHandle {
 /** 活动执行会话与其资源释放入口。 */
 export interface ConversationWorkspaceHandle extends ConversationControlHandle {
   session: VelarosSession
+  lastContextCompaction?(): Promise<number | undefined>
 }
 /** 本轮的模型与权限配置，外加解析出的服务商（用量记录按它计价）。 */
 export type ConversationRunConfiguration =

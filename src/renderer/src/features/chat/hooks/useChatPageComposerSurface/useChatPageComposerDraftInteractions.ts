@@ -42,6 +42,7 @@ interface SubmitComposerDraftFn {
     files: readonly File[]
     browserElementSelections: readonly BrowserElementSelection[]
     isGuidance?: boolean
+    sendWithoutGuidance?: boolean
     thinkingDepth: ReasoningLevel
     goalMode: boolean
     planMode: boolean
@@ -64,6 +65,7 @@ interface ComposerSendDraft {
   value?: string
   files?: File[]
   virtualPasteReferences?: ChatVirtualPasteReference[]
+  sendWithoutGuidance?: boolean
 }
 
 export function createChatPageComposerDraftInteractions({
@@ -94,7 +96,7 @@ export function createChatPageComposerDraftInteractions({
     )
       return
 
-    if (canQueueComposerDraft) {
+    if (canQueueComposerDraft && !nextDraft?.sendWithoutGuidance) {
       queuedComposerDrafts.enqueueDraft({
         value: input,
         files: [...files],
@@ -118,7 +120,8 @@ export function createChatPageComposerDraftInteractions({
         input,
         files,
         browserElementSelections,
-        isGuidance: canGuideCurrentTask,
+        isGuidance: canGuideCurrentTask && !nextDraft?.sendWithoutGuidance,
+        sendWithoutGuidance: nextDraft?.sendWithoutGuidance,
         virtualPasteReferences,
         thinkingDepth: draft.thinkingDepth,
         features: draft.features,

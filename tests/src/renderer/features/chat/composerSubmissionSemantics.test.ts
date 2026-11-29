@@ -103,6 +103,18 @@ void test('排队保存点击时的正文与附件快照', async () => {
   assert.equal(f.queued[0].files[0], file)
 })
 
+void test('直接发送跳过引导和草稿队列，走普通消息提交', async () => {
+  const f = fixture(true)
+  await createChatPageComposerDraftInteractions(f.options).handleSend({
+    value: '另起一轮',
+    sendWithoutGuidance: true,
+  })
+  assert.equal(f.queued.length, 0)
+  assert.equal(f.sent[0].input, '另起一轮')
+  assert.equal(f.sent[0].isGuidance, false)
+  assert.equal(f.sent[0].sendWithoutGuidance, true)
+})
+
 void test('不支持实时指导的执行体保持排队语义', async () => {
   const f = fixture(true, false)
   await createChatPageComposerDraftInteractions(f.options).handleSend()

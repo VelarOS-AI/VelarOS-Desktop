@@ -517,6 +517,16 @@ export class WorkspaceSession {
         session,
         trace: (query) => owner.trace(options.sessionId, query),
         traceBranches: () => owner.traceBranches(options.sessionId),
+        lastContextCompaction: async () => {
+          const snapshot = await storage!.selectSnapshot(options.sessionId, [
+            {
+              title: 'context-maintenance:applied',
+              latest: true,
+            },
+          ])
+          const record = snapshot?.records[0]
+          return record ? Date.parse(record.createdAt) : undefined
+        },
         close: () => owner.close(),
       }
     } catch (error) {
