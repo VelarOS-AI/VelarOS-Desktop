@@ -7,6 +7,8 @@ import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { useForkChatSession } from '@/features/chat/hooks/useForkChatSession'
 import { useI18n } from '@/i18n/core/I18nContext'
 
+import styles from '@/styles/components/chat/conversation/ChatBranch.module.css'
+
 export function ChatForkButton({
   sessionId,
   messageId,
@@ -20,12 +22,15 @@ export function ChatForkButton({
 
   return (
     <IconButton
+      variant="ghost"
       size="icon-sm"
+      shape="round"
+      className={styles.button}
       label={t('chat.forkAnswer')}
       disabled={isForking}
       onClick={() => void fork()}
     >
-      <ArrowsSplitIcon size={16} />
+      <ArrowsSplitIcon size={14} className={styles.icon} aria-hidden />
     </IconButton>
   )
 }

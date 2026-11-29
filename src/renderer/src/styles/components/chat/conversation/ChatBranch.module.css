@@ -1,0 +1,7 @@
+.button {
+  composes: velar-copy-button from global;
+}
+
+.icon {
+  transform: rotate(-90deg);
+}

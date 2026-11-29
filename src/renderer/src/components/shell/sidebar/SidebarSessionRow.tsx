@@ -42,6 +42,7 @@ import {
   type SidebarSessionTitleAnimationFrame,
 } from './sidebarSessionTitleAnimation.pure'
 
+import branchStyles from '@/styles/components/chat/conversation/ChatBranch.module.css'
 import styles from '@/styles/components/shell/Sidebar.module.css'
 
 const cx = StyleUtils.bindCx(styles)
@@ -285,7 +286,11 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
           actions.onNavigateChat()
         }}
       >
-        {session.isFork ? <ArrowsSplitIcon size={16} /> : <ChatCircleTextIcon size={16} />}
+        {session.isFork ? (
+          <ArrowsSplitIcon size={16} className={branchStyles.icon} aria-hidden />
+        ) : (
+          <ChatCircleTextIcon size={16} />
+        )}
         {isEditing ? (
           <Input
             value={state.editingTitle}
