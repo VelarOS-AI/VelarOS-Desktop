@@ -2,9 +2,10 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 import { IpcChannel } from '@velaros/ipc'
-import { app } from 'electron'
+import { app, nativeImage } from 'electron'
 
 import type { ComputerSpacePort } from '@velaros-ai/capabilities/computer'
+import { createImageRasterResizer } from '@velaros-ai/capabilities/images/local'
 import type { MarkItDownLaunchSpec } from '@velaros-ai/capabilities/office'
 import type { SessionsSpacePort } from '@velaros-ai/capabilities/sessions'
 import type { WebSpacePort } from '@velaros-ai/capabilities/web'
@@ -78,6 +79,7 @@ export function assembleConversation(deps: {
   })
   const handoffs = new ConversationHandoffService(deps.history, new ConversationHandoffFiles())
   return createConversationRuntime({
+    resizeImage: createImageRasterResizer(nativeImage.createFromBuffer),
     handoff: (sessionId, directory, beforeMessageId, signal) =>
       handoffs.create(sessionId, directory, beforeMessageId, signal),
     initialForkHandoff: (sessionId, signal) => handoffs.createForFork(sessionId, signal),

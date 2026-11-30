@@ -233,6 +233,7 @@ export interface ChatAttachmentMeta {
 }
 
 export interface SerializedImageAttachment {
+  preview?: { data: string; mediaType: string }
   id: string
   kind: 'image'
   filename: string

@@ -5,7 +5,13 @@ import type {
   SerializedMessage,
 } from '@velaros/ipc/protocol'
 
-import { mergeChatInputFiles, normalizeIncomingFile } from '@velaros-ai/ui/conversation/composer'
+import { imageUpload } from '@velaros-ai/capabilities/images/renderer'
+import {
+  type ChatVirtualPasteReference,
+  formatVirtualPasteReferencesForMessage,
+  mergeChatInputFiles,
+  normalizeIncomingFile,
+} from '@velaros-ai/ui/conversation/composer'
 import {
   assertPresent,
   isBlank,
@@ -21,11 +27,6 @@ import { readStringScalar } from '@velaros-ai/velaros/core/utils/unknownJsonReco
 
 import type { ChatComposerSubmission } from '@/hooks/chat/runtime/models/chatTypes'
 import { translateMessage } from '@/i18n/core/i18n.shared'
-
-import {
-  type ChatVirtualPasteReference,
-  formatVirtualPasteReferencesForMessage,
-} from './chatVirtualPasteReferences'
 
 const log = Log.tag('chat-composer-utils')
 
@@ -70,18 +71,6 @@ function getAttachmentId(file: File, index: number): string {
   return `${index}-${randomId}-${file.name}`
 }
 
-async function fileToBase64(file: File): Promise<string> {
-  const arrayBuffer = await file.arrayBuffer()
-  const bytes = new Uint8Array(arrayBuffer)
-  let binary = ''
-
-  bytes.forEach((byte) => {
-    binary += String.fromCharCode(byte)
-  })
-
-  return btoa(binary)
-}
-
 function buildAttachmentMetaText(file: File, path: Nullable<string>): string {
   const parts = [file.type || 'unknown', formatFileSize(file.size)]
   if (path) {
@@ -101,26 +90,24 @@ async function buildSerializedImageAttachments(
   files: File[],
   metas: ChatAttachmentMeta[]
 ): Promise<SerializedImageAttachment[]> {
-  const imageAttachmentTasks: Array<Promise<SerializedImageAttachment>> = []
+  const images: SerializedImageAttachment[] = []
 
   for (const [index, file] of files.entries()) {
     if (!isImageFile(file)) continue
     const meta = metas[index]
     assertPresent(meta, '图片附件必须保留同一位置的元数据')
 
-    imageAttachmentTasks.push(
-      (async () => ({
-        id: meta.id,
-        kind: 'image' as const,
-        filename: file.name,
-        mediaType: file.type,
-        data: await fileToBase64(file),
-        size: file.size,
-      }))()
-    )
+    images.push({
+      id: meta.id,
+      kind: 'image',
+      filename: file.name,
+      mediaType: file.type,
+      ...(await imageUpload.prepare(file)),
+      size: file.size,
+    })
   }
 
-  return Promise.all(imageAttachmentTasks)
+  return images
 }
 
 function buildAttachmentMetas(
@@ -167,17 +154,17 @@ export async function buildComposerMessage(
   const normalizedInput = formatVirtualPasteReferencesForMessage({
     text: input,
     references: virtualPasteReferences,
-    locale,
-  }).trim()
+  })
   const attachments = buildAttachmentMetas(files, options.resolveFilePath)
   const attachmentPathByIndex = attachments.map((attachment) => toNullable(attachment.path))
   const imageAttachments = await buildSerializedImageAttachments(files, attachments)
 
   let messageText = normalizedInput
 
-  if (!isEmpty(files)) {
+  if (attachments.some((file) => file.kind === 'file')) {
     const segments = [translateMessage(locale, 'composer.attachmentsLabel')]
     for (const [index, file] of files.entries()) {
+      if (attachments[index]?.kind === 'image') continue
       segments.push(buildAttachmentSection(file, locale, toNullable(attachmentPathByIndex[index])))
     }
 

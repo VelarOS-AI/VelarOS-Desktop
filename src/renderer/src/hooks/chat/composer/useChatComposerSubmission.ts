@@ -7,6 +7,7 @@ import type {
   BrowserElementSelection,
   BrowserElementSelectionStep,
 } from '@velaros-ai/capabilities/browser/contracts'
+import type { ChatVirtualPasteReference } from '@velaros-ai/ui/conversation/composer'
 import { isBlank, isEmpty, optionalWhenLazy, truncate } from '@velaros-ai/velaros/core'
 
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
@@ -16,7 +17,6 @@ import {
   formatChatComposerLimitViolation,
   getChatComposerDraftLimitViolation,
 } from '@/utils/chat/chatComposerLimits'
-import type { ChatVirtualPasteReference } from '@/utils/chat/chatVirtualPasteReferences'
 
 import type { ChatComposerSubmission } from '../runtime/models/chatTypes'
 

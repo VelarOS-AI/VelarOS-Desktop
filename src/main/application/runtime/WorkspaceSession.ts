@@ -12,7 +12,7 @@ import {
   featuresOperations,
   VelarFeaturesModule,
 } from '@velaros-ai/capabilities/features'
-import { imageOperations } from '@velaros-ai/capabilities/images'
+import { imageOperations, type ImageSpacePort } from '@velaros-ai/capabilities/images'
 import { VelarImagesModule } from '@velaros-ai/capabilities/images/contracts'
 import { createLocalImagePort } from '@velaros-ai/capabilities/images/local'
 import type { MarkItDownLaunchSpec } from '@velaros-ai/capabilities/office'
@@ -95,6 +95,7 @@ import { createConversationMediaModule } from './ConversationMediaModule'
 
 /** 工作区装配依赖；无扩展的宿主不需要产品能力服务。 */
 export interface WorkspaceSessionOptions extends ConversationContextDependencies {
+  resizeImage?: ImageSpacePort['resizeImage']
   readForkHistory?: ReadConversationForkHistory
   computer?: ComputerSpacePort
   mediaCatalog?: ConversationMediaCatalog
@@ -385,7 +386,11 @@ export class WorkspaceSession {
         projectSources.push(createProjectContextSource({ id: 'project', kernel }))
         projectSnapshots.push(createProjectObservationProvider())
       }
-      const images = createLocalImagePort({ resolvePath: resolveSystemPath })
+      const localImages = createLocalImagePort({ resolvePath: resolveSystemPath })
+      const images = {
+        locate: localImages.locate.bind(localImages),
+        resizeImage: this.dependencies.resizeImage ?? localImages.resizeImage,
+      }
       modules.push(
         createCapabilityModule({
           surface: VelarImagesModule,
@@ -394,6 +399,13 @@ export class WorkspaceSession {
           context: (call) => ({
             abortSignal: call.signal,
             images,
+            readAttachment: (id, original) => {
+              if (session?.id !== call.invocation.sessionId)
+                throw userFacingError('PERMISSION', '上传图片仅限本会话任务读取', {
+                  key: 'errors.conversation.imageAttachmentScope',
+                })
+              return session.readImageAttachment(id, original, call.signal)
+            },
             attachImage: (image) => call.attach({ type: 'image-data', ...image }),
           }),
         })

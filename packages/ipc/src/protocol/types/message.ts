@@ -128,6 +128,10 @@ function isSerializedImageAttachment(value: unknown): value is SerializedImageAt
     isPlainObject(value) &&
     value.kind === 'image' &&
     ['id', 'filename', 'mediaType', 'data'].every((key) => isString(value[key])) &&
+    (isUndefined(value.preview) ||
+      (isPlainObject(value.preview) &&
+        isString(value.preview.data) &&
+        isString(value.preview.mediaType))) &&
     isFiniteNumber(value.size) &&
     value.size >= 0
   )

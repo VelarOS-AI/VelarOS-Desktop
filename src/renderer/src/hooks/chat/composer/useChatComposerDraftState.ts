@@ -3,12 +3,14 @@ import type { FeatureSelection } from '@velaros/ipc'
 import type { ReasoningLevel } from '@velaros/ipc/protocol'
 
 import type { BrowserElementSelection } from '@velaros-ai/capabilities/browser/contracts'
-import type { ChatInputSelectionRange } from '@velaros-ai/ui/conversation/composer'
+import type {
+  ChatInputSelectionRange,
+  ChatVirtualPasteReference,
+} from '@velaros-ai/ui/conversation/composer'
 import { isBlank, isEmpty, isFunction, isNull, isTrue } from '@velaros-ai/velaros/core'
 
 import { restoreFeatureSelections } from '@/features/features/featureSelectionSnapshot.pure'
 import { clampChatComposerInput } from '@/utils/chat/chatComposerLimits'
-import type { ChatVirtualPasteReference } from '@/utils/chat/chatVirtualPasteReferences'
 
 import {
   notifyComposerPersistence,

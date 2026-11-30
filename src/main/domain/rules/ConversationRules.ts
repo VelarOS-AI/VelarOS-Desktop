@@ -26,12 +26,13 @@ export function toConversationInput(message: SerializedMessage): ConversationInp
     data: image.data,
     mediaType: image.mediaType,
     label: image.filename,
+    preview: image.preview,
   }))
   if (!text.trim() && !images?.length)
     throw userFacingError('VALIDATION', '消息不能为空。', {
       key: 'errors.conversation.emptyMessage',
     })
-  return { text, images, inputId: message.messageId }
+  return { text: text.trim() ? text : undefined, images, inputId: message.messageId }
 }
 
 /**

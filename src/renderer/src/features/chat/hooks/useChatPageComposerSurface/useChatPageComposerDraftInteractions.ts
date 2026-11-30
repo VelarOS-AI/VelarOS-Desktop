@@ -3,11 +3,11 @@ import type { ReasoningLevel } from '@velaros/ipc/protocol'
 import { useMemoizedFn } from 'ahooks'
 
 import type { BrowserElementSelection } from '@velaros-ai/capabilities/browser/contracts'
+import type { ChatVirtualPasteReference } from '@velaros-ai/ui/conversation/composer'
 import { isBlank, isEmpty } from '@velaros-ai/velaros/core'
 
 import type { EnqueueQueuedComposerDraftInput } from '@/hooks/chat/composer/QueuedComposerDraftStore'
 import type { QueuedComposerDraft } from '@/hooks/chat/composer/useQueuedComposerDrafts'
-import type { ChatVirtualPasteReference } from '@/utils/chat/chatVirtualPasteReferences'
 
 interface ComposerDraftSlice {
   features?: readonly FeatureSelection[]

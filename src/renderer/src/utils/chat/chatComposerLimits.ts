@@ -1,8 +1,9 @@
+import { UserImageLimits } from '@velaros-ai/velaros/kernel'
+
 import { type MessageKey } from '@/i18n/messages/index'
 
 const ChatComposerInputMaxChars = 60_000
-export const ChatComposerInlineFileMaxBytes = 10 * 1024 * 1024
-const ChatComposerImageMaxBytesTotal = 20 * 1024 * 1024
+export const ChatComposerInlineFileMaxBytes = (UserImageLimits.imageBytes / 4) * 3
 
 type ChatComposerLimitViolation =
   | {
@@ -15,6 +16,10 @@ type ChatComposerLimitViolation =
       fileName: string
       actualBytes: number
       maxBytes: number
+    }
+  | {
+      kind: 'image-count'
+      max: number
     }
   | {
       kind: 'image-total'
@@ -55,6 +60,7 @@ function getImageAttachmentLimitViolation(
   files: readonly File[]
 ): Nullable<ChatComposerLimitViolation> {
   let totalBytes = 0
+  let count = 0
   for (const file of files) {
     if (!isChatComposerImageFile(file)) {
       continue
@@ -68,13 +74,14 @@ function getImageAttachmentLimitViolation(
         maxBytes: ChatComposerInlineFileMaxBytes,
       }
 
-    totalBytes += file.size
+    if (++count > UserImageLimits.count) return { kind: 'image-count', max: UserImageLimits.count }
+    totalBytes += Math.ceil(file.size / 3) * 4
 
-    if (totalBytes > ChatComposerImageMaxBytesTotal)
+    if (totalBytes > UserImageLimits.totalBytes)
       return {
         kind: 'image-total',
         actualBytes: totalBytes,
-        maxBytes: ChatComposerImageMaxBytesTotal,
+        maxBytes: UserImageLimits.totalBytes,
       }
   }
 
@@ -121,5 +128,7 @@ export function formatChatComposerLimitViolation(
         size: formatByteSize(violation.actualBytes),
         max: formatByteSize(violation.maxBytes),
       })
+    case 'image-count':
+      return t('chat.composerImageCountLimit', { max: violation.max })
   }
 }

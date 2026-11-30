@@ -72,6 +72,8 @@ void describe('chat composer attachment lifecycle', () => {
       images.map((attachment) => atob(attachment.data)),
       [red, blue]
     )
+    assert.match(submission.serialized.textBlocks[0] ?? '', /notes\.txt/u)
+    assert.doesNotMatch(submission.serialized.textBlocks[0] ?? '', /same\.svg/u)
   })
 
   void test('an image read failure rejects the message instead of publishing incomplete attachments', async () => {
