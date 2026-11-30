@@ -125,7 +125,7 @@ function createEmptyComposerDraftState(
     features: [],
     files: [],
     browserElementSelections: [],
-    thinkingDepth: 'medium',
+    thinkingDepth: 'high',
     showThinkingProcess: false,
     goalMode: isTrue(input.goalMode),
 

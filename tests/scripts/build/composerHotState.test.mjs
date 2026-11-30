@@ -66,7 +66,7 @@ test('新草稿默认隐藏思考过程且不降低思考深度', async () => {
     (value) => value === true
   )
   assert.equal(create().showThinkingProcess, false)
-  assert.equal(create().thinkingDepth, 'medium')
+  assert.equal(create().thinkingDepth, 'high')
   const surface = await readFile(
     'src/renderer/src/features/workbench/ExecutionWorkbench.tsx',
     'utf8'

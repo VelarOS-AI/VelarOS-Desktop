@@ -527,9 +527,10 @@ export class WorkspaceSession {
           options.signal.throwIfAborted()
         },
       })
-      runtime.registerWorkflow('desktop.memory', ({ sessionId, language }) =>
-        memoryWorkflow(contexts.memoryFor(sessionId), language)
-      )
+      if (options.executionDepth !== 'low')
+        runtime.registerWorkflow('desktop.memory', ({ sessionId, language }) =>
+          memoryWorkflow(contexts.memoryFor(sessionId), language)
+        )
       runtime.registerWorkflow('desktop.browser', ({ audience, language }) => [
         {
           id: 'lookup',
@@ -594,26 +595,32 @@ export class WorkspaceSession {
             },
           ]
         })
-      runtime.registerWorkflow('desktop.people', ({ audience, language }) =>
-        audience === 'main'
-          ? [
-              {
-                id: 'delegation',
-                stage: 'execute',
-                when:
-                  language === 'zh'
-                    ? '可独立交付的子任务适合某个协作者时'
-                    : 'When an independent subtask fits a collaborator',
-                use: { module: 'velaros:agents', operation: 'start' },
-                resources: profiles.map(({ id, name, description }) => ({
-                  id,
-                  summary: `${name}: ${description}`,
-                  input: { profile: id },
-                })),
-              },
-            ]
-          : []
-      )
+      runtime.registerWorkflow('desktop.people', ({ audience, language }) => {
+        if (audience !== 'main') return []
+        const investigate = options.executionDepth === 'max'
+        const when = investigate
+          ? {
+              zh: '有适合此协作者的独立调查',
+              en: 'An independent investigation fits this collaborator',
+            }
+          : {
+              zh: '用户明确要求委派给协作者时',
+              en: 'The user explicitly asks to delegate to a collaborator',
+            }
+        return [
+          {
+            id: 'delegation',
+            stage: investigate ? 'investigate' : 'execute',
+            when: when[language],
+            use: { module: 'velaros:agents', operation: 'start' },
+            resources: profiles.map(({ id, name, description }) => ({
+              id,
+              summary: `${name}: ${description}`,
+              input: { profile: id },
+            })),
+          },
+        ]
+      })
       if (this.dependencies.mediaCatalog && options.generateMedia)
         runtime.registerWorkflow(
           'desktop.media',

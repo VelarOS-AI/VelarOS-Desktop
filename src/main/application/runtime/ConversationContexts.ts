@@ -172,7 +172,7 @@ export class ConversationContexts {
         )
       }
       const memoryContext = await prepareMemoryContext(
-        memory,
+        this.options.executionDepth === 'low' ? undefined : memory,
         request.task ?? this.options.taskQuery ?? '',
         signal
       )
