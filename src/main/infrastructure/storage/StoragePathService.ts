@@ -79,7 +79,7 @@ class StoragePathService implements StoragePathServiceApi {
     return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.APP_ROOT_DIR))
   }
 
-  /** 数据根目录（进程级 lockfile 等运行期文件的父级）：prod=userData，dev=cwd/.velaros/data。 */
+  /** 产品数据根目录，也是进程级锁的父目录。 */
   public getDataRootDir(): string {
     return this.getBaseDataDir()
   }

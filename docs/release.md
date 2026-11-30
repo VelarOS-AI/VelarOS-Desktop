@@ -31,16 +31,16 @@ bun run scripts:run package:linux
 
 - `package:*` 会先跑 `check:release` 门禁（对话运行时用例、全部类型分区、完整架构检查和 diff 空白检查），再执行 production build 与打包；日常改动仍用 `bun run check`。
 - 正式包必须在目标系统原生构建：macOS arm64、Windows x64、Linux x64。命令会先校验宿主，禁止从 macOS 交叉生成 Windows/Linux 包，避免把宿主机原生模块和资源误装进目标包。
-- Windows 首次安装使用 NSIS 向导，可选择“仅为我 / 所有用户”和安装目录，并创建开始菜单与桌面快捷方式。
+- Windows 使用 NSIS 向导为当前用户安装。选择可写的安装目录后，Setup 创建 `data/` 子目录、开始菜单和桌面快捷方式。
 - 只想快速验证打包装配、跳过重新构建：`bun run scripts:run package:dir`（用现有 `build/electron/` 直接装配一个未压缩目录产物）。
 
 > 首次打包会自动下载对应平台的 Electron 二进制并重编译原生模块（better-sqlite3 等），稍慢。
 
 ### Windows 应用内更新
 
-从 0.2.3 起，应用内更新下载 ZIP，校验后在独立目录解压；应用退出后，由程序目录外的 Node 进程替换 EXE、ASAR 和运行资源。替换失败恢复旧程序，会话数据、设置、卸载程序和用户额外放入的文件保留。
+从 0.2.3 起，应用内更新下载 ZIP，校验后在独立目录解压；应用退出后，由程序目录外的 Node 进程替换 EXE、ASAR 和运行资源。替换失败恢复旧程序，安装目录中的 `data/`、卸载程序和用户额外放入的文件保留。发布 ZIP 为 `data/` 保留顶层位置。
 
-`afterPack` 生成 `windows-update-manifest.json` 与独立更新进程。打包结束后将 ZIP 的大小和 SHA-512 写入 `latest.yml`，发布目录同时记录其 SHA-256 和签名证明。Windows 原生验证应覆盖立即重启更新、退出时自动更新、回滚和数据保留。
+`afterPack` 生成 `windows-update-manifest.json` 与独立更新进程。程序目录内存储数据从清单版本 2 开始支持。首次从清单版本 1 升级时使用新版 Setup 更换卸载程序，之后可继续使用应用内更新。打包结束后将 ZIP 的大小和 SHA-512 写入 `latest.yml`，发布目录同时记录其 SHA-256 和签名证明。Windows 原生验证应覆盖立即重启更新、退出时自动更新、回滚和数据保留。
 
 0.2.1 等使用旧校验逻辑的版本需要先手动安装一次修复版，之后使用应用内文件替换更新。
 

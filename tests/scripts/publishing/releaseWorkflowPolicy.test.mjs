@@ -238,7 +238,7 @@ test('native package commands keep implicit publisher disabled', async () => {
   }
 })
 
-test('Windows release builds an assisted Setup installer with install mode and directory pages', async () => {
+test('Windows release builds an assisted Setup installer with a directory page', async () => {
   const builderConfig = (await readFile(resolve(repoRoot, 'electron-builder.yml'), 'utf8')).replace(
     /\r\n/gu,
     '\n'
@@ -250,6 +250,7 @@ test('Windows release builds an assisted Setup installer with install mode and d
   assert.match(builderConfig, /artifactName: VelarOS-Desktop-Setup-/u)
   assert.match(builderConfig, /^ {2}oneClick: false$/mu)
   assert.match(builderConfig, /^ {2}perMachine: false$/mu)
+  assert.match(builderConfig, /^ {2}allowElevation: false$/mu)
   assert.match(builderConfig, /^ {2}allowToChangeInstallationDirectory: true$/mu)
   assert.match(builderConfig, /^ {2}createDesktopShortcut: true$/mu)
   assert.match(builderConfig, /^ {2}createStartMenuShortcut: true$/mu)

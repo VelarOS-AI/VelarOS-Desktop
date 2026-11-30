@@ -162,10 +162,9 @@ nsis:
   # Windows 产物是有向导的 Setup.exe，不是免安装 portable exe。
   artifactName: VelarOS-Desktop-Setup-${version}-${arch}.${ext}
   oneClick: false
-  # 显示“仅为我 / 所有用户”安装模式页；默认不要求管理员权限。
+  # 数据与程序共用安装目录，由 NSIS 扩展固定为当前用户安装。
   perMachine: false
-  selectPerMachineByDefault: false
-  allowElevation: true
+  allowElevation: false
   # assisted installer 的目录页允许用户选择真实安装路径。
   allowToChangeInstallationDirectory: true
   installerLanguages:

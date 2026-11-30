@@ -3,124 +3,75 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, parse } from 'node:path'
+import { join } from 'node:path'
 import { test } from 'node:test'
 
 import { resolveDataRoot } from '../../../../src/main/domain/rules/StorageRules'
 import {
-  configureInstalledDataRoot,
-  readInstalledDataRoot,
+  prepareInstalledDataRoot,
   removeInstalledUserData,
 } from '../../../../src/main/infrastructure/storage/InstalledDataLocation'
 
-function fixture() {
+void test('explicit overrides bypass installation storage; the default keeps data beside the executable', () => {
   const root = mkdtempSync(join(tmpdir(), 'desktop-install-data-'))
-  return {
-    root,
-    defaults: join(root, 'roaming', 'Desktop'),
-    program: join(root, 'program'),
-    custom: join(root, '数据 目录'),
-    dispose: () => rmSync(root, { recursive: true, force: true }),
-  }
-}
-
-void test('installation stores a Unicode location and reinstalls retain that selection; explicit overrides do not read it', () => {
-  const f = fixture()
+  const program = join(root, '程序 安装')
+  const data = join(program, 'data')
   try {
-    assert.equal(readInstalledDataRoot(f.defaults), null)
-    assert.equal(configureInstalledDataRoot(f.defaults, f.program, f.custom), f.custom)
-    assert.equal(readInstalledDataRoot(f.defaults), f.custom)
-    assert.equal(configureInstalledDataRoot(f.defaults, f.program), f.custom)
-    assert.equal(readFileSync(join(f.defaults, 'data-root.path')).readUInt16LE(0), 0xfeff)
-    let reads = 0
     const input = {
       argv: [],
       env: {},
-      cwd: f.root,
-      platformDefault: f.defaults,
-      installedDataRoot: () => {
-        reads++
-        return f.custom
-      },
+      cwd: root,
+      platformDefault: () => prepareInstalledDataRoot(program),
     }
     assert.equal(
       resolveDataRoot({ ...input, argv: ['--data-root=isolated'] }),
-      join(f.root, 'isolated')
+      join(root, 'isolated')
     )
     assert.equal(
       resolveDataRoot({ ...input, env: { VELAROS_DATA_ROOT: 'env' } }),
-      join(f.root, 'env')
+      join(root, 'env')
     )
-    assert.equal(reads, 0)
-    assert.equal(resolveDataRoot(input), f.custom)
-    assert.equal(reads, 1)
+    assert.equal(existsSync(program), false)
+    assert.equal(resolveDataRoot(input), data)
+    writeFileSync(join(data, 'settings.json'), '{}')
+    assert.equal(prepareInstalledDataRoot(program), data)
+    assert.equal(readFileSync(join(data, 'settings.json'), 'utf8'), '{}')
   } finally {
-    f.dispose()
+    rmSync(root, { recursive: true, force: true })
   }
 })
 
-void test('installation rejects a volume root, program overlap and a nonempty unrelated directory without changing its files', () => {
-  const f = fixture()
+void test('data cleanup requires the ownership marker and does not follow directory links', () => {
+  const root = mkdtempSync(join(tmpdir(), 'desktop-install-cleanup-'))
+  const program = join(root, 'program')
+  const data = join(program, 'data')
+  const external = join(root, 'external')
+  const linkType = process.platform === 'win32' ? 'junction' : 'dir'
   try {
-    mkdirSync(f.custom)
-    writeFileSync(join(f.custom, 'private.txt'), 'keep')
-    for (const path of [parse(f.root).root, f.program, join(f.program, 'data'), f.root, f.custom]) {
-      assert.throws(() => configureInstalledDataRoot(f.defaults, f.program, path), {
-        code: 'VALIDATION',
-      })
-    }
-    assert.deepEqual(readdirSync(f.custom), ['private.txt'])
-    assert.equal(existsSync(f.defaults), false)
-  } finally {
-    f.dispose()
-  }
-})
-
-void test('explicit cleanup removes app data and location while retaining unrelated custom-folder files and link targets', () => {
-  const f = fixture()
-  try {
-    configureInstalledDataRoot(f.defaults, f.program, f.custom)
-    const external = join(f.root, 'external')
+    mkdirSync(data, { recursive: true })
     mkdirSync(external)
     writeFileSync(join(external, 'sentinel'), 'keep')
-    symlinkSync(
-      external,
-      join(f.custom, 'storage'),
-      process.platform === 'win32' ? 'junction' : 'dir'
-    )
-    mkdirSync(join(f.custom, 'config'))
-    mkdirSync(join(f.custom, 'features'))
-    writeFileSync(join(f.custom, 'config', 'settings.json'), '{}')
-    writeFileSync(join(f.custom, 'unrelated.txt'), 'keep')
-    removeInstalledUserData(f.defaults)
-    assert.equal(existsSync(f.defaults), false)
-    assert.deepEqual(readdirSync(f.custom), ['unrelated.txt'])
+    writeFileSync(join(data, 'unrelated.txt'), 'keep')
+    assert.throws(() => prepareInstalledDataRoot(program), { code: 'VALIDATION' })
+    assert.throws(() => removeInstalledUserData(program), { code: 'FORBIDDEN' })
+    assert.equal(readFileSync(join(data, 'unrelated.txt'), 'utf8'), 'keep')
+    rmSync(join(data, 'unrelated.txt'))
+
+    prepareInstalledDataRoot(program)
+    symlinkSync(external, join(data, 'storage'), linkType)
+    removeInstalledUserData(program)
+    assert.equal(existsSync(data), false)
+    symlinkSync(external, data, linkType)
+    assert.throws(() => prepareInstalledDataRoot(program), { code: 'VALIDATION' })
+    assert.throws(() => removeInstalledUserData(program), { code: 'FORBIDDEN' })
     assert.equal(readFileSync(join(external, 'sentinel'), 'utf8'), 'keep')
   } finally {
-    f.dispose()
-  }
-})
-
-void test('default data can be explicitly cleared, while an unowned or linked root cannot be deleted', () => {
-  const f = fixture()
-  try {
-    mkdirSync(f.defaults, { recursive: true })
-    writeFileSync(join(f.defaults, 'settings'), 'keep')
-    assert.throws(() => removeInstalledUserData(f.defaults), { code: 'FORBIDDEN' })
-    configureInstalledDataRoot(f.defaults, f.program)
-    removeInstalledUserData(f.defaults)
-    assert.equal(existsSync(f.defaults), false)
-    mkdirSync(f.custom)
-    symlinkSync(f.custom, f.defaults, process.platform === 'win32' ? 'junction' : 'dir')
-    assert.throws(() => configureInstalledDataRoot(f.defaults, f.program), { code: 'VALIDATION' })
-  } finally {
-    f.dispose()
+    rmSync(root, { recursive: true, force: true })
   }
 })

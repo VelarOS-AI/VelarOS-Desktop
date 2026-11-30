@@ -157,7 +157,7 @@ Desktop 主任务不配置累计模型调用数或 token 额度，worker 通过 
 
 ## 数据根
 
-开发版使用仓库 `.velaros/data`；正式版默认使用 Electron userData，Windows 安装器可选择专用数据目录，并在固定用户目录的 `data-root.path` 中保存位置。解析优先级为 `--data-root`、`VELAROS_DATA_ROOT`、安装位置、宿主默认；显式隔离不读取安装位置。安装器更换位置不会迁移或删除原数据。卸载默认保留数据，只有明确勾选才清理本用户已登记、带 Desktop 归属标记的数据；更新保留数据。自定义目录清理只删除应用管理的子目录，保留其他文件和链接目标。
+产品数据根优先取 `--data-root` 和 `VELAROS_DATA_ROOT`，未指定时开发版使用仓库的 `.velaros/data`，Windows 正式版使用程序目录中的 `data/`，macOS 和 Linux 正式版使用 Electron userData。Windows Setup 与 ZIP 版共用目录归属规则。Windows 覆盖安装、应用内更新和默认卸载均保留 `data/`，明确选择清理时才删除带 Desktop 归属标记的数据目录。正式版 Electron 用户配置与 VelarOS 共享账号状态仍由各自的系统用户路径管理。
 
 启动不以全局格式代际阻止整个应用运行。每个存储文件独立校验当前格式；损坏会话能识别摘要时以只读“已损坏”记录展示，否则隐藏，原字节不改写。不读取旧正文格式或自动迁移。文件夹注册表损坏时隔离原文件，再按正常会话恢复列表。数据根独占锁和写入校验继续生效。
 

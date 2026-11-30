@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -34,17 +35,17 @@ const compiler = process.env.NSIS_HOME
     : null
 
 test(
-  'NSIS install retains the selected Unicode location; uninstall retains data unless explicitly requested',
+  'NSIS creates data inside the installation; upgrade and uninstall preserve it unless explicitly requested',
   {
     skip: process.platform !== 'win32' || !compiler,
     timeout: 60_000,
   },
   async () => {
     const directory = mkdtempSync(join(tmpdir(), 'desktop-nsis-'))
-    const program = join(directory, 'program')
+    const program = join(directory, '程序 安装')
     const appData = join(directory, 'roaming')
-    const data = join(directory, '聊天 数据')
-    const defaults = join(appData, 'VelarOS Desktop')
+    const data = join(program, 'data')
+    const legacy = join(appData, 'VelarOS Desktop')
     const env = { ...process.env, APPDATA: appData }
     const helper = join(directory, 'manage-data.cjs')
     const run = (file, args = []) => {
@@ -69,9 +70,8 @@ test(
         format: 'cjs',
         minify: true,
       })
-      const header = `Unicode true
+      const header = `\ufeffUnicode true
 !include LogicLib.nsh
-!define isUpdated '0 = 1'
 RequestExecutionLevel user
 SilentInstall silent
 InstallDir "${program}"
@@ -83,14 +83,10 @@ InstallDir "${program}"
         `${header}
 OutFile "${install}"
 !include "${include}"
-!insertmacro customPageAfterChangeDir
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "SimpChinese"
 !insertmacro customHeader
-Function .onInit
-  !insertmacro customInit
-FunctionEnd
 Section
   SetOutPath "$INSTDIR\\resources\\app.asar.unpacked\\node_modules\\node-win-x64\\bin"
   File "${node}"
@@ -100,23 +96,23 @@ Section
 SectionEnd
 `
       )
+      mkdirSync(legacy, { recursive: true })
+      writeFileSync(join(legacy, 'data-root.path'), Buffer.from(legacy, 'utf16le'))
+      writeFileSync(join(legacy, 'history'), 'old data')
       run(compiler, ['/WX', '/V2', script])
-      run(install, ['/S', `/DATA_DIR="${data}"`])
-      const readLocation = () =>
-        new TextDecoder('utf-16le').decode(readFileSync(join(defaults, 'data-root.path'))).trim()
-      assert.equal(readLocation(), data)
+      run(install, ['/S'])
+      assert.equal(existsSync(join(data, '.velaros-desktop-data')), true)
       mkdirSync(join(data, 'storage'))
       writeFileSync(join(data, 'storage', 'history'), 'saved')
-      run(install, ['/S'])
-      assert.equal(readLocation(), data)
-      assert.equal(readFileSync(join(data, 'storage', 'history'), 'utf8'), 'saved')
-
       const seed = join(directory, 'seed.exe')
+      const uninstallFixture = join(directory, 'Uninstall-fixture.exe')
       writeFileSync(
         script,
         `${header}
 OutFile "${seed}"
 !define BUILD_UNINSTALLER
+Var isUpdated
+!define isUpdated '$isUpdated == 1'
 !include "${include}"
 !insertmacro customUnWelcomePage
 !insertmacro MUI_UNPAGE_INSTFILES
@@ -124,6 +120,11 @@ OutFile "${seed}"
 !insertmacro MUI_LANGUAGE "SimpChinese"
 !insertmacro customHeader
 Function un.onInit
+  \${GetParameters} $0
+  \${GetOptions} $0 "--updated" $1
+  \${IfNot} \${Errors}
+    StrCpy $isUpdated 1
+  \${EndIf}
   !insertmacro customUnInit
 FunctionEnd
 Section
@@ -131,19 +132,28 @@ Section
 SectionEnd
 Section Uninstall
   !insertmacro customUnInstall
+  !insertmacro customRemoveFiles
 SectionEnd
 `
       )
       run(compiler, ['/WX', '/V2', script])
-      run(seed, ['/S'])
-      const uninstall = join(program, 'Uninstall-fixture.exe')
-      // _?= disables NSIS self-copy so the process result also waits for the real uninstall section.
-      run(uninstall, ['/S', `_?=${program}`])
+      const uninstall = (...options) => {
+        run(seed, ['/S'])
+        // 与 electron-builder 更新时相同，在安装目录外运行卸载器并等待真实卸载结果。
+        copyFileSync(join(program, 'Uninstall-fixture.exe'), uninstallFixture)
+        run(uninstallFixture, ['/S', ...options, `_?=${program}`])
+        assert.equal(existsSync(join(program, 'resources')), false)
+        assert.equal(existsSync(join(program, 'Uninstall-fixture.exe')), false)
+      }
+      uninstall('--updated', '/DELETE_DATA')
       assert.equal(readFileSync(join(data, 'storage', 'history'), 'utf8'), 'saved')
-      writeFileSync(join(data, 'unrelated.txt'), 'keep')
-      run(uninstall, ['/S', '/DELETE_DATA', `_?=${program}`])
-      assert.equal(existsSync(defaults), false)
-      assert.deepEqual(readdirSync(data), ['unrelated.txt'])
+      run(install, ['/S'])
+      uninstall()
+      assert.equal(readFileSync(join(data, 'storage', 'history'), 'utf8'), 'saved')
+      run(install, ['/S'])
+      uninstall('/DELETE_DATA')
+      assert.equal(existsSync(program), false)
+      assert.equal(readFileSync(join(legacy, 'history'), 'utf8'), 'old data')
     } finally {
       rmSync(directory, { recursive: true, force: true })
     }

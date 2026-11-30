@@ -10,7 +10,7 @@ import type { DataRootLockRecord, DataRootResolverInput } from '../types/Storage
 const DATA_ROOT_FLAG = '--data-root'
 const DATA_ROOT_ENV_KEY = 'VELAROS_DATA_ROOT'
 
-/** 按固定次序解析数据根目录：flag > env > 安装位置 > 宿主默认。 */
+/** 按固定次序解析数据根目录：flag > env > 宿主默认。 */
 export function resolveDataRoot(input: DataRootResolverInput): string {
   const flagValue = readDataRootFlag(input.argv)
   if (flagValue) return resolve(input.cwd, flagValue)
@@ -18,10 +18,7 @@ export function resolveDataRoot(input: DataRootResolverInput): string {
   const envValue = trimToNull(input.env[DATA_ROOT_ENV_KEY])
   if (envValue) return resolve(input.cwd, envValue)
 
-  const installed = input.installedDataRoot?.()
-  if (installed) return resolve(input.cwd, installed)
-
-  return resolve(input.cwd, input.platformDefault)
+  return resolve(input.cwd, input.platformDefault())
 }
 
 /** 从 argv 提取 `--data-root` 的取值；缺省或空白返回 null。 */

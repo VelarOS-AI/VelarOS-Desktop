@@ -15,7 +15,7 @@ import { createStoragePathService } from '../../../../src/main/infrastructure/st
 void test('data root precedence and relative paths use the injected working directory', () => {
   const input = {
     cwd: join(tmpdir(), 'workspace'),
-    platformDefault: 'default',
+    platformDefault: () => 'default',
     env: { VELAROS_DATA_ROOT: 'env' },
     argv: ['app', '--data-root=flag'],
   }

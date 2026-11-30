@@ -25,10 +25,12 @@ export default async function prepareWindowsUpdater(context) {
   })
   const manifestName = 'windows-update-manifest.json'
   const entries = [...new Set([...(await readdir(context.appOutDir)), manifestName])].sort()
+  if (entries.some((name) => name.toLowerCase() === 'data'))
+    throw new Error('Windows package output must not contain the installation data directory.')
   await writeFile(
     join(context.appOutDir, manifestName),
     JSON.stringify({
-      schema: 1,
+      schema: 2,
       appId: context.packager.appInfo.id,
       version: context.packager.appInfo.version,
       executable: `${context.packager.appInfo.productFilename}.exe`,

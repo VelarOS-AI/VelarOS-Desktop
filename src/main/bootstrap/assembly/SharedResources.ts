@@ -1,4 +1,4 @@
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 import BetterSqlite3 from 'better-sqlite3'
 import electron from 'electron'
@@ -15,7 +15,7 @@ import { createHttpClient } from '../../infrastructure/HttpClient'
 import { fetchThroughSystemProxy } from '../../infrastructure/native/SystemHttpTransport'
 import { createDataRootLock } from '../../infrastructure/storage/DataRootLock'
 import { createFileSecureStorage } from '../../infrastructure/storage/FileSecureStorage'
-import { readInstalledDataRoot } from '../../infrastructure/storage/InstalledDataLocation'
+import { prepareInstalledDataRoot } from '../../infrastructure/storage/InstalledDataLocation'
 import { createStoragePathService } from '../../infrastructure/storage/StoragePathService'
 
 const { app } = electron
@@ -30,11 +30,12 @@ export const storagePathService = createStoragePathService({
       argv: process.argv,
       env: process.env,
       cwd: process.cwd(),
-      installedDataRoot: () =>
-        development ? null : readInstalledDataRoot(join(app.getPath('appData'), 'VelarOS Desktop')),
-      platformDefault: development
-        ? join(process.cwd(), StoragePaths.DEV_ROOT_DIR)
-        : app.getPath('userData'),
+      platformDefault: () => {
+        if (development) return join(process.cwd(), StoragePaths.DEV_ROOT_DIR)
+        if (process.platform === 'win32')
+          return prepareInstalledDataRoot(dirname(app.getPath('exe')))
+        return app.getPath('userData')
+      },
     }),
   appPath: (name) => app.getPath(name),
 })

@@ -2,9 +2,8 @@
 export interface DataRootResolverInput {
   readonly argv: readonly string[]
   readonly env: Readonly<Record<string, string | undefined>>
-  readonly platformDefault: string
   readonly cwd: string
-  readonly installedDataRoot?: () => Nullable<string>
+  readonly platformDefault: () => string
 }
 
 /** 持锁者信息只用于诊断；目录所有权由 SQLite 排他事务决定。 */
