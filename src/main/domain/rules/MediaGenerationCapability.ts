@@ -47,10 +47,11 @@ declare module 'velaros:media' {
   /** 根据用户意图决定生成几段音频，每段给一条内容，单次 1–${MaxMediaPrompts} 条。语音模型只传要朗读的正文。 */
   export function generateAudio(input: Input): Promise<Result[]>
 }`,
-  template: `import { listModels, generateImage } from 'velaros:media'
-const models = await listModels()
-const image = models.find((model) => model.kind === 'image')
-if (image) await generateImage({ provider: image.provider, model: image.model, prompts: ['一张日出时的海岸照片'] })`,
+  template: `import { generateImage } from 'velaros:media'
+// Use the provider and model shown in the current task workflow.
+async function generate(provider, model, prompt) {
+  return await generateImage({ provider, model, prompts: [prompt] });
+}`,
   operations: {
     listModels: {
       summary: '查询可选的图片、视频和音频模型。',

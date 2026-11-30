@@ -1,7 +1,10 @@
 import type { MemoryReadResult } from '@velaros/ipc'
 import { expect, mock, test } from 'bun:test'
 
-import { prepareMemoryContext } from '../../../../../src/main/application/runtime/MemoryContext'
+import {
+  memoryWorkflow,
+  prepareMemoryContext,
+} from '../../../../../src/main/application/runtime/MemoryContext'
 
 function result(status: 'completed' | 'skipped' = 'completed'): MemoryReadResult {
   return {
@@ -24,6 +27,35 @@ function result(status: 'completed' | 'skipped' = 'completed'): MemoryReadResult
           ],
   }
 }
+
+test('记忆工作树按当前提供方交付写入与回执操作', () => {
+  expect(memoryWorkflow(undefined, 'zh')).toEqual([])
+  const local = memoryWorkflow({ provider: 'local' }, 'zh')
+  expect(local.map(({ stage, use }) => [stage, use?.operation])).toEqual([
+    ['orient', 'recall'],
+    ['execute', 'remember'],
+    ['execute', 'remove'],
+  ])
+  const save = local.find(({ id }) => id === 'remember')
+  expect(save?.when).toContain('用户要求记住')
+  expect(save?.guidance).toContain('completed')
+  const cloud = memoryWorkflow(
+    {
+      provider: 'mem0',
+      status: async () => ({
+        provider: 'mem0',
+        source: 'test',
+        status: 'processing',
+        references: [],
+      }),
+    },
+    'en'
+  )
+  const status = cloud.find(({ id }) => id === 'status')
+  expect(status?.stage).toBe('verify')
+  expect(status?.use?.operation).toBe('status')
+  expect(status?.guidance).toContain('report it as accepted')
+})
 
 test('有记忆绑定时按当前任务预取，未绑定或空输入没有召回', async () => {
   const recall = mock(async (_query: string, _signal?: AbortSignal) => result())

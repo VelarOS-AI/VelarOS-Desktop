@@ -8,7 +8,7 @@ import {
 } from '../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
 import { restoreChatSessionSnapshot } from '../fixtures/chatSessionSnapshot'
 
-function storedSession(overrides: Partial<StoredChatSession>): StoredChatSession {
+function storedSession(executionModes: readonly string[]): StoredChatSession {
   return {
     id: 'session-mode-axis',
     folderId: 'folder-mode-axis',
@@ -22,33 +22,31 @@ function storedSession(overrides: Partial<StoredChatSession>): StoredChatSession
     workerThreads: [],
     messagePaging: null,
     isMemberPinned: false,
-    executionModes: [],
-    ...overrides,
-  } as StoredChatSession
+    executionModes,
+  } as unknown as StoredChatSession
 }
 
 void describe('正式版执行模式持久化', () => {
-  void test('从 executionModes 恢复 renderer 模式布尔', () => {
-    const restored = restoreSessionFromDisk(storedSession({ executionModes: ['goal', 'plan'] }), {})
+  void test('恢复目标模式并忽略历史计划开关', () => {
+    const restored = restoreSessionFromDisk(storedSession(['goal', 'plan']), {})
 
     assert.equal(restored.goalMode, true)
-    assert.equal(restored.planMode, true)
+    assert.equal('planMode' in restored, false)
   })
 
   void test('序列化只写规范执行模式数组', () => {
-    const restored = restoreSessionFromDisk(storedSession({ executionModes: ['plan'] }), {})
+    const restored = restoreSessionFromDisk(storedSession(['plan']), {})
     const written = serializeSessionForDiskSnapshot(restored).session
 
-    assert.deepEqual(written.executionModes, ['plan'])
+    assert.deepEqual(written.executionModes, [])
     assert.equal('goalMode' in written, false)
     assert.equal('planMode' in written, false)
   })
 
   void test('恢复与序列化往返幂等', () => {
-    const first = restoreSessionFromDisk(storedSession({ executionModes: ['plan'] }), {})
+    const first = restoreSessionFromDisk(storedSession(['goal']), {})
     const second = restoreChatSessionSnapshot(serializeSessionForDiskSnapshot(first))
 
-    assert.equal(second.planMode, first.planMode)
     assert.equal(second.goalMode, first.goalMode)
   })
 })

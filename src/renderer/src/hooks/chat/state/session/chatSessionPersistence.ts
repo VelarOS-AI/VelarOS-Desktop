@@ -412,7 +412,6 @@ export function restoreSessionFromDisk(
   const restoredExecutionModes = normalizeExecutionModes(stored.executionModes)
   const resolvedStoredSessionFields = {
     goalMode: restoredExecutionModes.includes('goal'),
-    planMode: restoredExecutionModes.includes('plan'),
   }
   const restoredConversationBackend = restoreConversationBackend(stored)
   const restored = {
@@ -443,10 +442,7 @@ export function restoreSessionFromDisk(
 
 /** renderer 的两个模式布尔 → 内核规范形态（归一后顺序稳定，落盘字节不抖）。 */
 function toStoredExecutionModes(session: ChatSession): ExecutionModeId[] {
-  return normalizeExecutionModes([
-    ...(session.goalMode ? ['goal'] : []),
-    ...(session.planMode ? ['plan'] : []),
-  ])
+  return normalizeExecutionModes([...(session.goalMode ? ['goal'] : [])])
 }
 
 /** 分页保存只增不减：一份陈旧的尾窗快照不能删掉磁盘历史。 */
@@ -457,7 +453,7 @@ export function serializeSessionForDiskSnapshot(
     throw new AppError('VALIDATION', 'Invalid conversation person identity')
   const {
     goalMode: _goalMode,
-    planMode: _planMode,
+
     messages,
     messagePaging,
     workerThreads,

@@ -453,7 +453,6 @@ void test('new and welcome-page conversations inherit model, reasoning, and exec
     selectedProvider: 'openai' as const,
     selectedModel: 'chosen-model',
     goalMode: true,
-    planMode: true,
   }
   setChatState({
     folders: [{ ...f.folder, archivedAt: null }],
@@ -484,7 +483,7 @@ void test('new and welcome-page conversations inherit model, reasoning, and exec
     assert.equal(session.selectedProvider, previous.selectedProvider)
     assert.equal(session.selectedModel, previous.selectedModel)
     assert.equal(session.goalMode, true)
-    assert.equal(session.planMode, true)
+
     assert.equal(session.personId, null)
     const draft = snapshotComposerDraft(session.id)
     assert.equal(draft?.thinkingDepth, 'high')

@@ -16,29 +16,19 @@ void test('Desktop 只保留产品规则，不重复注入 Platform 默认执行
   }
 })
 
-void test('Platform 策略迁移不改变显式模式、记忆和回复语言', () => {
+void test('宿主固定指令保留目标模式和回复语言', () => {
   const instructions = buildHostInstructions({
     locale: 'en-US',
-    executionModes: ['goal', 'plan'],
-    memoryEnabled: true,
+    executionModes: ['goal'],
   })
   assert.match(instructions, /面向用户的回复使用English/)
   assert.match(instructions, /当前启用目标模式/)
-  assert.match(instructions, /当前启用计划模式：先列出可验证的步骤/)
-  assert.match(instructions, /velaros:long-term-memory/)
-})
-
-void test('memory recall is driven by missing information rather than trigger words', () => {
-  const instructions = buildHostInstructions({ memoryEnabled: true })
-  assert.match(instructions, /当新会话的第一条请求依赖过往背景/)
-  assert.match(instructions, /不足以判断用户指的是谁、哪件事、哪个版本或哪条约定/)
-  assert.match(instructions, /仍有影响执行的歧义时再向用户确认/)
-  assert.match(instructions, /velaros:long-term-memory/)
-  assert.doesNotMatch(buildHostInstructions({ memoryEnabled: false }), /velaros:long-term-memory/)
+  assert.doesNotMatch(instructions, /当前启用计划模式/)
+  assert.doesNotMatch(instructions, /velaros:long-term-memory/)
 })
 
 void test('structured manifest identifies every enabled block and excludes specialist rules', () => {
-  const manifest = buildHostInstructionManifest({ locale: 'zh-CN', memoryEnabled: true })
+  const manifest = buildHostInstructionManifest({ locale: 'zh-CN' })
   const enabled = manifest.blocks.filter((block) => block.enabled)
   assert.equal(new Set(enabled.map((block) => block.id)).size, enabled.length)
   for (const block of enabled) {
@@ -48,7 +38,7 @@ void test('structured manifest identifies every enabled block and excludes speci
     assert.ok(block.enabledReason)
   }
   assert.doesNotMatch(manifest.text, /内联 JavaScript|浏览器 v 标志|共享页单人操作|子任务说明首行/)
-  assert.equal(manifest.blocks.find((block) => block.id === 'desktop.mode.plan')?.enabled, false)
+  assert(!manifest.blocks.some((block) => block.id === 'desktop.mode.plan'))
 })
 
 void test('worker manifest records the worker audience', () => {
@@ -59,7 +49,7 @@ void test('worker manifest records the worker audience', () => {
 
 void test('model text contains only enabled rule bodies, not audit metadata', () => {
   for (const audience of ['main', 'worker'] as const) {
-    const manifest = buildHostInstructionManifest({ memoryEnabled: true }, audience)
+    const manifest = buildHostInstructionManifest({}, audience)
     assert.equal(
       manifest.text,
       manifest.blocks

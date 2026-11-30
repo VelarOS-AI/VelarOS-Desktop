@@ -229,7 +229,6 @@ function widgetFixture() {
     virtualPasteReferences: [],
     thinkingDepth: 'medium',
     goalMode: false,
-    planMode: true,
   }
   const queue = {
     enqueueDraft: (value: EnqueueQueuedComposerDraftInput, options: { paused: boolean }) =>
@@ -248,8 +247,7 @@ void test('Widget rejection and throws retain the original task input and its se
     const pending = submitWidgetPrompt({
       ...f,
       delivery: 'current',
-      submit: async (item) => {
-        assert.equal(item.planMode, true)
+      submit: async () => {
         entered.resolve()
         await released.promise
         if (throws) throw new Error('validation failed')

@@ -1345,9 +1345,16 @@ test(
           }
         } else if (call === 2) {
           assert(input.instructions.includes('CHILD_SKILL_CONTEXT'))
-          assert.match(input.instructions, /## 确认项目与执行位置/u)
+          assert(
+            Object.values(workflow(input)).some(({ capabilities }) =>
+              capabilities.some(
+                ({ module, operations }) =>
+                  module === 'velaros:code' && Object.hasOwn(operations, 'query')
+              )
+            )
+          )
           assert(input.materials.some(({ text }) => text.includes('CHILD_PRIVATE_MEMORY')))
-          assert(input.instructions.includes('velaros:long-term-memory'))
+          assert.equal(memoryBranch(input, 'finish', 'remember').use.operation, 'remember')
           assert(!input.instructions.includes('ROOT_SKILL_CONTEXT'))
           assert(!input.materials.some(({ text }) => text.includes('ROOT_PRIVATE_MEMORY')))
           yield {
@@ -1429,8 +1436,17 @@ test(
   }
 )
 
+function workflow(frame) {
+  const material = frame.materials.find(({ origin }) => origin === 'runtime-view')
+  return JSON.parse(material.text).partitions.runtime.inventory.workflow
+}
+
+function memoryBranch(frame, stage, id) {
+  return workflow(frame)[stage].branches.find((entry) => entry.id === `desktop.memory/${id}`)
+}
+
 test(
-  'regular conversations recall saved memory across sessions and select a new scope on member changes',
+  'regular conversations save from the work tree, recall across sessions and keep member scopes',
   { timeout: 30000 },
   async (t) => {
     const otherMember = { ...ConversationFixturePerson, id: '65687e49-d8f8-4faf-8a57-2393488d4887' }
@@ -1459,7 +1475,14 @@ test(
         if (call !== firstFrame) {
           yield { type: 'text', text: done(input, '记忆操作完成。') }
         } else {
-          assert.match(input.instructions, /当新会话的第一条请求依赖过往背景/)
+          const writeMemory = memoryBranch(input, 'finish', 'remember')
+          const readMemory = memoryBranch(input, 'orient', 'recall')
+          assert.deepEqual(writeMemory.use, {
+            module: 'velaros:long-term-memory',
+            operation: 'remember',
+          })
+          assert.match(writeMemory.guidance, /completed/u)
+          assert.equal(memoryBranch(input, 'verify', 'status'), undefined)
           const environment = JSON.parse(input.materials[0].text).partitions.runtime.environment
           const memories = JSON.parse(environment.longTermMemory ?? '[]')
           assert.deepEqual(
@@ -1473,11 +1496,11 @@ test(
                 input,
                 phase.save
                   ? `import assert from 'node:assert/strict';
-                     import {remember} from 'velaros:long-term-memory';
+                     import {${writeMemory.use.operation} as remember} from ${JSON.stringify(writeMemory.use.module)};
                      const receipt=await remember({title:'周报格式',tags:['周报'],content:${JSON.stringify(phase.save)}});
                      assert.equal(receipt.status,'completed');assert.equal(receipt.references.length,1);console.log('MEMORY-ROUNDTRIP-OK');`
                   : `import assert from 'node:assert/strict';
-                     import {recall} from 'velaros:long-term-memory';
+                     import {${readMemory.use.operation} as recall} from ${JSON.stringify(readMemory.use.module)};
                      const found=await recall({query:'周报格式'});
                      assert.deepEqual(found.records.map(record=>record.content),${JSON.stringify(phase.recall)});console.log('MEMORY-ROUNDTRIP-OK');`
               ),
@@ -1592,7 +1615,7 @@ test(
           }
         else if (call === 2) {
           assert(!input.materials.some(({ text }) => text.includes('ROOT_PERSON_PRIVATE_MEMORY')))
-          assert(!input.instructions.includes('velaros:long-term-memory'))
+          assert.equal(memoryBranch(input, 'finish', 'remember'), undefined)
           yield {
             type: 'text',
             text: execute(
@@ -3309,23 +3332,25 @@ test(
   }
 )
 
-test('host instructions consume only current modes and omit host state-management policy', async (t) => {
+test('a model-managed plan reaches Desktop session control without a host mode', async (t) => {
+  const plan = [{ title: '核对工作区', status: 'in_progress' }]
+  let requests = 0
   const f = await fixture(t, async function* (input) {
-    yield { type: 'text', text: done(input) }
+    yield {
+      type: 'text',
+      text:
+        requests++ === 0
+          ? `${marker(input)} execute(${JSON.stringify({ plan })})\n${marker(input)}\n`
+          : done(input),
+    }
     yield { type: 'finish', reason: 'stop' }
   })
-  const run = f.runtime
-    .resolve('session')
-    .submit({ ...request(f.workspace), goalMode: true, promptFeatures: ['plan'] })
+  const run = f.runtime.resolve('session').submit(request(f.workspace))
   await run.accepted
   await run.completed
-  const hostInstructions = f.frames[0].instructions
-    .split('宿主应用指令：')[1]
-    .split('ScriptAct 文本执行协议。')[0]
-  assert.doesNotMatch(
-    hostInstructions,
-    /当前启用目标模式|当前启用计划模式|点击继续|新消息不自动恢复|baseRevision/
-  )
+  assert.equal(requests, 2)
+  assert.doesNotMatch(f.frames[0].instructions, /当前启用计划模式|Plan mode is enabled/)
+  assert.deepEqual((await f.runtime.getPlan('session'))?.steps, plan)
   assert.equal(await f.runtime.getGoal('session'), null)
 })
 

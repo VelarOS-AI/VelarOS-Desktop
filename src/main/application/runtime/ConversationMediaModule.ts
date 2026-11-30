@@ -1,3 +1,4 @@
+import type { WorkflowProvider } from '@velaros-ai/velaros'
 import { createCapabilityModule } from '@velaros-ai/velaros'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import type { OperationContext, OperationModuleDefinition } from '@velaros-ai/velaros/kernel'
@@ -18,6 +19,42 @@ interface MediaInput {
   provider: string
   model: string
   prompts: readonly string[]
+}
+
+/** 首帧可直接选用媒体端点，生成时仍由相同目录重新核对可用性。 */
+export function createConversationMediaWorkflow(
+  catalog: ConversationMediaCatalog
+): WorkflowProvider {
+  let discovered: Awaited<ReturnType<ConversationMediaCatalog['list']>> | undefined
+  return async ({ audience, language }, signal) => {
+    if (audience !== 'main') return []
+    // 运行期复用同一份目录，真正生成时仍会核对所选端点及能力。
+    const models = discovered ?? (await catalog.list(signal))
+    signal.throwIfAborted()
+    discovered = models
+    return [
+      ['image', 'generateImage', '图片', 'images'],
+      ['video', 'generateVideo', '视频', 'video'],
+      ['audio', 'generateAudio', '音频', 'audio'],
+    ].map(([kind, operation, zh, en]) => ({
+      id: kind,
+      stage: 'execute',
+      when: language === 'zh' ? `用户需要生成${zh}` : `The user wants to generate ${en}`,
+      use: { module: MediaGenerationCapability.specifier, operation },
+      guidance:
+        language === 'zh'
+          ? '把资源的 provider 和 model 与每份成品一条的 prompts 一起传入。'
+          : 'Pass the resource provider and model with one prompts entry per deliverable.',
+      resources: models
+        .filter((model) => model.kind === kind)
+        .map((model, index) => ({
+          id: `${model.provider}/${model.model}`,
+          summary: model.label,
+          default: index === 0,
+          input: { provider: model.provider, model: model.model },
+        })),
+    }))
+  }
 }
 
 /** 模型只选择已配置的媒体端点并提交提示词。结果由会话运行时交付。 */

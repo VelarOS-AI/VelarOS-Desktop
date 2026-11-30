@@ -171,10 +171,11 @@ export class ConversationContexts {
           request.sessionId
         )
       }
-      const [memoryContext, featureInstructions] = await Promise.all([
-        prepareMemoryContext(memory, request.task ?? this.options.taskQuery ?? '', signal),
-        features ? features.instructions(selected) : '',
-      ])
+      const memoryContext = await prepareMemoryContext(
+        memory,
+        request.task ?? this.options.taskQuery ?? '',
+        signal
+      )
       assertCurrent()
       const execution = createNodeExecutionEnvironment({
         cwd: this.options.shellRoot,
@@ -213,11 +214,9 @@ export class ConversationContexts {
             {
               locale: this.options.locale,
               executionModes: main ? this.options.executionModes : undefined,
-              memoryEnabled: Boolean(memory),
             },
             main ? 'main' : 'worker'
           ),
-          featureInstructions,
         ]
           .filter(Boolean)
           .join('\n'),

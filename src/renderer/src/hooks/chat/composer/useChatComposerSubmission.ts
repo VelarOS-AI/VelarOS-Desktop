@@ -31,7 +31,7 @@ interface SubmitComposerDraftInput {
   sendWithoutGuidance?: boolean
   thinkingDepth: ReasoningLevel
   goalMode: boolean
-  planMode: boolean
+
   virtualPasteReferences: readonly ChatVirtualPasteReference[]
 }
 
@@ -40,14 +40,9 @@ interface UseChatComposerSubmissionOptions {
   runStartedAt: Nullable<number>
   clearPreflightNotice: () => void
   locale: AppLocale
-  resolveComposerOptionsBeforeSend?: (input: {
-    input: string
-    goalMode: boolean
-    planMode: boolean
-  }) => Promise<
+  resolveComposerOptionsBeforeSend?: (input: { input: string; goalMode: boolean }) => Promise<
     Nullable<{
       goalMode: boolean
-      planMode: boolean
     }>
   >
   sendMessage: (
@@ -165,7 +160,7 @@ export function createChatComposerSubmission({
     thinkingDepth,
     features,
     goalMode,
-    planMode,
+
     virtualPasteReferences,
   }: SubmitComposerDraftInput): Promise<boolean> => {
     if (!isCurrentSession()) return false
@@ -206,7 +201,7 @@ export function createChatComposerSubmission({
       thinkingDepth,
       features,
       goalMode,
-      planMode,
+
       isGuidance,
       sendWithoutGuidance,
     }
@@ -221,8 +216,8 @@ export function createChatComposerSubmission({
     if (!canProceed || !isCurrentSession()) return false
 
     const resolvedOptions = resolveComposerOptionsBeforeSend
-      ? await resolveComposerOptionsBeforeSend({ input, goalMode, planMode })
-      : { goalMode, planMode }
+      ? await resolveComposerOptionsBeforeSend({ input, goalMode })
+      : { goalMode }
 
     if (!resolvedOptions || !isCurrentSession()) return false
     clearPreflightNotice()
@@ -230,7 +225,6 @@ export function createChatComposerSubmission({
       {
         ...submission,
         goalMode: resolvedOptions.goalMode,
-        planMode: resolvedOptions.planMode,
       },
       { sessionId }
     )

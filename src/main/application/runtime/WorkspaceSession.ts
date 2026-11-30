@@ -91,7 +91,11 @@ import { createConversationBrowserModules } from './ConversationBrowserModules'
 import { type ConversationContextDependencies, ConversationContexts } from './ConversationContexts'
 import { LoginConfirmation } from './ConversationInteractions'
 import type { ConversationMediaCatalog } from './ConversationMediaCatalog'
-import { createConversationMediaModule } from './ConversationMediaModule'
+import {
+  createConversationMediaModule,
+  createConversationMediaWorkflow,
+} from './ConversationMediaModule'
+import { memoryWorkflow } from './MemoryContext'
 
 /** 工作区装配依赖；无扩展的宿主不需要产品能力服务。 */
 export interface WorkspaceSessionOptions extends ConversationContextDependencies {
@@ -400,7 +404,7 @@ export class WorkspaceSession {
             abortSignal: call.signal,
             images,
             readAttachment: (id, original) => {
-              if (session?.id !== call.invocation.sessionId)
+              if (!session || session.id !== call.invocation.sessionId)
                 throw userFacingError('PERMISSION', '上传图片仅限本会话任务读取', {
                   key: 'errors.conversation.imageAttachmentScope',
                 })
@@ -455,9 +459,24 @@ export class WorkspaceSession {
           })
         : undefined
       const modelLimits = options.model.limits
+      const profiles = [
+        {
+          id: 'worker',
+          name: 'Worker',
+          description: 'Independent collaborator for the current task.',
+        },
+        ...contexts.participants().map((person) => ({
+          id: person.id,
+          name: person.name,
+          description: [person.specialty, person.description, ...person.tags]
+            .filter(Boolean)
+            .join(' · '),
+        })),
+      ]
       runtime = await createRuntime({
         binding: options.binding,
         storage,
+        promptLanguage: process.env.NODE_ENV === 'development' ? 'zh' : 'en',
         resources: [{ close: () => contexts.close() }],
         prepareSession: (request, signal) => contexts.prepare(request, signal),
         node,
@@ -486,21 +505,10 @@ export class WorkspaceSession {
         agents: {
           onEvent: options.showAgentEvent,
           profiles: Object.fromEntries(
-            [
-              ['worker', '匿名协作者，按当前任务独立工作。'],
-              ...contexts.participants().map((person) => [
-                person.id,
-                JSON.stringify({
-                  name: person.name,
-                  specialty: person.specialty,
-                  description: person.description,
-                  tags: person.tags,
-                }),
-              ]),
-            ].map(([id, description]) => [
+            [...profiles].map(({ id, name, description }) => [
               id,
               {
-                description,
+                description: `${name}: ${description}`,
                 instructions: '',
                 model: options.model,
                 node: true,
@@ -519,6 +527,98 @@ export class WorkspaceSession {
           options.signal.throwIfAborted()
         },
       })
+      runtime.registerWorkflow('desktop.memory', ({ sessionId, language }) =>
+        memoryWorkflow(contexts.memoryFor(sessionId), language)
+      )
+      runtime.registerWorkflow('desktop.browser', ({ audience, language }) => [
+        {
+          id: 'lookup',
+          stage: 'investigate',
+          when:
+            language === 'zh'
+              ? '在后台查询资料或阅读公开网页。'
+              : 'Look up information or read public pages in the background.',
+          use: { module: VelarWebModule.specifier, operation: 'search' },
+          guidance:
+            audience === 'worker'
+              ? language === 'zh'
+                ? '需要用户会话交互时，把网址和待操作事项交还主任务。'
+                : 'Hand the URL and remaining steps back to the main session when user interaction is needed.'
+              : undefined,
+        },
+        {
+          id: 'visible',
+          stage: 'execute',
+          when:
+            language === 'zh'
+              ? '需要在用户可见的内置浏览器页面交互。'
+              : 'Interact with a user-visible page in the embedded browser.',
+          use: { module: 'velaros:browser', operation: 'open' },
+        },
+        {
+          id: 'external',
+          stage: 'execute',
+          when:
+            language === 'zh'
+              ? '任务明确指定外部浏览器。'
+              : 'The task explicitly calls for the external browser.',
+          use: { module: 'velaros:external-browser', operation: 'open' },
+        },
+      ])
+      if (skills && features)
+        runtime.registerWorkflow('desktop.features', async ({ sessionId, language }, signal) => {
+          const sessionSkills = contexts.get(sessionId).skills
+          if (!sessionSkills) return []
+          const installed = new Map(
+            (await features.runtime.list()).map((item) => [item.manifest.name, item.generation])
+          )
+          signal.throwIfAborted()
+          const resources = sessionSkills.catalog
+            .filter(({ manifest, generation }) => installed.get(manifest.name) === generation)
+            .map(({ manifest }) => ({
+              id: manifest.name,
+              summary: manifest.description,
+              input: { id: manifest.name },
+            }))
+          if (!resources.length) return []
+          return [
+            {
+              id: 'installed',
+              stage: 'investigate',
+              when:
+                language === 'zh'
+                  ? '本轮任务匹配已安装 Feature 时'
+                  : 'When an installed Feature fits the task',
+              use: { module: VelarFeaturesModule.specifier, operation: 'load' },
+              resources,
+            },
+          ]
+        })
+      runtime.registerWorkflow('desktop.people', ({ audience, language }) =>
+        audience === 'main'
+          ? [
+              {
+                id: 'delegation',
+                stage: 'execute',
+                when:
+                  language === 'zh'
+                    ? '可独立交付的子任务适合某个协作者时'
+                    : 'When an independent subtask fits a collaborator',
+                use: { module: 'velaros:agents', operation: 'start' },
+                resources: profiles.map(({ id, name, description }) => ({
+                  id,
+                  summary: `${name}: ${description}`,
+                  input: { profile: id },
+                })),
+              },
+            ]
+          : []
+      )
+      if (this.dependencies.mediaCatalog && options.generateMedia)
+        runtime.registerWorkflow(
+          'desktop.media',
+          createConversationMediaWorkflow(this.dependencies.mediaCatalog)
+        )
       options.assertCurrent()
       options.signal.throwIfAborted()
       session = await runtime.openSession(options.sessionId)

@@ -56,7 +56,17 @@ export function createMemoryModule(
     revision: '1',
     methods: ['recall', 'remember', 'remove', 'status'],
     declarations: MemoryDeclarations,
-    template: `import { recall } from '${LongTermMemoryModuleId}'\nconst result = await recall({ query: '与当前任务有关的历史决定' })`,
+    template: `import { output } from 'velaros';
+import { recall, remember } from '${LongTermMemoryModuleId}';
+
+async function readPreference(query) {
+  output(await recall({ query }));
+}
+
+async function rememberPreference(title, content) {
+  // completed 表示已保存。accepted / processing 的云端回执可凭原 event 查询。
+  output(await remember({ title, content, type: 'user' }));
+}`,
     operations: {
       recall: {
         summary: '按主题读取当前作用域在选定提供方中的长期记忆；失败跳过。',

@@ -470,11 +470,10 @@ void test('新会话工厂保留显式模型及执行模式', () => {
   const session = createSession({
     selectedModel: 'inherited-model',
     goalMode: true,
-    planMode: true,
   })
   assert.equal(session.selectedModel, 'inherited-model')
   assert.equal(session.goalMode, true)
-  assert.equal(session.planMode, true)
+
   assert.equal(createSession({ goalMode: true }).goalMode, true)
 })
 

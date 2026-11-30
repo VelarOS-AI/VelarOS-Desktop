@@ -30,9 +30,7 @@ import type { MemoryBinding } from './MemoryTypes'
 export type ConversationHostInstructionOptions = Pick<
   ChatSendRequest,
   'locale' | 'executionModes'
-> & {
-  memoryEnabled?: boolean
-}
+> & {}
 /** 当前模型驱动。 */
 type ConversationModel = ModelDriver
 /** 模型驱动声明的窗口上限。 */
@@ -125,7 +123,7 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
 }
 /** 空闲控制持有笔记、目标、只读追踪与本次存储租约，不冒充执行会话。 */
 export interface ConversationControlHandle {
-  session: Pick<VelarosSession, 'listNotes' | 'readNote' | 'getGoal' | 'controlGoal'>
+  session: Pick<VelarosSession, 'listNotes' | 'readNote' | 'getGoal' | 'getPlan' | 'controlGoal'>
   /** 按页读这个会话（或它的一条支线）的模型回合追踪，不唤醒模型；给调试面板用。 */
   trace(query?: ActTraceQuery): Promise<ActTracePage>
   traceBranches(): Promise<ActTracePage['branches']>

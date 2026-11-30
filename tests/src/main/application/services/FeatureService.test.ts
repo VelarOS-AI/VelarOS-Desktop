@@ -154,8 +154,7 @@ test('Codex .skill 包安装后进入统一目录，暂存清理后仍可加载�
   expect(feature.source).toBe('codex')
   expect(feature.installed).toBe(true)
   const selected = [{ id: feature.id, generation: feature.generation! }]
-  const instructions = await f.service.instructions(selected)
-  expect(instructions).toContain('velaros:features.load({id:"packaged-review"})')
+  const instructions = await f.service.readInstructions(selected[0]!)
   expect(instructions).toContain('Read references/guide.md.')
   expect(instructions).not.toContain('Review the final report')
   const lease = await f.service.runtime.acquire(
@@ -200,21 +199,17 @@ test('未默认引用的能力仍可发现并按需加载原始说明', async ()
   const feature = (await f.service.catalog()).find((item) => item.id === 'review')!
   expect(feature.source).toBe('codex')
   expect((await f.service.runtime.list()).map((record) => record.manifest.name)).toEqual(['review'])
-  const selected = [{ id: feature.id, generation: feature.generation! }]
   const registry = f.service.runtime
   const session = await createSkillSession({
     registry,
     selection: [],
   })
   try {
-    const instructions = await f.service.instructions(selected)
-    expect(instructions).toContain('velaros:features.load({id:"review"})')
-    expect(instructions).toContain('Check actual evidence.')
-    expect(instructions).not.toContain('Review before delivery')
-    expect(
-      (await f.service.host(f.root, session).load({ id: 'review' }, new AbortController().signal))
-        .instructions
-    ).toContain('Check actual evidence.')
+    const loaded = await f.service
+      .host(f.root, session)
+      .load({ id: 'review' }, new AbortController().signal)
+    expect(loaded.instructions).toContain('Check actual evidence.')
+    expect(loaded.instructions).not.toContain('Review before delivery')
   } finally {
     await session.release()
   }
@@ -241,23 +236,19 @@ test('引用和加载只读取目标定义，明确引用损坏项及失效代�
   const selected = [{ id: installed.manifest.name, generation: installed.generation }]
   const reader = f.createService()
   await expect(reader.catalog()).rejects.toThrow(SyntaxError)
-  expect(await reader.instructions(selected)).toContain('Check actual evidence.')
+  expect(await reader.readInstructions(selected[0]!)).toContain('Check actual evidence.')
   const session = await createSkillSession({ registry: f.registry, selection: [] })
   const host = reader.host(f.root, session)
   try {
     const loaded = await host.load({ id: 'review' }, signal)
     expect(loaded.feature.generation).toBe(installed.generation)
     expect(loaded.instructions).toContain('Check actual evidence.')
-    await expect(
-      reader.instructions([{ id: broken.manifest.name, generation: broken.generation }])
-    ).rejects.toThrow(SyntaxError)
     await expect(host.load({ id: broken.manifest.name }, signal)).rejects.toThrow(SyntaxError)
     const updated = await f.registry.install({ directory: installed.directory }, signal)
     expect(updated.generation).not.toBe(installed.generation)
-    await expect(reader.instructions(selected)).rejects.toMatchObject({ code: 'CONFLICT' })
     await expect(host.load({ id: 'review' }, signal)).rejects.toMatchObject({ code: 'CONFLICT' })
     expect(
-      await reader.instructions([{ id: updated.manifest.name, generation: updated.generation }])
+      await reader.readInstructions({ id: updated.manifest.name, generation: updated.generation })
     ).toContain('Check actual evidence.')
     await expect(reader.catalog()).rejects.toThrow(SyntaxError)
   } finally {

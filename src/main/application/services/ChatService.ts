@@ -224,7 +224,8 @@ class ChatService {
     payload: ChatGetGoalLifecycleRequest
   ): Promise<ChatGetGoalLifecycleResponse> {
     const goal = await this.conversationRuntime.getGoal(payload.sessionId)
-    return { goal: goalArtifact(payload.sessionId, goal) }
+    const plan = await this.conversationRuntime.getPlan(payload.sessionId)
+    return { goal: goalArtifact(payload.sessionId, goal), plan }
   }
 }
 export { ChatService }

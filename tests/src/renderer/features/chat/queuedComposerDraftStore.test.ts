@@ -27,7 +27,7 @@ function input(value: string): EnqueueQueuedComposerDraftInput {
     browserElementSelections: [],
     thinkingDepth: 'medium',
     goalMode: false,
-    planMode: false,
+
     virtualPasteReferences: [],
   }
 }
@@ -258,7 +258,7 @@ void test('输入草稿及设置经冷恢复按会话独立保留，迟到水合
     thinkingDepth: 'high' as const,
     showThinkingProcess: false,
     goalMode: true,
-    planMode: false,
+
     selection: { start: 2, end: 3 },
     virtualPasteReferences: [],
   }

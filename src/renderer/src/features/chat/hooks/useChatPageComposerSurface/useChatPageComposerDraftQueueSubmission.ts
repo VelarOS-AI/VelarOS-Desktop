@@ -132,15 +132,12 @@ export function useChatPageComposerDraftQueueSubmission({
     async ({
       input,
       goalMode,
-      planMode,
     }: {
       input: string
       goalMode: boolean
-      planMode: boolean
     }): Promise<
       Nullable<{
         goalMode: boolean
-        planMode: boolean
       }>
     > => {
       // 模式来自用户选择。任务正文中的领域词（如“计划任务”）不改变执行方式。
@@ -152,7 +149,6 @@ export function useChatPageComposerDraftQueueSubmission({
       if (resolvedGoalMode === null) return null
       return {
         goalMode: resolvedGoalMode,
-        planMode,
       }
     }
   )
@@ -178,7 +174,6 @@ export function useChatPageComposerDraftQueueSubmission({
         thinkingDepth: draft.thinkingDepth,
         features: draft.features,
         goalMode: true,
-        planMode: draft.planMode,
       })
     } finally {
       clearPendingPreflightDecision()
@@ -194,7 +189,7 @@ export function useChatPageComposerDraftQueueSubmission({
       thinkingDepth: item.thinkingDepth,
       features: item.features,
       goalMode: item.goalMode,
-      planMode: item.planMode,
+
       virtualPasteReferences: item.virtualPasteReferences,
     })
   )
@@ -217,7 +212,6 @@ export function useChatPageComposerDraftQueueSubmission({
         thinkingDepth: draft.thinkingDepth,
         features: draft.features,
         goalMode: draft.goalMode,
-        planMode: draft.planMode,
       },
       delivery: isAwaitingInteraction || runtime.status === 'stopping' ? 'paused' : 'current',
       queue: queuedComposerDrafts,

@@ -110,7 +110,7 @@ export function useChatSessionActions({
         previous.id,
         session.id,
         session.goalMode,
-        session.planMode,
+
         initialInput
       )
       setChatState((state) => ({
@@ -163,7 +163,7 @@ export function useChatSessionActions({
 
     const previous = getDisplayedChatSession()
     const sessionId = clearChatSessionSelection(previous)
-    inheritComposerConfiguration(previous.id, sessionId, previous.goalMode, previous.planMode)
+    inheritComposerConfiguration(previous.id, sessionId, previous.goalMode)
     bumpConversationVersion()
   }, [bumpConversationVersion])
 

@@ -16,7 +16,7 @@ interface ComposerDraftSlice {
   browserElementSelections: readonly BrowserElementSelection[]
   thinkingDepth: ReasoningLevel
   goalMode: boolean
-  planMode: boolean
+
   virtualPasteReferences: readonly ChatVirtualPasteReference[]
 }
 
@@ -45,7 +45,7 @@ interface SubmitComposerDraftFn {
     sendWithoutGuidance?: boolean
     thinkingDepth: ReasoningLevel
     goalMode: boolean
-    planMode: boolean
+
     virtualPasteReferences: readonly ChatVirtualPasteReference[]
   }): Promise<boolean>
 }
@@ -105,7 +105,6 @@ export function createChatPageComposerDraftInteractions({
         thinkingDepth: draft.thinkingDepth,
         features: draft.features,
         goalMode: draft.goalMode,
-        planMode: draft.planMode,
       })
       composerDraftLatest.current.clearMessageDraft()
       return
@@ -126,7 +125,6 @@ export function createChatPageComposerDraftInteractions({
         thinkingDepth: draft.thinkingDepth,
         features: draft.features,
         goalMode: draft.goalMode,
-        planMode: draft.planMode,
       })
     } finally {
       onPendingPreflightDecisionSettled?.()
@@ -139,7 +137,6 @@ export function createChatPageComposerDraftInteractions({
           thinkingDepth: draft.thinkingDepth,
           features: draft.features,
           goalMode: draft.goalMode,
-          planMode: draft.planMode,
         }
         // 后续输入归用户的新草稿；旧提交单独保留，等待用户明确重试。
         if (!submittedComposerDraft.restoreMessageDraftIfEmpty(retainedDraft))
@@ -160,7 +157,6 @@ export function createChatPageComposerDraftInteractions({
         thinkingDepth: item.thinkingDepth,
         features: item.features,
         goalMode: item.goalMode,
-        planMode: item.planMode,
       })
     )
   }

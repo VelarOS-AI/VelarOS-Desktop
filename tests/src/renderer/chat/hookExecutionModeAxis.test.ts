@@ -5,16 +5,14 @@ import { resolveHookExecutionModes } from '../../../../src/renderer/src/hooks/ch
 
 void describe('hook 执行模式轴', () => {
   void test('省略执行模式时沿用会话粘性', () => {
-    assert.deepEqual(resolveHookExecutionModes({ session: { goalMode: false, planMode: true } }), [
-      'plan',
-    ])
+    assert.deepEqual(resolveHookExecutionModes({ session: { goalMode: true } }), ['goal'])
   })
 
   void test('显式执行模式完整覆盖会话粘性', () => {
     assert.deepEqual(
       resolveHookExecutionModes({
         executionModes: ['goal'],
-        session: { goalMode: false, planMode: true },
+        session: { goalMode: false },
       }),
       ['goal']
     )
@@ -24,7 +22,7 @@ void describe('hook 执行模式轴', () => {
     assert.deepEqual(
       resolveHookExecutionModes({
         executionModes: [],
-        session: { goalMode: true, planMode: true },
+        session: { goalMode: true },
       }),
       []
     )

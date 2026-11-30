@@ -126,6 +126,7 @@ async function fixture() {
       return {
         session: {
           getGoal: async () => null,
+          getPlan: async () => null,
           listNotes: unsupportedControl,
           readNote: unsupportedControl,
           controlGoal: unsupportedControl,

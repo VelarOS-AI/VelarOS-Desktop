@@ -23,7 +23,7 @@ function fixture(active = false, supportsGuidance = true) {
     browserElementSelections: [],
     thinkingDepth: 'medium',
     goalMode: false,
-    planMode: false,
+
     virtualPasteReferences: [],
   }
   const sent: Submission[] = []
@@ -161,13 +161,14 @@ void test('迟到的成功回执不会清空等待期间的新草稿', async () 
   assert.equal(f.restored.length, 0)
 })
 
-void test('领域正文不改变用户显式选择的计划模式', async () => {
+void test('任务正文提到计划时仍按普通请求提交', async () => {
   for (const input of ['修复计划任务的报错', '解释一下这个规划算法']) {
     const f = fixture(false)
     f.draft.input = input
     await createChatPageComposerDraftInteractions(f.options).handleSend()
-    assert.equal(f.sent[0].planMode, false)
+
     assert.equal(f.sent[0].isGuidance, false)
+    assert.equal('planMode' in f.sent[0], false)
   }
 })
 

@@ -6,7 +6,39 @@ import type { OperationContext } from '@velaros-ai/velaros/kernel'
 import type { MediaGenerationResult } from '@velaros-ai/velaros/model'
 
 import { ConversationMediaBatch } from '../../../../../src/main/application/runtime/ConversationMediaBatch'
-import { createConversationMediaModule } from '../../../../../src/main/application/runtime/ConversationMediaModule'
+import {
+  createConversationMediaModule,
+  createConversationMediaWorkflow,
+} from '../../../../../src/main/application/runtime/ConversationMediaModule'
+
+test('媒体工作分支直接交付可用模型入参和默认选择，仅主会话可见', async () => {
+  const choices = [
+    { provider: 'gateway', model: 'image-primary', label: 'Default image', kind: 'image' },
+    { provider: 'gateway', model: 'image-alt', label: 'Alternate image', kind: 'image' },
+    { provider: 'gateway', model: 'video', label: 'Video', kind: 'video' },
+  ] as const
+  let reads = 0
+  const workflow = createConversationMediaWorkflow({
+    async list() {
+      reads++
+      return [...choices]
+    },
+    resolve: () => Promise.reject(new AppError('INVARIANT', 'Discovery cannot generate media')),
+  })
+  const signal = new AbortController().signal
+  const branches = await workflow({ audience: 'main', sessionId: 's', language: 'en' }, signal)
+  const images = branches.find((branch) => branch.id === 'image')
+  expect(images?.use).toEqual({ module: 'velaros:media', operation: 'generateImage' })
+  expect(images?.resources).toMatchObject([
+    { input: { provider: 'gateway', model: 'image-primary' }, default: true },
+    { input: { provider: 'gateway', model: 'image-alt' }, default: false },
+  ])
+  expect(
+    await workflow({ audience: 'worker', sessionId: 'worker', language: 'en' }, signal)
+  ).toEqual([])
+  await workflow({ audience: 'main', sessionId: 's', language: 'en' }, signal)
+  expect(reads).toBe(1)
+})
 
 test('媒体工具按语言模型传入的模型和提示词并发交付，每份独立更新', async () => {
   const batch = new ConversationMediaBatch()

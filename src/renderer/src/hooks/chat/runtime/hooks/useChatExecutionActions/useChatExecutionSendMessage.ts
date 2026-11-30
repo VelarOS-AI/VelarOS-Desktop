@@ -270,17 +270,10 @@ export function createChatExecutionSendMessage(
       continuesInterruptedRun
     )
 
-    // 模式粘性：省略时回落会话上次生效值；同时把本次生效值写回会话，作为后续 hook send 省略
-    // config 时的回落默认（「省略字段回落 session 默认」契约）。
-    const effectivePlanMode = submission.planMode ?? currentSession.planMode
-
     prepareSessionStreamStart(sessionId)
     updateChatSession(sessionId, (session) =>
       applySendStartToSession(
-        applyOptimisticUserMessageToSession(
-          { ...session, planMode: effectivePlanMode },
-          userMessage
-        ),
+        applyOptimisticUserMessageToSession(session, userMessage),
         submission.summary
       )
     )
@@ -304,10 +297,7 @@ export function createChatExecutionSendMessage(
         locale,
         provider: toOptionalProvider(currentSession.selectedProvider),
         // 执行模式轴出线形态：renderer 的两个布尔在这里投影成内核规范数组。
-        executionModes: normalizeExecutionModes([
-          ...(effectiveGoalMode ? ['goal'] : []),
-          ...(effectivePlanMode ? ['plan'] : []),
-        ]),
+        executionModes: normalizeExecutionModes([...(effectiveGoalMode ? ['goal'] : [])]),
         model: currentSession.selectedModel || undefined,
         ...(currentSession.selectedProvider && currentSession.selectedModel
           ? { requireExactModel: true }

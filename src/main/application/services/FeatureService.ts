@@ -355,28 +355,6 @@ export class FeatureService {
     }
   }
 
-  public async instructions(selected: readonly FeatureSelection[]): Promise<string> {
-    if (!selected.length)
-      return '产品能力统一通过 velaros:features 的 list/load 查询；内部 Skill 是按需操作知识。'
-    const records = await this.runtime.list()
-    const entries = await Promise.all(
-      selected.map(async (selection) => {
-        const record = records.find(
-          (item) => item.manifest.name === selection.id && item.generation === selection.generation
-        )
-        if (!record)
-          throw new AppError('CONFLICT', 'Selected Feature is unavailable or has changed')
-        const feature = await this.readInstalledFeature(record)
-        const instructions = await this.importer.readInstructions(
-          record.directory,
-          record.manifest.contribution.instructions
-        )
-        return `${feature.name} (${feature.id})：能力资源目录 ${JSON.stringify(record.directory)}；完整资源通过 velaros:features.load({id:${JSON.stringify(feature.id)}}) 读取。\n${instructions ?? ''}`
-      })
-    )
-    return `当前上下文预载以下工具扩展；扩展提供技术合同，不决定本次任务目标或人员职责：\n${entries.join('\n')}`
-  }
-
   private changed(): void {
     for (const listener of this.listeners)
       try {

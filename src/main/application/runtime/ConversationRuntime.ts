@@ -12,7 +12,7 @@ import type { ChatStreamNoticeEvent, StreamStatePayload } from '@velaros/ipc/pro
 import type { SessionsSpacePort } from '@velaros-ai/capabilities/sessions'
 import type { WebSpacePort } from '@velaros-ai/capabilities/web'
 import type { RuntimeSessionBinding, VelarosSession } from '@velaros-ai/velaros'
-import type { GoalControl, GoalState } from '@velaros-ai/velaros/contracts'
+import type { GoalControl, GoalState, TaskPlan } from '@velaros-ai/velaros/contracts'
 import type { RuntimeNoteRead } from '@velaros-ai/velaros/contracts'
 import {
   assertPresent,
@@ -182,6 +182,7 @@ export interface ConversationRuntimeApi {
   getPersonOfSession(sessionId: string): Promise<Nullable<Person>>
   /** 读取当前目标。 */
   getGoal(sessionId: string): Promise<Nullable<GoalState>>
+  getPlan(sessionId: string): Promise<Nullable<TaskPlan>>
   /** 以当前版本执行用户目标操作。 */
   controlGoal(sessionId: string, input: GoalControl): Promise<GoalState>
   /** 订阅笔记状态变化并返回退订函数。 */
@@ -347,6 +348,15 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     return this.withSessionControl(
       sessionId,
       (session) => session.getGoal(),
+      { readActive: true },
+      null
+    )
+  }
+
+  public getPlan(sessionId: string): Promise<Nullable<TaskPlan>> {
+    return this.withSessionControl(
+      sessionId,
+      (session) => session.getPlan(),
       { readActive: true },
       null
     )

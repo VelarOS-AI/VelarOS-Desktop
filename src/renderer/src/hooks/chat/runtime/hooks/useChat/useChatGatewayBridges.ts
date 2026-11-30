@@ -169,7 +169,6 @@ export function createHookSendTask(
             message.id === userMessage.id ? userMessage : message
           ),
           goalMode: effectiveExecutionModes.includes('goal'),
-          planMode: effectiveExecutionModes.includes('plan'),
         },
         userMessage
       )

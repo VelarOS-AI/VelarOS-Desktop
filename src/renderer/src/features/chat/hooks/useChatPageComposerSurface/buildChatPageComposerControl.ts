@@ -131,11 +131,6 @@ export function buildChatPageComposerControl({
         ...wiring.composerOptions.execution,
         goalMode: draft.goalMode,
         onGoalModeChange: wiring.composerDraft.setGoalMode,
-        // 计划模式与目标模式同轴：2026-08-06 拆轴前它经 `promptFeatures` 数组进出，
-        // 于是输入区得同时读「能力数组」和「执行控件」才知道当前模式，两条链的启用条件也不同
-        // （`canTogglePlanFeature` 曾挂在 `onPromptFeaturesChange` 上）。
-        planMode: draft.planMode,
-        onPlanModeChange: wiring.composerDraft.setPlanMode,
       },
       thinkingDepth: {
         value: draft.thinkingDepth,

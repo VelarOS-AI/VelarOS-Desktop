@@ -25,7 +25,7 @@ const Config = z.object({
   provider: RequiredText.transform((value) => value.trim() as ChatProviderId).optional(),
   model: Text.optional(),
   requireExactModel: z.boolean().optional(),
-  executionModes: z.array(z.enum(['goal', 'plan'])).optional(),
+  executionModes: z.array(z.literal('goal')).optional(),
 })
 const ImageAttachment = z.object({
   id: Text,

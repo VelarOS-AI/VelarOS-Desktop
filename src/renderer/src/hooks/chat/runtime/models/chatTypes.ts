@@ -178,14 +178,13 @@ export interface ChatSession {
   /**
    * 执行模式轴 · 目标模式（会话粘性）。
    *
-   * 与 {@link ChatSession.planMode} 一起构成 renderer 侧的执行模式轴；出线（chat:send）与落盘
+   * 出线（chat:send）与落盘
    * 时投影成内核的 `executionModes: ExecutionModeId[]`（规范形态），读入时反向折算。
    * renderer 保留两个布尔而不是直接存数组，是因为 `goalMode` 在渲染层有 100+ 个读取点，
    * 换成数组的收益全在类型整洁、风险全在回归——拆轴要解决的是「模式混在能力轴里」，不是这个。
    */
   goalMode: boolean
-  /** 执行模式轴 · 计划模式（会话粘性）。 */
-  planMode: boolean
+
   selectedProvider: Nullable<ChatProviderId>
   selectedModel: string
   createdAt: number
@@ -246,7 +245,6 @@ export interface ChatComposerSubmission {
   thinkingDepth?: ReasoningLevel
   /** 执行模式轴（缺席 = 回落会话粘性值）。 */
   goalMode?: boolean
-  planMode?: boolean
 }
 
 export interface QueuedChatSubmission {
@@ -258,11 +256,11 @@ export interface QueuedChatSubmission {
 
 export type StoredChatSession = Omit<
   ChatSession,
-  'turnContexts' | 'workerThreads' | 'goalMode' | 'planMode' | 'personId'
+  'turnContexts' | 'workerThreads' | 'goalMode' | 'personId'
 > & {
   personId: Nullable<string>
   isMemberPinned: boolean
-  /** 执行模式轴的落盘规范形态（renderer 的 goalMode/planMode 两个布尔在序列化时投影成它）。 */
+  /** 执行模式轴的落盘规范形态（由 renderer 的 goalMode 投影）。 */
   executionModes: ExecutionModeId[]
   turnContexts?: ChatTurnContextSnapshot[]
   workerThreads: ChatWorkerThread[]
