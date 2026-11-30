@@ -91,7 +91,12 @@ import type {
   MemoryRemoveRequest,
   MemoryWriteReceipt,
 } from './desktopMemoryContracts'
-import type { Person, PersonCreateRequest, PersonTemplate } from './desktopPeopleContracts'
+import type {
+  Person,
+  PersonCreateRequest,
+  PersonTemplate,
+  PersonTemplateImportRequest,
+} from './desktopPeopleContracts'
 import {
   type DesktopProjectFilesChangedEvent,
   type DesktopProjectGitStatus,
@@ -332,6 +337,14 @@ export type IpcRequestContracts = {
   >
   [IpcChannel.People_List]: IpcRequestContract<void, Result<readonly Person[]>>
   [IpcChannel.People_ListTemplates]: IpcRequestContract<void, Result<readonly PersonTemplate[]>>
+  [IpcChannel.People_ListImportedTemplates]: IpcRequestContract<
+    void,
+    Result<readonly PersonTemplate[]>
+  >
+  [IpcChannel.People_ImportTemplate]: IpcRequestContract<
+    PersonTemplateImportRequest,
+    Result<PersonTemplate>
+  >
   [IpcChannel.People_Create]: IpcRequestContract<PersonCreateRequest, Result<Person>>
   [IpcChannel.Memory_ListEntries]: IpcRequestContract<MemoryListRequest, Result<MemoryReadResult>>
   [IpcChannel.Memory_RemoveEntry]: IpcRequestContract<

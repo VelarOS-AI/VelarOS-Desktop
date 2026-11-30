@@ -1,24 +1,37 @@
-/** 本机人员目录与创建流程；公开简历只在招募时复制为独立本地配置。 */
-import type { Person, PersonCloneRequest, PersonCreateRequest, PersonTemplate } from '@velaros/ipc'
+/** 本机人员与简历通过招募生成独立配置快照，公开目录保留独立的请求生命周期。 */
+import type {
+  Person,
+  PersonCloneRequest,
+  PersonCreateRequest,
+  PersonTemplate,
+  PersonTemplateImportRequest,
+} from '@velaros/ipc'
 
-import { userFacingError } from '@shared/UserFacingError'
+import { AppError } from '@velaros-ai/velaros/core/error'
+
+import { readUserFacingErrorMessage, userFacingError } from '@shared/UserFacingError'
 
 import {
   PersonCloneRequestSchema,
   PersonConfigurationSchema,
   PersonCreateRequestSchema,
   PersonIdSchema,
+  PersonTemplateImportRequestSchema,
 } from '../../domain/rules/PeopleRules'
 import type { PeopleStore } from '../../infrastructure/storage/PeopleStore'
+import type { PersonTemplateStore } from '../../infrastructure/storage/PersonTemplateStore'
 
 interface PeopleServiceOptions {
   store: Pick<PeopleStore, 'list' | 'create'>
   templates: { list(): Promise<readonly PersonTemplate[]> }
+  imported: Pick<PersonTemplateStore, 'list' | 'get' | 'import'>
 }
 
 export interface PeopleServiceApi {
   list(): Promise<readonly Person[]>
   listTemplates(): Promise<readonly PersonTemplate[]>
+  listImportedTemplates(): Promise<readonly PersonTemplate[]>
+  importTemplate(request: PersonTemplateImportRequest): Promise<PersonTemplate>
   create(request: PersonCreateRequest): Promise<Person>
   get(personId: string): Promise<Person>
   clone(request: PersonCloneRequest): Promise<Person>
@@ -35,6 +48,36 @@ export class PeopleService implements PeopleServiceApi {
     return this.options.templates.list()
   }
 
+  public listImportedTemplates(): Promise<readonly PersonTemplate[]> {
+    return this.options.imported.list()
+  }
+
+  public async importTemplate(request: PersonTemplateImportRequest): Promise<PersonTemplate> {
+    const parsed = PersonTemplateImportRequestSchema.safeParse(request)
+    if (!parsed.success)
+      throw userFacingError(
+        'VALIDATION',
+        'Invalid résumé creation request.',
+        {
+          key: 'errors.people.invalidTemplate',
+        },
+        { cause: parsed.error }
+      )
+    try {
+      return await this.options.imported.import(parsed.data)
+    } catch (error) {
+      if (readUserFacingErrorMessage(error)) throw error
+      const failure = AppError.from(error, request.source === 'github' ? 'NETWORK' : 'VALIDATION')
+      const key =
+        failure.code === 'LIMIT'
+          ? 'errors.people.templateLimit'
+          : request.source === 'github'
+            ? 'errors.people.githubDownload'
+            : 'errors.people.templateImport'
+      throw userFacingError(failure.code, failure.message, { key }, { cause: error })
+    }
+  }
+
   public async create(request: PersonCreateRequest): Promise<Person> {
     const parsed = PersonCreateRequestSchema.safeParse(request)
     if (!parsed.success)
@@ -44,17 +87,15 @@ export class PeopleService implements PeopleServiceApi {
         { key: 'errors.people.invalidRequest' },
         { cause: parsed.error }
       )
-    const template = (await this.options.templates.list()).find(
-      (candidate) => candidate.id === parsed.data.templateId
-    )
-    if (!template)
-      throw userFacingError(
-        'NOT_FOUND',
-        'Person template does not exist in the published catalog.',
-        {
-          key: 'errors.people.templateNotFound',
-        }
+    const template =
+      (await this.options.imported.get(parsed.data.templateId)) ??
+      (await this.options.templates.list()).find(
+        (candidate) => candidate.id === parsed.data.templateId
       )
+    if (!template)
+      throw userFacingError('NOT_FOUND', 'Person template does not exist in the talent library.', {
+        key: 'errors.people.templateNotFound',
+      })
     const configuration = PersonConfigurationSchema.safeParse({
       ...template.configuration,
       instructions: [template.configuration.instructions, parsed.data.extraInstructions]

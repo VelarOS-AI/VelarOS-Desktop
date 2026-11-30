@@ -1,0 +1,32 @@
+@reference '@/styles/index.css';
+
+.menu {
+  @apply flex flex-col gap-0.5 p-1.5;
+  min-width: 12rem;
+}
+.choice.choice {
+  @apply w-full justify-start gap-2.5 rounded-md px-2.5 font-normal;
+}
+.choice > svg {
+  @apply shrink-0 text-muted-foreground;
+}
+.form {
+  @apply flex flex-col gap-4;
+}
+.field {
+  @apply flex min-w-0 flex-col gap-2;
+}
+.field textarea {
+  @apply resize-y;
+}
+.optionalFields {
+  @apply grid gap-3;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+.inlineError,
+.formError {
+  @apply m-0 text-sm text-destructive;
+}
+.inlineError {
+  @apply basis-full;
+}

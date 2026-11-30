@@ -36,7 +36,9 @@ import { loadNodePtyTerminal } from '../../infrastructure/native/NodePtyTerminal
 import { fetchThroughSystemProxy } from '../../infrastructure/native/SystemHttpTransport'
 import { FeatureImport } from '../../infrastructure/storage/FeatureImport'
 import { FeedbackLogReader } from '../../infrastructure/storage/FeedbackLogReader'
+import { GitHubPersonRepository } from '../../infrastructure/storage/GitHubPersonRepository'
 import { PeopleStore } from '../../infrastructure/storage/PeopleStore'
+import { PersonTemplateStore } from '../../infrastructure/storage/PersonTemplateStore'
 import { PluginStore } from '../../infrastructure/storage/PluginStore'
 import { WebEngineBackoffStore } from '../../infrastructure/storage/WebEngineBackoffStore'
 import { WebSearchCredentialStore } from '../../infrastructure/storage/WebSearchCredentialStore'
@@ -96,9 +98,14 @@ class MainComposition {
       velarCloudRuntime: this.modelRuntime.velarCloudRuntime,
     })
 
+    const peopleDirectory = join(storagePathService.getDataRootDir(), 'storage', 'people')
     const people = new PeopleService({
-      store: new PeopleStore(join(storagePathService.getDataRootDir(), 'storage', 'people')),
+      store: new PeopleStore(peopleDirectory),
       templates: { list: () => account.cloudAccountService.listPersonTemplates() },
+      imported: new PersonTemplateStore(
+        join(peopleDirectory, 'templates'),
+        new GitHubPersonRepository(fetchThroughSystemProxy)
+      ),
     })
 
     // 浏览器运行时一个进程一份；空间概览里的站点上下文从它读。

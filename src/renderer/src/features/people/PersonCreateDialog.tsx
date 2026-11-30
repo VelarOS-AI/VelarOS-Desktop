@@ -44,8 +44,10 @@ export function PersonCreateDialog({
 }): ReactElement {
   const { t, locale } = useI18n()
   const fields = useId()
-  const [name, setName] = useState(
-    () => DefaultPersonNames[Math.floor(Math.random() * DefaultPersonNames.length)]
+  const [name, setName] = useState(() =>
+    template.origin === 'server'
+      ? DefaultPersonNames[Math.floor(Math.random() * DefaultPersonNames.length)]
+      : template.name
   )
   const [extraInstructions, setExtraInstructions] = useState('')
   const [responseStyle, setResponseStyle] = useState(

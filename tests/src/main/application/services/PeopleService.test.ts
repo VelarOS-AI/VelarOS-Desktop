@@ -10,7 +10,10 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { PeopleService } from '../../../../../src/main/application/services/PeopleService'
 import { PeopleStore } from '../../../../../src/main/infrastructure/storage/PeopleStore'
-import { createPersonTemplateFixture } from '../../../../fixtures/personTemplate'
+import {
+  createPersonTemplateFixture,
+  createPersonTemplateStoreFixture,
+} from '../../../../fixtures/personTemplate'
 
 const roots: string[] = []
 afterEach(async () => {
@@ -31,12 +34,14 @@ async function fixture() {
       return templates
     },
   }
-  const service = new PeopleService({ store, templates: catalog })
+  const imported = createPersonTemplateStoreFixture(join(root, 'imported'))
+  const service = new PeopleService({ store, templates: catalog, imported })
   return {
     root,
     store,
     service,
     catalog,
+    imported,
     template: templates[0],
     reads: () => reads,
     directory: () => root,
@@ -159,7 +164,11 @@ test('本地文件损坏、重复身份或不支持的格式保留原件并拒�
 test('本机目录可由新服务实例重新打开，不需要账号或登录状态', async () => {
   const f = await fixture()
   const first = await f.service.create({ templateId: f.template.id, name: '本机成员' })
-  const reopened = new PeopleService({ store: new PeopleStore(f.root), templates: f.catalog })
+  const reopened = new PeopleService({
+    store: new PeopleStore(f.root),
+    templates: f.catalog,
+    imported: f.imported,
+  })
   expect(await reopened.list()).toEqual([first])
   const copied = await reopened.clone({ sourcePersonId: first.id, name: '本机副本' })
   expect(copied.id).not.toBe(first.id)
@@ -172,7 +181,11 @@ test('本机目录可由新服务实例重新打开，不需要账号或登录�
 test('远程招募等待期间的本地写入仍由存储队列合并，不丢失成员', async () => {
   const f = await fixture()
   const pending = Promise.withResolvers<readonly PersonTemplate[]>()
-  const service = new PeopleService({ store: f.store, templates: { list: () => pending.promise } })
+  const service = new PeopleService({
+    store: f.store,
+    templates: { list: () => pending.promise },
+    imported: f.imported,
+  })
   const creating = service.create({ templateId: f.template.id, name: '等待中的成员' })
   const first = await f.service.create({ templateId: f.template.id, name: '已完成的成员' })
   pending.resolve([f.template])
@@ -193,4 +206,31 @@ test('创建前核验请求，空姓名与额外配置不触发远程目录读�
   }
   expect(f.reads()).toBe(0)
   expect(await readdir(f.root)).toEqual([])
+})
+
+test('自定义简历保留表单内容，重开后可离线招募', async () => {
+  const f = await fixture()
+  f.disconnect()
+  const template = await f.service.importTemplate({
+    source: 'custom',
+    name: '架构审阅',
+    description: '检查模块边界',
+    instructions: '# 工作方式\n\n先看依赖方向。',
+    category: '研发',
+    tags: ['TypeScript', 'TypeScript'],
+  })
+  const reopened = new PeopleService({
+    store: new PeopleStore(f.root),
+    templates: f.catalog,
+    imported: createPersonTemplateStoreFixture(join(f.root, 'imported')),
+  })
+  expect(await reopened.listImportedTemplates()).toEqual([template])
+  expect(template).toMatchObject({
+    origin: 'custom',
+    categoryPath: ['研发'],
+    tags: ['TypeScript'],
+  })
+  const person = await reopened.create({ templateId: template.id, name: template.name })
+  expect(person.configuration.instructions).toBe('# 工作方式\n\n先看依赖方向。')
+  expect(f.reads()).toBe(0)
 })

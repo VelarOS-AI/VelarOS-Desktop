@@ -1,7 +1,10 @@
 // 人员与模板的 IPC 输入在进入应用服务前校验，不开放人员身份编辑。
 import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
 
-import { PersonCreateRequestSchema } from '../../domain/rules/PeopleRules'
+import {
+  PersonCreateRequestSchema,
+  PersonTemplateImportRequestSchema,
+} from '../../domain/rules/PeopleRules'
 
 import { EmptyArgsSchema, single } from './schemaPrimitives'
 import type { IpcRequestArgsSchema } from './types'
@@ -9,5 +12,7 @@ import type { IpcRequestArgsSchema } from './types'
 export const PeopleIpcRequestArgSchemas = {
   [IpcChannel.People_List]: EmptyArgsSchema,
   [IpcChannel.People_ListTemplates]: EmptyArgsSchema,
+  [IpcChannel.People_ListImportedTemplates]: EmptyArgsSchema,
+  [IpcChannel.People_ImportTemplate]: single(PersonTemplateImportRequestSchema),
   [IpcChannel.People_Create]: single(PersonCreateRequestSchema),
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>

@@ -18,9 +18,22 @@ export interface PersonTemplate {
   readonly description: string
   readonly categoryPath: readonly string[]
   readonly tags: readonly string[]
-  readonly origin: 'server'
+  readonly origin: 'server' | 'github' | 'local' | 'custom'
+  readonly cover?: string
   readonly configuration: PersonConfiguration
 }
+
+export type PersonTemplateImportRequest =
+  | { readonly source: 'github'; readonly url: string }
+  | { readonly source: 'local'; readonly directory: string }
+  | {
+      readonly source: 'custom'
+      readonly name: string
+      readonly description: string
+      readonly instructions: string
+      readonly category?: string
+      readonly tags?: readonly string[]
+    }
 
 export interface Person {
   readonly id: string

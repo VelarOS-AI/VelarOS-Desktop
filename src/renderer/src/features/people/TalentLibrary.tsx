@@ -16,6 +16,7 @@ import { useI18n } from '@/i18n/core/I18nContext'
 
 import { PeopleProfile } from './PeopleProfile'
 import { PersonCreateDialog } from './PersonCreateDialog'
+import { PersonTemplateCreate } from './PersonTemplateCreate'
 import type { usePersonTemplates } from './usePersonTemplates'
 
 import styles from '@/styles/features/people/PeopleSurface.module.css'
@@ -43,8 +44,8 @@ export function TalentLibrary({
   const searchInput = useRef<HTMLInputElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
   const addProfile = useRef<HTMLButtonElement>(null)
-  const { templates, loading, refresh } = library
-  if (templates === null) return null
+  const { templates: loadedTemplates, loading, refresh } = library
+  const templates = loadedTemplates ?? []
 
   const categoryNames = new Set(templates.flatMap((template) => template.categoryPath.slice(0, 1)))
   const allCategories = { value: AllCategoriesValue, name: '', label: t('people.allCategories') }
@@ -100,6 +101,17 @@ export function TalentLibrary({
         >
           <ArrowClockwiseIcon size={17} aria-hidden="true" />
         </IconButton>
+        {active && (
+          <PersonTemplateCreate
+            onImported={(template) => {
+              library.rememberImported(template)
+              setSearch('')
+              setCategory(AllCategoriesValue)
+              opener.current = null
+              setProfileId(template.id)
+            }}
+          />
+        )}
       </div>
       {profiles.length > 0 ? (
         <>
@@ -115,13 +127,27 @@ export function TalentLibrary({
                   className={styles.profileCard}
                   aria-haspopup="dialog"
                   aria-label={t('people.viewProfileOf', { name: template.name })}
+                  aria-describedby={`resume-source-${template.id}`}
                   onClick={(event) => {
                     opener.current = event.currentTarget
                     setProfileId(template.id)
                     setAdding(false)
                   }}
                 >
-                  <span className={styles.cardCategory}>{template.categoryPath.join(' / ')}</span>
+                  <span className={styles.cardCategory}>
+                    <span
+                      className={styles.sourceBadge}
+                      id={`resume-source-${template.id}`}
+                      data-remote={template.origin === 'server' || template.origin === 'github'}
+                    >
+                      {t(
+                        template.origin === 'server' || template.origin === 'github'
+                          ? 'people.template.remote'
+                          : 'people.template.local'
+                      )}
+                    </span>
+                    {template.categoryPath.join(' / ')}
+                  </span>
                   <strong>{template.name}</strong>
                   <span className={styles.cardDescription}>{template.description}</span>
                   <ArrowUpRightIcon className={styles.cardArrow} size={16} aria-hidden="true" />
@@ -131,26 +157,30 @@ export function TalentLibrary({
           </ul>
         </>
       ) : (
-        <Empty
-          className={styles.empty}
-          imageSize="sm"
-          image={<MagnifyingGlassIcon size={24} aria-hidden="true" />}
-          title={<h2>{t(templates.length ? 'people.noMatchingProfiles' : 'people.noProfiles')}</h2>}
-          extra={
-            templates.length > 0 && (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setSearch('')
-                  setCategory(AllCategoriesValue)
-                  searchInput.current?.focus()
-                }}
-              >
-                {t('people.clearFilters')}
-              </Button>
-            )
-          }
-        />
+        loadedTemplates !== null && (
+          <Empty
+            className={styles.empty}
+            imageSize="sm"
+            image={<MagnifyingGlassIcon size={24} aria-hidden="true" />}
+            title={
+              <h2>{t(templates.length ? 'people.noMatchingProfiles' : 'people.noProfiles')}</h2>
+            }
+            extra={
+              templates.length > 0 && (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setSearch('')
+                    setCategory(AllCategoriesValue)
+                    searchInput.current?.focus()
+                  }}
+                >
+                  {t('people.clearFilters')}
+                </Button>
+              )
+            }
+          />
+        )
       )}
       {profile && (
         <PeopleProfile
@@ -158,7 +188,11 @@ export function TalentLibrary({
           name={profile.name}
           specialty={profile.categoryPath.join(' / ')}
           description={profile.description}
-          instructions={profile.configuration.instructions}
+          instructions={
+            profile.origin === 'github' || profile.origin === 'local'
+              ? (profile.cover ?? '')
+              : profile.configuration.instructions
+          }
           backLabel={t('people.backToLibrary')}
           onClose={closeProfile}
           onReturnFocus={() => {

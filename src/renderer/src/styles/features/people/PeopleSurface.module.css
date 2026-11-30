@@ -76,7 +76,13 @@
   @apply -outline-offset-2;
 }
 .cardCategory {
-  @apply max-w-full pr-6 text-xs font-medium leading-5 text-muted-foreground;
+  @apply flex max-w-full flex-wrap items-center gap-2 pr-6 text-xs font-medium leading-5 text-muted-foreground;
+}
+.sourceBadge {
+  @apply rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-medium leading-4 text-muted-foreground;
+}
+.sourceBadge[data-remote='true'] {
+  @apply border-primary/20 bg-primary/5 text-primary;
 }
 .profileCard strong {
   @apply max-w-full text-base font-semibold leading-snug;

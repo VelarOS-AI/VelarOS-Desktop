@@ -9,7 +9,10 @@ import { MemoryService } from '../../../../../src/main/application/services/Memo
 import { PeopleService } from '../../../../../src/main/application/services/PeopleService'
 import { createHttpClient } from '../../../../../src/main/infrastructure/HttpClient'
 import { PeopleStore } from '../../../../../src/main/infrastructure/storage/PeopleStore'
-import { createPersonTemplateFixture } from '../../../../fixtures/personTemplate'
+import {
+  createPersonTemplateFixture,
+  createPersonTemplateStoreFixture,
+} from '../../../../fixtures/personTemplate'
 
 const roots: string[] = []
 afterEach(async () => {
@@ -22,6 +25,7 @@ async function fixture() {
   const people = new PeopleService({
     templates: { list: async () => [createPersonTemplateFixture()] },
     store: new PeopleStore(join(root, 'people')),
+    imported: createPersonTemplateStoreFixture(join(root, 'imported')),
   })
   const template = createPersonTemplateFixture()
   const person = await people.create({ templateId: template.id, name: '测试人员' })

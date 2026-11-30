@@ -15,6 +15,8 @@ import { translateMessage } from '@/i18n/core/i18n.shared'
 
 const calls = []
 const pending = []
+const imported = []
+const importRequests = []
 let holdNextRead = false
 
 window.peopleProof = {
@@ -24,9 +26,30 @@ window.peopleProof = {
   releaseRead() {
     pending.shift()?.()
   },
-  invoke(method) {
+  invoke(method, request) {
     calls.push(method)
     if (method === 'listPeople') return Promise.resolve(Result.ok([]))
+    if (method === 'listImportedPersonTemplates') return Promise.resolve(Result.ok([...imported]))
+    if (method === 'pickDirectory') return Promise.resolve(Result.ok('D:/test/local-workflows'))
+    if (method === 'importPersonTemplate') {
+      importRequests.push(request)
+      const name =
+        request.name ?? (request.source === 'github' ? 'mattpocock/skills' : 'local-workflows')
+      const template = {
+        ...ServerPersonTemplates[0],
+        id: crypto.randomUUID(),
+        name,
+        origin: request.source,
+        description: request.description ?? 'Repository description',
+        cover: request.source === 'custom' ? undefined : '# 仓库封面',
+        configuration: {
+          ...ServerPersonTemplates[0].configuration,
+          instructions: request.instructions ?? 'Injected repository instructions.',
+        },
+      }
+      imported.unshift(template)
+      return Promise.resolve(Result.ok(template))
+    }
     if (method === 'listPersonTemplates') {
       const result = Result.ok(ServerPersonTemplates)
       if (!holdNextRead) return Promise.resolve(result)
@@ -36,7 +59,7 @@ window.peopleProof = {
     throw new Error(`浏览人才库时不应执行 ${method}`)
   },
   snapshot() {
-    return { calls: [...calls], pending: pending.length }
+    return { calls: [...calls], pending: pending.length, importRequests: [...importRequests] }
   },
 }
 

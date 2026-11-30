@@ -18,7 +18,7 @@ const boundaryModules = {
   '@/hooks/app/provider/AppConfigProvider':
     'export function useAppConfig() { return { memory: { config: { enabled: true, provider: "local", mem0: { apiKey: "" } }, isReady: true, isLoading: false, isSaving: false, issue: null } } }',
   '@/ipc': `const call=(kind,request)=>Promise.resolve(window.teamUiProof.invoke(kind,request));const listen=(kind,handler)=>window.teamUiProof.subscribe(kind,handler);
-    export const rendererIpc={people:{listPeople:()=>call('people.list'),listPersonTemplates:()=>call('templates.list'),createPerson:request=>call('people.create',request),onPeopleChanged:handler=>listen('people',handler)},
+    export const rendererIpc={people:{listPeople:()=>call('people.list'),listPersonTemplates:()=>call('templates.list'),listImportedPersonTemplates:()=>call('templates.imported'),createPerson:request=>call('people.create',request),onPeopleChanged:handler=>listen('people',handler)},
     settings:{listFeatures:()=>call('features.list'),onFeaturesChanged:handler=>listen('features',handler),listMemoryEntries:request=>call('memory.entries',request)}};`,
 }
 
@@ -55,7 +55,7 @@ test('招募、查看记忆及绑定成员开始会话', { timeout: 45000 }, asy
       }
       await capture('我的成员-空状态.png')
       await libraryTab.click()
-      assert.equal(await libraryTab.getAttribute('aria-selected'), 'true')
+      await libraryTab.and(page.locator('[aria-selected="true"]')).waitFor()
       const sample = templates[0]
       const openCreation = async () => {
         await page.getByRole('button', { name: `查看${sample.name}的简历`, exact: true }).click()

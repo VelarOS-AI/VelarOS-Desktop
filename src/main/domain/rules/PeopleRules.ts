@@ -3,6 +3,7 @@ import type {
   PersonConfiguration,
   PersonTemplate,
   PersonTemplateCatalogResponse,
+  PersonTemplateImportRequest,
 } from '@velaros/ipc'
 import { z } from 'zod'
 
@@ -12,6 +13,28 @@ export const PeopleStorageLimits = Object.freeze({
 })
 
 const PersonTemplateIdSchema = z.string().uuid()
+
+export const PersonTemplateImportLimits = Object.freeze({
+  instructions: 32_000,
+  cover: 512 * 1024,
+  archiveBytes: 64 * 1024 * 1024,
+  expandedBytes: 256 * 1024 * 1024,
+  files: 25_000,
+  metadataBytes: 1024 * 1024,
+})
+
+export const PersonTemplateImportRequestSchema = z.discriminatedUnion('source', [
+  z.strictObject({ source: z.literal('github'), url: z.string().trim().min(1).max(2048) }),
+  z.strictObject({ source: z.literal('local'), directory: z.string().min(1).max(4096) }),
+  z.strictObject({
+    source: z.literal('custom'),
+    name: z.string().trim().min(1).max(80),
+    description: z.string().trim().min(1).max(2000),
+    instructions: z.string().trim().min(1).max(PersonTemplateImportLimits.instructions),
+    category: z.string().trim().min(1).max(80).optional(),
+    tags: z.array(z.string().trim().min(1).max(80)).max(32).optional(),
+  }),
+]) satisfies z.ZodType<PersonTemplateImportRequest>
 
 export const PersonCreateRequestSchema = z.strictObject({
   templateId: PersonTemplateIdSchema,
@@ -24,7 +47,7 @@ export const PersonCreateRequestSchema = z.strictObject({
 export const PersonIdSchema = z.string().uuid()
 
 export const PersonConfigurationSchema = z.strictObject({
-  instructions: z.string().min(1).max(32_000),
+  instructions: z.string().min(1).max(PersonTemplateImportLimits.instructions),
   preferences: z.strictObject({
     responseStyle: z.enum(['concise', 'detailed']),
     language: z.literal('auto'),
@@ -48,6 +71,11 @@ const PersonTemplateSchema = z.strictObject({
   version: z.number().int().positive().safe(),
   origin: z.literal('server'),
   ...TemplateMetadataShape,
+})
+
+export const ImportedPersonTemplateSchema = PersonTemplateSchema.extend({
+  origin: z.enum(['github', 'local', 'custom']),
+  cover: z.string().max(PersonTemplateImportLimits.cover).optional(),
 })
 
 export const PersonTemplateCatalogResponseSchema = z.strictObject({

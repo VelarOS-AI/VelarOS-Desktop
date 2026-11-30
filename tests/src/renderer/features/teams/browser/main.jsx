@@ -1,12 +1,18 @@
 // 用途：真实简历创建与成员页面，仅替换账号、IPC 和全局通知边界。
 import './fixture.css'
 import '@velaros-ai/ui/styles/tokens/theme-light.css'
-// 招募与记忆均按需打开；夹具显式预加载这些原语，避免首次交互触发依赖预构建重载。
+// 简历、招募与记忆均按需打开；夹具显式预加载这些原语，避免交互中的依赖预构建重载。
+import '@phosphor-icons/react/dist/csr/CaretDown'
+import '@phosphor-icons/react/dist/csr/FolderOpen'
+import '@phosphor-icons/react/dist/csr/GithubLogo'
+import '@phosphor-icons/react/dist/csr/PencilSimple'
+import '@phosphor-icons/react/dist/csr/Plus'
 import '@velaros-ai/ui/conversation'
 import '@velaros-ai/ui/primitives/display/Label'
 import '@velaros-ai/ui/primitives/forms/Select'
 import '@velaros-ai/ui/primitives/forms/Textarea'
 import '@velaros-ai/ui/primitives/overlays/Dialog'
+import '@velaros-ai/ui/primitives/overlays/Popover'
 import '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
 import '@velaros-ai/ui/product/layout/Settings'
 import '@phosphor-icons/react/dist/csr/Trash'
@@ -59,6 +65,7 @@ window.teamUiProof = {
     calls.push({ kind, request: structuredClone(request) })
     if (kind === 'chat.start') return 'new-session'
     if (kind === 'people.list') return Result.ok(structuredClone(people))
+    if (kind === 'templates.imported') return Result.ok([])
     if (kind === 'templates.list') {
       if (templatesUnavailable) throw Error('服务器人才库暂时不可用。')
       return Result.ok(structuredClone(ServerPersonTemplates))

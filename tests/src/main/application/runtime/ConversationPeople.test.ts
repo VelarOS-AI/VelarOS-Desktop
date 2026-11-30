@@ -12,6 +12,7 @@ import type { ModelDriver } from '@velaros-ai/velaros/model'
 
 import { ChatIpcRequestArgSchemas } from '../../../../../src/main/adapters/ipc/ChatRequestSchemas'
 import { createConversationRuntime } from '../../../../../src/main/application/runtime/ConversationRuntime'
+import { personInstructions } from '../../../../../src/main/application/runtime/PersonContext'
 import { createSessionAccess } from '../../../../../src/main/application/runtime/SessionAccess'
 import { PeopleService } from '../../../../../src/main/application/services/PeopleService'
 import { createShellHostRegistry } from '../../../../../src/main/application/services/ShellHostRegistry'
@@ -23,7 +24,10 @@ import type {
 } from '../../../../../src/main/domain/types/ConversationTypes'
 import type { MemoryBinding } from '../../../../../src/main/domain/types/MemoryTypes'
 import { PeopleStore } from '../../../../../src/main/infrastructure/storage/PeopleStore'
-import { createPersonTemplateFixture } from '../../../../fixtures/personTemplate'
+import {
+  createPersonTemplateFixture,
+  createPersonTemplateStoreFixture,
+} from '../../../../fixtures/personTemplate'
 
 const cleanup: Array<() => Promise<void>> = []
 
@@ -69,6 +73,7 @@ async function fixture() {
   const people = new PeopleService({
     templates: { list: async () => [createPersonTemplateFixture()] },
     store: new PeopleStore(join(root, 'people')),
+    imported: createPersonTemplateStoreFixture(join(root, 'imported')),
   })
   const template = createPersonTemplateFixture()
   const shells = createShellHostRegistry()
@@ -188,6 +193,27 @@ test('chat IPC accepts basic conversations, explicit people and omitted current 
   expect(schema.safeParse([request('person', randomUUID())]).success).toBe(true)
   expect(schema.safeParse([request('basic')]).success).toBe(true)
   expect(schema.safeParse([request('invalid', 'not-a-person')]).success).toBe(false)
+})
+
+test('招募后的首轮执行拿到仓库入口与快照根目录，封面只在档案展示', async () => {
+  const f = await fixture()
+  const repository = join(f.root, 'source')
+  await mkdir(repository)
+  await writeFile(join(repository, 'AGENTS.md'), '从技能目录读取与任务有关的文件。')
+  await writeFile(join(repository, 'README.md'), '# 简历封面')
+  const template = await f.people.importTemplate({ source: 'local', directory: repository })
+  const person = await f.people.create({ templateId: template.id, name: '工程助手' })
+  const submission = f.runtime
+    .resolve('imported-person')
+    .submit(request('imported-person', person.id))
+  await expect(submission.accepted).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  await expect(submission.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  const instructions = personInstructions(f.opened[0]?.person).join('\n')
+  expect(instructions).toContain('从技能目录读取与任务有关的文件。')
+  expect(instructions).toContain(
+    JSON.stringify(join(f.root, 'imported', 'entries', template.id, 'repository'))
+  )
+  expect(instructions).not.toContain('# 简历封面')
 })
 
 test('基础会话与人员会话均将当前选择的能力交给统一执行装配', async () => {

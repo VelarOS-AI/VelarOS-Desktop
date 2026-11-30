@@ -104,6 +104,8 @@ export enum IpcChannel {
   // 人员管理
   People_List = 'people:list',
   People_ListTemplates = 'people:list-templates',
+  People_ListImportedTemplates = 'people:list-imported-templates',
+  People_ImportTemplate = 'people:import-template',
   People_Create = 'people:create',
   People_Changed = 'people:changed',
 
