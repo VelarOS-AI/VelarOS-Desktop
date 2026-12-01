@@ -5,6 +5,12 @@ import { createRoot } from 'react-dom/client'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'
 import { OpenRouterFreeModelId } from '@velaros-ai/velaros/model/catalog'
+import { ConversationLocalizationProvider } from '@velaros-ai/ui/conversation'
+import {
+  ChatSurfaceComposer,
+  ConversationComposerPortProvider,
+  emptyConversationComposerPort,
+} from '@velaros-ai/ui/conversation/composer'
 import '@velaros-ai/ui/styles/tokens/design-tokens.css'
 import '@velaros-ai/ui/styles/components/index.css'
 import '@velaros-ai/ui/styles/components/product.css'
@@ -233,7 +239,7 @@ function Probe({ showViews, debugSync, showAnalyticsDialog, showWebSearch, showM
 
 function ComposerModelSetupProbe() {
   const { providerRuntimeConfigs } = useAppConfig().modelProvider
-  const { modelSetup } = useChatComposerOptions({
+  const { execution, ...modelControls } = useChatComposerOptions({
     config: null,
     onModelSelectionChange: () => {},
     onOpenModelSettings: () => navigations.push('composer-model-settings'),
@@ -241,7 +247,24 @@ function ComposerModelSetupProbe() {
     selectedProvider: null,
     selectedModel: '',
   })
-  return modelSetup ? <button onClick={modelSetup.onOpen}>{modelSetup.label}</button> : null
+  return (
+    <ConversationLocalizationProvider
+      value={{ locale: 'en-US', t: translate, setLocale: async () => {} }}
+    >
+      <ConversationComposerPortProvider value={emptyConversationComposerPort}>
+        <ChatSurfaceComposer
+          control={{
+            ...modelControls,
+            input: {
+              input: { value: '', onValueChange: () => {}, onSend: () => {} },
+              attachments: { files: [] },
+              execution,
+            },
+          }}
+        />
+      </ConversationComposerPortProvider>
+    </ConversationLocalizationProvider>
+  )
 }
 
 function DebugSyncProbe() {

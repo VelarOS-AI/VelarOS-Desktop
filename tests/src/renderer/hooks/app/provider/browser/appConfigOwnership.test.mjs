@@ -772,7 +772,7 @@ test(
 )
 
 test(
-  'the composer opens model settings once configuration confirms there is no provider',
+  'the shared composer opens model settings when no model is selectable',
   { timeout: 60000 },
   async () => {
     await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
@@ -791,6 +791,9 @@ test(
       const action = page.getByRole('button', { name: 'chat.configureModel' })
       assert.equal(await action.count(), 0)
       await hydrate(page)
+      const trigger = page.locator('[data-tour-id="chat-model-run-controls"]')
+      assert.equal(await action.getAttribute('data-open'), null)
+      assert.equal(await action.locator('svg').count(), 1)
       await action.click()
       assert.deepEqual((await snapshot(page)).navigations, ['composer-model-settings'])
 
@@ -801,7 +804,32 @@ test(
         providerRuntimeConfigs: [{ ...provider, enabled: true }],
       })
       await respond(page, await call(page, 'system', 'get', 1))
+      const empty = await call(page, 'provider-models', 'get')
       await action.waitFor({ state: 'hidden' })
+      await respond(page, empty, {
+        value: { provider: provider.provider, source: 'remote', models: [] },
+      })
+      await action.click()
+      assert.deepEqual((await snapshot(page)).navigations, [
+        'composer-model-settings',
+        'composer-model-settings',
+      ])
+
+      await page.evaluate((config) => window.configProof.external('system', config), {
+        ...previous,
+        providerRuntimeConfigs: [{ ...provider, enabled: true, baseURL: 'https://new.example/v1' }],
+      })
+      await respond(page, await call(page, 'system', 'get', 2))
+      await respond(page, await call(page, 'provider-models', 'get', 1), {
+        value: {
+          provider: provider.provider,
+          source: 'remote',
+          models: [{ id: 'fixture-model', label: 'Fixture model' }],
+        },
+      })
+      await trigger.filter({ hasText: 'Fixture model' }).click()
+      await page.locator('[data-tour-id="chat-model-run-menu"]').waitFor()
+      assert.equal((await snapshot(page)).navigations.length, 2)
       assert.deepEqual(errors, [])
     })
   }

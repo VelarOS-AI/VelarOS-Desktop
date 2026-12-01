@@ -3,6 +3,18 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.29",
+      "releasedAt": "2026-12-01",
+      "title": { "zh": "模型配置入口", "en": "Model setup" },
+      "added": { "zh": [], "en": [] },
+      "fixed": {
+        "zh": ["没有可选模型时，聊天输入框显示「配置模型」齿轮按钮，点击直达模型供应商设置。"],
+        "en": [
+          "When no models are available, the chat composer shows a Configure model button that opens provider settings directly."
+        ]
+      }
+    },
+    {
       "version": "0.3.28",
       "releasedAt": "2026-12-01",
       "title": { "zh": "思考深度与任务流程", "en": "Thinking depth and task workflow" },
