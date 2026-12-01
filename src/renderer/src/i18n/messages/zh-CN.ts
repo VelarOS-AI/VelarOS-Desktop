@@ -49,6 +49,7 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
       importing: '正在创建…',
       remote: '远端',
       local: '本地',
+      githubSource: 'GitHub',
     },
 
     create: '创建人员',

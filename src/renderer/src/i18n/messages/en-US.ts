@@ -49,6 +49,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       importing: 'Creating…',
       remote: 'Remote',
       local: 'Local',
+      githubSource: 'GitHub',
     },
 
     create: 'Create person',

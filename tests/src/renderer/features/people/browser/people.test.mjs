@@ -6,7 +6,7 @@ import { test } from 'node:test'
 
 import tailwindcss from '@tailwindcss/vite'
 
-import templates from '../../../../../fixtures/personTemplates.json'
+import templates from '../../../../../fixtures/personTemplates.json' with { type: 'json' }
 import { withRendererBrowser } from '../../../fixtures/rendererBrowser.mjs'
 
 const fixture = {
@@ -41,6 +41,7 @@ test('人才库先显示岗位摘要，支持分类、键盘打开档案和窄�
     const profile = page.getByRole('dialog', { name: sample.name, exact: true })
     await card.waitFor()
     assert.equal(await cards.getByRole('button').count(), templates.length)
+    await card.getByTitle('远端', { exact: true }).locator('svg').waitFor()
     assert.equal(await card.getByText(sample.description, { exact: true }).count(), 1)
     assert.equal(await page.getByRole('dialog').count(), 0)
 
@@ -139,11 +140,14 @@ test('创建简历菜单支持单链接、系统文件夹直导和自定义表�
     await imported.getByRole('heading', { name: '仓库封面', exact: true }).waitFor()
     await close('mattpocock/skills')
     const cardFor = (name) => page.getByRole('button', { name: `查看${name}的简历`, exact: true })
-    await cardFor('mattpocock/skills').getByText('远端', { exact: true }).waitFor()
+    await cardFor('mattpocock/skills')
+      .getByTitle('GitHub', { exact: true })
+      .locator('svg')
+      .waitFor()
 
     await choose('本地文件夹')
     await close('local-workflows')
-    await cardFor('local-workflows').getByText('本地', { exact: true }).waitFor()
+    await cardFor('local-workflows').getByTitle('本地', { exact: true }).locator('svg').waitFor()
 
     await page.setViewportSize({ width: 390, height: 844 })
     await choose('自定义')
@@ -160,7 +164,7 @@ test('创建简历菜单支持单链接、系统文件夹直导和自定义表�
     }
     await custom.getByRole('button', { name: '保存简历' }).click()
     await close('代码审阅')
-    await cardFor('代码审阅').getByText('本地', { exact: true }).waitFor()
+    await cardFor('代码审阅').getByTitle('本地', { exact: true }).locator('svg').waitFor()
 
     const snapshot = await page.evaluate(() => window.peopleProof.snapshot())
     assert.deepEqual(snapshot.importRequests, [

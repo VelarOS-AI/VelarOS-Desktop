@@ -1,8 +1,12 @@
 import { type ReactElement, useId, useRef, useState } from 'react'
 import { ArrowClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowClockwise'
 import { ArrowUpRightIcon } from '@phosphor-icons/react/dist/csr/ArrowUpRight'
+import { CloudIcon } from '@phosphor-icons/react/dist/csr/Cloud'
+import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen'
+import { GithubLogoIcon } from '@phosphor-icons/react/dist/csr/GithubLogo'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
 import { UserPlusIcon } from '@phosphor-icons/react/dist/csr/UserPlus'
+import type { PersonTemplate } from '@velaros/ipc'
 
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
@@ -13,6 +17,7 @@ import { Select } from '@velaros-ai/ui/primitives/forms/Select'
 
 import { useTimerScope } from '@/hooks/ui/useTimerScope'
 import { useI18n } from '@/i18n/core/I18nContext'
+import type { MessageKey } from '@/i18n/messages'
 
 import { PeopleProfile } from './PeopleProfile'
 import { PersonCreateDialog } from './PersonCreateDialog'
@@ -28,6 +33,13 @@ interface TalentLibraryProps {
 }
 
 const AllCategoriesValue = 'all'
+const LocalSource = { icon: FolderOpenIcon, label: 'people.template.local' } as const
+const ProfileSources = {
+  server: { icon: CloudIcon, label: 'people.template.remote' },
+  github: { icon: GithubLogoIcon, label: 'people.template.githubSource' },
+  local: LocalSource,
+  custom: LocalSource,
+} satisfies Record<PersonTemplate['origin'], { icon: typeof FolderOpenIcon; label: MessageKey }>
 
 export function TalentLibrary({
   active,
@@ -119,41 +131,44 @@ export function TalentLibrary({
             {t('people.profileResults', { count: profiles.length })}
           </p>
           <ul className={styles.profiles} aria-label={t('people.title')}>
-            {profiles.map((template) => (
-              <li key={template.id}>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className={styles.profileCard}
-                  aria-haspopup="dialog"
-                  aria-label={t('people.viewProfileOf', { name: template.name })}
-                  aria-describedby={`resume-source-${template.id}`}
-                  onClick={(event) => {
-                    opener.current = event.currentTarget
-                    setProfileId(template.id)
-                    setAdding(false)
-                  }}
-                >
-                  <span className={styles.cardCategory}>
-                    <span
-                      className={styles.sourceBadge}
-                      id={`resume-source-${template.id}`}
-                      data-remote={template.origin === 'server' || template.origin === 'github'}
-                    >
-                      {t(
-                        template.origin === 'server' || template.origin === 'github'
-                          ? 'people.template.remote'
-                          : 'people.template.local'
-                      )}
+            {profiles.map((template) => {
+              const { icon: SourceIcon, label } = ProfileSources[template.origin]
+              const sourceLabel = t(label)
+              const sourceId = `resume-source-${template.id}`
+              return (
+                <li key={template.id}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className={styles.profileCard}
+                    aria-haspopup="dialog"
+                    aria-label={t('people.viewProfileOf', { name: template.name })}
+                    aria-describedby={sourceId}
+                    onClick={(event) => {
+                      opener.current = event.currentTarget
+                      setProfileId(template.id)
+                      setAdding(false)
+                    }}
+                  >
+                    <span className={styles.cardCategory}>
+                      <span
+                        className={styles.sourceBadge}
+                        id={sourceId}
+                        data-origin={template.origin}
+                        title={sourceLabel}
+                      >
+                        <SourceIcon size={14} aria-hidden="true" />
+                        <span className={styles.visuallyHidden}>{sourceLabel}</span>
+                      </span>
+                      {template.categoryPath.join(' / ')}
                     </span>
-                    {template.categoryPath.join(' / ')}
-                  </span>
-                  <strong>{template.name}</strong>
-                  <span className={styles.cardDescription}>{template.description}</span>
-                  <ArrowUpRightIcon className={styles.cardArrow} size={16} aria-hidden="true" />
-                </Button>
-              </li>
-            ))}
+                    <strong>{template.name}</strong>
+                    <span className={styles.cardDescription}>{template.description}</span>
+                    <ArrowUpRightIcon className={styles.cardArrow} size={16} aria-hidden="true" />
+                  </Button>
+                </li>
+              )
+            })}
           </ul>
         </>
       ) : (
