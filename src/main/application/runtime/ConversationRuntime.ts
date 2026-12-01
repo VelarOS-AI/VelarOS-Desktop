@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { isAbsolute, relative, sep } from 'node:path'
+import { isAbsolute, join, relative, sep } from 'node:path'
 
 import type {
   ChatDebugTracePage,
@@ -24,6 +24,8 @@ import {
   toOptional,
 } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
+import { velarosSharedResources } from '@velaros-ai/velaros/core/platform/shared-resources'
+import { createMemoryStore } from '@velaros-ai/velaros/memory'
 import { resolveNodeRuntimeBinding } from '@velaros-ai/velaros/node'
 import type { ActPresentation } from '@velaros-ai/velaros/renderer'
 import { createActEventProjector } from '@velaros-ai/velaros/renderer'
@@ -47,7 +49,6 @@ import {
   toConversationInput,
   usageTelemetryFromProvider,
 } from '../../domain/rules/ConversationRules'
-import { LongTermMemoryModuleId } from '../../domain/rules/MemoryEntryRules'
 import type { ConversationHandoff } from '../../domain/types/ConversationHandoffTypes'
 import type { SessionExecutionPort } from '../../domain/types/ConversationTypes'
 import type {
@@ -991,7 +992,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       const configurationKey = sha256Hex(
         JSON.stringify({
           binding: baseBinding,
-          memoryModule: LongTermMemoryModuleId,
           runtime: runtimeSnapshot.packages
             .filter((item) => item.name !== '@velaros-ai/ui')
             .map((item) => item.sha256),
@@ -1041,12 +1041,14 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           error
         )
       }
-      if (this.options.runChanges) {
+      const hasProjectMemory = Boolean(bindMemory && registered.length === 1)
+      let memoryProject: string | undefined
+      if (this.options.runChanges || hasProjectMemory) {
         const roots = await Promise.all(
           registered.map(async (rootPath) => ({
             rootPath,
             root: await this.storage.resolveWorkspace(rootPath).catch((error: unknown) => {
-              Log.tag('ConversationRunChanges').warn('绑定项目不可达，本轮不采集该项目', {
+              Log.tag('ConversationRuntime').warn('绑定项目不可达，本轮跳过该项目', {
                 rootPath,
                 error,
               })
@@ -1055,10 +1057,12 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           }))
         )
         assertCurrent()
-        changes = this.options.runChanges.beginMany(
-          request.sessionId,
-          roots.filter((entry): entry is { root: string; rootPath: string } => !!entry.root)
-        )
+        if (hasProjectMemory) memoryProject = roots[0]?.root
+        changes =
+          this.options.runChanges?.beginMany(
+            request.sessionId,
+            roots.filter((entry): entry is { root: string; rootPath: string } => !!entry.root)
+          ) ?? null
       }
       if (changes) this.pendingChanges.set(run, changes)
       participants = await this.options.people.list()
@@ -1101,7 +1105,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         feedback: this.options.feedback,
         sessionId: request.sessionId,
         features: request.features,
-        taskQuery: request.message.textBlocks.join('\n'),
         resourcesDir: this.storage.resourcesPath(request.sessionId),
         projects: registered,
         handoff: selected.context.handoff,
@@ -1110,8 +1113,13 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         assertCurrent,
         environment: this.options.environment,
         memory,
+        projectMemory: memoryProject
+          ? createMemoryStore({
+              root: join(velarosSharedResources.dataRoot(), 'memory', 'projects'),
+            }).scope(`project:${memoryProject}`)
+          : undefined,
         participants,
-        memoryForPerson: memory ? bindMemory : undefined,
+        memoryForPerson: bindMemory,
         browser: this.options.browser?.(request),
         externalBrowser: this.options.externalBrowser,
         web: this.options.web,

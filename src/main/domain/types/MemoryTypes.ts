@@ -15,13 +15,22 @@ export interface MemoryOwner {
   readonly id: string
 }
 
+export interface MemoryWriteOptions {
+  readonly reference?: MemoryReference
+  readonly requestId?: string
+}
+
 /** 提供方只执行一次操作；故障跳过策略由绑定持有，不包含重试或切换。 */
 export interface MemoryAdapter {
   readonly provider: MemoryProviderId
   readonly source: string
   recall(query: string, signal?: AbortSignal): Promise<readonly MemoryRecord[]>
   list(request?: MemoryPageRequest, signal?: AbortSignal): Promise<MemoryPage>
-  remember(input: MemoryInput, signal?: AbortSignal): Promise<MemoryWriteReceipt>
+  remember(
+    input: MemoryInput,
+    signal?: AbortSignal,
+    options?: MemoryWriteOptions
+  ): Promise<MemoryWriteReceipt>
   remove(reference: MemoryReference, signal?: AbortSignal): Promise<MemoryWriteReceipt>
   status?(event: MemoryReference, signal?: AbortSignal): Promise<MemoryWriteReceipt>
 }
@@ -32,7 +41,11 @@ export interface MemoryBinding {
   readonly source: string
   recall(query: string, signal?: AbortSignal): Promise<MemoryReadResult>
   list(request?: MemoryPageRequest, signal?: AbortSignal): Promise<MemoryReadResult>
-  remember(input: MemoryInput, signal?: AbortSignal): Promise<MemoryWriteReceipt>
+  remember(
+    input: MemoryInput,
+    signal?: AbortSignal,
+    options?: MemoryWriteOptions
+  ): Promise<MemoryWriteReceipt>
   remove(reference: MemoryReference, signal?: AbortSignal): Promise<MemoryWriteReceipt>
   status?(event: MemoryReference, signal?: AbortSignal): Promise<MemoryWriteReceipt>
 }

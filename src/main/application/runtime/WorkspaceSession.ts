@@ -68,7 +68,6 @@ import type {
 import { userFacingError } from '../../../shared/UserFacingError'
 import { AgentFeedbackCapability } from '../../domain/rules/AgentFeedbackCapability'
 import { MediaGenerationCapability } from '../../domain/rules/MediaGenerationCapability'
-import { LongTermMemoryModuleId } from '../../domain/rules/MemoryEntryRules'
 import type {
   ConversationControlHandle,
   ConversationControlOptions,
@@ -84,7 +83,6 @@ import {
   createConversationForkHistoryModule,
   type ReadConversationForkHistory,
 } from '../services/ConversationForkHistoryModule'
-import { createMemoryModule } from '../services/MemoryModule'
 import { bindContextPerson } from '../state/ConversationContextOwners'
 
 import { createConversationBrowserModules } from './ConversationBrowserModules'
@@ -95,7 +93,6 @@ import {
   createConversationMediaModule,
   createConversationMediaWorkflow,
 } from './ConversationMediaModule'
-import { memoryWorkflow } from './MemoryContext'
 
 /** 工作区装配依赖；无扩展的宿主不需要产品能力服务。 */
 export interface WorkspaceSessionOptions extends ConversationContextDependencies {
@@ -186,9 +183,7 @@ export class WorkspaceSession {
       const features = this.dependencies.features
       const registry = features?.runtime
       const hostModules: Record<string, OperationModuleDefinition> = {}
-      // Platform 持久化挂载身份；记忆开关只控制当前执行的发现与派发。
       const modules: Array<NonNullable<VelarosRuntimeOptions['modules']>[number]> = [
-        createMemoryModule(options.sessionId, (sessionId) => contexts.memoryFor(sessionId)),
         createAgentConsoleModule(this.dependencies.shells, options.sessionId, shellRoot),
       ]
       if (options.handoff && 'prefixEnd' in options.handoff && this.dependencies.readForkHistory)
@@ -492,10 +487,8 @@ export class WorkspaceSession {
           snapshots: projectSnapshots,
         },
         modules: mountedModules,
-        moduleAccess: (sessionId, moduleId) => {
-          if (moduleId === ConversationForkHistoryModuleId) return sessionId === options.sessionId
-          return moduleId !== LongTermMemoryModuleId || Boolean(contexts.memoryFor(sessionId))
-        },
+        moduleAccess: (sessionId, moduleId) =>
+          moduleId !== ConversationForkHistoryModuleId || sessionId === options.sessionId,
         limits: { turns: Number.MAX_SAFE_INTEGER },
         modelTools: {
           maxChildren: Number.MAX_SAFE_INTEGER,
@@ -527,10 +520,6 @@ export class WorkspaceSession {
           options.signal.throwIfAborted()
         },
       })
-      if (options.executionDepth !== 'low')
-        runtime.registerWorkflow('desktop.memory', ({ sessionId, language }) =>
-          memoryWorkflow(contexts.memoryFor(sessionId), language)
-        )
       runtime.registerWorkflow('desktop.browser', ({ audience, language }) => [
         {
           id: 'lookup',
@@ -597,20 +586,20 @@ export class WorkspaceSession {
         })
       runtime.registerWorkflow('desktop.people', ({ audience, language }) => {
         if (audience !== 'main') return []
-        const investigate = options.executionDepth === 'max'
-        const when = investigate
-          ? {
-              zh: '有适合此协作者的独立调查',
-              en: 'An independent investigation fits this collaborator',
-            }
-          : {
-              zh: '用户明确要求委派给协作者时',
-              en: 'The user explicitly asks to delegate to a collaborator',
-            }
+        const when =
+          options.executionDepth === 'max'
+            ? {
+                zh: '有适合此协作者独立完成的交付物',
+                en: 'An independent deliverable fits this collaborator',
+              }
+            : {
+                zh: '用户明确要求委派给协作者时',
+                en: 'The user explicitly asks to delegate to a collaborator',
+              }
         return [
           {
             id: 'delegation',
-            stage: investigate ? 'investigate' : 'execute',
+            stage: 'execute',
             when: when[language],
             use: { module: 'velaros:agents', operation: 'start' },
             resources: profiles.map(({ id, name, description }) => ({

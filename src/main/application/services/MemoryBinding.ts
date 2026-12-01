@@ -11,7 +11,12 @@ import { z } from 'zod'
 import { Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
-import type { MemoryAdapter, MemoryBinding, MemoryOwner } from '../../domain/types/MemoryTypes'
+import type {
+  MemoryAdapter,
+  MemoryBinding,
+  MemoryOwner,
+  MemoryWriteOptions,
+} from '../../domain/types/MemoryTypes'
 import type { HttpClientApi } from '../../infrastructure/HttpClient'
 import { Mem0CloudMemory } from '../../infrastructure/Mem0CloudMemory'
 import { LocalMemory } from '../../infrastructure/storage/LocalMemory'
@@ -78,7 +83,10 @@ export function createMemoryBinding(options: MemoryBindingOptions): MemoryBindin
         provider: adapter.provider,
         source: adapter.source,
         status:
-          !event && ['VALIDATION', 'FORBIDDEN', 'AUTH', 'UNAVAILABLE'].includes(failure.code)
+          !event &&
+          ['VALIDATION', 'FORBIDDEN', 'AUTH', 'UNAVAILABLE', 'NOT_FOUND', 'CONFLICT'].includes(
+            failure.code
+          )
             ? 'not-saved'
             : 'unknown',
         references: [],
@@ -96,8 +104,8 @@ export function createMemoryBinding(options: MemoryBindingOptions): MemoryBindin
       read(async () => ({ records: await adapter.recall(query, signal) }), signal),
     list: (request?: MemoryPageRequest, signal?: AbortSignal) =>
       read(() => adapter.list(request, signal), signal),
-    remember: (input: MemoryInput, signal?: AbortSignal) =>
-      write(() => adapter.remember(input, signal), signal),
+    remember: (input: MemoryInput, signal?: AbortSignal, request?: MemoryWriteOptions) =>
+      write(() => adapter.remember(input, signal, request), signal),
     remove: (reference: MemoryReference, signal?: AbortSignal) =>
       write(() => adapter.remove(reference, signal), signal),
     ...(status

@@ -1,5 +1,5 @@
 // 本地长期记忆适配现有 Markdown 库，保留原子写与文件并发保护。
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 
 import type {
   MemoryInput,
@@ -10,6 +10,7 @@ import type {
   MemoryWriteReceipt,
 } from '@velaros/ipc'
 
+import { AppError } from '@velaros-ai/velaros/core/error'
 import { createMemoryStore, type MemoryScopePort } from '@velaros-ai/velaros/memory'
 import type { MemoryEntry } from '@velaros-ai/velaros/memory/contracts'
 
@@ -21,7 +22,7 @@ import {
   MemoryQuerySchema,
   memorySource,
 } from '../../domain/rules/MemoryEntryRules'
-import type { MemoryAdapter, MemoryOwner } from '../../domain/types/MemoryTypes'
+import type { MemoryAdapter, MemoryOwner, MemoryWriteOptions } from '../../domain/types/MemoryTypes'
 
 const RecallLimit = 20
 const TopicSegmenter = new Intl.Segmenter('zh', { granularity: 'word' })
@@ -88,25 +89,45 @@ export class LocalMemory implements MemoryAdapter {
     }
   }
 
-  public async remember(input: MemoryInput, signal?: AbortSignal): Promise<MemoryWriteReceipt> {
+  public async remember(
+    input: MemoryInput,
+    signal?: AbortSignal,
+    options?: MemoryWriteOptions
+  ): Promise<MemoryWriteReceipt> {
     const entry = MemoryInputSchema.parse(input)
+    const reference = options?.reference && assertMemoryReference(options.reference, this.source)
+    const id =
+      reference?.id ??
+      (options?.requestId
+        ? createHash('sha256').update(options.requestId).digest('hex').slice(0, 32)
+        : randomUUID())
+    const current = options
+      ? (await this.scope.list(signal)).find((item) => item.id === id)
+      : undefined
+    if (reference && !current)
+      throw new AppError('NOT_FOUND', 'The memory to update no longer exists.')
+    if (!reference && current) return this.saved(id)
     const result = await this.scope.save(
       {
-        id: randomUUID(),
-        type: entry.type,
+        id,
+        type: current?.type ?? entry.type,
         title: entry.title ?? entry.content.split(/\r?\n/, 1)[0]!.slice(0, 100),
         description: entry.description || entry.content.replace(/\s+/gu, ' ').slice(0, 200),
-        tags: entry.tags,
+        tags: current?.tags ?? entry.tags,
         content: entry.content,
-        expectedRevision: null,
+        expectedRevision: current?.revision ?? null,
       },
       signal
     )
+    return this.saved(result.id)
+  }
+
+  private saved(id: string): MemoryWriteReceipt {
     return {
       provider: this.provider,
       source: this.source,
       status: 'completed',
-      references: [{ source: this.source, id: result.id }],
+      references: [{ source: this.source, id }],
     }
   }
 

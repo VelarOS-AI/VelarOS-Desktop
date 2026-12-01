@@ -8,8 +8,6 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 
 import type { MemoryOwner } from '../types/MemoryTypes'
 
-export const LongTermMemoryModuleId = 'velaros:long-term-memory'
-
 const MemoryOriginSchema = z.strictObject({
   teamId: z.string().min(1).max(200).optional(),
   sessionId: z.string().min(1).max(200).optional(),

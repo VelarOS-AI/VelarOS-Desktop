@@ -20,7 +20,7 @@ import {
   MemoryQuerySchema,
   memorySource,
 } from '../domain/rules/MemoryEntryRules'
-import type { MemoryAdapter, MemoryOwner } from '../domain/types/MemoryTypes'
+import type { MemoryAdapter, MemoryOwner, MemoryWriteOptions } from '../domain/types/MemoryTypes'
 
 import type { HttpClientApi, JsonRequestOptions } from './HttpClient'
 
@@ -116,8 +116,13 @@ export class Mem0CloudMemory implements MemoryAdapter {
     }
   }
 
-  public async remember(input: MemoryInput, signal?: AbortSignal): Promise<MemoryWriteReceipt> {
+  public async remember(
+    input: MemoryInput,
+    signal?: AbortSignal,
+    options?: MemoryWriteOptions
+  ): Promise<MemoryWriteReceipt> {
     const entry = MemoryInputSchema.parse(input)
+    if (options?.reference) return this.update(options.reference, entry.content, signal)
     const result = parseResponse(
       Mem0SubmissionSchema,
       await this.request('/v3/memories/add/', {
@@ -151,10 +156,7 @@ export class Mem0CloudMemory implements MemoryAdapter {
   ): Promise<MemoryWriteReceipt> {
     const { id } = assertMemoryReference(reference, this.source)
     const memoryId = z.uuid().parse(id)
-    const path = `/v1/memories/${memoryId}/`
-    const entry = parseResponse(Mem0RecordSchema, await this.request(path, { signal }))
-    if (entry.id !== memoryId || entry.app_id !== this.namespace)
-      throw new AppError('FORBIDDEN', 'Mem0 memory does not belong to the bound scope')
+    const path = await this.ownedMemoryPath(memoryId, signal)
     signal?.throwIfAborted()
     parseResponse(
       Mem0DeletionSchema,
@@ -167,6 +169,35 @@ export class Mem0CloudMemory implements MemoryAdapter {
       references: [{ source: this.source, id: memoryId }],
       removed: true,
     }
+  }
+
+  private async update(
+    reference: MemoryReference,
+    text: string,
+    signal?: AbortSignal
+  ): Promise<MemoryWriteReceipt> {
+    const id = z.uuid().parse(assertMemoryReference(reference, this.source).id)
+    const path = await this.ownedMemoryPath(id, signal)
+    const updated = parseResponse(
+      Mem0RecordSchema,
+      await this.request(path, { method: 'PUT', body: { text }, signal })
+    )
+    if (updated.id !== id || updated.app_id !== this.namespace || updated.memory !== text)
+      throw new AppError('PROTOCOL', 'Mem0 memory update was not confirmed.')
+    return {
+      provider: this.provider,
+      source: this.source,
+      status: 'completed',
+      references: [reference],
+    }
+  }
+
+  private async ownedMemoryPath(id: string, signal?: AbortSignal): Promise<string> {
+    const path = `/v1/memories/${id}/`
+    const entry = parseResponse(Mem0RecordSchema, await this.request(path, { signal }))
+    if (entry.id !== id || entry.app_id !== this.namespace)
+      throw new AppError('FORBIDDEN', 'Mem0 memory does not belong to the bound scope')
+    return path
   }
 
   public async status(event: MemoryReference, signal?: AbortSignal): Promise<MemoryWriteReceipt> {

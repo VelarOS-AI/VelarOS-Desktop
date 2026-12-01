@@ -12,6 +12,7 @@ import type {
   RuntimeNodeOptions,
   RuntimeSessionContext,
   RuntimeSessionContextRequest,
+  SessionMemoryAccess,
 } from '@velaros-ai/velaros'
 import { createNodeExecutionEnvironment } from '@velaros-ai/velaros/node'
 
@@ -21,13 +22,12 @@ import type {
   ConversationBrowser,
   ConversationWorkspaceOptions,
 } from '../../domain/types/ConversationTypes'
-import type { MemoryBinding } from '../../domain/types/MemoryTypes'
 import { settleTasks } from '../../utils/async'
 import { sha256Hex } from '../../utils/storage'
 import type { FeatureService } from '../services/FeatureService'
+import { memoryPort } from '../services/MemoryPort'
 import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 
-import { prepareMemoryContext } from './MemoryContext'
 import { personInstructions } from './PersonContext'
 import { SkillEnvironmentOwner } from './SkillEnvironmentOwner'
 
@@ -39,7 +39,7 @@ export interface ConversationContextDependencies {
 }
 
 interface ExecutionContext {
-  readonly memory?: MemoryBinding
+  readonly memory?: SessionMemoryAccess
   readonly selected: readonly FeatureSelection[]
   readonly skills?: SkillSessionApi
   readonly node: RuntimeNodeOptions
@@ -85,10 +85,6 @@ export class ConversationContexts {
     return context
   }
 
-  public memoryFor(sessionId: string): MemoryBinding | undefined {
-    return this.contexts.get(sessionId)?.memory
-  }
-
   public async prepare(
     request: RuntimeSessionContextRequest,
     signal: AbortSignal
@@ -97,6 +93,7 @@ export class ConversationContexts {
     return {
       instructions: current.instructions,
       node: current.node,
+      memory: current.memory,
       environment: () => current.environment(),
       close: () => current.close(),
     }
@@ -136,12 +133,25 @@ export class ConversationContexts {
     }
     assertCurrent()
     if (!main) await this.bindParticipant(request.sessionId, person?.id ?? null, assertCurrent)
-    const memory = main
+    const binding = main
       ? this.options.memory
       : person
         ? await this.options.memoryForPerson?.(person.id)
         : undefined
     assertCurrent()
+    const personalScope = person ? 'person' : 'user'
+    const project = this.options.projectMemory
+    const primary = binding ? personalScope : 'project'
+    const memory: SessionMemoryAccess | undefined =
+      binding || project
+        ? {
+            primary,
+            scopes: {
+              ...(binding ? { [personalScope]: memoryPort(binding, request.sessionId) } : {}),
+              ...(project ? { project } : {}),
+            },
+          }
+        : undefined
     const features = this.dependencies.features
     const selected = await this.select(person, assertCurrent)
     const registry = features?.runtime
@@ -171,11 +181,6 @@ export class ConversationContexts {
           request.sessionId
         )
       }
-      const memoryContext = await prepareMemoryContext(
-        this.options.executionDepth === 'low' ? undefined : memory,
-        request.task ?? this.options.taskQuery ?? '',
-        signal
-      )
       assertCurrent()
       const execution = createNodeExecutionEnvironment({
         cwd: this.options.shellRoot,
@@ -227,7 +232,6 @@ export class ConversationContexts {
           cwd: this.options.shellRoot,
           home: homedir(),
           projects: JSON.stringify(this.options.projects),
-          ...(memoryContext ? { longTermMemory: memoryContext } : {}),
         }),
         close: async () => {
           await settleTasks(

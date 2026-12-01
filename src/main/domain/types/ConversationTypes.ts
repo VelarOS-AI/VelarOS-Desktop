@@ -18,6 +18,7 @@ import type {
   VelarosSession,
 } from '@velaros-ai/velaros'
 import type { WidgetView } from '@velaros-ai/velaros/act/agents'
+import type { MemoryScopePort } from '@velaros-ai/velaros/memory'
 import type { MediaGenerationApi, ModelDriver } from '@velaros-ai/velaros/model'
 import type { NodeExecutionOutput } from '@velaros-ai/velaros/node'
 import type { ActEventProjectorApi, ActPresentation } from '@velaros-ai/velaros/renderer'
@@ -81,12 +82,11 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   /** 本轮可选的已创建人员快照；匿名子任务不继承主任务人员。 */
   participants?: readonly Person[]
   memoryForPerson?(personId: string): Promise<MemoryBinding | undefined>
+  projectMemory?: MemoryScopePort
   /** 为主、子执行会话提供显式使用的外部浏览器资源。 */
   externalBrowser?(sessionId: string): ConversationBrowser
   /** 当前会话的默认能力选择，与人员默认引用合并。 */
   features?: ChatSendRequest['features']
-  /** 用于当前人员相关记忆检索的任务正文，不承担会话记录存储。 */
-  taskQuery?: string
   locale?: ChatSendRequest['locale']
   executionModes?: ChatSendRequest['executionModes']
   /** 原始用户选择交给 Platform 解释，不从供应商驱动推断执行策略。 */

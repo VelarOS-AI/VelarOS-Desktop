@@ -1353,8 +1353,8 @@ test(
               )
             )
           )
-          assert(input.materials.some(({ text }) => text.includes('CHILD_PRIVATE_MEMORY')))
-          assert.equal(memoryBranch(input, 'finish', 'remember').use.operation, 'remember')
+          assert(!input.materials.some(({ text }) => text.includes('CHILD_PRIVATE_MEMORY')))
+          assert.equal(memoryBranch(input, 'execute', 'remember').use.operation, 'save')
           assert(!input.instructions.includes('ROOT_SKILL_CONTEXT'))
           assert(!input.materials.some(({ text }) => text.includes('ROOT_PRIVATE_MEMORY')))
           yield {
@@ -1362,12 +1362,12 @@ test(
             text: execute(
               input,
               `
-        import assert from 'node:assert/strict';import {recall,remember} from 'velaros:long-term-memory';
+        import assert from 'node:assert/strict';import {memory} from 'velaros:system';
           import {writeFile} from 'node:fs/promises';import {query} from 'velaros:code';
           await writeFile('person-code.ts','export const answer = 42;');
           assert.ok(await query({intent:'outline',path:'person-code.ts'}));
-        assert.equal((await recall({query:'子任务的历史决定'})).source,'child-person');
-        assert.equal((await remember({content:'子任务完成经验'})).status,'completed');
+        assert.equal((await memory.recall({query:'子任务的历史决定'})).items[0].text,'CHILD_PRIVATE_MEMORY');
+        assert.equal((await memory.save({text:'子任务完成经验'})).status,'completed');
       `
             ),
           }
@@ -1424,7 +1424,7 @@ test(
       f.events.some((event) => event.payload?.kind === 'done'),
       JSON.stringify(f.events)
     )
-    assert(reads.some((item) => item.id === childId && item.query === '完成独立人员的子任务'))
+    assert(reads.some((item) => item.id === childId && item.query === '子任务的历史决定'))
     const children = f.events.filter((event) => event.kind === 'conversation-agent')
     assert(children.length > 0)
     assert(children.every((event) => event.payload.profile === childId))
@@ -1442,7 +1442,7 @@ function workflow(frame) {
 }
 
 function memoryBranch(frame, stage, id) {
-  return workflow(frame)[stage].branches.find((entry) => entry.id === `desktop.memory/${id}`)
+  return workflow(frame)[stage].branches.find((entry) => entry.id === `platform/${id}`)
 }
 
 test(
@@ -1475,20 +1475,15 @@ test(
         if (call !== firstFrame) {
           yield { type: 'text', text: done(input, '记忆操作完成。') }
         } else {
-          const writeMemory = memoryBranch(input, 'finish', 'remember')
-          const readMemory = memoryBranch(input, 'orient', 'recall')
+          const writeMemory = memoryBranch(input, 'execute', 'remember')
+          assert.equal(memoryBranch(input, 'orient', 'recall').use.operation, 'recall')
           assert.deepEqual(writeMemory.use, {
-            module: 'velaros:long-term-memory',
-            operation: 'remember',
+            module: 'velaros:system',
+            member: 'memory',
+            operation: 'save',
           })
-          assert.match(writeMemory.guidance, /completed/u)
           assert.equal(memoryBranch(input, 'verify', 'status'), undefined)
-          const environment = JSON.parse(input.materials[0].text).partitions.runtime.environment
-          const memories = JSON.parse(environment.longTermMemory ?? '[]')
-          assert.deepEqual(
-            memories.map((record) => record.content),
-            phase.prefetched
-          )
+          assert(!JSON.stringify(input.materials).includes('longTermMemory'))
           if (phase.save || phase.recall) {
             yield {
               type: 'text',
@@ -1496,13 +1491,13 @@ test(
                 input,
                 phase.save
                   ? `import assert from 'node:assert/strict';
-                     import {${writeMemory.use.operation} as remember} from ${JSON.stringify(writeMemory.use.module)};
-                     const receipt=await remember({title:'周报格式',tags:['周报'],content:${JSON.stringify(phase.save)}});
-                     assert.equal(receipt.status,'completed');assert.equal(receipt.references.length,1);console.log('MEMORY-ROUNDTRIP-OK');`
+                     import {memory} from 'velaros:system';
+                     const receipt=await memory.save({text:${JSON.stringify(phase.save)}});
+                     assert.equal(receipt.status,'completed');assert.match(receipt.id,/^(user|person):/);console.log('MEMORY-ROUNDTRIP-OK');`
                   : `import assert from 'node:assert/strict';
-                     import {${readMemory.use.operation} as recall} from ${JSON.stringify(readMemory.use.module)};
-                     const found=await recall({query:'周报格式'});
-                     assert.deepEqual(found.records.map(record=>record.content),${JSON.stringify(phase.recall)});console.log('MEMORY-ROUNDTRIP-OK');`
+                     import {memory} from 'velaros:system';
+                     const found=await memory.recall({query:'约定'});
+                     assert.deepEqual(found.items.map(record=>record.text),${JSON.stringify(phase.recall)});console.log('MEMORY-ROUNDTRIP-OK');`
               ),
             }
           } else yield { type: 'text', text: done(input, '已核对本轮的记忆范围。') }
@@ -1526,41 +1521,37 @@ test(
         sessionId: 'plain-one',
         personId: null,
         text: '记住周报格式',
-        prefetched: [],
         save: userFact,
       },
       {
         sessionId: 'plain-two',
         personId: null,
         text: '请按之前约定的顺序写一份周报',
-        prefetched: [userFact],
+        recall: [userFact],
       },
       {
         sessionId: 'plain-two',
         personId: member,
         text: '记住周报格式',
-        prefetched: [],
         save: memberFact,
       },
       {
         sessionId: 'member-reopen',
         personId: member,
         text: '这次也照那个惯例',
-        prefetched: [],
         recall: [memberFact],
       },
       {
         sessionId: 'plain-two',
         personId: otherMember.id,
         text: '请按之前约定的顺序写一份周报',
-        prefetched: [],
         recall: [],
       },
       {
         sessionId: 'plain-two',
         personId: null,
         text: '请按之前约定的顺序写一份周报',
-        prefetched: [userFact],
+        recall: [userFact],
       },
     ]
     for (phase of scenarios) {
@@ -1615,16 +1606,17 @@ test(
           }
         else if (call === 2) {
           assert(!input.materials.some(({ text }) => text.includes('ROOT_PERSON_PRIVATE_MEMORY')))
-          assert.equal(memoryBranch(input, 'finish', 'remember'), undefined)
+          assert.equal(memoryBranch(input, 'execute', 'remember').use.operation, 'save')
           yield {
             type: 'text',
             text: execute(
               input,
               `
         import assert from 'node:assert/strict';
-        import {readFile,writeFile} from 'node:fs/promises';import {join} from 'node:path';
-        const catalog=JSON.parse(await readFile(join(process.env.VELAROS_HOST_DIR,'index.json'),'utf8'));
-        assert(!catalog.capabilities.some(item=>item.module==='velaros:long-term-memory'));
+        import {writeFile} from 'node:fs/promises';
+        import {memory} from 'velaros:system';
+        const recalled=await memory.recall({query:'私有经验'});
+        assert(recalled.items.every(item=>item.scope==='project'));
         await writeFile('anonymous-memory.txt','isolated');
       `
             ),
@@ -1665,7 +1657,7 @@ test(
     await run.accepted
     await run.completed
     assert.equal(await readFile(join(f.workspace, 'anonymous-memory.txt'), 'utf8'), 'isolated')
-    assert.deepEqual(reads, ['检查工作区'])
+    assert.deepEqual(reads, [])
     assert(
       f.events.some((event) => event.payload?.kind === 'done'),
       JSON.stringify(f.events)
@@ -1784,12 +1776,10 @@ test(
               input,
               `import assert from 'node:assert/strict';
               import {commit, undo} from 'velaros:project'; import {execa} from 'execa';import {output} from 'velaros';
-              import {recall,status} from 'velaros:long-term-memory';
+              import {memory} from 'velaros:system';
               await commit({changes:[{path:'hello.txt',oldText:'before',newText:'after'}]});
               output((await execa(process.execPath,['-e',"require('node:fs').writeFileSync('shell-proof.txt','verified')"])).exitCode);
-              const memory=await recall({query:'首次执行的人员记忆'});
-              assert.equal(memory.provider,'local');
-              await assert.rejects(status({source:memory.source,id:'not-a-cloud-event'}),error=>error.code==='UNAVAILABLE');
+              assert.equal((await memory.recall({query:'首次执行的人员记忆'})).status,'completed');
               console.log('LOCAL-MEMORY-BOUND');`
             ),
           }
@@ -1799,10 +1789,8 @@ test(
             text: execute(
               input,
               `import assert from 'node:assert/strict';
-              import {recall,status} from 'velaros:long-term-memory';
-              const memory=await recall({query:'重新打开后的人员记忆'});
-              assert.equal(memory.provider,'mem0');
-              assert.equal(typeof status,'function');
+              import {memory} from 'velaros:system';
+              assert.equal((await memory.recall({query:'重新打开后的人员记忆'})).status,'completed');
               console.log('CLOUD-MEMORY-BOUND');`
             ),
           }
@@ -1814,7 +1802,7 @@ test(
               `import assert from 'node:assert/strict';
               import {readFile,writeFile} from 'node:fs/promises';import {join} from 'node:path';
               const catalog=JSON.parse(await readFile(join(process.env.VELAROS_HOST_DIR,'index.json'),'utf8'));
-              assert(!catalog.capabilities.some(item=>item.module==='velaros:long-term-memory'));
+              assert(!catalog.capabilities.some(item=>item.module==='velaros:system-memory'));
               await writeFile('memory-disabled.txt','disabled');
               console.log('PERSON-MEMORY-DISABLED');`
             ),
@@ -1934,7 +1922,7 @@ test(
     assert.equal((await port.status()).running, false)
     assert.deepEqual(
       memoryReads.map((read) => read.provider),
-      ['local', 'local']
+      ['local']
     )
     await f.runtime.close()
     memoryProvider = 'mem0'
@@ -1948,7 +1936,7 @@ test(
     assert.equal(f.configurations(), 2, 'each send refreshes the host model configuration')
     assert.deepEqual(
       memoryReads.map((read) => read.provider),
-      ['local', 'local', 'mem0', 'mem0']
+      ['local', 'mem0']
     )
     assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
     assert(
@@ -1969,11 +1957,11 @@ test(
     assert.equal(await readFile(join(f.workspace, 'memory-disabled.txt'), 'utf8'), 'disabled')
     assert.deepEqual(
       memoryReads.map((read) => read.provider),
-      ['local', 'local', 'mem0', 'mem0']
+      ['local', 'mem0']
     )
     assert.deepEqual(
       memoryReads.map((read) => read.query),
-      ['检查工作区', '首次执行的人员记忆', '还记得之前的任务吗', '重新打开后的人员记忆']
+      ['首次执行的人员记忆', '重新打开后的人员记忆']
     )
     assert.equal(f.frames.length, 6)
   }
