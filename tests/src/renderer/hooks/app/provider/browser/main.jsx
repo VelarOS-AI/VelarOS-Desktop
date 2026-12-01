@@ -5,7 +5,6 @@ import { createRoot } from 'react-dom/client'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'
 import { OpenRouterFreeModelId } from '@velaros-ai/velaros/model/catalog'
-import { ComposerCapabilityControls } from '@velaros-ai/ui/conversation/composer'
 import '@velaros-ai/ui/styles/tokens/design-tokens.css'
 import '@velaros-ai/ui/styles/components/index.css'
 import '@velaros-ai/ui/styles/components/product.css'
@@ -234,7 +233,7 @@ function Probe({ showViews, debugSync, showAnalyticsDialog, showWebSearch, showM
 
 function ComposerModelSetupProbe() {
   const { providerRuntimeConfigs } = useAppConfig().modelProvider
-  const options = useChatComposerOptions({
+  const { modelSetup } = useChatComposerOptions({
     config: null,
     onModelSelectionChange: () => {},
     onOpenModelSettings: () => navigations.push('composer-model-settings'),
@@ -242,9 +241,7 @@ function ComposerModelSetupProbe() {
     selectedProvider: null,
     selectedModel: '',
   })
-  return (
-    <ComposerCapabilityControls controls={options.capabilityControls ?? []} placement="toolbar" />
-  )
+  return modelSetup ? <button onClick={modelSetup.onOpen}>{modelSetup.label}</button> : null
 }
 
 function DebugSyncProbe() {

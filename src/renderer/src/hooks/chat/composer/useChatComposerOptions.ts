@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import type { ChatConfig } from '@velaros/ipc'
 
-import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
 import type { ChatComposerModelSelectorControl } from '@velaros-ai/ui/conversation/composer'
 import type { ChatInputExecutionControl } from '@velaros-ai/ui/conversation/composer'
 import { isEmpty } from '@velaros-ai/velaros/core'
@@ -38,7 +37,7 @@ interface UseChatComposerOptionsInput {
 interface UseChatComposerOptionsReturn {
   execution: ChatInputExecutionControl
   modelSelector?: ChatComposerModelSelectorControl
-  capabilityControls?: ChatComposerControl['capabilityControls']
+  modelSetup?: { label: string; onOpen: () => void }
 }
 
 export function useChatComposerOptions({
@@ -141,17 +140,9 @@ export function useChatComposerOptions({
   return {
     execution,
     modelSelector,
-    capabilityControls:
+    modelSetup:
       needsModelSetup && onOpenModelSettings
-        ? [
-            {
-              id: 'configure-model',
-              kind: 'action',
-              placement: 'toolbar',
-              label: t('chat.configureModel'),
-              onAction: onOpenModelSettings,
-            },
-          ]
+        ? { label: t('chat.configureModel'), onOpen: onOpenModelSettings }
         : undefined,
   }
 }

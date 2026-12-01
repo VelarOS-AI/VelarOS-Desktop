@@ -73,6 +73,7 @@ export function buildChatPageComposerControl({
   wiring,
 }: BuildChatPageComposerControlArgs): ChatComposerControl {
   const { draft } = wiring.composerDraft
+  const { execution, ...modelControls } = wiring.composerOptions
   const featureCatalog = wiring.featureCatalog
   const isRunActive = resolveChatPageComposerRunActive({
     isStreaming: wiring.isStreaming,
@@ -128,7 +129,7 @@ export function buildChatPageComposerControl({
         onQueuedDraftRunNow: wiring.queuedComposerDrafts.runDraftNow,
       },
       execution: {
-        ...wiring.composerOptions.execution,
+        ...execution,
         goalMode: draft.goalMode,
         onGoalModeChange: wiring.composerDraft.setGoalMode,
       },
@@ -181,7 +182,6 @@ export function buildChatPageComposerControl({
         onStop: stopStreaming,
       },
     },
-    modelSelector: wiring.composerOptions.modelSelector,
-    capabilityControls: wiring.composerOptions.capabilityControls,
+    ...modelControls,
   }
 }
