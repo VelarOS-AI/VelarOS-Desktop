@@ -15,13 +15,6 @@
 .field {
   @apply flex min-w-0 flex-col gap-2;
 }
-.field textarea {
-  @apply resize-y;
-}
-.optionalFields {
-  @apply grid gap-3;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-}
 .inlineError,
 .formError {
   @apply m-0 text-sm text-destructive;

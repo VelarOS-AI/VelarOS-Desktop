@@ -1,15 +1,13 @@
-// 一个来源菜单承载三个创建入口，本地目录从系统选择器直接保存。
+// 从 GitHub 链接或系统选择器选中的本地目录导入简历。
 import { type FormEvent, type ReactElement, useId, useRef, useState } from 'react'
 import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown'
 import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen'
 import { GithubLogoIcon } from '@phosphor-icons/react/dist/csr/GithubLogo'
-import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple'
 import type { PersonTemplate, PersonTemplateImportRequest } from '@velaros/ipc'
 
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Label } from '@velaros-ai/ui/primitives/display/Label'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
-import { Textarea } from '@velaros-ai/ui/primitives/forms/Textarea'
 import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitives/overlays/Popover'
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
 import { AppError } from '@velaros-ai/velaros/core/error'
@@ -22,13 +20,11 @@ import { rendererIpc } from '@/ipc'
 
 import styles from '@/styles/features/people/PersonTemplateCreate.module.css'
 
-type Source = PersonTemplateImportRequest['source']
-type DialogSource = Exclude<Source, 'local'>
+type Source = (typeof Sources)[number]['id']
 
 const Sources = [
   { id: 'github', icon: GithubLogoIcon, label: 'people.template.github' },
   { id: 'local', icon: FolderOpenIcon, label: 'people.template.folder' },
-  { id: 'custom', icon: PencilSimpleIcon, label: 'people.template.custom' },
 ] as const
 
 export function PersonTemplateCreate({
@@ -40,7 +36,7 @@ export function PersonTemplateCreate({
   const timers = useTimerScope('PersonTemplateCreate')
   const trigger = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
-  const [source, setSource] = useState<Nullable<DialogSource>>(null)
+  const [isGitHubOpen, setGitHubOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<Nullable<AppError>>(null)
 
@@ -53,7 +49,7 @@ export function PersonTemplateCreate({
       const input = await request()
       if (!input) return
       const template = Result.unwrap(await rendererIpc.people.importPersonTemplate(input))
-      setSource(null)
+      setGitHubOpen(false)
       onImported(template)
     } catch (failure) {
       setError(AppError.from(failure, 'IPC'))
@@ -65,8 +61,8 @@ export function PersonTemplateCreate({
   const choose = (kind: Source): void => {
     setOpen(false)
     setError(null)
-    if (kind !== 'local') {
-      setSource(kind)
+    if (kind === 'github') {
+      setGitHubOpen(true)
       return
     }
     void create(async () => {
@@ -87,7 +83,7 @@ export function PersonTemplateCreate({
             aria-haspopup="dialog"
             onClick={() => setOpen((current) => !current)}
           >
-            {t(busy && !source ? 'people.template.importing' : 'people.template.create')}
+            {t(busy && !isGitHubOpen ? 'people.template.importing' : 'people.template.create')}
             <CaretDownIcon size={13} aria-hidden="true" />
           </Button>
         </PopoverAnchor>
@@ -101,7 +97,7 @@ export function PersonTemplateCreate({
           className={styles.menu}
           onCloseAutoFocus={(event) => {
             event.preventDefault()
-            if (!source) trigger.current?.focus()
+            if (!isGitHubOpen) trigger.current?.focus()
           }}
         >
           {Sources.map(({ id, icon: Icon, label }) => (
@@ -118,21 +114,19 @@ export function PersonTemplateCreate({
           ))}
         </PopoverContent>
       </Popover>
-      {source && (
-        <TemplateForm
-          key={source}
-          source={source}
+      {isGitHubOpen && (
+        <GitHubImportForm
           busy={busy}
           error={error ? translateAppErrorMessage(locale, error) : null}
           onClose={() => {
-            setSource(null)
+            setGitHubOpen(false)
             setError(null)
             timers.nextFrame(() => trigger.current?.focus())
           }}
-          onSubmit={(request) => void create(async () => request)}
+          onSubmit={(url) => void create(async () => ({ source: 'github', url }))}
         />
       )}
-      {error && !source && (
+      {error && !isGitHubOpen && (
         <p role="alert" className={styles.inlineError}>
           {translateAppErrorMessage(locale, error)}
         </p>
@@ -141,54 +135,32 @@ export function PersonTemplateCreate({
   )
 }
 
-function TemplateForm({
-  source,
+function GitHubImportForm({
   busy,
   error,
   onClose,
   onSubmit,
 }: {
-  source: DialogSource
   busy: boolean
   error: Nullable<string>
   onClose(): void
-  onSubmit(request: PersonTemplateImportRequest): void
+  onSubmit(url: string): void
 }): ReactElement {
   const { t } = useI18n()
   const formId = useId()
   const [url, setUrl] = useState('')
-  const [name, setName] = useState('')
-  const [description, setDescription] = useState('')
-  const [instructions, setInstructions] = useState('')
-  const [category, setCategory] = useState('')
-  const [tags, setTags] = useState('')
-  const isGitHub = source === 'github'
-  const canSubmit = isGitHub ? url.trim() : name.trim() && description.trim() && instructions.trim()
+  const repositoryUrl = url.trim()
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault()
-    if (busy || !canSubmit) return
-    if (isGitHub) {
-      onSubmit({ source, url: url.trim() })
-      return
-    }
-    onSubmit({
-      source,
-      name: name.trim(),
-      description: description.trim(),
-      instructions: instructions.trim(),
-      ...(category.trim() ? { category: category.trim() } : {}),
-      tags: tags
-        .split(/[,，]/u)
-        .map((tag) => tag.trim())
-        .filter(Boolean),
-    })
+    if (busy || !repositoryUrl) return
+    onSubmit(repositoryUrl)
   }
 
   return (
     <SettingsPanelDialog
       open
-      size={isGitHub ? 'md' : 'lg'}
-      title={t(isGitHub ? 'people.template.githubTitle' : 'people.template.customTitle')}
+      size="md"
+      title={t('people.template.githubTitle')}
       showClose={!busy}
       onOpenChange={(next) => {
         if (!next && !busy) onClose()
@@ -198,96 +170,27 @@ function TemplateForm({
           <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
             {t('people.template.cancel')}
           </Button>
-          <Button type="submit" form={formId} disabled={busy || !canSubmit}>
-            {t(
-              busy
-                ? 'people.template.importing'
-                : isGitHub
-                  ? 'people.template.confirm'
-                  : 'people.template.save'
-            )}
+          <Button type="submit" form={formId} disabled={busy || !repositoryUrl}>
+            {t(busy ? 'people.template.importing' : 'people.template.confirm')}
           </Button>
         </>
       }
     >
       <form id={formId} className={styles.form} onSubmit={submit}>
-        {isGitHub ? (
-          <div className={styles.field}>
-            <Label htmlFor={`${formId}-url`}>{t('people.template.link')}</Label>
-            <Input
-              id={`${formId}-url`}
-              type="url"
-              autoComplete="off"
-              required
-              value={url}
-              maxLength={2048}
-              disabled={busy}
-              placeholder="https://github.com/owner/repository"
-              onChange={(event) => setUrl(event.target.value)}
-            />
-          </div>
-        ) : (
-          <>
-            <div className={styles.field}>
-              <Label htmlFor={`${formId}-name`}>{t('people.template.name')}</Label>
-              <Input
-                id={`${formId}-name`}
-                value={name}
-                maxLength={80}
-                required
-                disabled={busy}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </div>
-            <div className={styles.field}>
-              <Label htmlFor={`${formId}-description`}>{t('people.template.description')}</Label>
-              <Textarea
-                id={`${formId}-description`}
-                value={description}
-                maxLength={2000}
-                rows={2}
-                required
-                disabled={busy}
-                onChange={(event) => setDescription(event.target.value)}
-              />
-            </div>
-            <div className={styles.field}>
-              <Label htmlFor={`${formId}-instructions`}>{t('people.template.instructions')}</Label>
-              <Textarea
-                id={`${formId}-instructions`}
-                value={instructions}
-                maxLength={32000}
-                rows={7}
-                required
-                disabled={busy}
-                onChange={(event) => setInstructions(event.target.value)}
-              />
-            </div>
-            <div className={styles.optionalFields}>
-              <div className={styles.field}>
-                <Label htmlFor={`${formId}-category`}>{t('people.template.category')}</Label>
-                <Input
-                  id={`${formId}-category`}
-                  value={category}
-                  maxLength={80}
-                  disabled={busy}
-                  onChange={(event) => setCategory(event.target.value)}
-                />
-              </div>
-              <div className={styles.field}>
-                <Label htmlFor={`${formId}-tags`}>{t('people.template.tags')}</Label>
-                <Input
-                  id={`${formId}-tags`}
-                  value={tags}
-                  maxLength={512}
-                  disabled={busy}
-                  placeholder={t('people.template.tagsHint')}
-                  onChange={(event) => setTags(event.target.value)}
-                />
-              </div>
-            </div>
-          </>
-        )}
+        <div className={styles.field}>
+          <Label htmlFor={`${formId}-url`}>{t('people.template.link')}</Label>
+          <Input
+            id={`${formId}-url`}
+            type="url"
+            autoComplete="off"
+            required
+            value={url}
+            maxLength={2048}
+            disabled={busy}
+            placeholder="https://github.com/owner/repository"
+            onChange={(event) => setUrl(event.target.value)}
+          />
+        </div>
         {error && (
           <p role="alert" className={styles.formError}>
             {error}

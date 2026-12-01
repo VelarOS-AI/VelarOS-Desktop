@@ -107,7 +107,7 @@ test('人才库先显示岗位摘要，支持分类、键盘打开档案和窄�
   })
 })
 
-test('创建简历菜单支持单链接、系统文件夹直导和自定义表单', { timeout: 45000 }, async () => {
+test('创建简历菜单只提供 GitHub 链接和本地文件夹导入', { timeout: 45000 }, async () => {
   await withRendererBrowser(fixture, async ({ page, url, errors }) => {
     await page.setViewportSize({ width: 1100, height: 750 })
     await page.goto(url)
@@ -129,6 +129,10 @@ test('创建简历菜单支持单链接、系统文件夹直导和自定义表�
     await create.click()
     const menu = page.getByRole('dialog', { name: '创建简历', exact: true })
     await menu.waitFor()
+    assert.deepEqual(await menu.getByRole('button').allTextContents(), [
+      'GitHub 链接',
+      '本地文件夹',
+    ])
     const menuBounds = await menu.boundingBox()
     assert(menuBounds && menuBounds.width < 192, JSON.stringify(menuBounds))
     await menu.getByRole('button', { name: 'GitHub 链接', exact: true }).click()
@@ -145,39 +149,15 @@ test('创建简历菜单支持单链接、系统文件夹直导和自定义表�
       .locator('svg')
       .waitFor()
 
+    await page.setViewportSize({ width: 390, height: 844 })
     await choose('本地文件夹')
     await close('local-workflows')
     await cardFor('local-workflows').getByTitle('本地', { exact: true }).locator('svg').waitFor()
-
-    await page.setViewportSize({ width: 390, height: 844 })
-    await choose('自定义')
-    const custom = page.getByRole('dialog', { name: '创建自定义简历', exact: true })
-    await custom.getByLabel('名称', { exact: true }).fill('代码审阅')
-    await custom.getByLabel('简介', { exact: true }).fill('检查代码变更')
-    await custom.getByLabel('工作指令').fill('优先看行为变更。')
-    await custom.getByLabel('分类（可选）').fill('研发')
-    await custom.getByLabel('标签（可选）').fill('TypeScript，测试')
-    const directory = process.env.VELAROS_TEST_SCREENSHOT_DIR
-    if (directory) {
-      await mkdir(directory, { recursive: true })
-      await page.screenshot({ path: resolve(directory, '自定义简历-窄屏.png') })
-    }
-    await custom.getByRole('button', { name: '保存简历' }).click()
-    await close('代码审阅')
-    await cardFor('代码审阅').getByTitle('本地', { exact: true }).locator('svg').waitFor()
 
     const snapshot = await page.evaluate(() => window.peopleProof.snapshot())
     assert.deepEqual(snapshot.importRequests, [
       { source: 'github', url: 'https://github.com/mattpocock/skills' },
       { source: 'local', directory: 'D:/test/local-workflows' },
-      {
-        source: 'custom',
-        name: '代码审阅',
-        description: '检查代码变更',
-        instructions: '优先看行为变更。',
-        category: '研发',
-        tags: ['TypeScript', '测试'],
-      },
     ])
     assert.equal(snapshot.calls.filter((method) => method === 'pickDirectory').length, 1)
     assert.deepEqual(errors, [])
