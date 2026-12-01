@@ -35,7 +35,7 @@ export const TourAnchorSelectors = {
   'profile-feedback': '[data-tour-id="profile-feedback"]',
   'profile-invite': '[data-tour-id="profile-invite"]',
   /** 用户主动选择后才进入的进阶功能实际页面。 */
-  'background-task-list': '[data-tour-id="background-task-list"]',
+  'background-task-list': '[data-tour-id="scheduled-task-list"]',
   'memory-settings-options': '[data-tour-id="memory-settings-options"]',
   /** 模型设置的服务商配置卡（复用既有属性）。 */
   'model-provider-card': '[data-business-model-provider-config-card]',

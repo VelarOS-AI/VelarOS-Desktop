@@ -20,6 +20,7 @@ import { createConversationConfiguration } from '../../application/runtime/Conve
 import { createConversationMediaCatalog } from '../../application/runtime/ConversationMediaCatalog'
 import { createConversationRuntime } from '../../application/runtime/ConversationRuntime'
 import { createWorkerRunChanges } from '../../application/runtime/RunChangesWorker'
+import { runScheduledTask } from '../../application/runtime/ScheduledTaskRunner'
 import type { SessionAccessApi } from '../../application/runtime/SessionAccess'
 import type { BrowserServiceApi } from '../../application/services/BrowserService'
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
@@ -27,6 +28,7 @@ import { ConversationHandoffService } from '../../application/services/Conversat
 import type { FeatureService } from '../../application/services/FeatureService'
 import type { MemoryServiceApi } from '../../application/services/MemoryService'
 import type { PeopleServiceApi } from '../../application/services/PeopleService'
+import { ScheduledTaskService } from '../../application/services/ScheduledTaskService'
 import type { ShellHostRegistryApi } from '../../application/services/ShellHostRegistry'
 import type { WorkspaceRootServiceApi } from '../../application/services/WorkspaceRootService'
 import type { ChatStateStoreApi } from '../../application/state/ChatStateStore'
@@ -53,7 +55,7 @@ const hostEnvironment = {
 export function assembleConversation(deps: {
   history: Pick<ChatStateStoreApi, 'loadOlderMessages' | 'getForkMessageCount'>
   people: Pick<PeopleServiceApi, 'get' | 'list'>
-  access: Pick<SessionAccessApi, 'createExecutionLease'>
+  access: Pick<SessionAccessApi, 'createExecutionLease' | 'revision' | 'subscribe'>
   configService: ConfigServiceApi
   modelResolver: AgentModelResolverApi
   providerCatalog: Pick<ProviderModelCatalogApi, 'listProviderModels'>
@@ -78,7 +80,12 @@ export function assembleConversation(deps: {
     modelResolver: deps.modelResolver,
   })
   const handoffs = new ConversationHandoffService(deps.history, new ConversationHandoffFiles())
-  return createConversationRuntime({
+  const scheduledTasks = new ScheduledTaskService({
+    path: join(storagePathService.getDataRootDir(), 'scheduled-tasks.json'),
+    run: (task, runId, signal) => runScheduledTask(configuration, deps.access, task, runId, signal),
+    changed: () => typedIpc.renderer.broadcast(IpcChannel.ScheduledTasks_Changed, null),
+  })
+  const conversationRuntime = createConversationRuntime({
     resizeImage: createImageRasterResizer(nativeImage.createFromBuffer),
     handoff: (sessionId, directory, beforeMessageId, signal) =>
       handoffs.create(sessionId, directory, beforeMessageId, signal),
@@ -131,4 +138,5 @@ export function assembleConversation(deps: {
         deps.velarHookRuntime
       ),
   })
+  return { conversationRuntime, scheduledTasks }
 }

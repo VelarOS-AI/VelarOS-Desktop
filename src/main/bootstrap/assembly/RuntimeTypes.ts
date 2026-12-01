@@ -26,6 +26,7 @@ import type { PeopleServiceApi } from '../../application/services/PeopleService'
 import type { ProjectFileBrowserApi } from '../../application/services/ProjectFileBrowser'
 import type { ProjectGitStatusReaderApi } from '../../application/services/ProjectGitStatusReader'
 import type { RuntimeInspectionApi } from '../../application/services/RuntimeInspectionService'
+import type { ScheduledTaskService } from '../../application/services/ScheduledTaskService'
 import type { SessionSearchServiceApi } from '../../application/services/SessionSearchService'
 import type { ShellHostRegistryApi } from '../../application/services/ShellHostRegistry'
 import type { WebSearchSettingsService } from '../../application/services/WebSearchSettingsService'
@@ -36,6 +37,7 @@ import type { StreamRecoveryStoreApi } from '../../application/state/StreamRecov
 
 /** IPC 层最终会使用的应用服务集合。 */
 interface ServiceBundle {
+  scheduledTasks: ScheduledTaskService
   /** Feature 安装、导入和环境装配的唯一产品入口。 */
   features: FeatureService
   people: PeopleServiceApi

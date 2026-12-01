@@ -14,6 +14,7 @@ import { createMemoryIpc } from '../adapters/ipc/MemoryIpc'
 import { ModelIpc } from '../adapters/ipc/ModelIpc'
 import { createPeopleIpc } from '../adapters/ipc/PeopleIpc'
 import { createProjectFilesIpc } from '../adapters/ipc/ProjectFilesIpc'
+import { createScheduledTasksIpc } from '../adapters/ipc/ScheduledTasksIpc'
 import { createVelarHooksIpc } from '../adapters/ipc/VelarHooksIpc'
 import { createWorkspaceIpc } from '../adapters/ipc/WorkspaceIpc'
 import { sessionAccess } from '../application/runtime/SessionAccess'
@@ -45,6 +46,7 @@ export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegist
         shells: services.shellHosts,
         roots: services.workspaceRootService,
       }),
+      createScheduledTasksIpc(services.scheduledTasks),
       createMemoryIpc(services.memoryService),
       createPeopleIpc(services.people),
       createFeatureIpc(services.features),

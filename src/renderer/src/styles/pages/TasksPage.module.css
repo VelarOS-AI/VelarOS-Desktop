@@ -29,49 +29,38 @@
   @apply flex flex-col gap-4;
 }
 
-.taskList {
-  @apply flex flex-col gap-1;
-}
-
-.backgroundTaskCard {
-  @apply grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[var(--shell-sidebar-item-radius)] px-3 py-2 transition-colors;
-  min-height: var(--shell-sidebar-item-height);
-  background: transparent;
-}
-
-.backgroundTaskCard:hover,
-.backgroundTaskCard:is(:focus-visible, :has(:focus-visible)) {
-  background: var(--shell-sidebar-hover-bg);
-}
-
-.backgroundTaskContent {
-  @apply flex min-w-0 flex-col gap-1.5;
-}
-
-.backgroundTaskLine {
-  @apply min-w-0;
-}
-
-.bgTaskCommand {
-  @apply block min-w-0 truncate font-mono text-sm text-foreground;
-}
-
-.bgTaskMeta {
-  @apply flex min-w-0 flex-nowrap items-center gap-x-3 overflow-hidden text-xs text-muted-foreground;
-}
-
-.taskMetaItem {
-  @apply flex min-w-0 flex-shrink-0 items-center gap-1;
-}
-
-.bgTaskMeta .taskMetaItem:first-child {
-  @apply flex-shrink truncate;
-}
-
 .emptyState {
   @apply rounded-[var(--ui-radius-panel)] border border-dashed border-border p-6 text-center text-sm text-muted-foreground;
 }
 
 .loadingRow {
   @apply flex items-center justify-center p-6;
+}
+
+.fields {
+  @apply grid gap-4;
+}
+
+.fields label {
+  @apply grid gap-1.5 text-sm;
+}
+
+.fields :is(textarea, select) {
+  @apply min-w-0 rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground;
+}
+
+.fields .checkbox {
+  @apply flex items-center gap-2;
+}
+
+.runRecord {
+  @apply border-b border-border py-2 text-sm;
+}
+
+.runRecord summary {
+  @apply cursor-pointer;
+}
+
+.runText {
+  @apply whitespace-pre-wrap break-words py-2 text-sm;
 }

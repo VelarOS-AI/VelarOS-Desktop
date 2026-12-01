@@ -87,6 +87,10 @@ export class MainServices implements ApplicationServices {
       () => this.services.productAnalyticsConsent.start(),
       // Hook localhost 入口常驻以返回清晰登录提示；调度和操作能力仍只在认证后恢复。
       () => this.accountRuntime.start(),
+      () =>
+        this.services.scheduledTasks.start().catch((error) => {
+          this.log.caught('定时任务启动失败', error)
+        }),
     ])
   }
 
@@ -121,6 +125,7 @@ export class MainServices implements ApplicationServices {
     const closedAttachments = Promise.allSettled([this.services.attachmentService.close()])
     const closedEnvironment = Promise.allSettled([shellEnvironment.dispose()])
     const closedConsent = Promise.allSettled([this.services.productAnalyticsConsent.dispose()])
+    const closedScheduled = Promise.allSettled([this.services.scheduledTasks.close()])
     this.accountRuntime.dispose()
     const shutdown = createMainServiceShutdown([
       { name: '初始化收尾', dispose: () => stoppedWarmup },
@@ -136,6 +141,7 @@ export class MainServices implements ApplicationServices {
         name: 'Hook 投递',
         dispose: () => unwrapCloseReceipt(closedHookDelivery),
       },
+      { name: '定时任务', dispose: () => unwrapCloseReceipt(closedScheduled) },
       { name: '账户任务准入', dispose: () => this.accountRuntime.disposeAsync() },
       {
         name: '原生短命令',

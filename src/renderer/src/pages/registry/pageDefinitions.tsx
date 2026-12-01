@@ -57,7 +57,7 @@ export const PageDefinitionList = [
   definePage({
     id: 'tasks',
     path: '/tasks',
-    labelKey: 'tasksPage.backgroundTitle',
+    labelKey: 'tasksPage.scheduledTitle',
     icon: QueueIcon,
     order: 20,
     showInSidebar: true,

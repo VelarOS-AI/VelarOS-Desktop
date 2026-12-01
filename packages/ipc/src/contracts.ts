@@ -105,6 +105,7 @@ import {
   type DesktopProjectRootRequest,
   type DesktopProjectRootsChangedEvent,
 } from './desktopProjectContracts'
+import type { ScheduledTaskCommand, ScheduledTaskSnapshot } from './desktopScheduledTaskContracts'
 import type { DesktopSessionRequest, DesktopSpaceOverview } from './desktopSpaceContracts'
 import {
   type SystemBackgroundTaskRecord,
@@ -175,6 +176,8 @@ interface IpcEventContract<Payload> {
 }
 
 export type IpcRequestContracts = {
+  [IpcChannel.ScheduledTasks_List]: IpcRequestContract<void, Result<ScheduledTaskSnapshot>>
+  [IpcChannel.ScheduledTasks_Command]: IpcRequestContract<ScheduledTaskCommand, Result<void>>
   [IpcChannel.App_GetUpdateState]: IpcRequestContract<void, Result<DesktopUpdateState>>
   [IpcChannel.App_CheckForUpdates]: IpcRequestContract<void, Result<DesktopUpdateState>>
   [IpcChannel.App_DownloadUpdate]: IpcRequestContract<void, Result<DesktopUpdateState>>
@@ -513,6 +516,7 @@ export type IpcRequestContracts = {
 }
 
 export type IpcEventContracts = {
+  [IpcChannel.ScheduledTasks_Changed]: IpcEventContract<null>
   [IpcChannel.App_UpdateStateChanged]: IpcEventContract<DesktopUpdateState>
   [IpcChannel.Account_SessionInvalidated]: IpcEventContract<{
     readonly reason: 'session-replaced' | 'device-revoked'

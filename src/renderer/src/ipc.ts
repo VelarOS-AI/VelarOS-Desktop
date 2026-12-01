@@ -244,6 +244,11 @@ export const rendererIpc = {
       }),
     revealPath: (sessionId, path) => invokeIpc(IpcChannel.System_RevealPath, { sessionId, path }),
   },
+  scheduledTasks: {
+    list: () => invokeIpc(IpcChannel.ScheduledTasks_List),
+    command: (command) => invokeIpc(IpcChannel.ScheduledTasks_Command, command),
+    onChanged: (listener) => onIpc(IpcChannel.ScheduledTasks_Changed, listener),
+  },
   project: {
     listRecentProjects: () => invokeIpc(IpcChannel.Project_ListRecent),
     listProjectDirectory: (request) => invokeIpc(IpcChannel.Project_ListDirectory, request),

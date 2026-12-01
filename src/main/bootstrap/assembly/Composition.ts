@@ -188,7 +188,7 @@ class MainComposition {
       ],
     })
     const computer = createComputerRuntime({ resolveHelper: () => computerLocator.resolve() })
-    const conversationRuntime = assembleConversation({
+    const { conversationRuntime, scheduledTasks } = assembleConversation({
       history: chatStateStore,
       people,
       access: sessionAccess,
@@ -271,6 +271,7 @@ class MainComposition {
 
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。
     return {
+      scheduledTasks,
       webSearchSettings,
       features,
       people,

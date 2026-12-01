@@ -109,6 +109,7 @@ import {
   type DesktopProjectRootAddOptions,
   type DesktopProjectRootsChangedEvent,
 } from './desktopProjectContracts'
+import type { ScheduledTaskCommand, ScheduledTaskSnapshot } from './desktopScheduledTaskContracts'
 import type { DesktopSpaceOverview } from './desktopSpaceContracts'
 import {
   type SystemBackgroundTaskRecord,
@@ -495,6 +496,11 @@ export interface RendererIpcApi {
   >
   hooks: RendererIpcMethodPick<'onGuideCommand' | 'submitGuideResult'>
   desktop: RendererIpcMethodPick<'getDesktopSpaceOverview'>
+  scheduledTasks: {
+    list: () => Promise<Result<ScheduledTaskSnapshot>>
+    command: (command: ScheduledTaskCommand) => Promise<Result<void>>
+    onChanged: (listener: () => void) => () => void
+  }
   system: RendererIpcMethodPick<'pickDirectory' | 'openPath' | 'revealPath'>
   project: RendererIpcMethodPick<
     | 'listRecentProjects'

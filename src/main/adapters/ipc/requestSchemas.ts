@@ -10,6 +10,7 @@ import { BackgroundTasksIpcRequestArgSchemas } from '../../domain/rules/Backgrou
 import { ConfigIpcRequestArgSchemas } from '../../domain/rules/ConfigSchema'
 import { MemoryIpcRequestArgSchemas } from '../../domain/rules/MemoryRules'
 import { ProjectFilesIpcRequestArgSchemas } from '../../domain/rules/ProjectFilesRules'
+import { ScheduledTaskRequestSchemas } from '../../domain/rules/ScheduledTaskRules'
 import { UpdatesIpcRequestArgSchemas } from '../../domain/rules/UpdatesRules'
 import { WorkspaceIpcRequestArgSchemas } from '../../domain/rules/WorkspacesRules'
 
@@ -36,6 +37,7 @@ const IpcRequestArgSchemas = {
   ...WorkspaceIpcRequestArgSchemas,
   ...ProjectFilesIpcRequestArgSchemas,
   ...BackgroundTasksIpcRequestArgSchemas,
+  ...ScheduledTaskRequestSchemas,
   ...MemoryIpcRequestArgSchemas,
   ...PeopleIpcRequestArgSchemas,
   ...FeatureIpcRequestArgSchemas,

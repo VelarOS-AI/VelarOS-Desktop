@@ -78,6 +78,8 @@ export const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new S
   IpcChannel.System_OpenPath,
   IpcChannel.System_RevealPath,
   IpcChannel.Project_SetActiveRoot,
+  IpcChannel.ScheduledTasks_List,
+  IpcChannel.ScheduledTasks_Command,
   IpcChannel.System_TerminateBackgroundTask,
   IpcChannel.System_TerminateSessionBackgroundTasks,
   // 命令台跑用户敲的命令、读它的输出、往里写输入、改终端尺寸：都走可信 sender 门与参数 schema。

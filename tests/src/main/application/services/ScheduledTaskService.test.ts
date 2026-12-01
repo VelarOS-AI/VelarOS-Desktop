@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { setTimeout } from 'node:timers/promises'
+
+import type { ScheduledTaskDraft } from '@velaros/ipc'
+
+import { ScheduledTaskService } from '../../../../../src/main/application/services/ScheduledTaskService'
+import { nextScheduledOccurrence } from '../../../../../src/main/domain/rules/ScheduledTaskRules'
+
+const draft: ScheduledTaskDraft = {
+  name: 'Release note',
+  prompt: 'Draft a release note.',
+  workflow: 'compose',
+  enabled: true,
+  schedule: { start: '2099-11-15T13:30', frequency: 'once' },
+}
+
+async function waitFor(status: string, service: ScheduledTaskService) {
+  for (let attempt = 0; attempt < 100; ++attempt) {
+    const { runs } = await service.list()
+    if (runs[0]?.status === status) return runs[0]
+    await setTimeout(10)
+  }
+  assert.fail(`Missing scheduled run status: ${status}`)
+}
+
+void test('daily and weekly plans retain the local start time', () => {
+  const start = '2030-03-09T13:30'
+  const after = new Date('2030-03-10T13:45').getTime()
+  assert.equal(nextScheduledOccurrence({ start, frequency: 'once' }, after), null)
+  assert.equal(
+    nextScheduledOccurrence({ start, frequency: 'daily' }, after),
+    new Date('2030-03-11T13:30').getTime()
+  )
+  assert.equal(
+    nextScheduledOccurrence({ start, frequency: 'weekly' }, after),
+    new Date('2030-03-16T13:30').getTime()
+  )
+})
+
+void test('scheduler persists a claim, prevents duplicate runs, cancels and coalesces a missed trigger', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'velaros-scheduled-'))
+  const path = join(dir, 'tasks.json')
+  const notified = Promise.withResolvers<void>()
+  const service = new ScheduledTaskService({
+    path,
+    changed() {},
+    async run(_task, _runId, signal) {
+      const stored = JSON.parse(await readFile(path, 'utf8'))
+      assert.equal(stored.runs[0].status, 'running')
+      notified.resolve()
+      await setTimeout(5000, undefined, { signal })
+      return 'Unexpected'
+    },
+  })
+  t.after(async () => {
+    await service.close()
+    await rm(dir, { recursive: true, force: true })
+  })
+  await service.command({ action: 'save', draft })
+  const [task] = (await service.list()).tasks
+  await service.command({ action: 'pause', id: task.id })
+  assert.equal((await service.list()).tasks[0].nextAt, null)
+  await service.command({ action: 'enable', id: task.id })
+  assert.equal((await service.list()).tasks[0].nextAt, new Date(draft.schedule.start).getTime())
+  await service.command({ action: 'run', id: task.id })
+  await notified.promise
+  await assert.rejects(service.command({ action: 'run', id: task.id }), /正在运行/)
+  await service.command({ action: 'cancel', id: task.id })
+  await waitFor('cancelled', service)
+  await service.close()
+
+  const stored = JSON.parse(await readFile(path, 'utf8'))
+  stored.runs[0].status = 'running'
+  stored.tasks[0].schedule = { start: '2020-11-15T13:30', frequency: 'daily' }
+  stored.tasks[0].after = new Date('2020-11-15T00:00').getTime()
+  await writeFile(path, JSON.stringify(stored))
+
+  const restored = new ScheduledTaskService({
+    path,
+    changed() {},
+    async run() {
+      return 'Persistent verified result'
+    },
+  })
+  t.after(() => restored.close())
+  try {
+    const outcome = await waitFor('completed', restored)
+    const snapshot = await restored.list()
+    assert.equal(outcome.trigger, 'scheduled')
+    assert.equal(outcome.text, 'Persistent verified result')
+    assert.equal(snapshot.runs[1].status, 'interrupted')
+    assert.equal(snapshot.runs.length, 2)
+    assert(snapshot.tasks[0].nextAt! > Date.now())
+  } finally {
+    await restored.close()
+  }
+})
