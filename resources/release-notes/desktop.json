@@ -3,6 +3,18 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.30",
+      "releasedAt": "2026-12-01",
+      "title": { "zh": "定时任务", "en": "Scheduled tasks" },
+      "added": {
+        "zh": ["可按一次、每天或每周运行撰写与审查任务，并从运行历史查看结果。"],
+        "en": [
+          "Schedule drafting and review tasks once, daily, or weekly and read their results in run history."
+        ]
+      },
+      "fixed": { "zh": [], "en": [] }
+    },
+    {
       "version": "0.3.29",
       "releasedAt": "2026-12-01",
       "title": { "zh": "模型配置入口", "en": "Model setup" },

@@ -1,6 +1,6 @@
 {
   "name": "velaros-desktop",
-  "version": "0.3.29",
+  "version": "0.3.30",
   "description": "VelarOS Desktop - Desktop runtime for VelarOS",
   "author": "VelarOS",
   "private": true,
@@ -116,8 +116,8 @@
     "tar": "7.5.22",
     "typescript": "^5.7.0",
     "zod": "4.4.3",
-    "@velaros-ai/velaros": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v0.7.38/velaros-ai-velaros-0.12.24.tgz",
-    "@velaros-ai/capabilities": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v0.7.38/velaros-ai-capabilities-0.12.24.tgz"
+    "@velaros-ai/velaros": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v0.7.39/velaros-ai-velaros-0.12.25.tgz",
+    "@velaros-ai/capabilities": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v0.7.39/velaros-ai-capabilities-0.12.25.tgz"
   },
   "workspaces": [
     "packages/*"
