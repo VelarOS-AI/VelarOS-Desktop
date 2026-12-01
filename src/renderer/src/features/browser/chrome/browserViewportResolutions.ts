@@ -130,7 +130,9 @@ const BrowserViewportResolutionPresets: BrowserViewportResolutionPreset[] = [
 interface BrowserViewportResolutionPresetGroup {
   device: BrowserViewportDevice
   nameKey:
-    'browser.viewportGroupDesktop' | 'browser.viewportGroupTablet' | 'browser.viewportGroupPhone'
+    | 'browser.viewportGroupDesktop'
+    | 'browser.viewportGroupTablet'
+    | 'browser.viewportGroupPhone'
   presets: BrowserViewportResolutionPreset[]
 }
 

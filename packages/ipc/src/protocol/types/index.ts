@@ -79,7 +79,13 @@ export interface ScriptExecutionBlock {
  * login 登录墙（用户登录完点继续）、capability 缺能力的申请。
  */
 export type InteractionKind =
-  'choice' | 'form' | 'input' | 'confirm' | 'danger' | 'login' | 'capability'
+  | 'choice'
+  | 'form'
+  | 'input'
+  | 'confirm'
+  | 'danger'
+  | 'login'
+  | 'capability'
 
 /** pending 等回答；answered 已回答或已批准；declined 跳过或拒绝；expired 运行结束前没答，不再有效。 */
 type InteractionStatus = 'pending' | 'answered' | 'declined' | 'expired'
@@ -284,7 +290,12 @@ export interface ActiveContextArtifact {
 }
 
 export type ChatGoalLifecycleAction =
-  'resume' | 'pause' | 'block' | 'complete' | 'cancel' | 'remove'
+  | 'resume'
+  | 'pause'
+  | 'block'
+  | 'complete'
+  | 'cancel'
+  | 'remove'
 
 export interface ChatUpdateGoalLifecycleResponse {
   goal: ActiveContextArtifact

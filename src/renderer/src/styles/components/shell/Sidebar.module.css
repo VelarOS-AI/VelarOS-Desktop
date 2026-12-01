@@ -24,7 +24,7 @@
   -webkit-app-region: drag;
 }
 
-:global(html[data-host-platform='darwin']) .root.collapsed > .dragRegion {
+:global(html[data-host-platform="darwin"]) .root.collapsed > .dragRegion {
   /* 收起态宽度不足以与交通灯并排，品牌按钮从系统按钮下方开始。 */
   @apply block h-8;
 }
@@ -43,36 +43,36 @@
 }
 
 /* 展开态让品牌与交通灯同处一行，但从最右侧系统按钮之后开始。 */
-:global(html[data-host-platform='darwin']) .root.expanded .header {
+:global(html[data-host-platform="darwin"]) .root.expanded .header {
   padding-block: 0.125rem;
   padding-left: 4.25rem;
 }
 
-:global(html[data-host-platform='darwin']) .root.expanded .brandDisplay {
+:global(html[data-host-platform="darwin"]) .root.expanded .brandDisplay {
   padding-inline: 0.125rem;
 }
 
-:global(html[data-host-platform='darwin']) .root.expanded .brandLockup {
+:global(html[data-host-platform="darwin"]) .root.expanded .brandLockup {
   gap: 0.1875rem;
 }
 
-:global(html[data-host-platform='darwin']) .root.expanded .brandEdition {
+:global(html[data-host-platform="darwin"]) .root.expanded .brandEdition {
   font-size: 0.5rem;
 }
 
-:global(html[data-host-platform='darwin']) .root.expanded .toggleButton {
+:global(html[data-host-platform="darwin"]) .root.expanded .toggleButton {
   width: 1.5rem;
   height: 1.75rem;
   padding: 0.25rem;
 }
 
 /* 收起态把唯一可见的品牌标记稳定居中放到交通灯下方。 */
-:global(html[data-host-platform='darwin']) .root.collapsed .header {
+:global(html[data-host-platform="darwin"]) .root.collapsed .header {
   justify-content: center;
   padding-block: 0.25rem;
 }
 
-:global(html[data-host-platform='darwin']) .root.collapsed .toggleButton {
+:global(html[data-host-platform="darwin"]) .root.collapsed .toggleButton {
   display: none;
 }
 
@@ -294,7 +294,7 @@ button.navItem.collapsed {
   @apply m-0 list-none flex min-w-0 flex-col gap-1;
 }
 
-.sessionFolderGroup[data-dragging='true'] {
+.sessionFolderGroup[data-dragging="true"] {
   position: relative;
   z-index: 3;
   border-radius: var(--shell-sidebar-item-radius);
@@ -328,25 +328,25 @@ button.navItem.collapsed {
   background: transparent;
 }
 
-.sessionFolderHeader[data-active='true'] {
+.sessionFolderHeader[data-active="true"] {
   color: var(--shell-sidebar-active-ink);
 }
 
-.sessionFolderGroup[data-dragging='true'] .sessionFolderHeader {
+.sessionFolderGroup[data-dragging="true"] .sessionFolderHeader {
   @apply text-foreground;
   background: var(--shell-sidebar-hover-bg);
   cursor: grabbing;
 }
 
-.sessionFolderGroup[data-member-drop-placement='inside'] .sessionFolderHeader {
+.sessionFolderGroup[data-member-drop-placement="inside"] .sessionFolderHeader {
   @apply text-foreground;
   background: var(--shell-sidebar-hover-bg);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 20%, transparent);
 }
 
-.sessionFolderGroup[data-drop-placement='before'] .sessionFolderHeader::before,
-.sessionFolderGroup[data-drop-placement='after'] .sessionFolderHeader::after {
-  content: '';
+.sessionFolderGroup[data-drop-placement="before"] .sessionFolderHeader::before,
+.sessionFolderGroup[data-drop-placement="after"] .sessionFolderHeader::after {
+  content: "";
   position: absolute;
   inset-inline: 8px;
   height: 2px;
@@ -355,11 +355,11 @@ button.navItem.collapsed {
   opacity: 0.22;
 }
 
-.sessionFolderGroup[data-drop-placement='before'] .sessionFolderHeader::before {
+.sessionFolderGroup[data-drop-placement="before"] .sessionFolderHeader::before {
   top: -2px;
 }
 
-.sessionFolderGroup[data-drop-placement='after'] .sessionFolderHeader::after {
+.sessionFolderGroup[data-drop-placement="after"] .sessionFolderHeader::after {
   bottom: -2px;
 }
 
@@ -400,7 +400,7 @@ button.sessionFolderMain {
   cursor: default;
 }
 
-.sessionFolderGroup[data-dragging='true'] button.sessionFolderMain {
+.sessionFolderGroup[data-dragging="true"] button.sessionFolderMain {
   cursor: grabbing;
 }
 
@@ -431,7 +431,7 @@ button.sessionFolderMain {
 }
 
 .sessionFolderLeadIconSlot:active,
-.sessionFolderGroup[data-dragging='true'] .sessionFolderLeadIconSlot {
+.sessionFolderGroup[data-dragging="true"] .sessionFolderLeadIconSlot {
   cursor: grabbing;
 }
 
@@ -452,12 +452,12 @@ button.sessionFolderMain {
 }
 
 .sessionFolderHeader:hover .sessionFolderChevronIcon,
-.sessionFolderGroup[data-dragging='true'] .sessionFolderChevronIcon {
+.sessionFolderGroup[data-dragging="true"] .sessionFolderChevronIcon {
   opacity: 0;
 }
 
 .sessionFolderHeader:hover .sessionFolderDragIcon,
-.sessionFolderGroup[data-dragging='true'] .sessionFolderDragIcon {
+.sessionFolderGroup[data-dragging="true"] .sessionFolderDragIcon {
   opacity: 1;
 }
 
@@ -466,7 +466,7 @@ button.sessionFolderMain {
   height: 16px;
 }
 
-.sessionFolderHeader[data-pinned='true'] .sessionFolderGlyphIcon {
+.sessionFolderHeader[data-pinned="true"] .sessionFolderGlyphIcon {
   color: var(--status-amber);
 }
 
@@ -480,9 +480,9 @@ button.sessionFolderMain {
   color: var(--foreground);
 }
 
-.sessionFolderHeader[data-active='true'] button.sessionFolderMain,
-.sessionFolderHeader[data-active='true'] .sessionFolderMain svg,
-.sessionFolderHeader[data-active='true'] .sessionFolderTitle {
+.sessionFolderHeader[data-active="true"] button.sessionFolderMain,
+.sessionFolderHeader[data-active="true"] .sessionFolderMain svg,
+.sessionFolderHeader[data-active="true"] .sessionFolderTitle {
   /* MarqueeText 文本 color: inherit——由包裹的 .sessionFolderTitle 取得 active-ink 并向下继承。 */
   color: var(--shell-sidebar-active-ink);
 }
@@ -492,7 +492,7 @@ button.sessionFolderMain {
   margin-inline: 3px 2px;
 }
 
-.sessionFolderHeader[data-active='true'] .sessionFolderCount {
+.sessionFolderHeader[data-active="true"] .sessionFolderCount {
   color: var(--shell-sidebar-active-ink);
 }
 
@@ -505,7 +505,7 @@ button.sessionFolderMain {
   @apply shrink-0;
 }
 
-.sessionFolderPinButton[data-pinned='true'] {
+.sessionFolderPinButton[data-pinned="true"] {
   color: var(--foreground);
 }
 
@@ -555,13 +555,13 @@ button.sessionFolderMain {
   -webkit-app-region: no-drag;
 }
 
-.sessionItem[data-dragging='true'] {
+.sessionItem[data-dragging="true"] {
   opacity: 0.58;
 }
 
-.sessionItem[data-drop-placement='before']::before,
-.sessionItem[data-drop-placement='after']::after {
-  content: '';
+.sessionItem[data-drop-placement="before"]::before,
+.sessionItem[data-drop-placement="after"]::after {
+  content: "";
   position: absolute;
   inset-inline: 8px;
   height: 2px;
@@ -571,11 +571,11 @@ button.sessionFolderMain {
   pointer-events: none;
 }
 
-.sessionItem[data-drop-placement='before']::before {
+.sessionItem[data-drop-placement="before"]::before {
   top: -2px;
 }
 
-.sessionItem[data-drop-placement='after']::after {
+.sessionItem[data-drop-placement="after"]::after {
   bottom: -2px;
 }
 
@@ -624,7 +624,7 @@ button.sessionMain {
  * `WorkspaceSpaceStatusIcon`（.velar-space-status-icon）。壳侧仅保留上下文 override：
  * 行选中时把默认 tone 图标染成 active-ink（running/paused 保留各自状态色，故限定 data-tone=default）。
  */
-.sessionItemActive :global(.velar-space-status-icon[data-tone='default']) {
+.sessionItemActive :global(.velar-space-status-icon[data-tone="default"]) {
   color: var(--shell-sidebar-active-ink);
 }
 
@@ -642,19 +642,19 @@ button.sessionMain {
     transform 120ms ease;
 }
 
-.sessionRunIndicator[data-tone='running'] {
+.sessionRunIndicator[data-tone="running"] {
   background: var(--status-green);
 }
 
-.sessionRunIndicator[data-tone='blocked'] {
+.sessionRunIndicator[data-tone="blocked"] {
   background: var(--status-amber);
 }
 
-.sessionRunIndicator[data-tone='completed'] {
+.sessionRunIndicator[data-tone="completed"] {
   background: var(--status-green);
 }
 
-.sessionRunIndicator[data-tone='failed'] {
+.sessionRunIndicator[data-tone="failed"] {
   background: var(--status-red);
 }
 
@@ -682,20 +682,20 @@ button.sessionMain {
   pointer-events: auto;
 }
 
-.sessionActions[data-member-pinned='true'] {
+.sessionActions[data-member-pinned="true"] {
   width: var(--shell-sidebar-action-size);
   opacity: 1;
   pointer-events: auto;
 }
 
 .sessionItem:not(:hover):not(:focus-visible, :has(:focus-visible))
-  .sessionActions[data-member-pinned='true']:not(.sessionActionsWithStatus)
+  .sessionActions[data-member-pinned="true"]:not(.sessionActionsWithStatus)
   .sessionAction:not(.sessionMemberPinButton) {
   display: none;
 }
 
 .sessionActionsWithStatus,
-.sessionActionsWithStatus[data-can-rename='true'] {
+.sessionActionsWithStatus[data-can-rename="true"] {
   width: var(--shell-sidebar-action-size);
   opacity: 1;
   pointer-events: auto;
@@ -707,8 +707,8 @@ button.sessionMain {
   display: none;
 }
 
-.sessionItem:hover .sessionActions[data-can-rename='true'],
-.sessionItem:is(:focus-visible, :has(:focus-visible)) .sessionActions[data-can-rename='true'] {
+.sessionItem:hover .sessionActions[data-can-rename="true"],
+.sessionItem:is(:focus-visible, :has(:focus-visible)) .sessionActions[data-can-rename="true"] {
   width: calc(var(--shell-sidebar-action-size) * 3 + 4px);
 }
 
@@ -717,9 +717,9 @@ button.sessionMain {
   width: calc(var(--shell-sidebar-action-size) * 3 + 4px);
 }
 
-.sessionItem:hover .sessionActionsWithStatus[data-can-rename='true'],
+.sessionItem:hover .sessionActionsWithStatus[data-can-rename="true"],
 .sessionItem:is(:focus-visible, :has(:focus-visible))
-  .sessionActionsWithStatus[data-can-rename='true'] {
+  .sessionActionsWithStatus[data-can-rename="true"] {
   width: calc(var(--shell-sidebar-action-size) * 4 + 6px);
 }
 
@@ -740,7 +740,7 @@ button.sessionAction:hover {
   transform: none;
 }
 
-.sessionMemberPinButton[data-pinned='true'] {
+.sessionMemberPinButton[data-pinned="true"] {
   color: var(--status-amber);
 }
 

@@ -22,62 +22,60 @@ const boundaryModules = {
   '@/components/shell/sidebar/CloudSignInDialog': `export function CloudSignInDialog() { return null }`,
 }
 
-test(
-  'Profile observes both account navigation failures without changing Context rejection',
-  { timeout: 60_000 },
-  async () => {
-    await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
-      await page.goto(url)
-      await page.waitForFunction(() =>
-        window.profileProof?.requests().some((request) => request.method === 'snapshot')
-      )
-      await page.evaluate(() => {
-        const request = window.profileProof.requests().find((entry) => entry.method === 'snapshot')
-        window.profileProof.succeed(request.id, window.profileProof.snapshotValue)
-      })
-      await page.waitForFunction(() =>
-        window.profileProof.requests().some((request) => request.method === 'rewards')
-      )
-      await page.evaluate(() => {
-        const request = window.profileProof.requests().find((entry) => entry.method === 'rewards')
-        window.profileProof.succeed(request.id, window.profileProof.rewardsValue)
-      })
-      for (const [target, label, code] of [
-        ['manageDevices', 'account.profileManageDevices', 'NETWORK'],
-        ['credits', 'account.profileViewCreditsOnWebsite', 'AUTH'],
-      ]) {
-        await page.getByRole('button', { name: label, exact: true }).click()
-        await page.waitForFunction(
-          (expected) =>
-            window.profileProof
-              .requests()
-              .some((request) => request.method === 'account-page' && request.input === expected),
-          target
-        )
-        await page.evaluate(
-          ({ target, code }) => {
-            const request = window.profileProof
-              .requests()
-              .find((entry) => entry.method === 'account-page' && entry.input === target)
-            window.profileProof.fail(request.id, code)
-          },
-          { target, code }
-        )
-        await page.waitForFunction(
-          (expected) => window.profileProof.toasts.some((toast) => toast.description === expected),
-          code
-        )
-      }
-      const proof = await page.evaluate(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 0))
-        return { toasts: window.profileProof.toasts, unhandled: window.profileProof.unhandled }
-      })
-      assert.deepEqual(proof.toasts, [
-        { title: 'browser.navigationFailed', description: 'NETWORK' },
-        { title: 'browser.navigationFailed', description: 'AUTH' },
-      ])
-      assert.deepEqual(proof.unhandled, [])
-      assert.deepEqual(errors, [])
+test('Profile observes both account navigation failures without changing Context rejection', {
+  timeout: 60_000,
+}, async () => {
+  await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+    await page.goto(url)
+    await page.waitForFunction(() =>
+      window.profileProof?.requests().some((request) => request.method === 'snapshot')
+    )
+    await page.evaluate(() => {
+      const request = window.profileProof.requests().find((entry) => entry.method === 'snapshot')
+      window.profileProof.succeed(request.id, window.profileProof.snapshotValue)
     })
-  }
-)
+    await page.waitForFunction(() =>
+      window.profileProof.requests().some((request) => request.method === 'rewards')
+    )
+    await page.evaluate(() => {
+      const request = window.profileProof.requests().find((entry) => entry.method === 'rewards')
+      window.profileProof.succeed(request.id, window.profileProof.rewardsValue)
+    })
+    for (const [target, label, code] of [
+      ['manageDevices', 'account.profileManageDevices', 'NETWORK'],
+      ['credits', 'account.profileViewCreditsOnWebsite', 'AUTH'],
+    ]) {
+      await page.getByRole('button', { name: label, exact: true }).click()
+      await page.waitForFunction(
+        (expected) =>
+          window.profileProof
+            .requests()
+            .some((request) => request.method === 'account-page' && request.input === expected),
+        target
+      )
+      await page.evaluate(
+        ({ target, code }) => {
+          const request = window.profileProof
+            .requests()
+            .find((entry) => entry.method === 'account-page' && entry.input === target)
+          window.profileProof.fail(request.id, code)
+        },
+        { target, code }
+      )
+      await page.waitForFunction(
+        (expected) => window.profileProof.toasts.some((toast) => toast.description === expected),
+        code
+      )
+    }
+    const proof = await page.evaluate(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      return { toasts: window.profileProof.toasts, unhandled: window.profileProof.unhandled }
+    })
+    assert.deepEqual(proof.toasts, [
+      { title: 'browser.navigationFailed', description: 'NETWORK' },
+      { title: 'browser.navigationFailed', description: 'AUTH' },
+    ])
+    assert.deepEqual(proof.unhandled, [])
+    assert.deepEqual(errors, [])
+  })
+})

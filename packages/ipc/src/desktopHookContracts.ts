@@ -385,7 +385,8 @@ interface VelarHookGuideOpCommand {
 
 /** 主进程 → renderer 的引导气泡推送载荷。 */
 export type OnboardingGuideCommandEvent =
-  { kind: 'show'; bubbleId: string; bubble: VelarHookGuideBubbleInput } | { kind: 'hide' }
+  | { kind: 'show'; bubbleId: string; bubble: VelarHookGuideBubbleInput }
+  | { kind: 'hide' }
 
 /**
  * 探测 renderer hook 桥是否真在消费事件（main→renderer ping / renderer→main pong 往返）。

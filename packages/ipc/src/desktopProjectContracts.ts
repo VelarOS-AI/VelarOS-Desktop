@@ -51,4 +51,5 @@ export interface DesktopProjectRootRequest extends DesktopSessionRequest {
 
 /** 添加项目根时可以只登记；选择项目根始终激活。 */
 export interface DesktopProjectRootAddRequest
-  extends DesktopProjectRootRequest, DesktopProjectRootAddOptions {}
+  extends DesktopProjectRootRequest,
+    DesktopProjectRootAddOptions {}

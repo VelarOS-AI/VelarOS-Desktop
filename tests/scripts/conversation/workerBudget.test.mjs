@@ -40,104 +40,102 @@ const marker = (frame) => {
 }
 
 for (const mode of ['complete', 'cancel', 'deadline']) {
-  test(
-    `Desktop worker four-hour profile preserves parent ${mode}`,
-    { timeout: 20000 },
-    async (t) => {
-      const directory = await mkdtemp(join(build, `${mode}-`))
-      await mkdir(join(directory, 'state'))
-      const binding = await resolveNodeRuntimeBinding({
-        cwd: directory,
-        executable: process.execPath,
-        binding: {
-          executionIdentity: `worker-budget:${mode}`,
-          authorizationScope: 'fixture-authorized-person',
-        },
-      })
-      const shells = createShellHostRegistry()
-      const controller = new AbortController()
-      const childEntered = Promise.withResolvers()
-      let calls = 0
-      let childSignal
-      let childTiming
-      const model = {
-        id: 'worker-budget-fixture',
-        limits: { contextTokens: 128000, inputTokens: 110000, outputTokens: 12000 },
-        estimate: async () => ({ tokens: 1000, precision: 'exact', basis: 'test' }),
-        async *stream(frame, signal) {
-          calls++
-          if (calls === 1) {
-            const code =
-              "import {profiles,start,wait} from 'velaros:agents'; import {writeFile} from 'node:fs/promises'; await writeFile('profiles.json',JSON.stringify(await profiles())); const job=await start({task:'Check worker budget'}); await wait({id:job.id});"
-            yield { type: 'text', text: `${marker(frame)} execute\n${code}\n${marker(frame)}` }
-          } else if (calls === 2) {
-            childSignal = signal
-            const view = JSON.parse(
-              frame.materials.find((item) => item.origin === 'runtime-view').text
-            )
-            childTiming = view.partitions.runtime.executionTime
-            childEntered.resolve()
-            if (mode !== 'complete') {
-              await new Promise((resolve) => {
-                if (signal.aborted) resolve()
-                else signal.addEventListener('abort', resolve, { once: true })
-              })
-              signal.throwIfAborted()
-            }
-            yield { type: 'text', text: `Child complete\n${marker(frame)} done` }
-          } else yield { type: 'text', text: `Parent complete\n${marker(frame)} done` }
-          yield { type: 'finish', reason: 'stop' }
-        },
-      }
-      const handle = await new WorkspaceSession({ shells, nodeExecutable: process.execPath }).open({
-        sessionId: `budget-${mode}`,
-        space: 'system',
-        binding,
-        person: ConversationFixturePerson,
-        assertCurrent() {},
-        dataDir: join(directory, 'state'),
-        resourcesDir: join(directory, 'resources'),
-        projects: [],
-        handoff: null,
-        shellRoot: directory,
-        model,
-        signal: controller.signal,
-        confirmationMode: 'never-ask',
-        showCommandOutput() {},
-        showAgentEvent() {},
-        showWidget() {},
-      })
-      t.after(async () => {
-        await handle.close()
-        await shells.dispose()
-      })
-      const deadline = mode === 'deadline' ? Date.now() + 3000 : undefined
-      const events = []
-      const pending = (async () => {
-        for await (const event of handle.session.submit(
-          'Delegate the controlled check',
-          controller.signal,
-          { deadline }
-        ))
-          events.push(event)
-      })()
-      await childEntered.promise
-      const [worker] = JSON.parse(await readFile(join(directory, 'profiles.json'), 'utf8'))
-      assert.equal(worker.name, 'worker')
-      assert.equal(worker.timeoutMs, 14_400_000)
-      assert.equal(worker.turns, Number.MAX_SAFE_INTEGER)
-      assert.equal(worker.modelCalls, undefined)
-      assert.equal(worker.modelTokens, undefined)
-      if (mode === 'cancel') controller.abort()
-      if (mode === 'deadline') assert.equal(childTiming.deadline, deadline)
-      else assert(childTiming.remainingMs > 3 * 60 * 60 * 1000)
-      await pending
-      assert.equal(
-        events.at(-1).status,
-        mode === 'complete' ? 'completed' : 'cancelled',
-        JSON.stringify(events.at(-1))
-      )
-      if (mode !== 'complete') assert.equal(childSignal.aborted, true)
+  test(`Desktop worker four-hour profile preserves parent ${mode}`, {
+    timeout: 20000,
+  }, async (t) => {
+    const directory = await mkdtemp(join(build, `${mode}-`))
+    await mkdir(join(directory, 'state'))
+    const binding = await resolveNodeRuntimeBinding({
+      cwd: directory,
+      executable: process.execPath,
+      binding: {
+        executionIdentity: `worker-budget:${mode}`,
+        authorizationScope: 'fixture-authorized-person',
+      },
+    })
+    const shells = createShellHostRegistry()
+    const controller = new AbortController()
+    const childEntered = Promise.withResolvers()
+    let calls = 0
+    let childSignal
+    let childTiming
+    const model = {
+      id: 'worker-budget-fixture',
+      limits: { contextTokens: 128000, inputTokens: 110000, outputTokens: 12000 },
+      estimate: async () => ({ tokens: 1000, precision: 'exact', basis: 'test' }),
+      async *stream(frame, signal) {
+        calls++
+        if (calls === 1) {
+          const code =
+            "import {profiles,start,wait} from 'velaros:agents'; import {writeFile} from 'node:fs/promises'; await writeFile('profiles.json',JSON.stringify(await profiles())); const job=await start({task:'Check worker budget'}); await wait({id:job.id});"
+          yield { type: 'text', text: `${marker(frame)} execute\n${code}\n${marker(frame)}` }
+        } else if (calls === 2) {
+          childSignal = signal
+          const view = JSON.parse(
+            frame.materials.find((item) => item.origin === 'runtime-view').text
+          )
+          childTiming = view.partitions.runtime.executionTime
+          childEntered.resolve()
+          if (mode !== 'complete') {
+            await new Promise((resolve) => {
+              if (signal.aborted) resolve()
+              else signal.addEventListener('abort', resolve, { once: true })
+            })
+            signal.throwIfAborted()
+          }
+          yield { type: 'text', text: `Child complete\n${marker(frame)} done` }
+        } else yield { type: 'text', text: `Parent complete\n${marker(frame)} done` }
+        yield { type: 'finish', reason: 'stop' }
+      },
     }
-  )
+    const handle = await new WorkspaceSession({ shells, nodeExecutable: process.execPath }).open({
+      sessionId: `budget-${mode}`,
+      space: 'system',
+      binding,
+      person: ConversationFixturePerson,
+      assertCurrent() {},
+      dataDir: join(directory, 'state'),
+      resourcesDir: join(directory, 'resources'),
+      projects: [],
+      handoff: null,
+      shellRoot: directory,
+      model,
+      signal: controller.signal,
+      confirmationMode: 'never-ask',
+      showCommandOutput() {},
+      showAgentEvent() {},
+      showWidget() {},
+    })
+    t.after(async () => {
+      await handle.close()
+      await shells.dispose()
+    })
+    const deadline = mode === 'deadline' ? Date.now() + 3000 : undefined
+    const events = []
+    const pending = (async () => {
+      for await (const event of handle.session.submit(
+        'Delegate the controlled check',
+        controller.signal,
+        { deadline }
+      ))
+        events.push(event)
+    })()
+    await childEntered.promise
+    const [worker] = JSON.parse(await readFile(join(directory, 'profiles.json'), 'utf8'))
+    assert.equal(worker.name, 'worker')
+    assert.equal(worker.timeoutMs, 14_400_000)
+    assert.equal(worker.turns, Number.MAX_SAFE_INTEGER)
+    assert.equal(worker.modelCalls, undefined)
+    assert.equal(worker.modelTokens, undefined)
+    if (mode === 'cancel') controller.abort()
+    if (mode === 'deadline') assert.equal(childTiming.deadline, deadline)
+    else assert(childTiming.remainingMs > 3 * 60 * 60 * 1000)
+    await pending
+    assert.equal(
+      events.at(-1).status,
+      mode === 'complete' ? 'completed' : 'cancelled',
+      JSON.stringify(events.at(-1))
+    )
+    if (mode !== 'complete') assert.equal(childSignal.aborted, true)
+  })
 }

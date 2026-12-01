@@ -132,13 +132,15 @@ async function assertSafeFileTree(root, label, options = {}) {
   for (const path of files) {
     const relativePath = relative(root, path)
     if (options.contractFiles?.has(path)) continue
-    if (!(
-      options.declarationRoot &&
-      path.startsWith(`${options.declarationRoot}${sep}`) &&
-      (basename(options.declarationRoot) === 'node_modules' ||
-        relative(options.declarationRoot, path).split(sep).includes('node_modules')) &&
-      /\.d\.[cm]?ts$/iu.test(path)
-    ))
+    if (
+      !(
+        options.declarationRoot &&
+        path.startsWith(`${options.declarationRoot}${sep}`) &&
+        (basename(options.declarationRoot) === 'node_modules' ||
+          relative(options.declarationRoot, path).split(sep).includes('node_modules')) &&
+        /\.d\.[cm]?ts$/iu.test(path)
+      )
+    )
       failIfForbiddenSource(relativePath, label)
     await assertNoSourceMapDirective(path, label)
   }

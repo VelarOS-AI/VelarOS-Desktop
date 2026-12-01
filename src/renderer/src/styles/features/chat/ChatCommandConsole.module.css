@@ -11,7 +11,7 @@
   -webkit-app-region: drag;
 }
 
-:global(html[data-host-platform='darwin']) .windowSafeArea {
+:global(html[data-host-platform="darwin"]) .windowSafeArea {
   @apply block;
   height: 38px;
 }
@@ -26,11 +26,11 @@
   grid-template-columns: minmax(150px, 220px) minmax(0, 1fr);
 }
 
-.body[data-empty='true'] {
+.body[data-empty="true"] {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.body[data-empty='true'] .taskList {
+.body[data-empty="true"] .taskList {
   display: none;
 }
 
@@ -52,11 +52,11 @@
   background: color-mix(in srgb, var(--foreground) 4%, transparent);
 }
 
-.taskItem[data-selected='true'] {
+.taskItem[data-selected="true"] {
   @apply bg-muted;
 }
 
-.taskItem[data-tone='error'] .taskItemStatus {
+.taskItem[data-tone="error"] .taskItemStatus {
   color: var(--status-red);
 }
 

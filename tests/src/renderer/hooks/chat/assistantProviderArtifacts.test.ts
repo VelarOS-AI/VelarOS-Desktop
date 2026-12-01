@@ -119,12 +119,14 @@ void test('媒体完成替换原占位，快照只保存本地媒体引用', () 
 
 void test('图片乱序完成时逐张排到未完成占位左侧，快照保留完成顺序', () => {
   let session = createSession({ id: 'image-completion-order' })
-  const prompts = [1, 2, 3].map((number): MediaGenerationBlock => ({
-    type: 'media-generation',
-    id: `00000000-0000-0000-0000-00000000000${number}`,
-    kind: 'image',
-    status: 'generating',
-  }))
+  const prompts = [1, 2, 3].map(
+    (number): MediaGenerationBlock => ({
+      type: 'media-generation',
+      id: `00000000-0000-0000-0000-00000000000${number}`,
+      kind: 'image',
+      status: 'generating',
+    })
+  )
   const apply = (block: MediaGenerationBlock): void => {
     session = applyNoticeToSession(session, {
       type: 'notice',

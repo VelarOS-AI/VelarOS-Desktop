@@ -877,8 +877,8 @@ export class CloudAccountService implements CloudAccountServiceApi {
     const previous = this.#state.session
     const isIdentityChanged = Boolean(
       previous &&
-      (previous.account.id !== session.account.id ||
-        previous.sessionFamilyId !== session.sessionFamilyId)
+        (previous.account.id !== session.account.id ||
+          previous.sessionFamilyId !== session.sessionFamilyId)
     )
     const acceptedRevision = isIdentityChanged ? this.#state.beginLogin() : revision
     this.#state.session = session

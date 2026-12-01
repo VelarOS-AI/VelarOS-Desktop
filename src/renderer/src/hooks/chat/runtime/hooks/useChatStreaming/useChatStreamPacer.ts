@@ -174,7 +174,7 @@ export function useChatStreamPacer({
 }: UseChatStreamPacerOptions): ChatStreamPacerApi {
   const pacer = useMemo(
     () => createDesktopChatStreamPacer({ applicator, registry }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- registry 每次渲染都是新对象，跟着它重建会丢掉起搏器里排着的流；它的方法是稳定的
+    // registry 每次渲染都是新对象，跟着它重建会丢掉起搏器里排着的流；它的方法是稳定的
     [applicator, registry.isSessionStreaming]
   )
 

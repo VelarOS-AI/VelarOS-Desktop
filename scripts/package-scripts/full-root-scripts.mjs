@@ -80,17 +80,15 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['check:silent-catch:update', 'node scripts/checks/silentCatchRatchet.mjs --update'],
   ['check:main-user-copy', 'node scripts/checks/mainUserFacingCopyRatchet.mjs'],
   ['check:main-user-copy:update', 'node scripts/checks/mainUserFacingCopyRatchet.mjs --update'],
-  // 规则集与 Platform、UI 同一份（eslint/_shared.config.mjs）；--quiet 只收 error。
-  ['lint', 'node scripts/checks/runLint.mjs'],
-  ['lint:fix', 'node scripts/checks/runLint.mjs --fix'],
-  // 全仓已按 Prettier 排版；排除项见 .prettierignore。
-  ['check:format', 'prettier --check .'],
+  ['lint', 'biome lint .'],
+  ['lint:fix', 'biome lint --write .'],
+  ['check:format', 'biome format .'],
   ['typecheck:node', 'node scripts/typecheck/runTypecheckPartitions.mjs --group node'],
   ['typecheck:web', 'node scripts/typecheck/runTypecheckPartitions.mjs --group web'],
   ['typecheck', 'node scripts/typecheck/runTypecheckPartitions.mjs'],
   ['cleanup:i18n', 'node scripts/maintenance/cleanupUnusedI18nKeys.mjs'],
   ['cleanup:i18n:write', 'node scripts/maintenance/cleanupUnusedI18nKeys.mjs --write'],
-  ['format', 'prettier --write .'],
+  ['format', 'biome format --write .'],
 ])
 
 // package.json 只暴露日常入口；低频命令统一经 scripts:run 调用。

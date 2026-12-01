@@ -1,4 +1,4 @@
-@reference '@/styles/index.css';
+@reference "@/styles/index.css";
 
 .menu.menu {
   @apply flex w-max min-w-0 flex-col gap-0.5 p-1.5;

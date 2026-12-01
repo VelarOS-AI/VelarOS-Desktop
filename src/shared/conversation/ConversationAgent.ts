@@ -32,7 +32,11 @@ export const ConversationAgentNotice = 'conversation-agent'
 
 /** 线程状态，取子 Agent 卡认的那几种：等父任务回答问题是 awaiting_input，被取消或中断是 aborted。 */
 export type ConversationAgentStatus =
-  'running' | 'awaiting_input' | 'completed' | 'failed' | 'aborted'
+  | 'running'
+  | 'awaiting_input'
+  | 'completed'
+  | 'failed'
+  | 'aborted'
 
 export interface ConversationAgentProjection {
   /** 线程身份：`conversation:agent:${executionId}:${jobId}:${n}`，同一个线程的更新原位替换。 */

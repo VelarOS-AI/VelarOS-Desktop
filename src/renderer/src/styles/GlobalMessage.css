@@ -11,31 +11,31 @@
   pointer-events: auto;
 }
 
-.velar-toast-region-semantic-icons .velar-toast[data-sonner-toast][data-styled='true'] {
+.velar-toast-region-semantic-icons .velar-toast[data-sonner-toast][data-styled="true"] {
   --velar-toast-icon-color: var(--status-blue);
 }
 
 .velar-toast-region-semantic-icons
-  .velar-toast[data-sonner-toast][data-styled='true'][data-type='success'] {
+  .velar-toast[data-sonner-toast][data-styled="true"][data-type="success"] {
   --velar-toast-icon-color: var(--status-green);
 }
 
 .velar-toast-region-semantic-icons
-  .velar-toast[data-sonner-toast][data-styled='true'][data-type='info'] {
+  .velar-toast[data-sonner-toast][data-styled="true"][data-type="info"] {
   --velar-toast-icon-color: var(--status-blue);
 }
 
 .velar-toast-region-semantic-icons
-  .velar-toast[data-sonner-toast][data-styled='true'][data-type='warning'] {
+  .velar-toast[data-sonner-toast][data-styled="true"][data-type="warning"] {
   --velar-toast-icon-color: var(--status-amber);
 }
 
 .velar-toast-region-semantic-icons
-  .velar-toast[data-sonner-toast][data-styled='true'][data-type='error'] {
+  .velar-toast[data-sonner-toast][data-styled="true"][data-type="error"] {
   --velar-toast-icon-color: var(--status-red);
 }
 
-.velar-toast-region-semantic-icons .velar-toast[data-sonner-toast][data-styled='true'] [data-icon] {
+.velar-toast-region-semantic-icons .velar-toast[data-sonner-toast][data-styled="true"] [data-icon] {
   color: var(--velar-toast-icon-color);
 }
 
@@ -49,17 +49,17 @@
   z-index: 2;
 }
 
-.velar-toast[data-sonner-toast][data-styled='true'] .velar-toast-action-button[data-button] {
+.velar-toast[data-sonner-toast][data-styled="true"] .velar-toast-action-button[data-button] {
   background: var(--primary);
   color: var(--primary-foreground);
 }
 
-.velar-toast[data-sonner-toast][data-styled='true']
+.velar-toast[data-sonner-toast][data-styled="true"]
   .velar-toast-action-button[data-button]:focus-visible {
   box-shadow: 0 0 0 2px var(--ring);
 }
 
-.velar-toast[data-sonner-toast][data-styled='true'] .velar-toast-close-button[data-close-button] {
+.velar-toast[data-sonner-toast][data-styled="true"] .velar-toast-close-button[data-close-button] {
   box-sizing: border-box;
   top: -10px;
   left: -10px;
@@ -82,7 +82,7 @@
 .velar-toast-close-button::before {
   position: absolute;
   inset: 2px;
-  content: '';
+  content: "";
   background: var(--normal-bg);
   border: 1px solid var(--gray4);
   border-radius: 50%;
@@ -103,13 +103,13 @@
   height: 14px;
 }
 
-.velar-toast[data-sonner-toast][data-styled='true']:hover
+.velar-toast[data-sonner-toast][data-styled="true"]:hover
   .velar-toast-close-button[data-close-button]:hover {
   background: transparent;
   border-color: transparent;
 }
 
-.velar-toast[data-sonner-toast][data-styled='true']:hover
+.velar-toast[data-sonner-toast][data-styled="true"]:hover
   .velar-toast-close-button[data-close-button]:hover::before {
   background: var(--gray2);
   border-color: var(--gray5);

@@ -63,7 +63,7 @@
 }
 
 .controlInvalid:hover,
-.controlInvalid[data-state='open'],
+.controlInvalid[data-state="open"],
 .controlInvalid:focus-visible {
   border-color: color-mix(in srgb, var(--status-red) 28%, transparent) !important;
   background: color-mix(in srgb, var(--status-red) 7%, transparent) !important;

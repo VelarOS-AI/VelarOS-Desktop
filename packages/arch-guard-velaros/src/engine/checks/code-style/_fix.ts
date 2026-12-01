@@ -71,7 +71,9 @@ function moduleForHelper(sources: HelperImportSources, name: string): string {
 
 /** 某个原语这次该怎么处理 import。 */
 type HelperImportResolution =
-  { kind: 'globals' } | { kind: 'module'; module: string } | { kind: 'unconfigured' }
+  | { kind: 'globals' }
+  | { kind: 'module'; module: string }
+  | { kind: 'unconfigured' }
 
 function resolveHelperImport(sources: HelperImportSources, name: string): HelperImportResolution {
   if (sources.assumeGlobals) return { kind: 'globals' }

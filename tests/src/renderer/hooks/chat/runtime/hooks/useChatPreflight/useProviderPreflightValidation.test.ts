@@ -91,11 +91,13 @@ void mock.module('@/i18n/core/I18nContext', () => ({
 void mock.module('@/runtime/account/CloudAccountContext', () => ({
   useCloudManagedModelConfigs: () => [],
 }))
-const { useProviderPreflightValidation } =
-  await import('@/hooks/chat/runtime/hooks/useChatPreflight/useProviderPreflightValidation')
+const { useProviderPreflightValidation } = await import(
+  '@/hooks/chat/runtime/hooks/useChatPreflight/useProviderPreflightValidation'
+)
 const { useProviderValidation } = await import('@/hooks/settings/model/useProviderValidation')
-const { getCachedProviderValidation, getProviderValidationSignature } =
-  await import('@/utils/model/providerValidation.utils')
+const { getCachedProviderValidation, getProviderValidationSignature } = await import(
+  '@/utils/model/providerValidation.utils'
+)
 
 function captureManualValidation(): ReturnType<
   typeof useProviderValidation

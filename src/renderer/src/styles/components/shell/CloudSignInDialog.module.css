@@ -18,7 +18,7 @@
 
 .divider::before,
 .divider::after {
-  content: '';
+  content: "";
   @apply h-px flex-1 bg-border;
 }
 

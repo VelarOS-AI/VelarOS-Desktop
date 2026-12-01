@@ -42,10 +42,8 @@ interface BrowserUserScriptsPanelProps {
 }
 
 /** 规则行只在表单中保留原文，提交时才拆分。 */
-interface ScriptEditorForm extends Omit<
-  BrowserUserScriptEditorDraft,
-  'id' | 'matches' | 'excludeMatches'
-> {
+interface ScriptEditorForm
+  extends Omit<BrowserUserScriptEditorDraft, 'id' | 'matches' | 'excludeMatches'> {
   matchesText: string
   excludesText: string
 }

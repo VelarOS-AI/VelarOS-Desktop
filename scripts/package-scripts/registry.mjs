@@ -271,17 +271,17 @@ const ROOT_SCRIPT_METADATA = {
   lint: {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.daily,
-    summary: 'ESLint 检查全仓（规则集与 Platform、UI 同一份），只报 error。',
+    summary: '用 Biome 检查源码与测试。',
   },
   'lint:fix': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.daily,
-    summary: '同 lint，并自动修复能修的问题（如导入排序）。',
+    summary: '运行 Biome lint 并应用安全修复。',
   },
   'check:format': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
-    summary: '验证全仓已按 Prettier 排版（排除项见 .prettierignore）；不齐就跑 bun run format。',
+    summary: '按 biome.json 核对代码格式。',
   },
   'check:typecheck-partitions': {
     category: CATEGORY_LABELS.quality,
@@ -322,7 +322,7 @@ const ROOT_SCRIPT_METADATA = {
   format: {
     category: CATEGORY_LABELS.maintenance,
     audience: AUDIENCE_LABELS.packageMaintainer,
-    summary: '对全仓库运行 Prettier 写入格式化。',
+    summary: '对全仓库运行 Biome 格式化。',
   },
 }
 

@@ -83,7 +83,7 @@
   color: var(--foreground);
 }
 
-.expandButton[aria-expanded='true'] .chevron {
+.expandButton[aria-expanded="true"] .chevron {
   transform: rotate(90deg);
 }
 

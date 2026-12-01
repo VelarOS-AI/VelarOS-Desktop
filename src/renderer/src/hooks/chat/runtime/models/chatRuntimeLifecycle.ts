@@ -17,7 +17,12 @@ export const ACTIVE_CHAT_RUN_STATUSES: ReadonlySet<ChatRunStatus> = new Set([
  *  - `idle`：无活跃 run（含 completed/failed/aborted 终态）。
  */
 export type ChatSessionInteractionState =
-  'idle' | 'streaming' | 'running' | 'stopping' | 'awaiting-confirmation' | 'awaiting-input'
+  | 'idle'
+  | 'streaming'
+  | 'running'
+  | 'stopping'
+  | 'awaiting-confirmation'
+  | 'awaiting-input'
 
 export function resolveChatInteractionState(
   isStreaming: boolean,

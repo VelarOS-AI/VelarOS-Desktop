@@ -68,21 +68,21 @@ files:
       - main/**
       - preload/**
       - renderer/**
-  - '!**/*.map'
-  - '!**/*.ts'
-  - '!**/*.tsx'
-  - '!**/*.mts'
-  - '!**/*.cts'
-  - '!**/*.tsbuildinfo'
-  - '!node_modules/@velaros-ai/**/{test,tests,spec,fixtures}/**/*'
-  - '!node_modules/@velaros-ai/**/*.{test,spec}.{js,mjs,cjs}'
+  - "!**/*.map"
+  - "!**/*.ts"
+  - "!**/*.tsx"
+  - "!**/*.mts"
+  - "!**/*.cts"
+  - "!**/*.tsbuildinfo"
+  - "!node_modules/@velaros-ai/**/{test,tests,spec,fixtures}/**/*"
+  - "!node_modules/@velaros-ai/**/*.{test,spec}.{js,mjs,cjs}"
   # 原生 ESM 平台包、其依赖及包内资源由生产依赖图交付；afterPack 校验实际 import 与资源闭包。
   # 当前发布目标只保留各自平台的 better-sqlite3 预编译文件；打包包装器在依赖扫描期间隔离其它平台。
-  - '!node_modules/better-sqlite3/deps/**'
-  - '!node_modules/better-sqlite3/src/**'
-  - '!node_modules/better-sqlite3/binding.gyp'
+  - "!node_modules/better-sqlite3/deps/**"
+  - "!node_modules/better-sqlite3/src/**"
+  - "!node_modules/better-sqlite3/binding.gyp"
   # 标准 Agent 环境只需要 Node 运行二进制，编译头文件由项目工具链自己管理。
-  - '!node_modules/node-*/include/**'
+  - "!node_modules/node-*/include/**"
 
 # 原生模块（含 .node）不能从 asar 内 dlopen/exec，必须解包到 app.asar.unpacked。
 # 关闭 smartUnpack，防止 electron-builder 因发现一个原生二进制就把整个依赖目录的
@@ -91,13 +91,13 @@ asar:
   smartUnpack: false
 asarUnpack:
   # 标准编程环境使用独立 Node 二进制；与 Electron 的宿主进程隔离。
-  - '**/node_modules/node-{bin-darwin-arm64,darwin-x64,linux-x64,linux-arm64,win-x64,win-arm64}/bin/node*'
+  - "**/node_modules/node-{bin-darwin-arm64,darwin-x64,linux-x64,linux-arm64,win-x64,win-arm64}/bin/node*"
   # 只解包 dlopen 必需的原生二进制；JS loader 继续留在带完整性校验的 app.asar。
-  - '**/*.node'
+  - "**/*.node"
   # macOS 的终端后端需要独立执行 spawn-helper。
-  - '**/node_modules/@lydell/node-pty-*/prebuilds/*/spawn-helper'
+  - "**/node_modules/@lydell/node-pty-*/prebuilds/*/spawn-helper"
   # Windows ConPTY 的 DLL 与控制台进程也需要磁盘上的真实路径。
-  - '**/node_modules/@lydell/node-pty-win32-*/prebuilds/*/conpty/{conpty.dll,OpenConsole.exe}'
+  - "**/node_modules/@lydell/node-pty-win32-*/prebuilds/*/conpty/{conpty.dll,OpenConsole.exe}"
 
 mac:
   artifactName: VelarOS-Desktop-${version}-${arch}-mac.${ext}
@@ -112,7 +112,7 @@ mac:
   # Developer ID 直分发：本机钥匙串已安装该身份。forceCodeSigning 防止凭据失效时静默产出未签名安装包。
   # electron-builder 26 会自动限定 Developer ID Application 类型，identity 只写证书名称；
   # afterSign 仍会核验最终 Authority、Team ID 与 hardened runtime。
-  identity: 'zhenglian zhang (BQLV66VD9C)'
+  identity: "zhenglian zhang (BQLV66VD9C)"
   forceCodeSigning: true
   hardenedRuntime: true
   entitlements: resources/packaging/entitlements.mac.plist

@@ -105,27 +105,26 @@ test('child Person binding survives storage reopen and rejects identity replacem
   })
 })
 
-test(
-  'project binding preloads Feature knowledge internally for the next run',
-  { timeout: 30000 },
-  async (t) => {
-    let phase
-    let hasProject
-    let hasPerson
-    let calls
-    const heading = '## 确认项目与执行位置'
-    const f = await fixture(
-      t,
-      async function* (input) {
-        const selected = hasProject || hasPerson
-        assert.equal(input.instructions.split(heading).length - 1, Number(selected))
-        yield {
-          type: 'text',
-          text:
-            ++calls === 1
-              ? execute(
-                  input,
-                  `
+test('project binding preloads Feature knowledge internally for the next run', {
+  timeout: 30000,
+}, async (t) => {
+  let phase
+  let hasProject
+  let hasPerson
+  let calls
+  const heading = '## 确认项目与执行位置'
+  const f = await fixture(
+    t,
+    async function* (input) {
+      const selected = hasProject || hasPerson
+      assert.equal(input.instructions.split(heading).length - 1, Number(selected))
+      yield {
+        type: 'text',
+        text:
+          ++calls === 1
+            ? execute(
+                input,
+                `
       import assert from 'node:assert/strict';
       import {list} from 'velaros:features';
       import {commit} from 'velaros:project';
@@ -134,33 +133,32 @@ test(
       const receipt=await commit({projectRoot:process.cwd(),changes:[{path:'${phase}-project.txt',before:null,after:'${phase}'}]});
       assert.equal(receipt.status,'applied');
     `
-                )
-              : done(input, '项目工具及默认引用已核验。'),
-        }
-        yield { type: 'finish', reason: 'stop' }
-      },
-      { fixtureCapabilities: ['@velaros-ai/skill-project'] }
-    )
-    f.options.projectRoots = () => (hasProject ? [f.workspace] : [])
-    for ([phase, hasProject, hasPerson] of [
-      ['basic', false, false],
-      ['bound', true, false],
-      ['unbound', false, false],
-      ['person', false, true],
-      ['person-bound', true, true],
-    ]) {
-      calls = 0
-      const value = request(f.workspace)
-      if (!hasPerson) value.personId = null
-      const run = f.runtime.resolve('session').submit(value)
-      await run.accepted
-      await run.completed
-      assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-8)))
-      assert.equal(await readFile(join(f.workspace, `${phase}-project.txt`), 'utf8'), phase)
-    }
-    assert.ok(!JSON.stringify(f.events).includes(heading))
+              )
+            : done(input, '项目工具及默认引用已核验。'),
+      }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    { fixtureCapabilities: ['@velaros-ai/skill-project'] }
+  )
+  f.options.projectRoots = () => (hasProject ? [f.workspace] : [])
+  for ([phase, hasProject, hasPerson] of [
+    ['basic', false, false],
+    ['bound', true, false],
+    ['unbound', false, false],
+    ['person', false, true],
+    ['person-bound', true, true],
+  ]) {
+    calls = 0
+    const value = request(f.workspace)
+    if (!hasPerson) value.personId = null
+    const run = f.runtime.resolve('session').submit(value)
+    await run.accepted
+    await run.completed
+    assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-8)))
+    assert.equal(await readFile(join(f.workspace, `${phase}-project.txt`), 'utf8'), phase)
   }
-)
+  assert.ok(!JSON.stringify(f.events).includes(heading))
+})
 
 test('Person 可视化说明首选在最终答复直接展示 Mermaid', { timeout: 60000 }, async (t) => {
   const diagram = ['```mermaid', 'flowchart LR', 'A[资料] --> B[分析] --> C[结论]', '```'].join(
@@ -206,72 +204,70 @@ test('Person 可视化说明首选在最终答复直接展示 Mermaid', { timeou
   assert.equal(f.frames.length, 2)
 })
 
-test(
-  'basic execution and Person defaults ignore an unrelated invalid display definition',
-  { timeout: 30000 },
-  async (t) => {
-    const f = await fixture(
-      t,
-      async function* (input, _signal, call) {
-        yield {
-          type: 'text',
-          text:
-            call === 1
-              ? execute(
-                  input,
-                  `
+test('basic execution and Person defaults ignore an unrelated invalid display definition', {
+  timeout: 30000,
+}, async (t) => {
+  const f = await fixture(
+    t,
+    async function* (input, _signal, call) {
+      yield {
+        type: 'text',
+        text:
+          call === 1
+            ? execute(
+                input,
+                `
           import {writeFile} from 'node:fs/promises';
           await writeFile('base-work.txt','ready');
           console.log('BASE_CONTEXT_READY');
         `
-                )
-              : done(input, '基础工作已完成。'),
-        }
-        yield { type: 'finish', reason: 'stop' }
-      },
-      { fixtureCapabilities: ['@velaros-ai/skill-project'], projectRoots: () => [] }
-    )
-    const source = join(f.workspace, 'broken-display')
-    await mkdir(source)
-    await writeFile(
-      join(source, 'package.json'),
-      JSON.stringify({
-        name: 'broken-display',
-        version: '1.0.0',
-        agentSkill: { instructions: 'SKILL.md' },
-      })
-    )
-    await writeFile(join(source, 'SKILL.md'), 'Valid technical instructions.')
-    await writeFile(join(source, 'feature.json'), '{')
-    const installed = await f.options.features.runtime.install(
-      { directory: source },
-      new AbortController().signal
-    )
-    await assert.rejects(f.options.features.catalog(), SyntaxError)
-    const input = request(f.workspace, '完成基础文件任务')
-    input.personId = null
-    const run = f.runtime.resolve('session').submit(input)
-    await run.accepted
-    await run.completed
-    assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-8)))
-    assert.equal(await readFile(join(f.workspace, 'base-work.txt'), 'utf8'), 'ready')
-    assert.match(JSON.stringify(f.frames), /BASE_CONTEXT_READY/u)
-    assert.equal(
-      (await f.options.features.runtime.list()).find(
-        (item) => item.manifest.name === installed.manifest.name
-      )?.generation,
-      installed.generation
-    )
-    const personRun = f.runtime
-      .resolve('session')
-      .submit(request(f.workspace, '使用默认项目能力继续'))
-    await personRun.accepted
-    await personRun.completed
-    assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-8)))
-    assert.match(f.frames.at(-1).instructions, /## 确认项目与执行位置/u)
-    await assert.rejects(f.options.features.catalog(), SyntaxError)
-  }
-)
+              )
+            : done(input, '基础工作已完成。'),
+      }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    { fixtureCapabilities: ['@velaros-ai/skill-project'], projectRoots: () => [] }
+  )
+  const source = join(f.workspace, 'broken-display')
+  await mkdir(source)
+  await writeFile(
+    join(source, 'package.json'),
+    JSON.stringify({
+      name: 'broken-display',
+      version: '1.0.0',
+      agentSkill: { instructions: 'SKILL.md' },
+    })
+  )
+  await writeFile(join(source, 'SKILL.md'), 'Valid technical instructions.')
+  await writeFile(join(source, 'feature.json'), '{')
+  const installed = await f.options.features.runtime.install(
+    { directory: source },
+    new AbortController().signal
+  )
+  await assert.rejects(f.options.features.catalog(), SyntaxError)
+  const input = request(f.workspace, '完成基础文件任务')
+  input.personId = null
+  const run = f.runtime.resolve('session').submit(input)
+  await run.accepted
+  await run.completed
+  assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-8)))
+  assert.equal(await readFile(join(f.workspace, 'base-work.txt'), 'utf8'), 'ready')
+  assert.match(JSON.stringify(f.frames), /BASE_CONTEXT_READY/u)
+  assert.equal(
+    (await f.options.features.runtime.list()).find(
+      (item) => item.manifest.name === installed.manifest.name
+    )?.generation,
+    installed.generation
+  )
+  const personRun = f.runtime
+    .resolve('session')
+    .submit(request(f.workspace, '使用默认项目能力继续'))
+  await personRun.accepted
+  await personRun.completed
+  assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-8)))
+  assert.match(f.frames.at(-1).instructions, /## 确认项目与执行位置/u)
+  await assert.rejects(f.options.features.catalog(), SyntaxError)
+})
 
 // HTTP 夹具遵循实际发送的协议；原生响应通过 done 回执收尾，文本响应携带当前帧控制标记。
 function reviewResponse(phase) {
@@ -388,376 +384,360 @@ function completionDelta(body, text) {
   return { role: 'assistant', content: done({ protocol }, text) }
 }
 
-test(
-  'Desktop provider models complete through the current Platform protocol over a real HTTP stream',
-  { timeout: 15000 },
-  async (t) => {
-    const received = []
-    const server = createServer(async (req, res) => {
-      const parts = []
-      for await (const part of req) parts.push(part)
-      const body = JSON.parse(Buffer.concat(parts).toString())
-      received.push(body)
-      res.writeHead(200, { 'content-type': 'text/event-stream' })
-      const base = {
-        id: 'test-stream',
-        object: 'chat.completion.chunk',
-        created: 1,
-        model: 'deepseek-chat',
-      }
-      res.write(
-        `data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta: completionDelta(body, 'HTTP provider answer'), finish_reason: null }] })}\n\n`
-      )
-      res.write(
-        `data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta: {}, finish_reason: body.tools?.length ? 'tool_calls' : 'stop' }], usage: { prompt_tokens: 1000, completion_tokens: 20, total_tokens: 1020, prompt_tokens_details: { cached_tokens: 600 } } })}\n\n`
-      )
-      res.end('data: [DONE]\n\n')
-    })
-    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
-    t.after(() => new Promise((resolve) => server.close(resolve)))
-    const { createModelRuntimeComposition } = await import('@velaros-ai/velaros/model')
-    const composition = createModelRuntimeComposition({
-      environment: {},
-      providerScripts: { configPaths: [] },
-    })
-    const provider = composition.modelAdapterRegistry.createLanguageModelFactory({
-      provider: 'deepseek',
-      apiKey: 'test-key',
-      baseURL: `http://127.0.0.1:${server.address().port}/v1`,
-    })
-    const configuration = createConversationConfiguration({
-      read: () => ({
-        chat: { provider: 'deepseek', model: 'deepseek-chat' },
-        system: {
-          advancedRuntime: {
-            permissionConfirmationMode: 'standard-open',
-          },
-        },
-      }),
-      selectModel: (chat) => chat,
-      modelResolver: {
-        resolve: async () => ({
-          providerId: 'deepseek',
-          model: 'deepseek-chat',
-          contextWindow: 128000,
-          provider,
-        }),
-      },
-    })
-    const f = await fixture(t, async function* () {}, {
-      configure: (request, signal) => configuration.configure(request, signal),
-    })
-    const run = f.runtime.resolve('session').submit(request(f.workspace, '回答一句话'))
-    await run.accepted
-    await run.completed
-    assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
-    assert(received.length > 0)
-    assert(
-      received
-        .filter((body) => !httpMaterial(body))
-        .every((body) =>
-          ['exec', 'done'].every((name) => body.tools?.some((tool) => tool.function?.name === name))
-        ),
-      'Desktop offers execution and explicit completion in the current native protocol'
-    )
-    assert.equal(received.filter((body) => httpMaterial(body)).length, 0)
-    assert.equal(received.length, 1, 'standard delivery uses one business request')
-    assert(
-      f.events.some(
-        (event) =>
-          event.payload?.phase === 'accepted' && event.payload.text.includes('HTTP provider answer')
-      )
-    )
-    const telemetry = f.events.findLast(
-      (event) => event.payload?.kind === 'usage-telemetry'
-    )?.payload
-    assert.equal(telemetry?.inputTokens, 1000)
-    assert.equal(telemetry?.scope, 'chat')
-    // 供应商报告的前缀缓存命中随用量带到界面，费用按缓存价算那一截
-    assert.equal(telemetry?.cacheReadInputTokens, 600)
-    const usage = f.events.find(
-      (event) => event.payload?.kind === 'context-usage-estimate'
-    )?.payload
-    assert.equal(usage?.estimatedTokens, 1000)
-    assert.equal(usage?.contextWindow, 128000)
-    assert.equal(usage?.usableContextWindow, 128000 - 12000 - 4096)
-    assert.equal(usage?.reservedOutputTokens, 12000 + 4096)
-    assert.equal(usage?.percent, (1000 / (128000 - 12000 - 4096)) * 100)
-
-    // 同一 Desktop 适配器的真实 HTTP 请求必须包含动态区和当前协议，不能只发送稳定正文。
-    const wireRequest = {
-      instructions: 'stable instructions',
-      materials: [],
-      compiledPrompt: 'STABLE-FRAME-PROBE',
-      dynamic: { id: 'observation-wire-proof', text: 'CURRENT-OBSERVATION-PROBE' },
-      protocol: '当前帧标记：@@swireproof。普通文本回复以当前标记结束。',
-      response: { type: 'text' },
-      mode: 'work',
-      outputTokens: 512,
+test('Desktop provider models complete through the current Platform protocol over a real HTTP stream', {
+  timeout: 15000,
+}, async (t) => {
+  const received = []
+  const server = createServer(async (req, res) => {
+    const parts = []
+    for await (const part of req) parts.push(part)
+    const body = JSON.parse(Buffer.concat(parts).toString())
+    received.push(body)
+    res.writeHead(200, { 'content-type': 'text/event-stream' })
+    const base = {
+      id: 'test-stream',
+      object: 'chat.completion.chunk',
+      created: 1,
+      model: 'deepseek-chat',
     }
-    const wireModel = (
-      await configuration.configure({ sessionId: 'wire-proof' }, new AbortController().signal)
-    ).model
-    await Array.fromAsync(wireModel.stream(wireRequest, new AbortController().signal))
-    assert.equal(received.length, 2)
-    const wireMessages = JSON.stringify(received[1].messages)
-    for (const value of [
-      wireRequest.compiledPrompt,
-      wireRequest.dynamic.text,
-      wireRequest.protocol,
-    ])
-      assert(wireMessages.includes(value), `the actual provider messages must contain ${value}`)
-    assert.equal(wireRequest.compiledPrompt, 'STABLE-FRAME-PROBE')
-  }
-)
+    res.write(
+      `data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta: completionDelta(body, 'HTTP provider answer'), finish_reason: null }] })}\n\n`
+    )
+    res.write(
+      `data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta: {}, finish_reason: body.tools?.length ? 'tool_calls' : 'stop' }], usage: { prompt_tokens: 1000, completion_tokens: 20, total_tokens: 1020, prompt_tokens_details: { cached_tokens: 600 } } })}\n\n`
+    )
+    res.end('data: [DONE]\n\n')
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => new Promise((resolve) => server.close(resolve)))
+  const { createModelRuntimeComposition } = await import('@velaros-ai/velaros/model')
+  const composition = createModelRuntimeComposition({
+    environment: {},
+    providerScripts: { configPaths: [] },
+  })
+  const provider = composition.modelAdapterRegistry.createLanguageModelFactory({
+    provider: 'deepseek',
+    apiKey: 'test-key',
+    baseURL: `http://127.0.0.1:${server.address().port}/v1`,
+  })
+  const configuration = createConversationConfiguration({
+    read: () => ({
+      chat: { provider: 'deepseek', model: 'deepseek-chat' },
+      system: {
+        advancedRuntime: {
+          permissionConfirmationMode: 'standard-open',
+        },
+      },
+    }),
+    selectModel: (chat) => chat,
+    modelResolver: {
+      resolve: async () => ({
+        providerId: 'deepseek',
+        model: 'deepseek-chat',
+        contextWindow: 128000,
+        provider,
+      }),
+    },
+  })
+  const f = await fixture(t, async function* () {}, {
+    configure: (request, signal) => configuration.configure(request, signal),
+  })
+  const run = f.runtime.resolve('session').submit(request(f.workspace, '回答一句话'))
+  await run.accepted
+  await run.completed
+  assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
+  assert(received.length > 0)
+  assert(
+    received
+      .filter((body) => !httpMaterial(body))
+      .every((body) =>
+        ['exec', 'done'].every((name) => body.tools?.some((tool) => tool.function?.name === name))
+      ),
+    'Desktop offers execution and explicit completion in the current native protocol'
+  )
+  assert.equal(received.filter((body) => httpMaterial(body)).length, 0)
+  assert.equal(received.length, 1, 'standard delivery uses one business request')
+  assert(
+    f.events.some(
+      (event) =>
+        event.payload?.phase === 'accepted' && event.payload.text.includes('HTTP provider answer')
+    )
+  )
+  const telemetry = f.events.findLast((event) => event.payload?.kind === 'usage-telemetry')?.payload
+  assert.equal(telemetry?.inputTokens, 1000)
+  assert.equal(telemetry?.scope, 'chat')
+  // 供应商报告的前缀缓存命中随用量带到界面，费用按缓存价算那一截
+  assert.equal(telemetry?.cacheReadInputTokens, 600)
+  const usage = f.events.find((event) => event.payload?.kind === 'context-usage-estimate')?.payload
+  assert.equal(usage?.estimatedTokens, 1000)
+  assert.equal(usage?.contextWindow, 128000)
+  assert.equal(usage?.usableContextWindow, 128000 - 12000 - 4096)
+  assert.equal(usage?.reservedOutputTokens, 12000 + 4096)
+  assert.equal(usage?.percent, (1000 / (128000 - 12000 - 4096)) * 100)
 
-test(
-  'native JSON, Node execution and widget projection preserve blobs while nested templates consume escapes',
-  { timeout: 20000 },
-  async (t) => {
-    const html = await readFile(join(import.meta.dirname, 'fixtures/nested-form.html'), 'utf8')
-    const innerScript = String.raw`<script>window.lines = ['a', 'b'].join('\n');</script>`
-    const doubledPattern = String.raw`<input pattern="[0-9\\-+]{6,24}">`
-    const save = "import {writeFile} from 'node:fs/promises';"
-    const programs = [
-      `${save}const html = \`${
-        innerScript
-      }\`;await writeFile("nested.html", html);export default {saved:true}`,
-      `${save}const html = String.raw\`${
-        doubledPattern
-      }\`;await writeFile("raw.html", html);export default {saved:true}`,
-      save +
-        String.raw`import {blobs} from 'velaros:program';import {show} from 'velaros:widget';import {Script} from 'node:vm';
+  // 同一 Desktop 适配器的真实 HTTP 请求必须包含动态区和当前协议，不能只发送稳定正文。
+  const wireRequest = {
+    instructions: 'stable instructions',
+    materials: [],
+    compiledPrompt: 'STABLE-FRAME-PROBE',
+    dynamic: { id: 'observation-wire-proof', text: 'CURRENT-OBSERVATION-PROBE' },
+    protocol: '当前帧标记：@@swireproof。普通文本回复以当前标记结束。',
+    response: { type: 'text' },
+    mode: 'work',
+    outputTokens: 512,
+  }
+  const wireModel = (
+    await configuration.configure({ sessionId: 'wire-proof' }, new AbortController().signal)
+  ).model
+  await Array.fromAsync(wireModel.stream(wireRequest, new AbortController().signal))
+  assert.equal(received.length, 2)
+  const wireMessages = JSON.stringify(received[1].messages)
+  for (const value of [wireRequest.compiledPrompt, wireRequest.dynamic.text, wireRequest.protocol])
+    assert(wireMessages.includes(value), `the actual provider messages must contain ${value}`)
+  assert.equal(wireRequest.compiledPrompt, 'STABLE-FRAME-PROBE')
+})
+
+test('native JSON, Node execution and widget projection preserve blobs while nested templates consume escapes', {
+  timeout: 20000,
+}, async (t) => {
+  const html = await readFile(join(import.meta.dirname, 'fixtures/nested-form.html'), 'utf8')
+  const innerScript = String.raw`<script>window.lines = ['a', 'b'].join('\n');</script>`
+  const doubledPattern = String.raw`<input pattern="[0-9\\-+]{6,24}">`
+  const save = "import {writeFile} from 'node:fs/promises';"
+  const programs = [
+    `${save}const html = \`${
+      innerScript
+    }\`;await writeFile("nested.html", html);export default {saved:true}`,
+    `${save}const html = String.raw\`${
+      doubledPattern
+    }\`;await writeFile("raw.html", html);export default {saved:true}`,
+    save +
+      String.raw`import {blobs} from 'velaros:program';import {show} from 'velaros:widget';import {Script} from 'node:vm';
       const html = blobs.form;
       for (const match of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) new Script(match[1]);
       for (const match of html.matchAll(/pattern="([^"]+)"/g)) new RegExp(match[1], 'v');
       await writeFile('form.html', html);await show({title:'Nested form regression',code:html});
       export default {validated:true,characters:html.length};`,
-    ]
-    let businessCalls = 0
-    const receivedPrograms = []
-    const server = createServer(async (req, res) => {
-      const parts = []
-      for await (const part of req) parts.push(part)
-      const body = JSON.parse(Buffer.concat(parts).toString())
-      let delta = completionDelta(body, '已检查生成结果')
-      if (!httpMaterial(body) && businessCalls < programs.length) {
-        const index = businessCalls++
-        assert(body.tools.some((tool) => tool.function.name === 'blobs'))
-        assert(body.tools.some((tool) => tool.function.name === 'exec'))
-        const call = (name, args) => ({
-          index: name === 'blobs' ? 0 : index === 2 ? 1 : 0,
-          id: `${name}-${index}`,
-          type: 'function',
-          function: { name, arguments: JSON.stringify(args) },
-        })
-        const exec = call('exec', { code: programs[index] })
-        receivedPrograms.push(JSON.parse(exec.function.arguments).code)
-        delta = {
-          role: 'assistant',
-          tool_calls: index === 2 ? [call('blobs', { name: 'form', text: html }), exec] : [exec],
-        }
+  ]
+  let businessCalls = 0
+  const receivedPrograms = []
+  const server = createServer(async (req, res) => {
+    const parts = []
+    for await (const part of req) parts.push(part)
+    const body = JSON.parse(Buffer.concat(parts).toString())
+    let delta = completionDelta(body, '已检查生成结果')
+    if (!httpMaterial(body) && businessCalls < programs.length) {
+      const index = businessCalls++
+      assert(body.tools.some((tool) => tool.function.name === 'blobs'))
+      assert(body.tools.some((tool) => tool.function.name === 'exec'))
+      const call = (name, args) => ({
+        index: name === 'blobs' ? 0 : index === 2 ? 1 : 0,
+        id: `${name}-${index}`,
+        type: 'function',
+        function: { name, arguments: JSON.stringify(args) },
+      })
+      const exec = call('exec', { code: programs[index] })
+      receivedPrograms.push(JSON.parse(exec.function.arguments).code)
+      delta = {
+        role: 'assistant',
+        tool_calls: index === 2 ? [call('blobs', { name: 'form', text: html }), exec] : [exec],
       }
-      res.writeHead(200, { 'content-type': 'text/event-stream' })
-      const base = {
-        id: 'escaping-test',
-        object: 'chat.completion.chunk',
-        created: 1,
+    }
+    res.writeHead(200, { 'content-type': 'text/event-stream' })
+    const base = {
+      id: 'escaping-test',
+      object: 'chat.completion.chunk',
+      created: 1,
+      model: 'deepseek-chat',
+    }
+    res.write(
+      `data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta, finish_reason: null }] })}\n\n`
+    )
+    res.write(
+      `data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta: {}, finish_reason: delta.tool_calls ? 'tool_calls' : 'stop' }], usage: { prompt_tokens: 1000, completion_tokens: 100, total_tokens: 1100 } })}\n\n`
+    )
+    res.end('data: [DONE]\n\n')
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => new Promise((resolve) => server.close(resolve)))
+  const { createModelRuntimeComposition } = await import('@velaros-ai/velaros/model')
+  const composition = createModelRuntimeComposition({
+    environment: {},
+    providerScripts: { configPaths: [] },
+  })
+  const provider = composition.modelAdapterRegistry.createLanguageModelFactory({
+    provider: 'deepseek',
+    apiKey: 'test-key',
+    baseURL: `http://127.0.0.1:${server.address().port}/v1`,
+  })
+  const configuration = createConversationConfiguration({
+    read: () => ({
+      chat: { provider: 'deepseek', model: 'deepseek-chat' },
+      system: { advancedRuntime: { permissionConfirmationMode: 'standard-open' } },
+    }),
+    selectModel: (chat) => chat,
+    modelResolver: {
+      resolve: async () => ({
+        providerId: 'deepseek',
         model: 'deepseek-chat',
-      }
-      res.write(
-        `data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta, finish_reason: null }] })}\n\n`
-      )
-      res.write(
-        `data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta: {}, finish_reason: delta.tool_calls ? 'tool_calls' : 'stop' }], usage: { prompt_tokens: 1000, completion_tokens: 100, total_tokens: 1100 } })}\n\n`
-      )
-      res.end('data: [DONE]\n\n')
-    })
-    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
-    t.after(() => new Promise((resolve) => server.close(resolve)))
-    const { createModelRuntimeComposition } = await import('@velaros-ai/velaros/model')
-    const composition = createModelRuntimeComposition({
-      environment: {},
-      providerScripts: { configPaths: [] },
-    })
-    const provider = composition.modelAdapterRegistry.createLanguageModelFactory({
-      provider: 'deepseek',
-      apiKey: 'test-key',
-      baseURL: `http://127.0.0.1:${server.address().port}/v1`,
-    })
-    const configuration = createConversationConfiguration({
-      read: () => ({
-        chat: { provider: 'deepseek', model: 'deepseek-chat' },
-        system: { advancedRuntime: { permissionConfirmationMode: 'standard-open' } },
+        contextWindow: 128000,
+        provider,
       }),
-      selectModel: (chat) => chat,
-      modelResolver: {
-        resolve: async () => ({
-          providerId: 'deepseek',
-          model: 'deepseek-chat',
-          contextWindow: 128000,
-          provider,
-        }),
-      },
-    })
-    const f = await fixture(t, async function* () {}, {
-      configure: (request, signal) => configuration.configure(request, signal),
-    })
-    const run = f.runtime.resolve('session').submit(request(f.workspace, '验证嵌套脚本和原文绑定'))
-    await run.accepted
-    await run.completed
-    assert.deepEqual(
-      receivedPrograms,
-      programs,
-      'JSON transport preserves each supplied source exactly'
-    )
-    const nested = await readFile(join(f.workspace, 'nested.html'), 'utf8')
-    assert.equal(
-      nested,
-      innerScript.replaceAll(String.raw`\n`, '\n'),
-      'the outer JavaScript template consumes the inner newline escape'
-    )
-    assert.throws(() => new Script(nested.match(/<script>([\s\S]*?)<\/script>/)[1]), SyntaxError)
-    const raw = await readFile(join(f.workspace, 'raw.html'), 'utf8')
-    assert.equal(raw, doubledPattern, 'String.raw preserves excess escaping too')
-    assert.throws(() => new RegExp(raw.match(/pattern="([^"]+)"/)[1], 'v'), SyntaxError)
-    assert.equal(await readFile(join(f.workspace, 'form.html'), 'utf8'), html)
-    const widget = f.events.find((event) => event.kind === 'conversation-widget')
-    assert.equal(widget?.payload.code, html, JSON.stringify(f.events.slice(-8)))
-    assert.equal(f.events.at(-1).payload.kind, 'done')
-  }
-)
+    },
+  })
+  const f = await fixture(t, async function* () {}, {
+    configure: (request, signal) => configuration.configure(request, signal),
+  })
+  const run = f.runtime.resolve('session').submit(request(f.workspace, '验证嵌套脚本和原文绑定'))
+  await run.accepted
+  await run.completed
+  assert.deepEqual(
+    receivedPrograms,
+    programs,
+    'JSON transport preserves each supplied source exactly'
+  )
+  const nested = await readFile(join(f.workspace, 'nested.html'), 'utf8')
+  assert.equal(
+    nested,
+    innerScript.replaceAll(String.raw`\n`, '\n'),
+    'the outer JavaScript template consumes the inner newline escape'
+  )
+  assert.throws(() => new Script(nested.match(/<script>([\s\S]*?)<\/script>/)[1]), SyntaxError)
+  const raw = await readFile(join(f.workspace, 'raw.html'), 'utf8')
+  assert.equal(raw, doubledPattern, 'String.raw preserves excess escaping too')
+  assert.throws(() => new RegExp(raw.match(/pattern="([^"]+)"/)[1], 'v'), SyntaxError)
+  assert.equal(await readFile(join(f.workspace, 'form.html'), 'utf8'), html)
+  const widget = f.events.find((event) => event.kind === 'conversation-widget')
+  assert.equal(widget?.payload.code, html, JSON.stringify(f.events.slice(-8)))
+  assert.equal(f.events.at(-1).payload.kind, 'done')
+})
 
-test(
-  'unknown model capacity learns a real HTTP context rejection and recovers within the same run',
-  { timeout: 15000 },
-  async (t) => {
-    const received = []
-    const server = createServer(async (req, res) => {
-      const body = JSON.parse(Buffer.concat(await Array.fromAsync(req)).toString())
-      received.push(body)
-      if (received.length === 1) {
-        res.writeHead(400, { 'content-type': 'application/json' })
-        res.end(
-          JSON.stringify({
-            error: {
-              code: 'context_length_exceeded',
-              message:
-                "This model's maximum context length is 160000 tokens. You requested 180000 tokens.",
-              type: 'invalid_request_error',
-            },
-          })
-        )
-        return
-      }
-      res.writeHead(200, { 'content-type': 'text/event-stream' })
-      const chunk = {
-        id: 'recovered',
-        object: 'chat.completion.chunk',
-        created: 1,
-        model: 'private-alias',
-      }
-      res.write(
-        `data: ${JSON.stringify({ ...chunk, choices: [{ index: 0, delta: completionDelta(body, 'Recovered answer'), finish_reason: null }] })}\n\n`
-      )
-      res.write(
-        `data: ${JSON.stringify({ ...chunk, choices: [{ index: 0, delta: {}, finish_reason: body.tools?.length ? 'tool_calls' : 'stop' }], usage: { prompt_tokens: 1000, completion_tokens: 20, total_tokens: 1020 } })}\n\n`
-      )
-      res.end('data: [DONE]\n\n')
-    })
-    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
-    t.after(
-      () =>
-        new Promise((resolve) => {
-          server.close(resolve)
-          server.closeAllConnections()
-        })
-    )
-    const { createModelRuntimeComposition } = await import('@velaros-ai/velaros/model')
-    const composition = createModelRuntimeComposition({
-      environment: {},
-      providerScripts: { configPaths: [] },
-    })
-    const baseURL = `http://127.0.0.1:${server.address().port}/v1`
-    const provider = composition.modelAdapterRegistry.createLanguageModelFactory({
-      provider: 'deepseek',
-      apiKey: 'test-key',
-      baseURL,
-    })
-    let selectedBaseURL = baseURL
-    const configuration = createConversationConfiguration({
-      read: () => ({
-        chat: { provider: 'private', model: 'private-alias', baseURL: selectedBaseURL },
-        system: {
-          advancedRuntime: {
-            permissionConfirmationMode: 'standard-open',
+test('unknown model capacity learns a real HTTP context rejection and recovers within the same run', {
+  timeout: 15000,
+}, async (t) => {
+  const received = []
+  const server = createServer(async (req, res) => {
+    const body = JSON.parse(Buffer.concat(await Array.fromAsync(req)).toString())
+    received.push(body)
+    if (received.length === 1) {
+      res.writeHead(400, { 'content-type': 'application/json' })
+      res.end(
+        JSON.stringify({
+          error: {
+            code: 'context_length_exceeded',
+            message:
+              "This model's maximum context length is 160000 tokens. You requested 180000 tokens.",
+            type: 'invalid_request_error',
           },
-        },
-      }),
-      selectModel: (chat) => chat,
-      modelResolver: {
-        resolve: async () => ({ providerId: 'private', model: 'private-alias', provider }),
-      },
-    })
-    const signal = new AbortController().signal
-    const before = await configuration.configure({ sessionId: 'session' }, signal)
-    assert.equal(before.model.limits.contextTokens, 1_000_000)
-    assert.equal(before.model.limits.contextWindowEstimated, true)
-    const f = await fixture(t, async function* () {}, {
-      configure: (request, signal) => configuration.configure(request, signal),
-    })
-    const run = f.runtime.resolve('session').submit(request(f.workspace, '检查恢复'))
-    await run.accepted
-    await run.completed
-    assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
-    assert.equal(received.length, 3, 'one rejection, one maintenance and a rebuilt request')
-    assert.deepEqual(
-      received[1].tools.map((tool) => tool.function.name),
-      ['list', 'read', 'submit']
-    )
-    assert(httpMaterial(received[1], 'context-maintenance'))
-    assert(received[2].tools.some((tool) => tool.function.name === 'done'))
-    assert(
-      f.events.some(
-        ({ payload }) => payload?.kind === 'phase' && payload.teamPhase === 'collecting-context'
-      ),
-      'render actual context maintenance as context compression'
-    )
-    assert(
-      f.events.some(
-        ({ payload }) => payload?.kind === 'usage-telemetry' && payload.scope === 'auxiliary'
-      ),
-      'keep the compression request separate from normal chat usage'
-    )
-    assert(
-      f.events.some(
-        (event) =>
-          event.payload?.phase === 'accepted' && event.payload.text.includes('Recovered answer')
+        })
       )
+      return
+    }
+    res.writeHead(200, { 'content-type': 'text/event-stream' })
+    const chunk = {
+      id: 'recovered',
+      object: 'chat.completion.chunk',
+      created: 1,
+      model: 'private-alias',
+    }
+    res.write(
+      `data: ${JSON.stringify({ ...chunk, choices: [{ index: 0, delta: completionDelta(body, 'Recovered answer'), finish_reason: null }] })}\n\n`
     )
-    const usage = f.events.find(
-      (event) => event.payload?.kind === 'context-usage-estimate'
-    )?.payload
-    assert.equal(usage.contextWindow, 160_000)
-    assert.equal(usage.usableContextWindow, 160_000 - 12_000 - 4096)
-    assert.equal(usage.contextWindowEstimated, undefined)
-    const next = await configuration.configure({ sessionId: 'session' }, signal)
-    assert.equal(
-      next.model.limits.contextTokens,
-      160_000,
-      'next submission reuses the learned maximum'
+    res.write(
+      `data: ${JSON.stringify({ ...chunk, choices: [{ index: 0, delta: {}, finish_reason: body.tools?.length ? 'tool_calls' : 'stop' }], usage: { prompt_tokens: 1000, completion_tokens: 20, total_tokens: 1020 } })}\n\n`
     )
-    const separate = await configuration.configure({ sessionId: 'another-session' }, signal)
-    assert.equal(separate.model.limits.contextTokens, 1_000_000)
-    selectedBaseURL = `${baseURL}/another-route`
-    const changed = await configuration.configure({ sessionId: 'session' }, signal)
-    assert.equal(
-      changed.model.limits.contextTokens,
-      1_000_000,
-      'changed connection does not inherit a different route maximum'
+    res.end('data: [DONE]\n\n')
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(
+    () =>
+      new Promise((resolve) => {
+        server.close(resolve)
+        server.closeAllConnections()
+      })
+  )
+  const { createModelRuntimeComposition } = await import('@velaros-ai/velaros/model')
+  const composition = createModelRuntimeComposition({
+    environment: {},
+    providerScripts: { configPaths: [] },
+  })
+  const baseURL = `http://127.0.0.1:${server.address().port}/v1`
+  const provider = composition.modelAdapterRegistry.createLanguageModelFactory({
+    provider: 'deepseek',
+    apiKey: 'test-key',
+    baseURL,
+  })
+  let selectedBaseURL = baseURL
+  const configuration = createConversationConfiguration({
+    read: () => ({
+      chat: { provider: 'private', model: 'private-alias', baseURL: selectedBaseURL },
+      system: {
+        advancedRuntime: {
+          permissionConfirmationMode: 'standard-open',
+        },
+      },
+    }),
+    selectModel: (chat) => chat,
+    modelResolver: {
+      resolve: async () => ({ providerId: 'private', model: 'private-alias', provider }),
+    },
+  })
+  const signal = new AbortController().signal
+  const before = await configuration.configure({ sessionId: 'session' }, signal)
+  assert.equal(before.model.limits.contextTokens, 1_000_000)
+  assert.equal(before.model.limits.contextWindowEstimated, true)
+  const f = await fixture(t, async function* () {}, {
+    configure: (request, signal) => configuration.configure(request, signal),
+  })
+  const run = f.runtime.resolve('session').submit(request(f.workspace, '检查恢复'))
+  await run.accepted
+  await run.completed
+  assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
+  assert.equal(received.length, 3, 'one rejection, one maintenance and a rebuilt request')
+  assert.deepEqual(
+    received[1].tools.map((tool) => tool.function.name),
+    ['list', 'read', 'submit']
+  )
+  assert(httpMaterial(received[1], 'context-maintenance'))
+  assert(received[2].tools.some((tool) => tool.function.name === 'done'))
+  assert(
+    f.events.some(
+      ({ payload }) => payload?.kind === 'phase' && payload.teamPhase === 'collecting-context'
+    ),
+    'render actual context maintenance as context compression'
+  )
+  assert(
+    f.events.some(
+      ({ payload }) => payload?.kind === 'usage-telemetry' && payload.scope === 'auxiliary'
+    ),
+    'keep the compression request separate from normal chat usage'
+  )
+  assert(
+    f.events.some(
+      (event) =>
+        event.payload?.phase === 'accepted' && event.payload.text.includes('Recovered answer')
     )
-  }
-)
+  )
+  const usage = f.events.find((event) => event.payload?.kind === 'context-usage-estimate')?.payload
+  assert.equal(usage.contextWindow, 160_000)
+  assert.equal(usage.usableContextWindow, 160_000 - 12_000 - 4096)
+  assert.equal(usage.contextWindowEstimated, undefined)
+  const next = await configuration.configure({ sessionId: 'session' }, signal)
+  assert.equal(
+    next.model.limits.contextTokens,
+    160_000,
+    'next submission reuses the learned maximum'
+  )
+  const separate = await configuration.configure({ sessionId: 'another-session' }, signal)
+  assert.equal(separate.model.limits.contextTokens, 1_000_000)
+  selectedBaseURL = `${baseURL}/another-route`
+  const changed = await configuration.configure({ sessionId: 'session' }, signal)
+  assert.equal(
+    changed.model.limits.contextTokens,
+    1_000_000,
+    'changed connection does not inherit a different route maximum'
+  )
+})
 
 const marker = (request) => {
   // 整理支线带有父任务的历史协议；只有最后一段宿主协议属于当前帧。
@@ -821,72 +801,67 @@ function completeFakeHandle(handle) {
   return handle
 }
 
-test(
-  'Desktop console keeps a managed server alive after completion and rejects other-session control',
-  { timeout: 20000 },
-  async (t) => {
-    const command = `${JSON.stringify(process.execPath)} -e "setInterval(()=>console.log('console-alive'),200)"`
-    const f = await fixture(t, async function* (input, _signal, call) {
-      yield {
-        type: 'text',
-        text:
-          call === 1
-            ? execute(
-                input,
-                `
+test('Desktop console keeps a managed server alive after completion and rejects other-session control', {
+  timeout: 20000,
+}, async (t) => {
+  const command = `${JSON.stringify(process.execPath)} -e "setInterval(()=>console.log('console-alive'),200)"`
+  const f = await fixture(t, async function* (input, _signal, call) {
+    yield {
+      type: 'text',
+      text:
+        call === 1
+          ? execute(
+              input,
+              `
       import * as c from 'velaros:console';
       console.log(await c.list());
       console.log(await c.start({command:${JSON.stringify(command)}}));
     `
-              )
-            : done(input, 'Server remains available in Background Tasks'),
-      }
-      yield { type: 'finish', reason: 'stop' }
-    })
-    const run = f.runtime
-      .resolve('session')
-      .submit(request(f.workspace, 'Start a persistent server'))
-    await run.accepted
-    await run.completed
-    assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-6)))
-    const tasks = await f.shells.listBackgroundTasks({
-      sessionId: 'session',
-      onlyRunning: true,
-    })
-    assert.equal(tasks.length, 1, f.frames[1]?.compiledPrompt)
-    const taskId = tasks[0].id
-    let output = ''
-    for (let attempt = 0; attempt < 30 && !output.includes('console-alive'); attempt++) {
-      output = (await f.shells.readConsoleOutput({ sessionId: 'session', taskId })).text
-      if (!output.includes('console-alive'))
-        await new Promise((resolve) => setTimeout(resolve, 100))
+            )
+          : done(input, 'Server remains available in Background Tasks'),
     }
-    assert.match(output, /console-alive/)
-    await assert.rejects(
-      f.shells.terminateBackgroundTask({
-        sessionId: 'foreign',
-        taskId,
-        force: true,
-      }),
-      /不属于/
-    )
-    const stopped = await f.shells.terminateBackgroundTask({
-      sessionId: 'session',
+    yield { type: 'finish', reason: 'stop' }
+  })
+  const run = f.runtime.resolve('session').submit(request(f.workspace, 'Start a persistent server'))
+  await run.accepted
+  await run.completed
+  assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-6)))
+  const tasks = await f.shells.listBackgroundTasks({
+    sessionId: 'session',
+    onlyRunning: true,
+  })
+  assert.equal(tasks.length, 1, f.frames[1]?.compiledPrompt)
+  const taskId = tasks[0].id
+  let output = ''
+  for (let attempt = 0; attempt < 30 && !output.includes('console-alive'); attempt++) {
+    output = (await f.shells.readConsoleOutput({ sessionId: 'session', taskId })).text
+    if (!output.includes('console-alive')) await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  assert.match(output, /console-alive/)
+  await assert.rejects(
+    f.shells.terminateBackgroundTask({
+      sessionId: 'foreign',
       taskId,
       force: true,
-    })
-    assert.equal(stopped.terminated, true)
-    assert.equal(
-      (
-        await f.shells.listBackgroundTasks({
-          sessionId: 'session',
-          onlyRunning: true,
-        })
-      ).length,
-      0
-    )
-  }
-)
+    }),
+    /不属于/
+  )
+  const stopped = await f.shells.terminateBackgroundTask({
+    sessionId: 'session',
+    taskId,
+    force: true,
+  })
+  assert.equal(stopped.terminated, true)
+  assert.equal(
+    (
+      await f.shells.listBackgroundTasks({
+        sessionId: 'session',
+        onlyRunning: true,
+      })
+    ).length,
+    0
+  )
+})
 
 async function fixture(t, generate, overrides = {}) {
   const directory = await realpath(await mkdtemp(join(tmpdir(), 'desktop-runtime-')))
@@ -1021,347 +996,342 @@ async function fixture(t, generate, overrides = {}) {
   }
 }
 
-test(
-  'Person changes preserve visible handoff with fresh private execution storage',
-  { timeout: 30000 },
-  async (t) => {
-    const people = ['ALPHA', 'BETA'].map((name, index) => ({
-      ...ConversationFixturePerson,
-      id: index ? 'b465f852-1058-40db-a254-cff6906c55b5' : ConversationFixturePerson.id,
-      name,
-      configuration: { ...ConversationFixturePerson.configuration, instructions: `${name}_SKILL` },
-    }))
-    let phase = 0
-    const calls = new Map()
-    const f = await fixture(
-      t,
-      async function* (input) {
-        const person = people[phase === 1 ? 1 : 0]
-        assert(input.instructions.includes(`${person.name}_SKILL`))
-        assert(!input.instructions.includes(`${person.name === 'ALPHA' ? 'BETA' : 'ALPHA'}_SKILL`))
-        const count = (calls.get(phase) ?? 0) + 1
-        calls.set(phase, count)
-        const frame = JSON.stringify(input)
-        if (phase > 0) {
-          assert(!frame.includes('PHASE_0_INTERNAL_EXECUTION'), frame)
-          assert(input.instructions.includes('visible-answer-0'))
-        }
-        if (phase >= 2) assert(!frame.includes('PHASE_1_INTERNAL_EXECUTION'), frame)
-        if (phase === 3) assert(frame.includes('PHASE_2_INTERNAL_EXECUTION'))
+test('Person changes preserve visible handoff with fresh private execution storage', {
+  timeout: 30000,
+}, async (t) => {
+  const people = ['ALPHA', 'BETA'].map((name, index) => ({
+    ...ConversationFixturePerson,
+    id: index ? 'b465f852-1058-40db-a254-cff6906c55b5' : ConversationFixturePerson.id,
+    name,
+    configuration: { ...ConversationFixturePerson.configuration, instructions: `${name}_SKILL` },
+  }))
+  let phase = 0
+  const calls = new Map()
+  const f = await fixture(
+    t,
+    async function* (input) {
+      const person = people[phase === 1 ? 1 : 0]
+      assert(input.instructions.includes(`${person.name}_SKILL`))
+      assert(!input.instructions.includes(`${person.name === 'ALPHA' ? 'BETA' : 'ALPHA'}_SKILL`))
+      const count = (calls.get(phase) ?? 0) + 1
+      calls.set(phase, count)
+      const frame = JSON.stringify(input)
+      if (phase > 0) {
+        assert(!frame.includes('PHASE_0_INTERNAL_EXECUTION'), frame)
+        assert(input.instructions.includes('visible-answer-0'))
+      }
+      if (phase >= 2) assert(!frame.includes('PHASE_1_INTERNAL_EXECUTION'), frame)
+      if (phase === 3) assert(frame.includes('PHASE_2_INTERNAL_EXECUTION'))
+      yield {
+        type: 'text',
+        text:
+          phase !== 3 && count === 1
+            ? execute(input, `console.log('PHASE_${phase}_INTERNAL_EXECUTION')`)
+            : done(input, `visible-answer-${phase}`),
+      }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      people: {
+        list: async () => people,
+        get: async (id) => {
+          const person = people.find((entry) => entry.id === id)
+          assert(person)
+          return person
+        },
+      },
+      handoff: (...args) => handoffs.create(...args),
+    }
+  )
+  const directory = join(f.workspace, '..', 'history')
+  const history = new ChatStateStore({
+    paths: {
+      getChatSessionsPath: () => directory,
+      getSessionPath: (id) => join(directory, id),
+      getSessionArchivePath: (id) => join(directory, id, 'archive'),
+    },
+    isTurnInput: (message) => message.conversationKind === 'turn-input',
+  })
+  const handoffs = new ConversationHandoffService(history, new ConversationHandoffFiles())
+  const messages = []
+  async function save() {
+    await history.saveSession('session', {
+      version: ChatSessionStorageVersion,
+      session: { id: 'session', activeBranchId: DEFAULT_ACTIVE_BRANCH_ID },
+      timeline: {
+        key: branchTimelineKey(DEFAULT_ACTIVE_BRANCH_ID),
+        messages,
+        messagePaging: null,
+      },
+      workerThreads: [],
+      payloads: {},
+    })
+  }
+  let runtime = f.runtime
+  let currentContextId
+  for (phase = 0; phase < 4; phase++) {
+    if (phase === 3) {
+      await runtime.close()
+      runtime = createConversationRuntime(f.options)
+      t.after(() => runtime.close())
+    }
+    messages.push({
+      id: `u-${phase}`,
+      role: 'user',
+      conversationKind: 'turn-input',
+      timestamp: phase * 2,
+      blocks: [{ type: 'text', text: `visible-task-${phase}` }],
+    })
+    await save()
+    const value = request(f.workspace, `visible-task-${phase}`)
+    value.message.messageId = `u-${phase}`
+    value.personId = people[phase === 1 ? 1 : 0].id
+    const run = runtime.resolve('session').submit(value)
+    await run.accepted
+    await run.completed
+    assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-8)))
+    const entries = await readdir(f.options.dataDir)
+    const state = JSON.parse(
+      await readFile(join(f.options.dataDir, entries[0], 'conversation.json'), 'utf8')
+    )
+    assert.equal(state.contexts.length, Math.min(phase + 1, 3))
+    if (phase === 3) assert.equal(state.currentContextId, currentContextId)
+    else assert.notEqual(state.currentContextId, currentContextId)
+    currentContextId = state.currentContextId
+    messages.push({
+      id: `a-${phase}`,
+      role: 'assistant',
+      timestamp: phase * 2 + 1,
+      blocks: [{ type: 'text', text: `visible-answer-${phase}` }],
+    })
+    await save()
+  }
+  await runtime.close()
+  const cold = createConversationRuntime({
+    ...f.options,
+    configure: async () => assert.fail('Historical trace reads must not configure a model'),
+    open: async () => assert.fail('Historical trace reads must not open an execution session'),
+    nodeExecutable: 'unavailable-node-for-read-only-trace',
+    shells: new Proxy(
+      {},
+      { get: () => assert.fail('Historical trace reads must not start shell resources') }
+    ),
+    people: {
+      list: async () => assert.fail('Historical trace reads must not load personnel'),
+      get: async () => assert.fail('Historical trace reads use the persisted binding'),
+    },
+  })
+  t.after(() => cold.close())
+  const current = await cold.debugTrace('session')
+  assert.equal(current.contextId, currentContextId)
+  assert.deepEqual(
+    current.contexts.map(({ personId, isCurrent }) => ({ personId, isCurrent })),
+    [
+      { personId: people[0].id, isCurrent: false },
+      { personId: people[1].id, isCurrent: false },
+      { personId: people[0].id, isCurrent: true },
+    ]
+  )
+  for (const [index, context] of current.contexts.entries()) {
+    const historical = await cold.debugTrace('session', { contextId: context.id })
+    assert.equal(historical.contextId, context.id)
+    const details = await Promise.all(
+      historical.turns.map((turn) =>
+        cold.debugTrace('session', {
+          contextId: context.id,
+          detailSequence: turn.sequence,
+        })
+      )
+    )
+    const responses = details
+      .flatMap((page) => page.turns.map((turn) => turn.detail.response))
+      .join('\n')
+    assert(responses.includes(`visible-answer-${index}`))
+    assert(!responses.includes(`visible-answer-${index === 0 ? 1 : 0}`))
+    const sequence = historical.turns[0].sequence
+    const detail = await cold.debugTrace('session', {
+      contextId: context.id,
+      detailSequence: sequence,
+    })
+    assert(
+      detail.turns[0].executions.some((execution) =>
+        execution.source.includes(`PHASE_${index}_INTERNAL_EXECUTION`)
+      )
+    )
+  }
+  const reset = await cold.debugTrace('session', {
+    cursor: { contextId: current.contexts[0].id, sequence: Number.MAX_SAFE_INTEGER },
+  })
+  assert.equal(reset.contextId, current.contextId)
+  assert.deepEqual(
+    reset.turns.map((turn) => turn.sequence),
+    current.turns.map((turn) => turn.sequence)
+  )
+  await assert.rejects(cold.debugTrace('session', { contextId: crypto.randomUUID() }), {
+    code: 'NOT_FOUND',
+  })
+})
+
+test('a delayed debug snapshot reads its own private context after another person starts', {
+  timeout: 30000,
+}, async (t) => {
+  const people = ['ALPHA', 'BETA'].map((name, index) => ({
+    ...ConversationFixturePerson,
+    id: index ? 'b465f852-1058-40db-a254-cff6906c55b5' : ConversationFixturePerson.id,
+    name,
+  }))
+  const configured = Promise.withResolvers()
+  const configureReady = Promise.withResolvers()
+  const snapshotRead = Promise.withResolvers()
+  const snapshotReady = Promise.withResolvers()
+  const modelEntered = Promise.withResolvers()
+  const responseReady = Promise.withResolvers()
+  let second = false
+  const f = await fixture(
+    t,
+    async function* (frame) {
+      if (second) {
+        modelEntered.resolve()
+        await responseReady.promise
+      }
+      yield { type: 'text', text: done(frame, second ? 'B_CONTEXT_RESULT' : 'A_CONTEXT_RESULT') }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      people: {
+        list: async () => people,
+        get: async (id) => {
+          const person = people.find((person) => person.id === id)
+          assert(person)
+          return person
+        },
+      },
+    }
+  )
+  const firstRequest = request(f.workspace)
+  firstRequest.personId = people[0].id
+  const first = f.runtime.resolve('session').submit(firstRequest)
+  await first.accepted
+  await first.completed
+  const initial = await f.runtime.debugTrace('session')
+  assert(initial.contextId)
+  const storage = Reflect.get(f.runtime, 'storage')
+  const readContext = storage.readContext.bind(storage)
+  let captured
+  storage.readContext = async (...args) => {
+    const selected = await readContext(...args)
+    captured = selected
+    snapshotRead.resolve()
+    await snapshotReady.promise
+    return selected
+  }
+  const controls = []
+  f.options.control = async (options) => {
+    controls.push(options)
+    return new WorkspaceSession({
+      shells: f.shells,
+      nodeExecutable: process.execPath,
+    }).openControl(options)
+  }
+  const configure = f.options.configure
+  f.options.configure = async (...args) => {
+    configured.resolve()
+    await configureReady.promise
+    return configure(...args)
+  }
+  second = true
+  const nextRequest = request(f.workspace)
+  nextRequest.personId = people[1].id
+  const next = f.runtime.resolve('session').submit(nextRequest)
+  let reading
+  try {
+    await configured.promise
+    reading = f.runtime.debugTrace('session', { detailSequence: initial.turns[0].sequence })
+    await snapshotRead.promise
+    assert.equal(captured.context.id, initial.contextId)
+    assert.equal(captured.contexts.find(({ id }) => id === initial.contextId).isCurrent, true)
+    configureReady.resolve()
+    await Promise.race([
+      modelEntered.promise,
+      next.completed.then(() =>
+        assert.fail('The second execution settled before its model was held')
+      ),
+    ])
+    const current = await readContext('session', 'velaros-desktop:local', undefined, () => {})
+    assert.notEqual(current.context.id, initial.contextId)
+    assert.equal(current.context.personId, people[1].id)
+    snapshotReady.resolve()
+    const page = await reading
+    assert.equal(page.contextId, initial.contextId)
+    assert.match(page.turns[0].detail.response, /A_CONTEXT_RESULT/)
+    assert.doesNotMatch(page.turns[0].detail.response, /B_CONTEXT_RESULT/)
+    assert.equal(controls.length, 1)
+    assert.equal(controls[0].dataDir, storage.contextPath('session', initial.contextId))
+    assert.deepEqual(controls[0].binding, captured.context.binding)
+  } finally {
+    snapshotReady.resolve()
+    configureReady.resolve()
+    responseReady.resolve()
+    storage.readContext = readContext
+    await Promise.allSettled([reading, next.accepted, next.completed])
+  }
+})
+
+test('child recruits an existing Person with independent skill and memory context', {
+  timeout: 30000,
+}, async (t) => {
+  const childId = 'b465f852-1058-40db-a254-cff6906c55b5'
+  const rootPerson = {
+    ...ConversationFixturePerson,
+    configuration: {
+      ...ConversationFixturePerson.configuration,
+      instructions: 'ROOT_SKILL_CONTEXT',
+    },
+  }
+  const childPerson = {
+    ...rootPerson,
+    id: childId,
+    name: '江禾',
+    configuration: { ...rootPerson.configuration, instructions: 'CHILD_SKILL_CONTEXT' },
+  }
+  const reads = []
+  const writes = []
+  const f = await fixture(
+    t,
+    async function* (input, _signal, call) {
+      if (call === 1) {
+        assert(input.instructions.includes('ROOT_SKILL_CONTEXT'))
+        assert(!input.instructions.includes('CHILD_SKILL_CONTEXT'))
         yield {
           type: 'text',
-          text:
-            phase !== 3 && count === 1
-              ? execute(input, `console.log('PHASE_${phase}_INTERNAL_EXECUTION')`)
-              : done(input, `visible-answer-${phase}`),
-        }
-        yield { type: 'finish', reason: 'stop' }
-      },
-      {
-        people: {
-          list: async () => people,
-          get: async (id) => {
-            const person = people.find((entry) => entry.id === id)
-            assert(person)
-            return person
-          },
-        },
-        handoff: (...args) => handoffs.create(...args),
-      }
-    )
-    const directory = join(f.workspace, '..', 'history')
-    const history = new ChatStateStore({
-      paths: {
-        getChatSessionsPath: () => directory,
-        getSessionPath: (id) => join(directory, id),
-        getSessionArchivePath: (id) => join(directory, id, 'archive'),
-      },
-      isTurnInput: (message) => message.conversationKind === 'turn-input',
-    })
-    const handoffs = new ConversationHandoffService(history, new ConversationHandoffFiles())
-    const messages = []
-    async function save() {
-      await history.saveSession('session', {
-        version: ChatSessionStorageVersion,
-        session: { id: 'session', activeBranchId: DEFAULT_ACTIVE_BRANCH_ID },
-        timeline: {
-          key: branchTimelineKey(DEFAULT_ACTIVE_BRANCH_ID),
-          messages,
-          messagePaging: null,
-        },
-        workerThreads: [],
-        payloads: {},
-      })
-    }
-    let runtime = f.runtime
-    let currentContextId
-    for (phase = 0; phase < 4; phase++) {
-      if (phase === 3) {
-        await runtime.close()
-        runtime = createConversationRuntime(f.options)
-        t.after(() => runtime.close())
-      }
-      messages.push({
-        id: `u-${phase}`,
-        role: 'user',
-        conversationKind: 'turn-input',
-        timestamp: phase * 2,
-        blocks: [{ type: 'text', text: `visible-task-${phase}` }],
-      })
-      await save()
-      const value = request(f.workspace, `visible-task-${phase}`)
-      value.message.messageId = `u-${phase}`
-      value.personId = people[phase === 1 ? 1 : 0].id
-      const run = runtime.resolve('session').submit(value)
-      await run.accepted
-      await run.completed
-      assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-8)))
-      const entries = await readdir(f.options.dataDir)
-      const state = JSON.parse(
-        await readFile(join(f.options.dataDir, entries[0], 'conversation.json'), 'utf8')
-      )
-      assert.equal(state.contexts.length, Math.min(phase + 1, 3))
-      if (phase === 3) assert.equal(state.currentContextId, currentContextId)
-      else assert.notEqual(state.currentContextId, currentContextId)
-      currentContextId = state.currentContextId
-      messages.push({
-        id: `a-${phase}`,
-        role: 'assistant',
-        timestamp: phase * 2 + 1,
-        blocks: [{ type: 'text', text: `visible-answer-${phase}` }],
-      })
-      await save()
-    }
-    await runtime.close()
-    const cold = createConversationRuntime({
-      ...f.options,
-      configure: async () => assert.fail('Historical trace reads must not configure a model'),
-      open: async () => assert.fail('Historical trace reads must not open an execution session'),
-      nodeExecutable: 'unavailable-node-for-read-only-trace',
-      shells: new Proxy(
-        {},
-        { get: () => assert.fail('Historical trace reads must not start shell resources') }
-      ),
-      people: {
-        list: async () => assert.fail('Historical trace reads must not load personnel'),
-        get: async () => assert.fail('Historical trace reads use the persisted binding'),
-      },
-    })
-    t.after(() => cold.close())
-    const current = await cold.debugTrace('session')
-    assert.equal(current.contextId, currentContextId)
-    assert.deepEqual(
-      current.contexts.map(({ personId, isCurrent }) => ({ personId, isCurrent })),
-      [
-        { personId: people[0].id, isCurrent: false },
-        { personId: people[1].id, isCurrent: false },
-        { personId: people[0].id, isCurrent: true },
-      ]
-    )
-    for (const [index, context] of current.contexts.entries()) {
-      const historical = await cold.debugTrace('session', { contextId: context.id })
-      assert.equal(historical.contextId, context.id)
-      const details = await Promise.all(
-        historical.turns.map((turn) =>
-          cold.debugTrace('session', {
-            contextId: context.id,
-            detailSequence: turn.sequence,
-          })
-        )
-      )
-      const responses = details
-        .flatMap((page) => page.turns.map((turn) => turn.detail.response))
-        .join('\n')
-      assert(responses.includes(`visible-answer-${index}`))
-      assert(!responses.includes(`visible-answer-${index === 0 ? 1 : 0}`))
-      const sequence = historical.turns[0].sequence
-      const detail = await cold.debugTrace('session', {
-        contextId: context.id,
-        detailSequence: sequence,
-      })
-      assert(
-        detail.turns[0].executions.some((execution) =>
-          execution.source.includes(`PHASE_${index}_INTERNAL_EXECUTION`)
-        )
-      )
-    }
-    const reset = await cold.debugTrace('session', {
-      cursor: { contextId: current.contexts[0].id, sequence: Number.MAX_SAFE_INTEGER },
-    })
-    assert.equal(reset.contextId, current.contextId)
-    assert.deepEqual(
-      reset.turns.map((turn) => turn.sequence),
-      current.turns.map((turn) => turn.sequence)
-    )
-    await assert.rejects(cold.debugTrace('session', { contextId: crypto.randomUUID() }), {
-      code: 'NOT_FOUND',
-    })
-  }
-)
-
-test(
-  'a delayed debug snapshot reads its own private context after another person starts',
-  { timeout: 30000 },
-  async (t) => {
-    const people = ['ALPHA', 'BETA'].map((name, index) => ({
-      ...ConversationFixturePerson,
-      id: index ? 'b465f852-1058-40db-a254-cff6906c55b5' : ConversationFixturePerson.id,
-      name,
-    }))
-    const configured = Promise.withResolvers()
-    const configureReady = Promise.withResolvers()
-    const snapshotRead = Promise.withResolvers()
-    const snapshotReady = Promise.withResolvers()
-    const modelEntered = Promise.withResolvers()
-    const responseReady = Promise.withResolvers()
-    let second = false
-    const f = await fixture(
-      t,
-      async function* (frame) {
-        if (second) {
-          modelEntered.resolve()
-          await responseReady.promise
-        }
-        yield { type: 'text', text: done(frame, second ? 'B_CONTEXT_RESULT' : 'A_CONTEXT_RESULT') }
-        yield { type: 'finish', reason: 'stop' }
-      },
-      {
-        people: {
-          list: async () => people,
-          get: async (id) => {
-            const person = people.find((person) => person.id === id)
-            assert(person)
-            return person
-          },
-        },
-      }
-    )
-    const firstRequest = request(f.workspace)
-    firstRequest.personId = people[0].id
-    const first = f.runtime.resolve('session').submit(firstRequest)
-    await first.accepted
-    await first.completed
-    const initial = await f.runtime.debugTrace('session')
-    assert(initial.contextId)
-    const storage = Reflect.get(f.runtime, 'storage')
-    const readContext = storage.readContext.bind(storage)
-    let captured
-    storage.readContext = async (...args) => {
-      const selected = await readContext(...args)
-      captured = selected
-      snapshotRead.resolve()
-      await snapshotReady.promise
-      return selected
-    }
-    const controls = []
-    f.options.control = async (options) => {
-      controls.push(options)
-      return new WorkspaceSession({
-        shells: f.shells,
-        nodeExecutable: process.execPath,
-      }).openControl(options)
-    }
-    const configure = f.options.configure
-    f.options.configure = async (...args) => {
-      configured.resolve()
-      await configureReady.promise
-      return configure(...args)
-    }
-    second = true
-    const nextRequest = request(f.workspace)
-    nextRequest.personId = people[1].id
-    const next = f.runtime.resolve('session').submit(nextRequest)
-    let reading
-    try {
-      await configured.promise
-      reading = f.runtime.debugTrace('session', { detailSequence: initial.turns[0].sequence })
-      await snapshotRead.promise
-      assert.equal(captured.context.id, initial.contextId)
-      assert.equal(captured.contexts.find(({ id }) => id === initial.contextId).isCurrent, true)
-      configureReady.resolve()
-      await Promise.race([
-        modelEntered.promise,
-        next.completed.then(() =>
-          assert.fail('The second execution settled before its model was held')
-        ),
-      ])
-      const current = await readContext('session', 'velaros-desktop:local', undefined, () => {})
-      assert.notEqual(current.context.id, initial.contextId)
-      assert.equal(current.context.personId, people[1].id)
-      snapshotReady.resolve()
-      const page = await reading
-      assert.equal(page.contextId, initial.contextId)
-      assert.match(page.turns[0].detail.response, /A_CONTEXT_RESULT/)
-      assert.doesNotMatch(page.turns[0].detail.response, /B_CONTEXT_RESULT/)
-      assert.equal(controls.length, 1)
-      assert.equal(controls[0].dataDir, storage.contextPath('session', initial.contextId))
-      assert.deepEqual(controls[0].binding, captured.context.binding)
-    } finally {
-      snapshotReady.resolve()
-      configureReady.resolve()
-      responseReady.resolve()
-      storage.readContext = readContext
-      await Promise.allSettled([reading, next.accepted, next.completed])
-    }
-  }
-)
-
-test(
-  'child recruits an existing Person with independent skill and memory context',
-  { timeout: 30000 },
-  async (t) => {
-    const childId = 'b465f852-1058-40db-a254-cff6906c55b5'
-    const rootPerson = {
-      ...ConversationFixturePerson,
-      configuration: {
-        ...ConversationFixturePerson.configuration,
-        instructions: 'ROOT_SKILL_CONTEXT',
-      },
-    }
-    const childPerson = {
-      ...rootPerson,
-      id: childId,
-      name: '江禾',
-      configuration: { ...rootPerson.configuration, instructions: 'CHILD_SKILL_CONTEXT' },
-    }
-    const reads = []
-    const writes = []
-    const f = await fixture(
-      t,
-      async function* (input, _signal, call) {
-        if (call === 1) {
-          assert(input.instructions.includes('ROOT_SKILL_CONTEXT'))
-          assert(!input.instructions.includes('CHILD_SKILL_CONTEXT'))
-          yield {
-            type: 'text',
-            text: execute(
-              input,
-              `
+          text: execute(
+            input,
+            `
         import assert from 'node:assert/strict';import {start,wait} from 'velaros:agents';
         const child=await start({title:'独立人员任务',task:'完成独立人员的子任务',profile:${JSON.stringify(childId)}});
         assert.equal((await wait({id:child.id})).status,'succeeded');
       `
-            ),
-          }
-        } else if (call === 2) {
-          assert(input.instructions.includes('CHILD_SKILL_CONTEXT'))
-          assert(
-            Object.values(workflow(input)).some(({ capabilities }) =>
-              capabilities.some(
-                ({ module, operations }) =>
-                  module === 'velaros:code' && Object.hasOwn(operations, 'query')
-              )
+          ),
+        }
+      } else if (call === 2) {
+        assert(input.instructions.includes('CHILD_SKILL_CONTEXT'))
+        assert(
+          Object.values(workflow(input)).some(({ capabilities }) =>
+            capabilities.some(
+              ({ module, operations }) =>
+                module === 'velaros:code' && Object.hasOwn(operations, 'query')
             )
           )
-          assert(!input.materials.some(({ text }) => text.includes('CHILD_PRIVATE_MEMORY')))
-          assert.equal(memoryBranch(input, 'execute', 'remember').use.operation, 'save')
-          assert(!input.instructions.includes('ROOT_SKILL_CONTEXT'))
-          assert(!input.materials.some(({ text }) => text.includes('ROOT_PRIVATE_MEMORY')))
-          yield {
-            type: 'text',
-            text: execute(
-              input,
-              `
+        )
+        assert(!input.materials.some(({ text }) => text.includes('CHILD_PRIVATE_MEMORY')))
+        assert.equal(memoryBranch(input, 'execute', 'remember').use.operation, 'save')
+        assert(!input.instructions.includes('ROOT_SKILL_CONTEXT'))
+        assert(!input.materials.some(({ text }) => text.includes('ROOT_PRIVATE_MEMORY')))
+        yield {
+          type: 'text',
+          text: execute(
+            input,
+            `
         import assert from 'node:assert/strict';import {memory} from 'velaros:system';
           import {writeFile} from 'node:fs/promises';import {query} from 'velaros:code';
           await writeFile('person-code.ts','export const answer = 42;');
@@ -1369,72 +1339,71 @@ test(
         assert.equal((await memory.recall({query:'子任务的历史决定'})).items[0].text,'CHILD_PRIVATE_MEMORY');
         assert.equal((await memory.save({text:'子任务完成经验'})).status,'completed');
       `
-            ),
-          }
-        } else yield { type: 'text', text: done(input, '人员子任务已完成。') }
-        yield { type: 'finish', reason: 'stop' }
+          ),
+        }
+      } else yield { type: 'text', text: done(input, '人员子任务已完成。') }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      people: {
+        list: async () => [rootPerson, childPerson],
+        get: async (id) => {
+          const person = [rootPerson, childPerson].find((person) => person.id === id)
+          assert(person)
+          return person
+        },
       },
-      {
-        people: {
-          list: async () => [rootPerson, childPerson],
-          get: async (id) => {
-            const person = [rootPerson, childPerson].find((person) => person.id === id)
-            assert(person)
-            return person
+      memoryForRun: () => async (id) => {
+        const source = id === childId ? 'child-person' : 'root-person'
+        return {
+          provider: 'local',
+          source,
+          recall: async (query) => {
+            reads.push({ id, query })
+            return {
+              provider: 'local',
+              source,
+              status: 'completed',
+              records: [
+                {
+                  reference: { source, id: 'context' },
+                  title: '经验',
+                  content: id === childId ? 'CHILD_PRIVATE_MEMORY' : 'ROOT_PRIVATE_MEMORY',
+                  description: '',
+                  tags: [],
+                  type: 'work',
+                  updatedAt: null,
+                },
+              ],
+            }
           },
-        },
-        memoryForRun: () => async (id) => {
-          const source = id === childId ? 'child-person' : 'root-person'
-          return {
-            provider: 'local',
-            source,
-            recall: async (query) => {
-              reads.push({ id, query })
-              return {
-                provider: 'local',
-                source,
-                status: 'completed',
-                records: [
-                  {
-                    reference: { source, id: 'context' },
-                    title: '经验',
-                    content: id === childId ? 'CHILD_PRIVATE_MEMORY' : 'ROOT_PRIVATE_MEMORY',
-                    description: '',
-                    tags: [],
-                    type: 'work',
-                    updatedAt: null,
-                  },
-                ],
-              }
-            },
-            list: async () => assert.fail('unexpected memory list'),
-            remember: async (input) => {
-              writes.push({ id, input })
-              return { provider: 'local', source, status: 'completed', references: [] }
-            },
-            remove: async () => assert.fail('unexpected memory removal'),
-          }
-        },
-      }
-    )
-    const run = f.runtime.resolve('session').submit(request(f.workspace))
-    await run.accepted
-    await run.completed
-    assert(
-      f.events.some((event) => event.payload?.kind === 'done'),
-      JSON.stringify(f.events)
-    )
-    assert(reads.some((item) => item.id === childId && item.query === '子任务的历史决定'))
-    const children = f.events.filter((event) => event.kind === 'conversation-agent')
-    assert(children.length > 0)
-    assert(children.every((event) => event.payload.profile === childId))
-    assert(children.every((event) => event.payload.personName === childPerson.name))
-    assert(children.every((event) => event.payload.title === '独立人员任务'))
-    assert.equal(writes.length, 1)
-    assert.equal(writes[0].id, childId)
-    assert.notEqual(writes[0].input.origin.sessionId, 'session')
-  }
-)
+          list: async () => assert.fail('unexpected memory list'),
+          remember: async (input) => {
+            writes.push({ id, input })
+            return { provider: 'local', source, status: 'completed', references: [] }
+          },
+          remove: async () => assert.fail('unexpected memory removal'),
+        }
+      },
+    }
+  )
+  const run = f.runtime.resolve('session').submit(request(f.workspace))
+  await run.accepted
+  await run.completed
+  assert(
+    f.events.some((event) => event.payload?.kind === 'done'),
+    JSON.stringify(f.events)
+  )
+  assert(reads.some((item) => item.id === childId && item.query === '子任务的历史决定'))
+  const children = f.events.filter((event) => event.kind === 'conversation-agent')
+  assert(children.length > 0)
+  assert(children.every((event) => event.payload.profile === childId))
+  assert(children.every((event) => event.payload.personName === childPerson.name))
+  assert(children.every((event) => event.payload.title === '独立人员任务'))
+  assert.equal(writes.length, 1)
+  assert.equal(writes[0].id, childId)
+  assert.notEqual(writes[0].input.origin.sessionId, 'session')
+})
 
 function workflow(frame) {
   const material = frame.materials.find(({ origin }) => origin === 'runtime-view')
@@ -1445,173 +1414,170 @@ function memoryBranch(frame, stage, id) {
   return workflow(frame)[stage].branches.find((entry) => entry.id === `platform/${id}`)
 }
 
-test(
-  'regular conversations save from the work tree, recall across sessions and keep member scopes',
-  { timeout: 30000 },
-  async (t) => {
-    const otherMember = { ...ConversationFixturePerson, id: '65687e49-d8f8-4faf-8a57-2393488d4887' }
-    const members = [ConversationFixturePerson, otherMember]
-    const people = {
-      list: async () => members,
-      get: async (id) => {
-        const member = members.find((person) => person.id === id)
-        assert(member, id)
-        return member
-      },
-    }
-    const settings = {
-      enabled: true,
-      provider: 'local',
-      userProvider: 'local',
-      mem0: { apiKey: '' },
-    }
-    const userFact = '普通对话约定是先写结论再列风险'
-    const memberFact = '成员约定是按项目汇报'
-    let phase
-    let firstFrame
-    const f = await fixture(
-      t,
-      async function* (input, _signal, call) {
-        if (call !== firstFrame) {
-          yield { type: 'text', text: done(input, '记忆操作完成。') }
-        } else {
-          const writeMemory = memoryBranch(input, 'execute', 'remember')
-          assert.equal(memoryBranch(input, 'orient', 'recall').use.operation, 'recall')
-          assert.deepEqual(writeMemory.use, {
-            module: 'velaros:system',
-            member: 'memory',
-            operation: 'save',
-          })
-          assert.equal(memoryBranch(input, 'verify', 'status'), undefined)
-          assert(!JSON.stringify(input.materials).includes('longTermMemory'))
-          if (phase.save || phase.recall) {
-            yield {
-              type: 'text',
-              text: execute(
-                input,
-                phase.save
-                  ? `import assert from 'node:assert/strict';
-                     import {memory} from 'velaros:system';
-                     const receipt=await memory.save({text:${JSON.stringify(phase.save)}});
-                     assert.equal(receipt.status,'completed');assert.match(receipt.id,/^(user|person):/);console.log('MEMORY-ROUNDTRIP-OK');`
-                  : `import assert from 'node:assert/strict';
-                     import {memory} from 'velaros:system';
-                     const found=await memory.recall({query:'约定'});
-                     assert.deepEqual(found.items.map(record=>record.text),${JSON.stringify(phase.recall)});console.log('MEMORY-ROUNDTRIP-OK');`
-              ),
-            }
-          } else yield { type: 'text', text: done(input, '已核对本轮的记忆范围。') }
-        }
-        yield { type: 'finish', reason: 'stop' }
-      },
-      {
-        people,
-        memoryForRun: () => memory.forRun(),
-      }
-    )
-    const memory = new MemoryService({
-      root: join(f.options.dataDir, 'memory-fixture'),
-      settings: () => settings,
-      people,
-      http: { requestJson: async () => assert.fail('Local memory must not use HTTP') },
-    })
-    const member = ConversationFixturePerson.id
-    const scenarios = [
-      {
-        sessionId: 'plain-one',
-        personId: null,
-        text: '记住周报格式',
-        save: userFact,
-      },
-      {
-        sessionId: 'plain-two',
-        personId: null,
-        text: '请按之前约定的顺序写一份周报',
-        recall: [userFact],
-      },
-      {
-        sessionId: 'plain-two',
-        personId: member,
-        text: '记住周报格式',
-        save: memberFact,
-      },
-      {
-        sessionId: 'member-reopen',
-        personId: member,
-        text: '这次也照那个惯例',
-        recall: [memberFact],
-      },
-      {
-        sessionId: 'plain-two',
-        personId: otherMember.id,
-        text: '请按之前约定的顺序写一份周报',
-        recall: [],
-      },
-      {
-        sessionId: 'plain-two',
-        personId: null,
-        text: '请按之前约定的顺序写一份周报',
-        recall: [userFact],
-      },
-    ]
-    for (phase of scenarios) {
-      firstFrame = f.frames.length + 1
-      const eventStart = f.events.length
-      const run = f.runtime.resolve(phase.sessionId).submit({
-        ...request(f.workspace, phase.text),
-        sessionId: phase.sessionId,
-        personId: phase.personId,
-      })
-      await run.accepted
-      await run.completed
-      const events = f.events.slice(eventStart)
-      assert(
-        events.some((event) => event.payload?.kind === 'done'),
-        JSON.stringify(events)
-      )
-      if (phase.save || phase.recall) assert(JSON.stringify(events).includes('MEMORY-ROUNDTRIP-OK'))
-    }
-    assert.deepEqual(
-      (await memory.listEntries({ personId: null })).records.map((entry) => entry.content),
-      [userFact]
-    )
-    assert.deepEqual(
-      (await memory.listEntries({ personId: member })).records.map((entry) => entry.content),
-      [memberFact]
-    )
+test('regular conversations save from the work tree, recall across sessions and keep member scopes', {
+  timeout: 30000,
+}, async (t) => {
+  const otherMember = { ...ConversationFixturePerson, id: '65687e49-d8f8-4faf-8a57-2393488d4887' }
+  const members = [ConversationFixturePerson, otherMember]
+  const people = {
+    list: async () => members,
+    get: async (id) => {
+      const member = members.find((person) => person.id === id)
+      assert(member, id)
+      return member
+    },
   }
-)
-
-test(
-  'anonymous child execution cannot read its parent Person memory',
-  { timeout: 30000 },
-  async (t) => {
-    const reads = []
-    const f = await fixture(
-      t,
-      async function* (input, _signal, call) {
-        if (call === 1)
+  const settings = {
+    enabled: true,
+    provider: 'local',
+    userProvider: 'local',
+    mem0: { apiKey: '' },
+  }
+  const userFact = '普通对话约定是先写结论再列风险'
+  const memberFact = '成员约定是按项目汇报'
+  let phase
+  let firstFrame
+  const f = await fixture(
+    t,
+    async function* (input, _signal, call) {
+      if (call !== firstFrame) {
+        yield { type: 'text', text: done(input, '记忆操作完成。') }
+      } else {
+        const writeMemory = memoryBranch(input, 'execute', 'remember')
+        assert.equal(memoryBranch(input, 'orient', 'recall').use.operation, 'recall')
+        assert.deepEqual(writeMemory.use, {
+          module: 'velaros:system',
+          member: 'memory',
+          operation: 'save',
+        })
+        assert.equal(memoryBranch(input, 'verify', 'status'), undefined)
+        assert(!JSON.stringify(input.materials).includes('longTermMemory'))
+        if (phase.save || phase.recall) {
           yield {
             type: 'text',
             text: execute(
               input,
-              `
+              phase.save
+                ? `import assert from 'node:assert/strict';
+                     import {memory} from 'velaros:system';
+                     const receipt=await memory.save({text:${JSON.stringify(phase.save)}});
+                     assert.equal(receipt.status,'completed');assert.match(receipt.id,/^(user|person):/);console.log('MEMORY-ROUNDTRIP-OK');`
+                : `import assert from 'node:assert/strict';
+                     import {memory} from 'velaros:system';
+                     const found=await memory.recall({query:'约定'});
+                     assert.deepEqual(found.items.map(record=>record.text),${JSON.stringify(phase.recall)});console.log('MEMORY-ROUNDTRIP-OK');`
+            ),
+          }
+        } else yield { type: 'text', text: done(input, '已核对本轮的记忆范围。') }
+      }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      people,
+      memoryForRun: () => memory.forRun(),
+    }
+  )
+  const memory = new MemoryService({
+    root: join(f.options.dataDir, 'memory-fixture'),
+    settings: () => settings,
+    people,
+    http: { requestJson: async () => assert.fail('Local memory must not use HTTP') },
+  })
+  const member = ConversationFixturePerson.id
+  const scenarios = [
+    {
+      sessionId: 'plain-one',
+      personId: null,
+      text: '记住周报格式',
+      save: userFact,
+    },
+    {
+      sessionId: 'plain-two',
+      personId: null,
+      text: '请按之前约定的顺序写一份周报',
+      recall: [userFact],
+    },
+    {
+      sessionId: 'plain-two',
+      personId: member,
+      text: '记住周报格式',
+      save: memberFact,
+    },
+    {
+      sessionId: 'member-reopen',
+      personId: member,
+      text: '这次也照那个惯例',
+      recall: [memberFact],
+    },
+    {
+      sessionId: 'plain-two',
+      personId: otherMember.id,
+      text: '请按之前约定的顺序写一份周报',
+      recall: [],
+    },
+    {
+      sessionId: 'plain-two',
+      personId: null,
+      text: '请按之前约定的顺序写一份周报',
+      recall: [userFact],
+    },
+  ]
+  for (phase of scenarios) {
+    firstFrame = f.frames.length + 1
+    const eventStart = f.events.length
+    const run = f.runtime.resolve(phase.sessionId).submit({
+      ...request(f.workspace, phase.text),
+      sessionId: phase.sessionId,
+      personId: phase.personId,
+    })
+    await run.accepted
+    await run.completed
+    const events = f.events.slice(eventStart)
+    assert(
+      events.some((event) => event.payload?.kind === 'done'),
+      JSON.stringify(events)
+    )
+    if (phase.save || phase.recall) assert(JSON.stringify(events).includes('MEMORY-ROUNDTRIP-OK'))
+  }
+  assert.deepEqual(
+    (await memory.listEntries({ personId: null })).records.map((entry) => entry.content),
+    [userFact]
+  )
+  assert.deepEqual(
+    (await memory.listEntries({ personId: member })).records.map((entry) => entry.content),
+    [memberFact]
+  )
+})
+
+test('anonymous child execution cannot read its parent Person memory', {
+  timeout: 30000,
+}, async (t) => {
+  const reads = []
+  const f = await fixture(
+    t,
+    async function* (input, _signal, call) {
+      if (call === 1)
+        yield {
+          type: 'text',
+          text: execute(
+            input,
+            `
       import assert from 'node:assert/strict';
       import {start,wait} from 'velaros:agents';
       const child=await start({task:'验证匿名子任务的记忆归属',profile:'worker'});
       const result=await wait({id:child.id});
       assert.equal(result.status,'succeeded');
     `
-            ),
-          }
-        else if (call === 2) {
-          assert(!input.materials.some(({ text }) => text.includes('ROOT_PERSON_PRIVATE_MEMORY')))
-          assert.equal(memoryBranch(input, 'execute', 'remember').use.operation, 'save')
-          yield {
-            type: 'text',
-            text: execute(
-              input,
-              `
+          ),
+        }
+      else if (call === 2) {
+        assert(!input.materials.some(({ text }) => text.includes('ROOT_PERSON_PRIVATE_MEMORY')))
+        assert.equal(memoryBranch(input, 'execute', 'remember').use.operation, 'save')
+        yield {
+          type: 'text',
+          text: execute(
+            input,
+            `
         import assert from 'node:assert/strict';
         import {writeFile} from 'node:fs/promises';
         import {memory} from 'velaros:system';
@@ -1619,87 +1585,85 @@ test(
         assert(recalled.items.every(item=>item.scope==='project'));
         await writeFile('anonymous-memory.txt','isolated');
       `
-            ),
+          ),
+        }
+      } else yield { type: 'text', text: done(input, '记忆归属已验证。') }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      memoryForRun: () => async () => ({
+        provider: 'local',
+        source: 'root-person',
+        recall: async (query) => {
+          reads.push(query)
+          return {
+            provider: 'local',
+            source: 'root-person',
+            status: 'completed',
+            records: [
+              {
+                reference: { source: 'root-person', id: 'private' },
+                title: '私有经验',
+                content: 'ROOT_PERSON_PRIVATE_MEMORY',
+                description: '',
+                tags: [],
+                type: 'work',
+                updatedAt: null,
+              },
+            ],
           }
-        } else yield { type: 'text', text: done(input, '记忆归属已验证。') }
-        yield { type: 'finish', reason: 'stop' }
-      },
-      {
-        memoryForRun: () => async () => ({
-          provider: 'local',
-          source: 'root-person',
-          recall: async (query) => {
-            reads.push(query)
-            return {
-              provider: 'local',
-              source: 'root-person',
-              status: 'completed',
-              records: [
-                {
-                  reference: { source: 'root-person', id: 'private' },
-                  title: '私有经验',
-                  content: 'ROOT_PERSON_PRIVATE_MEMORY',
-                  description: '',
-                  tags: [],
-                  type: 'work',
-                  updatedAt: null,
-                },
-              ],
-            }
-          },
-          list: async () => assert.fail('unexpected memory list'),
-          remember: async () => assert.fail('unexpected memory write'),
-          remove: async () => assert.fail('unexpected memory removal'),
-        }),
-      }
-    )
-    const run = f.runtime.resolve('session').submit(request(f.workspace))
-    await run.accepted
-    await run.completed
-    assert.equal(await readFile(join(f.workspace, 'anonymous-memory.txt'), 'utf8'), 'isolated')
-    assert.deepEqual(reads, [])
-    assert(
-      f.events.some((event) => event.payload?.kind === 'done'),
-      JSON.stringify(f.events)
-    )
-  }
-)
-
-test(
-  'workers get background research and explicit external browser tools without internal browser access',
-  { timeout: 30000 },
-  async (t) => {
-    const allocated = []
-    const queried = []
-    const closed = []
-    const counts = new Map()
-    const person = {
-      ...ConversationFixturePerson,
-      configuration: {
-        ...ConversationFixturePerson.configuration,
-        instructions: 'BROWSER_ROOT_CONTEXT',
-      },
+        },
+        list: async () => assert.fail('unexpected memory list'),
+        remember: async () => assert.fail('unexpected memory write'),
+        remove: async () => assert.fail('unexpected memory removal'),
+      }),
     }
-    const f = await fixture(
-      t,
-      async function* (input) {
-        const main = input.instructions.includes('BROWSER_ROOT_CONTEXT')
-        const count = (counts.get(main) ?? 0) + 1
-        counts.set(main, count)
-        yield {
-          type: 'text',
-          text:
-            main && count === 1
-              ? execute(
-                  input,
-                  `import assert from 'node:assert/strict';import {start,wait} from 'velaros:agents';
+  )
+  const run = f.runtime.resolve('session').submit(request(f.workspace))
+  await run.accepted
+  await run.completed
+  assert.equal(await readFile(join(f.workspace, 'anonymous-memory.txt'), 'utf8'), 'isolated')
+  assert.deepEqual(reads, [])
+  assert(
+    f.events.some((event) => event.payload?.kind === 'done'),
+    JSON.stringify(f.events)
+  )
+})
+
+test('workers get background research and explicit external browser tools without internal browser access', {
+  timeout: 30000,
+}, async (t) => {
+  const allocated = []
+  const queried = []
+  const closed = []
+  const counts = new Map()
+  const person = {
+    ...ConversationFixturePerson,
+    configuration: {
+      ...ConversationFixturePerson.configuration,
+      instructions: 'BROWSER_ROOT_CONTEXT',
+    },
+  }
+  const f = await fixture(
+    t,
+    async function* (input) {
+      const main = input.instructions.includes('BROWSER_ROOT_CONTEXT')
+      const count = (counts.get(main) ?? 0) + 1
+      counts.set(main, count)
+      yield {
+        type: 'text',
+        text:
+          main && count === 1
+            ? execute(
+                input,
+                `import assert from 'node:assert/strict';import {start,wait} from 'velaros:agents';
         const child=await start({task:'检查独立浏览器资源',profile:'worker'});
         assert.equal((await wait({agentId:child.id})).status,'succeeded');`
-                )
-              : !main && count === 1
-                ? execute(
-                    input,
-                    `import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';
+              )
+            : !main && count === 1
+              ? execute(
+                  input,
+                  `import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';
           import {state} from 'velaros:external-browser';
           const {capabilities}=JSON.parse(await readFile(process.env.VELAROS_HOST_DIR+'/index.json','utf8'));
           const modules=capabilities.map(item=>item.module);
@@ -1709,263 +1673,259 @@ test(
             assert(modules.includes('velaros:external-'+name));
           }
           assert.deepEqual(await state(),{active:false});console.log('CHILD-BROWSER-ROUTED');`
-                  )
-                : done(input, '浏览器资源归属已确认。'),
-        }
-        yield { type: 'finish', reason: 'stop' }
-      },
-      {
-        people: { list: async () => [person], get: async () => person },
-        web: {
-          searchEngine: () => 'bing',
-          openPage: async () => assert.fail('catalog discovery must not open a research page'),
-        },
-        externalBrowser: (id) => {
-          allocated.push(id)
-          return {
-            port: () => ({
-              isActive: () => {
-                queried.push(id)
-                return false
-              },
-              getContext: () => null,
-            }),
-            environment: () => ({ externalBrowser: '独立外部浏览器' }),
-            close: async () => {
-              closed.push(id)
-            },
-          }
-        },
+                )
+              : done(input, '浏览器资源归属已确认。'),
       }
-    )
-    const run = f.runtime.resolve('session').submit(request(f.workspace))
-    await run.accepted
-    await run.completed
-    assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-8)))
-    assert.equal(allocated.length, 2)
-    const childId = allocated.find((id) => id !== 'session')
-    assert(childId)
-    assert.deepEqual(queried, [childId])
-    assert.deepEqual(new Set(closed), new Set(allocated))
-    const trace = await f.runtime.debugTrace('session', { branch: childId })
-    const browserCalls = trace.turns
-      .flatMap((turn) => turn.executions.flatMap((execution) => execution.calls))
-      .filter((call) => call.module === 'velaros:external-browser')
-    assert.equal(browserCalls.length, 1)
-    assert.equal(browserCalls[0].status, 'succeeded', JSON.stringify(browserCalls))
-    assert.deepEqual(JSON.parse(browserCalls[0].output), { active: false })
-    assert(f.frames.some((frame) => !frame.instructions.includes('BROWSER_ROOT_CONTEXT')))
-  }
-)
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      people: { list: async () => [person], get: async () => person },
+      web: {
+        searchEngine: () => 'bing',
+        openPage: async () => assert.fail('catalog discovery must not open a research page'),
+      },
+      externalBrowser: (id) => {
+        allocated.push(id)
+        return {
+          port: () => ({
+            isActive: () => {
+              queried.push(id)
+              return false
+            },
+            getContext: () => null,
+          }),
+          environment: () => ({ externalBrowser: '独立外部浏览器' }),
+          close: async () => {
+            closed.push(id)
+          },
+        }
+      },
+    }
+  )
+  const run = f.runtime.resolve('session').submit(request(f.workspace))
+  await run.accepted
+  await run.completed
+  assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-8)))
+  assert.equal(allocated.length, 2)
+  const childId = allocated.find((id) => id !== 'session')
+  assert(childId)
+  assert.deepEqual(queried, [childId])
+  assert.deepEqual(new Set(closed), new Set(allocated))
+  const trace = await f.runtime.debugTrace('session', { branch: childId })
+  const browserCalls = trace.turns
+    .flatMap((turn) => turn.executions.flatMap((execution) => execution.calls))
+    .filter((call) => call.module === 'velaros:external-browser')
+  assert.equal(browserCalls.length, 1)
+  assert.equal(browserCalls[0].status, 'succeeded', JSON.stringify(browserCalls))
+  assert.deepEqual(JSON.parse(browserCalls[0].output), { active: false })
+  assert(f.frames.some((frame) => !frame.instructions.includes('BROWSER_ROOT_CONTEXT')))
+})
 
-test(
-  'Desktop sends through the real ScriptAct loop, edits a file, runs a command, streams and restores context',
-  { timeout: 30000 },
-  async (t) => {
-    const historyPages = []
-    const memoryReads = []
-    let memoryProvider = 'local'
-    let closedControls = 0
-    const f = await fixture(
-      t,
-      async function* (input, _signal, call) {
-        if (call === 1) {
-          yield {
-            type: 'text',
-            text: execute(
-              input,
-              `import assert from 'node:assert/strict';
+test('Desktop sends through the real ScriptAct loop, edits a file, runs a command, streams and restores context', {
+  timeout: 30000,
+}, async (t) => {
+  const historyPages = []
+  const memoryReads = []
+  let memoryProvider = 'local'
+  let closedControls = 0
+  const f = await fixture(
+    t,
+    async function* (input, _signal, call) {
+      if (call === 1) {
+        yield {
+          type: 'text',
+          text: execute(
+            input,
+            `import assert from 'node:assert/strict';
               import {commit, undo} from 'velaros:project'; import {execa} from 'execa';import {output} from 'velaros';
               import {memory} from 'velaros:system';
               await commit({changes:[{path:'hello.txt',oldText:'before',newText:'after'}]});
               output((await execa(process.execPath,['-e',"require('node:fs').writeFileSync('shell-proof.txt','verified')"])).exitCode);
               assert.equal((await memory.recall({query:'首次执行的人员记忆'})).status,'completed');
               console.log('LOCAL-MEMORY-BOUND');`
-            ),
-          }
-        } else if (call === 3) {
-          yield {
-            type: 'text',
-            text: execute(
-              input,
-              `import assert from 'node:assert/strict';
+          ),
+        }
+      } else if (call === 3) {
+        yield {
+          type: 'text',
+          text: execute(
+            input,
+            `import assert from 'node:assert/strict';
               import {memory} from 'velaros:system';
               assert.equal((await memory.recall({query:'重新打开后的人员记忆'})).status,'completed');
               console.log('CLOUD-MEMORY-BOUND');`
-            ),
-          }
-        } else if (call === 5) {
-          yield {
-            type: 'text',
-            text: execute(
-              input,
-              `import assert from 'node:assert/strict';
+          ),
+        }
+      } else if (call === 5) {
+        yield {
+          type: 'text',
+          text: execute(
+            input,
+            `import assert from 'node:assert/strict';
               import {readFile,writeFile} from 'node:fs/promises';import {join} from 'node:path';
               const catalog=JSON.parse(await readFile(join(process.env.VELAROS_HOST_DIR,'index.json'),'utf8'));
               assert(!catalog.capabilities.some(item=>item.module==='velaros:system-memory'));
               await writeFile('memory-disabled.txt','disabled');
               console.log('PERSON-MEMORY-DISABLED');`
-            ),
-          }
-        } else yield { type: 'text', text: done(input, `回答 ${call}`) }
-        yield { type: 'finish', reason: 'stop' }
+          ),
+        }
+      } else yield { type: 'text', text: done(input, `回答 ${call}`) }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      memoryForRun: () => {
+        const provider = memoryProvider
+        if (provider === 'disabled') return undefined
+        return async (personId) => {
+          assert.equal(personId, ConversationFixturePerson.id)
+          await f.options.people.get(personId)
+          const source = `${provider}:fixture-person-memory`
+          // 只替换提供方 I/O；本机人物归属和执行取消仍走真实夹具合同。
+          return Object.freeze({
+            provider,
+            source,
+            recall: async (query, signal) => {
+              signal?.throwIfAborted()
+              memoryReads.push({ provider, personId, query })
+              return { provider, source, status: 'completed', records: [] }
+            },
+            list: async () => assert.fail('This execution does not browse stored memories'),
+            remember: async () => assert.fail('This execution does not write memories'),
+            remove: async () => assert.fail('This execution does not remove memories'),
+            ...(provider === 'mem0'
+              ? {
+                  status: async () => assert.fail('This execution has not submitted a cloud event'),
+                }
+              : {}),
+          })
+        }
       },
-      {
-        memoryForRun: () => {
-          const provider = memoryProvider
-          if (provider === 'disabled') return undefined
-          return async (personId) => {
-            assert.equal(personId, ConversationFixturePerson.id)
-            await f.options.people.get(personId)
-            const source = `${provider}:fixture-person-memory`
-            // 只替换提供方 I/O；本机人物归属和执行取消仍走真实夹具合同。
-            return Object.freeze({
-              provider,
-              source,
-              recall: async (query, signal) => {
-                signal?.throwIfAborted()
-                memoryReads.push({ provider, personId, query })
-                return { provider, source, status: 'completed', records: [] }
-              },
-              list: async () => assert.fail('This execution does not browse stored memories'),
-              remember: async () => assert.fail('This execution does not write memories'),
-              remove: async () => assert.fail('This execution does not remove memories'),
-              ...(provider === 'mem0'
-                ? {
-                    status: async () =>
-                      assert.fail('This execution has not submitted a cloud event'),
-                  }
-                : {}),
-            })
-          }
-        },
-        control: async (options) => {
-          const handle = await new WorkspaceSession({
-            shells: f.shells,
-            nodeExecutable: f.options.nodeExecutable,
-          }).openControl(options)
-          return {
-            session: handle.session,
-            trace: async (query) => {
-              const page = await handle.trace(query)
-              historyPages.push(page)
-              return page
-            },
-            traceBranches: () => handle.traceBranches(),
-            close: async () => {
-              await handle.close()
-              closedControls++
-            },
-          }
-        },
-      }
+      control: async (options) => {
+        const handle = await new WorkspaceSession({
+          shells: f.shells,
+          nodeExecutable: f.options.nodeExecutable,
+        }).openControl(options)
+        return {
+          session: handle.session,
+          trace: async (query) => {
+            const page = await handle.trace(query)
+            historyPages.push(page)
+            return page
+          },
+          traceBranches: () => handle.traceBranches(),
+          close: async () => {
+            await handle.close()
+            closedControls++
+          },
+        }
+      },
+    }
+  )
+  await writeFile(join(f.workspace, 'hello.txt'), 'before\n')
+  const port = f.runtime.resolve('session')
+  const run = port.submit(request(f.workspace))
+  await run.accepted
+  assert.equal((await port.status()).running, true)
+  await run.completed
+  assert.match(f.frames[0].instructions, /index.json/u)
+  assert.doesNotMatch(f.frames[0].instructions, /velaros:files/u)
+  assert.equal(
+    await readFile(join(f.workspace, 'hello.txt'), 'utf8'),
+    'after\n',
+    JSON.stringify(f.frames.at(-1))
+  )
+  assert.equal(await readFile(join(f.workspace, 'shell-proof.txt'), 'utf8'), 'verified')
+  assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
+  assert(
+    f.events.some(
+      (event) => event.kind === 'conversation-text' && event.payload.phase === 'preview'
     )
-    await writeFile(join(f.workspace, 'hello.txt'), 'before\n')
-    const port = f.runtime.resolve('session')
-    const run = port.submit(request(f.workspace))
-    await run.accepted
-    assert.equal((await port.status()).running, true)
-    await run.completed
-    assert.match(f.frames[0].instructions, /index.json/u)
-    assert.doesNotMatch(f.frames[0].instructions, /velaros:files/u)
-    assert.equal(
-      await readFile(join(f.workspace, 'hello.txt'), 'utf8'),
-      'after\n',
-      JSON.stringify(f.frames.at(-1))
+  )
+  assert(
+    f.events.some(
+      (event) => event.kind === 'conversation-text' && event.payload.phase === 'accepted'
     )
-    assert.equal(await readFile(join(f.workspace, 'shell-proof.txt'), 'utf8'), 'verified')
-    assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
-    assert(
-      f.events.some(
-        (event) => event.kind === 'conversation-text' && event.payload.phase === 'preview'
-      )
+  )
+  const scripts = f.events.filter((event) => event.kind === 'conversation-script')
+  const calls = scripts.flatMap((event) => event.payload.calls)
+  assert(
+    calls.some(
+      (call) =>
+        call.moduleId === 'velaros:project' &&
+        call.operation === 'commit' &&
+        call.status === 'succeeded'
     )
-    assert(
-      f.events.some(
-        (event) => event.kind === 'conversation-text' && event.payload.phase === 'accepted'
-      )
-    )
-    const scripts = f.events.filter((event) => event.kind === 'conversation-script')
-    const calls = scripts.flatMap((event) => event.payload.calls)
-    assert(
-      calls.some(
-        (call) =>
-          call.moduleId === 'velaros:project' &&
-          call.operation === 'commit' &&
-          call.status === 'succeeded'
-      )
-    )
-    assert(scripts.some((event) => event.payload.status === 'succeeded' && event.payload.source))
-    assert.equal(
-      new Set(scripts.map((event) => JSON.stringify(event.payload))).size,
-      scripts.length,
-      'unchanged script cards are delivered once'
-    )
-    const framesBeforeTrace = f.frames.length
-    await f.runtime.debugTrace('session')
-    assert(historyPages.length > 0)
-    assert(
-      historyPages.some((page) =>
-        page.turns.some((turn) =>
-          turn.invocations.some(
-            (call) =>
-              call.summary.moduleId === 'velaros:project' &&
-              call.summary.operation === 'commit' &&
-              call.summary.status === 'succeeded'
-          )
+  )
+  assert(scripts.some((event) => event.payload.status === 'succeeded' && event.payload.source))
+  assert.equal(
+    new Set(scripts.map((event) => JSON.stringify(event.payload))).size,
+    scripts.length,
+    'unchanged script cards are delivered once'
+  )
+  const framesBeforeTrace = f.frames.length
+  await f.runtime.debugTrace('session')
+  assert(historyPages.length > 0)
+  assert(
+    historyPages.some((page) =>
+      page.turns.some((turn) =>
+        turn.invocations.some(
+          (call) =>
+            call.summary.moduleId === 'velaros:project' &&
+            call.summary.operation === 'commit' &&
+            call.summary.status === 'succeeded'
         )
-      ),
-      'execution history is readable after the execution owner closed, without a model'
-    )
-    assert.equal(f.frames.length, framesBeforeTrace)
-    assert.equal(closedControls, 1, 'the product closes its temporary control lease')
-    assert.equal((await port.status()).running, false)
-    assert.deepEqual(
-      memoryReads.map((read) => read.provider),
-      ['local']
-    )
-    await f.runtime.close()
-    memoryProvider = 'mem0'
-    const reopened = createConversationRuntime(f.options)
-    t.after(() => reopened.close())
-    const continuation = reopened
-      .resolve('session')
-      .submit(request(f.workspace, '还记得之前的任务吗'))
-    await continuation.accepted
-    await continuation.completed
-    assert.equal(f.configurations(), 2, 'each send refreshes the host model configuration')
-    assert.deepEqual(
-      memoryReads.map((read) => read.provider),
-      ['local', 'mem0']
-    )
-    assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
-    assert(
-      JSON.stringify(f.frames.at(-1)).includes('检查工作区'),
-      'original user input survives runtime close/reopen'
-    )
-    await reopened.close()
-    memoryProvider = 'disabled'
-    const disabled = createConversationRuntime(f.options)
-    t.after(() => disabled.close())
-    const withoutMemory = disabled
-      .resolve('session')
-      .submit(request(f.workspace, '关闭人员记忆后继续'))
-    await withoutMemory.accepted
-    await withoutMemory.completed
-    assert.equal(f.configurations(), 3)
-    assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
-    assert.equal(await readFile(join(f.workspace, 'memory-disabled.txt'), 'utf8'), 'disabled')
-    assert.deepEqual(
-      memoryReads.map((read) => read.provider),
-      ['local', 'mem0']
-    )
-    assert.deepEqual(
-      memoryReads.map((read) => read.query),
-      ['首次执行的人员记忆', '重新打开后的人员记忆']
-    )
-    assert.equal(f.frames.length, 6)
-  }
-)
+      )
+    ),
+    'execution history is readable after the execution owner closed, without a model'
+  )
+  assert.equal(f.frames.length, framesBeforeTrace)
+  assert.equal(closedControls, 1, 'the product closes its temporary control lease')
+  assert.equal((await port.status()).running, false)
+  assert.deepEqual(
+    memoryReads.map((read) => read.provider),
+    ['local']
+  )
+  await f.runtime.close()
+  memoryProvider = 'mem0'
+  const reopened = createConversationRuntime(f.options)
+  t.after(() => reopened.close())
+  const continuation = reopened
+    .resolve('session')
+    .submit(request(f.workspace, '还记得之前的任务吗'))
+  await continuation.accepted
+  await continuation.completed
+  assert.equal(f.configurations(), 2, 'each send refreshes the host model configuration')
+  assert.deepEqual(
+    memoryReads.map((read) => read.provider),
+    ['local', 'mem0']
+  )
+  assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
+  assert(
+    JSON.stringify(f.frames.at(-1)).includes('检查工作区'),
+    'original user input survives runtime close/reopen'
+  )
+  await reopened.close()
+  memoryProvider = 'disabled'
+  const disabled = createConversationRuntime(f.options)
+  t.after(() => disabled.close())
+  const withoutMemory = disabled
+    .resolve('session')
+    .submit(request(f.workspace, '关闭人员记忆后继续'))
+  await withoutMemory.accepted
+  await withoutMemory.completed
+  assert.equal(f.configurations(), 3)
+  assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
+  assert.equal(await readFile(join(f.workspace, 'memory-disabled.txt'), 'utf8'), 'disabled')
+  assert.deepEqual(
+    memoryReads.map((read) => read.provider),
+    ['local', 'mem0']
+  )
+  assert.deepEqual(
+    memoryReads.map((read) => read.query),
+    ['首次执行的人员记忆', '重新打开后的人员记忆']
+  )
+  assert.equal(f.frames.length, 6)
+})
 
 test('reasoning becomes one thinking segment per turn ahead of its text; a rejected turn withdraws it', async (t) => {
   let trailing
@@ -2014,7 +1974,7 @@ test('reasoning becomes one thinking segment per turn ahead of its text; a rejec
 })
 
 test('cancel interrupts model generation, waits for cleanup, and releases the session', async (t) => {
-  // eslint-disable-next-line require-yield -- 模型一个字也不吐，只等取消
+  // 模型一个字也不吐，只等取消
   const f = await fixture(t, async function* (_input, signal) {
     await new Promise((resolve) => {
       if (signal.aborted) resolve()
@@ -2032,79 +1992,75 @@ test('cancel interrupts model generation, waits for cleanup, and releases the se
   assert.equal((await port.status()).running, false)
 })
 
-test(
-  'confirmation identity is checked and user approval resumes the same execution',
-  { timeout: 30000 },
-  async (t) => {
-    const f = await fixture(t, async function* (input, _signal, call) {
-      yield {
-        type: 'text',
-        text:
-          call === 1
-            ? execute(
-                input,
-                "import {confirm} from 'velaros:interaction';await confirm({message:'继续操作？'});"
-              )
-            : done(input),
-      }
-      yield { type: 'finish', reason: 'stop' }
-    })
-    const port = f.runtime.resolve('session')
-    const run = port.submit(request(f.workspace))
-    await run.accepted
-    await until(
-      async () => (await port.pending('confirmation')).available || !(await port.status()).running
-    )
-    const pending = await port.pending('confirmation')
-    assert.equal(pending.available, true, JSON.stringify(f.events.slice(-5)))
-    assert.equal(pending.interaction.cardKind, 'confirm')
-    await assert.rejects(port.answer('stale', { approved: true }), /过期/)
-    await port.answer(pending.interaction.confirmationId, { approved: true })
-    await run.completed
-    assert.equal(f.events.at(-1).payload.kind, 'done')
-  }
-)
+test('confirmation identity is checked and user approval resumes the same execution', {
+  timeout: 30000,
+}, async (t) => {
+  const f = await fixture(t, async function* (input, _signal, call) {
+    yield {
+      type: 'text',
+      text:
+        call === 1
+          ? execute(
+              input,
+              "import {confirm} from 'velaros:interaction';await confirm({message:'继续操作？'});"
+            )
+          : done(input),
+    }
+    yield { type: 'finish', reason: 'stop' }
+  })
+  const port = f.runtime.resolve('session')
+  const run = port.submit(request(f.workspace))
+  await run.accepted
+  await until(
+    async () => (await port.pending('confirmation')).available || !(await port.status()).running
+  )
+  const pending = await port.pending('confirmation')
+  assert.equal(pending.available, true, JSON.stringify(f.events.slice(-5)))
+  assert.equal(pending.interaction.cardKind, 'confirm')
+  await assert.rejects(port.answer('stale', { approved: true }), /过期/)
+  await port.answer(pending.interaction.confirmationId, { approved: true })
+  await run.completed
+  assert.equal(f.events.at(-1).payload.kind, 'done')
+})
 
-test(
-  'a choice question becomes a choice card and the answer reaches the script as chosen ids',
-  { timeout: 30000 },
-  async (t) => {
-    const f = await fixture(t, async function* (input, _signal, call) {
-      if (call === 2) assert.match(JSON.stringify(input.history), /\\"choices\\":\[\\"staging\\"\]/)
-      yield {
-        type: 'text',
-        text:
-          call === 1
-            ? execute(
-                input,
-                "import {ask} from 'velaros:interaction';import {output} from 'velaros';output(await ask({message:'哪个环境？',options:[{id:'staging',label:'预发'},{id:'production',label:'生产'}]}));"
-              )
-            : done(input),
-      }
-      yield { type: 'finish', reason: 'stop' }
-    })
-    const port = f.runtime.resolve('session')
-    const run = port.submit({ ...request(f.workspace), locale: 'en-US' })
-    await run.accepted
-    await until(
-      async () => (await port.pending('confirmation')).available || !(await port.status()).running
-    )
-    const pending = await port.pending('confirmation')
-    assert.equal(pending.interaction.cardKind, 'choice')
-    assert.deepEqual(
-      pending.interaction.options.map((option) => option.id),
-      ['staging', 'production']
-    )
-    assert.equal((await port.pending('input')).available, false)
-    const awaiting = f.events.find((event) => event.payload?.kind === 'awaiting-confirmation')
-    assert.equal(awaiting.payload.confirmationId, pending.interaction.confirmationId)
-    await port.answer(pending.interaction.confirmationId, {
-      choices: ['staging'],
-    })
-    await run.completed
-    assert.equal(f.events.at(-1).payload.kind, 'done')
-  }
-)
+test('a choice question becomes a choice card and the answer reaches the script as chosen ids', {
+  timeout: 30000,
+}, async (t) => {
+  const f = await fixture(t, async function* (input, _signal, call) {
+    if (call === 2) assert.match(JSON.stringify(input.history), /\\"choices\\":\[\\"staging\\"\]/)
+    yield {
+      type: 'text',
+      text:
+        call === 1
+          ? execute(
+              input,
+              "import {ask} from 'velaros:interaction';import {output} from 'velaros';output(await ask({message:'哪个环境？',options:[{id:'staging',label:'预发'},{id:'production',label:'生产'}]}));"
+            )
+          : done(input),
+    }
+    yield { type: 'finish', reason: 'stop' }
+  })
+  const port = f.runtime.resolve('session')
+  const run = port.submit({ ...request(f.workspace), locale: 'en-US' })
+  await run.accepted
+  await until(
+    async () => (await port.pending('confirmation')).available || !(await port.status()).running
+  )
+  const pending = await port.pending('confirmation')
+  assert.equal(pending.interaction.cardKind, 'choice')
+  assert.deepEqual(
+    pending.interaction.options.map((option) => option.id),
+    ['staging', 'production']
+  )
+  assert.equal((await port.pending('input')).available, false)
+  const awaiting = f.events.find((event) => event.payload?.kind === 'awaiting-confirmation')
+  assert.equal(awaiting.payload.confirmationId, pending.interaction.confirmationId)
+  await port.answer(pending.interaction.confirmationId, {
+    choices: ['staging'],
+  })
+  await run.completed
+  assert.equal(f.events.at(-1).payload.kind, 'done')
+})
 
 test('shutdown during asynchronous setup cancels admission and closes newly-created resources', async (t) => {
   let release
@@ -2133,74 +2089,70 @@ test('shutdown during asynchronous setup cancels admission and closes newly-crea
   assert.equal(closed, true)
 })
 
-test(
-  'guidance skips a waiting question and resumes with the new direction',
-  { timeout: 30000 },
-  async (t) => {
-    const f = await fixture(t, async function* (input, _signal, call) {
-      if (call > 1) assert.match(JSON.stringify(input), /改查网络/)
+test('guidance skips a waiting question and resumes with the new direction', {
+  timeout: 30000,
+}, async (t) => {
+  const f = await fixture(t, async function* (input, _signal, call) {
+    if (call > 1) assert.match(JSON.stringify(input), /改查网络/)
+    yield {
+      type: 'text',
+      text:
+        call === 1
+          ? execute(
+              input,
+              "import {ask} from 'velaros:interaction';import {output} from 'velaros';output(await ask({message:'哪个环境？',options:[{id:'prod',label:'生产'},{id:'staging',label:'预发'}]}));"
+            )
+          : done(input),
+    }
+    yield { type: 'finish', reason: 'stop' }
+  })
+  const port = f.runtime.resolve('session')
+  const run = port.submit(request(f.workspace))
+  await run.accepted
+  await until(async () => (await port.pending('confirmation')).available)
+  const pending = await port.pending('confirmation')
+  await port.guidance({
+    ...message('跳过选择，改查网络'),
+    messageId: 'skip-guidance',
+  })
+  await run.completed
+  const card = f.events
+    .filter(
+      (event) =>
+        event.kind === 'conversation-interaction' &&
+        event.payload.id === pending.interaction.confirmationId
+    )
+    .at(-1)
+  assert.equal(card.payload.status, 'declined')
+  assert.deepEqual(card.payload.answer, { declined: true })
+  assert.equal(f.events.at(-1).payload.kind, 'done')
+})
+
+test('async script completion updates its old card while the next model turn is still running', {
+  timeout: 30000,
+}, async (t) => {
+  const f = await fixture(t, async function* (input, _signal, call) {
+    if (call === 1) {
       yield {
         type: 'text',
-        text:
-          call === 1
-            ? execute(
-                input,
-                "import {ask} from 'velaros:interaction';import {output} from 'velaros';output(await ask({message:'哪个环境？',options:[{id:'prod',label:'生产'},{id:'staging',label:'预发'}]}));"
-              )
-            : done(input),
+        text: `${marker(input)} execute({"async":true})\nawait new Promise(resolve => setTimeout(resolve, 1500));\n${marker(input)}\n`,
       }
-      yield { type: 'finish', reason: 'stop' }
-    })
-    const port = f.runtime.resolve('session')
-    const run = port.submit(request(f.workspace))
-    await run.accepted
-    await until(async () => (await port.pending('confirmation')).available)
-    const pending = await port.pending('confirmation')
-    await port.guidance({
-      ...message('跳过选择，改查网络'),
-      messageId: 'skip-guidance',
-    })
-    await run.completed
-    const card = f.events
-      .filter(
-        (event) =>
-          event.kind === 'conversation-interaction' &&
-          event.payload.id === pending.interaction.confirmationId
-      )
-      .at(-1)
-    assert.equal(card.payload.status, 'declined')
-    assert.deepEqual(card.payload.answer, { declined: true })
-    assert.equal(f.events.at(-1).payload.kind, 'done')
-  }
-)
-
-test(
-  'async script completion updates its old card while the next model turn is still running',
-  { timeout: 30000 },
-  async (t) => {
-    const f = await fixture(t, async function* (input, _signal, call) {
-      if (call === 1) {
-        yield {
-          type: 'text',
-          text: `${marker(input)} execute({"async":true})\nawait new Promise(resolve => setTimeout(resolve, 1500));\n${marker(input)}\n`,
-        }
-      } else {
-        await until(() =>
-          f.events.some(
-            (event) => event.kind === 'conversation-script' && event.payload.status === 'succeeded'
-          )
+    } else {
+      await until(() =>
+        f.events.some(
+          (event) => event.kind === 'conversation-script' && event.payload.status === 'succeeded'
         )
-        yield { type: 'text', text: done(input) }
-      }
-      yield { type: 'finish', reason: 'stop' }
-    })
-    const run = f.runtime.resolve('session').submit(request(f.workspace))
-    await run.accepted
-    await run.completed
-    assert.equal(f.events.at(-1).payload.kind, 'done')
-    assert.ok(f.frames.length >= 2)
-  }
-)
+      )
+      yield { type: 'text', text: done(input) }
+    }
+    yield { type: 'finish', reason: 'stop' }
+  })
+  const run = f.runtime.resolve('session').submit(request(f.workspace))
+  await run.accepted
+  await run.completed
+  assert.equal(f.events.at(-1).payload.kind, 'done')
+  assert.ok(f.frames.length >= 2)
+})
 
 test('rejected provider responses show recovery attempts instead of new request rounds', async (t) => {
   const f = await fixture(t, async function* (frame, _signal, call) {
@@ -2300,122 +2252,115 @@ test('a changed display root preserves the first execution directory and admits 
   assert.deepEqual(JSON.parse(environment.projects), [other])
 })
 
-test(
-  'live guidance queues until the current model finishes and applies FIFO once while preserving the current tools',
-  { timeout: 30000 },
-  async (t) => {
-    let release
-    let firstSignal
-    let finished = false
-    const gate = new Promise((resolve) => {
-      release = resolve
-    })
-    const f = await fixture(t, async function* (input, signal, call) {
-      if (call === 1) {
-        firstSignal = signal
-        await gate
-        signal.throwIfAborted()
-        yield {
-          type: 'text',
-          text: execute(
-            input,
-            "import {writeFileSync} from 'node:fs';writeFileSync('current-guidance-tool.txt', 'executed')"
-          ),
-        }
-        finished = true
-      } else {
-        yield { type: 'text', text: done(input) }
-      }
-      yield { type: 'finish', reason: 'stop' }
-    })
-    const port = f.runtime.resolve('session')
-    const run = port.submit(request(f.workspace))
-    try {
-      await run.accepted
-      await until(() => firstSignal !== undefined)
-      await Promise.all([
-        port.guidance({
-          ...message('请先核对蓝鲸颜色'),
-          messageId: 'guidance-1',
-        }),
-        port.guidance({
-          ...message('然后核对海豚颜色'),
-          messageId: 'guidance-2',
-        }),
-      ])
-      assert.equal(firstSignal.aborted, false)
-      assert.equal(finished, false)
-      assert.equal(f.frames.length, 1)
-      assert.equal(f.events.filter((event) => event.payload?.kind === 'input-applied').length, 0)
-      release()
-      await run.completed
-      assert.equal(finished, true)
-      assert.equal(f.events.at(-1).payload.kind, 'done')
-      const nextFrame = JSON.stringify(f.frames.at(-1))
-      assert(nextFrame.includes('蓝鲸颜色'))
-      assert(nextFrame.includes('海豚颜色'))
-      const applied = f.events.filter((event) => event.payload?.kind === 'input-applied')
-      assert.deepEqual(
-        applied.map((event) => event.payload.inputId),
-        ['guidance-1', 'guidance-2']
-      )
-      // 引导不丢弃当前完整响应；真实工具完成后下一轮按顺序接收引导。
-      const cards = f.events.filter((event) => event.kind === 'conversation-script')
-      assert.equal(cards.filter((event) => event.payload.status === 'succeeded').length, 1)
-      assert.equal(
-        await readFile(join(f.workspace, 'current-guidance-tool.txt'), 'utf8'),
-        'executed'
-      )
-    } finally {
-      release()
-      await port.cancel()
-      await run.completed
-    }
-  }
-)
-
-test(
-  'stop still cancels the current model with queued guidance and retains unapplied input',
-  { timeout: 15000 },
-  async (t) => {
-    let firstSignal
-
-    // eslint-disable-next-line require-yield -- 模型保持请求在途，直到用户明确停止。
-    const f = await fixture(t, async function* (_input, signal) {
+test('live guidance queues until the current model finishes and applies FIFO once while preserving the current tools', {
+  timeout: 30000,
+}, async (t) => {
+  let release
+  let firstSignal
+  let finished = false
+  const gate = new Promise((resolve) => {
+    release = resolve
+  })
+  const f = await fixture(t, async function* (input, signal, call) {
+    if (call === 1) {
       firstSignal = signal
-      await new Promise((resolve) => {
-        if (signal.aborted) resolve()
-        else signal.addEventListener('abort', resolve, { once: true })
-      })
+      await gate
       signal.throwIfAborted()
-    })
-    const port = f.runtime.resolve('session')
-    const run = port.submit(request(f.workspace))
-    try {
-      await run.accepted
-      await until(() => firstSignal !== undefined)
-      await port.guidance({
-        ...message('停止后保留方向'),
-        messageId: 'queued-before-stop',
-      })
-      assert.equal(firstSignal.aborted, false)
-      const receipt = await port.cancel()
-      assert.equal(receipt.aborted, true)
-      assert(receipt.retainedInputIds.includes('queued-before-stop'))
-      await run.completed
-      assert.equal(firstSignal.aborted, true)
-      assert.equal(f.frames.length, 1)
-      assert.equal(f.events.at(-1).payload.kind, 'aborted')
-      assert.equal(
-        f.events.some((event) => event.payload?.kind === 'input-applied'),
-        false
-      )
-    } finally {
-      await port.cancel()
-      await run.completed
+      yield {
+        type: 'text',
+        text: execute(
+          input,
+          "import {writeFileSync} from 'node:fs';writeFileSync('current-guidance-tool.txt', 'executed')"
+        ),
+      }
+      finished = true
+    } else {
+      yield { type: 'text', text: done(input) }
     }
+    yield { type: 'finish', reason: 'stop' }
+  })
+  const port = f.runtime.resolve('session')
+  const run = port.submit(request(f.workspace))
+  try {
+    await run.accepted
+    await until(() => firstSignal !== undefined)
+    await Promise.all([
+      port.guidance({
+        ...message('请先核对蓝鲸颜色'),
+        messageId: 'guidance-1',
+      }),
+      port.guidance({
+        ...message('然后核对海豚颜色'),
+        messageId: 'guidance-2',
+      }),
+    ])
+    assert.equal(firstSignal.aborted, false)
+    assert.equal(finished, false)
+    assert.equal(f.frames.length, 1)
+    assert.equal(f.events.filter((event) => event.payload?.kind === 'input-applied').length, 0)
+    release()
+    await run.completed
+    assert.equal(finished, true)
+    assert.equal(f.events.at(-1).payload.kind, 'done')
+    const nextFrame = JSON.stringify(f.frames.at(-1))
+    assert(nextFrame.includes('蓝鲸颜色'))
+    assert(nextFrame.includes('海豚颜色'))
+    const applied = f.events.filter((event) => event.payload?.kind === 'input-applied')
+    assert.deepEqual(
+      applied.map((event) => event.payload.inputId),
+      ['guidance-1', 'guidance-2']
+    )
+    // 引导不丢弃当前完整响应；真实工具完成后下一轮按顺序接收引导。
+    const cards = f.events.filter((event) => event.kind === 'conversation-script')
+    assert.equal(cards.filter((event) => event.payload.status === 'succeeded').length, 1)
+    assert.equal(await readFile(join(f.workspace, 'current-guidance-tool.txt'), 'utf8'), 'executed')
+  } finally {
+    release()
+    await port.cancel()
+    await run.completed
   }
-)
+})
+
+test('stop still cancels the current model with queued guidance and retains unapplied input', {
+  timeout: 15000,
+}, async (t) => {
+  let firstSignal
+
+  // 模型保持请求在途，直到用户明确停止。
+  const f = await fixture(t, async function* (_input, signal) {
+    firstSignal = signal
+    await new Promise((resolve) => {
+      if (signal.aborted) resolve()
+      else signal.addEventListener('abort', resolve, { once: true })
+    })
+    signal.throwIfAborted()
+  })
+  const port = f.runtime.resolve('session')
+  const run = port.submit(request(f.workspace))
+  try {
+    await run.accepted
+    await until(() => firstSignal !== undefined)
+    await port.guidance({
+      ...message('停止后保留方向'),
+      messageId: 'queued-before-stop',
+    })
+    assert.equal(firstSignal.aborted, false)
+    const receipt = await port.cancel()
+    assert.equal(receipt.aborted, true)
+    assert(receipt.retainedInputIds.includes('queued-before-stop'))
+    await run.completed
+    assert.equal(firstSignal.aborted, true)
+    assert.equal(f.frames.length, 1)
+    assert.equal(f.events.at(-1).payload.kind, 'aborted')
+    assert.equal(
+      f.events.some((event) => event.payload?.kind === 'input-applied'),
+      false
+    )
+  } finally {
+    await port.cancel()
+    await run.completed
+  }
+})
 
 test('a failed state before the first model turn never confirms input admission', async (t) => {
   let closed = false
@@ -3261,64 +3206,58 @@ test('bounded request metadata is visible during model streaming and stays disti
   }
 })
 
-test(
-  'a send that arrives while notes are being read waits for the read; deletion and close wait too',
-  { timeout: 30000 },
-  async (t) => {
-    let entered = 0
-    let release
-    const f = await fixture(
-      t,
-      async function* (input) {
-        yield { type: 'text', text: done(input) }
-        yield { type: 'finish', reason: 'stop' }
+test('a send that arrives while notes are being read waits for the read; deletion and close wait too', {
+  timeout: 30000,
+}, async (t) => {
+  let entered = 0
+  let release
+  const f = await fixture(
+    t,
+    async function* (input) {
+      yield { type: 'text', text: done(input) }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      control: async () => {
+        entered++
+        await new Promise((resolve) => (release = resolve))
+        return {
+          session: {
+            listNotes: async () => ({ items: [], nextAfter: null }),
+          },
+          close: async () => {},
+          traceBranches: async () => [],
+        }
       },
-      {
-        control: async () => {
-          entered++
-          await new Promise((resolve) => (release = resolve))
-          return {
-            session: {
-              listNotes: async () => ({ items: [], nextAfter: null }),
-            },
-            close: async () => {},
-            traceBranches: async () => [],
-          }
-        },
-      }
-    )
-    await f.runtime.resolve('session').submit(request(f.workspace)).completed
-    const listing = f.runtime.listNotes('session')
-    await until(() => entered === 1)
-    const second = f.runtime.resolve('session').submit(request(f.workspace, '再检查一次'))
-    await pause(10)
-    assert.equal(
-      f.configurations(),
-      1,
-      'the run starts only after the notes read closed its handle'
-    )
-    release()
-    await listing
-    await second.accepted
-    await second.completed
-    assert.equal(f.configurations(), 2)
-    const reading = f.runtime.listNotes('session')
-    await until(() => entered === 2)
-    let deleted = false
-    const deletion = f.runtime.deleteSession('session').then(() => (deleted = true))
-    await pause(10)
-    assert.equal(deleted, false)
-    release()
-    await reading
-    await deletion
-    assert.deepEqual(await f.runtime.listNotes('session'), {
-      items: [],
-      nextAfter: null,
-    })
-    await f.runtime.close()
-    await assert.rejects(f.runtime.listNotes('session'), /关闭/)
-  }
-)
+    }
+  )
+  await f.runtime.resolve('session').submit(request(f.workspace)).completed
+  const listing = f.runtime.listNotes('session')
+  await until(() => entered === 1)
+  const second = f.runtime.resolve('session').submit(request(f.workspace, '再检查一次'))
+  await pause(10)
+  assert.equal(f.configurations(), 1, 'the run starts only after the notes read closed its handle')
+  release()
+  await listing
+  await second.accepted
+  await second.completed
+  assert.equal(f.configurations(), 2)
+  const reading = f.runtime.listNotes('session')
+  await until(() => entered === 2)
+  let deleted = false
+  const deletion = f.runtime.deleteSession('session').then(() => (deleted = true))
+  await pause(10)
+  assert.equal(deleted, false)
+  release()
+  await reading
+  await deletion
+  assert.deepEqual(await f.runtime.listNotes('session'), {
+    items: [],
+    nextAfter: null,
+  })
+  await f.runtime.close()
+  await assert.rejects(f.runtime.listNotes('session'), /关闭/)
+})
 
 test('a model-managed plan reaches Desktop session control without a host mode', async (t) => {
   const plan = [{ title: '核对工作区', status: 'in_progress' }]
@@ -3464,7 +3403,7 @@ test('cancelAll aborts configuration and opening before admission and awaits a l
         session: {
           cancel() {},
 
-          // eslint-disable-next-line require-yield -- 假会话：只记提交次数，不产出事件
+          // 假会话：只记提交次数，不产出事件
           async *submit() {
             submitted++
           },
@@ -3806,134 +3745,129 @@ test('cancellation during model resolution never constructs a provider model', a
   assert.equal(reads, 1)
 })
 
-test(
-  'cancelling configuration aborts the shared model catalog transport',
-  { timeout: 5000 },
-  async () => {
-    const { createModelRuntimeComposition } = await import('@velaros-ai/velaros/model')
-    const controller = new AbortController()
-    const started = Promise.withResolvers()
-    let transportSignal
-    const composition = createModelRuntimeComposition({
-      providerScripts: { configPaths: [] },
-      providerCatalog: {
-        fetch: async (_input, init) => {
-          transportSignal = init.signal
-          started.resolve()
-          return new Promise((_resolve, reject) => {
-            transportSignal.addEventListener('abort', () => reject(transportSignal.reason), {
-              once: true,
-            })
+test('cancelling configuration aborts the shared model catalog transport', {
+  timeout: 5000,
+}, async () => {
+  const { createModelRuntimeComposition } = await import('@velaros-ai/velaros/model')
+  const controller = new AbortController()
+  const started = Promise.withResolvers()
+  let transportSignal
+  const composition = createModelRuntimeComposition({
+    providerScripts: { configPaths: [] },
+    providerCatalog: {
+      fetch: async (_input, init) => {
+        transportSignal = init.signal
+        started.resolve()
+        return new Promise((_resolve, reject) => {
+          transportSignal.addEventListener('abort', () => reject(transportSignal.reason), {
+            once: true,
           })
-        },
+        })
       },
-    })
-    const chat = {
-      provider: 'openai-compatible-gateway',
-      apiKey: 'fixture',
-      baseURL: 'https://provider.example/v1',
-      model: 'fixture-model',
-    }
-    const configuration = createConversationConfiguration({
-      read: () => ({
-        chat,
-        system: {
-          providerRuntimeConfigs: [{ ...chat, enabled: true, defaultModel: chat.model }],
-          openRouter: { useFreeModelsForDebug: false },
-          advancedRuntime: { permissionConfirmationMode: 'standard-open', toolProtocol: 'auto' },
-        },
-      }),
-      selectModel: (selection) => selection,
-      modelResolver: composition.agentModelResolver,
-    })
-    const pending = configuration.configure({ sessionId: 'cancel-catalog' }, controller.signal)
-    const rejected = assert.rejects(pending, { name: 'AbortError' })
-    await started.promise
-    controller.abort()
-    await rejected
-    assert.equal(transportSignal.aborted, true)
+    },
+  })
+  const chat = {
+    provider: 'openai-compatible-gateway',
+    apiKey: 'fixture',
+    baseURL: 'https://provider.example/v1',
+    model: 'fixture-model',
   }
-)
+  const configuration = createConversationConfiguration({
+    read: () => ({
+      chat,
+      system: {
+        providerRuntimeConfigs: [{ ...chat, enabled: true, defaultModel: chat.model }],
+        openRouter: { useFreeModelsForDebug: false },
+        advancedRuntime: { permissionConfirmationMode: 'standard-open', toolProtocol: 'auto' },
+      },
+    }),
+    selectModel: (selection) => selection,
+    modelResolver: composition.agentModelResolver,
+  })
+  const pending = configuration.configure({ sessionId: 'cancel-catalog' }, controller.signal)
+  const rejected = assert.rejects(pending, { name: 'AbortError' })
+  await started.promise
+  controller.abort()
+  await rejected
+  assert.equal(transportSignal.aborted, true)
+})
 
-test(
-  'a project run reports only committed patches asynchronously after it ends',
-  { timeout: 30000 },
-  async (t) => {
-    const f = await fixture(
-      t,
-      async function* (input, _signal, call) {
-        yield {
-          type: 'text',
-          text:
-            call === 1
-              ? execute(
-                  input,
-                  `import {commit} from 'velaros:project';
+test('a project run reports only committed patches asynchronously after it ends', {
+  timeout: 30000,
+}, async (t) => {
+  const f = await fixture(
+    t,
+    async function* (input, _signal, call) {
+      yield {
+        type: 'text',
+        text:
+          call === 1
+            ? execute(
+                input,
+                `import {commit} from 'velaros:project';
                    import {writeFile} from 'node:fs/promises';
                    import {execa} from 'execa';
                    await commit({changes:[{path:'hello.txt',oldText:'before',newText:'after'}]});
                    await writeFile('direct.txt', 'direct Node write');
                    await execa(process.execPath,['-e',"require('node:fs').writeFileSync('created.txt','created')"]);`
-                )
-              : done(input),
-        }
-        yield { type: 'finish', reason: 'stop' }
-      },
-      {
-        runChanges: createWorkerRunChanges(
-          (options) => new Worker(pathToFileURL(workerBundle), options)
-        ),
+              )
+            : done(input),
       }
-    )
-    await writeFile(join(f.workspace, 'hello.txt'), 'before\n')
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      runChanges: createWorkerRunChanges(
+        (options) => new Worker(pathToFileURL(workerBundle), options)
+      ),
+    }
+  )
+  await writeFile(join(f.workspace, 'hello.txt'), 'before\n')
 
-    const run = f.runtime.resolve('session').submit(request(f.workspace))
-    await run.accepted
-    await run.completed
-    assert.equal(
-      f.events.some((event) => event.kind === 'conversation-run-changes'),
-      false
-    )
-    await until(() => f.events.some((event) => event.kind === 'conversation-run-changes'))
-    const changesAt = f.events.findIndex((event) => event.kind === 'conversation-run-changes')
-    const doneAt = f.events.findIndex((event) => event.payload?.kind === 'done')
-    assert(changesAt >= 0 && changesAt > doneAt, JSON.stringify(f.events.slice(-4)))
-    const { payload } = f.events[changesAt]
-    const script = f.events.find((event) => event.kind === 'conversation-script')
-    assert.equal(payload.runId, script.payload.runId, 'the changes belong to the run message')
-    assert.equal(payload.projects[0].root, f.workspace)
-    assert.equal(payload.projects[0].error, null)
-    assert.deepEqual(
-      payload.projects[0].files.map((file) => [
-        file.path,
-        file.status,
-        file.additions,
-        file.deletions,
-      ]),
-      [['hello.txt', 'modified', 1, 1]]
-    )
-    assert.match(payload.projects[0].files[0].patches[0], /^-before$/mu)
-    assert.match(payload.projects[0].files[0].patches[0], /^\+after$/mu)
-    assert.equal(await readFile(join(f.workspace, 'direct.txt'), 'utf8'), 'direct Node write')
-    assert.equal(await readFile(join(f.workspace, 'created.txt'), 'utf8'), 'created')
-  }
-)
+  const run = f.runtime.resolve('session').submit(request(f.workspace))
+  await run.accepted
+  await run.completed
+  assert.equal(
+    f.events.some((event) => event.kind === 'conversation-run-changes'),
+    false
+  )
+  await until(() => f.events.some((event) => event.kind === 'conversation-run-changes'))
+  const changesAt = f.events.findIndex((event) => event.kind === 'conversation-run-changes')
+  const doneAt = f.events.findIndex((event) => event.payload?.kind === 'done')
+  assert(changesAt >= 0 && changesAt > doneAt, JSON.stringify(f.events.slice(-4)))
+  const { payload } = f.events[changesAt]
+  const script = f.events.find((event) => event.kind === 'conversation-script')
+  assert.equal(payload.runId, script.payload.runId, 'the changes belong to the run message')
+  assert.equal(payload.projects[0].root, f.workspace)
+  assert.equal(payload.projects[0].error, null)
+  assert.deepEqual(
+    payload.projects[0].files.map((file) => [
+      file.path,
+      file.status,
+      file.additions,
+      file.deletions,
+    ]),
+    [['hello.txt', 'modified', 1, 1]]
+  )
+  assert.match(payload.projects[0].files[0].patches[0], /^-before$/mu)
+  assert.match(payload.projects[0].files[0].patches[0], /^\+after$/mu)
+  assert.equal(await readFile(join(f.workspace, 'direct.txt'), 'utf8'), 'direct Node write')
+  assert.equal(await readFile(join(f.workspace, 'created.txt'), 'utf8'), 'created')
+})
 
-test(
-  'Desktop standard Node uses the packaged binary, host catalog and visible process output',
-  { timeout: 30000 },
-  async (t) => {
-    const hostCalls = []
-    const f = await fixture(
-      t,
-      async function* (input, _signal, call) {
-        yield {
-          type: 'text',
-          text:
-            call === 1
-              ? execute(
-                  input,
-                  `
+test('Desktop standard Node uses the packaged binary, host catalog and visible process output', {
+  timeout: 30000,
+}, async (t) => {
+  const hostCalls = []
+  const f = await fixture(
+    t,
+    async function* (input, _signal, call) {
+      yield {
+        type: 'text',
+        text:
+          call === 1
+            ? execute(
+                input,
+                `
       import {readFile,writeFile} from 'node:fs/promises';
       import {join} from 'node:path'; import {pathToFileURL} from 'node:url';
       import {execFileSync} from 'node:child_process';
@@ -3952,134 +3886,131 @@ test(
       console.log(JSON.stringify(await sessions.list()));
       console.log((await execa(process.execPath,['-p','21*2'])).stdout);
     `
-                )
-              : done(input, '验证通过'),
-        }
-        yield { type: 'finish', reason: 'stop' }
-      },
-      {
-        nodeExecutable: resolveStandardNodeExecutable(),
-        projectRoots: () => [],
-        sessions: () => ({
-          list: async () => {
-            hostCalls.push('list')
-            return []
-          },
-        }),
+              )
+            : done(input, '验证通过'),
       }
-    )
-    const run = f.runtime.resolve('session').submit(request(f.workspace, '运行并验证 Node 程序。'))
-    await run.accepted
-    await run.completed
-    assert.equal(f.frames.length, 2, JSON.stringify(f.events.slice(-5)))
-    assert.equal(await readFile(join(f.workspace, 'native.txt'), 'utf8'), 'standard Node')
-    assert.deepEqual(hostCalls, ['list'])
-    assert.match(JSON.stringify(f.frames[1]), /42/)
-    // 评审预算不是运行时截断线；先保留合同/示例，必要增长时连同原因调整字段。
-    const instructionReview = {
-      // 核心默认库、原文冲突保护示例及验证指导；给必要说明留余量，不为过门禁删语义。
-      // 软性项目编辑指引保留 Node/命令例外及一次提交路径，归一化目录后实测 4938 字符。
-      maxChars: 5100,
-      // 项目常用事务合同常驻，减少模型查询声明的往返；基础说明预算独立守住。
-      projectContractChars: 1100,
-    }
-    // 工作目录随系统临时路径变化；单独度量基础指令与常驻事务合同。
-    const instructions = f.frames[0].instructions
-    const workspacePath = JSON.stringify(f.workspace)
-    assert.ok(instructions.includes(`cwd:${workspacePath}`), instructions)
-    const stableInstructions = instructions.replaceAll(workspacePath, '"<workspace>"')
-    assert.ok(
-      stableInstructions.length <=
-        instructionReview.maxChars + instructionReview.projectContractChars,
-      `instruction chars: ${stableInstructions.length}\n${stableInstructions}`
-    )
-    assert.ok(
-      f.events.some(
-        (event) =>
-          event.kind === 'conversation-script' && event.payload.processOutput?.includes('42')
-      ),
-      'settled output must remain on the card'
-    )
-    assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
-  }
-)
-
-test(
-  'Desktop conversations load installed Features on demand and revoke stale capability grants',
-  { timeout: 30000 },
-  async (t) => {
-    const directory = await realpath(await mkdtemp(join(tmpdir(), 'desktop-skill-conversation-')))
-    const source = join(directory, 'source')
-    const store = join(directory, 'store')
-    await mkdir(source)
-    const instructions = 'Inspect the installed contract before calling the proof capability.'
-    await writeFile(
-      join(source, 'package.json'),
-      JSON.stringify({
-        name: 'conversation-proof',
-        version: '1.0.0',
-        type: 'module',
-        exports: './index.mjs',
-        agentSkill: {
-          instructions: 'SKILL.md',
-          packages: ['conversation-proof'],
-          capabilities: [
-            {
-              module: 'skill:conversation-proof',
-              entry: 'provider.mjs',
-              contract: 'provider.d.ts',
-            },
-          ],
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      nodeExecutable: resolveStandardNodeExecutable(),
+      projectRoots: () => [],
+      sessions: () => ({
+        list: async () => {
+          hostCalls.push('list')
+          return []
         },
-      })
-    )
-    await writeFile(join(source, 'index.mjs'), 'export const value = 42;')
-    await writeFile(join(source, 'SKILL.md'), instructions)
-    await writeFile(
-      join(source, 'feature.json'),
-      JSON.stringify({
-        schemaVersion: 1,
-        id: 'conversation-proof',
-        name: 'Conversation proof',
-        description: 'Proves on-demand activation and capability authorization.',
-        version: '1.0.0',
+      }),
+    }
+  )
+  const run = f.runtime.resolve('session').submit(request(f.workspace, '运行并验证 Node 程序。'))
+  await run.accepted
+  await run.completed
+  assert.equal(f.frames.length, 2, JSON.stringify(f.events.slice(-5)))
+  assert.equal(await readFile(join(f.workspace, 'native.txt'), 'utf8'), 'standard Node')
+  assert.deepEqual(hostCalls, ['list'])
+  assert.match(JSON.stringify(f.frames[1]), /42/)
+  // 评审预算不是运行时截断线；先保留合同/示例，必要增长时连同原因调整字段。
+  const instructionReview = {
+    // 核心默认库、原文冲突保护示例及验证指导；给必要说明留余量，不为过门禁删语义。
+    // 软性项目编辑指引保留 Node/命令例外及一次提交路径，归一化目录后实测 4938 字符。
+    maxChars: 5100,
+    // 项目常用事务合同常驻，减少模型查询声明的往返；基础说明预算独立守住。
+    projectContractChars: 1100,
+  }
+  // 工作目录随系统临时路径变化；单独度量基础指令与常驻事务合同。
+  const instructions = f.frames[0].instructions
+  const workspacePath = JSON.stringify(f.workspace)
+  assert.ok(instructions.includes(`cwd:${workspacePath}`), instructions)
+  const stableInstructions = instructions.replaceAll(workspacePath, '"<workspace>"')
+  assert.ok(
+    stableInstructions.length <=
+      instructionReview.maxChars + instructionReview.projectContractChars,
+    `instruction chars: ${stableInstructions.length}\n${stableInstructions}`
+  )
+  assert.ok(
+    f.events.some(
+      (event) => event.kind === 'conversation-script' && event.payload.processOutput?.includes('42')
+    ),
+    'settled output must remain on the card'
+  )
+  assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
+})
+
+test('Desktop conversations load installed Features on demand and revoke stale capability grants', {
+  timeout: 30000,
+}, async (t) => {
+  const directory = await realpath(await mkdtemp(join(tmpdir(), 'desktop-skill-conversation-')))
+  const source = join(directory, 'source')
+  const store = join(directory, 'store')
+  await mkdir(source)
+  const instructions = 'Inspect the installed contract before calling the proof capability.'
+  await writeFile(
+    join(source, 'package.json'),
+    JSON.stringify({
+      name: 'conversation-proof',
+      version: '1.0.0',
+      type: 'module',
+      exports: './index.mjs',
+      agentSkill: {
         instructions: 'SKILL.md',
-      })
-    )
-    await writeFile(
-      join(source, 'provider.mjs'),
-      'export function identity(){return {cwd:process.cwd(),pid:process.pid}}'
-    )
-    await writeFile(
-      join(source, 'provider.d.ts'),
-      '/** @OperationEffect none */ export function identity(): {cwd:string;pid:number};'
-    )
-    const skills = createSkillRegistry({
-      directory: store,
-      nodeVersion: process.versions.node,
-      builtins: [
-        ...builtinSkillDirectories(),
-        ...['problem-feedback', 'project', 'office', 'computeruse'].map((id) =>
-          join(root, 'resources/skills', id)
-        ),
-      ],
-      packages: nodeRuntimePackages.defaults(),
-      lock: createExclusiveSqliteLock(() => new DatabaseSync(join(store, 'lock.sqlite'))),
-      installer: {
-        install: async () =>
-          assert.fail('This self-contained Skill needs no dependency installation'),
+        packages: ['conversation-proof'],
+        capabilities: [
+          {
+            module: 'skill:conversation-proof',
+            entry: 'provider.mjs',
+            contract: 'provider.d.ts',
+          },
+        ],
       },
     })
-    const installed = await skills.install({ directory: source }, new AbortController().signal)
-    const f = await fixture(
-      t,
-      async function* (input, _signal, call) {
-        if (call === 1) {
-          yield {
-            type: 'text',
-            text: execute(
-              input,
-              `
+  )
+  await writeFile(join(source, 'index.mjs'), 'export const value = 42;')
+  await writeFile(join(source, 'SKILL.md'), instructions)
+  await writeFile(
+    join(source, 'feature.json'),
+    JSON.stringify({
+      schemaVersion: 1,
+      id: 'conversation-proof',
+      name: 'Conversation proof',
+      description: 'Proves on-demand activation and capability authorization.',
+      version: '1.0.0',
+      instructions: 'SKILL.md',
+    })
+  )
+  await writeFile(
+    join(source, 'provider.mjs'),
+    'export function identity(){return {cwd:process.cwd(),pid:process.pid}}'
+  )
+  await writeFile(
+    join(source, 'provider.d.ts'),
+    '/** @OperationEffect none */ export function identity(): {cwd:string;pid:number};'
+  )
+  const skills = createSkillRegistry({
+    directory: store,
+    nodeVersion: process.versions.node,
+    builtins: [
+      ...builtinSkillDirectories(),
+      ...['problem-feedback', 'project', 'office', 'computeruse'].map((id) =>
+        join(root, 'resources/skills', id)
+      ),
+    ],
+    packages: nodeRuntimePackages.defaults(),
+    lock: createExclusiveSqliteLock(() => new DatabaseSync(join(store, 'lock.sqlite'))),
+    installer: {
+      install: async () =>
+        assert.fail('This self-contained Skill needs no dependency installation'),
+    },
+  })
+  const installed = await skills.install({ directory: source }, new AbortController().signal)
+  const f = await fixture(
+    t,
+    async function* (input, _signal, call) {
+      if (call === 1) {
+        yield {
+          type: 'text',
+          text: execute(
+            input,
+            `
               import assert from 'node:assert/strict';
               import {list,load} from 'velaros:features';
               let imported=false;
@@ -4091,24 +4022,24 @@ test(
               assert.deepEqual(first,second);
               console.log('ON-DEMAND-SKILL-LOADED');
             `
-            ),
-          }
-          yield { type: 'finish', reason: 'stop' }
-          return
+          ),
         }
-        if (call === 3) {
-          await writeFile(join(source, 'SKILL.md'), `${instructions}\nUpdated installation.`)
-          await f.options.features.install({ path: source, requestId: crypto.randomUUID() })
-          const current = (await f.options.features.catalog()).find(
-            (feature) => feature.id === 'conversation-proof'
-          )
-          assert(current?.generation)
-          assert.notEqual(current.generation, installed.generation)
-          yield {
-            type: 'text',
-            text: execute(
-              input,
-              `
+        yield { type: 'finish', reason: 'stop' }
+        return
+      }
+      if (call === 3) {
+        await writeFile(join(source, 'SKILL.md'), `${instructions}\nUpdated installation.`)
+        await f.options.features.install({ path: source, requestId: crypto.randomUUID() })
+        const current = (await f.options.features.catalog()).find(
+          (feature) => feature.id === 'conversation-proof'
+        )
+        assert(current?.generation)
+        assert.notEqual(current.generation, installed.generation)
+        yield {
+          type: 'text',
+          text: execute(
+            input,
+            `
               import assert from 'node:assert/strict';
               import {writeFile} from 'node:fs/promises';
               import {identity} from 'skill:conversation-proof';
@@ -4116,12 +4047,12 @@ test(
               await writeFile('skill-denied.json',JSON.stringify({denied:true}));
               console.log('STALE-SKILL-GRANT-DENIED');
             `
-            ),
-          }
-          yield { type: 'finish', reason: 'stop' }
-          return
+          ),
         }
-        const code = `
+        yield { type: 'finish', reason: 'stop' }
+        return
+      }
+      const code = `
       import {readFile,writeFile} from 'node:fs/promises'; import {join} from 'node:path';
 
       const catalog=JSON.parse(await readFile(join(process.env.VELAROS_HOST_DIR,'index.json'),'utf8'));
@@ -4135,91 +4066,89 @@ test(
       const identity=await (await import('skill:conversation-proof')).identity();
       await writeFile('skill-proof.json',JSON.stringify({value,document,available,identity,grants:skill.capabilities}));
     `
-        yield {
-          type: 'text',
-          text: call === 2 ? execute(input, code) : done(input, 'Skill verified'),
-        }
-        yield { type: 'finish', reason: 'stop' }
-      },
-      { fixtureRegistry: skills }
-    )
-    t.after(() => rm(directory, { recursive: true, force: true }))
-    const port = f.runtime.resolve('session')
-    const run = port.submit(request(f.workspace, '验证按需加载的能力与授权'))
-    await run.accepted
-    await run.completed
-    const first = JSON.parse(await readFile(join(f.workspace, 'skill-proof.json'), 'utf8'))
-    assert.equal(first.value, 42)
-    assert.equal(first.document, instructions)
-    assert.equal(first.identity.cwd, f.workspace)
-    assert.notEqual(first.identity.pid, process.pid)
-    assert.equal(first.available, true)
-    assert.deepEqual(first.grants, ['skill:conversation-proof'])
-    assert(
-      !f.frames[0].instructions.includes(instructions),
-      'Skill body stays out of resident instructions'
-    )
-    const calls = f.events
-      .filter((event) => event.kind === 'conversation-script')
-      .flatMap((event) => event.payload.calls)
-    assert(
-      calls.some(
-        (call) =>
-          call.moduleId === 'skill:conversation-proof' &&
-          call.operation === 'identity' &&
-          call.status === 'succeeded'
-      )
-    )
-    assert(
-      (await readdir(f.workspace)).includes('skill-denied.json'),
-      JSON.stringify(f.events.filter((event) => event.kind === 'conversation-script').at(-1))
-    )
-    assert.deepEqual(JSON.parse(await readFile(join(f.workspace, 'skill-denied.json'), 'utf8')), {
-      denied: true,
-    })
-    assert.match(JSON.stringify(f.frames), /ON-DEMAND-SKILL-LOADED/u)
-    assert.match(JSON.stringify(f.frames), /STALE-SKILL-GRANT-DENIED/u)
-    assert.equal(f.frames.length, 4)
-    assert.equal(f.events.at(-1).payload.kind, 'done')
-    await f.runtime.close()
-    assert.deepEqual(await readdir(join(store, 'leases')), [])
-  }
-)
-
-test(
-  'Agent feedback Skill collects diagnostics, awaits confirmation and returns the submission receipt',
-  { timeout: 30000 },
-  async (t) => {
-    const uploads = []
-    const feedback = new AgentFeedbackService(
-      {
-        submitFeedback: async (input) => {
-          uploads.push(input)
-          return { id: 'fixture-feedback' }
-        },
-      },
-      {
-        appVersion: '1.0.0',
-        logs: {
-          read: async () => [
-            {
-              path: 'logs/main.log',
-              content: 'Authorization: Bearer private-token',
-            },
-          ],
-        },
+      yield {
+        type: 'text',
+        text: call === 2 ? execute(input, code) : done(input, 'Skill verified'),
       }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    { fixtureRegistry: skills }
+  )
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const port = f.runtime.resolve('session')
+  const run = port.submit(request(f.workspace, '验证按需加载的能力与授权'))
+  await run.accepted
+  await run.completed
+  const first = JSON.parse(await readFile(join(f.workspace, 'skill-proof.json'), 'utf8'))
+  assert.equal(first.value, 42)
+  assert.equal(first.document, instructions)
+  assert.equal(first.identity.cwd, f.workspace)
+  assert.notEqual(first.identity.pid, process.pid)
+  assert.equal(first.available, true)
+  assert.deepEqual(first.grants, ['skill:conversation-proof'])
+  assert(
+    !f.frames[0].instructions.includes(instructions),
+    'Skill body stays out of resident instructions'
+  )
+  const calls = f.events
+    .filter((event) => event.kind === 'conversation-script')
+    .flatMap((event) => event.payload.calls)
+  assert(
+    calls.some(
+      (call) =>
+        call.moduleId === 'skill:conversation-proof' &&
+        call.operation === 'identity' &&
+        call.status === 'succeeded'
     )
-    const f = await fixture(
-      t,
-      async function* (input, _signal, call) {
-        yield {
-          type: 'text',
-          text:
-            call === 1
-              ? execute(
-                  input,
-                  `
+  )
+  assert(
+    (await readdir(f.workspace)).includes('skill-denied.json'),
+    JSON.stringify(f.events.filter((event) => event.kind === 'conversation-script').at(-1))
+  )
+  assert.deepEqual(JSON.parse(await readFile(join(f.workspace, 'skill-denied.json'), 'utf8')), {
+    denied: true,
+  })
+  assert.match(JSON.stringify(f.frames), /ON-DEMAND-SKILL-LOADED/u)
+  assert.match(JSON.stringify(f.frames), /STALE-SKILL-GRANT-DENIED/u)
+  assert.equal(f.frames.length, 4)
+  assert.equal(f.events.at(-1).payload.kind, 'done')
+  await f.runtime.close()
+  assert.deepEqual(await readdir(join(store, 'leases')), [])
+})
+
+test('Agent feedback Skill collects diagnostics, awaits confirmation and returns the submission receipt', {
+  timeout: 30000,
+}, async (t) => {
+  const uploads = []
+  const feedback = new AgentFeedbackService(
+    {
+      submitFeedback: async (input) => {
+        uploads.push(input)
+        return { id: 'fixture-feedback' }
+      },
+    },
+    {
+      appVersion: '1.0.0',
+      logs: {
+        read: async () => [
+          {
+            path: 'logs/main.log',
+            content: 'Authorization: Bearer private-token',
+          },
+        ],
+      },
+    }
+  )
+  const f = await fixture(
+    t,
+    async function* (input, _signal, call) {
+      yield {
+        type: 'text',
+        text:
+          call === 1
+            ? execute(
+                input,
+                `
       import {load} from 'velaros:features';
       import {submit} from 'velaros:feedback';
       import {writeFile} from 'node:fs/promises';
@@ -4228,64 +4157,62 @@ test(
       const receipt = await submit({message:'Settings crash for user@example.com'});
       await writeFile('feedback-receipt.json',JSON.stringify(receipt));
     `
-                )
-              : done(input, 'Feedback receipt received'),
-        }
-        yield { type: 'finish', reason: 'stop' }
-      },
-      { feedback, fixtureCapabilities: ['@velaros-ai/skill-problem-feedback'] }
-    )
-    const installed = (await f.options.features.runtime.list()).find(
-      (skill) => skill.manifest.name === '@velaros-ai/skill-problem-feedback'
-    )
-    assert.equal(installed.builtin, true)
-    const port = f.runtime.resolve('session')
-    const run = port.submit(request(f.workspace, 'Report this VelarOS issue'))
-    await run.accepted
-    await until(
-      async () => (await port.pending('confirmation')).available || !(await port.status()).running
-    )
-    const pending = await port.pending('confirmation')
-    assert.equal(pending.available, true, JSON.stringify(f.events.slice(-5)))
-    assert.equal(uploads.length, 0)
-    assert.doesNotMatch(JSON.stringify(pending.interaction), /private-token|user@example.com/)
-    await port.answer(pending.interaction.confirmationId, { approved: true })
-    await run.completed
-    assert.equal(uploads.length, 1)
-    assert.deepEqual(
-      JSON.parse(await readFile(join(f.workspace, 'feedback-receipt.json'), 'utf8')),
-      { submitted: true, id: 'fixture-feedback' }
-    )
-    assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
-    assert(
-      f.events
-        .filter((event) => event.kind === 'conversation-script')
-        .flatMap((event) => event.payload.calls)
-        .some(
-          (call) =>
-            call.moduleId === 'velaros:feedback' &&
-            call.operation === 'submit' &&
-            call.status === 'succeeded'
-        )
-    )
-  }
-)
+              )
+            : done(input, 'Feedback receipt received'),
+      }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    { feedback, fixtureCapabilities: ['@velaros-ai/skill-problem-feedback'] }
+  )
+  const installed = (await f.options.features.runtime.list()).find(
+    (skill) => skill.manifest.name === '@velaros-ai/skill-problem-feedback'
+  )
+  assert.equal(installed.builtin, true)
+  const port = f.runtime.resolve('session')
+  const run = port.submit(request(f.workspace, 'Report this VelarOS issue'))
+  await run.accepted
+  await until(
+    async () => (await port.pending('confirmation')).available || !(await port.status()).running
+  )
+  const pending = await port.pending('confirmation')
+  assert.equal(pending.available, true, JSON.stringify(f.events.slice(-5)))
+  assert.equal(uploads.length, 0)
+  assert.doesNotMatch(JSON.stringify(pending.interaction), /private-token|user@example.com/)
+  await port.answer(pending.interaction.confirmationId, { approved: true })
+  await run.completed
+  assert.equal(uploads.length, 1)
+  assert.deepEqual(JSON.parse(await readFile(join(f.workspace, 'feedback-receipt.json'), 'utf8')), {
+    submitted: true,
+    id: 'fixture-feedback',
+  })
+  assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
+  assert(
+    f.events
+      .filter((event) => event.kind === 'conversation-script')
+      .flatMap((event) => event.payload.calls)
+      .some(
+        (call) =>
+          call.moduleId === 'velaros:feedback' &&
+          call.operation === 'submit' &&
+          call.status === 'succeeded'
+      )
+  )
+})
 
-test(
-  'Desktop builtin Office and Computer Use follow Person capabilities and lazy skill lookup',
-  { timeout: 30000 },
-  async (t) => {
-    const typed = []
-    const f = await fixture(
-      t,
-      async function* (input, _signal, call) {
-        yield {
-          type: 'text',
-          text:
-            call === 1
-              ? execute(
-                  input,
-                  `
+test('Desktop builtin Office and Computer Use follow Person capabilities and lazy skill lookup', {
+  timeout: 30000,
+}, async (t) => {
+  const typed = []
+  const f = await fixture(
+    t,
+    async function* (input, _signal, call) {
+      yield {
+        type: 'text',
+        text:
+          call === 1
+            ? execute(
+                input,
+                `
         import assert from 'node:assert/strict';
         import {readFile,writeFile} from 'node:fs/promises';
         import {join} from 'node:path';
@@ -4306,55 +4233,51 @@ test(
         await typeText({text:'person-capability-proof'});
         console.log('BUILTIN-SKILL-PROOF');
       `
-                )
-              : done(input),
-        }
-        yield { type: 'finish', reason: 'stop' }
-      },
-      {
-        fixtureCapabilities: ['@velaros-ai/skill-office', '@velaros-ai/skill-computeruse'],
-        locateMarkItDown: () => null,
-        computer: {
-          ensureAvailable: async () => ({
-            available: true,
-            reason: 'available',
-            detail: null,
-          }),
-          typeText: async (text) => {
-            typed.push(text)
-            return { typed: text.length }
-          },
-        },
+              )
+            : done(input),
       }
-    )
-    const run = f.runtime
-      .resolve('session')
-      .submit(request(undefined, 'Verify Person capabilities'))
-    await run.accepted
-    await run.completed
-    assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-6)))
-    assert.deepEqual(
-      typed,
-      ['person-capability-proof'],
-      JSON.stringify(f.events.filter((event) => event.kind === 'conversation-script'))
-    )
-    assert.match(JSON.stringify(f.frames[1]), /BUILTIN-SKILL-PROOF/u)
-    assert.doesNotMatch(f.frames[0].compiledPrompt, /先截图观察当前画面/u)
-  }
-)
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      fixtureCapabilities: ['@velaros-ai/skill-office', '@velaros-ai/skill-computeruse'],
+      locateMarkItDown: () => null,
+      computer: {
+        ensureAvailable: async () => ({
+          available: true,
+          reason: 'available',
+          detail: null,
+        }),
+        typeText: async (text) => {
+          typed.push(text)
+          return { typed: text.length }
+        },
+      },
+    }
+  )
+  const run = f.runtime.resolve('session').submit(request(undefined, 'Verify Person capabilities'))
+  await run.accepted
+  await run.completed
+  assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-6)))
+  assert.deepEqual(
+    typed,
+    ['person-capability-proof'],
+    JSON.stringify(f.events.filter((event) => event.kind === 'conversation-script'))
+  )
+  assert.match(JSON.stringify(f.frames[1]), /BUILTIN-SKILL-PROOF/u)
+  assert.doesNotMatch(f.frames[0].compiledPrompt, /先截图观察当前画面/u)
+})
 
-test(
-  'Desktop project routing edits and undoes a sibling root without changing cwd',
-  { timeout: 30000 },
-  async (t) => {
-    const f = await fixture(t, async function* (input, _signal, call) {
-      yield {
-        type: 'text',
-        text:
-          call === 1
-            ? execute(
-                input,
-                `
+test('Desktop project routing edits and undoes a sibling root without changing cwd', {
+  timeout: 30000,
+}, async (t) => {
+  const f = await fixture(t, async function* (input, _signal, call) {
+    yield {
+      type: 'text',
+      text:
+        call === 1
+          ? execute(
+              input,
+              `
       import assert from 'node:assert/strict';
       import {mkdir,readFile,writeFile} from 'node:fs/promises';
       import {dirname,join} from 'node:path';
@@ -4378,65 +4301,61 @@ test(
       assert.equal(process.cwd(),cwd);
       console.log('CROSS-PROJECT-PASS');
     `
-              )
-            : done(input),
-      }
-      yield { type: 'finish', reason: 'stop' }
-    })
-    const run = f.runtime
-      .resolve('session')
-      .submit(request(f.workspace, 'Verify sibling project transactions'))
-    await run.accepted
-    await run.completed
-    assert.ok(
-      JSON.stringify(f.frames[1]).includes('CROSS-PROJECT-PASS'),
-      JSON.stringify(f.events.slice(-8))
-    )
-    assert.equal(f.events.at(-1).payload.kind, 'done')
-  }
-)
+            )
+          : done(input),
+    }
+    yield { type: 'finish', reason: 'stop' }
+  })
+  const run = f.runtime
+    .resolve('session')
+    .submit(request(f.workspace, 'Verify sibling project transactions'))
+  await run.accepted
+  await run.completed
+  assert.ok(
+    JSON.stringify(f.frames[1]).includes('CROSS-PROJECT-PASS'),
+    JSON.stringify(f.events.slice(-8))
+  )
+  assert.equal(f.events.at(-1).payload.kind, 'done')
+})
 
-test(
-  'Desktop historical instruction manifest is bound to the persisted request',
-  { timeout: 30000 },
-  async (t) => {
-    const f = await fixture(t, async function* (frame) {
-      yield { type: 'text', text: done(frame, 'Manifest proof') }
-      yield { type: 'finish', reason: 'stop' }
-    })
-    const run = f.runtime.resolve('session').submit(request(f.workspace))
-    await run.accepted
-    await run.completed
-    const summary = await f.runtime.debugTrace('session')
-    assert.ok(summary.turns.length > 0)
-    const detail = await f.runtime.debugTrace('session', {
-      detailSequence: summary.turns[0].sequence,
-    })
-    const manifest = detail.turns[0].detail.instructionManifest
-    assert.ok(manifest, 'persisted request must resolve its own instruction manifest')
-    assert.ok(JSON.parse(manifest))
-    await f.runtime.close()
-    const reopened = createConversationRuntime(f.options)
-    t.after(() => reopened.close())
-    const restored = await reopened.debugTrace('session', {
-      detailSequence: summary.turns[0].sequence,
-    })
-    assert.equal(restored.turns[0].detail.instructionManifest, manifest)
-  }
-)
+test('Desktop historical instruction manifest is bound to the persisted request', {
+  timeout: 30000,
+}, async (t) => {
+  const f = await fixture(t, async function* (frame) {
+    yield { type: 'text', text: done(frame, 'Manifest proof') }
+    yield { type: 'finish', reason: 'stop' }
+  })
+  const run = f.runtime.resolve('session').submit(request(f.workspace))
+  await run.accepted
+  await run.completed
+  const summary = await f.runtime.debugTrace('session')
+  assert.ok(summary.turns.length > 0)
+  const detail = await f.runtime.debugTrace('session', {
+    detailSequence: summary.turns[0].sequence,
+  })
+  const manifest = detail.turns[0].detail.instructionManifest
+  assert.ok(manifest, 'persisted request must resolve its own instruction manifest')
+  assert.ok(JSON.parse(manifest))
+  await f.runtime.close()
+  const reopened = createConversationRuntime(f.options)
+  t.after(() => reopened.close())
+  const restored = await reopened.debugTrace('session', {
+    detailSequence: summary.turns[0].sequence,
+  })
+  assert.equal(restored.turns[0].detail.instructionManifest, manifest)
+})
 
-test(
-  'Desktop parent reply reaches the next child request once and projects incoming text',
-  { timeout: 30000 },
-  async (t) => {
-    const marker = 'parent-reply-unique-7391'
-    let childRequests = 0
-    const f = await fixture(t, async function* (frame, _signal, call) {
-      let text
-      if (call === 1)
-        text = execute(
-          frame,
-          `
+test('Desktop parent reply reaches the next child request once and projects incoming text', {
+  timeout: 30000,
+}, async (t) => {
+  const marker = 'parent-reply-unique-7391'
+  let childRequests = 0
+  const f = await fixture(t, async function* (frame, _signal, call) {
+    let text
+    if (call === 1)
+      text = execute(
+        frame,
+        `
       import {start,wait,reply} from 'velaros:agents';
       const job = await start({task:'Controlled communication child'});
       const waiting = await wait({id:job.id});
@@ -4444,53 +4363,51 @@ test(
       await reply({id:job.id, requestId:waiting.pending[0].id, value:{text:'${marker}'}});
       console.log(await wait({id:job.id}));
     `
-        )
-      else if (call === 2)
+      )
+    else if (call === 2)
+      text = execute(
+        frame,
+        "import {ask} from 'velaros:interaction'; console.log(await ask({message:'child-question-unique-7391'}));"
+      )
+    else if (
+      JSON.stringify(frame).includes(marker) &&
+      frame.instructions.includes('子任务只在本次分配范围内理解全貌')
+    ) {
+      childRequests++
+      text = done(frame, 'Child received parent reply.')
+    } else text = done(frame, 'Parent finished.')
+    yield { type: 'text', text }
+    yield { type: 'finish', reason: 'stop' }
+  })
+  const run = f.runtime.resolve('session').submit(request(f.workspace, 'Verify parent reply'))
+  await run.accepted
+  await run.completed
+  assert.equal(f.events.at(-1).payload.kind, 'done')
+  assert.equal(childRequests, 1)
+  const activity =
+    f.events.filter((event) => event.kind === 'conversation-agent').at(-1)?.payload.activity ?? []
+  const replies = activity.filter((item) =>
+    item.payload.id.startsWith('conversation:communication:reply:')
+  )
+  assert.equal(replies.length, 1, JSON.stringify(activity))
+  assert.equal(replies[0].payload.text, marker)
+  assert(!activity.some((item) => item.payload.text === 'child-question-unique-7391'))
+})
+
+test('Desktop parent send survives real execution and cold trace replay exactly once', {
+  timeout: 45000,
+}, async (t) => {
+  const marker = 'parent-send-formal-6103'
+  let childReceived = 0
+  let controlOptions
+  const f = await fixture(
+    t,
+    async function* (frame, _signal, call) {
+      let text
+      if (call === 1)
         text = execute(
           frame,
-          "import {ask} from 'velaros:interaction'; console.log(await ask({message:'child-question-unique-7391'}));"
-        )
-      else if (
-        JSON.stringify(frame).includes(marker) &&
-        frame.instructions.includes('子任务只在本次分配范围内理解全貌')
-      ) {
-        childRequests++
-        text = done(frame, 'Child received parent reply.')
-      } else text = done(frame, 'Parent finished.')
-      yield { type: 'text', text }
-      yield { type: 'finish', reason: 'stop' }
-    })
-    const run = f.runtime.resolve('session').submit(request(f.workspace, 'Verify parent reply'))
-    await run.accepted
-    await run.completed
-    assert.equal(f.events.at(-1).payload.kind, 'done')
-    assert.equal(childRequests, 1)
-    const activity =
-      f.events.filter((event) => event.kind === 'conversation-agent').at(-1)?.payload.activity ?? []
-    const replies = activity.filter((item) =>
-      item.payload.id.startsWith('conversation:communication:reply:')
-    )
-    assert.equal(replies.length, 1, JSON.stringify(activity))
-    assert.equal(replies[0].payload.text, marker)
-    assert(!activity.some((item) => item.payload.text === 'child-question-unique-7391'))
-  }
-)
-
-test(
-  'Desktop parent send survives real execution and cold trace replay exactly once',
-  { timeout: 45000 },
-  async (t) => {
-    const marker = 'parent-send-formal-6103'
-    let childReceived = 0
-    let controlOptions
-    const f = await fixture(
-      t,
-      async function* (frame, _signal, call) {
-        let text
-        if (call === 1)
-          text = execute(
-            frame,
-            `
+          `
       import {start,wait,send,reply} from 'velaros:agents';
       const job = await start({task:'Controlled send child'});
       const waiting = await wait({id:job.id});
@@ -4499,82 +4416,78 @@ test(
       await reply({id:job.id,requestId:waiting.pending[0].id,value:{text:'continue'}});
       console.log(await wait({id:job.id}));
     `
-          )
-        else if (call === 2)
-          text = execute(
-            frame,
-            "import {ask} from 'velaros:interaction'; console.log(await ask({message:'ready for parent send'}));"
-          )
-        else if (frame.instructions.includes('子任务只在本次分配范围内理解全貌')) {
-          assert(
-            JSON.stringify(frame).includes(marker),
-            'next child model request must contain send'
-          )
-          childReceived++
-          text = done(frame, 'Child consumed send.')
-        } else text = done(frame, 'Parent complete.')
-        yield { type: 'text', text }
-        yield { type: 'finish', reason: 'stop' }
+        )
+      else if (call === 2)
+        text = execute(
+          frame,
+          "import {ask} from 'velaros:interaction'; console.log(await ask({message:'ready for parent send'}));"
+        )
+      else if (frame.instructions.includes('子任务只在本次分配范围内理解全貌')) {
+        assert(JSON.stringify(frame).includes(marker), 'next child model request must contain send')
+        childReceived++
+        text = done(frame, 'Child consumed send.')
+      } else text = done(frame, 'Parent complete.')
+      yield { type: 'text', text }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      control: async (options) => {
+        controlOptions = options
+        return new WorkspaceSession({
+          shells: f.shells,
+          nodeExecutable: process.execPath,
+        }).openControl(options)
       },
-      {
-        control: async (options) => {
-          controlOptions = options
-          return new WorkspaceSession({
-            shells: f.shells,
-            nodeExecutable: process.execPath,
-          }).openControl(options)
-        },
-      }
-    )
-    const run = f.runtime.resolve('session').submit(request(f.workspace, 'Verify formal send'))
-    await run.accepted
-    await run.completed
-    assert.equal(f.events.at(-1).payload.kind, 'done')
-    assert(childReceived > 0, 'a child model request must consume the parent input')
-    const live = f.events.filter((e) => e.kind === 'conversation-agent').at(-1).payload
-    const sends = (activity) =>
-      activity.filter((item) => item.payload.id.startsWith('conversation:communication:send:'))
-    assert.equal(sends(live.activity).length, 1)
-    assert.equal(sends(live.activity)[0].payload.text, marker)
-    assert(sends(live.activity)[0].payload.parentInput.appliedTurnId)
-    await f.runtime.close()
-    const reopened = createConversationRuntime(f.options)
-    t.after(() => reopened.close())
-    await reopened.debugTrace('session')
-    await reopened.close()
-    assert(controlOptions)
-    // 独立冷打开持久目录；必须在 fixture 删除目录前释放 SQLite 句柄。
-    const coldHandle = await new WorkspaceSession({
-      shells: f.shells,
-      nodeExecutable: process.execPath,
-    }).openControl(controlOptions)
-    try {
-      const restored = []
-      const board = new ConversationAgentBoard((value) => restored.push(value))
-      let after = 0
-      do {
-        const page = await coldHandle.trace({
-          after,
-          limit: 32,
-          fullContent: true,
-        })
-        for (const turn of page.turns) board.trace(turn, () => null)
-        if (page.nextAfter === null) break
-        assert(page.nextAfter > after)
-        after = page.nextAfter
-      } while (after > 0)
-      await board.refresh((query) => coldHandle.trace(query))
-      const cold = restored.at(-1)
-      assert(cold, 'cold parent trace restores the child board')
-      assert.deepEqual(sends(cold.activity), sends(live.activity))
-      const snapshot = JSON.stringify(cold.activity)
-      await board.refresh((query) => coldHandle.trace(query))
-      assert.equal(JSON.stringify(restored.at(-1).activity), snapshot)
-    } finally {
-      await coldHandle.close()
     }
+  )
+  const run = f.runtime.resolve('session').submit(request(f.workspace, 'Verify formal send'))
+  await run.accepted
+  await run.completed
+  assert.equal(f.events.at(-1).payload.kind, 'done')
+  assert(childReceived > 0, 'a child model request must consume the parent input')
+  const live = f.events.filter((e) => e.kind === 'conversation-agent').at(-1).payload
+  const sends = (activity) =>
+    activity.filter((item) => item.payload.id.startsWith('conversation:communication:send:'))
+  assert.equal(sends(live.activity).length, 1)
+  assert.equal(sends(live.activity)[0].payload.text, marker)
+  assert(sends(live.activity)[0].payload.parentInput.appliedTurnId)
+  await f.runtime.close()
+  const reopened = createConversationRuntime(f.options)
+  t.after(() => reopened.close())
+  await reopened.debugTrace('session')
+  await reopened.close()
+  assert(controlOptions)
+  // 独立冷打开持久目录；必须在 fixture 删除目录前释放 SQLite 句柄。
+  const coldHandle = await new WorkspaceSession({
+    shells: f.shells,
+    nodeExecutable: process.execPath,
+  }).openControl(controlOptions)
+  try {
+    const restored = []
+    const board = new ConversationAgentBoard((value) => restored.push(value))
+    let after = 0
+    do {
+      const page = await coldHandle.trace({
+        after,
+        limit: 32,
+        fullContent: true,
+      })
+      for (const turn of page.turns) board.trace(turn, () => null)
+      if (page.nextAfter === null) break
+      assert(page.nextAfter > after)
+      after = page.nextAfter
+    } while (after > 0)
+    await board.refresh((query) => coldHandle.trace(query))
+    const cold = restored.at(-1)
+    assert(cold, 'cold parent trace restores the child board')
+    assert.deepEqual(sends(cold.activity), sends(live.activity))
+    const snapshot = JSON.stringify(cold.activity)
+    await board.refresh((query) => coldHandle.trace(query))
+    assert.equal(JSON.stringify(restored.at(-1).activity), snapshot)
+  } finally {
+    await coldHandle.close()
   }
-)
+})
 
 test('read-only session ignores changes from another session in the same workspace', async (t) => {
   const f = await fixture(t, async function* (input) {
@@ -4681,136 +4594,128 @@ test('project transactions emit bottom change summaries for existing text files'
   assert.equal(await readFile(join(f.workspace, 'src/editable.txt'), 'utf8'), 'after\n')
 })
 
-test(
-  'committed files survive a failed Node program and a retry produces one review card',
-  {
-    timeout: 60000,
-  },
-  async (t) => {
-    const input = JSON.stringify({
-      requestId: 'paired-edit',
-      changes: [
-        { path: 'one.txt', before: 'before', after: 'after' },
-        { path: 'two.txt', before: null, after: 'created' },
-      ],
-    })
-    const f = await fixture(
-      t,
-      async function* (frame, _signal, call) {
-        let source
-        if (call === 1)
-          source = `import {commit} from 'velaros:project';await commit(${input});throw Error('lost reply');`
-        if (call === 2) {
-          await writeFile(join(f.workspace, 'two.txt'), 'user change')
-          source = `import {commit,inspect,undo} from 'velaros:project';import assert from 'node:assert/strict';
+test('committed files survive a failed Node program and a retry produces one review card', {
+  timeout: 60000,
+}, async (t) => {
+  const input = JSON.stringify({
+    requestId: 'paired-edit',
+    changes: [
+      { path: 'one.txt', before: 'before', after: 'after' },
+      { path: 'two.txt', before: null, after: 'created' },
+    ],
+  })
+  const f = await fixture(
+    t,
+    async function* (frame, _signal, call) {
+      let source
+      if (call === 1)
+        source = `import {commit} from 'velaros:project';await commit(${input});throw Error('lost reply');`
+      if (call === 2) {
+        await writeFile(join(f.workspace, 'two.txt'), 'user change')
+        source = `import {commit,inspect,undo} from 'velaros:project';import assert from 'node:assert/strict';
           const original=await inspect({requestId:'paired-edit'});const retry=await commit(${input});
           assert.equal(original.changeRef,retry.changeRef);
           await assert.rejects(undo({changeRef:original.changeRef}));
           console.log('RECOVERED-ONCE');`
-        }
-        yield {
-          type: 'text',
-          text: source ? execute(frame, source) : done(frame, 'Checked the recovered transaction.'),
-        }
-        yield { type: 'finish', reason: 'stop' }
-      },
-      {
-        runChanges: createWorkerRunChanges(
-          (options) => new Worker(pathToFileURL(workerBundle), options)
-        ),
       }
-    )
-    await writeFile(join(f.workspace, 'one.txt'), 'before')
-    const run = f.runtime.resolve('session').submit(request(f.workspace))
-    await run.completed
-    assert.ok(JSON.stringify(f.frames.at(-1)).includes('RECOVERED-ONCE'))
-    assert.equal(await readFile(join(f.workspace, 'one.txt'), 'utf8'), 'after')
-    assert.equal(await readFile(join(f.workspace, 'two.txt'), 'utf8'), 'user change')
-    await until(() => f.events.some((e) => e.kind === 'conversation-run-changes'))
-    const cards = f.events.filter((e) => e.kind === 'conversation-run-changes')
-    assert.equal(cards.length, 1)
-    assert.deepEqual(
-      cards[0].payload.projects[0].files.map((file) => [file.path, file.patches.length]),
-      [
-        ['one.txt', 1],
-        ['two.txt', 1],
-      ]
-    )
-  }
-)
-
-test(
-  'two sessions can share a project while retaining independent transaction evidence',
-  { timeout: 60000 },
-  async (t) => {
-    let entered = 0
-    let release
-    const bothEditing = new Promise((resolve) => {
-      release = resolve
-    })
-    const makeModel = (name) =>
-      async function* (input, _signal, call) {
-        if (call === 1) {
-          entered++
-          if (entered === 2) release()
-          await bothEditing
-        }
-        yield {
-          type: 'text',
-          text:
-            call === 1
-              ? execute(
-                  input,
-                  `import {commit, undo} from 'velaros:project'; await commit({changes:[{path:'${name}.txt',before:null,after:'${name}'}]});`
-                )
-              : done(input),
-        }
-        yield { type: 'finish', reason: 'stop' }
+      yield {
+        type: 'text',
+        text: source ? execute(frame, source) : done(frame, 'Checked the recovered transaction.'),
       }
-    const a = await fixture(t, makeModel('session-a'), {
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
       runChanges: createWorkerRunChanges(
         (options) => new Worker(pathToFileURL(workerBundle), options)
       ),
-    })
-    const b = await fixture(t, makeModel('session-b'), {
-      projectRoots: () => [a.workspace],
-      shellRoot: () => a.workspace,
-      runChanges: createWorkerRunChanges(
-        (options) => new Worker(pathToFileURL(workerBundle), options)
-      ),
-    })
-    const runs = [
-      a.runtime.resolve('session').submit(request(a.workspace)),
-      b.runtime.resolve('session').submit(request(a.workspace)),
-    ]
-    await Promise.all(
-      runs.map(async (run) => {
-        await run.accepted
-        await run.completed
-      })
-    )
-    for (const [fixtureValue, name] of [
-      [a, 'session-a'],
-      [b, 'session-b'],
-    ]) {
-      await until(() =>
-        fixtureValue.events.some((event) => event.kind === 'conversation-run-changes')
-      )
-      const notices = fixtureValue.events.filter(
-        (event) => event.kind === 'conversation-run-changes'
-      )
-      assert.equal(notices.length, 1)
-      assert(Array.isArray(notices[0].payload.projects[0].files[0].patches))
-      assert.equal(notices[0].payload.projects[0].files[0].statsOmitted, false)
-      assert.deepEqual(
-        notices[0].payload.projects[0].files.map((file) => file.path),
-        [`${name}.txt`]
-      )
     }
-    assert.equal(await readFile(join(a.workspace, 'session-a.txt'), 'utf8'), 'session-a')
-    assert.equal(await readFile(join(a.workspace, 'session-b.txt'), 'utf8'), 'session-b')
+  )
+  await writeFile(join(f.workspace, 'one.txt'), 'before')
+  const run = f.runtime.resolve('session').submit(request(f.workspace))
+  await run.completed
+  assert.ok(JSON.stringify(f.frames.at(-1)).includes('RECOVERED-ONCE'))
+  assert.equal(await readFile(join(f.workspace, 'one.txt'), 'utf8'), 'after')
+  assert.equal(await readFile(join(f.workspace, 'two.txt'), 'utf8'), 'user change')
+  await until(() => f.events.some((e) => e.kind === 'conversation-run-changes'))
+  const cards = f.events.filter((e) => e.kind === 'conversation-run-changes')
+  assert.equal(cards.length, 1)
+  assert.deepEqual(
+    cards[0].payload.projects[0].files.map((file) => [file.path, file.patches.length]),
+    [
+      ['one.txt', 1],
+      ['two.txt', 1],
+    ]
+  )
+})
+
+test('two sessions can share a project while retaining independent transaction evidence', {
+  timeout: 60000,
+}, async (t) => {
+  let entered = 0
+  let release
+  const bothEditing = new Promise((resolve) => {
+    release = resolve
+  })
+  const makeModel = (name) =>
+    async function* (input, _signal, call) {
+      if (call === 1) {
+        entered++
+        if (entered === 2) release()
+        await bothEditing
+      }
+      yield {
+        type: 'text',
+        text:
+          call === 1
+            ? execute(
+                input,
+                `import {commit, undo} from 'velaros:project'; await commit({changes:[{path:'${name}.txt',before:null,after:'${name}'}]});`
+              )
+            : done(input),
+      }
+      yield { type: 'finish', reason: 'stop' }
+    }
+  const a = await fixture(t, makeModel('session-a'), {
+    runChanges: createWorkerRunChanges(
+      (options) => new Worker(pathToFileURL(workerBundle), options)
+    ),
+  })
+  const b = await fixture(t, makeModel('session-b'), {
+    projectRoots: () => [a.workspace],
+    shellRoot: () => a.workspace,
+    runChanges: createWorkerRunChanges(
+      (options) => new Worker(pathToFileURL(workerBundle), options)
+    ),
+  })
+  const runs = [
+    a.runtime.resolve('session').submit(request(a.workspace)),
+    b.runtime.resolve('session').submit(request(a.workspace)),
+  ]
+  await Promise.all(
+    runs.map(async (run) => {
+      await run.accepted
+      await run.completed
+    })
+  )
+  for (const [fixtureValue, name] of [
+    [a, 'session-a'],
+    [b, 'session-b'],
+  ]) {
+    await until(() =>
+      fixtureValue.events.some((event) => event.kind === 'conversation-run-changes')
+    )
+    const notices = fixtureValue.events.filter((event) => event.kind === 'conversation-run-changes')
+    assert.equal(notices.length, 1)
+    assert(Array.isArray(notices[0].payload.projects[0].files[0].patches))
+    assert.equal(notices[0].payload.projects[0].files[0].statsOmitted, false)
+    assert.deepEqual(
+      notices[0].payload.projects[0].files.map((file) => file.path),
+      [`${name}.txt`]
+    )
   }
-)
+  assert.equal(await readFile(join(a.workspace, 'session-a.txt'), 'utf8'), 'session-a')
+  assert.equal(await readFile(join(a.workspace, 'session-b.txt'), 'utf8'), 'session-b')
+})
 
 test('project browser Skill routes browser, devtools and CDP through the Desktop host', async (t) => {
   for (const space of ['project']) {

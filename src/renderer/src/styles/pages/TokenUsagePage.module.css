@@ -193,7 +193,7 @@
   border-top: 1px solid var(--border);
   border-right: 1px solid var(--border);
   background: var(--popover);
-  content: '';
+  content: "";
   transform: translateY(-50%) rotate(45deg);
 }
 

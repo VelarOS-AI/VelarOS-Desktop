@@ -55,7 +55,7 @@
 
 .folderDrawerHeader:hover,
 .folderDrawerHeader:is(:focus-visible, :has(:focus-visible)),
-.folderDrawer[data-expanded='true'] .folderDrawerHeader {
+.folderDrawer[data-expanded="true"] .folderDrawerHeader {
   background: color-mix(in srgb, var(--muted) 45%, transparent);
 }
 

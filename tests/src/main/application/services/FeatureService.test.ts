@@ -382,11 +382,7 @@ test('较新的目录查询失败不会阻止已有完整查询发布资源视�
       true
     )
     expect(reader.resourceRoot('markitdown')).not.toBeNull()
-    Reflect.set(
-      features.find((item) => item.distributionId === 'markitdown')!,
-      'installed',
-      false
-    )
+    Reflect.set(features.find((item) => item.distributionId === 'markitdown')!, 'installed', false)
     expect(reader.resourceRoot('markitdown')).not.toBeNull()
   } finally {
     resume.resolve()

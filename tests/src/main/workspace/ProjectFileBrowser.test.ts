@@ -187,25 +187,21 @@ void describe('project file browser — listing', () => {
   })
 
   // chmod 不会在 Windows 上撤销目录的 ACL；root 也能读取 POSIX 的 000 目录。
-  void test(
-    'treats an unreadable directory as empty',
-    {
-      skip: process.platform === 'win32' || process.getuid?.() === 0,
-    },
-    async () => {
-      await chmod(join(root, 'odd', 'locked'), 0o000)
-      try {
-        const listing = await browser.listDirectory({
-          sessionId: SessionId,
-          projectRoot: root,
-          path: 'odd',
-        })
-        assert.equal(listing.entries.find((entry) => entry.name === 'locked')?.hasChildren, false)
-      } finally {
-        await chmod(join(root, 'odd', 'locked'), 0o755)
-      }
+  void test('treats an unreadable directory as empty', {
+    skip: process.platform === 'win32' || process.getuid?.() === 0,
+  }, async () => {
+    await chmod(join(root, 'odd', 'locked'), 0o000)
+    try {
+      const listing = await browser.listDirectory({
+        sessionId: SessionId,
+        projectRoot: root,
+        path: 'odd',
+      })
+      assert.equal(listing.entries.find((entry) => entry.name === 'locked')?.hasChildren, false)
+    } finally {
+      await chmod(join(root, 'odd', 'locked'), 0o755)
     }
-  )
+  })
 
   void test('includes hidden entries only on request and never the repository internals', async () => {
     const listing = await browser.listDirectory({

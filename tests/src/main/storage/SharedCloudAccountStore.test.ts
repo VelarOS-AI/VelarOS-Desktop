@@ -115,31 +115,29 @@ void describe('SharedCloudAccountStore product bindings', () => {
     }
   })
 
-  void test(
-    'reports a lock cleanup failure without retrying it indefinitely',
-    { timeout: 2_000 },
-    async () => {
-      const root = await mkdtemp(join(tmpdir(), 'velaros-account-lock-error-'))
-      try {
-        const lock = join(root, '.account-sessions.lock')
-        await mkdir(lock)
-        await writeFile(join(lock, 'unexpected-file'), 'occupied')
-        const staleAt = new Date(Date.now() - 180_000)
-        await utimes(lock, staleAt, staleAt)
-        const store = new SharedCloudAccountStore(
-          new CloudAccountLocalStore({
-            statePath: join(root, 'device.bin'),
-            secureStorage: testSecureStorage,
-            readMachineIdentifier: async () => null,
-          }),
-          { productId: 'velaros.desktop', rootDir: root, secureStorage: testSecureStorage }
-        )
-        await assert.rejects(store.save(session('account')), { code: 'ENOTEMPTY' })
-      } finally {
-        await rm(root, { recursive: true, force: true })
-      }
+  void test('reports a lock cleanup failure without retrying it indefinitely', {
+    timeout: 2_000,
+  }, async () => {
+    const root = await mkdtemp(join(tmpdir(), 'velaros-account-lock-error-'))
+    try {
+      const lock = join(root, '.account-sessions.lock')
+      await mkdir(lock)
+      await writeFile(join(lock, 'unexpected-file'), 'occupied')
+      const staleAt = new Date(Date.now() - 180_000)
+      await utimes(lock, staleAt, staleAt)
+      const store = new SharedCloudAccountStore(
+        new CloudAccountLocalStore({
+          statePath: join(root, 'device.bin'),
+          secureStorage: testSecureStorage,
+          readMachineIdentifier: async () => null,
+        }),
+        { productId: 'velaros.desktop', rootDir: root, secureStorage: testSecureStorage }
+      )
+      await assert.rejects(store.save(session('account')), { code: 'ENOTEMPTY' })
+    } finally {
+      await rm(root, { recursive: true, force: true })
     }
-  )
+  })
 
   void test('persists account IDs that coincide with object prototype keys', async () => {
     const root = await mkdtemp(join(tmpdir(), 'velaros-account-dictionary-'))

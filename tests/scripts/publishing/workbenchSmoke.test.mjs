@@ -146,41 +146,32 @@ test('cleanup failure cannot turn a rendered application into a successful probe
   assert.doesNotMatch(result.stdout, /successfully/u)
 })
 
-test(
-  'the hard deadline remains active throughout graceful cleanup',
-  {
-    skip:
-      process.platform === 'win32' && 'Windows uses taskkill instead of POSIX graceful shutdown',
-  },
-  async (t) => {
-    const result = await fixture(t, 'cleanup-timeout')
-    assert.equal(result.code, 1, result.stderr)
-    assert.match(result.stderr, /smoke exceeded its hard deadline/u)
-    assert.equal(await readFile(join(result.directory, 'closed'), 'utf8'), 'closed')
-    assert.doesNotMatch(result.stdout, /successfully/u)
-  }
-)
+test('the hard deadline remains active throughout graceful cleanup', {
+  skip: process.platform === 'win32' && 'Windows uses taskkill instead of POSIX graceful shutdown',
+}, async (t) => {
+  const result = await fixture(t, 'cleanup-timeout')
+  assert.equal(result.code, 1, result.stderr)
+  assert.match(result.stderr, /smoke exceeded its hard deadline/u)
+  assert.equal(await readFile(join(result.directory, 'closed'), 'utf8'), 'closed')
+  assert.doesNotMatch(result.stdout, /successfully/u)
+})
 
-test(
-  'an OS-exited Windows child is not mistaken for a taskkill failure before its exit callback',
-  {
-    skip: process.platform !== 'win32' && 'Windows taskkill exit-event race',
-  },
-  async () => {
-    const child = spawn(process.execPath, ['-e', 'process.exit(0)'], {
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
-    const blocker = spawnSync(process.execPath, ['-e', 'setTimeout(() => {}, 1000)'], {
-      timeout: 3000,
-    })
-    assert.equal(blocker.status, 0)
-    assert.equal(child.exitCode, null, 'the blocked event loop has not delivered the exit event')
-    await stopSmokeProcess(child, { killMs: 1000 })
-    assert.equal(child.exitCode, 0)
-    assert.equal(child.stdout.destroyed, true)
-    assert.equal(child.stderr.destroyed, true)
-  }
-)
+test('an OS-exited Windows child is not mistaken for a taskkill failure before its exit callback', {
+  skip: process.platform !== 'win32' && 'Windows taskkill exit-event race',
+}, async () => {
+  const child = spawn(process.execPath, ['-e', 'process.exit(0)'], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  const blocker = spawnSync(process.execPath, ['-e', 'setTimeout(() => {}, 1000)'], {
+    timeout: 3000,
+  })
+  assert.equal(blocker.status, 0)
+  assert.equal(child.exitCode, null, 'the blocked event loop has not delivered the exit event')
+  await stopSmokeProcess(child, { killMs: 1000 })
+  assert.equal(child.exitCode, 0)
+  assert.equal(child.stdout.destroyed, true)
+  assert.equal(child.stderr.destroyed, true)
+})
 
 test('cleanup rejects a child that still has not exited after the force-kill deadline', async () => {
   const child = Object.assign(new EventEmitter(), {

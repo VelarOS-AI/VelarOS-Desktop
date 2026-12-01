@@ -19,8 +19,9 @@ await mock.module('node:fs/promises', () => ({
   },
 }))
 
-const { FeatureImport } =
-  await import('../../../../../src/main/infrastructure/storage/FeatureImport')
+const { FeatureImport } = await import(
+  '../../../../../src/main/infrastructure/storage/FeatureImport'
+)
 const { PluginStore } = await import('../../../../../src/main/infrastructure/storage/PluginStore')
 const roots: string[] = []
 

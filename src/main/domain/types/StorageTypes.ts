@@ -16,7 +16,8 @@ export interface DataRootLockRecord {
 
 export type DataRootLockHolder = DataRootLockRecord | { readonly unknown: true }
 export type DataRootLockAcquisition =
-  { readonly acquired: true } | { readonly acquired: false; readonly heldBy: DataRootLockHolder }
+  | { readonly acquired: true }
+  | { readonly acquired: false; readonly heldBy: DataRootLockHolder }
 
 /** 同步写入递增代际，在途异步保存持有同一个状态。 */
 export interface SnapshotWriteState {

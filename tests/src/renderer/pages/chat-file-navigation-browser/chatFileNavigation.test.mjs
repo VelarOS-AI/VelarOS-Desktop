@@ -29,45 +29,41 @@ const boundaryModules = {
     'export function useGlobalMessage() { return window.fileNavigationProof.message }',
 }
 
-test(
-  'pending host and system file actions report structured errors in the current locale',
-  { timeout: 60000 },
-  async () => {
-    await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
-      await page.goto(url)
-      await page.waitForFunction(() => !!window.fileNavigationProof)
-      const { call, snapshot, mount, open } = navigation(page)
-      for (const host of ['held-host', 'held-os']) {
-        const actions =
-          host === 'held-host'
-            ? ['Body link', 'File action']
-            : ['Body link', 'File action', 'Reveal action']
-        for (const action of actions) {
-          await mount({ host })
-          await call('setLocale', 'zh-CN')
-          const request = await open('/work/A/localized.txt', action)
-          assert.equal((await snapshot()).requests[request].input.sessionId, 'A')
-          await call('setLocale', 'en-US')
-          await call('completeLocalized', request)
-          await page.waitForFunction(
-            () => window.fileNavigationProof.snapshot().notices.length === 1
-          )
-          const state = await snapshot()
-          assert.equal(state.notices[0].title, 'Failed to open file')
-          assert.equal(
-            state.notices[0].description,
-            'The conversation is still starting. Try again shortly.'
-          )
-          assert.equal(state.os.length, host === 'held-os' ? 1 : 0)
-          assert.deepEqual(state.unexpected, [])
-          assert.deepEqual(state.unhandled, [])
-        }
+test('pending host and system file actions report structured errors in the current locale', {
+  timeout: 60000,
+}, async () => {
+  await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+    await page.goto(url)
+    await page.waitForFunction(() => !!window.fileNavigationProof)
+    const { call, snapshot, mount, open } = navigation(page)
+    for (const host of ['held-host', 'held-os']) {
+      const actions =
+        host === 'held-host'
+          ? ['Body link', 'File action']
+          : ['Body link', 'File action', 'Reveal action']
+      for (const action of actions) {
+        await mount({ host })
+        await call('setLocale', 'zh-CN')
+        const request = await open('/work/A/localized.txt', action)
+        assert.equal((await snapshot()).requests[request].input.sessionId, 'A')
+        await call('setLocale', 'en-US')
+        await call('completeLocalized', request)
+        await page.waitForFunction(() => window.fileNavigationProof.snapshot().notices.length === 1)
+        const state = await snapshot()
+        assert.equal(state.notices[0].title, 'Failed to open file')
+        assert.equal(
+          state.notices[0].description,
+          'The conversation is still starting. Try again shortly.'
+        )
+        assert.equal(state.os.length, host === 'held-os' ? 1 : 0)
+        assert.deepEqual(state.unexpected, [])
+        assert.deepEqual(state.unhandled, [])
       }
-      await call('unmount')
-      assert.deepEqual(errors, [])
-    })
-  }
-)
+    }
+    await call('unmount')
+    assert.deepEqual(errors, [])
+  })
+})
 
 function navigation(page) {
   const call = (method, ...args) =>
@@ -99,37 +95,35 @@ function navigation(page) {
   return { call, snapshot, mount, select, open, shown }
 }
 
-test(
-  'message file open handles host results and reveal always uses the system',
-  { timeout: 60000 },
-  async () => {
-    await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
-      await page.goto(url)
-      await page.waitForFunction(() => !!window.fileNavigationProof)
-      const { call, snapshot, mount } = navigation(page)
-      for (const host of ['false', 'reject', 'cancel', 'void', 'absent']) {
-        await mount({ host })
-        for (const [index, action] of ['Body link', 'File action'].entries()) {
-          await page.getByRole('button', { name: action, exact: true }).click()
-          if (host === 'false' || host === 'reject')
-            await page.waitForFunction(
-              (count) => window.fileNavigationProof.snapshot().notices.length === count,
-              index + 1
-            )
-        }
-        await page.getByRole('button', { name: 'Reveal action', exact: true }).click()
-        const state = await snapshot()
-        assert.equal(state.notices.length, host === 'false' || host === 'reject' ? 2 : 0, host)
-        assert.deepEqual(
-          state.os.map((io) => io.method),
-          host === 'absent' ? ['openPath', 'openPath', 'revealPath'] : ['revealPath'],
-          host
-        )
-        assert.deepEqual(state.unexpected, [], host)
-        assert.deepEqual(state.unhandled, [], host)
+test('message file open handles host results and reveal always uses the system', {
+  timeout: 60000,
+}, async () => {
+  await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+    await page.goto(url)
+    await page.waitForFunction(() => !!window.fileNavigationProof)
+    const { call, snapshot, mount } = navigation(page)
+    for (const host of ['false', 'reject', 'cancel', 'void', 'absent']) {
+      await mount({ host })
+      for (const [index, action] of ['Body link', 'File action'].entries()) {
+        await page.getByRole('button', { name: action, exact: true }).click()
+        if (host === 'false' || host === 'reject')
+          await page.waitForFunction(
+            (count) => window.fileNavigationProof.snapshot().notices.length === count,
+            index + 1
+          )
       }
-      await call('unmount')
-      assert.deepEqual(errors, [])
-    })
-  }
-)
+      await page.getByRole('button', { name: 'Reveal action', exact: true }).click()
+      const state = await snapshot()
+      assert.equal(state.notices.length, host === 'false' || host === 'reject' ? 2 : 0, host)
+      assert.deepEqual(
+        state.os.map((io) => io.method),
+        host === 'absent' ? ['openPath', 'openPath', 'revealPath'] : ['revealPath'],
+        host
+      )
+      assert.deepEqual(state.unexpected, [], host)
+      assert.deepEqual(state.unhandled, [], host)
+    }
+    await call('unmount')
+    assert.deepEqual(errors, [])
+  })
+})

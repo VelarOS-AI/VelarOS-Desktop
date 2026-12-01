@@ -98,7 +98,7 @@
   background: var(--surface-settings-card);
 }
 
-.badge[data-resident='true'] {
+.badge[data-resident="true"] {
   color: var(--status-green);
   background: color-mix(in srgb, var(--status-green) 10%, transparent);
 }

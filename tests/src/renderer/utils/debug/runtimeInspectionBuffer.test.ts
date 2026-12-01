@@ -1,4 +1,4 @@
-/* eslint-disable no-console -- 回归必须调用全部控制台入口，验证捕获与订阅递归隔离。 */
+/* 回归必须调用全部控制台入口，验证捕获与订阅递归隔离。 */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 

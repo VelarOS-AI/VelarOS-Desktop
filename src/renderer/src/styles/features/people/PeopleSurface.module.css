@@ -1,4 +1,4 @@
-@reference '@/styles/index.css';
+@reference "@/styles/index.css";
 
 .root {
   @apply h-full min-h-0 w-full overflow-hidden bg-background px-6;
@@ -23,7 +23,7 @@
 .content.content {
   @apply m-0 flex min-h-0 flex-1 flex-col;
 }
-.content[data-state='inactive'] {
+.content[data-state="inactive"] {
   @apply hidden;
 }
 .toolbar {
@@ -81,10 +81,10 @@
 .sourceBadge {
   @apply inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-muted-foreground;
 }
-.sourceBadge[data-origin='server'] {
+.sourceBadge[data-origin="server"] {
   @apply border-primary/20 bg-primary/5 text-primary;
 }
-.sourceBadge[data-origin='github'] {
+.sourceBadge[data-origin="github"] {
   @apply text-foreground;
 }
 .profileCard strong {

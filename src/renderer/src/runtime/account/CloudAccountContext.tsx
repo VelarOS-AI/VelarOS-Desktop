@@ -57,7 +57,8 @@ interface SignInRequest {
 }
 
 type AccountMutation =
-  { readonly kind: 'sign-in'; snapshotReceived: boolean } | { readonly kind: 'sign-out' }
+  | { readonly kind: 'sign-in'; snapshotReceived: boolean }
+  | { readonly kind: 'sign-out' }
 
 const CloudAccountContext = createContext<Nullable<CloudAccountContextValue>>(null)
 const DesktopSessionHeartbeatMs = 60_000

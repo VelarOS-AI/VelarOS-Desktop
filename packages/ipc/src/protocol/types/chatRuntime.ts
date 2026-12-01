@@ -10,7 +10,10 @@ export interface StreamPhasePayload {
 }
 
 type ChatContextUsageAccountingSource =
-  'provider' | 'provider-count' | 'gateway-cost' | 'local-estimate'
+  | 'provider'
+  | 'provider-count'
+  | 'gateway-cost'
+  | 'local-estimate'
 
 type ChatContextUsageAccountingConfidence = 'high' | 'medium' | 'low'
 

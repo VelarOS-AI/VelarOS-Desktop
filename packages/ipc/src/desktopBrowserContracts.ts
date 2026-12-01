@@ -33,7 +33,11 @@ export interface DesktopBrowserSessionState {
 }
 
 export type BrowserWorkspaceArtifactKind =
-  'screenshot' | 'export' | 'recording' | 'diagnostic' | 'file'
+  | 'screenshot'
+  | 'export'
+  | 'recording'
+  | 'diagnostic'
+  | 'file'
 
 export interface BrowserWorkspaceArtifactListItem {
   kind: BrowserWorkspaceArtifactKind
@@ -50,13 +54,16 @@ export interface BrowserWorkspaceArtifactsOverview {
 }
 
 export interface DesktopBrowserViewportRequest
-  extends DesktopSessionRequest, BrowserViewportOptions {}
+  extends DesktopSessionRequest,
+    BrowserViewportOptions {}
 
 export interface DesktopBrowserPageZoomRequest
-  extends DesktopSessionRequest, BrowserPageZoomOptions {}
+  extends DesktopSessionRequest,
+    BrowserPageZoomOptions {}
 
 export interface DesktopBrowserScreenshotRequest
-  extends DesktopSessionRequest, BrowserCaptureScreenshotOptions {}
+  extends DesktopSessionRequest,
+    BrowserCaptureScreenshotOptions {}
 
 export interface DesktopBrowserUserScriptsRequest extends DesktopSessionRequest {
   request: BrowserUserScriptManageRequest
@@ -93,7 +100,8 @@ export interface DesktopBrowserPageCaptureFrozenRequest {
 }
 
 export interface DesktopBrowserPageNavigationRequest
-  extends DesktopSessionRequest, BrowserPageNavigationOptions {}
+  extends DesktopSessionRequest,
+    BrowserPageNavigationOptions {}
 
 export interface DesktopBrowserSiteRequest extends DesktopSessionRequest {
   url: string

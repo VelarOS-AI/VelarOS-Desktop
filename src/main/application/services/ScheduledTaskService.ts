@@ -74,10 +74,12 @@ export class ScheduledTaskService {
   public async list(): Promise<ScheduledTaskSnapshot> {
     await this.start()
     return {
-      tasks: this.state.tasks.map(({ after, ...task }): ScheduledTask => ({
-        ...task,
-        nextAt: nextAt({ ...task, after }),
-      })),
+      tasks: this.state.tasks.map(
+        ({ after, ...task }): ScheduledTask => ({
+          ...task,
+          nextAt: nextAt({ ...task, after }),
+        })
+      ),
       runs: this.state.runs,
     }
   }

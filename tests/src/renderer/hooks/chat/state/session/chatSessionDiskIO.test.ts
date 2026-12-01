@@ -29,8 +29,9 @@ void mock.module('@/ipc', () => ({
     },
   },
 }))
-const { loadAllSessionsFromDisk, loadStartupSessionFromDisk, saveSessionToDiskSync } =
-  await import('@/hooks/chat/state/session/chatSessionDiskIO')
+const { loadAllSessionsFromDisk, loadStartupSessionFromDisk, saveSessionToDiskSync } = await import(
+  '@/hooks/chat/state/session/chatSessionDiskIO'
+)
 
 void test('restoration isolates malformed bodies and hides unusable metadata; damaged placeholders never save or auto-select', async () => {
   const good = createChatSessionDiskEntry(

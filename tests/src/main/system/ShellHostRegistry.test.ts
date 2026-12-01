@@ -244,18 +244,16 @@ void describe('shared shell hosts', () => {
     ['pendingClose', 'pending pipe closure retains session files until confirmed retry'],
     ['cleanupIncomplete', 'incomplete cleanup retains session files until confirmed retry'],
   ] as const)
-    void test(
-      `task ownership follows real terminal receipts and waits for asynchronous cleanup: ${boundary}`,
-      { timeout: 15_000 },
-      () => {
-        const output = execFileSync(
-          process.execPath,
-          [join(import.meta.dirname, 'fixtures/shellHostLifecycle.mjs'), scenario],
-          { encoding: 'utf8', timeout: 10_000 }
-        )
-        assert.match(output, /Shell host lifecycle verified/u)
-      }
-    )
+    void test(`task ownership follows real terminal receipts and waits for asynchronous cleanup: ${boundary}`, {
+      timeout: 15_000,
+    }, () => {
+      const output = execFileSync(
+        process.execPath,
+        [join(import.meta.dirname, 'fixtures/shellHostLifecycle.mjs'), scenario],
+        { encoding: 'utf8', timeout: 10_000 }
+      )
+      assert.match(output, /Shell host lifecycle verified/u)
+    })
 
   void test('another session cannot read, type into or interrupt a console', async () => {
     await withRegistry(async (shells) => {

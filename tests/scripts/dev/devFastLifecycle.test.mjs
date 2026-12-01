@@ -380,165 +380,158 @@ for (const mode of ['create-failure', 'listen-close-failure', 'spawn-failure']) 
   })
 }
 
-test(
-  'a failed restart is reported and a later explicit restart still executes serially',
-  { timeout: 10000 },
-  async (t) => {
-    const f = await fixture(t, 'restart-failure')
-    await f.waitFor(
-      (events) =>
-        events.some((event) => event.kind === 'child.ready') &&
-        events.some((event) => event.kind === 'info' && event.message.includes('type "r"'))
-    )
-    f.send('restart')
-    await f.waitFor((events) =>
-      events.some((event) => event.kind === 'error' && event.message.includes('ENOENT'))
-    )
-    f.send('restart')
-    await f.waitFor((events) => events.filter((event) => event.kind === 'child.ready').length === 2)
-    f.send('shutdown')
-    const result = await f.finish()
-    assert.equal(result.code, 0, result.stderr)
-    assert.equal(result.events.filter((event) => event.kind === 'spawn.attempt').length, 3)
-    assert.ok(
-      result.events
-        .filter((event) => event.kind === 'child.spawn')
-        .every((event) => event.active === 1)
-    )
-    await assert.rejects(
-      readFile(join(f.root, 'owned-snapshot/snapshot.txt')),
-      { code: 'ENOENT' },
-      JSON.stringify(result.events)
-    )
-  }
-)
+test('a failed restart is reported and a later explicit restart still executes serially', {
+  timeout: 10000,
+}, async (t) => {
+  const f = await fixture(t, 'restart-failure')
+  await f.waitFor(
+    (events) =>
+      events.some((event) => event.kind === 'child.ready') &&
+      events.some((event) => event.kind === 'info' && event.message.includes('type "r"'))
+  )
+  f.send('restart')
+  await f.waitFor((events) =>
+    events.some((event) => event.kind === 'error' && event.message.includes('ENOENT'))
+  )
+  f.send('restart')
+  await f.waitFor((events) => events.filter((event) => event.kind === 'child.ready').length === 2)
+  f.send('shutdown')
+  const result = await f.finish()
+  assert.equal(result.code, 0, result.stderr)
+  assert.equal(result.events.filter((event) => event.kind === 'spawn.attempt').length, 3)
+  assert.ok(
+    result.events
+      .filter((event) => event.kind === 'child.spawn')
+      .every((event) => event.active === 1)
+  )
+  await assert.rejects(
+    readFile(join(f.root, 'owned-snapshot/snapshot.txt')),
+    { code: 'ENOENT' },
+    JSON.stringify(result.events)
+  )
+})
 
-test(
-  'closing during a restart fences queued starts and waits for the owned child to exit',
-  { timeout: 10000 },
-  async (t) => {
-    const f = await fixture(t, 'close-during-restart')
-    await f.waitFor(
-      (events) =>
-        events.some((event) => event.kind === 'child.ready') &&
-        events.some((event) => event.kind === 'info' && event.message.includes('type "r"'))
-    )
-    f.send('restart')
-    await f.waitFor((events) => events.some((event) => event.kind === 'child.stopping'))
-    f.send('restart')
-    f.send('shutdown')
-    await f.waitFor((events) => events.some((event) => event.kind === 'shutdown.admitted'))
-    assert.equal(
-      f.messages.some((event) => event.kind === 'snapshot.dispose'),
-      false
-    )
-    f.send('release')
-    const result = await f.finish()
-    assert.equal(result.code, 0, result.stderr)
-    assert.equal(result.events.filter((event) => event.kind === 'spawn.attempt').length, 1)
-    const closed = result.events.findIndex((event) => event.kind === 'child.close')
-    const serverClosed = result.events.findIndex((event) => event.kind === 'server.close')
-    const snapshotDisposed = result.events.findIndex((event) => event.kind === 'snapshot.dispose')
-    assert.ok(closed >= 0 && serverClosed > closed && snapshotDisposed > serverClosed)
-  }
-)
+test('closing during a restart fences queued starts and waits for the owned child to exit', {
+  timeout: 10000,
+}, async (t) => {
+  const f = await fixture(t, 'close-during-restart')
+  await f.waitFor(
+    (events) =>
+      events.some((event) => event.kind === 'child.ready') &&
+      events.some((event) => event.kind === 'info' && event.message.includes('type "r"'))
+  )
+  f.send('restart')
+  await f.waitFor((events) => events.some((event) => event.kind === 'child.stopping'))
+  f.send('restart')
+  f.send('shutdown')
+  await f.waitFor((events) => events.some((event) => event.kind === 'shutdown.admitted'))
+  assert.equal(
+    f.messages.some((event) => event.kind === 'snapshot.dispose'),
+    false
+  )
+  f.send('release')
+  const result = await f.finish()
+  assert.equal(result.code, 0, result.stderr)
+  assert.equal(result.events.filter((event) => event.kind === 'spawn.attempt').length, 1)
+  const closed = result.events.findIndex((event) => event.kind === 'child.close')
+  const serverClosed = result.events.findIndex((event) => event.kind === 'server.close')
+  const snapshotDisposed = result.events.findIndex((event) => event.kind === 'snapshot.dispose')
+  assert.ok(closed >= 0 && serverClosed > closed && snapshotDisposed > serverClosed)
+})
 
-test(
-  'external-only outputs survive clean and respect the build lock without auto restarting',
-  { timeout: 10000 },
-  async (t) => {
-    const f = await fixture(t, 'external-watch')
-    if (!f) return
+test('external-only outputs survive clean and respect the build lock without auto restarting', {
+  timeout: 10000,
+}, async (t) => {
+  const f = await fixture(t, 'external-watch')
+  if (!f) return
+  await f.waitFor(
+    (events) =>
+      events.some((event) => event.kind === 'child.ready') &&
+      events.some((event) => event.kind === 'main.watch.root' && event.path === f.runtimeRoot)
+  )
+  const roots = f.messages
+    .filter((event) => event.kind === 'main.watch.root')
+    .map((event) => event.path)
+  assert.ok(roots.includes(f.runtimeRoot))
+  assert.equal(new Set(roots).size, roots.length)
+  assert.equal(roots.includes(f.rendererRoot), false)
+  assert.ok(
+    f.messages.some((event) => event.kind === 'renderer.ignored' && event.dist && event.modules)
+  )
+  const initialBuilds = f.messages.filter((event) => event.kind === 'build').length
+  const lockPath = join(f.root, '.velaros/workspace/desktop-build-incremental.lock')
+  const modules = join(f.runtimeRoot, 'modules')
+  const template = join(modules, 'runtime/template.js')
+  const distEntry = join(f.runtimeRoot, 'dist/index.js')
+  const rendererEntry = join(f.rendererRoot, 'dist/index.js')
+  const releaseDist = acquireBuildLock(lockPath)
+  try {
+    await writeFile(rendererEntry, 'export const version = 2\n')
+    await writeFile(distEntry, 'export const version = 2\n')
+    await f.waitFor((events) => events.some((event) => event.kind === 'build.locked'))
+    assert.ok(
+      f.messages.some((event) => event.kind === 'main.watch.event' && event.file === distEntry)
+    )
+    assert.equal(f.messages.filter((event) => event.kind === 'build').length, initialBuilds)
+  } finally {
+    releaseDist()
+  }
+  await f.waitFor((events) =>
+    events.some((event) => event.kind === 'info' && event.message.includes('restart pending'))
+  )
+  assert.equal(f.messages.filter((event) => event.kind === 'build').length, initialBuilds + 2)
+  assert.equal(f.messages.filter((event) => event.kind === 'spawn.attempt').length, 1)
+
+  const releaseModules = acquireBuildLock(lockPath)
+  const moduleEventsStart = f.messages.length
+  const lockedBefore = f.messages.filter((event) => event.kind === 'build.locked').length
+  const isModuleEvent = (event) =>
+    event.kind === 'main.watch.event' &&
+    (event.file === modules || event.file === join(modules, 'runtime') || event.file === template)
+  try {
+    assert.equal(dirname(modules), f.runtimeRoot)
+    assert.equal(dirname(f.runtimeRoot), f.root)
+    await rm(modules, { recursive: true })
+    await f.waitFor((events) =>
+      events
+        .slice(moduleEventsStart)
+        .some((event) => isModuleEvent(event) && event.event === 'rename')
+    )
+    const recreationStart = f.messages.length
+    await mkdir(join(modules, 'runtime'), { recursive: true })
+    await writeFile(template, 'export const template = 2\n')
     await f.waitFor(
       (events) =>
-        events.some((event) => event.kind === 'child.ready') &&
-        events.some((event) => event.kind === 'main.watch.root' && event.path === f.runtimeRoot)
+        events.filter((event) => event.kind === 'build.locked').length > lockedBefore &&
+        events.slice(recreationStart).some(isModuleEvent)
     )
-    const roots = f.messages
-      .filter((event) => event.kind === 'main.watch.root')
-      .map((event) => event.path)
-    assert.ok(roots.includes(f.runtimeRoot))
-    assert.equal(new Set(roots).size, roots.length)
-    assert.equal(roots.includes(f.rendererRoot), false)
-    assert.ok(
-      f.messages.some((event) => event.kind === 'renderer.ignored' && event.dist && event.modules)
-    )
-    const initialBuilds = f.messages.filter((event) => event.kind === 'build').length
-    const lockPath = join(f.root, '.velaros/workspace/desktop-build-incremental.lock')
-    const modules = join(f.runtimeRoot, 'modules')
-    const template = join(modules, 'runtime/template.js')
-    const distEntry = join(f.runtimeRoot, 'dist/index.js')
-    const rendererEntry = join(f.rendererRoot, 'dist/index.js')
-    const releaseDist = acquireBuildLock(lockPath)
-    try {
-      await writeFile(rendererEntry, 'export const version = 2\n')
-      await writeFile(distEntry, 'export const version = 2\n')
-      await f.waitFor((events) => events.some((event) => event.kind === 'build.locked'))
-      assert.ok(
-        f.messages.some((event) => event.kind === 'main.watch.event' && event.file === distEntry)
-      )
-      assert.equal(f.messages.filter((event) => event.kind === 'build').length, initialBuilds)
-    } finally {
-      releaseDist()
-    }
-    await f.waitFor((events) =>
-      events.some((event) => event.kind === 'info' && event.message.includes('restart pending'))
-    )
+    assert.equal(await readFile(template, 'utf8'), 'export const template = 2\n')
     assert.equal(f.messages.filter((event) => event.kind === 'build').length, initialBuilds + 2)
     assert.equal(f.messages.filter((event) => event.kind === 'spawn.attempt').length, 1)
-
-    const releaseModules = acquireBuildLock(lockPath)
-    const moduleEventsStart = f.messages.length
-    const lockedBefore = f.messages.filter((event) => event.kind === 'build.locked').length
-    const isModuleEvent = (event) =>
-      event.kind === 'main.watch.event' &&
-      (event.file === modules || event.file === join(modules, 'runtime') || event.file === template)
-    try {
-      assert.equal(dirname(modules), f.runtimeRoot)
-      assert.equal(dirname(f.runtimeRoot), f.root)
-      await rm(modules, { recursive: true })
-      await f.waitFor((events) =>
-        events
-          .slice(moduleEventsStart)
-          .some((event) => isModuleEvent(event) && event.event === 'rename')
-      )
-      const recreationStart = f.messages.length
-      await mkdir(join(modules, 'runtime'), { recursive: true })
-      await writeFile(template, 'export const template = 2\n')
-      await f.waitFor(
-        (events) =>
-          events.filter((event) => event.kind === 'build.locked').length > lockedBefore &&
-          events.slice(recreationStart).some(isModuleEvent)
-      )
-      assert.equal(await readFile(template, 'utf8'), 'export const template = 2\n')
-      assert.equal(f.messages.filter((event) => event.kind === 'build').length, initialBuilds + 2)
-      assert.equal(f.messages.filter((event) => event.kind === 'spawn.attempt').length, 1)
-    } finally {
-      releaseModules()
-    }
-    await f.waitFor(
-      (events) =>
-        events.filter((event) => event.kind === 'info' && event.message.includes('restart pending'))
-          .length === 2
-    )
-    assert.equal(f.messages.filter((event) => event.kind === 'build').length, initialBuilds + 4)
-    assert.equal(f.messages.filter((event) => event.kind === 'spawn.attempt').length, 1)
-    f.send('shutdown')
-    const result = await f.finish()
-    assert.equal(result.code, 0, result.stderr)
-    assert.equal(result.events.filter((event) => event.kind === 'child.spawn').length, 1)
-    assert.equal(result.events.filter((event) => event.kind === 'snapshot.dispose').length, 1)
-    assert.equal(
-      result.events.filter((event) => event.kind === 'main.watch.close').length,
-      roots.length
-    )
-    assert.equal(
-      result.events.some(
-        (event) =>
-          event.kind === 'renderer.event' &&
-          [distEntry, template, rendererEntry].includes(event.file)
-      ),
-      false
-    )
+  } finally {
+    releaseModules()
   }
-)
+  await f.waitFor(
+    (events) =>
+      events.filter((event) => event.kind === 'info' && event.message.includes('restart pending'))
+        .length === 2
+  )
+  assert.equal(f.messages.filter((event) => event.kind === 'build').length, initialBuilds + 4)
+  assert.equal(f.messages.filter((event) => event.kind === 'spawn.attempt').length, 1)
+  f.send('shutdown')
+  const result = await f.finish()
+  assert.equal(result.code, 0, result.stderr)
+  assert.equal(result.events.filter((event) => event.kind === 'child.spawn').length, 1)
+  assert.equal(result.events.filter((event) => event.kind === 'snapshot.dispose').length, 1)
+  assert.equal(
+    result.events.filter((event) => event.kind === 'main.watch.close').length,
+    roots.length
+  )
+  assert.equal(
+    result.events.some(
+      (event) =>
+        event.kind === 'renderer.event' && [distEntry, template, rendererEntry].includes(event.file)
+    ),
+    false
+  )
+})

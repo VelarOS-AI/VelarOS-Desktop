@@ -29,7 +29,7 @@
 }
 
 .resizeHandle::after {
-  content: '';
+  content: "";
   @apply absolute bottom-0 left-0 top-0 w-px;
   background: color-mix(in srgb, var(--border) 56%, transparent);
 }
@@ -108,7 +108,7 @@
   background: color-mix(in srgb, var(--foreground) 3%, transparent);
 }
 
-.tabButton[data-active='true'] {
+.tabButton[data-active="true"] {
   color: var(--foreground);
   border-bottom-color: rgba(var(--status-blue-rgb), 0.72);
   background: var(--color-white);
@@ -251,10 +251,10 @@
   @apply min-w-0 break-all font-mono text-[10px] text-foreground/90;
 }
 
-.consoleRow[data-tone='error'] .jsonContent {
+.consoleRow[data-tone="error"] .jsonContent {
   color: var(--status-red);
 }
 
-.consoleRow[data-tone='warn'] .jsonContent {
+.consoleRow[data-tone="warn"] .jsonContent {
   color: var(--status-amber);
 }

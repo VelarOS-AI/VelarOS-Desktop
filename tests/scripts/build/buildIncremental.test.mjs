@@ -148,38 +148,36 @@ test('empty, incomplete and malformed locks retain their unknown ownership', (t)
   assert.equal(readFileSync(lockPath, 'utf8'), 'unknown owner')
 })
 
-test(
-  'a real owner excludes contenders, preserves a successor on release and can be reclaimed after exit',
-  { timeout: 10_000 },
-  async (t) => {
-    const fixture = createFixture(t)
-    const child = fixture.startOwner()
-    const exited = once(child, 'exit')
-    const [owner] = await once(child, 'message')
-    assert.equal(owner.pid, child.pid)
-    assert.throws(
-      () => acquireBuildLock(fixture.lockPath),
-      new RegExp(`正在运行（pid ${child.pid}）`, 'u')
-    )
+test('a real owner excludes contenders, preserves a successor on release and can be reclaimed after exit', {
+  timeout: 10_000,
+}, async (t) => {
+  const fixture = createFixture(t)
+  const child = fixture.startOwner()
+  const exited = once(child, 'exit')
+  const [owner] = await once(child, 'message')
+  assert.equal(owner.pid, child.pid)
+  assert.throws(
+    () => acquireBuildLock(fixture.lockPath),
+    new RegExp(`正在运行（pid ${child.pid}）`, 'u')
+  )
 
-    const displaced = join(fixture.directory, 'displaced.lock')
-    renameSync(fixture.lockPath, displaced)
-    const releaseSuccessor = acquireBuildLock(fixture.lockPath)
-    const successorNames = readdirSync(fixture.lockPath)
-    child.send('release')
-    const [code, signal] = await exited
-    assert.equal(code, 0)
-    assert.equal(signal, null)
-    assert.deepEqual(readdirSync(fixture.lockPath), successorNames)
-    assert.equal(releaseSuccessor(), true)
-    assert.equal(existsSync(fixture.lockPath), false)
+  const displaced = join(fixture.directory, 'displaced.lock')
+  renameSync(fixture.lockPath, displaced)
+  const releaseSuccessor = acquireBuildLock(fixture.lockPath)
+  const successorNames = readdirSync(fixture.lockPath)
+  child.send('release')
+  const [code, signal] = await exited
+  assert.equal(code, 0)
+  assert.equal(signal, null)
+  assert.deepEqual(readdirSync(fixture.lockPath), successorNames)
+  assert.equal(releaseSuccessor(), true)
+  assert.equal(existsSync(fixture.lockPath), false)
 
-    // 被移走的旧记录来自刚退出的真实进程；只有此时才允许回收并重新取得锁。
-    const staleNames = readdirSync(displaced)
-    renameSync(displaced, fixture.lockPath)
-    const releaseReclaimed = acquireBuildLock(fixture.lockPath)
-    assert.notDeepEqual(readdirSync(fixture.lockPath), staleNames)
-    assert.equal(releaseReclaimed(), true)
-    assert.equal(existsSync(fixture.lockPath), false)
-  }
-)
+  // 被移走的旧记录来自刚退出的真实进程；只有此时才允许回收并重新取得锁。
+  const staleNames = readdirSync(displaced)
+  renameSync(displaced, fixture.lockPath)
+  const releaseReclaimed = acquireBuildLock(fixture.lockPath)
+  assert.notDeepEqual(readdirSync(fixture.lockPath), staleNames)
+  assert.equal(releaseReclaimed(), true)
+  assert.equal(existsSync(fixture.lockPath), false)
+})

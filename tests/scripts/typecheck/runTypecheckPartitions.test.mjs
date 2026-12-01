@@ -168,17 +168,15 @@ test('a compiler failure preserves its diagnostics and exit status and never lau
   assert.doesNotMatch(result.stdout, /partitions ok/u)
 })
 
-test(
-  'Windows runners preserve an inherited lower priority rather than raising it to BelowNormal',
-  { skip: process.platform !== 'win32' },
-  (t) => {
-    const { result, events, initialPriority } = fixture(t).run(['--partition', 'node'], {
-      lowPriority: true,
-    })
-    assert.equal(result.status, 0, result.stdout + result.stderr)
-    assert.equal(initialPriority, constants.priority.PRIORITY_LOW)
-    const [event] = events
-    assert.equal(event.runnerPriority, constants.priority.PRIORITY_LOW)
-    assert.equal(event.priority, constants.priority.PRIORITY_LOW)
-  }
-)
+test('Windows runners preserve an inherited lower priority rather than raising it to BelowNormal', {
+  skip: process.platform !== 'win32',
+}, (t) => {
+  const { result, events, initialPriority } = fixture(t).run(['--partition', 'node'], {
+    lowPriority: true,
+  })
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  assert.equal(initialPriority, constants.priority.PRIORITY_LOW)
+  const [event] = events
+  assert.equal(event.runnerPriority, constants.priority.PRIORITY_LOW)
+  assert.equal(event.priority, constants.priority.PRIORITY_LOW)
+})

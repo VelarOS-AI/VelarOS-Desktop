@@ -16,14 +16,8 @@
     color: var(--foreground);
     background: transparent;
     font-family:
-      ui-sans-serif,
-      system-ui,
-      -apple-system,
-      BlinkMacSystemFont,
-      'SF Pro Text',
-      'Segoe UI',
-      'PingFang SC',
-      sans-serif;
+      ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
+      "PingFang SC", sans-serif;
     @apply antialiased;
   }
 }

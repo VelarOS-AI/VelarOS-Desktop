@@ -1,4 +1,4 @@
-@reference '@/styles/index.css';
+@reference "@/styles/index.css";
 
 .panel {
   @apply flex min-h-0 flex-1 flex-col;
@@ -42,7 +42,7 @@
 }
 .entry::before {
   @apply absolute -left-6 top-1.5 size-2 rounded-full bg-primary ring-4 ring-background;
-  content: '';
+  content: "";
 }
 .entryMeta {
   @apply flex flex-wrap items-center justify-between gap-2 text-xs leading-5 text-muted-foreground;

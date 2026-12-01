@@ -112,8 +112,9 @@ void test('streaming text reuses settled execution cards but updates changed car
   assert.equal(third.blocks[0].type === 'script-execution' && third.blocks[0].status, 'succeeded')
 })
 void test('unchanged worker threads reuse projections while changed threads invalidate them', async () => {
-  const { projectConversationWorkerThreadForUi } =
-    await import('../../../../../src/renderer/src/runtime/conversation/projectProductConversationForUi')
+  const { projectConversationWorkerThreadForUi } = await import(
+    '../../../../../src/renderer/src/runtime/conversation/projectProductConversationForUi'
+  )
   type Thread = Parameters<typeof projectConversationWorkerThreadForUi>[0]
   let visits = 0
   const messages: Thread['messages'] = [

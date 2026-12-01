@@ -29,7 +29,9 @@ interface EnsureNamedImportResult {
 
 /** 修复点上这个名字的处置方案。 */
 type NamedImportPlan =
-  { kind: 'satisfied' } | { kind: 'insert' } | { kind: 'blocked'; reason: string }
+  | { kind: 'satisfied' }
+  | { kind: 'insert' }
+  | { kind: 'blocked'; reason: string }
 
 /**
  * 判断在 `atOffset` 处引入 `importName` 是否安全。

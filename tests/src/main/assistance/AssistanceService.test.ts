@@ -268,10 +268,12 @@ void test('denied account access cannot read memory or resolve a model', async (
 })
 
 void test('account logout interrupts auxiliary work and login permits a fresh request', async () => {
-  const { createAccountRuntime } =
-    await import('../../../../src/main/application/runtime/AccountRuntime')
-  const { createSessionAccess } =
-    await import('../../../../src/main/application/runtime/SessionAccess')
+  const { createAccountRuntime } = await import(
+    '../../../../src/main/application/runtime/AccountRuntime'
+  )
+  const { createSessionAccess } = await import(
+    '../../../../src/main/application/runtime/SessionAccess'
+  )
   const access = createSessionAccess()
   access.setAuthenticated(true)
   const { service, requests } = fixture({ assertAccess: () => access.assertAuthenticated() })

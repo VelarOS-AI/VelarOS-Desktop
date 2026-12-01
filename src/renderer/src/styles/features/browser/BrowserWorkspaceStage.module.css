@@ -167,7 +167,7 @@
   background: var(--background-muted);
 }
 
-.chromeActionButton[data-active='true'] {
+.chromeActionButton[data-active="true"] {
   color: var(--foreground);
   background: var(--background-muted-strong);
 }
@@ -236,7 +236,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.viewportResolutionPreset[data-selected='true'] {
+.viewportResolutionPreset[data-selected="true"] {
   border-color: color-mix(in srgb, var(--status-blue) 38%, var(--border));
   color: var(--foreground);
   background: color-mix(in srgb, var(--status-blue) 10%, var(--card));
@@ -308,11 +308,11 @@
   --browser-stage-layout-height: 100%;
 }
 
-.viewportMount[data-emulated-viewport='true'] {
+.viewportMount[data-emulated-viewport="true"] {
   background: color-mix(in srgb, var(--background-muted) 86%, var(--background));
 }
 
-.viewportMount[data-emulated-viewport='true'] .fallback {
+.viewportMount[data-emulated-viewport="true"] .fallback {
   background: color-mix(in srgb, var(--background-muted) 86%, var(--background));
 }
 
@@ -325,7 +325,7 @@
   z-index: 1;
 }
 
-.viewportMount[data-emulated-viewport='true'] .webviewFrame {
+.viewportMount[data-emulated-viewport="true"] .webviewFrame {
   inset: auto;
   top: 50%;
   left: 50%;
@@ -357,7 +357,7 @@
 }
 
 .viewportResizeHandle::after {
-  content: '';
+  content: "";
   position: absolute;
   border-radius: var(--ui-radius-round);
   background: color-mix(in srgb, var(--status-blue) 78%, var(--card));
@@ -370,88 +370,88 @@
   opacity: 1;
 }
 
-.viewportResizeHandle[data-direction='n'],
-.viewportResizeHandle[data-direction='s'] {
+.viewportResizeHandle[data-direction="n"],
+.viewportResizeHandle[data-direction="s"] {
   right: 12px;
   left: 12px;
   height: 12px;
   cursor: ns-resize;
 }
 
-.viewportResizeHandle[data-direction='n'] {
+.viewportResizeHandle[data-direction="n"] {
   top: -6px;
 }
 
-.viewportResizeHandle[data-direction='s'] {
+.viewportResizeHandle[data-direction="s"] {
   bottom: -6px;
 }
 
-.viewportResizeHandle[data-direction='n']::after,
-.viewportResizeHandle[data-direction='s']::after {
+.viewportResizeHandle[data-direction="n"]::after,
+.viewportResizeHandle[data-direction="s"]::after {
   top: 5px;
   right: 42%;
   left: 42%;
   height: 2px;
 }
 
-.viewportResizeHandle[data-direction='e'],
-.viewportResizeHandle[data-direction='w'] {
+.viewportResizeHandle[data-direction="e"],
+.viewportResizeHandle[data-direction="w"] {
   top: 12px;
   bottom: 12px;
   width: 12px;
   cursor: ew-resize;
 }
 
-.viewportResizeHandle[data-direction='e'] {
+.viewportResizeHandle[data-direction="e"] {
   right: -6px;
 }
 
-.viewportResizeHandle[data-direction='w'] {
+.viewportResizeHandle[data-direction="w"] {
   left: -6px;
 }
 
-.viewportResizeHandle[data-direction='e']::after,
-.viewportResizeHandle[data-direction='w']::after {
+.viewportResizeHandle[data-direction="e"]::after,
+.viewportResizeHandle[data-direction="w"]::after {
   top: 42%;
   bottom: 42%;
   left: 5px;
   width: 2px;
 }
 
-.viewportResizeHandle[data-direction='ne'],
-.viewportResizeHandle[data-direction='se'],
-.viewportResizeHandle[data-direction='sw'],
-.viewportResizeHandle[data-direction='nw'] {
+.viewportResizeHandle[data-direction="ne"],
+.viewportResizeHandle[data-direction="se"],
+.viewportResizeHandle[data-direction="sw"],
+.viewportResizeHandle[data-direction="nw"] {
   width: 16px;
   height: 16px;
 }
 
-.viewportResizeHandle[data-direction='ne'],
-.viewportResizeHandle[data-direction='sw'] {
+.viewportResizeHandle[data-direction="ne"],
+.viewportResizeHandle[data-direction="sw"] {
   cursor: nesw-resize;
 }
 
-.viewportResizeHandle[data-direction='se'],
-.viewportResizeHandle[data-direction='nw'] {
+.viewportResizeHandle[data-direction="se"],
+.viewportResizeHandle[data-direction="nw"] {
   cursor: nwse-resize;
 }
 
-.viewportResizeHandle[data-direction='ne'] {
+.viewportResizeHandle[data-direction="ne"] {
   top: -8px;
   right: -8px;
 }
 
-.viewportResizeHandle[data-direction='se'] {
+.viewportResizeHandle[data-direction="se"] {
   right: -8px;
   bottom: -8px;
 }
 
-.viewportResizeHandle[data-direction='sw'] {
+.viewportResizeHandle[data-direction="sw"] {
   bottom: -8px;
   left: -8px;
 }
 
-.viewportResizeHandle[data-direction='nw'] {
+.viewportResizeHandle[data-direction="nw"] {
   top: -8px;
   left: -8px;
 }
@@ -805,7 +805,7 @@
     transform 180ms ease;
 }
 
-.screenshotCaption[data-visible='true'] {
+.screenshotCaption[data-visible="true"] {
   opacity: 1;
   transform: none;
 }

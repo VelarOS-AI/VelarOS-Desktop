@@ -68,19 +68,19 @@
   border-color: color-mix(in srgb, var(--border) 78%, transparent);
 }
 
-.turnCard[data-tone='running'] {
+.turnCard[data-tone="running"] {
   border-left-color: rgba(var(--status-blue-rgb), 0.6);
 }
 
-.turnCard[data-tone='success'] {
+.turnCard[data-tone="success"] {
   border-left-color: color-mix(in srgb, var(--status-green) 60%, transparent);
 }
 
-.turnCard[data-tone='warning'] {
+.turnCard[data-tone="warning"] {
   border-left-color: color-mix(in srgb, var(--status-amber) 70%, transparent);
 }
 
-.turnCard[data-tone='error'] {
+.turnCard[data-tone="error"] {
   border-left-color: color-mix(in srgb, var(--status-red) 70%, transparent);
 }
 
@@ -94,17 +94,17 @@
   color: var(--muted-foreground);
 }
 
-.turnBadge[data-tone='success'] {
+.turnBadge[data-tone="success"] {
   background: color-mix(in srgb, var(--status-green) 14%, transparent);
   color: var(--status-green);
 }
 
-.turnBadge[data-tone='warning'] {
+.turnBadge[data-tone="warning"] {
   background: color-mix(in srgb, var(--status-amber) 16%, transparent);
   color: var(--status-amber);
 }
 
-.turnBadge[data-tone='error'] {
+.turnBadge[data-tone="error"] {
   background: color-mix(in srgb, var(--status-red) 14%, transparent);
   color: var(--status-red);
 }
@@ -128,7 +128,7 @@
   border-color: color-mix(in srgb, var(--border) 67%, transparent);
 }
 
-.executionCard[data-failed='true'] {
+.executionCard[data-failed="true"] {
   border-color: color-mix(in srgb, var(--status-red) 40%, transparent);
 }
 
@@ -157,8 +157,8 @@
   @apply shrink-0 text-muted-foreground;
 }
 
-.callMeta[data-status='failed'],
-.callMeta[data-status='cancelled'] {
+.callMeta[data-status="failed"],
+.callMeta[data-status="cancelled"] {
   color: var(--status-red);
 }
 

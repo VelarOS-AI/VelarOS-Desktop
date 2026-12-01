@@ -146,10 +146,12 @@ class AccountRuntime implements AccountRuntimeApi {
       .then(
         () => undefined,
         (error) => {
-          if (!(
-            error instanceof AppError &&
-            ['AUTH', 'DEVICE_REVOKED', 'SESSION_REPLACED'].includes(error.code)
-          ))
+          if (
+            !(
+              error instanceof AppError &&
+              ['AUTH', 'DEVICE_REVOKED', 'SESSION_REPLACED'].includes(error.code)
+            )
+          )
             this.report(error)
         }
       )

@@ -44,7 +44,8 @@ const localeKeyParity = defineCheck({
 
     const localeMessages = new Map<string, Map<string, string>>()
     let sharedCatalogs:
-      ReadonlyMap<SharedConversationCatalogExport, ReadonlyMap<string, string>> | undefined
+      | ReadonlyMap<SharedConversationCatalogExport, ReadonlyMap<string, string>>
+      | undefined
     for (const file of localeFiles) {
       try {
         const definition = readLocaleMessageDefinition(file, namePattern)

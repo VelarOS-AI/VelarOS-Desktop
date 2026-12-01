@@ -87,7 +87,7 @@
   background: var(--muted);
 }
 
-.kind[data-active='true'] {
+.kind[data-active="true"] {
   color: var(--foreground);
   background: var(--accent);
   font-weight: 600;
@@ -160,7 +160,7 @@
   background: var(--muted);
 }
 
-.card[data-selected='true'] {
+.card[data-selected="true"] {
   border-color: color-mix(in srgb, var(--status-blue) 45%, var(--border));
   background: color-mix(in srgb, var(--status-blue) 7%, transparent);
 }
@@ -243,7 +243,7 @@
   background: var(--muted);
 }
 
-.row[data-selected='true'] {
+.row[data-selected="true"] {
   border-color: color-mix(in srgb, var(--status-blue) 45%, var(--border));
   background: color-mix(in srgb, var(--status-blue) 7%, transparent);
 }

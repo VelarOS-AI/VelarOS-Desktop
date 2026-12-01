@@ -473,158 +473,150 @@ void describe('ReleaseFeedServer transfer ownership', () => {
     }
   })
 
-  void test(
-    'client disconnect cancels the upstream request while waiting for headers',
-    { timeout: 5_000 },
-    async () => {
-      const { source, catalog } = createReleaseSource()
-      const entered = deferred<void>()
-      const cancelled = deferred<void>()
-      const feed = new ReleaseFeedServer(
-        {
-          ...source,
-          fetchSoftwareReleaseArtifact: (_input, init) =>
-            new Promise<Response>((_resolve, reject) => {
-              init!.signal!.addEventListener(
-                'abort',
-                () => {
-                  cancelled.resolve()
-                  reject(init!.signal!.reason)
-                },
-                { once: true }
-              )
-              entered.resolve()
-            }),
-        },
-        catalog
-      )
-      const url = await feed.listen()
-      const client = new AbortController()
-      const response = fetch(`${url}latest-mac.yml`, { signal: client.signal }).then(
-        () => false,
-        () => true
-      )
-      try {
-        await entered.promise
-        client.abort()
-        assert.equal(await response, true)
-        await cancelled.promise
-      } finally {
-        client.abort()
-        await feed.close()
-      }
-    }
-  )
-
-  void test(
-    'close waits for an admitted response and cancels its late body',
-    { timeout: 5_000 },
-    async () => {
-      const { source, catalog } = createReleaseSource()
-      const entered = deferred<void>()
-      const pending = deferred<Response>()
-      let signal: AbortSignal | null | undefined
-      let bodyCancelled = false
-      const feed = new ReleaseFeedServer(
-        {
-          ...source,
-          fetchSoftwareReleaseArtifact: (_input, init) => {
-            signal = init?.signal
+  void test('client disconnect cancels the upstream request while waiting for headers', {
+    timeout: 5_000,
+  }, async () => {
+    const { source, catalog } = createReleaseSource()
+    const entered = deferred<void>()
+    const cancelled = deferred<void>()
+    const feed = new ReleaseFeedServer(
+      {
+        ...source,
+        fetchSoftwareReleaseArtifact: (_input, init) =>
+          new Promise<Response>((_resolve, reject) => {
+            init!.signal!.addEventListener(
+              'abort',
+              () => {
+                cancelled.resolve()
+                reject(init!.signal!.reason)
+              },
+              { once: true }
+            )
             entered.resolve()
-            return pending.promise
-          },
-        },
-        catalog
-      )
-      const url = await feed.listen()
-      const client = fetch(`${url}latest-mac.yml`).then(
-        () => false,
-        () => true
-      )
+          }),
+      },
+      catalog
+    )
+    const url = await feed.listen()
+    const client = new AbortController()
+    const response = fetch(`${url}latest-mac.yml`, { signal: client.signal }).then(
+      () => false,
+      () => true
+    )
+    try {
       await entered.promise
-      let closed = false
-      const closing = feed.close()
-      assert.equal(feed.close(), closing)
-      void closing.then(() => {
-        closed = true
-      })
-      await Promise.resolve()
-      assert.equal(signal?.aborted, true)
-      assert.equal(closed, false)
-      pending.resolve(
-        new Response(
-          new ReadableStream({
-            cancel() {
-              bodyCancelled = true
-            },
-          })
-        )
-      )
-      await closing
-      assert.equal(bodyCancelled, true)
-      assert.equal(await client, true)
-      await assert.rejects(feed.listen(), { code: 'INVARIANT' })
+      client.abort()
+      assert.equal(await response, true)
+      await cancelled.promise
+    } finally {
+      client.abort()
+      await feed.close()
     }
-  )
+  })
 
-  void test(
-    'native Node closes a streaming response and drains its upstream body',
-    { timeout: 15_000 },
-    async () => {
-      const directory = await mkdtemp(join(tmpdir(), 'velaros-update-native-'))
-      const bundle = join(directory, 'feed.mjs')
-      const root = resolve(import.meta.dirname, '../../../..')
-      try {
-        await promisify(execFile)(
-          'bun',
-          [
-            'build',
-            join(import.meta.dirname, 'fixtures/releaseFeedNative.mjs'),
-            '--target=node',
-            '--tsconfig-override',
-            join(root, 'tsconfig/node.json'),
-            '--outfile',
-            bundle,
-          ],
-          { cwd: root, timeout: 10_000 }
-        )
-        const { stdout } = await promisify(execFile)('node', [bundle], { timeout: 5_000 })
-        assert.match(stdout, /native update transfer cancellation verified/u)
-      } finally {
-        await rm(directory, { recursive: true, force: true })
-      }
-    }
-  )
-
-  void test(
-    'stops an oversized metadata stream at the signed size',
-    { timeout: 5_000 },
-    async () => {
-      const { source, catalog } = createReleaseSource()
-      let cancelled = false
-      const body = new ReadableStream<Uint8Array>({
-        start(controller) {
-          controller.enqueue(new Uint8Array(catalog.catalog.artifacts[0]!.sizeBytes + 1))
+  void test('close waits for an admitted response and cancels its late body', {
+    timeout: 5_000,
+  }, async () => {
+    const { source, catalog } = createReleaseSource()
+    const entered = deferred<void>()
+    const pending = deferred<Response>()
+    let signal: AbortSignal | null | undefined
+    let bodyCancelled = false
+    const feed = new ReleaseFeedServer(
+      {
+        ...source,
+        fetchSoftwareReleaseArtifact: (_input, init) => {
+          signal = init?.signal
+          entered.resolve()
+          return pending.promise
         },
-        cancel() {
-          cancelled = true
-        },
-      })
-      const feed = new ReleaseFeedServer(
-        { ...source, fetchSoftwareReleaseArtifact: async () => new Response(body) },
-        catalog
+      },
+      catalog
+    )
+    const url = await feed.listen()
+    const client = fetch(`${url}latest-mac.yml`).then(
+      () => false,
+      () => true
+    )
+    await entered.promise
+    let closed = false
+    const closing = feed.close()
+    assert.equal(feed.close(), closing)
+    void closing.then(() => {
+      closed = true
+    })
+    await Promise.resolve()
+    assert.equal(signal?.aborted, true)
+    assert.equal(closed, false)
+    pending.resolve(
+      new Response(
+        new ReadableStream({
+          cancel() {
+            bodyCancelled = true
+          },
+        })
       )
-      const url = await feed.listen()
-      try {
-        const response = await fetch(`${url}latest-mac.yml`)
-        assert.equal(response.status, 502)
-        assert.equal(await response.text(), '')
-        assert.equal(cancelled, true)
-      } finally {
-        await feed.close()
-      }
+    )
+    await closing
+    assert.equal(bodyCancelled, true)
+    assert.equal(await client, true)
+    await assert.rejects(feed.listen(), { code: 'INVARIANT' })
+  })
+
+  void test('native Node closes a streaming response and drains its upstream body', {
+    timeout: 15_000,
+  }, async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'velaros-update-native-'))
+    const bundle = join(directory, 'feed.mjs')
+    const root = resolve(import.meta.dirname, '../../../..')
+    try {
+      await promisify(execFile)(
+        'bun',
+        [
+          'build',
+          join(import.meta.dirname, 'fixtures/releaseFeedNative.mjs'),
+          '--target=node',
+          '--tsconfig-override',
+          join(root, 'tsconfig/node.json'),
+          '--outfile',
+          bundle,
+        ],
+        { cwd: root, timeout: 10_000 }
+      )
+      const { stdout } = await promisify(execFile)('node', [bundle], { timeout: 5_000 })
+      assert.match(stdout, /native update transfer cancellation verified/u)
+    } finally {
+      await rm(directory, { recursive: true, force: true })
     }
-  )
+  })
+
+  void test('stops an oversized metadata stream at the signed size', {
+    timeout: 5_000,
+  }, async () => {
+    const { source, catalog } = createReleaseSource()
+    let cancelled = false
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(catalog.catalog.artifacts[0]!.sizeBytes + 1))
+      },
+      cancel() {
+        cancelled = true
+      },
+    })
+    const feed = new ReleaseFeedServer(
+      { ...source, fetchSoftwareReleaseArtifact: async () => new Response(body) },
+      catalog
+    )
+    const url = await feed.listen()
+    try {
+      const response = await fetch(`${url}latest-mac.yml`)
+      assert.equal(response.status, 502)
+      assert.equal(await response.text(), '')
+      assert.equal(cancelled, true)
+    } finally {
+      await feed.close()
+    }
+  })
 
   void test('closing while the socket binds releases it and rejects startup', async () => {
     const { source, catalog } = createReleaseSource()
@@ -901,105 +893,100 @@ void test('service resumes real HTTP cache after pause and restart, then feeds o
 })
 
 for (const mode of ['recovers', 'exhausted', 'pause-retry', 'bad-hash'] as const) {
-  void test(
-    `automatic update retry ${mode} preserves HTTP ranges and reports preparation`,
-    { timeout: 15_000 },
-    async () => {
-      const { source, catalog } = createReleaseSource({ platform: 'win32' })
-      const directory = await mkdtemp(join(tmpdir(), 'update-service-retry-'))
-      const body = Buffer.alloc(131072, 42)
-      const packageArtifact = {
-        ...catalog.catalog.artifacts[1]!,
-        sizeBytes: body.length,
-        sha256: createHash('sha256').update(body).digest('hex'),
-      }
-      const ranges: Array<string | undefined> = []
-      const server = createServer((request, response) => {
-        ranges.push(request.headers.range)
-        const start = Number(request.headers.range?.match(/bytes=(\d+)-/u)?.[1] ?? 0)
-        const responseHeaders: Record<string, string | number> = {
-          'Content-Length': body.length - start,
-        }
-        if (start)
-          responseHeaders['Content-Range'] = `bytes ${start}-${body.length - 1}/${body.length}`
-        response.writeHead(start ? 206 : 200, responseHeaders)
-        if (mode === 'bad-hash') response.end(Buffer.alloc(body.length, 0))
-        else if (ranges.length <= 3 || mode === 'exhausted' || mode === 'pause-retry') {
-          response.write(body.subarray(start, start + 8192))
-          setTimeout(() => response.destroy(), 20)
-        } else response.end(body.subarray(start))
-      })
-      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-      const address = server.address()
-      assert.ok(address && typeof address !== 'string')
-      const updater = new FakeUpdater('win32')
-      const service = new DesktopUpdateService({
-        releases: {
-          getCurrentSoftwareReleases: async () => ({
-            ...catalog,
-            catalog: {
-              ...catalog.catalog,
-              artifacts: [catalog.catalog.artifacts[0]!, packageArtifact],
-            },
-          }),
-          fetchSoftwareReleaseArtifact: (input, init) =>
-            input.downloadPath === packageArtifact.downloadPath
-              ? fetch(`http://127.0.0.1:${address.port}/package`, init)
-              : source.fetchSoftwareReleaseArtifact(input, init),
-        },
-        updater,
-        downloadCache: new UpdateDownloadCache(directory),
-        channel: 'stable',
-        currentVersion: '0.1.7',
-        isPackaged: true,
-        platform: 'win32',
-        arch: 'x64',
-      })
-      const states: DesktopUpdateState[] = []
-      let paused: Promise<DesktopUpdateState> | undefined
-      service.subscribe((state) => {
-        states.push(state)
-        if (state.phase === 'retrying' && mode === 'pause-retry') paused = service.pauseUpdate()
-      })
-      try {
-        await service.checkForUpdates()
-        const operation = service.downloadUpdate()
-        if (mode === 'exhausted' || mode === 'bad-hash') {
-          await assert.rejects(operation)
-          assert.equal(service.getState().phase, 'error')
-          assert.equal(updater.downloadCalls, 0)
-        } else if (mode === 'pause-retry') {
-          assert.equal((await operation).phase, 'paused')
-          await paused
-          assert.equal(ranges.length, 1)
-          assert.ok(!states.some((state) => state.phase === 'error'))
-        } else {
-          assert.equal((await operation).phase, 'downloaded')
-          assert.equal(updater.downloadCalls, 1)
-          assert.ok(!states.some((state) => state.phase === 'error'))
-          const phases = states.map((state) => state.phase)
-          assert.ok(phases.indexOf('verifying') < phases.indexOf('preparing'))
-          assert.ok(phases.indexOf('preparing') < phases.indexOf('downloaded'))
-        }
-        const retries = states
-          .filter((state) => state.phase === 'retrying')
-          .map((state) => state.retryAttempt)
-        assert.deepEqual(
-          retries,
-          mode === 'bad-hash' ? [] : mode === 'pause-retry' ? [1] : [1, 2, 3]
-        )
-        if (mode === 'recovers' || mode === 'exhausted')
-          assert.deepEqual(ranges, [undefined, 'bytes=8192-', 'bytes=16384-', 'bytes=24576-'])
-        assert.equal(
-          states.filter((state) => state.phase === 'error').length,
-          mode === 'bad-hash' || mode === 'exhausted' ? 1 : 0
-        )
-      } finally {
-        await service.dispose()
-        server.closeAllConnections()
-        await new Promise<void>((resolve) => server.close(() => resolve()))
-        await rm(directory, { recursive: true, force: true })
-      }
+  void test(`automatic update retry ${mode} preserves HTTP ranges and reports preparation`, {
+    timeout: 15_000,
+  }, async () => {
+    const { source, catalog } = createReleaseSource({ platform: 'win32' })
+    const directory = await mkdtemp(join(tmpdir(), 'update-service-retry-'))
+    const body = Buffer.alloc(131072, 42)
+    const packageArtifact = {
+      ...catalog.catalog.artifacts[1]!,
+      sizeBytes: body.length,
+      sha256: createHash('sha256').update(body).digest('hex'),
     }
-  )
+    const ranges: Array<string | undefined> = []
+    const server = createServer((request, response) => {
+      ranges.push(request.headers.range)
+      const start = Number(request.headers.range?.match(/bytes=(\d+)-/u)?.[1] ?? 0)
+      const responseHeaders: Record<string, string | number> = {
+        'Content-Length': body.length - start,
+      }
+      if (start)
+        responseHeaders['Content-Range'] = `bytes ${start}-${body.length - 1}/${body.length}`
+      response.writeHead(start ? 206 : 200, responseHeaders)
+      if (mode === 'bad-hash') response.end(Buffer.alloc(body.length, 0))
+      else if (ranges.length <= 3 || mode === 'exhausted' || mode === 'pause-retry') {
+        response.write(body.subarray(start, start + 8192))
+        setTimeout(() => response.destroy(), 20)
+      } else response.end(body.subarray(start))
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const address = server.address()
+    assert.ok(address && typeof address !== 'string')
+    const updater = new FakeUpdater('win32')
+    const service = new DesktopUpdateService({
+      releases: {
+        getCurrentSoftwareReleases: async () => ({
+          ...catalog,
+          catalog: {
+            ...catalog.catalog,
+            artifacts: [catalog.catalog.artifacts[0]!, packageArtifact],
+          },
+        }),
+        fetchSoftwareReleaseArtifact: (input, init) =>
+          input.downloadPath === packageArtifact.downloadPath
+            ? fetch(`http://127.0.0.1:${address.port}/package`, init)
+            : source.fetchSoftwareReleaseArtifact(input, init),
+      },
+      updater,
+      downloadCache: new UpdateDownloadCache(directory),
+      channel: 'stable',
+      currentVersion: '0.1.7',
+      isPackaged: true,
+      platform: 'win32',
+      arch: 'x64',
+    })
+    const states: DesktopUpdateState[] = []
+    let paused: Promise<DesktopUpdateState> | undefined
+    service.subscribe((state) => {
+      states.push(state)
+      if (state.phase === 'retrying' && mode === 'pause-retry') paused = service.pauseUpdate()
+    })
+    try {
+      await service.checkForUpdates()
+      const operation = service.downloadUpdate()
+      if (mode === 'exhausted' || mode === 'bad-hash') {
+        await assert.rejects(operation)
+        assert.equal(service.getState().phase, 'error')
+        assert.equal(updater.downloadCalls, 0)
+      } else if (mode === 'pause-retry') {
+        assert.equal((await operation).phase, 'paused')
+        await paused
+        assert.equal(ranges.length, 1)
+        assert.ok(!states.some((state) => state.phase === 'error'))
+      } else {
+        assert.equal((await operation).phase, 'downloaded')
+        assert.equal(updater.downloadCalls, 1)
+        assert.ok(!states.some((state) => state.phase === 'error'))
+        const phases = states.map((state) => state.phase)
+        assert.ok(phases.indexOf('verifying') < phases.indexOf('preparing'))
+        assert.ok(phases.indexOf('preparing') < phases.indexOf('downloaded'))
+      }
+      const retries = states
+        .filter((state) => state.phase === 'retrying')
+        .map((state) => state.retryAttempt)
+      assert.deepEqual(retries, mode === 'bad-hash' ? [] : mode === 'pause-retry' ? [1] : [1, 2, 3])
+      if (mode === 'recovers' || mode === 'exhausted')
+        assert.deepEqual(ranges, [undefined, 'bytes=8192-', 'bytes=16384-', 'bytes=24576-'])
+      assert.equal(
+        states.filter((state) => state.phase === 'error').length,
+        mode === 'bad-hash' || mode === 'exhausted' ? 1 : 0
+      )
+    } finally {
+      await service.dispose()
+      server.closeAllConnections()
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+      await rm(directory, { recursive: true, force: true })
+    }
+  })
 }

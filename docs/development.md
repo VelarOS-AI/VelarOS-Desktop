@@ -72,7 +72,7 @@ Skill 依赖安装直接使用 Platform 的 `createNpmSkillInstaller`，本地 `
 
 - 棘轮基线只准缩小：修掉存量后用对应的 `:update` 命令收紧，别用它把新违规抬进基线。
 - arch-guard 的 code-style 规则按默认级别执行；检查和修复须保留值、短路求值与字段存在语义，不为统一拼写强制改写。按模块成批完成后统一验证。规则确实不适用的地方写 `// @arch-guard:suspend <规则> 理由：…`；它管其后三十来行内的同一规则，所以紧贴着放。
-- 格式化用 Prettier：提交前跑 `bun run format`，`check:format` 在 `check` 里守着（`.prettierignore` 排除测试夹具、docs 与 Markdown）。`git config blame.ignoreRevsFile .git-blame-ignore-revs` 让 blame 跳过整仓格式化那次提交。
+- 格式化由 Biome 执行。提交前运行 `bun run format`，源码门会检查 `biome.json` 覆盖的文件。
 
 ## 验证改动
 

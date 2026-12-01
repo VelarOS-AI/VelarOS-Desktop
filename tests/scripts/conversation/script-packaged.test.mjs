@@ -123,59 +123,56 @@ function runPackagedElectron(executable, directory) {
   })
 }
 
-test(
-  'packaged ASAR script runtime works with RunAsNode disabled and native standard libraries',
-  {
-    skip: process.platform !== 'darwin',
-    timeout: 120_000,
-  },
-  async () => {
-    const directory = await mkdtemp(join(tmpdir(), 'velaros-script-packaged-'))
-    const originalExecutable = require('electron')
-    const sourceApp = resolve(originalExecutable, '../../..')
-    const { flipFuses, getCurrentFuseWire, FuseVersion, FuseV1Options } =
-      builderRequire('@electron/fuses')
-    const originalFuses = await getCurrentFuseWire(sourceApp)
-    try {
-      const stage = join(directory, 'stage')
-      await mkdir(stage)
-      await mkdir(join(directory, 'user-data'))
-      const packages = await copyDependencies(stage)
-      const { build } = require('esbuild')
-      for (const [entry, output] of [
-        ['src/main/infrastructure/StandardNodeRuntime.ts', 'standard-node.mjs'],
-      ])
-        await build({
-          absWorkingDir: repository,
-          entryPoints: [entry],
-          outfile: join(stage, output),
-          bundle: true,
-          platform: 'node',
-          target: 'node22',
-          format: 'esm',
-          packages: 'external',
-          logLevel: 'warning',
-        })
-      await copyFile(
-        join(import.meta.dirname, 'fixtures/skill-process-main.mjs'),
-        join(stage, 'skill-process-main.mjs')
-      )
-      await copyFile(
-        join(import.meta.dirname, 'fixtures/script-process-main.mjs'),
-        join(stage, 'script-process-main.mjs')
-      )
-      await writeFile(
-        join(stage, 'package.json'),
-        JSON.stringify({
-          name: 'velaros-script-packaged-test',
-          version: '1.0.0',
-          type: 'module',
-          main: './main.mjs',
-        })
-      )
-      await writeFile(
-        join(stage, 'main.mjs'),
-        `
+test('packaged ASAR script runtime works with RunAsNode disabled and native standard libraries', {
+  skip: process.platform !== 'darwin',
+  timeout: 120_000,
+}, async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'velaros-script-packaged-'))
+  const originalExecutable = require('electron')
+  const sourceApp = resolve(originalExecutable, '../../..')
+  const { flipFuses, getCurrentFuseWire, FuseVersion, FuseV1Options } =
+    builderRequire('@electron/fuses')
+  const originalFuses = await getCurrentFuseWire(sourceApp)
+  try {
+    const stage = join(directory, 'stage')
+    await mkdir(stage)
+    await mkdir(join(directory, 'user-data'))
+    const packages = await copyDependencies(stage)
+    const { build } = require('esbuild')
+    for (const [entry, output] of [
+      ['src/main/infrastructure/StandardNodeRuntime.ts', 'standard-node.mjs'],
+    ])
+      await build({
+        absWorkingDir: repository,
+        entryPoints: [entry],
+        outfile: join(stage, output),
+        bundle: true,
+        platform: 'node',
+        target: 'node22',
+        format: 'esm',
+        packages: 'external',
+        logLevel: 'warning',
+      })
+    await copyFile(
+      join(import.meta.dirname, 'fixtures/skill-process-main.mjs'),
+      join(stage, 'skill-process-main.mjs')
+    )
+    await copyFile(
+      join(import.meta.dirname, 'fixtures/script-process-main.mjs'),
+      join(stage, 'script-process-main.mjs')
+    )
+    await writeFile(
+      join(stage, 'package.json'),
+      JSON.stringify({
+        name: 'velaros-script-packaged-test',
+        version: '1.0.0',
+        type: 'module',
+        main: './main.mjs',
+      })
+    )
+    await writeFile(
+      join(stage, 'main.mjs'),
+      `
 import assert from 'node:assert/strict'
 import { app } from 'electron'
 import { execFile } from 'node:child_process'
@@ -224,75 +221,74 @@ await import('./script-process-main.mjs')
   app.exit(1)
 })
 `
-      )
+    )
 
-      const appPath = join(directory, 'Script Runtime Smoke.app')
-      await cp(sourceApp, appPath, { recursive: true, verbatimSymlinks: true })
-      const executable = join(appPath, 'Contents/MacOS/ScriptRuntimeSmoke')
-      await rename(join(appPath, 'Contents/MacOS/Electron'), executable)
-      const plist = builderRequire('plist')
-      const infoPath = join(appPath, 'Contents/Info.plist')
-      const info = plist.parse(await readFile(infoPath, 'utf8'))
-      info.CFBundleExecutable = 'ScriptRuntimeSmoke'
-      info.CFBundleIdentifier = 'com.velaros.script-runtime-smoke'
-      await writeFile(infoPath, plist.build(info))
-      const resources = join(appPath, 'Contents/Resources')
-      await rm(join(resources, 'default_app.asar'), { force: true })
-      const archivePath = join(resources, 'app.asar')
-      await prepareNodeRuntimePackages(repository, join(resources, 'node-runtime'))
-      const asar = builderRequire('@electron/asar')
-      await asar.createPackageWithOptions(stage, archivePath, { unpack: '**/node-*/bin/node' })
-      const entries = asar.listPackage(archivePath).map(normalizeAsarEntry)
-      assertSafeArchiveEntries(entries)
-      const executableNode = await assertPackagedNodeRuntime(entries, `${archivePath}.unpacked`)
-      await assertNodeRuntimePackages(join(resources, 'node-runtime'), executableNode)
-      await assertPackagedTypeScriptStandardLibrary(
-        {
-          entries,
-          read: (path) => asar.extractFile(archivePath, path.slice(1)).toString('utf8'),
-        },
-        join(packages.get('typescript').root, 'lib')
-      )
-      await flipFuses(appPath, {
-        version: FuseVersion.V1,
-        [FuseV1Options.RunAsNode]: false,
-        [FuseV1Options.OnlyLoadAppFromAsar]: true,
-        resetAdHocDarwinSignature: true,
-      })
-      const fuses = await getCurrentFuseWire(appPath)
-      assert.equal(fuses[FuseV1Options.RunAsNode], 48)
-      assert.equal(fuses[FuseV1Options.OnlyLoadAppFromAsar], 49)
+    const appPath = join(directory, 'Script Runtime Smoke.app')
+    await cp(sourceApp, appPath, { recursive: true, verbatimSymlinks: true })
+    const executable = join(appPath, 'Contents/MacOS/ScriptRuntimeSmoke')
+    await rename(join(appPath, 'Contents/MacOS/Electron'), executable)
+    const plist = builderRequire('plist')
+    const infoPath = join(appPath, 'Contents/Info.plist')
+    const info = plist.parse(await readFile(infoPath, 'utf8'))
+    info.CFBundleExecutable = 'ScriptRuntimeSmoke'
+    info.CFBundleIdentifier = 'com.velaros.script-runtime-smoke'
+    await writeFile(infoPath, plist.build(info))
+    const resources = join(appPath, 'Contents/Resources')
+    await rm(join(resources, 'default_app.asar'), { force: true })
+    const archivePath = join(resources, 'app.asar')
+    await prepareNodeRuntimePackages(repository, join(resources, 'node-runtime'))
+    const asar = builderRequire('@electron/asar')
+    await asar.createPackageWithOptions(stage, archivePath, { unpack: '**/node-*/bin/node' })
+    const entries = asar.listPackage(archivePath).map(normalizeAsarEntry)
+    assertSafeArchiveEntries(entries)
+    const executableNode = await assertPackagedNodeRuntime(entries, `${archivePath}.unpacked`)
+    await assertNodeRuntimePackages(join(resources, 'node-runtime'), executableNode)
+    await assertPackagedTypeScriptStandardLibrary(
+      {
+        entries,
+        read: (path) => asar.extractFile(archivePath, path.slice(1)).toString('utf8'),
+      },
+      join(packages.get('typescript').root, 'lib')
+    )
+    await flipFuses(appPath, {
+      version: FuseVersion.V1,
+      [FuseV1Options.RunAsNode]: false,
+      [FuseV1Options.OnlyLoadAppFromAsar]: true,
+      resetAdHocDarwinSignature: true,
+    })
+    const fuses = await getCurrentFuseWire(appPath)
+    assert.equal(fuses[FuseV1Options.RunAsNode], 48)
+    assert.equal(fuses[FuseV1Options.OnlyLoadAppFromAsar], 49)
 
-      const result = await runPackagedElectron(executable, directory)
-      assert.equal(result.timedOut, false, result.output)
-      assert.equal(result.code, 0, `${result.signal ?? ''}\n${result.output}`)
-      assert.match(result.output, /SCRIPT_PACKAGED_LIBS_VERIFIED/u)
-      assert.match(result.output, /SCRIPT_PACKAGED_NODE_VERIFIED/u)
-      assert.match(result.output, /SCRIPT_PACKAGED_SKILLS_VERIFIED/u)
-      const line = result.output
-        .split('\n')
-        .find((value) => value.startsWith('SCRIPT_PROCESS_VERIFIED '))
-      assert.ok(line, result.output)
-      const report = JSON.parse(line.slice('SCRIPT_PROCESS_VERIFIED '.length))
-      assert.deepEqual(
-        report.cases.map((entry) => entry.name),
-        [
-          'computation-host-call-output',
-          'program-error',
-          'timeout',
-          'abort-before-run',
-          'abort-running',
-          'execa-file-and-fork-import',
-        ]
-      )
-      assert.ok(report.cases.every((entry) => entry.released))
-    } finally {
-      await rm(directory, { recursive: true, force: true })
-      assert.deepEqual(
-        await getCurrentFuseWire(sourceApp),
-        originalFuses,
-        'project Electron fuses must remain unchanged'
-      )
-    }
+    const result = await runPackagedElectron(executable, directory)
+    assert.equal(result.timedOut, false, result.output)
+    assert.equal(result.code, 0, `${result.signal ?? ''}\n${result.output}`)
+    assert.match(result.output, /SCRIPT_PACKAGED_LIBS_VERIFIED/u)
+    assert.match(result.output, /SCRIPT_PACKAGED_NODE_VERIFIED/u)
+    assert.match(result.output, /SCRIPT_PACKAGED_SKILLS_VERIFIED/u)
+    const line = result.output
+      .split('\n')
+      .find((value) => value.startsWith('SCRIPT_PROCESS_VERIFIED '))
+    assert.ok(line, result.output)
+    const report = JSON.parse(line.slice('SCRIPT_PROCESS_VERIFIED '.length))
+    assert.deepEqual(
+      report.cases.map((entry) => entry.name),
+      [
+        'computation-host-call-output',
+        'program-error',
+        'timeout',
+        'abort-before-run',
+        'abort-running',
+        'execa-file-and-fork-import',
+      ]
+    )
+    assert.ok(report.cases.every((entry) => entry.released))
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+    assert.deepEqual(
+      await getCurrentFuseWire(sourceApp),
+      originalFuses,
+      'project Electron fuses must remain unchanged'
+    )
   }
-)
+})

@@ -47,13 +47,15 @@ export async function createWorkspaceProjectResolver(
           createHash('sha256').update(projectRoot).digest('hex'),
           'transactions.json'
         ),
-      }).then((kernel): ProjectSpacePort => ({
-        getRootPath: () => projectRoot,
-        kernel: async () => kernel,
-        queryCode: async () => {
-          throw new AppError('UNAVAILABLE', 'Cross-project code intelligence is unavailable')
-        },
-      }))
+      }).then(
+        (kernel): ProjectSpacePort => ({
+          getRootPath: () => projectRoot,
+          kernel: async () => kernel,
+          queryCode: async () => {
+            throw new AppError('UNAVAILABLE', 'Cross-project code intelligence is unavailable')
+          },
+        })
+      )
       projects.set(projectRoot, project)
     }
     try {

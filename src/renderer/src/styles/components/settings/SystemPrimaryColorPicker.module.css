@@ -28,7 +28,7 @@
   transform: none;
 }
 
-.trigger[data-state='open'] {
+.trigger[data-state="open"] {
   color: var(--foreground);
   background: var(--control-themed-open-bg);
   border-color: transparent;

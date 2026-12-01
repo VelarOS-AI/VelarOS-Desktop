@@ -16,7 +16,8 @@ export function useChatExecutionStop({
   locale,
   interruptActiveStream,
 }: UseChatExecutionStopParams): (options?: { sessionId?: LooseOptional<string> }) => Promise<void> {
-  return useMemoizedFn((options?: { sessionId?: LooseOptional<string> }): Promise<void> =>
-    interruptActiveStream(readMessage(locale, 'chat.userStoppedRun'), options)
+  return useMemoizedFn(
+    (options?: { sessionId?: LooseOptional<string> }): Promise<void> =>
+      interruptActiveStream(readMessage(locale, 'chat.userStoppedRun'), options)
   )
 }

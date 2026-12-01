@@ -1,3 +1,5 @@
+* text=auto eol=lf
+
 # 评测证据按原始字节校验，Windows checkout 不能转换成 CRLF。
 docs/evaluation-handoff/** text eol=lf
 

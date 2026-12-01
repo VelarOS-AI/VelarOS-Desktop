@@ -37,8 +37,9 @@ void mock.module(
     },
   })
 )
-const { createChatPersistenceSubscription, persistAllChatSessionsSync } =
-  await import('../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChatPersistence')
+const { createChatPersistenceSubscription, persistAllChatSessionsSync } = await import(
+  '../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChatPersistence'
+)
 
 test('subscription skips unrelated updates but retains hydration, folders, structure, terminal and disposal writes', () => {
   const previous = chatStore.getState()

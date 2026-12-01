@@ -14,7 +14,7 @@
   contain: layout style;
 }
 
-:global([data-theme='dark']) .codePane {
+:global([data-theme="dark"]) .codePane {
   --code-keyword: #569cd6;
   --code-string: #6aab73;
   --code-number: #2aacb8;
@@ -66,7 +66,7 @@
   text-decoration: line-through;
 }
 
-.codePane[data-language='python'] :global(.cm-editor),
+.codePane[data-language="python"] :global(.cm-editor),
 .pythonForeground {
   color: var(--syntax-python-foreground);
 }
@@ -109,12 +109,12 @@
   @apply flex min-h-0 flex-none flex-col overflow-hidden border-r border-border;
 }
 
-.viewerShell[data-file-panel-open='false'] .viewerFilePane {
+.viewerShell[data-file-panel-open="false"] .viewerFilePane {
   display: none;
 }
 
 /* 窄舞台时文件树浮层化,避免挤压代码区。 */
-.viewerShell[data-file-panel-open='true'][data-file-panel-inline='false'] .viewerFilePane {
+.viewerShell[data-file-panel-open="true"][data-file-panel-inline="false"] .viewerFilePane {
   position: absolute;
   inset: 0 auto 0 0;
   z-index: 12;
@@ -155,7 +155,7 @@
   background: transparent;
 }
 
-.tab[data-active='true'] {
+.tab[data-active="true"] {
   @apply bg-background text-foreground;
   box-shadow: inset 0 -2px 0 var(--primary);
 }
@@ -173,7 +173,7 @@
 }
 
 .tab:hover .tabClose,
-.tab[data-active='true'] .tabClose {
+.tab[data-active="true"] .tabClose {
   @apply opacity-70;
 }
 
@@ -282,23 +282,23 @@
   @apply bg-muted;
 }
 
-.treeRow[data-selected='true'] {
+.treeRow[data-selected="true"] {
   @apply bg-accent;
 }
 
-.treeRow[data-ignored='true'] .treeName {
+.treeRow[data-ignored="true"] .treeName {
   opacity: 0.55;
 }
 
-.treeRow[data-git='modified'] .treeName {
+.treeRow[data-git="modified"] .treeName {
   color: #d29922;
 }
 
-.treeRow[data-git='added'] .treeName {
+.treeRow[data-git="added"] .treeName {
   color: #3fb950;
 }
 
-.treeRow[data-git='deleted'] .treeName {
+.treeRow[data-git="deleted"] .treeName {
   color: #f85149;
   text-decoration: line-through;
 }
@@ -395,18 +395,18 @@
     SFMono-Regular,
     Menlo,
     Consolas,
-    'Liberation Mono',
+    "Liberation Mono",
     monospace
   );
   font-size: 12px;
   line-height: 1.6;
 }
 
-.diffRow[data-kind='add'] {
+.diffRow[data-kind="add"] {
   background: rgba(63, 185, 80, 0.14);
 }
 
-.diffRow[data-kind='remove'] {
+.diffRow[data-kind="remove"] {
   background: rgba(248, 81, 73, 0.13);
 }
 
@@ -429,11 +429,11 @@
   vertical-align: top;
 }
 
-.diffRow[data-kind='add'] .diffMarker {
+.diffRow[data-kind="add"] .diffMarker {
   color: #3fb950;
 }
 
-.diffRow[data-kind='remove'] .diffMarker {
+.diffRow[data-kind="remove"] .diffMarker {
   color: #f85149;
 }
 

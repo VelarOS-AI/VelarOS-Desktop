@@ -54,18 +54,19 @@ interface DesktopUpdaterEvents {
 }
 
 /** 更新服务只依赖配置、操作和事件；事件订阅不依赖 SDK 的链式返回值。 */
-interface DesktopUpdater extends Pick<
-  AppUpdater,
-  | 'autoDownload'
-  | 'allowPrerelease'
-  | 'autoInstallOnAppQuit'
-  | 'autoRunAppAfterInstall'
-  | 'disableDifferentialDownload'
-  | 'logger'
-  | 'checkForUpdates'
-  | 'downloadUpdate'
-  | 'quitAndInstall'
-> {
+interface DesktopUpdater
+  extends Pick<
+    AppUpdater,
+    | 'autoDownload'
+    | 'allowPrerelease'
+    | 'autoInstallOnAppQuit'
+    | 'autoRunAppAfterInstall'
+    | 'disableDifferentialDownload'
+    | 'logger'
+    | 'checkForUpdates'
+    | 'downloadUpdate'
+    | 'quitAndInstall'
+  > {
   setFeedURL(options: {
     provider: 'generic'
     url: string

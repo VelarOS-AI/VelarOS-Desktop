@@ -17,7 +17,7 @@
 }
 
 .pageTransitionSweep::before {
-  content: '';
+  content: "";
   position: absolute;
   top: -16%;
   bottom: -16%;

@@ -56,63 +56,59 @@ function runElectron(entry, directory) {
   })
 }
 
-test(
-  'Electron uses bundled Node for programs, host packages and process cleanup',
-  { timeout: 60_000 },
-  async () => {
-    const directory = await mkdtemp(join(tmpdir(), 'velaros-script-electron-'))
-    try {
-      await symlink(join(repository, 'node_modules'), join(directory, 'node_modules'), 'dir')
-      for (const [entry, output] of [
-        ['src/main/infrastructure/StandardNodeRuntime.ts', 'standard-node.mjs'],
-      ]) {
-        const result = spawnSync(
-          'bun',
-          [
-            'build',
-            entry,
-            '--target=node',
-            '--format=esm',
-            '--packages=external',
-            '--outfile',
-            join(directory, output),
-          ],
-          { cwd: repository, encoding: 'utf8', timeout: 15_000 }
-        )
-        assert.equal(result.status, 0, `${result.error ?? ''}\n${result.stderr}`)
-      }
-      const entry = join(directory, 'script-process-main.mjs')
-      await copyFile(join(import.meta.dirname, 'fixtures/script-process-main.mjs'), entry)
-      const result = await runElectron(entry, directory)
-      assert.equal(result.timedOut, false, result.output)
-      assert.equal(result.code, 0, `${result.signal ?? ''}\n${result.output}`)
-      const line = result.output
-        .split('\n')
-        .find((value) => value.startsWith('SCRIPT_PROCESS_VERIFIED '))
-      assert.ok(line, result.output)
-      const report = JSON.parse(line.slice('SCRIPT_PROCESS_VERIFIED '.length))
-      assert.deepEqual(
-        report.cases.map((entry) => entry.name),
+test('Electron uses bundled Node for programs, host packages and process cleanup', {
+  timeout: 60_000,
+}, async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'velaros-script-electron-'))
+  try {
+    await symlink(join(repository, 'node_modules'), join(directory, 'node_modules'), 'dir')
+    for (const [entry, output] of [
+      ['src/main/infrastructure/StandardNodeRuntime.ts', 'standard-node.mjs'],
+    ]) {
+      const result = spawnSync(
+        'bun',
         [
-          'computation-host-call-output',
-          'program-error',
-          'timeout',
-          'abort-before-run',
-          'abort-running',
-          'execa-file-and-fork-import',
-        ]
+          'build',
+          entry,
+          '--target=node',
+          '--format=esm',
+          '--packages=external',
+          '--outfile',
+          join(directory, output),
+        ],
+        { cwd: repository, encoding: 'utf8', timeout: 15_000 }
       )
-      assert.ok(report.cases.every((entry) => entry.released))
-      assert.ok(
-        report.cases
-          .filter((entry) => entry.name !== 'abort-before-run')
-          .every(
-            (entry) => entry.processes === (entry.name === 'execa-file-and-fork-import' ? 2 : 1)
-          )
-      )
-      assert.equal(report.cases.find((entry) => entry.name === 'abort-before-run').processes, 0)
-    } finally {
-      await rm(directory, { recursive: true, force: true })
+      assert.equal(result.status, 0, `${result.error ?? ''}\n${result.stderr}`)
     }
+    const entry = join(directory, 'script-process-main.mjs')
+    await copyFile(join(import.meta.dirname, 'fixtures/script-process-main.mjs'), entry)
+    const result = await runElectron(entry, directory)
+    assert.equal(result.timedOut, false, result.output)
+    assert.equal(result.code, 0, `${result.signal ?? ''}\n${result.output}`)
+    const line = result.output
+      .split('\n')
+      .find((value) => value.startsWith('SCRIPT_PROCESS_VERIFIED '))
+    assert.ok(line, result.output)
+    const report = JSON.parse(line.slice('SCRIPT_PROCESS_VERIFIED '.length))
+    assert.deepEqual(
+      report.cases.map((entry) => entry.name),
+      [
+        'computation-host-call-output',
+        'program-error',
+        'timeout',
+        'abort-before-run',
+        'abort-running',
+        'execa-file-and-fork-import',
+      ]
+    )
+    assert.ok(report.cases.every((entry) => entry.released))
+    assert.ok(
+      report.cases
+        .filter((entry) => entry.name !== 'abort-before-run')
+        .every((entry) => entry.processes === (entry.name === 'execa-file-and-fork-import' ? 2 : 1))
+    )
+    assert.equal(report.cases.find((entry) => entry.name === 'abort-before-run').processes, 0)
+  } finally {
+    await rm(directory, { recursive: true, force: true })
   }
-)
+})

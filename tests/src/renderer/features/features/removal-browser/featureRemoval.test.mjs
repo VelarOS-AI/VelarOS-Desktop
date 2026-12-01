@@ -23,222 +23,214 @@ const boundaryModules = {
     'export const useGlobalMessage = () => window.featureRemovalProof.message;',
 }
 
-test(
-  'Feature cards open versioned details and keep uninstall consent tied to the current catalog',
-  { timeout: 60000 },
-  async () => {
-    await withRendererBrowser(
-      { fixturePath, boundaryModules, plugins: [tailwindcss()] },
-      async ({ page, url, errors }) => {
-        await page.setViewportSize({ width: 969, height: 750 })
-        await page.goto(url)
-        await page.waitForFunction(() => !!window.featureRemovalProof)
-        const proof = (method) =>
-          page.evaluate((method) => window.featureRemovalProof[method](), method)
-        const snapshot = () => proof('snapshot')
-        const settle = () =>
-          page.evaluate(
-            () =>
-              new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-          )
-        const complete = async (index, response) => {
-          await page.evaluate(
-            ({ index, response }) => window.featureRemovalProof.complete(index, response),
-            { index, response }
-          )
-          await settle()
-        }
-        const next = async (method, action) => {
-          const first = (await snapshot()).requests.length
-          await action()
-          await page.waitForFunction(
-            ({ first, method }) =>
-              window.featureRemovalProof
-                .snapshot()
-                .requests.slice(first)
-                .some((request) => request.method === method),
-            { first, method }
-          )
-          return (await snapshot()).requests.findIndex(
-            (request, index) => index >= first && request.method === method
-          )
-        }
-        const publish = async (response) => {
-          const index = await next('list', () => proof('changed'))
-          await complete(index, response)
-        }
-        const dialog = page.getByRole('dialog', { name: 'Uninstall', exact: true })
-        const selectRemoval = async () => {
-          await page.getByRole('button', { name: 'Uninstall', exact: true }).click()
-          await dialog.waitFor({ state: 'visible' })
-        }
-
-        const initial = await next('list', () => proof('mount'))
-        await complete(initial, { catalog: 'installed' })
-        const capture = async (filename) => {
-          const directory = process.env.VELAROS_TEST_SCREENSHOT_DIR
-          if (!directory) return
-          await mkdir(directory, { recursive: true })
-          await page.screenshot({ path: resolve(directory, filename) })
-        }
-        await capture('feature-list.png')
-        const details = page.getByRole('dialog', { name: 'Review', exact: true })
-        const openDetails = page.getByRole('button', {
-          name: 'View details for Review',
-          exact: true,
-        })
-        const instructions = await next('instructions', () => openDetails.click())
-        await details.waitFor({ state: 'visible' })
-        assert.equal(await details.getByText('Loading Feature instructions…').isVisible(), true)
-        assert.deepEqual((await snapshot()).requests[instructions].input, {
-          id: 'review',
-          generation: '78c20cd6-65ef-45d8-81d7-cfca172685fb',
-        })
-        await complete(instructions, {
-          instructions: '# Evidence guide\n\nCheck the **original evidence**.',
-        })
-        await details.getByRole('heading', { name: 'Evidence guide', exact: true }).waitFor()
-        assert.equal(
-          await details.getByText('original evidence', { exact: true }).isVisible(),
-          true
+test('Feature cards open versioned details and keep uninstall consent tied to the current catalog', {
+  timeout: 60000,
+}, async () => {
+  await withRendererBrowser(
+    { fixturePath, boundaryModules, plugins: [tailwindcss()] },
+    async ({ page, url, errors }) => {
+      await page.setViewportSize({ width: 969, height: 750 })
+      await page.goto(url)
+      await page.waitForFunction(() => !!window.featureRemovalProof)
+      const proof = (method) =>
+        page.evaluate((method) => window.featureRemovalProof[method](), method)
+      const snapshot = () => proof('snapshot')
+      const settle = () =>
+        page.evaluate(
+          () =>
+            new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
         )
-        assert.equal(await details.getByText('Installed', { exact: true }).count(), 0)
-        assert.equal(
-          await details.getByRole('heading', { name: 'Feature instructions', exact: true }).count(),
-          0
+      const complete = async (index, response) => {
+        await page.evaluate(
+          ({ index, response }) => window.featureRemovalProof.complete(index, response),
+          { index, response }
         )
-        await capture('feature-details.png')
-        await page.setViewportSize({ width: 390, height: 750 })
-        assert.equal(
-          await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-          true
-        )
-        await capture('feature-details-narrow.png')
-        await page.setViewportSize({ width: 969, height: 750 })
-        await page.keyboard.press('Escape')
-        await details.waitFor({ state: 'hidden' })
-
-        await openDetails.focus()
-        const failedRead = await next('instructions', () => page.keyboard.press('Enter'))
-        await complete(failedRead, { failure: 'Fixture instructions read failed.' })
-        await details.getByRole('alert').waitFor()
-        const retried = await next('instructions', () =>
-          details.getByRole('button', { name: 'Try again' }).click()
-        )
-        await complete(retried, { instructions: 'The retry succeeded.' })
-        await details.getByText('The retry succeeded.', { exact: true }).waitFor()
-        await page.keyboard.press('Escape')
-        await details.waitFor({ state: 'hidden' })
-
-        const lateRead = await next('instructions', () => openDetails.click())
-        await page.keyboard.press('Escape')
-        await details.waitFor({ state: 'hidden' })
-        const latestRead = await next('instructions', () => openDetails.click())
-        await complete(latestRead, { instructions: 'Current details.' })
-        await complete(lateRead, { instructions: 'Stale details.' })
-        assert.equal(await details.getByText('Current details.', { exact: true }).isVisible(), true)
-        assert.equal(await details.getByText('Stale details.', { exact: true }).count(), 0)
-        await publish({ catalog: 'absent' })
-        await details.waitFor({ state: 'hidden' })
-        await publish({ catalog: 'builtin' })
-        assert.equal(await details.count(), 0, 'reappearing does not reopen dismissed details')
-        const officialRead = await next('instructions', () => openDetails.click())
-        await complete(officialRead, { instructions: 'Official capability instructions.' })
-        assert.equal(await details.getByText('Official', { exact: true }).isVisible(), true)
-        await page.keyboard.press('Escape')
-        await details.waitFor({ state: 'hidden' })
-        await publish({ catalog: 'installed' })
-        const oldVersionRead = await next('instructions', () => openDetails.click())
-        const updatedRead = await next('instructions', () =>
-          publish({
-            features: [
-              {
-                version: '2.0.0',
-                generation: 'd9a9350a-2c9c-49b7-bb88-77447a867df6',
-              },
-            ],
-          })
-        )
-        await complete(updatedRead, { instructions: 'New version instructions.' })
-        await complete(oldVersionRead, { instructions: 'Old version instructions.' })
-        assert.equal(await details.getByText('2.0.0', { exact: true }).count(), 0)
-        assert.equal(
-          await details.getByText('New version instructions.', { exact: true }).isVisible(),
-          true
-        )
-        assert.equal(
-          await details.getByText('Old version instructions.', { exact: true }).count(),
-          0
-        )
-        await page.keyboard.press('Escape')
-        await details.waitFor({ state: 'hidden' })
-        await publish({ features: [{ installed: false, generation: null }] })
-        const beforeUninstalled = (await snapshot()).requests.length
-        await openDetails.click()
-        await details
-          .getByText('Install this Feature to view its full instructions.', { exact: true })
-          .waitFor()
-        assert.equal(
-          (await snapshot()).requests.length,
-          beforeUninstalled,
-          'uninstalled details do not read runtime files'
-        )
-        await page.keyboard.press('Escape')
-        await details.waitFor({ state: 'hidden' })
-        await publish({ catalog: 'installed' })
-        await selectRemoval()
-        assert.equal(await details.count(), 0, 'uninstall opens only the removal confirmation')
-        const removing = await next('remove', () =>
-          dialog.getByRole('button', { name: 'Uninstall', exact: true }).click()
-        )
-        assert.equal((await snapshot()).requests[removing].input, 'review')
-        await page.keyboard.press('Escape')
-        await dialog.waitFor({ state: 'hidden' })
-        assert.equal(
-          (await snapshot()).requests[removing].settled,
-          false,
-          'closing does not cancel an accepted uninstall request'
-        )
-        await publish({ catalog: 'absent' })
-        await complete(removing, { failure: 'Fixture collection failed after committed removal.' })
-        await dialog.waitFor({ state: 'hidden' })
-        await page.getByText('No Features available', { exact: true }).waitFor()
-        assert.equal((await snapshot()).notices.length, 1, 'GC failure remains visible')
-
-        await publish({ catalog: 'installed' })
-        await page.getByText('Review · 1.0.0', { exact: true }).waitFor()
-        assert.equal(await dialog.count(), 0, 'the same id reappearing does not revive old consent')
-        await selectRemoval()
-        await publish({ catalog: 'absent' })
-        await dialog.waitFor({ state: 'hidden' })
-        assert.equal(
-          (await snapshot()).requests.filter((request) => request.method === 'remove').length,
-          1
-        )
-        await publish({ catalog: 'installed' })
-        assert.equal(await dialog.count(), 0, 'external removal also clears the selection')
-
-        await selectRemoval()
-        await publish({ failure: 'Fixture catalog read failed.' })
-        assert.equal(
-          await dialog.isVisible(),
-          true,
-          'a failed read retains the known installed target'
-        )
-        assert.equal((await snapshot()).notices.length, 2)
-        await publish({ catalog: 'builtin' })
-        await dialog.waitFor({ state: 'hidden' })
-        await publish({ catalog: 'installed' })
-        assert.equal(
-          await dialog.count(),
-          0,
-          'becoming ineligible for removal clears latent selection'
-        )
-        await proof('unmount')
-        assert.equal((await snapshot()).subscriptions, 0)
-        assert.deepEqual((await snapshot()).unhandled, [])
-        assert.deepEqual(errors, [])
+        await settle()
       }
-    )
-  }
-)
+      const next = async (method, action) => {
+        const first = (await snapshot()).requests.length
+        await action()
+        await page.waitForFunction(
+          ({ first, method }) =>
+            window.featureRemovalProof
+              .snapshot()
+              .requests.slice(first)
+              .some((request) => request.method === method),
+          { first, method }
+        )
+        return (await snapshot()).requests.findIndex(
+          (request, index) => index >= first && request.method === method
+        )
+      }
+      const publish = async (response) => {
+        const index = await next('list', () => proof('changed'))
+        await complete(index, response)
+      }
+      const dialog = page.getByRole('dialog', { name: 'Uninstall', exact: true })
+      const selectRemoval = async () => {
+        await page.getByRole('button', { name: 'Uninstall', exact: true }).click()
+        await dialog.waitFor({ state: 'visible' })
+      }
+
+      const initial = await next('list', () => proof('mount'))
+      await complete(initial, { catalog: 'installed' })
+      const capture = async (filename) => {
+        const directory = process.env.VELAROS_TEST_SCREENSHOT_DIR
+        if (!directory) return
+        await mkdir(directory, { recursive: true })
+        await page.screenshot({ path: resolve(directory, filename) })
+      }
+      await capture('feature-list.png')
+      const details = page.getByRole('dialog', { name: 'Review', exact: true })
+      const openDetails = page.getByRole('button', {
+        name: 'View details for Review',
+        exact: true,
+      })
+      const instructions = await next('instructions', () => openDetails.click())
+      await details.waitFor({ state: 'visible' })
+      assert.equal(await details.getByText('Loading Feature instructions…').isVisible(), true)
+      assert.deepEqual((await snapshot()).requests[instructions].input, {
+        id: 'review',
+        generation: '78c20cd6-65ef-45d8-81d7-cfca172685fb',
+      })
+      await complete(instructions, {
+        instructions: '# Evidence guide\n\nCheck the **original evidence**.',
+      })
+      await details.getByRole('heading', { name: 'Evidence guide', exact: true }).waitFor()
+      assert.equal(await details.getByText('original evidence', { exact: true }).isVisible(), true)
+      assert.equal(await details.getByText('Installed', { exact: true }).count(), 0)
+      assert.equal(
+        await details.getByRole('heading', { name: 'Feature instructions', exact: true }).count(),
+        0
+      )
+      await capture('feature-details.png')
+      await page.setViewportSize({ width: 390, height: 750 })
+      assert.equal(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        true
+      )
+      await capture('feature-details-narrow.png')
+      await page.setViewportSize({ width: 969, height: 750 })
+      await page.keyboard.press('Escape')
+      await details.waitFor({ state: 'hidden' })
+
+      await openDetails.focus()
+      const failedRead = await next('instructions', () => page.keyboard.press('Enter'))
+      await complete(failedRead, { failure: 'Fixture instructions read failed.' })
+      await details.getByRole('alert').waitFor()
+      const retried = await next('instructions', () =>
+        details.getByRole('button', { name: 'Try again' }).click()
+      )
+      await complete(retried, { instructions: 'The retry succeeded.' })
+      await details.getByText('The retry succeeded.', { exact: true }).waitFor()
+      await page.keyboard.press('Escape')
+      await details.waitFor({ state: 'hidden' })
+
+      const lateRead = await next('instructions', () => openDetails.click())
+      await page.keyboard.press('Escape')
+      await details.waitFor({ state: 'hidden' })
+      const latestRead = await next('instructions', () => openDetails.click())
+      await complete(latestRead, { instructions: 'Current details.' })
+      await complete(lateRead, { instructions: 'Stale details.' })
+      assert.equal(await details.getByText('Current details.', { exact: true }).isVisible(), true)
+      assert.equal(await details.getByText('Stale details.', { exact: true }).count(), 0)
+      await publish({ catalog: 'absent' })
+      await details.waitFor({ state: 'hidden' })
+      await publish({ catalog: 'builtin' })
+      assert.equal(await details.count(), 0, 'reappearing does not reopen dismissed details')
+      const officialRead = await next('instructions', () => openDetails.click())
+      await complete(officialRead, { instructions: 'Official capability instructions.' })
+      assert.equal(await details.getByText('Official', { exact: true }).isVisible(), true)
+      await page.keyboard.press('Escape')
+      await details.waitFor({ state: 'hidden' })
+      await publish({ catalog: 'installed' })
+      const oldVersionRead = await next('instructions', () => openDetails.click())
+      const updatedRead = await next('instructions', () =>
+        publish({
+          features: [
+            {
+              version: '2.0.0',
+              generation: 'd9a9350a-2c9c-49b7-bb88-77447a867df6',
+            },
+          ],
+        })
+      )
+      await complete(updatedRead, { instructions: 'New version instructions.' })
+      await complete(oldVersionRead, { instructions: 'Old version instructions.' })
+      assert.equal(await details.getByText('2.0.0', { exact: true }).count(), 0)
+      assert.equal(
+        await details.getByText('New version instructions.', { exact: true }).isVisible(),
+        true
+      )
+      assert.equal(await details.getByText('Old version instructions.', { exact: true }).count(), 0)
+      await page.keyboard.press('Escape')
+      await details.waitFor({ state: 'hidden' })
+      await publish({ features: [{ installed: false, generation: null }] })
+      const beforeUninstalled = (await snapshot()).requests.length
+      await openDetails.click()
+      await details
+        .getByText('Install this Feature to view its full instructions.', { exact: true })
+        .waitFor()
+      assert.equal(
+        (await snapshot()).requests.length,
+        beforeUninstalled,
+        'uninstalled details do not read runtime files'
+      )
+      await page.keyboard.press('Escape')
+      await details.waitFor({ state: 'hidden' })
+      await publish({ catalog: 'installed' })
+      await selectRemoval()
+      assert.equal(await details.count(), 0, 'uninstall opens only the removal confirmation')
+      const removing = await next('remove', () =>
+        dialog.getByRole('button', { name: 'Uninstall', exact: true }).click()
+      )
+      assert.equal((await snapshot()).requests[removing].input, 'review')
+      await page.keyboard.press('Escape')
+      await dialog.waitFor({ state: 'hidden' })
+      assert.equal(
+        (await snapshot()).requests[removing].settled,
+        false,
+        'closing does not cancel an accepted uninstall request'
+      )
+      await publish({ catalog: 'absent' })
+      await complete(removing, { failure: 'Fixture collection failed after committed removal.' })
+      await dialog.waitFor({ state: 'hidden' })
+      await page.getByText('No Features available', { exact: true }).waitFor()
+      assert.equal((await snapshot()).notices.length, 1, 'GC failure remains visible')
+
+      await publish({ catalog: 'installed' })
+      await page.getByText('Review · 1.0.0', { exact: true }).waitFor()
+      assert.equal(await dialog.count(), 0, 'the same id reappearing does not revive old consent')
+      await selectRemoval()
+      await publish({ catalog: 'absent' })
+      await dialog.waitFor({ state: 'hidden' })
+      assert.equal(
+        (await snapshot()).requests.filter((request) => request.method === 'remove').length,
+        1
+      )
+      await publish({ catalog: 'installed' })
+      assert.equal(await dialog.count(), 0, 'external removal also clears the selection')
+
+      await selectRemoval()
+      await publish({ failure: 'Fixture catalog read failed.' })
+      assert.equal(
+        await dialog.isVisible(),
+        true,
+        'a failed read retains the known installed target'
+      )
+      assert.equal((await snapshot()).notices.length, 2)
+      await publish({ catalog: 'builtin' })
+      await dialog.waitFor({ state: 'hidden' })
+      await publish({ catalog: 'installed' })
+      assert.equal(
+        await dialog.count(),
+        0,
+        'becoming ineligible for removal clears latent selection'
+      )
+      await proof('unmount')
+      assert.equal((await snapshot()).subscriptions, 0)
+      assert.deepEqual((await snapshot()).unhandled, [])
+      assert.deepEqual(errors, [])
+    }
+  )
+})

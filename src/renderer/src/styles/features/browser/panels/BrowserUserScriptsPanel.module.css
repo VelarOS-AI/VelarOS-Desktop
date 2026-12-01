@@ -146,12 +146,12 @@
   background: var(--muted);
 }
 
-.item[data-selected='true'] {
+.item[data-selected="true"] {
   border-color: color-mix(in srgb, var(--status-blue) 45%, var(--border));
   background: color-mix(in srgb, var(--status-blue) 7%, transparent);
 }
 
-.item[data-enabled='false'] .itemName {
+.item[data-enabled="false"] .itemName {
   color: var(--muted-foreground);
 }
 
@@ -219,22 +219,22 @@
   white-space: nowrap;
 }
 
-.statusBadge[data-status='Injected'] {
+.statusBadge[data-status="Injected"] {
   color: var(--status-green);
   background: color-mix(in srgb, var(--status-green) 12%, transparent);
 }
 
-.statusBadge[data-status='Ready'] {
+.statusBadge[data-status="Ready"] {
   color: var(--status-blue);
   background: color-mix(in srgb, var(--status-blue) 10%, transparent);
 }
 
-.statusBadge[data-status='Skipped'] {
+.statusBadge[data-status="Skipped"] {
   color: var(--status-amber);
   background: color-mix(in srgb, var(--status-amber) 12%, transparent);
 }
 
-.statusBadge[data-status='Error'],
+.statusBadge[data-status="Error"],
 .riskBadge {
   color: var(--status-red);
   background: color-mix(in srgb, var(--status-red) 10%, transparent);

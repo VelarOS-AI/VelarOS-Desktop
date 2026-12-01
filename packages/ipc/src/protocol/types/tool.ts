@@ -12,7 +12,13 @@ export interface UserActionCardTextInput {
 }
 
 export type UserActionFormFieldType =
-  'text' | 'textarea' | 'number' | 'select' | 'radio' | 'checkbox' | 'checkboxes'
+  | 'text'
+  | 'textarea'
+  | 'number'
+  | 'select'
+  | 'radio'
+  | 'checkbox'
+  | 'checkboxes'
 
 export type UserActionFormValue = string | number | boolean | string[]
 

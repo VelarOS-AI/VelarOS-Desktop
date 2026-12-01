@@ -304,7 +304,7 @@ function isCompletePath(value: string): boolean {
 /** 按原始顺序收集至多 16 个路径或文件名线索。 */
 function collectPathHints(text: string): string[] {
   const hints = new Set<string>()
-  for (let index = 0; index < text.length && hints.size < 16;) {
+  for (let index = 0; index < text.length && hints.size < 16; ) {
     const home = text[index] === '~' && text[index + 1] === '/'
     if (!home && text[index] !== '/' && !isPathCharacter(text[index])) {
       index += 1

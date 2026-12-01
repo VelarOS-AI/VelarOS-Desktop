@@ -86,7 +86,7 @@ export function useChatComposerOptions({
         providerCatalogs,
         t,
       }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- providerValidationRevision 是有意加的重算信号：服务商校验结果变了，候选模型要跟着刷新
+    // providerValidationRevision 是有意加的重算信号：服务商校验结果变了，候选模型要跟着刷新
     [
       config,
       managedModels,

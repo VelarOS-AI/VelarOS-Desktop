@@ -46,7 +46,7 @@
   position: relative;
 }
 
-.consoleButton[data-attention='true']::after {
+.consoleButton[data-attention="true"]::after {
   position: absolute;
   top: 4px;
   right: 4px;
@@ -54,7 +54,7 @@
   height: 6px;
   border-radius: 50%;
   background: var(--status-blue);
-  content: '';
+  content: "";
 }
 
 .filePanelIcon {
@@ -108,7 +108,7 @@
   cursor: pointer;
 }
 
-.resourceRow:where(:hover:not(:disabled), :focus-visible, [aria-pressed='true']) {
+.resourceRow:where(:hover:not(:disabled), :focus-visible, [aria-pressed="true"]) {
   background: var(--muted);
 }
 
@@ -182,11 +182,11 @@
   background: transparent;
 }
 
-.projectRow > .resourceRow[aria-pressed='true'] > svg {
+.projectRow > .resourceRow[aria-pressed="true"] > svg {
   color: var(--foreground);
 }
 
-.projectRow > .resourceRow[aria-pressed='true'] strong {
+.projectRow > .resourceRow[aria-pressed="true"] strong {
   font-weight: 600;
 }
 

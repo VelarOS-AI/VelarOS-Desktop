@@ -5,7 +5,8 @@ export interface ArchivedConversationHandoff {
 }
 
 export type ConversationHandoff =
-  ArchivedConversationHandoff | { readonly prefixEnd: number; readonly summary: string }
+  | ArchivedConversationHandoff
+  | { readonly prefixEnd: number; readonly summary: string }
 
 export interface ConversationForkHistoryPage {
   readonly messages: ReadonlyArray<{ role: string; text: string }>

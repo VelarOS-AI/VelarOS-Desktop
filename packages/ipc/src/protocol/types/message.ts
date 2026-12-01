@@ -12,7 +12,11 @@ import type { ChatAttachmentMeta, ContentBlock, SerializedImageAttachment } from
 
 /** 用户输入、运行内引导、交互回答与宿主通知各有明确语义；助手输出由 role 标识。 */
 export type ChatMessageConversationKind =
-  'turn-input' | 'run-guidance' | 'interaction-reply' | 'system-notice' | 'assistant-output'
+  | 'turn-input'
+  | 'run-guidance'
+  | 'interaction-reply'
+  | 'system-notice'
+  | 'assistant-output'
 
 export interface ChatMessage {
   id: string

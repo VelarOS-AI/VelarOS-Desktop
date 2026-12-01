@@ -58,19 +58,19 @@ function dependencies(path, source, sources) {
       const bindings = node.importClause?.namedBindings
       typeOnly = Boolean(
         !node.importClause?.name &&
-        bindings &&
-        ts.isNamedImports(bindings) &&
-        bindings.elements.length &&
-        bindings.elements.every((element) => element.isTypeOnly)
+          bindings &&
+          ts.isNamedImports(bindings) &&
+          bindings.elements.length &&
+          bindings.elements.every((element) => element.isTypeOnly)
       )
     }
     if (!typeOnly && ts.isExportDeclaration(node)) {
       const clause = node.exportClause
       typeOnly = Boolean(
         clause &&
-        ts.isNamedExports(clause) &&
-        clause.elements.length &&
-        clause.elements.every((element) => element.isTypeOnly)
+          ts.isNamedExports(clause) &&
+          clause.elements.length &&
+          clause.elements.every((element) => element.isTypeOnly)
       )
     }
     edges.push({ target: resolveSource(path, specifier, sources), typeOnly })

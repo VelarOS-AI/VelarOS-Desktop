@@ -38,47 +38,45 @@ const boundaryModules = {
   ),
 }
 
-test(
-  'App observes its speculative route failure while lazy rendering retains the original error',
-  { timeout: 60_000 },
-  async () => {
-    await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
-      const release = Promise.withResolvers()
-      try {
-        await page.route(/\/src\/renderer\/src\/pages\/ChatPage\.tsx(?:\?|$)/u, async (route) => {
-          await release.promise
-          await route.fulfill({
-            contentType: 'application/javascript',
-            body: `throw new Error('App route import fixture rejected'); export default function ChatPage() { return null }`,
-          })
+test('App observes its speculative route failure while lazy rendering retains the original error', {
+  timeout: 60_000,
+}, async () => {
+  await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+    const release = Promise.withResolvers()
+    try {
+      await page.route(/\/src\/renderer\/src\/pages\/ChatPage\.tsx(?:\?|$)/u, async (route) => {
+        await release.promise
+        await route.fulfill({
+          contentType: 'application/javascript',
+          body: `throw new Error('App route import fixture rejected'); export default function ChatPage() { return null }`,
         })
-        await page.goto(`${url}#/chat`)
-        await page.waitForFunction(() => !!window.appRoutePreloadProof)
-        await page.evaluate(() => window.appRoutePreloadProof.mount())
-        await page.waitForFunction(() => window.appRoutePreloadProof.scheduled === 1)
-        release.resolve()
-        await page
-          .getByRole('alert')
-          .filter({ hasText: 'App route import fixture rejected' })
-          .waitFor()
-        await page.waitForFunction(() => window.appRoutePreloadProof.warnings.length === 1)
-        const proof = await page.evaluate(async () => {
-          await new Promise((resolve) => setTimeout(resolve, 0))
-          const { warnings, caught, unhandled } = window.appRoutePreloadProof
-          return { warnings, caught, unhandled }
-        })
-        assert.deepEqual(proof.warnings, [
-          {
-            message: '聊天页面预加载失败',
-            args: ['Error: App route import fixture rejected'],
-          },
-        ])
-        assert.deepEqual(proof.caught, ['App route import fixture rejected'])
-        assert.deepEqual(proof.unhandled, [])
-        assert.deepEqual(errors, [])
-      } finally {
-        release.resolve()
-      }
-    })
-  }
-)
+      })
+      await page.goto(`${url}#/chat`)
+      await page.waitForFunction(() => !!window.appRoutePreloadProof)
+      await page.evaluate(() => window.appRoutePreloadProof.mount())
+      await page.waitForFunction(() => window.appRoutePreloadProof.scheduled === 1)
+      release.resolve()
+      await page
+        .getByRole('alert')
+        .filter({ hasText: 'App route import fixture rejected' })
+        .waitFor()
+      await page.waitForFunction(() => window.appRoutePreloadProof.warnings.length === 1)
+      const proof = await page.evaluate(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+        const { warnings, caught, unhandled } = window.appRoutePreloadProof
+        return { warnings, caught, unhandled }
+      })
+      assert.deepEqual(proof.warnings, [
+        {
+          message: '聊天页面预加载失败',
+          args: ['Error: App route import fixture rejected'],
+        },
+      ])
+      assert.deepEqual(proof.caught, ['App route import fixture rejected'])
+      assert.deepEqual(proof.unhandled, [])
+      assert.deepEqual(errors, [])
+    } finally {
+      release.resolve()
+    }
+  })
+})

@@ -16,7 +16,12 @@ export const ConversationScriptNotice = 'conversation-script'
 export type ConversationScriptKind = 'execute' | 'observe' | 'blobs'
 
 type ConversationScriptStatus =
-  'writing' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'
+  | 'writing'
+  | 'queued'
+  | 'running'
+  | 'succeeded'
+  | 'failed'
+  | 'cancelled'
 
 /** discarded：所在回合没通过协议校验、一段都没执行，渲染层移除这张卡。 */
 type ConversationScriptNoticeStatus = ConversationScriptStatus | 'discarded'

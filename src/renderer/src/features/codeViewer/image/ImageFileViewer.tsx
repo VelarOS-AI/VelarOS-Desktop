@@ -12,12 +12,13 @@ export default function ImageFileViewer({
   file,
   failureFallback,
 }: CodeViewerPreviewRendererProps): Nullable<ReactElement> {
-  const [source, setSource] = useState<
-    Nullable<{
-      file: CodeViewerPreviewFile
-      url: Nullable<string>
-    }>
-  >(null)
+  const [source, setSource] =
+    useState<
+      Nullable<{
+        file: CodeViewerPreviewFile
+        url: Nullable<string>
+      }>
+    >(null)
 
   useEffect(() => {
     const mediaType = resolveImagePreviewMediaType(file)

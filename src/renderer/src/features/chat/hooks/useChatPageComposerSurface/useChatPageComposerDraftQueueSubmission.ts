@@ -180,18 +180,19 @@ export function useChatPageComposerDraftQueueSubmission({
     }
   })
 
-  const submitQueuedComposerDraft = useMemoizedFn((item: QueuedComposerDraft): Promise<boolean> =>
-    submitComposerDraft({
-      input: item.value,
-      files: item.files,
-      browserElementSelections: item.browserElementSelections,
-      isGuidance: false,
-      thinkingDepth: item.thinkingDepth,
-      features: item.features,
-      goalMode: item.goalMode,
+  const submitQueuedComposerDraft = useMemoizedFn(
+    (item: QueuedComposerDraft): Promise<boolean> =>
+      submitComposerDraft({
+        input: item.value,
+        files: item.files,
+        browserElementSelections: item.browserElementSelections,
+        isGuidance: false,
+        thinkingDepth: item.thinkingDepth,
+        features: item.features,
+        goalMode: item.goalMode,
 
-      virtualPasteReferences: item.virtualPasteReferences,
-    })
+        virtualPasteReferences: item.virtualPasteReferences,
+      })
   )
 
   const queuedComposerDrafts = useQueuedComposerDrafts({

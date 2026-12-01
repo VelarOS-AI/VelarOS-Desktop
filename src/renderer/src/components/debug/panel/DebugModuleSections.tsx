@@ -173,12 +173,7 @@ export function DebugModuleSections({
                   }
                 />
               )}
-            <DebugModulePanel
-              moduleId={activeModule}
-
-              turnTrace={turnTrace}
-              collected={collected}
-            />
+            <DebugModulePanel moduleId={activeModule} turnTrace={turnTrace} collected={collected} />
           </div>
         </div>
       </ScrollArea>

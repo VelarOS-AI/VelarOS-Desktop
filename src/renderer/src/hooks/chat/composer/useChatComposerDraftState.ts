@@ -71,7 +71,8 @@ interface UseChatComposerDraftStateReturn {
 }
 
 const composerHotData = import.meta.hot?.data as
-  { composerDraftsByScope?: Record<string, ComposerDraftState> } | undefined
+  | { composerDraftsByScope?: Record<string, ComposerDraftState> }
+  | undefined
 let composerDraftsByScopeCache: Record<string, ComposerDraftState> =
   composerHotData?.composerDraftsByScope ?? {}
 // 与会话 store 一样保留热更新状态，避免默认中档覆盖已选偏好并再次落盘。
@@ -115,11 +116,7 @@ function normalizeBrowserElementSelections(
   return [...latestByKey.values()].slice(-BrowserElementSelectionLimit)
 }
 
-function createEmptyComposerDraftState(
-  input: {
-    goalMode?: boolean
-  } = {}
-): ComposerDraftState {
+function createEmptyComposerDraftState(input: { goalMode?: boolean } = {}): ComposerDraftState {
   return {
     input: '',
     features: [],

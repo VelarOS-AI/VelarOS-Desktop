@@ -33,11 +33,11 @@ export function useForkChatSession(
     const session = state.chat.sessions.find((entry) => entry.id === sessionId)
     return Boolean(
       session &&
-      !session.corrupted &&
-      session.archivedAt === null &&
-      session.messageRunMarkers.some(
-        (marker) => marker.messageId === messageId && marker.status === 'completed'
-      )
+        !session.corrupted &&
+        session.archivedAt === null &&
+        session.messageRunMarkers.some(
+          (marker) => marker.messageId === messageId && marker.status === 'completed'
+        )
     )
   })
 

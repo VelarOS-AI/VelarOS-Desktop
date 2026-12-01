@@ -1,9 +1,9 @@
 /* UI 样式只消费 @velaros-ai/ui 的正式 CSS exports，安装、开发和构建均不读取相邻仓库源码。 */
-@import '@velaros-ai/ui/styles/tokens/design-tokens.css';
-@import '@velaros-ai/ui/styles/components/index.css';
-@import '@velaros-ai/ui/styles/components/product.css';
-@import 'tailwindcss';
-@plugin '@tailwindcss/typography';
+@import "@velaros-ai/ui/styles/tokens/design-tokens.css";
+@import "@velaros-ai/ui/styles/components/index.css";
+@import "@velaros-ai/ui/styles/components/product.css";
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
 @source "../../../../../node_modules/streamdown/dist/*.js";
 @source "../../../../../node_modules/@streamdown/code/dist/*.js";
 @source "../../../../../node_modules/@streamdown/math/dist/*.js";

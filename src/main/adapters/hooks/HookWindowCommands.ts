@@ -28,10 +28,11 @@ export interface HookWindowCommandsOptions {
 }
 
 /** 窗口命令共用聚焦与绘制屏障；在实际发送与发布截图时确认租约。 */
-export interface HookWindowCommandsApi extends Pick<
-  VelarHookCommandAdapters,
-  'focusSession' | 'captureWindow' | 'bridgePing' | 'navigatePage'
-> {
+export interface HookWindowCommandsApi
+  extends Pick<
+    VelarHookCommandAdapters,
+    'focusSession' | 'captureWindow' | 'bridgePing' | 'navigatePage'
+  > {
   focus(
     sessionId: string,
     options: { authorization: SessionLease; waitBridgeReady?: boolean; activate?: boolean }

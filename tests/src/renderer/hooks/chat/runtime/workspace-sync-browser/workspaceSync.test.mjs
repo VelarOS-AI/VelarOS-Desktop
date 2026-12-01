@@ -46,61 +46,58 @@ const boundaryModules = {
   './useChatThinkingTranslation': 'export const useChatThinkingTranslation = () => () => {};',
 }
 
-test(
-  'only selected Person work synchronizes its workspace, while file events remain global',
-  { timeout: 60000 },
-  async () => {
-    await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
-      await page.goto(url)
-      await page.waitForFunction(() => !!window.workspaceSyncProof)
-      const proof = (method, value) =>
-        page.evaluate(({ method, value }) => window.workspaceSyncProof[method](value), {
-          method,
-          value,
-        })
-      const settle = () =>
-        page.evaluate(
-          () =>
-            new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-        )
-      const snapshot = () => proof('snapshot')
-
-      await proof('mount')
-      await settle()
-      assert.deepEqual(await snapshot(), {
-        requests: [],
-        fileSubscriptions: 0,
-        workspaceVersion: 0,
+test('only selected Person work synchronizes its workspace, while file events remain global', {
+  timeout: 60000,
+}, async () => {
+  await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+    await page.goto(url)
+    await page.waitForFunction(() => !!window.workspaceSyncProof)
+    const proof = (method, value) =>
+      page.evaluate(({ method, value }) => window.workspaceSyncProof[method](value), {
+        method,
+        value,
       })
-      await proof('setHydrated', true)
-      await settle()
-      assert.deepEqual((await snapshot()).requests, [], 'People welcome owns no workspace')
-      assert.equal((await snapshot()).fileSubscriptions, 1)
-      await proof('select', null)
-      await settle()
-      assert.deepEqual((await snapshot()).requests, [], 'an empty team owns no workspace')
-
-      await proof('changeFiles')
-      await settle()
-      assert.equal(
-        (await snapshot()).workspaceVersion,
-        1,
-        'background Person work receives file events'
+    const settle = () =>
+      page.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
       )
-      assert.deepEqual((await snapshot()).requests, [])
-      await proof('select', 'person-work')
-      await settle()
-      const request = { method: 'system', sessionId: 'person-work' }
-      assert.deepEqual((await snapshot()).requests, [request])
-      await proof('select', null)
-      await settle()
-      assert.deepEqual((await snapshot()).requests, [request])
-      await proof('select', 'team')
-      await settle()
-      assert.deepEqual((await snapshot()).requests, [request, request])
-      await proof('unmount')
-      assert.equal((await snapshot()).fileSubscriptions, 0)
-      assert.deepEqual(errors, [])
+    const snapshot = () => proof('snapshot')
+
+    await proof('mount')
+    await settle()
+    assert.deepEqual(await snapshot(), {
+      requests: [],
+      fileSubscriptions: 0,
+      workspaceVersion: 0,
     })
-  }
-)
+    await proof('setHydrated', true)
+    await settle()
+    assert.deepEqual((await snapshot()).requests, [], 'People welcome owns no workspace')
+    assert.equal((await snapshot()).fileSubscriptions, 1)
+    await proof('select', null)
+    await settle()
+    assert.deepEqual((await snapshot()).requests, [], 'an empty team owns no workspace')
+
+    await proof('changeFiles')
+    await settle()
+    assert.equal(
+      (await snapshot()).workspaceVersion,
+      1,
+      'background Person work receives file events'
+    )
+    assert.deepEqual((await snapshot()).requests, [])
+    await proof('select', 'person-work')
+    await settle()
+    const request = { method: 'system', sessionId: 'person-work' }
+    assert.deepEqual((await snapshot()).requests, [request])
+    await proof('select', null)
+    await settle()
+    assert.deepEqual((await snapshot()).requests, [request])
+    await proof('select', 'team')
+    await settle()
+    assert.deepEqual((await snapshot()).requests, [request, request])
+    await proof('unmount')
+    assert.equal((await snapshot()).fileSubscriptions, 0)
+    assert.deepEqual(errors, [])
+  })
+})

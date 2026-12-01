@@ -1,4 +1,4 @@
-@reference '@/styles/index.css';
+@reference "@/styles/index.css";
 
 .avatar {
   @apply block shrink-0 rounded-full bg-muted object-cover;

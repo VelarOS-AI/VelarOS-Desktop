@@ -61,35 +61,31 @@ test('accepts minified bundles without source map metadata', async () => {
   assert.equal(files.length, 2)
 })
 
-test(
-  'production permits user debug preferences while still denying native DevTools',
-  {
-    skip: process.platform === 'darwin' && 'Native signing is verified by the macOS release runner',
-  },
-  async () => {
-    const files = {
-      'build/electron/main/index.mjs': 'export const ready=true;',
-      'build/electron/preload/index.mjs': 'export const ready=true;',
-      'build/electron/renderer/index.js': 'globalThis.ready=true;',
-      'src/main/adapters/windows/WindowManager.ts': 'const options = { devTools: is.dev }',
-      'src/renderer/src/hooks/app/provider/AppConfigProvider.tsx':
-        'const preferences = { debugFeaturesEnabled: true }',
-    }
-    for (const path of [
-      'electron.vite.config.ts',
-      'electron-builder.yml',
-      'resources/packaging/entitlements.mac.plist',
-    ])
-      files[path] = await readFile(join(repoRoot, path), 'utf8')
-    const root = await fixture(files)
-    assert.equal((await verifyProductionBuild(root)).fileCount, 3)
-    await writeFile(
-      join(root, 'src/main/adapters/windows/WindowManager.ts'),
-      'const options = { devTools: true }'
-    )
-    await assert.rejects(verifyProductionBuild(root), /devTools: is\.dev/u)
+test('production permits user debug preferences while still denying native DevTools', {
+  skip: process.platform === 'darwin' && 'Native signing is verified by the macOS release runner',
+}, async () => {
+  const files = {
+    'build/electron/main/index.mjs': 'export const ready=true;',
+    'build/electron/preload/index.mjs': 'export const ready=true;',
+    'build/electron/renderer/index.js': 'globalThis.ready=true;',
+    'src/main/adapters/windows/WindowManager.ts': 'const options = { devTools: is.dev }',
+    'src/renderer/src/hooks/app/provider/AppConfigProvider.tsx':
+      'const preferences = { debugFeaturesEnabled: true }',
   }
-)
+  for (const path of [
+    'electron.vite.config.ts',
+    'electron-builder.yml',
+    'resources/packaging/entitlements.mac.plist',
+  ])
+    files[path] = await readFile(join(repoRoot, path), 'utf8')
+  const root = await fixture(files)
+  assert.equal((await verifyProductionBuild(root)).fileCount, 3)
+  await writeFile(
+    join(root, 'src/main/adapters/windows/WindowManager.ts'),
+    'const options = { devTools: true }'
+  )
+  await assert.rejects(verifyProductionBuild(root), /devTools: is\.dev/u)
+})
 
 test('rejects source map and TypeScript files', async () => {
   const root = await fixture({ 'main/index.mjs.map': '{}', 'preload/index.ts': 'export {}' })
@@ -739,23 +735,21 @@ for (const platform of ['linux', 'win32']) {
   })
 }
 
-test(
-  'macOS terminal requires its executable spawn helper',
-  { skip: process.platform === 'win32' },
-  async () => {
-    const prefix = 'node_modules/@lydell/node-pty-darwin-arm64/prebuilds/darwin-arm64'
-    const root = await fixture({ [`${prefix}/pty.node`]: 'native' })
-    const entries = [`/${prefix}/pty.node`]
-    const options = { platform: 'darwin', arch: 'arm64' }
-    await assert.rejects(
-      assertPackagedTerminalBackend(entries, root, options),
-      /缺少解包的 spawn-helper/u
-    )
-    const helper = join(root, prefix, 'spawn-helper')
-    await writeFile(helper, 'native')
-    await chmod(helper, 0o644)
-    await assert.rejects(assertPackagedTerminalBackend(entries, root, options), /不可执行/u)
-    await chmod(helper, 0o755)
-    await assert.doesNotReject(assertPackagedTerminalBackend(entries, root, options))
-  }
-)
+test('macOS terminal requires its executable spawn helper', {
+  skip: process.platform === 'win32',
+}, async () => {
+  const prefix = 'node_modules/@lydell/node-pty-darwin-arm64/prebuilds/darwin-arm64'
+  const root = await fixture({ [`${prefix}/pty.node`]: 'native' })
+  const entries = [`/${prefix}/pty.node`]
+  const options = { platform: 'darwin', arch: 'arm64' }
+  await assert.rejects(
+    assertPackagedTerminalBackend(entries, root, options),
+    /缺少解包的 spawn-helper/u
+  )
+  const helper = join(root, prefix, 'spawn-helper')
+  await writeFile(helper, 'native')
+  await chmod(helper, 0o644)
+  await assert.rejects(assertPackagedTerminalBackend(entries, root, options), /不可执行/u)
+  await chmod(helper, 0o755)
+  await assert.doesNotReject(assertPackagedTerminalBackend(entries, root, options))
+})

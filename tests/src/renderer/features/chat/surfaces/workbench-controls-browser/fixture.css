@@ -1,9 +1,9 @@
-@import '@velaros-ai/ui/styles/tokens/design-tokens.css';
-@import '@velaros-ai/ui/styles/components/index.css';
-@import '@velaros-ai/ui/styles/components/product.css';
-@import 'tailwindcss/preflight.css' layer(base);
-@import '@/styles/entry/base/elements.css';
-@reference '@/styles/index.css';
+@import "@velaros-ai/ui/styles/tokens/design-tokens.css";
+@import "@velaros-ai/ui/styles/components/index.css";
+@import "@velaros-ai/ui/styles/components/product.css";
+@import "tailwindcss/preflight.css" layer(base);
+@import "@/styles/entry/base/elements.css";
+@reference "@/styles/index.css";
 
 html,
 body,
@@ -12,7 +12,7 @@ body,
   margin: 0;
 }
 body {
-  font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
   background: var(--background);
   color: var(--foreground);
 }

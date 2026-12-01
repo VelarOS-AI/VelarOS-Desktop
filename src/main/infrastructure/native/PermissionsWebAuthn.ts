@@ -3,7 +3,10 @@ import type electron from 'electron'
 const MacWebAuthnKeychainAccessGroup = 'BQLV66VD9C.com.velaros.desktop.webauthn'
 
 type MacWebAuthnConfigurationReason =
-  'enabled' | 'unsupported-platform' | 'unsigned-development-runtime' | 'configuration-failed'
+  | 'enabled'
+  | 'unsupported-platform'
+  | 'unsigned-development-runtime'
+  | 'configuration-failed'
 
 interface MacWebAuthnConfigurationResult {
   enabled: boolean

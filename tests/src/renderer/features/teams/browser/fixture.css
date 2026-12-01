@@ -1,11 +1,11 @@
 /* 人员创建和浏览验证使用真实原语、界面基础样式与 Markdown 展示。 */
-@import '@velaros-ai/ui/styles/tokens/design-tokens.css';
-@import '@velaros-ai/ui/styles/components/index.css';
-@import '@velaros-ai/ui/styles/components/product.css';
-@import 'tailwindcss/preflight.css' layer(base);
-@import '@/styles/entry/base/elements.css';
-@import 'streamdown/styles.css';
-@reference '@/styles/index.css';
+@import "@velaros-ai/ui/styles/tokens/design-tokens.css";
+@import "@velaros-ai/ui/styles/components/index.css";
+@import "@velaros-ai/ui/styles/components/product.css";
+@import "tailwindcss/preflight.css" layer(base);
+@import "@/styles/entry/base/elements.css";
+@import "streamdown/styles.css";
+@reference "@/styles/index.css";
 
 html,
 body,
