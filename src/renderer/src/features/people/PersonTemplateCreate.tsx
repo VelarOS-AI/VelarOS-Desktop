@@ -4,7 +4,6 @@ import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown'
 import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen'
 import { GithubLogoIcon } from '@phosphor-icons/react/dist/csr/GithubLogo'
 import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple'
-import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus'
 import type { PersonTemplate, PersonTemplateImportRequest } from '@velaros/ipc'
 
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
@@ -88,7 +87,6 @@ export function PersonTemplateCreate({
             aria-haspopup="dialog"
             onClick={() => setOpen((current) => !current)}
           >
-            <PlusIcon size={17} aria-hidden="true" />
             {t(busy && !source ? 'people.template.importing' : 'people.template.create')}
             <CaretDownIcon size={13} aria-hidden="true" />
           </Button>

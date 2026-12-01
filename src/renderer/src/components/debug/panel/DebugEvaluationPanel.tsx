@@ -213,27 +213,26 @@ export function DebugEvaluationPanel({ trace }: { trace: ChatDebugTurnTrace }): 
   }
   return (
     <section className={styles.panel}>
-      <Select
-        aria-label={t('debug.turns.branchRoot')}
-        value={trace.branch ?? '__root__'}
-        options={[
-          { value: '__root__', label: t('debug.turns.branchRoot') },
-          ...debugTraceBranchOptions(trace.branches, trace.branch, t),
-        ]}
-        onChange={changeBranch}
-      />
-      <div className={styles.actions}>
+      <div className={styles.selectors}>
         <Select
+          aria-label={t('debug.turns.branchRoot')}
+          value={trace.branch ?? '__root__'}
+          options={[
+            { value: '__root__', label: t('debug.turns.branchRoot') },
+            ...debugTraceBranchOptions(trace.branches, trace.branch, t),
+          ]}
+          onChange={changeBranch}
+        />
+        <Select
+          aria-label={t('debug.eval.current')}
           value={runId}
+          disabled={isEmpty(runs)}
           options={runs.map((value, index) => ({
             value,
             label: t('debug.eval.run', { number: runs.length - index }),
           }))}
           onChange={setSelected}
         />
-        <Button size="sm" variant="outline" disabled={trace.loading} onClick={trace.reload}>
-          {t('debug.turns.reload')}
-        </Button>
       </div>
       {!!trace.error && <p role="alert">{trace.error}</p>}
       {!isEmpty(reports) && (

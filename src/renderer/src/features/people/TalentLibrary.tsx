@@ -92,15 +92,6 @@ export function TalentLibrary({
           value={selectedCategory.value}
           onChange={setCategory}
         />
-        <IconButton
-          label={t('common.refresh')}
-          variant="ghost"
-          size="icon"
-          disabled={loading}
-          onClick={() => void refresh()}
-        >
-          <ArrowClockwiseIcon size={17} aria-hidden="true" />
-        </IconButton>
         {active && (
           <PersonTemplateCreate
             onImported={(template) => {
@@ -112,6 +103,15 @@ export function TalentLibrary({
             }}
           />
         )}
+        <IconButton
+          label={t('common.refresh')}
+          variant="ghost"
+          size="icon"
+          disabled={loading}
+          onClick={() => void refresh()}
+        >
+          <ArrowClockwiseIcon size={17} aria-hidden="true" />
+        </IconButton>
       </div>
       {profiles.length > 0 ? (
         <>
