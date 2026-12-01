@@ -15,9 +15,15 @@
         ]
       },
       "fixed": {
-        "zh": ["最低档按操作回执交付，跳过任务未要求的记忆和额外验证。"],
+        "zh": [
+          "最低档按操作回执交付，跳过任务未要求的记忆和额外验证。",
+          "更新对话中的 Widget 时保留交互状态，模型的协议重试提示与运行语言一致。",
+          "人才库用图标区分简历来源，移除自定义简历创建入口。"
+        ],
         "en": [
-          "Low delivers from operation receipts and skips unrequested memory and verification steps."
+          "Low delivers from operation receipts and skips unrequested memory and verification steps.",
+          "Conversation widgets preserve interaction state through updates, and protocol retries use the runtime language.",
+          "The talent library marks résumé sources with icons and removes the custom résumé creation entry."
         ]
       }
     },
