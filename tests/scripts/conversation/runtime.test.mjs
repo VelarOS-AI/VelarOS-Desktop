@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { homedir, tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { after, test } from 'node:test'
 import { pathToFileURL } from 'node:url'
@@ -902,7 +902,7 @@ async function fixture(t, generate, overrides = {}) {
       directory: store,
       nodeVersion: process.versions.node,
       builtins: [
-        ...builtinSkillDirectories(),
+        ...builtinSkillDirectories().filter((directory) => basename(directory) === 'browser'),
         ...[
           'problem-feedback',
           'project',
@@ -1324,7 +1324,7 @@ test('child recruits an existing Person with independent skill and memory contex
           )
         )
         assert(!input.materials.some(({ text }) => text.includes('CHILD_PRIVATE_MEMORY')))
-        assert.equal(memoryBranch(input, 'execute', 'remember').use.operation, 'save')
+        assert.equal(memoryBranch(input, 'execute', 'remember')?.operation, 'save')
         assert(!input.instructions.includes('ROOT_SKILL_CONTEXT'))
         assert(!input.materials.some(({ text }) => text.includes('ROOT_PRIVATE_MEMORY')))
         yield {
@@ -1411,7 +1411,18 @@ function workflow(frame) {
 }
 
 function memoryBranch(frame, stage, id) {
-  return workflow(frame)[stage].branches.find((entry) => entry.id === `platform/${id}`)
+  for (const [capabilityStage, { capabilities }] of Object.entries(workflow(frame))) {
+    const memory = capabilities.find(
+      ({ module, member }) => module === 'velaros:system' && member === 'memory'
+    )
+    if (!memory) continue
+    for (const [operation, { routes }] of Object.entries(memory.operations)) {
+      const route = routes?.find(
+        (entry) => entry.id === `platform/${id}` && (entry.stage ?? capabilityStage) === stage
+      )
+      if (route) return { module: memory.module, member: memory.member, operation }
+    }
+  }
 }
 
 test('regular conversations save from the work tree, recall across sessions and keep member scopes', {
@@ -1444,8 +1455,8 @@ test('regular conversations save from the work tree, recall across sessions and 
         yield { type: 'text', text: done(input, '记忆操作完成。') }
       } else {
         const writeMemory = memoryBranch(input, 'execute', 'remember')
-        assert.equal(memoryBranch(input, 'orient', 'recall').use.operation, 'recall')
-        assert.deepEqual(writeMemory.use, {
+        assert.equal(memoryBranch(input, 'orient', 'recall')?.operation, 'recall')
+        assert.deepEqual(writeMemory, {
           module: 'velaros:system',
           member: 'memory',
           operation: 'save',
@@ -1572,7 +1583,7 @@ test('anonymous child execution cannot read its parent Person memory', {
         }
       else if (call === 2) {
         assert(!input.materials.some(({ text }) => text.includes('ROOT_PERSON_PRIVATE_MEMORY')))
-        assert.equal(memoryBranch(input, 'execute', 'remember').use.operation, 'save')
+        assert.equal(memoryBranch(input, 'execute', 'remember')?.operation, 'save')
         yield {
           type: 'text',
           text: execute(
@@ -2736,7 +2747,7 @@ test('Desktop host environment reaches every Platform frame next to the local cl
   assert.equal(environment.home, homedir())
   assert.deepEqual(JSON.parse(environment.projects), [f.workspace])
   assert.equal(Object.hasOwn(environment, 'workspace'), false)
-  assert.match(f.frames[0].compiledPrompt, /macOS 26\.3\.1/)
+  assert.equal(JSON.parse(f.frames[0].dynamic.text).runtime.environment.os, environment.os)
   assert.match(environment.localTime, / [A-Z][a-z]+day$/)
 })
 
@@ -3917,15 +3928,12 @@ test('Desktop standard Node uses the packaged binary, host catalog and visible p
     // 项目常用事务合同常驻，减少模型查询声明的往返；基础说明预算独立守住。
     projectContractChars: 1100,
   }
-  // 工作目录随系统临时路径变化；单独度量基础指令与常驻事务合同。
+  // 工作目录在当前帧动态区；单独度量基础指令与常驻事务合同。
   const instructions = f.frames[0].instructions
-  const workspacePath = JSON.stringify(f.workspace)
-  assert.ok(instructions.includes(`cwd:${workspacePath}`), instructions)
-  const stableInstructions = instructions.replaceAll(workspacePath, '"<workspace>"')
+  assert.equal(JSON.parse(f.frames[0].dynamic.text).runtime.environment.cwd, f.workspace)
   assert.ok(
-    stableInstructions.length <=
-      instructionReview.maxChars + instructionReview.projectContractChars,
-    `instruction chars: ${stableInstructions.length}\n${stableInstructions}`
+    instructions.length <= instructionReview.maxChars + instructionReview.projectContractChars,
+    `instruction chars: ${instructions.length}\n${instructions}`
   )
   assert.ok(
     f.events.some(
@@ -3989,7 +3997,7 @@ test('Desktop conversations load installed Features on demand and revoke stale c
     directory: store,
     nodeVersion: process.versions.node,
     builtins: [
-      ...builtinSkillDirectories(),
+      ...builtinSkillDirectories().filter((directory) => basename(directory) === 'browser'),
       ...['problem-feedback', 'project', 'office', 'computeruse'].map((id) =>
         join(root, 'resources/skills', id)
       ),
@@ -4369,10 +4377,8 @@ test('Desktop parent reply reaches the next child request once and projects inco
         frame,
         "import {ask} from 'velaros:interaction'; console.log(await ask({message:'child-question-unique-7391'}));"
       )
-    else if (
-      JSON.stringify(frame).includes(marker) &&
-      frame.instructions.includes('子任务只在本次分配范围内理解全貌')
-    ) {
+    else if (JSON.parse(frame.dynamic.text).runtime.environment.parentTask) {
+      assert(JSON.stringify(frame).includes(marker), 'next child model request must contain reply')
       childRequests++
       text = done(frame, 'Child received parent reply.')
     } else text = done(frame, 'Parent finished.')
@@ -4422,7 +4428,7 @@ test('Desktop parent send survives real execution and cold trace replay exactly 
           frame,
           "import {ask} from 'velaros:interaction'; console.log(await ask({message:'ready for parent send'}));"
         )
-      else if (frame.instructions.includes('子任务只在本次分配范围内理解全貌')) {
+      else if (JSON.parse(frame.dynamic.text).runtime.environment.parentTask) {
         assert(JSON.stringify(frame).includes(marker), 'next child model request must contain send')
         childReceived++
         text = done(frame, 'Child consumed send.')

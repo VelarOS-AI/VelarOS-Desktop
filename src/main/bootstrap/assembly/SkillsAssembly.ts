@@ -1,4 +1,4 @@
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 
 import BetterSqlite3 from 'better-sqlite3'
 import { app } from 'electron'
@@ -29,7 +29,9 @@ export function assembleSkills(shells: ShellHostRegistryApi): SkillRegistryApi {
     directory,
     nodeVersion: resolveStandardNodeVersion(),
     builtins: [
-      ...builtinSkillDirectories(runtimeDirectory ? join(runtimeDirectory, 'skills') : undefined),
+      ...builtinSkillDirectories(
+        runtimeDirectory ? join(runtimeDirectory, 'skills') : undefined
+      ).filter((directory) => basename(directory) === 'browser'),
       ...['project', 'office', 'computeruse', 'visualization'].map((name) =>
         join(
           app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'resources'),

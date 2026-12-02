@@ -3,6 +3,16 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.31",
+      "releasedAt": "2026-12-02",
+      "title": { "zh": "模型缓存与对话体验", "en": "Model caching and conversations" },
+      "added": { "zh": [], "en": [] },
+      "fixed": {
+        "zh": ["OpenAI Responses 默认使用显式缓存断点，供应商不支持时继续使用自动缓存。", "改进对话附件移除操作和数学公式显示。"],
+        "en": ["OpenAI Responses uses explicit cache breakpoints by default and falls back to automatic caching when the provider rejects them.", "Improved conversation attachment removal and math rendering."]
+      }
+    },
+    {
       "version": "0.3.30",
       "releasedAt": "2026-12-01",
       "title": { "zh": "定时任务", "en": "Scheduled tasks" },
@@ -580,11 +590,11 @@
       "fixed": {
         "zh": [
           "保留后台回答、排队消息和任务结束后的文件改动，并兼容旧 Skill 草稿与选择记录。",
-          "基础 npm 环境收敛为命令、搜索、路径查找和文本差异四类工具，JS/TS 依赖按需加载。"
+          "基础 npm 环境收敛为命令、搜索、路径查找和文本差异四类工具。"
         ],
         "en": [
           "Preserve background replies, queued messages and late file changes, with migration for existing Skill drafts and selections.",
-          "Keep four core npm tools for commands, search, path discovery and text diffs, with JS/TS dependencies loaded on demand."
+          "Keep four core npm tools for commands, search, path discovery and text diffs."
         ]
       }
     },

@@ -58,7 +58,7 @@
 | P09 | `packages/velaros/browser`、`web` | 首轮完成并提交：页面身份、资源回收及真实搜索退避期限根修；所属验证通过 |
 | P10 | `packages/velaros/computer`、`images`、`office` | UTF-8 流、退役键载荷、图片结果租约及 Office 写入生命周期根修已验证提交；Office 资源定位器独立轻量入口、实际操作时按组加载引擎两批已验证提交，并安全归档接入 Desktop。所属原生回归保留真实取消与文件写入边界 |
 | P11 | `packages/velaros/memory`、`sessions` | 42 个手写文件已全读；标签、当前 UTF-8、删除准入及会话模板修复已验证提交，Desktop 在写删除账本前消费所属校验。归档来源说明是有效材料合同，保留 |
-| P12 | `packages/velaros/skills`、`features`、`packages/skill-jsts` | 主范围 47 个文件与 7 个示例已全读；退役旧 Skills 模型管理面、插件镜像及独占生成物已验证提交，正式生成器负责删除所属输出，Desktop 直接消费当前 Feature/文件系统入口。安装授权、实际依赖与租约边界保留 |
+| P12 | `packages/velaros/skills`、`features` | 退役旧 Skills 模型管理面、插件镜像及独占生成物已验证提交，正式生成器负责删除所属输出，Desktop 直接消费当前 Feature/文件系统入口。安装授权、实际依赖与租约边界保留 |
 | P13 | `packages/velaros/act/bridge`、`system`、`search`、`agents`、`runtime` | 前四域与 Runtime 源码、现役测试已逐文件核对。请求/帧重复归档、默认 Node 特殊分支、MCP 取消、观察证据与叙事事实已验证提交。M12 合一观察失败结论；M11 在异步恢复前占既有运行/控制准入，保留取消与真实读取排空并删除无调用分支，29 项真实 Runtime 用例通过。结算拒绝候选未证实现行生产触发，暂不修改；其余装配与候选继续核对 |
 | P14 | `packages/velaros` 剩余入口与装配、`packages/agent-lab` | Agent Lab 初始 51 个手写源码、13 个测试入口及自有配置已读，现有候选已分批验证提交：生命周期、当前归档、真实通过/预算/计时、隐私、检测信号、合法报告文本、修订准入与证明任务身份；当前 103 项包回归通过。Velaros 根入口及 README 已核对；Runtime 装配只追相关接缝，不据此标全读 |
 | P15 | `scripts`、根配置、测试与文档的剩余内容 | 初始 412 份脚本库存、根配置与测试已读；文档按 119 份手写正文和 28 份机器数据/生成物闭合。测试入口、生成器解析与所属输出退役、native/Harbor 资源、拓扑锁/缓存/清单、source-only 资源证明及 Git 路径门已分组验证提交；runner 资源等其余候选继续实施 |

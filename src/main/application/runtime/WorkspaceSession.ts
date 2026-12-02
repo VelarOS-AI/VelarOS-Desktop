@@ -1,5 +1,5 @@
 import { homedir } from 'node:os'
-import { parse, resolve } from 'node:path'
+import { join, parse, resolve } from 'node:path'
 
 import {
   type BrowserOperationContext,
@@ -20,6 +20,7 @@ import { officeOperations, type OfficeSpacePort } from '@velaros-ai/capabilities
 import {
   VelarMarkitdownModule,
   VelarOfficeDocumentsModule,
+  VelarOfficeModule,
 } from '@velaros-ai/capabilities/office/contracts'
 import {
   createProjectCapabilityModule,
@@ -28,10 +29,12 @@ import {
   createProjectContextSource,
   createProjectKernel,
   createProjectObservationProvider,
-  createSkillProjectCodeQuery,
   type ProjectCodeIndexApi,
   type ProjectSpacePort,
 } from '@velaros-ai/capabilities/project'
+import { sandboxOperations } from '@velaros-ai/capabilities/sandbox'
+import { VelarSandboxModule } from '@velaros-ai/capabilities/sandbox/contracts'
+import { createLocalSandboxHost } from '@velaros-ai/capabilities/sandbox/local'
 import { sessionsOperations } from '@velaros-ai/capabilities/sessions'
 import { VelarSessionsModule } from '@velaros-ai/capabilities/sessions/contracts'
 import { skillCapabilityModules } from '@velaros-ai/capabilities/skills'
@@ -108,7 +111,7 @@ export interface WorkspaceSessionOptions extends ConversationContextDependencies
 const WorkerRunTimeoutMs = 4 * 60 * 60 * 1000
 const AgentConcurrency = 4
 
-/** 当前未装配代码图谱后端；语言查询只通过已授权的真实语言 Skill 提供。 */
+/** 当前只装配 Project 内置语言查询。 */
 const UnavailableCodeGraph: ProjectCodeIndexApi = {
   isAvailable: () => false,
   query: async () => {
@@ -227,6 +230,33 @@ export class WorkspaceSession {
       // 本机路径里的 `~` 展开到家目录，相对路径相对当前会话工作目录。
       const resolveSystemPath = (path: string) =>
         resolve(shellRoot, currentPlatform.normalizeUserPathInput(path, homedir()))
+      const rehearsal = createLocalSandboxHost({ baseDir: join(options.dataDir, 'rehearsals') })
+      modules.push(
+        createCapabilityModule({
+          surface: VelarSandboxModule,
+          implementation: sandboxOperations,
+          instanceId: shellRoot,
+          dispose: () => rehearsal.dispose(),
+          context: (call) => ({
+            abortSignal: call.signal,
+            approval: {
+              awaitConfirmation: (message, signal, detail) =>
+                confirm(message, signal ?? call.signal, detail),
+              awaitConfirmationDecision: (message, signal, detail) =>
+                decide(message, signal ?? call.signal, detail),
+            },
+            sandbox: {
+              resolveSource: async (source) => resolveSystemPath(source ?? '.'),
+              getSandboxRecord: (id, signal) => rehearsal.getSandboxRecord(id, signal),
+              createSandbox: (input, signal) => rehearsal.createSandbox(input, signal),
+              runInSandbox: (input, signal) => rehearsal.runInSandbox(input, signal),
+              diffSandbox: (input, signal) => rehearsal.diffSandbox(input, signal),
+              applySandbox: (input, signal) => rehearsal.applySandbox(input, signal),
+              discardSandbox: (id, signal) => rehearsal.discardSandbox(id, signal),
+            },
+          }),
+        })
+      )
       // 办公工具始终可发现，外部转换资源由插件注册处定位。
       // 路径相对固定执行目录，项目绑定不限制本机文件访问。
       const office: OfficeSpacePort = {
@@ -251,7 +281,11 @@ export class WorkspaceSession {
           ),
       }
       office.resolvePath = resolveSystemPath
-      for (const surface of [VelarOfficeDocumentsModule, VelarMarkitdownModule]) {
+      for (const surface of [
+        VelarOfficeModule,
+        VelarOfficeDocumentsModule,
+        VelarMarkitdownModule,
+      ]) {
         hostModules[surface.specifier] = createCapabilityModule({
           surface,
           implementation: officeOperations,
@@ -360,24 +394,10 @@ export class WorkspaceSession {
         })
         options.assertCurrent()
         options.signal.throwIfAborted()
-        const queryCode: ProjectSpacePort['queryCode'] = (input, call) => {
-          if (!call.sessionId)
-            throw new AppError('INVARIANT', 'Project operation has no execution session identity.')
-          const current = contexts.get(call.sessionId)
-          const query =
-            current.skills && registry
-              ? createSkillProjectCodeQuery(UnavailableCodeGraph, {
-                  registry,
-                  lease: current.skills,
-                  session: current.skills,
-                })
-              : createProjectCodeQuery(UnavailableCodeGraph, [])
-          return query(input, call)
-        }
         const project: ProjectSpacePort = {
           getRootPath: () => projectRoot,
           kernel: async () => kernel,
-          queryCode,
+          queryCode: createProjectCodeQuery(UnavailableCodeGraph),
         }
         const projectOptions = { instanceId: projectRoot, project, resolveProject }
         modules.push(createProjectCapabilityModule(projectOptions))
@@ -520,6 +540,21 @@ export class WorkspaceSession {
           options.signal.throwIfAborted()
         },
       })
+      runtime.registerWorkflow('desktop.sandbox', ({ language }) => [
+        {
+          id: 'rehearse',
+          stage: 'execute',
+          use: { module: VelarSandboxModule.specifier, operation: 'create' },
+          when:
+            language === 'zh'
+              ? '需要在隔离副本试运行命令并预览文件改动。'
+              : 'Rehearse a command in an isolated copy and preview file changes.',
+          guidance:
+            language === 'zh'
+              ? '有进程隔离后端时调用 create，再 run 和 diff；核对后按需 apply，用完 discard。'
+              : 'With a process isolation backend, create a rehearsal, then run and diff. Review before applying, and discard when finished.',
+        },
+      ])
       runtime.registerWorkflow('desktop.browser', ({ audience, language }) => [
         {
           id: 'lookup',

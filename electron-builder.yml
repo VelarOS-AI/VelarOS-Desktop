@@ -98,6 +98,7 @@ asarUnpack:
   - "**/node_modules/@lydell/node-pty-*/prebuilds/*/spawn-helper"
   # Windows ConPTY 的 DLL 与控制台进程也需要磁盘上的真实路径。
   - "**/node_modules/@lydell/node-pty-win32-*/prebuilds/*/conpty/{conpty.dll,OpenConsole.exe}"
+  - "**/node_modules/@velaros-ai/velaros/execution/native/win32-*/velaros-process-host.exe"
 
 mac:
   artifactName: VelarOS-Desktop-${version}-${arch}-mac.${ext}

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { after, test } from 'node:test'
 import { pathToFileURL } from 'node:url'
@@ -44,7 +44,10 @@ async function open(t, project = false, launchWorker = false) {
   const registry = createSkillRegistry({
     directory: store,
     nodeVersion: process.versions.node,
-    builtins: builtinSkillDirectories(),
+    builtins: [
+      ...builtinSkillDirectories().filter((directory) => basename(directory) === 'browser'),
+      join(root, 'resources/skills/project'),
+    ],
     packages: nodeRuntimePackages.defaults(),
     lock: createExclusiveSqliteLock(() => new DatabaseSync(join(store, 'lock.sqlite'))),
     installer: { install: async () => assert.fail('unexpected installation') },
@@ -133,19 +136,37 @@ test('基础会话挂载可用能力，不根据项目展示绑定追加工作�
     await t.test(project ? '绑定项目' : '基础会话', async (t) => {
       const { handle, frames } = await open(t, project)
       const modules = await catalog(handle)
-      for (const id of ['velaros:features', 'velaros:project', 'velaros:browser'])
+      for (const id of [
+        'velaros:features',
+        'velaros:project',
+        'velaros:browser',
+        'velaros:sandbox',
+        'velaros:office',
+        'velaros:office-documents',
+        'velaros:markitdown',
+      ])
         assert(modules.includes(id), id)
       assert(!modules.includes('velaros:skills'))
       assert(!modules.includes('velaros:long-term-memory'))
       for await (const event of handle.session.submit('确认执行环境'))
         assert.notEqual(event.type, 'error', JSON.stringify(event))
       assert.match(frames[0].instructions, /Node.js ESM/)
+      assert.match(JSON.stringify(frames[0]), /desktop\.sandbox\/rehearse/u)
       assert.doesNotMatch(
         frames[0].instructions,
         /import \{commit, inspect, undo\}|inspect\(\{maxTextChars:4000|rgPath|新增测试/
       )
     })
   }
+})
+
+test('Desktop exposes both PDF conversion operations to model scripts', async (t) => {
+  const { handle } = await open(t)
+  const receipt = await handle.session.execute({
+    source: `import {wordToPdf, latexToPdf} from 'velaros:office'; console.log([typeof wordToPdf, typeof latexToPdf].join(','));`,
+  })
+  assert.equal(receipt.result.failed, undefined, JSON.stringify(receipt))
+  assert.equal(receipt.result.process.stdout.trim(), 'function,function')
 })
 
 test('基础会话可按需加载浏览器能力，无需切换工作区', async (t) => {
@@ -160,6 +181,20 @@ test('基础会话可按需加载浏览器能力，无需切换工作区', async
   for await (const event of handle.session.submit('继续日常任务'))
     assert.notEqual(event.type, 'error', JSON.stringify(event))
   assert.doesNotMatch(frames[0].instructions, /commit\(|新增测试|rgPath/)
+})
+
+test('基础会话直接使用 Project 的 JS/TS 语义诊断', async (t) => {
+  const { handle } = await open(t)
+  const result = await handle.session.execute({
+    source: `
+      import { writeFile } from 'node:fs/promises'
+      import { query } from 'velaros:code'
+      await writeFile('sample.ts', 'export const count: number = "wrong"')
+      export default await query({ intent: 'diagnostics', path: 'sample.ts' })
+    `,
+  })
+  assert.equal(result.result.failed, undefined, JSON.stringify(result))
+  assert.match(JSON.stringify(result.rawValue), /2322/u)
 })
 
 test('引用默认能力时需要能力服务', async (t) => {

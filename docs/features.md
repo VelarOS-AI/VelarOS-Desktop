@@ -28,7 +28,7 @@ Feature 内部分开保存产品说明、操作知识和实现：
 
 基础 npm 仅保留 `execa`、`@vscode/ripgrep`、`globby` 和 `diff`。文件、目录与 JSON 处理使用 Node 标准库。其余非必要预装库已从基础清单和 Script 直接依赖中移除，不为它们新增 Feature；实际需要的工作区或模块自行声明依赖。宿主内部的 YAML 解析、参数校验和 Office ZIP 处理依赖由所属模块保留，不因此向模型任务公开。
 
-`JsTs` 按需提供 `typescript`、`ts-morph`、`prettier`、`jsonc-parser`、`@ast-grep/napi` 和 `@playwright/test`。基础任务环境不公开 TypeScript 编译器和 ts-morph；人员默认引用 JsTs 或模型调用 `load` 后，相关 npm 包从下一次程序执行起可导入。工作区自身已有依赖继续按 Node 规则优先解析。Platform 内部用于编译工具合同的 TypeScript 依赖独立保留，不列入模型的基础包目录。
+代码语义查询由 Desktop 直接装配 Project 的内置语言服务，通过 `velaros:code.query` 提供。程序所需的编译、格式化和测试工具使用项目自己的依赖及配置。
 
 ## 人员默认能力
 
