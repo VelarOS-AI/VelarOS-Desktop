@@ -1,4 +1,4 @@
-// 用途：两个账户导航按钮接收真实 Context 的失败回执，向用户提示且不遗留拒绝。
+// 用途：验证个人页的账户导航失败反馈和手动更新检查结果。
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
@@ -7,17 +7,28 @@ import { withRendererBrowser } from '../../fixtures/rendererBrowser.mjs'
 const fixturePath = '/tests/src/renderer/pages/profile-browser/index.html'
 const boundaryModules = {
   '@/ipc': `import { accountIpc } from '/tests/src/renderer/runtime/account/browser/accountIpc.js'
+    const initial = { revision: 0, phase: 'idle', channel: 'stable', currentVersion: '1.0.0' }
+    const reply = state => ({ ok: true, data: { ...initial, ...state } })
     export const rendererIpcAvailable = true
-    export const rendererIpc = { app: { account: accountIpc } }`,
+    export const rendererIpc = { app: {
+      account: accountIpc,
+      getUpdateState: async () => reply(),
+      onUpdateStateChanged: listener => {
+        const publish = event => listener(reply(event.detail).data)
+        window.addEventListener('update-state', publish)
+        return () => window.removeEventListener('update-state', publish)
+      },
+      checkForUpdates: () => new Promise(resolve => {
+        window.addEventListener('check-result', event => resolve(reply(event.detail)), { once: true })
+      }),
+    } }`,
   '@/i18n/core/I18nContext': `export function useI18n() { return { t: key => key, locale: 'en-US' } }`,
   '@/contexts/GlobalMessageContext': `const message = { error: value => window.profileProof.toasts.push(value) }
     export function useGlobalMessage() { return message }`,
+  '@/hooks/chat/runtime/hooks/useChat': `export function useChatAppShell() { return { actions: {} } }`,
   '@/hooks/chat/runtime/models/chatStore': `const state = { chat: { sessions: [] }, diskSessionHydrated: true }
     export function useChatStore(selector) { return selector(state) }`,
   '@/runtime/ModelPricingContext': `export function useModelPricing() { return { catalog: null } }`,
-  '@/hooks/app/useDesktopUpdate': `export function useDesktopUpdateState() { return { phase: 'idle', channel: 'stable' } }
-    export async function checkDesktopUpdates() { throw new Error('Unexpected update check') }
-    export async function downloadDesktopUpdate() { throw new Error('Unexpected update download') }`,
   '@/components/FeedbackDialog': `export function FeedbackDialog() { return null }`,
   '@/components/shell/sidebar/CloudSignInDialog': `export function CloudSignInDialog() { return null }`,
 }
@@ -76,6 +87,44 @@ test('Profile observes both account navigation failures without changing Context
       { title: 'browser.navigationFailed', description: 'AUTH' },
     ])
     assert.deepEqual(proof.unhandled, [])
+    assert.deepEqual(errors, [])
+  })
+})
+
+test('Profile replaces Check for updates with status text in both account states', {
+  timeout: 60_000,
+}, async () => {
+  await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+    for (const signedIn of [false, true]) {
+      await page.goto(url)
+      await page.waitForFunction(() =>
+        window.profileProof?.requests().some((request) => request.method === 'snapshot')
+      )
+      await page.evaluate((ready) => {
+        const request = window.profileProof.requests().find((entry) => entry.method === 'snapshot')
+        if (ready) window.profileProof.succeed(request.id, window.profileProof.snapshotValue)
+        else window.profileProof.fail(request.id, 'AUTH')
+      }, signedIn)
+      await page
+        .getByRole('button', {
+          name: signedIn ? 'account.profileManageDevices' : 'account.refresh',
+        })
+        .waitFor()
+
+      const check = page.getByRole('button', { name: 'account.profileCheckForUpdates' })
+      const checking = page.getByRole('button', { name: 'account.profileUpdateCheckingAction' })
+      const current = page.getByRole('status').filter({ hasText: 'account.profileUpdateCurrent' })
+      assert.equal(await current.count(), 0)
+      await check.click()
+      assert.equal(await checking.isDisabled(), true)
+      await page.evaluate(() => {
+        const detail = { revision: 2, phase: 'idle' }
+        window.dispatchEvent(new CustomEvent('update-state', { detail }))
+        window.dispatchEvent(new CustomEvent('check-result', { detail }))
+      })
+      await current.waitFor()
+      assert.equal(await check.count(), 0)
+    }
     assert.deepEqual(errors, [])
   })
 })

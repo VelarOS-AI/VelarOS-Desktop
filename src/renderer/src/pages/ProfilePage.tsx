@@ -55,7 +55,9 @@ export default function ProfilePage(): ReactElement {
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [rewards, setRewards] = useState<Nullable<CloudAccountRewardsSnapshot>>(null)
   const [inviteLinkCopied, setInviteLinkCopied] = useState(false)
-  const [manualUpdateCheck, setManualUpdateCheck] = useState<'idle' | 'current' | 'error'>('idle')
+  const [manualUpdateCheck, setManualUpdateCheck] = useState<
+    'idle' | 'checking' | 'current' | 'error'
+  >('idle')
   const desktopUpdate = useDesktopUpdateState()
   const timers = useTimerScope('ProfilePage')
   const accountId = state.status === 'ready' ? state.snapshot.account.id : undefined
@@ -92,8 +94,10 @@ export default function ProfilePage(): ReactElement {
   const desktopVersionLabel = desktopUpdate.currentVersion
     ? `v${desktopUpdate.currentVersion} ${updateChannelLabel}`
     : updateChannelLabel
+  const checkingForUpdates = desktopUpdate.phase === 'checking' || manualUpdateCheck === 'checking'
+  const updateIsCurrent = desktopUpdate.phase === 'idle' && manualUpdateCheck === 'current'
   const updateCheckDisabled =
-    desktopUpdate.phase === 'checking' ||
+    checkingForUpdates ||
     desktopUpdate.phase === 'downloading' ||
     desktopUpdate.phase === 'retrying' ||
     desktopUpdate.phase === 'verifying' ||
@@ -125,19 +129,23 @@ export default function ProfilePage(): ReactElement {
           ? t('sidebar.updateRetryLabel', { version: desktopUpdate.targetVersion })
           : t('account.profileUpdateCheckFailed')
       default:
-        return manualUpdateCheck === 'current'
-          ? t('account.profileUpdateCurrent')
-          : manualUpdateCheck === 'error'
-            ? t('account.profileUpdateCheckFailed')
-            : t('account.profileUpdateChannelHint')
+        if (checkingForUpdates) return t('account.profileUpdateChecking')
+        return manualUpdateCheck === 'error'
+          ? t('account.profileUpdateCheckFailed')
+          : t('account.profileUpdateChannelHint')
     }
   })()
 
   const checkForUpdates = (): void => {
-    setManualUpdateCheck('idle')
+    setManualUpdateCheck('checking')
     void checkDesktopUpdates()
       .then((nextState) => {
-        setManualUpdateCheck(nextState.phase === 'idle' ? 'current' : 'idle')
+        // 开发版跳过检查时会返回原有的空闲状态，这种结果无法确认版本。
+        setManualUpdateCheck(
+          nextState.phase === 'idle' && nextState.revision > desktopUpdate.revision
+            ? 'current'
+            : 'idle'
+        )
       })
       .catch((error) => {
         Log.tag('ProfilePage').caught('manual Desktop update check failed', error)
@@ -158,6 +166,40 @@ export default function ProfilePage(): ReactElement {
       })
     })
   }
+
+  const updateAction = updateDownloadAvailable ? (
+    <Button
+      variant="outline"
+      size="sm"
+      title={updateStatus}
+      aria-label={updateStatus}
+      onClick={downloadUpdate}
+    >
+      <DownloadSimpleIcon size={15} weight="bold" />
+      <span>v{desktopUpdate.targetVersion}</span>
+    </Button>
+  ) : updateIsCurrent ? (
+    <span className={styles.updateCurrent} role="status">
+      {t('account.profileUpdateCurrent')}
+    </span>
+  ) : (
+    <Button
+      variant="outline"
+      size="sm"
+      title={updateStatus}
+      disabled={updateCheckDisabled}
+      onClick={checkForUpdates}
+    >
+      <ArrowsClockwiseIcon
+        className={styles.updateCheckIcon}
+        data-spinning={checkingForUpdates}
+        size={15}
+      />
+      {checkingForUpdates
+        ? t('account.profileUpdateCheckingAction')
+        : t('account.profileCheckForUpdates')}
+    </Button>
+  )
 
   const openAccountPage = (target: CloudAccountPageTarget): void => {
     void requestAccountPage(target).catch((error) => {
@@ -226,37 +268,10 @@ export default function ProfilePage(): ReactElement {
         <div className={styles.stateVersionMeta}>
           <span>{t('account.profileDesktopVersion')}</span>
           <strong>{desktopVersionLabel}</strong>
-          <small>{updateStatus}</small>
+          {!updateIsCurrent && <small>{updateStatus}</small>}
         </div>
         <div className={styles.stateActions}>
-          {updateDownloadAvailable ? (
-            <Button
-              variant="outline"
-              size="sm"
-              title={updateStatus}
-              aria-label={updateStatus}
-              onClick={downloadUpdate}
-            >
-              <DownloadSimpleIcon size={15} weight="bold" />
-              <span>v{desktopUpdate.targetVersion}</span>
-            </Button>
-          ) : (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={updateCheckDisabled}
-              onClick={checkForUpdates}
-            >
-              <ArrowsClockwiseIcon
-                className={styles.updateCheckIcon}
-                data-spinning={desktopUpdate.phase === 'checking'}
-                size={15}
-              />
-              {desktopUpdate.phase === 'checking'
-                ? t('account.profileUpdateCheckingAction')
-                : t('account.profileCheckForUpdates')}
-            </Button>
-          )}
+          {updateAction}
           <Button variant="outline" size="sm" onClick={() => void refresh()}>
             <ArrowsClockwiseIcon size={15} />
             {t('account.refresh')}
@@ -285,35 +300,7 @@ export default function ProfilePage(): ReactElement {
             {isPreview && <Badge variant="outline">{t('account.previewData')}</Badge>}
           </div>
           <div className={styles.headerActions}>
-            {updateDownloadAvailable ? (
-              <Button
-                variant="outline"
-                size="sm"
-                title={updateStatus}
-                aria-label={updateStatus}
-                onClick={downloadUpdate}
-              >
-                <DownloadSimpleIcon size={15} weight="bold" />
-                <span>v{desktopUpdate.targetVersion}</span>
-              </Button>
-            ) : (
-              <Button
-                variant="outline"
-                size="sm"
-                title={updateStatus}
-                disabled={updateCheckDisabled}
-                onClick={checkForUpdates}
-              >
-                <ArrowsClockwiseIcon
-                  className={styles.updateCheckIcon}
-                  data-spinning={desktopUpdate.phase === 'checking'}
-                  size={15}
-                />
-                {desktopUpdate.phase === 'checking'
-                  ? t('account.profileUpdateCheckingAction')
-                  : t('account.profileCheckForUpdates')}
-              </Button>
-            )}
+            {updateAction}
             <Button size="sm" onClick={() => openAccountPage('manageDevices')}>
               {t('account.profileManageDevices')}
             </Button>

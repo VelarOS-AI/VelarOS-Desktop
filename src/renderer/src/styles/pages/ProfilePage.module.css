@@ -163,6 +163,10 @@
   animation: profile-spin 1s linear infinite;
 }
 
+.updateCurrent {
+  @apply inline-flex h-7 shrink-0 items-center text-xs text-muted-foreground;
+}
+
 .contentGrid {
   @apply mt-9 grid gap-10;
   grid-template-columns: minmax(0, 1.55fr) minmax(280px, 0.85fr);
