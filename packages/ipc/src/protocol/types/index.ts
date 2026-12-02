@@ -1,4 +1,3 @@
-import type { TaskPlan } from '@velaros-ai/velaros/contracts'
 import type { SerializedError } from '@velaros-ai/velaros/core/error'
 
 import type {
@@ -307,7 +306,6 @@ export interface ChatGetGoalLifecycleRequest {
 
 export interface ChatGetGoalLifecycleResponse {
   goal: Nullable<ActiveContextArtifact>
-  plan: Nullable<TaskPlan>
 }
 
 // ─── Session State Disk Storage ───────────────────────────────────────────────

@@ -18,7 +18,6 @@ import { optionalWhen } from '@velaros-ai/velaros/core'
 
 import { ChatContextUsageIndicator } from '@/components/chat/ChatContextUsageIndicator'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
-import { ChatTaskPlan } from '@/features/chat/components/ChatTaskPlan'
 import { ChatTaskUsageSummary } from '@/features/chat/components/ChatTaskUsageSummary'
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'
 import { sideChatScrollNavigatorVisibilityStore } from '@/features/chat/surfaces/chatScrollNavigatorStore'
@@ -118,12 +117,7 @@ export function ChatSessionPaneSurface({
       ),
     },
   }
-  const composer = (
-    <>
-      {!isLanding && <ChatTaskPlan key={sessionId} sessionId={sessionId} />}
-      <ChatSurfaceComposer control={composerControlWithChrome} variant={variant} />
-    </>
-  )
+  const composer = <ChatSurfaceComposer control={composerControlWithChrome} variant={variant} />
 
   return (
     <DesktopConversationComposerPortProvider>
