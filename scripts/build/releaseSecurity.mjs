@@ -497,6 +497,18 @@ export async function assertPackagedNodeRuntime(entries, unpackedRoot) {
 async function afterPack(context) {
   await prepareWindowsUpdater(context)
   const resourcesDirectory = context.packager.getResourcesDir(context.appOutDir)
+  if (context.electronPlatformName === 'win32') {
+    const filename = 'velaros-process-host.exe'
+    const source = join(
+      context.packager.info.projectDir,
+      'node_modules/@velaros-ai/velaros/execution/native',
+      `win32-${process.arch}`,
+      filename
+    )
+    const packaged = join(resourcesDirectory, 'windows-execution', filename)
+    if (!(await readFile(packaged)).equals(await readFile(source)))
+      throw new Error(`Windows 进程宿主与 Platform 归档不一致：${packaged}`)
+  }
   const archivePath = join(resourcesDirectory, 'app.asar')
   if (!(await pathExists(archivePath))) throw new Error(`缺少 app.asar：${archivePath}`)
   for (const forbiddenFallback of ['app', 'default_app.asar']) {

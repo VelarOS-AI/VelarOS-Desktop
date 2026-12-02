@@ -105,7 +105,7 @@ test('child Person binding survives storage reopen and rejects identity replacem
   })
 })
 
-test('project binding preloads Feature knowledge internally for the next run', {
+test('project binding selects the Feature and Person defaults preload its instructions', {
   timeout: 30000,
 }, async (t) => {
   let phase
@@ -117,7 +117,7 @@ test('project binding preloads Feature knowledge internally for the next run', {
     t,
     async function* (input) {
       const selected = hasProject || hasPerson
-      assert.equal(input.instructions.split(heading).length - 1, Number(selected))
+      assert.equal(input.instructions.split(heading).length - 1, Number(hasPerson))
       yield {
         type: 'text',
         text:

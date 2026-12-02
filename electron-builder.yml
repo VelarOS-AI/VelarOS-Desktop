@@ -76,6 +76,7 @@ files:
   - "!**/*.tsbuildinfo"
   - "!node_modules/@velaros-ai/**/{test,tests,spec,fixtures}/**/*"
   - "!node_modules/@velaros-ai/**/*.{test,spec}.{js,mjs,cjs}"
+  - "!node_modules/@velaros-ai/velaros/execution/native/**/*"
   # 原生 ESM 平台包、其依赖及包内资源由生产依赖图交付；afterPack 校验实际 import 与资源闭包。
   # 当前发布目标只保留各自平台的 better-sqlite3 预编译文件；打包包装器在依赖扫描期间隔离其它平台。
   - "!node_modules/better-sqlite3/deps/**"
@@ -98,7 +99,6 @@ asarUnpack:
   - "**/node_modules/@lydell/node-pty-*/prebuilds/*/spawn-helper"
   # Windows ConPTY 的 DLL 与控制台进程也需要磁盘上的真实路径。
   - "**/node_modules/@lydell/node-pty-win32-*/prebuilds/*/conpty/{conpty.dll,OpenConsole.exe}"
-  - "**/node_modules/@velaros-ai/velaros/execution/native/win32-*/velaros-process-host.exe"
 
 mac:
   artifactName: VelarOS-Desktop-${version}-${arch}-mac.${ext}
@@ -142,10 +142,9 @@ dmg:
 
 win:
   artifactName: VelarOS-Desktop-${version}-win-${arch}.${ext}
-  # Platform 在 Windows 上按这个位置找原生进程宿主（见 Platform shell/README.md）；本仓还没有产出它的步骤，
-  # 源文件不在时 electron-builder 跳过，Platform 退回按进程树清理子进程。
+  # Platform 从真实资源路径启动当前架构的进程宿主。
   extraResources:
-    - from: build/electron/windows-execution
+    - from: node_modules/@velaros-ai/velaros/execution/native/win32-${arch}
       to: windows-execution
       filter:
         - velaros-process-host.exe

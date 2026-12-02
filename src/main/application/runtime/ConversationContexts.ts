@@ -181,8 +181,17 @@ export class ConversationContexts {
           request.sessionId
         )
       }
+      // 项目绑定只装配能力；手动选择与人员默认项才预载说明。
+      const instructionIds = new Set([
+        ...(person?.configuration.capabilities ?? []),
+        ...(this.options.features ?? []).map(({ id }) => id),
+      ])
       const featureInstructions = features
-        ? await Promise.all(selected.map((feature) => features.readInstructions(feature)))
+        ? await Promise.all(
+            selected
+              .filter(({ id }) => instructionIds.has(id))
+              .map((feature) => features.readInstructions(feature))
+          )
         : []
       assertCurrent()
       const execution = createNodeExecutionEnvironment({
