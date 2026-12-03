@@ -1,4 +1,4 @@
-// 用途：在真实隐藏 Electron 窗口测试已安装 PPTX 补丁的布局。
+// 用途：在真实隐藏 Electron 窗口测试已安装的 PPTX 渲染器。
 import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'

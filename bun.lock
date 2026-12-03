@@ -7,8 +7,8 @@
       "dependencies": {
         "@lydell/node-pty": "1.2.0-beta.15",
         "@napi-rs/canvas": "^1.0.8",
-        "@velaros-ai/capabilities": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.2/velaros-ai-capabilities-1.0.2.tgz",
-        "@velaros-ai/velaros": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.2/velaros-ai-velaros-1.0.2.tgz",
+        "@velaros-ai/capabilities": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.3/velaros-ai-capabilities-1.0.3.tgz",
+        "@velaros-ai/velaros": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.3/velaros-ai-velaros-1.0.3.tgz",
         "better-sqlite3": "^13.0.3",
         "diff": "8.0.4",
         "electron-updater": "^6.8.9",
@@ -32,12 +32,12 @@
         "@codemirror/state": "^6.7.1",
         "@codemirror/view": "^6.43.9",
         "@electron-toolkit/utils": "^4.0.0",
-        "@file-viewer/capability-pptx-charts": "3.3.1",
-        "@file-viewer/pptx": "3.3.1",
-        "@file-viewer/react": "3.3.1",
-        "@file-viewer/renderer-presentation": "3.3.1",
-        "@file-viewer/renderer-spreadsheet": "3.3.1",
-        "@file-viewer/renderer-word": "3.3.1",
+        "@file-viewer/capability-pptx-charts": "3.3.7",
+        "@file-viewer/pptx": "3.3.7",
+        "@file-viewer/react": "3.3.7",
+        "@file-viewer/renderer-presentation": "3.3.7",
+        "@file-viewer/renderer-spreadsheet": "3.3.7",
+        "@file-viewer/renderer-word": "3.3.7",
         "@lezer/highlight": "^1.2.3",
         "@lobehub/icons-static-svg": "1.94.0",
         "@phosphor-icons/react": "^2.1.10",
@@ -50,7 +50,7 @@
         "@types/react-dom": "^19.2.5",
         "@types/yauzl": "3.4.0",
         "@typescript/native": "npm:typescript@7.0.2",
-        "@velaros-ai/ui": "https://github.com/VelarOS-AI/VelarOS-UI/releases/download/v1.1.23/velaros-ai-ui-1.1.23.tgz",
+        "@velaros-ai/ui": "https://github.com/VelarOS-AI/VelarOS-UI/releases/download/v1.1.24/velaros-ai-ui-1.1.24.tgz",
         "@velaros/arch-guard-velaros": "workspace:*",
         "@velaros/ipc": "workspace:*",
         "@vitejs/plugin-react": "^6.1.1",
@@ -111,13 +111,10 @@
       "name": "@velaros/ipc",
       "version": "0.1.0",
       "dependencies": {
-        "@velaros-ai/capabilities": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.2/velaros-ai-capabilities-1.0.2.tgz",
-        "@velaros-ai/velaros": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.2/velaros-ai-velaros-1.0.2.tgz",
+        "@velaros-ai/capabilities": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.3/velaros-ai-capabilities-1.0.3.tgz",
+        "@velaros-ai/velaros": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.3/velaros-ai-velaros-1.0.3.tgz",
       },
     },
-  },
-  "patchedDependencies": {
-    "@file-viewer/pptx@3.3.1": "patches/@file-viewer%2Fpptx@3.3.1.patch",
   },
   "packages": {
     "@ai-sdk/anthropic": ["@ai-sdk/anthropic@3.0.103", "", { "dependencies": { "@ai-sdk/provider": "3.0.14", "@ai-sdk/provider-utils": "4.0.40" }, "peerDependencies": { "zod": "^3.25.76 || ^4.1.8" } }, "sha512-aefFtdBHYowKccDaQdf2hX6kvIiqeShaOAPo3DujsaGH7m8lSW5GficJOhMCXpPBBv+4lZnEWrnIIyV5YeouDw=="],
@@ -300,29 +297,29 @@
 
     "@fast-csv/parse": ["@fast-csv/parse@4.3.6", "", { "dependencies": { "@types/node": "^14.0.1", "lodash.escaperegexp": "^4.1.2", "lodash.groupby": "^4.6.0", "lodash.isfunction": "^3.0.9", "lodash.isnil": "^4.0.0", "lodash.isundefined": "^3.0.1", "lodash.uniq": "^4.5.0" } }, "sha512-uRsLYksqpbDmWaSmzvJcuApSEe38+6NQZBUsuAyMZKqHxH0g1wcJgsKUvN3WC8tewaqFjBMMGrkHmC+T7k8LvA=="],
 
-    "@file-viewer/capability-pptx-charts": ["@file-viewer/capability-pptx-charts@3.3.1", "", { "dependencies": { "@file-viewer/pptx": "3.3.1", "billboard.js": "4.1.3", "d3-format": "^3.1.2" } }, "sha512-6X8BcGo1M+enpaFC4NTVxKLw/VGOJq0jtEQZz8oallqzpz6skWRqdBuBshVybc4RBsTkbaCLo1mlQFXFzelDow=="],
+    "@file-viewer/capability-pptx-charts": ["@file-viewer/capability-pptx-charts@3.3.7", "", { "dependencies": { "@file-viewer/pptx": "3.3.7", "billboard.js": "4.1.4", "d3-format": "^3.1.3" } }, "sha512-CgBpVl7KhoqfLVq2HRuGhINkIs2t0+gqvUFQraemzFyx3ql3kSzjZ9HPXDYrfgFdO9R9iVeY5yjjLMelHqwtRw=="],
 
-    "@file-viewer/core": ["@file-viewer/core@3.3.1", "", { "dependencies": { "dompurify": "3.4.17" } }, "sha512-A22RBQ3SbQTDswsIi9mDkwDSmo/AJ5YwUCmUC2hSRZ9P6WD5RQ7nF5nb7575b5Bb0Zv8MKx8R2PC9HCiZcyEyw=="],
+    "@file-viewer/core": ["@file-viewer/core@3.3.7", "", { "dependencies": { "dompurify": "3.4.18" } }, "sha512-HlVcpa4NqXDKgnq8Wsawnjwh5Jn8M2HyThA4cANHHIQBbYp+GS9IbpzSoTA4W1n6mVwAaScJ7nJ8rN/4bzn+Dw=="],
 
-    "@file-viewer/doc": ["@file-viewer/doc@3.3.1", "", { "dependencies": { "dompurify": "3.4.17" } }, "sha512-qs6dWV7wHZmjDP2bX9vmr/eH98vXt71Rn4V0oI+/BqdCBBcEPS94ryKTFxP/J+uDbKnF19CigY0YctjJiL4kwg=="],
+    "@file-viewer/doc": ["@file-viewer/doc@3.3.7", "", { "dependencies": { "dompurify": "3.4.18" } }, "sha512-X5kYkQc27WM3ztjtsqQAuO0/P0pXrjWtxBMmYXDxTVzWq5hHUvDph8OWp01br3KqEMby1EA+RIvLCShHoe7ieg=="],
 
-    "@file-viewer/docx": ["@file-viewer/docx@0.3.39", "", { "dependencies": { "@xmldom/xmldom": "^0.9.12", "jszip": ">=3.10.2" } }, "sha512-+cHcv/YkTck9d6CKaYUBJVXreDLHkPkinc1JjWB9NUiGsfYkGlySM+6NSO9iCU1Do/7PbincByJwZHqYgsm3SQ=="],
+    "@file-viewer/docx": ["@file-viewer/docx@0.3.43", "", { "dependencies": { "@xmldom/xmldom": "^0.9.12", "jszip": ">=3.10.2" } }, "sha512-dKi6Q/k2EwaQl9IHx3TtWSfeAZQ8o43UlOMnXCYjjx0SYuE1TIifYjcRR8KJmz4UfgkDjMBpnyOs8chXhDsh3g=="],
 
-    "@file-viewer/ppt": ["@file-viewer/ppt@0.3.6", "", {}, "sha512-nl3Cwu7uIPVi4mHfD8aOzsbjIPJCqUSaSJxig/2V7T+qsZbGX/EZT1Txgmae8oPjsA4N3fychETyMXk5L9xCDw=="],
+    "@file-viewer/ppt": ["@file-viewer/ppt@1.0.2", "", {}, "sha512-dyq341piRU3vjeImNwkyb+OWAn26SyUqhFNiOxyrsYfDMTGEZgVdk/AmCxlmbCXeIMGRM2zHdzUUWRBRxfSQdg=="],
 
-    "@file-viewer/pptx": ["@file-viewer/pptx@3.3.1", "", { "dependencies": { "dingbat-to-unicode": "^1.0.1", "dompurify": "3.4.17", "jszip": "3.10.2", "tinycolor2": "^1.6.0", "utif": "^3.1.0" } }, "sha512-vTurR1DW+H7yWcno8GqldoDe9jmGH2ZTwLQ2sw+l8xhnrGbfCzIxl/LYWhh46idfN6JUxNh6fH2s65GMY7+j3w=="],
+    "@file-viewer/pptx": ["@file-viewer/pptx@3.3.7", "", { "dependencies": { "dingbat-to-unicode": "^1.0.1", "dompurify": "3.4.18", "jszip": "3.10.2", "tinycolor2": "^1.6.0", "utif": "^3.1.0" } }, "sha512-5iTlsTC3PEvl6Aen9dL7yfmJ0QrQ9yRvKMCeLAino6B5rrf0iDNPGiegERzB4QHNMqp8nWLzz1k5dnPGK9ZKQA=="],
 
-    "@file-viewer/react": ["@file-viewer/react@3.3.1", "", { "dependencies": { "@file-viewer/core": "3.3.1" }, "peerDependencies": { "react": ">=17 <20" } }, "sha512-wnPo14kWOXsfKgoN1hcR2O1v73UcIyWcbsG7y3G3ounvfTPfv6fM5aQej/rZgg1rwiqZuoQgciNuZ4dO1wsnNA=="],
+    "@file-viewer/react": ["@file-viewer/react@3.3.7", "", { "dependencies": { "@file-viewer/core": "3.3.7" }, "peerDependencies": { "react": ">=17 <20" } }, "sha512-uaHamr7rqnZCMIgCFlQ90fWAoTd+J+voMxwCYWom0EyX3fARLwdgwHiTf7Vr6bav9CfEUa/HLekviiQec+5AkQ=="],
 
-    "@file-viewer/renderer-ppt": ["@file-viewer/renderer-ppt@3.3.1", "", { "dependencies": { "@file-viewer/core": "3.3.1", "@file-viewer/ppt": "0.3.6" } }, "sha512-EJB6WRy6MSnXpCleS5bdWilydvWsoNiABr1v4ln83N7qi7zq6x7MZrpYP6DziWTnMJcN0joEQhEXIOqRutLjfg=="],
+    "@file-viewer/renderer-ppt": ["@file-viewer/renderer-ppt@3.3.7", "", { "dependencies": { "@file-viewer/core": "3.3.7", "@file-viewer/ppt": "1.0.2" } }, "sha512-KqNpHWEEGCBRWpcfZyf7ki4gAR+ocnPw0WYIaozDKx1y7AlfQBrQ6L+VlXJDM1l4oBkiHuJ/IOs/L8s1DWm0nQ=="],
 
-    "@file-viewer/renderer-pptx": ["@file-viewer/renderer-pptx@3.3.1", "", { "dependencies": { "@file-viewer/core": "3.3.1", "@file-viewer/pptx": "3.3.1" } }, "sha512-vb3tUEnY2ow/4fZiVvGJbcNgFtjzU8kr5WN3d6K/408aWBmFdq5VSb0ZZNLVm3jSefL1ViC4uNs+DOFTNqlJKA=="],
+    "@file-viewer/renderer-pptx": ["@file-viewer/renderer-pptx@3.3.7", "", { "dependencies": { "@file-viewer/core": "3.3.7", "@file-viewer/pptx": "3.3.7" } }, "sha512-lX0q+cA4GqS2/KVqjNO0cxyEOI0hmz25je2lWnbe8gR5KpzMNU53W+OFB+kS2urRIXT+QNU7IUtgphX7gvAA5Q=="],
 
-    "@file-viewer/renderer-presentation": ["@file-viewer/renderer-presentation@3.3.1", "", { "dependencies": { "@file-viewer/core": "3.3.1", "@file-viewer/renderer-ppt": "3.3.1", "@file-viewer/renderer-pptx": "3.3.1" } }, "sha512-lkgUfCu2oBFVChKZqqcJIDU0Bxz4Wz5jTKZeC4aHIR9k1rKlCv0ju/jmxCr0/tOjQToe5sGzytoit2qb3FGuFw=="],
+    "@file-viewer/renderer-presentation": ["@file-viewer/renderer-presentation@3.3.7", "", { "dependencies": { "@file-viewer/core": "3.3.7", "@file-viewer/renderer-ppt": "3.3.7", "@file-viewer/renderer-pptx": "3.3.7" } }, "sha512-tNbPfUZBPvXSAFtet3u8m/tTeYyBFK4eLB17lfzP3FdW84EczTSIeSeQajYJ/z6vo3fDY2v+ayrv/7porCcbsw=="],
 
-    "@file-viewer/renderer-spreadsheet": ["@file-viewer/renderer-spreadsheet@3.3.1", "", { "dependencies": { "@file-viewer/core": "3.3.1", "@xmldom/xmldom": "^0.9.12", "e-virt-table": "1.4.16", "jszip": "3.10.2", "styled-exceljs": "0.21.6", "tinycolor2": "^1.6.0", "utif": "^3.1.0" } }, "sha512-AU94qa+vdZclHvcDHB3MmW0HVYIJiBIhmidIwFG0jrKA/fsaJP5cd433czgovBrqXXURKb0eXZzs4aiBUen95Q=="],
+    "@file-viewer/renderer-spreadsheet": ["@file-viewer/renderer-spreadsheet@3.3.7", "", { "dependencies": { "@file-viewer/core": "3.3.7", "@xmldom/xmldom": "^0.9.12", "e-virt-table": "1.4.18", "jszip": "3.10.2", "styled-exceljs": "0.21.6", "tinycolor2": "^1.6.0", "utif": "^3.1.0" } }, "sha512-pEAyQjWm0luKVjX+gH/WGS5wu/9Av560PTQi/o5uleb2kC4uHBiZwoBs9GxxqlA2LpUJZ8GCdFYrB7Ms3iXQxw=="],
 
-    "@file-viewer/renderer-word": ["@file-viewer/renderer-word@3.3.1", "", { "dependencies": { "@file-viewer/core": "3.3.1", "@file-viewer/doc": "3.3.1", "@file-viewer/docx": "0.3.39", "jszip": "3.10.2" } }, "sha512-qUqZegH9mBT52PX9YsHShin98himBYtwXJt+BDSTehihRjnb2uPIsK0+SrhjCwU4L6sTDIgmEUclpOs11y43Gg=="],
+    "@file-viewer/renderer-word": ["@file-viewer/renderer-word@3.3.7", "", { "dependencies": { "@file-viewer/core": "3.3.7", "@file-viewer/doc": "3.3.7", "@file-viewer/docx": "0.3.43", "jszip": "3.10.2" } }, "sha512-z/t63JHkv8VD+I1ea/mlb/cQbztN1zpQ4F6VZeI49gxvnH1LIR9eykGmue0pjMEbjxWiZQLubPKcfu2+kjGt/A=="],
 
     "@floating-ui/core": ["@floating-ui/core@1.8.0", "", { "dependencies": { "@floating-ui/utils": "^0.2.12" } }, "sha512-0CIZ5itps/8x7BG8dEIhs53BvCUH2PCoogtakwRTut+Arm58sJooJ0AuZhLw2HJYIR5cMLNPBSS728sPho2khQ=="],
 
@@ -766,11 +763,11 @@
 
     "@upsetjs/venn.js": ["@upsetjs/venn.js@2.0.0", "", { "optionalDependencies": { "d3-selection": "^3.0.0", "d3-transition": "^3.0.1" } }, "sha512-WbBhLrooyePuQ1VZxrJjtLvTc4NVfpOyKx0sKqioq9bX1C1m7Jgykkn8gLrtwumBioXIqam8DLxp88Adbue6Hw=="],
 
-    "@velaros-ai/capabilities": ["@velaros-ai/capabilities@https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.2/velaros-ai-capabilities-1.0.2.tgz", { "dependencies": { "@codemirror/lang-python": "6.2.1", "@napi-rs/canvas": "1.0.8", "@velaros-ai/velaros": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.2/velaros-ai-velaros-1.0.2.tgz", "@xmldom/xmldom": "0.8.15", "diff": "8.0.4", "docx": "9.7.1", "exceljs": "4.4.0", "execa": "9.6.1", "gifenc": "1.0.3", "jszip": "3.10.2", "mammoth": "1.12.0", "parse5": "7.3.0", "pdf-lib": "1.17.1", "pdfjs-dist": "6.2.108", "semver": "7.8.5", "typescript": "5.9.3", "yaml": "2.9.1", "zod": "4.6.6" }, "peerDependencies": { "@types/react": "^19.0.0", "electron": ">=41.0.0", "react": "^19.0.0" }, "optionalPeers": ["@types/react", "electron", "react"] }, "sha512-JgDwGUfDa3ZUslMM9uCmPfGmjPYGgCU796qRhw/IWk7K5D0wYDKMf7KthU2Fc5ZurpEllZQ3lA5A6wQQhggLmQ=="],
+    "@velaros-ai/capabilities": ["@velaros-ai/capabilities@https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.3/velaros-ai-capabilities-1.0.3.tgz", { "dependencies": { "@codemirror/lang-python": "6.2.1", "@napi-rs/canvas": "1.0.8", "@velaros-ai/velaros": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.3/velaros-ai-velaros-1.0.3.tgz", "@xmldom/xmldom": "0.8.15", "diff": "8.0.4", "docx": "9.7.1", "exceljs": "4.4.0", "execa": "9.6.1", "gifenc": "1.0.3", "jszip": "3.10.2", "mammoth": "1.12.0", "parse5": "7.3.0", "pdf-lib": "1.17.1", "pdfjs-dist": "6.2.108", "semver": "7.8.5", "typescript": "5.9.3", "yaml": "2.9.1", "zod": "4.6.6" }, "peerDependencies": { "@types/react": "^19.0.0", "electron": ">=41.0.0", "react": "^19.0.0" }, "optionalPeers": ["@types/react", "electron", "react"] }, "sha512-XSq67dNUnQCf7MnRN9VPPTZtYYArPhew/COiB/YV6EWxWb9hwexgT2DWUBkdiFi9GTzumcprh/m87zJOZhs3NA=="],
 
-    "@velaros-ai/ui": ["@velaros-ai/ui@https://github.com/VelarOS-AI/VelarOS-UI/releases/download/v1.1.23/velaros-ai-ui-1.1.23.tgz", { "dependencies": { "@lezer/highlight": "^1.2.3", "@lezer/javascript": "^1.5.4", "@lezer/json": "^1.0.3", "@phosphor-icons/react": "^2.1.10", "@radix-ui/react-dialog": "^1.1.15", "@radix-ui/react-label": "^2.1.8", "@radix-ui/react-select": "^2.2.6", "@radix-ui/react-separator": "^1.1.8", "@radix-ui/react-slot": "^1.2.4", "@radix-ui/react-switch": "^1.2.6", "@radix-ui/react-tabs": "^1.1.13", "@radix-ui/react-tooltip": "^1.2.8", "@streamdown/cjk": "^1.0.3", "@streamdown/code": "^1.1.1", "@streamdown/math": "^1.0.2", "@streamdown/mermaid": "^1.0.2", "ahooks": "^3.9.7", "class-variance-authority": "^0.7.1", "clsx": "^2.1.1", "katex": "^0.16.47", "prettier": "^3.9.10", "react-day-picker": "^9.14.0", "streamdown": "^2.5.0", "tailwind-merge": "^3.5.0", "type-fest": "^4.41.0" }, "peerDependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" } }, "sha512-BugPktmpysMYsHl+XUmcBSGc73VDDo/hAeos//Jz0xMLHrdRTMU/NshWciQXVdPTsFV/3Wq4M2o44lrQHIjvzw=="],
+    "@velaros-ai/ui": ["@velaros-ai/ui@https://github.com/VelarOS-AI/VelarOS-UI/releases/download/v1.1.24/velaros-ai-ui-1.1.24.tgz", { "dependencies": { "@lezer/highlight": "^1.2.3", "@lezer/javascript": "^1.5.4", "@lezer/json": "^1.0.3", "@phosphor-icons/react": "^2.1.10", "@radix-ui/react-dialog": "^1.1.15", "@radix-ui/react-label": "^2.1.8", "@radix-ui/react-select": "^2.2.6", "@radix-ui/react-separator": "^1.1.8", "@radix-ui/react-slot": "^1.2.4", "@radix-ui/react-switch": "^1.2.6", "@radix-ui/react-tabs": "^1.1.13", "@radix-ui/react-tooltip": "^1.2.8", "@streamdown/cjk": "^1.0.3", "@streamdown/code": "^1.1.1", "@streamdown/math": "^1.0.2", "@streamdown/mermaid": "^1.0.2", "ahooks": "^3.9.7", "class-variance-authority": "^0.7.1", "clsx": "^2.1.1", "katex": "^0.16.47", "prettier": "^3.9.10", "react-day-picker": "^9.14.0", "streamdown": "^2.5.0", "tailwind-merge": "^3.5.0", "type-fest": "^4.41.0" }, "peerDependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" } }, "sha512-Us/yyEnCqNRKZiiZJHJXBD4yUcwrODY2Fe1iETIljNaYhSptQ5j8oYB3DDTxu7k8ugMLmjBxx0xPuSvCd4XQBQ=="],
 
-    "@velaros-ai/velaros": ["@velaros-ai/velaros@https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.2/velaros-ai-velaros-1.0.2.tgz", { "dependencies": { "@ai-sdk/anthropic": "3.0.103", "@ai-sdk/google": "3.0.102", "@ai-sdk/openai": "3.0.89", "@ai-sdk/provider": "3.0.8", "@modelcontextprotocol/sdk": "1.32.1", "@types/json-schema": "7.0.15", "@types/ws": "8.18.1", "@vscode/ripgrep": "1.18.0", "ai": "6.0.237", "ajv": "8.20.0", "diff": "8.0.4", "execa": "9.6.1", "globby": "16.2.4", "gpt-tokenizer": "3.4.0", "iconv-lite": "0.7.3", "picomatch": "4.0.5", "typescript": "5.9.3", "ws": "8.21.3", "zod": "4.6.6" }, "bin": { "velaros-kernel-daemon": "./modules/kernel/bin/velaros-kernel-daemon.mjs" } }, "sha512-eWJm0TrQ4dIaeeZrN9QZ6GEav+DGXB5jTrYFTCzjlRDnGGPqOS05PKG/uxe0e418CRp/be06cvZNIQv4/tkjZg=="],
+    "@velaros-ai/velaros": ["@velaros-ai/velaros@https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.3/velaros-ai-velaros-1.0.3.tgz", { "dependencies": { "@ai-sdk/anthropic": "3.0.103", "@ai-sdk/google": "3.0.102", "@ai-sdk/openai": "3.0.89", "@ai-sdk/provider": "3.0.8", "@modelcontextprotocol/sdk": "1.32.1", "@types/json-schema": "7.0.15", "@types/ws": "8.18.1", "@vscode/ripgrep": "1.18.0", "ai": "6.0.237", "ajv": "8.20.0", "diff": "8.0.4", "execa": "9.6.1", "globby": "16.2.4", "gpt-tokenizer": "3.4.0", "iconv-lite": "0.7.3", "picomatch": "4.0.5", "typescript": "5.9.3", "ws": "8.21.3", "zod": "4.6.6" }, "bin": { "velaros-kernel-daemon": "./modules/kernel/bin/velaros-kernel-daemon.mjs" } }, "sha512-+CQXJRfNFi3V21yVdRKe+vk3lW+zawyPhdvKU9RUSa7UV9Vfu6dRt9v6+oxAudfF+1nadB7fnwZxoXP7dpC1HQ=="],
 
     "@velaros/arch-guard-velaros": ["@velaros/arch-guard-velaros@workspace:packages/arch-guard-velaros"],
 
@@ -878,7 +875,7 @@
 
     "big-integer": ["big-integer@1.6.52", "", {}, "sha512-QxD8cf2eVqJOOz63z6JIN9BzvVs/dlySa5HGSBH5xtR8dPteIRQnBxxKqkNTiT6jbDTF6jAfrd4oMcND9RGbQg=="],
 
-    "billboard.js": ["billboard.js@4.1.3", "", { "dependencies": { "@types/d3-selection": "^3.0.12", "@types/d3-transition": "^3.0.9", "d3-axis": "^3.0.0", "d3-brush": "^3.0.0", "d3-drag": "^3.0.0", "d3-hierarchy": "^3.1.2", "d3-interpolate": "^3.0.1", "d3-scale": "^4.0.2", "d3-selection": "^3.0.0", "d3-shape": "^3.2.0", "d3-time-format": "^4.1.0", "d3-transition": "^3.0.1", "d3-zoom": "^3.0.0" }, "peerDependencies": { "react": ">=16.8.0" }, "optionalPeers": ["react"] }, "sha512-PQgCoGUGx8j9jd7lvB0v35dprUAJIjfGjBQpKc13SJ79akcKDe0xXFZ+44YAXRkNGCkMI7/11rb209OYK/5sFQ=="],
+    "billboard.js": ["billboard.js@4.1.4", "", { "dependencies": { "@types/d3-selection": "^3.0.12", "@types/d3-transition": "^3.0.9", "d3-axis": "^3.0.0", "d3-brush": "^3.0.0", "d3-drag": "^3.0.0", "d3-hierarchy": "^3.1.2", "d3-interpolate": "^3.0.1", "d3-scale": "^4.0.2", "d3-selection": "^3.0.0", "d3-shape": "^3.2.0", "d3-time-format": "^4.1.0", "d3-transition": "^3.0.1", "d3-zoom": "^3.0.0" }, "peerDependencies": { "react": ">=16.8.0" }, "optionalPeers": ["react"] }, "sha512-BqiSTaTbYRCFbc6b4XjLYY7B/8+hWOy3IeOYOAA12K4lDBwOEGPlrPRi0mKzcZZ812XuQEC8t0RIMrcXWk651Q=="],
 
     "binary": ["binary@0.3.0", "", { "dependencies": { "buffers": "~0.1.1", "chainsaw": "~0.1.0" } }, "sha512-D4H1y5KYwpJgK8wk1Cue5LLPgmwHKYSChkbspQg5JtVuR5ulGckxfR62H3AE9UDkdMC8yyXlqYihuz3Aqg2XZg=="],
 
@@ -1036,7 +1033,7 @@
 
     "d3-force": ["d3-force@3.0.0", "", { "dependencies": { "d3-dispatch": "1 - 3", "d3-quadtree": "1 - 3", "d3-timer": "1 - 3" } }, "sha512-zxV/SsA+U4yte8051P4ECydjD/S+qeYtnaIyAs9tgHCqfguma/aAQDjo85A9Z6EKhBirHRJHXIgJUlffT4wdLg=="],
 
-    "d3-format": ["d3-format@3.1.2", "", {}, "sha512-AJDdYOdnyRDV5b6ArilzCPPwc1ejkHcoyFarqlPqT7zRYjhavcT3uSrqcMvsgh2CgoPbK3RCwyHaVyxYcP2Arg=="],
+    "d3-format": ["d3-format@3.1.3", "", {}, "sha512-+F+/49swqmGuQJmSKnVMIDH/QkEFV5li9QRj0xm/KhyAUBv099O5PrvpQFxBp24PYph17Mnvt9mjKQV0ii0nMA=="],
 
     "d3-geo": ["d3-geo@3.1.1", "", { "dependencies": { "d3-array": "2.5.0 - 3" } }, "sha512-637ln3gXKXOwhalDzinUgY83KzNWZRKbYubaG+fGVuc/dxO64RRljtCTnf5ecMyE1RIdtqpkVcq0IbtU2S8j2Q=="],
 
@@ -1116,7 +1113,7 @@
 
     "diff": ["diff@8.0.4", "", {}, "sha512-DPi0FmjiSU5EvQV0++GFDOJ9ASQUVFh5kD+OzOnYdi7n3Wpm9hWWGfB/O2blfHcMVTL5WkQXSnRiK9makhrcnw=="],
 
-    "dingbat-to-unicode": ["dingbat-to-unicode@1.0.1", "", {}, "sha512-98l0sW87ZT58pU4i61wa2OHwxbiYSbuxsCBozaVnYX2iCnr3bLM3fIes1/ej7h1YdOKuKt/MLs706TVnALA65w=="],
+    "dingbat-to-unicode": ["dingbat-to-unicode@1.0.2", "", {}, "sha512-R0bRerYzy/EZP6QzD3Hkl6JjUDA1Mnn+pd928w0nWjPzihnbAR6dcjGJGiRyznj5E4S1duEKzWrTqw02DPcdzg=="],
 
     "dir-compare": ["dir-compare@4.2.0", "", { "dependencies": { "minimatch": "^3.0.5", "p-limit": "^3.1.0 " } }, "sha512-2xMCmOoMrdQIPHdsTawECdNPwlVFB9zGcz3kuhmBO6U3oU+UQjsue0i8ayLKpgBcm+hcXPMVSGUN9d+pvJ6+VQ=="],
 
@@ -1124,7 +1121,7 @@
 
     "docx": ["docx@9.7.1", "", { "dependencies": { "@types/node": "^25.2.3", "hash.js": "^1.1.7", "jszip": "^3.10.1", "nanoid": "^5.1.3", "xml": "^1.0.1", "xml-js": "^1.6.8" } }, "sha512-ilXFf9Moz47ABjFpDiA5s1w9lpb4EFSp7+5iiJSbfyYDM+bpZdAgLlSr7fW4aXhVe/E+F6QCv0EvRVFEd5CsWg=="],
 
-    "dompurify": ["dompurify@3.4.17", "", { "optionalDependencies": { "@types/trusted-types": "^2.0.7" } }, "sha512-B/pSlYVHQ58kqISD/yDjuJ1yfzI34m1gF4lAod2bwSRhiN4K5Cl3H8Af7hqB2PmTL911tdEudnnXn5FnhRoz0w=="],
+    "dompurify": ["dompurify@3.4.18", "", { "optionalDependencies": { "@types/trusted-types": "^2.0.7" } }, "sha512-ofe3wI/uNm68HInABYFJYqQxRw1EaKAjNdrFVKqjUY+UZurvNd2L/HuQe097s/4RivWiZyP6tT7aoT8atjfhwg=="],
 
     "dotenv": ["dotenv@17.4.2", "", {}, "sha512-nI4U3TottKAcAD9LLud4Cb7b2QztQMUEfHbvhTH09bqXTxnSie8WnjPALV/WMCrJZ6UV/qHJ6L03OqO3LcdYZw=="],
 
@@ -1134,7 +1131,7 @@
 
     "duplexer2": ["duplexer2@0.1.4", "", { "dependencies": { "readable-stream": "^2.0.2" } }, "sha512-asLFVfWWtJ90ZyOUHMqk7/S2w2guQKxUI2itj3d92ADHhxUSbCMGi1f1cBcJ7xM1To+pE/Khbwo1yuNbMEPKeA=="],
 
-    "e-virt-table": ["e-virt-table@1.4.16", "", { "dependencies": { "@floating-ui/dom": "^1.6.11" } }, "sha512-kYgjH0NH6qB5s1FEkhw0O5iBb1otl3X9F3EqeKp8bjtKIFFBjYPo7uegR4NGdkb0kdB/JV4CWKcvpPKtG4l91A=="],
+    "e-virt-table": ["e-virt-table@1.4.18", "", { "dependencies": { "@floating-ui/dom": "^1.6.11" } }, "sha512-t6EipswGvN/tBzrhZCY1QHv/XkcPNTZDNmO2cuEJQi66nbgMq5YeaaPMfmvNKNRCHHrkNVRr9+fFBefRjHm6mQ=="],
 
     "echarts": ["echarts@6.1.0", "", { "dependencies": { "tslib": "2.3.0", "zrender": "6.1.0" } }, "sha512-q0yaFPggC9FUdsWH4blavRWFmxdrIodbkoKNAjJudAI6CA9gNPxHtV2RcZNEepZVlk4yvBYkOkbk6HIVpIyHZA=="],
 
@@ -2406,6 +2403,8 @@
 
     "cytoscape-fcose/cose-base": ["cose-base@2.2.0", "", { "dependencies": { "layout-base": "^2.0.0" } }, "sha512-AzlgcsCbUMymkADOJtQm3wO9S3ltPfYOFD5033keQn9NJzIbtnZj+UdBJe7DYml/8TdbtHJW3j58SOnKhWY/5g=="],
 
+    "d3/d3-format": ["d3-format@3.1.2", "", {}, "sha512-AJDdYOdnyRDV5b6ArilzCPPwc1ejkHcoyFarqlPqT7zRYjhavcT3uSrqcMvsgh2CgoPbK3RCwyHaVyxYcP2Arg=="],
+
     "d3-dsv/commander": ["commander@7.2.0", "", {}, "sha512-QrWXB+ZQSVPmIWIhtEO9H+gwHaMGYiF5ChvoJ+K9ZGHG/sVsa6yiesAD1GC/x46sET00Xlwo1u49RVVVzvcSkw=="],
 
     "d3-dsv/iconv-lite": ["iconv-lite@0.6.3", "", { "dependencies": { "safer-buffer": ">= 2.1.2 < 3.0.0" } }, "sha512-4fCk79wshMdzMp2rH06qWrJE4iolqLhCUH+OiuIgU++RB0+94NlDL81atO7GX55uUKueo0txHNtvEyI6D7WdMw=="],
@@ -2413,6 +2412,8 @@
     "d3-sankey/d3-array": ["d3-array@2.12.1", "", { "dependencies": { "internmap": "^1.0.0" } }, "sha512-B0ErZK/66mHtEsR1TkPEEkwdy+WDesimkM5gpZr5Dsg54BiTA5RXtYW5qTLIAcekaS9xfZrzBLF/OAkB3Qn1YQ=="],
 
     "d3-sankey/d3-shape": ["d3-shape@1.3.7", "", { "dependencies": { "d3-path": "1" } }, "sha512-EUkvKjqPFUAZyOlhY5gzCxCeI0Aep04LwIRpsZ/mLFelJiUfnK56jo5JMDSE7yyP2kLSb6LtF+S5chMk7uqPqw=="],
+
+    "d3-scale/d3-format": ["d3-format@3.1.2", "", {}, "sha512-AJDdYOdnyRDV5b6ArilzCPPwc1ejkHcoyFarqlPqT7zRYjhavcT3uSrqcMvsgh2CgoPbK3RCwyHaVyxYcP2Arg=="],
 
     "dir-compare/minimatch": ["minimatch@3.1.5", "", { "dependencies": { "brace-expansion": "^1.1.7" } }, "sha512-VgjWUsnnT6n+NUk6eZq77zeFdpW2LWDzP6zFGrCbHXiYNul5Dzqk2HHQ5uFH2DNW5Xbp8+jVzaeNt94ssEEl4w=="],
 

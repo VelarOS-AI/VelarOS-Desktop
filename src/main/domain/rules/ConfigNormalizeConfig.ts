@@ -43,7 +43,6 @@ export function preservePersistedDynamicProviderRuntimeConfig(
     apiKey: input.apiKey,
     baseURL: input.baseURL,
     defaultModel: input.defaultModel,
-    openaiExplicitCacheBreakpoints: input.openaiExplicitCacheBreakpoints,
     providerScript: toNullable(
       input.providerScript as AgentProviderRuntimeConfig['providerScript']
     ),

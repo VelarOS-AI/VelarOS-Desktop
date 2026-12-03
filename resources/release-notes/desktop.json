@@ -3,6 +3,30 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.33",
+      "releasedAt": "2026-12-03",
+      "title": {
+        "zh": "模型缓存与文件预览",
+        "en": "Model caching and file previews"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "模型线路统一采用自动缓存，兼容端点拒绝可选字段时自动回退。",
+          "将 PPTX 预览依赖升级到 3.3.7，验证图表布局和放映字体。",
+          "优化对话输入和长时间工具执行的回执交付。"
+        ],
+        "en": [
+          "Model endpoints use automatic caching, with fallback for unsupported optional fields.",
+          "Updated PPTX preview dependencies to 3.3.7 and verified chart layout and slideshow fonts.",
+          "Improved the conversation composer and completion receipts for long-running tools."
+        ]
+      }
+    },
+    {
       "version": "0.3.32",
       "releasedAt": "2026-12-02",
       "title": { "zh": "模型缓存与对话体验", "en": "Model caching and conversations" },

@@ -204,8 +204,6 @@ class ConfigNormalizer implements ConfigNormalizerApi {
         input?.defaultModel || fallback.defaultModel
       ),
       providerScript: fallback.providerScript,
-      openaiExplicitCacheBreakpoints:
-        input?.openaiExplicitCacheBreakpoints ?? fallback.openaiExplicitCacheBreakpoints,
     })
   }
 

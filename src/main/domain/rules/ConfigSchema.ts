@@ -39,7 +39,6 @@ const PersistedProviderRuntimeConfigSchema = z.object({
   baseURL: z.string().default(''),
   defaultModel: z.string().default(''),
   providerScript: PersistedProviderScriptManifestSchema.nullable().optional(),
-  openaiExplicitCacheBreakpoints: z.boolean().optional(),
 })
 
 /** OpenRouter 路由配置。 */

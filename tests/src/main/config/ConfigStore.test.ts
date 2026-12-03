@@ -97,51 +97,6 @@ void test('auxiliary switches survive disk reloads independently of model overri
   }
 })
 
-void test('provider cache capability preserves false, true and absence across disk and service updates', (t) => {
-  const f = fixture(t)
-  const service = createConfigService(f.store, createTestModelProviderCollection())
-  for (const flag of [false, true, undefined]) {
-    const system = service.systemConfig
-    system.providerRuntimeConfigs = system.providerRuntimeConfigs.map((runtime) =>
-      runtime.provider === 'openai' ? { ...runtime, openaiExplicitCacheBreakpoints: flag } : runtime
-    )
-    service.systemConfig = system
-    assert.equal(
-      f.store.store.system.providerRuntimeConfigs.find((r) => r.provider === 'openai')!
-        .openaiExplicitCacheBreakpoints,
-      flag
-    )
-    const restarted = createConfigStore({
-      filePath: f.filePath,
-      normalizer: f.normalizer,
-    })
-    assert.equal(
-      restarted.store.system.providerRuntimeConfigs.find((r) => r.provider === 'openai')!
-        .openaiExplicitCacheBreakpoints,
-      flag
-    )
-    service.chatConfig = {
-      ...service.chatConfig,
-      provider: 'openai',
-      model: 'gpt-5',
-    }
-    assert.equal(
-      service.systemConfig.providerRuntimeConfigs.find((r) => r.provider === 'openai')!
-        .openaiExplicitCacheBreakpoints,
-      flag
-    )
-  }
-  assert.throws(() =>
-    f.store.writeStore({
-      ...f.store.store,
-      system: {
-        ...f.store.store.system,
-        providerRuntimeConfigs: [{ provider: 'openai', openaiExplicitCacheBreakpoints: 'false' }],
-      },
-    } as never)
-  )
-})
-
 void test('invalid existing configuration reports its path and preserves the original bytes', (t) => {
   const f = fixture(t)
   for (const damaged of ['{ "chat": broken', 'null', '{"chat":{"provider":42}}']) {
@@ -253,6 +208,11 @@ void test('settings written by an older version lose the retired items and keep 
       system: {
         ...written.system,
         memory: { enabled: false, provider: 'mem0' },
+        providerRuntimeConfigs: f.store.store.system.providerRuntimeConfigs.map((runtime) =>
+          runtime.provider === 'openai'
+            ? { ...runtime, openaiExplicitCacheBreakpoints: true }
+            : runtime
+        ),
         advancedRuntime: {
           ...written.system.advancedRuntime,
           maxConcurrentSubAgents: 6,
@@ -286,6 +246,7 @@ void test('settings written by an older version lose the retired items and keep 
     'mcpServers',
     'maxConcurrentSubAgents',
     'workspaceSandboxEnabled',
+    'openaiExplicitCacheBreakpoints',
     'ask-every-time',
     'fixture-token',
   ])

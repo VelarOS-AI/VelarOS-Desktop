@@ -21,7 +21,7 @@ Platform 与 UI 仓库及固定版本 Release 均已公开；归档可匿名读�
 
 Desktop 只经公开包入口导入。依赖有改动先在所属仓验证并重新构建；已链接的公开产物由开发监听链按所属包触发主进程重建。固定归档消费不读取兄弟仓源码。
 
-PPTX 当前采用用户批准的非维护第三方依赖源码补丁窄例外，通过 Bun 修复发行包内的字体持久性与轴布局，仍使用官方 3.3.1 依赖关系。固定来源、文件摘要、上游 PR、重现步骤和退役条件见 [依赖补丁](../patches/README.md)；上游正式修复版本可消费后删除，不在产品层重复实现或维护独立发行源。Platform、UI 等依赖的所属仓根修规则保持。
+PPTX 预览统一使用官方 `@file-viewer/*@3.3.7` 发行包。Chromium 回归通过真实发行入口核对图表缩放、放映重挂载和字体渲染。此前 3.3.1 使用的源码补丁已退役，记录见 [依赖补丁](../patches/README.md)。
 
 固定快照的具体版本以清单为准，不在本文重复维护版本表。正式打包使用这份清单及锁文件，在隔离安装中验证接口与启动行为。
 
@@ -95,9 +95,9 @@ Skill 依赖安装直接使用 Platform 的 `createNpmSkillInstaller`，本地 `
 
 模型设置的密钥和服务地址在编辑期间只更新当前供应商草稿，失去焦点后提交对应字段；保存失败保留输入，旧回执不覆盖后续编辑。设置页只在点击校验按钮时验证连接，不在输入或失焦时自动校验，也不显示保存中提示。
 
-AI 模型设置提供同级的 OpenAI-compatible Gateway（Chat Completions）和 Codex CLI（Responses）。聊天在同一网关收到首个 HTTP 403 且尚无响应数据时可尝试另一项一次。两项已配置时须使用相同地址与密钥才能切换。另一项成功完成响应后，Desktop 保存成功协议，并同步当前仍指向该网关的聊天默认设置。
+AI 模型设置提供同级的 OpenAI-compatible Gateway（Chat Completions）和 Codex CLI（Responses）。Desktop 使用已选连接和协议。Platform 模型层根据供应商明确拒绝的协议或可选请求字段执行兼容回退，界面按实际回执记录用量。
 
-Codex CLI 预设的推理、凭据校验和模型目录请求使用固定的 Codex CLI 交互模式 User-Agent。参考值来自 Windows 上 Codex CLI 0.171.0-alpha.13.2 的实际请求，Desktop 无需安装 CLI。
+Codex CLI 预设的推理、凭据校验和模型目录请求都使用 Desktop 的系统代理传输。
 
 自动翻译和下一步建议默认关闭，可在「AI 模型 → 辅助模型功能」分别开启或关闭，开关通过各任务的 `enabled` 保存并同步到已打开的会话。开启后使用当前会话选择的聊天模型及其供应商凭据。需要单独覆盖时，在数据根的 `config/settings.json` 中设置 `system.auxiliaryModels.thinkingTranslation` 或 `system.auxiliaryModels.chatSuggestions` 的 `provider` 与 `model`；两个值均填写时采用该覆盖。空值沿用当前聊天。工具调用协议可在同文件的 `system.advancedRuntime.toolProtocol` 配置为 `auto`、`tools` 或 `text`。
 

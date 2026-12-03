@@ -13,7 +13,6 @@ import {
   buildConfigLoadFailureDialog,
   buildDataRootLockedDialog,
 } from '../../domain/rules/StartupDialogCopy'
-import { createDesktopModelFetchForProvider } from '../../infrastructure/native/DesktopModelTransport'
 import { fetchThroughSystemProxy } from '../../infrastructure/native/SystemHttpTransport'
 import { readApplicationEnvironment, resolveAppDisplayName } from '../../utils/application'
 import { MainComposition } from '../assembly/Composition'
@@ -42,7 +41,6 @@ export function assembleApplication(): AssembledApplication {
   const modelRuntime = createModelRuntimeComposition({
     environment: variables,
     fetch: fetchThroughSystemProxy,
-    fetchForProvider: createDesktopModelFetchForProvider(fetchThroughSystemProxy),
   })
   const sessionPermissions = assembleSessionPermissions()
   const environment = new ApplicationEnvironment({

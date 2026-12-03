@@ -14,7 +14,6 @@ import { createConfigService } from '../../../../src/main/application/services/C
 import { createConfigStore } from '../../../../src/main/application/state/ConfigStore'
 import { createExecutionChatConfigResolver } from '../../../../src/main/domain/rules/ModelExecutionChatConfig'
 import type { ConfigStoreShape } from '../../../../src/main/domain/types/ConfigTypes'
-import { createDesktopModelFetchForProvider } from '../../../../src/main/infrastructure/native/DesktopModelTransport'
 import { createTestModelProviderCollection } from '../model/modelProviderFixture'
 
 class MemoryConfigStore {
@@ -272,16 +271,14 @@ void test('gateway requests use the selected protocol and expose its refusal wit
   const baseURL = 'https://gateway.invalid/v1'
   const apiKey = 'test-key'
   const responsesError = 'This account only allows Codex official clients'
-  const routes: Array<{ path: string; usesCodexUserAgent: boolean }> = []
+  const routes: string[] = []
   const fetch: typeof globalThis.fetch = async (input, init) => {
     const request = new Request(input, init)
     assert.equal(request.headers.get('authorization'), 'Bearer test-key')
+    assert.doesNotMatch(request.headers.get('user-agent') ?? '', /^codex-tui\//i)
     if (request.method === 'GET') return Response.json({ data: [{ id: chat.model }] })
     const path = new URL(request.url).pathname
-    routes.push({
-      path,
-      usesCodexUserAgent: request.headers.get('user-agent')?.startsWith('codex-tui/') ?? false,
-    })
+    routes.push(path)
     if (path === '/v1/responses') {
       const refusal = JSON.stringify({
         error: { message: responsesError, type: 'forbidden_error' },
@@ -297,7 +294,6 @@ void test('gateway requests use the selected protocol and expose its refusal wit
     environment: {},
     providerScripts: { configPaths: [] },
     fetch,
-    fetchForProvider: createDesktopModelFetchForProvider(fetch),
   })
   const root = mkdtempSync(join(tmpdir(), 'velaros-gateway-selection-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
@@ -341,6 +337,10 @@ void test('gateway requests use the selected protocol and expose its refusal wit
     outputTokens: 100,
   }
   for (const provider of [chat.provider, 'openai-responses'] as const) {
+    const selection = { provider, baseURL, apiKey }
+    const catalog = gateway.providerModelCatalogService
+    assert.equal((await catalog.validateProviderRuntime(selection)).ok, true)
+    assert.equal((await catalog.listProviderModels(selection)).models[0]?.id, chat.model)
     const configured = await configuration.configure(
       {
         provider,
@@ -361,10 +361,7 @@ void test('gateway requests use the selected protocol and expose its refusal wit
       httpStatus: 403,
     })
   }
-  assert.deepEqual(routes, [
-    { path: '/v1/chat/completions', usesCodexUserAgent: false },
-    { path: '/v1/responses', usesCodexUserAgent: true },
-  ])
+  assert.deepEqual(routes, ['/v1/chat/completions', '/v1/responses'])
   assert.deepEqual(store.store.chat, chat)
   assert.ok(!Object.hasOwn(store.store.system, 'openAIGatewayPreference'))
 })
