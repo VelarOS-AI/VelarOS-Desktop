@@ -206,8 +206,11 @@ async function replaceApplication(job, prepared, rename = fs.rename) {
     throw new Error('Prepared Windows update was modified.')
   // NSIS 的卸载程序和用户额外放入的文件不在程序清单中，替换时原样保留。
   const managed = new Set(prepared.managedEntries.map((name) => name.toLowerCase()))
+  let dataDirectory
   for (const name of await fs.readdir(job.appDir)) {
-    if (!managed.has(name.toLowerCase())) {
+    const normalized = name.toLowerCase()
+    if (normalized === 'data') dataDirectory = name
+    else if (!managed.has(normalized)) {
       await fs.cp(path.join(job.appDir, name), path.join(stage, name), {
         recursive: true,
         dereference: false,
@@ -218,10 +221,18 @@ async function replaceApplication(job, prepared, rename = fs.rename) {
     }
   }
   await retry(() => rename(job.appDir, backup))
+  let dataMoved = false
   try {
+    // 暂存目录与安装目录同卷，应用退出后可移动数据目录，避免重启时逐个复制文件。
+    if (dataDirectory) {
+      await retry(() => rename(path.join(backup, dataDirectory), path.join(stage, dataDirectory)))
+      dataMoved = true
+    }
     await retry(() => rename(stage, job.appDir))
   } catch (error) {
     try {
+      if (dataMoved)
+        await retry(() => rename(path.join(stage, dataDirectory), path.join(backup, dataDirectory)))
       await retry(() => rename(backup, job.appDir))
     } catch (recoveryError) {
       throw new AggregateError(

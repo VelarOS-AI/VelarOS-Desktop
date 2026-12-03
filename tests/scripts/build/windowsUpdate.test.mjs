@@ -10,6 +10,7 @@ import {
   realpath,
   rm,
   rmdir,
+  stat,
   symlink,
   writeFile,
 } from 'node:fs/promises'
@@ -107,12 +108,16 @@ async function readTerminal(job, helper) {
 test('archive update replaces Electron files while preserving user data, uninstaller and extra files', async (t) => {
   const { job, helper } = await fixture(t)
   const prepared = await prepare(job, helper)
-  await replaceApplication(job, prepared)
+  const dataFile = join(job.appDir, 'data', 'history.json')
+  const originalData = await stat(dataFile, { bigint: true })
+  const backup = await replaceApplication(job, prepared)
   assert.equal(await readFile(join(job.appDir, job.executable), 'utf8'), 'new exe')
   assert.equal(await readFile(join(job.appDir, 'resources/app.asar'), 'utf8'), 'new asar')
   assert.equal(await readFile(join(job.appDir, 'Uninstall Example App.exe'), 'utf8'), 'uninstaller')
   assert.equal(await readFile(join(job.appDir, 'user-note.txt'), 'utf8'), 'keep this')
-  assert.equal(await readFile(join(job.appDir, 'data', 'history.json'), 'utf8'), 'installed data')
+  assert.equal(await readFile(dataFile, 'utf8'), 'installed data')
+  assert.equal((await stat(dataFile, { bigint: true })).ino, originalData.ino)
+  await assert.rejects(stat(join(backup, 'data')), { code: 'ENOENT' })
   assert.equal(
     await readFile(join(job.userDataDir, 'conversations.json'), 'utf8'),
     'my conversations'
@@ -149,6 +154,7 @@ test('failed directory switch rolls the old application back', async (t) => {
   )
   assert.equal(await readFile(join(job.appDir, job.executable), 'utf8'), 'old exe')
   assert.equal(await readFile(join(job.appDir, 'resources/app.asar'), 'utf8'), 'old asar')
+  assert.equal(await readFile(join(job.appDir, 'data', 'history.json'), 'utf8'), 'installed data')
 })
 
 test('replacement and native handoff failures retain rollback ownership and original errors', {
@@ -236,6 +242,10 @@ test('replacement and native handoff failures retain rollback ownership and orig
       assert.match(worker.diagnostic, /Replacement fixture failed/u)
       assert.match(worker.diagnostic, /Rollback fixture failed/u)
       await assert.rejects(readFile(join(job.appDir, job.executable)), { code: 'ENOENT' })
+      assert.equal(
+        await readFile(join(prepared.workRoot, 'previous', 'data', 'history.json'), 'utf8'),
+        'installed data'
+      )
     } else assert.equal(await readFile(join(job.appDir, job.executable), 'utf8'), 'new exe')
     if (mode.includes('handoff'))
       assert.match(worker.diagnostic, /Native completion fixture rejected/u)
