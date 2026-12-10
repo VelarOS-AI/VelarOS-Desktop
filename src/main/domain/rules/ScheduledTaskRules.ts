@@ -7,7 +7,6 @@ const taskId = z.uuid()
 const draft = z.strictObject({
   name: z.string().trim().min(1).max(120),
   prompt: z.string().trim().min(1).max(24000),
-  workflow: z.enum(['compose', 'review']),
   enabled: z.boolean(),
   schedule: z.strictObject({
     start: z.iso.datetime({ local: true, precision: -1 }).refine((start) => start.length === 16),
@@ -21,7 +20,7 @@ export const ScheduledTaskRequestSchemas = {
     z.discriminatedUnion('action', [
       z.strictObject({ action: z.literal('save'), id: taskId.optional(), draft }),
       z.strictObject({
-        action: z.enum(['enable', 'pause', 'run', 'cancel', 'delete']),
+        action: z.enum(['enable', 'pause', 'trial', 'run', 'cancel', 'delete']),
         id: taskId,
       }),
     ])

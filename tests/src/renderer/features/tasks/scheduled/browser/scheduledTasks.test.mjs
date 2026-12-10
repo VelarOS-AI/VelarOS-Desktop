@@ -3,7 +3,7 @@ import { test } from 'node:test'
 
 import { withRendererBrowser } from '../../../../fixtures/rendererBrowser.mjs'
 
-test('scheduled task page saves its workflow and shows the recorded result', {
+test('scheduled task page requires a trial before manual execution', {
   timeout: 25000,
 }, async () => {
   await withRendererBrowser(
@@ -22,20 +22,21 @@ test('scheduled task page saves its workflow and shows the recorded result', {
     async ({ page, url, errors }) => {
       await page.goto(url)
       await page.getByText('tasksPage.scheduledEmpty', { exact: true }).waitFor()
-      await page.getByRole('button', { name: 'tasksPage.add' }).click()
-      const form = page.getByRole('dialog')
-      await form.getByLabel('tasksPage.name').fill('Release gate')
-      await form.getByLabel('tasksPage.prompt').fill('Review the rollback requirement.')
-      await form.getByLabel('tasksPage.workflowLabel').selectOption('review')
-      await form.getByRole('button', { name: 'common.save' }).click()
-      await form.waitFor({ state: 'hidden' })
+      await page.getByRole('button', { name: 'tasksPage.newTask' }).click()
+      const form = page.locator('form')
+      await form.getByLabel('tasksPage.fieldName').fill('Release gate')
+      await form.getByLabel('tasksPage.fieldPrompt').fill('Review the rollback requirement.')
+      await form.getByRole('button', { name: 'tasksPage.createTask' }).click()
       await page.getByText('Release gate', { exact: true }).click()
+      await page.getByRole('button', { name: 'tasksPage.trialRun' }).click()
+      await page.getByText('tasksPage.status.ready', { exact: true }).waitFor()
       await page.getByRole('button', { name: 'tasksPage.runNow' }).click()
-      await page.getByText(/tasksPage.status.completed/u).click()
-      await page.getByText('Check passed. The rollback owner is Mei.').waitFor()
+      await page.getByRole('button', { name: 'tasksPage.runHistory' }).click()
+      await page.waitForFunction(() => window.scheduledTaskProof.commands.length === 3)
       const commands = await page.evaluate(() => window.scheduledTaskProof.commands)
-      assert.equal(commands[0].draft.workflow, 'review')
-      assert.deepEqual(commands[1], { action: 'run', id: 'task-1' })
+      assert.equal(commands[0].draft.workflow, undefined)
+      assert.deepEqual(commands[1], { action: 'trial', id: 'task-1' })
+      assert.deepEqual(commands[2], { action: 'run', id: 'task-1' })
       assert.deepEqual(errors, [])
     }
   )

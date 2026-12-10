@@ -5,7 +5,9 @@ import type {
   ScheduledTaskCommand,
   ScheduledTaskDraft,
   ScheduledTaskRun,
+  ScheduledTaskReadiness,
   ScheduledTaskSnapshot,
+  ScheduledTaskWorkflow,
 } from '@velaros/ipc'
 
 import { Log } from '@velaros-ai/velaros/core'
@@ -23,7 +25,17 @@ import {
 
 interface ScheduledTaskServiceOptions {
   path: string
-  run(task: ScheduledTaskDraft, runId: string, signal: AbortSignal): Promise<string>
+  run(
+    task: ScheduledTaskDraft & Pick<ScheduledTaskEntry, 'workflow'>,
+    runId: string,
+    signal: AbortSignal,
+    trigger: ScheduledTaskRun['trigger']
+  ): Promise<string>
+  buildWorkflow(
+    task: ScheduledTaskDraft,
+    trialRun: ScheduledTaskRun,
+    signal: AbortSignal
+  ): Promise<ScheduledTaskWorkflow>
   changed(): void
 }
 
@@ -31,7 +43,9 @@ const MaxHistoryPerTask = 40
 const ClockCheckMs = 15_000
 
 function nextAt(task: ScheduledTaskEntry): Nullable<number> {
-  return task.enabled ? nextScheduledOccurrence(task.schedule, task.after) : null
+  return task.enabled && task.readiness === 'ready'
+    ? nextScheduledOccurrence(task.schedule, task.after)
+    : null
 }
 
 /** 在领取记录持久化以后开始执行。崩溃留下的领取记录在恢复时记为中断。 */
@@ -57,9 +71,19 @@ export class ScheduledTaskService {
   public start(): Promise<void> {
     return (this.started ??= this.enqueue(async () => {
       this.state = await this.storage.read()
+      const interruptedTrials = new Set(
+        this.state.runs
+          .filter((run) => run.status === 'running' && run.trigger === 'trial')
+          .map((run) => run.taskId)
+      )
       if (this.state.runs.some(({ status }) => status === 'running')) {
         await this.save({
           ...this.state,
+          tasks: this.state.tasks.map((task) =>
+            interruptedTrials.has(task.id)
+              ? { ...task, readiness: 'trial-required' as const, enabled: false }
+              : task
+          ),
           runs: this.state.runs.map((run) =>
             run.status === 'running'
               ? { ...run, status: 'interrupted', finishedAt: Date.now() }
@@ -97,9 +121,16 @@ export class ScheduledTaskService {
           key: 'errors.scheduledTasks.notFound',
         })
       if (command.action === 'save') {
-        const entry = {
+        const promptChanged = task?.prompt !== command.draft.prompt
+        const readiness: ScheduledTaskReadiness = promptChanged
+          ? 'trial-required'
+          : (task?.readiness ?? 'trial-required')
+        const entry: ScheduledTaskEntry = {
           ...command.draft,
           id: task?.id ?? randomUUID(),
+          enabled: promptChanged ? false : command.draft.enabled,
+          readiness,
+          workflow: promptChanged ? null : (task?.workflow ?? null),
           after:
             task?.enabled &&
             task.schedule.start === command.draft.schedule.start &&
@@ -107,11 +138,21 @@ export class ScheduledTaskService {
               ? task.after
               : Date.now(),
         }
-        this.assertUpcoming(entry)
+        if (entry.readiness === 'ready') this.assertUpcoming(entry)
         await this.put(entry)
+      } else if (command.action === 'trial') {
+        if (this.active.has(task!.id))
+          throw userFacingError('CONFLICT', '该定时任务正在运行', {
+            key: 'errors.scheduledTasks.running',
+          })
+        await this.claim(task!, 'trial', Date.now())
       } else if (command.action === 'cancel') {
         this.active.get(task!.id)?.controller.abort()
       } else if (command.action === 'run') {
+        if (task!.readiness !== 'ready')
+          throw userFacingError('VALIDATION', '请先完成试跑并固化工作流', {
+            key: 'errors.scheduledTasks.trialRequired',
+          })
         if (this.active.has(task!.id))
           throw userFacingError('CONFLICT', '该定时任务正在运行', {
             key: 'errors.scheduledTasks.running',
@@ -127,7 +168,16 @@ export class ScheduledTaskService {
           runs: this.state.runs.filter(({ taskId }) => taskId !== task!.id),
         })
       } else if (task!.enabled !== (command.action === 'enable')) {
-        const entry = { ...task!, enabled: command.action === 'enable', after: Date.now() }
+        if (command.action === 'enable' && task!.readiness !== 'ready')
+          throw userFacingError('VALIDATION', '请先完成试跑并固化工作流', {
+            key: 'errors.scheduledTasks.trialRequired',
+          })
+        const entry: ScheduledTaskEntry = {
+          ...task!,
+          enabled: command.action === 'enable',
+          readiness: command.action === 'enable' ? 'ready' : 'paused',
+          after: Date.now(),
+        }
         this.assertUpcoming(entry)
         await this.put(entry)
       }
@@ -219,15 +269,22 @@ export class ScheduledTaskService {
       dueAt,
       startedAt,
       status: 'running',
+      ...(task.workflow ? { workflowVersion: task.workflow.version } : {}),
     }
     const tasks =
-      trigger === 'manual'
-        ? this.state.tasks
-        : this.state.tasks.map((entry) =>
+      trigger === 'trial'
+        ? this.state.tasks.map((entry) =>
             entry.id === task.id
-              ? { ...entry, after: startedAt, enabled: task.schedule.frequency !== 'once' }
+              ? { ...entry, readiness: 'trial-running' as const, enabled: false }
               : entry
           )
+        : trigger === 'manual'
+          ? this.state.tasks
+          : this.state.tasks.map((entry) =>
+              entry.id === task.id
+                ? { ...entry, after: startedAt, enabled: task.schedule.frequency !== 'once' }
+                : entry
+            )
     const runs = [run, ...this.state.runs]
     let history = 0
     await this.save({
@@ -251,8 +308,33 @@ export class ScheduledTaskService {
     let text: ScheduledTaskRun['text']
     try {
       signal.throwIfAborted()
-      text = await this.options.run(task, run.id, signal)
+      text = await this.options.run(task, run.id, signal, run.trigger)
       signal.throwIfAborted()
+      if (run.trigger === 'trial') {
+        await this.enqueue(async () => {
+          const current = this.state.tasks.find(({ id }) => id === task.id)
+          if (!current) return
+          await this.save({
+            ...this.state,
+            tasks: this.state.tasks.map((entry) =>
+              entry.id === task.id ? { ...entry, readiness: 'workflow-building' as const } : entry
+            ),
+          })
+        })
+        const workflow = await this.options.buildWorkflow(task, run, signal)
+        await this.enqueue(async () => {
+          const current = this.state.tasks.find(({ id }) => id === task.id)
+          if (!current) return
+          await this.save({
+            ...this.state,
+            tasks: this.state.tasks.map((entry) =>
+              entry.id === task.id
+                ? { ...entry, workflow, readiness: 'ready', enabled: false, after: Date.now() }
+                : entry
+            ),
+          })
+        })
+      }
     } catch (error) {
       if (signal.aborted) {
         status = 'cancelled'
@@ -261,6 +343,19 @@ export class ScheduledTaskService {
         this.log.caught('定时任务运行失败', error)
         text = AppError.getMessage(error)
       }
+      if (run.trigger === 'trial')
+        await this.enqueue(async () => {
+          const current = this.state.tasks.find(({ id }) => id === task.id)
+          if (!current) return
+          await this.save({
+            ...this.state,
+            tasks: this.state.tasks.map((entry) =>
+              entry.id === task.id
+                ? { ...entry, readiness: 'trial-required' as const, enabled: false }
+                : entry
+            ),
+          })
+        })
     }
     await this.enqueue(async () => {
       try {

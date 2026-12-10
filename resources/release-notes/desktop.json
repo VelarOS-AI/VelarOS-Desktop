@@ -3,6 +3,34 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.34",
+      "releasedAt": "2026-12-11",
+      "title": {
+        "zh": "定时任务试跑与稳定工作流",
+        "en": "Trial runs and stable scheduled workflows"
+      },
+      "added": {
+        "zh": [
+          "定时任务恢复 0.1 时代的任务页交互，创建后必须先试跑，再由 Agent 根据执行历史固化工作流。",
+          "后续手动和定时运行复用已固化工作流，并使用与主任务相同的运行时能力。"
+        ],
+        "en": [
+          "Restore the 0.1-era scheduled-task page. New tasks require a trial before the agent saves a stable workflow from execution history.",
+          "Manual and scheduled runs reuse the saved workflow and the same runtime capabilities as main tasks."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "移除用户可选的撰写与审查工作流类型。",
+          "应用重启后会把中断的试跑恢复为待试跑，避免任务卡在试跑中。"
+        ],
+        "en": [
+          "Remove user-selectable draft and review workflow types.",
+          "Recover interrupted trials as trial-required after an app restart instead of leaving tasks stuck in trial-running."
+        ]
+      }
+    },
+    {
       "version": "0.3.33",
       "releasedAt": "2026-12-03",
       "title": {

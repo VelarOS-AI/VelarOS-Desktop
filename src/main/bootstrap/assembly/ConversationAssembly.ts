@@ -20,7 +20,10 @@ import { createConversationConfiguration } from '../../application/runtime/Conve
 import { createConversationMediaCatalog } from '../../application/runtime/ConversationMediaCatalog'
 import { createConversationRuntime } from '../../application/runtime/ConversationRuntime'
 import { createWorkerRunChanges } from '../../application/runtime/RunChangesWorker'
-import { runScheduledTask } from '../../application/runtime/ScheduledTaskRunner'
+import {
+  buildScheduledTaskWorkflow,
+  runScheduledTask,
+} from '../../application/runtime/ScheduledTaskRunner'
 import type { SessionAccessApi } from '../../application/runtime/SessionAccess'
 import type { BrowserServiceApi } from '../../application/services/BrowserService'
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
@@ -49,6 +52,15 @@ const PlatformNames: Partial<Record<NodeJS.Platform, string>> = {
 /** 给模型看的操作系统：产品名、系统版本与架构，例如 macOS 26.3.1 (arm64)；进程内不变，装配时算一次。 */
 const hostEnvironment = {
   os: `${PlatformNames[process.platform] ?? process.platform} ${process.getSystemVersion()} (${process.arch})`,
+}
+
+const ScheduledTaskSessionPrefix = 'scheduled-task:'
+const silentScheduledTaskStream = {
+  handleEvent(): void {},
+  handleExecutionState(): void {},
+  flush(): Promise<void> {
+    return Promise.resolve()
+  },
 }
 
 /** 独立组装主聊天的模型配置、工作区和流交付。 */
@@ -80,11 +92,6 @@ export function assembleConversation(deps: {
     modelResolver: deps.modelResolver,
   })
   const handoffs = new ConversationHandoffService(deps.history, new ConversationHandoffFiles())
-  const scheduledTasks = new ScheduledTaskService({
-    path: join(storagePathService.getDataRootDir(), 'scheduled-tasks.json'),
-    run: (task, runId, signal) => runScheduledTask(configuration, deps.access, task, runId, signal),
-    changed: () => typedIpc.renderer.broadcast(IpcChannel.ScheduledTasks_Changed, null),
-  })
   const conversationRuntime = createConversationRuntime({
     resizeImage: createImageRasterResizer(nativeImage.createFromBuffer),
     handoff: (sessionId, directory, beforeMessageId, signal) =>
@@ -126,8 +133,9 @@ export function assembleConversation(deps: {
     externalBrowser: (sessionId) => deps.browser.externalConversation(`external:${sessionId}`),
     // 按本轮绑定项目归档主、子任务的提交补丁。
     runChanges: createWorkerRunChanges(startRunChangesWorker),
-    stream: (sourceSessionId, onRecoveryFailure) =>
-      withHookStreamEvents(
+    stream: (sourceSessionId, onRecoveryFailure) => {
+      if (sourceSessionId.startsWith(ScheduledTaskSessionPrefix)) return silentScheduledTaskStream
+      return withHookStreamEvents(
         new ChatStreamBridge({
           publish: (envelope) => typedIpc.renderer.broadcast(IpcChannel.Chat_StreamEvent, envelope),
           sourceSessionId,
@@ -136,7 +144,16 @@ export function assembleConversation(deps: {
         }),
         sourceSessionId,
         deps.velarHookRuntime
-      ),
+      )
+    },
+  })
+  const scheduledTasks = new ScheduledTaskService({
+    path: join(storagePathService.getDataRootDir(), 'scheduled-tasks.json'),
+    run: (task, runId, signal, trigger) =>
+      runScheduledTask(conversationRuntime, task, runId, signal, trigger),
+    buildWorkflow: (task, trialRun, signal) =>
+      buildScheduledTaskWorkflow(configuration, conversationRuntime, task, trialRun, signal),
+    changed: () => typedIpc.renderer.broadcast(IpcChannel.ScheduledTasks_Changed, null),
   })
   return { conversationRuntime, scheduledTasks }
 }

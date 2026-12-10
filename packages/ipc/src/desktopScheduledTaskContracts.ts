@@ -1,8 +1,25 @@
 /** 主进程拥有本机计划与运行记录。 */
+export type ScheduledTaskReadiness =
+  | 'trial-required'
+  | 'trial-running'
+  | 'workflow-building'
+  | 'ready'
+  | 'paused'
+
+export interface ScheduledTaskWorkflow {
+  version: number
+  sourceTrialRunId: string
+  generatedAt: number
+  summary: string
+  steps: string[]
+  successCriteria: string[]
+  blockedConditions: string[]
+  outputContract: string
+}
+
 export interface ScheduledTaskDraft {
   name: string
   prompt: string
-  workflow: 'compose' | 'review'
   enabled: boolean
   schedule: {
     /** ISO 当地日期时间，按设备时区计算。 */
@@ -14,17 +31,20 @@ export interface ScheduledTaskDraft {
 export interface ScheduledTask extends ScheduledTaskDraft {
   id: string
   nextAt: Nullable<number>
+  readiness: ScheduledTaskReadiness
+  workflow: Nullable<ScheduledTaskWorkflow>
 }
 
 export interface ScheduledTaskRun {
   id: string
   taskId: string
-  trigger: 'scheduled' | 'manual'
+  trigger: 'trial' | 'scheduled' | 'manual'
   dueAt: number
   startedAt: number
   finishedAt?: number
   status: 'running' | 'completed' | 'failed' | 'cancelled' | 'interrupted'
   text?: string
+  workflowVersion?: number
 }
 
 export interface ScheduledTaskSnapshot {
@@ -34,4 +54,4 @@ export interface ScheduledTaskSnapshot {
 
 export type ScheduledTaskCommand =
   | { action: 'save'; id?: string; draft: ScheduledTaskDraft }
-  | { action: 'enable' | 'pause' | 'run' | 'cancel' | 'delete'; id: string }
+  | { action: 'enable' | 'pause' | 'trial' | 'run' | 'cancel' | 'delete'; id: string }

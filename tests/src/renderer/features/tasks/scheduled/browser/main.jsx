@@ -21,14 +21,32 @@ window.scheduledTaskProof = {
     commands.push(structuredClone(command))
     switch (command.action) {
       case 'save':
-        tasks.push({ ...command.draft, id: 'task-1', nextAt: Date.now() + 300_000 })
+        tasks.push({
+          ...command.draft,
+          id: 'task-1',
+          nextAt: null,
+          readiness: 'trial-required',
+          workflow: null,
+        })
+        break
+      case 'trial':
+        tasks[0].readiness = 'ready'
+        tasks[0].workflow = { version: 1 }
+        runs.push({
+          id: 'run-trial',
+          taskId: command.id,
+          startedAt: Date.now(),
+          trigger: 'trial',
+          status: 'completed',
+          text: 'Trial passed. The workflow is ready.',
+        })
         break
       case 'run':
         runs.push({
           id: 'run-1',
           taskId: command.id,
           startedAt: Date.now(),
-          trigger: 'manual',
+          trigger: command.action,
           status: 'completed',
           text: 'Check passed. The rollback owner is Mei.',
         })

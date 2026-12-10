@@ -1,11 +1,12 @@
 import { type ReactElement, useEffect, useState } from 'react'
-import { ClockIcon } from '@phosphor-icons/react/dist/csr/Clock'
-import { PauseIcon } from '@phosphor-icons/react/dist/csr/Pause'
-import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple'
-import { PlayIcon } from '@phosphor-icons/react/dist/csr/Play'
-import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus'
-import { StopIcon } from '@phosphor-icons/react/dist/csr/Stop'
-import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash'
+import {
+  ClockCounterClockwiseIcon,
+  PencilSimpleIcon,
+  PlayIcon,
+  PlusIcon,
+  StopIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
 import type {
   ScheduledTask,
   ScheduledTaskCommand,
@@ -13,24 +14,16 @@ import type {
   ScheduledTaskSnapshot,
 } from '@velaros/ipc'
 
+import { Badge } from '@velaros-ai/ui/primitives/display/Badge'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Spin } from '@velaros-ai/ui/primitives/display/Spin'
 import { Title } from '@velaros-ai/ui/primitives/display/Title'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
+import { SegmentedControl } from '@velaros-ai/ui/primitives/forms/SegmentedControl'
+import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
+import { Textarea } from '@velaros-ai/ui/primitives/forms/Textarea'
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
-import {
-  TaskDetail,
-  TaskDetailHeader,
-  TaskDetailRow,
-  TaskDetailSection,
-  TaskDetailSections,
-  TaskList,
-  TaskListRow,
-  TaskWorkspace,
-  TaskWorkspacePane,
-  TaskWorkspaceRail,
-} from '@velaros-ai/ui/product/layout/TaskWorkspace'
 import { Result } from '@velaros-ai/velaros/core/result'
 
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
@@ -44,33 +37,37 @@ interface TaskEditor {
   draft: ScheduledTaskDraft
 }
 
+type ScheduleFrequency = ScheduledTaskDraft['schedule']['frequency']
+
 function newDraft(): ScheduledTaskDraft {
   const local = new Date(Date.now() + 5 * 60_000)
   const wall = new Date(local.getTime() - local.getTimezoneOffset() * 60_000)
   return {
     name: '',
     prompt: '',
-    workflow: 'compose',
-    enabled: true,
+    enabled: false,
     schedule: { frequency: 'once', start: wall.toISOString().slice(0, 16) },
   }
+}
+
+function isTrialReady(task: ScheduledTask): boolean {
+  return task.readiness === 'ready' && task.workflow !== null
 }
 
 export default function TasksPage(): ReactElement {
   const { t, locale } = useI18n()
   const [snapshot, setSnapshot] = useState<ScheduledTaskSnapshot>()
-  const [selected, setSelected] = useState<string>()
   const [editor, setEditor] = useState<TaskEditor>()
   const [removing, setRemoving] = useState<ScheduledTask>()
+  const [expandedId, setExpandedId] = useState<Nullable<string>>(null)
   const [error, setError] = useState<unknown>()
   const [submitError, setSubmitError] = useState<unknown>()
   const [pending, setPending] = useState(false)
-  const task = snapshot?.tasks.find(({ id }) => id === selected)
 
   useEffect(() => {
     let latest = 0
     let disposed = false
-    const refresh = async () => {
+    const refresh = async (): Promise<void> => {
       const request = ++latest
       try {
         const result = await rendererIpc.scheduledTasks.list()
@@ -89,13 +86,6 @@ export default function TasksPage(): ReactElement {
     }
   }, [])
 
-  const edit = (item?: ScheduledTask): void => {
-    setSubmitError(undefined)
-    if (item) {
-      const { id, nextAt: _nextAt, ...draft } = item
-      setEditor({ id, draft })
-    } else setEditor({ draft: newDraft() })
-  }
   const command = async (input: ScheduledTaskCommand): Promise<boolean> => {
     setPending(true)
     setSubmitError(undefined)
@@ -109,298 +99,289 @@ export default function TasksPage(): ReactElement {
       setPending(false)
     }
   }
-  const change = (fields: Partial<ScheduledTaskDraft>): void => {
-    setEditor((value) => value && { ...value, draft: { ...value.draft, ...fields } })
+
+  const edit = (item?: ScheduledTask): void => {
+    setSubmitError(undefined)
+    if (!item) {
+      setEditor({ draft: newDraft() })
+      return
+    }
+    const { id, nextAt: _nextAt, readiness: _readiness, workflow: _workflow, ...draft } = item
+    setEditor({ id, draft })
   }
-  const date = (value: number) =>
+
+  const date = (value: number): string =>
     new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(value)
+
+  const updateDraft = (patch: Partial<ScheduledTaskDraft>): void => {
+    setEditor((current) => current && { ...current, draft: { ...current.draft, ...patch } })
+  }
 
   return (
     <main className={styles.root}>
       <div className={styles.scrollArea}>
         <div className={styles.content}>
-          <header className={styles.pageHeader}>
-            <div className={styles.pageHeading}>
-              <Title level={2}>{t('tasksPage.scheduledTitle')}</Title>
-              <span className={styles.pageDescription}>{t('tasksPage.scheduledDescription')}</span>
+          <section className={styles.section} data-tour-id="scheduled-task-list">
+            <div className={styles.sectionHeader}>
+              <div className={styles.sectionHeading}>
+                <Title level={3}>{t('tasksPage.scheduledTitle')}</Title>
+                <span className={styles.sectionDescription}>
+                  {t('tasksPage.scheduledDescription')}
+                </span>
+              </div>
+              <Button size="sm" onClick={() => edit()} disabled={Boolean(editor)}>
+                <PlusIcon />
+                {t('tasksPage.newTask')}
+              </Button>
             </div>
-            <Button size="sm" onClick={() => edit()}>
-              <PlusIcon size={16} /> {t('tasksPage.add')}
-            </Button>
-          </header>
-
-          {Boolean(error || (submitError && !editor && !removing)) && (
-            <div className={styles.emptyState} role="alert">
-              {translateAppErrorMessage(locale, error || submitError)}
-            </div>
-          )}
-          <TaskWorkspace detailOpen={Boolean(task)}>
-            <TaskWorkspaceRail>
-              <section className={styles.section} data-tour-id="scheduled-task-list">
-                {!snapshot && !error && (
-                  <div className={styles.loadingRow}>
-                    <Spin spinning />
+            {Boolean(error || (submitError && !editor && !removing)) && (
+              <div className={styles.emptyState} role="alert">
+                {translateAppErrorMessage(locale, error || submitError)}
+              </div>
+            )}
+            {editor && (
+              <form
+                className={styles.formCard}
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  void command({ action: 'save', ...editor }).then((ok) => {
+                    if (ok) setEditor(undefined)
+                  })
+                }}
+              >
+                <div className={styles.formField}>
+                  <label className={styles.formLabel} htmlFor="scheduled-task-name">
+                    {t('tasksPage.fieldName')}
+                  </label>
+                  <Input
+                    id="scheduled-task-name"
+                    required
+                    maxLength={120}
+                    value={editor.draft.name}
+                    placeholder={t('tasksPage.fieldNamePlaceholder')}
+                    onChange={(event) => updateDraft({ name: event.target.value })}
+                  />
+                </div>
+                <div className={styles.formField}>
+                  <label className={styles.formLabel} htmlFor="scheduled-task-prompt">
+                    {t('tasksPage.fieldPrompt')}
+                  </label>
+                  <Textarea
+                    id="scheduled-task-prompt"
+                    required
+                    maxLength={24000}
+                    rows={3}
+                    value={editor.draft.prompt}
+                    placeholder={t('tasksPage.fieldPromptPlaceholder')}
+                    onChange={(event) => updateDraft({ prompt: event.target.value })}
+                  />
+                </div>
+                <div className={styles.formField}>
+                  <span className={styles.formLabel}>{t('tasksPage.fieldSchedule')}</span>
+                  <SegmentedControl<ScheduleFrequency>
+                    ariaLabel={t('tasksPage.fieldSchedule')}
+                    value={editor.draft.schedule.frequency}
+                    options={[
+                      { value: 'once', label: t('tasksPage.scheduleOnce') },
+                      { value: 'daily', label: t('tasksPage.scheduleDaily') },
+                      { value: 'weekly', label: t('tasksPage.scheduleWeekly') },
+                    ]}
+                    onChange={(frequency) =>
+                      updateDraft({ schedule: { ...editor.draft.schedule, frequency } })
+                    }
+                  />
+                </div>
+                <div className={styles.formField}>
+                  <label className={styles.formLabel} htmlFor="scheduled-task-start">
+                    {t('tasksPage.fieldStartAt')}
+                  </label>
+                  <Input
+                    id="scheduled-task-start"
+                    type="datetime-local"
+                    required
+                    value={editor.draft.schedule.start}
+                    onChange={(event) =>
+                      updateDraft({
+                        schedule: { ...editor.draft.schedule, start: event.target.value },
+                      })
+                    }
+                  />
+                </div>
+                <div className={styles.formActions}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={pending}
+                    onClick={() => setEditor(undefined)}
+                  >
+                    {t('common.cancel')}
+                  </Button>
+                  <Button type="submit" disabled={pending}>
+                    {editor.id ? t('common.save') : t('tasksPage.createTask')}
+                  </Button>
+                </div>
+                {Boolean(submitError) && (
+                  <p role="alert">{translateAppErrorMessage(locale, submitError)}</p>
+                )}
+              </form>
+            )}
+            {!snapshot && !error && (
+              <div className={styles.loadingRow}>
+                <Spin spinning />
+              </div>
+            )}
+            {snapshot?.tasks.length === 0 && (
+              <div className={styles.emptyState}>{t('tasksPage.scheduledEmpty')}</div>
+            )}
+            {snapshot?.tasks.map((task) => {
+              const running = snapshot.runs.some(
+                (run) => run.taskId === task.id && run.status === 'running'
+              )
+              const ready = isTrialReady(task)
+              const lastRun = snapshot.runs.find((run) => run.taskId === task.id)
+              const next =
+                task.nextAt === null
+                  ? t(('tasksPage.status.' + task.readiness) as Parameters<typeof t>[0])
+                  : date(task.nextAt)
+              return (
+                <article key={task.id} className={styles.taskCard}>
+                  <div className={styles.taskCardTop}>
+                    <div className={styles.taskTitleRow}>
+                      <span className={styles.taskName}>{task.name}</span>
+                      <span className={styles.taskPrompt}>{task.prompt}</span>
+                    </div>
+                    <Switch
+                      checked={task.enabled}
+                      disabled={!ready || pending}
+                      aria-label={t(
+                        task.enabled ? 'tasksPage.disableTask' : 'tasksPage.enableTask'
+                      )}
+                      onCheckedChange={(enabled) =>
+                        void command({ action: enabled ? 'enable' : 'pause', id: task.id })
+                      }
+                    />
                   </div>
-                )}
-                {snapshot?.tasks.length === 0 && (
-                  <div className={styles.emptyState}>{t('tasksPage.scheduledEmpty')}</div>
-                )}
-                <TaskList>
-                  {snapshot?.tasks.map((item) => {
-                    const running = snapshot.runs.some(
-                      (run) => run.taskId === item.id && run.status === 'running'
-                    )
-                    const expired =
-                      item.nextAt === null &&
-                      item.schedule.frequency === 'once' &&
-                      new Date(item.schedule.start).getTime() <= Date.now()
-                    const lastScheduledRun = snapshot.runs.find(
-                      (run) => run.taskId === item.id && run.trigger === 'scheduled'
-                    )
-                    const next =
-                      item.nextAt !== null
-                        ? date(item.nextAt)
-                        : t(
-                            `tasksPage.status.${expired ? (lastScheduledRun?.status ?? 'expired') : 'paused'}`
-                          )
-                    return (
-                      <TaskListRow
-                        key={item.id}
-                        leading={<ClockIcon size={18} />}
-                        title={item.name}
-                        metadata={t(`tasksPage.frequency.${item.schedule.frequency}`)}
-                        trailing={running ? t('tasksPage.status.running') : next}
-                        selected={task?.id === item.id}
-                        subdued={!item.enabled}
-                        forceActionsVisible={running}
-                        onSelect={() => setSelected(item.id)}
-                        actions={
-                          <>
-                            <IconButton
-                              label={t(running ? 'tasksPage.stop' : 'tasksPage.runNow')}
-                              variant="ghost"
-                              size="icon-sm"
-                              disabled={pending}
-                              onClick={() =>
-                                void command({ action: running ? 'cancel' : 'run', id: item.id })
-                              }
-                            >
-                              {running ? <StopIcon /> : <PlayIcon />}
-                            </IconButton>
-                            <IconButton
-                              label={t(item.enabled ? 'tasksPage.pause' : 'tasksPage.enable')}
-                              variant="ghost"
-                              size="icon-sm"
-                              disabled={pending || expired}
-                              onClick={() =>
-                                void command({
-                                  action: item.enabled ? 'pause' : 'enable',
-                                  id: item.id,
-                                })
-                              }
-                            >
-                              {item.enabled ? <PauseIcon /> : <ClockIcon />}
-                            </IconButton>
-                            <IconButton
-                              label={t('tasksPage.edit')}
-                              variant="ghost"
-                              size="icon-sm"
-                              onClick={() => edit(item)}
-                            >
-                              <PencilSimpleIcon />
-                            </IconButton>
-                            <IconButton
-                              label={t('tasksPage.delete')}
-                              variant="ghost"
-                              size="icon-sm"
-                              disabled={running}
-                              onClick={() => {
-                                setSubmitError(undefined)
-                                setRemoving(item)
-                              }}
-                            >
-                              <TrashIcon />
-                            </IconButton>
-                          </>
-                        }
-                      />
-                    )
-                  })}
-                </TaskList>
-              </section>
-            </TaskWorkspaceRail>
-            {task && (
-              <TaskWorkspacePane ariaLabel={t('tasksPage.history')}>
-                <TaskDetail>
-                  <TaskDetailHeader>
-                    <Title level={3}>{task.name}</Title>
-                  </TaskDetailHeader>
-                  <TaskDetailSections>
-                    <TaskDetailSection>
-                      <TaskDetailRow
-                        label={t('tasksPage.workflowLabel')}
-                        value={t(`tasksPage.workflow.${task.workflow}`)}
-                      />
-                      <p className={styles.runText}>{task.prompt}</p>
-                    </TaskDetailSection>
-                    <TaskDetailSection>
-                      <Title level={4}>{t('tasksPage.history')}</Title>
-                      {snapshot?.runs
-                        .filter(({ taskId }) => taskId === task.id)
+                  <div className={styles.taskMetaRow}>
+                    <span className={styles.taskMetaItem}>
+                      {t(
+                        ('tasksPage.frequency.' + task.schedule.frequency) as Parameters<
+                          typeof t
+                        >[0]
+                      )}
+                    </span>
+                    <span className={styles.taskMetaItem}>
+                      {t('tasksPage.nextRun')}: {next}
+                    </span>
+                    <span className={styles.taskMetaItem}>
+                      {t('tasksPage.lastRun')}:{' '}
+                      {lastRun ? date(lastRun.startedAt) : t('tasksPage.noRuns')}
+                    </span>
+                    <Badge variant={ready ? 'default' : 'outline'}>
+                      {t(('tasksPage.status.' + task.readiness) as Parameters<typeof t>[0])}
+                    </Badge>
+                  </div>
+                  <div className={styles.taskActions}>
+                    <IconButton
+                      label={t(
+                        running
+                          ? 'tasksPage.stop'
+                          : ready
+                            ? 'tasksPage.runNow'
+                            : 'tasksPage.trialRun'
+                      )}
+                      title={t(
+                        running
+                          ? 'tasksPage.stop'
+                          : ready
+                            ? 'tasksPage.runNow'
+                            : 'tasksPage.trialRun'
+                      )}
+                      disabled={pending}
+                      onClick={() =>
+                        void command({
+                          action: running ? 'cancel' : ready ? 'run' : 'trial',
+                          id: task.id,
+                        })
+                      }
+                    >
+                      {running ? <StopIcon /> : <PlayIcon />}
+                    </IconButton>
+                    <IconButton
+                      label={t('tasksPage.runHistory')}
+                      title={t('tasksPage.runHistory')}
+                      onClick={() =>
+                        setExpandedId((current) => (current === task.id ? null : task.id))
+                      }
+                    >
+                      <ClockCounterClockwiseIcon />
+                    </IconButton>
+                    <IconButton
+                      label={t('tasksPage.editTask')}
+                      title={t('tasksPage.editTask')}
+                      onClick={() => edit(task)}
+                    >
+                      <PencilSimpleIcon />
+                    </IconButton>
+                    <IconButton
+                      label={t('tasksPage.deleteTask')}
+                      title={t('tasksPage.deleteTask')}
+                      variant="destructiveGhost"
+                      disabled={running || pending}
+                      onClick={() => {
+                        setSubmitError(undefined)
+                        setRemoving(task)
+                      }}
+                    >
+                      <TrashIcon />
+                    </IconButton>
+                  </div>
+                  {expandedId === task.id && (
+                    <div className={styles.runHistory}>
+                      {snapshot.runs
+                        .filter((run) => run.taskId === task.id)
                         .map((run) => (
-                          <details key={run.id} className={styles.runRecord}>
+                          <details key={run.id} className={styles.runRow}>
                             <summary>
-                              {date(run.startedAt)} · {t(`tasksPage.status.${run.status}`)}
+                              {t(('tasksPage.trigger.' + run.trigger) as Parameters<typeof t>[0])} ·{' '}
+                              {date(run.startedAt)} ·{' '}
+                              {t(('tasksPage.runStatus.' + run.status) as Parameters<typeof t>[0])}
                             </summary>
-                            {run.text && <p className={styles.runText}>{run.text}</p>}
+                            {run.text && <p className={styles.runDetail}>{run.text}</p>}
                           </details>
                         ))}
-                      {!snapshot?.runs.some(({ taskId }) => taskId === task.id) && (
-                        <span className={styles.pageDescription}>{t('tasksPage.noRuns')}</span>
+                      {!snapshot.runs.some((run) => run.taskId === task.id) && (
+                        <span className={styles.sectionDescription}>{t('tasksPage.noRuns')}</span>
                       )}
-                    </TaskDetailSection>
-                  </TaskDetailSections>
-                </TaskDetail>
-              </TaskWorkspacePane>
-            )}
-          </TaskWorkspace>
+                    </div>
+                  )}
+                </article>
+              )
+            })}
+          </section>
         </div>
       </div>
-
-      <SettingsPanelDialog
-        open={Boolean(editor)}
-        onOpenChange={(open) => {
-          if (!open && !pending) setEditor(undefined)
-        }}
-        title={t(editor?.id ? 'tasksPage.edit' : 'tasksPage.add')}
-        chroming="soft"
-        size="md"
-        footer={
-          <>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={pending}
-              onClick={() => setEditor(undefined)}
-            >
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" form="scheduled-task-form" size="sm" disabled={pending}>
-              {t('common.save')}
-            </Button>
-          </>
-        }
-      >
-        {editor && (
-          <form
-            id="scheduled-task-form"
-            className={styles.fields}
-            onSubmit={(event) => {
-              event.preventDefault()
-              void command({ action: 'save', ...editor }).then((ok) => {
-                if (ok) setEditor(undefined)
-              })
-            }}
-          >
-            <label>
-              {t('tasksPage.name')}
-              <Input
-                required
-                maxLength={120}
-                value={editor.draft.name}
-                onChange={(event) => change({ name: event.target.value })}
-              />
-            </label>
-            <label>
-              {t('tasksPage.prompt')}
-              <textarea
-                required
-                maxLength={24000}
-                rows={5}
-                value={editor.draft.prompt}
-                onChange={(event) => change({ prompt: event.target.value })}
-              />
-            </label>
-            <label>
-              {t('tasksPage.workflowLabel')}
-              <select
-                value={editor.draft.workflow}
-                onChange={(event) =>
-                  change({ workflow: event.target.value === 'review' ? 'review' : 'compose' })
-                }
-              >
-                <option value="compose">{t('tasksPage.workflow.compose')}</option>
-                <option value="review">{t('tasksPage.workflow.review')}</option>
-              </select>
-            </label>
-            <label>
-              {t('tasksPage.frequencyLabel')}
-              <select
-                value={editor.draft.schedule.frequency}
-                onChange={(event) =>
-                  change({
-                    schedule: {
-                      ...editor.draft.schedule,
-                      frequency: event.target.value as ScheduledTaskDraft['schedule']['frequency'],
-                    },
-                  })
-                }
-              >
-                {(['once', 'daily', 'weekly'] as const).map((frequency) => (
-                  <option key={frequency} value={frequency}>
-                    {t(`tasksPage.frequency.${frequency}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {t('tasksPage.firstRun')}
-              <Input
-                type="datetime-local"
-                required
-                value={editor.draft.schedule.start}
-                onChange={(event) =>
-                  change({ schedule: { ...editor.draft.schedule, start: event.target.value } })
-                }
-              />
-            </label>
-            <label className={styles.checkbox}>
-              <input
-                type="checkbox"
-                checked={editor.draft.enabled}
-                onChange={(event) => change({ enabled: event.target.checked })}
-              />{' '}
-              {t('tasksPage.enabled')}
-            </label>
-            {Boolean(submitError) && (
-              <p role="alert">{translateAppErrorMessage(locale, submitError)}</p>
-            )}
-          </form>
-        )}
-      </SettingsPanelDialog>
-
       <SettingsPanelDialog
         open={Boolean(removing)}
         onOpenChange={(open) => {
           if (!open && !pending) setRemoving(undefined)
         }}
-        title={t('tasksPage.delete')}
-        description={t('tasksPage.deleteDescription')}
+        title={t('tasksPage.deleteDialogTitle', { name: removing?.name ?? '' })}
+        description={t('tasksPage.deleteDialogDescription')}
         chroming="soft"
         size="md"
         footer={
           <>
             <Button
-              size="sm"
               variant="outline"
+              size="sm"
               disabled={pending}
               onClick={() => setRemoving(undefined)}
             >
               {t('common.cancel')}
             </Button>
             <Button
-              size="sm"
               variant="destructive"
+              size="sm"
               disabled={pending}
               onClick={() => {
                 if (removing)
@@ -409,7 +390,7 @@ export default function TasksPage(): ReactElement {
                   })
               }}
             >
-              {t('tasksPage.delete')}
+              {t('tasksPage.deleteTask')}
             </Button>
           </>
         }
