@@ -42,7 +42,6 @@ interface SubmitComposerDraftFn {
     files: readonly File[]
     browserElementSelections: readonly BrowserElementSelection[]
     isGuidance?: boolean
-    sendWithoutGuidance?: boolean
     thinkingDepth: ReasoningLevel
     goalMode: boolean
 
@@ -96,7 +95,9 @@ export function createChatPageComposerDraftInteractions({
     )
       return
 
-    if (canQueueComposerDraft && !nextDraft?.sendWithoutGuidance) {
+    // UI 的直接发送标记只跳过草稿队列，不跳过当前任务的引导通道。
+    const guideImmediately = canGuideCurrentTask && nextDraft?.sendWithoutGuidance
+    if (canQueueComposerDraft && !guideImmediately) {
       queuedComposerDrafts.enqueueDraft({
         value: input,
         files: [...files],
@@ -119,8 +120,7 @@ export function createChatPageComposerDraftInteractions({
         input,
         files,
         browserElementSelections,
-        isGuidance: canGuideCurrentTask && !nextDraft?.sendWithoutGuidance,
-        sendWithoutGuidance: nextDraft?.sendWithoutGuidance,
+        isGuidance: canGuideCurrentTask,
         virtualPasteReferences,
         thinkingDepth: draft.thinkingDepth,
         features: draft.features,

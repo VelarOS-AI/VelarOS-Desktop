@@ -1,5 +1,6 @@
 import type { ChatSession } from '../../runtime/models/chatTypes'
 
+import { applyStreamErrorToSession } from './chatStreamFailureState'
 import { applyAbortedState } from './chatStreamProgressState'
 
 export function beginChatStop(session: ChatSession): ChatSession {
@@ -26,10 +27,12 @@ export function settleChatStop(
     session.runtime.pendingSubmissionStopRequested &&
     session.runtime.pendingSubmissionId
   if (stoppedBeforeSubmission) pending.add(stoppedBeforeSubmission)
+  const { pendingStopInterruption } = session.runtime
   const paused = {
     ...session,
     runtime: {
       ...session.runtime,
+      pendingStopInterruption: undefined,
       unmatchedPausedInputIds: [
         ...new Set([
           ...(session.runtime.unmatchedPausedInputIds ?? []),
@@ -46,6 +49,11 @@ export function settleChatStop(
       { ...paused, runtime: { ...paused.runtime, status: 'running' } },
       { kind: 'aborted', message: summary }
     ).session
+  if (pendingStopInterruption && paused.runtime.lastRunFinishedAt === null)
+    return applyStreamErrorToSession(
+      { ...paused, runtime: { ...paused.runtime, status: 'running' } },
+      pendingStopInterruption
+    )
   const marker = paused.messageRunMarkers.at(-1)
   const status =
     marker?.status === 'failed' || marker?.status === 'aborted' ? marker.status : 'completed'

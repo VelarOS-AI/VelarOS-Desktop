@@ -197,7 +197,7 @@ export function createChatExecutionSendMessage(
     if (hasActiveStream || awaitingInteraction) {
       if (!shouldAppendUserMessage) return false
 
-      if (!submission.sendWithoutGuidance && (submission.isGuidance || awaitingInteraction)) {
+      if (submission.isGuidance || awaitingInteraction) {
         const message = createUserMessage(
           { ...submission, isGuidance: true },
           normalizedText,

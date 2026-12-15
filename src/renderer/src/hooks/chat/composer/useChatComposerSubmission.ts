@@ -28,7 +28,6 @@ interface SubmitComposerDraftInput {
   browserElementSelections: readonly BrowserElementSelection[]
   input: string
   isGuidance?: boolean
-  sendWithoutGuidance?: boolean
   thinkingDepth: ReasoningLevel
   goalMode: boolean
 
@@ -156,7 +155,6 @@ export function createChatComposerSubmission({
     files,
     browserElementSelections,
     isGuidance = false,
-    sendWithoutGuidance,
     thinkingDepth,
     features,
     goalMode,
@@ -203,7 +201,6 @@ export function createChatComposerSubmission({
       goalMode,
 
       isGuidance,
-      sendWithoutGuidance,
     }
     if (
       isBlank(submission.displayText) &&

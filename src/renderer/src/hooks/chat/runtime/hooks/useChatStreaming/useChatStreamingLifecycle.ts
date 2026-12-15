@@ -93,7 +93,11 @@ export function useChatStreamingLifecycle({
             ...latest,
             runtime: {
               ...latest.runtime,
-              status: latest.runtime.lastRunFinishedAt ? 'failed' : 'running',
+              status:
+                latest.runtime.lastRunFinishedAt || latest.runtime.pendingStopInterruption
+                  ? 'failed'
+                  : 'running',
+              pendingStopInterruption: undefined,
               lastError: AppError.getMessage(error),
             },
           }

@@ -28,7 +28,7 @@ function usage(
   }
 }
 
-void test('cache numerator and denominator use the same known requests, excluding inflight and old tasks', () => {
+void test('session totals include prior turns, excluding auxiliary, unconfirmed and estimated usage', () => {
   const records = createUsageLedger([
     usage('known'),
     usage('zero', { inputTokens: 200, cacheReadInputTokens: 0 }),
@@ -44,14 +44,37 @@ void test('cache numerator and denominator use the same known requests, excludin
       cacheReadInputTokens: 200,
       coverage: 'unknown',
     }),
-    usage('prior', { timestamp: 1 }),
+    usage('estimate', { source: 'local-estimate' }),
+    usage('count', { source: 'provider-count' }),
+    usage('cost', { source: 'gateway-cost' }),
+    usage('prior', { timestamp: 1, scope: 'chat' }),
   ])
-  const summary = summarizeChatTaskUsage(records, 50)
-  assert.equal(summary.requests, 7)
+  const summary = summarizeChatTaskUsage(records)
+  assert.equal(summary.requests, 4)
   assert.equal(summary.cacheKnownRequests, 3)
-  assert.equal(summary.cacheKnownInputTokens, 1500)
-  assert.equal(summary.cacheKnownReadTokens, 1000)
-  assert.equal(summary.inputTokens, 6600)
+  assert.equal(summary.cacheKnownInputTokens, 2200)
+  assert.equal(summary.cacheKnownReadTokens, 1600)
+  assert.equal(summary.inputTokens, 7200)
+  assert.equal(summary.outputTokens, 40)
+  assert.equal(summary.cacheReadTokens, 1600)
+})
+
+void test('a new turn keeps prior totals until settled and never counts cache writes as hits', () => {
+  const first = createUsageLedger([
+    usage('first', { cacheReadInputTokens: undefined, cachedInputTokens: 600 }),
+  ])
+  const pending = updateUsageLedger(first, usage('next', { turn: 2, coverage: 'inflight' }))
+  assert.deepEqual(summarizeChatTaskUsage(pending), summarizeChatTaskUsage(first))
+  const settled = updateUsageLedger(
+    pending,
+    usage('next', { turn: 2, cacheReadInputTokens: 0, cacheWriteInputTokens: 1000 })
+  )
+  const summary = summarizeChatTaskUsage(settled)
+  assert.equal(summary.requests, 2)
+  assert.equal(summary.cacheKnownInputTokens, 2000)
+  assert.equal(summary.cacheKnownReadTokens, 600)
+  assert.equal(summarizeChatTaskUsage(first).requests, 1)
+  assert.equal(summarizeChatTaskUsage([usage('bad', { cacheReadInputTokens: 1001 })]).cacheKnownRequests, 0)
 })
 
 void test('late accounting replaces a request instead of increasing coverage; empty tasks stay empty', () => {

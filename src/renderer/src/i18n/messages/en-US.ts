@@ -92,7 +92,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
   },
   taskUsage: {
     requests: 'Requests',
-    title: 'Task usage',
+    title: 'Session usage',
     input: 'Input',
     output: 'Output',
     cache: 'Cache hit',

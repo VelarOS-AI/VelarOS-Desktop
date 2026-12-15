@@ -103,16 +103,37 @@ void test('排队保存点击时的正文与附件快照', async () => {
   assert.equal(f.queued[0].files[0], file)
 })
 
-void test('直接发送跳过引导和草稿队列，走普通消息提交', async () => {
+void test('运行中快捷发送与引导按钮一样直接提交，不进入下一轮队列', async () => {
   const f = fixture(true)
   await createChatPageComposerDraftInteractions(f.options).handleSend({
-    value: '另起一轮',
+    value: '先检查日志',
     sendWithoutGuidance: true,
   })
   assert.equal(f.queued.length, 0)
-  assert.equal(f.sent[0].input, '另起一轮')
-  assert.equal(f.sent[0].isGuidance, false)
-  assert.equal(f.sent[0].sendWithoutGuidance, true)
+  assert.equal(f.sent.length, 1)
+  assert.equal(f.sent[0].input, '先检查日志')
+  assert.equal(f.sent[0].isGuidance, true)
+  assert.equal(f.sent[0].files[0], f.files[0])
+  assert.equal(f.clears, 1)
+})
+
+void test('快捷发送在空闲时普通提交，不能引导时仍排队', async () => {
+  const idle = fixture()
+  const blocked = fixture(true, false)
+  for (const f of [idle, blocked]) {
+    await createChatPageComposerDraftInteractions(f.options).handleSend({ sendWithoutGuidance: true })
+  }
+  assert.equal(idle.sent[0].isGuidance, false)
+  assert.equal(blocked.sent.length, 0)
+  assert.equal(blocked.queued.length, 1)
+})
+
+void test('快捷引导被拒绝后恢复原稿，不自动排到下一轮', async () => {
+  const f = fixture(true)
+  f.options.submitComposerDraft = async () => false
+  await createChatPageComposerDraftInteractions(f.options).handleSend({ sendWithoutGuidance: true })
+  assert.equal(f.queued.length, 0)
+  assert.equal(f.restored[0].value, f.draft.input)
 })
 
 void test('不支持实时指导的执行体保持排队语义', async () => {

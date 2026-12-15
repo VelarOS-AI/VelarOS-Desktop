@@ -214,8 +214,14 @@ export function applyStreamEndToSession(
   session: ChatSession,
   interruptionMessage: string
 ): ChatSession {
-  // 传输关闭本身不证明运行完成；取消回执仍由 stopping 屏障处理。
-  if (session.runtime.status === 'running' || session.runtime.status === 'stopping')
+  // 主动停止也会关闭传输。取消回执到达前，不追加失败消息或覆盖已有终态。
+  if (session.runtime.status === 'stopping' && session.runtime.lastRunFinishedAt === null)
+    return {
+      ...session,
+      isStreaming: false,
+      runtime: { ...session.runtime, pendingStopInterruption: interruptionMessage },
+    }
+  if (session.runtime.status === 'running')
     return applyStreamErrorToSession(session, interruptionMessage)
 
   // 已有终态或等待交互是权威状态，关闭传输不能清掉仍可回答的卡片。

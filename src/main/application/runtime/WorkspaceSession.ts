@@ -96,6 +96,7 @@ import {
   createConversationMediaModule,
   createConversationMediaWorkflow,
 } from './ConversationMediaModule'
+import { conversationVisualizationWorkflow } from './ConversationVisualizationWorkflow'
 
 /** 工作区装配依赖；无扩展的宿主不需要产品能力服务。 */
 export interface WorkspaceSessionOptions extends ConversationContextDependencies {
@@ -555,6 +556,7 @@ export class WorkspaceSession {
               : 'With a process isolation backend, create a rehearsal, then run and diff. Review before applying, and discard when finished.',
         },
       ])
+      runtime.registerWorkflow('desktop.visualization', conversationVisualizationWorkflow)
       runtime.registerWorkflow('desktop.browser', ({ audience, language }) => [
         {
           id: 'lookup',

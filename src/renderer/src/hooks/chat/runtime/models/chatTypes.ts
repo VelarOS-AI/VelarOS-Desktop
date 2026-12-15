@@ -63,6 +63,8 @@ export interface ChatRuntimeState {
   unmatchedPausedInputIds?: string[]
   pendingSubmissionId?: string
   pendingSubmissionStopRequested?: boolean
+  /** 停止时传输可能先于取消回执关闭；确认未取消且无终态后再提示。 */
+  pendingStopInterruption?: string
   goalStatus?: ChatMessageRunMarker['goalStatus']
   teamPhase: Nullable<TeamExecutionPhase>
   activeTurn: Nullable<number>
@@ -240,7 +242,6 @@ export interface ChatComposerSubmission {
   browserElementSelections?: BrowserElementSelection[]
   serialized: SerializedMessage
   isGuidance?: boolean
-  sendWithoutGuidance?: boolean
   /** Composer 思考力度 5 档（low/medium/high/xhigh/max）；映射到 chat:send 的 reasoningLevel。 */
   thinkingDepth?: ReasoningLevel
   /** 执行模式轴（缺席 = 回落会话粘性值）。 */
