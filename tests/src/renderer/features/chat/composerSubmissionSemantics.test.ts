@@ -121,7 +121,9 @@ void test('快捷发送在空闲时普通提交，不能引导时仍排队', asy
   const idle = fixture()
   const blocked = fixture(true, false)
   for (const f of [idle, blocked]) {
-    await createChatPageComposerDraftInteractions(f.options).handleSend({ sendWithoutGuidance: true })
+    await createChatPageComposerDraftInteractions(f.options).handleSend({
+      sendWithoutGuidance: true,
+    })
   }
   assert.equal(idle.sent[0].isGuidance, false)
   assert.equal(blocked.sent.length, 0)

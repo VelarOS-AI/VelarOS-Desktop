@@ -14,7 +14,7 @@ import {
 } from '@velaros-ai/capabilities/features'
 import { imageOperations, type ImageSpacePort } from '@velaros-ai/capabilities/images'
 import { VelarImagesModule } from '@velaros-ai/capabilities/images/contracts'
-import { createLocalImagePort } from '@velaros-ai/capabilities/images/local'
+import { createLocalImagePort, imageOverview } from '@velaros-ai/capabilities/images/local'
 import type { MarkItDownLaunchSpec } from '@velaros-ai/capabilities/office'
 import { officeOperations, type OfficeSpacePort } from '@velaros-ai/capabilities/office'
 import {
@@ -503,6 +503,7 @@ export class WorkspaceSession {
         protocol: options.toolProtocol ? { transport: options.toolProtocol } : undefined,
         // 主会话按模型输入容量规划，避免通用运行时的默认工作窗口提前封段。
         context: {
+          imageOverview,
           policy: { windowTokens: modelLimits.inputTokens },
           sources: projectSources,
           snapshots: projectSnapshots,

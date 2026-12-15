@@ -74,7 +74,10 @@ void test('a new turn keeps prior totals until settled and never counts cache wr
   assert.equal(summary.cacheKnownInputTokens, 2000)
   assert.equal(summary.cacheKnownReadTokens, 600)
   assert.equal(summarizeChatTaskUsage(first).requests, 1)
-  assert.equal(summarizeChatTaskUsage([usage('bad', { cacheReadInputTokens: 1001 })]).cacheKnownRequests, 0)
+  assert.equal(
+    summarizeChatTaskUsage([usage('bad', { cacheReadInputTokens: 1001 })]).cacheKnownRequests,
+    0
+  )
 })
 
 void test('late accounting replaces a request instead of increasing coverage; empty tasks stay empty', () => {

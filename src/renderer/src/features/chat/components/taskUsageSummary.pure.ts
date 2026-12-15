@@ -36,8 +36,7 @@ const sessionUsage = createUsageLedgerAggregation<ChatTaskUsageTotals>({
     )
       return empty
     const cached = entry.cacheReadInputTokens ?? entry.cachedInputTokens
-    const known =
-      inputTokens > 0 && isFiniteNumber(cached) && cached >= 0 && cached <= inputTokens
+    const known = inputTokens > 0 && isFiniteNumber(cached) && cached >= 0 && cached <= inputTokens
     return {
       requests: 1,
       inputTokens,
