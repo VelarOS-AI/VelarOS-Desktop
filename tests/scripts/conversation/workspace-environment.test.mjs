@@ -142,7 +142,6 @@ test('基础会话挂载可用能力，不根据项目展示绑定追加工作�
         'velaros:browser',
         'velaros:sandbox',
         'velaros:office',
-        'velaros:office-documents',
         'velaros:markitdown',
       ])
         assert(modules.includes(id), id)

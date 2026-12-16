@@ -5,7 +5,6 @@
   "agentSkill": {
     "instructions": "SKILL.md",
     "hostCapabilities": [
-      "velaros:office-documents",
       "velaros:office"
     ]
   }

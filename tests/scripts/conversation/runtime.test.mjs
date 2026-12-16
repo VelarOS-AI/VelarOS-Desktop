@@ -4567,12 +4567,12 @@ test('Desktop builtin Office and Computer Use follow Person capabilities and laz
         import {join} from 'node:path';
         const catalog=JSON.parse(await readFile(join(process.env.VELAROS_HOST_DIR,'index.json'),'utf8'));
         const available = catalog.capabilities.map((item)=>item.module);
-        if(!available.includes('velaros:office-documents') || !available.includes('velaros:computer')) throw Error('Person capabilities did not reach the host');
+        if(!available.includes('velaros:office') || !available.includes('velaros:computer')) throw Error('Person capabilities did not reach the host');
         if(!available.includes('velaros:markitdown')) throw Error('conversion tool is undiscoverable');
         const {load}=await import('velaros:features');
         const guides=await Promise.all(['@velaros-ai/skill-office','@velaros-ai/skill-computeruse'].map(id=>load({id})));
         if(!guides.every(item=>item.instructions)) throw Error('skill instructions unavailable');
-        const {createWord,preview}=await import('velaros:office-documents');
+        const {createWord,preview}=await import('velaros:office');
         const written=await createWord({outputPath:'plugin-report.docx',content:'# Plugin proof'});
         const {toMarkdown}=await import('velaros:markitdown');
         await assert.rejects(toMarkdown({inputPath:written.path}),error=>error.code==='OFFICE_MARKITDOWN_UNAVAILABLE');
