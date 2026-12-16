@@ -5,6 +5,7 @@ import type * as NodePty from '@lydell/node-pty'
 import { isNotUndefined, isUndefined, Log } from '@velaros-ai/velaros/core'
 import type { ShellTerminalFactory } from '@velaros-ai/velaros/execution'
 
+import { stripHostBridgeEnvironment } from './HostBridgeEnvironment'
 import { buildPtyArguments } from './PtyArguments'
 
 const log = Log.tag('NodePtyTerminal')
@@ -42,7 +43,8 @@ function createNodePtyTerminal(): Nullable<ShellTerminalFactory> {
         cols: options.cols,
         rows: options.rows,
         cwd: options.cwd,
-        env: definedEnvironment(options.env),
+        // 终端是给用户看的：宿主桥的临时变量不能带进去。
+        env: definedEnvironment(stripHostBridgeEnvironment(options.env)),
       }),
   }
 }

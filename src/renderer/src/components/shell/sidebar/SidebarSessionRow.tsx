@@ -101,6 +101,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
     control.activeSessionVisible && session.id === control.activeSessionId
   const runIndicatorKey = toNullable(runIndicator?.key)
   const runIndicatorTone = toNullable(runIndicator?.tone)
+  const isRunningSession = runIndicator?.tone === 'running'
   const showRunIndicator = shouldShowSidebarSessionRunIndicator(
     runIndicator,
     viewedRunIndicatorKey,
@@ -287,9 +288,17 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
         }}
       >
         {session.isFork ? (
-          <ArrowsSplitIcon size={16} className={branchStyles.icon} aria-hidden />
+          <ArrowsSplitIcon
+            size={16}
+            className={cx(branchStyles.icon, isRunningSession && 'sessionRunningIcon')}
+            aria-hidden
+          />
         ) : (
-          <ChatCircleTextIcon size={16} />
+          <ChatCircleTextIcon
+            size={16}
+            className={cx(isRunningSession && 'sessionRunningIcon')}
+            aria-hidden
+          />
         )}
         {isEditing ? (
           <Input

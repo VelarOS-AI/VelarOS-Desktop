@@ -534,6 +534,11 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     composerImageCountLimit: 'You can upload up to {max} images at once.',
     forkAnswer: 'Branch to new chat',
     forkUnavailable: 'A branch cannot be created from this answer yet.',
+    forwardAnswer: 'Forward to new chat',
+    forwardPrompt:
+      'Continue the work from session {sessionId}, run {runId}. First use velaros:sessions to review that session’s context and progress, then continue.',
+    forwardPromptSessionOnly:
+      'Continue the work from session {sessionId}. First use velaros:sessions to review that session’s context and progress, then continue.',
     inlineChartLoading: 'Drawing chart…',
     inlineChartInvalid: 'The chart data is invalid.',
     inlineChartFailed: 'The chart could not be rendered.',

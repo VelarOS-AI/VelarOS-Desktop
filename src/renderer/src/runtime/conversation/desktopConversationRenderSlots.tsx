@@ -8,6 +8,7 @@ import {
 
 import { GoalDockCard } from '@/components/business/GoalDockCard'
 import { ChatForkButton } from '@/components/chat/conversation/ChatForkButton'
+import { ChatForwardButton } from '@/components/chat/conversation/ChatForwardButton'
 import { ChatRunningRuntimeMark } from '@/components/chat/conversation/ChatRunningRuntimeMark'
 import { InlineChatChart } from '@/components/chat/conversation/InlineChatChart'
 import { MessageFileChangeSummary } from '@/components/chat/conversation/MessageFileChangeSummary'
@@ -58,7 +59,10 @@ const renderConversationCardContent = (
  */
 export const desktopConversationRenderSlots: ConversationRenderSlots = {
   assistantFooterActions: ({ message, sessionId }) => (
-    <ChatForkButton messageId={message.id} sessionId={sessionId} />
+    <>
+      <ChatForkButton messageId={message.id} sessionId={sessionId} />
+      <ChatForwardButton messageId={message.id} sessionId={sessionId} />
+    </>
   ),
   workerThreadPanel: ({ threads, sessionId, variant, selectedThreadId, onOpenThread }) => (
     <Suspense fallback={null}>

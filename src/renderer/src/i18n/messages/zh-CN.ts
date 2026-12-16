@@ -511,6 +511,11 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     composerImageCountLimit: '一次最多上传 {max} 张图片。',
     forkAnswer: '分支到新聊天',
     forkUnavailable: '这条回答暂时无法创建分支。',
+    forwardAnswer: '转发到新会话',
+    forwardPrompt:
+      '请接着会话 {sessionId} 的运行 {runId} 继续做。先用 velaros:sessions 查看该会话的上下文和进度，再继续。',
+    forwardPromptSessionOnly:
+      '请接着会话 {sessionId} 继续做。先用 velaros:sessions 查看该会话的上下文和进度，再继续。',
     inlineChartLoading: '正在绘制图表…',
     inlineChartInvalid: '图表数据格式无效。',
     inlineChartFailed: '图表渲染失败。',

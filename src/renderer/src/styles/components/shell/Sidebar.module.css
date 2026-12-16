@@ -613,6 +613,10 @@ button.sessionMain {
   padding-inline-start: var(--shell-sidebar-session-padding-start);
 }
 
+.sessionRunningIcon {
+  color: var(--status-green);
+}
+
 /* Ghost button hover bg stacks on `sessionItem*` row bg; beat `.velar-button-variant-ghost:hover`. */
 .sessionItem button.sessionMain:hover {
   background: transparent;
