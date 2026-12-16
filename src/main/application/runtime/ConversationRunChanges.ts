@@ -2,6 +2,7 @@ import { isAbsolute, normalize, relative, sep } from 'node:path'
 
 import { formatPatch, parsePatch } from 'diff'
 
+import { readTraceInvocations } from '@velaros-ai/velaros'
 import type { ActTracePage, ActTraceQuery, RuntimeSessionBinding } from '@velaros-ai/velaros'
 import {
   isArray,
@@ -273,88 +274,18 @@ async function readInvocations(
   signal?: AbortSignal,
   turnIds?: readonly string[]
 ): Promise<Array<{ sessionId: string; invocation: Invocation }>> {
-  const sessions = new Set([rootSessionId])
-  const records = new Map<string, { sessionId: string; invocation: Invocation }>()
-  const childSessions = new Set<string>()
-  const executionIds = new Set<string>()
-  for (const sessionId of sessions) {
-    const cursor = cursors.get(sessionId)
-    let after = cursor?.after
-    let activityAfter = cursor?.activityAfter
-    let lastTurn = 0
-    let lastActivity = 0
-    let pendingActivity = Number.POSITIVE_INFINITY
-    let turnsDone = false
-    let activityDone = false
-    do {
-      signal?.throwIfAborted()
-      const page = await read({
-        sessionId,
-        after: turnsDone ? Number.MAX_SAFE_INTEGER : after,
-        activityAfter: activityDone ? Number.MAX_SAFE_INTEGER : activityAfter,
-        limit: 32,
-        activityLimit: 32,
-        fullContent: true,
-      })
-      if (page.rootSessionId !== rootSessionId || page.sessionId !== sessionId)
-        throw new AppError('PERMISSION', 'Trace session ownership does not match')
-      for (const turn of page.turns) lastTurn = Math.max(lastTurn, turn.request.sequence)
-      for (const entry of page.sessionActivity.entries) {
-        lastActivity = Math.max(lastActivity, entry.startedSequence)
-        if (!entry.resultRef) pendingActivity = Math.min(pendingActivity, entry.startedSequence)
-      }
-      const selectedTurns =
-        turnIds && sessionId === rootSessionId
-          ? page.turns.filter((turn) => turnIds.includes(turn.turnId))
-          : page.turns
-      for (const turn of selectedTurns) {
-        for (const execution of turn.executions ?? []) executionIds.add(execution.executionId)
-        for (const agent of turn.agents ?? []) {
-          childSessions.add(agent.sessionId)
-          if (turnIds) sessions.add(agent.sessionId)
-        }
-      }
-      for (const branch of page.branches)
-        if (
-          branch.rootSessionId === rootSessionId &&
-          (!turnIds || childSessions.has(branch.sessionId))
-        )
-          sessions.add(branch.sessionId)
-      const invocations = [
-        ...(!turnsDone ? selectedTurns.flatMap((turn) => turn.invocations) : []),
-        ...(!activityDone
-          ? page.sessionActivity.entries
-              .filter(
-                (entry) =>
-                  !turnIds || sessionId !== rootSessionId || executionIds.has(entry.executionId)
-              )
-              .flatMap((entry) => entry.invocations)
-          : []),
-      ]
-      for (const invocation of invocations)
-        records.set(`${sessionId}:${invocation.id}`, { sessionId, invocation })
-      if (!turnsDone) {
-        const next = page.nextAfter
-        if (isNull(next)) turnsDone = true
-        else if (isPresent(after) && next <= after)
-          throw new AppError('PROTOCOL', 'Trace turn cursor did not advance')
-        else after = next
-      }
-      if (!activityDone) {
-        const next = page.sessionActivity.nextAfter
-        if (isNull(next)) activityDone = true
-        else if (isPresent(activityAfter) && next <= activityAfter)
-          throw new AppError('PROTOCOL', 'Trace activity cursor did not advance')
-        else activityAfter = next
-      }
-    } while (!turnsDone || !activityDone)
-    if (baseline)
-      cursors.set(sessionId, {
-        after: lastTurn ? lastTurn - 1 : undefined,
-        activityAfter: lastActivity ? Math.min(lastActivity, pendingActivity) - 1 : undefined,
-      })
-  }
-  return [...records.values()]
+  // 分页、去重与游标推进由平台统一实现；这里只把宿主的游标表传进去再写回。
+  const result = await readTraceInvocations({
+    read,
+    rootSessionId,
+    cursors: new Map(cursors),
+    baseline,
+    signal,
+    turnIds,
+  })
+  cursors.clear()
+  for (const [sessionId, cursor] of result.cursors) cursors.set(sessionId, cursor)
+  return result.records
 }
 
 /** 优先用完整领域回执；正文被裁剪时只读 Runtime 从同一诊断提取的独立提交事实。 */

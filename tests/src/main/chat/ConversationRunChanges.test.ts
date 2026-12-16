@@ -345,7 +345,21 @@ function page(
         gaps: [],
       })),
     },
-    accounting: { modelRequests: { known: 0, unknown: 0, inflight: 0 } },
+    accounting: {
+      programs: {
+        initial: 0,
+        syntaxErrors: 0,
+        initialSyntaxErrorRate: null,
+        automatic: 0,
+        retries: 0,
+        localRepairSuccessRate: null,
+        repairTokens: 0,
+        visible: 0,
+        failures: 0,
+        visibleFailureRate: null,
+      },
+      modelRequests: { known: 0, unknown: 0, inflight: 0 },
+    },
   } as ActTracePage
 }
 

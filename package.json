@@ -105,8 +105,8 @@
     "tar": "7.5.22",
     "typescript": "^5.7.0",
     "zod": "4.4.3",
-    "@velaros-ai/velaros": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.5/velaros-ai-velaros-1.0.5.tgz",
-    "@velaros-ai/capabilities": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.5/velaros-ai-capabilities-1.0.5.tgz"
+    "@velaros-ai/velaros": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.6/velaros-ai-velaros-1.0.6.tgz",
+    "@velaros-ai/capabilities": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.6/velaros-ai-capabilities-1.0.6.tgz"
   },
   "workspaces": [
     "packages/*"

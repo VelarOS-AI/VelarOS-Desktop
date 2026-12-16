@@ -138,6 +138,18 @@ function pages(turns: ActTurnTrace[], branches: ActTracePage['branches'] = []) {
         snapshotVersion: 1,
       },
       accounting: {
+        programs: {
+          initial: 0,
+          syntaxErrors: 0,
+          initialSyntaxErrorRate: null,
+          automatic: 0,
+          retries: 0,
+          localRepairSuccessRate: null,
+          repairTokens: 0,
+          visible: 0,
+          failures: 0,
+          visibleFailureRate: null,
+        },
         modelRequests: {
           known: page.filter((item) => item.modelAccounting.usage.coverage === 'known').length,
           unknown: page.filter((item) => item.modelAccounting.usage.coverage === 'unknown').length,
