@@ -96,6 +96,8 @@ import {
   MaxShownImages,
 } from '../../domain/rules/ConversationDisplayCapability'
 
+import { createConversationBuiltinWorkflow } from './ConversationBuiltinWorkflow'
+
 import type { ConversationMediaCatalog } from './ConversationMediaCatalog'
 import {
   createConversationMediaModule,
@@ -572,6 +574,7 @@ export class WorkspaceSession {
           options.signal.throwIfAborted()
         },
       })
+      runtime.registerWorkflow('desktop.builtins', createConversationBuiltinWorkflow())
       runtime.registerWorkflow('desktop.sandbox', ({ language }) => [
         {
           id: 'rehearse',
