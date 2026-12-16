@@ -55,7 +55,6 @@ import {
   resolveLatestMessageRunScope,
   resolveNewUserMessageConversationKind,
   serializeUserMessage,
-  shouldContinueInterruptedConversation,
 } from '../../../state/session/chatSessionMessageState'
 import { isCurrentPreparedSubmission } from '../../../state/session/chatSubmissionLifecycle.pure'
 import { resumeQueuedSubmissionsForSession } from '../useChat/pure'
@@ -257,17 +256,15 @@ export function createChatExecutionSendMessage(
 
     if (!shouldAppendUserMessage) return false
 
-    const continuesInterruptedRun = shouldContinueInterruptedConversation(sessionForStreamingChecks)
-    const continuedRunScope = resolveLatestMessageRunScope(sessionForStreamingChecks.messages)
-
+    // 失败或中止的轮次已经落地：下一条消息起新的一轮。沿用旧轮次会把请求当成已结束回合的运行内
+    // 引导，模型只能得到文字确认，无法继续执行；仍在跑的轮次走上文的引导分支。
     const userMessageId = genId()
     const userMessage = createUserMessage(
       submission,
       normalizedText,
-      optionalWhenLazy(submission.isGuidance || continuesInterruptedRun, () => 'sent'),
-      createRunScope(genRunId(), continuesInterruptedRun ? continuedRunScope.turnId : undefined),
-      userMessageId,
-      continuesInterruptedRun
+      optionalWhenLazy(submission.isGuidance, () => 'sent'),
+      createRunScope(),
+      userMessageId
     )
 
     prepareSessionStreamStart(sessionId)

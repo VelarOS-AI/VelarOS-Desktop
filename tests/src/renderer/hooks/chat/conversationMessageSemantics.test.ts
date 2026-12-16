@@ -3,13 +3,14 @@ import { describe, test } from 'node:test'
 
 import type { ChatMessage } from '@velaros/ipc/protocol'
 
-import { createRuntimeState } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
+import { AppError } from '@velaros-ai/velaros/core/error'
+
 import {
   deriveSessionTitle,
+  formatChatErrorMessage,
   resolveLatestMessageRunScope,
   resolveNewUserMessageConversationKind,
   serializeUserMessage,
-  shouldContinueInterruptedConversation,
 } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionMessageState'
 import { projectProductConversationMessageForUi } from '../../../../../src/renderer/src/runtime/conversation/projectProductConversationForUi'
 
@@ -27,6 +28,18 @@ function message(
     ...options,
   }
 }
+
+void test('a provider heartbeat frame reports an interruption instead of a schema dump', () => {
+  const error = AppError.from(
+    new Error(
+      'Type validation failed: Value: {"type":"ping"}. Error message: [{"code":"invalid_union","errors":[{"expected":"array","path":["choices"]}]}]'
+    )
+  )
+
+  const text = formatChatErrorMessage(error, 'zh-CN')
+  assert.equal(text.includes('invalid_union'), false)
+  assert.match(text, /连接/u)
+})
 
 void describe('desktop conversation message semantics', () => {
   void test('guidance keeps the active run scope without becoming a new turn', () => {
@@ -50,27 +63,6 @@ void describe('desktop conversation message semantics', () => {
       runId: 'run-1',
       turnId: 'turn-1',
     })
-  })
-
-  void test('failed or aborted execution keeps the next user message in the current conversation', () => {
-    const runtime = createRuntimeState()
-    const interrupted = (status: 'failed' | 'aborted' | 'completed') => ({
-      runtime,
-      messageRunMarkers: [
-        {
-          messageId: 'assistant-1',
-          status,
-          detail: null,
-          turnCount: 1,
-          turnKind: 'turn' as const,
-          timestamp: 2,
-        },
-      ],
-    })
-
-    assert.equal(shouldContinueInterruptedConversation(interrupted('failed')), true)
-    assert.equal(shouldContinueInterruptedConversation(interrupted('aborted')), true)
-    assert.equal(shouldContinueInterruptedConversation(interrupted('completed')), false)
   })
 
   void test('serialized guidance preserves submitted identity and content', () => {

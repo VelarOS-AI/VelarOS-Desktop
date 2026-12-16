@@ -1,3 +1,4 @@
+export { ComputerControl } from '../../../../src/main/application/runtime/ComputerControl'
 export { ConversationAgentBoard } from '../../../../src/main/application/runtime/ConversationAgents'
 export { createConversationConfiguration } from '../../../../src/main/application/runtime/ConversationConfiguration'
 export { createConversationRunChanges } from '../../../../src/main/application/runtime/ConversationRunChanges'

@@ -11,12 +11,12 @@ import {
 /**
  * 窗口身份标签登记处（Electron 半边）。
  *
- * `WindowManager` 在每个创建路径打标（唯一写入点）；查询方经此处的窄查询按标签判定，
+ * 窗口创建方在各自的创建路径打标；查询方经此处的窄查询按标签判定，
  * 不再解析 renderer URL hash 反推窗口类型。WeakMap 随窗口对象回收，无需 closed 清理。
  */
 const windowIdentities = new WeakMap<BrowserWindow, VelarWindowIdentity>()
 
-/** 创建窗口时打标（WindowManager 专用）。 */
+/** 创建窗口时打标。 */
 function tagVelarWindow(window: BrowserWindow, kind: VelarWindowKind): void {
   windowIdentities.set(window, { kind })
 }
@@ -27,9 +27,10 @@ function getVelarWindowIdentity(window: BrowserWindow): Nullable<VelarWindowIden
 
 /** 应用窗口包括主界面与独立浏览器窗口。 */
 function listAppWindows(): BrowserWindow[] {
-  return BrowserWindow.getAllWindows().filter(
-    (window) => !window.isDestroyed() && windowIdentities.get(window)?.kind !== 'web-search'
-  )
+  return BrowserWindow.getAllWindows().filter((window) => {
+    const kind = windowIdentities.get(window)?.kind
+    return !window.isDestroyed() && kind !== 'web-search' && kind !== 'computer-overlay'
+  })
 }
 
 /**

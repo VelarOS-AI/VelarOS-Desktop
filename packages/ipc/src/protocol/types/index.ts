@@ -54,6 +54,8 @@ export interface ScriptExecutionBlock {
   /** 标准进程的持久输出详情。 */
   processOutput?: string
   processOutputTruncated?: boolean
+  /** 预检修复摘要；不拼接进源代码或进程输出。 */
+  repairNote?: string
   type: 'script-execution'
   /** 稳定身份，同一张卡的更新原位替换。 */
   id: string

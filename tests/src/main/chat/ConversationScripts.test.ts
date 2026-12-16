@@ -95,6 +95,50 @@ function execution(
   }
 }
 
+void test('only an explicit draft retry replaces a rejected card, even on trace replay', () => {
+  const sent: ConversationScriptProjection[] = []
+  const board = new ConversationScriptBoard((item) => sent.push(item))
+  const rejected = {
+    ...execution(ExecutionA, 0, {
+      status: 'failed',
+      failure: { code: 'SCRIPT_CHECK', message: 'expected', line: 1 },
+    }),
+    preflight: { syntaxError: true, draftRef: 'draft' },
+  }
+  const retry = {
+    ...execution(ExecutionB, 0, { source: '// fixed\nconsole.log(1)', sourceTruncated: true }),
+    preflight: { syntaxError: false, retryOf: 'draft' },
+  }
+  board.trace(trace([rejected]))
+  board.trace(trace([retry], [], 'turn-2'))
+  board.trace(trace([rejected]))
+  const visible = [...new Map(sent.map((item) => [item.id, item])).values()].filter(
+    (item) => item.status !== 'discarded'
+  )
+  assert.equal(visible.length, 1)
+  assert.equal(visible[0].status, 'succeeded')
+  assert.equal(visible[0].source, retry.source)
+  assert(visible[0].sourceTruncated)
+  assert.match(visible[0].repairNote ?? '', /局部/)
+})
+
+void test('automatic repair shows checked source instead of streamed draft', () => {
+  const sent: ConversationScriptProjection[] = []
+  const board = new ConversationScriptBoard((item) => sent.push(item))
+  writeProgram(board, 0, 'console.log(42))')
+  const repaired = {
+    ...execution(ExecutionA, 0, { source: 'console.log(42)' }),
+    preflight: {
+      syntaxError: true,
+      applied: { line: 1, column: 16, originalRef: 'old', inserted: '', removed: ')' },
+    },
+  }
+  board.trace(trace([repaired]))
+  assert.equal(sent.at(-1)?.source, 'console.log(42)')
+  assert.match(sent.at(-1)?.repairNote ?? '', /1:16/)
+  assert.equal(new Set(sent.map((item) => item.id)).size, 1)
+})
+
 function invocation(executionId: string) {
   return {
     id: `call-${executionId}`,

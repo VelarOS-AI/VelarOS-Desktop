@@ -16,7 +16,9 @@ export function projectScriptExecutionBlockForUi(
     id: block.id,
     kind: block.kind,
     title:
-      block.kind === 'blobs' ? (block.blobName ?? '') : (readLeadingComment(block.source) ?? ''),
+      block.kind === 'blobs'
+        ? (block.blobName ?? '')
+        : [readLeadingComment(block.source), block.repairNote].filter(Boolean).join(' · '),
     status: block.status,
     startedAt: block.startedAt,
     source: block.source,

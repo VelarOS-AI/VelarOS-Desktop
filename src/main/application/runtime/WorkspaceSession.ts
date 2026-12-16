@@ -5,7 +5,7 @@ import {
   type BrowserOperationContext,
   createBrowserLoginGate,
 } from '@velaros-ai/capabilities/browser'
-import { computerOperations, type ComputerSpacePort } from '@velaros-ai/capabilities/computer'
+import { computerOperations } from '@velaros-ai/capabilities/computer'
 import { VelarComputerModule } from '@velaros-ai/capabilities/computer/contracts'
 import {
   type FeaturesOperationContext,
@@ -102,7 +102,6 @@ import { conversationVisualizationWorkflow } from './ConversationVisualizationWo
 export interface WorkspaceSessionOptions extends ConversationContextDependencies {
   resizeImage?: ImageSpacePort['resizeImage']
   readForkHistory?: ReadConversationForkHistory
-  computer?: ComputerSpacePort
   mediaCatalog?: ConversationMediaCatalog
   locateMarkItDown?: () => Nullable<MarkItDownLaunchSpec>
 }
@@ -355,14 +354,14 @@ export class WorkspaceSession {
         : []
       for (const module of [...internalBrowserModules, ...externalBrowserModules])
         hostModules[module.binding.moduleId] = module
-      if (this.dependencies.computer)
+      if (options.computer)
         hostModules[VelarComputerModule.specifier] = createCapabilityModule({
           surface: VelarComputerModule,
           implementation: computerOperations,
           instanceId: 'desktop',
           context: (call) => ({
             abortSignal: call.signal,
-            computer: this.dependencies.computer!,
+            computer: options.computer!,
             attachImage: (image) => call.attach({ type: 'image-data', ...image }),
           }),
         })

@@ -448,19 +448,22 @@ export class CloudAccountService implements CloudAccountServiceApi {
       arch: input.arch,
     })
     const path = `/v1/releases/current?${search.toString()}`
-    const result =
-      input.channel === 'canary'
-        ? await this.#authorizedJsonWithEndpoint<CurrentSoftwareReleaseCatalog>(path)
-        : await this.#requestJsonAcrossEndpoints<CurrentSoftwareReleaseCatalog>(path, {
-            method: 'GET',
-            errorContext: 'VelarOS 更新目录',
-          })
+    let result: { baseUrl: string; value: CurrentSoftwareReleaseCatalog }
+    try {
+      result = await this.#requestJsonAcrossEndpoints<CurrentSoftwareReleaseCatalog>(path, {
+        method: 'GET',
+        errorContext: 'VelarOS 更新目录',
+      })
+    } catch (error) {
+      if (!(error instanceof AppError) || error.code !== 'AUTH') throw error
+      result = await this.#authorizedJsonWithEndpoint<CurrentSoftwareReleaseCatalog>(path)
+    }
     return { baseUrl: result.baseUrl, catalog: result.value }
   }
 
   /**
    * 更新下载只接受刚由可信路由解析器返回的 Cloud base 与封闭 downloadPath。
-   * stable/beta 是公开通道；canary 只把 Authorization 发给可信 Cloud，随后显式剥离凭据再跟随 GitHub 重定向。
+   * 所有通道先匿名请求，仅在 Cloud 明确要求登录时再使用会话；跳转下载不携带账户信息。
    */
   public async fetchSoftwareReleaseArtifact(
     input: { readonly baseUrl: string; readonly downloadPath: string; readonly channel: string },
@@ -474,37 +477,32 @@ export class CloudAccountService implements CloudAccountServiceApi {
       throw new AppError('SECURITY', '更新下载路径不受信任。')
     }
     const target = `${input.baseUrl}${input.downloadPath}`
-    let response: Response
-    if (input.channel === 'canary') {
+    const publicHeaders = new Headers(init?.headers)
+    publicHeaders.delete('Authorization')
+    publicHeaders.delete('Cookie')
+    const options: RequestInit = {
+      ...init,
+      method: 'GET',
+      credentials: 'omit',
+      redirect: 'manual',
+      headers: publicHeaders,
+    }
+    let response = await this.#fetch(target, options)
+    if (response.status === 401) {
+      await response.body?.cancel()
+      init?.signal?.throwIfAborted()
       const lease = await this.#requireSession()
-      const headers = new Headers(init?.headers)
+      const headers = new Headers(publicHeaders)
       headers.set('Authorization', `Bearer ${lease.session.accessToken}`)
-      response = await this.#fetch(target, {
-        ...init,
-        method: 'GET',
-        redirect: 'manual',
-        headers,
-      })
-      if (response.status === 401) {
-        await this.#throwAuthenticationError(response, lease, '更新下载')
-      }
-      if (response.status >= 300 && response.status < 400) {
-        const location = response.headers.get('location') ?? ''
-        if (!isTrustedReleaseRedirect(location)) {
-          throw new AppError('SECURITY', '更新产物重定向地址不受信任。')
-        }
-        response = await this.#fetch(location, {
-          ...init,
-          method: 'GET',
-          redirect: 'follow',
-        })
-      }
-    } else {
-      response = await this.#fetch(target, {
-        ...init,
-        method: 'GET',
-        redirect: 'follow',
-      })
+      response = await this.#fetch(target, { ...options, headers })
+      if (response.status === 401) await this.#throwAuthenticationError(response, lease, '更新下载')
+    }
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get('location') ?? ''
+      await response.body?.cancel()
+      if (!isTrustedReleaseRedirect(location))
+        throw new AppError('SECURITY', '更新产物重定向地址不受信任。')
+      response = await this.#fetch(location, { ...options, redirect: 'follow' })
     }
     if (!response.ok) {
       throw new AppError('NETWORK', `更新产物下载失败：${response.status}`)

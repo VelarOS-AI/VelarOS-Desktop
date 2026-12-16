@@ -44,6 +44,7 @@ const result = spawnSync(
 assert.equal(result.status, 0, result.stderr)
 const {
   createConversationRuntime,
+  ComputerControl,
   WorkspaceSession,
   ConversationAgentBoard,
   ConversationHandoffService,
@@ -168,7 +169,8 @@ test('Person 可视化说明首选在最终答复直接展示 Mermaid', { timeou
     t,
     async function* (input, _signal, call) {
       if (call === 1) {
-        assert.match(input.instructions, /按本次任务的实际结果选择合适的呈现方式/u)
+        // 以当前可视化 Skill 的措辞为准；提示词改版后这里跟着改。
+        assert.match(input.instructions, /根据用户要求和讲解内容选择合适的呈现方式/u)
         yield {
           type: 'text',
           text: execute(
@@ -4207,6 +4209,345 @@ test('Agent feedback Skill collects diagnostics, awaits confirmation and returns
   )
 })
 
+const backgroundWindow = {
+  id: 'background',
+  processId: 22,
+  bounds: { x: -400, y: 50, width: 400, height: 300 },
+}
+const backgroundTree = {
+  treeId: 'tree',
+  windowId: backgroundWindow.id,
+  truncated: false,
+  warnings: [],
+  nodes: [
+    {
+      id: 'root',
+      role: 'AXWindow',
+      name: 'AXWindow',
+      automationId: 'AXWindow',
+      bounds: backgroundWindow.bounds,
+      enabled: true,
+    },
+    {
+      id: 'start',
+      role: 'AXButton',
+      name: 'AXButton',
+      automationId: 'AXButton',
+      bounds: { x: -370, y: 110, width: 60, height: 40 },
+      enabled: true,
+    },
+  ],
+}
+
+test('Computer Use background clicks cannot hit a foreground window or move its mouse', async () => {
+  const effects = []
+  const feedback = []
+  let windows = [{ ...backgroundWindow, id: 'foreground', processId: 11 }, backgroundWindow]
+  const controls = new ComputerControl(
+    {
+      windows: async () => windows,
+      uiTree: async () => backgroundTree,
+      capabilities: async () => ({ captureMode: 'window', limitations: [] }),
+      screenshotWindow: async () => ({
+        windowId: 'background',
+        snapshotId: 'snapshot',
+        originX: -400,
+        originY: 50,
+        width: 400,
+        height: 300,
+        displayId: 0,
+      }),
+      invokeElement: async (v) => effects.push(v),
+      setElementValue: async (v) => effects.push(v),
+      click: assert.fail,
+      mouseMove: assert.fail,
+      typeText: assert.fail,
+      releaseInputs: assert.fail,
+      focusWindow: assert.fail,
+      key: assert.fail,
+      scroll: assert.fail,
+      drag: assert.fail,
+    },
+    () => ({
+      ready: Promise.resolve(),
+      point: async (p) => feedback.push(p),
+      close: () => effects.push('closed'),
+    })
+  )
+  const run = controls.open(new AbortController().signal, 'zh-CN', assert.fail)
+  const port = run.port
+  const opts = { coordinateSpace: 'window', snapshotId: 'snapshot' }
+  const window = { windowId: 'background' }
+  await port.screenshotWindow(window)
+  await assert.rejects(port.click(60, 80, opts), { code: 'UNAVAILABLE' })
+  await port.uiTree(window)
+  await port.screenshotWindow(window)
+  await port.mouseMove(60, 80, opts)
+  const clicked = await port.click(60, 80, opts)
+  assert.equal(clicked.x, -340)
+  assert.equal(clicked.y, 130)
+  assert.deepEqual(effects, [{ treeId: 'tree', elementId: 'start' }])
+  assert.deepEqual(feedback, [
+    { x: -340, y: 130, covered: true, pressed: false },
+    { x: -340, y: 130, covered: true, pressed: false },
+    { x: -340, y: 130, covered: true, pressed: true },
+  ])
+  for (const method of [
+    'focusWindow',
+    'key',
+    'typeText',
+    'mouseDown',
+    'mouseUp',
+    'keyDown',
+    'keyUp',
+    'drag',
+    'scroll',
+  ])
+    await assert.rejects(port[method]({}), { code: 'UNAVAILABLE' })
+  for (const options of [
+    { coordinateSpace: 'global' },
+    { ...opts, count: 2 },
+    { ...opts, button: 'right' },
+  ])
+    await assert.rejects(port.click(60, 80, options), { code: 'UNAVAILABLE' })
+  await assert.rejects(port.click(400, 80, opts), { code: 'CONFLICT' })
+  await assert.rejects(port.invokeElement({ treeId: 'different', elementId: 'start' }), {
+    code: 'CONFLICT',
+  })
+  windows = [backgroundWindow]
+  await port.invokeElement({ treeId: 'tree', elementId: 'start' })
+  assert.equal(feedback.at(-1).covered, false)
+  windows = [{ ...backgroundWindow, bounds: { ...backgroundWindow.bounds, x: 23 } }]
+  await assert.rejects(port.click(60, 80, opts), { code: 'CONFLICT' })
+  windows = []
+  await assert.rejects(port.invokeElement({ treeId: 'tree', elementId: 'start' }), {
+    code: 'CONFLICT',
+  })
+  await run.close()
+  assert.equal(effects.length, 3)
+  assert.equal(effects.at(-1), 'closed')
+})
+
+test('Computer Use cancels mid-flight without dispatching a click', async () => {
+  const flying = Promise.withResolvers()
+  const arrived = Promise.withResolvers()
+  let escape
+  let clicks = 0
+  const control = new ComputerControl(
+    {
+      uiTree: async () => backgroundTree,
+      windows: async () => [backgroundWindow],
+      invokeElement: async () => clicks++,
+    },
+    (_locale, stop) => {
+      escape = stop
+      return {
+        ready: Promise.resolve(),
+        point: async () => {
+          flying.resolve()
+          await arrived.promise
+        },
+        close: () => {},
+      }
+    }
+  )
+  const run = control.open(new AbortController().signal, 'zh-CN', () => {})
+  await run.port.uiTree({ windowId: 'background' })
+  const action = run.port.invokeElement({ treeId: 'tree', elementId: 'start' })
+  await flying.promise
+  escape()
+  arrived.resolve()
+  await assert.rejects(action, { name: 'AbortError' })
+  await run.close()
+  assert.equal(clicks, 0)
+})
+
+test('Computer Use Esc cancels the owning conversation between input calls', {
+  timeout: 15000,
+}, async (t) => {
+  const events = []
+  let escape
+  const f = await fixture(
+    t,
+    async function* (input, signal, call) {
+      if (call === 1) {
+        yield {
+          type: 'text',
+          text: execute(
+            input,
+            `import {uiTree,invokeElement} from 'velaros:computer'; const {treeId}=await uiTree({windowId:'background'}); await invokeElement({treeId,elementId:'start'});`
+          ),
+        }
+        yield { type: 'finish', reason: 'stop' }
+        return
+      }
+      escape()
+      if (!signal.aborted)
+        await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+      signal.throwIfAborted()
+    },
+    {
+      fixtureCapabilities: ['@velaros-ai/skill-computeruse'],
+      computer: new ComputerControl(
+        {
+          ensureAvailable: async () => ({ available: true, reason: 'available', detail: null }),
+          uiTree: async () => backgroundTree,
+          windows: async () => [backgroundWindow],
+          invokeElement: async (value) => {
+            events.push(value.elementId)
+            return { ...value, action: 'invoke' }
+          },
+          releaseInputs: async () => events.push('released'),
+        },
+        (_locale, stop) => {
+          escape = stop
+          return {
+            ready: Promise.resolve(),
+            point: async ({ pressed }) => events.push(pressed ? 'pointer' : 'arrived'),
+            close: () => events.push('closed'),
+          }
+        }
+      ),
+    }
+  )
+  const port = f.runtime.resolve('session')
+  const run = port.submit(request(undefined, 'Check escape'))
+  await run.accepted
+  await run.completed
+  assert.deepEqual(
+    events,
+    ['arrived', 'start', 'pointer', 'closed'],
+    JSON.stringify(f.events.filter((e) => e.kind === 'conversation-script')).slice(-3000)
+  )
+  assert.equal(f.events.at(-1).payload.kind, 'aborted')
+  assert.equal((await port.status()).running, false)
+})
+
+for (const [platform, role] of [
+  ['win32', 'Button'],
+  ['linux', 'push button'],
+]) {
+  test(`Computer Use ${platform} visible pixels cannot activate an obscured window`, async () => {
+    const calls = []
+    const tree = {
+      ...backgroundTree,
+      nodes: backgroundTree.nodes.map((n) => (n.id === 'start' ? { ...n, role } : n)),
+    }
+    const control = new ComputerControl(
+      {
+        capabilities: async () => ({
+          platform,
+          captureMode: 'visible-region',
+          limitations: [],
+          uiTree: true,
+        }),
+        windows: async () => [
+          backgroundWindow,
+          { ...backgroundWindow, id: 'other', processId: 54 },
+        ],
+        uiTree: async () => tree,
+        screenshotWindow: async () => ({
+          windowId: 'background',
+          snapshotId: 'visible',
+          originX: -400,
+          originY: 50,
+          width: 400,
+          height: 300,
+          displayId: 0,
+        }),
+        click: assert.fail,
+        mouseMove: assert.fail,
+        key: assert.fail,
+        typeText: assert.fail,
+        focusWindow: assert.fail,
+        invokeElement: async (v) => calls.push(v.elementId),
+        setElementValue: async (v) => calls.push(v.value),
+      },
+      () => ({
+        ready: Promise.resolve(),
+        point: async (p) => assert.equal(p.covered, true),
+        close: () => {},
+      })
+    )
+    const run = control.open(new AbortController().signal, 'zh-CN', assert.fail)
+    const port = run.port
+    await port.uiTree({ windowId: 'background' })
+    await port.screenshotWindow({ windowId: 'background' })
+    await assert.rejects(port.click(60, 80, { coordinateSpace: 'window', snapshotId: 'visible' }), {
+      code: 'UNAVAILABLE',
+    })
+    await port.invokeElement({ treeId: 'tree', elementId: 'start' })
+    await port.setElementValue({ treeId: 'tree', elementId: 'start', value: '中文' })
+    assert.deepEqual(calls, ['start', '中文'])
+    await run.close()
+  })
+}
+
+test('Computer Use waits for the indicator, serializes motion and excludes other runs', async () => {
+  const events = []
+  const shown = Promise.withResolvers()
+  let escape
+  const controls = new ComputerControl(
+    { screenshot: async () => ({ snapshotId: 's' }) },
+    (locale, stop) => {
+      events.push(locale)
+      escape = stop
+      return {
+        ready: shown.promise,
+        point: async (p) => {
+          events.push(p.x)
+          await Promise.resolve()
+          events.push(p.y)
+        },
+        close: () => events.push('closed'),
+      }
+    }
+  )
+  const a = controls.open(new AbortController().signal, 'en-US', () => events.push('cancel'))
+  const b = controls.open(new AbortController().signal, 'zh-CN', assert.fail)
+  await a.port.screenshot()
+  assert.deepEqual(events, [])
+  const first = a.port.mouseMove(1, 2)
+  const second = a.port.mouseMove(3, 4)
+  await assert.rejects(b.port.mouseMove(5, 6), { code: 'UNAVAILABLE' })
+  assert.deepEqual(events, ['en-US'])
+  shown.resolve()
+  await Promise.all([first, second])
+  escape()
+  escape()
+  await assert.rejects(a.port.mouseMove(0, 0), { name: 'AbortError' })
+  await a.close()
+  await b.port.mouseMove(5, 6)
+  await b.close()
+  assert.deepEqual(events, ['en-US', 1, 2, 3, 4, 'closed', 'cancel', 'zh-CN', 5, 6, 'closed'])
+})
+
+test('Computer Use fails closed on shortcut or overlay failure and cancellation during startup', async () => {
+  const events = []
+  const shown = Promise.withResolvers()
+  const controls = new ComputerControl({ key: assert.fail, releaseInputs: assert.fail }, () => {
+    const n = events.push('open')
+    if (n === 1) throw Error('shortcut')
+    return {
+      ready: n === 2 ? Promise.reject(Error('overlay')) : shown.promise,
+      close: () => events.push('closed'),
+    }
+  })
+  for (const reason of [/shortcut/u, /overlay/u]) {
+    const run = controls.open(new AbortController().signal, 'zh-CN', assert.fail)
+    await assert.rejects(run.port.mouseMove(1, 2), reason)
+    await run.close()
+  }
+  const controller = new AbortController()
+  const run = controls.open(controller.signal, 'zh-CN', assert.fail)
+  const key = run.port.mouseMove(1, 2)
+  controller.abort()
+  shown.resolve()
+  await assert.rejects(key, { name: 'AbortError' })
+  await run.close()
+  assert.deepEqual(events, ['open', 'open', 'closed', 'open', 'closed'])
+})
+
 test('Desktop builtin Office and Computer Use follow Person capabilities and lazy skill lookup', {
   timeout: 30000,
 }, async (t) => {
@@ -4237,8 +4578,9 @@ test('Desktop builtin Office and Computer Use follow Person capabilities and laz
         await assert.rejects(toMarkdown({inputPath:written.path}),error=>error.code==='OFFICE_MARKITDOWN_UNAVAILABLE');
         const checked=await preview({inputPath:written.path});
         if(checked.kind!=='docx') throw Error('office preview failed');
-        const {typeText}=await import('velaros:computer');
-        await typeText({text:'person-capability-proof'});
+        const {uiTree,setElementValue}=await import('velaros:computer');
+        const {treeId}=await uiTree({windowId:'background'});
+        await setElementValue({treeId,elementId:'start',value:'person-capability-proof'});
         console.log('BUILTIN-SKILL-PROOF');
       `
               )
@@ -4249,17 +4591,29 @@ test('Desktop builtin Office and Computer Use follow Person capabilities and laz
     {
       fixtureCapabilities: ['@velaros-ai/skill-office', '@velaros-ai/skill-computeruse'],
       locateMarkItDown: () => null,
-      computer: {
-        ensureAvailable: async () => ({
-          available: true,
-          reason: 'available',
-          detail: null,
-        }),
-        typeText: async (text) => {
-          typed.push(text)
-          return { typed: text.length }
+      computer: new ComputerControl(
+        {
+          ensureAvailable: async () => ({
+            available: true,
+            reason: 'available',
+            detail: null,
+          }),
+          uiTree: async () => backgroundTree,
+          windows: async () => [backgroundWindow],
+          setElementValue: async ({ treeId, elementId, value }) => {
+            typed.push(value)
+            return { treeId, elementId, action: 'set-value' }
+          },
         },
-      },
+        () => {
+          typed.push('visible')
+          return {
+            ready: Promise.resolve(),
+            point: async () => {},
+            close: () => typed.push('closed'),
+          }
+        }
+      ),
     }
   )
   const run = f.runtime.resolve('session').submit(request(undefined, 'Verify Person capabilities'))
@@ -4268,7 +4622,7 @@ test('Desktop builtin Office and Computer Use follow Person capabilities and laz
   assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-6)))
   assert.deepEqual(
     typed,
-    ['person-capability-proof'],
+    ['visible', 'person-capability-proof', 'closed'],
     JSON.stringify(f.events.filter((event) => event.kind === 'conversation-script'))
   )
   assert.match(JSON.stringify(f.frames[1]), /BUILTIN-SKILL-PROOF/u)
@@ -4551,6 +4905,46 @@ test('final projection does not reread completed historical turns', async (t) =>
   await run.completed
   assert.deepEqual(finalReads, ['turn-19'])
   assert.equal(f.events.at(-1).payload.kind, 'done')
+})
+
+test('nested project edit emits a reviewable patch relative to the bound parent', async (t) => {
+  const f = await fixture(
+    t,
+    async function* (frame, _signal, call) {
+      const source = `import {project} from 'velaros:dev'
+        const repo = project(${JSON.stringify(join(f.workspace, 'child'))})
+        await repo.edit({path:'index.ts',oldText:'before',newText:'after'})`
+      yield { type: 'text', text: call === 1 ? execute(frame, source) : done(frame) }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      runChanges: createWorkerRunChanges(
+        (options) => new Worker(pathToFileURL(workerBundle), options)
+      ),
+    }
+  )
+  const file = join(f.workspace, 'child', 'index.ts')
+  await mkdir(join(f.workspace, 'child'))
+  await writeFile(file, 'before\n')
+  const run = f.runtime.resolve('session').submit(request(f.workspace))
+  await run.accepted
+  await run.completed
+  assert.equal(await readFile(file, 'utf8'), 'after\n')
+  await until(() => f.events.some((event) => event.kind === 'conversation-run-changes'))
+  const { payload } = f.events.find((event) => event.kind === 'conversation-run-changes')
+  assert.equal(
+    payload.runId,
+    f.events.find((event) => event.kind === 'conversation-script').payload.runId
+  )
+  assert.equal(payload.projects.length, 1)
+  const [group] = payload.projects
+  assert.equal(group.root, f.workspace)
+  assert.deepEqual(
+    group.files.map((item) => [item.path, item.additions, item.deletions]),
+    [['child/index.ts', 1, 1]]
+  )
+  assert.match(group.files[0].patches[0], /\+\+\+ b\/child\/index\.ts/u)
+  assert.match(group.files[0].patches[0], /^\+after$/mu)
 })
 
 test('project transactions emit bottom change summaries for existing text files', async (t) => {
@@ -4868,14 +5262,65 @@ test('Desktop project image host delivers file bytes to the next model frame', a
   }
 })
 
-test('cancel skips discarded change collection but still awaits handle release', async (t) => {
+test('stop after a committed project edit preserves its patch under the original run', {
+  timeout: 45000,
+}, async (t) => {
+  let waiting = false
+  const f = await fixture(
+    t,
+    async function* (frame, signal, call) {
+      if (call === 1) {
+        yield {
+          type: 'text',
+          text: execute(
+            frame,
+            "import {commit} from 'velaros:project';await commit({changes:[{path:'saved.txt',oldText:'before',newText:'after'}]})"
+          ),
+        }
+        yield { type: 'finish', reason: 'stop' }
+      } else {
+        waiting = true
+        if (!signal.aborted)
+          await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+      }
+    },
+    {
+      runChanges: createWorkerRunChanges(
+        (options) => new Worker(pathToFileURL(workerBundle), options)
+      ),
+    }
+  )
+  const file = join(f.workspace, 'saved.txt')
+  await writeFile(file, 'before\n')
+  const port = f.runtime.resolve('session')
+  const run = port.submit(request(f.workspace))
+  await run.accepted
+  await until(() => waiting)
+  assert.equal(await readFile(file, 'utf8'), 'after\n')
+  assert.equal((await port.cancel()).aborted, true)
+  await run.completed
+  await until(() => f.events.some((e) => e.kind === 'conversation-run-changes'))
+  const changes = f.events.filter((e) => e.kind === 'conversation-run-changes')
+  assert.equal(changes.length, 1)
+  assert.equal(
+    changes[0].payload.runId,
+    f.events.find((e) => e.kind === 'conversation-script').payload.runId
+  )
+  assert.match(changes[0].payload.projects[0].files[0].patches[0], /^\+after$/mu)
+})
+
+test('cancel releases the handle and captures only admitted turns on an independent signal', async (t) => {
   let captures = 0
+  let scope, captureSignal
+  let turnStarted = false
   let closed = false
   const f = await fixture(t, async function* () {}, {
     runChanges: {
       beginMany: () => ({
         ready: async () => {},
-        capture: async () => {
+        capture: async (signal, input) => {
+          scope = input
+          captureSignal = signal
           captures++
         },
         finish: async () => null,
@@ -4894,6 +5339,7 @@ test('cancel skips discarded change collection but still awaits handle release',
             ref: { sessionId: 'session', id: 'input' },
           }
           yield { type: 'turn', runId: 'run', turnId: 'turn' }
+          turnStarted = true
           if (!signal.aborted)
             await new Promise((resolve) =>
               signal.addEventListener('abort', resolve, { once: true })
@@ -4910,10 +5356,13 @@ test('cancel skips discarded change collection but still awaits handle release',
   const port = f.runtime.resolve('session')
   const run = port.submit(request(f.workspace))
   await run.accepted
+  await until(() => turnStarted)
   const receipt = await port.cancel()
   await run.completed
   assert.equal(receipt.aborted, true)
-  assert.equal(captures, 0, '停止后不展示改动卡，不应读取完整历史')
+  await until(() => captures === 1)
+  assert.deepEqual(scope, { turnIds: ['turn'] })
+  assert.equal(captureSignal.aborted, false)
   assert.equal(closed, true)
 })
 

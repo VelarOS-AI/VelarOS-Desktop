@@ -42,6 +42,8 @@ export interface ConversationScriptProjection {
   /** 已落定的标准进程结果，恢复会话后仍可查看。 */
   processOutput?: string
   processOutputTruncated?: boolean
+  /** 预检修复摘要；不拼接进源代码或进程输出。 */
+  repairNote?: string
   /** 这次执行落定的能力调用，按发出顺序；观察卡是最近一次观察运行的调用。 */
   calls: ActInvocationSummary[]
   /** 脚本本身失败（导入、检查或运行错误）的原因；观察卡还包括登记被拒与最近一次运行失败。 */
@@ -91,6 +93,10 @@ export function isConversationScriptProjection(
     !isString(value.source) ||
     value.source.length > ConversationScriptSourceMaxChars ||
     !isBoolean(value.sourceTruncated) ||
+    !(
+      isUndefined(value.repairNote) ||
+      (isString(value.repairNote) && value.repairNote.length <= 160)
+    ) ||
     !(isUndefined(value.blobName) || isString(value.blobName)) ||
     !(
       isUndefined(value.processOutput) ||

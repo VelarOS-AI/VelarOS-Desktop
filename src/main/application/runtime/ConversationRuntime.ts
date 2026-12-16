@@ -73,6 +73,7 @@ import {
 } from '../state/ConversationSessionStore'
 import type { ProductAnalyticsMetricsApi } from '../state/ProductAnalyticsMetrics'
 
+import type { ComputerControl } from './ComputerControl'
 import { ConversationAgentBoard } from './ConversationAgents'
 import { ConversationAnalytics } from './ConversationAnalytics'
 import { ConversationCommandOutputBoard } from './ConversationCommandOutput'
@@ -129,6 +130,7 @@ interface ConversationStreamSink {
 
 /** Desktop 为当前 Platform 主聊天提供的依赖。 */
 interface ConversationRuntimeOptions extends WorkspaceSessionOptions {
+  computer?: ComputerControl
   handoff(
     sessionId: string,
     directory: string,
@@ -887,6 +889,9 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     }
     const startedAt = Date.now()
     const sink = this.options.stream(request.sessionId, (error) => run.controller.abort(error))
+    const control = this.options.computer?.open(signal, request.locale, () => {
+      if (this.active.get(request.sessionId) === run) void this.cancel(request.sessionId)
+    })
     // 回合 → 所属运行；回合边界与收尾按它读追踪。
     const turns = new Map<string, string>()
     const delivered = new Map<string, string>()
@@ -931,6 +936,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     )
     let admitted = false
     let failure: unknown
+    // 停止路径在句柄关闭前采过一次改动后，后台不能再采一次，否则会读空并覆盖已采集的提交。
+    let capturedBeforeHandleClose = false
     let goal: Nullable<GoalState> = null
     let changes: Nullable<ConversationRunChangesTrack> = null
     try {
@@ -1163,6 +1170,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           await sink.flush()
           return results
         },
+        computer: control?.port,
         showAgentEvent: (job, event) => agents.live(job, event),
         locale: request.locale,
         executionModes: request.executionModes,
@@ -1234,6 +1242,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       // 错误统一留到资源关闭后通过同一流发出终态。
       failure = AppError.from(error)
     } finally {
+      await control?.close()
       thinking.flush()
       traces.stop()
       try {
@@ -1278,6 +1287,23 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         const handle = run.handle
         run.handle = undefined
         await Promise.allSettled(this.handleOperations.get(run) ?? [])
+        // 用户停止时执行信号已取消；句柄一关就读不到追踪，必须在关闭前按原回合采一次改动。
+        if (
+          changes &&
+          admitted &&
+          turns.size > 0 &&
+          (signal.aborted || run.presentation?.status === 'cancelled')
+        ) {
+          try {
+            await changes.capture(new AbortController().signal, { turnIds: [...turns.keys()] })
+            capturedBeforeHandleClose = true
+          } catch (error) {
+            Log.tag('ConversationRuntime').warn('停止后采集项目改动失败', {
+              error,
+              sessionId: request.sessionId,
+            })
+          }
+        }
         await handle?.close()
       } catch (error) {
         Log.tag('ConversationRuntime').warn('收尾时关闭会话失败', {
@@ -1293,11 +1319,13 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     if (changes) {
       const track = changes
       const runId = lastTurn ? toNullable(turns.get(lastTurn)) : null
-      let collect = admitted && !signal.aborted && run.presentation?.status !== 'cancelled'
-      // 在释放执行权之前读取本轮的事务回执，随后在后台整理补丁。
-      if (collect && runId) {
+      const scope = { turnIds: [...turns.keys()] }
+      const stopped = signal.aborted || run.presentation?.status === 'cancelled'
+      let collect = admitted && scope.turnIds.length > 0
+      // 正常收尾先固定事务；用户停止时执行信号已取消，交给独立只读 worker 按原回合采集。
+      if (collect && runId && !stopped) {
         try {
-          await track.capture(signal, { turnIds: [...turns.keys()] })
+          await track.capture(signal, scope)
         } catch (error) {
           Log.tag('ConversationRunChanges').caught('运行结束时改动采集失败', error)
           collect = false
@@ -1308,6 +1336,11 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         try {
           if (!collect || !runId) return
           backgroundSignal.throwIfAborted()
+          // 停止时的改动已在句柄关闭前采到，这里重采会读空并覆盖它。
+          if (stopped && !capturedBeforeHandleClose) {
+            await track.capture(backgroundSignal, scope)
+            backgroundSignal.throwIfAborted()
+          }
           const projection = await track.finish(runId, true, backgroundSignal)
           if (!projection) return
           backgroundSignal.throwIfAborted()

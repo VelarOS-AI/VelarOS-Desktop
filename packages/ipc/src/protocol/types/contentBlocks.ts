@@ -40,6 +40,7 @@ const ContentBlockValidators: Readonly<Record<string, BlockValidator>> = {
     (isNull(value.error) || isString(value.error)) &&
     (isNull(value.durationMs) || isNonnegativeNumber(value.durationMs)) &&
     optionalFields(value, ['processOutput', 'blobName'], isString) &&
+    optionalFields(value, ['repairNote'], isString) &&
     optionalFields(value, ['processOutputTruncated'], isBoolean) &&
     optionalFields(value, ['startedAt'], isFiniteNumber) &&
     isArray(value.calls) &&

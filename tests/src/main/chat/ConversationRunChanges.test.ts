@@ -15,6 +15,62 @@ const Second = join(Root, 'second')
 
 const diff = '--- a/a.ts\n+++ b/a.ts\n@@ -1,1 +1,1 @@\n-before\n+after'
 
+void test('父目录绑定时收集子仓库补丁，沿用绑定别名且不混入同前缀目录与历史重试', async () => {
+  let records = [invocation('old', { root: Second })]
+  const track = createConversationRunChanges().begin('s', Root, '/registered')
+  await track.ready(new AbortController().signal, async () => page('s', records))
+  records = [
+    invocation('retry', { root: Second, transactionId: 'old' }),
+    invocation('outside', { root: `${Root}-other` }),
+    invocation('escape', { root: Second, changedFiles: ['../bad.ts'] }),
+    invocation('new', { root: Second, fileStats: { 'a.ts': { additions: 4, deletions: 2 } } }),
+    invocation('duplicate', { root: Second, transactionId: 'new' }),
+  ]
+  await track.capture()
+  const result = await track.finish('run', true)
+  assert.ok(result)
+  assert.equal(isConversationRunChangesProjection(JSON.parse(JSON.stringify(result))), true)
+  const files = result.projects.flatMap((project) => project.files)
+  assert.equal(files.length, 1)
+  const [file] = files
+  assert.equal(file.root, '/registered')
+  assert.equal(file.path, 'second/a.ts')
+  assert.equal(file.additions, 4)
+  assert.equal(file.deletions, 2)
+  assert.equal(file.patches.length, 1)
+  assert.match(file.patches[0], /\+\+\+ b\/second\/a\.ts/)
+  assert.match(file.patches[0], /\+after/)
+})
+
+void test('嵌套绑定选择最深绑定，子目录和直接提交的同一文件合并统计', async () => {
+  const track = createConversationRunChanges().beginMany('s', [
+    { root: Second, rootPath: '/nested' },
+    { root: Root, rootPath: '/outer' },
+  ])
+  let records: Invocation[] = []
+  await track.ready(new AbortController().signal, async () => page('s', records))
+  records = [
+    invocation('sub', { root: join(Second, 'src') }),
+    invocation('direct', {
+      root: Second,
+      changedFiles: ['src/a.ts'],
+      diff: diff.replaceAll('a.ts', 'src/a.ts'),
+    }),
+    invocation('other', { root: join(Root, 'other') }),
+  ]
+  await track.capture()
+  const result = await track.finish('run', true)
+  assert.deepEqual(
+    result?.projects.flatMap((project) =>
+      project.files.map((file) => [file.root, file.path, file.additions, file.patches.length])
+    ),
+    [
+      ['/nested', 'src/a.ts', 2, 2],
+      ['/outer', 'other/a.ts', 1, 1],
+    ]
+  )
+})
+
 void test('同一真实项目的绑定别名共用一份提交分组', async () => {
   let records: Invocation[] = []
   const track = createConversationRunChanges().beginMany('s', [

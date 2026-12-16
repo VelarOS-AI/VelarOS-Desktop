@@ -1634,6 +1634,38 @@ void describe('CloudAccountService startup request sharing', () => {
     await assert.rejects(service.submitFeedback(feedback), { code: 'AUTH' })
   })
 
+  void test('public preview updates need no account and retain range headers', async () => {
+    const requests: JsonRequestOptions[] = []
+    const fetchImpl = (async (_input: string | URL | Request, init?: RequestInit) => {
+      const headers = new Headers(init?.headers)
+      assert.equal(headers.get('range'), 'bytes=5-')
+      assert.equal(headers.has('authorization'), false)
+      return new Response('body', { status: 206 })
+    }) as typeof fetch
+    const service = createService(
+      async () => {
+        throw new Error('public update must not load an account')
+      },
+      async (options) => {
+        requests.push(options)
+        return { channel: 'canary', updatePolicy: 'optional', artifacts: [] }
+      },
+      fetchImpl
+    )
+    const catalog = await service.getCurrentSoftwareReleases({
+      channel: 'canary',
+      platform: 'darwin',
+      arch: 'arm64',
+    })
+    assert.equal(requests.length, 1)
+    assert.equal(requests[0]?.headers?.Authorization, undefined)
+    const result = await service.fetchSoftwareReleaseArtifact(
+      { channel: 'canary', baseUrl: catalog.baseUrl, downloadPath: '/v1/releases/download/test' },
+      { headers: { Range: 'bytes=5-' } }
+    )
+    assert.equal(result.status, 206)
+  })
+
   void test('authenticates canary update catalog and strips credentials before GitHub download', async () => {
     const jsonRequests: JsonRequestOptions[] = []
     const fetchRequests: Array<{ url: string; authorization: Nullable<string> }> = []
@@ -1644,6 +1676,8 @@ void describe('CloudAccountService startup request sharing', () => {
       const url = input instanceof Request ? input.url : input.toString()
       const headers = new Headers(init?.headers)
       fetchRequests.push({ url, authorization: headers.get('authorization') })
+      if (url.startsWith('https://cloud.example.com/api/') && !headers.has('authorization'))
+        return new Response(null, { status: 401 })
       if (url.startsWith('https://cloud.example.com/api/'))
         return new Response(null, {
           status: 302,
@@ -1657,6 +1691,7 @@ void describe('CloudAccountService startup request sharing', () => {
       async () => Session,
       async (options) => {
         jsonRequests.push(options)
+        if (!options.headers?.Authorization) throw new AppError('AUTH', '需要登录')
         return { channel: 'canary', updatePolicy: 'optional', artifacts: [] }
       },
       fetchImpl
@@ -1674,8 +1709,10 @@ void describe('CloudAccountService startup request sharing', () => {
     })
 
     assert.equal(response.status, 200)
-    assert.equal(jsonRequests[0]?.headers?.Authorization, `Bearer ${Session.accessToken}`)
+    assert.equal(jsonRequests[0]?.headers?.Authorization, undefined)
+    assert.equal(jsonRequests[1]?.headers?.Authorization, `Bearer ${Session.accessToken}`)
     assert.deepEqual(fetchRequests, [
+      { url: 'https://cloud.example.com/api/v1/releases/download/artifact-1', authorization: null },
       {
         url: 'https://cloud.example.com/api/v1/releases/download/artifact-1',
         authorization: `Bearer ${Session.accessToken}`,

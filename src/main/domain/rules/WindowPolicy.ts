@@ -45,7 +45,7 @@ export function resolveManagedWindowFrameOptions(
   return platform === 'darwin' ? { titleBarStyle: 'hiddenInset' } : { autoHideMenuBar: true }
 }
 
-type VelarWindowKind = 'main' | 'browser' | 'web-search'
+type VelarWindowKind = 'main' | 'browser' | 'web-search' | 'computer-overlay'
 
 interface VelarWindowIdentity {
   kind: VelarWindowKind

@@ -16,6 +16,8 @@ import type { VelarHookRuntimeApi } from '@main/adapters/hooks/VelarHookRuntime'
 import { withHookStreamEvents } from '../../adapters/hooks/HookStreamEvents'
 import { ChatStreamBridge } from '../../adapters/ipc/ChatStreamBridge'
 import { typedIpc } from '../../adapters/ipc/IpcTransport'
+import { showComputerOverlay } from '../../adapters/windows/ComputerOverlay'
+import { ComputerControl } from '../../application/runtime/ComputerControl'
 import { createConversationConfiguration } from '../../application/runtime/ConversationConfiguration'
 import { createConversationMediaCatalog } from '../../application/runtime/ConversationMediaCatalog'
 import { createConversationRuntime } from '../../application/runtime/ConversationRuntime'
@@ -103,7 +105,7 @@ export function assembleConversation(deps: {
     access: deps.access,
     analytics: productAnalyticsMetrics,
     features: deps.features,
-    computer: deps.computer,
+    computer: deps.computer ? new ComputerControl(deps.computer, showComputerOverlay) : undefined,
     mediaCatalog: createConversationMediaCatalog({
       readSystem: () => deps.configService.systemConfig,
       providerCatalog: deps.providerCatalog,

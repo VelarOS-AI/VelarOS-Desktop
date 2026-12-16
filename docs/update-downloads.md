@@ -11,3 +11,12 @@ Desktop 在用户数据目录的 `update-downloads/` 中保留下载前缀。缓
 Windows 安装结束后，系统控制台宿主中的 PowerShell 在 worker 存活时核对独立 Node 路径并持有真实进程句柄。双方确认交接后，原生进程等待该句柄退出，原子发布按 job 身份、helper 路径与工作根绑定的终态，最后按本次 restart 意图启动应用。Runtime 只消费对应任务的终态，不用 PID 存活探测授权回收，也不再使用单槽通知文件；准备失败或任务替换仍由已取得 ChildProcess close 的父进程发布终态。未完成交接的记录保留资源；失败时尚未恢复的 previous 备份不会删除，已安装版本不匹配时也保留。回收失败留下该任务回执供下次重试，两个目录均回收后才删除最后的凭据。
 
 共享下载层覆盖 Windows ZIP、macOS ZIP 和 Linux AppImage；原生安装仍由各平台既有更新器完成。当前回归在 Windows 上运行 HTTP 断开、暂停、范围回退、坏范围、坏摘要及服务重建续传；退出句柄、终态发布与重启由复制的 Node、系统 PowerShell 和无窗口原生夹具验证，不启动用户应用或制作安装包。ZIP 校验与目录回滚仍是可移植测试；macOS/Linux 原生安装与打包升级须在对应平台另行验收。
+
+## 更新通道分层
+
+- **Desktop 只发两条通道：`stable` 与 `canary`。** 构建期由 `VELAROS_DESKTOP_UPDATE_CHANNEL` 注入，
+  缺省为 `stable`；取值不在集合内时构建直接失败，避免 canary 包被静默当成 stable 出厂。
+- **Workbench 另有 `beta` 档**，属于运行时可选的更新通道。两端对预发布的判定一致：
+  `channel !== 'stable'` 即允许预发布，`stable` 才要求签名与公证。
+- Desktop 只取自己构建写入的那条通道，因此 Workbench 的 `beta` 发布物不会被 Desktop 消费。
+  新增通道需要同时改构建注入、安装包校验和发布流水线，不能只放宽解析。

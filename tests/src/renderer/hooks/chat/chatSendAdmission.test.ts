@@ -98,6 +98,59 @@ void test('sending from the welcome page materializes its placeholder instead of
   )
 })
 
+void test('a settled failed run starts a fresh turn instead of a guidance turn', async () => {
+  const requests: ChatSendRequest[] = []
+  const f = fixture({
+    sendRequest: async (request) => {
+      requests.push(request)
+    },
+  })
+  const interrupted = { runId: 'run-1', turnId: 'turn-1' }
+  updateChatSession(f.session.id, (session) => ({
+    ...session,
+    runtime: { ...session.runtime, status: 'failed' },
+    messages: [
+      {
+        id: 'message-1',
+        role: 'user',
+        conversationKind: 'turn-input',
+        blocks: [{ type: 'text', text: '原始任务' }],
+        timestamp: 1,
+        ...interrupted,
+      },
+      {
+        id: 'message-2',
+        role: 'assistant',
+        conversationKind: 'assistant-output',
+        blocks: [{ type: 'text', text: '接口中断' }],
+        timestamp: 2,
+        ...interrupted,
+      },
+    ],
+    messageRunMarkers: [
+      {
+        messageId: 'message-2',
+        status: 'failed',
+        detail: null,
+        turnCount: 1,
+        turnKind: 'turn',
+        timestamp: 2,
+      },
+    ],
+  }))
+
+  assert.equal(
+    await f.send(submission({ displayText: '继续推进' }), { sessionId: f.session.id }),
+    true
+  )
+  assert.equal(requests.length, 1)
+  // 继续发消息必须进入新的一轮，不能复用已结束轮次，否则只能拿回文字确认。
+  assert.notEqual(requests[0]!.message.turnId, interrupted.turnId)
+  const latest = getChatState().sessions.find((session) => session.id === f.session.id)!
+  const userMessage = latest.messages.filter((message) => message.role === 'user').at(-1)!
+  assert.equal(userMessage.conversationKind, 'turn-input')
+})
+
 void test('send returns true only when the real accepted IPC promise resolves', async () => {
   const accepted = gate()
   const reached = gate()

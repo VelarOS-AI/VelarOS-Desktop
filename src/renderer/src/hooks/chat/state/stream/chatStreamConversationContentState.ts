@@ -168,6 +168,7 @@ function applyConversationScriptToSession(session: ChatSession, payload: unknown
     sourceTruncated,
     processOutput,
     processOutputTruncated,
+    repairNote: payload.repairNote,
     calls: payload.calls.map((call) => ({
       module: call.moduleId,
       operation: call.operation,

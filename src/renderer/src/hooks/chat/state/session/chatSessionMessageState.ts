@@ -12,7 +12,7 @@ import { type AppError } from '@velaros-ai/velaros/core/error'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { translateMessage } from '@/i18n/core/i18n.shared'
 
-import type { ChatMessage, ChatSession } from '../../runtime/models/chatTypes'
+import type { ChatMessage } from '../../runtime/models/chatTypes'
 
 import { createAssistantTextMessage } from './chatSessionFactories'
 
@@ -41,15 +41,6 @@ export function resolveNewUserMessageConversationKind(
   return isGuidance || continuesInterruptedRun ? 'run-guidance' : 'turn-input'
 }
 
-/** 只有正常完成才结束一轮；失败或中止后的下一条用户消息继续当前轮。 */
-export function shouldContinueInterruptedConversation(
-  session: Pick<ChatSession, 'messageRunMarkers' | 'runtime'>
-): boolean {
-  const latestMarker = last(session.messageRunMarkers)
-  const status = latestMarker?.status ?? session.runtime.status
-  return status === 'failed' || status === 'aborted'
-}
-
 function isConnectionInterruptedError(error: AppError, message: string): boolean {
   const code = error.code.toLowerCase()
   const normalized = message.toLowerCase()
@@ -67,7 +58,16 @@ function isConnectionInterruptedError(error: AppError, message: string): boolean
     normalized.includes('connection closed') ||
     normalized.includes('connection lost') ||
     normalized === 'terminated' ||
-    normalized.includes('typeerror: terminated')
+    normalized.includes('typeerror: terminated') ||
+    isProviderHeartbeatPayload(normalized)
+  )
+}
+
+/** 服务商心跳帧被当成响应时，用户看到的是「连接中断」，而不是一段 schema 诊断。 */
+function isProviderHeartbeatPayload(message: string): boolean {
+  return (
+    /"(?:type|event)"\s*:\s*"(?:ping|heartbeat|keep-?alive)"/u.test(message) &&
+    (message.includes('invalid_union') || message.includes('invalid input'))
   )
 }
 

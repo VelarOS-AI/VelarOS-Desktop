@@ -1,4 +1,4 @@
-import { isAbsolute, normalize } from 'node:path'
+import { isAbsolute, normalize, relative, sep } from 'node:path'
 
 import { formatPatch, parsePatch } from 'diff'
 
@@ -86,6 +86,21 @@ class RunChanges implements ConversationRunChangesTrack {
     this.roots = new Map(roots.map(({ root, rootPath }) => [rootKey(root), rootPath]))
   }
 
+  /** 回执给出事务真实根，不一定就是注册目录。只向上匹配路径段，保留注册别名与子路径大小写。 */
+  private bindingFor(directory: string): Nullable<{ root: string; prefix: string }> {
+    if (!isAbsolute(directory) || directory.includes('\0')) return null
+    const exact = this.roots.get(rootKey(directory))
+    if (exact) return { root: exact, prefix: '' }
+    let match: Nullable<{ root: string; prefix: string }> = null
+    for (const [parent, root] of this.roots) {
+      const suffix = relative(parent, directory)
+      if (isAbsolute(suffix) || suffix === '..' || suffix.startsWith(`..${sep}`)) continue
+      const prefix = suffix ? `${suffix.split(sep).join('/')}/` : ''
+      if (!match || prefix.length < match.prefix.length) match = { root, prefix }
+    }
+    return match
+  }
+
   public async ready(
     signal: AbortSignal,
     read: TraceReader,
@@ -105,7 +120,7 @@ class RunChanges implements ConversationRunChangesTrack {
       signal.throwIfAborted()
       for (const { sessionId, invocation } of records) {
         const commit = readCommit(sessionId, invocation)
-        if (commit && this.roots.has(rootKey(commit.root)))
+        if (commit && this.bindingFor(commit.root))
           this.previousTransactions.add(commit.transactionKey)
         else this.previousInvocations.add(`${sessionId}:${invocation.id}`)
       }
@@ -133,11 +148,7 @@ class RunChanges implements ConversationRunChangesTrack {
       const commits = new Map(this.commits.map((commit) => [commit.key, commit]))
       for (const { sessionId, invocation } of records) {
         const commit = readCommit(sessionId, invocation)
-        if (
-          commit &&
-          !this.previousInvocations.has(commit.key) &&
-          this.roots.has(rootKey(commit.root))
-        )
+        if (commit && !this.previousInvocations.has(commit.key) && this.bindingFor(commit.root))
           commits.set(commit.key, commit)
       }
       this.commits = [...commits.values()]
@@ -169,10 +180,12 @@ class RunChanges implements ConversationRunChangesTrack {
       // 重试可能有新调用号，同一事务在本轮和历史记录中只计一次。
       if (seen.has(commit.transactionKey)) continue
       seen.add(commit.transactionKey)
-      const root = this.roots.get(rootKey(commit.root))!
-      const patches = splitPatches(commit.patchOmitted ? '' : commit.diff)
-      for (const path of commit.paths) {
-        if (!safePath(path)) continue
+      const { root, prefix } = this.bindingFor(commit.root)!
+      const patches = splitPatches(commit.patchOmitted ? '' : commit.diff, prefix)
+      // 统计与版本键沿用回执原路径，卡片身份和打开路径相对于绑定根。
+      for (const local of commit.paths) {
+        const path = prefix + local
+        if (!safePath(local) || !safePath(path)) continue
         const key = `${root}\0${path}`
         let file = files.get(key)
         const isFirstChange = !file
@@ -195,18 +208,18 @@ class RunChanges implements ConversationRunChangesTrack {
           files.set(key, file)
         }
         // 状态只表述独立操作；多次操作不伪装为首尾净状态。
-        if (isFirstChange && path in commit.newRevisions) {
-          const added = !(path in commit.oldRevisions)
-          const deleted = commit.newRevisions[path] === 'deleted'
+        if (isFirstChange && local in commit.newRevisions) {
+          const added = !(local in commit.oldRevisions)
+          const deleted = commit.newRevisions[local] === 'deleted'
           file.status = deleted ? 'deleted' : added ? 'added' : 'modified'
         } else file.status = 'modified'
         if (commit.patchOmitted) file.patchOmitted = true
-        const stats = commit.fileStats[path]
+        const stats = commit.fileStats[local]
         if (stats) {
           file.additions += stats.additions
           file.deletions += stats.deletions
-        } else if (!patches.has(path)) file.statsOmitted = true
-        const filePatches = patches.get(path) ?? []
+        } else if (!patches.has(local)) file.statsOmitted = true
+        const filePatches = patches.get(local) ?? []
         if (!stats)
           for (const patch of filePatches) {
             file.additions += patch.additions
@@ -468,7 +481,8 @@ function safePath(path: string): boolean {
   )
 }
 function splitPatches(
-  diff: string
+  diff: string,
+  prefix: string
 ): Map<string, Array<{ text: string; additions: number; deletions: number }>> {
   const result = new Map<string, Array<{ text: string; additions: number; deletions: number }>>()
   if (!diff) return result
@@ -476,6 +490,10 @@ function splitPatches(
     for (const patch of parsePatch(diff)) {
       const path = patch.newFileName?.replace(/^b\//u, '')
       if (!path || !safePath(path)) continue
+      if (prefix) {
+        if (patch.oldFileName === 'a/' + path) patch.oldFileName = 'a/' + prefix + path
+        patch.newFileName = 'b/' + prefix + path
+      }
       const lines = patch.hunks.flatMap((hunk) => hunk.lines)
       const parts = result.get(path) ?? []
       parts.push({
