@@ -11,6 +11,9 @@ import type { ConversationForkHistoryPage } from '../../domain/types/Conversatio
 
 export const ConversationForkHistoryModuleId = 'velaros:branch-history'
 
+/** 一页最多返回多少条；超出时静默收窄。 */
+const MaxPageItems = 20
+
 const Surface = {
   specifier: ConversationForkHistoryModuleId,
   namespace: 'branchHistory',
@@ -31,7 +34,7 @@ const Surface = {
         type: 'object',
         properties: {
           beforeIndex: { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER },
-          count: { type: 'integer', minimum: 1, maximum: 20 },
+          count: { type: 'integer', minimum: 1 },
         },
         additionalProperties: false,
       },
@@ -60,10 +63,11 @@ export function createConversationForkHistoryModule(
         if (call.invocation.sessionId !== sessionId)
           throw new AppError('PERMISSION', 'Inherited history belongs to the current chat.')
         call.recordEffect('none')
+        // 一页条数超过上限时静默收窄，不回错误；多要的部分按 beforeIndex 继续翻。
         return read(
           sessionId,
           Math.min(input.beforeIndex ?? prefixEnd, prefixEnd),
-          input.count ?? 8,
+          Math.min(input.count ?? MaxPageItems, MaxPageItems),
           call.signal
         )
       },
