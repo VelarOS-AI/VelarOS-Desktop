@@ -7,7 +7,7 @@ import { Log } from '@velaros-ai/velaros/core'
 import { resolveConversationMediaFile } from '../../infrastructure/storage/ConversationMediaFiles'
 
 const Scheme = 'velaros-media'
-const AssetPath = /^\/([a-f0-9]{32})\/([a-f0-9-]{36}\.(?:png|mp4|mp3))$/u
+const AssetPath = /^\/([a-f0-9]{32})\/([a-f0-9-]{36}\.(?:png|jpe?g|webp|gif|mp4|mp3))$/u
 
 export function registerConversationMedia(): void {
   protocol.registerSchemesAsPrivileged([

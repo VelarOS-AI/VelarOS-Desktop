@@ -113,6 +113,8 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
     prompts: readonly string[],
     signal: AbortSignal
   ): Promise<ConversationMediaOutcome[]>
+  /** 把本机已有的图片直接显示到当前聊天，一张一条路径。 */
+  showImage?(paths: readonly string[], signal: AbortSignal): Promise<ConversationMediaOutcome[]>
   /** 把 Node 执行进程跑着时吐出的输出画到它所在的脚本卡上。 */
   showCommandOutput(output: NodeExecutionOutput): void
   /** 子任务沿同一产品投影显示实时正文、思考和脚本。 */

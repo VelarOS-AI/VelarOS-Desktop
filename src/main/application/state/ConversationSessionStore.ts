@@ -43,6 +43,9 @@ export interface ConversationContextRead {
 
 const GeneratedMediaExtensions = new Map([
   ['image/png', 'png'],
+  ['image/jpeg', 'jpg'],
+  ['image/webp', 'webp'],
+  ['image/gif', 'gif'],
   ['video/mp4', 'mp4'],
   ['audio/mpeg', 'mp3'],
 ])

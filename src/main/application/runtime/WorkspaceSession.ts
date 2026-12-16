@@ -91,6 +91,11 @@ import { bindContextPerson } from '../state/ConversationContextOwners'
 import { createConversationBrowserModules } from './ConversationBrowserModules'
 import { type ConversationContextDependencies, ConversationContexts } from './ConversationContexts'
 import { LoginConfirmation } from './ConversationInteractions'
+import {
+  ConversationDisplayCapability,
+  MaxShownImages,
+} from '../../domain/rules/ConversationDisplayCapability'
+
 import type { ConversationMediaCatalog } from './ConversationMediaCatalog'
 import {
   createConversationMediaModule,
@@ -204,6 +209,32 @@ export class WorkspaceSession {
             catalog: this.dependencies.mediaCatalog,
             generate: options.generateMedia,
             assertCurrent: () => options.assertCurrent(),
+          })
+        )
+      if (options.showImage)
+        modules.push(
+          createCapabilityModule({
+            surface: ConversationDisplayCapability,
+            instanceId: options.sessionId,
+            context: (call) => call,
+            implementation: {
+              showImage: async (
+                input: { paths: readonly string[] },
+                call: {
+                  signal: AbortSignal
+                  recordEffect(effect: 'none' | 'unknown' | 'committed'): void
+                }
+              ) => {
+                options.assertCurrent()
+                if (!input.paths.length || input.paths.length > MaxShownImages)
+                  throw new AppError('VALIDATION', `Provide 1–${MaxShownImages} image paths.`)
+                call.recordEffect('unknown')
+                const results = await options.showImage!(input.paths, call.signal)
+                if (results.some((result) => result.status === 'ready'))
+                  call.recordEffect('committed')
+                return results
+              },
+            },
           })
         )
       const shell = this.dependencies.shells.host(shellRoot)
