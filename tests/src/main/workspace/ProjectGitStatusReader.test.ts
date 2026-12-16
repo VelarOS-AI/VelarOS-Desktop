@@ -156,4 +156,25 @@ void describe('project git status reader', () => {
       await rm(workspace, { recursive: true, force: true })
     }
   })
+
+  void test('a folder holding several repositories reports each of them', async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'velaros-multi-repo-')))
+    try {
+      for (const name of ['alpha', 'beta']) {
+        const directory = join(root, name)
+        await mkdir(directory, { recursive: true })
+        await exec('git', ['init'], { cwd: directory })
+        await writeFile(join(directory, 'a.txt'), 'x')
+      }
+      const status = await reader(gitRunner, root).read({ sessionId: SessionId, projectRoot: root })
+
+      assert.equal(status.repository, true)
+      assert.deepEqual(status.entries.map((entry) => entry.path).sort(), [
+        'alpha/a.txt',
+        'beta/a.txt',
+      ])
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
 })
