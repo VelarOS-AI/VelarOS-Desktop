@@ -145,6 +145,8 @@ import type {
   ChatHookBridgePingEvent,
   ChatHookFocusSessionEvent,
   ChatHookProvideGuidanceEvent,
+  ChatLoadRunChangesPatchRequest,
+  ChatLoadRunChangesPatchResponse,
   ChatLoadWorkerThreadDetailRequest,
   ChatLoadWorkerThreadDetailResponse,
   ChatSaveFolderRegistryRequest,
@@ -234,6 +236,9 @@ interface RendererIpcMethodTable {
   loadWorkerThreadDetail: (
     request: ChatLoadWorkerThreadDetailRequest
   ) => Promise<Result<ChatLoadWorkerThreadDetailResponse>>
+  loadRunChangesPatch: (
+    request: ChatLoadRunChangesPatchRequest
+  ) => Promise<Result<ChatLoadRunChangesPatchResponse>>
   listWorkingNotes: (request: ChatListWorkingNotesRequest) => Promise<Result<ChatWorkingNotesPage>>
   readWorkingNote: (request: ChatReadWorkingNoteRequest) => Promise<Result<RuntimeNoteContent>>
   onWorkingNotesChanged: (listener: (event: { sessionId: string }) => void) => () => void
@@ -463,6 +468,7 @@ export interface RendererIpcApi {
     | 'forkSession'
     | 'loadOlderMessages'
     | 'loadWorkerThreadDetail'
+    | 'loadRunChangesPatch'
     | 'listWorkingNotes'
     | 'readWorkingNote'
     | 'onWorkingNotesChanged'

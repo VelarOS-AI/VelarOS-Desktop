@@ -134,7 +134,10 @@ export function assembleConversation(deps: {
     browser: (request) => deps.browser.conversation(request.sessionId),
     externalBrowser: (sessionId) => deps.browser.externalConversation(`external:${sessionId}`),
     // 按本轮绑定项目归档主、子任务的提交补丁。
-    runChanges: createWorkerRunChanges(startRunChangesWorker),
+    runChanges: createWorkerRunChanges(
+      startRunChangesWorker,
+      storagePathService.getConversationRuntimeDir()
+    ),
     stream: (sourceSessionId, onRecoveryFailure) => {
       if (sourceSessionId.startsWith(ScheduledTaskSessionPrefix)) return silentScheduledTaskStream
       return withHookStreamEvents(

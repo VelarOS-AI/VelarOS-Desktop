@@ -12,7 +12,8 @@ import type {
 
 /** 工作线程读取提交追踪、整理补丁；主进程只接收有界投影。 */
 export function createWorkerRunChanges(
-  startWorker: (options: WorkerOptions) => Worker
+  startWorker: (options: WorkerOptions) => Worker,
+  runtimeDir: string
 ): ConversationRunChangesApi {
   const begin: ConversationRunChangesApi['beginMany'] = (sessionId, roots) => {
     let worker: Worker | undefined
@@ -59,7 +60,13 @@ export function createWorkerRunChanges(
       ready: async (signal, _read, context) => {
         if (!context || !roots.length) return
         worker = startWorker({
-          workerData: { sessionId, roots, dataDir: context.dataDir, binding: context.binding },
+          workerData: {
+            sessionId,
+            roots,
+            dataDir: context.dataDir,
+            binding: context.binding,
+            runtimeDir,
+          },
         })
         worker.on('message', (message: { id: number; value?: unknown; error?: string }) => {
           const receipt = pending.get(message.id)

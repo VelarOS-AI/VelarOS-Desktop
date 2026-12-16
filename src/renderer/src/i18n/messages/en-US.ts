@@ -618,6 +618,8 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     fileChangeSummaryCollapseProject: 'Collapse {project}',
     fileChangeSummaryUnavailable: 'Could not read commit receipts for this run',
     fileChangeSummaryPatchOmitted: 'Too large to keep a line-by-line diff',
+    fileChangeSummaryPatchLoading: 'Loading the line-by-line diff…',
+    fileChangeSummaryPatchUnavailable: 'Could not load the line-by-line diff',
     fileChangeSummaryMoreFiles: '{count} more files not listed',
     preflightProviderTitle: 'Current model provider is unavailable',
     preflightProviderMissingDescription:

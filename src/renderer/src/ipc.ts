@@ -131,6 +131,7 @@ export const rendererIpc = {
     forkSession: (request) => invokeIpc(IpcChannel.Chat_ForkSession, request),
     loadOlderMessages: (request) => invokeIpc(IpcChannel.Chat_LoadOlderMessages, request),
     loadWorkerThreadDetail: (request) => invokeIpc(IpcChannel.Chat_LoadWorkerThreadDetail, request),
+    loadRunChangesPatch: (request) => invokeIpc(IpcChannel.Chat_LoadRunChangesPatch, request),
     listWorkingNotes: (request) => invokeIpc(IpcChannel.Chat_ListWorkingNotes, request),
     readWorkingNote: (request) => invokeIpc(IpcChannel.Chat_ReadWorkingNote, request),
     onWorkingNotesChanged: (listener) => onIpc(IpcChannel.Chat_WorkingNotesChanged, listener),

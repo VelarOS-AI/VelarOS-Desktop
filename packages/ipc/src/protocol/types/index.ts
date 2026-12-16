@@ -354,6 +354,19 @@ export interface ChatLoadWorkerThreadDetailResponse {
   payloads: Record<string, string>
 }
 
+/** 按需读取某个文件在本轮提交里的逐行补丁。 */
+export interface ChatLoadRunChangesPatchRequest {
+  /** `sessionId/runId`，由本轮改动投影给出。 */
+  ref: string
+  root: string
+  path: string
+}
+
+export interface ChatLoadRunChangesPatchResponse {
+  /** 没有补丁、已回收或引用非法时为空。 */
+  patches: string[]
+}
+
 // ─── 流恢复快照 ─────────────────────────────────────────────────────────────────
 
 export interface ChatStreamSnapshotCursor {

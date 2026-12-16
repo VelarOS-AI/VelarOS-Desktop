@@ -7,12 +7,19 @@ import type { ChatStateStoreApi } from '../../application/state/ChatStateStore'
 
 import { type IpcAdapter, IpcEndpoint } from './IpcEndpoint'
 
+/** 只读补丁：引用非法、文件缺失或已回收都返回 null。 */
+interface RunChangesPatchReader {
+  read(ref: string, root: string, path: string): Promise<readonly string[] | null>
+}
+
 /** 历史查询与持久化服务的 IPC 注入。 */
 interface HistoryIpcOptions {
   service: HistoryServiceApi
   state: Pick<ChatStateStoreApi, 'loadOlderMessages' | 'loadWorkerThreadDetail'>
   folders: Pick<ChatFolderRegistryStoreApi, 'load'>
   search: SessionSearchServiceApi
+  /** 改动卡的补丁不在会话历史里，展开时按引用读取。 */
+  patches: RunChangesPatchReader
 }
 
 /** 历史查询 IPC 的注册与释放由应用统一管理。 */
@@ -61,6 +68,11 @@ class HistoryIpc extends IpcEndpoint implements IpcAdapter {
     this.handleResult(IpcChannel.Chat_LoadWorkerThreadDetail, (_event, request) =>
       this.options.state.loadWorkerThreadDetail(request.sessionId, request.threadId)
     )
+    this.handleResult(IpcChannel.Chat_LoadRunChangesPatch, async (_event, request) => ({
+      patches: [
+        ...((await this.options.patches.read(request.ref, request.root, request.path)) ?? []),
+      ],
+    }))
   }
 }
 

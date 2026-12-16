@@ -62,6 +62,8 @@ export enum IpcChannel {
   Chat_LoadOlderMessages = 'chat:load-older-messages',
   /** 按需加载子 Agent 执行线程详情。 */
   Chat_LoadWorkerThreadDetail = 'chat:load-worker-thread-detail',
+  /** 改动卡的逐行补丁按需读取：补丁不进会话历史。 */
+  Chat_LoadRunChangesPatch = 'chat:load-run-changes-patch',
   /** 列出当前工作区中由模型维护的受保护长期指令。 */
   Chat_ListWorkingNotes = 'chat:list-working-notes',
   Chat_ReadWorkingNote = 'chat:read-working-note',

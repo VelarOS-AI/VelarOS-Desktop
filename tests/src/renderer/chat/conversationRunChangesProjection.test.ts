@@ -13,9 +13,12 @@ import {
   conversationMessageRunChanges,
   projectProductConversationMessageForUi,
 } from '@/runtime/conversation/projectProductConversationForUi'
-import { buildMessageFileChangeSummaryModel } from '@/utils/chat/messageFileChangeSummary.utils'
+import {
+  buildDeferredFileDiffSummaries,
+  buildMessageFileChangeSummaryModel,
+} from '@/utils/chat/messageFileChangeSummary.utils'
 
-const Labels = { patchOmitted: 'Too large' }
+const Labels = { patchOmitted: 'Too large', patchLoading: 'Loading' }
 const edited: ConversationRunFileChange = {
   root: '/project',
   path: 'src/edited.ts',
@@ -80,6 +83,11 @@ void test('提交补丁投递至原运行，重放不重复写入', () => {
   for (const invalid of [
     { ...changes, projects: 'bad' },
     { root: '/project', capturedAt: 100, files: [edited] },
+    // 补丁既内联又给了盘上引用：两种来源并存不认。
+    {
+      ...changes,
+      projects: [{ ...changes.projects[0]!, files: [{ ...edited, patchRef: 'session-1/run-1' }] }],
+    },
   ])
     assert.equal(applyNoticeToSession(started, notice({ ...invalid, runId: 'run-1' })), started)
 })
@@ -136,4 +144,32 @@ void test('正文和统计的缺席分别显示', () => {
   assert.equal(model.entries[0]?.addedLabel, '+?')
   assert.equal(model.entries[0]?.diffSummaries[0]?.rows[0]?.text, Labels.patchOmitted)
   assert.deepEqual(buildMessageFileChangeSummaryModel(null, Labels).entries, [])
+})
+
+void test('补丁另存到盘上时先给占位，展开再按引用取回', () => {
+  const stored: ConversationRunFileChange = { ...edited, patches: [], patchRef: 'session-1/run-1' }
+  const model = buildMessageFileChangeSummaryModel(
+    { files: [stored], omittedFiles: 0, error: null },
+    Labels
+  )
+  assert.deepEqual(model.deferred, [
+    {
+      key: JSON.stringify(['/project', 'src/edited.ts']),
+      ref: 'session-1/run-1',
+      root: '/project',
+      path: 'src/edited.ts',
+      additions: 1,
+      deletions: 1,
+      binary: false,
+    },
+  ])
+  assert.equal(model.entries[0]?.diffSummaries[0]?.rows[0]?.text, Labels.patchLoading)
+  assert.equal(model.totalAdded, 1)
+  const summaries = buildDeferredFileDiffSummaries(model.deferred[0]!, [
+    '--- a/src/edited.ts\n+++ b/src/edited.ts\n@@ -1 +1 @@\n-before\n+after\n',
+  ])
+  assert.deepEqual(
+    summaries[0]?.rows.map((row) => row.text),
+    ['before', 'after']
+  )
 })

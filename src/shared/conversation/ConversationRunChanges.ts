@@ -20,8 +20,13 @@ type ConversationRunFileStatus = 'added' | 'deleted' | 'modified'
 export interface ConversationRunFileChange {
   /** 多项目汇总的所属根。 */
   root: string
-  /** 按提交顺序保留逐次补丁。 */
+  /** 按提交顺序保留逐次补丁；补丁另存到盘上时为空。 */
   patches: string[]
+  /**
+   * 补丁已另存到盘上时的引用（`sessionId/runId`）。带它的文件 `patches` 为空，
+   * 卡片展开时再按需读取，会话历史不再背着补丁体积。
+   */
+  patchRef?: LooseOptional<string>
   /** 相对项目根、`/` 分隔。 */
   path: string
   status: ConversationRunFileStatus
@@ -67,6 +72,8 @@ export const ConversationRunChangesLimits = Object.freeze({
   patchLinesPerFile: 4000,
   patchCharsPerFile: 256 * 1024,
   patchCharsTotal: 1024 * 1024,
+  /** 补丁引用只是两段标识，比路径上限小得多。 */
+  patchRefChars: 200,
   errorChars: 500,
 })
 
@@ -141,7 +148,9 @@ function isRunFileChange(value: unknown): value is ConversationRunFileChange {
     isBoolean(value.binary) &&
     isBoolean(value.patchOmitted) &&
     isBoolean(value.statsOmitted) &&
+    isPatchRef(value.patchRef) &&
     isArray(value.patches) &&
+    (isEmpty(value.patches) || isMissing(value.patchRef)) &&
     (isEmpty(value.patches) ||
       value.additions + value.deletions <= ConversationRunChangesLimits.patchLinesPerFile) &&
     value.patches.every(
@@ -149,6 +158,16 @@ function isRunFileChange(value: unknown): value is ConversationRunFileChange {
         isNonBlankString(patch) && patch.length <= ConversationRunChangesLimits.patchCharsPerFile
     )
   )
+}
+
+/** 引用可以没有；有就必须是一段有界标识，不认路径形状。 */
+function isPatchRef(value: unknown): boolean {
+  if (isMissing(value)) return true
+  return isNonBlankString(value) && value.length <= ConversationRunChangesLimits.patchRefChars
+}
+
+function isMissing(value: unknown): boolean {
+  return value === undefined || isNull(value)
 }
 
 function isCount(value: unknown): value is number {

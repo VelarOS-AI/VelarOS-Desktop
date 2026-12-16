@@ -40,6 +40,13 @@ export const HistoryIpcRequestArgSchemas = {
   [IpcChannel.Chat_LoadAllSessionStates]: EmptyArgsSchema,
   [IpcChannel.Chat_LoadStartupSessionState]: EmptyArgsSchema,
   [IpcChannel.Chat_LoadWorkerThreadDetail]: single(withSession({ threadId: RequiredStringSchema })),
+  [IpcChannel.Chat_LoadRunChangesPatch]: single(
+    z.object({
+      ref: RequiredStringSchema,
+      root: RequiredStringSchema,
+      path: RequiredStringSchema,
+    })
+  ),
   [IpcChannel.Chat_ForkSession]: single(withSession({ messageId: RequiredStringSchema })),
   [IpcChannel.Chat_LoadOlderMessages]: single(
     withSession({

@@ -2,7 +2,11 @@ import { isAbsolute, normalize, relative, sep } from 'node:path'
 
 import { formatPatch, parsePatch } from 'diff'
 
-import { mergeCommitFile, readProjectCommitReceipt, readTraceInvocations } from '@velaros-ai/velaros'
+import {
+  mergeCommitFile,
+  readProjectCommitReceipt,
+  readTraceInvocations,
+} from '@velaros-ai/velaros'
 import type { ActTracePage, ActTraceQuery, RuntimeSessionBinding } from '@velaros-ai/velaros'
 import { isFiniteNumber, isPlainObject, Log } from '@velaros-ai/velaros/core'
 

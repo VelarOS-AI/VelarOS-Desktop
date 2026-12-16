@@ -18,6 +18,9 @@ import { createScheduledTasksIpc } from '../adapters/ipc/ScheduledTasksIpc'
 import { createVelarHooksIpc } from '../adapters/ipc/VelarHooksIpc'
 import { createWorkspaceIpc } from '../adapters/ipc/WorkspaceIpc'
 import { sessionAccess } from '../application/runtime/SessionAccess'
+import { createRunChangesPatchStore } from '../infrastructure/storage/RunChangesPatchStore'
+
+import { storagePathService } from './assembly/SharedResources'
 
 import { assemblePermissions } from './assembly/RendererIntegration'
 import type { ServiceBundle } from './assembly/RuntimeTypes'
@@ -32,6 +35,7 @@ export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegist
         state: services.chatStateStore,
         folders: services.chatFolderRegistryStore,
         search: services.sessionSearchService,
+        patches: createRunChangesPatchStore(storagePathService.getConversationRuntimeDir()),
       }),
       createAttachmentIpc(services.attachmentService),
       createWorkspaceIpc(services.workspaceRootService),

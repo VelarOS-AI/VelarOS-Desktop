@@ -5,14 +5,19 @@ import { openSessionControl, type RuntimeSessionBinding } from '@velaros-ai/vela
 import { localContextStorage } from '@velaros-ai/velaros/context/node'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
+import type { ConversationRunChangesProjection } from '../../../shared/conversation/ConversationRunChanges'
+
 import { createConversationRunChanges } from '../../application/runtime/ConversationRunChanges'
+import { createRunChangesPatchStore } from '../../infrastructure/storage/RunChangesPatchStore'
 
 /** 独立只读控制仅持有原执行绑定与存储，不创建执行器或取得下一轮执行权。 */
-const { sessionId, roots, dataDir, binding } = workerData as {
+const { sessionId, roots, dataDir, binding, runtimeDir } = workerData as {
   sessionId: string
   roots: Array<{ root: string; rootPath: string }>
   dataDir: string
   binding: RuntimeSessionBinding
+  /** 会话运行目录：补丁目录与主进程读取端共用一个根。 */
+  runtimeDir: string
 }
 const storage = localContextStorage({ path: resolve(dataDir, 'context.sqlite') })
 const control = await openSessionControl({ sessionId, storage, binding }).catch(
@@ -29,6 +34,30 @@ const control = await openSessionControl({ sessionId, storage, binding }).catch(
   }
 )
 const track = createConversationRunChanges().beginMany(sessionId, roots)
+const patches = createRunChangesPatchStore(runtimeDir)
+/** 补丁另存到盘上，投影只留引用；写盘失败就保留内联补丁，卡片不会因此变空。 */
+async function archivePatches(
+  projection: Nullable<ConversationRunChangesProjection>
+): Promise<Nullable<ConversationRunChangesProjection>> {
+  if (!projection) return projection
+  const entries = projection.projects.flatMap((project) =>
+    project.files
+      .filter((file) => file.patches.length > 0)
+      .map((file) => ({ root: project.root, path: file.path, patches: file.patches }))
+  )
+  if (entries.length === 0) return projection
+  const ref = sessionId + '/' + projection.runId
+  if (!(await patches.write(ref, entries))) return projection
+  return {
+    ...projection,
+    projects: projection.projects.map((project) => ({
+      ...project,
+      files: project.files.map((file) =>
+        file.patches.length > 0 ? { ...file, patches: [], patchRef: ref } : file
+      ),
+    })),
+  }
+}
 let tail = Promise.resolve()
 parentPort!.on(
   'message',
@@ -68,9 +97,11 @@ parentPort!.on(
             parentPort!.postMessage({ id: message.id })
             parentPort!.close()
             return
-          case 'finish':
-            value = await track.finish(message.args.runId, message.args.collect)
+          case 'finish': {
+            const projection = await track.finish(message.args.runId, message.args.collect)
+            value = await archivePatches(projection)
             break
+          }
           default:
             throw new AppError('VALIDATION', 'Unknown run changes operation')
         }

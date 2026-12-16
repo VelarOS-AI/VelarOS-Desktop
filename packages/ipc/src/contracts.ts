@@ -152,6 +152,8 @@ import type {
   ChatHookBridgePingEvent,
   ChatHookFocusSessionEvent,
   ChatHookProvideGuidanceEvent,
+  ChatLoadRunChangesPatchRequest,
+  ChatLoadRunChangesPatchResponse,
   ChatLoadWorkerThreadDetailRequest,
   ChatLoadWorkerThreadDetailResponse,
   ChatSaveFolderRegistryRequest,
@@ -276,6 +278,10 @@ export type IpcRequestContracts = {
   [IpcChannel.Chat_LoadWorkerThreadDetail]: IpcRequestContract<
     ChatLoadWorkerThreadDetailRequest,
     Result<ChatLoadWorkerThreadDetailResponse>
+  >
+  [IpcChannel.Chat_LoadRunChangesPatch]: IpcRequestContract<
+    ChatLoadRunChangesPatchRequest,
+    Result<ChatLoadRunChangesPatchResponse>
   >
   [IpcChannel.Chat_ListWorkingNotes]: IpcRequestContract<
     ChatListWorkingNotesRequest,
