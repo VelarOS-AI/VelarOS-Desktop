@@ -2,7 +2,7 @@ import { isAbsolute, normalize, relative, sep } from 'node:path'
 
 import { formatPatch, parsePatch } from 'diff'
 
-import { readProjectCommitReceipt, readTraceInvocations } from '@velaros-ai/velaros'
+import { mergeCommitFile, readProjectCommitReceipt, readTraceInvocations } from '@velaros-ai/velaros'
 import type { ActTracePage, ActTraceQuery, RuntimeSessionBinding } from '@velaros-ai/velaros'
 import { isFiniteNumber, isPlainObject, Log } from '@velaros-ai/velaros/core'
 
@@ -197,24 +197,17 @@ class RunChanges implements ConversationRunChangesTrack {
           }
           files.set(key, file)
         }
-        // 状态只表述独立操作；多次操作不伪装为首尾净状态。
-        if (isFirstChange && local in commit.newRevisions) {
-          const added = !(local in commit.oldRevisions)
-          const deleted = commit.newRevisions[local] === 'deleted'
-          file.status = deleted ? 'deleted' : added ? 'added' : 'modified'
-        } else file.status = 'modified'
-        if (commit.patchOmitted) file.patchOmitted = true
-        const stats = commit.fileStats[local]
-        if (stats) {
-          file.additions += stats.additions
-          file.deletions += stats.deletions
-        } else if (!patches.has(local)) file.statsOmitted = true
         const filePatches = patches.get(local) ?? []
-        if (!stats)
-          for (const patch of filePatches) {
-            file.additions += patch.additions
-            file.deletions += patch.deletions
-          }
+        // 状态与行数规则由平台统一实现；多次操作不伪装为首尾净状态。
+        mergeCommitFile(file, {
+          firstChange: isFirstChange,
+          added: local in commit.newRevisions && !(local in commit.oldRevisions),
+          deleted: commit.newRevisions[local] === 'deleted',
+          patchOmitted: commit.patchOmitted,
+          stats: commit.fileStats[local],
+          patches: filePatches,
+          hasPatchText: filePatches.length > 0,
+        })
         let filePatchChars = file.patches.reduce((total, patch) => total + patch.length, 0)
         if (file.additions + file.deletions > Limits.patchLinesPerFile) {
           patchChars -= filePatchChars
