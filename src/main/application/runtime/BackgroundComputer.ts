@@ -34,7 +34,7 @@ interface View {
 
 const MaxViews = 8
 const BackgroundLimit =
-  'Background control: use windows → uiTree → invokeElement or setElementValue. A single left click is bound to a unique accessible button in an isolated window capture; for visible-region captures use element IDs. Move only animates the virtual pointer. Other clicks, focus, keyboard, wheel and drag need the real cursor: call them normally and the app asks the user for approval (full-access mode uses it directly).'
+  'Background control: use windows → uiTree → invokeElement or setElementValue. A single left click is bound to a unique accessible button in an isolated window capture; for visible-region captures use element IDs. Move only animates the virtual pointer. Other clicks, focus, keyboard, wheel and drag use the real cursor after one real-cursor approval (full-access mode uses it directly).'
 /** 虚拟光标不支持的动作；ComputerControl 据此经 Platform 审批后改用真实光标。 */
 export class VirtualCursorUnavailable extends AppError {
   public constructor() {

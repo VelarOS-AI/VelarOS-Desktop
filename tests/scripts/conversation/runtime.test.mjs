@@ -4357,70 +4357,64 @@ test('Computer Use cancels mid-flight without dispatching a click', async () => 
   await flying.promise
   escape()
   arrived.resolve()
-  await assert.rejects(action, { name: 'AbortError' })
+  await assert.rejects(action, { code: 'CANCELLED' })
   await run.close()
   assert.equal(clicks, 0)
 })
 
-test('Computer Use Esc cancels the owning conversation between input calls', {
+test('Computer Use Esc pauses control and hands back to the user', {
   timeout: 15000,
 }, async (t) => {
-  const events = []
   let escape
+  const native = []
   const f = await fixture(
     t,
-    async function* (input, signal, call) {
-      if (call === 1) {
-        yield {
-          type: 'text',
-          text: execute(
-            input,
-            `import {uiTree,invokeElement} from 'velaros:computer'; const {treeId}=await uiTree({windowId:'background'}); await invokeElement({treeId,elementId:'start'});`
-          ),
-        }
-        yield { type: 'finish', reason: 'stop' }
-        return
+    async function* (input, _signal, call) {
+      yield {
+        type: 'text',
+        text:
+          call === 1
+            ? execute(
+                input,
+                `import {move,typeText} from 'velaros:computer'; await move({x:120,y:80}); await typeText({text:'after-escape'});`
+              )
+            : done(input),
       }
-      escape()
-      if (!signal.aborted)
-        await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
-      signal.throwIfAborted()
+      yield { type: 'finish', reason: 'stop' }
     },
     {
       fixtureCapabilities: ['@velaros-ai/skill-computeruse'],
+      fixtureConfirmationMode: 'never-ask',
       computer: new ComputerControl(
         {
           ensureAvailable: async () => ({ available: true, reason: 'available', detail: null }),
-          uiTree: async () => backgroundTree,
-          windows: async () => [backgroundWindow],
-          invokeElement: async (value) => {
-            events.push(value.elementId)
-            return { ...value, action: 'invoke' }
+          typeText: async (text) => {
+            native.push(text)
+            return { typed: text.length }
           },
-          releaseInputs: async () => events.push('released'),
+          releaseInputs: async () => ({ held: [], released: [], leaseMs: 0 }),
         },
         (_locale, stop) => {
           escape = stop
           return {
             ready: Promise.resolve(),
-            point: async ({ pressed }) => events.push(pressed ? 'pointer' : 'arrived'),
-            close: () => events.push('closed'),
+            point: async () => {
+              escape?.()
+              escape = undefined
+            },
+            close: () => {},
           }
         }
       ),
     }
   )
   const port = f.runtime.resolve('session')
-  const run = port.submit(request(undefined, 'Check escape'))
+  const run = port.submit({ ...request(f.workspace), locale: 'zh-CN' })
   await run.accepted
   await run.completed
-  assert.deepEqual(
-    events,
-    ['arrived', 'start', 'pointer', 'closed'],
-    JSON.stringify(f.events.filter((e) => e.kind === 'conversation-script')).slice(-3000)
-  )
-  assert.equal(f.events.at(-1).payload.kind, 'aborted')
-  assert.equal((await port.status()).running, false)
+  assert.deepEqual(native, [])
+  assert.equal(f.events.at(-1).payload.kind, 'done')
+  assert.match(JSON.stringify(f.frames), /Esc/)
 })
 
 for (const [platform, role] of [
@@ -4515,11 +4509,11 @@ test('Computer Use waits for the indicator, serializes motion and excludes other
   await Promise.all([first, second])
   escape()
   escape()
-  await assert.rejects(a.port.mouseMove(0, 0), { name: 'AbortError' })
+  await assert.rejects(a.port.mouseMove(0, 0), { code: 'CANCELLED' })
   await a.close()
   await b.port.mouseMove(5, 6)
   await b.close()
-  assert.deepEqual(events, ['en-US', 1, 2, 3, 4, 'closed', 'cancel', 'zh-CN', 5, 6, 'closed'])
+  assert.deepEqual(events, ['en-US', 1, 2, 3, 4, 'closed', 'zh-CN', 5, 6, 'closed'])
 })
 
 test('Computer Use fails closed on shortcut or overlay failure and cancellation during startup', async () => {
@@ -4548,86 +4542,71 @@ test('Computer Use fails closed on shortcut or overlay failure and cancellation 
   assert.deepEqual(events, ['open', 'open', 'closed', 'open', 'closed'])
 })
 
-test('Computer Use asks Platform approval before using the real cursor and reuses it for the run', async () => {
-  const events = []
-  const calls = []
+test('Computer Use requests module and real-cursor authorization once each', async () => {
   const approvals = []
+  const calls = []
   const controls = new ComputerControl(
     {
-      windows: async () => [backgroundWindow],
+      ensureAvailable: async () => ({ available: true, reason: 'available', detail: null }),
       uiTree: async () => backgroundTree,
-      invokeElement: async (v) => {
-        calls.push(['invoke', v.elementId])
-        return { ...v, action: 'invoke' }
+      windows: async () => [backgroundWindow],
+      invokeElement: async (value) => {
+        calls.push(value.elementId)
+        return { ...value, action: 'invoke' }
       },
-      click: async (x, y, _options, signal) => {
-        calls.push(['click', x, y, signal.aborted])
-        return { x, y, count: 1, button: 'left' }
-      },
-      typeText: async (text, signal) => {
-        calls.push(['type', text, signal.aborted])
+      typeText: async (text) => {
+        calls.push(text)
         return { typed: text.length }
       },
-      releaseInputs: async () => {
-        calls.push(['released'])
-        return { held: [], released: [], leaseMs: 0 }
-      },
+      releaseInputs: async () => ({ held: [], released: [], leaseMs: 0 }),
     },
-    () => ({
-      ready: Promise.resolve(),
-      point: async () => {},
-      close: () => events.push('closed'),
-    })
+    () => ({ ready: Promise.resolve(), point: async () => {}, close: () => {} })
   )
-  const run = controls.open(
-    new AbortController().signal,
-    'zh-CN',
-    assert.fail,
-    async (message, signal) => {
-      approvals.push([message, signal.aborted])
-      return { approved: true, message: null }
-    }
-  )
-  await run.port.typeText('hello')
-  await run.port.click(10, 20, { coordinateSpace: 'global' })
+  const authorize = async (message) => {
+    approvals.push(message)
+    return { approved: true, message: null }
+  }
+  const run = controls.open(new AbortController().signal, 'zh-CN', undefined, authorize)
   await run.port.uiTree({ windowId: 'background' })
   await run.port.invokeElement({ treeId: 'tree', elementId: 'start' })
   assert.equal(approvals.length, 1)
-  assert.match(approvals[0][0], /真实鼠标和键盘/)
-  assert.deepEqual(calls, [
-    ['type', 'hello', false],
-    ['click', 10, 20, false],
-    ['invoke', 'start'],
-  ])
-  assert.deepEqual(events, [])
+  assert.match(approvals[0], /操作电脑/)
+  await run.port.typeText('a')
+  assert.equal(approvals.length, 2)
+  assert.match(approvals[1], /真实鼠标和键盘/)
+  await run.port.typeText('b')
+  await run.port.invokeElement({ treeId: 'tree', elementId: 'start' })
+  assert.equal(approvals.length, 2)
+  assert.deepEqual(calls, ['start', 'a', 'b', 'start'])
   await run.close()
-  assert.deepEqual(calls.at(-1), ['released'])
-  assert.deepEqual(events, ['closed'])
 })
 
-test('Computer Use respects a denied real-cursor approval and does not ask again', async () => {
+test('Computer Use respects a denied authorization and asks again only in a new run', async () => {
   let asks = 0
-  const events = []
   const controls = new ComputerControl({ key: assert.fail, releaseInputs: assert.fail }, () => ({
     ready: Promise.resolve(),
     point: async () => {},
-    close: () => events.push('closed'),
+    close: () => {},
   }))
-  const run = controls.open(new AbortController().signal, 'en-US', assert.fail, async () => {
+  const deny = async () => {
     asks++
     return { approved: false, message: 'keep my mouse' }
-  })
+  }
+  const run = controls.open(new AbortController().signal, 'en-US', undefined, deny)
   await assert.rejects(
     run.port.key('enter'),
     (error) => error.code === 'PERMISSION' && /keep my mouse/.test(error.message)
   )
-  await assert.rejects(run.port.key('enter'), { code: 'PERMISSION' })
+  await assert.rejects(run.port.mouseMove(1, 2), { code: 'PERMISSION' })
   assert.equal(asks, 1)
-  assert.deepEqual(events, [])
   await run.close()
+  const next = controls.open(new AbortController().signal, 'en-US', undefined, deny)
+  await assert.rejects(next.port.mouseMove(1, 2), { code: 'PERMISSION' })
+  assert.equal(asks, 2)
+  await next.close()
 })
 
-test('Computer Use real-cursor fallback goes through the Platform confirmation card', {
+test('Computer Use approvals go through the Platform confirmation card', {
   timeout: 30000,
 }, async (t) => {
   const native = []
@@ -4664,15 +4643,16 @@ test('Computer Use real-cursor fallback goes through the Platform confirmation c
   const port = f.runtime.resolve('session')
   const run = port.submit({ ...request(f.workspace), locale: 'zh-CN' })
   await run.accepted
-  await until(
-    async () => (await port.pending('confirmation')).available || !(await port.status()).running
-  )
-  const pending = await port.pending('confirmation')
-  assert.equal(pending.available, true, JSON.stringify(f.events.slice(-6)))
-  assert.equal(pending.interaction.cardKind, 'confirm')
-  assert.match(pending.interaction.message, /真实鼠标和键盘/)
-  assert.deepEqual(native, [])
-  await port.answer(pending.interaction.confirmationId, { approved: true })
+  for (let i = 0; i < 2; i++) {
+    await until(
+      async () => (await port.pending('confirmation')).available || !(await port.status()).running
+    )
+    const pending = await port.pending('confirmation')
+    assert.equal(pending.available, true, JSON.stringify(f.events.slice(-6)))
+    assert.equal(pending.interaction.cardKind, 'confirm')
+    assert.match(pending.interaction.message, i === 0 ? /操作电脑/ : /真实鼠标和键盘/)
+    await port.answer(pending.interaction.confirmationId, { approved: true })
+  }
   await run.completed
   assert.deepEqual(native, ['native-proof'])
   assert.match(JSON.stringify(f.frames.at(-1)), /REAL-CURSOR-PROOF/)
@@ -4770,6 +4750,7 @@ test('Desktop builtin Office and Computer Use follow Person capabilities and laz
     },
     {
       fixtureCapabilities: ['@velaros-ai/skill-office', '@velaros-ai/skill-computeruse'],
+      fixtureConfirmationMode: 'never-ask',
       locateMarkItDown: () => null,
       computer: new ComputerControl(
         {

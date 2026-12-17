@@ -20,30 +20,56 @@ interface ControlIndicator {
 type ShowIndicator = (locale: AppLocale, stop: () => void) => ControlIndicator
 
 /** Platform 审批流程对「本次任务改用真实鼠标键盘」的回答。 */
-interface NativeCursorApproval {
+interface ComputerUseApproval {
   approved: boolean
   message?: LooseOptional<string>
 }
 
 /** 虚拟光标无法完成动作时，通过 Platform 审批流程请求用户授权真实光标。 */
-type AuthorizeNativeCursor = (message: string, signal: AbortSignal) => Promise<NativeCursorApproval>
+type AuthorizeComputerUse = (message: string, signal: AbortSignal) => Promise<ComputerUseApproval>
 
-function approvalMessage(locale: AppLocale): string {
-  return locale.toLowerCase().startsWith('zh')
-    ? '这个动作需要移动真实的鼠标或键盘，虚拟光标无法完成。\n\n允许 VelarOS 在本次任务中使用真实鼠标和键盘吗？允许后，鼠标指针可能被移动，按键和文字会发送到当前前台窗口；按 Esc 可随时停止。'
-    : 'This action needs the real mouse or keyboard; the virtual cursor cannot perform it.\n\nAllow VelarOS to use your real mouse and keyboard for this task? Your pointer may move, and keys or text will go to the active window. Press Esc to stop at any time.'
+type ApprovalKind = 'module' | 'native'
+
+function approvalMessage(kind: ApprovalKind, locale: AppLocale): string {
+  const zh = locale.toLowerCase().startsWith('zh')
+  if (kind === 'module')
+    return zh
+      ? '允许 VelarOS 使用「操作电脑」能力吗？\n\n整模块只需授权一次：之后优先用虚拟光标完成操作；虚拟光标做不到时，再单独请求使用真实鼠标和键盘。按 Esc 可随时暂停并交还控制权。'
+      : 'Allow VelarOS to use Computer Use?\n\nYou approve the whole module once: operations prefer the virtual cursor, and actions it cannot perform ask separately to use your real mouse and keyboard. Press Esc to pause and take back control.'
+  return zh
+    ? '虚拟光标无法完成这个动作。允许 VelarOS 在本次使用中使用真实鼠标和键盘吗？鼠标指针可能被移动，按键和文字会发送到当前前台窗口。\n\n真实光标只需授权一次，不会按操作重复询问；按 Esc 可随时暂停并交还控制权。'
+    : 'The virtual cursor cannot perform this action. Allow VelarOS to use your real mouse and keyboard? Your pointer may move, and keys or text go to the active window.\n\nThe real cursor is approved once, not per action; press Esc to pause and take back control.'
 }
 
-function deniedMessage(locale: AppLocale, reason?: LooseOptional<string>): string {
-  const base = locale.toLowerCase().startsWith('zh')
-    ? '用户没有授权在本次任务中使用真实鼠标和键盘'
-    : 'The user did not authorize real mouse and keyboard use for this task'
+function deniedMessage(
+  kind: ApprovalKind,
+  locale: AppLocale,
+  reason?: LooseOptional<string>
+): string {
+  const zh = locale.toLowerCase().startsWith('zh')
+  const base =
+    kind === 'module'
+      ? zh
+        ? '用户没有授权使用「操作电脑」能力'
+        : 'The user did not authorize Computer Use'
+      : zh
+        ? '用户没有授权使用真实鼠标和键盘'
+        : 'The user did not authorize real mouse and keyboard use'
   return reason ? `${base}：${reason}` : base
+}
+
+function handbackMessage(locale: AppLocale): string {
+  return locale.toLowerCase().startsWith('zh')
+    ? '用户按 Esc 暂停了电脑操控并收回控制权。请立即停止所有电脑操作，不要重试或改用其他方式继续；先用简短的话向用户说明当前进度，把控制权交还给用户并等待下一步指示。'
+    : 'The user pressed Esc to pause computer control and took back control. Stop all computer operations now; do not retry or work around it. Briefly tell the user where things stand, hand control back and wait for their next instruction.'
 }
 
 /** helper 与退出快捷键全进程共享。首次输入才占用，跨模型回合保持到本次提交结束。 */
 export class ComputerControl {
   private owner?: AbortSignal
+  /** 整模块一次授权、真实光标一次授权；同一实例跨运行复用，不会按操作重复询问。 */
+  private moduleApproved = false
+  private nativeApproved = false
 
   public constructor(
     private readonly computer: ComputerSpacePort,
@@ -53,8 +79,8 @@ export class ComputerControl {
   public open(
     signal: AbortSignal,
     locale: AppLocale = 'zh-CN',
-    cancel: () => void,
-    authorize?: AuthorizeNativeCursor
+    _cancel?: () => void,
+    authorize?: AuthorizeComputerUse
   ): {
     port: ComputerSpacePort
     close(): Promise<void>
@@ -63,10 +89,12 @@ export class ComputerControl {
     const lifetime = new AbortController()
     let indicator: ControlIndicator | undefined
     const queue = createKeyedSerialQueue()
-    // 每轮从虚拟光标开始；只有 Platform 审批（或完全访问自动放行）后才切到真实光标。
-    let native = false
+    // 始终优先虚拟光标；真实光标只在授权后用于虚拟光标做不到的动作。
+    let usedNative = false
     let refusal: string | undefined
-    let approval: Promise<void> | undefined
+    let moduleApproval: Promise<void> | undefined
+    let nativeApproval: Promise<void> | undefined
+    let handback: string | undefined
 
     const close = async (): Promise<void> => {
       if (lifetime.signal.aborted) return
@@ -74,7 +102,7 @@ export class ComputerControl {
       lifetime.abort()
       if (this.owner === lifetime.signal) this.owner = undefined
       indicator?.close()
-      if (native) {
+      if (usedNative) {
         try {
           await computer.releaseInputs()
         } catch (error) {
@@ -85,16 +113,67 @@ export class ComputerControl {
     const onAbort = (): void => {
       void close()
     }
+    // 按 Esc：立即停手并交还控制权；不中止整轮对话，模型收到消息后先暂停操作等待用户。
     const stop = (): void => {
-      if (lifetime.signal.aborted) return
+      if (handback) return
+      handback = handbackMessage(locale)
       void close()
-      cancel()
     }
+    // 整模块、真实光标各只授权一次（实例级）；走 Platform 审批，完全访问档自动放行。
+    const ensureApproved = async (kind: ApprovalKind, active: AbortSignal): Promise<void> => {
+      if (kind === 'module' ? this.moduleApproved : this.nativeApproved) return
+      if (handback) throw new AppError('CANCELLED', handback)
+      if (refusal) throw new AppError('PERMISSION', refusal)
+      if (!authorize) {
+        if (kind === 'module') this.moduleApproved = true
+        else this.nativeApproved = true
+        return
+      }
+      const request = authorize(approvalMessage(kind, locale), active).then((decision) => {
+        active.throwIfAborted()
+        if (decision.approved) {
+          if (kind === 'module') this.moduleApproved = true
+          else this.nativeApproved = true
+          return
+        }
+        refusal = deniedMessage(kind, locale, decision.message)
+        throw new AppError('PERMISSION', refusal)
+      })
+      if (kind === 'module') {
+        moduleApproval ??= request.finally(() => {
+          moduleApproval = undefined
+        })
+        await moduleApproval
+      } else {
+        nativeApproval ??= request.finally(() => {
+          nativeApproval = undefined
+        })
+        await nativeApproval
+      }
+      active.throwIfAborted()
+    }
+
     const dispatch = async <T>(
       send: (active: AbortSignal, indicator: ControlIndicator) => Promise<T>,
       call?: AbortSignal
     ): Promise<T> => {
+      if (handback) throw new AppError('CANCELLED', handback)
       const active = AbortSignal.any([signal, lifetime.signal, ...(call ? [call] : [])])
+      active.throwIfAborted()
+      if (this.owner && this.owner !== lifetime.signal)
+        throw new AppError('UNAVAILABLE', 'Another run is controlling the desktop.')
+      if (authorize) {
+        if (!this.moduleApproved) {
+          try {
+            await ensureApproved('module', active)
+          } catch (error) {
+            if (handback) throw new AppError('CANCELLED', handback)
+            throw error
+          }
+        }
+      } else {
+        this.moduleApproved = true
+      }
       active.throwIfAborted()
       if (this.owner && this.owner !== lifetime.signal)
         throw new AppError('UNAVAILABLE', 'Another run is controlling the desktop.')
@@ -109,51 +188,42 @@ export class ComputerControl {
         await close()
         throw error
       }
-      return queue.run('pointer', async () => {
-        active.throwIfAborted()
-        return send(active, indicator!)
-      })
+      return queue
+        .run('pointer', async () => {
+          if (handback) throw new AppError('CANCELLED', handback)
+          active.throwIfAborted()
+          return send(active, indicator!)
+        })
+        .catch((error) => {
+          if (handback) throw new AppError('CANCELLED', handback)
+          throw error
+        })
     }
 
     // 只有绑定的控件可接收操作；虚拟光标不向模型暴露物理输入端口。
     const virtual = new BackgroundComputer(computer, dispatch).port
 
-    const useRealCursor = async (
-      unavailable: unknown,
-      call: AbortSignal | undefined
-    ): Promise<void> => {
-      const active = AbortSignal.any([signal, lifetime.signal, ...(call ? [call] : [])])
-      active.throwIfAborted()
-      if (!authorize) throw unavailable
-      if (native) return
-      if (refusal) throw new AppError('PERMISSION', refusal)
-      approval ??= authorize(approvalMessage(locale), active)
-        .then((decision) => {
-          active.throwIfAborted()
-          if (decision.approved) {
-            native = true
-            return
-          }
-          refusal = deniedMessage(locale, decision.message)
-          throw new AppError('PERMISSION', refusal)
-        })
-        .finally(() => {
-          approval = undefined
-        })
-      await approval
-      active.throwIfAborted()
-    }
-
-    // 虚拟光标不支持的动作先经 Platform 审批，再交给真实光标执行；被拒绝或没有审批入口时失败。
+    // 始终优先虚拟光标；不支持的动作经一次真实光标授权后改用真实输入。
     const fallback = <T>(
       call: AbortSignal | undefined,
       supported: (call: AbortSignal | undefined) => Promise<T>,
       real: (active: AbortSignal) => Promise<T>
     ): Promise<T> =>
       supported(call).catch(async (error: unknown) => {
+        if (handback) throw new AppError('CANCELLED', handback)
         if (!(error instanceof VirtualCursorUnavailable)) throw error
-        await useRealCursor(error, call)
-        return dispatch((active) => real(active), call)
+        if (!authorize) throw error
+        const active = AbortSignal.any([signal, lifetime.signal, ...(call ? [call] : [])])
+        active.throwIfAborted()
+        try {
+          await ensureApproved('module', active)
+          await ensureApproved('native', active)
+        } catch (approvalError) {
+          if (handback) throw new AppError('CANCELLED', handback)
+          throw approvalError
+        }
+        usedNative = true
+        return dispatch((s) => real(s), call)
       })
 
     const port: ComputerSpacePort = {
@@ -219,7 +289,7 @@ export class ComputerControl {
           (s) => computer.scroll(v, s)
         ),
       releaseInputs: (call) =>
-        native
+        usedNative
           ? dispatch((active) => computer.releaseInputs(active), call)
           : virtual.releaseInputs(call),
     }
