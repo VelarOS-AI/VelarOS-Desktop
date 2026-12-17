@@ -4,6 +4,7 @@ import type { HistoryServiceApi } from '../../application/services/HistoryServic
 import type { SessionSearchServiceApi } from '../../application/services/SessionSearchService'
 import type { ChatFolderRegistryStoreApi } from '../../application/state/ChatFolderRegistryStore'
 import type { ChatStateStoreApi } from '../../application/state/ChatStateStore'
+import type { StoragePathServiceApi } from '../../infrastructure/storage/StoragePathService'
 
 import { type IpcAdapter, IpcEndpoint } from './IpcEndpoint'
 
@@ -20,6 +21,8 @@ interface HistoryIpcOptions {
   search: SessionSearchServiceApi
   /** 改动卡的补丁不在会话历史里，展开时按引用读取。 */
   patches: RunChangesPatchReader
+  /** 会话磁盘存档路径，供复制深度链接使用。 */
+  paths: Pick<StoragePathServiceApi, 'getSessionArchivePath'>
 }
 
 /** 历史查询 IPC 的注册与释放由应用统一管理。 */
@@ -38,6 +41,9 @@ class HistoryIpc extends IpcEndpoint implements IpcAdapter {
     this.handleResult(IpcChannel.Chat_DeleteSessionState, (_event, request) =>
       this.options.service.deleteSession(request.sessionId)
     )
+    this.handleResult(IpcChannel.Chat_GetSessionStoragePath, (_event, request) => ({
+      path: this.options.paths.getSessionArchivePath(request.sessionId),
+    }))
     this.handleResult(IpcChannel.Chat_SaveFolderRegistry, (_event, request) =>
       this.options.service.saveFolders(request.snapshot)
     )

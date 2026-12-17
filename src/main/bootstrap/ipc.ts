@@ -36,6 +36,7 @@ export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegist
         folders: services.chatFolderRegistryStore,
         search: services.sessionSearchService,
         patches: createRunChangesPatchStore(storagePathService.getConversationRuntimeDir()),
+        paths: storagePathService,
       }),
       createAttachmentIpc(services.attachmentService),
       createWorkspaceIpc(services.workspaceRootService),

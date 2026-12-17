@@ -1,17 +1,21 @@
-import { type ReactElement, useEffect, useRef, useState } from 'react'
+import { type ReactElement, type ReactNode, useEffect, useRef, useState } from 'react'
 import { ArchiveIcon } from '@phosphor-icons/react/dist/csr/Archive'
 import { ArrowsSplitIcon } from '@phosphor-icons/react/dist/csr/ArrowsSplit'
 import { ChatCircleTextIcon } from '@phosphor-icons/react/dist/csr/ChatCircleText'
+import { IdentificationCardIcon } from '@phosphor-icons/react/dist/csr/IdentificationCard'
+import { LinkIcon } from '@phosphor-icons/react/dist/csr/Link'
 import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple'
 import { PushPinSimpleIcon } from '@phosphor-icons/react/dist/csr/PushPinSimple'
 import { PushPinSimpleSlashIcon } from '@phosphor-icons/react/dist/csr/PushPinSimpleSlash'
 import { SpinnerGapIcon } from '@phosphor-icons/react/dist/csr/SpinnerGap'
+import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash'
 import { useLatest } from 'ahooks'
 
 import { MarqueeText, StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
+import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitives/overlays/Popover'
 import { optionalWhen, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
@@ -65,6 +69,8 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   const { session, state, actions } = control
   const [terminatingBackgroundTasks, setTerminatingBackgroundTasks] = useState(false)
   const [marqueeActive, setMarqueeActive] = useState(false)
+  /** 右键菜单锚点，坐标相对当前行（侧栏根节点有 backdrop-filter，fixed 定位会错位）。 */
+  const [menuPoint, setMenuPoint] = useState<Nullable<{ x: number; y: number }>>(null)
   const [runIndicatorFeatureActivatedAt] = useState(() =>
     readSidebarRunIndicatorFeatureActivatedAt()
   )
@@ -251,6 +257,46 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
     }
   }
 
+  const copyText = async (
+    resolveText: () => string | Promise<string>,
+    successKey: 'sidebar.copySessionIdSuccess' | 'sidebar.copySessionLinkSuccess'
+  ): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(await resolveText())
+      messageLatest.current.open({ title: tLatest.current(successKey), tone: 'success' })
+    } catch (error) {
+      messageLatest.current.open({
+        title: tLatest.current('sidebar.copyFailed'),
+        description: translateAppErrorMessage(locale, error),
+        tone: 'error',
+        showClose: true,
+      })
+    }
+  }
+
+  const renderMenuItem = (
+    icon: ReactNode,
+    label: string,
+    onSelect: () => void | Promise<void>,
+    tone?: 'danger'
+  ): ReactElement => (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      role="menuitem"
+      className={styles.sessionContextMenuItem}
+      data-tone={tone}
+      onClick={() => {
+        setMenuPoint(null)
+        void onSelect()
+      }}
+    >
+      {icon}
+      <span>{label}</span>
+    </Button>
+  )
+
   return (
     <li
       className={cx(
@@ -269,6 +315,12 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
       onDragEnd={control.memberDrag.onEndSessionDrag}
       onMouseEnter={() => setMarqueeActive(true)}
       onMouseLeave={() => setMarqueeActive(false)}
+      onContextMenu={(event) => {
+        if (isEditing || isPendingThisSession) return
+        event.preventDefault()
+        const rect = event.currentTarget.getBoundingClientRect()
+        setMenuPoint({ x: event.clientX - rect.left, y: event.clientY - rect.top })
+      }}
     >
       <Button
         {...{
@@ -432,6 +484,67 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
           </>
         )}
       </div>
+
+      <Popover
+        open={!!menuPoint}
+        onOpenChange={(open) => {
+          if (!open) setMenuPoint(null)
+        }}
+      >
+        <PopoverAnchor asChild>
+          <span
+            className={styles.sessionContextMenuAnchor}
+            style={{ left: menuPoint?.x ?? 0, top: menuPoint?.y ?? 0 }}
+            aria-hidden
+          />
+        </PopoverAnchor>
+        <PopoverContent
+          side="bottom"
+          align="start"
+          sideOffset={2}
+          className={styles.sessionContextMenu}
+          data-session-drag-exempt="true"
+        >
+          <div role="menu" aria-label={t('sidebar.sessionContextMenu')}>
+            {renderMenuItem(<PencilSimpleIcon aria-hidden />, t('sidebar.rename'), () =>
+              actions.onBeginRename(session.id, resolvedSessionTitle)
+            )}
+            {renderMenuItem(
+              session.isMemberPinned ? (
+                <PushPinSimpleSlashIcon aria-hidden />
+              ) : (
+                <PushPinSimpleIcon aria-hidden />
+              ),
+              session.isMemberPinned ? t('sidebar.unpinWorkspace') : t('sidebar.pinWorkspace'),
+              () => actions.onSetSessionPinned(session.id, !session.isMemberPinned)
+            )}
+            <div className={styles.sessionContextMenuSeparator} role="separator" />
+            {renderMenuItem(
+              <IdentificationCardIcon aria-hidden />,
+              t('sidebar.copySessionId'),
+              () => copyText(() => session.id, 'sidebar.copySessionIdSuccess')
+            )}
+            {renderMenuItem(<LinkIcon aria-hidden />, t('sidebar.copySessionLink'), () =>
+              copyText(
+                () => actionsLatest.current.onResolveSessionLink(session.id),
+                'sidebar.copySessionLinkSuccess'
+              )
+            )}
+            <div className={styles.sessionContextMenuSeparator} role="separator" />
+            {renderMenuItem(
+              <ArchiveIcon aria-hidden />,
+              t('sidebar.archiveWorkspace'),
+              handleArchiveWorkspace
+            )}
+            {renderMenuItem(
+              <TrashIcon aria-hidden />,
+              t('sidebar.deleteSession'),
+              () => control.onRequestDelete(session.id, resolvedSessionTitle),
+              'danger'
+            )}
+          </div>
+        </PopoverContent>
+      </Popover>
     </li>
   )
 }

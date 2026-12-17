@@ -120,6 +120,8 @@ export const rendererIpc = {
     generateChatSuggestions: (request) => invokeIpc(IpcChannel.Chat_GenerateSuggestions, request),
     saveSessionState: (request) => invokeIpc(IpcChannel.Chat_SaveSessionState, request),
     deleteSessionState: (sessionId) => invokeIpc(IpcChannel.Chat_DeleteSessionState, { sessionId }),
+    getSessionStoragePath: (sessionId) =>
+      invokeIpc(IpcChannel.Chat_GetSessionStoragePath, { sessionId }),
     saveSessionStateSync: (request) => sendSyncIpc(IpcChannel.Chat_SaveSessionStateSync, request),
     loadAllSessionStates: () => invokeIpc(IpcChannel.Chat_LoadAllSessionStates),
     loadStartupSessionState: () => invokeIpc(IpcChannel.Chat_LoadStartupSessionState),

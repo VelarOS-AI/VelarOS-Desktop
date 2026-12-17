@@ -152,6 +152,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       archiveSession: sessionActions.archiveSession,
       unarchiveSession: sessionActions.unarchiveSession,
       deleteSession: sessionActions.deleteSession,
+      deleteSidebarSession: sessionActions.deleteSidebarSession,
       archiveWorkspace: sessionActions.archiveWorkspace,
       unarchiveWorkspace: sessionActions.unarchiveWorkspace,
       unarchiveWorkspaceOnlyFromArchivedFolder:
@@ -170,6 +171,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       sessionActions.archiveWorkspace,
       sessionActions.clearActiveSessionSelection,
       sessionActions.deleteSession,
+      sessionActions.deleteSidebarSession,
       sessionActions.deleteWorkspace,
       sessionActions.pendingOperationIds,
       sessionActions.renameSession,

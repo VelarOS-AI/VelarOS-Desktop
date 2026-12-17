@@ -222,6 +222,7 @@ interface RendererIpcMethodTable {
   ) => Promise<Result<ChatGenerateSuggestionsResponse>>
   saveSessionState: (request: ChatSaveSessionStateRequest) => Promise<Result<void>>
   deleteSessionState: (sessionId: string) => Promise<Result<void>>
+  getSessionStoragePath: (sessionId: string) => Promise<Result<{ path: string }>>
   saveSessionStateSync: (request: ChatSaveSessionStateRequest) => Result<void>
   loadAllSessionStates: () => Promise<Result<ChatSessionStateDiskEntry[]>>
   loadStartupSessionState: () => Promise<Result<ChatStartupSessionStateResponse>>
@@ -458,6 +459,7 @@ export interface RendererIpcApi {
     | 'generateChatSuggestions'
     | 'saveSessionState'
     | 'deleteSessionState'
+    | 'getSessionStoragePath'
     | 'saveSessionStateSync'
     | 'loadAllSessionStates'
     | 'loadStartupSessionState'

@@ -974,6 +974,47 @@ button.sessionSearchResult {
   @apply animate-spin;
 }
 
+.sessionContextMenuAnchor {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.sessionContextMenu.sessionContextMenu {
+  @apply flex min-w-[11rem] flex-col gap-0.5 p-1;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--background);
+  box-shadow: var(--shadow-lg, 0 8px 24px rgb(0 0 0 / 0.18));
+}
+
+.sessionContextMenuItem {
+  @apply flex w-full items-center gap-2 rounded-md border-transparent bg-transparent px-2 py-1.5 text-left text-xs font-normal shadow-none;
+  color: inherit;
+  cursor: default;
+}
+
+.sessionContextMenuItem svg {
+  @apply h-3.5 w-3.5 shrink-0;
+}
+
+.sessionContextMenuItem:hover,
+.sessionContextMenuItem:focus-visible {
+  background: var(--background-muted);
+  outline: none;
+}
+
+.sessionContextMenuItem[data-tone="danger"] {
+  color: var(--destructive);
+}
+
+.sessionContextMenuSeparator {
+  height: 1px;
+  margin: 0.25rem 0;
+  background: var(--border);
+}
+
 .brandButton:hover,
 .toggleButton:hover,
 .navItem:hover,

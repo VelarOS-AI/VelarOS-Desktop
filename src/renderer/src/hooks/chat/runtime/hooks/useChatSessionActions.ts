@@ -86,6 +86,7 @@ export interface UseChatSessionActionsReturn {
   archiveSession: (sessionId: string) => Promise<void>
   unarchiveSession: (sessionId: string) => Promise<void>
   deleteSession: (sessionId: string) => Promise<void>
+  deleteSidebarSession: (sessionId: string) => Promise<void>
   archiveWorkspace: (memberSessionId: string) => Promise<void>
   unarchiveWorkspace: (memberSessionId: string) => Promise<void>
   unarchiveWorkspaceOnlyFromArchivedFolder: (memberSessionId: string) => Promise<void>
@@ -429,6 +430,28 @@ export function useChatSessionActions({
     [deleteMember, locale]
   )
 
+  /** 侧边栏直接删除单个成员：校验运行态与恢复态后复用成员删除。 */
+  const deleteSidebarSession = useCallback(
+    async (sessionId: string): Promise<void> => {
+      const target = getChatState().sessions.find((session) => session.id === sessionId)
+      if (!target) return
+      if (target.runtime.status === 'running')
+        throw new AppError('VALIDATION', readMessage(locale, 'sidebar.deleteSessionRunning'))
+      if (!chatStore.getState().diskSessionHydrated)
+        throw new AppError('UNAVAILABLE', readMessage(locale, 'sidebar.lifecycleRestoring'))
+      const release = chatSessionLifecycleOperations.begin(
+        [sessionId],
+        readMessage(locale, 'sidebar.deleteAlreadyInProgress')
+      )
+      try {
+        await deleteMember(target)
+      } finally {
+        release()
+      }
+    },
+    [deleteMember, locale]
+  )
+
   return {
     startNewChat,
     ensureCurrentSession,
@@ -447,6 +470,7 @@ export function useChatSessionActions({
     archiveSession,
     unarchiveSession,
     deleteSession,
+    deleteSidebarSession,
     archiveWorkspace,
     unarchiveWorkspace,
     unarchiveWorkspaceOnlyFromArchivedFolder,

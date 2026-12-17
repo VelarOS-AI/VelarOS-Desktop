@@ -125,6 +125,8 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   )
   const [pendingArchiveFolder, setPendingArchiveFolder] =
     useState<Nullable<{ folderId: string; title: string }>>(null)
+  const [pendingDeleteSession, setPendingDeleteSession] =
+    useState<Nullable<{ sessionId: string; title: string }>>(null)
   const [folderDragState, setFolderDragState] = useState<Nullable<FolderDragState>>(null)
   const folderDragStateRef = useRef<Nullable<FolderDragState>>(null)
   const [memberDragState, setMemberDragState] = useState<Nullable<MemberDragState>>(null)
@@ -199,6 +201,24 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       }
     },
     [actions, messageLatest, tLatest]
+  )
+
+  /** 删除确认后执行；运行中、恢复中或磁盘删除失败时提示原因。 */
+  const deleteSession = useCallback(
+    async (sessionId: string): Promise<void> => {
+      try {
+        await actions.onDeleteSession(sessionId)
+      } catch (error) {
+        const appError = AppError.from(error)
+        messageLatest.current.open({
+          title: tLatest.current('archive.deleteErrorTitle'),
+          description: translateAppErrorMessage(locale, error),
+          tone: appError.code === 'VALIDATION' ? 'warning' : 'error',
+          showClose: true,
+        })
+      }
+    },
+    [actions, locale, messageLatest, tLatest]
   )
 
   const resolveReorderedFolderIds = useCallback(
@@ -624,7 +644,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   }, [])
 
   useEffect(() => {
-    if (searchOpen || pendingArchiveFolder) return
+    if (searchOpen || pendingArchiveFolder || pendingDeleteSession) return
 
     const handleWindowKeyboardNavigationShortcut = (event: globalThis.KeyboardEvent): void => {
       if (!document.hasFocus()) return
@@ -699,6 +719,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     keyboardNavigationActive,
     onToggleSidebar,
     pendingArchiveFolder,
+    pendingDeleteSession,
     searchOpen,
     timers,
   ])
@@ -721,6 +742,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
           onRefreshRunningBackgroundTasks: () => {
             void refreshRunningBackgroundTasks()
           },
+          onRequestDelete: (sessionId, title) => setPendingDeleteSession({ sessionId, title }),
           state,
           actions,
           memberDrag: {
@@ -1027,6 +1049,38 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
               }}
             >
               {t('sidebar.archiveConfirmAction')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={!!pendingDeleteSession}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteSession(null)
+        }}
+      >
+        <DialogContent className="velar-confirm-dialog">
+          <DialogHeader>
+            <DialogTitle>
+              {t('sidebar.deleteSessionDialogTitle', { title: pendingDeleteSession?.title ?? '' })}
+            </DialogTitle>
+            <DialogDescription>{t('archive.deleteDialogDescription')}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setPendingDeleteSession(null)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => {
+                const sessionId = pendingDeleteSession?.sessionId
+                setPendingDeleteSession(null)
+                if (sessionId) void deleteSession(sessionId)
+              }}
+            >
+              {t('archive.deleteConfirmAction')}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -239,6 +239,10 @@ export type IpcRequestContracts = {
   >
   [IpcChannel.Chat_SaveSessionState]: IpcRequestContract<ChatSaveSessionStateRequest, Result<void>>
   [IpcChannel.Chat_DeleteSessionState]: IpcRequestContract<DesktopSessionRequest, Result<void>>
+  [IpcChannel.Chat_GetSessionStoragePath]: IpcRequestContract<
+    DesktopSessionRequest,
+    Result<{ path: string }>
+  >
   [IpcChannel.Chat_SaveSessionStateSync]: IpcRequestContract<
     ChatSaveSessionStateRequest,
     Result<void>

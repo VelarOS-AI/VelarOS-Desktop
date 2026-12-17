@@ -103,6 +103,10 @@ interface SidebarSessionListActions {
   onArchiveFolder: (folderId: string) => Promise<void>
   /** 只归档指定 workspace 成员，保留所属 folder 与其他成员。 */
   onArchiveWorkspace: (memberSessionId: string) => Promise<void>
+  /** 删除指定成员会话；运行中或恢复中会抛错。 */
+  onDeleteSession: (sessionId: string) => Promise<void>
+  /** 读取会话磁盘存档路径，用于复制深度链接。 */
+  onResolveSessionLink: (sessionId: string) => Promise<string>
   onTerminateSessionBackgroundTasks: (sessionId: string) => Promise<number>
   onBeginRename: (sessionId: string, title: string) => void
   onCommitRename: () => void
@@ -142,6 +146,7 @@ export interface SidebarSessionRowControl {
   pendingOperationIds: ReadonlySet<string>
   hasRunningBackgroundTasks: boolean
   onRefreshRunningBackgroundTasks: () => void
+  onRequestDelete: (sessionId: string, title: string) => void
   state: SidebarSessionListState
   actions: SidebarSessionRowActions
   memberDrag: SidebarSessionMemberDragControl

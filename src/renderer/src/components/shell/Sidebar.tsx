@@ -5,7 +5,10 @@ import { Divider } from '@velaros-ai/ui/primitives/layout/Divider'
 import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
 
 import { useChatSessionList } from '@/hooks/chat/runtime/hooks/useChat'
-import { terminateSessionBackgroundTasks } from '@/hooks/chat/runtime/ipc/chatSessionIpcEffects'
+import {
+  resolveSessionStoragePath,
+  terminateSessionBackgroundTasks,
+} from '@/hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import { useSidebarSessionState } from '@/hooks/useSidebarSessionState'
 import { NavigationPages } from '@/pages/registry/pageRegistry'
 import { type PageId } from '@/pages/registry/pageRegistry'
@@ -77,6 +80,8 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     onSelectSession: chatSessionList.selectSession,
     onArchiveFolder: chatSessionList.archiveSession,
     onArchiveWorkspace: chatSessionList.archiveWorkspace,
+    onDeleteSession: chatSessionList.deleteSidebarSession,
+    onResolveSessionLink: resolveSessionStoragePath,
     onTerminateSessionBackgroundTasks: terminateSessionBackgroundTasks,
     onBeginRename: beginRename,
     onCommitRename: commitRename,

@@ -20,3 +20,7 @@ export async function searchChatSessions(
   const result = Result.unwrap(await rendererIpc.chat.searchSessions(input))
   return result.groups
 }
+
+export async function resolveSessionStoragePath(sessionId: string): Promise<string> {
+  return Result.unwrap(await rendererIpc.chat.getSessionStoragePath(sessionId)).path
+}

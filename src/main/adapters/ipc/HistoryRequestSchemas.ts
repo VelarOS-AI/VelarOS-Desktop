@@ -57,6 +57,7 @@ export const HistoryIpcRequestArgSchemas = {
   ),
   [IpcChannel.Chat_SaveSessionState]: single(ChatSaveSessionStateRequestSchema),
   [IpcChannel.Chat_DeleteSessionState]: single(SessionRequestSchema),
+  [IpcChannel.Chat_GetSessionStoragePath]: single(SessionRequestSchema),
   [IpcChannel.Chat_SaveSessionStateSync]: single(ChatSaveSessionStateRequestSchema),
   [IpcChannel.Chat_SaveFolderRegistry]: single(ChatSaveFolderRegistryRequestSchema),
   [IpcChannel.Chat_SaveFolderRegistrySync]: single(ChatSaveFolderRegistryRequestSchema),

@@ -87,6 +87,7 @@ export interface UseChatReturn {
   archiveSession: (sessionId: string) => Promise<void>
   unarchiveSession: (sessionId: string) => Promise<void>
   deleteSession: (sessionId: string) => Promise<void>
+  deleteSidebarSession: (sessionId: string) => Promise<void>
   archiveWorkspace: (memberSessionId: string) => Promise<void>
   unarchiveWorkspace: (memberSessionId: string) => Promise<void>
   /** 将归档文件夹中的一个会话恢复到根层。 */
@@ -137,6 +138,7 @@ type ChatContextSessionActionSlice = Pick<
   | 'archiveSession'
   | 'unarchiveSession'
   | 'deleteSession'
+  | 'deleteSidebarSession'
   | 'archiveWorkspace'
   | 'unarchiveWorkspace'
   | 'unarchiveWorkspaceOnlyFromArchivedFolder'
