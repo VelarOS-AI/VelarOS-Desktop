@@ -10,10 +10,55 @@ import type {
   ConversationRunChangesTrack,
 } from './ConversationRunChanges'
 
+/** worker 回传的消息统一编码为 JSON 文本，主进程不做结构化克隆反序列化。 */
+interface RunChangesWireMessage {
+  id: number
+  value?: unknown
+  error?: string
+}
+
+function parseWireMessage(raw: unknown): RunChangesWireMessage | null {
+  if (typeof raw !== 'string') return null
+  try {
+    const value: unknown = JSON.parse(raw)
+    if (!value || typeof value !== 'object') return null
+    const record = value as { id?: unknown; value?: unknown; error?: unknown }
+    if (typeof record.id !== 'number' || !Number.isFinite(record.id)) return null
+    return {
+      id: record.id,
+      value: record.value,
+      error: typeof record.error === 'string' ? record.error : undefined,
+    }
+  } catch {
+    return null
+  }
+}
+
+/** 等 worker 自行退出；超时才强制终止，避免终止与消息投递并发。 */
+function waitForWorkerExit(target: Worker): Promise<void> {
+  if (target.threadId === -1) return Promise.resolve()
+  return new Promise((resolve) => {
+    let settled = false
+    const finish = (): void => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      resolve()
+    }
+    const timer = setTimeout(() => {
+      void target
+        .terminate()
+        .catch(() => undefined)
+        .finally(finish)
+    }, 2000)
+    target.once('exit', finish)
+  })
+}
+
 /** 工作线程读取提交追踪、整理补丁；主进程只接收有界投影。 */
 export function createWorkerRunChanges(
   startWorker: (options: WorkerOptions) => Worker,
-  runtimeDir: string
+  runtimeDir?: string
 ): ConversationRunChangesApi {
   const begin: ConversationRunChangesApi['beginMany'] = (sessionId, roots) => {
     let worker: Worker | undefined
@@ -28,6 +73,24 @@ export function createWorkerRunChanges(
       for (const receipt of pending.values()) receipt.reject(error)
       pending.clear()
     }
+    const receive = (raw: unknown): void => {
+      const message = parseWireMessage(raw)
+      if (!message) {
+        Log.tag('ConversationRunChanges').warn('改动采集线程消息无法解析')
+        return
+      }
+      const receipt = pending.get(message.id)
+      if (!receipt) return
+      pending.delete(message.id)
+      if (message.error) receipt.reject(new AppError('INTERNAL', message.error))
+      else receipt.resolve(message.value)
+    }
+    const stop = (): void => {
+      const target = worker
+      if (!target) return
+      target.removeListener('message', receive)
+      void target.terminate().catch(() => undefined)
+    }
     const call = (operation: string, args: unknown, signal?: AbortSignal): Promise<unknown> => {
       signal?.throwIfAborted()
       if (failure) return Promise.reject(failure)
@@ -35,7 +98,7 @@ export function createWorkerRunChanges(
       return new Promise((resolve, reject) => {
         const abort = (): void => {
           fail(signal?.reason ?? new AppError('CANCELLED', 'Run changes collection cancelled'))
-          void worker?.terminate()
+          stop()
         }
         signal?.addEventListener('abort', abort, { once: true })
         pending.set(id, {
@@ -68,12 +131,7 @@ export function createWorkerRunChanges(
             runtimeDir,
           },
         })
-        worker.on('message', (message: { id: number; value?: unknown; error?: string }) => {
-          const receipt = pending.get(message.id)
-          pending.delete(message.id)
-          if (message.error) receipt?.reject(new AppError('INTERNAL', message.error))
-          else receipt?.resolve(message.value)
-        })
+        worker.on('message', receive)
         worker.on('error', fail)
         worker.on('exit', (code) =>
           fail(new AppError('CLOSED', `Run changes worker exited: ${code}`))
@@ -92,12 +150,14 @@ export function createWorkerRunChanges(
             )) as Nullable<ConversationRunChangesProjection>)
           : null,
       dispose: async () => {
-        if (!worker) return
+        const target = worker
+        if (!target) return
         try {
           if (!failure) await call('dispose', null)
         } finally {
-          await worker.terminate()
+          target.removeListener('message', receive)
           worker = undefined
+          await waitForWorkerExit(target)
         }
       },
     }

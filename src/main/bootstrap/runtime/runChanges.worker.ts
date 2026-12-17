@@ -34,12 +34,14 @@ const control = await openSessionControl({ sessionId, storage, binding }).catch(
   }
 )
 const track = createConversationRunChanges().beginMany(sessionId, roots)
-const patches = createRunChangesPatchStore(runtimeDir)
+const patches =
+  typeof runtimeDir === 'string' && runtimeDir ? createRunChangesPatchStore(runtimeDir) : null
 /** 补丁另存到盘上，投影只留引用；写盘失败就保留内联补丁，卡片不会因此变空。 */
 async function archivePatches(
   projection: Nullable<ConversationRunChangesProjection>
 ): Promise<Nullable<ConversationRunChangesProjection>> {
   if (!projection) return projection
+  if (!patches) return projection
   const entries = projection.projects.flatMap((project) =>
     project.files
       .filter((file) => file.patches.length > 0)
@@ -59,6 +61,14 @@ async function archivePatches(
   }
 }
 let tail = Promise.resolve()
+/** 统一用 JSON 文本回传，主线程只做 JSON.parse，不经过结构化克隆反序列化。 */
+function post(payload: { id: number; value?: unknown; error?: string }): void {
+  try {
+    parentPort!.postMessage(JSON.stringify(payload))
+  } catch (error) {
+    parentPort!.postMessage(JSON.stringify({ id: payload.id, error: AppError.getMessage(error) }))
+  }
+}
 parentPort!.on(
   'message',
   (message: {
@@ -94,7 +104,7 @@ parentPort!.on(
             break
           case 'dispose':
             await control.close()
-            parentPort!.postMessage({ id: message.id })
+            post({ id: message.id })
             parentPort!.close()
             return
           case 'finish': {
@@ -105,9 +115,9 @@ parentPort!.on(
           default:
             throw new AppError('VALIDATION', 'Unknown run changes operation')
         }
-        parentPort!.postMessage({ id: message.id, value })
+        post({ id: message.id, value })
       } catch (error) {
-        parentPort!.postMessage({ id: message.id, error: AppError.getMessage(error) })
+        post({ id: message.id, error: AppError.getMessage(error) })
       }
     })
   }
