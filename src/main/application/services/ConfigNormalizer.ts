@@ -195,10 +195,14 @@ class ConfigNormalizer implements ConfigNormalizerApi {
       ...fallback,
       enabled: input?.enabled ?? fallback.enabled,
       apiKey: input?.apiKey ?? fallback.apiKey,
-      baseURL: this.providerCollection.resolveBaseURL({
-        provider: fallback.provider,
-        baseURL: input?.baseURL || fallback.baseURL,
-      }),
+      // Persist custom endpoints as entered; validate them when the provider is used.
+      baseURL:
+        fallback.provider === 'anthropic-messages'
+          ? (input?.baseURL ?? fallback.baseURL).trim()
+          : this.providerCollection.resolveBaseURL({
+              provider: fallback.provider,
+              baseURL: input?.baseURL || fallback.baseURL,
+            }),
       defaultModel: this.providerCollection.resolveModel(
         fallback.provider,
         input?.defaultModel || fallback.defaultModel

@@ -23,6 +23,19 @@ function normalize(input: Parameters<ConfigNormalizerApi['normalizeStore']>[0]) 
   )
 }
 
+void test('empty and unfinished custom endpoints do not block settings startup', () => {
+  for (const baseURL of ['', 'unfinished-endpoint']) {
+    const normalized = normalize({
+      system: { providerRuntimeConfigs: [{ provider: 'anthropic-messages', baseURL }] },
+    })
+    assert.equal(
+      normalized.system.providerRuntimeConfigs.find((row) => row.provider === 'anthropic-messages')
+        ?.baseURL,
+      baseURL
+    )
+  }
+})
+
 void describe('辅助模型覆盖', () => {
   void test('缺省关闭，模型配置保留为当前聊天', () => {
     const normalized = normalize({})
