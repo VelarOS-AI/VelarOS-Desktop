@@ -19,7 +19,6 @@ import type { MarkItDownLaunchSpec } from '@velaros-ai/capabilities/office'
 import { officeOperations, type OfficeSpacePort } from '@velaros-ai/capabilities/office'
 import {
   VelarMarkitdownModule,
-  VelarOfficeDocumentsModule,
   VelarOfficeModule,
 } from '@velaros-ai/capabilities/office/contracts'
 import {
@@ -316,7 +315,6 @@ export class WorkspaceSession {
       office.resolvePath = resolveSystemPath
       for (const surface of [
         VelarOfficeModule,
-        VelarOfficeDocumentsModule,
         VelarMarkitdownModule,
       ]) {
         hostModules[surface.specifier] = createCapabilityModule({
