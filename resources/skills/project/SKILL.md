@@ -2,7 +2,7 @@
 
 ## 确认项目与执行位置
 
-从当前环境的项目列表和用户需求确认实际项目目录。会话的执行目录保持固定，绑定项目或切换页面不会改变 `process.cwd()`。工作树提供 `project-tools.js` 时，优先用 `project(目录名或绝对路径)` 选项目，不重复编写辅助脚本。重名时使用绝对路径。顶层方法按执行目录操作；项目工具的 `projectRoot` 指向这次操作的项目，不从当前页面推断。
+从当前环境的项目列表和用户需求确认实际项目目录。会话的执行目录保持固定，绑定项目或切换页面不会改变 `process.cwd()`。工作树提供 `scripts/project-tools.js` 时，优先用 `project(目录名或绝对路径)` 选项目，不重复编写辅助脚本。重名时使用绝对路径。顶层方法按执行目录操作；项目工具的 `projectRoot` 指向这次操作的项目，不从当前页面推断。
 
 绑定项目帮助定位任务环境，不限制可以操作的其他本机目录，也不代表新增任务或授权。多个项目分别检索、修改和核验。
 
@@ -15,7 +15,7 @@
 文案与字面片段用文本搜索；定义、引用和调用关系优先使用 `import {query} from 'velaros:code'` 的 `query()`。语义查询不可用时，定向阅读源码和引用，不把文本命中当成语义证明。无匹配时沿 import 与包导出查依赖，不递归扫描整个 node_modules。
 
 ```js
-import { project } from './project-tools.js'
+import { project } from './scripts/project-tools.js'
 const p = project(projectRoot)
 const hits = await p.rg(String.raw`\bTODO\(`)
 console.log(hits)
