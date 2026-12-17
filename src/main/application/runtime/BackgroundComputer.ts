@@ -34,7 +34,14 @@ interface View {
 
 const MaxViews = 8
 const BackgroundLimit =
-  'Background control: use windows → uiTree → invokeElement or setElementValue. A single left click requires a unique accessible button in an isolated window capture. For visible-region captures always use element IDs. No global clicks, focus, keyboard, wheel or drag. Move is visual only.'
+  'Background control: use windows → uiTree → invokeElement or setElementValue. A single left click is bound to a unique accessible button in an isolated window capture; for visible-region captures use element IDs. Move only animates the virtual pointer. Other clicks, focus, keyboard, wheel and drag need the real cursor: call them normally and the app asks the user for approval (full-access mode uses it directly).'
+/** 虚拟光标不支持的动作；ComputerControl 据此经 Platform 审批后改用真实光标。 */
+export class VirtualCursorUnavailable extends AppError {
+  public constructor() {
+    super('UNAVAILABLE', BackgroundLimit)
+  }
+}
+
 const ButtonRoles = new Set([
   'AXButton',
   'AXCheckBox',
@@ -56,7 +63,7 @@ export class BackgroundComputer {
     dispatch: Dispatch
   ) {
     const unsupported = async (): Promise<never> => {
-      throw new AppError('UNAVAILABLE', BackgroundLimit)
+      throw new VirtualCursorUnavailable()
     }
     this.port = {
       ensureAvailable: () => computer.ensureAvailable(),

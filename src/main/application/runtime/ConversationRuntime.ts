@@ -894,9 +894,22 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     }
     const startedAt = Date.now()
     const sink = this.options.stream(request.sessionId, (error) => run.controller.abort(error))
-    const control = this.options.computer?.open(signal, request.locale, () => {
-      if (this.active.get(request.sessionId) === run) void this.cancel(request.sessionId)
-    })
+    const control = this.options.computer?.open(
+      signal,
+      request.locale,
+      () => {
+        if (this.active.get(request.sessionId) === run) void this.cancel(request.sessionId)
+      },
+      async (message, approvalSignal) => {
+        const handle = run.handle
+        if (!handle?.requestApproval)
+          throw new AppError(
+            'UNAVAILABLE',
+            'Conversation handle is not ready for a real-cursor approval.'
+          )
+        return handle.requestApproval(message, approvalSignal)
+      }
+    )
     // 回合 → 所属运行；回合边界与收尾按它读追踪。
     const turns = new Map<string, string>()
     const delivered = new Map<string, string>()

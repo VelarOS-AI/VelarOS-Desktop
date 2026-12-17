@@ -17,10 +17,7 @@ import { VelarImagesModule } from '@velaros-ai/capabilities/images/contracts'
 import { createLocalImagePort, imageOverview } from '@velaros-ai/capabilities/images/local'
 import type { MarkItDownLaunchSpec } from '@velaros-ai/capabilities/office'
 import { officeOperations, type OfficeSpacePort } from '@velaros-ai/capabilities/office'
-import {
-  VelarMarkitdownModule,
-  VelarOfficeModule,
-} from '@velaros-ai/capabilities/office/contracts'
+import { VelarMarkitdownModule, VelarOfficeModule } from '@velaros-ai/capabilities/office/contracts'
 import {
   createProjectCapabilityModule,
   createProjectCodeModule,
@@ -313,10 +310,7 @@ export class WorkspaceSession {
           ),
       }
       office.resolvePath = resolveSystemPath
-      for (const surface of [
-        VelarOfficeModule,
-        VelarMarkitdownModule,
-      ]) {
+      for (const surface of [VelarOfficeModule, VelarMarkitdownModule]) {
         hostModules[surface.specifier] = createCapabilityModule({
           surface,
           implementation: officeOperations,
@@ -692,6 +686,8 @@ export class WorkspaceSession {
       const owner = runtime
       return {
         session,
+        requestApproval: (message: string, approvalSignal: AbortSignal) =>
+          decide(message, approvalSignal),
         trace: (query) => owner.trace(options.sessionId, query),
         traceBranches: () => owner.traceBranches(options.sessionId),
         lastContextCompaction: async () => {

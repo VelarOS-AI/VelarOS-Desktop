@@ -19,6 +19,7 @@ import type {
   VelarosSession,
 } from '@velaros-ai/velaros'
 import type { WidgetView } from '@velaros-ai/velaros/act/agents'
+import type { ApprovalDecision } from '@velaros-ai/velaros/kernel'
 import type { MemoryScopePort } from '@velaros-ai/velaros/memory'
 import type { MediaGenerationApi, ModelDriver } from '@velaros-ai/velaros/model'
 import type { NodeExecutionOutput } from '@velaros-ai/velaros/node'
@@ -138,6 +139,8 @@ export interface ConversationControlHandle {
 export interface ConversationWorkspaceHandle extends ConversationControlHandle {
   session: VelarosSession
   lastContextCompaction?(): Promise<number | undefined>
+  /** 经 Platform 审批流程请用户确认；「完全访问」档由 decide 直接放行。 */
+  requestApproval?(message: string, signal: AbortSignal): Promise<ApprovalDecision>
 }
 /** 本轮的模型与权限配置，外加解析出的服务商（用量记录按它计价）。 */
 export type ConversationRunConfiguration =
