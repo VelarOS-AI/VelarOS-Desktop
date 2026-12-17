@@ -4542,6 +4542,41 @@ test('Computer Use fails closed on shortcut or overlay failure and cancellation 
   assert.deepEqual(events, ['open', 'open', 'closed', 'open', 'closed'])
 })
 
+test('Desktop forwards a registered script from the host to discovery and real Node', {
+  timeout: 30_000,
+}, async (t) => {
+  const f = await fixture(
+    t,
+    async function* (frame, _signal, call) {
+      yield {
+        type: 'text',
+        text:
+          call === 1
+            ? execute(
+                frame,
+                `import { value } from './scripts/desktop-proof.js'; console.log(value());`
+              )
+            : done(frame),
+      }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      scripts: [
+        {
+          name: 'desktop-proof.js',
+          content: 'export function value() { return "REGISTERED-DESKTOP-OK" }',
+          preload: true,
+        },
+      ],
+    }
+  )
+  const run = f.runtime.resolve('session').submit(request(f.workspace, 'verify registered script'))
+  await run.completed
+  assert.match(JSON.stringify(f.frames[0]), /desktop-proof\.js/u)
+  assert.match(JSON.stringify(f.frames.at(-1)), /REGISTERED-DESKTOP-OK/u)
+  assert.equal(f.events.at(-1).payload.kind, 'done')
+})
+
 test('Computer Use requests module and real-cursor authorization once each', async () => {
   const approvals = []
   const calls = []
@@ -4564,7 +4599,7 @@ test('Computer Use requests module and real-cursor authorization once each', asy
   )
   const authorize = async (message) => {
     approvals.push(message)
-    return { approved: true, message: null }
+    return { approved: true, userConfirmed: true, message: null }
   }
   const run = controls.open(new AbortController().signal, 'zh-CN', undefined, authorize)
   await run.port.uiTree({ windowId: 'background' })
@@ -4579,6 +4614,33 @@ test('Computer Use requests module and real-cursor authorization once each', asy
   assert.equal(approvals.length, 2)
   assert.deepEqual(calls, ['start', 'a', 'b', 'start'])
   await run.close()
+})
+
+test('Computer Use remembers explicit consent but not automatic full-access decisions', async () => {
+  const controls = new ComputerControl(
+    {
+      key: async () => ({}),
+      releaseInputs: async () => ({}),
+    },
+    () => ({ ready: Promise.resolve(), close() {}, point: async () => {} })
+  )
+  const open = (authorize) =>
+    controls.open(new AbortController().signal, 'en-US', undefined, authorize)
+  const automatic = open(async () => ({ approved: true, userConfirmed: false }))
+  await automatic.port.key('enter')
+  await automatic.close()
+
+  const asked = []
+  const explicit = open(async (message) => {
+    asked.push(message)
+    return { approved: true, userConfirmed: true }
+  })
+  await explicit.port.key('enter')
+  await explicit.close()
+  assert.equal(asked.length, 2)
+  const next = open(() => assert.fail('explicit consent should be reused'))
+  await next.port.key('enter')
+  await next.close()
 })
 
 test('Computer Use respects a denied authorization and asks again only in a new run', async () => {

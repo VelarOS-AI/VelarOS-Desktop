@@ -135,6 +135,7 @@ interface ConversationStreamSink {
 
 /** Desktop 为当前 Platform 主聊天提供的依赖。 */
 interface ConversationRuntimeOptions extends WorkspaceSessionOptions {
+  scripts?: ConversationWorkspaceOptions['scripts']
   computer?: ComputerControl
   handoff(
     sessionId: string,
@@ -1134,6 +1135,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         features: request.features,
         resourcesDir: this.storage.resourcesPath(request.sessionId),
         projects: registered,
+        scripts: this.options.scripts,
         handoff: selected.context.handoff,
         shellRoot,
         binding,

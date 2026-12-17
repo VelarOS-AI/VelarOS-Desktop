@@ -92,11 +92,14 @@ export function createRunChangesPatchStore(
         files[recordKey(entry.root, entry.path)] = patches
       }
       if (!Object.keys(files).length || chars > MaxRecordChars) return false
+      // 读取端限制的是完整 JSON；路径和补丁转义也占用记录空间。
+      const text = JSON.stringify({ version: RecordVersion, files })
+      if (text.length > MaxRecordChars) return false
       const target = join(directory, fileName(ref))
       const temporary = target + '.' + String(process.pid) + '.tmp'
       try {
         await mkdir(directory, { recursive: true })
-        await writeFile(temporary, JSON.stringify({ version: RecordVersion, files }), 'utf8')
+        await writeFile(temporary, text, 'utf8')
         await rename(temporary, target)
       } catch (error) {
         try {

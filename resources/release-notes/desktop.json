@@ -3,6 +3,13 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.36",
+      "releasedAt": "2026-12-17",
+      "title": { "zh": "会话脚本和电脑操控改进", "en": "Session scripts and computer use" },
+      "added": { "zh": ["新增 Anthropic Messages 兼容模型接入。"], "en": ["Added support for Anthropic Messages-compatible endpoints."] },
+      "fixed": { "zh": ["改过的会话脚本不会被同步覆盖。", "完全访问模式的自动放行不再沿用到按需确认模式。"], "en": ["Script synchronization preserves local edits.", "Automatic computer-use grants no longer carry over to confirmation mode."] }
+    },
+    {
       "version": "0.3.35",
       "releasedAt": "2026-12-15",
       "title": {

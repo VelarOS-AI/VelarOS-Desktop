@@ -686,8 +686,13 @@ export class WorkspaceSession {
       const owner = runtime
       return {
         session,
-        requestApproval: (message: string, approvalSignal: AbortSignal) =>
-          decide(message, approvalSignal),
+        requestApproval: async (message: string, approvalSignal: AbortSignal) => {
+          const decision = await decide(message, approvalSignal)
+          return {
+            ...decision,
+            userConfirmed: decision.approved && options.confirmationMode !== 'never-ask',
+          }
+        },
         trace: (query) => owner.trace(options.sessionId, query),
         traceBranches: () => owner.traceBranches(options.sessionId),
         lastContextCompaction: async () => {

@@ -982,15 +982,15 @@ button.sessionSearchResult {
 }
 
 .sessionContextMenu.sessionContextMenu {
-  @apply flex min-w-[11rem] flex-col gap-0.5 p-1;
+  @apply flex w-max max-w-[min(20rem,calc(100vw-1rem))] min-w-0 flex-col gap-0.5 p-1;
   border: 1px solid var(--border);
   border-radius: 0.5rem;
   background: var(--background);
   box-shadow: var(--shadow-lg, 0 8px 24px rgb(0 0 0 / 0.18));
 }
 
-.sessionContextMenuItem {
-  @apply flex w-full items-center gap-2 rounded-md border-transparent bg-transparent px-2 py-1.5 text-left text-xs font-normal shadow-none;
+.sessionContextMenuItem.sessionContextMenuItem {
+  @apply flex w-full items-center justify-start gap-2 rounded-md border-transparent bg-transparent px-2 py-1.5 text-left text-xs font-normal shadow-none;
   color: inherit;
   cursor: default;
 }

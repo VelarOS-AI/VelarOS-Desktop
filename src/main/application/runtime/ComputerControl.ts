@@ -22,6 +22,7 @@ type ShowIndicator = (locale: AppLocale, stop: () => void) => ControlIndicator
 /** Platform 审批流程对「本次任务改用真实鼠标键盘」的回答。 */
 interface ComputerUseApproval {
   approved: boolean
+  userConfirmed: boolean
   message?: LooseOptional<string>
 }
 
@@ -68,8 +69,7 @@ function handbackMessage(locale: AppLocale): string {
 export class ComputerControl {
   private owner?: AbortSignal
   /** 整模块一次授权、真实光标一次授权；同一实例跨运行复用，不会按操作重复询问。 */
-  private moduleApproved = false
-  private nativeApproved = false
+  private readonly confirmed = new Set<ApprovalKind>()
 
   public constructor(
     private readonly computer: ComputerSpacePort,
@@ -92,8 +92,7 @@ export class ComputerControl {
     // 始终优先虚拟光标；真实光标只在授权后用于虚拟光标做不到的动作。
     let usedNative = false
     let refusal: string | undefined
-    let moduleApproval: Promise<void> | undefined
-    let nativeApproval: Promise<void> | undefined
+    const approvals = new Map<ApprovalKind, Promise<void>>()
     let handback: string | undefined
 
     const close = async (): Promise<void> => {
@@ -119,37 +118,28 @@ export class ComputerControl {
       handback = handbackMessage(locale)
       void close()
     }
-    // 整模块、真实光标各只授权一次（实例级）；走 Platform 审批，完全访问档自动放行。
+    // 模式自动放行只对这轮有效；只有用户在确认卡上的同意才跨运行保留。
     const ensureApproved = async (kind: ApprovalKind, active: AbortSignal): Promise<void> => {
-      if (kind === 'module' ? this.moduleApproved : this.nativeApproved) return
-      if (handback) throw new AppError('CANCELLED', handback)
+      if (this.confirmed.has(kind) || !authorize) return
       if (refusal) throw new AppError('PERMISSION', refusal)
-      if (!authorize) {
-        if (kind === 'module') this.moduleApproved = true
-        else this.nativeApproved = true
-        return
+      let request = approvals.get(kind)
+      if (!request) {
+        request = authorize(approvalMessage(kind, locale), active)
+          .then((decision) => {
+            active.throwIfAborted()
+            if (!decision.approved) {
+              refusal = deniedMessage(kind, locale, decision.message)
+              throw new AppError('PERMISSION', refusal)
+            }
+            if (decision.userConfirmed) this.confirmed.add(kind)
+          })
+          .catch((error) => {
+            approvals.delete(kind)
+            throw error
+          })
+        approvals.set(kind, request)
       }
-      const request = authorize(approvalMessage(kind, locale), active).then((decision) => {
-        active.throwIfAborted()
-        if (decision.approved) {
-          if (kind === 'module') this.moduleApproved = true
-          else this.nativeApproved = true
-          return
-        }
-        refusal = deniedMessage(kind, locale, decision.message)
-        throw new AppError('PERMISSION', refusal)
-      })
-      if (kind === 'module') {
-        moduleApproval ??= request.finally(() => {
-          moduleApproval = undefined
-        })
-        await moduleApproval
-      } else {
-        nativeApproval ??= request.finally(() => {
-          nativeApproval = undefined
-        })
-        await nativeApproval
-      }
+      await request
       active.throwIfAborted()
     }
 
@@ -163,16 +153,12 @@ export class ComputerControl {
       if (this.owner && this.owner !== lifetime.signal)
         throw new AppError('UNAVAILABLE', 'Another run is controlling the desktop.')
       if (authorize) {
-        if (!this.moduleApproved) {
-          try {
-            await ensureApproved('module', active)
-          } catch (error) {
-            if (handback) throw new AppError('CANCELLED', handback)
-            throw error
-          }
+        try {
+          await ensureApproved('module', active)
+        } catch (error) {
+          if (handback) throw new AppError('CANCELLED', handback)
+          throw error
         }
-      } else {
-        this.moduleApproved = true
       }
       active.throwIfAborted()
       if (this.owner && this.owner !== lifetime.signal)
