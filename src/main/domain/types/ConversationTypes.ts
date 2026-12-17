@@ -15,6 +15,7 @@ import type {
   ActTracePage,
   ActTraceQuery,
   RuntimeSessionBinding,
+  WorkspaceScript,
   VelarosAgentsOptions,
   VelarosSession,
 } from '@velaros-ai/velaros'
@@ -78,6 +79,8 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   resourcesDir: string
   /** 本轮开始时绑定的项目，用于预载项目能力、提供环境事实和归档提交。 */
   projects: readonly string[]
+  /** 宿主注册到会话工作区 ./scripts 的脚本；绑定项目时按 preload 进入上下文。 */
+  readonly scripts?: readonly WorkspaceScript[]
   handoff: Nullable<ConversationHandoff>
   /** 产品层已验证且与本会话固定绑定的人员配置快照。 */
   person?: Person

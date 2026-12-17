@@ -208,6 +208,7 @@ export class ConversationContexts {
       })
       const node: RuntimeNodeOptions = {
         ...execution,
+        ...(this.options.scripts ? { scripts: this.options.scripts } : {}),
         execute: (input, output, cancellation) => execution.execute(input, output, cancellation),
         acquireRuntime: skills ? (cancellation) => skills!.acquireRuntime(cancellation) : undefined,
       }
