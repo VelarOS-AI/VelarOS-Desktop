@@ -45,7 +45,13 @@ export async function packageComputerUseResources(repoRoot) {
     await mkdir(wheels, { recursive: true })
     await installPythonPackages(
       staging,
-      ['--find-links', wheels, '-r', join(source, requirement)],
+      [
+        ...(process.env.VELAROS_OFFLINE_BUILD === '1' ? ['--no-index'] : []),
+        '--find-links',
+        wheels,
+        '-r',
+        join(source, requirement),
+      ],
       join(repoRoot, 'build/cache/pip')
     )
     await pruneComputerPython(staging)
