@@ -65,11 +65,24 @@ function ProjectFileChangeSummary({
   const openEntry = optionalWhen(isPresent(onOpenEntry), (entry: FileChangeSummaryListEntry) => {
     void onOpenEntry?.(entry)
   })
+  const toggleExpanded = (): void => setExpanded((current) => !current)
 
   return (
     <div className={styles.project} role="group" aria-labelledby={titleId}>
       <div className={styles.header}>
-        <div className={styles.headerSummary}>
+        <div
+          className={styles.headerSummary}
+          role="button"
+          tabIndex={0}
+          aria-expanded={expanded}
+          aria-controls={bodyId}
+          onClick={toggleExpanded}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' && event.key !== ' ') return
+            event.preventDefault()
+            toggleExpanded()
+          }}
+        >
           <span id={titleId} className={styles.projectTitle} title={project.root}>
             {projectName}
           </span>
@@ -108,7 +121,7 @@ function ProjectFileChangeSummary({
             )}
             aria-expanded={expanded}
             aria-controls={bodyId}
-            onClick={() => setExpanded((current) => !current)}
+            onClick={toggleExpanded}
           >
             <CaretRightIcon size={15} aria-hidden="true" className={styles.chevron} />
           </IconButton>

@@ -525,10 +525,11 @@ export class WorkspaceSession {
         // 每帧带上会话当前页面，模型不用先查就知道页面翻到了哪里。
         model: options.model,
         protocol: options.toolProtocol ? { transport: options.toolProtocol } : undefined,
-        // 主会话按模型输入容量规划，避免通用运行时的默认工作窗口提前封段。
+        // 主会话按延迟可控的工作窗口规划：模型硬容量仍作为最终兜底，
+        // 但不把几百 k 的长上下文一直拖到满窗才封段。
         context: {
           imageOverview,
-          policy: { windowTokens: modelLimits.inputTokens },
+          policy: { windowTokens: Math.min(modelLimits.inputTokens, 256_000) },
           sources: projectSources,
           snapshots: projectSnapshots,
         },

@@ -191,6 +191,17 @@ test('split top-bar bindings and tools preserve browser access and file drafts',
       assert.equal(await page.getByText(/运行前已有改动/).count(), 0)
       assert.equal(await expandWebsite.getAttribute('aria-expanded'), 'false')
       assert.equal(await firstChange.count(), 0)
+      // 点击头部摘要区（非按钮区）也能展开/收起，且悬浮显示手型光标。
+      const summaryTrigger = websiteChanges.getByRole('button', { name: /2 个文件/ })
+      assert.equal(
+        await summaryTrigger.evaluate((element) => getComputedStyle(element).cursor),
+        'pointer'
+      )
+      await summaryTrigger.click()
+      assert.equal(await expandWebsite.getAttribute('aria-expanded'), 'true')
+      assert.equal(await firstChange.count(), 1)
+      await summaryTrigger.click()
+      assert.equal(await expandWebsite.getAttribute('aria-expanded'), 'false')
       await review.click()
       await stage.getByText('README.md', { exact: true }).waitFor()
       assert.equal(await page.getByRole('tab').count(), 0)

@@ -74,8 +74,8 @@ export function createConversationBuiltinWorkflow(): WorkflowProvider {
           : 'A long-running process whose output must be read over time',
         use: { module: 'velaros:console', operation: 'start' },
         guidance: zh
-          ? '一次性的命令用 scripts/project-tools.js 的 run，不要占一个终端。'
-          : 'One-off commands belong in scripts/project-tools.js run, not a console.',
+          ? '一次性命令直接用子进程或自己的会话脚本执行，不要占一个终端。'
+          : 'Run one-off commands directly with a subprocess or your own session script, not in a console.',
       },
       {
         id: 'desktop.project/commit',
@@ -85,8 +85,8 @@ export function createConversationBuiltinWorkflow(): WorkflowProvider {
           : 'Several file changes should land as one revertable transaction',
         use: { module: 'velaros:project', operation: 'commit' },
         guidance: zh
-          ? '单个文件的定点替换优先用 scripts/project-tools.js 的 p.edit。'
-          : 'Prefer scripts/project-tools.js p.edit for a single targeted replacement.',
+          ? '定向替换传完整且唯一的原文；重复的编辑可封装进自己的会话脚本复用。'
+          : 'Pass complete, unique source text for targeted replacements; wrap recurring edits in your own session script.',
       },
       {
         id: 'desktop.project/undo',

@@ -41,6 +41,14 @@
   font-weight: 650;
   line-height: 1.4;
   white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  border-radius: var(--ui-radius-control-sm);
+}
+
+.headerSummary:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--primary));
+  outline-offset: 2px;
 }
 
 .projectTitle,

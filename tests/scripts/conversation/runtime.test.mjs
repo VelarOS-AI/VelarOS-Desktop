@@ -5134,9 +5134,8 @@ test('nested project edit emits a reviewable patch relative to the bound parent'
   const f = await fixture(
     t,
     async function* (frame, _signal, call) {
-      const source = `import {project} from './project-tools.js'
-        const repo = project(${JSON.stringify(join(f.workspace, 'child'))})
-        await repo.edit({path:'index.ts',oldText:'before',newText:'after'})`
+      const source = `import {commit} from 'velaros:project'
+        await commit({projectRoot: ${JSON.stringify(join(f.workspace, 'child'))}, changes: [{path:'index.ts',before:'before\\n',after:'after\\n'}]})`
       yield { type: 'text', text: call === 1 ? execute(frame, source) : done(frame) }
       yield { type: 'finish', reason: 'stop' }
     },

@@ -8,6 +8,7 @@ import { CoinsIcon } from '@phosphor-icons/react/dist/csr/Coins'
 import { CopyIcon } from '@phosphor-icons/react/dist/csr/Copy'
 import { DownloadSimpleIcon } from '@phosphor-icons/react/dist/csr/DownloadSimple'
 import { RobotIcon } from '@phosphor-icons/react/dist/csr/Robot'
+import { SignInIcon } from '@phosphor-icons/react/dist/csr/SignIn'
 import { UserCircleIcon } from '@phosphor-icons/react/dist/csr/UserCircle'
 import { UsersThreeIcon } from '@phosphor-icons/react/dist/csr/UsersThree'
 import type { CloudAccountPageTarget, CloudAccountRewardsSnapshot } from '@velaros/ipc'
@@ -46,7 +47,13 @@ import styles from '@/styles/pages/ProfilePage.module.css'
 export default function ProfilePage(): ReactElement {
   const navigate = useNavigate()
   const { locale, t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
-  const { state, refresh, getRewards, openAccountPage: requestAccountPage } = useCloudAccount()
+  const {
+    state,
+    refresh,
+    getRewards,
+    requestSignIn,
+    openAccountPage: requestAccountPage,
+  } = useCloudAccount()
   const { actions: chatActions } = useChatAppShell()
   const { catalog: pricingCatalog } = useModelPricing()
   const sessions = useChatStore((store) => store.chat.sessions)
@@ -253,35 +260,9 @@ export default function ProfilePage(): ReactElement {
       </main>
     )
 
-  if (!snapshot)
-    return (
-      <main className={styles.statePage}>
-        <span className={styles.stateIcon}>
-          <UserCircleIcon size={28} />
-        </span>
-        <h1>{t('account.profileTitle')}</h1>
-        <p>
-          {state.status === 'signed-out'
-            ? t('account.signedOutDescription')
-            : t('account.unavailableDescription')}
-        </p>
-        <div className={styles.stateVersionMeta}>
-          <span>{t('account.profileDesktopVersion')}</span>
-          <strong>{desktopVersionLabel}</strong>
-          {!updateIsCurrent && <small>{updateStatus}</small>}
-        </div>
-        <div className={styles.stateActions}>
-          {updateAction}
-          <Button variant="outline" size="sm" onClick={() => void refresh()}>
-            <ArrowsClockwiseIcon size={15} />
-            {t('account.refresh')}
-          </Button>
-        </div>
-      </main>
-    )
-
-  const registeredAt = snapshot.account.registeredAt
-  const managedModels = getAuthorizedCloudManagedModels(snapshot)
+  // 未登录也展示完整个人页：本地用量、版本与反馈不依赖账号，仅账号区域换成登录入口。
+  const registeredAt = snapshot?.account.registeredAt
+  const managedModels = snapshot ? getAuthorizedCloudManagedModels(snapshot) : []
   const managedModelAuthorized = managedModels.length > 0
   const maximumBucketTokens = Math.max(0, ...overview.buckets.map((bucket) => bucket.totalTokens))
   const activityBuckets = isEmpty(overview.buckets)
@@ -301,17 +282,40 @@ export default function ProfilePage(): ReactElement {
           </div>
           <div className={styles.headerActions}>
             {updateAction}
-            <Button size="sm" onClick={() => openAccountPage('manageDevices')}>
-              {t('account.profileManageDevices')}
-            </Button>
+            {snapshot ? (
+              <Button size="sm" onClick={() => openAccountPage('manageDevices')}>
+                {t('account.profileManageDevices')}
+              </Button>
+            ) : (
+              <>
+                {state.status !== 'signed-out' && (
+                  <Button variant="outline" size="sm" onClick={() => void refresh()}>
+                    <ArrowsClockwiseIcon size={15} />
+                    {t('account.refresh')}
+                  </Button>
+                )}
+                <Button size="sm" onClick={() => void requestSignIn()}>
+                  <SignInIcon size={15} />
+                  {t('account.menuSignIn')}
+                </Button>
+              </>
+            )}
           </div>
         </header>
 
         <section className={styles.identity}>
-          <span className={styles.avatar}>{snapshot.account.initials}</span>
-          <h2>{snapshot.account.displayName}</h2>
+          <span className={styles.avatar}>
+            {snapshot ? snapshot.account.initials : <UserCircleIcon size={36} />}
+          </span>
+          <h2>{snapshot ? snapshot.account.displayName : t('account.signedOutLabel')}</h2>
           <div className={styles.identityMeta}>
-            <span>{snapshot.account.email}</span>
+            <span>
+              {snapshot
+                ? snapshot.account.email
+                : state.status === 'signed-out'
+                  ? t('account.signedOutDescription')
+                  : t('account.unavailableDescription')}
+            </span>
           </div>
         </section>
 

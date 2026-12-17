@@ -117,7 +117,6 @@ export function SidebarAccountMenu({
           className={styles.profile}
           data-testid="sidebar-account-profile"
           data-active={activePageId === 'profile'}
-          disabled={!snapshot}
           onClick={() => navigate('profile')}
         >
           <span className={styles.avatar} data-signed-in={!!snapshot}>

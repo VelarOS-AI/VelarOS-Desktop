@@ -265,29 +265,8 @@
   @apply flex h-full flex-col items-center justify-center px-6 text-center;
 }
 
-.stateIcon {
-  @apply mb-4 flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground;
-}
-
 .statePage p {
   @apply mb-5 mt-2 max-w-md text-sm text-muted-foreground;
-}
-
-.stateVersionMeta {
-  @apply mb-5 grid gap-0.5 rounded-xl border border-border bg-card px-6 py-3;
-}
-
-.stateVersionMeta span,
-.stateVersionMeta small {
-  @apply text-[11px] text-muted-foreground;
-}
-
-.stateVersionMeta strong {
-  @apply text-base font-semibold text-foreground;
-}
-
-.stateActions {
-  @apply flex items-center gap-2;
 }
 
 .spinningIcon {

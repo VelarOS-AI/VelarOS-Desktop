@@ -107,9 +107,19 @@ test('Profile replaces Check for updates with status text in both account states
       }, signedIn)
       await page
         .getByRole('button', {
-          name: signedIn ? 'account.profileManageDevices' : 'account.refresh',
+          name: signedIn ? 'account.profileManageDevices' : 'account.menuSignIn',
         })
         .waitFor()
+      // 未登录也渲染完整个人页：本月用量与反馈入口不依赖账号。
+      await page.getByRole('heading', { name: 'account.profileThisMonth' }).waitFor()
+      await page.getByRole('button', { name: 'account.menuFeedback' }).waitFor()
+      if (!signedIn) {
+        await page.getByRole('heading', { name: 'account.signedOutLabel' }).waitFor()
+        assert.equal(
+          await page.getByRole('button', { name: 'account.profileManageDevices' }).count(),
+          0
+        )
+      }
 
       const check = page.getByRole('button', { name: 'account.profileCheckForUpdates' })
       const checking = page.getByRole('button', { name: 'account.profileUpdateCheckingAction' })
