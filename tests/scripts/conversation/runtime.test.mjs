@@ -45,6 +45,7 @@ assert.equal(result.status, 0, result.stderr)
 const {
   createConversationRuntime,
   ComputerControl,
+  computerStatusText,
   WorkspaceSession,
   ConversationAgentBoard,
   ConversationHandoffService,
@@ -4212,6 +4213,8 @@ test('Agent feedback Skill collects diagnostics, awaits confirmation and returns
 const backgroundWindow = {
   id: 'background',
   processId: 22,
+  appName: 'Safari',
+  zIndex: 1,
   bounds: { x: -400, y: 50, width: 400, height: 300 },
 }
 const backgroundTree = {
@@ -4239,34 +4242,48 @@ const backgroundTree = {
   ],
 }
 
+const allowComputer = async () => ({ approved: true, userConfirmed: true })
+const windowSnapshot = { coordinateSpace: 'window', snapshotId: 'snapshot' }
+const windowCapture = {
+  capabilities: async () => ({ captureMode: 'window', limitations: [] }),
+  windows: async () => [backgroundWindow],
+  screenshotWindow: async () => ({
+    windowId: 'background',
+    snapshotId: 'snapshot',
+    originX: -400,
+    originY: 50,
+    width: 400,
+    height: 300,
+    displayId: 0,
+  }),
+}
+
 test('Computer Use background clicks cannot hit a foreground window or move its mouse', async () => {
   const effects = []
   const feedback = []
-  let windows = [{ ...backgroundWindow, id: 'foreground', processId: 11 }, backgroundWindow]
+  let windows = [
+    { ...backgroundWindow, id: 'foreground', processId: 11, zIndex: 2 },
+    backgroundWindow,
+  ]
   const controls = new ComputerControl(
     {
+      ...windowCapture,
       windows: async () => windows,
       uiTree: async () => backgroundTree,
-      capabilities: async () => ({ captureMode: 'window', limitations: [] }),
-      screenshotWindow: async () => ({
-        windowId: 'background',
-        snapshotId: 'snapshot',
-        originX: -400,
-        originY: 50,
-        width: 400,
-        height: 300,
-        displayId: 0,
-      }),
       invokeElement: async (v) => effects.push(v),
       setElementValue: async (v) => effects.push(v),
-      click: assert.fail,
+      click: async (x, y, options) => {
+        assert.equal(options.coordinateSpace, 'window')
+        effects.push([x, y, options.snapshotId])
+        return { x: x - 400, y: y + 50 }
+      },
       mouseMove: assert.fail,
       typeText: assert.fail,
       releaseInputs: assert.fail,
       focusWindow: assert.fail,
       key: assert.fail,
-      scroll: assert.fail,
-      drag: assert.fail,
+      scroll: async ({ at }) => assert.equal(at.snapshotId, windowSnapshot.snapshotId),
+      drag: async ({ from, to }) => assert.equal(from.snapshotId, to.snapshotId),
     },
     () => ({
       ready: Promise.resolve(),
@@ -4274,49 +4291,61 @@ test('Computer Use background clicks cannot hit a foreground window or move its 
       close: () => effects.push('closed'),
     })
   )
-  const run = controls.open(new AbortController().signal, 'zh-CN', assert.fail)
+  const run = controls.open('session', new AbortController().signal, 'zh-CN', allowComputer)
   const port = run.port
   const opts = { coordinateSpace: 'window', snapshotId: 'snapshot' }
   const window = { windowId: 'background' }
-  await port.screenshotWindow(window)
-  await assert.rejects(port.click(60, 80, opts), { code: 'UNAVAILABLE' })
+  await assert.rejects(port.click(60, 80, opts), { code: 'CONFLICT' })
   await port.uiTree(window)
   await port.screenshotWindow(window)
   await port.mouseMove(60, 80, opts)
   const clicked = await port.click(60, 80, opts)
   assert.equal(clicked.x, -340)
   assert.equal(clicked.y, 130)
-  assert.deepEqual(effects, [{ treeId: 'tree', elementId: 'start' }])
-  assert.deepEqual(feedback, [
-    { x: -340, y: 130, covered: true, pressed: false },
-    { x: -340, y: 130, covered: true, pressed: false },
-    { x: -340, y: 130, covered: true, pressed: true },
-  ])
-  for (const method of [
-    'focusWindow',
-    'key',
-    'typeText',
-    'mouseDown',
-    'mouseUp',
-    'keyDown',
-    'keyUp',
-    'drag',
-    'scroll',
-  ])
-    await assert.rejects(port[method]({}), { code: 'UNAVAILABLE' })
-  for (const options of [
-    { coordinateSpace: 'global' },
-    { ...opts, count: 2 },
-    { ...opts, button: 'right' },
-  ])
-    await assert.rejects(port.click(60, 80, options), { code: 'UNAVAILABLE' })
+  assert.deepEqual(effects, [[60, 80, 'snapshot']])
+  assert.deepEqual(
+    feedback.map((p) => [p.processId, p.clip]),
+    [
+      [22, null],
+      [22, null],
+      [22, null],
+    ]
+  )
+  const at = { ...opts, x: 60, y: 80 }
+  await assert.rejects(port.mouseDown({ at }), { code: 'UNAVAILABLE' })
+  await port.scroll({ at, deltaY: 1 })
+  await port.drag({ from: at, to: at })
+  await assert.rejects(port.drag({ from: at, to: { x: 1, y: 1, coordinateSpace: 'global' } }), {
+    code: 'UNAVAILABLE',
+  })
   await assert.rejects(port.click(400, 80, opts), { code: 'CONFLICT' })
   await assert.rejects(port.invokeElement({ treeId: 'different', elementId: 'start' }), {
     code: 'CONFLICT',
   })
   windows = [backgroundWindow]
   await port.invokeElement({ treeId: 'tree', elementId: 'start' })
-  assert.equal(feedback.at(-1).covered, false)
+  assert.deepEqual(feedback.at(-1), {
+    x: -340,
+    y: 130,
+    processId: 22,
+    appName: 'Safari',
+    clip: backgroundWindow.bounds,
+    pressed: true,
+  })
+  windows = [
+    {
+      ...backgroundWindow,
+      id: 'cover',
+      zIndex: 2,
+      bounds: { x: -335, y: 50, width: 100, height: 300 },
+    },
+    backgroundWindow,
+  ]
+  await port.mouseMove(60, 80, opts)
+  assert.deepEqual(feedback.at(-1).clip, { ...backgroundWindow.bounds, width: 65 })
+  windows[0].zIndex = 0
+  await port.mouseMove(60, 80, opts)
+  assert.deepEqual(feedback.at(-1).clip, backgroundWindow.bounds)
   windows = [{ ...backgroundWindow, bounds: { ...backgroundWindow.bounds, x: 23 } }]
   await assert.rejects(port.click(60, 80, opts), { code: 'CONFLICT' })
   windows = []
@@ -4335,8 +4364,9 @@ test('Computer Use cancels mid-flight without dispatching a click', async () => 
   let clicks = 0
   const control = new ComputerControl(
     {
+      ...windowCapture,
       uiTree: async () => backgroundTree,
-      windows: async () => [backgroundWindow],
+
       invokeElement: async () => clicks++,
     },
     (_locale, stop) => {
@@ -4351,7 +4381,7 @@ test('Computer Use cancels mid-flight without dispatching a click', async () => 
       }
     }
   )
-  const run = control.open(new AbortController().signal, 'zh-CN', () => {})
+  const run = control.open('session', new AbortController().signal, 'zh-CN', allowComputer)
   await run.port.uiTree({ windowId: 'background' })
   const action = run.port.invokeElement({ treeId: 'tree', elementId: 'start' })
   await flying.promise
@@ -4376,7 +4406,7 @@ test('Computer Use Esc pauses control and hands back to the user', {
           call === 1
             ? execute(
                 input,
-                `import {move,typeText} from 'velaros:computer'; await move({x:120,y:80}); await typeText({text:'after-escape'});`
+                `import {uiTree,invokeElement,typeText} from 'velaros:computer'; const {treeId}=await uiTree({windowId:'background'}); await invokeElement({ treeId,elementId:'start' }); await typeText({text:'after-escape'});`
               )
             : done(input),
       }
@@ -4388,6 +4418,9 @@ test('Computer Use Esc pauses control and hands back to the user', {
       computer: new ComputerControl(
         {
           ensureAvailable: async () => ({ available: true, reason: 'available', detail: null }),
+          ...windowCapture,
+          uiTree: async () => backgroundTree,
+          invokeElement: assert.fail,
           typeText: async (text) => {
             native.push(text)
             return { typed: text.length }
@@ -4437,7 +4470,7 @@ for (const [platform, role] of [
         }),
         windows: async () => [
           backgroundWindow,
-          { ...backgroundWindow, id: 'other', processId: 54 },
+          { ...backgroundWindow, id: 'other', processId: 54, zIndex: 2 },
         ],
         uiTree: async () => tree,
         screenshotWindow: async () => ({
@@ -4459,11 +4492,11 @@ for (const [platform, role] of [
       },
       () => ({
         ready: Promise.resolve(),
-        point: async (p) => assert.equal(p.covered, true),
+        point: async (p) => assert.equal(p.clip, null),
         close: () => {},
       })
     )
-    const run = control.open(new AbortController().signal, 'zh-CN', assert.fail)
+    const run = control.open('session', new AbortController().signal, 'zh-CN', allowComputer)
     const port = run.port
     await port.uiTree({ windowId: 'background' })
     await port.screenshotWindow({ windowId: 'background' })
@@ -4481,60 +4514,181 @@ test('Computer Use waits for the indicator, serializes motion and excludes other
   const events = []
   const shown = Promise.withResolvers()
   let escape
-  const controls = new ComputerControl(
-    { screenshot: async () => ({ snapshotId: 's' }) },
-    (locale, stop) => {
-      events.push(locale)
-      escape = stop
-      return {
-        ready: shown.promise,
-        point: async (p) => {
-          events.push(p.x)
-          await Promise.resolve()
-          events.push(p.y)
-        },
-        close: () => events.push('closed'),
-      }
+  const controls = new ComputerControl(windowCapture, (locale, stop) => {
+    events.push(locale)
+    escape = stop
+    return {
+      ready: shown.promise,
+      point: async (p) => {
+        events.push(p.x + 400)
+        await Promise.resolve()
+        events.push(p.y - 50)
+      },
+      close: () => events.push('closed'),
     }
-  )
-  const a = controls.open(new AbortController().signal, 'en-US', () => events.push('cancel'))
-  const b = controls.open(new AbortController().signal, 'zh-CN', assert.fail)
-  await a.port.screenshot()
+  })
+  const a = controls.open('first', new AbortController().signal, 'en-US', allowComputer)
+  const b = controls.open('session', new AbortController().signal, 'zh-CN', allowComputer)
+  await a.port.screenshotWindow({ windowId: 'background' })
+  await b.port.screenshotWindow({ windowId: 'background' })
   assert.deepEqual(events, [])
-  const first = a.port.mouseMove(1, 2)
-  const second = a.port.mouseMove(3, 4)
-  await assert.rejects(b.port.mouseMove(5, 6), { code: 'UNAVAILABLE' })
+  const first = a.port.mouseMove(1, 2, windowSnapshot)
+  const second = a.port.mouseMove(3, 4, windowSnapshot)
+  await assert.rejects(b.port.mouseMove(5, 6, windowSnapshot), { code: 'UNAVAILABLE' })
   assert.deepEqual(events, ['en-US'])
   shown.resolve()
   await Promise.all([first, second])
   escape()
   escape()
-  await assert.rejects(a.port.mouseMove(0, 0), { code: 'CANCELLED' })
+  await assert.rejects(a.port.mouseMove(0, 0, windowSnapshot), { code: 'CANCELLED' })
   await a.close()
-  await b.port.mouseMove(5, 6)
+  await b.port.mouseMove(5, 6, windowSnapshot)
   await b.close()
   assert.deepEqual(events, ['en-US', 1, 2, 3, 4, 'closed', 'zh-CN', 5, 6, 'closed'])
 })
 
+test('Computer Use allows independent applications, locks all windows of an app and drains real input before unlocking', async () => {
+  const windows = [22, 22, 33, 44].map((processId, i) => ({
+    ...backgroundWindow,
+    id: 'window' + i,
+    processId,
+    appName: processId === 44 ? 'Notes' : 'Safari',
+  }))
+  const labels = []
+  const sent = []
+  const releasing = Promise.withResolvers()
+  const released = Promise.withResolvers()
+  const active = Promise.withResolvers()
+  const finish = Promise.withResolvers()
+  let escape
+  let opens = 0
+  const controls = new ComputerControl(
+    {
+      ...windowCapture,
+      windows: async () => windows,
+      uiTree: async ({ windowId }) => ({ ...backgroundTree, windowId, treeId: windowId }),
+      invokeElement: async ({ treeId }) => {
+        sent.push(treeId)
+        if (treeId === 'window0') {
+          active.resolve()
+          await finish.promise
+        }
+      },
+      key: async (key) => sent.push(key),
+      releaseInputs: async () => {
+        releasing.resolve()
+        await released.promise
+      },
+    },
+    (_locale, stop) => {
+      opens++
+      escape = stop
+      return {
+        ready: Promise.resolve(),
+        point: async (_feedback, apps) => labels.push(apps),
+        close: () => {},
+      }
+    }
+  )
+  const open = (id) => controls.open(id, new AbortController().signal, 'zh-CN', allowComputer)
+  const a = open('first'),
+    b = open('second')
+  const invoke = async (run, index) => {
+    const { treeId } = await run.port.uiTree({ windowId: windows[index].id })
+    return run.port.invokeElement({ treeId, elementId: 'start' })
+  }
+  const task = invoke(a, 0)
+  await active.promise
+  await assert.rejects(invoke(b, 1), { code: 'UNAVAILABLE' })
+  await assert.rejects(invoke(b, 2), { code: 'UNAVAILABLE' })
+  await assert.rejects(b.port.key('tab'), { code: 'UNAVAILABLE' })
+  await invoke(b, 3)
+  assert.equal(opens, 1)
+  assert.deepEqual(labels.at(-1), ['Safari', 'Notes'])
+  finish.resolve()
+  await task
+  await assert.rejects(a.port.key('enter'), { code: 'UNAVAILABLE' })
+  await b.close()
+  assert.deepEqual(labels.at(-1), ['Safari'])
+  await a.port.key('enter')
+  assert.deepEqual(labels.at(-1), [])
+  const c = open('third')
+  await assert.rejects(invoke(c, 3), { code: 'UNAVAILABLE' })
+  const done = a.close()
+  await releasing.promise
+  await assert.rejects(c.port.key('space'), { code: 'UNAVAILABLE' })
+  released.resolve()
+  await done
+  await invoke(c, 3)
+  const d = open('fourth')
+  await invoke(d, 2)
+  escape()
+  await assert.rejects(c.port.key('enter'), { code: 'CANCELLED' })
+  await assert.rejects(d.port.key('enter'), { code: 'CANCELLED' })
+  await Promise.all([c.close(), d.close()])
+  assert.deepEqual(sent, ['window0', 'window3', 'enter', 'window3', 'window2'])
+})
+
+test('Computer Use pauses input, resumes once, and lets Esc cancel a paused request', {
+  timeout: 5000,
+}, async () => {
+  let pause, escape
+  const sent = []
+  const controls = new ComputerControl(
+    {
+      key: async (key) => sent.push(key),
+      releaseInputs: async () => sent.push('release'),
+    },
+    (_locale, stop, toggle) => {
+      pause = toggle
+      escape = stop
+      return { ready: Promise.resolve(), point: async () => {}, close: () => {} }
+    }
+  )
+  const run = controls.open('session', new AbortController().signal, 'zh-CN', allowComputer)
+  await run.port.key('a')
+  pause(true)
+  const pending = run.port.key('b')
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.deepEqual(sent, ['a', 'release'])
+  pause(false)
+  await pending
+  assert.deepEqual(sent, ['a', 'release', 'b'])
+  pause(true)
+  const blocked = run.port.key('c')
+  escape()
+  await assert.rejects(blocked)
+  await run.close()
+  assert.ok(!sent.includes('c'))
+})
+
 test('Computer Use fails closed on shortcut or overlay failure and cancellation during startup', async () => {
   const events = []
+  const started = Promise.withResolvers()
   const shown = Promise.withResolvers()
-  const controls = new ComputerControl({ key: assert.fail, releaseInputs: assert.fail }, () => {
-    const n = events.push('open')
-    if (n === 1) throw Error('shortcut')
-    return {
-      ready: n === 2 ? Promise.reject(Error('overlay')) : shown.promise,
-      close: () => events.push('closed'),
+  const controls = new ComputerControl(
+    { ...windowCapture, key: assert.fail, releaseInputs: assert.fail },
+    () => {
+      const n = events.push('open')
+      if (n === 4) started.resolve()
+      if (n === 1) throw Error('shortcut')
+      return {
+        ready: n === 2 ? Promise.reject(Error('overlay')) : shown.promise,
+        close: () => events.push('closed'),
+      }
     }
-  })
+  )
   for (const reason of [/shortcut/u, /overlay/u]) {
-    const run = controls.open(new AbortController().signal, 'zh-CN', assert.fail)
-    await assert.rejects(run.port.mouseMove(1, 2), reason)
+    const run = controls.open('session', new AbortController().signal, 'zh-CN', allowComputer)
+    await run.port.screenshotWindow({ windowId: 'background' })
+    await assert.rejects(run.port.mouseMove(1, 2, windowSnapshot), reason)
     await run.close()
   }
   const controller = new AbortController()
-  const run = controls.open(controller.signal, 'zh-CN', assert.fail)
-  const key = run.port.mouseMove(1, 2)
+  const run = controls.open('session', controller.signal, 'zh-CN', allowComputer)
+  await run.port.screenshotWindow({ windowId: 'background' })
+  const key = run.port.mouseMove(1, 2, windowSnapshot)
+  await started.promise
   controller.abort()
   shown.resolve()
   await assert.rejects(key, { name: 'AbortError' })
@@ -4577,14 +4731,23 @@ test('Desktop forwards a registered script from the host to discovery and real N
   assert.equal(f.events.at(-1).payload.kind, 'done')
 })
 
-test('Computer Use requests module and real-cursor authorization once each', async () => {
+test('Computer Use names the background app even when covered and labels real input separately', () => {
+  assert.equal(computerStatusText('zh-CN', ['Safari']), 'VelarOS 正在操作 Safari')
+  assert.equal(computerStatusText('zh-CN', ['']), 'VelarOS 正在操作 目标应用')
+  assert.equal(computerStatusText('zh-CN', []), 'VelarOS 正在操作电脑')
+  assert.equal(computerStatusText('en-US', ['Calculator']), 'VelarOS is controlling Calculator')
+})
+
+test('Computer Use shares one conversation approval across concurrent reads, virtual controls and real input', async () => {
   const approvals = []
   const calls = []
+  const targets = []
   const controls = new ComputerControl(
     {
       ensureAvailable: async () => ({ available: true, reason: 'available', detail: null }),
+      ...windowCapture,
       uiTree: async () => backgroundTree,
-      windows: async () => [backgroundWindow],
+
       invokeElement: async (value) => {
         calls.push(value.elementId)
         return { ...value, action: 'invoke' }
@@ -4595,24 +4758,30 @@ test('Computer Use requests module and real-cursor authorization once each', asy
       },
       releaseInputs: async () => ({ held: [], released: [], leaseMs: 0 }),
     },
-    () => ({ ready: Promise.resolve(), point: async () => {}, close: () => {} })
+    () => ({
+      ready: Promise.resolve(),
+      point: async (feedback) => targets.push(feedback?.processId ?? null),
+      close: () => {},
+    })
   )
   const authorize = async (message) => {
     approvals.push(message)
     return { approved: true, userConfirmed: true, message: null }
   }
-  const run = controls.open(new AbortController().signal, 'zh-CN', undefined, authorize)
-  await run.port.uiTree({ windowId: 'background' })
+  const run = controls.open('session', new AbortController().signal, 'zh-CN', authorize)
+  await Promise.all([run.port.uiTree({ windowId: 'background' }), run.port.windows()])
+  assert.equal(approvals.length, 1)
   await run.port.invokeElement({ treeId: 'tree', elementId: 'start' })
   assert.equal(approvals.length, 1)
   assert.match(approvals[0], /操作电脑/)
   await run.port.typeText('a')
-  assert.equal(approvals.length, 2)
-  assert.match(approvals[1], /真实鼠标和键盘/)
+  assert.equal(approvals.length, 1)
+  assert.match(approvals[0], /本会话.*真实鼠标和键盘/s)
   await run.port.typeText('b')
   await run.port.invokeElement({ treeId: 'tree', elementId: 'start' })
-  assert.equal(approvals.length, 2)
+  assert.equal(approvals.length, 1)
   assert.deepEqual(calls, ['start', 'a', 'b', 'start'])
+  assert.deepEqual(targets, [22, 22, null, null, 22, 22])
   await run.close()
 })
 
@@ -4624,8 +4793,8 @@ test('Computer Use remembers explicit consent but not automatic full-access deci
     },
     () => ({ ready: Promise.resolve(), close() {}, point: async () => {} })
   )
-  const open = (authorize) =>
-    controls.open(new AbortController().signal, 'en-US', undefined, authorize)
+  const open = (authorize, sessionId = 'session') =>
+    controls.open(sessionId, new AbortController().signal, 'en-US', authorize)
   const automatic = open(async () => ({ approved: true, userConfirmed: false }))
   await automatic.port.key('enter')
   await automatic.close()
@@ -4637,10 +4806,21 @@ test('Computer Use remembers explicit consent but not automatic full-access deci
   })
   await explicit.port.key('enter')
   await explicit.close()
+  assert.equal(asked.length, 1)
+  const other = open(async (message) => {
+    asked.push(message)
+    return { approved: false }
+  }, 'another')
+  await assert.rejects(other.port.key('enter'), { code: 'PERMISSION' })
+  await other.close()
   assert.equal(asked.length, 2)
   const next = open(() => assert.fail('explicit consent should be reused'))
   await next.port.key('enter')
   await next.close()
+  controls.forgetSession('session')
+  const reopened = open(async () => ({ approved: false }))
+  await assert.rejects(reopened.port.key('enter'), { code: 'PERMISSION' })
+  await reopened.close()
 })
 
 test('Computer Use respects a denied authorization and asks again only in a new run', async () => {
@@ -4654,16 +4834,16 @@ test('Computer Use respects a denied authorization and asks again only in a new 
     asks++
     return { approved: false, message: 'keep my mouse' }
   }
-  const run = controls.open(new AbortController().signal, 'en-US', undefined, deny)
+  const run = controls.open('session', new AbortController().signal, 'en-US', deny)
   await assert.rejects(
     run.port.key('enter'),
     (error) => error.code === 'PERMISSION' && /keep my mouse/.test(error.message)
   )
-  await assert.rejects(run.port.mouseMove(1, 2), { code: 'PERMISSION' })
+  await assert.rejects(run.port.screenshot(), { code: 'PERMISSION' })
   assert.equal(asks, 1)
   await run.close()
-  const next = controls.open(new AbortController().signal, 'en-US', undefined, deny)
-  await assert.rejects(next.port.mouseMove(1, 2), { code: 'PERMISSION' })
+  const next = controls.open('session', new AbortController().signal, 'en-US', deny)
+  await assert.rejects(next.port.screenshot(), { code: 'PERMISSION' })
   assert.equal(asks, 2)
   await next.close()
 })
@@ -4705,16 +4885,14 @@ test('Computer Use approvals go through the Platform confirmation card', {
   const port = f.runtime.resolve('session')
   const run = port.submit({ ...request(f.workspace), locale: 'zh-CN' })
   await run.accepted
-  for (let i = 0; i < 2; i++) {
-    await until(
-      async () => (await port.pending('confirmation')).available || !(await port.status()).running
-    )
-    const pending = await port.pending('confirmation')
-    assert.equal(pending.available, true, JSON.stringify(f.events.slice(-6)))
-    assert.equal(pending.interaction.cardKind, 'confirm')
-    assert.match(pending.interaction.message, i === 0 ? /操作电脑/ : /真实鼠标和键盘/)
-    await port.answer(pending.interaction.confirmationId, { approved: true })
-  }
+  await until(
+    async () => (await port.pending('confirmation')).available || !(await port.status()).running
+  )
+  const pending = await port.pending('confirmation')
+  assert.equal(pending.available, true, JSON.stringify(f.events.slice(-6)))
+  assert.equal(pending.interaction.cardKind, 'confirm')
+  assert.match(pending.interaction.message, /本会话.*操作电脑.*真实鼠标和键盘/s)
+  await port.answer(pending.interaction.confirmationId, { approved: true })
   await run.completed
   assert.deepEqual(native, ['native-proof'])
   assert.match(JSON.stringify(f.frames.at(-1)), /REAL-CURSOR-PROOF/)
@@ -4821,8 +4999,9 @@ test('Desktop builtin Office and Computer Use follow Person capabilities and laz
             reason: 'available',
             detail: null,
           }),
+          ...windowCapture,
           uiTree: async () => backgroundTree,
-          windows: async () => [backgroundWindow],
+
           setElementValue: async ({ treeId, elementId, value }) => {
             typed.push(value)
             return { treeId, elementId, action: 'set-value' }

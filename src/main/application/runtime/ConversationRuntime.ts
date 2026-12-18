@@ -595,6 +595,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       await Promise.allSettled([this.controlOperations.get(sessionId)])
       authorization.assertCurrent()
       await this.storage.delete(sessionId)
+      this.options.computer?.forgetSession(sessionId)
       authorization.assertCurrent()
     } finally {
       this.deleting.delete(sessionId)
@@ -896,17 +897,15 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     const startedAt = Date.now()
     const sink = this.options.stream(request.sessionId, (error) => run.controller.abort(error))
     const control = this.options.computer?.open(
+      request.sessionId,
       signal,
       request.locale,
-      () => {
-        if (this.active.get(request.sessionId) === run) void this.cancel(request.sessionId)
-      },
       async (message, approvalSignal) => {
         const handle = run.handle
         if (!handle?.requestApproval)
           throw new AppError(
             'UNAVAILABLE',
-            'Conversation handle is not ready for a real-cursor approval.'
+            'Conversation handle is not ready for Computer Use approval.'
           )
         return handle.requestApproval(message, approvalSignal)
       }

@@ -1,9 +1,11 @@
 # Computer Use
 
-使用 `velaros:computer` 操作桌面。先查询能力目录中的接口与示例，再用 capabilities 查看当前平台真正支持的后端和限制。屏幕录制和辅助功能权限由 Desktop 设置的权限页面管理，权限不足时引导用户在那里授权。
+使用 `velaros:computer` 操作桌面。先查看能力目录中的接口与示例，再用 `capabilities` 确认当前平台的限制。网页优先使用浏览器能力。涉及对外发送、支付或删除等操作时遵循本次任务授权。
 
-Desktop 在 macOS、Windows 和 Linux X11 上均使用独立虚拟光标，不接管用户键鼠。先用 windows 核对目标窗口，再查 uiTree，通过同一窗口的 treeId 和 elementId 调用 invokeElement 或 setElementValue。身份失效后重新观察；不要切换焦点。网页优先使用浏览器能力。涉及对外发送、支付或删除等操作时遵循本次任务授权。
+首次观察或操作会请求本会话授权，涵盖截图、录像、后台窗口操作和真实键鼠。完全访问模式自动放行。用户拒绝后不要重复请求或绕过。macOS 辅助功能和屏幕录制权限由 Desktop 设置的权限页面管理。
 
-move 只显示轨迹，不触发悬停。只有 captureMode 为 window 时可先 uiTree 再 screenshotWindow，用该图的 snapshotId 和 coordinateSpace: 'window' 单击唯一可识别的按钮。Windows/X11 截图可能包含前台窗口，只能用控件 ID 操作。Linux 需要启用 AT-SPI，Wayland 暂不支持。使用电脑前会先经 Platform 审批流程请求一次整模块授权（完全访问自动放行），批准后跨运行复用，不会按操作反复询问。之后优先用虚拟光标：uiTree + invokeElement/setElementValue、唯一可识别按钮的窗口截图单击、move。虚拟光标不能完成的操作（其他坐标点击、focusWindow、typeText、key、keyDown/keyUp、mouseDown/mouseUp、drag、scroll）可直接调用，首次会再请求一次真实光标授权，批准后自动改用真实鼠标和键盘。用户拒绝时得到 PERMISSION 错误，不要重复请求或通过脚本注入绕过。若运行中收到用户按 Esc 交还控制权的消息，立即停止所有电脑操作，向用户简报进度并等待下一步指示。
-
-record 将有限时长的主屏或窗口录像写入一个新的绝对路径 MP4（不含音频），检查回执的路径、帧数和字节数。它与系统“屏幕录制”授权是两件事；授权本身不会生成视频。不要覆盖用户文件。
+1. 优先在后台操作。用 `windows` 确认目标，查 `uiTree`，用同一棵树的 `treeId` 和 `elementId` 调用 `invokeElement` 或 `setElementValue`。失效时重新观察。
+2. 需要按位置操作时，用 `screenshotWindow` 的最新 `snapshotId` 和 `coordinateSpace: 'window'`。窗口内 `move` 只显示虚拟光标，不能触发悬停。`click`、`scroll` 和同一张截图内的 `drag` 由 Cua Driver 定向投递。窗口被遮挡时光标隐藏。操作后重新观察确认效果，避免重复点击。
+3. 仅在任务需要真实键鼠时显式使用桌面坐标。主屏坐标绑定 `screenshot` 的 `snapshotId`，全局坐标会直接操作真实鼠标。`focusWindow` 改变前台，`typeText`、`key`、手动按下和释放作用于真实桌面。先确认前台目标，不要把窗口坐标直接改成桌面坐标重试。
+4. 同一应用的所有窗口共用一把锁。不同应用可并行，真实键鼠独占整台电脑。遇到占用时告知用户，不要轮询抢锁。用户可在状态栏暂停和继续。收到 Esc 交还控制权的消息后立即停止本轮电脑操作，简报进度并等待指示。
+5. `record` 将有限时长的主屏或窗口录像写入一个新的绝对路径 MP4，不含音频。检查回执的路径、帧数和字节数，不要覆盖已有文件。

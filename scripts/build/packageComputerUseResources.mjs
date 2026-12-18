@@ -11,6 +11,11 @@ import {
 
 import { checkPython, installPythonPackages, preparePython } from './pythonRuntime.mjs'
 
+const driverSource = fileURLToPath(
+  new URL('../../resources/computer-use/cua_helper.py', import.meta.url)
+)
+const driverVersion = '0.73.7'
+
 export async function packageComputerUseResources(repoRoot) {
   const source = createComputerHelperLocator().bundledSourceRoot()
   const requirement =
@@ -40,6 +45,7 @@ export async function packageComputerUseResources(repoRoot) {
   const staging = await mkdtemp(join(parent, '.prepare-'))
   try {
     await cp(source, staging, { recursive: true })
+    await cp(driverSource, join(staging, 'cua_helper.py'))
     await preparePython(staging, join(repoRoot, 'build/cache/python'))
     const wheels = join(repoRoot, 'build/cache/computer-wheels')
     await mkdir(wheels, { recursive: true })
@@ -51,6 +57,7 @@ export async function packageComputerUseResources(repoRoot) {
         wheels,
         '-r',
         join(source, requirement),
+        `cua-driver==${driverVersion}`,
       ],
       join(repoRoot, 'build/cache/pip')
     )
@@ -83,7 +90,9 @@ export async function pruneComputerPython(root) {
   const prune = async (directory) => {
     for (const entry of await readdir(directory, { withFileTypes: true })) {
       const path = join(directory, entry.name)
+      // 嵌入模式只加载 SDK 动态库，独立 CLI 不随安装包交付。
       if (
+        (entry.name === 'bin' && basename(directory) === 'cua_driver') ||
         entry.name === '__pycache__' ||
         (directory === join(python, 'Lib/site-packages') &&
           /^pip-[^/]+\.dist-info$/u.test(entry.name)) ||
@@ -134,6 +143,7 @@ export async function publishComputerRuntime(staging, output, parent) {
 export async function computerRuntimeSourceHash(source, requirement) {
   const hash = createHash('sha256')
     .update(ComputerHelperVersion)
+    .update(await readFile(driverSource))
     .update(process.platform)
     .update(process.arch)
   const files = (await readdir(source))
@@ -163,13 +173,19 @@ export async function checkComputerPython(root) {
       })
     throw error
   })
+  await readFile(join(root, 'cua_helper.py'))
   const platformImports =
     process.platform === 'darwin'
       ? 'import Quartz, ApplicationServices'
       : process.platform === 'win32'
         ? 'import pywinauto, win32api, pyautogui, tkinter'
         : 'import Xlib'
-  await checkPython(root, `import PIL, mss, av; ${platformImports}`)
+  // macOS 首次加载新解包的原生库时还会验证签名。
+  await checkPython(root, `${platformImports}; import PIL, mss, av`, 90_000)
+  await checkPython(
+    root,
+    `import cua_driver; from cua_driver import CuaDriver, GetWindowStateInput, ListWindowsInput; assert cua_driver.__version__ == '${driverVersion}'`
+  )
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -1,5 +1,6 @@
 // 用途：验证 Computer Use 构建缓存覆盖源码变更，发布失败恢复旧运行时且不越出构建根。
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -33,6 +34,7 @@ test('runtime pruning removes build files while retaining Python sources and GUI
     'Lib/turtledemo/demo.py',
     'Lib/ensurepip/_bundled/pip.whl',
     'Lib/site-packages/pip/__init__.py',
+    'Lib/site-packages/cua_driver/bin/cua-driver.exe',
     'Lib/site-packages/pip-25.0.dist-info/METADATA',
     'Lib/site-packages/PIL/__pycache__/Image.cpython-312.pyc',
     'Scripts/pip.exe',
@@ -48,6 +50,7 @@ test('runtime pruning removes build files while retaining Python sources and GUI
     'Lib/site-packages/PIL/Image.py',
     'Lib/site-packages/pillow-11.3.0.dist-info/METADATA',
     'Scripts/other.exe',
+    'Lib/site-packages/cua_driver/_native.py',
   ]
   try {
     for (const path of [...removed, ...retained]) {
@@ -102,4 +105,20 @@ test('a failed runtime publication restores the previous resource package', asyn
   } finally {
     await rm(directory, { recursive: true, force: true })
   }
+})
+
+const python = process.env.VELAROS_COMPUTER_TEST_PYTHON
+test('packaged Cua Driver maps background and real input without replaying refused actions', {
+  skip: !python,
+}, async () => {
+  const source = await readFile(new URL('./cua_driver_test.py', import.meta.url))
+  execFileSync(python, ['-B', '-'], {
+    cwd: join(
+      import.meta.dirname,
+      '../../../build/electron/resources/computer-use',
+      `computeruse-${process.platform}-${process.arch}`
+    ),
+    input: source,
+    timeout: 30000,
+  })
 })

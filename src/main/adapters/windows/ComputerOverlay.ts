@@ -8,11 +8,11 @@ import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import type { PointerFeedback } from '../../application/runtime/BackgroundComputer'
 
-import { computerOverlayPage, computerStatusPage } from './computerOverlayPage'
+import { computerOverlayPage, computerStatusPage, computerStatusText } from './computerOverlayPage'
 import { tagVelarWindow } from './WindowIdentity'
 
 const LoadTimeoutMs = 5000
-const TravelTimeoutMs = 2200
+const PaintTimeoutMs = 2200
 const ExitDurationMs = 950
 const Escape = 'Escape'
 let dismissPrevious: (() => void) | undefined
@@ -20,9 +20,10 @@ let dismissPrevious: (() => void) | undefined
 /** 不激活窗口，不设置 cursor。仅在任务回执时绘制虚拟指针，不读取或装饰用户的光标。 */
 export function showComputerOverlay(
   locale: AppLocale,
-  stop: () => void
+  stop: () => void,
+  pause: (paused: boolean) => void
 ): {
-  point(feedback: PointerFeedback): Promise<void>
+  point(feedback: Nullable<PointerFeedback>, apps: readonly string[]): Promise<void>
   ready: Promise<void>
   close(): void
 } {
@@ -47,6 +48,8 @@ export function showComputerOverlay(
   const timers = new TimerScope({ name: 'ComputerOverlay' })
   let closed = false
   let visible = false
+  let paused = false
+  let statusText: string | undefined
   const destroy = (): void => {
     if (dismissPrevious === destroy) dismissPrevious = undefined
     timers.dispose()
@@ -65,7 +68,7 @@ export function showComputerOverlay(
     screen.off('display-added', interrupted)
     screen.off('display-removed', interrupted)
     screen.off('display-metrics-changed', metrics)
-    if (!visible) return destroy()
+    if (!visible || statusText === undefined) return destroy()
     dismissPrevious = destroy
     timers.after(ExitDurationMs, destroy)
     for (const panel of windows()) {
@@ -80,6 +83,21 @@ export function showComputerOverlay(
     }
   }
 
+  // 仅接受本地状态条页面的两个固定信号，无需开放 preload 或业务 IPC。
+  const toggle = (requested: boolean): void => {
+    if (closed || requested === paused) return
+    paused = requested
+    pause(paused)
+    for (const panel of windows()) {
+      if (panel.isDestroyed()) continue
+      void panel.webContents
+        .executeJavaScript(
+          `document.body.classList.toggle('paused', ${paused}); if (document.querySelector('button')) document.title = ''; else document.querySelector('.viewport').hidden = true`
+        )
+        .catch(interrupted)
+    }
+  }
+
   // 原生拖动区域只能移动所属窗口，所以状态条不与穿透整屏的光效共用窗口。
   const open = async (display: Display, layer: 'effects' | 'status'): Promise<void> => {
     const status = layer === 'status'
@@ -87,6 +105,7 @@ export function showComputerOverlay(
     const panel = new BrowserWindow({
       ...(status ? { ...area, height: 64 } : display.bounds),
       show: false,
+      title: status ? 'VelarOS' : 'VelarOS Computer Overlay',
       frame: false,
       transparent: true,
       backgroundColor: '#00000000',
@@ -130,16 +149,48 @@ export function showComputerOverlay(
     panel.on('unresponsive', interrupted)
     const html = status ? computerStatusPage(locale) : computerOverlayPage(locale)
     await panel.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
-    if (!status || closed) return
-    const size: { width: number; height: number } = await panel.webContents.executeJavaScript(
-      "(() => {const rect = document.querySelector('header').getBoundingClientRect(); return {width:Math.ceil(rect.width),height:Math.ceil(rect.height)}})()"
+    if (status && !closed) {
+      panel.webContents.on('page-title-updated', (event, title) => {
+        event.preventDefault()
+        if (title === 'pause' || title === 'resume') toggle(title === 'pause')
+      })
+      await panel.webContents.executeJavaScript(
+        "document.querySelector('button').addEventListener('click', () => { document.title = document.body.classList.contains('paused') ? 'resume' : 'pause' })"
+      )
+    }
+  }
+
+  // 被遮挡时仍标明后台目标。只读进程名，不把窗口标题或应用名拼入可执行代码。
+  const updateStatus = async (label: string): Promise<void> => {
+    if (statusText === label) return
+    const first = statusText === undefined
+    await Promise.all(
+      [...bars.values()].map(async (bar) => {
+        const bounds = bar.getBounds()
+        const area = screen.getDisplayMatching(bounds).workArea
+        const size: { width: number; height: number } = await bar.webContents.executeJavaScript(
+          `(() => {
+          const header = document.querySelector('header')
+          header.style.maxWidth = '${area.width}px'
+          header.querySelector('.label').textContent = ${JSON.stringify(label)}
+          const rect = header.getBoundingClientRect()
+          return {width:Math.ceil(rect.width),height:Math.ceil(rect.height)}
+        })()`
+        )
+        if (closed) return
+        const x = bounds.x + Math.round((bounds.width - size.width) / 2)
+        bar.setBounds({
+          ...size,
+          x: Math.max(area.x, Math.min(x, area.x + area.width - size.width)),
+          y: first ? area.y + 12 : bounds.y,
+        })
+        if (first) bar.showInactive()
+        await bar.webContents.executeJavaScript(
+          'new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))'
+        )
+      })
     )
-    if (closed) return
-    panel.setBounds({
-      ...size,
-      x: area.x + Math.round((area.width - size.width) / 2),
-      y: area.y + 12,
-    })
+    statusText = label
   }
 
   const start = async (): Promise<void> => {
@@ -153,10 +204,10 @@ export function showComputerOverlay(
       displays.flatMap((display) => [open(display, 'effects'), open(display, 'status')])
     )
     if (closed) return
-    for (const panel of windows()) panel.showInactive()
+    for (const panel of panels) panel.showInactive()
     // loadURL 完成不代表系统已合成窗口；跨过首次绘制才允许 helper 触发输入。
     await Promise.all(
-      windows().map((panel) =>
+      panels.map((panel) =>
         panel.webContents.executeJavaScript(
           'new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))'
         )
@@ -166,83 +217,45 @@ export function showComputerOverlay(
     timeout.cancel()
     visible = true
   }
-  // 全部显示器共享同一条全局轨迹，只让各自的窗口裁切；跨屏时不隐藏再重新出现。
-  let last: Electron.Point | undefined
-  const point = async ({ x, y, covered, pressed }: PointerFeedback): Promise<void> => {
-    if (closed || !visible) return
-    const primary = screen.getPrimaryDisplay()
-    const bar = bars.get(primary.id)!
-    if (bar.isDestroyed()) return
-    const bounds = bar.getBounds()
-    const area = screen.getDisplayMatching(bounds).workArea
-    const below = bounds.y + bounds.height + 8
-    const dock = {
-      x: Math.round(bounds.x + bounds.width / 2),
-      y: below + 28 <= area.y + area.height ? below : bounds.y - 32,
-    }
-    const from = last ?? dock
-    // UIA 和 X11 返回物理像素；每个显示器的缩放和负原点由 Electron 处理。仅绘制时转换。
-    const to = covered ? dock : platform === 'darwin' ? { x, y } : screen.screenToDipPoint({ x, y })
-    const dx = to.x - from.x
-    const dy = to.y - from.y
-    const distance = Math.hypot(dx, dy)
-    const duration = distance ? Math.round(Math.min(720, 145 + Math.sqrt(distance) * 11)) : 0
-    const bend = Math.min(0.075, 48 / Math.max(1, distance))
+  // 只在落点所在屏幕的可见矩形中短暂绘制。换窗和遮挡时清除上一帧，不跨窗插值。
+  const point = async (
+    feedback: Nullable<PointerFeedback>,
+    apps: readonly string[]
+  ): Promise<void> => {
+    const label = computerStatusText(locale, apps)
+    if (closed || !visible || (!feedback && !apps.length && statusText === label)) return
     const expired = Promise.withResolvers<void>()
-    const watchdog = timers.after(TravelTimeoutMs, () => {
+    const watchdog = timers.after(PaintTimeoutMs, () => {
       interrupted()
       expired.resolve()
     })
     try {
-      const animation = Promise.all(
-        panels.map(async (panel) => {
+      const paint = Promise.all([
+        updateStatus(label),
+        ...panels.map(async (panel) => {
           if (panel.isDestroyed()) return
-          const bounds = panel.getBounds()
-          const state = JSON.stringify({
-            x: from.x - bounds.x,
-            y: from.y - bounds.y,
-            dx,
-            dy,
-            bend,
-            duration,
-            pressed,
-          })
+          const state = feedback && localPointer(feedback, panel.getBounds(), platform === 'darwin')
           await panel.webContents.executeJavaScript(`(async () => {
-          const {x,y,dx,dy,bend,duration,pressed} = ${state}
-          const cursor = document.querySelector('.pointer')
-          const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
-          const travel = reduce ? Math.min(duration,160) : duration
-          const at = t => {
-            const arc = reduce ? 0 : 4*t*(1-t)*bend
-            return 'translate3d('+(x+dx*t-dy*arc)+'px,'+(y+dy*t+dx*arc)+'px,0)'
-          }
-          cursor.hidden = false
-          cursor.classList.remove('pressed','resting')
-          cursor.style.transform = at(0)
-          void cursor.offsetWidth
-          if (travel) {
-            const frames = Array.from({length:25}, (_,i) => ({transform:at(i/24)}))
-            const config = {duration:travel,easing:'cubic-bezier(.35,.05,.2,1)'}
-            if (!reduce) document.querySelectorAll('.trail').forEach((dot,i) => {
-              const alpha = .44-i*.11
-              dot.animate(frames.map((frame,k) => ({...frame,opacity:alpha*Math.sin(Math.PI*k/24)})),
-                {...config,delay:14*(i+1)})
-            })
-            await cursor.animate(frames,config).finished
-          }
-          cursor.style.transform = at(1)
-          const arrow = cursor.querySelector('svg')
-          const flip = x+dx > innerWidth-arrow.width.baseVal.value && x+dx < innerWidth
-          const up = y+dy > innerHeight-arrow.height.baseVal.value && y+dy < innerHeight
-          arrow.style.transform = 'scale('+(flip?-1:1)+','+(up?-1:1)+')'
-          cursor.classList.toggle('pressed',pressed)
-          cursor.classList.add('resting')
-          await new Promise(resolve => requestAnimationFrame(() => resolve(true)))
-        })()`)
-        })
-      )
-      await Promise.race([animation, expired.promise])
-      last = to
+            const state = ${JSON.stringify(state)}
+            const box = document.querySelector('.viewport')
+            box.hidden = true
+            if (state) {
+              const { left, top, width, height, x, y, pressed } = state
+              Object.assign(box.style, { left:left+'px', top:top+'px', width:width+'px', height:height+'px' })
+              const cursor = box.querySelector('.pointer')
+              cursor.style.transform = 'translate('+x+'px,'+y+'px)'
+              cursor.classList.toggle('pressed', pressed)
+              const flip = width - x < 28 && x > width / 2
+              const up = height - y < 28 && y > height / 2
+              cursor.querySelector('svg').style.transform = 'scale('+(flip?-1:1)+','+(up?-1:1)+')'
+              void box.offsetWidth
+              box.hidden = false
+            }
+            await new Promise(resolve => requestAnimationFrame(() => resolve(true)))
+          })()`)
+        }),
+      ])
+      await Promise.race([paint, expired.promise])
     } catch (error) {
       if (closed) return
       Log.tag('ComputerOverlay').caught('虚拟光标渲染失败', error)
@@ -252,4 +265,41 @@ export function showComputerOverlay(
     }
   }
   return { ready: start(), close, point }
+}
+
+// 物理坐标只在绘制时换算。按落点所在屏幕的缩放裁切，避免跨屏两角使用不同缩放。
+function localPointer(
+  feedback: PointerFeedback,
+  panel: Electron.Rectangle,
+  logical: boolean
+): Nullable<{
+  left: number
+  top: number
+  width: number
+  height: number
+  x: number
+  y: number
+  pressed: boolean
+}> {
+  const { x, y, clip, pressed } = feedback
+  if (!clip) return null
+  const tip = logical ? { x, y } : screen.screenToDipPoint({ x, y })
+  const px = tip.x - panel.x
+  const py = tip.y - panel.y
+  if (px < 0 || py < 0 || px >= panel.width || py >= panel.height) return null
+  const scale = logical ? 1 : screen.getDisplayNearestPoint(tip).scaleFactor
+  const left = Math.max(0, px - Math.floor((x - clip.x) / scale))
+  const top = Math.max(0, py - Math.floor((y - clip.y) / scale))
+  const right = Math.min(panel.width, px + Math.floor((clip.x + clip.width - x) / scale))
+  const bottom = Math.min(panel.height, py + Math.floor((clip.y + clip.height - y) / scale))
+  if (right <= px || bottom <= py) return null
+  return {
+    left,
+    top,
+    width: right - left,
+    height: bottom - top,
+    x: px - left,
+    y: py - top,
+    pressed,
+  }
 }

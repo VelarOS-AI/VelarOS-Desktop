@@ -1,23 +1,27 @@
 import type {
   ComputerBounds,
   ComputerElementInput,
-  ComputerMoveOptions,
   ComputerMoveResult,
+  ComputerPoint,
   ComputerScreenshot,
   ComputerSpacePort,
   ComputerTree,
+  ComputerWindow,
 } from '@velaros-ai/capabilities/computer'
+import { isPresent } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
 export interface PointerFeedback {
   x: number
   y: number
-  covered: boolean
+  processId: number
+  appName: string
+  clip: Nullable<ComputerBounds>
   pressed: boolean
 }
 
 interface Indicator {
-  point(feedback: PointerFeedback): Promise<void>
+  point(feedback: Nullable<PointerFeedback>): Promise<void>
 }
 
 type Dispatch = <T>(
@@ -28,102 +32,108 @@ type Dispatch = <T>(
 interface View {
   bounds: ComputerBounds
   displayId: number
-  windowId?: string
-  tree?: ComputerTree
+  windowId: string
 }
 
 const MaxViews = 8
 const BackgroundLimit =
-  'Background control: use windows → uiTree → invokeElement or setElementValue. A single left click is bound to a unique accessible button in an isolated window capture; for visible-region captures use element IDs. Move only animates the virtual pointer. Other clicks, focus, keyboard, wheel and drag use the real cursor after one real-cursor approval (full-access mode uses it directly).'
-/** 虚拟光标不支持的动作；ComputerControl 据此经 Platform 审批后改用真实光标。 */
-export class VirtualCursorUnavailable extends AppError {
-  public constructor() {
-    super('UNAVAILABLE', BackgroundLimit)
-  }
+  'Prefer windows → uiTree → invokeElement or setElementValue in the target window. Window move only shows a virtual pointer. Desktop move uses the real mouse. Window clicks, scroll and drag use Cua Driver background delivery with the latest window snapshot. Unsupported window actions never fall back to the foreground. Desktop clicks, focus, keyboard, desktop wheel and desktop drag use real input under the same conversation approval.'
+
+type BackgroundPort = Pick<
+  ComputerSpacePort,
+  | 'capabilities'
+  | 'screenshotWindow'
+  | 'uiTree'
+  | 'mouseMove'
+  | 'click'
+  | 'invokeElement'
+  | 'setElementValue'
+  | 'mouseDown'
+  | 'drag'
+  | 'scroll'
+>
+
+interface DriverWindow extends ComputerWindow {
+  appName?: string
+  zIndex?: LooseOptional<number>
 }
 
-const ButtonRoles = new Set([
-  'AXButton',
-  'AXCheckBox',
-  'AXRadioButton',
-  'AXLink',
-  'AXMenuButton',
-  'AXPopUpButton',
-])
-
-/** 每轮只保存窗口及控件身份，不保存截图字节。坐标只用于展示和选择已观察的控件，绝不用于原生输入。 */
+/** 窗口截图只留绑定与几何。原始窗口坐标交给 Cua，绝不自动切换真实输入。 */
 export class BackgroundComputer {
   private isolatedCapture?: boolean
   private readonly views = new Map<string, View>()
   private readonly trees = new Map<string, ComputerTree>()
-  public readonly port: ComputerSpacePort
+  public readonly port: BackgroundPort
 
   public constructor(
     private readonly computer: ComputerSpacePort,
     dispatch: Dispatch
   ) {
     const unsupported = async (): Promise<never> => {
-      throw new VirtualCursorUnavailable()
+      throw new AppError('UNAVAILABLE', BackgroundLimit)
+    }
+    const pointer = async <T>(
+      at: ComputerPoint,
+      send: (signal: AbortSignal) => Promise<T>,
+      call?: AbortSignal
+    ): Promise<T> => {
+      if (at.coordinateSpace !== 'window') return unsupported()
+      const { point, view } = this.target(at.x, at.y, at.snapshotId)
+      if (!this.isolatedCapture) return unsupported()
+      return dispatch(
+        (signal, indicator) =>
+          this.perform(view.windowId, point, signal, indicator, () => send(signal), view.bounds),
+        call
+      )
     }
     this.port = {
-      ensureAvailable: () => computer.ensureAvailable(),
       capabilities: async (s) => {
         const result = await computer.capabilities(s)
         this.isolatedCapture = result.captureMode === 'window'
         return { ...result, limitations: [...result.limitations, BackgroundLimit] }
       },
-      windows: (s) => computer.windows(s),
-      record: (v, s) => computer.record(v, s),
-      screenshot: async (s) => this.remember(await computer.screenshot(s)),
       screenshotWindow: async (v, s) => {
         if (this.isolatedCapture === undefined) await this.port.capabilities(s)
         const image = await computer.screenshotWindow(v, s)
         if (image.windowId !== v.windowId) throw stale()
-        return this.remember(image)
+        return this.remember(image, v.windowId)
       },
       uiTree: async (v, s) => {
+        if (this.isolatedCapture === undefined) await this.port.capabilities(s)
         const tree = await computer.uiTree(v, s)
         if (tree.windowId !== v.windowId) throw stale()
         keep(this.trees, tree.treeId, tree)
         return tree
       },
-      mouseMove: (x, y, options, s) =>
-        dispatch(async (signal, indicator) => {
-          const { point, view } = this.target(x, y, options)
-          const covered = view?.windowId
-            ? await this.covered(view.windowId, point, signal, view.bounds)
-            : false
+      mouseMove: async (x, y, options, s) => {
+        if (options?.coordinateSpace !== 'window') return unsupported()
+        const { point, view } = this.target(x, y, options.snapshotId)
+        return dispatch(async (signal, indicator) => {
+          const target = await this.visible(view.windowId, point, signal, view.bounds)
           signal.throwIfAborted()
-          await indicator.point({ x: point.x, y: point.y, covered, pressed: false })
+          await indicator.point({ x: point.x, y: point.y, ...target, pressed: false })
+          signal.throwIfAborted()
           return point
-        }, s),
+        }, s)
+      },
       click: async (x, y, options, s) => {
+        if (options?.coordinateSpace !== 'window') return unsupported()
+        return pointer(
+          { x, y, coordinateSpace: 'window', snapshotId: options.snapshotId },
+          (signal) => computer.click(x, y, options, signal),
+          s
+        )
+      },
+      scroll: (v, s) => pointer(v.at, (signal) => computer.scroll(v, signal), s),
+      drag: async (v, s) => {
         if (
-          options?.coordinateSpace !== 'window' ||
-          (options.button ?? 'left') !== 'left' ||
-          (options.count ?? 1) !== 1
+          v.from.coordinateSpace !== 'window' ||
+          v.to.coordinateSpace !== 'window' ||
+          v.from.snapshotId !== v.to.snapshotId
         )
           return unsupported()
-        const { point, view } = this.target(x, y, options)
-        // 只使用截图之前已观察到的树，不在点击时重新命中前台或替换控件。
-        const tree = view?.tree
-        if (!view || !tree || tree.truncated || tree.warnings.length) return unsupported()
-        const matches = tree.nodes.filter(
-          (n) => ButtonRoles.has(n.role) && contains(n.bounds, point)
-        )
-        const node = matches[0]
-        if (matches.length !== 1 || !node?.enabled) return unsupported()
-        await dispatch(async (signal, indicator) => {
-          await this.perform(
-            tree.windowId,
-            point,
-            signal,
-            indicator,
-            () => computer.invokeElement({ treeId: tree.treeId, elementId: node.id }, signal),
-            view.bounds
-          )
-        }, s)
-        return { ...point, count: 1, button: 'left' }
+        this.target(v.to.x, v.to.y, v.to.snapshotId)
+        return pointer(v.from, (signal) => computer.drag(v, signal), s)
       },
       invokeElement: (v, s) =>
         dispatch(
@@ -137,51 +147,28 @@ export class BackgroundComputer {
             this.act(v, signal, indicator, () => computer.setElementValue(v, signal)),
           s
         ),
-      focusWindow: unsupported,
-      typeText: unsupported,
-      key: unsupported,
-      keyDown: unsupported,
-      keyUp: unsupported,
       mouseDown: unsupported,
-      mouseUp: unsupported,
-      drag: unsupported,
-      scroll: unsupported,
-      releaseInputs: async () => ({ held: [], released: [], leaseMs: 0 }),
     }
   }
 
-  private remember(image: ComputerScreenshot): ComputerScreenshot {
-    const { originX: x, originY: y, width, height, displayId, windowId } = image
-    // Windows/X11 的截图含遮挡窗口像素，不能把可见像素解释为背后窗口的点击意图。
-    const tree =
-      windowId && this.isolatedCapture
-        ? [...this.trees.values()].reverse().find((item) => item.windowId === windowId)
-        : undefined
-    const bounds = { x, y, width, height }
-    keep(this.views, image.snapshotId, {
-      bounds,
-      displayId,
-      windowId,
-      tree: tree && sameBounds(tree.nodes[0]?.bounds, bounds) ? tree : undefined,
-    })
+  private remember(image: ComputerScreenshot, windowId: string): ComputerScreenshot {
+    const { originX: x, originY: y, width, height, displayId } = image
+    for (const [id, view] of this.views) if (view.windowId === windowId) this.views.delete(id)
+    keep(this.views, image.snapshotId, { bounds: { x, y, width, height }, displayId, windowId })
     return image
   }
 
   private target(
     x: number,
     y: number,
-    options?: ComputerMoveOptions
-  ): { point: ComputerMoveResult; view?: View } {
-    if (!options || !options.coordinateSpace || options.coordinateSpace === 'global')
-      return { point: { x, y, coordinateSpace: 'global' } }
-    const { snapshotId, coordinateSpace } = options
-    if (!snapshotId) throw stale()
+    snapshotId: string
+  ): { point: ComputerMoveResult; view: View } {
     const view = this.views.get(snapshotId)
-    if (!view || Boolean(view.windowId) !== (coordinateSpace === 'window')) throw stale()
-    const point = {
+    if (!view) throw stale()
+    const point: ComputerMoveResult = {
       x: view.bounds.x + x,
       y: view.bounds.y + y,
-      coordinateSpace,
+      coordinateSpace: 'window',
       snapshotId,
       displayId: view.displayId,
     }
@@ -220,39 +207,71 @@ export class BackgroundComputer {
     expected?: ComputerBounds,
     unlocated = false
   ): Promise<T> {
-    const covered = (await this.covered(windowId, point, signal, expected)) || unlocated
+    const target = await this.visible(windowId, point, signal, expected)
     signal.throwIfAborted()
-    const position = { x: point.x, y: point.y, covered }
-    await indicator.point({ ...position, pressed: false })
+    const position = {
+      x: point.x,
+      y: point.y,
+      processId: target.processId,
+      appName: target.appName,
+    }
+    await indicator.point({ ...position, clip: unlocated ? null : target.clip, pressed: false })
     signal.throwIfAborted()
-    // 移动期间可能切换前台、关闭窗口或按下 Esc。只对原控件执行，拒绝改投新目标。
-    const nowCovered = (await this.covered(windowId, point, signal, expected)) || unlocated
+    // 绘制期间窗口可能移动或被遮挡。只向原控件发一次动作，不在动作完成后重画旧位置。
+    const current = await this.visible(windowId, point, signal, expected)
     signal.throwIfAborted()
-    const result = await send()
-    if (!signal.aborted) await indicator.point({ ...position, covered: nowCovered, pressed: true })
-    return result
+    if (target.processId !== current.processId) throw stale()
+    await indicator.point({ ...position, clip: unlocated ? null : current.clip, pressed: true })
+    signal.throwIfAborted()
+    return send()
   }
 
-  // 遮挡只影响反馈位置，不改变动作接收者。
-  private async covered(
+  private async visible(
     windowId: string,
     point: ComputerMoveResult,
     signal: AbortSignal,
     expected?: ComputerBounds
-  ): Promise<boolean> {
-    const windows = await this.computer.windows(signal)
-    const target = windows.find((w) => w.id === windowId)
+  ): Promise<{ processId: number; appName: string; clip: Nullable<ComputerBounds> }> {
+    const windows: DriverWindow[] = await this.computer.windows(signal)
+    const index = windows.findIndex((w) => w.id === windowId)
+    const target = windows[index]
     if (!target || (expected && !sameBounds(target.bounds, expected))) throw stale()
-    // Windows UIA 不保证枚举顺序；在可能有重叠时保守地将光标停靠到状态条。
-    if (!this.isolatedCapture)
-      return (
-        !contains(target.bounds, point) ||
-        windows.some(
-          (w) => w.id !== windowId && contains(w.bounds, point) && w.processId !== process.pid
-        )
-      )
-    return windows.find((w) => contains(w.bounds, point))?.id !== windowId
+    // Cua 提供窗口层级时按其裁切。未提供层级的窗口保守处理，排除透明提示层。
+    const blockers = windows.filter((w) => {
+      if (w.id === windowId) return false
+      if (w.processId === process.pid && w.title === 'VelarOS Computer Overlay') return false
+      if (isPresent(w.zIndex) && isPresent(target.zIndex)) return w.zIndex > target.zIndex
+      return true
+    })
+    return {
+      processId: target.processId,
+      appName: target.appName ?? '',
+      clip: visibleRect(target.bounds, point, blockers),
+    }
   }
+}
+
+// 保留包含落点的矩形，整枚箭头、阴影和点击光圈都要裁切，不能只检查尖端。
+function visibleRect(
+  bounds: ComputerBounds,
+  point: ComputerMoveResult,
+  blockers: ComputerWindow[]
+): Nullable<ComputerBounds> {
+  if (!contains(bounds, point)) return null
+  let { x, y } = bounds
+  let right = x + bounds.width
+  let bottom = y + bounds.height
+  for (const { bounds: b } of blockers) {
+    const r = b.x + b.width
+    const end = b.y + b.height
+    if (r <= x || end <= y || b.x >= right || b.y >= bottom) continue
+    if (point.x < b.x) right = b.x
+    else if (point.x >= r) x = r
+    else if (point.y < b.y) bottom = b.y
+    else if (point.y >= end) y = end
+    else return null
+  }
+  return { x, y, width: right - x, height: bottom - y }
 }
 
 function keep<T>(map: Map<string, T>, key: string, value: T): void {
@@ -267,8 +286,8 @@ function contains(rect: ComputerBounds, point: ComputerMoveResult): boolean {
     point.y < rect.y + rect.height
   )
 }
-function sameBounds(a: ComputerBounds | undefined, b: ComputerBounds): boolean {
-  return !!a && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
+function sameBounds(a: ComputerBounds, b: ComputerBounds): boolean {
+  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
 }
 function stale(): AppError {
   return new AppError(

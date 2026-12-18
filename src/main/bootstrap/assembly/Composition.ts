@@ -187,7 +187,12 @@ class MainComposition {
         app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'build/electron/resources'),
       ],
     })
-    const computer = createComputerRuntime({ resolveHelper: () => computerLocator.resolve() })
+    const computer = createComputerRuntime({
+      resolveHelper: () => {
+        const spec = computerLocator.resolve()
+        return spec && { ...spec, helperScript: join(spec.runtimeDir, 'cua_helper.py') }
+      },
+    })
     const { conversationRuntime, scheduledTasks } = assembleConversation({
       history: chatStateStore,
       people,
