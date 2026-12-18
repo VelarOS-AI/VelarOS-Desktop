@@ -4594,6 +4594,57 @@ test('Computer Use names the background app even when covered and labels real in
   assert.equal(computerStatusText('en-US', ['Calculator']), 'VelarOS is controlling Calculator')
 })
 
+test('Computer Use entry guidance reaches main and worker prompts without preloading the skill', {
+  timeout: 30000,
+}, async (t) => {
+  const f = await fixture(
+    t,
+    async function* (input, _signal, call) {
+      yield {
+        type: 'text',
+        text:
+          call === 1
+            ? execute(
+                input,
+                `
+          import {start,wait} from 'velaros:agents'
+          const child=await start({task:'核对可用工具，不执行操作',profile:'worker'})
+          await wait({id:child.id})
+        `
+              )
+            : done(input),
+      }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      fixtureCapabilities: [],
+      computer: new ComputerControl(assert.fail, assert.fail),
+    }
+  )
+  const run = f.runtime.resolve('session').submit(request(f.workspace, '检查桌面操作入口'))
+  await run.completed
+  assert.equal(f.events.at(-1).payload.kind, 'done')
+  assert.ok(f.frames.length >= 3)
+  for (const frame of f.frames.slice(0, 2)) {
+    const stable = frame.compiledPrompt
+    const live = frame.dynamic.text
+    assert.doesNotMatch(frame.instructions, /# Cua 桌面操作/)
+    assert.doesNotMatch(stable + live, /velaros:computer|screenshotWindow|typeText\(/)
+    assert.ok(stable.includes("import * as cua from 'velaros:cua'"))
+    assert.ok(live.includes("target={kind:'window',pid,window_id}"))
+    assert.ok(live.includes("target={kind:'desktop',display_id:'primary'}"))
+    assert.ok(live.includes('type_text({element_token,text})'))
+    assert.ok(live.includes('click({target,x,y})'))
+    assert.ok(live.includes('get_window_state({pid,window_id})'))
+    assert.ok(live.includes('Esc'))
+    const modules = Object.values(workflow(frame))
+      .flatMap(({ capabilities }) => capabilities)
+      .filter(({ module }) => module === 'velaros:cua')
+    assert.equal(modules.length, 1)
+    assert.equal(modules[0].operations.list_windows.routes.length, 1)
+  }
+})
+
 test('Computer Use approvals go through the Platform confirmation card', {
   timeout: 30000,
 }, async (t) => {
@@ -4748,6 +4799,8 @@ test('Desktop builtin Office and Computer Use follow Person capabilities and laz
         const {load}=await import('velaros:features');
         const guides=await Promise.all(['@velaros-ai/skill-office','@velaros-ai/skill-computeruse'].map(id=>load({id})));
         if(!guides.every(item=>item.instructions)) throw Error('skill instructions unavailable');
+        assert.ok(guides[1].instructions.includes("import * as cua from 'velaros:cua'"));
+        assert.ok(guides[1].instructions.includes('cua.get_window_state({pid,window_id})'));
         const {createWord,preview}=await import('velaros:office');
         const written=await createWord({outputPath:'plugin-report.docx',content:'# Plugin proof'});
         const {toMarkdown}=await import('velaros:markitdown');
@@ -4798,7 +4851,8 @@ test('Desktop builtin Office and Computer Use follow Person capabilities and laz
     JSON.stringify(f.events.filter((event) => event.kind === 'conversation-script'))
   )
   assert.match(JSON.stringify(f.frames[1]), /BUILTIN-SKILL-PROOF/u)
-  assert.doesNotMatch(f.frames[0].compiledPrompt, /先截图观察当前画面/u)
+  assert.equal(f.frames[0].instructions.split('# Cua 桌面操作').length - 1, 1)
+  assert.doesNotMatch(f.frames[0].instructions, /velaros:computer|screenshotWindow|typeText\(/)
 })
 
 test('Desktop project routing edits and undoes a sibling root without changing cwd', {

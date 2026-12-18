@@ -1,5 +1,7 @@
 import type { WorkflowProvider } from '@velaros-ai/velaros'
 
+import { CuaCapability } from '../../domain/rules/CuaCapability'
+
 /**
  * 已经挂进会话、但之前没有在任务工作流里露面过的能力。
  *
@@ -8,9 +10,43 @@ import type { WorkflowProvider } from '@velaros-ai/velaros'
  */
 export function createConversationBuiltinWorkflow(): WorkflowProvider {
   return ({ audience, language }) => {
-    if (audience !== 'main') return []
     const zh = language === 'zh'
+    // 工具摘要可能按预算截断。完整参数放在对应操作的运行时指引里，已挂载 Cua 的子任务也需要。
+    const module = CuaCapability.specifier
+    const cua = [
+      {
+        id: 'desktop.cua/inspect',
+        stage: 'execute',
+        use: { module, operation: 'list_windows' },
+        when: zh
+          ? '查看或操作桌面应用，网页优先用浏览器。'
+          : 'Desktop apps. Prefer browser tools for web pages.',
+        guidance: zh
+          ? 'list_windows({}) 核对应用和标题，再 get_window_state({pid,window_id})。一次观察只执行一个动作，操作后重新观察。拒绝授权、占用或 Esc 时停止，不用脚本绕过。'
+          : 'list_windows({}) → match app and title → get_window_state({pid,window_id}). Observe again after every action. Stop on denial, lock or Esc. No script bypass.',
+      },
+      {
+        id: 'desktop.cua/input',
+        stage: 'execute',
+        use: { module, operation: 'click' },
+        when: zh
+          ? '窗口内后台点击、输入，失败不切换真实键鼠。'
+          : 'Background clicks and typing. Never fall back to real input.',
+        guidance: zh
+          ? "优先 click({element_token}) 或 type_text({element_token,text})。无令牌时按窗口截图像素 click({target,x,y})，target={kind:'window',pid,window_id}。unverifiable 时先核实，确认文字后再提交。"
+          : "Prefer click({element_token}) or type_text({element_token,text}). Window pixels → click({target,x,y}), target={kind:'window',pid,window_id}. Verify text before sending.",
+      },
+      {
+        id: 'desktop.cua/desktop',
+        stage: 'execute',
+        use: { module, operation: 'get_desktop_state' },
+        when: zh ? '仅明确需要真实键鼠时。' : 'Only when real mouse or keyboard input is required.',
+        guidance: "get_desktop_state({}) → target={kind:'desktop',display_id:'primary'}",
+      },
+    ] as const
+    if (audience !== 'main') return [...cua]
     return [
+      ...cua,
       {
         id: 'desktop.interaction/ask',
         stage: 'execute',
@@ -54,15 +90,6 @@ export function createConversationBuiltinWorkflow(): WorkflowProvider {
         guidance: zh
           ? '附件用 attachmentId；本地文件先落成引用再看。'
           : 'Use attachmentId for attachments; reference local files first.',
-      },
-      {
-        id: 'desktop.computer/control',
-        stage: 'execute',
-        when: zh ? '需要查看或操作桌面应用' : 'Inspect or operate a desktop application',
-        use: { module: 'velaros:cua', operation: 'list_windows' },
-        guidance: zh
-          ? '先 list_windows({}) 和 get_window_state。优先用 element_token，再用窗口截图像素。指定窗口仅后台执行。每次操作后重新观察，尤其在提交文字前。只在明确需要真实键鼠时使用 get_desktop_state。'
-          : 'Use list_windows({}) then get_window_state. Prefer element_token, then window pixels. Window actions stay in the background. Observe again after each action, especially before submitting text. Use get_desktop_state only for explicit real input.',
       },
       {
         id: 'desktop.console/start',

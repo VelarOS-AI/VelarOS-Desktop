@@ -1,9 +1,22 @@
 # Cua 桌面操作
 
-在执行模式从 `velaros:cua` 按名称导入 Cua 工具。网页优先用浏览器能力。首次观察或输入由宿主请求会话授权，系统权限由 Desktop 设置中的权限页面管理。拒绝、占用或用户按 Esc 时停止并说明进度，不用脚本绕过。
+桌面应用使用 `velaros:cua`。网页优先用浏览器工具。宿主负责会话授权，不要重复询问。用户拒绝授权、目标被占用或按 Esc 时停止并说明进度，不用脚本绕过。系统权限不足时用 `cua.check_permissions()` 核实，提示用户查看 Desktop 设置中的权限页面。
 
-1. 调用 `list_windows({})`，核对应用名称与标题，选择唯一的 `pid` 和 `window_id`。只有一个应用能匹配时也要核对窗口。
-2. 调用 `get_window_state({pid,window_id})`，观察控件及随结果返回的窗口截图。优先 `click({element_token})`、`set_value({element_token,value})` 或 `type_text({element_token,text})`。使用最近一次返回的控件令牌。
-3. 没有可用控件时，用 `const target={kind:'window',pid,window_id}` 及该窗口最新截图内的像素坐标调用 `click({target,x,y})`。需要精确定位输入框时可用 `type_text({target,x,y,text})`。确认窗口焦点后可用 `press_key({target,key:'enter'})`、`hotkey({target,keys:['cmd','a']})`。指定窗口始终在后台执行，无法投递时不要自动切到真实键鼠。
-4. 每次动作后重新读取目标，再执行下一次动作。观察会更新令牌和坐标依据。检查 effect 和实际画面，unverifiable、部分完成或超时都不能证明成功。输入后先确认文字正确，再考虑提交，避免重复输入、重复发送。发送、支付、删除仍须遵循用户任务授权。
-5. 仅明确需要真实桌面时，用 `get_desktop_state({})` 观察前台并指定 `target:{kind:'desktop',display_id:'primary'}`，坐标取自主屏截图。真实键鼠独占整台电脑。窗口操作按应用互斥。用户可在顶部状态栏暂停和继续，Esc 结束当前操控。
+## 定位窗口
+
+```js
+import * as cua from 'velaros:cua'
+const {windows} = await cua.list_windows({})
+console.log(windows.map(({app_name,title,pid,window_id}) => ({app_name,title,pid,window_id})))
+```
+
+核对应用名和标题，选定唯一窗口。用 `const {elements} = await cua.get_window_state({pid,window_id})` 读取控件和截图。只传所需字段，不要传整条窗口记录。只保留最近一次观察，切换窗口或桌面也会使旧令牌和坐标失效。
+
+## 一次观察只执行一个动作
+
+- 从当前控件选取 `element_token`，用 `cua.click({element_token})` 点击、`cua.type_text({element_token,text})` 输入或 `cua.set_value({element_token,value})` 替换值。令牌和坐标不能混用。
+- 无可用令牌时，设 `const target={kind:'window',pid,window_id}`。从最新窗口截图左上角量取像素，直接用 `cua.click({target,x,y})` 或 `cua.type_text({target,x,y,text})`。无需先移动光标，不加屏幕偏移，不换算缩放比例。
+- 核实焦点后用 `cua.press_key({target,key:'enter'})` 或 `cua.hotkey({target,keys:['cmd','a']})`。指定窗口始终后台执行。后台失败时说明原因，禁止自动切换真实键鼠。
+- 等待动作返回，重新读取窗口，核实文字或界面实际变化。回执为 `unverifiable`、部分完成或超时时，先核实再决定下一步，避免重复点击、输入或发送。未确认文字正确前不要提交。发送、支付、删除仍须遵循用户任务授权。
+
+仅明确需要真实键鼠时，用 `cua.get_desktop_state({})` 核对前台，指定 `target:{kind:'desktop',display_id:'primary'}`，坐标取自主屏截图。真实键鼠独占电脑，后台操作按应用互斥。用户可在顶部状态栏暂停和继续。

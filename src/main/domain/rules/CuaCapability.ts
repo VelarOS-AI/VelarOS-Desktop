@@ -42,9 +42,9 @@ function tool(
 }
 const operations = {
   check_permissions: tool('检查系统辅助功能和屏幕录制权限。', {}, []),
-  list_windows: tool('查找目标应用及其 pid、window_id。', { pid: identity.pid, app: text }, []),
+  list_windows: tool('{} 返回 windows，核对应用和标题。', { pid: identity.pid, app: text }, []),
   get_window_state: tool(
-    '读取指定窗口的控件及截图。每次读取会更新该窗口的令牌。',
+    '{pid,window_id} 返回控件和截图。',
     {
       ...identity,
       ...dimension,
@@ -55,9 +55,9 @@ const operations = {
     },
     ['pid', 'window_id']
   ),
-  get_desktop_state: tool('仅在需要真实键鼠时观察主屏。', dimension, []),
+  get_desktop_state: tool('{} 观察主屏，仅用于真实键鼠。', dimension, []),
   click: tool(
-    '优先用 element_token，像素点击用 target 和最新截图上的 x、y。',
+    '优先用 {element_token} 点击控件。',
     {
       ...address,
       button: { enum: ['left', 'right', 'middle'] },
@@ -67,27 +67,32 @@ const operations = {
     true
   ),
   set_value: tool(
-    '按令牌为控件赋值，重新读取窗口核实。',
+    '{element_token,value} 赋值。',
     { ...element, value: { type: 'string', maxLength: 10000 } },
     ['element_token', 'value'],
     true
   ),
   type_text: tool(
-    '向控件或明确目标输入文字。只在重新观察确认后提交。',
+    '{element_token,text} 读回核实。',
     { ...address, text, delay_ms: { type: 'integer', minimum: 0, maximum: 200 } },
     ['text'],
     true
   ),
-  press_key: tool('向控件或明确目标发送单键。', { ...address, key: text }, ['key'], true),
+  press_key: tool('{target,key} 确认焦点后按键。', { ...address, key: text }, ['key'], true),
   hotkey: tool(
-    '向控件或明确目标发送组合键。',
+    '{target,keys} 传按键数组。',
     { ...address, keys: { type: 'array', items: text, minItems: 2, maxItems: 8 } },
     ['keys'],
     true
   ),
-  move_cursor: tool('在截图内移动指针。', { target, ...position }, ['target', 'x', 'y'], true),
+  move_cursor: tool(
+    '{target,x,y} 使用截图像素。',
+    { target, ...position },
+    ['target', 'x', 'y'],
+    true
+  ),
   scroll: tool(
-    '在指定目标滚动，方向为 up、down、left 或 right。',
+    '{target,x,y,direction}',
     {
       ...address,
       direction: { enum: ['up', 'down', 'left', 'right'] },
@@ -97,7 +102,7 @@ const operations = {
     true
   ),
   drag: tool(
-    '在同一截图内拖拽。',
+    '同一截图内从起点拖拽到终点。',
     {
       target,
       from_x: number,
@@ -117,7 +122,7 @@ export const CuaCapability = {
   revision: '1',
   methods: Object.keys(operations),
   operations,
-  declarations: `/** 直接操作 Cua Driver。先 list_windows 和 get_window_state，优先使用当前窗口的 element_token，其次按窗口截图像素操作。每次输入后重新观察，禁止自动切到真实桌面。 */
+  declarations: `/** Cua 桌面操作，指定窗口仅后台执行。先 list_windows({}) 和 get_window_state({pid,window_id})。每次操作后重新观察。 */
 declare module 'velaros:cua' {
   type Window = {pid:number;window_id:number}
   type Target = ({kind:'window'} & Window) | {kind:'desktop';display_id:'primary'}
@@ -129,8 +134,8 @@ declare module 'velaros:cua' {
   export function check_permissions():Promise<Result>
   /** 传 {} 列出当前桌面可见窗口。 */
   export function list_windows(input:{pid?:number;app?:string}):Promise<{windows:(Window & {app_name:string;title:string})[]}>
-  /** 最新截图随结果交付。新状态替换本窗口上次观察。 */
-  export function get_window_state(input:Window & {max_image_dimension?:number;max_elements?:number;max_depth?:number;query?:string;include_screenshot?:boolean}):Promise<Result & {elements?:{role:string;label?:string;element_token?:string;enabled?:boolean}[]}>
+  /** 只传 pid 和 window_id 等查询字段。新观察取代任何窗口或桌面的旧状态。 */
+  export function get_window_state(input:Window & {max_image_dimension?:number;max_elements?:number;max_depth?:number;query?:string;include_screenshot?:boolean}):Promise<Result & {elements?:{role:string;label?:string;element_token?:string;value?:unknown;enabled?:boolean}[]}>
   /** 仅在要使用真实鼠标或键盘时调用。 */
   export function get_desktop_state(input:{max_image_dimension?:number}):Promise<Result>
   export function click(input:(Element | Pixel) & {button?:'left'|'right'|'middle';count?:number}):Promise<Result>
@@ -142,12 +147,13 @@ declare module 'velaros:cua' {
   export function scroll(input:Input & {direction:'up'|'down'|'left'|'right';amount?:number}):Promise<Result>
   export function drag(input:{target:Target;from_x:number;from_y:number;to_x:number;to_y:number;duration_ms?:number}):Promise<Result>
 }`,
-  template: `import {list_windows,get_window_state,click,type_text,hotkey} from 'velaros:cua'
-const {windows}=await list_windows({})
-console.log(windows)
-// 选定唯一窗口，检查控件。坐标使用该窗口的截图像素。
-async function inspect(pid,window_id){return get_window_state({pid,window_id})}
-async function activate(element_token){return click({element_token})}
-async function fill(element_token,text){return type_text({element_token,text})}
-async function shortcut(pid,window_id,keys){return hotkey({target:{kind:'window',pid,window_id},keys})}`,
+  template: `import * as cua from 'velaros:cua'
+const {windows} = await cua.list_windows({})
+console.log(windows.map(({app_name,title,pid,window_id}) => ({app_name,title,pid,window_id})))
+// 核对应用和标题后，用选定窗口的两个 ID 观察，再根据返回的控件和截图选一个动作。
+// const {elements} = await cua.get_window_state({pid,window_id})
+// console.log(elements)
+// 优先 await cua.click({element_token}) 或 await cua.type_text({element_token,text})
+// 没有控件令牌时，使用窗口截图像素 await cua.click({target:{kind:'window',pid,window_id},x,y})
+// 每次动作后再次 await cua.get_window_state({pid,window_id})，确认实际效果再继续。`,
 } satisfies OperationSurface
