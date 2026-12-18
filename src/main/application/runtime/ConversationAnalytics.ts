@@ -24,7 +24,7 @@ const FeatureCounters: Readonly<Record<string, CounterName>> = {
   [VelarFeaturesModule.specifier]: 'features.skills',
   'velaros:memory': 'features.memory',
   'velaros:widget': 'features.widget',
-  'velaros:computer': 'features.computer',
+  'velaros:cua': 'features.computer',
   'velaros:project': 'features.project',
   'velaros:code': 'features.project',
 }

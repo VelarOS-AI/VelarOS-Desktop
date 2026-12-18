@@ -1,11 +1,11 @@
 {
   "name": "@velaros-ai/skill-computeruse",
-  "version": "1.1.0",
-  "description": "桌面与窗口截图、滚动拖拽、键鼠状态、控件语义操作与有界录像。",
+  "version": "2.0.0",
+  "description": "使用 Cua 查看窗口、操作控件、输入文字与快捷键，支持后台操作和真实键鼠。",
   "agentSkill": {
     "instructions": "SKILL.md",
     "hostCapabilities": [
-      "velaros:computer"
+      "velaros:cua"
     ]
   }
 }

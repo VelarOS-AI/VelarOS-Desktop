@@ -58,13 +58,11 @@ export function createConversationBuiltinWorkflow(): WorkflowProvider {
       {
         id: 'desktop.computer/control',
         stage: 'execute',
-        when: zh
-          ? '任务要求在桌面应用里实际点按，而不是操作网页'
-          : 'The task needs real clicking in a desktop app rather than a web page',
-        use: { module: 'velaros:computer', operation: 'screenshot' },
+        when: zh ? '需要查看或操作桌面应用' : 'Inspect or operate a desktop application',
+        use: { module: 'velaros:cua', operation: 'list_windows' },
         guidance: zh
-          ? '先截图确认位置，再点按；每次操作后重新截图核对。'
-          : 'Screenshot to locate targets, then act, then screenshot again to verify.',
+          ? '先 list_windows({}) 和 get_window_state。优先用 element_token，再用窗口截图像素。指定窗口仅后台执行。每次操作后重新观察，尤其在提交文字前。只在明确需要真实键鼠时使用 get_desktop_state。'
+          : 'Use list_windows({}) then get_window_state. Prefer element_token, then window pixels. Window actions stay in the background. Observe again after each action, especially before submitting text. Use get_desktop_state only for explicit real input.',
       },
       {
         id: 'desktop.console/start',

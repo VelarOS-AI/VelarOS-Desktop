@@ -5,8 +5,6 @@ import {
   type BrowserOperationContext,
   createBrowserLoginGate,
 } from '@velaros-ai/capabilities/browser'
-import { computerOperations } from '@velaros-ai/capabilities/computer'
-import { VelarComputerModule } from '@velaros-ai/capabilities/computer/contracts'
 import {
   type FeaturesOperationContext,
   featuresOperations,
@@ -86,6 +84,7 @@ import { bindContextPerson } from '../state/ConversationContextOwners'
 
 import { createConversationBrowserModules } from './ConversationBrowserModules'
 import { type ConversationContextDependencies, ConversationContexts } from './ConversationContexts'
+import { createConversationCuaModule } from './ConversationCuaModule'
 import { LoginConfirmation } from './ConversationInteractions'
 import {
   ConversationDisplayCapability,
@@ -379,17 +378,10 @@ export class WorkspaceSession {
         : []
       for (const module of [...internalBrowserModules, ...externalBrowserModules])
         hostModules[module.binding.moduleId] = module
-      if (options.computer)
-        hostModules[VelarComputerModule.specifier] = createCapabilityModule({
-          surface: VelarComputerModule,
-          implementation: computerOperations,
-          instanceId: 'desktop',
-          context: (call) => ({
-            abortSignal: call.signal,
-            computer: options.computer!,
-            attachImage: (image) => call.attach({ type: 'image-data', ...image }),
-          }),
-        })
+      if (options.computer) {
+        const cua = createConversationCuaModule(options.computer)
+        hostModules[cua.binding.moduleId] = cua
+      }
       const feedback = options.feedback
       if (feedback)
         hostModules[AgentFeedbackCapability.specifier] = createCapabilityModule({

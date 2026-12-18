@@ -6,7 +6,7 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 import { currentPlatform } from '@velaros-ai/velaros/core/platform'
 import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
-import type { PointerFeedback } from '../../application/runtime/BackgroundComputer'
+import type { PointerFeedback } from '../../domain/types/CuaTypes'
 
 import { computerOverlayPage, computerStatusPage, computerStatusText } from './computerOverlayPage'
 import { tagVelarWindow } from './WindowIdentity'
@@ -205,7 +205,7 @@ export function showComputerOverlay(
     )
     if (closed) return
     for (const panel of panels) panel.showInactive()
-    // loadURL 完成不代表系统已合成窗口；跨过首次绘制才允许 helper 触发输入。
+    // loadURL 完成不代表系统已合成窗口；跨过首次绘制才允许驱动触发输入。
     await Promise.all(
       panels.map((panel) =>
         panel.webContents.executeJavaScript(

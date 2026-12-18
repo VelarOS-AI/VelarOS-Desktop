@@ -1,11 +1,11 @@
 import type { AppLocale } from '@velaros/ipc/protocol'
 
-import type { ComputerSpacePort } from '@velaros-ai/capabilities/computer'
 import { Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { createKeyedSerialQueue } from '@velaros-ai/velaros/core/utils/KeyedSerialQueue'
 
-import { BackgroundComputer, type PointerFeedback } from './BackgroundComputer'
+import type { CuaDriver, CuaPort, PointerFeedback } from '../../domain/types/CuaTypes'
+import { CuaSession } from './CuaSession'
 
 interface ControlIndicator {
   point(feedback: Nullable<PointerFeedback>, apps: readonly string[]): Promise<void>
@@ -38,8 +38,8 @@ type AuthorizeComputerUse = (message: string, signal: AbortSignal) => Promise<Co
 
 function approvalMessage(locale: AppLocale): string {
   return locale.toLowerCase().startsWith('zh')
-    ? '允许 VelarOS 在本会话中操作电脑吗？\n\nVelarOS 可以查看屏幕、截图和录像，会优先在目标窗口内使用虚拟光标。需要时也可使用真实鼠标和键盘，输入会发往当前前台窗口。本会话后续操作不再询问。可在状态条暂停或继续，按 Esc 可停止操控。'
-    : 'Allow VelarOS to use your computer in this conversation?\n\nVelarOS can inspect and record your screen. It prefers a virtual cursor inside the target window and can also use your real mouse and keyboard. Physical input goes to the active window. This approval covers later turns in this conversation. Pause or resume from the status bar. Press Esc to stop.'
+    ? '允许 VelarOS 在本会话中操作电脑吗？\n\nVelarOS 可以查看窗口和屏幕截图，会优先在目标窗口内使用虚拟光标。需要时也可使用真实鼠标和键盘，输入会发往当前前台窗口。本会话后续操作不再询问。可在状态条暂停或继续，按 Esc 可停止操控。'
+    : 'Allow VelarOS to use your computer in this conversation?\n\nVelarOS can inspect windows and capture your screen. It prefers a virtual cursor inside the target window and can also use your real mouse and keyboard. Physical input goes to the active window. This approval covers later turns in this conversation. Pause or resume from the status bar. Press Esc to stop.'
 }
 
 function deniedMessage(locale: AppLocale, reason?: LooseOptional<string>): string {
@@ -54,7 +54,7 @@ function handbackMessage(locale: AppLocale): string {
     : 'The user pressed Esc to stop computer control and took back control. Stop all computer operations now. Do not retry or work around it. Briefly tell the user where things stand, hand control back and wait for their next instruction.'
 }
 
-/** helper 与退出快捷键全进程共享。首次输入才占用，跨模型回合保持到本次提交结束。 */
+/** 锁和退出快捷键全进程共享。首次输入才占用，跨模型回合保持到本次提交结束。 */
 export class ComputerControl {
   private readonly owners = new Set<ControlOwner>()
   private indicator?: ControlIndicator
@@ -64,7 +64,7 @@ export class ComputerControl {
   private readonly confirmed = new Set<string>()
 
   public constructor(
-    private readonly computer: ComputerSpacePort,
+    private readonly createDriver: () => CuaDriver,
     private readonly show: ShowIndicator
   ) {}
 
@@ -78,14 +78,13 @@ export class ComputerControl {
     locale: AppLocale = 'zh-CN',
     authorize: AuthorizeComputerUse
   ): {
-    port: ComputerSpacePort
+    port: CuaPort
     close(): Promise<void>
   } {
-    const computer = this.computer
+    let driver: CuaDriver | undefined
+    let session: CuaSession | undefined
     const lifetime = new AbortController()
     const queue = createKeyedSerialQueue()
-    // 始终优先虚拟光标；真实光标只在授权后用于虚拟光标做不到的动作。
-    let usedNative = false
     let approval: Promise<void> | undefined
     let handback: string | undefined
 
@@ -94,14 +93,12 @@ export class ComputerControl {
       if (closing) return closing
       signal.removeEventListener('abort', onAbort)
       lifetime.abort()
-      // 等待在途动作退出和按键释放，不能让下一位所有者的输入被上一轮清理。
+      // 驱动退出后才解锁，禁止两个任务同时下发真实输入。
       closing = queue.run('pointer', async () => {
-        if (usedNative) {
-          try {
-            await computer.releaseInputs()
-          } catch (error) {
-            Log.tag('ComputerControl').caught('释放真实鼠标和键盘失败', error)
-          }
+        try {
+          await driver?.close()
+        } catch (error) {
+          Log.tag('ComputerControl').caught('关闭 Cua Driver 失败', error)
         }
         if (!this.owners.delete(owner)) return
         if (this.owners.size) await this.paint(null)
@@ -181,77 +178,28 @@ export class ComputerControl {
       }
     }
 
-    const dispatch = async <T>(
-      send: (
-        active: AbortSignal,
-        indicator: { point(feedback: Nullable<PointerFeedback>): Promise<void> }
-      ) => Promise<T>,
-      call?: AbortSignal
-    ): Promise<T> => {
-      const active = await approvedSignal(call)
-      active.throwIfAborted()
-      signal.addEventListener('abort', onAbort, { once: true })
-      return queue
-        .run('pointer', async () => {
-          active.throwIfAborted()
-          await this.waitForResume(active)
-          active.throwIfAborted()
-          return send(active, { point: (feedback) => point(feedback, active) })
-        })
-        .catch((error) => {
-          if (handback) throw new AppError('CANCELLED', handback)
-          throw error
-        })
-    }
-
-    const virtual = new BackgroundComputer(computer, dispatch).port
-    const native = <T>(send: (active: AbortSignal) => Promise<T>, call?: AbortSignal): Promise<T> =>
-      dispatch(async (active, overlay) => {
-        await overlay.point(null)
+    const port: CuaPort = {
+      call: async (name, input, call) => {
+        const active = await approvedSignal(call)
         active.throwIfAborted()
-        usedNative = true
-        return send(active)
-      }, call)
-
-    // 窗口坐标不能交给系统鼠标，否则可能操作遮挡窗口。真实输入只接受明确的桌面目标。
-    const port: ComputerSpacePort = {
-      ...virtual,
-      ensureAvailable: () => computer.ensureAvailable(),
-      windows: async (call) => computer.windows(await approvedSignal(call)),
-      screenshot: async (call) => computer.screenshot(await approvedSignal(call)),
-      screenshotWindow: async (v, call) => virtual.screenshotWindow(v, await approvedSignal(call)),
-      uiTree: async (v, call) => virtual.uiTree(v, await approvedSignal(call)),
-      record: async (v, call) => computer.record(v, await approvedSignal(call)),
-      mouseMove: (x, y, options, call) =>
-        options?.coordinateSpace === 'window'
-          ? virtual.mouseMove(x, y, options, call)
-          : native((s) => computer.mouseMove(x, y, options, s), call),
-      click: (x, y, options, call) =>
-        options?.coordinateSpace === 'window'
-          ? virtual.click(x, y, options, call)
-          : native((s) => computer.click(x, y, options, s), call),
-      focusWindow: (v, call) => native((s) => computer.focusWindow(v, s), call),
-      typeText: (text, call) => native((s) => computer.typeText(text, s), call),
-      key: (keys, call) => native((s) => computer.key(keys, s), call),
-      keyDown: (v, call) => native((s) => computer.keyDown(v, s), call),
-      keyUp: (v, call) => native((s) => computer.keyUp(v, s), call),
-      mouseDown: (v, call) =>
-        v.at.coordinateSpace === 'window'
-          ? virtual.mouseDown(v, call)
-          : native((s) => computer.mouseDown(v, s), call),
-      mouseUp: (v, call) => native((s) => computer.mouseUp(v, s), call),
-      drag: (v, call) =>
-        v.from.coordinateSpace === 'window' || v.to.coordinateSpace === 'window'
-          ? virtual.drag(v, call)
-          : native((s) => computer.drag(v, s), call),
-      scroll: (v, call) =>
-        v.at.coordinateSpace === 'window'
-          ? virtual.scroll(v, call)
-          : native((s) => computer.scroll(v, s), call),
-      releaseInputs: (call) =>
-        usedNative
-          ? dispatch((active) => computer.releaseInputs(active), call)
-          : Promise.resolve({ held: [], released: [], leaseMs: 0 }),
+        signal.addEventListener('abort', onAbort, { once: true })
+        return queue
+          .run('pointer', async () => {
+            await this.waitForResume(active)
+            active.throwIfAborted()
+            driver ??= this.createDriver()
+            session ??= new CuaSession(driver)
+            const result = await session.call(name, input, active, (feedback) =>
+              point(feedback, active)
+            )
+            active.throwIfAborted()
+            return result
+          })
+          .catch((error) => {
+            if (handback) throw new AppError('CANCELLED', handback)
+            throw error
+          })
+      },
     }
     return { port, close }
   }
@@ -261,14 +209,6 @@ export class ComputerControl {
     this.paused = paused
     if (!paused) {
       for (const resume of this.waiting) resume()
-      return
-    }
-    // 松开可能仍按住的输入，不让用户在暂停期间继续受按键影响。
-    if ([...this.owners].some((owner) => owner.desktop)) {
-      void this.computer.releaseInputs().catch((error) => {
-        Log.tag('ComputerControl').caught('暂停时释放输入失败', error)
-        for (const owner of this.owners) owner.stop()
-      })
     }
   }
 

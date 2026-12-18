@@ -6,6 +6,7 @@
       "name": "velaros-desktop",
       "dependencies": {
         "@lydell/node-pty": "1.2.0-beta.15",
+        "@modelcontextprotocol/sdk": "1.32.1",
         "@napi-rs/canvas": "^1.0.8",
         "@velaros-ai/capabilities": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.7/velaros-ai-capabilities-1.0.7.tgz",
         "@velaros-ai/velaros": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.7/velaros-ai-velaros-1.0.7.tgz",

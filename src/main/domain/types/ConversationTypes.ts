@@ -8,7 +8,6 @@ import type {
 } from '@velaros/ipc/protocol'
 
 import type { BrowserSpacePort } from '@velaros-ai/capabilities/browser'
-import type { ComputerSpacePort } from '@velaros-ai/capabilities/computer'
 import type { SessionsSpacePort } from '@velaros-ai/capabilities/sessions'
 import type { WebSpacePort } from '@velaros-ai/capabilities/web'
 import type {
@@ -27,6 +26,7 @@ import type { NodeExecutionOutput } from '@velaros-ai/velaros/node'
 import type { ActEventProjectorApi, ActPresentation } from '@velaros-ai/velaros/renderer'
 
 import type { ConversationHandoff } from './ConversationHandoffTypes'
+import type { CuaPort } from './CuaTypes'
 import type { AgentFeedbackApi } from './FeedbackTypes'
 import type { MemoryBinding } from './MemoryTypes'
 
@@ -103,7 +103,7 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   /** 浏览器会话的浏览器；不给就不挂浏览器能力。 */
   browser?: ConversationBrowser
   /** 仅本轮可用的桌面控制端口。 */
-  computer?: ComputerSpacePort
+  computer?: CuaPort
   /** 网上查资料（velaros:web）的无头页面；不给就不挂。 */
   web?: WebSpacePort
   /** 绑定当前会话身份的 velaros:sessions 通信端口。 */

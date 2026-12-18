@@ -1,108 +1,84 @@
-// 用途：为 Desktop 打包自包含的 Computer Use 运行时，随应用交付。
+// 用途：只打包官方发行档中的原生 MCP 可执行文件和许可证。
+import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { cp, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 
-import {
-  ComputerHelperVersion,
-  createComputerHelperLocator,
-} from '@velaros-ai/capabilities/computer'
+import JSZip from 'jszip'
 
-import { checkPython, installPythonPackages, preparePython } from './pythonRuntime.mjs'
+const run = promisify(execFile)
+const version = '0.73.7'
+const checksums = {
+  macosx_13_0_universal2: '3b3cc02c2dff3198d7aa54d34f4d9c8228e1aee978a686d9c8bb4e1d751fad1a',
+  manylinux_2_31_aarch64: '0065428555a55fe28e03319adeb385c873908a9e606ec6eb74db455839885a15',
+  manylinux_2_31_x86_64: 'a76f21267072f2d67aef1431c6b39e6bb3460f67175887ad5e948b749d4c68e9',
+  win_amd64: '7b988ced39e488ff86b677b7cca123249a380db5dd438925f4565dad686ed574',
+  win_arm64: '87189ca7074e423c77381d9c16cc85febda9b90bb39ea91b81e9574aa2e77606',
+}
+const tags = {
+  'darwin-arm64': 'macosx_13_0_universal2',
+  'darwin-x64': 'macosx_13_0_universal2',
+  'linux-arm64': 'manylinux_2_31_aarch64',
+  'linux-x64': 'manylinux_2_31_x86_64',
+  'win32-x64': 'win_amd64',
+  'win32-arm64': 'win_arm64',
+}
+const tag = tags[process.platform + '-' + process.arch]
+const binary = process.platform === 'win32' ? 'cua-driver.exe' : 'cua-driver'
 
-const driverSource = fileURLToPath(
-  new URL('../../resources/computer-use/cua_helper.py', import.meta.url)
-)
-const driverVersion = '0.73.7'
+async function distribution(cache) {
+  if (!tag) throw new Error('Unsupported Cua Driver platform')
+  const name = `cua_driver-${version}-py3-none-${tag}.whl`
+  const path = join(cache, name)
+  const valid = (data) => createHash('sha256').update(data).digest('hex') === checksums[tag]
+  const cached = await readFile(path).catch((error) => {
+    if (error.code !== 'ENOENT') throw error
+  })
+  if (cached && valid(cached)) return cached
+  if (process.env.VELAROS_OFFLINE_BUILD === '1')
+    throw new Error('Missing verified Cua Driver archive: ' + name)
+  await mkdir(cache, { recursive: true })
+  const source = `https://pypi.org/pypi/cua-driver/${version}/json`
+  const meta = await fetch(source, { signal: AbortSignal.timeout(30000) })
+  if (!meta.ok) throw new Error('Cua Driver metadata unavailable: ' + meta.status)
+  const file = (await meta.json()).urls.find((item) => item.filename === name)
+  if (!file || new URL(file.url).origin !== 'https://files.pythonhosted.org')
+    throw new Error('Cua Driver artifact missing')
+  const response = await fetch(file.url, { signal: AbortSignal.timeout(180000) })
+  if (!response.ok) throw new Error('Cua Driver download failed: ' + response.status)
+  const data = Buffer.from(await response.arrayBuffer())
+  if (!valid(data)) throw new Error('Cua Driver checksum mismatch')
+  await writeFile(path, data)
+  return data
+}
 
 export async function packageComputerUseResources(repoRoot) {
-  const source = createComputerHelperLocator().bundledSourceRoot()
-  const requirement =
-    process.platform === 'darwin'
-      ? 'requirements.txt'
-      : process.platform === 'win32'
-        ? 'requirements-win.txt'
-        : 'requirements-linux.txt'
-  const hash = await computerRuntimeSourceHash(source, requirement)
-  const name = `computeruse-${process.platform}-${process.arch}`
+  const data = await distribution(join(repoRoot, 'build/cache/computer-wheels'))
+  const zip = await JSZip.loadAsync(data)
+  const executable = await zip.file('cua_driver/bin/' + binary).async('nodebuffer')
+  const license = await zip
+    .file('cua_driver-' + version + '.dist-info/licenses/LICENSE')
+    .async('nodebuffer')
   const parent = join(repoRoot, 'build/electron/resources/computer-use')
-  const output = join(parent, name)
-  const receipt = await readFile(join(output, 'build-hash'), 'utf8').catch((error) => {
-    if (error.code === 'ENOENT') return ''
-    throw error
-  })
-  if (receipt === hash) {
-    // 回执不能证明解释器和依赖还在；缓存被清理或损坏时重新构建。
-    try {
-      await checkComputerPython(output)
-      return output
-    } catch (error) {
-      console.warn(`Computer Use cached runtime failed validation: ${error.message}`)
-    }
-  }
+  const output = join(parent, `computeruse-${process.platform}-${process.arch}`)
   await mkdir(parent, { recursive: true })
   const staging = await mkdtemp(join(parent, '.prepare-'))
   try {
-    await cp(source, staging, { recursive: true })
-    await cp(driverSource, join(staging, 'cua_helper.py'))
-    await preparePython(staging, join(repoRoot, 'build/cache/python'))
-    const wheels = join(repoRoot, 'build/cache/computer-wheels')
-    await mkdir(wheels, { recursive: true })
-    await installPythonPackages(
-      staging,
-      [
-        ...(process.env.VELAROS_OFFLINE_BUILD === '1' ? ['--no-index'] : []),
-        '--find-links',
-        wheels,
-        '-r',
-        join(source, requirement),
-        `cua-driver==${driverVersion}`,
-      ],
-      join(repoRoot, 'build/cache/pip')
-    )
-    await pruneComputerPython(staging)
-    await checkComputerPython(staging)
-    await writeFile(
-      join(staging, 'package.json'),
-      JSON.stringify({ name, version: ComputerHelperVersion, private: true }) + '\n'
-    )
-    await writeFile(join(staging, 'build-hash'), hash)
+    const command = join(staging, binary)
+    await writeFile(command, executable, { mode: 0o755 })
+    await writeFile(join(staging, 'LICENSE'), license)
+    const { stdout } = await run(command, ['--version'], {
+      timeout: 30000,
+      env: { ...process.env, DO_NOT_TRACK: '1' },
+    })
+    if (!stdout.includes(version)) throw new Error('Cua Driver version mismatch')
     await publishComputerRuntime(staging, output, parent)
     return output
   } finally {
     await rm(staging, { recursive: true, force: true })
   }
-}
-
-/** 构建工具和缓存不属于运行资源；保留 PyAutoGUI 依赖的 Tcl/Tk 与所有运行包。 */
-export async function pruneComputerPython(root) {
-  const python = join(root, 'python')
-  for (const directory of [
-    'include',
-    'libs',
-    'Lib/idlelib',
-    'Lib/turtledemo',
-    'Lib/ensurepip',
-    'Lib/site-packages/pip',
-  ])
-    await rm(join(python, directory), { recursive: true, force: true })
-  const prune = async (directory) => {
-    for (const entry of await readdir(directory, { withFileTypes: true })) {
-      const path = join(directory, entry.name)
-      // 嵌入模式只加载 SDK 动态库，独立 CLI 不随安装包交付。
-      if (
-        (entry.name === 'bin' && basename(directory) === 'cua_driver') ||
-        entry.name === '__pycache__' ||
-        (directory === join(python, 'Lib/site-packages') &&
-          /^pip-[^/]+\.dist-info$/u.test(entry.name)) ||
-        (directory === join(python, 'Scripts') && /^pip(?:\d+(?:\.\d+)*)?\.exe$/u.test(entry.name))
-      )
-        await rm(path, { recursive: true, force: true })
-      else if (entry.isDirectory()) await prune(path)
-    }
-  }
-  await prune(python)
 }
 
 // 发布失败仍保留可用的旧资源；所有移动与清理目标必须直接位于指定构建根。
@@ -137,55 +113,6 @@ export async function publishComputerRuntime(staging, output, parent) {
     // 恢复失败时保留备份，让下一次修复仍能找回旧资源。
     if (!hasPrevious || canClean) await rm(backup, { recursive: true, force: true })
   }
-}
-
-// helper 源码与构建配方均参与缓存身份，避免只改脚本不升版本时复用旧资源。
-export async function computerRuntimeSourceHash(source, requirement) {
-  const hash = createHash('sha256')
-    .update(ComputerHelperVersion)
-    .update(await readFile(driverSource))
-    .update(process.platform)
-    .update(process.arch)
-  const files = (await readdir(source))
-    .filter(
-      (name) =>
-        name.endsWith('.py') ||
-        name === requirement ||
-        name === 'THIRD_PARTY_NOTICES.md' ||
-        name.startsWith('FFMPEG-COPYING.')
-    )
-    .sort()
-  for (const name of files)
-    hash
-      .update(name)
-      .update('\0')
-      .update(await readFile(join(source, name)))
-  for (const name of ['pythonRuntime.mjs', 'packageComputerUseResources.mjs'])
-    hash.update(await readFile(fileURLToPath(new URL(name, import.meta.url))))
-  return hash.digest('hex')
-}
-
-export async function checkComputerPython(root) {
-  await readFile(join(root, 'computer_desktop.py')).catch((error) => {
-    if (error.code === 'ENOENT')
-      throw new Error('Computer Use runtime is missing required helper: computer_desktop.py', {
-        cause: error,
-      })
-    throw error
-  })
-  await readFile(join(root, 'cua_helper.py'))
-  const platformImports =
-    process.platform === 'darwin'
-      ? 'import Quartz, ApplicationServices'
-      : process.platform === 'win32'
-        ? 'import pywinauto, win32api, pyautogui, tkinter'
-        : 'import Xlib'
-  // macOS 首次加载新解包的原生库时还会验证签名。
-  await checkPython(root, `${platformImports}; import PIL, mss, av`, 90_000)
-  await checkPython(
-    root,
-    `import cua_driver; from cua_driver import CuaDriver, GetWindowStateInput, ListWindowsInput; assert cua_driver.__version__ == '${driverVersion}'`
-  )
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

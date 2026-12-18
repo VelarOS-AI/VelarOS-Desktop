@@ -153,7 +153,6 @@ export class MainServices implements ApplicationServices {
       },
       // 聊天会话关停后不再有新命令，这时停掉全部后台进程。
       { name: 'Feature 安装', dispose: () => this.services.features.dispose() },
-      { name: '桌面控制', dispose: () => this.services.computer.dispose() },
       { name: '后台命令', dispose: () => this.services.shellHosts.dispose() },
       // 聊天会话关停后释放浏览器运行时与受控页面。
       { name: '浏览器运行时', dispose: () => this.services.browserService.close() },

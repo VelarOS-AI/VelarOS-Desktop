@@ -2,10 +2,6 @@ import { join } from 'node:path'
 
 import { app } from 'electron'
 
-import {
-  createComputerHelperLocator,
-  createComputerRuntime,
-} from '@velaros-ai/capabilities/computer'
 import { createMarkItDownLocator } from '@velaros-ai/capabilities/office/locator'
 import { createLocalFileSearch } from '@velaros-ai/capabilities/project'
 import { webOperations, type WebSpacePort } from '@velaros-ai/capabilities/web'
@@ -182,17 +178,6 @@ class MainComposition {
       pluginStore,
       account.cloudAccountService
     )
-    const computerLocator = createComputerHelperLocator({
-      resourceRoots: [
-        app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'build/electron/resources'),
-      ],
-    })
-    const computer = createComputerRuntime({
-      resolveHelper: () => {
-        const spec = computerLocator.resolve()
-        return spec && { ...spec, helperScript: join(spec.runtimeDir, 'cua_helper.py') }
-      },
-    })
     const { conversationRuntime, scheduledTasks } = assembleConversation({
       history: chatStateStore,
       people,
@@ -202,7 +187,6 @@ class MainComposition {
         logs: new FeedbackLogReader(storagePathService.getMainLogPath()),
       }),
       features,
-      computer,
       locateMarkItDown: () => {
         const root = features.resourceRoot('markitdown')
         return root ? createMarkItDownLocator({ resourceRoots: [root] }).resolve() : null
@@ -280,7 +264,6 @@ class MainComposition {
       webSearchSettings,
       features,
       people,
-      computer,
       assistanceService,
       runtimeInspection,
       historyService,

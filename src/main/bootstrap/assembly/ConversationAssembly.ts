@@ -4,7 +4,6 @@ import { join } from 'node:path'
 import { IpcChannel } from '@velaros/ipc'
 import { app, nativeImage } from 'electron'
 
-import type { ComputerSpacePort } from '@velaros-ai/capabilities/computer'
 import { createImageRasterResizer } from '@velaros-ai/capabilities/images/local'
 import type { MarkItDownLaunchSpec } from '@velaros-ai/capabilities/office'
 import type { SessionsSpacePort } from '@velaros-ai/capabilities/sessions'
@@ -39,6 +38,7 @@ import type { WorkspaceRootServiceApi } from '../../application/services/Workspa
 import type { ChatStateStoreApi } from '../../application/state/ChatStateStore'
 import type { ExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
 import type { AgentFeedbackApi } from '../../domain/types/FeedbackTypes'
+import { createCuaDriver } from '../../infrastructure/native/CuaDriver'
 import { resolveStandardNodeExecutable } from '../../infrastructure/StandardNodeRuntime'
 import { ConversationHandoffFiles } from '../../infrastructure/storage/ConversationHandoffFiles'
 import startRunChangesWorker from '../runtime/runChanges.worker?nodeWorker'
@@ -78,7 +78,6 @@ export function assembleConversation(deps: {
   velarHookRuntime: VelarHookRuntimeApi
   shellHosts: ShellHostRegistryApi
   memory: MemoryServiceApi
-  computer?: ComputerSpacePort
   locateMarkItDown?: () => Nullable<MarkItDownLaunchSpec>
   features: FeatureService
   feedback: AgentFeedbackApi
@@ -105,7 +104,20 @@ export function assembleConversation(deps: {
     access: deps.access,
     analytics: productAnalyticsMetrics,
     features: deps.features,
-    computer: deps.computer ? new ComputerControl(deps.computer, showComputerOverlay) : undefined,
+    computer: new ComputerControl(
+      () =>
+        createCuaDriver(
+          join(
+            app.isPackaged
+              ? process.resourcesPath
+              : join(app.getAppPath(), 'build/electron/resources'),
+            'computer-use',
+            `computeruse-${process.platform}-${process.arch}`,
+            process.platform === 'win32' ? 'cua-driver.exe' : 'cua-driver'
+          )
+        ),
+      showComputerOverlay
+    ),
     mediaCatalog: createConversationMediaCatalog({
       readSystem: () => deps.configService.systemConfig,
       providerCatalog: deps.providerCatalog,

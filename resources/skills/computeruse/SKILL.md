@@ -1,11 +1,9 @@
-# Computer Use
+# Cua 桌面操作
 
-使用 `velaros:computer` 操作桌面。先查看能力目录中的接口与示例，再用 `capabilities` 确认当前平台的限制。网页优先使用浏览器能力。涉及对外发送、支付或删除等操作时遵循本次任务授权。
+在执行模式从 `velaros:cua` 按名称导入 Cua 工具。网页优先用浏览器能力。首次观察或输入由宿主请求会话授权，系统权限由 Desktop 设置中的权限页面管理。拒绝、占用或用户按 Esc 时停止并说明进度，不用脚本绕过。
 
-首次观察或操作会请求本会话授权，涵盖截图、录像、后台窗口操作和真实键鼠。完全访问模式自动放行。用户拒绝后不要重复请求或绕过。macOS 辅助功能和屏幕录制权限由 Desktop 设置的权限页面管理。
-
-1. 优先在后台操作。用 `windows` 确认目标，查 `uiTree`，用同一棵树的 `treeId` 和 `elementId` 调用 `invokeElement` 或 `setElementValue`。失效时重新观察。
-2. 需要按位置操作时，用 `screenshotWindow` 的最新 `snapshotId` 和 `coordinateSpace: 'window'`。窗口内 `move` 只显示虚拟光标，不能触发悬停。`click`、`scroll` 和同一张截图内的 `drag` 由 Cua Driver 定向投递。窗口被遮挡时光标隐藏。操作后重新观察确认效果，避免重复点击。
-3. 仅在任务需要真实键鼠时显式使用桌面坐标。主屏坐标绑定 `screenshot` 的 `snapshotId`，全局坐标会直接操作真实鼠标。`focusWindow` 改变前台，`typeText`、`key`、手动按下和释放作用于真实桌面。先确认前台目标，不要把窗口坐标直接改成桌面坐标重试。
-4. 同一应用的所有窗口共用一把锁。不同应用可并行，真实键鼠独占整台电脑。遇到占用时告知用户，不要轮询抢锁。用户可在状态栏暂停和继续。收到 Esc 交还控制权的消息后立即停止本轮电脑操作，简报进度并等待指示。
-5. `record` 将有限时长的主屏或窗口录像写入一个新的绝对路径 MP4，不含音频。检查回执的路径、帧数和字节数，不要覆盖已有文件。
+1. 调用 `list_windows({})`，核对应用名称与标题，选择唯一的 `pid` 和 `window_id`。只有一个应用能匹配时也要核对窗口。
+2. 调用 `get_window_state({pid,window_id})`，观察控件及随结果返回的窗口截图。优先 `click({element_token})`、`set_value({element_token,value})` 或 `type_text({element_token,text})`。使用最近一次返回的控件令牌。
+3. 没有可用控件时，用 `const target={kind:'window',pid,window_id}` 及该窗口最新截图内的像素坐标调用 `click({target,x,y})`。需要精确定位输入框时可用 `type_text({target,x,y,text})`。确认窗口焦点后可用 `press_key({target,key:'enter'})`、`hotkey({target,keys:['cmd','a']})`。指定窗口始终在后台执行，无法投递时不要自动切到真实键鼠。
+4. 每次动作后重新读取目标，再执行下一次动作。观察会更新令牌和坐标依据。检查 effect 和实际画面，unverifiable、部分完成或超时都不能证明成功。输入后先确认文字正确，再考虑提交，避免重复输入、重复发送。发送、支付、删除仍须遵循用户任务授权。
+5. 仅明确需要真实桌面时，用 `get_desktop_state({})` 观察前台并指定 `target:{kind:'desktop',display_id:'primary'}`，坐标取自主屏截图。真实键鼠独占整台电脑。窗口操作按应用互斥。用户可在顶部状态栏暂停和继续，Esc 结束当前操控。

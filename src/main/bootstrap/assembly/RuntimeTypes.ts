@@ -1,5 +1,3 @@
-import type { ComputerRuntimeApi } from '@velaros-ai/capabilities/computer'
-
 import type { VelarHookGuideRelayApi } from '@main/adapters/hooks/VelarHookGuideRelay'
 import type { WorkspaceRootServiceApi } from '@main/application/services/WorkspaceRootService'
 
@@ -41,7 +39,6 @@ interface ServiceBundle {
   /** Feature 安装、导入和环境装配的唯一产品入口。 */
   features: FeatureService
   people: PeopleServiceApi
-  computer: ComputerRuntimeApi
   runtimeInspection: RuntimeInspectionApi
   assistanceService: AssistanceServiceApi
   historyService: HistoryServiceApi

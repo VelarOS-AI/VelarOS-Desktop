@@ -573,7 +573,7 @@ test('分发归档中的链接和旧插件额外宿主授权不能进入能力�
   await grants.packagePlugin(async (source) => {
     const path = join(source, 'skills/markitdown/package.json')
     const manifest = JSON.parse(await readFile(path, 'utf8'))
-    manifest.agentSkill.hostCapabilities = ['velaros:computer']
+    manifest.agentSkill.hostCapabilities = ['velaros:cua']
     await writeFile(path, JSON.stringify(manifest))
   })
   await expect(
