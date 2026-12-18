@@ -950,8 +950,15 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     baseUrlLabel: '服务地址',
     baseUrlHint: '兼容 OpenAI 协议的自定义或本地服务接口地址。',
     modelGroupAuxiliary: '辅助模型功能',
-    modelGroupAuxiliaryHint: '默认关闭，开启后使用当前聊天模型。',
+    modelGroupAuxiliaryHint: '辅助模型默认跟随主模型。',
+    assistantMemory: '自动保存项目约定到项目记忆',
+    assistantFollowMain: '跟随主模型',
     auxiliaryModelTask: {
+      assistant: {
+        label: '辅助模型',
+        hint: '在后台整理历史记录，保留任务进展和关键证据。',
+        enabledLabel: '启用辅助模型',
+      },
       thinkingTranslation: {
         label: '自动翻译',
         hint: '在模型思考结束之后自动翻译。',

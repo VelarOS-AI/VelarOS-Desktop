@@ -2,11 +2,7 @@ import { isAbsolute, normalize, relative, sep } from 'node:path'
 
 import { formatPatch, parsePatch } from 'diff'
 
-import {
-  mergeCommitFile,
-  readProjectCommitReceipt,
-  readTraceInvocations,
-} from '@velaros-ai/velaros'
+import { runtimeReports } from '@velaros-ai/velaros'
 import type { ActTracePage, ActTraceQuery, RuntimeSessionBinding } from '@velaros-ai/velaros'
 import { isFiniteNumber, isPlainObject, Log } from '@velaros-ai/velaros/core'
 
@@ -203,7 +199,7 @@ class RunChanges implements ConversationRunChangesTrack {
         }
         const filePatches = patches.get(local) ?? []
         // 状态与行数规则由平台统一实现；多次操作不伪装为首尾净状态。
-        mergeCommitFile(file, {
+        runtimeReports.mergeCommitFile(file, {
           firstChange: isFirstChange,
           added: local in commit.newRevisions && !(local in commit.oldRevisions),
           deleted: commit.newRevisions[local] === 'deleted',
@@ -261,7 +257,7 @@ async function readInvocations(
   turnIds?: readonly string[]
 ): Promise<Array<{ sessionId: string; invocation: Invocation }>> {
   // 分页、去重与游标推进由平台统一实现；这里只把宿主的游标表传进去再写回。
-  const result = await readTraceInvocations({
+  const result = await runtimeReports.readTraceInvocations({
     read,
     rootSessionId,
     cursors: new Map(cursors),
@@ -277,7 +273,7 @@ async function readInvocations(
 /** 优先用完整领域回执；正文被裁剪时只读 Runtime 从同一诊断提取的独立提交事实。 */
 function readCommit(sessionId: string, invocation: Invocation): Nullable<Commit> {
   // 回执字段口径由平台统一实现；两条路径（裁剪摘要 / 完整正文）都在那里校验。
-  return readProjectCommitReceipt(sessionId, invocation)
+  return runtimeReports.readProjectCommitReceipt(sessionId, invocation)
 }
 
 function rootKey(root: string): string {

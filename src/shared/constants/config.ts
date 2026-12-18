@@ -22,6 +22,7 @@ function createDefaultAuxiliaryModelConfigs(): SystemConfig['auxiliaryModels'] {
   return {
     thinkingTranslation: { provider: '', model: '', enabled: false },
     chatSuggestions: { provider: '', model: '', enabled: false },
+    assistant: { provider: '', model: '', enabled: true },
   }
 }
 

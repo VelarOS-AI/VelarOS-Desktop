@@ -5,6 +5,7 @@ import type { AuxiliaryModelConfig, ChatConfig } from '@velaros/ipc'
 
 import { createModelRuntimeComposition } from '@velaros-ai/velaros/model'
 
+import { createConversationConfiguration } from '../../../../src/main/application/runtime/ConversationConfiguration'
 import { resolveAuxiliaryModelRuntime } from '../../../../src/main/application/runtime/AuxiliaryModelRuntime'
 import { createExecutionChatConfigResolver } from '../../../../src/main/domain/rules/ModelExecutionChatConfig'
 import { DefaultSystemConfig } from '../../../../src/shared/constants/config'
@@ -21,7 +22,11 @@ function fixture(override: AuxiliaryModelConfig = { provider: '', model: '', ena
       enabled: true,
       apiKey: `${provider}-key`,
     })),
-    auxiliaryModels: { thinkingTranslation: override, chatSuggestions: override },
+    auxiliaryModels: {
+      thinkingTranslation: override,
+      chatSuggestions: override,
+      assistant: override,
+    },
   }
   const chatConfig: ChatConfig = {
     provider: 'openrouter',
@@ -31,7 +36,7 @@ function fixture(override: AuxiliaryModelConfig = { provider: '', model: '', ena
   return { systemConfig, chatConfig, selectModel }
 }
 
-for (const taskId of ['thinkingTranslation', 'chatSuggestions'] as const) {
+for (const taskId of ['thinkingTranslation', 'chatSuggestions', 'assistant'] as const) {
   void test(`${taskId} does not resolve a model while disabled`, async () => {
     await assert.rejects(
       resolveAuxiliaryModelRuntime({
@@ -139,4 +144,62 @@ void test('a conversation without a separate selection follows current global ch
     }),
     (error) => error === captured
   )
+})
+
+void test('context management follows each chat by default and resolves an override only when needed', async () => {
+  const { chatConfig, systemConfig, selectModel } = fixture()
+  const seen: string[] = []
+  const config = createConversationConfiguration({
+    read: () => ({ chat: chatConfig, system: systemConfig }),
+    selectModel,
+    modelResolver: {
+      resolve: async (selection) => {
+        seen.push(selection.provider + '/' + selection.model)
+        return {
+          providerId: selection.provider,
+          model: selection.model,
+          providerModel: selection.model,
+          contextWindow: 128000,
+          resolutionSource: 'provider-collection',
+          resolutionTrace: [],
+          supportedInputModalities: ['text'],
+          provider: () => ({
+            supportedUrls: {},
+            doGenerate: async () => assert.fail('unexpected generate'),
+            doStream: async () => assert.fail('unexpected stream'),
+            provider: 'fixture',
+            modelId: selection.model,
+            specificationVersion: 'v3',
+          }),
+        }
+      },
+    },
+  })
+  const signal = new AbortController().signal
+  const configure = async () => {
+    const current = await config.configure(
+      {
+        sessionId: 's',
+        provider: 'openai',
+        model: 'current',
+        message: { role: 'user', textBlocks: ['test'], toolCalls: [] },
+      },
+      signal
+    )
+    assert('model' in current)
+    assert.equal(current.model.id, 'openai/current')
+    return current.assistantModel
+  }
+  assert.equal(await configure(), undefined)
+  systemConfig.auxiliaryModels.assistant = {
+    provider: 'openrouter',
+    model: 'small',
+    enabled: true,
+  }
+  const background = await configure()
+  assert.deepEqual(seen, ['openai/current', 'openai/current'])
+  assert(background)
+  assert.equal((await background(signal)).id, 'openrouter/small')
+  systemConfig.auxiliaryModels.assistant.enabled = false
+  assert.equal(await configure(), false)
 })

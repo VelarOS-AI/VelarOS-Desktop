@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import type { ModelDriver, ModelTurnDelta, ModelTurnRequest } from '@velaros-ai/velaros/model'
 
 import { ConversationModelDriver } from '../../../../../src/main/application/runtime/ConversationModelDriver'
-import { ConversationModelQueue } from '../../../../../src/main/application/runtime/ConversationModelQueue'
+import { createModelPool } from '@velaros-ai/velaros'
 import { ConversationContextCapacity } from '../../../../../src/main/domain/rules/ConversationContextCapacity'
 import { contextUsageFromProvider } from '../../../../../src/main/domain/rules/ConversationRules'
 
@@ -18,9 +18,9 @@ const Request: ModelTurnRequest = {
 }
 
 void test('shared model admission holds slots until stream completion and cancels queued work before dispatch', async () => {
-  const queue = new ConversationModelQueue(1)
+  const queue = createModelPool(1)
   const { driver, limits } = fixture()
-  const model = new ConversationModelDriver(driver, limits, queue)
+  const model = queue.bind(new ConversationModelDriver(driver, limits))
   const first = model.stream(Request, new AbortController().signal)[Symbol.asyncIterator]()
   await first.next()
   let dispatched = 0

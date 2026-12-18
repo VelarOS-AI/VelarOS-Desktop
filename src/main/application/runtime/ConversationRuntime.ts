@@ -12,6 +12,7 @@ import type {
 import type { ChatStreamNoticeEvent, StreamStatePayload } from '@velaros/ipc/protocol'
 
 import type { SessionsSpacePort } from '@velaros-ai/capabilities/sessions'
+import { createMemoryConsolidation } from '@velaros-ai/velaros'
 import type { WebSpacePort } from '@velaros-ai/capabilities/web'
 import type { RuntimeSessionBinding, VelarosSession } from '@velaros-ai/velaros'
 import type { GoalControl, GoalState, TaskPlan } from '@velaros-ai/velaros/contracts'
@@ -224,6 +225,7 @@ export interface ConversationRuntimeApi {
 
 /** 将 Desktop 会话控制面接到 Platform；持久上下文和实际执行全部归 Runtime。 */
 export class ConversationRuntime implements ConversationRuntimeApi {
+  private readonly consolidation = createMemoryConsolidation()
   private readonly workspace: WorkspaceSession
   private readonly active = new Map<string, ActiveConversationRun>()
   /** 每次运行的交互卡账；回答从 IPC 进来时按会话找到当前运行的这一本。 */
@@ -619,6 +621,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
 
   public close(): Promise<void> {
     this.closing ??= Promise.resolve().then(async () => {
+      await this.consolidation.close()
       await Promise.allSettled([this.cancelAll(), ...this.controlOperations.values()])
       await Promise.all([...this.postprocessing.keys()].map((id) => this.stopPostprocessing(id)))
       this.notebookListeners.clear()
@@ -953,6 +956,10 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       (turnId, final) => this.refreshTraceProjection(agents, run, turnId, final)
     )
     let admitted = false
+    let submittedRef: string | undefined
+    let additionalInput = false
+    let publishMemory: (() => void) | undefined
+    this.consolidation.invalidate(request.sessionId)
     let failure: unknown
     // 停止路径在句柄关闭前采过一次改动后，后台不能再采一次，否则会读空并覆盖已采集的提交。
     let capturedBeforeHandleClose = false
@@ -1094,8 +1101,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       if (changes) this.pendingChanges.set(run, changes)
       participants = await this.options.people.list()
       assertCurrent()
-      const model = configuration.model
-      let compressingContext = false
       let lastReportedCompaction: number | undefined
       const reportCompaction = async (): Promise<void> => {
         const timestamp = await run.handle?.lastContextCompaction?.()
@@ -1104,31 +1109,16 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           sink.handleExecutionState({ kind: 'context-compacted', timestamp })
         }
       }
+      const projectMemory = memoryProject
+        ? createMemoryStore({
+            root: join(velarosSharedResources.dataRoot(), 'memory', 'projects'),
+          }).scope(`project:${memoryProject}`)
+        : undefined
+      const admission = memoryProject
+        ? this.consolidation.begin(request.sessionId, memoryProject)
+        : undefined
       run.handle = await (this.options.open ?? ((options) => this.workspace.open(options)))({
         ...configuration,
-        model: {
-          id: model.id,
-          limits: model.limits,
-          nativeTools: model.nativeTools,
-          dispatchAware: model.dispatchAware,
-          estimate: (request) => model.estimate(request),
-          async *stream(request, signal, beforeDispatch) {
-            if (
-              !signal.aborted &&
-              request.mode === 'maintenance' &&
-              request.materials.some((material) => material.origin === 'context-maintenance') &&
-              !compressingContext
-            ) {
-              compressingContext = true
-              sink.handleExecutionState({ kind: 'phase', teamPhase: 'collecting-context' })
-            } else if (!signal.aborted && request.mode === 'work' && compressingContext) {
-              await reportCompaction()
-              compressingContext = false
-              sink.handleExecutionState({ kind: 'phase', teamPhase: 'researching' })
-            }
-            yield* model.stream(request, signal, beforeDispatch)
-          },
-        },
         feedback: this.options.feedback,
         sessionId: request.sessionId,
         features: request.features,
@@ -1141,11 +1131,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         assertCurrent,
         environment: this.options.environment,
         memory,
-        projectMemory: memoryProject
-          ? createMemoryStore({
-              root: join(velarosSharedResources.dataRoot(), 'memory', 'projects'),
-            }).scope(`project:${memoryProject}`)
-          : undefined,
+        projectMemory,
         participants,
         memoryForPerson: bindMemory,
         browser: this.options.browser?.(request),
@@ -1259,7 +1245,9 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         thinking.flush()
         // 正文预览节流发出；别的事件发出前先把欠的发掉，保持同一回合里正文在脚本卡前面。
         if (event.type !== 'text') text.flush()
+        if (event.type === 'input' && event.source !== 'submit') additionalInput = true
         if (!admitted && event.type === 'input' && event.source === 'submit') {
+          if (!event.origin) submittedRef = event.ref.id
           // input 已是准入事实；取消只能改变后续执行，不能撤回这张回执。
           accept()
           admitted = true
@@ -1282,6 +1270,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         }
         this.project(sink, text, run, event)
       }
+      await reportCompaction()
       if (!admitted) {
         // Platform 给了具体原因就原样透出；没有时才用通用文案。
         const reason = run.presentation?.failure
@@ -1290,6 +1279,47 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           : userFacingError('VALIDATION', '会话未接纳本次输入。', {
               key: 'errors.conversation.inputRejected',
             })
+      }
+      const allow = configuration.allowProjectMemory
+      const messageId = request.message.messageId
+      if (
+        !signal.aborted &&
+        run.presentation?.status === 'completed' &&
+        !additionalInput &&
+        submittedRef &&
+        admission &&
+        projectMemory &&
+        memoryProject &&
+        allow &&
+        configuration.assistantModel !== false &&
+        messageId &&
+        input.text &&
+        !request.hookSubmission &&
+        !request.requireExactModel &&
+        !person
+      ) {
+        publishMemory = await this.consolidation.prepare({
+          ledgerDirectory: dataDir,
+          admission,
+          submittedRef,
+          project: memoryProject,
+          session,
+          memory: projectMemory,
+          input: { id: messageId, text: input.text },
+          model: configuration.assistantModel ?? configuration.model,
+          promptLanguage: request.locale === 'zh-CN' ? 'zh' : 'en',
+          authorized: () => {
+            authorization.assertCurrent()
+            const roots = this.options.projectRoots?.(request.sessionId)
+            return (
+              !signal.aborted &&
+              !!this.options.memoryForRun?.() &&
+              allow() &&
+              roots?.length === 1 &&
+              roots[0] === registered[0]
+            )
+          },
+        })
       }
       // @arch-guard:suspend code-style/require-error-logging 理由：失败记进 failure，收尾后作为终态发给界面，未接纳时再抛给调用方。
     } catch (error) {
@@ -1468,6 +1498,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       run.outcome = runOutcome(request, run, 'waiting', message)
     }
     await sink.flush()
+    if (run.presentation?.status === 'completed' && !signal.aborted) publishMemory?.()
+    else this.consolidation.invalidate(request.sessionId)
   }
 
   /** 展示性补写独立于运行完成回执；删除与应用关闭仍拥有取消和排空责任。 */
@@ -1766,6 +1798,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   }
 
   private async cancel(sessionId: string): ReturnType<SessionExecutionPort['cancel']> {
+    this.consolidation.invalidate(sessionId)
     const run = this.active.get(sessionId)
     if (!run) return { aborted: false }
     run.controller.abort()

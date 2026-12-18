@@ -19,7 +19,7 @@ interface ResolveAuxiliaryModelRuntimeInput {
   chatConfig: ChatConfig
   selection: Pick<ChatTranslateThinkingRequest, 'provider' | 'model'>
   systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs' | 'openRouter' | 'auxiliaryModels'>
-  modelResolver: AgentModelResolverApi
+  modelResolver: Pick<AgentModelResolverApi, 'resolve'>
   selectModel: ExecutionChatConfigResolver
   signal?: AbortSignal
 }

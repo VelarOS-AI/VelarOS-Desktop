@@ -996,8 +996,15 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     baseUrlLabel: 'Base URL',
     baseUrlHint: 'API endpoint for a custom or local OpenAI-compatible provider.',
     modelGroupAuxiliary: 'Auxiliary model features',
-    modelGroupAuxiliaryHint: 'Off by default. Uses the current chat model when enabled.',
+    modelGroupAuxiliaryHint: 'The assistant follows the main model by default.',
+    assistantMemory: 'Automatically save project conventions to project memory',
+    assistantFollowMain: 'Follow main model',
     auxiliaryModelTask: {
+      assistant: {
+        label: 'Assistant model',
+        hint: 'Summarize history in the background to retain progress and key evidence.',
+        enabledLabel: 'Enable assistant model',
+      },
       thinkingTranslation: {
         label: 'Auto-translate thinking',
         hint: 'Translates model reasoning into the interface language.',

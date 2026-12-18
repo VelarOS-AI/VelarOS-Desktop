@@ -17,10 +17,16 @@ export interface ChatConfig {
 
 type AuxiliaryModelProviderTarget = '' | ChatProviderId
 /** 辅助任务模型可在数据目录的配置文件覆盖，缺省跟随当前聊天。 */
-export const AuxiliaryModelTaskIds = ['thinkingTranslation', 'chatSuggestions'] as const
+export const AuxiliaryModelTaskIds = [
+  'thinkingTranslation',
+  'chatSuggestions',
+  'assistant',
+] as const
 export type AuxiliaryModelTaskId = (typeof AuxiliaryModelTaskIds)[number]
 
 export interface AuxiliaryModelConfig {
+  /** 仅项目助手可使用。省略即未授权。 */
+  automaticMemory?: boolean
   /** 设置页控制辅助任务是否执行。 */
   enabled: boolean
   /** 与 model 一起填写时覆盖当前聊天供应商。 */

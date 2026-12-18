@@ -5,19 +5,17 @@
  */
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
+import type { z } from 'zod'
 
 import { DefaultBrowserSearchEngine } from '@velaros-ai/capabilities/browser/contracts'
 
 import { AuxiliaryModelTaskIds } from '../../../../packages/ipc/src/desktopConfigContracts'
-import {
-  type ConfigNormalizerApi,
-  createConfigNormalizer,
-} from '../../../../src/main/application/services/ConfigNormalizer'
+import { createConfigNormalizer } from '../../../../src/main/application/services/ConfigNormalizer'
 import { PersistedConfigStoreSchema } from '../../../../src/main/domain/rules/ConfigSchema'
 import { DefaultChatConfig, DefaultSystemConfig } from '../../../../src/shared/constants/config'
 import { createTestModelProviderCollection } from '../model/modelProviderFixture'
 
-function normalize(input: Parameters<ConfigNormalizerApi['normalizeStore']>[0]) {
+function normalize(input: z.input<typeof PersistedConfigStoreSchema>) {
   return createConfigNormalizer(createTestModelProviderCollection()).normalizeStore(
     PersistedConfigStoreSchema.parse(input)
   )
@@ -37,13 +35,13 @@ void test('empty and unfinished custom endpoints do not block settings startup',
 })
 
 void describe('辅助模型覆盖', () => {
-  void test('缺省关闭，模型配置保留为当前聊天', () => {
+  void test('仅上下文管理默认开启，模型配置跟随当前聊天', () => {
     const normalized = normalize({})
     for (const task of AuxiliaryModelTaskIds)
       assert.deepEqual(normalized.system.auxiliaryModels[task], {
         provider: '',
         model: '',
-        enabled: false,
+        enabled: task === 'assistant',
       })
   })
 
@@ -75,6 +73,23 @@ void describe('辅助模型覆盖', () => {
 })
 
 void describe('辅助任务表', () => {
+  void test('上下文管理默认跟随主模型，允许单独选择或关闭', () => {
+    assert.deepEqual(normalize({}).system.auxiliaryModels.assistant, {
+      provider: '',
+      model: '',
+      enabled: true,
+    })
+    const assistant = {
+      provider: 'openai',
+      model: 'context-small',
+      enabled: false,
+      automaticMemory: true,
+    }
+    assert.deepEqual(
+      normalize({ system: { auxiliaryModels: { assistant } } }).system.auxiliaryModels.assistant,
+      assistant
+    )
+  })
   void test('已下线任务盘上留下的配置读时丢掉', () => {
     const normalized = normalize({
       system: {

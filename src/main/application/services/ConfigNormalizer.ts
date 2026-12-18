@@ -233,7 +233,15 @@ class ConfigNormalizer implements ConfigNormalizerApi {
       const enabled = rawInput?.enabled ?? defaultConfig.enabled
       const model = rawInput?.model?.trim() ?? defaultConfig.model
       const provider = rawProvider ?? defaultConfig.provider
-      return [taskId, { provider, model, enabled }] as const
+      return [
+        taskId,
+        {
+          provider,
+          model,
+          enabled,
+          ...(taskId === 'assistant' && rawInput?.automaticMemory ? { automaticMemory: true } : {}),
+        },
+      ] as const
     })
 
     return Object.fromEntries(entries) as SystemConfig['auxiliaryModels']

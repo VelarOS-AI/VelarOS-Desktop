@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { createModelPool, type ModelPoolApi } from '@velaros-ai/velaros'
 
 import type { ChatConfig, ChatSendRequest, SystemConfig } from '@velaros/ipc'
 
@@ -9,12 +10,15 @@ import type {
 } from '@velaros-ai/velaros/model'
 import { createAiSdkModelDriver } from '@velaros-ai/velaros/model'
 
+import { isDesktopAuxiliaryModelConfigured } from '@shared/DesktopModelCatalog'
+import { userFacingError } from '@shared/UserFacingError'
+
 import { ConversationContextCapacity } from '../../domain/rules/ConversationContextCapacity'
 import type { ExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
 import type { ConversationRunConfiguration } from '../../domain/types/ConversationTypes'
 
+import { resolveAuxiliaryModelRuntime } from './AuxiliaryModelRuntime'
 import { ConversationModelDriver } from './ConversationModelDriver'
-import { ConversationModelQueue } from './ConversationModelQueue'
 
 /** 主聊天每次提交使用的产品配置与模型解析端口。 */
 interface ConversationConfigurationOptions {
@@ -34,7 +38,17 @@ interface ConversationConfigurationApi {
 export class ConversationConfiguration implements ConversationConfigurationApi {
   private readonly capacities = new Map<string, ConversationContextCapacity>()
   // Velar Dev 现网默认同账号两个模型流；所有会话与 worker 共用，避免互相挤掉主任务。
-  private readonly devRequests = new ConversationModelQueue(2)
+  private readonly pools = new Map<string, ModelPoolApi>()
+  private bind(
+    resolved: ResolvedAgentModelRuntime,
+    id: string,
+    limits: ConversationContextCapacity
+  ): ModelDriver {
+    const provider = resolved.providerId
+    const pool = this.pools.get(provider) ?? createModelPool(provider === 'velar-dev' ? 2 : 4)
+    this.pools.set(provider, pool)
+    return pool.bind(new ConversationModelDriver(this.createDriver(resolved, id, limits), limits))
+  }
   private static readonly CapacityCacheEntries = 128
 
   public constructor(private readonly options: ConversationConfigurationOptions) {}
@@ -80,12 +94,48 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
     this.capacities.set(key, capacity)
     if (this.capacities.size > ConversationConfiguration.CapacityCacheEntries)
       this.capacities.delete(this.capacities.keys().next().value!)
+    const assistant = system.auxiliaryModels.assistant
+    const permissionKey = (current: SystemConfig) =>
+      createHash('sha256')
+        .update(
+          JSON.stringify([
+            current.auxiliaryModels.assistant,
+            current.providerRuntimeConfigs,
+            current.openRouter,
+          ])
+        )
+        .digest('hex')
+    const stamp = permissionKey(system)
     return {
-      model: new ConversationModelDriver(
-        this.createDriver(resolved, request.sessionId, capacity),
-        capacity,
-        resolved.providerId === 'velar-dev' ? this.devRequests : undefined
-      ),
+      allowProjectMemory:
+        assistant.enabled &&
+        assistant.automaticMemory &&
+        (!assistant.provider || assistant.provider === resolved.providerId)
+          ? () => permissionKey(this.options.read().system) === stamp
+          : undefined,
+      assistantModel: !assistant.enabled
+        ? false
+        : isDesktopAuxiliaryModelConfigured(assistant)
+          ? async (backgroundSignal): Promise<ModelDriver> => {
+              const target = await resolveAuxiliaryModelRuntime({
+                taskId: 'assistant',
+                chatConfig: chat,
+                selection: selected,
+                systemConfig: system,
+                modelResolver: this.options.modelResolver,
+                selectModel: this.options.selectModel,
+                signal: backgroundSignal,
+              })
+              backgroundSignal.throwIfAborted()
+              if (target.mediaGenerator)
+                throw userFacingError('VALIDATION', '辅助模型需要支持文本', {
+                  key: 'errors.model.auxiliaryUnavailable',
+                })
+              const limits = new ConversationContextCapacity(target.contextWindow)
+              return this.bind(target, request.sessionId, limits)
+            }
+          : undefined,
+      model: this.bind(resolved, request.sessionId, capacity),
       provider: resolved.providerId,
       confirmationMode: permissionConfirmationMode,
       toolProtocol: toolProtocol === 'auto' ? undefined : toolProtocol,

@@ -124,6 +124,7 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   /** 子任务沿同一产品投影显示实时正文、思考和脚本。 */
   showAgentEvent?: VelarosAgentsOptions['onEvent']
   model: ConversationModel
+  assistantModel?: false | ((signal: AbortSignal) => Promise<ModelDriver>)
   /** 当前发送使用的协议；省略跟随 Runtime 默认。 */
   toolProtocol?: 'tools' | 'text'
   /** 每次提交读取当前策略；省略时使用标准交付。 */
@@ -150,8 +151,12 @@ export interface ConversationWorkspaceHandle extends ConversationControlHandle {
 }
 /** 本轮的模型与权限配置，外加解析出的服务商（用量记录按它计价）。 */
 export type ConversationRunConfiguration =
-  | (Pick<ConversationWorkspaceOptions, 'model' | 'confirmationMode' | 'toolProtocol'> & {
+  | (Pick<
+      ConversationWorkspaceOptions,
+      'model' | 'assistantModel' | 'confirmationMode' | 'toolProtocol'
+    > & {
       provider: string
+      allowProjectMemory?: () => boolean
     })
   | { provider: string; modelId: string; mediaGenerator: MediaGenerationApi }
 /** 一轮运行怎么收场，给等它回答的一方（别的会话交来的活）。 */

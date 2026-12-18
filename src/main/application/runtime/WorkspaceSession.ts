@@ -517,11 +517,13 @@ export class WorkspaceSession {
         // 每帧带上会话当前页面，模型不用先查就知道页面翻到了哪里。
         model: options.model,
         protocol: options.toolProtocol ? { transport: options.toolProtocol } : undefined,
-        // 主会话按延迟可控的工作窗口规划：模型硬容量仍作为最终兜底，
-        // 但不把几百 k 的长上下文一直拖到满窗才封段。
+        // 工作窗口直接用模型真实的输入容量：不再固定压到 256k。
+        // 之前压到 256k 后，1M 窗口的模型走到约 20% 占用就被提前封段，长任务中途丢掉已读上下文。
         context: {
           imageOverview,
-          policy: { windowTokens: Math.min(modelLimits.inputTokens, 256_000) },
+          ledgerDirectory: options.dataDir,
+          maintenance: options.assistantModel === false ? false : { model: options.assistantModel },
+          policy: { windowTokens: modelLimits.inputTokens },
           sources: projectSources,
           snapshots: projectSnapshots,
         },
@@ -694,8 +696,9 @@ export class WorkspaceSession {
               title: 'context-maintenance:applied',
               latest: true,
             },
+            { title: 'context:volume', latest: true },
           ])
-          const record = snapshot?.records[0]
+          const record = snapshot?.records.at(-1)
           return record ? Date.parse(record.createdAt) : undefined
         },
         close: () => owner.close(),
@@ -724,6 +727,7 @@ export class WorkspaceSession {
     let lease: SessionControlLease | undefined
     try {
       lease = await openSessionControl({
+        ledgerDirectory: options.dataDir,
         sessionId: options.sessionId,
         binding: options.binding,
         storage,
