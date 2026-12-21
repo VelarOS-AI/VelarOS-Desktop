@@ -48,6 +48,7 @@ export const createRuntimeState = (): ChatRuntimeState => ({
   lastError: null,
   connectionRetryAttempt: null,
   connectionRetryMaxAttempts: null,
+  connectionRetry: null,
   lastRunStartedAt: null,
   lastRunFinishedAt: null,
   awaitingConfirmationId: null,

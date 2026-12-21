@@ -65,6 +65,7 @@ const StreamStatePayloadSchema: z.ZodType<StreamStatePayload> = z.discriminatedU
   z.object({ kind: z.literal('turn-end'), turn: z.number() }),
   z.object({
     kind: z.literal('reconnecting'),
+    retry: z.object({ at: z.number().int().positive(), rateLimited: z.boolean() }).optional(),
     attempt: z.number(),
     maxAttempts: z.number().nullish(),
   }),

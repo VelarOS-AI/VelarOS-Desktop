@@ -205,6 +205,13 @@ test('未默认引用的能力仍可发现并按需加载原始说明', async ()
     selection: [],
   })
   try {
+    const available = await f.service.host(f.root, session).list()
+    expect(available.map((item) => item.id)).toEqual(['review'])
+    expect(
+      (await f.service.catalog()).some(
+        (item) => !item.installed && item.distributionId === 'markitdown'
+      )
+    ).toBe(true)
     const loaded = await f.service
       .host(f.root, session)
       .load({ id: 'review' }, new AbortController().signal)

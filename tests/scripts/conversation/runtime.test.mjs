@@ -19,6 +19,7 @@ import { createAgentSupervisor } from '@velaros-ai/velaros/agent'
 import { localContextStorage } from '@velaros-ai/velaros/context/node'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
+import { modelProviderRetry } from '@velaros-ai/velaros/model'
 import { nodeRuntimePackages } from '@velaros-ai/velaros/script'
 
 const root = resolve(import.meta.dirname, '../../..')
@@ -2258,6 +2259,7 @@ test('output truncation retries without reconnecting and ends in a resumable pau
 })
 
 test('rejected provider responses show recovery attempts instead of new request rounds', async (t) => {
+  t.mock.method(modelProviderRetry, 'wait', async () => {})
   const f = await fixture(t, async function* (frame, _signal, call) {
     if (call <= 5) {
       yield {
@@ -2278,7 +2280,7 @@ test('rejected provider responses show recovery attempts instead of new request 
   const states = f.events.filter((event) => event.type === 'state').map((event) => event.payload)
   const reconnects = states.filter((state) => state.kind === 'reconnecting')
   assert.deepEqual(
-    reconnects,
+    reconnects.map(({ retry, ...rest }) => rest),
     [1, 2, 3, 4, 5].map((attempt) => ({ kind: 'reconnecting', attempt, maxAttempts: 5 }))
   )
   assert.ok(!JSON.stringify(f.events).includes('temporary disconnect'))
@@ -2303,6 +2305,7 @@ test('rejected provider responses show recovery attempts instead of new request 
 })
 
 test('an interrupted model request reports one final error after the fifth reconnect', async (t) => {
+  t.mock.method(modelProviderRetry, 'wait', async () => {})
   const f = await fixture(t, async function* (_frame, _signal, call) {
     yield {
       type: 'error',
@@ -2317,10 +2320,13 @@ test('an interrupted model request reports one final error after the fifth recon
 
   const states = f.events.filter((event) => event.type === 'state').map((event) => event.payload)
   const reports = states.filter((state) => state.kind === 'reconnecting' || state.kind === 'error')
-  assert.deepEqual(reports, [
-    ...[1, 2, 3, 4, 5].map((attempt) => ({ kind: 'reconnecting', attempt, maxAttempts: 5 })),
-    { kind: 'error', message: 'connection interrupted on request 6' },
-  ])
+  assert.deepEqual(
+    reports.map(({ retry, ...rest }) => rest),
+    [
+      ...[1, 2, 3, 4, 5].map((attempt) => ({ kind: 'reconnecting', attempt, maxAttempts: 5 })),
+      { kind: 'error', message: 'connection interrupted on request 6' },
+    ]
+  )
   assert.equal(f.frames.length, 6)
 })
 
@@ -4886,7 +4892,7 @@ test('Desktop builtin Office and Computer Use follow Person capabilities and laz
         const catalog=JSON.parse(await readFile(join(process.env.VELAROS_HOST_DIR,'index.json'),'utf8'));
         const available = catalog.capabilities.map((item)=>item.module);
         if(!available.includes('velaros:office') || !available.includes('velaros:cua') || available.includes('velaros:computer')) throw Error('Person capabilities did not reach the host');
-        if(!available.includes('velaros:markitdown')) throw Error('conversion tool is undiscoverable');
+        assert(!available.includes('velaros:markitdown'));
         const {load}=await import('velaros:features');
         const guides=await Promise.all(['@velaros-ai/skill-office','@velaros-ai/skill-computeruse'].map(id=>load({id})));
         if(!guides.every(item=>item.instructions)) throw Error('skill instructions unavailable');
@@ -4894,8 +4900,6 @@ test('Desktop builtin Office and Computer Use follow Person capabilities and laz
         assert.ok(guides[1].instructions.includes('cua.get_window_state({pid,window_id})'));
         const {createWord,preview}=await import('velaros:office');
         const written=await createWord({outputPath:'plugin-report.docx',content:'# Plugin proof'});
-        const {toMarkdown}=await import('velaros:markitdown');
-        await assert.rejects(toMarkdown({inputPath:written.path}),error=>error.code==='OFFICE_MARKITDOWN_UNAVAILABLE');
         const checked=await preview({inputPath:written.path});
         if(checked.kind!=='docx') throw Error('office preview failed');
         const {list_windows,get_window_state,set_value}=await import('velaros:cua');

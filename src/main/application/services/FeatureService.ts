@@ -320,7 +320,8 @@ export class FeatureService {
   ): FeatureHost {
     return {
       selection,
-      list: () => this.catalog(),
+      // 设置页保留可安装条目，模型目录只列当前安装的能力。
+      list: async () => (await this.catalog()).filter((feature) => feature.installed),
       load: async ({ id }, signal) => {
         const record = await session.activate(id, signal)
         const current = (await this.runtime.list()).find(

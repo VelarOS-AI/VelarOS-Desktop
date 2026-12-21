@@ -291,7 +291,7 @@ export class WorkspaceSession {
           }),
         })
       )
-      // 办公工具始终可发现，外部转换资源由插件注册处定位。
+      // 每次打开运行环境重新探测可选转换器，执行时仍复查，避免资源中途被移除。
       // 路径相对固定执行目录，项目绑定不限制本机文件访问。
       const office: OfficeSpacePort = {
         getRootPath: () => parse(shellRoot).root,
@@ -315,7 +315,10 @@ export class WorkspaceSession {
           ),
       }
       office.resolvePath = resolveSystemPath
-      for (const surface of [VelarOfficeModule, VelarMarkitdownModule]) {
+      const officeSurfaces = office.locateMarkItDown?.()
+        ? [VelarOfficeModule, VelarMarkitdownModule]
+        : [VelarOfficeModule]
+      for (const surface of officeSurfaces) {
         hostModules[surface.specifier] = createCapabilityModule({
           surface,
           implementation: officeOperations,

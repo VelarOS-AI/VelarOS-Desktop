@@ -55,9 +55,11 @@ void test('recovery attempts replace round labels and clear after an accepted re
       kind: 'reconnecting',
       attempt,
       maxAttempts: 5,
+      retry: { at: 15000, rateLimited: true },
     }).session
     const runtime = projectConversationRuntimeForUi(session.runtime)
     assert.equal(runtime.activeTurn, 1)
+    assert.deepEqual(session.runtime.connectionRetry, { at: 15000, rateLimited: true })
     assert.match(
       getChatStatusMeta(runtime, 'zh-CN', desktopConversationTranslator).detail ?? '',
       new RegExp(`${attempt}.*5`)
@@ -69,6 +71,7 @@ void test('recovery attempts replace round labels and clear after an accepted re
   }
   session = applyStreamStateToSession(session, { kind: 'turn-end', turn: 3 }).session
   assert.equal(session.runtime.connectionRetryAttempt, null)
+  assert.equal(session.runtime.connectionRetry, null)
   session = applyStreamStateToSession(session, { kind: 'turn-start', turn: 4 }).session
   assert.equal(session.runtime.activeTurn, 4)
   assert.doesNotMatch(

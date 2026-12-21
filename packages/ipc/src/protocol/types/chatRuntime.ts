@@ -77,6 +77,7 @@ export interface StreamTurnEndPayload {
 
 export interface StreamReconnectingPayload {
   kind: 'reconnecting'
+  retry?: { at: number; rateLimited: boolean }
   attempt: number
   maxAttempts?: LooseOptional<number>
 }

@@ -6,6 +6,7 @@ import type {
   ReasoningLevel,
   SerializedMessage,
   StreamContextUsageEstimatePayload,
+  StreamReconnectingPayload,
   TeamExecutionPhase,
 } from '@velaros/ipc/protocol'
 
@@ -64,6 +65,7 @@ export interface ChatRuntimeState {
   lastError: Nullable<string>
   connectionRetryAttempt: Nullable<number>
   connectionRetryMaxAttempts: Nullable<number>
+  connectionRetry?: LooseOptional<NonNullable<StreamReconnectingPayload['retry']>>
   lastRunStartedAt: Nullable<number>
   lastCompactionAt?: number
   lastRunFinishedAt: Nullable<number>

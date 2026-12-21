@@ -39,6 +39,7 @@ export function applyPhaseState(
       teamPhase: payload.teamPhase ?? session.runtime.teamPhase,
       connectionRetryAttempt: null,
       connectionRetryMaxAttempts: null,
+      connectionRetry: null,
     }),
   }
 }
@@ -55,6 +56,7 @@ export function applyTurnStartState(
         activeTurn: payload.turn ?? session.runtime.activeTurn,
         connectionRetryAttempt: null,
         connectionRetryMaxAttempts: null,
+        connectionRetry: null,
       }),
       'turn-start',
       {
@@ -121,6 +123,7 @@ export function applyTurnEndState(
         completedTurns: payload.turn ?? session.runtime.completedTurns,
         connectionRetryAttempt: null,
         connectionRetryMaxAttempts: null,
+        connectionRetry: null,
       }),
       'turn-end',
       {
@@ -139,6 +142,7 @@ export function applyReconnectingState(
       createRuntimeUpdatedSession(session, {
         status: 'running',
         connectionRetryAttempt: payload.attempt,
+        connectionRetry: toNullable(payload.retry),
         connectionRetryMaxAttempts: toNullable(payload.maxAttempts),
       }),
       'reconnecting',

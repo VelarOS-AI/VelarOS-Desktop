@@ -34,7 +34,7 @@ assert.equal(build.status, 0, build.stderr)
 const { WorkspaceSession, createShellHostRegistry, FeatureService, FeatureImport, PluginStore } =
   await import(pathToFileURL(bundle).href)
 
-async function open(t, project = false, launchWorker = false) {
+async function open(t, project = false, launchWorker = false, locateMarkItDown) {
   const work = await mkdtemp(join(directory, 'case-'))
   const cwd = join(work, 'files')
   const store = join(work, 'skills')
@@ -90,7 +90,12 @@ async function open(t, project = false, launchWorker = false) {
       yield { type: 'finish', reason: 'stop' }
     },
   }
-  const host = new WorkspaceSession({ shells, nodeExecutable: process.execPath, features })
+  const host = new WorkspaceSession({
+    shells,
+    nodeExecutable: process.execPath,
+    features,
+    locateMarkItDown,
+  })
   const handle = await host.open({
     assertCurrent: () => {},
     binding: await resolveNodeRuntimeBinding({
@@ -142,14 +147,18 @@ test('基础会话挂载可用能力，不根据项目展示绑定追加工作�
         'velaros:browser',
         'velaros:sandbox',
         'velaros:office',
-        'velaros:markitdown',
       ])
         assert(modules.includes(id), id)
+      assert(!modules.includes('velaros:markitdown'))
       assert(!modules.includes('velaros:skills'))
       assert(!modules.includes('velaros:long-term-memory'))
       for await (const event of handle.session.submit('确认执行环境'))
         assert.notEqual(event.type, 'error', JSON.stringify(event))
       assert.match(frames[0].instructions, /Node.js ESM/)
+      assert.doesNotMatch(
+        JSON.stringify(frames[0]),
+        /velaros:markitdown|desktop\.markitdown|toMarkdown/i
+      )
       assert.match(JSON.stringify(frames[0]), /desktop\.sandbox\/rehearse/u)
       assert.doesNotMatch(
         frames[0].instructions,
@@ -157,6 +166,18 @@ test('基础会话挂载可用能力，不根据项目展示绑定追加工作�
       )
     })
   }
+})
+
+test('只在可定位转换器时装配独立的 MarkItDown 模块', async (t) => {
+  const { handle, frames } = await open(t, false, false, () => ({
+    command: process.execPath,
+    packageRoot: directory,
+    version: 'fixture',
+  }))
+  assert((await catalog(handle)).includes('velaros:markitdown'))
+  for await (const event of handle.session.submit('确认执行环境'))
+    assert.notEqual(event.type, 'error')
+  assert.match(JSON.stringify(frames[0]), /velaros:markitdown/)
 })
 
 test('Desktop exposes both PDF conversion operations to model scripts', async (t) => {

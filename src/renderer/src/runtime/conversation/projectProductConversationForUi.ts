@@ -400,6 +400,7 @@ export function projectConversationRuntimeForUi(
     completedTurns: runtime.completedTurns,
     lastError: runtime.lastError,
     connectionRetryAttempt: runtime.connectionRetryAttempt,
+    connectionRetry: runtime.connectionRetry,
     connectionRetryMaxAttempts: runtime.connectionRetryMaxAttempts,
     lastRunStartedAt: runtime.lastRunStartedAt,
     awaitingConfirmationMessage: runtime.awaitingConfirmationMessage,

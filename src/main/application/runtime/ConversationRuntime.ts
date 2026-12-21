@@ -1735,18 +1735,25 @@ export class ConversationRuntime implements ConversationRuntimeApi {
             inputId: event.inputId,
           })
         break
-      case 'model-retry':
+      case 'model-retry': {
         run.retryingModel = true
         if (event.reason === 'output-limit') {
           sink.handleExecutionState({ kind: 'phase', teamPhase: 'retrying-output' })
           break
         }
+        const {
+          attempt,
+          maxAttempts,
+          retry,
+        }: Omit<Extract<StreamStatePayload, { kind: 'reconnecting' }>, 'kind'> = event
         sink.handleExecutionState({
           kind: 'reconnecting',
-          attempt: event.attempt,
-          maxAttempts: event.maxAttempts,
+          attempt,
+          maxAttempts,
+          retry,
         })
         break
+      }
       case 'turn':
         if (run.retryingModel || run.presentation?.turn === prior?.turn) break
         sink.handleExecutionState({

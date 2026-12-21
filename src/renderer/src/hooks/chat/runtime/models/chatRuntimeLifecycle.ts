@@ -102,6 +102,7 @@ export function repairOrphanStreamingClaim(session: ChatSession): ChatSession {
       activeTurn: null,
       connectionRetryAttempt: null,
       connectionRetryMaxAttempts: null,
+      connectionRetry: null,
       lastRunFinishedAt: session.runtime.lastRunFinishedAt ?? Date.now(),
     },
   }
