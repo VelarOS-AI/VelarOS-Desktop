@@ -18,7 +18,7 @@ const Request: ModelTurnRequest = {
 }
 
 void test('shared model admission holds slots until stream completion and cancels queued work before dispatch', async () => {
-  const queue = createModelPool(1)
+  const queue = createModelPool({ capacity: 1 })
   const { driver, limits } = fixture()
   const model = queue.bind(new ConversationModelDriver(driver, limits))
   const first = model.stream(Request, new AbortController().signal)[Symbol.asyncIterator]()

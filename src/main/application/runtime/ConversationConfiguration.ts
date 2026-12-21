@@ -46,7 +46,8 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
     mode: 'work' | 'maintenance'
   ): ModelDriver {
     const provider = resolved.providerId
-    const pool = this.pools.get(provider) ?? createModelPool(provider === 'velar-dev' ? 2 : 4)
+    const pool =
+      this.pools.get(provider) ?? createModelPool({ capacity: provider === 'velar-dev' ? 2 : 4 })
     this.pools.set(provider, pool)
     return pool.bind(
       new ConversationModelDriver(this.createDriver(resolved, id, limits), limits, mode)
