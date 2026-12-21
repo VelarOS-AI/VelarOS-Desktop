@@ -50,13 +50,18 @@ void test('context compression and output retries replace stale connection progr
 void test('recovery attempts replace round labels and clear after an accepted response', () => {
   let session = createSession({ id: 'recovering' })
   session = applyStreamStateToSession(session, { kind: 'turn-start', turn: 1 }).session
-  for (const attempt of [1, 2]) {
-    session = applyStreamStateToSession(session, {
+  for (const attempt of [1, 2, 3, 4, 5]) {
+    const event = {
       kind: 'reconnecting',
       attempt,
       maxAttempts: 5,
       retry: { at: 15000, rateLimited: true },
-    }).session
+    } as const
+    session = applyStreamStateToSession(session, event).session
+    session = applyStreamStateToSession(session, event).session
+    const retries = session.trace.filter((item) => item.kind === 'reconnecting')
+    assert.equal(retries.length, attempt)
+    assert.deepEqual(retries.at(-1)?.reconnect, { attempt, maxAttempts: 5, retry: event.retry })
     const runtime = projectConversationRuntimeForUi(session.runtime)
     assert.equal(runtime.activeTurn, 1)
     assert.deepEqual(session.runtime.connectionRetry, { at: 15000, rateLimited: true })

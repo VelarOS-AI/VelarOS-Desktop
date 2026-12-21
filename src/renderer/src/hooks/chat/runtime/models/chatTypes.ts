@@ -95,6 +95,8 @@ export interface ChatTraceEvent {
   id: string
   kind: ChatTraceEventKind
   timestamp: number
+  /** 保留每次重连的序号与服务端限流等待信息，区分连续尝试和同一事件重放。 */
+  reconnect?: Omit<StreamReconnectingPayload, 'kind'>
   turn?: number
   summary?: string
   toolCallId?: string

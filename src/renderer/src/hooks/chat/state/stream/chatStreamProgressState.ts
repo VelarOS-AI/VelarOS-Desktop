@@ -146,7 +146,14 @@ export function applyReconnectingState(
         connectionRetryMaxAttempts: toNullable(payload.maxAttempts),
       }),
       'reconnecting',
-      { turn: toOptional(session.runtime.activeTurn) }
+      {
+        turn: toOptional(session.runtime.activeTurn),
+        reconnect: {
+          attempt: payload.attempt,
+          maxAttempts: payload.maxAttempts,
+          retry: payload.retry,
+        },
+      }
     ),
   }
 }

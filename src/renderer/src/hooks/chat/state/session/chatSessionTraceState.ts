@@ -23,6 +23,10 @@ function getTraceFingerprint(event: ChatTraceEvent): string {
   return [
     event.kind,
     event.turn ?? '',
+    event.reconnect?.attempt ?? '',
+    event.reconnect?.maxAttempts ?? '',
+    event.reconnect?.retry?.at ?? '',
+    event.reconnect?.retry?.rateLimited ?? '',
     event.toolCallId ?? '',
     event.toolName ?? '',
     event.summary ?? '',
