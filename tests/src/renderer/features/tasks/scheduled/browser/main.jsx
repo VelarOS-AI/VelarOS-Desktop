@@ -1,5 +1,10 @@
 import { createRoot } from 'react-dom/client'
 
+import {
+  ConversationBlockHooksProvider,
+  ConversationLocalizationProvider,
+  emptyConversationBlockHooks,
+} from '@velaros-ai/ui/conversation'
 import { Result } from '@velaros-ai/velaros/core/result'
 
 import { translateMessage } from '@/i18n/core/i18n.shared'
@@ -14,7 +19,7 @@ const commands = []
 window.scheduledTaskProof = {
   commands,
   traceRequests: [],
-  async trace({ sessionId }) {
+  async trace({ sessionId, detailSequence }) {
     this.traceRequests.push(sessionId)
     const run = runs.find((item) => sessionId === 'scheduled-task:' + item.id)
     const live = run.status === 'running'
@@ -36,6 +41,8 @@ window.scheduledTaskProof = {
           turn: 1,
           sequence: 1,
           model: 'fixture',
+          message: live ? 'Reviewing ownership.' : run.text,
+          done: !live,
           response: live ? null : 'accepted',
           executions: [
             {
@@ -49,7 +56,8 @@ window.scheduledTaskProof = {
                   operation,
                   module: 'project',
                   input: '{}',
-                  output: 'Ownership checked',
+                  output: detailSequence ? 'Full checklist result' : 'Ownership checked',
+                  truncated: run.trigger === 'trial' && !detailSequence,
                   status: 'succeeded',
                   effect: 'none',
                 },
@@ -110,9 +118,11 @@ window.scheduledTaskProof = {
         runs.unshift({
           id: crypto.randomUUID(),
           taskId: command.id,
-          startedAt: Date.now(),
+          prompt: task.prompt,
+          startedAt: Date.now() - 15000,
           trigger: 'trial',
           status: 'completed',
+          finishedAt: Date.now(),
           text: 'Trial passed. The workflow is ready.',
         })
         break
@@ -126,6 +136,7 @@ window.scheduledTaskProof = {
         runs.unshift({
           id: crypto.randomUUID(),
           taskId: command.id,
+          prompt: task.prompt,
           startedAt: Date.now(),
           trigger: 'manual',
           status: 'running',
@@ -145,10 +156,13 @@ window.scheduledTaskProof = {
 }
 
 const locale = location.search.includes('zh') ? 'zh-CN' : 'en-US'
+const i18n = { locale, t: (key, params) => translateMessage(locale, key, params) }
 createRoot(document.getElementById('root')).render(
-  <I18nContext.Provider
-    value={{ locale, t: (key, params) => translateMessage(locale, key, params) }}
-  >
-    <TasksPage />
+  <I18nContext.Provider value={i18n}>
+    <ConversationLocalizationProvider value={i18n}>
+      <ConversationBlockHooksProvider value={emptyConversationBlockHooks}>
+        <TasksPage />
+      </ConversationBlockHooksProvider>
+    </ConversationLocalizationProvider>
   </I18nContext.Provider>
 )

@@ -4,10 +4,7 @@ import { CalendarCheckIcon } from '@phosphor-icons/react/dist/csr/CalendarCheck'
 import { CalendarDotsIcon } from '@phosphor-icons/react/dist/csr/CalendarDots'
 import { ClockCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ClockCounterClockwise'
 import { ClockIcon } from '@phosphor-icons/react/dist/csr/Clock'
-import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple'
-import { PlayIcon } from '@phosphor-icons/react/dist/csr/Play'
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus'
-import { StopIcon } from '@phosphor-icons/react/dist/csr/Stop'
 import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash'
 import type { ScheduledTask, ScheduledTaskCommand, ScheduledTaskRun } from '@velaros/ipc'
 
@@ -26,6 +23,7 @@ import { useI18n } from '@/i18n/core/I18nContext'
 
 import styles from '@/styles/pages/TasksPage.module.css'
 
+import { TaskEditButton, TaskRunButton } from './TaskActions'
 import { TaskSidebar } from './TaskSidebar'
 import { TaskEditorDialog } from './TaskEditorDialog'
 import { type TaskDialog, useScheduledTasks } from './useScheduledTasks'
@@ -134,7 +132,7 @@ export function ScheduledTasks(): ReactElement {
             error={commandError}
             runId={sidebar.runId}
             onChange={(kind, runId) => show({ kind, id: selected.id, runId })}
-            onCancel={() => void submit({ action: 'cancel', id: selected.id })}
+            submit={submit}
             onEdit={() => {
               setExpanded(false)
               show({ kind: 'edit', id: selected.id })
@@ -229,9 +227,6 @@ function TaskRow({ task, selected, last, pending, show, submit }: TaskRowProps):
           ? t('tasksPage.active')
           : t(`tasksPage.status.${readiness}`)
   const switchLabel = t(task.enabled ? 'tasksPage.disableTask' : 'tasksPage.enableTask')
-  const actionLabel = t(
-    running ? 'tasksPage.stop' : ready ? 'tasksPage.runNow' : 'tasksPage.trialRun'
-  )
   const next = task.nextAt !== null ? `${t('tasksPage.nextRun')} ${format.format(task.nextAt)}` : ''
   const previous =
     last && !running ? `${t('tasksPage.lastRun')} ${format.format(last.startedAt)}` : ''
@@ -280,16 +275,7 @@ function TaskRow({ task, selected, last, pending, show, submit }: TaskRowProps):
         </span>
       </button>
       <div className={styles.actions}>
-        <IconButton
-          size="icon-sm"
-          label={actionLabel}
-          title={actionLabel}
-          variant={running ? 'destructiveGhost' : 'ghost'}
-          disabled={pending}
-          onClick={() => void submit({ action: running ? 'cancel' : ready ? 'run' : 'trial', id })}
-        >
-          {running ? <StopIcon size={16} weight="fill" /> : <PlayIcon size={16} weight="fill" />}
-        </IconButton>
+        <TaskRunButton task={task} running={running} disabled={pending} submit={submit} />
         <IconButton
           size="icon-sm"
           variant="ghost"
@@ -299,16 +285,7 @@ function TaskRow({ task, selected, last, pending, show, submit }: TaskRowProps):
         >
           <ClockCounterClockwiseIcon size={17} />
         </IconButton>
-        <IconButton
-          size="icon-sm"
-          variant="ghost"
-          disabled={pending || running}
-          label={t('tasksPage.editTask')}
-          title={t('tasksPage.editTask')}
-          onClick={() => show({ kind: 'edit', id })}
-        >
-          <PencilSimpleIcon size={16} />
-        </IconButton>
+        <TaskEditButton disabled={pending || running} onClick={() => show({ kind: 'edit', id })} />
         <IconButton
           size="icon-sm"
           variant="destructiveGhost"

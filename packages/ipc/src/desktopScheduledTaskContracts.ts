@@ -43,6 +43,8 @@ export interface ScheduledTask extends ScheduledTaskDraft {
 export interface ScheduledTaskRun {
   id: string
   taskId: string
+  /** 领取时的用户任务内容，不含运行时追加的指令和工作流。 */
+  prompt?: string
   trigger: 'trial' | 'scheduled' | 'manual'
   dueAt: number
   startedAt: number

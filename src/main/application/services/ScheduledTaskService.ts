@@ -274,6 +274,7 @@ export class ScheduledTaskService {
     const run: ScheduledTaskRun = {
       id: randomUUID(),
       taskId: task.id,
+      prompt: task.prompt,
       trigger,
       dueAt,
       startedAt,

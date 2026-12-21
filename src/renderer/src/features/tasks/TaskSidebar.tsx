@@ -1,10 +1,13 @@
 /** 查看工作流和每次执行的实际输出，确认后才开放自动调度。 */
 import type { ReactElement } from 'react'
-import type { ScheduledTask, ScheduledTaskRun, ScheduledTaskWorkflow } from '@velaros/ipc'
+import type {
+  ScheduledTask,
+  ScheduledTaskCommand,
+  ScheduledTaskRun,
+  ScheduledTaskWorkflow,
+} from '@velaros/ipc'
 
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
-import { SegmentedControl } from '@velaros-ai/ui/primitives/forms/SegmentedControl'
-import { Select } from '@velaros-ai/ui/primitives/forms/Select'
 
 import { canRunTask, nextScheduledOccurrence } from '@shared/ScheduledTaskSchedule'
 
@@ -14,7 +17,8 @@ import { formatDebugDuration } from '@/utils/debug/debugTurns'
 
 import styles from '@/styles/pages/TasksPage.module.css'
 
-import { TaskRunTrace } from './TaskRunTrace'
+import { TaskEditButton, TaskRunButton } from './TaskActions'
+import { TaskRunConversation } from './TaskRunConversation'
 
 interface DetailsProps {
   task: ScheduledTask
@@ -24,7 +28,7 @@ interface DetailsProps {
   error: string
   runId?: string
   onChange(view: DetailsProps['view'], runId?: string): void
-  onCancel(): void
+  submit(command: ScheduledTaskCommand): Promise<void>
   onEdit(): void
   onEnable(): void
 }
@@ -39,7 +43,7 @@ export function TaskSidebar({
   onChange,
   onEnable,
   onEdit,
-  onCancel,
+  submit,
 }: DetailsProps): ReactElement {
   const { t, locale } = useI18n()
   const selected = runs.find((run) => run.id === runId) ?? runs[0]
@@ -50,29 +54,21 @@ export function TaskSidebar({
   const showWorkflow = view === 'workflow' && workflow !== null
   return (
     <div className={styles.sidebar}>
-      <div className={styles.tabs}>
-        {workflow ? (
-          <SegmentedControl<DetailsProps['view']>
-            value={view}
-            ariaLabel={task.name}
-            onChange={onChange}
-            options={[
-              { value: 'workflow', label: t('tasksPage.workflow') },
-              { value: 'history', label: t('tasksPage.runHistory') },
-            ]}
-          />
-        ) : (
-          <h3>{t('tasksPage.runHistory')}</h3>
+      <div className={styles.historyHeader}>
+        <h3>{t(showWorkflow ? 'tasksPage.workflow' : 'tasksPage.runHistory')}</h3>
+        {!showWorkflow && (!running || selected?.status === 'running') && (
+          <TaskRunButton task={task} running={running} disabled={pending} submit={submit} />
         )}
-        {running && (
-          <Button variant="destructiveOutline" size="sm" onClick={onCancel} disabled={pending}>
-            {t('tasksPage.stop')}
-          </Button>
-        )}
+        <TaskEditButton disabled={pending || running} onClick={onEdit} />
       </div>
-      <div className={styles.details} key={view}>
-        {showWorkflow ? (
-          <>
+      {error && (
+        <p role="alert" className={styles.error}>
+          {error}
+        </p>
+      )}
+      {showWorkflow ? (
+        <>
+          <div className={styles.details}>
             <div className={styles.preview}>
               {next === null ? (
                 <span className={styles.error}>{t('errors.scheduledTasks.futureStart')}</span>
@@ -83,60 +79,45 @@ export function TaskSidebar({
               )}
             </div>
             <Workflow workflow={workflow} prompt={task.prompt} />
-          </>
-        ) : selected ? (
-          <>
-            <Select
-              size="sm"
-              value={selected.id}
-              onChange={(id) => onChange('history', id)}
-              options={runs.map((run) => ({
-                value: run.id,
-                label: [
-                  format.format(run.startedAt),
-                  t(`tasksPage.trigger.${run.trigger}`),
-                  t(`tasksPage.runStatus.${run.status}`),
-                ].join(' · '),
-              }))}
-            />
-            <div className={styles.output}>
-              <h3>
-                {selected.status === 'running' && selected.trigger === 'trial'
-                  ? t(`tasksPage.status.${task.readiness}`)
-                  : t(`tasksPage.runStatus.${selected.status}`)}
-                {selected.finishedAt !== undefined && (
-                  <span>
-                    {t('debug.ipc.duration')}{' '}
-                    {formatDebugDuration(selected.finishedAt - selected.startedAt)}
+          </div>
+          {!task.enabled && (
+            <footer className={styles.footer}>
+              <Button size="sm" disabled={pending || running || next === null} onClick={onEnable}>
+                {t('tasksPage.enableTask')}
+              </Button>
+            </footer>
+          )}
+        </>
+      ) : selected ? (
+        <>
+          <nav className={styles.historyList} aria-label={t('tasksPage.runHistory')}>
+            {runs.map((run) => (
+              <button
+                type="button"
+                key={run.id}
+                aria-current={selected.id === run.id}
+                onClick={() => onChange('history', run.id)}
+              >
+                <span>{format.format(run.startedAt)}</span>
+                <span>{t(`tasksPage.trigger.${run.trigger}`)}</span>
+                {run.finishedAt !== undefined && (
+                  <span className={styles.duration}>
+                    {formatDebugDuration(run.finishedAt - run.startedAt)}
                   </span>
                 )}
-                {selected.workflowVersion && (
-                  <span>{t('tasksPage.version', { version: selected.workflowVersion })}</span>
-                )}
-              </h3>
-              {selected.text && <p>{selected.text}</p>}
-            </div>
-            <TaskRunTrace key={selected.id} run={selected} />
-          </>
-        ) : (
-          <p className={styles.noRuns}>{t('tasksPage.noRuns')}</p>
-        )}
-        {error && (
-          <p role="alert" className={styles.error}>
-            {error}
-          </p>
-        )}
-      </div>
-      <footer className={styles.footer}>
-        <Button size="sm" variant="outline" disabled={pending || running} onClick={onEdit}>
-          {t('tasksPage.editTask')}
-        </Button>
-        {showWorkflow && !task.enabled && (
-          <Button size="sm" disabled={pending || running || next === null} onClick={onEnable}>
-            {t('tasksPage.enableTask')}
-          </Button>
-        )}
-      </footer>
+                <span className={styles.result} data-status={run.status}>
+                  {run.status === 'running' && run.trigger === 'trial'
+                    ? t(`tasksPage.status.${task.readiness}`)
+                    : t(`tasksPage.runStatus.${run.status}`)}
+                </span>
+              </button>
+            ))}
+          </nav>
+          <TaskRunConversation key={selected.id} run={selected} />
+        </>
+      ) : (
+        <p className={styles.noRuns}>{t('tasksPage.noRuns')}</p>
+      )}
     </div>
   )
 }

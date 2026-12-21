@@ -225,23 +225,13 @@
   @apply flex min-h-0 min-w-0 flex-1 flex-col;
 }
 
-.tabs,
-.footer,
-.traceHeader {
-  @apply flex shrink-0 items-center gap-2;
-}
-
-.tabs,
+.historyHeader,
 .footer {
-  @apply px-4 py-3;
+  @apply flex shrink-0 items-center gap-1 px-4 py-2;
 }
 
-.tabs {
-  @apply justify-between;
-}
-
-.tabs h3 {
-  @apply text-sm font-medium;
+.historyHeader h3 {
+  @apply mr-auto text-sm font-semibold;
 }
 
 .footer {
@@ -252,29 +242,47 @@
   @apply flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-4;
 }
 
-.details > * {
+.historyList {
+  @apply flex shrink-0 flex-col gap-0.5 overflow-y-auto border-b border-border px-3 pb-2;
+  max-height: min(32%, 8rem);
+}
+
+.historyList button {
+  @apply flex w-full shrink-0 items-center gap-3 rounded-md px-2.5 py-2 text-xs text-muted-foreground tabular-nums;
+}
+
+.historyList button:hover {
+  @apply bg-muted;
+}
+
+.historyList button[aria-current="true"] {
+  @apply bg-accent text-accent-foreground;
+}
+
+.historyList button > span:first-child {
+  @apply truncate font-medium text-foreground;
+}
+
+.historyList button > span:not(:first-child) {
   @apply shrink-0;
 }
 
-.trace {
-  @apply flex min-w-0 flex-col gap-2 pb-2;
+.historyList .result {
+  @apply ml-auto;
 }
 
-.traceHeader h3 {
-  @apply mr-auto shrink-0;
+.result[data-status="running"] {
+  color: var(--status-blue);
 }
 
-.traceHeader > button:first-of-type:not(:last-child) {
-  max-width: 60%;
+.branches {
+  @apply flex items-center px-4 pt-2;
 }
 
-.turnSummary {
-  @apply line-clamp-2 whitespace-normal text-xs font-normal text-muted-foreground;
-  overflow-wrap: anywhere;
-}
-
-.note {
-  @apply text-xs text-muted-foreground;
+@media (max-width: 450px) {
+  .duration {
+    @apply hidden;
+  }
 }
 
 .workflow {
@@ -287,31 +295,13 @@
   @apply mt-3 mb-1 font-semibold;
 }
 
-.workflow p,
-.output p {
+.workflow p {
   @apply whitespace-pre-wrap text-foreground-secondary;
   overflow-wrap: anywhere;
 }
 
 .workflow ol {
   @apply mt-2 list-decimal space-y-1 pl-5;
-}
-
-.output {
-  @apply rounded-lg bg-muted p-3 text-[13px] leading-relaxed;
-}
-
-.output h3 span {
-  @apply text-xs font-normal text-muted-foreground;
-}
-
-.output h3 {
-  @apply flex flex-wrap items-center justify-between gap-2 font-semibold;
-}
-
-.output p {
-  @apply mt-2 overflow-y-auto;
-  max-height: min(30vh, 16rem);
 }
 
 .noRuns {

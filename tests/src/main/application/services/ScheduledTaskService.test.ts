@@ -195,6 +195,7 @@ void test('trial, pause, manual run, resume and prompt revisions keep one author
   assert.equal((await current()).enabled, true)
   await service.command({ action: 'save', id, draft: { ...draft, prompt: 'A different task' } })
   assert.equal((await current()).workflow, null)
+  assert.equal((await service.list()).runs[0].prompt, draft.prompt)
   assert.equal((await current()).enabled, false)
   await service.command({ action: 'trial', id })
   assert.equal((await waitFor('completed', service)).workflowVersion, 2)
