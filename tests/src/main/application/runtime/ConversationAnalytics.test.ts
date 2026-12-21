@@ -205,3 +205,22 @@ test('unsettled execution remains unknown and reused observations are not new ex
   expect(result.counters.has('script.observe')).toBe(false)
   expect(result.counters.has('script.succeeded')).toBe(false)
 })
+
+test('Python executions are counted once independently of Node', () => {
+  const collector = new ConversationAnalytics()
+  const program = {
+    executionId: 'py',
+    language: 'python',
+    position: 0,
+    status: 'succeeded',
+    failure: null,
+    durationMs: 2,
+    source: 'print(1)',
+    sourceTruncated: false,
+  } as const
+  collector.record(trace([program]))
+  collector.record(trace([program]))
+  const metrics = collector.finish('completed', 2)
+  expect(metrics.counters.get('script.python')).toBe(1)
+  expect(metrics.counters.has('script.node')).toBe(false)
+})
