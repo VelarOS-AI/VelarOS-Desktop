@@ -30,6 +30,7 @@ const ReadinessSchema = z.enum([
 
 export interface ScheduledTaskEntry extends ScheduledTaskDraft {
   id: string
+  enabled: boolean
   after: number
   readiness: ScheduledTaskReadiness
   workflow: Nullable<ScheduledTaskWorkflow>
@@ -57,6 +58,7 @@ export class ScheduledTaskStore {
           return {
             name: task.name ?? '',
             prompt: task.prompt ?? '',
+            locale: task.locale,
             enabled: task.enabled === true && readiness === 'ready' && workflow !== null,
             schedule: task.schedule!,
             id: task.id!,

@@ -1,6 +1,5 @@
 /** 文件与子任务共用右侧布局，编辑器实例在收起时保留。 */
 import {
-  type CSSProperties,
   lazy,
   type ReactElement,
   type ReactNode,
@@ -9,11 +8,8 @@ import {
   useEffect,
   useState,
 } from 'react'
-import { ArrowsInSimpleIcon } from '@phosphor-icons/react/dist/csr/ArrowsInSimple'
-import { ArrowsOutSimpleIcon } from '@phosphor-icons/react/dist/csr/ArrowsOutSimple'
 import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen'
 import { FolderSimpleIcon } from '@phosphor-icons/react/dist/csr/FolderSimple'
-import { XIcon } from '@phosphor-icons/react/dist/csr/X'
 import type { ProjectRootEntry } from '@velaros/ipc'
 
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
@@ -24,6 +20,7 @@ import {
   renderErrorSelfHealPort,
 } from '@/components/shell/RenderErrorBoundary'
 import { useWorkbenchStageLayout } from '@/features/workbench/useWorkbenchStageLayout'
+import { WorkbenchStage } from '@/features/workbench/WorkbenchStage'
 import type { WorkbenchSidePanelControl } from '@/features/workbench/workbenchSidePanel'
 import type { ChatWorkerThread } from '@/hooks/chat/runtime/models/chatTypes'
 import { useI18n } from '@/i18n/core/I18nContext'
@@ -142,133 +139,85 @@ export function ChatWorkspaceStageChrome({
   )
   const closeLabel = t(workersOpen ? 'workbench.hideWorkers' : 'workbench.hideFiles')
   return (
-    <section className={styles.root}>
-      <div
-        ref={layout.contentRef}
-        className={styles.content}
-        data-has-stage={hasStage}
-        data-workspace-stage-expanded={expanded && open}
-        data-workspace-stage-open={open}
-        style={{ '--chat-workspace-rail-width': `${layout.chatRailWidth}px` } as CSSProperties}
-      >
-        <div className={styles.chatRail}>
-          {children({
-            ...fileActions,
-            selectedWorkerThreadId: workersOpen ? worker.id : null,
-            onOpenWorkerThread: openWorker,
-          })}
-        </div>
-        {hasStage && (
-          <>
-            <div
-              className={styles.workspaceStageResizeHandle}
-              data-chat-workspace-stage-splitter="true"
-              role="separator"
-              aria-orientation="vertical"
-              aria-label={t(
-                workersOpen ? 'workbench.resizeWorkers' : 'codeViewer.resizeWorkspaceStagePanes'
-              )}
-              onPointerDown={layout.onStageResizePointerDown}
+    <WorkbenchStage
+      layout={layout}
+      hasStage={hasStage}
+      open={open}
+      expanded={expanded}
+      onExpand={setExpanded}
+      onClose={() => onPanelChange(null)}
+      panelLabel={panelLabel}
+      panelTitle={workersOpen ? panelLabel : (selectedRoot ?? panelLabel)}
+      expandLabel={expandLabel}
+      closeLabel={closeLabel}
+      resizeLabel={t(
+        workersOpen ? 'workbench.resizeWorkers' : 'codeViewer.resizeWorkspaceStagePanes'
+      )}
+      rail={children({
+        ...fileActions,
+        selectedWorkerThreadId: workersOpen ? worker.id : null,
+        onOpenWorkerThread: openWorker,
+      })}
+      toolbar={
+        filesOpen &&
+        selectedRoot && (
+          <IconButton
+            size="icon-sm"
+            variant="ghost"
+            label={t('workbench.toggleFileTree')}
+            title={t('workbench.toggleFileTree')}
+            aria-pressed={filePanelOpen}
+            onClick={() => setFilePanelOpen(!filePanelOpen)}
+          >
+            {filePanelOpen ? <FolderOpenIcon size={16} /> : <FolderSimpleIcon size={16} />}
+          </IconButton>
+        )
+      }
+    >
+      {(filesMounted || filesOpen) && (
+        <div className={styles.fileStageBody} hidden={!filesOpen}>
+          <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
+            <ProjectFileStage
+              sessionId={sessionId}
+              workspaceRootPath={selectedRoot}
+              projectRoots={projectRoots}
+              requestedFiles={requestedFiles}
+              requestedFileChangeEntry={fileChange}
+              embeddedChrome={{
+                filePanelWidth: layout.filePanelWidth,
+                isFilePanelInline: layout.isFilePanelInline,
+                isFilePanelOpen: filePanelOpen,
+                onFilePanelResizePointerDown: layout.onFilePanelResizePointerDown,
+              }}
+              onRequestedFileChangeConsumed={() => setFileChange(null)}
+              onRequestedFilesConsumed={consumeRequestedFiles}
             />
-            <div
-              ref={layout.stagePaneRef}
-              className={styles.stagePane}
-              role="region"
-              aria-label={panelLabel}
-            >
-              <header className={styles.fileStageHeader}>
-                <span title={workersOpen ? panelLabel : (selectedRoot ?? panelLabel)}>
-                  {panelLabel}
-                </span>
-                <div>
-                  {filesOpen && selectedRoot && (
-                    <IconButton
-                      size="icon-sm"
-                      variant="ghost"
-                      label={t('workbench.toggleFileTree')}
-                      title={t('workbench.toggleFileTree')}
-                      aria-pressed={filePanelOpen}
-                      onClick={() => setFilePanelOpen(!filePanelOpen)}
-                    >
-                      {filePanelOpen ? (
-                        <FolderOpenIcon size={16} />
-                      ) : (
-                        <FolderSimpleIcon size={16} />
-                      )}
-                    </IconButton>
-                  )}
-                  <IconButton
-                    size="icon-sm"
-                    variant="ghost"
-                    label={expandLabel}
-                    title={expandLabel}
-                    aria-pressed={expanded}
-                    onClick={() => setExpanded(!expanded)}
-                  >
-                    {expanded ? (
-                      <ArrowsInSimpleIcon size={16} />
-                    ) : (
-                      <ArrowsOutSimpleIcon size={16} />
-                    )}
-                  </IconButton>
-                  <IconButton
-                    size="icon-sm"
-                    variant="ghost"
-                    label={closeLabel}
-                    onClick={() => onPanelChange(null)}
-                  >
-                    <XIcon size={16} />
-                  </IconButton>
-                </div>
-              </header>
-              {(filesMounted || filesOpen) && (
-                <div className={styles.fileStageBody} hidden={!filesOpen}>
-                  <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
-                    <ProjectFileStage
-                      sessionId={sessionId}
-                      workspaceRootPath={selectedRoot}
-                      projectRoots={projectRoots}
-                      requestedFiles={requestedFiles}
-                      requestedFileChangeEntry={fileChange}
-                      embeddedChrome={{
-                        filePanelWidth: layout.filePanelWidth,
-                        isFilePanelInline: layout.isFilePanelInline,
-                        isFilePanelOpen: filePanelOpen,
-                        onFilePanelResizePointerDown: layout.onFilePanelResizePointerDown,
-                      }}
-                      onRequestedFileChangeConsumed={() => setFileChange(null)}
-                      onRequestedFilesConsumed={consumeRequestedFiles}
-                    />
-                  </Suspense>
-                </div>
-              )}
-              {workersOpen && (
-                <div className={styles.workerSidebar}>
-                  <RenderErrorBoundary
-                    scope="worker-sidebar"
-                    selfHeal={renderErrorSelfHealPort}
-                    fallback={() => <p role="alert">{t('chat.workerThreadDetailLoadFailed')}</p>}
-                  >
-                    <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
-                      <WorkerAgentSidebar
-                        sessionId={sessionId}
-                        threads={workerThreads}
-                        selectedThreadId={worker.id}
-                        onSelectThread={(id) => setWorker((current) => ({ ...current, id }))}
-                        scrollRequest={worker.scrollRequest}
-                        projectRoot={projectRoot}
-                        projectRoots={projectRoots}
-                        fileActions={fileActions}
-                        onOpenBrowserLink={onOpenBrowserLink}
-                      />
-                    </Suspense>
-                  </RenderErrorBoundary>
-                </div>
-              )}
-            </div>
-          </>
-        )}
-      </div>
-    </section>
+          </Suspense>
+        </div>
+      )}
+      {workersOpen && (
+        <div className={styles.workerSidebar}>
+          <RenderErrorBoundary
+            scope="worker-sidebar"
+            selfHeal={renderErrorSelfHealPort}
+            fallback={() => <p role="alert">{t('chat.workerThreadDetailLoadFailed')}</p>}
+          >
+            <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
+              <WorkerAgentSidebar
+                sessionId={sessionId}
+                threads={workerThreads}
+                selectedThreadId={worker.id}
+                onSelectThread={(id) => setWorker((current) => ({ ...current, id }))}
+                scrollRequest={worker.scrollRequest}
+                projectRoot={projectRoot}
+                projectRoots={projectRoots}
+                fileActions={fileActions}
+                onOpenBrowserLink={onOpenBrowserLink}
+              />
+            </Suspense>
+          </RenderErrorBoundary>
+        </div>
+      )}
+    </WorkbenchStage>
   )
 }

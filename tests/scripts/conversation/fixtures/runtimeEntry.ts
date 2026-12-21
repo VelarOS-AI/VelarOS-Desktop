@@ -20,3 +20,4 @@ export { FeatureImport } from '../../../../src/main/infrastructure/storage/Featu
 export { PluginStore } from '../../../../src/main/infrastructure/storage/PluginStore'
 export { ConversationFixturePerson, createConversationFixtureIdentity } from '../../../fixtures/conversationPerson'
 export { branchTimelineKey, ChatSessionStorageVersion, DEFAULT_ACTIVE_BRANCH_ID } from '@velaros/ipc'
+export { runScheduledTask, buildScheduledTaskWorkflow } from '../../../../src/main/application/runtime/ScheduledTaskRunner'

@@ -8,12 +8,12 @@ import { setTimeout } from 'node:timers/promises'
 import type { ScheduledTaskDraft } from '@velaros/ipc'
 
 import { ScheduledTaskService } from '../../../../../src/main/application/services/ScheduledTaskService'
-import { nextScheduledOccurrence } from '../../../../../src/main/domain/rules/ScheduledTaskRules'
+import { nextScheduledOccurrence } from '../../../../../src/shared/ScheduledTaskSchedule'
 
 const draft: ScheduledTaskDraft = {
   name: 'Release note',
   prompt: 'Draft a release note.',
-  enabled: false,
+  locale: 'en-US',
   schedule: { start: '2099-11-15T13:30', frequency: 'once' },
 }
 
@@ -131,4 +131,115 @@ void test('scheduler persists a claim, prevents duplicate runs, cancels and coal
   } finally {
     await restored.close()
   }
+})
+
+void test('weekly selections respect the start boundary and multiple weekdays', () => {
+  const schedule = { start: '2030-03-09T13:30', frequency: 'weekly' as const, weekdays: [1, 3] }
+  for (const [after, expected] of [
+    ['2030-03-04T08:00', '2030-03-11T13:30'],
+    ['2030-03-11T13:30', '2030-03-13T13:30'],
+    ['2030-03-13T13:31', '2030-03-18T13:30'],
+  ])
+    assert.equal(nextScheduledOccurrence(schedule, Date.parse(after)), Date.parse(expected))
+})
+
+void test('trial, pause, manual run, resume and prompt revisions keep one authoritative workflow', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'velaros-scheduled-'))
+  const service = new ScheduledTaskService({
+    path: join(dir, 'tasks.json'),
+    changed() {},
+    async run() {
+      return 'Reviewed'
+    },
+    async buildWorkflow(_draft, run) {
+      assert.equal(run.text, 'Reviewed')
+      return {
+        sourceTrialRunId: run.id,
+        generatedAt: Date.now(),
+        summary: 'Review',
+        steps: ['Read'],
+        successCriteria: [],
+        blockedConditions: [],
+        outputContract: 'Report',
+      }
+    },
+  })
+  t.after(async () => {
+    await service.close()
+    await rm(dir, { recursive: true, force: true })
+  })
+  await assert.rejects(
+    service.command({
+      action: 'save',
+      draft: { ...draft, schedule: { frequency: 'once', start: '2001-01-01T00:00' } },
+    }),
+    /未来/
+  )
+  await service.command({ action: 'save', draft })
+  const current = async () => (await service.list()).tasks[0]
+  const { id } = await current()
+  await assert.rejects(service.command({ action: 'enable', id }), /试跑/)
+  await assert.rejects(service.command({ action: 'run', id }), /试跑/)
+  await service.command({ action: 'trial', id })
+  assert.equal((await waitFor('completed', service)).workflowVersion, 1)
+  assert.equal((await current()).enabled, false)
+  await service.command({ action: 'enable', id })
+  assert.equal((await current()).nextAt, Date.parse(draft.schedule.start))
+  await service.command({ action: 'pause', id })
+  await service.command({ action: 'run', id })
+  assert.equal((await waitFor('completed', service)).trigger, 'manual')
+  assert.equal((await current()).readiness, 'paused')
+  assert.equal((await current()).nextAt, null)
+  await service.command({ action: 'enable', id })
+  await service.command({ action: 'save', id, draft: { ...draft, name: 'Renamed' } })
+  assert.equal((await current()).enabled, true)
+  await service.command({ action: 'save', id, draft: { ...draft, prompt: 'A different task' } })
+  assert.equal((await current()).workflow, null)
+  assert.equal((await current()).enabled, false)
+  await service.command({ action: 'trial', id })
+  assert.equal((await waitFor('completed', service)).workflowVersion, 2)
+  await service.command({ action: 'delete', id })
+  assert.deepEqual(await service.list(), { tasks: [], runs: [] })
+})
+
+void test('cancelling during workflow synthesis discards a late successful response', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'velaros-scheduled-'))
+  const entered = Promise.withResolvers<void>()
+  const finish = Promise.withResolvers<void>()
+  const service = new ScheduledTaskService({
+    path: join(dir, 'tasks.json'),
+    changed() {},
+    async run() {
+      return 'Result'
+    },
+    async buildWorkflow(_draft, run) {
+      entered.resolve()
+      await finish.promise
+      return {
+        sourceTrialRunId: run.id,
+        generatedAt: Date.now(),
+        summary: 'Check',
+        steps: ['Read'],
+        successCriteria: [],
+        blockedConditions: [],
+        outputContract: 'Result',
+      }
+    },
+  })
+  t.after(async () => {
+    finish.resolve()
+    await service.close()
+    await rm(dir, { recursive: true, force: true })
+  })
+  await service.command({ action: 'save', draft })
+  const [{ id }] = (await service.list()).tasks
+  await service.command({ action: 'trial', id })
+  await entered.promise
+  await assert.rejects(service.command({ action: 'save', draft, id }), /正在运行/)
+  await service.command({ action: 'cancel', id })
+  finish.resolve()
+  await waitFor('cancelled', service)
+  const [task] = (await service.list()).tasks
+  assert.equal(task.readiness, 'trial-required')
+  assert.equal(task.workflow, null)
 })

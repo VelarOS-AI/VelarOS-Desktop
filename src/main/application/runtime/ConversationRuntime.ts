@@ -128,6 +128,8 @@ interface ConversationTraceBoards {
 
 /** Desktop 展示流交付端口。 */
 interface ConversationStreamSink {
+  /** 静默执行没有可交付交互卡的界面，遇到交互必须停止。 */
+  unattended?: boolean
   /** 等待已产生事件持久化与发送。 */
   flush(): Promise<void>
   /** 投递产品消息事件。 */
@@ -1323,6 +1325,13 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           // input 已是准入事实；取消只能改变后续执行，不能撤回这张回执。
           accept()
           admitted = true
+        }
+        if (event.type === 'interaction' && sink.unattended) {
+          session.cancel()
+          throw new AppError(
+            'UNAVAILABLE',
+            event.request.message || 'This run requires user input.'
+          )
         }
         if (run.brief && (event.type === 'turn' || event.type === 'interaction')) {
           const checkpoint = await session

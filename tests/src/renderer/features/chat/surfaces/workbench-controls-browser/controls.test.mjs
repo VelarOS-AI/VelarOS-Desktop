@@ -198,7 +198,7 @@ test('split top-bar bindings and tools preserve browser access and file drafts',
         'pointer'
       )
       await summaryTrigger.click()
-      assert.equal(await expandWebsite.getAttribute('aria-expanded'), 'true')
+      assert.equal(await collapseWebsite.getAttribute('aria-expanded'), 'true')
       assert.equal(await firstChange.count(), 1)
       await summaryTrigger.click()
       assert.equal(await expandWebsite.getAttribute('aria-expanded'), 'false')

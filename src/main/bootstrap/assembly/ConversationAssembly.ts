@@ -10,6 +10,7 @@ import type { SessionsSpacePort } from '@velaros-ai/capabilities/sessions'
 import type { WebSpacePort } from '@velaros-ai/capabilities/web'
 import type { AgentModelResolverApi, ProviderModelCatalogApi } from '@velaros-ai/velaros/model'
 
+import { ScheduledTaskSessionPrefix } from '@shared/ScheduledTaskSchedule'
 import type { VelarHookRuntimeApi } from '@main/adapters/hooks/VelarHookRuntime'
 
 import { withHookStreamEvents } from '../../adapters/hooks/HookStreamEvents'
@@ -56,8 +57,8 @@ const hostEnvironment = {
   os: `${PlatformNames[process.platform] ?? process.platform} ${process.getSystemVersion()} (${process.arch})`,
 }
 
-const ScheduledTaskSessionPrefix = 'scheduled-task:'
 const silentScheduledTaskStream = {
+  unattended: true,
   handleEvent(): void {},
   handleExecutionState(): void {},
   flush(): Promise<void> {

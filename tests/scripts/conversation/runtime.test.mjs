@@ -44,6 +44,8 @@ const result = spawnSync(
 assert.equal(result.status, 0, result.stderr)
 const {
   createConversationRuntime,
+  runScheduledTask,
+  buildScheduledTaskWorkflow,
   ComputerControl,
   createCuaDriver,
   computerStatusText,
@@ -5868,4 +5870,79 @@ test('work brief shares one assistant request with next suggestions and survives
   assert.equal((await f.runtime.taskBrief('session')).summary, '已交付检查意见')
   assert.equal(requests.length, 1)
   assert.deepEqual(await f.runtime.nextSuggestions('session', 'wrong', 'zh'), [])
+})
+
+test('scheduled task trial exposes live and archived turns through the main runtime', {
+  timeout: 30000,
+}, async (t) => {
+  const entered = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  const workflow = {
+    summary: 'Read the project report',
+    steps: ['Check status'],
+    successCriteria: ['Checked'],
+    blockedConditions: ['Missing report'],
+    outputContract: 'Short summary',
+  }
+  let call = 0
+  const f = await fixture(
+    t,
+    async function* (input) {
+      if (!input.protocol) {
+        yield { type: 'text', text: '{}' }
+        yield { type: 'finish', reason: 'stop' }
+        return
+      }
+      call++
+      if (call === 2) {
+        entered.resolve()
+        await release.promise
+      }
+      yield {
+        type: 'text',
+        text:
+          call === 1
+            ? execute(input, 'console.log("SCHEDULED_CHECK")')
+            : done(input, call === 2 ? 'Checked' : JSON.stringify(workflow)),
+      }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      projectRoots: () => [],
+      stream: () => ({
+        unattended: true,
+        flush: async () => {},
+        handleEvent() {},
+        handleExecutionState() {},
+      }),
+    }
+  )
+  const task = {
+    name: 'Check',
+    prompt: 'Check the project report',
+    locale: 'zh-CN',
+    workflow: null,
+  }
+  const signal = new AbortController().signal
+  const id = '5b72545b-7f3d-47d0-9aa3-74aee3056471'
+  const trial = runScheduledTask(f.runtime, task, id, signal, 'trial')
+  try {
+    await Promise.race([entered.promise, trial])
+    const live = await f.runtime.debugTrace(`scheduled-task:${id}`)
+    assert(
+      live.turns.some((turn) =>
+        turn.executions.some((item) => item.source.includes('SCHEDULED_CHECK'))
+      )
+    )
+    assert(live.turns.some((turn) => turn.response === null))
+  } finally {
+    release.resolve()
+  }
+  const text = await trial
+  assert.match(text, /Checked/u)
+  const history = await f.runtime.debugTrace(`scheduled-task:${id}`)
+  assert(history.turns.some((turn) => turn.message.includes('Checked')))
+  const built = await buildScheduledTaskWorkflow(f.options, f.runtime, task, { id, text }, signal)
+  assert.deepEqual(built.steps, workflow.steps)
+  assert.equal(built.sourceTrialRunId, id)
 })

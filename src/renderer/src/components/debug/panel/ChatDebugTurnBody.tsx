@@ -14,6 +14,7 @@ import { DebugJsonBlock } from './DebugJsonBlock'
 import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 
 interface ChatDebugTurnBodyProps {
+  executionOnly?: boolean
   turn: ChatDebugTurn
   onOpenBranch: (sessionId: string) => void
 }
@@ -115,7 +116,11 @@ function TurnRaw({ detail }: { detail: ChatDebugTurnDetail }): ReactElement {
 }
 
 /** 一个回合：回复、程序与调用、观察、子任务、收尾检查、状态、耗时与用量、证据缺口、原文。 */
-export function ChatDebugTurnBody({ turn, onOpenBranch }: ChatDebugTurnBodyProps): ReactElement {
+export function ChatDebugTurnBody({
+  turn,
+  onOpenBranch,
+  executionOnly,
+}: ChatDebugTurnBodyProps): ReactElement {
   const { t, locale } = useI18n()
   const tokens = (value: Nullable<number>): string =>
     isNull(value) ? '—' : formatExactNumber(locale, value)
@@ -264,9 +269,11 @@ export function ChatDebugTurnBody({ turn, onOpenBranch }: ChatDebugTurnBodyProps
         </Block>
       )}
 
-      <Block title={t('debug.turns.sections.raw')}>
-        <TurnRaw detail={turn.detail} />
-      </Block>
+      {!executionOnly && (
+        <Block title={t('debug.turns.sections.raw')}>
+          <TurnRaw detail={turn.detail} />
+        </Block>
+      )}
     </div>
   )
 }

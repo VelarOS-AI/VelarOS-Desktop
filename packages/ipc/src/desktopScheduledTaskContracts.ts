@@ -1,3 +1,5 @@
+import type { AppLocale } from './protocol'
+
 /** 主进程拥有本机计划与运行记录。 */
 export type ScheduledTaskReadiness =
   | 'trial-required'
@@ -20,16 +22,19 @@ export interface ScheduledTaskWorkflow {
 export interface ScheduledTaskDraft {
   name: string
   prompt: string
-  enabled: boolean
+  locale?: AppLocale
   schedule: {
     /** ISO 当地日期时间，按设备时区计算。 */
     start: string
     frequency: 'once' | 'daily' | 'weekly'
+    /** 每周可选多天，0 为周日。未指定时按起始日。 */
+    weekdays?: number[]
   }
 }
 
 export interface ScheduledTask extends ScheduledTaskDraft {
   id: string
+  enabled: boolean
   nextAt: Nullable<number>
   readiness: ScheduledTaskReadiness
   workflow: Nullable<ScheduledTaskWorkflow>
