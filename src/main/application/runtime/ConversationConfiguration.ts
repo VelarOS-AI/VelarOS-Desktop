@@ -42,12 +42,15 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
   private bind(
     resolved: ResolvedAgentModelRuntime,
     id: string,
-    limits: ConversationContextCapacity
+    limits: ConversationContextCapacity,
+    mode: 'work' | 'maintenance'
   ): ModelDriver {
     const provider = resolved.providerId
     const pool = this.pools.get(provider) ?? createModelPool(provider === 'velar-dev' ? 2 : 4)
     this.pools.set(provider, pool)
-    return pool.bind(new ConversationModelDriver(this.createDriver(resolved, id, limits), limits))
+    return pool.bind(
+      new ConversationModelDriver(this.createDriver(resolved, id, limits), limits, mode)
+    )
   }
   private static readonly CapacityCacheEntries = 128
 
@@ -79,6 +82,7 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
         JSON.stringify([
           request.sessionId,
           selected,
+          request.reasoningLevel,
           system.providerRuntimeConfigs,
           resolved.providerId,
           resolved.model,
@@ -113,29 +117,35 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
         (!assistant.provider || assistant.provider === resolved.providerId)
           ? () => permissionKey(this.options.read().system) === stamp
           : undefined,
+      routeKey: createHash('sha256').update(key).update(stamp).digest('hex'),
       assistantModel: !assistant.enabled
         ? false
-        : isDesktopAuxiliaryModelConfigured(assistant)
-          ? async (backgroundSignal): Promise<ModelDriver> => {
-              const target = await resolveAuxiliaryModelRuntime({
-                taskId: 'assistant',
-                chatConfig: chat,
-                selection: selected,
-                systemConfig: system,
-                modelResolver: this.options.modelResolver,
-                selectModel: this.options.selectModel,
-                signal: backgroundSignal,
-              })
-              backgroundSignal.throwIfAborted()
-              if (target.mediaGenerator)
-                throw userFacingError('VALIDATION', '辅助模型需要支持文本', {
-                  key: 'errors.model.auxiliaryUnavailable',
+        : async (backgroundSignal): Promise<ModelDriver> => {
+            backgroundSignal.throwIfAborted()
+            const target = isDesktopAuxiliaryModelConfigured(assistant)
+              ? await resolveAuxiliaryModelRuntime({
+                  taskId: 'assistant',
+                  chatConfig: chat,
+                  selection: selected,
+                  systemConfig: system,
+                  modelResolver: this.options.modelResolver,
+                  selectModel: this.options.selectModel,
+                  signal: backgroundSignal,
                 })
-              const limits = new ConversationContextCapacity(target.contextWindow)
-              return this.bind(target, request.sessionId, limits)
-            }
-          : undefined,
-      model: this.bind(resolved, request.sessionId, capacity),
+              : resolved
+            backgroundSignal.throwIfAborted()
+            if (target.mediaGenerator)
+              throw userFacingError('VALIDATION', '辅助模型需要支持文本', {
+                key: 'errors.model.auxiliaryUnavailable',
+              })
+            return this.bind(
+              target,
+              request.sessionId,
+              new ConversationContextCapacity(target.contextWindow),
+              'maintenance'
+            )
+          },
+      model: this.bind(resolved, request.sessionId, capacity, 'work'),
       provider: resolved.providerId,
       confirmationMode: permissionConfirmationMode,
       toolProtocol: toolProtocol === 'auto' ? undefined : toolProtocol,

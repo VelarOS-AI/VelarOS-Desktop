@@ -188,18 +188,27 @@ void test('context management follows each chat by default and resolves an overr
     )
     assert('model' in current)
     assert.equal(current.model.id, 'openai/current')
-    return current.assistantModel
+    return current
   }
-  assert.equal(await configure(), undefined)
+  const followed = await configure()
+  assert(followed.assistantModel)
+  const history = await followed.assistantModel(signal)
+  const memory = await followed.assistantModel(signal)
+  assert.equal(history.id, followed.model.id)
+  assert.notEqual(history.limits, followed.model.limits)
+  assert.notEqual(memory.limits, history.limits)
+  assert.match(followed.routeKey!, /^[0-9a-f]{64}$/)
   systemConfig.auxiliaryModels.assistant = {
     provider: 'openrouter',
     model: 'small',
     enabled: true,
   }
-  const background = await configure()
+  const selected = await configure()
+  assert.notEqual(selected.routeKey, followed.routeKey)
+  const background = selected.assistantModel
   assert.deepEqual(seen, ['openai/current', 'openai/current'])
   assert(background)
   assert.equal((await background(signal)).id, 'openrouter/small')
   systemConfig.auxiliaryModels.assistant.enabled = false
-  assert.equal(await configure(), false)
+  assert.equal((await configure()).assistantModel, false)
 })

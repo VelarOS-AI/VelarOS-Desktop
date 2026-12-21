@@ -15,7 +15,8 @@ export class ConversationModelDriver implements ModelDriver {
 
   public constructor(
     private readonly driver: ModelDriver,
-    public readonly limits: ConversationContextCapacity
+    public readonly limits: ConversationContextCapacity,
+    private readonly mode: 'work' | 'maintenance' = 'work'
   ) {
     this.nativeTools = Boolean(driver.nativeTools)
   }
@@ -44,7 +45,11 @@ export class ConversationModelDriver implements ModelDriver {
     )) {
       // 取消阻止后续内容进入任务，已收到的供应商用量仍交回原请求账本。
       if (delta.type !== 'usage') signal.throwIfAborted()
-      if (delta.type === 'error' && this.limits.reject(delta, estimate.tokens))
+      if (
+        delta.type === 'error' &&
+        request.mode === this.mode &&
+        this.limits.reject(delta, estimate.tokens)
+      )
         // 带明确输入上限的超长提示也进入同一恢复路径。
         yield { type: 'error', code: 'context-limit', message: delta.message }
       else yield delta

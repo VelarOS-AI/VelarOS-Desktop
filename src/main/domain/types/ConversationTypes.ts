@@ -124,6 +124,7 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   /** 子任务沿同一产品投影显示实时正文、思考和脚本。 */
   showAgentEvent?: VelarosAgentsOptions['onEvent']
   model: ConversationModel
+  routeKey?: string
   assistantModel?: false | ((signal: AbortSignal) => Promise<ModelDriver>)
   /** 当前发送使用的协议；省略跟随 Runtime 默认。 */
   toolProtocol?: 'tools' | 'text'
@@ -153,7 +154,7 @@ export interface ConversationWorkspaceHandle extends ConversationControlHandle {
 export type ConversationRunConfiguration =
   | (Pick<
       ConversationWorkspaceOptions,
-      'model' | 'assistantModel' | 'confirmationMode' | 'toolProtocol'
+      'model' | 'routeKey' | 'assistantModel' | 'confirmationMode' | 'toolProtocol'
     > & {
       provider: string
       allowProjectMemory?: () => boolean

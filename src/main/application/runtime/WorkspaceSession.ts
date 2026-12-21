@@ -522,7 +522,10 @@ export class WorkspaceSession {
         context: {
           imageOverview,
           ledgerDirectory: options.dataDir,
-          maintenance: options.assistantModel === false ? false : { model: options.assistantModel },
+          maintenance:
+            options.assistantModel === false
+              ? false
+              : { model: options.assistantModel, routeKey: options.routeKey },
           policy: { windowTokens: modelLimits.inputTokens },
           sources: projectSources,
           snapshots: projectSnapshots,

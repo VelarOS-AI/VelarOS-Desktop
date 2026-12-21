@@ -48,7 +48,7 @@ resources/    依赖快照、插件与应用资源
 1. `useChatExecutionSendMessage` 组装 `ChatSendRequest`，携带真实 `sessionId`、可选 `personId`、当前用户输入、附件、模型选择、推理力度、执行模式及所选能力快照；不携带工作区类型。
 2. `ChatIpc` → `ChatService.handleSend` → `ConversationRuntime.resolve(sessionId).submit(...)`，核验当前执行租约、本机人员与执行绑定。文件夹归属不参与准入。发送前等待可见消息保存，使交接能够读取完整产品记录。
 3. `ConversationSessionStore` 选择当前私有上下文。`WorkspaceSession` 与 `ConversationContexts` 分别为主任务和子任务装配人员、记忆、Skill 会话、Node 环境及资源端口。`MemoryContext` 从当前执行的记忆范围限时预取相关记录。
-4. 对本轮开始时已绑定的项目，独立 worker 记录历史提交身份，准备完成后才向 Platform 提交当前输入。旧对话上下文由 Platform 自己保存和恢复，Desktop 不重复提交整段历史。
+4. 对本轮开始时已绑定的项目，独立 worker 记录历史提交身份，准备完成后才向 Platform 提交当前输入。旧对话上下文由 Platform 自己保存和恢复，Desktop 不重复提交整段历史。辅助任务默认沿用本轮解析出的模型和供应商并发池，独立创建驱动和容量。Desktop 传入主辅路由配置摘要，Platform 在同一会话内复核历史候选并恢复整理耗时。
 5. Platform 事件经 `ChatStreamBridge` 先进入恢复日志，再由 `Chat_StreamEvent` 投影到聊天 store。Node 输出、脚本、子任务与交互使用实际执行身份和回执。
 6. 需要回答时，Platform 挂起待处理请求，界面经 `Execution_AnswerInteraction` 回答。等待交互时仍可发送引导；主进程先接纳引导，再跳过当时待处理的卡片。`Chat_Abort` 取消本轮，`Execution_ProvideGuidance` 追加运行指引。
 7. 收尾等待真实执行与句柄释放，并正常结束在释放本轮执行权前读取提交回执；用户停止后不重放操作，使用独立后台信号按原回合归档已落盘的事务。补丁整理与改动卡发布随后在后台执行，并按原 `runId` 补入对应消息。消息、载荷与子线程经 `ChatStateStore` 发布唯一 manifest，文件夹注册表由独立所有者保存。

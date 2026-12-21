@@ -248,3 +248,24 @@ void test('Desktop preserves received usage after cancellation while stopping su
   })
   await assert.rejects(iterator.next(), { name: 'AbortError' })
 })
+
+void test('background failures never resize the work window while assistant feedback stays local', async () => {
+  const f = fixture(128000, 2000)
+  const auxiliary = new ConversationContextCapacity(128000)
+  const assistant = new ConversationModelDriver(f.driver, auxiliary, 'maintenance')
+  const request = { ...Request, mode: 'maintenance' as const, background: 'history' as const }
+  const signal = new AbortController().signal
+  for (const [code, message, expected] of [
+    ['provider', '429 too many requests', 91904],
+    ['context-limit', 'maximum context length is 64000 tokens', 43904],
+    ['context-limit', 'context length exceeded', 1800],
+  ] as const) {
+    f.driver.stream = async function* () {
+      yield { type: 'error', code, message }
+    }
+    await Array.fromAsync(f.model.stream(request, signal))
+    await Array.fromAsync(assistant.stream(request, signal))
+    assert.equal(f.limits.inputTokens, 91904)
+    assert.equal(auxiliary.inputTokens, expected)
+  }
+})
