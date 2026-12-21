@@ -56,7 +56,6 @@ import {
 } from '../stream/chatStreamConversationMessages'
 
 import { createRuntimeState } from './chatSessionFactories'
-import { normalizeStoredNextStepSuggestionCache } from './chatSessionSuggestionCache.pure'
 import { createUsageLedger, usageLedgerPage } from './chatUsageLedger'
 
 // ─── 分页常量 ─────────────────────────────────────────────────────────────────
@@ -425,7 +424,6 @@ export function restoreSessionFromDisk(
     selectedProvider: restoredConversationBackend.selectedProvider,
     selectedModel: restoredConversationBackend.selectedModel,
     turnContexts: normalizeStoredTurnContexts(stored.turnContexts),
-    nextStepSuggestionCache: normalizeStoredNextStepSuggestionCache(stored.nextStepSuggestionCache),
     workerThreads: settleScripts ? withSettledWorkerThreads(workerThreads) : workerThreads,
     activeBranchId: stored.activeBranchId || `main-${stored.createdAt}`,
     isStreaming: false,

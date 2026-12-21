@@ -118,10 +118,10 @@ void test('disabled auxiliary features do not resolve models or read suggestion 
     assert.deepEqual(
       await service.generateSuggestions({
         sessionId: 'session',
-        personId: null,
         locale: 'en-US',
-        phase,
-        transcript: 'conversation',
+        ...(phase === 'new-session'
+          ? { phase, personId: null }
+          : { phase, inputId: 'fixture-input' }),
       }),
       { suggestions: [], memoryCount: 0 }
     )

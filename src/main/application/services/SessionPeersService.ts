@@ -41,7 +41,7 @@ interface SessionPeersOptions {
   catalog(): Promise<VelarHookListSessionsData>
   runtime: Pick<
     ConversationRuntimeApi,
-    'recentTasks' | 'isRunning' | 'subscribeRunOutcome' | 'subscribeRunSettled'
+    'taskBrief' | 'recentTasks' | 'isRunning' | 'subscribeRunOutcome' | 'subscribeRunSettled'
   >
   /** 把一条消息交给界面去投，主进程接下这一轮才回。 */
   deliver(task: PeerTask, signal: AbortSignal): Promise<void>
@@ -84,14 +84,7 @@ export class SessionPeersService implements SessionPeersApi {
     const catalog = await this.options.catalog()
     const context = findPeerContext(catalog, fromSessionId)
     const members = context?.sessions ?? []
-    // 现有寻址范围不变。任务摘要只共享给同文件夹成员和自身，不跨目录披露正文。
-    const folder = catalog.folders.find((entry) =>
-      entry.members.some((member) => member.sessionId === fromSessionId)
-    )
-    const visible = new Set([
-      fromSessionId,
-      ...(folder?.members.map((member) => member.sessionId) ?? []),
-    ])
+    const visible = this.briefScope(catalog, fromSessionId)
     return Promise.all(
       members.map(async (member) => {
         const recentTasks = visible.has(member.sessionId)
@@ -182,9 +175,24 @@ export class SessionPeersService implements SessionPeersApi {
   public forSession(sessionId: string): SessionsSpacePort {
     return {
       list: () => this.list(sessionId),
+      brief: async (to) => {
+        const catalog = await this.options.catalog()
+        const context = findPeerContext(catalog, sessionId)
+        if (!context || !context.sessions.some((member) => member.sessionId === to)) return null
+        if (!this.briefScope(catalog, sessionId).has(to)) return null
+        return this.options.runtime.taskBrief(to)
+      },
       ask: (input, signal) => this.ask(sessionId, input, signal),
       tell: (input, signal) => this.tell(sessionId, input, signal),
     }
+  }
+
+  private briefScope(catalog: VelarHookListSessionsData, fromSessionId: string) {
+    // 现有寻址范围不变。任务摘要只共享给同文件夹成员和自身，不跨目录披露正文。
+    const folder = catalog.folders.find((entry) =>
+      entry.members.some((member) => member.sessionId === fromSessionId)
+    )
+    return new Set([fromSessionId, ...(folder?.members.map((member) => member.sessionId) ?? [])])
   }
 
   private async context(fromSessionId: string): Promise<PeerContext> {

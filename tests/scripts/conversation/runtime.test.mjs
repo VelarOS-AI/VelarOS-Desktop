@@ -775,6 +775,7 @@ async function until(check) {
  */
 function completeFakeHandle(handle) {
   const session = handle.session
+  session.workCheckpoint ??= async () => ({})
   session.getGoal ??= async () => null
   handle.trace ??= async () => ({ branches: [], turns: [], nextAfter: null })
   if (Object.hasOwn(session, 'trace')) {
@@ -963,6 +964,7 @@ async function fixture(t, generate, overrides = {}) {
       configurations++
       return {
         model,
+        assistantModel: overrides.fixtureAssistant,
         confirmationMode: overrides.fixtureConfirmationMode ?? 'standard-open',
       }
     },
@@ -5782,5 +5784,54 @@ test('peer task requires individual approval even in never-ask mode while tell r
   await port.answer(pending.interaction.confirmationId, { approved: false })
   await run.completed
   assert.deepEqual(deliveries, ['update'])
-  assert.equal((await f.runtime.recentTasks('session'))[0].summary, '检查订单')
+  assert.equal((await f.runtime.recentTasks('session'))[0].summary, '')
+})
+
+test('work brief shares one assistant request with next suggestions and survives session close', async (t) => {
+  const requests = []
+  const f = await fixture(
+    t,
+    async function* (input) {
+      yield { type: 'text', text: done(input) }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      suggestionsEnabled: () => true,
+      fixtureAssistant: async () => ({
+        id: 'brief',
+        nativeTools: true,
+        limits: { contextTokens: 32768, inputTokens: 24000, outputTokens: 1024 },
+        estimate: async () => ({ tokens: 600, precision: 'exact', basis: 'fixture' }),
+        async *stream(input) {
+          requests.push(input)
+          yield {
+            type: 'text',
+            text: JSON.stringify({
+              summary: '已交付检查意见',
+              objective: '检查订单',
+              completed: ['已回复'],
+              remaining: ['补验证'],
+              blockers: [],
+              artifacts: [],
+              suggestions: [
+                { title: '验证', reason: '缺少回归证据', prompt: '补验证', confidence: 0.95 },
+              ],
+            }),
+          }
+          yield { type: 'finish', reason: 'stop' }
+        },
+      }),
+    }
+  )
+  const payload = { ...request(f.workspace, '检查订单'), locale: 'zh-CN' }
+  payload.message.messageId = 'brief-input'
+  await f.runtime.resolve('session').submit(payload).completed
+  const [one, two] = await Promise.all(
+    [1, 2].map(() => f.runtime.nextSuggestions('session', 'brief-input', 'zh'))
+  )
+  assert.equal(one[0]?.prompt, '补验证')
+  assert.deepEqual(one, two)
+  assert.equal((await f.runtime.taskBrief('session')).summary, '已交付检查意见')
+  assert.equal(requests.length, 1)
+  assert.deepEqual(await f.runtime.nextSuggestions('session', 'wrong', 'zh'), [])
 })

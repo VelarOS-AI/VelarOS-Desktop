@@ -63,30 +63,18 @@ export function normalizeChatSuggestionDrafts(
     .slice(0, ChatSuggestionLimits[phase])
 }
 
-/** 按场景和界面语言生成建议指令。 */
+/** 按界面语言生成新会话起始建议指令。 */
 export function buildChatSuggestionsSystemPrompt(
-  phase: ChatGenerateSuggestionsRequest['phase'],
   locale: ChatGenerateSuggestionsRequest['locale']
 ): string {
   const language = locale === 'zh-CN' ? 'Simplified Chinese' : 'English'
-  const phaseGuidance =
-    phase === 'new-session'
-      ? [
-          'Suggest a few useful starting tasks supported by the selected person profile or supplied long-term memories.',
-          'A person profile describes expertise and preferences, not an assigned task. Without a selected person, only use intentions supported by multiple memories.',
-          'Do not expose private memory details or pretend certainty.',
-        ]
-      : [
-          'Suggest the most likely useful next actions after the completed assistant turn in the supplied recent conversation.',
-          'Do not repeat work that the assistant already completed. Prefer concrete continuation, verification, review, or follow-up actions.',
-          'Each prompt is shown directly as a one-line composer completion. Make it concise and actionable; do not write a heading plus description inside the prompt.',
-        ]
-
   return [
     'You generate short, optional suggestion cards for a desktop chat composer.',
     `Write in ${language}.`,
-    ...phaseGuidance,
-    `Return up to ${ChatSuggestionLimits[phase]} suggestions ordered by estimated likelihood, highest first.`,
+    'Suggest useful starting tasks supported by the selected person profile or supplied long-term memories.',
+    'A person profile describes expertise and preferences, not an assigned task. Without a selected person, only use intentions supported by multiple memories.',
+    'Do not expose private memory details or pretend certainty.',
+    `Return up to ${ChatSuggestionLimits['new-session']} suggestions ordered by estimated likelihood, highest first.`,
     'Return an empty list when the supplied material supports no useful suggestion.',
     'Each prompt must be a complete first-person user message that can be sent as-is.',
     'Keep titles short, reasons to one short sentence, and confidence between 0 and 1.',
@@ -94,14 +82,24 @@ export function buildChatSuggestionsSystemPrompt(
   ].join('\n')
 }
 
-const ChatGenerateSuggestionsRequestSchema = withSession({
-  personId: z.uuid().nullable(),
-  phase: z.enum(['new-session', 'next-turn']),
+const suggestionScope = {
+  sessionId: RequiredStringSchema,
   locale: z.enum(['zh-CN', 'en-US']),
-  transcript: z.string().max(60_000).optional(),
-  provider: z.string().max(120).optional(),
-  model: z.string().max(300).optional(),
-})
+}
+const ChatGenerateSuggestionsRequestSchema = z.discriminatedUnion('phase', [
+  z.strictObject({
+    ...suggestionScope,
+    phase: z.literal('new-session'),
+    personId: z.uuid().nullable(),
+    provider: z.string().max(120).optional(),
+    model: z.string().max(300).optional(),
+  }),
+  z.strictObject({
+    ...suggestionScope,
+    phase: z.literal('next-turn'),
+    inputId: RequiredStringSchema,
+  }),
+])
 
 export const AssistanceIpcRequestArgSchemas = {
   [IpcChannel.Chat_TranslateThinking]: single(

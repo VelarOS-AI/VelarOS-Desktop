@@ -111,6 +111,7 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
         .digest('hex')
     const stamp = permissionKey(system)
     return {
+      allowBrief: () => permissionKey(this.options.read().system) === stamp,
       allowProjectMemory:
         assistant.enabled &&
         assistant.automaticMemory &&

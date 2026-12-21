@@ -102,7 +102,6 @@ export function createSession(options: CreateSessionOptions = {}): ChatSession {
     messageRunMarkers: [],
     isStreaming: false,
     runtime: createRuntimeState(),
-    nextStepSuggestionCache: null,
     trace: [],
     turnContexts: [],
     workerThreads: [],

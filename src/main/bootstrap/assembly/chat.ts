@@ -48,6 +48,8 @@ export function assembleChat(deps: {
     activity: (sessionId) => velarHookRuntime.sessionExecutionActivity(sessionId),
   })
   const assistanceService = new AssistanceService({
+    nextSuggestions: (sessionId, inputId, language) =>
+      deps.conversationRuntime.nextSuggestions(sessionId, inputId, language),
     config: configService,
     selectModel: deps.selectModel,
     modelResolver: deps.modelResolver,

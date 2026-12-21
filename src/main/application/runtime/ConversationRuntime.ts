@@ -11,11 +11,8 @@ import type {
 } from '@velaros/ipc'
 import type { ChatStreamNoticeEvent, StreamStatePayload } from '@velaros/ipc/protocol'
 
-import {
-  createSessionTaskHistory,
-  type SessionTaskHistoryApi,
-  type SessionsSpacePort,
-} from '@velaros-ai/capabilities/sessions'
+import type { SessionsSpacePort } from '@velaros-ai/capabilities/sessions'
+import { createSessionTaskHistory, type WorkBrief, type BriefSuggestion } from '@velaros-ai/velaros'
 import type { SessionRecentTask } from '@velaros-ai/capabilities/sessions/contracts'
 import { createMemoryConsolidation } from '@velaros-ai/velaros'
 import type { WebSpacePort } from '@velaros-ai/capabilities/web'
@@ -141,6 +138,7 @@ interface ConversationStreamSink {
 
 /** Desktop 为当前 Platform 主聊天提供的依赖。 */
 interface ConversationRuntimeOptions extends WorkspaceSessionOptions {
+  suggestionsEnabled?(): boolean
   scripts?: ConversationWorkspaceOptions['scripts']
   computer?: ComputerControl
   handoff(
@@ -207,6 +205,12 @@ export interface ConversationRuntimeApi {
   /** 订阅每轮运行的结局（做完、失败、停下、等人回答），带着这一轮说的话；返回退订函数。 */
   subscribeRunOutcome(listener: (outcome: ConversationRunOutcome) => void): () => void
   /** 会话眼下有没有在跑。 */
+  taskBrief(sessionId: string): Promise<Nullable<WorkBrief>>
+  nextSuggestions(
+    sessionId: string,
+    inputId: string,
+    language: 'zh' | 'en'
+  ): Promise<BriefSuggestion[]>
   recentTasks(sessionId: string): Promise<SessionRecentTask[]>
   isRunning(sessionId: string): boolean
   /** 分页读取工作笔记目录。 */
@@ -416,6 +420,18 @@ export class ConversationRuntime implements ConversationRuntimeApi {
 
   private readonly taskHistory = createSessionTaskHistory()
 
+  public taskBrief(sessionId: string): Promise<Nullable<WorkBrief>> {
+    return this.taskHistory.detail(this.storage.path(sessionId))
+  }
+
+  public nextSuggestions(
+    sessionId: string,
+    inputId: string,
+    language: 'zh' | 'en'
+  ): Promise<BriefSuggestion[]> {
+    return this.taskHistory.suggestions(this.storage.path(sessionId), inputId, language)
+  }
+
   public recentTasks(sessionId: string): Promise<SessionRecentTask[]> {
     return this.taskHistory.recent(this.storage.path(sessionId))
   }
@@ -609,6 +625,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       authorization.assertCurrent()
       await Promise.allSettled([this.controlOperations.get(sessionId)])
       authorization.assertCurrent()
+      await this.taskHistory.invalidate(this.storage.path(sessionId))
       await this.storage.delete(sessionId)
       this.options.computer?.forgetSession(sessionId)
       authorization.assertCurrent()
@@ -620,7 +637,10 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   public cancelAll(): Promise<void> {
     if (this.cancelling) return this.cancelling
     const runs = [...this.active.values()]
-    this.cancelling = Promise.allSettled(runs.map((run) => run.completed))
+    this.cancelling = Promise.allSettled([
+      ...runs.map((run) => run.completed),
+      this.taskHistory.invalidate(),
+    ])
       .then(() => undefined)
       .finally(() => {
         this.cancelling = undefined
@@ -634,6 +654,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
 
   public close(): Promise<void> {
     this.closing ??= Promise.resolve().then(async () => {
+      await this.taskHistory.close()
       await this.consolidation.close()
       await Promise.allSettled([this.cancelAll(), ...this.controlOperations.values()])
       await Promise.all([...this.postprocessing.keys()].map((id) => this.stopPostprocessing(id)))
@@ -709,7 +730,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         key: 'errors.conversation.noUserMessage',
       })
     const input = toConversationInput(request.message, authorization?.peerSessionId)
-    let finishTask: ReturnType<SessionTaskHistoryApi['begin']> | undefined
     let accept!: () => void
     let reject!: (error: unknown) => void
     const accepted = new Promise<void>((yes, no) => {
@@ -737,11 +757,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           run,
           () => {
             releaseAdmission()
-            finishTask ??= this.taskHistory.begin(
-              this.storage.path(request.sessionId),
-              input.text ?? '',
-              input.origin?.sessionId
-            )
             accept()
           },
           fixedAuthorization
@@ -761,7 +776,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
             Log.tag('ConversationRuntime').warn('未交付改动采集资源释放失败', { error })
           })
         const outcome = run.outcome ?? runOutcome(request, run, 'failed', null)
-        await finishTask?.(outcome.status)
+        await run.brief?.finish(outcome.status, outcome.answer)
         this.active.delete(request.sessionId)
         this.notifyNotesChanged(request.sessionId)
         this.notify(this.settledListeners, request.sessionId, '运行结束通知失败')
@@ -825,6 +840,18 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       save: (id, media) => this.storage.saveMedia(request.sessionId, id, media),
       prepared: async () => {
         await sink.flush()
+        // 媒体生成没有工作树和工作模型，目录只记录运行状态。
+        run.brief = this.taskHistory.begin({
+          directory: this.storage.path(request.sessionId),
+          ledgerDirectory: this.storage.path(request.sessionId),
+          sessionId: request.sessionId,
+          taskId: runId,
+          inputId: request.message.messageId ?? runId,
+          text: '',
+          language: request.locale === 'zh-CN' ? 'zh' : 'en',
+          suggestions: false,
+          authorized: () => false,
+        })
         accept()
       },
     })
@@ -1265,12 +1292,46 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         thinking.flush()
         // 正文预览节流发出；别的事件发出前先把欠的发掉，保持同一回合里正文在脚本卡前面。
         if (event.type !== 'text') text.flush()
-        if (event.type === 'input' && event.source !== 'submit') additionalInput = true
+        if (event.type === 'input' && event.source !== 'submit') {
+          additionalInput = true
+          if (!event.origin && event.text) run.brief?.steer(event.text)
+        }
         if (!admitted && event.type === 'input' && event.source === 'submit') {
           if (!event.origin) submittedRef = event.ref.id
+          const checkpoint = await session.workCheckpoint().catch((error) => {
+            Log.tag('WorkBrief').warn('读取任务身份失败', { error })
+          })
+          run.brief = this.taskHistory.begin({
+            directory: this.storage.path(request.sessionId),
+            ledgerDirectory: dataDir,
+            sessionId: request.sessionId,
+            taskId: checkpoint?.taskId ?? event.ref.id,
+            inputId: request.message.messageId ?? event.ref.id,
+            text: input.text ?? '',
+            origin: input.origin?.sessionId,
+            language: request.locale === 'zh-CN' ? 'zh' : 'en',
+            model: request.requireExactModel ? false : configuration.assistantModel,
+            suggestions: this.options.suggestionsEnabled?.() === true,
+            authorized: () => {
+              authorization.assertCurrent()
+              return (
+                !this.closing &&
+                !this.cancelling &&
+                !this.deleting.has(request.sessionId) &&
+                (configuration.allowBrief?.() ?? true)
+              )
+            },
+          })
+          if (checkpoint) run.brief.checkpoint(checkpoint)
           // input 已是准入事实；取消只能改变后续执行，不能撤回这张回执。
           accept()
           admitted = true
+        }
+        if (run.brief && (event.type === 'turn' || event.type === 'interaction')) {
+          const checkpoint = await session
+            .workCheckpoint()
+            .catch((error) => Log.tag('WorkBrief').warn('读取工作树失败', { error }))
+          if (checkpoint) run.brief.checkpoint(checkpoint)
         }
         if (event.type === 'turn' && !turns.has(event.turnId)) {
           turns.set(event.turnId, event.runId)
@@ -1373,6 +1434,10 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         })
         failure ??= AppError.from(error)
       } finally {
+        const checkpoint = await run.handle?.session
+          .workCheckpoint()
+          .catch((error) => Log.tag('WorkBrief').warn('收尾读取工作树失败', { error }))
+        if (checkpoint) run.brief?.checkpoint(checkpoint)
         scripts.settle()
         agents.settle()
         interactions.settle()
@@ -1565,6 +1630,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     if (!session) return
     try {
       const trace = await session.trace(turnId)
+      run.brief?.trace(trace)
       this.accounting.get(run)?.record(trace)
       this.analytics.get(run)?.record(trace)
       if (trace.requestSummary) {

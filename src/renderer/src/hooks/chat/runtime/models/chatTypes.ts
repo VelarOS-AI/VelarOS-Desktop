@@ -1,7 +1,6 @@
 import type { FeatureSelection } from '@velaros/ipc'
 import type {
   ChatAttachmentMeta,
-  ChatSuggestionItem,
   ExecutionModeId,
   ExecutionTaskStatus,
   ReasoningLevel,
@@ -44,16 +43,6 @@ export interface ChatMessageRunMarker {
   goalMode?: boolean
   goalStatus?: 'active' | 'paused' | 'complete' | 'blocked' | 'cancelled' | 'removed'
   timestamp: number
-}
-
-/**
- * 当前会话最后一轮“下一步建议”的持久化缓存。
- * cacheKey 同时绑定完成轮次、语言和模型配置；任一上下文变化都会触发重新生成。
- */
-export interface ChatSessionNextStepSuggestionCache {
-  cacheKey: string
-  suggestions: ChatSuggestionItem[]
-  generatedAt: number
 }
 
 export interface ChatRuntimeState {
@@ -195,8 +184,6 @@ export interface ChatSession {
   messageRunMarkers: ChatMessageRunMarker[]
   isStreaming: boolean
   runtime: ChatRuntimeState
-  /** 最后一轮下一步建议；随 session manifest 落盘，重新打开会话时直接恢复。 */
-  nextStepSuggestionCache: Nullable<ChatSessionNextStepSuggestionCache>
   trace: ChatTraceEvent[]
   turnContexts: ChatTurnContextSnapshot[]
   workerThreads: ChatWorkerThread[]

@@ -1,3 +1,4 @@
+import type { SessionBriefRunApi } from '@velaros-ai/velaros'
 import type { ChatSendRequest, Person } from '@velaros/ipc'
 import type {
   AppLocale,
@@ -157,6 +158,7 @@ export type ConversationRunConfiguration =
       'model' | 'routeKey' | 'assistantModel' | 'confirmationMode' | 'toolProtocol'
     > & {
       provider: string
+      allowBrief?: () => boolean
       allowProjectMemory?: () => boolean
     })
   | { provider: string; modelId: string; mediaGenerator: MediaGenerationApi }
@@ -174,6 +176,7 @@ export interface ConversationRunOutcome {
 }
 /** 单次运行的资源及当前展示快照。 */
 export interface ActiveConversationRun {
+  brief?: SessionBriefRunApi
   /** 本轮句柄实际使用的私有执行存储身份，选定后不再改变。 */
   contextId?: string
   /** 准入时核验的不可变人员快照，整个运行及其能力装配共用。 */

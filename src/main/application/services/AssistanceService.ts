@@ -41,7 +41,6 @@ const ThinkingTranslationMaxChars = 120_000
 const ThinkingTranslationTimeoutMs = 30_000
 
 const ChatSuggestionsTimeoutMs = 35_000
-const ChatSuggestionTranscriptMaxChars = 60_000
 
 /** 产品辅助任务依赖；Memory 自己决定如何读取和过滤记忆。 */
 export interface AssistanceServiceOptions {
@@ -52,6 +51,11 @@ export interface AssistanceServiceOptions {
   people: Pick<PeopleServiceApi, 'get'>
   requests?: ModelRequestClientApi
   thinkingTranslationTimeoutMs?: number
+  nextSuggestions?(
+    sessionId: string,
+    inputId: string,
+    language: 'zh' | 'en'
+  ): Promise<ChatSuggestionDraftSet['suggestions']>
   readSuggestionMemories?(request: ChatGenerateSuggestionsRequest): SuggestionMemoryContext
 }
 
@@ -135,21 +139,25 @@ export class AssistanceService implements AssistanceServiceApi {
     this.assertAvailable()
     if (!this.options.config.systemConfig.auxiliaryModels.chatSuggestions.enabled)
       return { suggestions: [], memoryCount: 0 }
-    const transcript = payload.transcript?.trim() ?? ''
-    if (payload.phase === 'next-turn' && isBlank(transcript)) {
-      throw userFacingError('VALIDATION', '没有可用于生成下一步建议的对话内容。', {
-        key: 'errors.assistance.suggestionsEmpty',
-      })
+    if (payload.phase === 'next-turn') {
+      const suggestions = this.options.config.systemConfig.auxiliaryModels.assistant.enabled
+        ? await this.options.nextSuggestions?.(
+            payload.sessionId,
+            payload.inputId,
+            payload.locale === 'zh-CN' ? 'zh' : 'en'
+          )
+        : []
+      this.assertAvailable()
+      return {
+        suggestions: normalizeChatSuggestionDrafts('next-turn', { suggestions: suggestions ?? [] }),
+        memoryCount: 0,
+      }
     }
 
     const memories = this.options.readSuggestionMemories?.(payload) ?? { count: 0, content: '' }
 
     // 新会话推荐宁缺毋滥：稳定 Claim 不够时直接返回空，不让模型从零猜用户。
-    if (
-      payload.phase === 'new-session' &&
-      payload.personId === null &&
-      memories.count < MinimumNewSessionSuggestionMemoryCount
-    )
+    if (payload.personId === null && memories.count < MinimumNewSessionSuggestionMemoryCount)
       return { suggestions: [], memoryCount: memories.count }
 
     const draftSet = await this.runAuxiliaryTask({
@@ -169,13 +177,10 @@ export class AssistanceService implements AssistanceServiceApi {
             ? `Selected person profile:\n${JSON.stringify({ name: person.name, specialty: person.specialty, description: person.description, tags: person.tags, skills: person.configuration.instructions, preferences: person.configuration.preferences })}`
             : '',
           memories.count ? `Relevant long-term memories:\n${memories.content}` : '',
-          payload.phase === 'next-turn'
-            ? `Recent conversation:\n${transcript.slice(-ChatSuggestionTranscriptMaxChars)}`
-            : '',
         ].filter((section) => !isBlank(section))
         return this.requests.generateObject<ChatSuggestionDraftSet>({
           endpoint: `chat.suggestions.${payload.phase}`,
-          system: buildChatSuggestionsSystemPrompt(payload.phase, payload.locale),
+          system: buildChatSuggestionsSystemPrompt(payload.locale),
           model,
           modelRequestOptions,
           messages: [{ role: 'user', content: promptSections.join('\n\n') }],

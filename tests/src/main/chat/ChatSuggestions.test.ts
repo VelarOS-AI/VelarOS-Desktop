@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import type { Person } from '@velaros/ipc'
+import { IpcChannel, type Person } from '@velaros/ipc'
 
 import { createModelRequestClient } from '@velaros-ai/velaros/model'
 import { type ModelRequestClientApi, type ModelRequestObjectInput } from '@velaros-ai/velaros/model'
@@ -11,7 +11,10 @@ import type {
   ChatSuggestionDraftSet,
   SuggestionMemoryContext,
 } from '../../../../src/main/domain/rules/AssistanceRules'
-import { ChatSuggestionDraftSetSchema } from '../../../../src/main/domain/rules/AssistanceRules'
+import {
+  AssistanceIpcRequestArgSchemas,
+  ChatSuggestionDraftSetSchema,
+} from '../../../../src/main/domain/rules/AssistanceRules'
 import { ConversationFixturePerson } from '../../../fixtures/conversationPerson'
 
 type RecordedSuggestionRequest = Pick<
@@ -53,13 +56,15 @@ function createSuggestionOwner(
   requestClient: ModelRequestClientApi,
   memories: SuggestionMemoryContext,
   configured = true,
-  person?: Person
+  person?: Person,
+  nextSuggestions?: () => Promise<ChatSuggestionDraftSet['suggestions']>
 ): AssistanceService {
   // 夹具仅实现本场景的配置和模型解析入口；模型请求经真实产品 owner 拼装。
   const config: any = {
     chatConfig: { provider: 'openai', model: 'fixture-model' },
     systemConfig: {
       auxiliaryModels: {
+        assistant: { enabled: true },
         chatSuggestions: {
           enabled: true,
           provider: configured ? 'openai' : '',
@@ -92,12 +97,13 @@ function createSuggestionOwner(
     assertAccess: () => {},
     modelResolver,
     requests: requestClient,
+    nextSuggestions,
     readSuggestionMemories: () => memories,
   })
 }
 
 void describe('chat suggestion request ownership', () => {
-  void test('each scene requests its actual card limit and keeps ranked, trimmed, distinct suggestions', async () => {
+  void test('starter generation and brief reading keep ranked, trimmed, distinct suggestions', async () => {
     const response = ChatSuggestionDraftSetSchema.parse({
       suggestions: [
         { title: ' ', prompt: 'empty title', reason: 'reason', confidence: 1 },
@@ -116,13 +122,19 @@ void describe('chat suggestion request ownership', () => {
       ['next-turn', 3],
     ] as const) {
       const client = new SuggestionRequestRecorder(response)
-      const owner = createSuggestionOwner(client.client, memoryContext(5))
+      const owner = createSuggestionOwner(
+        client.client,
+        memoryContext(5),
+        true,
+        undefined,
+        async () => response.suggestions
+      )
       const result = await owner.generateSuggestions({
         sessionId: 'session',
-        personId: null,
         locale: 'en-US',
-        phase,
-        transcript: 'completed turn',
+        ...(phase === 'new-session'
+          ? { phase, personId: null }
+          : { phase, inputId: 'completed-turn' }),
       })
       assert.deepEqual(
         result.suggestions.map((entry) => entry.prompt),
@@ -131,6 +143,11 @@ void describe('chat suggestion request ownership', () => {
       assert.equal(result.suggestions[0]?.title, 'First')
       assert.equal(result.suggestions[0]?.reason, 'Check the change')
       assert.equal(result.suggestions[0]?.confidence, 0.9)
+      if (phase === 'next-turn') {
+        assert.equal(client.requests.length, 0)
+        await owner.close()
+        continue
+      }
       assert.ok(client.requests[0]!.system.includes(`Return up to ${limit} suggestions`))
       assert.ok(client.requests[0]!.system.includes('Return an empty list'))
       await owner.close()
@@ -139,44 +156,52 @@ void describe('chat suggestion request ownership', () => {
 
   for (const locale of ['zh-CN', 'en-US'] as const) {
     for (const phase of ['new-session', 'next-turn'] as const) {
-      void test(`${locale} ${phase} carries the scene prompt, memories and output schema`, async () => {
-        const client = new SuggestionRequestRecorder()
-        const owner = createSuggestionOwner(client.client, memoryContext(5))
-        assert.deepEqual(
-          await owner.generateSuggestions({
-            sessionId: 'fixture-session',
-            personId: null,
-            locale,
-            phase,
-            transcript: 'fixture conversation',
-          }),
-          { suggestions: [], memoryCount: 5 }
-        )
-        const [request] = client.requests
-        assert.ok(request)
-        assert.equal(request.endpoint, `chat.suggestions.${phase}`)
-        assert.ok(
-          request.system.includes(
-            `Write in ${locale === 'zh-CN' ? 'Simplified Chinese' : 'English'}.`
+      void test(
+        phase === 'next-turn'
+          ? `${locale} reads the brief without a model request`
+          : `${locale} starter uses memories and output schema`,
+        async () => {
+          const client = new SuggestionRequestRecorder()
+          const owner = createSuggestionOwner(client.client, memoryContext(5))
+          assert.deepEqual(
+            await owner.generateSuggestions({
+              sessionId: 'fixture-session',
+              locale,
+              ...(phase === 'new-session'
+                ? { phase, personId: null }
+                : { phase, inputId: 'fixture-input' }),
+            }),
+            { suggestions: [], memoryCount: phase === 'next-turn' ? 0 : 5 }
           )
-        )
-        assert.ok(
-          request.system.includes(
-            phase === 'new-session'
-              ? 'Without a selected person, only use intentions supported by multiple memories.'
-              : 'Do not repeat work that the assistant already completed.'
+          if (phase === 'next-turn') {
+            assert.equal(client.requests.length, 0)
+            await owner.close()
+            return
+          }
+          const [request] = client.requests
+          assert.ok(request)
+          assert.equal(request.endpoint, `chat.suggestions.${phase}`)
+          assert.ok(
+            request.system.includes(
+              `Write in ${locale === 'zh-CN' ? 'Simplified Chinese' : 'English'}.`
+            )
           )
-        )
-        assert.equal(request.schemaName, 'ChatSuggestionSet')
-        assert.equal(request.maxRetries, 0)
-        assert.equal(request.model, 'fixture-model')
-        assert.deepEqual(request.modelRequestOptions, { requestPolicy: { temperature: 0.3 } })
-        assert.ok(request.abortSignal instanceof AbortSignal)
-        const content = request.messages[0]?.content
-        assert.equal(typeof content, 'string')
-        assert.ok(String(content).includes('claim-0 summary'))
-        assert.equal(String(content).includes('fixture conversation'), phase === 'next-turn')
-      })
+          assert.ok(
+            request.system.includes(
+              'Without a selected person, only use intentions supported by multiple memories.'
+            )
+          )
+          assert.equal(request.schemaName, 'ChatSuggestionSet')
+          assert.equal(request.maxRetries, 0)
+          assert.equal(request.model, 'fixture-model')
+          assert.deepEqual(request.modelRequestOptions, { requestPolicy: { temperature: 0.3 } })
+          assert.ok(request.abortSignal instanceof AbortSignal)
+          const content = request.messages[0]?.content
+          assert.equal(typeof content, 'string')
+          assert.ok(String(content).includes('claim-0 summary'))
+          assert.equal(String(content).includes('fixture-input'), false)
+        }
+      )
     }
   }
 
@@ -218,4 +243,19 @@ void describe('chat suggestion request ownership', () => {
     assert.ok(String(client.requests[0]?.messages[0]?.content).includes(person.name))
     await owner.close()
   })
+})
+
+void test('next-turn IPC accepts only a scoped input, never history or model selection', () => {
+  const schema = AssistanceIpcRequestArgSchemas[IpcChannel.Chat_GenerateSuggestions]
+  const scope = { sessionId: 'session', locale: 'zh-CN', phase: 'next-turn' }
+  const request = { ...scope, inputId: 'message' }
+  assert.ok(schema.safeParse([request]).success)
+  for (const invalid of [
+    scope,
+    { ...request, transcript: 'old transcript' },
+    { ...request, provider: 'openai' },
+    { ...request, model: 'obsolete' },
+  ]) {
+    assert.equal(schema.safeParse([invalid]).success, false)
+  }
 })

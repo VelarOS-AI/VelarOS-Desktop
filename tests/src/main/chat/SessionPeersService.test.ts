@@ -45,7 +45,15 @@ function fixture(loadCatalog = async (): Promise<VelarHookListSessionsData> => c
   const service = new SessionPeersService({
     catalog: loadCatalog,
     runtime: {
-      recentTasks: async (id) => [{ summary: id, startedAt: 1, status: 'completed' }],
+      taskBrief: async (id) => ({
+        summary: id,
+        objective: '查账',
+        completed: [],
+        remaining: [],
+        blockers: [],
+        artifacts: [],
+      }),
+      recentTasks: async (id) => [{ summary: id, startedAt: 1, stale: false, status: 'completed' }],
       isRunning: (sessionId) => running.has(sessionId),
       subscribeRunSettled: (listener) => {
         settled.add(listener)
@@ -109,21 +117,21 @@ void test('list spans the visible directory and reports identity, title and live
   assert.deepEqual(await f.service.list('p1'), [
     {
       id: 'p1',
-      recentTasks: [{ summary: 'p1', startedAt: 1, status: 'completed' }],
+      recentTasks: [{ summary: 'p1', startedAt: 1, stale: false, status: 'completed' }],
       title: '项目开发',
       running: false,
       self: true,
     },
     {
       id: 'b1',
-      recentTasks: [{ summary: 'b1', startedAt: 1, status: 'completed' }],
+      recentTasks: [{ summary: 'b1', startedAt: 1, stale: false, status: 'completed' }],
       title: '网页办公',
       running: true,
       self: false,
     },
     {
       id: 's1',
-      recentTasks: [{ summary: 's1', startedAt: 1, status: 'completed' }],
+      recentTasks: [{ summary: 's1', startedAt: 1, stale: false, status: 'completed' }],
       title: '日常任务',
       running: false,
       self: false,
@@ -131,6 +139,8 @@ void test('list spans the visible directory and reports identity, title and live
     { id: 'x1', recentTasks: [], title: '日常任务', running: false, self: false },
   ])
   assert.deepEqual(await f.service.list('nobody'), [])
+  assert.equal((await f.service.forSession('p1').brief('b1'))?.summary, 'b1')
+  assert.equal(await f.service.forSession('p1').brief('x1'), null)
 })
 
 void test('an independent conversation is listed without a fabricated folder', async () => {

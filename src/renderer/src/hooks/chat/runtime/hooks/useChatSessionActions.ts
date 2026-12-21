@@ -140,9 +140,7 @@ export function useChatSessionActions({
       setChatState((state) => ({
         ...state,
         sessions: state.sessions.map((session) =>
-          session.id === id
-            ? { ...session, personId, nextStepSuggestionCache: null, updatedAt: Date.now() }
-            : session
+          session.id === id ? { ...session, personId, updatedAt: Date.now() } : session
         ),
       }))
     },

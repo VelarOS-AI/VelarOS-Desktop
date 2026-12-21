@@ -59,17 +59,23 @@ export interface ChatTranslateThinkingRequest {
   model?: string
 }
 
-export interface ChatGenerateSuggestionsRequest {
+export type ChatGenerateSuggestionsRequest = {
   sessionId: string
-  /** 发送前的明确人员选择；null 为基础会话，不读取旧执行绑定。 */
-  personId: Nullable<string>
-  phase: 'new-session' | 'next-turn'
   locale: AppLocale
-  /** next-turn only：renderer 已裁剪并序列化的最近对话。 */
-  transcript?: string
-  provider?: ChatProviderId
-  model?: string
-}
+} & (
+  | {
+      phase: 'new-session'
+      /** 发送前的明确人员选择；null 为基础会话，不读取旧执行绑定。 */
+      personId: Nullable<string>
+      provider?: ChatProviderId
+      model?: string
+    }
+  | {
+      phase: 'next-turn'
+      /** 已收尾的提交身份，只用于查询本轮工作简报。 */
+      inputId: string
+    }
+)
 
 export interface ChatGenerateSuggestionsResponse {
   suggestions: ChatSuggestionItem[]

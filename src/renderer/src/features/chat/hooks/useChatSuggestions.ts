@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react'
-import type { AppLocale, ChatSuggestionItem } from '@velaros/ipc/protocol'
+import {
+  isConversationTurnInputMessage,
+  type AppLocale,
+  type ChatSuggestionItem,
+} from '@velaros/ipc/protocol'
 
 import { isFalse, Log, toOptional } from '@velaros-ai/velaros/core'
 import { Result } from '@velaros-ai/velaros/core/result'
@@ -10,18 +14,12 @@ import {
 } from '@shared/DesktopModelCatalog'
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@/hooks/chat/config/useChatConfig'
-import { updateChatSession, useChatStore } from '@/hooks/chat/runtime/models/chatStore'
+import { useChatStore } from '@/hooks/chat/runtime/models/chatStore'
 import type { ChatRuntimeState, ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
-import {
-  buildNextStepSuggestionCacheKey,
-  createNextStepSuggestionCache,
-  resolveNextStepSuggestionCache,
-} from '@/hooks/chat/state/session/chatSessionSuggestionCache.pure'
 import { rendererIpc } from '@/ipc'
 import { resolveEffectiveProviderModelSelection } from '@/utils/model/modelOptions.utils'
 
 import { clearChatSuggestionItems } from './chatSuggestionState.pure'
-import { buildChatSuggestionTranscript } from './chatSuggestionTranscript.pure'
 
 const log = Log.tag('chat-suggestions')
 const responseCache = new Map<string, ChatSuggestionItem[]>()
@@ -80,12 +78,12 @@ export function useChatSuggestions({
     selection?.model,
   ].join(':')
   const [landing, setLanding] = useState<ChatSuggestionItem[]>([])
-  const [followUp, setFollowUp] = useState<ChatSuggestionItem[]>([])
+  const [followUp, setFollowUp] = useState<{ key: string; suggestions: ChatSuggestionItem[] }>()
   const [selectedFollowUpId, setSelectedFollowUpId] = useState<Nullable<string>>(null)
 
   useEffect(() => {
     setLanding(clearChatSuggestionItems)
-    setFollowUp(clearChatSuggestionItems)
+    setFollowUp(undefined)
     setSelectedFollowUpId(null)
   }, [currentSession.id, currentSession.personId])
 
@@ -145,104 +143,67 @@ export function useChatSuggestions({
     modelConfigKey,
   ])
 
+  const inputId = messages.findLast(isConversationTurnInputMessage)?.id
+  const followUpKey = JSON.stringify([
+    currentSession.id,
+    inputId,
+    locale,
+    runtime.lastRunFinishedAt,
+  ])
+  const followUpEnabled =
+    !!chatSuggestionConfig?.enabled && !!modelProvider.auxiliaryModels?.assistant.enabled
   useEffect(() => {
-    const finishedAt = runtime.lastRunFinishedAt
-    if (!enabled || isStreaming || runtime.status !== 'completed' || !finishedAt) {
-      setFollowUp(clearChatSuggestionItems)
-      setSelectedFollowUpId(null)
-      return
-    }
-
-    const transcript = buildChatSuggestionTranscript(messages)
-    if (!transcript.trim()) return
-
-    const cacheKey = buildNextStepSuggestionCacheKey({
-      sessionId: currentSession.id,
-      personId: currentSession.personId,
-      finishedAt,
-      locale,
-      selectedProvider: currentSession.selectedProvider,
-      selectedModel: currentSession.selectedModel,
-      modelConfigKey,
-    })
-    setFollowUp(clearChatSuggestionItems)
+    setFollowUp(undefined)
     setSelectedFollowUpId(null)
-    const applySuggestions = (suggestions: ChatSuggestionItem[]): void => {
-      setFollowUp(suggestions)
-      // 每一轮新建议默认都不选中；只有用户按 Tab 或点击完成提示词后才进入选中态。
-      setSelectedFollowUpId(null)
-    }
-    const persisted = resolveNextStepSuggestionCache(
-      currentSession.nextStepSuggestionCache,
-      cacheKey
+    if (
+      !followUpEnabled ||
+      !diskSessionHydrated ||
+      isStreaming ||
+      runtime.status !== 'completed' ||
+      !runtime.lastRunFinishedAt ||
+      !inputId
     )
-    if (persisted) {
-      responseCache.set(cacheKey, persisted)
-      applySuggestions(persisted)
       return
-    }
-
-    const cached = responseCache.get(cacheKey)
-    if (cached) {
-      applySuggestions(cached)
-      return
-    }
-    // 启动时先让完整磁盘会话水合；否则旧会话首屏请求的结果可能被随后的全量恢复覆盖。
-    if (!diskSessionHydrated) return
-
     let active = true
     void rendererIpc.chat
       .generateChatSuggestions({
         sessionId: currentSession.id,
-        personId: currentSession.personId,
         phase: 'next-turn',
         locale,
-        transcript,
-        provider: toOptional(currentSession.selectedProvider),
-        model: currentSession.selectedModel || undefined,
+        inputId,
       })
       .then((result) => {
-        const suggestions = Result.unwrap(result).suggestions
-        responseCache.set(cacheKey, suggestions)
-        const suggestionCache = createNextStepSuggestionCache(cacheKey, suggestions, Date.now())
-        updateChatSession(currentSession.id, (session) => {
-          // 请求返回时会话可能已经开始了下一轮；旧轮次的建议不能覆盖新轮次缓存。
-          if (
-            session.runtime.lastRunFinishedAt !== finishedAt ||
-            session.personId !== currentSession.personId
-          )
-            return session
-          return { ...session, nextStepSuggestionCache: suggestionCache }
-        })
-        if (!active) return
-        applySuggestions(suggestions)
+        if (active)
+          setFollowUp({ key: followUpKey, suggestions: Result.unwrap(result).suggestions })
       })
       .catch((error) => {
-        if (active) log.debug('下一步建议生成失败，跳过推荐抽屉', { error })
+        if (active) log.debug('读取工作简报建议失败', { error })
       })
-
     return () => {
       active = false
     }
   }, [
     currentSession.id,
     currentSession.personId,
-    currentSession.selectedModel,
-    currentSession.selectedProvider,
-    currentSession.nextStepSuggestionCache,
     diskSessionHydrated,
-    enabled,
+    followUpEnabled,
+    followUpKey,
+    inputId,
     isStreaming,
     locale,
-    messages,
-    modelConfigKey,
     runtime.lastRunFinishedAt,
     runtime.status,
   ])
 
   return {
     landing,
-    followUp,
+    followUp:
+      followUpEnabled &&
+      !isStreaming &&
+      runtime.status === 'completed' &&
+      followUp?.key === followUpKey
+        ? followUp.suggestions
+        : [],
     selectedFollowUpId,
     selectFollowUp: setSelectedFollowUpId,
   }
