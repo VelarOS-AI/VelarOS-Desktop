@@ -16,25 +16,15 @@ export interface ChatConfig {
 }
 
 type AuxiliaryModelProviderTarget = '' | ChatProviderId
-/** 辅助任务模型可在数据目录的配置文件覆盖，缺省跟随当前聊天。 */
-export const AuxiliaryModelTaskIds = [
-  'thinkingTranslation',
-  'chatSuggestions',
-  'assistant',
-] as const
-export type AuxiliaryModelTaskId = (typeof AuxiliaryModelTaskIds)[number]
-
+/** 所有辅助任务共享的模型。供应商和模型留空时跟随会话主模型。 */
 export interface AuxiliaryModelConfig {
-  /** 仅项目助手可使用。省略即未授权。 */
-  automaticMemory?: boolean
-  /** 设置页控制辅助任务是否执行。 */
   enabled: boolean
-  /** 与 model 一起填写时覆盖当前聊天供应商。 */
   provider: AuxiliaryModelProviderTarget
-  /** 与 provider 一起填写时覆盖当前聊天模型。 */
   model: string
+  /** 允许将项目约定写入项目记忆。 */
+  automaticMemory: boolean
+  thinkingTranslation: boolean
 }
-export type AuxiliaryModelConfigs = Record<AuxiliaryModelTaskId, AuxiliaryModelConfig>
 
 /** 浏览器偏好；内部与外部页面由执行会话的资源装配决定。 */
 export interface DesktopBrowserConfig {
@@ -69,7 +59,7 @@ export type DesktopUpdatePolicy = 'optional' | 'required'
 export interface SystemConfig {
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   openRouter: OpenRouterRoutingConfig
-  auxiliaryModels: AuxiliaryModelConfigs
+  auxiliaryModel: AuxiliaryModelConfig
   memory: SystemMemoryConfig
   advancedRuntime: SystemAdvancedRuntimeConfig
 }

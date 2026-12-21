@@ -63,13 +63,10 @@ function createSuggestionOwner(
   const config: any = {
     chatConfig: { provider: 'openai', model: 'fixture-model' },
     systemConfig: {
-      auxiliaryModels: {
-        assistant: { enabled: true },
-        chatSuggestions: {
-          enabled: true,
-          provider: configured ? 'openai' : '',
-          model: configured ? 'fixture-model' : '',
-        },
+      auxiliaryModel: {
+        enabled: true,
+        provider: configured ? 'openai' : '',
+        model: configured ? 'fixture-model' : '',
       },
     },
   }

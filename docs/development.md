@@ -99,9 +99,9 @@ AI 模型设置提供同级的 OpenAI-compatible Gateway（Chat Completions）�
 
 Codex CLI 预设的推理、凭据校验和模型目录请求都使用 Desktop 的系统代理传输。
 
-「AI 模型 → 辅助模型功能 → 辅助模型」默认开启并跟随每轮主模型，可从已配置的供应商目录选择独立模型。选择和开关保存在 `system.auxiliaryModels.assistant`，下一次提交读取新配置。选择「跟随主模型」清空 provider 和 model。关闭后仅保留规则交接，后台任务不会改变聊天的运行阶段。项目约定自动保存需单独开启 `automaticMemory`，仅用于已启用记忆、单项目绑定、同供应商的普通用户提交。不会自动写入人员或个人账户。自动约定经用户明确更正后可更新，撤回、过期或预留期间停止召回，用户手工编辑与删除优先。活动和只读会话共用会话目录中的记忆用量回执，按任务调用 `taskLedger()` 查看。
+「AI 模型 → 辅助模型功能 → 辅助模型」默认开启并跟随每轮主模型，可从已配置的供应商目录选择独立模型。选择和开关保存在 `system.auxiliaryModel`，下一次提交读取新配置。选择「跟随主模型」清空 provider 和 model。关闭后仅保留规则交接，后台任务不会改变聊天的运行阶段。项目约定自动保存 `automaticMemory` 默认开启，可在辅助模型下关闭，仅用于已启用记忆、单项目绑定、同供应商的普通用户提交。不会自动写入人员或个人账户。自动约定经用户明确更正后可更新，撤回、过期或预留期间停止召回，用户手工编辑与删除优先。活动和只读会话共用会话目录中的记忆用量回执，按任务调用 `taskLedger()` 查看。
 
-自动翻译和下一步建议默认关闭，可在「AI 模型 → 辅助模型功能」分别开启或关闭，开关通过各任务的 `enabled` 保存并同步到已打开的会话。开启后使用当前会话选择的聊天模型及其供应商凭据。需要单独覆盖时，在数据根的 `config/settings.json` 中设置 `system.auxiliaryModels.thinkingTranslation` 或 `system.auxiliaryModels.chatSuggestions` 的 `provider` 与 `model`；两个值均填写时采用该覆盖。空值沿用当前聊天。工具调用协议可在同文件的 `system.advancedRuntime.toolProtocol` 配置为 `auto`、`tools` 或 `text`。
+新会话建议、工作简报中的下一步建议、上下文整理、自动翻译和项目记忆整理共用辅助模型。关闭辅助模型后不再生成建议。自动翻译由 `thinkingTranslation` 控制，默认关闭。工具调用协议可在同文件的 `system.advancedRuntime.toolProtocol` 配置为 `auto`、`tools` 或 `text`。
 
 新会话建议最多四条，下一步建议最多三条；提示与展示使用相同上限，材料不足时可以返回空列表。结构化输出由 schema 校验，展示只负责修剪空白、排序和去重。
 

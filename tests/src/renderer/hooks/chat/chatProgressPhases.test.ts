@@ -32,6 +32,21 @@ void test('execution and thinking have distinct labels, and accepting a turn doe
   )
 })
 
+void test('context compression and output retries replace stale connection progress', () => {
+  let session = createSession({ id: 'compression' })
+  session = applyStreamStateToSession(session, { kind: 'reconnecting', attempt: 1 }).session
+  for (const [teamPhase, detail] of [
+    ['collecting-context', '正在压缩上下文'],
+    ['retrying-output', '正在调整输出长度并重试'],
+    ['researching', '思考中'],
+  ] as const) {
+    session = applyStreamStateToSession(session, { kind: 'phase', teamPhase }).session
+    const runtime = projectConversationRuntimeForUi(session.runtime)
+    assert.equal(runtime.connectionRetryAttempt, null)
+    assert.equal(getChatStatusMeta(runtime, 'zh-CN', desktopConversationTranslator).detail, detail)
+  }
+})
+
 void test('recovery attempts replace round labels and clear after an accepted response', () => {
   let session = createSession({ id: 'recovering' })
   session = applyStreamStateToSession(session, { kind: 'turn-start', turn: 1 }).session

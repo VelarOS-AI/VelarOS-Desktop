@@ -47,12 +47,12 @@ export function useChatSuggestions({
   isStreaming,
 }: UseChatSuggestionsOptions): ChatSuggestionsState {
   const { modelProvider } = useAppConfig()
-  const chatSuggestionConfig = modelProvider.auxiliaryModels?.chatSuggestions
+  const assistant = modelProvider.auxiliaryModel
   const diskSessionHydrated = useChatStore((state) => state.diskSessionHydrated)
   const { config: chatConfig } = useChatConfig()
   const selection =
-    chatSuggestionConfig && isDesktopAuxiliaryModelConfigured(chatSuggestionConfig)
-      ? chatSuggestionConfig
+    assistant && isDesktopAuxiliaryModelConfigured(assistant)
+      ? assistant
       : resolveEffectiveProviderModelSelection({
           config: chatConfig,
           providerRuntimeConfigs: modelProvider.providerRuntimeConfigs,
@@ -60,7 +60,7 @@ export function useChatSuggestions({
           selectedModel: currentSession.selectedModel,
         })
   const enabled =
-    !!chatSuggestionConfig?.enabled &&
+    !!assistant?.enabled &&
     modelProvider.isReady &&
     !!selection &&
     listDesktopModelProviderPresets(modelProvider.providerRuntimeConfigs).some(
@@ -72,8 +72,8 @@ export function useChatSuggestions({
         )
     )
   const modelConfigKey = [
-    chatSuggestionConfig?.provider,
-    chatSuggestionConfig?.model,
+    assistant?.provider,
+    assistant?.model,
     selection?.provider,
     selection?.model,
   ].join(':')
@@ -150,8 +150,7 @@ export function useChatSuggestions({
     locale,
     runtime.lastRunFinishedAt,
   ])
-  const followUpEnabled =
-    !!chatSuggestionConfig?.enabled && !!modelProvider.auxiliaryModels?.assistant.enabled
+  const followUpEnabled = !!assistant?.enabled && modelProvider.isReady
   useEffect(() => {
     setFollowUp(undefined)
     setSelectedFollowUpId(null)
@@ -196,7 +195,7 @@ export function useChatSuggestions({
   ])
 
   return {
-    landing,
+    landing: enabled ? landing : [],
     followUp:
       followUpEnabled &&
       !isStreaming &&

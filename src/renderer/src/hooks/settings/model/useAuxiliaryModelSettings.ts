@@ -1,5 +1,3 @@
-import { AuxiliaryModelTaskIds } from '@velaros/ipc'
-
 import type { AuxiliaryModelSettingsCardProps } from '@/components/business/model/AuxiliaryModelSettingsCard'
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useChatProviderModelCatalogs } from '@/hooks/chat/composer/useChatProviderModelCatalogs'
@@ -13,8 +11,13 @@ import { useI18n } from '@/i18n/core/I18nContext'
 /** 辅助任务的开关使用统一配置写路径，已打开的会话同步更新。 */
 export function useAuxiliaryModelSettings(): AuxiliaryModelSettingsCardProps {
   const { t } = useI18n()
-  const { auxiliaryModels, isReady, providerRuntimeConfigs, setAuxiliaryModelConfig } =
-    useAppConfig().modelProvider
+  const { modelProvider, memory } = useAppConfig()
+  const {
+    auxiliaryModel: current,
+    isReady,
+    providerRuntimeConfigs,
+    setAuxiliaryModelConfig,
+  } = modelProvider
   const managedModels = useCloudManagedModelConfigs()
   const { catalogs } = useChatProviderModelCatalogs({ providerRuntimeConfigs })
   const providers = buildAvailableProviderModelOptions({
@@ -50,7 +53,6 @@ export function useAuxiliaryModelSettings(): AuxiliaryModelSettingsCardProps {
       ]
     })
   })
-  const current = auxiliaryModels?.assistant
   const value =
     current?.provider && current.model
       ? JSON.stringify([current.provider, current.model])
@@ -63,35 +65,40 @@ export function useAuxiliaryModelSettings(): AuxiliaryModelSettingsCardProps {
     options.push({ value, label: current.provider + ' / ' + current.model })
 
   return {
-    memory: {
-      label: t('settings.assistantMemory'),
-      enabled: !!current?.automaticMemory,
-      onChange: (automaticMemory) => {
-        void setAuxiliaryModelConfig('assistant', { automaticMemory })
+    assistant: {
+      label: t('settings.assistantModel'),
+      description: t('settings.assistantModelHint'),
+      enabled: !!current?.enabled,
+      disabled: !isReady,
+      onChange: (enabled) => {
+        void setAuxiliaryModelConfig({ enabled })
       },
-    },
-    assistantModel: {
       value,
       options,
-      onChange: (next): void => {
+      onSelect: (next) => {
         const chosen = choices.find((item) => item.value === next)
         if (!chosen && next !== 'follow') return
-        void setAuxiliaryModelConfig('assistant', {
+        void setAuxiliaryModelConfig({
           provider: chosen?.provider ?? '',
           model: chosen?.model ?? '',
         })
       },
     },
-    items: AuxiliaryModelTaskIds.map((taskId) => ({
-      taskId,
-      title: t(`settings.auxiliaryModelTask.${taskId}.label`),
-      description: t(`settings.auxiliaryModelTask.${taskId}.hint`),
-      enabled: auxiliaryModels?.[taskId].enabled ?? false,
-      disabled: !isReady,
-      enabledLabel: t(`settings.auxiliaryModelTask.${taskId}.enabledLabel`),
-      onEnabledChange: (enabled: boolean): void => {
-        void setAuxiliaryModelConfig(taskId, { enabled })
+    memory: {
+      label: t('settings.assistantMemory'),
+      enabled: !!memory.config?.enabled && !!current?.automaticMemory,
+      disabled: !isReady || !memory.config?.enabled,
+      onChange: (automaticMemory) => {
+        void setAuxiliaryModelConfig({ automaticMemory })
       },
-    })),
+    },
+    translation: {
+      label: t('settings.assistantTranslation'),
+      enabled: !!current?.thinkingTranslation,
+      disabled: !isReady,
+      onChange: (thinkingTranslation) => {
+        void setAuxiliaryModelConfig({ thinkingTranslation })
+      },
+    },
   }
 }

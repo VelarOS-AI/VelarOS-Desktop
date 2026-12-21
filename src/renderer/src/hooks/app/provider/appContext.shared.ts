@@ -1,7 +1,5 @@
 import type {
-  AuxiliaryModelConfigs,
   AuxiliaryModelConfig,
-  AuxiliaryModelTaskId,
   DesktopBrowserConfig,
   SystemAdvancedRuntimeConfig,
   SystemMemoryConfig,
@@ -42,11 +40,8 @@ export interface AppConfigDomainStatus {
 interface AppConfigModelProviderContextValue extends AppConfigDomainStatus {
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   openRouter: Nullable<OpenRouterRoutingConfig>
-  auxiliaryModels: Nullable<AuxiliaryModelConfigs>
-  setAuxiliaryModelConfig: (
-    taskId: AuxiliaryModelTaskId,
-    patch: Partial<AuxiliaryModelConfig>
-  ) => Promise<Result<void>>
+  auxiliaryModel: Nullable<AuxiliaryModelConfig>
+  setAuxiliaryModelConfig: (patch: Partial<AuxiliaryModelConfig>) => Promise<Result<void>>
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
   setProviderRuntimeConfig: (
     provider: AgentProviderRuntimeConfig['provider'],

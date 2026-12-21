@@ -999,23 +999,9 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     modelGroupAuxiliaryHint: 'The assistant follows the main model by default.',
     assistantMemory: 'Automatically save project conventions to project memory',
     assistantFollowMain: 'Follow main model',
-    auxiliaryModelTask: {
-      assistant: {
-        label: 'Assistant model',
-        hint: 'Summarize history in the background to retain progress and key evidence.',
-        enabledLabel: 'Enable assistant model',
-      },
-      thinkingTranslation: {
-        label: 'Auto-translate thinking',
-        hint: 'Translates model reasoning into the interface language.',
-        enabledLabel: 'Auto-translate thinking',
-      },
-      chatSuggestions: {
-        label: 'Next-step suggestions',
-        hint: 'The selected model creates new-chat starters. The assistant model suggests follow-ups from each work brief.',
-        enabledLabel: 'Enable next-step suggestions',
-      },
-    },
+    assistantModel: 'Assistant model',
+    assistantModelHint: 'Compacts context, updates work briefs and suggests next steps.',
+    assistantTranslation: 'Auto-translate thinking',
     permissionSystemGroupTitle: 'System permissions',
     permissionSystemGroupDescription:
       'System-level permissions this app needs. Click "Request access", then allow this app in System Settings.',

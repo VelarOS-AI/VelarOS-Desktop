@@ -76,7 +76,7 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
       ...systemStatus,
       providerRuntimeConfigs: runtimeConfig?.providerRuntimeConfigs ?? [],
       openRouter: runtimeConfig?.openRouter ?? null,
-      auxiliaryModels: runtimeConfig?.auxiliaryModels ?? null,
+      auxiliaryModel: runtimeConfig?.auxiliaryModel ?? null,
       setAuxiliaryModelConfig: appConfigActions.setAuxiliaryModelConfig,
       setOpenRouterConfig: appConfigActions.setOpenRouterConfig,
       setProviderRuntimeConfig: appConfigActions.setProviderRuntimeConfig,

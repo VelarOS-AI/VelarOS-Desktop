@@ -96,9 +96,7 @@ const assistance = new AssistanceService({
   assertAccess: () => sessionAccess.assertAuthenticated(),
   config: {
     systemConfig: {
-      auxiliaryModels: {
-        thinkingTranslation: { enabled: true, provider: 'openai', model: 'test' },
-      },
+      auxiliaryModel: { enabled: true, thinkingTranslation: true, provider: 'openai', model: 'test' },
     },
     modelProviders: { findRuntimeConfig: () => ({ apiKey: '', baseURL: '' }) },
   },

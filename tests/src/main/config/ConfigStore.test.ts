@@ -30,14 +30,15 @@ function fixture(t: TestContext) {
 void test('configuration uses real files, atomic snapshots and private file permissions', (t) => {
   const f = fixture(t)
   const first = f.store.store
-  first.system.auxiliaryModels.thinkingTranslation.model = 'value'
+  first.system.auxiliaryModel.provider = 'openai'
+  first.system.auxiliaryModel.model = 'value'
   f.store.writeStore(first)
-  first.system.auxiliaryModels.thinkingTranslation.model = 'mutated elsewhere'
-  assert.equal(f.store.store.system.auxiliaryModels.thinkingTranslation.model, 'value')
+  first.system.auxiliaryModel.model = 'mutated elsewhere'
+  assert.equal(f.store.store.system.auxiliaryModel.model, 'value')
   const disk = f.read()
-  disk.system.auxiliaryModels.thinkingTranslation.model = 'manual-edit'
+  disk.system.auxiliaryModel.model = 'manual-edit'
   writeFileSync(f.filePath, JSON.stringify(disk))
-  assert.equal(f.store.store.system.auxiliaryModels.thinkingTranslation.model, 'manual-edit')
+  assert.equal(f.store.store.system.auxiliaryModel.model, 'manual-edit')
   // Windows 用 ACL 控制访问，不支持 POSIX 的用户/组权限位。
   if (process.platform !== 'win32') assert.equal(statSync(f.filePath).mode & 0o777, 0o600)
   assert.deepEqual(readdirSync(f.directory), ['settings.json'])
@@ -76,23 +77,18 @@ void test('writing a normalized read never re-enters the model catalog normaliza
 void test('auxiliary switches survive disk reloads independently of model overrides and each other', (t) => {
   const f = fixture(t)
   const service = createConfigService(f.store, createTestModelProviderCollection())
-  for (const task of ['thinkingTranslation', 'chatSuggestions'] as const) {
+  for (const feature of ['thinkingTranslation', 'automaticMemory', 'enabled'] as const) {
     for (const enabled of [false, true]) {
       const system = service.systemConfig
-      const sibling = task === 'thinkingTranslation' ? 'chatSuggestions' : 'thinkingTranslation'
-      const previousSibling = structuredClone(system.auxiliaryModels[sibling])
-      system.auxiliaryModels[task] = { provider: '', model: '', enabled }
+      system.auxiliaryModel = {
+        ...system.auxiliaryModel,
+        model: 'shared',
+        provider: 'openai',
+        [feature]: enabled,
+      }
       service.systemConfig = system
-      const restarted = createConfigStore({
-        filePath: f.filePath,
-        normalizer: f.normalizer,
-      })
-      assert.deepEqual(restarted.store.system.auxiliaryModels[task], {
-        provider: '',
-        model: '',
-        enabled,
-      })
-      assert.deepEqual(restarted.store.system.auxiliaryModels[sibling], previousSibling)
+      const restarted = createConfigStore({ filePath: f.filePath, normalizer: f.normalizer })
+      assert.deepEqual(restarted.store.system.auxiliaryModel, system.auxiliaryModel)
     }
   }
 })
@@ -295,9 +291,11 @@ void test('unsupported provider selections remain explicit while retired credent
               },
             },
           ],
-          auxiliaryModels: {
-            ...previous.system.auxiliaryModels,
-            chatSuggestions: { provider, model: 'old-model', enabled: true },
+          auxiliaryModel: {
+            ...previous.system.auxiliaryModel,
+            provider,
+            model: 'old-model',
+            enabled: true,
           },
         },
       })
@@ -312,7 +310,8 @@ void test('unsupported provider selections remain explicit while retired credent
       stored.system.providerRuntimeConfigs.find((runtime) => runtime.provider === 'openai')!.apiKey,
       'retained-key'
     )
-    assert.deepEqual(stored.system.auxiliaryModels.chatSuggestions, {
+    assert.deepEqual(stored.system.auxiliaryModel, {
+      ...previous.system.auxiliaryModel,
       provider,
       model: 'old-model',
       enabled: true,

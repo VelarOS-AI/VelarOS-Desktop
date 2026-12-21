@@ -10,7 +10,7 @@ import { resolveAuxiliaryModelRuntime } from '../../../../src/main/application/r
 import { createExecutionChatConfigResolver } from '../../../../src/main/domain/rules/ModelExecutionChatConfig'
 import { DefaultSystemConfig } from '../../../../src/shared/constants/config'
 
-function fixture(override: AuxiliaryModelConfig = { provider: '', model: '', enabled: true }) {
+function fixture(override: Partial<AuxiliaryModelConfig> = {}) {
   const composition = createModelRuntimeComposition({
     environment: {},
     providerScripts: { configPaths: [] },
@@ -22,11 +22,7 @@ function fixture(override: AuxiliaryModelConfig = { provider: '', model: '', ena
       enabled: true,
       apiKey: `${provider}-key`,
     })),
-    auxiliaryModels: {
-      thinkingTranslation: override,
-      chatSuggestions: override,
-      assistant: override,
-    },
+    auxiliaryModel: { ...DefaultSystemConfig.auxiliaryModel, ...override },
   }
   const chatConfig: ChatConfig = {
     provider: 'openrouter',
@@ -36,45 +32,41 @@ function fixture(override: AuxiliaryModelConfig = { provider: '', model: '', ena
   return { systemConfig, chatConfig, selectModel }
 }
 
-for (const taskId of ['thinkingTranslation', 'chatSuggestions', 'assistant'] as const) {
-  void test(`${taskId} does not resolve a model while disabled`, async () => {
-    await assert.rejects(
-      resolveAuxiliaryModelRuntime({
-        ...fixture({ provider: '', model: '', enabled: false }),
-        taskId,
-        selection: { provider: 'openai', model: 'session-model' },
-        modelResolver: { resolve: async () => assert.fail('disabled task resolved a model') },
-      }),
-      { code: 'VALIDATION' }
-    )
-  })
-  void test(`${taskId} follows the current conversation provider, model and credentials`, async () => {
-    const input = fixture()
-    const captured = new Error('captured')
-    await assert.rejects(
-      resolveAuxiliaryModelRuntime({
-        ...input,
-        taskId,
-        selection: { provider: 'openai', model: 'session-model' },
-        modelResolver: {
-          resolve: async (selection, context) => {
-            assert.equal(selection.provider, 'openai')
-            assert.equal(selection.model, 'session-model')
-            assert.equal(selection.apiKey, undefined)
-            assert.equal(
-              context.providerRuntimeConfigs.find((row) => row.provider === selection.provider)
-                ?.apiKey,
-              'openai-key'
-            )
-            assert.equal(selection.reasoningLevel, 'low')
-            throw captured
-          },
+void test(`assistant does not resolve a model while disabled`, async () => {
+  await assert.rejects(
+    resolveAuxiliaryModelRuntime({
+      ...fixture({ provider: '', model: '', enabled: false }),
+      selection: { provider: 'openai', model: 'session-model' },
+      modelResolver: { resolve: async () => assert.fail('disabled task resolved a model') },
+    }),
+    { code: 'VALIDATION' }
+  )
+})
+void test(`assistant follows the current conversation provider, model and credentials`, async () => {
+  const input = fixture()
+  const captured = new Error('captured')
+  await assert.rejects(
+    resolveAuxiliaryModelRuntime({
+      ...input,
+      selection: { provider: 'openai', model: 'session-model' },
+      modelResolver: {
+        resolve: async (selection, context) => {
+          assert.equal(selection.provider, 'openai')
+          assert.equal(selection.model, 'session-model')
+          assert.equal(selection.apiKey, undefined)
+          assert.equal(
+            context.providerRuntimeConfigs.find((row) => row.provider === selection.provider)
+              ?.apiKey,
+            'openai-key'
+          )
+          assert.equal(selection.reasoningLevel, 'low')
+          throw captured
         },
-      }),
-      (error) => error === captured
-    )
-  })
-}
+      },
+    }),
+    (error) => error === captured
+  )
+})
 
 void test('a file override takes precedence and a failed override is not retried on another model', async () => {
   const input = fixture({ provider: 'openai', model: 'override-model', enabled: true })
@@ -83,7 +75,6 @@ void test('a file override takes precedence and a failed override is not retried
   await assert.rejects(
     resolveAuxiliaryModelRuntime({
       ...input,
-      taskId: 'chatSuggestions',
       selection: { provider: 'openrouter', model: 'session-model' },
       modelResolver: {
         resolve: async (selection) => {
@@ -110,7 +101,6 @@ void test('an unavailable explicit auxiliary provider does not inherit the chat 
       () =>
         resolveAuxiliaryModelRuntime({
           ...input,
-          taskId: 'chatSuggestions',
           selection: { provider: 'openai', model: 'session-model' },
           modelResolver: {
             resolve: async () => assert.fail('an invalid override reached a model'),
@@ -127,7 +117,6 @@ void test('a conversation without a separate selection follows current global ch
   await assert.rejects(
     resolveAuxiliaryModelRuntime({
       ...input,
-      taskId: 'thinkingTranslation',
       selection: {},
       modelResolver: {
         resolve: async (selection, context) => {
@@ -198,7 +187,8 @@ void test('context management follows each chat by default and resolves an overr
   assert.notEqual(history.limits, followed.model.limits)
   assert.notEqual(memory.limits, history.limits)
   assert.match(followed.routeKey!, /^[0-9a-f]{64}$/)
-  systemConfig.auxiliaryModels.assistant = {
+  systemConfig.auxiliaryModel = {
+    ...systemConfig.auxiliaryModel,
     provider: 'openrouter',
     model: 'small',
     enabled: true,
@@ -209,6 +199,17 @@ void test('context management follows each chat by default and resolves an overr
   assert.deepEqual(seen, ['openai/current', 'openai/current'])
   assert(background)
   assert.equal((await background(signal)).id, 'openrouter/small')
-  systemConfig.auxiliaryModels.assistant.enabled = false
+  assert.equal(followed.allowBrief?.(), false)
+  assert.equal(selected.allowProjectMemory, undefined)
+  systemConfig.auxiliaryModel.provider = 'openai'
+  const authorized = await configure()
+  assert.equal(authorized.allowProjectMemory?.(), true)
+  systemConfig.auxiliaryModel.thinkingTranslation = true
+  assert.equal(authorized.allowBrief?.(), true)
+  assert.equal(authorized.allowProjectMemory?.(), true)
+  systemConfig.auxiliaryModel.automaticMemory = false
+  assert.equal(authorized.allowProjectMemory?.(), false)
+  assert.equal((await configure()).allowProjectMemory, undefined)
+  systemConfig.auxiliaryModel.enabled = false
   assert.equal((await configure()).assistantModel, false)
 })

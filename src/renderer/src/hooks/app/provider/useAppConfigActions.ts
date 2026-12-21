@@ -1,10 +1,5 @@
 import { useCallback } from 'react'
-import type {
-  AuxiliaryModelConfig,
-  AuxiliaryModelTaskId,
-  DesktopBrowserConfig,
-  SystemMemoryConfig,
-} from '@velaros/ipc'
+import type { AuxiliaryModelConfig, DesktopBrowserConfig, SystemMemoryConfig } from '@velaros/ipc'
 
 import { isFunction } from '@velaros-ai/velaros/core'
 import type { Result } from '@velaros-ai/velaros/core/result'
@@ -29,10 +24,7 @@ interface UseAppConfigActionsOptions {
 }
 
 interface UseAppConfigActionsReturn {
-  setAuxiliaryModelConfig: (
-    taskId: AuxiliaryModelTaskId,
-    patch: Partial<AuxiliaryModelConfig>
-  ) => Promise<Result<void>>
+  setAuxiliaryModelConfig: (patch: Partial<AuxiliaryModelConfig>) => Promise<Result<void>>
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
   setProviderRuntimeConfig: (
     provider: AgentProviderRuntimeConfig['provider'],
@@ -48,16 +40,10 @@ export function useAppConfigActions({
   persistBrowserConfig,
 }: UseAppConfigActionsOptions): UseAppConfigActionsReturn {
   const setAuxiliaryModelConfig = useCallback(
-    async (
-      taskId: AuxiliaryModelTaskId,
-      patch: Partial<AuxiliaryModelConfig>
-    ): Promise<Result<void>> =>
+    async (patch: Partial<AuxiliaryModelConfig>): Promise<Result<void>> =>
       persistConfig((current) => ({
         ...current,
-        auxiliaryModels: {
-          ...current.auxiliaryModels,
-          [taskId]: { ...current.auxiliaryModels[taskId], ...patch },
-        },
+        auxiliaryModel: { ...current.auxiliaryModel, ...patch },
       })),
     [persistConfig]
   )

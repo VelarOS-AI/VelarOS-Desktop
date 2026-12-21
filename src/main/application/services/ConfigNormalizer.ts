@@ -29,7 +29,7 @@ import {
 } from '../../domain/rules/ConfigNormalizeConfig'
 import type {
   ConfigStoreShape,
-  PersistedAuxiliaryModelConfigsInput,
+  PersistedAuxiliaryModelConfigInput,
   PersistedChatConfigInput,
   PersistedConfigStoreInput,
   PersistedProviderRuntimeConfigInput,
@@ -118,7 +118,7 @@ class ConfigNormalizer implements ConfigNormalizerApi {
         persistedDynamicProviderIds
       ),
       openRouter: normalizeOpenRouterConfig(input?.openRouter),
-      auxiliaryModels: this.normalizeAuxiliaryModelConfigs(input?.auxiliaryModels),
+      auxiliaryModel: this.normalizeAuxiliaryModelConfig(input?.auxiliaryModel),
       memory: normalizeMemoryConfig(input?.memory),
       advancedRuntime: normalizeAdvancedRuntimeConfig(input?.advancedRuntime),
     }
@@ -223,28 +223,19 @@ class ConfigNormalizer implements ConfigNormalizerApi {
   }
 
   /** 归一化后台辅助任务模型配置。 */
-  private normalizeAuxiliaryModelConfigs(
-    input: PersistedAuxiliaryModelConfigsInput
-  ): SystemConfig['auxiliaryModels'] {
-    const defaults = DefaultSystemConfig.auxiliaryModels
-    const entries = Object.entries(defaults).map(([taskId, defaultConfig]) => {
-      const rawInput = input?.[taskId]
-      const rawProvider = rawInput?.provider?.trim()
-      const enabled = rawInput?.enabled ?? defaultConfig.enabled
-      const model = rawInput?.model?.trim() ?? defaultConfig.model
-      const provider = rawProvider ?? defaultConfig.provider
-      return [
-        taskId,
-        {
-          provider,
-          model,
-          enabled,
-          ...(taskId === 'assistant' && rawInput?.automaticMemory ? { automaticMemory: true } : {}),
-        },
-      ] as const
-    })
-
-    return Object.fromEntries(entries) as SystemConfig['auxiliaryModels']
+  private normalizeAuxiliaryModelConfig(
+    input: PersistedAuxiliaryModelConfigInput
+  ): SystemConfig['auxiliaryModel'] {
+    const defaults = DefaultSystemConfig.auxiliaryModel
+    const provider = input?.provider?.trim()
+    const model = input?.model.trim()
+    return {
+      enabled: input?.enabled ?? defaults.enabled,
+      provider: provider && model ? (provider as ChatProviderId) : '',
+      model: provider && model ? model : '',
+      automaticMemory: input?.automaticMemory ?? defaults.automaticMemory,
+      thinkingTranslation: input?.thinkingTranslation ?? defaults.thinkingTranslation,
+    }
   }
 
   /** 系统供应商凭据统一解析当前环境变量与目录默认值。 */

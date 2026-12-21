@@ -138,7 +138,6 @@ interface ConversationStreamSink {
 
 /** Desktop 为当前 Platform 主聊天提供的依赖。 */
 interface ConversationRuntimeOptions extends WorkspaceSessionOptions {
-  suggestionsEnabled?(): boolean
   scripts?: ConversationWorkspaceOptions['scripts']
   computer?: ComputerControl
   handoff(
@@ -1148,14 +1147,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       if (changes) this.pendingChanges.set(run, changes)
       participants = await this.options.people.list()
       assertCurrent()
-      let lastReportedCompaction: number | undefined
-      const reportCompaction = async (): Promise<void> => {
-        const timestamp = await run.handle?.lastContextCompaction?.()
-        if (timestamp !== undefined && timestamp !== lastReportedCompaction) {
-          lastReportedCompaction = timestamp
-          sink.handleExecutionState({ kind: 'context-compacted', timestamp })
-        }
-      }
       const projectMemory = memoryProject
         ? createMemoryStore({
             root: join(velarosSharedResources.dataRoot(), 'memory', 'projects'),
@@ -1267,7 +1258,9 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       })
       assertCurrent()
       // 确认历史事务身份后再开跑，避免重试把旧提交算进本轮。
-      await reportCompaction()
+      const lastCompaction = await run.handle.lastContextCompaction?.()
+      if (lastCompaction !== undefined)
+        sink.handleExecutionState({ kind: 'context-compacted', timestamp: lastCompaction })
       await changes?.ready(signal, (query) => run.handle!.trace(query), { dataDir, binding })
       assertCurrent()
       const session = run.handle.session
@@ -1285,6 +1278,10 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       assertCurrent()
       for await (const event of session.submit(input, signal, submitOptions)) {
         // 思考和 program 一样不带回合身份，总属于最近开始的那个回合；它只作展示，节流后成段发出。
+        if (run.retryingModel && (event.type === 'reasoning' || event.type === 'program')) {
+          run.retryingModel = false
+          sink.handleExecutionState({ kind: 'phase', teamPhase: 'researching' })
+        }
         if (event.type === 'reasoning') {
           if (lastTurn) thinking.append(lastTurn, event.runId, event.text)
           continue
@@ -1311,7 +1308,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
             origin: input.origin?.sessionId,
             language: request.locale === 'zh-CN' ? 'zh' : 'en',
             model: request.requireExactModel ? false : configuration.assistantModel,
-            suggestions: this.options.suggestionsEnabled?.() === true,
+            suggestions: !request.requireExactModel && configuration.assistantModel !== false,
             authorized: () => {
               authorization.assertCurrent()
               return (
@@ -1351,7 +1348,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         }
         this.project(sink, text, run, event)
       }
-      await reportCompaction()
       if (!admitted) {
         // Platform 给了具体原因就原样透出；没有时才用通用文案。
         const reason = run.presentation?.failure
@@ -1698,6 +1694,16 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     run: ActiveConversationRun,
     event: ConversationSessionEvent
   ): void {
+    // 压缩只占用组帧阶段，不影响回合、正文投影和交互身份。
+    if (event.type === 'context-compaction') {
+      if (event.phase === 'applied')
+        sink.handleExecutionState({ kind: 'context-compacted', timestamp: event.timestamp })
+      sink.handleExecutionState({
+        kind: 'phase',
+        teamPhase: event.phase === 'started' ? 'collecting-context' : 'building-prompt',
+      })
+      return
+    }
     const previous = run.projector?.snapshot()
     const prior = previous?.runs[event.runId]
     if (run.projector && previous) {
@@ -1714,7 +1720,11 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           })
         break
       case 'model-retry':
-        run.isReconnecting = true
+        run.retryingModel = true
+        if (event.reason === 'output-limit') {
+          sink.handleExecutionState({ kind: 'phase', teamPhase: 'retrying-output' })
+          break
+        }
         sink.handleExecutionState({
           kind: 'reconnecting',
           attempt: event.attempt,
@@ -1722,24 +1732,24 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         })
         break
       case 'turn':
-        if (run.isReconnecting || run.presentation?.turn === prior?.turn) break
+        if (run.retryingModel || run.presentation?.turn === prior?.turn) break
         sink.handleExecutionState({
           kind: 'turn-start',
           turn: run.presentation?.turn ?? 0,
         })
         break
       case 'accepted':
-        if (!run.isReconnecting && run.presentation?.messages.length === prior?.messages.length)
+        if (!run.retryingModel && run.presentation?.messages.length === prior?.messages.length)
           break
-        run.isReconnecting = false
+        run.retryingModel = false
         sink.handleExecutionState({
           kind: 'turn-end',
           turn: run.presentation?.turn ?? 0,
         })
         break
       case 'text':
-        if (run.isReconnecting || !prior?.preview) {
-          run.isReconnecting = false
+        if (run.retryingModel || !prior?.preview) {
+          run.retryingModel = false
           sink.handleExecutionState({
             kind: 'phase',
             teamPhase: 'synthesizing',
@@ -1758,8 +1768,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         })
         break
       case 'state':
-        // 每次传输重发都会紧跟 thinking；响应接受前不能用它抹掉恢复进度。
-        if (event.status === 'thinking' && run.isReconnecting) break
+        // 重试请求紧跟 thinking，收到实际响应前保留重试原因。
+        if (event.status === 'thinking' && run.retryingModel) break
         if (event.status === 'thinking' || event.status === 'executing')
           sink.handleExecutionState({
             kind: 'phase',

@@ -9,7 +9,6 @@ import type { z } from 'zod'
 
 import { DefaultBrowserSearchEngine } from '@velaros-ai/capabilities/browser/contracts'
 
-import { AuxiliaryModelTaskIds } from '../../../../packages/ipc/src/desktopConfigContracts'
 import { createConfigNormalizer } from '../../../../src/main/application/services/ConfigNormalizer'
 import { PersistedConfigStoreSchema } from '../../../../src/main/domain/rules/ConfigSchema'
 import { DefaultChatConfig, DefaultSystemConfig } from '../../../../src/shared/constants/config'
@@ -34,83 +33,43 @@ void test('empty and unfinished custom endpoints do not block settings startup',
   }
 })
 
-void describe('辅助模型覆盖', () => {
-  void test('仅上下文管理默认开启，模型配置跟随当前聊天', () => {
-    const normalized = normalize({})
-    for (const task of AuxiliaryModelTaskIds)
-      assert.deepEqual(normalized.system.auxiliaryModels[task], {
-        provider: '',
-        model: '',
-        enabled: task === 'assistant',
-      })
-  })
-
-  void test('保留配置文件的供应商和模型覆盖', () => {
-    const normalized = normalize({
-      system: {
-        auxiliaryModels: { thinkingTranslation: { provider: 'openai', model: 'gpt-5.5-mini' } },
-      },
-    })
-    assert.deepEqual(normalized.system.auxiliaryModels.thinkingTranslation, {
-      provider: 'openai',
-      model: 'gpt-5.5-mini',
-      enabled: false,
-    })
-  })
-
-  void test('关闭状态与缺省模型继承分别保存', () => {
-    const normalized = normalize({
-      system: {
-        auxiliaryModels: { thinkingTranslation: { provider: '', model: '', enabled: false } },
-      },
-    })
-    assert.deepEqual(normalized.system.auxiliaryModels.thinkingTranslation, {
-      provider: '',
-      model: '',
-      enabled: false,
-    })
-  })
-})
-
-void describe('辅助任务表', () => {
-  void test('上下文管理默认跟随主模型，允许单独选择或关闭', () => {
-    assert.deepEqual(normalize({}).system.auxiliaryModels.assistant, {
-      provider: '',
-      model: '',
+void describe('统一辅助模型', () => {
+  void test('默认跟随主模型，自动记忆开启，自动翻译关闭', () => {
+    assert.deepEqual(normalize({}).system.auxiliaryModel, DefaultSystemConfig.auxiliaryModel)
+    assert.deepEqual(DefaultSystemConfig.auxiliaryModel, {
       enabled: true,
+      provider: '',
+      model: '',
+      automaticMemory: true,
+      thinkingTranslation: false,
     })
-    const assistant = {
+  })
+
+  void test('关闭后保留模型选择和独立的功能授权', () => {
+    const auxiliaryModel = {
       provider: 'openai',
       model: 'context-small',
       enabled: false,
       automaticMemory: true,
+      thinkingTranslation: true,
     }
     assert.deepEqual(
-      normalize({ system: { auxiliaryModels: { assistant } } }).system.auxiliaryModels.assistant,
-      assistant
+      normalize({ system: { auxiliaryModel } }).system.auxiliaryModel,
+      auxiliaryModel
     )
   })
-  void test('已下线任务盘上留下的配置读时丢掉', () => {
-    const normalized = normalize({
+
+  void test('不读取旧的任务模型表，残缺的模型选择恢复为跟随主模型', () => {
+    const system = normalize({
       system: {
         auxiliaryModels: {
-          gitCommitMessage: { provider: 'openai', model: 'gpt-5.5' },
-          webAgentDispatch: { provider: 'openai', model: 'gpt-5.5' },
+          chatSuggestions: { provider: 'openai', model: 'obsolete', enabled: true },
         },
+        auxiliaryModel: { provider: 'openai', model: '  ' },
       },
-    })
-
-    assert.deepEqual(
-      Object.keys(normalized.system.auxiliaryModels).sort(),
-      [...AuxiliaryModelTaskIds].sort()
-    )
-  })
-
-  void test('任务清单与出厂值表逐格对齐（漏接一个即红）', () => {
-    assert.deepEqual(
-      Object.keys(DefaultSystemConfig.auxiliaryModels).sort(),
-      [...AuxiliaryModelTaskIds].sort()
-    )
+    }).system
+    assert(!('auxiliaryModels' in system))
+    assert.deepEqual(system.auxiliaryModel, DefaultSystemConfig.auxiliaryModel)
   })
 })
 

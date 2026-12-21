@@ -33,12 +33,13 @@ function fixture(overrides: Partial<AssistanceServiceOptions> = {}) {
   const config: any = {
     chatConfig: { provider: 'openai', model: 'chat-model' },
     systemConfig: {
-      auxiliaryModels: Object.fromEntries(
-        ['thinkingTranslation', 'chatSuggestions'].map((id) => [
-          id,
-          { provider: 'openai', model: 'configured-model', enabled: true },
-        ])
-      ),
+      auxiliaryModel: {
+        provider: 'openai',
+        model: 'configured-model',
+        enabled: true,
+        thinkingTranslation: true,
+        automaticMemory: false,
+      },
     },
   }
   const service = new AssistanceService({
@@ -89,7 +90,8 @@ void test('uses the configured auxiliary model at the low reasoning level with t
 
 void test('unconfigured translation uses the requested conversation model', async () => {
   const { service, config, selections } = fixture()
-  config.systemConfig.auxiliaryModels.thinkingTranslation = {
+  config.systemConfig.auxiliaryModel = {
+    ...config.systemConfig.auxiliaryModel,
     provider: '',
     model: '',
     enabled: true,
@@ -111,8 +113,7 @@ void test('disabled auxiliary features do not resolve models or read suggestion 
   const { service, config, selections } = fixture({
     readSuggestionMemories: () => assert.fail('disabled suggestions read memories'),
   })
-  config.systemConfig.auxiliaryModels.thinkingTranslation.enabled = false
-  config.systemConfig.auxiliaryModels.chatSuggestions.enabled = false
+  config.systemConfig.auxiliaryModel.enabled = false
   await assert.rejects(service.translateThinking(request), { code: 'VALIDATION' })
   for (const phase of ['new-session', 'next-turn'] as const) {
     assert.deepEqual(
@@ -127,7 +128,10 @@ void test('disabled auxiliary features do not resolve models or read suggestion 
     )
   }
   assert.deepEqual(selections, [])
-  config.systemConfig.auxiliaryModels.thinkingTranslation.enabled = true
+  config.systemConfig.auxiliaryModel.enabled = true
+  config.systemConfig.auxiliaryModel.thinkingTranslation = false
+  await assert.rejects(service.translateThinking(request), { code: 'VALIDATION' })
+  config.systemConfig.auxiliaryModel.thinkingTranslation = true
   assert.deepEqual(await service.translateThinking(request), { text: 'translated' })
   assert.equal(selections.length, 1)
   await service.close()

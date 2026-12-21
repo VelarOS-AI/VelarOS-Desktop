@@ -99,12 +99,15 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
     this.capacities.set(key, capacity)
     if (this.capacities.size > ConversationConfiguration.CapacityCacheEntries)
       this.capacities.delete(this.capacities.keys().next().value!)
-    const assistant = system.auxiliaryModels.assistant
+    const assistant = system.auxiliaryModel
     const permissionKey = (current: SystemConfig) =>
       createHash('sha256')
         .update(
           JSON.stringify([
-            current.auxiliaryModels.assistant,
+            current.auxiliaryModel.enabled,
+            current.auxiliaryModel.provider,
+            current.auxiliaryModel.model,
+            current.auxiliaryModel.automaticMemory,
             current.providerRuntimeConfigs,
             current.openRouter,
           ])
@@ -126,7 +129,6 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
             backgroundSignal.throwIfAborted()
             const target = isDesktopAuxiliaryModelConfigured(assistant)
               ? await resolveAuxiliaryModelRuntime({
-                  taskId: 'assistant',
                   chatConfig: chat,
                   selection: selected,
                   systemConfig: system,

@@ -1,9 +1,4 @@
-import type {
-  AuxiliaryModelTaskId,
-  ChatConfig,
-  ChatTranslateThinkingRequest,
-  SystemConfig,
-} from '@velaros/ipc'
+import type { ChatConfig, ChatTranslateThinkingRequest, SystemConfig } from '@velaros/ipc'
 
 import type { AgentModelResolverApi } from '@velaros-ai/velaros/model'
 
@@ -15,10 +10,9 @@ import type { ExecutionChatConfigResolver } from '../../domain/rules/ModelExecut
 type ResolvedAuxiliaryModelRuntime = Awaited<ReturnType<AgentModelResolverApi['resolve']>>
 
 interface ResolveAuxiliaryModelRuntimeInput {
-  taskId: AuxiliaryModelTaskId
   chatConfig: ChatConfig
   selection: Pick<ChatTranslateThinkingRequest, 'provider' | 'model'>
-  systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs' | 'openRouter' | 'auxiliaryModels'>
+  systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs' | 'openRouter' | 'auxiliaryModel'>
   modelResolver: Pick<AgentModelResolverApi, 'resolve'>
   selectModel: ExecutionChatConfigResolver
   signal?: AbortSignal
@@ -26,7 +20,6 @@ interface ResolveAuxiliaryModelRuntimeInput {
 
 /** 配置文件的完整覆盖优先，缺省沿用当前会话选择及聊天的凭据解析路径。 */
 export function resolveAuxiliaryModelRuntime({
-  taskId,
   chatConfig,
   selection,
   systemConfig,
@@ -34,10 +27,10 @@ export function resolveAuxiliaryModelRuntime({
   selectModel,
   signal,
 }: ResolveAuxiliaryModelRuntimeInput): Promise<ResolvedAuxiliaryModelRuntime> {
-  const override = systemConfig.auxiliaryModels[taskId]
+  const override = systemConfig.auxiliaryModel
   if (!override.enabled)
     return Promise.reject(
-      userFacingError('VALIDATION', `辅助任务「${taskId}」已关闭。`, {
+      userFacingError('VALIDATION', 'Assistant model is disabled.', {
         key: 'errors.model.auxiliaryUnavailable',
       })
     )

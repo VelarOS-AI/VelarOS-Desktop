@@ -180,6 +180,7 @@ export function useChatConversationViewModel({
   const presentationRuntime = projectConversationRuntimeForUi(
     runtime.status === 'running' &&
       runtime.teamPhase !== 'collecting-context' &&
+      runtime.teamPhase !== 'retrying-output' &&
       hasRunningTool(messages)
       ? { ...runtime, teamPhase: 'executing' }
       : runtime

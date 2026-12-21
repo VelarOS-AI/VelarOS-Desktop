@@ -54,6 +54,7 @@ import { projectScriptExecutionBlockForUi } from './scriptExecutionProjection'
 const ConversationTeamExecutionPhases = new Set<ConversationTeamExecutionPhase>([
   'creating-task',
   'collecting-context',
+  'retrying-output',
   'preparing-tools',
   'building-prompt',
   'requesting-model',

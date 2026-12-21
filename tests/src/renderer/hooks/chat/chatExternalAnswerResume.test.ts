@@ -433,6 +433,8 @@ void test('model commentary during a pending form remains visible without answer
   for (const payload of [
     { kind: 'turn-start', turn: 2 },
     { kind: 'phase', teamPhase: 'synthesizing' },
+    { kind: 'phase', teamPhase: 'collecting-context' },
+    { kind: 'phase', teamPhase: 'retrying-output' },
     { kind: 'reconnecting', attempt: 1 },
   ] as const) {
     live.receive({ type: 'state', payload })
@@ -459,20 +461,24 @@ for (const visible of [true, false]) {
       payload: {
         runId: RunId,
         capturedAt: 123,
-        root: '/project',
-        omittedFiles: 0,
-        error: null,
-        files: [
+        projects: [
           {
             root: '/project',
-            path: 'a.ts',
-            status: 'modified',
-            additions: 1,
-            deletions: 1,
-            binary: false,
-            patches: [],
-            patchOmitted: false,
-            statsOmitted: false,
+            omittedFiles: 0,
+            error: null,
+            files: [
+              {
+                root: '/project',
+                path: 'a.ts',
+                status: 'modified',
+                additions: 1,
+                deletions: 1,
+                binary: false,
+                patches: [],
+                patchOmitted: false,
+                statsOmitted: false,
+              },
+            ],
           },
         ],
       },
@@ -501,20 +507,24 @@ void test('stopped snapshot restores post-run changes without replaying running 
       payload: {
         runId: RunId,
         capturedAt: 456,
-        root: '/project',
-        omittedFiles: 0,
-        error: null,
-        files: [
+        projects: [
           {
             root: '/project',
-            path: 'a.ts',
-            status: 'modified',
-            additions: 1,
-            deletions: 1,
-            binary: false,
-            patches: [],
-            patchOmitted: false,
-            statsOmitted: false,
+            omittedFiles: 0,
+            error: null,
+            files: [
+              {
+                root: '/project',
+                path: 'a.ts',
+                status: 'modified',
+                additions: 1,
+                deletions: 1,
+                binary: false,
+                patches: [],
+                patchOmitted: false,
+                statsOmitted: false,
+              },
+            ],
           },
         ],
       },

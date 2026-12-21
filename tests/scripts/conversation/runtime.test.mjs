@@ -388,6 +388,14 @@ function completionDelta(body, text) {
   return { role: 'assistant', content: done({ protocol }, text) }
 }
 
+const assistantSettings = {
+  enabled: true,
+  provider: '',
+  model: '',
+  automaticMemory: true,
+  thinkingTranslation: false,
+}
+
 test('Desktop provider models complete through the current Platform protocol over a real HTTP stream', {
   timeout: 15000,
 }, async (t) => {
@@ -428,6 +436,7 @@ test('Desktop provider models complete through the current Platform protocol ove
     read: () => ({
       chat: { provider: 'deepseek', model: 'deepseek-chat' },
       system: {
+        auxiliaryModel: assistantSettings,
         advancedRuntime: {
           permissionConfirmationMode: 'standard-open',
         },
@@ -475,9 +484,6 @@ test('Desktop provider models complete through the current Platform protocol ove
   const usage = f.events.find((event) => event.payload?.kind === 'context-usage-estimate')?.payload
   assert.equal(usage?.estimatedTokens, 1000)
   assert.equal(usage?.contextWindow, 128000)
-  assert.equal(usage?.usableContextWindow, 128000 - 12000 - 4096)
-  assert.equal(usage?.reservedOutputTokens, 12000 + 4096)
-  assert.equal(usage?.percent, (1000 / (128000 - 12000 - 4096)) * 100)
 
   // 同一 Desktop 适配器的真实 HTTP 请求必须包含动态区和当前协议，不能只发送稳定正文。
   const wireRequest = {
@@ -493,6 +499,9 @@ test('Desktop provider models complete through the current Platform protocol ove
   const wireModel = (
     await configuration.configure({ sessionId: 'wire-proof' }, new AbortController().signal)
   ).model
+  assert.equal(usage.usableContextWindow, wireModel.limits.inputTokens)
+  assert.equal(usage.reservedOutputTokens, usage.contextWindow - wireModel.limits.inputTokens)
+  assert.equal(usage.percent, (1000 / wireModel.limits.inputTokens) * 100)
   await Array.fromAsync(wireModel.stream(wireRequest, new AbortController().signal))
   assert.equal(received.length, 2)
   const wireMessages = JSON.stringify(received[1].messages)
@@ -577,7 +586,10 @@ test('native JSON, Node execution and widget projection preserve blobs while nes
   const configuration = createConversationConfiguration({
     read: () => ({
       chat: { provider: 'deepseek', model: 'deepseek-chat' },
-      system: { advancedRuntime: { permissionConfirmationMode: 'standard-open' } },
+      system: {
+        auxiliaryModel: assistantSettings,
+        advancedRuntime: { permissionConfirmationMode: 'standard-open' },
+      },
     }),
     selectModel: (chat) => chat,
     modelResolver: {
@@ -676,6 +688,7 @@ test('unknown model capacity learns a real HTTP context rejection and recovers w
     read: () => ({
       chat: { provider: 'private', model: 'private-alias', baseURL: selectedBaseURL },
       system: {
+        auxiliaryModel: assistantSettings,
         advancedRuntime: {
           permissionConfirmationMode: 'standard-open',
         },
@@ -724,9 +737,10 @@ test('unknown model capacity learns a real HTTP context rejection and recovers w
   )
   const usage = f.events.find((event) => event.payload?.kind === 'context-usage-estimate')?.payload
   assert.equal(usage.contextWindow, 160_000)
-  assert.equal(usage.usableContextWindow, 160_000 - 12_000 - 4096)
+  assert(usage.usableContextWindow > 0 && usage.usableContextWindow < usage.contextWindow)
   assert.equal(usage.contextWindowEstimated, undefined)
   const next = await configuration.configure({ sessionId: 'session' }, signal)
+  assert.equal(usage.usableContextWindow, next.model.limits.inputTokens)
   assert.equal(
     next.model.limits.contextTokens,
     160_000,
@@ -2184,6 +2198,25 @@ test('async script completion updates its old card while the next model turn is 
   await run.completed
   assert.equal(f.events.at(-1).payload.kind, 'done')
   assert.ok(f.frames.length >= 2)
+})
+
+test('output truncation retries without reconnecting and ends in a resumable pause', async (t) => {
+  const f = await fixture(t, async function* () {
+    yield { type: 'text', text: 'partial' }
+    yield { type: 'finish', reason: 'length' }
+  })
+  const run = f.runtime.resolve('session').submit(request(f.workspace))
+  await run.accepted
+  await run.completed
+  const states = f.events.filter((event) => event.type === 'state').map((event) => event.payload)
+  assert.equal(
+    states.filter((state) => state.teamPhase === 'retrying-output').length,
+    2,
+    JSON.stringify(states)
+  )
+  assert(!states.some((state) => state.kind === 'reconnecting' || state.kind === 'error'))
+  assert.equal(states.at(-1).kind, 'aborted')
+  assert.match(states.at(-1).message, /连续 3 次被截断/)
 })
 
 test('rejected provider responses show recovery attempts instead of new request rounds', async (t) => {
@@ -3753,6 +3786,7 @@ test('cancellation during model resolution never constructs a provider model', a
       return {
         chat: {},
         system: {
+          auxiliaryModel: assistantSettings,
           advancedRuntime: { permissionConfirmationMode: 'standard-open', toolProtocol: 'auto' },
         },
       }
@@ -3809,6 +3843,7 @@ test('cancelling configuration aborts the shared model catalog transport', {
     read: () => ({
       chat,
       system: {
+        auxiliaryModel: assistantSettings,
         providerRuntimeConfigs: [{ ...chat, enabled: true, defaultModel: chat.model }],
         openRouter: { useFreeModelsForDebug: false },
         advancedRuntime: { permissionConfirmationMode: 'standard-open', toolProtocol: 'auto' },
@@ -5796,7 +5831,6 @@ test('work brief shares one assistant request with next suggestions and survives
       yield { type: 'finish', reason: 'stop' }
     },
     {
-      suggestionsEnabled: () => true,
       fixtureAssistant: async () => ({
         id: 'brief',
         nativeTools: true,

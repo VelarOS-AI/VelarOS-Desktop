@@ -111,36 +111,17 @@ void describe('ConfigServiceApi provider-script availability', () => {
   })
 })
 
-void describe('ConfigNormalizerApi auxiliary models', () => {
-  void test('defaults next-step suggestions to disabled with the current chat model', () => {
-    const normalizer = createConfigNormalizer(createTestModelProviderCollection())
-    const normalized = normalizer.normalizeStore({})
-
-    assert.deepEqual(normalized.system.auxiliaryModels.chatSuggestions, {
-      provider: '',
-      model: '',
-      enabled: false,
-    })
+void test('one auxiliary model is normalized for every background task', () => {
+  const normalizer = createConfigNormalizer(createTestModelProviderCollection())
+  const normalized = normalizer.normalizeStore({
+    system: { auxiliaryModel: { provider: 'openai', model: ' small ', thinkingTranslation: true } },
   })
-
-  void test('preserves an explicit provider and model selection', () => {
-    const normalizer = createConfigNormalizer(createTestModelProviderCollection())
-    const normalized = normalizer.normalizeStore({
-      system: {
-        auxiliaryModels: {
-          chatSuggestions: {
-            provider: 'openai',
-            model: 'gpt-5.5',
-          },
-        },
-      },
-    })
-
-    assert.deepEqual(normalized.system.auxiliaryModels.chatSuggestions, {
-      provider: 'openai',
-      model: 'gpt-5.5',
-      enabled: false,
-    })
+  assert.deepEqual(normalized.system.auxiliaryModel, {
+    provider: 'openai',
+    model: 'small',
+    enabled: true,
+    automaticMemory: true,
+    thinkingTranslation: true,
   })
 })
 

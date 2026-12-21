@@ -10,8 +10,8 @@ export type PersistedChatConfigInput = PersistedConfigStoreInput['chat']
 export type PersistedSystemConfigInput = PersistedConfigStoreInput['system']
 export type PersistedOpenRouterRoutingConfigInput =
   NonNullable<PersistedSystemConfigInput>['openRouter']
-export type PersistedAuxiliaryModelConfigsInput =
-  NonNullable<PersistedSystemConfigInput>['auxiliaryModels']
+export type PersistedAuxiliaryModelConfigInput =
+  NonNullable<PersistedSystemConfigInput>['auxiliaryModel']
 export type PersistedBrowserConfigInput = PersistedConfigStoreInput['browser']
 export type PersistedMemoryConfigInput = NonNullable<PersistedSystemConfigInput>['memory']
 export type PersistedAdvancedRuntimeConfigInput =

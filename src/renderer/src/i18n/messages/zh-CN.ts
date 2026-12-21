@@ -953,23 +953,9 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     modelGroupAuxiliaryHint: '辅助模型默认跟随主模型。',
     assistantMemory: '自动保存项目约定到项目记忆',
     assistantFollowMain: '跟随主模型',
-    auxiliaryModelTask: {
-      assistant: {
-        label: '辅助模型',
-        hint: '在后台整理历史记录，保留任务进展和关键证据。',
-        enabledLabel: '启用辅助模型',
-      },
-      thinkingTranslation: {
-        label: '自动翻译',
-        hint: '在模型思考结束之后自动翻译。',
-        enabledLabel: '自动翻译思考过程',
-      },
-      chatSuggestions: {
-        label: '下一步建议',
-        hint: '所选模型生成新会话起始建议。对话中的下一步建议由辅助模型结合工作简报生成。',
-        enabledLabel: '启用下一步建议',
-      },
-    },
+    assistantModel: '辅助模型',
+    assistantModelHint: '整理上下文、更新工作简报并生成下一步建议。',
+    assistantTranslation: '自动翻译思考过程',
     permissionSystemGroupTitle: '系统权限',
     permissionSystemGroupDescription:
       '本应用需要的系统级权限。点击「发起授权」后，在系统设置里为本应用勾选允许。',

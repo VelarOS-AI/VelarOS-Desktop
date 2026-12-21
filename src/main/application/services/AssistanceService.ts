@@ -1,5 +1,4 @@
 import type {
-  AuxiliaryModelTaskId,
   ChatGenerateSuggestionsRequest,
   ChatGenerateSuggestionsResponse,
   ChatTranslateThinkingRequest,
@@ -89,6 +88,11 @@ export class AssistanceService implements AssistanceServiceApi {
    * 使用当前聊天模型或配置文件覆盖，独立发起流式请求。
    */
   public async translateThinking(payload: ChatTranslateThinkingRequest): Promise<{ text: string }> {
+    this.assertAvailable()
+    if (!this.options.config.systemConfig.auxiliaryModel.thinkingTranslation)
+      throw userFacingError('VALIDATION', 'Thinking translation is disabled.', {
+        key: 'errors.model.auxiliaryUnavailable',
+      })
     const sourceText = payload.text.trim()
     if (isBlank(sourceText)) {
       throw userFacingError('VALIDATION', '没有可翻译的思考过程。', {
@@ -98,7 +102,6 @@ export class AssistanceService implements AssistanceServiceApi {
 
     const targetLanguage = payload.locale === 'zh-CN' ? '简体中文' : 'English'
     const translatedText = await this.runAuxiliaryTask({
-      taskId: 'thinkingTranslation',
       sessionId: payload.sessionId,
       selection: payload,
       timeoutMs: this.thinkingTranslationTimeoutMs,
@@ -137,16 +140,14 @@ export class AssistanceService implements AssistanceServiceApi {
     payload: ChatGenerateSuggestionsRequest
   ): Promise<ChatGenerateSuggestionsResponse> {
     this.assertAvailable()
-    if (!this.options.config.systemConfig.auxiliaryModels.chatSuggestions.enabled)
+    if (!this.options.config.systemConfig.auxiliaryModel.enabled)
       return { suggestions: [], memoryCount: 0 }
     if (payload.phase === 'next-turn') {
-      const suggestions = this.options.config.systemConfig.auxiliaryModels.assistant.enabled
-        ? await this.options.nextSuggestions?.(
-            payload.sessionId,
-            payload.inputId,
-            payload.locale === 'zh-CN' ? 'zh' : 'en'
-          )
-        : []
+      const suggestions = await this.options.nextSuggestions?.(
+        payload.sessionId,
+        payload.inputId,
+        payload.locale === 'zh-CN' ? 'zh' : 'en'
+      )
       this.assertAvailable()
       return {
         suggestions: normalizeChatSuggestionDrafts('next-turn', { suggestions: suggestions ?? [] }),
@@ -161,7 +162,6 @@ export class AssistanceService implements AssistanceServiceApi {
       return { suggestions: [], memoryCount: memories.count }
 
     const draftSet = await this.runAuxiliaryTask({
-      taskId: 'chatSuggestions',
       sessionId: payload.sessionId,
       selection: payload,
       timeoutMs: ChatSuggestionsTimeoutMs,
@@ -230,7 +230,6 @@ export class AssistanceService implements AssistanceServiceApi {
 
   /** 从模型解析开始计时，传递同一中止信号，并等待底层操作实际收尾。 */
   private async runAuxiliaryTask<T>(input: {
-    taskId: AuxiliaryModelTaskId
     selection: Pick<ChatTranslateThinkingRequest, 'provider' | 'model'>
     sessionId: string
     timeoutMs: number
@@ -262,7 +261,6 @@ export class AssistanceService implements AssistanceServiceApi {
             abortSignal.throwIfAborted()
             const systemConfig = this.options.config.systemConfig
             const runtime = await resolveAuxiliaryModelRuntime({
-              taskId: input.taskId,
               systemConfig,
               modelResolver: this.options.modelResolver,
               chatConfig: this.options.config.chatConfig,
