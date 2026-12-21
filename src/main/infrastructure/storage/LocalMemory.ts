@@ -81,7 +81,7 @@ export class LocalMemory implements MemoryAdapter {
 
   public async list(request: MemoryPageRequest = {}, signal?: AbortSignal): Promise<MemoryPage> {
     const { page, pageSize } = MemoryPageSchema.parse(request)
-    const entries = await this.automatic.list(signal)
+    const entries = await this.automatic.listCurrent(signal)
     const start = (page - 1) * pageSize
     return {
       records: entries.slice(start, start + pageSize).map((entry) => this.record(entry)),
@@ -107,7 +107,7 @@ export class LocalMemory implements MemoryAdapter {
       : undefined
     if (reference && !current)
       throw new AppError('NOT_FOUND', 'The memory to update no longer exists.')
-    if (!reference && current) return this.saved(id)
+    if (!reference && current) return this.saved(id, current.revision)
     const result = await this.automatic.save(
       {
         id,
@@ -116,19 +116,19 @@ export class LocalMemory implements MemoryAdapter {
         description: entry.description || entry.content.replace(/\s+/gu, ' ').slice(0, 200),
         tags: current?.tags ?? entry.tags,
         content: entry.content,
-        expectedRevision: current?.revision ?? null,
+        expectedRevision: reference?.revision ?? current?.revision ?? null,
       },
       signal
     )
-    return this.saved(result.id)
+    return this.saved(result.id, result.revision)
   }
 
-  private saved(id: string): MemoryWriteReceipt {
+  private saved(id: string, revision: string): MemoryWriteReceipt {
     return {
       provider: this.provider,
       source: this.source,
       status: 'completed',
-      references: [{ source: this.source, id }],
+      references: [{ source: this.source, id, revision }],
     }
   }
 
@@ -136,13 +136,13 @@ export class LocalMemory implements MemoryAdapter {
     reference: MemoryReference,
     signal?: AbortSignal
   ): Promise<MemoryWriteReceipt> {
-    const { id } = assertMemoryReference(reference, this.source)
-    const result = await this.automatic.remove({ id }, signal)
+    const { id, revision } = assertMemoryReference(reference, this.source)
+    const result = await this.automatic.remove({ id, expectedRevision: revision }, signal)
     return {
       provider: this.provider,
       source: this.source,
       status: 'completed',
-      references: [{ source: this.source, id }],
+      references: [reference],
       removed: result.removed,
     }
   }
@@ -150,7 +150,7 @@ export class LocalMemory implements MemoryAdapter {
   private record(entry: MemoryEntry): MemoryRecord {
     const { type, title, description, tags, content, updatedAt } = entry
     return {
-      reference: { source: this.source, id: entry.id },
+      reference: { source: this.source, id: entry.id, revision: entry.revision },
       type,
       title,
       description,

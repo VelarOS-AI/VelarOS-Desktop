@@ -1079,15 +1079,22 @@ if (process.argv[2] === 'memory') {
     personId,
     source: 'local:source',
     id: 'reply-style',
+    revision: 'a'.repeat(64),
   })
   assert.equal(removed.ok, true)
   assert.equal(removed.data.removed, true)
   // 缺少人员或原提供方引用的请求在访问记忆库前被拒绝。
+  const missingVersion = await handlers.get(IpcChannel.Memory_RemoveEntry)(trusted, {
+    personId,
+    source: 'local:source',
+    id: 'reply-style',
+  })
+  assert.equal(missingVersion.ok, false)
   const missingId = await handlers.get(IpcChannel.Memory_RemoveEntry)(trusted, { personId })
   assert.equal(missingId.ok, false)
   const untrusted = await handlers.get(IpcChannel.Memory_ListEntries)(event('https://evil.example'), { personId })
   assert.equal(untrusted.ok, false)
-  assert.deepEqual(calls, [['entries', { personId, page: 1 }], ['remove', { personId, source: 'local:source', id: 'reply-style' }]])
+  assert.deepEqual(calls, [['entries', { personId, page: 1 }], ['remove', { personId, source: 'local:source', id: 'reply-style', revision: 'a'.repeat(64) }]])
   release()
   assert.equal(handlers.size, 0)
 }

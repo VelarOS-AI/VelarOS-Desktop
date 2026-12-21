@@ -112,7 +112,10 @@ export function useMemoryEntries(personId: Nullable<string>) {
           receipt.removed === true &&
           receipt.source === request.source &&
           receipt.references.some(
-            (reference) => reference.source === request.source && reference.id === request.id
+            (reference) =>
+              reference.source === request.source &&
+              reference.id === request.id &&
+              reference.revision === request.revision
           )
         if (!removed)
           return receipt.status === 'not-saved' ||
@@ -127,7 +130,9 @@ export function useMemoryEntries(personId: Nullable<string>) {
             ...current,
             records: current.records.filter(
               (entry) =>
-                entry.reference.source !== request.source || entry.reference.id !== request.id
+                entry.reference.source !== request.source ||
+                entry.reference.id !== request.id ||
+                entry.reference.revision !== request.revision
             ),
           }))
           void refresh()

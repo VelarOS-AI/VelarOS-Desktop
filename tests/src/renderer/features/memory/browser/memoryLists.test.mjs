@@ -39,7 +39,7 @@ const read = (provider, source, id) => ({
   nextPage: null,
   records: [
     {
-      reference: { id, source },
+      reference: { id, source, ...(provider === 'local' ? { revision: 'a'.repeat(64) } : {}) },
       type: 'work',
       title: `Memory ${id}`,
       description: '',
@@ -189,14 +189,14 @@ test('member memory discards an old provider read and retains the original delet
             .click(),
         'remove'
       )
-      assert.deepEqual(removeMine.input, { personId: null, source: 'local:user', id: 'U' })
+      assert.deepEqual(removeMine.input, { personId: null, source: 'local:user', id: 'U', revision: 'a'.repeat(64) })
       await complete(removeMine.index, {
         data: {
           provider: 'local',
           source: 'local:user',
           status: 'completed',
           removed: true,
-          references: [{ source: 'local:user', id: 'U' }],
+          references: [{ source: 'local:user', id: 'U', revision: 'a'.repeat(64) }],
         },
       })
       await myDialog.waitFor({ state: 'hidden' })

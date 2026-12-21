@@ -186,3 +186,40 @@ test('普通对话记忆跨绑定持久，按主题召回，成员提供方设�
   f.settings.enabled = false
   expect(reopened.forRun()).toBeUndefined()
 })
+
+test('local management deletion cannot erase a newer correction', async () => {
+  const f = await fixture()
+  const service = new MemoryService({
+    ...f.options,
+    http: createHttpClient(async () => new Response(null, { status: 500 })),
+  })
+  const binding = (await service.forRun()!(null))!
+  const scope = binding.automatic!
+  const signal = AbortSignal.timeout(3000)
+  const id = 'auto-rule-review'
+  const text = '我习惯评审先看性能'
+  const reservation = await scope.reserveSuggestion(
+    scope.automation!.key,
+    { id, source: 'a'.repeat(64), text, value: text, issuedAt: 1 },
+    signal
+  )
+  await scope.acceptSuggestion(
+    { id, content: text, title: text, description: text, type: 'user' },
+    reservation!,
+    signal
+  )
+  const [seen] = (await service.listEntries({ personId: null })).records
+  expect(seen!.reference.revision).toBeTruthy()
+  const newer = '我习惯评审先看并发'
+  await scope.save({
+    id,
+    content: newer,
+    title: newer,
+    description: newer,
+    type: 'user',
+    expectedRevision: seen!.reference.revision,
+  })
+  const result = await service.removeEntry({ personId: null, ...seen!.reference })
+  expect(result.status).toBe('not-saved')
+  expect((await service.listEntries({ personId: null })).records[0]?.content).toBe(newer)
+})

@@ -57,7 +57,8 @@ export class MemoryService implements MemoryServiceApi {
 
   public async removeEntry(request: MemoryRemoveRequest): Promise<MemoryWriteReceipt> {
     const binding = await this.bind(request.personId, this.snapshot())
-    return binding.remove({ source: request.source, id: request.id })
+    const { personId: _personId, ...reference } = request
+    return binding.remove(reference)
   }
 
   private snapshot(): SystemMemoryConfig {

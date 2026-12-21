@@ -14,10 +14,16 @@ export const MemoryIpcRequestArgSchemas = {
     })
   ),
   [IpcChannel.Memory_RemoveEntry]: single(
-    z.strictObject({
-      personId: z.uuid().nullable(),
-      source: z.string().min(1).max(256),
-      id: z.string().min(1).max(200),
-    })
+    z
+      .strictObject({
+        personId: z.uuid().nullable(),
+        source: z.string().min(1).max(256),
+        id: z.string().min(1).max(200),
+        revision: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
+      })
+      .refine(({ source, revision }) => !source.startsWith('local:') || !!revision)
   ),
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>

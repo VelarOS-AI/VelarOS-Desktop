@@ -5,6 +5,8 @@ export type MemoryProviderId = 'local' | 'mem0'
 
 /** source 固定提供方、连接配置及记忆范围，避免旧请求作用于切换后的库。 */
 export interface MemoryReference {
+  /** 本地记录的内容版本，按页面看到的版本删除，远端仅使用提供方引用。 */
+  readonly revision?: string
   readonly source: string
   readonly id: string
 }

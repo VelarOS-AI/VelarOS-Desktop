@@ -57,6 +57,10 @@ const MemoryOwnerSchema = z.strictObject({
 })
 
 const MemoryReferenceSchema = z.strictObject({
+  revision: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
   source: z.string().min(1),
   id: z.string().min(1).max(200),
 })
