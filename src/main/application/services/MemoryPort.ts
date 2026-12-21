@@ -8,6 +8,7 @@ import type { MemoryBinding } from '../../domain/types/MemoryTypes'
 /** 对话和人员管理页共用绑定与存储，模型使用 Platform 的统一记忆入口。 */
 export function memoryPort(binding: MemoryBinding, sessionId: string): SessionMemoryPort {
   return {
+    explicitRecall: binding.provider === 'mem0',
     async recall(query, signal) {
       const result = await binding.recall(query, signal)
       if (result.status !== 'completed') throw new AppError('UNAVAILABLE', 'Memory recall failed.')

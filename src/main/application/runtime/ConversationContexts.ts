@@ -141,7 +141,8 @@ export class ConversationContexts {
     assertCurrent()
     const personalScope = person ? 'person' : 'user'
     const project = this.options.projectMemory
-    const primary = binding ? personalScope : 'project'
+    // 个人库绑定失败时不能把个人偏好默认写入共享项目。匿名任务只有项目这一种归属。
+    const primary = binding ? personalScope : main || person ? null : 'project'
     const memory: SessionMemoryAccess | undefined =
       binding || project
         ? {

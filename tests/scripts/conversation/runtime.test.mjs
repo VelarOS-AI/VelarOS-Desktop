@@ -1368,7 +1368,7 @@ test('child recruits an existing Person with independent skill and memory contex
           await writeFile('person-code.ts','export const answer = 42;');
           assert.ok(await query({intent:'outline',path:'person-code.ts'}));
         assert.equal((await memory.recall({query:'子任务的历史决定'})).items[0].text,'CHILD_PRIVATE_MEMORY');
-        assert.equal((await memory.save({text:'子任务完成经验'})).status,'completed');
+        assert.equal((await memory.save({text:'子任务完成经验',scope:'person'})).status,'completed');
       `
           ),
         }
@@ -1502,7 +1502,7 @@ test('regular conversations save from the work tree, recall across sessions and 
               phase.save
                 ? `import assert from 'node:assert/strict';
                      import {memory} from 'velaros:system';
-                     const receipt=await memory.save({text:${JSON.stringify(phase.save)}});
+                     const receipt=await memory.save({text:${JSON.stringify(phase.save)},scope:${JSON.stringify(phase.personId ? 'person' : 'user')}});
                      assert.equal(receipt.status,'completed');assert.match(receipt.id,/^(user|person):/);console.log('MEMORY-ROUNDTRIP-OK');`
                 : `import assert from 'node:assert/strict';
                      import {memory} from 'velaros:system';
@@ -1589,6 +1589,39 @@ test('regular conversations save from the work tree, recall across sessions and 
     (await memory.listEntries({ personId: member })).records.map((entry) => entry.content),
     [memberFact]
   )
+})
+
+test('failed personal binding never redirects an unscoped save into the project', async (t) => {
+  const f = await fixture(
+    t,
+    async function* (input, _signal, call) {
+      yield {
+        type: 'text',
+        text:
+          call === 1
+            ? execute(
+                input,
+                `import assert from 'node:assert/strict';
+              import {memory} from 'velaros:system';
+              await assert.rejects(memory.save({text:'private-preference'}),{code:'VALIDATION'});
+              const found=await memory.recall({scope:'project',query:'private-preference'});
+              assert.equal(found.status,'completed');
+              assert.equal(found.items.length,0);
+              console.log('PERSONAL-SAVE-BLOCKED');`
+              )
+            : done(input, '已核对记忆归属。'),
+      }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    { memoryForRun: () => async () => undefined }
+  )
+  const run = f.runtime
+    .resolve('session')
+    .submit({ ...request(f.workspace, '检查项目记忆'), personId: null })
+  await run.accepted
+  await run.completed
+  assert(JSON.stringify(f.events).includes('PERSONAL-SAVE-BLOCKED'))
+  assert(f.events.some((event) => event.payload?.kind === 'done'))
 })
 
 test('anonymous child execution cannot read its parent Person memory', {
@@ -1800,7 +1833,9 @@ test('Desktop sends through the real ScriptAct loop, edits a file, runs a comman
             input,
             `import assert from 'node:assert/strict';
               import {memory} from 'velaros:system';
-              assert.equal((await memory.recall({query:'重新打开后的人员记忆'})).status,'completed');
+              assert.equal((await memory.recall({query:'只查本地项目'})).status,'completed');
+              assert.equal((await memory.recall({query:'只查项目',scope:'project'})).status,'completed');
+              assert.equal((await memory.recall({query:'重新打开后的人员记忆',scope:'person'})).status,'completed');
               console.log('CLOUD-MEMORY-BOUND');`
           ),
         }

@@ -38,6 +38,7 @@ test('人员适配端口传递真实会话、已有引用与云端回执', async
     }),
   }
   const port = memoryPort(binding, 'actual-session')
+  expect(port.explicitRecall).toBe(true)
   await expect(port.recall('周报', signal)).rejects.toMatchObject({ code: 'UNAVAILABLE' })
   expect(
     (await port.save({ text: '周报约定', id: 'existing', requestId: 'call' }, signal)).status
