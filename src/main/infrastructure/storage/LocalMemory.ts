@@ -11,7 +11,7 @@ import type {
 } from '@velaros/ipc'
 
 import { AppError } from '@velaros-ai/velaros/core/error'
-import { createMemoryStore, type MemoryScopePort } from '@velaros-ai/velaros/memory'
+import { createMemoryStore, type MemoryScopeApi } from '@velaros-ai/velaros/memory'
 import type { MemoryEntry } from '@velaros-ai/velaros/memory/contracts'
 
 import {
@@ -51,12 +51,12 @@ const GeneralWords = new Set([
 export class LocalMemory implements MemoryAdapter {
   public readonly provider = 'local'
   public readonly source: string
-  private readonly scope: MemoryScopePort
+  public readonly automatic: MemoryScopeApi
 
   public constructor(options: { root: string; owner: MemoryOwner }) {
     const namespace = memoryNamespace(options.owner)
     this.source = memorySource(this.provider, namespace, options.root)
-    this.scope = createMemoryStore({ root: options.root }).scope(namespace)
+    this.automatic = createMemoryStore({ root: options.root }).scope(namespace, options.owner.kind)
   }
 
   public async recall(query: string, signal?: AbortSignal): Promise<readonly MemoryRecord[]> {
@@ -69,8 +69,9 @@ export class LocalMemory implements MemoryAdapter {
         )
         .map(({ segment }) => segment)
     )
-    const entries = await this.scope.list(signal)
+    const entries = await this.automatic.list(signal)
     return entries
+      .filter(({ validity }) => !validity || validity === 'active' || validity === 'manual')
       .map((entry) => ({ entry, score: recallScore(entry, text, topics) }))
       .filter(({ score }) => score > 0)
       .sort((left, right) => right.score - left.score)
@@ -80,7 +81,7 @@ export class LocalMemory implements MemoryAdapter {
 
   public async list(request: MemoryPageRequest = {}, signal?: AbortSignal): Promise<MemoryPage> {
     const { page, pageSize } = MemoryPageSchema.parse(request)
-    const entries = await this.scope.list(signal)
+    const entries = await this.automatic.list(signal)
     const start = (page - 1) * pageSize
     return {
       records: entries.slice(start, start + pageSize).map((entry) => this.record(entry)),
@@ -102,12 +103,12 @@ export class LocalMemory implements MemoryAdapter {
         ? createHash('sha256').update(options.requestId).digest('hex').slice(0, 32)
         : randomUUID())
     const current = options
-      ? (await this.scope.list(signal)).find((item) => item.id === id)
+      ? (await this.automatic.list(signal)).find((item) => item.id === id)
       : undefined
     if (reference && !current)
       throw new AppError('NOT_FOUND', 'The memory to update no longer exists.')
     if (!reference && current) return this.saved(id)
-    const result = await this.scope.save(
+    const result = await this.automatic.save(
       {
         id,
         type: current?.type ?? entry.type,
@@ -136,7 +137,7 @@ export class LocalMemory implements MemoryAdapter {
     signal?: AbortSignal
   ): Promise<MemoryWriteReceipt> {
     const { id } = assertMemoryReference(reference, this.source)
-    const result = await this.scope.remove({ id }, signal)
+    const result = await this.automatic.remove({ id }, signal)
     return {
       provider: this.provider,
       source: this.source,

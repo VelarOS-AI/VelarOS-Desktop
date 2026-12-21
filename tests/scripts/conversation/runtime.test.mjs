@@ -981,6 +981,7 @@ async function fixture(t, generate, overrides = {}) {
       return {
         model,
         assistantModel: overrides.fixtureAssistant,
+        allowAutomaticMemory: overrides.fixtureAutomaticMemory,
         confirmationMode: overrides.fixtureConfirmationMode ?? 'standard-open',
       }
     },
@@ -5980,4 +5981,50 @@ test('scheduled task trial exposes live and archived turns through the main runt
   const built = await buildScheduledTaskWorkflow(f.options, f.runtime, task, { id, text }, signal)
   assert.deepEqual(built.steps, workflow.steps)
   assert.equal(built.sourceTrialRunId, id)
+})
+
+test('automatic local preferences stay with the active Desktop identity across new conversations', async (t) => {
+  const f = await fixture(
+    t,
+    async function* (input) {
+      yield { type: 'text', text: input.background === 'memory' ? 'weekly-report' : done(input) }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    { fixtureAutomaticMemory: () => true, memoryForRun: () => memory.forRun() }
+  )
+  const memory = new MemoryService({
+    root: join(f.options.dataDir, 'preferences'),
+    settings: () => ({
+      enabled: true,
+      provider: 'local',
+      userProvider: 'local',
+      mem0: { apiKey: '' },
+    }),
+    people: f.options.people,
+    http: { requestJson: async () => assert.fail('unexpected HTTP') },
+  })
+  const run = async (sessionId, personId, text) => {
+    const result = f.runtime.resolve(sessionId).submit({
+      ...request(f.workspace, text),
+      sessionId,
+      personId,
+      message: { ...message(text), messageId: sessionId },
+    })
+    await result.accepted
+    await result.completed
+  }
+  for (const [kind, personId, text] of [
+    ['user', null, '我平时写周报习惯先列风险'],
+    ['person', ConversationFixturePerson.id, '我平时写周报习惯先列进展'],
+  ]) {
+    await run('learn-' + kind, personId, text)
+    await until(async () => (await memory.listEntries({ personId })).records[0]?.content === text)
+    await run('recall-' + kind, personId, '写一份周报')
+    const view = JSON.parse(f.frames.at(-1).materials.find((m) => m.origin === 'runtime-view').text)
+    assert.deepEqual(
+      view.partitions.runtime.recalledMemory.map((m) => [m.id, m.text]),
+      [[kind + ':auto-rule-weekly-report', text]]
+    )
+  }
+  assert.equal(f.frames.filter((m) => m.background === 'memory').length, 2)
 })

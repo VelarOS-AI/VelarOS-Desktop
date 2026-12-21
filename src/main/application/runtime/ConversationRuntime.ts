@@ -1154,9 +1154,21 @@ export class ConversationRuntime implements ConversationRuntimeApi {
             root: join(velarosSharedResources.dataRoot(), 'memory', 'projects'),
           }).scope(`project:${memoryProject}`)
         : undefined
-      const admission = memoryProject
-        ? this.consolidation.begin(request.sessionId, memoryProject)
-        : undefined
+      // 成员只能积累自己的协作约定，不自动写入共享项目。无明确归属时不启动助手。
+      const target =
+        configuration.allowAutomaticMemory?.() &&
+        !request.hookSubmission &&
+        !request.requireExactModel &&
+        !input.origin &&
+        !input.files?.length &&
+        !input.images?.length
+          ? this.consolidation.select(input.text ?? '', [
+              person ? undefined : projectMemory,
+              memory?.automatic,
+            ])
+          : undefined
+      const owner = target?.automation
+      const admission = owner ? this.consolidation.begin(request.sessionId, owner.key) : undefined
       run.handle = await (this.options.open ?? ((options) => this.workspace.open(options)))({
         ...configuration,
         feedback: this.options.feedback,
@@ -1366,7 +1378,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
               key: 'errors.conversation.inputRejected',
             })
       }
-      const allow = configuration.allowProjectMemory
+      const allow = configuration.allowAutomaticMemory
       const messageId = request.message.messageId
       if (
         !signal.aborted &&
@@ -1374,23 +1386,19 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         !additionalInput &&
         submittedRef &&
         admission &&
-        projectMemory &&
-        memoryProject &&
+        target &&
+        owner &&
         allow &&
         configuration.assistantModel !== false &&
         messageId &&
-        input.text &&
-        !request.hookSubmission &&
-        !request.requireExactModel &&
-        !person
+        input.text
       ) {
         publishMemory = await this.consolidation.prepare({
           ledgerDirectory: dataDir,
           admission,
           submittedRef,
-          project: memoryProject,
           session,
-          memory: projectMemory,
+          memory: target,
           input: { id: messageId, text: input.text },
           model: configuration.assistantModel ?? configuration.model,
           promptLanguage: request.locale === 'zh-CN' ? 'zh' : 'en',
@@ -1401,8 +1409,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
               !signal.aborted &&
               !!this.options.memoryForRun?.() &&
               allow() &&
-              roots?.length === 1 &&
-              roots[0] === registered[0]
+              (owner.kind !== 'project' || (roots?.length === 1 && roots[0] === registered[0]))
             )
           },
         })

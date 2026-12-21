@@ -108,6 +108,9 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
             current.auxiliaryModel.provider,
             current.auxiliaryModel.model,
             current.auxiliaryModel.automaticMemory,
+            current.memory.enabled,
+            current.memory.userProvider,
+            current.memory.provider,
             current.providerRuntimeConfigs,
             current.openRouter,
           ])
@@ -116,7 +119,7 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
     const stamp = permissionKey(system)
     return {
       allowBrief: () => permissionKey(this.options.read().system) === stamp,
-      allowProjectMemory:
+      allowAutomaticMemory:
         assistant.enabled &&
         assistant.automaticMemory &&
         (!assistant.provider || assistant.provider === resolved.providerId)

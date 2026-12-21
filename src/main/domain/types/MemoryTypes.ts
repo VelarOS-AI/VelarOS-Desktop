@@ -10,6 +10,8 @@ import type {
   MemoryWriteReceipt,
 } from '@velaros/ipc'
 
+import type { MemoryScopeApi } from '@velaros-ai/velaros/memory'
+
 export interface MemoryOwner {
   readonly kind: 'user' | 'person'
   readonly id: string
@@ -37,6 +39,8 @@ export interface MemoryAdapter {
 
 /** 一个执行固定一个绑定；设置变化不会改变此对象使用的提供方或连接。 */
 export interface MemoryBinding {
+  /** 仅绑定当前身份的本机记忆，云端端口没有自动读写能力。 */
+  readonly automatic?: MemoryScopeApi
   readonly provider: MemoryProviderId
   readonly source: string
   recall(query: string, signal?: AbortSignal): Promise<MemoryReadResult>

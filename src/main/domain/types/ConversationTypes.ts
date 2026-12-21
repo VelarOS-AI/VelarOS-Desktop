@@ -159,7 +159,7 @@ export type ConversationRunConfiguration =
     > & {
       provider: string
       allowBrief?: () => boolean
-      allowProjectMemory?: () => boolean
+      allowAutomaticMemory?: () => boolean
     })
   | { provider: string; modelId: string; mediaGenerator: MediaGenerationApi }
 /** 一轮运行怎么收场，给等它回答的一方（别的会话交来的活）。 */

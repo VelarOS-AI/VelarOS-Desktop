@@ -98,6 +98,7 @@ export function createMemoryBinding(options: MemoryBindingOptions): MemoryBindin
 
   const status = adapter.status?.bind(adapter)
   return Object.freeze({
+    automatic: adapter instanceof LocalMemory ? adapter.automatic : undefined,
     provider: adapter.provider,
     source: adapter.source,
     recall: (query: string, signal?: AbortSignal) =>

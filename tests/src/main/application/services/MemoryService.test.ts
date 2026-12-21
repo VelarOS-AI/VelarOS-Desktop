@@ -89,9 +89,11 @@ test('an explicitly selected cloud failure neither reads nor writes the local ca
     }),
   })
   const local = (await service.forRun()!(f.person.id))!
+  expect(local.automatic?.automation?.kind).toBe('person')
   await local.remember({ content: 'LOCAL-ONLY-SENTINEL', title: '本地记录' })
   f.settings.provider = 'mem0'
   const cloud = (await service.forRun()!(f.person.id))!
+  expect(cloud.automatic).toBeUndefined()
   const read = await cloud.recall('LOCAL-ONLY-SENTINEL')
   expect(read.provider).toBe('mem0')
   expect(read.status).toBe('skipped')
@@ -159,6 +161,7 @@ test('普通对话记忆跨绑定持久，按主题召回，成员提供方设�
   expect((await member.recall('周报')).records).toEqual([])
   const reopened = new MemoryService(options)
   const next = (await reopened.forRun()!(null))!
+  expect(next.automatic?.automation?.kind).toBe('user')
   expect(next.source).toBe(plain.source)
   expect((await next.recall('请按之前约定的顺序写一份周报')).records[0]?.content).toBe(
     '先写结论，再列风险。'

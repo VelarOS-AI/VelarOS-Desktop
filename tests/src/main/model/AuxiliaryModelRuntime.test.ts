@@ -200,16 +200,20 @@ void test('context management follows each chat by default and resolves an overr
   assert(background)
   assert.equal((await background(signal)).id, 'openrouter/small')
   assert.equal(followed.allowBrief?.(), false)
-  assert.equal(selected.allowProjectMemory, undefined)
+  assert.equal(selected.allowAutomaticMemory, undefined)
   systemConfig.auxiliaryModel.provider = 'openai'
   const authorized = await configure()
-  assert.equal(authorized.allowProjectMemory?.(), true)
+  assert.equal(authorized.allowAutomaticMemory?.(), true)
   systemConfig.auxiliaryModel.thinkingTranslation = true
   assert.equal(authorized.allowBrief?.(), true)
-  assert.equal(authorized.allowProjectMemory?.(), true)
+  assert.equal(authorized.allowAutomaticMemory?.(), true)
+  const original = systemConfig.memory.userProvider
+  systemConfig.memory.userProvider = original === 'local' ? 'mem0' : 'local'
+  assert.equal(authorized.allowAutomaticMemory?.(), false)
+  systemConfig.memory.userProvider = original
   systemConfig.auxiliaryModel.automaticMemory = false
-  assert.equal(authorized.allowProjectMemory?.(), false)
-  assert.equal((await configure()).allowProjectMemory, undefined)
+  assert.equal(authorized.allowAutomaticMemory?.(), false)
+  assert.equal((await configure()).allowAutomaticMemory, undefined)
   systemConfig.auxiliaryModel.enabled = false
   assert.equal((await configure()).assistantModel, false)
 })
