@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
 import {
+  verifyInstalledPlatform,
   verifyPlatformSnapshot,
   verifyPlatformSnapshotLock,
 } from '../../../scripts/publishing/platformSnapshot.mjs'
@@ -218,4 +219,43 @@ test('formal snapshots reject overrides even when direct archive identities agre
       }),
     /must not contain overrides/u
   )
+})
+
+test('release preflight rejects a linked Platform even when both packages have the expected version', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'velaros-release-link-'))
+  try {
+    const modules = path.join(root, 'node_modules/@velaros-ai')
+    await mkdir(modules, { recursive: true })
+    const packages = []
+    for (const id of ['velaros', 'capabilities']) {
+      const entry = {
+        name: '@velaros-ai/' + id,
+        version: '1.0.7',
+        fileName: id + '.tgz',
+        integrity: 'digest',
+      }
+      packages.push(entry)
+      const dir = path.join(root, id)
+      await mkdir(dir)
+      await writeFile(path.join(dir, 'package.json'), JSON.stringify(entry))
+      await symlink(dir, path.join(modules, id), 'junction')
+    }
+    const snapshot = { tag: 'v1.0.7', repository: 'test', packages }
+    const dependencies = Object.fromEntries(
+      packages.map(({ name, fileName }) => [
+        name,
+        'https://github.com/test/releases/download/v1.0.7/' + fileName,
+      ])
+    )
+    const locked = Object.fromEntries(
+      packages.map(({ name }) => [name, [name + '@' + dependencies[name], 'digest']])
+    )
+    await writeFile(
+      path.join(root, 'bun.lock'),
+      JSON.stringify({ workspaces: { '': { dependencies } }, packages: locked })
+    )
+    await assert.rejects(verifyInstalledPlatform(root, snapshot), /local link/)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })

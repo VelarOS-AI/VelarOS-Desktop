@@ -1574,7 +1574,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       const message =
         notice?.kind === 'stalled'
           ? stalledMessage(notice.repeatedSteps, run.locale)
-          : '任务等待新的输入。'
+          : (notice?.message ?? '任务等待新的输入。')
       sink.handleExecutionState({
         kind: 'aborted',
         message,

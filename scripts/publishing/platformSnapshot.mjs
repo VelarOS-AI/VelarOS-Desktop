@@ -1,7 +1,8 @@
 // 用途：准备并核对本机发布使用的 Platform 固定依赖快照。
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { lstat, mkdir, mkdtemp, readFile, rename, rm } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, readFile, realpath, rename, rm } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -137,12 +138,88 @@ export async function verifyPlatformSnapshot(root, { downloadMissing = false } =
   return snapshot
 }
 
+/** 发布前从客户端目录解析两个包，拒绝外部调试链接和同版本的错误入口。 */
+export async function verifyInstalledPlatform(root, snapshot) {
+  const { default: ts } = await import('typescript')
+  const lock = ts.parseConfigFileTextToJson(
+    'bun.lock',
+    await readFile(path.join(root, 'bun.lock'), 'utf8')
+  )
+  if (lock.error) throw new Error('bun.lock 无法解析')
+  verifyPlatformSnapshotLock(snapshot, lock.config)
+  const modules = await realpath(path.join(root, 'node_modules'))
+  const base = '@velaros-ai/velaros'
+  const capabilities = '@velaros-ai/capabilities'
+  const resolve = createRequire(path.join(root, 'package.json')).resolve
+  const baseEntry = snapshot.packages.find((item) => item.name === base)
+  if (
+    !baseEntry ||
+    snapshot.packages.find((item) => item.name === capabilities)?.version !== baseEntry.version
+  )
+    throw new Error('Platform base and capabilities must use the same release')
+  const baseFile = resolve(base + '/package.json')
+  const capabilityFile = resolve(capabilities + '/package.json')
+  const ipc = createRequire(path.join(root, 'packages/ipc/package.json'))
+  if (
+    ipc.resolve(base + '/package.json') !== baseFile ||
+    ipc.resolve(capabilities + '/package.json') !== capabilityFile
+  )
+    throw new Error('IPC and Desktop must load the same Platform packages')
+  if (createRequire(capabilityFile).resolve(base + '/package.json') !== baseFile)
+    throw new Error('Capabilities and host must load the same Platform instance')
+  for (const [name, file, key] of [
+    [base, baseFile, '.'],
+    [capabilities, capabilityFile, './sessions'],
+  ]) {
+    const entry = snapshot.packages.find((item) => item.name === name)
+    if (!entry || !(await realpath(file)).startsWith(modules + path.sep))
+      throw new Error('Unverified Platform installation or local link: ' + name)
+    const archive = path.join(root, platformSnapshotDirectory, entry.sha256, entry.fileName)
+    const manifest = JSON.parse(await readFile(file, 'utf8'))
+    const target = manifest.exports?.[key]?.import
+    if (!target?.startsWith('./dist/'))
+      throw new Error('Missing Platform export: ' + name + ' ' + key)
+    const packed = execFileSync('tar', ['-xOf', archive, 'package/' + target.slice(2)])
+    if (
+      manifest.name !== name ||
+      manifest.version !== entry.version ||
+      !packed.equals(await readFile(path.resolve(path.dirname(file), target)))
+    )
+      throw new Error('Installed Platform differs from verified snapshot: ' + name)
+  }
+  // 真实包入口必须能加载；同名同版本也可能缺少当前客户端依赖的行为。
+  execFileSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `
+    import { createSessionTaskHistory } from '@velaros-ai/velaros'
+    import { createActEventProjector } from '@velaros-ai/velaros/renderer'
+    import { sessionsOperations } from '@velaros-ai/capabilities/sessions'
+    const projector = createActEventProjector()
+    const pause = { kind: 'output-limit', message: 'paused' }
+    const run = projector.applyLive({ type: 'state', runId: 'test', status: 'waiting', pause }).runs.test
+    if (!sessionsOperations || run.notice?.kind !== pause.kind || run.failure)
+      throw new Error('Platform pause contract mismatch')
+    await createSessionTaskHistory().close()
+  `,
+    ],
+    { cwd: root, timeout: 15000 }
+  )
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
-  const unexpected = process.argv.slice(2).filter((value) => value !== '--verify-only')
+  const unexpected = process.argv
+    .slice(2)
+    .filter((value) => value !== '--verify-only' && value !== '--installed')
   if (unexpected.length) throw new Error(`Unsupported arguments: ${unexpected.join(', ')}`)
   const snapshot = await verifyPlatformSnapshot(root, {
-    downloadMissing: !process.argv.includes('--verify-only'),
+    downloadMissing: process.argv.length === 2,
   })
+  if (process.argv.includes('--installed')) {
+    await verifyInstalledPlatform(root, snapshot)
+  }
   console.info(`Verified ${snapshot.packages.length} dependency snapshot packages`)
 }

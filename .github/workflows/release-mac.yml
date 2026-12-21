@@ -83,6 +83,8 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.ONCE_BUILD_TOKEN }}
         run: bun install --frozen-lockfile
+      - name: Verify installed Platform packages
+        run: node scripts/publishing/platformSnapshot.mjs --installed
       - name: Use TCP for Apple notarization requests
         # GitHub-hosted macOS runners drop CloudKit HTTP/3 connections.
         # https://github.com/actions/runner-images/issues/14924

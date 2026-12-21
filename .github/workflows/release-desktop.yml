@@ -108,6 +108,8 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.ONCE_BUILD_TOKEN }}
         run: bun install --frozen-lockfile
+      - name: Verify installed Platform packages
+        run: node scripts/publishing/platformSnapshot.mjs --installed
       - name: Verify source identity
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"

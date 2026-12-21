@@ -149,6 +149,12 @@ test('preflight uses only local credentials and the static Release API target', 
   }
 
   const result = await preflight({ execute, environment: {} })
+  assert.ok(
+    calls.some(
+      (call) =>
+        call.includes('scripts/publishing/platformSnapshot.mjs') && call.includes('--installed')
+    )
+  )
 
   assert.equal(result.targetRepository, 'VelarOS-AI/VelarOS-Releases')
   assert.equal(result.catalogSigning.verification.currentKeyId, signing.keyId)
