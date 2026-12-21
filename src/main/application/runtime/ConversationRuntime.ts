@@ -11,7 +11,12 @@ import type {
 } from '@velaros/ipc'
 import type { ChatStreamNoticeEvent, StreamStatePayload } from '@velaros/ipc/protocol'
 
-import type { SessionsSpacePort } from '@velaros-ai/capabilities/sessions'
+import {
+  createSessionTaskHistory,
+  type SessionTaskHistoryApi,
+  type SessionsSpacePort,
+} from '@velaros-ai/capabilities/sessions'
+import type { SessionRecentTask } from '@velaros-ai/capabilities/sessions/contracts'
 import { createMemoryConsolidation } from '@velaros-ai/velaros'
 import type { WebSpacePort } from '@velaros-ai/capabilities/web'
 import type { RuntimeSessionBinding, VelarosSession } from '@velaros-ai/velaros'
@@ -202,6 +207,7 @@ export interface ConversationRuntimeApi {
   /** 订阅每轮运行的结局（做完、失败、停下、等人回答），带着这一轮说的话；返回退订函数。 */
   subscribeRunOutcome(listener: (outcome: ConversationRunOutcome) => void): () => void
   /** 会话眼下有没有在跑。 */
+  recentTasks(sessionId: string): Promise<SessionRecentTask[]>
   isRunning(sessionId: string): boolean
   /** 分页读取工作笔记目录。 */
   listNotes(
@@ -293,10 +299,11 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         this.withRequiredSession(sessionId, async (session) => {
           authorization?.assertCurrent()
           signal?.throwIfAborted()
-          const pending = (await session.inspect()).pending
+          // 同伴信息只入队，不能替用户回答或撤销正在等待的确认。
+          const pending = authorization?.peerSessionId ? [] : (await session.inspect()).pending
           authorization?.assertCurrent()
           signal?.throwIfAborted()
-          await session.steer(toConversationInput(message))
+          await session.steer(toConversationInput(message, authorization?.peerSessionId))
           // 先接纳引导再解除等待，避免恢复后的模型在看到新指示之前继续旧方向。
           for (const request of pending) {
             if (!(await session.inspect()).pending.some((item) => item.id === request.id)) continue
@@ -405,6 +412,12 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   public subscribeRunOutcome(listener: (outcome: ConversationRunOutcome) => void): () => void {
     this.outcomeListeners.add(listener)
     return () => this.outcomeListeners.delete(listener)
+  }
+
+  private readonly taskHistory = createSessionTaskHistory()
+
+  public recentTasks(sessionId: string): Promise<SessionRecentTask[]> {
+    return this.taskHistory.recent(this.storage.path(sessionId))
   }
 
   public isRunning(sessionId: string): boolean {
@@ -680,7 +693,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
 
   private submit(
     submittedRequest: ChatSendRequest,
-    authorization?: { assertCurrent(): void },
+    authorization?: { assertCurrent(): void; readonly peerSessionId?: string },
     signal?: AbortSignal
   ): ReturnType<SessionExecutionPort['submit']> {
     const request = { ...submittedRequest }
@@ -695,7 +708,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       throw userFacingError('VALIDATION', '没有可发送的用户消息。', {
         key: 'errors.conversation.noUserMessage',
       })
-    const input = toConversationInput(request.message)
+    const input = toConversationInput(request.message, authorization?.peerSessionId)
+    let finishTask: ReturnType<SessionTaskHistoryApi['begin']> | undefined
     let accept!: () => void
     let reject!: (error: unknown) => void
     const accepted = new Promise<void>((yes, no) => {
@@ -723,6 +737,11 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           run,
           () => {
             releaseAdmission()
+            finishTask ??= this.taskHistory.begin(
+              this.storage.path(request.sessionId),
+              input.text ?? '',
+              input.origin?.sessionId
+            )
             accept()
           },
           fixedAuthorization
@@ -742,6 +761,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
             Log.tag('ConversationRuntime').warn('未交付改动采集资源释放失败', { error })
           })
         const outcome = run.outcome ?? runOutcome(request, run, 'failed', null)
+        await finishTask?.(outcome.status)
         this.active.delete(request.sessionId)
         this.notifyNotesChanged(request.sessionId)
         this.notify(this.settledListeners, request.sessionId, '运行结束通知失败')

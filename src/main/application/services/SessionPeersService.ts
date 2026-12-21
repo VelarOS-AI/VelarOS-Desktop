@@ -12,6 +12,7 @@ import type {
 } from '@velaros-ai/capabilities/sessions/contracts'
 import { isEmpty, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
+import { createKeyedSerialQueue } from '@velaros-ai/velaros/core/utils/KeyedSerialQueue'
 
 import { userFacingError } from '@shared/UserFacingError'
 
@@ -38,7 +39,10 @@ export interface PeerTask {
 interface SessionPeersOptions {
   /** 本机落盘的会话目录。 */
   catalog(): Promise<VelarHookListSessionsData>
-  runtime: Pick<ConversationRuntimeApi, 'isRunning' | 'subscribeRunOutcome' | 'subscribeRunSettled'>
+  runtime: Pick<
+    ConversationRuntimeApi,
+    'recentTasks' | 'isRunning' | 'subscribeRunOutcome' | 'subscribeRunSettled'
+  >
   /** 把一条消息交给界面去投，主进程接下这一轮才回。 */
   deliver(task: PeerTask, signal: AbortSignal): Promise<void>
   guide(task: PeerTask, signal: AbortSignal): Promise<void>
@@ -68,6 +72,9 @@ const AnswerMaxChars = 8_000
 const DeliveryAttempts = 3
 
 export class SessionPeersService implements SessionPeersApi {
+  /** 只串行化目标准入，不锁住其他会话或等待结果的过程。 */
+  private readonly deliveries = createKeyedSerialQueue()
+
   /** 来源会话 → 每次 ask 的消息身份及其等待目标；同目标并发 ask 各自释放。 */
   private readonly waiting = new Map<string, Map<string, string>>()
 
@@ -77,12 +84,28 @@ export class SessionPeersService implements SessionPeersApi {
     const catalog = await this.options.catalog()
     const context = findPeerContext(catalog, fromSessionId)
     const members = context?.sessions ?? []
-    return members.map((member) => ({
-      id: member.sessionId,
-      title: member.title,
-      running: this.options.runtime.isRunning(member.sessionId),
-      self: member.sessionId === fromSessionId,
-    }))
+    // 现有寻址范围不变。任务摘要只共享给同文件夹成员和自身，不跨目录披露正文。
+    const folder = catalog.folders.find((entry) =>
+      entry.members.some((member) => member.sessionId === fromSessionId)
+    )
+    const visible = new Set([
+      fromSessionId,
+      ...(folder?.members.map((member) => member.sessionId) ?? []),
+    ])
+    return Promise.all(
+      members.map(async (member) => {
+        const recentTasks = visible.has(member.sessionId)
+          ? await this.options.runtime.recentTasks(member.sessionId)
+          : []
+        return {
+          id: member.sessionId,
+          title: member.title,
+          running: this.options.runtime.isRunning(member.sessionId),
+          self: member.sessionId === fromSessionId,
+          recentTasks,
+        }
+      })
+    )
   }
 
   public async ask(
@@ -104,6 +127,7 @@ export class SessionPeersService implements SessionPeersApi {
     this.waiting.set(fromSessionId, waitingFor)
     waitingFor.set(task.messageId, task.sessionId)
     try {
+      this.assertNoDeadlock(fromSessionId, task.sessionId)
       const outcome = await this.deliverAndWait(fromSessionId, task, signal)
       // 仅回显，不再启动来源会话的一轮，避免 ask 相互等待或重复执行。
       if (outcome.answer.trim()) {
@@ -203,12 +227,12 @@ export class SessionPeersService implements SessionPeersApi {
     signal.addEventListener('abort', abort, { once: true })
     try {
       // 投递与结局同时观察；取消不能把迟到的投递拒绝留成未处理错误。
-      const delivered = (async (): Promise<void> => {
+      const delivered = this.deliveries.run(task.sessionId, async () => {
         signal.throwIfAborted()
         if (this.options.runtime.isRunning(task.sessionId))
           await this.options.deliver({ ...task, queued: true }, signal)
         await this.deliver(fromSessionId, task, signal)
-      })()
+      })
       const [, result] = await Promise.race([
         Promise.all([delivered, outcome.promise]),
         cancelled.promise,
@@ -226,7 +250,10 @@ export class SessionPeersService implements SessionPeersApi {
       signal.throwIfAborted()
       this.assertNoDeadlock(fromSessionId, task.sessionId)
       await this.untilIdle(task.sessionId, signal)
+      const context = await this.context(fromSessionId)
       signal.throwIfAborted()
+      resolvePeerTarget({ context, targetSessionId: task.sessionId })
+      this.assertNoDeadlock(fromSessionId, task.sessionId)
       try {
         await this.options.deliver(task, signal)
         return

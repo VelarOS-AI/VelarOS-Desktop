@@ -45,6 +45,7 @@ function fixture(loadCatalog = async (): Promise<VelarHookListSessionsData> => c
   const service = new SessionPeersService({
     catalog: loadCatalog,
     runtime: {
+      recentTasks: async (id) => [{ summary: id, startedAt: 1, status: 'completed' }],
       isRunning: (sessionId) => running.has(sessionId),
       subscribeRunSettled: (listener) => {
         settled.add(listener)
@@ -108,23 +109,26 @@ void test('list spans the visible directory and reports identity, title and live
   assert.deepEqual(await f.service.list('p1'), [
     {
       id: 'p1',
+      recentTasks: [{ summary: 'p1', startedAt: 1, status: 'completed' }],
       title: '项目开发',
       running: false,
       self: true,
     },
     {
       id: 'b1',
+      recentTasks: [{ summary: 'b1', startedAt: 1, status: 'completed' }],
       title: '网页办公',
       running: true,
       self: false,
     },
     {
       id: 's1',
+      recentTasks: [{ summary: 's1', startedAt: 1, status: 'completed' }],
       title: '日常任务',
       running: false,
       self: false,
     },
-    { id: 'x1', title: '日常任务', running: false, self: false },
+    { id: 'x1', recentTasks: [], title: '日常任务', running: false, self: false },
   ])
   assert.deepEqual(await f.service.list('nobody'), [])
 })
@@ -449,4 +453,24 @@ void test('bidirectional tell delivers only to each recipient with the opposite 
     recovered.map((task) => task.peerOrigin.title),
     ['项目开发', '网页办公']
   )
+})
+
+void test('a queued task cannot start after its target leaves the directory', async () => {
+  let current = catalog
+  const f = fixture(async () => current)
+  f.running.add('b1')
+  const pending = f.service.ask('p1', { to: 'b1', task: 'read' }, signal())
+  await flush()
+  current = {
+    ...catalog,
+    folders: catalog.folders.map((folder) => ({
+      ...folder,
+      members: folder.members.filter((m) => m.sessionId !== 'b1'),
+    })),
+  }
+  f.running.delete('b1')
+  f.settle('b1')
+  await assert.rejects(pending)
+  assert.equal(f.delivered.length, 0)
+  assert.deepEqual(f.listeners(), { settled: 0, outcomes: 0 })
 })

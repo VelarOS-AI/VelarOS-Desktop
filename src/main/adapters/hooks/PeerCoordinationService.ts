@@ -64,6 +64,9 @@ export class PeerCoordinationService implements PeerCoordinationApi {
     const self = context.sessions.find((member) => member.sessionId === context.selfSessionId)
     this.effects.send(window, authorization, IpcChannel.Chat_HookSendTask, {
       sessionId,
+      // 普通来信只回显。启动对方任务必须走带用户确认的 sessions.ask。
+      queued: true,
+      activate: false,
       messageId: `peer:${randomUUID()}`,
       timestamp: Date.now(),
       message: formatPeerMessage(context.selfSessionId, toNullable(self?.title), input.message),

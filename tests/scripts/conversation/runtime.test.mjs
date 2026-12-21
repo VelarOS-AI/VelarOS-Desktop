@@ -2921,7 +2921,7 @@ test('browser workspace merges its internal Skill with a Person capability once'
   }
 })
 
-test('every session can import velaros:web and velaros:sessions, and their calls reach the host ports', async (t) => {
+test('every main session can import velaros:web and velaros:sessions, and their calls reach the host ports', async (t) => {
   const hostCalls = []
   const f = await fixture(
     t,
@@ -2955,6 +2955,7 @@ test('every session can import velaros:web and velaros:sessions, and their calls
             {
               id: 'b1',
               title: '网页办公',
+              recentTasks: [],
               running: false,
               self: false,
             },
@@ -5730,4 +5731,56 @@ test('deleting a session cancels asynchronous postprocessing before deleting its
     f.events.some((event) => event.kind === 'conversation-run-changes'),
     false
   )
+})
+
+test('peer task requires individual approval even in never-ask mode while tell remains informational', {
+  timeout: 30000,
+}, async (t) => {
+  const deliveries = []
+  const f = await fixture(
+    t,
+    async function* (input, _signal, call) {
+      yield {
+        type: 'text',
+        text:
+          call === 1
+            ? execute(
+                input,
+                "import {ask,tell} from 'velaros:sessions'; await tell({to:'peer',message:'update'});await ask({to:'peer',task:'review-payment'});"
+              )
+            : done(input),
+      }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      fixtureConfirmationMode: 'never-ask',
+      sessions: () => ({
+        list: async () => [
+          { id: 'peer', title: '订单', self: false, running: true, recentTasks: [] },
+        ],
+        tell: async ({ message }) => {
+          deliveries.push(message)
+          return { session: 'peer', status: 'queued' }
+        },
+        ask: async ({ task }) => {
+          deliveries.push(task)
+          return { session: 'peer', status: 'completed', answer: 'ok', reason: null }
+        },
+      }),
+    }
+  )
+  const port = f.runtime.resolve('session')
+  const run = port.submit(request(f.workspace, '检查订单'))
+  await run.accepted
+  await until(
+    async () => (await port.pending('confirmation')).available || !(await port.status()).running
+  )
+  const pending = await port.pending('confirmation')
+  assert.equal(pending.available, true, JSON.stringify(f.events.slice(-4)))
+  assert.match(JSON.stringify(pending.interaction), /review-payment/u)
+  assert.deepEqual(deliveries, ['update'])
+  await port.answer(pending.interaction.confirmationId, { approved: false })
+  await run.completed
+  assert.deepEqual(deliveries, ['update'])
+  assert.equal((await f.runtime.recentTasks('session'))[0].summary, '检查订单')
 })

@@ -215,6 +215,8 @@ interface SessionExecutionSubmission {
 }
 
 interface SessionExecutionAuthorization {
+  /** 主进程投递票据携带的真实来源，不能由消息正文或渲染进程指定。 */
+  readonly peerSessionId?: string
   assertCurrent(): void
 }
 

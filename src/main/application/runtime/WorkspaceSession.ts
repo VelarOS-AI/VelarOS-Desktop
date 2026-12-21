@@ -153,20 +153,26 @@ export class WorkspaceSession {
         bindContextPerson(storage!, sessionId, personId, assertCurrent)
     )
     // 审批选项（危险命令的操作身份与风险）或登录墙的标记随请求交给交互卡；回答是卡上给的 { approved, reason }
-    const decide = async (
+    const requestApproval = async (
       message: string,
       signal: AbortSignal,
       detail?: ToolConfirmationDecisionOptions | typeof LoginConfirmation
     ): Promise<ApprovalDecision> => {
-      // 「从不询问」档连危险命令也直接放行；登录墙要用户自己去登录，照常弹卡
-      if (options.confirmationMode === 'never-ask' && detail !== LoginConfirmation)
-        return { approved: true, message: null }
       if (!session) throw new AppError('UNAVAILABLE', '会话尚未就绪。')
       const answer = await session.request('confirmation', message, signal, detail)
       const approved = isBoolean(answer) ? answer : isPlainObject(answer) && isTrue(answer.approved)
       const reason = isPlainObject(answer) && isNonBlankString(answer.reason) ? answer.reason : null
       return { approved, message: approved ? null : reason }
     }
+    // 登录和跨会话派发始终直接请求用户确认，不继承工具免询问策略。
+    const decide = async (
+      message: string,
+      signal: AbortSignal,
+      detail?: ToolConfirmationDecisionOptions | typeof LoginConfirmation
+    ): Promise<ApprovalDecision> =>
+      options.confirmationMode === 'never-ask' && detail !== LoginConfirmation
+        ? { approved: true, message: null }
+        : requestApproval(message, signal, detail)
     const confirm = async (
       message: string,
       signal: AbortSignal,
@@ -345,6 +351,8 @@ export class WorkspaceSession {
             context: (call) => ({
               abortSignal: call.signal,
               sessions,
+              approveTask: async (message: string, signal: AbortSignal) =>
+                (await requestApproval(message, signal)).approved,
             }),
           })
         )

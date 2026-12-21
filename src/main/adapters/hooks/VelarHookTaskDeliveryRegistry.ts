@@ -13,6 +13,7 @@ interface HookTaskDelivery {
   submission: ChatHookTaskSubmission
   sessionId: string
   fingerprint: string
+  peerSessionId?: string
   senderId: number
   authorization: SessionLease
   signal?: AbortSignal
@@ -31,6 +32,7 @@ interface HookTaskDeliveryInput {
   commandId: string
   sessionId: string
   fingerprint: string
+  peerSessionId?: string
   sender: RendererConnection
   authorization: SessionLease
   signal?: AbortSignal
@@ -46,7 +48,7 @@ export interface HookTaskDeliveryApi {
     sessionId: string,
     execute: (
       onSubmitted: (completed: Promise<void>) => void,
-      authorization: SessionLease,
+      authorization: SessionLease & { readonly peerSessionId?: string },
       signal?: AbortSignal
     ) => Promise<void>
   ): Promise<void>
@@ -112,6 +114,7 @@ export class VelarHookTaskDeliveryRegistry implements HookTaskDeliveryApi {
       submission,
       sessionId: input.sessionId,
       fingerprint: input.fingerprint,
+      peerSessionId: input.peerSessionId,
       senderId: input.sender.id,
       authorization: input.authorization,
       signal: input.signal,
@@ -149,7 +152,7 @@ export class VelarHookTaskDeliveryRegistry implements HookTaskDeliveryApi {
     sessionId: string,
     execute: (
       onSubmitted: (completed: Promise<void>) => void,
-      authorization: SessionLease,
+      authorization: SessionLease & { readonly peerSessionId?: string },
       signal?: AbortSignal
     ) => Promise<void>
   ): Promise<void> {
@@ -167,7 +170,8 @@ export class VelarHookTaskDeliveryRegistry implements HookTaskDeliveryApi {
 
     // 先锁定提交，再跨异步准入边界；重复 IPC 只能等待同一个执行 Promise。
     entry.stopWaiting()
-    const authorization: SessionLease = {
+    const authorization = {
+      peerSessionId: entry.peerSessionId,
       assertCurrent: () => {
         this.assertAvailable()
         entry.authorization.assertCurrent()

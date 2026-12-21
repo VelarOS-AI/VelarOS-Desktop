@@ -115,7 +115,7 @@ void describe('Hook task submission receipts', () => {
     const registry = new VelarHookTaskDeliveryRegistry()
     const renderer = new Renderer()
     const task = delivery(registry, renderer)
-    const receipt = registry.deliver(task.input)
+    const receipt = registry.deliver({ ...task.input, peerSessionId: 'source-a' })
     let accepted = false
     void receipt.then(() => {
       accepted = true
@@ -130,7 +130,8 @@ void describe('Hook task submission receipts', () => {
       renderer.id,
       task.submission(),
       'session-a',
-      async (onSubmitted) => {
+      async (onSubmitted, authorization) => {
+        assert.equal(authorization.peerSessionId, 'source-a')
         starts += 1
         await admission.promise
         onSubmitted(run.promise)

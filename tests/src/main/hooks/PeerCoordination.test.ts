@@ -85,6 +85,8 @@ void test('peer delivery preserves actual source identity and does not focus the
   )
   assert.equal(result.delivered, true)
   assert.equal(f.messages[0]?.sessionId, 'peer')
+  assert.equal(f.messages[0]?.queued, true)
+  assert.equal(f.messages[0]?.activate, false)
   assert.deepEqual(f.messages[0]?.peerOrigin, {
     sessionId: 'self',
     title: 'self',

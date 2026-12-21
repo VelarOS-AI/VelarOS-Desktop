@@ -54,6 +54,10 @@ export function createPeerTaskDelivery(deps: {
     if (deps.guide) {
       const timestamp = Date.now()
       if (!deps.execution) throw new AppError('INVARIANT', 'Guidance execution port is missing.')
+      const peerAuthorization = {
+        peerSessionId: task.peerOrigin.sessionId,
+        assertCurrent: () => account.assertCurrent(),
+      }
       await deps.execution.resolve(task.sessionId).guidance(
         {
           messageId: task.messageId,
@@ -62,7 +66,7 @@ export function createPeerTaskDelivery(deps: {
           textBlocks: [task.message],
           toolCalls: [],
         },
-        account,
+        peerAuthorization,
         signal
       )
       effects.send(window, account, IpcChannel.Chat_HookProvideGuidance, {
@@ -85,6 +89,7 @@ export function createPeerTaskDelivery(deps: {
       commandId: task.messageId,
       sessionId: task.sessionId,
       fingerprint: task.messageId,
+      peerSessionId: task.peerOrigin.sessionId,
       sender: window.webContents,
       authorization: account,
       signal,

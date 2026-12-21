@@ -19,7 +19,10 @@ import type {
 import { composeDesktopInstructionManifest } from './ConversationInstructions'
 
 /** 只投递本次用户输入；图片保持真实多模态数据，历史由 Platform 持有。 */
-export function toConversationInput(message: SerializedMessage): ConversationInput {
+export function toConversationInput(
+  message: SerializedMessage,
+  peerSessionId?: string
+): ConversationInput {
   const text = message.textBlocks.join('\n\n')
   const images = message.imageAttachments?.map((image) => ({
     type: 'image-data' as const,
@@ -32,7 +35,12 @@ export function toConversationInput(message: SerializedMessage): ConversationInp
     throw userFacingError('VALIDATION', '消息不能为空。', {
       key: 'errors.conversation.emptyMessage',
     })
-  return { text: text.trim() ? text : undefined, images, inputId: message.messageId }
+  return {
+    text: text.trim() ? text : undefined,
+    images,
+    inputId: message.messageId,
+    ...(peerSessionId ? { origin: { kind: 'parent' as const, sessionId: peerSessionId } } : {}),
+  }
 }
 
 /**
