@@ -10,7 +10,11 @@ import {
   featuresOperations,
   VelarFeaturesModule,
 } from '@velaros-ai/capabilities/features'
-import { imageOperations, type ImageSpacePort } from '@velaros-ai/capabilities/images'
+import {
+  imageOperations,
+  type ImageAttachment,
+  type ImageSpacePort,
+} from '@velaros-ai/capabilities/images'
 import { VelarImagesModule } from '@velaros-ai/capabilities/images/contracts'
 import { createLocalImagePort, imageOverview } from '@velaros-ai/capabilities/images/local'
 import type { MarkItDownLaunchSpec } from '@velaros-ai/capabilities/office'
@@ -326,6 +330,7 @@ export class WorkspaceSession {
           context: (call) => ({
             abortSignal: call.signal,
             office,
+            attachImage: (image: ImageAttachment) => call.attach({ type: 'image-data', ...image }),
             recordEffect: call.recordEffect,
           }),
         })
