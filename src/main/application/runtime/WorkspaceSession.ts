@@ -564,6 +564,30 @@ export class WorkspaceSession {
           options.signal.throwIfAborted()
         },
       })
+      // 协作人选随会话变化。优先保留有专长的人员，默认 worker 已由平台入口提供。
+      const collaborators = profiles.filter(
+        ({ id }) => id !== 'worker' && id !== options.person?.id
+      )
+      runtime.registerWorkflow('desktop.people', ({ audience, language }) => {
+        if (audience !== 'main' || !collaborators.length) return []
+        const when = {
+          zh: '可与主线并行且有独立验收条件时，按专长选协作者，默认 worker',
+          en: 'Choose a collaborator by expertise for independent parallel deliverables. Default to worker.',
+        }
+        return [
+          {
+            id: 'delegation',
+            stage: 'execute',
+            when: when[language],
+            use: { module: 'velaros:agents', operation: 'start' },
+            resources: collaborators.map(({ id, name, description }) => ({
+              id,
+              summary: `${name}: ${description}`,
+              input: { profile: id },
+            })),
+          },
+        ]
+      })
       runtime.registerWorkflow('desktop.builtins', createConversationBuiltinWorkflow())
       runtime.registerWorkflow('desktop.sandbox', ({ language }) => [
         {
@@ -645,32 +669,6 @@ export class WorkspaceSession {
             },
           ]
         })
-      runtime.registerWorkflow('desktop.people', ({ audience, language }) => {
-        if (audience !== 'main') return []
-        const when =
-          options.executionDepth === 'max'
-            ? {
-                zh: '有适合此协作者独立完成的交付物',
-                en: 'An independent deliverable fits this collaborator',
-              }
-            : {
-                zh: '用户明确要求委派给协作者时',
-                en: 'The user explicitly asks to delegate to a collaborator',
-              }
-        return [
-          {
-            id: 'delegation',
-            stage: 'execute',
-            when: when[language],
-            use: { module: 'velaros:agents', operation: 'start' },
-            resources: profiles.map(({ id, name, description }) => ({
-              id,
-              summary: `${name}: ${description}`,
-              input: { profile: id },
-            })),
-          },
-        ]
-      })
       if (this.dependencies.mediaCatalog && options.generateMedia)
         runtime.registerWorkflow(
           'desktop.media',

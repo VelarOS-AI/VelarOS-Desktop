@@ -1305,6 +1305,15 @@ test('child recruits an existing Person with independent skill and memory contex
     async function* (input, _signal, call) {
       if (call === 1) {
         assert(input.instructions.includes('ROOT_SKILL_CONTEXT'))
+        const routes = workflow(input).execute.capabilities.find(
+          ({ module }) => module === 'velaros:agents'
+        ).operations.start.routes
+        const people = routes.find(({ id }) => id === 'desktop.people/delegation')
+        assert.deepEqual(
+          people.resources.map(({ input }) => input.profile),
+          [childId]
+        )
+        assert.equal(people.resourcesTotal, 1)
         assert(!input.instructions.includes('CHILD_SKILL_CONTEXT'))
         yield {
           type: 'text',
@@ -1313,7 +1322,7 @@ test('child recruits an existing Person with independent skill and memory contex
             `
         import assert from 'node:assert/strict';import {start,wait} from 'velaros:agents';
         const child=await start({title:'独立人员任务',task:'完成独立人员的子任务',profile:${JSON.stringify(childId)}});
-        assert.equal((await wait({id:child.id})).status,'succeeded');
+        assert.equal((await wait({id:child.id})).status,'completed');
       `
           ),
         }
@@ -1581,7 +1590,7 @@ test('anonymous child execution cannot read its parent Person memory', {
       import {start,wait} from 'velaros:agents';
       const child=await start({task:'验证匿名子任务的记忆归属',profile:'worker'});
       const result=await wait({id:child.id});
-      assert.equal(result.status,'succeeded');
+      assert.equal(result.status,'completed');
     `
           ),
         }
@@ -1673,7 +1682,7 @@ test('workers get background research and explicit external browser tools withou
                 input,
                 `import assert from 'node:assert/strict';import {start,wait} from 'velaros:agents';
         const child=await start({task:'检查独立浏览器资源',profile:'worker'});
-        assert.equal((await wait({agentId:child.id})).status,'succeeded');`
+        assert.equal((await wait({id:child.id})).status,'completed');`
               )
             : !main && count === 1
               ? execute(
@@ -1733,7 +1742,13 @@ test('workers get background research and explicit external browser tools withou
   assert.equal(browserCalls.length, 1)
   assert.equal(browserCalls[0].status, 'succeeded', JSON.stringify(browserCalls))
   assert.deepEqual(JSON.parse(browserCalls[0].output), { active: false })
-  assert(f.frames.some((frame) => !frame.instructions.includes('BROWSER_ROOT_CONTEXT')))
+  const delegation = (frame) =>
+    workflow(frame).execute.capabilities.find(({ module }) => module === 'velaros:agents')
+      ?.operations.start?.routes
+  const main = f.frames.find((frame) => frame.instructions.includes('BROWSER_ROOT_CONTEXT'))
+  const worker = f.frames.find((frame) => !frame.instructions.includes('BROWSER_ROOT_CONTEXT'))
+  assert(delegation(main).some(({ id }) => id === 'platform/delegate-subtask'))
+  assert.equal(delegation(worker), undefined)
 })
 
 test('Desktop sends through the real ScriptAct loop, edits a file, runs a command, streams and restores context', {
