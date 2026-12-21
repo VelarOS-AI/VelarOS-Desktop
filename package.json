@@ -1,6 +1,6 @@
 {
   "name": "velaros-desktop",
-  "version": "0.3.36",
+  "version": "0.3.38",
   "description": "VelarOS Desktop - Desktop runtime for VelarOS",
   "author": "VelarOS",
   "private": true,
@@ -61,7 +61,7 @@
     "@types/react-dom": "^19.2.5",
     "@types/yauzl": "3.4.0",
     "@typescript/native": "npm:typescript@7.0.2",
-    "@velaros-ai/ui": "https://github.com/VelarOS-AI/VelarOS-UI/releases/download/v1.1.25/velaros-ai-ui-1.1.25.tgz",
+    "@velaros-ai/ui": "https://github.com/VelarOS-AI/VelarOS-UI/releases/download/v1.1.26/velaros-ai-ui-1.1.26.tgz",
     "@velaros/arch-guard-velaros": "workspace:*",
     "@velaros/ipc": "workspace:*",
     "@vitejs/plugin-react": "^6.1.1",
@@ -106,8 +106,8 @@
     "tar": "7.5.22",
     "typescript": "^5.7.0",
     "zod": "4.4.3",
-    "@velaros-ai/velaros": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.7/velaros-ai-velaros-1.0.7.tgz",
-    "@velaros-ai/capabilities": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.7/velaros-ai-capabilities-1.0.7.tgz"
+    "@velaros-ai/velaros": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.10/velaros-ai-velaros-1.0.10.tgz",
+    "@velaros-ai/capabilities": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.10/velaros-ai-capabilities-1.0.10.tgz"
   },
   "workspaces": [
     "packages/*"
