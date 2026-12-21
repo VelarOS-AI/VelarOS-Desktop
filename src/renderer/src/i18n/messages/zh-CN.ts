@@ -1022,6 +1022,7 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     stageWorkspaceTitle: '统一工作台',
   },
   tasksPage: {
+    information: '任务信息',
     scheduledTitle: '定时任务',
     scheduledDescription: '先试跑，检查 Agent 生成的工作流，再启用自动运行。',
     scheduledEmpty: '还没有定时任务',

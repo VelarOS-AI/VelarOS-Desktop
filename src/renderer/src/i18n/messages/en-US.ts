@@ -1072,6 +1072,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     stageWorkspaceTitle: 'One workbench',
   },
   tasksPage: {
+    information: 'Task information',
     scheduledTitle: 'Scheduled tasks',
     scheduledDescription:
       'Run a trial and review the agent’s workflow before enabling the schedule.',

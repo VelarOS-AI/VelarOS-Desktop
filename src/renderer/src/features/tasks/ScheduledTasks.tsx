@@ -15,8 +15,6 @@ import { Spin } from '@velaros-ai/ui/primitives/display/Spin'
 import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
 
-import { canRunTask, scheduleDays } from '@shared/ScheduledTaskSchedule'
-
 import { useWorkbenchStageLayout } from '@/features/workbench/useWorkbenchStageLayout'
 import { WorkbenchStage } from '@/features/workbench/WorkbenchStage'
 import { useI18n } from '@/i18n/core/I18nContext'
@@ -24,6 +22,7 @@ import { useI18n } from '@/i18n/core/I18nContext'
 import styles from '@/styles/pages/TasksPage.module.css'
 
 import { TaskEditButton, TaskRunButton } from './TaskActions'
+import { taskPresentation } from './taskPresentation'
 import { TaskSidebar } from './TaskSidebar'
 import { TaskEditorDialog } from './TaskEditorDialog'
 import { type TaskDialog, useScheduledTasks } from './useScheduledTasks'
@@ -45,6 +44,8 @@ export function ScheduledTasks(): ReactElement {
     show(null)
   }
   const runs = Map.groupBy(snapshot?.runs ?? [], (run) => run.taskId)
+  const taskRuns = selected ? (runs.get(selected.id) ?? []) : []
+  const running = taskRuns[0]?.status === 'running'
   const create = (
     <Button size="sm" disabled={pending} onClick={() => show({ kind: 'create' })}>
       <PlusIcon size={16} />
@@ -121,22 +122,40 @@ export function ScheduledTasks(): ReactElement {
         expandLabel={t(expanded ? 'tasksPage.restore' : 'tasksPage.expand')}
         closeLabel={t('tasksPage.close')}
         rail={rail}
+        toolbar={
+          selected &&
+          sidebar && (
+            <>
+              {sidebar.kind === 'history' &&
+                (!running || !sidebar.runId || sidebar.runId === taskRuns[0]?.id) && (
+                  <TaskRunButton
+                    task={selected}
+                    running={running}
+                    disabled={pending}
+                    submit={submit}
+                  />
+                )}
+              <TaskEditButton
+                disabled={pending || running}
+                onClick={() => {
+                  setExpanded(false)
+                  show({ kind: 'edit', id: selected.id })
+                }}
+              />
+            </>
+          )
+        }
       >
         {selected && sidebar && (
           <TaskSidebar
             key={selected.id}
             task={selected}
             view={sidebar.kind}
-            runs={runs.get(selected.id) ?? []}
+            runs={taskRuns}
             pending={pending}
             error={commandError}
             runId={sidebar.runId}
             onChange={(kind, runId) => show({ kind, id: selected.id, runId })}
-            submit={submit}
-            onEdit={() => {
-              setExpanded(false)
-              show({ kind: 'edit', id: selected.id })
-            }}
             onEnable={() => void submit({ action: 'enable', id: selected.id })}
           />
         )}
@@ -198,34 +217,16 @@ interface TaskRowProps {
 }
 
 function TaskRow({ task, selected, last, pending, show, submit }: TaskRowProps): ReactElement {
-  const { t, locale } = useI18n()
+  const i18n = useI18n()
+  const { t, locale } = i18n
   const { id, readiness, schedule } = task
   const running = last?.status === 'running'
-  const ready = canRunTask(task)
+  const { ready, expired, cadence, status, state } = taskPresentation(task, running, i18n)
   const format = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
-  const weekly = schedule.frequency === 'weekly'
-  const cadence = weekly
-    ? scheduleDays(schedule)
-        .map((day) => new Date(2024, 0, 7 + day).toLocaleDateString(locale, { weekday: 'short' }))
-        .join(' · ')
-    : t(`tasksPage.frequency.${schedule.frequency}`)
   const when =
     schedule.frequency === 'once'
       ? format.format(new Date(schedule.start))
       : schedule.start.slice(11)
-  const expired =
-    ready &&
-    !task.enabled &&
-    schedule.frequency === 'once' &&
-    new Date(schedule.start).getTime() <= Date.now()
-  const status =
-    expired && !running
-      ? t('tasksPage.expired')
-      : running && ready
-        ? t('tasksPage.runStatus.running')
-        : task.enabled
-          ? t('tasksPage.active')
-          : t(`tasksPage.status.${readiness}`)
   const switchLabel = t(task.enabled ? 'tasksPage.disableTask' : 'tasksPage.enableTask')
   const next = task.nextAt !== null ? `${t('tasksPage.nextRun')} ${format.format(task.nextAt)}` : ''
   const previous =
@@ -247,7 +248,7 @@ function TaskRow({ task, selected, last, pending, show, submit }: TaskRowProps):
         type="button"
         className={styles.identity}
         aria-pressed={selected}
-        onClick={() => show({ id, kind: last ? 'history' : 'edit' })}
+        onClick={() => show({ id, kind: 'history' })}
       >
         <span className={styles.glyph}>
           <CalendarDotsIcon weight="duotone" size={22} />
@@ -255,10 +256,7 @@ function TaskRow({ task, selected, last, pending, show, submit }: TaskRowProps):
         <span className={styles.summary}>
           <span className={styles.title}>
             <strong title={task.name}>{task.name}</strong>
-            <span
-              className={styles.status}
-              data-state={running ? 'running' : task.enabled ? 'active' : readiness}
-            >
+            <span className={styles.status} data-state={state}>
               {status}
             </span>
           </span>
