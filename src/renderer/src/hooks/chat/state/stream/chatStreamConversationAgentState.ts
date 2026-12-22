@@ -22,7 +22,7 @@ import {
 
 /**
  * 子 Agent 线程：父任务每次派发或续跑一个，按身份原位替换，恢复重放幂等。线程挂在派发它的脚本卡后面，
- * 卡上的标题是任务第一行，点开看任务与回答。
+ * 卡片和文件页签共用派发标题，未指定时从任务说明取第一行。
  */
 type AgentActivity = ConversationAgentProjection['activity']
 

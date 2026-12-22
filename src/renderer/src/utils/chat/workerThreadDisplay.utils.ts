@@ -30,7 +30,7 @@ export function formatWorkerThreadAgentLabel(
   return model ? t('chat.workerThreadDisplayName', { name, model }) : name
 }
 
-/** 新任务首行就是标题；旧任务取首句，完整委派内容仍保留在详情。 */
+/** 将派发标题或任务说明缩成单行，完整委派内容仍保留在详情。 */
 export function formatWorkerTaskTitle(task: string): string {
   const firstLine =
     task

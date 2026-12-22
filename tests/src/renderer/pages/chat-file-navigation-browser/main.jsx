@@ -296,7 +296,7 @@ function Fixture() {
             Result.unwrap(await invoke('project', 'setActiveProjectRoot', [id, path]))
             return getDisplayedChatSession().id === id
           }}
-          sidePanel={{ active: null, onChange: () => {} }}
+          sidePanel={{ open: false, onChange: () => {} }}
         />
         <CandidateGate />
       </CandidateContext.Provider>

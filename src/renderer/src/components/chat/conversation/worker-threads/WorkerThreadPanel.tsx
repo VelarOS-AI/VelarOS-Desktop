@@ -1,4 +1,4 @@
-import { type ReactElement, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { type ReactElement, useCallback, useState } from 'react'
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight'
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle'
 import { ClockIcon } from '@phosphor-icons/react/dist/csr/Clock'
@@ -35,11 +35,6 @@ interface WorkerThreadPanelProps {
   variant?: WorkerThreadPanelVariant
   selectedThreadId?: LooseOptional<string>
   onOpenThread?: (threadId: string) => void
-  sidebar?: {
-    scrollRequest: number
-    onSelectThread(id: Nullable<string>): void
-    renderDetail(thread: ConversationWorkerThread): ReactNode
-  }
 }
 
 function renderWorkerThreadStatusIcon(
@@ -101,16 +96,10 @@ export function WorkerThreadPanel({
   variant,
   selectedThreadId = null,
   onOpenThread,
-  sidebar,
 }: WorkerThreadPanelProps): Nullable<ReactElement> {
   const { t } = useI18n()
   const [expandedThreadIds, setExpandedThreadIds] = useState<Set<string>>(() => new Set())
-  const showInlineDetails = !!sidebar || shouldExpandWorkerThreadInline(variant)
-  const selectedCard = useRef<Nullable<HTMLDivElement>>(null)
-  const scrollRequest = sidebar?.scrollRequest
-  useEffect(() => {
-    selectedCard.current?.scrollIntoView({ block: 'nearest' })
-  }, [scrollRequest, selectedThreadId])
+  const showInlineDetails = shouldExpandWorkerThreadInline(variant)
 
   const handleWorkerThreadOpenChange = useCallback(
     (threadId: string, open: boolean): void => {
@@ -152,81 +141,72 @@ export function WorkerThreadPanel({
         const displayName = formatWorkerThreadDisplayName(thread, index, t)
         const agentLabel = formatWorkerThreadAgentLabel(thread, index, t)
         const statusLabel = getWorkerThreadStatusLabel(thread, t)
+        const threadIsOpen = showInlineDetails && expandedThreadIds.has(thread.threadId)
         const activityLabel = t('chat.workerThreadActivityLabel', {
           name: displayName,
           status: statusLabel,
         })
         const isSelected = selectedThreadId === thread.threadId
-        const threadIsOpen = sidebar
-          ? isSelected
-          : showInlineDetails && expandedThreadIds.has(thread.threadId)
 
         return (
-          <div key={thread.threadId} ref={sidebar && isSelected ? selectedCard : null}>
-            <ToolDisclosureCard
-              className={cx(
-                'workerThreadSummaryCard',
-                isSelected && 'workerThreadSummaryCardSelected'
-              )}
-              statusTone="neutral"
-              statusIcon={renderWorkerThreadStatusIcon(thread, statusLabel)}
-              title={
-                <div className={styles.workerThreadTitleGroup} title={activityLabel}>
-                  {agentLabel !== displayName && (
-                    <span className={styles.workerThreadIdentity} title={agentLabel}>
-                      {agentLabel}
-                    </span>
-                  )}
-                  <div className={styles.workerThreadTitle}>{displayName}</div>
-                </div>
-              }
-              subtitle={<WorkerThreadSummarySubtitle thread={thread} />}
-              meta={
-                (showInlineDetails || !!onOpenThread) && (
-                  <span
-                    className={cx(
-                      'workerThreadOpenArrow',
-                      threadIsOpen && 'workerThreadOpenArrowExpanded'
-                    )}
-                    aria-hidden
-                  >
-                    <CaretRightIcon size={12} weight="bold" />
+          <ToolDisclosureCard
+            key={thread.threadId}
+            className={cx(
+              'workerThreadSummaryCard',
+              isSelected && 'workerThreadSummaryCardSelected'
+            )}
+            statusTone="neutral"
+            statusIcon={renderWorkerThreadStatusIcon(thread, statusLabel)}
+            title={
+              <div className={styles.workerThreadTitleGroup} title={activityLabel}>
+                {agentLabel !== displayName && (
+                  <span className={styles.workerThreadIdentity} title={agentLabel}>
+                    {agentLabel}
                   </span>
-                )
-              }
-              open={threadIsOpen}
-              showCaret={false}
-              onOpenChange={
-                showInlineDetails
-                  ? (open) => {
-                      if (sidebar) sidebar.onSelectThread(open ? thread.threadId : null)
-                      else handleWorkerThreadOpenChange(thread.threadId, open)
-                    }
-                  : undefined
-              }
-              onClick={
-                showInlineDetails
-                  ? undefined
-                  : () => {
-                      onOpenThread?.(thread.threadId)
-                    }
-              }
-              contentMaxHeight={variant === 'side' ? 360 : 420}
-            >
-              {threadIsOpen &&
-                (sidebar ? (
-                  sidebar.renderDetail(thread)
-                ) : (
-                  <WorkerThreadThreadBody
-                    sessionId={sessionId}
-                    thread={thread}
-                    shouldScrollThreadBody={false}
-                    variant="side"
-                    t={t}
-                  />
-                ))}
-            </ToolDisclosureCard>
-          </div>
+                )}
+                <div className={styles.workerThreadTitle}>{displayName}</div>
+              </div>
+            }
+            subtitle={<WorkerThreadSummarySubtitle thread={thread} />}
+            meta={
+              (showInlineDetails || !!onOpenThread) && (
+                <span
+                  className={cx(
+                    'workerThreadOpenArrow',
+                    threadIsOpen && 'workerThreadOpenArrowExpanded'
+                  )}
+                  aria-hidden
+                >
+                  <CaretRightIcon size={12} weight="bold" />
+                </span>
+              )
+            }
+            open={threadIsOpen}
+            showCaret={false}
+            onOpenChange={
+              showInlineDetails
+                ? (open) => handleWorkerThreadOpenChange(thread.threadId, open)
+                : undefined
+            }
+            onClick={
+              showInlineDetails
+                ? undefined
+                : () => {
+                    onOpenThread?.(thread.threadId)
+                  }
+            }
+            contentMaxHeight={variant === 'side' ? 360 : 420}
+          >
+            {threadIsOpen && (
+              <WorkerThreadThreadBody
+                sessionId={sessionId}
+                thread={thread}
+                shouldScrollThreadBody={false}
+                variant="side"
+                t={t}
+              />
+            )}
+          </ToolDisclosureCard>
         )
       })}
     </div>

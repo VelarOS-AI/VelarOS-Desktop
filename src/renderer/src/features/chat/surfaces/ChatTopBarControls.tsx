@@ -1,4 +1,3 @@
-import { RobotIcon } from '@phosphor-icons/react/dist/csr/Robot'
 import { SidebarSimpleIcon } from '@phosphor-icons/react/dist/csr/SidebarSimple'
 import { TerminalWindowIcon } from '@phosphor-icons/react/dist/csr/TerminalWindow'
 import { WrenchIcon } from '@phosphor-icons/react/dist/csr/Wrench'
@@ -11,7 +10,6 @@ import type { useExecutionResources } from '@/features/people/useExecutionResour
 import type { WorkbenchSidePanelControl } from '@/features/workbench/workbenchSidePanel'
 import { useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'
 import { useChatAppShell } from '@/hooks/chat/runtime/hooks/useChat'
-import { getDisplayedChatSession, useChatStore } from '@/hooks/chat/runtime/models/chatStore'
 import { useI18n } from '@/i18n/core/I18nContext'
 
 import {
@@ -38,16 +36,11 @@ export function ChatTopBarControls({
 }: ChatTopBarControlsProps): ReactElement {
   const { t } = useI18n()
   const { session } = useChatAppShell()
-  const hasWorkers = useChatStore(
-    (state) => getDisplayedChatSession(state).workerThreads.length > 0
-  )
   const { debugFeaturesEnabled } = useRendererPreferences()
   const consoleOpen = useChatCommandConsoleOpen()
   const awaitingInput = useChatCommandConsoleAwaitingInput()
-  const filesOpen = sidePanel.active === 'files'
-  const workersOpen = sidePanel.active === 'workers'
+  const filesOpen = sidePanel.open
   const filesLabel = t(filesOpen ? 'workbench.hideFiles' : 'workbench.showFiles')
-  const workersLabel = t(workersOpen ? 'workbench.hideWorkers' : 'workbench.showWorkers')
   const consoleLabel = t('commandConsole.title')
 
   return (
@@ -97,19 +90,6 @@ export function ChatTopBarControls({
           <WrenchIcon size={18} />
         </IconButton>
       )}
-      {hasWorkers && (
-        <IconButton
-          size="icon-sm"
-          variant="ghost"
-          label={workersLabel}
-          title={workersLabel}
-          aria-pressed={workersOpen}
-          data-active={workersOpen}
-          onClick={() => sidePanel.onChange(workersOpen ? null : 'workers')}
-        >
-          <RobotIcon size={18} />
-        </IconButton>
-      )}
       <IconButton
         size="icon-sm"
         variant="ghost"
@@ -117,7 +97,7 @@ export function ChatTopBarControls({
         title={filesLabel}
         aria-pressed={filesOpen}
         data-active={filesOpen}
-        onClick={() => sidePanel.onChange(filesOpen ? null : 'files')}
+        onClick={() => sidePanel.onChange(!filesOpen)}
       >
         <SidebarSimpleIcon className={styles.filePanelIcon} size={18} />
       </IconButton>

@@ -182,6 +182,7 @@ export interface ChatDebugCompletion {
 
 /** 这一回合派发或续跑的一段子任务；它自己的回合按 sessionId 当支线读。 */
 export interface ChatDebugAgent {
+  title?: string
   id: string
   sessionId: string
   profile: string

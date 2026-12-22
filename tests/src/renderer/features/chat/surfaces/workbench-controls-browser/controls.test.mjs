@@ -130,6 +130,18 @@ test('split top-bar bindings and tools preserve browser access and file drafts',
         (await page.evaluate(() => window.controlsProof.snapshot())).personId,
         '4fc74129-7db7-4b1b-944a-b27af0255748'
       )
+      await page.evaluate(() => window.controlsProof.addWorkers())
+      const chat = page.locator('.controls-chat')
+      await chat.getByText('独立任务', { exact: true }).click()
+      const files = page.getByRole('region', { name: '文件', exact: true })
+      await files.getByText('独立任务的回答', { exact: true }).waitFor()
+      await chat.getByRole('button', { name: '重开同一附件' }).click()
+      const attachment = files.getByRole('tab', { name: /fast.txt/, selected: true })
+      await attachment.getByRole('button', { name: '关闭选项卡' }).click()
+      const onlyTab = files.getByRole('tab', { name: /独立任务/, selected: true })
+      await onlyTab.getByRole('button', { name: '关闭选项卡' }).click()
+      assert.equal(await files.getByRole('tab').count(), 0)
+      await tools.getByRole('button', { name: '收起文件面板', exact: true }).click()
       await bindProject.click()
       const projectDialog = page.getByRole('dialog', { name: '选择项目', exact: true })
       const boundProjects = projectDialog.getByRole('group', { name: '已绑定项目' })
@@ -160,7 +172,6 @@ test('split top-bar bindings and tools preserve browser access and file drafts',
       await projectDialog.waitFor()
       await projectSearch.press('Escape')
       const stage = page.getByRole('region', { name: '网站项目', exact: true })
-      const chat = page.locator('.controls-chat')
       const websiteChanges = chat.getByRole('group', { name: '网站项目', exact: true })
       const desktopChanges = chat.getByRole('group', { name: '桌面项目', exact: true })
       const review = websiteChanges.getByRole('button', { name: '审核', exact: true })
@@ -227,36 +238,34 @@ test('split top-bar bindings and tools preserve browser access and file drafts',
       await collapseWebsite.click()
       await stage.getByText('README.md', { exact: true }).click()
       await page.getByRole('textbox', { name: '文件内容' }).fill('未保存的项目草稿')
-      await page.evaluate(() => window.controlsProof.addWorkers())
-      await openWorkers.click()
-      const workerPanel = page.getByRole('region', { name: '子任务运行', exact: true })
-      await workerPanel.getByText('Atlas', { exact: true }).waitFor()
-      assert.equal(await workerPanel.getByText('Atlas', { exact: true }).count(), 1)
-      assert.equal(await workerPanel.getByText('Beacon', { exact: true }).count(), 1)
-      assert.equal(await page.getByRole('tab').count(), 0)
-      await tools.getByRole('button', { name: '打开文件面板', exact: true }).click()
-      assert.equal(await workerPanel.count(), 0)
-      await page.locator('.controls-chat').getByText('第一项调研', { exact: true }).click()
-      const oldReply = workerPanel
-        .getByRole('region', { name: /^第一项调研/ })
-        .getByText('第一项调研的回答', { exact: true })
-      const newReply = workerPanel
-        .getByRole('region', { name: /^续做调研/ })
-        .getByText('续做调研的回答', { exact: true })
-      await oldReply.waitFor()
-      await newReply.waitFor()
-      assert.equal(await oldReply.count(), 1)
-      await page.waitForFunction(() => {
-        const previous = document.querySelector('section[aria-label^="第一项调研"]')
-        const current = document.querySelector('section[aria-label^="续做调研"]')
-        return (
-          previous &&
-          current &&
-          previous.compareDocumentPosition(current) & Node.DOCUMENT_POSITION_FOLLOWING
-        )
-      })
-      assert.equal(await page.getByRole('textbox', { name: '文件内容' }).count(), 0)
-      await tools.getByRole('button', { name: '打开文件面板', exact: true }).click()
+      const unmountsBeforeSwitch = await page.evaluate(() => window.controlsProof.editorUnmounts)
+      await chat.getByText('第一项调研', { exact: true }).click()
+      const firstTab = stage.getByRole('tab', { name: /第一项调研/ })
+      const resumedTab = stage.getByRole('tab', { name: /续做调研/ })
+      const readmeTab = stage.getByRole('tab', { name: /README.md/ })
+      await stage.getByText('第一项调研的回答', { exact: true }).waitFor()
+      assert.equal(await firstTab.getAttribute('aria-selected'), 'true')
+      assert.equal(await stage.getByRole('tab').count(), 2)
+      assert.equal(await stage.getByText('续做调研的回答', { exact: true }).count(), 0)
+      await chat.getByText('续做调研', { exact: true }).click()
+      await stage.getByText('续做调研的回答', { exact: true }).waitFor()
+      assert.equal(await resumedTab.getAttribute('aria-selected'), 'true')
+      await stage.getByText('请完成续做调研并列出依据。', { exact: true }).waitFor()
+      assert.equal(await stage.getByText('第一项调研的回答', { exact: true }).count(), 1)
+      assert.equal(await stage.getByRole('textbox', { name: '文件内容' }).count(), 0)
+      await page.screenshot({ path: resolve(screenshots, '07-worker-tabs.png') })
+      await chat.getByText('第一项调研', { exact: true }).click()
+      assert.equal(await firstTab.getAttribute('aria-selected'), 'true')
+      assert.equal(await stage.getByRole('tab').count(), 3)
+      await readmeTab.click()
+      assert.equal(await readmeTab.getAttribute('aria-selected'), 'true')
+      await resumedTab.click()
+      await resumedTab.getByRole('button', { name: '关闭选项卡' }).click()
+      assert.equal(await firstTab.getAttribute('aria-selected'), 'true')
+      await firstTab.getByRole('button', { name: '关闭选项卡' }).click()
+      assert.equal(await readmeTab.getAttribute('aria-selected'), 'true')
+      assert.equal(await stage.getByRole('tab').count(), 1)
+      await page.getByRole('button', { name: '切换文件树', exact: true }).click()
       assert.equal(
         await page.getByRole('textbox', { name: '文件内容' }).inputValue(),
         '未保存的项目草稿'
@@ -307,7 +316,10 @@ test('split top-bar bindings and tools preserve browser access and file drafts',
         '未保存的项目草稿'
       )
       assert.equal(await chatDraft.inputValue(), '继续完善首页')
-      assert.equal((await page.evaluate(() => window.controlsProof.snapshot())).editorUnmounts, 0)
+      assert.equal(
+        await page.evaluate(() => window.controlsProof.editorUnmounts),
+        unmountsBeforeSwitch
+      )
       await page.setViewportSize({ width: 900, height: 800 })
       const narrow = await readLayout()
       closeTo(narrow.rail, narrow.content)
@@ -335,6 +347,7 @@ test('split top-bar bindings and tools preserve browser access and file drafts',
         .filter((call) => call.channel === 'system:read-local-attachment-file')
         .map((call) => call.args[0].path)
       assert.deepEqual(attachmentReads, [
+        'D:/输出/fast.txt',
         'D:/输出/slow.txt',
         'D:/输出/fast.txt',
         'D:/输出/fast.txt',

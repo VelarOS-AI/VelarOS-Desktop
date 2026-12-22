@@ -18,7 +18,6 @@ import stageStyles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.
 interface WorkerThreadEditorPanelProps {
   thread: ConversationWorkerThread
   sessionId: string
-  activationOnly?: boolean
   activeProjectRoot?: LooseOptional<string>
   projectRoots?: ProjectRootEntry[]
   onOpenBrowserLink?: (url: string) => void | Promise<void>
@@ -30,7 +29,6 @@ interface WorkerThreadEditorPanelProps {
 export function WorkerThreadEditorPanel({
   thread,
   sessionId,
-  activationOnly = false,
   activeProjectRoot,
   projectRoots,
   onOpenBrowserLink,
@@ -53,9 +51,8 @@ export function WorkerThreadEditorPanel({
       <WorkerThreadThreadBody
         sessionId={sessionId}
         thread={thread}
-        activationOnly={activationOnly}
-        shouldScrollThreadBody={!activationOnly}
-        variant={activationOnly ? 'side' : 'default'}
+        shouldScrollThreadBody
+        variant="default"
         activeProjectRoot={activeProjectRoot}
         projectRoots={projectRoots}
         onOpenBrowserLink={onOpenBrowserLink}

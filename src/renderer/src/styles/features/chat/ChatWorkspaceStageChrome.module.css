@@ -81,18 +81,6 @@
   @apply flex min-h-0 min-w-0 flex-1 overflow-hidden;
 }
 
-.fileStageBody {
-  @apply flex min-h-0 min-w-0 flex-1 overflow-hidden;
-}
-
-.fileStageBody[hidden] {
-  @apply hidden;
-}
-
-.workerSidebar {
-  @apply min-h-0 min-w-0 flex-1 overflow-y-auto p-3;
-}
-
 .workerThreadStageBody {
   @apply flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden;
 }

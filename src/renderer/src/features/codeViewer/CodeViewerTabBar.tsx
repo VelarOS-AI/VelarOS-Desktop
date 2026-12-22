@@ -10,32 +10,36 @@ import { isEmpty } from '@velaros-ai/velaros/core'
 import { useI18n } from '@/i18n/core/I18nContext'
 
 import { isCodeViewerFileDirty } from './codeViewerFileState'
-import type { CodeViewerContentTab } from './codeViewerTypes'
+import type { CodeViewerAuxiliaryTab, CodeViewerContentTab } from './codeViewerTypes'
 import { useCodeViewerTabOverflow } from './useCodeViewerTabOverflow'
 
 import styles from '@/styles/features/CodeViewer.module.css'
 
 interface CodeViewerTabBarProps {
-  contentTabs: CodeViewerContentTab[]
-  activeContentTabId: Nullable<string>
+  tabs: Array<CodeViewerContentTab | CodeViewerAuxiliaryTab>
+  activeTabId: Nullable<string>
   onSelectContentTab: (tabId: string) => void
   onCloseContentTab: (tabId: string) => void
 }
 
 export function CodeViewerTabBar({
-  contentTabs,
-  activeContentTabId,
+  tabs,
+  activeTabId,
   onSelectContentTab,
   onCloseContentTab,
 }: CodeViewerTabBarProps): Nullable<ReactElement> {
   const { t } = useI18n()
-  const overflow = useCodeViewerTabOverflow(activeContentTabId, contentTabs.length)
+  const overflow = useCodeViewerTabOverflow(activeTabId, tabs.length)
 
-  if (isEmpty(contentTabs)) return null
+  if (isEmpty(tabs)) return null
 
-  const closeContentTab = (event: MouseEvent, tabId: string): void => {
+  const closeTab = (
+    event: MouseEvent,
+    tab: CodeViewerContentTab | CodeViewerAuxiliaryTab
+  ): void => {
     event.stopPropagation()
-    onCloseContentTab(tabId)
+    if (tab.kind === 'auxiliary') tab.onClose()
+    else onCloseContentTab(tab.id)
   }
 
   return (
@@ -51,18 +55,20 @@ export function CodeViewerTabBar({
         </button>
       )}
       <div ref={overflow.ref} className={styles.tabBar} role="tablist">
-        {contentTabs.map((tab) => (
+        {tabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
             role="tab"
-            aria-selected={activeContentTabId === tab.id}
+            aria-selected={activeTabId === tab.id}
             className={styles.tab}
-            data-active={activeContentTabId === tab.id}
-            title={tab.path}
-            onClick={() => onSelectContentTab(tab.id)}
+            data-active={activeTabId === tab.id}
+            title={tab.kind === 'auxiliary' ? tab.label : tab.path}
+            onClick={tab.kind === 'auxiliary' ? tab.onSelect : () => onSelectContentTab(tab.id)}
           >
-            {tab.kind === 'diff' ? (
+            {tab.kind === 'auxiliary' ? (
+              <span className={styles.tabIcon}>{tab.icon}</span>
+            ) : tab.kind === 'diff' ? (
               <GitDiffIcon size={13} className={styles.tabIcon} />
             ) : (
               <FileTypeIcon fileName={tab.label} size={13} className={styles.tabIcon} />
@@ -77,7 +83,7 @@ export function CodeViewerTabBar({
               aria-label={t('codeViewer.closeTab')}
               title={t('codeViewer.closeTab')}
               className={styles.tabClose}
-              onClick={(event) => closeContentTab(event, tab.id)}
+              onClick={(event) => closeTab(event, tab)}
             >
               <XIcon size={11} />
             </span>

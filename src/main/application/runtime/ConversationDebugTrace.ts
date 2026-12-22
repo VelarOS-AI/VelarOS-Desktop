@@ -132,6 +132,7 @@ function agentsOf(trace: ActTurnTrace): ChatDebugAgent[] {
     id: agent.id,
     sessionId: agent.sessionId,
     profile: agent.profile,
+    title: agent.title,
     status: agent.status,
     task: agent.task,
     error: agent.error,

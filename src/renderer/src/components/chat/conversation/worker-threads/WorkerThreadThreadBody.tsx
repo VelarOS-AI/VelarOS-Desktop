@@ -25,7 +25,6 @@ interface WorkerThreadThreadBodyProps {
   thread: ConversationWorkerThread
   shouldScrollThreadBody: boolean
   variant: 'default' | 'side'
-  activationOnly?: boolean
   activeProjectRoot?: LooseOptional<string>
   projectRoots?: ProjectRootEntry[]
   onOpenBrowserLink?: (url: string) => void | Promise<void>
@@ -40,7 +39,6 @@ export function WorkerThreadThreadBody({
   thread,
   shouldScrollThreadBody,
   variant,
-  activationOnly = false,
   activeProjectRoot,
   projectRoots,
   onOpenBrowserLink,
@@ -52,11 +50,11 @@ export function WorkerThreadThreadBody({
   const detail = useWorkerThreadDetail(sessionId, thread)
   const conversation = useMemo(
     () => ({
-      ...workerThreadConversation(sessionId, detail.thread, t, activationOnly),
+      ...workerThreadConversation(sessionId, detail.thread, t),
       activeProjectRoot,
       projectRoots,
     }),
-    [sessionId, detail.thread, t, activeProjectRoot, projectRoots, activationOnly]
+    [sessionId, detail.thread, t, activeProjectRoot, projectRoots]
   )
   const { scrollRef, followLocked, setFollowLocked } = useScrollToBottom<HTMLDivElement>(
     detail.thread.updatedAt,

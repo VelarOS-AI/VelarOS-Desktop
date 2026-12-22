@@ -98,7 +98,7 @@ export function taskRunConversation(
       workerThreads.push({
         threadId: agent.sessionId,
         anchorId: turn.executions.at(-1)?.executionId,
-        title: agent.task,
+        title: agent.title ?? agent.task,
         agentName: agent.profile,
         phase: null,
         status: threadStatus(agent, active),

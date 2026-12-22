@@ -1,7 +1,5 @@
-/** 工作台右侧同一时间显示一个面板。 */
-type WorkbenchSidePanel = 'files' | 'workers'
-
+/** 工作台右侧文件栏的开合状态由当前会话持有。 */
 export interface WorkbenchSidePanelControl {
-  active: Nullable<WorkbenchSidePanel>
-  onChange(panel: Nullable<WorkbenchSidePanel>): void
+  open: boolean
+  onChange(open: boolean): void
 }

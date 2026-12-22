@@ -16,6 +16,19 @@ void test('Desktop 只保留产品规则，不重复注入 Platform 默认执行
   }
 })
 
+void test('主任务派发和续做时单独提供符合界面语言的标题', () => {
+  for (const locale of ['zh-CN', 'en-US'] as const) {
+    const instructions = buildHostInstructions({ locale })
+    assert.match(instructions, /velaros:agents 的 start 或 resume 时必须传 title/)
+    assert.ok(
+      instructions.includes(locale === 'zh-CN' ? '用简体中文简短概括' : '用English简短概括')
+    )
+    assert.match(instructions, /完整要求写入 task 或 input/)
+    for (const audience of ['worker', 'auxiliary'] as const)
+      assert.doesNotMatch(buildHostInstructions({ locale }, audience), /velaros:agents/)
+  }
+})
+
 void test('宿主固定指令保留目标模式和回复语言', () => {
   const instructions = buildHostInstructions({
     locale: 'en-US',

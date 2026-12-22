@@ -106,7 +106,7 @@ function workerThread(threadId, agentId, agentName, title, startedAt, history = 
     startedAt,
     updatedAt: startedAt + 10,
     status: 'completed',
-    input: title,
+    input: `请完成${title}并列出依据。`,
     output: null,
     error: null,
     model: null,
@@ -251,8 +251,8 @@ function Fixture() {
   useChatPersistence()
   const resources = useExecutionResources()
   const consoleWindow = useChatCommandConsoleWindowState()
-  const [active, onChange] = useState(null)
-  const sidePanel = { active, onChange }
+  const [open, onChange] = useState(false)
+  const sidePanel = { open, onChange }
   const [debugOpen, setDebugOpen] = useState(false)
   const session = useChatStore(getDisplayedChatSession)
   return (

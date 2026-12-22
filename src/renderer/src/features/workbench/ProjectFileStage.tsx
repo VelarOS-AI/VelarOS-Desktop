@@ -35,6 +35,7 @@ import { CodeViewerPreviewPane } from '@/features/codeViewer/CodeViewerPreviewPa
 import { resolveCodeViewerPreviewRenderer } from '@/features/codeViewer/codeViewerPreviewRegistry'
 import { CodeViewerTabBar } from '@/features/codeViewer/CodeViewerTabBar'
 import {
+  type CodeViewerAuxiliaryTab,
   type CodeViewerContentTab,
   type CodeViewerGitDecorations,
   type CodeViewerGitStatusKind,
@@ -56,6 +57,8 @@ import styles from '@/styles/features/CodeViewer.module.css'
 const FileReadMaxChars = 1_500_000
 
 interface ProjectFileStageProps {
+  auxiliaryTabs?: CodeViewerAuxiliaryTab[]
+  onActivateFile?: () => void
   projectRoots: readonly ProjectRootEntry[]
   embeddedChrome: {
     filePanelWidth: number
@@ -86,6 +89,8 @@ function resolveGitStatusKind(
 }
 
 export function ProjectFileStage({
+  auxiliaryTabs = [],
+  onActivateFile,
   projectRoots,
   embeddedChrome,
   onRequestedFileChangeConsumed,
@@ -113,6 +118,7 @@ export function ProjectFileStage({
   const contentTabsLatest = useLatest(contentTabs)
   const activeContentTabIdLatest = useLatest(activeContentTabId)
 
+  const activeAuxiliaryTab = auxiliaryTabs.find((tab) => tab.active)
   const activeContentTab = toNullable(contentTabs.find((tab) => tab.id === activeContentTabId))
 
   const upsertContentTab = useMemoizedFn(
@@ -151,12 +157,14 @@ export function ProjectFileStage({
 
     const neighbor = toNullable(remaining[Math.min(Math.max(closedIndex, 0), remaining.length - 1)])
     setActiveContentTabId(neighbor ? neighbor.id : null)
+    if (!neighbor && !activeAuxiliaryTab) auxiliaryTabs[0]?.onSelect()
   })
 
   const selectContentTab = useMemoizedFn((tabId: string): void => {
     focusVersion.current += 1
     setOpenError(null)
     setActiveContentTabId(tabId)
+    onActivateFile?.()
   })
 
   /** 注册表命中的二进制预览文件：走附件读取通道拿字节,读取失败也建 preview 选项卡（降级卡外开）。 */
@@ -506,10 +514,11 @@ export function ProjectFileStage({
             key={workspaceRootPath}
             sessionId={sessionId}
             workspaceRootPath={workspaceRootPath}
-            selectedPath={selectedTreePath}
+            selectedPath={activeAuxiliaryTab ? null : selectedTreePath}
             gitDecorations={gitDecorations}
             refreshKey={filesChangedCount}
             onOpenFile={(path, options) => {
+              onActivateFile?.()
               void openWorkspaceFile(path, { focusLine: options?.focusLine })
             }}
           />
@@ -526,34 +535,35 @@ export function ProjectFileStage({
       )}
       <section className={styles.viewerMainPane}>
         <CodeViewerTabBar
-          contentTabs={contentTabs}
-          activeContentTabId={activeContentTabId}
+          tabs={[...contentTabs, ...auxiliaryTabs]}
+          activeTabId={activeAuxiliaryTab?.id ?? activeContentTabId}
           onSelectContentTab={selectContentTab}
           onCloseContentTab={closeContentTab}
         />
-        {!!openError && (
+        {!activeAuxiliaryTab && !!openError && (
           <div className={styles.openErrorBanner}>
             <Text tone="secondary">
               {t('codeViewer.openFailed', { path: openError.path })} {openError.message}
             </Text>
           </div>
         )}
-        <div className={styles.viewerContent}>
-          {closingTabId && (
-            <div
-              className={styles.fileNotice}
-              role="alertdialog"
-              aria-label={t('codeViewer.unsavedChanges')}
-            >
-              <span>{t('codeViewer.unsavedChanges')}</span>
-              <button type="button" onClick={() => closeContentTab(closingTabId, true)}>
-                {t('codeViewer.discardChanges')}
-              </button>
-              <button type="button" onClick={() => setClosingTabId(null)}>
-                {t('codeViewer.keepEditing')}
-              </button>
-            </div>
-          )}
+        {closingTabId && (
+          <div
+            className={styles.fileNotice}
+            role="alertdialog"
+            aria-label={t('codeViewer.unsavedChanges')}
+          >
+            <span>{t('codeViewer.unsavedChanges')}</span>
+            <button type="button" onClick={() => closeContentTab(closingTabId, true)}>
+              {t('codeViewer.discardChanges')}
+            </button>
+            <button type="button" onClick={() => setClosingTabId(null)}>
+              {t('codeViewer.keepEditing')}
+            </button>
+          </div>
+        )}
+        {activeAuxiliaryTab?.content}
+        <div className={styles.viewerContent} hidden={!!activeAuxiliaryTab}>
           {activeContentTab ? (
             activeContentTab.kind === 'file' && activeContentTab.binary ? (
               <div className={styles.viewerEmpty}>

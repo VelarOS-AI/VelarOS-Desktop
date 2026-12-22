@@ -7,6 +7,20 @@
  * 依赖 @velaros-ai/ui 零件与 CodeMirror 基础包,具体预览格式(office 等)由注册的
  * 拓展渲染器承载,内核只认注册表不认格式。
  */
+import type { ReactNode } from 'react'
+
+/** 工作台提供的非文件页签，只参与页签导航，不进入文件草稿。 */
+export interface CodeViewerAuxiliaryTab {
+  kind: 'auxiliary'
+  id: string
+  label: string
+  icon: ReactNode
+  content: ReactNode
+  active: boolean
+  onSelect(): void
+  onClose(): void
+}
+
 /** 文本文件选项卡。virtual=true 表示只读改动快照；真实文件保留磁盘版本与草稿。 */
 export interface CodeViewerFileTab {
   kind: 'file'

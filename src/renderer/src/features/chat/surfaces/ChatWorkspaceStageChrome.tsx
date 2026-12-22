@@ -1,4 +1,4 @@
-/** 文件与子任务共用右侧布局，编辑器实例在收起时保留。 */
+/** 文件与子任务共用右侧页签栏，收起时保留编辑器实例。 */
 import {
   lazy,
   type ReactElement,
@@ -10,6 +10,7 @@ import {
 } from 'react'
 import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen'
 import { FolderSimpleIcon } from '@phosphor-icons/react/dist/csr/FolderSimple'
+import { RobotIcon } from '@phosphor-icons/react/dist/csr/Robot'
 import type { ProjectRootEntry } from '@velaros/ipc'
 
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
@@ -19,11 +20,14 @@ import {
   RenderErrorBoundary,
   renderErrorSelfHealPort,
 } from '@/components/shell/RenderErrorBoundary'
+import type { CodeViewerAuxiliaryTab } from '@/features/codeViewer/codeViewerTypes'
 import { useWorkbenchStageLayout } from '@/features/workbench/useWorkbenchStageLayout'
 import { WorkbenchStage } from '@/features/workbench/WorkbenchStage'
 import type { WorkbenchSidePanelControl } from '@/features/workbench/workbenchSidePanel'
 import type { ChatWorkerThread } from '@/hooks/chat/runtime/models/chatTypes'
 import { useI18n } from '@/i18n/core/I18nContext'
+import { projectConversationWorkerThreadForUi } from '@/runtime/conversation/projectProductConversationForUi'
+import { formatWorkerThreadDisplayName } from '@/utils/chat/workerThreadDisplay.utils'
 
 import type { ChatWorkspaceStageActions } from './chatWorkspaceStageFileActions'
 
@@ -32,9 +36,9 @@ import styles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
 const ProjectFileStage = lazy(async () => ({
   default: (await import('@/features/workbench/ProjectFileStage')).ProjectFileStage,
 }))
-const WorkerAgentSidebar = lazy(async () => ({
-  default: (await import('@/components/chat/conversation/worker-threads/WorkerAgentSidebar'))
-    .WorkerAgentSidebar,
+const WorkerThreadEditorPanel = lazy(async () => ({
+  default: (await import('@/components/chat/conversation/worker-threads/WorkerThreadEditorPanel'))
+    .WorkerThreadEditorPanel,
 }))
 interface Props {
   sessionId: string
@@ -59,33 +63,33 @@ export function ChatWorkspaceStageChrome({
   onSelectFileProject,
 }: Props): ReactElement {
   const { t } = useI18n()
-  const { active, onChange: onPanelChange } = sidePanel
-  const filesOpen = active === 'files'
-  const workersOpen = active === 'workers' && workerThreads.length > 0
-  const open = filesOpen || workersOpen
+  const { open, onChange: onPanelChange } = sidePanel
   const [expanded, setExpanded] = useState(false)
   const [filePanelOpen, setFilePanelOpen] = useState(true)
-  const [filesMounted, setFilesMounted] = useState(filesOpen)
-  const [worker, setWorker] = useState<{ id: Nullable<string>; scrollRequest: number }>({
-    id: null,
-    scrollRequest: 0,
-  })
+  const [mounted, setMounted] = useState(open)
+  const [openedThreads, setOpenedThreads] = useState<string[]>([])
+  const [activeThreadId, setActiveThreadId] = useState<Nullable<string>>(null)
   const [requestedFiles, setRequestedFiles] = useState<Array<{ path: string }>>([])
   const [fileChange, setFileChange] = useState<Nullable<FileChangeSummaryListEntry>>(null)
-  const hasStage = filesMounted || open
+  const hasStage = mounted || open
   const layout = useWorkbenchStageLayout({ hasStage, debugOpen, expanded, open })
-  const revealFiles = useCallback((): void => onPanelChange('files'), [onPanelChange])
+  const revealFiles = useCallback((): void => {
+    setActiveThreadId(null)
+    onPanelChange(true)
+  }, [onPanelChange])
   const openWorker = useCallback(
     (id: string): void => {
-      setWorker((current) => ({ id, scrollRequest: current.scrollRequest + 1 }))
-      onPanelChange('workers')
+      setOpenedThreads((current) => (current.includes(id) ? current : [...current, id]))
+      setActiveThreadId(id)
+      if (!layout.isFilePanelInline) setFilePanelOpen(false)
+      onPanelChange(true)
     },
-    [onPanelChange]
+    [layout.isFilePanelInline, onPanelChange]
   )
   useEffect(() => {
-    if (filesOpen) setFilesMounted(true)
-  }, [filesOpen])
-  useEffect(() => setExpanded(false), [active])
+    if (open) setMounted(true)
+    else setExpanded(false)
+  }, [open])
   useEffect(() => {
     if (projectRoot) setFilePanelOpen(true)
   }, [projectRoot])
@@ -123,21 +127,48 @@ export function ChatWorkspaceStageChrome({
     onOpenProjectPath: openProjectPath,
     onReviewFileChanges: reviewFiles,
   }
+  const auxiliaryTabs: CodeViewerAuxiliaryTab[] = openedThreads.flatMap((id, index) => {
+    const source = workerThreads.find((thread) => thread.threadId === id)
+    if (!source) return []
+    const thread = projectConversationWorkerThreadForUi(source)
+    return [
+      {
+        kind: 'auxiliary',
+        id: `worker:${id}`,
+        label: formatWorkerThreadDisplayName(thread, index, t),
+        icon: <RobotIcon size={14} />,
+        active: activeThreadId === id,
+        onSelect: () => openWorker(id),
+        onClose: () => {
+          const remaining = openedThreads.filter((item) => item !== id)
+          setOpenedThreads(remaining)
+          if (activeThreadId === id) setActiveThreadId(remaining[index] ?? remaining.at(-1) ?? null)
+        },
+        content: (
+          <RenderErrorBoundary
+            key={id}
+            scope="worker-tab"
+            selfHeal={renderErrorSelfHealPort}
+            fallback={() => <p role="alert">{t('chat.workerThreadDetailLoadFailed')}</p>}
+          >
+            <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
+              <WorkerThreadEditorPanel
+                sessionId={sessionId}
+                thread={thread}
+                activeProjectRoot={projectRoot}
+                projectRoots={projectRoots}
+                onOpenBrowserLink={onOpenBrowserLink}
+                {...fileActions}
+              />
+            </Suspense>
+          </RenderErrorBoundary>
+        ),
+      },
+    ]
+  })
   const selectedRoot = projectRoot
   const rootLabel = selectedRoot?.split(/[\\/]/).filter(Boolean).at(-1)
-  const panelLabel = workersOpen
-    ? t('chat.workerThreadsGroupTitle')
-    : (rootLabel ?? t('workbench.files'))
-  const expandLabel = t(
-    workersOpen
-      ? expanded
-        ? 'workbench.restoreWorkers'
-        : 'workbench.expandWorkers'
-      : expanded
-        ? 'workbench.restoreFiles'
-        : 'workbench.expandFiles'
-  )
-  const closeLabel = t(workersOpen ? 'workbench.hideWorkers' : 'workbench.hideFiles')
+  const panelLabel = rootLabel ?? t('workbench.files')
   return (
     <WorkbenchStage
       layout={layout}
@@ -145,21 +176,18 @@ export function ChatWorkspaceStageChrome({
       open={open}
       expanded={expanded}
       onExpand={setExpanded}
-      onClose={() => onPanelChange(null)}
+      onClose={() => onPanelChange(false)}
       panelLabel={panelLabel}
-      panelTitle={workersOpen ? panelLabel : (selectedRoot ?? panelLabel)}
-      expandLabel={expandLabel}
-      closeLabel={closeLabel}
-      resizeLabel={t(
-        workersOpen ? 'workbench.resizeWorkers' : 'codeViewer.resizeWorkspaceStagePanes'
-      )}
+      panelTitle={selectedRoot ?? panelLabel}
+      expandLabel={t(expanded ? 'workbench.restoreFiles' : 'workbench.expandFiles')}
+      closeLabel={t('workbench.hideFiles')}
+      resizeLabel={t('codeViewer.resizeWorkspaceStagePanes')}
       rail={children({
         ...fileActions,
-        selectedWorkerThreadId: workersOpen ? worker.id : null,
+        selectedWorkerThreadId: open ? activeThreadId : null,
         onOpenWorkerThread: openWorker,
       })}
       toolbar={
-        filesOpen &&
         selectedRoot && (
           <IconButton
             size="icon-sm"
@@ -174,50 +202,25 @@ export function ChatWorkspaceStageChrome({
         )
       }
     >
-      {(filesMounted || filesOpen) && (
-        <div className={styles.fileStageBody} hidden={!filesOpen}>
-          <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
-            <ProjectFileStage
-              sessionId={sessionId}
-              workspaceRootPath={selectedRoot}
-              projectRoots={projectRoots}
-              requestedFiles={requestedFiles}
-              requestedFileChangeEntry={fileChange}
-              embeddedChrome={{
-                filePanelWidth: layout.filePanelWidth,
-                isFilePanelInline: layout.isFilePanelInline,
-                isFilePanelOpen: filePanelOpen,
-                onFilePanelResizePointerDown: layout.onFilePanelResizePointerDown,
-              }}
-              onRequestedFileChangeConsumed={() => setFileChange(null)}
-              onRequestedFilesConsumed={consumeRequestedFiles}
-            />
-          </Suspense>
-        </div>
-      )}
-      {workersOpen && (
-        <div className={styles.workerSidebar}>
-          <RenderErrorBoundary
-            scope="worker-sidebar"
-            selfHeal={renderErrorSelfHealPort}
-            fallback={() => <p role="alert">{t('chat.workerThreadDetailLoadFailed')}</p>}
-          >
-            <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
-              <WorkerAgentSidebar
-                sessionId={sessionId}
-                threads={workerThreads}
-                selectedThreadId={worker.id}
-                onSelectThread={(id) => setWorker((current) => ({ ...current, id }))}
-                scrollRequest={worker.scrollRequest}
-                projectRoot={projectRoot}
-                projectRoots={projectRoots}
-                fileActions={fileActions}
-                onOpenBrowserLink={onOpenBrowserLink}
-              />
-            </Suspense>
-          </RenderErrorBoundary>
-        </div>
-      )}
+      <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
+        <ProjectFileStage
+          sessionId={sessionId}
+          auxiliaryTabs={auxiliaryTabs}
+          onActivateFile={() => setActiveThreadId(null)}
+          workspaceRootPath={selectedRoot}
+          projectRoots={projectRoots}
+          requestedFiles={requestedFiles}
+          requestedFileChangeEntry={fileChange}
+          embeddedChrome={{
+            filePanelWidth: layout.filePanelWidth,
+            isFilePanelInline: layout.isFilePanelInline,
+            isFilePanelOpen: filePanelOpen,
+            onFilePanelResizePointerDown: layout.onFilePanelResizePointerDown,
+          }}
+          onRequestedFileChangeConsumed={() => setFileChange(null)}
+          onRequestedFilesConsumed={consumeRequestedFiles}
+        />
+      </Suspense>
     </WorkbenchStage>
   )
 }

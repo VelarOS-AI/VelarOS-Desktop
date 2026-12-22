@@ -19,7 +19,7 @@ export function mergeDebugTraceBranches(
     branches.set(branch.sessionId, { ...branches.get(branch.sessionId), ...branch })
   for (const agent of page.turns.flatMap((turn) => turn.agents)) {
     const branch = branches.get(agent.sessionId)
-    const title = formatWorkerTaskTitle(agent.task)
+    const title = formatWorkerTaskTitle(agent.title ?? agent.task)
     if (branch && title) branches.set(agent.sessionId, { ...branch, title })
   }
   return [...branches.values()]

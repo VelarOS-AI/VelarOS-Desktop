@@ -74,18 +74,15 @@ function MainApp(): ReactElement {
   const { session } = useChatAppShell()
   const resources = useExecutionResources()
   const [debugOpen, setDebugOpen] = useState(false)
-  const [panel, setPanel] = useState<{
-    sessionId: string
-    active: WorkbenchSidePanelControl['active']
-  }>({ sessionId: session.currentSessionId, active: null })
+  const [panelSessionId, setPanelSessionId] = useState<Nullable<string>>(null)
   const onPanelChange = useCallback(
-    (active: WorkbenchSidePanelControl['active']): void => {
-      setPanel({ sessionId: session.currentSessionId, active })
+    (open: boolean): void => {
+      setPanelSessionId(open ? session.currentSessionId : null)
     },
     [session.currentSessionId]
   )
   const sidePanel: WorkbenchSidePanelControl = {
-    active: panel.sessionId === session.currentSessionId ? panel.active : null,
+    open: panelSessionId === session.currentSessionId,
     onChange: onPanelChange,
   }
   const page = getPageIdFromPath(location.pathname)

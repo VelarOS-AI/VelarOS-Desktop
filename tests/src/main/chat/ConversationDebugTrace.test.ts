@@ -164,6 +164,26 @@ function pages(turns: ActTurnTrace[], branches: ActTracePage['branches'] = []) {
   return { read, queries }
 }
 
+void test('调试追踪在子任务派发时保留独立标题和完整任务说明', async () => {
+  const agent = {
+    id: 'job-1',
+    sessionId: 'child',
+    executionId: 'exec-1',
+    profile: 'worker',
+    title: '核验销售数据',
+    task: '请核对退货和订单口径。',
+    status: 'running' as const,
+    answer: '',
+    answerTruncated: false,
+    error: null,
+    durationMs: null,
+  }
+  const { read } = pages([turn(1, { agents: [agent] })])
+  const child = (await readDebugTrace(read, 'root')).turns[0]!.agents[0]!
+  assert.equal(child.title, agent.title)
+  assert.equal(child.task, agent.task)
+})
+
 void test('queued executions retain their status and absent runtime duration in debug traces', async () => {
   const trace = turn(1)
   const { read } = pages([

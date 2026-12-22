@@ -68,6 +68,13 @@ export function composeDesktopInstructionManifest(
       text: `执行代码首行用${language}注释说明用途，30 字内（Shell #，Node //）。`,
     }),
     block({
+      id: 'desktop.worker.task-title',
+      audience,
+      enabled: audience === 'main',
+      enabledReason: 'Desktop labels each child task card and tab with its dispatch title',
+      text: `调用 velaros:agents 的 start 或 resume 时必须传 title，用${language}简短概括本次子任务的动作和对象。完整要求写入 task 或 input。`,
+    }),
+    block({
       id: 'desktop.mode.goal',
       audience,
       enabled: Boolean(options.executionModes?.includes('goal')),
