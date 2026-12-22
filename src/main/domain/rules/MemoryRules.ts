@@ -6,6 +6,7 @@ import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
 
 /** 空人员 ID 访问本机用户记忆；删除必须携带原提供方来源。 */
 export const MemoryIpcRequestArgSchemas = {
+  [IpcChannel.Memory_VerifyApiKey]: single(z.string().trim().min(1).max(2048)),
   [IpcChannel.Memory_ListEntries]: single(
     z.strictObject({
       personId: z.uuid().nullable(),

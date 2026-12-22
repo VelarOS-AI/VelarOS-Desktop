@@ -11,6 +11,9 @@ class MemoryIpc extends IpcEndpoint implements IpcAdapter {
   }
 
   protected registerHandlers(): void {
+    this.handleResult(IpcChannel.Memory_VerifyApiKey, (_event, apiKey) =>
+      this.memory.verifyApiKey(apiKey)
+    )
     this.handleResult(IpcChannel.Memory_ListEntries, (_event, request) =>
       this.memory.listEntries(request)
     )

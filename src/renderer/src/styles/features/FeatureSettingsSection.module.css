@@ -1,5 +1,9 @@
 @reference "@/styles/index.css";
 
+.spinner {
+  @apply motion-safe:animate-spin;
+}
+
 .section.section {
   @apply min-w-0 gap-4;
   container: feature-catalog / inline-size;

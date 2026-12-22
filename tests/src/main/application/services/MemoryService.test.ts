@@ -79,6 +79,26 @@ test('service snapshots provider and key before awaiting Person ownership', asyn
   expect(headers).toEqual(['Token original-key'])
 })
 
+test('verifies a proposed Mem0 key with a scoped read before any config change', async () => {
+  const f = await fixture()
+  const service = new MemoryService({
+    ...f.options,
+    http: createHttpClient(async (url, init) => {
+      expect(String(url)).toBe('https://api.mem0.ai/v3/memories/?page=1&page_size=1')
+      expect(init?.method).toBe('POST')
+      expect(JSON.parse(String(init?.body))).toEqual({
+        filters: { app_id: expect.any(String) },
+      })
+      return new Headers(init?.headers).get('authorization') === 'Token valid'
+        ? Response.json({ results: [], count: 0, next: null })
+        : new Response('Unauthorized', { status: 401 })
+    }),
+  })
+  await expect(service.verifyApiKey('invalid')).rejects.toMatchObject({ code: 'AUTH' })
+  await expect(service.verifyApiKey(' valid ')).resolves.toBeUndefined()
+  expect(f.settings.mem0.apiKey).toBe('original-key')
+})
+
 test('an explicitly selected cloud failure neither reads nor writes the local catalog', async () => {
   const f = await fixture()
   let attempts = 0

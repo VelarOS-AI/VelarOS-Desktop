@@ -11,7 +11,7 @@ import { useFeatureCatalog } from './useFeatureCatalog'
 export function useFeatureSettings() {
   const catalog = useFeatureCatalog()
   const [busy, setBusy] = useState(false)
-  const [installation, setInstallation] = useState<string>()
+  const [installation, setInstallation] = useState<FeatureInstallRequest>()
   const pending = useRef(false)
   const mutate = useCallback(
     async (operation: () => Promise<unknown>): Promise<boolean> => {
@@ -37,14 +37,9 @@ export function useFeatureSettings() {
   )
   const install = async (source: Omit<FeatureInstallRequest, 'requestId'>): Promise<void> => {
     const requestId = crypto.randomUUID()
-    setInstallation(requestId)
-    Result.unwrap(
-      await rendererIpc.settings.installFeature({
-        allowDependencyScripts: false,
-        ...source,
-        requestId,
-      })
-    )
+    const request = { allowDependencyScripts: false, ...source, requestId }
+    setInstallation(request)
+    Result.unwrap(await rendererIpc.settings.installFeature(request))
   }
   return {
     ...catalog,
@@ -61,7 +56,7 @@ export function useFeatureSettings() {
     cancel: async (): Promise<void> => {
       if (!installation) return
       try {
-        Result.unwrap(await rendererIpc.settings.cancelFeatureInstall(installation))
+        Result.unwrap(await rendererIpc.settings.cancelFeatureInstall(installation.requestId))
       } catch (error) {
         catalog.showError(error)
       }

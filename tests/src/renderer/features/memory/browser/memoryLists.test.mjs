@@ -21,6 +21,7 @@ const boundaryModules = {
     settings: {
       listMemoryEntries: input => window.memoryProof.request('entries', input),
       removeMemoryEntry: input => window.memoryProof.request('remove', input),
+      verifyMemoryApiKey: input => window.memoryProof.request('verify', input),
     },
   };`,
   '@/hooks/app/provider/AppConfigProvider':
@@ -168,6 +169,7 @@ test('member memory discards an old provider read and retains the original delet
       assert.equal(await memberCloud.locator('svg').count(), 1)
       const providerChange = await next(() => memberCloud.click(), 'config')
       assert.deepEqual(providerChange.input, { provider: 'mem0' })
+      assert.equal(await page.getByText('common.saving', { exact: true }).count(), 0)
       await complete(providerChange.index, { data: undefined })
       await page.getByLabel('people.memorySettings.apiKey', { exact: true }).waitFor()
       assert.equal(await memberCloud.getAttribute('aria-pressed'), 'true')
@@ -178,6 +180,31 @@ test('member memory discards an old provider read and retains the original delet
         '切换成员提供方不重读我的记忆'
       )
       await page.getByText('Memory U', { exact: true }).waitFor()
+      const apiKey = page.getByLabel('people.memorySettings.apiKey', { exact: true })
+      const verify = page.getByRole('button', { name: 'people.memorySettings.verifyKey' })
+      const inputBox = await apiKey.boundingBox()
+      const buttonBox = await verify.boundingBox()
+      assert.ok(buttonBox.x > inputBox.x + inputBox.width)
+      assert.ok(Math.abs(buttonBox.y - inputBox.y) < 8)
+      await apiKey.fill(' project-key ')
+      const rejectedKey = await next(() => verify.click(), 'verify')
+      assert.equal(rejectedKey.input, 'project-key')
+      assert.equal(await verify.getAttribute('aria-busy'), 'true')
+      await complete(rejectedKey.index, { failure: 'Key rejected' })
+      await page.getByText('people.memorySettings.keyVerificationFailed', { exact: true }).waitFor()
+      assert.equal((await snapshot()).requests.at(-1).method, 'verify')
+      const validKey = await next(() => verify.click(), 'verify')
+      const saveKey = await next(() => complete(validKey.index, {}), 'config')
+      assert.deepEqual(saveKey.input, { mem0: { apiKey: 'project-key' } })
+      await complete(saveKey.index, {})
+      await page.getByRole('button', { name: 'people.memorySettings.keyVerified' }).waitFor()
+      await apiKey.fill('')
+      const clearKey = await next(
+        () => page.getByRole('button', { name: 'common.clear', exact: true }).click(),
+        'config'
+      )
+      assert.deepEqual(clearKey.input, { mem0: { apiKey: '' } })
+      await complete(clearKey.index, {})
       const remove = personal.getByRole('button', {
         name: 'people.memorySettings.remove',
         exact: true,

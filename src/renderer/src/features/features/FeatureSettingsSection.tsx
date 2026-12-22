@@ -1,6 +1,7 @@
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle'
 import { FolderPlusIcon } from '@phosphor-icons/react/dist/csr/FolderPlus'
+import { SpinnerGapIcon } from '@phosphor-icons/react/dist/csr/SpinnerGap'
 import { UploadSimpleIcon } from '@phosphor-icons/react/dist/csr/UploadSimple'
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
 import { ArrowUpRightIcon } from '@phosphor-icons/react/dist/csr/ArrowUpRight'
@@ -127,7 +128,9 @@ export function FeatureSettingsSection(): ReactElement {
         </>
       }
     >
-      {model.installation && <SettingsStatus>{t('settings.featureInstalling')}</SettingsStatus>}
+      {model.installation && !model.installation.distributionId && (
+        <SettingsStatus>{t('settings.featureImporting')}</SettingsStatus>
+      )}
       {model.failed && (
         <div role="alert">
           <Button size="sm" variant="outline" onClick={() => void model.refresh()}>
@@ -177,84 +180,89 @@ export function FeatureSettingsSection(): ReactElement {
         </div>
       )}
       <div className={cx('catalog')}>
-        {visible.map((feature) => (
-          <article key={feature.id} className={cx('card')}>
-            <header className={cx('heading')}>
-              <FeatureIcon feature={feature} />
-              <div className={cx('identity')}>
-                <h3>{feature.name}</h3>
-                <span>
-                  {featureSource(feature, t)} · {feature.version}
-                </span>
-              </div>
-              <ArrowUpRightIcon size={15} className={cx('arrow')} aria-hidden="true" />
-            </header>
-            <p className={cx('summary')}>{feature.description}</p>
-            <button
-              type="button"
-              className={cx('cardAction')}
-              title={feature.name}
-              aria-label={t('settings.featureViewDetails', { name: feature.name })}
-              aria-haspopup="dialog"
-              onClick={() => setSelectedId(feature.id)}
-            />
-            <footer className={cx('footer')}>
-              <div className={cx('status')}>
-                {!!feature.diagnostics.length ? (
-                  <span className={cx('warning')}>
-                    <WarningCircleIcon size={14} weight="fill" />
-                    {t('settings.featureNeedsConfiguration')}
-                  </span>
-                ) : hasUpdate(feature) ? (
+        {visible.map((feature) => {
+          const installing =
+            !!feature.distributionId &&
+            model.installation?.distributionId === feature.distributionId
+          return (
+            <article key={feature.id} className={cx('card')}>
+              <header className={cx('heading')}>
+                <FeatureIcon feature={feature} />
+                <div className={cx('identity')}>
+                  <h3>{feature.name}</h3>
                   <span>
-                    {t('settings.featureUpdateReady', { version: feature.availableVersion! })}
+                    {featureSource(feature, t)} · {feature.version}
                   </span>
-                ) : feature.installed ? (
-                  <span>
-                    <CheckCircleIcon size={14} weight="fill" />
-                    {t('settings.featureInstalled')}
-                  </span>
-                ) : (
-                  <span>{t('settings.featureAvailable')}</span>
+                </div>
+                <ArrowUpRightIcon size={15} className={cx('arrow')} aria-hidden="true" />
+              </header>
+              <p className={cx('summary')}>{feature.description}</p>
+              <button
+                type="button"
+                className={cx('cardAction')}
+                title={feature.name}
+                aria-label={t('settings.featureViewDetails', { name: feature.name })}
+                aria-haspopup="dialog"
+                onClick={() => setSelectedId(feature.id)}
+              />
+              <footer className={cx('footer')}>
+                <div className={cx('status')}>
+                  {!!feature.diagnostics.length ? (
+                    <span className={cx('warning')}>
+                      <WarningCircleIcon size={14} weight="fill" />
+                      {t('settings.featureNeedsConfiguration')}
+                    </span>
+                  ) : hasUpdate(feature) ? (
+                    <span>
+                      {t('settings.featureUpdateReady', { version: feature.availableVersion! })}
+                    </span>
+                  ) : feature.installed ? (
+                    <span>
+                      <CheckCircleIcon size={14} weight="fill" />
+                      {t('settings.featureInstalled')}
+                    </span>
+                  ) : (
+                    <span>{t('settings.featureAvailable')}</span>
+                  )}
+                </div>
+                {feature.builtin && (
+                  <span className={cx('preview')}>{t('settings.featurePreview')}</span>
                 )}
-              </div>
-              {feature.builtin && (
-                <span className={cx('preview')}>{t('settings.featurePreview')}</span>
-              )}
-              {isRemovableFeature(feature) && (
-                <Button
-                  className={cx('cardControl')}
-                  size="sm"
-                  variant="ghost"
-                  disabled={model.busy}
-                  onClick={() => setRemovalId(feature.id)}
-                >
-                  {t('settings.featureRemove')}
-                </Button>
-              )}
-              {!feature.installed && feature.distributionId && (
-                <Button
-                  className={cx('cardControl')}
-                  size="sm"
-                  disabled={model.busy}
-                  onClick={() => void model.install({ distributionId: feature.distributionId })}
-                >
-                  {t('settings.featureInstall')}
-                </Button>
-              )}
-              {hasUpdate(feature) && (
-                <Button
-                  className={cx('cardControl')}
-                  size="sm"
-                  disabled={model.busy}
-                  onClick={() => void model.install({ distributionId: feature.distributionId })}
-                >
-                  {t('settings.featureUpdate')}
-                </Button>
-              )}
-            </footer>
-          </article>
-        ))}
+                {isRemovableFeature(feature) && (
+                  <Button
+                    className={cx('cardControl')}
+                    size="sm"
+                    variant="ghost"
+                    disabled={model.busy}
+                    onClick={() => setRemovalId(feature.id)}
+                  >
+                    {t('settings.featureRemove')}
+                  </Button>
+                )}
+                {feature.distributionId && (!feature.installed || hasUpdate(feature)) && (
+                  <Button
+                    className={cx('cardControl')}
+                    size="sm"
+                    disabled={model.busy}
+                    aria-busy={installing}
+                    onClick={() => void model.install({ distributionId: feature.distributionId })}
+                  >
+                    {installing && (
+                      <SpinnerGapIcon size={14} className={cx('spinner')} aria-hidden="true" />
+                    )}
+                    {t(
+                      installing
+                        ? 'settings.featureInstalling'
+                        : feature.installed
+                          ? 'settings.featureUpdate'
+                          : 'settings.featureInstall'
+                    )}
+                  </Button>
+                )}
+              </footer>
+            </article>
+          )
+        })}
       </div>
       {selected && (
         <FeatureDetailsDialog

@@ -22,8 +22,8 @@
 .body {
   @apply min-h-0 flex-1 overflow-y-auto px-6 py-4;
 }
-.loading {
-  @apply flex justify-center py-4;
+.refreshing {
+  @apply motion-safe:animate-spin;
 }
 .empty {
   @apply m-0 py-10 text-center text-sm leading-6 text-muted-foreground;
@@ -93,7 +93,11 @@
   @apply text-xs;
 }
 .personal .body {
-  @apply flex flex-col gap-3 overflow-visible p-0;
+  @apply flex min-h-24 flex-col gap-3 overflow-visible p-0;
+}
+.personal .loading {
+  @apply rounded-xl;
+  background: var(--surface-settings-card);
 }
 .personal .empty {
   @apply flex flex-col items-center gap-3 rounded-xl py-10 text-xs;

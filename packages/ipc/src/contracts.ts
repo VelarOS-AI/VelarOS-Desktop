@@ -372,6 +372,7 @@ export type IpcRequestContracts = {
   [IpcChannel.People_Delete]: IpcRequestContract<PersonDeleteRequest, Result<void>>
   [IpcChannel.People_Create]: IpcRequestContract<PersonCreateRequest, Result<Person>>
   [IpcChannel.Memory_ListEntries]: IpcRequestContract<MemoryListRequest, Result<MemoryReadResult>>
+  [IpcChannel.Memory_VerifyApiKey]: IpcRequestContract<string, Result<void>>
   [IpcChannel.Memory_RemoveEntry]: IpcRequestContract<
     MemoryRemoveRequest,
     Result<MemoryWriteReceipt>

@@ -1668,6 +1668,39 @@ void describe('CloudAccountService startup request sharing', () => {
     assert.equal(result.status, 206)
   })
 
+  void test('downloads an official plugin without loading an account', async () => {
+    const file = 'markitdown-darwin-arm64-1.0.0.tar.gz'
+    const cdn = 'https://release-assets.githubusercontent.com/velaros/markitdown'
+    const requested: string[] = []
+    const controller = new AbortController()
+    const service = createService(
+      async () => assert.fail('Public plugin download must not load account credentials'),
+      async (options) => {
+        assert.equal(options.url, 'https://cloud.example.com/api/v1/plugins/manifest.json')
+        assert.equal(options.headers?.Authorization, undefined)
+        assert.equal(options.signal, controller.signal)
+        return { plugins: {} }
+      },
+      (async (input: string | URL | Request, options?: RequestInit) => {
+        const url = String(input)
+        requested.push(url)
+        assert.equal(options?.credentials, 'omit')
+        assert.equal(options?.signal, controller.signal)
+        assert.equal(new Headers(options?.headers).has('Authorization'), false)
+        return url === cdn
+          ? new Response('package')
+          : new Response(null, { status: 302, headers: { Location: cdn } })
+      }) as typeof fetch
+    )
+    const manifest = await service.getPluginManifest(controller.signal)
+    const artifact = await service.fetchPluginArtifact(
+      { baseUrl: manifest.baseUrl, file },
+      controller.signal
+    )
+    assert.equal(await artifact.text(), 'package')
+    assert.deepEqual(requested, [`https://cloud.example.com/api/v1/plugins/${file}`, cdn])
+  })
+
   void test('authenticates canary update catalog and strips credentials before GitHub download', async () => {
     const jsonRequests: JsonRequestOptions[] = []
     const fetchRequests: Array<{ url: string; authorization: Nullable<string> }> = []

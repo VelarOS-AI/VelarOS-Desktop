@@ -100,49 +100,48 @@ test('Feature cards open versioned details and keep uninstall consent tied to th
         await mkdir(directory, { recursive: true })
         await page.screenshot({ path: resolve(directory, filename) })
       }
-      await publish({
-        features: [
-          {
-            id: '@velaros-ai/skill-computeruse',
-            name: 'Computer use',
-            builtin: true,
-            description: 'Interact with apps, windows and controls on your desktop.',
-          },
-          {
-            id: '@velaros-ai/skill-office',
-            name: 'Office',
-            builtin: true,
-            description: 'Create and preview Word, PowerPoint, Excel and PDF files.',
-          },
-          {
-            id: 'visualization',
-            name: 'Visualization',
-            builtin: true,
-            description: 'Explain data and processes with charts, diagrams and interactive views.',
-          },
-          {
-            id: 'review',
-            name: 'Code review',
-            source: 'codex',
-            description: 'Check pull requests and review the evidence behind each change.',
-            diagnostics: ['Configure a tool'],
-          },
-          {
-            id: 'notes',
-            name: 'Meeting notes',
-            source: 'markdown',
-            description: 'Summarize decisions and turn meeting notes into action items.',
-          },
-          {
-            id: 'convert',
-            name: 'MarkItDown',
-            distributionId: 'convert',
-            installed: false,
-            generation: null,
-            description: 'Convert files and documents into Markdown.',
-          },
-        ],
-      })
+      const sampleFeatures = [
+        {
+          id: '@velaros-ai/skill-computeruse',
+          name: 'Computer use',
+          builtin: true,
+          description: 'Interact with apps, windows and controls on your desktop.',
+        },
+        {
+          id: '@velaros-ai/skill-office',
+          name: 'Office',
+          builtin: true,
+          description: 'Create and preview Word, PowerPoint, Excel and PDF files.',
+        },
+        {
+          id: 'visualization',
+          name: 'Visualization',
+          builtin: true,
+          description: 'Explain data and processes with charts, diagrams and interactive views.',
+        },
+        {
+          id: 'review',
+          name: 'Code review',
+          source: 'codex',
+          description: 'Check pull requests and review the evidence behind each change.',
+          diagnostics: ['Configure a tool'],
+        },
+        {
+          id: 'notes',
+          name: 'Meeting notes',
+          source: 'markdown',
+          description: 'Summarize decisions and turn meeting notes into action items.',
+        },
+        {
+          id: 'convert',
+          name: 'MarkItDown',
+          distributionId: 'convert',
+          installed: false,
+          generation: null,
+          description: 'Convert files and documents into Markdown.',
+        },
+      ]
+      await publish({ features: sampleFeatures })
       const cards = page.getByRole('article')
       const firstWidth = (await cards.first().boundingBox()).width
       assert.equal(
@@ -152,6 +151,17 @@ test('Feature cards open versioned details and keep uninstall consent tied to th
         4
       )
       await capture('feature-list.png')
+      const converter = cards.filter({ has: page.getByRole('heading', { name: 'MarkItDown' }) })
+      const remoteInstall = await next('install', () =>
+        converter.getByRole('button', { name: 'Install', exact: true }).click()
+      )
+      const progress = converter.getByRole('button', { name: 'Installing…', exact: true })
+      await progress.waitFor()
+      assert.equal(await progress.getAttribute('aria-busy'), 'true')
+      assert.equal(await progress.isDisabled(), true)
+      assert.equal(await page.getByText('Importing…', { exact: true }).count(), 0)
+      const refreshed = await next('list', () => complete(remoteInstall, {}))
+      await complete(refreshed, { features: sampleFeatures })
       const search = page.getByRole('searchbox')
       await search.fill('codex')
       assert.equal(await page.getByRole('article').count(), 1)

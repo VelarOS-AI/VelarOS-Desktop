@@ -1,5 +1,5 @@
 // 按记忆归属、提供方、连接和页码隔离回执；删除始终使用原始条目引用。
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { MemoryProviderId, MemoryRecord, MemoryRemoveRequest } from '@velaros/ipc'
 
 import { Log } from '@velaros-ai/velaros/core'
@@ -38,11 +38,15 @@ const EmptySnapshot: MemoryListSnapshot = {
 export function useMemoryEntries(personId: Nullable<string>) {
   const memoryConfig = useAppConfig().memory
   const config = memoryConfig.config
-  const [page, setPage] = useState(1)
   const [snapshot, setSnapshot] = useState<MemoryListSnapshot>(EmptySnapshot)
   const currentOwner = useRef<Nullable<MemoryListOwner>>(null)
   const provider = (personId === null ? config?.userProvider : config?.provider) ?? 'local'
   const apiKey = provider === 'mem0' ? (config?.mem0.apiKey ?? '') : ''
+  // 分页和读取共同使用同一归属引用，切换来源后直接从第一页读取。
+  // @arch-guard:suspend code-style/prefer-meaningful-use-memo 理由：分页和读取 effect 使用相同的引用身份。
+  const scope = useMemo(() => ({ personId, provider, apiKey }), [personId, provider, apiKey])
+  const [pagination, setPagination] = useState({ scope, page: 1 })
+  const page = pagination.scope === scope ? pagination.page : 1
   const configReady = config !== null
 
   const refresh = useCallback(async (): Promise<void> => {
@@ -77,6 +81,7 @@ export function useMemoryEntries(personId: Nullable<string>) {
   }, [])
 
   useLayoutEffect(() => {
+    setPagination((current) => (current.scope === scope ? current : { scope, page: 1 }))
     if (!configReady) {
       currentOwner.current = null
       setSnapshot(EmptySnapshot)
@@ -84,8 +89,8 @@ export function useMemoryEntries(personId: Nullable<string>) {
     }
     const owner: MemoryListOwner = {
       request: Symbol('memory-list-context'),
-      personId,
-      provider,
+      personId: scope.personId,
+      provider: scope.provider,
       page,
       source: null,
     }
@@ -95,7 +100,7 @@ export function useMemoryEntries(personId: Nullable<string>) {
     return () => {
       if (currentOwner.current === owner) currentOwner.current = null
     }
-  }, [personId, provider, apiKey, page, configReady, refresh])
+  }, [scope, page, configReady, refresh])
 
   const remove = useCallback(
     async (request: MemoryRemoveRequest): Promise<'removed' | 'not-saved' | 'unknown'> => {
@@ -154,7 +159,7 @@ export function useMemoryEntries(personId: Nullable<string>) {
     configStatus: memoryConfig,
     provider,
     page,
-    setPage,
+    setPage: (page: number) => setPagination({ scope, page }),
     refresh,
     remove,
   }

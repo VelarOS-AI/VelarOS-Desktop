@@ -328,6 +328,7 @@ interface RendererIpcMethodTable {
   listCapabilityPermissions: () => Promise<Result<readonly PluginPermissionStatus[]>>
   requestCapabilityPermission: (id: PluginPermissionId) => Promise<Result<PluginPermissionStatus>>
   listMemoryEntries: (request: MemoryListRequest) => Promise<Result<MemoryReadResult>>
+  verifyMemoryApiKey: (apiKey: string) => Promise<Result<void>>
   removeMemoryEntry: (request: MemoryRemoveRequest) => Promise<Result<MemoryWriteReceipt>>
 
   // Models
@@ -577,6 +578,7 @@ export interface RendererIpcApi {
     | 'listCapabilityPermissions'
     | 'requestCapabilityPermission'
     | 'listMemoryEntries'
+    | 'verifyMemoryApiKey'
     | 'removeMemoryEntry'
     | 'listProviderModels'
     | 'validateProviderRuntime'

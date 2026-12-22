@@ -120,7 +120,7 @@ export interface CloudAccountServiceApi {
     readonly arch: string
   }): Promise<ResolvedSoftwareReleaseCatalog>
   openSoftwareReleaseEvents(channel: string, signal: AbortSignal): Promise<Response>
-  getPluginManifest(): Promise<{ baseUrl: string; value: unknown }>
+  getPluginManifest(signal: AbortSignal): Promise<{ baseUrl: string; value: unknown }>
   fetchPluginArtifact(
     input: { baseUrl: string; file: string },
     signal: AbortSignal
@@ -543,8 +543,12 @@ export class CloudAccountService implements CloudAccountServiceApi {
     return response
   }
 
-  public getPluginManifest(): Promise<{ baseUrl: string; value: unknown }> {
-    return this.#authorizedJsonWithEndpoint('/v1/plugins/manifest.json')
+  public getPluginManifest(signal: AbortSignal): Promise<{ baseUrl: string; value: unknown }> {
+    const accessToken = this.#state.session?.accessToken
+    return this.#requestJsonAcrossEndpoints('/v1/plugins/manifest.json', {
+      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+      signal,
+    })
   }
 
   public async fetchPluginArtifact(
@@ -556,19 +560,20 @@ export class CloudAccountService implements CloudAccountServiceApi {
       !/^[a-zA-Z0-9][a-zA-Z0-9._-]*\.tar\.gz$/u.test(input.file)
     )
       throw new AppError('SECURITY', 'Untrusted plugin download target')
-    const lease = await this.#requireSession()
+    const accessToken = this.#state.session?.accessToken
     let response = await this.#fetch(`${input.baseUrl}/v1/plugins/${input.file}`, {
       signal,
+      credentials: 'omit',
       redirect: 'manual',
-      headers: { Authorization: `Bearer ${lease.session.accessToken}` },
+      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
     })
-    if (response.status === 401) await this.#throwAuthenticationError(response, lease, '插件下载')
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers.get('location') ?? ''
+      await response.body?.cancel()
       if (!isTrustedReleaseRedirect(location))
         throw new AppError('SECURITY', 'Untrusted plugin artifact redirect')
       // 产物源只接收公开请求，Cloud 凭据止于第一跳。
-      response = await this.#fetch(location, { signal, redirect: 'follow' })
+      response = await this.#fetch(location, { signal, credentials: 'omit', redirect: 'follow' })
     }
     return response
   }

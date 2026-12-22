@@ -230,6 +230,7 @@ export const rendererIpc = {
     requestCapabilityPermission: (id) =>
       invokeIpc(IpcChannel.System_RequestCapabilityPermission, { id }),
     listMemoryEntries: (request) => invokeIpc(IpcChannel.Memory_ListEntries, request),
+    verifyMemoryApiKey: (apiKey) => invokeIpc(IpcChannel.Memory_VerifyApiKey, apiKey),
     removeMemoryEntry: (request) => invokeIpc(IpcChannel.Memory_RemoveEntry, request),
     listProviderModels: (request) => invokeIpc(IpcChannel.Model_ListProviderModels, request),
     validateProviderRuntime: (request) =>

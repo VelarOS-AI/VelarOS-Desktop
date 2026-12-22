@@ -120,6 +120,7 @@ export enum IpcChannel {
   // 长期记忆
   Memory_ListEntries = 'memory:list-entries',
   Memory_RemoveEntry = 'memory:remove-entry',
+  Memory_VerifyApiKey = 'memory:verify-api-key',
 
   // Desktop 聊天页项目侧栏
   Project_ListDirectory = 'project:list-directory',

@@ -16,6 +16,8 @@ import { Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
+import { userFacingError } from '@shared/UserFacingError'
+
 import { PluginDistributionSchema, PluginLimits } from '../../domain/rules/PluginRules'
 import { readFeatureDefinition } from '../../infrastructure/storage/FeatureDefinitionFile'
 import type { FeatureImport } from '../../infrastructure/storage/FeatureImport'
@@ -39,7 +41,7 @@ export interface SessionFeatureHost extends FeatureHost {
 }
 
 interface FeatureDistributionSource {
-  getPluginManifest(): Promise<{ baseUrl: string; value: unknown }>
+  getPluginManifest(signal: AbortSignal): Promise<{ baseUrl: string; value: unknown }>
   fetchPluginArtifact(
     input: { baseUrl: string; file: string },
     signal: AbortSignal
@@ -282,11 +284,22 @@ export class FeatureService {
   ): Promise<void> {
     const manifest = this.archives.catalog().find((item) => item.id === id)
     if (!manifest) throw new AppError('NOT_FOUND', 'Feature is not in the distribution catalog')
-    const remote = await this.distribution.getPluginManifest()
+    const remote = await this.distribution.getPluginManifest(signal)
     const entry = PluginDistributionSchema.parse(remote.value).plugins[id]
     const target = entry?.platforms[`${process.platform}-${process.arch}`]
-    if (!target || entry.version !== manifest.version)
-      throw new AppError('UNAVAILABLE', 'Feature version is not published for this platform')
+    if (!target)
+      throw userFacingError('UNAVAILABLE', 'Feature archive is not published for this platform', {
+        key: 'settings.featureReleaseUnavailable',
+      })
+    if (entry.version !== manifest.version)
+      throw userFacingError(
+        'UNAVAILABLE',
+        'Published feature version does not match the Desktop catalog',
+        {
+          key: 'settings.featureReleaseVersionMismatch',
+          params: { expected: manifest.version, published: entry.version },
+        }
+      )
     const response = await this.distribution.fetchPluginArtifact(
       { baseUrl: remote.baseUrl, file: target.file },
       signal

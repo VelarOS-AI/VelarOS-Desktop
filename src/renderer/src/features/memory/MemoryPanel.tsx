@@ -12,7 +12,6 @@ import type { MemoryProviderId, MemoryRecord, MemoryRemoveRequest } from '@velar
 import { StyleUtils } from '@velaros-ai/ui/lib/styleUtils'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
-import { Spin } from '@velaros-ai/ui/primitives/display/Spin'
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
 import type { MemoryType } from '@velaros-ai/velaros/memory/contracts'
 
@@ -121,14 +120,18 @@ export function MemoryPanel({
             variant="ghost"
             label={t('common.refresh')}
             disabled={memory.loading || !memory.configStatus.isReady}
+            aria-busy={memory.loading}
             onClick={() => void memory.refresh()}
           >
-            <ArrowClockwiseIcon size={16} />
+            <ArrowClockwiseIcon size={16} className={cx(memory.loading && 'refreshing')} />
           </IconButton>
         </div>
       </div>
-      <div className={cx('body')} aria-busy={memory.loading}>
-        {!personal && <AppConfigStatus status={memory.configStatus} />}
+      <div
+        className={cx('body', memory.loading && records.length === 0 && 'loading')}
+        aria-busy={memory.loading}
+      >
+        {!personal && <AppConfigStatus status={memory.configStatus} showSaving={false} />}
         {memory.error ? (
           <p role="alert" className={cx('empty')}>
             {translateAppErrorMessage(locale, memory.error)}
@@ -139,11 +142,6 @@ export function MemoryPanel({
               {t('people.memorySettings.loadFailed')}
             </p>
           )
-        )}
-        {memory.loading && (
-          <div className={cx('loading')}>
-            <Spin spinning />
-          </div>
         )}
         {!memory.loading &&
           !memory.error &&

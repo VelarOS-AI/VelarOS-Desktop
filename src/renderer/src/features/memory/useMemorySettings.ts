@@ -6,6 +6,7 @@ import { Log } from '@velaros-ai/velaros/core'
 import { Result } from '@velaros-ai/velaros/core/result'
 
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
+import { rendererIpc } from '@/ipc'
 
 const log = Log.tag('memory-settings')
 
@@ -38,7 +39,10 @@ export function useMemorySettings() {
     setProvider: (key: 'provider' | 'userProvider', provider: MemoryProviderId): void => {
       void updateConfig({ [key]: provider })
     },
-    saveApiKey: (value: string): Promise<boolean> =>
-      updateConfig({ mem0: { apiKey: value.trim() } }),
+    verifyApiKey: async (apiKey: string): Promise<boolean> => {
+      Result.unwrap(await rendererIpc.settings.verifyMemoryApiKey(apiKey))
+      return apiKey === config?.mem0.apiKey || updateConfig({ mem0: { apiKey } })
+    },
+    clearApiKey: (): Promise<boolean> => updateConfig({ mem0: { apiKey: '' } }),
   }
 }
