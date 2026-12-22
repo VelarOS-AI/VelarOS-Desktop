@@ -1,6 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
 import { isAbsolute, join, relative, sep } from 'node:path'
 
 import type {
@@ -1276,11 +1274,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           for (const path of paths) {
             const id = randomUUID()
             try {
-              const file = resolvePublishedImagePath(path)
-              const mediaType = publishedImageMediaType(file)
-              if (!mediaType) throw new AppError('VALIDATION', `不支持的图片类型：${path}`)
-              const bytes = await readFile(file)
-              const src = await this.storage.saveMedia(request.sessionId, id, { mediaType, bytes })
+              const src = await this.storage.savePublishedImage(request.sessionId, id, path)
               text.flush()
               sink.handleEvent({
                 type: 'notice',
@@ -1995,26 +1989,4 @@ function runOutcome(
     answer,
     reason,
   }
-}
-
-const PublishedImageTypes = new Map([
-  ['.png', 'image/png'],
-  ['.jpg', 'image/jpeg'],
-  ['.jpeg', 'image/jpeg'],
-  ['.webp', 'image/webp'],
-  ['.gif', 'image/gif'],
-])
-
-function publishedImageMediaType(path: string): Nullable<string> {
-  const dot = path.lastIndexOf('.')
-  return dot < 0 ? null : (PublishedImageTypes.get(path.slice(dot).toLowerCase()) ?? null)
-}
-
-/** 只接受本机绝对路径或 ~ 开头的路径，避免相对路径按执行目录落到别处。 */
-function resolvePublishedImagePath(path: string): string {
-  const trimmed = path.trim()
-  if (!trimmed) throw new AppError('VALIDATION', '图片路径不能为空。')
-  if (trimmed === '~' || trimmed.startsWith('~/')) return join(homedir(), trimmed.slice(1))
-  if (!isAbsolute(trimmed)) throw new AppError('VALIDATION', `图片路径必须是绝对路径：${path}`)
-  return trimmed
 }

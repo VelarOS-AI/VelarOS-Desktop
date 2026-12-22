@@ -51,6 +51,8 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
   'src/main/application/state/SharedCloudAccountStore.ts',
   // 系统机器标识读取由宿主提供，账号存储只接收读取函数。
   'src/main/infrastructure/native/AccountDevice.ts',
+  // Linux 的更新网络策略读取内核的默认路由和无线网卡状态。
+  'src/main/infrastructure/native/UpdateNetwork.ts',
   // Windows 原生更新器在程序目录外准备替换进程并回收已完成更新的备份。
   'src/main/infrastructure/native/WindowsArchiveUpdater.ts',
   // 原生宿主适配器：在文件管理器里定位路径前先确认它存在。
@@ -59,6 +61,8 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
   'src/main/application/services/AttachmentService.ts',
   // 项目侧栏的只读浏览：列目录、读预览。
   'src/main/application/services/ProjectFileBrowser.ts',
+  // 在已授权项目根下列举一层目录，为项目侧栏定位子仓库。
+  'src/main/application/services/ProjectGitStatusReader.ts',
   // 浏览器制品面板：Platform 列出的是解开符号链接后的路径，相对路径要按站点工作区根的真实路径算。
   'src/main/application/services/BrowserService.ts',
   'src/main/application/state/StreamRecoveryStore.ts',

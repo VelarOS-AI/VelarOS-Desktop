@@ -3,6 +3,7 @@ import { parentPort, workerData } from 'node:worker_threads'
 
 import { openSessionControl, type RuntimeSessionBinding } from '@velaros-ai/velaros'
 import { localContextStorage } from '@velaros-ai/velaros/context/node'
+import { isString } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
 import type { ConversationRunChangesProjection } from '../../../shared/conversation/ConversationRunChanges'
@@ -34,8 +35,7 @@ const control = await openSessionControl({ sessionId, storage, binding }).catch(
   }
 )
 const track = createConversationRunChanges().beginMany(sessionId, roots)
-const patches =
-  typeof runtimeDir === 'string' && runtimeDir ? createRunChangesPatchStore(runtimeDir) : null
+const patches = isString(runtimeDir) && runtimeDir ? createRunChangesPatchStore(runtimeDir) : null
 /** 补丁另存到盘上，投影只留引用；写盘失败就保留内联补丁，卡片不会因此变空。 */
 async function archivePatches(
   projection: Nullable<ConversationRunChangesProjection>

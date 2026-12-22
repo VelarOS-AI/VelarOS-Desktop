@@ -3,6 +3,8 @@ import { access, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 
+import { Log, readErrnoCode } from '@velaros-ai/velaros/core'
+
 const execute = promisify(execFile)
 
 async function command(executable: string, args: string[]): Promise<string> {
@@ -68,8 +70,10 @@ export async function isUpdateWifi(): Promise<boolean> {
     if (process.platform === 'darwin') return await macWifi()
     if (process.platform === 'win32') return await windowsWifi()
     if (process.platform === 'linux') return await linuxWifi()
-  } catch {
-    // An offline host or a restricted OS probe cannot confirm Wi-Fi.
+  } catch (error) {
+    // Linux 有线网络没有 wireless 条目，属于正常探测结果。
+    if (readErrnoCode(error) !== 'ENOENT')
+      Log.tag('UpdateNetwork').debug('无法确认更新网络是否为 Wi-Fi', { error })
   }
   return false
 }

@@ -483,13 +483,14 @@ export class CloudAccountService implements CloudAccountServiceApi {
           return response
         }
         await response.body?.cancel()
-        lastError = new Error(`Update event stream returned HTTP ${response.status}.`)
+        lastError = new AppError('NETWORK', `Update event stream returned HTTP ${response.status}.`)
       } catch (error) {
         signal.throwIfAborted()
+        Log.tag('cloud-account').debug('更新事件连接失败，尝试其他源站', { baseUrl, error })
         lastError = error
       }
     }
-    throw lastError ?? new AppError('NETWORK', 'VelarOS Cloud 暂时不可用。')
+    throw lastError ?? new AppError('NETWORK', 'No VelarOS Cloud endpoint for update events.')
   }
 
   /**

@@ -1,7 +1,9 @@
 import type { Worker, WorkerOptions } from 'node:worker_threads'
 
-import { Log } from '@velaros-ai/velaros/core'
+import { isNumber, isString, Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
+
+import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import type { ConversationRunChangesProjection } from '../../../shared/conversation/ConversationRunChanges'
 
@@ -17,41 +19,45 @@ interface RunChangesWireMessage {
   error?: string
 }
 
-function parseWireMessage(raw: unknown): RunChangesWireMessage | null {
-  if (typeof raw !== 'string') return null
+function parseWireMessage(raw: unknown): Nullable<RunChangesWireMessage> {
+  if (!isString(raw)) return null
   try {
     const value: unknown = JSON.parse(raw)
     if (!value || typeof value !== 'object') return null
     const record = value as { id?: unknown; value?: unknown; error?: unknown }
-    if (typeof record.id !== 'number' || !Number.isFinite(record.id)) return null
+    if (!isNumber(record.id) || !Number.isFinite(record.id)) return null
     return {
       id: record.id,
       value: record.value,
-      error: typeof record.error === 'string' ? record.error : undefined,
+      error: isString(record.error) ? record.error : undefined,
     }
-  } catch {
+  } catch (error) {
+    Log.tag('ConversationRunChanges').debug('无法解码改动采集线程消息', { error })
     return null
   }
+}
+
+function terminateWorker(worker: Worker): Promise<void> {
+  return worker.terminate().then(
+    () => {},
+    (error: unknown) => Log.tag('ConversationRunChanges').caught('改动采集线程终止失败', error)
+  )
 }
 
 /** 等 worker 自行退出；超时才强制终止，避免终止与消息投递并发。 */
 function waitForWorkerExit(target: Worker): Promise<void> {
   if (target.threadId === -1) return Promise.resolve()
-  return new Promise((resolve) => {
-    let settled = false
+  const timers = new TimerScope({ name: 'RunChangesWorkerExit' })
+  return new Promise<void>((resolve) => {
     const finish = (): void => {
-      if (settled) return
-      settled = true
-      clearTimeout(timer)
+      timers.dispose()
+      target.removeListener('exit', finish)
       resolve()
     }
-    const timer = setTimeout(() => {
-      void target
-        .terminate()
-        .catch(() => undefined)
-        .finally(finish)
-    }, 2000)
     target.once('exit', finish)
+    timers.after(2_000, () => {
+      void terminateWorker(target).finally(finish)
+    })
   })
 }
 
@@ -89,7 +95,7 @@ export function createWorkerRunChanges(
       const target = worker
       if (!target) return
       target.removeListener('message', receive)
-      void target.terminate().catch(() => undefined)
+      void terminateWorker(target)
     }
     const call = (operation: string, args: unknown, signal?: AbortSignal): Promise<unknown> => {
       signal?.throwIfAborted()

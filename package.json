@@ -30,8 +30,8 @@
     "format": "biome format --write ."
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
     "@babel/core": "^8.0.1",
+    "@biomejs/biome": "2.6.9",
     "@codemirror/commands": "^6.11.1",
     "@codemirror/lang-css": "^6.3.1",
     "@codemirror/lang-html": "^6.4.12",
@@ -83,6 +83,7 @@
     "js-yaml": "4.3.0",
     "katex": "0.16.47",
     "npm": "12.2.0",
+    "playwright": "1.66.1",
     "react-colorful": "^5.8.0",
     "react-dom": "^19.2.8",
     "react-router-dom": "^7.18.3",

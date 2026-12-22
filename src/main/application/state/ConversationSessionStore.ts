@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { lstat, mkdir, readFile, realpath, rm, rmdir } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 
 import type { ChatDebugContext } from '@velaros/ipc'
@@ -240,6 +241,13 @@ export class ConversationSessionStore {
     }
   }
 
+  public async savePublishedImage(sessionId: string, id: string, path: string): Promise<string> {
+    const file = resolvePublishedImagePath(path)
+    const mediaType = publishedImageMediaType(file)
+    if (!mediaType) throw new AppError('VALIDATION', `Unsupported image type: ${path}`)
+    return this.saveMedia(sessionId, id, { mediaType, bytes: await readFile(file) })
+  }
+
   public async saveMedia(
     sessionId: string,
     id: string,
@@ -345,4 +353,26 @@ export class ConversationSessionStore {
       })
     return state
   }
+}
+
+const PublishedImageTypes = new Map([
+  ['.png', 'image/png'],
+  ['.jpg', 'image/jpeg'],
+  ['.jpeg', 'image/jpeg'],
+  ['.webp', 'image/webp'],
+  ['.gif', 'image/gif'],
+])
+
+function publishedImageMediaType(path: string): Nullable<string> {
+  const dot = path.lastIndexOf('.')
+  return dot < 0 ? null : (PublishedImageTypes.get(path.slice(dot).toLowerCase()) ?? null)
+}
+
+/** 只接受本机绝对路径或 ~ 开头的路径，避免相对路径按执行目录落到别处。 */
+function resolvePublishedImagePath(path: string): string {
+  const trimmed = path.trim()
+  if (!trimmed) throw new AppError('VALIDATION', 'Image path is empty.')
+  if (trimmed === '~' || trimmed.startsWith('~/')) return join(homedir(), trimmed.slice(1))
+  if (!isAbsolute(trimmed)) throw new AppError('VALIDATION', `Image path must be absolute: ${path}`)
+  return trimmed
 }
