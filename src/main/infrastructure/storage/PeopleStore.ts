@@ -40,7 +40,7 @@ export class PeopleStore {
     name: string,
     template: Pick<
       PersonTemplate,
-      'id' | 'version' | 'name' | 'description' | 'tags' | 'configuration'
+      'id' | 'version' | 'name' | 'description' | 'tags' | 'portrait' | 'configuration'
     >
   ): Promise<Person> {
     // 排队前取得独立快照，调用方之后的修改不影响这次创建。
@@ -49,6 +49,7 @@ export class PeopleStore {
         id: randomUUID(),
         name,
         specialty: template.name,
+        portrait: template.portrait,
         description: template.description,
         tags: template.tags,
         templateId: template.id,

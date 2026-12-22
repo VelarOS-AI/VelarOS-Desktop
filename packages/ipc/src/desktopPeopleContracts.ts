@@ -11,17 +11,30 @@ export interface PersonConfiguration {
   readonly capabilities: readonly string[]
 }
 
-export interface PersonTemplate {
+interface TemplateDetails {
   readonly id: PersonTemplateId
   readonly version: number
   readonly name: string
   readonly description: string
   readonly categoryPath: readonly string[]
   readonly tags: readonly string[]
-  readonly origin: 'server' | 'github' | 'local' | 'custom'
-  readonly cover?: string
   readonly configuration: PersonConfiguration
 }
+
+type ServerPersonTemplate = TemplateDetails & {
+  readonly origin: 'server'
+  readonly cover?: never
+  readonly suggestedName: string
+  readonly portrait: number
+}
+
+export type PersonTemplate =
+  | ServerPersonTemplate
+  | (TemplateDetails & {
+      readonly origin: 'github' | 'local' | 'custom'
+      readonly cover?: string
+      readonly portrait?: never
+    })
 
 export type PersonTemplateImportRequest =
   | { readonly source: 'github'; readonly url: string }
@@ -38,6 +51,7 @@ export type PersonTemplateImportRequest =
 export interface Person {
   readonly id: string
   readonly name: string
+  readonly portrait?: number
   readonly specialty: string
   readonly description: string
   readonly tags: readonly string[]
@@ -50,8 +64,8 @@ export interface Person {
 }
 
 export interface PersonTemplateCatalogResponse {
-  readonly schemaVersion: 1
-  readonly templates: readonly PersonTemplate[]
+  readonly schemaVersion: 2
+  readonly templates: readonly ServerPersonTemplate[]
 }
 
 interface PersonOptions {

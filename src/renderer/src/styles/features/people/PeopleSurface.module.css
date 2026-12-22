@@ -93,31 +93,6 @@
 .memberFooter {
   @apply flex w-full min-w-0 items-center gap-3;
 }
-.specialty {
-  @apply inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary;
-}
-.profileCard .specialty > svg {
-  @apply size-6;
-}
-.specialty[data-category="产品"],
-.specialty[data-category="设计"] {
-  color: var(--status-violet);
-  background: var(--status-violet-soft);
-}
-.specialty[data-category="开发"],
-.specialty[data-category="数据"] {
-  color: var(--status-teal);
-  background: var(--status-teal-soft);
-}
-.specialty[data-category="内容"],
-.specialty[data-category="研究"] {
-  color: var(--status-slate);
-  background: var(--status-slate-soft);
-}
-.specialty[data-category="质量"] {
-  color: var(--status-amber);
-  background: var(--status-amber-soft);
-}
 .memberTop img {
   @apply size-12;
 }

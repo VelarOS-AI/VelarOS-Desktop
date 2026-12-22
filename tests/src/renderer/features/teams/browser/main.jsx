@@ -167,6 +167,7 @@ window.teamUiProof = {
           tags: [...template.tags],
           templateId: template.id,
           templateVersion: template.version,
+          portrait: template.portrait,
           createdAt: Date.now(),
           configuration: {
             ...structuredClone(template.configuration),

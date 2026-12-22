@@ -20,7 +20,7 @@ import { useI18n } from '@/i18n/core/I18nContext'
 import type { MessageKey } from '@/i18n/messages'
 
 import { PeopleProfile } from './PeopleProfile'
-import { SpecialtyIcon } from './SpecialtyIcon'
+import { PersonAvatar } from './PersonAvatar'
 import { PersonFormDialog } from './PersonFormDialog'
 import { PersonTemplateCreate } from './PersonTemplateCreate'
 import type { usePersonTemplates } from './usePersonTemplates'
@@ -41,6 +41,13 @@ const ProfileSources = {
   local: LocalSource,
   custom: LocalSource,
 } satisfies Record<PersonTemplate['origin'], { icon: typeof FolderOpenIcon; label: MessageKey }>
+
+function profileSubtitle(template: PersonTemplate): string {
+  const category = template.categoryPath.join(' / ')
+  return template.origin === 'server'
+    ? [template.suggestedName, category].filter(Boolean).join(' · ')
+    : category
+}
 
 export function TalentLibrary({
   active,
@@ -71,7 +78,7 @@ export function TalentLibrary({
   const profiles = templates.filter(
     (template) =>
       (!selectedCategory.name || template.categoryPath[0] === selectedCategory.name) &&
-      [template.name, template.description, ...template.categoryPath, ...template.tags]
+      [template.name, template.description, profileSubtitle(template), ...template.tags]
         .join(' ')
         .toLocaleLowerCase(locale)
         .includes(query)
@@ -152,10 +159,10 @@ export function TalentLibrary({
                     }}
                   >
                     <span className={styles.memberTop}>
-                      <SpecialtyIcon profile={template} />
+                      <PersonAvatar seed={template.id} portrait={template.portrait} size="md" />
                       <span className={styles.memberIdentity}>
                         <strong>{template.name}</strong>
-                        <span>{template.categoryPath.join(' / ')}</span>
+                        <span>{profileSubtitle(template)}</span>
                       </span>
                       <ArrowUpRightIcon className={styles.cardArrow} size={16} aria-hidden="true" />
                     </span>
@@ -213,8 +220,8 @@ export function TalentLibrary({
           key={profile.id}
           name={profile.name}
           tags={profile.tags}
-          avatar={<SpecialtyIcon profile={profile} />}
-          specialty={profile.categoryPath.join(' / ')}
+          avatar={<PersonAvatar seed={profile.id} portrait={profile.portrait} size="lg" />}
+          specialty={profileSubtitle(profile)}
           description={profile.description}
           instructions={
             profile.origin === 'github' || profile.origin === 'local'

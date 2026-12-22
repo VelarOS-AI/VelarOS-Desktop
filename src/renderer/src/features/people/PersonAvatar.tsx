@@ -1,33 +1,36 @@
-// 本地人物头像按稳定身份分配，改名和界面切换不改变同一人员的头像。
+// 公开岗位使用简历指定的头像。本地简历按模板身份稳定分配，改名和复制不改变头像。
 import type { ReactElement } from 'react'
 
 import { StyleUtils } from '@velaros-ai/ui/lib/styleUtils'
 
-import portrait01 from '@/assets/people/avatars/portrait-01.webp'
-import portrait02 from '@/assets/people/avatars/portrait-02.webp'
-import portrait03 from '@/assets/people/avatars/portrait-03.webp'
-import portrait04 from '@/assets/people/avatars/portrait-04.webp'
-import portrait05 from '@/assets/people/avatars/portrait-05.webp'
-import portrait06 from '@/assets/people/avatars/portrait-06.webp'
+import portraits from '@/assets/people/avatars/portrait-atlas.webp'
 
 import styles from '@/styles/features/people/PersonAvatar.module.css'
 
 const cx = StyleUtils.bindCx(styles)
-const Portraits = [portrait01, portrait02, portrait03, portrait04, portrait05, portrait06]
-const SeedMultiplier = 31
+const Columns = 4
+
+function localPortrait(seed: string): number {
+  let hash = 0
+  for (const character of seed) hash = (hash * 31 + character.charCodeAt(0)) >>> 0
+  return 1 + (hash % 16)
+}
 
 export function PersonAvatar({
   seed,
+  portrait = localPortrait(seed),
   size = 'sm',
 }: {
   seed: string
+  portrait?: number
   size?: 'sm' | 'md' | 'lg'
 }): ReactElement {
-  let hash = 0
-  for (const character of seed) hash = (hash * SeedMultiplier + character.charCodeAt(0)) >>> 0
+  const tile = portrait - 1
   return (
     <img
-      src={Portraits[hash % Portraits.length]!}
+      src={portraits}
+      data-column={tile % Columns}
+      data-row={Math.floor(tile / Columns)}
       alt=""
       aria-hidden="true"
       draggable={false}

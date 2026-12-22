@@ -51,7 +51,17 @@ test('人才库先显示岗位摘要，支持分类、键盘打开档案和窄�
       await mkdir(directory, { recursive: true })
       await page.screenshot({ path: resolve(directory, filename) })
     }
+    const portraits = await cards.locator('img').evaluateAll(async (images) => {
+      await Promise.all(images.map((img) => img.decode()))
+      return images.map((img) => getComputedStyle(img).objectViewBox)
+    })
+    assert.equal(new Set(portraits).size, templates.length)
+    assert(!portraits.includes('none'))
     await capture('人才库.png')
+    await search.fill(sample.suggestedName)
+    assert.equal(await cards.getByRole('button').count(), 1)
+    await card.waitFor()
+    await search.clear()
 
     await category.click()
     await page.getByRole('option', { name: '产品', exact: true }).click()

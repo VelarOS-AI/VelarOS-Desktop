@@ -68,7 +68,11 @@ test('招募、查看记忆及绑定成员开始会话', { timeout: 45000 }, asy
       }
       const creation = await openCreation()
       const name = creation.getByLabel('姓名', { exact: true })
-      assert((await name.inputValue()).length > 0)
+      assert.equal(await name.inputValue(), sample.suggestedName)
+      const viewBox = (parent) =>
+        parent.locator('img').evaluate((img) => getComputedStyle(img).objectViewBox)
+      const portrait = await viewBox(creation)
+      assert.ok(portrait && portrait !== 'none')
       assert.notEqual(await name.inputValue(), sample.name)
       await name.fill('林澈')
       await creation.getByText('个性化设置', { exact: true }).click()
@@ -94,8 +98,7 @@ test('招募、查看记忆及绑定成员开始会话', { timeout: 45000 }, asy
         responseStyle: 'detailed',
         capabilities: [...sample.configuration.capabilities, 'sample-feature'],
       })
-      const portrait = await first.locator('img').getAttribute('src')
-      assert(portrait?.includes('portrait-'))
+      assert.equal(await viewBox(first), portrait)
       await first.getByText('简历技能 · 1 项').click()
       await first.getByText('核验资料来源').waitFor()
       await capture(page, '成员档案.png')
@@ -136,7 +139,7 @@ test('招募、查看记忆及绑定成员开始会话', { timeout: 45000 }, asy
       await first.getByRole('button', { name: '返回我的成员', exact: true }).click()
       assert.equal(await membersTab.getAttribute('aria-selected'), 'true')
       const member = page.getByRole('button', { name: '查看林澈', exact: true })
-      assert.equal(await member.locator('img').getAttribute('src'), portrait)
+      assert.equal(await viewBox(member), portrait)
 
       const search = page.getByRole('searchbox', { name: '搜索成员', exact: true })
       const searchBox = await search.boundingBox()

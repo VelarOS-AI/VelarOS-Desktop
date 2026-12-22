@@ -174,7 +174,11 @@ export function PeopleSurface({ onStartConversation }: PeopleSurfaceProps): Reac
                         }}
                       >
                         <span className={styles.memberTop}>
-                          <PersonAvatar seed={person.id} size="lg" />
+                          <PersonAvatar
+                            seed={person.templateId}
+                            portrait={person.portrait}
+                            size="lg"
+                          />
                           <span className={styles.memberIdentity}>
                             <strong>{person.name}</strong>
                             <span>{person.specialty}</span>
@@ -257,7 +261,7 @@ export function PeopleSurface({ onStartConversation }: PeopleSurfaceProps): Reac
           specialty={member.specialty}
           description={member.description}
           instructions={member.configuration.instructions}
-          avatar={<PersonAvatar seed={member.id} size="lg" />}
+          avatar={<PersonAvatar seed={member.templateId} portrait={member.portrait} size="lg" />}
           tags={member.tags}
           overview={
             <MemberOverview

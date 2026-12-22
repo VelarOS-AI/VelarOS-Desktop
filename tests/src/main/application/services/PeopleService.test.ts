@@ -63,6 +63,21 @@ async function fixture() {
   }
 }
 
+test('已招募成员保留原头像，复制和重启不受同岗位换稿影响', async () => {
+  const f = await fixture()
+  const template = f.template
+  if (template.origin !== 'server') throw new Error('需要公开简历')
+  const person = await f.service.create({ templateId: template.id, name: '自选姓名' })
+  f.publish([{ ...template, version: 2, portrait: 9 }])
+  const next = await f.service.create({ templateId: template.id, name: '新同事' })
+  const copy = await f.service.clone({ sourcePersonId: person.id, name: '副本' })
+  expect(next.portrait).toBe(9)
+  expect(copy.portrait).toBe(template.portrait)
+  expect((await new PeopleStore(f.root).list()).find(({ id }) => id === person.id)?.portrait).toBe(
+    template.portrait
+  )
+})
+
 test('读取简历不写本地目录，招募才保存可重开的独立成员快照', async () => {
   const f = await fixture()
   expect(await f.service.listTemplates()).toEqual([f.template])

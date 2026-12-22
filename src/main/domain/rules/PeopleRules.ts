@@ -66,11 +66,18 @@ const TemplateMetadataShape = {
   configuration: PersonConfigurationSchema,
 }
 
+const PortraitSchema = z.number().int().min(1).max(16)
+
 const PersonTemplateSchema = z.strictObject({
   id: PersonTemplateIdSchema,
   version: z.number().int().positive().safe(),
-  origin: z.literal('server'),
   ...TemplateMetadataShape,
+})
+
+const ServerPersonTemplateSchema = PersonTemplateSchema.extend({
+  origin: z.literal('server'),
+  suggestedName: TemplateMetadataShape.name,
+  portrait: PortraitSchema,
 })
 
 export const ImportedPersonTemplateSchema = PersonTemplateSchema.extend({
@@ -79,9 +86,9 @@ export const ImportedPersonTemplateSchema = PersonTemplateSchema.extend({
 })
 
 export const PersonTemplateCatalogResponseSchema = z.strictObject({
-  schemaVersion: z.literal(1),
+  schemaVersion: z.literal(2),
   templates: z
-    .array(PersonTemplateSchema)
+    .array(ServerPersonTemplateSchema)
     .max(1000)
     .refine(
       (templates) => new Set(templates.map((template) => template.id)).size === templates.length
@@ -109,6 +116,7 @@ export const PersonUpdateRequestSchema = PersonDeleteRequestSchema.extend({
 export const PersonSchema = z.strictObject({
   id: PersonIdSchema,
   revision: z.number().int().positive().safe().optional(),
+  portrait: PortraitSchema.optional(),
   specialty: z.string().min(1).max(80),
   description: z.string().max(2000),
   tags: z.array(z.string().min(1).max(80)).max(32),

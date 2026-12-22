@@ -165,6 +165,7 @@ export class PeopleService implements PeopleServiceApi {
       id: source.templateId,
       version: source.templateVersion,
       name: source.specialty,
+      portrait: source.portrait,
       description: source.description,
       tags: source.tags,
       configuration: this.personalize(source.configuration, parsed.data),

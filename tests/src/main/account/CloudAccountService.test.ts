@@ -162,7 +162,7 @@ function createService(
 
 void test('server talent catalog uses the public Cloud route without loading credentials and validates every profile', async () => {
   const template = createPersonTemplateFixture()
-  let response: unknown = { schemaVersion: 1, templates: [template] }
+  let response: unknown = { schemaVersion: 2, templates: [template] }
   const requests: JsonRequestOptions[] = []
   const service = createService(
     async () => {
@@ -180,11 +180,13 @@ void test('server talent catalog uses the public Cloud route without loading cre
   assert(Object.isFrozen(templates[0].configuration))
   assert(Object.isFrozen(templates[0].categoryPath))
   for (const invalid of [
-    { schemaVersion: 2, templates: [template] },
-    { schemaVersion: 1, templates: [template, template] },
-    { schemaVersion: 1, templates: [{ ...template, origin: 'system' }] },
+    { schemaVersion: 1, templates: [template] },
+    { schemaVersion: 2, templates: [template, template] },
+    { schemaVersion: 2, templates: [{ ...template, portrait: 17 }] },
+    { schemaVersion: 2, templates: [{ ...template, suggestedName: '  ' }] },
+    { schemaVersion: 2, templates: [{ ...template, origin: 'system' }] },
     {
-      schemaVersion: 1,
+      schemaVersion: 2,
       templates: [{ ...template, configuration: { ...template.configuration, instructions: '' } }],
     },
   ]) {
@@ -194,7 +196,7 @@ void test('server talent catalog uses the public Cloud route without loading cre
       (error) => error instanceof AppError && error.code === 'VALIDATION'
     )
   }
-  response = { schemaVersion: 1, templates: [] }
+  response = { schemaVersion: 2, templates: [] }
   assert.deepEqual(await service.listPersonTemplates(), [])
 })
 

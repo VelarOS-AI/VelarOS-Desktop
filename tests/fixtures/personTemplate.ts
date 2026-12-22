@@ -18,6 +18,8 @@ export function createPersonTemplateFixture(): PersonTemplate {
     id: 'c44e379e-d1bb-47d5-9db3-3c07bd3d458a',
     version: 1,
     origin: 'server',
+    portrait: 1,
+    suggestedName: '林序',
     name: 'Test template',
     description: 'Configuration used by the test.',
     categoryPath: [],

@@ -22,18 +22,6 @@ import { usePersonMutation } from './usePersonMutation'
 import styles from '@/styles/features/people/PersonFormDialog.module.css'
 
 const cx = StyleUtils.bindCx(styles)
-const DefaultPersonNames = [
-  '林澈',
-  '许诺',
-  '沈安',
-  '江禾',
-  '陆遥',
-  '苏棠',
-  '程墨',
-  '周屿',
-  '顾宁',
-  '宋知',
-]
 
 type PersonFormProps = (
   | { mode: 'create'; template: PersonTemplate }
@@ -55,8 +43,7 @@ export function PersonFormDialog({
   const [filter, setFilter] = useState('')
   const [name, setName] = useState(() => {
     if (mode === 'copy') return t('people.copyName', { name: template.name }).slice(0, 80)
-    if (mode === 'create' && template.origin === 'server')
-      return DefaultPersonNames[Math.floor(Math.random() * DefaultPersonNames.length)]
+    if (mode === 'create' && template.origin === 'server') return template.suggestedName
     return template.name
   })
   const [instructions, setInstructions] = useState(
@@ -199,7 +186,10 @@ export function PersonFormDialog({
     >
       <div className={cx('form')}>
         <div className={cx('identity')}>
-          <PersonAvatar seed={template.id} />
+          <PersonAvatar
+            seed={mode === 'create' ? template.id : template.templateId}
+            portrait={template.portrait}
+          />
           <div>
             <strong>{mode === 'create' ? template.name : template.specialty}</strong>
             <p>{template.description}</p>

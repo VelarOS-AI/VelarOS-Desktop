@@ -85,7 +85,11 @@ export function ChatTopBarResources({ resources }: ChatTopBarResourcesProps): Re
         title={t('workbench.person')}
         name={personName}
         icon={
-          session.personId ? <PersonAvatar seed={session.personId} /> : <UserPlusIcon size={18} />
+          selected ? (
+            <PersonAvatar seed={selected.templateId} portrait={selected.portrait} />
+          ) : (
+            <UserPlusIcon size={18} />
+          )
         }
       >
         <Input
@@ -105,7 +109,7 @@ export function ChatTopBarResources({ resources }: ChatTopBarResourcesProps): Re
               aria-pressed={person.id === session.personId}
               onClick={() => choosePerson(person.id)}
             >
-              <PersonAvatar seed={person.id} />
+              <PersonAvatar seed={person.templateId} portrait={person.portrait} />
               <span className={styles.resourceText}>
                 <strong>{person.name}</strong>
                 <small>{person.specialty}</small>
