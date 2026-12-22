@@ -40,8 +40,9 @@ export class PeopleStore {
     name: string,
     template: Pick<
       PersonTemplate,
-      'id' | 'version' | 'name' | 'description' | 'tags' | 'portrait' | 'configuration'
-    >
+      'id' | 'version' | 'name' | 'description' | 'tags' | 'configuration'
+    > &
+      Pick<Person, 'portrait'>
   ): Promise<Person> {
     // 排队前取得独立快照，调用方之后的修改不影响这次创建。
     const person = createPersonSnapshot(

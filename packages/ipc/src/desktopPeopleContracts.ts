@@ -25,7 +25,7 @@ type ServerPersonTemplate = TemplateDetails & {
   readonly origin: 'server'
   readonly cover?: never
   readonly suggestedName: string
-  readonly portrait: number
+  readonly portrait?: string
 }
 
 export type PersonTemplate =
@@ -71,7 +71,7 @@ export interface Person {
 }
 
 export interface PersonTemplateCatalogResponse {
-  readonly schemaVersion: 2
+  readonly schemaVersion: 3
   readonly templates: readonly ServerPersonTemplate[]
 }
 

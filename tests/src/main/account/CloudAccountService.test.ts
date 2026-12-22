@@ -161,8 +161,8 @@ function createService(
 }
 
 void test('server talent catalog uses the public Cloud route without loading credentials and validates every profile', async () => {
-  const template = { ...createPersonTemplateFixture(), portrait: 17 }
-  let response: unknown = { schemaVersion: 2, templates: [template] }
+  const template = createPersonTemplateFixture()
+  let response: unknown = { schemaVersion: 3, templates: [template] }
   const requests: JsonRequestOptions[] = []
   const service = createService(
     async () => {
@@ -181,12 +181,13 @@ void test('server talent catalog uses the public Cloud route without loading cre
   assert(Object.isFrozen(templates[0].categoryPath))
   for (const invalid of [
     { schemaVersion: 1, templates: [template] },
-    { schemaVersion: 2, templates: [template, template] },
-    { schemaVersion: 2, templates: [{ ...template, portrait: 18 }] },
-    { schemaVersion: 2, templates: [{ ...template, suggestedName: '  ' }] },
-    { schemaVersion: 2, templates: [{ ...template, origin: 'system' }] },
+    { schemaVersion: 3, templates: [template, template] },
+    { schemaVersion: 3, templates: [{ ...template, portrait: 18 }] },
+    { schemaVersion: 3, templates: [{ ...template, portrait: 'https://example.org/image.png' }] },
+    { schemaVersion: 3, templates: [{ ...template, suggestedName: '  ' }] },
+    { schemaVersion: 3, templates: [{ ...template, origin: 'system' }] },
     {
-      schemaVersion: 2,
+      schemaVersion: 3,
       templates: [{ ...template, configuration: { ...template.configuration, instructions: '' } }],
     },
   ]) {
@@ -196,7 +197,11 @@ void test('server talent catalog uses the public Cloud route without loading cre
       (error) => error instanceof AppError && error.code === 'VALIDATION'
     )
   }
-  response = { schemaVersion: 2, templates: [] }
+  const withoutPhoto = { ...template, name: '服务端新岗位', id: crypto.randomUUID() }
+  delete withoutPhoto.portrait
+  response = { schemaVersion: 3, templates: [template, withoutPhoto] }
+  assert.deepEqual(await service.listPersonTemplates(), [template, withoutPhoto])
+  response = { schemaVersion: 3, templates: [] }
   assert.deepEqual(await service.listPersonTemplates(), [])
 })
 

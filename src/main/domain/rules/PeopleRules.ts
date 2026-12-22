@@ -67,11 +67,10 @@ const TemplateMetadataShape = {
   configuration: PersonConfigurationSchema,
 }
 
-const GitHubPortraitSchema = z
+const InlinePortraitSchema = z
   .string()
   .max(4 * Math.ceil(PersonTemplateImportLimits.portraitBytes / 3) + 32)
   .regex(/^data:image\/(?:png|jpeg|webp);base64,[a-zA-Z0-9+/]+={0,2}$/u)
-const PortraitSchema = z.number().int().min(1).max(17)
 
 const PersonTemplateSchema = z.strictObject({
   id: PersonTemplateIdSchema,
@@ -82,13 +81,13 @@ const PersonTemplateSchema = z.strictObject({
 const ServerPersonTemplateSchema = PersonTemplateSchema.extend({
   origin: z.literal('server'),
   suggestedName: TemplateMetadataShape.name,
-  portrait: PortraitSchema,
+  portrait: InlinePortraitSchema.optional(),
 })
 
 export const ImportedPersonTemplateSchema = PersonTemplateSchema.extend({
   origin: z.enum(['github', 'local', 'custom']),
   cover: z.string().max(PersonTemplateImportLimits.cover).optional(),
-  portrait: GitHubPortraitSchema.optional(),
+  portrait: InlinePortraitSchema.optional(),
   githubSource: z
     .strictObject({
       repository: z.string().max(2048),
@@ -100,7 +99,7 @@ export const ImportedPersonTemplateSchema = PersonTemplateSchema.extend({
 })
 
 export const PersonTemplateCatalogResponseSchema = z.strictObject({
-  schemaVersion: z.literal(2),
+  schemaVersion: z.literal(3),
   templates: z
     .array(ServerPersonTemplateSchema)
     .max(1000)
@@ -130,7 +129,7 @@ export const PersonUpdateRequestSchema = PersonDeleteRequestSchema.extend({
 export const PersonSchema = z.strictObject({
   id: PersonIdSchema,
   revision: z.number().int().positive().safe().optional(),
-  portrait: z.union([PortraitSchema, GitHubPortraitSchema]).optional(),
+  portrait: z.union([z.number().int().positive().safe(), InlinePortraitSchema]).optional(),
   specialty: z.string().min(1).max(80),
   description: z.string().max(2000),
   tags: z.array(z.string().min(1).max(80)).max(32),

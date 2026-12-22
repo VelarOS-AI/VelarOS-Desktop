@@ -51,19 +51,11 @@ test('人才库先显示岗位摘要，支持分类、键盘打开档案和窄�
       await mkdir(directory, { recursive: true })
       await page.screenshot({ path: resolve(directory, filename) })
     }
-    const portraits = await cards.locator('img').evaluateAll(async (images) => {
-      await Promise.all(images.map((img) => img.decode()))
-      return images.map((img) => [img.currentSrc, getComputedStyle(img).objectViewBox].join('#'))
-    })
-    assert.equal(new Set(portraits).size, templates.length)
-    assert(!portraits.some((key) => key.includes('portrait-atlas') && key.endsWith('#none')))
-    await search.fill('RTOS')
-    assert.equal(await cards.getByRole('button').count(), 1)
     await cards
-      .getByRole('button', { name: '查看嵌入式工程师的简历' })
-      .locator('img[src*="embedded-engineer"]')
-      .waitFor()
-    await search.clear()
+      .locator('img')
+      .evaluateAll(async (images) => Promise.all(images.map((img) => img.decode())))
+    assert.equal(await card.locator('img').getAttribute('src'), sample.portrait)
+    assert.ok((await cards.locator('img[src*="portrait-atlas"]').count()) > 0)
     await capture('人才库.png')
     await search.fill(sample.suggestedName)
     assert.equal(await cards.getByRole('button').count(), 1)
