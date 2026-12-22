@@ -220,6 +220,7 @@ void describe('DesktopUpdateService', () => {
       const updater = new FakeUpdater('win32')
       const service = new DesktopUpdateService({
         releases: source,
+        isWifi: async () => updatePolicy === 'required',
         updater,
         channel: 'stable',
         currentVersion: '0.1.7',
@@ -345,6 +346,7 @@ void describe('DesktopUpdateService', () => {
     const updater = new FakeUpdater()
     const service = new DesktopUpdateService({
       releases: source,
+      isWifi: async () => false,
       updater,
       channel: 'stable',
       currentVersion: '0.1.7',
@@ -364,11 +366,70 @@ void describe('DesktopUpdateService', () => {
     await service.dispose()
   })
 
-  void test('automatically downloads an update marked as required by the release catalog', async () => {
-    const { source } = createReleaseSource({ updatePolicy: 'required' })
+  void test('checks a pushed release without starting a second subscription', async () => {
+    const { source, catalog, requestedChannels } = createReleaseSource()
+    let opened = 0
+    let published = false
+    let stream!: ReadableStreamDefaultController<Uint8Array>
+    const encode = new TextEncoder()
+    const reconciled = deferred<void>()
+    const available = deferred<void>()
+    const service = new DesktopUpdateService({
+      releases: {
+        ...source,
+        openSoftwareReleaseEvents: async (_channel, signal) => {
+          opened++
+          return new Response(
+            new ReadableStream<Uint8Array>({
+              start(controller) {
+                stream = controller
+                signal.addEventListener('abort', () => controller.close(), { once: true })
+                controller.enqueue(encode.encode('event: release\ndata: {}\n\n'))
+              },
+            }),
+            { headers: { 'Content-Type': 'text/event-stream' } }
+          )
+        },
+        getCurrentSoftwareReleases: async (request) => {
+          await source.getCurrentSoftwareReleases(request)
+          return published
+            ? catalog
+            : { ...catalog, catalog: { ...catalog.catalog, artifacts: [] } }
+        },
+      },
+      updater: new FakeUpdater(),
+      channel: 'stable',
+      currentVersion: '0.1.7',
+      isPackaged: true,
+      platform: 'darwin',
+      arch: 'arm64',
+      isWifi: async () => false,
+    })
+    service.subscribe((state) => {
+      if (state.phase === 'idle') reconciled.resolve()
+      if (state.phase === 'available') available.resolve()
+    })
+    try {
+      service.start()
+      service.start()
+      await reconciled.promise
+      assert.equal(opened, 1)
+      published = true
+      stream.enqueue(encode.encode('event: release\ndata: {}\n\n'))
+      await available.promise
+      assert.deepEqual(requestedChannels, ['stable', 'stable'])
+      assert.equal((await service.downloadUpdate()).phase, 'downloaded')
+    } finally {
+      await service.dispose()
+    }
+  })
+
+  void test('automatically downloads an optional update when Wi-Fi is available', async () => {
+    const { source } = createReleaseSource()
     const updater = new FakeUpdater()
     const service = new DesktopUpdateService({
       releases: source,
+      isWifi: async () => true,
       updater,
       channel: 'stable',
       currentVersion: '0.1.7',
@@ -385,9 +446,9 @@ void describe('DesktopUpdateService', () => {
     })
 
     const checked = await service.checkForUpdates()
-    assert.equal(checked.updatePolicy, 'required')
-    assert.equal(updater.downloadCalls, 1)
+    assert.equal(checked.updatePolicy, 'optional')
     await downloaded
+    assert.equal(updater.downloadCalls, 1)
     assert.equal(service.getState().phase, 'downloaded')
     await service.dispose()
   })

@@ -6,13 +6,12 @@
  *
  * 引导只在主窗口出现：/light、/file-history、独立工作台不挂 MainApp。
  */
-import { type ReactElement, useEffect, useRef } from 'react'
+import { type ReactElement, useEffect } from 'react'
 import { useMemoizedFn } from 'ahooks'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { isPlainObject, Log } from '@velaros-ai/velaros/core'
 
-import { useDesktopUpdateState } from '@/hooks/app/useDesktopUpdate'
 import { useTimerScope } from '@/hooks/ui/useTimerScope'
 import { PagePathById } from '@/pages/registry/pageRegistry'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
@@ -31,9 +30,8 @@ import {
   tourStore,
   useTourStore,
 } from '../model/tourController'
-import { hasTourBeenShown, markTourShown } from '../model/tourProgressStore'
+import { markTourShown } from '../model/tourProgressStore'
 import type { TourDefinition } from '../model/tourTypes'
-import { DesktopUpdateTour } from '../tours/desktopUpdateTour'
 import { NewUserTour } from '../tours/newUserTour'
 
 import { TourOverlay } from './TourOverlay'
@@ -49,7 +47,6 @@ export function TourHost(): Nullable<ReactElement> {
   const navigate = useNavigate()
   const location = useLocation()
   const { state: cloudAccountState } = useCloudAccount()
-  const desktopUpdate = useDesktopUpdateState()
   const timers = useTimerScope('TourHost')
 
   const status = useTourStore((state) => state.status)
@@ -66,7 +63,6 @@ export function TourHost(): Nullable<ReactElement> {
     cloudAccountState.status === 'ready'
       ? cloudAccountState.snapshot.account.displayName
       : undefined
-  const pendingUpdateVersionRef = useRef<Nullable<string>>(null)
 
   /** 启动当前定义的完整步骤序列。 */
   const launchTour = useMemoizedFn(
@@ -129,34 +125,6 @@ export function TourHost(): Nullable<ReactElement> {
 
     return () => lease.dispose()
   }, [timers, launchTour])
-
-  // 更新引导与新手引导共用唯一运行槽：先记住发现的目标版本，空闲后再启动。
-  // 新手引导未展示时始终优先；更新入口教学只自动出现一次。
-  useEffect(() => {
-    const targetVersion = desktopUpdate.targetVersion?.trim()
-    if (desktopUpdate.phase === 'available' && targetVersion) {
-      const definition = DesktopUpdateTour
-      if (!hasTourBeenShown(definition)) pendingUpdateVersionRef.current = targetVersion
-    }
-
-    const pendingVersion = pendingUpdateVersionRef.current
-    if (
-      !pendingVersion ||
-      status !== 'idle' ||
-      requestedTourId === NewUserTour.id ||
-      shouldAutoStartTour(NewUserTour)
-    )
-      return
-
-    const definition = DesktopUpdateTour
-    if (hasTourBeenShown(definition)) {
-      pendingUpdateVersionRef.current = null
-      return
-    }
-
-    pendingUpdateVersionRef.current = null
-    launchTour(definition, { recordShown: true })
-  }, [desktopUpdate.phase, desktopUpdate.targetVersion, launchTour, requestedTourId, status])
 
   // 「重新观看」请求：状态机已先卸载当前引导，无视完成记录从第一步重开。
   useEffect(() => {

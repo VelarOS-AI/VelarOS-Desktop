@@ -13,7 +13,6 @@ import {
   hasTourBeenShown,
   markTourShown,
 } from '../../../../../src/renderer/src/features/onboarding/model/tourProgressStore'
-import { DesktopUpdateTour } from '../../../../../src/renderer/src/features/onboarding/tours/desktopUpdateTour'
 import { NewUserTour } from '../../../../../src/renderer/src/features/onboarding/tours/newUserTour'
 
 const StorageKey = 'velaros.onboarding.tour.v1'
@@ -52,12 +51,10 @@ afterEach(() => {
 void describe('onboarding upgrade persistence', () => {
   void test('shows first-run guidance for a fresh profile and records it before completion', () => {
     assert.equal(shouldAutoStartTour(NewUserTour), true)
-    assert.equal(shouldAutoStartTour(DesktopUpdateTour), true)
     markTourShown(NewUserTour)
     requestTourStart('')
     assert.equal(shouldAutoStartTour(NewUserTour), false)
     assert.equal(shouldAutoStartTour({ ...NewUserTour, version: NewUserTour.version + 1 }), false)
-    assert.equal(shouldAutoStartTour(DesktopUpdateTour), true)
   })
 
   for (const status of ['shown', 'completed', 'skipped']) {
@@ -74,10 +71,8 @@ void describe('onboarding upgrade persistence', () => {
   void test('ignores malformed records without hiding first-run guidance', () => {
     seed({
       'new-user': { version: 1, status: 'invalid' },
-      'desktop-update:0.1.0': { version: '1', status: 'completed' },
     })
     assert.equal(shouldAutoStartTour(NewUserTour), true)
-    assert.equal(shouldAutoStartTour(DesktopUpdateTour), true)
     values.set(StorageKey, JSON.stringify({ records: null }))
     assert.equal(shouldAutoStartTour(NewUserTour), true)
   })

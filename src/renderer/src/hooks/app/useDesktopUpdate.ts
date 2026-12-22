@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { DesktopUpdateState } from '@velaros/ipc'
 
 import { Log } from '@velaros-ai/velaros/core'
@@ -56,7 +56,6 @@ export function useDesktopUpdate(): {
   readonly restart: () => void
 } {
   const state = useDesktopUpdateState()
-  const notifiedVersion = useRef<Nullable<string>>(null)
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
 
   const restart = useCallback(() => {
@@ -71,25 +70,6 @@ export function useDesktopUpdate(): {
         })
       })
   }, [messageLatest, tLatest])
-
-  useEffect(() => {
-    if (
-      state.phase !== 'downloaded' ||
-      !state.targetVersion ||
-      notifiedVersion.current === state.targetVersion
-    )
-      return
-    notifiedVersion.current = state.targetVersion
-    messageLatest.current.success({
-      title: tLatest.current('sidebar.updateDownloadedTitle'),
-      description: tLatest.current('sidebar.updateDownloadedDescription', {
-        version: state.targetVersion,
-      }),
-      actionLabel: tLatest.current('sidebar.updateRestartNow'),
-      duration: 15_000,
-      onAction: restart,
-    })
-  }, [messageLatest, restart, state.phase, state.targetVersion, tLatest])
 
   const download = useCallback(() => {
     void downloadDesktopUpdate().catch(() => {

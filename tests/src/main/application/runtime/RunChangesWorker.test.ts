@@ -38,9 +38,13 @@ function trackWith(fake: FakeWorker) {
 void test('worker 以 JSON 文本回传投影，主进程解析后返回结果', async () => {
   const fake = new FakeWorker()
   const track = trackWith(fake)
-  const ready = track.ready(new AbortController().signal, async () => {
-    throw new Error('unused')
-  }, { dataDir: '/data', binding: {} as never })
+  const ready = track.ready(
+    new AbortController().signal,
+    async () => {
+      throw new Error('unused')
+    },
+    { dataDir: '/data', binding: {} as never }
+  )
   const readyMessage = fake.posted[0] as { id: number }
   fake.reply(JSON.stringify({ id: readyMessage.id }))
   await ready
@@ -78,9 +82,13 @@ void test('worker 以 JSON 文本回传投影，主进程解析后返回结果',
 void test('dispose 等 worker 自行退出，超时才强制终止', async () => {
   const fake = new FakeWorker()
   const track = trackWith(fake)
-  const ready = track.ready(new AbortController().signal, async () => {
-    throw new Error('unused')
-  }, { dataDir: '/data', binding: {} as never })
+  const ready = track.ready(
+    new AbortController().signal,
+    async () => {
+      throw new Error('unused')
+    },
+    { dataDir: '/data', binding: {} as never }
+  )
   fake.reply(JSON.stringify({ id: (fake.posted[0] as { id: number }).id }))
   await ready
   const disposing = track.dispose?.()
@@ -98,9 +106,13 @@ void test('取消时先摘掉消息监听再终止 worker', async () => {
   const fake = new FakeWorker()
   const track = trackWith(fake)
   const controller = new AbortController()
-  const ready = track.ready(controller.signal, async () => {
-    throw new Error('unused')
-  }, { dataDir: '/data', binding: {} as never })
+  const ready = track.ready(
+    controller.signal,
+    async () => {
+      throw new Error('unused')
+    },
+    { dataDir: '/data', binding: {} as never }
+  )
   await Promise.resolve()
   controller.abort()
   await expect(ready).rejects.toThrow()

@@ -97,6 +97,8 @@ export interface CloudAccountServiceOptions {
   readonly onProductAnalyticsNoticeRequired?: () => void
 }
 
+import { isReleaseEventStream, requestReleaseEvents } from './ReleaseUpdateEvents'
+
 /** Cloud 会话、授权请求与账号产品接口。 */
 export interface CloudAccountServiceApi {
   signIn(email: string, password: string): Promise<CloudAccountSnapshot>
@@ -117,6 +119,7 @@ export interface CloudAccountServiceApi {
     readonly platform: NodeJS.Platform
     readonly arch: string
   }): Promise<ResolvedSoftwareReleaseCatalog>
+  openSoftwareReleaseEvents(channel: string, signal: AbortSignal): Promise<Response>
   getPluginManifest(): Promise<{ baseUrl: string; value: unknown }>
   fetchPluginArtifact(
     input: { baseUrl: string; file: string },
@@ -459,6 +462,34 @@ export class CloudAccountService implements CloudAccountServiceApi {
       result = await this.#authorizedJsonWithEndpoint<CurrentSoftwareReleaseCatalog>(path)
     }
     return { baseUrl: result.baseUrl, catalog: result.value }
+  }
+
+  public async openSoftwareReleaseEvents(channel: string, signal: AbortSignal): Promise<Response> {
+    const search = new URLSearchParams({ product: 'desktop', channel })
+    let lastError: unknown
+    for (const baseUrl of await this.#endpoints.candidates()) {
+      signal.throwIfAborted()
+      const url = `${baseUrl}/v1/releases/events?${search}`
+      try {
+        let response = await requestReleaseEvents(this.#fetch, url, signal)
+        if (response.status === 401) {
+          await response.body?.cancel()
+          const lease = await this.#requireSession()
+          signal.throwIfAborted()
+          response = await requestReleaseEvents(this.#fetch, url, signal, lease.session.accessToken)
+        }
+        if (isReleaseEventStream(response)) {
+          this.#endpoints.markHealthy(baseUrl)
+          return response
+        }
+        await response.body?.cancel()
+        lastError = new Error(`Update event stream returned HTTP ${response.status}.`)
+      } catch (error) {
+        signal.throwIfAborted()
+        lastError = error
+      }
+    }
+    throw lastError ?? new AppError('NETWORK', 'VelarOS Cloud 暂时不可用。')
   }
 
   /**

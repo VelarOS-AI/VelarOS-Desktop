@@ -62,6 +62,7 @@ const {
   ChatSessionStorageVersion,
   DEFAULT_ACTIVE_BRANCH_ID,
   createConversationConfiguration,
+  DefaultSystemConfig,
   createWorkerRunChanges,
   createShellHostRegistry,
   ConversationFixturePerson,
@@ -397,7 +398,34 @@ function httpMaterial(body, origin = 'completion-') {
     }
   }
 }
+function isWorkBriefRequest(body) {
+  return (
+    !body.tools?.length &&
+    body.messages.some(
+      (message) =>
+        message.role === 'system' &&
+        /维护会话工作简报|Maintain an English session work brief/.test(
+          JSON.stringify(message.content)
+        )
+    )
+  )
+}
 function completionDelta(body, text) {
+  if (isWorkBriefRequest(body)) {
+    return {
+      role: 'assistant',
+      content: JSON.stringify({
+        continues: false,
+        summary: '已运行测试程序',
+        objective: '验证脚本',
+        completed: ['执行脚本'],
+        remaining: [],
+        blockers: [],
+        artifacts: [],
+        suggestions: [],
+      }),
+    }
+  }
   const review = httpMaterial(body)
   if (review) return { role: 'assistant', content: JSON.stringify(reviewResponse(review)) }
   const maintenance = httpMaterial(body, 'context-maintenance')
@@ -500,6 +528,7 @@ test('Desktop provider models complete through the current Platform protocol ove
     read: () => ({
       chat: { provider: 'deepseek', model: 'deepseek-chat' },
       system: {
+        ...DefaultSystemConfig,
         auxiliaryModel: assistantSettings,
         advancedRuntime: {
           permissionConfirmationMode: 'standard-open',
@@ -603,7 +632,7 @@ test('native JSON, Node execution and widget projection preserve blobs while nes
     for await (const part of req) parts.push(part)
     const body = JSON.parse(Buffer.concat(parts).toString())
     let delta = completionDelta(body, '已检查生成结果')
-    if (!httpMaterial(body) && businessCalls < programs.length) {
+    if (!httpMaterial(body) && !isWorkBriefRequest(body) && businessCalls < programs.length) {
       const index = businessCalls++
       assert(body.tools.some((tool) => tool.function.name === 'blobs'))
       assert(body.tools.some((tool) => tool.function.name === 'exec'))
@@ -651,6 +680,7 @@ test('native JSON, Node execution and widget projection preserve blobs while nes
     read: () => ({
       chat: { provider: 'deepseek', model: 'deepseek-chat' },
       system: {
+        ...DefaultSystemConfig,
         auxiliaryModel: assistantSettings,
         advancedRuntime: { permissionConfirmationMode: 'standard-open' },
       },
@@ -752,6 +782,7 @@ test('unknown model capacity learns a real HTTP context rejection and recovers w
     read: () => ({
       chat: { provider: 'private', model: 'private-alias', baseURL: selectedBaseURL },
       system: {
+        ...DefaultSystemConfig,
         auxiliaryModel: assistantSettings,
         advancedRuntime: {
           permissionConfirmationMode: 'standard-open',
@@ -3898,6 +3929,7 @@ test('cancellation during model resolution never constructs a provider model', a
       return {
         chat: {},
         system: {
+          ...DefaultSystemConfig,
           auxiliaryModel: assistantSettings,
           advancedRuntime: { permissionConfirmationMode: 'standard-open', toolProtocol: 'auto' },
         },
@@ -3955,6 +3987,7 @@ test('cancelling configuration aborts the shared model catalog transport', {
     read: () => ({
       chat,
       system: {
+        ...DefaultSystemConfig,
         auxiliaryModel: assistantSettings,
         providerRuntimeConfigs: [{ ...chat, enabled: true, defaultModel: chat.model }],
         openRouter: { useFreeModelsForDebug: false },

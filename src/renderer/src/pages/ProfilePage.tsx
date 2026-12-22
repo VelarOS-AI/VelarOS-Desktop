@@ -109,6 +109,7 @@ export default function ProfilePage(): ReactElement {
     desktopUpdate.phase === 'retrying' ||
     desktopUpdate.phase === 'verifying' ||
     desktopUpdate.phase === 'preparing' ||
+    desktopUpdate.phase === 'paused' ||
     desktopUpdate.phase === 'downloaded'
   const updateDownloadAvailable =
     !!desktopUpdate.targetVersion &&

@@ -191,7 +191,6 @@ export function SidebarAccountMenu({
             type="button"
             className={styles.updateButton}
             data-phase={desktopUpdate.state.phase}
-            data-tour-id="sidebar-desktop-update"
             aria-label={updateLabel}
             aria-disabled={updatePreparing}
             style={

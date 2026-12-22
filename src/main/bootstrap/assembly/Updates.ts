@@ -10,6 +10,7 @@ import type {
 import { DesktopUpdateService } from '../../application/services/DesktopUpdateService'
 import EmbeddedDesktopUpdateChannel from '../../domain/rules/UpdatesEmbeddedUpdateChannel'
 import { resolveDesktopUpdateChannel } from '../../domain/rules/UpdatesRules'
+import { isUpdateWifi } from '../../infrastructure/native/UpdateNetwork'
 import { WindowsArchiveUpdater } from '../../infrastructure/native/WindowsArchiveUpdater'
 import { resolveStandardNodeExecutable } from '../../infrastructure/StandardNodeRuntime'
 import { UpdateDownloadCache } from '../../infrastructure/storage/UpdateDownloadCache'
@@ -21,6 +22,7 @@ const InstalledDesktopUpdateChannel = resolveDesktopUpdateChannel(EmbeddedDeskto
 export function assembleUpdates(releases: SoftwareReleaseSource): DesktopUpdateServiceApi {
   return new DesktopUpdateService({
     releases,
+    isWifi: isUpdateWifi,
     downloadCache: new UpdateDownloadCache(join(app.getPath('userData'), 'update-downloads')),
     updater:
       process.platform === 'win32'

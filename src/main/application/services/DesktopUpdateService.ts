@@ -20,8 +20,10 @@ import type {
 import type { UpdateDownloadCache } from '../../infrastructure/storage/UpdateDownloadCache'
 
 import { ReleaseFeedServer } from './ReleaseFeedServer'
+import { ReleaseUpdateEvents } from './ReleaseUpdateEvents'
 
 export interface SoftwareReleaseSource {
+  openSoftwareReleaseEvents?(channel: string, signal: AbortSignal): Promise<Response>
   getCurrentSoftwareReleases(input: {
     readonly channel: string
     readonly platform: NodeJS.Platform
@@ -43,6 +45,7 @@ interface DesktopUpdateServiceOptions extends DesktopUpdateTarget {
   readonly releases: SoftwareReleaseSource
   readonly updater: DesktopUpdater
   readonly downloadCache?: UpdateDownloadCache
+  readonly isWifi?: () => Promise<boolean>
 }
 
 interface DesktopUpdaterEvents {
@@ -91,6 +94,8 @@ export interface DesktopUpdateServiceApi {
   getState(): DesktopUpdateState
   subscribe(listener: DesktopUpdateListener): () => void
   start(): void
+  wake(): void
+  reconnect(): void
   checkForUpdates(): Promise<DesktopUpdateState>
   downloadUpdate(): Promise<DesktopUpdateState>
   pauseUpdate(): Promise<DesktopUpdateState>
@@ -117,6 +122,8 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
   #checkPromise: Nullable<Promise<DesktopUpdateState>> = null
   #downloadPromise: Nullable<Promise<DesktopUpdateState>> = null
   #availableUpdatePolicy: DesktopUpdatePolicy = 'optional'
+  readonly #events?: ReleaseUpdateEvents
+  #probingWifi = false
   #disposed = false
   #disposePromise: Nullable<Promise<void>> = null
   #feedStartup: Nullable<Promise<Nullable<string>>> = null
@@ -128,6 +135,14 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
     this.#isPackaged = options.isPackaged
     this.#platform = options.platform
     this.#arch = options.arch
+    const { releases } = options
+    if (releases.openSoftwareReleaseEvents) {
+      this.#events = new ReleaseUpdateEvents(
+        (signal) => releases.openSoftwareReleaseEvents!(this.#channel, signal),
+        () => this.#reconcileRelease(),
+        (error) => this.#log.caught('update subscription failed; will reconnect', error)
+      )
+    }
     this.#state = {
       revision: 0,
       phase: 'idle',
@@ -166,15 +181,27 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
   /** 启动检查不阻塞首屏；未打包开发环境和不支持的平台保持静默。 */
   public start(): void {
     if (this.#disposed || !this.#isPackaged || !expectedUpdateFiles(this.#platform)) return
+    this.#events?.start()
+  }
+
+  public wake(): void {
+    this.#tryAutomaticDownload()
+  }
+
+  public reconnect(): void {
+    this.#events?.reconnect()
+  }
+
+  async #reconcileRelease(): Promise<void> {
+    await this.#checkPromise?.catch(() => undefined)
     if (
+      this.#disposed ||
       this.#downloadPromise ||
-      this.#state.phase === 'downloading' ||
+      this.#state.phase === 'paused' ||
       this.#state.phase === 'downloaded'
     )
       return
-    void this.checkForUpdates().catch((error) => {
-      this.#log.caught('startup update check failed', error)
-    })
+    await this.checkForUpdates()
   }
 
   public checkForUpdates(): Promise<DesktopUpdateState> {
@@ -182,6 +209,7 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
     if (
       this.#downloadPromise ||
       this.#state.phase === 'downloading' ||
+      this.#state.phase === 'paused' ||
       this.#state.phase === 'downloaded'
     ) {
       throw new AppError('CONFLICT', 'Desktop 更新正在下载或等待安装，不能重复检查。')
@@ -342,6 +370,7 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
   public dispose(): Promise<void> {
     if (this.#disposePromise) return this.#disposePromise
     this.#disposed = true
+    this.#events?.dispose()
     this.#controller?.abort()
     this.#cancellation?.cancel()
     // 关闭回执只等待本地 feed 收束；远端目录请求迟到时由关闭态拒绝继续初始化。
@@ -395,6 +424,13 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
         platform: this.#platform,
         arch: this.#arch,
       })
+      if (
+        releases.catalog.artifacts.every((artifact) => artifact.version === this.#currentVersion)
+      ) {
+        await this.#replaceFeed(null)
+        this.#setState({ phase: 'idle', currentVersion: this.#currentVersion })
+        return this.getState()
+      }
       this.#cached.clear()
       this.#selectedArtifact = undefined
       this.#releases = releases
@@ -484,11 +520,35 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
       targetVersion: info.version,
       updatePolicy: this.#availableUpdatePolicy,
     })
-    if (!this.#disposed && this.#availableUpdatePolicy === 'required') {
-      void this.downloadUpdate().catch((error) => {
-        this.#log.caught('required update download failed', error)
+    this.#tryAutomaticDownload()
+  }
+
+  #tryAutomaticDownload(): void {
+    if (
+      this.#disposed ||
+      this.#probingWifi ||
+      this.#downloadPromise ||
+      this.#state.phase !== 'available' ||
+      !this.options.isWifi
+    )
+      return
+    this.#probingWifi = true
+    const revision = this.#state.revision
+    void this.options
+      .isWifi()
+      .then((wifi) => {
+        this.#probingWifi = false
+        if (revision !== this.#state.revision) {
+          this.#tryAutomaticDownload()
+        } else if (wifi && !this.#disposed && !this.#downloadPromise) {
+          return this.downloadUpdate()
+        }
+        return undefined
       })
-    }
+      .catch((error) => {
+        this.#probingWifi = false
+        this.#log.caught('automatic update download failed', error)
+      })
   }
 
   readonly #handleUpdateNotAvailable = (): void => {

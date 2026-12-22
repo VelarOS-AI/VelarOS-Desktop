@@ -1,4 +1,4 @@
-import { app } from 'electron'
+import { app, powerMonitor } from 'electron'
 
 import { Log } from '@velaros-ai/velaros/core'
 
@@ -32,6 +32,7 @@ export class MainServices implements ApplicationServices {
   /** IPC endpoint 实例需要复用，才能让 IpcEndpoint 的重复注册保护生效。 */
   private readonly ipcRegistry: IpcRegistryApi
   private releaseIpc?: () => void
+  private releaseUpdateListeners?: () => void
   /** Hook 入口常驻但锁定；只有 Cloud 实时验证通过后才启用调度、Hook 操作与 agent 执行。 */
   private readonly accountRuntime: AccountRuntimeApi
   private closing?: Promise<void>
@@ -55,7 +56,7 @@ export class MainServices implements ApplicationServices {
         () => this.services.cliService.interrupt(),
       ],
       refreshSession: () => this.services.cloudAccountService.getSnapshot(),
-      onAccountReady: () => this.services.desktopUpdateService.start(),
+      onAccountReady: () => this.services.desktopUpdateService.reconnect(),
     })
   }
 
@@ -80,6 +81,7 @@ export class MainServices implements ApplicationServices {
   /** 应用 ready 后的预热入口。 */
   public warmup(): Promise<void> {
     return this.startup.run([
+      () => this.startUpdates(),
       () => this.primeShellEnvironment(),
       () => this.collectSkillEnvironments(),
       // 必须在创建主窗口前确认应用私有凭据目录可用，避免带着不可持久化的登录态运行。
@@ -92,6 +94,19 @@ export class MainServices implements ApplicationServices {
           this.log.caught('定时任务启动失败', error)
         }),
     ])
+  }
+
+  private startUpdates(): void {
+    const updates = this.services.desktopUpdateService
+    const focus = (): void => updates.wake()
+    const resume = (): void => updates.reconnect()
+    app.on('browser-window-focus', focus)
+    powerMonitor.on('resume', resume)
+    this.releaseUpdateListeners = () => {
+      app.removeListener('browser-window-focus', focus)
+      powerMonitor.removeListener('resume', resume)
+    }
+    updates.start()
   }
 
   /** 注册所有 ipcMain.handle；每个 Adapter 只负责协议入口，业务仍在 Service。 */
@@ -114,6 +129,7 @@ export class MainServices implements ApplicationServices {
 
   private async disposeServices(): Promise<void> {
     const stoppedWarmup = this.startup.stop()
+    this.releaseUpdateListeners?.()
     // 应用退出立即永久封闭聊天准入；先观察回执，按依赖顺序收取关闭结果。
     this.services.hookBridge.close()
     this.services.velarHookGuideRelay.dispose()

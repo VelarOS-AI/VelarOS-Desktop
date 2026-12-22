@@ -18,6 +18,7 @@ let ipcRegistrations = 0
 let ipcReleases = 0
 mock.module('electron', () => ({
   app: { getVersion: () => 'test', once: appEvents.once.bind(appEvents) },
+  powerMonitor: new EventEmitter(),
 }))
 mock.module(source('main/bootstrap/assembly/SharedResources.ts'), () => ({
   storagePathService: {},
@@ -202,7 +203,6 @@ const services = new MainServices(
       },
     },
     features: { dispose: mark('features') },
-    computer: { dispose: mark('computer') },
     browserService: { close: () => calls.push('browser') },
     velarHookHttpServer: { revokeAuthenticatedConnections: noop, stop: async () => {} },
     attachmentService: {
@@ -218,6 +218,7 @@ const services = new MainServices(
       },
     },
     desktopUpdateService: { dispose: mark('update') },
+    scheduledTasks: { close: async () => {} },
     productAnalyticsConsent: {
       start: noop,
       dispose: () => {
@@ -355,7 +356,6 @@ try {
     'consent',
     'cli-interrupt',
     'features',
-    'computer',
     'shell-hosts',
     'browser',
     'windows',
