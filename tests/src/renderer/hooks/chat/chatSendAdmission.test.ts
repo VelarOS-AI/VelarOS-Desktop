@@ -3,6 +3,7 @@ import { test } from 'node:test'
 
 import type { ChatSendRequest } from '@velaros/ipc'
 
+import { removedComposerFeatures } from '../../../../../src/renderer/src/hooks/chat/composer/composerFeatureSelections'
 import { applyOlderMessagesToSession } from '../../../../../src/renderer/src/hooks/chat/runtime/hooks/chatMessagePaging.pure'
 import { restoreUnacceptedQueuedSubmission } from '../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChat/pure'
 import { createChatExecutionSendMessage } from '../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChatExecutionActions/useChatExecutionSendMessage'
@@ -449,4 +450,20 @@ void test('a person selected while a submission is saving only affects the next 
   assert.equal(await pending, true)
   assert.equal(admittedPerson, PersonId)
   assert.equal(getChatState().sessions[0].personId, null)
+})
+
+void test('刷新历史期间发生卸载，在真正发出请求前剔除旧选择', async () => {
+  const requests: ChatSendRequest[] = []
+  const removed = { id: 'deleted-during-save', generation: crypto.randomUUID() }
+  const other = { id: 'stays', generation: crypto.randomUUID() }
+  const f = fixture({
+    flushHistory: async () => {
+      removedComposerFeatures.record({ kind: 'removed', id: removed.id })
+    },
+    sendRequest: async (request) => {
+      requests.push(request)
+    },
+  })
+  assert.equal(await f.send(submission({ features: [removed, other] })), true)
+  assert.deepEqual(requests[0]?.features, [other])
 })

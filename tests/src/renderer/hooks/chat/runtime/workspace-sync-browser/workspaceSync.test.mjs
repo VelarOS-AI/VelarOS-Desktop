@@ -8,7 +8,10 @@ const fixturePath = '/tests/src/renderer/hooks/chat/runtime/workspace-sync-brows
 const boundaryModules = {
   '@/ipc': `
     const request = (method, sessionId) => window.workspaceSyncProof.request(method, sessionId);
+    export const rendererIpcAvailable = true;
+    export const resolveDroppedFilePath = () => '';
     export const rendererIpc = {
+      settings: { onFeaturesChanged: () => () => {}, listFeatures: async () => ({ok:true,data:[]}) },
       people: {
         listPeople: async () => window.workspaceSyncProof.members(),
         onPeopleChanged: listener => window.workspaceSyncProof.subscribePeople(listener),

@@ -127,7 +127,12 @@ import {
   type SystemSessionBackgroundTasksTerminateRequest,
   type SystemSessionBackgroundTasksTerminateResult,
 } from './desktopSystemContracts'
-import type { DesktopFeature, FeatureInstallRequest, FeatureSelection } from './features'
+import type {
+  DesktopFeature,
+  FeatureCatalogChange,
+  FeatureInstallRequest,
+  FeatureSelection,
+} from './features'
 import type { PluginPermissionId, PluginPermissionStatus } from './plugins'
 import type {
   WorkspaceProjectListDirectoryRequest,
@@ -552,7 +557,7 @@ export type IpcEventContracts = {
   [IpcChannel.Project_FilesChanged]: IpcEventContract<DesktopProjectFilesChangedEvent>
   [IpcChannel.System_BackgroundTasksChanged]: IpcEventContract<SystemBackgroundTasksChangedEvent>
   [IpcChannel.System_ConsoleOutput]: IpcEventContract<SystemConsoleOutputEvent>
-  [IpcChannel.Features_Changed]: IpcEventContract<void>
+  [IpcChannel.Features_Changed]: IpcEventContract<FeatureCatalogChange>
   [IpcChannel.People_Changed]: IpcEventContract<{ removedPersonId: string } | undefined>
   [IpcChannel.Config_ChangedExternally]: IpcEventContract<{ key: 'chat' | 'system' }>
 }

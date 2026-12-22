@@ -13,8 +13,8 @@ class FeatureIpc extends IpcEndpoint implements IpcAdapter {
   }
   protected registerHandlers(): void {
     this.onRelease(
-      this.features.subscribe((memberDefaultsChanged) => {
-        typedIpc.renderer.broadcast(IpcChannel.Features_Changed, undefined)
+      this.features.subscribe((change, memberDefaultsChanged) => {
+        typedIpc.renderer.broadcast(IpcChannel.Features_Changed, change)
         if (memberDefaultsChanged) typedIpc.renderer.broadcast(IpcChannel.People_Changed, undefined)
       })
     )

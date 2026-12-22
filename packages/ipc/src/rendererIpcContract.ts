@@ -322,7 +322,9 @@ interface RendererIpcMethodTable {
   installFeature: (request: FeatureInstallRequest) => Promise<Result<void>>
   cancelFeatureInstall: (requestId: string) => Promise<Result<void>>
   removeFeature: (id: string) => Promise<Result<void>>
-  onFeaturesChanged: (cb: () => void) => () => void
+  onFeaturesChanged: (
+    cb: (change: IpcEventPayload<IpcChannel.Features_Changed>) => void
+  ) => () => void
   listCapabilityPermissions: () => Promise<Result<readonly PluginPermissionStatus[]>>
   requestCapabilityPermission: (id: PluginPermissionId) => Promise<Result<PluginPermissionStatus>>
   listMemoryEntries: (request: MemoryListRequest) => Promise<Result<MemoryReadResult>>

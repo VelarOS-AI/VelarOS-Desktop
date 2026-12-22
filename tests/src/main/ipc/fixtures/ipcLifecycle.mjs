@@ -1200,6 +1200,8 @@ if (process.argv[2] === 'features') {
   let installs = 0; let signal
   const reads = []
   const skill = { manifest: { name: 'example' } }
+  const installed = {kind:'installed',id:'example',generation:crypto.randomUUID()}
+  const removed = {kind:'removed',id:'example'}
   let notifyChange
   let complete
   const controllers = new Map()
@@ -1214,11 +1216,11 @@ if (process.argv[2] === 'features') {
       const abortSignal = controller.signal
       installs++; signal = abortSignal
       return new Promise((resolveInstall, rejectInstall) => {
-        complete = () => {notifyChange();resolveInstall(skill)}
+        complete = () => {notifyChange(installed,false);resolveInstall(skill)}
         abortSignal.addEventListener('abort', () => rejectInstall(new Error('cancelled')), { once: true })
       })
     },
-    remove: async () => {notifyChange(true)},
+    remove: async () => {notifyChange(removed,true)},
     cancel: requestId => controllers.get(requestId)?.abort(),
   }
   const release = createFeatureIpc(registry).register()
@@ -1246,9 +1248,9 @@ if (process.argv[2] === 'features') {
   assert.equal((await success).ok, true)
   assert.equal(changes.length, 1)
   assert.equal((await handlers.get(IpcChannel.Features_Remove)(trusted, { id: 'example' })).ok, true)
-  assert.deepEqual(changes,[[IpcChannel.Features_Changed,undefined],[IpcChannel.Features_Changed,undefined],[IpcChannel.People_Changed,undefined]])
-  notifyChange(false) // 未改变成员默认值时只刷新能力目录。
-  assert.deepEqual(changes.slice(3),[[IpcChannel.Features_Changed,undefined]])
+  assert.deepEqual(changes,[[IpcChannel.Features_Changed,installed],[IpcChannel.Features_Changed,removed],[IpcChannel.People_Changed,undefined]])
+  notifyChange(removed,false) // 只选在会话中的能力同样需要通知清理。
+  assert.deepEqual(changes.slice(3),[[IpcChannel.Features_Changed,removed]])
   const shutdown = install(trusted, { ...request, requestId: crypto.randomUUID() })
   release()
   assert.equal((await shutdown).ok, false)

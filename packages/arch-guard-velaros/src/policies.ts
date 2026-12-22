@@ -24,6 +24,8 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'conversation/ChatStreamRecoveryCheckpoint.ts',
   'conversation/DesktopChatPersistenceAdapter.ts',
   'conversation/ProductConversation.ts',
+  // Desktop 的会话存档与输入框共用卸载、重装后手选能力失效的规则，按安装代次隔离迟到的草稿。
+  'conversation/RemovedFeatureSelections.ts',
   // 父子与同组通信投影为 Desktop 私有引导消息；主进程与 renderer 共用，Core 无对应产品语义。
   'conversation/ConversationCommunication.ts',
   // Desktop 将 ScriptAct 预览投影到已有聊天流的私有 notice，不属于 Platform 执行契约。

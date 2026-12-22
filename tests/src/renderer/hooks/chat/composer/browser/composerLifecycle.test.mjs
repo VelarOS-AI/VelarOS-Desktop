@@ -200,3 +200,153 @@ test('a running conversation can select the model for its next turn', {
     assert.deepEqual(errors, [])
   })
 })
+
+test('卸载时清理当前和后台会话的草稿、排队项与延后发送，保留已有输入及其他手选项', {
+  timeout: 45000,
+}, async () => {
+  await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+    await open(page, url)
+    const old = { id: 'review', generation: '10000000-0000-4000-8000-000000000001' }
+    const other = { id: 'other', generation: '10000000-0000-4000-8000-000000000002' }
+    const fresh = { id: 'review', generation: '10000000-0000-4000-8000-000000000003' }
+    const snapshotFor = (id) => page.evaluate((id) => window.composerLifecycle.selections(id), id)
+    await page.evaluate(
+      ([old, other]) => {
+        const api = window.composerLifecycle
+        for (const id of ['background', 'active']) {
+          api.mount(id)
+          api.selectFeatures([old, other])
+          api.setInput('保留输入')
+          api.enqueue('待发消息')
+          api.defer(id, [old, other])
+        }
+        api.featureChange({ kind: 'installed', id: old.id, generation: 'upgrade' })
+      },
+      [old, other]
+    )
+    const before = await snapshotFor('background')
+    assert.deepEqual(before.draft.features, [old, other])
+    await page.evaluate(() =>
+      window.composerLifecycle.featureChange({ kind: 'removed', id: 'review' })
+    )
+    for (const id of ['background', 'active']) {
+      const now = await snapshotFor(id)
+      assert.deepEqual(now.draft.features, [other])
+      assert.equal(now.draft.input, '保留输入')
+      assert.deepEqual(now.queue.drafts[0].features, [other])
+      assert.equal(now.queue.drafts[0].value, '待发消息')
+      assert.equal(now.queue.blockedId, now.queue.drafts[0].id)
+      assert.deepEqual(now.deferred[0].submission.features, [other])
+    }
+    await page.evaluate(() => {
+      const api = window.composerLifecycle
+      api.run('next', api.selections('active').queue.drafts[0].id)
+    })
+    await settled(page, 'next')
+    assert.deepEqual((await snapshotFor('active')).sent, [[other]])
+    await page.evaluate((fresh) => {
+      const api = window.composerLifecycle
+      api.featureChange({ kind: 'installed', ...fresh })
+      api.selectFeatures([fresh])
+    }, fresh)
+    assert.deepEqual((await snapshotFor('active')).draft.features, [fresh])
+    assert.deepEqual((await snapshotFor('background')).draft.features, [other])
+    assert.deepEqual(errors, [])
+  })
+})
+
+test('卸载与发送准入交错时，发送成功不会重复投递，失败回填不会带回旧能力', {
+  timeout: 45000,
+}, async () => {
+  await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+    await open(page, url)
+    await page.evaluate(() => {
+      const api = window.composerLifecycle
+      api.mount('active')
+      api.selectFeatures([{ id: 'review', generation: crypto.randomUUID() }])
+      api.holdValidation()
+      api.run('pending', api.enqueue('投递一次'))
+    })
+    await page.waitForFunction(() => window.composerLifecycle.snapshot().validating)
+    await page.evaluate(() => {
+      const api = window.composerLifecycle
+      api.featureChange({ kind: 'removed', id: 'review' })
+      api.releaseValidation(true)
+    })
+    await settled(page, 'pending')
+    const active = () => page.evaluate(() => window.composerLifecycle.selections('active'))
+    assert.deepEqual((await active()).sent, [[]])
+    assert.deepEqual((await active()).queue.drafts, [])
+    await page.evaluate(() => {
+      const api = window.composerLifecycle
+      api.selectFeatures([{ id: 'late', generation: crypto.randomUUID() }])
+      api.holdValidation()
+      api.send('retry', '稍后继续')
+    })
+    await page.waitForFunction(() => window.composerLifecycle.snapshot().validating)
+    await page.evaluate(() => {
+      const api = window.composerLifecycle
+      api.featureChange({ kind: 'removed', id: 'late' })
+      api.releaseValidation(false)
+    })
+    await settled(page, 'retry')
+    assert.deepEqual((await active()).draft.features, [])
+    assert.equal((await active()).draft.input, '稍后继续')
+    assert.deepEqual(errors, [])
+  })
+})
+
+test('恢复会话时核对错过的卸载，保留草稿内容及暂停状态', { timeout: 45000 }, async () => {
+  await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+    await open(page, url)
+    await page.evaluate(() => {
+      const api = window.composerLifecycle
+      api.mount('restored')
+      api.selectFeatures([{ id: 'missing', generation: crypto.randomUUID() }])
+      api.setInput('草稿内容')
+      api.enqueue('暂存')
+      api.restore('restored')
+    })
+    await page.waitForFunction(
+      () => window.composerLifecycle.selections('restored').draft.features.length === 0
+    )
+    const { draft, queue } = await page.evaluate(() =>
+      window.composerLifecycle.selections('restored')
+    )
+    assert.equal(draft.input, '草稿内容')
+    assert.deepEqual(queue.drafts[0].features, [])
+    assert.equal(queue.blockedId, queue.drafts[0].id)
+    assert.deepEqual(errors, [])
+  })
+})
+
+test('延后消息投递中卸载，未获准入时只恢复仍有效的选择', { timeout: 45000 }, async () => {
+  await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+    await open(page, url)
+    await page.evaluate(() => {
+      const api = window.composerLifecycle
+      api.defer('active', [
+        { id: 'review', generation: crypto.randomUUID() },
+        { id: 'keep', generation: crypto.randomUUID() },
+      ])
+      api.drain('active', async () => {
+        await Promise.resolve()
+        api.featureChange({ kind: 'removed', id: 'review' })
+        return false
+      })
+    })
+    await page.waitForFunction(
+      () =>
+        window.composerLifecycle.selections('active').deferred?.[0]?.message.guidanceStatus ===
+        'paused'
+    )
+    const queue = await page.evaluate(() => window.composerLifecycle.selections('active').deferred)
+    assert.equal(queue.length, 1)
+    assert.equal(queue[0].submission.displayText, '延后发送')
+    assert.deepEqual(
+      queue[0].submission.features.map(({ id }) => id),
+      ['keep']
+    )
+    assert.deepEqual(errors, [])
+  })
+})

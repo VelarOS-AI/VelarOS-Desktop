@@ -929,7 +929,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     featureInstalling: 'Importing…',
     featureRemove: 'Uninstall',
     featureRemoveHint:
-      'Uninstalling “{name}” removes it from all members’ default capabilities and prevents further calls. Files in use are released when active tasks finish.',
+      'Uninstalling “{name}” removes it from all members’ default capabilities and manual selections in every chat, including queued messages. Chat history and draft content are kept. Files in use are released when active tasks finish.',
     featureOfficial: 'Official',
     featureViewDetails: 'View details for {name}',
     featureSuggestedTask: 'Suggested task',

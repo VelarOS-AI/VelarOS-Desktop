@@ -140,6 +140,20 @@ test('纯说明安装保持执行上下文，下一轮从本轮目录加载新�
   assert.ok(initial.contextId)
 })
 
+test('卸载和发送交错时跳过已移除的手选能力，普通会话仍可完成', async (t) => {
+  const f = await fixture(t, async function* (input) {
+    yield { type: 'text', text: done(input, '继续执行') }
+    yield { type: 'finish', reason: 'stop' }
+  })
+  const run = f.runtime.resolve('session').submit({
+    ...request(f.workspace),
+    features: [{ id: 'uninstalled-feature', generation: crypto.randomUUID() }],
+  })
+  await run.accepted
+  await run.completed
+  assert.equal(f.events.at(-1).payload.kind, 'done')
+})
+
 test('removed Person defaults are diagnosed without blocking the conversation', async (t) => {
   const f = await fixture(
     t,

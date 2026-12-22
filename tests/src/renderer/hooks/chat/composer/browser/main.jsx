@@ -4,11 +4,23 @@ import { createRoot } from 'react-dom/client'
 
 import { HTML_PREVIEW_PROMPT_EVENT } from '@velaros-ai/ui/conversation/html-preview/htmlPreviewConstants'
 import { useChatPageComposerDraftQueueSubmission } from '@/features/chat/hooks/useChatPageComposerSurface/useChatPageComposerDraftQueueSubmission'
+import { useChatQueuedSubmissionDrainEffect } from '@/hooks/chat/runtime/hooks/useChat/useChatQueuedSubmissionDrain'
+import { useChatFeatureBindings } from '@/hooks/chat/runtime/hooks/useChat/useChatFeatureBindings'
+import { queuedComposerDraftStore } from '@/hooks/chat/composer/QueuedComposerDraftStore'
+import { snapshotComposerDraft } from '@/hooks/chat/composer/useChatComposerDraftState'
+import {
+  chatStore,
+  enqueueDeferredChatSubmission,
+  setChatState,
+  setQueuedChatSubmissionsBySession,
+} from '@/hooks/chat/runtime/models/chatStore'
 import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
 
 const root = createRoot(document.getElementById('root'))
 const operations = new Map()
 const sends = []
+const sendFeatures = []
+const featureListeners = new Set()
 const notices = []
 let providerRuntimeConfigs = [
   {
@@ -39,7 +51,23 @@ const appConfig = { modelProvider: { setProviderRuntimeConfig: async () => {} } 
 const managedModels = []
 const queuedMessages = []
 
+function DeferredProbe({ id, send }) {
+  useChatFeatureBindings(true)
+  useChatQueuedSubmissionDrainEffect({
+    nextQueuedSubmission: chatStore.getState().queuedSubmissionsBySession[id]?.[0],
+    currentSessionId: id,
+    runtimeStatus: 'idle',
+    activeWorkspaceContextStreamActive: false,
+    sendMessageRef: { current: send },
+    queueDrainVersion: 0,
+    setQueuedSubmissionsBySession: setQueuedChatSubmissionsBySession,
+    setQueueDrainVersion: () => {},
+  })
+  return null
+}
+
 function Probe() {
+  useChatFeatureBindings(true)
   surface = useChatPageComposerDraftQueueSubmission({
     currentSession: session,
     runtime: session.runtime,
@@ -63,6 +91,7 @@ function Probe() {
         : validation
     },
     sendMessage: async (submission, target) => {
+      sendFeatures.push(submission.features)
       sends.push({
         input: submission.displayText,
         goalMode: submission.goalMode,
@@ -134,7 +163,10 @@ window.composerLifecycle = {
   ipc: {
     settings: {
       listFeatures: async () => ({ ok: true, data: [] }),
-      onFeaturesChanged: () => () => {},
+      onFeaturesChanged: (listener) => {
+        featureListeners.add(listener)
+        return () => featureListeners.delete(listener)
+      },
       listProviderModels: async (request) => ({
         ok: true,
         data: {
@@ -150,6 +182,31 @@ window.composerLifecycle = {
     },
   },
   mount,
+  selectFeatures: (features) => flushSync(() => surface.composerDraft.setFeatures(features)),
+  setInput: (input) => flushSync(() => surface.composerDraft.setInput(input)),
+  featureChange: (change) =>
+    flushSync(() => {
+      for (const listener of featureListeners) listener(change)
+    }),
+  defer: (id, features) =>
+    enqueueDeferredChatSubmission({
+      sessionId: id,
+      id: 'late',
+      message: { id: 'queued' },
+      submission: { features, displayText: '延后发送' },
+    }),
+  drain: (id, send) => flushSync(() => root.render(<DeferredProbe id={id} send={send} />)),
+  restore: (id) => {
+    setChatState({ activeSessionId: id, sessions: [session], folders: [] })
+    flushSync(() => root.render(null))
+    render()
+  },
+  selections: (id) => ({
+    draft: snapshotComposerDraft(id),
+    queue: queuedComposerDraftStore.serialize(id),
+    deferred: chatStore.getState().queuedSubmissionsBySession[id],
+    sent: sendFeatures,
+  }),
   unmount: () => flushSync(() => root.render(null)),
   setRunning: (value) => {
     session = { ...session, runtime: { ...session.runtime, status: value ? 'running' : 'idle' } }

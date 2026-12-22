@@ -12,6 +12,7 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 import { restoreFeatureSelections } from '@/features/features/featureSelectionSnapshot.pure'
 import { clampChatComposerInput } from '@/utils/chat/chatComposerLimits'
 
+import { cleanComposerFeatures } from './composerFeatureSelections'
 import {
   notifyComposerPersistence,
   prepareComposerFiles,
@@ -74,7 +75,7 @@ export function prepareQueuedComposerDrafts(
 /** 队列归会话所有；视图切换和卸载不改变已发出请求的归属。 */
 export class QueuedComposerDraftStore {
   private readonly queues = new Map<string, QueueSnapshot>()
-  private readonly submissions = new Map<string, object>()
+  private readonly submissions = new Map<string, { draft: QueuedComposerDraft }>()
   private readonly listeners = new Set<() => void>()
 
   public readonly subscribe = (listener: () => void): (() => void) => {
@@ -97,8 +98,24 @@ export class QueuedComposerDraftStore {
 
   public install(scopeId: string, prepared: QueueSnapshot): void {
     if (this.queues.has(scopeId)) return
-    this.queues.set(scopeId, prepared)
+    this.queues.set(scopeId, { ...prepared, drafts: prepared.drafts.map(cleanComposerFeatures) })
     for (const listener of this.listeners) listener()
+  }
+
+  public clearRemovedFeatures(): void {
+    for (const [scopeId, queue] of this.queues) {
+      const pending = this.submissions.get(scopeId)
+      let changed = false
+      const drafts = queue.drafts.map((draft) => {
+        const next = cleanComposerFeatures(draft)
+        if (next === draft) return draft
+        // 清理技能不代表编辑正文。已发送项仍由原回执结清，用户新编辑的版本继续保留。
+        if (pending?.draft === draft) pending.draft = next
+        changed = true
+        return next
+      })
+      if (changed) this.update(scopeId, { drafts })
+    }
   }
 
   public snapshot(scopeId: string): QueueSnapshot {
@@ -141,7 +158,7 @@ export class QueuedComposerDraftStore {
           id,
           createdAt: Date.now(),
           value: clampChatComposerInput(input.value).value,
-          features: input.features?.map((feature) => ({ ...feature })),
+          features: cleanComposerFeatures(input).features?.map((feature) => ({ ...feature })),
           files: [...input.files],
           browserElementSelections: [...input.browserElementSelections],
           virtualPasteReferences: [...input.virtualPasteReferences],
@@ -187,7 +204,7 @@ export class QueuedComposerDraftStore {
     const current = this.snapshot(scopeId)
     const draft = current.drafts.find((item) => item.id === id)
     if (!draft || current.drainingId) return
-    const submission = {}
+    const submission = { draft }
     this.submissions.set(scopeId, submission)
     const isCurrent = (): boolean => this.submissions.get(scopeId) === submission
     // 单项立即提交只解除该项的暂停；其他待处理输入仍由用户明确继续。
@@ -201,7 +218,8 @@ export class QueuedComposerDraftStore {
       const accepted = await send(draft)
       if (!isCurrent()) return
       const latest = this.snapshot(scopeId)
-      if (accepted) this.update(scopeId, { drafts: latest.drafts.filter((item) => item !== draft) })
+      if (accepted)
+        this.update(scopeId, { drafts: latest.drafts.filter((item) => item !== submission.draft) })
       else this.update(scopeId, { blockedId: preservedBlock ?? id })
     } catch (error) {
       if (isCurrent())

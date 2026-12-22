@@ -2,6 +2,7 @@ import { dirname, join, resolve } from 'node:path'
 
 import type {
   DesktopFeature,
+  FeatureCatalogChange,
   FeatureDefinition,
   FeatureInstallRequest,
   FeatureSelection,
@@ -45,6 +46,11 @@ interface FeatureDistributionSource {
   ): Promise<Response>
 }
 
+type FeatureListener = (
+  change: FeatureCatalogChange,
+  memberDefaultsChanged: boolean
+) => void | Promise<void>
+
 interface FeatureCatalogSnapshot {
   readonly request: number
   readonly records: readonly SkillRecord[]
@@ -53,7 +59,7 @@ interface FeatureCatalogSnapshot {
 
 /** 唯一产品能力库；底层安装索引与租约继续由已验证的 npm 环境所有者持有。 */
 export class FeatureService {
-  private readonly listeners = new Set<(memberDefaultsChanged: boolean) => void>()
+  private readonly listeners = new Set<FeatureListener>()
   private readonly pending = new Map<string, AbortController>()
   private readonly mutations = new Set<Promise<unknown>>()
   private readonly definitions = new Map<string, FeatureDefinition>()
@@ -71,7 +77,7 @@ export class FeatureService {
     private readonly templates?: Pick<PersonTemplateStore, 'skills'>
   ) {}
 
-  public subscribe(listener: (memberDefaultsChanged: boolean) => void): () => void {
+  public subscribe(listener: FeatureListener): () => void {
     this.listeners.add(listener)
     return () => {
       this.listeners.delete(listener)
@@ -206,7 +212,7 @@ export class FeatureService {
         records: [...snapshot.records.filter((item) => item.manifest.name !== feature.id), record],
         features: [...snapshot.features.filter((item) => item.id !== feature.id), feature],
       }
-      this.changed()
+      await this.changed({ kind: 'installed', id: feature.id, generation: record.generation })
       return feature
     } finally {
       await prepared.release()
@@ -314,7 +320,7 @@ export class FeatureService {
         })
       } finally {
         // 注册处已撤销能力时，即使后续发布失败也要让窗口刷新真实目录。
-        if (removed) this.changed(memberDefaultsChanged)
+        if (removed) await this.changed({ kind: 'removed', id }, memberDefaultsChanged)
       }
       await this.runtime.collect()
     })
@@ -503,13 +509,20 @@ export class FeatureService {
     }
   }
 
-  private changed(memberDefaultsChanged = false): void {
-    for (const listener of this.listeners)
-      try {
-        listener(memberDefaultsChanged)
-      } catch (error) {
-        Log.tag('FeatureService').warn('Feature 变更已保存，界面通知失败', error)
-      }
+  /** 同步发出变更，等待会话清理完成后再结束卸载。单个观察者失败不影响其他窗口。 */
+  private async changed(
+    change: FeatureCatalogChange,
+    memberDefaultsChanged = false
+  ): Promise<void> {
+    await Promise.all(
+      [...this.listeners].map(async (listener) => {
+        try {
+          await listener(change, memberDefaultsChanged)
+        } catch (error) {
+          Log.tag('FeatureService').warn('Feature 变更已保存，通知订阅方失败', error)
+        }
+      })
+    )
   }
 
   public async dispose(): Promise<void> {

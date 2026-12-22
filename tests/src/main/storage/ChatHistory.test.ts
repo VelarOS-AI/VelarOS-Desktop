@@ -1085,3 +1085,61 @@ void test('删除成员只清空匹配的会话绑定，保留归档、消息、
     await f.dispose()
   }
 })
+
+void test('卸载只移除草稿和排队消息的手选项，保留历史消息，迟到写入和重装不会恢复旧代次', async () => {
+  const f = await fixture()
+  try {
+    const removed = { id: 'review', generation: 'old' }
+    const other = { id: 'review-plus', generation: 'kept' }
+    const keep = { value: '无关消息', features: [other] }
+    const before = {
+      draft: { input: '保留正文', files: [{ name: 'file.md' }], features: [removed, other] },
+      queue: {
+        drafts: [{ id: 'first', value: '定时发送', features: [removed] }, keep],
+        blockedId: 'first',
+      },
+    }
+    const after = {
+      draft: { ...before.draft, features: [other] },
+      queue: { ...before.queue, drafts: [{ ...before.queue.drafts[0], features: [] }, keep] },
+    }
+    const base = snapshot(120)
+    const linked = { ...base, session: { ...base.session, personId: 'other', composer: before } }
+    for (const id of ['active', 'archived'])
+      await f.state.saveSession(id, {
+        ...linked,
+        session: { ...linked.session, archivedAt: id === 'archived' ? 10 : null },
+      })
+    await f.state.saveSession('unrelated', base)
+    const original = await manifestOf(f.pathOf('archived'))
+    const untouched = await manifestOf(f.pathOf('unrelated'))
+    await f.state.applyFeatureChange({ kind: 'installed', id: removed.id, generation: 'upgrade' })
+    assert.deepEqual(await manifestOf(f.pathOf('archived')), original)
+    await f.state.applyFeatureChange({ kind: 'removed', id: removed.id })
+    assert.deepEqual(await manifestOf(f.pathOf('archived')), {
+      ...original,
+      session: { ...original.session, composer: after },
+    })
+    assert.deepEqual(await manifestOf(f.pathOf('unrelated')), untouched)
+    const reopened = new ChatStateStore({ paths: f.paths, isTurnInput: () => false })
+    for (const id of ['active', 'archived']) {
+      assert.deepEqual(JSON.parse((await reopened.loadSession(id))!.data).composer, after)
+      assert.deepEqual(await allMessages(reopened, id), base.timeline.messages)
+    }
+    await f.state.saveSession('active', linked)
+    assert.deepEqual((await manifestOf(f.pathOf('active'))).session.composer, after)
+    const fresh = { id: removed.id, generation: 'reinstalled' }
+    await f.state.applyFeatureChange({ kind: 'installed', ...fresh })
+    f.state.saveSessionSync('active', {
+      ...linked,
+      session: { ...linked.session, composer: { ...before, draft: { features: [fresh] } } },
+    })
+    assert.deepEqual((await manifestOf(f.pathOf('active'))).session.composer, {
+      draft: { features: [fresh] },
+      queue: after.queue,
+    })
+    assert.deepEqual(before.draft.features, [removed, other])
+  } finally {
+    await f.dispose()
+  }
+})

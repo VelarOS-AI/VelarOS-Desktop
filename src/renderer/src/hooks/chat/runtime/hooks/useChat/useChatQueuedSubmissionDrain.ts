@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 
+import { cleanComposerFeatures } from '@/hooks/chat/composer/composerFeatureSelections'
 import { ACTIVE_CHAT_RUN_STATUSES } from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
 import type { ChatComposerSubmission } from '@/hooks/chat/runtime/models/chatTypes'
 import type { ChatRunStatus } from '@/hooks/chat/runtime/models/chatTypes'
@@ -87,7 +88,10 @@ export function useChatQueuedSubmissionDrainEffect(params: {
       .then((accepted) => {
         if (accepted) return
         setQueuedSubmissionsBySession((queue) =>
-          restoreUnacceptedQueuedSubmission(queue, queuedSubmission)
+          restoreUnacceptedQueuedSubmission(queue, {
+            ...queuedSubmission,
+            submission: cleanComposerFeatures(queuedSubmission.submission),
+          })
         )
       })
       .finally(() => {

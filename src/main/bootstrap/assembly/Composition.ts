@@ -183,6 +183,7 @@ class MainComposition {
       peopleStore,
       imported
     )
+    features.subscribe((change) => chatStateStore.applyFeatureChange(change))
     const { conversationRuntime, scheduledTasks } = assembleConversation({
       history: chatStateStore,
       people,

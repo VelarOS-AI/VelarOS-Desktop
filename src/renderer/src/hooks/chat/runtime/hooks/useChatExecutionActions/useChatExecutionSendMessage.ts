@@ -13,6 +13,7 @@ import {
 import { AppError } from '@velaros-ai/velaros/core/error'
 import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
+import { cleanComposerFeatures } from '@/hooks/chat/composer/composerFeatureSelections'
 import {
   provideChatExecutionGuidance,
   sendChatExecutionRequest,
@@ -249,7 +250,7 @@ export function createChatExecutionSendMessage(
         id: message.id,
         sessionId,
         message,
-        submission,
+        submission: cleanComposerFeatures(submission),
       })
       return true
     }
@@ -300,7 +301,7 @@ export function createChatExecutionSendMessage(
           ? { requireExactModel: true }
           : {}),
         reasoningLevel: submission.thinkingDepth,
-        features: submission.features,
+        features: cleanComposerFeatures(submission).features,
       })
       updateChatSession(sessionId, (session) =>
         session.runtime.pendingSubmissionId === userMessage.id

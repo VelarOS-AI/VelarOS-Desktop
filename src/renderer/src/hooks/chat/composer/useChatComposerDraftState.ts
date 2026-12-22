@@ -12,6 +12,7 @@ import { isBlank, isEmpty, isFunction, isNull, isTrue } from '@velaros-ai/velaro
 import { restoreFeatureSelections } from '@/features/features/featureSelectionSnapshot.pure'
 import { clampChatComposerInput } from '@/utils/chat/chatComposerLimits'
 
+import { cleanComposerFeatures } from './composerFeatureSelections'
 import {
   notifyComposerPersistence,
   prepareComposerFiles,
@@ -147,7 +148,7 @@ function normalizeComposerDraftState(draft: ComposerDraftState): ComposerDraftSt
   const input = clampChatComposerInput(draft.input).value
 
   return {
-    ...draft,
+    ...cleanComposerFeatures(draft),
     input,
     browserElementSelections: normalizeBrowserElementSelections(draft.browserElementSelections),
     selection: normalizeComposerDraftSelection(draft.selection, input.length),
@@ -364,6 +365,22 @@ export function useChatComposerDraftState({
   }
 }
 
+export function selectedComposerFeatures(scopeId: string): readonly FeatureSelection[] {
+  return composerDraftsByScopeCache[scopeId]?.features ?? []
+}
+
+export function clearRemovedDraftFeatures(): void {
+  let changed = false
+  for (const [scopeId, draft] of Object.entries(composerDraftsByScopeCache)) {
+    const next = cleanComposerFeatures(draft)
+    if (next === draft) continue
+    composerDraftsByScopeCache[scopeId] = next
+    notifyComposerPersistence(scopeId)
+    changed = true
+  }
+  if (changed) for (const listener of composerDraftListeners) listener()
+}
+
 export function getComposerDraftFiles(scopeId: string): readonly File[] {
   return composerDraftsByScopeCache[scopeId]?.files ?? []
 }
@@ -389,7 +406,7 @@ export function prepareComposerDraft(
 /** 安装已准备的草稿，等待恢复期间的真实用户输入优先。 */
 export function installComposerDraft(scopeId: string, draft: Nullable<ComposerDraftState>): void {
   if (!draft || composerDraftsByScopeCache[scopeId]) return
-  composerDraftsByScopeCache[scopeId] = draft
+  composerDraftsByScopeCache[scopeId] = cleanComposerFeatures(draft)
   for (const listener of composerDraftListeners) listener()
 }
 

@@ -20,6 +20,7 @@ import {
 
 import type { ChatComposerSubmission } from '../runtime/models/chatTypes'
 
+import { cleanComposerFeatures } from './composerFeatureSelections'
 import { resolveComposerFilePath } from './composerPersistence'
 
 interface SubmitComposerDraftInput {
@@ -220,7 +221,7 @@ export function createChatComposerSubmission({
     clearPreflightNotice()
     return sendMessage(
       {
-        ...submission,
+        ...cleanComposerFeatures(submission),
         goalMode: resolvedOptions.goalMode,
       },
       { sessionId }

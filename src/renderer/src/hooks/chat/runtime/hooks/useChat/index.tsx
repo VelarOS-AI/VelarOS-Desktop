@@ -45,6 +45,7 @@ import {
   toVisibleChatSessionListItems,
 } from './chatSessionListItems.pure'
 import { useChatDiskHydrateEffect } from './useChatDiskHydrate'
+import { useChatFeatureBindings } from './useChatFeatureBindings'
 import { useChatPersonBindings } from './useChatPersonBindings'
 import { useChatGatewayBridges } from './useChatGatewayBridges'
 import {
@@ -69,6 +70,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
   const hydrated = useChatDiskHydrateEffect()
   useChatPersonBindings(hydrated)
+  useChatFeatureBindings(hydrated)
 
   const {
     prepareSessionStreamStart,

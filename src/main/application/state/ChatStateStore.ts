@@ -9,11 +9,13 @@ import type {
   ChatSessionStateDiskEntry,
   ChatSessionStateSaveSnapshot,
   ChatStartupSessionStateResponse,
+  FeatureCatalogChange,
 } from '@velaros/ipc'
 import type { ChatLoadWorkerThreadDetailResponse } from '@velaros/ipc/protocol'
 
-import { isPresent, isString, Log } from '@velaros-ai/velaros/core'
+import { isArray, isPresent, isRecord, isString, Log } from '@velaros-ai/velaros/core'
 
+import { RemovedFeatureSelections } from '@shared/conversation/RemovedFeatureSelections'
 import { userFacingError } from '@shared/UserFacingError'
 
 import { describeCorruptedSession } from '../../domain/rules/CorruptedSession'
@@ -77,6 +79,7 @@ interface ChatStateStoreOptions {
 }
 
 export interface ChatStateStoreApi {
+  applyFeatureChange(change: FeatureCatalogChange): Promise<void>
   unbindPerson(personId: string): Promise<void>
   getRevision(): number
   iterateSearchSessions(
@@ -111,6 +114,7 @@ export class ChatStateStore implements ChatStateStoreApi {
   private readonly workerThreads = new WorkerThreadFiles()
   private readonly payloads = new MessagePayloadFiles()
   private readonly chunks: TimelineChunkFiles
+  private readonly removedFeatures = new RemovedFeatureSelections()
   // 成员 UUID 不复用，拒绝本进程内迟到的异步快照和退出同步写回旧绑定。
   private readonly removedPeople = new Set<string>()
   private revision = 0
@@ -156,9 +160,18 @@ export class ChatStateStore implements ChatStateStoreApi {
     }
   }
 
-  /** 只发布匹配会话的清单，沿用原消息分片、工作线程、归档状态和排序时间。 */
+  public async applyFeatureChange(change: FeatureCatalogChange): Promise<void> {
+    this.removedFeatures.record(change)
+    if (change.kind === 'removed') await this.clearStoredBindings()
+  }
+
   public async unbindPerson(personId: string): Promise<void> {
     this.removedPeople.add(personId)
+    await this.clearStoredBindings()
+  }
+
+  /** 只发布匹配会话的清单，沿用原消息分片、工作线程、归档状态和排序时间。 */
+  private async clearStoredBindings(): Promise<void> {
     const base = this.options.paths.getChatSessionsPath()
     // 不在主线程逐个同步探测归档文件，限制并行读写的清单数。
     const names = readSnapshotDirectory(base)
@@ -177,24 +190,46 @@ export class ChatStateStore implements ChatStateStoreApi {
               )
                 return false
               const manifest = await this.loadManifestFromDirectory(dir)
-              if (!isCurrent() || !manifest || manifest.session.personId !== personId) return false
-              manifest.session.personId = null
+              if (!isCurrent() || !manifest || !this.clearRemovedBindings(manifest.session))
+                return false
               await batch.stageJson(getManifestPathInDir(dir), manifest)
               return true
             })
             if (changed) this.revision += 1
           } catch (error) {
             if (!isMissingHistoryPath(error))
-              Log.tag('ChatStateStore').warn('跳过无法更新成员绑定的会话，保留原件', { dir, error })
+              Log.tag('ChatStateStore').warn('跳过无法更新绑定的会话，保留原件', { dir, error })
           }
         })
       )
     }
   }
 
-  private clearRemovedPerson(session: Record<string, unknown>): void {
-    if (isString(session.personId) && this.removedPeople.has(session.personId))
+  private clearRemovedBindings(session: Record<string, unknown>): boolean {
+    let changed = false
+    if (isString(session.personId) && this.removedPeople.has(session.personId)) {
       session.personId = null
+      changed = true
+    }
+    // 仅处理输入框和排队草稿。历史消息、工具调用记录继续保留其原始身份。
+    const composer = session.composer
+    if (!this.removedFeatures.active || !isRecord(composer)) return changed
+    const queue = composer.queue
+    const drafts = isRecord(queue) && isArray(queue.drafts) ? queue.drafts : []
+    for (const draft of [composer.draft, ...drafts]) {
+      if (!isRecord(draft) || !isArray(draft.features)) continue
+      const kept = draft.features.filter(
+        (item) =>
+          !isRecord(item) ||
+          !isString(item.id) ||
+          !isString(item.generation) ||
+          !this.removedFeatures.removed(item.id, item.generation)
+      )
+      if (kept.length === draft.features.length) continue
+      draft.features = kept
+      changed = true
+    }
+    return changed
   }
 
   public async saveSession(
@@ -537,7 +572,7 @@ export class ChatStateStore implements ChatStateStoreApi {
   ): Promise<ChatSessionStateDiskEntry> {
     const window = await this.chunks.loadLatestTimelineWindow(manifest)
     const payloads = await this.payloads.load(dir, window.messages)
-    this.clearRemovedPerson(manifest.session)
+    this.clearRemovedBindings(manifest.session)
     return {
       sessionId: manifest.sessionId,
       data: JSON.stringify({
@@ -649,7 +684,7 @@ export class ChatStateStore implements ChatStateStoreApi {
     const { forkOrigin: _forkOrigin, ...session } = parsed.session
     if (existing?.fork && parsed.timeline.key !== existing.timeline.key)
       throw historySnapshotError()
-    this.clearRemovedPerson(session)
+    this.clearRemovedBindings(session)
     const manifest = buildSessionManifest(
       session,
       parsed.timeline.key,

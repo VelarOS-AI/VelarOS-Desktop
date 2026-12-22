@@ -546,7 +546,7 @@ test('升级保留默认技能，卸载只更新引用该技能的成员，重�
   const second = await f.member('沈安', ['review'])
   const unrelated = await f.member('许诺', ['review-plus'])
   const changes: boolean[] = []
-  f.service.subscribe((changed) => {
+  f.service.subscribe((_change, changed) => {
     changes.push(changed)
   })
   await f.installSource('review', false)
@@ -584,7 +584,7 @@ test('卸载请求被拒时丢弃暂存修改，保留原有成员配置且不�
   const f = await fixture()
   const missing = await f.member('林澈', ['missing'])
   const changes: boolean[] = []
-  f.service.subscribe((changed) => {
+  f.service.subscribe((_change, changed) => {
     changes.push(changed)
   })
   await expect(f.service.remove('missing')).rejects.toMatchObject({ code: 'NOT_FOUND' })

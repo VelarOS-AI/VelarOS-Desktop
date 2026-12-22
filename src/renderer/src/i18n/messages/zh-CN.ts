@@ -888,7 +888,7 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     featureInstalling: '正在导入…',
     featureRemove: '卸载',
     featureRemoveHint:
-      '卸载“{name}”后，所有成员的默认能力将自动移除这一项。卸载后无法再调用，正在使用的文件会在任务结束后回收。',
+      '卸载后，系统会从成员默认能力和所有会话的手选能力中移除“{name}”，包括排队消息中的选择。聊天记录和草稿内容会保留。正在使用的文件将在任务结束后回收。',
     featureOfficial: '官方',
     featureViewDetails: '查看“{name}”详情',
     featureSuggestedTask: '建议任务',

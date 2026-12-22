@@ -154,7 +154,7 @@ export class ConversationContexts {
           }
         : undefined
     const features = this.dependencies.features
-    const manual = main ? (this.options.features ?? []) : []
+    let manual = main ? (this.options.features ?? []) : []
     const registry = features?.runtime
     let skills: SkillSessionApi | undefined
     let owner: SkillEnvironmentOwner | undefined
@@ -162,6 +162,8 @@ export class ConversationContexts {
       if (registry) {
         const catalog = await registry.list()
         assertCurrent()
+        // 发送与卸载可能交错。跳过已退出目录的手选项，仍校验同名升级的原代次。
+        manual = manual.filter(({ id }) => catalog.some((record) => record.manifest.name === id))
         skills = await createSkillSession({
           registry,
           selection: skillComposition
