@@ -71,7 +71,7 @@ const GitHubPortraitSchema = z
   .string()
   .max(4 * Math.ceil(PersonTemplateImportLimits.portraitBytes / 3) + 32)
   .regex(/^data:image\/(?:png|jpeg|webp);base64,[a-zA-Z0-9+/]+={0,2}$/u)
-const PortraitSchema = z.number().int().min(1).max(16)
+const PortraitSchema = z.number().int().min(1).max(17)
 
 const PersonTemplateSchema = z.strictObject({
   id: PersonTemplateIdSchema,

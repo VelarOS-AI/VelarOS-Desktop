@@ -161,7 +161,7 @@ function createService(
 }
 
 void test('server talent catalog uses the public Cloud route without loading credentials and validates every profile', async () => {
-  const template = createPersonTemplateFixture()
+  const template = { ...createPersonTemplateFixture(), portrait: 17 }
   let response: unknown = { schemaVersion: 2, templates: [template] }
   const requests: JsonRequestOptions[] = []
   const service = createService(
@@ -182,7 +182,7 @@ void test('server talent catalog uses the public Cloud route without loading cre
   for (const invalid of [
     { schemaVersion: 1, templates: [template] },
     { schemaVersion: 2, templates: [template, template] },
-    { schemaVersion: 2, templates: [{ ...template, portrait: 17 }] },
+    { schemaVersion: 2, templates: [{ ...template, portrait: 18 }] },
     { schemaVersion: 2, templates: [{ ...template, suggestedName: '  ' }] },
     { schemaVersion: 2, templates: [{ ...template, origin: 'system' }] },
     {

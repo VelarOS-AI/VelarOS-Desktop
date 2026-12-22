@@ -53,10 +53,17 @@ test('人才库先显示岗位摘要，支持分类、键盘打开档案和窄�
     }
     const portraits = await cards.locator('img').evaluateAll(async (images) => {
       await Promise.all(images.map((img) => img.decode()))
-      return images.map((img) => getComputedStyle(img).objectViewBox)
+      return images.map((img) => [img.currentSrc, getComputedStyle(img).objectViewBox].join('#'))
     })
     assert.equal(new Set(portraits).size, templates.length)
-    assert(!portraits.includes('none'))
+    assert(!portraits.some((key) => key.includes('portrait-atlas') && key.endsWith('#none')))
+    await search.fill('RTOS')
+    assert.equal(await cards.getByRole('button').count(), 1)
+    await cards
+      .getByRole('button', { name: '查看嵌入式工程师的简历' })
+      .locator('img[src*="embedded-engineer"]')
+      .waitFor()
+    await search.clear()
     await capture('人才库.png')
     await search.fill(sample.suggestedName)
     assert.equal(await cards.getByRole('button').count(), 1)

@@ -5,12 +5,14 @@ import { isString } from '@velaros-ai/velaros/core'
 
 import { StyleUtils } from '@velaros-ai/ui/lib/styleUtils'
 
+import embeddedEngineer from '@/assets/people/avatars/embedded-engineer.webp'
 import portraits from '@/assets/people/avatars/portrait-atlas.webp'
 
 import styles from '@/styles/features/people/PersonAvatar.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 const Columns = 4
+const StandalonePortraits = new Map([[17, embeddedEngineer]])
 
 function localPortrait(seed: string): number {
   let hash = 0
@@ -28,12 +30,13 @@ export function PersonAvatar({
   size?: 'sm' | 'md' | 'lg'
 }): ReactElement {
   const [failed, setFailed] = useState<Nullable<string>>(null)
-  const custom = isString(portrait) && portrait !== failed
-  const tile = (isString(portrait) ? localPortrait(seed) : portrait) - 1
+  const source = isString(portrait) ? portrait : StandalonePortraits.get(portrait)
+  const standalone = source !== undefined && source !== failed
+  const tile = (isString(portrait) || source ? localPortrait(seed) : portrait) - 1
   return (
     <img
-      src={custom ? portrait : portraits}
-      onError={custom ? () => setFailed(portrait) : undefined}
+      src={standalone ? source : portraits}
+      onError={standalone ? () => setFailed(source) : undefined}
       data-column={tile % Columns}
       data-row={Math.floor(tile / Columns)}
       alt=""
@@ -42,7 +45,7 @@ export function PersonAvatar({
       decoding="async"
       className={cx(
         'avatar',
-        !custom && 'atlas',
+        !standalone && 'atlas',
         size === 'sm' && 'sm',
         size === 'md' && 'md',
         size === 'lg' && 'lg'
