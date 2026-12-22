@@ -2,46 +2,50 @@
   <defs>
     <path id="tile" d="M347 100H677C762 100 799 110 834 129C861 144 880 163 895 190C914 225 924 262 924 347V677C924 762 914 799 895 834C880 861 861 880 834 895C799 914 762 924 677 924H347C262 924 225 914 190 895C163 880 144 861 129 834C110 799 100 762 100 677V347C100 262 110 225 129 190C144 163 163 144 190 129C225 110 262 100 347 100Z"/>
     <linearGradient id="rim" x2="0" y2="1">
-      <stop stop-color="#ffffff"/>
-      <stop offset=".45" stop-color="#dae5f4"/>
-      <stop offset=".94" stop-color="#b9c8e2"/>
-      <stop offset="1" stop-color="#99abcb"/>
+      <stop stop-color="#94ecff"/>
+      <stop offset=".4" stop-color="#298afa"/>
+      <stop offset="1" stop-color="#081d80"/>
     </linearGradient>
-    <radialGradient id="porcelain" cx=".32" cy=".05" r="1.08">
-      <stop stop-color="#ffffff"/>
-      <stop offset=".5" stop-color="#f8fbff"/>
-      <stop offset=".89" stop-color="#e7f0ff"/>
-      <stop offset="1" stop-color="#d2def5"/>
+    <radialGradient id="ocean" cx=".25" cy="-.12" r="1.2">
+      <stop stop-color="#47e0fa"/>
+      <stop offset=".32" stop-color="#1eacff"/>
+      <stop offset=".7" stop-color="#1162ef"/>
+      <stop offset="1" stop-color="#1731b4"/>
     </radialGradient>
-    <linearGradient id="fold" x1=".08" y1="0" x2=".72" y2=".85">
-      <stop stop-color="#284676"/>
-      <stop offset=".51" stop-color="#122951"/>
-      <stop offset="1" stop-color="#050f2e"/>
+    <linearGradient id="mainsail" x1=".4" y1=".3" x2=".93" y2=".67">
+      <stop stop-color="#fff"/>
+      <stop offset=".58" stop-color="#f4fbff"/>
+      <stop offset="1" stop-color="#c1e4ff"/>
     </linearGradient>
-    <linearGradient id="sail" x1=".16" y1="1" x2=".76" y2=".04">
-      <stop stop-color="#112f9c"/>
-      <stop offset=".44" stop-color="#1259ee"/>
-      <stop offset=".76" stop-color="#2588ff"/>
-      <stop offset="1" stop-color="#60bdff"/>
+    <linearGradient id="jib" x1=".1" y1=".06" x2=".6" y2="1">
+      <stop stop-color="#f1ffff"/>
+      <stop offset=".57" stop-color="#81f3ff"/>
+      <stop offset="1" stop-color="#35c9fa"/>
     </linearGradient>
-    <linearGradient id="light" x1="0" y1=".9" x2=".6" y2=".1">
-      <stop stop-color="#94eaff" stop-opacity="0"/>
-      <stop offset=".7" stop-color="#9aeaff" stop-opacity=".48"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity=".1"/>
+    <linearGradient id="keel" x1=".08" y1="1" x2=".42" y2=".44">
+      <stop stop-color="#b8e2ff"/>
+      <stop offset="1" stop-color="#fff"/>
     </linearGradient>
     <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
       <feGaussianBlur stdDeviation="17"/>
     </filter>
-    <g id="mark" transform="translate(220 214) scale(12.8)">
-      <path fill="url(#fold)" d="M1 10H12C14.7 10 16.5 11 17.6 13.4L26 32L21.5 43.5C19.6 43.5 18 42.4 17 40.3Z"/>
-      <path fill="url(#sail)" d="M18 42C20.2 41 21.3 37.4 22.1 32.6L24.6 17.9C25 15.2 26.3 13.2 28.8 11.9L47 2L26.1 40.3C24.3 43.6 20.8 44.7 18 42Z"/>
-      <path fill="url(#light)" d="M18 42C20.2 41 21.3 37.4 22.1 32.6L24.6 17.9C25 15.2 26.3 13.2 28.8 11.9L47 2L29.2 12.6C26.9 14 25.8 15.5 25.2 18.3L22.3 32.8C21.4 37.7 20.3 41.1 18 42Z"/>
+    <filter id="cast" x="-30%" y="-30%" width="160%" height="170%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="15"/>
+      <feColorMatrix values="0 0 0 0 .01  0 0 0 0 .08  0 0 0 0 .45  0 0 0 .42 0"/>
+    </filter>
+    <g id="boat" transform="translate(-5 -6)">
+      <path fill="url(#mainsail)" d="M553 201C400 295 286 462 248 655Q383 608 514 604C481 493 496 334 553 201Z"/>
+      <path fill="#fff" opacity=".55" d="M553 201C496 334 481 493 514 604L486 605C466 492 479 346 553 201Z"/>
+      <path fill="url(#jib)" d="M591 279C558 383 549 504 569 598Q658 589 766 554C735 446 669 350 591 279Z"/>
+      <path fill="#eeffff" opacity=".42" d="M591 279C558 383 549 504 569 598L594 595C565 487 570 384 591 279Z"/>
+      <path fill="url(#keel)" d="M222 719C399 650 576 687 820 588C696 764 463 829 222 719Z"/>
+      <path fill="#88c7ff" opacity=".45" d="M222 719C463 829 696 764 820 588C682 739 478 781 222 719Z"/>
     </g>
   </defs>
 
-  <use xlink:href="#tile" fill="#102951" opacity=".24" y="17" filter="url(#shadow)"/>
-  <use xlink:href="#tile" fill="url(#rim)" stroke="#a3b3ce" stroke-opacity=".42" stroke-width="2"/>
-  <use xlink:href="#tile" transform="translate(6 4) scale(.988)" fill="url(#porcelain)" stroke="#fff" stroke-opacity=".75" stroke-width="3"/>
-  <use xlink:href="#mark" y="19" opacity=".23" filter="url(#shadow)"/>
-  <use xlink:href="#mark"/>
+  <use xlink:href="#tile" fill="#061c62" opacity=".28" y="17" filter="url(#shadow)"/>
+  <use xlink:href="#tile" fill="url(#rim)" stroke="#1356c0" stroke-opacity=".42" stroke-width="2"/>
+  <use xlink:href="#tile" transform="translate(6 4) scale(.988)" fill="url(#ocean)"/>
+  <use xlink:href="#boat" y="18" filter="url(#cast)"/>
+  <use xlink:href="#boat"/>
 </svg>
