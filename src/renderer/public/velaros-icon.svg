@@ -1,51 +1,18 @@
-<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <defs>
-    <path id="tile" d="M347 100H677C762 100 799 110 834 129C861 144 880 163 895 190C914 225 924 262 924 347V677C924 762 914 799 895 834C880 861 861 880 834 895C799 914 762 924 677 924H347C262 924 225 914 190 895C163 880 144 861 129 834C110 799 100 762 100 677V347C100 262 110 225 129 190C144 163 163 144 190 129C225 110 262 100 347 100Z"/>
-    <linearGradient id="rim" x2="0" y2="1">
-      <stop stop-color="#94ecff"/>
-      <stop offset=".4" stop-color="#298afa"/>
-      <stop offset="1" stop-color="#081d80"/>
-    </linearGradient>
-    <radialGradient id="ocean" cx=".25" cy="-.12" r="1.2">
-      <stop stop-color="#47e0fa"/>
-      <stop offset=".32" stop-color="#1eacff"/>
-      <stop offset=".7" stop-color="#1162ef"/>
-      <stop offset="1" stop-color="#1731b4"/>
-    </radialGradient>
-    <linearGradient id="mainsail" x1=".4" y1=".3" x2=".93" y2=".67">
-      <stop stop-color="#fff"/>
-      <stop offset=".58" stop-color="#f4fbff"/>
-      <stop offset="1" stop-color="#c1e4ff"/>
-    </linearGradient>
-    <linearGradient id="jib" x1=".1" y1=".06" x2=".6" y2="1">
-      <stop stop-color="#f1ffff"/>
-      <stop offset=".57" stop-color="#81f3ff"/>
-      <stop offset="1" stop-color="#35c9fa"/>
-    </linearGradient>
-    <linearGradient id="keel" x1=".08" y1="1" x2=".42" y2=".44">
-      <stop stop-color="#b8e2ff"/>
-      <stop offset="1" stop-color="#fff"/>
-    </linearGradient>
-    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
-      <feGaussianBlur stdDeviation="17"/>
-    </filter>
-    <filter id="cast" x="-30%" y="-30%" width="160%" height="170%" color-interpolation-filters="sRGB">
-      <feGaussianBlur in="SourceAlpha" stdDeviation="15"/>
-      <feColorMatrix values="0 0 0 0 .01  0 0 0 0 .08  0 0 0 0 .45  0 0 0 .42 0"/>
-    </filter>
-    <g id="boat" transform="translate(-5 -6)">
-      <path fill="url(#mainsail)" d="M553 201C400 295 286 462 248 655Q383 608 514 604C481 493 496 334 553 201Z"/>
-      <path fill="#fff" opacity=".55" d="M553 201C496 334 481 493 514 604L486 605C466 492 479 346 553 201Z"/>
-      <path fill="url(#jib)" d="M591 279C558 383 549 504 569 598Q658 589 766 554C735 446 669 350 591 279Z"/>
-      <path fill="#eeffff" opacity=".42" d="M591 279C558 383 549 504 569 598L594 595C565 487 570 384 591 279Z"/>
-      <path fill="url(#keel)" d="M222 719C399 650 576 687 820 588C696 764 463 829 222 719Z"/>
-      <path fill="#88c7ff" opacity=".45" d="M222 719C463 829 696 764 820 588C682 739 478 781 222 719Z"/>
-    </g>
-  </defs>
-
-  <use xlink:href="#tile" fill="#061c62" opacity=".28" y="17" filter="url(#shadow)"/>
-  <use xlink:href="#tile" fill="url(#rim)" stroke="#1356c0" stroke-opacity=".42" stroke-width="2"/>
-  <use xlink:href="#tile" transform="translate(6 4) scale(.988)" fill="url(#ocean)"/>
-  <use xlink:href="#boat" y="18" filter="url(#cast)"/>
-  <use xlink:href="#boat"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 512 512">
+  <rect x="44" y="44" width="424" height="424" rx="92" fill="#f8f8f7" />
+  <rect
+    x="62"
+    y="62"
+    width="388"
+    height="388"
+    rx="78"
+    fill="none"
+    stroke="#e4e4df"
+    stroke-width="8"
+  />
+  <g fill="#181818">
+    <rect x="204" y="126" width="21" height="183" rx="10.5" />
+    <path d="M238 146 C313 164 371 204 392 252 C332 264 284 280 238 309 Z" />
+    <path d="M133 326 H367 L327 376 H173 Z" />
+  </g>
 </svg>
