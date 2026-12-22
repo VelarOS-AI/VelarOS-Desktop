@@ -36,7 +36,7 @@ test('pins and reorders root sessions and drops them into a collapsed folder', {
     await page.goto(url)
     await page.waitForFunction(() => !!window.sidebarRenameProof)
     await page.evaluate(() => window.sidebarRenameProof.mount(true))
-    const item = (kind, id) => page.locator(`[data-sidebar-session-keyboard-item="${kind}:${id}"]`)
+    const item = (kind, id) => page.locator(`[data-sidebar-item="${kind}:${id}"]`)
     const row = (id) => item('session', id).locator('..')
     const folder = item('folder', 'empty')
     const order = () =>
@@ -44,9 +44,7 @@ test('pins and reorders root sessions and drops them into a collapsed folder', {
         .locator('[data-tour-id="sidebar-workspace-list"] > li')
         .evaluateAll((rows) =>
           rows.map((entry) =>
-            entry
-              .querySelector('[data-sidebar-session-keyboard-item]')
-              .getAttribute('data-sidebar-session-keyboard-item')
+            entry.querySelector('[data-sidebar-item]').getAttribute('data-sidebar-item')
           )
         )
     for (const id of ['R2', 'R3']) {
@@ -101,15 +99,16 @@ test('long titles roll continuously with a small gap and respect reduced motion'
     await page.goto(url)
     await page.waitForFunction(() => !!window.sidebarRenameProof)
     await page.evaluate(() => window.sidebarRenameProof.mount(true))
-    const row = page.locator('[data-sidebar-session-keyboard-item="session:R1"]').locator('..')
+    const row = page.locator('[data-sidebar-item="session:R1"]').locator('..')
     const marquee = row.locator('.velar-marquee-text')
     const restingLine = await marquee.evaluate((element) =>
       element.querySelector('.velar-marquee-text-item').getBoundingClientRect().toJSON()
     )
+    assert.equal(await marquee.getAttribute('title'), '')
     await marquee.hover()
     await marquee.locator('[aria-hidden="true"]').waitFor({ state: 'visible' })
     const actionTransitions = await row
-      .locator('[data-can-rename]')
+      .locator('[data-member-pinned]')
       .evaluate((actions) => getComputedStyle(actions).transitionProperty.split(/,\s*/u))
     assert.deepEqual(actionTransitions, ['opacity'])
     const loop = await marquee.evaluate((element) => {
@@ -149,9 +148,7 @@ test('long titles roll continuously with a small gap and respect reduced motion'
     assert.ok(Math.abs(loop.seam) < 1, JSON.stringify(loop))
     const text = '新版聊天页的交互细节与侧栏体验优化，重点检查长标题滚动和窗口缩放验收'
     const preview = text.slice(0, 28) + '…'
-    const other = page.locator(
-      '[data-sidebar-session-keyboard-item="session:R2"] .velar-marquee-text'
-    )
+    const other = page.locator('[data-sidebar-item="session:R2"] .velar-marquee-text')
     const track = other.locator('.velar-marquee-text-track')
     for (const manual of [false, true]) {
       await page.evaluate((input) => window.sidebarRenameProof.setFirstInput(input), {
@@ -207,8 +204,7 @@ test('sidebar renames visible non-current members without treating IME confirmat
         value,
       })
     const snapshot = () => proof('snapshot')
-    const row = (id) =>
-      page.locator(`[data-sidebar-session-keyboard-item="session:${id}"]`).locator('..')
+    const row = (id) => page.locator(`[data-sidebar-item="session:${id}"]`).locator('..')
     const rename = () => row('B').getByRole('button', { name: 'sidebar.rename', exact: true })
     const editor = () => row('B').getByRole('textbox')
     const beginRename = async () => {
@@ -327,7 +323,7 @@ test('sidebar renames visible non-current members without treating IME confirmat
   })
 })
 
-test('sidebar consumes member self-drops and confines keyboard navigation to its focused non-modal scope', {
+test('sidebar consumes member self-drops and leaves Alt and arrow keys to the focused controls', {
   timeout: 60000,
 }, async () => {
   const interactionBoundaries = {
@@ -344,7 +340,7 @@ test('sidebar consumes member self-drops and confines keyboard navigation to its
       await page.waitForFunction(() => !!window.sidebarRenameProof)
       await page.evaluate(() => window.sidebarRenameProof.mount())
       const snapshot = () => page.evaluate(() => window.sidebarRenameProof.snapshot())
-      const item = (id) => page.locator(`[data-sidebar-session-keyboard-item="${id}"]`)
+      const item = (id) => page.locator(`[data-sidebar-item="${id}"]`)
       const row = (id) => item(`session:${id}`).locator('..')
       const folder = item('folder:folder').locator('..').locator('..')
       const outside = page.getByTestId('outside-sidebar')
@@ -366,11 +362,6 @@ test('sidebar consumes member self-drops and confines keyboard navigation to its
         page.waitForFunction(
           (ids) => window.sidebarRenameProof.snapshot().visibleMemberIds.join() === ids.join(),
           ids
-        )
-      const waitFocusedItem = (id) =>
-        page.waitForFunction(
-          (id) => document.activeElement?.getAttribute('data-sidebar-session-keyboard-item') === id,
-          id
         )
       const press = async (key) => {
         const before = (await snapshot()).keydowns.length
@@ -418,32 +409,15 @@ test('sidebar consumes member self-drops and confines keyboard navigation to its
 
       await outside.click()
       assert.equal(await page.evaluate(() => document.hasFocus()), true)
-      const shortcut = await press('Alt')
-      assert.equal(shortcut.prevented, true, JSON.stringify(shortcut))
-      await waitFocusedItem('session:A')
-      await press('ArrowUp')
-      await waitFocusedItem('session:C')
-      await press('ArrowDown')
-      await waitFocusedItem('session:A')
-      await outside.focus()
-      for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) {
-        assert.equal((await press(key)).prevented, false)
-        assert.equal(await outside.evaluate((element) => element === document.activeElement), true)
+      assert.equal(await item('session-action:keyboard').count(), 0)
+      for (const target of [outside, item('session:A')]) {
+        await target.focus()
+        for (const key of ['Alt', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) {
+          assert.equal((await press(key)).prevented, false)
+          assert.equal(await target.evaluate((element) => element === document.activeElement), true)
+        }
       }
       assert.equal((await snapshot()).sidebarToggles, 0)
-      await press('Alt')
-      await waitFocusedItem('session:A')
-      await press('ArrowLeft')
-      await waitFocusedItem('header:brand')
-      assert.equal((await snapshot()).sidebarToggles, 1)
-      await outside.focus()
-      assert.equal((await press('ArrowRight')).prevented, false)
-      assert.equal((await snapshot()).sidebarToggles, 1)
-      await press('Alt')
-      await waitFocusedItem('header:brand')
-      await press('ArrowRight')
-      await waitFocusedItem('session:A')
-      assert.equal((await snapshot()).sidebarToggles, 2)
 
       const archive = folder.getByRole('button', { name: 'sidebar.archiveFolder', exact: true })
       await archive.focus()
@@ -456,12 +430,10 @@ test('sidebar consumes member self-drops and confines keyboard navigation to its
         assert.equal((await press(key)).prevented, false, `${key} belongs to the modal interaction`)
         assert.equal(await cancel.evaluate((element) => element === document.activeElement), true)
       }
-      assert.equal((await snapshot()).sidebarToggles, 2)
+      assert.equal((await snapshot()).sidebarToggles, 0)
       await cancel.click()
       await dialog.waitFor({ state: 'hidden' })
       await outside.focus()
-      await press('Alt')
-      await waitFocusedItem('session:A')
       assert.equal(await item('session:A').getAttribute('aria-current'), 'true')
       await page.setViewportSize({ width: 900, height: 660 })
       await item('header:brand').click()

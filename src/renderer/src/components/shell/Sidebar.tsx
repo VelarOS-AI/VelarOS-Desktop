@@ -17,10 +17,7 @@ import { SidebarAccountMenu } from './sidebar/SidebarAccountMenu'
 import { SidebarHeader } from './sidebar/SidebarHeader'
 import { SidebarNavigation } from './sidebar/SidebarNavigation'
 import { SidebarSessionList } from './sidebar/SidebarSessionList'
-import {
-  type SidebarControl,
-  SidebarKeyboardRootAttribute,
-} from './sidebar/sidebarSessionList.shared'
+import { type SidebarControl } from './sidebar/sidebarSessionList.shared'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
 
@@ -90,10 +87,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
   }
 
   return (
-    <aside
-      className={cx('root', collapsed ? 'collapsed' : 'expanded')}
-      {...{ [SidebarKeyboardRootAttribute]: 'true' }}
-    >
+    <aside className={cx('root', collapsed ? 'collapsed' : 'expanded')}>
       <div className={styles.dragRegion} />
 
       <Stack className={cx('inner', collapsed ? 'collapsed' : 'expanded')} gap="none">
@@ -125,7 +119,6 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
             pendingOperationIds: chatSessionList.pendingOperationIds,
             state: sessionListState,
             actions: sessionListActions,
-            onToggleSidebar,
           }}
         />
 

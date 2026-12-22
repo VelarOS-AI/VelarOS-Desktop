@@ -4,6 +4,8 @@ import { createRoot } from 'react-dom/client'
 
 import { Result } from '@velaros-ai/velaros/core/result'
 
+import { useChatPreviewFocus } from '@/features/chat/surfaces/useChatPreviewFocus'
+import { useLayout } from '@/hooks/app/navigation/useLayout'
 import { ProjectFileStage } from '@/features/workbench/ProjectFileStage'
 
 import { useWorkbenchStageLayout } from '@/features/workbench/useWorkbenchStageLayout'
@@ -87,4 +89,41 @@ function FileStageFixture() {
   )
 }
 
-createRoot(document.getElementById('root')).render(<FileStageFixture />)
+function PreviewFocusFixture() {
+  const [rail, setRail] = useState(null)
+  const [open, setOpen] = useState(false)
+  const [session, setSession] = useState('first')
+  const layout = useLayout(open)
+  useChatPreviewFocus(rail, open, session)
+  return (
+    <div data-collapsed={layout.sidebarCollapsed}>
+      <div ref={setRail}>
+        <div data-chat-input-root="">
+          <textarea aria-label="Draft" rows={3} defaultValue={'Draft line\n'.repeat(20)} />
+        </div>
+        <a
+          href="#notes"
+          onClick={(event) => {
+            event.preventDefault()
+            setOpen(true)
+          }}
+        >
+          Notes
+        </a>
+      </div>
+      {open && <button onClick={() => setOpen(false)}>Close</button>}
+      <button
+        onClick={() => {
+          setSession('next')
+          setOpen(false)
+        }}
+      >
+        Next
+      </button>
+    </div>
+  )
+}
+
+createRoot(document.getElementById('root')).render(
+  location.search === '?focus' ? <PreviewFocusFixture /> : <FileStageFixture />
+)

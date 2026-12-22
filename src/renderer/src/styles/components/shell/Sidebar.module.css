@@ -21,11 +21,9 @@
   }
 }
 
-@media (max-width: 900px) {
-  .root.expanded {
-    background: var(--background-panel);
-    box-shadow: var(--ui-shadow-overlay);
-  }
+:global(.sidebar-overlay) > .root.expanded {
+  background: var(--background-panel);
+  box-shadow: var(--ui-shadow-overlay);
 }
 
 .dragRegion {
@@ -264,17 +262,6 @@ button.sessionNewButton:hover {
   background: var(--shell-sidebar-hover-bg);
 }
 
-button.sessionNewButtonActive,
-button.sessionNewButtonActive:hover {
-  color: var(--status-green);
-  background: var(--status-green-soft);
-}
-
-.sessionNewButtonActive svg,
-.sessionNewButtonActiveIcon.sessionNewButtonActiveIcon {
-  color: var(--status-green);
-}
-
 .sessionList {
   @apply m-0 min-h-full w-full min-w-0 list-none flex flex-col gap-0.5 pb-3;
 }
@@ -284,16 +271,9 @@ button.sessionFolderMain {
   scroll-margin-block: var(--ui-space-2);
 }
 
-.sessionListKeyboardActive :is(.sessionItem, .sessionFolderHeader):focus-within,
 :is(.sessionItem, .sessionFolderHeader):has(button:focus-visible) {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
-}
-
-.sessionListKeyboardActive button.sessionMain:focus-visible,
-.sessionListKeyboardActive button.sessionFolderMain:focus-visible {
-  background: transparent;
-  box-shadow: none;
 }
 
 .sessionFolderGroup {
@@ -380,8 +360,7 @@ button.sessionFolderMain {
   pointer-events: none;
 }
 
-.sessionFolderHeader:is(:hover, :has(:focus-visible)) .sessionFolderControls,
-.sessionListKeyboardActive .sessionFolderHeader:focus-within .sessionFolderControls {
+.sessionFolderHeader:is(:hover, :has(:focus-visible)) .sessionFolderControls {
   width: calc(var(--shell-sidebar-action-size) * 2 + 2px);
   opacity: 1;
   pointer-events: auto;
@@ -416,11 +395,6 @@ button.sessionFolderMain {
 }
 
 .sessionFolderHeader button.sessionFolderMain:focus-visible {
-  background: transparent;
-  box-shadow: none;
-}
-
-.sessionListKeyboardActive .sessionFolderHeader button.sessionFolderMain:focus-visible {
   background: transparent;
   box-shadow: none;
 }
@@ -528,7 +502,6 @@ button.sessionFolderMain {
 }
 
 .sessionFolderHeader:hover .folderAddControl,
-.sessionListKeyboardActive .sessionFolderHeader:focus-within .folderAddControl,
 .folderAddControl:is(:focus-visible, :has(:focus-visible)) {
   width: var(--shell-sidebar-action-size);
   opacity: 1;
@@ -704,8 +677,7 @@ button.sessionMain {
   display: none;
 }
 
-.sessionActionsWithStatus,
-.sessionActionsWithStatus[data-can-rename="true"] {
+.sessionActionsWithStatus {
   width: var(--shell-sidebar-action-size);
   opacity: 1;
   pointer-events: auto;
@@ -717,20 +689,9 @@ button.sessionMain {
   display: none;
 }
 
-.sessionItem:hover .sessionActions[data-can-rename="true"],
-.sessionItem:is(:focus-visible, :has(:focus-visible)) .sessionActions[data-can-rename="true"] {
-  width: calc(var(--shell-sidebar-action-size) * 3 + 4px);
-}
-
 .sessionItem:hover .sessionActionsWithStatus,
 .sessionItem:is(:focus-visible, :has(:focus-visible)) .sessionActionsWithStatus {
   width: calc(var(--shell-sidebar-action-size) * 3 + 4px);
-}
-
-.sessionItem:hover .sessionActionsWithStatus[data-can-rename="true"],
-.sessionItem:is(:focus-visible, :has(:focus-visible))
-  .sessionActionsWithStatus[data-can-rename="true"] {
-  width: calc(var(--shell-sidebar-action-size) * 4 + 6px);
 }
 
 .sessionAction {

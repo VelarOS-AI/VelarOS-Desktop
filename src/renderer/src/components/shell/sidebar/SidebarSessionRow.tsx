@@ -1,5 +1,4 @@
 import { type ReactElement, useEffect, useRef, useState } from 'react'
-import { ArchiveIcon } from '@phosphor-icons/react/dist/csr/Archive'
 import { ArrowsSplitIcon } from '@phosphor-icons/react/dist/csr/ArrowsSplit'
 import { ChatCircleTextIcon } from '@phosphor-icons/react/dist/csr/ChatCircleText'
 import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple'
@@ -22,8 +21,8 @@ import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 
 import {
   getSidebarSessionDisplayTitle,
-  getSidebarSessionKeyboardItemId,
-  SidebarSessionKeyboardItemAttribute,
+  getSidebarItemId,
+  SidebarItemAttribute,
   type SidebarSessionRowControl,
 } from './sidebarSessionList.shared'
 import {
@@ -275,14 +274,12 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
     >
       <Button
         {...{
-          [SidebarSessionKeyboardItemAttribute]: getSidebarSessionKeyboardItemId(
-            'session',
-            session.id
-          ),
+          [SidebarItemAttribute]: getSidebarItemId('session', session.id),
         }}
         variant="ghost"
         size="sm"
         className={styles.sessionMain}
+        aria-label={isEditing ? undefined : resolvedSessionTitle}
         aria-current={isCurrentSessionVisible ? 'true' : undefined}
         disabled={isPendingThisSession}
         onClick={() => {
@@ -333,11 +330,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
         ) : (
           <span className={styles.sessionTitleWrap}>
             <span className={cx('sessionTitle', titleAnimationActive && 'sessionTitleTyping')}>
-              <MarqueeText
-                title={marqueeTitle ?? resolvedSessionTitle}
-                disabled={titleAnimationActive}
-                active={marqueeTitle !== null}
-              >
+              <MarqueeText title="" disabled={titleAnimationActive} active={marqueeTitle !== null}>
                 {marqueeTitle ?? titleRenderState.frame.text}
               </MarqueeText>
             </span>
@@ -360,7 +353,6 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
           (control.hasRunningBackgroundTasks || terminatingBackgroundTasks) &&
             'sessionActionsWithStatus'
         )}
-        data-can-rename="true"
         data-member-pinned={session.isMemberPinned}
         data-session-drag-exempt="true"
         draggable={false}
@@ -420,18 +412,6 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
               }}
             >
               <PencilSimpleIcon className={styles.sessionActionIcon} />
-            </IconButton>
-            <IconButton
-              label={t('sidebar.archiveWorkspace')}
-              size="icon-sm"
-              className={styles.sessionAction}
-              disabled={isPendingThisSession}
-              onClick={(event) => {
-                event.stopPropagation()
-                void handleArchiveWorkspace()
-              }}
-            >
-              <ArchiveIcon className={styles.sessionActionIcon} />
             </IconButton>
           </>
         )}

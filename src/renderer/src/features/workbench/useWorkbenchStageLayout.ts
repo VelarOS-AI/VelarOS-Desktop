@@ -4,7 +4,7 @@ import {
   type PointerEvent,
   type RefObject,
   useCallback,
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react'
@@ -79,7 +79,7 @@ export function useWorkbenchStageLayout({
     setIsFilePanelInline(inline)
   }, [])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     sync()
     const observer = window.ResizeObserver ? new window.ResizeObserver(sync) : null
     if (contentRef.current) observer?.observe(contentRef.current)
@@ -91,7 +91,7 @@ export function useWorkbenchStageLayout({
     }
   }, [hasStage, sync])
 
-  useEffect(sync, [debugOpen, expanded, open, sync])
+  useLayoutEffect(sync, [debugOpen, expanded, open, sync])
 
   const resizeRail = useCallback((width: number, containerWidth: number): void => {
     const next = clampChatRailWidth(width, containerWidth)

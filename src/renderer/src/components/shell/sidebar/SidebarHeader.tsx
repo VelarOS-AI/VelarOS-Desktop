@@ -6,16 +6,15 @@ import { VelarSailMark } from '@velaros-ai/ui/conversation'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Inline } from '@velaros-ai/ui/primitives/layout/Inline'
-import { optionalWhenLazy } from '@velaros-ai/velaros/core'
 
 import { useDesktopUpdateState } from '@/hooks/app/useDesktopUpdate'
 import { useI18n } from '@/i18n/core/I18nContext'
 
 import { resolveSidebarEditionLabel, type SidebarEditionLabel } from './sidebarEditionLabel.pure'
 import {
-  getSidebarSessionKeyboardItemId,
+  getSidebarItemId,
   type SidebarHeaderControl,
-  SidebarSessionKeyboardItemAttribute,
+  SidebarItemAttribute,
 } from './sidebarSessionList.shared'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
@@ -46,10 +45,7 @@ export function SidebarHeader({ control }: SidebarHeaderProps): ReactElement {
       {collapsed ? (
         <Button
           {...{
-            [SidebarSessionKeyboardItemAttribute]: getSidebarSessionKeyboardItemId(
-              'header',
-              'brand'
-            ),
+            [SidebarItemAttribute]: getSidebarItemId('header', 'brand'),
           }}
           variant="ghost"
           size="icon-sm"
@@ -72,10 +68,7 @@ export function SidebarHeader({ control }: SidebarHeaderProps): ReactElement {
 
       <IconButton
         {...{
-          // 收起时按钮隐藏，不进键盘导航：值为 undefined 时 React 不渲染这个属性。
-          [SidebarSessionKeyboardItemAttribute]: optionalWhenLazy(!collapsed, () =>
-            getSidebarSessionKeyboardItemId('header', 'collapse')
-          ),
+          [SidebarItemAttribute]: getSidebarItemId('header', 'collapse'),
         }}
         label={t('sidebar.collapse')}
         size="icon-sm"

@@ -198,7 +198,7 @@
 }
 
 .projectRow:hover,
-.projectRow:focus-within {
+.projectRow:is(:focus-visible, :has(:focus-visible)) {
   background: color-mix(in srgb, var(--muted) 75%, transparent);
 }
 
@@ -222,7 +222,7 @@
 }
 
 .projectRow:hover .removeProjectButton,
-.projectRow:focus-within .removeProjectButton {
+.projectRow:is(:focus-visible, :has(:focus-visible)) .removeProjectButton {
   opacity: 1;
 }
 

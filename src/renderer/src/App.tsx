@@ -11,6 +11,7 @@ import {
   renderErrorSelfHealPort,
 } from '@/components/shell/RenderErrorBoundary'
 import { Sidebar } from '@/components/shell/Sidebar'
+import { useChatPreviewFocus } from '@/features/chat/surfaces/useChatPreviewFocus'
 import { ChatSessionTitle } from '@/features/chat/surfaces/ChatSessionTitle'
 import { TopBar } from '@/components/shell/TopBar'
 
@@ -71,7 +72,6 @@ function App(): ReactElement {
 function MainApp(): ReactElement {
   const location = useLocation()
   const navigate = useNavigate()
-  const { sidebarCollapsed, toggleSidebar, dismissSidebar } = useLayout()
   const { session } = useChatAppShell()
   const resources = useExecutionResources()
   const [debugOpen, setDebugOpen] = useState(false)
@@ -90,6 +90,10 @@ function MainApp(): ReactElement {
   }
   const page = getPageIdFromPath(location.pathname)
   const isChatPage = page === 'chat'
+  const { sidebarCollapsed, toggleSidebar, dismissSidebar, overlay } = useLayout(
+    isChatPage && sidePanel.open
+  )
+  useChatPreviewFocus(isChatPage ? chatRail : null, sidePanel.open, session.currentSessionId)
   const previousPath = useRef(location.pathname)
   const [pageTransitionKey, setPageTransitionKey] = useState(0)
   const { tab, focus, request } = useSearchParamValues(settingsSearchParamKeys)
@@ -136,7 +140,8 @@ function MainApp(): ReactElement {
   return (
     <>
       <AppShell
-        sidebarCollapsed={sidebarCollapsed}
+        className={overlay ? 'sidebar-overlay' : undefined}
+        sidebarCollapsed={overlay || sidebarCollapsed}
         sidebar={
           <Sidebar
             control={{

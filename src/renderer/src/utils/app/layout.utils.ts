@@ -2,6 +2,7 @@
 import { DefaultPageId, PageDefinitions, type PageId } from '@/pages/registry/pageRegistry'
 
 export interface LayoutState {
+  overlay: boolean
   sidebarCollapsed: boolean
   toggleSidebar: () => void
   dismissSidebar: () => void

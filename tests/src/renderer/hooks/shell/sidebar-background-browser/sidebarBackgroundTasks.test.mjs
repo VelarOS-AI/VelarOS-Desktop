@@ -186,8 +186,7 @@ test('the real sidebar preserves stop controls on read failure and refreshes the
     await page.goto(url)
     await page.waitForFunction(() => !!window.sidebarBackgroundProof)
     const { proof, snapshot, complete, next } = harness(page)
-    const row = (id) =>
-      page.locator(`[data-sidebar-session-keyboard-item="session:${id}"]`).locator('..')
+    const row = (id) => page.locator(`[data-sidebar-item="session:${id}"]`).locator('..')
     const stop = (id) => row(id).getByRole('button', { name: 'Stop background tasks', exact: true })
     const initial = await next(() => proof('mount', { mode: 'list', ids: ['A', 'B'] }))
     assert.equal(Object.hasOwn(initial.input.options, 'limit'), false)

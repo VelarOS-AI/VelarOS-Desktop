@@ -1,5 +1,5 @@
 import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown'
-import { type ReactElement, useState } from 'react'
+import { type ReactElement, useRef, useState } from 'react'
 
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
@@ -7,7 +7,6 @@ import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitive
 
 import { SessionMenuItems, useArchiveWorkspace } from '@/components/shell/sidebar/SessionMenuItems'
 import { useChatAppShell } from '@/hooks/chat/runtime/hooks/useChat'
-import { useSessionMarqueeTitle } from '@/hooks/chat/runtime/hooks/useSessionMarqueeTitle'
 import { resolveSessionStoragePath } from '@/hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import { getDisplayedChatSession, useChatStore } from '@/hooks/chat/runtime/models/chatStore'
 import { useSidebarSessionState } from '@/hooks/useSidebarSessionState'
@@ -23,8 +22,9 @@ export function ChatSessionTitle(): Nullable<ReactElement> {
   const title = useChatStore((state) => getDisplayedChatSession(state).title.trim())
   const isMemberPinned = useChatStore((state) => getDisplayedChatSession(state).isMemberPinned)
   const [open, setOpen] = useState(false)
-  const [hover, setHover] = useState(false)
-  const fullTitle = useSessionMarqueeTitle(id, title, hover && !open)
+  const trigger = useRef<Nullable<HTMLButtonElement>>(null)
+  const menu = useRef<Nullable<HTMLDivElement>>(null)
+  const leavingWithTab = useRef(false)
   const archive = useArchiveWorkspace(id, actions.archiveWorkspace)
   const edit = useSidebarSessionState({
     canRenameSession: (target) => target === id && session.hasConversation,
@@ -58,13 +58,16 @@ export function ChatSessionTitle(): Nullable<ReactElement> {
         <Button
           variant="ghost"
           size="sm"
+          ref={trigger}
           className={styles.title}
-          title={fullTitle ?? title}
           aria-haspopup="menu"
           aria-expanded={open}
           disabled={actions.pendingOperationIds.has(id)}
-          onMouseEnter={() => setHover(true)}
-          onMouseLeave={() => setHover(false)}
+          onKeyDown={(event) => {
+            if (event.key !== 'ArrowDown') return
+            event.preventDefault()
+            setOpen(true)
+          }}
           onClick={() => setOpen(!open)}
         >
           <span>{title}</span>
@@ -75,9 +78,23 @@ export function ChatSessionTitle(): Nullable<ReactElement> {
         side="bottom"
         align="center"
         sideOffset={5}
+        ref={menu}
         className={sidebar.sessionContextMenu}
+        onOpenAutoFocus={() => {
+          leavingWithTab.current = false
+          menu.current
+            ?.querySelector<HTMLElement>('[role="menuitem"]')
+            ?.focus({ preventScroll: true })
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Tab') return
+          // 让原生 Tab 从标题继续，避免浮层卸载后焦点回跳。
+          leavingWithTab.current = true
+          trigger.current?.focus({ preventScroll: true })
+          setOpen(false)
+        }}
         onCloseAutoFocus={(event) => {
-          if (edit.editingSessionId) event.preventDefault()
+          if (edit.editingSessionId || leavingWithTab.current) event.preventDefault()
         }}
       >
         <SessionMenuItems

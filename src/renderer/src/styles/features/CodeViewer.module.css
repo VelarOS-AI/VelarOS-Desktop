@@ -172,7 +172,7 @@
 }
 
 .tabClose {
-  @apply flex flex-none items-center rounded p-0.5 opacity-0 transition-opacity;
+  @apply flex h-6 w-6 flex-none items-center justify-center rounded-md opacity-0 transition-opacity;
 }
 
 .tab:hover .tabClose,

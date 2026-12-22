@@ -98,3 +98,58 @@ test('keeps the compact save bar below the editor and previews images in file ta
     }
   )
 })
+
+test('preview preserves the draft or reading focus only in the same session', {
+  timeout: 60_000,
+}, async () => {
+  await withRendererBrowser(
+    {
+      fixturePath: '/tests/src/renderer/features/workbench/browser/index.html',
+      boundaryModules: {
+        '@/features/workbench/ProjectFileStage': 'export const ProjectFileStage = () => null',
+        '@/features/workbench/WorkbenchStage': 'export const WorkbenchStage = () => null',
+      },
+    },
+    async ({ page, url, errors }) => {
+      await page.setViewportSize({ width: 901, height: 700 })
+      await page.goto(url + '?focus')
+      const draft = page.getByRole('textbox', { name: 'Draft' })
+      const notes = page.getByRole('link', { name: 'Notes' })
+      const close = page.getByRole('button', { name: 'Close' })
+      const collapsed = () => page.locator('[data-collapsed]').getAttribute('data-collapsed')
+      await draft.focus()
+      await draft.evaluate((el) => {
+        el.setSelectionRange(36, 48, 'backward')
+        el.scrollTop = 42
+      })
+      assert.equal(await collapsed(), 'false')
+      await notes.click()
+      assert.equal(await collapsed(), 'true')
+      await page.setViewportSize({ width: 900, height: 700 })
+      assert.equal(await collapsed(), 'true')
+      await page.setViewportSize({ width: 901, height: 700 })
+      await close.click()
+      assert.equal(await collapsed(), 'false')
+      assert.deepEqual(
+        await draft.evaluate((el) => [
+          document.activeElement === el,
+          el.selectionStart,
+          el.selectionEnd,
+          el.selectionDirection,
+          el.scrollTop,
+        ]),
+        [true, 36, 48, 'backward', 42]
+      )
+      await draft.press('Tab')
+      await notes.press('Enter')
+      await close.click()
+      assert.equal(await notes.evaluate((el) => document.activeElement === el), true)
+      await draft.focus()
+      await notes.click()
+      const next = page.getByRole('button', { name: 'Next' })
+      await next.click()
+      assert.equal(await next.evaluate((el) => document.activeElement === el), true)
+      assert.deepEqual(errors, [])
+    }
+  )
+})

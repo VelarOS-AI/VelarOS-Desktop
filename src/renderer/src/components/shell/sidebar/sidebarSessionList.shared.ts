@@ -9,61 +9,12 @@ interface SidebarSessionTitleLabels {
   chat: string
 }
 
-export const SidebarSessionKeyboardItemAttribute = 'data-sidebar-session-keyboard-item'
-export const SidebarKeyboardRootAttribute = 'data-sidebar-keyboard-root'
+export const SidebarItemAttribute = 'data-sidebar-item'
 
-type SidebarSessionKeyboardItemKind = 'folder' | 'header' | 'nav' | 'session' | 'session-action'
+type SidebarItemKind = 'folder' | 'header' | 'nav' | 'session' | 'session-action'
 
-interface SidebarKeyboardNavigationShortcutEvent {
-  key: string
-  altKey: boolean
-  ctrlKey: boolean
-  metaKey: boolean
-  shiftKey: boolean
-  repeat: boolean
-  targetIsEditable: boolean
-}
-
-interface SidebarKeyboardNavigationToggleEvent extends SidebarKeyboardNavigationShortcutEvent {
-  keyboardNavigationArmed: boolean
-  collapsed: boolean
-}
-
-type SidebarKeyboardNavigationToggleAction = 'collapse' | 'expand'
-
-export function getSidebarSessionKeyboardItemId(
-  kind: SidebarSessionKeyboardItemKind,
-  id: string
-): string {
+export function getSidebarItemId(kind: SidebarItemKind, id: string): string {
   return `${kind}:${id}`
-}
-
-export function shouldEnableSidebarKeyboardNavigationFromShortcut(
-  event: SidebarKeyboardNavigationShortcutEvent
-): boolean {
-  if (event.targetIsEditable || event.repeat) return false
-
-  return event.key === 'Alt' && event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
-}
-
-export function resolveSidebarKeyboardNavigationToggleAction(
-  event: SidebarKeyboardNavigationToggleEvent
-): Nullable<SidebarKeyboardNavigationToggleAction> {
-  if (
-    !event.keyboardNavigationArmed ||
-    event.targetIsEditable ||
-    event.repeat ||
-    event.altKey ||
-    event.ctrlKey ||
-    event.metaKey ||
-    event.shiftKey
-  )
-    return null
-
-  if (event.key === 'ArrowLeft' && !event.collapsed) return 'collapse'
-  if (event.key === 'ArrowRight' && event.collapsed) return 'expand'
-
-  return null
 }
 
 export interface SidebarControl {
@@ -124,7 +75,6 @@ export interface SidebarSessionListControl {
   pendingOperationIds: ReadonlySet<string>
   state: SidebarSessionListState
   actions: SidebarSessionListActions
-  onToggleSidebar: () => void
 }
 
 /** workspace 成员行只接收成员级动作，目录归档只能留在 folder 标题行。 */

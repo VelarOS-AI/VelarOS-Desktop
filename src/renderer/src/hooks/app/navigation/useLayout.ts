@@ -1,26 +1,33 @@
-// 展开时遮盖正文的窄窗只临时打开侧栏，宽窗保留用户自己的折叠选择。
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 import { useBoolean } from 'ahooks'
 
 import type { LayoutState } from '@/utils/app/layout.utils'
 
-// 与 AppShell 从并排布局切换到覆盖布局的断点一致。
+// 预览并排需要工作台至少 800px，另留 288px 给完整侧栏。
 const SidebarOverlayQuery = '(max-width: 900px)'
+const PreviewOverlayQuery = '(max-width: 1087px)'
 
-export function useLayout(): LayoutState {
-  const [media] = useState(() => window.matchMedia(SidebarOverlayQuery))
-  const [narrow, setNarrow] = useState(media.matches)
+export function useLayout(previewOpen = false): LayoutState {
+  const media = useMemo(
+    () => window.matchMedia(previewOpen ? PreviewOverlayQuery : SidebarOverlayQuery),
+    [previewOpen]
+  )
+  const narrow = useSyncExternalStore(
+    useCallback(
+      (update: () => void) => {
+        media.addEventListener('change', update)
+        return () => media.removeEventListener('change', update)
+      },
+      [media]
+    ),
+    () => media.matches
+  )
   const [wideCollapsed, { toggle: toggleWide }] = useBoolean(false)
   const [overlayOpen, { toggle: toggleOverlay, setFalse: dismissSidebar }] = useBoolean(false)
 
   useEffect(() => {
-    const update = (): void => {
-      setNarrow(media.matches)
-      dismissSidebar()
-    }
-    media.addEventListener('change', update)
-    return () => media.removeEventListener('change', update)
-  }, [media, dismissSidebar])
+    if (!narrow) dismissSidebar()
+  }, [dismissSidebar, narrow])
 
   useEffect(() => {
     if (!overlayOpen) return
@@ -34,6 +41,7 @@ export function useLayout(): LayoutState {
   }, [overlayOpen, dismissSidebar])
 
   return {
+    overlay: narrow,
     sidebarCollapsed: narrow ? !overlayOpen : wideCollapsed,
     toggleSidebar: narrow ? toggleOverlay : toggleWide,
     dismissSidebar,

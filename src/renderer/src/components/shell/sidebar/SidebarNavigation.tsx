@@ -10,9 +10,9 @@ import { useI18n } from '@/i18n/core/I18nContext'
 import { dispatchOnboardingSidebarPageSelected } from '@/utils/onboardingInteractionEvents'
 
 import {
-  getSidebarSessionKeyboardItemId,
+  getSidebarItemId,
   type SidebarNavigationControl,
-  SidebarSessionKeyboardItemAttribute,
+  SidebarItemAttribute,
 } from './sidebarSessionList.shared'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
@@ -49,10 +49,7 @@ export function SidebarNavigation({ control }: SidebarNavigationProps): ReactEle
             return (
               <Button
                 {...{
-                  [SidebarSessionKeyboardItemAttribute]: getSidebarSessionKeyboardItemId(
-                    'nav',
-                    item.id
-                  ),
+                  [SidebarItemAttribute]: getSidebarItemId('nav', item.id),
                 }}
                 data-tour-id={`sidebar-nav-${item.id}`}
                 key={item.id}

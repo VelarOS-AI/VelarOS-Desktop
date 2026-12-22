@@ -21,19 +21,19 @@
         margin: 0;
         padding-left: 0;
       }
-      #root li:has(> [data-sidebar-session-keyboard-item^='session:']) {
+      #root li:has(> [data-sidebar-item^='session:']) {
         position: relative;
         display: flex;
         align-items: center;
         width: 100%;
       }
-      #root [data-sidebar-session-keyboard-item^='session:'] {
+      #root [data-sidebar-item^='session:'] {
         display: flex;
         flex: 1;
         min-width: 0;
         align-items: center;
       }
-      #root [data-can-rename] {
+      #root [data-member-pinned] {
         display: flex;
         flex-shrink: 0;
         align-items: center;
