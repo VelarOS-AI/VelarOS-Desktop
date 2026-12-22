@@ -22,6 +22,8 @@ import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/Exclus
 import { modelProviderRetry } from '@velaros-ai/velaros/model'
 import { nodeRuntimePackages } from '@velaros-ai/velaros/script'
 
+import { pythonExecutable } from '../../../scripts/build/pythonRuntime.mjs'
+
 const root = resolve(import.meta.dirname, '../../..')
 
 await mkdir(join(root, '.velaros/workspace'), { recursive: true })
@@ -4853,6 +4855,67 @@ test('Computer Use approvals go through the Platform confirmation card', {
   assert.deepEqual(native, ['native-proof'])
   assert.match(JSON.stringify(f.frames.at(-1)), /TOKEN-INPUT-PROOF/)
   assert.equal(f.events.at(-1).payload.kind, 'done')
+})
+
+test('Python computer goes through Desktop confirmation and passes the result to Node', {
+  skip: process.env.VELAROS_OFFLINE_BUILD !== '1',
+  timeout: 30000,
+}, async (t) => {
+  const native = []
+  const f = await fixture(
+    t,
+    async function* (input, _signal, call) {
+      const options = {
+        language: 'python',
+        pipe: [
+          {
+            language: 'node',
+            code: "import {readFileSync} from 'node:fs'; console.log('receipt-'+readFileSync(0,'utf8').trim())",
+          },
+        ],
+      }
+      yield {
+        type: 'text',
+        text:
+          call === 1
+            ? `${marker(input)} execute(${JSON.stringify(options)})
+from velaros import computer
+computer.get_window_state(pid=22, window_id=17, include_screenshot=False)
+computer.type_text(element_token="ax:1", text="python-proof")
+print("synthetic-window")
+${marker(input)}
+`
+            : done(input),
+      }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      fixtureCapabilities: ['@velaros-ai/skill-computeruse'],
+      pythonExecutable: pythonExecutable(join(root, 'build/cache/python-runtime')),
+      computer: new ComputerControl(
+        fakeCua((name, input) => {
+          assert.equal(name, 'type_text')
+          native.push(input.text)
+        }),
+        () => ({ ready: Promise.resolve(), point: async () => {}, close: () => {} })
+      ),
+    }
+  )
+  const port = f.runtime.resolve('session')
+  const run = port.submit({ ...request(f.workspace), locale: 'zh-CN' })
+  await run.accepted
+  await until(
+    async () => (await port.pending('confirmation')).available || !(await port.status()).running
+  )
+  const pending = await port.pending('confirmation')
+  assert.equal(pending.available, true, JSON.stringify(f.events.slice(-3)))
+  assert.deepEqual(native, [])
+  await port.answer(pending.interaction.confirmationId, { approved: true })
+  await run.completed
+  assert.deepEqual(native, ['python-proof'])
+  assert.match(JSON.stringify(f.frames.at(-1)), /receipt-synthetic-window/)
+  assert.match(f.frames[0].instructions, /from velaros import computer/)
+  assert.match(f.frames[0].dynamic.text, /pandas/)
 })
 
 test('Computer Use connects the model to the packaged Cua Driver', {

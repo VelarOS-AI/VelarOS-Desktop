@@ -127,6 +127,11 @@ export function assembleConversation(deps: {
     locateMarkItDown: deps.locateMarkItDown,
     feedback: deps.feedback,
     nodeExecutable: resolveStandardNodeExecutable(),
+    pythonExecutable: join(
+      app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'build/cache'),
+      'python-runtime/python',
+      process.platform === 'win32' ? 'python.exe' : 'bin/python3'
+    ),
     nodePackagesDirectory: app.isPackaged ? join(process.resourcesPath, 'node-runtime') : undefined,
     shells: deps.shellHosts,
     dataDir: storagePathService.getConversationRuntimeDir(),

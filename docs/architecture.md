@@ -123,6 +123,8 @@ Feature 是统一安装与管理的能力单元，包含产品要求、Skill 操
 
 `velaros:console` 允许开发服务器等进程在本轮结束后继续运行，后台任务页可查看和停止。登记与真实退出来自 Platform 的宿主回执，Desktop 不维护轮询副本。停止请求被接受不代表退出；进程、管道与依赖释放确认后才发布退出通知。清理失败保留事实并允许重试，删除会话和退出应用仍负责回收。
 
+模型在同一个执行入口按任务选 Python 或 Node。批量文件、表格和数据处理适合 Python，项目事务和 JavaScript 工具链适合 Node。主任务和子任务使用同一套产品运行环境，各自保留会话和权限边界。Python 的 `from velaros import computer` 调用当前会话已挂载的 `velaros:cua`，仍经过 ComputerControl 授权、暂停、停止和截图附件通道。宿主未挂载时不提供该入口。串联程序时，后续步骤只从标准输入接收前一步的文本，不继承能力桥。跨语言共享大文件走工作目录。
+
 Desktop 的 JavaScript 执行统一使用随产品提供的 Node 运行 ESM。内部工具调用协议配置持久化为 `system.advancedRuntime.toolProtocol`：`auto` 跟随 Platform 评测默认，`tools` 选择原生 JSON，`text` 选择自定义文本协议；每次发送读取最新配置并传入 `createRuntime({ protocol: { transport } })`。两种入口共用执行、观察、原文绑定、异步调度与显式完成逻辑。默认 npm 仅保留 Execa、@vscode/ripgrep、globby 与 diff，文件及 JSON 使用 Node 标准库；其余非必要预装库已删除，实际需要的工作区或模块自行提供依赖。代码语义查询由 Project 的内置语言服务提供。每个程序创建独立进程，execution 宿主统一管理审批、取消和进程树回收。自定义包按当前会话授权生成，按需导入；普通 Node 的标准库、npm 依赖和文件模块由原生解析器处理。观察及脚本维护通过只读进程口执行，额外访问范围仅包括本次输出文件与会话桥。原生工具模型默认使用 list/read/submit 材料协议整理上下文，仍校验读取授权、材料送达、资源预算和原子发布；Windows 不可用的只读进程隔离不会因此放宽。
 
 Node 程序及其子进程使用本机访问权限。Node 内部的文件和子进程操作不形成逐条 Kernel 调用；宿主能力桥仍逐次授权。进程成功退出只证明程序正常结束，任务正确性须由实际产物与验证结果确认。
@@ -168,6 +170,8 @@ Desktop 主任务不配置累计模型调用数或 token 额度，worker 通过 
 ## 构建
 
 `electron.vite.config.ts` 一处定义三路构建：主进程原生 ESM（`build/electron/main/index.mjs`）、preload CommonJS（`build/electron/preload/index.js`）、渲染进程（React + Tailwind v4 + CSS Modules）。打包与发布见 [release.md](./release.md)。
+
+独立 CPython 3.12 及常用库位于 ASAR 外的 `resources/python-runtime`，与 MarkItDown 插件隔离。构建时校验解释器归档和所有 wheel 的 SHA-256，按 [依赖锁](../scripts/build/python-requirements.txt) 安装。构建和打包后分别检查导入、Excel 写入与回读、PNG 生成。终端用户无需联网或配置系统 Python。
 
 标准 Node 由平台对应的 npm 二进制包锁定为 24.22.0，并解包到 `app.asar.unpacked`。`StandardNodeRuntime` 从包入口解析可执行文件；发布门核对文件存在及执行权限。默认 npm 环境按 Script 的实际安装版本和生产依赖闭包复制到 `resources/node-runtime`，由宿主通过 `packageDirectory` 注入，让独立 Node 从普通文件系统加载依赖。相同资源目录携带固定版本 npm CLI，供 Skill 安装器使用；用户包与应用资源分别存储。构建时保留许可证、README 和类型声明，去除开发实现源码与 source map，并生成文件哈希清单；发布门核对清单并实际运行全部默认包、ripgrep 二进制和 npm，包含跨文件符号重命名、TypeScript 标准库诊断与 TSX 格式化。Electron 保持 `RunAsNode` 关闭；真实 ASAR 回归在空 PATH 下验证应用自带 Node、默认 npm 环境、Skill 安装与重开环境、卸载后拒绝旧调用和宿主发现链路。
 

@@ -1,4 +1,4 @@
-// 用途：下载并校验固定版本的自包含 CPython，复制到能力包，避免依赖用户机器上的 Python。
+// 用途：下载并校验固定版本的自包含 CPython，供应用和插件分别打包，避免依赖用户机器上的 Python。
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
@@ -55,6 +55,8 @@ export async function preparePython(root, cache) {
     throw error
   })
   if (!content || createHash('sha256').update(content).digest('hex') !== checksum) {
+    if (process.env.VELAROS_OFFLINE_BUILD === '1')
+      throw new Error('Missing verified CPython archive: ' + name)
     const temporary = await mkdtemp(join(cache, 'download-'))
     try {
       const downloaded = join(temporary, name)
@@ -102,8 +104,9 @@ export async function installPythonPackages(root, args, cache) {
       'pip',
       '--isolated',
       'install',
-      '--index-url',
-      'https://pypi.org/simple',
+      ...(process.env.VELAROS_OFFLINE_BUILD === '1'
+        ? ['--no-index']
+        : ['--index-url', 'https://pypi.org/simple']),
       '--disable-pip-version-check',
       '--timeout',
       '60',
@@ -139,4 +142,106 @@ export async function checkPython(root, source, timeoutMs = 30_000) {
     timeout: timeoutMs,
     env: { ...process.env, PYTHONPATH: '', PYTHONHOME: '' },
   })
+}
+
+// 随应用分发的独立环境与 MarkItDown 插件各自锁定，不共享 site-packages。
+const requirements = new URL('./python-requirements.txt', import.meta.url)
+const verifySource = `import sys, io, tempfile, os
+assert sys.version.split()[0] == "${Version}"
+with tempfile.TemporaryDirectory() as folder:
+    os.environ["MPLCONFIGDIR"] = folder
+    import numpy, pandas, matplotlib, openpyxl, PIL.Image, pypdf, docx, pptx, requests, bs4
+    matplotlib.use("Agg")
+    from matplotlib.figure import Figure
+    image = io.BytesIO()
+    Figure(figsize=(1,1)).savefig(image, format="png")
+    assert PIL.Image.open(image).format == "PNG"
+    sheet = io.BytesIO()
+    pandas.DataFrame({"x":[1,2]}).to_excel(sheet, engine="openpyxl", index=False)
+    assert openpyxl.load_workbook(sheet).active["A3"].value == 2
+`
+
+export async function assertStandardPython(root) {
+  await checkPython(root, verifySource, 90_000)
+}
+
+export async function prepareStandardPython(repoRoot, development = false) {
+  const cache = join(repoRoot, 'build/cache')
+  const parent = development ? cache : join(repoRoot, 'build/electron/resources')
+  const root = join(parent, 'python-runtime')
+  const lock = await readFile(requirements)
+  const fingerprint = createHash('sha256')
+    .update(lock)
+    .update(JSON.stringify([Version, Release, process.platform, process.arch]))
+    .digest('hex')
+  if (development) {
+    try {
+      const marker = await readFile(join(root, 'version.txt'), 'utf8')
+      if (marker === fingerprint) {
+        await run(pythonExecutable(root), ['-I', '-B', '-c', 'import sys'], { timeout: 10000 })
+        return root
+      }
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error
+    }
+  }
+  await mkdir(parent, { recursive: true })
+  const stage = await mkdtemp(join(parent, '.python-runtime-'))
+  try {
+    await preparePython(stage, join(cache, 'python'))
+    const wheels = join(cache, 'python-wheels')
+    await mkdir(wheels, { recursive: true })
+    const file = join(stage, 'requirements.txt')
+    await writeFile(file, lock)
+    const pinned = ['--only-binary=:all:', '--require-hashes', '-r', file]
+    // 在线构建先填充 wheel 缓存。安装只读已核对的本地文件，离线构建不访问索引。
+    if (process.env.VELAROS_OFFLINE_BUILD !== '1') {
+      await run(
+        pythonExecutable(stage),
+        [
+          '-I',
+          '-m',
+          'pip',
+          '--isolated',
+          'download',
+          '--disable-pip-version-check',
+          '--index-url',
+          'https://pypi.org/simple',
+          '--dest',
+          wheels,
+          '--timeout',
+          '60',
+          '--cache-dir',
+          join(cache, 'pip'),
+          ...pinned,
+        ],
+        { timeout: 900_000, maxBuffer: 8 * 1024 * 1024 }
+      )
+    }
+    await installPythonPackages(
+      stage,
+      ['--no-index', '--find-links', wheels, ...pinned],
+      join(cache, 'pip')
+    )
+    await assertStandardPython(stage)
+    await writeFile(join(stage, 'version.txt'), fingerprint)
+    const previous = await mkdtemp(join(parent, '.previous-python-'))
+    let saved = false
+    try {
+      await rename(root, join(previous, 'runtime'))
+      saved = true
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error
+    }
+    try {
+      await rename(stage, root)
+    } catch (error) {
+      if (saved) await rename(join(previous, 'runtime'), root)
+      throw error
+    }
+    await rm(previous, { recursive: true, force: true })
+    return root
+  } finally {
+    await rm(stage, { recursive: true, force: true })
+  }
 }

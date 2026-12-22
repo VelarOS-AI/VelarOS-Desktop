@@ -4,6 +4,17 @@
 
 ## 定位窗口
 
+Python 入口已提供 computer 时可直接使用以下写法。后面的操作沿用相同方法名，同步调用，传入字典或关键字参数。截图由宿主交付。
+
+```python
+from velaros import computer
+windows = computer.list_windows({})["windows"]
+for window in windows:
+    print(window["app_name"], window["title"], window["pid"], window["window_id"])
+```
+
+Node 入口可直接导入 Cua。
+
 ```js
 import * as cua from 'velaros:cua'
 const {windows} = await cua.list_windows({})

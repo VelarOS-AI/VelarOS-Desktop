@@ -233,6 +233,7 @@ test('maps TypeScript standard libraries into their native ASAR package path', a
   }
   assert.deepEqual(config.extraResources, [
     { from: 'resources/plugins', to: 'plugins' },
+    { from: 'build/electron/resources/python-runtime', to: 'python-runtime' },
     { from: 'build/electron/resources/computer-use', to: 'computer-use' },
     { from: 'resources/skills', to: 'skills' },
     { from: 'node_modules/echarts', to: 'licenses/echarts', filter: ['NOTICE', 'licenses/**'] },

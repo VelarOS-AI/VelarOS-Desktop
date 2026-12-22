@@ -34,6 +34,7 @@ import { SkillEnvironmentOwner } from './SkillEnvironmentOwner'
 export interface ConversationContextDependencies {
   shells: ShellHostRegistryApi
   nodeExecutable: string
+  pythonExecutable?: string
   nodePackagesDirectory?: string
   features?: FeatureService
 }
@@ -221,6 +222,16 @@ export class ConversationContexts {
           : resolve(this.options.dataDir, 'agents', sha256Hex(request.sessionId).slice(0, 32)),
         host: this.dependencies.shells.host(this.options.shellRoot),
         executable: this.dependencies.nodeExecutable,
+        pythonExecutable: this.dependencies.pythonExecutable,
+        environment: this.dependencies.pythonExecutable
+          ? {
+              PYTHONNOUSERSITE: '1',
+              PYTHONDONTWRITEBYTECODE: '1',
+              PYTHONPATH: undefined,
+              PYTHONHOME: undefined,
+              MPLBACKEND: 'Agg',
+            }
+          : undefined,
         packageDirectory: this.dependencies.nodePackagesDirectory,
         runtime: skills?.environment,
         authorize: async () => assertCurrent(),
@@ -273,6 +284,12 @@ export class ConversationContexts {
           ...this.options.environment?.(),
           ...browser?.environment(),
           ...externalBrowser?.environment(),
+          ...(this.dependencies.pythonExecutable && execution.python
+            ? {
+                pythonPackages:
+                  'numpy, pandas, matplotlib, openpyxl, xlsxwriter, PIL, pypdf, docx, pptx, requests, bs4, lxml',
+              }
+            : {}),
           cwd: this.options.shellRoot,
           home: homedir(),
           projects: JSON.stringify(this.options.projects),

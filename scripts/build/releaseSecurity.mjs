@@ -10,6 +10,7 @@ import { promisify } from 'node:util'
 import { resolveGeneratedPath } from '../generatedPaths.mjs'
 import { assertExternalEsmArchive } from './externalEsmArchive.mjs'
 import { assertNodeRuntimePackages } from './nodeRuntimePackages.mjs'
+import { assertStandardPython } from './pythonRuntime.mjs'
 import prepareWindowsUpdater from './prepareWindowsUpdater.mjs'
 
 const execFileAsync = promisify(execFile)
@@ -568,6 +569,7 @@ async function afterPack(context) {
   await assertPackagedTerminalBackend(entries, unpackedRoot)
   const standardNode = await assertPackagedNodeRuntime(entries, unpackedRoot)
   await assertNodeRuntimePackages(join(resourcesDirectory, 'node-runtime'), standardNode)
+  await assertStandardPython(join(resourcesDirectory, 'python-runtime'))
 
   await assertSafeFileTree(resourcesDirectory, '应用 resources', {
     contractFiles: await assertPackagedFeatureContracts(

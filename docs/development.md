@@ -25,6 +25,8 @@ PPTX 预览统一使用官方 `@file-viewer/*@3.3.7` 发行包。Chromium 回归
 
 固定快照的具体版本以清单为准，不在本文重复维护版本表。正式打包使用这份清单及锁文件，在隔离安装中验证接口与启动行为。
 
+首次启动开发版会准备独立 Python 和预装库，缓存位于 `build/cache/python-runtime`。之后只在版本、平台或锁文件变化时重新准备。离线构建设置 `VELAROS_OFFLINE_BUILD=1`，需预先在 `build/cache/python` 和 `build/cache/python-wheels` 备好当前平台匹配的解释器归档和 wheel。发布构建会从已校验的归档重新组装，不复制开发环境。
+
 ## 日常命令
 
 | 命令                                | 说明                                                                                                |
