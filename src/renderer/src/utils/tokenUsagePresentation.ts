@@ -1,5 +1,3 @@
-import type { I18nContextValue } from '@/i18n/core/i18n.shared'
-
 interface UsageCost {
   costUsd: number
   hasUnpricedUsage: boolean
@@ -13,14 +11,13 @@ export function formatCompactTokenCount(locale: string, value: number): string {
   }).format(value / divisor)}${unit}`
 }
 
-export function formatUsageCost(usage: UsageCost, t: I18nContextValue['t']): string {
-  if (usage.hasUnpricedUsage && usage.costUsd === 0) return t('account.tokenUsageCostUnknown')
+export function formatUsageCost(usage: UsageCost): string {
+  if (usage.hasUnpricedUsage && usage.costUsd === 0) return '—'
 
-  const amount = new Intl.NumberFormat('en-US', {
+  return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(usage.costUsd)
-  return usage.hasUnpricedUsage ? t('account.tokenUsagePartialCost', { amount }) : amount
 }

@@ -468,14 +468,9 @@ export default function ProfilePage(): ReactElement {
                 </span>
                 <span>
                   {t('account.profileEstimatedCost')}
-                  <strong>{formatUsageCost(overview, t)}</strong>
+                  <strong>{formatUsageCost(overview)}</strong>
                 </span>
               </div>
-              {hydrated && overview.unknownRequests > 0 && (
-                <p className={styles.loadingHint} role="note">
-                  {t('account.tokenUsageUnknownRequests', { count: overview.unknownRequests })}
-                </p>
-              )}
               {!hydrated && <p className={styles.loadingHint}>{t('account.loading')}</p>}
             </div>
           </section>

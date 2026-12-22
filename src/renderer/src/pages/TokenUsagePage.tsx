@@ -261,7 +261,7 @@ function ModelIcon({ model }: { model: TokenUsageModelBreakdown }): ReactElement
 }
 
 function ModelRow({ model }: { model: TokenUsageModelBreakdown }): ReactElement {
-  const { locale, t } = useI18n()
+  const { locale } = useI18n()
   return (
     <li className={styles.modelRow}>
       <span className={styles.modelIdentity}>
@@ -276,7 +276,7 @@ function ModelRow({ model }: { model: TokenUsageModelBreakdown }): ReactElement 
       <span className={styles.modelTokens}>
         {formatCompactTokenCount(locale, model.totalTokens)}
       </span>
-      <span className={styles.modelCost}>{formatUsageCost(model, t)}</span>
+      <span className={styles.modelCost}>{formatUsageCost(model)}</span>
       <span className={styles.modelShare}>
         <span className={styles.shareTrack}>
           <span
@@ -379,9 +379,8 @@ export default function TokenUsagePage(): ReactElement {
 
         <section className={styles.metrics} aria-label={t('account.tokenUsageSummary')}>
           <article className={styles.metricGroup}>
-            <h2>{t('account.tokenUsageTokenGroup')}</h2>
+            <h2>{t('account.tokenUsageTotal')}</h2>
             <div className={styles.metricPrimary}>
-              <span>{t('account.tokenUsageTotal')}</span>
               <strong>{formatCompactTokenCount(locale, overview.totalTokens)}</strong>
             </div>
             <dl className={styles.metricDetails}>
@@ -394,21 +393,12 @@ export default function TokenUsagePage(): ReactElement {
                 <dd>{formatCompactTokenCount(locale, overview.outputTokens)}</dd>
               </div>
             </dl>
-            {hydrated && overview.unknownRequests > 0 && (
-              <p role="note">
-                {t('account.tokenUsageUnknownRequests', { count: overview.unknownRequests })}
-              </p>
-            )}
           </article>
 
           <article className={styles.metricGroup}>
             <h2>{t('account.tokenUsageBillingGroup')}</h2>
             <div className={styles.metricPrimary}>
-              <span className={styles.costLabel}>
-                {t('account.tokenUsageEstimatedCost')}
-                <em>{t('account.tokenUsageEstimateBadge')}</em>
-              </span>
-              <strong>{formatUsageCost(overview, t)}</strong>
+              <strong>{formatUsageCost(overview)}</strong>
             </div>
           </article>
         </section>

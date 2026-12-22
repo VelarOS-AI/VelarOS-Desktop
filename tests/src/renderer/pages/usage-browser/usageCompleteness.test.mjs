@@ -1,4 +1,4 @@
-// 用途：用量页、个人页与模型行区分未计价/部分费用/已知零，迟到补账从真实账本更新展示。
+// 用途：用量页、个人页与模型行直接展示可计算金额，区分未计价与已知零，迟到补账从真实账本更新展示。
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
@@ -12,10 +12,7 @@ const boundaryModules = {
   '@/contexts/GlobalMessageContext': `
     export function useGlobalMessage() { return window.usageProof.message }
   `,
-  '@/hooks/account/useAgentFeedback': `
-    export function useAgentFeedback() { return { disabled: true, opening: false,
-      open: () => window.usageProof.unexpected('agentFeedback.open') } }
-  `,
+  '@/hooks/chat/runtime/hooks/useChat': `export function useChatAppShell() { return { actions: {} } }`,
   '@/hooks/app/useDesktopUpdate': `
     export function useDesktopUpdateState() {
       return { phase: 'idle', channel: 'stable', currentVersion: 'test', targetVersion: null };
@@ -25,13 +22,15 @@ const boundaryModules = {
   `,
   '@/ipc': `
     export const rendererIpcAvailable = true;
+    export const rendererHostPlatform = 'linux';
+    export const resolveDroppedFilePath = () => '';
     export const rendererIpc = { app: { account: {
       getPublicModelCostCatalog: () => window.usageProof.requestCatalog(),
     } } };
   `,
 }
 
-test('usage consumers distinguish unknown and partial costs from real zero bills', {
+test('usage shows calculated amounts without extra notices and distinguishes unpriced from zero', {
   timeout: 60000,
 }, async () => {
   await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
@@ -43,16 +42,20 @@ test('usage consumers distinguish unknown and partial costs from real zero bills
     const profile = page.locator('[data-consumer="profile"]')
     const consumers = [tokens, profile]
     const waitCosts = async (text) => {
-      for (const consumer of consumers)
-        await consumer.getByText(text, { exact: true }).first().waitFor()
+      await tokens.locator('article').last().getByText(text, { exact: true }).waitFor()
+      await profile
+        .getByText(text, { exact: true })
+        .and(profile.locator('strong'))
+        .first()
+        .waitFor()
     }
     const noMissingUsage = async () => {
-      for (const consumer of consumers) assert.equal(await consumer.getByRole('note').count(), 0)
-    }
-    const missingUsage = async (text) => {
       for (const consumer of consumers) {
-        assert.equal(await consumer.getByRole('note').count(), 1)
-        assert.equal(await consumer.getByRole('note').textContent(), text)
+        assert.equal(await consumer.getByRole('note').count(), 0)
+        assert.doesNotMatch(
+          await consumer.innerText(),
+          /Known costs only|Partial cost|missing usage|仅计已知费用|部分费用|统计不完整/u
+        )
       }
     }
     const row = (label) =>
@@ -68,20 +71,20 @@ test('usage consumers distinguish unknown and partial costs from real zero bills
     await waitCosts('$0.00')
 
     await proof('setScenario', 'unpriced')
-    await waitCosts('Cost unknown')
-    await row('No Price Model').getByText('Cost unknown', { exact: true }).waitFor()
+    await waitCosts('—')
+    await row('No Price Model').getByText('—', { exact: true }).waitFor()
     await noMissingUsage()
     assert.equal(await profile.getByText('$0.00', { exact: true }).count(), 0)
 
     await proof('setScenario', 'missing')
-    await waitCosts('Cost unknown')
-    await missingUsage('Requests with missing usage: 1. Totals are incomplete.')
-    await row('GPT 5.5').getByText('Cost unknown', { exact: true }).waitFor()
+    await waitCosts('—')
+    await noMissingUsage()
+    await row('GPT 5.5').getByText('—', { exact: true }).waitFor()
 
     await proof('setScenario', 'partial')
-    await waitCosts('Partial cost: $2.00')
-    await row('GPT 5.5').getByText('Partial cost: $2.00', { exact: true }).waitFor()
-    await missingUsage('Requests with missing usage: 1. Totals are incomplete.')
+    await waitCosts('$2.00')
+    await row('GPT 5.5').getByText('$2.00', { exact: true }).waitFor()
+    await noMissingUsage()
     for (const consumer of consumers)
       assert.equal((await consumer.textContent()).includes('≥'), false)
 
@@ -101,18 +104,18 @@ test('usage consumers distinguish unknown and partial costs from real zero bills
     await noMissingUsage()
     await proof('setScenario', 'missing-zero')
     await waitCosts('$0.00')
-    await missingUsage('Requests with missing usage: 1. Totals are incomplete.')
+    await noMissingUsage()
     await proof('setScenario', 'empty')
     await waitCosts('$0.00')
     await noMissingUsage()
 
     await proof('setLocale', 'zh-CN')
     await proof('setScenario', 'partial')
-    await waitCosts('部分费用：$2.00')
-    await missingUsage('1 次请求缺少用量，统计不完整。')
+    await waitCosts('$2.00')
+    await noMissingUsage()
     await proof('setScenario', 'unpriced')
-    await waitCosts('费用未知')
-    await row('No Price Model').getByText('费用未知', { exact: true }).waitFor()
+    await waitCosts('—')
+    await row('No Price Model').getByText('—', { exact: true }).waitFor()
     await noMissingUsage()
     const state = await proof('snapshot')
     assert.deepEqual(state.notices, [])
@@ -176,6 +179,16 @@ test('usage dates follow local midnight and wakeups while explicit historical ra
     await proof('hydrate')
     await waitAllCosts('$6.00')
     await waitRange('Oct 1 – Oct 30')
+    for (const name of ['Day', 'Week', 'Month']) {
+      const tab = tokens.getByRole('button', { name, exact: true })
+      await tab.click()
+      assert.equal(await tab.getAttribute('aria-pressed'), 'true')
+      const appearance = await tab.evaluate((button) => {
+        const style = getComputedStyle(button)
+        return [style.borderTopWidth, style.boxShadow]
+      })
+      assert.deepEqual(appearance, ['0px', 'none'])
+    }
 
     await page.clock.fastForward(10 * 60_000 + 1_000)
     await waitRange('Oct 1 – Oct 31')

@@ -34,7 +34,8 @@
 
 .periodTabs :global(.velar-segmented-control-active),
 .periodTabs :global(.velar-segmented-control-active:hover) {
-  border-color: color-mix(in srgb, var(--primary) 18%, var(--border));
+  border: 0;
+  box-shadow: none;
   background: color-mix(in srgb, var(--primary) 9%, var(--background));
   color: var(--primary);
 }
@@ -66,10 +67,6 @@
   @apply mt-3 min-w-0;
 }
 
-.metricPrimary > span {
-  @apply text-[11px] text-muted-foreground;
-}
-
 .metricPrimary strong {
   @apply mt-1.5 block truncate text-foreground;
   font-size: clamp(24px, 2.5vw, 31px);
@@ -97,14 +94,6 @@
 
 .metricDetails dd {
   @apply mb-0 mt-1 truncate text-sm font-semibold tabular-nums text-foreground;
-}
-
-.costLabel {
-  @apply flex items-center gap-2;
-}
-
-.costLabel em {
-  @apply rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-normal not-italic text-muted-foreground;
 }
 
 .chartSection {
