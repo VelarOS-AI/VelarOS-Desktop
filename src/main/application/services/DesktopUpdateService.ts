@@ -16,6 +16,7 @@ import type {
   DesktopUpdateListener,
   DesktopUpdateTarget,
   ResolvedSoftwareReleaseCatalog,
+  SoftwareReleaseDownload,
 } from '../../domain/types/UpdatesTypes'
 import type { UpdateDownloadCache } from '../../infrastructure/storage/UpdateDownloadCache'
 
@@ -31,10 +32,7 @@ export interface SoftwareReleaseSource {
   }): Promise<ResolvedSoftwareReleaseCatalog>
 
   fetchSoftwareReleaseArtifact(
-    input: Pick<ResolvedSoftwareReleaseCatalog, 'baseUrl'> & {
-      readonly downloadPath: string
-      readonly channel: string
-    },
+    input: SoftwareReleaseDownload,
     init?: RequestInit
   ): Promise<Response>
 }
@@ -339,8 +337,7 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
         this.options.releases.fetchSoftwareReleaseArtifact(
           {
             baseUrl: releases.baseUrl,
-            downloadPath: artifact.downloadPath,
-            channel: releases.catalog.channel,
+            artifact,
           },
           init
         ),

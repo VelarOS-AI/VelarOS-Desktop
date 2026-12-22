@@ -95,6 +95,20 @@ export function validateReleaseCatalog(
   }
 }
 
+/** 仅允许已核验的当前稳定版通过固定公开发行库恢复下载。 */
+export function recoveryAssetUrl(artifact: CurrentSoftwareReleaseArtifact): Nullable<string> {
+  if (
+    artifact.channel !== 'stable' ||
+    artifact.softwareProduct !== 'desktop' ||
+    !artifact.isCurrent ||
+    !artifact.attestationVerified ||
+    !/^\d+\.\d+\.\d+$/u.test(artifact.version) ||
+    !/^[A-Za-z0-9][A-Za-z0-9._-]{0,255}$/u.test(artifact.fileName)
+  )
+    return null
+  return `https://github.com/VelarOS-AI/VelarOS-Releases/releases/download/desktop-v${artifact.version}/${artifact.fileName}`
+}
+
 /** 从封闭通道集合读取构建写入的值。 */
 export function resolveDesktopUpdateChannel(value: unknown): DesktopUpdateChannel {
   if (value === 'stable' || value === 'canary') return value

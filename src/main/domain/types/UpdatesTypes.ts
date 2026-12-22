@@ -22,6 +22,11 @@ export interface CurrentSoftwareReleaseArtifact {
   readonly downloadPath: string
 }
 
+export interface SoftwareReleaseDownload {
+  readonly baseUrl: string
+  readonly artifact: CurrentSoftwareReleaseArtifact
+}
+
 export interface CurrentSoftwareReleaseCatalog {
   readonly product: 'desktop'
   readonly channel: string

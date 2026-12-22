@@ -21,7 +21,10 @@ import {
   describeThisDevice,
   readMachineIdentifier,
 } from '../../infrastructure/native/AccountDevice'
-import { fetchThroughSystemProxy } from '../../infrastructure/native/SystemHttpTransport'
+import {
+  fetchCloudArtifact,
+  fetchThroughSystemProxy,
+} from '../../infrastructure/native/SystemHttpTransport'
 import { createFileSecureStorage } from '../../infrastructure/storage/FileSecureStorage'
 
 import { assembleProductAnalyticsConsent, productAnalyticsMetrics } from './RendererIntegration'
@@ -94,6 +97,7 @@ export function assembleAccount(deps: {
     tokens: cloudAccountStore,
     openExternal: (url) => shell.openExternal(url),
     fetch: fetchThroughSystemProxy,
+    fetchArtifact: fetchCloudArtifact,
     sessionAccess,
     isActivelyUsed: () =>
       BrowserWindow.getAllWindows().some((window) => !window.isDestroyed() && window.isFocused()) &&

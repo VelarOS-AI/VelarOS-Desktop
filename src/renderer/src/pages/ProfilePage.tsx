@@ -160,7 +160,6 @@ export default function ProfilePage(): ReactElement {
         setManualUpdateCheck('error')
         messageLatest.current.error({
           title: tLatest.current('account.profileUpdateCheckFailed'),
-          description: translateAppErrorMessage(locale, error),
         })
       })
   }
@@ -169,8 +168,8 @@ export default function ProfilePage(): ReactElement {
     void downloadDesktopUpdate().catch((error) => {
       Log.tag('ProfilePage').caught('manual Desktop update download failed', error)
       messageLatest.current.error({
-        title: tLatest.current('account.profileUpdateCheckFailed'),
-        description: translateAppErrorMessage(locale, error),
+        title: tLatest.current('sidebar.updateDownloadFailedTitle'),
+        description: tLatest.current('sidebar.updateDownloadFailedDescription'),
       })
     })
   }

@@ -55,7 +55,9 @@ import type {
 import type {
   CurrentSoftwareReleaseCatalog,
   ResolvedSoftwareReleaseCatalog,
+  SoftwareReleaseDownload,
 } from '../../domain/types/UpdatesTypes'
+import { recoveryAssetUrl } from '../../domain/rules/UpdatesRules'
 import type { JsonRequestOptions } from '../../infrastructure/HttpClient'
 import type { SessionAccessApi } from '../runtime/SessionAccess'
 import { CloudSessionState } from '../state/CloudSessionState'
@@ -85,6 +87,7 @@ export interface CloudAccountServiceOptions {
   readonly tokens: CloudAccountSessionStore
   readonly openExternal: (url: string) => Promise<void>
   readonly fetch?: typeof fetch
+  readonly fetchArtifact?: (url: string, init: RequestInit) => Promise<Response>
   readonly sessionAccess: SessionAccessApi
   readonly readDeviceMetadata: () => { deviceName?: string; devicePlatform: string }
   readonly prepareFeedback: (input: CloudFeedbackSubmission) => Promise<FormData>
@@ -126,7 +129,7 @@ export interface CloudAccountServiceApi {
     signal: AbortSignal
   ): Promise<Response>
   fetchSoftwareReleaseArtifact(
-    input: { readonly baseUrl: string; readonly downloadPath: string; readonly channel: string },
+    input: SoftwareReleaseDownload,
     init?: RequestInit
   ): Promise<Response>
   fetchManagedModel(input: string | URL | Request, init?: RequestInit): Promise<Response>
@@ -156,6 +159,7 @@ export class CloudAccountService implements CloudAccountServiceApi {
   readonly #tokens: CloudAccountSessionStore
   readonly #openExternal: (url: string) => Promise<void>
   readonly #fetch: typeof fetch
+  readonly #fetchArtifact: (url: string, init: RequestInit) => Promise<Response>
   readonly #sessionAccess: SessionAccessApi
   readonly #onAccountSnapshot: (snapshot: Nullable<CloudAccountSnapshot>) => void
   #publishedSnapshot: Nullable<CloudAccountSnapshot> = null
@@ -180,6 +184,7 @@ export class CloudAccountService implements CloudAccountServiceApi {
     this.#tokens = options.tokens
     this.#openExternal = options.openExternal
     this.#fetch = options.fetch ?? fetch
+    this.#fetchArtifact = options.fetchArtifact ?? this.#fetch
     this.#sessionAccess = options.sessionAccess
     this.#onAccountSnapshot = options.onAccountSnapshot ?? (() => undefined)
     this.#readDeviceMetadata = options.readDeviceMetadata
@@ -498,37 +503,78 @@ export class CloudAccountService implements CloudAccountServiceApi {
    * 所有通道先匿名请求，仅在 Cloud 明确要求登录时再使用会话；跳转下载不携带账户信息。
    */
   public async fetchSoftwareReleaseArtifact(
-    input: { readonly baseUrl: string; readonly downloadPath: string; readonly channel: string },
+    input: SoftwareReleaseDownload,
     init?: RequestInit
   ): Promise<Response> {
     const candidates = await this.#endpoints.candidates()
     if (!candidates.includes(input.baseUrl)) {
       throw new AppError('SECURITY', '更新下载源站不受信任。')
     }
-    if (!/^\/v1\/releases\/download\/[A-Za-z0-9._~%-]+$/u.test(input.downloadPath)) {
+    if (!/^\/v1\/releases\/download\/[A-Za-z0-9._~%-]+$/u.test(input.artifact.downloadPath)) {
       throw new AppError('SECURITY', '更新下载路径不受信任。')
     }
-    const target = `${input.baseUrl}${input.downloadPath}`
-    const publicHeaders = new Headers(init?.headers)
-    publicHeaders.delete('Authorization')
-    publicHeaders.delete('Cookie')
+    const target = `${input.baseUrl}${input.artifact.downloadPath}`
+    const headers = new Headers()
+    const requested = new Headers(init?.headers)
+    for (const name of ['Range', 'If-Range', 'Accept-Encoding']) {
+      const value = requested.get(name)
+      if (value) headers.set(name, value)
+    }
     const options: RequestInit = {
-      ...init,
+      signal: init?.signal,
       method: 'GET',
       credentials: 'omit',
       redirect: 'manual',
-      headers: publicHeaders,
+      headers,
     }
-    let response = await this.#fetch(target, options)
-    if (response.status === 401) {
-      await response.body?.cancel()
+    const recovery = recoveryAssetUrl(input.artifact)
+    let response: Response
+    try {
+      response = await this.#fetchArtifact(target, options)
+      if (response.status === 401) {
+        await response.body?.cancel()
+        return this.#authorizedDownload(target, options)
+      }
+      response = await this.#resolveReleaseRedirect(response, options)
+    } catch (error) {
       init?.signal?.throwIfAborted()
-      const lease = await this.#requireSession()
-      const headers = new Headers(publicHeaders)
-      headers.set('Authorization', `Bearer ${lease.session.accessToken}`)
-      response = await this.#fetch(target, { ...options, headers })
-      if (response.status === 401) await this.#throwAuthenticationError(response, lease, '更新下载')
+      if (!recovery || (error instanceof AppError && error.code !== 'NETWORK')) throw error
+      Log.tag('cloud-account').warn('更新请求失败，改用 GitHub 发行库', {
+        version: input.artifact.version,
+      })
+      return this.#recoverDownload(recovery, options)
     }
+    if (!response.ok) {
+      await response.body?.cancel()
+      if (recovery && response.status >= 500) return this.#recoverDownload(recovery, options)
+      throw new AppError('UNAVAILABLE', `更新产物下载失败：${response.status}`)
+    }
+    this.#endpoints.markHealthy(input.baseUrl)
+    return response
+  }
+
+  async #authorizedDownload(target: string, options: RequestInit): Promise<Response> {
+    options.signal?.throwIfAborted()
+    const lease = await this.#requireSession()
+    const headers = new Headers(options.headers)
+    headers.set('Authorization', `Bearer ${lease.session.accessToken}`)
+    const response = await this.#fetchArtifact(target, { ...options, headers })
+    if (response.status === 401) await this.#throwAuthenticationError(response, lease, '更新下载')
+    const download = await this.#resolveReleaseRedirect(response, options)
+    if (download.ok) return download
+    await download.body?.cancel()
+    throw new AppError('UNAVAILABLE', `Authorized download returned HTTP ${download.status}.`)
+  }
+
+  async #recoverDownload(url: string, options: RequestInit): Promise<Response> {
+    options.signal?.throwIfAborted()
+    const response = await this.#fetch(url, { ...options, redirect: 'follow' })
+    if (response.ok) return response
+    await response.body?.cancel()
+    throw new AppError('NETWORK', `GitHub release download returned HTTP ${response.status}.`)
+  }
+
+  async #resolveReleaseRedirect(response: Response, options: RequestInit): Promise<Response> {
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers.get('location') ?? ''
       await response.body?.cancel()
@@ -536,10 +582,6 @@ export class CloudAccountService implements CloudAccountServiceApi {
         throw new AppError('SECURITY', '更新产物重定向地址不受信任。')
       response = await this.#fetch(location, { ...options, redirect: 'follow' })
     }
-    if (!response.ok) {
-      throw new AppError('NETWORK', `更新产物下载失败：${response.status}`)
-    }
-    this.#endpoints.markHealthy(input.baseUrl)
     return response
   }
 
@@ -561,7 +603,7 @@ export class CloudAccountService implements CloudAccountServiceApi {
     )
       throw new AppError('SECURITY', 'Untrusted plugin download target')
     const accessToken = this.#state.session?.accessToken
-    let response = await this.#fetch(`${input.baseUrl}/v1/plugins/${input.file}`, {
+    let response = await this.#fetchArtifact(`${input.baseUrl}/v1/plugins/${input.file}`, {
       signal,
       credentials: 'omit',
       redirect: 'manual',

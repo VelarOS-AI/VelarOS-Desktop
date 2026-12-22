@@ -179,8 +179,7 @@ export class ReleaseFeedServer implements ReleaseFeedServerApi {
       const upstream = await this.source.fetchSoftwareReleaseArtifact(
         {
           baseUrl: this.releases.baseUrl,
-          downloadPath: artifact.downloadPath,
-          channel: this.releases.catalog.channel,
+          artifact,
         },
         {
           signal,

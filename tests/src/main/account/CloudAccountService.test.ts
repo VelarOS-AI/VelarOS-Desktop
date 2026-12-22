@@ -1641,6 +1641,91 @@ void describe('CloudAccountService startup request sharing', () => {
     await assert.rejects(service.submitFeedback(feedback), { code: 'AUTH' })
   })
 
+  const updateArtifact = {
+    id: 'artifact-1',
+    softwareProduct: 'desktop',
+    artifactRole: 'update-package',
+    format: 'zip',
+    version: '0.3.44',
+    channel: 'stable',
+    platform: 'darwin',
+    arch: 'arm64',
+    fileName: 'update.zip',
+    sha256: 'a'.repeat(64),
+    sizeBytes: 12,
+    signatureStatus: 'notarized',
+    attestationVerified: true,
+    isCurrent: true,
+    downloadPath: '/v1/releases/download/artifact-1',
+  } as const
+
+  void test('recovers a failed release handoff through the exact public asset without credentials', async () => {
+    const baseUrl = 'https://cloud.example.com/api'
+    for (const failure of ['redirect', 'gateway']) {
+      const requests: string[] = []
+      const service = createService(
+        async () => null,
+        async () => ({}),
+        (async (url, init) => {
+          requests.push(String(url))
+          assert.equal(init?.credentials, 'omit')
+          assert.equal(init?.redirect, 'follow')
+          const headers = new Headers(init?.headers)
+          assert.equal(headers.has('authorization'), false)
+          assert.equal(headers.has('cookie'), false)
+          assert.equal(headers.get('range'), 'bytes=5-')
+          return new Response('package', { status: 206 })
+        }) as typeof fetch,
+        {
+          fetchArtifact: async () => {
+            if (failure === 'redirect') throw new Error('Redirect was cancelled')
+            return new Response(null, { status: 502 })
+          },
+        }
+      )
+      const result = await service.fetchSoftwareReleaseArtifact(
+        { baseUrl, artifact: updateArtifact },
+        { headers: { Authorization: 'private', Cookie: 'private', Range: 'bytes=5-' } }
+      )
+      assert.equal(result.status, 206)
+      assert.deepEqual(requests, [
+        'https://github.com/VelarOS-AI/VelarOS-Releases/releases/download/desktop-v0.3.44/update.zip',
+      ])
+    }
+  })
+
+  void test('does not recover denied, revoked, cancelled or untrusted updates', async () => {
+    let recovered = false
+    const baseUrl = 'https://cloud.example.com/api'
+    for (const status of [401, 403, 404, 410, 302, 503]) {
+      const controller = new AbortController()
+      const service = createService(
+        async () => null,
+        async () => ({}),
+        (async () => {
+          recovered = true
+          return new Response('unexpected')
+        }) as typeof fetch,
+        {
+          fetchArtifact: async () => {
+            if (status === 503) controller.abort()
+            return new Response(null, {
+              status,
+              headers: { Location: 'https://invalid.example/file' },
+            })
+          },
+        }
+      )
+      await assert.rejects(
+        service.fetchSoftwareReleaseArtifact(
+          { baseUrl, artifact: updateArtifact },
+          { signal: controller.signal }
+        )
+      )
+    }
+    assert.equal(recovered, false)
+  })
+
   void test('public preview updates need no account and retain range headers', async () => {
     const requests: JsonRequestOptions[] = []
     const fetchImpl = (async (_input: string | URL | Request, init?: RequestInit) => {
@@ -1667,7 +1752,7 @@ void describe('CloudAccountService startup request sharing', () => {
     assert.equal(requests.length, 1)
     assert.equal(requests[0]?.headers?.Authorization, undefined)
     const result = await service.fetchSoftwareReleaseArtifact(
-      { channel: 'canary', baseUrl: catalog.baseUrl, downloadPath: '/v1/releases/download/test' },
+      { baseUrl: catalog.baseUrl, artifact: { ...updateArtifact, channel: 'canary' } },
       { headers: { Range: 'bytes=5-' } }
     )
     assert.equal(result.status, 206)
@@ -1744,8 +1829,7 @@ void describe('CloudAccountService startup request sharing', () => {
     })
     const response = await service.fetchSoftwareReleaseArtifact({
       baseUrl: 'https://cloud.example.com/api',
-      downloadPath: '/v1/releases/download/artifact-1',
-      channel: 'canary',
+      artifact: { ...updateArtifact, channel: 'canary' },
     })
 
     assert.equal(response.status, 200)

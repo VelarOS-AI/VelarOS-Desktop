@@ -204,7 +204,7 @@ function createReleaseSource(
       requestedChannels.push(request.channel)
       return catalog
     },
-    fetchSoftwareReleaseArtifact: async ({ downloadPath }) => {
+    fetchSoftwareReleaseArtifact: async ({ artifact: { downloadPath } }) => {
       const body = bodies.get(downloadPath)
       assert.ok(body)
       return new Response(body)
@@ -912,7 +912,7 @@ void test('service resumes real HTTP cache after pause and restart, then feeds o
       releases: {
         getCurrentSoftwareReleases: async () => releases,
         fetchSoftwareReleaseArtifact: (input, init) =>
-          input.downloadPath === packageArtifact.downloadPath
+          input.artifact.downloadPath === packageArtifact.downloadPath
             ? fetch(`http://127.0.0.1:${address.port}/package`, init)
             : source.fetchSoftwareReleaseArtifact(input, init),
       },
@@ -995,7 +995,7 @@ for (const mode of ['recovers', 'exhausted', 'pause-retry', 'bad-hash'] as const
           },
         }),
         fetchSoftwareReleaseArtifact: (input, init) =>
-          input.downloadPath === packageArtifact.downloadPath
+          input.artifact.downloadPath === packageArtifact.downloadPath
             ? fetch(`http://127.0.0.1:${address.port}/package`, init)
             : source.fetchSoftwareReleaseArtifact(input, init),
       },

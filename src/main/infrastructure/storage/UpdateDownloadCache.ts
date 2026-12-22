@@ -54,6 +54,7 @@ export class UpdateDownloadCache {
         const headers: Record<string, string> = { 'Accept-Encoding': 'identity' }
         if (offset > 0) headers.Range = `bytes=${offset}-`
         const response = await fetchArtifact({ signal, headers }).catch((error: unknown) => {
+          if (error instanceof AppError) throw error
           throw new AppError('NETWORK', AppError.getMessage(error), error)
         })
         try {
