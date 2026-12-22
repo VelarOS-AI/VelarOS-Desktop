@@ -1,9 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { cp, lstat, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
-import { basename, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 import type { FeatureDefinition } from '@velaros/ipc'
-import { load } from 'js-yaml'
+import { JSON_SCHEMA, load } from 'js-yaml'
 import { z } from 'zod'
 
 import { isEmpty, isPresent } from '@velaros-ai/velaros/core'
@@ -13,6 +13,7 @@ import { CodexSkillMetadataSchema, FeatureDefinitionSchema } from '../../domain/
 import { PluginManifestSchema } from '../../domain/rules/PluginRules'
 
 import { FeatureArchive } from './FeatureArchive'
+import { indexSkillDocuments } from './SkillDocuments'
 
 const RuntimeSchema = z
   .object({
@@ -52,6 +53,18 @@ function isOutsideDirectory(directory: string, target: string): boolean {
   return path === '..' || path.startsWith(`..${sep}`) || isAbsolute(path)
 }
 
+// 暂存目录可能尚未创建。沿已存在的祖先解析别名，再检查真实目录边界。
+async function stagingPath(path: string): Promise<string> {
+  try {
+    return await realpath(path)
+  } catch (error) {
+    const parent = dirname(path)
+    if (parent === path || !z.object({ code: z.literal('ENOENT') }).safeParse(error).success)
+      throw error
+    return join(await stagingPath(parent), basename(path))
+  }
+}
+
 async function optionalText(path: string): Promise<Nullable<string>> {
   try {
     const info = await lstat(path)
@@ -85,7 +98,8 @@ export class FeatureImport {
 
   public async prepare(
     path: string,
-    signal: AbortSignal
+    signal: AbortSignal,
+    format?: 'codex'
   ): Promise<{
     directory: string
     definition: FeatureDefinition
@@ -94,19 +108,26 @@ export class FeatureImport {
     signal.throwIfAborted()
     const source = await realpath(resolve(path))
     const stat = await lstat(source)
+    if (
+      format === 'codex' &&
+      (!stat.isDirectory() || !(await optionalText(join(source, 'SKILL.md'))))
+    )
+      throw new AppError('VALIDATION', 'Select a Codex skill folder containing SKILL.md')
     const archive = stat.isFile() && ['.zip', '.skill'].includes(extname(source).toLowerCase())
     if (
+      !format &&
       stat.isDirectory() &&
       !(await optionalText(join(source, 'feature.json'))) &&
       !(await optionalText(join(source, 'plugin.json'))) &&
       !(await optionalText(join(source, 'package.json'))) &&
-      !(await optionalText(join(source, 'SKILL.md')))
+      !(await optionalText(join(source, 'SKILL.md'))) &&
+      !(await indexSkillDocuments(source, 'global', signal)).length
     )
       throw new AppError(
         'VALIDATION',
         'Feature directory requires feature.json, SKILL.md or a runtime package'
       )
-    const directory = join(this.stagingRoot, randomUUID())
+    const directory = join(await stagingPath(resolve(this.stagingRoot)), randomUUID())
     if (!isOutsideDirectory(source, directory))
       throw new AppError('VALIDATION', 'Feature staging directory cannot be inside the source')
     await mkdir(directory, { recursive: true })
@@ -127,7 +148,8 @@ export class FeatureImport {
           await cp(source, join(directory, basename(source)))
         }
       } else if (stat.isDirectory()) {
-        await cp(source, directory, {
+        // Codex 的脚本包、清单及资源按原布局留在子目录，宿主只编译自己的说明入口。
+        await cp(source, format === 'codex' ? join(directory, 'codex') : directory, {
           recursive: true,
           filter: async (entry) => {
             signal.throwIfAborted()
@@ -141,7 +163,13 @@ export class FeatureImport {
         })
       } else throw new AppError('VALIDATION', 'Feature source must be a regular file or directory')
       signal.throwIfAborted()
-      const definition = await this.convert(content, source, stat.isFile() && !archive)
+      const definition = await this.convert(
+        content,
+        source,
+        stat.isFile() && !archive,
+        signal,
+        format
+      )
       await writeFile(join(content, 'feature.json'), JSON.stringify(definition))
       await writeFile(
         join(content, 'feature-import.json'),
@@ -161,7 +189,9 @@ export class FeatureImport {
   private async convert(
     directory: string,
     source: string,
-    singleFile: boolean
+    singleFile: boolean,
+    signal: AbortSignal,
+    format?: 'codex'
   ): Promise<FeatureDefinition> {
     const native = await optionalText(join(directory, 'feature.json'))
     const plugin = await optionalText(join(directory, 'plugin.json'))
@@ -193,17 +223,46 @@ export class FeatureImport {
       return definition
     }
     const instructions =
-      pkg?.agentSkill?.instructions ?? (singleFile ? basename(source) : 'SKILL.md')
+      format === 'codex'
+        ? 'codex/SKILL.md'
+        : (pkg?.agentSkill?.instructions ?? (singleFile ? basename(source) : 'SKILL.md'))
     this.checkPath(instructions)
     const markdown = await optionalText(join(directory, instructions))
+    if (!markdown && !pkg && !singleFile) {
+      const documents = await indexSkillDocuments(directory, 'global', signal)
+      if (documents.length) {
+        const id = 'import-' + createHash('sha256').update(source).digest('hex').slice(0, 24)
+        const definition = FeatureDefinitionSchema.parse({
+          schemaVersion: 1,
+          id,
+          name: basename(source, extname(source)),
+          description: documents
+            .map((item) => item.name)
+            .join(' · ')
+            .slice(0, 4096),
+          version: '0.0.0',
+          source: 'markdown',
+          instructions: 'FEATURE-SKILLS.md',
+        })
+        await writeFile(
+          join(directory, 'FEATURE-SKILLS.md'),
+          documents.map((item) => '- ' + item.name + ' (' + item.path + ')').join('\n'),
+          { flag: 'wx' }
+        )
+        await this.writePackage(directory, definition, null)
+        return definition
+      }
+    }
     if (!markdown && !pkg?.agentSkill)
       throw new AppError(
         'VALIDATION',
         'Feature directory requires feature.json, SKILL.md or an agentSkill package'
       )
     const header = markdown?.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u)?.[1]
-    const fields = HeaderSchema.parse(header ? load(header) : {})
-    const codexText = await optionalText(join(directory, 'agents', 'openai.yaml'))
+    const fields = HeaderSchema.parse(header ? load(header, { schema: JSON_SCHEMA }) : {})
+    const codexText = await optionalText(
+      join(directory, format === 'codex' ? 'codex' : '', 'agents', 'openai.yaml')
+    )
     const codex = codexText ? CodexSkillMetadataSchema.parse(load(codexText)) : null
     const name = fields.name ?? basename(source, singleFile ? extname(source) : undefined)
     const fallbackId = `import-${createHash('sha256').update(source).digest('hex').slice(0, 24)}`
@@ -224,7 +283,7 @@ export class FeatureImport {
       version: pkg?.version ?? '0.0.0',
       prompt: codex?.interface?.default_prompt ?? '',
       instructions: markdown ? instructions : undefined,
-      source: codex ? 'codex' : pkg ? 'native' : 'markdown',
+      source: format || codex ? 'codex' : pkg ? 'native' : 'markdown',
       toolDependencies: codex?.dependencies?.tools?.map((tool) => JSON.stringify(tool)) ?? [],
       diagnostics: codex?.dependencies?.tools?.length
         ? ['Codex tool dependencies require matching configured host tools.']

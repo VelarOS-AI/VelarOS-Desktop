@@ -50,6 +50,7 @@ import { createEnvironmentRegistry } from '@velaros-ai/velaros/act/system'
 import type { ContextSourcePort, ContextStorage } from '@velaros-ai/velaros/context'
 import { localContextStorage } from '@velaros-ai/velaros/context/node'
 import {
+  Log,
   isBoolean,
   isNonBlankString,
   isPlainObject,
@@ -253,11 +254,7 @@ export class WorkspaceSession {
             implementation: featuresOperations,
             instanceId: options.sessionId,
             context: (call): FeaturesOperationContext => ({
-              features: features.host(
-                shellRoot,
-                contexts.get(call.invocation.sessionId).skills!,
-                contexts.get(call.invocation.sessionId).selected
-              ),
+              features: contexts.get(call.invocation.sessionId).featureHost!,
               abortSignal: call.signal,
               recordEffect: call.recordEffect,
               authorize: (operation, input, signal) =>
@@ -478,10 +475,10 @@ export class WorkspaceSession {
           : []
       options.assertCurrent()
       options.signal.throwIfAborted()
-      // 能力合同全量挂载；默认引用只负责当前执行会话的初始上下文。
+      // 声明宿主能力的 Skill 保留其逐次授权和激活包装。独立业务入口继续由宿主装配。
       const mountedModules = [
         ...new Map(
-          [...skillModules, ...modules, ...Object.values(hostModules)].map((module) => [
+          [...Object.values(hostModules), ...skillModules, ...modules].map((module) => [
             module.binding.moduleId,
             module,
           ])
@@ -581,11 +578,33 @@ export class WorkspaceSession {
         },
       })
       // 协作人选随会话变化。优先保留有专长的人员，默认 worker 已由平台入口提供。
-      const collaborators = profiles.filter(
-        ({ id }) => id !== 'worker' && id !== options.person?.id
-      )
-      runtime.registerWorkflow('desktop.people', ({ audience, language }) => {
+      const collaborators = contexts
+        .participants()
+        .filter((person) => person.id !== options.person?.id)
+      const specialties = new Map<string, readonly string[]>()
+      if (features)
+        for (const person of collaborators) {
+          if (specialties.has(person.templateId)) continue
+          try {
+            const documents = await features.personalSkills(person.templateId, options.signal)
+            specialties.set(
+              person.templateId,
+              documents.map((item) => item.name)
+            )
+          } catch (error) {
+            options.signal.throwIfAborted()
+            Log.tag('WorkspaceSession').warn('协作者技能目录不可用，保留其专业介绍', error)
+          }
+        }
+      runtime.registerWorkflow('desktop.people', async ({ audience, language }, signal) => {
         if (audience !== 'main' || !collaborators.length) return []
+        const installed = new Map(
+          (skills && features ? await features.available(skills) : []).map(({ manifest }) => [
+            manifest.name,
+            manifest.description,
+          ])
+        )
+        signal.throwIfAborted()
         const when = {
           zh: '可与主线并行且有独立验收条件时，按专长选协作者，默认 worker',
           en: 'Choose a collaborator by expertise for independent parallel deliverables. Default to worker.',
@@ -596,15 +615,51 @@ export class WorkspaceSession {
             stage: 'execute',
             when: when[language],
             use: { module: 'velaros:agents', operation: 'start' },
-            resources: collaborators.map(({ id, name, description }) => ({
-              id,
-              summary: `${name}: ${description}`,
-              input: { profile: id },
-            })),
+            resources: collaborators.map((person) => {
+              const names = specialties.get(person.templateId) ?? []
+              const defaults = person.configuration.capabilities.filter((id) => installed.has(id))
+              const summary = [
+                person.name,
+                person.specialty,
+                ...names,
+                ...defaults,
+                ...person.tags,
+                person.description,
+                ...defaults.map((id) => installed.get(id)),
+              ]
+                .filter(Boolean)
+                .join(' · ')
+              return { id: person.id, summary, input: { profile: person.id } }
+            }),
           },
         ]
       })
-      runtime.registerWorkflow('desktop.builtins', createConversationBuiltinWorkflow())
+      if (skills && features)
+        runtime.registerWorkflow('desktop.features', async ({ sessionId, language }, signal) => {
+          const host = contexts.get(sessionId).featureHost
+          if (!host) return []
+          const resources = (await host.discover(signal)).map(
+            ({ id, summary, default: preferred }) => ({
+              id,
+              summary,
+              default: preferred,
+              input: { id },
+            })
+          )
+          if (!resources.length) return []
+          return [
+            {
+              id: 'installed',
+              stage: 'investigate',
+              when:
+                language === 'zh'
+                  ? '任务匹配能力或技能时，按 id 加载说明'
+                  : 'Load by id when a Feature or skill fits the task',
+              use: { module: VelarFeaturesModule.specifier, operation: 'load' },
+              resources,
+            },
+          ]
+        })
       runtime.registerWorkflow('desktop.sandbox', ({ language }) => [
         {
           id: 'rehearse',
@@ -620,6 +675,7 @@ export class WorkspaceSession {
               : 'With a process isolation backend, create a rehearsal, then run and diff. Review before applying, and discard when finished.',
         },
       ])
+      runtime.registerWorkflow('desktop.builtins', createConversationBuiltinWorkflow())
       runtime.registerWorkflow('desktop.visualization', conversationVisualizationWorkflow)
       runtime.registerWorkflow('desktop.browser', ({ audience, language }) => [
         {
@@ -656,35 +712,6 @@ export class WorkspaceSession {
           use: { module: 'velaros:external-browser', operation: 'open' },
         },
       ])
-      if (skills && features)
-        runtime.registerWorkflow('desktop.features', async ({ sessionId, language }, signal) => {
-          const sessionSkills = contexts.get(sessionId).skills
-          if (!sessionSkills) return []
-          const installed = new Map(
-            (await features.runtime.list()).map((item) => [item.manifest.name, item.generation])
-          )
-          signal.throwIfAborted()
-          const resources = sessionSkills.catalog
-            .filter(({ manifest, generation }) => installed.get(manifest.name) === generation)
-            .map(({ manifest }) => ({
-              id: manifest.name,
-              summary: manifest.description,
-              input: { id: manifest.name },
-            }))
-          if (!resources.length) return []
-          return [
-            {
-              id: 'installed',
-              stage: 'investigate',
-              when:
-                language === 'zh'
-                  ? '本轮任务匹配已安装 Feature 时'
-                  : 'When an installed Feature fits the task',
-              use: { module: VelarFeaturesModule.specifier, operation: 'load' },
-              resources,
-            },
-          ]
-        })
       if (this.dependencies.mediaCatalog && options.generateMedia)
         runtime.registerWorkflow(
           'desktop.media',

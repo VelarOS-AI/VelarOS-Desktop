@@ -95,13 +95,14 @@ class MainComposition {
     })
 
     const peopleDirectory = join(storagePathService.getDataRootDir(), 'storage', 'people')
+    const imported = new PersonTemplateStore(
+      join(peopleDirectory, 'templates'),
+      new GitHubPersonRepository(fetchThroughSystemProxy)
+    )
     const people = new PeopleService({
       store: new PeopleStore(peopleDirectory),
       templates: { list: () => account.cloudAccountService.listPersonTemplates() },
-      imported: new PersonTemplateStore(
-        join(peopleDirectory, 'templates'),
-        new GitHubPersonRepository(fetchThroughSystemProxy)
-      ),
+      imported,
     })
 
     // 浏览器运行时一个进程一份；空间概览里的站点上下文从它读。
@@ -176,7 +177,8 @@ class MainComposition {
       skills,
       new FeatureImport(join(featureDirectory, 'staging')),
       pluginStore,
-      account.cloudAccountService
+      account.cloudAccountService,
+      imported
     )
     const { conversationRuntime, scheduledTasks } = assembleConversation({
       history: chatStateStore,

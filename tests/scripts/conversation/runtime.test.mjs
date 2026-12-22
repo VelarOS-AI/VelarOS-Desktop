@@ -111,7 +111,52 @@ test('child Person binding survives storage reopen and rejects identity replacem
   })
 })
 
-test('project binding selects the Feature and Person defaults preload its instructions', {
+test('纯说明安装保持执行上下文，下一轮从本轮目录加载新内容', async (t) => {
+  const f = await fixture(t, async function* (input, _signal, call) {
+    if (call === 2)
+      yield {
+        type: 'text',
+        text: execute(
+          input,
+          `import {load} from 'velaros:features';console.log((await load({id:'doc-only'})).instructions)`
+        ),
+      }
+    else yield { type: 'text', text: done(input, 'ok') }
+    yield { type: 'finish', reason: 'stop' }
+  })
+  const port = f.runtime.resolve('session')
+  const first = port.submit(request(f.workspace, '第一次'))
+  await first.accepted
+  await first.completed
+  const initial = await f.runtime.debugTrace('session')
+  const path = join(f.workspace, 'doc-only.md')
+  await writeFile(path, '---\nname: doc-only\ndescription: Example\n---\nPLUGIN_LOADED_LAZILY')
+  await f.options.features.install({ path, requestId: crypto.randomUUID() })
+  const second = port.submit(request(f.workspace, '再读一次'))
+  await second.accepted
+  await second.completed
+  assert.match(JSON.stringify(f.frames), /PLUGIN_LOADED_LAZILY/)
+  assert.equal((await f.runtime.debugTrace('session')).contextId, initial.contextId)
+  assert.ok(initial.contextId)
+})
+
+test('removed Person defaults are diagnosed without blocking the conversation', async (t) => {
+  const f = await fixture(
+    t,
+    async function* (input) {
+      assert.match(input.instructions, /本轮未安装的人员默认能力.*absent-feature/u)
+      yield { type: 'text', text: done(input, '已完成') }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    { fixtureCapabilities: ['absent-feature'] }
+  )
+  const run = f.runtime.resolve('session').submit(request(f.workspace))
+  await run.accepted
+  await run.completed
+  assert.equal(f.events.at(-1).payload.kind, 'done')
+})
+
+test('project binding and Person defaults prioritize the Feature without resident instructions', {
   timeout: 30000,
 }, async (t) => {
   let phase
@@ -123,7 +168,7 @@ test('project binding selects the Feature and Person defaults preload its instru
     t,
     async function* (input) {
       const selected = hasProject || hasPerson
-      assert.equal(input.instructions.split(heading).length - 1, Number(hasPerson))
+      assert(!input.instructions.includes(heading))
       yield {
         type: 'text',
         text:
@@ -175,7 +220,7 @@ test('Person 可视化说明首选在最终答复直接展示 Mermaid', { timeou
     async function* (input, _signal, call) {
       if (call === 1) {
         // 以当前可视化 Skill 的措辞为准；提示词改版后这里跟着改。
-        assert.match(input.instructions, /根据用户要求和讲解内容选择合适的呈现方式/u)
+        assert.doesNotMatch(input.instructions, /根据用户要求和讲解内容选择合适的呈现方式/u)
         yield {
           type: 'text',
           text: execute(
@@ -272,7 +317,7 @@ test('basic execution and Person defaults ignore an unrelated invalid display de
   await personRun.accepted
   await personRun.completed
   assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-8)))
-  assert.match(f.frames.at(-1).instructions, /## 确认项目与执行位置/u)
+  assert.doesNotMatch(f.frames.at(-1).instructions, /## 确认项目与执行位置/u)
   await assert.rejects(f.options.features.catalog(), SyntaxError)
 })
 
@@ -1316,7 +1361,11 @@ test('child recruits an existing Person with independent skill and memory contex
     ...rootPerson,
     id: childId,
     name: '江禾',
-    configuration: { ...rootPerson.configuration, instructions: 'CHILD_SKILL_CONTEXT' },
+    configuration: {
+      ...rootPerson.configuration,
+      instructions: 'CHILD_SKILL_CONTEXT',
+      capabilities: ['@velaros-ai/skill-office', 'missing-specialty'],
+    },
   }
   const reads = []
   const writes = []
@@ -1334,6 +1383,8 @@ test('child recruits an existing Person with independent skill and memory contex
           [childId]
         )
         assert.equal(people.resourcesTotal, 1)
+        assert.match(people.resources[0].summary, /skill-office/)
+        assert.doesNotMatch(people.resources[0].summary, /missing-specialty|CHILD_SKILL_CONTEXT/)
         assert(!input.instructions.includes('CHILD_SKILL_CONTEXT'))
         yield {
           type: 'text',
@@ -4946,7 +4997,7 @@ test('Desktop builtin Office and Computer Use follow Person capabilities and laz
     JSON.stringify(f.events.filter((event) => event.kind === 'conversation-script'))
   )
   assert.match(JSON.stringify(f.frames[1]), /BUILTIN-SKILL-PROOF/u)
-  assert.equal(f.frames[0].instructions.split('# Cua 桌面操作').length - 1, 1)
+  assert.doesNotMatch(f.frames[0].instructions, /# Cua 桌面操作/u)
   assert.doesNotMatch(f.frames[0].instructions, /velaros:computer|screenshotWindow|typeText\(/)
 })
 

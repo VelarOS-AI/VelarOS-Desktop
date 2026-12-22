@@ -10,6 +10,7 @@ import { isEmpty } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { FeatureArchiveLimits } from '../../domain/rules/FeatureRules'
+import { skillFolders } from './SkillDocuments'
 
 interface ZipExtractionOptions {
   readonly limits: { archiveBytes: number; expandedBytes: number; files: number }
@@ -35,6 +36,14 @@ export class FeatureArchive {
           (entry) =>
             entry.isFile() &&
             ['feature.json', 'plugin.json', 'package.json', 'SKILL.md'].includes(entry.name)
+        )
+      )
+        return directory
+      if (
+        entries.some(
+          (entry) =>
+            entry.isDirectory() &&
+            skillFolders.some((folder) => folder.split('/')[0] === entry.name)
         )
       )
         return directory

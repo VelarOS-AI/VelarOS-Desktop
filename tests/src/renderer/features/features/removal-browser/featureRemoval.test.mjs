@@ -12,7 +12,8 @@ const fixturePath = '/tests/src/renderer/features/features/removal-browser/index
 const boundaryModules = {
   '@/ipc': `
     export const resolveDroppedFilePath = () => '';
-    export const rendererIpc = { settings: {
+    export const rendererIpc = { system:{pickDirectory:()=>window.featureRemovalProof.request('pick')},settings: {
+      installFeature: input=>window.featureRemovalProof.request('install',input),
       listFeatures: () => window.featureRemovalProof.request('list'),
       readFeatureInstructions: selection => window.featureRemovalProof.request('instructions', selection),
       onFeaturesChanged: listener => window.featureRemovalProof.subscribe(listener),
@@ -74,6 +75,20 @@ test('Feature cards open versioned details and keep uninstall consent tied to th
 
       const initial = await next('list', () => proof('mount'))
       await complete(initial, { catalog: 'installed' })
+      const pick = () => page.getByRole('button', { name: 'Import Codex skill' }).click()
+      const cancelled = await next('pick', pick)
+      const refresh = await next('list', () => complete(cancelled, { directory: null }))
+      await complete(refresh, {})
+      assert.ok(!(await snapshot()).requests.some((item) => item.method === 'install'))
+      const selected = await next('pick', pick)
+      const directory = '/home/me/.agents/skills/review'
+      const install = await next('install', () => complete(selected, { directory }))
+      const request = (await snapshot()).requests[install].input
+      assert.equal(request.codexDirectory, directory)
+      assert.equal(request.allowDependencyScripts, false)
+      assert.ok(request.requestId)
+      const installed = await next('list', () => complete(install, {}))
+      await complete(installed, {})
       const capture = async (filename) => {
         const directory = process.env.VELAROS_TEST_SCREENSHOT_DIR
         if (!directory) return

@@ -11,6 +11,7 @@ export type DesktopFeature = FeatureSummary
 export interface FeatureInstallRequest {
   requestId: string
   path?: string
+  codexDirectory?: string
   distributionId?: string
   allowDependencyScripts?: boolean
 }

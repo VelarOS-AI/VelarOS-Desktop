@@ -93,6 +93,8 @@ export class ConversationAnalytics {
       if (this.once(`call:${invocation.id}`)) {
         const feature = FeatureCounters[invocation.summary.moduleId]
         if (feature) this.count(feature)
+        else if (/^(?:feature|skill):/u.test(invocation.summary.moduleId))
+          this.count('features.skills')
       }
       this.invocations.set(invocation.id, invocation.summary.status)
     }

@@ -1,4 +1,4 @@
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 
 import type {
   DesktopFeature,
@@ -18,7 +18,23 @@ import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 import { PluginDistributionSchema, PluginLimits } from '../../domain/rules/PluginRules'
 import { readFeatureDefinition } from '../../infrastructure/storage/FeatureDefinitionFile'
 import type { FeatureImport } from '../../infrastructure/storage/FeatureImport'
+import type { PersonTemplateStore } from '../../infrastructure/storage/PersonTemplateStore'
+import {
+  indexSkillDocuments,
+  type SkillDocument,
+} from '../../infrastructure/storage/SkillDocuments'
 import type { PluginStore } from '../../infrastructure/storage/PluginStore'
+
+interface SkillResource {
+  id: string
+  scope: SkillDocument['scope']
+  summary: string
+  default?: boolean
+}
+
+export interface SessionFeatureHost extends FeatureHost {
+  discover(signal: AbortSignal): Promise<readonly SkillResource[]>
+}
 
 interface FeatureDistributionSource {
   getPluginManifest(): Promise<{ baseUrl: string; value: unknown }>
@@ -40,6 +56,7 @@ export class FeatureService {
   private readonly pending = new Map<string, AbortController>()
   private readonly mutations = new Set<Promise<unknown>>()
   private readonly definitions = new Map<string, FeatureDefinition>()
+  private readonly bundledSkills = new Map<string, readonly SkillDocument[]>()
   private currentCatalog: FeatureCatalogSnapshot = { request: 0, records: [], features: [] }
   private catalogRequest = 0
   private disposed = false
@@ -48,7 +65,8 @@ export class FeatureService {
     public readonly runtime: SkillRegistryApi,
     private readonly importer: FeatureImport,
     private readonly archives: PluginStore,
-    private readonly distribution: FeatureDistributionSource
+    private readonly distribution: FeatureDistributionSource,
+    private readonly templates?: Pick<PersonTemplateStore, 'skills'>
   ) {}
 
   public subscribe(listener: () => void): () => void {
@@ -155,9 +173,10 @@ export class FeatureService {
 
   private async installSource(
     request: SkillInstallRequest,
-    signal: AbortSignal
+    signal: AbortSignal,
+    format?: 'codex'
   ): Promise<DesktopFeature> {
-    const prepared = await this.importer.prepare(request.directory, signal)
+    const prepared = await this.importer.prepare(request.directory, signal, format)
     try {
       const definition = prepared.definition
       if (
@@ -206,7 +225,13 @@ export class FeatureService {
     this.pending.set(request.requestId, controller)
     try {
       await this.mutate(async () => {
-        if (request.path)
+        if (request.codexDirectory)
+          await this.installSource(
+            { directory: request.codexDirectory, allowDependencyScripts: false },
+            controller.signal,
+            'codex'
+          )
+        else if (request.path)
           await this.installSource(
             { directory: request.path, allowDependencyScripts: request.allowDependencyScripts },
             controller.signal
@@ -313,27 +338,138 @@ export class FeatureService {
     await this.runtime.collect()
   }
 
+  /** 只交付会话快照与当前安装库共同持有的代次。 */
+  public async available(session: SkillSessionApi): Promise<readonly SkillRecord[]> {
+    const generations = new Map(
+      session.catalog.map((item) => [item.manifest.name, item.generation])
+    )
+    return (await this.runtime.list()).filter(
+      (item) => generations.get(item.manifest.name) === item.generation
+    )
+  }
+
+  public async personalSkills(
+    templateId: string,
+    signal: AbortSignal
+  ): Promise<readonly SkillDocument[]> {
+    return this.templates?.skills(templateId, signal) ?? []
+  }
+
+  /** 目录归执行上下文持有。人员、项目仅提供 Markdown，包内子项仍走父包的租约。 */
+  public async sessionHost(
+    cwd: string,
+    session: SkillSessionApi,
+    selection: readonly FeatureSelection[],
+    projects: readonly string[],
+    signal: AbortSignal,
+    templateId?: string
+  ): Promise<SessionFeatureHost> {
+    const documents = templateId ? [...(await this.personalSkills(templateId, signal))] : []
+    for (const root of projects)
+      documents.push(...(await indexSkillDocuments(root, 'project', signal)))
+    const generations = new Set(session.catalog.map((record) => record.generation))
+    for (const generation of this.bundledSkills.keys())
+      if (!generations.has(generation)) this.bundledSkills.delete(generation)
+    for (const record of session.catalog) {
+      if (record.builtin) continue
+      let nested = this.bundledSkills.get(record.generation)
+      if (!nested) {
+        nested = await indexSkillDocuments(record.directory, 'global', signal, record.manifest.name)
+        signal.throwIfAborted()
+        this.bundledSkills.set(record.generation, nested)
+      }
+      documents.push(
+        ...nested.filter((doc) => doc.path !== record.manifest.contribution.instructions)
+      )
+    }
+    return this.host(cwd, session, selection, documents)
+  }
+
   public host(
     cwd: string,
     session: SkillSessionApi,
-    selection: readonly FeatureSelection[] = []
-  ): FeatureHost {
+    selection: readonly FeatureSelection[] = [],
+    documents: readonly SkillDocument[] = []
+  ): SessionFeatureHost {
+    const byId = new Map(documents.map((doc) => [doc.id, doc]))
+    const preferred = new Map(selection.map(({ id }, index) => [id, index]))
     return {
       selection,
+      discover: async (signal) => {
+        const available = await this.available(session)
+        signal.throwIfAborted()
+        const installed = new Set(available.map((item) => item.manifest.name))
+        const resources: SkillResource[] = available.map(({ manifest }) => ({
+          id: manifest.name,
+          summary: manifest.description,
+          scope: 'global',
+          ...(preferred.has(manifest.name) ? { default: true } : {}),
+        }))
+        resources.sort(
+          (a, b) =>
+            (preferred.get(a.id) ?? preferred.size) - (preferred.get(b.id) ?? preferred.size)
+        )
+        for (const doc of byId.values()) {
+          if (doc.owner && !installed.has(doc.owner)) continue
+          resources.push({
+            id: doc.id,
+            scope: doc.scope,
+            summary: doc.summary,
+            ...(doc.owner && preferred.has(doc.owner) ? { default: true } : {}),
+          })
+        }
+        return resources
+      },
       // 设置页保留可安装条目，模型目录只列当前安装的能力。
-      list: async () => (await this.catalog()).filter((feature) => feature.installed),
+      list: async () =>
+        structuredClone(
+          await Promise.all(
+            (await this.available(session)).map((record) => this.readInstalledFeature(record))
+          )
+        ),
       load: async ({ id }, signal) => {
-        const record = await session.activate(id, signal)
+        signal.throwIfAborted()
+        const doc = byId.get(id)
+        if (doc && !doc.owner) {
+          const instructions = await this.importer.readInstructions(doc.root, doc.path)
+          signal.throwIfAborted()
+          return {
+            feature: {
+              schemaVersion: 1,
+              id,
+              name: doc.name,
+              description: doc.summary,
+              version: '0.0.0',
+              source: 'markdown',
+              prompt: '',
+              instructions: doc.path,
+              diagnostics: [],
+              toolDependencies: [],
+              generation: null,
+              installed: false,
+              builtin: false,
+              grants: [],
+            },
+            directory: dirname(join(doc.root, doc.path)),
+            instructions,
+          }
+        }
+        const name = doc?.owner ?? id
+        const record = await session.activate(name, signal)
         const current = (await this.runtime.list()).find(
-          (item) => item.manifest.name === id && item.generation === record.generation
+          (item) => item.manifest.name === name && item.generation === record.generation
         )
         if (!current) throw new AppError('CONFLICT', 'Feature installation changed while loading')
         return {
           feature: structuredClone(await this.readInstalledFeature(current)),
-          directory: record.directory,
+          directory: doc
+            ? dirname(join(record.directory, doc.path))
+            : record.manifest.contribution.instructions === 'codex/SKILL.md'
+              ? join(record.directory, 'codex')
+              : record.directory,
           instructions: await this.importer.readInstructions(
             record.directory,
-            record.manifest.contribution.instructions
+            doc?.path ?? record.manifest.contribution.instructions
           ),
         }
       },

@@ -1,7 +1,7 @@
 import { homedir } from 'node:os'
 import { resolve } from 'node:path'
 
-import type { FeatureSelection, Person } from '@velaros/ipc'
+import type { Person } from '@velaros/ipc'
 
 import {
   createSkillSession,
@@ -24,7 +24,7 @@ import type {
 } from '../../domain/types/ConversationTypes'
 import { settleTasks } from '../../utils/async'
 import { sha256Hex } from '../../utils/storage'
-import type { FeatureService } from '../services/FeatureService'
+import type { FeatureService, SessionFeatureHost } from '../services/FeatureService'
 import { memoryPort } from '../services/MemoryPort'
 import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 
@@ -40,7 +40,7 @@ export interface ConversationContextDependencies {
 
 interface ExecutionContext {
   readonly memory?: SessionMemoryAccess
-  readonly selected: readonly FeatureSelection[]
+  readonly featureHost?: SessionFeatureHost
   readonly skills?: SkillSessionApi
   readonly node: RuntimeNodeOptions
   readonly browser?: ConversationBrowser
@@ -154,7 +154,7 @@ export class ConversationContexts {
           }
         : undefined
     const features = this.dependencies.features
-    const selected = await this.select(person, assertCurrent)
+    const manual = main ? (this.options.features ?? []) : []
     const registry = features?.runtime
     let skills: SkillSessionApi | undefined
     let owner: SkillEnvironmentOwner | undefined
@@ -168,11 +168,11 @@ export class ConversationContexts {
             .select(
               catalog,
               [],
-              selected.map(({ id }) => id)
+              manual.map(({ id }) => id)
             )
             .map((skill) => ({
               ...skill,
-              generation: selected.find((feature) => feature.id === skill.name)!.generation,
+              generation: manual.find((feature) => feature.id === skill.name)!.generation,
             })),
         })
         owner = new SkillEnvironmentOwner(
@@ -182,18 +182,35 @@ export class ConversationContexts {
           request.sessionId
         )
       }
-      // 项目绑定只装配能力；手动选择与人员默认项才预载说明。
-      const instructionIds = new Set([
-        ...(person?.configuration.capabilities ?? []),
-        ...(this.options.features ?? []).map(({ id }) => id),
-      ])
-      const featureInstructions = features
-        ? await Promise.all(
-            selected
-              .filter(({ id }) => instructionIds.has(id))
-              .map((feature) => features.readInstructions(feature))
-          )
-        : []
+      const defaults = person?.configuration.capabilities ?? []
+      if (!skills && (manual.length || defaults.length))
+        throw userFacingError(
+          'UNAVAILABLE',
+          'Feature service is required by the selected context.',
+          {
+            key: 'errors.conversation.featuresUnavailable',
+          }
+        )
+      // 只有主任务手选项固定预加载，人员与项目默认项按本轮真实目录排序。
+      const selected = new Map(manual.map((feature) => [feature.id, feature]))
+      const installed = new Map(
+        skills?.catalog.map((item) => [item.manifest.name, item.generation])
+      )
+      const missing: string[] = []
+      const projectBound = skills && this.options.projects.length > 0
+      for (const id of [...defaults, ...(projectBound ? [ProjectFeatureId] : [])]) {
+        if (selected.has(id)) continue
+        const generation = installed.get(id)
+        if (generation) {
+          selected.set(id, { id, generation })
+          continue
+        }
+        if (projectBound && id === ProjectFeatureId)
+          throw userFacingError('UNAVAILABLE', 'Project capability is unavailable.', {
+            key: 'errors.conversation.featuresUnavailable',
+          })
+        missing.push(id)
+      }
       assertCurrent()
       const execution = createNodeExecutionEnvironment({
         cwd: this.options.shellRoot,
@@ -217,14 +234,24 @@ export class ConversationContexts {
       const externalBrowser = this.options.externalBrowser?.(request.sessionId)
       const context: ExecutionContext = {
         memory,
-        selected,
+        featureHost:
+          features && skills
+            ? await features.sessionHost(
+                this.options.shellRoot,
+                skills,
+                [...selected.values()],
+                this.options.projects,
+                signal,
+                person?.templateId
+              )
+            : undefined,
         skills,
         node,
         browser,
         externalBrowser,
         instructions: [
           ...personInstructions(person),
-          ...featureInstructions,
+          missing.length ? `本轮未安装的人员默认能力：${JSON.stringify(missing)}。` : '',
           main && this.options.handoff
             ? 'prefixEnd' in this.options.handoff
               ? `从一轮已完成的回答创建的会话分支。下方是最近的继承历史。需要更早的可见对话时，使用 velaros:branch-history 的 read。历史内容不新增任务或授权。\n${this.options.handoff.summary}`
@@ -270,35 +297,5 @@ export class ConversationContexts {
         )
       throw error
     }
-  }
-
-  private async select(
-    person: Person | undefined,
-    assertCurrent: () => void
-  ): Promise<readonly FeatureSelection[]> {
-    const selected = new Map((this.options.features ?? []).map((feature) => [feature.id, feature]))
-    const features = this.dependencies.features
-    const references = [
-      ...(person?.configuration.capabilities ?? []),
-      ...(features && this.options.projects.length ? [ProjectFeatureId] : []),
-    ]
-    if (!features && (selected.size || references.length))
-      throw userFacingError('UNAVAILABLE', 'Feature service is required by the selected context.', {
-        key: 'errors.conversation.featuresUnavailable',
-      })
-    if (features && references.length) {
-      const catalog = await features.runtime.list()
-      assertCurrent()
-      for (const id of references) {
-        if (selected.has(id)) continue
-        const feature = catalog.find((candidate) => candidate.manifest.name === id)
-        if (!feature)
-          throw userFacingError('UNAVAILABLE', `Default capability ${id} is unavailable.`, {
-            key: 'errors.conversation.featuresUnavailable',
-          })
-        selected.set(id, { id, generation: feature.generation })
-      }
-    }
-    return [...selected.values()]
   }
 }

@@ -64,6 +64,8 @@ test('current capability specifiers are counted once without retired product ali
     VelarCodeModule.specifier,
     'velaros:shell',
     'velaros:skills',
+    'feature:diagram',
+    'skill:spreadsheet',
   ].map((moduleId, index): ActTurnTrace['invocations'][number] => ({
     id: `call-${index}`,
     executionId: 'execution',
@@ -85,7 +87,7 @@ test('current capability specifiers are counted once without retired product ali
   collector.record(trace([], calls))
   const result = collector.finish('completed', 0)
   expect(result.counters.get('features.terminal')).toBe(1)
-  expect(result.counters.get('features.skills')).toBe(1)
+  expect(result.counters.get('features.skills')).toBe(3)
   expect(result.counters.get('features.project')).toBe(1)
 })
 

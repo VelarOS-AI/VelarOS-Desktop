@@ -35,23 +35,27 @@ export function useFeatureSettings() {
     },
     [catalog.refresh, catalog.showError, catalog.mounted]
   )
-  const install = (source: Omit<FeatureInstallRequest, 'requestId'>): Promise<boolean> =>
-    mutate(async () => {
-      const requestId = crypto.randomUUID()
-      setInstallation(requestId)
-      Result.unwrap(
-        await rendererIpc.settings.installFeature({
-          allowDependencyScripts: true,
-          ...source,
-          requestId,
-        })
-      )
-    })
+  const install = async (source: Omit<FeatureInstallRequest, 'requestId'>): Promise<void> => {
+    const requestId = crypto.randomUUID()
+    setInstallation(requestId)
+    Result.unwrap(
+      await rendererIpc.settings.installFeature({
+        allowDependencyScripts: false,
+        ...source,
+        requestId,
+      })
+    )
+  }
   return {
     ...catalog,
     busy,
     installation,
-    install,
+    install: (source: Omit<FeatureInstallRequest, 'requestId'>) => mutate(() => install(source)),
+    importCodex: () =>
+      mutate(async () => {
+        const codexDirectory = Result.unwrap(await rendererIpc.system.pickDirectory())
+        if (codexDirectory && catalog.mounted.current) await install({ codexDirectory })
+      }),
     remove: (id: string) =>
       mutate(async () => Result.unwrap(await rendererIpc.settings.removeFeature(id))),
     cancel: async (): Promise<void> => {

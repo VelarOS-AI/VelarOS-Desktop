@@ -78,7 +78,7 @@ async function open(t, project = false, launchWorker = false, locateMarkItDown) 
             id: 'worker',
             name: 'exec',
             input: {
-              code: `import {start,wait} from 'velaros:agents';const job=await start({task:'确认当前工作区',profile:'worker'});console.log(JSON.stringify(await wait({agentId:job.id})));`,
+              code: `import {start,wait} from 'velaros:agents';const job=await start({title:'确认工作区',task:'确认当前工作区',profile:'worker'});console.log(JSON.stringify(await wait({id:job.id})));`,
             },
           },
         }

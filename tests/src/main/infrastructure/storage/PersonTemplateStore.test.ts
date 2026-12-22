@@ -56,7 +56,14 @@ test('本地简历保留 README 封面、入口优先级和独立仓库副本', 
   expect(withoutEntry.configuration.instructions).toContain('根据任务查阅仓库目录和相关文件')
   await rm(source, { recursive: true })
   expect(await readFile(join(snapshot, 'skills', 'SKILL.md'), 'utf8')).toBe('# 对照任务文档')
-  expect(await createPersonTemplateStoreFixture(library).get(imported.id)).toEqual(imported)
+  const reopened = createPersonTemplateStoreFixture(library)
+  expect(await reopened.get(imported.id)).toEqual(imported)
+  const signal = new AbortController().signal
+  const indexed = await store.skills(imported.id, signal)
+  expect(indexed[0]?.summary).toContain('对照任务文档')
+  expect((await reopened.skills(imported.id, signal)).map((item) => item.id)).toEqual(
+    indexed.map((item) => item.id)
+  )
 })
 
 test('GitHub 导入固定提交并读取仓库内的 AGENTS.md 链接目标', async () => {

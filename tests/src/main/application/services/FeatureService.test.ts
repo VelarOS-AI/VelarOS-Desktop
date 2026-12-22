@@ -14,6 +14,7 @@ import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/Exclus
 
 import { FeatureService } from '../../../../../src/main/application/services/FeatureService'
 import { FeatureImport } from '../../../../../src/main/infrastructure/storage/FeatureImport'
+import { indexSkillDocuments } from '../../../../../src/main/infrastructure/storage/SkillDocuments'
 import { PluginStore } from '../../../../../src/main/infrastructure/storage/PluginStore'
 
 const roots: string[] = []
@@ -21,7 +22,7 @@ afterEach(async () => {
   for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true })
 })
 
-async function fixture() {
+async function fixture(repository?: (id: string) => Promise<string | undefined>) {
   const root = await mkdtemp(join(tmpdir(), 'velaros-features-'))
   roots.push(root)
   const stateRoot = join(root, 'features')
@@ -67,7 +68,15 @@ async function fixture() {
       registry,
       new FeatureImport(join(stateRoot, 'staging')),
       archives,
-      distribution
+      distribution,
+      repository
+        ? {
+            skills: async (id, signal) => {
+              const root = await repository(id)
+              return root ? indexSkillDocuments(root, 'person', signal, id) : []
+            },
+          }
+        : undefined
     )
   const service = createService()
   const source = join(root, 'source')
@@ -193,6 +202,80 @@ test('详情只读当前安装版本，拒绝过期代次并在读取后释放�
   ).rejects.toMatchObject({ code: 'NOT_FOUND' })
 })
 
+test('本轮目录排除刚安装和已被替换的代次，下轮可发现新版本', async () => {
+  const f = await fixture()
+  const session = await createSkillSession({ registry: f.registry })
+  try {
+    await f.installSource()
+    expect(await f.service.host(f.root, session).list()).toEqual([])
+    const next = await createSkillSession({ registry: f.registry })
+    try {
+      const host = f.service.host(f.root, next)
+      expect((await host.list()).map((item) => item.id)).toEqual(['review'])
+      await f.installSource('review', false)
+      expect(await host.list()).toEqual([])
+      await expect(host.load({ id: 'review' }, new AbortController().signal)).rejects.toMatchObject(
+        { code: 'CONFLICT' }
+      )
+    } finally {
+      await next.release()
+    }
+  } finally {
+    await session.release()
+  }
+})
+
+test('多技能包、人员和项目按本轮范围加载，匿名任务无法通过已知 id 读取人员正文', async () => {
+  const f = await fixture(async (id) => (id === 'expert' ? join(f.root, 'person') : undefined))
+  const signal = new AbortController().signal
+  const project = join(f.root, 'project')
+  const person = join(f.root, 'person')
+  for (const [root, folder] of [
+    [project, '.agents/skills'],
+    [person, '.claude/skills'],
+  ] as const) {
+    const location = join(root, folder, 'review')
+    await mkdir(location, { recursive: true })
+    await writeFile(
+      join(location, 'SKILL.md'),
+      '---\nname: review\ndescription: Review evidence\n---\n' + folder
+    )
+  }
+  await symlink(join(person, '.claude/skills/review'), join(project, '.agents/skills/leak'), 'dir')
+  const zip = new JSZip()
+    .file('bundle/skills/word/SKILL.md', '# Word\nprivate word')
+    .file('bundle/skills/slides/SKILL.md', '# Slides\nprivate slides')
+  const path = join(f.root, 'bundle.zip')
+  await writeFile(path, await zip.generateAsync({ type: 'nodebuffer' }))
+  await f.service.install({ requestId: randomUUID(), path })
+  const session = await createSkillSession({ registry: f.registry })
+  try {
+    const host = await f.service.sessionHost(f.root, session, [], [project], signal, 'expert')
+    const resources = await host.discover(signal)
+    expect(resources).toHaveLength(5)
+    expect(JSON.stringify(resources)).not.toContain('private word')
+    expect(session.skills).toHaveLength(0)
+    const id = resources.find((item) => item.scope === 'person')!.id
+    expect((await host.load({ id }, signal)).instructions).toContain('.claude/skills')
+    const anonymous = await f.service.sessionHost(f.root, session, [], [project], signal)
+    await expect(anonymous.load({ id }, signal)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    const projectId = resources.find((item) => item.scope === 'project')!.id
+    expect((await anonymous.load({ id: projectId }, signal)).instructions).toContain(
+      '.agents/skills'
+    )
+    expect(session.skills).toHaveLength(0)
+    const word = resources.find((item) => item.id.startsWith('global:word:'))!
+    const result = await host.load({ id: word.id }, signal)
+    expect(result.instructions).toBe('# Word\nprivate word')
+    expect(session.skills).toHaveLength(1)
+    await f.service.remove(result.feature.id)
+    expect((await host.discover(signal)).some((item) => item.scope === 'global')).toBe(false)
+    await expect(host.load({ id: word.id }, signal)).rejects.toMatchObject({ code: 'CONFLICT' })
+  } finally {
+    await session.release()
+  }
+})
+
 test('未默认引用的能力仍可发现并按需加载原始说明', async () => {
   const f = await fixture()
   await f.installSource('review', false)
@@ -220,6 +303,51 @@ test('未默认引用的能力仍可发现并按需加载原始说明', async ()
   } finally {
     await session.release()
   }
+})
+
+test('直接选择 Codex 目录只安装说明，保留同目录资源和辅助包原文', async () => {
+  const f = await fixture()
+  const codexDirectory = f.source
+  const install = () => f.service.install({ codexDirectory, requestId: randomUUID() })
+  await expect(install()).rejects.toThrow('SKILL.md')
+  await mkdir(join(codexDirectory, 'assets'))
+  await writeFile(
+    join(codexDirectory, 'SKILL.md'),
+    '---\nname: code-review\ndescription: Review code\n---\nRead assets/check.txt'
+  )
+  await writeFile(join(codexDirectory, 'assets/check.txt'), 'review checklist')
+  const helper = JSON.stringify({
+    private: true,
+    scripts: { postinstall: 'exit 1' },
+    dependencies: { helper: '1.0.0' },
+  })
+  await writeFile(join(codexDirectory, 'package.json'), helper)
+  await install()
+  const signal = new AbortController().signal
+  const session = await createSkillSession({ registry: f.registry, selection: [] })
+  try {
+    const loaded = await f.service.host(f.root, session).load({ id: 'code-review' }, signal)
+    expect(loaded.feature.source).toBe('codex')
+    expect(loaded.instructions).toContain('Read assets/check.txt')
+    expect(await readFile(join(loaded.directory, 'assets/check.txt'), 'utf8')).toBe(
+      'review checklist'
+    )
+    expect(await readFile(join(loaded.directory, 'package.json'), 'utf8')).toBe(helper)
+    const runtime = JSON.parse(await readFile(join(loaded.directory, '..', 'package.json'), 'utf8'))
+    expect(runtime.dependencies).toBeUndefined()
+    expect(runtime.scripts).toBeUndefined()
+  } finally {
+    await session.release()
+  }
+  await mkdir(join(codexDirectory, 'agents'))
+  await writeFile(
+    join(codexDirectory, 'agents/openai.yaml'),
+    'interface:\n  display_name: 审查代码'
+  )
+  await install()
+  expect((await f.service.catalog()).find((item) => item.id === 'code-review')?.name).toBe(
+    '审查代码'
+  )
 })
 
 test('引用和加载只读取目标定义，明确引用损坏项及失效代次仍失败', async () => {

@@ -55,9 +55,19 @@ export function FeatureSettingsSection(): ReactElement {
               {t('common.cancel')}
             </Button>
           ) : (
-            <Button size="sm" disabled={model.busy} onClick={() => fileInput.current?.click()}>
-              {t('settings.featureImport')}
-            </Button>
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={model.busy}
+                onClick={() => void model.importCodex()}
+              >
+                {t('settings.featureImportCodex')}
+              </Button>
+              <Button size="sm" disabled={model.busy} onClick={() => fileInput.current?.click()}>
+                {t('settings.featureImport')}
+              </Button>
+            </>
           )}
           <input
             ref={fileInput}

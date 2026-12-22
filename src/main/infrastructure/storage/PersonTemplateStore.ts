@@ -30,6 +30,7 @@ import {
 } from '../../domain/rules/PeopleRules'
 
 import type { GitHubPersonRepository } from './GitHubPersonRepository'
+import { indexSkillDocuments, type SkillDocument } from './SkillDocuments'
 
 const DocNames = [
   'agents.md',
@@ -45,6 +46,9 @@ const TemplateIdSchema = z.string().uuid()
 const RepositoryDirectory = 'repository'
 
 export class PersonTemplateStore {
+  // 已发布的人员仓库按模板身份不可变，重启后首次引用再从受管快照重建摘要。
+  private readonly documents = new Map<string, readonly SkillDocument[]>()
+
   public constructor(
     private readonly root: string,
     private readonly github: Pick<GitHubPersonRepository, 'snapshot'>
@@ -98,7 +102,7 @@ export class PersonTemplateStore {
     const destination = this.entry(id)
     await mkdir(join(this.root, 'entries'), { recursive: true })
     const staging = await mkdtemp(join(this.root, '.import-'))
-    const publication = join(staging, 'entry')
+    const publication = join(await realpath(staging), 'entry')
     try {
       await mkdir(publication)
       const content =
@@ -126,13 +130,44 @@ export class PersonTemplateStore {
       if (Buffer.byteLength(JSON.stringify(template)) > PersonTemplateImportLimits.metadataBytes)
         throw new AppError('LIMIT', 'Local résumé metadata exceeds its storage limit.')
       await writeJsonFileAtomically(join(publication, 'template.json'), template)
+      const indexed =
+        request.source === 'custom'
+          ? []
+          : await indexSkillDocuments(
+              join(publication, RepositoryDirectory),
+              'person',
+              new AbortController().signal,
+              id
+            )
       await rename(publication, destination)
+      this.documents.set(
+        id,
+        indexed.map((item) => ({ ...item, root: join(destination, RepositoryDirectory) }))
+      )
       return createPersonTemplateSnapshot(template)
     } finally {
       await rm(staging, { recursive: true, force: true }).catch((error: unknown) => {
         Log.tag('PersonTemplateStore').warn('简历暂存目录清理失败', { error })
       })
     }
+  }
+
+  /** 只有本机仓库简历具备受管资源目录。 */
+  public async skills(id: string, signal: AbortSignal): Promise<readonly SkillDocument[]> {
+    signal.throwIfAborted()
+    if (!TemplateIdSchema.safeParse(id).success) return []
+    const cached = this.documents.get(id)
+    if (cached) return cached
+    const template = await this.get(id)
+    if (template?.origin !== 'local' && template?.origin !== 'github') return []
+    const documents = await indexSkillDocuments(
+      join(this.entry(id), RepositoryDirectory),
+      'person',
+      signal,
+      id
+    )
+    this.documents.set(id, documents)
+    return documents
   }
 
   private entry(id: string): string {

@@ -78,7 +78,7 @@ window.featureRemovalProof = {
             )
         : request.method === 'instructions'
           ? (response.instructions ?? null)
-          : undefined
+          : response.directory
     const result = response.failure
       ? Result.fail(new AppError('UNAVAILABLE', response.failure))
       : Result.ok(data)

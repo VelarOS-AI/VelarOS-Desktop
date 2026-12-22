@@ -1072,12 +1072,19 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       const configurationKey = sha256Hex(
         JSON.stringify({
           binding: baseBinding,
-          // 能力集合变化时沿用已有的会话交接流程。
+          // 纯说明变更由下一轮目录反映。执行合同、依赖或宿主授权变化仍触发交接。
           capabilityRevision: 1,
           runtime: runtimeSnapshot.packages
             .filter((item) => item.name !== '@velaros-ai/ui')
             .map((item) => item.sha256),
           features: features
+            .filter(
+              ({ manifest: { contribution } }) =>
+                contribution.packages.length ||
+                contribution.capabilities.length ||
+                contribution.hostCapabilities?.length ||
+                contribution.sdkCapabilities?.length
+            )
             .map((item) => ({ id: item.manifest.name, generation: item.generation }))
             .sort((a, b) => a.id.localeCompare(b.id)),
         })
