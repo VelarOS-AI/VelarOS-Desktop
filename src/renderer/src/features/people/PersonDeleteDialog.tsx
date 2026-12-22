@@ -25,6 +25,7 @@ export function PersonDeleteDialog({
     <SettingsPanelDialog
       open
       size="md"
+      chroming="soft"
       title={t('people.deleteMember')}
       description={t('people.deleteHint', { name: member.name })}
       onOpenChange={(open) => {
