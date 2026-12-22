@@ -10,12 +10,6 @@ createRoot(document.getElementById('root')).render(
     <button id="replay" onClick={() => requestTourStart(NewUserTour.id)}>
       手动重看
     </button>
-    <button
-      data-tour-id="sidebar-desktop-update"
-      style={{ position: 'fixed', left: 100, top: 200 }}
-    >
-      更新入口
-    </button>
     <TourHost />
   </HashRouter>
 )
