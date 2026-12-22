@@ -45,6 +45,7 @@ import {
   toVisibleChatSessionListItems,
 } from './chatSessionListItems.pure'
 import { useChatDiskHydrateEffect } from './useChatDiskHydrate'
+import { useChatPersonBindings } from './useChatPersonBindings'
 import { useChatGatewayBridges } from './useChatGatewayBridges'
 import {
   selectQueuedSubmissionsForSession,
@@ -66,7 +67,8 @@ function useCurrentChatSessionShell(): { id: string; status: ChatSession['runtim
 function ChatProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const { locale } = useI18n()
 
-  useChatDiskHydrateEffect()
+  const hydrated = useChatDiskHydrateEffect()
+  useChatPersonBindings(hydrated)
 
   const {
     prepareSessionStreamStart,

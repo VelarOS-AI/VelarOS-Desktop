@@ -12,13 +12,16 @@ import { createFolder, createSession } from '@/hooks/chat/state/session/chatSess
 
 const requests = []
 const fileListeners = new Set()
+const peopleListeners = new Set()
+const personId = 'c3a63d3c-a32f-4bc2-a995-d6678947bb64'
+const otherId = '23f9343d-b831-486c-a85c-58b4dbd4b03a'
 let root
 
 window.workspaceSyncProof = {
   mount() {
     const session = createSession({
       id: 'person-work',
-      personId: 'c3a63d3c-a32f-4bc2-a995-d6678947bb64',
+      personId,
       folderId: 'team',
     })
     setChatState({
@@ -55,6 +58,36 @@ window.workspaceSyncProof = {
       ok: true,
       data: { projectRoots: [], activeProjectRoot: null, browserSiteContext: null },
     }
+  },
+  subscribePeople(listener) {
+    peopleListeners.add(listener)
+    return () => peopleListeners.delete(listener)
+  },
+  members() {
+    return { ok: true, data: [{ id: personId }, { id: otherId }] }
+  },
+  prepareBindings() {
+    flushSync(() =>
+      setChatState((state) => ({
+        ...state,
+        activeSessionId: 'person-work',
+        sessions: [
+          { ...state.sessions[0], isStreaming: true, messages: [{ id: 'visible-message' }] },
+          { ...createSession({ id: 'archived', personId }), archivedAt: 10 },
+          createSession({ id: 'other', personId: otherId }),
+          createSession({ id: 'missed', personId: '484d0cce-c2a5-42c5-8a1e-99170c7b27ce' }),
+        ],
+      }))
+    )
+  },
+  removePerson() {
+    flushSync(() => {
+      for (const listener of peopleListeners) listener({ removedPersonId: personId })
+    })
+  },
+  bindings() {
+    const { activeSessionId, sessions } = getChatState()
+    return { activeSessionId, sessions, subscriptions: peopleListeners.size }
   },
   subscribeFiles(listener) {
     fileListeners.add(listener)

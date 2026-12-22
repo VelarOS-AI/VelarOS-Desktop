@@ -12,7 +12,7 @@ import type {
 } from '@velaros/ipc'
 import type { ChatLoadWorkerThreadDetailResponse } from '@velaros/ipc/protocol'
 
-import { isPresent, Log } from '@velaros-ai/velaros/core'
+import { isPresent, isString, Log } from '@velaros-ai/velaros/core'
 
 import { userFacingError } from '@shared/UserFacingError'
 
@@ -77,6 +77,7 @@ interface ChatStateStoreOptions {
 }
 
 export interface ChatStateStoreApi {
+  unbindPerson(personId: string): Promise<void>
   getRevision(): number
   iterateSearchSessions(
     include: (sessionId: string, session: Record<string, unknown>) => boolean
@@ -110,6 +111,8 @@ export class ChatStateStore implements ChatStateStoreApi {
   private readonly workerThreads = new WorkerThreadFiles()
   private readonly payloads = new MessagePayloadFiles()
   private readonly chunks: TimelineChunkFiles
+  // 成员 UUID 不复用，拒绝本进程内迟到的异步快照和退出同步写回旧绑定。
+  private readonly removedPeople = new Set<string>()
   private revision = 0
 
   constructor(private readonly options: ChatStateStoreOptions) {
@@ -151,6 +154,47 @@ export class ChatStateStore implements ChatStateStoreApi {
         })
       if (source) yield source
     }
+  }
+
+  /** 只发布匹配会话的清单，沿用原消息分片、工作线程、归档状态和排序时间。 */
+  public async unbindPerson(personId: string): Promise<void> {
+    this.removedPeople.add(personId)
+    const base = this.options.paths.getChatSessionsPath()
+    // 不在主线程逐个同步探测归档文件，限制并行读写的清单数。
+    const names = readSnapshotDirectory(base)
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+    const batchSize = 16
+    for (let offset = 0; offset < names.length; offset += batchSize) {
+      await Promise.all(
+        names.slice(offset, offset + batchSize).map(async (name) => {
+          const dir = getArchiveDirForMemberDirName(base, name)
+          try {
+            const changed = await this.sessionWrites.run(dir, async (batch, isCurrent) => {
+              if (
+                !(await lstat(dir)).isDirectory() ||
+                !(await lstat(getManifestPathInDir(dir))).isFile()
+              )
+                return false
+              const manifest = await this.loadManifestFromDirectory(dir)
+              if (!isCurrent() || !manifest || manifest.session.personId !== personId) return false
+              manifest.session.personId = null
+              await batch.stageJson(getManifestPathInDir(dir), manifest)
+              return true
+            })
+            if (changed) this.revision += 1
+          } catch (error) {
+            if (!isMissingHistoryPath(error))
+              Log.tag('ChatStateStore').warn('跳过无法更新成员绑定的会话，保留原件', { dir, error })
+          }
+        })
+      )
+    }
+  }
+
+  private clearRemovedPerson(session: Record<string, unknown>): void {
+    if (isString(session.personId) && this.removedPeople.has(session.personId))
+      session.personId = null
   }
 
   public async saveSession(
@@ -493,6 +537,7 @@ export class ChatStateStore implements ChatStateStoreApi {
   ): Promise<ChatSessionStateDiskEntry> {
     const window = await this.chunks.loadLatestTimelineWindow(manifest)
     const payloads = await this.payloads.load(dir, window.messages)
+    this.clearRemovedPerson(manifest.session)
     return {
       sessionId: manifest.sessionId,
       data: JSON.stringify({
@@ -604,6 +649,7 @@ export class ChatStateStore implements ChatStateStoreApi {
     const { forkOrigin: _forkOrigin, ...session } = parsed.session
     if (existing?.fork && parsed.timeline.key !== existing.timeline.key)
       throw historySnapshotError()
+    this.clearRemovedPerson(session)
     const manifest = buildSessionManifest(
       session,
       parsed.timeline.key,

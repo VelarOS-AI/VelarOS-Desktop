@@ -46,7 +46,7 @@ class PeopleIpc extends IpcEndpoint implements IpcAdapter {
     })
     this.handleResult(IpcChannel.People_Delete, async (_event, request) => {
       await this.people.remove(request)
-      typedIpc.renderer.broadcast(IpcChannel.People_Changed, undefined)
+      typedIpc.renderer.broadcast(IpcChannel.People_Changed, { removedPersonId: request.personId })
     })
     this.handleResult(IpcChannel.People_Create, async (_event, request) => {
       const person = await this.people.create(request)

@@ -23,6 +23,7 @@ async function fixture() {
   const root = await mkdtemp(join(tmpdir(), 'velaros-memory-service-'))
   roots.push(root)
   const people = new PeopleService({
+    unbindPerson: async () => {},
     templates: { list: async () => [createPersonTemplateFixture()] },
     store: new PeopleStore(join(root, 'people')),
     imported: createPersonTemplateStoreFixture(join(root, 'imported')),

@@ -553,7 +553,7 @@ export type IpcEventContracts = {
   [IpcChannel.System_BackgroundTasksChanged]: IpcEventContract<SystemBackgroundTasksChangedEvent>
   [IpcChannel.System_ConsoleOutput]: IpcEventContract<SystemConsoleOutputEvent>
   [IpcChannel.Features_Changed]: IpcEventContract<void>
-  [IpcChannel.People_Changed]: IpcEventContract<void>
+  [IpcChannel.People_Changed]: IpcEventContract<{ removedPersonId: string } | undefined>
   [IpcChannel.Config_ChangedExternally]: IpcEventContract<{ key: 'chat' | 'system' }>
 }
 

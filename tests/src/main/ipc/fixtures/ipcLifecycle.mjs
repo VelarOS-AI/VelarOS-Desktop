@@ -1161,7 +1161,7 @@ if (process.argv[2] === 'people') {
     const latest={...target,expectedRevision:1}
     assert.equal((await remove(trusted,latest)).ok,true)
     assert.deepEqual(calls.at(-1),latest)
-    assert.deepEqual(changes.slice(2),[[IpcChannel.People_Changed,undefined],[IpcChannel.People_Changed,undefined]])
+    assert.deepEqual(changes.slice(2),[[IpcChannel.People_Changed,undefined],[IpcChannel.People_Changed,{removedPersonId:person.id}]])
     assert.equal((await handlers.get(IpcChannel.People_List)(event('https://evil.example'))).ok, false)
     assert.equal((await handlers.get(IpcChannel.People_ListTemplates)(event('https://evil.example'))).ok, false)
     assert.deepEqual(await handlers.get(IpcChannel.People_List)(trusted), { ok: true, data: [] })

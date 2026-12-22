@@ -71,6 +71,7 @@ async function fixture() {
   const access = createSessionAccess()
   access.setAuthenticated(true)
   const people = new PeopleService({
+    unbindPerson: async () => {},
     templates: { list: async () => [createPersonTemplateFixture()] },
     store: new PeopleStore(join(root, 'people')),
     imported: createPersonTemplateStoreFixture(join(root, 'imported')),
@@ -631,7 +632,7 @@ test('直接选择媒体模型始终只生成一份，保存后在同一个运�
   ])
 })
 
-test('已有会话下一轮读取最新成员配置，删除后需显式解绑或切换成员', async () => {
+test('已有会话下一轮读取最新成员配置，删除后自动以普通会话继续', async () => {
   const f = await fixture()
   const person = await f.people.create({ templateId: f.template.id, name: '成员' })
   const run = async (personId?: Nullable<string>, code = 'UNAVAILABLE') => {
@@ -654,8 +655,39 @@ test('已有会话下一轮读取最新成员配置，删除后需显式解绑�
   expect(personInstructions(f.opened[1].person)).toContain(edited.configuration.instructions)
   expect(f.memoryPeople).toEqual([person.id, person.id])
   await f.people.remove({ personId: person.id, expectedRevision: 1 })
-  await run(undefined, 'NOT_FOUND')
+  expect(await f.reopen().getPersonOfSession('editing')).toBeNull()
+  await run(person.id, 'NOT_FOUND')
   expect(f.opened).toHaveLength(2)
-  await run(null)
+  await run()
   expect(f.opened[2].person).toBeUndefined()
+  expect(f.opened[2].dataDir).not.toBe(f.opened[1].dataDir)
+  expect(f.memoryPeople).toEqual([person.id, person.id, null])
+  await run(null)
+  expect(f.opened[3].dataDir).toBe(f.opened[2].dataDir)
+})
+
+test('删除人员不改变已经开始的本轮身份，下一轮自动转为普通会话', async () => {
+  const f = await fixture()
+  const person = await f.people.create({ templateId: f.template.id, name: '开发人员' })
+  const entered = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  f.beforeConfigure(async () => {
+    entered.resolve()
+    await release.promise
+  })
+  const run = f.runtime.resolve('active').submit(request('active', person.id))
+  await entered.promise
+  try {
+    await f.people.remove({ personId: person.id, expectedRevision: 0 })
+  } finally {
+    release.resolve()
+  }
+  await expect(run.accepted).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  await expect(run.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  expect(f.opened[0].person).toEqual(person)
+  const next = f.reopen().resolve('active').submit(request('active'))
+  await expect(next.accepted).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  await expect(next.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  expect(f.opened[1].person).toBeUndefined()
+  expect(f.memoryPeople).toEqual([person.id, null])
 })

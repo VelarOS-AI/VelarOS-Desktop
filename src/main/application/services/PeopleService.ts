@@ -10,6 +10,7 @@ import type {
   PersonTemplateImportRequest,
 } from '@velaros/ipc'
 
+import { Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { readUserFacingErrorMessage, userFacingError } from '@shared/UserFacingError'
@@ -27,6 +28,7 @@ import type { PeopleStore } from '../../infrastructure/storage/PeopleStore'
 import type { PersonTemplateStore } from '../../infrastructure/storage/PersonTemplateStore'
 
 interface PeopleServiceOptions {
+  unbindPerson(personId: string): Promise<void>
   store: Pick<PeopleStore, 'list' | 'create' | 'update' | 'remove'>
   templates: { list(): Promise<readonly PersonTemplate[]> }
   imported: Pick<PersonTemplateStore, 'list' | 'get' | 'import' | 'skills'>
@@ -192,6 +194,12 @@ export class PeopleService implements PeopleServiceApi {
         { cause: parsed.error }
       )
     await this.options.store.remove(parsed.data)
+    // 成员删除已提交。历史目录暂不可写时仍通知所有窗口，启动恢复也会核对目录。
+    try {
+      await this.options.unbindPerson(parsed.data.personId)
+    } catch (error) {
+      Log.tag('PeopleService').warn('删除成员后未能完成会话解绑', { error })
+    }
   }
 
   public async get(personId: string): Promise<Person> {

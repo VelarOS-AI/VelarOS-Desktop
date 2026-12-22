@@ -1036,3 +1036,52 @@ void test('history service commits real snapshots before acknowledging and delet
     await f.dispose()
   }
 })
+
+void test('删除成员只清空匹配的会话绑定，保留归档、消息、工作线程及其他成员，迟到写入不恢复绑定', async () => {
+  const f = await fixture()
+  try {
+    const removed = '86a58597-9957-4fe9-aace-f5f82dbef333'
+    const kept = 'bfe71320-8773-43a2-8eae-a354c8b53c4b'
+    const input = snapshot(180)
+    const linked = { ...input, session: { ...input.session, personId: removed, updatedAt: 3 } }
+    await f.state.saveSession('open', linked)
+    await f.state.saveSession('archived', {
+      ...linked,
+      session: { ...linked.session, archivedAt: 5, folderId: 'folder' },
+    })
+    await f.state.saveSession('other', { ...input, session: { ...input.session, personId: kept } })
+    const before = await Promise.all(
+      ['open', 'archived', 'other'].map((id) => manifestOf(f.pathOf(id)))
+    )
+    await mkdir(f.pathOf('empty'), { recursive: true })
+    await mkdir(f.pathOf('damaged'), { recursive: true })
+    const damaged = join(f.pathOf('damaged'), ChatSessionStateFileName)
+    await writeFile(damaged, '{broken')
+    await f.state.unbindPerson(removed)
+    assert.equal(await readFile(damaged, 'utf8'), '{broken')
+    assert.deepEqual(await readdir(f.pathOf('empty')), [])
+    const reopened = new ChatStateStore({ paths: f.paths, isTurnInput: () => false })
+    for (const manifest of before) {
+      const expected = manifest.sessionId === 'other' ? kept : null
+      const dir = f.pathOf(manifest.sessionId)
+      assert.deepEqual(await manifestOf(dir), {
+        ...manifest,
+        session: { ...manifest.session, personId: expected },
+      })
+      assert.deepEqual(await allMessages(reopened, manifest.sessionId), input.timeline.messages)
+      assert.equal(
+        JSON.parse((await reopened.loadSession(manifest.sessionId))!.data).personId,
+        expected
+      )
+    }
+    await f.state.saveSession('open', linked)
+    assert.equal((await manifestOf(f.pathOf('open'))).session.personId, null)
+    f.state.saveSessionSync('open', linked)
+    assert.equal((await manifestOf(f.pathOf('open'))).session.personId, null)
+    await f.state.saveSession('open', { ...linked, session: { ...linked.session, personId: kept } })
+    assert.equal((await manifestOf(f.pathOf('open'))).session.personId, kept)
+    assert.equal(linked.session.personId, removed)
+  } finally {
+    await f.dispose()
+  }
+})

@@ -8,7 +8,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     editHint: 'Changes take effect on the next turn. Existing chats and memories are preserved.',
     deleteMember: 'Delete member',
     deleteHint:
-      'Deleting “{name}” is permanent. Chats and memory data are kept, but you can no longer access this member’s memories from their profile. Switch or unbind the member in linked chats to continue.',
+      'Deleting “{name}” permanently removes this member and automatically unbinds all linked chats. Chat history is preserved. Memory data is kept but can no longer be viewed from the profile.',
     createMember: 'Create member',
     addMember: 'Add member',
     addProfile: 'Add as member',
@@ -1195,8 +1195,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       invalidRequest:
         'Choose a profile, enter a name of up to 80 characters, and check the personal configuration.',
       invalidPersonId: 'The person identity is invalid. Select a person again.',
-      personNotFound:
-        'This member no longer exists. Choose another member or unbind the current one.',
+      personNotFound: 'This member no longer exists. Refresh and try again.',
       changed:
         'This member changed in another window. Close and reopen the dialog to see the latest changes.',
       invalidEdit: 'Check the name, work instructions and default capabilities.',

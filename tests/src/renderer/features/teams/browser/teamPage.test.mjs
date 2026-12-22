@@ -349,7 +349,7 @@ test('原地编辑成员，检查并发更新、取消及确认删除', { timeou
       await profile.getByText(latest.instructions).waitFor()
       await profile.getByRole('button', { name: '删除成员' }).click()
       const removal = page.getByRole('dialog', { name: '删除成员', exact: true })
-      await removal.getByText(/许诺/).waitFor()
+      await removal.getByText(/许诺.*自动解绑.*聊天记录全部保留/).waitFor()
       await removal.getByRole('button', { name: '取消' }).click()
       assert.equal(
         (await snapshot()).calls.some(({ kind }) => kind === 'people.delete'),

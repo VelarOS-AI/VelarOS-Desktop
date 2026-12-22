@@ -190,7 +190,9 @@ interface RendererIpcMethodTable {
   updatePerson: (request: PersonUpdateRequest) => Promise<Result<Person>>
   deletePerson: (request: PersonDeleteRequest) => Promise<Result<void>>
   createPerson: (request: PersonCreateRequest) => Promise<Result<Person>>
-  onPeopleChanged: (listener: () => void) => () => void
+  onPeopleChanged: (
+    listener: (change: IpcEventPayload<IpcChannel.People_Changed>) => void
+  ) => () => void
   getUpdateState: () => Promise<Result<DesktopUpdateState>>
   checkForUpdates: () => Promise<Result<DesktopUpdateState>>
   downloadUpdate: () => Promise<Result<DesktopUpdateState>>

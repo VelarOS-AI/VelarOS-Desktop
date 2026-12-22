@@ -35,9 +35,18 @@ async function fixture() {
     },
   }
   const imported = createPersonTemplateStoreFixture(join(root, 'imported'))
-  const service = new PeopleService({ store, templates: catalog, imported })
+  const unbound: string[] = []
+  const service = new PeopleService({
+    store,
+    templates: catalog,
+    imported,
+    unbindPerson: async (id) => {
+      unbound.push(id)
+    },
+  })
   return {
     root,
+    unbound,
     store,
     service,
     catalog,
@@ -202,6 +211,7 @@ test('本机目录可由新服务实例重新打开，不需要账号或登录�
   const f = await fixture()
   const first = await f.service.create({ templateId: f.template.id, name: '本机成员' })
   const reopened = new PeopleService({
+    unbindPerson: async () => {},
     store: new PeopleStore(f.root),
     templates: f.catalog,
     imported: f.imported,
@@ -219,6 +229,7 @@ test('远程招募等待期间的本地写入仍由存储队列合并，不丢�
   const f = await fixture()
   const pending = Promise.withResolvers<readonly PersonTemplate[]>()
   const service = new PeopleService({
+    unbindPerson: async () => {},
     store: f.store,
     templates: { list: () => pending.promise },
     imported: f.imported,
@@ -257,6 +268,7 @@ test('自定义简历保留表单内容，重开后可离线招募', async () =>
     tags: ['TypeScript', 'TypeScript'],
   })
   const reopened = new PeopleService({
+    unbindPerson: async () => {},
     store: new PeopleStore(f.root),
     templates: f.catalog,
     imported: createPersonTemplateStoreFixture(join(f.root, 'imported')),
@@ -311,10 +323,12 @@ test('离线编辑已有成员保留身份和来源，替换工作要求并允�
   await expect(
     f.service.remove({ personId: person.id, expectedRevision: 0 })
   ).rejects.toMatchObject({ code: 'CONFLICT' })
+  expect(f.unbound).toEqual([])
   const cleared = await f.service.update({ ...request, expectedRevision: 1, capabilities: [] })
   expect(cleared.configuration.capabilities).toEqual([])
   expect(await new PeopleStore(f.root).list()).toEqual([cleared, other])
   await f.service.remove({ personId: person.id, expectedRevision: 2 })
+  expect(f.unbound).toEqual([person.id])
   expect(await new PeopleStore(f.root).list()).toEqual([other])
   await expect(f.service.update(request)).rejects.toMatchObject({ code: 'NOT_FOUND' })
   await expect(

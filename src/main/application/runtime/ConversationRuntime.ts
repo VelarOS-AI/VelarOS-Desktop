@@ -342,18 +342,19 @@ export class ConversationRuntime implements ConversationRuntimeApi {
 
   private async readPersonOfSession(
     sessionId: string,
-    authorization: ConversationAuthorization
+    authorization: ConversationAuthorization,
+    assertCurrent = authorization.assertCurrent
   ): Promise<Nullable<Person>> {
-    const state = await this.storage.read(
-      sessionId,
-      authorization.account,
-      authorization.assertCurrent
-    )
-    authorization.assertCurrent()
+    const state = await this.storage.read(sessionId, authorization.account, assertCurrent)
+    assertCurrent()
     const context = state?.contexts.find((entry) => entry.id === state.currentContextId)
     if (!context?.personId) return null
-    const person = await this.options.people.get(context.personId)
-    authorization.assertCurrent()
+    // 历史上下文保留当时的人员归属。成员已删除时，下一次隐式发送使用普通会话。
+    const person = await this.options.people.get(context.personId).catch((error: unknown) => {
+      if (error instanceof AppError && error.code === 'NOT_FOUND') return null
+      throw error
+    })
+    assertCurrent()
     return person
   }
 
@@ -882,13 +883,12 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     assertCurrent: () => void
   ): Promise<Nullable<Person>> {
     assertCurrent()
-    const state = await this.storage.read(request.sessionId, authorization.account, assertCurrent)
-    let personId = request.personId
-    if (isUndefined(personId)) {
-      personId =
-        state?.contexts.find((entry) => entry.id === state.currentContextId)?.personId ?? null
-    }
-    const person = personId === null ? null : await this.options.people.get(personId)
+    if (isUndefined(request.personId))
+      return this.readPersonOfSession(request.sessionId, authorization, assertCurrent)
+    await this.storage.read(request.sessionId, authorization.account, assertCurrent)
+    assertCurrent()
+    const person =
+      request.personId === null ? null : await this.options.people.get(request.personId)
     assertCurrent()
     return person
   }

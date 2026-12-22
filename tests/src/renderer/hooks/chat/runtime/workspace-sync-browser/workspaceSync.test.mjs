@@ -9,6 +9,10 @@ const boundaryModules = {
   '@/ipc': `
     const request = (method, sessionId) => window.workspaceSyncProof.request(method, sessionId);
     export const rendererIpc = {
+      people: {
+        listPeople: async () => window.workspaceSyncProof.members(),
+        onPeopleChanged: listener => window.workspaceSyncProof.subscribePeople(listener),
+      },
       system: { setSystemWorkspaceActive: async id => request('system', id) },
       desktop: { getDesktopSpaceOverview: async id => request('overview', id) },
       project: {
@@ -98,6 +102,38 @@ test('only selected Person work synchronizes its workspace, while file events re
     assert.deepEqual((await snapshot()).requests, [request, request])
     await proof('unmount')
     assert.equal((await snapshot()).fileSubscriptions, 0)
+    assert.deepEqual(errors, [])
+  })
+})
+
+test('删除广播一次解绑当前及归档会话，启动时清理遗漏绑定，保留消息和流式状态', {
+  timeout: 45000,
+}, async () => {
+  await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+    await page.goto(url)
+    await page.waitForFunction(() => !!window.workspaceSyncProof)
+    await page.evaluate(() => {
+      window.workspaceSyncProof.mount()
+      window.workspaceSyncProof.prepareBindings()
+      window.workspaceSyncProof.setHydrated(true)
+    })
+    await page.waitForFunction(
+      () => window.workspaceSyncProof.bindings().sessions[3].personId === null
+    )
+    const before = await page.evaluate(() => window.workspaceSyncProof.bindings())
+    assert.equal(before.subscriptions, 1)
+    assert.ok(before.sessions[0].personId)
+    assert.equal(before.sessions[1].personId, before.sessions[0].personId)
+    assert.ok(before.sessions[2].personId)
+    const after = await page.evaluate(() => {
+      window.workspaceSyncProof.removePerson()
+      return window.workspaceSyncProof.bindings()
+    })
+    before.sessions[0].personId = null
+    before.sessions[1].personId = null
+    assert.deepEqual(after, before)
+    await page.evaluate(() => window.workspaceSyncProof.unmount())
+    assert.equal(await page.evaluate(() => window.workspaceSyncProof.bindings().subscriptions), 0)
     assert.deepEqual(errors, [])
   })
 })

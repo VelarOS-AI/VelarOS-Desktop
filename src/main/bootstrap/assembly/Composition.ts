@@ -94,6 +94,8 @@ class MainComposition {
       velarCloudRuntime: this.modelRuntime.velarCloudRuntime,
     })
 
+    // 聊天持久化与检索层。
+    const { chatStateStore, chatFolderRegistryStore, sessionSearchService } = assembleChatStores()
     const peopleDirectory = join(storagePathService.getDataRootDir(), 'storage', 'people')
     const imported = new PersonTemplateStore(
       join(peopleDirectory, 'templates'),
@@ -101,6 +103,7 @@ class MainComposition {
     )
     const people = new PeopleService({
       store: new PeopleStore(peopleDirectory),
+      unbindPerson: (id) => chatStateStore.unbindPerson(id),
       templates: { list: () => account.cloudAccountService.listPersonTemplates() },
       imported,
     })
@@ -129,8 +132,6 @@ class MainComposition {
         })
       },
     })
-    // 聊天持久化与检索层。
-    const { chatStateStore, chatFolderRegistryStore, sessionSearchService } = assembleChatStores()
 
     // Velar Hooks 事件总线：网关/HTTP 晚于聊天门面才接线，总线本身按原装配序此处构造。
     const { velarHookRuntime, hookBridge, hookTaskDelivery, velarHookGuideRelay } =
