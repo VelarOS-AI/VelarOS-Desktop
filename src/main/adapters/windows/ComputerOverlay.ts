@@ -8,7 +8,13 @@ import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import type { PointerFeedback } from '../../domain/types/CuaTypes'
 
-import { computerOverlayPage, computerStatusPage, computerStatusText } from './computerOverlayPage'
+import {
+  computerOverlayPage,
+  computerPointerScript,
+  computerStatusPage,
+  computerStatusText,
+} from './computerOverlayPage'
+import { pointerFrame, type PointerFrame } from './pointerFrame'
 import { tagVelarWindow } from './WindowIdentity'
 
 const LoadTimeoutMs = 5000
@@ -17,7 +23,7 @@ const ExitDurationMs = 950
 const Escape = 'Escape'
 let dismissPrevious: (() => void) | undefined
 
-/** 不激活窗口，不设置 cursor。仅在任务回执时绘制虚拟指针，不读取或装饰用户的光标。 */
+/** 不激活窗口，不设置 cursor。仅在下发窗口操作前绘制虚拟指针，不读取或装饰用户的光标。 */
 export function showComputerOverlay(
   locale: AppLocale,
   stop: () => void,
@@ -235,24 +241,7 @@ export function showComputerOverlay(
         ...panels.map(async (panel) => {
           if (panel.isDestroyed()) return
           const state = feedback && localPointer(feedback, panel.getBounds(), platform === 'darwin')
-          await panel.webContents.executeJavaScript(`(async () => {
-            const state = ${JSON.stringify(state)}
-            const box = document.querySelector('.viewport')
-            box.hidden = true
-            if (state) {
-              const { left, top, width, height, x, y, pressed } = state
-              Object.assign(box.style, { left:left+'px', top:top+'px', width:width+'px', height:height+'px' })
-              const cursor = box.querySelector('.pointer')
-              cursor.style.transform = 'translate('+x+'px,'+y+'px)'
-              cursor.classList.toggle('pressed', pressed)
-              const flip = width - x < 28 && x > width / 2
-              const up = height - y < 28 && y > height / 2
-              cursor.querySelector('svg').style.transform = 'scale('+(flip?-1:1)+','+(up?-1:1)+')'
-              void box.offsetWidth
-              box.hidden = false
-            }
-            await new Promise(resolve => requestAnimationFrame(() => resolve(true)))
-          })()`)
+          await panel.webContents.executeJavaScript(computerPointerScript(state))
         }),
       ])
       await Promise.race([paint, expired.promise])
@@ -272,34 +261,10 @@ function localPointer(
   feedback: PointerFeedback,
   panel: Electron.Rectangle,
   logical: boolean
-): Nullable<{
-  left: number
-  top: number
-  width: number
-  height: number
-  x: number
-  y: number
-  pressed: boolean
-}> {
-  const { x, y, clip, pressed } = feedback
+): Nullable<PointerFrame> {
+  const { x, y, clip } = feedback
   if (!clip) return null
   const tip = logical ? { x, y } : screen.screenToDipPoint({ x, y })
-  const px = tip.x - panel.x
-  const py = tip.y - panel.y
-  if (px < 0 || py < 0 || px >= panel.width || py >= panel.height) return null
   const scale = logical ? 1 : screen.getDisplayNearestPoint(tip).scaleFactor
-  const left = Math.max(0, px - Math.floor((x - clip.x) / scale))
-  const top = Math.max(0, py - Math.floor((y - clip.y) / scale))
-  const right = Math.min(panel.width, px + Math.floor((clip.x + clip.width - x) / scale))
-  const bottom = Math.min(panel.height, py + Math.floor((clip.y + clip.height - y) / scale))
-  if (right <= px || bottom <= py) return null
-  return {
-    left,
-    top,
-    width: right - left,
-    height: bottom - top,
-    x: px - left,
-    y: py - top,
-    pressed,
-  }
+  return pointerFrame(feedback, panel, tip, scale)
 }

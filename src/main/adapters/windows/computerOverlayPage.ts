@@ -1,5 +1,7 @@
 import type { AppLocale } from '@velaros/ipc/protocol'
 
+import type { PointerFrame } from './pointerFrame'
+
 /** 边缘与虚拟光标由始终穿透的全屏窗口绘制。 */
 export function computerOverlayPage(locale: AppLocale): string {
   return `<!doctype html><html lang="${locale}"><head>
@@ -17,25 +19,97 @@ export function computerOverlayPage(locale: AppLocale): string {
   .edge::after { padding: 9px; opacity: .85; filter: blur(9px); mask: none;
     background: linear-gradient(90deg, #59ddff80, transparent 18px, transparent calc(100% - 18px), #bb70ff80),
       linear-gradient(#a586ff80, transparent 18px, transparent calc(100% - 18px), #62d7ff80) }
-  .viewport { position: fixed; overflow: hidden; contain: paint; animation: clear-pointer .28s step-end forwards }
-  @keyframes clear-pointer { to { visibility: hidden } }
-  .pointer { position: absolute; top: 0; left: 0; width: 0; height: 0 }
-  .pointer svg { position: absolute; left: -2.625px; top: -2.625px; transform-origin: 2.625px 2.625px;
-    filter: drop-shadow(0 1px 1px #11183199) drop-shadow(0 3px 4px #4138ae44) }
-  .pointer.pressed::before { content: ''; position: absolute; top: -18px; left: -18px; width: 36px; height: 36px;
-    border: 2px solid #7a78ff; border-radius: 50%; box-shadow: 0 0 0 1px #fff9; opacity: 0;
-    animation: click .26s ease-out }
-  @keyframes click { from { opacity: .98; transform: scale(.2) } to { opacity: 0; transform: scale(1.35) } }
+  .viewport { position: fixed; overflow: hidden; contain: paint; animation: clear-pointer .84s ease-in forwards }
+  @keyframes clear-pointer { 0%, 76% { opacity: 1 } 100% { opacity: 0; visibility: hidden } }
+  .pointer { position: absolute; width: 0; height: 0; transform-origin: 0 0 }
+  .glyph { position: absolute; transform-origin: 0 0; animation: settle .18s cubic-bezier(.2,.8,.36,1) }
+  .glyph svg { position: absolute; left: -3px; top: -3px; overflow: visible; transform-origin: 3px 3px;
+    filter: drop-shadow(0 1px 1px #0003) drop-shadow(0 2px 4px #0002) }
+  @keyframes settle { from { transform: scale(.85) } to { transform: none } }
+  .click .glyph { animation: tap .21s ease-out var(--count) }
+  @keyframes tap { 35% { transform: scale(.82) } 75% { transform: scale(1.03) } }
+  .click::before, .drag::before { content: ''; position: absolute; inset: -16px;
+    border: 1.5px solid #000a; border-radius: 50%; background: #80808024;
+    box-shadow: 0 0 0 1px #fffc }
+  .click::before { opacity: 0; animation: ripple .38s ease-out }
+  .click.repeat::before { animation: ripple .21s ease-out var(--count) }
+  @keyframes ripple {
+    0% { opacity: 0; transform: scale(.2) }
+    18% { opacity: 1 }
+    100% { opacity: 0; transform: scale(1.38) }
+  }
+  .drag { animation: travel var(--duration) ease-in-out forwards }
+  .drag::before { transform: scale(.44) }
+  .drag .glyph { animation: hold var(--duration) ease-in-out }
+  @keyframes travel { to { transform: translate(var(--dx), var(--dy)) } }
+  @keyframes hold { 12%, 85% { transform: scale(.83) } }
+  .scroll .glyph { display: none }
+  .scroll::before { content: ''; position: absolute; inset: -12px; border: 1px solid #fffc;
+    border-radius: 50%; background: black;
+    box-shadow: 0 1px 3px #0003, 0 3px 8px #0002 }
+  .direction { display: none; position: absolute; inset: -9px; transform: rotate(var(--angle)) }
+  .scroll .direction { display: block }
+  .direction path { animation: scroll .32s ease-in-out 2 }
+  @keyframes scroll { 0%, 100% { transform: translateY(-1px) } 55% { transform: translateY(2px) } }
+  .glyph .caret, .text .arrow { display: none }
+  .text .caret { display: block; left: -8px; top: -14px }
+  .text .glyph { animation: focus .28s ease-out }
+  @keyframes focus { from { transform: scaleY(.55) } 70% { transform: scaleY(1.08) } }
   .finished, .paused .viewport { display: none }
   @keyframes glow { from { opacity: .77 } to { opacity: 1 } }
-  @media (prefers-reduced-motion: reduce) { .pointer.pressed::before, .edge { animation: none } }
+  @media (prefers-reduced-motion: reduce) {
+    .viewport { animation-timing-function: step-end }
+    .edge, .pointer, .viewport .pointer .glyph, .viewport .pointer::before, .direction path { animation: none }
+    .click::before { opacity: 1; transform: scale(.55) }
+  }
 </style></head><body><div class="edge"></div><div class="viewport" hidden>
 <div class="pointer" aria-hidden="true">
-<svg width="28" height="28" viewBox="0 0 32 32" style="overflow:visible">
-  <defs><linearGradient id="blue" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#60b7ff"/><stop offset="1" stop-color="#2874eb"/></linearGradient></defs>
-  <path d="M3.3 3.3 Q4.6 2 7 2.9 L27 10.3 C30.6 11.7 30 16 26.4 16.7 L20.4 17.8 Q18.2 18.2 17.8 20.4 L16.7 26.4 C16 30 11.7 30.6 10.3 27 L2.9 7 Q2 4.6 3.3 3.3Z" fill="url(#blue)" stroke="#f4fbff" stroke-width="2.1" stroke-linejoin="round"/>
+<div class="glyph">
+<svg class="arrow" width="28" height="28" viewBox="0 0 28 28">
+  <path d="M2.15 5.65C1.45 3.36 3.5 1.37 5.77 2.15L23 8.1C25.5 8.97 25.65 12.4 23.23 13.53L16.26 16.77L12.97 24.36C11.95 26.72 8.5 26.54 7.73 24.09Z"
+    fill="black" stroke="white" stroke-opacity=".78" stroke-width="1.8" paint-order="stroke"/>
+</svg>
+<svg class="caret" width="16" height="28" viewBox="0 0 16 28">
+  <path d="M3 3H13M8 3V25M3 25H13" fill="none" stroke="white" stroke-opacity=".78" stroke-width="4.6" stroke-linecap="round"/>
+  <path d="M3 3H13M8 3V25M3 25H13" fill="none" stroke="black" stroke-width="2.8" stroke-linecap="round"/>
+</svg></div>
+<svg class="direction" width="18" height="18" viewBox="0 0 18 18">
+  <path d="M4.5 4L9 8L13.5 4M4.5 10L9 14L13.5 10" fill="none" stroke="white" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 </svg></div></div>
 </body></html>`
+}
+
+/** 每个动作都从当前可见区域重新开始。只等待绘制，不把动画时长加入驱动的输入队列。 */
+export function computerPointerScript(state: Nullable<PointerFrame>): string {
+  return `(async () => {
+    const state = ${JSON.stringify(state)}
+    const box = document.querySelector('.viewport')
+    box.hidden = true
+    if (state && !document.body.matches('.paused, .finished')) {
+      const { left, top, width, height, x, y, dx, dy, motion } = state
+      Object.assign(box.style, { left:left+'px', top:top+'px', width:width+'px', height:height+'px' })
+      const cursor = box.querySelector('.pointer')
+      cursor.className = 'pointer ' + motion.kind
+      Object.assign(cursor.style, { left:x+'px', top:y+'px' })
+      const flip = width - x - dx < 28 && x + dx > width / 2
+      const up = height - y - dy < 28 && y + dy > height / 2
+      cursor.querySelector('.arrow').style.transform = 'scale('+(flip?-1:1)+','+(up?-1:1)+')'
+      if (motion.kind === 'drag') {
+        cursor.style.setProperty('--dx', dx+'px')
+        cursor.style.setProperty('--dy', dy+'px')
+        cursor.style.setProperty('--duration', motion.duration+'ms')
+      } else if (motion.kind === 'click') {
+        cursor.style.setProperty('--count', motion.count)
+        cursor.classList.toggle('repeat', motion.count > 1)
+      } else if (motion.kind === 'scroll') {
+        const angle = {down:0, left:90, up:180, right:270}[motion.direction]
+        cursor.style.setProperty('--angle', angle+'deg')
+      }
+      void box.offsetWidth
+      box.hidden = false
+    }
+    await new Promise(resolve => requestAnimationFrame(() => resolve(true)))
+  })()`
 }
 
 /** 独立紧凑窗口：按钮以外由系统处理拖动，不监听全局鼠标或接收键盘焦点。 */

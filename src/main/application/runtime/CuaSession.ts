@@ -6,6 +6,8 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 import { CuaCapability } from '../../domain/rules/CuaCapability'
 import type { CuaDriver, CuaResult, PointerFeedback } from '../../domain/types/CuaTypes'
 
+const DefaultDragDurationMs = 360
+const MaxDragPreviewMs = 600
 const rect = z.object({
   x: z.number(),
   y: z.number(),
@@ -102,17 +104,18 @@ function observe(result: CuaResult, window: Nullable<WindowInfo>): Observation {
   return { window, pixels, tokens }
 }
 
-function actionPoint(
+function actionPointer(
   name: string,
   input: Record<string, unknown>,
   view: Observation
-): Nullable<Point> {
+): Nullable<Point & Pick<PointerFeedback, 'motion'>> {
   const token = input.element_token
   if (isPresent(token)) {
     if (!isString(token) || !view.tokens.has(token) || !view.window) throw stale()
     if (input.target || isPresent(input.x) || isPresent(input.y))
       throw new AppError('VALIDATION', 'Use either element_token or target with coordinates.')
-    return view.tokens.get(token) ?? null
+    const point = view.tokens.get(token)
+    return point ? { ...point, motion: pointerMotion(name, input) } : null
   }
   const parsed = destination.safeParse(input.target)
   if (!parsed.success)
@@ -145,12 +148,36 @@ function actionPoint(
     }
   }
   if (name === 'drag') {
-    pixel(input.to_x, input.to_y)
-    return pixel(input.from_x, input.from_y)
+    const to = pixel(input.to_x, input.to_y)
+    const duration = isNumber(input.duration_ms)
+      ? Math.min(input.duration_ms, MaxDragPreviewMs)
+      : DefaultDragDurationMs
+    return { ...pixel(input.from_x, input.from_y), motion: { kind: 'drag', to, duration } }
   }
   if (name === 'click' || name === 'move_cursor' || isPresent(input.x) || isPresent(input.y))
-    return pixel(input.x, input.y)
+    return { ...pixel(input.x, input.y), motion: pointerMotion(name, input) }
   return null
+}
+
+function pointerMotion(name: string, input: Record<string, unknown>): PointerFeedback['motion'] {
+  const { count, direction } = input
+  switch (name) {
+    case 'move_cursor':
+      return { kind: 'move' }
+    case 'click':
+      return { kind: 'click', count: count === 2 || count === 3 ? count : 1 }
+    case 'scroll':
+      if (
+        direction === 'up' ||
+        direction === 'down' ||
+        direction === 'left' ||
+        direction === 'right'
+      )
+        return { kind: 'scroll', direction }
+      throw new AppError('VALIDATION', 'Invalid scroll direction.')
+    default:
+      return { kind: 'text' }
+  }
 }
 
 /** 驱动决定如何执行。宿主只限定本次观察的目标、输入模式和状态栏可见区域。 */
@@ -194,24 +221,23 @@ export class CuaSession {
     }
     const view = this.view
     if (!view) throw stale()
-    const point = actionPoint(name, input, view)
+    const point = actionPointer(name, input, view)
     const w = view.window
     if (w) {
-      const feedback = async (pressed: boolean): Promise<PointerFeedback> => {
+      const feedback = async (showPointer: boolean): Promise<PointerFeedback> => {
         const { window, windows } = await this.find(w.pid, w.window_id, signal)
         if (!matches(w, window)) throw stale()
         return {
-          x: point?.x ?? 0,
-          y: point?.y ?? 0,
+          ...(point ?? { x: 0, y: 0, motion: { kind: 'text' } }),
           processId: w.pid,
           appName: w.app_name,
-          clip: point ? visibleRect(window, point, windows) : null,
-          pressed,
+          clip: showPointer && point ? visibleRect(window, point, windows) : null,
         }
       }
+      // 首次绘制先确保状态条和退出键就绪，复核遮挡后再播放一次动作。
       await paint(await feedback(false))
       signal.throwIfAborted()
-      await paint(await feedback(name !== 'move_cursor'))
+      await paint(await feedback(true))
     } else await paint(null)
     signal.throwIfAborted()
     // 即使拒绝或超时也不能拿同一帧再次点按。按键返回只解释为投递结果。

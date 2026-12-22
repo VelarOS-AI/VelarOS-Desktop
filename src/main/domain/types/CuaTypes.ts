@@ -15,5 +15,9 @@ export interface PointerFeedback {
   processId: number
   appName: string
   clip: Nullable<{ x: number; y: number; width: number; height: number }>
-  pressed: boolean
+  motion:
+    | { kind: 'move' | 'text' }
+    | { kind: 'click'; count: number }
+    | { kind: 'scroll'; direction: 'up' | 'down' | 'left' | 'right' }
+    | { kind: 'drag'; to: { x: number; y: number }; duration: number }
 }
