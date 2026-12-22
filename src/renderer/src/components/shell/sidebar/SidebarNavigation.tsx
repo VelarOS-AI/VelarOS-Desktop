@@ -57,6 +57,7 @@ export function SidebarNavigation({ control }: SidebarNavigationProps): ReactEle
                 data-tour-id={`sidebar-nav-${item.id}`}
                 key={item.id}
                 variant="ghost"
+                aria-current={isActive ? 'page' : undefined}
                 className={cx(
                   'navItem',
                   isActive ? 'active' : 'inactive',

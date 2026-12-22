@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { createPortal } from 'react-dom'
 import { FileCodeIcon } from '@phosphor-icons/react/dist/csr/FileCode'
 import type { ProjectRootEntry } from '@velaros/ipc'
 import { useLatest, useMemoizedFn } from 'ahooks'
@@ -57,6 +58,7 @@ import styles from '@/styles/features/CodeViewer.module.css'
 const FileReadMaxChars = 1_500_000
 
 interface ProjectFileStageProps {
+  tabHost?: Nullable<HTMLDivElement>
   auxiliaryTabs?: CodeViewerAuxiliaryTab[]
   onActivateFile?: () => void
   projectRoots: readonly ProjectRootEntry[]
@@ -89,6 +91,7 @@ function resolveGitStatusKind(
 }
 
 export function ProjectFileStage({
+  tabHost,
   auxiliaryTabs = [],
   onActivateFile,
   projectRoots,
@@ -499,6 +502,14 @@ export function ProjectFileStage({
         ? resolveWorkspaceRelativePath(activeContentTab.absolutePath, workspaceRootPath)
         : null
 
+  const tabs = (
+    <CodeViewerTabBar
+      tabs={[...contentTabs, ...auxiliaryTabs]}
+      activeTabId={activeAuxiliaryTab?.id ?? activeContentTabId}
+      onSelectContentTab={selectContentTab}
+      onCloseContentTab={closeContentTab}
+    />
+  )
   return (
     <div
       className={`${chatStyles.embeddedProjectViewer} ${styles.viewerShell}`}
@@ -534,12 +545,7 @@ export function ProjectFileStage({
         />
       )}
       <section className={styles.viewerMainPane}>
-        <CodeViewerTabBar
-          tabs={[...contentTabs, ...auxiliaryTabs]}
-          activeTabId={activeAuxiliaryTab?.id ?? activeContentTabId}
-          onSelectContentTab={selectContentTab}
-          onCloseContentTab={closeContentTab}
-        />
+        {tabHost ? createPortal(tabs, tabHost) : tabs}
         {!activeAuxiliaryTab && !!openError && (
           <div className={styles.openErrorBanner}>
             <Text tone="secondary">

@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -566,6 +567,14 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     return toNullable(sessionKeyboardItemIds[0])
   }, [activeSessionId, sessions, sessionKeyboardItemIds])
 
+  // 切换会话或展开侧栏时定位当前行。消息更新不应把正在浏览历史的用户拉回原处。
+  const currentItemId =
+    activeSessionVisible && !collapsed && activeSessionId ? resolveActiveKeyboardItemId() : null
+  useLayoutEffect(() => {
+    if (!currentItemId) return
+    getKeyboardRoot()?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' })
+  }, [currentItemId, getKeyboardRoot])
+
   const focusActiveKeyboardItem = useCallback((): void => {
     const nextItemId = resolveActiveKeyboardItemId()
     if (nextItemId && focusKeyboardItem(nextItemId)) return
@@ -762,7 +771,8 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const renderFolderGroup = (group: (typeof folderGroups)[number]): ReactElement => {
     const folderCollapsed = collapsedFolderIds.has(group.folderId)
     const folderTitle = group.title.trim() || t('sidebar.newFolder')
-    const folderHasActiveMember = group.members.some((member) => member.id === activeSessionId)
+    const folderHasActiveMember =
+      activeSessionVisible && group.members.some((member) => member.id === activeSessionId)
 
     return (
       <li
@@ -819,6 +829,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
             size="sm"
             className={styles.sessionFolderMain}
             aria-expanded={!folderCollapsed}
+            aria-current={folderCollapsed && folderHasActiveMember ? 'true' : undefined}
             data-active={folderHasActiveMember}
             onClick={() => toggleFolder(group.folderId)}
           >

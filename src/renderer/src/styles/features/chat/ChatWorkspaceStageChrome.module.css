@@ -1,6 +1,7 @@
 @reference "@/styles/index.css";
 
 .root {
+  container: workbench / inline-size;
   @apply flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card;
 }
 
@@ -38,7 +39,7 @@
 }
 
 .workspaceStageResizeHandle {
-  @apply absolute bottom-0 top-0 z-30 w-2 cursor-col-resize;
+  @apply absolute bottom-0 top-0 z-30 w-3 cursor-col-resize;
   left: var(--chat-workspace-rail-width, clamp(24rem, 40vw, 35rem));
   transform: translateX(-50%);
   -webkit-app-region: no-drag;
@@ -57,8 +58,9 @@
 }
 
 .workspaceStageResizeHandle:hover::after,
+.workspaceStageResizeHandle:focus-visible::after,
 .workspaceStageResizeHandle:active::after {
-  @apply opacity-100;
+  @apply w-0.5 opacity-100;
 }
 
 .stageLoading {
@@ -99,7 +101,18 @@
   }
 }
 
-@media (max-width: 980px) {
+@media (prefers-reduced-motion: reduce) {
+  .workspaceStageResizeHandle::after {
+    transition: none;
+  }
+
+  .stageLoading {
+    animation: none;
+  }
+}
+
+/* 左侧栏和调试区都会改变工作台的可用宽度。 */
+@container workbench (max-width: 799px) {
   .content[data-has-stage="true"] {
     @apply flex-col;
   }
@@ -109,7 +122,7 @@
   }
 
   .content[data-has-stage="true"]:not([data-workspace-stage-expanded="true"]) .stagePane {
-    flex: 0 0 min(48vh, 28rem);
+    flex: 0 0 min(42%, 28rem);
   }
 
   .content[data-has-stage="true"] [data-chat-workspace-stage-splitter="true"] {
@@ -134,13 +147,38 @@
   gap: 12px;
   padding-inline: 12px;
   border-bottom: 1px solid var(--border);
-  color: var(--muted-foreground);
-  font-size: 12px;
+  background: color-mix(in srgb, var(--background-muted) 36%, var(--card));
+  color: var(--foreground-secondary);
+  font-size: 13px;
+  font-weight: 500;
 }
-.fileStageHeader > div {
+.stageTabs:empty,
+.stageTabs:not(:empty) + span {
+  display: none;
+}
+
+.stageTabs {
+  min-width: 0;
+  flex: 1;
+}
+
+.fileStageHeader:has(.stageTabs) {
+  padding-inline: 8px;
+  gap: 6px;
+  background: var(--card);
+  border-color: color-mix(in srgb, var(--border) 67%, transparent);
+}
+
+.stageActions {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 2px;
+}
+
+.fileStageHeader button[aria-pressed="true"] {
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
 }
 
 .fileStageHeader > span {

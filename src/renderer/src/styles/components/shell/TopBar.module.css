@@ -1,16 +1,70 @@
 @reference "@/styles/index.css";
 
 .root {
-  @apply relative z-10 flex min-w-0 items-center justify-between gap-2 border-b px-4 py-1.5;
+  @apply relative z-10 grid min-w-0 items-center border-b py-1.5;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) max(
+      0px,
+      100% -
+      var(--chat-column-width, 100%)
+    );
+  container-type: inline-size;
   background: var(--background);
   border-color: color-mix(in srgb, var(--border) 67%, transparent);
 }
 
 .leftActions {
-  @apply flex min-w-0 items-center;
+  @apply flex min-w-0 items-center pl-4 pr-1;
+}
+
+.center {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+  max-width: min(22rem, 36cqi, calc(var(--chat-column-width, 100cqi) - 12rem));
+}
+
+.title.title,
+.titleInput {
+  -webkit-app-region: no-drag;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 13px;
+}
+
+.title.title {
+  gap: 6px;
+  padding-inline: 10px;
+  border-radius: var(--ui-radius-round);
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.title > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.title > svg {
+  flex-shrink: 0;
+  color: var(--foreground-secondary);
+}
+
+.title[aria-expanded="true"],
+.title.title:hover {
+  background: var(--background-muted);
+  transform: none;
+}
+
+.titleInput {
+  width: min(22rem, 36cqi);
+  text-align: center;
 }
 
 .rightActions {
+  grid-area: 1 / 3 / 2 / 5;
+  margin-right: 16px;
+  justify-self: end;
   @apply flex shrink-0 items-center gap-1.5;
   position: relative;
   z-index: 1;

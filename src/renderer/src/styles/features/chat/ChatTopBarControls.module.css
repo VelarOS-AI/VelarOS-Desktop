@@ -7,6 +7,32 @@
   gap: 4px;
 }
 
+.controls > button,
+.bindings button.bindingTrigger {
+  color: var(--foreground-secondary);
+  transition:
+    background-color var(--ui-transition-fast),
+    color var(--ui-transition-fast);
+}
+
+.controls > button:hover,
+.bindings button.bindingTrigger:hover {
+  background: var(--background-muted);
+  color: var(--foreground);
+}
+
+.controls > button[data-active="true"],
+.bindings button.bindingTrigger[data-active="true"] {
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  color: var(--primary);
+}
+
+.controls > button > svg:first-child,
+.bindings button.bindingTrigger > svg:first-child {
+  width: 18px;
+  height: 18px;
+}
+
 .bindings {
   min-width: 0;
 }

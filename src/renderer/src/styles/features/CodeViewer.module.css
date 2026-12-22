@@ -134,15 +134,15 @@
 }
 
 .tabBarShell {
-  @apply flex min-w-0 flex-none items-stretch border-b border-border;
+  @apply flex min-w-0 flex-none items-center gap-0.5;
 }
 
 .tabScrollButton {
-  @apply flex w-7 flex-none cursor-pointer items-center justify-center bg-card text-muted-foreground hover:bg-muted hover:text-foreground;
+  @apply flex h-7 w-6 flex-none cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground;
 }
 
 .tabBar {
-  @apply flex min-w-0 flex-1 items-stretch overflow-x-auto;
+  @apply flex min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto;
   scrollbar-width: none;
 }
 
@@ -151,13 +151,16 @@
 }
 
 .tab {
-  @apply flex max-w-56 flex-none cursor-pointer items-center gap-1.5 border-r border-border px-2.5 py-1.5 text-xs text-muted-foreground;
+  @apply flex h-7 max-w-48 flex-none cursor-pointer items-center gap-1.5 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-offset-[-2px];
   background: transparent;
 }
 
 .tab[data-active="true"] {
-  @apply bg-background text-foreground;
-  box-shadow: inset 0 -2px 0 var(--primary);
+  @apply bg-muted font-medium text-foreground;
+}
+
+.tab:only-child {
+  @apply max-w-full bg-transparent text-[13px];
 }
 
 .tabIcon {
@@ -173,12 +176,17 @@
 }
 
 .tab:hover .tabClose,
+.tab:focus-visible .tabClose,
 .tab[data-active="true"] .tabClose {
   @apply opacity-70;
 }
 
-.tabClose:hover {
-  @apply bg-muted opacity-100;
+.tab:only-child:not(:hover, :focus-visible) .tabClose {
+  @apply opacity-0;
+}
+
+.tab .tabClose:hover {
+  @apply bg-border text-foreground opacity-100;
 }
 
 .dirtyDot {

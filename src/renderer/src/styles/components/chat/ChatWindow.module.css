@@ -26,8 +26,6 @@
 .chatPane {
   @apply relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card;
   isolation: isolate;
-  will-change: opacity;
-  animation: session-pane-enter 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .chatPaneSide {
@@ -262,8 +260,7 @@
 
 .landingInner {
   @apply mx-auto flex min-h-full w-full max-w-[64rem] flex-col items-center justify-center px-4 pb-10 pt-14;
-  will-change: opacity;
-  animation: session-content-enter 380ms cubic-bezier(0.2, 0.8, 0.2, 1) 80ms both;
+  animation: session-content-enter 180ms ease-out;
 }
 
 .landingInnerSide {
@@ -283,32 +280,22 @@
 }
 
 .landingInputWrapper {
-  @apply mt-8 w-full max-w-[48rem];
+  @apply mt-4 w-full max-w-[46rem];
 }
 
 .landingInputWrapperSide {
-  @apply mt-4 max-w-none;
+  @apply max-w-none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chatPane,
   .landingInner {
     animation: none;
   }
 }
 
-@keyframes session-pane-enter {
-  from {
-    opacity: 0.72;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
 @keyframes session-content-enter {
   from {
-    opacity: 0;
+    opacity: 0.65;
   }
   to {
     opacity: 1;

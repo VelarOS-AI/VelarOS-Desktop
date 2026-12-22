@@ -1,9 +1,13 @@
 // 用途：使用真实文件舞台和图片预览，替换本机文件、监听和外部打开端口。
+import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { Result } from '@velaros-ai/velaros/core/result'
 
 import { ProjectFileStage } from '@/features/workbench/ProjectFileStage'
+
+import { useWorkbenchStageLayout } from '@/features/workbench/useWorkbenchStageLayout'
+import { WorkbenchStage } from '@/features/workbench/WorkbenchStage'
 
 import '@/styles/index.css'
 
@@ -47,13 +51,40 @@ window.fileStageIpc = {
 }
 window.fileStageProof = { opened, savedContent: () => savedContent }
 
-createRoot(document.getElementById('root')).render(
-  <ProjectFileStage
-    projectRoots={[]}
-    embeddedChrome={{ filePanelWidth: 180, isFilePanelInline: true, isFilePanelOpen: true }}
-    onRequestedFilesConsumed={() => {}}
-    requestedFiles={[]}
-    sessionId="file-stage-test"
-    workspaceRootPath="/workspace"
-  />
-)
+function FileStageFixture() {
+  const [tabHost, setTabHost] = useState(null)
+  const layout = useWorkbenchStageLayout({
+    open: true,
+    hasStage: true,
+    expanded: true,
+    debugOpen: false,
+  })
+  return (
+    <WorkbenchStage
+      open
+      hasStage
+      expanded
+      layout={layout}
+      panelLabel="Files"
+      closeLabel="Hide files"
+      expandLabel="Restore"
+      resizeLabel="Resize"
+      onExpand={() => {}}
+      onClose={() => {}}
+      rail={null}
+      tabHostRef={setTabHost}
+    >
+      <ProjectFileStage
+        tabHost={tabHost}
+        projectRoots={[]}
+        embeddedChrome={{ filePanelWidth: 180, isFilePanelInline: true, isFilePanelOpen: true }}
+        onRequestedFilesConsumed={() => {}}
+        requestedFiles={[]}
+        sessionId="file-stage-test"
+        workspaceRootPath="/workspace"
+      />
+    </WorkbenchStage>
+  )
+}
+
+createRoot(document.getElementById('root')).render(<FileStageFixture />)

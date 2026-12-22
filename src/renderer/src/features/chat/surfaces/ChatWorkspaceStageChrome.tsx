@@ -66,6 +66,7 @@ export function ChatWorkspaceStageChrome({
   const { open, onChange: onPanelChange } = sidePanel
   const [expanded, setExpanded] = useState(false)
   const [filePanelOpen, setFilePanelOpen] = useState(true)
+  const [tabHost, setTabHost] = useState<Nullable<HTMLDivElement>>(null)
   const [mounted, setMounted] = useState(open)
   const [openedThreads, setOpenedThreads] = useState<string[]>([])
   const [activeThreadId, setActiveThreadId] = useState<Nullable<string>>(null)
@@ -172,6 +173,8 @@ export function ChatWorkspaceStageChrome({
   return (
     <WorkbenchStage
       layout={layout}
+      railRef={sidePanel.onChatRailChange}
+      tabHostRef={setTabHost}
       hasStage={hasStage}
       open={open}
       expanded={expanded}
@@ -205,6 +208,7 @@ export function ChatWorkspaceStageChrome({
       <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
         <ProjectFileStage
           sessionId={sessionId}
+          tabHost={tabHost}
           auxiliaryTabs={auxiliaryTabs}
           onActivateFile={() => setActiveThreadId(null)}
           workspaceRootPath={selectedRoot}

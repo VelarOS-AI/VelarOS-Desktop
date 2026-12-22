@@ -36,7 +36,7 @@
     0 0 72px rgba(var(--status-blue-rgb), 0.18);
   mix-blend-mode: normal;
   transform: translate3d(-120%, 0, 0) skewX(-14deg);
-  animation: page-transition-sweep 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: page-transition-sweep 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .emptyTopBarControlsHost {
@@ -50,7 +50,7 @@
   }
 
   14% {
-    opacity: 0.82;
+    opacity: 0.32;
   }
 
   100% {

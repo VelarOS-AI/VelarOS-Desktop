@@ -7,6 +7,7 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 
 import {
   deriveSessionTitle,
+  expandSessionTitle,
   formatChatErrorMessage,
   resolveLatestMessageRunScope,
   resolveNewUserMessageConversationKind,
@@ -78,6 +79,30 @@ void describe('desktop conversation message semantics', () => {
     assert.equal(serialized.runId, 'run-2')
     assert.equal(serialized.turnId, 'turn-1')
     assert.deepEqual(serialized.textBlocks, ['继续当前任务'])
+  })
+
+  void test('marquee restores only an exact preview of the first submitted turn', () => {
+    const text = '第一轮会话标题跨过原来的长度限制，需要在滚动时看到最后的验收结果'
+    const first = message('message-1', 'user', text, { conversationKind: 'turn-input' })
+    const title = deriveSessionTitle([first])
+    assert.equal(title, text.slice(0, 28) + '…')
+    assert.equal(expandSessionTitle(title, [first]), text)
+    assert.equal(expandSessionTitle('自定义…', [first]), '自定义…')
+    assert.equal(expandSessionTitle(title, [{ ...first, blocks: [] }, first]), title)
+    const attachment = {
+      ...first,
+      blocks: [],
+      attachments: [
+        {
+          id: 'pdf',
+          name: text + '.pdf',
+          kind: 'file' as const,
+          mediaType: 'application/pdf',
+          size: 128,
+        },
+      ],
+    }
+    assert.equal(expandSessionTitle(deriveSessionTitle([attachment]), [attachment]), text + '.pdf')
   })
 
   void test('internal user-role messages do not own the session title', () => {

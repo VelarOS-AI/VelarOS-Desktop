@@ -1,14 +1,11 @@
-import { type ReactElement, type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactElement, useEffect, useRef, useState } from 'react'
 import { ArchiveIcon } from '@phosphor-icons/react/dist/csr/Archive'
 import { ArrowsSplitIcon } from '@phosphor-icons/react/dist/csr/ArrowsSplit'
 import { ChatCircleTextIcon } from '@phosphor-icons/react/dist/csr/ChatCircleText'
-import { IdentificationCardIcon } from '@phosphor-icons/react/dist/csr/IdentificationCard'
-import { LinkIcon } from '@phosphor-icons/react/dist/csr/Link'
 import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple'
 import { PushPinSimpleIcon } from '@phosphor-icons/react/dist/csr/PushPinSimple'
 import { PushPinSimpleSlashIcon } from '@phosphor-icons/react/dist/csr/PushPinSimpleSlash'
 import { SpinnerGapIcon } from '@phosphor-icons/react/dist/csr/SpinnerGap'
-import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash'
 import { useLatest } from 'ahooks'
 
 import { MarqueeText, StyleUtils } from '@velaros-ai/ui'
@@ -17,8 +14,8 @@ import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitives/overlays/Popover'
 import { optionalWhen, toNullable } from '@velaros-ai/velaros/core'
-import { AppError } from '@velaros-ai/velaros/core/error'
 
+import { useSessionMarqueeTitle } from '@/hooks/chat/runtime/hooks/useSessionMarqueeTitle'
 import { useTimerScope } from '@/hooks/ui/useTimerScope'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
@@ -46,6 +43,8 @@ import {
   type SidebarSessionTitleAnimationFrame,
 } from './sidebarSessionTitleAnimation.pure'
 
+import { SessionMenuItems, useArchiveWorkspace } from './SessionMenuItems'
+
 import branchStyles from '@/styles/components/chat/conversation/ChatBranch.module.css'
 import styles from '@/styles/components/shell/Sidebar.module.css'
 
@@ -68,7 +67,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   const titleAnimationTimers = useTimerScope('SidebarSessionRow.titleAnimation')
   const { session, state, actions } = control
   const [terminatingBackgroundTasks, setTerminatingBackgroundTasks] = useState(false)
-  const [marqueeActive, setMarqueeActive] = useState(false)
+  const [hovered, setHovered] = useState(false)
   /** 右键菜单锚点，坐标相对当前行（侧栏根节点有 backdrop-filter，fixed 定位会错位）。 */
   const [menuPoint, setMenuPoint] = useState<Nullable<{ x: number; y: number }>>(null)
   const [runIndicatorFeatureActivatedAt] = useState(() =>
@@ -95,6 +94,11 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   const targetDisplayTitleRef = useRef(resolvedSessionTitle)
   const visibleTitleFrameRef = useRef(titleRenderState.frame)
   const titleAnimationActive = titleRenderState.frame.caretVisible
+  const marqueeTitle = useSessionMarqueeTitle(
+    session.id,
+    resolvedSessionTitle,
+    hovered && !isEditing && !titleAnimationActive && !control.memberDrag.draggingMemberSessionId
+  )
   const isPendingThisSession = control.pendingOperationIds.has(session.id)
   const runIndicator = resolveSidebarSessionRunIndicator({
     interactionState: session.interactionState,
@@ -242,66 +246,13 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
     }
   }
 
-  const handleArchiveWorkspace = async (): Promise<void> => {
-    try {
-      await actionsLatest.current.onArchiveWorkspace(session.id)
-    } catch (error) {
-      const appError = AppError.from(error)
-      messageLatest.current.open({
-        title: tLatest.current('sidebar.archiveWorkspaceErrorTitle'),
-        description:
-          appError.message.trim() || tLatest.current('sidebar.archiveWorkspaceErrorFallback'),
-        tone: appError.code === 'VALIDATION' ? 'warning' : 'error',
-        showClose: true,
-      })
-    }
-  }
-
-  const copyText = async (
-    resolveText: () => string | Promise<string>,
-    successKey: 'sidebar.copySessionIdSuccess' | 'sidebar.copySessionLinkSuccess'
-  ): Promise<void> => {
-    try {
-      await navigator.clipboard.writeText(await resolveText())
-      messageLatest.current.open({ title: tLatest.current(successKey), tone: 'success' })
-    } catch (error) {
-      messageLatest.current.open({
-        title: tLatest.current('sidebar.copyFailed'),
-        description: translateAppErrorMessage(locale, error),
-        tone: 'error',
-        showClose: true,
-      })
-    }
-  }
-
-  const renderMenuItem = (
-    icon: ReactNode,
-    label: string,
-    onSelect: () => void | Promise<void>,
-    tone?: 'danger'
-  ): ReactElement => (
-    <Button
-      type="button"
-      variant="ghost"
-      size="sm"
-      role="menuitem"
-      className={styles.sessionContextMenuItem}
-      data-tone={tone}
-      onClick={() => {
-        setMenuPoint(null)
-        void onSelect()
-      }}
-    >
-      {icon}
-      <span>{label}</span>
-    </Button>
-  )
+  const handleArchiveWorkspace = useArchiveWorkspace(session.id, actions.onArchiveWorkspace)
 
   return (
     <li
       className={cx(
         'sessionItem',
-        session.id === control.activeSessionId ? 'sessionItemActive' : 'sessionItemInactive'
+        isCurrentSessionVisible ? 'sessionItemActive' : 'sessionItemInactive'
       )}
       draggable={!isEditing && !isPendingThisSession}
       data-dragging={control.memberDrag.draggingMemberSessionId === session.id}
@@ -313,8 +264,8 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
       onDragOver={(event) => control.memberDrag.onUpdateSessionDragTarget(event, session)}
       onDrop={(event) => control.memberDrag.onFinishSessionDrop(event, session)}
       onDragEnd={control.memberDrag.onEndSessionDrag}
-      onMouseEnter={() => setMarqueeActive(true)}
-      onMouseLeave={() => setMarqueeActive(false)}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
       onContextMenu={(event) => {
         if (isEditing || isPendingThisSession) return
         event.preventDefault()
@@ -332,6 +283,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
         variant="ghost"
         size="sm"
         className={styles.sessionMain}
+        aria-current={isCurrentSessionVisible ? 'true' : undefined}
         disabled={isPendingThisSession}
         onClick={() => {
           markRunIndicatorViewed()
@@ -382,11 +334,11 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
           <span className={styles.sessionTitleWrap}>
             <span className={cx('sessionTitle', titleAnimationActive && 'sessionTitleTyping')}>
               <MarqueeText
-                title={resolvedSessionTitle}
+                title={marqueeTitle ?? resolvedSessionTitle}
                 disabled={titleAnimationActive}
-                active={marqueeActive && !control.memberDrag.draggingMemberSessionId}
+                active={marqueeTitle !== null}
               >
-                {titleRenderState.frame.text}
+                {marqueeTitle ?? titleRenderState.frame.text}
               </MarqueeText>
             </span>
           </span>
@@ -505,44 +457,15 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
           className={styles.sessionContextMenu}
           data-session-drag-exempt="true"
         >
-          <div role="menu" aria-label={t('sidebar.sessionContextMenu')}>
-            {renderMenuItem(<PencilSimpleIcon aria-hidden />, t('sidebar.rename'), () =>
-              actions.onBeginRename(session.id, resolvedSessionTitle)
-            )}
-            {renderMenuItem(
-              session.isMemberPinned ? (
-                <PushPinSimpleSlashIcon aria-hidden />
-              ) : (
-                <PushPinSimpleIcon aria-hidden />
-              ),
-              session.isMemberPinned ? t('sidebar.unpinWorkspace') : t('sidebar.pinWorkspace'),
-              () => actions.onSetSessionPinned(session.id, !session.isMemberPinned)
-            )}
-            <div className={styles.sessionContextMenuSeparator} role="separator" />
-            {renderMenuItem(
-              <IdentificationCardIcon aria-hidden />,
-              t('sidebar.copySessionId'),
-              () => copyText(() => session.id, 'sidebar.copySessionIdSuccess')
-            )}
-            {renderMenuItem(<LinkIcon aria-hidden />, t('sidebar.copySessionLink'), () =>
-              copyText(
-                () => actionsLatest.current.onResolveSessionLink(session.id),
-                'sidebar.copySessionLinkSuccess'
-              )
-            )}
-            <div className={styles.sessionContextMenuSeparator} role="separator" />
-            {renderMenuItem(
-              <ArchiveIcon aria-hidden />,
-              t('sidebar.archiveWorkspace'),
-              handleArchiveWorkspace
-            )}
-            {renderMenuItem(
-              <TrashIcon aria-hidden />,
-              t('sidebar.deleteSession'),
-              () => control.onRequestDelete(session.id, resolvedSessionTitle),
-              'danger'
-            )}
-          </div>
+          <SessionMenuItems
+            session={session}
+            onClose={() => setMenuPoint(null)}
+            onRename={() => actions.onBeginRename(session.id, resolvedSessionTitle)}
+            onPin={actions.onSetSessionPinned}
+            resolveLink={actions.onResolveSessionLink}
+            onArchive={handleArchiveWorkspace}
+            onDelete={() => control.onRequestDelete(session.id, resolvedSessionTitle)}
+          />
         </PopoverContent>
       </Popover>
     </li>

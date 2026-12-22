@@ -19,6 +19,8 @@ interface StageProps {
   onClose(): void
   panelLabel: string
   panelTitle?: string
+  tabHostRef?: (node: Nullable<HTMLDivElement>) => void
+  railRef?: (node: Nullable<HTMLDivElement>) => void
   expandLabel: string
   closeLabel: string
   resizeLabel: string
@@ -36,6 +38,8 @@ export function WorkbenchStage({
   onClose,
   panelLabel,
   panelTitle,
+  tabHostRef,
+  railRef,
   expandLabel,
   closeLabel,
   resizeLabel,
@@ -53,7 +57,9 @@ export function WorkbenchStage({
         data-workspace-stage-open={open}
         style={{ '--chat-workspace-rail-width': `${layout.chatRailWidth}px` } as CSSProperties}
       >
-        <div className={styles.chatRail}>{rail}</div>
+        <div ref={railRef} className={styles.chatRail}>
+          {rail}
+        </div>
         {hasStage && (
           <>
             <div
@@ -62,6 +68,12 @@ export function WorkbenchStage({
               role="separator"
               aria-orientation="vertical"
               aria-label={resizeLabel}
+              tabIndex={0}
+              aria-valuemin={layout.minChatRailWidth}
+              aria-valuemax={layout.maxChatRailWidth}
+              aria-valuenow={Math.round(layout.chatRailWidth)}
+              onKeyDown={layout.onStageResizeKeyDown}
+              onDoubleClick={layout.resetStageWidth}
               onPointerDown={layout.onStageResizePointerDown}
             />
             <div
@@ -71,8 +83,9 @@ export function WorkbenchStage({
               aria-label={panelLabel}
             >
               <header className={styles.fileStageHeader}>
+                {tabHostRef && <div className={styles.stageTabs} ref={tabHostRef} />}
                 <span title={panelTitle ?? panelLabel}>{panelLabel}</span>
-                <div>
+                <div className={styles.stageActions}>
                   {toolbar}
                   <IconButton
                     size="icon-sm"
@@ -88,7 +101,13 @@ export function WorkbenchStage({
                       <ArrowsOutSimpleIcon size={16} />
                     )}
                   </IconButton>
-                  <IconButton size="icon-sm" variant="ghost" label={closeLabel} onClick={onClose}>
+                  <IconButton
+                    size="icon-sm"
+                    variant="ghost"
+                    label={closeLabel}
+                    title={closeLabel}
+                    onClick={onClose}
+                  >
                     <XIcon size={16} />
                   </IconButton>
                 </div>

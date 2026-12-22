@@ -153,7 +153,9 @@ export function appendAssistantFeedbackMessage(
   return [...messages, createAssistantTextMessage(normalizedText, tone, latestScope)]
 }
 
-export function deriveSessionTitle(messages: ChatMessage[]): string {
+const SessionTitlePreviewLength = 28
+
+function sessionTitleSource(messages: readonly ChatMessage[]): string {
   const turnInputMessages = messages.filter(isConversationTurnInputMessage)
   const blocks = turnInputMessages.flatMap((message) =>
     message.blocks
@@ -168,10 +170,22 @@ export function deriveSessionTitle(messages: ChatMessage[]): string {
       .map((attachment) => attachment.name.trim())
       .find((name) => !isBlank(name))
 
-    return firstAttachmentName ? truncate(firstAttachmentName.replace(/\s+/g, ' '), 28) : ''
+    return firstAttachmentName?.replace(/\s+/g, ' ') ?? ''
   }
 
-  return truncate(firstText.replace(/\s+/g, ' '), 28)
+  return firstText.replace(/\s+/g, ' ')
+}
+
+export function deriveSessionTitle(messages: readonly ChatMessage[]): string {
+  return truncate(sessionTitleSource(messages), SessionTitlePreviewLength)
+}
+
+/** 仅还原由首轮输入生成的摘要，避免把不同分支或自定义标题替换成消息正文。 */
+export function expandSessionTitle(title: string, messages: readonly ChatMessage[]): string {
+  const firstInput = messages.find(isConversationTurnInputMessage)
+  if (!firstInput) return title
+  const source = sessionTitleSource([firstInput])
+  return truncate(source, SessionTitlePreviewLength) === title ? source : title
 }
 
 /**

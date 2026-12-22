@@ -1,5 +1,13 @@
 // 共用舞台持有聊天列和文件栏的尺寸；指针清理沿用共享 UI 的生命周期。
-import { type PointerEvent, type RefObject, useCallback, useEffect, useRef, useState } from 'react'
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 
 import { usePointerResize } from '@velaros-ai/ui/hooks/usePointerResize'
 
@@ -28,6 +36,10 @@ interface WorkbenchStageLayout {
   contentRef: RefObject<Nullable<HTMLDivElement>>
   stagePaneRef: RefObject<Nullable<HTMLDivElement>>
   chatRailWidth: number
+  minChatRailWidth: number
+  maxChatRailWidth: number
+  onStageResizeKeyDown(event: KeyboardEvent<HTMLElement>): void
+  resetStageWidth(): void
   filePanelWidth: number
   isFilePanelInline: boolean
   onStageResizePointerDown(event: PointerEvent<HTMLElement>): void
@@ -43,6 +55,8 @@ export function useWorkbenchStageLayout({
   const contentRef = useRef<Nullable<HTMLDivElement>>(null)
   const stagePaneRef = useRef<Nullable<HTMLDivElement>>(null)
   const [chatRailWidth, setChatRailWidth] = useState(ChatRailWidth.initial)
+  const preferredRailWidth = useRef(ChatRailWidth.initial)
+  const [maxChatRailWidth, setMaxChatRailWidth] = useState(ChatRailWidth.maximum)
   const [filePanelWidth, setFilePanelWidth] = useState(FilePanelWidth.initial)
   const [isFilePanelInline, setIsFilePanelInline] = useState(false)
   // 拖动回调在同一帧读到刚更新的尺寸，避免 React 下一帧提交前使用旧宽度。
@@ -52,7 +66,8 @@ export function useWorkbenchStageLayout({
     const containerWidth = contentRef.current?.getBoundingClientRect().width ?? window.innerWidth
     const stageWidth = stagePaneRef.current?.getBoundingClientRect().width ?? 0
     const inline = stageWidth >= MinimumInlineStageWidth
-    const railWidth = clampChatRailWidth(size.current.chatRailWidth, containerWidth)
+    const railWidth = clampChatRailWidth(preferredRailWidth.current, containerWidth)
+    setMaxChatRailWidth(clampChatRailWidth(ChatRailWidth.maximum, containerWidth))
     const filesWidth = clampFilePanelWidth(size.current.filePanelWidth, stageWidth, inline)
     size.current = {
       chatRailWidth: railWidth,
@@ -78,6 +93,42 @@ export function useWorkbenchStageLayout({
 
   useEffect(sync, [debugOpen, expanded, open, sync])
 
+  const resizeRail = useCallback((width: number, containerWidth: number): void => {
+    const next = clampChatRailWidth(width, containerWidth)
+    preferredRailWidth.current = next
+    size.current.chatRailWidth = next
+    setChatRailWidth(next)
+  }, [])
+
+  const resetStageWidth = (): void => {
+    preferredRailWidth.current = ChatRailWidth.initial
+    sync()
+  }
+
+  const onStageResizeKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
+    if (event.altKey || event.metaKey || event.ctrlKey) return
+    const step = event.shiftKey ? 64 : 16
+    let width: number
+    switch (event.key) {
+      case 'ArrowLeft':
+        width = chatRailWidth - step
+        break
+      case 'ArrowRight':
+        width = chatRailWidth + step
+        break
+      case 'Home':
+        width = ChatRailWidth.minimum
+        break
+      case 'End':
+        width = maxChatRailWidth
+        break
+      default:
+        return
+    }
+    event.preventDefault()
+    resizeRail(width, contentRef.current?.clientWidth ?? window.innerWidth)
+  }
+
   const beginResize = usePointerResize<ResizablePane, ResizeContext>({
     cursor: 'col-resize',
     onResizeStart: (pane) => ({
@@ -88,9 +139,7 @@ export function useWorkbenchStageLayout({
     }),
     onResize: (pane, move, context) => {
       if (pane === 'stage') {
-        const width = clampChatRailWidth(context.startWidth + move.deltaX, context.containerWidth)
-        size.current.chatRailWidth = width
-        setChatRailWidth(width)
+        resizeRail(context.startWidth + move.deltaX, context.containerWidth)
         return
       }
       const width = clampFilePanelWidth(
@@ -115,6 +164,10 @@ export function useWorkbenchStageLayout({
     contentRef,
     stagePaneRef,
     chatRailWidth,
+    minChatRailWidth: ChatRailWidth.minimum,
+    maxChatRailWidth,
+    onStageResizeKeyDown,
+    resetStageWidth,
     filePanelWidth,
     isFilePanelInline,
     onStageResizePointerDown,

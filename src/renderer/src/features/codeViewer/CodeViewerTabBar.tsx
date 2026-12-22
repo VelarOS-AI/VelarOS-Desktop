@@ -2,7 +2,7 @@ import { CaretLeftIcon } from '@phosphor-icons/react/dist/csr/CaretLeft'
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight'
 import { GitDiffIcon } from '@phosphor-icons/react/dist/csr/GitDiff'
 import { XIcon } from '@phosphor-icons/react/dist/csr/X'
-import type { MouseEvent, ReactElement } from 'react'
+import type { KeyboardEvent, MouseEvent, ReactElement } from 'react'
 
 import { FileTypeIcon } from '@velaros-ai/ui/primitives/display/FileTypeIcon'
 import { isEmpty } from '@velaros-ai/velaros/core'
@@ -34,12 +34,42 @@ export function CodeViewerTabBar({
   if (isEmpty(tabs)) return null
 
   const closeTab = (
-    event: MouseEvent,
+    event: MouseEvent | KeyboardEvent,
     tab: CodeViewerContentTab | CodeViewerAuxiliaryTab
   ): void => {
     event.stopPropagation()
     if (tab.kind === 'auxiliary') tab.onClose()
     else onCloseContentTab(tab.id)
+  }
+
+  const navigateTabs = (event: KeyboardEvent<HTMLButtonElement>, index: number): void => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (event.key === 'Delete') {
+      event.preventDefault()
+      closeTab(event, tabs[index]!)
+      return
+    }
+    let next: number
+    switch (event.key) {
+      case 'ArrowLeft':
+        next = (index + tabs.length - 1) % tabs.length
+        break
+      case 'ArrowRight':
+        next = (index + 1) % tabs.length
+        break
+      case 'Home':
+        next = 0
+        break
+      case 'End':
+        next = tabs.length - 1
+        break
+      default:
+        return
+    }
+    event.preventDefault()
+    const target = overflow.ref.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]
+    target?.focus({ preventScroll: true })
+    target?.click()
   }
 
   return (
@@ -55,12 +85,14 @@ export function CodeViewerTabBar({
         </button>
       )}
       <div ref={overflow.ref} className={styles.tabBar} role="tablist">
-        {tabs.map((tab) => (
+        {tabs.map((tab, index) => (
           <button
             key={tab.id}
             type="button"
             role="tab"
             aria-selected={activeTabId === tab.id}
+            tabIndex={activeTabId === tab.id || (!activeTabId && index === 0) ? 0 : -1}
+            onKeyDown={(event) => navigateTabs(event, index)}
             className={styles.tab}
             data-active={activeTabId === tab.id}
             title={tab.kind === 'auxiliary' ? tab.label : tab.path}

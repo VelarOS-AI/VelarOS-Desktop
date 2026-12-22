@@ -88,10 +88,16 @@ const ContentBlockValidators: Readonly<Record<string, BlockValidator>> = {
   'media-generation': (value) =>
     isString(value.id) &&
     oneOf(value.kind, ['image', 'video', 'audio']) &&
+    (isUndefined(value.origin) ||
+      (value.origin === 'tool' &&
+        value.kind === 'image' &&
+        value.status === 'ready' &&
+        isString(value.src) &&
+        /\.(?:png|jpe?g|webp|gif)$/u.test(value.src))) &&
     (oneOf(value.status, ['generating', 'failed', 'cancelled']) ||
       (value.status === 'ready' &&
         isString(value.src) &&
-        /^velaros-media:\/\/generated\/[a-f0-9]{32}\/[a-f0-9-]{36}\.(?:png|mp4|mp3)$/u.test(
+        /^velaros-media:\/\/generated\/[a-f0-9]{32}\/[a-f0-9-]{36}\.(?:png|jpe?g|webp|gif|mp4|mp3)$/u.test(
           value.src
         ))),
   'assistant-generated-file': (value) =>

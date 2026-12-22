@@ -11,6 +11,7 @@ import {
   renderErrorSelfHealPort,
 } from '@/components/shell/RenderErrorBoundary'
 import { Sidebar } from '@/components/shell/Sidebar'
+import { ChatSessionTitle } from '@/features/chat/surfaces/ChatSessionTitle'
 import { TopBar } from '@/components/shell/TopBar'
 
 import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
@@ -70,7 +71,7 @@ function App(): ReactElement {
 function MainApp(): ReactElement {
   const location = useLocation()
   const navigate = useNavigate()
-  const { sidebarCollapsed, toggleSidebar } = useLayout()
+  const { sidebarCollapsed, toggleSidebar, dismissSidebar } = useLayout()
   const { session } = useChatAppShell()
   const resources = useExecutionResources()
   const [debugOpen, setDebugOpen] = useState(false)
@@ -81,7 +82,9 @@ function MainApp(): ReactElement {
     },
     [session.currentSessionId]
   )
+  const [chatRail, setChatRail] = useState<Nullable<HTMLDivElement>>(null)
   const sidePanel: WorkbenchSidePanelControl = {
+    onChatRailChange: setChatRail,
     open: panelSessionId === session.currentSessionId,
     onChange: onPanelChange,
   }
@@ -127,6 +130,7 @@ function MainApp(): ReactElement {
     settings: { requestedTab, requestedFocus, requestedKey },
   }
   const navigateToPage = (next: PageId): void => {
+    dismissSidebar()
     void navigate(PagePathById[next])
   }
   return (
@@ -146,6 +150,10 @@ function MainApp(): ReactElement {
         header={
           isChatPage ? (
             <TopBar
+              chatRail={chatRail}
+              centerSlot={
+                session.hasConversation ? <ChatSessionTitle key={session.currentSessionId} /> : null
+              }
               leftSlot={
                 <Suspense fallback={null}>
                   <LazyChatTopBarResources key={session.currentSessionId} resources={resources} />
@@ -168,7 +176,7 @@ function MainApp(): ReactElement {
           ) : undefined
         }
       >
-        <div className={styles.pageTransitionRoot}>
+        <div className={styles.pageTransitionRoot} onPointerDown={dismissSidebar}>
           <Routes>
             <Route path="/" element={<Navigate to={DefaultPagePath} replace />} />
             {PageDefinitions.map((definition) => (

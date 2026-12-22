@@ -4,6 +4,7 @@ import { DefaultPageId, PageDefinitions, type PageId } from '@/pages/registry/pa
 export interface LayoutState {
   sidebarCollapsed: boolean
   toggleSidebar: () => void
+  dismissSidebar: () => void
 }
 
 const PagesByPathLength = [...PageDefinitions].sort(

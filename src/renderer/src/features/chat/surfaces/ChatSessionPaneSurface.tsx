@@ -14,7 +14,8 @@ import {
   useChatScrollNavigatorHidden,
 } from '@velaros-ai/ui/conversation'
 import { type ChatComposerControl, ChatSurfaceComposer } from '@velaros-ai/ui/conversation/composer'
-import { optionalWhen } from '@velaros-ai/velaros/core'
+import { Result } from '@velaros-ai/velaros/core/result'
+import { Log, optionalWhen } from '@velaros-ai/velaros/core'
 
 import { ChatContextUsageIndicator } from '@/components/chat/ChatContextUsageIndicator'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
@@ -22,6 +23,10 @@ import { ChatTaskUsageSummary } from '@/features/chat/components/ChatTaskUsageSu
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'
 import { sideChatScrollNavigatorVisibilityStore } from '@/features/chat/surfaces/chatScrollNavigatorStore'
 import { createLiveChatToolRenderCapabilities } from '@/hooks/chat/createLiveChatToolRenderCapabilities'
+import { resolveComposerFilePath } from '@/hooks/chat/composer/composerPersistence'
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
+import { useI18n } from '@/i18n/core/I18nContext'
+import { rendererIpc } from '@/ipc'
 import { useThinkingTranslationAvailable } from '@/runtime/conversation/desktopConversationBlockHooks'
 import { DesktopConversationComposerPortProvider } from '@/runtime/conversation/DesktopConversationComposerPortProvider'
 
@@ -93,6 +98,7 @@ export function ChatSessionPaneSurface({
   onFollowLockedChange,
 }: ChatSessionPaneSurfaceProps): ReactElement {
   const globalMessage = useGlobalMessage()
+  const { locale, t } = useI18n()
   const thinkingTranslationAvailable = useThinkingTranslationAvailable()
   const sideChatNavigatorHidden = useChatScrollNavigatorHidden(
     sideChatScrollNavigatorVisibilityStore
@@ -107,6 +113,32 @@ export function ChatSessionPaneSurface({
   // pass-5：ChatComposer 不再硬编上下文用量指示器（读会话运行态，宿主耦合），改由宿主经插槽注入。
   const composerControlWithChrome: ChatComposerControl = {
     ...composerControl,
+    input: {
+      ...composerControl.input,
+      attachments: {
+        ...composerControl.input.attachments,
+        fileActions: onOpenProjectPath
+          ? (file) => {
+              const path = resolveComposerFilePath(file).trim()
+              if (!path) return undefined
+              return {
+                open: () => onOpenProjectPath(path),
+                reveal: async () => {
+                  try {
+                    Result.unwrap(await rendererIpc.system.revealPath(sessionId, path))
+                  } catch (error) {
+                    Log.tag('ChatSessionPane').caught('定位附件失败', error)
+                    globalMessage.error({
+                      title: t('chat.fileChangeOpenErrorTitle'),
+                      description: translateAppErrorMessage(locale, error),
+                    })
+                  }
+                },
+              }
+            }
+          : undefined,
+      },
+    },
     slots: {
       ...composerControl.slots,
       contextUsageIndicator: (

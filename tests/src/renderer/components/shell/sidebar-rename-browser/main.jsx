@@ -1,5 +1,5 @@
 // 用途：真实 Sidebar/Row、列表投影与最终重命名动作，只替换外壳与 Main/消息端口。
-import { useState, useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 
@@ -9,6 +9,8 @@ import '@velaros-ai/ui/styles/tokens/design-tokens.css'
 import '@velaros-ai/ui/styles/tokens/theme-light.css'
 import '@velaros-ai/ui/styles/components/index.css'
 
+import { useLayout } from '@/hooks/app/navigation/useLayout'
+import { deriveSessionTitle } from '@/hooks/chat/state/session/chatSessionMessageState'
 import { Sidebar } from '@/components/shell/Sidebar'
 import {
   toVisibleChatSessionListItems,
@@ -113,7 +115,7 @@ function useSessionList() {
 }
 
 function SidebarFixture() {
-  const [collapsed, setCollapsed] = useState(false)
+  const { sidebarCollapsed: collapsed, toggleSidebar } = useLayout()
   return (
     <>
       <Sidebar
@@ -123,7 +125,7 @@ function SidebarFixture() {
           onNavigate: () => unexpected('navigate'),
           onToggleSidebar: () => {
             sidebarToggles += 1
-            setCollapsed((value) => !value)
+            toggleSidebar()
           },
         }}
       />
@@ -144,6 +146,30 @@ window.sidebarRenameProof = {
       setChatState(initialState(withRootSessions))
       root.render(<SidebarFixture />)
     })
+  },
+  setFirstInput({ text, manual }) {
+    const messages = [
+      {
+        id: 'turn',
+        role: 'user',
+        conversationKind: 'turn-input',
+        blocks: [{ type: 'text', text }],
+        timestamp: 1,
+      },
+    ]
+    setChatState((chat) => ({
+      ...chat,
+      sessions: chat.sessions.map((session) =>
+        session.id === 'R2'
+          ? {
+              ...session,
+              messages,
+              title: deriveSessionTitle(messages),
+              titleManuallyEdited: manual,
+            }
+          : session
+      ),
+    }))
   },
   renameDirect({ id, title }) {
     return actions.renameSession(id, title)

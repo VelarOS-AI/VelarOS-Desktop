@@ -198,6 +198,7 @@ export interface ToolCallBlock {
 /** Media shown inline in the chat. The ready state carries a local asset URL. */
 export type MediaGenerationBlock = {
   type: 'media-generation'
+  origin?: 'tool'
   id: string
   kind: 'image' | 'video' | 'audio'
 } & ({ status: 'generating' | 'failed' | 'cancelled' } | { status: 'ready'; src: string })

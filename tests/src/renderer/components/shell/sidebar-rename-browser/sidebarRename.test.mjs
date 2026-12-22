@@ -147,6 +147,44 @@ test('long titles roll continuously with a small gap and respect reduced motion'
     assert.equal(loop.scrollLeft, 0)
     assert.ok(loop.gap > 0 && loop.gap < loop.width / 2, JSON.stringify(loop))
     assert.ok(Math.abs(loop.seam) < 1, JSON.stringify(loop))
+    const text = '新版聊天页的交互细节与侧栏体验优化，重点检查长标题滚动和窗口缩放验收'
+    const preview = text.slice(0, 28) + '…'
+    const other = page.locator(
+      '[data-sidebar-session-keyboard-item="session:R2"] .velar-marquee-text'
+    )
+    const track = other.locator('.velar-marquee-text-track')
+    for (const manual of [false, true]) {
+      await page.evaluate((input) => window.sidebarRenameProof.setFirstInput(input), {
+        text,
+        manual,
+      })
+      await other.hover()
+      await track.waitFor({ state: 'visible' })
+      const expected = manual ? preview : text
+      assert.deepEqual(await track.locator('span').allTextContents(), [expected, expected])
+      assert.equal(
+        await track.evaluate((node) => {
+          const animation = node.getAnimations()[0]
+          animation.pause()
+          const width = node.firstElementChild.getBoundingClientRect().width
+          animation.currentTime = (animation.effect.getTiming().duration * (width - 32)) / width
+          const range = document.createRange()
+          range.selectNodeContents(node.firstElementChild)
+          const end = range.getBoundingClientRect().right
+          const viewport = node.parentElement.getBoundingClientRect()
+          return (
+            end > viewport.left &&
+            end <= viewport.right &&
+            getComputedStyle(node.firstElementChild).textOverflow !== 'ellipsis'
+          )
+        }),
+        true
+      )
+      await marquee.hover()
+      await track.waitFor({ state: 'detached' })
+      assert.equal(await other.textContent(), preview)
+    }
+    await marquee.locator('[aria-hidden="true"]').waitFor({ state: 'visible' })
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await marquee.locator('[aria-hidden="true"]').waitFor({ state: 'hidden' })
     assert.equal(
@@ -424,6 +462,14 @@ test('sidebar consumes member self-drops and confines keyboard navigation to its
       await outside.focus()
       await press('Alt')
       await waitFocusedItem('session:A')
+      assert.equal(await item('session:A').getAttribute('aria-current'), 'true')
+      await page.setViewportSize({ width: 900, height: 660 })
+      await item('header:brand').click()
+      await item('header:collapse').waitFor()
+      await page.keyboard.press('Escape')
+      await item('header:brand').waitFor()
+      await page.setViewportSize({ width: 1220, height: 800 })
+      await item('header:collapse').waitFor()
       const final = await snapshot()
       assert.deepEqual(final.visibleMemberIds, ['B', 'C', 'A'])
       assert.deepEqual(final.notices, [])

@@ -2,13 +2,15 @@
 
 .root {
   @apply fixed left-0 top-0 z-20 flex h-full flex-col overflow-hidden border-r;
-  --shell-sidebar-active-ink: #000;
-  background: var(--shell-sidebar-bg);
+  --shell-sidebar-active-ink: var(--foreground);
+  --shell-sidebar-hover-bg: var(--background-muted);
+  --shell-sidebar-active-bg: color-mix(in srgb, var(--primary) 10%, transparent);
+  background: color-mix(in srgb, var(--background-panel) 78%, var(--shell-sidebar-bg));
   border-color: var(--shell-sidebar-border);
   box-shadow: var(--shell-sidebar-shadow);
   backdrop-filter: var(--shell-sidebar-backdrop-filter);
   -webkit-backdrop-filter: var(--shell-sidebar-backdrop-filter);
-  transition: width 280ms ease;
+  transition: width 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
 
   &.expanded {
     width: var(--shell-sidebar-expanded-width);
@@ -16,6 +18,13 @@
 
   &.collapsed {
     width: var(--shell-sidebar-collapsed-width);
+  }
+}
+
+@media (max-width: 900px) {
+  .root.expanded {
+    background: var(--background-panel);
+    box-shadow: var(--ui-shadow-overlay);
   }
 }
 
@@ -100,7 +109,6 @@
 
 .brandTitle {
   @apply truncate whitespace-nowrap text-[14px] font-semibold text-foreground;
-  color: #181818;
 }
 
 .brandEdition {
@@ -132,7 +140,7 @@
 }
 
 .navItem {
-  @apply mb-1 flex w-full cursor-pointer items-center border-transparent text-sm shadow-none transition-all;
+  @apply flex w-full cursor-pointer items-center border-transparent text-sm shadow-none transition-all;
   height: var(--shell-sidebar-item-height);
   border-radius: var(--shell-sidebar-item-radius);
   -webkit-app-region: no-drag;
@@ -160,7 +168,7 @@ button.navItem.collapsed {
 .navItem.active {
   @apply font-medium text-foreground;
   border-radius: var(--shell-sidebar-item-radius);
-  background: var(--shell-sidebar-active-bg);
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
 }
 
 .navItem.active svg {
@@ -178,7 +186,8 @@ button.navItem.collapsed {
 }
 
 .navLabel {
-  @apply truncate whitespace-nowrap text-[13px];
+  @apply truncate whitespace-nowrap text-[14px];
+  font-weight: 450;
 
   &.hiddenLabel {
     @apply w-0 overflow-hidden opacity-0;
@@ -186,7 +195,8 @@ button.navItem.collapsed {
 }
 
 .sectionDivider {
-  @apply my-2;
+  @apply my-3;
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
 }
 
 .body {
@@ -228,7 +238,7 @@ button.navItem.collapsed {
 }
 
 .sessionHeader {
-  @apply mb-2 flex items-center justify-between px-2;
+  @apply mb-1 flex items-center justify-between pl-3 pr-1;
 }
 
 .sessionHeaderTitle {
@@ -236,28 +246,26 @@ button.navItem.collapsed {
 }
 
 .sessionHeaderLabel {
-  @apply text-[11px] font-medium;
+  @apply text-[12px] font-medium;
   color: var(--foreground-secondary);
 }
 
 .sessionHeaderActions {
-  @apply inline-flex shrink-0 items-center gap-0.5;
+  @apply inline-flex shrink-0 items-center gap-1;
 }
 
-.sessionNewButton {
-  @apply flex items-center justify-center rounded-md border-transparent text-muted-foreground/70 shadow-none transition-colors;
-  width: var(--shell-sidebar-action-size);
-  height: var(--shell-sidebar-action-size);
+button.sessionNewButton {
+  @apply flex size-7 items-center justify-center rounded-md border-transparent text-foreground-secondary shadow-none transition-colors;
   -webkit-app-region: no-drag;
 }
 
-.sessionNewButton:hover {
-  @apply text-muted-foreground;
+button.sessionNewButton:hover {
+  @apply text-foreground;
   background: var(--shell-sidebar-hover-bg);
 }
 
-.sessionNewButtonActive,
-.sessionNewButtonActive:hover {
+button.sessionNewButtonActive,
+button.sessionNewButtonActive:hover {
   color: var(--status-green);
   background: var(--status-green-soft);
 }
@@ -271,17 +279,15 @@ button.navItem.collapsed {
   @apply m-0 min-h-full w-full min-w-0 list-none flex flex-col gap-0.5 pb-3;
 }
 
-.sessionListKeyboardActive .sessionItem:focus-within,
-.sessionListKeyboardActive .sessionFolderHeader:focus-within {
-  @apply text-foreground;
-  background: var(--shell-sidebar-hover-bg);
-  box-shadow: inset 0 0 0 1px var(--input);
+button.sessionMain,
+button.sessionFolderMain {
+  scroll-margin-block: var(--ui-space-2);
 }
 
-.sessionListKeyboardActive .sessionFolderHeader:focus-within:not(:hover) {
-  @apply text-foreground;
-  background: var(--shell-sidebar-hover-bg);
-  box-shadow: inset 0 0 0 1px var(--input);
+.sessionListKeyboardActive :is(.sessionItem, .sessionFolderHeader):focus-within,
+:is(.sessionItem, .sessionFolderHeader):has(button:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
 }
 
 .sessionListKeyboardActive button.sessionMain:focus-visible,
@@ -374,7 +380,7 @@ button.navItem.collapsed {
   pointer-events: none;
 }
 
-.sessionFolderHeader:hover .sessionFolderControls,
+.sessionFolderHeader:is(:hover, :has(:focus-visible)) .sessionFolderControls,
 .sessionListKeyboardActive .sessionFolderHeader:focus-within .sessionFolderControls {
   width: calc(var(--shell-sidebar-action-size) * 2 + 2px);
   opacity: 1;
@@ -476,7 +482,7 @@ button.sessionFolderMain {
  * 就会在滚动时留下一个抹不掉的「…」——会话行（.sessionTitle）一直是这个写法，文件夹行漏了。
  */
 .sessionFolderTitle {
-  @apply min-w-0 flex-1 overflow-hidden text-left text-[12px] leading-5;
+  @apply min-w-0 flex-1 overflow-hidden text-left text-[13px] leading-5;
   color: var(--foreground);
 }
 
@@ -488,7 +494,7 @@ button.sessionFolderMain {
 }
 
 .sessionFolderCount {
-  @apply shrink-0 text-[10px] tabular-nums text-muted-foreground/70;
+  @apply shrink-0 text-[11px] tabular-nums text-muted-foreground;
   margin-inline: 3px 2px;
 }
 
@@ -579,6 +585,7 @@ button.sessionFolderMain {
   bottom: -2px;
 }
 
+.sessionFolderHeader:has(button[aria-current="true"]),
 .sessionItemActive {
   @apply text-foreground;
   border-radius: var(--shell-sidebar-item-radius);
@@ -600,7 +607,7 @@ button.sessionMain {
   min-height: var(--shell-sidebar-item-height);
   gap: var(--shell-sidebar-item-gap);
   padding-inline: var(--shell-sidebar-item-padding-x);
-  padding-inline-start: var(--shell-sidebar-session-padding-start);
+  font-weight: 400;
   border-radius: inherit;
 }
 
@@ -610,7 +617,6 @@ button.sessionMain {
   min-height: var(--shell-sidebar-item-height);
   gap: var(--shell-sidebar-item-gap);
   padding-inline: var(--shell-sidebar-item-padding-x);
-  padding-inline-start: var(--shell-sidebar-session-padding-start);
 }
 
 .sessionRunningIcon {
@@ -623,18 +629,18 @@ button.sessionMain {
   transform: none;
 }
 
-/*
- * 成员（工作区）行左侧图标基座 + tone（default/running/paused）已迁至 @velaros-ai/ui
- * `WorkspaceSpaceStatusIcon`（.velar-space-status-icon）。壳侧仅保留上下文 override：
- * 行选中时把默认 tone 图标染成 active-ink（running/paused 保留各自状态色，故限定 data-tone=default）。
- */
-.sessionItemActive :global(.velar-space-status-icon[data-tone="default"]) {
-  color: var(--shell-sidebar-active-ink);
+/* 当前会话靠底色和字重定位，运行中的图标保留状态色。 */
+.sessionItemInactive .sessionMain > svg:not(.sessionRunningIcon) {
+  color: var(--foreground-secondary);
 }
 
-/* MarqueeText 文本 color: inherit——由包裹的 .sessionTitle 取得 active-ink 并向下继承。 */
+.sessionItemActive .sessionMain > svg:not(.sessionRunningIcon) {
+  color: var(--primary);
+}
+
 .sessionItemActive .sessionTitle {
   color: var(--shell-sidebar-active-ink);
+  font-weight: 550;
 }
 
 .sessionRunIndicator {
@@ -729,8 +735,6 @@ button.sessionMain {
 
 .sessionAction {
   @apply rounded-md text-muted-foreground;
-  width: var(--shell-sidebar-action-size);
-  height: var(--shell-sidebar-action-size);
 }
 
 button.sessionAction {
@@ -740,7 +744,7 @@ button.sessionAction {
 
 button.sessionAction:hover {
   @apply text-foreground;
-  background: transparent;
+  background: var(--background-muted-strong);
   transform: none;
 }
 
@@ -766,8 +770,8 @@ button.sessionAction:hover {
 }
 
 .sessionTitle {
-  @apply relative min-w-0 flex-1 overflow-hidden text-left text-[12px] leading-5;
-  color: var(--foreground);
+  @apply relative min-w-0 flex-1 overflow-hidden text-left text-[13px] leading-5;
+  color: color-mix(in srgb, var(--foreground) 86%, transparent);
   isolation: isolate;
 }
 
@@ -937,8 +941,8 @@ button.sessionSearchResult {
 }
 
 .sessionSearchTimeText {
-  @apply block max-w-full truncate text-[9px] font-normal leading-[11px];
-  color: color-mix(in srgb, var(--foreground) 38%, transparent);
+  @apply block max-w-full truncate text-[11px] font-normal leading-4;
+  color: var(--foreground-secondary);
 }
 
 .sessionSearchEmpty {
@@ -982,15 +986,15 @@ button.sessionSearchResult {
 }
 
 .sessionContextMenu.sessionContextMenu {
-  @apply flex w-max max-w-[min(20rem,calc(100vw-1rem))] min-w-0 flex-col gap-0.5 p-1;
+  @apply flex w-max max-w-[min(20rem,calc(100vw-1rem))] min-w-[11rem] flex-col gap-0.5 p-1.5;
   border: 1px solid var(--border);
-  border-radius: 0.5rem;
+  border-radius: var(--ui-radius-panel);
   background: var(--background);
   box-shadow: var(--shadow-lg, 0 8px 24px rgb(0 0 0 / 0.18));
 }
 
 .sessionContextMenuItem.sessionContextMenuItem {
-  @apply flex w-full items-center justify-start gap-2 rounded-md border-transparent bg-transparent px-2 py-1.5 text-left text-xs font-normal shadow-none;
+  @apply flex w-full items-center justify-start gap-2 rounded-md border-transparent bg-transparent px-2 py-1.5 text-left text-[13px] font-normal shadow-none;
   color: inherit;
   cursor: default;
 }
@@ -1041,6 +1045,14 @@ button.sessionSearchResult {
 /* 跑马灯滚动 keyframe（sidebar-title-marquee-loop）已随 MarqueeText 迁至 @velaros-ai/ui。 */
 
 @media (prefers-reduced-motion: reduce) {
+  .root,
+  .sessionActions,
+  .sessionFolderControls,
+  .folderAddControl,
+  .sessionRunIndicator {
+    transition: none;
+  }
+
   /* 打字机光标动画停用；MarqueeText 自身的滚动 reduced-motion 已在 @velaros-ai/ui 内处理。 */
   .sessionTitleTyping :global(.velar-marquee-text-item) {
     animation: none;

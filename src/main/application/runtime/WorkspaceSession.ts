@@ -89,6 +89,7 @@ import { bindContextPerson } from '../state/ConversationContextOwners'
 
 import { createConversationBrowserModules } from './ConversationBrowserModules'
 import { type ConversationContextDependencies, ConversationContexts } from './ConversationContexts'
+import { withViewedImages } from './ConversationViewedImages'
 import { createConversationCuaModule } from './ConversationCuaModule'
 import { LoginConfirmation } from './ConversationInteractions'
 import {
@@ -543,7 +544,7 @@ export class WorkspaceSession {
           sources: projectSources,
           snapshots: projectSnapshots,
         },
-        modules: mountedModules,
+        modules: mountedModules.map((module) => withViewedImages(module, options)),
         moduleAccess: (sessionId, moduleId) =>
           moduleId !== ConversationForkHistoryModuleId || sessionId === options.sessionId,
         limits: { turns: Number.MAX_SAFE_INTEGER },

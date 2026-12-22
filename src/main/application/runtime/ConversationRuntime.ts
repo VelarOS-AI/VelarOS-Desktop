@@ -1234,6 +1234,38 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           await sink.flush()
           return results
         },
+        showViewedImages: async (images, toolSignal) => {
+          const runId = lastTurn && turns.get(lastTurn)
+          if (!runId) return
+          for (const image of images) {
+            assertCurrent()
+            toolSignal.throwIfAborted()
+            const id = randomUUID()
+            const src = await this.storage.saveMedia(request.sessionId, id, {
+              mediaType: image.mediaType,
+              bytes: Buffer.from(image.data, 'base64'),
+            })
+            assertCurrent()
+            toolSignal.throwIfAborted()
+            text.flush()
+            sink.handleEvent({
+              type: 'notice',
+              kind: 'conversation-media',
+              payload: {
+                runId,
+                block: {
+                  type: 'media-generation',
+                  id,
+                  kind: 'image',
+                  origin: 'tool',
+                  status: 'ready',
+                  src,
+                },
+              },
+            })
+          }
+          await sink.flush()
+        },
         showImage: async (paths, toolSignal) => {
           const runId = lastTurn && turns.get(lastTurn)
           if (!runId)

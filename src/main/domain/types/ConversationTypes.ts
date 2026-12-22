@@ -20,7 +20,7 @@ import type {
   VelarosSession,
 } from '@velaros-ai/velaros'
 import type { WidgetView } from '@velaros-ai/velaros/act/agents'
-import type { ApprovalDecision } from '@velaros-ai/velaros/kernel'
+import type { ApprovalDecision, OperationContext } from '@velaros-ai/velaros/kernel'
 import type { MemoryScopePort } from '@velaros-ai/velaros/memory'
 import type { MediaGenerationApi, ModelDriver } from '@velaros-ai/velaros/model'
 import type { NodeExecutionOutput } from '@velaros-ai/velaros/node'
@@ -118,6 +118,11 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
     prompts: readonly string[],
     signal: AbortSignal
   ): Promise<ConversationMediaOutcome[]>
+  /** 能力调用交给模型的图像，展示时复用相同字节，不再次读取原始路径。 */
+  showViewedImages?(
+    images: readonly Parameters<OperationContext['attach']>[0][],
+    signal: AbortSignal
+  ): Promise<void>
   /** 把本机已有的图片直接显示到当前聊天，一张一条路径。 */
   showImage?(paths: readonly string[], signal: AbortSignal): Promise<ConversationMediaOutcome[]>
   /** 把 Node 执行进程跑着时吐出的输出画到它所在的脚本卡上。 */
