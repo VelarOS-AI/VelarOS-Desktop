@@ -71,6 +71,7 @@ test('Feature cards open versioned details and keep uninstall consent tied to th
       const selectRemoval = async () => {
         await page.getByRole('button', { name: 'Uninstall', exact: true }).click()
         await dialog.waitFor({ state: 'visible' })
+        await dialog.getByText(/removes it from all members’ default capabilities/).waitFor()
       }
 
       const initial = await next('list', () => proof('mount'))

@@ -18,6 +18,7 @@ import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 import { PluginDistributionSchema, PluginLimits } from '../../domain/rules/PluginRules'
 import { readFeatureDefinition } from '../../infrastructure/storage/FeatureDefinitionFile'
 import type { FeatureImport } from '../../infrastructure/storage/FeatureImport'
+import type { PeopleStore } from '../../infrastructure/storage/PeopleStore'
 import type { PersonTemplateStore } from '../../infrastructure/storage/PersonTemplateStore'
 import {
   indexSkillDocuments,
@@ -52,7 +53,7 @@ interface FeatureCatalogSnapshot {
 
 /** 唯一产品能力库；底层安装索引与租约继续由已验证的 npm 环境所有者持有。 */
 export class FeatureService {
-  private readonly listeners = new Set<() => void>()
+  private readonly listeners = new Set<(memberDefaultsChanged: boolean) => void>()
   private readonly pending = new Map<string, AbortController>()
   private readonly mutations = new Set<Promise<unknown>>()
   private readonly definitions = new Map<string, FeatureDefinition>()
@@ -66,10 +67,11 @@ export class FeatureService {
     private readonly importer: FeatureImport,
     private readonly archives: PluginStore,
     private readonly distribution: FeatureDistributionSource,
+    private readonly people: Pick<PeopleStore, 'removeDefaultFeature'>,
     private readonly templates?: Pick<PersonTemplateStore, 'skills'>
   ) {}
 
-  public subscribe(listener: () => void): () => void {
+  public subscribe(listener: (memberDefaultsChanged: boolean) => void): () => void {
     this.listeners.add(listener)
     return () => {
       this.listeners.delete(listener)
@@ -297,14 +299,23 @@ export class FeatureService {
 
   public remove(id: string): Promise<void> {
     return this.mutate(async () => {
-      await this.runtime.remove(id)
-      const snapshot = this.currentCatalog
-      this.currentCatalog = {
-        request: ++this.catalogRequest,
-        records: snapshot.records.filter((item) => item.manifest.name !== id),
-        features: snapshot.features.filter((item) => item.id !== id),
+      let removed = false
+      let memberDefaultsChanged = false
+      try {
+        memberDefaultsChanged = await this.people.removeDefaultFeature(id, async () => {
+          await this.runtime.remove(id)
+          removed = true
+          const snapshot = this.currentCatalog
+          this.currentCatalog = {
+            request: ++this.catalogRequest,
+            records: snapshot.records.filter((item) => item.manifest.name !== id),
+            features: snapshot.features.filter((item) => item.id !== id),
+          }
+        })
+      } finally {
+        // 注册处已撤销能力时，即使后续发布失败也要让窗口刷新真实目录。
+        if (removed) this.changed(memberDefaultsChanged)
       }
-      this.changed()
       await this.runtime.collect()
     })
   }
@@ -492,10 +503,10 @@ export class FeatureService {
     }
   }
 
-  private changed(): void {
+  private changed(memberDefaultsChanged = false): void {
     for (const listener of this.listeners)
       try {
-        listener()
+        listener(memberDefaultsChanged)
       } catch (error) {
         Log.tag('FeatureService').warn('Feature 变更已保存，界面通知失败', error)
       }

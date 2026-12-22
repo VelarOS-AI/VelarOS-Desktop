@@ -171,8 +171,13 @@ export class SnapshotWriteBatch implements SnapshotWriteBatchApi {
     this.committed.push(callback)
   }
 
-  public commit(): void {
+  /** 跨存储操作发布前，先确认所有已等待的暂存写入都成功。 */
+  public assertPrepared(): void {
     if (this.failures.length > 0) throw this.failures[0]
+  }
+
+  public commit(): void {
+    this.assertPrepared()
     for (const file of this.files) {
       flushSnapshotPath(file.temporary)
       renameSync(file.temporary, file.destination)

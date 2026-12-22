@@ -1218,7 +1218,7 @@ if (process.argv[2] === 'features') {
         abortSignal.addEventListener('abort', () => rejectInstall(new Error('cancelled')), { once: true })
       })
     },
-    remove: async () => {notifyChange()},
+    remove: async () => {notifyChange(true)},
     cancel: requestId => controllers.get(requestId)?.abort(),
   }
   const release = createFeatureIpc(registry).register()
@@ -1246,8 +1246,9 @@ if (process.argv[2] === 'features') {
   assert.equal((await success).ok, true)
   assert.equal(changes.length, 1)
   assert.equal((await handlers.get(IpcChannel.Features_Remove)(trusted, { id: 'example' })).ok, true)
-  notifyChange() // Agent 发起的注册处修改同样刷新界面。
-  assert.equal(changes.length, 3)
+  assert.deepEqual(changes,[[IpcChannel.Features_Changed,undefined],[IpcChannel.Features_Changed,undefined],[IpcChannel.People_Changed,undefined]])
+  notifyChange(false) // 未改变成员默认值时只刷新能力目录。
+  assert.deepEqual(changes.slice(3),[[IpcChannel.Features_Changed,undefined]])
   const shutdown = install(trusted, { ...request, requestId: crypto.randomUUID() })
   release()
   assert.equal((await shutdown).ok, false)
@@ -1354,7 +1355,8 @@ if (process.argv[2] === 'features-duplicate') {
       },
     },
     { catalog: () => [] },
-    {}
+    {},
+    { removeDefaultFeature: async () => assert.fail('unexpected uninstall') }
   )
   const release = createFeatureIpc(service).register()
   try {

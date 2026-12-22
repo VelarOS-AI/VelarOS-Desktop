@@ -94,7 +94,28 @@ export class PeopleStore {
     })
   }
 
-  private async write(people: readonly Person[]): Promise<void> {
+  /** 与成员编辑共用队列。先暂存全部受影响的成员，卸载成功才发布新配置。 */
+  public async removeDefaultFeature(id: string, uninstall: () => Promise<void>): Promise<boolean> {
+    return this.queue.run(this.directory, async () => {
+      const { people } = await this.read()
+      let changed = false
+      for (const person of people) {
+        const { capabilities } = person.configuration
+        if (!capabilities.includes(id)) continue
+        person.configuration.capabilities = capabilities.filter((value) => value !== id)
+        person.revision = (person.revision ?? 0) + 1
+        changed = true
+      }
+      if (changed) await this.write(people, uninstall)
+      else await uninstall()
+      return changed
+    })
+  }
+
+  private async write(
+    people: readonly Person[],
+    beforeCommit?: () => Promise<void>
+  ): Promise<void> {
     const next = PeopleStateSchema.safeParse({ version: 4, people })
     if (!next.success || Buffer.byteLength(stringifyPretty(next.data)) > PeopleStorageLimits.bytes)
       throw userFacingError('LIMIT', 'People catalog exceeds its storage limits.', {
@@ -105,6 +126,10 @@ export class PeopleStore {
     const batch = new SnapshotWriteBatch()
     try {
       await batch.stageJson(join(this.directory, 'people.json'), next.data)
+      if (beforeCommit) {
+        batch.assertPrepared()
+        await beforeCommit()
+      }
       batch.commit()
     } finally {
       batch.dispose()

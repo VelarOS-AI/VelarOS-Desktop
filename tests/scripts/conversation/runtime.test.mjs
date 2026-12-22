@@ -990,7 +990,8 @@ async function fixture(t, generate, overrides = {}) {
     {
       getPluginManifest: async () => assert.fail('unexpected distribution lookup'),
       fetchPluginArtifact: async () => assert.fail('unexpected download'),
-    }
+    },
+    { removeDefaultFeature: async () => assert.fail('unexpected uninstall') }
   )
   const identity = createConversationFixtureIdentity()
   // 能力引用只在夹具创建时固定，账号与人员仍由显式登录租约核验。

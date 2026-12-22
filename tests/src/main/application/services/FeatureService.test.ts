@@ -15,6 +15,8 @@ import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/Exclus
 import { FeatureService } from '../../../../../src/main/application/services/FeatureService'
 import { FeatureImport } from '../../../../../src/main/infrastructure/storage/FeatureImport'
 import { indexSkillDocuments } from '../../../../../src/main/infrastructure/storage/SkillDocuments'
+import { PeopleStore } from '../../../../../src/main/infrastructure/storage/PeopleStore'
+import { createPersonTemplateFixture } from '../../../../fixtures/personTemplate'
 import { PluginStore } from '../../../../../src/main/infrastructure/storage/PluginStore'
 
 const roots: string[] = []
@@ -63,12 +65,21 @@ async function fixture(repository?: (id: string) => Promise<string | undefined>)
       return new Response(bytes)
     },
   }
+  const people = new PeopleStore(join(root, 'people'))
+  const member = (name: string, capabilities: string[]) => {
+    const template = createPersonTemplateFixture()
+    return people.create(name, {
+      ...template,
+      configuration: { ...template.configuration, capabilities },
+    })
+  }
   const createService = (): FeatureService =>
     new FeatureService(
       registry,
       new FeatureImport(join(stateRoot, 'staging')),
       archives,
       distribution,
+      people,
       repository
         ? {
             skills: async (id, signal) => {
@@ -111,6 +122,8 @@ async function fixture(repository?: (id: string) => Promise<string | undefined>)
   }
   return {
     root,
+    people,
+    member,
     registry,
     archives,
     service,
@@ -526,6 +539,86 @@ test('较新的目录查询失败不会阻止已有完整查询发布资源视�
   }
 })
 
+test('升级保留默认技能，卸载只更新引用该技能的成员，重新安装不会恢复绑定', async () => {
+  const f = await fixture()
+  await f.installSource()
+  const first = await f.member('林澈', ['other', 'review', 'review-plus'])
+  const second = await f.member('沈安', ['review'])
+  const unrelated = await f.member('许诺', ['review-plus'])
+  const changes: boolean[] = []
+  f.service.subscribe((changed) => {
+    changes.push(changed)
+  })
+  await f.installSource('review', false)
+  expect(await f.people.list()).toEqual([first, second, unrelated])
+  await f.service.remove('review')
+  expect(changes).toEqual([false, true])
+  const expected = [
+    {
+      ...first,
+      revision: 1,
+      configuration: { ...first.configuration, capabilities: ['other', 'review-plus'] },
+    },
+    { ...second, revision: 1, configuration: { ...second.configuration, capabilities: [] } },
+    unrelated,
+  ]
+  expect(await new PeopleStore(join(f.root, 'people')).list()).toEqual(expected)
+  await expect(
+    f.people.update({
+      personId: first.id,
+      expectedRevision: 0,
+      name: first.name,
+      instructions: first.configuration.instructions,
+      responseStyle: 'concise',
+      capabilities: first.configuration.capabilities,
+    })
+  ).rejects.toMatchObject({ code: 'CONFLICT' })
+  await f.installSource()
+  expect(await f.people.list()).toEqual(expected)
+  await f.service.remove('review')
+  expect(changes).toEqual([false, true, false, false])
+  expect(await f.people.list()).toEqual(expected)
+})
+
+test('卸载请求被拒时丢弃暂存修改，保留原有成员配置且不广播', async () => {
+  const f = await fixture()
+  const missing = await f.member('林澈', ['missing'])
+  const changes: boolean[] = []
+  f.service.subscribe((changed) => {
+    changes.push(changed)
+  })
+  await expect(f.service.remove('missing')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  expect(await f.people.list()).toEqual([missing])
+  expect(await readdir(join(f.root, 'people'))).toEqual(['people.json'])
+  expect(changes).toEqual([])
+})
+
+test('成员目录损坏时保留原件，避免提交无法清理默认引用的卸载', async () => {
+  const f = await fixture()
+  await f.installSource()
+  await f.member('沈安', ['review'])
+  const file = join(f.root, 'people', 'people.json')
+  await writeFile(file, '{bad')
+  await expect(f.service.remove('review')).rejects.toMatchObject({ code: 'STORAGE_READ_FAILED' })
+  expect((await f.registry.list()).map((record) => record.manifest.name)).toEqual(['review'])
+  expect(await readFile(file, 'utf8')).toBe('{bad')
+})
+
+test('执行环境发起卸载同样清理成员默认能力', async () => {
+  const f = await fixture()
+  await f.installSource()
+  await f.member('沈安', ['review'])
+  const session = await createSkillSession({ registry: f.registry })
+  try {
+    const signal = new AbortController().signal
+    const host = await f.service.sessionHost(f.root, session, [], [], signal)
+    await host.remove({ id: 'review' }, signal)
+    expect((await f.people.list())[0]!.configuration.capabilities).toEqual([])
+  } finally {
+    await session.release()
+  }
+})
+
 test('卸载撤销发现资格，活跃租约继续保护旧安装文件', async () => {
   const f = await fixture()
   await f.installSource()
@@ -685,11 +778,13 @@ test('卸载已经提交时，即使后续回收失败也发布真实目录变�
   f.service.subscribe(() => {
     changes++
   })
+  await f.member('林澈', ['review'])
   const failure = new Error('fixture collection failed')
   f.registry.collect = async () => {
     throw failure
   }
   await expect(f.service.remove('review')).rejects.toBe(failure)
+  expect((await f.people.list())[0]!.configuration.capabilities).toEqual([])
   expect(changes).toBe(1)
   expect(await f.registry.list()).toEqual([])
   expect((await f.service.catalog()).some((item) => item.id === 'review')).toBe(false)

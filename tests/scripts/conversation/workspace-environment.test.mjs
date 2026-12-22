@@ -61,7 +61,8 @@ async function open(t, project = false, launchWorker = false, locateMarkItDown) 
     {
       getPluginManifest: async () => assert.fail('unexpected distribution lookup'),
       fetchPluginArtifact: async () => assert.fail('unexpected download'),
-    }
+    },
+    { removeDefaultFeature: async () => assert.fail('unexpected uninstall') }
   )
   const frames = []
   const model = {

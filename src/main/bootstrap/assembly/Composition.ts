@@ -101,8 +101,9 @@ class MainComposition {
       join(peopleDirectory, 'templates'),
       new GitHubPersonRepository(fetchThroughSystemProxy)
     )
+    const peopleStore = new PeopleStore(peopleDirectory)
     const people = new PeopleService({
-      store: new PeopleStore(peopleDirectory),
+      store: peopleStore,
       unbindPerson: (id) => chatStateStore.unbindPerson(id),
       templates: { list: () => account.cloudAccountService.listPersonTemplates() },
       imported,
@@ -179,6 +180,7 @@ class MainComposition {
       new FeatureImport(join(featureDirectory, 'staging')),
       pluginStore,
       account.cloudAccountService,
+      peopleStore,
       imported
     )
     const { conversationRuntime, scheduledTasks } = assembleConversation({
