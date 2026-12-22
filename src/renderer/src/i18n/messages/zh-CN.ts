@@ -3,6 +3,7 @@ import { conversationZhCNMessages, mergeConversationMessages } from '@velaros-ai
 export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, {
   people: {
     directoryTitle: '人才中心',
+    directoryDescription: '管理你的成员，或从人才库选择合适的岗位，招募新成员。',
     editMember: '编辑成员',
     instructions: '工作要求',
     editHint: '修改从下一轮对话生效，已有聊天和记忆保持不变。',
@@ -516,6 +517,7 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
   },
   archive: {
     title: '归档',
+    description: '查看已归档的文件夹和会话，按需取消归档或永久删除。',
     searchPlaceholder: '搜索已归档文件夹和会话',
     // 两条正交的归档轴各占一个 section：整条对话 vs 对话内的工作区，能做的操作不同，不合并渲染。
     sectionFolders: '已归档的文件夹',
@@ -523,7 +525,7 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     restore: '取消归档',
     deletePermanently: '永久删除',
     emptyTitle: '归档为空',
-    noResultsTitle: '没有匹配的会话',
+    noResultsTitle: '没有匹配的归档',
     deleteDialogTitle: '永久删除“{title}”吗？',
     deleteDialogDescription: '其中的会话记录和执行状态将被永久删除，此操作不可撤销。',
     deleteConfirmAction: '永久删除',

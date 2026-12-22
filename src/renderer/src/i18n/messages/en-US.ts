@@ -3,6 +3,8 @@ import { conversationEnUSMessages, mergeConversationMessages } from '@velaros-ai
 export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, {
   people: {
     directoryTitle: 'Talent center',
+    directoryDescription:
+      'Manage your members or choose a role from the talent library to recruit someone new.',
     editMember: 'Edit member',
     instructions: 'Work instructions',
     editHint: 'Changes take effect on the next turn. Existing chats and memories are preserved.',
@@ -542,13 +544,14 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
   },
   archive: {
     title: 'Archive',
+    description: 'Find archived folders and conversations to restore or permanently delete.',
     searchPlaceholder: 'Search archived folders and conversations',
-    sectionFolders: 'Archived chats',
-    sectionSessions: 'Archived chats',
+    sectionFolders: 'Archived folders',
+    sectionSessions: 'Archived conversations',
     restore: 'Unarchive',
     deletePermanently: 'Delete permanently',
     emptyTitle: 'Archive is empty',
-    noResultsTitle: 'No matching sessions',
+    noResultsTitle: 'No matching archives',
     deleteDialogTitle: 'Permanently delete "{title}"?',
     deleteDialogDescription:
       'Messages, workspace state, and checkpoints in this session will be permanently deleted. This cannot be undone.',

@@ -1,24 +1,36 @@
 @reference "@/styles/index.css";
 
 .root {
-  @apply h-full min-h-0 overflow-y-auto;
+  @apply h-full min-h-0 overflow-y-auto bg-background;
   padding: var(--ui-space-page);
+  container-type: inline-size;
 }
 
 .content {
-  @apply mx-auto flex w-full max-w-[56rem] flex-col pb-10;
-  gap: 20px;
+  @apply mx-auto flex w-full max-w-5xl flex-col gap-5 pb-7;
 }
 
-.header h1 {
-  @apply m-0 text-foreground;
-  font-size: 22px;
-  font-weight: 650;
-  letter-spacing: -0.03em;
+.header.header {
+  @apply flex-row items-start;
 }
 
-.header p {
-  @apply mt-1 mb-0 text-sm text-muted-foreground;
+.search {
+  width: min(42%, 20rem);
+  flex-shrink: 0;
+}
+
+.search > div {
+  @apply w-full;
+}
+
+@container (max-width: 21rem) {
+  .header.header {
+    @apply flex-col gap-3;
+  }
+
+  .search {
+    @apply w-full;
+  }
 }
 
 .sections {
@@ -29,80 +41,70 @@
   @apply flex flex-col gap-2;
 }
 
-.sectionHeader {
-  @apply flex items-center justify-between gap-4 px-0.5;
-}
-
-.sectionHeader > span {
-  @apply shrink-0 text-xs text-muted-foreground;
-}
-
-.sessionCard {
-  @apply overflow-hidden rounded-xl border border-border bg-background;
-}
-
-.folderDrawer {
-  @apply border-b border-border;
-}
-
-.folderDrawer:last-child {
-  @apply border-b-0;
-}
-
-.folderDrawerHeader {
-  @apply flex items-center gap-3 px-3.5 py-2.5;
-}
-
-.folderDrawerHeader:hover,
-.folderDrawerHeader:is(:focus-visible, :has(:focus-visible)),
-.folderDrawer[data-expanded="true"] .folderDrawerHeader {
-  background: color-mix(in srgb, var(--muted) 45%, transparent);
-}
-
-.folderToggle {
-  @apply flex min-w-0 flex-1 items-center gap-3 border-0 bg-transparent p-0 text-left font-[inherit] text-[inherit] outline-none;
-}
-
-.conversationRow {
-  @apply flex min-w-0 items-center gap-2.5 px-3.5 py-2;
-}
-
-.rowActions {
-  @apply flex shrink-0 items-center gap-2;
-}
-
-@media (hover: hover) {
-  .rowActions {
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  :is(.folderDrawerHeader, .conversationRow):is(:hover, :has(:focus-visible)) > .rowActions {
-    opacity: 1;
-    pointer-events: auto;
-  }
-}
-
-.conversationMeta {
-  @apply flex min-w-0 flex-1 flex-col;
-}
-
-.conversationMeta strong {
-  @apply truncate text-[13px] font-medium text-foreground;
-}
-
-.conversationMeta > span {
-  @apply truncate text-[11px] text-muted-foreground;
-}
-
-.emptyState {
-  @apply flex flex-col items-center justify-center px-6 py-20 text-center;
-}
-
-.emptyState h2 {
+.sectionTitle {
   @apply m-0 text-sm font-semibold text-foreground;
 }
 
-.emptyState p {
-  @apply mt-1 mb-0 text-sm text-muted-foreground;
+.sessionCard {
+  @apply overflow-hidden rounded-xl;
+  background: var(--surface-settings-card);
+}
+
+.folderMembers {
+  @apply pl-5;
+}
+
+.folderDrawerHeader,
+.conversationRow {
+  @apply flex min-w-0 items-center gap-2.5 px-3 py-2.5;
+}
+
+.folderDrawer[data-expanded] .folderDrawerHeader,
+:is(.folderDrawerHeader, .conversationRow):is(:hover, :focus-within) {
+  @apply bg-muted/40;
+}
+
+.folderToggle {
+  @apply flex min-w-0 flex-1 items-center gap-2.5 rounded-md border-0 bg-transparent p-0 text-left text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring;
+}
+
+.folderToggle strong,
+.conversationMeta strong {
+  @apply truncate text-sm font-medium;
+}
+
+.folderCaret {
+  @apply shrink-0 text-muted-foreground motion-safe:transition-transform;
+}
+
+.folderDrawer[data-expanded] .folderCaret {
+  @apply rotate-90;
+}
+
+.rowIcon {
+  @apply flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground;
+}
+
+.rowActions {
+  @apply flex shrink-0 items-center gap-1;
+}
+
+.deleteButton.deleteButton {
+  @apply text-muted-foreground hover:text-destructive focus-visible:text-destructive;
+}
+
+.conversationMeta {
+  @apply min-w-0 flex-1 text-foreground;
+}
+
+.conversationMeta strong {
+  @apply block;
+}
+
+.emptyState {
+  @apply min-h-56;
+}
+
+.emptyState h2 {
+  @apply m-0 text-base font-semibold text-foreground;
 }

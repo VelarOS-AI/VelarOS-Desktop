@@ -108,6 +108,7 @@ export function PeopleSurface({
         <PageTabsHeader
           className={styles.header}
           title={t('people.directoryTitle')}
+          description={t('people.directoryDescription')}
           titleId="people-directory-title"
           tabsLabel={t('people.directoryViews')}
           tabs={[
