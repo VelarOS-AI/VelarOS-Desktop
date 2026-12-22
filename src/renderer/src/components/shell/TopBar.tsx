@@ -7,7 +7,7 @@ import { useWindowDragRegion } from '@/hooks/ui/useWindowDragRegion'
 import styles from '@/styles/components/shell/TopBar.module.css'
 
 interface TopBarProps {
-  chatRail?: Nullable<HTMLDivElement>
+  chatRail?: LooseOptional<HTMLDivElement>
   leftSlot?: ReactNode
   centerSlot?: ReactNode
   rightSlot?: ReactNode

@@ -1,7 +1,9 @@
-import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { readFile, readdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { isArray, isPlainObject, isString, Log } from '@velaros-ai/velaros/core'
+import { isArray, isPlainObject, isString, Log, readErrnoCode } from '@velaros-ai/velaros/core'
+
+import { writeTextFileAtomically } from '@velaros-ai/velaros/core/utils/FilePersistence'
 
 import { sha256Hex } from '../../utils/storage'
 
@@ -17,22 +19,22 @@ const MaxRecordChars = 4 * 1024 * 1024
 const FileNameSuffix = '.json'
 
 /** 一个文件在本轮里的逐次补丁。 */
-export interface RunChangesPatchEntry {
+interface RunChangesPatchEntry {
   root: string
   path: string
   patches: readonly string[]
 }
 
-export interface RunChangesPatchStoreApi {
+interface RunChangesPatchStoreApi {
   readonly directory: string
   /** 写入整个运行的补丁；返回是否真的落到盘上。 */
   write(ref: string, entries: readonly RunChangesPatchEntry[]): Promise<boolean>
   /** 读回单个文件的补丁；没有、损坏或越界都返回 null。 */
-  read(ref: string, root: string, path: string): Promise<readonly string[] | null>
+  read(ref: string, root: string, path: string): Promise<Nullable<readonly string[]>>
 }
 
 /** 主进程与改动采集线程用同一个函数算目录，避免两侧各拼一条路径。 */
-export function conversationRunChangesPatchDir(conversationRuntimeDir: string): string {
+function conversationRunChangesPatchDir(conversationRuntimeDir: string): string {
   return join(conversationRuntimeDir, PatchDirectoryName)
 }
 
@@ -96,17 +98,9 @@ export function createRunChangesPatchStore(
       const text = JSON.stringify({ version: RecordVersion, files })
       if (text.length > MaxRecordChars) return false
       const target = join(directory, fileName(ref))
-      const temporary = target + '.' + String(process.pid) + '.tmp'
       try {
-        await mkdir(directory, { recursive: true })
-        await writeFile(temporary, text, 'utf8')
-        await rename(temporary, target)
+        await writeTextFileAtomically(target, text)
       } catch (error) {
-        try {
-          await rm(temporary, { force: true })
-        } catch (cleanupError) {
-          log.debug('临时补丁文件清理失败', { error: cleanupError })
-        }
         log.caught('本轮补丁写入失败，保留内联补丁', error)
         return false
       }
@@ -118,14 +112,16 @@ export function createRunChangesPatchStore(
       let text: string
       try {
         text = await readFile(join(directory, fileName(ref)), 'utf8')
-      } catch {
+      } catch (error) {
+        if (readErrnoCode(error) !== 'ENOENT') log.caught('读取归档补丁失败', error)
         return null
       }
       if (text.length > MaxRecordChars) return null
       let parsed: unknown
       try {
         parsed = JSON.parse(text)
-      } catch {
+      } catch (error) {
+        log.caught('归档补丁不是有效 JSON', error)
         return null
       }
       if (!isPlainObject(parsed) || parsed.version !== RecordVersion) return null

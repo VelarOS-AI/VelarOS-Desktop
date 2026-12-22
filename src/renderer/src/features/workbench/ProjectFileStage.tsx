@@ -58,7 +58,7 @@ import styles from '@/styles/features/CodeViewer.module.css'
 const FileReadMaxChars = 1_500_000
 
 interface ProjectFileStageProps {
-  tabHost?: Nullable<HTMLDivElement>
+  tabHost?: LooseOptional<HTMLDivElement>
   auxiliaryTabs?: CodeViewerAuxiliaryTab[]
   onActivateFile?: () => void
   projectRoots: readonly ProjectRootEntry[]

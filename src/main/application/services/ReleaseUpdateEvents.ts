@@ -1,3 +1,5 @@
+import { Log } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 const StreamTimeoutMs = 50_000
@@ -10,7 +12,8 @@ export async function requestReleaseEvents(
   accessToken?: string
 ): Promise<Response> {
   const connect = new AbortController()
-  const timer = setTimeout(() => connect.abort(), 8_000)
+  const timers = new TimerScope({ name: 'ReleaseUpdateConnect' })
+  timers.after(8_000, () => connect.abort())
   try {
     const headers = new Headers({ Accept: 'text/event-stream' })
     if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
@@ -22,7 +25,7 @@ export async function requestReleaseEvents(
       redirect: 'error',
     })
   } finally {
-    clearTimeout(timer)
+    timers.dispose()
   }
 }
 
@@ -48,7 +51,7 @@ export class ReleaseUpdateEvents {
   public constructor(
     private readonly open: (signal: AbortSignal) => Promise<Response>,
     private readonly reconcile: () => Promise<unknown>,
-    private readonly onError: (error: unknown) => void
+    private readonly handleStreamError: (error: unknown) => void
   ) {}
 
   public start(): void {
@@ -79,7 +82,10 @@ export class ReleaseUpdateEvents {
       const response = await this.open(attempt.signal)
       reader = response.body?.getReader()
       if (!reader || !isReleaseEventStream(response)) {
-        throw new Error(`Update event stream returned HTTP ${response.status} or an invalid body.`)
+        throw new AppError(
+          'NETWORK',
+          `Update event stream returned HTTP ${response.status} or an invalid body.`
+        )
       }
       const decoder = new TextDecoder()
       let buffer = ''
@@ -104,13 +110,17 @@ export class ReleaseUpdateEvents {
           }
           newline = buffer.indexOf('\n')
         }
-        if (buffer.length > 8_192) throw new Error('Update event stream line is too long.')
+        if (buffer.length > 8_192)
+          throw new AppError('PROTOCOL', 'Update event stream line is too long.')
       }
     } catch (error) {
-      if (!attempt.signal.aborted && !this.#disposed) this.onError(error)
+      if (!attempt.signal.aborted && !this.#disposed) this.handleStreamError(error)
     } finally {
       heartbeat.dispose()
-      await reader?.cancel().catch(() => undefined)
+      await reader?.cancel().catch((error: unknown) => {
+        if (!attempt.signal.aborted)
+          Log.tag('ReleaseUpdateEvents').debug('关闭更新事件流失败', { error })
+      })
       if (!this.#disposed && this.#attempt === attempt) this.#scheduleRetry()
     }
   }
@@ -136,7 +146,7 @@ export class ReleaseUpdateEvents {
       }
     } catch (error) {
       if (!this.#disposed) {
-        this.onError(error)
+        this.handleStreamError(error)
         this.#attempt?.abort()
       }
     } finally {

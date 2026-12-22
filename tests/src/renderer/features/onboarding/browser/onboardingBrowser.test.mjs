@@ -15,12 +15,11 @@ const fixturePath = '/tests/src/renderer/features/onboarding/browser/index.html'
 
 // 仅替换应用外围上下文，不替换引导组件、控制器、定时器或存储实现。
 const boundaryModules = {
-  '@/hooks/app/useDesktopUpdate': `export function useDesktopUpdateState() { return new URLSearchParams(location.search).has('update') ? { phase: 'available', targetVersion: '999.0.0' } : { phase: 'idle' } }`,
   '@/runtime/account/CloudAccountContext': `export function useCloudAccount() { return { state: { status: 'signed-out' } } }`,
   '@/i18n/core/I18nContext': `export function useI18n() { return { t: key => key } }`,
 }
 
-test('real TourHost preserves first-run, skip, reload, recorded updates and manual replay', {
+test('real TourHost preserves first-run, skip, stored progress and manual replay', {
   timeout: 90000,
 }, async () => {
   const cacheDir = await mkdtemp(join(tmpdir(), 'velaros-onboarding-vite-'))
@@ -107,38 +106,19 @@ test('real TourHost preserves first-run, skip, reload, recorded updates and manu
             JSON.stringify({
               records: {
                 'new-user': { version: 1, status, finishedAt: 1 },
-                'desktop-update': { version: 1, status, finishedAt: 1 },
               },
             })
           ),
         { key: storageKey, status }
       )
-      await page.goto(`${url}?update=1`)
+      await page.reload()
       await page.locator('#replay').waitFor()
       await page.waitForTimeout(1000)
       assert.equal(await page.locator('div[data-tour-step]').count(), 0, status)
     }
-    // 未看过更新入口教学的老用户仍能看一次，然后刷新不再弹出。
-    await page.evaluate(
-      (key) =>
-        localStorage.setItem(
-          key,
-          JSON.stringify({
-            records: { 'new-user': { version: 1, status: 'completed', finishedAt: 1 } },
-          })
-        ),
-      storageKey
-    )
-    await page.reload()
-    await page.locator('div[data-tour-step="desktop-update-entry"]').waitFor({ state: 'visible' })
-    await page.getByRole('button', { name: 'tour.close', exact: true }).click()
-    await page.reload()
-    await page.locator('#replay').waitFor()
-    await page.waitForTimeout(1000)
-    assert.equal(await page.locator('div[data-tour-step]').count(), 0)
     assert.deepEqual(errors, [])
     console.info(
-      'ONBOARDING_BROWSER_PASS: first-run, skip, reload, manual replay, 3 recorded statuses, update first-run'
+      'ONBOARDING_BROWSER_PASS: first-run, skip, reload, manual replay, 3 recorded statuses'
     )
   } finally {
     await browser?.close()

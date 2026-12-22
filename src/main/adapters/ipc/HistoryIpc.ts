@@ -10,7 +10,7 @@ import { type IpcAdapter, IpcEndpoint } from './IpcEndpoint'
 
 /** 只读补丁：引用非法、文件缺失或已回收都返回 null。 */
 interface RunChangesPatchReader {
-  read(ref: string, root: string, path: string): Promise<readonly string[] | null>
+  read(ref: string, root: string, path: string): Promise<Nullable<readonly string[]>>
 }
 
 /** 历史查询与持久化服务的 IPC 注入。 */

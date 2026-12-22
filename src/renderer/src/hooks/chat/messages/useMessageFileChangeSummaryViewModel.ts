@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 
 import type { FileDiffSummary } from '@velaros-ai/ui/conversation'
+import { Log } from '@velaros-ai/velaros/core'
 import { Result } from '@velaros-ai/velaros/core/result'
 
 import type { RunFileChanges } from '@shared/conversation/ConversationRunChanges'
@@ -63,7 +64,8 @@ export function useMessageFileChangeSummaryViewModel(
         const summaries = buildDeferredFileDiffSummaries(item, response.patches)
         if (summaries.length === 0) setFailed((current) => new Set(current).add(item.key))
         else setLoaded((current) => new Map(current).set(item.key, summaries))
-      } catch {
+      } catch (error) {
+        Log.tag('RunChangesPatch').debug('读取归档补丁失败', { error })
         setFailed((current) => new Set(current).add(item.key))
       } finally {
         pending.current.delete(item.key)

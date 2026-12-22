@@ -193,7 +193,9 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
   }
 
   async #reconcileRelease(): Promise<void> {
-    await this.#checkPromise?.catch(() => undefined)
+    await this.#checkPromise?.catch((error: unknown) => {
+      this.#log.debug('更新事件到达时，上一次检查未完成', { error })
+    })
     if (
       this.#disposed ||
       this.#downloadPromise ||

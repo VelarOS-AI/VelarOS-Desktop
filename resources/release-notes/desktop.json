@@ -3,6 +3,30 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.42",
+      "releasedAt": "2026-12-22",
+      "title": {
+        "zh": "运行环境与会话改进",
+        "en": "Runtime and conversation improvements"
+      },
+      "added": {
+        "zh": [
+          "支持 Python 运行环境及更新的模型连接设置。"
+        ],
+        "en": [
+          "Adds Python runtime support and updated model connection settings."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "改进会话、附件和软件更新体验。"
+        ],
+        "en": [
+          "Improves conversations, attachments, and software updates."
+        ]
+      }
+    },
+    {
       "version": "0.3.41",
       "releasedAt": "2026-12-21",
       "title": {
@@ -63,9 +87,28 @@
     {
       "version": "0.3.36",
       "releasedAt": "2026-12-17",
-      "title": { "zh": "会话脚本和电脑操控改进", "en": "Session scripts and computer use" },
-      "added": { "zh": ["新增 Anthropic Messages 兼容模型接入。"], "en": ["Added support for Anthropic Messages-compatible endpoints."] },
-      "fixed": { "zh": ["改过的会话脚本不会被同步覆盖。", "完全访问模式的自动放行不再沿用到按需确认模式。"], "en": ["Script synchronization preserves local edits.", "Automatic computer-use grants no longer carry over to confirmation mode."] }
+      "title": {
+        "zh": "会话脚本和电脑操控改进",
+        "en": "Session scripts and computer use"
+      },
+      "added": {
+        "zh": [
+          "新增 Anthropic Messages 兼容模型接入。"
+        ],
+        "en": [
+          "Added support for Anthropic Messages-compatible endpoints."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "改过的会话脚本不会被同步覆盖。",
+          "完全访问模式的自动放行不再沿用到按需确认模式。"
+        ],
+        "en": [
+          "Script synchronization preserves local edits.",
+          "Automatic computer-use grants no longer carry over to confirmation mode."
+        ]
+      }
     },
     {
       "version": "0.3.35",
@@ -146,32 +189,60 @@
     {
       "version": "0.3.32",
       "releasedAt": "2026-12-02",
-      "title": { "zh": "模型缓存与对话体验", "en": "Model caching and conversations" },
-      "added": { "zh": [], "en": [] },
+      "title": {
+        "zh": "模型缓存与对话体验",
+        "en": "Model caching and conversations"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
       "fixed": {
-        "zh": ["OpenAI Responses 默认使用显式缓存断点，供应商不支持时继续使用自动缓存。", "改进对话附件移除操作和数学公式显示。"],
-        "en": ["OpenAI Responses uses explicit cache breakpoints by default and falls back to automatic caching when the provider rejects them.", "Improved conversation attachment removal and math rendering."]
+        "zh": [
+          "OpenAI Responses 默认使用显式缓存断点，供应商不支持时继续使用自动缓存。",
+          "改进对话附件移除操作和数学公式显示。"
+        ],
+        "en": [
+          "OpenAI Responses uses explicit cache breakpoints by default and falls back to automatic caching when the provider rejects them.",
+          "Improved conversation attachment removal and math rendering."
+        ]
       }
     },
     {
       "version": "0.3.30",
       "releasedAt": "2026-12-01",
-      "title": { "zh": "定时任务", "en": "Scheduled tasks" },
+      "title": {
+        "zh": "定时任务",
+        "en": "Scheduled tasks"
+      },
       "added": {
-        "zh": ["可按一次、每天或每周运行撰写与审查任务，并从运行历史查看结果。"],
+        "zh": [
+          "可按一次、每天或每周运行撰写与审查任务，并从运行历史查看结果。"
+        ],
         "en": [
           "Schedule drafting and review tasks once, daily, or weekly and read their results in run history."
         ]
       },
-      "fixed": { "zh": [], "en": [] }
+      "fixed": {
+        "zh": [],
+        "en": []
+      }
     },
     {
       "version": "0.3.29",
       "releasedAt": "2026-12-01",
-      "title": { "zh": "模型配置入口", "en": "Model setup" },
-      "added": { "zh": [], "en": [] },
+      "title": {
+        "zh": "模型配置入口",
+        "en": "Model setup"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
       "fixed": {
-        "zh": ["没有可选模型时，聊天输入框显示「配置模型」齿轮按钮，点击直达模型供应商设置。"],
+        "zh": [
+          "没有可选模型时，聊天输入框显示「配置模型」齿轮按钮，点击直达模型供应商设置。"
+        ],
         "en": [
           "When no models are available, the chat composer shows a Configure model button that opens provider settings directly."
         ]
@@ -180,7 +251,10 @@
     {
       "version": "0.3.28",
       "releasedAt": "2026-12-01",
-      "title": { "zh": "思考深度与任务流程", "en": "Thinking depth and task workflow" },
+      "title": {
+        "zh": "思考深度与任务流程",
+        "en": "Thinking depth and task workflow"
+      },
       "added": {
         "zh": [
           "思考深度决定任务的检索、执行和验证范围。高档为标准流程，最高档可并行派发取证子任务。"
@@ -220,7 +294,9 @@
         ]
       },
       "fixed": {
-        "zh": ["改进会话启动、运行中的引导投递和模型选择保留。"],
+        "zh": [
+          "改进会话启动、运行中的引导投递和模型选择保留。"
+        ],
         "en": [
           "Improve conversation startup and live guidance delivery, and preserve model selections."
         ]
@@ -233,9 +309,14 @@
         "zh": "统一网页搜索设置",
         "en": "Consistent web search settings"
       },
-      "added": { "zh": [], "en": [] },
+      "added": {
+        "zh": [],
+        "en": []
+      },
       "fixed": {
-        "zh": ["自定义搜索只需接口地址和密钥，验证通过后启用。接口遵循 Tavily Search API。"],
+        "zh": [
+          "自定义搜索只需接口地址和密钥，验证通过后启用。接口遵循 Tavily Search API。"
+        ],
         "en": [
           "Set up custom search with a Tavily Search API endpoint and key. The connection is enabled after verification."
         ]
@@ -276,10 +357,17 @@
         "zh": "侧栏标题滚动",
         "en": "Sidebar title scrolling"
       },
-      "added": { "zh": [], "en": [] },
+      "added": {
+        "zh": [],
+        "en": []
+      },
       "fixed": {
-        "zh": ["修复悬停长会话标题时的闪烁和抖动，滚动期间保持标题行和悬停范围稳定。"],
-        "en": ["Keep the title row and hover target steady while long sidebar titles scroll."]
+        "zh": [
+          "修复悬停长会话标题时的闪烁和抖动，滚动期间保持标题行和悬停范围稳定。"
+        ],
+        "en": [
+          "Keep the title row and hover target steady while long sidebar titles scroll."
+        ]
       }
     },
     {
@@ -316,7 +404,9 @@
         "en": "Project capability and commit review"
       },
       "added": {
-        "zh": ["会话绑定项目后，主任务和子任务会自动加载项目工具能力。"],
+        "zh": [
+          "会话绑定项目后，主任务和子任务会自动加载项目工具能力。"
+        ],
         "en": [
           "Project conversations preload the project tools capability for main and child tasks."
         ]
@@ -348,7 +438,9 @@
         ]
       },
       "fixed": {
-        "zh": ["修复发布版无法加载本地生成媒体的问题，生成期间保留进度和计时。"],
+        "zh": [
+          "修复发布版无法加载本地生成媒体的问题，生成期间保留进度和计时。"
+        ],
         "en": [
           "Fix loading of generated media in release builds and keep generation progress and duration visible."
         ]
@@ -361,7 +453,10 @@
         "zh": "按所选网关发送与网络重连",
         "en": "Explicit gateway selection and reconnection"
       },
-      "added": { "zh": [], "en": [] },
+      "added": {
+        "zh": [],
+        "en": []
+      },
       "fixed": {
         "zh": [
           "聊天按当前会话选中的网关协议发送，移除了自动切换协议。",
@@ -393,7 +488,9 @@
         ]
       },
       "fixed": {
-        "zh": ["同一网关首个请求收到 HTTP 403 时，可尝试另一种协议，并记住成功的选择。"],
+        "zh": [
+          "同一网关首个请求收到 HTTP 403 时，可尝试另一种协议，并记住成功的选择。"
+        ],
         "en": [
           "When the first request to a gateway returns HTTP 403, retry with the other protocol and remember the successful choice."
         ]
@@ -415,7 +512,9 @@
         ]
       },
       "fixed": {
-        "zh": ["统一归档列表的恢复与删除操作，恢复个人页的 Agent 反馈入口。"],
+        "zh": [
+          "统一归档列表的恢复与删除操作，恢复个人页的 Agent 反馈入口。"
+        ],
         "en": [
           "Align restore and delete controls in the archive and restore the Agent feedback entry on the profile page."
         ]
@@ -479,8 +578,12 @@
         "en": "Session sidebar ordering and title scrolling"
       },
       "added": {
-        "zh": ["可把会话拖进文件夹，松手后会展开目标文件夹。"],
-        "en": ["Drag a conversation into a folder to move it there and open the destination."]
+        "zh": [
+          "可把会话拖进文件夹，松手后会展开目标文件夹。"
+        ],
+        "en": [
+          "Drag a conversation into a folder to move it there and open the destination."
+        ]
       },
       "fixed": {
         "zh": [
@@ -545,7 +648,9 @@
         "en": []
       },
       "fixed": {
-        "zh": ["减少 Windows 安装过程中需要解压和复制的文件数量，改善安装速度。"],
+        "zh": [
+          "减少 Windows 安装过程中需要解压和复制的文件数量，改善安装速度。"
+        ],
         "en": [
           "Reduce the number of files extracted and copied by the Windows installer to improve installation speed."
         ]
@@ -559,8 +664,12 @@
         "en": "Model settings and workbench improvements"
       },
       "added": {
-        "zh": ["绑定项目时可搜索和选择最近使用的项目，也可选择新的文件夹。"],
-        "en": ["Search and select recent projects when binding a project, or choose a new folder."]
+        "zh": [
+          "绑定项目时可搜索和选择最近使用的项目，也可选择新的文件夹。"
+        ],
+        "en": [
+          "Search and select recent projects when binding a project, or choose a new folder."
+        ]
       },
       "fixed": {
         "zh": [
@@ -583,13 +692,17 @@
         "en": "Web search settings and fixes"
       },
       "added": {
-        "zh": ["可在浏览器设置中保存 Tavily API Key，让助手的网页搜索直接使用 Tavily。"],
+        "zh": [
+          "可在浏览器设置中保存 Tavily API Key，让助手的网页搜索直接使用 Tavily。"
+        ],
         "en": [
           "Save a Tavily API key in browser settings to route assistant web searches through Tavily."
         ]
       },
       "fixed": {
-        "zh": ["Bing 搜索遇到地区参数循环跳转时，会用标准搜索地址重试一次。"],
+        "zh": [
+          "Bing 搜索遇到地区参数循环跳转时，会用标准搜索地址重试一次。"
+        ],
         "en": [
           "Retry Bing once with its canonical search URL when a regional redirect loop occurs."
         ]
@@ -761,7 +874,9 @@
         ]
       },
       "added": {
-        "zh": ["直接提供常用项目事务的调用示例与回执说明，减少模型查询接口的往返。"],
+        "zh": [
+          "直接提供常用项目事务的调用示例与回执说明，减少模型查询接口的往返。"
+        ],
         "en": [
           "Provide common project transaction examples and receipt details directly to reduce model discovery requests."
         ]
@@ -841,7 +956,10 @@
         ]
       },
       "fixed": {
-        "zh": ["改进会话更改摘要与流式状态同步。", "移除模型设置中的冗余提示文案。"],
+        "zh": [
+          "改进会话更改摘要与流式状态同步。",
+          "移除模型设置中的冗余提示文案。"
+        ],
         "en": [
           "Improve conversation change summaries and streaming state synchronization.",
           "Remove redundant copy from model settings."
@@ -856,7 +974,10 @@
         "en": "Conversation guidance, timelines and workspace improvements"
       },
       "added": {
-        "zh": ["项目启动页新增最近使用的项目快捷入口。", "记忆设置支持折叠、分页和详情查看。"],
+        "zh": [
+          "项目启动页新增最近使用的项目快捷入口。",
+          "记忆设置支持折叠、分页和详情查看。"
+        ],
         "en": [
           "Add quick access to recently used projects.",
           "Add folding, pagination and detail views to memory settings."
@@ -885,7 +1006,9 @@
         "en": "Startup dependencies and conversation communication fixes"
       },
       "added": {
-        "zh": ["子 Agent 单次执行时限提高到四小时，父任务期限与取消仍优先。"],
+        "zh": [
+          "子 Agent 单次执行时限提高到四小时，父任务期限与取消仍优先。"
+        ],
         "en": [
           "Extend child agent execution to four hours while retaining parent deadlines and cancellation."
         ]
@@ -913,8 +1036,12 @@
         "en": "More reliable long-running tasks"
       },
       "added": {
-        "zh": ["任务用量显示缓存数据覆盖范围，区分未知数据与明确零命中。"],
-        "en": ["Show cache reporting coverage separately from confirmed zero cache hits."]
+        "zh": [
+          "任务用量显示缓存数据覆盖范围，区分未知数据与明确零命中。"
+        ],
+        "en": [
+          "Show cache reporting coverage separately from confirmed zero cache hits."
+        ]
       },
       "fixed": {
         "zh": [
@@ -981,8 +1108,12 @@
         "en": "Responsive tool cards and context cache improvements"
       },
       "added": {
-        "zh": ["新增原文绑定卡，主任务和子任务均可查看 blobs 内容及真实状态。"],
-        "en": ["Inspect blobs source text and its actual binding status in main and child tasks."]
+        "zh": [
+          "新增原文绑定卡，主任务和子任务均可查看 blobs 内容及真实状态。"
+        ],
+        "en": [
+          "Inspect blobs source text and its actual binding status in main and child tasks."
+        ]
       },
       "fixed": {
         "zh": [
@@ -1149,7 +1280,9 @@
         "en": "Multi-agent collaboration and execution status fixes"
       },
       "added": {
-        "zh": ["完善子任务通信、共享存储和事件的使用说明，支持协同处理复杂任务。"],
+        "zh": [
+          "完善子任务通信、共享存储和事件的使用说明，支持协同处理复杂任务。"
+        ],
         "en": [
           "Improve guidance for child-task messaging, shared storage and events when coordinating complex tasks."
         ]
@@ -1203,7 +1336,9 @@
         "en": "Interaction and execution status fixes"
       },
       "added": {
-        "zh": ["日常任务默认启用浏览器能力，按需连接外部浏览器。"],
+        "zh": [
+          "日常任务默认启用浏览器能力，按需连接外部浏览器。"
+        ],
         "en": [
           "Enable browser capabilities by default in daily tasks, connecting an external browser on demand."
         ]
@@ -1691,7 +1826,9 @@
         "en": []
       },
       "fixed": {
-        "zh": ["运行中状态行的思考阶段提示改用与 Workbench 共用的实现，两边显示一致。"],
+        "zh": [
+          "运行中状态行的思考阶段提示改用与 Workbench 共用的实现，两边显示一致。"
+        ],
         "en": [
           "The thinking-stage hint in the run status line now uses the same implementation as Workbench, so both apps show it the same way."
         ]
@@ -1801,7 +1938,9 @@
         "en": "Unified and more reliable chat"
       },
       "added": {
-        "zh": ["Desktop 与 Workbench 复用同一套 Platform 聊天组件和交互逻辑。"],
+        "zh": [
+          "Desktop 与 Workbench 复用同一套 Platform 聊天组件和交互逻辑。"
+        ],
         "en": [
           "Desktop and Workbench now share the same Platform chat components and interaction logic."
         ]
@@ -1829,7 +1968,9 @@
         "en": []
       },
       "fixed": {
-        "zh": ["清理未使用的确认策略导出，并基于 Platform 0.6.34 完成 Windows 本地发布验证。"],
+        "zh": [
+          "清理未使用的确认策略导出，并基于 Platform 0.6.34 完成 Windows 本地发布验证。"
+        ],
         "en": [
           "Removed unused confirmation-policy exports and completed Windows local release validation on Platform 0.6.34."
         ]
@@ -1983,7 +2124,9 @@
         "en": "Runtime and release reliability improvements"
       },
       "added": {
-        "zh": ["加入生产构建体积预算，在安装包生成前检查主进程与首屏资源，持续控制启动负担。"],
+        "zh": [
+          "加入生产构建体积预算，在安装包生成前检查主进程与首屏资源，持续控制启动负担。"
+        ],
         "en": [
           "Added production bundle budgets that check the main process and startup resources before packaging to keep startup costs controlled."
         ]
@@ -2009,7 +2152,9 @@
         "en": "Agent execution and session recovery improvements"
       },
       "added": {
-        "zh": ["统一主任务与子任务的执行机制，并更新模型请求、工具与记忆能力的共享接口。"],
+        "zh": [
+          "统一主任务与子任务的执行机制，并更新模型请求、工具与记忆能力的共享接口。"
+        ],
         "en": [
           "Unified primary and sub-agent execution and updated shared model, tool, and memory interfaces."
         ]
@@ -2045,7 +2190,9 @@
         ]
       },
       "fixed": {
-        "zh": ["账户授权刷新后，已打开的工作区会立即同步 Velar Dev 的可用状态和模型列表。"],
+        "zh": [
+          "账户授权刷新后，已打开的工作区会立即同步 Velar Dev 的可用状态和模型列表。"
+        ],
         "en": [
           "Open workspaces now synchronize Velar Dev availability and models immediately after account authorization refreshes."
         ]
@@ -2081,7 +2228,9 @@
         "en": "Browser views and model refresh"
       },
       "added": {
-        "zh": ["浏览器截图现在会直接加入当前聊天输入框，保留已有文字和附件，等待确认后发送。"],
+        "zh": [
+          "浏览器截图现在会直接加入当前聊天输入框，保留已有文字和附件，等待确认后发送。"
+        ],
         "en": [
           "Browser screenshots now enter the current chat input while preserving existing text and attachments for review before sending."
         ]
@@ -2109,7 +2258,9 @@
         "en": []
       },
       "fixed": {
-        "zh": ["精简自动更新下载提示，并让侧栏进度图标只显示清晰的数字。"],
+        "zh": [
+          "精简自动更新下载提示，并让侧栏进度图标只显示清晰的数字。"
+        ],
         "en": [
           "Simplified automatic update messaging and made the sidebar progress indicator show a clean numeric value."
         ]
@@ -2127,7 +2278,9 @@
         "en": []
       },
       "fixed": {
-        "zh": ["macOS 安装包完成 Developer ID 签名、Apple 公证与票据装订。"],
+        "zh": [
+          "macOS 安装包完成 Developer ID 签名、Apple 公证与票据装订。"
+        ],
         "en": [
           "The macOS installer now carries a Developer ID signature, Apple notarization, and a stapled ticket."
         ]
@@ -2145,7 +2298,9 @@
         "en": []
       },
       "fixed": {
-        "zh": ["CLI Connectors 的 Mod、工具、设置、IPC 与发布门禁已归一清理。"],
+        "zh": [
+          "CLI Connectors 的 Mod、工具、设置、IPC 与发布门禁已归一清理。"
+        ],
         "en": [
           "Unified the CLI Connectors cleanup across Mod, tools, settings, IPC, and release gates."
         ]
@@ -2163,7 +2318,9 @@
         "en": []
       },
       "fixed": {
-        "zh": ["清理 CLI Connectors 的 Mod、工具、设置与 IPC 注册链，保持扩展管理入口单一。"],
+        "zh": [
+          "清理 CLI Connectors 的 Mod、工具、设置与 IPC 注册链，保持扩展管理入口单一。"
+        ],
         "en": [
           "Consolidated extension management by removing the CLI Connectors Mod, tools, settings, and IPC registration chain."
         ]
@@ -2181,7 +2338,9 @@
         "en": []
       },
       "fixed": {
-        "zh": ["聊天输入区的模型选择器优先显示模型名称，为计划与目标状态保留空间。"],
+        "zh": [
+          "聊天输入区的模型选择器优先显示模型名称，为计划与目标状态保留空间。"
+        ],
         "en": [
           "The chat composer model selector now prioritizes the model name and leaves room for plan and goal status."
         ]
@@ -2247,7 +2406,9 @@
         "en": []
       },
       "fixed": {
-        "zh": ["分离跨平台归档策略路径与原生读取路径，修复 Windows 安装器的正式归档校验。"],
+        "zh": [
+          "分离跨平台归档策略路径与原生读取路径，修复 Windows 安装器的正式归档校验。"
+        ],
         "en": [
           "Separated cross-platform archive policy paths from native lookup paths to fix release archive validation for the Windows installer."
         ]
@@ -2281,13 +2442,17 @@
         "en": "Unified plugin artifact versioning"
       },
       "added": {
-        "zh": ["重型插件使用独立制品版本，并在清单中记录实际第三方运行库版本。"],
+        "zh": [
+          "重型插件使用独立制品版本，并在清单中记录实际第三方运行库版本。"
+        ],
         "en": [
           "Heavy plugins now use independent artifact versions while recording their actual third-party runtime versions in the manifest."
         ]
       },
       "fixed": {
-        "zh": ["统一 LanceDB 与 Claude Agent 的插件构建、市场版本和多平台发布身份。"],
+        "zh": [
+          "统一 LanceDB 与 Claude Agent 的插件构建、市场版本和多平台发布身份。"
+        ],
         "en": [
           "Aligned LanceDB and Claude Agent plugin builds, marketplace versions, and cross-platform release identities."
         ]
@@ -2419,7 +2584,9 @@
         "en": []
       },
       "fixed": {
-        "zh": ["补齐正式发布说明的双语字段校验，确保本地签名、公证与候选上传流程可以完整执行。"],
+        "zh": [
+          "补齐正式发布说明的双语字段校验，确保本地签名、公证与候选上传流程可以完整执行。"
+        ],
         "en": [
           "Completed bilingual release-note validation so local signing, notarization, and candidate upload can run end to end."
         ]
@@ -2433,7 +2600,9 @@
         "en": "Database migration compatibility fix"
       },
       "fixed": {
-        "zh": ["恢复已发布的数据库迁移编号，并安全升级早期 v2 数据，保留定时任务的目标模式设置。"],
+        "zh": [
+          "恢复已发布的数据库迁移编号，并安全升级早期 v2 数据，保留定时任务的目标模式设置。"
+        ],
         "en": [
           "Restored published database migration identities and safely upgraded earlier v2 data while preserving scheduled-task goal mode settings."
         ]
@@ -2447,8 +2616,12 @@
         "en": "Database startup fix"
       },
       "fixed": {
-        "zh": ["修复瘦身后的 macOS 安装包无法从包内正确加载 SQLite 原生运行时的问题。"],
-        "en": ["Fixed native SQLite runtime loading in the slimmed macOS package."]
+        "zh": [
+          "修复瘦身后的 macOS 安装包无法从包内正确加载 SQLite 原生运行时的问题。"
+        ],
+        "en": [
+          "Fixed native SQLite runtime loading in the slimmed macOS package."
+        ]
       }
     },
     {
@@ -2489,7 +2662,9 @@
         "en": []
       },
       "fixed": {
-        "zh": ["本地发布器只收集当前版本的 macOS 资产，防止保留的旧安装包混入新候选。"],
+        "zh": [
+          "本地发布器只收集当前版本的 macOS 资产，防止保留的旧安装包混入新候选。"
+        ],
         "en": [
           "The local publisher now collects only the current macOS version so retained installers cannot enter a new candidate."
         ]
@@ -2577,7 +2752,9 @@
         ]
       },
       "fixed": {
-        "zh": ["受限命令在当前系统缺少可用隔离后端时会明确拒绝执行，不再静默退回未隔离进程。"],
+        "zh": [
+          "受限命令在当前系统缺少可用隔离后端时会明确拒绝执行，不再静默退回未隔离进程。"
+        ],
         "en": [
           "Restricted commands now fail closed when the current system has no usable confinement backend instead of silently falling back to an unconfined process."
         ]
@@ -2735,7 +2912,9 @@
         "en": "Product experience and stability updates"
       },
       "added": {
-        "zh": ["加入新手引导调试 hooks，以及面向演示录制的屏幕与音频辅助能力。"],
+        "zh": [
+          "加入新手引导调试 hooks，以及面向演示录制的屏幕与音频辅助能力。"
+        ],
         "en": [
           "Added onboarding debug hooks plus screen and audio helpers for guided demonstrations."
         ]
@@ -2787,13 +2966,17 @@
         "en": "Refined onboarding and update guidance"
       },
       "added": {
-        "zh": ["恢复窗口和桌面陪伴体验开始遵循真实登录状态。"],
+        "zh": [
+          "恢复窗口和桌面陪伴体验开始遵循真实登录状态。"
+        ],
         "en": [
           "Restored windows and companion surfaces now follow the real authentication lifecycle."
         ]
       },
       "fixed": {
-        "zh": ["修正自动配置后的引导节奏、背景上下文和返回步骤行为。"],
+        "zh": [
+          "修正自动配置后的引导节奏、背景上下文和返回步骤行为。"
+        ],
         "en": [
           "Fixed onboarding pacing, background context, and previous-step behavior after automatic setup."
         ]
@@ -2817,7 +3000,9 @@
         ]
       },
       "fixed": {
-        "zh": ["修正引导锚点缺失时的定位和完成判定。"],
+        "zh": [
+          "修正引导锚点缺失时的定位和完成判定。"
+        ],
         "en": [
           "Fixed positioning and completion checks when an onboarding anchor is temporarily unavailable."
         ]
@@ -2859,8 +3044,12 @@
         ]
       },
       "fixed": {
-        "zh": ["修正浏览器头部控件在不同视口模式下的布局与状态同步。"],
-        "en": ["Fixed browser header layout and state synchronization across viewport modes."]
+        "zh": [
+          "修正浏览器头部控件在不同视口模式下的布局与状态同步。"
+        ],
+        "en": [
+          "Fixed browser header layout and state synchronization across viewport modes."
+        ]
       }
     },
     {
@@ -2945,7 +3134,9 @@
         ]
       },
       "fixed": {
-        "zh": ["收敛 Agent Lab 旅程并修正更新源、账户刷新和工作区根目录同步。"],
+        "zh": [
+          "收敛 Agent Lab 旅程并修正更新源、账户刷新和工作区根目录同步。"
+        ],
         "en": [
           "Streamlined Agent Lab journeys and fixed update-source, account-refresh, and workspace-root synchronization."
         ]
@@ -2987,7 +3178,9 @@
         "en": "Product experience and stability updates"
       },
       "added": {
-        "zh": ["加入可恢复的重点任务、设备席位、完整新手引导和 AI 指南控制链路。"],
+        "zh": [
+          "加入可恢复的重点任务、设备席位、完整新手引导和 AI 指南控制链路。"
+        ],
         "en": [
           "Added resumable flagged tasks, device seats, full onboarding, and the AI guidance control path."
         ]
@@ -3011,15 +3204,22 @@
         "en": "Plugin marketplace and capability installation"
       },
       "added": {
-        "zh": ["向用户开放标准插件市场与本地能力安装体验。", "完善插件发现、安装与可用状态展示。"],
+        "zh": [
+          "向用户开放标准插件市场与本地能力安装体验。",
+          "完善插件发现、安装与可用状态展示。"
+        ],
         "en": [
           "Opened the standard plugin marketplace and local capability installation experience.",
           "Improved plugin discovery, installation, and availability status."
         ]
       },
       "fixed": {
-        "zh": ["修正插件安装状态与账号权益同步。"],
-        "en": ["Fixed plugin installation state and account entitlement synchronization."]
+        "zh": [
+          "修正插件安装状态与账号权益同步。"
+        ],
+        "en": [
+          "Fixed plugin installation state and account entitlement synchronization."
+        ]
       }
     },
     {
@@ -3048,8 +3248,12 @@
         "en": "Account security and release-channel binding"
       },
       "added": {
-        "zh": ["加入系统安全存储、离线身份快照与登录状态恢复。"],
-        "en": ["Added system secure storage, offline identity snapshots, and session recovery."]
+        "zh": [
+          "加入系统安全存储、离线身份快照与登录状态恢复。"
+        ],
+        "en": [
+          "Added system secure storage, offline identity snapshots, and session recovery."
+        ]
       },
       "fixed": {
         "zh": [
