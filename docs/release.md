@@ -133,14 +133,10 @@ bun run release --channel canary --replace-existing
 
 ### 图标
 
-图标从**单一 SVG 真源自动生成**，不手放静态文件：
+修改 `src/renderer/public/velaros-icon.svg` 后运行 `bun run scripts:run build:icon`，将 SVG 和同目录下的两份窗口图标一起提交。页面直接使用 SVG 作为 favicon。
 
-- 源：`src/renderer/public/velaros-icon.svg`（帆标，也是运行时窗口/favicon 图标）。
-- `bun run scripts:run build:icon`（脚本 `scripts/build/generateAppIcon.mjs`）用 `@napi-rs/canvas` 把它渲染成 `resources/packaging/icon.png`（1024²，已 gitignore）。
-- electron-builder 以 `resources/packaging/icon.png` 为源，**自动生成 mac 的 `.icns` 与 win 的 `.ico`**。
-- `package:mac/win/linux` 已在打包前自动调用 `build:icon`，无需手动。
-
-改图标只改那个 SVG 即可，打包会自动带上。
+- 正式版窗口使用 `velaros-icon.png`，开发版使用带 DEV 标记的 `velaros-icon-dev.png`，两者均为 512 × 512。
+- 打包命令会自动调用 `build:icon` 生成 `resources/packaging/icon.png`（1024 × 1024，已由 Git 忽略）。electron-builder 据此生成 macOS 的 `.icns` 和 Windows 的 `.ico`。
 
 ### 打进包的原生模块（排错参考）
 

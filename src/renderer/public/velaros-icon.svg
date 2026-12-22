@@ -1,25 +1,47 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect x="44" y="44" width="424" height="424" rx="92" fill="#f8f8f7" />
-  <rect
-    x="62"
-    y="62"
-    width="388"
-    height="388"
-    rx="78"
-    fill="none"
-    stroke="#e4e4df"
-    stroke-width="8"
-  />
-  <g
-    transform="translate(16 76) scale(10)"
-    fill="none"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-  >
-    <path d="M22 6 V25" stroke="#181818" stroke-width="2.1" />
-    <path d="M24 7 C32 9 38 13 40 18 C34 20 29 23 24 28 Z" fill="#181818" />
-    <path d="M28 10 C27 15 27 20 25 26" stroke="rgba(255,255,255,.24)" stroke-width="1.2" />
-    <path d="M14 25 H36 L32 30 H18 Z" fill="#181818" />
-    <path d="M18 27 H31" stroke="rgba(255,255,255,.28)" stroke-width="1.1" />
-  </g>
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <path id="tile" d="M347 100H677C762 100 799 110 834 129C861 144 880 163 895 190C914 225 924 262 924 347V677C924 762 914 799 895 834C880 861 861 880 834 895C799 914 762 924 677 924H347C262 924 225 914 190 895C163 880 144 861 129 834C110 799 100 762 100 677V347C100 262 110 225 129 190C144 163 163 144 190 129C225 110 262 100 347 100Z"/>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="#ffffff"/>
+      <stop offset=".45" stop-color="#dae5f4"/>
+      <stop offset=".94" stop-color="#b9c8e2"/>
+      <stop offset="1" stop-color="#99abcb"/>
+    </linearGradient>
+    <radialGradient id="porcelain" cx=".32" cy=".05" r="1.08">
+      <stop stop-color="#ffffff"/>
+      <stop offset=".5" stop-color="#f8fbff"/>
+      <stop offset=".89" stop-color="#e7f0ff"/>
+      <stop offset="1" stop-color="#d2def5"/>
+    </radialGradient>
+    <linearGradient id="fold" x1=".08" y1="0" x2=".72" y2=".85">
+      <stop stop-color="#284676"/>
+      <stop offset=".51" stop-color="#122951"/>
+      <stop offset="1" stop-color="#050f2e"/>
+    </linearGradient>
+    <linearGradient id="sail" x1=".16" y1="1" x2=".76" y2=".04">
+      <stop stop-color="#112f9c"/>
+      <stop offset=".44" stop-color="#1259ee"/>
+      <stop offset=".76" stop-color="#2588ff"/>
+      <stop offset="1" stop-color="#60bdff"/>
+    </linearGradient>
+    <linearGradient id="light" x1="0" y1=".9" x2=".6" y2=".1">
+      <stop stop-color="#94eaff" stop-opacity="0"/>
+      <stop offset=".7" stop-color="#9aeaff" stop-opacity=".48"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity=".1"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur stdDeviation="17"/>
+    </filter>
+    <g id="mark" transform="translate(220 214) scale(12.8)">
+      <path fill="url(#fold)" d="M1 10H12C14.7 10 16.5 11 17.6 13.4L26 32L21.5 43.5C19.6 43.5 18 42.4 17 40.3Z"/>
+      <path fill="url(#sail)" d="M18 42C20.2 41 21.3 37.4 22.1 32.6L24.6 17.9C25 15.2 26.3 13.2 28.8 11.9L47 2L26.1 40.3C24.3 43.6 20.8 44.7 18 42Z"/>
+      <path fill="url(#light)" d="M18 42C20.2 41 21.3 37.4 22.1 32.6L24.6 17.9C25 15.2 26.3 13.2 28.8 11.9L47 2L29.2 12.6C26.9 14 25.8 15.5 25.2 18.3L22.3 32.8C21.4 37.7 20.3 41.1 18 42Z"/>
+    </g>
+  </defs>
+
+  <use xlink:href="#tile" fill="#102951" opacity=".24" y="17" filter="url(#shadow)"/>
+  <use xlink:href="#tile" fill="url(#rim)" stroke="#a3b3ce" stroke-opacity=".42" stroke-width="2"/>
+  <use xlink:href="#tile" transform="translate(6 4) scale(.988)" fill="url(#porcelain)" stroke="#fff" stroke-opacity=".75" stroke-width="3"/>
+  <use xlink:href="#mark" y="19" opacity=".23" filter="url(#shadow)"/>
+  <use xlink:href="#mark"/>
 </svg>
