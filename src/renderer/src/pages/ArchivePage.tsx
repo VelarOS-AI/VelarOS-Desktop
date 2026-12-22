@@ -118,15 +118,14 @@ export default function ArchivePage(): ReactElement {
         {!folders.length && !sessions.length ? (
           <Empty
             className={styles.emptyState}
-            imageSize="sm"
             image={
               hasArchived ? (
-                <MagnifyingGlassIcon size={26} aria-hidden="true" />
+                <MagnifyingGlassIcon size={46} weight="duotone" aria-hidden="true" />
               ) : (
-                <ArchiveIcon size={29} weight="duotone" aria-hidden="true" />
+                <ArchiveIcon size={46} weight="duotone" aria-hidden="true" />
               )
             }
-            title={<h2>{t(hasArchived ? 'archive.noResultsTitle' : 'archive.emptyTitle')}</h2>}
+            title={t(hasArchived ? 'archive.noResultsTitle' : 'archive.emptyTitle')}
             role="status"
           />
         ) : (

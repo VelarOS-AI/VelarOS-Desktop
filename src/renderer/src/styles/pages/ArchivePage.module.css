@@ -102,9 +102,5 @@
 }
 
 .emptyState {
-  @apply min-h-56;
-}
-
-.emptyState h2 {
-  @apply m-0 text-base font-semibold text-foreground;
+  @apply min-h-[50vh] text-sm;
 }
