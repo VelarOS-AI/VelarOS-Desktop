@@ -33,7 +33,6 @@
   .appStartupSailScene {
     position: relative;
     z-index: 2;
-    --velar-sail-duration: 2600ms;
   }
 
   .appStartupIntroWord {

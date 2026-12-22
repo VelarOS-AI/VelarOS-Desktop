@@ -15,10 +15,48 @@
       <stop offset=".5" stop-color="#142544" />
       <stop offset="1" stop-color="#1b469b" />
     </linearGradient>
+    <linearGradient id="wind">
+      <stop stop-color="#285dce" stop-opacity="0" />
+      <stop offset=".5" stop-color="#285dce" stop-opacity=".13" />
+      <stop offset="1" stop-color="#285dce" stop-opacity="0" />
+    </linearGradient>
   </defs>
-  <rect x="44" y="44" width="424" height="424" rx="92" fill="#f8f8f7" />
-  <path d="M219 136V330" stroke="#141e30" stroke-width="21" stroke-linecap="round" />
-  <path d="M240 146C320 166 380 206 400 256C340 276 290 306 240 356Z" fill="url(#sail)" />
-  <path d="M240 356C290 306 340 276 400 256C327 268 278 294 240 356Z" fill="url(#hem)" />
-  <path d="M140 326H364L324 376H180Z" fill="url(#hull)" />
+
+  <!-- 默认视图用于系统图标，应用内按场景引用同一艘帆船，去掉底板。 -->
+  <view id="sidebar" viewBox="105 96 310 310" />
+  <view id="running" viewBox="105 96 310 310" />
+  <view id="startup" viewBox="-30 63 580 375" />
+  <view id="startup-still" viewBox="-30 63 580 375" />
+  <style>
+    view:target ~ #tile { display: none }
+    #startup:target ~ #windLines { display: inline }
+    #startup:target ~ #windLines rect { animation: drift 3.2s linear infinite }
+    #startup:target ~ #windLines rect:first-child { animation-delay: -1s }
+    #startup:target ~ #windLines rect:last-child { animation-delay: -2s }
+    #startup:target ~ #boat, #running:target ~ #boat {
+      transform-origin: 260px 250px;
+      animation: float 3.2s ease-in-out infinite;
+    }
+    #startup:target ~ #boat #cloth, #running:target ~ #boat #cloth {
+      transform-origin: 240px 326px;
+      animation: billow 3.2s ease-in-out infinite;
+    }
+    @keyframes float { 50% { transform: translateY(-12px) rotate(-1deg) } }
+    @keyframes billow { 50% { transform: scaleX(1.07) skewY(-3deg) } }
+    @keyframes drift { from { transform: translateX(-420px) } to { transform: translateX(420px) } }
+  </style>
+  <rect id="tile" x="44" y="44" width="424" height="424" rx="92" fill="#f8f8f7" />
+  <g id="windLines" display="none" fill="url(#wind)">
+    <rect x="140" y="155" width="240" height="4" />
+    <rect x="170" y="221" width="180" height="4" />
+    <rect x="160" y="285" width="200" height="4" />
+  </g>
+  <g id="boat">
+    <path d="M219 136V330" stroke="#141e30" stroke-width="21" stroke-linecap="round" />
+    <g id="cloth">
+      <path d="M240 146C320 166 380 206 400 256C340 276 290 306 240 356Z" fill="url(#sail)" />
+      <path d="M240 356C290 306 340 276 400 256C327 268 278 294 240 356Z" fill="url(#hem)" />
+    </g>
+    <path d="M140 326H364L324 376H180Z" fill="url(#hull)" />
+  </g>
 </svg>

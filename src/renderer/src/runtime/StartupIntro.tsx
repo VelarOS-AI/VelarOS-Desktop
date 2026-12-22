@@ -1,8 +1,8 @@
 import { type ReactElement } from 'react'
 
 import { StyleUtils } from '@velaros-ai/ui'
-import { VelarSailMark } from '@velaros-ai/ui/conversation'
 
+import { DesktopSailMark } from '@/components/DesktopSailMark'
 import { useI18n } from '@/i18n/core/I18nContext'
 
 type StartupIntroProps = {
@@ -23,7 +23,7 @@ export function StartupIntro({ isReady, isRevealing }: StartupIntroProps): React
       aria-busy={!isReady}
     >
       <div className="appStartupSailScene">
-        <VelarSailMark motion="steady" size="splash" windLineMotion="slide" />
+        <DesktopSailMark variant="startup" />
       </div>
       {isReady && <div className="appStartupIntroWord">VelarOS</div>}
       <div className="appStartupProgress" aria-hidden="true">

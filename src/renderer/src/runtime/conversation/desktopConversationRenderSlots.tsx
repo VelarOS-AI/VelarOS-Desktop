@@ -9,9 +9,9 @@ import {
 import { GoalDockCard } from '@/components/business/GoalDockCard'
 import { ChatForkButton } from '@/components/chat/conversation/ChatForkButton'
 import { ChatForwardButton } from '@/components/chat/conversation/ChatForwardButton'
-import { ChatRunningRuntimeMark } from '@/components/chat/conversation/ChatRunningRuntimeMark'
 import { InlineChatChart } from '@/components/chat/conversation/InlineChatChart'
 import { MessageFileChangeSummary } from '@/components/chat/conversation/MessageFileChangeSummary'
+import { DesktopSailMark } from '@/components/DesktopSailMark'
 import { UserActionCard } from '@/components/chat/conversation/UserActionCard'
 import {
   ChatMessageRenderFailureAlert,
@@ -105,5 +105,5 @@ export const desktopConversationRenderSlots: ConversationRenderSlots = {
     />
   ),
   // 运行中那一行的执行体标记（替换槽）：画 Velar 帆标。
-  runningRuntimeMark: () => <ChatRunningRuntimeMark />,
+  runningRuntimeMark: () => <DesktopSailMark variant="running" />,
 }

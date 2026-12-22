@@ -133,7 +133,7 @@ bun run release --channel canary --replace-existing
 
 ### 图标
 
-修改 `src/renderer/public/velaros-icon.svg` 后运行 `bun run scripts:run build:icon`，将 SVG 和同目录下的两份窗口图标一起提交。页面直接使用 SVG 作为 favicon。
+修改 `src/renderer/public/velaros-icon.svg` 后运行 `bun run scripts:run build:icon`，将 SVG 和同目录下的两份窗口图标一起提交。页面直接使用 SVG 作为 favicon。应用内的 `DesktopSailMark` 使用同一文件的 `#startup`、`#sidebar` 和 `#running` 视图，分别用于启动页、折叠侧栏和聊天运行提示。
 
 - 正式版窗口使用 `velaros-icon.png`，开发版使用带 DEV 标记的 `velaros-icon-dev.png`，两者均为 512 × 512。
 - 打包命令会自动调用 `build:icon` 生成 `resources/packaging/icon.png`（1024 × 1024，已由 Git 忽略）。electron-builder 据此生成 macOS 的 `.icns` 和 Windows 的 `.ico`。
