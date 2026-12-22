@@ -178,7 +178,20 @@ test('member memory discards an old provider read and retains the original delet
         '切换成员提供方不重读我的记忆'
       )
       await page.getByText('Memory U', { exact: true }).waitFor()
-      await page.getByRole('button', { name: 'people.memorySettings.remove', exact: true }).click()
+      const remove = personal.getByRole('button', {
+        name: 'people.memorySettings.remove',
+        exact: true,
+      })
+      const opacity = () =>
+        remove.evaluate(async (button) => {
+          await Promise.all(button.getAnimations().map((animation) => animation.finished))
+          return getComputedStyle(button).opacity
+        })
+      await page.mouse.move(0, 0)
+      assert.equal(await opacity(), '0')
+      await personal.getByRole('listitem').hover()
+      assert.equal(await opacity(), '1')
+      await remove.click()
       const myDialog = page.getByRole('dialog', {
         name: 'people.memorySettings.removeTitle',
         exact: true,
@@ -211,8 +224,31 @@ test('member memory discards an old provider read and retains the original delet
       assert.deepEqual(change.input, { userProvider: 'mem0' })
       const myCloud = await next(() => complete(change.index, { data: undefined }), 'entries')
       assert.deepEqual(myCloud.input, mine.input)
-      await complete(myCloud.index, { data: read('mem0', 'mem0:user', 'cloud') })
-      await personal.getByText('Memory content cloud', { exact: true }).waitFor()
+      const response = read('mem0', 'mem0:user', 'cloud')
+      const work = response.records[0]
+      const longContent = 'Memory content cloud '.repeat(30).trim()
+      await complete(myCloud.index, {
+        data: {
+          ...response,
+          total: 3,
+          records: [
+            { ...work, content: longContent, tags: ['Project'], updatedAt: '2026-10-01T10:00:00Z' },
+            { ...read('mem0', 'mem0:user', 'reference').records[0], type: 'reference' },
+            read('mem0', 'mem0:user', 'older').records[0],
+          ],
+        },
+      })
+      const group = personal.getByRole('list', { name: 'settings.memoryTypeWork' })
+      assert.equal(await personal.getByRole('list').count(), 2)
+      assert.equal(await group.getByRole('listitem').count(), 2)
+      const preview = group.getByText(longContent, { exact: true })
+      assert.ok(await preview.evaluate((span) => span.scrollWidth > span.clientWidth))
+      await preview.click()
+      const details = page.getByRole('dialog', { name: 'Memory cloud', exact: true })
+      await details.getByText(longContent, { exact: true }).waitFor()
+      await details.getByText('Project', { exact: true }).waitFor()
+      await page.keyboard.press('Escape')
+      await details.waitFor({ state: 'hidden' })
       await proof('unmount')
       assert.deepEqual((await snapshot()).unhandled, [])
       assert.deepEqual(errors, [])

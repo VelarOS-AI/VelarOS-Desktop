@@ -366,6 +366,28 @@ test('中文能力库展示内置、导入和分发来源，待处理筛选可�
         await mkdir(directory, { recursive: true })
         await page.screenshot({ path: resolve(directory, '能力库.png') })
       }
+      await page.getByRole('button', { name: '查看“文档工具”详情' }).click()
+      const office = page.getByRole('dialog', { name: '文档工具', exact: true })
+      const instructions = await readFile(resolve('resources/skills/office/SKILL.md'), 'utf8')
+      await page.waitForFunction(
+        () => window.featureRemovalProof.snapshot().requests.at(-1).method === 'instructions'
+      )
+      await page.evaluate(
+        (instructions) => window.featureRemovalProof.complete(1, { instructions }),
+        instructions
+      )
+      const guide = office.getByText('完整说明', { exact: true })
+      await guide.waitFor()
+      assert.equal(await office.getByRole('button', { name: '复制任务示例' }).count(), 2)
+      const heading = office.getByRole('heading', { name: 'Office', exact: true })
+      assert.equal(await heading.isVisible(), false)
+      if (directory) {
+        await page.screenshot({ path: resolve(directory, '能力详情.png'), animations: 'disabled' })
+      }
+      await guide.click()
+      await heading.waitFor()
+      await page.keyboard.press('Escape')
+      await office.waitFor({ state: 'hidden' })
       await page.getByRole('button', { name: /待处理/ }).click()
       assert.equal(await card.count(), 2)
       await page.getByRole('button', { name: '更新', exact: true }).click()

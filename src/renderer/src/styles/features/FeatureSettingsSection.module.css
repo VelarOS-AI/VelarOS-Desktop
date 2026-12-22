@@ -9,8 +9,7 @@
 .filters button,
 .heading,
 .footer,
-.status span,
-.metadata {
+.status span {
   @apply flex min-w-0 items-center;
 }
 .toolbar {
@@ -60,9 +59,6 @@
 .heading .icon svg {
   @apply size-5;
 }
-.metadata {
-  @apply gap-3;
-}
 .icon {
   @apply flex size-11 shrink-0 items-center justify-center rounded-xl;
   background: var(--status-slate-soft);
@@ -93,9 +89,6 @@
 }
 .identity span {
   @apply truncate text-[11px] leading-4 text-muted-foreground;
-}
-.metadata code {
-  @apply block text-xs leading-4 text-muted-foreground;
 }
 .arrow {
   @apply ml-auto shrink-0 self-start text-muted-foreground/60 transition-colors;
@@ -139,12 +132,6 @@
 .empty p {
   @apply m-0;
 }
-.metadata {
-  @apply rounded-xl bg-muted p-3;
-}
-.metadata code {
-  @apply mt-1 select-text;
-}
 @container feature-catalog (max-width: 41rem) {
   .toolbar > [data-slot="search-field"] {
     @apply order-first max-w-none;
@@ -159,14 +146,74 @@
   overflow-wrap: anywhere;
 }
 
-.details h3 {
-  @apply m-0 mb-2 text-sm font-medium;
-}
-
-.prompt {
+.details > p,
+.details section > p,
+.examples p {
   @apply m-0 whitespace-pre-wrap;
 }
-
+.details h3 {
+  @apply m-0 mb-2 flex items-center gap-1.5 text-[13px] font-semibold;
+}
+.examples,
+.tools {
+  @apply m-0 flex list-none gap-2 p-0;
+}
+.examples {
+  @apply flex-col;
+}
+.examples li {
+  @apply grid items-center gap-2.5 rounded-xl py-2.5 pl-3.5 pr-2 text-[13px] leading-5;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  background: var(--surface-settings-card);
+}
+.examples li > svg {
+  @apply text-primary;
+}
+.examples button {
+  @apply text-muted-foreground hover:text-primary;
+}
+.diagnostics {
+  @apply rounded-xl px-4 py-3 text-[13px];
+  background: var(--status-amber-soft);
+}
+.diagnostics h3 {
+  @apply mb-1;
+  color: var(--status-amber);
+}
+.tools {
+  @apply flex-wrap;
+}
+.tools li {
+  @apply min-w-0 rounded-md bg-muted px-2 py-1 font-mono text-xs;
+}
+.guide summary {
+  @apply flex cursor-pointer list-none items-center gap-1.5 text-[13px] font-semibold hover:text-primary;
+}
+.guide[open] summary svg {
+  @apply rotate-90;
+}
 .instructions {
+  @apply mt-3 min-w-0 text-[13px] leading-6;
+  color: var(--foreground-secondary);
+}
+.instructions :is(h1, h2, h3) {
+  @apply mb-2 mt-4 block text-sm font-semibold text-foreground;
+}
+.instructions :is(ul, ol) {
+  @apply pl-5;
+}
+.instructions ul {
+  @apply list-disc;
+}
+.instructions ol {
+  @apply list-decimal;
+}
+.instructions pre {
+  @apply max-w-full overflow-x-auto;
+}
+.featureId {
+  @apply flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border pt-3 text-xs text-muted-foreground;
+}
+.featureId code {
   @apply min-w-0;
 }

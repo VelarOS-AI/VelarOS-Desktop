@@ -1,0 +1,25 @@
+@reference "@/styles/index.css";
+
+.dialog.dialog {
+  @apply overflow-hidden rounded-2xl border-0 bg-background;
+}
+.dialog :global(.velar-settings-panel-dialog-header) {
+  @apply relative bg-transparent pb-4 pl-6 pt-6;
+}
+.heading {
+  @apply block pl-14 text-lg font-semibold leading-6;
+}
+.heading > :first-child {
+  @apply absolute left-6 top-6 size-11;
+}
+.heading > :last-child {
+  @apply line-clamp-2;
+}
+.metadata {
+  @apply block pl-14 text-xs leading-4 text-muted-foreground;
+  overflow-wrap: anywhere;
+}
+.dialog .body {
+  @apply min-w-0 select-text bg-transparent px-6 pb-6 pt-0 text-sm leading-relaxed;
+  overflow-wrap: anywhere;
+}

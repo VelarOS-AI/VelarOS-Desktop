@@ -7,7 +7,7 @@ import { BriefcaseIcon } from '@phosphor-icons/react/dist/csr/Briefcase'
 import { ChatTeardropTextIcon } from '@phosphor-icons/react/dist/csr/ChatTeardropText'
 import { UserCircleIcon } from '@phosphor-icons/react/dist/csr/UserCircle'
 import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash'
-import type { MemoryProviderId, MemoryRemoveRequest } from '@velaros/ipc'
+import type { MemoryProviderId, MemoryRecord, MemoryRemoveRequest } from '@velaros/ipc'
 
 import { StyleUtils } from '@velaros-ai/ui/lib/styleUtils'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
@@ -17,6 +17,7 @@ import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/Settings
 import type { MemoryType } from '@velaros-ai/velaros/memory/contracts'
 
 import { AppConfigStatus } from '@/components/settings/AppConfigStatus'
+import { SettingsDetailDialog } from '@/components/settings/SettingsDetailDialog'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
 import type { MessageKey } from '@/i18n/messages/index'
@@ -69,6 +70,28 @@ export function MemoryPanel({
     setRemoval(null)
   }, [personId])
 
+  const providerLabel = t(
+    memory.provider === 'mem0' ? 'people.memorySettings.mem0' : 'people.memorySettings.local'
+  )
+  const entryDate = (entry: MemoryRecord): ReactElement => {
+    const updatedAt = memoryTime(entry.updatedAt)
+    return (
+      <time dateTime={updatedAt === null ? undefined : entry.updatedAt!}>
+        {updatedAt === null ? t('people.memory.unknownDate') : dates.format(updatedAt)}
+      </time>
+    )
+  }
+  const requestRemoval = (entry: MemoryRecord): void => {
+    setRemoval({
+      token: Symbol('memory-entry-removal'),
+      request: { personId, ...entry.reference },
+      provider: memory.provider,
+      title: entry.title,
+      submitting: false,
+      issue: null,
+    })
+  }
+
   const confirmRemoval = async (): Promise<void> => {
     if (!removal || removal.submitting || removal.issue === 'unknown') return
     const target = removal
@@ -89,11 +112,7 @@ export function MemoryPanel({
           <h2 id={heading}>{title}</h2>
           <p>
             {!personal && <>{t('people.memory.timeline')} · </>}
-            {t(
-              memory.provider === 'mem0'
-                ? 'people.memorySettings.mem0'
-                : 'people.memorySettings.local'
-            )}
+            {providerLabel}
           </p>
         </div>
         <div className={cx('headerActions')}>
@@ -136,21 +155,41 @@ export function MemoryPanel({
               {t('people.memorySettings.empty')}
             </p>
           )}
-        <ol className={cx('timeline')} aria-label={t('people.memory.timeline')}>
-          {records.map((entry) => {
-            const updatedAt = memoryTime(entry.updatedAt)
-            const TypeIcon = MemoryTypeIcons[entry.type]
-            return (
+        {personal ? (
+          Array.from(
+            Map.groupBy(records, (entry) => entry.type),
+            ([type, entries]) => {
+              const TypeIcon = MemoryTypeIcons[type]
+              const label = t(MemoryTypeLabels[type])
+              return (
+                <section key={type} className={cx('group')}>
+                  <h3>
+                    <span className={cx('entryIcon')} data-type={type}>
+                      <TypeIcon size={17} weight="duotone" aria-hidden="true" />
+                    </span>
+                    {label}
+                  </h3>
+                  <ol aria-label={label}>
+                    {entries.map((entry) => (
+                      <PersonalMemoryRow
+                        key={`${entry.reference.source}:${entry.reference.id}`}
+                        entry={entry}
+                        date={entryDate(entry)}
+                        provider={providerLabel}
+                        onRemove={() => requestRemoval(entry)}
+                      />
+                    ))}
+                  </ol>
+                </section>
+              )
+            }
+          )
+        ) : (
+          <ol className={cx('timeline')} aria-label={t('people.memory.timeline')}>
+            {records.map((entry) => (
               <li key={`${entry.reference.source}:${entry.reference.id}`} className={cx('entry')}>
-                {personal && (
-                  <span className={cx('entryIcon')} data-type={entry.type}>
-                    <TypeIcon size={20} weight="duotone" aria-hidden="true" />
-                  </span>
-                )}
                 <div className={cx('entryMeta')}>
-                  <time dateTime={updatedAt === null ? undefined : entry.updatedAt!}>
-                    {updatedAt === null ? t('people.memory.unknownDate') : dates.format(updatedAt)}
-                  </time>
+                  {entryDate(entry)}
                   <span>{t(MemoryTypeLabels[entry.type])}</span>
                 </div>
                 <div className={cx('entryHeading')}>
@@ -159,38 +198,20 @@ export function MemoryPanel({
                     size="icon-sm"
                     variant="destructiveGhost"
                     label={t('people.memorySettings.remove')}
-                    onClick={() =>
-                      setRemoval({
-                        token: Symbol('memory-entry-removal'),
-                        request: { personId, ...entry.reference },
-                        provider: memory.provider,
-                        title: entry.title,
-                        submitting: false,
-                        issue: null,
-                      })
-                    }
+                    onClick={() => requestRemoval(entry)}
                   >
                     <TrashIcon size={15} />
                   </IconButton>
                 </div>
-                {entry.description && (!personal || entry.description !== entry.title) && (
-                  <p className={cx('description')}>{entry.description}</p>
-                )}
-                {personal ? (
-                  entry.content !== entry.title &&
-                  entry.content !== entry.description && (
-                    <p className={cx('entryText')}>{entry.content}</p>
-                  )
-                ) : (
-                  <details className={cx('content')}>
-                    <summary>{t('settings.memoryShowContent')}</summary>
-                    <pre>{entry.content}</pre>
-                  </details>
-                )}
+                {entry.description && <p className={cx('description')}>{entry.description}</p>}
+                <details className={cx('content')}>
+                  <summary>{t('settings.memoryShowContent')}</summary>
+                  <pre>{entry.content}</pre>
+                </details>
               </li>
-            )
-          })}
-        </ol>
+            ))}
+          </ol>
+        )}
       </div>
       {(!personal || memory.page > 1 || memory.nextPage !== null) && (
         <div className={cx('pagination')}>
@@ -266,4 +287,74 @@ export function MemoryPanel({
 function memoryTime(value: Nullable<string>): Nullable<number> {
   const timestamp = value ? Date.parse(value) : NaN
   return Number.isNaN(timestamp) ? null : timestamp
+}
+
+function PersonalMemoryRow({
+  entry,
+  date,
+  provider,
+  onRemove,
+}: {
+  entry: MemoryRecord
+  date: ReactElement
+  provider: string
+  onRemove(): void
+}): ReactElement {
+  const { t } = useI18n()
+  const [open, setOpen] = useState(false)
+  const TypeIcon = MemoryTypeIcons[entry.type]
+  const description =
+    entry.description !== entry.title && entry.description !== entry.content
+      ? entry.description
+      : ''
+  const preview = entry.content !== entry.title ? entry.content : description
+  return (
+    <li className={cx('row')}>
+      <button
+        type="button"
+        className={cx('rowAction')}
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        <strong>{entry.title}</strong>
+        {date}
+        {preview && <span>{preview}</span>}
+      </button>
+      <IconButton
+        size="icon-sm"
+        variant="destructiveGhost"
+        className={cx('remove')}
+        label={t('people.memorySettings.remove')}
+        onClick={onRemove}
+      >
+        <TrashIcon size={15} />
+      </IconButton>
+      {open && (
+        <SettingsDetailDialog
+          icon={
+            <span className={cx('entryIcon')} data-type={entry.type}>
+              <TypeIcon size={24} weight="duotone" aria-hidden="true" />
+            </span>
+          }
+          title={entry.title}
+          metadata={
+            <>
+              {t(MemoryTypeLabels[entry.type])} · {provider} · {date}
+            </>
+          }
+          onClose={() => setOpen(false)}
+        >
+          {description && <p className={cx('detailDescription')}>{description}</p>}
+          <p className={cx('detailText')}>{entry.content}</p>
+          {!!entry.tags.length && (
+            <ul className={cx('tags')}>
+              {Array.from(new Set(entry.tags), (tag) => (
+                <li key={tag}>{tag}</li>
+              ))}
+            </ul>
+          )}
+        </SettingsDetailDialog>
+      )}
+    </li>
+  )
 }
