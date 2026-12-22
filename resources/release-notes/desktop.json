@@ -3,6 +3,32 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.44",
+      "releasedAt": "2026-12-22",
+      "title": {
+        "zh": "应用内更新修复与全新帆船图标",
+        "en": "In-app update repairs and a new sail icon"
+      },
+      "added": {
+        "zh": [
+          "稳定版更新请求遇到网络故障时，可从 GitHub 直接继续下载。",
+          "启动页、侧栏和聊天运行提示采用统一的钴蓝帆船图标。"
+        ],
+        "en": [
+          "Stable updates can resume directly from GitHub if the primary request fails.",
+          "The launch screen, sidebar, and chat activity indicator share a cobalt sail icon."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "修复检查更新时可能出现的 502 错误，以及官方插件下载跳转失败的问题。"
+        ],
+        "en": [
+          "Fixes a 502 error when checking for updates and failed redirects when downloading official plugins."
+        ]
+      }
+    },
+    {
       "version": "0.3.43",
       "releasedAt": "2026-12-22",
       "title": {
