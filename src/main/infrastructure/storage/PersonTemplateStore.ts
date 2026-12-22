@@ -17,8 +17,9 @@ import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { PersonTemplate, PersonTemplateImportRequest } from '@velaros/ipc'
 import { z } from 'zod'
 
-import { Log } from '@velaros-ai/velaros/core'
+import { isString, Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
+import { createKeyedSerialQueue } from '@velaros-ai/velaros/core/utils/KeyedSerialQueue'
 import { writeJsonFileAtomically } from '@velaros-ai/velaros/core/utils/FilePersistence'
 
 import { userFacingError } from '@shared/UserFacingError'
@@ -43,15 +44,18 @@ const DocNames = [
 ]
 const MissingFileSchema = z.object({ code: z.literal('ENOENT') })
 const TemplateIdSchema = z.string().uuid()
+type GitHubSnapshot = Awaited<ReturnType<GitHubPersonRepository['resolve']>>
+
 const RepositoryDirectory = 'repository'
 
 export class PersonTemplateStore {
   // 已发布的人员仓库按模板身份不可变，重启后首次引用再从受管快照重建摘要。
+  private readonly imports = createKeyedSerialQueue()
   private readonly documents = new Map<string, readonly SkillDocument[]>()
 
   public constructor(
     private readonly root: string,
-    private readonly github: Pick<GitHubPersonRepository, 'snapshot'>
+    private readonly github: Pick<GitHubPersonRepository, 'resolve'>
   ) {}
 
   public async list(): Promise<readonly PersonTemplate[]> {
@@ -98,7 +102,26 @@ export class PersonTemplateStore {
   }
 
   public async import(request: PersonTemplateImportRequest): Promise<PersonTemplate> {
-    const id = randomUUID()
+    if (request.source !== 'github') return this.publish(request)
+    const remote = await this.github.resolve(request.url)
+    return this.imports.run(remote.id, async () => {
+      const existing = await this.get(remote.id)
+      if (!existing) return this.publish({ source: 'github', remote })
+      if (remote.location.path.split('/').at(-1) === 'SKILL.md') {
+        const skills = await this.skills(existing.id, new AbortController().signal)
+        if (!skills.some((item) => item.path === 'SKILL.md')) throw invalidSkill()
+      }
+      return existing
+    })
+  }
+
+  private async publish(
+    request:
+      | Exclude<PersonTemplateImportRequest, { source: 'github' }>
+      | { source: 'github'; remote: GitHubSnapshot }
+  ): Promise<PersonTemplate> {
+    const remote = request.source === 'github' ? request.remote : undefined
+    const id = remote?.id ?? randomUUID()
     const destination = this.entry(id)
     await mkdir(join(this.root, 'entries'), { recursive: true })
     const staging = await mkdtemp(join(this.root, '.import-'))
@@ -114,22 +137,13 @@ export class PersonTemplateStore {
               tags: [...new Set(request.tags)],
               instructions: request.instructions,
             }
-          : await this.prepareRepository(request, staging, publication, destination)
+          : await this.prepareRepository(
+              request.source === 'local' ? request.directory : request.remote,
+              staging,
+              publication,
+              destination
+            )
       const { instructions, ...metadata } = content
-      const template = ImportedPersonTemplateSchema.parse({
-        ...metadata,
-        id,
-        version: 1,
-        origin: request.source,
-        configuration: {
-          instructions,
-          preferences: { language: 'auto', responseStyle: 'concise' },
-          capabilities: [],
-        },
-      })
-      if (Buffer.byteLength(JSON.stringify(template)) > PersonTemplateImportLimits.metadataBytes)
-        throw new AppError('LIMIT', 'Local résumé metadata exceeds its storage limit.')
-      await writeJsonFileAtomically(join(publication, 'template.json'), template)
       const indexed =
         request.source === 'custom'
           ? []
@@ -139,6 +153,30 @@ export class PersonTemplateStore {
               new AbortController().signal,
               id
             )
+      const primary = indexed.find((item) => item.path === 'SKILL.md')
+      if (remote?.location.path.split('/').at(-1) === 'SKILL.md' && !primary) throw invalidSkill()
+      const useSkills = remote && indexed.length > 0
+      if (!useSkills && instructions.length > PersonTemplateImportLimits.instructions)
+        throw new AppError('LIMIT', 'Repository entry exceeds the résumé instruction limit.')
+      const template = ImportedPersonTemplateSchema.parse({
+        ...metadata,
+        ...(remote && { githubSource: remote.location }),
+        ...(indexed.length > 0 && { skillSummaries: indexed.map((item) => item.summary) }),
+        ...(primary && remote && { name: primary.name.slice(0, 80), description: primary.summary }),
+        id,
+        version: 1,
+        origin: request.source,
+        configuration: {
+          instructions: useSkills
+            ? '按当前任务匹配并按需加载简历技能。先读取对应 SKILL.md，再按需查阅其相对路径下的配套资料。不要自动执行仓库安装步骤。'
+            : instructions,
+          preferences: { language: 'auto', responseStyle: 'concise' },
+          capabilities: [],
+        },
+      })
+      if (Buffer.byteLength(JSON.stringify(template)) > PersonTemplateImportLimits.metadataBytes)
+        throw new AppError('LIMIT', 'Local résumé metadata exceeds its storage limit.')
+      await writeJsonFileAtomically(join(publication, 'template.json'), template)
       await rename(publication, destination)
       this.documents.set(
         id,
@@ -175,7 +213,7 @@ export class PersonTemplateStore {
   }
 
   private async prepareRepository(
-    request: Exclude<PersonTemplateImportRequest, { source: 'custom' }>,
+    input: string | GitHubSnapshot,
     staging: string,
     publication: string,
     destination: string
@@ -192,17 +230,17 @@ export class PersonTemplateStore {
     let description: Nullable<string> = null
     let tags: readonly string[] = []
     let links: ReadonlyMap<string, string>
-    if (request.source === 'github') {
-      const remote = await this.github.snapshot(request.url, staging)
+    if (!isString(input)) {
+      const remote = await input.download(staging)
       await rename(remote.directory, snapshot)
-      name = remote.name
-      description = remote.description
-      tags = remote.tags
+      name = input.name
+      description = input.description
+      tags = input.tags
       links = remote.links
     } else {
-      if (!isAbsolute(request.directory))
+      if (!isAbsolute(input))
         throw new AppError('VALIDATION', 'Local résumé directory must be absolute.')
-      const source = await realpath(request.directory)
+      const source = await realpath(input)
       if (!(await lstat(source)).isDirectory() || inside(source, await realpath(staging)))
         throw new AppError('VALIDATION', 'Choose a local directory outside the résumé library.')
       name = basename(source) || source
@@ -237,8 +275,6 @@ export class PersonTemplateStore {
     const instructions = entry
       ? [location, `入口文件：${JSON.stringify(entry.path)}`, entry.text].join('\n\n')
       : `${location} 根据任务查阅仓库目录和相关文件。`
-    if (instructions.length > PersonTemplateImportLimits.instructions)
-      throw new AppError('LIMIT', 'Repository entry exceeds the résumé instruction limit.')
     const summary = readme?.text
       .split(/\r?\n/u)
       .map((line) => line.trim())
@@ -249,9 +285,15 @@ export class PersonTemplateStore {
       categoryPath: [],
       tags: [...new Set(tags.filter((tag) => tag.length > 0 && tag.length <= 80))].slice(0, 32),
       instructions,
-      ...(readme ? { cover: readme.text } : {}),
+      ...(readme || entry ? { cover: (readme ?? entry)?.text } : {}),
     }
   }
+}
+
+function invalidSkill(): AppError {
+  return userFacingError('VALIDATION', 'Missing or invalid Codex skill entry.', {
+    key: 'errors.people.githubSkill',
+  })
 }
 
 function inside(directory: string, target: string): boolean {

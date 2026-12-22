@@ -83,6 +83,14 @@ const ServerPersonTemplateSchema = PersonTemplateSchema.extend({
 export const ImportedPersonTemplateSchema = PersonTemplateSchema.extend({
   origin: z.enum(['github', 'local', 'custom']),
   cover: z.string().max(PersonTemplateImportLimits.cover).optional(),
+  githubSource: z
+    .strictObject({
+      repository: z.string().max(2048),
+      commit: z.string().regex(/^[0-9a-f]{40}$/u),
+      path: z.string().max(2048),
+    })
+    .optional(),
+  skillSummaries: z.array(z.string().max(320)).max(512).optional(),
 })
 
 export const PersonTemplateCatalogResponseSchema = z.strictObject({
@@ -145,6 +153,10 @@ export const PeopleStateSchema = z.strictObject({
 export function createPersonTemplateSnapshot(template: PersonTemplate): PersonTemplate {
   return Object.freeze({
     ...template,
+    ...(template.origin !== 'server' &&
+      template.skillSummaries && { skillSummaries: Object.freeze([...template.skillSummaries]) }),
+    ...(template.origin !== 'server' &&
+      template.githubSource && { githubSource: Object.freeze({ ...template.githubSource }) }),
     categoryPath: Object.freeze([...template.categoryPath]),
     tags: Object.freeze([...template.tags]),
     configuration: createPersonConfigurationSnapshot(template.configuration),

@@ -33,6 +33,12 @@ export type PersonTemplate =
   | (TemplateDetails & {
       readonly origin: 'github' | 'local' | 'custom'
       readonly cover?: string
+      readonly githubSource?: {
+        readonly repository: string
+        readonly commit: string
+        readonly path: string
+      }
+      readonly skillSummaries?: readonly string[]
       readonly portrait?: never
     })
 

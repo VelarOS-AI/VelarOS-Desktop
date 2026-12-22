@@ -40,6 +40,27 @@ window.peopleProof = {
         id: crypto.randomUUID(),
         name,
         origin: request.source,
+        suggestedName: undefined,
+        portrait: undefined,
+        githubSource:
+          request.source === 'github'
+            ? {
+                repository: 'mattpocock/skills',
+                commit: 'abcdef0123456789abcdef0123456789abcdef01',
+                path: 'skills',
+              }
+            : undefined,
+        skillSummaries:
+          request.source === 'github'
+            ? [
+                'review · 核对交付物',
+                'debug · 复现错误',
+                'doc · 写文档',
+                'table · 整理表格',
+                'chart · 可视化',
+                'check · 核对资料',
+              ]
+            : undefined,
         description: request.description ?? 'Repository description',
         cover: request.source === 'custom' ? undefined : '# 仓库封面',
         configuration: {

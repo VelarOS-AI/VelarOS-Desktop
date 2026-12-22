@@ -7,6 +7,7 @@ import { z } from 'zod'
 
 import { Log } from '@velaros-ai/velaros/core'
 
+import { PersonTemplateImportLimits } from '../../domain/rules/PeopleRules'
 import { sha256Hex } from '../../utils/storage'
 
 export interface SkillDocument {
@@ -70,6 +71,36 @@ async function document(
   }
 }
 
+// 人员仓库已在导入时限制文件总量。遍历受管快照以识别多级分类和 skills/.curated 等目录。
+// 进入技能根后停止下钻，避免把其示例、配套脚本里的 SKILL.md 重复发布。
+async function personSkillPaths(root: string, signal: AbortSignal): Promise<string[]> {
+  const pending = ['']
+  const paths: string[] = []
+  for (let index = 0; index < pending.length && paths.length < maxEntries; index++) {
+    signal.throwIfAborted()
+    const folder = pending[index]!
+    const location = join(root, folder)
+    const prefix = folder ? folder + '/' : ''
+    if ((await realpath(location)) !== location) continue
+    const entries = await readdir(location, { withFileTypes: true })
+    if (entries.some((entry) => entry.isFile() && entry.name === 'SKILL.md')) {
+      paths.push(prefix + 'SKILL.md')
+      if (folder) continue
+    }
+    for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+      if (
+        !entry.isDirectory() ||
+        ['.git', 'node_modules', '__MACOSX', '__pycache__'].includes(entry.name)
+      )
+        continue
+      if (pending.length >= PersonTemplateImportLimits.files) break
+      if (!['assets', 'references', 'scripts'].includes(entry.name))
+        pending.push(prefix + entry.name)
+    }
+  }
+  return paths
+}
+
 /** 每个执行上下文只索引一次。独立目录、隐藏技能目录及单文件入口都限制在当前来源内。 */
 export async function indexSkillDocuments(
   directory: string,
@@ -87,8 +118,13 @@ export async function indexSkillDocuments(
       Log.tag('SkillDocuments').warn('无法读取技能根目录', error)
     return []
   }
-  const paths: string[] = scope === 'global' ? [] : ['SKILL.md']
-  for (const folder of skillFolders) {
+  const paths =
+    scope === 'person'
+      ? await personSkillPaths(root, signal)
+      : scope === 'global'
+        ? []
+        : ['SKILL.md']
+  for (const folder of scope === 'person' ? [] : skillFolders) {
     signal.throwIfAborted()
     const location = join(root, folder)
     try {

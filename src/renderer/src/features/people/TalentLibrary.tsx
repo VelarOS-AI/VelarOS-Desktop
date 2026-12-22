@@ -19,6 +19,7 @@ import { useTimerScope } from '@/hooks/ui/useTimerScope'
 import { useI18n } from '@/i18n/core/I18nContext'
 import type { MessageKey } from '@/i18n/messages'
 
+import { ProfileSkills } from './ProfileSkills'
 import { PeopleProfile } from './PeopleProfile'
 import { PersonAvatar } from './PersonAvatar'
 import { PersonFormDialog } from './PersonFormDialog'
@@ -43,6 +44,10 @@ const ProfileSources = {
 } satisfies Record<PersonTemplate['origin'], { icon: typeof FolderOpenIcon; label: MessageKey }>
 
 function profileSubtitle(template: PersonTemplate): string {
+  if (template.origin === 'github' && template.githubSource) {
+    const { repository, commit } = template.githubSource
+    return [repository, commit.slice(0, 7)].join(' · ')
+  }
   const category = template.categoryPath.join(' / ')
   return template.origin === 'server'
     ? [template.suggestedName, category].filter(Boolean).join(' · ')
@@ -78,10 +83,17 @@ export function TalentLibrary({
   const profiles = templates.filter(
     (template) =>
       (!selectedCategory.name || template.categoryPath[0] === selectedCategory.name) &&
-      [template.name, template.description, profileSubtitle(template), ...template.tags]
-        .join(' ')
-        .toLocaleLowerCase(locale)
-        .includes(query)
+      (!query ||
+        [
+          template.name,
+          template.description,
+          profileSubtitle(template),
+          ...template.tags,
+          ...(template.origin === 'server' ? [] : (template.skillSummaries ?? [])),
+        ]
+          .join(' ')
+          .toLocaleLowerCase(locale)
+          .includes(query))
   )
   const profile = active ? templates.find((template) => template.id === profileId) : undefined
 
@@ -227,6 +239,19 @@ export function TalentLibrary({
             profile.origin === 'github' || profile.origin === 'local'
               ? (profile.cover ?? '')
               : profile.configuration.instructions
+          }
+          overview={
+            profile.origin !== 'server' &&
+            (profile.githubSource || profile.skillSummaries?.length) ? (
+              <div className={styles.memberInfo}>
+                {profile.githubSource?.path && (
+                  <code className={styles.sourcePath}>{profile.githubSource.path}</code>
+                )}
+                {!!profile.skillSummaries?.length && (
+                  <ProfileSkills summaries={profile.skillSummaries} expanded />
+                )}
+              </div>
+            ) : undefined
           }
           backLabel={t('people.backToLibrary')}
           onClose={closeProfile}

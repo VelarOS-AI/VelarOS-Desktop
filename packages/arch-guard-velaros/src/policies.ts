@@ -16,6 +16,8 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'browser/browserPartition.ts',
   // Desktop 账号广播与界面状态共用内容判定，同步时间不表示产品数据变化。
   'CloudAccountSnapshot.ts',
+  // 人才库链接在导入表单预览和本机仓库下载前必须遵守同一组来源、目录和文件约束。
+  'GitHubPersonSource.ts',
   // 本机定时任务的表单预览、准入和领取必须使用相同的日历规则。
   'ScheduledTaskSchedule.ts',
   // 产品会话搜索的词项、高亮与摘要规则；复用 Core 的 Unicode 边界。

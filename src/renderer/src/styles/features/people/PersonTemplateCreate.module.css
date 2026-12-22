@@ -22,3 +22,17 @@
 .inlineError {
   @apply basis-full;
 }
+
+.preview {
+  @apply flex min-w-0 items-center gap-3 rounded-xl border border-border bg-background p-3;
+}
+.preview > svg {
+  @apply shrink-0;
+}
+.preview > div {
+  @apply flex min-w-0 flex-col gap-1 text-sm;
+  overflow-wrap: anywhere;
+}
+.preview span {
+  @apply text-xs leading-5 text-muted-foreground;
+}

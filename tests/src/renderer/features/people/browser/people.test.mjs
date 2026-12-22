@@ -148,10 +148,30 @@ test('创建简历菜单只提供 GitHub 链接和本地文件夹导入', { time
     await menu.getByRole('button', { name: 'GitHub 链接', exact: true }).click()
     const github = page.getByRole('dialog', { name: '从 GitHub 导入简历', exact: true })
     assert.equal(await github.locator('input, textarea').count(), 1)
-    await github.getByLabel('GitHub 仓库链接').fill('https://github.com/mattpocock/skills')
+    const source = github.getByLabel('GitHub 仓库或技能链接')
+    await source.fill('https://other.test/user/repo')
+    assert.equal(await github.getByRole('button', { name: '确定' }).isDisabled(), true)
+    await source.fill('openai/skills')
+    await github.getByText('整个仓库', { exact: true }).waitFor()
+    await source.fill(
+      'https://github.com/openai/skills/blob/main/skills/.curated/imagegen/SKILL.md'
+    )
+    await github.getByText(/单个技能.*SKILL.md/).waitFor()
+    const output = process.env.VELAROS_TEST_SCREENSHOT_DIR
+    if (output)
+      await page.screenshot({ animations: 'disabled', path: resolve(output, '导入技能.png') })
+    await source.fill('https://github.com/mattpocock/skills/tree/main/skills')
+    await github.getByText(/目录.*main.*skills/).waitFor()
     await github.getByRole('button', { name: '确定', exact: true }).click()
     const imported = page.getByRole('dialog', { name: 'mattpocock/skills', exact: true })
     await imported.getByRole('heading', { name: '仓库封面', exact: true }).waitFor()
+    await imported.getByText(/mattpocock\/skills · abcdef0/).waitFor()
+    await imported.getByText('简历技能 · 6 项').waitFor()
+    if (output)
+      await page.screenshot({ animations: 'disabled', path: resolve(output, '技能档案.png') })
+    await imported.getByRole('searchbox', { name: '搜索简历技能' }).fill('复现')
+    await imported.getByText('简历技能 · 1 项').waitFor()
+    assert.equal(await imported.getByText('debug · 复现错误').count(), 1)
     await close('mattpocock/skills')
     const cardFor = (name) => page.getByRole('button', { name: `查看${name}的简历`, exact: true })
     await cardFor('mattpocock/skills')
@@ -166,7 +186,7 @@ test('创建简历菜单只提供 GitHub 链接和本地文件夹导入', { time
 
     const snapshot = await page.evaluate(() => window.peopleProof.snapshot())
     assert.deepEqual(snapshot.importRequests, [
-      { source: 'github', url: 'https://github.com/mattpocock/skills' },
+      { source: 'github', url: 'https://github.com/mattpocock/skills/tree/main/skills' },
       { source: 'local', directory: 'D:/test/local-workflows' },
     ])
     assert.equal(snapshot.calls.filter((method) => method === 'pickDirectory').length, 1)

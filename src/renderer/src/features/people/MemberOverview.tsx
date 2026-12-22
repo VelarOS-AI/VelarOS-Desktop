@@ -15,6 +15,7 @@ import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
 import { rendererIpc } from '@/ipc'
 
+import { ProfileSkills } from './ProfileSkills'
 import { PersonFormDialog } from './PersonFormDialog'
 import { PersonDeleteDialog } from './PersonDeleteDialog'
 
@@ -103,16 +104,7 @@ export function MemberOverview({
         </div>
       </dl>
       {error && <span role="alert">{translateAppErrorMessage(locale, error)}</span>}
-      {!!skills?.length && (
-        <details>
-          <summary>{t('people.profileSkills', { count: skills.length })}</summary>
-          <ul>
-            {skills.map((summary, index) => (
-              <li key={index}>{summary}</li>
-            ))}
-          </ul>
-        </details>
-      )}
+      {!!skills?.length && <ProfileSkills summaries={skills} />}
       {selected && (
         <FeatureDetailsDialog
           key={selected.generation}

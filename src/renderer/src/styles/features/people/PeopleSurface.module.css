@@ -184,17 +184,23 @@
 .featureName:is(button) {
   @apply cursor-pointer hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring;
 }
-.memberInfo details {
+.sourcePath {
+  @apply max-w-full text-xs text-muted-foreground;
+  overflow-wrap: anywhere;
+}
+.skills {
+  @apply min-w-0;
+
   @apply w-full text-sm;
 }
-.memberInfo summary {
-  @apply cursor-pointer font-medium;
+.skills summary {
+  @apply mb-2 cursor-pointer font-medium;
 }
-.memberInfo ul {
+.skills ul {
   @apply m-0 mt-2 grid max-h-52 list-none gap-2 overflow-y-auto rounded-lg bg-muted p-3;
   overflow-wrap: anywhere;
 }
-.memberInfo li {
+.skills li {
   @apply text-xs leading-5;
 }
 .featureName small {

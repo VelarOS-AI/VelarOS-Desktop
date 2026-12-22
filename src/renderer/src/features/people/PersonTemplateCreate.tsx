@@ -13,6 +13,8 @@ import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/Settings
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'
 
+import { parseGitHubPersonSource } from '@shared/GitHubPersonSource'
+
 import { useTimerScope } from '@/hooks/ui/useTimerScope'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
@@ -117,6 +119,7 @@ export function PersonTemplateCreate({
       {isGitHubOpen && (
         <GitHubImportForm
           busy={busy}
+          onEdit={() => setError(null)}
           error={error ? translateAppErrorMessage(locale, error) : null}
           onClose={() => {
             setGitHubOpen(false)
@@ -140,7 +143,9 @@ function GitHubImportForm({
   error,
   onClose,
   onSubmit,
+  onEdit,
 }: {
+  onEdit(): void
   busy: boolean
   error: Nullable<string>
   onClose(): void
@@ -150,9 +155,22 @@ function GitHubImportForm({
   const formId = useId()
   const [url, setUrl] = useState('')
   const repositoryUrl = url.trim()
+  const source = parseGitHubPersonSource(repositoryUrl)
+  const sourceLabel = source
+    ? t(
+        (
+          {
+            skill: 'people.template.githubSkill',
+            directory: 'people.template.githubDirectory',
+            document: 'people.template.githubDocument',
+            repository: 'people.template.githubRepository',
+          } as const
+        )[source.kind]
+      )
+    : null
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault()
-    if (busy || !repositoryUrl) return
+    if (busy || !source) return
     onSubmit(repositoryUrl)
   }
 
@@ -160,6 +178,8 @@ function GitHubImportForm({
     <SettingsPanelDialog
       open
       size="md"
+      chroming="soft"
+      description={t('people.template.githubHint')}
       title={t('people.template.githubTitle')}
       showClose={!busy}
       onOpenChange={(next) => {
@@ -170,7 +190,7 @@ function GitHubImportForm({
           <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
             {t('people.template.cancel')}
           </Button>
-          <Button type="submit" form={formId} disabled={busy || !repositoryUrl}>
+          <Button type="submit" form={formId} disabled={busy || !source}>
             {t(busy ? 'people.template.importing' : 'people.template.confirm')}
           </Button>
         </>
@@ -181,16 +201,35 @@ function GitHubImportForm({
           <Label htmlFor={`${formId}-url`}>{t('people.template.link')}</Label>
           <Input
             id={`${formId}-url`}
-            type="url"
+            type="text"
+            spellCheck={false}
+            aria-invalid={!!repositoryUrl && !source}
             autoComplete="off"
             required
             value={url}
             maxLength={2048}
             disabled={busy}
-            placeholder="https://github.com/owner/repository"
-            onChange={(event) => setUrl(event.target.value)}
+            placeholder="https://github.com/openai/skills"
+            onChange={(event) => {
+              onEdit()
+              setUrl(event.target.value)
+            }}
           />
         </div>
+        {source && (
+          <div className={styles.preview} role="status">
+            <GithubLogoIcon size={24} aria-hidden="true" />
+            <div>
+              <strong>{source.repository}</strong>
+              <span>{[sourceLabel, source.ref, source.path].filter(Boolean).join(' · ')}</span>
+            </div>
+          </div>
+        )}
+        {repositoryUrl && !source && (
+          <p role="alert" className={styles.formError}>
+            {t('errors.people.githubUrl')}
+          </p>
+        )}
         {error && (
           <p role="alert" className={styles.formError}>
             {error}

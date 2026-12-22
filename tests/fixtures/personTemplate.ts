@@ -7,7 +7,7 @@ import { PersonTemplateStore } from '../../src/main/infrastructure/storage/Perso
 
 export function createPersonTemplateStoreFixture(root: string): PersonTemplateStore {
   return new PersonTemplateStore(root, {
-    snapshot: async () => {
+    resolve: async () => {
       throw new AppError('INVARIANT', 'This fixture has no GitHub source.')
     },
   })

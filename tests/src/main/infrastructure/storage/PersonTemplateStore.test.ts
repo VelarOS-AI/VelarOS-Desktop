@@ -119,3 +119,82 @@ test('GitHub 导入固定提交并读取仓库内的 AGENTS.md 链接目标', as
   expect(await readdir(root)).toEqual(['entries'])
   expect(await store.list()).toEqual([profile])
 })
+
+test('GitHub 技能仓库按提交和目录复用，保留多级 Codex 技能与资源，隔离其他目录', async () => {
+  const root = await tempDirectory()
+  const zip = new JSZip()
+  const folder = 'skills/.curated/review'
+  const skill = (name: string) =>
+    '---\nname: ' + name + '\ndescription: 核对提交前的变动\n---\n只按需读取正文'
+  zip.file('repo/README.md', '# 项目\n\n不要把安装命令当作工作要求。')
+  zip.file('repo/' + folder + '/SKILL.md', skill('review'))
+  zip.file('repo/' + folder + '/references/check.md', '核对证据')
+  zip.file('repo/' + folder + '/scripts/test/sample/SKILL.md', skill('fixture'))
+  zip.file('repo/.agents/skills/notes/SKILL.md', skill('notes'))
+  zip.file('repo/other/group/design/SKILL.md', skill('design'))
+  const archive = await zip.generateAsync({ type: 'arraybuffer' })
+  const requests: string[] = []
+  let commit = 'a'.repeat(40)
+  const github = new GitHubPersonRepository(async (input) => {
+    const url = String(input)
+    requests.push(url)
+    if (url.includes('codeload.github.com')) return new Response(archive)
+    if (url.includes('/commits/')) return Response.json({ sha: commit })
+    if (url.includes('/contents/')) return new Response('# 简历\n\n独立文件。')
+    return Response.json({
+      name: 'skills',
+      description: '技能合集',
+      default_branch: 'main',
+      private: false,
+    })
+  })
+  const store = new PersonTemplateStore(root, github)
+  const read = (url: string) => store.import({ source: 'github', url })
+  const profile = await read('owner/skills')
+  if (profile.origin !== 'github') throw new Error('预期 GitHub 简历')
+  expect(profile.githubSource?.commit).toBe(commit)
+  expect(profile.cover).toContain('安装命令')
+  expect(profile.configuration.instructions).not.toContain('安装命令')
+  expect(profile.configuration.instructions).not.toContain('只按需读取正文')
+  expect(profile.skillSummaries).toHaveLength(3)
+  await expect(read('https://github.com/owner/skills/blob/main/SKILL.md')).rejects.toMatchObject({
+    code: 'VALIDATION',
+  })
+  const signal = new AbortController().signal
+  const indexed = await new PersonTemplateStore(root, github).skills(profile.id, signal)
+  expect(indexed.map((d) => d.name).sort()).toEqual(['design', 'notes', 'review'])
+  const fileUrl = 'https://github.com/owner/skills/blob/main/' + folder + '/SKILL.md?plain=1#L2'
+  const raw =
+    'https://raw.githubusercontent.com/owner/skills/refs/heads/main/' + folder + '/SKILL.md'
+  const [selected, duplicate] = await Promise.all([read(fileUrl), read(raw)])
+  expect(selected.id).toBe(duplicate.id)
+  expect(selected.name).toBe('review')
+  expect((await read('https://github.com/owner/skills/tree/main/' + folder)).id).toBe(selected.id)
+  expect(requests.filter((url) => url.includes('codeload'))).toHaveLength(2)
+  const chosen = await store.skills(selected.id, signal)
+  expect(chosen.map((d) => d.path)).toEqual(['SKILL.md'])
+  expect(await readFile(join(chosen[0]!.root, 'references/check.md'), 'utf8')).toBe('核对证据')
+  expect(await readdir(chosen[0]!.root)).not.toContain('.agents')
+  commit = 'b'.repeat(40)
+  expect((await read(fileUrl)).id).not.toBe(selected.id)
+  expect(await store.get(selected.id)).toEqual(selected)
+  const single = await read('https://github.com/owner/skills/blob/main/agents/author.md')
+  expect(single.configuration.instructions).toContain('独立文件。')
+  expect(requests.at(-1)).toBe(
+    'https://api.github.com/repos/owner/skills/contents/agents/author.md?ref=' + commit
+  )
+  await expect(read('https://github.com/owner/skills/tree/main/not-present')).rejects.toBeDefined()
+  const count = requests.length
+  for (const unsafe of [
+    'https://github.com.evil.test/owner/repo',
+    'https://bad@github.com/owner/repo',
+    'https://github.com/owner/repo/tree/main/%2Fetc',
+    'https://github.com/owner/repo/blob/main/setup.sh',
+    'https://github.com/owner/repo/tree/main/%xx',
+    'https://github.com/owner/repo/tree/main/../files',
+  ]) {
+    await expect(read(unsafe)).rejects.toMatchObject({ code: 'VALIDATION' })
+  }
+  expect(requests).toHaveLength(count)
+  expect(await readdir(root)).toEqual(['entries'])
+})
