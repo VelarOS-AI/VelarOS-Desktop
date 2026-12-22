@@ -18,6 +18,9 @@ on:
         default: false
   workflow_dispatch:
     inputs:
+      source_tag:
+        description: Optional existing version tag for rebuilding a release from its original source
+        type: string
       channel:
         description: Release channel
         type: choice
@@ -41,7 +44,7 @@ concurrency:
 
 jobs:
   release:
-    runs-on: macos-15
+    runs-on: macos-26
     environment: release-candidates
     timeout-minutes: 180
     defaults:
@@ -51,9 +54,15 @@ jobs:
       CI: 'true'
       HUSKY: '0'
     steps:
+      - name: Validate the requested version tag
+        if: ${{ inputs.source_tag != '' }}
+        env:
+          RELEASE_SOURCE_TAG: ${{ inputs.source_tag }}
+        run: |
+          [[ "$RELEASE_SOURCE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ inputs.source_tag && format('refs/tags/{0}', inputs.source_tag) || github.sha }}
           persist-credentials: false
       - name: Read pinned tool versions
         id: versions
@@ -141,6 +150,7 @@ jobs:
           RELEASE_DRY_RUN: ${{ inputs.dry_run }}
           RELEASE_CHECK_ONLY: ${{ inputs.check_only }}
           RELEASE_STAGE_ONLY: ${{ inputs.stage_only }}
+          RELEASE_SOURCE_TAG: ${{ inputs.source_tag }}
         run: |
           for name in VELAROS_RELEASE_REPOSITORY VELAROS_RELEASE_REPO_TOKEN VELAROS_RELEASE_ATTESTATION_KEY_ID VELAROS_RELEASE_ATTESTATION_PUBLIC_KEYS VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY; do
             test -n "${!name}" || { echo "Missing release-candidates configuration: $name"; exit 1; }
@@ -152,7 +162,14 @@ jobs:
             args+=(--dry-run)
           fi
           if [ "$RELEASE_STAGE_ONLY" = true ]; then args+=(--stage-only); fi
-          bun run release "${args[@]}"
+          if [[ -n "$RELEASE_SOURCE_TAG" ]]; then
+            source_commit="$(git rev-parse "refs/tags/$RELEASE_SOURCE_TAG^{commit}")"
+            test "$(git rev-parse HEAD)" = "$source_commit"
+            test "v$(node -p 'require("./package.json").version')" = "$RELEASE_SOURCE_TAG"
+            GITHUB_SHA="$source_commit" bun run release "${args[@]}"
+          else
+            bun run release "${args[@]}"
+          fi
       - name: Retain installers and release receipts
         if: ${{ always() && !inputs.check_only }}
         continue-on-error: true
