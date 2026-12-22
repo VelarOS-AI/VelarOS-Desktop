@@ -44,7 +44,7 @@ export function computerOverlayPage(locale: AppLocale): string {
   @keyframes travel { to { transform: translate(var(--dx), var(--dy)) } }
   @keyframes hold { 12%, 85% { transform: scale(.83) } }
   .scroll .glyph { display: none }
-  .scroll::before { content: ''; position: absolute; inset: -12px; border: 1px solid #fffc;
+  .scroll::before { content: ''; position: absolute; inset: -13px; border: 2px solid white;
     border-radius: 50%; background: black;
     box-shadow: 0 1px 3px #0003, 0 3px 8px #0002 }
   .direction { display: none; position: absolute; inset: -9px; transform: rotate(var(--angle)) }
@@ -67,10 +67,10 @@ export function computerOverlayPage(locale: AppLocale): string {
 <div class="glyph">
 <svg class="arrow" width="28" height="28" viewBox="0 0 28 28">
   <path d="M2.15 5.65C1.45 3.36 3.5 1.37 5.77 2.15L23 8.1C25.5 8.97 25.65 12.4 23.23 13.53L16.26 16.77L12.97 24.36C11.95 26.72 8.5 26.54 7.73 24.09Z"
-    fill="black" stroke="white" stroke-opacity=".78" stroke-width="1.8" paint-order="stroke"/>
+    fill="black" stroke="white" stroke-width="4" paint-order="stroke"/>
 </svg>
 <svg class="caret" width="16" height="28" viewBox="0 0 16 28">
-  <path d="M3 3H13M8 3V25M3 25H13" fill="none" stroke="white" stroke-opacity=".78" stroke-width="4.6" stroke-linecap="round"/>
+  <path d="M3 3H13M8 3V25M3 25H13" fill="none" stroke="white" stroke-width="6" stroke-linecap="round"/>
   <path d="M3 3H13M8 3V25M3 25H13" fill="none" stroke="black" stroke-width="2.8" stroke-linecap="round"/>
 </svg></div>
 <svg class="direction" width="18" height="18" viewBox="0 0 18 18">
