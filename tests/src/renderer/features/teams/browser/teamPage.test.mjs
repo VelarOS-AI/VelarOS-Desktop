@@ -13,12 +13,19 @@ const boundaryModules = {
   '@test/peopleCatalog': `export const ServerPersonTemplates = ${JSON.stringify(templates)}`,
   '@/contexts/GlobalMessageContext':
     'export function useGlobalMessage() { return { error: () => {} } }',
-  '@/hooks/chat/runtime/hooks/useChat':
-    'export function useChatAppShell() { return { actions: { startNewChat: options => window.teamUiProof.invoke("chat.start", options) } } }',
+  '@/hooks/chat/runtime/hooks/useChat': `
+    import {getDisplayedChatSession, useChatStore} from '@/hooks/chat/runtime/models/chatStore'
+    import {useChatSessionActions} from '@/hooks/chat/runtime/hooks/useChatSessionActions'
+    export function useChatAppShell() {
+      const current = useChatStore(getDisplayedChatSession)
+      const actions = useChatSessionActions({ locale:'zh-CN', flushSessionCache:()=>{}, bumpConversationVersion:()=>{} })
+      return {actions, session:{currentSessionId:current.id, personId:current.personId}}
+    }
+  `,
   '@/hooks/app/provider/AppConfigProvider':
     'export function useAppConfig() { return { memory: { config: { enabled: true, provider: "local", mem0: { apiKey: "" } }, isReady: true, isLoading: false, isSaving: false, issue: null } } }',
   '@/ipc': `const call=(kind,request)=>Promise.resolve(window.teamUiProof.invoke(kind,request));const listen=(kind,handler)=>window.teamUiProof.subscribe(kind,handler);
-    export const rendererIpc={people:{listPeople:()=>call('people.list'),listPersonSkills:id=>call('people.skills',id),clonePerson:request=>call('people.clone',request),updatePerson:request=>call('people.update',request),deletePerson:request=>call('people.delete',request),listPersonTemplates:()=>call('templates.list'),listImportedPersonTemplates:()=>call('templates.imported'),createPerson:request=>call('people.create',request),onPeopleChanged:handler=>listen('people',handler)},
+    export const rendererIpcAvailable=true;export const resolveDroppedFilePath=()=>'';export const rendererIpc={people:{listPeople:()=>call('people.list'),listPersonSkills:id=>call('people.skills',id),clonePerson:request=>call('people.clone',request),updatePerson:request=>call('people.update',request),deletePerson:request=>call('people.delete',request),listPersonTemplates:()=>call('templates.list'),listImportedPersonTemplates:()=>call('templates.imported'),createPerson:request=>call('people.create',request),onPeopleChanged:handler=>listen('people',handler)},
     settings:{readFeatureInstructions:request=>call('features.read',request),listFeatures:()=>call('features.list'),onFeaturesChanged:handler=>listen('features',handler),listMemoryEntries:request=>call('memory.entries',request)}};`,
 }
 
@@ -28,6 +35,50 @@ const capture = async (page, filename) => {
   await mkdir(directory, { recursive: true })
   await page.screenshot({ animations: 'disabled', path: join(directory, filename) })
 }
+
+test('从聊天添加成员可直接绑定原会话，解绑后仍停留在同一会话', { timeout: 40000 }, async () => {
+  await withRendererBrowser(
+    {
+      fixturePath: '/tests/src/renderer/features/teams/browser/index.html',
+      boundaryModules,
+      plugins: [tailwindcss()],
+    },
+    async ({ page, url, errors }) => {
+      await page.goto(url + '#chat')
+      const button = (name) => page.getByRole('button', { name, exact: true })
+      const chat = () => page.evaluate(() => window.teamUiProof.chat())
+      await button('绑定人员').click()
+      const original = await chat()
+      await button('添加成员').click()
+      await button('查看' + templates[0].name + '的简历').click()
+      await button('添加为成员').click()
+      await page.getByLabel('姓名', { exact: true }).fill('林澈')
+      await button('创建成员').click()
+      await button('新对话').waitFor()
+      assert.deepEqual(await chat(), original)
+      await button('绑定到当前会话').click()
+      await button('选择人员 · 林澈').click()
+      const { people } = await page.evaluate(() => window.teamUiProof.snapshot())
+      assert.deepEqual(await chat(), { id: original.id, personId: people[0].id, count: 1 })
+      await button('解除人员绑定').click()
+      await button('绑定人员').waitFor()
+      assert.deepEqual(await chat(), { id: original.id, personId: null, count: 1 })
+      await button('绑定人员').click()
+      await button('添加成员').click()
+      await page.getByRole('tab', { name: '我的成员', exact: true }).click()
+      await button('将林澈绑定到当前会话').click()
+      await button('选择人员 · 林澈').waitFor()
+      assert.deepEqual(await chat(), { id: original.id, personId: people[0].id, count: 1 })
+      assert.equal(await page.evaluate(() => window.teamUiProof.submit('整理当前任务')), true)
+      const { calls } = await page.evaluate(() => window.teamUiProof.snapshot())
+      assert.deepEqual(
+        calls.filter((call) => call.kind === 'chat.send'),
+        [{ kind: 'chat.send', request: { sessionId: original.id, personId: people[0].id } }]
+      )
+      assert.deepEqual(errors, [])
+    }
+  )
+})
 
 test('招募、查看记忆及绑定成员开始会话', { timeout: 45000 }, async () => {
   await withRendererBrowser(
@@ -215,12 +266,11 @@ test('招募、查看记忆及绑定成员开始会话', { timeout: 45000 }, asy
       assert.equal(await memberRows.count(), 2)
       await search.fill('')
       await page.getByRole('button', { name: '与江禾对话', exact: true }).click()
-      await page.getByText('聊天页', { exact: true }).waitFor()
+      await page.getByRole('button', { name: '选择人员 · 江禾' }).waitFor()
       const finalState = await snapshot()
-      assert.deepEqual(
-        finalState.calls.filter((call) => call.kind === 'chat.start'),
-        [{ kind: 'chat.start', request: { personId: created[1].id } }]
-      )
+      const chat = await page.evaluate(() => window.teamUiProof.chat())
+      assert.equal(chat.count, 1)
+      assert.equal(chat.personId, created[1].id)
       assert.deepEqual(finalState.unhandled, [])
       assert.deepEqual(errors, [])
     }

@@ -24,6 +24,7 @@ import {
 import { chatSessionLifecycleOperations } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatSessionLifecycleOperations'
 import {
   ensureCurrentChatSession,
+  chatStore,
   getChatState,
   getDisplayedChatSession,
   setChatDiskSessionHydrated,
@@ -554,6 +555,41 @@ void test('person selection applies to the next run without resetting visible hi
   assert.equal(f.conversationRefreshes(), 0)
   await flushSessionToDisk(session.id)
   assert.deepEqual(writes, [null])
+})
+
+void test('recruiting into a placeholder publishes one bound session and rejects a stale target', async (t) => {
+  const f = fixture(t, 0)
+  f.actions.setSessionModelSelection('velaros', 'selected-model')
+  const { id } = getDisplayedChatSession()
+  preloadChatComposerReasoning(id, 'high')
+  const draft = snapshotComposerDraft(id)
+  assert.ok(draft)
+  discardComposerDraft(id)
+  installComposerDraft(id, { ...draft, files: [], input: '还没发送的草稿' })
+  t.after(() => discardComposerDraft(id))
+  const personId = crypto.randomUUID()
+  const published: unknown[] = []
+  const unsubscribe = chatStore.subscribe((state) =>
+    published.push(state.chat.sessions.map((session) => session.personId))
+  )
+  try {
+    assert.equal(f.actions.setSessionPersonId(personId, id), true)
+    assert.equal(f.actions.setSessionPersonId(personId, id), true)
+  } finally {
+    unsubscribe()
+  }
+  assert.deepEqual(published, [[personId]])
+  assert.equal(snapshotComposerDraft(id)?.input, '还没发送的草稿')
+  assert.equal(getDisplayedChatSession().id, id)
+  assert.equal(getDisplayedChatSession().selectedModel, 'selected-model')
+  await flushSessionToDisk(id)
+  assert.equal(f.disk.get(id)?.personId, personId)
+  const next = f.actions.startNewChat()
+  t.after(() => discardComposerDraft(next))
+  assert.equal(f.actions.setSessionPersonId(crypto.randomUUID(), id), false)
+  assert.equal(getDisplayedChatSession().id, next)
+  assert.equal(getDisplayedChatSession().personId, null)
+  assert.equal(getChatState().sessions.find((session) => session.id === id)?.personId, personId)
 })
 
 void test('model and mode preferences stay in the placeholder until a conversation is materialized', (t) => {

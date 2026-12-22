@@ -51,13 +51,24 @@ const listeners = new Map()
 const overview = { projectRoots: [], activeProjectRoot: null, browserSiteContext: null }
 const people = [
   { id: '6e5d4d34-7329-417c-bfaf-7eb09428e356', name: '程墨', specialty: '项目统筹' },
-  { id: '4fc74129-7db7-4b1b-944a-b27af0255748', name: '林乔', specialty: '前端开发' },
+  {
+    id: '4fc74129-7db7-4b1b-944a-b27af0255748',
+    name: '林乔',
+    specialty: '前端开发',
+    portrait:
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2ZkAAAAASUVORK5CYII=',
+  },
   ...Array.from({ length: 8 }, (_, index) => ({
     id: `f2964571-eb71-47d4-8328-${String(index).padStart(12, '0')}`,
     name: `成员 ${index + 1}`,
     specialty: '设计',
   })),
-]
+].map((person) => ({
+  ...person,
+  templateId: person.id,
+  tags: [],
+  configuration: { capabilities: person.name === '林乔' ? ['ui-review'] : [] },
+}))
 const projectPath = 'D:/项目/网站项目'
 const reviewProjects = [
   { root: projectPath, paths: ['README.md', 'docs/guide.md'] },

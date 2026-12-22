@@ -46,7 +46,16 @@ export function ChatTopBarResources({ resources }: ChatTopBarResourcesProps): Re
   const projectLabel = activeProject ? projectName(activeProject.path) : null
   const search = query.trim().toLocaleLowerCase(locale)
   const visiblePeople = instances.filter((person) =>
-    `${person.name} ${person.specialty}`.toLocaleLowerCase(locale).includes(search)
+    [
+      person.name,
+      person.specialty,
+      person.description,
+      ...person.tags,
+      ...person.configuration.capabilities,
+    ]
+      .join(' ')
+      .toLocaleLowerCase(locale)
+      .includes(search)
   )
   const boundProjectPaths = new Set(projects.map((project) => project.path))
   const recentProjects = resources.recentProjects.filter((path) =>
@@ -60,7 +69,7 @@ export function ChatTopBarResources({ resources }: ChatTopBarResourcesProps): Re
   }
   const choosePerson = (id: Nullable<string>): void => {
     try {
-      actions.setSessionPersonId(id)
+      actions.setSessionPersonId(id, session.currentSessionId)
       changePicker(null)
     } catch (error) {
       Log.tag('Workbench').caught('选择人员失败', error)
@@ -135,7 +144,13 @@ export function ChatTopBarResources({ resources }: ChatTopBarResourcesProps): Re
             variant="ghost"
             onClick={() => {
               changePicker(null)
-              void navigate('/teams?view=library')
+              void navigate({
+                pathname: '/teams',
+                search: new URLSearchParams({
+                  view: 'library',
+                  bindTo: session.currentSessionId,
+                }).toString(),
+              })
             }}
           >
             <PlusIcon size={15} />

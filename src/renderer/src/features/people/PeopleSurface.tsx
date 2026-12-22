@@ -31,10 +31,14 @@ import { usePersonTemplates } from './usePersonTemplates'
 import styles from '@/styles/features/people/PeopleSurface.module.css'
 
 interface PeopleSurfaceProps {
+  onBindToSession?(personId: string): void
   onStartConversation(personId: string): void
 }
 
-export function PeopleSurface({ onStartConversation }: PeopleSurfaceProps): ReactElement {
+export function PeopleSurface({
+  onStartConversation,
+  onBindToSession,
+}: PeopleSurfaceProps): ReactElement {
   const { t, locale } = useI18n()
   const members = usePeople()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -80,7 +84,10 @@ export function PeopleSurface({ onStartConversation }: PeopleSurfaceProps): Reac
 
   const changeView = (value: string): void => {
     setMemoryOpen(false)
-    void setSearchParams(value === 'library' ? { view: 'library' } : {})
+    const next = new URLSearchParams(searchParams)
+    if (value === 'library') next.set('view', value)
+    else next.delete('view')
+    void setSearchParams(next, { replace: Boolean(onBindToSession) })
   }
 
   const closeMember = (): void => {
@@ -203,11 +210,14 @@ export function PeopleSurface({ onStartConversation }: PeopleSurfaceProps): Reac
                         <Button
                           size="sm"
                           variant="ghost"
-                          aria-label={t('people.talkTo', { name: person.name })}
-                          onClick={() => onStartConversation(person.id)}
+                          aria-label={t(
+                            onBindToSession ? 'people.bindMemberToCurrentChat' : 'people.talkTo',
+                            { name: person.name }
+                          )}
+                          onClick={() => (onBindToSession ?? onStartConversation)(person.id)}
                         >
                           <ChatCircleIcon size={16} aria-hidden="true" />
-                          {t('people.chat')}
+                          {t(onBindToSession ? 'people.bindToCurrentChat' : 'people.chat')}
                         </Button>
                       </div>
                     </li>
@@ -286,10 +296,18 @@ export function PeopleSurface({ onStartConversation }: PeopleSurfaceProps): Reac
                 <BrainIcon size={16} aria-hidden="true" />
                 {t(memoryOpen ? 'people.memory.backToProfile' : 'people.memory.view')}
               </Button>
-              <Button onClick={() => onStartConversation(member.id)}>
+              <Button
+                variant={onBindToSession ? 'outline' : 'default'}
+                onClick={() => onStartConversation(member.id)}
+              >
                 <ChatCircleIcon size={17} aria-hidden="true" />
-                {t('people.startConversation')}
+                {t(onBindToSession ? 'sidebar.newChat' : 'people.startConversation')}
               </Button>
+              {onBindToSession && (
+                <Button onClick={() => onBindToSession(member.id)}>
+                  {t('people.bindToCurrentChat')}
+                </Button>
+              )}
             </>
           }
           body={

@@ -26,6 +26,9 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { Result } from '@velaros-ai/velaros/core/result'
 
 import '@/errors'
+import { ChatTopBarResources } from '@/features/chat/surfaces/ChatTopBarResources'
+import { createChatExecutionSendMessage } from '@/hooks/chat/runtime/hooks/useChatExecutionActions/useChatExecutionSendMessage'
+import { getChatState, getDisplayedChatSession } from '@/hooks/chat/runtime/models/chatStore'
 import { I18nContext } from '@/i18n/core/I18nContext'
 import { translateMessage } from '@/i18n/core/i18n.shared'
 import TeamsPage from '@/pages/TeamsPage'
@@ -63,7 +66,6 @@ window.teamUiProof = {
   },
   invoke(kind, request) {
     calls.push({ kind, request: structuredClone(request) })
-    if (kind === 'chat.start') return 'new-session'
     if (kind === 'people.list') return Result.ok(structuredClone(people))
     if (kind === 'templates.imported') return Result.ok([])
     if (kind === 'templates.list') {
@@ -193,6 +195,40 @@ window.teamUiProof = {
     }
     throw Error(`成员流程不应调用 ${kind}`)
   },
+  async submit(text) {
+    const send = createChatExecutionSendMessage(
+      {
+        locale: 'zh-CN',
+        prepareSessionStreamStart() {},
+        discardSessionStreamState() {},
+        enqueueDeferredSubmission() {
+          throw Error('首轮发送不应进入队列')
+        },
+        markSessionStreaming() {},
+        handleExecutionFailureForSession(_id, error) {
+          throw error
+        },
+      },
+      {
+        ports: {
+          flushHistory: async () => {},
+          sendRequest: async ({ sessionId, personId }) => {
+            calls.push({ kind: 'chat.send', request: { sessionId, personId } })
+          },
+        },
+      }
+    )
+    return send({
+      displayText: text,
+      summary: text,
+      attachments: [],
+      serialized: { role: 'user', textBlocks: [text], toolCalls: [] },
+    })
+  },
+  chat() {
+    const { id, personId } = getDisplayedChatSession()
+    return { id, personId, count: getChatState().sessions.length }
+  },
   snapshot() {
     return structuredClone({ calls, people, unhandled, pending: pending.length })
   },
@@ -204,10 +240,10 @@ const i18n = {
 }
 createRoot(document.getElementById('root')).render(
   <I18nContext.Provider value={i18n}>
-    <MemoryRouter initialEntries={['/teams']}>
+    <MemoryRouter initialEntries={[window.location.hash === '#chat' ? '/chat' : '/teams']}>
       <Routes>
         <Route path="/teams" element={<TeamsPage />} />
-        <Route path="/chat" element={<p>聊天页</p>} />
+        <Route path="/chat" element={<ChatTopBarResources resources={{ recentProjects: [] }} />} />
       </Routes>
     </MemoryRouter>
   </I18nContext.Provider>

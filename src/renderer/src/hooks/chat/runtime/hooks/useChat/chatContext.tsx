@@ -68,7 +68,7 @@ export interface UseChatReturn {
   clearActiveSessionSelection: () => void
   selectSession: (sessionId: string) => void
   ensureCurrentSession: () => string
-  setSessionPersonId: (personId: Nullable<string>) => void
+  setSessionPersonId: (personId: Nullable<string>, expectedSessionId?: string) => boolean
   reorderSidebarFolders: (orderedFolderIds: readonly string[]) => void
   moveSidebarFolderMember: (request: SidebarFolderMemberMoveRequest) => void
   setSidebarFolderPinned: (folderId: string, pinned: boolean) => void

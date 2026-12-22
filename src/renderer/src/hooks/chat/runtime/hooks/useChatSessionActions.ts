@@ -67,7 +67,7 @@ export interface UseChatSessionActionsReturn {
   clearActiveSessionSelection: () => void
   selectSession: (sessionId: string) => void
   ensureCurrentSession: () => string
-  setSessionPersonId: (personId: Nullable<string>) => void
+  setSessionPersonId: (personId: Nullable<string>, expectedSessionId?: string) => boolean
   reorderSidebarFolders: (orderedFolderIds: readonly string[]) => void
   moveSidebarFolderMember: (request: SidebarFolderMemberMoveRequest) => void
   setSidebarFolderPinned: (folderId: string, pinned: boolean) => void
@@ -134,17 +134,19 @@ export function useChatSessionActions({
   )
 
   const setSessionPersonId = useCallback(
-    (personId: Nullable<string>): void => {
-      if (getDisplayedChatSession().personId === personId) return
-      const id = ensureCurrentSession()
-      setChatState((state) => ({
-        ...state,
-        sessions: state.sessions.map((session) =>
-          session.id === id ? { ...session, personId, updatedAt: Date.now() } : session
-        ),
-      }))
+    (personId: Nullable<string>, expectedSessionId?: string): boolean => {
+      const current = getDisplayedChatSession()
+      if (expectedSessionId !== undefined && current.id !== expectedSessionId) return false
+      if (current.personId !== personId) {
+        updateChatSession(current.id, (session) => ({
+          ...session,
+          personId,
+          updatedAt: Date.now(),
+        }))
+      }
+      return true
     },
-    [ensureCurrentSession]
+    []
   )
 
   const startNewFolder = useCallback((options: { readonly title: string }): string => {

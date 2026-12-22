@@ -122,10 +122,12 @@ test('split top-bar bindings and tools preserve browser access and file drafts',
       assert.equal(await consoleButton.getAttribute('aria-pressed'), 'false')
       await bindPerson.click()
       await verifyScrollableList(page, page.getByRole('group', { name: '我的成员' }))
-      await page.getByRole('textbox', { name: '搜索已创建的人员' }).fill('林乔')
+      await page.getByRole('textbox', { name: '搜索已创建的人员' }).fill('ui-review')
+      assert.equal(await page.getByRole('button', { name: /程墨 项目统筹/ }).count(), 0)
       await page.getByRole('button', { name: /林乔 前端开发/ }).click()
       const boundPerson = bindings.getByRole('button', { name: '选择人员 · 林乔' })
       await boundPerson.locator('img').waitFor()
+      assert.match(await boundPerson.locator('img').getAttribute('src'), /^data:image[/]png/)
       assert.equal(
         (await page.evaluate(() => window.controlsProof.snapshot())).personId,
         '4fc74129-7db7-4b1b-944a-b27af0255748'
@@ -321,6 +323,9 @@ test('split top-bar bindings and tools preserve browser access and file drafts',
         unmountsBeforeSwitch
       )
       await page.setViewportSize({ width: 900, height: 800 })
+      const split = await readLayout()
+      closeTo(split.rail + split.stage, split.content)
+      await page.setViewportSize({ width: 799, height: 800 })
       const narrow = await readLayout()
       closeTo(narrow.rail, narrow.content)
       closeTo(narrow.stage, narrow.content)
