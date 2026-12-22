@@ -14,7 +14,7 @@
   @apply flex min-w-0 items-center;
 }
 .toolbar {
-  @apply flex-wrap justify-between gap-3 border-b border-border pb-3;
+  @apply flex-wrap justify-between gap-3;
 }
 .toolbar > [data-slot="search-field"] {
   @apply w-full max-w-60;
@@ -40,17 +40,26 @@
 }
 .catalog {
   @apply grid gap-3;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.5rem), 1fr));
 }
 .card {
-  @apply relative flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-background p-4 pb-2 transition-colors;
+  @apply relative flex min-w-0 flex-col gap-2.5 rounded-xl p-3.5 pb-2.5 transition-colors;
+  background: var(--surface-settings-card);
   overflow-wrap: anywhere;
 }
 .card:hover,
 .card:focus-within {
-  @apply border-primary/35 bg-primary/[0.025];
+  @apply bg-primary/[0.06];
 }
-.heading,
+.heading {
+  @apply gap-2.5;
+}
+.heading .icon {
+  @apply size-9 rounded-lg;
+}
+.heading .icon svg {
+  @apply size-5;
+}
 .metadata {
   @apply gap-3;
 }
@@ -77,30 +86,36 @@
   @apply bg-primary/10 text-primary;
 }
 .identity {
-  @apply flex min-w-0 flex-col gap-1;
+  @apply flex min-w-0 flex-col gap-0.5;
 }
 .identity h3 {
-  @apply m-0 truncate text-base font-semibold text-foreground;
+  @apply m-0 truncate text-sm font-semibold text-foreground;
 }
-.identity span,
+.identity span {
+  @apply truncate text-[11px] leading-4 text-muted-foreground;
+}
 .metadata code {
   @apply block text-xs leading-4 text-muted-foreground;
 }
 .arrow {
-  @apply ml-auto shrink-0 self-start text-muted-foreground;
+  @apply ml-auto shrink-0 self-start text-muted-foreground/60 transition-colors;
+}
+.card:hover .arrow,
+.card:focus-within .arrow {
+  @apply text-primary;
 }
 .summary {
-  @apply m-0 line-clamp-2 text-sm leading-6;
+  @apply m-0 min-h-10 line-clamp-2 text-xs leading-5;
   color: var(--foreground-secondary);
 }
 .footer {
-  @apply mt-auto min-h-10 flex-wrap justify-end gap-1 border-t border-border pt-2;
+  @apply mt-auto min-h-7 flex-wrap justify-end gap-1;
 }
 .status {
-  @apply mr-auto text-xs text-muted-foreground;
+  @apply min-w-0 grow basis-20 text-xs text-muted-foreground;
 }
 .status span {
-  @apply gap-1.5;
+  @apply gap-1;
 }
 .status svg {
   @apply shrink-0;
@@ -116,7 +131,7 @@
   @apply absolute inset-0 cursor-pointer rounded-[inherit];
 }
 .cardControl {
-  @apply relative z-10;
+  @apply relative z-10 h-7 px-2 text-xs;
 }
 .empty {
   @apply flex flex-col items-center gap-3 py-12 text-sm text-muted-foreground;

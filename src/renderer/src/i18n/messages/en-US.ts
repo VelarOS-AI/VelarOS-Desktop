@@ -85,7 +85,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       userProviderHint:
         'With cloud memory selected, regular chats send memory queries and entries to Mem0.',
       myMemory: 'My memory',
-      hideMyMemory: 'Hide memory',
       local: 'Local memory',
       mem0: 'Mem0 Cloud',
       providerHint:

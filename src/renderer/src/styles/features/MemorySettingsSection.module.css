@@ -1,7 +1,37 @@
 @reference "@/styles/index.css";
 
-.controlLabel {
-  @apply sr-only;
+.settings {
+  container: memory-settings / inline-size;
+}
+
+.providers.providers {
+  @apply grid max-w-full grid-cols-2 gap-0.5 rounded-lg p-0.5;
+  background: var(--surface-subtle);
+}
+
+.providers > button {
+  @apply gap-1.5 border-0 px-2.5 text-xs shadow-none;
+}
+
+.providers > button[aria-pressed="true"],
+.providers > button[aria-pressed="true"]:hover {
+  @apply bg-background text-primary shadow-xs;
+}
+
+.settings [data-slot="settings-row"][data-control="auto"] {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+@container memory-settings (max-width: 32rem) {
+  .settings [data-slot="settings-row"]:has(.providers) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .providers.providers {
+    @apply w-full;
+  }
+  .providers > button {
+    @apply h-auto min-h-8 whitespace-normal px-1;
+  }
 }
 
 .apiKeyControl {

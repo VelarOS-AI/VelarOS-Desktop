@@ -1,6 +1,11 @@
 // 本机用户和成员共用的记忆时间线，按更新时间展示条目并保留原始来源删除确认。
 import { type ReactElement, useEffect, useId, useState } from 'react'
 import { ArrowClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowClockwise'
+import { BookmarkSimpleIcon } from '@phosphor-icons/react/dist/csr/BookmarkSimple'
+import { BrainIcon } from '@phosphor-icons/react/dist/csr/Brain'
+import { BriefcaseIcon } from '@phosphor-icons/react/dist/csr/Briefcase'
+import { ChatTeardropTextIcon } from '@phosphor-icons/react/dist/csr/ChatTeardropText'
+import { UserCircleIcon } from '@phosphor-icons/react/dist/csr/UserCircle'
 import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash'
 import type { MemoryProviderId, MemoryRemoveRequest } from '@velaros/ipc'
 
@@ -30,6 +35,12 @@ interface MemoryRemoval {
 }
 
 const cx = StyleUtils.bindCx(styles)
+const MemoryTypeIcons = {
+  user: UserCircleIcon,
+  feedback: ChatTeardropTextIcon,
+  work: BriefcaseIcon,
+  reference: BookmarkSimpleIcon,
+}
 const MemoryTypeLabels: Record<MemoryType, MessageKey> = {
   user: 'settings.memoryTypeUser',
   feedback: 'settings.memoryTypeFeedback',
@@ -46,6 +57,7 @@ export function MemoryPanel({
 }): ReactElement {
   const { t, locale } = useI18n()
   const memory = useMemoryEntries(personId)
+  const personal = personId === null
   const heading = useId()
   const [removal, setRemoval] = useState<Nullable<MemoryRemoval>>(null)
   const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
@@ -71,12 +83,12 @@ export function MemoryPanel({
   }
 
   return (
-    <section className={cx('panel')} aria-labelledby={heading}>
+    <section className={cx('panel', personal && 'personal')} aria-labelledby={heading}>
       <div className={cx('header')}>
         <div>
           <h2 id={heading}>{title}</h2>
           <p>
-            {t('people.memory.timeline')} ·{' '}
+            {!personal && <>{t('people.memory.timeline')} · </>}
             {t(
               memory.provider === 'mem0'
                 ? 'people.memorySettings.mem0'
@@ -97,7 +109,7 @@ export function MemoryPanel({
         </div>
       </div>
       <div className={cx('body')} aria-busy={memory.loading}>
-        <AppConfigStatus status={memory.configStatus} />
+        {!personal && <AppConfigStatus status={memory.configStatus} />}
         {memory.error ? (
           <p role="alert" className={cx('empty')}>
             {translateAppErrorMessage(locale, memory.error)}
@@ -118,12 +130,23 @@ export function MemoryPanel({
           !memory.error &&
           !memory.skipped &&
           memory.configStatus.isReady &&
-          records.length === 0 && <p className={cx('empty')}>{t('people.memorySettings.empty')}</p>}
+          records.length === 0 && (
+            <p className={cx('empty')}>
+              {personal && <BrainIcon size={36} weight="duotone" aria-hidden="true" />}
+              {t('people.memorySettings.empty')}
+            </p>
+          )}
         <ol className={cx('timeline')} aria-label={t('people.memory.timeline')}>
           {records.map((entry) => {
             const updatedAt = memoryTime(entry.updatedAt)
+            const TypeIcon = MemoryTypeIcons[entry.type]
             return (
               <li key={`${entry.reference.source}:${entry.reference.id}`} className={cx('entry')}>
+                {personal && (
+                  <span className={cx('entryIcon')} data-type={entry.type}>
+                    <TypeIcon size={20} weight="duotone" aria-hidden="true" />
+                  </span>
+                )}
                 <div className={cx('entryMeta')}>
                   <time dateTime={updatedAt === null ? undefined : entry.updatedAt!}>
                     {updatedAt === null ? t('people.memory.unknownDate') : dates.format(updatedAt)}
@@ -150,37 +173,48 @@ export function MemoryPanel({
                     <TrashIcon size={15} />
                   </IconButton>
                 </div>
-                {entry.description && <p className={cx('description')}>{entry.description}</p>}
-                <details className={cx('content')}>
-                  <summary>{t('settings.memoryShowContent')}</summary>
-                  <pre>{entry.content}</pre>
-                </details>
+                {entry.description && (!personal || entry.description !== entry.title) && (
+                  <p className={cx('description')}>{entry.description}</p>
+                )}
+                {personal ? (
+                  entry.content !== entry.title &&
+                  entry.content !== entry.description && (
+                    <p className={cx('entryText')}>{entry.content}</p>
+                  )
+                ) : (
+                  <details className={cx('content')}>
+                    <summary>{t('settings.memoryShowContent')}</summary>
+                    <pre>{entry.content}</pre>
+                  </details>
+                )}
               </li>
             )
           })}
         </ol>
       </div>
-      <div className={cx('pagination')}>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={memory.loading || memory.page === 1}
-          onClick={() => memory.setPage(memory.page - 1)}
-        >
-          {t('people.memorySettings.previousPage')}
-        </Button>
-        <span aria-live="polite">{t('people.memorySettings.page', { page: memory.page })}</span>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={memory.loading || !memory.nextPage}
-          onClick={() => {
-            if (memory.nextPage) memory.setPage(memory.nextPage)
-          }}
-        >
-          {t('people.memorySettings.nextPage')}
-        </Button>
-      </div>
+      {(!personal || memory.page > 1 || memory.nextPage !== null) && (
+        <div className={cx('pagination')}>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={memory.loading || memory.page === 1}
+            onClick={() => memory.setPage(memory.page - 1)}
+          >
+            {t('people.memorySettings.previousPage')}
+          </Button>
+          <span aria-live="polite">{t('people.memorySettings.page', { page: memory.page })}</span>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={memory.loading || !memory.nextPage}
+            onClick={() => {
+              if (memory.nextPage) memory.setPage(memory.nextPage)
+            }}
+          >
+            {t('people.memorySettings.nextPage')}
+          </Button>
+        </div>
+      )}
       <SettingsPanelDialog
         open={removal !== null}
         onOpenChange={(open) => {

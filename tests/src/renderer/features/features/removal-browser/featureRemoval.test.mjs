@@ -143,11 +143,20 @@ test('Feature cards open versioned details and keep uninstall consent tied to th
           },
         ],
       })
+      const cards = page.getByRole('article')
+      const firstWidth = (await cards.first().boundingBox()).width
+      assert.equal(
+        await cards.evaluateAll(
+          (items) => items.filter((item) => item.offsetTop === items[0].offsetTop).length
+        ),
+        4
+      )
       await capture('feature-list.png')
       const search = page.getByRole('searchbox')
       await search.fill('codex')
       assert.equal(await page.getByRole('article').count(), 1)
       await page.getByRole('heading', { name: 'Code review' }).waitFor()
+      assert.equal((await cards.first().boundingBox()).width, firstWidth)
       await search.fill('')
       await page.getByRole('button', { name: /Needs attention/ }).click()
       assert.equal(await page.getByRole('article').count(), 1)
@@ -156,6 +165,7 @@ test('Feature cards open versioned details and keep uninstall consent tied to th
       assert.equal(await page.getByRole('article').count(), 6)
       await page.setViewportSize({ width: 390, height: 740 })
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      assert.ok((await cards.nth(1).boundingBox()).y > (await cards.first().boundingBox()).y)
       await capture('feature-narrow.png')
       await page.setViewportSize({ width: 969, height: 750 })
       await publish({ catalog: 'installed' })

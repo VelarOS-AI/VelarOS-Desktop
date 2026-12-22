@@ -147,35 +147,36 @@ test('member memory discards an old provider read and retains the original delet
       )
       await proof('unmount')
       const beforeSettings = (await snapshot()).requests.length
-      await proof('mount', 'settings')
-      await page
-        .getByRole('combobox', { name: 'people.memorySettings.provider', exact: true })
-        .waitFor()
+      const mine = await next(() => proof('mount', 'settings'), 'entries')
+      assert.deepEqual(mine.input, { personId: null, page: 1, pageSize: 20 })
+      await complete(mine.index, { data: read('local', 'local:user', 'U') })
+      const personal = page.getByRole('region', {
+        name: 'people.memorySettings.myMemory',
+        exact: true,
+      })
+      await personal.getByText('Memory content U', { exact: true }).waitFor()
       assert.equal(await page.getByRole('dialog').count(), 0)
       assert.equal(
-        await page
-          .getByRole('button', { name: 'people.memorySettings.remove', exact: true })
-          .count(),
+        await personal.getByRole('button', { name: 'people.memorySettings.nextPage' }).count(),
         0
       )
-      assert.equal((await snapshot()).requests.length, beforeSettings, '设置不读取人员目录或记忆')
-      const providerChange = await next(async () => {
-        await page
-          .getByRole('combobox', { name: 'people.memorySettings.provider', exact: true })
-          .click()
-        await page.getByRole('option', { name: 'people.memorySettings.mem0', exact: true }).click()
-      }, 'config')
+      const provider = (key, value) =>
+        page
+          .getByRole('group', { name: 'people.memorySettings.' + key, exact: true })
+          .getByRole('button', { name: 'people.memorySettings.' + value, exact: true })
+      const memberCloud = provider('provider', 'mem0')
+      assert.equal(await memberCloud.locator('svg').count(), 1)
+      const providerChange = await next(() => memberCloud.click(), 'config')
       assert.deepEqual(providerChange.input, { provider: 'mem0' })
       await complete(providerChange.index, { data: undefined })
       await page.getByLabel('people.memorySettings.apiKey', { exact: true }).waitFor()
-      assert.equal((await snapshot()).requests.length, beforeSettings + 1)
-
-      const mine = await next(
-        () => page.getByRole('button', { name: 'people.memory.view', exact: true }).click(),
-        'entries'
+      assert.equal(await memberCloud.getAttribute('aria-pressed'), 'true')
+      assert.equal(await provider('userProvider', 'local').getAttribute('aria-pressed'), 'true')
+      assert.equal(
+        (await snapshot()).requests.length,
+        beforeSettings + 2,
+        '切换成员提供方不重读我的记忆'
       )
-      assert.deepEqual(mine.input, { personId: null, page: 1, pageSize: 20 })
-      await complete(mine.index, { data: read('local', 'local:user', 'U') })
       await page.getByText('Memory U', { exact: true }).waitFor()
       await page.getByRole('button', { name: 'people.memorySettings.remove', exact: true }).click()
       const myDialog = page.getByRole('dialog', {
@@ -189,7 +190,12 @@ test('member memory discards an old provider read and retains the original delet
             .click(),
         'remove'
       )
-      assert.deepEqual(removeMine.input, { personId: null, source: 'local:user', id: 'U', revision: 'a'.repeat(64) })
+      assert.deepEqual(removeMine.input, {
+        personId: null,
+        source: 'local:user',
+        id: 'U',
+        revision: 'a'.repeat(64),
+      })
       await complete(removeMine.index, {
         data: {
           provider: 'local',
@@ -201,6 +207,12 @@ test('member memory discards an old provider read and retains the original delet
       })
       await myDialog.waitFor({ state: 'hidden' })
       assert.equal(await page.getByText('Memory U', { exact: true }).count(), 0)
+      const change = await next(() => provider('userProvider', 'mem0').click(), 'config')
+      assert.deepEqual(change.input, { userProvider: 'mem0' })
+      const myCloud = await next(() => complete(change.index, { data: undefined }), 'entries')
+      assert.deepEqual(myCloud.input, mine.input)
+      await complete(myCloud.index, { data: read('mem0', 'mem0:user', 'cloud') })
+      await personal.getByText('Memory content cloud', { exact: true }).waitFor()
       await proof('unmount')
       assert.deepEqual((await snapshot()).unhandled, [])
       assert.deepEqual(errors, [])

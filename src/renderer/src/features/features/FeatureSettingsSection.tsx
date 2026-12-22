@@ -187,12 +187,13 @@ export function FeatureSettingsSection(): ReactElement {
                   {featureSource(feature, t)} · {feature.version}
                 </span>
               </div>
-              <ArrowUpRightIcon size={17} className={cx('arrow')} aria-hidden="true" />
+              <ArrowUpRightIcon size={15} className={cx('arrow')} aria-hidden="true" />
             </header>
             <p className={cx('summary')}>{feature.description}</p>
             <button
               type="button"
               className={cx('cardAction')}
+              title={feature.name}
               aria-label={t('settings.featureViewDetails', { name: feature.name })}
               aria-haspopup="dialog"
               onClick={() => setSelectedId(feature.id)}
@@ -201,7 +202,7 @@ export function FeatureSettingsSection(): ReactElement {
               <div className={cx('status')}>
                 {!!feature.diagnostics.length ? (
                   <span className={cx('warning')}>
-                    <WarningCircleIcon size={16} weight="fill" />
+                    <WarningCircleIcon size={14} weight="fill" />
                     {t('settings.featureNeedsConfiguration')}
                   </span>
                 ) : hasUpdate(feature) ? (
@@ -210,7 +211,7 @@ export function FeatureSettingsSection(): ReactElement {
                   </span>
                 ) : feature.installed ? (
                   <span>
-                    <CheckCircleIcon size={16} weight="fill" />
+                    <CheckCircleIcon size={14} weight="fill" />
                     {t('settings.featureInstalled')}
                   </span>
                 ) : (
