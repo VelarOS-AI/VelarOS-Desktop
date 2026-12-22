@@ -6,7 +6,7 @@ import { test } from 'node:test'
 
 import tailwindcss from '@tailwindcss/vite'
 
-import templates from '../../../../../fixtures/personTemplates.json'
+import templates from '../../../../../fixtures/personTemplates.json' with { type: 'json' }
 import { withRendererBrowser } from '../../../fixtures/rendererBrowser.mjs'
 
 const boundaryModules = {
@@ -18,8 +18,8 @@ const boundaryModules = {
   '@/hooks/app/provider/AppConfigProvider':
     'export function useAppConfig() { return { memory: { config: { enabled: true, provider: "local", mem0: { apiKey: "" } }, isReady: true, isLoading: false, isSaving: false, issue: null } } }',
   '@/ipc': `const call=(kind,request)=>Promise.resolve(window.teamUiProof.invoke(kind,request));const listen=(kind,handler)=>window.teamUiProof.subscribe(kind,handler);
-    export const rendererIpc={people:{listPeople:()=>call('people.list'),listPersonTemplates:()=>call('templates.list'),listImportedPersonTemplates:()=>call('templates.imported'),createPerson:request=>call('people.create',request),onPeopleChanged:handler=>listen('people',handler)},
-    settings:{listFeatures:()=>call('features.list'),onFeaturesChanged:handler=>listen('features',handler),listMemoryEntries:request=>call('memory.entries',request)}};`,
+    export const rendererIpc={people:{listPeople:()=>call('people.list'),listPersonSkills:id=>call('people.skills',id),clonePerson:request=>call('people.clone',request),listPersonTemplates:()=>call('templates.list'),listImportedPersonTemplates:()=>call('templates.imported'),createPerson:request=>call('people.create',request),onPeopleChanged:handler=>listen('people',handler)},
+    settings:{readFeatureInstructions:request=>call('features.read',request),listFeatures:()=>call('features.list'),onFeaturesChanged:handler=>listen('features',handler),listMemoryEntries:request=>call('memory.entries',request)}};`,
 }
 
 test('招募、查看记忆及绑定成员开始会话', { timeout: 45000 }, async () => {
@@ -95,7 +95,14 @@ test('招募、查看记忆及绑定成员开始会话', { timeout: 45000 }, asy
       })
       const portrait = await first.locator('img').getAttribute('src')
       assert(portrait?.includes('portrait-'))
+      await first.getByText('简历技能 · 1 项').click()
+      await first.getByText('核验资料来源').waitFor()
       await capture('成员档案.png')
+      await first.getByRole('button', { name: '资料整理' }).click()
+      const info = page.getByRole('dialog', { name: '资料整理', exact: true })
+      await info.getByText('对比原始资料。').waitFor()
+      await page.keyboard.press('Escape')
+      await info.waitFor({ state: 'hidden' })
       assert.equal(await reads('memory.entries'), 0)
       const memoryButton = first.getByRole('button', { name: '查看记忆', exact: true })
       await memoryButton.click()
@@ -151,7 +158,7 @@ test('招募、查看记忆及绑定成员开始会话', { timeout: 45000 }, asy
 
       const memberRows = page
         .getByRole('list', { name: '我的成员', exact: true })
-        .getByRole('button')
+        .getByRole('button', { name: /^查看/ })
       await search.fill('林澈')
       assert.equal(await memberRows.count(), 1)
       const peopleReads = await reads('people.list')
@@ -184,7 +191,26 @@ test('招募、查看记忆及绑定成员开始会话', { timeout: 45000 }, asy
       await page.setViewportSize({ width: 390, height: 844 })
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
       await page.getByRole('button', { name: '查看江禾', exact: true }).click()
-      await secondMember.getByRole('button', { name: '开始对话', exact: true }).click()
+      await secondMember.getByRole('button', { name: '复制为新成员' }).click()
+      const copy = page.getByRole('dialog', { name: '复制为新成员', exact: true })
+      await copy.getByLabel('姓名', { exact: true }).fill('新成员')
+      await copy.getByText('个性化设置', { exact: true }).click()
+      await copy.getByRole('searchbox').fill('资料')
+      await copy.getByRole('checkbox', { name: '资料整理' }).check()
+      await capture('复制成员.png')
+      await copy.getByRole('button', { name: '创建成员' }).click()
+      const copied = page.getByRole('dialog', { name: '新成员', exact: true })
+      await copied.getByRole('button', { name: '资料整理' }).waitFor()
+      assert.equal(
+        (await snapshot()).calls.find((call) => call.kind === 'people.clone').request
+          .sourcePersonId,
+        created[1].id
+      )
+      await copied.getByRole('button', { name: '返回我的成员' }).click()
+      await search.fill('资料整理')
+      assert.equal(await memberRows.count(), 2)
+      await search.fill('')
+      await page.getByRole('button', { name: '与江禾对话', exact: true }).click()
       await page.getByText('聊天页', { exact: true }).waitFor()
       const finalState = await snapshot()
       assert.deepEqual(
@@ -192,6 +218,58 @@ test('招募、查看记忆及绑定成员开始会话', { timeout: 45000 }, asy
         [{ kind: 'chat.start', request: { personId: created[1].id } }]
       )
       assert.deepEqual(finalState.unhandled, [])
+      assert.deepEqual(errors, [])
+    }
+  )
+})
+
+test('成员按加入时间、姓名和专长排序，支持按标签查找', { timeout: 45000 }, async () => {
+  await withRendererBrowser(
+    {
+      fixturePath: '/tests/src/renderer/features/teams/browser/index.html',
+      boundaryModules,
+      plugins: [tailwindcss()],
+    },
+    async ({ page, url, errors }) => {
+      await page.setViewportSize({ width: 1280, height: 820 })
+      await page.goto(url)
+      await page.getByRole('heading', { name: '还没有成员' }).waitFor()
+      const sample = [0, 1, 3, 7, 9, 12].map((index, i) => ({
+        templateId: templates[index].id,
+        name: ['林澈', '许诺', '沈安', '江禾', '陆遥', '苏棠'][i],
+        responseStyle: 'concise',
+        capabilities: templates[index].configuration.capabilities,
+      }))
+      await page.evaluate((requests) => {
+        for (const request of requests) window.teamUiProof.invoke('people.create', request)
+      }, sample)
+      const members = page
+        .getByRole('list', { name: '我的成员' })
+        .getByRole('button', { name: /^查看/ })
+      await members.nth(5).waitFor()
+      const sort = page.getByRole('combobox', { name: '成员排序' })
+      await sort.click()
+      await page.getByRole('option', { name: '按姓名' }).click()
+      assert.deepEqual(
+        await members.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label'))),
+        sample
+          .map((item) => item.name)
+          .sort((a, b) => a.localeCompare(b, 'zh-CN'))
+          .map((name) => '查看' + name)
+      )
+      const directory = process.env.VELAROS_TEST_SCREENSHOT_DIR
+      if (directory) {
+        await mkdir(directory, { recursive: true })
+        await page.screenshot({ path: join(directory, '成员管理.png') })
+      }
+      await sort.click()
+      await page.getByRole('option', { name: '按专长' }).click()
+      const specialty = sample
+        .map((item) => templates.find((t) => t.id === item.templateId).name)
+        .sort((a, b) => a.localeCompare(b, 'zh-CN'))
+      await members.first().getByText(specialty[0], { exact: true }).waitFor()
+      await page.getByRole('searchbox', { name: '搜索成员' }).fill('任务拆解')
+      assert.equal(await members.count(), 1)
       assert.deepEqual(errors, [])
     }
   )

@@ -1,6 +1,6 @@
 // 用途：验证真实能力卡片的详情、说明读取与卸载确认，失效选择和迟到回执不复活旧内容。
 import assert from 'node:assert/strict'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 
@@ -95,7 +95,65 @@ test('Feature cards open versioned details and keep uninstall consent tied to th
         await mkdir(directory, { recursive: true })
         await page.screenshot({ path: resolve(directory, filename) })
       }
+      await publish({
+        features: [
+          {
+            id: '@velaros-ai/skill-computeruse',
+            name: 'Computer use',
+            builtin: true,
+            description: 'Interact with apps, windows and controls on your desktop.',
+          },
+          {
+            id: '@velaros-ai/skill-office',
+            name: 'Office',
+            builtin: true,
+            description: 'Create and preview Word, PowerPoint, Excel and PDF files.',
+          },
+          {
+            id: 'visualization',
+            name: 'Visualization',
+            builtin: true,
+            description: 'Explain data and processes with charts, diagrams and interactive views.',
+          },
+          {
+            id: 'review',
+            name: 'Code review',
+            source: 'codex',
+            description: 'Check pull requests and review the evidence behind each change.',
+            diagnostics: ['Configure a tool'],
+          },
+          {
+            id: 'notes',
+            name: 'Meeting notes',
+            source: 'markdown',
+            description: 'Summarize decisions and turn meeting notes into action items.',
+          },
+          {
+            id: 'convert',
+            name: 'MarkItDown',
+            distributionId: 'convert',
+            installed: false,
+            generation: null,
+            description: 'Convert files and documents into Markdown.',
+          },
+        ],
+      })
       await capture('feature-list.png')
+      const search = page.getByRole('searchbox')
+      await search.fill('codex')
+      assert.equal(await page.getByRole('article').count(), 1)
+      await page.getByRole('heading', { name: 'Code review' }).waitFor()
+      await search.fill('')
+      await page.getByRole('button', { name: /Needs attention/ }).click()
+      assert.equal(await page.getByRole('article').count(), 1)
+      await search.fill('missing-skill')
+      await page.getByRole('button', { name: 'Clear filters' }).click()
+      assert.equal(await page.getByRole('article').count(), 6)
+      await page.setViewportSize({ width: 390, height: 740 })
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      await capture('feature-narrow.png')
+      await page.setViewportSize({ width: 969, height: 750 })
+      await publish({ catalog: 'installed' })
       const details = page.getByRole('dialog', { name: 'Review', exact: true })
       const openDetails = page.getByRole('button', {
         name: 'View details for Review',
@@ -155,7 +213,7 @@ test('Feature cards open versioned details and keep uninstall consent tied to th
       assert.equal(await details.count(), 0, 'reappearing does not reopen dismissed details')
       const officialRead = await next('instructions', () => openDetails.click())
       await complete(officialRead, { instructions: 'Official capability instructions.' })
-      assert.equal(await details.getByText('Official', { exact: true }).isVisible(), true)
+      assert.equal(await details.getByText('Official · 1.0.0', { exact: true }).isVisible(), true)
       await page.keyboard.press('Escape')
       await details.waitFor({ state: 'hidden' })
       await publish({ catalog: 'installed' })
@@ -214,7 +272,7 @@ test('Feature cards open versioned details and keep uninstall consent tied to th
       assert.equal((await snapshot()).notices.length, 1, 'GC failure remains visible')
 
       await publish({ catalog: 'installed' })
-      await page.getByText('Review · 1.0.0', { exact: true }).waitFor()
+      await page.getByRole('heading', { name: 'Review', exact: true }).waitFor()
       assert.equal(await dialog.count(), 0, 'the same id reappearing does not revive old consent')
       await selectRemoval()
       await publish({ catalog: 'absent' })
@@ -245,6 +303,59 @@ test('Feature cards open versioned details and keep uninstall consent tied to th
       await proof('unmount')
       assert.equal((await snapshot()).subscriptions, 0)
       assert.deepEqual((await snapshot()).unhandled, [])
+      assert.deepEqual(errors, [])
+    }
+  )
+})
+
+test('中文能力库展示内置、导入和分发来源，待处理筛选可发起更新', { timeout: 45000 }, async () => {
+  await withRendererBrowser(
+    { fixturePath, boundaryModules, plugins: [tailwindcss()] },
+    async ({ page, url, errors }) => {
+      const builtins = await Promise.all(
+        ['computeruse', 'office', 'project', 'visualization'].map(async (name) => ({
+          ...JSON.parse(await readFile(resolve('resources/skills', name, 'feature.json'), 'utf8')),
+          builtin: true,
+        }))
+      )
+      await page.setViewportSize({ width: 910, height: 790 })
+      await page.goto(url)
+      await page.waitForFunction(() => !!window.featureRemovalProof)
+      await page.evaluate(() => window.featureRemovalProof.mount('zh-CN'))
+      await page.waitForFunction(() => window.featureRemovalProof.snapshot().requests.length === 1)
+      await page.evaluate(
+        (features) => window.featureRemovalProof.complete(0, { features }),
+        [
+          ...builtins,
+          {
+            id: 'audit',
+            name: '代码审查',
+            source: 'codex',
+            description: '检查代码变更，标记潜在回归并列出需要补充的测试。',
+            diagnostics: ['需要配置工具'],
+          },
+          {
+            id: 'convert',
+            name: 'MarkItDown',
+            distributionId: 'markitdown',
+            description: '将文档、表格与演示文稿转换为 Markdown。',
+            availableVersion: '1.1.0',
+          },
+        ]
+      )
+      const card = page.getByRole('article')
+      await card.last().waitFor()
+      assert.equal(await card.count(), 6)
+      const directory = process.env.VELAROS_TEST_SCREENSHOT_DIR
+      if (directory) {
+        await mkdir(directory, { recursive: true })
+        await page.screenshot({ path: resolve(directory, '能力库.png') })
+      }
+      await page.getByRole('button', { name: /待处理/ }).click()
+      assert.equal(await card.count(), 2)
+      await page.getByRole('button', { name: '更新', exact: true }).click()
+      const requests = await page.evaluate(() => window.featureRemovalProof.snapshot().requests)
+      assert.equal(requests.at(-1).input.distributionId, 'markitdown')
       assert.deepEqual(errors, [])
     }
   )

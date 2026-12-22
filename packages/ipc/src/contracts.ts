@@ -93,6 +93,7 @@ import type {
 } from './desktopMemoryContracts'
 import type {
   Person,
+  PersonCloneRequest,
   PersonCreateRequest,
   PersonTemplate,
   PersonTemplateImportRequest,
@@ -358,6 +359,8 @@ export type IpcRequestContracts = {
     PersonTemplateImportRequest,
     Result<PersonTemplate>
   >
+  [IpcChannel.People_Skills]: IpcRequestContract<string, Result<readonly string[]>>
+  [IpcChannel.People_Clone]: IpcRequestContract<PersonCloneRequest, Result<Person>>
   [IpcChannel.People_Create]: IpcRequestContract<PersonCreateRequest, Result<Person>>
   [IpcChannel.Memory_ListEntries]: IpcRequestContract<MemoryListRequest, Result<MemoryReadResult>>
   [IpcChannel.Memory_RemoveEntry]: IpcRequestContract<

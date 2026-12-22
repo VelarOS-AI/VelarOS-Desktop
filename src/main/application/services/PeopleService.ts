@@ -2,6 +2,7 @@
 import type {
   Person,
   PersonCloneRequest,
+  PersonConfiguration,
   PersonCreateRequest,
   PersonTemplate,
   PersonTemplateImportRequest,
@@ -24,7 +25,7 @@ import type { PersonTemplateStore } from '../../infrastructure/storage/PersonTem
 interface PeopleServiceOptions {
   store: Pick<PeopleStore, 'list' | 'create'>
   templates: { list(): Promise<readonly PersonTemplate[]> }
-  imported: Pick<PersonTemplateStore, 'list' | 'get' | 'import'>
+  imported: Pick<PersonTemplateStore, 'list' | 'get' | 'import' | 'skills'>
 }
 
 export interface PeopleServiceApi {
@@ -34,6 +35,7 @@ export interface PeopleServiceApi {
   importTemplate(request: PersonTemplateImportRequest): Promise<PersonTemplate>
   create(request: PersonCreateRequest): Promise<Person>
   get(personId: string): Promise<Person>
+  skills(personId: string): Promise<readonly string[]>
   clone(request: PersonCloneRequest): Promise<Person>
 }
 
@@ -96,17 +98,25 @@ export class PeopleService implements PeopleServiceApi {
       throw userFacingError('NOT_FOUND', 'Person template does not exist in the talent library.', {
         key: 'errors.people.templateNotFound',
       })
+    const person = await this.options.store.create(parsed.data.name, {
+      ...template,
+      configuration: this.personalize(template.configuration, parsed.data),
+    })
+    return person
+  }
+
+  private personalize(
+    base: PersonConfiguration,
+    options: PersonCreateRequest | PersonCloneRequest
+  ): PersonConfiguration {
     const configuration = PersonConfigurationSchema.safeParse({
-      ...template.configuration,
-      instructions: [template.configuration.instructions, parsed.data.extraInstructions]
-        .filter(Boolean)
-        .join('\n\n'),
+      ...base,
+      instructions: [base.instructions, options.extraInstructions].filter(Boolean).join('\n\n'),
       preferences: {
-        ...template.configuration.preferences,
-        responseStyle:
-          parsed.data.responseStyle ?? template.configuration.preferences.responseStyle,
+        ...base.preferences,
+        responseStyle: options.responseStyle ?? base.preferences.responseStyle,
       },
-      capabilities: [...new Set(parsed.data.capabilities ?? template.configuration.capabilities)],
+      capabilities: [...new Set(options.capabilities ?? base.capabilities)],
     })
     if (!configuration.success)
       throw userFacingError(
@@ -117,11 +127,17 @@ export class PeopleService implements PeopleServiceApi {
         },
         { cause: configuration.error }
       )
-    const person = await this.options.store.create(parsed.data.name, {
-      ...template,
-      configuration: configuration.data,
-    })
-    return person
+    return configuration.data
+  }
+
+  /** 只向成员档案交付该简历的技能摘要，不传正文与宿主文件路径。 */
+  public async skills(personId: string): Promise<readonly string[]> {
+    const person = await this.get(personId)
+    const skills = await this.options.imported.skills(
+      person.templateId,
+      new AbortController().signal
+    )
+    return skills.map((item) => item.summary)
   }
 
   public async clone(request: PersonCloneRequest): Promise<Person> {
@@ -143,7 +159,7 @@ export class PeopleService implements PeopleServiceApi {
       name: source.specialty,
       description: source.description,
       tags: source.tags,
-      configuration: source.configuration,
+      configuration: this.personalize(source.configuration, parsed.data),
     })
     return person
   }

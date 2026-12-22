@@ -1,23 +1,142 @@
 @reference "@/styles/index.css";
 
-.card {
-  @apply relative;
+.section.section {
+  @apply min-w-0 gap-4;
+  container: feature-catalog / inline-size;
 }
-
-.cardAction {
-  @apply absolute inset-0 cursor-pointer rounded-[inherit];
+.toolbar,
+.filters,
+.filters button,
+.heading,
+.footer,
+.status span,
+.metadata {
+  @apply flex min-w-0 items-center;
 }
-
-.cardAction:hover {
-  @apply bg-foreground/5;
+.toolbar {
+  @apply flex-wrap justify-between gap-3 border-b border-border pb-3;
 }
-
+.toolbar > [data-slot="search-field"] {
+  @apply w-full max-w-60;
+}
+.filters {
+  @apply flex-wrap gap-1;
+}
+.filters button {
+  @apply cursor-pointer gap-1.5 rounded-lg px-2.5 py-2 text-sm font-medium text-muted-foreground transition-colors;
+}
+.filters button:hover {
+  @apply bg-muted text-foreground;
+}
+.filters button[aria-pressed="true"] {
+  @apply bg-primary/10 text-primary;
+}
+.filters button span {
+  @apply text-xs tabular-nums;
+}
+.filters button:focus-visible,
 .cardAction:focus-visible {
   @apply outline-none ring-2 ring-ring ring-offset-2;
 }
-
+.catalog {
+  @apply grid gap-3;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+}
+.card {
+  @apply relative flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-background p-4 pb-2 transition-colors;
+  overflow-wrap: anywhere;
+}
+.card:hover,
+.card:focus-within {
+  @apply border-primary/35 bg-primary/[0.025];
+}
+.heading,
+.metadata {
+  @apply gap-3;
+}
+.icon {
+  @apply flex size-11 shrink-0 items-center justify-center rounded-xl;
+  background: var(--status-slate-soft);
+  color: var(--status-slate);
+}
+.icon[data-source="codex"],
+.icon[data-feature="visualization"] {
+  background: var(--status-violet-soft);
+  color: var(--status-violet);
+}
+.icon[data-source="markdown"],
+.icon[data-feature="@velaros-ai/skill-office"] {
+  background: var(--status-teal-soft);
+  color: var(--status-teal);
+}
+.icon[data-feature="@velaros-ai/skill-problem-feedback"] {
+  background: var(--status-amber-soft);
+  color: var(--status-amber);
+}
+.icon[data-feature="@velaros-ai/skill-project"] {
+  @apply bg-primary/10 text-primary;
+}
+.identity {
+  @apply flex min-w-0 flex-col gap-1;
+}
+.identity h3 {
+  @apply m-0 truncate text-base font-semibold text-foreground;
+}
+.identity span,
+.metadata code {
+  @apply block text-xs leading-4 text-muted-foreground;
+}
+.arrow {
+  @apply ml-auto shrink-0 self-start text-muted-foreground;
+}
+.summary {
+  @apply m-0 line-clamp-2 text-sm leading-6;
+  color: var(--foreground-secondary);
+}
+.footer {
+  @apply mt-auto min-h-10 flex-wrap justify-end gap-1 border-t border-border pt-2;
+}
+.status {
+  @apply mr-auto text-xs text-muted-foreground;
+}
+.status span {
+  @apply gap-1.5;
+}
+.status svg {
+  @apply shrink-0;
+  color: var(--status-green);
+}
+.warning svg {
+  color: var(--status-amber);
+}
+.preview {
+  @apply text-xs font-medium text-primary;
+}
+.cardAction {
+  @apply absolute inset-0 cursor-pointer rounded-[inherit];
+}
 .cardControl {
   @apply relative z-10;
+}
+.empty {
+  @apply flex flex-col items-center gap-3 py-12 text-sm text-muted-foreground;
+}
+.empty p {
+  @apply m-0;
+}
+.metadata {
+  @apply rounded-xl bg-muted p-3;
+}
+.metadata code {
+  @apply mt-1 select-text;
+}
+@container feature-catalog (max-width: 41rem) {
+  .toolbar > [data-slot="search-field"] {
+    @apply order-first max-w-none;
+  }
+  .filters button {
+    @apply px-2 text-xs;
+  }
 }
 
 .details {

@@ -5,7 +5,8 @@
   @apply flex flex-col gap-5;
 }
 .identity {
-  @apply flex items-center gap-3;
+  @apply flex items-center gap-3 rounded-xl bg-muted p-3;
+  overflow-wrap: anywhere;
 }
 .identity p {
   @apply m-0 mt-1 text-sm text-muted-foreground;
@@ -20,5 +21,35 @@
   @apply pt-4;
 }
 .feature {
-  @apply flex items-center gap-2 text-sm;
+  @apply flex min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm;
+  overflow-wrap: anywhere;
+}
+.feature:has(input:checked) {
+  @apply border-primary/30 bg-primary/5 text-primary;
+}
+.feature input {
+  @apply shrink-0 accent-primary;
+}
+.feature small {
+  @apply ml-auto shrink-0 text-muted-foreground;
+}
+.choices {
+  @apply grid max-h-52 gap-2 overflow-y-auto;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+}
+.choices p,
+.field p {
+  @apply m-0 text-sm text-muted-foreground;
+}
+.field legend {
+  @apply mb-2 text-sm font-medium;
+}
+.field > div[data-slot="search-field"] {
+  @apply w-full;
+}
+.customize {
+  @apply border-t border-border pt-4;
+}
+.form .customize summary {
+  @apply text-sm font-medium text-foreground;
 }

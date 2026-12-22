@@ -6,6 +6,7 @@ import { StyleUtils } from '@velaros-ai/ui/lib/styleUtils'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Label } from '@velaros-ai/ui/primitives/display/Label'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
+import { SearchField } from '@velaros-ai/ui/primitives/forms/SearchField'
 import { Select } from '@velaros-ai/ui/primitives/forms/Select'
 import { Textarea } from '@velaros-ai/ui/primitives/forms/Textarea'
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
@@ -38,16 +39,20 @@ export function PersonCreateDialog({
   onClose,
   onCreated,
 }: {
-  template: PersonTemplate
+  template: PersonTemplate | Person
   onClose(): void
   onCreated(person: Person): void
 }): ReactElement {
   const { t, locale } = useI18n()
   const fields = useId()
+  const copying = 'specialty' in template
+  const [filter, setFilter] = useState('')
   const [name, setName] = useState(() =>
-    template.origin === 'server'
-      ? DefaultPersonNames[Math.floor(Math.random() * DefaultPersonNames.length)]
-      : template.name
+    copying
+      ? t('people.copyName', { name: template.name }).slice(0, 80)
+      : template.origin === 'server'
+        ? DefaultPersonNames[Math.floor(Math.random() * DefaultPersonNames.length)]
+        : template.name
   )
   const [extraInstructions, setExtraInstructions] = useState('')
   const [responseStyle, setResponseStyle] = useState(
@@ -59,10 +64,21 @@ export function PersonCreateDialog({
   const [expanded, setExpanded] = useState(false)
   const catalog = useFeatureCatalog(expanded)
   const model = usePersonCreation(onCreated)
+  const choices = catalog.features.filter((feature) => feature.installed)
+  const missing = template.configuration.capabilities.filter(
+    (id) => !choices.some((feature) => feature.id === id)
+  )
+  const query = filter.trim().toLocaleLowerCase(locale)
+  const results = [
+    ...choices.map(({ id, name }) => ({ id, name })),
+    ...missing.map((id) => ({ id, name: id })),
+  ].filter(({ id, name }) => [id, name].join(' ').toLocaleLowerCase(locale).includes(query))
+
   return (
     <SettingsPanelDialog
       open
-      title={t('people.createMember')}
+      title={t(copying ? 'people.duplicate' : 'people.createMember')}
+      description={copying ? t('people.copyHint') : undefined}
       size="md"
       onOpenChange={(open) => {
         if (!open) onClose()
@@ -72,7 +88,7 @@ export function PersonCreateDialog({
           disabled={model.busy || !name.trim()}
           onClick={() =>
             void model.create({
-              templateId: template.id,
+              ...(copying ? { sourcePersonId: template.id } : { templateId: template.id }),
               name: name.trim(),
               extraInstructions,
               responseStyle,
@@ -88,7 +104,7 @@ export function PersonCreateDialog({
         <div className={cx('identity')}>
           <PersonAvatar seed={template.id} />
           <div>
-            <strong>{template.name}</strong>
+            <strong>{copying ? template.specialty : template.name}</strong>
             <p>{template.description}</p>
           </div>
         </div>
@@ -102,7 +118,10 @@ export function PersonCreateDialog({
             onChange={(event) => setName(event.target.value)}
           />
         </div>
-        <details onToggle={(event) => setExpanded(event.currentTarget.open)}>
+        <details
+          className={cx('customize')}
+          onToggle={(event) => setExpanded(event.currentTarget.open)}
+        >
           <summary>{t('people.personalize')}</summary>
           <div className={cx('options')}>
             <div className={cx('field')}>
@@ -132,24 +151,40 @@ export function PersonCreateDialog({
             </div>
             <fieldset className={cx('field')} disabled={model.busy}>
               <legend>{t('people.defaultFeatures')}</legend>
-              {catalog.features
-                .filter((feature) => feature.installed)
-                .map((feature) => (
-                  <label key={feature.id} className={cx('feature')}>
-                    <input
-                      type="checkbox"
-                      checked={capabilities.includes(feature.id)}
-                      onChange={(event) =>
-                        setCapabilities((current) =>
-                          event.target.checked
-                            ? [...current, feature.id]
-                            : current.filter((id) => id !== feature.id)
-                        )
-                      }
-                    />
-                    {feature.name}
-                  </label>
-                ))}
+              <SearchField
+                value={filter}
+                placeholder={t('people.findFeature')}
+                aria-label={t('people.findFeature')}
+                onChange={(event) => setFilter(event.target.value)}
+              />
+              {catalog.failed ? (
+                <Button size="sm" variant="outline" onClick={() => void catalog.refresh()}>
+                  {t('settings.featureRetry')}
+                </Button>
+              ) : catalog.loading ? (
+                <p role="status">{t('settings.featuresLoading')}</p>
+              ) : (
+                <div className={cx('choices')}>
+                  {results.map(({ id, name }) => (
+                    <label key={id} className={cx('feature')}>
+                      <input
+                        type="checkbox"
+                        checked={capabilities.includes(id)}
+                        onChange={(event) =>
+                          setCapabilities((current) =>
+                            event.target.checked
+                              ? [...current, id]
+                              : current.filter((value) => value !== id)
+                          )
+                        }
+                      />
+                      <span>{name}</span>
+                      {missing.includes(id) && <small>{t('people.missingFeature')}</small>}
+                    </label>
+                  ))}
+                  {!results.length && <p>{t('settings.featureNoResults')}</p>}
+                </div>
+              )}
             </fieldset>
           </div>
         </details>

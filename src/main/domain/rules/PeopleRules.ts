@@ -88,10 +88,11 @@ export const PersonTemplateCatalogResponseSchema = z.strictObject({
     ),
 }) satisfies z.ZodType<PersonTemplateCatalogResponse>
 
-export const PersonCloneRequestSchema = z.strictObject({
-  sourcePersonId: PersonIdSchema,
-  name: z.string().trim().min(1).max(80),
-})
+export const PersonCloneRequestSchema = PersonCreateRequestSchema.omit({ templateId: true }).extend(
+  {
+    sourcePersonId: PersonIdSchema,
+  }
+)
 
 export const PersonSchema = z.strictObject({
   id: PersonIdSchema,

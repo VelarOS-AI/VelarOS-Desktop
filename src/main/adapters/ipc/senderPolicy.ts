@@ -62,6 +62,8 @@ export const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new S
   IpcChannel.People_ListTemplates,
   IpcChannel.People_ListImportedTemplates,
   IpcChannel.People_ImportTemplate,
+  IpcChannel.People_Skills,
+  IpcChannel.People_Clone,
   IpcChannel.People_Create,
   IpcChannel.Features_Install,
   IpcChannel.Features_CancelInstall,

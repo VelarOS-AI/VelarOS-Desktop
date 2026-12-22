@@ -18,6 +18,8 @@ interface PeopleProfileProps {
   specialty: string
   description: string
   instructions: string
+  tags: readonly string[]
+  overview?: ReactNode
   avatar?: ReactNode
   actions: ReactNode
   backLabel: string
@@ -32,6 +34,8 @@ export function PeopleProfile({
   specialty,
   description,
   instructions,
+  tags,
+  overview,
   avatar,
   actions,
   backLabel,
@@ -73,7 +77,15 @@ export function PeopleProfile({
             </div>
           </div>
           <DialogDescription className={styles.profileDescription}>{description}</DialogDescription>
+          {!body && tags.length > 0 && (
+            <div className={styles.tags}>
+              {tags.map((tag) => (
+                <span key={tag}>{tag}</span>
+              ))}
+            </div>
+          )}
         </header>
+        {!body && overview}
         {body ??
           (instructions.trim() && (
             <Streamdown mode="static" controls={false} className={styles.methodology}>

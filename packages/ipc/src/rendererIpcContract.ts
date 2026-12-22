@@ -98,6 +98,7 @@ import type {
 } from './desktopMemoryContracts'
 import type {
   Person,
+  PersonCloneRequest,
   PersonCreateRequest,
   PersonTemplate,
   PersonTemplateImportRequest,
@@ -182,6 +183,8 @@ interface RendererIpcMethodTable {
   listPersonTemplates: () => Promise<Result<readonly PersonTemplate[]>>
   listImportedPersonTemplates: () => Promise<Result<readonly PersonTemplate[]>>
   importPersonTemplate: (request: PersonTemplateImportRequest) => Promise<Result<PersonTemplate>>
+  listPersonSkills: (personId: string) => Promise<Result<readonly string[]>>
+  clonePerson: (request: PersonCloneRequest) => Promise<Result<Person>>
   createPerson: (request: PersonCreateRequest) => Promise<Result<Person>>
   onPeopleChanged: (listener: () => void) => () => void
   getUpdateState: () => Promise<Result<DesktopUpdateState>>
@@ -424,6 +427,8 @@ export interface RendererIpcApi {
     | 'listPersonTemplates'
     | 'listImportedPersonTemplates'
     | 'importPersonTemplate'
+    | 'clonePerson'
+    | 'listPersonSkills'
     | 'createPerson'
     | 'onPeopleChanged'
   >

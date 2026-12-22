@@ -13,6 +13,7 @@ export function useFeatureCatalog(enabled = true) {
   const { locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const localeLatest = useLatest(locale)
   const [features, setFeatures] = useState<readonly DesktopFeature[]>([])
+  const [failed, setFailed] = useState(false)
   const [loading, setLoading] = useState(true)
   const revision = useRef(0)
   const mounted = useRef(false)
@@ -29,9 +30,15 @@ export function useFeatureCatalog(enabled = true) {
     const current = ++revision.current
     try {
       const records = Result.unwrap(await rendererIpc.settings.listFeatures())
-      if (mounted.current && current === revision.current) setFeatures(records)
+      if (mounted.current && current === revision.current) {
+        setFeatures(records)
+        setFailed(false)
+      }
     } catch (error) {
-      if (mounted.current && current === revision.current) showError(error)
+      if (mounted.current && current === revision.current) {
+        setFailed(true)
+        showError(error)
+      }
     } finally {
       if (mounted.current && current === revision.current) setLoading(false)
     }
@@ -46,5 +53,5 @@ export function useFeatureCatalog(enabled = true) {
       release()
     }
   }, [enabled, refresh])
-  return { features, loading: enabled && loading, refresh, showError, mounted }
+  return { features, failed, loading: enabled && loading, refresh, showError, mounted }
 }

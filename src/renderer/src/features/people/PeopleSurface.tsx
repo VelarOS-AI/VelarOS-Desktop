@@ -1,23 +1,29 @@
 // 人才中心统一呈现本机成员和公开岗位，成员创建后直接打开对应档案。
-import { type ReactElement, useRef, useState } from 'react'
-import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight'
+import { type ReactElement, useId, useRef, useState } from 'react'
+import { BrainIcon } from '@phosphor-icons/react/dist/csr/Brain'
+import { UserPlusIcon } from '@phosphor-icons/react/dist/csr/UserPlus'
+import { StackIcon } from '@phosphor-icons/react/dist/csr/Stack'
 import { ChatCircleIcon } from '@phosphor-icons/react/dist/csr/ChatCircle'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
-import { UsersThreeIcon } from '@phosphor-icons/react/dist/csr/UsersThree'
 import { useSearchParams } from 'react-router-dom'
 
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Empty } from '@velaros-ai/ui/primitives/display/Empty'
+import { Label } from '@velaros-ai/ui/primitives/display/Label'
 import { Spin } from '@velaros-ai/ui/primitives/display/Spin'
+import { Select } from '@velaros-ai/ui/primitives/forms/Select'
 import { SearchField } from '@velaros-ai/ui/primitives/forms/SearchField'
 import { Tabs, TabsContent } from '@velaros-ai/ui/primitives/layout/Tabs'
 
 import { PageTabsHeader } from '@/components/shell/PageTabsHeader'
+import { useFeatureCatalog } from '@/features/features/useFeatureCatalog'
 import { MemoryPanel } from '@/features/memory/MemoryPanel'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
 
+import { MemberOverview } from './MemberOverview'
 import { PeopleProfile } from './PeopleProfile'
+import { PersonCreateDialog } from './PersonCreateDialog'
 import { PersonAvatar } from './PersonAvatar'
 import { TalentLibrary } from './TalentLibrary'
 import { usePeople } from './usePeople'
@@ -38,19 +44,40 @@ export function PeopleSurface({ onStartConversation }: PeopleSurfaceProps): Reac
   const library = usePersonTemplates(isLibrary)
   const active = isLibrary ? library : members
   const loaded = isLibrary ? library.templates !== null : members.people !== null
+  const [copying, setCopying] = useState(false)
+  const sortId = useId()
+  const [sort, setSort] = useState('newest')
   const [memberQuery, setMemberQuery] = useState('')
   const [memberId, setMemberId] = useState<Nullable<string>>(null)
   const [memoryOpen, setMemoryOpen] = useState(false)
   const memberOpener = useRef<HTMLButtonElement>(null)
   const memberSearch = useRef<HTMLInputElement>(null)
   const people = members.people ?? []
+  const catalog = useFeatureCatalog(!isLibrary && people.length > 0)
+  const features = new Map(catalog.features.map((feature) => [feature.id, feature]))
   const query = memberQuery.trim().toLocaleLowerCase(locale)
   const visiblePeople = people.filter((person) =>
-    [person.name, person.specialty, person.description, ...person.tags]
+    [
+      person.name,
+      person.specialty,
+      person.description,
+      ...person.tags,
+      ...person.configuration.capabilities.flatMap((id) => [id, features.get(id)?.name]),
+    ]
       .join(' ')
       .toLocaleLowerCase(locale)
       .includes(query)
   )
+  visiblePeople.sort((a, b) => {
+    switch (sort) {
+      case 'name':
+        return a.name.localeCompare(b.name, locale)
+      case 'specialty':
+        return a.specialty.localeCompare(b.specialty, locale)
+      default:
+        return b.createdAt - a.createdAt
+    }
+  })
   const member = isLibrary ? undefined : people.find((person) => person.id === memberId)
 
   const changeView = (value: string): void => {
@@ -60,7 +87,16 @@ export function PeopleSurface({ onStartConversation }: PeopleSurfaceProps): Reac
 
   const closeMember = (): void => {
     setMemoryOpen(false)
+    setCopying(false)
     setMemberId(null)
+  }
+
+  const showCreated = (id: string) => {
+    memberOpener.current = null
+    setCopying(false)
+    setMemberQuery('')
+    setMemberId(id)
+    if (isLibrary) changeView('members')
   }
 
   return (
@@ -103,15 +139,34 @@ export function PeopleSurface({ onStartConversation }: PeopleSurfaceProps): Reac
                       aria-label={t('people.searchMembers')}
                     />
                   </div>
-                  <Button variant="outline" onClick={() => changeView('library')}>
+                  <Label htmlFor={sortId} className={styles.visuallyHidden}>
+                    {t('people.memberSort')}
+                  </Label>
+                  <Select
+                    id={sortId}
+                    value={sort}
+                    onChange={setSort}
+                    options={[
+                      { value: 'newest', label: t('people.newest') },
+                      { value: 'name', label: t('people.byName') },
+                      { value: 'specialty', label: t('people.bySpecialty') },
+                    ]}
+                  />
+                  <Button onClick={() => changeView('library')}>
+                    <UserPlusIcon size={16} aria-hidden="true" />
                     {t('people.recruit')}
                   </Button>
                 </div>
               )}
+              {people.length > 0 && (
+                <p role="status" className={styles.results}>
+                  {t('people.memberResults', { count: visiblePeople.length })}
+                </p>
+              )}
               {visiblePeople.length > 0 ? (
                 <ul className={styles.members} aria-label={t('people.members')}>
                   {visiblePeople.map((person) => (
-                    <li key={person.id}>
+                    <li key={person.id} className={styles.memberCard}>
                       <Button
                         variant="ghost"
                         className={styles.memberRow}
@@ -122,13 +177,39 @@ export function PeopleSurface({ onStartConversation }: PeopleSurfaceProps): Reac
                           setMemberId(person.id)
                         }}
                       >
-                        <PersonAvatar seed={person.id} size="md" />
-                        <span className={styles.memberIdentity}>
-                          <strong>{person.name}</strong>
-                          <span>{person.specialty}</span>
+                        <span className={styles.memberTop}>
+                          <PersonAvatar seed={person.id} size="lg" />
+                          <span className={styles.memberIdentity}>
+                            <strong>{person.name}</strong>
+                            <span>{person.specialty}</span>
+                          </span>
                         </span>
-                        <CaretRightIcon size={16} aria-hidden="true" />
+                        <span className={styles.cardDescription}>{person.description}</span>
+                        <span className={styles.tags}>
+                          {person.tags.slice(0, 3).map((tag) => (
+                            <span key={tag}>{tag}</span>
+                          ))}
+                        </span>
                       </Button>
+                      <div className={styles.memberFooter}>
+                        <span>
+                          <StackIcon size={15} aria-hidden="true" />
+                          {person.configuration.capabilities.length
+                            ? t('people.featureCount', {
+                                count: person.configuration.capabilities.length,
+                              })
+                            : t('people.noDefaults')}
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label={t('people.talkTo', { name: person.name })}
+                          onClick={() => onStartConversation(person.id)}
+                        >
+                          <ChatCircleIcon size={16} aria-hidden="true" />
+                          {t('people.chat')}
+                        </Button>
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -140,7 +221,11 @@ export function PeopleSurface({ onStartConversation }: PeopleSurfaceProps): Reac
                     people.length ? (
                       <MagnifyingGlassIcon size={24} aria-hidden="true" />
                     ) : (
-                      <UsersThreeIcon size={24} aria-hidden="true" />
+                      <span className={styles.portraits}>
+                        {['a', 'b', 'c'].map((seed) => (
+                          <PersonAvatar key={seed} seed={seed} size="lg" />
+                        ))}
+                      </span>
                     )
                   }
                   title={
@@ -166,16 +251,7 @@ export function PeopleSurface({ onStartConversation }: PeopleSurfaceProps): Reac
           )}
         </TabsContent>
         <TabsContent value="library" forceMount className={styles.content}>
-          <TalentLibrary
-            active={isLibrary}
-            library={library}
-            onCreated={(personId) => {
-              memberOpener.current = null
-              setMemberQuery('')
-              setMemberId(personId)
-              changeView('members')
-            }}
-          />
+          <TalentLibrary active={isLibrary} library={library} onCreated={showCreated} />
         </TabsContent>
       </Tabs>
       {member && (
@@ -186,12 +262,22 @@ export function PeopleSurface({ onStartConversation }: PeopleSurfaceProps): Reac
           description={member.description}
           instructions={member.configuration.instructions}
           avatar={<PersonAvatar seed={member.id} size="lg" />}
+          tags={member.tags}
+          overview={
+            <MemberOverview
+              member={member}
+              features={features}
+              catalog={catalog}
+              onCopy={() => setCopying(true)}
+            />
+          }
           backLabel={t('people.backToMembers')}
           onClose={closeMember}
           onReturnFocus={() => (memberOpener.current ?? memberSearch.current)?.focus()}
           actions={
             <>
               <Button variant="outline" onClick={() => setMemoryOpen((open) => !open)}>
+                <BrainIcon size={16} aria-hidden="true" />
                 {t(memoryOpen ? 'people.memory.backToProfile' : 'people.memory.view')}
               </Button>
               <Button onClick={() => onStartConversation(member.id)}>
@@ -209,7 +295,15 @@ export function PeopleSurface({ onStartConversation }: PeopleSurfaceProps): Reac
               />
             ) : null
           }
-        />
+        >
+          {copying && (
+            <PersonCreateDialog
+              template={member}
+              onClose={() => setCopying(false)}
+              onCreated={(person) => showCreated(person.id)}
+            />
+          )}
+        </PeopleProfile>
       )}
     </main>
   )

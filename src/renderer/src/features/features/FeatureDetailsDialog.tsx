@@ -6,11 +6,11 @@ import { Streamdown } from 'streamdown'
 import { StyleUtils } from '@velaros-ai/ui/lib/styleUtils'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
-import { SettingsStatus } from '@velaros-ai/ui/product/layout/Settings'
 
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
 
+import { FeatureIcon, featureSource } from './FeatureIcon'
 import { useFeatureInstructions } from './useFeatureInstructions'
 
 import styles from '@/styles/features/FeatureSettingsSection.module.css'
@@ -33,16 +33,20 @@ export function FeatureDetailsDialog({
         if (!open) onClose()
       }}
       title={feature.name}
-      titleAddon={
-        feature.builtin && (
-          <SettingsStatus tone="info">{t('settings.featureOfficial')}</SettingsStatus>
-        )
-      }
       description={feature.description}
       size="lg"
       chroming="soft"
     >
       <div className={cx('details')}>
+        <div className={cx('metadata')}>
+          <FeatureIcon feature={feature} />
+          <div>
+            <strong>
+              {featureSource(feature, t)} · {feature.version}
+            </strong>
+            <code aria-label={t('settings.featureId')}>{feature.id}</code>
+          </div>
+        </div>
         {!!feature.prompt && (
           <section>
             <h3>{t('settings.featureSuggestedTask')}</h3>

@@ -70,8 +70,34 @@ window.teamUiProof = {
       if (templatesUnavailable) throw Error('服务器人才库暂时不可用。')
       return Result.ok(structuredClone(ServerPersonTemplates))
     }
+    if (kind === 'people.skills') return Result.ok(['核验资料来源'])
+    if (kind === 'features.read') return Result.ok('对比原始资料。')
+    if (kind === 'people.clone') {
+      const original = people.find((person) => person.id === request.sourcePersonId)
+      const copied = {
+        ...original,
+        id: crypto.randomUUID(),
+        name: request.name,
+        configuration: { ...original.configuration, capabilities: request.capabilities },
+      }
+      people.push(copied)
+      emit('people')
+      return Result.ok(structuredClone(copied))
+    }
     if (kind === 'features.list')
-      return Result.ok([{ id: 'sample-feature', name: '资料整理', installed: true }])
+      return Result.ok([
+        {
+          id: 'sample-feature',
+          name: '资料整理',
+          installed: true,
+          generation: 'fixture',
+          version: '1.0.0',
+          diagnostics: [],
+          toolDependencies: [],
+          source: 'native',
+          description: '整理资料',
+        },
+      ])
     if (kind === 'memory.entries') {
       const person = people.find((candidate) => candidate.id === request.personId)
       const source = `local:${person.id}`

@@ -1,5 +1,5 @@
 // 服务器简历只读发布，已招募人员在本地保存独立快照不依赖账号登录。
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -89,6 +89,43 @@ test('服务器故障不阻断本地成员读取、选择或复制，也不回�
   ).rejects.toMatchObject({ code: 'NETWORK' })
   expect(await readFile(file, 'utf8')).toBe('{obsolete local templates')
   expect(await f.service.list()).toHaveLength(2)
+})
+
+test('档案只提供当前成员的仓库技能摘要，不带路径和正文', async () => {
+  const f = await fixture()
+  const directory = join(f.root, 'reviewer')
+  const skill = join(directory, '.agents', 'skills', 'review')
+  await mkdir(skill, { recursive: true })
+  await writeFile(join(directory, 'README.md'), 'Review workflow')
+  await writeFile(
+    join(skill, 'SKILL.md'),
+    '---\nname: review\ndescription: 核验资料来源\n---\nPRIVATE_BODY'
+  )
+  const template = await f.service.importTemplate({ source: 'local', directory })
+  const person = await f.service.create({ templateId: template.id, name: '审阅' })
+  expect(await f.service.skills(person.id)).toEqual(['review · 核验资料来源'])
+  const other = await f.service.create({ templateId: f.template.id, name: '其他' })
+  expect(await f.service.skills(other.id)).toEqual([])
+})
+
+test('复制成员可独立调整表达、补充要求和默认能力，保留原成员记录', async () => {
+  const f = await fixture()
+  const source = await f.service.create({ templateId: f.template.id, name: '原成员' })
+  f.disconnect()
+  const copy = await f.service.clone({
+    sourcePersonId: source.id,
+    name: '副本',
+    responseStyle: 'detailed',
+    extraInstructions: '先列数据来源',
+    capabilities: ['audit', 'audit'],
+  })
+  expect(copy.id).not.toBe(source.id)
+  expect(copy.configuration.instructions).toBe(
+    source.configuration.instructions + '\n\n先列数据来源'
+  )
+  expect(copy.configuration.capabilities).toEqual(['audit'])
+  expect(copy.configuration.preferences.responseStyle).toBe('detailed')
+  expect(await f.service.get(source.id)).toEqual(source)
 })
 
 test('服务器更新与下架只影响后续招募，已有成员不跟随修改', async () => {

@@ -111,6 +111,8 @@ export enum IpcChannel {
   People_ListImportedTemplates = 'people:list-imported-templates',
   People_ImportTemplate = 'people:import-template',
   People_Create = 'people:create',
+  People_Skills = 'people:skills',
+  People_Clone = 'people:clone',
   People_Changed = 'people:changed',
 
   // 长期记忆

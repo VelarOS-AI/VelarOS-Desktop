@@ -48,15 +48,15 @@ window.featureRemovalProof = {
     listeners.add(listener)
     return () => listeners.delete(listener)
   },
-  mount() {
+  mount(locale = 'en-US') {
     root = createRoot(document.getElementById('root'))
     flushSync(() =>
       root.render(
         <I18nContext.Provider
           value={{
-            locale: 'en-US',
+            locale,
             setLocale: async () => {},
-            t: (key, params) => translateMessage('en-US', key, params),
+            t: (key, params) => translateMessage(locale, key, params),
           }}
         >
           <FeatureSettingsSection />

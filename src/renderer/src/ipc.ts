@@ -192,6 +192,8 @@ export const rendererIpc = {
     listPersonTemplates: () => invokeIpc(IpcChannel.People_ListTemplates),
     listImportedPersonTemplates: () => invokeIpc(IpcChannel.People_ListImportedTemplates),
     importPersonTemplate: (request) => invokeIpc(IpcChannel.People_ImportTemplate, request),
+    listPersonSkills: (personId) => invokeIpc(IpcChannel.People_Skills, personId),
+    clonePerson: (request) => invokeIpc(IpcChannel.People_Clone, request),
     createPerson: (request) => invokeIpc(IpcChannel.People_Create, request),
     onPeopleChanged: (listener) => onIpc(IpcChannel.People_Changed, listener),
   },

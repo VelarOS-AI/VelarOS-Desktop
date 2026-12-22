@@ -52,16 +52,18 @@ export interface PersonTemplateCatalogResponse {
   readonly templates: readonly PersonTemplate[]
 }
 
-export interface PersonCreateRequest {
-  templateId: PersonTemplateId
+interface PersonOptions {
   name: string
   extraInstructions?: string
   responseStyle?: PersonConfiguration['preferences']['responseStyle']
   capabilities?: readonly string[]
 }
 
+export interface PersonCreateRequest extends PersonOptions {
+  templateId: PersonTemplateId
+}
+
 /** 复制创建配置，生成独立人员及空记忆主体；不表示经验复制。 */
-export interface PersonCloneRequest {
+export interface PersonCloneRequest extends PersonOptions {
   sourcePersonId: string
-  name: string
 }

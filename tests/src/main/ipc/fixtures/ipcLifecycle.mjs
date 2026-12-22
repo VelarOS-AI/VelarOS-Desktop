@@ -1119,6 +1119,8 @@ if (process.argv[2] === 'people') {
     listTemplates: async () => [template],
     listImportedTemplates: async () => [],
     importTemplate: async (request) => { imports.push(request); return { ...template, origin: request.source } },
+    skills: async (id) => {assert.equal(id,person.id);return ['Review']},
+    clone: async (request) => { calls.push(request); return {...person, name: request.name} },
     create: async (request) => { calls.push(request); return person },
   })] }).register()
   try {
@@ -1130,6 +1132,17 @@ if (process.argv[2] === 'people') {
     assert.deepEqual(created, { ok: true, data: person })
     assert.deepEqual(calls, [{ templateId: template.id, name: 'Analyst' }])
     assert.deepEqual(changes, [[IpcChannel.People_Changed, undefined]])
+    const skills=handlers.get(IpcChannel.People_Skills)
+    assert.equal((await skills(trusted,'bad-id')).ok,false)
+    assert.equal((await skills(event('https://evil.example'),person.id)).ok,false)
+    assert.deepEqual((await skills(trusted,person.id)).data,['Review'])
+    const clone=handlers.get(IpcChannel.People_Clone)
+    const copy={name:'New',sourcePersonId:person.id,capabilities:['office']}
+    assert.equal((await clone(event('https://evil.example'),copy)).ok,false)
+    assert.equal((await clone(trusted,{...copy,templateId:template.id})).ok,false)
+    assert.equal((await clone(trusted,copy)).data.name,copy.name)
+    assert.deepEqual(calls.at(-1),copy)
+    assert.equal(changes.length,2)
     assert.equal((await handlers.get(IpcChannel.People_List)(event('https://evil.example'))).ok, false)
     assert.equal((await handlers.get(IpcChannel.People_ListTemplates)(event('https://evil.example'))).ok, false)
     assert.deepEqual(await handlers.get(IpcChannel.People_List)(trusted), { ok: true, data: [] })
@@ -1149,6 +1162,8 @@ if (process.argv[2] === 'people') {
       IpcChannel.People_ListImportedTemplates,
       IpcChannel.People_ImportTemplate,
       IpcChannel.People_Create,
+      IpcChannel.People_Skills,
+      IpcChannel.People_Clone,
     ].sort())
   } finally {
     release()

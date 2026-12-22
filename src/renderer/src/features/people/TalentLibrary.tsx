@@ -20,6 +20,7 @@ import { useI18n } from '@/i18n/core/I18nContext'
 import type { MessageKey } from '@/i18n/messages'
 
 import { PeopleProfile } from './PeopleProfile'
+import { SpecialtyIcon } from './SpecialtyIcon'
 import { PersonCreateDialog } from './PersonCreateDialog'
 import { PersonTemplateCreate } from './PersonTemplateCreate'
 import type { usePersonTemplates } from './usePersonTemplates'
@@ -150,7 +151,21 @@ export function TalentLibrary({
                       setAdding(false)
                     }}
                   >
-                    <span className={styles.cardCategory}>
+                    <span className={styles.memberTop}>
+                      <SpecialtyIcon profile={template} />
+                      <span className={styles.memberIdentity}>
+                        <strong>{template.name}</strong>
+                        <span>{template.categoryPath.join(' / ')}</span>
+                      </span>
+                      <ArrowUpRightIcon className={styles.cardArrow} size={16} aria-hidden="true" />
+                    </span>
+                    <span className={styles.cardDescription}>{template.description}</span>
+                    <span className={styles.profileMeta}>
+                      <span className={styles.tags}>
+                        {template.tags.slice(0, 3).map((tag) => (
+                          <span key={tag}>{tag}</span>
+                        ))}
+                      </span>
                       <span
                         className={styles.sourceBadge}
                         id={sourceId}
@@ -160,11 +175,7 @@ export function TalentLibrary({
                         <SourceIcon size={14} aria-hidden="true" />
                         <span className={styles.visuallyHidden}>{sourceLabel}</span>
                       </span>
-                      {template.categoryPath.join(' / ')}
                     </span>
-                    <strong>{template.name}</strong>
-                    <span className={styles.cardDescription}>{template.description}</span>
-                    <ArrowUpRightIcon className={styles.cardArrow} size={16} aria-hidden="true" />
                   </Button>
                 </li>
               )
@@ -201,6 +212,8 @@ export function TalentLibrary({
         <PeopleProfile
           key={profile.id}
           name={profile.name}
+          tags={profile.tags}
+          avatar={<SpecialtyIcon profile={profile} />}
           specialty={profile.categoryPath.join(' / ')}
           description={profile.description}
           instructions={

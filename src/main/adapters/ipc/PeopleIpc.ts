@@ -8,7 +8,13 @@ import { typedIpc } from './IpcTransport'
 
 type PeopleIpcService = Pick<
   PeopleServiceApi,
-  'list' | 'listTemplates' | 'listImportedTemplates' | 'importTemplate' | 'create'
+  | 'list'
+  | 'listTemplates'
+  | 'listImportedTemplates'
+  | 'importTemplate'
+  | 'create'
+  | 'clone'
+  | 'skills'
 >
 
 class PeopleIpc extends IpcEndpoint implements IpcAdapter {
@@ -25,6 +31,12 @@ class PeopleIpc extends IpcEndpoint implements IpcAdapter {
     this.handleResult(IpcChannel.People_ImportTemplate, (_event, request) =>
       this.people.importTemplate(request)
     )
+    this.handleResult(IpcChannel.People_Skills, (_event, personId) => this.people.skills(personId))
+    this.handleResult(IpcChannel.People_Clone, async (_event, request) => {
+      const person = await this.people.clone(request)
+      typedIpc.renderer.broadcast(IpcChannel.People_Changed, undefined)
+      return person
+    })
     this.handleResult(IpcChannel.People_Create, async (_event, request) => {
       const person = await this.people.create(request)
       typedIpc.renderer.broadcast(IpcChannel.People_Changed, undefined)

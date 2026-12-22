@@ -5,7 +5,8 @@
   container: talent-center / inline-size;
 }
 .workspace {
-  @apply mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col;
+  @apply mx-auto flex h-full min-h-0 w-full flex-col;
+  max-width: 62rem;
 }
 .header {
   @apply shrink-0 border-b border-border pb-5 pt-7;
@@ -50,78 +51,173 @@
   @apply max-w-full;
 }
 .results {
-  @apply m-0 mb-2 shrink-0 text-sm text-muted-foreground;
+  @apply m-0 mb-3 shrink-0 text-sm text-muted-foreground;
 }
 .profiles,
 .members {
   @apply m-0 min-h-0 list-none overflow-y-auto overscroll-contain p-0 pb-6;
   scrollbar-gutter: stable;
 }
-.profiles {
-  @apply grid content-start grid-cols-2 gap-3;
+.profiles,
+.members {
+  @apply grid content-start gap-4;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
 }
 .profiles li,
 .members li {
   @apply min-w-0;
 }
-.profileCard.profileCard {
-  @apply relative flex h-full min-h-28 w-full flex-col items-start justify-start gap-1.5 whitespace-normal rounded-xl border border-border bg-background p-4 text-start font-normal text-foreground;
+.profileCard.profileCard,
+.memberCard {
+  @apply relative flex h-full min-w-0 w-full flex-col items-start justify-start gap-3 whitespace-normal rounded-xl border border-border bg-background p-5 text-start font-normal text-foreground transition-colors;
   overflow-wrap: anywhere;
 }
-.profileCard.profileCard:hover,
-.profileCard.profileCard:focus-visible {
-  @apply border-primary/45 bg-primary/5;
+.memberCard {
+  @apply gap-0 p-0;
 }
-.profileCard:focus-visible {
+.memberRow.memberRow {
+  @apply flex h-auto w-full min-w-0 flex-1 flex-col items-start justify-start gap-3 whitespace-normal rounded-t-xl bg-transparent p-5 text-start font-normal;
+}
+.profileCard.profileCard:hover,
+.profileCard.profileCard:focus-visible,
+.memberCard:hover,
+.memberCard:focus-within {
+  @apply border-primary/35 bg-primary/[0.025];
+}
+.profileCard:focus-visible,
+.memberRow:focus-visible {
   @apply -outline-offset-2;
 }
-.cardCategory {
-  @apply flex max-w-full flex-wrap items-center gap-2 pr-6 text-xs font-medium leading-5 text-muted-foreground;
+.memberTop,
+.profileMeta,
+.memberFooter {
+  @apply flex w-full min-w-0 items-center gap-3;
+}
+.specialty {
+  @apply inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary;
+}
+.profileCard .specialty > svg {
+  @apply size-6;
+}
+.specialty[data-category="产品"],
+.specialty[data-category="设计"] {
+  color: var(--status-violet);
+  background: var(--status-violet-soft);
+}
+.specialty[data-category="开发"],
+.specialty[data-category="数据"] {
+  color: var(--status-teal);
+  background: var(--status-teal-soft);
+}
+.specialty[data-category="内容"],
+.specialty[data-category="研究"] {
+  color: var(--status-slate);
+  background: var(--status-slate-soft);
+}
+.specialty[data-category="质量"] {
+  color: var(--status-amber);
+  background: var(--status-amber-soft);
+}
+.memberTop img {
+  @apply size-12;
+}
+.memberIdentity {
+  @apply flex min-w-0 flex-1 flex-col gap-0.5;
+  overflow-wrap: anywhere;
+}
+.memberIdentity strong {
+  @apply line-clamp-2 text-base font-semibold leading-snug text-foreground;
+}
+.memberIdentity > span {
+  @apply line-clamp-1 text-sm font-normal leading-5 text-muted-foreground;
+}
+.cardArrow {
+  @apply shrink-0 self-start text-muted-foreground;
+}
+.cardDescription {
+  @apply line-clamp-2 w-full text-sm leading-6;
+  overflow-wrap: anywhere;
+  color: var(--foreground-secondary);
+}
+.profileMeta,
+.memberFooter {
+  @apply mt-auto justify-between;
+}
+.memberFooter {
+  @apply gap-1 border-t border-border py-2 pl-5 pr-3;
+}
+.memberFooter > span {
+  @apply inline-flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground;
+}
+.memberFooter button {
+  @apply shrink-0 text-primary;
+}
+.tags {
+  @apply mt-auto flex min-w-0 max-w-full flex-wrap gap-1.5;
+}
+.tags:empty {
+  display: none;
+}
+.tags > span {
+  @apply min-w-0 truncate rounded-md bg-muted px-2 py-1 text-xs font-normal leading-4;
+  color: var(--foreground-secondary);
 }
 .sourceBadge {
-  @apply inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-muted-foreground;
+  @apply ml-auto inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground;
 }
 .sourceBadge[data-origin="server"] {
-  @apply border-primary/20 bg-primary/5 text-primary;
+  color: var(--status-slate);
+  background: var(--status-slate-soft);
 }
 .sourceBadge[data-origin="github"] {
   @apply text-foreground;
 }
-.profileCard strong {
-  @apply max-w-full text-base font-semibold leading-snug;
+.portraits {
+  @apply flex items-center justify-center pb-3;
 }
-.cardDescription {
-  @apply max-w-full text-sm leading-6 text-muted-foreground;
+.portraits img {
+  @apply -mx-1.5 size-14 ring-4 ring-background;
 }
-.cardArrow {
-  @apply pointer-events-none absolute right-4 top-4 text-muted-foreground;
+.portraits img:nth-child(2) {
+  @apply relative z-10 -translate-y-2;
 }
-.profileCard:hover .cardArrow,
-.profileCard:focus-visible .cardArrow {
-  @apply text-primary;
+.memberInfo {
+  @apply flex shrink-0 flex-col items-start gap-4 border-b border-border px-6 py-5;
 }
-.members {
-  @apply grid content-start gap-3;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+.memberInfo dl {
+  @apply m-0 grid w-full grid-cols-2 gap-4;
 }
-.members li {
-  @apply w-full max-w-80;
+.memberInfo dl div:last-child {
+  @apply col-span-full;
 }
-.memberRow.memberRow {
-  @apply h-full min-h-16 w-full justify-start gap-3 rounded-xl border border-border px-3 py-2 text-start;
+.memberInfo dt {
+  @apply text-xs text-muted-foreground;
 }
-.memberRow > svg:last-child {
-  @apply shrink-0 text-muted-foreground;
-}
-.memberIdentity {
-  @apply flex min-w-0 flex-1 flex-col gap-0.5 whitespace-normal;
+.memberInfo dd {
+  @apply m-0 mt-1 flex flex-wrap gap-2 text-sm;
   overflow-wrap: anywhere;
 }
-.memberIdentity strong {
-  @apply text-sm font-semibold leading-5 text-foreground;
+.featureName {
+  @apply inline-flex max-w-full items-center gap-2 rounded-md bg-primary/5 px-2 py-1 text-xs text-primary;
 }
-.memberIdentity > span {
-  @apply text-sm font-normal leading-5 text-muted-foreground;
+.featureName:is(button) {
+  @apply cursor-pointer hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring;
+}
+.memberInfo details {
+  @apply w-full text-sm;
+}
+.memberInfo summary {
+  @apply cursor-pointer font-medium;
+}
+.memberInfo ul {
+  @apply m-0 mt-2 grid max-h-52 list-none gap-2 overflow-y-auto rounded-lg bg-muted p-3;
+  overflow-wrap: anywhere;
+}
+.memberInfo li {
+  @apply text-xs leading-5;
+}
+.featureName small {
+  @apply shrink-0 text-xs text-muted-foreground;
 }
 .empty.empty {
   @apply min-h-0 flex-1 overflow-y-auto;
@@ -137,6 +233,7 @@
 }
 .profileHeader {
   @apply flex shrink-0 flex-col items-start gap-4 border-b border-border px-6 pb-6 pt-4;
+  background: linear-gradient(135deg, var(--accent), var(--background) 75%);
 }
 .profileToolbar {
   @apply flex w-full flex-wrap items-center justify-between gap-2;
@@ -200,10 +297,18 @@
   }
 }
 @container talent-center (max-width: 600px) {
+  .toolbar .memberSearch,
+  .toolbar .search {
+    @apply basis-full max-w-full;
+  }
+  .toolbar > button:last-child {
+    @apply ml-auto;
+  }
   .header {
     @apply gap-3 pb-4 pt-5;
   }
-  .profiles {
+  .profiles,
+  .members {
     @apply grid-cols-1;
   }
 }
