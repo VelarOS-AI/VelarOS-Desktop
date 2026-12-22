@@ -14,10 +14,6 @@
       <stop stop-color="#102346" />
       <stop offset="1" stop-color="#0b2d80" stop-opacity=".25" />
     </linearGradient>
-    <linearGradient id="reflection" x1="0" y1="0" x2="0" y2="1">
-      <stop stop-color="#bfd9ff" stop-opacity=".65" />
-      <stop offset="1" stop-color="#719ae8" stop-opacity=".16" />
-    </linearGradient>
     <linearGradient id="hull" x1=".12" y1=".6" x2="1" y2=".45">
       <stop stop-color="#111a2c" />
       <stop offset=".5" stop-color="#142544" />
@@ -26,10 +22,8 @@
   </defs>
   <rect x="44" y="44" width="424" height="424" rx="92" fill="#f8f8f7" />
   <rect x="62" y="62" width="388" height="388" rx="78" fill="none" stroke="url(#frame)" stroke-width="8" />
-  <path d="M219 136V330" stroke="#141e30" stroke-width="21" stroke-linecap="round" />
-  <path d="M240 146C320 166 380 206 400 256C340 276 290 306 240 356Z" fill="url(#sail)" />
-  <path d="M240 356C290 306 340 276 400 256C327 268 278 294 240 356Z" fill="url(#hem)" />
-  <path d="M269 176C270 167 283 169 282 178C278 223 268 280 248 326C260 274 265 218 269 176Z" fill="url(#reflection)" />
-  <path d="M140 326H364L324 376H180Z" fill="url(#hull)" />
-  <path d="M186 345H318" stroke="#9fbeef" stroke-opacity=".42" stroke-width="10" stroke-linecap="round" />
+  <path d="M228 134L208 341" stroke="#141e30" stroke-width="21" stroke-linecap="round" />
+  <path d="M250 144C323 156 384 192 404 248C328 262 274 300 229 357Z" fill="url(#sail)" />
+  <path d="M229 357C274 300 328 262 404 248C319 254 266 284 229 357Z" fill="url(#hem)" />
+  <path d="M131 332C214 336 302 330 384 305Q362 346 323 368Q257 382 180 376Z" fill="url(#hull)" />
 </svg>
