@@ -3,6 +3,32 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.43",
+      "releasedAt": "2026-12-22",
+      "title": {
+        "zh": "人才目录、能力安装和记忆设置",
+        "en": "People catalog, capability installation, and memory settings"
+      },
+      "added": {
+        "zh": [
+          "云端人才目录支持头像，招募后的成员保留可离线使用的资料。",
+          "更新能力安装和记忆设置。"
+        ],
+        "en": [
+          "Cloud profiles support portraits, and recruited members retain offline profile snapshots.",
+          "Updates capability installation and memory settings."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "统一归档页空状态和人才中心页头的样式。"
+        ],
+        "en": [
+          "Aligns the archive empty state and People page header with the app style."
+        ]
+      }
+    },
+    {
       "version": "0.3.42",
       "releasedAt": "2026-12-22",
       "title": {
