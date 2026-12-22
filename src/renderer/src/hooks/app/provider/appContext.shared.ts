@@ -8,10 +8,9 @@ import type { AppLocale } from '@velaros/ipc/protocol'
 
 import type { AppError } from '@velaros-ai/velaros/core/error'
 import type { Result } from '@velaros-ai/velaros/core/result'
-import type {
-  AgentProviderRuntimeConfig,
-  OpenRouterRoutingConfig,
-} from '@velaros-ai/velaros/model/contracts'
+import type { OpenRouterRoutingConfig } from '@velaros-ai/velaros/model/contracts'
+
+import type { ProviderConnection } from '@shared/DesktopModelCatalog'
 
 export interface RendererPreferencesContextValue {
   locale: AppLocale
@@ -38,14 +37,14 @@ export interface AppConfigDomainStatus {
 }
 
 interface AppConfigModelProviderContextValue extends AppConfigDomainStatus {
-  providerRuntimeConfigs: AgentProviderRuntimeConfig[]
+  providerRuntimeConfigs: ProviderConnection[]
   openRouter: Nullable<OpenRouterRoutingConfig>
   auxiliaryModel: Nullable<AuxiliaryModelConfig>
   setAuxiliaryModelConfig: (patch: Partial<AuxiliaryModelConfig>) => Promise<Result<void>>
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
   setProviderRuntimeConfig: (
-    provider: AgentProviderRuntimeConfig['provider'],
-    patch: Partial<AgentProviderRuntimeConfig>
+    provider: ProviderConnection['provider'],
+    patch: Nullable<Partial<ProviderConnection>>
   ) => Promise<Result<void>>
 }
 

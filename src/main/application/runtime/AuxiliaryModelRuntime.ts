@@ -5,7 +5,10 @@ import type { AgentModelResolverApi } from '@velaros-ai/velaros/model'
 import { isDesktopAuxiliaryModelConfigured } from '@shared/DesktopModelCatalog'
 import { userFacingError } from '@shared/UserFacingError'
 
-import type { ExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
+import {
+  type ExecutionChatConfigResolver,
+  resolveExecutionModelRuntime,
+} from '../../domain/rules/ModelExecutionChatConfig'
 
 type ResolvedAuxiliaryModelRuntime = Awaited<ReturnType<AgentModelResolverApi['resolve']>>
 
@@ -39,5 +42,10 @@ export function resolveAuxiliaryModelRuntime({
     systemConfig,
     isDesktopAuxiliaryModelConfigured(override) ? override : selection
   )
-  return modelResolver.resolve({ ...selected, reasoningLevel: 'low' }, systemConfig, signal)
+  return resolveExecutionModelRuntime(
+    modelResolver,
+    { ...selected, reasoningLevel: 'low' },
+    systemConfig,
+    signal
+  )
 }

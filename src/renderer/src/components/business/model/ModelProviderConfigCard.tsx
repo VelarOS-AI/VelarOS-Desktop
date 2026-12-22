@@ -1,9 +1,11 @@
 import { memo, type ReactElement, type RefObject } from 'react'
 
 import { StyleUtils } from '@velaros-ai/ui'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import { type SelectOption } from '@velaros-ai/ui/primitives/forms/Select'
 import { Select } from '@velaros-ai/ui/primitives/forms/Select'
+import { Inline } from '@velaros-ai/ui/primitives/layout/Inline'
 import { SettingsCard, SettingsRow } from '@velaros-ai/ui/product/layout/Settings'
 import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
@@ -25,6 +27,15 @@ interface ModelProviderConfigCardCopy {
 }
 
 export interface ModelProviderConfigCardControl {
+  connection?: {
+    name: { value: string; update: (value: string) => void; handleBlur: () => void }
+    nameLabel: string
+    placeholder: string
+    addLabel: string
+    removeLabel: string
+    add: () => void
+    remove?: () => void
+  }
   managedByCloud?: boolean
   provider: {
     value: Nullable<ChatProviderId>
@@ -65,7 +76,7 @@ function ModelProviderConfigCardImpl({
   copy,
   control,
 }: ModelProviderConfigCardProps): ReactElement {
-  const { provider, apiKey, baseURL } = control
+  const { provider, apiKey, baseURL, connection } = control
   const validationStatus = apiKey.validationState?.status
   const isApiKeyValid = validationStatus === 'valid'
   const showValidationStatus = isApiKeyValid || validationStatus === 'invalid'
@@ -87,6 +98,35 @@ function ModelProviderConfigCardImpl({
 
       {!control.managedByCloud && (
         <>
+          {connection && (
+            <SettingsRow title={connection.nameLabel} control="md">
+              <Input
+                size="sm"
+                aria-label={connection.nameLabel}
+                disabled={provider.disabled}
+                placeholder={connection.placeholder}
+                value={connection.name.value}
+                onChange={(event) => connection.name.update(event.target.value)}
+                onBlur={connection.name.handleBlur}
+              />
+            </SettingsRow>
+          )}
+          {baseURL.visible && (
+            // 与同卡其它行同档：整卡一个宽度，左右边缘才齐。URL 在 264px 下差最后几个字符，
+            // 比「为了它把整列撑到 420px」划算——聚焦后可滚动读全。
+            <SettingsRow title={copy.baseUrlLabel} description={copy.baseUrlHint} control="md">
+              <Input
+                size="sm"
+                type="url"
+                aria-label={copy.baseUrlLabel}
+                value={baseURL.value}
+                disabled={baseURL.disabled}
+                placeholder={copy.baseUrlLabel}
+                onChange={(event) => baseURL.onChange(event.target.value)}
+                onBlur={baseURL.onBlur}
+              />
+            </SettingsRow>
+          )}
           <SettingsRow title={copy.apiKeyLabel} description={apiKey.hint} control="md">
             <ModelApiKeyField
               label={copy.apiKeyLabel}
@@ -113,18 +153,28 @@ function ModelProviderConfigCardImpl({
             />
           </SettingsRow>
 
-          {baseURL.visible && (
-            // 与同卡其它行同档：整卡一个宽度，左右边缘才齐。URL 在 264px 下差最后几个字符，
-            // 比「为了它把整列撑到 420px」划算——聚焦后可滚动读全。
-            <SettingsRow title={copy.baseUrlLabel} description={copy.baseUrlHint} control="md">
-              <Input
-                size="sm"
-                value={baseURL.value}
-                disabled={baseURL.disabled}
-                placeholder={copy.baseUrlLabel}
-                onChange={(event) => baseURL.onChange(event.target.value)}
-                onBlur={baseURL.onBlur}
-              />
+          {connection && (
+            <SettingsRow title={connection.placeholder} control="md">
+              <Inline gap="sm" justify="end" wrap="wrap">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={provider.disabled}
+                  onClick={connection.add}
+                >
+                  {connection.addLabel}
+                </Button>
+                {connection.remove && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={provider.disabled}
+                    onClick={connection.remove}
+                  >
+                    {connection.removeLabel}
+                  </Button>
+                )}
+              </Inline>
             </SettingsRow>
           )}
         </>

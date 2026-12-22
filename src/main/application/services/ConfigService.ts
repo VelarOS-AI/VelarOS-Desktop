@@ -7,6 +7,7 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 import type { ChatProviderId, ModelProviderCollectionApi } from '@velaros-ai/velaros/model'
 
 import {
+  desktopProviderProtocol,
   isDesktopModelProviderIdSupported,
   isDesktopModelProviderPresetSupported,
 } from '@shared/DesktopModelCatalog'
@@ -186,7 +187,7 @@ class ConfigService implements ConfigServiceApi {
       ({ provider, providerScript }) =>
         isDesktopModelProviderIdSupported(provider) &&
         !registeredProviderIds.has(provider) &&
-        providerScript
+        (providerScript || desktopProviderProtocol(provider) !== provider)
     )
     const currentByProvider = new Map(
       store.system.providerRuntimeConfigs

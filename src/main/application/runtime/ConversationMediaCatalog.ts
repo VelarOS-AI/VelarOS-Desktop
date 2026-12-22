@@ -13,8 +13,11 @@ import type {
 
 import {
   buildDesktopProviderCatalogRequests,
+  desktopProviderProtocol,
   getDesktopAvailableProviderModels,
 } from '@shared/DesktopModelCatalog'
+
+import { resolveExecutionModelRuntime } from '../../domain/rules/ModelExecutionChatConfig'
 
 interface MediaModelChoice {
   provider: string
@@ -45,7 +48,10 @@ export function createConversationMediaCatalog({
     request: ListProviderModelsRequest,
     signal: AbortSignal
   ): Promise<MediaModelChoice[]> {
-    const catalog = await providerCatalog.listProviderModels(request, signal)
+    const catalog = await providerCatalog.listProviderModels(
+      { ...request, provider: desktopProviderProtocol(request.provider) },
+      signal
+    )
     signal.throwIfAborted()
     return getDesktopAvailableProviderModels(catalog).flatMap((entry) =>
       entry.mediaGeneration
@@ -84,7 +90,8 @@ export function createConversationMediaCatalog({
           'VALIDATION',
           'Choose an available model of the matching media type from listModels().'
         )
-      const resolved = await modelResolver.resolve(
+      const resolved = await resolveExecutionModelRuntime(
+        modelResolver,
         { provider: request.provider, model: selection.model },
         system,
         signal

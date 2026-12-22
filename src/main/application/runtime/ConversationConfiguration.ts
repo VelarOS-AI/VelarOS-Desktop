@@ -14,7 +14,10 @@ import { isDesktopAuxiliaryModelConfigured } from '@shared/DesktopModelCatalog'
 import { userFacingError } from '@shared/UserFacingError'
 
 import { ConversationContextCapacity } from '../../domain/rules/ConversationContextCapacity'
-import type { ExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
+import {
+  type ExecutionChatConfigResolver,
+  resolveExecutionModelRuntime,
+} from '../../domain/rules/ModelExecutionChatConfig'
 import type { ConversationRunConfiguration } from '../../domain/types/ConversationTypes'
 
 import { resolveAuxiliaryModelRuntime } from './AuxiliaryModelRuntime'
@@ -65,7 +68,8 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
     const { chat, system } = this.options.read()
     const { permissionConfirmationMode, toolProtocol } = system.advancedRuntime
     const selected = this.options.selectModel(chat, system, request)
-    const resolved = await this.options.modelResolver.resolve(
+    const resolved = await resolveExecutionModelRuntime(
+      this.options.modelResolver,
       { ...selected, reasoningLevel: request.reasoningLevel },
       system,
       signal

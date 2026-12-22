@@ -1,4 +1,4 @@
-import type { AuxiliaryModelConfig } from '@velaros/ipc'
+import type { AuxiliaryModelConfig, SystemConfig } from '@velaros/ipc'
 
 import { first, isBlank, isFalse } from '@velaros-ai/velaros/core'
 import { modelCatalog } from '@velaros-ai/velaros/model/catalog'
@@ -22,6 +22,25 @@ const DesktopProviderLabels: Partial<Record<ChatProviderId, string>> = {
   velaros: 'VelarOS',
   'velar-dev': 'VelarOS-Dev',
   'openai-responses': 'Codex CLI',
+}
+
+export type ProviderConnection = SystemConfig['providerRuntimeConfigs'][number]
+
+// 连接标识与名称、地址、密钥无关，改名不会破坏会话选择。只允许三种自定义协议。
+const ConnectionPattern =
+  /^(openai-compatible-gateway|openai-responses|anthropic-messages):[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u
+
+export function desktopProviderProtocol(provider: ChatProviderId): ChatProviderId {
+  return (ConnectionPattern.exec(provider)?.[1] as ChatProviderId | undefined) ?? provider
+}
+
+export function isDesktopGateway(provider: ChatProviderId): boolean {
+  const protocol = desktopProviderProtocol(provider)
+  return (
+    protocol === 'openai-compatible-gateway' ||
+    protocol === 'openai-responses' ||
+    protocol === 'anthropic-messages'
+  )
 }
 
 const UnsupportedDesktopProviderIds = new Set(['ollama', 'lmstudio', 'airjelly'])
@@ -99,7 +118,7 @@ export function isDesktopModelProviderPresetSupported(
  * renderer 进程不创建可变的 provider 注册表。
  */
 export function listDesktopModelProviderPresets(
-  runtimeConfigs: readonly AgentProviderRuntimeConfig[] = []
+  runtimeConfigs: readonly ProviderConnection[] = []
 ): ModelProviderPreset[] {
   const injected = runtimeConfigs
     .flatMap((config) =>
@@ -107,14 +126,34 @@ export function listDesktopModelProviderPresets(
     )
     .filter(isDesktopModelProviderPresetSupported)
   const byProvider = new Map<ChatProviderId, ModelProviderPreset>()
-  BuiltInDesktopModelProviderPresets.forEach((preset) => byProvider.set(preset.id, preset))
+  for (const preset of BuiltInDesktopModelProviderPresets) {
+    byProvider.set(preset.id, preset)
+    if (!isDesktopGateway(preset.id)) continue
+    const connections = runtimeConfigs.filter(
+      (row) => desktopProviderProtocol(row.provider) === preset.id
+    )
+    for (const [index, row] of connections.entries()) {
+      const name = row.displayName?.trim() || preset.label
+      const duplicate = connections.some(
+        (other) => other !== row && (other.displayName?.trim() || preset.label) === name
+      )
+      const additional = row.provider !== preset.id
+      byProvider.set(row.provider, {
+        ...preset,
+        id: row.provider,
+        label: duplicate ? name + ' · ' + (index + 1) : name,
+        defaultBaseURL: additional ? '' : preset.defaultBaseURL,
+        defaultApiKeyEnv: additional ? undefined : preset.defaultApiKeyEnv,
+      })
+    }
+  }
   injected.forEach((preset) => byProvider.set(preset.id, preset))
   return [...byProvider.values()]
 }
 
 export function getDesktopModelProviderPreset(
   provider: ChatProviderId,
-  runtimeConfigs: readonly AgentProviderRuntimeConfig[] = []
+  runtimeConfigs: readonly ProviderConnection[] = []
 ): ModelProviderPreset {
   const preset = listDesktopModelProviderPresets(runtimeConfigs).find(
     (preset) => preset.id === provider
@@ -127,7 +166,7 @@ export function getDesktopModelProviderPreset(
 }
 
 export function createDesktopDefaultProviderRuntimeConfigs(
-  runtimeConfigs: readonly AgentProviderRuntimeConfig[] = []
+  runtimeConfigs: readonly ProviderConnection[] = []
 ): AgentProviderRuntimeConfig[] {
   return listDesktopModelProviderPresets(runtimeConfigs).map(createDefaultProviderRuntimeConfig)
 }
@@ -147,7 +186,7 @@ function createDefaultProviderRuntimeConfig(
 
 export function getDesktopDefaultProviderRuntimeConfig(
   provider: ChatProviderId,
-  runtimeConfigs: readonly AgentProviderRuntimeConfig[] = []
+  runtimeConfigs: readonly ProviderConnection[] = []
 ): AgentProviderRuntimeConfig {
   return createDefaultProviderRuntimeConfig(getDesktopModelProviderPreset(provider, runtimeConfigs))
 }
@@ -155,8 +194,8 @@ export function getDesktopDefaultProviderRuntimeConfig(
 /** 服务凭证只来自当前系统配置；未配置的服务使用其目录默认值。 */
 export function resolveDesktopProviderRuntimeConfig(
   provider: ChatProviderId,
-  runtimeConfigs: readonly AgentProviderRuntimeConfig[]
-): AgentProviderRuntimeConfig {
+  runtimeConfigs: readonly ProviderConnection[]
+): ProviderConnection {
   return (
     runtimeConfigs.find((entry) => entry.provider === provider) ??
     getDesktopDefaultProviderRuntimeConfig(provider, runtimeConfigs)
@@ -190,15 +229,15 @@ export function buildDesktopProviderCatalogRequests(
 export function resolveDesktopProviderModel(
   provider: ChatProviderId,
   currentModel?: string,
-  runtimeConfigs: readonly AgentProviderRuntimeConfig[] = []
+  runtimeConfigs: readonly ProviderConnection[] = []
 ): string {
   const preset = getDesktopModelProviderPreset(provider, runtimeConfigs)
   const requested = currentModel?.trim() ?? ''
-  if (provider === 'openai-compatible-gateway')
+  if (desktopProviderProtocol(provider) === 'openai-compatible-gateway')
     return requested.toLowerCase() === 'auto' ? '' : requested
   if (preset.managedByCloud && requested.startsWith('VelarOS/')) return requested
   if (preset.adapterKind !== 'provider-script')
-    return modelCatalog.resolveModel(provider, currentModel)
+    return modelCatalog.resolveModel(desktopProviderProtocol(provider), currentModel)
 
   return requested && preset.modelSuggestions.includes(requested) ? requested : preset.defaultModel
 }

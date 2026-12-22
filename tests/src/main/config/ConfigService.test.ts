@@ -9,6 +9,11 @@ import type { ChatProviderId, ProviderScriptManifest } from '@velaros-ai/velaros
 import { createModelRuntimeComposition, type ModelTurnRequest } from '@velaros-ai/velaros/model'
 
 import { createConversationConfiguration } from '../../../../src/main/application/runtime/ConversationConfiguration'
+import { ModelService } from '../../../../src/main/application/services/ModelService'
+import {
+  buildDesktopProviderCatalogRequests,
+  listDesktopModelProviderPresets,
+} from '../../../../src/shared/DesktopModelCatalog'
 import { createConfigNormalizer } from '../../../../src/main/application/services/ConfigNormalizer'
 import { createConfigService } from '../../../../src/main/application/services/ConfigService'
 import { createConfigStore } from '../../../../src/main/application/state/ConfigStore'
@@ -345,4 +350,102 @@ void test('gateway requests use the selected protocol and expose its refusal wit
   assert.deepEqual(routes, ['/v1/chat/completions', '/v1/responses'])
   assert.deepEqual(store.store.chat, chat)
   assert.ok(!Object.hasOwn(store.store.system, 'openAIGatewayPreference'))
+})
+
+void test('named connections retain distinct credentials and route the same model after reopening', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'velaros-connections-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const primary = 'openai-compatible-gateway'
+  const secondary =
+    'openai-compatible-gateway:ff65a1ff-e3bf-4dfc-9d6a-e789c5f5a6a0' as ChatProviderId
+  const posts: string[] = []
+  const composition = createModelRuntimeComposition({
+    environment: {},
+    providerScripts: { configPaths: [] },
+    fetch: async (input, init) => {
+      const request = new Request(input, init)
+      const host = new URL(request.url).hostname
+      assert.equal(request.headers.get('authorization'), 'Bearer key-' + host)
+      if (request.method === 'GET') return Response.json({ data: [{ id: 'shared' }] })
+      posts.push(host)
+      assert.equal(((await request.json()) as { model: string }).model, 'shared')
+      return Response.json({ error: { message: 'Forbidden' } }, { status: 403 })
+    },
+  })
+  const providers = composition.providerCollection
+  const options = {
+    filePath: join(root, 'settings.json'),
+    normalizer: createConfigNormalizer(providers),
+  }
+  const service = createConfigService(createConfigStore(options), providers)
+  const pair = (provider: ChatProviderId, host: string) => ({
+    provider,
+    displayName: host,
+    baseURL: 'https://' + host + '/v1',
+    apiKey: 'key-' + host,
+    defaultModel: 'shared',
+    enabled: true,
+  })
+  service.systemConfig = {
+    ...service.systemConfig,
+    providerRuntimeConfigs: [pair(primary, 'a.invalid'), pair(secondary, 'b.invalid')],
+  }
+  service.chatConfig = { provider: secondary, model: 'shared' }
+  const current = createConfigService(createConfigStore(options), providers)
+  const rows = current.systemConfig.providerRuntimeConfigs
+  assert.equal(current.chatConfig.provider, secondary)
+  assert.equal(
+    listDesktopModelProviderPresets(rows).find((row) => row.id === secondary)?.label,
+    'b.invalid'
+  )
+  const catalog = new ModelService({
+    websiteOrigin: 'https://test.invalid',
+    providerCollection: providers,
+    providerModelCatalogService: composition.providerModelCatalogService,
+  })
+  const configuration = createConversationConfiguration({
+    read: () => ({ chat: current.chatConfig, system: current.systemConfig }),
+    selectModel: createExecutionChatConfigResolver(providers),
+    modelResolver: composition.agentModelResolver,
+  })
+  const signal = new AbortController().signal
+  const run = (provider: ChatProviderId) =>
+    configuration.configure(
+      {
+        sessionId: 'session',
+        provider,
+        model: 'shared',
+        requireExactModel: true,
+        message: { role: 'user', textBlocks: ['test'], toolCalls: [] },
+      },
+      signal
+    )
+  for (const request of buildDesktopProviderCatalogRequests(rows).filter(
+    (row) => row.provider === primary || row.provider === secondary
+  )) {
+    const result = await catalog.listProviderModels(request)
+    assert.equal(result.provider, request.provider)
+    assert.equal(result.models[0]?.id, 'shared')
+    const configured = await run(request.provider)
+    assert.equal(configured.provider, request.provider)
+    assert('model' in configured)
+    await Array.fromAsync(
+      configured.model.stream(
+        {
+          instructions: 'test',
+          materials: [],
+          response: { type: 'text' },
+          mode: 'work',
+          outputTokens: 100,
+        },
+        signal
+      )
+    )
+  }
+  assert.deepEqual(posts, ['a.invalid', 'b.invalid'])
+  current.systemConfig = {
+    ...current.systemConfig,
+    providerRuntimeConfigs: rows.filter((row) => row.provider !== secondary),
+  }
+  await assert.rejects(run(secondary), { code: 'VALIDATION' })
 })

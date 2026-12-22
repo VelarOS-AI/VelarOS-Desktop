@@ -3,12 +3,13 @@ import type { AuxiliaryModelConfig, DesktopBrowserConfig, SystemMemoryConfig } f
 
 import { isFunction } from '@velaros-ai/velaros/core'
 import type { Result } from '@velaros-ai/velaros/core/result'
-import type {
-  AgentProviderRuntimeConfig,
-  OpenRouterRoutingConfig,
-} from '@velaros-ai/velaros/model/contracts'
+import type { OpenRouterRoutingConfig } from '@velaros-ai/velaros/model/contracts'
 
-import { getDesktopDefaultProviderRuntimeConfig } from '@shared/DesktopModelCatalog'
+import {
+  desktopProviderProtocol,
+  getDesktopDefaultProviderRuntimeConfig,
+  type ProviderConnection,
+} from '@shared/DesktopModelCatalog'
 import type {
   BrowserConfigUpdater,
   SystemConfigUpdater,
@@ -27,8 +28,8 @@ interface UseAppConfigActionsReturn {
   setAuxiliaryModelConfig: (patch: Partial<AuxiliaryModelConfig>) => Promise<Result<void>>
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
   setProviderRuntimeConfig: (
-    provider: AgentProviderRuntimeConfig['provider'],
-    patch: Partial<AgentProviderRuntimeConfig>
+    provider: ProviderConnection['provider'],
+    patch: Nullable<Partial<ProviderConnection>>
   ) => Promise<Result<void>>
   setBrowserConfig: (patch: Partial<DesktopBrowserConfig>) => Promise<Result<void>>
   setMemoryConfig: (patch: SystemMemoryConfigPatch) => Promise<Result<void>>
@@ -62,16 +63,24 @@ export function useAppConfigActions({
 
   const setProviderRuntimeConfig = useCallback(
     async (
-      provider: AgentProviderRuntimeConfig['provider'],
-      patch: Partial<AgentProviderRuntimeConfig>
+      provider: ProviderConnection['provider'],
+      patch: Nullable<Partial<ProviderConnection>>
     ): Promise<Result<void>> =>
       persistConfig((current) => {
+        const protocol = desktopProviderProtocol(provider)
+        if (!patch)
+          return {
+            ...current,
+            providerRuntimeConfigs: current.providerRuntimeConfigs.filter(
+              (item) => item.provider !== provider || provider === protocol
+            ),
+          }
         const existingConfig = current.providerRuntimeConfigs.find(
           (item) => item.provider === provider
         )
-        const nextProviderConfig: AgentProviderRuntimeConfig = {
+        const nextProviderConfig: ProviderConnection = {
           ...(existingConfig ??
-            getDesktopDefaultProviderRuntimeConfig(provider, current.providerRuntimeConfigs)),
+            getDesktopDefaultProviderRuntimeConfig(protocol, current.providerRuntimeConfigs)),
           ...patch,
           provider,
         }

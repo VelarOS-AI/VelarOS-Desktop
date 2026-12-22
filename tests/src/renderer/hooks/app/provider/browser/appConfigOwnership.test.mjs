@@ -420,7 +420,7 @@ test('model inputs allow clearing and typing through external refreshes, saving 
     await open(page, url, { showViews: true })
     await hydrate(page)
     const key = page.locator('#provider-inputs input[type=password]')
-    const baseURL = page.locator('#provider-inputs input').nth(1)
+    const baseURL = page.locator('#provider-inputs input[type=url]')
     await key.fill('')
     await key.pressSequentially('replacement-key')
     assert.equal((await snapshot(page)).calls.filter((c) => c.method === 'set').length, 0)
@@ -479,7 +479,7 @@ test('real field inputs preserve queued drafts, one save error notice and indepe
     })
     await hydrate(page)
     const key = page.locator('#provider-inputs input[type=password]')
-    const baseURL = page.locator('#provider-inputs input').nth(1)
+    const baseURL = page.locator('#provider-inputs input[type=url]')
     await key.fill('A')
     assert.equal((await snapshot(page)).calls.filter((c) => c.method === 'set').length, 0)
     assert.deepEqual((await snapshot(page)).validations, [])
@@ -873,6 +873,63 @@ test('analytics notice can close during a failed save without granting consent',
     assert.equal(consent.productAnalyticsNoticeResolved, false)
     assert.equal(consent.productAnalyticsConsentDecision, 'unresolved')
     assert.equal(consent.productAnalyticsConsentReceiptRecorded, false)
+    assert.deepEqual(errors, [])
+  })
+})
+
+test('named gateway connections start empty and keep independent address and key drafts', {
+  timeout: 60000,
+}, async () => {
+  await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+    await open(page, url, { showViews: true })
+    await hydrate(page)
+    const card = page.locator('#provider-inputs')
+    const field = card.getByLabel('settings.connectionName')
+    await field.fill('Gateway A')
+    await field.blur()
+    const rename = await call(page, 'system', 'set')
+    const original = rename.value.providerRuntimeConfigs.find(
+      (row) => row.provider === 'openai-compatible-gateway'
+    )
+    assert.equal(original.displayName, 'Gateway A')
+    await respond(page, rename)
+    await card.getByRole('button', { name: 'settings.addConnection' }).click()
+    const add = await call(page, 'system', 'set', 1)
+    const second = add.value.providerRuntimeConfigs.at(-1)
+    assert.match(second.provider, /^openai-compatible-gateway:/u)
+    assert.equal(second.apiKey, '')
+    assert.equal(second.baseURL, '')
+    await respond(page, add)
+    await page.waitForFunction(() => window.configProof.snapshot().chatWrites.length === 1)
+    await card.getByRole('button', { name: 'settings.removeConnection' }).waitFor()
+    assert.equal(await field.inputValue(), '')
+    assert.equal(await card.locator('input[type=password]').inputValue(), '')
+    await field.fill('Gateway B')
+    await field.blur()
+    await respond(page, await call(page, 'system', 'set', 2))
+    const address = card.locator('input[type=url]')
+    await address.fill('https://b.invalid/v1')
+    await address.blur()
+    await respond(page, await call(page, 'system', 'set', 3))
+    const key = card.locator('input[type=password]')
+    await key.fill('key-b')
+    await key.blur()
+    const save = await call(page, 'system', 'set', 4)
+    assert.deepEqual(
+      save.value.providerRuntimeConfigs.find((row) => row.provider === original.provider),
+      original
+    )
+    assert.deepEqual(save.value.providerRuntimeConfigs.at(-1), {
+      ...second,
+      displayName: 'Gateway B',
+      baseURL: 'https://b.invalid/v1',
+      apiKey: 'key-b',
+    })
+    await respond(page, save)
+    await card.getByRole('button', { name: 'settings.removeConnection' }).click()
+    const remove = await call(page, 'system', 'set', 5)
+    assert.deepEqual(remove.value.providerRuntimeConfigs, rename.value.providerRuntimeConfigs)
+    await respond(page, remove)
     assert.deepEqual(errors, [])
   })
 })

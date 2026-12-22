@@ -15,6 +15,8 @@ import {
   DefaultSystemConfig,
 } from '@shared/constants/config'
 import {
+  desktopProviderProtocol,
+  isDesktopGateway,
   isDesktopModelProviderIdSupported,
   isDesktopModelProviderPresetSupported,
 } from '@shared/DesktopModelCatalog'
@@ -153,6 +155,25 @@ class ConfigNormalizer implements ConfigNormalizerApi {
       this.normalizeProviderRuntimeConfig(fallback, matchedByProvider.get(fallback.provider))
     )
 
+    // 新建连接不继承协议的环境密钥或缺省地址。
+    for (const input of providerRuntimeConfigs) {
+      const provider = input.provider as ChatProviderId
+      if (
+        desktopProviderProtocol(provider) === provider ||
+        normalized.some((row) => row.provider === provider)
+      )
+        continue
+      const connection: SystemConfig['providerRuntimeConfigs'][number] = {
+        provider,
+        displayName: input.displayName,
+        enabled: input.enabled,
+        apiKey: input.apiKey.trim(),
+        baseURL: input.baseURL.trim(),
+        defaultModel: input.defaultModel.trim(),
+      }
+      normalized.push(connection)
+    }
+
     // provider-script 动态 provider 尚未注册时不在 fallback 清单里：磁盘行（含 providerScript
     // 清单）原样保留，避免首读归一化把插件 provider 的运行配置从磁盘上抹掉。
     const knownProviders = new Set<string>(normalized.map((config) => config.provider))
@@ -193,9 +214,12 @@ class ConfigNormalizer implements ConfigNormalizerApi {
   ): AgentProviderRuntimeConfig {
     return this.applyApiKeyFallback({
       ...fallback,
+      ...(isDesktopGateway(fallback.provider) && input?.displayName
+        ? { displayName: input.displayName }
+        : {}),
       enabled: input?.enabled ?? fallback.enabled,
       apiKey: input?.apiKey ?? fallback.apiKey,
-      // Persist custom endpoints as entered; validate them when the provider is used.
+      // 自定义端点允许暂存未完成的输入，调用时再校验。
       baseURL:
         fallback.provider === 'anthropic-messages'
           ? (input?.baseURL ?? fallback.baseURL).trim()

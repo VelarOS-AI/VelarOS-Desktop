@@ -11,6 +11,8 @@ import type {
 } from '@velaros-ai/velaros/model/contracts'
 
 import {
+  type ProviderConnection,
+  isDesktopGateway,
   listDesktopModelProviderPresets,
   resolveDesktopProviderModel,
   resolveDesktopProviderRuntimeConfig,
@@ -28,10 +30,10 @@ type Translate = (key: MessageKey, params?: Record<string, string | number>) => 
 
 interface UseProviderModelSettingsOptions {
   initialProvider: Nullable<ChatProviderId>
-  providerRuntimeConfigs: AgentProviderRuntimeConfig[]
+  providerRuntimeConfigs: ProviderConnection[]
   setProviderRuntimeConfig: (
     provider: AgentProviderRuntimeConfig['provider'],
-    patch: Partial<AgentProviderRuntimeConfig>
+    patch: Partial<ProviderConnection>
   ) => Promise<Result<void>>
   includeDebugProviders?: boolean
   managedModels?: readonly CloudManagedModelConfig[]
@@ -43,7 +45,9 @@ interface UseProviderModelSettingsReturn {
     selected: Nullable<ChatProviderId>
     options: Array<SelectOption<ChatProviderId>>
     applyPreset: (provider: ChatProviderId) => ChatConfig
+    selectConnection: (provider: ChatProviderId) => void
   }
+  displayName: { value: string; update: (name: string) => void; handleBlur: () => void }
   apiKey: {
     value: string
     hint: string
@@ -93,7 +97,7 @@ export function resolveProviderBaseURLInputValue(
 function resolveRuntimeDefaultModel(
   provider: ChatProviderId,
   runtimeConfig: AgentProviderRuntimeConfig,
-  providerRuntimeConfigs: AgentProviderRuntimeConfig[]
+  providerRuntimeConfigs: ProviderConnection[]
 ): string {
   return resolveDesktopProviderModel(
     provider,
@@ -112,7 +116,7 @@ export function buildProviderSettingsOptions({
 }: {
   presets: readonly ModelProviderPreset[]
   selectedProvider: Nullable<ChatProviderId>
-  providerRuntimeConfigs: AgentProviderRuntimeConfig[]
+  providerRuntimeConfigs: ProviderConnection[]
   includeDebugProviders: boolean
   managedModels?: readonly CloudManagedModelConfig[]
   t: Translate
@@ -182,6 +186,7 @@ export function useProviderModelSettings({
     t,
     providerRuntimeConfigs
   )
+  const [nameDrafts, setNameDrafts] = useState<ProviderInputDrafts>({})
   const [apiKeyDrafts, setApiKeyDrafts] = useState<ProviderInputDrafts>({})
   const [baseURLDrafts, setBaseURLDrafts] = useState<ProviderInputDrafts>({})
   const draftWrites = useRef(new Map<string, object>())
@@ -244,14 +249,17 @@ export function useProviderModelSettings({
   )
 
   const persistInputDraft = useCallback(
-    (field: 'apiKey' | 'baseURL', drafts: ProviderInputDrafts): void => {
+    (field: 'apiKey' | 'baseURL' | 'displayName', drafts: ProviderInputDrafts): void => {
       if (!selectedProvider || !runtimeConfig || !Object.hasOwn(drafts, selectedProvider)) return
       const value = drafts[selectedProvider] ?? ''
       const writeKey = `${selectedProvider}:${field}`
       const ticket = {}
       draftWrites.current.set(writeKey, ticket)
       // 只提交失焦字段；后续输入会撤销本次回执释放草稿的权限。
-      void setProviderRuntimeConfig(selectedProvider, { [field]: value }).then((result) => {
+      void setProviderRuntimeConfig(selectedProvider, {
+        [field]: value,
+        ...(field !== 'displayName' && isDesktopGateway(selectedProvider) ? { enabled: true } : {}),
+      }).then((result) => {
         if (!result.ok || draftWrites.current.get(writeKey) !== ticket) return
         const releaseAcknowledgedDraft = (drafts: ProviderInputDrafts): ProviderInputDrafts => {
           if (draftWrites.current.get(writeKey) !== ticket) return drafts
@@ -261,7 +269,8 @@ export function useProviderModelSettings({
           return next
         }
         if (field === 'apiKey') setApiKeyDrafts(releaseAcknowledgedDraft)
-        else setBaseURLDrafts(releaseAcknowledgedDraft)
+        else if (field === 'baseURL') setBaseURLDrafts(releaseAcknowledgedDraft)
+        else setNameDrafts(releaseAcknowledgedDraft)
       })
     },
     [selectedProvider, runtimeConfig, setProviderRuntimeConfig]
@@ -288,6 +297,7 @@ export function useProviderModelSettings({
     !providerPreset ||
     currentProviderValidationState?.status === 'checking' ||
     currentProviderValidationState?.status === 'valid' ||
+    (isDesktopGateway(providerPreset.id) && isBlank(baseURLValue)) ||
     (isBlank(apiKeyValue) && !providerPreset.apiKeyOptional)
 
   const validateCurrentProvider = useCallback((): void => {
@@ -351,6 +361,18 @@ export function useProviderModelSettings({
       selected: selectedProvider,
       options: providerOptions,
       applyPreset: applyProviderPreset,
+      selectConnection: setSelectedProvider,
+    },
+    displayName: {
+      value: selectedProvider
+        ? resolveProviderInputValue(selectedProvider, nameDrafts, runtimeConfig?.displayName ?? '')
+        : '',
+      update: (name) => {
+        if (!selectedProvider) return
+        draftWrites.current.delete(selectedProvider + ':displayName')
+        setNameDrafts((previous) => ({ ...previous, [selectedProvider]: name }))
+      },
+      handleBlur: () => persistInputDraft('displayName', nameDrafts),
     },
     apiKey: {
       value: apiKeyValue,

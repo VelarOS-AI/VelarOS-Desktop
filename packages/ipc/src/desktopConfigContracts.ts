@@ -57,7 +57,7 @@ export interface SystemMemoryConfig {
 export type DesktopUpdateChannel = 'stable' | 'canary'
 export type DesktopUpdatePolicy = 'optional' | 'required'
 export interface SystemConfig {
-  providerRuntimeConfigs: AgentProviderRuntimeConfig[]
+  providerRuntimeConfigs: Array<AgentProviderRuntimeConfig & { displayName?: string }>
   openRouter: OpenRouterRoutingConfig
   auxiliaryModel: AuxiliaryModelConfig
   memory: SystemMemoryConfig

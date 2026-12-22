@@ -4,6 +4,8 @@ import { toNullable } from '@velaros-ai/velaros/core'
 import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
 import {
+  desktopProviderProtocol,
+  isDesktopGateway,
   getDesktopModelProviderPreset,
   listDesktopModelProviderPresets,
 } from '@shared/DesktopModelCatalog'
@@ -116,8 +118,39 @@ export function useModelSettings(): UseModelSettingsReturn {
     },
     [providerSettings.baseURL]
   )
+  const selected = providerPreset?.id
+  const protocol = selected && desktopProviderProtocol(selected)
+  const changeConnection = async (remove: boolean): Promise<void> => {
+    if (!selected || !protocol || !isDesktopGateway(selected)) return
+    const ticket = {}
+    selectionTicket.current = ticket
+    const provider = remove ? protocol : ((protocol + ':' + crypto.randomUUID()) as ChatProviderId)
+    const result = remove
+      ? await setProviderRuntimeConfig(selected, null)
+      : await setProviderRuntimeConfig(provider, {
+          enabled: true,
+          apiKey: '',
+          baseURL: '',
+          defaultModel: '',
+        })
+    if (!result.ok || selectionTicket.current !== ticket) return
+    if (!remove) providerSettings.provider.selectConnection(provider)
+    await replaceConfig(remove ? applyProviderPreset(provider) : { provider, model: '' })
+  }
   const providerCardControl: ModelProviderConfigCardControl = {
     managedByCloud,
+    connection:
+      selected && protocol && isDesktopGateway(selected)
+        ? {
+            name: providerSettings.displayName,
+            nameLabel: t('settings.connectionName'),
+            placeholder: getDesktopModelProviderPreset(protocol).label,
+            addLabel: t('settings.addConnection'),
+            removeLabel: t('settings.removeConnection'),
+            add: () => void changeConnection(false),
+            remove: selected !== protocol ? () => void changeConnection(true) : undefined,
+          }
+        : undefined,
     provider: {
       value: providerSettings.provider.selected,
       disabled: !modelProvider.isReady,

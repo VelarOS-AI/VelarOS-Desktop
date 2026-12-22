@@ -9,6 +9,7 @@ import type {
 } from '@velaros-ai/velaros/model'
 
 import {
+  desktopProviderProtocol,
   getDesktopAvailableProviderModels,
   isDesktopModelProviderPresetSupported,
 } from '@shared/DesktopModelCatalog'
@@ -34,9 +35,13 @@ class ModelService {
   public async listProviderModels(
     request: ListProviderModelsRequest
   ): Promise<ProviderModelCatalog> {
-    this.assertSupported(request.provider)
+    const protocol = desktopProviderProtocol(request.provider)
+    this.assertSupported(protocol)
+    if (protocol !== request.provider && (!request.apiKey.trim() || !request.baseURL.trim()))
+      throw new AppError('VALIDATION', 'Incomplete provider connection')
+    const target = { ...request, provider: protocol }
     const validation =
-      await this.options.providerModelCatalogService.validateProviderRuntime(request)
+      await this.options.providerModelCatalogService.validateProviderRuntime(target)
     if (!validation.ok)
       return {
         provider: request.provider,
@@ -45,8 +50,9 @@ class ModelService {
         fetchedAt: Date.now(),
         error: validation.message || 'Provider validation failed.',
       }
-    this.options.providerModelCatalogService.invalidateProviderModels(request)
-    return this.options.providerModelCatalogService.listProviderModels(request)
+    this.options.providerModelCatalogService.invalidateProviderModels(target)
+    const catalog = await this.options.providerModelCatalogService.listProviderModels(target)
+    return catalog.provider === protocol ? { ...catalog, provider: request.provider } : catalog
   }
 
   public async validateProviderRuntime(

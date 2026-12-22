@@ -33,6 +33,7 @@ const PersistedProviderScriptManifestSchema = z.object({
 })
 
 const PersistedProviderRuntimeConfigSchema = z.object({
+  displayName: z.string().trim().optional(),
   provider: z.string().trim(),
   enabled: z.boolean().default(true),
   apiKey: z.string().default(''),
