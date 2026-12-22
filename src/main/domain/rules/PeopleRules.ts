@@ -21,6 +21,7 @@ export const PersonTemplateImportLimits = Object.freeze({
   expandedBytes: 256 * 1024 * 1024,
   files: 25_000,
   metadataBytes: 1024 * 1024,
+  portraitBytes: 64 * 1024,
 })
 
 export const PersonTemplateImportRequestSchema = z.discriminatedUnion('source', [
@@ -66,6 +67,10 @@ const TemplateMetadataShape = {
   configuration: PersonConfigurationSchema,
 }
 
+const GitHubPortraitSchema = z
+  .string()
+  .max(4 * Math.ceil(PersonTemplateImportLimits.portraitBytes / 3) + 32)
+  .regex(/^data:image\/(?:png|jpeg|webp);base64,[a-zA-Z0-9+/]+={0,2}$/u)
 const PortraitSchema = z.number().int().min(1).max(16)
 
 const PersonTemplateSchema = z.strictObject({
@@ -83,6 +88,7 @@ const ServerPersonTemplateSchema = PersonTemplateSchema.extend({
 export const ImportedPersonTemplateSchema = PersonTemplateSchema.extend({
   origin: z.enum(['github', 'local', 'custom']),
   cover: z.string().max(PersonTemplateImportLimits.cover).optional(),
+  portrait: GitHubPortraitSchema.optional(),
   githubSource: z
     .strictObject({
       repository: z.string().max(2048),
@@ -124,7 +130,7 @@ export const PersonUpdateRequestSchema = PersonDeleteRequestSchema.extend({
 export const PersonSchema = z.strictObject({
   id: PersonIdSchema,
   revision: z.number().int().positive().safe().optional(),
-  portrait: PortraitSchema.optional(),
+  portrait: z.union([PortraitSchema, GitHubPortraitSchema]).optional(),
   specialty: z.string().min(1).max(80),
   description: z.string().max(2000),
   tags: z.array(z.string().min(1).max(80)).max(32),

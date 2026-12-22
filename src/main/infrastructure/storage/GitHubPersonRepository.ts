@@ -4,6 +4,7 @@ import { basename, join } from 'node:path'
 
 import { z } from 'zod'
 
+import { Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import type { FetchTransport } from '@velaros-ai/velaros/core/utils/fetchWithTimeout'
 
@@ -21,6 +22,7 @@ const RepositorySchema = z.object({
   default_branch: z.string().min(1),
   topics: z.array(z.string()).optional(),
   private: z.literal(false),
+  owner: z.object({ avatar_url: z.string() }).optional().catch(undefined),
 })
 const CommitSchema = z.object({ sha: z.string().regex(/^[0-9a-f]{40}$/u) })
 
@@ -70,10 +72,44 @@ export class GitHubPersonRepository {
       name: folder ? basename(folder, '.md') : metadata.name,
       description: folder ? null : metadata.description,
       tags: metadata.topics ?? [],
+      portrait: () => this.ownerPortrait(metadata.owner?.avatar_url),
       download: (staging: string) =>
         document
           ? this.downloadDocument(staging, api, path, sha, signal)
           : this.downloadFolder(staging, repository, folder, sha, kind === 'skill', signal),
+    }
+  }
+
+  /** 头像只在导入时下载。仓库所有者也可以是组织，提交作者与头像无关。 */
+  private async ownerPortrait(input?: string): Promise<Nullable<string>> {
+    const url = input ? URL.parse(input) : null
+    if (
+      !url ||
+      url.origin !== 'https://avatars.githubusercontent.com' ||
+      url.username ||
+      url.password ||
+      !/^\/(?:u|in)\/\d+$/u.test(url.pathname)
+    )
+      return null
+    url.searchParams.set('s', '128')
+    try {
+      const response = await this.get(url.href, AbortSignal.timeout(3500))
+      const mime = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase()
+      if (!mime || !['image/png', 'image/jpeg', 'image/webp'].includes(mime) || !response.body) {
+        await response.body?.cancel()
+        return null
+      }
+      const chunks: Uint8Array[] = []
+      let bytes = 0
+      for await (const chunk of response.body) {
+        bytes += chunk.length
+        if (bytes > PersonTemplateImportLimits.portraitBytes) return null
+        chunks.push(chunk)
+      }
+      return bytes ? 'data:' + mime + ';base64,' + Buffer.concat(chunks).toString('base64') : null
+    } catch (error) {
+      Log.tag('GitHubPersonRepository').warn('无法读取仓库所有者头像，使用本地头像', error)
+      return null
     }
   }
 

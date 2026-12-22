@@ -2,6 +2,8 @@
 
 .avatar {
   @apply block shrink-0 rounded-full bg-muted object-cover;
+}
+.atlas {
   /* 每格内收少量像素，避免在小尺寸和高分屏下采样到邻格。 */
   --left: calc(attr(data-column type(<number>)) * 25% + 0.4%);
   --top: calc(attr(data-row type(<number>)) * 25% + 0.4%);

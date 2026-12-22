@@ -39,7 +39,8 @@ export type PersonTemplate =
         readonly path: string
       }
       readonly skillSummaries?: readonly string[]
-      readonly portrait?: never
+      /** GitHub 所有者头像的本地图片数据。 */
+      readonly portrait?: string
     })
 
 export type PersonTemplateImportRequest =
@@ -57,7 +58,7 @@ export type PersonTemplateImportRequest =
 export interface Person {
   readonly id: string
   readonly name: string
-  readonly portrait?: number
+  readonly portrait?: number | string
   readonly specialty: string
   readonly description: string
   readonly tags: readonly string[]

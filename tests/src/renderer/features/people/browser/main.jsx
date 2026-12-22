@@ -41,7 +41,10 @@ window.peopleProof = {
         name,
         origin: request.source,
         suggestedName: undefined,
-        portrait: undefined,
+        portrait:
+          request.source === 'github'
+            ? 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2ZkAAAAASUVORK5CYII='
+            : undefined,
         githubSource:
           request.source === 'github'
             ? {

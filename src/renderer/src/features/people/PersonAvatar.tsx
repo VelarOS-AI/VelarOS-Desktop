@@ -1,5 +1,7 @@
 // 公开岗位使用简历指定的头像。本地简历按模板身份稳定分配，改名和复制不改变头像。
-import type { ReactElement } from 'react'
+import { type ReactElement, useState } from 'react'
+
+import { isString } from '@velaros-ai/velaros/core'
 
 import { StyleUtils } from '@velaros-ai/ui/lib/styleUtils'
 
@@ -22,20 +24,29 @@ export function PersonAvatar({
   size = 'sm',
 }: {
   seed: string
-  portrait?: number
+  portrait?: number | string
   size?: 'sm' | 'md' | 'lg'
 }): ReactElement {
-  const tile = portrait - 1
+  const [failed, setFailed] = useState<Nullable<string>>(null)
+  const custom = isString(portrait) && portrait !== failed
+  const tile = (isString(portrait) ? localPortrait(seed) : portrait) - 1
   return (
     <img
-      src={portraits}
+      src={custom ? portrait : portraits}
+      onError={custom ? () => setFailed(portrait) : undefined}
       data-column={tile % Columns}
       data-row={Math.floor(tile / Columns)}
       alt=""
       aria-hidden="true"
       draggable={false}
       decoding="async"
-      className={cx('avatar', size === 'sm' && 'sm', size === 'md' && 'md', size === 'lg' && 'lg')}
+      className={cx(
+        'avatar',
+        !custom && 'atlas',
+        size === 'sm' && 'sm',
+        size === 'md' && 'md',
+        size === 'lg' && 'lg'
+      )}
     />
   )
 }

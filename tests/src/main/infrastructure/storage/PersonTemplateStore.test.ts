@@ -198,3 +198,58 @@ test('GitHub 技能仓库按提交和目录复用，保留多级 Codex 技能与
   expect(requests).toHaveLength(count)
   expect(await readdir(root)).toEqual(['entries'])
 })
+
+test('GitHub 只取仓库所有者的缩略图，首次失败后同版本导入可补齐，重开离线可用', async () => {
+  const root = await tempDirectory()
+  const requests: string[] = []
+  let avatar = 'https://other.test/u/123'
+  let failed = true
+  const github = new GitHubPersonRepository(async (input) => {
+    const url = String(input)
+    requests.push(url)
+    if (url.includes('/commits/'))
+      return Response.json({
+        sha: 'a'.repeat(40),
+        author: { avatar_url: 'https://avatars.githubusercontent.com/u/999' },
+      })
+    if (url.includes('/contents/')) return new Response('# 公开简历')
+    if (url.startsWith('https://avatars.githubusercontent.com/')) {
+      if (failed) return new Response('temporarily unavailable', { status: 503 })
+      return new Response(
+        Buffer.from(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2ZkAAAAASUVORK5CYII=',
+          'base64'
+        ),
+        { headers: { 'Content-Type': 'image/png' } }
+      )
+    }
+    return Response.json({
+      name: 'skills',
+      description: null,
+      owner: { avatar_url: avatar },
+      private: false,
+      default_branch: 'main',
+    })
+  })
+  const store = new PersonTemplateStore(root, github)
+  const request = {
+    source: 'github',
+    url: 'https://github.com/owner/skills/blob/main/intro.md',
+  } as const
+  const first = await store.import(request)
+  expect(first.portrait).toBeUndefined()
+  expect(requests.some((url) => url.includes('other.test'))).toBe(false)
+  avatar = 'https://avatars.githubusercontent.com/u/123?v=4'
+  expect((await store.import(request)).portrait).toBeUndefined()
+  failed = false
+  const result = await store.import(request)
+  expect(result.id).toBe(first.id)
+  expect(result.portrait).toMatch(/^data:image\/png;base64,iVBOR/)
+  expect(await createPersonTemplateStoreFixture(root).get(first.id)).toEqual(result)
+  expect((await store.import(request)).portrait).toBe(result.portrait)
+  expect(requests.filter((url) => url.includes('avatars.'))).toEqual([
+    avatar + '&s=128',
+    avatar + '&s=128',
+  ])
+  expect(requests.filter((url) => url.includes('/contents/'))).toHaveLength(1)
+})

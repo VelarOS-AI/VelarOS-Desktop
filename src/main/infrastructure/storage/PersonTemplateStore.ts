@@ -111,7 +111,14 @@ export class PersonTemplateStore {
         const skills = await this.skills(existing.id, new AbortController().signal)
         if (!skills.some((item) => item.path === 'SKILL.md')) throw invalidSkill()
       }
-      return existing
+      if (existing.origin !== 'github' || existing.portrait) return existing
+      const portrait = await remote.portrait()
+      if (!portrait) return existing
+      const refreshed = { ...existing, portrait }
+      if (Buffer.byteLength(JSON.stringify(refreshed)) > PersonTemplateImportLimits.metadataBytes)
+        return existing
+      await writeJsonFileAtomically(join(this.entry(existing.id), 'template.json'), refreshed)
+      return createPersonTemplateSnapshot(refreshed)
     })
   }
 
@@ -128,6 +135,7 @@ export class PersonTemplateStore {
     const publication = join(await realpath(staging), 'entry')
     try {
       await mkdir(publication)
+      const portrait = remote?.portrait()
       const content =
         request.source === 'custom'
           ? {
@@ -158,8 +166,10 @@ export class PersonTemplateStore {
       const useSkills = remote && indexed.length > 0
       if (!useSkills && instructions.length > PersonTemplateImportLimits.instructions)
         throw new AppError('LIMIT', 'Repository entry exceeds the résumé instruction limit.')
+      const avatar = await portrait
       const template = ImportedPersonTemplateSchema.parse({
         ...metadata,
+        ...(avatar && { portrait: avatar }),
         ...(remote && { githubSource: remote.location }),
         ...(indexed.length > 0 && { skillSummaries: indexed.map((item) => item.summary) }),
         ...(primary && remote && { name: primary.name.slice(0, 80), description: primary.summary }),
@@ -174,6 +184,11 @@ export class PersonTemplateStore {
           capabilities: [],
         },
       })
+      if (
+        avatar &&
+        Buffer.byteLength(JSON.stringify(template)) > PersonTemplateImportLimits.metadataBytes
+      )
+        delete template.portrait
       if (Buffer.byteLength(JSON.stringify(template)) > PersonTemplateImportLimits.metadataBytes)
         throw new AppError('LIMIT', 'Local résumé metadata exceeds its storage limit.')
       await writeJsonFileAtomically(join(publication, 'template.json'), template)
