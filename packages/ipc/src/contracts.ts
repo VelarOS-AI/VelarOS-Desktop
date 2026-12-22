@@ -95,6 +95,8 @@ import type {
   Person,
   PersonCloneRequest,
   PersonCreateRequest,
+  PersonDeleteRequest,
+  PersonUpdateRequest,
   PersonTemplate,
   PersonTemplateImportRequest,
 } from './desktopPeopleContracts'
@@ -361,6 +363,8 @@ export type IpcRequestContracts = {
   >
   [IpcChannel.People_Skills]: IpcRequestContract<string, Result<readonly string[]>>
   [IpcChannel.People_Clone]: IpcRequestContract<PersonCloneRequest, Result<Person>>
+  [IpcChannel.People_Update]: IpcRequestContract<PersonUpdateRequest, Result<Person>>
+  [IpcChannel.People_Delete]: IpcRequestContract<PersonDeleteRequest, Result<void>>
   [IpcChannel.People_Create]: IpcRequestContract<PersonCreateRequest, Result<Person>>
   [IpcChannel.Memory_ListEntries]: IpcRequestContract<MemoryListRequest, Result<MemoryReadResult>>
   [IpcChannel.Memory_RemoveEntry]: IpcRequestContract<

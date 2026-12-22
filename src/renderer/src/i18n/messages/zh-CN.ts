@@ -3,6 +3,12 @@ import { conversationZhCNMessages, mergeConversationMessages } from '@velaros-ai
 export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, {
   people: {
     directoryTitle: '人才中心',
+    editMember: '编辑成员',
+    instructions: '工作要求',
+    editHint: '修改从下一轮对话生效，已有聊天和记忆保持不变。',
+    deleteMember: '删除成员',
+    deleteHint:
+      '删除后无法恢复“{name}”。聊天记录和记忆数据会保留，但无法再从档案查看该成员的记忆。已绑定的会话需切换成员或解除绑定。',
     createMember: '创建成员',
     addMember: '添加成员',
     addProfile: '添加为成员',
@@ -1138,7 +1144,9 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
       githubDownload: '无法从 GitHub 导入仓库，请检查链接和网络后重试。',
       invalidRequest: '请选择简历，填写不超过 80 个字符的姓名，并检查个性化配置。',
       invalidPersonId: '人员标识无效，请重新选择人员。',
-      personNotFound: '当前账号中不存在该成员，请刷新团队列表。',
+      personNotFound: '该成员已不存在。请切换成员或解除会话绑定。',
+      changed: '成员已在其他窗口更新，请关闭弹窗后重新打开。',
+      invalidEdit: '请检查姓名、工作要求和默认能力。',
       taskPersonChanged: '此子任务已由另一位成员执行，请创建新子任务来更换成员。',
       storageInvalid: '人员数据无法读取或写入，原有数据已保留。请检查本地存储后重试。',
 

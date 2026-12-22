@@ -4,6 +4,8 @@ import type {
   PersonCloneRequest,
   PersonConfiguration,
   PersonCreateRequest,
+  PersonDeleteRequest,
+  PersonUpdateRequest,
   PersonTemplate,
   PersonTemplateImportRequest,
 } from '@velaros/ipc'
@@ -16,6 +18,8 @@ import {
   PersonCloneRequestSchema,
   PersonConfigurationSchema,
   PersonCreateRequestSchema,
+  PersonDeleteRequestSchema,
+  PersonUpdateRequestSchema,
   PersonIdSchema,
   PersonTemplateImportRequestSchema,
 } from '../../domain/rules/PeopleRules'
@@ -23,7 +27,7 @@ import type { PeopleStore } from '../../infrastructure/storage/PeopleStore'
 import type { PersonTemplateStore } from '../../infrastructure/storage/PersonTemplateStore'
 
 interface PeopleServiceOptions {
-  store: Pick<PeopleStore, 'list' | 'create'>
+  store: Pick<PeopleStore, 'list' | 'create' | 'update' | 'remove'>
   templates: { list(): Promise<readonly PersonTemplate[]> }
   imported: Pick<PersonTemplateStore, 'list' | 'get' | 'import' | 'skills'>
 }
@@ -34,6 +38,8 @@ export interface PeopleServiceApi {
   listImportedTemplates(): Promise<readonly PersonTemplate[]>
   importTemplate(request: PersonTemplateImportRequest): Promise<PersonTemplate>
   create(request: PersonCreateRequest): Promise<Person>
+  update(request: PersonUpdateRequest): Promise<Person>
+  remove(request: PersonDeleteRequest): Promise<void>
   get(personId: string): Promise<Person>
   skills(personId: string): Promise<readonly string[]>
   clone(request: PersonCloneRequest): Promise<Person>
@@ -152,7 +158,7 @@ export class PeopleService implements PeopleServiceApi {
         { cause: parsed.error }
       )
     const source = await this.get(parsed.data.sourcePersonId)
-    // 新 UUID 即新的记忆主体；只复制创建配置，不调用记忆提供方复制经验。
+    // 新 UUID 即新的记忆主体；只复制当前配置，不调用记忆提供方复制经验。
     const person = await this.options.store.create(parsed.data.name, {
       id: source.templateId,
       version: source.templateVersion,
@@ -162,6 +168,30 @@ export class PeopleService implements PeopleServiceApi {
       configuration: this.personalize(source.configuration, parsed.data),
     })
     return person
+  }
+
+  public async update(request: PersonUpdateRequest): Promise<Person> {
+    const parsed = PersonUpdateRequestSchema.safeParse(request)
+    if (!parsed.success)
+      throw userFacingError(
+        'VALIDATION',
+        'Invalid person update request.',
+        { key: 'errors.people.invalidEdit' },
+        { cause: parsed.error }
+      )
+    return this.options.store.update(parsed.data)
+  }
+
+  public async remove(request: PersonDeleteRequest): Promise<void> {
+    const parsed = PersonDeleteRequestSchema.safeParse(request)
+    if (!parsed.success)
+      throw userFacingError(
+        'VALIDATION',
+        'Invalid person removal request.',
+        { key: 'errors.people.invalidPersonId' },
+        { cause: parsed.error }
+      )
+    await this.options.store.remove(parsed.data)
   }
 
   public async get(personId: string): Promise<Person> {

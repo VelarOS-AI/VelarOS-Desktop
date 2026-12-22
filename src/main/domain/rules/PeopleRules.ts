@@ -94,8 +94,21 @@ export const PersonCloneRequestSchema = PersonCreateRequestSchema.omit({ templat
   }
 )
 
+export const PersonDeleteRequestSchema = z.strictObject({
+  personId: PersonIdSchema,
+  expectedRevision: z.number().int().nonnegative().safe(),
+})
+
+export const PersonUpdateRequestSchema = PersonDeleteRequestSchema.extend({
+  name: PersonCreateRequestSchema.shape.name,
+  instructions: PersonConfigurationSchema.shape.instructions.refine((text) => !!text.trim()),
+  responseStyle: PersonConfigurationSchema.shape.preferences.shape.responseStyle,
+  capabilities: PersonConfigurationSchema.shape.capabilities,
+})
+
 export const PersonSchema = z.strictObject({
   id: PersonIdSchema,
+  revision: z.number().int().positive().safe().optional(),
   specialty: z.string().min(1).max(80),
   description: z.string().max(2000),
   tags: z.array(z.string().min(1).max(80)).max(32),

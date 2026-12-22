@@ -1,17 +1,14 @@
-// 人员创建只提交一次入库请求；界面退出后不再交付迟到结果。
+// 同一表单一次只提交一个成员变更；界面退出后不再交付迟到结果。
 import { useEffect, useRef, useState } from 'react'
-import type { Person, PersonCloneRequest, PersonCreateRequest } from '@velaros/ipc'
 
 import { Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'
 
-import { rendererIpc } from '@/ipc'
-
-export function usePersonCreation(onCreated: (person: Person) => void): {
+export function usePersonMutation<T>(onSuccess: (value: T) => void): {
   busy: boolean
   error: Nullable<AppError>
-  create(request: PersonCreateRequest | PersonCloneRequest): Promise<void>
+  submit(operation: () => Promise<Result<T>>): Promise<void>
 } {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<Nullable<AppError>>(null)
@@ -23,25 +20,21 @@ export function usePersonCreation(onCreated: (person: Person) => void): {
       active.current = false
     }
   }, [])
-  const create = async (request: PersonCreateRequest | PersonCloneRequest): Promise<void> => {
+  const submit = async (operation: () => Promise<Result<T>>): Promise<void> => {
     if (pending.current) return
     pending.current = true
     setBusy(true)
     setError(null)
     try {
-      const person = Result.unwrap(
-        'sourcePersonId' in request
-          ? await rendererIpc.people.clonePerson(request)
-          : await rendererIpc.people.createPerson(request)
-      )
-      if (active.current) onCreated(person)
+      const value = Result.unwrap(await operation())
+      if (active.current) onSuccess(value)
     } catch (failure) {
-      Log.tag('PersonCreation').caught('创建人员失败', failure)
+      Log.tag('PersonMutation').caught('成员变更失败', failure)
       if (active.current) setError(AppError.from(failure, 'IPC'))
     } finally {
       pending.current = false
       if (active.current) setBusy(false)
     }
   }
-  return { busy, error, create }
+  return { busy, error, submit }
 }

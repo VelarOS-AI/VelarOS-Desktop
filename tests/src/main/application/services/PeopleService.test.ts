@@ -271,3 +271,81 @@ test('自定义简历保留表单内容，重开后可离线招募', async () =>
   expect(person.configuration.instructions).toBe('# 工作方式\n\n先看依赖方向。')
   expect(f.reads()).toBe(0)
 })
+
+test('离线编辑已有成员保留身份和来源，替换工作要求并允许清空默认能力', async () => {
+  const f = await fixture()
+  const person = await f.service.create({
+    templateId: f.template.id,
+    name: '林澈',
+    extraInstructions: '原要求',
+    capabilities: ['legacy'],
+  })
+  const other = await f.service.create({ templateId: f.template.id, name: '沈安' })
+  f.disconnect()
+  const request = {
+    personId: person.id,
+    expectedRevision: 0,
+    name: '  林澈一  ',
+    instructions: '    先找证据。',
+    responseStyle: 'detailed' as const,
+    capabilities: ['review', 'review'],
+  }
+  const [first, stale] = await Promise.allSettled([
+    f.service.update(request),
+    f.service.update({ ...request, name: '旧版' }),
+  ])
+  expect(first.status).toBe('fulfilled')
+  expect(stale).toMatchObject({ status: 'rejected', reason: { code: 'CONFLICT' } })
+  const saved = await f.service.get(person.id)
+  expect(saved).toEqual({
+    ...person,
+    revision: 1,
+    name: '林澈一',
+    configuration: {
+      instructions: request.instructions,
+      preferences: { language: 'auto', responseStyle: 'detailed' },
+      capabilities: ['review'],
+    },
+  })
+  expect(Object.isFrozen(saved.configuration.capabilities)).toBe(true)
+  await expect(
+    f.service.remove({ personId: person.id, expectedRevision: 0 })
+  ).rejects.toMatchObject({ code: 'CONFLICT' })
+  const cleared = await f.service.update({ ...request, expectedRevision: 1, capabilities: [] })
+  expect(cleared.configuration.capabilities).toEqual([])
+  expect(await new PeopleStore(f.root).list()).toEqual([cleared, other])
+  await f.service.remove({ personId: person.id, expectedRevision: 2 })
+  expect(await new PeopleStore(f.root).list()).toEqual([other])
+  await expect(f.service.update(request)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  await expect(
+    f.service.remove({ personId: person.id, expectedRevision: 2 })
+  ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+})
+
+test('编辑拒绝越界、空白文本及篡改身份字段，非法删除不改变原件', async () => {
+  const f = await fixture()
+  const person = await f.service.create({ templateId: f.template.id, name: '林澈' })
+  const valid = {
+    personId: person.id,
+    expectedRevision: 0,
+    name: '沈安',
+    instructions: '先总结',
+    responseStyle: 'concise' as const,
+    capabilities: [],
+  }
+  for (const override of [
+    { name: ' ' },
+    { instructions: ' ' },
+    { instructions: 'a'.repeat(32001) },
+    { templateId: f.template.id },
+    { createdAt: 0 },
+    { capabilities: Array(129).fill('a') },
+    { expectedRevision: -1 },
+  ]) {
+    await expect(f.service.update({ ...valid, ...override })).rejects.toMatchObject({
+      code: 'VALIDATION',
+    })
+  }
+  await expect(f.service.remove(valid)).rejects.toMatchObject({ code: 'VALIDATION' })
+  expect(await f.service.list()).toEqual([person])
+})

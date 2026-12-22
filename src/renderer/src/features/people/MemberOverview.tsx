@@ -1,6 +1,8 @@
 import { type ReactElement, useState } from 'react'
 import { ArrowUpRightIcon } from '@phosphor-icons/react/dist/csr/ArrowUpRight'
 import { CopyIcon } from '@phosphor-icons/react/dist/csr/Copy'
+import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple'
+import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash'
 import type { DesktopFeature, Person } from '@velaros/ipc'
 import { useRequest } from 'ahooks'
 
@@ -13,6 +15,9 @@ import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
 import { rendererIpc } from '@/ipc'
 
+import { PersonFormDialog } from './PersonFormDialog'
+import { PersonDeleteDialog } from './PersonDeleteDialog'
+
 import styles from '@/styles/features/people/PeopleSurface.module.css'
 
 /** 只有打开成员档案才查询个人技能，默认能力从实时安装目录解析。 */
@@ -20,14 +25,20 @@ export function MemberOverview({
   member,
   features,
   catalog,
-  onCopy,
+  onCopied,
+  onRemoved,
 }: {
   member: Person
   features: ReadonlyMap<string, DesktopFeature>
   catalog: Pick<ReturnType<typeof useFeatureCatalog>, 'loading' | 'failed' | 'refresh'>
-  onCopy(): void
+  onCopied(id: string): void
+  onRemoved(): void
 }): ReactElement {
   const { t, locale } = useI18n()
+  // 固定打开弹窗时的版本，目录广播不能悄悄改变本次提交的目标。
+  const [action, setAction] =
+    useState<Nullable<{ kind: 'edit' | 'copy' | 'delete'; target: Person }>>(null)
+  const dismiss = () => setAction(null)
   const [selectedId, select] = useState<Nullable<string>>(null)
   const selected = selectedId ? features.get(selectedId) : undefined
   const { data: skills, error } = useRequest(
@@ -109,10 +120,47 @@ export function MemberOverview({
           onClose={() => select(null)}
         />
       )}
-      <Button variant="outline" size="sm" onClick={onCopy}>
-        <CopyIcon size={16} aria-hidden="true" />
-        {t('people.duplicate')}
-      </Button>
+      <div className={styles.memberActions}>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setAction({ kind: 'edit', target: member })}
+        >
+          <PencilSimpleIcon size={16} aria-hidden="true" />
+          {t('people.editMember')}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setAction({ kind: 'copy', target: member })}
+        >
+          <CopyIcon size={16} aria-hidden="true" />
+          {t('people.duplicate')}
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className={styles.removeMember}
+          onClick={() => setAction({ kind: 'delete', target: member })}
+        >
+          <TrashIcon size={16} aria-hidden="true" />
+          {t('people.deleteMember')}
+        </Button>
+      </div>
+      {action &&
+        (action.kind === 'delete' ? (
+          <PersonDeleteDialog member={action.target} onClose={dismiss} onRemoved={onRemoved} />
+        ) : (
+          <PersonFormDialog
+            mode={action.kind}
+            template={action.target}
+            onClose={dismiss}
+            onSaved={(person) => {
+              dismiss()
+              if (action.kind === 'copy') onCopied(person.id)
+            }}
+          />
+        ))}
     </div>
   )
 }

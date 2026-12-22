@@ -1,4 +1,4 @@
-/** 通用身份模板；人员始终保存创建时的独立配置快照。 */
+/** 通用身份模板；成员配置独立保存，编辑不改变身份。 */
 type PersonTemplateId = string
 
 export interface PersonConfiguration {
@@ -44,6 +44,8 @@ export interface Person {
   readonly templateId: PersonTemplateId
   readonly templateVersion: number
   readonly createdAt: number
+  /** 未编辑过的成员按版本 0 处理。 */
+  readonly revision?: number
   readonly configuration: PersonConfiguration
 }
 
@@ -63,7 +65,19 @@ export interface PersonCreateRequest extends PersonOptions {
   templateId: PersonTemplateId
 }
 
-/** 复制创建配置，生成独立人员及空记忆主体；不表示经验复制。 */
+/** 复制当前配置，生成独立人员及空记忆主体；不表示经验复制。 */
 export interface PersonCloneRequest extends PersonOptions {
   sourcePersonId: string
+}
+
+export interface PersonDeleteRequest {
+  personId: string
+  expectedRevision: number
+}
+
+export interface PersonUpdateRequest extends PersonDeleteRequest {
+  name: string
+  instructions: string
+  responseStyle: PersonConfiguration['preferences']['responseStyle']
+  capabilities: readonly string[]
 }

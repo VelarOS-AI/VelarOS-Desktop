@@ -65,7 +65,7 @@ resources/    依赖快照、插件与应用资源
 
 人才库展示岗位摘要、来源标记并提供分类筛选，成员列表展示头像、姓名和专业。点选简历或成员打开档案，返回时保留筛选和列表位置。仓库简历展示 README 封面，招募后按入口文件与仓库快照根目录组装工作指令。招募公开简历时重新读取服务器配置，招募自建简历时读取本机条目。姓名、专业简介、标签、工作要求、偏好和默认能力保存为独立成员快照。创建成功后打开新成员档案，可开始绑定该成员的新会话或查看记忆。详情见 [People](people.md) 和 [长期记忆](memory.md)。
 
-`PeopleService` 协调简历创建、招募与成员操作。`PersonTemplateStore` 在 `storage/people/templates/entries/<id>/` 发布自建简历和对应仓库快照。`PeopleStore` 将本机人员保存在 `storage/people/people.json`，格式版本为 4，不包含账号哈希或账号子目录。负责人也是普通人员配置，子任务可以绑定已有人员或使用匿名 worker。人员配置副本生成新 UUID 与独立空记忆主体。
+`PeopleService` 协调简历创建、招募与成员操作。`PersonTemplateStore` 在 `storage/people/templates/entries/<id>/` 发布自建简历和对应仓库快照。`PeopleStore` 将本机人员保存在 `storage/people/people.json`，格式版本为 4，不包含账号哈希或账号子目录。负责人也是普通人员配置，子任务可以绑定已有人员或使用匿名 worker。编辑成员保留 UUID 和记忆主体，后续执行读取更新后的配置。删除仅移除成员目录项。编辑和删除在同一存储队列中核对版本并原子写入。人员配置副本生成新 UUID 与独立空记忆主体。
 
 `conversation.json` 的 `accountHash` 记录固定本机所有者的散列，并保存固定执行目录、当前 `contextId` 和上下文清单。连续使用同一人员与执行依赖时复用当前上下文；更换人员或依赖时创建新上下文，再切回先前人员也不重开旧执行上下文。`ConversationHandoffService` 从产品历史分页生成可见正文与产物交接资料，不读取旧人员的内部思考、工具结果、笔记或记忆。项目事务等共享资源仍归产品会话持有。
 

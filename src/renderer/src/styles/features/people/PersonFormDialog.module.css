@@ -17,7 +17,10 @@
 .form summary {
   @apply cursor-pointer text-sm text-muted-foreground;
 }
-.options {
+.instructions.instructions {
+  @apply min-h-36 resize-y leading-6;
+}
+.customize .options {
   @apply pt-4;
 }
 .feature {

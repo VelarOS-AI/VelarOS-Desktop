@@ -72,6 +72,29 @@ window.teamUiProof = {
     }
     if (kind === 'people.skills') return Result.ok(['核验资料来源'])
     if (kind === 'features.read') return Result.ok('对比原始资料。')
+    if (kind === 'people.update' || kind === 'people.delete') {
+      const index = people.findIndex((person) => person.id === request.personId)
+      const current = people[index]
+      if ((current.revision ?? 0) !== request.expectedRevision) throw Error('成员已在其他窗口更新')
+      if (kind === 'people.delete') {
+        people.splice(index, 1)
+        emit('people')
+        return Result.ok(undefined)
+      }
+      const { name, instructions, capabilities, responseStyle } = request
+      people[index] = {
+        ...current,
+        name,
+        revision: request.expectedRevision + 1,
+        configuration: {
+          instructions,
+          capabilities,
+          preferences: { language: 'auto', responseStyle },
+        },
+      }
+      emit('people')
+      return Result.ok(structuredClone(people[index]))
+    }
     if (kind === 'people.clone') {
       const original = people.find((person) => person.id === request.sourcePersonId)
       const copied = {

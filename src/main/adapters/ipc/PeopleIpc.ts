@@ -14,6 +14,8 @@ type PeopleIpcService = Pick<
   | 'importTemplate'
   | 'create'
   | 'clone'
+  | 'update'
+  | 'remove'
   | 'skills'
 >
 
@@ -36,6 +38,15 @@ class PeopleIpc extends IpcEndpoint implements IpcAdapter {
       const person = await this.people.clone(request)
       typedIpc.renderer.broadcast(IpcChannel.People_Changed, undefined)
       return person
+    })
+    this.handleResult(IpcChannel.People_Update, async (_event, request) => {
+      const person = await this.people.update(request)
+      typedIpc.renderer.broadcast(IpcChannel.People_Changed, undefined)
+      return person
+    })
+    this.handleResult(IpcChannel.People_Delete, async (_event, request) => {
+      await this.people.remove(request)
+      typedIpc.renderer.broadcast(IpcChannel.People_Changed, undefined)
     })
     this.handleResult(IpcChannel.People_Create, async (_event, request) => {
       const person = await this.people.create(request)

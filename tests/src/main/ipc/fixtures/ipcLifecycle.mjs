@@ -1121,6 +1121,8 @@ if (process.argv[2] === 'people') {
     importTemplate: async (request) => { imports.push(request); return { ...template, origin: request.source } },
     skills: async (id) => {assert.equal(id,person.id);return ['Review']},
     clone: async (request) => { calls.push(request); return {...person, name: request.name} },
+    update: async (request) => { calls.push(request); return {...person, name: request.name, revision:1} },
+    remove: async (request) => { calls.push(request); if(request.expectedRevision===0)throw Error('stale version') },
     create: async (request) => { calls.push(request); return person },
   })] }).register()
   try {
@@ -1143,6 +1145,23 @@ if (process.argv[2] === 'people') {
     assert.equal((await clone(trusted,copy)).data.name,copy.name)
     assert.deepEqual(calls.at(-1),copy)
     assert.equal(changes.length,2)
+    const update=handlers.get(IpcChannel.People_Update)
+    const remove=handlers.get(IpcChannel.People_Delete)
+    const target={personId:person.id,expectedRevision:0}
+    const edit={...target,name:'Edited',instructions:'Check sources.',capabilities:[],responseStyle:'concise'}
+    assert.equal((await update(event('https://evil.example'),edit)).ok,false)
+    assert.equal((await remove(event('https://evil.example'),target)).ok,false)
+    assert.equal((await update(trusted,{...edit,templateId:template.id})).ok,false)
+    assert.equal((await remove(trusted,{personId:person.id})).ok,false)
+    assert.equal(calls.length,2)
+    assert.equal((await remove(trusted,target)).ok,false)
+    assert.equal(changes.length,2)
+    assert.equal((await update(trusted,edit)).data.name,edit.name)
+    assert.deepEqual(calls.at(-1),edit)
+    const latest={...target,expectedRevision:1}
+    assert.equal((await remove(trusted,latest)).ok,true)
+    assert.deepEqual(calls.at(-1),latest)
+    assert.deepEqual(changes.slice(2),[[IpcChannel.People_Changed,undefined],[IpcChannel.People_Changed,undefined]])
     assert.equal((await handlers.get(IpcChannel.People_List)(event('https://evil.example'))).ok, false)
     assert.equal((await handlers.get(IpcChannel.People_ListTemplates)(event('https://evil.example'))).ok, false)
     assert.deepEqual(await handlers.get(IpcChannel.People_List)(trusted), { ok: true, data: [] })
@@ -1164,6 +1183,8 @@ if (process.argv[2] === 'people') {
       IpcChannel.People_Create,
       IpcChannel.People_Skills,
       IpcChannel.People_Clone,
+      IpcChannel.People_Update,
+      IpcChannel.People_Delete,
     ].sort())
   } finally {
     release()

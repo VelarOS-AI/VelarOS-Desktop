@@ -100,6 +100,8 @@ import type {
   Person,
   PersonCloneRequest,
   PersonCreateRequest,
+  PersonDeleteRequest,
+  PersonUpdateRequest,
   PersonTemplate,
   PersonTemplateImportRequest,
 } from './desktopPeopleContracts'
@@ -185,6 +187,8 @@ interface RendererIpcMethodTable {
   importPersonTemplate: (request: PersonTemplateImportRequest) => Promise<Result<PersonTemplate>>
   listPersonSkills: (personId: string) => Promise<Result<readonly string[]>>
   clonePerson: (request: PersonCloneRequest) => Promise<Result<Person>>
+  updatePerson: (request: PersonUpdateRequest) => Promise<Result<Person>>
+  deletePerson: (request: PersonDeleteRequest) => Promise<Result<void>>
   createPerson: (request: PersonCreateRequest) => Promise<Result<Person>>
   onPeopleChanged: (listener: () => void) => () => void
   getUpdateState: () => Promise<Result<DesktopUpdateState>>
@@ -428,6 +432,8 @@ export interface RendererIpcApi {
     | 'listImportedPersonTemplates'
     | 'importPersonTemplate'
     | 'clonePerson'
+    | 'updatePerson'
+    | 'deletePerson'
     | 'listPersonSkills'
     | 'createPerson'
     | 'onPeopleChanged'

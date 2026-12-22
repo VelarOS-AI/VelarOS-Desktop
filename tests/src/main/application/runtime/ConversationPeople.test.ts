@@ -630,3 +630,32 @@ test('直接选择媒体模型始终只生成一份，保存后在同一个运�
     1, 2, 3,
   ])
 })
+
+test('已有会话下一轮读取最新成员配置，删除后需显式解绑或切换成员', async () => {
+  const f = await fixture()
+  const person = await f.people.create({ templateId: f.template.id, name: '成员' })
+  const run = async (personId?: Nullable<string>, code = 'UNAVAILABLE') => {
+    const submission = f.runtime.resolve('editing').submit(request('editing', personId))
+    await expect(submission.accepted).rejects.toMatchObject({ code })
+    await expect(submission.completed).rejects.toMatchObject({ code })
+  }
+  await run(person.id)
+  const edited = await f.people.update({
+    personId: person.id,
+    expectedRevision: 0,
+    name: '新姓名',
+    instructions: '仅使用核实过的来源。',
+    responseStyle: 'detailed',
+    capabilities: ['review'],
+  })
+  await run()
+  expect(f.opened[0].person).toEqual(person)
+  expect(f.opened[1].person).toEqual(edited)
+  expect(personInstructions(f.opened[1].person)).toContain(edited.configuration.instructions)
+  expect(f.memoryPeople).toEqual([person.id, person.id])
+  await f.people.remove({ personId: person.id, expectedRevision: 1 })
+  await run(undefined, 'NOT_FOUND')
+  expect(f.opened).toHaveLength(2)
+  await run(null)
+  expect(f.opened[2].person).toBeUndefined()
+})

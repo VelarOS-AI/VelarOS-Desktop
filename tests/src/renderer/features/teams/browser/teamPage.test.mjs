@@ -18,8 +18,15 @@ const boundaryModules = {
   '@/hooks/app/provider/AppConfigProvider':
     'export function useAppConfig() { return { memory: { config: { enabled: true, provider: "local", mem0: { apiKey: "" } }, isReady: true, isLoading: false, isSaving: false, issue: null } } }',
   '@/ipc': `const call=(kind,request)=>Promise.resolve(window.teamUiProof.invoke(kind,request));const listen=(kind,handler)=>window.teamUiProof.subscribe(kind,handler);
-    export const rendererIpc={people:{listPeople:()=>call('people.list'),listPersonSkills:id=>call('people.skills',id),clonePerson:request=>call('people.clone',request),listPersonTemplates:()=>call('templates.list'),listImportedPersonTemplates:()=>call('templates.imported'),createPerson:request=>call('people.create',request),onPeopleChanged:handler=>listen('people',handler)},
+    export const rendererIpc={people:{listPeople:()=>call('people.list'),listPersonSkills:id=>call('people.skills',id),clonePerson:request=>call('people.clone',request),updatePerson:request=>call('people.update',request),deletePerson:request=>call('people.delete',request),listPersonTemplates:()=>call('templates.list'),listImportedPersonTemplates:()=>call('templates.imported'),createPerson:request=>call('people.create',request),onPeopleChanged:handler=>listen('people',handler)},
     settings:{readFeatureInstructions:request=>call('features.read',request),listFeatures:()=>call('features.list'),onFeaturesChanged:handler=>listen('features',handler),listMemoryEntries:request=>call('memory.entries',request)}};`,
+}
+
+const capture = async (page, filename) => {
+  const directory = process.env.VELAROS_TEST_SCREENSHOT_DIR
+  if (!directory) return
+  await mkdir(directory, { recursive: true })
+  await page.screenshot({ animations: 'disabled', path: join(directory, filename) })
 }
 
 test('招募、查看记忆及绑定成员开始会话', { timeout: 45000 }, async () => {
@@ -47,13 +54,7 @@ test('招募、查看记忆及绑定成员开始会话', { timeout: 45000 }, asy
         (await snapshot()).calls.filter((call) => call.kind === kind).length
       assert.equal(await reads('templates.list'), 0)
 
-      const capture = async (filename) => {
-        const directory = process.env.VELAROS_TEST_SCREENSHOT_DIR
-        if (!directory) return
-        await mkdir(directory, { recursive: true })
-        await page.screenshot({ path: join(directory, filename) })
-      }
-      await capture('我的成员-空状态.png')
+      await capture(page, '我的成员-空状态.png')
       await libraryTab.click()
       await libraryTab.and(page.locator('[aria-selected="true"]')).waitFor()
       const sample = templates[0]
@@ -97,7 +98,7 @@ test('招募、查看记忆及绑定成员开始会话', { timeout: 45000 }, asy
       assert(portrait?.includes('portrait-'))
       await first.getByText('简历技能 · 1 项').click()
       await first.getByText('核验资料来源').waitFor()
-      await capture('成员档案.png')
+      await capture(page, '成员档案.png')
       await first.getByRole('button', { name: '资料整理' }).click()
       const info = page.getByRole('dialog', { name: '资料整理', exact: true })
       await info.getByText('对比原始资料。').waitFor()
@@ -127,7 +128,7 @@ test('招募、查看记忆及绑定成员开始会话', { timeout: 45000 }, asy
           paginationBox &&
           Math.abs(drawerBox.y + drawerBox.height - paginationBox.y - paginationBox.height) < 2
       )
-      await capture('成员记忆.png')
+      await capture(page, '成员记忆.png')
       await backToProfile.click()
       await memory.waitFor({ state: 'hidden' })
       await first.getByText('完成后先总结实现结果。', { exact: true }).waitFor()
@@ -186,7 +187,7 @@ test('招募、查看记忆及绑定成员开始会话', { timeout: 45000 }, asy
       const secondCard = await memberRows.last().boundingBox()
       assert(firstCard && secondCard && firstCard.y === secondCard.y && firstCard.x < secondCard.x)
       assert(firstCard.width <= 320 && secondCard.width <= 320)
-      await capture('我的成员.png')
+      await capture(page, '我的成员.png')
 
       await page.setViewportSize({ width: 390, height: 844 })
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
@@ -197,7 +198,7 @@ test('招募、查看记忆及绑定成员开始会话', { timeout: 45000 }, asy
       await copy.getByText('个性化设置', { exact: true }).click()
       await copy.getByRole('searchbox').fill('资料')
       await copy.getByRole('checkbox', { name: '资料整理' }).check()
-      await capture('复制成员.png')
+      await capture(page, '复制成员.png')
       await copy.getByRole('button', { name: '创建成员' }).click()
       const copied = page.getByRole('dialog', { name: '新成员', exact: true })
       await copied.getByRole('button', { name: '资料整理' }).waitFor()
@@ -270,6 +271,104 @@ test('成员按加入时间、姓名和专长排序，支持按标签查找', { 
       await members.first().getByText(specialty[0], { exact: true }).waitFor()
       await page.getByRole('searchbox', { name: '搜索成员' }).fill('任务拆解')
       assert.equal(await members.count(), 1)
+      assert.deepEqual(errors, [])
+    }
+  )
+})
+
+test('原地编辑成员，检查并发更新、取消及确认删除', { timeout: 45000 }, async () => {
+  await withRendererBrowser(
+    {
+      fixturePath: '/tests/src/renderer/features/teams/browser/index.html',
+      boundaryModules,
+      plugins: [tailwindcss()],
+    },
+    async ({ page, url, errors }) => {
+      await page.setViewportSize({ width: 1280, height: 820 })
+      await page.goto(url)
+      await page.getByRole('heading', { name: '还没有成员' }).waitFor()
+      const snapshot = () => page.evaluate(() => window.teamUiProof.snapshot())
+      await page.evaluate((request) => window.teamUiProof.invoke('people.create', request), {
+        templateId: templates[0].id,
+        name: '林澈',
+        responseStyle: 'concise',
+        extraInstructions: '之前的要求',
+        capabilities: ['sample-feature', 'old-feature'],
+      })
+      const [original] = (await snapshot()).people
+      const button = (name) => page.getByRole('button', { name, exact: true })
+      await button('查看林澈').click()
+      await button('编辑成员').click()
+      const edit = page.getByRole('dialog', { name: '编辑成员', exact: true })
+      const instructions = edit.getByLabel('工作要求', { exact: true })
+      assert.equal(await instructions.inputValue(), original.configuration.instructions)
+      await edit.getByLabel('姓名', { exact: true }).fill('许诺')
+      await instructions.fill('  ')
+      const save = edit.getByRole('button', { name: '保存', exact: true })
+      assert.equal(await save.isDisabled(), true)
+      const next = '先核对资料来源，再按优先级整理结论。'
+      await instructions.fill(next)
+      await edit.getByRole('combobox', { name: '表达方式' }).click()
+      await page.getByRole('option', { name: '详细说明' }).click()
+      await edit.getByRole('checkbox', { name: /old-feature/ }).uncheck()
+      const installed = edit.getByRole('checkbox', { name: '资料整理' })
+      assert(await installed.isChecked())
+      await capture(page, '编辑成员.png')
+      await page.setViewportSize({ width: 390, height: 700 })
+      assert(await edit.evaluate((node) => node.scrollWidth <= node.clientWidth))
+      await installed.uncheck()
+      await save.click()
+      const profile = page.getByRole('dialog', { name: '许诺', exact: true })
+      await profile.getByText(next, { exact: true }).waitFor()
+      await profile.getByText('按任务选择能力').waitFor()
+      const saved = await snapshot()
+      assert.equal(saved.people.length, 1)
+      assert.equal(saved.people[0].id, original.id)
+      assert.deepEqual(saved.people[0].configuration, {
+        instructions: next,
+        preferences: { language: 'auto', responseStyle: 'detailed' },
+        capabilities: [],
+      })
+      assert.equal(
+        saved.calls.some(({ kind }) => kind === 'people.clone'),
+        false
+      )
+      await button('编辑成员').click()
+      assert.equal(await instructions.inputValue(), next)
+      await instructions.fill('草稿')
+      const latest = {
+        ...saved.calls.find(({ kind }) => kind === 'people.update').request,
+        expectedRevision: 1,
+        instructions: '其他窗口的新要求',
+      }
+      await page.evaluate((request) => window.teamUiProof.invoke('people.update', request), latest)
+      await save.click()
+      await edit.getByRole('alert').waitFor()
+      assert.equal(await instructions.inputValue(), '草稿')
+      await edit.getByRole('button', { name: '取消' }).click()
+      await profile.getByText(latest.instructions).waitFor()
+      await profile.getByRole('button', { name: '删除成员' }).click()
+      const removal = page.getByRole('dialog', { name: '删除成员', exact: true })
+      await removal.getByText(/许诺/).waitFor()
+      await removal.getByRole('button', { name: '取消' }).click()
+      assert.equal(
+        (await snapshot()).calls.some(({ kind }) => kind === 'people.delete'),
+        false
+      )
+      await profile.getByRole('button', { name: '删除成员' }).click()
+      await removal.waitFor()
+      assert(await removal.evaluate((node) => node.scrollWidth <= node.clientWidth))
+      await page.setViewportSize({ width: 1280, height: 820 })
+      await capture(page, '删除成员.png')
+      await removal.getByRole('button', { name: '删除成员' }).click()
+      await page.getByRole('heading', { name: '还没有成员' }).waitFor()
+      const final = await snapshot()
+      assert.deepEqual(final.people, [])
+      assert.deepEqual(final.calls.find(({ kind }) => kind === 'people.delete').request, {
+        personId: original.id,
+        expectedRevision: 2,
+      })
+      assert.deepEqual(final.unhandled, [])
       assert.deepEqual(errors, [])
     }
   )

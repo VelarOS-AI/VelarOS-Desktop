@@ -5,6 +5,8 @@ import {
   PersonIdSchema,
   PersonCloneRequestSchema,
   PersonCreateRequestSchema,
+  PersonDeleteRequestSchema,
+  PersonUpdateRequestSchema,
   PersonTemplateImportRequestSchema,
 } from '../../domain/rules/PeopleRules'
 
@@ -18,5 +20,7 @@ export const PeopleIpcRequestArgSchemas = {
   [IpcChannel.People_ImportTemplate]: single(PersonTemplateImportRequestSchema),
   [IpcChannel.People_Skills]: single(PersonIdSchema),
   [IpcChannel.People_Clone]: single(PersonCloneRequestSchema),
+  [IpcChannel.People_Update]: single(PersonUpdateRequestSchema),
+  [IpcChannel.People_Delete]: single(PersonDeleteRequestSchema),
   [IpcChannel.People_Create]: single(PersonCreateRequestSchema),
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>

@@ -113,6 +113,8 @@ export enum IpcChannel {
   People_Create = 'people:create',
   People_Skills = 'people:skills',
   People_Clone = 'people:clone',
+  People_Update = 'people:update',
+  People_Delete = 'people:delete',
   People_Changed = 'people:changed',
 
   // 长期记忆

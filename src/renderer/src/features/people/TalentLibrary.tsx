@@ -21,7 +21,7 @@ import type { MessageKey } from '@/i18n/messages'
 
 import { PeopleProfile } from './PeopleProfile'
 import { SpecialtyIcon } from './SpecialtyIcon'
-import { PersonCreateDialog } from './PersonCreateDialog'
+import { PersonFormDialog } from './PersonFormDialog'
 import { PersonTemplateCreate } from './PersonTemplateCreate'
 import type { usePersonTemplates } from './usePersonTemplates'
 
@@ -235,13 +235,14 @@ export function TalentLibrary({
           }
         >
           {adding && (
-            <PersonCreateDialog
+            <PersonFormDialog
+              mode="create"
               template={profile}
               onClose={() => {
                 setAdding(false)
                 timers.nextFrame(() => addProfile.current?.focus())
               }}
-              onCreated={(person) => {
+              onSaved={(person) => {
                 closeProfile()
                 onCreated(person.id)
               }}

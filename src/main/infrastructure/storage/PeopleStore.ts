@@ -1,9 +1,9 @@
-/** 本机人员只增存储；串行准备并原子发布，拒绝覆盖无法读取的原件。 */
+/** 本机人员存储；串行准备并原子发布，拒绝覆盖无法读取的原件。 */
 import { randomUUID } from 'node:crypto'
 import { lstat, mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import type { Person, PersonTemplate } from '@velaros/ipc'
+import type { Person, PersonDeleteRequest, PersonTemplate, PersonUpdateRequest } from '@velaros/ipc'
 import { z } from 'zod'
 
 import { stringifyPretty } from '@velaros-ai/velaros/core'
@@ -59,25 +59,56 @@ export class PeopleStore {
     )
     await this.queue.run(this.directory, async () => {
       const state = await this.read()
-      const next = PeopleStateSchema.safeParse({ ...state, people: [...state.people, person] })
-      if (
-        !next.success ||
-        Buffer.byteLength(stringifyPretty(next.data)) > PeopleStorageLimits.bytes
-      )
-        throw userFacingError('LIMIT', 'People catalog exceeds its storage limits.', {
-          key: 'errors.people.storageInvalid',
-        })
-      await mkdir(this.directory, { recursive: true })
-      await this.assertDirectory()
-      const batch = new SnapshotWriteBatch()
-      try {
-        await batch.stageJson(join(this.directory, 'people.json'), next.data)
-        batch.commit()
-      } finally {
-        batch.dispose()
-      }
+      await this.write([...state.people, person])
     })
     return person
+  }
+
+  public async update(request: PersonUpdateRequest): Promise<Person> {
+    return this.queue.run(this.directory, async () => {
+      const { people } = await this.read()
+      const current = requireCurrentPerson(people, request)
+      const updated = createPersonSnapshot({
+        ...current,
+        name: request.name,
+        revision: request.expectedRevision + 1,
+        configuration: {
+          instructions: request.instructions,
+          preferences: {
+            ...current.configuration.preferences,
+            responseStyle: request.responseStyle,
+          },
+          capabilities: [...new Set(request.capabilities)],
+        },
+      })
+      await this.write(people.map((person) => (person === current ? updated : person)))
+      return updated
+    })
+  }
+
+  public async remove(request: PersonDeleteRequest): Promise<void> {
+    await this.queue.run(this.directory, async () => {
+      const { people } = await this.read()
+      const current = requireCurrentPerson(people, request)
+      await this.write(people.filter((person) => person !== current))
+    })
+  }
+
+  private async write(people: readonly Person[]): Promise<void> {
+    const next = PeopleStateSchema.safeParse({ version: 4, people })
+    if (!next.success || Buffer.byteLength(stringifyPretty(next.data)) > PeopleStorageLimits.bytes)
+      throw userFacingError('LIMIT', 'People catalog exceeds its storage limits.', {
+        key: 'errors.people.storageInvalid',
+      })
+    await mkdir(this.directory, { recursive: true })
+    await this.assertDirectory()
+    const batch = new SnapshotWriteBatch()
+    try {
+      await batch.stageJson(join(this.directory, 'people.json'), next.data)
+      batch.commit()
+    } finally {
+      batch.dispose()
+    }
   }
 
   private async assertDirectory(): Promise<void> {
@@ -126,6 +157,20 @@ export class PeopleStore {
       )
     }
   }
+}
+
+/** 在同一次排队写入中检查版本，防止旧窗口覆盖或删除别人刚保存的修改。 */
+function requireCurrentPerson(people: readonly Person[], request: PersonDeleteRequest): Person {
+  const current = people.find((person) => person.id === request.personId)
+  if (!current)
+    throw userFacingError('NOT_FOUND', 'Person no longer exists.', {
+      key: 'errors.people.personNotFound',
+    })
+  if ((current.revision ?? 0) !== request.expectedRevision)
+    throw userFacingError('CONFLICT', 'Person has changed since the profile was opened.', {
+      key: 'errors.people.changed',
+    })
+  return current
 }
 
 function createPersonSnapshot(person: Person): Person {

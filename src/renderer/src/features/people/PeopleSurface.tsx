@@ -23,7 +23,6 @@ import { useI18n } from '@/i18n/core/I18nContext'
 
 import { MemberOverview } from './MemberOverview'
 import { PeopleProfile } from './PeopleProfile'
-import { PersonCreateDialog } from './PersonCreateDialog'
 import { PersonAvatar } from './PersonAvatar'
 import { TalentLibrary } from './TalentLibrary'
 import { usePeople } from './usePeople'
@@ -44,7 +43,6 @@ export function PeopleSurface({ onStartConversation }: PeopleSurfaceProps): Reac
   const library = usePersonTemplates(isLibrary)
   const active = isLibrary ? library : members
   const loaded = isLibrary ? library.templates !== null : members.people !== null
-  const [copying, setCopying] = useState(false)
   const sortId = useId()
   const [sort, setSort] = useState('newest')
   const [memberQuery, setMemberQuery] = useState('')
@@ -87,13 +85,11 @@ export function PeopleSurface({ onStartConversation }: PeopleSurfaceProps): Reac
 
   const closeMember = (): void => {
     setMemoryOpen(false)
-    setCopying(false)
     setMemberId(null)
   }
 
   const showCreated = (id: string) => {
     memberOpener.current = null
-    setCopying(false)
     setMemberQuery('')
     setMemberId(id)
     if (isLibrary) changeView('members')
@@ -268,12 +264,18 @@ export function PeopleSurface({ onStartConversation }: PeopleSurfaceProps): Reac
               member={member}
               features={features}
               catalog={catalog}
-              onCopy={() => setCopying(true)}
+              onCopied={showCreated}
+              onRemoved={closeMember}
             />
           }
           backLabel={t('people.backToMembers')}
           onClose={closeMember}
-          onReturnFocus={() => (memberOpener.current ?? memberSearch.current)?.focus()}
+          onReturnFocus={() =>
+            (memberOpener.current?.isConnected
+              ? memberOpener.current
+              : memberSearch.current
+            )?.focus()
+          }
           actions={
             <>
               <Button variant="outline" onClick={() => setMemoryOpen((open) => !open)}>
@@ -295,15 +297,7 @@ export function PeopleSurface({ onStartConversation }: PeopleSurfaceProps): Reac
               />
             ) : null
           }
-        >
-          {copying && (
-            <PersonCreateDialog
-              template={member}
-              onClose={() => setCopying(false)}
-              onCreated={(person) => showCreated(person.id)}
-            />
-          )}
-        </PeopleProfile>
+        />
       )}
     </main>
   )
