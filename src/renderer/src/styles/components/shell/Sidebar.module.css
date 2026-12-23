@@ -114,6 +114,11 @@
   color: var(--foreground-secondary);
 }
 
+.collapsedBrandMark {
+  @apply shrink-0;
+  color: var(--foreground);
+}
+
 .toggleButton {
   @apply flex h-8 w-8 shrink-0 items-center justify-center rounded-md border-transparent p-1.5 text-muted-foreground shadow-none transition-all duration-300;
   -webkit-app-region: no-drag;

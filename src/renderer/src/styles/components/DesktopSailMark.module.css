@@ -1,7 +1,6 @@
 @reference "@/styles/index.css";
 
 .startup,
-.sidebar,
 .running {
   @apply block shrink-0;
 
@@ -13,10 +12,6 @@
 .startup {
   width: 232px;
   height: 150px;
-}
-
-.sidebar {
-  @apply size-7;
 }
 
 .running {

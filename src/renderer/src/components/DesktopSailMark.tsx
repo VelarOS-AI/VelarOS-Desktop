@@ -4,7 +4,7 @@ import type { ReactElement } from 'react'
 import styles from '@/styles/components/DesktopSailMark.module.css'
 
 type DesktopSailMarkProps = {
-  variant: 'startup' | 'sidebar' | 'running'
+  variant: 'startup' | 'running'
 }
 
 export function DesktopSailMark({ variant }: DesktopSailMarkProps): ReactElement {
