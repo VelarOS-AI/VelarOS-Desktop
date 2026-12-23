@@ -30,13 +30,12 @@
   @apply pl-5;
 }
 
-.folderDrawerHeader,
-.conversationRow {
+.row {
   @apply flex min-w-0 items-center gap-2.5 px-3 py-2.5;
 }
 
-.folderDrawer[data-expanded] .folderDrawerHeader,
-:is(.folderDrawerHeader, .conversationRow):is(:hover, :focus-within) {
+.row:is(:hover, :focus-within),
+.row:has(.folderToggle[aria-expanded="true"]) {
   @apply bg-muted/40;
 }
 
@@ -53,7 +52,7 @@
   @apply shrink-0 text-muted-foreground motion-safe:transition-transform;
 }
 
-.folderDrawer[data-expanded] .folderCaret {
+.folderToggle[aria-expanded="true"] .folderCaret {
   @apply rotate-90;
 }
 
@@ -79,4 +78,32 @@
 
 .emptyState {
   @apply min-h-[50vh] text-sm;
+}
+
+.sectionHeader {
+  @apply flex items-center gap-2.5 px-3;
+}
+.section :global([data-slot="checkbox"]):has(input:focus-visible) {
+  @apply outline-2 outline-offset-2 outline-ring;
+}
+.groupCheckbox:has(input:indeterminate)::after {
+  content: "";
+  @apply pointer-events-none absolute h-0.5 w-2 rounded bg-primary;
+}
+.row[data-selected] {
+  @apply bg-primary/5;
+}
+.batchActions {
+  @apply sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-xl bg-muted px-3 py-2;
+}
+.batchActions > span {
+  @apply mr-auto text-sm font-medium;
+}
+@media (hover: hover) and (pointer: fine) {
+  .rowActions {
+    @apply pointer-events-none opacity-0;
+  }
+  .row:is(:hover, :focus-within) .rowActions {
+    @apply pointer-events-auto opacity-100;
+  }
 }

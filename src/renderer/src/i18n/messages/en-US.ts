@@ -544,6 +544,12 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     sessions: 'Conversations',
   },
   archive: {
+    selectItem: 'Select {title}',
+    selectGroup: 'Select all in {title}',
+    selectedCount: '{count} selected',
+    deleteSelectedTitle: 'Permanently delete {count} selected items?',
+    deleteFoldersDescription:
+      'Selected folders and all conversations inside them will be permanently deleted. This cannot be undone.',
     title: 'Archive',
     description: 'Find archived folders and conversations to restore or permanently delete.',
     searchPlaceholder: 'Search archived folders and conversations',

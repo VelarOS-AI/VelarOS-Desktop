@@ -1,98 +1,114 @@
-import { type ReactElement, useState } from 'react'
+import type { ReactElement } from 'react'
 import { ArchiveIcon } from '@phosphor-icons/react/dist/csr/Archive'
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight'
 import { ChatCircleTextIcon } from '@phosphor-icons/react/dist/csr/ChatCircleText'
 import { FolderSimpleIcon } from '@phosphor-icons/react/dist/csr/FolderSimple'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
+import { BoxArrowUpIcon } from '@phosphor-icons/react/dist/csr/BoxArrowUp'
 import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash'
 
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Empty } from '@velaros-ai/ui/primitives/display/Empty'
+import { Checkbox } from '@velaros-ai/ui/primitives/forms/Checkbox'
 import { SearchField } from '@velaros-ai/ui/primitives/forms/SearchField'
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
-import { Log } from '@velaros-ai/velaros/core'
 
 import { DesktopPage } from '@/components/shell/DesktopPage'
-import { useChatSessionList } from '@/hooks/chat/runtime/hooks/useChat'
-import type { ChatSessionListItem } from '@/hooks/chat/runtime/hooks/useChat/chatContext'
-import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
-import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
-
+import { type ArchiveItem, useArchivePage } from '@/features/archive/useArchivePage'
 import styles from '@/styles/pages/ArchivePage.module.css'
 
-type PendingDelete = { kind: 'folder' | 'session'; id: string; title: string }
-
 export default function ArchivePage(): ReactElement {
-  const list = useChatSessionList()
-  const { locale, t, messageLatest } = useStableGlobalMessageTranslate()
-  const [query, setQuery] = useState('')
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
-  const [pendingDelete, setPendingDelete] = useState<Nullable<PendingDelete>>(null)
-  const hasArchived = list.archivedFolderGroups.length > 0 || list.archivedSessions.length > 0
-  const needle = query.trim().toLocaleLowerCase(locale)
-  const matches = (title: string): boolean => title.toLocaleLowerCase(locale).includes(needle)
-  const folders = list.archivedFolderGroups.filter(
-    (folder) => matches(folder.title) || folder.members.some((member) => matches(member.title))
-  )
-  const sessions = list.archivedSessions.filter((session) => matches(session.title))
-  const perform = async (
-    operation: () => Promise<void>,
-    action: 'delete' | 'restore'
-  ): Promise<boolean> => {
-    try {
-      await operation()
-      return true
-    } catch (error) {
-      Log.tag('Archive').caught('操作归档失败', error)
-      messageLatest.current.error({
-        title: t(action === 'delete' ? 'archive.deleteErrorTitle' : 'archive.restoreErrorTitle'),
-        description: translateAppErrorMessage(locale, error),
-      })
-      return false
-    }
-  }
-  const renderActions = (target: PendingDelete, restore: () => Promise<void>): ReactElement => {
-    const disabled = list.pendingOperationIds.has(target.id)
+  const model = useArchivePage()
+  const { t, folders, sessions, selected, pendingDelete, busy } = model
+  const blocked = (item: ArchiveItem) => busy || model.isPending(item)
+  const selectionBlocked = busy || selected.some(model.isPending)
+  function renderRow(item: ArchiveItem, parentSelected = false): ReactElement {
+    const folder = item.kind === 'folder'
+    const open = folder && model.expanded.has(item.id)
+    const checked = model.isSelected(item)
+    const disabled = blocked(item) || parentSelected
     return (
-      <div className={styles.rowActions}>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={disabled}
-          onClick={() => void perform(restore, 'restore')}
-        >
-          {t('archive.restore')}
-        </Button>
-        <IconButton
-          size="icon-sm"
-          variant="ghost"
-          className={styles.deleteButton}
-          label={t('archive.deletePermanently')}
-          disabled={disabled}
-          onClick={() => setPendingDelete(target)}
-        >
-          <TrashIcon size={16} />
-        </IconButton>
+      <div key={item.id}>
+        <div className={styles.row} data-selected={checked || undefined}>
+          <Checkbox
+            checked={checked}
+            disabled={disabled}
+            aria-label={t('archive.selectItem', { title: item.title })}
+            onCheckedChange={(value) => model.select([item], value)}
+          />
+          {folder ? (
+            <button
+              type="button"
+              className={styles.folderToggle}
+              aria-expanded={open}
+              disabled={busy}
+              onClick={() => model.toggleFolder(item)}
+            >
+              <span className={styles.rowIcon}>
+                <FolderSimpleIcon size={18} weight="duotone" aria-hidden="true" />
+              </span>
+              <strong>{item.title}</strong>
+              <CaretRightIcon size={13} className={styles.folderCaret} aria-hidden="true" />
+            </button>
+          ) : (
+            <>
+              <span className={styles.rowIcon}>
+                <ChatCircleTextIcon size={17} aria-hidden="true" />
+              </span>
+              <div className={styles.conversationMeta}>
+                <strong>{item.title}</strong>
+              </div>
+            </>
+          )}
+          <div className={styles.rowActions}>
+            <IconButton
+              size="icon-sm"
+              variant="ghost"
+              label={t('archive.restore')}
+              disabled={disabled}
+              onClick={() => void model.run([item], 'restore')}
+            >
+              <BoxArrowUpIcon size={16} aria-hidden="true" />
+            </IconButton>
+            <IconButton
+              size="icon-sm"
+              variant="ghost"
+              className={styles.deleteButton}
+              label={t('archive.deletePermanently')}
+              disabled={disabled}
+              onClick={() => model.setConfirmation([item])}
+            >
+              <TrashIcon size={16} />
+            </IconButton>
+          </div>
+        </div>
+        {folder && open && (
+          <div className={styles.folderMembers}>
+            {item.members.map((member) => renderRow(member, checked))}
+          </div>
+        )}
       </div>
     )
   }
-  const renderSession = (session: ChatSessionListItem, archivedFolder = false): ReactElement => {
-    const title = session.title || t('sidebar.newChat')
+  function renderSection(title: string, items: readonly ArchiveItem[]): ReactElement {
+    const selectable = items.filter((item) => !model.isPending(item))
+    const checked = selectable.filter(model.isSelected).length
     return (
-      <div key={session.id} className={styles.conversationRow}>
-        <span className={styles.rowIcon}>
-          <ChatCircleTextIcon size={17} aria-hidden="true" />
-        </span>
-        <div className={styles.conversationMeta}>
-          <strong>{title}</strong>
+      <section className={styles.section}>
+        <div className={styles.sectionHeader}>
+          <Checkbox
+            className={styles.groupCheckbox}
+            aria-label={t('archive.selectGroup', { title })}
+            checked={checked > 0 && checked === selectable.length}
+            indeterminate={checked > 0 && checked < selectable.length}
+            disabled={busy || !selectable.length}
+            onCheckedChange={(value) => model.select(selectable, value)}
+          />
+          <h2 className={styles.sectionTitle}>{title}</h2>
         </div>
-        {renderActions({ kind: 'session', id: session.id, title }, () =>
-          archivedFolder
-            ? list.unarchiveWorkspaceOnlyFromArchivedFolder(session.id)
-            : list.unarchiveWorkspace(session.id)
-        )}
-      </div>
+        <div className={styles.sessionCard}>{items.map((item) => renderRow(item))}</div>
+      </section>
     )
   }
   return (
@@ -104,120 +120,87 @@ export default function ArchivePage(): ReactElement {
         <div className={styles.search}>
           <SearchField
             size="default"
-            value={query}
-            disabled={!hasArchived}
-            onChange={(event) => setQuery(event.target.value)}
+            value={model.query}
+            disabled={!model.hasArchived || busy}
+            onChange={(event) => model.search(event.target.value)}
             placeholder={t('archive.searchPlaceholder')}
             aria-label={t('archive.searchPlaceholder')}
           />
         </div>
       }
     >
+      {!!selected.length && (
+        <div className={styles.batchActions}>
+          <span role="status">{t('archive.selectedCount', { count: selected.length })}</span>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={model.clearSelection}>
+            {t('common.cancel')}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={selectionBlocked}
+            onClick={() => void model.run(selected, 'restore')}
+          >
+            <BoxArrowUpIcon size={15} aria-hidden="true" />
+            {t('archive.restore')}
+          </Button>
+          <Button
+            size="sm"
+            variant="destructiveOutline"
+            disabled={selectionBlocked}
+            onClick={() => model.setConfirmation(selected)}
+          >
+            <TrashIcon size={15} />
+            {t('archive.deletePermanently')}
+          </Button>
+        </div>
+      )}
       {!folders.length && !sessions.length ? (
         <Empty
           className={styles.emptyState}
           image={
-            hasArchived ? (
+            model.hasArchived ? (
               <MagnifyingGlassIcon size={46} weight="duotone" aria-hidden="true" />
             ) : (
               <ArchiveIcon size={46} weight="duotone" aria-hidden="true" />
             )
           }
-          title={t(hasArchived ? 'archive.noResultsTitle' : 'archive.emptyTitle')}
+          title={t(model.hasArchived ? 'archive.noResultsTitle' : 'archive.emptyTitle')}
           role="status"
         />
       ) : (
         <div className={styles.sections}>
-          {!!folders.length && (
-            <section className={styles.section}>
-              <h2 className={styles.sectionTitle}>{t('archive.sectionFolders')}</h2>
-              <div className={styles.sessionCard}>
-                {folders.map((folder) => (
-                  <div
-                    key={folder.folderId}
-                    className={styles.folderDrawer}
-                    data-expanded={expanded.has(folder.folderId) || undefined}
-                  >
-                    <div className={styles.folderDrawerHeader}>
-                      <button
-                        type="button"
-                        className={styles.folderToggle}
-                        aria-expanded={expanded.has(folder.folderId)}
-                        onClick={() =>
-                          setExpanded((current) => {
-                            const next = new Set(current)
-                            if (next.has(folder.folderId)) next.delete(folder.folderId)
-                            else next.add(folder.folderId)
-                            return next
-                          })
-                        }
-                      >
-                        <span className={styles.rowIcon}>
-                          <FolderSimpleIcon size={18} weight="duotone" aria-hidden="true" />
-                        </span>
-                        <strong>{folder.title}</strong>
-                        <CaretRightIcon
-                          size={13}
-                          className={styles.folderCaret}
-                          aria-hidden="true"
-                        />
-                      </button>
-                      {renderActions(
-                        { kind: 'folder', id: folder.folderId, title: folder.title },
-                        () => list.unarchiveSession(folder.folderId)
-                      )}
-                    </div>
-                    {expanded.has(folder.folderId) && !!folder.members.length && (
-                      <div className={styles.folderMembers}>
-                        {folder.members.map((session) => renderSession(session, true))}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-          {!!sessions.length && (
-            <section className={styles.section}>
-              <h2 className={styles.sectionTitle}>{t('archive.sectionSessions')}</h2>
-              <div className={styles.sessionCard}>
-                {sessions.map((session) => renderSession(session))}
-              </div>
-            </section>
-          )}
+          {!!folders.length && renderSection(t('archive.sectionFolders'), folders)}
+          {!!sessions.length && renderSection(t('archive.sectionSessions'), sessions)}
         </div>
       )}
       <SettingsPanelDialog
-        open={!!pendingDelete}
+        open={!!pendingDelete.length}
         children={null}
         size="md"
         chroming="soft"
-        title={t('archive.deleteDialogTitle', { title: pendingDelete?.title ?? '' })}
-        description={t('archive.deleteDialogDescription')}
+        title={
+          pendingDelete.length > 1
+            ? t('archive.deleteSelectedTitle', { count: pendingDelete.length })
+            : t('archive.deleteDialogTitle', { title: pendingDelete[0]?.title ?? '' })
+        }
+        description={t(
+          pendingDelete.some((item) => item.kind === 'folder')
+            ? 'archive.deleteFoldersDescription'
+            : 'archive.deleteDialogDescription'
+        )}
         onOpenChange={(open) => {
-          if (!open) setPendingDelete(null)
+          if (!open && !busy) model.setConfirmation([])
         }}
         footer={
           <>
-            <Button variant="outline" onClick={() => setPendingDelete(null)}>
+            <Button variant="outline" disabled={busy} onClick={() => model.setConfirmation([])}>
               {t('common.cancel')}
             </Button>
             <Button
               variant="destructive"
-              disabled={!!pendingDelete && list.pendingOperationIds.has(pendingDelete.id)}
-              onClick={() => {
-                if (!pendingDelete) return
-                const target = pendingDelete
-                void perform(
-                  () =>
-                    target.kind === 'folder'
-                      ? list.deleteSession(target.id)
-                      : list.deleteWorkspace(target.id),
-                  'delete'
-                ).then((deleted) => {
-                  if (deleted) setPendingDelete((current) => (current === target ? null : current))
-                })
-              }}
+              disabled={busy || pendingDelete.some(model.isPending)}
+              onClick={() => void model.run(pendingDelete, 'delete')}
             >
               {t('archive.deleteConfirmAction')}
             </Button>
