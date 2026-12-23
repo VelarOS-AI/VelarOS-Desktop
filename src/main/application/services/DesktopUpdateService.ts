@@ -4,6 +4,8 @@ import { type DesktopUpdatePolicy } from '@velaros/ipc'
 import type { AppUpdater, ProgressInfo, UpdateDownloadedEvent, UpdateInfo } from 'electron-updater'
 import { CancellationToken } from 'electron-updater'
 
+import { gt, prerelease, valid } from 'semver'
+
 import { isEmpty, Log, optionalWhen } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
@@ -110,6 +112,7 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
   readonly #platform: NodeJS.Platform
   readonly #arch: string
   #selectedArtifact?: CurrentSoftwareReleaseArtifact
+  #replacementMode?: 'download' | 'paused'
   #installingCached = false
   #controller?: AbortController
   #cancellation?: CancellationToken
@@ -190,18 +193,20 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
     this.#events?.reconnect()
   }
 
+  #canReplaceDownload(): boolean {
+    return ['downloading', 'retrying', 'paused'].includes(this.#state.phase)
+  }
+
   async #reconcileRelease(): Promise<void> {
     await this.#checkPromise?.catch((error: unknown) => {
-      this.#log.debug('更新事件到达时，上一次检查未完成', { error })
+      this.#log.debug('Previous update check failed before release notification', { error })
     })
-    if (
-      this.#disposed ||
-      this.#downloadPromise ||
-      this.#state.phase === 'paused' ||
-      this.#state.phase === 'downloaded'
-    )
-      return
-    await this.checkForUpdates()
+    if (this.#disposed) return
+    if (this.#canReplaceDownload() && this.#state.targetVersion) {
+      await this.#startCheck(this.#state.targetVersion)
+    } else if (!this.#downloadPromise && this.#state.phase !== 'downloaded') {
+      await this.checkForUpdates()
+    }
   }
 
   public checkForUpdates(): Promise<DesktopUpdateState> {
@@ -214,9 +219,13 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
     ) {
       throw new AppError('CONFLICT', 'Desktop 更新正在下载或等待安装，不能重复检查。')
     }
+    return this.#startCheck()
+  }
+
+  #startCheck(replacingVersion?: string): Promise<DesktopUpdateState> {
     if (this.#checkPromise) return this.#checkPromise
     const operation = Promise.resolve()
-      .then(() => this.#performUpdateCheck())
+      .then(() => this.#performUpdateCheck(replacingVersion))
       .finally(() => {
         if (this.#checkPromise === operation) this.#checkPromise = null
       })
@@ -267,7 +276,7 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
       })
       .catch((error) => {
         if (controller.signal.aborted) {
-          if (this.#state.phase !== 'downloaded')
+          if (!this.#replacementMode && this.#state.phase !== 'downloaded')
             this.#setState({ ...this.#state, phase: 'paused', bytesPerSecond: 0 })
           return this.getState()
         }
@@ -400,10 +409,43 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
     }
   }
 
-  async #performUpdateCheck(): Promise<DesktopUpdateState> {
+  async #beginReplacement(
+    replacingVersion: string,
+    artifacts: readonly CurrentSoftwareReleaseArtifact[]
+  ): Promise<boolean> {
+    const version = artifacts[0]?.version
+    // 目录返回期间可能已收齐字节并开始校验，此时要让原安装继续。
+    if (
+      this.#events?.hasPendingRelease ||
+      (!this.#canReplaceDownload() && this.#state.phase !== 'error') ||
+      this.#state.targetVersion !== replacingVersion ||
+      !version ||
+      !valid(version) ||
+      !gt(version, replacingVersion) ||
+      (this.#channel === 'stable' && prerelease(version)) ||
+      !artifacts.some(
+        (artifact) =>
+          artifact.format.toLowerCase() === (this.#platform === 'linux' ? 'appimage' : 'zip')
+      )
+    )
+      return false
+    this.#replacementMode =
+      this.#state.phase === 'paused' || this.#controller?.signal.aborted ? 'paused' : 'download'
+    const oldArtifact = this.#selectedArtifact
+    this.#setState({ phase: 'checking', currentVersion: this.#currentVersion })
+    this.#controller?.abort()
+    this.#cancellation?.cancel()
+    await this.#downloadPromise
+    if (this.#disposed) return false
+    if (oldArtifact) await this.options.downloadCache?.discardPartial(oldArtifact)
+    return !this.#disposed
+  }
+
+  async #performUpdateCheck(replacingVersion?: string): Promise<DesktopUpdateState> {
     if (this.#disposed || !this.#isPackaged || !expectedUpdateFiles(this.#platform))
       return this.getState()
-    this.#setState({ phase: 'checking', currentVersion: this.#currentVersion })
+    if (!replacingVersion)
+      this.#setState({ phase: 'checking', currentVersion: this.#currentVersion })
     if (this.#disposed) return this.getState()
 
     try {
@@ -412,17 +454,18 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
         platform: this.#platform,
         arch: this.#arch,
       })
+      if (!isEmpty(releases.catalog.artifacts))
+        validateReleaseCatalog(releases, {
+          channel: this.#channel,
+          platform: this.#platform,
+          arch: this.#arch,
+        })
       if (this.#disposed) return this.getState()
-      if (isEmpty(releases.catalog.artifacts)) {
-        await this.#replaceFeed(null)
-        this.#setState({ phase: 'idle', currentVersion: this.#currentVersion })
+      if (
+        replacingVersion &&
+        !(await this.#beginReplacement(replacingVersion, releases.catalog.artifacts))
+      )
         return this.getState()
-      }
-      validateReleaseCatalog(releases, {
-        channel: this.#channel,
-        platform: this.#platform,
-        arch: this.#arch,
-      })
       if (
         releases.catalog.artifacts.every((artifact) => artifact.version === this.#currentVersion)
       ) {
@@ -450,12 +493,21 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
         this.#availableUpdatePolicy = 'optional'
         await this.#replaceFeed(null)
       }
+      if (this.#replacementMode === 'download' && this.#state.phase === 'available') {
+        void this.downloadUpdate().catch((error: unknown) => {
+          this.#log.caught('replacement update download failed', error)
+        })
+      }
       return this.getState()
     } catch (error) {
+      // 查询失败时保留还在工作的旧下载和 feed，订阅层负责重新连接。
+      if (replacingVersion && !this.#replacementMode) throw error
       await this.#replaceFeed(null)
       if (this.#disposed) return this.getState()
       this.#setError(error)
       throw error
+    } finally {
+      if (this.#state.phase !== 'error') this.#replacementMode = undefined
     }
   }
 
@@ -512,15 +564,20 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
       )
     )
     this.#selectedArtifact = this.#releases?.catalog.artifacts.find(
-      (artifact) => names.has(artifact.fileName) && artifact.format.toLowerCase() === format
+      (artifact) =>
+        names.has(artifact.fileName) &&
+        artifact.format.toLowerCase() === format &&
+        artifact.version === info.version
     )
+    if (this.#replacementMode && !this.#selectedArtifact)
+      throw new AppError('SECURITY', 'Replacement metadata does not select the admitted package.')
     this.#setState({
-      phase: 'available',
+      phase: this.#replacementMode === 'paused' ? 'paused' : 'available',
       currentVersion: this.#currentVersion,
       targetVersion: info.version,
       updatePolicy: this.#availableUpdatePolicy,
     })
-    this.#tryAutomaticDownload()
+    if (!this.#replacementMode) this.#tryAutomaticDownload()
   }
 
   #tryAutomaticDownload(): void {
@@ -571,6 +628,7 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
   }
 
   readonly #handleUpdateDownloaded = (event: UpdateDownloadedEvent): void => {
+    if (this.#controller?.signal.aborted) return
     this.#setState({
       phase: 'downloaded',
       currentVersion: this.#currentVersion,
