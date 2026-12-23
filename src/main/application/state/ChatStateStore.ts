@@ -79,6 +79,7 @@ interface ChatStateStoreOptions {
 }
 
 export interface ChatStateStoreApi {
+  assertSessionWritable(sessionId: string): void
   applyFeatureChange(change: FeatureCatalogChange): Promise<void>
   unbindPerson(personId: string): Promise<void>
   getRevision(): number
@@ -110,6 +111,8 @@ export interface ChatStateStoreApi {
 
 /** 一个 manifest、一个读写 lane 和一次提交后的回收工作共同拥有会话的全部对象。 */
 export class ChatStateStore implements ChatStateStoreApi {
+  private readonly unidentifiedArchives = new Map<string, string>()
+  private readonly damagedArchives = new Set<string>()
   private readonly sessionWrites = createSnapshotWriteQueue()
   private readonly workerThreads = new WorkerThreadFiles()
   private readonly payloads = new MessagePayloadFiles()
@@ -121,6 +124,12 @@ export class ChatStateStore implements ChatStateStoreApi {
 
   constructor(private readonly options: ChatStateStoreOptions) {
     this.chunks = new TimelineChunkFiles(options.paths)
+  }
+
+  public assertSessionWritable(sessionId: string): void {
+    const dir = this.options.paths.getSessionArchivePath(sessionId)
+    if (this.damagedArchives.has(dir) || this.unidentifiedArchives.has(sessionId))
+      throw historyWriteError(dir)
   }
 
   public getRevision(): number {
@@ -189,6 +198,7 @@ export class ChatStateStore implements ChatStateStoreApi {
                 !(await lstat(getManifestPathInDir(dir))).isFile()
               )
                 return false
+              if (this.damagedArchives.has(dir)) return false
               const manifest = await this.loadManifestFromDirectory(dir)
               if (!isCurrent() || !manifest || !this.clearRemovedBindings(manifest.session))
                 return false
@@ -241,6 +251,7 @@ export class ChatStateStore implements ChatStateStoreApi {
       const committed = await this.sessionWrites.run(
         this.options.paths.getSessionArchivePath(sessionId),
         async (batch, isCurrent) => {
+          this.assertSessionWritable(sessionId)
           const existing = await this.loadManifest(sessionId)
           if (!isCurrent()) return false
           if (shouldIgnoreDestructiveEmptySave(parsed.timeline, existing)) return false
@@ -297,6 +308,7 @@ export class ChatStateStore implements ChatStateStoreApi {
       const committed = this.sessionWrites.runSync(
         this.options.paths.getSessionArchivePath(sessionId),
         () => {
+          this.assertSessionWritable(sessionId)
           const existing = this.loadManifestSync(sessionId)
           if (shouldIgnoreDestructiveEmptySave(parsed.timeline, existing)) return false
           const oldMessages =
@@ -443,7 +455,7 @@ export class ChatStateStore implements ChatStateStoreApi {
     )
   }
 
-  /** 每个会话独立恢复；可辨认的坏摘要只读显示，其余隐藏，原文件不改动。 */
+  /** 每个会话独立恢复；损坏归档保留只读列表项和可核验的消息。 */
   public async loadAllSessions(): Promise<ChatSessionStateDiskEntry[]> {
     const base = this.options.paths.getChatSessionsPath()
     const results = await Promise.allSettled(
@@ -488,8 +500,24 @@ export class ChatStateStore implements ChatStateStoreApi {
     this.revision += 1
     try {
       await this.closeSessionWrites(sessionId)
-      await rm(this.options.paths.getSessionPath(sessionId), { recursive: true, force: true })
-      this.sessionWrites.confirmDeleted(this.options.paths.getSessionArchivePath(sessionId))
+      const unidentified = this.unidentifiedArchives.get(sessionId)
+      const dir = this.options.paths.getSessionArchivePath(sessionId)
+      if (unidentified) {
+        await this.sessionWrites.read(unidentified, async () => {
+          const current = await this.readVisibleEntry(unidentified)
+          if (!current?.corrupted || current.sessionId !== sessionId)
+            throw historyWriteError(unidentified)
+          await rm(unidentified, { recursive: true, force: true })
+        })
+        await this.sessionWrites.close(unidentified)
+        this.sessionWrites.confirmDeleted(unidentified)
+        this.damagedArchives.delete(unidentified)
+      } else {
+        await rm(this.options.paths.getSessionPath(sessionId), { recursive: true, force: true })
+      }
+      this.sessionWrites.confirmDeleted(dir)
+      this.unidentifiedArchives.delete(sessionId)
+      this.damagedArchives.delete(dir)
     } finally {
       this.revision += 1
     }
@@ -731,24 +759,40 @@ export class ChatStateStore implements ChatStateStoreApi {
   }
 
   private async readVisibleEntry(directory: string): Promise<Nullable<ChatSessionStateDiskEntry>> {
+    let manifest: Nullable<SessionManifest> = null
     try {
-      const manifest = await this.loadManifestFromDirectory(directory)
-      return manifest ? await this.readEntry(manifest, directory) : null
+      manifest = await this.loadManifestFromDirectory(directory)
+      const entry = manifest ? await this.readEntry(manifest, directory) : null
+      this.damagedArchives.delete(directory)
+      return entry
     } catch (error) {
-      Log.tag('ChatStateStore').warn('会话数据损坏，仅保留可辨认摘要。', { directory, error })
-      try {
-        const raw: unknown = JSON.parse(await readFile(getManifestPathInDir(directory), 'utf8'))
-        return describeCorruptedSession(
-          raw,
-          (id) => this.options.paths.getSessionArchivePath(id) === directory
-        )
-      } catch (summaryError) {
-        Log.tag('ChatStateStore').warn('会话摘要无法辨认，已隐藏。', {
-          directory,
-          error: summaryError,
-        })
-        return null
+      this.damagedArchives.add(directory)
+      Log.tag('ChatStateStore').warn('会话归档不可用，保留原件。', { directory, error })
+      let raw: unknown = manifest
+      if (!manifest) {
+        try {
+          raw = JSON.parse(await readFile(getManifestPathInDir(directory), 'utf8'))
+        } catch (summaryError) {
+          if (!(summaryError instanceof SyntaxError)) throw summaryError
+          Log.tag('ChatStateStore').warn('会话摘要无法读取。', { directory, error: summaryError })
+        }
       }
+      const summary = describeCorruptedSession(
+        raw,
+        (id) => this.options.paths.getSessionArchivePath(id) === directory
+      )
+      if (!summary) {
+        const id =
+          [...this.unidentifiedArchives].find(([, dir]) => dir === directory)?.[0] ??
+          `damaged-archive-${randomUUID()}`
+        this.unidentifiedArchives.set(id, directory)
+        return { sessionId: id, corrupted: true, data: JSON.stringify({ id }), payloads: {} }
+      }
+      if (manifest) {
+        const messages = await this.chunks.readIntactPage(manifest)
+        summary.data = JSON.stringify({ ...JSON.parse(summary.data), messages })
+      }
+      return summary
     }
   }
 

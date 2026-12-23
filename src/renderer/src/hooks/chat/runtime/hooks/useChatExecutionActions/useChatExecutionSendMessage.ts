@@ -150,7 +150,7 @@ export function createChatExecutionSendMessage(
       ? (state.sessions.find((session) => session.id === targetSessionId) ??
         (placeholder?.id === targetSessionId ? placeholder : undefined))
       : getDisplayedChatSession(snapshot)
-    if (!currentSession) return false
+    if (!currentSession || currentSession.corrupted) return false
     const sessionId = currentSession.id
     if (currentSession.runtime.status === 'stopping') return false
     const normalizedText = submission.displayText.trim()

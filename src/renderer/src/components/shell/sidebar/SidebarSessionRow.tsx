@@ -1,6 +1,7 @@
 import { type ReactElement, useEffect, useId, useRef, useState } from 'react'
 import { ArrowsSplitIcon } from '@phosphor-icons/react/dist/csr/ArrowsSplit'
 import { ChatCircleTextIcon } from '@phosphor-icons/react/dist/csr/ChatCircleText'
+import { FileXIcon } from '@phosphor-icons/react/dist/csr/FileX'
 import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple'
 import { PushPinSimpleIcon } from '@phosphor-icons/react/dist/csr/PushPinSimple'
 import { PushPinSimpleSlashIcon } from '@phosphor-icons/react/dist/csr/PushPinSimpleSlash'
@@ -262,7 +263,8 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
         'sessionItem',
         isCurrentSessionVisible ? 'sessionItemActive' : 'sessionItemInactive'
       )}
-      draggable={!isEditing && !isPendingThisSession}
+      data-corrupted={session.corrupted}
+      draggable={!session.corrupted && !isEditing && !isPendingThisSession}
       data-dragging={control.memberDrag.draggingMemberSessionId === session.id}
       data-drop-placement={optionalWhen(
         !!control.memberDrag.dropPlacement,
@@ -292,13 +294,17 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
         aria-describedby={optionalWhen(showRunIndicator && isWaitingForInteraction, waitingBadgeId)}
         aria-current={isCurrentSessionVisible ? 'true' : undefined}
         disabled={isPendingThisSession}
+        aria-disabled={(session.corrupted && session.isEmpty) || undefined}
         onClick={() => {
+          if (session.corrupted && session.isEmpty) return
           markRunIndicatorViewed()
           actions.onSelectSession(session.id)
           actions.onNavigateChat()
         }}
       >
-        {session.isFork ? (
+        {session.corrupted ? (
+          <FileXIcon size={16} aria-hidden />
+        ) : session.isFork ? (
           <ArrowsSplitIcon
             size={16}
             className={cx(branchStyles.icon, isRunningSession && 'sessionRunningIcon')}
@@ -372,7 +378,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
         data-session-drag-exempt="true"
         draggable={false}
       >
-        {!isEditing && (
+        {!session.corrupted && !isEditing && (
           <>
             {(control.hasRunningBackgroundTasks || terminatingBackgroundTasks) && (
               <IconButton

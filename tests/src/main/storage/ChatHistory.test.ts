@@ -652,13 +652,26 @@ void test('missing, corrupt or mismatched chunks stop partial saves before any a
     await writeFile(latestChunk, '{broken chunk')
     await assert.rejects(f.state.loadSession('session'), { code: 'STORAGE_READ_FAILED' })
     assert.equal((await f.state.loadStartupSessionState('session')).activeEntry, null)
-    assert.equal((await f.state.loadAllSessions())[0]?.corrupted, true)
+    const [damaged] = await f.state.loadAllSessions()
+    assert.equal(damaged?.corrupted, true)
+    const restored = JSON.parse(damaged!.data).messages
+    assert.ok(restored.length > 0)
+    const broken = JSON.parse(originalManifest).timeline.chunks[2]
+    assert.ok(
+      restored.every(
+        (message: { timestamp: number }) =>
+          message.timestamp < broken.start || message.timestamp >= broken.end
+      )
+    )
+    await assert.rejects(f.state.saveSession('session', snapshot(1)))
+    assert.throws(() => f.state.saveSessionSync('session', snapshot(1)))
+    assert.equal(await readFile(latestChunk, 'utf8'), '{broken chunk')
   } finally {
     await f.dispose()
   }
 })
 
-void test('mixed history restores healthy sessions, marks recognizable damage and hides unreadable manifests without rewriting originals', async () => {
+void test('mixed history restores healthy sessions, retains damaged entries and permits removing an unreadable archive without rewriting originals', async () => {
   const f = await fixture()
   try {
     for (const id of ['healthy', 'damaged', 'hidden']) await f.state.saveSession(id, snapshot(1))
@@ -670,7 +683,15 @@ void test('mixed history restores healthy sessions, marks recognizable damage an
     const hiddenPath = join(f.pathOf('hidden'), ChatSessionStateFileName)
     await writeFile(hiddenPath, '{unreadable')
     const entries = await f.state.loadAllSessions()
-    assert.deepEqual(entries.map((entry) => entry.sessionId).sort(), ['damaged', 'healthy'])
+    const unknown = entries.find((entry) => entry.sessionId.startsWith('damaged-archive-'))!
+    assert.equal(unknown.corrupted, true)
+    assert.deepEqual(
+      entries
+        .filter((entry) => entry !== unknown)
+        .map((entry) => entry.sessionId)
+        .sort(),
+      ['damaged', 'healthy']
+    )
     assert.equal(entries.find((entry) => entry.sessionId === 'damaged')?.corrupted, true)
     assert.equal(entries.find((entry) => entry.sessionId === 'healthy')?.corrupted, undefined)
     assert.equal((await f.state.loadStartupSessionState('damaged')).activeEntry, null)
@@ -680,6 +701,8 @@ void test('mixed history restores healthy sessions, marks recognizable damage an
     )
     assert.equal(await readFile(damagedPath, 'utf8'), damagedBytes)
     assert.equal(await readFile(hiddenPath, 'utf8'), '{unreadable')
+    await f.state.deleteSession(unknown.sessionId)
+    await assert.rejects(readFile(hiddenPath), { code: 'ENOENT' })
     await f.state.saveSession('healthy', snapshot(2))
     assert.equal((await allMessages(f.state, 'healthy')).length, 2)
     await assert.rejects(f.state.saveSession('damaged', snapshot(1)))

@@ -26,6 +26,7 @@ import { goalArtifact } from '../../domain/rules/ConversationRules'
 import type { ConversationRuntimeApi } from '../runtime/ConversationRuntime'
 import type { StreamRecoveryStoreApi } from '../state/StreamRecoveryStore'
 interface ChatServiceOptions {
+  assertSessionWritable(sessionId: string): void
   conversationRuntime: ConversationRuntimeApi
   recordHookEvent?: (event: VelarHookEventInput) => void
   streamRecovery: Pick<StreamRecoveryStoreApi, 'recordEvent' | 'getSnapshots'>
@@ -69,6 +70,7 @@ class ChatService {
     signal?: AbortSignal
   ): Promise<void> {
     authorization.assertCurrent()
+    this.options.assertSessionWritable(payload.sessionId)
     const runtime = this.conversationRuntime.resolve(payload.sessionId)
     const confirmSubmitted = (): void => {
       this.recordHookEvent('chat.send.accepted', payload.sessionId, {
@@ -101,12 +103,14 @@ class ChatService {
     authorization?: { assertCurrent(): void }
   ): Promise<void> {
     const runtime = this.conversationRuntime.resolve(payload.sessionId)
+    this.options.assertSessionWritable(payload.sessionId)
     await runtime.guidance(payload.message, authorization)
   }
 
   /** 交互卡上的回答（选项、表单、确认、登录墙、能力申请）交回当前运行。 */
   public async handleAnswerInteraction(payload: ExecutionAnswerInteractionRequest): Promise<void> {
     const runtime = this.conversationRuntime.resolve(payload.sessionId)
+    this.options.assertSessionWritable(payload.sessionId)
     await runtime.answer(payload.requestId, payload.answer)
   }
 
@@ -213,6 +217,7 @@ class ChatService {
   public async handleUpdateGoalLifecycle(
     payload: ChatUpdateGoalLifecycleRequest
   ): Promise<ChatUpdateGoalLifecycleResponse> {
+    this.options.assertSessionWritable(payload.sessionId)
     const goal = await this.conversationRuntime.controlGoal(payload.sessionId, {
       action: payload.action,
       baseRevision: payload.baseRevision,

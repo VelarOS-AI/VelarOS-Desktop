@@ -7,21 +7,16 @@ export function describeCorruptedSession(
   value: unknown,
   owns: (sessionId: string) => boolean
 ): Nullable<ChatSessionStateDiskEntry> {
-  if (
-    !isPlainObject(value) ||
-    !isNonBlankString(value.sessionId) ||
-    !owns(value.sessionId) ||
-    !isPlainObject(value.session)
-  )
+  if (!isPlainObject(value) || !isNonBlankString(value.sessionId) || !owns(value.sessionId))
     return null
-  const session = value.session
-  if (session.id !== value.sessionId || !isNonBlankString(session.title)) return null
+  const session =
+    isPlainObject(value.session) && value.session.id === value.sessionId ? value.session : {}
   return {
     sessionId: value.sessionId,
     corrupted: true,
     data: JSON.stringify({
       id: value.sessionId,
-      title: session.title,
+      title: isNonBlankString(session.title) ? session.title : undefined,
       createdAt: isFiniteNumber(session.createdAt) ? session.createdAt : 0,
       updatedAt: isFiniteNumber(session.updatedAt) ? session.updatedAt : 0,
     }),

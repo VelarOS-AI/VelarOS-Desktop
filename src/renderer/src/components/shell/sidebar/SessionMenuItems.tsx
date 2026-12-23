@@ -38,7 +38,7 @@ export function useArchiveWorkspace(
 }
 
 interface SessionMenuItemsProps {
-  session: { id: string; isMemberPinned: boolean }
+  session: { id: string; isMemberPinned: boolean; isEmpty?: boolean; corrupted?: true }
   onClose(): void
   onRename(): void
   onPin(id: string, pinned: boolean): void
@@ -93,25 +93,31 @@ export function SessionMenuItems({
 
   return (
     <SidebarMenu label={t('sidebar.sessionContextMenu')}>
-      {renderMenuItem(
-        session.isMemberPinned ? (
-          <PushPinSimpleSlashIcon aria-hidden />
-        ) : (
-          <PushPinSimpleIcon aria-hidden />
-        ),
-        session.isMemberPinned ? t('sidebar.unpinWorkspace') : t('sidebar.pinWorkspace'),
-        () => onPin(session.id, !session.isMemberPinned)
+      {!session.corrupted && (
+        <>
+          {renderMenuItem(
+            session.isMemberPinned ? (
+              <PushPinSimpleSlashIcon aria-hidden />
+            ) : (
+              <PushPinSimpleIcon aria-hidden />
+            ),
+            session.isMemberPinned ? t('sidebar.unpinWorkspace') : t('sidebar.pinWorkspace'),
+            () => onPin(session.id, !session.isMemberPinned)
+          )}
+          {renderMenuItem(<PencilSimpleIcon aria-hidden />, t('sidebar.rename'), onRename)}
+          <div className={styles.sessionContextMenuSeparator} role="separator" />
+        </>
       )}
-      {renderMenuItem(<PencilSimpleIcon aria-hidden />, t('sidebar.rename'), onRename)}
-      <div className={styles.sessionContextMenuSeparator} role="separator" />
       {renderMenuItem(<IdentificationCardIcon aria-hidden />, t('sidebar.copySessionId'), () =>
         copyText(() => session.id, 'sidebar.copySessionIdSuccess')
       )}
-      {renderMenuItem(<LinkIcon aria-hidden />, t('sidebar.copySessionLink'), () =>
-        copyText(() => resolveLink(session.id), 'sidebar.copySessionLinkSuccess')
-      )}
+      {(!session.corrupted || !session.isEmpty) &&
+        renderMenuItem(<LinkIcon aria-hidden />, t('sidebar.copySessionLink'), () =>
+          copyText(() => resolveLink(session.id), 'sidebar.copySessionLinkSuccess')
+        )}
       <div className={styles.sessionContextMenuSeparator} role="separator" />
-      {renderMenuItem(<ArchiveIcon aria-hidden />, t('sidebar.archiveWorkspace'), onArchive)}
+      {!session.corrupted &&
+        renderMenuItem(<ArchiveIcon aria-hidden />, t('sidebar.archiveWorkspace'), onArchive)}
       {onDelete &&
         renderMenuItem(<TrashIcon aria-hidden />, t('sidebar.deleteSession'), onDelete, 'danger')}
     </SidebarMenu>

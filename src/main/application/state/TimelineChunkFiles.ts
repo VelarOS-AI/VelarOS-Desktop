@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
+import { Log } from '@velaros-ai/velaros/core'
 
 import {
   createMessageChunk,
@@ -66,6 +67,31 @@ export class TimelineChunkFiles {
       messagePaging:
         start > 0 ? { loadedFromIndex: start, totalCount: timeline.messageCount } : null,
     }
+  }
+
+  /** 只在归档已判定损坏时使用；按现行清单验证每个分片，取仍可读的最近一页。 */
+  public async readIntactPage(manifest: SessionManifest): Promise<StoredMessageEnvelope[]> {
+    const messages: StoredMessageEnvelope[] = []
+    for (const ref of [...manifest.timeline.chunks].reverse()) {
+      try {
+        const path = this.chunkPath(manifest.sessionId, manifest.timeline.key, ref)
+        const chunk = this.parseChunk(
+          await readFile(path),
+          manifest.sessionId,
+          manifest.timeline.key,
+          ref
+        )
+        messages.unshift(...chunk.messages.slice(-(60 - messages.length)))
+        if (messages.length >= 60) break
+      } catch (error) {
+        Log.tag('ChatStateStore').debug('只读恢复跳过无法验证的消息分片。', {
+          sessionId: manifest.sessionId,
+          start: ref.start,
+          error,
+        })
+      }
+    }
+    return messages
   }
 
   public async loadMessageRange(

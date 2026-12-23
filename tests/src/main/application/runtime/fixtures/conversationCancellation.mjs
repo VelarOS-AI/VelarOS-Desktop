@@ -104,6 +104,7 @@ async function fixture() {
   const renderer = { send: (_sender, channel, payload) => sent.push([channel, payload]) }
   const dependencies = { resolveWindow: () => targetWindow, bridge, delivery, renderer, execution: runtime, createLease: () => account }
   const chatService = new ChatService({
+    assertSessionWritable() {},
     conversationRuntime: runtime,
     streamRecovery: {},
     sendStreamEvent: () => {},

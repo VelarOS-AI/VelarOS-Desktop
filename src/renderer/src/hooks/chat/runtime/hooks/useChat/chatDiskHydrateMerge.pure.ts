@@ -27,6 +27,7 @@ function shouldKeepInMemorySession(
   inMemorySession: ChatSession,
   diskSession: ChatSession
 ): boolean {
+  if (diskSession.corrupted) return false
   if (hasLiveRuntime(inMemorySession)) return true
   if (isEmpty(inMemorySession.messages) && !isEmpty(diskSession.messages)) return false
 
@@ -130,6 +131,7 @@ export class ChatDiskHydrationMerge {
       this.selectionOverride = { id: current.activeSessionId }
 
     const mergedDisk = diskSessions.map((disk) => {
+      if (disk.corrupted) return disk
       let merged = disk
       for (const change of this.sessionChanges.get(disk.id) ?? []) {
         merged = hasLiveRuntime(change.current)

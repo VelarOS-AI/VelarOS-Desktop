@@ -5,6 +5,7 @@ import type { AppLocale } from '@velaros/ipc/protocol'
 import {
   isBlank,
   isEmpty,
+  isArray,
   isFiniteNumber,
   isNonBlankString,
   isPlainObject,
@@ -34,7 +35,7 @@ import { captureChatStreamRecoveryPendingState } from '../../runtime/models/chat
 import type { ChatSession, ChatState, StoredChatSession } from '../../runtime/models/chatTypes'
 
 import { sortSessions } from './chatFolderState'
-import { createAssistantTextMessage, createSession } from './chatSessionFactories'
+import { createSession, makeTextBlock } from './chatSessionFactories'
 import { restoreSessionFromDisk, serializeSessionForDiskSnapshot } from './chatSessionPersistence'
 import { shouldPersistChatSessionToDisk } from './chatSessionPersistencePolicy.pure'
 import { ChatSessionSaveQueue } from './ChatSessionSaveQueue'
@@ -200,18 +201,36 @@ function restoreVisibleSession(
   }
   try {
     const value: unknown = JSON.parse(entry.data)
-    if (!isPlainObject(value) || value.id !== entry.sessionId || !isNonBlankString(value.title))
-      return null
+    if (!isPlainObject(value) || value.id !== entry.sessionId) return null
     const session = createSession({
       id: entry.sessionId,
-      title: translateMessage(locale, 'chat.corruptedSessionTitle', { title: value.title }),
+      title: isNonBlankString(value.title)
+        ? translateMessage(locale, 'chat.corruptedSessionTitle', { title: value.title })
+        : translateMessage(locale, 'chat.damagedSession'),
       createdAt: isFiniteNumber(value.createdAt) ? value.createdAt : 0,
     })
     session.corrupted = true
     session.updatedAt = isFiniteNumber(value.updatedAt) ? value.updatedAt : session.createdAt
-    session.messages = [
-      createAssistantTextMessage(translateMessage(locale, 'chat.corruptedSessionHint')),
-    ]
+    session.messages = isArray(value.messages)
+      ? value.messages.flatMap((message): ChatSession['messages'] => {
+          if (
+            !isPlainObject(message) ||
+            !isString(message.id) ||
+            !isFiniteNumber(message.timestamp) ||
+            (message.role !== 'user' && message.role !== 'assistant') ||
+            !isArray(message.blocks)
+          )
+            return []
+          const blocks = message.blocks.flatMap((block) =>
+            isPlainObject(block) && block.type === 'text' && isNonBlankString(block.text)
+              ? [makeTextBlock(block.text)]
+              : []
+          )
+          return blocks.length
+            ? [{ id: message.id, timestamp: message.timestamp, role: message.role, blocks }]
+            : []
+        })
+      : []
     return { session }
   } catch (error) {
     Log.tag('chat-persistence').warn('会话摘要无法显示，已隐藏。', {

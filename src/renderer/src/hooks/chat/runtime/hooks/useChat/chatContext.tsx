@@ -94,6 +94,7 @@ export interface UseChatReturn {
 }
 
 export interface ChatSessionListItem {
+  corrupted?: true
   id: string
   isFork: boolean
   folderId: Nullable<string>

@@ -84,3 +84,21 @@ void test('inconsistent member references cannot select a session owned by anoth
   }
   assert.equal(getSelectedChatSession({ ...state, folders: [foreign, other.folder] }), null)
 })
+
+void test('damaged sessions open only when readable text survived', () => {
+  const session = { ...createSession(), corrupted: true as const }
+  const state = { folders: [], sessions: [session], activeSessionId: session.id }
+  assert.equal(getSelectedChatSession(state), null)
+  const readable = {
+    ...session,
+    messages: [
+      {
+        id: 'text',
+        timestamp: 1,
+        role: 'user' as const,
+        blocks: [{ type: 'text' as const, text: 'saved' }],
+      },
+    ],
+  }
+  assert.strictEqual(getSelectedChatSession({ ...state, sessions: [readable] }), readable)
+})

@@ -57,6 +57,7 @@ export function assembleChat(deps: {
     assertAccess: () => sessionAccess.assertAuthenticated(),
   })
   const chatService = new ChatService({
+    assertSessionWritable: (id) => chatStateStore.assertSessionWritable(id),
     conversationRuntime: deps.conversationRuntime,
     recordHookEvent: (event) => velarHookRuntime.recordEvent(event),
     streamRecovery: streamRecoveryStore,

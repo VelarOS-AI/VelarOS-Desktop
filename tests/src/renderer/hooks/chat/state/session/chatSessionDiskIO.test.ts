@@ -44,7 +44,19 @@ void test('restoration isolates malformed bodies and hides unusable metadata; da
   entries = [
     {
       sessionId: 'bad',
-      data: JSON.stringify({ id: 'bad', title: 'Old conversation', personId: 'invalid' }),
+      data: JSON.stringify({
+        id: 'bad',
+        title: 'Old conversation',
+        personId: 'invalid',
+        messages: [
+          {
+            id: 'm',
+            role: 'user',
+            timestamp: 1,
+            blocks: [{ type: 'text', text: 'preserved' }, { type: 'unknown' }],
+          },
+        ],
+      }),
       payloads: {},
     },
     good,
@@ -74,6 +86,9 @@ void test('restoration isolates malformed bodies and hides unusable metadata; da
   assert.equal(damaged.corrupted, true)
   assert.match(damaged.title, /已损坏/u)
   assert.equal(damaged.messages.length, 1)
+  assert.deepEqual(damaged.messages[0]!.blocks, [
+    { type: 'text', text: 'preserved', tone: 'default' },
+  ])
   assert.equal(shouldPersistChatSessionToDisk(damaged), false)
   saveSessionToDiskSync(damaged)
   assert.equal(writes, 0)

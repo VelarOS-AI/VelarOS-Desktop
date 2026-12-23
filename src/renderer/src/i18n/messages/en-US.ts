@@ -584,9 +584,8 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     inlineChartInvalid: 'The chart data is invalid.',
     inlineChartFailed: 'The chart could not be rendered.',
     inlineChartLabel: 'Data chart',
+    damagedSession: 'Damaged conversation',
     corruptedSessionTitle: '{title} (damaged)',
-    corruptedSessionHint:
-      'This conversation has damaged data. The original files are preserved. Start a new conversation to continue.',
     workerThreadDetailLoadFailed:
       'Could not load sub-task details. Close and reopen the tab to retry.',
     answerQuestion: 'Send guidance and skip pending questions',

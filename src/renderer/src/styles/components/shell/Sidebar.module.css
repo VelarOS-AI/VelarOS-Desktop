@@ -529,6 +529,11 @@ button.sessionFolderMain {
   -webkit-app-region: no-drag;
 }
 
+.sessionItem[data-corrupted="true"] .sessionMain {
+  @apply text-muted-foreground;
+  filter: grayscale(1);
+}
+
 .sessionItem[data-dragging="true"] {
   opacity: 0.58;
 }

@@ -11,7 +11,8 @@ export function getSelectedChatFolder(state: ChatState): Nullable<ChatFolder> {
 /** 当前对话的可见成员；失效的成员选择只在该对话内恢复。 */
 export function getSelectedChatSession(state: ChatState): Nullable<ChatSession> {
   const session = state.sessions.find((entry) => entry.id === state.activeSessionId)
-  if (!session || isPresent(session.archivedAt)) return null
+  if (!session || (session.corrupted && !session.messages.length) || isPresent(session.archivedAt))
+    return null
   if (session.folderId === null) return session
   const folder = state.folders.find((entry) => entry.id === session.folderId)
   if (!folder || isPresent(folder.archivedAt) || !folder.memberSessionIds.includes(session.id))

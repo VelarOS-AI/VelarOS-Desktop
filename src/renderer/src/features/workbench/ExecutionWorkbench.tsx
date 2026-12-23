@@ -33,7 +33,29 @@ export interface ExecutionWorkbenchProps {
   debugOpen?: boolean
   onDebugOpenChange?: (open: boolean) => void
 }
-export function ExecutionWorkbench({
+export function ExecutionWorkbench(props: ExecutionWorkbenchProps): ReactElement {
+  const chat = useAgentSurfaceRuntimeContext({
+    onOpenSettingsLocation: props.onOpenSettingsLocation,
+  })
+  const session = chat.chatRuntime.currentSession
+  if (session.corrupted)
+    return (
+      <section
+        aria-label={session.title}
+        className="min-h-0 flex-1 overflow-auto p-4 text-muted-foreground"
+      >
+        {session.messages.map((message) => (
+          <p key={message.id} className="mb-3 whitespace-pre-wrap">
+            {message.blocks.map((block) => (block.type === 'text' ? block.text : '')).join('\n')}
+          </p>
+        ))}
+      </section>
+    )
+  return <WritableExecutionWorkbench {...props} chat={chat} />
+}
+
+function WritableExecutionWorkbench({
+  chat,
   conversationRefreshKey,
   resources,
   onSelectFileProject,
@@ -41,8 +63,9 @@ export function ExecutionWorkbench({
   onOpenSettingsLocation,
   debugOpen = false,
   onDebugOpenChange,
-}: ExecutionWorkbenchProps): ReactElement {
-  const chat = useAgentSurfaceRuntimeContext({ onOpenSettingsLocation })
+}: ExecutionWorkbenchProps & {
+  chat: ReturnType<typeof useAgentSurfaceRuntimeContext>
+}): ReactElement {
   const openModelSettings = useCallback(
     () => onOpenSettingsLocation?.('model', 'provider'),
     [onOpenSettingsLocation]
