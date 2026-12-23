@@ -81,7 +81,7 @@ function SettingsPage({
   const layoutRef = useRef<HTMLDivElement>(null)
   const size = useSize(layoutRef)
   const compact = size && size.width <= compactContentWidth
-  const [collapsed, { toggle }] = useBoolean(false)
+  const [collapsed, { toggle }] = useBoolean(true)
   const iconOnly = !compact && collapsed
   const navId = useId()
   const navRef = useRef<HTMLDivElement>(null)

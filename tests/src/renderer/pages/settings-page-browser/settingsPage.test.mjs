@@ -36,11 +36,14 @@ test('settings switches navigation with the available pane width and preserves t
       await page.locator('header').getByText('调整桌面偏好，管理权限、模型、记忆和能力。').waitFor()
       const collapse = page.getByRole('button', { name: '收起分类' })
       const expand = page.getByRole('button', { name: '展开分类' })
-      const fullWidth = (await model.boundingBox()).width
+      assert.equal(await expand.getAttribute('aria-expanded'), 'false')
+      assert.equal(await navigation.locator('[role="tab"] span:visible').count(), 0)
+      await expand.click()
+      const expandedContentWidth = (await model.boundingBox()).width
       await field.fill('draft')
       await collapse.click()
       assert.equal(await expand.getAttribute('aria-expanded'), 'false')
-      assert((await model.boundingBox()).width > fullWidth + 60)
+      assert((await model.boundingBox()).width > expandedContentWidth + 60)
       assert.equal(await tab('模型').getAttribute('title'), '模型')
       assert.equal(await field.inputValue(), 'draft')
       await field.focus()
