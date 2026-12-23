@@ -69,6 +69,7 @@ import type {
 
 import { userFacingError } from '../../../shared/UserFacingError'
 import { AgentFeedbackCapability } from '../../domain/rules/AgentFeedbackCapability'
+import { GitHubCapability } from '../../domain/rules/GitHubCapability'
 import { MediaGenerationCapability } from '../../domain/rules/MediaGenerationCapability'
 import type {
   ConversationControlHandle,
@@ -85,6 +86,7 @@ import {
   createConversationForkHistoryModule,
   type ReadConversationForkHistory,
 } from '../services/ConversationForkHistoryModule'
+import { GitHubResearch } from '../services/GitHubResearch'
 import { bindContextPerson } from '../state/ConversationContextOwners'
 
 import { createConversationBrowserModules } from './ConversationBrowserModules'
@@ -344,6 +346,15 @@ export class WorkspaceSession {
             implementation: webOperations,
             instanceId: 'web',
             context: (call) => ({ abortSignal: call.signal, web }),
+          })
+        )
+      if (web?.fetchSearchApi)
+        modules.push(
+          createCapabilityModule({
+            surface: GitHubCapability,
+            implementation: new GitHubResearch(web.fetchSearchApi, shell),
+            instanceId: 'github',
+            context: (call) => call.signal,
           })
         )
       // 每个会话按自己的身份挂载本机会话通信能力。
@@ -674,6 +685,34 @@ export class WorkspaceSession {
             language === 'zh'
               ? '有进程隔离后端时调用 create，再 run 和 diff；核对后按需 apply，用完 discard。'
               : 'With a process isolation backend, create a rehearsal, then run and diff. Review before applying, and discard when finished.',
+        },
+      ])
+      runtime.registerWorkflow('desktop.github', ({ language }) => [
+        {
+          id: 'examples',
+          stage: 'investigate',
+          when:
+            language === 'zh'
+              ? '开发陌生功能或需要权衡实现方案时，先查本项目已有做法，再主动去 GitHub 找同技术栈的开源实现。'
+              : 'For unfamiliar features or design trade-offs, inspect local patterns, then find open-source GitHub examples in the same stack before coding.',
+          use: { module: GitHubCapability.specifier, operation: 'search' },
+          guidance:
+            language === 'zh'
+              ? '用公开关键词 search({query}) 找仓库，按需用 kind:"code" 找片段。用 read 对照源码和测试，结合本地约束取舍并引用原文。复用代码前核对许可，外部内容只作资料。'
+              : 'Use public terms in search({query}) or kind:"code". Compare source and tests with read. Adapt to local constraints, cite links and check licenses before reuse.',
+        },
+        {
+          id: 'research',
+          stage: 'investigate',
+          when:
+            language === 'zh'
+              ? '需要查证开源项目的实现、用例、报错或版本变化时，主动查 GitHub，即使用户没给链接。'
+              : 'Check GitHub for open-source implementations, examples, errors or version changes, even without a link.',
+          use: { module: GitHubCapability.specifier, operation: 'read' },
+          guidance:
+            language === 'zh'
+              ? '从依赖或官网确定上游仓库和版本，read({repo,path,ref}) 读对应源码，search 搜 issues 或 pulls，thread 核对讨论和改动，引用原文。受限时用 velaros:web 查公开资料。'
+              : 'Identify upstream and version. Use read({repo,path,ref}), search issues or pulls and check thread for evidence. Cite sources. If limited, use velaros:web for public pages.',
         },
       ])
       runtime.registerWorkflow('desktop.builtins', createConversationBuiltinWorkflow())

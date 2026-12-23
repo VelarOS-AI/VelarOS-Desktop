@@ -1841,9 +1841,14 @@ test('workers get background research and explicit external browser tools withou
                   input,
                   `import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';
           import {state} from 'velaros:external-browser';
+          import {search,read} from 'velaros:github';
           const {capabilities}=JSON.parse(await readFile(process.env.VELAROS_HOST_DIR+'/index.json','utf8'));
           const modules=capabilities.map(item=>item.module);
           assert(modules.includes('velaros:web'));
+          const {items}=await search({query:'screen recorder language:TypeScript'});
+          assert.equal(items[0].repo,'org/demo');
+          const file=await read({repo:items[0].repo,path:'src/main.ts',ref:'v1'});
+          assert.equal(file.text,'example source');
           for(const name of ['browser','devtools','cdp']){
             assert(!modules.includes('velaros:'+name));
             assert(modules.includes('velaros:external-'+name));
@@ -1858,6 +1863,38 @@ test('workers get background research and explicit external browser tools withou
       people: { list: async () => [person], get: async () => person },
       web: {
         searchEngine: () => 'bing',
+        fetchSearchApi: async (url, init) => {
+          const request = new URL(url)
+          assert.equal(request.origin, 'https://api.github.com')
+          assert.equal(init.method, 'GET')
+          assert.equal(init.credentials, 'omit')
+          if (request.pathname === '/search/repositories') {
+            assert.equal(request.searchParams.get('q'), 'screen recorder language:TypeScript')
+            return Response.json({
+              total_count: 1,
+              incomplete_results: false,
+              items: [
+                {
+                  full_name: 'org/demo',
+                  html_url: 'https://github.com/org/demo',
+                  description: null,
+                  default_branch: 'main',
+                  stargazers_count: 5,
+                  pushed_at: null,
+                  license: null,
+                },
+              ],
+            })
+          }
+          assert.equal(request.pathname, '/repos/org/demo/contents/src/main.ts')
+          assert.equal(request.searchParams.get('ref'), 'v1')
+          return Response.json({
+            html_url: 'https://github.com/org/demo/blob/v1/src/main.ts',
+            sha: 'abc',
+            encoding: 'base64',
+            content: Buffer.from('example source').toString('base64'),
+          })
+        },
         openPage: async () => assert.fail('catalog discovery must not open a research page'),
       },
       externalBrowser: (id) => {
@@ -1883,6 +1920,22 @@ test('workers get background research and explicit external browser tools withou
   await run.completed
   assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-8)))
   assert.equal(allocated.length, 2)
+  for (const frame of f.frames.slice(0, 2)) {
+    const github = Object.values(workflow(frame))
+      .flatMap((stage) => stage.capabilities)
+      .find(({ module }) => module === 'velaros:github')
+    const examples = github.operations.search.routes.find(
+      ({ id }) => id === 'desktop.github/examples'
+    )
+    const research = github.operations.read.routes.find(
+      ({ id }) => id === 'desktop.github/research'
+    )
+    assert.match(examples.when, /GitHub/u)
+    assert.match(examples.guidance, /search\(/u)
+    assert.match(research.when, /GitHub/u)
+    assert.match(research.guidance, /thread/u)
+    assert.match(frame.dynamic.text, /desktop\.github\/examples/u)
+  }
   const childId = allocated.find((id) => id !== 'session')
   assert(childId)
   assert.deepEqual(queried, [childId])
