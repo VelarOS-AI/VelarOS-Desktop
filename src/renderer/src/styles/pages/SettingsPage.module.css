@@ -8,8 +8,6 @@
   --control-themed-hover-bg: #e8e8ec;
   --control-themed-open-bg: #e0e1e6;
   --control-themed-disabled-bg: var(--control-themed-bg);
-  --control-switch-checked: var(--foreground-secondary);
-  --control-switch-checked-hover: var(--foreground);
   --chrome-rail-hover-bg: var(--control-themed-bg);
   --chrome-rail-selected-bg: var(--control-themed-hover-bg);
   height: 100%;
