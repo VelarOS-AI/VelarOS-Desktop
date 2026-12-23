@@ -27,6 +27,7 @@ import type {
   ValidateProviderRuntimeRequest,
 } from '@velaros-ai/velaros/model/contracts'
 
+import type { ConfigKeyValue } from './appConfigContracts'
 import type { IpcChannel } from './channels'
 import type {
   ChatForkSessionRequest,
@@ -305,9 +306,13 @@ interface RendererIpcMethodTable {
   getChatConfig: () => Promise<Result<ChatConfig>>
   setChatConfig: (config: ChatConfig) => Promise<Result<ChatConfig>>
   getSystemConfig: () => Promise<Result<SystemConfig>>
-  setSystemConfig: (config: SystemConfig) => Promise<Result<SystemConfig>>
+  setSystemConfig: (config: SystemConfig, expected?: SystemConfig) => Promise<Result<SystemConfig>>
   getBrowserConfig: () => Promise<Result<DesktopBrowserConfig>>
-  setBrowserConfig: (config: DesktopBrowserConfig) => Promise<Result<DesktopBrowserConfig>>
+  setBrowserConfig: (
+    config: DesktopBrowserConfig,
+    expected?: DesktopBrowserConfig
+  ) => Promise<Result<DesktopBrowserConfig>>
+  revealSettingsFile: () => Promise<Result<void>>
   getWebSearchSettings: () => Promise<Result<WebSearchSettings>>
   updateWebSearchSettings: (update: WebSearchSettingsUpdate) => Promise<Result<WebSearchSettings>>
 
@@ -335,7 +340,7 @@ interface RendererIpcMethodTable {
   // System
   getDesktopSpaceOverview: (sessionId: string) => Promise<Result<DesktopSpaceOverview>>
   /** 主进程侧改了配置（如 hook 控制面 config_op）后的失效通知；收到即重读，别沿用手上的快照。 */
-  onConfigChangedExternally: (listener: (event: { key: 'chat' | 'system' }) => void) => () => void
+  onConfigChangedExternally: (listener: (event: { key: ConfigKeyValue }) => void) => () => void
 
   showSessionWindow: (sessionId: string) => Promise<Result<DesktopBrowserSessionState>>
   toggleSessionWindow: (sessionId: string) => Promise<Result<DesktopBrowserSessionState>>
@@ -558,6 +563,7 @@ export interface RendererIpcApi {
     | 'setSystemConfig'
     | 'getBrowserConfig'
     | 'setBrowserConfig'
+    | 'revealSettingsFile'
     | 'getWebSearchSettings'
     | 'updateWebSearchSettings'
     | 'getChatConfig'

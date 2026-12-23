@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util'
+
 import type { DesktopBrowserConfig, SystemConfig } from '@velaros/ipc'
 import type { ChatConfig } from '@velaros/ipc'
 import { type AppConfigMap, ConfigKey, type ConfigKeyValue } from '@velaros/ipc'
@@ -11,6 +13,8 @@ import {
   isDesktopModelProviderIdSupported,
   isDesktopModelProviderPresetSupported,
 } from '@shared/DesktopModelCatalog'
+
+import { userFacingError } from '@shared/UserFacingError'
 
 import type { ConfigBinding, ConfigStoreShape } from '../../domain/types/ConfigTypes'
 import type { ConfigStoreApi } from '../state/ConfigStore'
@@ -34,9 +38,14 @@ export interface ConfigServiceApi {
   onSystemConfigChanged(
     listener: (previous: SystemConfig, next: SystemConfig) => void | Promise<void>
   ): () => void
+  watchExternalChanges(listener: (key: ConfigKeyValue) => void): () => void
   refreshProviderScriptAvailability(): void
   getConfigByKeyPublic(key: string): AppConfigMap[ConfigKeyValue]
-  setConfigByKeyPublic(key: string, value: unknown): AppConfigMap[ConfigKeyValue]
+  setConfigByKeyPublic(
+    key: string,
+    value: unknown,
+    expected?: unknown
+  ): AppConfigMap[ConfigKeyValue]
 }
 
 class ConfigService implements ConfigServiceApi {
@@ -113,8 +122,21 @@ class ConfigService implements ConfigServiceApi {
     this.notifySystemConfigChanged(previous)
   }
 
-  private notifySystemConfigChanged(previous: SystemConfig): void {
-    const next = this.configStore.store.system
+  public watchExternalChanges(listener: (key: ConfigKeyValue) => void): () => void {
+    return this.configStore.watchExternalChanges((previous, next) => {
+      const chatChanged = !isDeepStrictEqual(previous.chat, next.chat)
+      const systemChanged = !isDeepStrictEqual(previous.system, next.system)
+      if (systemChanged) this.notifySystemConfigChanged(previous.system, next.system)
+      if (chatChanged) listener(ConfigKey.CHAT)
+      else if (systemChanged) listener(ConfigKey.SYSTEM)
+      if (!isDeepStrictEqual(previous.browser, next.browser)) listener(ConfigKey.BROWSER)
+    })
+  }
+
+  private notifySystemConfigChanged(
+    previous: SystemConfig,
+    next = this.configStore.store.system
+  ): void {
     for (const listener of [...this.systemConfigListeners]) {
       // 同步抛错与异步拒绝均独立报告，不能中断其他设置消费者。
       try {
@@ -153,8 +175,16 @@ class ConfigService implements ConfigServiceApi {
     return this.getConfigBinding(key).get()
   }
 
-  public setConfigByKeyPublic(key: string, value: unknown): AppConfigMap[ConfigKeyValue] {
+  public setConfigByKeyPublic(
+    key: string,
+    value: unknown,
+    expected?: unknown
+  ): AppConfigMap[ConfigKeyValue] {
     const binding = this.getConfigBinding(key)
+    if (expected !== undefined && !isDeepStrictEqual(binding.get(), expected))
+      throw userFacingError('CONFLICT', 'Settings changed before saving', {
+        key: 'errors.config.changedBeforeSave',
+      })
     binding.set(value)
 
     this.log.info('config saved', { key })

@@ -14,13 +14,18 @@ import { createConfigStore } from '../../application/state/ConfigStore'
 
 import { storagePathService } from './SharedResources'
 
+/** 模型设置入口与存储使用同一个配置路径。 */
+export function getSettingsFilePath(): string {
+  return join(storagePathService.getConfigDir(), 'settings.json')
+}
+
 /** 配置组装只注入模型目录、宿主环境和文件位置。 */
 export function assembleConfiguration(
   providers: ModelProviderCollectionApi,
   scripts: Pick<ProviderScriptRegistryPort, 'supportsProvider'>,
   variables: Readonly<Record<string, string | undefined>>
 ) {
-  const filePath = join(storagePathService.getConfigDir(), 'settings.json')
+  const filePath = getSettingsFilePath()
   try {
     const configStore = createConfigStore({
       filePath,

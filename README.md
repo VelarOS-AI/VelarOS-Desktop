@@ -31,6 +31,12 @@ bun run dev
 
 模型可以在应用设置中配置；环境变量名称见 [.env.example](./.env.example)，实际值只保存在本机。开发版数据在 `.velaros/data`，账号存储默认可能与同机其他实例共享；隔离启动、联调、测试与常见安装问题见 [开发指南](./docs/development.md)。
 
+## 在磁盘上编辑模型连接
+
+在「设置 → 模型」点击厂商选择框旁的文件夹图标，可在文件管理器中定位 `config/settings.json`。源码开发版默认放在 `.velaros/data/config/settings.json`。软件启动时读取该文件，运行期间保存有效的 JSON 后，设置页和后续模型请求也会采用新值。
+
+在 `system.providerRuntimeConfigs` 中修改对应连接，或复制一项新增连接。`provider` 是稳定标识，同一协议下的新连接可以用 `openai-compatible-gateway:team`、`openai-responses:team` 或 `anthropic-messages:team`。`displayName` 是界面名称，`baseURL`、`apiKey` 和 `defaultModel` 分别是接口地址、密钥和默认模型。要切换当前对话默认选择，同时修改 `chat.provider` 和 `chat.model`。文件中填写的 API 密钥是明文，分享配置前请移除。
+
 ## 目录
 
 ```

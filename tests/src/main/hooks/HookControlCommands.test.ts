@@ -21,6 +21,7 @@ function fixture() {
       get store() {
         return structuredClone(value)
       },
+      watchExternalChanges: () => () => undefined,
       writeStore: (next) => {
         value = structuredClone(next)
       },

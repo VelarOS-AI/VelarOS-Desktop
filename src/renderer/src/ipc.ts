@@ -201,14 +201,17 @@ export const rendererIpc = {
   settings: {
     getSystemConfig: () =>
       invokeIpc(IpcChannel.Config_Get, ConfigKey.SYSTEM) as Promise<Result<SystemConfig>>,
-    setSystemConfig: (config) =>
-      invokeIpc(IpcChannel.Config_Set, ConfigKey.SYSTEM, config) as Promise<Result<SystemConfig>>,
+    setSystemConfig: (config, expected) =>
+      invokeIpc(IpcChannel.Config_Set, ConfigKey.SYSTEM, config, expected) as Promise<
+        Result<SystemConfig>
+      >,
     getBrowserConfig: () =>
       invokeIpc(IpcChannel.Config_Get, ConfigKey.BROWSER) as Promise<Result<DesktopBrowserConfig>>,
-    setBrowserConfig: (config) =>
-      invokeIpc(IpcChannel.Config_Set, ConfigKey.BROWSER, config) as Promise<
+    setBrowserConfig: (config, expected) =>
+      invokeIpc(IpcChannel.Config_Set, ConfigKey.BROWSER, config, expected) as Promise<
         Result<DesktopBrowserConfig>
       >,
+    revealSettingsFile: () => invokeIpc(IpcChannel.Config_RevealFile),
     getWebSearchSettings: () => invokeIpc(IpcChannel.Config_GetWebSearchSettings),
     updateWebSearchSettings: (update) =>
       invokeIpc(IpcChannel.Config_UpdateWebSearchSettings, update),

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
@@ -30,6 +30,10 @@ class MemoryConfigStore {
 
   public get store(): ConfigStoreShape {
     return structuredClone(this.value)
+  }
+
+  public watchExternalChanges(): () => void {
+    return () => undefined
   }
 
   public writeStore(value: ConfigStoreShape): void {
@@ -447,4 +451,64 @@ void test('named connections retain distinct credentials and route the same mode
     providerRuntimeConfigs: rows.filter((row) => row.provider !== secondary),
   }
   await assert.rejects(run(secondary), { code: 'VALIDATION' })
+})
+
+void test('settings file edits survive atomic replacement and reach the live service', {
+  timeout: 5000,
+}, async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), 'velaros-live-settings-'))
+  const filePath = join(directory, 'settings.json')
+  const providers = createTestModelProviderCollection()
+  const normalizer = createConfigNormalizer(providers)
+  const store = createConfigStore({ filePath, normalizer })
+  store.writeStore(normalizer.defaultStore)
+  const service = createConfigService(store, providers)
+  const previous = service.chatConfig
+  const changed = Promise.withResolvers<string>()
+  const stop = service.watchExternalChanges((key) => changed.resolve(key))
+  t.after(() => {
+    stop()
+    rmSync(directory, { recursive: true, force: true })
+  })
+  const saved = store.store
+  writeFileSync(filePath, '{')
+  assert.deepEqual(service.chatConfig, previous)
+  assert.throws(() => {
+    service.chatConfig = previous
+  })
+  assert.equal(readFileSync(filePath, 'utf8'), '{')
+  const provider = 'openai-compatible-gateway:team' as ChatProviderId
+  const chat = { provider, model: 'test-model' }
+  const connection = {
+    provider,
+    displayName: 'Team',
+    baseURL: 'https://example.invalid/v1',
+    apiKey: 'test-key',
+    enabled: true,
+    defaultModel: chat.model,
+  }
+  writeFileSync(
+    filePath + '.new',
+    JSON.stringify({
+      ...saved,
+      chat,
+      system: {
+        ...saved.system,
+        providerRuntimeConfigs: [...saved.system.providerRuntimeConfigs, connection],
+      },
+    })
+  )
+  renameSync(filePath + '.new', filePath)
+  assert.equal(await changed.promise, 'chat')
+  assert.throws(() => service.setConfigByKeyPublic('system', saved.system, saved.system), {
+    code: 'CONFLICT',
+  })
+  assert.deepEqual(service.chatConfig, chat)
+  const preset = listDesktopModelProviderPresets(service.systemConfig.providerRuntimeConfigs).find(
+    (row) => row.id === provider
+  )
+  assert.equal(preset?.label, 'Team')
+  service.chatConfig = { ...chat, model: 'saved-in-desktop' }
+  assert.equal(JSON.parse(readFileSync(filePath, 'utf8')).chat.model, 'saved-in-desktop')
+  assert.deepEqual(createConfigStore({ filePath, normalizer }).store.chat, service.chatConfig)
 })

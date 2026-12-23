@@ -14,7 +14,7 @@ type SettingsApi = typeof rendererIpc.settings
 interface ConfigDomainAdapter<T> {
   key: ConfigKeyValue
   get: (api: SettingsApi) => Promise<Result<T>>
-  set: (api: SettingsApi, value: T) => Promise<Result<T>>
+  set: (api: SettingsApi, value: T, expected: T) => Promise<Result<T>>
 }
 
 interface ConfigDomainSnapshot<T> {
@@ -38,13 +38,13 @@ interface ConfigDomainState<T> extends AppConfigDomainStatus {
 const SystemConfigAdapter: ConfigDomainAdapter<SystemConfig> = {
   key: 'system',
   get: (api) => api.getSystemConfig(),
-  set: (api, value) => api.setSystemConfig(value),
+  set: (api, value, expected) => api.setSystemConfig(value, expected),
 }
 
 const BrowserConfigAdapter: ConfigDomainAdapter<DesktopBrowserConfig> = {
   key: 'browser',
   get: (api) => api.getBrowserConfig(),
-  set: (api, value) => api.setBrowserConfig(value),
+  set: (api, value, expected) => api.setBrowserConfig(value, expected),
 }
 
 /** 一个配置域持有确认快照和读写尾链；只在 Main 回执后发布实际配置。 */
@@ -151,7 +151,7 @@ function useConfigDomainState<T>(adapter: ConfigDomainAdapter<T>): ConfigDomainS
         publish(scope, { ...scope.snapshot, operation: 'saving' })
         try {
           const next = updater(scope.snapshot.config)
-          const config = Result.unwrap(await adapter.set(api, next))
+          const config = Result.unwrap(await adapter.set(api, next, scope.snapshot.config))
           publish(scope, { config, operation: null, issue: null })
           return Result.ok(undefined)
         } catch (error) {

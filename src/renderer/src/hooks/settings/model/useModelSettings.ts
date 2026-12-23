@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { Result } from '@velaros-ai/velaros/core/result'
 import { toNullable } from '@velaros-ai/velaros/core'
 import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
@@ -22,6 +24,7 @@ import {
   useProviderModelSettings,
 } from '@/hooks/settings/model/useProviderModelSettings'
 import { useI18n } from '@/i18n/core/I18nContext'
+import { rendererIpc } from '@/ipc'
 import { useCloudManagedModelConfigs } from '@/runtime/account/CloudAccountContext'
 
 interface UseModelSettingsReturn {
@@ -164,7 +167,15 @@ export function useModelSettings(): UseModelSettingsReturn {
       await replaceConfig({ provider: protocol, model: '' })
     }
   }
+  const [fileError, setFileError] = useState<Nullable<AppError>>(null)
   const providerCardControl: ModelProviderConfigCardControl = {
+    revealFile: () => {
+      setFileError(null)
+      void rendererIpc.settings
+        .revealSettingsFile()
+        .then(Result.unwrap)
+        .catch((error: unknown) => setFileError(AppError.from(error)))
+    },
     managedByCloud,
     connection:
       selected && protocol && isDesktopGateway(selected)
@@ -221,7 +232,7 @@ export function useModelSettings(): UseModelSettingsReturn {
     },
     footer: {
       configStatus: modelProvider,
-      error: chatConfigError,
+      error: fileError ?? chatConfigError,
     },
   }
 }

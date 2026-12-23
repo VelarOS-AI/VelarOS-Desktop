@@ -29,7 +29,7 @@ export type ProviderConnection = SystemConfig['providerRuntimeConfigs'][number]
 
 // 连接标识与名称、地址、密钥无关，改名不会破坏会话选择。只允许三种自定义协议。
 const ConnectionPattern =
-  /^(openai-compatible-gateway|openai-responses|anthropic-messages):[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u
+  /^(openai-compatible-gateway|openai-responses|anthropic-messages):[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$/u
 
 export function desktopProviderProtocol(provider: ChatProviderId): ChatProviderId {
   return (ConnectionPattern.exec(provider)?.[1] as ChatProviderId | undefined) ?? provider

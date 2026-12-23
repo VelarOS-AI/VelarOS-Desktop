@@ -20,6 +20,7 @@ import { createWorkspaceIpc } from '../adapters/ipc/WorkspaceIpc'
 import { sessionAccess } from '../application/runtime/SessionAccess'
 import { createRunChangesPatchStore } from '../infrastructure/storage/RunChangesPatchStore'
 
+import { getSettingsFilePath } from './assembly/Services'
 import { storagePathService } from './assembly/SharedResources'
 
 import { assemblePermissions } from './assembly/RendererIntegration'
@@ -57,7 +58,7 @@ export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegist
       createFeatureIpc(services.features),
       createDesktopUpdateIpc(services.desktopUpdateService),
       createCloudAccountIpc(services.cloudAccountService),
-      createConfigIpc(services.configService, services.webSearchSettings),
+      createConfigIpc(services.configService, services.webSearchSettings, getSettingsFilePath()),
       createDesktopPermissionIpc(assemblePermissions(services.configService, services.features)),
       new ChatIpc(services.chatService, services.hookBridge, services.hookTaskDelivery),
       createVelarHooksIpc(services.velarHookGuideRelay, sessionAccess),

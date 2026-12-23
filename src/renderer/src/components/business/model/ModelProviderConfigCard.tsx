@@ -1,4 +1,5 @@
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight'
+import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen'
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus'
 import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash'
 import { memo, type ReactElement, type RefObject, useState } from 'react'
@@ -24,6 +25,7 @@ interface ModelProviderValidationState {
 interface ModelProviderConfigCardCopy {
   providerLabel: string
   providerHint: string
+  revealFileLabel: string
   apiKeyLabel: string
   baseUrlLabel: string
   baseUrlHint: string
@@ -44,6 +46,7 @@ export interface ModelProviderConfigCardControl {
     add: () => void
     remove: (id: ChatProviderId) => void
   }
+  revealFile: () => void
   managedByCloud?: boolean
   provider: {
     value: Nullable<ChatProviderId>
@@ -131,7 +134,16 @@ function ModelProviderConfigCardImpl({
       className={StyleUtils.cn('velar-settings-card-overflow-visible', className)}
     >
       <SettingsRow title={copy.providerLabel} description={copy.providerHint}>
+        <IconButton
+          size="icon-sm"
+          variant="ghost"
+          label={copy.revealFileLabel}
+          onClick={control.revealFile}
+        >
+          <FolderOpenIcon size={16} />
+        </IconButton>
         <Select
+          aria-label={copy.providerLabel}
           size="sm"
           value={provider.value}
           disabled={provider.disabled}

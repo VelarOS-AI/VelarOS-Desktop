@@ -27,6 +27,7 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
         control={providerCard.control}
         copy={{
           providerLabel: t('settings.providerLabel'),
+          revealFileLabel: t('settings.revealModelSettingsFile'),
           providerHint: t('settings.providerHint'),
           apiKeyLabel: t('settings.apiKeyLabel'),
           baseUrlLabel: t('settings.baseUrlLabel'),

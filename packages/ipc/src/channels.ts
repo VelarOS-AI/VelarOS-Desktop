@@ -83,6 +83,7 @@ export enum IpcChannel {
   // Config
   Config_Get = 'config:get',
   Config_Set = 'config:set',
+  Config_RevealFile = 'config:reveal-file',
   Config_GetWebSearchSettings = 'config:getWebSearchSettings',
   Config_UpdateWebSearchSettings = 'config:updateWebSearchSettings',
   /**

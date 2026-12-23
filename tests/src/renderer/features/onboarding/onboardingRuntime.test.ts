@@ -30,7 +30,7 @@ function readRendererSources(): Array<{ path: string; text: string }> {
 void describe('new user tour', () => {
   void test('keeps the stable first-run tour short and deterministic', () => {
     assert.equal(NewUserTour.id, 'new-user')
-    assert.equal(NewUserTour.version, 55)
+    assert.equal(NewUserTour.version, 56)
     assert.equal(NewUserTour.steps[0]?.titleKey, 'tour.welcomeTitle')
     assert.equal(NewUserTour.steps[0]?.stageMenu, true)
     assert.deepEqual(
@@ -39,6 +39,7 @@ void describe('new user tour', () => {
         'welcome',
         'open-settings',
         'model-setup',
+        'custom-address',
         'open-chat',
         'workbench-tools',
         'workbench-actions',
@@ -60,6 +61,9 @@ void describe('new user tour', () => {
 
     advanceTour()
     assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'model-setup')
+
+    advanceTour()
+    assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'custom-address')
 
     advanceTour()
     assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'welcome')

@@ -109,7 +109,12 @@ export const PersistedConfigStoreSchema = z.looseObject({
 const ConfigKeySchema = z.enum([ConfigKey.CHAT, ConfigKey.SYSTEM, ConfigKey.BROWSER])
 
 export const ConfigIpcRequestArgSchemas = {
-  [IpcChannel.Config_Set]: tuple([ConfigKeySchema, LooseRecordSchema]),
+  [IpcChannel.Config_Set]: tuple([
+    ConfigKeySchema,
+    LooseRecordSchema,
+    LooseRecordSchema.optional(),
+  ]),
+  [IpcChannel.Config_RevealFile]: EmptyArgsSchema,
   [IpcChannel.Config_GetWebSearchSettings]: EmptyArgsSchema,
   [IpcChannel.Config_UpdateWebSearchSettings]: tuple([WebSearchSettingsUpdateSchema]),
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>

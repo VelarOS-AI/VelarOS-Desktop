@@ -325,9 +325,14 @@ export type IpcRequestContracts = {
   >
   [IpcChannel.Config_Get]: IpcRequestContract<ConfigKeyValue, Result<AppConfigMap[ConfigKeyValue]>>
   [IpcChannel.Config_Set]: IpcRequestContract<
-    [key: ConfigKeyValue, value: AppConfigMap[ConfigKeyValue]],
+    [
+      key: ConfigKeyValue,
+      value: AppConfigMap[ConfigKeyValue],
+      expected?: AppConfigMap[ConfigKeyValue],
+    ],
     Result<AppConfigMap[ConfigKeyValue]>
   >
+  [IpcChannel.Config_RevealFile]: IpcRequestContract<void, Result<void>>
   [IpcChannel.Config_GetWebSearchSettings]: IpcRequestContract<void, Result<WebSearchSettings>>
   [IpcChannel.Config_UpdateWebSearchSettings]: IpcRequestContract<
     WebSearchSettingsUpdate,
@@ -554,7 +559,7 @@ export type IpcEventContracts = {
   [IpcChannel.System_ConsoleOutput]: IpcEventContract<SystemConsoleOutputEvent>
   [IpcChannel.Features_Changed]: IpcEventContract<FeatureCatalogChange>
   [IpcChannel.People_Changed]: IpcEventContract<{ removedPersonId: string } | undefined>
-  [IpcChannel.Config_ChangedExternally]: IpcEventContract<{ key: 'chat' | 'system' }>
+  [IpcChannel.Config_ChangedExternally]: IpcEventContract<{ key: ConfigKeyValue }>
 }
 
 export type IpcRequestChannel = keyof IpcRequestContracts & string
