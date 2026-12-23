@@ -3,6 +3,34 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.48",
+      "releasedAt": "2026-12-23",
+      "title": {
+        "zh": "会话恢复、源文件跳转与更新体验",
+        "en": "Conversation recovery, source navigation, and app updates"
+      },
+      "added": {
+        "zh": [
+          "侧栏会标出等待用户输入或批准的会话。"
+        ],
+        "en": [
+          "The sidebar marks conversations that need your input or approval."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "旧会话记录损坏时，仍可只读查看可恢复的内容，并使用可用的会话操作。",
+          "源文件链接会跳转到对应行，文件预览为常用语言提供语法高亮。",
+          "macOS 更新在后台准备重启，安装期间持续显示进度，并减小更新包体积。"
+        ],
+        "en": [
+          "When a conversation history is damaged, recoverable content remains available in read-only mode along with supported conversation actions.",
+          "Source links open at the referenced line, and previews highlight common languages.",
+          "macOS updates prepare the restart in the background, show progress through installation, and use a smaller download."
+        ]
+      }
+    },
+    {
       "version": "0.3.47",
       "releasedAt": "2026-12-23",
       "title": {
