@@ -351,6 +351,7 @@ jobs:
           // BEGIN WORKBENCH SMOKE
           import { spawn, spawnSync } from 'node:child_process';
           import { join, resolve } from 'node:path';
+          import { pathToFileURL } from 'node:url';
           import { setTimeout as delay } from 'node:timers/promises';
           const running = child => child.exitCode === null && child.signalCode === null;
           function forceStopSmokeProcess(child) {
@@ -438,9 +439,17 @@ jobs:
             process.exit(0);
           }
           // END WORKBENCH SMOKE
-          const executables = { linux: 'linux-unpacked/velaros-workbench', windows: 'win-unpacked/VelarOS Workbench.exe', macos: 'mac-arm64/VelarOS Workbench.app/Contents/MacOS/VelarOS Workbench' };
+          const executables = { linux: 'linux-unpacked/velaros-workbench', windows: 'win-unpacked/VelarOS Workbench.exe' };
+          let executable = resolve('artifacts/desktop', executables[process.env.RELEASE_PLATFORM] ?? '');
+          if (process.env.RELEASE_PLATFORM === 'macos') {
+            const verifier = pathToFileURL(resolve('scripts/release/verifyPackagedWorkbench.mjs'));
+            const { resolvePackagedWorkbenchPaths } = await import(verifier.href);
+            const appOutDir = resolve('artifacts/desktop/mac-arm64');
+            const { resourcesRoot } = resolvePackagedWorkbenchPaths(appOutDir, 'darwin');
+            executable = resolve(resourcesRoot, '../MacOS/VelarOS Workbench');
+          }
           const port = 9338;
-          await runWorkbenchSmoke({ executable: resolve('artifacts/desktop', executables[process.env.RELEASE_PLATFORM]), args: [`--remote-debugging-port=${port}`, `--user-data-dir=${join(process.env.RUNNER_TEMP, 'workbench-release-smoke')}`], port });
+          await runWorkbenchSmoke({ executable, args: [`--remote-debugging-port=${port}`, `--user-data-dir=${join(process.env.RUNNER_TEMP, 'workbench-release-smoke')}`], port });
           NODE
           if [ "$RUNNER_OS" = Linux ]; then
             xvfb-run -a node "$RUNNER_TEMP/workbench-smoke.mjs"
