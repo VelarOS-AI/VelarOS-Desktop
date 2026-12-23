@@ -2,7 +2,7 @@ import type { ChatGenerateSuggestionsRequest, ChatGenerateSuggestionsResponse } 
 import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
 import { z } from 'zod'
 
-import { RequiredStringSchema, single, withSession } from '../../adapters/ipc/schemaPrimitives'
+import { RequiredStringSchema, single } from '../../adapters/ipc/schemaPrimitives'
 import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
 
 /** Memory 模块向辅助任务交付的只读摘要。 */
@@ -102,13 +102,5 @@ const ChatGenerateSuggestionsRequestSchema = z.discriminatedUnion('phase', [
 ])
 
 export const AssistanceIpcRequestArgSchemas = {
-  [IpcChannel.Chat_TranslateThinking]: single(
-    withSession({
-      messageId: RequiredStringSchema,
-      blockIndex: z.number().int().nonnegative(),
-      text: z.string(),
-      locale: z.enum(['zh-CN', 'en-US']),
-    })
-  ),
   [IpcChannel.Chat_GenerateSuggestions]: single(ChatGenerateSuggestionsRequestSchema),
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>

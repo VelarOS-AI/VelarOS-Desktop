@@ -8,7 +8,6 @@ import type {
 import type { StreamToolResultEffects, StreamToolResultModelImage } from './agent'
 import type { StreamStatePayload } from './chatRuntime'
 import type { SerializedMessage } from './message'
-import type { AppLocale } from './system'
 import type { ToolCategoryId } from './tool'
 
 export * from './agent'
@@ -159,9 +158,6 @@ export interface ThinkingBlock {
   type: 'thinking'
   text: string
   streamId?: string
-  translatedText?: string
-  translatedLocale?: AppLocale
-  translationVisible?: boolean
 }
 
 export interface ToolCallBlock {
@@ -254,10 +250,6 @@ export interface SerializedImageAttachment {
 export interface ExecutionProvideGuidanceRequest {
   sessionId: string
   message: SerializedMessage
-}
-
-export interface ChatTranslateThinkingResponse {
-  text: string
 }
 
 export interface ChatSuggestionItem {

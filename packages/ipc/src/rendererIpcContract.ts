@@ -63,7 +63,6 @@ import {
   type ChatListWorkingNotesRequest,
   type ChatReadWorkingNoteRequest,
   type ChatSendRequest,
-  type ChatTranslateThinkingRequest,
   type ChatUpdateGoalLifecycleRequest,
   type ChatWorkingNotesPage,
   type RuntimeNoteContent,
@@ -156,7 +155,6 @@ import type {
   ChatStreamEventEnvelope,
   ChatStreamSnapshot,
   ChatStreamSnapshotRequest,
-  ChatTranslateThinkingResponse,
   ChatUpdateGoalLifecycleResponse,
   ExecutionAnswerInteractionRequest,
   ExecutionHasPendingInteractionRequest,
@@ -223,9 +221,6 @@ interface RendererIpcMethodTable {
   // Chat
   sendChat: (request: ChatSendRequest) => Promise<void>
   abortChat: (input: string | { sessionId: string }) => Promise<IpcResponse<IpcChannel.Chat_Abort>>
-  translateThinking: (
-    request: ChatTranslateThinkingRequest
-  ) => Promise<Result<ChatTranslateThinkingResponse>>
   generateChatSuggestions: (
     request: ChatGenerateSuggestionsRequest
   ) => Promise<Result<ChatGenerateSuggestionsResponse>>
@@ -471,7 +466,6 @@ export interface RendererIpcApi {
   chat: RendererIpcMethodPick<
     | 'sendChat'
     | 'abortChat'
-    | 'translateThinking'
     | 'generateChatSuggestions'
     | 'saveSessionState'
     | 'deleteSessionState'

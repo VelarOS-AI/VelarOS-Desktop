@@ -25,11 +25,7 @@ const ContentBlockValidators: Readonly<Record<string, BlockValidator>> = {
     optionalFields(value, ['segmentId', 'turnId'], isString) &&
     optionalFields(value, ['preview'], isBoolean) &&
     (isUndefined(value.tone) || oneOf(value.tone, ['default', 'error'])),
-  thinking: (value) =>
-    isString(value.text) &&
-    optionalFields(value, ['streamId', 'translatedText'], isString) &&
-    optionalFields(value, ['translationVisible'], isBoolean) &&
-    (isUndefined(value.translatedLocale) || oneOf(value.translatedLocale, ['zh-CN', 'en-US'])),
+  thinking: (value) => isString(value.text) && optionalFields(value, ['streamId'], isString),
   'script-execution': (value) =>
     isString(value.id) &&
     isString(value.turnId) &&

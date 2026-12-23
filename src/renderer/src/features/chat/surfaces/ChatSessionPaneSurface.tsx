@@ -27,7 +27,6 @@ import { resolveComposerFilePath } from '@/hooks/chat/composer/composerPersisten
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
 import { rendererIpc } from '@/ipc'
-import { useThinkingTranslationAvailable } from '@/runtime/conversation/desktopConversationBlockHooks'
 import { DesktopConversationComposerPortProvider } from '@/runtime/conversation/DesktopConversationComposerPortProvider'
 
 interface ChatSessionPaneComposerCapabilities {
@@ -46,7 +45,6 @@ interface ChatSessionPaneExecutionCapabilities {
     requestId: string,
     answer: InteractionAnswer
   ) => Promise<void>
-  translateThinkingBlock: NonNullable<ChatConversationPaneProps['onTranslateThinkingBlock']>
 }
 
 interface ChatSessionPaneCapabilities {
@@ -99,7 +97,6 @@ export function ChatSessionPaneSurface({
 }: ChatSessionPaneSurfaceProps): ReactElement {
   const globalMessage = useGlobalMessage()
   const { locale, t } = useI18n()
-  const thinkingTranslationAvailable = useThinkingTranslationAvailable()
   const sideChatNavigatorHidden = useChatScrollNavigatorHidden(
     sideChatScrollNavigatorVisibilityStore
   )
@@ -180,11 +177,6 @@ export function ChatSessionPaneSurface({
               capabilities.execution.answerInteraction(sessionId, requestId, answer)
           )}
           onContinueGoal={optionalWhen(!conversationReadOnly, capabilities.composer.continueGoal)}
-          // 思考翻译没开或没配模型时不给回调，思考块就不显示翻译按钮。
-          onTranslateThinkingBlock={optionalWhen(
-            !conversationReadOnly && thinkingTranslationAvailable,
-            capabilities.execution.translateThinkingBlock
-          )}
           onFollowLockedChange={onFollowLockedChange}
           onResolvePreflightUserActionCard={optionalWhen(
             !conversationReadOnly,

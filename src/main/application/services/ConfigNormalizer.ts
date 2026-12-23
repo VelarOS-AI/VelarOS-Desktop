@@ -258,7 +258,6 @@ class ConfigNormalizer implements ConfigNormalizerApi {
       provider: provider && model ? (provider as ChatProviderId) : '',
       model: provider && model ? model : '',
       automaticMemory: input?.automaticMemory ?? defaults.automaticMemory,
-      thinkingTranslation: input?.thinkingTranslation ?? defaults.thinkingTranslation,
     }
   }
 

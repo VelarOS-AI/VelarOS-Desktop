@@ -1,4 +1,4 @@
-import type { ChatConfig, ChatTranslateThinkingRequest, SystemConfig } from '@velaros/ipc'
+import type { ChatConfig, SystemConfig } from '@velaros/ipc'
 
 import type { AgentModelResolverApi } from '@velaros-ai/velaros/model'
 
@@ -14,7 +14,7 @@ type ResolvedAuxiliaryModelRuntime = Awaited<ReturnType<AgentModelResolverApi['r
 
 interface ResolveAuxiliaryModelRuntimeInput {
   chatConfig: ChatConfig
-  selection: Pick<ChatTranslateThinkingRequest, 'provider' | 'model'>
+  selection: Partial<Pick<ChatConfig, 'provider' | 'model'>>
   systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs' | 'openRouter' | 'auxiliaryModel'>
   modelResolver: Pick<AgentModelResolverApi, 'resolve'>
   selectModel: ExecutionChatConfigResolver

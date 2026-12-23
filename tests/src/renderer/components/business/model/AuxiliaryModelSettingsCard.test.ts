@@ -25,7 +25,6 @@ function renderAssistant(enabled: boolean) {
         onSelect: () => {},
       },
       memory: { ...toggle, label: '保存项目约定' },
-      translation: { ...toggle, label: '翻译思考过程' },
     })
   )
 }
@@ -33,11 +32,11 @@ function renderAssistant(enabled: boolean) {
 void test('one model picker serves the assistant and its optional features', () => {
   const enabled = renderAssistant(true)
   assert.equal(enabled.match(/data-slot="select-trigger"/g)?.length, 1)
-  assert.equal(enabled.match(/data-slot="switch"/g)?.length, 3)
+  assert.equal(enabled.match(/data-slot="switch"/g)?.length, 2)
   assert.match(enabled, /跟随主模型/)
   assert.match(enabled, /保存项目约定/)
-  assert.match(enabled, /翻译思考过程/)
+  assert.doesNotMatch(enabled, /翻译思考过程/)
   const disabled = renderAssistant(false)
-  assert.doesNotMatch(disabled, /select-trigger|保存项目约定|翻译思考过程/)
+  assert.doesNotMatch(disabled, /select-trigger|保存项目约定/)
   assert.equal(disabled.match(/data-slot="switch"/g)?.length, 1)
 })

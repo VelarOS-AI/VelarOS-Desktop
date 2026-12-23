@@ -92,13 +92,5 @@ export function useAuxiliaryModelSettings(): AuxiliaryModelSettingsCardProps {
         void setAuxiliaryModelConfig({ automaticMemory })
       },
     },
-    translation: {
-      label: t('settings.assistantTranslation'),
-      enabled: !!current?.thinkingTranslation,
-      disabled: !isReady,
-      onChange: (thinkingTranslation) => {
-        void setAuxiliaryModelConfig({ thinkingTranslation })
-      },
-    },
   }
 }

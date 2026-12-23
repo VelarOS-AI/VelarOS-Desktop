@@ -50,7 +50,6 @@ const boundaryModules = {
   `,
   './useChatGatewayBridges': 'export const useChatGatewayBridges = () => {};',
   './useChatSupportedModelsGate': 'export const useChatSupportedModelsGateEffect = () => {};',
-  './useChatThinkingTranslation': 'export const useChatThinkingTranslation = () => () => {};',
 }
 
 test('only selected Person work synchronizes its workspace, while file events remain global', {

@@ -52,7 +52,6 @@ import {
   selectQueuedSubmissionsForSession,
   useChatQueuedSubmissionDrainEffect,
 } from './useChatQueuedSubmissionDrain'
-import { useChatThinkingTranslation } from './useChatThinkingTranslation'
 
 /**
  * 当前会话的外壳：身份、运行状态与工作区坐标——ChatProvider 只看这些。订阅整份会话的话，流式输出
@@ -103,8 +102,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     flushSessionCache,
   })
 
-  const translateThinkingBlock = useChatThinkingTranslation({ locale })
-
   const sessionActions = useChatSessionActions({
     locale,
     flushSessionCache,
@@ -139,7 +136,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       sendMessage,
       answerInteraction,
       stopStreaming,
-      translateThinkingBlock,
       startNewChat: sessionActions.startNewChat,
       ensureCurrentSession: sessionActions.ensureCurrentSession,
       setSessionPersonId: sessionActions.setSessionPersonId,
@@ -194,7 +190,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       sessionActions.unarchiveWorkspace,
       sessionActions.unarchiveWorkspaceOnlyFromArchivedFolder,
       stopStreaming,
-      translateThinkingBlock,
     ]
   )
 

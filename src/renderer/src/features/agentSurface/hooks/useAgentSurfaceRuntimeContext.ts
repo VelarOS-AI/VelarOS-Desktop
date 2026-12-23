@@ -28,7 +28,6 @@ type ChatRuntimePick = Pick<
   | 'isLoadingOlderMessages'
   | 'loadOlderMessages'
   | 'answerInteraction'
-  | 'translateThinkingBlock'
 >
 
 export interface UseAgentSurfaceRuntimeContextResult {

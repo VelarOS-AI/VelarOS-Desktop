@@ -77,7 +77,7 @@ void test('writing a normalized read never re-enters the model catalog normaliza
 void test('auxiliary switches survive disk reloads independently of model overrides and each other', (t) => {
   const f = fixture(t)
   const service = createConfigService(f.store, createTestModelProviderCollection())
-  for (const feature of ['thinkingTranslation', 'automaticMemory', 'enabled'] as const) {
+  for (const feature of ['automaticMemory', 'enabled'] as const) {
     for (const enabled of [false, true]) {
       const system = service.systemConfig
       system.auxiliaryModel = {
@@ -91,6 +91,24 @@ void test('auxiliary switches survive disk reloads independently of model overri
       assert.deepEqual(restarted.store.system.auxiliaryModel, system.auxiliaryModel)
     }
   }
+})
+
+void test('legacy translation settings do not affect current auxiliary settings on disk', (t) => {
+  const f = fixture(t)
+  const auxiliaryModel = {
+    enabled: true,
+    provider: 'openai',
+    model: 'shared',
+    automaticMemory: false,
+  }
+  writeFileSync(
+    f.filePath,
+    JSON.stringify({ system: { auxiliaryModel: { ...auxiliaryModel, thinkingTranslation: true } } })
+  )
+  const normalized = f.store.store
+  assert.deepEqual(normalized.system.auxiliaryModel, auxiliaryModel)
+  f.store.writeStore(normalized)
+  assert.deepEqual(f.read().system.auxiliaryModel, auxiliaryModel)
 })
 
 void test('invalid existing configuration reports its path and preserves the original bytes', (t) => {

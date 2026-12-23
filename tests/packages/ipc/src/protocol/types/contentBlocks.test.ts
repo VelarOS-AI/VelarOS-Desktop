@@ -6,8 +6,7 @@ const blocks = {
   thinking: {
     type: 'thinking',
     text: 'Reasoning',
-    translatedLocale: 'en-US',
-    translationVisible: true,
+    streamId: 'thinking-stream',
   },
   'script-execution': {
     type: 'script-execution',
@@ -70,7 +69,7 @@ test('all current block kinds retain their complete data without transforming ca
 test('known discriminants do not make malformed fields into valid blocks', () => {
   for (const block of [
     { ...blocks.text, text: 123 },
-    { ...blocks.thinking, translatedText: {} },
+    { ...blocks.thinking, streamId: {} },
     { ...blocks['script-execution'], durationMs: NaN },
     {
       ...blocks['script-execution'],

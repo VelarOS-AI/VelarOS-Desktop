@@ -164,20 +164,17 @@ if (process.argv[2] === 'browser-window') {
   const { createAssistanceIpc } = await import(resolve(root, 'src/main/adapters/ipc/AssistanceIpc.ts'))
   let calls = 0
   const adapter = createAssistanceIpc({
-    translateThinking: async () => { calls++; return { text: 'translated' } },
     generateSuggestions: async () => { calls++; return { suggestions: [], memoryCount: 0 } },
   })
   const release = adapter.register()
   assert.equal(adapter.register(), release)
-  assert.equal(handlers.size, 2)
-  const translate = handlers.get(IpcChannel.Chat_TranslateThinking)
-  assert.deepEqual(await translate(trusted, { sessionId: 'session', messageId: 'message', blockIndex: 0, locale: 'en-US', text: 'thinking' }), { ok: true, data: { text: 'translated' } })
+  assert.equal(handlers.size, 1)
   const suggestions = handlers.get(IpcChannel.Chat_GenerateSuggestions)
-  assert.equal((await suggestions(trusted, { sessionId: 'session', personId: null, locale: 'en-US', phase: 'new-session' })).ok, true)
-  assert.equal(calls, 2)
-  assert.equal((await translate(trusted, { sessionId: 'session', messageId: 'message', blockIndex: 0, locale: 'en-US', text: 3 })).ok, false)
-  assert.equal((await translate(event('https://untrusted.example'), { sessionId: 'session', messageId: 'message', blockIndex: 0, locale: 'en-US', text: 'thinking' })).ok, false)
-  assert.equal(calls, 2)
+  const request = { sessionId: 'session', personId: null, locale: 'en-US', phase: 'new-session' }
+  assert.deepEqual(await suggestions(trusted, request), { ok: true, data: { suggestions: [], memoryCount: 0 } })
+  assert.equal((await suggestions(trusted, { ...request, personId: 3 })).ok, false)
+  assert.equal((await suggestions(event('https://untrusted.example'), request)).ok, false)
+  assert.equal(calls, 1)
   release()
   assert.equal(handlers.size, 0)
   adapter.register()()

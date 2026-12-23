@@ -116,7 +116,6 @@ export const rendererIpc = {
         IpcChannel.Chat_Abort,
         isString(input) ? { sessionId: input } : { sessionId: input.sessionId }
       ),
-    translateThinking: (request) => invokeIpc(IpcChannel.Chat_TranslateThinking, request),
     generateChatSuggestions: (request) => invokeIpc(IpcChannel.Chat_GenerateSuggestions, request),
     saveSessionState: (request) => invokeIpc(IpcChannel.Chat_SaveSessionState, request),
     deleteSessionState: (sessionId) => invokeIpc(IpcChannel.Chat_DeleteSessionState, { sessionId }),

@@ -23,7 +23,6 @@ export interface AuxiliaryModelConfig {
   model: string
   /** 允许将项目约定写入项目记忆。 */
   automaticMemory: boolean
-  thinkingTranslation: boolean
 }
 
 /** 浏览器偏好；内部与外部页面由执行会话的资源装配决定。 */

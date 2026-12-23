@@ -50,7 +50,6 @@ const PersistedOpenRouterRoutingConfigSchema = z.object({
 /** 后台辅助任务模型配置。 */
 const PersistedAuxiliaryModelConfigSchema = z.object({
   automaticMemory: z.boolean().optional(),
-  thinkingTranslation: z.boolean().optional(),
   provider: z.string().trim().optional(),
   model: z.string().default(''),
   enabled: z.boolean().optional(),

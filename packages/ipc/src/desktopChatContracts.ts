@@ -49,16 +49,6 @@ export interface ChatHookTaskFailureRequest extends ChatHookTaskSubmission {
   error: string
 }
 
-export interface ChatTranslateThinkingRequest {
-  sessionId: string
-  messageId: string
-  blockIndex: number
-  text: string
-  locale: AppLocale
-  provider?: ChatProviderId
-  model?: string
-}
-
 export type ChatGenerateSuggestionsRequest = {
   sessionId: string
   locale: AppLocale

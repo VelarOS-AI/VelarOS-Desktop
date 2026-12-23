@@ -26,7 +26,6 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import { chatStore, type ChatStoreState } from '@/hooks/chat/runtime/models/chatStore'
-import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
@@ -45,13 +44,6 @@ import {
   planImmediateChatSessionPersistence,
   shouldPersistChatSessionToDisk,
 } from '../../state/session/chatSessionPersistencePolicy.pure'
-
-/** 局部更新（调试 trace、思考翻译等）后的显式写盘；统一走持久化策略闸门。 */
-export function persistChatSessionToDiskNow(session: ChatSession): void {
-  if (!shouldPersistChatSessionToDisk(session)) return
-
-  saveSessionToDisk(session)
-}
 
 /** folder 注册表指纹：folders 元数据或 activeSessionId 变化才重写整表。 */
 function buildFolderRegistryFingerprint(state: ChatStoreState['chat']): string {

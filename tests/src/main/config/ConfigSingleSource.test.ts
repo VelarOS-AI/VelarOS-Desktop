@@ -34,14 +34,13 @@ void test('empty and unfinished custom endpoints do not block settings startup',
 })
 
 void describe('统一辅助模型', () => {
-  void test('默认跟随主模型，自动记忆开启，自动翻译关闭', () => {
+  void test('默认跟随主模型，自动记忆开启', () => {
     assert.deepEqual(normalize({}).system.auxiliaryModel, DefaultSystemConfig.auxiliaryModel)
     assert.deepEqual(DefaultSystemConfig.auxiliaryModel, {
       enabled: true,
       provider: '',
       model: '',
       automaticMemory: true,
-      thinkingTranslation: false,
     })
   })
 
@@ -51,7 +50,6 @@ void describe('统一辅助模型', () => {
       model: 'context-small',
       enabled: false,
       automaticMemory: true,
-      thinkingTranslation: true,
     }
     assert.deepEqual(
       normalize({ system: { auxiliaryModel } }).system.auxiliaryModel,

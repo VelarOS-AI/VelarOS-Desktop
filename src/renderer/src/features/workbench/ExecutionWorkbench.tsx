@@ -78,7 +78,6 @@ export function ExecutionWorkbench({
         composer,
         execution: {
           answerInteraction: chat.chatRuntime.answerInteraction,
-          translateThinkingBlock: chat.chatRuntime.translateThinkingBlock,
         },
       }}
       composerControl={composer.control}

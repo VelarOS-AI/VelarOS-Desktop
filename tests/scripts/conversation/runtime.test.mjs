@@ -485,7 +485,6 @@ const assistantSettings = {
   provider: '',
   model: '',
   automaticMemory: true,
-  thinkingTranslation: false,
 }
 
 test('Desktop provider models complete through the current Platform protocol over a real HTTP stream', {

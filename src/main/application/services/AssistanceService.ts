@@ -1,10 +1,6 @@
-import type {
-  ChatGenerateSuggestionsRequest,
-  ChatGenerateSuggestionsResponse,
-  ChatTranslateThinkingRequest,
-} from '@velaros/ipc'
+import type { ChatGenerateSuggestionsRequest, ChatGenerateSuggestionsResponse } from '@velaros/ipc'
 
-import { isBlank, truncate } from '@velaros-ai/velaros/core'
+import { isBlank } from '@velaros-ai/velaros/core'
 import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 import {
   type AgentModelResolverApi,
@@ -32,14 +28,11 @@ import { resolveAuxiliaryModelRuntime } from '../runtime/AuxiliaryModelRuntime'
 import type { ConfigServiceApi } from './ConfigService'
 import type { PeopleServiceApi } from './PeopleService'
 
-/** 统一请求层的流式调用不重试，失败由上层 AppError 处理。 */
+/** 辅助请求不重试，失败由上层 AppError 处理。 */
 const AiSdkMaxRetries = 0
 
-/** 思考过程翻译输入的最大字符数，防止超大 thinking block 打爆模型。 */
-const ThinkingTranslationMaxChars = 120_000
-const ThinkingTranslationTimeoutMs = 30_000
-
 const ChatSuggestionsTimeoutMs = 35_000
+const ChatSuggestionsTimeoutMessage = '聊天建议生成请求超时。'
 
 /** 产品辅助任务依赖；Memory 自己决定如何读取和过滤记忆。 */
 export interface AssistanceServiceOptions {
@@ -49,7 +42,7 @@ export interface AssistanceServiceOptions {
   modelResolver: AgentModelResolverApi
   people: Pick<PeopleServiceApi, 'get'>
   requests?: ModelRequestClientApi
-  thinkingTranslationTimeoutMs?: number
+  suggestionsTimeoutMs?: number
   nextSuggestions?(
     sessionId: string,
     inputId: string,
@@ -60,7 +53,6 @@ export interface AssistanceServiceOptions {
 
 /** 应用级辅助模型任务；隐藏窗口继续，退出登录中断，退出应用关闭。 */
 export interface AssistanceServiceApi {
-  translateThinking(request: ChatTranslateThinkingRequest): Promise<{ text: string }>
   generateSuggestions(
     request: ChatGenerateSuggestionsRequest
   ): Promise<ChatGenerateSuggestionsResponse>
@@ -70,70 +62,17 @@ export interface AssistanceServiceApi {
 
 export class AssistanceService implements AssistanceServiceApi {
   private readonly requests: ModelRequestClientApi
-  private readonly thinkingTranslationTimeoutMs: number
+  private readonly suggestionsTimeoutMs: number
   private readonly running = new Set<{ controller: AbortController; drained: Promise<void> }>()
   private interrupting?: Promise<void>
   private closing?: Promise<void>
 
   constructor(private readonly options: AssistanceServiceOptions) {
     this.requests = options.requests ?? createModelRequestClient()
-    this.thinkingTranslationTimeoutMs = Math.max(
+    this.suggestionsTimeoutMs = Math.max(
       1,
-      options.thinkingTranslationTimeoutMs ?? ThinkingTranslationTimeoutMs
+      options.suggestionsTimeoutMs ?? ChatSuggestionsTimeoutMs
     )
-  }
-
-  /**
-   * 将模型 thinking 原文翻译为界面语言（zh-CN → 简体中文，否则 English）。
-   * 使用当前聊天模型或配置文件覆盖，独立发起流式请求。
-   */
-  public async translateThinking(payload: ChatTranslateThinkingRequest): Promise<{ text: string }> {
-    this.assertAvailable()
-    if (!this.options.config.systemConfig.auxiliaryModel.thinkingTranslation)
-      throw userFacingError('VALIDATION', 'Thinking translation is disabled.', {
-        key: 'errors.model.auxiliaryUnavailable',
-      })
-    const sourceText = payload.text.trim()
-    if (isBlank(sourceText)) {
-      throw userFacingError('VALIDATION', '没有可翻译的思考过程。', {
-        key: 'errors.assistance.translationEmpty',
-      })
-    }
-
-    const targetLanguage = payload.locale === 'zh-CN' ? '简体中文' : 'English'
-    const translatedText = await this.runAuxiliaryTask({
-      sessionId: payload.sessionId,
-      selection: payload,
-      timeoutMs: this.thinkingTranslationTimeoutMs,
-      label: 'chat.thinkingTranslation',
-      timeoutMessage: '思考过程翻译请求超时。',
-      execute: ({ model, modelRequestOptions, abortSignal }) =>
-        this.requests.collectTextStream({
-          endpoint: 'chat.thinking-translation',
-          system: [
-            'You translate model reasoning text for display in a desktop chat UI.',
-            `Translate the input into ${targetLanguage}.`,
-            'Return only the translated text. Do not summarize, explain, redact, add markdown fences, or change code/path/API literals.',
-            'Preserve line breaks and list structure as much as possible.',
-          ].join('\n'),
-          model,
-          modelRequestOptions,
-          messages: [{ role: 'user', content: truncate(sourceText, ThinkingTranslationMaxChars) }],
-          maxRetries: AiSdkMaxRetries,
-          abortSignal,
-          onError: () => undefined,
-        }),
-    })
-    const normalizedText = translatedText.trim()
-    if (isBlank(normalizedText)) {
-      throw userFacingError('INTERNAL', '模型没有返回翻译结果。', {
-        key: 'errors.assistance.translationResultEmpty',
-      })
-    }
-
-    return {
-      text: normalizedText,
-    }
   }
 
   public async generateSuggestions(
@@ -161,12 +100,8 @@ export class AssistanceService implements AssistanceServiceApi {
     if (payload.personId === null && memories.count < MinimumNewSessionSuggestionMemoryCount)
       return { suggestions: [], memoryCount: memories.count }
 
-    const draftSet = await this.runAuxiliaryTask({
-      sessionId: payload.sessionId,
-      selection: payload,
-      timeoutMs: ChatSuggestionsTimeoutMs,
-      label: `chat.suggestions.${payload.phase}`,
-      timeoutMessage: '聊天建议生成请求超时。',
+    const draftSet = await this.runSuggestionRequest({
+      request: payload,
       execute: async ({ model, modelRequestOptions, abortSignal }) => {
         const person =
           payload.personId === null ? null : await this.options.people.get(payload.personId)
@@ -229,18 +164,14 @@ export class AssistanceService implements AssistanceServiceApi {
   }
 
   /** 从模型解析开始计时，传递同一中止信号，并等待底层操作实际收尾。 */
-  private async runAuxiliaryTask<T>(input: {
-    selection: Pick<ChatTranslateThinkingRequest, 'provider' | 'model'>
-    sessionId: string
-    timeoutMs: number
-    label: string
-    timeoutMessage: string
+  private async runSuggestionRequest(input: {
+    request: Extract<ChatGenerateSuggestionsRequest, { phase: 'new-session' }>
     execute(args: {
       model: ModelRequestLanguageModel
       modelRequestOptions?: ModelRequestOptions
       abortSignal: AbortSignal
-    }): Promise<T>
-  }): Promise<T> {
+    }): Promise<ChatSuggestionDraftSet>
+  }): Promise<ChatSuggestionDraftSet> {
     this.assertAvailable()
     const controller = new AbortController()
     const receipt = Promise.withResolvers<void>()
@@ -254,7 +185,7 @@ export class AssistanceService implements AssistanceServiceApi {
     }
     try {
       return await timers.withTimeout(
-        input.timeoutMs,
+        this.suggestionsTimeoutMs,
         async (abortSignal) => {
           started = true
           try {
@@ -264,7 +195,7 @@ export class AssistanceService implements AssistanceServiceApi {
               systemConfig,
               modelResolver: this.options.modelResolver,
               chatConfig: this.options.config.chatConfig,
-              selection: input.selection,
+              selection: input.request,
               selectModel: this.options.selectModel,
               signal: abortSignal,
             })
@@ -273,7 +204,7 @@ export class AssistanceService implements AssistanceServiceApi {
               ...runtime.modelRequestOptions,
               runtimeContext: {
                 ...runtime.modelRequestOptions?.runtimeContext,
-                sessionId: input.sessionId,
+                sessionId: input.request.sessionId,
               },
             })
             const result = await input.execute({
@@ -287,13 +218,17 @@ export class AssistanceService implements AssistanceServiceApi {
             finish()
           }
         },
-        { signal: controller.signal, label: input.label, timeoutMessage: input.timeoutMessage }
+        {
+          signal: controller.signal,
+          label: `chat.suggestions.${input.request.phase}`,
+          timeoutMessage: ChatSuggestionsTimeoutMessage,
+        }
       )
     } catch (error) {
       if (error instanceof DOMException && error.name === 'TimeoutError')
         throw userFacingError(
           'TIMEOUT',
-          input.timeoutMessage,
+          ChatSuggestionsTimeoutMessage,
           { key: 'errors.assistance.timeout' },
           { cause: error }
         )

@@ -221,10 +221,11 @@ function buildProductConversationBlockForUi(
       return projectToolCallBlockForConversationUi(block)
     case 'script-execution':
       return projectScriptExecutionBlockForUi(block)
+    case 'thinking':
+      return { type: block.type, text: block.text, streamId: block.streamId }
     case 'text':
     case 'media-generation':
     case 'assistant-generated-file':
-    case 'thinking':
     case 'interaction':
     case 'widget':
     case 'assistant-source':

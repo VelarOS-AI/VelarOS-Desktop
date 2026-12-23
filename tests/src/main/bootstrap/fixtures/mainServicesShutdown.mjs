@@ -95,9 +95,10 @@ const assistance = new AssistanceService({
   people: { get: async () => assert.fail('unused person') },
   selectModel: (chat, _system, selection) => ({ ...chat, ...selection }),
   assertAccess: () => sessionAccess.assertAuthenticated(),
+  readSuggestionMemories: () => ({ count: 5, content: 'remembered preferences' }),
   config: {
     systemConfig: {
-      auxiliaryModel: { enabled: true, thinkingTranslation: true, provider: 'openai', model: 'test' },
+      auxiliaryModel: { enabled: true, provider: 'openai', model: 'test' },
     },
     modelProviders: { findRuntimeConfig: () => ({ apiKey: '', baseURL: '' }) },
   },
@@ -111,7 +112,7 @@ const assistance = new AssistanceService({
     },
   },
 })
-const assistanceRequest = { sessionId: 'active', locale: 'en-US', text: 'thinking' }
+const assistanceRequest = { sessionId: 'active', locale: 'en-US', phase: 'new-session', personId: null }
 const inspectionEntered = deferred()
 const inspectionReleased = deferred()
 const inspection = new RuntimeInspectionService({
@@ -248,7 +249,7 @@ const request = (sessionId) => ({
   message: { role: 'user', textBlocks: ['继续'], toolCalls: [] },
 })
 sessionAccess.setAuthenticated(true)
-const assistanceCancelled = assert.rejects(assistance.translateThinking(assistanceRequest), {
+const assistanceCancelled = assert.rejects(assistance.generateSuggestions(assistanceRequest), {
   code: 'CANCELLED',
 })
 await Promise.race([
@@ -287,7 +288,7 @@ try {
   await cancelled
   await assistanceCancelled
   assert.equal(assistanceSignal.aborted, true)
-  await assert.rejects(assistance.translateThinking(assistanceRequest), { code: 'UNAVAILABLE' })
+  await assert.rejects(assistance.generateSuggestions(assistanceRequest), { code: 'UNAVAILABLE' })
   await new Promise((done) => setImmediate(done))
   assert.equal(signal.aborted, true)
   assert.equal(sessionAccess.authenticated, true)

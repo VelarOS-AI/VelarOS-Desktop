@@ -30,7 +30,6 @@ export const DefaultSystemConfig: SystemConfig = {
     provider: '',
     model: '',
     automaticMemory: true,
-    thinkingTranslation: false,
   },
   memory: { enabled: true, provider: 'local', userProvider: 'local', mem0: { apiKey: '' } },
   advancedRuntime: {

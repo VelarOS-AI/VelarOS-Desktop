@@ -36,7 +36,6 @@ export enum IpcChannel {
   Onboarding_GuideCommand = 'onboarding:guide-command',
   Onboarding_GuideResult = 'onboarding:guide-result',
   Chat_Abort = 'chat:abort',
-  Chat_TranslateThinking = 'chat:translate-thinking',
   Chat_GenerateSuggestions = 'chat:generate-suggestions',
   Chat_GetStreamSnapshots = 'chat:get-stream-snapshots',
   /** 异步保存单个 session 完整状态到磁盘文件。 */

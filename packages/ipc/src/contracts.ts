@@ -61,7 +61,6 @@ import {
   type ChatListWorkingNotesRequest,
   type ChatReadWorkingNoteRequest,
   type ChatSendRequest,
-  type ChatTranslateThinkingRequest,
   type ChatUpdateGoalLifecycleRequest,
   type ChatWorkingNotesPage,
   type RuntimeNoteContent,
@@ -168,7 +167,6 @@ import type {
   ChatStreamEventEnvelope,
   ChatStreamSnapshot,
   ChatStreamSnapshotRequest,
-  ChatTranslateThinkingResponse,
   ChatUpdateGoalLifecycleResponse,
   ExecutionAnswerInteractionRequest,
   ExecutionHasPendingInteractionRequest,
@@ -232,10 +230,6 @@ export type IpcRequestContracts = {
       aborted: boolean
       retainedInputIds?: string[]
     }
-  >
-  [IpcChannel.Chat_TranslateThinking]: IpcRequestContract<
-    ChatTranslateThinkingRequest,
-    Result<ChatTranslateThinkingResponse>
   >
   [IpcChannel.Chat_GenerateSuggestions]: IpcRequestContract<
     ChatGenerateSuggestionsRequest,

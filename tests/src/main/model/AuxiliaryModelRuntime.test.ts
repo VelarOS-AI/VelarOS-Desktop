@@ -204,9 +204,7 @@ void test('context management follows each chat by default and resolves an overr
   systemConfig.auxiliaryModel.provider = 'openai'
   const authorized = await configure()
   assert.equal(authorized.allowAutomaticMemory?.(), true)
-  systemConfig.auxiliaryModel.thinkingTranslation = true
   assert.equal(authorized.allowBrief?.(), true)
-  assert.equal(authorized.allowAutomaticMemory?.(), true)
   const original = systemConfig.memory.userProvider
   systemConfig.memory.userProvider = original === 'local' ? 'mem0' : 'local'
   assert.equal(authorized.allowAutomaticMemory?.(), false)

@@ -57,23 +57,9 @@ void test('each turn keeps one thinking block ahead of its text, replaced in pla
   assert.deepEqual(think(session, '先看目录').messages, session.messages)
 })
 
-void test('a rejected turn withdraws its thinking and a longer thinking drops the stale translation', () => {
+void test('a rejected turn withdraws its thinking', () => {
   const session = think(createSession(), 'draft')
   assert.equal(think(session, '', 'turn-1', 'rejected').messages.length, 0)
-  const translated = {
-    ...session,
-    messages: session.messages.map((message) => ({
-      ...message,
-      blocks: message.blocks.map((block) =>
-        block.type === 'thinking'
-          ? { ...block, translatedText: '草稿', translatedLocale: 'zh-CN' as const }
-          : block
-      ),
-    })),
-  }
-  assert.deepEqual(think(translated, 'draft').messages, translated.messages)
-  const grown = think(translated, 'draft, then more').messages[0]?.blocks[0]
-  assert.equal(grown?.type === 'thinking' && grown.translatedText, undefined)
 })
 
 void test('malformed thinking notices cannot modify conversation messages', () => {

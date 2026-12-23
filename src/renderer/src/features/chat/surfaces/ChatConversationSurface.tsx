@@ -54,11 +54,6 @@ interface ChatConversationSurfaceProps {
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   onAnswerInteraction?: ChatConversationPaneProps['onAnswerInteraction']
   onContinueGoal?: ChatConversationPaneProps['onContinueGoal']
-  onTranslateThinkingBlock?: (request: {
-    messageId: string
-    blockIndex: number
-    text: string
-  }) => Promise<void>
   onFollowLockedChange: (locked: boolean) => void
   onResolvePreflightUserActionCard?: (result: UserActionCardResult) => void
   onSelectLandingSuggestion?: (id: string) => void
@@ -85,7 +80,6 @@ export function ChatConversationSurface({
   onReviewFileChanges,
   onAnswerInteraction,
   onContinueGoal,
-  onTranslateThinkingBlock,
   onFollowLockedChange,
   onResolvePreflightUserActionCard,
   onSelectLandingSuggestion,
@@ -141,7 +135,6 @@ export function ChatConversationSurface({
       onReviewFileChanges={onReviewFileChanges}
       onAnswerInteraction={onAnswerInteraction}
       onContinueGoal={onContinueGoal}
-      onTranslateThinkingBlock={onTranslateThinkingBlock}
       onFollowLockedChange={onFollowLockedChange}
       onResolvePreflightUserActionCard={onResolvePreflightUserActionCard}
     />

@@ -58,11 +58,6 @@ export interface UseChatReturn {
     answer: InteractionAnswer
   ) => Promise<void>
   stopStreaming: (options?: { sessionId?: LooseOptional<string> }) => void
-  translateThinkingBlock: (request: {
-    messageId: string
-    blockIndex: number
-    text: string
-  }) => Promise<void>
   startNewChat: (options?: StartNewChatOptions) => string
   startNewFolder: (options: { readonly title: string }) => string
   clearActiveSessionSelection: () => void
@@ -117,7 +112,7 @@ export interface ChatSessionListItem {
 
 type ChatContextActionSlice = Pick<
   UseChatReturn,
-  'sendMessage' | 'answerInteraction' | 'stopStreaming' | 'translateThinkingBlock'
+  'sendMessage' | 'answerInteraction' | 'stopStreaming'
 >
 
 type ChatContextSessionActionSlice = Pick<

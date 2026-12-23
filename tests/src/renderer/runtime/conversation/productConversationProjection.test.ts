@@ -1,9 +1,29 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
+import { isContentBlock } from '@velaros/ipc/protocol'
+
 import { projectProductConversationMessagesForUi } from '../../../../../src/renderer/src/runtime/conversation/projectProductConversationForUi'
 
 void describe('Desktop product conversation projection', () => {
+  void test('saved thinking blocks display their original text when a legacy translation exists', () => {
+    const block = {
+      type: 'thinking' as const,
+      text: 'Original',
+      streamId: 'thinking-stream',
+      translatedText: '旧译文',
+      translatedLocale: 'zh-CN',
+      translationVisible: true,
+    }
+    assert.ok(isContentBlock(block))
+    const [message] = projectProductConversationMessagesForUi([
+      { id: 'assistant', role: 'assistant', timestamp: 1, blocks: [block] },
+    ])
+    assert.deepEqual(message?.blocks, [
+      { type: 'thinking', text: 'Original', streamId: 'thinking-stream' },
+    ])
+  })
+
   void test('peer input preserves its actual source without exposing organization metadata', () => {
     type Message = Parameters<typeof projectProductConversationMessagesForUi>[0][number]
     const source: Message = {

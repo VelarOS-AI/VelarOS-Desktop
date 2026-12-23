@@ -19,14 +19,12 @@ export interface AuxiliaryModelSettingsCardProps {
     onSelect: (value: string) => void
   }
   memory: AuxiliarySwitch
-  translation: AuxiliarySwitch
 }
 
-/** 所有后台任务共用一个模型，写入记忆和翻译各自授权。 */
+/** 所有后台任务共用一个模型，自动写入记忆有独立开关。 */
 export const AuxiliaryModelSettingsCard = memo(function AuxiliaryModelSettingsCard({
   assistant,
   memory,
-  translation,
 }: AuxiliaryModelSettingsCardProps): ReactElement {
   return (
     <SettingsCard data-business-auxiliary-model-settings-card>
@@ -50,18 +48,17 @@ export const AuxiliaryModelSettingsCard = memo(function AuxiliaryModelSettingsCa
           onCheckedChange={assistant.onChange}
         />
       </SettingsRow>
-      {assistant.enabled &&
-        [memory, translation].map((feature) => (
-          <SettingsRow key={feature.label} title={feature.label}>
-            <Switch
-              checked={feature.enabled}
-              disabled={feature.disabled}
-              size="sm"
-              aria-label={feature.label}
-              onCheckedChange={feature.onChange}
-            />
-          </SettingsRow>
-        ))}
+      {assistant.enabled && (
+        <SettingsRow title={memory.label}>
+          <Switch
+            checked={memory.enabled}
+            disabled={memory.disabled}
+            size="sm"
+            aria-label={memory.label}
+            onCheckedChange={memory.onChange}
+          />
+        </SettingsRow>
+      )}
     </SettingsCard>
   )
 })

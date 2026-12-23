@@ -2,24 +2,38 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { setImmediate as nextTick } from 'node:timers/promises'
 
-import { createModelRequestClient } from '@velaros-ai/velaros/model'
+import {
+  createModelRequestClient,
+  type ModelRequestClientApi,
+  type ModelRequestObjectInput,
+} from '@velaros-ai/velaros/model'
 
 import {
   AssistanceService,
   type AssistanceServiceOptions,
 } from '../../../../src/main/application/services/AssistanceService'
+import type { ChatSuggestionDraftSet } from '../../../../src/main/domain/rules/AssistanceRules'
 
 const request = {
-  messageId: 'message',
-  blockIndex: 0,
+  phase: 'new-session' as const,
+  personId: null,
   sessionId: 'session',
   locale: 'en-US' as const,
-  text: 'reasoning',
+}
+const emptyDraft: ChatSuggestionDraftSet = { suggestions: [] }
+const emptyResponse = { suggestions: [], memoryCount: 5 }
+
+function stubSuggestionRequest(
+  client: ModelRequestClientApi,
+  generate: (input: ModelRequestObjectInput) => Promise<ChatSuggestionDraftSet>
+) {
+  client.generateObject = async <T>(input: ModelRequestObjectInput<T>) =>
+    (await generate(input)) as T
 }
 
 function fixture(overrides: Partial<AssistanceServiceOptions> = {}) {
   const requests = createModelRequestClient()
-  requests.collectTextStream = async () => ' translated '
+  stubSuggestionRequest(requests, async () => emptyDraft)
   const selections: unknown[] = []
   const contexts: unknown[] = []
   const runtime: any = {
@@ -37,7 +51,6 @@ function fixture(overrides: Partial<AssistanceServiceOptions> = {}) {
         provider: 'openai',
         model: 'configured-model',
         enabled: true,
-        thinkingTranslation: true,
         automaticMemory: false,
       },
     },
@@ -52,6 +65,7 @@ function fixture(overrides: Partial<AssistanceServiceOptions> = {}) {
     }),
     requests,
     assertAccess: () => {},
+    readSuggestionMemories: () => ({ count: 5, content: 'remembered preferences' }),
     modelResolver: {
       resolve: async (selection) => {
         selections.push(selection)
@@ -65,16 +79,19 @@ function fixture(overrides: Partial<AssistanceServiceOptions> = {}) {
 
 void test('uses the configured auxiliary model at the low reasoning level with the session context', async () => {
   const { service, requests, selections, contexts } = fixture()
-  requests.collectTextStream = async (input) => {
-    assert.match(String(input.system), /Translate the input into English/u)
-    assert.equal(input.endpoint, 'chat.thinking-translation')
+  stubSuggestionRequest(requests, async (input) => {
+    assert.match(String(input.system), /Write in English/u)
+    assert.equal(input.endpoint, 'chat.suggestions.new-session')
     assert.equal(input.maxRetries, 0)
-    assert.deepEqual(input.messages, [{ role: 'user', content: 'reasoning' }])
-    return ' translated '
-  }
-  assert.deepEqual(await service.translateThinking({ ...request, model: 'ignored-selection' }), {
-    text: 'translated',
+    assert.deepEqual(input.messages, [
+      { role: 'user', content: 'Relevant long-term memories:\nremembered preferences' },
+    ])
+    return emptyDraft
   })
+  assert.deepEqual(
+    await service.generateSuggestions({ ...request, model: 'ignored-selection' }),
+    emptyResponse
+  )
   assert.deepEqual(selections, [
     {
       provider: 'openai',
@@ -88,7 +105,7 @@ void test('uses the configured auxiliary model at the low reasoning level with t
   await service.close()
 })
 
-void test('unconfigured translation uses the requested conversation model', async () => {
+void test('suggestions without a configured override use the requested conversation model', async () => {
   const { service, config, selections } = fixture()
   config.systemConfig.auxiliaryModel = {
     ...config.systemConfig.auxiliaryModel,
@@ -96,9 +113,10 @@ void test('unconfigured translation uses the requested conversation model', asyn
     model: '',
     enabled: true,
   }
-  assert.deepEqual(await service.translateThinking({ ...request, model: 'session-model' }), {
-    text: 'translated',
-  })
+  assert.deepEqual(
+    await service.generateSuggestions({ ...request, model: 'session-model' }),
+    emptyResponse
+  )
   assert.deepEqual(selections, [
     {
       provider: 'openai',
@@ -114,7 +132,6 @@ void test('disabled auxiliary features do not resolve models or read suggestion 
     readSuggestionMemories: () => assert.fail('disabled suggestions read memories'),
   })
   config.systemConfig.auxiliaryModel.enabled = false
-  await assert.rejects(service.translateThinking(request), { code: 'VALIDATION' })
   for (const phase of ['new-session', 'next-turn'] as const) {
     assert.deepEqual(
       await service.generateSuggestions({
@@ -128,12 +145,6 @@ void test('disabled auxiliary features do not resolve models or read suggestion 
     )
   }
   assert.deepEqual(selections, [])
-  config.systemConfig.auxiliaryModel.enabled = true
-  config.systemConfig.auxiliaryModel.thinkingTranslation = false
-  await assert.rejects(service.translateThinking(request), { code: 'VALIDATION' })
-  config.systemConfig.auxiliaryModel.thinkingTranslation = true
-  assert.deepEqual(await service.translateThinking(request), { text: 'translated' })
-  assert.equal(selections.length, 1)
   await service.close()
 })
 
@@ -143,7 +154,7 @@ void test('timeout includes model resolution and stops a late resolver from star
   const resolved = Promise.withResolvers<any>()
   let signal: AbortSignal | undefined
   const { service, requests, runtime } = fixture({
-    thinkingTranslationTimeoutMs: 10,
+    suggestionsTimeoutMs: 10,
     modelResolver: {
       resolve: (_selection, _context, currentSignal) => {
         signal = currentSignal
@@ -151,9 +162,10 @@ void test('timeout includes model resolution and stops a late resolver from star
       },
     },
   })
-  requests.collectTextStream = async () =>
+  stubSuggestionRequest(requests, async () =>
     assert.fail('timed-out resolution must not make a request')
-  await assert.rejects(service.translateThinking(request), { code: 'TIMEOUT' })
+  )
+  await assert.rejects(service.generateSuggestions(request), { code: 'TIMEOUT' })
   assert.equal(signal?.aborted, true)
   let closed = false
   const closing = service.close().then(() => {
@@ -179,35 +191,36 @@ void test('interrupt cancels resolution, shares its receipt and permits later wo
     },
   })
   let calls = 0
-  requests.collectTextStream = async () => {
+  stubSuggestionRequest(requests, async () => {
     calls++
-    return 'new result'
-  }
-  const pending = assert.rejects(service.translateThinking(request), { code: 'CANCELLED' })
+    return emptyDraft
+  })
+  const pending = assert.rejects(service.generateSuggestions(request), { code: 'CANCELLED' })
   await entered.promise
   const interrupting = service.interrupt()
   assert.equal(service.interrupt(), interrupting)
   assert.equal(signal?.aborted, true)
   await pending
-  await assert.rejects(service.translateThinking(request), { code: 'UNAVAILABLE' })
+  await assert.rejects(service.generateSuggestions(request), { code: 'UNAVAILABLE' })
   resolved.resolve(runtime)
   await interrupting
   assert.equal(calls, 0)
-  assert.deepEqual(await service.translateThinking(request), { text: 'new result' })
+  assert.deepEqual(await service.generateSuggestions(request), emptyResponse)
+  assert.equal(calls, 1)
   await service.close()
 })
 
-void test('close aborts a live stream, waits for its cleanup and permanently seals admission', async () => {
+void test('close aborts a live suggestion request, waits for cleanup and permanently seals admission', async () => {
   const { service, requests } = fixture()
   const entered = Promise.withResolvers<void>()
-  const released = Promise.withResolvers<string>()
+  const released = Promise.withResolvers<ChatSuggestionDraftSet>()
   let signal: AbortSignal | undefined
-  requests.collectTextStream = (input) => {
+  stubSuggestionRequest(requests, (input) => {
     signal = input.abortSignal
     entered.resolve()
     return released.promise
-  }
-  const pending = assert.rejects(service.translateThinking(request), { code: 'CANCELLED' })
+  })
+  const pending = assert.rejects(service.generateSuggestions(request), { code: 'CANCELLED' })
   await entered.promise
   const closing = service.close()
   assert.equal(service.close(), closing)
@@ -219,18 +232,9 @@ void test('close aborts a live stream, waits for its cleanup and permanently sea
   })
   await nextTick()
   assert.equal(closed, false)
-  released.resolve('late result')
+  released.resolve(emptyDraft)
   await closing
-  await assert.rejects(service.translateThinking(request), { code: 'UNAVAILABLE' })
-  await assert.rejects(
-    service.generateSuggestions({
-      sessionId: 's',
-      personId: null,
-      locale: 'en-US',
-      phase: 'new-session',
-    }),
-    { code: 'UNAVAILABLE' }
-  )
+  await assert.rejects(service.generateSuggestions(request), { code: 'UNAVAILABLE' })
 })
 
 void test('resolver reentry sees its registered operation and shared close receipt', async () => {
@@ -243,9 +247,10 @@ void test('resolver reentry sees its registered operation and shared close recei
       },
     },
   })
-  requests.collectTextStream = async () =>
+  stubSuggestionRequest(requests, async () =>
     assert.fail('close during resolution must stop execution')
-  await assert.rejects(service.translateThinking(request), { code: 'CANCELLED' })
+  )
+  await assert.rejects(service.generateSuggestions(request), { code: 'CANCELLED' })
   assert.equal(service.close(), closing)
   await closing
 })
@@ -259,16 +264,7 @@ void test('denied account access cannot read memory or resolve a model', async (
     readSuggestionMemories: () => assert.fail('memory read after logout'),
     modelResolver: { resolve: async () => assert.fail('model resolution after logout') },
   })
-  await assert.rejects(service.translateThinking(request), (error) => error === denied)
-  await assert.rejects(
-    service.generateSuggestions({
-      sessionId: 'session',
-      personId: null,
-      locale: 'en-US',
-      phase: 'new-session',
-    }),
-    (error) => error === denied
-  )
+  await assert.rejects(service.generateSuggestions(request), (error) => error === denied)
 })
 
 void test('account logout interrupts auxiliary work and login permits a fresh request', async () => {
@@ -282,12 +278,12 @@ void test('account logout interrupts auxiliary work and login permits a fresh re
   access.setAuthenticated(true)
   const { service, requests } = fixture({ assertAccess: () => access.assertAuthenticated() })
   const entered = Promise.withResolvers<void>()
-  requests.collectTextStream = ({ abortSignal }) => {
+  stubSuggestionRequest(requests, ({ abortSignal }) => {
     entered.resolve()
     return new Promise((_resolve, reject) =>
       abortSignal?.addEventListener('abort', () => reject(abortSignal.reason), { once: true })
     )
-  }
+  })
   const account = createAccountRuntime({
     access,
     ingress: { async start() {}, async stop() {}, revokeAuthenticatedConnections() {} },
@@ -296,16 +292,16 @@ void test('account logout interrupts auxiliary work and login permits a fresh re
     onAccountReady() {},
   })
   await account.start()
-  const cancelled = assert.rejects(service.translateThinking(request), { code: 'CANCELLED' })
+  const cancelled = assert.rejects(service.generateSuggestions(request), { code: 'CANCELLED' })
   await entered.promise
   access.setAuthenticated(false)
   await cancelled
   await access.waitForTransition()
-  await assert.rejects(service.translateThinking(request), { code: 'AUTH' })
+  await assert.rejects(service.generateSuggestions(request), { code: 'AUTH' })
   access.setAuthenticated(true)
   await access.waitForTransition()
-  requests.collectTextStream = async () => 'fresh request'
-  assert.deepEqual(await service.translateThinking(request), { text: 'fresh request' })
+  stubSuggestionRequest(requests, async () => emptyDraft)
+  assert.deepEqual(await service.generateSuggestions(request), emptyResponse)
   await account.disposeAsync()
   await service.close()
 })

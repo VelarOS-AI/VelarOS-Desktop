@@ -42,7 +42,6 @@ export const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new S
   IpcChannel.Account_OpenAccountPage,
   IpcChannel.Chat_HookTaskFailed,
   IpcChannel.Chat_GenerateSuggestions,
-  IpcChannel.Chat_TranslateThinking,
   IpcChannel.Chat_SaveSessionState,
   IpcChannel.Chat_DeleteSessionState,
   IpcChannel.Chat_GetSessionStoragePath,

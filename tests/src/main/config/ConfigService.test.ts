@@ -119,14 +119,13 @@ void describe('ConfigServiceApi provider-script availability', () => {
 void test('one auxiliary model is normalized for every background task', () => {
   const normalizer = createConfigNormalizer(createTestModelProviderCollection())
   const normalized = normalizer.normalizeStore({
-    system: { auxiliaryModel: { provider: 'openai', model: ' small ', thinkingTranslation: true } },
+    system: { auxiliaryModel: { provider: 'openai', model: ' small ' } },
   })
   assert.deepEqual(normalized.system.auxiliaryModel, {
     provider: 'openai',
     model: 'small',
     enabled: true,
     automaticMemory: true,
-    thinkingTranslation: true,
   })
 })
 

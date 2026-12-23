@@ -10,9 +10,6 @@ class AssistanceIpc extends IpcEndpoint implements IpcAdapter {
   }
 
   protected registerHandlers(): void {
-    this.handleResult(IpcChannel.Chat_TranslateThinking, (_event, request) =>
-      this.service.translateThinking(request)
-    )
     this.handleResult(IpcChannel.Chat_GenerateSuggestions, (_event, request) =>
       this.service.generateSuggestions(request)
     )
