@@ -1,0 +1,68 @@
+.asset,
+.mark {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+}
+
+.mark {
+  color: #0e6abe;
+}
+.mark:is([data-file-kind="json"], [data-file-kind="config"]) {
+  color: #995a07;
+}
+.mark[data-file-kind="javascript"] {
+  color: #915b15;
+}
+.mark[data-file-kind="typescript"] {
+  color: #1969b3;
+}
+.mark[data-file-kind="jsx"] {
+  color: #815e46;
+}
+.mark:is(
+  [data-file-kind="archive"],
+  [data-file-kind="lock"],
+  [data-file-kind="solution"],
+  [data-file-kind="kotlin"]
+) {
+  color: var(--status-violet);
+}
+.mark:is(
+  [data-file-kind="csv"],
+  [data-file-kind="go"],
+  [data-file-kind="glsl"],
+  [data-file-kind="patch"],
+  [data-file-kind="spreadsheet"]
+) {
+  color: var(--status-teal);
+}
+.mark:is([data-file-kind="audio"], [data-file-kind="video"], [data-file-kind="pdf"]) {
+  color: var(--status-red);
+}
+.mark[data-file-kind="image"] {
+  color: var(--status-green);
+}
+.mark:is(
+  [data-file-kind="build"],
+  [data-file-kind="code"],
+  [data-file-kind="gitignore"],
+  [data-file-kind="project"]
+) {
+  color: var(--muted-foreground);
+}
+.mark:is([data-file-kind="presentation"], [data-file-kind="rust"]) {
+  color: #b54706;
+}
+.mark[data-file-kind="yaml"],
+.mark[data-file-kind="velarscript"] {
+  background: currentColor;
+  mask: center / contain no-repeat;
+}
+.mark[data-file-kind="yaml"] {
+  color: #ca244d;
+  mask-image: url("../../assets/project-files/yaml.svg");
+}
+.mark[data-file-kind="velarscript"] {
+  mask-image: url("../../assets/project-files/vel.svg");
+}

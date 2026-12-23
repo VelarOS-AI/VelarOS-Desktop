@@ -13,7 +13,6 @@ import type { ProjectRootEntry } from '@velaros/ipc'
 import { useLatest, useMemoizedFn } from 'ahooks'
 
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
-import { FileTypeIcon } from '@velaros-ai/ui/primitives/display/FileTypeIcon'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import { isEmpty, isFalse, Log, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
@@ -26,6 +25,7 @@ import {
   isCodeViewerFileDirty,
   mergeCodeViewerFile,
 } from '@/features/codeViewer/codeViewerFileState'
+import { CodeViewerFileIcon } from '@/features/codeViewer/CodeViewerFileIcon'
 import { CodeViewerFileTree } from '@/features/codeViewer/CodeViewerFileTree'
 import {
   fileNameOfPath,
@@ -581,7 +581,7 @@ export function ProjectFileStage({
               </div>
             ) : activeContentTab.kind === 'file' && activeContentTab.binary ? (
               <div className={styles.viewerEmpty}>
-                <FileTypeIcon fileName={activeContentTab.label} size={24} />
+                <CodeViewerFileIcon fileName={activeContentTab.path} size={24} />
                 <Text>{activeContentTab.label}</Text>
                 <Text tone="secondary">{t('codeViewer.binaryPreviewUnsupported')}</Text>
               </div>

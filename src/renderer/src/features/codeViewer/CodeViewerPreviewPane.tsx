@@ -9,13 +9,13 @@ import { type ReactElement, type ReactNode, Suspense } from 'react'
 
 import { RenderErrorBoundary } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
-import { FileTypeIcon } from '@velaros-ai/ui/primitives/display/FileTypeIcon'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import { isPresent } from '@velaros-ai/velaros/core'
 
 import { renderErrorSelfHealPort } from '@/components/shell/RenderErrorBoundary'
 import { useI18n } from '@/i18n/core/I18nContext'
 
+import { CodeViewerFileIcon } from './CodeViewerFileIcon'
 import { getCodeViewerPreviewRenderer } from './codeViewerPreviewRegistry'
 import type { CodeViewerPreviewTab } from './codeViewerTypes'
 
@@ -40,7 +40,7 @@ function PreviewFallbackCard({
 }): ReactElement {
   return (
     <div className={styles.viewerEmpty}>
-      <FileTypeIcon fileName={label} size={24} />
+      <CodeViewerFileIcon fileName={label} size={24} />
       <Text>{label}</Text>
       <Text tone="secondary">{message}</Text>
       {!!onOpenExternally && (

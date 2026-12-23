@@ -15,7 +15,15 @@ import { useWorkbenchSidePanel } from '@/features/workbench/workbenchSidePanel'
 
 import '@/styles/index.css'
 
-const files = ['data.json', 'diagram.SVG', 'image.png', 'invalid.png']
+const files = [
+  'data.json',
+  'diagram.SVG',
+  'image.png',
+  'invalid.png',
+  'App.jsx',
+  'App.tsx',
+  'main.py',
+]
 const svg =
   '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="2400"><rect width="1200" height="2400" fill="red"/></svg>'
 const png = Uint8Array.fromBase64(

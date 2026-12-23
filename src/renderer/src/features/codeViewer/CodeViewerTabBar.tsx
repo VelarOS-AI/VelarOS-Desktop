@@ -4,11 +4,11 @@ import { GitDiffIcon } from '@phosphor-icons/react/dist/csr/GitDiff'
 import { XIcon } from '@phosphor-icons/react/dist/csr/X'
 import type { KeyboardEvent, MouseEvent, ReactElement } from 'react'
 
-import { FileTypeIcon } from '@velaros-ai/ui/primitives/display/FileTypeIcon'
 import { isEmpty } from '@velaros-ai/velaros/core'
 
 import { useI18n } from '@/i18n/core/I18nContext'
 
+import { CodeViewerFileIcon } from './CodeViewerFileIcon'
 import { isCodeViewerFileDirty } from './codeViewerFileState'
 import type { CodeViewerAuxiliaryTab, CodeViewerContentTab } from './codeViewerTypes'
 import { useCodeViewerTabOverflow } from './useCodeViewerTabOverflow'
@@ -103,7 +103,7 @@ export function CodeViewerTabBar({
             ) : tab.kind === 'diff' ? (
               <GitDiffIcon size={13} className={styles.tabIcon} />
             ) : (
-              <FileTypeIcon fileName={tab.label} size={13} className={styles.tabIcon} />
+              <CodeViewerFileIcon fileName={tab.path} size={13} className={styles.tabIcon} />
             )}
             <span className={styles.tabLabel}>{tab.label}</span>
             {tab.kind === 'file' && isCodeViewerFileDirty(tab) && (

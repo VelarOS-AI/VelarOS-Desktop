@@ -1,6 +1,6 @@
 @reference "@/styles/index.css";
 
-/* 轻量代码查看器（desktop 项目区终形）——自足样式,不依赖 --workbench-* token 族。 */
+/* 项目文件面板沿用 ADE 的默认行高、缩进与标签选中态。 */
 
 .codePane {
   --code-keyword: #0033b3;
@@ -134,7 +134,7 @@
 }
 
 .tabBarShell {
-  @apply flex min-w-0 flex-none items-center gap-0.5;
+  @apply flex min-w-0 flex-none items-center;
 }
 
 .tabScrollButton {
@@ -142,7 +142,7 @@
 }
 
 .tabBar {
-  @apply flex min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto;
+  @apply flex min-w-0 flex-1 items-stretch overflow-x-auto;
   scrollbar-width: none;
 }
 
@@ -151,16 +151,25 @@
 }
 
 .tab {
-  @apply flex h-7 max-w-48 flex-none cursor-pointer items-center gap-1.5 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-offset-[-2px];
-  background: transparent;
+  @apply relative flex flex-none cursor-pointer items-center gap-1.5 border-0 bg-transparent text-xs text-muted-foreground hover:text-foreground focus-visible:outline-offset-[-2px];
+  height: 35px;
+  max-width: min(256px, 100%);
+  padding: 0 6px 0 10px;
+  border-radius: 0;
 }
 
 .tab[data-active="true"] {
-  @apply bg-muted font-medium text-foreground;
+  @apply text-foreground;
 }
 
-.tab:only-child {
-  @apply max-w-full bg-transparent text-[13px];
+.tab[data-active="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 10px 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: #0e6abe;
+  pointer-events: none;
 }
 
 .tabIcon {
@@ -172,17 +181,15 @@
 }
 
 .tabClose {
-  @apply flex h-6 w-6 flex-none items-center justify-center rounded-md opacity-0 transition-opacity;
+  @apply pointer-events-none flex flex-none items-center justify-center rounded-full opacity-0;
+  width: 18px;
+  height: 18px;
 }
 
 .tab:hover .tabClose,
 .tab:focus-visible .tabClose,
 .tab[data-active="true"] .tabClose {
-  @apply opacity-70;
-}
-
-.tab:only-child:not(:hover, :focus-visible) .tabClose {
-  @apply opacity-0;
+  @apply pointer-events-auto opacity-100;
 }
 
 .tab .tabClose:hover {
@@ -281,46 +288,77 @@
 
 .treeScroll {
   @apply min-h-0 flex-1 overflow-y-auto py-1;
+  --tree-indent: 16px;
+  scrollbar-width: thin;
 }
 
 .treeRow {
-  padding-left: calc(10px + var(--code-viewer-tree-depth, 0) * 14px);
-  @apply flex w-full cursor-pointer items-center gap-1.5 py-[3px] pr-2 text-left text-xs text-foreground;
-  background: transparent;
-  border: none;
+  @apply flex w-full cursor-default items-center gap-1.5 border-0 bg-transparent text-left text-foreground;
+  height: 23px;
+  padding: 0 4px 0 calc(4px + var(--code-viewer-tree-depth, 0) * var(--tree-indent));
+  border-radius: 0;
+  font-size: 11.5px;
+  line-height: 1.25;
 }
 
-.treeRow:hover {
-  @apply bg-muted;
+.treeRow:hover,
+.searchResultRow:hover {
+  background: var(--chrome-rail-hover-bg);
 }
 
 .treeRow[data-selected="true"] {
-  @apply bg-accent;
+  background: #d5efff;
 }
 
-.treeRow[data-ignored="true"] .treeName {
-  opacity: 0.55;
+.treeScroll:not(:focus-within) .treeRow[data-selected="true"] {
+  background: #e8e8ec;
+}
+
+.treeRow:focus-visible,
+.searchResultRow:focus-visible {
+  outline: 1px solid var(--ring);
+  outline-offset: -1px;
 }
 
 .treeRow[data-git="modified"] .treeName {
-  color: #d29922;
+  color: var(--status-teal);
 }
 
 .treeRow[data-git="added"] .treeName {
-  color: #3fb950;
+  color: var(--status-green);
 }
 
 .treeRow[data-git="deleted"] .treeName {
-  color: #f85149;
+  color: var(--status-red);
   text-decoration: line-through;
 }
 
 .treeCaret {
-  @apply flex-none text-muted-foreground;
+  @apply flex flex-none items-center justify-center text-muted-foreground;
+  width: 13px;
 }
 
 .treeFileIcon {
-  @apply flex-none;
+  @apply relative flex flex-none items-center justify-center text-muted-foreground;
+  width: 16px;
+  color: #8b8d98;
+}
+
+.treeRow[data-test-directory="true"] :is(.treeFileIcon, .treeName) {
+  color: #b54706;
+}
+
+.treeRow[data-ignored="true"]:not([data-selected="true"]) :is(.treeName, .treeFileIcon) {
+  color: var(--muted-foreground);
+  opacity: 0.65;
+}
+
+.treeTestBadge {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  color: var(--status-green);
+  filter: drop-shadow(0 0 1px var(--card));
 }
 
 .treeName {
@@ -331,12 +369,12 @@
   width: 5px;
   height: 5px;
   border-radius: 9999px;
-  background: #d29922;
+  background: var(--status-teal);
   @apply ml-auto mr-1 flex-none;
 }
 
 .treeLoading {
-  padding-left: calc(10px + var(--code-viewer-tree-depth, 0) * 14px);
+  padding-left: calc(4px + var(--code-viewer-tree-depth, 0) * var(--tree-indent));
   @apply py-1 text-xs text-muted-foreground;
 }
 
@@ -350,14 +388,13 @@
   border: none;
 }
 
-.searchResultRow:hover {
-  @apply bg-muted;
-}
-
 .searchResultFileRow {
   flex-direction: row;
   align-items: center;
   gap: 6px;
+  min-height: 23px;
+  padding-block: 0;
+  font-size: 11.5px;
 }
 
 .searchResultPath {

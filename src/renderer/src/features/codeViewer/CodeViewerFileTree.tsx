@@ -9,14 +9,16 @@ import {
 } from 'react'
 import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown'
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight'
+import { FolderIcon } from '@phosphor-icons/react/dist/csr/Folder'
+import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
+import { PlayCircleIcon } from '@phosphor-icons/react/dist/csr/PlayCircle'
 import type {
   WorkspaceProjectContentSearchMatch,
   WorkspaceProjectDirectoryEntry,
 } from '@velaros/ipc'
 import { useMemoizedFn } from 'ahooks'
 
-import { FileTypeIcon } from '@velaros-ai/ui/primitives/display/FileTypeIcon'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import { isEmpty, toOptional } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
@@ -27,6 +29,7 @@ import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
 import { rendererIpc } from '@/ipc'
 
+import { CodeViewerFileIcon } from './CodeViewerFileIcon'
 import type { CodeViewerGitDecorations } from './codeViewerTypes'
 
 import styles from '@/styles/features/CodeViewer.module.css'
@@ -35,6 +38,30 @@ const DirectoryListLimit = 600
 const SearchDebounceMs = 250
 const SearchEntriesLimit = 30
 const SearchContentLimit = 40
+
+function TreeEntryIcon({
+  entry,
+  expanded = false,
+}: {
+  entry: WorkspaceProjectDirectoryEntry
+  expanded?: boolean
+}): ReactElement {
+  const Folder = expanded ? FolderOpenIcon : FolderIcon
+  return (
+    <span className={styles.treeFileIcon} aria-hidden="true">
+      {entry.type === 'directory' ? (
+        <Folder size={15} weight="fill" />
+      ) : (
+        <>
+          <CodeViewerFileIcon fileName={entry.name} />
+          {/\.(?:spec|test)\.[^.]+$/iu.test(entry.name) && (
+            <PlayCircleIcon className={styles.treeTestBadge} weight="fill" size={8} />
+          )}
+        </>
+      )}
+    </span>
+  )
+}
 
 interface CodeViewerFileTreeProps {
   sessionId: string
@@ -285,6 +312,8 @@ export function CodeViewerFileTree({
             data-selected={!isDirectory && selectedPath === entry.path}
             data-git={gitStatus}
             data-ignored={!!entry.gitIgnored}
+            data-test-directory={isDirectory && /^(?:__tests__|tests?)$/iu.test(entry.name)}
+            aria-expanded={isDirectory ? isExpanded : undefined}
             style={{ '--code-viewer-tree-depth': depth } as CSSProperties}
             title={entry.path}
             onClick={() => {
@@ -292,15 +321,11 @@ export function CodeViewerFileTree({
               else onOpenFile(entry.path)
             }}
           >
-            {isDirectory ? (
-              isExpanded ? (
-                <CaretDownIcon size={12} className={styles.treeCaret} />
-              ) : (
-                <CaretRightIcon size={12} className={styles.treeCaret} />
-              )
-            ) : (
-              <FileTypeIcon fileName={entry.name} size={14} className={styles.treeFileIcon} />
-            )}
+            <span className={styles.treeCaret} aria-hidden="true">
+              {isDirectory &&
+                (isExpanded ? <CaretDownIcon size={13} /> : <CaretRightIcon size={13} />)}
+            </span>
+            <TreeEntryIcon entry={entry} expanded={isExpanded} />
             <span className={styles.treeName}>{entry.name}</span>
             {isDirectory && hasChangedDescendant(entry.path, gitDecorations) && (
               <span className={styles.treeDirtyDot} aria-hidden="true" />
@@ -346,7 +371,7 @@ export function CodeViewerFileTree({
               if (entry.type !== 'directory') onOpenFile(entry.path)
             }}
           >
-            <FileTypeIcon fileName={entry.name} size={14} className={styles.treeFileIcon} />
+            <TreeEntryIcon entry={entry} />
             <span className={styles.searchResultPath}>{entry.path}</span>
           </button>
         ))}
