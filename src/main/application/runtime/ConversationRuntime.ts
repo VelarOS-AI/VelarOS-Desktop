@@ -1163,7 +1163,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       const target =
         configuration.allowAutomaticMemory?.() &&
         !request.hookSubmission &&
-        !request.requireExactModel &&
         !input.origin &&
         !input.files?.length &&
         !input.images?.length
@@ -1354,8 +1353,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
             text: input.text ?? '',
             origin: input.origin?.sessionId,
             language: request.locale === 'zh-CN' ? 'zh' : 'en',
-            model: request.requireExactModel ? false : configuration.assistantModel,
-            suggestions: !request.requireExactModel && configuration.assistantModel !== false,
+            model: configuration.assistantModel,
+            suggestions: configuration.assistantModel !== false,
             authorized: () => {
               authorization.assertCurrent()
               return (

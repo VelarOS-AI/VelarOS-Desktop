@@ -6079,7 +6079,7 @@ test('peer task requires individual approval even in never-ask mode while tell r
   assert.equal((await f.runtime.recentTasks('session'))[0].summary, '')
 })
 
-test('work brief shares one assistant request with next suggestions and survives session close', async (t) => {
+test('an explicitly selected main model still gets a work brief and next suggestions from the assistant', async (t) => {
   const requests = []
   const f = await fixture(
     t,
@@ -6114,7 +6114,13 @@ test('work brief shares one assistant request with next suggestions and survives
       }),
     }
   )
-  const payload = { ...request(f.workspace, '检查订单'), locale: 'zh-CN' }
+  const payload = {
+    ...request(f.workspace, '检查订单'),
+    locale: 'zh-CN',
+    provider: 'openai',
+    model: 'integration-model',
+    requireExactModel: true,
+  }
   payload.message.messageId = 'brief-input'
   await f.runtime.resolve('session').submit(payload).completed
   const [one, two] = await Promise.all(
@@ -6202,7 +6208,7 @@ test('scheduled task trial exposes live and archived turns through the main runt
   assert.equal(built.sourceTrialRunId, id)
 })
 
-test('automatic local preferences stay with the active Desktop identity across new conversations', async (t) => {
+test('automatic local preferences work with an explicitly selected model and stay with the active identity', async (t) => {
   const f = await fixture(
     t,
     async function* (input) {
@@ -6227,6 +6233,9 @@ test('automatic local preferences stay with the active Desktop identity across n
       ...request(f.workspace, text),
       sessionId,
       personId,
+      provider: 'openai',
+      model: 'integration-model',
+      requireExactModel: true,
       message: { ...message(text), messageId: sessionId },
     })
     await result.accepted
