@@ -17,7 +17,10 @@ export const codeViewerHighlight = syntaxHighlighting(
       tag: [tags.function(tags.variableName), tags.function(tags.propertyName)],
       class: styles.syntaxFunction,
     },
-    { tag: [tags.propertyName, tags.attributeName], class: styles.syntaxProperty },
+    {
+      tag: [tags.propertyName, tags.attributeName, tags.special(tags.name)],
+      class: styles.syntaxProperty,
+    },
     { tag: tags.comment, class: styles.syntaxComment },
     { tag: tags.heading, class: styles.syntaxHeading },
     { tag: [tags.link, tags.url], class: styles.syntaxLink },

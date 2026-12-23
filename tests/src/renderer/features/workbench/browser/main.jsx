@@ -15,6 +15,8 @@ import { useWorkbenchSidePanel } from '@/features/workbench/workbenchSidePanel'
 
 import '@/styles/index.css'
 
+const SourceLinks = lazy(() => import('./SourceLinks'))
+
 const files = [
   'data.json',
   'diagram.SVG',
@@ -143,7 +145,7 @@ const Workspace = lazy(async () => ({
     .ChatWorkspaceStageChrome,
 }))
 
-function SessionFixture() {
+function SessionFixture({ sources }) {
   const [session, setSession] = useState('A')
   const panel = useWorkbenchSidePanel(session)
   return (
@@ -155,21 +157,25 @@ function SessionFixture() {
       projectRoots={[{ path: '/workspace', exists: true }]}
       workerThreads={[]}
     >
-      {({ onOpenProjectPath }) => (
-        <div>
-          <button onClick={() => setSession(session === 'A' ? 'B' : 'A')}>Switch</button>
-          {[
-            '/workspace/data.json',
-            '/workspace/saved.txt',
-            '/local/test.docx',
-            '/local/image.png',
-          ].map((path) => (
-            <button key={path} onClick={() => onOpenProjectPath(path)}>
-              {path}
-            </button>
-          ))}
-        </div>
-      )}
+      {({ onOpenProjectPath }) =>
+        sources ? (
+          <SourceLinks onOpenProjectPath={onOpenProjectPath} />
+        ) : (
+          <div>
+            <button onClick={() => setSession(session === 'A' ? 'B' : 'A')}>Switch</button>
+            {[
+              '/workspace/data.json',
+              '/workspace/saved.txt',
+              '/local/test.docx',
+              '/local/image.png',
+            ].map((path) => (
+              <button key={path} onClick={() => onOpenProjectPath(path)}>
+                {path}
+              </button>
+            ))}
+          </div>
+        )
+      }
     </Workspace>
   )
 }
@@ -178,8 +184,8 @@ createRoot(document.getElementById('root')).render(
   <Suspense>
     {location.search === '?focus' ? (
       <PreviewFocusFixture />
-    ) : location.search === '?sessions' ? (
-      <SessionFixture />
+    ) : location.search === '?sessions' || location.search === '?sources' ? (
+      <SessionFixture sources={location.search === '?sources'} />
     ) : (
       <FileStageFixture />
     )}

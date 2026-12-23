@@ -13,10 +13,11 @@ export function mergeCodeViewerFile(
   incoming: CodeViewerFileTab
 ): CodeViewerFileTab {
   if (!isCodeViewerFileDirty(current))
-    return { ...incoming, focusLine: incoming.focusLine ?? current.focusLine }
+    return { ...incoming, lineTarget: incoming.lineTarget ?? current.lineTarget }
+  const draft = incoming.lineTarget ? { ...current, lineTarget: incoming.lineTarget } : current
   if (current.revision === incoming.revision) {
-    if (!isPresent(current.externalRevision)) return current
-    return { ...current, externalContent: undefined, externalRevision: undefined }
+    if (!isPresent(current.externalRevision)) return draft
+    return { ...draft, externalContent: undefined, externalRevision: undefined }
   }
-  return { ...current, externalContent: incoming.content, externalRevision: incoming.revision }
+  return { ...draft, externalContent: incoming.content, externalRevision: incoming.revision }
 }

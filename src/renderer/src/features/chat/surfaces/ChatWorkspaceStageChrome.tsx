@@ -21,7 +21,10 @@ import {
   RenderErrorBoundary,
   renderErrorSelfHealPort,
 } from '@/components/shell/RenderErrorBoundary'
-import type { CodeViewerAuxiliaryTab } from '@/features/codeViewer/codeViewerTypes'
+import type {
+  CodeViewerAuxiliaryTab,
+  CodeViewerFileRequest,
+} from '@/features/codeViewer/codeViewerTypes'
 import { getSavedFilePanelOpen } from '@/features/codeViewer/useCodeViewerTabs'
 import { useWorkbenchStageLayout } from '@/features/workbench/useWorkbenchStageLayout'
 import { WorkbenchStage } from '@/features/workbench/WorkbenchStage'
@@ -73,7 +76,7 @@ export function ChatWorkspaceStageChrome({
   const [mounted, setMounted] = useState(open)
   const [openedThreads, setOpenedThreads] = useState<string[]>([])
   const [activeThreadId, setActiveThreadId] = useState<Nullable<string>>(null)
-  const [requestedFiles, setRequestedFiles] = useState<Array<{ path: string }>>([])
+  const [requestedFiles, setRequestedFiles] = useState<Array<CodeViewerFileRequest>>([])
   const [fileChange, setFileChange] = useState<Nullable<FileChangeSummaryListEntry>>(null)
   const hasStage = mounted || open
   const layout = useWorkbenchStageLayout({ hasStage, debugOpen, expanded, open })
@@ -101,17 +104,20 @@ export function ChatWorkspaceStageChrome({
     previousProject.current = projectRoot
   }, [projectRoot])
   const openProjectPath = useCallback(
-    (path: string): void => {
-      setRequestedFiles((current) => [...current, { path }])
+    (path: string, focusLine?: number): void => {
+      setRequestedFiles((current) => [...current, { path, focusLine }])
       if (!layout.isFilePanelInline) setFilePanelOpen(false)
       revealFiles()
     },
     [layout.isFilePanelInline, revealFiles]
   )
-  const consumeRequestedFiles = useCallback((dispatched: ReadonlyArray<{ path: string }>): void => {
-    const consumed = new Set(dispatched)
-    setRequestedFiles((current) => current.filter((request) => !consumed.has(request)))
-  }, [])
+  const consumeRequestedFiles = useCallback(
+    (dispatched: ReadonlyArray<CodeViewerFileRequest>): void => {
+      const consumed = new Set(dispatched)
+      setRequestedFiles((current) => current.filter((request) => !consumed.has(request)))
+    },
+    []
+  )
   const openFileChange = useCallback(
     (entry: FileChangeSummaryListEntry): void => {
       setFileChange(entry)

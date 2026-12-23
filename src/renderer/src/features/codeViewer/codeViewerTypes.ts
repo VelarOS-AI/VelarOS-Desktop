@@ -9,6 +9,16 @@
  */
 import type { ReactNode } from 'react'
 
+/** 每次显式跳转使用独立的对象，同一行也能再次定位。 */
+export interface CodeViewerLineTarget {
+  line: number
+}
+
+export interface CodeViewerFileRequest {
+  path: string
+  focusLine?: number
+}
+
 /** 工作台提供的非文件页签，只参与页签导航，不进入文件草稿。 */
 export interface CodeViewerAuxiliaryTab {
   kind: 'auxiliary'
@@ -32,8 +42,8 @@ export interface CodeViewerFileTab {
   truncated: boolean
   binary?: boolean
   virtual?: boolean
-  /** 打开后希望滚动到的 1-based 行号（来自内容搜索命中）。 */
-  focusLine?: number
+  /** 打开后希望滚动到的 1-based 行号（来自源码链接或内容搜索）。 */
+  lineTarget?: CodeViewerLineTarget
   projectRoot?: string
   revision?: string
   diskContent?: string
@@ -86,7 +96,7 @@ interface CodeViewerPendingTab {
   path: string
   label: string
   projectRoot?: LooseOptional<string>
-  focusLine?: number
+  lineTarget?: CodeViewerLineTarget
   loadError?: string
 }
 

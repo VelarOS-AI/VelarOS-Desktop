@@ -30,7 +30,7 @@ function snapshotTab(tab: CodeViewerContentTab): CodeViewerContentTab {
     label: tab.label,
     path: tab.path,
     projectRoot: tab.projectRoot,
-    focusLine: tab.kind === 'preview' ? undefined : tab.focusLine,
+    lineTarget: tab.kind === 'preview' ? undefined : tab.lineTarget,
   }
 }
 

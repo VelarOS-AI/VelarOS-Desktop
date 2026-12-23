@@ -11,6 +11,8 @@ function fileStageOptions() {
   return {
     fixturePath: '/tests/src/renderer/features/workbench/browser/index.html',
     boundaryModules: {
+      '@/contexts/GlobalMessageContext':
+        'export const useGlobalMessage = () => ({open: notice => { throw Error(notice.title) }})',
       '@/ipc':
         'export const rendererIpc = new Proxy({}, { get: (_, key) => window.fileStageIpc[key] })',
       '@/i18n/core/I18nContext':
@@ -285,6 +287,78 @@ test('restores each session’s file tabs and keeps resized DOCX pages within th
     await editor.waitFor()
     assert.equal(await selected.innerText(), 'saved.txt')
     assert.equal(await tabs.count(), 2)
+    assert.deepEqual(errors, [])
+  })
+})
+
+test('chat source links open the clean path, reveal the line again and color the C source', {
+  timeout: 60_000,
+}, async () => {
+  await withRendererBrowser(fileStageOptions(), async ({ page, url, errors }) => {
+    await page.goto(url + '?sources')
+    await page.evaluate(() => {
+      document.querySelector('#root').style.cssText = 'display:flex;width:1100px;height:480px'
+      const body = Array.from({ length: 98 }, (_, i) => `return send(${i + 2}, "ok"); /* bytes */`)
+      const content = ['int main(void) {', ...body, '}'].join('\n')
+      window.fileStageIpc.project.readProjectFile = async ({ path }) => {
+        if (path !== 'main.c') throw Error(path)
+        return { ok: true, data: { path, content, revision: 'v1', truncated: false } }
+      }
+      window.fileStageIpc.chat.readLocalAttachmentFile = async ({ path }) => {
+        if (path !== '/local/main.c') throw Error(path)
+        return { ok: true, data: { name: 'main.c', data: new TextEncoder().encode(content) } }
+      }
+    })
+    const link = page.getByRole('link', { name: /板端/ })
+    const appearance = await link.locator('code').evaluate((el) => {
+      const code = getComputedStyle(el),
+        link = getComputedStyle(el.closest('a'))
+      return [
+        code.color === link.color,
+        code.font === link.font,
+        code.paddingLeft,
+        code.backgroundColor,
+      ]
+    })
+    assert.deepEqual(appearance, [true, true, '0px', 'rgba(0, 0, 0, 0)'])
+    const inView = (line) =>
+      page.waitForFunction((n) => {
+        const row = [...document.querySelectorAll('.cm-line')].find((el) =>
+          el.textContent.includes(`send(${n},`)
+        )
+        if (!row) return false
+        const bounds = row.getBoundingClientRect(),
+          view = row.closest('.cm-scroller').getBoundingClientRect()
+        return bounds.top >= view.top && bounds.bottom <= view.bottom
+      }, line)
+    await link.click()
+    await inView(54)
+    const line = page.locator('.cm-line').filter({ hasText: 'send(54,' })
+    const colors = await line
+      .locator('span')
+      .evaluateAll((els) =>
+        Object.fromEntries(els.map((el) => [el.textContent, getComputedStyle(el).color]))
+      )
+    const tokens = ['return', 'send', '54', '"ok"', '/* bytes */']
+    assert.ok(
+      tokens.every((token) => colors[token]),
+      JSON.stringify(colors)
+    )
+    assert.equal(new Set(tokens.map((token) => colors[token])).size, tokens.length)
+    await page.locator('.cm-scroller').evaluate((el) => {
+      el.scrollTop = 0
+    })
+    await inView(2)
+    await link.click()
+    await inView(54)
+    await page.getByRole('link', { name: '项目第 12 行' }).click()
+    await inView(12)
+    await page.locator('.cm-content').press('End')
+    await page.keyboard.insertText(' /* edited */')
+    await page.getByText('codeViewer.unsaved').waitFor()
+    await page.getByRole('link', { name: '项目第 54 行' }).click()
+    await inView(54)
+    assert.ok(await page.getByText('codeViewer.unsaved').isVisible())
     assert.deepEqual(errors, [])
   })
 })

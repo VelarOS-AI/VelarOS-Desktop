@@ -28,7 +28,7 @@ interface ChatMessageActionRowViewModel {
 interface UseChatMessageActionViewModelOptions {
   activeProjectRoot: Nullable<string>
   message: ChatMessage
-  onOpenProjectPath?: (path: string) => unknown
+  onOpenProjectPath?: (path: string, focusLine?: number) => unknown
   sessionId: string
   projectRoots: ProjectRootEntry[]
 }
@@ -38,7 +38,7 @@ interface UseChatMessageActionViewModelReturn {
   actionRows: ChatMessageActionRowViewModel[]
   formatPathForDisplay: (path: string) => string
   hasActionItems: boolean
-  openPathInLight: (path: string) => Promise<void>
+  openPathInLight: (path: string, focusLine?: number) => Promise<void>
   revealMessagePath: (path: string) => Promise<void>
 }
 
@@ -90,13 +90,13 @@ export function useChatMessageActionViewModel({
   // Light 独立文件窗随内嵌 workbench 摘除退场（Light 归 workbench 独立产品）：
   // 契约名保留给 conversation-ui 投影；有工作区舞台时只在舞台打开，无舞台宿主才走默认应用。
   const openPathInLight = useCallback(
-    async (path: string): Promise<void> => {
+    async (path: string, focusLine?: number): Promise<void> => {
       const resolvedPath = resolveMessagePath(path)
       try {
         // 消息正文里的文件链接是工作区导航。宿主提供侧栏打开能力时，无论目标能否
         // 在当前工作区解析，都不能再降级给系统默认应用或浏览器。
         if (onOpenProjectPath) {
-          const opened = await onOpenProjectPath(resolvedPath)
+          const opened = await onOpenProjectPath(resolvedPath, focusLine)
           if (isFalse(opened))
             throw new AppError('UNAVAILABLE', tLatest.current('chat.fileLinkUnavailable'))
           return

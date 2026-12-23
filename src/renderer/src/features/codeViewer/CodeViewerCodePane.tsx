@@ -11,6 +11,7 @@ import {
 import { EditorView, keymap, lineNumbers } from '@codemirror/view'
 import { useLatest, useMemoizedFn } from 'ahooks'
 
+import type { CodeViewerLineTarget } from './codeViewerTypes'
 import { codeViewerHighlight } from './codeViewerHighlight'
 import { isCodeViewerPythonPath, resolveCodeViewerLanguage } from './codeViewerLanguage'
 import { resolveCodeViewerPythonHighlight } from './codeViewerPythonHighlight'
@@ -24,8 +25,8 @@ interface CodeViewerCodePaneProps {
   editable?: boolean
   onChange?: (content: string) => void
   onSave?: () => void
-  /** 创建后滚动定位到的 1-based 行号（内容搜索命中跳转）。 */
-  focusLine?: LooseOptional<number>
+  /** 创建后滚动定位到的 1-based 行号（源码链接或内容搜索）。 */
+  lineTarget?: CodeViewerLineTarget
 }
 
 const ExternalContent = Annotation.define<boolean>()
@@ -59,7 +60,7 @@ export function CodeViewerCodePane({
   content,
   path,
   editable = false,
-  focusLine = null,
+  lineTarget,
   onChange,
   onSave,
 }: CodeViewerCodePaneProps): ReactElement {
@@ -161,6 +162,7 @@ export function CodeViewerCodePane({
 
   useEffect(() => {
     const view = viewRef.current
+    const focusLine = lineTarget?.line
     if (view && focusLine && focusLine > 0 && focusLine <= view.state.doc.lines) {
       const line = view.state.doc.line(focusLine)
       view.dispatch({
@@ -168,7 +170,7 @@ export function CodeViewerCodePane({
         effects: EditorView.scrollIntoView(line.from, { y: 'center' }),
       })
     }
-  }, [editable, focusLine, path])
+  }, [editable, lineTarget, path])
 
   return (
     <div

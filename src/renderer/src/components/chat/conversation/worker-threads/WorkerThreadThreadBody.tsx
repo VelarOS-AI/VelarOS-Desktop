@@ -29,7 +29,7 @@ interface WorkerThreadThreadBodyProps {
   projectRoots?: ProjectRootEntry[]
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
-  onOpenProjectPath?: (path: string) => void
+  onOpenProjectPath?: (path: string, focusLine?: number) => void
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   t: (key: MessageKey, params?: Record<string, string | number>) => string
 }

@@ -38,6 +38,7 @@ import { CodeViewerTabBar } from '@/features/codeViewer/CodeViewerTabBar'
 import {
   type CodeViewerAuxiliaryTab,
   type CodeViewerContentTab,
+  type CodeViewerFileRequest,
   type CodeViewerFileTab,
   type CodeViewerGitDecorations,
   type CodeViewerGitStatusKind,
@@ -70,9 +71,9 @@ interface ProjectFileStageProps {
     onFilePanelResizePointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void
   }
   onRequestedFileChangeConsumed?: () => void
-  onRequestedFilesConsumed(files: ReadonlyArray<{ path: string }>): void
+  onRequestedFilesConsumed(files: ReadonlyArray<CodeViewerFileRequest>): void
   requestedFileChangeEntry?: LooseOptional<FileChangeSummaryListEntry>
-  requestedFiles: ReadonlyArray<{ path: string }>
+  requestedFiles: ReadonlyArray<CodeViewerFileRequest>
   sessionId: string
   workspaceRootPath: Nullable<string>
 }
@@ -114,7 +115,7 @@ export function ProjectFileStage({
     EMPTY_CODE_VIEWER_GIT_DECORATIONS
   )
   const [filesChangedCount, setFilesChangedCount] = useState(0)
-  const dispatchedFiles = useRef(new WeakSet<{ path: string }>())
+  const dispatchedFiles = useRef(new WeakSet<CodeViewerFileRequest>())
   const focusVersion = useRef(0)
   const fileReadVersions = useRef(new Map<string, number>())
   const contentTabsLatest = useLatest(contentTabs)
@@ -213,11 +214,7 @@ export function ProjectFileStage({
   )
 
   const readText = useMemoizedFn(
-    async (
-      path: string,
-      projectRoot: Nullable<string>,
-      focusLine?: number
-    ): Promise<CodeViewerFileTab> => {
+    async (path: string, projectRoot: Nullable<string>): Promise<CodeViewerFileTab> => {
       if (projectRoot) {
         const file = Result.unwrap(
           await rendererIpc.project.readProjectFile({
@@ -234,7 +231,6 @@ export function ProjectFileStage({
           label: fileNameOfPath(file.path),
           content: file.content,
           truncated: file.truncated,
-          focusLine,
           projectRoot,
           diskContent: file.content,
           revision: file.revision,
@@ -281,9 +277,10 @@ export function ProjectFileStage({
         const previewRenderer = resolveCodeViewerPreviewRenderer(path)
         const tab = previewRenderer
           ? await readPreview(path, previewRenderer.id, projectRoot)
-          : await readText(path, projectRoot, options.focusLine)
+          : await readText(path, projectRoot)
         if (fileReadVersions.current.get(readKey) !== readVersion) return false
         const focus = version === focusVersion.current
+        if (tab.kind === 'file' && options.focusLine) tab.lineTarget = { line: options.focusLine }
         if (focus) setOpenError(null)
         upsertContentTab(tab, { focus, existingOnly: options.existingOnly, restoring })
         return true
@@ -302,7 +299,7 @@ export function ProjectFileStage({
     if (activeContentTab?.kind !== 'pending' || activeContentTab.loadError) return
     void openWorkspaceFile(activeContentTab.path, {
       projectRoot: activeContentTab.projectRoot ?? null,
-      focusLine: activeContentTab.focusLine,
+      focusLine: activeContentTab.lineTarget?.line,
       focus: false,
       restoring: activeContentTab,
     })
@@ -426,7 +423,8 @@ export function ProjectFileStage({
       const path = projectRoot
         ? resolveWorkspaceRelativePath(workspacePath, projectRoot)
         : workspacePath
-      if (path && path !== '.') void openWorkspaceFile(path, { projectRoot })
+      if (path && path !== '.')
+        void openWorkspaceFile(path, { projectRoot, focusLine: request.focusLine })
     }
     onRequestedFilesConsumed(requestedFiles)
   }, [onRequestedFilesConsumed, openWorkspaceFile, projectRoots, requestedFiles])
@@ -616,7 +614,7 @@ export function ProjectFileStage({
                   key={activeContentTab.id}
                   content={activeContentTab.content}
                   path={activeContentTab.path}
-                  focusLine={activeContentTab.focusLine}
+                  lineTarget={activeContentTab.lineTarget}
                   editable={
                     !!activeContentTab.projectRoot &&
                     !activeContentTab.virtual &&

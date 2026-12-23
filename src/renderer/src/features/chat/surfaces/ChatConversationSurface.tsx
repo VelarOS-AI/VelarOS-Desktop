@@ -50,7 +50,7 @@ interface ChatConversationSurfaceProps {
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   selectedWorkerThreadId?: LooseOptional<string>
   onOpenWorkerThread?: ChatConversationPaneProps['onOpenWorkerThread']
-  onOpenProjectPath?: (path: string) => unknown
+  onOpenProjectPath?: (path: string, focusLine?: number) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   onAnswerInteraction?: ChatConversationPaneProps['onAnswerInteraction']
   onContinueGoal?: ChatConversationPaneProps['onContinueGoal']
