@@ -26,7 +26,7 @@ export const TourAnchorSelectors = {
   'sidebar-account': '[data-tour-id="sidebar-account"]',
   'sidebar-account-archive': '[data-tour-id="sidebar-account-archive"]',
   'sidebar-account-tour': '[data-tour-id="sidebar-account-tour"]',
-  /** 设置页顶部 tab 触发器（value 与 SettingsTab 一致）。 */
+  /** 设置页的分区入口（value 与设置深链一致）。 */
   'settings-tab-model': '[data-tour-id="settings-tab-model"]',
   'settings-tab-memory': '[data-tour-id="settings-tab-memory"]',
   'settings-navigation': '[data-tour-id="settings-navigation"]',

@@ -4,7 +4,6 @@ import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { SearchField } from '@velaros-ai/ui/primitives/forms/SearchField'
 import { DesktopPage } from '@/components/shell/DesktopPage'
 import { translateMessage } from '@/i18n/core/i18n.shared'
-import { SettingsTabRouteDefinitions } from '@/pages/registry/settingsRouteContract'
 import '@/styles/index.css'
 
 const t = (key) => translateMessage('zh-CN', key)
@@ -25,9 +24,6 @@ const pages = [
   },
   {
     title: t('settings.title'),
-    tabs: pageTabs(
-      SettingsTabRouteDefinitions.map(({ value, labelKey }) => ({ value, label: t(labelKey) }))
-    ),
   },
   {
     title: t('archive.title'),

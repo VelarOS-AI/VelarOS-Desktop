@@ -56,6 +56,9 @@
       "description" minmax(2.5rem, auto)
       "controls" auto / minmax(0, 1fr);
   }
+  .header:has(> .title:only-child) {
+    grid-template: "title" auto / minmax(0, 1fr);
+  }
   .controls {
     @apply justify-start pt-2;
   }

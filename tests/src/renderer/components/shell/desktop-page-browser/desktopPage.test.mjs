@@ -25,13 +25,14 @@ test('desktop headers align with and without descriptions at desktop and split-p
               const title = header.querySelector('h1').getBoundingClientRect()
               const controls = header
                 .querySelector('[role="tablist"],button,[data-slot="search-field"]')
-                .getBoundingClientRect()
+                ?.getBoundingClientRect()
               return {
                 titleX: title.x - rect.x,
                 titleY: title.y - rect.y,
-                controlsY: controls.y - rect.y,
-                controlsHeight: controls.height,
-                controlsInset: narrow ? controls.left - rect.left : rect.right - controls.right,
+                controlsY: controls && controls.y - rect.y,
+                controlsHeight: controls?.height,
+                controlsInset:
+                  controls && (narrow ? controls.left - rect.left : rect.right - controls.right),
                 headerHeight: rect.height,
                 bodyY: header.nextElementSibling.getBoundingClientRect().y - rect.y,
                 overflow: page.scrollWidth - page.clientWidth,
@@ -41,11 +42,18 @@ test('desktop headers align with and without descriptions at desktop and split-p
         )
         assert.equal(metrics.length, 4)
         for (const common of metrics) {
-          assert.deepEqual(common, metrics[0])
-          assert.equal(common.controlsInset, 0)
+          assert.equal(common.titleX, metrics[0].titleX)
+          assert.equal(common.titleY, metrics[0].titleY)
           assert.equal(common.overflow, 0)
-          assert.equal(common.controlsHeight, 36)
           assert(common.bodyY > common.headerHeight)
+          if (common.controlsHeight !== undefined) {
+            assert.deepEqual(common, metrics[0])
+            assert.equal(common.controlsInset, 0)
+            assert.equal(common.controlsHeight, 36)
+          } else if (width === 1100) {
+            assert.equal(common.headerHeight, metrics[0].headerHeight)
+            assert.equal(common.bodyY, metrics[0].bodyY)
+          }
         }
       }
       assert.deepEqual(errors, [])
