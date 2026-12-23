@@ -3,6 +3,36 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.47",
+      "releasedAt": "2026-12-23",
+      "title": {
+        "zh": "设置导航与模型连接改进",
+        "en": "Improved settings navigation and model connections"
+      },
+      "added": {
+        "zh": [
+          "设置分类侧栏默认收起，窄窗口中可通过页头标签切换分类。",
+          "自定义模型连接按厂商分组，设置中提供自定义地址配置指引。模型配置文件的更改可在运行时生效。",
+          "会话中的项目文件树和文件标签采用与 ADE 一致的交互。"
+        ],
+        "en": [
+          "The settings sidebar starts collapsed, and header tabs switch categories in narrow windows.",
+          "Custom model connections are grouped by provider. Settings guide you through configuring a custom endpoint, and changes to the model configuration file take effect while the app is running.",
+          "Project file trees and file tabs in conversations now behave like their ADE counterparts."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "手动选择主模型时，保留正在运行的辅助任务。",
+          "恢复通过聊天顶栏的空白区域拖动窗口，归档批量操作工具条不再挤占列表空间。"
+        ],
+        "en": [
+          "Manually selecting the main model preserves running auxiliary tasks.",
+          "Empty space in the chat header can be used to drag the window again, and the bulk archive toolbar no longer takes up list space."
+        ]
+      }
+    },
+    {
       "version": "0.3.46",
       "releasedAt": "2026-12-23",
       "title": {
