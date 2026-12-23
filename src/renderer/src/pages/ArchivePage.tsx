@@ -103,6 +103,7 @@ export default function ArchivePage(): ReactElement {
       action={
         <div className={styles.search}>
           <SearchField
+            size="default"
             value={query}
             disabled={!hasArchived}
             onChange={(event) => setQuery(event.target.value)}

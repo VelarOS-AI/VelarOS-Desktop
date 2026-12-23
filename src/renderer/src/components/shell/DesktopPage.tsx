@@ -37,22 +37,24 @@ export function DesktopPage({
   const layout = (
     <div className={styles.content} data-tour-id={tourId}>
       <header className={styles.header}>
-        <div className={styles.heading}>
-          <h1 id={headingId} className={styles.title}>
-            {title}
-          </h1>
-          {description && <p className={styles.description}>{description}</p>}
-        </div>
-        {tabs && (
-          <TabsList aria-label={tabs.label ?? title} className={styles.tabs}>
-            {tabs.items.map(({ value, label, tourId }) => (
-              <TabsTrigger key={value} value={value} data-tour-id={tourId}>
-                {label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
+        <h1 id={headingId} className={styles.title}>
+          {title}
+        </h1>
+        {description && <p className={styles.description}>{description}</p>}
+        {(tabs || action) && (
+          <div className={styles.controls}>
+            {tabs && (
+              <TabsList aria-label={tabs.label ?? title} className={styles.tabs}>
+                {tabs.items.map(({ value, label, tourId }) => (
+                  <TabsTrigger key={value} value={value} data-tour-id={tourId}>
+                    {label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            )}
+            {action}
+          </div>
         )}
-        {action && <div className={styles.action}>{action}</div>}
       </header>
       {children}
     </div>

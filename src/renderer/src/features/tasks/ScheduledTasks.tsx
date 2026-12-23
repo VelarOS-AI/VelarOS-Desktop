@@ -47,19 +47,17 @@ export function ScheduledTasks(): ReactElement {
   const runs = Map.groupBy(snapshot?.runs ?? [], (run) => run.taskId)
   const taskRuns = selected ? (runs.get(selected.id) ?? []) : []
   const running = taskRuns[0]?.status === 'running'
-  const create = (
-    <Button size="sm" disabled={pending} onClick={() => show({ kind: 'create' })}>
-      <PlusIcon size={16} />
-      {t('tasksPage.newTask')}
-    </Button>
-  )
-
   const rail = (
     <DesktopPage
       tourId="scheduled-task-list"
       title={t('tasksPage.scheduledTitle')}
       description={t('tasksPage.scheduledDescription')}
-      action={Boolean(snapshot?.tasks.length) && create}
+      action={
+        <Button disabled={!snapshot || pending} onClick={() => show({ kind: 'create' })}>
+          <PlusIcon size={16} />
+          {t('tasksPage.newTask')}
+        </Button>
+      }
     >
       {loadError && (
         <div role="alert" className={styles.error}>
@@ -84,7 +82,6 @@ export function ScheduledTasks(): ReactElement {
           <Empty
             image={<CalendarCheckIcon weight="duotone" size={46} />}
             title={t('tasksPage.scheduledEmpty')}
-            extra={create}
           />
         </div>
       )}

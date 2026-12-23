@@ -21,34 +21,42 @@
   margin-top: 0;
 }
 .header {
-  @apply flex shrink-0 items-start gap-4 border-b border-border pb-4;
-}
-.heading {
-  @apply min-w-0 flex-1;
-  overflow-wrap: anywhere;
+  @apply grid shrink-0 items-center gap-x-4 gap-y-1 border-b border-border pb-4;
+  grid-template:
+    "title controls" minmax(var(--ui-control-height-sm), auto)
+    "description description" minmax(1.25rem, auto) / minmax(0, 1fr) auto;
 }
 .title {
-  @apply m-0 font-semibold leading-7 tracking-tight text-foreground;
+  @apply m-0 min-w-0 font-semibold leading-7 tracking-tight text-foreground;
+  grid-area: title;
   font-size: 21px;
+  overflow-wrap: anywhere;
 }
 .description {
-  @apply m-0 mt-1 text-sm leading-5 text-muted-foreground;
+  @apply m-0 text-sm leading-5 text-muted-foreground;
+  grid-area: description;
+  align-self: start;
+  overflow-wrap: anywhere;
+}
+.controls {
+  @apply flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2;
+  grid-area: controls;
 }
 .tabs.tabs {
   @apply min-w-0 max-w-full overflow-x-auto border-0 p-0 shadow-none;
   scrollbar-width: none;
-}
-.action {
-  @apply min-w-0 max-w-full;
 }
 @container desktop-page (max-width: 42rem) {
   .content {
     padding-inline: var(--ui-space-page);
   }
   .header {
-    @apply flex-col gap-3;
+    grid-template:
+      "title" auto
+      "description" minmax(2.5rem, auto)
+      "controls" auto / minmax(0, 1fr);
   }
-  .action {
-    @apply w-full;
+  .controls {
+    @apply justify-start pt-2;
   }
 }

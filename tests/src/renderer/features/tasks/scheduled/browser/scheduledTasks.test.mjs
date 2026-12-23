@@ -29,7 +29,7 @@ test('scheduled tasks review a trial before enabling, show live execution and re
       const dialog = page.getByRole('dialog')
       const row = page.getByRole('article')
       const side = page.getByRole('region', { name: 'Release gate' })
-      await button('New task').click()
+      await button('New task', page.locator('main header')).click()
       await dialog.getByLabel('Name', { exact: true }).fill('Release gate')
       await dialog.getByLabel('Task prompt').fill('Review the rollback requirement.')
       await button('Weekly', dialog).click()
