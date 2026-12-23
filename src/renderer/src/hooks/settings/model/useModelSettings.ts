@@ -17,6 +17,7 @@ import { useChatConfig } from '@/hooks/chat/config/useChatConfig'
 import { useAuxiliaryModelSettings } from '@/hooks/settings/model/useAuxiliaryModelSettings'
 import {
   isProviderSettingsSelectionEnabled,
+  listProviderSettingsConnections,
   type ProviderValidationState,
   useProviderModelSettings,
 } from '@/hooks/settings/model/useProviderModelSettings'
@@ -68,7 +69,10 @@ export function useModelSettings(): UseModelSettingsReturn {
   )
   const handleProviderChange = useCallback(
     (provider: ChatProviderId): void => {
-      if (!modelProvider.isReady || !isProviderSettingsSelectionEnabled(provider, providerOptions))
+      if (
+        !modelProvider.isReady ||
+        !isProviderSettingsSelectionEnabled(desktopProviderProtocol(provider), providerOptions)
+      )
         return
       const ticket = {}
       selectionTicket.current = ticket
@@ -120,22 +124,45 @@ export function useModelSettings(): UseModelSettingsReturn {
   )
   const selected = providerPreset?.id
   const protocol = selected && desktopProviderProtocol(selected)
-  const changeConnection = async (remove: boolean): Promise<void> => {
-    if (!selected || !protocol || !isDesktopGateway(selected)) return
+  const connections = protocol
+    ? listProviderSettingsConnections(protocol, providerRuntimeConfigs)
+    : []
+  const addConnection = async (): Promise<void> => {
+    if (!protocol || !modelProvider.isReady) return
     const ticket = {}
     selectionTicket.current = ticket
-    const provider = remove ? protocol : ((protocol + ':' + crypto.randomUUID()) as ChatProviderId)
-    const result = remove
-      ? await setProviderRuntimeConfig(selected, null)
-      : await setProviderRuntimeConfig(provider, {
-          enabled: true,
-          apiKey: '',
-          baseURL: '',
-          defaultModel: '',
-        })
+    const provider = connections.length
+      ? ((protocol + ':' + crypto.randomUUID()) as ChatProviderId)
+      : protocol
+    const result = await setProviderRuntimeConfig(provider, {
+      enabled: true,
+      displayName: '',
+      apiKey: '',
+      baseURL: '',
+      defaultModel: '',
+    })
     if (!result.ok || selectionTicket.current !== ticket) return
-    if (!remove) providerSettings.provider.selectConnection(provider)
-    await replaceConfig(remove ? applyProviderPreset(provider) : { provider, model: '' })
+    providerSettings.provider.selectConnection(provider)
+    await replaceConfig({ provider, model: '' })
+  }
+  const removeConnection = async (id: ChatProviderId): Promise<void> => {
+    if (!protocol || !modelProvider.isReady || !connections.some((row) => row.provider === id))
+      return
+    const ticket = {}
+    selectionTicket.current = ticket
+    const result = await setProviderRuntimeConfig(
+      id,
+      id === protocol
+        ? { enabled: false, displayName: '', apiKey: '', baseURL: '', defaultModel: '' }
+        : null
+    )
+    if (!result.ok || selectionTicket.current !== ticket || id !== selected) return
+    const next = connections.find((row) => row.provider !== id)
+    if (next) await replaceConfig(applyProviderPreset(next.provider))
+    else {
+      providerSettings.provider.selectConnection(protocol)
+      await replaceConfig({ provider: protocol, model: '' })
+    }
   }
   const providerCardControl: ModelProviderConfigCardControl = {
     managedByCloud,
@@ -144,18 +171,29 @@ export function useModelSettings(): UseModelSettingsReturn {
         ? {
             name: providerSettings.displayName,
             nameLabel: t('settings.connectionName'),
-            placeholder: getDesktopModelProviderPreset(protocol).label,
+            listLabel: t('settings.providerConnections'),
+            rows: connections.map((row, index) => ({
+              id: row.provider,
+              label:
+                row.displayName?.trim() || t('settings.numberedConnection', { number: index + 1 }),
+              address: row.baseURL,
+            })),
+            selected,
+            select: handleProviderChange,
             addLabel: t('settings.addConnection'),
             removeLabel: t('settings.removeConnection'),
-            add: () => void changeConnection(false),
-            remove: selected !== protocol ? () => void changeConnection(true) : undefined,
+            add: () => void addConnection(),
+            remove: (id) => void removeConnection(id),
           }
         : undefined,
     provider: {
-      value: providerSettings.provider.selected,
+      value: protocol ?? null,
       disabled: !modelProvider.isReady,
       options: providerOptions,
-      onChange: handleProviderChange,
+      onChange: (id) => {
+        const first = listProviderSettingsConnections(id, providerRuntimeConfigs)[0]
+        handleProviderChange(first?.provider ?? id)
+      },
     },
     apiKey: {
       value: providerSettings.apiKey.value,

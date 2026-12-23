@@ -22,6 +22,7 @@ const DesktopProviderLabels: Partial<Record<ChatProviderId, string>> = {
   velaros: 'VelarOS',
   'velar-dev': 'VelarOS-Dev',
   'openai-responses': 'Codex CLI',
+  'anthropic-messages': 'Anthropic Messages',
 }
 
 export type ProviderConnection = SystemConfig['providerRuntimeConfigs'][number]

@@ -14,6 +14,7 @@ import { listDesktopModelProviderPresets } from '@shared/DesktopModelCatalog'
 import {
   buildProviderSettingsOptions,
   isProviderSettingsSelectionEnabled,
+  listProviderSettingsConnections,
   resolveProviderApiKeyInputValue,
   resolveProviderBaseURLInputValue,
 } from '../../../../../../src/renderer/src/hooks/settings/model/useProviderModelSettings'
@@ -54,6 +55,41 @@ function buildSettingsOptions(managedModels: readonly CloudManagedModelConfig[])
     t: (key) => key,
   })
 }
+
+void test('settings keep gateway names and list each connection under its own protocol in saved order', () => {
+  const base = {
+    provider: 'openai-responses' as const,
+    displayName: 'ark-plan',
+    enabled: true,
+    baseURL: 'http://localhost:18322/v1',
+    apiKey: '',
+    defaultModel: '',
+  }
+  const extra = {
+    ...base,
+    provider: 'openai-responses:10000000-0000-4000-8000-000000000001' as ChatProviderId,
+    baseURL: 'http://localhost:18323/v1',
+  }
+  const anthropic = { ...base, provider: 'anthropic-messages' as const }
+  const configs = [base, anthropic, extra]
+  const options = buildProviderSettingsOptions({
+    presets: listDesktopModelProviderPresets(configs),
+    selectedProvider: extra.provider,
+    providerRuntimeConfigs: configs,
+    includeDebugProviders: false,
+    t: (key) => key,
+  })
+  assert.equal(options.find((row) => row.value === base.provider)?.label, 'Codex CLI')
+  assert.equal(options.find((row) => row.value === anthropic.provider)?.label, 'Anthropic Messages')
+  assert.equal(
+    options.some((row) => row.value === extra.provider),
+    false
+  )
+  assert.deepEqual(listProviderSettingsConnections(base.provider, configs), [base, extra])
+  assert.deepEqual(listProviderSettingsConnections(anthropic.provider, configs), [anthropic])
+  const cleared = { ...base, enabled: false, displayName: '', baseURL: '' }
+  assert.deepEqual(listProviderSettingsConnections(base.provider, [cleared, extra]), [extra])
+})
 
 void describe('injected provider model availability', () => {
   void test('an edited Base URL wins over the provider default, including an empty draft', () => {

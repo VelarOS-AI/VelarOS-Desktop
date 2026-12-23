@@ -1,15 +1,20 @@
-import { memo, type ReactElement, type RefObject } from 'react'
+import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight'
+import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus'
+import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash'
+import { memo, type ReactElement, type RefObject, useState } from 'react'
 
 import { StyleUtils } from '@velaros-ai/ui'
-import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import { type SelectOption } from '@velaros-ai/ui/primitives/forms/Select'
 import { Select } from '@velaros-ai/ui/primitives/forms/Select'
-import { Inline } from '@velaros-ai/ui/primitives/layout/Inline'
 import { SettingsCard, SettingsRow } from '@velaros-ai/ui/product/layout/Settings'
 import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
 import { ModelApiKeyField } from '@/components/business/model/ModelApiKeyField'
+import styles from '@/styles/components/business/model/ModelProviderConfigCard.module.css'
+
+const cx = StyleUtils.bindCx(styles)
 
 interface ModelProviderValidationState {
   status: 'idle' | 'checking' | 'valid' | 'invalid'
@@ -30,11 +35,14 @@ export interface ModelProviderConfigCardControl {
   connection?: {
     name: { value: string; update: (value: string) => void; handleBlur: () => void }
     nameLabel: string
-    placeholder: string
+    listLabel: string
+    rows: { id: ChatProviderId; label: string; address: string }[]
+    selected: ChatProviderId
+    select: (id: ChatProviderId) => void
     addLabel: string
     removeLabel: string
     add: () => void
-    remove?: () => void
+    remove: (id: ChatProviderId) => void
   }
   managedByCloud?: boolean
   provider: {
@@ -80,6 +88,42 @@ function ModelProviderConfigCardImpl({
   const validationStatus = apiKey.validationState?.status
   const isApiKeyValid = validationStatus === 'valid'
   const showValidationStatus = isApiKeyValid || validationStatus === 'invalid'
+  const [collapsed, setCollapsed] = useState<Nullable<ChatProviderId>>(null)
+  const keyField = (
+    <ModelApiKeyField
+      label={copy.apiKeyLabel}
+      value={apiKey.value}
+      disabled={apiKey.disabled}
+      onChange={apiKey.onChange}
+      onBlur={apiKey.onBlur}
+      status={
+        showValidationStatus
+          ? {
+              isValid: isApiKeyValid,
+              label: isApiKeyValid ? copy.validationValidLabel : copy.validationInvalidLabel,
+            }
+          : undefined
+      }
+      action={{
+        label: apiKey.actionLabel,
+        disabled: apiKey.actionDisabled,
+        variant: isApiKeyValid ? 'outline' : 'secondary',
+        onClick: apiKey.onValidate,
+      }}
+    />
+  )
+  const addressField = (
+    <Input
+      size="sm"
+      type="url"
+      aria-label={copy.baseUrlLabel}
+      value={baseURL.value}
+      disabled={baseURL.disabled}
+      placeholder={copy.baseUrlLabel}
+      onChange={(event) => baseURL.onChange(event.target.value)}
+      onBlur={baseURL.onBlur}
+    />
+  )
   return (
     <SettingsCard
       ref={cardRef}
@@ -96,87 +140,89 @@ function ModelProviderConfigCardImpl({
         />
       </SettingsRow>
 
-      {!control.managedByCloud && (
+      {connection && (
+        <section className={cx('connections')} aria-label={connection.listLabel}>
+          <div className={cx('toolbar')}>
+            <span>{connection.listLabel}</span>
+            <IconButton
+              size="icon-sm"
+              label={connection.addLabel}
+              disabled={provider.disabled}
+              onClick={() => {
+                setCollapsed(null)
+                connection.add()
+              }}
+            >
+              <PlusIcon size={16} />
+            </IconButton>
+          </div>
+          {connection.rows.map((row) => {
+            const expanded = row.id === connection.selected && collapsed !== row.id
+            return (
+              <div key={row.id} className={cx('group')}>
+                <div className={cx('heading')}>
+                  <button
+                    type="button"
+                    className={cx('summary')}
+                    aria-expanded={expanded}
+                    disabled={provider.disabled}
+                    onClick={() => {
+                      setCollapsed(expanded ? row.id : null)
+                      if (row.id !== connection.selected) connection.select(row.id)
+                    }}
+                  >
+                    <CaretRightIcon size={14} aria-hidden="true" />
+                    <span className={cx('name')}>{row.label}</span>
+                    <span className={cx('address')}>{row.address}</span>
+                  </button>
+                  <IconButton
+                    size="icon-sm"
+                    className={cx('remove')}
+                    label={`${connection.removeLabel} · ${row.label}`}
+                    disabled={provider.disabled}
+                    onClick={() => connection.remove(row.id)}
+                  >
+                    <TrashIcon size={15} />
+                  </IconButton>
+                </div>
+                {expanded && (
+                  <div className={cx('fields')}>
+                    <label>
+                      <span>{connection.nameLabel}</span>
+                      <Input
+                        size="sm"
+                        disabled={provider.disabled}
+                        placeholder={row.label}
+                        value={connection.name.value}
+                        onChange={(event) => connection.name.update(event.target.value)}
+                        onBlur={connection.name.handleBlur}
+                      />
+                    </label>
+                    <label>
+                      <span>{copy.baseUrlLabel}</span>
+                      {addressField}
+                    </label>
+                    <div>
+                      <span>{copy.apiKeyLabel}</span>
+                      {keyField}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </section>
+      )}
+      {!connection && !control.managedByCloud && (
         <>
-          {connection && (
-            <SettingsRow title={connection.nameLabel} control="md">
-              <Input
-                size="sm"
-                aria-label={connection.nameLabel}
-                disabled={provider.disabled}
-                placeholder={connection.placeholder}
-                value={connection.name.value}
-                onChange={(event) => connection.name.update(event.target.value)}
-                onBlur={connection.name.handleBlur}
-              />
-            </SettingsRow>
-          )}
           {baseURL.visible && (
-            // 与同卡其它行同档：整卡一个宽度，左右边缘才齐。URL 在 264px 下差最后几个字符，
-            // 比「为了它把整列撑到 420px」划算——聚焦后可滚动读全。
             <SettingsRow title={copy.baseUrlLabel} description={copy.baseUrlHint} control="md">
-              <Input
-                size="sm"
-                type="url"
-                aria-label={copy.baseUrlLabel}
-                value={baseURL.value}
-                disabled={baseURL.disabled}
-                placeholder={copy.baseUrlLabel}
-                onChange={(event) => baseURL.onChange(event.target.value)}
-                onBlur={baseURL.onBlur}
-              />
+              {addressField}
             </SettingsRow>
           )}
           <SettingsRow title={copy.apiKeyLabel} description={apiKey.hint} control="md">
-            <ModelApiKeyField
-              label={copy.apiKeyLabel}
-              value={apiKey.value}
-              disabled={apiKey.disabled}
-              onChange={apiKey.onChange}
-              onBlur={apiKey.onBlur}
-              status={
-                showValidationStatus
-                  ? {
-                      isValid: isApiKeyValid,
-                      label: isApiKeyValid
-                        ? copy.validationValidLabel
-                        : copy.validationInvalidLabel,
-                    }
-                  : undefined
-              }
-              action={{
-                label: apiKey.actionLabel,
-                disabled: apiKey.actionDisabled,
-                variant: isApiKeyValid ? 'outline' : 'secondary',
-                onClick: apiKey.onValidate,
-              }}
-            />
+            {keyField}
           </SettingsRow>
-
-          {connection && (
-            <SettingsRow title={connection.placeholder} control="md">
-              <Inline gap="sm" justify="end" wrap="wrap">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={provider.disabled}
-                  onClick={connection.add}
-                >
-                  {connection.addLabel}
-                </Button>
-                {connection.remove && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={provider.disabled}
-                    onClick={connection.remove}
-                  >
-                    {connection.removeLabel}
-                  </Button>
-                )}
-              </Inline>
-            </SettingsRow>
-          )}
         </>
       )}
     </SettingsCard>

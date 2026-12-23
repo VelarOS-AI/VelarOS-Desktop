@@ -1,0 +1,64 @@
+@reference "@/styles/index.css";
+
+.connections {
+  @apply flex flex-col gap-2 px-4 pt-2 pb-4;
+  container-type: inline-size;
+}
+.toolbar,
+.heading,
+.summary {
+  @apply flex min-w-0 items-center;
+}
+.toolbar {
+  @apply justify-between text-sm font-semibold;
+}
+.group {
+  @apply min-w-0 overflow-hidden rounded-lg bg-background;
+}
+.heading {
+  @apply gap-2 pr-2;
+}
+.summary {
+  @apply flex-1 cursor-pointer gap-2.5 self-stretch px-3 py-2.5 text-left;
+}
+.summary:focus-visible {
+  @apply rounded-md outline-2 -outline-offset-2 outline-ring;
+}
+.summary svg {
+  @apply shrink-0 text-muted-foreground;
+}
+.summary[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+.name {
+  @apply min-w-0 truncate text-sm font-medium;
+}
+.address {
+  @apply ml-auto min-w-0 truncate text-xs text-muted-foreground;
+}
+.remove {
+  @apply shrink-0 text-muted-foreground;
+}
+.remove:hover {
+  color: var(--status-red);
+}
+.fields {
+  @apply mx-3 grid items-start gap-3 border-t border-border/50 pt-3 pb-3;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.25fr) minmax(0, 1.3fr);
+}
+.fields > * {
+  @apply flex min-w-0 flex-col gap-1.5 text-xs font-medium text-muted-foreground;
+}
+@container (max-width: 640px) {
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .summary {
+    @apply grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: 2px;
+  }
+  .address {
+    @apply col-start-2 ml-0;
+  }
+}

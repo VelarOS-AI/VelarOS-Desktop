@@ -12,6 +12,8 @@ import type {
 
 import {
   type ProviderConnection,
+  desktopProviderProtocol,
+  getDesktopModelProviderPreset,
   isDesktopGateway,
   listDesktopModelProviderPresets,
   resolveDesktopProviderModel,
@@ -124,6 +126,7 @@ export function buildProviderSettingsOptions({
   const authorizedManagedModels = managedModels.filter(isManagedModelServiceAuthorized)
   const visiblePresets = presets.filter(
     (preset) =>
+      desktopProviderProtocol(preset.id) === preset.id &&
       isProviderAvailableForModelSelection(preset.id, providerRuntimeConfigs) &&
       (!preset.debugOnly || includeDebugProviders || preset.id === selectedProvider) &&
       (!preset.managedByCloud ||
@@ -150,10 +153,31 @@ export function buildProviderSettingsOptions({
       : preset.description
     return {
       value: preset.id,
-      label: preset.label,
+      label: isDesktopGateway(preset.id)
+        ? getDesktopModelProviderPreset(preset.id).label
+        : preset.label,
       description,
       disabled,
     }
+  })
+}
+
+/** 首组沿用内置协议标识；清空后只保留厂商入口。其余连接按保存顺序显示。 */
+export function listProviderSettingsConnections(
+  protocol: ChatProviderId,
+  configs: readonly ProviderConnection[]
+): ProviderConnection[] {
+  if (!isDesktopGateway(protocol)) return []
+  const preset = getDesktopModelProviderPreset(protocol)
+  return configs.filter((row) => {
+    if (desktopProviderProtocol(row.provider) !== protocol) return false
+    return (
+      row.provider !== protocol ||
+      row.enabled ||
+      !!row.displayName?.trim() ||
+      !!row.defaultModel.trim() ||
+      (!!row.baseURL.trim() && row.baseURL !== preset.defaultBaseURL)
+    )
   })
 }
 
