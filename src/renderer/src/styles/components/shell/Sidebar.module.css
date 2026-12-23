@@ -350,7 +350,7 @@ button.sessionFolderMain {
 }
 
 .sessionFolderControls {
-  @apply flex shrink-0 items-center gap-0.5;
+  @apply flex shrink-0 items-center;
   width: 0;
   overflow: hidden;
   opacity: 0;
@@ -361,7 +361,7 @@ button.sessionFolderMain {
 }
 
 .sessionFolderHeader:is(:hover, :has(:focus-visible)) .sessionFolderControls {
-  width: calc(var(--shell-sidebar-action-size) * 2 + 2px);
+  width: var(--shell-sidebar-action-size);
   opacity: 1;
   pointer-events: auto;
 }
@@ -474,11 +474,6 @@ button.sessionFolderMain {
 
 .sessionFolderHeader[data-active="true"] .sessionFolderCount {
   color: var(--shell-sidebar-active-ink);
-}
-
-/* 目录操作收进 .sessionFolderControls，默认不占标题宽度。 */
-.sessionFolderArchiveButton {
-  @apply shrink-0;
 }
 
 .sessionFolderPinButton {

@@ -99,7 +99,10 @@ function useSessionList() {
   return {
     ...actions,
     sessions: toVisibleChatSessionListItems(state.sessions, state.folders),
-    folderGroups: toSidebarFolderGroups(state.sessions, state.folders),
+    folderGroups: toSidebarFolderGroups(
+      state.sessions,
+      state.folders.filter((folder) => folder.archivedAt === null)
+    ),
     activeSessionId: state.activeSessionId,
     isStreaming: false,
     renameSession: (id, title) => {
@@ -198,6 +201,9 @@ window.sidebarRenameProof = {
         group.members.map((member) => member.id)
       ),
       activeMemberId: state.activeSessionId,
+      archivedFolderTitles: state.folders
+        .filter((folder) => folder.archivedAt !== null)
+        .map((folder) => folder.title),
       renames,
       moves,
       keydowns: keydowns.map(({ event, documentFocused }) => ({

@@ -6,10 +6,12 @@ import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple'
 import { PushPinSimpleIcon } from '@phosphor-icons/react/dist/csr/PushPinSimple'
 import { PushPinSimpleSlashIcon } from '@phosphor-icons/react/dist/csr/PushPinSimpleSlash'
 import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash'
-import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
+
+import { SidebarMenu, SidebarMenuItem } from './SidebarMenu'
+
 import styles from '@/styles/components/shell/Sidebar.module.css'
 
 export function useArchiveWorkspace(
@@ -78,44 +80,19 @@ export function SessionMenuItems({
     onSelect: () => void | Promise<void>,
     tone?: 'danger'
   ): ReactElement => (
-    <Button
-      type="button"
-      variant="ghost"
-      size="sm"
-      role="menuitem"
-      className={styles.sessionContextMenuItem}
-      data-tone={tone}
-      onClick={() => {
+    <SidebarMenuItem
+      icon={icon}
+      label={label}
+      tone={tone}
+      onSelect={() => {
         onClose()
         void onSelect()
       }}
-    >
-      {icon}
-      <span>{label}</span>
-    </Button>
+    />
   )
 
   return (
-    <div
-      role="menu"
-      aria-label={t('sidebar.sessionContextMenu')}
-      onKeyDown={(event) => {
-        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
-        const items = Array.from(
-          event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')
-        )
-        const index = items.findIndex((item) => item === document.activeElement)
-        const next =
-          event.key === 'Home'
-            ? 0
-            : event.key === 'End'
-              ? items.length - 1
-              : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
-        event.preventDefault()
-        event.stopPropagation()
-        items[next]?.focus()
-      }}
-    >
+    <SidebarMenu label={t('sidebar.sessionContextMenu')}>
       {renderMenuItem(
         session.isMemberPinned ? (
           <PushPinSimpleSlashIcon aria-hidden />
@@ -137,6 +114,6 @@ export function SessionMenuItems({
       {renderMenuItem(<ArchiveIcon aria-hidden />, t('sidebar.archiveWorkspace'), onArchive)}
       {onDelete &&
         renderMenuItem(<TrashIcon aria-hidden />, t('sidebar.deleteSession'), onDelete, 'danger')}
-    </div>
+    </SidebarMenu>
   )
 }

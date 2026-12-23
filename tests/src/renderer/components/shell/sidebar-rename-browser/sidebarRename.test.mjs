@@ -419,9 +419,22 @@ test('sidebar consumes member self-drops and leaves Alt and arrow keys to the fo
       }
       assert.equal((await snapshot()).sidebarToggles, 0)
 
-      const archive = folder.getByRole('button', { name: 'sidebar.archiveFolder', exact: true })
-      await archive.focus()
-      await archive.press('Enter')
+      const folderButton = item('folder:folder')
+      await folderButton.hover()
+      assert.equal(await folder.getByRole('button', { name: 'sidebar.archiveFolder' }).count(), 0)
+      const folderMenu = page.getByRole('menu', { name: 'sidebar.folderContextMenu' })
+      await folderButton.click({ button: 'right' })
+      await folderMenu.waitFor()
+      assert.deepEqual(await folderMenu.getByRole('menuitem').allTextContents(), [
+        'sidebar.newChat',
+        'sidebar.pinFolder',
+        'sidebar.archiveFolder',
+      ])
+      await page.keyboard.press('Escape')
+      await folderMenu.waitFor({ state: 'hidden' })
+      await folderButton.press('Shift+F10')
+      await folderMenu.waitFor()
+      await folderMenu.getByRole('menuitem', { name: 'sidebar.archiveFolder' }).click()
       const dialog = page.getByRole('dialog')
       await dialog.waitFor()
       const cancel = dialog.getByRole('button', { name: 'common.cancel', exact: true })
@@ -436,6 +449,7 @@ test('sidebar consumes member self-drops and leaves Alt and arrow keys to the fo
       await outside.focus()
       assert.equal(await item('session:A').getAttribute('aria-current'), 'true')
       await page.setViewportSize({ width: 900, height: 660 })
+      await item('header:brand').locator('svg[viewBox="12 4 31 28"]').waitFor()
       await item('header:brand').click()
       await item('header:collapse').waitFor()
       await page.keyboard.press('Escape')
@@ -447,6 +461,27 @@ test('sidebar consumes member self-drops and leaves Alt and arrow keys to the fo
       assert.deepEqual(final.notices, [])
       assert.deepEqual(final.unexpectedCalls, [])
       assert.deepEqual(final.unhandled, [])
+
+      await item('session-action:new-folder').click()
+      const folderName = dialog.getByRole('textbox', { name: 'sidebar.folderName' })
+      await folderName.fill('  ')
+      await folderName.press('Enter')
+      assert.equal(await dialog.isVisible(), true)
+      await folderName.fill('  新项目  ')
+      await folderName.dispatchEvent('keydown', { key: 'Enter', isComposing: true })
+      assert.equal(await dialog.isVisible(), true)
+      await folderName.press('Enter')
+      await dialog.waitFor({ state: 'hidden' })
+      const newFolder = page.getByRole('button', { name: '新项目', exact: true })
+      await newFolder.click({ button: 'right' })
+      await folderMenu.getByRole('menuitem', { name: 'sidebar.pinFolder' }).click()
+      await newFolder.click({ button: 'right' })
+      await folderMenu.getByRole('menuitem', { name: 'sidebar.unpinFolder' }).waitFor()
+      await folderMenu.getByRole('menuitem', { name: 'sidebar.archiveFolder' }).click()
+      await dialog.getByRole('button', { name: 'sidebar.archiveConfirmAction' }).click()
+      await newFolder.waitFor({ state: 'hidden' })
+      assert.deepEqual((await snapshot()).archivedFolderTitles, ['新项目'])
+
       await page.evaluate(() => window.sidebarRenameProof.unmount())
       assert.deepEqual(errors, [])
     }

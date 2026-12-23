@@ -32,6 +32,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@velaros-ai/ui/primitives/overlays/Dialog'
+import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitives/overlays/Popover'
 import { isEmpty, optionalWhen, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import type { TimerLease } from '@velaros-ai/velaros/core/utils/TimerScope'
@@ -46,6 +47,7 @@ import {
   readCollapsedSidebarFolderIds,
   saveCollapsedSidebarFolderIds,
 } from './sidebarFolderCollapseStore'
+import { SidebarMenu, SidebarMenuItem } from './SidebarMenu'
 import { SidebarSessionHeader } from './SidebarSessionHeader'
 import {
   getSidebarItemId,
@@ -80,6 +82,13 @@ interface MemberDragState {
   placement: FolderMemberDropPlacement
 }
 
+interface FolderMenuLocation {
+  folderId: string
+  x: number
+  y: number
+  trigger: Nullable<HTMLButtonElement>
+}
+
 function hasTransferType(event: DragEvent<HTMLElement>, type: string): boolean {
   return Array.from(event.dataTransfer.types).includes(type)
 }
@@ -112,6 +121,8 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const [searchOpen, setSearchOpen] = useState(false)
   const [newFolderOpen, setNewFolderOpen] = useState(false)
   const [folderName, setFolderName] = useState('')
+  const [folderMenu, setFolderMenu] = useState<Nullable<FolderMenuLocation>>(null)
+  const folderMenuContent = useRef<Nullable<HTMLDivElement>>(null)
   const [collapsedFolderIds, setCollapsedFolderIds] = useState<ReadonlySet<string>>(() =>
     readCollapsedSidebarFolderIds()
   )
@@ -126,6 +137,22 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const [activeFolderTitleMarqueeId, setActiveFolderTitleMarqueeId] =
     useState<Nullable<string>>(null)
   const listRef = useRef<Nullable<HTMLUListElement>>(null)
+
+  const saveNewFolder = (): void => {
+    const title = folderName.trim()
+    if (!title) return
+    actions.onStartNewFolder(title)
+    setNewFolderOpen(false)
+  }
+
+  const selectFolderAction = (action: () => void): void => {
+    setFolderMenu(null)
+    action()
+  }
+
+  useEffect(() => {
+    if (collapsed) setFolderMenu(null)
+  }, [collapsed])
 
   const sidebarEntries = useMemo(
     () =>
@@ -535,6 +562,11 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     const folderTitle = group.title.trim() || t('sidebar.newFolder')
     const folderHasActiveMember =
       activeSessionVisible && group.members.some((member) => member.id === activeSessionId)
+    const menuLocation = folderMenu?.folderId === group.folderId ? folderMenu : null
+    const folderPending = pendingOperationIds.has(group.folderId)
+    const folderPinLabel = group.isPinned ? t('sidebar.unpinFolder') : t('sidebar.pinFolder')
+    const FolderPinIcon = group.isPinned ? PushPinSimpleSlashIcon : PushPinSimpleIcon
+    const togglePin = (): void => actions.onSetFolderPinned(group.folderId, !group.isPinned)
 
     return (
       <li
@@ -579,6 +611,18 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
           onDragStart={(event) => beginFolderDrag(event, group.folderId)}
           onMouseEnter={() => setActiveFolderTitleMarqueeId(group.folderId)}
           onMouseLeave={() => setActiveFolderTitleMarqueeId(null)}
+          onContextMenu={(event) => {
+            event.preventDefault()
+            const rect = event.currentTarget.getBoundingClientRect()
+            setFolderMenu({
+              folderId: group.folderId,
+              x: event.clientX - rect.left,
+              y: event.clientY - rect.top,
+              trigger: event.currentTarget.querySelector<HTMLButtonElement>(
+                'button[aria-haspopup="menu"]'
+              ),
+            })
+          }}
         >
           <Button
             {...{
@@ -588,9 +632,20 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
             size="sm"
             className={styles.sessionFolderMain}
             aria-expanded={!folderCollapsed}
+            aria-haspopup="menu"
             aria-current={folderCollapsed && folderHasActiveMember ? 'true' : undefined}
             data-active={folderHasActiveMember}
             onClick={() => toggleFolder(group.folderId)}
+            onKeyDown={(event) => {
+              if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
+              event.preventDefault()
+              setFolderMenu({
+                folderId: group.folderId,
+                x: event.currentTarget.offsetLeft,
+                y: event.currentTarget.offsetTop + event.currentTarget.offsetHeight,
+                trigger: event.currentTarget,
+              })
+            }}
           >
             <span className={styles.sessionFolderLeadIconSlot} aria-hidden="true">
               {folderCollapsed ? (
@@ -617,40 +672,85 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
             draggable={false}
           >
             <IconButton
-              label={group.isPinned ? t('sidebar.unpinFolder') : t('sidebar.pinFolder')}
+              label={folderPinLabel}
               size="icon-sm"
               variant="ghost"
               className={`${styles.sessionAction} ${styles.sessionFolderPinButton}`}
               data-pinned={group.isPinned}
-              disabled={pendingOperationIds.has(group.folderId)}
+              disabled={folderPending}
               draggable={false}
               onClick={(event) => {
                 event.stopPropagation()
-                actions.onSetFolderPinned(group.folderId, !group.isPinned)
+                togglePin()
               }}
             >
-              {group.isPinned ? (
-                <PushPinSimpleSlashIcon className={styles.sessionActionIcon} />
-              ) : (
-                <PushPinSimpleIcon className={styles.sessionActionIcon} />
-              )}
-            </IconButton>
-
-            <IconButton
-              label={t('sidebar.archiveFolder')}
-              size="icon-sm"
-              variant="ghost"
-              className={`${styles.sessionAction} ${styles.sessionFolderArchiveButton}`}
-              disabled={pendingOperationIds.has(group.folderId)}
-              draggable={false}
-              onClick={(event) => {
-                event.stopPropagation()
-                setPendingArchiveFolder({ folderId: group.folderId, title: folderTitle })
-              }}
-            >
-              <ArchiveIcon className={styles.sessionActionIcon} />
+              <FolderPinIcon className={styles.sessionActionIcon} />
             </IconButton>
           </div>
+
+          {menuLocation && (
+            <Popover
+              open
+              onOpenChange={(open) => {
+                if (!open) setFolderMenu(null)
+              }}
+            >
+              <PopoverAnchor asChild>
+                <span
+                  className={styles.sessionContextMenuAnchor}
+                  style={{ left: menuLocation.x, top: menuLocation.y }}
+                  aria-hidden
+                />
+              </PopoverAnchor>
+              <PopoverContent
+                ref={folderMenuContent}
+                side="bottom"
+                align="start"
+                sideOffset={2}
+                className={styles.sessionContextMenu}
+                data-folder-drag-exempt="true"
+                onContextMenu={(event) => event.stopPropagation()}
+                onOpenAutoFocus={() =>
+                  folderMenuContent.current
+                    ?.querySelector<HTMLButtonElement>('[role="menuitem"]:enabled')
+                    ?.focus({ preventScroll: true })
+                }
+                onKeyDown={(event) => {
+                  if (event.key !== 'Escape') return
+                  event.preventDefault()
+                  event.stopPropagation()
+                  setFolderMenu(null)
+                  menuLocation.trigger?.focus({ preventScroll: true })
+                }}
+              >
+                <SidebarMenu label={t('sidebar.folderContextMenu')}>
+                  <SidebarMenuItem
+                    icon={<PlusIcon aria-hidden />}
+                    label={t('sidebar.newChat')}
+                    onSelect={() =>
+                      selectFolderAction(() => actions.onStartNewChat(group.folderId))
+                    }
+                  />
+                  <SidebarMenuItem
+                    icon={<FolderPinIcon aria-hidden />}
+                    label={folderPinLabel}
+                    disabled={folderPending}
+                    onSelect={() => selectFolderAction(togglePin)}
+                  />
+                  <SidebarMenuItem
+                    icon={<ArchiveIcon aria-hidden />}
+                    label={t('sidebar.archiveFolder')}
+                    disabled={folderPending}
+                    onSelect={() =>
+                      selectFolderAction(() =>
+                        setPendingArchiveFolder({ folderId: group.folderId, title: folderTitle })
+                      )
+                    }
+                  />
+                </SidebarMenu>
+              </PopoverContent>
+            </Popover>
+          )}
 
           <span className={styles.sessionFolderCount}>{group.members.length}</span>
 
@@ -766,6 +866,16 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
           <Input
             value={folderName}
             onChange={(event) => setFolderName(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (
+                event.key !== 'Enter' ||
+                event.nativeEvent.isComposing ||
+                event.nativeEvent.keyCode === 229
+              )
+                return
+              event.preventDefault()
+              saveNewFolder()
+            }}
             aria-label={t('sidebar.folderName')}
             placeholder={t('sidebar.folderName')}
             autoFocus
@@ -774,14 +884,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
             <Button variant="ghost" size="sm" onClick={() => setNewFolderOpen(false)}>
               {t('common.cancel')}
             </Button>
-            <Button
-              size="sm"
-              disabled={!folderName.trim()}
-              onClick={() => {
-                actions.onStartNewFolder(folderName.trim())
-                setNewFolderOpen(false)
-              }}
-            >
+            <Button size="sm" disabled={!folderName.trim()} onClick={saveNewFolder}>
               {t('common.save')}
             </Button>
           </DialogFooter>
