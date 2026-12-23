@@ -61,7 +61,7 @@
 }
 
 .rail .toggle {
-  @apply h-8 min-w-0 shrink-0 justify-start gap-2.5 rounded-t-none border-t border-border px-2.5 text-xs font-normal text-muted-foreground;
+  @apply h-8 min-w-0 shrink-0 justify-start gap-2.5 border-0 px-2.5 text-xs font-normal text-muted-foreground;
 }
 
 .layout[data-collapsed] :is(.item, .toggle) {
