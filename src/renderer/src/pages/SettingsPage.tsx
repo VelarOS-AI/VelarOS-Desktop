@@ -6,7 +6,7 @@ import { PuzzlePieceIcon } from '@phosphor-icons/react/dist/csr/PuzzlePiece'
 import { ShieldCheckIcon } from '@phosphor-icons/react/dist/csr/ShieldCheck'
 import { SlidersHorizontalIcon } from '@phosphor-icons/react/dist/csr/SlidersHorizontal'
 import { useBoolean, useSize } from 'ahooks'
-import { type ReactElement, type RefObject, useId, useRef } from 'react'
+import { type ReactElement, type RefObject, useId, useLayoutEffect, useRef } from 'react'
 
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@velaros-ai/ui/primitives/layout/Tabs'
@@ -84,39 +84,60 @@ function SettingsPage({
   const [collapsed, { toggle }] = useBoolean(false)
   const iconOnly = !compact && collapsed
   const navId = useId()
+  const selectedItemRef = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    if (compact) selectedItemRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [compact, model.activeTab, size?.width])
   const toggleLabel = t(collapsed ? 'settings.expandNavigation' : 'settings.collapseNavigation')
   const ToggleIcon = collapsed ? CaretDoubleRightIcon : CaretDoubleLeftIcon
   const navigation = (
-    <TabsList
-      id={navId}
-      className={styles.navigation}
-      aria-label={t('settings.title')}
-      data-tour-id="settings-navigation"
-    >
-      {SettingsTabRouteDefinitions.map(({ value, labelKey }) => {
-        const Icon = sectionIcons[value]
-        const label = t(labelKey)
-        return (
-          <TabsTrigger
-            className={styles.item}
-            key={value}
-            value={value}
-            data-tour-id={`settings-tab-${value}`}
-            aria-label={iconOnly ? label : undefined}
-            title={iconOnly ? label : undefined}
-          >
-            {!compact && (
+    <div className={styles.rail}>
+      <TabsList
+        id={navId}
+        className={styles.navigation}
+        aria-label={t('settings.title')}
+        data-tour-id="settings-navigation"
+      >
+        {SettingsTabRouteDefinitions.map(({ value, labelKey }) => {
+          const Icon = sectionIcons[value]
+          const label = t(labelKey)
+          return (
+            <TabsTrigger
+              className={styles.item}
+              key={value}
+              value={value}
+              ref={value === model.activeTab ? selectedItemRef : undefined}
+              data-tour-id={`settings-tab-${value}`}
+              aria-label={iconOnly ? label : undefined}
+              title={iconOnly ? label : undefined}
+            >
               <Icon
                 size={17}
                 weight={value === model.activeTab ? 'fill' : 'regular'}
                 aria-hidden="true"
               />
-            )}
-            {!iconOnly && label}
-          </TabsTrigger>
-        )
-      })}
-    </TabsList>
+              {!iconOnly && label}
+            </TabsTrigger>
+          )
+        })}
+      </TabsList>
+      {!compact && (
+        <Button
+          className={styles.toggle}
+          type="button"
+          size="sm"
+          variant="ghost"
+          aria-expanded={!collapsed}
+          aria-controls={navId}
+          aria-label={toggleLabel}
+          title={toggleLabel}
+          onClick={toggle}
+        >
+          <ToggleIcon size={16} aria-hidden="true" />
+          {!collapsed && toggleLabel}
+        </Button>
+      )}
+    </div>
   )
 
   return (
@@ -134,25 +155,7 @@ function SettingsPage({
         scroll="content"
       >
         <div className={styles.layout} ref={layoutRef} data-collapsed={iconOnly || undefined}>
-          {!compact && (
-            <div className={styles.sidebar}>
-              {navigation}
-              <Button
-                className={styles.toggle}
-                type="button"
-                size="sm"
-                variant="ghost"
-                aria-expanded={!collapsed}
-                aria-controls={navId}
-                aria-label={toggleLabel}
-                title={toggleLabel}
-                onClick={toggle}
-              >
-                <ToggleIcon size={16} aria-hidden="true" />
-                {!collapsed && toggleLabel}
-              </Button>
-            </div>
-          )}
+          {!compact && navigation}
           {SettingsTabRouteDefinitions.map(({ value, labelKey }) => (
             <TabsContent className={styles.detail} key={value} value={value}>
               <RenderErrorBoundary

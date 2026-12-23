@@ -57,8 +57,10 @@ test('settings switches navigation with the available pane width and preserves t
         await page.locator(`[role=tablist][aria-orientation=${orientation}]`).waitFor()
         const nav = await navigation.boundingBox()
         const content = await model.boundingBox()
+        assert.equal(await navigation.locator('[role="tab"] svg').count(), 5)
         if (orientation === 'horizontal') {
           assert.equal(await expand.count(), 0)
+          assert.equal(await collapse.count(), 0)
           assert.equal(await tab('模型').innerText(), '模型')
           const title = await heading.boundingBox()
           assert(nav.x >= title.x + title.width)
@@ -82,6 +84,12 @@ test('settings switches navigation with the available pane width and preserves t
         const next = orientation === 'horizontal' ? 'ArrowRight' : 'ArrowDown'
         await page.keyboard.press(next)
         await page.getByRole('tabpanel', { name: '记忆' }).waitFor()
+        if (orientation === 'horizontal') {
+          await page.keyboard.press('End')
+          await page.getByRole('tabpanel', { name: '能力' }).waitFor()
+          const last = await tab('能力').boundingBox()
+          assert(last.x + last.width <= nav.x + nav.width + 1)
+        }
         await tab('模型').click()
         await field.fill('draft')
       }
