@@ -35,6 +35,7 @@ class FakeUpdater extends EventEmitter {
   public feedUrl = ''
   public metadata = ''
   public restartArguments: readonly boolean[] | null = null
+  public restartCalls = 0
   public downloadCalls = 0
 
   public setFeedURL(options: { url: string }): void {
@@ -73,6 +74,7 @@ class FakeUpdater extends EventEmitter {
   }
 
   public quitAndInstall(isSilent: boolean, isForceRunAfter: boolean): void {
+    this.restartCalls += 1
     this.restartArguments = [isSilent, isForceRunAfter]
   }
 
@@ -361,8 +363,24 @@ void describe('DesktopUpdateService', () => {
     assert.equal((await service.downloadUpdate()).phase, 'downloaded')
     assert.doesNotThrow(() => service.start())
     assert.equal(service.getState().phase, 'downloaded')
+    const install = updater.quitAndInstall.bind(updater)
+    updater.quitAndInstall = () => {
+      throw new Error('handoff failed')
+    }
+    assert.throws(() => service.restartToUpdate(), /handoff failed/u)
+    assert.equal(service.getState().phase, 'downloaded')
+    updater.quitAndInstall = install
     service.restartToUpdate()
+    assert.equal(service.getState().phase, 'restarting')
+    updater.emit('update-downloaded', { version: '0.1.9' })
+    service.restartToUpdate()
+    assert.equal(updater.restartCalls, 1)
     assert.deepEqual(updater.restartArguments, [true, true])
+    assert.throws(() => service.checkForUpdates(), { code: 'CONFLICT' })
+    updater.emit('error', new Error('native installer failed'))
+    assert.equal(service.getState().phase, 'error')
+    assert.equal(service.getState().targetVersion, '0.1.9')
+    assert.equal((await service.downloadUpdate()).phase, 'downloaded')
     await service.dispose()
   })
 

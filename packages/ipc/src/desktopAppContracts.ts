@@ -17,6 +17,7 @@ type DesktopUpdatePhase =
   | 'preparing'
   | 'paused'
   | 'downloaded'
+  | 'restarting'
   | 'error'
 
 export interface DesktopUpdateState {

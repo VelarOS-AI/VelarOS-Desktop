@@ -204,7 +204,10 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
     if (this.#disposed) return
     if (this.#canReplaceDownload() && this.#state.targetVersion) {
       await this.#startCheck(this.#state.targetVersion)
-    } else if (!this.#downloadPromise && this.#state.phase !== 'downloaded') {
+    } else if (
+      !this.#downloadPromise &&
+      !['downloaded', 'restarting'].includes(this.#state.phase)
+    ) {
       await this.checkForUpdates()
     }
   }
@@ -215,7 +218,8 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
       this.#downloadPromise ||
       this.#state.phase === 'downloading' ||
       this.#state.phase === 'paused' ||
-      this.#state.phase === 'downloaded'
+      this.#state.phase === 'downloaded' ||
+      this.#state.phase === 'restarting'
     ) {
       throw new AppError('CONFLICT', 'Desktop 更新正在下载或等待安装，不能重复检查。')
     }
@@ -369,10 +373,19 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
 
   public restartToUpdate(): void {
     this.#assertOpen()
+    if (this.#state.phase === 'restarting') return
     if (this.#state.phase !== 'downloaded') {
       throw new AppError('CONFLICT', 'Desktop 更新尚未下载完成。')
     }
-    this.options.updater.quitAndInstall(true, true)
+    const downloaded = this.getState()
+    // macOS 原生更新器可能还在准备安装；在交接前广播状态，避免多次登记重启。
+    this.#setState({ ...downloaded, phase: 'restarting' })
+    try {
+      this.options.updater.quitAndInstall(true, true)
+    } catch (error) {
+      this.#setState(downloaded)
+      throw error
+    }
   }
 
   public dispose(): Promise<void> {
@@ -614,7 +627,12 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
   }
 
   readonly #handleDownloadProgress = (progress: ProgressInfo): void => {
-    if (this.#installingCached || this.#controller?.signal.aborted) return
+    if (
+      this.#installingCached ||
+      this.#controller?.signal.aborted ||
+      this.#state.phase === 'restarting'
+    )
+      return
     this.#setState({
       phase: progress.percent >= 100 ? 'verifying' : 'downloading',
       currentVersion: this.#currentVersion,
@@ -628,7 +646,7 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
   }
 
   readonly #handleUpdateDownloaded = (event: UpdateDownloadedEvent): void => {
-    if (this.#controller?.signal.aborted) return
+    if (this.#controller?.signal.aborted || this.#state.phase === 'restarting') return
     this.#setState({
       phase: 'downloaded',
       currentVersion: this.#currentVersion,
@@ -643,7 +661,7 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
       this.#disposed ||
       this.#controller?.signal.aborted ||
       this.#state.phase === 'downloaded' ||
-      this.#downloadPromise
+      (this.#downloadPromise && this.#state.phase !== 'restarting')
     )
       return
     this.#setError(error, this.#state.targetVersion)

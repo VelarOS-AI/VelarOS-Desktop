@@ -58,18 +58,22 @@ export function useDesktopUpdate(): {
   const state = useDesktopUpdateState()
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
 
+  const [requestedRevision, setRequestedRevision] = useState<number>()
   const restart = useCallback(() => {
+    if (state.phase !== 'downloaded' || requestedRevision === state.revision) return
+    setRequestedRevision(state.revision)
     void rendererIpc.app
       .restartToUpdate()
       .then(Result.unwrap)
       .catch((error) => {
+        setRequestedRevision(undefined)
         Log.tag('DesktopUpdate').caught('restart update failed', error)
         messageLatest.current.error({
           title: tLatest.current('sidebar.updateRestartFailedTitle'),
           description: tLatest.current('sidebar.updateRestartFailedDescription'),
         })
       })
-  }, [messageLatest, tLatest])
+  }, [messageLatest, requestedRevision, state.phase, state.revision, tLatest])
 
   const download = useCallback(() => {
     void downloadDesktopUpdate().catch(() => {
@@ -90,5 +94,7 @@ export function useDesktopUpdate(): {
       })
   }, [messageLatest, tLatest])
 
-  return { state, download, pause, restart }
+  // 交接 IPC 前立即显示等待，主进程广播接管其后的状态（包括异步安装错误）。
+  const pending = state.phase === 'downloaded' && state.revision === requestedRevision
+  return { state: pending ? { ...state, phase: 'restarting' } : state, download, pause, restart }
 }

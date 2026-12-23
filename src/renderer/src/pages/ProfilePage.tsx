@@ -110,7 +110,8 @@ export default function ProfilePage(): ReactElement {
     desktopUpdate.phase === 'verifying' ||
     desktopUpdate.phase === 'preparing' ||
     desktopUpdate.phase === 'paused' ||
-    desktopUpdate.phase === 'downloaded'
+    desktopUpdate.phase === 'downloaded' ||
+    desktopUpdate.phase === 'restarting'
   const updateDownloadAvailable =
     !!desktopUpdate.targetVersion &&
     (desktopUpdate.phase === 'available' || desktopUpdate.phase === 'error')
@@ -124,6 +125,8 @@ export default function ProfilePage(): ReactElement {
         return t('account.profileUpdateDownloading', {
           percent: Math.round(desktopUpdate.percent ?? 0),
         })
+      case 'restarting':
+        return t('sidebar.updateRestartingLabel')
       case 'downloaded':
         return t('account.profileUpdateDownloaded', { version: desktopUpdate.targetVersion ?? '' })
       case 'verifying':
