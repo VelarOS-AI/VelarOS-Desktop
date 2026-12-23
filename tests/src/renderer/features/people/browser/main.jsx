@@ -17,6 +17,8 @@ const calls = []
 const pending = []
 const imported = []
 const importRequests = []
+const params = new URLSearchParams(window.location.search)
+const heldReads = new Set(params.getAll('hold'))
 let holdNextRead = false
 
 window.peopleProof = {
@@ -28,6 +30,9 @@ window.peopleProof = {
   },
   invoke(method, request) {
     calls.push(method)
+    if (method === 'listPeople' && heldReads.delete(method)) {
+      return new Promise((resolve) => pending.push(() => resolve(Result.ok([]))))
+    }
     if (method === 'listPeople') return Promise.resolve(Result.ok([]))
     if (method === 'listImportedPersonTemplates') return Promise.resolve(Result.ok([...imported]))
     if (method === 'pickDirectory') return Promise.resolve(Result.ok('D:/test/local-workflows'))
@@ -76,7 +81,7 @@ window.peopleProof = {
     }
     if (method === 'listPersonTemplates') {
       const result = Result.ok(ServerPersonTemplates)
-      if (!holdNextRead) return Promise.resolve(result)
+      if (!holdNextRead && !heldReads.delete(method)) return Promise.resolve(result)
       holdNextRead = false
       return new Promise((resolve) => pending.push(() => resolve(result)))
     }
@@ -93,7 +98,7 @@ const i18n = {
   t: (key, params) => translateMessage('zh-CN', key, params),
 }
 createRoot(document.getElementById('root')).render(
-  <MemoryRouter initialEntries={['/teams?view=library']}>
+  <MemoryRouter initialEntries={[params.has('members') ? '/teams' : '/teams?view=library']}>
     <I18nContext.Provider value={i18n}>
       <PeopleSurface
         onStartConversation={() => {

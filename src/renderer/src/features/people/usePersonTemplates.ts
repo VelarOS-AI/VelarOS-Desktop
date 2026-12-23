@@ -27,6 +27,10 @@ export function usePersonTemplates(enabled: boolean) {
   return {
     templates,
     error: imported.error ?? published.error,
+    initialLoading:
+      enabled &&
+      ((published.templates === null && !published.error) ||
+        (imported.templates === null && !imported.error)),
     loading: published.loading || imported.loading,
     rememberImported: imported.remember,
     refresh,

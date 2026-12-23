@@ -29,6 +29,40 @@ const fixture = {
   },
 }
 
+test('人才中心在成员和人才库首次回执前显示卡片骨架', { timeout: 45000 }, async () => {
+  await withRendererBrowser(fixture, async ({ page, url, errors }) => {
+    await page.setViewportSize({ width: 1100, height: 750 })
+    await page.goto(`${url}?members&hold=listPeople&hold=listPersonTemplates`)
+    const loading = page.getByRole('status', { name: '正在加载', exact: true })
+    const cards = loading.locator('[data-slot="skeleton"]')
+    const noMembers = page.getByRole('heading', { name: '还没有成员', exact: true })
+
+    await cards.first().waitFor()
+    assert.equal(await noMembers.count(), 0)
+    assert.equal(
+      await cards.first().evaluate((card) => getComputedStyle(card).animationName),
+      'velar-skeleton-pulse'
+    )
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    assert.equal(
+      await cards.first().evaluate((card) => getComputedStyle(card).animationName),
+      'none'
+    )
+    await page.evaluate(() => window.peopleProof.releaseRead())
+    await noMembers.waitFor()
+    assert.equal(await loading.count(), 0)
+
+    await page.getByRole('tab', { name: '人才库', exact: true }).click()
+    await page.waitForFunction(() => window.peopleProof.snapshot().pending === 1)
+    await cards.first().waitFor()
+    assert.equal(await page.getByRole('heading', { name: '暂无可用简历', exact: true }).count(), 0)
+    await page.evaluate(() => window.peopleProof.releaseRead())
+    await page.getByRole('list', { name: '人才库', exact: true }).waitFor()
+    assert.equal(await loading.count(), 0)
+    assert.deepEqual(errors, [])
+  })
+})
+
 test('人才库先显示岗位摘要，支持分类、键盘打开档案和窄屏返回', { timeout: 45000 }, async () => {
   await withRendererBrowser(fixture, async ({ page, url, errors }) => {
     await page.setViewportSize({ width: 1280, height: 820 })

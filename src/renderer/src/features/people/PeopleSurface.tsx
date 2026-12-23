@@ -10,7 +10,6 @@ import { useSearchParams } from 'react-router-dom'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Empty } from '@velaros-ai/ui/primitives/display/Empty'
 import { Label } from '@velaros-ai/ui/primitives/display/Label'
-import { Spin } from '@velaros-ai/ui/primitives/display/Spin'
 import { Select } from '@velaros-ai/ui/primitives/forms/Select'
 import { SearchField } from '@velaros-ai/ui/primitives/forms/SearchField'
 import { Tabs, TabsContent } from '@velaros-ai/ui/primitives/layout/Tabs'
@@ -23,6 +22,7 @@ import { useI18n } from '@/i18n/core/I18nContext'
 
 import { MemberOverview } from './MemberOverview'
 import { PeopleProfile } from './PeopleProfile'
+import { PeopleCardsSkeleton } from './PeopleSkeleton'
 import { PersonAvatar } from './PersonAvatar'
 import { TalentLibrary } from './TalentLibrary'
 import { usePeople } from './usePeople'
@@ -46,7 +46,6 @@ export function PeopleSurface({
   const isLibrary = view === 'library'
   const library = usePersonTemplates(isLibrary)
   const active = isLibrary ? library : members
-  const loaded = isLibrary ? library.templates !== null : members.people !== null
   const sortId = useId()
   const [sort, setSort] = useState('newest')
   const [memberQuery, setMemberQuery] = useState('')
@@ -124,12 +123,8 @@ export function PeopleSurface({
             </Button>
           </div>
         )}
-        {!loaded && !active.error && (
-          <div className={styles.loading} role="status" aria-label={t('common.loading')}>
-            <Spin spinning />
-          </div>
-        )}
         <TabsContent value="members" forceMount className={styles.content}>
+          {members.people === null && members.loading && <PeopleCardsSkeleton members />}
           {members.people && (
             <>
               {people.length > 0 && (

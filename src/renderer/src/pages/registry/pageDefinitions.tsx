@@ -9,6 +9,8 @@ import { UsersThreeIcon } from '@phosphor-icons/react/dist/csr/UsersThree'
 
 import { ChatConversationSkeleton } from '@velaros-ai/ui/conversation'
 
+import { PeoplePageSkeleton } from '@/features/people/PeopleSkeleton'
+
 import { definePage, type PageDefinition } from './pageTypes'
 
 const LazyChatPage = lazy(() => import('../ChatPage'))
@@ -28,7 +30,7 @@ export const PageDefinitionList = [
     order: 10,
     showInSidebar: true,
     render: () => (
-      <Suspense fallback={<ChatConversationSkeleton />}>
+      <Suspense fallback={<PeoplePageSkeleton />}>
         <LazyTeamsPage />
       </Suspense>
     ),

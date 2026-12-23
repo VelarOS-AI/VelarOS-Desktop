@@ -21,6 +21,7 @@ import type { MessageKey } from '@/i18n/messages'
 
 import { ProfileSkills } from './ProfileSkills'
 import { PeopleProfile } from './PeopleProfile'
+import { PeopleCardsSkeleton } from './PeopleSkeleton'
 import { PersonAvatar } from './PersonAvatar'
 import { PersonFormDialog } from './PersonFormDialog'
 import { PersonTemplateCreate } from './PersonTemplateCreate'
@@ -69,7 +70,7 @@ export function TalentLibrary({
   const searchInput = useRef<HTMLInputElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
   const addProfile = useRef<HTMLButtonElement>(null)
-  const { templates: loadedTemplates, loading, refresh } = library
+  const { templates: loadedTemplates, initialLoading, loading, refresh } = library
   const templates = loadedTemplates ?? []
 
   const categoryNames = new Set(templates.flatMap((template) => template.categoryPath.slice(0, 1)))
@@ -201,6 +202,8 @@ export function TalentLibrary({
             })}
           </ul>
         </>
+      ) : initialLoading && templates.length === 0 ? (
+        <PeopleCardsSkeleton />
       ) : (
         loadedTemplates !== null && (
           <Empty
