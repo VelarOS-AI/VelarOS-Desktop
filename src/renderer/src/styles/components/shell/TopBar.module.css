@@ -7,9 +7,14 @@
       100% -
       var(--chat-column-width, 100%)
     );
+  -webkit-app-region: drag;
   container-type: inline-size;
   background: var(--background);
   border-color: color-mix(in srgb, var(--border) 67%, transparent);
+}
+
+.root :is(button, input) {
+  -webkit-app-region: no-drag;
 }
 
 .leftActions {
@@ -25,7 +30,6 @@
 
 .title.title,
 .titleInput {
-  -webkit-app-region: no-drag;
   min-width: 0;
   max-width: 100%;
   font-size: 13px;

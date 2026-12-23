@@ -18,6 +18,7 @@ import '@/errors'
 import { WorkerThreadPanel } from '@/components/chat/conversation/worker-threads/WorkerThreadPanel'
 import { TopBar } from '@/components/shell/TopBar'
 import { ChatCommandConsoleWindow } from '@/features/chat/surfaces/ChatCommandConsoleWindow'
+import { ChatSessionTitle } from '@/features/chat/surfaces/ChatSessionTitle'
 import { ChatTopBarControls } from '@/features/chat/surfaces/ChatTopBarControls'
 import { ChatTopBarResources } from '@/features/chat/surfaces/ChatTopBarResources'
 import { ChatWorkspaceStageChrome } from '@/features/chat/surfaces/ChatWorkspaceStageChrome'
@@ -148,7 +149,9 @@ window.controlsProof = {
     setChatState((state) => ({
       ...state,
       sessions: state.sessions.map((session) =>
-        session.id === sessionId ? { ...session, workerThreads: [first, other, resumed] } : session
+        session.id === sessionId
+          ? { ...session, title: '工作台调研', workerThreads: [first, other, resumed] }
+          : session
       ),
     }))
   },
@@ -280,6 +283,7 @@ function Fixture() {
       <div className="controls-toolbar">
         <TopBar
           leftSlot={<ChatTopBarResources resources={resources} />}
+          centerSlot={<ChatSessionTitle />}
           rightSlot={
             <ChatTopBarControls
               resources={resources}

@@ -133,6 +133,42 @@ test('split top-bar bindings and tools preserve browser access and file drafts',
         '4fc74129-7db7-4b1b-944a-b27af0255748'
       )
       await page.evaluate(() => window.controlsProof.addWorkers())
+      const titleButton = toolbar.getByRole('button', { name: '工作台调研', exact: true })
+      await titleButton.waitFor()
+      const gapRegion = await titleButton.evaluate((button) => {
+        const left = document
+          .querySelector('[data-tour-id="workbench-tools"]')
+          .getBoundingClientRect()
+        const center = button.getBoundingClientRect()
+        if (left.right >= center.left) throw new Error('Expected a gap before the title')
+        const x = (left.right + center.left) / 2
+        const y = center.top + center.height / 2
+        for (let el = document.elementFromPoint(x, y); el; el = el.parentElement) {
+          const region = getComputedStyle(el).getPropertyValue('app-region')
+          if (region === 'drag' || region === 'no-drag') return region
+        }
+        return 'none'
+      })
+      assert.equal(gapRegion, 'drag')
+      assert.ok(
+        await toolbar
+          .getByRole('button')
+          .evaluateAll((buttons) =>
+            buttons.every(
+              (button) => getComputedStyle(button).getPropertyValue('app-region') === 'no-drag'
+            )
+          )
+      )
+      await titleButton.click()
+      await page.getByRole('menuitem', { name: '重命名会话', exact: true }).click()
+      const titleInput = toolbar.getByRole('textbox', { name: '重命名会话', exact: true })
+      assert.equal(
+        await titleInput.evaluate((input) =>
+          getComputedStyle(input).getPropertyValue('app-region')
+        ),
+        'no-drag'
+      )
+      await titleInput.press('Escape')
       const chat = page.locator('.controls-chat')
       await chat.getByText('独立任务', { exact: true }).click()
       const files = page.getByRole('region', { name: '文件', exact: true })

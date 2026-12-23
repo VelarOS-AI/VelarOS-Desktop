@@ -2,8 +2,6 @@ import { type ReactElement, type ReactNode, useLayoutEffect, useRef } from 'reac
 
 import { Inline } from '@velaros-ai/ui/primitives/layout/Inline'
 
-import { useWindowDragRegion } from '@/hooks/ui/useWindowDragRegion'
-
 import styles from '@/styles/components/shell/TopBar.module.css'
 
 interface TopBarProps {
@@ -13,10 +11,8 @@ interface TopBarProps {
   rightSlot?: ReactNode
 }
 
-/** 窗口顶栏：两侧放页面操作，中间保留窗口拖动区域。 */
+/** 窗口顶栏：空白处可拖动窗口，控件保留指针交互。 */
 export function TopBar({ chatRail, leftSlot, centerSlot, rightSlot }: TopBarProps): ReactElement {
-  const { dragProps, noDragProps } = useWindowDragRegion()
-
   const headerRef = useRef<Nullable<HTMLElement>>(null)
   // 标题跟随实际聊天列。堆叠、隐藏或全屏预览时恢复顶栏居中。
   useLayoutEffect(() => {
@@ -37,12 +33,10 @@ export function TopBar({ chatRail, leftSlot, centerSlot, rightSlot }: TopBarProp
   }, [chatRail])
 
   return (
-    <header {...dragProps} ref={headerRef} className={styles.root}>
-      <div {...noDragProps} className={styles.leftActions}>
-        {leftSlot}
-      </div>
+    <header ref={headerRef} className={styles.root}>
+      <div className={styles.leftActions}>{leftSlot}</div>
       <div className={styles.center}>{centerSlot}</div>
-      <Inline {...noDragProps} className={styles.rightActions} gap="sm">
+      <Inline className={styles.rightActions} gap="sm">
         {rightSlot}
       </Inline>
     </header>
