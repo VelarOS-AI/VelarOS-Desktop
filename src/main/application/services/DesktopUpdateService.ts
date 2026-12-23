@@ -427,6 +427,7 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
         releases.catalog.artifacts.every((artifact) => artifact.version === this.#currentVersion)
       ) {
         await this.#replaceFeed(null)
+        await this.options.downloadCache?.cleanInstalledArtifacts(releases.catalog.artifacts)
         this.#setState({ phase: 'idle', currentVersion: this.#currentVersion })
         return this.getState()
       }

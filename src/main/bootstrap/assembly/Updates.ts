@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 
 import { app } from 'electron'
+import { getAppCacheDir } from 'electron-updater/out/AppAdapter.js'
 import electronUpdater from 'electron-updater'
 
 import type {
@@ -23,7 +24,15 @@ export function assembleUpdates(releases: SoftwareReleaseSource): DesktopUpdateS
   return new DesktopUpdateService({
     releases,
     isWifi: isUpdateWifi,
-    downloadCache: new UpdateDownloadCache(join(app.getPath('userData'), 'update-downloads')),
+    downloadCache: new UpdateDownloadCache(
+      join(app.getPath('userData'), 'update-downloads'),
+      app.isPackaged
+        ? {
+            version: app.getVersion(),
+            pendingDirectory: join(getAppCacheDir(), 'velaros-desktop-updater', 'pending'),
+          }
+        : undefined
+    ),
     updater:
       process.platform === 'win32'
         ? new WindowsArchiveUpdater({
