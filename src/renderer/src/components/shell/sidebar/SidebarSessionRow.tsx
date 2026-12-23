@@ -1,4 +1,4 @@
-import { type ReactElement, useEffect, useRef, useState } from 'react'
+import { type ReactElement, useEffect, useId, useRef, useState } from 'react'
 import { ArrowsSplitIcon } from '@phosphor-icons/react/dist/csr/ArrowsSplit'
 import { ChatCircleTextIcon } from '@phosphor-icons/react/dist/csr/ChatCircleText'
 import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple'
@@ -110,20 +110,26 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
     control.activeSessionVisible && session.id === control.activeSessionId
   const runIndicatorKey = toNullable(runIndicator?.key)
   const runIndicatorTone = toNullable(runIndicator?.tone)
-  const isRunningSession = runIndicator?.tone === 'running'
-  const showRunIndicator = shouldShowSidebarSessionRunIndicator(
-    runIndicator,
-    viewedRunIndicatorKey,
-    runIndicatorFeatureActivatedAt,
-    isCurrentSessionVisible
-  )
+  const isRunningSession = runIndicatorTone === 'running'
+  const isWaitingForInteraction = runIndicatorTone === 'blocked'
+  const waitingBadgeId = useId()
+  const showRunIndicator =
+    !isEditing &&
+    shouldShowSidebarSessionRunIndicator(
+      runIndicator,
+      viewedRunIndicatorKey,
+      runIndicatorFeatureActivatedAt,
+      isCurrentSessionVisible
+    )
 
   const getRunIndicatorLabel = (tone: SidebarSessionRunIndicatorTone): string => {
     switch (tone) {
       case 'running':
         return t('sidebar.sessionRunStatusRunning')
       case 'blocked':
-        return t('sidebar.sessionRunStatusBlocked')
+        return session.interactionState === 'awaiting-input'
+          ? t('sidebar.sessionRunStatusAwaitingInput')
+          : t('sidebar.sessionRunStatusAwaitingApproval')
       case 'completed':
         return t('sidebar.sessionRunStatusCompleted')
       case 'failed':
@@ -131,8 +137,11 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
     }
   }
 
+  const runIndicatorLabel =
+    showRunIndicator && runIndicatorTone ? getRunIndicatorLabel(runIndicatorTone) : undefined
+
   const markRunIndicatorViewed = (): void => {
-    if (!runIndicator) return
+    if (!runIndicator || isWaitingForInteraction) return
 
     writeSidebarRunIndicatorViewedKey(session.id, runIndicator.key)
     setViewedRunIndicatorKey(runIndicator.key)
@@ -280,6 +289,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
         size="sm"
         className={styles.sessionMain}
         aria-label={isEditing ? undefined : resolvedSessionTitle}
+        aria-describedby={optionalWhen(showRunIndicator && isWaitingForInteraction, waitingBadgeId)}
         aria-current={isCurrentSessionVisible ? 'true' : undefined}
         disabled={isPendingThisSession}
         onClick={() => {
@@ -336,14 +346,19 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
             </span>
           </span>
         )}
-        {!isEditing && showRunIndicator && runIndicator && (
+        {showRunIndicator && runIndicator && (
           <span
-            className={styles.sessionRunIndicator}
+            className={
+              isWaitingForInteraction ? styles.sessionWaitingBadge : styles.sessionRunIndicator
+            }
             data-tone={runIndicator.tone}
+            id={optionalWhen(isWaitingForInteraction, waitingBadgeId)}
             role="status"
-            aria-label={getRunIndicatorLabel(runIndicator.tone)}
-            title={getRunIndicatorLabel(runIndicator.tone)}
-          />
+            aria-label={optionalWhen(!isWaitingForInteraction, runIndicatorLabel)}
+            title={runIndicatorLabel}
+          >
+            {isWaitingForInteraction && runIndicatorLabel}
+          </span>
         )}
       </Button>
 

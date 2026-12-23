@@ -95,12 +95,21 @@ void describe('sidebar session run indicator', () => {
       assert.equal(shouldShowSidebarSessionRunIndicator(running, null, 200, true), false)
       assert.equal(shouldShowSidebarSessionRunIndicator(running, null, 200, false), true)
     }
-    const blocked = resolveSidebarSessionRunIndicator({
-      ...BaseInput,
-      interactionState: 'awaiting-input',
-      runtimeStatus: 'running',
-    })
-    assert.equal(shouldShowSidebarSessionRunIndicator(blocked, null, 200, true), true)
+  })
+
+  void test('keeps pending interaction visible before and after opening its session', () => {
+    for (const interactionState of ['awaiting-input', 'awaiting-confirmation'] as const) {
+      const blocked = resolveSidebarSessionRunIndicator({
+        ...BaseInput,
+        interactionState,
+        runtimeStatus: interactionState,
+      })
+      assert.ok(blocked)
+      assert.equal(blocked.tone, 'blocked')
+      assert.equal(shouldShowSidebarSessionRunIndicator(blocked, null, 200, false), true)
+      assert.equal(shouldShowSidebarSessionRunIndicator(blocked, blocked.key, 200, true), true)
+      assert.equal(shouldShowSidebarSessionRunIndicator(blocked, blocked.key, 200, false), true)
+    }
   })
 
   void test('initializes the feature baseline without requiring browser storage', () => {

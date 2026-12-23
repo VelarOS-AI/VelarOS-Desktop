@@ -624,10 +624,6 @@ button.sessionMain {
   background: var(--status-green);
 }
 
-.sessionRunIndicator[data-tone="blocked"] {
-  background: var(--status-amber);
-}
-
 .sessionRunIndicator[data-tone="completed"] {
   background: var(--status-green);
 }
@@ -640,6 +636,12 @@ button.sessionMain {
 .sessionItem:is(:focus-visible, :has(:focus-visible)) .sessionRunIndicator {
   opacity: 0;
   transform: scale(0.65);
+}
+
+.sessionWaitingBadge {
+  @apply shrink-0 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-medium leading-4;
+  background: var(--status-amber-soft);
+  color: color-mix(in srgb, var(--foreground) 68%, var(--status-amber));
 }
 
 .sessionActions {

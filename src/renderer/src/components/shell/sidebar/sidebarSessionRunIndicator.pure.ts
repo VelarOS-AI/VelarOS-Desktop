@@ -62,10 +62,10 @@ export function shouldShowSidebarSessionRunIndicator(
   featureActivatedAt: number,
   currentSessionVisible = false
 ): boolean {
-  if (!indicator || indicator.key === viewedIndicatorKey) return false
+  if (!indicator) return false
+  if (indicator.tone === 'blocked') return true
+  if (indicator.key === viewedIndicatorKey || currentSessionVisible) return false
 
   const terminal = indicator.tone === 'completed' || indicator.tone === 'failed'
-  if (currentSessionVisible && (terminal || indicator.tone === 'running')) return false
-
   return !terminal || indicator.occurredAt >= featureActivatedAt
 }
