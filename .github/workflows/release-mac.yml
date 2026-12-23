@@ -44,7 +44,7 @@ concurrency:
 
 jobs:
   release:
-    runs-on: macos-26
+    runs-on: macos-15
     environment: release-candidates
     timeout-minutes: 180
     defaults:
