@@ -32,7 +32,8 @@
   @apply bg-muted text-foreground;
 }
 .filters button[aria-pressed="true"] {
-  @apply bg-primary/10 text-primary;
+  @apply text-primary;
+  background: var(--chrome-rail-selected-bg);
 }
 .filters button span {
   @apply text-xs tabular-nums;
@@ -52,7 +53,7 @@
 }
 .card:hover,
 .card:focus-within {
-  @apply bg-primary/[0.06];
+  background: var(--control-themed-bg);
 }
 .heading {
   @apply gap-2.5;
@@ -83,7 +84,8 @@
   color: var(--status-amber);
 }
 .icon[data-feature="@velaros-ai/skill-project"] {
-  @apply bg-primary/10 text-primary;
+  @apply text-primary;
+  background: var(--surface-subtle);
 }
 .identity {
   @apply flex min-w-0 flex-col gap-0.5;

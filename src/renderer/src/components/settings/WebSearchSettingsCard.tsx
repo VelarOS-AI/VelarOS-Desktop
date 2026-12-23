@@ -79,7 +79,6 @@ export function WebSearchSettingsCard(): ReactElement {
               ? t('settings.webSearchActive', { provider: labels[settings.provider] })
               : undefined
           }
-          control="md"
         >
           <Select
             id="web-search-provider"

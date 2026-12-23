@@ -1,8 +1,29 @@
 @reference "@/styles/index.css";
 
 .root {
+  /* ADE 浅色设置使用 Slate 1–5 分别区分页面、卡片、控件和交互状态。 */
+  --background: #fcfcfd;
+  --surface-settings-card: #f9f9fb;
+  --control-themed-bg: #f0f0f3;
+  --control-themed-hover-bg: #e8e8ec;
+  --control-themed-open-bg: #e0e1e6;
+  --control-themed-disabled-bg: var(--control-themed-bg);
+  --control-switch-checked: var(--foreground-secondary);
+  --control-switch-checked-hover: var(--foreground);
+  --chrome-rail-hover-bg: var(--control-themed-bg);
+  --chrome-rail-selected-bg: var(--control-themed-hover-bg);
   height: 100%;
   min-height: 0;
+}
+
+.root :global(.velar-button-variant-default) {
+  --velar-button-base-background: var(--control-themed-bg);
+  --velar-button-hover-background: var(--control-themed-hover-bg);
+  color: var(--foreground);
+}
+
+.root :global(.velar-button-variant-ghost):hover {
+  background: var(--control-themed-hover-bg);
 }
 
 .layout {
@@ -74,6 +95,14 @@
 
 .navigation[data-orientation="horizontal"] .item {
   @apply gap-1 px-1.5;
+}
+
+.navigation[data-icons-only] .item {
+  @apply w-9 justify-center px-0;
+}
+
+.navigation[data-icons-only] .label {
+  display: none;
 }
 
 @container desktop-page (max-width: 60rem) {

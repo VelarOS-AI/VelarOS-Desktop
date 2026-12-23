@@ -47,7 +47,9 @@ test('settings switches navigation with the available pane width and preserves t
 
       for (const [width, orientation] of [
         [940, 'vertical'],
+        [450, 'horizontal'],
         [360, 'horizontal'],
+        [450, 'horizontal'],
         [940, 'vertical'],
       ]) {
         await page.setViewportSize({ width: width + 40, height: 720 })
@@ -61,7 +63,14 @@ test('settings switches navigation with the available pane width and preserves t
         if (orientation === 'horizontal') {
           assert.equal(await expand.count(), 0)
           assert.equal(await collapse.count(), 0)
-          assert.equal(await tab('模型').innerText(), '模型')
+          const labels = tab('模型').locator('span')
+          await labels.waitFor({ state: width === 360 ? 'hidden' : 'visible' })
+          assert.equal(
+            await navigation.locator('[role="tab"] span:visible').count(),
+            width === 360 ? 0 : 5
+          )
+          assert.equal(await tab('模型').getAttribute('title'), '模型')
+          assert(await navigation.evaluate((list) => list.scrollWidth <= list.clientWidth))
           const title = await heading.boundingBox()
           assert(nav.x >= title.x + title.width)
           assert(Math.abs(nav.y + nav.height / 2 - title.y - title.height / 2) <= 1)

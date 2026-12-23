@@ -130,7 +130,7 @@ function ModelProviderConfigCardImpl({
       data-business-model-provider-config-card
       className={StyleUtils.cn('velar-settings-card-overflow-visible', className)}
     >
-      <SettingsRow title={copy.providerLabel} description={copy.providerHint} control="md">
+      <SettingsRow title={copy.providerLabel} description={copy.providerHint}>
         <Select
           size="sm"
           value={provider.value}

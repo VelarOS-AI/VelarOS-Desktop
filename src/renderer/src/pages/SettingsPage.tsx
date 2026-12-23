@@ -84,16 +84,23 @@ function SettingsPage({
   const [collapsed, { toggle }] = useBoolean(false)
   const iconOnly = !compact && collapsed
   const navId = useId()
+  const navRef = useRef<HTMLDivElement>(null)
   const selectedItemRef = useRef<HTMLButtonElement>(null)
   useLayoutEffect(() => {
-    if (compact) selectedItemRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [compact, model.activeTab, size?.width])
+    const list = navRef.current
+    if (!compact || !list) return
+    // 每次按当前语言的完整标签测量，放宽窗口时也能恢复文字。
+    list.removeAttribute('data-icons-only')
+    list.toggleAttribute('data-icons-only', list.scrollWidth > list.clientWidth)
+    selectedItemRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [compact, model.activeTab, size?.width, t])
   const toggleLabel = t(collapsed ? 'settings.expandNavigation' : 'settings.collapseNavigation')
   const ToggleIcon = collapsed ? CaretDoubleRightIcon : CaretDoubleLeftIcon
   const navigation = (
     <div className={styles.rail}>
       <TabsList
         id={navId}
+        ref={navRef}
         className={styles.navigation}
         aria-label={t('settings.title')}
         data-tour-id="settings-navigation"
@@ -108,15 +115,15 @@ function SettingsPage({
               value={value}
               ref={value === model.activeTab ? selectedItemRef : undefined}
               data-tour-id={`settings-tab-${value}`}
-              aria-label={iconOnly ? label : undefined}
-              title={iconOnly ? label : undefined}
+              aria-label={label}
+              title={compact || iconOnly ? label : undefined}
             >
               <Icon
                 size={17}
                 weight={value === model.activeTab ? 'fill' : 'regular'}
                 aria-hidden="true"
               />
-              {!iconOnly && label}
+              {!iconOnly && <span className={styles.label}>{label}</span>}
             </TabsTrigger>
           )
         })}
