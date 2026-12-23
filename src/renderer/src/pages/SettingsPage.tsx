@@ -11,7 +11,7 @@ import { TabsContent } from '@velaros-ai/ui/primitives/layout/Tabs'
 import { ModelSettingsSection } from '@/components/settings/ModelSettingsSection'
 import { PermissionsSettingsSection } from '@/components/settings/sections/PermissionsSettingsSection'
 import { PreferencesSettingsSection } from '@/components/settings/sections/PreferencesSettingsSection'
-import { SettingsTabsFrame } from '@/components/settings/SettingsTabsFrame'
+import { DesktopPage } from '@/components/shell/DesktopPage'
 import {
   RenderErrorBoundary,
   renderErrorSelfHealPort,
@@ -67,14 +67,18 @@ function SettingsPage({
   const model = useSettingsPageModel({ requestedFocus, requestedKey, requestedTab })
 
   return (
-    <SettingsTabsFrame
+    <DesktopPage
       title={t('settings.title')}
-      tabs={SettingsTabRouteDefinitions.map(({ value, labelKey }) => ({
-        value,
-        label: t(labelKey),
-      }))}
-      value={model.activeTab}
-      onValueChange={(value) => model.setActiveTab(value as SettingsTab)}
+      tourId="settings-navigation"
+      tabs={{
+        items: SettingsTabRouteDefinitions.map(({ value, labelKey }) => ({
+          value,
+          label: t(labelKey),
+          tourId: `settings-tab-${value}`,
+        })),
+        value: model.activeTab,
+        onValueChange: (value) => model.setActiveTab(value as SettingsTab),
+      }}
     >
       {SettingsTabRouteDefinitions.map(({ value, labelKey }) => (
         <TabsContent key={value} value={value}>
@@ -94,7 +98,7 @@ function SettingsPage({
           </RenderErrorBoundary>
         </TabsContent>
       ))}
-    </SettingsTabsFrame>
+    </DesktopPage>
   )
 }
 

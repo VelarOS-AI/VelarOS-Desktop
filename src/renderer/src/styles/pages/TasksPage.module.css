@@ -1,30 +1,5 @@
 @reference "@/styles/index.css";
 
-.root {
-  @apply h-full w-full min-h-0 overflow-y-auto bg-background;
-  padding: var(--ui-space-page) clamp(16px, 4%, 36px);
-  container-type: inline-size;
-}
-
-.content {
-  @apply mx-auto flex w-full max-w-[60rem] flex-col gap-6 pb-10;
-}
-
-.header {
-  @apply flex items-center justify-between gap-4;
-}
-
-.header h1 {
-  @apply m-0 text-foreground;
-  font-size: 22px;
-  font-weight: 650;
-  letter-spacing: -0.03em;
-}
-
-.header p {
-  @apply mt-1 text-sm text-muted-foreground;
-}
-
 .center {
   @apply flex min-h-[50vh] items-center justify-center text-sm;
 }
@@ -376,10 +351,6 @@
 }
 
 @container (max-width: 570px) {
-  .header p {
-    text-wrap: balance;
-  }
-
   .row {
     @apply gap-1 px-2.5;
   }

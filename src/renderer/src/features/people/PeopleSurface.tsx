@@ -13,9 +13,9 @@ import { Label } from '@velaros-ai/ui/primitives/display/Label'
 import { Spin } from '@velaros-ai/ui/primitives/display/Spin'
 import { Select } from '@velaros-ai/ui/primitives/forms/Select'
 import { SearchField } from '@velaros-ai/ui/primitives/forms/SearchField'
-import { Tabs, TabsContent } from '@velaros-ai/ui/primitives/layout/Tabs'
+import { TabsContent } from '@velaros-ai/ui/primitives/layout/Tabs'
 
-import { PageTabsHeader } from '@/components/shell/PageTabsHeader'
+import { DesktopPage } from '@/components/shell/DesktopPage'
 import { useFeatureCatalog } from '@/features/features/useFeatureCatalog'
 import { MemoryPanel } from '@/features/memory/MemoryPanel'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
@@ -102,168 +102,167 @@ export function PeopleSurface({
   }
 
   return (
-    <main className={styles.root} aria-labelledby="people-directory-title">
-      <Tabs value={view} onValueChange={changeView} className={styles.workspace}>
-        <PageTabsHeader
-          className={styles.header}
-          title={t('people.directoryTitle')}
-          description={t('people.directoryDescription')}
-          titleId="people-directory-title"
-          tabsLabel={t('people.directoryViews')}
-          tabs={[
-            { value: 'members', label: t('people.members') },
-            { value: 'library', label: t('people.title') },
-          ]}
-        />
-        {active.error && (
-          <div className={styles.notice} role="alert">
-            <p>{translateAppErrorMessage(locale, active.error)}</p>
-            <Button variant="outline" size="sm" onClick={() => void active.refresh()}>
-              {t('common.refresh')}
-            </Button>
+    <DesktopPage
+      scroll="content"
+      title={t('people.directoryTitle')}
+      description={t('people.directoryDescription')}
+      titleId="people-directory-title"
+      tabs={{
+        value: view,
+        onValueChange: changeView,
+        label: t('people.directoryViews'),
+        items: [
+          { value: 'members', label: t('people.members') },
+          { value: 'library', label: t('people.title') },
+        ],
+      }}
+    >
+      {active.error && (
+        <div className={styles.notice} role="alert">
+          <p>{translateAppErrorMessage(locale, active.error)}</p>
+          <Button variant="outline" size="sm" onClick={() => void active.refresh()}>
+            {t('common.refresh')}
+          </Button>
+        </div>
+      )}
+      <TabsContent value="members" forceMount className={styles.content}>
+        {members.people === null && members.loading && (
+          <div className={styles.loading} role="status" aria-label={t('common.loading')}>
+            <Spin spinning />
           </div>
         )}
-        <TabsContent value="members" forceMount className={styles.content}>
-          {members.people === null && members.loading && (
-            <div className={styles.loading} role="status" aria-label={t('common.loading')}>
-              <Spin spinning />
-            </div>
-          )}
-          {members.people && (
-            <>
-              {people.length > 0 && (
-                <div className={styles.toolbar}>
-                  <div className={styles.memberSearch}>
-                    <SearchField
-                      ref={memberSearch}
-                      value={memberQuery}
-                      onChange={(event) => setMemberQuery(event.target.value)}
-                      placeholder={t('people.searchMembers')}
-                      aria-label={t('people.searchMembers')}
-                    />
-                  </div>
-                  <Label htmlFor={sortId} className={styles.visuallyHidden}>
-                    {t('people.memberSort')}
-                  </Label>
-                  <Select
-                    id={sortId}
-                    value={sort}
-                    onChange={setSort}
-                    options={[
-                      { value: 'newest', label: t('people.newest') },
-                      { value: 'name', label: t('people.byName') },
-                      { value: 'specialty', label: t('people.bySpecialty') },
-                    ]}
+        {members.people && (
+          <>
+            {people.length > 0 && (
+              <div className={styles.toolbar}>
+                <div className={styles.memberSearch}>
+                  <SearchField
+                    ref={memberSearch}
+                    value={memberQuery}
+                    onChange={(event) => setMemberQuery(event.target.value)}
+                    placeholder={t('people.searchMembers')}
+                    aria-label={t('people.searchMembers')}
                   />
-                  <Button onClick={() => changeView('library')}>
-                    <UserPlusIcon size={16} aria-hidden="true" />
-                    {t('people.recruit')}
-                  </Button>
                 </div>
-              )}
-              {people.length > 0 && (
-                <p role="status" className={styles.results}>
-                  {t('people.memberResults', { count: visiblePeople.length })}
-                </p>
-              )}
-              {visiblePeople.length > 0 ? (
-                <ul className={styles.members} aria-label={t('people.members')}>
-                  {visiblePeople.map((person) => (
-                    <li key={person.id} className={styles.memberCard}>
-                      <Button
-                        variant="ghost"
-                        className={styles.memberRow}
-                        aria-haspopup="dialog"
-                        aria-label={t('people.viewMember', { name: person.name })}
-                        onClick={(event) => {
-                          memberOpener.current = event.currentTarget
-                          setMemberId(person.id)
-                        }}
-                      >
-                        <span className={styles.memberTop}>
-                          <PersonAvatar
-                            seed={person.templateId}
-                            portrait={person.portrait}
-                            size="lg"
-                          />
-                          <span className={styles.memberIdentity}>
-                            <strong>{person.name}</strong>
-                            <span>{person.specialty}</span>
-                          </span>
+                <Label htmlFor={sortId} className={styles.visuallyHidden}>
+                  {t('people.memberSort')}
+                </Label>
+                <Select
+                  id={sortId}
+                  value={sort}
+                  onChange={setSort}
+                  options={[
+                    { value: 'newest', label: t('people.newest') },
+                    { value: 'name', label: t('people.byName') },
+                    { value: 'specialty', label: t('people.bySpecialty') },
+                  ]}
+                />
+                <Button onClick={() => changeView('library')}>
+                  <UserPlusIcon size={16} aria-hidden="true" />
+                  {t('people.recruit')}
+                </Button>
+              </div>
+            )}
+            {people.length > 0 && (
+              <p role="status" className={styles.results}>
+                {t('people.memberResults', { count: visiblePeople.length })}
+              </p>
+            )}
+            {visiblePeople.length > 0 ? (
+              <ul className={styles.members} aria-label={t('people.members')}>
+                {visiblePeople.map((person) => (
+                  <li key={person.id} className={styles.memberCard}>
+                    <Button
+                      variant="ghost"
+                      className={styles.memberRow}
+                      aria-haspopup="dialog"
+                      aria-label={t('people.viewMember', { name: person.name })}
+                      onClick={(event) => {
+                        memberOpener.current = event.currentTarget
+                        setMemberId(person.id)
+                      }}
+                    >
+                      <span className={styles.memberTop}>
+                        <PersonAvatar
+                          seed={person.templateId}
+                          portrait={person.portrait}
+                          size="lg"
+                        />
+                        <span className={styles.memberIdentity}>
+                          <strong>{person.name}</strong>
+                          <span>{person.specialty}</span>
                         </span>
-                        <span className={styles.cardDescription}>{person.description}</span>
-                        <span className={styles.tags}>
-                          {person.tags.slice(0, 3).map((tag) => (
-                            <span key={tag}>{tag}</span>
-                          ))}
-                        </span>
-                      </Button>
-                      <div className={styles.memberFooter}>
-                        <span>
-                          <StackIcon size={15} aria-hidden="true" />
-                          {person.configuration.capabilities.length
-                            ? t('people.featureCount', {
-                                count: person.configuration.capabilities.length,
-                              })
-                            : t('people.noDefaults')}
-                        </span>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          aria-label={t(
-                            onBindToSession ? 'people.bindMemberToCurrentChat' : 'people.talkTo',
-                            { name: person.name }
-                          )}
-                          onClick={() => (onBindToSession ?? onStartConversation)(person.id)}
-                        >
-                          <ChatCircleIcon size={16} aria-hidden="true" />
-                          {t(onBindToSession ? 'people.bindToCurrentChat' : 'people.chat')}
-                        </Button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <Empty
-                  className={styles.empty}
-                  imageSize="sm"
-                  image={
-                    people.length ? (
-                      <MagnifyingGlassIcon size={24} aria-hidden="true" />
-                    ) : (
-                      <span className={styles.portraits}>
-                        {['a', 'b', 'c'].map((seed) => (
-                          <PersonAvatar key={seed} seed={seed} size="lg" />
+                      </span>
+                      <span className={styles.cardDescription}>{person.description}</span>
+                      <span className={styles.tags}>
+                        {person.tags.slice(0, 3).map((tag) => (
+                          <span key={tag}>{tag}</span>
                         ))}
                       </span>
-                    )
-                  }
-                  title={
-                    <h2>
-                      {t(people.length ? 'people.noMatchingMembers' : 'people.noMembersTitle')}
-                    </h2>
-                  }
-                  description={people.length === 0 ? t('people.firstMemberHint') : undefined}
-                  extra={
-                    people.length ? (
-                      <Button variant="outline" onClick={() => setMemberQuery('')}>
-                        {t('people.clearSearch')}
+                    </Button>
+                    <div className={styles.memberFooter}>
+                      <span>
+                        <StackIcon size={15} aria-hidden="true" />
+                        {person.configuration.capabilities.length
+                          ? t('people.featureCount', {
+                              count: person.configuration.capabilities.length,
+                            })
+                          : t('people.noDefaults')}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={t(
+                          onBindToSession ? 'people.bindMemberToCurrentChat' : 'people.talkTo',
+                          { name: person.name }
+                        )}
+                        onClick={() => (onBindToSession ?? onStartConversation)(person.id)}
+                      >
+                        <ChatCircleIcon size={16} aria-hidden="true" />
+                        {t(onBindToSession ? 'people.bindToCurrentChat' : 'people.chat')}
                       </Button>
-                    ) : (
-                      <Button onClick={() => changeView('library')}>
-                        {t('people.browseProfiles')}
-                      </Button>
-                    )
-                  }
-                />
-              )}
-            </>
-          )}
-        </TabsContent>
-        <TabsContent value="library" forceMount className={styles.content}>
-          <TalentLibrary active={isLibrary} library={library} onCreated={showCreated} />
-        </TabsContent>
-      </Tabs>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Empty
+                className={styles.empty}
+                imageSize="sm"
+                image={
+                  people.length ? (
+                    <MagnifyingGlassIcon size={24} aria-hidden="true" />
+                  ) : (
+                    <span className={styles.portraits}>
+                      {['a', 'b', 'c'].map((seed) => (
+                        <PersonAvatar key={seed} seed={seed} size="lg" />
+                      ))}
+                    </span>
+                  )
+                }
+                title={
+                  <h2>{t(people.length ? 'people.noMatchingMembers' : 'people.noMembersTitle')}</h2>
+                }
+                description={people.length === 0 ? t('people.firstMemberHint') : undefined}
+                extra={
+                  people.length ? (
+                    <Button variant="outline" onClick={() => setMemberQuery('')}>
+                      {t('people.clearSearch')}
+                    </Button>
+                  ) : (
+                    <Button onClick={() => changeView('library')}>
+                      {t('people.browseProfiles')}
+                    </Button>
+                  )
+                }
+              />
+            )}
+          </>
+        )}
+      </TabsContent>
+      <TabsContent value="library" forceMount className={styles.content}>
+        <TalentLibrary active={isLibrary} library={library} onCreated={showCreated} />
+      </TabsContent>
       {member && (
         <PeopleProfile
           key={member.id}
@@ -321,6 +320,6 @@ export function PeopleSurface({
           }
         />
       )}
-    </main>
+    </DesktopPage>
   )
 }

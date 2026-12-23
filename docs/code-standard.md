@@ -80,6 +80,8 @@
 
 ## 6. 渲染层
 
+- 新增 Desktop 管理页使用 `@/components/shell/DesktopPage`。页面传入标题、可选说明、页签或操作和正文。内容宽度、页边距、页头分隔线、正文起始间距和窄容器排版统一在 `DesktopPage.module.css` 维护。默认整页滚动，固定工具栏、列表独立滚动的页面使用 `scroll="content"` 并由列表承接滚动。
+
 - `pages/` 只做路由与组合，数据、IPC、状态迁移进 `features/` 或 hook；路由与侧栏导航由 `pages/registry` 的页表驱动（门：`velaros/renderer-registries`）。
 - 调主进程只经 `@/ipc` 的 `rendererIpc`，`window.electron` 只在 `src/renderer/src/ipc.ts` 出现，`components/settings/**` 只渲染（门：`velaros/source-layer-boundaries`）。组件只收 view model 与回调，IPC 放在 hook 或 feature surface。
 - 渲染侧不导入 `@velaros-ai/agent`，聊天协议走 `@velaros/ipc/protocol`（门：`check:renderer-agent`）；Model 包只用浏览器入口（门：`check:renderer-model`）。

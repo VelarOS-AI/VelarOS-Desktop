@@ -1,36 +1,12 @@
 @reference "@/styles/index.css";
 
-.root {
-  @apply h-full min-h-0 overflow-y-auto bg-background;
-  padding: var(--ui-space-page);
-  container-type: inline-size;
-}
-
-.content {
-  @apply mx-auto flex w-full max-w-5xl flex-col gap-5 pb-7;
-}
-
-.header.header {
-  @apply flex-row items-start;
-}
-
 .search {
-  width: min(42%, 20rem);
-  flex-shrink: 0;
+  width: 20rem;
+  max-width: 100%;
 }
 
 .search > div {
   @apply w-full;
-}
-
-@container (max-width: 21rem) {
-  .header.header {
-    @apply flex-col gap-3;
-  }
-
-  .search {
-    @apply w-full;
-  }
 }
 
 .sections {

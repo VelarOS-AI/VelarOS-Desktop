@@ -15,6 +15,7 @@ import { Spin } from '@velaros-ai/ui/primitives/display/Spin'
 import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
 
+import { DesktopPage } from '@/components/shell/DesktopPage'
 import { useWorkbenchStageLayout } from '@/features/workbench/useWorkbenchStageLayout'
 import { WorkbenchStage } from '@/features/workbench/WorkbenchStage'
 import { useI18n } from '@/i18n/core/I18nContext'
@@ -54,59 +55,55 @@ export function ScheduledTasks(): ReactElement {
   )
 
   const rail = (
-    <main className={styles.root}>
-      <section className={styles.content} data-tour-id="scheduled-task-list">
-        <header className={styles.header}>
-          <div>
-            <h1>{t('tasksPage.scheduledTitle')}</h1>
-            <p>{t('tasksPage.scheduledDescription')}</p>
-          </div>
-          {Boolean(snapshot?.tasks.length) && create}
-        </header>
-        {loadError && (
-          <div role="alert" className={styles.error}>
-            {loadError}
-            <Button variant="ghost" size="sm" onClick={() => void refresh()}>
-              {t('common.refresh')}
-            </Button>
-          </div>
-        )}
-        {!dialog && commandError && (
-          <p role="alert" className={styles.error}>
-            {commandError}
-          </p>
-        )}
-        {!snapshot && !loadError && (
-          <div className={styles.center}>
-            <Spin spinning />
-          </div>
-        )}
-        {snapshot?.tasks.length === 0 && (
-          <div className={styles.center}>
-            <Empty
-              image={<CalendarCheckIcon weight="duotone" size={46} />}
-              title={t('tasksPage.scheduledEmpty')}
-              extra={create}
+    <DesktopPage
+      tourId="scheduled-task-list"
+      title={t('tasksPage.scheduledTitle')}
+      description={t('tasksPage.scheduledDescription')}
+      action={Boolean(snapshot?.tasks.length) && create}
+    >
+      {loadError && (
+        <div role="alert" className={styles.error}>
+          {loadError}
+          <Button variant="ghost" size="sm" onClick={() => void refresh()}>
+            {t('common.refresh')}
+          </Button>
+        </div>
+      )}
+      {!dialog && commandError && (
+        <p role="alert" className={styles.error}>
+          {commandError}
+        </p>
+      )}
+      {!snapshot && !loadError && (
+        <div className={styles.center}>
+          <Spin spinning />
+        </div>
+      )}
+      {snapshot?.tasks.length === 0 && (
+        <div className={styles.center}>
+          <Empty
+            image={<CalendarCheckIcon weight="duotone" size={46} />}
+            title={t('tasksPage.scheduledEmpty')}
+            extra={create}
+          />
+        </div>
+      )}
+      {snapshot && snapshot.tasks.length > 0 && (
+        <div className={styles.list}>
+          {snapshot.tasks.map((task) => (
+            <TaskRow
+              key={task.id}
+              task={task}
+              selected={sidebar?.id === task.id}
+              last={runs.get(task.id)?.[0]}
+              pending={pending}
+              show={show}
+              submit={submit}
             />
-          </div>
-        )}
-        {snapshot && snapshot.tasks.length > 0 && (
-          <div className={styles.list}>
-            {snapshot.tasks.map((task) => (
-              <TaskRow
-                key={task.id}
-                task={task}
-                selected={sidebar?.id === task.id}
-                last={runs.get(task.id)?.[0]}
-                pending={pending}
-                show={show}
-                submit={submit}
-              />
-            ))}
-          </div>
-        )}
-      </section>
-    </main>
+          ))}
+        </div>
+      )}
+    </DesktopPage>
   )
   return (
     <>

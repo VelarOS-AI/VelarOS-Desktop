@@ -1,0 +1,54 @@
+@reference "@/styles/index.css";
+
+.root {
+  @apply h-full min-h-0 w-full overflow-y-auto bg-background;
+  container: desktop-page / inline-size;
+}
+.content {
+  @apply mx-auto flex w-full min-w-0 flex-col;
+  box-sizing: border-box;
+  max-width: calc(64rem + 2 * var(--ui-space-6));
+  padding: var(--ui-space-6);
+  gap: var(--ui-space-5);
+}
+.root[data-scroll="content"] {
+  @apply overflow-hidden;
+}
+.root[data-scroll="content"] > .content {
+  @apply h-full min-h-0 pb-0;
+}
+.content > [role="tabpanel"] {
+  margin-top: 0;
+}
+.header {
+  @apply flex shrink-0 items-start gap-4 border-b border-border pb-4;
+}
+.heading {
+  @apply min-w-0 flex-1;
+  overflow-wrap: anywhere;
+}
+.title {
+  @apply m-0 font-semibold leading-7 tracking-tight text-foreground;
+  font-size: 21px;
+}
+.description {
+  @apply m-0 mt-1 text-sm leading-5 text-muted-foreground;
+}
+.tabs.tabs {
+  @apply min-w-0 max-w-full overflow-x-auto border-0 p-0 shadow-none;
+  scrollbar-width: none;
+}
+.action {
+  @apply min-w-0 max-w-full;
+}
+@container desktop-page (max-width: 42rem) {
+  .content {
+    padding-inline: var(--ui-space-page);
+  }
+  .header {
+    @apply flex-col gap-3;
+  }
+  .action {
+    @apply w-full;
+  }
+}

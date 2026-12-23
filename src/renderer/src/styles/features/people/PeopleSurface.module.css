@@ -1,18 +1,7 @@
 @reference "@/styles/index.css";
 
-.root {
-  @apply h-full min-h-0 w-full overflow-hidden bg-background px-6;
-  container: talent-center / inline-size;
-}
-.workspace {
-  @apply mx-auto flex h-full min-h-0 w-full flex-col;
-  max-width: 62rem;
-}
-.header {
-  @apply shrink-0 border-b border-border pb-5 pt-7;
-}
 .notice {
-  @apply mt-4 flex shrink-0 items-center justify-between gap-4 rounded-lg border border-border px-3 py-2 text-sm;
+  @apply flex shrink-0 items-center justify-between gap-4 rounded-lg border border-border px-3 py-2 text-sm;
 }
 .notice p {
   @apply m-0 min-w-0;
@@ -28,7 +17,7 @@
   @apply hidden;
 }
 .toolbar {
-  @apply flex shrink-0 flex-wrap items-center gap-2 py-4;
+  @apply flex shrink-0 flex-wrap items-center gap-2 pb-4;
 }
 .search,
 .memberSearch {
@@ -66,7 +55,7 @@
   @apply shrink-0;
 }
 @media (prefers-reduced-motion: reduce) {
-  .root [data-slot="skeleton"] {
+  .content [data-slot="skeleton"] {
     animation: none;
   }
 }
@@ -293,23 +282,17 @@
 }
 
 @media (max-width: 720px) {
-  .root {
-    @apply px-4;
-  }
   .profilePanel.profilePanel {
     @apply max-w-none border-l-0;
   }
 }
-@container talent-center (max-width: 600px) {
+@container desktop-page (max-width: 600px) {
   .toolbar .memberSearch,
   .toolbar .search {
     @apply basis-full max-w-full;
   }
   .toolbar > button:last-child {
     @apply ml-auto;
-  }
-  .header {
-    @apply gap-3 pb-4 pt-5;
   }
   .profiles,
   .members {
