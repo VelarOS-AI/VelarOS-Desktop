@@ -8,21 +8,7 @@ import tailwindcss from '@tailwindcss/vite'
 
 import { withRendererBrowser } from '../../../fixtures/rendererBrowser.mjs'
 
-const fixturePath = '/tests/src/renderer/features/features/removal-browser/index.html'
-const boundaryModules = {
-  '@/ipc': `
-    export const resolveDroppedFilePath = () => '';
-    export const rendererIpc = { system:{pickDirectory:()=>window.featureRemovalProof.request('pick')},settings: {
-      installFeature: input=>window.featureRemovalProof.request('install',input),
-      listFeatures: () => window.featureRemovalProof.request('list'),
-      readFeatureInstructions: selection => window.featureRemovalProof.request('instructions', selection),
-      onFeaturesChanged: listener => window.featureRemovalProof.subscribe(listener),
-      removeFeature: id => window.featureRemovalProof.request('remove', id),
-    } };
-  `,
-  '@/contexts/GlobalMessageContext':
-    'export const useGlobalMessage = () => window.featureRemovalProof.message;',
-}
+import { boundaryModules, fixturePath } from './browserFixture.mjs'
 
 test('Feature cards open versioned details and keep uninstall consent tied to the current catalog', {
   timeout: 60000,

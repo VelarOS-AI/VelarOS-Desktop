@@ -17,8 +17,22 @@ const notices = []
 const listeners = new Set()
 const unhandled = []
 let root
+let account = { status: 'ready', snapshot: { account: { id: 'account-a' } } }
+const accountListeners = new Set()
 
 window.addEventListener('unhandledrejection', (event) => unhandled.push(String(event.reason)))
+
+function setLocale(locale) {
+  flushSync(() =>
+    root.render(
+      <I18nContext.Provider
+        value={{ locale, setLocale, t: (key, params) => translateMessage(locale, key, params) }}
+      >
+        <FeatureSettingsSection />
+      </I18nContext.Provider>
+    )
+  )
+}
 
 function feature(builtin = false, overrides = {}) {
   return {
@@ -40,6 +54,15 @@ function feature(builtin = false, overrides = {}) {
 }
 
 window.featureRemovalProof = {
+  account: () => account,
+  subscribeAccount(listener) {
+    accountListeners.add(listener)
+    return () => accountListeners.delete(listener)
+  },
+  changeAccount(id) {
+    account = id ? { status: 'ready', snapshot: { account: { id } } } : { status: 'signed-out' }
+    for (const listener of accountListeners) listener()
+  },
   message: { error: (notice) => notices.push(notice) },
   request(method, input) {
     return new Promise((resolve) => requests.push({ method, input, resolve, settled: false }))
@@ -50,22 +73,11 @@ window.featureRemovalProof = {
   },
   mount(locale = 'en-US') {
     root = createRoot(document.getElementById('root'))
-    flushSync(() =>
-      root.render(
-        <I18nContext.Provider
-          value={{
-            locale,
-            setLocale: async () => {},
-            t: (key, params) => translateMessage(locale, key, params),
-          }}
-        >
-          <FeatureSettingsSection />
-        </I18nContext.Provider>
-      )
-    )
+    setLocale(locale)
   },
-  changed() {
-    for (const listener of listeners) listener()
+  setLocale,
+  changed(change = { kind: 'removed', id: 'unrelated-feature' }) {
+    for (const listener of listeners) listener(change)
   },
   complete(index, response) {
     const request = requests[index]
@@ -78,7 +90,9 @@ window.featureRemovalProof = {
             )
         : request.method === 'instructions'
           ? (response.instructions ?? null)
-          : response.directory
+          : request.method.startsWith('api-')
+            ? response.data
+            : response.directory
     const result = response.failure
       ? Result.fail(new AppError('UNAVAILABLE', response.failure))
       : Result.ok(data)

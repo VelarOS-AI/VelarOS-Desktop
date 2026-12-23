@@ -1,6 +1,30 @@
 import { conversationEnUSMessages, mergeConversationMessages } from '@velaros-ai/ui/conversation'
 
 export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, {
+  publicApi: {
+    manage: 'Manage app access',
+    endpoint: 'Local API address',
+    appId: 'Application ID',
+    name: 'Application name',
+    scopes: 'Permissions',
+    allResources: 'All current and future items',
+    noResources: 'None',
+    resourceIds: 'Authorized IDs (comma-separated)',
+    resourceSummary: '{resource} · {selection}',
+    resourceOption: '{label} ({identity})',
+    noScopes: 'No permissions',
+    duplicate: 'This application ID already has a grant.',
+    issue: 'Issue token',
+    failed: 'Could not complete the authorization request.',
+    empty: 'No authorized applications.',
+    edit: 'Edit permissions',
+    rotate: 'Rotate token',
+    revoke: 'Revoke access',
+    add: 'Authorize application',
+    newToken: 'New token · shown once',
+    copy: 'Copy token',
+    copied: 'Token copied',
+  },
   people: {
     directoryTitle: 'Talent center',
     directoryDescription:

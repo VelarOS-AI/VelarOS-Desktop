@@ -1,6 +1,30 @@
 import { conversationZhCNMessages, mergeConversationMessages } from '@velaros-ai/ui/conversation'
 
 export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, {
+  publicApi: {
+    manage: '管理应用授权',
+    endpoint: '本机 API 地址',
+    appId: '应用 ID',
+    name: '应用名称',
+    scopes: '权限',
+    allResources: '所有现有及未来项目',
+    noResources: '无',
+    resourceIds: '授权 ID（用逗号分隔）',
+    resourceSummary: '{resource} · {selection}',
+    resourceOption: '{label}（{identity}）',
+    noScopes: '未授权操作',
+    duplicate: '该应用 ID 已有授权。',
+    issue: '签发令牌',
+    failed: '授权操作失败。',
+    empty: '暂无已授权应用。',
+    edit: '修改授权',
+    rotate: '轮换令牌',
+    revoke: '撤销授权',
+    add: '授权应用',
+    newToken: '新令牌（仅展示一次）',
+    copy: '复制令牌',
+    copied: '令牌已复制',
+  },
   people: {
     directoryTitle: '人才中心',
     directoryDescription: '管理你的成员，或从人才库选择合适的岗位，招募新成员。',
