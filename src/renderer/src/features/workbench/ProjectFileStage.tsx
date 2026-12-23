@@ -1,4 +1,4 @@
-/** 项目文件浏览、编辑与差异预览；未保存草稿按会话和项目保留。 */
+/** 项目文件浏览、编辑与差异预览；文件标签和草稿按会话保留。 */
 import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
@@ -38,12 +38,13 @@ import { CodeViewerTabBar } from '@/features/codeViewer/CodeViewerTabBar'
 import {
   type CodeViewerAuxiliaryTab,
   type CodeViewerContentTab,
+  type CodeViewerFileTab,
   type CodeViewerGitDecorations,
   type CodeViewerGitStatusKind,
   type CodeViewerPreviewTab,
   EMPTY_CODE_VIEWER_GIT_DECORATIONS,
 } from '@/features/codeViewer/codeViewerTypes'
-import { useCodeViewerDrafts } from '@/features/codeViewer/useCodeViewerDrafts'
+import { useCodeViewerTabs } from '@/features/codeViewer/useCodeViewerTabs'
 import { useWorkspaceFilesChangedRefresh } from '@/hooks/workspace/useWorkspaceFilesChangedRefresh'
 import { useI18n } from '@/i18n/core/I18nContext'
 import { rendererIpc } from '@/ipc'
@@ -104,10 +105,8 @@ export function ProjectFileStage({
   workspaceRootPath,
 }: ProjectFileStageProps): ReactElement {
   const { t } = useI18n()
-  const [contentTabs, setContentTabs] = useCodeViewerDrafts(sessionId)
-  const [activeContentTabId, setActiveContentTabId] = useState<Nullable<string>>(() =>
-    toNullable(contentTabs[0]?.id)
-  )
+  const { contentTabs, setContentTabs, activeContentTabId, setActiveContentTabId } =
+    useCodeViewerTabs(sessionId, embeddedChrome.isFilePanelOpen)
   const [openError, setOpenError] = useState<Nullable<StageOpenError>>(null)
   const [savingTabId, setSavingTabId] = useState<Nullable<string>>(null)
   const [closingTabId, setClosingTabId] = useState<Nullable<string>>(null)
@@ -127,11 +126,13 @@ export function ProjectFileStage({
   const upsertContentTab = useMemoizedFn(
     (
       tab: CodeViewerContentTab,
-      options: { focus?: boolean; existingOnly?: boolean } = {}
+      options: { focus?: boolean; existingOnly?: boolean; restoring?: CodeViewerContentTab } = {}
     ): void => {
       const focus = !isFalse(options.focus)
       setContentTabs((current) => {
         const existingIndex = current.findIndex((item) => item.id === tab.id)
+        // 读取期间可能已经关闭或重新打开同一路径，旧结果只替换原占位标签。
+        if (options.restoring && current[existingIndex] !== options.restoring) return current
         if (existingIndex < 0) return options.existingOnly ? current : [...current, tab]
 
         const next = [...current]
@@ -170,14 +171,12 @@ export function ProjectFileStage({
     onActivateFile?.()
   })
 
-  /** 注册表命中的二进制预览文件：走附件读取通道拿字节,读取失败也建 preview 选项卡（降级卡外开）。 */
-  const openWorkspacePreviewFile = useMemoizedFn(
+  const readPreview = useMemoizedFn(
     async (
       path: string,
-      previewRendererId: string,
-      projectRoot: Nullable<string>,
-      shouldFocus: () => boolean
-    ): Promise<boolean> => {
+      rendererId: string,
+      projectRoot: Nullable<string>
+    ): Promise<CodeViewerPreviewTab> => {
       const absolutePath = projectRoot
         ? platformCompatibility.joinPathText(projectRoot, path)
         : path
@@ -187,69 +186,77 @@ export function ProjectFileStage({
         id: `binary-preview:${platformCompatibility.normalizePathTextForComparison(absolutePath)}`,
         path,
         label,
-        rendererId: previewRendererId,
+        rendererId,
         absolutePath,
+        projectRoot,
       } satisfies Omit<CodeViewerPreviewTab, 'file'>
 
       try {
         const file = Result.unwrap(
           await rendererIpc.chat.readLocalAttachmentFile({ sessionId, path: absolutePath })
         )
-        if (shouldFocus()) setOpenError(null)
-        upsertContentTab(
-          {
-            ...baseTab,
-            file: {
-              path: file.path,
-              label,
-              size: file.size,
-              mediaType: file.mediaType,
-              data: file.data,
-            },
+        return {
+          ...baseTab,
+          file: {
+            path: file.path,
+            label,
+            size: file.size,
+            mediaType: file.mediaType,
+            data: file.data,
           },
-          { focus: shouldFocus() }
-        )
+        }
       } catch (error) {
-        // 读取失败（超大/不可读）按降级链落 preview 卡:提示 + 系统默认应用打开。
-        if (shouldFocus()) setOpenError(null)
-        upsertContentTab(
-          { ...baseTab, file: null, loadError: AppError.from(error).message },
-          { focus: shouldFocus() }
-        )
+        // 仍允许从降级卡使用系统应用打开。
+        return { ...baseTab, file: null, loadError: AppError.from(error).message }
       }
-      return true
     }
   )
 
-  const openLocalTextFile = useMemoizedFn(
-    async (path: string, shouldFocus: () => boolean): Promise<boolean> => {
-      try {
+  const readText = useMemoizedFn(
+    async (
+      path: string,
+      projectRoot: Nullable<string>,
+      focusLine?: number
+    ): Promise<CodeViewerFileTab> => {
+      if (projectRoot) {
         const file = Result.unwrap(
-          await rendererIpc.chat.readLocalAttachmentFile({ sessionId, path })
-        )
-        const content = new TextDecoder().decode(file.data.subarray(0, FileReadMaxChars * 4))
-        const truncated =
-          content.length > FileReadMaxChars || file.data.length > FileReadMaxChars * 4
-        const visibleContent = content.slice(0, FileReadMaxChars)
-        const binary =
-          visibleContent.includes('\u0000') || /\uFFFD{4,}/u.test(visibleContent.slice(0, 4_000))
-        if (shouldFocus()) setOpenError(null)
-        upsertContentTab(
-          {
-            kind: 'file',
-            id: `system-file:${platformCompatibility.normalizePathTextForComparison(path)}`,
+          await rendererIpc.project.readProjectFile({
+            sessionId,
+            projectRoot,
             path,
-            label: file.name || fileNameOfPath(path),
-            content: binary ? '' : visibleContent,
-            truncated,
-            binary,
-          },
-          { focus: shouldFocus() }
+            maxChars: FileReadMaxChars,
+          })
         )
-        return true
-      } catch (error) {
-        if (shouldFocus()) setOpenError({ path, message: AppError.from(error).message })
-        return false
+        return {
+          kind: 'file',
+          id: `file:${projectRoot}:${file.path}`,
+          path: file.path,
+          label: fileNameOfPath(file.path),
+          content: file.content,
+          truncated: file.truncated,
+          focusLine,
+          projectRoot,
+          diskContent: file.content,
+          revision: file.revision,
+        }
+      }
+
+      const file = Result.unwrap(
+        await rendererIpc.chat.readLocalAttachmentFile({ sessionId, path })
+      )
+      const content = new TextDecoder().decode(file.data.subarray(0, FileReadMaxChars * 4))
+      const truncated = content.length > FileReadMaxChars || file.data.length > FileReadMaxChars * 4
+      const visibleContent = content.slice(0, FileReadMaxChars)
+      const binary =
+        visibleContent.includes('\u0000') || /\uFFFD{4,}/u.test(visibleContent.slice(0, 4_000))
+      return {
+        kind: 'file',
+        id: `system-file:${platformCompatibility.normalizePathTextForComparison(path)}`,
+        path,
+        label: file.name || fileNameOfPath(path),
+        content: binary ? '' : visibleContent,
+        truncated,
+        binary,
       }
     }
   )
@@ -262,53 +269,44 @@ export function ProjectFileStage({
         focusLine?: number
         projectRoot?: LooseOptional<string>
         existingOnly?: boolean
+        restoring?: Extract<CodeViewerContentTab, { kind: 'pending' }>
       } = {}
     ): Promise<boolean> => {
-      const { projectRoot = workspaceRootPath } = options
+      const { projectRoot = workspaceRootPath, restoring } = options
       const version = isFalse(options.focus) ? null : ++focusVersion.current
-      const shouldFocus = (): boolean => version === focusVersion.current
-      const previewRenderer = resolveCodeViewerPreviewRenderer(path)
-      if (previewRenderer)
-        return openWorkspacePreviewFile(path, previewRenderer.id, projectRoot, shouldFocus)
-      if (!projectRoot) return openLocalTextFile(path, shouldFocus)
-
       const readKey = `${projectRoot}:${path}`
       const readVersion = (fileReadVersions.current.get(readKey) ?? 0) + 1
       fileReadVersions.current.set(readKey, readVersion)
       try {
-        const file = Result.unwrap(
-          await rendererIpc.project.readProjectFile({
-            sessionId,
-            projectRoot,
-            path,
-            maxChars: FileReadMaxChars,
-          })
-        )
+        const previewRenderer = resolveCodeViewerPreviewRenderer(path)
+        const tab = previewRenderer
+          ? await readPreview(path, previewRenderer.id, projectRoot)
+          : await readText(path, projectRoot, options.focusLine)
         if (fileReadVersions.current.get(readKey) !== readVersion) return false
-        if (shouldFocus()) setOpenError(null)
-        upsertContentTab(
-          {
-            kind: 'file',
-            id: `file:${projectRoot}:${file.path}`,
-            path: file.path,
-            label: fileNameOfPath(file.path),
-            content: file.content,
-            truncated: file.truncated,
-            focusLine: options.focusLine,
-            projectRoot,
-            diskContent: file.content,
-            revision: file.revision,
-          },
-          { focus: shouldFocus(), existingOnly: options.existingOnly }
-        )
+        const focus = version === focusVersion.current
+        if (focus) setOpenError(null)
+        upsertContentTab(tab, { focus, existingOnly: options.existingOnly, restoring })
         return true
       } catch (error) {
         if (fileReadVersions.current.get(readKey) !== readVersion) return false
-        if (shouldFocus()) setOpenError({ path, message: AppError.from(error).message })
+        const message = AppError.from(error).message
+        if (restoring)
+          upsertContentTab({ ...restoring, loadError: message }, { focus: false, restoring })
+        if (version === focusVersion.current) setOpenError({ path, message })
         return false
       }
     }
   )
+
+  useEffect(() => {
+    if (activeContentTab?.kind !== 'pending' || activeContentTab.loadError) return
+    void openWorkspaceFile(activeContentTab.path, {
+      projectRoot: activeContentTab.projectRoot ?? null,
+      focusLine: activeContentTab.focusLine,
+      focus: false,
+      restoring: activeContentTab,
+    })
+  }, [activeContentTab, openWorkspaceFile])
 
   const editContent = useMemoizedFn((tabId: string, content: string): void => {
     setContentTabs((tabs) =>
@@ -571,7 +569,17 @@ export function ProjectFileStage({
         {activeAuxiliaryTab?.content}
         <div className={styles.viewerContent} hidden={!!activeAuxiliaryTab}>
           {activeContentTab ? (
-            activeContentTab.kind === 'file' && activeContentTab.binary ? (
+            activeContentTab.kind === 'pending' ? (
+              <div className={styles.previewLoading} role="status">
+                <Text tone="secondary">
+                  {activeContentTab.loadError
+                    ? t('codeViewer.openFailed', { path: activeContentTab.path }) +
+                      ' ' +
+                      activeContentTab.loadError
+                    : t('common.loading')}
+                </Text>
+              </div>
+            ) : activeContentTab.kind === 'file' && activeContentTab.binary ? (
               <div className={styles.viewerEmpty}>
                 <FileTypeIcon fileName={activeContentTab.label} size={24} />
                 <Text>{activeContentTab.label}</Text>

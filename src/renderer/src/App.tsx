@@ -1,5 +1,5 @@
 /** 应用壳与路由；聊天始终使用同一个基础工作台。 */
-import { lazy, type ReactElement, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, type ReactElement, Suspense, useEffect, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 
 import { AppShell } from '@velaros-ai/ui/product/layout/AppShell'
@@ -21,7 +21,7 @@ import { PageTopBarControlsHostId } from './features/chat/surfaces/chatTopBarCon
 import { DynamicGuideHost } from './features/onboarding/components/DynamicGuideHost'
 import { TourHost } from './features/onboarding/components/TourHost'
 import { useExecutionResources } from './features/people/useExecutionResources'
-import type { WorkbenchSidePanelControl } from './features/workbench/workbenchSidePanel'
+import { useWorkbenchSidePanel } from './features/workbench/workbenchSidePanel'
 import { useLayout } from './hooks/app/navigation/useLayout'
 import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValues'
 import { ChatProvider, useChatAppShell } from './hooks/chat/runtime/hooks/useChat'
@@ -75,18 +75,10 @@ function MainApp(): ReactElement {
   const { session } = useChatAppShell()
   const resources = useExecutionResources()
   const [debugOpen, setDebugOpen] = useState(false)
-  const [panelSessionId, setPanelSessionId] = useState<Nullable<string>>(null)
-  const onPanelChange = useCallback(
-    (open: boolean): void => {
-      setPanelSessionId(open ? session.currentSessionId : null)
-    },
-    [session.currentSessionId]
-  )
   const [chatRail, setChatRail] = useState<Nullable<HTMLDivElement>>(null)
-  const sidePanel: WorkbenchSidePanelControl = {
+  const sidePanel = {
+    ...useWorkbenchSidePanel(session.currentSessionId),
     onChatRailChange: setChatRail,
-    open: panelSessionId === session.currentSessionId,
-    onChange: onPanelChange,
   }
   const page = getPageIdFromPath(location.pathname)
   const isChatPage = page === 'chat'

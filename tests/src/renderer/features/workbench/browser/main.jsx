@@ -1,5 +1,5 @@
-// 用途：使用真实文件舞台和图片预览，替换本机文件、监听和外部打开端口。
-import { useState } from 'react'
+// 用途：使用真实会话文件舞台、图片和文档预览，替换本机文件、监听和外部打开端口。
+import { lazy, Suspense, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { Result } from '@velaros-ai/velaros/core/result'
@@ -10,6 +10,8 @@ import { ProjectFileStage } from '@/features/workbench/ProjectFileStage'
 
 import { useWorkbenchStageLayout } from '@/features/workbench/useWorkbenchStageLayout'
 import { WorkbenchStage } from '@/features/workbench/WorkbenchStage'
+
+import { useWorkbenchSidePanel } from '@/features/workbench/workbenchSidePanel'
 
 import '@/styles/index.css'
 
@@ -38,6 +40,10 @@ window.fileStageIpc = {
   },
   chat: {
     readLocalAttachmentFile: async ({ path }) => {
+      if (path.endsWith('.docx')) {
+        const data = Uint8Array.fromBase64(window.fileStageProof.docx)
+        return Result.ok({ path, data, size: data.length, mediaType: 'application/octet-stream' })
+      }
       const data = path.endsWith('image.png')
         ? png
         : new TextEncoder().encode(path.endsWith('diagram.SVG') ? svg : 'broken image')
@@ -124,6 +130,50 @@ function PreviewFocusFixture() {
   )
 }
 
+const Workspace = lazy(async () => ({
+  default: (await import('@/features/chat/surfaces/ChatWorkspaceStageChrome'))
+    .ChatWorkspaceStageChrome,
+}))
+
+function SessionFixture() {
+  const [session, setSession] = useState('A')
+  const panel = useWorkbenchSidePanel(session)
+  return (
+    <Workspace
+      key={session}
+      sessionId={session}
+      sidePanel={panel}
+      projectRoot="/workspace"
+      projectRoots={[{ path: '/workspace', exists: true }]}
+      workerThreads={[]}
+    >
+      {({ onOpenProjectPath }) => (
+        <div>
+          <button onClick={() => setSession(session === 'A' ? 'B' : 'A')}>Switch</button>
+          {[
+            '/workspace/data.json',
+            '/workspace/saved.txt',
+            '/local/test.docx',
+            '/local/image.png',
+          ].map((path) => (
+            <button key={path} onClick={() => onOpenProjectPath(path)}>
+              {path}
+            </button>
+          ))}
+        </div>
+      )}
+    </Workspace>
+  )
+}
+
 createRoot(document.getElementById('root')).render(
-  location.search === '?focus' ? <PreviewFocusFixture /> : <FileStageFixture />
+  <Suspense>
+    {location.search === '?focus' ? (
+      <PreviewFocusFixture />
+    ) : location.search === '?sessions' ? (
+      <SessionFixture />
+    ) : (
+      <FileStageFixture />
+    )}
+  </Suspense>
 )

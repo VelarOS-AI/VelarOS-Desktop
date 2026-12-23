@@ -16,7 +16,7 @@ import pptxWorkerUrl from '@file-viewer/pptx/worker/pptx.worker.js?url'
 import FileViewer, { type ViewerOptions } from '@file-viewer/react'
 import { presentationRenderer } from '@file-viewer/renderer-presentation'
 import { spreadsheetRenderer } from '@file-viewer/renderer-spreadsheet'
-import { wordRenderer } from '@file-viewer/renderer-word'
+import { renderFileViewerWordDocx, wordRenderer } from '@file-viewer/renderer-word'
 
 import { AppError } from '@velaros-ai/velaros/core/error'
 
@@ -27,6 +27,7 @@ import type { CodeViewerPreviewRendererProps } from '../codeViewerPreviewRegistr
 import { resolveOfficePreviewKind } from './officePreviewShared'
 
 import styles from '@/styles/features/CodeViewer.module.css'
+import docxStyles from '@/styles/features/DocxPreview.css?inline'
 
 // 各渲染器公开的 target 是 HTMLDivElement,但 core 的聚合入口声明为 HTMLElement。
 // 运行时容器确实由 React 的 div 提供:在第三方泛型边界逐元素做一次 Target 放宽
@@ -35,8 +36,22 @@ type OfficeElementRendererPlugin = FileViewerRendererPlugin<
   FileRenderHandler<FileViewerRenderedInstance, HTMLElement>
 >
 
+// 文档在独立的 Shadow DOM 中，样式随渲染目标一起释放。
+const renderDocx: typeof renderFileViewerWordDocx = async (buffer, target, type, context) => {
+  const instance = await renderFileViewerWordDocx(buffer, target, type, context)
+  const style = target.ownerDocument.createElement('style')
+  style.textContent = docxStyles
+  target.append(style)
+  return instance
+}
+
 const OFFICE_RENDERERS: NonNullable<ViewerOptions['renderers']> = [
-  wordRenderer,
+  {
+    ...wordRenderer,
+    handlers: wordRenderer.handlers?.map((entry) =>
+      entry.handler === renderFileViewerWordDocx ? { ...entry, handler: renderDocx } : entry
+    ),
+  },
   spreadsheetRenderer,
   presentationRenderer,
 ].map((renderer) => renderer as OfficeElementRendererPlugin)
@@ -54,21 +69,9 @@ export function OfficeFileViewer({ file }: CodeViewerPreviewRendererProps): Reac
       styleIsolation: 'shadow',
       rendererMode: 'replace',
       renderers: OFFICE_RENDERERS,
-      fit: {
-        mode: 'contain',
-        resize: 'always',
-        padding: 16,
-      },
-      ui: { density: 'compact' },
-      toolbar: {
-        search: true,
-        zoom: true,
-        download: false,
-        print: false,
-        exportHtml: false,
-        theme: false,
-        position: 'bottom-right',
-      },
+      // Word 已按页宽响应容器变化，避免外层重复按整页缩放。
+      fit: kind === 'docx' ? undefined : { mode: 'contain', resize: 'always', padding: 16 },
+      toolbar: false,
       docx: {
         worker: false,
         progressive: true,
@@ -84,7 +87,7 @@ export function OfficeFileViewer({ file }: CodeViewerPreviewRendererProps): Reac
         workerType: 'classic',
       },
     }),
-    [locale]
+    [kind, locale]
   )
 
   // 注册表按扩展名/mediaType 命中后才会走到这里;判不出 kind 属于装配矛盾,

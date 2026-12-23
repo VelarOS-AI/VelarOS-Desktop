@@ -1,0 +1,10 @@
+/* 固定滚动槽，避免纵向滚动条出现时反复改变可用页宽。 */
+.docx-fit-viewer {
+  scrollbar-gutter: stable;
+}
+
+/* 分页框已按缩放后的纸张定宽高。限制原始纸张的溢出，同时留出页边阴影。 */
+.docx-fit-viewer .docx-page-frame {
+  overflow: clip;
+  overflow-clip-margin: 14px;
+}

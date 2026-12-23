@@ -64,6 +64,7 @@ export interface CodeViewerPreviewFile {
 /** 二进制预览选项卡：内容交给注册表命中的拓展渲染器（office 等）呈现。 */
 export interface CodeViewerPreviewTab {
   kind: 'preview'
+  projectRoot?: LooseOptional<string>
   id: string
   /** 展示路径（工作区相对或绝对,文件树选中态用）。 */
   path: string
@@ -78,7 +79,22 @@ export interface CodeViewerPreviewTab {
   absolutePath: string
 }
 
-export type CodeViewerContentTab = CodeViewerFileTab | CodeViewerDiffTab | CodeViewerPreviewTab
+/** 切回会话时先恢复标签位置，选中后再读取内容。 */
+interface CodeViewerPendingTab {
+  kind: 'pending'
+  id: string
+  path: string
+  label: string
+  projectRoot?: LooseOptional<string>
+  focusLine?: number
+  loadError?: string
+}
+
+export type CodeViewerContentTab =
+  | CodeViewerFileTab
+  | CodeViewerDiffTab
+  | CodeViewerPreviewTab
+  | CodeViewerPendingTab
 
 export type CodeViewerGitStatusKind = 'added' | 'deleted' | 'modified'
 

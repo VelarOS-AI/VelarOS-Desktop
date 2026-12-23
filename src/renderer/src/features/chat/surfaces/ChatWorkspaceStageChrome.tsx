@@ -6,6 +6,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useRef,
   useState,
 } from 'react'
 import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen'
@@ -21,6 +22,7 @@ import {
   renderErrorSelfHealPort,
 } from '@/components/shell/RenderErrorBoundary'
 import type { CodeViewerAuxiliaryTab } from '@/features/codeViewer/codeViewerTypes'
+import { getSavedFilePanelOpen } from '@/features/codeViewer/useCodeViewerTabs'
 import { useWorkbenchStageLayout } from '@/features/workbench/useWorkbenchStageLayout'
 import { WorkbenchStage } from '@/features/workbench/WorkbenchStage'
 import type { WorkbenchSidePanelControl } from '@/features/workbench/workbenchSidePanel'
@@ -65,7 +67,8 @@ export function ChatWorkspaceStageChrome({
   const { t } = useI18n()
   const { open, onChange: onPanelChange } = sidePanel
   const [expanded, setExpanded] = useState(false)
-  const [filePanelOpen, setFilePanelOpen] = useState(true)
+  const [filePanelOpen, setFilePanelOpen] = useState(() => getSavedFilePanelOpen(sessionId) ?? true)
+  const previousProject = useRef(projectRoot)
   const [tabHost, setTabHost] = useState<Nullable<HTMLDivElement>>(null)
   const [mounted, setMounted] = useState(open)
   const [openedThreads, setOpenedThreads] = useState<string[]>([])
@@ -92,7 +95,10 @@ export function ChatWorkspaceStageChrome({
     else setExpanded(false)
   }, [open])
   useEffect(() => {
-    if (projectRoot) setFilePanelOpen(true)
+    if (!projectRoot) return
+    // 会话资源异步抵达时，保留之前的文件树开合，避免浮层遮住恢复的文件。
+    if (previousProject.current && previousProject.current !== projectRoot) setFilePanelOpen(true)
+    previousProject.current = projectRoot
   }, [projectRoot])
   const openProjectPath = useCallback(
     (path: string): void => {

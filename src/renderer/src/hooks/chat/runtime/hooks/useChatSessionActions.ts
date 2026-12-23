@@ -5,6 +5,7 @@ import { isPresent, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
+import { discardCodeViewerTabs } from '@/features/codeViewer/useCodeViewerTabs'
 import { queuedComposerDraftStore } from '@/hooks/chat/composer/QueuedComposerDraftStore'
 import { normalizeManualSessionTitle } from '@/hooks/chat/runtime/hooks/useChat/pure'
 import { deletePersistedChatSession } from '@/hooks/chat/runtime/ipc/chatSessionIpcEffects'
@@ -370,6 +371,7 @@ export function useChatSessionActions({
       setChatState((state) => deleteFolderMemberFromChatState(state, member.id))
       queuedComposerDraftStore.discardScope(member.id)
       discardComposerDraft(member.id)
+      discardCodeViewerTabs(member.id)
       if (wasActive) bumpConversationVersion()
     },
     [bumpConversationVersion]

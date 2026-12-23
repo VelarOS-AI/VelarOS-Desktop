@@ -3,100 +3,103 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import tailwindcss from '@tailwindcss/vite'
+import JSZip from 'jszip'
 
 import { withRendererBrowser } from '../../../fixtures/rendererBrowser.mjs'
+
+function fileStageOptions() {
+  return {
+    fixturePath: '/tests/src/renderer/features/workbench/browser/index.html',
+    boundaryModules: {
+      '@/ipc':
+        'export const rendererIpc = new Proxy({}, { get: (_, key) => window.fileStageIpc[key] })',
+      '@/i18n/core/I18nContext':
+        'export const useI18n = () => ({ locale: "en-US", t: key => key })',
+      '@/features/codeViewer/CodeViewerDiffPane': 'export const CodeViewerDiffPane = () => null',
+      '@/runtime/conversation/projectProductConversationForUi':
+        'export const projectConversationWorkerThreadForUi = thread => thread',
+      '@/components/shell/RenderErrorBoundary':
+        'export const renderErrorSelfHealPort = {}; export const RenderErrorBoundary = () => null',
+    },
+    plugins: [tailwindcss()],
+  }
+}
 
 test('keeps the compact save bar below the editor and previews images in file tabs', {
   timeout: 60_000,
 }, async () => {
-  await withRendererBrowser(
-    {
-      fixturePath: '/tests/src/renderer/features/workbench/browser/index.html',
-      boundaryModules: {
-        '@/ipc':
-          'export const rendererIpc = new Proxy({}, { get: (_, key) => window.fileStageIpc[key] })',
-        '@/i18n/core/I18nContext':
-          'export const useI18n = () => ({ locale: "en-US", t: key => key })',
-        '@/components/shell/RenderErrorBoundary': 'export const renderErrorSelfHealPort = {}',
-        '@/features/codeViewer/CodeViewerDiffPane': 'export const CodeViewerDiffPane = () => null',
-        '@/features/codeViewer/office/OfficeFileViewer':
-          'export default function OfficeFileViewer() { return null }',
-      },
-      plugins: [tailwindcss()],
-    },
-    async ({ page, url, errors }) => {
-      await page.goto(url)
-      await page.getByRole('button', { name: 'data.json', exact: true }).click()
-      const header = page.locator('header')
-      await header.getByRole('tab', { name: /^data\.json\b/ }).waitFor()
-      assert.equal(await header.getByText('Files', { exact: true }).isVisible(), false)
-      assert.ok((await header.boundingBox()).height <= 40)
-      const editor = page.locator('.cm-content')
-      const save = page.getByRole('button', { name: 'codeViewer.save', exact: true })
-      await save.waitFor()
-      assert.equal(await save.isDisabled(), true)
-      const status = page.getByRole('status').filter({ hasText: 'codeViewer.saved' })
-      const statusBar = status.locator('..')
-      const editorBounds = await page.locator('.cm-scroller').boundingBox()
-      const bar = await statusBar.boundingBox()
-      const stage = await page.locator('#root').boundingBox()
-      assert.ok(bar.y >= editorBounds.y + editorBounds.height)
-      assert.ok(bar.height <= 22)
-      assert.equal(bar.y + bar.height, stage.y + stage.height)
+  await withRendererBrowser(fileStageOptions(), async ({ page, url, errors }) => {
+    await page.goto(url)
+    await page.getByRole('button', { name: 'data.json', exact: true }).click()
+    const header = page.locator('header')
+    await header.getByRole('tab', { name: /^data\.json\b/ }).waitFor()
+    assert.equal(await header.getByText('Files', { exact: true }).isVisible(), false)
+    assert.ok((await header.boundingBox()).height <= 40)
+    const editor = page.locator('.cm-content')
+    const save = page.getByRole('button', { name: 'codeViewer.save', exact: true })
+    await save.waitFor()
+    assert.equal(await save.isDisabled(), true)
+    const status = page.getByRole('status').filter({ hasText: 'codeViewer.saved' })
+    const statusBar = status.locator('..')
+    const editorBounds = await page.locator('.cm-scroller').boundingBox()
+    const bar = await statusBar.boundingBox()
+    const stage = await page.locator('#root').boundingBox()
+    assert.ok(bar.y >= editorBounds.y + editorBounds.height)
+    assert.ok(bar.height <= 22)
+    assert.equal(bar.y + bar.height, stage.y + stage.height)
 
-      await editor.fill('{"changed":true}')
-      await page.getByRole('status').filter({ hasText: 'codeViewer.unsaved' }).waitFor()
-      await editor.press('ControlOrMeta+s')
-      await status.waitFor()
-      assert.equal(
-        await page.evaluate(() => window.fileStageProof.savedContent()),
-        '{"changed":true}'
-      )
+    await editor.fill('{"changed":true}')
+    await page.getByRole('status').filter({ hasText: 'codeViewer.unsaved' }).waitFor()
+    await editor.press('ControlOrMeta+s')
+    await status.waitFor()
+    assert.equal(
+      await page.evaluate(() => window.fileStageProof.savedContent()),
+      '{"changed":true}'
+    )
 
-      await page.getByRole('button', { name: 'diagram.SVG', exact: true }).click()
-      const image = page.getByRole('img', { name: 'diagram.SVG', exact: true })
-      await image.evaluate((element) => element.decode())
-      const size = await image.boundingBox()
-      assert.ok(size.height < 360 && size.height > 100)
-      assert.ok(Math.abs(size.height - 2 * size.width) < 1)
-      assert.equal(await save.count(), 0)
-      const imageUrl = await image.getAttribute('src')
-      await page.getByRole('tab', { name: /^data\.json\b/ }).click()
-      await status.waitFor()
-      const canReadOldUrl = await page.evaluate(
-        async (src) =>
-          fetch(src).then(
-            () => true,
-            () => false
-          ),
-        imageUrl
-      )
-      assert.equal(canReadOldUrl, false)
-      await page.getByRole('tab', { name: /^diagram\.SVG\b/ }).click()
-      await image.evaluate((element) => element.decode())
+    await page.getByRole('button', { name: 'diagram.SVG', exact: true }).click()
+    const image = page.getByRole('img', { name: 'diagram.SVG', exact: true })
+    await image.evaluate((element) => element.decode())
+    const size = await image.boundingBox()
+    assert.ok(size.height < 360 && size.height > 100)
+    assert.ok(Math.abs(size.height - 2 * size.width) < 1)
+    assert.equal(await save.count(), 0)
+    const imageUrl = await image.getAttribute('src')
+    await page.getByRole('tab', { name: /^data\.json\b/ }).click()
+    await status.waitFor()
+    const canReadOldUrl = await page.evaluate(
+      async (src) =>
+        fetch(src).then(
+          () => true,
+          () => false
+        ),
+      imageUrl
+    )
+    assert.equal(canReadOldUrl, false)
+    await page.getByRole('tab', { name: /^diagram\.SVG\b/ }).click()
+    await image.evaluate((element) => element.decode())
 
-      await page.getByRole('button', { name: 'image.png', exact: true }).click()
-      const png = page.getByRole('img', { name: 'image.png', exact: true })
-      await png.evaluate((element) => element.decode())
-      assert.equal(await png.evaluate((element) => element.naturalWidth), 1)
+    await page.getByRole('button', { name: 'image.png', exact: true }).click()
+    const png = page.getByRole('img', { name: 'image.png', exact: true })
+    await png.evaluate((element) => element.decode())
+    assert.equal(await png.evaluate((element) => element.naturalWidth), 1)
 
-      await page.getByRole('button', { name: 'invalid.png', exact: true }).click()
-      await page.getByText('codeViewer.previewRenderFailed', { exact: true }).waitFor()
-      await page.getByRole('button', { name: 'codeViewer.previewOpenExternally' }).click()
-      const opened = await page.evaluate(() => window.fileStageProof.opened)
-      assert.equal(opened.length, 1)
-      assert.match(opened[0], /[/\\]invalid\.png$/)
-      const selected = header.getByRole('tab', { selected: true })
-      await selected.press('Home')
-      assert.match(await selected.innerText(), /^data\.json/)
-      await selected.press('ArrowRight')
-      assert.match(await selected.innerText(), /^diagram\.SVG/)
-      await selected.press('Delete')
-      assert.equal(await header.getByRole('tab').count(), 3)
-      assert.equal(await header.getByRole('button', { name: 'Hide files' }).isVisible(), true)
-      assert.deepEqual(errors, [])
-    }
-  )
+    await page.getByRole('button', { name: 'invalid.png', exact: true }).click()
+    await page.getByText('codeViewer.previewRenderFailed', { exact: true }).waitFor()
+    await page.getByRole('button', { name: 'codeViewer.previewOpenExternally' }).click()
+    const opened = await page.evaluate(() => window.fileStageProof.opened)
+    assert.equal(opened.length, 1)
+    assert.match(opened[0], /[/\\]invalid\.png$/)
+    const selected = header.getByRole('tab', { selected: true })
+    await selected.press('Home')
+    assert.match(await selected.innerText(), /^data\.json/)
+    await selected.press('ArrowRight')
+    assert.match(await selected.innerText(), /^diagram\.SVG/)
+    await selected.press('Delete')
+    assert.equal(await header.getByRole('tab').count(), 3)
+    assert.equal(await header.getByRole('button', { name: 'Hide files' }).isVisible(), true)
+    assert.deepEqual(errors, [])
+  })
 })
 
 test('preview preserves the draft or reading focus only in the same session', {
@@ -152,4 +155,122 @@ test('preview preserves the draft or reading focus only in the same session', {
       assert.deepEqual(errors, [])
     }
   )
+})
+
+async function sampleDocx() {
+  const zip = new JSZip()
+  zip.file(
+    '[Content_Types].xml',
+    `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+    <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+    <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+  </Types>`
+  )
+  zip.file(
+    '_rels/.rels',
+    `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+    <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+  </Relationships>`
+  )
+  const pages = ['First', 'Second', 'Third'].map(
+    (text) => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`
+  )
+  zip.file(
+    'word/document.xml',
+    `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+    <w:body>${pages.join('<w:p><w:r><w:br w:type="page"/></w:r></w:p>')}
+      <w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+    </w:body>
+  </w:document>`
+  )
+  return zip.generateAsync({ type: 'base64' })
+}
+
+test('restores each session’s file tabs and keeps resized DOCX pages within the scroll area', {
+  timeout: 60_000,
+}, async () => {
+  await withRendererBrowser(fileStageOptions(), async ({ page, url, errors }) => {
+    await page.goto(url + '?sessions')
+    const button = (name) => page.getByRole('button', { name, exact: true })
+    const switchSession = button('Switch')
+    await switchSession.waitFor()
+    await page.evaluate(
+      (docx) => {
+        window.fileStageProof.docx = docx
+        document.querySelector('#root').style.cssText = 'display:flex;width:1000px;height:700px'
+      },
+      await sampleDocx()
+    )
+
+    const editor = page.locator('.cm-content')
+    await button('/workspace/data.json').click()
+    await editor.fill('draft A')
+    await page.getByText('codeViewer.unsaved').waitFor()
+    await button('/workspace/saved.txt').click()
+    await page.getByText('codeViewer.saved').waitFor()
+    await button('/local/test.docx').click()
+    const viewer = page.locator('.docx-fit-viewer')
+    await viewer.getByText('Third').waitFor()
+    assert.equal(await page.locator('[part="toolbar"]').isVisible(), false)
+    for (const width of [1000, 1190, 980]) {
+      await page.locator('#root').evaluate((root, width) => {
+        root.style.width = width + 'px'
+      }, width)
+      const sizes = await viewer.evaluate(async (el) => {
+        const measured = new Set()
+        for (let i = 0; i < 18; i++) {
+          await new Promise(requestAnimationFrame)
+          if (i < 4) continue
+          measured.add([el.clientWidth, el.scrollWidth, el.clientHeight, el.scrollHeight].join(','))
+        }
+        return [...measured]
+      })
+      assert.equal(sizes.length, 1)
+      const [clientWidth, scrollWidth, clientHeight, scrollHeight] = sizes[0].split(',').map(Number)
+      assert.equal(scrollWidth, clientWidth)
+      assert.ok(scrollHeight > clientHeight)
+    }
+    await viewer.evaluate((el) => {
+      el.scrollTop = el.scrollHeight
+    })
+    assert.ok(await viewer.evaluate((el) => el.scrollTop > 0))
+
+    const tabs = page.getByRole('tab')
+    const selected = page.getByRole('tab', { selected: true })
+    await switchSession.click()
+    assert.equal(await tabs.count(), 0)
+    await button('/local/image.png').click()
+    const image = page.getByRole('img', { name: 'image.png' })
+    await image.waitFor()
+    await switchSession.click()
+    await viewer.getByText('First').waitFor()
+    assert.deepEqual(await tabs.allInnerTexts(), ['data.json', 'saved.txt', 'test.docx'])
+    assert.equal(await selected.innerText(), 'test.docx')
+    assert.equal(await button('workbench.toggleFileTree').getAttribute('aria-pressed'), 'false')
+    await tabs.nth(0).click()
+    assert.equal(await editor.innerText(), 'draft A')
+    await tabs.nth(1).click()
+    assert.equal(await editor.innerText(), '{}')
+    await tabs.nth(2).click()
+    await switchSession.click()
+    await image.waitFor()
+    assert.equal(await tabs.count(), 1)
+
+    // 关闭还在恢复的标签，迟到的读取不能重新打开或抢占焦点。
+    await page.evaluate(() => {
+      const read = window.fileStageIpc.chat.readLocalAttachmentFile
+      window.fileStageIpc.chat.readLocalAttachmentFile = (request) =>
+        new Promise((resolve) => {
+          window.fileStageProof.resume = () => resolve(read(request))
+        })
+    })
+    await switchSession.click()
+    await page.waitForFunction(() => !!window.fileStageProof.resume)
+    await selected.press('Delete')
+    await page.evaluate(() => window.fileStageProof.resume())
+    await editor.waitFor()
+    assert.equal(await selected.innerText(), 'saved.txt')
+    assert.equal(await tabs.count(), 2)
+    assert.deepEqual(errors, [])
+  })
 })
