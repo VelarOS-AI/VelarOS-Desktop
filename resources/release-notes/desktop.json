@@ -3,6 +3,34 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.45",
+      "releasedAt": "2026-12-23",
+      "title": {
+        "zh": "GitHub 资料检索与会话文件浏览改进",
+        "en": "GitHub research and improved file browsing"
+      },
+      "added": {
+        "zh": [
+          "助手可按需查找 GitHub 公开仓库、源文件、Issue 和 PR。",
+          "侧栏文件夹支持右键菜单，创建时可按回车确认。"
+        ],
+        "en": [
+          "The assistant can look up public GitHub repositories, source files, issues, and pull requests on demand.",
+          "Sidebar folders have a context menu, and pressing Enter confirms folder creation."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "恢复会话文件标签，修复文档预览的滚动区域。",
+          "恢复折叠侧栏的品牌图标，并将人才中心首屏加载占位限定在人才库。"
+        ],
+        "en": [
+          "Restored conversation file tabs and fixed scrolling in document previews.",
+          "Restored the collapsed sidebar brand icon and limited the loading placeholder to the talent library."
+        ]
+      }
+    },
+    {
       "version": "0.3.44",
       "releasedAt": "2026-12-22",
       "title": {
