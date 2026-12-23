@@ -62,4 +62,12 @@
   .controls {
     @apply justify-start pt-2;
   }
+  .header[data-inline-action] {
+    grid-template:
+      "title controls" auto
+      "description description" auto / max-content minmax(0, 1fr);
+  }
+  .header[data-inline-action] .controls {
+    @apply justify-end pt-0;
+  }
 }

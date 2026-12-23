@@ -18,19 +18,7 @@
   @apply bg-background text-primary shadow-xs;
 }
 
-.settings [data-slot="settings-row"][data-control="auto"] {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
-.settings .apiKeyRow[data-slot="settings-row"] {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
 @container memory-settings (max-width: 32rem) {
-  .settings [data-slot="settings-row"]:has(.providers),
-  .settings .apiKeyRow[data-slot="settings-row"] {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .providers.providers {
     @apply w-full;
   }

@@ -17,6 +17,7 @@ interface DesktopPageProps {
   description?: string
   tabs?: PageTabs
   action?: ReactNode
+  inlineAction?: boolean
   tourId?: string
   scroll?: 'page' | 'content'
   children: ReactNode
@@ -28,6 +29,7 @@ export function DesktopPage({
   description,
   tabs,
   action,
+  inlineAction,
   tourId,
   scroll = 'page',
   children,
@@ -36,7 +38,7 @@ export function DesktopPage({
   const headingId = titleId ?? generatedId
   const layout = (
     <div className={styles.content} data-tour-id={tourId}>
-      <header className={styles.header}>
+      <header className={styles.header} data-inline-action={inlineAction || undefined}>
         <h1 id={headingId} className={styles.title}>
           {title}
         </h1>

@@ -129,7 +129,6 @@ export function MemorySettingsSection(): ReactElement {
           ))}
           {(memory.provider === 'mem0' || memory.userProvider === 'mem0') && (
             <SettingsRow
-              className={cx('apiKeyRow')}
               title={t('people.memorySettings.apiKey')}
               description={t('people.memorySettings.apiKeyHint')}
               control="sm"

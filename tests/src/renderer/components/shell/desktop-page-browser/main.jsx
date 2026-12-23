@@ -24,6 +24,7 @@ const pages = [
   },
   {
     title: t('settings.title'),
+    description: t('settings.description'),
   },
   {
     title: t('archive.title'),

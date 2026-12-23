@@ -10,7 +10,8 @@ test('settings switches navigation with the available pane width and preserves t
       plugins: [tailwindcss()],
       boundaryModules: {
         '@/components/settings/ModelSettingsSection': `import { createElement } from 'react';
-          export const ModelSettingsSection = ({providerCardRef}) => createElement('div', {ref: providerCardRef}, createElement('input'))`,
+          import { SettingsCard, SettingsRow } from '@velaros-ai/ui/product/layout/Settings';
+          export const ModelSettingsSection = ({providerCardRef}) => createElement(SettingsCard, {ref: providerCardRef}, createElement(SettingsRow, {title: 'API Key', control: 'md'}, createElement('input')))`,
         '@/components/settings/sections/PermissionsSettingsSection':
           'export const PermissionsSettingsSection = () => null',
         '@/components/settings/sections/PreferencesSettingsSection':
@@ -31,14 +32,25 @@ test('settings switches navigation with the available pane width and preserves t
       const tab = (name) => navigation.getByRole('tab', { name, exact: true })
       const model = page.getByRole('tabpanel', { name: '模型' })
       const field = model.getByRole('textbox')
+      const heading = page.getByRole('heading', { name: '设置', exact: true })
+      await page.locator('header').getByText('调整桌面偏好，管理权限、模型、记忆和能力。').waitFor()
+      const collapse = page.getByRole('button', { name: '收起分类' })
+      const expand = page.getByRole('button', { name: '展开分类' })
+      const fullWidth = (await model.boundingBox()).width
       await field.fill('draft')
-      const viewport = page.viewportSize()
+      await collapse.click()
+      assert.equal(await expand.getAttribute('aria-expanded'), 'false')
+      assert((await model.boundingBox()).width > fullWidth + 60)
+      assert.equal(await tab('模型').getAttribute('title'), '模型')
+      assert.equal(await field.inputValue(), 'draft')
+      await field.focus()
 
       for (const [width, orientation] of [
         [940, 'vertical'],
         [360, 'horizontal'],
         [940, 'vertical'],
       ]) {
+        await page.setViewportSize({ width: width + 40, height: 720 })
         await page.locator('#root').evaluate((root, width) => {
           root.style.width = `${width}px`
         }, width)
@@ -46,13 +58,22 @@ test('settings switches navigation with the available pane width and preserves t
         const nav = await navigation.boundingBox()
         const content = await model.boundingBox()
         if (orientation === 'horizontal') {
+          assert.equal(await expand.count(), 0)
+          assert.equal(await tab('模型').innerText(), '模型')
+          const title = await heading.boundingBox()
+          assert(nav.x >= title.x + title.width)
+          assert(Math.abs(nav.y + nav.height / 2 - title.y - title.height / 2) <= 1)
+          assert(nav.x + nav.width <= width)
           assert(content.y >= nav.y + nav.height)
           assert(content.width > width * 0.85)
         } else {
+          assert.equal(await expand.getAttribute('aria-expanded'), 'false')
           assert(content.x >= nav.x + nav.width)
-          assert.equal(content.y, nav.y)
         }
-        assert.deepEqual(page.viewportSize(), viewport)
+        const label = await model.getByText('API Key').boundingBox()
+        const input = await field.boundingBox()
+        assert(input.x >= label.x + label.width && input.y < label.y + label.height)
+        assert(input.x + input.width <= content.x + content.width)
         assert.equal(await field.inputValue(), 'draft')
         assert(await field.evaluate((element) => document.activeElement === element))
         assert.equal(await page.locator('[data-tour-id="settings-tab-model"]').count(), 1)
@@ -64,6 +85,11 @@ test('settings switches navigation with the available pane width and preserves t
         await tab('模型').click()
         await field.fill('draft')
       }
+      await expand.focus()
+      await expand.press('Enter')
+      assert.equal(await collapse.getAttribute('aria-expanded'), 'true')
+      assert.equal(await tab('模型').innerText(), '模型')
+      assert.equal(await field.inputValue(), 'draft')
       assert.deepEqual(errors, [])
     }
   )
