@@ -19,7 +19,7 @@ test('archive row actions, selection, confirmation and partial retry', {
       },
     },
     async ({ page, url, errors }) => {
-      await page.setViewportSize({ width: 1040, height: 650 })
+      await page.setViewportSize({ width: 1040, height: 400 })
       await page.goto(url)
       const box = (title) => page.getByRole('checkbox', { name: `选择“${title}”`, exact: true })
       const toolbar = page.getByRole('group', { name: /^已选 \d+ 项$/ })
@@ -33,6 +33,9 @@ test('archive row actions, selection, confirmation and partial retry', {
         .locator('..')
       const opacity = () => rowActions.evaluate((el) => getComputedStyle(el).opacity)
       await title.waitFor()
+      const main = page.getByRole('main')
+      const scrollHeight = () => main.evaluate((el) => el.scrollHeight)
+      const originalScrollHeight = await scrollHeight()
       const originalTop = (await title.boundingBox()).y
       assert.equal(await toolbar.count(), 0)
       assert.equal(await opacity(), '0')
@@ -49,12 +52,11 @@ test('archive row actions, selection, confirmation and partial retry', {
       await toolbar.waitFor()
       assert.equal(await toolbar.getAttribute('aria-label'), '已选 2 项')
       assert.equal((await title.boundingBox()).y, originalTop)
+      assert.equal(await scrollHeight(), originalScrollHeight)
       assert.deepEqual(await toolbar.getByRole('button').allTextContents(), ['', '', ''])
-      await page.setViewportSize({ width: 1040, height: 400 })
       const position = await toolbar.boundingBox()
       assert.equal(position.x + position.width, 1040 - 24)
       assert.equal(position.y + position.height, 400 - 24)
-      const main = page.getByRole('main')
       assert.ok(
         await main.evaluate((el) => {
           el.scrollTop = el.scrollHeight
@@ -62,8 +64,6 @@ test('archive row actions, selection, confirmation and partial retry', {
         })
       )
       assert.deepEqual(await toolbar.boundingBox(), position)
-      const last = await box('工作区文件预览').boundingBox()
-      assert.ok(last.y + last.height < position.y)
       await main.evaluate((el) => {
         el.scrollTop = 0
       })

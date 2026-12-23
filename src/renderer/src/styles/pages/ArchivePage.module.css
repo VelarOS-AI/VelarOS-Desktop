@@ -98,9 +98,6 @@
   inset-block-end: var(--ui-space-6);
   inset-inline-end: var(--ui-space-6);
 }
-.batchActions + .sections {
-  @apply pb-12;
-}
 @media (hover: hover) and (pointer: fine) {
   .rowActions {
     @apply pointer-events-none opacity-0;
