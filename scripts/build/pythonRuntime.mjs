@@ -43,7 +43,7 @@ export function pythonExecutable(root) {
     : join(root, 'python', 'bin', 'python3')
 }
 
-export async function preparePython(root, cache) {
+export async function preparePython(root, cache, { preserveSymlinks = false } = {}) {
   const target = Targets[`${process.platform}-${process.arch}`]
   if (!target) throw new Error('Unsupported Python runtime platform')
   const [triple, checksum] = target
@@ -83,11 +83,13 @@ export async function preparePython(root, cache) {
   }
   await mkdir(root, { recursive: true })
   await extract({ file: archive, cwd: root, strict: true })
-  // 最终插件归档只含普通文件；避免符号链接泄露到插件安装边界。
-  const expanded = join(root, 'python-copy')
-  await cp(join(root, 'python'), expanded, { recursive: true, dereference: true })
-  await rm(join(root, 'python'), { recursive: true, force: true })
-  await rename(expanded, join(root, 'python'))
+  if (!preserveSymlinks) {
+    // 插件归档要求普通文件；macOS 应用包可以保留解释器自带的相对链接。
+    const expanded = join(root, 'python-copy')
+    await cp(join(root, 'python'), expanded, { recursive: true, dereference: true })
+    await rm(join(root, 'python'), { recursive: true, force: true })
+    await rename(expanded, join(root, 'python'))
+  }
   await writeFile(
     join(root, 'python-source.json'),
     JSON.stringify({ release: Release, version: Version, file: name, sha256: checksum }, null, 2) +
@@ -95,11 +97,11 @@ export async function preparePython(root, cache) {
   )
 }
 
-export async function installPythonPackages(root, args, cache) {
+export async function installPythonPackages(root, args, cache, pythonFlags = ['-I']) {
   const installation = run(
     pythonExecutable(root),
     [
-      '-I',
+      ...pythonFlags,
       '-m',
       'pip',
       '--isolated',
@@ -130,8 +132,8 @@ export async function installPythonPackages(root, args, cache) {
   installation.child.stdout?.pipe(process.stdout, { end: false })
   installation.child.stderr?.pipe(process.stderr, { end: false })
   await installation
-  await run(pythonExecutable(root), ['-I', '-m', 'pip', 'check'], { timeout: 30_000 })
-  const { stdout } = await run(pythonExecutable(root), ['-I', '-m', 'pip', 'freeze'], {
+  await run(pythonExecutable(root), [...pythonFlags, '-m', 'pip', 'check'], { timeout: 30_000 })
+  const { stdout } = await run(pythonExecutable(root), [...pythonFlags, '-m', 'pip', 'freeze'], {
     timeout: 30_000,
   })
   await writeFile(join(root, 'requirements.lock.txt'), stdout)
@@ -188,7 +190,10 @@ export async function prepareStandardPython(repoRoot, development = false) {
   await mkdir(parent, { recursive: true })
   const stage = await mkdtemp(join(parent, '.python-runtime-'))
   try {
-    await preparePython(stage, join(cache, 'python'))
+    const macAppBundle = !development && process.platform === 'darwin'
+    // pip 自身导入的模块也会写入 .pyc；打包时不要把构建缓存带进签名与更新。
+    const pythonFlags = macAppBundle ? ['-I', '-B'] : ['-I']
+    await preparePython(stage, join(cache, 'python'), { preserveSymlinks: macAppBundle })
     const wheels = join(cache, 'python-wheels')
     await mkdir(wheels, { recursive: true })
     const file = join(stage, 'requirements.txt')
@@ -199,7 +204,7 @@ export async function prepareStandardPython(repoRoot, development = false) {
       await run(
         pythonExecutable(stage),
         [
-          '-I',
+          ...pythonFlags,
           '-m',
           'pip',
           '--isolated',
@@ -221,7 +226,8 @@ export async function prepareStandardPython(repoRoot, development = false) {
     await installPythonPackages(
       stage,
       ['--no-index', '--find-links', wheels, ...pinned],
-      join(cache, 'pip')
+      join(cache, 'pip'),
+      pythonFlags
     )
     await assertStandardPython(stage)
     await writeFile(join(stage, 'version.txt'), fingerprint)

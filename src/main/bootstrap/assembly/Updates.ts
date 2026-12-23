@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 
-import { app } from 'electron'
+import { app, autoUpdater as nativeUpdater } from 'electron'
 import { getAppCacheDir } from 'electron-updater/out/AppAdapter.js'
 import electronUpdater from 'electron-updater'
 
@@ -43,6 +43,13 @@ export function assembleUpdates(releases: SoftwareReleaseSource): DesktopUpdateS
             userDataDirectory: app.getPath('userData'),
           })
         : electronUpdater.autoUpdater,
+    onMacInstallReady:
+      process.platform === 'darwin' && app.isPackaged
+        ? (listener) => {
+            nativeUpdater.on('update-downloaded', listener)
+            return () => nativeUpdater.removeListener('update-downloaded', listener)
+          }
+        : undefined,
     channel: InstalledDesktopUpdateChannel,
     currentVersion: app.getVersion(),
     isPackaged: app.isPackaged,

@@ -44,6 +44,7 @@ interface DesktopUpdateServiceOptions extends DesktopUpdateTarget {
   readonly isPackaged: boolean
   readonly releases: SoftwareReleaseSource
   readonly updater: DesktopUpdater
+  readonly onMacInstallReady?: (listener: () => void) => () => void
   readonly downloadCache?: UpdateDownloadCache
   readonly isWifi?: () => Promise<boolean>
 }
@@ -124,6 +125,7 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
   #downloadPromise: Nullable<Promise<DesktopUpdateState>> = null
   #availableUpdatePolicy: DesktopUpdatePolicy = 'optional'
   readonly #events?: ReleaseUpdateEvents
+  readonly #unsubscribeMacInstallReady?: () => void
   #probingWifi = false
   #disposed = false
   #disposePromise: Nullable<Promise<void>> = null
@@ -167,6 +169,10 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
     this.options.updater.on('download-progress', this.#handleDownloadProgress)
     this.options.updater.on('update-downloaded', this.#handleUpdateDownloaded)
     this.options.updater.on('error', this.#handleUpdaterError)
+    this.#unsubscribeMacInstallReady = options.onMacInstallReady?.(() => {
+      if (this.#state.phase === 'preparing' && !this.#controller?.signal.aborted)
+        this.#setState({ ...this.#state, phase: 'downloaded' })
+    })
   }
 
   public getState(): DesktopUpdateState {
@@ -206,7 +212,7 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
       await this.#startCheck(this.#state.targetVersion)
     } else if (
       !this.#downloadPromise &&
-      !['downloaded', 'restarting'].includes(this.#state.phase)
+      !['preparing', 'downloaded', 'restarting'].includes(this.#state.phase)
     ) {
       await this.checkForUpdates()
     }
@@ -218,6 +224,7 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
       this.#downloadPromise ||
       this.#state.phase === 'downloading' ||
       this.#state.phase === 'paused' ||
+      this.#state.phase === 'preparing' ||
       this.#state.phase === 'downloaded' ||
       this.#state.phase === 'restarting'
     ) {
@@ -378,7 +385,7 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
       throw new AppError('CONFLICT', 'Desktop 更新尚未下载完成。')
     }
     const downloaded = this.getState()
-    // macOS 原生更新器可能还在准备安装；在交接前广播状态，避免多次登记重启。
+    // 在交接前广播状态，避免重复请求安装。
     this.#setState({ ...downloaded, phase: 'restarting' })
     try {
       this.options.updater.quitAndInstall(true, true)
@@ -392,6 +399,7 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
     if (this.#disposePromise) return this.#disposePromise
     this.#disposed = true
     this.#events?.dispose()
+    this.#unsubscribeMacInstallReady?.()
     this.#controller?.abort()
     this.#cancellation?.cancel()
     // 关闭回执只等待本地 feed 收束；远端目录请求迟到时由关闭态拒绝继续初始化。
@@ -646,9 +654,14 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
   }
 
   readonly #handleUpdateDownloaded = (event: UpdateDownloadedEvent): void => {
-    if (this.#controller?.signal.aborted || this.#state.phase === 'restarting') return
+    if (
+      this.#controller?.signal.aborted ||
+      !['downloading', 'verifying', 'preparing'].includes(this.#state.phase)
+    )
+      return
+    // macOS 此事件只表示 ZIP 已交给本机更新源，原生更新器仍需展开并准备安装。
     this.#setState({
-      phase: 'downloaded',
+      phase: this.options.onMacInstallReady ? 'preparing' : 'downloaded',
       currentVersion: this.#currentVersion,
       targetVersion: event.version,
       updatePolicy: this.#state.updatePolicy,
@@ -661,7 +674,9 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
       this.#disposed ||
       this.#controller?.signal.aborted ||
       this.#state.phase === 'downloaded' ||
-      (this.#downloadPromise && this.#state.phase !== 'restarting')
+      (this.#downloadPromise &&
+        this.#state.phase !== 'restarting' &&
+        !(this.options.onMacInstallReady && this.#state.phase === 'preparing'))
     )
       return
     this.#setError(error, this.#state.targetVersion)

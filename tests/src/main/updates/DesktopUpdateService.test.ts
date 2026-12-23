@@ -384,6 +384,45 @@ void describe('DesktopUpdateService', () => {
     await service.dispose()
   })
 
+  void test('enables Mac restart only after native preparation, including a retried update', async () => {
+    const { source } = createReleaseSource()
+    const updater = new FakeUpdater()
+    const native = new EventEmitter()
+    const service = new DesktopUpdateService({
+      releases: source,
+      updater,
+      onMacInstallReady: (listener) => {
+        native.on('ready', listener)
+        return () => native.off('ready', listener)
+      },
+      channel: 'stable',
+      currentVersion: '0.1.7',
+      isPackaged: true,
+      platform: 'darwin',
+      arch: 'arm64',
+    })
+    try {
+      await service.checkForUpdates()
+      assert.equal((await service.downloadUpdate()).phase, 'preparing')
+      assert.throws(() => service.restartToUpdate(), { code: 'CONFLICT' })
+      assert.throws(() => service.checkForUpdates(), { code: 'CONFLICT' })
+      assert.equal(updater.restartCalls, 0)
+      updater.emit('error', new Error('native preparation failed'))
+      native.emit('ready')
+      assert.equal(service.getState().phase, 'error')
+      assert.equal((await service.downloadUpdate()).phase, 'preparing')
+      native.emit('ready')
+      assert.equal(service.getState().phase, 'downloaded')
+      service.restartToUpdate()
+      native.emit('ready')
+      assert.equal(service.getState().phase, 'restarting')
+      assert.equal(updater.restartCalls, 1)
+    } finally {
+      await service.dispose()
+    }
+    assert.equal(native.listenerCount('ready'), 0)
+  })
+
   void test('checks a pushed release without starting a second subscription', async () => {
     const { source, catalog, requestedChannels } = createReleaseSource()
     let opened = 0

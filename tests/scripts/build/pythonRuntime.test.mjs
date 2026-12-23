@@ -1,6 +1,6 @@
 // 真实应用解释器的离线导入与读写检查，不使用系统 Python 或真实桌面。
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readFile, realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
@@ -25,5 +25,13 @@ test('packaged CPython works after relocation and without system packages', {
 }, async () => {
   const root = await prepareStandardPython(repo)
   assert.ok(pythonExecutable(root).startsWith(root))
+  if (process.platform === 'darwin') {
+    const bin = join(root, 'python/bin')
+    const executable = await realpath(join(bin, 'python3.12'))
+    for (const alias of ['python', 'python3']) {
+      assert.equal(await realpath(join(bin, alias)), executable)
+    }
+    assert.equal(executable, join(await realpath(bin), 'python3.12'))
+  }
   await assertStandardPython(root)
 })
