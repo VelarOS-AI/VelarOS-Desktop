@@ -29,7 +29,7 @@ const fixture = {
   },
 }
 
-test('人才中心在成员和人才库首次回执前显示卡片骨架', { timeout: 45000 }, async () => {
+test('我的成员使用简洁加载提示，人才库首次读取时显示骨架', { timeout: 45000 }, async () => {
   await withRendererBrowser(fixture, async ({ page, url, errors }) => {
     await page.setViewportSize({ width: 1100, height: 750 })
     await page.goto(`${url}?members&hold=listPeople&hold=listPersonTemplates`)
@@ -37,8 +37,17 @@ test('人才中心在成员和人才库首次回执前显示卡片骨架', { tim
     const cards = loading.locator('[data-slot="skeleton"]')
     const noMembers = page.getByRole('heading', { name: '还没有成员', exact: true })
 
-    await cards.first().waitFor()
+    await loading.waitFor()
+    assert.equal(await cards.count(), 0)
     assert.equal(await noMembers.count(), 0)
+    await page.evaluate(() => window.peopleProof.releaseRead())
+    await noMembers.waitFor()
+    assert.equal(await loading.count(), 0)
+
+    await page.getByRole('tab', { name: '人才库', exact: true }).click()
+    await page.waitForFunction(() => window.peopleProof.snapshot().pending === 1)
+    await cards.first().waitFor()
+    assert.equal(await page.getByRole('heading', { name: '暂无可用简历', exact: true }).count(), 0)
     assert.equal(
       await cards.first().evaluate((card) => getComputedStyle(card).animationName),
       'velar-skeleton-pulse'
@@ -48,14 +57,6 @@ test('人才中心在成员和人才库首次回执前显示卡片骨架', { tim
       await cards.first().evaluate((card) => getComputedStyle(card).animationName),
       'none'
     )
-    await page.evaluate(() => window.peopleProof.releaseRead())
-    await noMembers.waitFor()
-    assert.equal(await loading.count(), 0)
-
-    await page.getByRole('tab', { name: '人才库', exact: true }).click()
-    await page.waitForFunction(() => window.peopleProof.snapshot().pending === 1)
-    await cards.first().waitFor()
-    assert.equal(await page.getByRole('heading', { name: '暂无可用简历', exact: true }).count(), 0)
     await page.evaluate(() => window.peopleProof.releaseRead())
     await page.getByRole('list', { name: '人才库', exact: true }).waitFor()
     assert.equal(await loading.count(), 0)

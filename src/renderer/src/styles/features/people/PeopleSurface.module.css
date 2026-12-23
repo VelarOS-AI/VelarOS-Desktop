@@ -18,6 +18,9 @@
   @apply m-0 min-w-0;
   overflow-wrap: anywhere;
 }
+.loading {
+  @apply flex flex-1 items-center justify-center;
+}
 .content.content {
   @apply m-0 flex min-h-0 flex-1 flex-col;
 }
@@ -49,12 +52,6 @@
 }
 .results {
   @apply m-0 mb-3 shrink-0 text-sm text-muted-foreground;
-}
-.skeletonHeader {
-  @apply grid justify-items-start gap-3;
-}
-.skeletonHeader > :last-child {
-  @apply mt-2;
 }
 .skeletonResults {
   @apply flex h-5 items-center;

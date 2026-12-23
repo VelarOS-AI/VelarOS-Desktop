@@ -21,7 +21,7 @@ import type { MessageKey } from '@/i18n/messages'
 
 import { ProfileSkills } from './ProfileSkills'
 import { PeopleProfile } from './PeopleProfile'
-import { PeopleCardsSkeleton } from './PeopleSkeleton'
+import { TalentLibrarySkeleton } from './PeopleSkeleton'
 import { PersonAvatar } from './PersonAvatar'
 import { PersonFormDialog } from './PersonFormDialog'
 import { PersonTemplateCreate } from './PersonTemplateCreate'
@@ -203,7 +203,7 @@ export function TalentLibrary({
           </ul>
         </>
       ) : initialLoading && templates.length === 0 ? (
-        <PeopleCardsSkeleton />
+        <TalentLibrarySkeleton />
       ) : (
         loadedTemplates !== null && (
           <Empty
