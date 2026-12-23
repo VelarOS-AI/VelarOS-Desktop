@@ -3,6 +3,34 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.46",
+      "releasedAt": "2026-12-23",
+      "title": {
+        "zh": "归档批量操作与应用内更新改进",
+        "en": "Bulk archive actions and in-app update improvements"
+      },
+      "added": {
+        "zh": [
+          "归档列表支持勾选会话并批量操作。",
+          "统一人才、任务、归档和设置页面的页头布局。",
+          "发现更新版本时，未完成的下载可切换到新版。应用启动时会清理已安装版本的更新包。"
+        ],
+        "en": [
+          "Select multiple conversations in the archive and apply actions in bulk.",
+          "Aligned headers across People, Tasks, Archive, and Settings.",
+          "Unfinished downloads can switch to a newer release when available. The app removes update packages for installed versions on startup."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "修复助手回复与工具生成图片的分组，并避免会话在没有可见答复时提前结束。"
+        ],
+        "en": [
+          "Fixed grouping of assistant replies and tool-generated images, and prevented conversations from completing without a visible reply."
+        ]
+      }
+    },
+    {
       "version": "0.3.45",
       "releasedAt": "2026-12-23",
       "title": {
