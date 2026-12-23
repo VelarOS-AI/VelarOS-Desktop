@@ -6,6 +6,7 @@ import { FolderSimpleIcon } from '@phosphor-icons/react/dist/csr/FolderSimple'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
 import { BoxArrowUpIcon } from '@phosphor-icons/react/dist/csr/BoxArrowUp'
 import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash'
+import { XIcon } from '@phosphor-icons/react/dist/csr/X'
 
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
@@ -16,7 +17,56 @@ import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/Settings
 
 import { DesktopPage } from '@/components/shell/DesktopPage'
 import { type ArchiveItem, useArchivePage } from '@/features/archive/useArchivePage'
+import { useI18n } from '@/i18n/core/I18nContext'
 import styles from '@/styles/pages/ArchivePage.module.css'
+
+interface ArchiveSelectionActionsProps {
+  count: number
+  busy: boolean
+  blocked: boolean
+  onClear: () => void
+  onRestore: () => void
+  onDelete: () => void
+}
+
+function ArchiveSelectionActions({
+  count,
+  busy,
+  blocked,
+  onClear,
+  onRestore,
+  onDelete,
+}: ArchiveSelectionActionsProps): ReactElement {
+  const { t } = useI18n()
+  return (
+    <div
+      className={styles.batchActions}
+      role="group"
+      aria-label={t('archive.selectedCount', { count })}
+    >
+      <IconButton size="icon-sm" label={t('common.cancel')} disabled={busy} onClick={onClear}>
+        <XIcon size={16} aria-hidden="true" />
+      </IconButton>
+      <IconButton
+        size="icon-sm"
+        label={t('archive.restore')}
+        disabled={blocked}
+        onClick={onRestore}
+      >
+        <BoxArrowUpIcon size={16} aria-hidden="true" />
+      </IconButton>
+      <IconButton
+        size="icon-sm"
+        className={styles.deleteButton}
+        label={t('archive.deletePermanently')}
+        disabled={blocked}
+        onClick={onDelete}
+      >
+        <TrashIcon size={16} aria-hidden="true" />
+      </IconButton>
+    </div>
+  )
+}
 
 export default function ArchivePage(): ReactElement {
   const model = useArchivePage()
@@ -130,30 +180,14 @@ export default function ArchivePage(): ReactElement {
       }
     >
       {!!selected.length && (
-        <div className={styles.batchActions}>
-          <span role="status">{t('archive.selectedCount', { count: selected.length })}</span>
-          <Button size="sm" variant="ghost" disabled={busy} onClick={model.clearSelection}>
-            {t('common.cancel')}
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={selectionBlocked}
-            onClick={() => void model.run(selected, 'restore')}
-          >
-            <BoxArrowUpIcon size={15} aria-hidden="true" />
-            {t('archive.restore')}
-          </Button>
-          <Button
-            size="sm"
-            variant="destructiveOutline"
-            disabled={selectionBlocked}
-            onClick={() => model.setConfirmation(selected)}
-          >
-            <TrashIcon size={15} />
-            {t('archive.deletePermanently')}
-          </Button>
-        </div>
+        <ArchiveSelectionActions
+          count={selected.length}
+          busy={busy}
+          blocked={selectionBlocked}
+          onClear={model.clearSelection}
+          onRestore={() => void model.run(selected, 'restore')}
+          onDelete={() => model.setConfirmation(selected)}
+        />
       )}
       {!folders.length && !sessions.length ? (
         <Empty

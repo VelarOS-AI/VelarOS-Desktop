@@ -1,10 +1,12 @@
-// 用途：归档操作仅在行悬浮或聚焦时显示，批量命令作用于勾选目标并保留失败项。
+// 用途：验证归档行操作、右下角批量操作及部分失败重试。
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import tailwindcss from '@tailwindcss/vite'
 import { withRendererBrowser } from '../../fixtures/rendererBrowser.mjs'
 
-test('archive row actions, selection, confirmation and partial retry', async () => {
+test('archive row actions, selection, confirmation and partial retry', {
+  timeout: 30_000,
+}, async () => {
   await withRendererBrowser(
     {
       fixturePath: '/tests/src/renderer/pages/archive-browser/index.html',
@@ -20,8 +22,8 @@ test('archive row actions, selection, confirmation and partial retry', async () 
       await page.setViewportSize({ width: 1040, height: 650 })
       await page.goto(url)
       const box = (title) => page.getByRole('checkbox', { name: `选择“${title}”`, exact: true })
-      const toolbarButton = (name) =>
-        page.getByRole('status').locator('..').getByRole('button', { name, exact: true })
+      const toolbar = page.getByRole('group', { name: /^已选 \d+ 项$/ })
+      const toolbarButton = (name) => toolbar.getByRole('button', { name, exact: true })
       const button = (name) => page.getByRole('button', { name, exact: true })
       const all = page.getByRole('checkbox', { name: '全选已归档的会话' })
       const title = page.getByText('工具安装记录', { exact: true })
@@ -31,6 +33,8 @@ test('archive row actions, selection, confirmation and partial retry', async () 
         .locator('..')
       const opacity = () => rowActions.evaluate((el) => getComputedStyle(el).opacity)
       await title.waitFor()
+      const originalTop = (await title.boundingBox()).y
+      assert.equal(await toolbar.count(), 0)
       assert.equal(await opacity(), '0')
       await box('工具安装记录').focus()
       assert.equal(await opacity(), '1')
@@ -42,7 +46,34 @@ test('archive row actions, selection, confirmation and partial retry', async () 
       const restore = rowActions.getByRole('button', { name: '取消归档' })
       assert.equal(await restore.innerText(), '')
       assert.equal(await restore.getAttribute('title'), '取消归档')
-      await page.getByText('已选 2 项').waitFor()
+      await toolbar.waitFor()
+      assert.equal(await toolbar.getAttribute('aria-label'), '已选 2 项')
+      assert.equal((await title.boundingBox()).y, originalTop)
+      assert.deepEqual(await toolbar.getByRole('button').allTextContents(), ['', '', ''])
+      await page.setViewportSize({ width: 1040, height: 400 })
+      const position = await toolbar.boundingBox()
+      assert.equal(position.x + position.width, 1040 - 24)
+      assert.equal(position.y + position.height, 400 - 24)
+      const main = page.getByRole('main')
+      assert.ok(
+        await main.evaluate((el) => {
+          el.scrollTop = el.scrollHeight
+          return el.scrollTop
+        })
+      )
+      assert.deepEqual(await toolbar.boundingBox(), position)
+      const last = await box('工作区文件预览').boundingBox()
+      assert.ok(last.y + last.height < position.y)
+      await main.evaluate((el) => {
+        el.scrollTop = 0
+      })
+      await page.setViewportSize({ width: 1040, height: 650 })
+      await toolbarButton('取消').click()
+      await toolbar.waitFor({ state: 'detached' })
+      assert.equal(await box('桌面端导航与页面布局').isChecked(), false)
+      assert.equal(await box('消息列表滚动测试').isChecked(), false)
+      await box('桌面端导航与页面布局').check()
+      await box('消息列表滚动测试').check()
       if (process.env.VELAROS_ARCHIVE_SCREENSHOT) {
         await page.evaluate(() => document.activeElement?.blur())
         await page.screenshot({

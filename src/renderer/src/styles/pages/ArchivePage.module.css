@@ -94,10 +94,12 @@
   @apply bg-primary/5;
 }
 .batchActions {
-  @apply sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-xl bg-muted px-3 py-2;
+  @apply fixed z-10 flex items-center gap-1 rounded-xl border border-border bg-popover p-1 shadow-sm;
+  inset-block-end: var(--ui-space-6);
+  inset-inline-end: var(--ui-space-6);
 }
-.batchActions > span {
-  @apply mr-auto text-sm font-medium;
+.batchActions + .sections {
+  @apply pb-12;
 }
 @media (hover: hover) and (pointer: fine) {
   .rowActions {
