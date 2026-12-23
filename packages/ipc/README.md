@@ -13,6 +13,8 @@ Desktop app IPC 的唯一契约包。
 ## Public Imports
 
 - `@velaros/ipc`
+- `@velaros/ipc/feature-actions` 提供动作请求、回执以及主进程和界面共用的动作可用性判断。
+- `@velaros/ipc/feature-contract` 导出 Platform v2 作者清单类型和可移植校验 SDK，来源与生成命令位于快照文件头。
 - `@velaros/ipc/protocol`：产品聊天协议、流事件纯函数与 `ChatStreamConsumer`
 
 本包不构建：exports 直接指向 `src`，主进程、preload 与渲染进程的构建都把它当源码打进去（tsconfig 的 `@velaros/ipc` 别名也指向 `src`），类型检查归 node 分区。

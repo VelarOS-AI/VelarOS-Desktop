@@ -1,6 +1,8 @@
 import { isAbsolute } from 'node:path'
 
 import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
+import { FeatureActionTextLimit } from '@velaros/ipc/feature-actions'
+import { FeatureContributionPoints } from '@velaros/ipc/feature-contract'
 import { z } from 'zod'
 
 import { EmptyArgsSchema, single } from './schemaPrimitives'
@@ -11,6 +13,16 @@ const Id = z.string().min(1).max(214)
 /** 安装来源只能选一种，调用方不能在请求中放宽宿主确认策略。 */
 export const FeatureIpcRequestArgSchemas = {
   [IpcChannel.Features_List]: EmptyArgsSchema,
+  [IpcChannel.Features_InvokeAction]: single(
+    z.strictObject({
+      id: Id,
+      actionId: Id,
+      generation: z.uuid(),
+      sessionId: z.string().min(1).max(256),
+      slot: z.enum(FeatureContributionPoints.actionSlots),
+      text: z.string().max(FeatureActionTextLimit),
+    })
+  ),
   [IpcChannel.Features_ReadInstructions]: single(
     z.object({ id: Id, generation: z.string().uuid() }).strict()
   ),

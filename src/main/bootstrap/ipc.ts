@@ -7,6 +7,7 @@ import { createCloudAccountIpc } from '../adapters/ipc/CloudAccountIpc'
 import { createConfigIpc } from '../adapters/ipc/ConfigIpc'
 import { createDesktopPermissionIpc } from '../adapters/ipc/DesktopPermissionIpc'
 import { createDesktopUpdateIpc } from '../adapters/ipc/DesktopUpdateIpc'
+import { FeatureActionIpc } from '../adapters/ipc/FeatureActionIpc'
 import { createFeatureIpc } from '../adapters/ipc/FeatureIpc'
 import { createHistoryIpc } from '../adapters/ipc/HistoryIpc'
 import { createIpcRegistry, type IpcRegistryApi } from '../adapters/ipc/IpcRegistry'
@@ -17,6 +18,8 @@ import { createProjectFilesIpc } from '../adapters/ipc/ProjectFilesIpc'
 import { createScheduledTasksIpc } from '../adapters/ipc/ScheduledTasksIpc'
 import { createVelarHooksIpc } from '../adapters/ipc/VelarHooksIpc'
 import { createWorkspaceIpc } from '../adapters/ipc/WorkspaceIpc'
+import { FeatureActionSandbox } from '../adapters/windows/FeatureActionSandbox'
+import { FeatureActionService } from '../application/services/FeatureActionService'
 import { sessionAccess } from '../application/runtime/SessionAccess'
 import { createRunChangesPatchStore } from '../infrastructure/storage/RunChangesPatchStore'
 
@@ -56,6 +59,13 @@ export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegist
       createMemoryIpc(services.memoryService),
       createPeopleIpc(services.people),
       createFeatureIpc(services.features),
+      new FeatureActionIpc(
+        new FeatureActionService(
+          services.features,
+          new FeatureActionSandbox(),
+          (sessionId) => !!services.workspaceRootService.getKnownActiveProjectRootPath(sessionId)
+        )
+      ),
       createDesktopUpdateIpc(services.desktopUpdateService),
       createCloudAccountIpc(services.cloudAccountService),
       createConfigIpc(services.configService, services.webSearchSettings, getSettingsFilePath()),

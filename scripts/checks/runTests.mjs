@@ -13,6 +13,7 @@ const NativeTests = new Set([
   'tests/scripts/installation/windowsInstaller.test.mjs',
   'tests/src/main/adapters/windows/ApplicationClose.electron.test.mjs',
   'tests/src/main/adapters/windows/BrowserSessionWindows.electron.test.mjs',
+  'tests/src/main/adapters/windows/FeatureActions.electron.test.mjs',
   'tests/src/main/browser/BrowserWindow.electron.test.mjs',
   'tests/scripts/browser/navigation-stability.test.mjs',
   'tests/scripts/browser/pptx-chart-layout.test.mjs',

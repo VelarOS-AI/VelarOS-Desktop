@@ -132,6 +132,7 @@ import type {
   FeatureInstallRequest,
   FeatureSelection,
 } from './features'
+import type { FeatureActionInvocation, FeatureActionReceipt } from './feature-actions'
 import type { PluginPermissionId, PluginPermissionStatus } from './plugins'
 import type {
   WorkspaceProjectListDirectoryRequest,
@@ -345,6 +346,10 @@ export type IpcRequestContracts = {
     Result<Nullable<string>>
   >
   [IpcChannel.Features_Install]: IpcRequestContract<FeatureInstallRequest, Result<void>>
+  [IpcChannel.Features_InvokeAction]: IpcRequestContract<
+    FeatureActionInvocation,
+    Result<FeatureActionReceipt>
+  >
   [IpcChannel.Features_CancelInstall]: IpcRequestContract<{ requestId: string }, Result<void>>
   [IpcChannel.Features_Remove]: IpcRequestContract<{ id: string }, Result<void>>
   [IpcChannel.System_ListCapabilityPermissions]: IpcRequestContract<

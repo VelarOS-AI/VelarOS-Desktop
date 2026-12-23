@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 2,
+  "id": "text-metrics",
+  "name": "文本统计",
+  "description": "统计当前草稿或已选正文的非空行。",
+  "version": "1.0.0",
+  "hostApi": "^1.0.0",
+  "runtime": {
+    "modules": [
+      { "module": "feature:text-metrics", "entry": "provider.mjs", "contract": "provider.d.ts" }
+    ]
+  },
+  "contributes": {
+    "actions": [
+      {
+        "id": "count-draft-lines",
+        "label": "统计草稿行数",
+        "slot": "chat",
+        "call": { "module": "feature:text-metrics", "operation": "count" },
+        "input": { "text": { "from": "chat.input" } },
+        "result": "inline"
+      },
+      {
+        "id": "count-selected-lines",
+        "label": "统计选区行数",
+        "slot": "text-selection",
+        "call": { "module": "feature:text-metrics", "operation": "count" },
+        "input": { "text": { "from": "selection.text" } },
+        "result": "inline"
+      }
+    ]
+  }
+}

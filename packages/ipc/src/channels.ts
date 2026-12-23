@@ -98,6 +98,7 @@ export enum IpcChannel {
   // 能力与原生权限
   Features_List = 'features:list',
   Features_ReadInstructions = 'features:read-instructions',
+  Features_InvokeAction = 'features:invoke-action',
   Features_Install = 'features:install',
   Features_CancelInstall = 'features:cancel-install',
   Features_Remove = 'features:remove',

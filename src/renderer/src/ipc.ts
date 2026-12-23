@@ -221,6 +221,7 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.Config_Set, ConfigKey.CHAT, config) as Promise<Result<ChatConfig>>,
     onConfigChangedExternally: (listener) => onIpc(IpcChannel.Config_ChangedExternally, listener),
     listFeatures: () => invokeIpc(IpcChannel.Features_List),
+    invokeFeatureAction: (request) => invokeIpc(IpcChannel.Features_InvokeAction, request),
     readFeatureInstructions: (selection) =>
       invokeIpc(IpcChannel.Features_ReadInstructions, selection),
     installFeature: (request) => invokeIpc(IpcChannel.Features_Install, request),

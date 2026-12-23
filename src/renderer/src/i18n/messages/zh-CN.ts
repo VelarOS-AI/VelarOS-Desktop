@@ -872,6 +872,14 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     maxNumber: '不能大于 {max}',
     maxLength: '最多 {max} 个字符',
   },
+  featureActions: {
+    changed: '能力安装状态已变化，请重新触发操作。',
+    unavailable: '当前上下文无法使用此操作。',
+    unsupported: '此操作需要自包含的浏览器模块，并通过具名函数导出无外部效果的操作。',
+    invalidInput: '当前位置的文本与操作声明的入参不匹配。',
+    invalidResult: '结果须符合声明的类型，且为文本、有限数值、布尔值或 null。',
+    timeout: '操作已超时。',
+  },
   settings: {
     tabFeatures: '能力',
     featuresDescription:

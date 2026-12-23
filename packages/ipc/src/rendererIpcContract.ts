@@ -127,6 +127,7 @@ import {
   type SystemRevealPathResult,
   type SystemSessionBackgroundTasksTerminateResult,
 } from './desktopSystemContracts'
+import type { FeatureActionInvocation, FeatureActionReceipt } from './feature-actions'
 import type { DesktopFeature, FeatureInstallRequest, FeatureSelection } from './features'
 import type { PluginPermissionId, PluginPermissionStatus } from './plugins'
 import type {
@@ -319,6 +320,7 @@ interface RendererIpcMethodTable {
   // 长期记忆：有记忆的作用域、作用域里的条目、删一条
   listFeatures: () => Promise<Result<readonly DesktopFeature[]>>
   readFeatureInstructions: (selection: FeatureSelection) => Promise<Result<Nullable<string>>>
+  invokeFeatureAction: (request: FeatureActionInvocation) => Promise<Result<FeatureActionReceipt>>
   installFeature: (request: FeatureInstallRequest) => Promise<Result<void>>
   cancelFeatureInstall: (requestId: string) => Promise<Result<void>>
   removeFeature: (id: string) => Promise<Result<void>>
@@ -571,6 +573,7 @@ export interface RendererIpcApi {
     | 'onConfigChangedExternally'
     | 'listFeatures'
     | 'readFeatureInstructions'
+    | 'invokeFeatureAction'
     | 'installFeature'
     | 'cancelFeatureInstall'
     | 'removeFeature'

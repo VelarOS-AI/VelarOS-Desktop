@@ -916,6 +916,16 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     maxNumber: 'Must be at most {max}',
     maxLength: 'Up to {max} characters',
   },
+  featureActions: {
+    changed: 'The feature changed. Run the action again.',
+    unavailable: 'This action is unavailable in the current context.',
+    unsupported:
+      'This action requires a self-contained browser module with a named, effect-free operation.',
+    invalidInput: 'The text from this location does not match the declared input.',
+    invalidResult:
+      'The result must match the declared type and be a short text, finite number, boolean or null.',
+    timeout: 'The action timed out.',
+  },
   settings: {
     tabFeatures: 'Features',
     featuresDescription:

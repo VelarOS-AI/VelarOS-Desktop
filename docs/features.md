@@ -128,6 +128,16 @@ export async function show(input, context) {
 
 代码在独立 Node 进程中执行，安装包源码不在 Electron 主进程求值。普通 Node、npm 的文件、网络和子进程仍遵循当前本机执行权限；SDK 授权控制能力桥，不构成文件系统沙箱。
 
+## V2 聊天与选区动作
+
+可直接从「能力」安装[文本统计示例目录](../tests/fixtures/features/text-metrics)。打开可编辑的聊天，输入三行非空草稿并点击「统计草稿行数」，按钮旁会显示 `3`。在当前会话正文内选中两行文本并点击「统计选区行数」，同一个 `count` 导出会收到这次选择并返回 `2`。空行和纯空白行会被忽略。
+
+`chat` 的入参字段可绑定 `chat.input`，`text-selection` 的入参字段可绑定 `selection.text`。只有点击时的文本会交给具名操作，每次上限为 65,536 个 UTF-16 码元。`when` 可要求当前项目已绑定，或要求指定依赖已启用且版本满足 `featureDependencies`。宿主会重新核对发起方和提供方的安装代次、声明的模块及其授权。
+
+当前点击执行支持单文件、自包含的浏览器 ESM。锁定的 Platform `1.0.16` 要求具名函数在 `.d.ts` 中声明 `@OperationEffect none`。Chromium 专用 Worker 在独立来源中运行，有五秒时限。写操作、仅限 `execute` 的操作和需要 Node、npm、宿主 SDK 或网络的执行超出此入口的可用范围，宿主返回失败回执。`result: "inline"` 展示符合声明的字符串（至多 65,536 个 UTF-16 码元）、有限数值、布尔值或 `null`。`result: "none"` 或省略 `result` 会执行并校验结果，允许声明 `void` 并返回空值。超限、未导出的函数、声明不匹配以及执行中撤销均会报告错误。
+
+原生回归覆盖两个界面的真实点击、入站字段校验、可选依赖版本变化、换代与租约释放。可在独立数据根下运行 `bun test ./tests/src/main/adapters/windows/FeatureActions.electron.test.mjs`。
+
 ## Markdown 与 Codex 导入
 
 在「设置 → 能力 → 导入 Codex 技能」选择单个技能目录，例如 `/Users/me/.agents/skills/code-review`。该目录根部须有 `SKILL.md`。在 macOS 选择窗口按 Command + Shift + G 可直接输入隐藏目录路径。导入将完整技能放在独立子目录，排除 `.git` 和 `node_modules`。自带的 `package.json` 作为辅助资源保留，宿主单独生成纯说明运行包。修改来源后需重新导入。
