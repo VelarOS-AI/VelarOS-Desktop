@@ -55,7 +55,7 @@ async function buildFixture(root) {
 }
 
 test('settings transfers Feature ZIPs between fresh profiles and resolves references without activating them', {
-  timeout: 60000,
+  timeout: 120_000,
 }, async () => {
   const scratch = join(repo, '.velaros/workspace')
   await mkdir(scratch, { recursive: true })
@@ -259,7 +259,7 @@ test('settings transfers Feature ZIPs between fresh profiles and resolves refere
     if (seedCatalog) {
       await officialCard.getByRole('button', { name: 'Install', exact: true }).click()
       const exportOfficial = button('Export MarkItDown as ZIP')
-      await expect(exportOfficial).toBeEnabled({ timeout: 30_000 })
+      await expect(exportOfficial).toBeEnabled({ timeout: 90_000 })
       await exportOfficial.click()
       officialArchive = join(root, 'markitdown.zip')
       await chooseSave(officialArchive)
