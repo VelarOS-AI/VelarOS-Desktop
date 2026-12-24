@@ -31,7 +31,7 @@ function readRendererSources(): Array<{ path: string; text: string }> {
 void describe('new user tour', () => {
   void test('keeps the stable first-run tour short and deterministic', () => {
     assert.equal(NewUserTour.id, 'new-user')
-    assert.equal(NewUserTour.version, 57)
+    assert.equal(NewUserTour.version, 58)
     assert.equal(NewUserTour.steps[0]?.titleKey, 'tour.welcomeTitle')
     assert.equal(NewUserTour.steps[0]?.stageMenu, true)
     assert.deepEqual(
@@ -39,9 +39,9 @@ void describe('new user tour', () => {
       [
         'welcome',
         'open-settings',
-        'feature-center',
         'model-setup',
         'custom-address',
+        'feature-center',
         'open-chat',
         'workbench-tools',
         'workbench-actions',
@@ -58,12 +58,8 @@ void describe('new user tour', () => {
     assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'welcome')
     assert.equal(getTourCurrentStep(tourStore.getState())?.stageMenu, true)
 
-    selectTourStage('model')
-    assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'open-settings')
-
-    advanceTour()
+    selectTourStage('features')
     const featureStep = getTourCurrentStep(tourStore.getState())!
-    assert.equal(tourStore.getState().stepIndex + 1, 3)
     assert.equal(featureStep.id, 'feature-center')
     assert.deepEqual(featureStep.location, { page: 'settings', settingsTab: 'features' })
     assert.equal(
@@ -79,6 +75,12 @@ void describe('new user tour', () => {
       /Settings → Features.*built-in.*Download larger optional components.*Pro installer/u
     )
     advanceTour()
+    assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'welcome')
+    assert.deepEqual(tourStore.getState().visitedStageIds, ['features'])
+
+    selectTourStage('model')
+    assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'open-settings')
+    advanceTour()
     assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'model-setup')
 
     advanceTour()
@@ -86,7 +88,7 @@ void describe('new user tour', () => {
 
     advanceTour()
     assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'welcome')
-    assert.deepEqual(tourStore.getState().visitedStageIds, ['model'])
+    assert.deepEqual(tourStore.getState().visitedStageIds, ['features', 'model'])
 
     selectTourStage('workspace')
     advanceTour()
@@ -108,7 +110,12 @@ void describe('new user tour', () => {
     assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'profile-feedback')
     leaveTourStage()
     assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'welcome')
-    assert.deepEqual(tourStore.getState().visitedStageIds, ['model', 'workspace', 'community'])
+    assert.deepEqual(tourStore.getState().visitedStageIds, [
+      'features',
+      'model',
+      'workspace',
+      'community',
+    ])
 
     requestTourStart('')
   })
@@ -116,7 +123,7 @@ void describe('new user tour', () => {
   void test('groups configuration and profile guidance into selectable stages', () => {
     assert.deepEqual(
       NewUserTour.stages?.map((stage) => stage.id),
-      ['model', 'workspace', 'community']
+      ['model', 'features', 'workspace', 'community']
     )
     for (const stage of NewUserTour.stages ?? []) {
       assert.deepEqual(

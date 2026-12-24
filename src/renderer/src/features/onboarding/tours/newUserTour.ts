@@ -5,13 +5,19 @@ import type { TourDefinition } from '../model/tourTypes'
 /** 首次启动只介绍 Desktop 区别于普通聊天软件的产品机制。 */
 export const NewUserTour: TourDefinition = {
   id: 'new-user',
-  version: 57,
+  version: 58,
   stages: [
     {
       id: 'model',
       titleKey: 'tour.stageModelTitle',
       bodyKey: 'tour.stageModelBody',
-      stepIds: ['open-settings', 'feature-center', 'model-setup', 'custom-address'],
+      stepIds: ['open-settings', 'model-setup', 'custom-address'],
+    },
+    {
+      id: 'features',
+      titleKey: 'tour.stageFeaturesTitle',
+      bodyKey: 'tour.stageFeaturesBody',
+      stepIds: ['feature-center'],
     },
     {
       id: 'workspace',
@@ -51,17 +57,6 @@ export const NewUserTour: TourDefinition = {
       },
     },
     {
-      id: 'feature-center',
-      stageId: 'model',
-      titleKey: 'tour.featureCenterTitle',
-      bodyKey: 'tour.featureCenterBody',
-      anchorId: 'settings-tab-features',
-      location: { page: 'settings', settingsTab: 'features' },
-      placement: 'right',
-      missingAnchor: 'center',
-      advance: { kind: 'next' },
-    },
-    {
       id: 'model-setup',
       stageId: 'model',
       titleKey: 'tour.quickModelTitle',
@@ -80,6 +75,17 @@ export const NewUserTour: TourDefinition = {
       anchorId: 'model-provider-card',
       location: { page: 'settings', settingsTab: 'model', settingsFocus: 'provider' },
       placement: 'bottom',
+      missingAnchor: 'center',
+      advance: { kind: 'next' },
+    },
+    {
+      id: 'feature-center',
+      stageId: 'features',
+      titleKey: 'tour.featureCenterTitle',
+      bodyKey: 'tour.featureCenterBody',
+      anchorId: 'settings-tab-features',
+      location: { page: 'settings', settingsTab: 'features' },
+      placement: 'right',
       missingAnchor: 'center',
       advance: { kind: 'next' },
     },
