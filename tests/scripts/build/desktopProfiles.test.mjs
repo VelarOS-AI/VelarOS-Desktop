@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import yaml from 'js-yaml'
+import JSZip from 'jszip'
 import {
   coreArtifactName,
   coreBuilderConfig,
@@ -253,7 +254,13 @@ test('pairs two complete fallback downloads with the same verified core and sepa
     fullBuilds.push({ profile, seedId, attestationsPath })
   }
   const core = coreArtifactName(platform, arch, version)
-  await writeFile(join(output, core), 'core')
+  const zip = new JSZip()
+  const frameworkPath = 'Contents/Frameworks/Electron Framework'
+  const framework = Buffer.alloc(65536, 1)
+  const sha256 = (value) => createHash('sha256').update(value).digest('hex')
+  zip.file(`VelarOS.app/${frameworkPath}`, framework, { unixPermissions: '100644' })
+  const coreZip = await zip.generateAsync({ type: 'nodebuffer', platform: 'UNIX' })
+  await writeFile(join(output, core), coreZip)
   const verified = []
   const options = {
     output,
@@ -286,7 +293,7 @@ test('pairs two complete fallback downloads with the same verified core and sepa
   verified.length = 0
   await finalizeCoreUpdate(options)
   assert.deepEqual(verified, [join(output, core)])
-  assert.equal(await readFile(join(base, core), 'utf8'), 'core')
+  assert.deepEqual(await readFile(join(base, core)), coreZip)
   for (const { profile } of fullBuilds) {
     const { update, metadata } = nativeArtifacts(platform, arch, version, profile)
     const meta = releaseMetadataName(metadata, version, profile)
@@ -294,16 +301,34 @@ test('pairs two complete fallback downloads with the same verified core and sepa
     assert.equal(await readFile(join(base, meta), 'utf8'), original)
     const paired = releaseMetadataName(metadata, version, profile, 'core')
     const bytes = await readFile(join(base, paired))
-    const { velarosCore, ...value } = yaml.load(bytes.toString())
+    const { velarosCore, velarosCoreReuse, ...value } = yaml.load(bytes.toString())
     assert.equal(value.path, update)
     assert.deepEqual(value, JSON.parse(original))
-    assert.deepEqual(velarosCore, { profile, seedId, url: core, size: 4, sha512: sha512('core') })
+    assert.deepEqual(velarosCore, {
+      profile,
+      seedId,
+      url: core,
+      size: coreZip.length,
+      sha512: sha512(coreZip),
+    })
+    assert.equal(velarosCoreReuse.version, 1)
+    assert.equal(velarosCoreReuse.entries.length, 1)
+    const [entry] = velarosCoreReuse.entries
+    const { start, ...record } = entry
+    assert.deepEqual(record, {
+      path: frameworkPath,
+      size: framework.length,
+      sourceSize: framework.length,
+      method: 0,
+      sha256: sha256(framework),
+    })
+    assert.deepEqual(coreZip.subarray(start, start + entry.size), framework)
     const receipts = JSON.parse(
       await readFile(join(tmp, `mac-${profile}-release-attestations-core.json`), 'utf8')
     )
     assert.deepEqual(receipts.artifacts[core], {
       signatureStatus: 'notarized',
-      sha256: createHash('sha256').update('core').digest('hex'),
+      sha256: sha256(coreZip),
     })
     assert.deepEqual(receipts.artifacts[paired], {
       signatureStatus: 'verified',
