@@ -226,9 +226,7 @@ test('Lite 分享已停用的目录作者包保留模块、页面和说明，Pro
   manifest.id = id
   const zip = new JSZip()
   manifest.instructions = 'skills/count/SKILL.md'
-  manifest.contributes.pages = [
-    { id: 'help', label: 'Help', slot: 'sidebar', view: 'ui/help.html' },
-  ]
+  manifest.contributes.pages = [{ id: 'help', label: 'Help', slot: 'sidebar', view: 'ui/help.htm' }]
   manifest.contributes.api = [
     { id: 'count', label: 'Count', call: { module: 'feature:line-counter', operation: 'count' } },
   ]
@@ -237,7 +235,7 @@ test('Lite 分享已停用的目录作者包保留模块、页面和说明，Pro
   zip.file('provider.d.ts', await readFile(join(example, 'provider.d.ts')))
   zip.file(manifest.instructions, '# Instructions\nRead sample.txt')
   zip.file('skills/count/sample.txt', 'one\n\ntwo')
-  zip.file('ui/help.html', '<link rel="stylesheet" href="theme.css"><p>Count lines</p>')
+  zip.file('ui/help.htm', '<link rel="stylesheet" href="theme.css"><p>Count lines</p>')
   const css =
     '/* API docs example: /Users/example/work/ and password="dummy-test-value" */\np { color: navy }'
   zip.file('ui/theme.css', css)
@@ -246,6 +244,9 @@ test('Lite 分享已停用的目录作者包保留模块、页面和说明，Pro
   zip.file('.npmrc', 'private')
   zip.file('npm-cache/npm-debug.log', 'private')
   zip.file('credentials.json', 'private')
+  zip.file('config/credentials.json', 'private')
+  zip.file('config/nested/ID_ED25519', 'private')
+  zip.file('skills/count/id_rsa', 'private')
   await sender.publishAuthor(id, await zip.generateAsync({ type: 'uint8array' }))
   await sender.service.refreshDistributions()
   await sender.service.install({ distributionId: id, requestId: randomUUID() })
@@ -258,7 +259,7 @@ test('Lite 分享已停用的目录作者包保留模块、页面和说明，Pro
   for (const file of [
     manifest.instructions,
     'skills/count/sample.txt',
-    'ui/help.html',
+    'ui/help.htm',
     'ui/theme.css',
     'examples/auth.json',
     'provider.mjs',
@@ -284,7 +285,7 @@ test('Lite 分享已停用的目录作者包保留模块、页面和说明，Pro
       'provider.d.ts',
       manifest.instructions,
       'skills/count/sample.txt',
-      'ui/help.html',
+      'ui/help.htm',
       'ui/theme.css',
       'examples/auth.json',
     ].sort()
@@ -300,6 +301,10 @@ test('Lite 分享已停用的目录作者包保留模块、页面和说明，Pro
   expect(
     await (await receiver.service.readViewAsset(received.generation!, 'ui/theme.css'))?.text()
   ).toBe(css)
+  const page = await receiver.service.readViewAsset(received.generation!, 'ui/help.htm')
+  expect(page?.headers.get('Content-Type')).toBe('text/html; charset=utf-8')
+  expect(await page?.text()).toContain('Count lines')
+  expect(await receiver.service.readViewAsset(received.generation!, 'ui/other.htm')).toBeNull()
   expect(receiver.service.publishedApiFeatures()).toEqual([])
   await expect(
     sender.service.install({ path: destination, requestId: randomUUID() })

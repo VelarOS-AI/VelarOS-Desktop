@@ -1,5 +1,5 @@
 import { lstat, readFile, realpath } from 'node:fs/promises'
-import { extname, isAbsolute, join, relative, sep } from 'node:path'
+import { isAbsolute, join, relative, sep } from 'node:path'
 
 import type { FeatureDefinition } from '@velaros/ipc'
 import {
@@ -48,11 +48,8 @@ export async function readAuthorFeature(
   if (author.contributes?.services?.length)
     throw new AppError('UNAVAILABLE', 'This host does not support third-party background services')
   const root = await realpath(directory)
-  for (const page of author.contributes?.pages ?? []) {
-    if (extname(page.view).toLowerCase() !== '.html')
-      throw new AppError('VALIDATION', `Expected an HTML view: ${page.view}`)
+  for (const page of author.contributes?.pages ?? [])
     await resolveFile(root, page.view, 16 * 1024 * 1024)
-  }
   const operations: FeatureExportedOperation[] = []
   for (const module of author.runtime?.modules ?? []) {
     const contract = await resolveFile(root, module.contract, 1024 * 1024)

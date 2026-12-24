@@ -72,21 +72,19 @@ const LocalDirectories = new Set([
   '.pnpm-store',
   '.bun',
 ])
-const LocalFiles = new Set([
-  'feature-import.json',
-  'receipt.json',
-  'credentials.json',
-  'id_rsa',
-  'id_ed25519',
-  'id_ecdsa',
-  'id_dsa',
-])
+const PackageMetadata = new Set(['feature-import.json', 'receipt.json'])
+const PrivateFiles = new Set(['credentials.json', 'id_rsa', 'id_ed25519', 'id_ecdsa', 'id_dsa'])
 // 保留项目自己的隐藏资源、源码和测试样例。只从 Agent 配置目录中选择其公开 Skill 子树。
 function shareableEntry(folder: string, name: string): boolean {
   if (folder === '.agents' || folder === '.claude')
     return skillFolders.includes(`${folder}/${name}`)
   const lower = name.toLowerCase()
-  if (LocalDirectories.has(lower) || (!folder && LocalFiles.has(lower))) return false
+  if (
+    LocalDirectories.has(lower) ||
+    PrivateFiles.has(lower) ||
+    (!folder && PackageMetadata.has(lower))
+  )
+    return false
   if (folder === '.config' && ['gcloud', 'gh', 'configstore'].includes(lower)) return false
   return (
     ![

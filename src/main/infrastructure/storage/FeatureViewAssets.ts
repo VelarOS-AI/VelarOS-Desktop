@@ -1,8 +1,10 @@
 import { open, realpath } from 'node:fs/promises'
 import { extname, isAbsolute, join, relative, sep } from 'node:path'
 
+const Html = 'text/html; charset=utf-8'
 const MediaTypes = new Map([
-  ['.html', 'text/html; charset=utf-8'],
+  ['.html', Html],
+  ['.htm', Html],
   ['.js', 'text/javascript'],
   ['.mjs', 'text/javascript'],
   ['.css', 'text/css'],
@@ -33,7 +35,7 @@ export async function readFeatureViewAsset(
     !pages.some(
       ({ view }) =>
         view === path ||
-        (extension !== '.html' &&
+        (type !== Html &&
           view.includes('/') &&
           path.startsWith(view.slice(0, view.lastIndexOf('/') + 1)))
     )
