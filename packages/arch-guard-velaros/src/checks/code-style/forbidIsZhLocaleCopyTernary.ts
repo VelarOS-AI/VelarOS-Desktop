@@ -6,8 +6,8 @@ import {
   lineOf,
   snippetOf,
   walk,
-} from '../../engine/checks/code-style/index'
-import { type CheckReportSection, defineCheck } from '../../engine/index'
+} from '@velaros-ai/engineering/guard/checks/code-style'
+import { type CheckReportSection, defineCheck } from '@velaros-ai/engineering/guard'
 
 /** BCP 47-ish locale tag（用于排除 localeCompare 等 API 的地区码，而非界面文案）。 */
 const LocaleTagTextPattern = /^[a-z]{2,3}(-[A-Za-z0-9]+)*$/i

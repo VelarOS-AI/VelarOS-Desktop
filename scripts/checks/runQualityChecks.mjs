@@ -3,7 +3,8 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { qualityDeadline, runQualityProcess } from './qualityProcess.mjs'
+import { qualityDeadline, createQualityRunner } from '@velaros-ai/engineering/quality'
+import { runWithConcurrency } from '@velaros-ai/engineering/tests'
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const args = process.argv.slice(2).filter((arg) => arg !== '--')
@@ -18,20 +19,13 @@ process.once('SIGTERM', stop)
 const results = []
 const environment = { VELAROS_CHECK_DEADLINE: String(deadline), VELAROS_CHECK_ARCH_READY: '1' }
 
-async function run(name, command, args) {
-  const result = await runQualityProcess(command, args, {
-    cwd: root,
-    deadline,
-    signal: controller.signal,
-    env: environment,
-  })
-  results.push({ name, ...result })
-  console.info(
-    `[check] ${result.exitCode === 0 && !result.timedOut ? 'PASS' : 'FAIL'} ${name} ${result.durationMs}ms`
-  )
-  if (result.exitCode !== 0 || result.timedOut) console.error(result.output)
-  return result.exitCode === 0 && !result.timedOut
-}
+const run = createQualityRunner({
+  cwd: root,
+  deadline,
+  signal: controller.signal,
+  env: environment,
+  results,
+})
 
 const bun = process.platform === 'win32' ? 'bun.exe' : 'bun'
 const built = await run('architecture build', bun, [
@@ -59,14 +53,6 @@ const checks = [
   'check:silent-catch',
   'check:main-user-copy',
 ]
-let cursor = 0
-async function staticWorker() {
-  while (cursor < checks.length) {
-    const name = checks[cursor++]
-    await run(name, process.execPath, ['scripts/package-scripts/run.mjs', name])
-  }
-}
-
 // lint 与四个类型分区单独串行执行，避免堆叠类型程序；独立源码门最多两路。
 await Promise.all([
   (async () => {
@@ -77,7 +63,7 @@ await Promise.all([
   })(),
   (async () => {
     if (scope === 'tests') return
-    if (built) await run('architecture', bun, ['run', 'arch-guard', 'run'])
+    if (built) await run('architecture', bun, ['run', 'velaros-guard', 'run'])
     else
       results.push({
         name: 'architecture',
@@ -86,7 +72,9 @@ await Promise.all([
         durationMs: 0,
         output: 'Architecture build failed',
       })
-    await Promise.all([staticWorker(), staticWorker()])
+    await runWithConcurrency(checks, 2, (name) =>
+      run(name, process.execPath, ['scripts/package-scripts/run.mjs', name])
+    )
   })(),
   (async () => {
     if (scope === 'source') return

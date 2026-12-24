@@ -1,9 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 
-import { defineCheck } from '../../../engine/plugin'
-import { collectFiles } from '../../../engine/plugin'
-import { isAbsoluteLikePath, toRelativePosix } from '../../../engine/plugin'
+import { defineCheck } from '@velaros-ai/engineering/guard/plugin'
+import { collectFiles } from '@velaros-ai/engineering/guard/plugin'
+import { isAbsoluteLikePath, toRelativePosix } from '@velaros-ai/engineering/guard/plugin'
 
 /** Fenced examples describe syntax; only prose links address repository files. */
 function withoutFencedExamples(source: string): string {

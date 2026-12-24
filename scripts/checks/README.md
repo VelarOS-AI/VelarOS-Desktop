@@ -1,6 +1,6 @@
 # Checks
 
-仓库级的轻量检查脚本。架构、代码风格与包边界规则在 arch-guard（`packages/arch-guard-velaros` + 根目录 `arch-guard.config.mjs`），新的架构规则写进那里；这里唯一的分层检查是主进程内部各抽象层的方向（`mainRuntimeBoundary.mjs`），arch-guard 的进程分层不再细分主进程内部。`bun run check` 经 `runQualityChecks.mjs` 在 240 秒共享预算内运行这些门、arch-guard、lint、格式、顺序类型检查和一次日常回归。独立源码门最多两路，逐文件测试最多四路；lint 与类型检查不重叠。
+仓库级的轻量检查脚本。公共执行器和检查引擎来自开发依赖 `@velaros-ai/engineering`。架构、代码风格与包边界规则在 arch-guard（`packages/arch-guard-velaros` + 根目录 `arch-guard.config.mjs`），新的架构规则写进那里；这里唯一的分层检查是主进程内部各抽象层的方向（`mainRuntimeBoundary.mjs`），arch-guard 的进程分层不再细分主进程内部。`bun run check` 经 `runQualityChecks.mjs` 在 240 秒共享预算内运行这些门、arch-guard、lint、格式、顺序类型检查和一次日常回归。独立源码门最多两路，逐文件测试最多四路；lint 与类型检查不重叠。
 
 | 脚本                              | 检查什么                                                                                            |
 | --------------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -21,6 +21,6 @@
 | `silentCatchRatchet.mjs`          | 静默吞错逃生口按文件冻结，只准降不准升。                                                            |
 | `mainUserFacingCopyRatchet.mjs`   | 主进程会给用户看的中文 AppError 文案只准降（改用 `userFacingError` + i18n key）。                   |
 
-保留的 `:update` 变体先验证现有基线和本次准入，拒绝新增文件、类别或计数上涨，只发布已允许项的收紧；坏表、缺表和扫描失败不会创建或修复基线，无变化时保留原字节。`normalize-keys` 没有基线或更新入口。`runTests.mjs` 是 `bun run test` 的限时逐文件测试运行器，`qualityProcess.mjs` 负责共享截止时间和进程树回收。原生安装包验收显式运行 `bun run test -- --native`；详情见 [测试说明](../../tests/README.md)。
+保留的 `:update` 变体先验证现有基线和本次准入，拒绝新增文件、类别或计数上涨，只发布已允许项的收紧；坏表、缺表和扫描失败不会创建或修复基线，无变化时保留原字节。`normalize-keys` 没有基线或更新入口。`runTests.mjs` 是 `bun run test` 的限时逐文件测试运行器，`@velaros-ai/engineering/quality` 负责共享截止时间和进程树回收。原生安装包验收显式运行 `bun run test -- --native`；详情见 [测试说明](../../tests/README.md)。
 
 CI 使用 `bun run check -- --scope source` 与 `bun run check -- --scope tests` 两个并行 job，分别运行完整源码门与完整日常回归，各沿用 240 秒预算及五分钟 job 上限。类型分区保持顺序执行，测试只执行一次。

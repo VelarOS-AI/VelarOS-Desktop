@@ -1,5 +1,5 @@
-import type { CheckRunContext } from '../../engine/plugin'
-import { toRelativePosix } from '../../engine/plugin'
+import type { CheckRunContext } from '@velaros-ai/engineering/guard/plugin'
+import { toRelativePosix } from '@velaros-ai/engineering/guard/plugin'
 
 /**
  * 内部规则统一的源文件收集器。

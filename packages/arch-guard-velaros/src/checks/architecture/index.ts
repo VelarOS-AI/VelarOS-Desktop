@@ -1,4 +1,4 @@
-import type { Check } from '../../engine/index'
+import type { Check } from '@velaros-ai/engineering/guard'
 
 import { mainBundlePlatformPackages } from './mainBundlePlatformPackages'
 import { modelRuntimeComposition } from './modelRuntimeComposition'

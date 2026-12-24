@@ -5,7 +5,11 @@ import { lstat, mkdir, mkdtemp, readFile, rename, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const HostPackages = new Set(['@velaros-ai/host-runtime', '@velaros-ai/host-build'])
+const HostPackages = new Set([
+  '@velaros-ai/host-runtime',
+  '@velaros-ai/host-build',
+  '@velaros-ai/engineering',
+])
 const platformSnapshotDirectory = 'build/runtime-packages'
 
 function platformSnapshotSpecification(snapshot, entry) {

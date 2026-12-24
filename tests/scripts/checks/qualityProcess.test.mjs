@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { qualityDeadline, runQualityProcess } from '../../../scripts/checks/qualityProcess.mjs'
+import { qualityDeadline, runQualityProcess } from '@velaros-ai/engineering/quality'
 
 const cwd = new URL('../../../', import.meta.url)
 

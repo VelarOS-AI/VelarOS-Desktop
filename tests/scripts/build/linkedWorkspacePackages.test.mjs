@@ -298,7 +298,7 @@ test('development startup checks versions in fixed GitHub release archive URLs',
   }
 })
 
-for (const id of ['host-runtime', 'host-build'])
+for (const id of ['host-runtime', 'host-build', 'engineering'])
   test(
     id + ' startup requires its installed version in both the release tag and archive',
     async (t) => {
@@ -308,9 +308,13 @@ for (const id of ['host-runtime', 'host-build'])
       const moduleRoot = join(root, 'node_modules', name)
       await mkdir(moduleRoot, { recursive: true })
       await writeFile(join(moduleRoot, 'package.json'), JSON.stringify({ name, version: '1.0.1' }))
-      if (id === 'host-build') {
+      if (id !== 'host-runtime') {
         const entry = { name, realRoot: moduleRoot }
         await mkdir(join(moduleRoot, 'lib'))
+        if (id === 'engineering') {
+          await mkdir(join(moduleRoot, 'dist'))
+          await mkdir(join(moduleRoot, 'bin'))
+        }
         await writeFile(
           join(moduleRoot, 'package.json'),
           JSON.stringify({
@@ -322,7 +326,12 @@ for (const id of ['host-runtime', 'host-build'])
         assert.equal(linkedPackageExportsReady(entry), false)
         await writeFile(join(moduleRoot, 'lib/consumer.mjs'), 'export {}')
         assert.equal(linkedPackageExportsReady(entry), true)
-        assert.ok(await linkedPackageDistFingerprint(entry))
+        const before = await linkedPackageDistFingerprint(entry)
+        assert.ok(before)
+        if (id === 'engineering') {
+          await writeFile(join(moduleRoot, 'dist/index.js'), 'export {}')
+          assert.notEqual(await linkedPackageDistFingerprint(entry), before)
+        }
       }
       const declare = (tag, version) =>
         writeFile(
@@ -348,7 +357,7 @@ for (const id of ['host-runtime', 'host-build'])
         [id + '@1.0.1', '1.0.0'],
       ]) {
         await declare(tag, version)
-        assert.throws(() => assertInstalledVelarosPackageVersions(root), /host-(?:runtime|build)/u)
+        assert.throws(() => assertInstalledVelarosPackageVersions(root), new RegExp(id, 'u'))
       }
     }
   )

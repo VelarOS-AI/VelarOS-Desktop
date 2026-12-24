@@ -46,11 +46,11 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   // arch-guard 不用基线：error 级规则对存量同样生效。
   [
     'check:architecture',
-    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard run',
+    'bun run --cwd packages/arch-guard-velaros build && bun run velaros-guard run',
   ],
   [
     'check:architecture:fix',
-    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard run --fix --log-level info',
+    'bun run --cwd packages/arch-guard-velaros build && bun run velaros-guard run --fix --log-level info',
   ],
   ['check:scripts', 'node scripts/checks/scriptPurposeComments.mjs'],
   ['check:script-contract', 'node scripts/checks/rootPackageScriptContract.mjs'],

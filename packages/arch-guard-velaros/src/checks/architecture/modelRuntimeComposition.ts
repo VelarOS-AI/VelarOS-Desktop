@@ -6,7 +6,7 @@ import {
   defineCheck,
   normalizePathSeparators,
   stripCodeComments,
-} from '../../engine/plugin'
+} from '@velaros-ai/engineering/guard/plugin'
 
 const SourceExtensions = new Set(['.ts'])
 const ModelRuntimeImportPattern =

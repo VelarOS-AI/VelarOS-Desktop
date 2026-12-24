@@ -54,7 +54,8 @@
         "@types/semver": "7.8.0",
         "@types/yauzl": "3.4.0",
         "@typescript/native": "npm:typescript@7.0.2",
-        "@velaros-ai/host-build": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/host-build%401.1.0/velaros-ai-host-build-1.1.0.tgz",
+        "@velaros-ai/engineering": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/engineering%401.1.0/velaros-ai-engineering-1.1.0.tgz",
+        "@velaros-ai/host-build": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/host-build%401.2.0/velaros-ai-host-build-1.2.0.tgz",
         "@velaros-ai/host-runtime": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/host-runtime%401.2.0/velaros-ai-host-runtime-1.2.0.tgz",
         "@velaros-ai/ui": "https://github.com/VelarOS-AI/VelarOS-UI/releases/download/v1.1.33/velaros-ai-ui-1.1.33.tgz",
         "@velaros/arch-guard-velaros": "workspace:*",
@@ -102,16 +103,12 @@
     "packages/arch-guard-velaros": {
       "name": "@velaros/arch-guard-velaros",
       "version": "0.1.0",
-      "bin": {
-        "arch-guard": "bin/arch-guard.mjs",
-      },
       "dependencies": {
-        "picomatch": "^4.0.3",
         "typescript": "^5.7.0",
       },
       "devDependencies": {
         "@types/node": "^26.4.0",
-        "@types/picomatch": "^3.0.1",
+        "@velaros-ai/engineering": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/engineering%401.1.0/velaros-ai-engineering-1.1.0.tgz",
       },
     },
     "packages/ipc": {
@@ -714,8 +711,6 @@
 
     "@types/node": ["@types/node@26.4.0", "", { "dependencies": { "undici-types": "~8.3.0" } }, "sha512-faiGnoIrLH/V8cibOMEAZ8pMw6oXqSukl29ra4mN8GdaB2ZewzeaLj+INpV5N+Z1eKWzY+IzaIZH2EIR6YZRNQ=="],
 
-    "@types/picomatch": ["@types/picomatch@3.0.2", "", {}, "sha512-n0i8TD3UDB7paoMMxA3Y65vUncFJXjcUf7lQY7YyKGl6031FNjfsLs6pdLFCy2GNFxItPJG8GvvpbZc2skH7WA=="],
-
     "@types/react": ["@types/react@19.2.18", "", { "dependencies": { "csstype": "^3.2.2" } }, "sha512-AnzbBERsrLKtk2XSfTbYRLjQPdy116Sty4q+T+Bp3IC4l6jNBvreVPAHmpq9qhXQM7CXZPjLVmGMw9sy+hxQ3w=="],
 
     "@types/react-dom": ["@types/react-dom@19.2.5", "", { "peerDependencies": { "@types/react": "^19.2.0" } }, "sha512-fMPwH9v7r/pp43yUd2/Mbiex5KouJwwR3dzHkhLREUC6764VyDsqxhAxv6OFEYR1RhjOyD1naqba8ECDBe7ZQg=="],
@@ -780,7 +775,9 @@
 
     "@velaros-ai/capabilities": ["@velaros-ai/capabilities@https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.18/velaros-ai-capabilities-1.0.18.tgz", { "dependencies": { "@codemirror/lang-python": "6.2.1", "@napi-rs/canvas": "1.0.8", "@velaros-ai/velaros": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.18/velaros-ai-velaros-1.0.18.tgz", "@xmldom/xmldom": "0.8.15", "diff": "8.0.4", "docx": "9.7.1", "exceljs": "4.4.0", "execa": "9.6.1", "gifenc": "1.0.3", "jszip": "3.10.2", "mammoth": "1.12.0", "parse5": "7.3.0", "pdf-lib": "1.17.1", "pdfjs-dist": "6.2.108", "semver": "7.8.6", "typescript": "5.9.3", "yaml": "2.9.1", "zod": "4.6.6" }, "peerDependencies": { "@types/react": "^19.0.0", "electron": ">=41.0.0", "react": "^19.0.0" }, "optionalPeers": ["@types/react", "electron", "react"] }, "sha512-CHadU8gB49JtZ9KC0yJ/UoUvpDLL1k+Ixsac6uxAy2Ai9sbAu1QWLiYMoPFIo9xPgQ8yDPGVOkWMBgilKRy3BQ=="],
 
-    "@velaros-ai/host-build": ["@velaros-ai/host-build@https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/host-build%401.1.0/velaros-ai-host-build-1.1.0.tgz", { "dependencies": { "typescript": "5.9.3" } }, "sha512-01UtEuK/gZBQXkrh0cTBuLX5q7TjxB33ySTg1ak5/g+Rp6/9qW84Od6WOaXQIn1zg5lK72yUjZWzdkMT2pLi/A=="],
+    "@velaros-ai/engineering": ["@velaros-ai/engineering@https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/engineering%401.1.0/velaros-ai-engineering-1.1.0.tgz", { "dependencies": { "picomatch": "4.0.7", "typescript": "5.9.3" }, "bin": { "velaros-guard": "bin/arch-guard.mjs" } }, "sha512-SjpmfQOfcr641APl6AmNDSgl1cp1kmDO0hqn/PFSVML1SxDZZLNxrDICOF1MSkbZ9kJiCeoUzsbM5E4uUwutAg=="],
+
+    "@velaros-ai/host-build": ["@velaros-ai/host-build@https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/host-build%401.2.0/velaros-ai-host-build-1.2.0.tgz", { "dependencies": { "typescript": "5.9.3" } }, "sha512-PYG0yazTiGH/vKJTjX8yv/uuBSw2lKHKZPkmtyfPh1F/J7Ed7PFz6FHXLUR92HTAF0oNnBURDVNeSkjF1Or7zQ=="],
 
     "@velaros-ai/host-runtime": ["@velaros-ai/host-runtime@https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/host-runtime%401.2.0/velaros-ai-host-runtime-1.2.0.tgz", { "dependencies": { "diff": "8.0.4", "extract-zip": "2.0.1", "semver": "7.7.4", "tar": "7.5.22", "yauzl": "3.4.0", "zod": "4.4.3" }, "peerDependencies": { "@velaros-ai/velaros": ">=1.0.16 <2", "electron-updater": "^6.8.9" }, "optionalPeers": ["@velaros-ai/velaros"] }, "sha512-HofdAIvoEW0U+hydmWLJTcr4hUPT/mKVnzMwXuTjFSqNi+iuCXLhJ0Ed8nJ5lTug2h7Y6N7dZfCy0vi+SqRUdw=="],
 

@@ -1,10 +1,11 @@
 // 用途：在共享时间预算内逐文件隔离运行 Desktop 回归，并记录耗时、失败和未完成用例。
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { qualityDeadline, runQualityProcess } from './qualityProcess.mjs'
+import { discoverTestFiles, runWithConcurrency } from '@velaros-ai/engineering/tests'
+import { qualityDeadline, runQualityProcess } from '@velaros-ai/engineering/quality'
 
 const repositoryRoot = fileURLToPath(new URL('../..', import.meta.url))
 const started = performance.now()
@@ -25,16 +26,6 @@ const NativeTests = new Set([
   'tests/src/renderer/features/teams/browser/teamPage.test.mjs',
 ])
 
-function collectTestFiles(directory) {
-  return readdirSync(directory, { withFileTypes: true })
-    .flatMap((entry) => {
-      const path = resolve(directory, entry.name)
-      return entry.isDirectory() ? collectTestFiles(path) : [path]
-    })
-    .filter((path) => /\.test\.(?:mjs|ts|tsx)$/u.test(path))
-    .sort()
-}
-
 function selectRunner(path) {
   const source = readFileSync(path, 'utf8')
   return /\.tsx?$/u.test(path) ||
@@ -53,7 +44,9 @@ const selectors = args
     return resolve(repositoryRoot, arg)
   })
 const matches = (path, selected) => path === selected || path.startsWith(selected + sep)
-const files = collectTestFiles(resolve(repositoryRoot, 'tests'))
+const files = (
+  await discoverTestFiles(resolve(repositoryRoot, 'tests'), /\.test\.(?:mjs|ts|tsx)$/u)
+)
   .filter((path) => {
     if (selectors.length) return selectors.some((selected) => matches(path, selected))
     return NativeTests.has(relative(repositoryRoot, path).split(sep).join('/')) === native
@@ -70,7 +63,6 @@ const controller = new AbortController()
 const stop = () => controller.abort()
 process.once('SIGINT', stop)
 process.once('SIGTERM', stop)
-let cursor = 0
 const environment = { VELAROS_CHECK_DEADLINE: String(deadline) }
 if (process.env.VELAROS_CHECK_ARCH_READY !== '1') {
   const build = await runQualityProcess(
@@ -89,26 +81,20 @@ if (process.env.VELAROS_CHECK_ARCH_READY !== '1') {
   }
 }
 
-async function worker() {
-  while (cursor < files.length && Date.now() < deadline && !controller.signal.aborted) {
-    const path = files[cursor++]
-    const runner = selectRunner(path)
-    const result = await runQualityProcess(
-      runner === 'node' ? process.execPath : process.platform === 'win32' ? 'bun.exe' : 'bun',
-      runner === 'bun' ? ['test', path] : ['--test', '--test-reporter=spec', path],
-      { cwd: repositoryRoot, deadline, signal: controller.signal, env: environment }
-    )
-    results.push({ path: relative(repositoryRoot, path).split(sep).join('/'), runner, ...result })
-    if (result.exitCode !== 0 || result.timedOut)
-      console.error(
-        `[tests] FAIL ${results.at(-1).path} (${result.durationMs}ms)\n${result.output}`
-      )
-    if (results.length % 25 === 0) console.info(`[tests] ${results.length}/${files.length}`)
-  }
-}
-
-// 每个文件仍独占进程，避免 Bun mock 串扰；原生界面集成验收显式串行运行。
-await Promise.all(Array.from({ length: native ? 1 : Math.min(4, availableParallelism()) }, worker))
+// 原生桌面验收串行运行，其他文件各用独立进程，超时或中断后保留未完成清单。
+await runWithConcurrency(files, native ? 1 : availableParallelism(), async (path) => {
+  if (Date.now() >= deadline || controller.signal.aborted) return
+  const runner = selectRunner(path)
+  const result = await runQualityProcess(
+    runner === 'node' ? process.execPath : process.platform === 'win32' ? 'bun.exe' : 'bun',
+    runner === 'bun' ? ['test', path] : ['--test', '--test-reporter=spec', path],
+    { cwd: repositoryRoot, deadline, signal: controller.signal, env: environment }
+  )
+  results.push({ path: relative(repositoryRoot, path).split(sep).join('/'), runner, ...result })
+  if (result.exitCode !== 0 || result.timedOut)
+    console.error(`[tests] FAIL ${results.at(-1).path} (${result.durationMs}ms)\n${result.output}`)
+  if (results.length % 25 === 0) console.info(`[tests] ${results.length}/${files.length}`)
+})
 process.removeListener('SIGINT', stop)
 process.removeListener('SIGTERM', stop)
 const unfinished = files.filter(

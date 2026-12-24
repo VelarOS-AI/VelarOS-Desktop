@@ -9,7 +9,7 @@ import electron from 'electron'
 import { build } from 'esbuild'
 import { createServer } from 'vite'
 
-import { qualityDeadline, runQualityProcess } from '../../../../scripts/checks/qualityProcess.mjs'
+import { qualityDeadline, runQualityProcess } from '@velaros-ai/engineering/quality'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 

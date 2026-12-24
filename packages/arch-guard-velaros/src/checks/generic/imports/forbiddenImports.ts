@@ -1,5 +1,5 @@
-import { defineCheck } from '../../../engine/plugin'
-import { extractImports } from '../../../engine/plugin'
+import { defineCheck } from '@velaros-ai/engineering/guard/plugin'
+import { extractImports } from '@velaros-ai/engineering/guard/plugin'
 import { collectSourceFilesForCheck, isStringRecord, readOption, rel } from '../_helpers'
 
 /**

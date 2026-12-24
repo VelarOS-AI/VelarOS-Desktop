@@ -1,11 +1,10 @@
 # @velaros/arch-guard-velaros
 
-VelarOS Desktop 内维护的架构检查工具，统一提供 CLI、检查引擎与全部规则。
+Desktop 维护产品规则。四仓使用同一版本的公共引擎，进程边界规则由 `@velaros-ai/engineering` 提供。
 
 ## Responsibility
 
-- `src/engine/`：配置加载、文件收集、检查执行、诊断报告、基线、自动修复，以及语言级 code-style 与重复代码规则；
-- `bin/arch-guard.mjs`：Node CLI 入口，加载本包构建出的引擎；
+- `@velaros-ai/engineering/guard` 提供 CLI、检查引擎、语言级检查、自动修复和报告器。
 - `src/paths.ts`、`src/policies.ts`：Desktop 的路径、别名、进程分层与规则选项；
 - `src/checks/architecture`、`src/checks/code-style`、`src/project`：Desktop 架构与代码规则；
 - `src/checks/generic`：读取本仓策略数据的导入、文档、i18n 与依赖版本检查。
@@ -13,15 +12,15 @@ VelarOS Desktop 内维护的架构检查工具，统一提供 CLI、检查引擎
 ## Public Imports
 
 - `@velaros/arch-guard-velaros`：默认导出 `velarosPlugin`，具名导出 `defineConfig`、`defineCheck`、`definePlugin`、`runArchGuard` 与引擎合同；
-- `@velaros/arch-guard-velaros/plugin`：编写检查所需的合同与源码分析工具；
-- `@velaros/arch-guard-velaros/checks`：通用检查集合；
-- `@velaros/arch-guard-velaros/checks/code-style`：语言级写法规则与选项工厂；
-- `@velaros/arch-guard-velaros/checks/duplication`：跨文件重复检查；
-- `@velaros/arch-guard-velaros/reporters`：文本、JSON、SARIF 与 GitHub 格式的报告器。
+- `@velaros-ai/engineering/guard/plugin`：编写检查所需的合同与源码分析工具；
+- `@velaros-ai/engineering/guard/checks`：通用检查集合；
+- `@velaros-ai/engineering/guard/checks/code-style`：语言级写法规则与选项工厂；
+- `@velaros-ai/engineering/guard/checks/duplication`：跨文件重复检查；
+- `@velaros-ai/engineering/guard/reporters`：文本、JSON、SARIF 与 GitHub 格式的报告器。
 
 ## Boundary
 
-本包是 Desktop 的私有 workspace，由根目录以 `workspace:*` 引用。引擎、CLI 和规则随 Desktop 源码共同维护，运行时依赖 TypeScript 与 picomatch；工具在普通 Node 进程中执行。根目录 `arch-guard.config.mjs` 从本包加载配置工厂与 Desktop 插件，`check:architecture` 和全量测试在运行前先构建本包。
+本包是 Desktop 的私有 workspace，由根目录以 `workspace:*` 引用。引擎和 CLI 来自根目录固定的工程包。根目录 `arch-guard.config.mjs` 装配共享进程边界和 Desktop 插件，`check:architecture` 和全量测试在运行前先构建本包。
 
 ## 检查
 
@@ -41,7 +40,7 @@ VelarOS Desktop 内维护的架构检查工具，统一提供 CLI、检查引擎
 | `docs/markdown-link-integrity`、`docs/markdown-path-lowercase` | `docs/` 里的链接都能解析、文件名小写                                                                                      |
 | `i18n/locale-key-parity`                                       | 中英文文案键与参数一致                                                                                                    |
 | `packages/dependency-version-consistency`                      | 根与本仓包对同一外部依赖声明一致的版本                                                                                    |
-| `velaros/code-style/*` 与本包的 `code-style/*`                 | 写法规则；按本地规则的默认级别执行，根配置里放宽的两条只提示                                                              |
+| `velaros/code-style/*` 与公共引擎的 `code-style/*`                 | 写法规则；按本地规则的默认级别执行，根配置里放宽的两条只提示                                                              |
 | `duplication/cross-file`                                       | 跨文件重复代码                                                                                                            |
 
 ## Usage
@@ -77,7 +76,7 @@ bun run test
 
 自动修复只处理能够保持值与求值顺序的语法形态。`??` 短路、条件字段是否存在、重复 getter/调用和显式数值转换属于行为合同，不为统一拼写合并。删除或收窄规则时同步更新反例测试，不把历史生成文本当成兼容要求。
 
-引擎回归测试在 `tests/packages/arch-guard-velaros/engine/`，涵盖 CLI、自动修复、基线、报告器与规则。构建命令编译 TypeScript，并把 `src/project/*.mjs` 一并复制到 `dist/`。
+引擎回归测试在 Platform 的 `engineering/guard-test/`，涵盖 CLI、自动修复、基线、报告器与规则。构建命令编译 TypeScript，并把 `src/project/*.mjs` 一并复制到 `dist/`。
 
 ## Temporary suppressions
 

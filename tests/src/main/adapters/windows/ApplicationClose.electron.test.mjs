@@ -8,10 +8,7 @@ import { fileURLToPath } from 'node:url'
 import electron from 'electron'
 import { build } from 'esbuild'
 
-import {
-  qualityDeadline,
-  runQualityProcess,
-} from '../../../../../scripts/checks/qualityProcess.mjs'
+import { qualityDeadline, runQualityProcess } from '@velaros-ai/engineering/quality'
 
 const repository = fileURLToPath(new URL('../../../../../', import.meta.url))
 const aliases = {

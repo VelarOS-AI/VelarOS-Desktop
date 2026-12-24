@@ -7,9 +7,9 @@ import {
   lineOf,
   snippetOf,
   walk,
-} from '../../engine/checks/code-style/index'
-import { defineCheck } from '../../engine/index'
-import type { FixContext } from '../../engine/plugin'
+} from '@velaros-ai/engineering/guard/checks/code-style'
+import { defineCheck } from '@velaros-ai/engineering/guard'
+import type { FixContext } from '@velaros-ai/engineering/guard/plugin'
 
 interface ErrorMessageConditional {
   messageArgumentText: string

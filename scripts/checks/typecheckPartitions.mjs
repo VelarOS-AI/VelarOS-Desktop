@@ -125,21 +125,7 @@ function visitQualityCalls(node) {
 visitQualityCalls(qualitySource)
 assert.equal(fullPartitionChecks, 1, '常规 check 必须恰好检查一次全部类型分区')
 
-const runnerSource = readFileSync(
-  resolve(DesktopRoot, 'scripts/typecheck/runTypecheckPartitions.mjs'),
-  'utf8'
-)
-assert.match(runnerSource, /--max-old-space-size=2048/u, '单分区必须限制为 2GB 内存')
-assert.match(runnerSource, /GOMEMLIMIT: '2GiB'/u, '原生编译器必须保留 2GB 内存目标')
-assert.match(runnerSource, /GOMAXPROCS: '2'/u, '原生编译器最多使用两个 CPU 核心')
-assert.match(
-  runnerSource,
-  /node_modules\/@typescript\/native\/bin\/tsc/u,
-  '类型检查必须优先使用项目内原生编译器'
-)
-assert.match(runnerSource, /timeout:\s*45_000/u, '单分区必须在 45 秒后停止')
-assert.match(runnerSource, /spawnSync\('nice', \['-n', '10'/u, 'POSIX 类型检查必须低优先级运行')
-
+// 编译器选择、优先级、资源参数与超时由 tests/scripts/typecheck 的进程测试验证。
 const registeredCommands = [
   ...Object.values(packageScripts),
   getFullRootScriptCommand('typecheck'),

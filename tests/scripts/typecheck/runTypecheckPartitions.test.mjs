@@ -1,7 +1,15 @@
 // 用途：用真实 runner 与独占伪编译进程核对顺序、资源环境、优先级继承和失败退出。
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  symlinkSync,
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { constants, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
@@ -12,6 +20,12 @@ const sourceDirectory = fileURLToPath(new URL('../../../scripts/typecheck/', imp
 /** 只复制真实调度器；伪编译器报告自身状态，不创建 TypeScript Program。 */
 function fixture(t, { native = true } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'velaros typecheck runner-'))
+  mkdirSync(join(root, 'node_modules/@velaros-ai'), { recursive: true })
+  symlinkSync(
+    new URL('../../../node_modules/@velaros-ai/engineering', import.meta.url),
+    join(root, 'node_modules/@velaros-ai/engineering'),
+    'junction'
+  )
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const directory = join(root, 'scripts/typecheck')
   mkdirSync(directory, { recursive: true })
@@ -179,4 +193,34 @@ test('Windows runners preserve an inherited lower priority rather than raising i
   const [event] = events
   assert.equal(event.runnerPriority, constants.priority.PRIORITY_LOW)
   assert.equal(event.priority, constants.priority.PRIORITY_LOW)
+})
+
+// 在独立进程内让子进程接口返回超时，验证真实 runner 的预算和短路行为。
+test('a timed out partition stops scheduling and exits unsuccessfully', (t) => {
+  const { root } = fixture(t)
+  const timeoutProbe = join(root, 'timeout.cjs')
+  writeFileSync(
+    timeoutProbe,
+    `
+    const {mock}=require('node:test')
+    const childProcess=require('node:child_process')
+    const assert=require('node:assert/strict')
+    const {syncBuiltinESMExports}=require('node:module')
+    const launch=mock.method(childProcess,'spawnSync',(command,args,options)=>{
+      assert.equal(options.timeout,45000)
+      return { error:Object.assign(new Error('timeout'),{code:'ETIMEDOUT'}) }
+    })
+    syncBuiltinESMExports()
+    process.on('exit',()=>assert.equal(launch.mock.callCount(),1))
+  `
+  )
+  const result = spawnSync(
+    process.execPath,
+    ['--require', timeoutProbe, join(root, 'scripts/typecheck/runTypecheckPartitions.mjs')],
+    { cwd: root, encoding: 'utf8', timeout: 5000 }
+  )
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /typecheck \[node\] stopped after 45s/u)
+  assert.doesNotMatch(result.stderr, /AssertionError/u)
+  assert.doesNotMatch(result.stdout, /node-tests|web/u)
 })

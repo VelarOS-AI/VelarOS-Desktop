@@ -23,7 +23,7 @@ const AUDIENCE_LABELS = {
 
 const PACKAGE_ROLE_HINTS = {
   'velaros-desktop': 'Electron 桌面应用根包。日常开发、构建和通用检查优先走这里的根命令。',
-  '@velaros/arch-guard-velaros': 'Desktop 内维护的架构检查 CLI、引擎与规则。',
+  '@velaros/arch-guard-velaros': 'Desktop 专属的架构检查插件。',
   '@velaros/ipc': '桌面 IPC channel、类型契约和 renderer IPC surface。',
 }
 
@@ -171,7 +171,7 @@ const ROOT_SCRIPT_METADATA = {
   'check:architecture': {
     category: CATEGORY_LABELS.architecture,
     audience: AUDIENCE_LABELS.ai,
-    summary: '构建并运行 Desktop 内维护的 arch-guard 引擎与规则。',
+    summary: '由共享引擎加载并运行 Desktop 架构规则。',
   },
   'check:architecture:fix': {
     category: CATEGORY_LABELS.architecture,
@@ -372,7 +372,7 @@ const PACKAGE_SCRIPT_OVERRIDES = {
     build: {
       category: CATEGORY_LABELS.build,
       audience: AUDIENCE_LABELS.release,
-      summary: '编译 arch-guard CLI、引擎与规则，修正 ESM 扩展名并复制项目检查模块。',
+      summary: '编译 Desktop 架构插件，修正 ESM 扩展名并复制项目检查模块。',
     },
   },
 }

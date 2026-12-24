@@ -1,4 +1,4 @@
-import { type Check, type CheckRunContext, defineCheck } from './engine/index'
+import { type Check, type CheckRunContext, defineCheck } from '@velaros-ai/engineering/guard'
 
 /**
  * VelarOS 项目架构检查适配器。

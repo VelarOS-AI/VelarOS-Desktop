@@ -6,8 +6,8 @@ import {
   lineOf,
   snippetOf,
   walk,
-} from '../../engine/checks/code-style/index'
-import { type CheckReportSection, defineCheck } from '../../engine/index'
+} from '@velaros-ai/engineering/guard/checks/code-style'
+import { type CheckReportSection, defineCheck } from '@velaros-ai/engineering/guard'
 
 const CoreUnknownJsonRecordSpecifier = '@velaros-ai/velaros/core/utils/unknownJsonRecord'
 

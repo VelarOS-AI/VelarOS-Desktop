@@ -3,7 +3,11 @@ import { resolve } from 'node:path'
 
 import ts from 'typescript'
 
-import { getPropertyNameText, parseSourceFile, unwrapExpression } from '../../../engine/plugin'
+import {
+  getPropertyNameText,
+  parseSourceFile,
+  unwrapExpression,
+} from '@velaros-ai/engineering/guard/plugin'
 
 const SharedConversationModule = '@velaros-ai/ui/conversation'
 const SharedConversationMergeExport = 'mergeConversationMessages'

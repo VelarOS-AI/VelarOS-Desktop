@@ -32,7 +32,7 @@ src/
   shared/     两端共用的产品协议、投影与错误约定
 packages/
   ipc/                 IPC 通道、请求/事件合同与产品聊天协议
-  arch-guard-velaros/  架构检查 CLI、引擎与 Desktop 规则
+  arch-guard-velaros/  Desktop 专属检查插件，公共引擎来自 Platform 工程包
 tests/        镜像被测代码路径的回归测试
 scripts/      构建、检查、开发、发布与 velar-hooks CLI
 tsconfig/     四个类型检查分区
@@ -205,6 +205,6 @@ Desktop「设置 → 权限」统一显示 Computer Use 所需的屏幕录制和
 
 Desktop 将命令台绑定到调用会话，执行和副作用登记由 `@velaros-ai/host-runtime/ConsoleModule` 处理。`ProjectChanges` 按项目相对路径归并提交记录并限制补丁体积。目标卡、实时脚本输出和终端配色来自 `@velaros-ai/ui`，产品提供动作、翻译和主题变量。每个渲染环境独立创建输出存储。
 
-归档依赖收集、Windows Node 启动器、更新验证和安装校验由独立开发依赖 `@velaros-ai/host-build` 提供。升级时在 Platform 运行 `bun scripts/release/sync-platform-consumer.mjs --consumer <产品根目录> --release-ref <版本>`，依次选用 `v1.0.18`、`host-runtime@1.2.0`、`host-build@1.1.0` 和 `ui@1.1.33`。在产品仓执行冻结安装与归档校验。
+归档依赖收集、Windows Node 启动器、更新验证和安装校验由独立开发依赖 `@velaros-ai/host-build` 提供。升级时在 Platform 运行 `bun scripts/release/sync-platform-consumer.mjs --consumer <产品根目录> --release-ref <版本>`，依次选用 `v1.0.18`、`host-runtime@1.2.0`、`host-build@1.2.0`、`engineering@1.1.0` 和 `ui@1.1.33`。在产品仓执行冻结安装与归档校验。
 
 生产构建调用 `@velaros-ai/host-build/bundleSizes` 核对主入口和首屏文件。主进程、首屏、渲染脚本、样式和最大资源的大小只作报告。`bun run scripts:run check:bundle-budget` 仍可复核本地产物。

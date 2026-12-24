@@ -6,9 +6,9 @@ import {
   lineOf,
   snippetOf,
   walk,
-} from '../../engine/checks/code-style/index'
-import { defineCheck } from '../../engine/index'
-import { planNamedImportInSource } from '../../engine/utils/ensureNamedImport'
+} from '@velaros-ai/engineering/guard/checks/code-style'
+import { defineCheck } from '@velaros-ai/engineering/guard'
+import { planNamedImportInSource } from '@velaros-ai/engineering/guard/plugin'
 
 /** 基本类型包装对象有独立身份与真值；显式转换的拼写交给实际值合同。 */
 const forbidPrimitiveWrappers = defineCheck({

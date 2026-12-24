@@ -1,22 +1,27 @@
 // 用途：从隔离仓运行真实测试入口，验证文件隔离、原生验收选择与预算耗尽的失败回执。
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { symlink, copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), 'desktop-test-runner-'))
+  await mkdir(join(root, 'node_modules/@velaros-ai'), { recursive: true })
+  await symlink(
+    new URL('../../../node_modules/@velaros-ai/engineering', import.meta.url),
+    join(root, 'node_modules/@velaros-ai/engineering'),
+    'junction'
+  )
   t.after(() => rm(root, { recursive: true, force: true }))
   await mkdir(join(root, 'scripts/checks'), { recursive: true })
   await mkdir(join(root, 'tests/scripts/conversation'), { recursive: true })
   await mkdir(join(root, 'tests/scripts/browser'), { recursive: true })
-  for (const name of ['runTests.mjs', 'qualityProcess.mjs'])
-    await copyFile(
-      new URL(`../../../scripts/checks/${name}`, import.meta.url),
-      join(root, 'scripts/checks', name)
-    )
+  await copyFile(
+    new URL('../../../scripts/checks/runTests.mjs', import.meta.url),
+    join(root, 'scripts/checks/runTests.mjs')
+  )
   const source =
     "import {test} from 'node:test'; import assert from 'node:assert/strict'; test('isolated',()=>{assert.equal(globalThis.marker,undefined); globalThis.marker=true})"
   for (const name of [

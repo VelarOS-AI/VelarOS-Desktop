@@ -1,7 +1,7 @@
 {
   "name": "@velaros/arch-guard-velaros",
   "version": "0.1.0",
-  "description": "VelarOS Desktop architecture guard: CLI, analysis engine, code-style rules and project checks.",
+  "description": "Desktop architecture checks and policy for arch-guard.",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -9,26 +9,6 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    },
-    "./plugin": {
-      "types": "./dist/engine/plugin.d.ts",
-      "import": "./dist/engine/plugin.js"
-    },
-    "./reporters": {
-      "types": "./dist/engine/reporters/index.d.ts",
-      "import": "./dist/engine/reporters/index.js"
-    },
-    "./checks": {
-      "types": "./dist/engine/checks/index.d.ts",
-      "import": "./dist/engine/checks/index.js"
-    },
-    "./checks/code-style": {
-      "types": "./dist/engine/checks/code-style/index.d.ts",
-      "import": "./dist/engine/checks/code-style/index.js"
-    },
-    "./checks/duplication": {
-      "types": "./dist/engine/checks/duplication/index.d.ts",
-      "import": "./dist/engine/checks/duplication/index.js"
     }
   },
   "scripts": {
@@ -38,14 +18,10 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "picomatch": "^4.0.3",
     "typescript": "^5.7.0"
   },
   "devDependencies": {
-    "@types/node": "^26.4.0",
-    "@types/picomatch": "^3.0.1"
-  },
-  "bin": {
-    "arch-guard": "bin/arch-guard.mjs"
+    "@velaros-ai/engineering": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/engineering%401.1.0/velaros-ai-engineering-1.1.0.tgz",
+    "@types/node": "^26.4.0"
   }
 }

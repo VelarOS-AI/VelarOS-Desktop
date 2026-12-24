@@ -6,9 +6,9 @@ import { localeKeyParity } from './checks/generic/i18n/localeKeyParity'
 import { forbiddenImports } from './checks/generic/imports/forbiddenImports'
 import { layerBoundaries } from './checks/generic/imports/layerBoundaries'
 import { dependencyVersionConsistency } from './checks/generic/packages/dependencyVersionConsistency'
-import { createCodeStyleDefaults } from './engine/checks/code-style/index'
-import { crossFileDuplication } from './engine/checks/duplication/index'
-import { defineCheck, definePlugin } from './engine/index'
+import { createCodeStyleDefaults } from '@velaros-ai/engineering/guard/checks/code-style'
+import { crossFileDuplication } from '@velaros-ai/engineering/guard/checks/duplication'
+import { defineCheck, definePlugin } from '@velaros-ai/engineering/guard'
 import { readProjectSourceAliases, toArchGuardAliases } from './project/architectureAliases.mjs'
 import { VelarosPaths } from './paths'
 import {
@@ -135,7 +135,7 @@ export {
   rendererStyles,
   sharedCoreSingleSource,
 } from './checks/architecture'
-export * from './engine/index'
+export * from '@velaros-ai/engineering/guard'
 export {
   VelarosAppSharedImplementationAllowlist,
   VelarosForbiddenImports,

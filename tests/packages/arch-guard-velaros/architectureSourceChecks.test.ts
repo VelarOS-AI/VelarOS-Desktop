@@ -6,11 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'bun:test'
 
 import { markdownLinkIntegrity } from '../../../packages/arch-guard-velaros/src/checks/generic/docs/markdownLinkIntegrity'
-import {
-  type Check,
-  definePlugin,
-  runArchGuard,
-} from '../../../packages/arch-guard-velaros/src/engine'
+import { type Check, definePlugin, runArchGuard } from '@velaros-ai/engineering/guard'
 import velaros from '../../../packages/arch-guard-velaros/src/index'
 
 describe('architecture source checks', () => {

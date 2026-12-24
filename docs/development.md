@@ -47,7 +47,7 @@ PPTX 预览统一使用官方 `@file-viewer/*@3.3.7` 发行包。Chromium 回归
 开发版应用数据根是仓库的 `.velaros/data`；账号存储由 `VELAROS_SHARED_DATA_ROOT` 独立决定，默认与同机其他实例共享。隔离测试须同时设置 `VELAROS_DATA_ROOT`、`VELAROS_SHARED_DATA_ROOT` 和 `VELAR_HOOKS_PORT=0`，避免使用真实账号及占用中的 Hook 端口。再次 `bun run dev` 会先结束已有的开发版。
 停止或替换开发实例时先向 Electron 主进程发送退出信号，保留 renderer 完成同步保存；主进程退出后回收残余子进程，超过 5 秒才强制结束进程组。
 
-架构检查工具在 `packages/arch-guard-velaros` 内维护，包含 CLI、检查引擎与 Desktop 规则；根目录通过 `workspace:*` 使用它。独立运行 `check:architecture` 或 `bun run test` 会先构建该包；`check` 共用一次构建。
+`@velaros-ai/engineering` 提供 CLI、检查引擎、宿主边界、质量调度、测试隔离与类型分区执行器。`packages/arch-guard-velaros` 通过 `workspace:*` 提供 Desktop 产品规则。独立运行 `check:architecture` 或 `bun run test` 会先构建该包；`check` 共用一次构建。
 
 ## 测试
 

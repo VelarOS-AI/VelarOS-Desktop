@@ -72,7 +72,7 @@ const VelarosLayerRules: Readonly<Record<string, { cannotImport: readonly string
 /**
  * code-style 规则集在本仓的扫描面坐标。
  *
- * 规则本体在本包的 `src/engine/checks/code-style` 维护（判据与仓库无关），
+ * 规则本体在 `@velaros-ai/engineering/guard/checks/code-style` 维护（判据与仓库无关），
  * 「扫哪些目录、豁免哪些文件」这类仓库坐标一律在这里声明，经 plugin defaults 注入。
  */
 const VelarosCodeStyleScanRoots: readonly string[] = ['src', 'packages']

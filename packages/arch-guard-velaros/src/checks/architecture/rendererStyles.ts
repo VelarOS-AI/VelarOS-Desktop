@@ -3,8 +3,8 @@ import { basename, dirname, resolve } from 'node:path'
 
 import ts from 'typescript'
 
-import { defineCheck } from '../../engine/plugin'
-import { collectFiles, isInsideDirectory } from '../../engine/plugin'
+import { defineCheck } from '@velaros-ai/engineering/guard/plugin'
+import { collectFiles, isInsideDirectory } from '@velaros-ai/engineering/guard/plugin'
 import { VelarosPaths } from '../../paths'
 import { VelarosNoTailwindMarker } from '../../policies'
 

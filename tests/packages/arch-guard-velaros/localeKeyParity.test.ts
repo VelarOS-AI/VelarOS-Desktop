@@ -6,7 +6,7 @@ import { afterEach, describe, expect, test } from 'bun:test'
 
 import { readLocaleMessageLeaves } from '../../../packages/arch-guard-velaros/src/checks/generic/i18n/_locale'
 import { localeKeyParity } from '../../../packages/arch-guard-velaros/src/checks/generic/i18n/localeKeyParity'
-import { definePlugin, runArchGuard } from '../../../packages/arch-guard-velaros/src/engine'
+import { definePlugin, runArchGuard } from '@velaros-ai/engineering/guard'
 
 const temporaryDirectories: string[] = []
 

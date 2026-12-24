@@ -12,15 +12,11 @@ import * as core from '@velaros-ai/velaros/core'
 
 import { canonicalUnknownJsonRecord } from '../../../packages/arch-guard-velaros/src/checks/code-style/canonicalUnknownJsonRecord'
 import { forbidPrimitiveWrappers } from '../../../packages/arch-guard-velaros/src/checks/code-style/forbidPrimitiveWrappers'
-import {
-  type Check,
-  definePlugin,
-  runArchGuard,
-} from '../../../packages/arch-guard-velaros/src/engine'
+import { type Check, definePlugin, runArchGuard } from '@velaros-ai/engineering/guard'
 import {
   codeStyleChecks,
   createCodeStyleDefaults,
-} from '../../../packages/arch-guard-velaros/src/engine/checks/code-style'
+} from '@velaros-ai/engineering/guard/checks/code-style'
 
 const temporaryDirectories: string[] = []
 
