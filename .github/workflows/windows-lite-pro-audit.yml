@@ -1,0 +1,67 @@
+name: Windows Lite and Pro package audit
+
+on:
+  push:
+    branches: [ci/windows-lite-pro-node-audit]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    env:
+      CI: 'true'
+      HUSKY: '0'
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      VELAROS_DESKTOP_UPDATES: core
+      VELAROS_DESKTOP_UPDATE_CHANNEL: stable
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Preserve source line endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24.22.0'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Use Windows native archive tools
+        shell: pwsh
+        run: |
+          $archiveTools = Join-Path $env:RUNNER_TEMP 'native-archive-tools'
+          New-Item -ItemType Directory -Path $archiveTools -Force | Out-Null
+          Copy-Item -LiteralPath "$env:WINDIR\System32\tar.exe" -Destination (Join-Path $archiveTools 'tar.exe')
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value $archiveTools
+      - name: Verify and install pinned dependencies
+        run: |
+          node scripts/publishing/platformSnapshot.mjs
+          bun install --frozen-lockfile
+          node scripts/publishing/platformSnapshot.mjs --installed
+      - name: Build candidate Lite and Pro and shared update
+        run: bun run scripts:run package:win:both
+      - name: Verify launch and Feature upgrades from candidate media
+        env:
+          VELAROS_TEST_DESKTOP_MEDIA: artifacts/desktop
+        run: |
+          node scripts/build/verifyNativeLaunch.mjs
+          bun test ./tests/scripts/publishing/nativeDesktopMedia.test.ts
+      - name: Retain candidate media
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: windows-lite-pro-candidate
+          path: |
+            artifacts/desktop/*.exe
+            artifacts/desktop/*.zip
+            artifacts/desktop/*.yml
+          compression-level: 0
+          if-no-files-found: warn
