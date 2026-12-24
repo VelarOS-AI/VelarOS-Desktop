@@ -64,8 +64,8 @@
     "@types/semver": "7.8.0",
     "@types/yauzl": "3.4.0",
     "@typescript/native": "npm:typescript@7.0.2",
-    "@velaros-ai/host-runtime": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/host-runtime%401.1.0/velaros-ai-host-runtime-1.1.0.tgz",
-    "@velaros-ai/ui": "https://github.com/VelarOS-AI/VelarOS-UI/releases/download/v1.1.32/velaros-ai-ui-1.1.32.tgz",
+    "@velaros-ai/host-runtime": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/host-runtime%401.2.0/velaros-ai-host-runtime-1.2.0.tgz",
+    "@velaros-ai/ui": "https://github.com/VelarOS-AI/VelarOS-UI/releases/download/v1.1.33/velaros-ai-ui-1.1.33.tgz",
     "@velaros/arch-guard-velaros": "workspace:*",
     "@velaros/ipc": "workspace:*",
     "@vitejs/plugin-react": "^6.1.1",
@@ -97,7 +97,8 @@
     "use-sync-external-store": "^1.6.0",
     "vite": "^8.2.2",
     "yauzl": "3.4.0",
-    "zustand": "^5.0.15"
+    "zustand": "^5.0.15",
+    "@velaros-ai/host-build": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/host-build%401.0.0/velaros-ai-host-build-1.0.0.tgz"
   },
   "dependencies": {
     "@lydell/node-pty": "1.2.0-beta.15",
@@ -111,8 +112,8 @@
     "tar": "7.5.22",
     "typescript": "^5.7.0",
     "zod": "4.4.3",
-    "@velaros-ai/velaros": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.17/velaros-ai-velaros-1.0.17.tgz",
-    "@velaros-ai/capabilities": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.17/velaros-ai-capabilities-1.0.17.tgz"
+    "@velaros-ai/velaros": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.18/velaros-ai-velaros-1.0.18.tgz",
+    "@velaros-ai/capabilities": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.18/velaros-ai-capabilities-1.0.18.tgz"
   },
   "workspaces": [
     "packages/*"

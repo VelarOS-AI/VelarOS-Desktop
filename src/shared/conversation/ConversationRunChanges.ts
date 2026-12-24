@@ -1,3 +1,4 @@
+import { ProjectChangeLimits } from '@velaros-ai/host-runtime/ProjectLimits'
 import {
   isArray,
   isBoolean,
@@ -64,14 +65,7 @@ export interface ConversationRunChangesProjection extends ConversationRunChanges
 
 /** 清单与补丁都有界：一次格式化全仓之类的大改动也撑不爆恢复日志与会话记录。 */
 export const ConversationRunChangesLimits = Object.freeze({
-  files: 1000,
-  pathChars: 4096,
-  /** 最多给这么多个文件带补丁，按清单顺序。 */
-  patchFiles: 200,
-  /** 单个文件的增删行数超过它就不带补丁。 */
-  patchLinesPerFile: 4000,
-  patchCharsPerFile: 256 * 1024,
-  patchCharsTotal: 1024 * 1024,
+  ...ProjectChangeLimits,
   /** 补丁引用只是两段标识，比路径上限小得多。 */
   patchRefChars: 200,
   errorChars: 500,

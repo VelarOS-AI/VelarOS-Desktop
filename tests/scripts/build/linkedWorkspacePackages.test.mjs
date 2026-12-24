@@ -298,35 +298,57 @@ test('development startup checks versions in fixed GitHub release archive URLs',
   }
 })
 
-test('host runtime startup requires its installed version in both the release tag and archive', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'desktop-host-version-'))
-  t.after(() => rm(root, { recursive: true, force: true }))
-  const name = '@velaros-ai/host-runtime'
-  const moduleRoot = join(root, 'node_modules', name)
-  await mkdir(moduleRoot, { recursive: true })
-  await writeFile(join(moduleRoot, 'package.json'), JSON.stringify({ name, version: '1.0.1' }))
-  const declare = (tag, version) =>
-    writeFile(
-      join(root, 'package.json'),
-      JSON.stringify({
-        devDependencies: {
-          [name]:
-            'https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/' +
-            encodeURIComponent(tag) +
-            '/velaros-ai-host-runtime-' +
-            version +
-            '.tgz',
-        },
-      })
-    )
-  await declare('host-runtime@1.0.1', '1.0.1')
-  assert.doesNotThrow(() => assertInstalledVelarosPackageVersions(root))
-  for (const [tag, version] of [
-    ['v1.0.1', '1.0.1'],
-    ['host-runtime@1.0.0', '1.0.1'],
-    ['host-runtime@1.0.1', '1.0.0'],
-  ]) {
-    await declare(tag, version)
-    assert.throws(() => assertInstalledVelarosPackageVersions(root), /host-runtime/u)
-  }
-})
+for (const id of ['host-runtime', 'host-build'])
+  test(
+    id + ' startup requires its installed version in both the release tag and archive',
+    async (t) => {
+      const root = await mkdtemp(join(tmpdir(), 'desktop-host-version-'))
+      t.after(() => rm(root, { recursive: true, force: true }))
+      const name = '@velaros-ai/' + id
+      const moduleRoot = join(root, 'node_modules', name)
+      await mkdir(moduleRoot, { recursive: true })
+      await writeFile(join(moduleRoot, 'package.json'), JSON.stringify({ name, version: '1.0.1' }))
+      if (id === 'host-build') {
+        const entry = { name, realRoot: moduleRoot }
+        await mkdir(join(moduleRoot, 'lib'))
+        await writeFile(
+          join(moduleRoot, 'package.json'),
+          JSON.stringify({
+            name,
+            version: '1.0.1',
+            exports: { './consumer': './lib/consumer.mjs' },
+          })
+        )
+        assert.equal(linkedPackageExportsReady(entry), false)
+        await writeFile(join(moduleRoot, 'lib/consumer.mjs'), 'export {}')
+        assert.equal(linkedPackageExportsReady(entry), true)
+        assert.ok(await linkedPackageDistFingerprint(entry))
+      }
+      const declare = (tag, version) =>
+        writeFile(
+          join(root, 'package.json'),
+          JSON.stringify({
+            devDependencies: {
+              [name]:
+                'https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/' +
+                encodeURIComponent(tag) +
+                '/velaros-ai-' +
+                id +
+                '-' +
+                version +
+                '.tgz',
+            },
+          })
+        )
+      await declare(id + '@1.0.1', '1.0.1')
+      assert.doesNotThrow(() => assertInstalledVelarosPackageVersions(root))
+      for (const [tag, version] of [
+        ['v1.0.1', '1.0.1'],
+        [id + '@1.0.0', '1.0.1'],
+        [id + '@1.0.1', '1.0.0'],
+      ]) {
+        await declare(tag, version)
+        assert.throws(() => assertInstalledVelarosPackageVersions(root), /host-(?:runtime|build)/u)
+      }
+    }
+  )

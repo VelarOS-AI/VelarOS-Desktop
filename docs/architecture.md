@@ -202,3 +202,7 @@ Desktop「设置 → 权限」统一显示 Computer Use 所需的屏幕录制和
 产品改进数据按同意状态与登录身份分层：未登录只发送基础使用时长，登录且同意后记录当前 ScriptAct 追踪的数字指标；具体字段、去重与口径见 [产品使用指标](./product-analytics.md)。
 
 本轮代码简化的范围、保留理由和验证边界见[简化排查记录](cleanup-audit.md)。
+
+Desktop 将命令台绑定到调用会话，执行和副作用登记由 `@velaros-ai/host-runtime/ConsoleModule` 处理。`ProjectChanges` 按项目相对路径归并提交记录并限制补丁体积。目标卡、实时脚本输出和终端配色来自 `@velaros-ai/ui`，产品提供动作、翻译和主题变量。每个渲染环境独立创建输出存储。
+
+归档依赖收集、Windows Node 启动器、更新验证和安装校验由独立开发依赖 `@velaros-ai/host-build` 提供。升级时在 Platform 运行 `bun scripts/release/sync-platform-consumer.mjs --consumer <产品根目录> --release-ref <版本>`，依次选用 `v1.0.18`、`host-runtime@1.2.0`、`host-build@1.0.0` 和 `ui@1.1.33`。在产品仓执行冻结安装与归档校验。

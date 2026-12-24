@@ -69,13 +69,19 @@ function listDesktopManifestRoots(desktopRoot) {
  */
 function installedVersionSatisfiesSpec(name, version, spec) {
   const normalizedSpec = spec.trim()
-  if (name === '@velaros-ai/host-runtime' && normalizedSpec.startsWith('https:')) {
-    const tag = encodeURIComponent('host-runtime@' + version)
+  if (
+    ['@velaros-ai/host-runtime', '@velaros-ai/host-build'].includes(name) &&
+    normalizedSpec.startsWith('https:')
+  ) {
+    const id = name.slice('@velaros-ai/'.length)
+    const tag = encodeURIComponent(id + '@' + version)
     return (
       normalizedSpec ===
       'https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/' +
         tag +
-        '/velaros-ai-host-runtime-' +
+        '/velaros-ai-' +
+        id +
+        '-' +
         version +
         '.tgz'
     )
@@ -138,7 +144,7 @@ function assertInstalledVelarosPackageVersions(desktopRoot) {
 
 function collectExportTargets(value, targets = []) {
   if (typeof value === 'string') {
-    if (/^\.\/(?:dist|modules)\//u.test(value) && !value.includes('*')) targets.push(value)
+    if (/^\.\/(?:dist|modules|lib)\//u.test(value) && !value.includes('*')) targets.push(value)
     return targets
   }
   if (Array.isArray(value)) {
@@ -165,6 +171,7 @@ function linkedPackageExportsReady(entry) {
 
 /** 统一发行包还将内嵌 Script、Core 等子路径发布在 modules 下；两处产物共同构成快照。 */
 function packageOutputDirectories(entry) {
+  if (entry.name === '@velaros-ai/host-build') return ['lib']
   return existsSync(resolve(entry.realRoot, 'modules')) ? ['dist', 'modules'] : ['dist']
 }
 

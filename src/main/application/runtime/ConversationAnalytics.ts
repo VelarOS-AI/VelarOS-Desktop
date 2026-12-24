@@ -3,7 +3,7 @@ import { VelarFeaturesModule } from '@velaros-ai/capabilities/features'
 import type { ActExecutionSummary, ActTurnTrace } from '@velaros-ai/velaros/contracts'
 import { isFiniteNumber } from '@velaros-ai/velaros/core'
 
-import { AgentConsoleCapability } from '../../domain/rules/AgentConsoleCapability'
+import { AgentConsoleCapability } from '@velaros-ai/host-runtime/ConsoleCapability'
 import { emptySnapshot } from '../../domain/rules/AnalyticsRules'
 import type {
   CounterName,

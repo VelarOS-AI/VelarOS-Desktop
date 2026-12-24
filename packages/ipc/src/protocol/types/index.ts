@@ -283,14 +283,6 @@ export interface ActiveContextArtifact {
   updatedAt: number
 }
 
-export type ChatGoalLifecycleAction =
-  | 'resume'
-  | 'pause'
-  | 'block'
-  | 'complete'
-  | 'cancel'
-  | 'remove'
-
 export interface ChatUpdateGoalLifecycleResponse {
   goal: ActiveContextArtifact
 }

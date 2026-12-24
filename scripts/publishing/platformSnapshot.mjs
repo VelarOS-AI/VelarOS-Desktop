@@ -1,12 +1,11 @@
 // 用途：准备并核对本机发布使用的 Platform 固定依赖快照。
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { lstat, mkdir, mkdtemp, readFile, realpath, rename, rm } from 'node:fs/promises'
-import { createRequire } from 'node:module'
+import { lstat, mkdir, mkdtemp, readFile, rename, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const HostRuntime = '@velaros-ai/host-runtime'
+const HostPackages = new Set(['@velaros-ai/host-runtime', '@velaros-ai/host-build'])
 const platformSnapshotDirectory = 'build/runtime-packages'
 
 function platformSnapshotSpecification(snapshot, entry) {
@@ -61,12 +60,13 @@ async function readPlatformSnapshot(root) {
       names.has(entry.name)
     )
       throw new Error(`Invalid Platform snapshot package: ${entry.name}`)
-    if (entry.name === HostRuntime || Object.hasOwn(entry, 'source')) {
-      const host = entry.name === HostRuntime
+    if (HostPackages.has(entry.name) || Object.hasOwn(entry, 'source')) {
+      const host = HostPackages.has(entry.name)
       if (
         (!host && entry.name !== '@velaros-ai/ui') ||
         entry.source?.repository !== (host ? snapshot.repository : 'VelarOS-AI/VelarOS-UI') ||
-        entry.source.tag !== (host ? 'host-runtime@' : 'v') + entry.version ||
+        entry.source.tag !==
+          (host ? entry.name.slice('@velaros-ai/'.length) + '@' : 'v') + entry.version ||
         !/^[a-f0-9]{40}$/u.test(entry.source.sourceCommit ?? '')
       )
         throw new Error('Invalid dependency snapshot source: ' + entry.name)
@@ -149,61 +149,8 @@ export async function verifyInstalledPlatform(root, snapshot) {
   )
   if (lock.error) throw new Error('bun.lock 无法解析')
   verifyPlatformSnapshotLock(snapshot, lock.config)
-  const modules = await realpath(path.join(root, 'node_modules'))
-  const base = '@velaros-ai/velaros'
-  const capabilities = '@velaros-ai/capabilities'
-  const resolve = createRequire(path.join(root, 'package.json')).resolve
-  const baseEntry = snapshot.packages.find((item) => item.name === base)
-  if (
-    !baseEntry ||
-    snapshot.packages.find((item) => item.name === capabilities)?.version !== baseEntry.version
-  )
-    throw new Error('Platform base and capabilities must use the same release')
-  const baseFile = resolve(base + '/package.json')
-  const capabilityFile = resolve(capabilities + '/package.json')
-  const ipc = createRequire(path.join(root, 'packages/ipc/package.json'))
-  if (
-    ipc.resolve(base + '/package.json') !== baseFile ||
-    ipc.resolve(capabilities + '/package.json') !== capabilityFile
-  )
-    throw new Error('IPC and Desktop must load the same Platform packages')
-  if (createRequire(capabilityFile).resolve(base + '/package.json') !== baseFile)
-    throw new Error('Capabilities and host must load the same Platform instance')
-  const entries = [
-    [base, '.'],
-    [capabilities, './sessions'],
-    [HostRuntime, './ConversationExecution'],
-    [HostRuntime, './macCoreUpdateReuse.mjs'],
-    [HostRuntime, './desktop/windows-update.cjs'],
-    [HostRuntime, './desktop/windows-maintenance.ps1'],
-  ]
-  for (const [name, key] of entries) {
-    const file = resolve(name + '/package.json')
-    const entry = snapshot.packages.find((item) => item.name === name)
-    if (!entry || !(await realpath(file)).startsWith(modules + path.sep))
-      throw new Error('Unverified Platform installation or local link: ' + name)
-    const archive = path.join(root, platformSnapshotDirectory, entry.sha256, entry.fileName)
-    const manifest = JSON.parse(await readFile(file, 'utf8'))
-    const exported = manifest.exports?.[key]
-    const target = typeof exported === 'string' ? exported : exported?.import
-    if (name === HostRuntime && createRequire(file).resolve(base + '/package.json') !== baseFile)
-      throw new Error('Host runtime must share the application Platform instance')
-    if (!target?.startsWith('./dist/'))
-      throw new Error('Missing Platform export: ' + name + ' ' + key)
-    const packed = execFileSync(
-      'tar',
-      ['-xOf', path.basename(archive), 'package/' + target.slice(2)],
-      {
-        cwd: path.dirname(archive),
-      }
-    )
-    if (
-      manifest.name !== name ||
-      manifest.version !== entry.version ||
-      !packed.equals(await readFile(path.resolve(path.dirname(file), target)))
-    )
-      throw new Error('Installed Platform differs from verified snapshot: ' + name)
-  }
+  const { verifyInstalledPlatformPackages } = await import('@velaros-ai/host-build/snapshot')
+  await verifyInstalledPlatformPackages(root, snapshot, { product: 'desktop', ipcPackage: true })
   // 真实包入口必须能加载；同名同版本也可能缺少当前客户端依赖的行为。
   execFileSync(
     process.execPath,

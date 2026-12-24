@@ -5,7 +5,7 @@ import { VelarCodeModule } from '@velaros-ai/capabilities/project/contracts'
 import type { ActExecutionSummary, ActTurnTrace } from '@velaros-ai/velaros/contracts'
 
 import { ConversationAnalytics } from '@main/application/runtime/ConversationAnalytics'
-import { AgentConsoleCapability } from '@main/domain/rules/AgentConsoleCapability'
+import { AgentConsoleCapability } from '@velaros-ai/host-runtime/ConsoleCapability'
 
 function trace(
   executions: ActExecutionSummary[],

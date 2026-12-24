@@ -1,15 +1,16 @@
 import { isAbsolute, normalize, relative, sep } from 'node:path'
 
-import { formatPatch, parsePatch } from 'diff'
+import {
+  ProjectChanges,
+  type ProjectReceipt as Commit,
+} from '@velaros-ai/host-runtime/ProjectChanges'
 
 import { runtimeReports } from '@velaros-ai/velaros'
 import type { ActTracePage, ActTraceQuery, RuntimeSessionBinding } from '@velaros-ai/velaros'
-import { isFiniteNumber, isPlainObject, Log } from '@velaros-ai/velaros/core'
+import { Log } from '@velaros-ai/velaros/core'
 
 import {
-  ConversationRunChangesLimits as Limits,
   type ConversationRunChangesProjection,
-  type ConversationRunFileChange,
   type ProjectRunChanges,
 } from '../../../shared/conversation/ConversationRunChanges'
 
@@ -17,18 +18,6 @@ import {
 type TraceReader = (query: ActTraceQuery) => Promise<ActTracePage>
 type Invocation = ActTracePage['turns'][number]['invocations'][number]
 type BoundRoot = { root: string; rootPath: string }
-interface Commit {
-  key: string
-  transactionKey: string
-  root: string
-  paths: string[]
-  diff: string
-  patchOmitted: boolean
-  oldRevisions: Record<string, unknown>
-  newRevisions: Record<string, unknown>
-  fileStats: Record<string, { additions: number; deletions: number }>
-}
-
 /** 跟踪本轮主任务和子任务的项目提交回执。 */
 export interface ConversationRunChangesTrack {
   ready(
@@ -109,7 +98,7 @@ class RunChanges implements ConversationRunChangesTrack {
       const records = await readInvocations(read, this.sessionId, this.cursors, true)
       signal.throwIfAborted()
       for (const { sessionId, invocation } of records) {
-        const commit = readCommit(sessionId, invocation)
+        const commit = runtimeReports.readProjectCommitReceipt(sessionId, invocation)
         if (commit && this.bindingFor(commit.root))
           this.previousTransactions.add(commit.transactionKey)
         else this.previousInvocations.add(`${sessionId}:${invocation.id}`)
@@ -137,7 +126,7 @@ class RunChanges implements ConversationRunChangesTrack {
       )
       const commits = new Map(this.commits.map((commit) => [commit.key, commit]))
       for (const { sessionId, invocation } of records) {
-        const commit = readCommit(sessionId, invocation)
+        const commit = runtimeReports.readProjectCommitReceipt(sessionId, invocation)
         if (commit && !this.previousInvocations.has(commit.key) && this.bindingFor(commit.root))
           commits.set(commit.key, commit)
       }
@@ -161,76 +150,15 @@ class RunChanges implements ConversationRunChangesTrack {
         { root, files: [], omittedFiles: 0, error: this.error },
       ])
     )
-    const files = new Map<string, ConversationRunFileChange>()
+    const changes = new ProjectChanges()
+    const { files, omittedFiles } = changes
     const seen = new Set(this.previousTransactions)
-    const omittedFiles = new Set<string>()
-    const patchedFiles = new Set<string>()
-    let patchChars = 0
     for (const commit of this.commits) {
       // 重试可能有新调用号，同一事务在本轮和历史记录中只计一次。
       if (seen.has(commit.transactionKey)) continue
       seen.add(commit.transactionKey)
       const { root, prefix } = this.bindingFor(commit.root)!
-      const patches = splitPatches(commit.patchOmitted ? '' : commit.diff, prefix)
-      // 统计与版本键沿用回执原路径，卡片身份和打开路径相对于绑定根。
-      for (const local of commit.paths) {
-        const path = prefix + local
-        if (!safePath(local) || !safePath(path)) continue
-        const key = `${root}\0${path}`
-        let file = files.get(key)
-        const isFirstChange = !file
-        if (!file) {
-          if (files.size >= Limits.files) {
-            omittedFiles.add(key)
-            continue
-          }
-          file = {
-            root,
-            path,
-            status: 'modified',
-            additions: 0,
-            deletions: 0,
-            binary: false,
-            patches: [],
-            patchOmitted: false,
-            statsOmitted: false,
-          }
-          files.set(key, file)
-        }
-        const filePatches = patches.get(local) ?? []
-        // 状态与行数规则由平台统一实现；多次操作不伪装为首尾净状态。
-        runtimeReports.mergeCommitFile(file, {
-          firstChange: isFirstChange,
-          added: local in commit.newRevisions && !(local in commit.oldRevisions),
-          deleted: commit.newRevisions[local] === 'deleted',
-          patchOmitted: commit.patchOmitted,
-          stats: commit.fileStats[local],
-          patches: filePatches,
-          hasPatchText: filePatches.length > 0,
-        })
-        let filePatchChars = file.patches.reduce((total, patch) => total + patch.length, 0)
-        if (file.additions + file.deletions > Limits.patchLinesPerFile) {
-          patchChars -= filePatchChars
-          file.patches = []
-          patchedFiles.delete(key)
-          file.patchOmitted = true
-          continue
-        }
-        for (const patch of filePatches) {
-          if (
-            filePatchChars + patch.text.length > Limits.patchCharsPerFile ||
-            patchChars + patch.text.length > Limits.patchCharsTotal ||
-            (!patchedFiles.has(key) && patchedFiles.size >= Limits.patchFiles)
-          ) {
-            file.patchOmitted = true
-            continue
-          }
-          file.patches.push(patch.text)
-          patchedFiles.add(key)
-          filePatchChars += patch.text.length
-          patchChars += patch.text.length
-        }
-      }
+      changes.add(root, prefix, commit.paths, commit.patchOmitted ? '' : commit.diff, commit)
     }
     for (const file of files.values()) groups.get(file.root)!.files.push(file)
     for (const key of omittedFiles) groups.get(key.split('\0')[0]!)!.omittedFiles++
@@ -271,70 +199,7 @@ async function readInvocations(
 }
 
 /** 优先用完整领域回执；正文被裁剪时只读 Runtime 从同一诊断提取的独立提交事实。 */
-function readCommit(sessionId: string, invocation: Invocation): Nullable<Commit> {
-  // 回执字段口径由平台统一实现；两条路径（裁剪摘要 / 完整正文）都在那里校验。
-  return runtimeReports.readProjectCommitReceipt(sessionId, invocation)
-}
-
 function rootKey(root: string): string {
   const value = normalize(root)
   return process.platform === 'win32' ? value.toLowerCase() : value
-}
-
-/** 行数独立于补丁正文保存；无完整统计的历史回执继续使用实际补丁。 */
-function readFileStats(value: unknown): Commit['fileStats'] {
-  if (!isPlainObject(value)) return {}
-  return Object.fromEntries(
-    Object.entries(value).flatMap(([path, stats]) => {
-      if (
-        !isPlainObject(stats) ||
-        !isFiniteNumber(stats.additions) ||
-        !Number.isSafeInteger(stats.additions) ||
-        stats.additions < 0 ||
-        !isFiniteNumber(stats.deletions) ||
-        !Number.isSafeInteger(stats.deletions) ||
-        stats.deletions < 0
-      )
-        return []
-      return [[path, { additions: stats.additions, deletions: stats.deletions }]]
-    })
-  )
-}
-function safePath(path: string): boolean {
-  return (
-    Boolean(path) &&
-    path.length <= Limits.pathChars &&
-    !isAbsolute(path) &&
-    !path.includes('\\') &&
-    !path.split('/').includes('..') &&
-    !path.includes('\0')
-  )
-}
-function splitPatches(
-  diff: string,
-  prefix: string
-): Map<string, Array<{ text: string; additions: number; deletions: number }>> {
-  const result = new Map<string, Array<{ text: string; additions: number; deletions: number }>>()
-  if (!diff) return result
-  try {
-    for (const patch of parsePatch(diff)) {
-      const path = patch.newFileName?.replace(/^b\//u, '')
-      if (!path || !safePath(path)) continue
-      if (prefix) {
-        if (patch.oldFileName === 'a/' + path) patch.oldFileName = 'a/' + prefix + path
-        patch.newFileName = 'b/' + prefix + path
-      }
-      const lines = patch.hunks.flatMap((hunk) => hunk.lines)
-      const parts = result.get(path) ?? []
-      parts.push({
-        text: formatPatch(patch),
-        additions: lines.filter((line) => line.startsWith('+')).length,
-        deletions: lines.filter((line) => line.startsWith('-')).length,
-      })
-      result.set(path, parts)
-    }
-  } catch (error) {
-    log.caught('受控事务补丁无法解析，保留提交文件身份', error)
-  }
-  return result
 }
