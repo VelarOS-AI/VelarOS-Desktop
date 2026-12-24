@@ -326,6 +326,8 @@ Linux 使用相同 staged/finalize 合同，把 `package:win:both` 与 win32-x64
 
 两份 YAML 的顶层 `files`、`path` 和 `sha512` 保留各自完整包的兜底，Windows 还列出完整更新 ZIP。`velarosCore.profile` 标识本规格，`url`、`seedId`、`size` 和 `sha512` 指向同一平台的共享 core。原生 stage 会读磁盘实物核对这些字段，签名目录为每份 YAML 单独记录 SHA-256。
 
+macOS 的配对 YAML 还携带 `velarosCoreReuse`。这份清单从最终核心 ZIP 读取 Electron 框架与原生模块所在的压缩区间和摘要，随现有 YAML 一起验证，无需新增发布资产。
+
 客户端用相同的 `product=desktop`、`profile` 与 `channel` 订阅 `/v1/releases/events` 和读取 `/v1/releases/current`。某一规格被激活后，只触发该规格的订阅。客户端核对 Cloud 已验证的目录与本机种子后选择共享核心包。无法复用种子时，原生更新器读取本规格 YAML 的原始完整更新。稳定渠道从 GitHub 恢复下载时，两版均使用 `desktop-v<version>`。
 
 ### 汇总与恢复

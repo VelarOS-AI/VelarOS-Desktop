@@ -6,12 +6,13 @@ import { copyFile, readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import yaml from 'js-yaml'
 import { coreArtifactName, nativeArtifacts, releaseMetadataName } from './desktopProfile.mjs'
+import { readMacCoreUpdateReuse } from './macCoreUpdateReuse.mjs'
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
 
 async function pairWithFullRelease(
   { profile, seedId: fullSeedId, attestationsPath },
-  { releaseDirectory, platform, arch, version, seedId, record, coreSha256 }
+  { releaseDirectory, platform, arch, version, seedId, record, coreSha256, coreReuse }
 ) {
   assert.equal(fullSeedId, seedId, `${profile} 完整包和核心包的目标 seed 必须一致`)
   const { installer, update, metadata } = nativeArtifacts(platform, arch, version, profile)
@@ -30,7 +31,11 @@ async function pairWithFullRelease(
   )
   const name = releaseMetadataName(metadata, version, profile, 'core')
   const bytes = yaml.dump(
-    { ...full, velarosCore: { profile, seedId, ...record } },
+    {
+      ...full,
+      velarosCore: { profile, seedId, ...record },
+      ...(coreReuse ? { velarosCoreReuse: coreReuse } : {}),
+    },
     { lineWidth: -1 }
   )
   const files = [{ path: join(releaseDirectory, name), bytes }]
@@ -85,6 +90,7 @@ export async function finalizeCoreUpdate({
     seedId,
     record,
     coreSha256: catalogHash.digest('hex'),
+    coreReuse: platform === 'darwin' ? await readMacCoreUpdateReuse(path) : undefined,
   }
   // 两份原始 metadata 与 seed 都已匹配才写入配对结果，保留完整包快照可供重试。
   const paired = await Promise.all(fullBuilds.map((build) => pairWithFullRelease(build, targets)))

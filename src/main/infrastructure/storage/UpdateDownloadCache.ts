@@ -11,6 +11,8 @@ import { Log, readErrnoCode } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
 import type { CurrentSoftwareReleaseArtifact } from '../../domain/types/UpdatesTypes'
+import type { CoreUpdateReuseEntry } from '../../domain/rules/CoreUpdateReuse'
+import { assembleCoreUpdate, writeUpdateChunk } from './CoreUpdateAssembly'
 
 const Receipt = z.object({
   version: z.string(),
@@ -39,7 +41,11 @@ export class UpdateDownloadCache {
 
   public constructor(
     private readonly directory: string,
-    private readonly installation?: { version: string; pendingDirectory: string }
+    private readonly installation?: {
+      version: string
+      pendingDirectory: string
+      reusableApp?: string
+    }
   ) {
     this.receiptPath = join(directory, 'prepared-package.json')
     this.startupCleanup = this.recoverInstalledPackage().catch((error: unknown) => {
@@ -101,7 +107,8 @@ export class UpdateDownloadCache {
     artifact: CurrentSoftwareReleaseArtifact,
     fetchArtifact: (init: RequestInit) => Promise<Response>,
     signal: AbortSignal,
-    onProgress: (transferred: number) => void
+    onProgress: (transferred: number) => void,
+    reuse?: readonly CoreUpdateReuseEntry[]
   ): Promise<string> {
     await this.startupCleanup
     const identity = packageIdentity(artifact)
@@ -113,6 +120,7 @@ export class UpdateDownloadCache {
         await rm(join(this.directory, entry), { force: true })
     }
     const file = await open(path, constants.O_CREAT | constants.O_RDWR)
+    let assembled = false
     try {
       let offset = (await file.stat()).size
       if (offset > artifact.sizeBytes) {
@@ -121,7 +129,24 @@ export class UpdateDownloadCache {
       }
       signal.throwIfAborted()
       onProgress(offset)
-      if (offset < artifact.sizeBytes) {
+      const app = this.installation?.reusableApp
+      if (app && reuse?.length && offset < artifact.sizeBytes) {
+        try {
+          assembled = await assembleCoreUpdate(file, path, offset, artifact.sizeBytes, {
+            app,
+            entries: reuse,
+            fetchArtifact,
+            signal,
+            onProgress,
+          })
+        } catch (error) {
+          signal.throwIfAborted()
+          Log.tag('UpdateDownloadCache').caught('核心差量组装失败，回退到完整核心包', error)
+          await file.truncate(0)
+          offset = 0
+        }
+      }
+      if (!assembled && offset < artifact.sizeBytes) {
         const headers: Record<string, string> = { 'Accept-Encoding': 'identity' }
         if (offset > 0) headers.Range = `bytes=${offset}-`
         const response = await fetchArtifact({ signal, headers }).catch((error: unknown) => {
@@ -153,17 +178,7 @@ export class UpdateDownloadCache {
               signal.throwIfAborted()
               if (offset + chunk.byteLength > artifact.sizeBytes)
                 throw new AppError('SECURITY', 'Update exceeds verified size.')
-              let written = 0
-              while (written < chunk.byteLength) {
-                const result = await file.write(
-                  chunk,
-                  written,
-                  chunk.byteLength - written,
-                  offset + written
-                )
-                written += result.bytesWritten
-              }
-              offset += chunk.byteLength
+              offset = await writeUpdateChunk(file, chunk, offset)
               onProgress(offset)
             }
           } finally {
@@ -187,6 +202,10 @@ export class UpdateDownloadCache {
     for await (const chunk of createReadStream(path, { signal })) hash.update(chunk)
     if (hash.digest('hex') !== artifact.sha256) {
       await rm(path, { force: true })
+      if (assembled) {
+        Log.tag('UpdateDownloadCache').warn('核心差量整体校验失败，回退到完整核心包')
+        return this.download(artifact, fetchArtifact, signal, onProgress)
+      }
       throw new AppError('SECURITY', 'Update SHA-256 mismatch.')
     }
     if (this.installation) {

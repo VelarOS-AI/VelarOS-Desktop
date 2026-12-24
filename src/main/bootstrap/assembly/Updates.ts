@@ -1,4 +1,4 @@
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 import { app, autoUpdater as nativeUpdater } from 'electron'
 import { getAppCacheDir } from 'electron-updater/out/AppAdapter.js'
@@ -43,6 +43,8 @@ export function assembleUpdates(
         ? {
             version: app.getVersion(),
             pendingDirectory: join(getAppCacheDir(), 'velaros-desktop-updater', 'pending'),
+            reusableApp:
+              process.platform === 'darwin' ? resolve(process.resourcesPath, '../..') : undefined,
           }
         : undefined
     ),

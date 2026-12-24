@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
 import type { CurrentSoftwareReleaseArtifact, DesktopUpdateProfile } from '../types/UpdatesTypes'
+import { type CoreUpdateReuseEntry, readCoreUpdateReuse } from './CoreUpdateReuse'
 import { isCompleteUpdatePackage, matchesReleaseProfile } from './UpdatesRules'
 
 const NativeFile = z
@@ -41,7 +42,12 @@ export async function selectCoreMetadata(
   artifacts: readonly CurrentSoftwareReleaseArtifact[],
   profile: DesktopUpdateProfile,
   canReuse: (id: string) => Promise<boolean>
-): Promise<{ bytes: Buffer; seedId?: string; fileName?: string }> {
+): Promise<{
+  bytes: Buffer
+  seedId?: string
+  fileName?: string
+  reuse?: readonly CoreUpdateReuseEntry[]
+}> {
   const original = Metadata.parse(load(bytes.toString('utf8'), { schema: JSON_SCHEMA }))
   const current = artifacts.filter(
     (file) =>
@@ -95,11 +101,15 @@ export async function selectCoreMetadata(
     !(await canReuse(seedId))
   )
     return { bytes }
+  const reuse =
+    metadata.platform === 'darwin' ? readCoreUpdateReuse(original.velarosCoreReuse, size) : []
+  const { velarosCoreReuse: _reuse, ...nativeMetadata } = original
   return {
     bytes: Buffer.from(
-      JSON.stringify({ ...original, files: [{ url, sha512, size }], path: url, sha512, size })
+      JSON.stringify({ ...nativeMetadata, files: [{ url, sha512, size }], path: url, sha512, size })
     ),
     seedId,
     fileName: url,
+    ...(reuse.length ? { reuse } : {}),
   }
 }

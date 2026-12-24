@@ -13,6 +13,7 @@ import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 import { userFacingError } from '@shared/UserFacingError'
 
 import { selectCoreMetadata } from '../../domain/rules/CoreUpdateMetadata'
+import type { CoreUpdateReuseEntry } from '../../domain/rules/CoreUpdateReuse'
 import {
   expectedUpdateFiles,
   releaseForProfile,
@@ -125,7 +126,7 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
   readonly #isPackaged: boolean
   readonly #platform: NodeJS.Platform
   readonly #arch: string
-  #core?: { seedId: string; fileName: string }
+  #core?: { seedId: string; fileName: string; reuse?: readonly CoreUpdateReuseEntry[] }
   #fullOnly = false
   #selectedArtifact?: CurrentSoftwareReleaseArtifact
   #replacementMode?: 'download' | 'paused'
@@ -409,7 +410,8 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
             ((transferred - initialBytes) * 1000) / Math.max(1, Date.now() - started)
           ),
         })
-      }
+      },
+      this.#core?.fileName === artifact.fileName ? this.#core.reuse : undefined
     )
     this.#cached.set(artifact.fileName, path)
   }
@@ -638,7 +640,7 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
               if (this.#feed === feed)
                 this.#core =
                   choice.seedId && choice.fileName
-                    ? { seedId: choice.seedId, fileName: choice.fileName }
+                    ? { seedId: choice.seedId, fileName: choice.fileName, reuse: choice.reuse }
                     : undefined
               return choice.bytes
             })
