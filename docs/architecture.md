@@ -163,7 +163,7 @@ Desktop 主任务不配置累计模型调用数或 token 额度，worker 通过 
 
 ## 数据根
 
-产品数据根优先取 `--data-root` 和 `VELAROS_DATA_ROOT`，未指定时开发版使用仓库的 `.velaros/data`，Windows 正式版使用程序目录中的 `data/`，macOS 和 Linux 正式版使用 Electron userData。Windows Setup 与 ZIP 版共用目录归属规则。Windows 覆盖安装、应用内更新和默认卸载均保留 `data/`，明确选择清理时才删除带 Desktop 归属标记的数据目录。正式版 Electron 用户配置与 VelarOS 共享账号状态仍由各自的系统用户路径管理。
+产品数据根优先取 `--data-root` 和 `VELAROS_DATA_ROOT`，未指定时开发版使用仓库的 `.velaros/data`，Windows 正式版使用程序目录中的 `data/`，macOS 和 Linux 正式版使用 Electron userData。Windows Setup 与 ZIP 版共用目录归属规则。Setup 和卸载器通过独立的 Windows PowerShell 助手维护数据目录。应用内更新由 Electron 校验并展开 ZIP，助手持有应用进程句柄，等到应用退出后切换目录、处理回滚和重启。Windows 覆盖安装、应用内更新和默认卸载均保留 `data/`，明确选择清理时才删除带 Desktop 归属标记的数据目录。正式版 Electron 用户配置与 VelarOS 共享账号状态仍由各自的系统用户路径管理。
 
 启动不以全局格式代际阻止整个应用运行。每个存储文件独立校验当前格式；损坏的会话在侧栏显示灰色损坏图标。可核验的文字支持只读打开，缺少可读内容时保留列表项和右键操作。不读取旧正文格式或自动迁移。文件夹注册表损坏时隔离原文件，再按正常会话恢复列表。数据根独占锁和写入校验继续生效。
 
@@ -175,7 +175,7 @@ Desktop 主任务不配置累计模型调用数或 token 额度，worker 通过 
 
 独立 CPython 3.12 及常用库位于 ASAR 外的 `resources/python-runtime`，与 MarkItDown 插件隔离。构建时校验解释器归档和所有 wheel 的 SHA-256，按 [依赖锁](../scripts/build/python-requirements.txt) 安装。构建和打包后分别检查导入、Excel 写入与回读、PNG 生成。终端用户无需联网或配置系统 Python。
 
-标准 Node 由平台对应的 npm 二进制包锁定为 24.22.0。首装介质使用 `runtime-seed.tar.gz` 交付固定版本的 npm CLI 和默认包。Windows 将同一份 `node.exe` 解包到 `app.asar.unpacked`，供更新助手使用，也作为运行时种子的二进制来源。macOS 和 Linux 在种子归档内交付 Node。`StandardNodeRuntime` 核验文件哈希和执行权限后将这一代运行时持久化到用户数据目录；同代核心更新复用已验证的内容。宿主把默认包的文件路径通过 `packageDirectory` 注入脚本。构建时保留许可证、README 和类型声明，去除开发实现源码与 source map。Electron 保持 `RunAsNode` 关闭；真实 ASAR 回归在空 PATH 下验证默认包、npm 安装 Skill、重新打开能力和脚本子进程回收。
+标准 Node 由平台对应的 npm 二进制包锁定为 24.22.0。首装介质使用 `runtime-seed.tar.gz` 交付固定版本的 npm CLI 和默认包。Windows 将同一份 `node.exe` 解包到 `app.asar.unpacked`，作为运行时种子的二进制来源。已安装的旧版卸载器靠这一入口处理数据，新安装和换包通过 Windows 助手处理。macOS 和 Linux 在种子归档内交付 Node。`StandardNodeRuntime` 核验文件哈希和执行权限后将这一代运行时持久化到用户数据目录；同代核心更新复用已验证的内容。宿主把默认包的文件路径通过 `packageDirectory` 注入脚本。构建时保留许可证、README 和类型声明，去除开发实现源码与 source map。Electron 保持 `RunAsNode` 关闭；真实 ASAR 回归在空 PATH 下验证默认包、npm 安装 Skill、重新打开能力和脚本子进程回收。
 
 ## 能力分发与内置功能
 

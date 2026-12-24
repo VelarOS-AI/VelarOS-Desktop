@@ -20,7 +20,7 @@ Var DesktopOutput
 !macroend
 
 !macro customInstall
-  nsExec::ExecToStack '"$INSTDIR\resources\app.asar.unpacked\node_modules\node-win-x64\bin\node.exe" "$INSTDIR\resources\manage-data.cjs" configure "$INSTDIR"'
+  nsExec::ExecToStack '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$INSTDIR\resources\windows-maintenance.ps1" configure "$INSTDIR"'
   Pop $DesktopStatus
   Pop $DesktopOutput
   ${If} $DesktopStatus != 0
@@ -56,7 +56,7 @@ Var DesktopCheckbox
 !macro customUnInstall
   ${IfNot} ${isUpdated}
   ${AndIf} $DesktopDeleteData == 1
-    nsExec::ExecToStack '"$INSTDIR\resources\app.asar.unpacked\node_modules\node-win-x64\bin\node.exe" "$INSTDIR\resources\manage-data.cjs" remove "$INSTDIR"'
+    nsExec::ExecToStack '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$INSTDIR\resources\windows-maintenance.ps1" remove "$INSTDIR"'
     Pop $DesktopStatus
     Pop $DesktopOutput
     ${If} $DesktopStatus != 0

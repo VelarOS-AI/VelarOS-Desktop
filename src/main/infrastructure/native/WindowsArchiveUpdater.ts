@@ -10,30 +10,50 @@ import {
   rm,
   writeFile,
 } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 
 import { AppUpdater } from 'electron-updater'
 import type { DownloadUpdateOptions } from 'electron-updater/out/AppUpdater'
 import { ElectronHttpExecutor } from 'electron-updater/out/electronHttpExecutor.js'
 
-import { isBoolean, isPlainObject, isString, Log } from '@velaros-ai/velaros/core'
+import { isBoolean, isNumber, isPlainObject, isString, Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { writeJsonFileAtomically } from '@velaros-ai/velaros/core/utils/FilePersistence'
 
 interface WindowsArchiveUpdaterOptions {
   readonly appId: string
   readonly executable: string
-  readonly nodeExecutable: string
   readonly seedNodeExecutable?: string
   readonly workerFile: string
+  readonly maintenanceFile: string
   readonly userDataDirectory: string
 }
 
 interface UpdateHelperProcess {
   readonly child: ChildProcess
   readonly closed: Promise<Nullable<AppError>>
-  error: Nullable<AppError>
+}
+
+interface WindowsPreparationJob {
+  readonly appId: string
+  readonly appDir: string
+  readonly executable: string
+  readonly userDataDir: string
+  readonly workRoot: string
+  readonly archive: string
+  readonly version: string
+  readonly sha512: string
+  readonly seedNodeExecutable?: string
+  readonly pid: number
+  readonly installOnExit: boolean
+}
+
+interface WindowsMaintenancePorts {
+  prepare(job: WindowsPreparationJob, helperDirectory: string): Promise<void>
+  watch(helperDirectory: string): ChildProcess
 }
 
 interface PreparedWindowsUpdate {
@@ -47,6 +67,7 @@ interface RetiredWindowsUpdate {
   readonly schema: 1
   readonly jobId: string
   readonly workerExited: true
+  readonly helperPid?: number
   readonly helperDirectory: string
   readonly workRoot: string
   readonly installedVersion: Nullable<string>
@@ -55,27 +76,69 @@ interface RetiredWindowsUpdate {
 
 const RetiredUpdatesDirectory = 'windows-update-cleanup'
 
-/** close 同时收束进程与管道；消息和 exit 都不能提前交出独立运行时的回收权。 */
-function observeHelper(child: ChildProcess, failureMessage: string): UpdateHelperProcess {
+async function readHelperFile(directory: string, name: string): Promise<unknown> {
+  try {
+    return JSON.parse(await readFile(join(directory, name), 'utf8'))
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
+    throw error
+  }
+}
+
+function observeHelper(child: ChildProcess, directory: string): UpdateHelperProcess {
   const completion = Promise.withResolvers<Nullable<AppError>>()
-  const helper: UpdateHelperProcess = { child, closed: completion.promise, error: null }
-  let errorText = ''
-  child.stderr?.on('data', (bytes: Buffer) => {
-    errorText = (errorText + bytes.toString()).slice(-4000)
-  })
+  let failure: Nullable<AppError> = null
   child.once('error', (error) => {
-    helper.error ??= AppError.from(error, 'IO')
-  })
-  child.on('message', (message: unknown) => {
-    if (isPlainObject(message) && isString(message.error))
-      helper.error ??= new AppError('IO', message.error)
+    failure = AppError.from(error, 'IO')
   })
   child.once('close', (code) => {
-    completion.resolve(
-      helper.error ?? (code === 0 ? null : new AppError('IO', errorText.trim() || failureMessage))
+    void readHelperFile(directory, 'helper-error.json').then(
+      (value) =>
+        completion.resolve(
+          failure ??
+            (isPlainObject(value) && isString(value.error)
+              ? new AppError('IO', value.error)
+              : null) ??
+            (code === 0
+              ? null
+              : new AppError('IO', 'Windows update helper stopped before installation.'))
+        ),
+      (error) => completion.resolve(failure ?? AppError.from(error, 'IO'))
     )
   })
-  return helper
+  return { child, closed: completion.promise }
+}
+
+function maintenancePorts(file: string): WindowsMaintenancePorts {
+  return {
+    async prepare(job, directory) {
+      const worker: Pick<WindowsMaintenancePorts, 'prepare'> = createRequire(import.meta.url)(file)
+      await worker.prepare(job, directory)
+    },
+    watch(directory) {
+      const windows = process.env.SystemRoot
+      if (!windows || !isAbsolute(windows))
+        throw new AppError('UNAVAILABLE', 'Windows update requires system PowerShell.')
+      return spawn(
+        join(windows, 'System32', 'conhost.exe'),
+        [
+          '--headless',
+          join(windows, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+          '-NoProfile',
+          '-NonInteractive',
+          '-WindowStyle',
+          'Hidden',
+          '-ExecutionPolicy',
+          'Bypass',
+          '-File',
+          join(directory, 'maintenance.ps1'),
+          'watch',
+          directory,
+        ],
+        { cwd: directory, detached: true, windowsHide: true, stdio: 'ignore' }
+      )
+    },
+  }
 }
 
 /** Windows 更新下载 ZIP，由应用目录外的独立进程完成替换。 */
@@ -88,7 +151,10 @@ export class WindowsArchiveUpdater extends AppUpdater {
   #worker?: PreparedWindowsUpdate
   #installing = false
 
-  public constructor(private readonly options: WindowsArchiveUpdaterOptions) {
+  public constructor(
+    private readonly options: WindowsArchiveUpdaterOptions,
+    private readonly maintenance: WindowsMaintenancePorts = maintenancePorts(options.workerFile)
+  ) {
     super(undefined)
     this.#recovery = this.#recoverRetiredUpdates(true)
   }
@@ -116,18 +182,27 @@ export class WindowsArchiveUpdater extends AppUpdater {
 
   public override quitAndInstall(_isSilent = true, isForceRunAfter = true): void {
     if (this.#installing) return
-    const worker = this.#worker?.helper?.child
-    if (!worker?.connected || this.#worker?.retiring) {
+    const prepared = this.#worker
+    if (
+      !prepared?.helper ||
+      prepared.retiring ||
+      prepared.helper.child.exitCode !== null ||
+      prepared.helper.child.signalCode !== null
+    ) {
       this.dispatchError(new AppError('CONFLICT', 'Windows update helper is not ready.'))
       return
     }
     this.#installing = true
-    worker.send({ restart: isForceRunAfter || this.autoRunAppAfterInstall }, (error) => {
-      if (error) {
+    void writeJsonFileAtomically(join(prepared.helperDirectory, 'control.json'), {
+      action: 'install',
+      restart: isForceRunAfter || this.autoRunAppAfterInstall,
+    }).then(
+      () => this.app.quit(),
+      (error) => {
         this.#installing = false
         this.dispatchError(AppError.from(error, 'IO'))
-      } else this.app.quit()
-    })
+      }
+    )
   }
 
   async #prepare(archive: string, version: string, sha512: string): Promise<void> {
@@ -153,7 +228,7 @@ export class WindowsArchiveUpdater extends AppUpdater {
       prepared.workRoot = await mkdtemp(
         join(dirname(dirname(this.options.executable)), '.velaros-update-')
       )
-      const job = {
+      const job: WindowsPreparationJob = {
         appId: this.options.appId,
         appDir: dirname(this.options.executable),
         executable: basename(this.options.executable),
@@ -164,27 +239,12 @@ export class WindowsArchiveUpdater extends AppUpdater {
         sha512,
         seedNodeExecutable: this.options.seedNodeExecutable,
         pid: process.pid,
-        restart: false,
+        installOnExit: this.autoInstallOnAppQuit,
       }
       await mkdir(this.options.userDataDirectory, { recursive: true })
-      await copyFile(this.options.nodeExecutable, join(helperDirectory, 'node.exe'))
-      await copyFile(this.options.workerFile, join(helperDirectory, 'update.cjs'))
+      await this.maintenance.prepare(job, helperDirectory)
+      await copyFile(this.options.maintenanceFile, join(helperDirectory, 'maintenance.ps1'))
       await writeFile(join(helperDirectory, 'job.json'), JSON.stringify(job))
-      prepared.helper = observeHelper(
-        spawn(
-          join(helperDirectory, 'node.exe'),
-          [join(helperDirectory, 'update.cjs'), 'prepare', helperDirectory],
-          {
-            cwd: helperDirectory,
-            windowsHide: true,
-            stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
-            env: { ...process.env, NODE_OPTIONS: '', NODE_PATH: '' },
-          }
-        ),
-        'Could not prepare Windows update.'
-      )
-      const failure = await prepared.helper.closed
-      if (failure) throw failure
       await this.#armWorker(prepared)
     } catch (error) {
       try {
@@ -200,21 +260,22 @@ export class WindowsArchiveUpdater extends AppUpdater {
   }
 
   async #armWorker(prepared: PreparedWindowsUpdate): Promise<void> {
+    if (this.#installing) throw new AppError('CONFLICT', 'A Windows update is already installing.')
     const previous = this.#worker
     if (previous) {
       // 通道切换重新准备更新时，先撤销上一份任务，避免多个进程同时替换同一目录。
       previous.retiring = true
       const helper = previous.helper!
-      helper.child.ref()
-      helper.child.channel?.ref()
-      if (helper.child.connected) {
-        await new Promise<void>((resolve, reject) => {
-          helper.child.send({ cancel: true }, (error) => {
-            if (error) reject(AppError.from(error, 'IO'))
-            else resolve()
-          })
+      try {
+        await writeJsonFileAtomically(join(previous.helperDirectory, 'control.json'), {
+          action: 'cancel',
+          restart: false,
         })
+      } catch (error) {
+        previous.retiring = false
+        throw error
       }
+      helper.child.ref()
       const failure = await helper.closed
       try {
         await this.#retirePreparedUpdate(previous)
@@ -227,46 +288,40 @@ export class WindowsArchiveUpdater extends AppUpdater {
       }
       if (failure) throw failure
     }
-    // 在发布 downloaded 之前等待独立进程就绪；退出事件里启动进程来不及取得启动回执。
-    const worker = spawn(
-      join(prepared.helperDirectory, 'node.exe'),
-      [
-        join(prepared.helperDirectory, 'update.cjs'),
-        'watch',
-        prepared.helperDirectory,
-        this.autoInstallOnAppQuit ? 'exit' : 'skip',
-      ],
-      {
-        cwd: prepared.helperDirectory,
-        detached: true,
-        windowsHide: true,
-        stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
-        env: { ...process.env, NODE_OPTIONS: '', NODE_PATH: '' },
-      }
-    )
-    const helper = observeHelper(worker, 'Windows update helper stopped before installation.')
+    // 退出前取得助手就绪回执，助手已持有本次应用进程句柄。
+    const worker = this.maintenance.watch(prepared.helperDirectory)
+    const helper = observeHelper(worker, prepared.helperDirectory)
     prepared.helper = helper
-    await new Promise<void>((resolve, reject) => {
-      let ready = false
-      worker.on('message', (message: unknown) => {
-        if (isPlainObject(message) && message.ready === true && !helper.error && !ready) {
+    let ready = false
+    const closed = helper.closed.then((failure) => {
+      if (ready && failure && !prepared.retiring && this.#worker === prepared)
+        this.dispatchError(failure)
+      return failure ?? new AppError('IO', 'Windows update helper stopped before installation.')
+    })
+    const deadline = Date.now() + 15_000
+    try {
+      while (Date.now() < deadline) {
+        const record = await readHelperFile(prepared.helperDirectory, 'ready.json')
+        if (
+          isPlainObject(record) &&
+          isNumber(record.pid) &&
+          Number.isSafeInteger(record.pid) &&
+          record.pid > 0
+        ) {
           ready = true
           this.#worker = prepared
-          // IPC 保持到父进程退出，但不能让等待退出的子进程反过来阻止应用退出。
           worker.unref()
-          worker.channel?.unref()
-          resolve()
+          return
         }
-      })
-      void helper.closed.then((failure) => {
-        if (!ready)
-          reject(
-            failure ?? new AppError('IO', 'Windows update helper stopped before installation.')
-          )
-        else if (failure && !prepared.retiring && this.#worker === prepared)
-          this.dispatchError(failure)
-      })
-    })
+        const failure = await Promise.race([closed, delay(50)])
+        if (failure) throw failure
+      }
+      throw new AppError('IO', 'Windows update helper did not become ready.')
+    } catch (error) {
+      prepared.retiring = true
+      if (worker.exitCode === null && worker.signalCode === null) worker.kill()
+      throw error
+    }
   }
 
   async #retirePreparedUpdate(prepared: PreparedWindowsUpdate): Promise<void> {
@@ -297,6 +352,20 @@ export class WindowsArchiveUpdater extends AppUpdater {
   }
 
   async #cleanupRetiredUpdate(retired: RetiredWindowsUpdate, receipt: string): Promise<void> {
+    if (retired.helperPid !== undefined) {
+      const deadline = Date.now() + 2_000
+      for (;;) {
+        try {
+          process.kill(retired.helperPid, 0)
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error
+          break
+        }
+        // 成功回执先落盘再重启。进程还持有脚本时保留本次资源，交给后续清理。
+        if (Date.now() >= deadline) return
+        await delay(50)
+      }
+    }
     if (retired.installedVersion !== null && retired.installedVersion !== this.app.version) return
     if (retired.installedVersion === null) {
       const previous = await lstat(join(retired.workRoot, 'previous')).catch((error: unknown) => {
@@ -338,6 +407,10 @@ export class WindowsArchiveUpdater extends AppUpdater {
           retired.schema !== 1 ||
           !isString(retired.jobId) ||
           !isBoolean(retired.workerExited) ||
+          (retired.helperPid !== undefined &&
+            (!isNumber(retired.helperPid) ||
+              !Number.isSafeInteger(retired.helperPid) ||
+              retired.helperPid <= 0)) ||
           !isString(retired.workRoot) ||
           !isAbsolute(retired.workRoot) ||
           dirname(retired.workRoot) !== dirname(dirname(this.options.executable)) ||
@@ -371,6 +444,7 @@ export class WindowsArchiveUpdater extends AppUpdater {
             workerExited: true,
             workRoot: retired.workRoot,
             helperDirectory: retired.helperDirectory,
+            helperPid: isNumber(retired.helperPid) ? retired.helperPid : undefined,
             installedVersion: retired.installedVersion,
             error: retired.error,
           },

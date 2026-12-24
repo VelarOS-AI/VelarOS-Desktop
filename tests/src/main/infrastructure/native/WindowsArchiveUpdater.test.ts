@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import { watch } from 'node:fs'
 import * as files from 'node:fs/promises'
@@ -113,7 +114,7 @@ test('cleanup consumes only matching terminal jobs and retries both resources af
     const options = {
       appId: 'com.velaros.desktop',
       executable: join(root, 'app', 'VelarOS.exe'),
-      nodeExecutable: process.execPath,
+      maintenanceFile: join(root, 'maintenance.ps1'),
       workerFile: join(root, 'worker.cjs'),
       userDataDirectory,
     }
@@ -187,52 +188,38 @@ test('cleanup consumes only matching terminal jobs and retries both resources af
   }
 })
 
-test('early preparation failure keeps the parent-owned work root without prepared metadata and retries cleanup after close', async () => {
+test('early preparation failure keeps the parent-owned work root without prepared metadata and retries cleanup after preparation settles', async () => {
   const temporaryRoot = await files.realpath(tmpdir())
   const root = await files.mkdtemp(join(temporaryRoot, 'velaros-update-early-'))
   const userDataDirectory = join(root, 'profile')
-  const reportFile = join(root, 'helper.json')
-  const workerFile = join(root, 'worker.cjs')
+  const workerFile = join(root, 'unused.cjs')
   fixtureArchive = join(root, 'archive.zip')
-  await files.writeFile(
-    workerFile,
-    `
-    const fs = require('node:fs')
-    const path = require('node:path')
-    const directory = process.argv[3]
-    const job = JSON.parse(fs.readFileSync(path.join(directory, 'job.json'), 'utf8'))
-    fs.mkdirSync(path.join(job.workRoot, 'next'))
-    fs.writeFileSync(path.join(job.workRoot, 'next/partial.bin'), 'partial extraction')
-    process.on('message', () => {})
-    process.send({ error: 'Early preparation fixture rejected' }, () => {
-      const report = path.join(path.dirname(job.archive), 'helper')
-      fs.writeFileSync(report + '.tmp', JSON.stringify({ pid: process.pid, directory, workRoot: job.workRoot }))
-      fs.renameSync(report + '.tmp', report + '.json')
-    })
-  `
-  )
-  const reported = Promise.withResolvers<{ pid: number; directory: string; workRoot: string }>()
-  const observer = watch(root, (_event, name) => {
-    if (name !== 'helper.json') return
-    void files
-      .readFile(reportFile, 'utf8')
-      .then((bytes) => reported.resolve(JSON.parse(bytes)), reported.reject)
-  })
-  let helperPid: Nullable<number> = null
+  const reported = Promise.withResolvers<{ directory: string; workRoot: string }>()
+  const finish = Promise.withResolvers<void>()
   let helperDirectory: Nullable<string> = null
   let operation: Nullable<Promise<string[]>> = null
-  const cleanupFailures: unknown[] = []
   cleanupFailed = Promise.withResolvers<void>()
   failCleanup = true
   try {
     const options = {
       appId: 'com.velaros.desktop',
       executable: join(root, 'app', 'VelarOS.exe'),
-      nodeExecutable: resolveStandardNodeExecutable(),
+      maintenanceFile: workerFile,
       workerFile,
       userDataDirectory,
     }
-    const updater = new WindowsArchiveUpdater(options)
+    const updater = new WindowsArchiveUpdater(options, {
+      async prepare(job, directory) {
+        await files.mkdir(join(job.workRoot, 'next'))
+        await files.writeFile(join(job.workRoot, 'next/partial.bin'), 'partial extraction')
+        reported.resolve({ directory, workRoot: job.workRoot })
+        await finish.promise
+        throw new Error('Early preparation fixture rejected')
+      },
+      watch() {
+        assert.fail('Failed preparation must not start the Windows assistant')
+      },
+    })
     const download = Reflect.get(updater, 'doDownloadUpdate')
     operation = Reflect.apply(download, updater, [
       {
@@ -259,7 +246,6 @@ test('early preparation failure keeps the parent-owned work root without prepare
       }
     )
     const report = await reported.promise
-    helperPid = report.pid
     helperDirectory = report.directory
     workRoot = report.workRoot
     assert.equal(dirname(workRoot), root)
@@ -272,9 +258,8 @@ test('early preparation failure keeps the parent-owned work root without prepare
     await assert.rejects(files.stat(join(helperDirectory, 'prepared.json')), { code: 'ENOENT' })
     await assert.rejects(files.stat(record), { code: 'ENOENT' })
     assert.equal(settled, false)
-    process.kill(helperPid)
+    finish.resolve()
     await assert.rejects(operation!, /Early preparation fixture rejected/u)
-    helperPid = null
     await cleanupFailed.promise
     assert.deepEqual(JSON.parse(await files.readFile(record, 'utf8')), {
       schema: 1,
@@ -302,20 +287,7 @@ test('early preparation failure keeps the parent-owned work root without prepare
     await assert.rejects(files.stat(helperDirectory), { code: 'ENOENT' })
     await assert.rejects(files.stat(record), { code: 'ENOENT' })
   } finally {
-    observer.close()
-    if (helperPid !== null) {
-      try {
-        process.kill(helperPid)
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ESRCH') {
-          cleanupFailures.push(error)
-          Log.tag('WindowsArchiveUpdaterTest').caught(
-            'Could not stop the early preparation fixture',
-            error
-          )
-        }
-      }
-    }
+    finish.resolve()
     if (operation) await Promise.allSettled([operation])
     retiredRemoval = null
     if (helperDirectory) {
@@ -327,7 +299,6 @@ test('early preparation failure keeps the parent-owned work root without prepare
     assert.ok(basename(root).startsWith('velaros-update-early-'))
     await remove(root, { recursive: true, force: true })
   }
-  assert.deepEqual(cleanupFailures, [], 'Fixture helper cleanup failed')
 }, 10_000)
 
 test('failed arm waits for a real helper close, preserves its error and rollback evidence, then retries retired cleanup', async () => {
@@ -342,20 +313,13 @@ test('failed arm waits for a real helper close, preserves its error and rollback
     `
     const fs = require('node:fs')
     const path = require('node:path')
-    const directory = process.argv[3]
+    const directory = process.argv[2]
     const job = JSON.parse(fs.readFileSync(path.join(directory, 'job.json'), 'utf8'))
     const root = path.dirname(job.archive)
-    if (process.argv[2] === 'prepare') {
-      fs.mkdirSync(path.join(job.workRoot, 'previous'))
-      fs.writeFileSync(path.join(job.workRoot, 'previous/only-backup.bin'), 'unique rollback copy')
-      fs.writeFileSync(path.join(directory, 'prepared.json'), JSON.stringify({ workRoot: job.workRoot }))
-    } else {
-      process.on('message', () => {})
-      process.send({ error: 'Arm fixture rejected' }, () => {
-        fs.writeFileSync(path.join(root, 'watcher.tmp'), JSON.stringify({ pid: process.pid, directory, workRoot: job.workRoot }))
-        fs.renameSync(path.join(root, 'watcher.tmp'), path.join(root, 'watcher.json'))
-      })
-    }
+    fs.writeFileSync(path.join(directory, 'helper-error.json'), JSON.stringify({ error: 'Arm fixture rejected' }))
+    fs.writeFileSync(path.join(root, 'watcher.tmp'), JSON.stringify({ pid: process.pid, directory, workRoot: job.workRoot }))
+    fs.renameSync(path.join(root, 'watcher.tmp'), path.join(root, 'watcher.json'))
+    setInterval(() => {}, 1000)
   `
   )
   const reported = Promise.withResolvers<{ pid: number; directory: string; workRoot: string }>()
@@ -374,11 +338,26 @@ test('failed arm waits for a real helper close, preserves its error and rollback
     const options = {
       appId: 'com.velaros.desktop',
       executable: join(root, 'app', 'VelarOS.exe'),
-      nodeExecutable: resolveStandardNodeExecutable(),
+      maintenanceFile: workerFile,
       workerFile,
       userDataDirectory,
     }
-    const updater = new WindowsArchiveUpdater(options)
+    const updater = new WindowsArchiveUpdater(options, {
+      async prepare(job, directory) {
+        await files.mkdir(join(job.workRoot, 'previous'))
+        await files.writeFile(
+          join(job.workRoot, 'previous/only-backup.bin'),
+          'unique rollback copy'
+        )
+        await files.writeFile(
+          join(directory, 'prepared.json'),
+          JSON.stringify({ workRoot: job.workRoot })
+        )
+      },
+      watch(directory) {
+        return spawn(resolveStandardNodeExecutable(), [workerFile, directory], { stdio: 'ignore' })
+      },
+    })
     // AppUpdater 下载端口交付现成归档；这里继续经过真实 doDownloadUpdate → prepare/arm 链。
     const download = Reflect.get(updater, 'doDownloadUpdate')
     assert.equal(typeof download, 'function')

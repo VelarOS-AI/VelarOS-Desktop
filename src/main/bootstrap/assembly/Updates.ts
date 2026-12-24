@@ -13,11 +13,7 @@ import EmbeddedDesktopUpdateChannel from '../../domain/rules/UpdatesEmbeddedUpda
 import { resolveDesktopUpdateChannel } from '../../domain/rules/UpdatesRules'
 import { isUpdateWifi } from '../../infrastructure/native/UpdateNetwork'
 import { WindowsArchiveUpdater } from '../../infrastructure/native/WindowsArchiveUpdater'
-import {
-  resolveStandardNodeExecutable,
-  type StandardNodeRuntime,
-} from '../../infrastructure/StandardNodeRuntime'
-import { nodeSeedPath } from '../../infrastructure/storage/RuntimeSeed'
+import type { StandardNodeRuntime } from '../../infrastructure/StandardNodeRuntime'
 import { UpdateDownloadCache } from '../../infrastructure/storage/UpdateDownloadCache'
 
 /** 构建写入安装包的固定通道；开发构建为 stable。 */
@@ -53,11 +49,9 @@ export function assembleUpdates(
         ? new WindowsArchiveUpdater({
             appId: 'com.velaros.desktop',
             executable: process.execPath,
-            nodeExecutable: app.isPackaged
-              ? join(process.resourcesPath, nodeSeedPath)
-              : resolveStandardNodeExecutable(),
             seedNodeExecutable: runtime.ready ? runtime.executable : undefined,
             workerFile: join(process.resourcesPath, 'windows-update.cjs'),
+            maintenanceFile: join(process.resourcesPath, 'windows-maintenance.ps1'),
             userDataDirectory: app.getPath('userData'),
           })
         : electronUpdater.autoUpdater,

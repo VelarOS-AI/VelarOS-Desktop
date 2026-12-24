@@ -16,8 +16,6 @@ import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { build } from 'esbuild'
-
 const repository = fileURLToPath(new URL('../../../', import.meta.url))
 const cache = join(process.env.LOCALAPPDATA || tmpdir(), 'electron-builder/Cache')
 const compiler = process.env.NSIS_HOME
@@ -37,14 +35,14 @@ const compiler = process.env.NSIS_HOME
 test('NSIS creates data inside the installation; upgrade and uninstall preserve it unless explicitly requested', {
   skip: process.platform !== 'win32' || !compiler,
   timeout: 60_000,
-}, async () => {
+}, () => {
   const directory = mkdtempSync(join(tmpdir(), 'desktop-nsis-'))
   const program = join(directory, '程序 安装')
   const appData = join(directory, 'roaming')
   const data = join(program, 'data')
   const legacy = join(appData, 'VelarOS Desktop')
   const env = { ...process.env, APPDATA: appData }
-  const helper = join(directory, 'manage-data.cjs')
+  const helper = resolve(repository, 'resources/updates/windows-maintenance.ps1')
   const run = (file, args = []) => {
     const result = spawnSync(file, args, {
       env,
@@ -56,17 +54,7 @@ test('NSIS creates data inside the installation; upgrade and uninstall preserve 
     assert.equal(result.status, 0, result.error?.message || result.stdout + result.stderr)
   }
   const include = resolve(repository, 'resources/installation/installer.nsh')
-  const node = resolve(repository, 'node_modules/node-win-x64/bin/node.exe')
   try {
-    await build({
-      entryPoints: [join(repository, 'resources/installation/manageData.mjs')],
-      outfile: helper,
-      bundle: true,
-      platform: 'node',
-      target: 'node24',
-      format: 'cjs',
-      minify: true,
-    })
     const header = `\ufeffUnicode true
 !include LogicLib.nsh
 RequestExecutionLevel user
@@ -85,8 +73,6 @@ OutFile "${install}"
 !insertmacro MUI_LANGUAGE "SimpChinese"
 !insertmacro customHeader
 Section
-  SetOutPath "$INSTDIR\\resources\\app.asar.unpacked\\node_modules\\node-win-x64\\bin"
-  File "${node}"
   SetOutPath "$INSTDIR\\resources"
   File "${helper}"
   !insertmacro customInstall

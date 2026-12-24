@@ -1,5 +1,5 @@
 // 用途：为 Windows 程序目录打包独立更新进程和文件归属清单。
-import { readdir, readFile, writeFile } from 'node:fs/promises'
+import { copyFile, readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { getAppUpdatePublishConfiguration } from 'app-builder-lib/out/publish/PublishManager.js'
 import { build } from 'esbuild'
@@ -16,6 +16,10 @@ export default async function prepareWindowsUpdater(context, { core }) {
     format: 'cjs',
     minify: true,
   })
+  await copyFile(
+    join(context.packager.projectDir, 'resources/updates/windows-maintenance.ps1'),
+    join(context.appOutDir, 'resources/windows-maintenance.ps1')
+  )
   await build({
     entryPoints: [join(context.packager.projectDir, 'resources/updates/windows-update.cjs')],
     outfile: join(context.appOutDir, 'resources/windows-update.cjs'),
