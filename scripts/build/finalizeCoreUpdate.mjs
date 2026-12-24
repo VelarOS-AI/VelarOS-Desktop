@@ -6,7 +6,7 @@ import { copyFile, readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import yaml from 'js-yaml'
 import { coreArtifactName, nativeArtifacts, releaseMetadataName } from './desktopProfile.mjs'
-import { readMacCoreUpdateReuse } from './macCoreUpdateReuse.mjs'
+import { readMacCoreUpdateReuse } from '@velaros-ai/host-runtime/macCoreUpdateReuse.mjs'
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
 

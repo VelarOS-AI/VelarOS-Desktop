@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { ConversationTraceQueue } from '@main/application/runtime/ConversationTraceQueue'
+import { ConversationTraceQueue } from '@velaros-ai/host-runtime/ConversationTraceQueue'
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 

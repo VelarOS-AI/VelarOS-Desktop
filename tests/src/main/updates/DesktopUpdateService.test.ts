@@ -19,7 +19,7 @@ import type {
   CurrentSoftwareReleaseArtifact,
   ResolvedSoftwareReleaseCatalog,
 } from '../../../../src/main/domain/types/UpdatesTypes'
-import { UpdateDownloadCache } from '../../../../src/main/infrastructure/storage/UpdateDownloadCache'
+import { UpdateDownloadCache } from '@velaros-ai/host-runtime/UpdateDownloadCache'
 
 class FakeUpdater extends EventEmitter {
   public constructor(private readonly platform: 'darwin' | 'win32' = 'darwin') {

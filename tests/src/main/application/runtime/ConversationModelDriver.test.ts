@@ -3,9 +3,9 @@ import { test } from 'node:test'
 
 import type { ModelDriver, ModelTurnDelta, ModelTurnRequest } from '@velaros-ai/velaros/model'
 
-import { ConversationModelDriver } from '../../../../../src/main/application/runtime/ConversationModelDriver'
+import { ConversationModelDriver } from '@velaros-ai/host-runtime/ConversationModelDriver'
 import { createModelPool } from '@velaros-ai/velaros'
-import { ConversationContextCapacity } from '../../../../../src/main/domain/rules/ConversationContextCapacity'
+import { ConversationContextCapacity } from '@velaros-ai/host-runtime/ConversationContextCapacity'
 import { contextUsageFromProvider } from '../../../../../src/main/domain/rules/ConversationRules'
 
 const Request: ModelTurnRequest = {

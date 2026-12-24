@@ -5,7 +5,10 @@ import type { createNodeExecutionEnvironment } from '@velaros-ai/velaros/node'
 
 import type { FeatureService } from '../services/FeatureService'
 import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
-import { conversationExecution, type PythonInstallation } from './ConversationExecution'
+import {
+  conversationExecution,
+  type PythonInstallation,
+} from '@velaros-ai/host-runtime/ConversationExecution'
 import { SkillEnvironmentOwner } from './SkillEnvironmentOwner'
 
 /** Runner 启动时固定解释器协议。实际二进制在每个 Python 请求（包括管道）中用会话代次解析。 */

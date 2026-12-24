@@ -13,7 +13,7 @@ import { createAiSdkModelDriver } from '@velaros-ai/velaros/model'
 import { isDesktopAuxiliaryModelConfigured } from '@shared/DesktopModelCatalog'
 import { userFacingError } from '@shared/UserFacingError'
 
-import { ConversationContextCapacity } from '../../domain/rules/ConversationContextCapacity'
+import { ConversationContextCapacity } from '@velaros-ai/host-runtime/ConversationContextCapacity'
 import {
   type ExecutionChatConfigResolver,
   resolveExecutionModelRuntime,
@@ -21,7 +21,7 @@ import {
 import type { ConversationRunConfiguration } from '../../domain/types/ConversationTypes'
 
 import { resolveAuxiliaryModelRuntime } from './AuxiliaryModelRuntime'
-import { ConversationModelDriver } from './ConversationModelDriver'
+import { ConversationModelDriver } from '@velaros-ai/host-runtime/ConversationModelDriver'
 
 /** 主聊天每次提交使用的产品配置与模型解析端口。 */
 interface ConversationConfigurationOptions {

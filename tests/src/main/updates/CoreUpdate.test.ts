@@ -8,7 +8,7 @@ import type { UpdateInfo } from 'electron-updater'
 import { load } from 'js-yaml'
 import { DesktopUpdateService } from '../../../../src/main/application/services/DesktopUpdateService'
 import type { DesktopUpdateProfile } from '../../../../src/main/domain/types/UpdatesTypes'
-import { UpdateDownloadCache } from '../../../../src/main/infrastructure/storage/UpdateDownloadCache'
+import { UpdateDownloadCache } from '@velaros-ai/host-runtime/UpdateDownloadCache'
 import { coreRelease, type ReleasePlatform, seedId, sha512 } from './fixtures/coreRelease'
 
 // 走真实 ReleaseFeedServer 与持久下载缓存。替身只替换最后的平台安装端，按收到的原生元数据下载验 SHA-512。

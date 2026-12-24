@@ -67,8 +67,19 @@ function listDesktopManifestRoots(desktopRoot) {
  * 开发启动只校验按版本号能判定的声明（exact / caret / tilde）。本机链接（link / workspace / file）与公开仓库的
  * git 引用（github: / git+，由 bun.lock 锁到提交号）比不出新旧，交给 bun install。
  */
-function installedVersionSatisfiesSpec(version, spec) {
+function installedVersionSatisfiesSpec(name, version, spec) {
   const normalizedSpec = spec.trim()
+  if (name === '@velaros-ai/host-runtime' && normalizedSpec.startsWith('https:')) {
+    const tag = encodeURIComponent('host-runtime@' + version)
+    return (
+      normalizedSpec ===
+      'https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/' +
+        tag +
+        '/velaros-ai-host-runtime-' +
+        version +
+        '.tgz'
+    )
+  }
   // 固定 GitHub Release 归档使用文件名中的包版本；发布标签是仓库版本。
   const releaseArchive =
     /^https:\/\/github\.com\/VelarOS-AI\/VelarOS-(?:Platform|UI)\/releases\/download\/v\d+\.\d+\.\d+\/velaros-ai-[a-z-]+-(\d+\.\d+\.\d+)\.tgz$/.exec(
@@ -109,7 +120,7 @@ function assertInstalledVelarosPackageVersions(desktopRoot) {
           : undefined
         if (
           typeof installed === 'string' &&
-          installedVersionSatisfiesSpec(installed, String(spec))
+          installedVersionSatisfiesSpec(name, installed, String(spec))
         ) {
           return []
         }

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { featureLocalizationFields } from '@velaros/ipc/feature-contract'
 import { FeatureVersion, refineFeatureText } from './FeatureRules'
-import { PluginLimits, isPortableFeaturePath } from './FeatureArchivePolicy'
+import { PluginLimits, isPortableFeaturePath } from '@velaros-ai/host-runtime/FeatureArchivePolicy'
 
 export { PluginLimits }
 

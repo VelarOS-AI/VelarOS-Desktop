@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import type { ConversationTextProjection } from '@shared/conversation/ConversationText'
-import { ConversationTextBoard } from '@main/application/runtime/ConversationText'
+import { ConversationTextBoard } from '@velaros-ai/host-runtime/ConversationText'
 
 const projection = (
   phase: ConversationTextProjection['phase'],

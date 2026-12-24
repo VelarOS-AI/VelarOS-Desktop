@@ -3,8 +3,12 @@ import { test } from 'node:test'
 
 import type { ActTurnTrace } from '@velaros-ai/velaros/contracts'
 
-import type { ConversationCommandOutputProjection } from '@shared/conversation/ConversationCommandOutput'
-import { ConversationCommandOutputBoard } from '@main/application/runtime/ConversationCommandOutput'
+import { ConversationCommandOutputMaxChars } from '@velaros-ai/host-runtime/ConversationContracts'
+import {
+  isConversationCommandOutputProjection,
+  type ConversationCommandOutputProjection,
+} from '@shared/conversation/ConversationCommandOutput'
+import { ConversationCommandOutputBoard } from '@velaros-ai/host-runtime/ConversationCommandOutput'
 
 const Execution = '11111111-1111-4111-8111-111111111111'
 
@@ -127,4 +131,10 @@ void test('closing the run clears output still on a card, and new chunks flush o
 
   board.close()
   assert.deepEqual(emitted.at(-1), { id: 'script-card', text: '' })
+})
+
+void test('command output accepts the host preview limit and rejects longer notices', () => {
+  const text = 'a'.repeat(ConversationCommandOutputMaxChars)
+  assert.ok(isConversationCommandOutputProjection({ id: Execution, text }))
+  assert.equal(isConversationCommandOutputProjection({ id: Execution, text: text + '!' }), false)
 })

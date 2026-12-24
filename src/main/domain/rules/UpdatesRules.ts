@@ -12,7 +12,7 @@ import type {
   ResolvedSoftwareReleaseCatalog,
 } from '../types/UpdatesTypes'
 
-import { expectedUpdateFiles } from './UpdateFormats'
+import { expectedUpdateFiles } from '@velaros-ai/host-runtime/UpdateFormats'
 
 /** Cloud 的 current 已按请求规格分开。未声明规格的历史 Desktop 目录属于 Pro。 */
 export function releaseForProfile(

@@ -42,7 +42,9 @@ test('NSIS creates data inside the installation; upgrade and uninstall preserve 
   const data = join(program, 'data')
   const legacy = join(appData, 'VelarOS Desktop')
   const env = { ...process.env, APPDATA: appData }
-  const helper = resolve(repository, 'resources/updates/windows-maintenance.ps1')
+  const helper = fileURLToPath(
+    import.meta.resolve('@velaros-ai/host-runtime/desktop/windows-maintenance.ps1')
+  )
   const run = (file, args = []) => {
     const result = spawnSync(file, args, {
       env,

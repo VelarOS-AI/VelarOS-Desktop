@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import { execFile, spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
@@ -16,7 +17,7 @@ import {
 } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { basename, join, resolve } from 'node:path'
+import { basename, join } from 'node:path'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 
@@ -24,7 +25,9 @@ import { promisify } from 'node:util'
 
 const require = createRequire(import.meta.url)
 const JSZip = require('jszip')
-const workerPath = resolve('resources/updates/windows-update.cjs')
+const workerPath = fileURLToPath(
+  import.meta.resolve('@velaros-ai/host-runtime/desktop/windows-update.cjs')
+)
 const { digest, prepare, validateEntry } = require(workerPath)
 
 async function fixture(t, overrides = {}) {
@@ -200,7 +203,9 @@ const powershell =
   process.platform === 'win32'
     ? join(process.env.SystemRoot, 'System32/WindowsPowerShell/v1.0/powershell.exe')
     : process.env.VELAROS_TEST_POWERSHELL
-const helperScript = resolve('resources/updates/windows-maintenance.ps1')
+const helperScript = fileURLToPath(
+  import.meta.resolve('@velaros-ai/host-runtime/desktop/windows-maintenance.ps1')
+)
 const helperArgs = (operation, path) => [
   '-NoProfile',
   '-NonInteractive',

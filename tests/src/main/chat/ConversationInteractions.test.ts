@@ -9,7 +9,7 @@ import {
   interactionView,
   LoginConfirmation,
   platformAnswer,
-} from '@main/application/runtime/ConversationInteractions'
+} from '@velaros-ai/host-runtime/ConversationInteractions'
 import { pendingSnapshot } from '@main/application/runtime/ConversationPendingSnapshot'
 
 const choice = {

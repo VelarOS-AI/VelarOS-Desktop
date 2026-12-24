@@ -1,3 +1,4 @@
+import { ConversationInteractionLimits } from '@velaros-ai/host-runtime/ConversationContracts'
 import { type InteractionBlock, isContentBlock } from '@velaros/ipc/protocol'
 
 import { isPlainObject, isString } from '@velaros-ai/velaros/core'
@@ -11,11 +12,7 @@ export const ConversationInteractionNotice = 'conversation-interaction'
 /** 一张交互卡的整份内容，外加它所在的运行。 */
 export type ConversationInteractionProjection = Omit<InteractionBlock, 'type'> & { runId: string }
 
-/** 说明与回答文字的上限，同 Platform 的约定。 */
-export const ConversationInteractionLimits = Object.freeze({
-  messageChars: 8000,
-  answerChars: 8000,
-})
+export { ConversationInteractionLimits }
 
 /** 直播与存盘使用同一消息块合同，投影只额外校验运行身份与说明长度。 */
 export function isConversationInteractionProjection(

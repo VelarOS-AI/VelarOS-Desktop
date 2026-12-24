@@ -11,10 +11,10 @@ import type {
 import { DesktopUpdateService } from '../../application/services/DesktopUpdateService'
 import EmbeddedDesktopUpdateChannel from '../../domain/rules/UpdatesEmbeddedUpdateChannel'
 import { resolveDesktopUpdateChannel } from '../../domain/rules/UpdatesRules'
-import { isUpdateWifi } from '../../infrastructure/native/UpdateNetwork'
+import { isUpdateWifi } from '@velaros-ai/host-runtime/UpdateNetwork'
 import { WindowsArchiveUpdater } from '../../infrastructure/native/WindowsArchiveUpdater'
 import type { StandardNodeRuntime } from '../../infrastructure/StandardNodeRuntime'
-import { UpdateDownloadCache } from '../../infrastructure/storage/UpdateDownloadCache'
+import { UpdateDownloadCache } from '@velaros-ai/host-runtime/UpdateDownloadCache'
 
 /** 构建写入安装包的固定通道；开发构建为 stable。 */
 const InstalledDesktopUpdateChannel = resolveDesktopUpdateChannel(EmbeddedDesktopUpdateChannel)

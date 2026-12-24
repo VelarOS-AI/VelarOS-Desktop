@@ -6,11 +6,12 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+const HostRuntime = '@velaros-ai/host-runtime'
 const platformSnapshotDirectory = 'build/runtime-packages'
 
 function platformSnapshotSpecification(snapshot, entry) {
   const source = entry.source ?? snapshot
-  return `https://github.com/${source.repository}/releases/download/${source.tag}/${entry.fileName}`
+  return `https://github.com/${source.repository}/releases/download/${encodeURIComponent(source.tag)}/${entry.fileName}`
 }
 
 export function verifyPlatformSnapshotLock(snapshot, lockfile) {
@@ -60,15 +61,16 @@ async function readPlatformSnapshot(root) {
       names.has(entry.name)
     )
       throw new Error(`Invalid Platform snapshot package: ${entry.name}`)
-    if (
-      Object.hasOwn(entry, 'source') &&
-      (!entry.source ||
-        entry.name !== '@velaros-ai/ui' ||
-        entry.source.repository !== 'VelarOS-AI/VelarOS-UI' ||
-        entry.source.tag !== `v${entry.version}` ||
-        !/^[a-f0-9]{40}$/u.test(entry.source.sourceCommit ?? ''))
-    )
-      throw new Error(`Invalid dependency snapshot source: ${entry.name}`)
+    if (entry.name === HostRuntime || Object.hasOwn(entry, 'source')) {
+      const host = entry.name === HostRuntime
+      if (
+        (!host && entry.name !== '@velaros-ai/ui') ||
+        entry.source?.repository !== (host ? snapshot.repository : 'VelarOS-AI/VelarOS-UI') ||
+        entry.source.tag !== (host ? 'host-runtime@' : 'v') + entry.version ||
+        !/^[a-f0-9]{40}$/u.test(entry.source.sourceCommit ?? '')
+      )
+        throw new Error('Invalid dependency snapshot source: ' + entry.name)
+    }
     names.add(entry.name)
   }
   return snapshot
@@ -138,7 +140,7 @@ export async function verifyPlatformSnapshot(root, { downloadMissing = false } =
   return snapshot
 }
 
-/** 发布前从客户端目录解析两个包，拒绝外部调试链接和同版本的错误入口。 */
+/** 发布前从客户端目录解析基础包、能力包和宿主包，拒绝外部调试链接和同版本的错误入口。 */
 export async function verifyInstalledPlatform(root, snapshot) {
   const { default: ts } = await import('typescript')
   const lock = ts.parseConfigFileTextToJson(
@@ -167,16 +169,25 @@ export async function verifyInstalledPlatform(root, snapshot) {
     throw new Error('IPC and Desktop must load the same Platform packages')
   if (createRequire(capabilityFile).resolve(base + '/package.json') !== baseFile)
     throw new Error('Capabilities and host must load the same Platform instance')
-  for (const [name, file, key] of [
-    [base, baseFile, '.'],
-    [capabilities, capabilityFile, './sessions'],
-  ]) {
+  const entries = [
+    [base, '.'],
+    [capabilities, './sessions'],
+    [HostRuntime, './ConversationExecution'],
+    [HostRuntime, './macCoreUpdateReuse.mjs'],
+    [HostRuntime, './desktop/windows-update.cjs'],
+    [HostRuntime, './desktop/windows-maintenance.ps1'],
+  ]
+  for (const [name, key] of entries) {
+    const file = resolve(name + '/package.json')
     const entry = snapshot.packages.find((item) => item.name === name)
     if (!entry || !(await realpath(file)).startsWith(modules + path.sep))
       throw new Error('Unverified Platform installation or local link: ' + name)
     const archive = path.join(root, platformSnapshotDirectory, entry.sha256, entry.fileName)
     const manifest = JSON.parse(await readFile(file, 'utf8'))
-    const target = manifest.exports?.[key]?.import
+    const exported = manifest.exports?.[key]
+    const target = typeof exported === 'string' ? exported : exported?.import
+    if (name === HostRuntime && createRequire(file).resolve(base + '/package.json') !== baseFile)
+      throw new Error('Host runtime must share the application Platform instance')
     if (!target?.startsWith('./dist/'))
       throw new Error('Missing Platform export: ' + name + ' ' + key)
     const packed = execFileSync(

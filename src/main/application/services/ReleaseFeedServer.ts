@@ -5,7 +5,10 @@ import type {
 
 import type { SoftwareReleaseSource } from './DesktopUpdateService'
 
-import { type FeedOptions, HostReleaseFeedServer } from './HostReleaseFeedServer'
+import {
+  type FeedOptions,
+  HostReleaseFeedServer,
+} from '@velaros-ai/host-runtime/HostReleaseFeedServer'
 
 export class ReleaseFeedServer extends HostReleaseFeedServer<CurrentSoftwareReleaseArtifact> {
   public constructor(

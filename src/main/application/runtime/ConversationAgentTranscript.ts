@@ -4,9 +4,9 @@ import { isPlainObject, isString, Log } from '@velaros-ai/velaros/core'
 
 import type { ConversationAgentProjection } from '../../../shared/conversation/ConversationAgent'
 
-import { ConversationScriptBoard } from './ConversationScripts'
-import { ConversationTextBoard } from './ConversationText'
-import { ConversationThinkingBoard } from './ConversationThinking'
+import { ConversationScriptBoard } from '@velaros-ai/host-runtime/ConversationScripts'
+import { ConversationTextBoard } from '@velaros-ai/host-runtime/ConversationText'
+import { ConversationThinkingBoard } from '@velaros-ai/host-runtime/ConversationThinking'
 
 type Activity = NonNullable<ConversationAgentProjection['activity']>
 

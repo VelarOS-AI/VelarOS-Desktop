@@ -106,7 +106,7 @@ import { conversationFeatureHost } from './ConversationFeatureHostRefresh'
 import { conversationOfficeHosts } from './ConversationOfficeModules'
 import { createConversationFeatureCenter, featureCenterWorkflow } from './ConversationFeatureCenter'
 import { createConversationCuaModule } from './ConversationCuaModule'
-import { LoginConfirmation } from './ConversationInteractions'
+import { LoginConfirmation } from '@velaros-ai/host-runtime/ConversationInteractions'
 import {
   ConversationDisplayCapability,
   MaxShownImages,

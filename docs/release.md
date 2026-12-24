@@ -355,6 +355,6 @@ done
 
 本地发布回归用 `bun run test -- tests/scripts/publishing/dualDesktopRelease.test.mjs`。测试调用正式 publisher 并注入内存 GitHub Release 与临时签名身份，覆盖分阶段合并、重试和拒绝混版。
 
-### 宿主资源快照
+### Platform 独立宿主包
 
-Desktop 和 ADE 的归档解包、更新源与重试、macOS 核心包、Windows 更新协议和换包脚本、Agent 解释器与会话投影共用 Platform 的 `scripts/release/host-resources`。在 Platform 仓运行 `node scripts/release/host-resources.mjs --check <Desktop 根目录> <ADE 根目录>` 核对两端。修改源文件后用 `--write` 更新快照，核对两端 resources/host-runtime.json 的 revision，再运行 HostRuntime.test.ts 及受影响的产品测试。产品自行决定允许安装的版本、介质和首装规格。构建和运行无需相邻仓库。
+Desktop 和 ADE 通过 GitHub Releases 直接安装 `@velaros-ai/host-runtime`，共用官方归档、更新、Agent 执行和会话投影。主进程构建时内联该包，因此它列在 `devDependencies`。基础包仍由宿主提供。升级时同步更新 `package.json`、`bun.lock` 和 `resources/runtime-snapshot.json` 中的发布来源与摘要，执行冻结安装、宿主包校验和产品回归。打包脚本从 `@velaros-ai/host-runtime/desktop/` 解析本产品的 Windows 更新资源。

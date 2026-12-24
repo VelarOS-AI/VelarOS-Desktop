@@ -7,7 +7,7 @@ import {
   validateFeatureText,
 } from '@velaros/ipc/feature-contract'
 
-export { isPortableFeaturePath } from './FeatureArchivePolicy'
+export { isPortableFeaturePath } from '@velaros-ai/host-runtime/FeatureArchivePolicy'
 
 export const FeatureVersion = z
   .string()

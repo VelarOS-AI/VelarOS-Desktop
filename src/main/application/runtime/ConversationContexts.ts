@@ -29,7 +29,7 @@ import type { FeatureService, SessionFeatureHost } from '../services/FeatureServ
 import { memoryPort } from '../services/MemoryPort'
 import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 
-import { PythonPackages } from './ConversationExecution'
+import { PythonPackages } from '@velaros-ai/host-runtime/ConversationExecution'
 import { featureRequestSignal } from './BuiltinFeatureAccess'
 import { conversationFeaturePython } from './ConversationFeaturePythonRefresh'
 import { ConversationFeatureRefresh, type ReadyFeature } from './ConversationFeatureRefresh'

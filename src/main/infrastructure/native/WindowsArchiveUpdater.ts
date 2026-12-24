@@ -19,8 +19,8 @@ import {
   type WindowsUpdateTask,
   WindowsZipUpdater,
   writeControl,
-} from './WindowsUpdateProtocol'
-import { readHelperRecord, updateFiles } from '../storage/WindowsUpdateStorage'
+} from '@velaros-ai/host-runtime/WindowsUpdateProtocol'
+import { readHelperRecord, updateFiles } from '@velaros-ai/host-runtime/WindowsUpdateStorage'
 
 const { copyFile, lstat, mkdir, readdir, readFile, realpath, rm, writeFile } = updateFiles
 

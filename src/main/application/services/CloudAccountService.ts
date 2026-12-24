@@ -101,7 +101,10 @@ export interface CloudAccountServiceOptions {
   readonly onProductAnalyticsNoticeRequired?: () => void
 }
 
-import { isReleaseEventStream, requestReleaseEvents } from './ReleaseUpdateEvents'
+import {
+  isReleaseEventStream,
+  requestReleaseEvents,
+} from '@velaros-ai/host-runtime/ReleaseUpdateEvents'
 
 /** Cloud 会话、授权请求与账号产品接口。 */
 export interface CloudAccountServiceApi {

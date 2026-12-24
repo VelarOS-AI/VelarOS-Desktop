@@ -12,8 +12,8 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 import { userFacingError } from '@shared/UserFacingError'
 
 import { selectCoreMetadata } from '../../domain/rules/CoreUpdateMetadata'
-import type { CoreUpdateReuseEntry } from '../../domain/rules/CoreUpdateReuse'
-import { expectedUpdateFiles } from '../../domain/rules/UpdateFormats'
+import type { CoreUpdateReuseEntry } from '@velaros-ai/host-runtime/CoreUpdateReuse'
+import { expectedUpdateFiles } from '@velaros-ai/host-runtime/UpdateFormats'
 import { releaseForProfile, validateReleaseCatalog } from '../../domain/rules/UpdatesRules'
 import type {
   CurrentSoftwareReleaseArtifact,
@@ -23,11 +23,11 @@ import type {
   ResolvedSoftwareReleaseCatalog,
   SoftwareReleaseDownload,
 } from '../../domain/types/UpdatesTypes'
-import { downloadReleaseArtifact } from './UpdateTransfer'
-import type { UpdateDownloadCache } from '../../infrastructure/storage/UpdateDownloadCache'
+import { downloadReleaseArtifact } from '@velaros-ai/host-runtime/UpdateTransfer'
+import type { UpdateDownloadCache } from '@velaros-ai/host-runtime/UpdateDownloadCache'
 
 import { ReleaseFeedServer } from './ReleaseFeedServer'
-import { ReleaseUpdateEvents } from './ReleaseUpdateEvents'
+import { ReleaseUpdateEvents } from '@velaros-ai/host-runtime/ReleaseUpdateEvents'
 
 export interface SoftwareReleaseSource {
   openSoftwareReleaseEvents?(

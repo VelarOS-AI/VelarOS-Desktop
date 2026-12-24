@@ -84,24 +84,24 @@ import { type BuiltinFeatureAccess, whileFeatureEnabled } from './BuiltinFeature
 import type { ComputerControl } from './ComputerControl'
 import { ConversationAgentBoard } from './ConversationAgents'
 import { ConversationAnalytics } from './ConversationAnalytics'
-import { ConversationCommandOutputBoard } from './ConversationCommandOutput'
+import { ConversationCommandOutputBoard } from '@velaros-ai/host-runtime/ConversationCommandOutput'
 import { readDebugTrace } from './ConversationDebugTrace'
 import {
   awaitingState,
   ConversationInteractionBoard,
   interactionKind,
   platformAnswer,
-} from './ConversationInteractions'
+} from '@velaros-ai/host-runtime/ConversationInteractions'
 import { pendingSnapshot } from './ConversationPendingSnapshot'
 import { ConversationMediaBatch } from './ConversationMediaBatch'
 import type {
   ConversationRunChangesApi,
   ConversationRunChangesTrack,
 } from './ConversationRunChanges'
-import { ConversationScriptBoard } from './ConversationScripts'
-import { ConversationTextBoard } from './ConversationText'
-import { ConversationThinkingBoard } from './ConversationThinking'
-import { ConversationTraceQueue } from './ConversationTraceQueue'
+import { ConversationScriptBoard } from '@velaros-ai/host-runtime/ConversationScripts'
+import { ConversationTextBoard } from '@velaros-ai/host-runtime/ConversationText'
+import { ConversationThinkingBoard } from '@velaros-ai/host-runtime/ConversationThinking'
+import { ConversationTraceQueue } from '@velaros-ai/host-runtime/ConversationTraceQueue'
 import { ConversationUsageAccounting } from './ConversationUsageAccounting'
 import type { SessionAccessApi } from './SessionAccess'
 import { ScheduledTaskFeatureId } from '../../domain/rules/ScheduledTaskCapability'

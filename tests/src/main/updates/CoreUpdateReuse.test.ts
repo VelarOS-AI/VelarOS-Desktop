@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 
-import { readCoreUpdateReuse } from '../../../../src/main/domain/rules/CoreUpdateReuse'
-import { UpdateDownloadCache } from '../../../../src/main/infrastructure/storage/UpdateDownloadCache'
+import { readCoreUpdateReuse } from '@velaros-ai/host-runtime/CoreUpdateReuse'
+import { UpdateDownloadCache } from '@velaros-ai/host-runtime/UpdateDownloadCache'
 import { coreRelease } from './fixtures/coreRelease'
 
 const hash = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex')

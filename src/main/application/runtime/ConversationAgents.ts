@@ -12,7 +12,7 @@ import {
   isActive,
   pendingAgentTurns,
   refreshAgentThreads,
-} from './ConversationAgentTrace'
+} from '@velaros-ai/host-runtime/ConversationAgentTrace'
 
 type AgentContent = Omit<ConversationAgentProjection, 'startedAt' | 'updatedAt'>
 type AgentContentUpdate = Omit<AgentContent, 'phase' | 'activity'> &

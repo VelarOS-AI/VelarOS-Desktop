@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 
 import type { CurrentSoftwareReleaseArtifact } from '../../../../../src/main/domain/types/UpdatesTypes'
-import { UpdateDownloadCache } from '../../../../../src/main/infrastructure/storage/UpdateDownloadCache'
+import { UpdateDownloadCache } from '@velaros-ai/host-runtime/UpdateDownloadCache'
 
 const body = Buffer.alloc(128 * 1024, 42)
 const artifact: CurrentSoftwareReleaseArtifact = {

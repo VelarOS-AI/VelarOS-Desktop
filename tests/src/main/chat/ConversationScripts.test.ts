@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import type { ActExecutionSummary, ActTurnTrace } from '@velaros-ai/velaros/contracts'
 
 import type { ConversationScriptProjection } from '@shared/conversation/ConversationScript'
-import { ConversationScriptBoard } from '@main/application/runtime/ConversationScripts'
+import { ConversationScriptBoard } from '@velaros-ai/host-runtime/ConversationScripts'
 
 const ExecutionA = '11111111-1111-4111-8111-111111111111'
 const ExecutionB = '22222222-2222-4222-8222-222222222222'
@@ -13,10 +13,7 @@ const Source = '// 查系统版本\nconst r = await shell.run({ command: "sw_ver
 void test('running timestamps belong to the execution and survive trace replay, not view mounts', () => {
   let now = 1_000
   const emitted: ConversationScriptProjection[] = []
-  const target = new ConversationScriptBoard(
-    (item) => emitted.push(item),
-    () => now
-  )
+  const target = new ConversationScriptBoard((item) => emitted.push(item), { now: () => now })
   writeProgram(target, 0, Source)
   assert.equal(emitted.at(-1)?.startedAt, undefined)
   target.trace(trace([execution(ExecutionA, 0, { status: 'queued', durationMs: null })]))
@@ -36,10 +33,7 @@ void test('running timestamps belong to the execution and survive trace replay, 
 
 void test('adopted traces start clocks only when running was actually observed', () => {
   const emitted: ConversationScriptProjection[] = []
-  const target = new ConversationScriptBoard(
-    (item) => emitted.push(item),
-    () => 50_000
-  )
+  const target = new ConversationScriptBoard((item) => emitted.push(item), { now: () => 50_000 })
   target.trace(trace([execution(ExecutionA, 0)]))
   assert.equal(emitted.at(-1)?.startedAt, undefined)
   target.trace(

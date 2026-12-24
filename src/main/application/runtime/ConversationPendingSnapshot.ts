@@ -1,7 +1,7 @@
 import type { ExecutionPendingInteractionSnapshot } from '@velaros/ipc/protocol'
 import type { ConversationSessionEvent } from '../../domain/types/ConversationTypes'
 
-import { interactionView } from './ConversationInteractions'
+import { interactionView } from '@velaros-ai/host-runtime/ConversationInteractions'
 
 type Interaction = Extract<ConversationSessionEvent, { type: 'interaction' }>['request']
 

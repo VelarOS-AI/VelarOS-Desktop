@@ -9,7 +9,7 @@ import type { DesktopPluginManifest } from '@velaros/ipc'
 
 import { AppError } from '@velaros-ai/velaros/core/error'
 
-import { extractOfficialFeature } from './OfficialFeatureArchive'
+import { extractOfficialFeature } from '@velaros-ai/host-runtime/OfficialFeatureArchive'
 import { FeatureArchiveLimits } from '../../domain/rules/FeatureRules'
 import {
   PluginDistributionSchema,

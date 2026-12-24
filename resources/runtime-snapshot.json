@@ -32,6 +32,19 @@
         "tag": "v1.1.32",
         "sourceCommit": "963867a5c8959c8c19410c3a5aa88a4f26ca4de2"
       }
+    },
+    {
+      "name": "@velaros-ai/host-runtime",
+      "version": "1.0.1",
+      "fileName": "velaros-ai-host-runtime-1.0.1.tgz",
+      "sizeBytes": 41992,
+      "sha256": "41bbc21f263fddea84d2b7885d103002fd816cfe76e527307f7139d08ce431cf",
+      "integrity": "sha512-OOBCBWQf6PUlSSL3OHhVP+IKKV5WB+y7BHAb+G7CnS1PTiUZADxlVp3jAPzqXXRdJqeA29vKJ35KnsWOARAdJg==",
+      "source": {
+        "repository": "VelarOS-AI/VelarOS-Platform",
+        "tag": "host-runtime@1.0.1",
+        "sourceCommit": "eb9b22696f268fe1e00428a6a38aa8cddca7c1ef"
+      }
     }
   ]
 }

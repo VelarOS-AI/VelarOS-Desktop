@@ -4,7 +4,10 @@ import { z } from 'zod'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
 import type { CurrentSoftwareReleaseArtifact, DesktopUpdateProfile } from '../types/UpdatesTypes'
-import { type CoreUpdateReuseEntry, readCoreUpdateReuse } from './CoreUpdateReuse'
+import {
+  type CoreUpdateReuseEntry,
+  readCoreUpdateReuse,
+} from '@velaros-ai/host-runtime/CoreUpdateReuse'
 import { isCompleteUpdatePackage, matchesReleaseProfile } from './UpdatesRules'
 
 const NativeFile = z

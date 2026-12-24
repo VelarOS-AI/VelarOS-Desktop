@@ -60,6 +60,11 @@ for (const profile of ['lite', 'pro']) {
       )
       assert.equal(manifest.executable, 'VelarOS.exe')
       assert.equal(manifest.appId, 'com.velaros.desktop')
+      assert.match(
+        await readFile(join(resources, 'windows-maintenance.ps1'), 'utf8'),
+        /com\.velaros\.desktop:data:1/u
+      )
+      assert.equal(typeof require(join(resources, 'windows-update.cjs')).prepare, 'function')
       assert.ok(manifest.entries.includes(manifest.executable))
       assert.equal(await readFile(join(appOutDir, manifest.executable), 'utf8'), 'runtime fixture')
       assert.equal(manifest.reuseNodeSha256, undefined)
