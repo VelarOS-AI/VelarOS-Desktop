@@ -1,14 +1,10 @@
 import { z } from 'zod'
 import { featureLocalizationFields } from '@velaros/ipc/feature-contract'
-import { FeatureVersion, isPortableFeaturePath, refineFeatureText } from './FeatureRules'
+import { FeatureVersion, refineFeatureText } from './FeatureRules'
+import { PluginLimits, isPortableFeaturePath } from './FeatureArchivePolicy'
 
-/** 下载、展开和注册共用边界；插件清单是能力与权限的声明来源。 */
-export const PluginLimits = {
-  archiveBytes: 512 * 1024 * 1024,
-  expandedBytes: 2 * 1024 * 1024 * 1024,
-  files: 100_000,
-  timeoutMs: 300_000,
-} as const
+export { PluginLimits }
+
 const PluginIdSchema = z.string().regex(/^[a-z][a-z0-9-]{0,63}$/u)
 const PluginPermissionSchema = z.enum(['screen-recording', 'accessibility'])
 export const PluginManifestSchema = z

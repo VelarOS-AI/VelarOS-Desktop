@@ -7,6 +7,8 @@ import {
   validateFeatureText,
 } from '@velaros/ipc/feature-contract'
 
+export { isPortableFeaturePath } from './FeatureArchivePolicy'
+
 export const FeatureVersion = z
   .string()
   .min(1)
@@ -29,20 +31,6 @@ export const FeatureArchiveLimits = Object.freeze({
   files: 100_000,
   rootDepth: 32,
 })
-
-const WindowsDeviceName =
-  /^(?:con|prn|aux|nul|conin\$|conout\$|com[1-9¹²³]|lpt[1-9¹²³]) *(?:\.|$)/iu
-
-/** 包内路径用 / 分段。相同条目在 Windows 和 POSIX 都须能按原名写入。 */
-export function isPortableFeaturePath(path: string): boolean {
-  return (
-    path.length <= 4096 &&
-    !/[\\<>:"|?*\p{Cc}]/u.test(path) &&
-    path
-      .split('/')
-      .every((part) => part.length > 0 && !/[. ]$/u.test(part) && !WindowsDeviceName.test(part))
-  )
-}
 
 /** Codex 只转换展示及建议输入，来源调用策略随原 YAML 保留，不成为运行权限。 */
 export const CodexSkillMetadataSchema = z

@@ -6,11 +6,11 @@ import { dirname, join } from 'node:path'
 
 import { assertBilingualFeature } from '@velaros/ipc/feature-contract'
 import type { DesktopPluginManifest } from '@velaros/ipc'
-import { t as inspect, x as extract } from 'tar'
 
 import { AppError } from '@velaros-ai/velaros/core/error'
 
-import { FeatureArchiveLimits, isPortableFeaturePath } from '../../domain/rules/FeatureRules'
+import { extractOfficialFeature } from './OfficialFeatureArchive'
+import { FeatureArchiveLimits } from '../../domain/rules/FeatureRules'
 import {
   PluginDistributionSchema,
   PluginLimits,
@@ -116,46 +116,7 @@ export class PluginStore {
         signal,
         progress,
       })
-      let expanded = 0
-      let count = 0
-      const names = new Set<string>()
-      let failure: AppError | undefined
-      // 先完整核验路径和类型再解压；不允许链接、设备文件及重复覆盖。
-      await inspect({
-        file: archive,
-        strict: true,
-        onReadEntry: (entry) => {
-          const path = entry.path.replace(/^\.\//u, '').replace(/\/$/u, '')
-          const key = path.normalize('NFC').toLowerCase()
-          expanded += entry.size
-          count++
-          if (
-            !isPortableFeaturePath(path) ||
-            !['File', 'Directory'].includes(entry.type) ||
-            names.has(key) ||
-            expanded > PluginLimits.expandedBytes ||
-            count > PluginLimits.files
-          )
-            failure ??= new AppError(
-              'VALIDATION',
-              'Plugin archive contains unsafe entries or exceeds limits'
-            )
-          names.add(key)
-          if (signal.aborted)
-            failure ??= new AppError('CANCELLED', 'Plugin installation was cancelled')
-        },
-      })
-      if (failure) throw failure
-      signal.throwIfAborted()
-      progress?.installing()
-      await extract({
-        file: archive,
-        cwd: content,
-        strict: true,
-        noChmod: false,
-        preservePaths: false,
-      })
-      signal.throwIfAborted()
+      await extractOfficialFeature(archive, content, signal, () => progress?.installing())
       const installed = this.manifest(content)
       if (
         installed.id !== manifest.id ||

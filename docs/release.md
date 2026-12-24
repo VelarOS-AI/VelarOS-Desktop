@@ -354,3 +354,7 @@ done
 正式切换时按同一顺序去掉 `--dry-run`。两个产品的 current 均切换后，官网分别读取 `product=desktop&profile=pro` 与 `product=desktop&profile=lite` 的结果，只展示目标平台、架构、渠道的 current 安装器，下载走 Cloud 返回的 `/v1/releases/download/<id>`。
 
 本地发布回归用 `bun run test -- tests/scripts/publishing/dualDesktopRelease.test.mjs`。测试调用正式 publisher 并注入内存 GitHub Release 与临时签名身份，覆盖分阶段合并、重试和拒绝混版。
+
+### 宿主资源快照
+
+Desktop 和 ADE 的官方归档解包、更新缓存、网络探测和 macOS 核心包组装共用 Platform 的 `scripts/release/host-resources`。在 Platform 仓运行 `node scripts/release/host-resources.mjs --check <Desktop 根目录> <ADE 根目录>` 核对两端。修改源文件后用 `--write` 更新快照，分别运行两个产品的归档和更新测试。产品自行决定允许安装的版本、介质和首装规格。构建和运行无需相邻仓库。

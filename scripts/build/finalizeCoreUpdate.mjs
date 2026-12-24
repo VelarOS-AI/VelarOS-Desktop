@@ -90,7 +90,8 @@ export async function finalizeCoreUpdate({
     seedId,
     record,
     coreSha256: catalogHash.digest('hex'),
-    coreReuse: platform === 'darwin' ? await readMacCoreUpdateReuse(path) : undefined,
+    coreReuse:
+      platform === 'darwin' ? await readMacCoreUpdateReuse(path, 'VelarOS.app') : undefined,
   }
   // 两份原始 metadata 与 seed 都已匹配才写入配对结果，保留完整包快照可供重试。
   const paired = await Promise.all(fullBuilds.map((build) => pairWithFullRelease(build, targets)))
