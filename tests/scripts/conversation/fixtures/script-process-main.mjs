@@ -1,15 +1,14 @@
 import assert from 'node:assert/strict'
-import {mkdir, mkdtemp, rm, writeFile} from 'node:fs/promises'
+import {mkdir, mkdtemp, readFile, realpath, rm, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 
 import {app} from 'electron'
 
+import {createNpmSkillInstaller} from '@velaros-ai/capabilities/skills'
 import {createLocalShellHost} from '@velaros-ai/velaros/execution/local'
 import {createNodeExecutionEnvironment} from '@velaros-ai/velaros/node'
 import {createNodeCodeRunner} from '@velaros-ai/velaros/script'
-
-import {openStandardNodeRuntime} from './standard-node.mjs'
 
 app.setPath('userData', process.env.VELAROS_SCRIPT_TEST_DATA)
 void (async () => {
@@ -19,7 +18,10 @@ const cwd = join(directory, 'workspace')
 await mkdir(cwd)
 const host = createLocalShellHost({cwd})
 try {
-  const runtime = await openStandardNodeRuntime(app.isPackaged ? process.resourcesPath : null, app.getPath('userData'))
+  const launcher = process.env.VELAROS_SCRIPT_TEST_NODE
+  const runtime = launcher
+    ? { ready: true, executable: launcher }
+    : await (await import('./standard-node.mjs')).openStandardNodeRuntime(app.isPackaged ? process.resourcesPath : null, app.getPath('userData'))
   assert(runtime.ready)
   const environment = createNodeExecutionEnvironment({cwd, directory:join(directory,'runs'), host, executable:runtime.executable, packageDirectory:runtime.packagesDirectory})
   let processes = 0
@@ -55,6 +57,20 @@ try {
   assert.equal(child.process.stdout.trim(),'42')
   cases.push({name:'execa-file-and-fork-import',released:true,processes:processes-inheritedBefore})
   process.stdout.write(`SCRIPT_PROCESS_VERIFIED ${JSON.stringify({cases})}\n`)
+  if (launcher) {
+    const vendor = join(cwd, 'lifecycle-fixture')
+    await mkdir(vendor)
+    await writeFile(join(cwd, 'package.json'), JSON.stringify({name:'lifecycle-consumer',version:'1.0.0',dependencies:{'lifecycle-fixture':'file:./lifecycle-fixture'}}))
+    await writeFile(join(vendor, 'package.json'), JSON.stringify({name:'lifecycle-fixture',version:'1.0.0',scripts:{postinstall:'node check.cjs "two words"'}}))
+    await writeFile(join(vendor, 'check.cjs'), 'require("node:fs").writeFileSync("runtime.json", JSON.stringify({executable:process.execPath,version:process.versions.node,arg:process.argv[2]}))')
+    const installer = createNpmSkillInstaller({executable:launcher,npmCli:process.env.VELAROS_SCRIPT_TEST_NPM,cacheDirectory:join(directory,'npm-cache'),host})
+    await installer.install(cwd, true, new AbortController().signal)
+    const proof = JSON.parse(await readFile(join(cwd,'node_modules/lifecycle-fixture/runtime.json'),'utf8'))
+    assert.equal(await realpath(proof.executable),await realpath(process.env.VELAROS_SCRIPT_TEST_ELECTRON_CLI))
+    assert.equal(proof.version,process.versions.node)
+    assert.equal(proof.arg,'two words')
+    process.stdout.write('NPM_LIFECYCLE_NODE_VERIFIED\n')
+  }
 } catch(error) {
   process.stderr.write(`${String(error.stack??error)}\n`)
   process.exitCode=1

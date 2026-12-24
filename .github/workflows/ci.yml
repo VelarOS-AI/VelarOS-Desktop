@@ -73,3 +73,6 @@ jobs:
           bun run test --
           tests/scripts/build/windowsUpdate.test.mjs
           tests/src/main/infrastructure/native/WindowsArchiveUpdater.test.ts
+      - name: Verify Windows Electron Node compatibility
+        if: runner.os == 'Windows'
+        run: node --test --test-name-pattern="Electron Node mode" tests/scripts/conversation/script-process.test.mjs

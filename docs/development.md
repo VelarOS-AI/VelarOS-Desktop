@@ -84,6 +84,7 @@ Skill 依赖安装直接使用 Platform 的 `createNpmSkillInstaller`，本地 `
 - **真实运行**：`bun run scripts:run dev:smoke`，或以 `--remote-debugging-port` 启动已构建的应用，经 CDP 在渲染进程里执行检查脚本、截图；不要接管用户屏幕。
 - **构建产物能不能起来**：开发服务器不分块，只在打包产物里出的毛病（分块的执行顺序、懒加载）`dev:smoke` 看不到。构建后跑 `VELAROS_DATA_ROOT=<临时目录>/data VELAROS_SHARED_DATA_ROOT=<临时目录>/shared VELAR_HOOKS_PORT=0 node_modules/.bin/electron . --velaros-mac-launch-smoke-test`：界面渲染出内容才打印 `VELAROS_MAC_LAUNCH_SMOKE_OK` 并以 0 退出，界面空白以 1 退出。三个变量都要给：数据根隔离本机数据与单实例锁，共享根隔离各产品共用的登录态（不给就是拿真实账号启动），端口 0 避开正在运行的应用占着的 Hook 端口。开发版开着的时候到单独的 worktree 里构建，别和它抢 `build/electron`。
 - **驱动运行中的应用**：`node scripts/tools/velar-hooks.mjs <命令>` 发任务、看状态、批准、截图，详见 [headless-driving.md](./headless-driving.md)。测试会话是真会话，测完删掉。
+- **Electron Node 兼容性**：运行 `node --test --test-name-pattern="Electron Node mode" tests/scripts/conversation/script-process.test.mjs`。测试只对临时 Electron 副本开启 Node 模式和 `NODE_OPTIONS`，使用真实会话脚本执行链核对能力加载与子进程回收，再验证 npm 安装依赖时能调用 `node`。Windows 使用 .NET Framework 编译实际的轻量命令入口，macOS 使用对照启动脚本。
 
 ## 提交
 
