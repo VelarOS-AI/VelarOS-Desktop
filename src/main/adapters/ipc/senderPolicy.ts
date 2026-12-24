@@ -57,6 +57,9 @@ export const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new S
   IpcChannel.Execution_AnswerInteraction,
   // 记忆是用户资产：读正文、删条目都走可信 sender 门与参数 schema。
   IpcChannel.Features_List,
+  IpcChannel.Features_RefreshDistributions,
+  IpcChannel.Features_GetInstallProgress,
+  IpcChannel.Features_SetEnabled,
   IpcChannel.Features_ReadInstructions,
   IpcChannel.Features_InvokeAction,
   IpcChannel.People_List,
@@ -68,6 +71,7 @@ export const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new S
   IpcChannel.People_Update,
   IpcChannel.People_Delete,
   IpcChannel.People_Create,
+  IpcChannel.Features_Export,
   IpcChannel.Features_Install,
   IpcChannel.Features_CancelInstall,
   IpcChannel.Features_Remove,
@@ -87,6 +91,10 @@ export const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new S
   IpcChannel.Project_SetActiveRoot,
   IpcChannel.ScheduledTasks_List,
   IpcChannel.ScheduledTasks_Command,
+  IpcChannel.PublicApi_List,
+  IpcChannel.PublicApi_Issue,
+  IpcChannel.PublicApi_SetScopes,
+  IpcChannel.PublicApi_Revoke,
   IpcChannel.System_TerminateBackgroundTask,
   IpcChannel.System_TerminateSessionBackgroundTasks,
   // 命令台跑用户敲的命令、读它的输出、往里写输入、改终端尺寸：都走可信 sender 门与参数 schema。

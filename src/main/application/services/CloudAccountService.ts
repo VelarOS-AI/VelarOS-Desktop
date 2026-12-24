@@ -54,6 +54,7 @@ import type {
 } from '../../domain/types/AccountTypes'
 import type {
   CurrentSoftwareReleaseCatalog,
+  DesktopUpdateProfile,
   ResolvedSoftwareReleaseCatalog,
   SoftwareReleaseDownload,
 } from '../../domain/types/UpdatesTypes'
@@ -105,6 +106,8 @@ import { isReleaseEventStream, requestReleaseEvents } from './ReleaseUpdateEvent
 /** Cloud 会话、授权请求与账号产品接口。 */
 export interface CloudAccountServiceApi {
   signIn(email: string, password: string): Promise<CloudAccountSnapshot>
+  getAccountSession(): Nullable<{ readonly accountId: string; readonly sessionFamilyId: string }>
+  subscribeSessionEnded(listener: () => void): () => void
   ensureCredentialStorageAccess(): Promise<void>
   signOut(): Promise<void>
   signInWithGoogle(): Promise<CloudAccountSnapshot>
@@ -121,8 +124,13 @@ export interface CloudAccountServiceApi {
     readonly channel: string
     readonly platform: NodeJS.Platform
     readonly arch: string
+    readonly profile?: DesktopUpdateProfile
   }): Promise<ResolvedSoftwareReleaseCatalog>
-  openSoftwareReleaseEvents(channel: string, signal: AbortSignal): Promise<Response>
+  openSoftwareReleaseEvents(
+    channel: string,
+    signal: AbortSignal,
+    profile?: DesktopUpdateProfile
+  ): Promise<Response>
   getPluginManifest(signal: AbortSignal): Promise<{ baseUrl: string; value: unknown }>
   fetchPluginArtifact(
     input: { baseUrl: string; file: string },
@@ -154,6 +162,7 @@ interface PendingSessionRefresh {
 
 export class CloudAccountService implements CloudAccountServiceApi {
   readonly #endpoints: CloudEndpointResolverApi
+  readonly #desktopVersion: string
   readonly #websiteOrigin: string
   readonly #http: CloudAccountHttpClient
   readonly #tokens: CloudAccountSessionStore
@@ -163,6 +172,8 @@ export class CloudAccountService implements CloudAccountServiceApi {
   readonly #sessionAccess: SessionAccessApi
   readonly #onAccountSnapshot: (snapshot: Nullable<CloudAccountSnapshot>) => void
   #publishedSnapshot: Nullable<CloudAccountSnapshot> = null
+  #snapshotSessionFamilyId: Nullable<string> = null
+  readonly #sessionEndedListeners = new Set<() => void>()
   readonly #analytics: ProductAnalyticsUploader
   readonly #state = new CloudSessionState()
   #pendingRefresh: Nullable<PendingSessionRefresh> = null
@@ -178,6 +189,7 @@ export class CloudAccountService implements CloudAccountServiceApi {
   readonly #prepareFeedback: CloudAccountServiceOptions['prepareFeedback']
 
   constructor(options: CloudAccountServiceOptions) {
+    this.#desktopVersion = options.productAnalytics.appVersion
     this.#endpoints = options.endpoint
     this.#websiteOrigin = normalizeWebsiteOrigin(options.websiteOrigin)
     this.#http = options.http
@@ -243,21 +255,14 @@ export class CloudAccountService implements CloudAccountServiceApi {
   public async signOut(): Promise<void> {
     this.#pendingRefresh = null
     const session = this.#state.session
-    let deviceId: Nullable<string> = null
-    if (session) {
-      try {
-        deviceId = await this.#tokens.getDeviceId()
-      } catch (error) {
-        Log.tag('cloud-account').warn('读取设备身份失败，继续清除本机登录状态', error)
-      }
-    }
     this.#state.beginLogout()
-    this.#sessionAccess.setAuthenticated(false)
-    await this.#sessionAccess.waitForTransition()
+    this.#endAccountSession()
     this.#publishSnapshot(null)
-    const releaseSharedSession = await this.#state.mutateStored(() => this.#tokens.clear())
-    if (session && deviceId && releaseSharedSession)
-      await this.#releaseOfflineSeat(session, deviceId)
+    const [releaseSharedSession] = await Promise.all([
+      this.#state.mutateStored(() => this.#tokens.clear()),
+      this.#sessionAccess.waitForTransition(),
+    ])
+    if (session && releaseSharedSession) await this.#releaseOfflineSeat(session)
   }
 
   public signInWithGoogle(): Promise<CloudAccountSnapshot> {
@@ -272,6 +277,45 @@ export class CloudAccountService implements CloudAccountServiceApi {
   public subscribeSessionInvalidated(listener: CloudAccountSessionInvalidatedListener): () => void {
     this.#sessionInvalidatedListeners.add(listener)
     return () => this.#sessionInvalidatedListeners.delete(listener)
+  }
+
+  /** 只交付与已核验快照相符的本机会话，外部调用不触发账号读取或续期。 */
+  public getAccountSession(): ReturnType<CloudAccountServiceApi['getAccountSession']> {
+    const session = this.#state.session
+    const snapshot = this.#publishedSnapshot
+    if (
+      !this.#sessionAccess.authenticated ||
+      !session ||
+      !snapshot ||
+      session.account.id !== snapshot.account.id ||
+      session.sessionFamilyId !== this.#snapshotSessionFamilyId
+    )
+      return null
+    const now = Date.now()
+    const expiresAt = snapshot.runtime?.leaseExpiresAt
+    if (
+      !(Date.parse(session.refreshExpiresAt) > now) ||
+      (expiresAt && !(Date.parse(expiresAt) > now))
+    )
+      return null
+    return { accountId: session.account.id, sessionFamilyId: session.sessionFamilyId }
+  }
+
+  /** 退出或替换登录身份时同步通知；临时不可用和正常重启可恢复原会话。 */
+  public subscribeSessionEnded(listener: () => void): () => void {
+    this.#sessionEndedListeners.add(listener)
+    return () => this.#sessionEndedListeners.delete(listener)
+  }
+
+  #endAccountSession(): void {
+    this.#sessionAccess.setAuthenticated(false)
+    for (const listener of this.#sessionEndedListeners) {
+      try {
+        listener()
+      } catch (error) {
+        Log.tag('cloud-account').caught('清理已结束的账户授权失败', error)
+      }
+    }
   }
 
   public getSnapshot(): Promise<CloudAccountSnapshot> {
@@ -311,7 +355,7 @@ export class CloudAccountService implements CloudAccountServiceApi {
         ...online.value.snapshot,
         runtime: { connection: 'online', endpoint: online.baseUrl },
       }
-      this.#applySnapshot(snapshot, revision)
+      this.#applySnapshot(snapshot, revision, cache.offlineLease.payload.sessionFamilyId)
       return snapshot
     } catch (error) {
       // 授权请求已核对身份并清除失效会话，保留这次主动失效的具体原因。
@@ -335,17 +379,18 @@ export class CloudAccountService implements CloudAccountServiceApi {
         this.#suspendCloudAccess()
         throw offlineError
       }
-      this.#applySnapshot(snapshot, revision)
+      this.#applySnapshot(snapshot, revision, cache.offlineLease.payload.sessionFamilyId)
       return snapshot
     }
   }
 
   /** 公开人才简历独立于账号登录，使用相同的服务器路由与响应校验。 */
-  public async listPersonTemplates(): Promise<readonly PersonTemplate[]> {
+  public async listPersonTemplates(signal?: AbortSignal): Promise<readonly PersonTemplate[]> {
+    signal?.throwIfAborted()
     this.#requireConfigured()
     const { value: response } = await this.#requestJsonAcrossEndpoints<unknown>(
       '/v1/people/templates',
-      { method: 'GET', errorContext: '公开人才库目录' }
+      { method: 'GET', errorContext: '公开人才库目录', signal }
     )
     const catalog = PersonTemplateCatalogResponseSchema.safeParse(response)
     if (!catalog.success)
@@ -448,6 +493,7 @@ export class CloudAccountService implements CloudAccountServiceApi {
     readonly channel: string
     readonly platform: NodeJS.Platform
     readonly arch: string
+    readonly profile?: DesktopUpdateProfile
   }): Promise<ResolvedSoftwareReleaseCatalog> {
     const search = new URLSearchParams({
       product: 'desktop',
@@ -455,6 +501,7 @@ export class CloudAccountService implements CloudAccountServiceApi {
       platform: input.platform,
       arch: input.arch,
     })
+    if (input.profile) search.set('profile', input.profile)
     const path = `/v1/releases/current?${search.toString()}`
     let result: { baseUrl: string; value: CurrentSoftwareReleaseCatalog }
     try {
@@ -469,8 +516,13 @@ export class CloudAccountService implements CloudAccountServiceApi {
     return { baseUrl: result.baseUrl, catalog: result.value }
   }
 
-  public async openSoftwareReleaseEvents(channel: string, signal: AbortSignal): Promise<Response> {
+  public async openSoftwareReleaseEvents(
+    channel: string,
+    signal: AbortSignal,
+    profile?: DesktopUpdateProfile
+  ): Promise<Response> {
     const search = new URLSearchParams({ product: 'desktop', channel })
+    if (profile) search.set('profile', profile)
     let lastError: unknown
     for (const baseUrl of await this.#endpoints.candidates()) {
       signal.throwIfAborted()
@@ -587,10 +639,13 @@ export class CloudAccountService implements CloudAccountServiceApi {
 
   public getPluginManifest(signal: AbortSignal): Promise<{ baseUrl: string; value: unknown }> {
     const accessToken = this.#state.session?.accessToken
-    return this.#requestJsonAcrossEndpoints('/v1/plugins/manifest.json', {
-      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
-      signal,
-    })
+    return this.#requestJsonAcrossEndpoints(
+      `/v1/plugins/manifest.json?desktopVersion=${encodeURIComponent(this.#desktopVersion)}`,
+      {
+        headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+        signal,
+      }
+    )
   }
 
   public async fetchPluginArtifact(
@@ -599,16 +654,19 @@ export class CloudAccountService implements CloudAccountServiceApi {
   ): Promise<Response> {
     if (
       !(await this.#endpoints.candidates()).includes(input.baseUrl) ||
-      !/^[a-zA-Z0-9][a-zA-Z0-9._-]*\.tar\.gz$/u.test(input.file)
+      !/^[a-zA-Z0-9][a-zA-Z0-9._-]*\.(?:tar\.gz|zip)$/u.test(input.file)
     )
       throw new AppError('SECURITY', 'Untrusted plugin download target')
     const accessToken = this.#state.session?.accessToken
-    let response = await this.#fetchArtifact(`${input.baseUrl}/v1/plugins/${input.file}`, {
-      signal,
-      credentials: 'omit',
-      redirect: 'manual',
-      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
-    })
+    let response = await this.#fetchArtifact(
+      `${input.baseUrl}/v1/plugins/${input.file}?desktopVersion=${encodeURIComponent(this.#desktopVersion)}`,
+      {
+        signal,
+        credentials: 'omit',
+        redirect: 'manual',
+        headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+      }
+    )
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers.get('location') ?? ''
       await response.body?.cancel()
@@ -905,7 +963,7 @@ export class CloudAccountService implements CloudAccountServiceApi {
   async #storeNewSession(session: CloudPasswordSession): Promise<void> {
     this.#pendingRefresh = null
     // 新登录可能替换当前账号；先锁住旧能力，使旧 Hook/agent lease 永远不能被新会话复活。
-    this.#sessionAccess.setAuthenticated(false)
+    this.#endAccountSession()
     this.#publishSnapshot(null)
     const revision = this.#state.beginLogin()
     await this.#state.mutateStored(async () => {
@@ -961,7 +1019,7 @@ export class CloudAccountService implements CloudAccountServiceApi {
     this.#state.session = session
     if (isIdentityChanged) {
       // 共享存储换号或建立新登录代次时，旧任务不能继续持有新身份下的能力。
-      this.#sessionAccess.setAuthenticated(false)
+      this.#endAccountSession()
       this.#publishSnapshot(null)
     }
     await this.#sessionAccess.waitForTransition()
@@ -972,8 +1030,9 @@ export class CloudAccountService implements CloudAccountServiceApi {
       })
   }
 
-  #applySnapshot(snapshot: CloudAccountSnapshot, revision: number): void {
+  #applySnapshot(snapshot: CloudAccountSnapshot, revision: number, sessionFamilyId: string): void {
     this.#state.assertRevision(revision)
+    this.#snapshotSessionFamilyId = sessionFamilyId
     this.#accountMarket = snapshot.account.market
     this.#sessionAccess.setAuthenticated(true)
     this.#publishSnapshot(snapshot)
@@ -1024,18 +1083,10 @@ export class CloudAccountService implements CloudAccountServiceApi {
       }
       // 共享凭据确实被清除后才关闭本实例，竞争失败不能撤销已续期会话的能力。
       this.#state.beginLogout()
-      this.#sessionAccess.setAuthenticated(false)
+      this.#endAccountSession()
       this.#publishSnapshot(null)
       await this.#sessionAccess.waitForTransition()
-      if (releaseSharedSession) {
-        let deviceId: Nullable<string> = null
-        try {
-          deviceId = await this.#tokens.getDeviceId()
-        } catch (error) {
-          Log.tag('cloud-account').warn('读取设备身份失败，本机登录状态已清除', error)
-        }
-        if (deviceId) await this.#releaseOfflineSeat(lease.session, deviceId)
-      }
+      if (releaseSharedSession) await this.#releaseOfflineSeat(lease.session)
       return true
     } catch (error) {
       if (error instanceof AppError && error.code === 'STALE_SESSION') return false
@@ -1071,7 +1122,14 @@ export class CloudAccountService implements CloudAccountServiceApi {
     throw new AppError('AUTH', `${context}时登录状态已失效，请重新登录。`)
   }
 
-  async #releaseOfflineSeat(session: CloudPasswordSession, deviceId: string): Promise<void> {
+  async #releaseOfflineSeat(session: CloudPasswordSession): Promise<void> {
+    let deviceId: string
+    try {
+      deviceId = await this.#tokens.getDeviceId()
+    } catch (error) {
+      Log.tag('cloud-account').warn('读取设备身份失败，本机登录状态已清除', error)
+      return
+    }
     try {
       await this.#requestJsonAcrossEndpoints('/v1/auth/session/logout', {
         method: 'POST',

@@ -72,6 +72,7 @@ import type {
 import type { AgentFeedbackApi } from '../../domain/types/FeedbackTypes'
 import type { MemoryResolver } from '../../domain/types/MemoryTypes'
 import { sha256Hex } from '../../utils/storage'
+import { activeMemoryScope } from '../services/MemoryBinding'
 import type { PeopleServiceApi } from '../services/PeopleService'
 import {
   type ConversationContextRead,
@@ -79,6 +80,7 @@ import {
 } from '../state/ConversationSessionStore'
 import type { ProductAnalyticsMetricsApi } from '../state/ProductAnalyticsMetrics'
 
+import { type BuiltinFeatureAccess, whileFeatureEnabled } from './BuiltinFeatureAccess'
 import type { ComputerControl } from './ComputerControl'
 import { ConversationAgentBoard } from './ConversationAgents'
 import { ConversationAnalytics } from './ConversationAnalytics'
@@ -102,6 +104,7 @@ import { ConversationThinkingBoard } from './ConversationThinking'
 import { ConversationTraceQueue } from './ConversationTraceQueue'
 import { ConversationUsageAccounting } from './ConversationUsageAccounting'
 import type { SessionAccessApi } from './SessionAccess'
+import { ScheduledTaskFeatureId } from '../../domain/rules/ScheduledTaskCapability'
 import { WorkspaceSession, type WorkspaceSessionOptions } from './WorkspaceSession'
 
 interface ConversationAuthorization {
@@ -138,6 +141,7 @@ interface ConversationStreamSink {
 
 /** Desktop 为当前 Platform 主聊天提供的依赖。 */
 interface ConversationRuntimeOptions extends WorkspaceSessionOptions {
+  featureAccess?: Pick<BuiltinFeatureAccess, 'signal'>
   scripts?: ConversationWorkspaceOptions['scripts']
   computer?: ComputerControl
   handoff(
@@ -333,7 +337,11 @@ export class ConversationRuntime implements ConversationRuntimeApi {
 
   public async getPersonOfSession(sessionId: string): Promise<Nullable<Person>> {
     const authorization = this.authorize()
-    const person = await this.readPersonOfSession(sessionId, authorization)
+    const person = await whileFeatureEnabled(
+      this.options.featureAccess?.signal('people'),
+      null,
+      () => this.readPersonOfSession(sessionId, authorization)
+    )
     authorization.assertCurrent()
     return person
   }
@@ -1018,14 +1026,22 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       // 被拒。运行已登记为活动，之后进来的控制操作不会再打开会话。
       await Promise.allSettled([this.controlOperations.get(request.sessionId)])
       assertCurrent()
-      const person = await this.resolveRunPerson(request, authorization, assertCurrent)
+      const peopleActivation = this.options.featureAccess?.signal('people')
+      const selectedPerson = await whileFeatureEnabled(peopleActivation, null, () =>
+        this.resolveRunPerson(request, authorization, () => {
+          assertCurrent()
+          peopleActivation?.throwIfAborted()
+        })
+      )
       assertCurrent()
-      run.person = toOptional(person)
       run.projector = createActEventProjector()
       run.locale = request.locale
-      const bindMemory = this.options.memoryForRun?.()
+      const memoryActivation = this.options.featureAccess?.signal('memory')
+      const selectedMemory = memoryActivation?.aborted ? undefined : this.options.memoryForRun?.()
       const configured = await this.options.configure(request, signal)
       assertCurrent()
+      const person = peopleActivation?.aborted ? null : selectedPerson
+      run.person = toOptional(person)
       if ('mediaGenerator' in configured) {
         await this.consumeMedia({
           request,
@@ -1039,7 +1055,11 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         })
         return
       }
-      const memory = await bindMemory?.(person?.id ?? null)
+      const bindMemory = memoryActivation?.aborted ? undefined : selectedMemory
+      const memory =
+        person && bindMemory
+          ? await whileFeatureEnabled(peopleActivation, undefined, () => bindMemory(person.id))
+          : await bindMemory?.(null)
       assertCurrent()
       const { provider, ...modelConfiguration } = configured
       const configuration = { ...modelConfiguration, person: toOptional(person) }
@@ -1065,13 +1085,13 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         authorization,
         shellRoot
       )
-      const features = (await this.options.features?.runtime.list()) ?? []
+      const features = (await this.options.features?.executionRegistry.list()) ?? []
       assertCurrent()
       const configurationKey = sha256Hex(
         JSON.stringify({
           binding: baseBinding,
           // 纯说明变更由下一轮目录反映。执行合同、依赖或宿主授权变化仍触发交接。
-          capabilityRevision: 1,
+          capabilityRevision: 2,
           runtime: runtimeSnapshot.packages
             .filter((item) => item.name !== '@velaros-ai/ui')
             .map((item) => item.sha256),
@@ -1128,7 +1148,9 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           error
         )
       }
-      const hasProjectMemory = Boolean(bindMemory && registered.length === 1)
+      const hasProjectMemory = Boolean(
+        bindMemory && !memoryActivation?.aborted && registered.length === 1
+      )
       let memoryProject: string | undefined
       if (this.options.runChanges || hasProjectMemory) {
         const roots = await Promise.all(
@@ -1152,13 +1174,19 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           ) ?? null
       }
       if (changes) this.pendingChanges.set(run, changes)
-      participants = await this.options.people.list()
+      participants = await whileFeatureEnabled(peopleActivation, [], () =>
+        this.options.people.list()
+      )
       assertCurrent()
-      const projectMemory = memoryProject
-        ? createMemoryStore({
-            root: join(velarosSharedResources.dataRoot(), 'memory', 'projects'),
-          }).scope(`project:${memoryProject}`)
-        : undefined
+      const projectMemory =
+        memoryProject && !memoryActivation?.aborted
+          ? activeMemoryScope(
+              createMemoryStore({
+                root: join(velarosSharedResources.dataRoot(), 'memory', 'projects'),
+              }).scope(`project:${memoryProject}`),
+              memoryActivation
+            )
+          : undefined
       // 成员只能积累自己的协作约定，不自动写入共享项目。无明确归属时不启动助手。
       const target =
         configuration.allowAutomaticMemory?.() &&
@@ -1173,23 +1201,36 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           : undefined
       const owner = target?.automation
       const admission = owner ? this.consolidation.begin(request.sessionId, owner.key) : undefined
-      run.handle = await (this.options.open ?? ((options) => this.workspace.open(options)))({
+      const openWorkspace =
+        this.options.open ??
+        ((options: ConversationWorkspaceOptions) =>
+          this.workspace.open(options, { people: peopleActivation, memory: memoryActivation }))
+      const taskAccess = this.options.featureAccess
+      run.handle = await openWorkspace({
         ...configuration,
         feedback: this.options.feedback,
         sessionId: request.sessionId,
         features: request.features,
         resourcesDir: this.storage.resourcesPath(request.sessionId),
         projects: registered,
+        scheduledTaskScope: taskAccess && {
+          activation: () => taskAccess.signal(ScheduledTaskFeatureId),
+          currentProjects: () => {
+            const current = new Set(this.options.projectRoots?.(request.sessionId))
+            return registered.filter((root) => current.has(root))
+          },
+        },
         scripts: this.options.scripts,
         handoff: selected.context.handoff,
         shellRoot,
         binding,
         assertCurrent,
         environment: this.options.environment,
-        memory,
+        memory: memoryActivation?.aborted ? undefined : memory,
         projectMemory,
         participants,
-        memoryForPerson: bindMemory,
+        memoryForPerson:
+          peopleActivation?.aborted || memoryActivation?.aborted ? undefined : bindMemory,
         browser: this.options.browser?.(request),
         externalBrowser: this.options.externalBrowser,
         web: this.options.web,
@@ -1439,6 +1480,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
             const roots = this.options.projectRoots?.(request.sessionId)
             return (
               !signal.aborted &&
+              !memoryActivation?.aborted &&
+              (owner.kind !== 'person' || !peopleActivation?.aborted) &&
               !!this.options.memoryForRun?.() &&
               allow() &&
               (owner.kind !== 'project' || (roots?.length === 1 && roots[0] === registered[0]))

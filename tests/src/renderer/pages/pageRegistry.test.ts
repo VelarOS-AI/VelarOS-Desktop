@@ -2,8 +2,11 @@ import { describe, expect, test } from 'bun:test'
 
 import {
   buildStaticPageDefinitions,
+  createPageRegistry,
   PageDefinitions,
 } from '../../../../src/renderer/src/pages/registry/pageRegistry'
+
+import { installedFeature } from '../fixtures/desktopFeature'
 
 describe('静态页表校验', () => {
   test('页面身份不能重复', () => {
@@ -24,4 +27,58 @@ describe('静态页表校验', () => {
 
     expect(() => buildStaticPageDefinitions(withoutSettings)).toThrow()
   })
+})
+
+test('内置路由、侧栏与设置项按同一次目录投影，外部深链绑定安装代次', () => {
+  const provider = installedFeature('@test/report', {
+    delivery: 'external',
+    contributes: {
+      pages: [
+        {
+          id: 'report',
+          label: 'Report',
+          slot: 'sidebar',
+          view: 'ui/index.html',
+          when: 'project.bound',
+        },
+        {
+          id: 'options',
+          label: 'Options',
+          slot: 'settings',
+          view: 'ui/options.html',
+          when: 'dependency.people.enabled',
+        },
+      ],
+    },
+  })
+  const sidebar = `/features/%40test%2Freport/report/${provider.generation}` as const
+  const settings = `/settings/features/%40test%2Freport/options/${provider.generation}` as const
+  const cold = createPageRegistry([provider], false)
+  expect(cold.pathFor('teams')).toBeUndefined()
+  expect(cold.PageDefinitions.some((page) => page.path === '/teams')).toBe(false)
+  expect(cold.NavigationPages.map((page) => page.id)).toEqual(['chat', 'settings'])
+  expect(cold.findFeaturePage(sidebar)).toBeUndefined()
+  expect(cold.settingsPages).toEqual([])
+
+  const active = createPageRegistry([installedFeature('people'), provider], true)
+  expect(active.pathFor('teams')).toBe('/teams')
+  expect(active.PageDefinitions.some((page) => page.path === '/teams')).toBe(true)
+  expect(active.NavigationPages.map((page) => page.id)).toEqual([
+    'chat',
+    'teams',
+    'settings',
+    sidebar,
+  ])
+  expect(active.pathFor(sidebar)).toBe(sidebar)
+  expect(active.findFeaturePage(sidebar)?.src).toBe(
+    `velaros-feature://${provider.generation}/ui/index.html`
+  )
+  expect(active.settingsPages.map((page) => page.path)).toEqual([settings])
+  expect(active.findFeaturePage(settings)).toBe(active.settingsPages[0]!)
+  const replaced = createPageRegistry(
+    [{ ...provider, generation: '00000000-0000-4000-8000-000000000002' }],
+    true
+  )
+  expect(replaced.pathFor(sidebar)).toBeUndefined()
+  expect(replaced.findFeaturePage(settings)).toBeUndefined()
 })

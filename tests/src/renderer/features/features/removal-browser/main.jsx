@@ -53,7 +53,39 @@ function feature(builtin = false, overrides = {}) {
   }
 }
 
+const progressListeners = new Set()
+let resolveProgress
+let resolveDistributions
+let distributionReads = 0
 window.featureRemovalProof = {
+  subscribeProgress(listener) {
+    progressListeners.add(listener)
+    return () => progressListeners.delete(listener)
+  },
+  getInstallProgress() {
+    return location.search === '?progress'
+      ? new Promise((resolve) => {
+          resolveProgress = resolve
+        })
+      : Promise.resolve(Result.ok([]))
+  },
+  hydrate(entries) {
+    resolveProgress(Result.ok(entries))
+  },
+  refreshDistributions() {
+    distributionReads++
+    return new Promise((resolve) => {
+      resolveDistributions = resolve
+    })
+  },
+  distributionsRefreshed(success) {
+    resolveDistributions(
+      success ? Result.ok(undefined) : Result.fail(new AppError('UNAVAILABLE', 'Offline'))
+    )
+  },
+  progress(event) {
+    for (const listener of progressListeners) listener(event)
+  },
   account: () => account,
   subscribeAccount(listener) {
     accountListeners.add(listener)
@@ -104,6 +136,8 @@ window.featureRemovalProof = {
       requests: requests.map(({ method, input, settled }) => ({ method, input, settled })),
       notices: [...notices],
       subscriptions: listeners.size,
+      distributionReads,
+      progressSubscriptions: progressListeners.size,
       unhandled: [...unhandled],
     }
   },

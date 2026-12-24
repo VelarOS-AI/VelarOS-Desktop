@@ -38,6 +38,41 @@ test('domain 和 infrastructure 不加载上层实现', () => {
   assert.equal(check(sources).filter((error) => error.includes('不能依赖上层')).length, 2)
 })
 
+test('正式回环适配器只接受 publicApi 直属文件，装配依赖仍是单向', () => {
+  const transport = file('adapters/publicApi/PublicApiServer.ts')
+  const composition = file('bootstrap/assembly/PublicApiAssembly.ts')
+  const store = file('infrastructure/storage/PublicApiGrantStore.ts')
+  const tasks = file('application/services/ScheduledTaskService.ts')
+  const rules = file('domain/rules/TaskRules.ts')
+  const loadTransport = "import { PublicApiServer } from '../../adapters/publicApi/PublicApiServer'"
+  const sources = new Map([
+    [
+      transport,
+      "import type { PublicApiGrantStore } from '../../infrastructure/storage/PublicApiGrantStore'",
+    ],
+    [composition, loadTransport],
+    [store, ''],
+    [tasks, ''],
+    [rules, ''],
+  ])
+  assert.deepEqual(check(sources), [])
+  for (const invalid of ['adapters/publicApis/Server.ts', 'adapters/publicApi/nested/Server.ts'])
+    assert.match(check(new Map([[file(invalid), '']]))[0], /adapter 必须归入/u)
+  sources.set(
+    transport,
+    "import { assemblePublicApi } from '../../bootstrap/assembly/PublicApiAssembly'"
+  )
+  assert.match(check(sources)[0], /adapter 不能反向依赖组装根/u)
+  sources.set(transport, '')
+  for (const owner of [store, tasks, rules]) {
+    sources.set(owner, loadTransport)
+    const errors = check(sources)
+    assert.equal(errors.length, 1)
+    assert.ok(errors[0].startsWith(owner) && errors[0].endsWith(transport))
+    sources.set(owner, '')
+  }
+})
+
 test('domain 可以声明下层设施类型端口，但不能加载设施实现', () => {
   const allowed = new Map([
     [file('domain/types/Ports.ts'), "import type { Api } from '../../infrastructure/Client'"],

@@ -10,7 +10,7 @@ export class RemovedFeatureSelections {
 
   public record(change: FeatureCatalogChange): void {
     if (change.kind === 'removed') this.reinstalled.set(change.id, new Set())
-    else this.reinstalled.get(change.id)?.add(change.generation)
+    else if (change.kind === 'installed') this.reinstalled.get(change.id)?.add(change.generation)
   }
 
   public removed(id: string, generation: string): boolean {

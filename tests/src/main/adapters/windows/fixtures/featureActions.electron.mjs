@@ -9,6 +9,7 @@ import { createSkillRegistry } from '@velaros-ai/capabilities/skills'
 import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
 import { app, BrowserWindow } from 'electron'
 
+import { verifyFeaturePublicApi } from './featurePublicApi.electron.mjs'
 import { FeatureActionIpc } from '@main/adapters/ipc/FeatureActionIpc'
 import { createFeatureIpc } from '@main/adapters/ipc/FeatureIpc'
 import { FeatureActionSandbox } from '@main/adapters/windows/FeatureActionSandbox'
@@ -16,6 +17,7 @@ import { FeatureActionService } from '@main/application/services/FeatureActionSe
 import { FeatureService } from '@main/application/services/FeatureService'
 import { FeatureActivationPreferences } from '@main/infrastructure/storage/FeatureActivationPreferences'
 import { FeatureImport } from '@main/infrastructure/storage/FeatureImport'
+import { PeopleStore } from '@main/infrastructure/storage/PeopleStore'
 import { PluginStore } from '@main/infrastructure/storage/PluginStore'
 
 const root = process.argv[2]
@@ -29,16 +31,18 @@ async function verify() {
   await mkdir(runtime)
   const registry = createSkillRegistry({
     directory: runtime,
+    builtins: [resolve('resources/skills/velaros-feature-development')],
     nodeVersion: process.versions.node,
     installer: { install: async () => {} },
     lock: createExclusiveSqliteLock(() => new DatabaseSync(join(runtime, 'lock.sqlite'))),
   })
+  const distribution = {}
   const features = new FeatureService(
     registry,
     new FeatureImport(join(root, 'staging')),
     new PluginStore(join(root, 'archives'), resolve('resources/plugins')),
-    {},
-    { removeDefaultFeature: async () => [] },
+    distribution,
+    new PeopleStore(join(root, 'people')),
     undefined,
     new FeatureActivationPreferences(join(root, 'preferences.json'), 'lite')
   )
@@ -255,6 +259,15 @@ export function browserContext() {
     await features.setEnabled(current.id, false)
     deny(await invoke({ id: conditional.id, generation: conditional.generation }), 'UNAVAILABLE')
     await until(`!${button('Conditional')} && !${button(chat.label)}`)
+    const guide = (await registry.list()).find((record) => record.manifest.name === '@velaros-ai/skill-feature-development')
+    assert(guide?.builtin)
+    await install(join(guide.directory, 'assets/line-counter'))
+    const example = (await features.catalog()).find((entry) => entry.id === 'line-counter')
+    assert.deepEqual((await invoke({ id: example.id, generation: example.generation,
+      actionId: 'count-lines', slot: 'text-selection', text: 'one\r\n \r\ntwo' })).data, {
+      kind: 'inline', value: 2,
+    })
+    await verifyFeaturePublicApi(root, features, distribution)
     assert.deepEqual(await readdir(join(runtime, 'leases')), [])
   } finally {
     window.destroy()

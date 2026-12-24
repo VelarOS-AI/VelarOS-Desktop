@@ -5,13 +5,13 @@ import type { TourDefinition } from '../model/tourTypes'
 /** 首次启动只介绍 Desktop 区别于普通聊天软件的产品机制。 */
 export const NewUserTour: TourDefinition = {
   id: 'new-user',
-  version: 56,
+  version: 57,
   stages: [
     {
       id: 'model',
       titleKey: 'tour.stageModelTitle',
       bodyKey: 'tour.stageModelBody',
-      stepIds: ['open-settings', 'model-setup', 'custom-address'],
+      stepIds: ['open-settings', 'feature-center', 'model-setup', 'custom-address'],
     },
     {
       id: 'workspace',
@@ -49,6 +49,17 @@ export const NewUserTour: TourDefinition = {
         eventName: OnboardingSidebarPageSelectedEventName,
         detailMatches: { page: 'settings' },
       },
+    },
+    {
+      id: 'feature-center',
+      stageId: 'model',
+      titleKey: 'tour.featureCenterTitle',
+      bodyKey: 'tour.featureCenterBody',
+      anchorId: 'settings-tab-features',
+      location: { page: 'settings', settingsTab: 'features' },
+      placement: 'right',
+      missingAnchor: 'center',
+      advance: { kind: 'next' },
     },
     {
       id: 'model-setup',
@@ -118,7 +129,7 @@ export const NewUserTour: TourDefinition = {
       anchorId: 'profile-feedback',
       location: { page: 'profile' },
       placement: 'left',
-      missingAnchor: 'center',
+      missingAnchor: 'skip',
       advance: { kind: 'next' },
     },
     {

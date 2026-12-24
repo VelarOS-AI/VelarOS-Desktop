@@ -28,7 +28,7 @@ interface SidebarHeaderProps {
 function SidebarBrandTitle({ edition }: { edition: Nullable<SidebarEditionLabel> }): ReactElement {
   return (
     <span className={styles.brandLockup}>
-      <span className={styles.brandTitle}>VelarOS Desktop</span>
+      <span className={styles.brandTitle}>VelarOS</span>
       {!!edition && <span className={styles.brandEdition}>{edition}</span>}
     </span>
   )

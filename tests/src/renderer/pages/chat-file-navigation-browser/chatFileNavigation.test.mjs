@@ -102,6 +102,20 @@ test('message file open handles host results and reveal always uses the system',
     await page.goto(url)
     await page.waitForFunction(() => !!window.fileNavigationProof)
     const { call, snapshot, mount } = navigation(page)
+    await mount()
+    await page.evaluate(() => {
+      window.open = (...args) => {
+        window.openedWebLink = args
+        return null
+      }
+    })
+    await page.getByRole('button', { name: 'Web link' }).click()
+    assert.deepEqual(await page.evaluate(() => window.openedWebLink), [
+      'https://preview.example/target',
+      '_blank',
+      'noopener,noreferrer',
+    ])
+    assert.deepEqual((await snapshot()).unexpected, [])
     for (const host of ['false', 'reject', 'cancel', 'void', 'absent']) {
       await mount({ host })
       for (const [index, action] of ['Body link', 'File action'].entries()) {

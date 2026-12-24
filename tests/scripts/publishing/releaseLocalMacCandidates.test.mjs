@@ -13,8 +13,6 @@ import {
 import {
   assertMacPackagingHost,
   attachSoftwareReleaseNote,
-  isMacInstallerAsset,
-  isMacInstallerAssetForVersion,
   preflightMacCandidateLayout,
 } from '../../../scripts/publishing/stageMacReleaseCandidates.mjs'
 
@@ -223,28 +221,16 @@ test('stages darwin-arm64 software locally and rejects other hosts before stagin
   )
 })
 
-test('local release accepts only the native Apple Silicon host and macOS installer assets', () => {
+test('local release accepts only the native Apple Silicon host', () => {
   assert.doesNotThrow(() => assertMacPackagingHost({ platform: 'darwin', arch: 'arm64' }))
   assert.throws(() => assertMacPackagingHost({ platform: 'linux', arch: 'x64' }), /darwin-arm64/u)
-  assert.equal(isMacInstallerAsset('VelarOS-Desktop-0.1.0-arm64.dmg'), true)
-  assert.equal(isMacInstallerAsset('VelarOS-Desktop-0.1.0-arm64-mac.zip'), true)
-  assert.equal(isMacInstallerAsset('latest-mac.yml'), true)
-  assert.equal(isMacInstallerAsset('VelarOS-0.1.0.exe'), false)
-})
-
-test('local release selects only the requested Desktop version from retained artifacts', () => {
-  assert.equal(isMacInstallerAssetForVersion('VelarOS-Desktop-0.1.29-arm64.dmg', '0.1.29'), true)
-  assert.equal(
-    isMacInstallerAssetForVersion('VelarOS-Desktop-0.1.28-arm64-mac.zip', '0.1.29'),
-    false
-  )
-  assert.equal(isMacInstallerAssetForVersion('latest-mac.yml', '0.1.29'), true)
 })
 
 test('validates the complete macOS candidate layout before the notarized build starts', async () => {
   const plan = await preflightMacCandidateLayout({ version: '0.1.0', channel: 'canary' })
-  assert.equal(plan.artifacts.length, 5)
-  assert.equal(plan.artifacts.filter(({ format }) => format === 'blockmap').length, 2)
+  assert.equal(plan.artifacts.length, 11)
+  assert.equal(plan.artifacts.filter((a) => a.softwareProducts.length === 2).length, 1)
+  assert.equal(plan.artifacts.filter(({ format }) => format === 'blockmap').length, 4)
 })
 
 test('attaches the matching Desktop release note before staging a macOS plan', async () => {

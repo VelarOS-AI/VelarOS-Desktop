@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "scheduled-tasks",
+  "name": "定时任务",
+  "description": "管理计划与运行历史，按时执行任务。",
+  "defaultLocale": "zh-CN",
+  "translations": {
+    "en-US": { "name": "Scheduled tasks", "description": "Schedule tasks and review their run history." }
+  },
+  "version": "1.0.0",
+  "instructions": "SKILL.md",
+  "source": "native"
+}

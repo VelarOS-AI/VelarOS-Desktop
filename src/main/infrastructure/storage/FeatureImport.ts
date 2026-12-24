@@ -1,23 +1,44 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { cp, lstat, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { cp, lstat, mkdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
-import type { FeatureDefinition } from '@velaros/ipc'
+import type { DesktopPluginManifest, FeatureDefinition } from '@velaros/ipc'
 import { JSON_SCHEMA, load } from 'js-yaml'
 import { z } from 'zod'
 
 import { isEmpty, isPresent } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
-import { CodexSkillMetadataSchema, FeatureDefinitionSchema } from '../../domain/rules/FeatureRules'
+import {
+  CodexSkillMetadataSchema,
+  FeatureDefinitionSchema,
+  isPortableFeaturePath,
+} from '../../domain/rules/FeatureRules'
 import { PluginManifestSchema } from '../../domain/rules/PluginRules'
 
+import {
+  isAuthorManifest,
+  readAuthorFeature,
+  type InstalledFeatureDefinition,
+} from './AuthorFeatureManifest'
 import { FeatureArchive } from './FeatureArchive'
+import { checkFeatureShareReference, recordFeatureSourceFiles } from './FeatureExport'
 import { indexSkillDocuments } from './SkillDocuments'
+
+const OfficialPluginCapabilities: Record<DesktopPluginManifest['runtime'], readonly string[]> = {
+  browser: ['velaros:browser', 'velaros:devtools', 'velaros:cdp'],
+  computeruse: ['velaros:cua'],
+  markitdown: ['velaros:markitdown'],
+  office: ['velaros:office'],
+  python: [],
+}
+
+// 仅物化为 node_modules 子目录的名字受宿主文件名约束。Feature 身份只写入清单。
+const NpmPackagePath = z.string().refine(isPortableFeaturePath, 'Invalid portable npm package path')
 
 const RuntimeSchema = z
   .object({
-    packages: z.array(z.string()).default([]),
+    packages: z.array(NpmPackagePath).default([]),
     modules: z
       .array(z.object({ module: z.string(), entry: z.string(), contract: z.string() }).strict())
       .default([]),
@@ -27,7 +48,7 @@ const RuntimeSchema = z
   .strict()
 const PluginContributionSchema = z.object({
   instructions: z.string().optional(),
-  packages: z.array(z.string()).default([]),
+  packages: z.array(NpmPackagePath).default([]),
   capabilities: z
     .array(z.object({ module: z.string(), entry: z.string(), contract: z.string() }))
     .default([]),
@@ -43,7 +64,11 @@ const PackageSchema = z
     name: z.string(),
     version: z.string(),
     description: z.string().optional(),
-    agentSkill: z.object({ instructions: z.string().optional() }).passthrough().optional(),
+    dependencies: z.record(NpmPackagePath, z.string()).optional(),
+    agentSkill: z
+      .object({ instructions: z.string().optional(), packages: z.array(NpmPackagePath).optional() })
+      .passthrough()
+      .optional(),
   })
   .passthrough()
 
@@ -96,37 +121,54 @@ export class FeatureImport {
     return readFile(target, 'utf8')
   }
 
-  public async prepare(
-    path: string,
+  private async directoryFormat(
+    directory: string,
     signal: AbortSignal,
-    format?: 'codex'
-  ): Promise<{
-    directory: string
-    definition: FeatureDefinition
-    release(): Promise<void>
-  }> {
-    signal.throwIfAborted()
-    const source = await realpath(resolve(path))
-    const stat = await lstat(source)
-    if (
-      format === 'codex' &&
-      (!stat.isDirectory() || !(await optionalText(join(source, 'SKILL.md'))))
-    )
-      throw new AppError('VALIDATION', 'Select a Codex skill folder containing SKILL.md')
-    const archive = stat.isFile() && ['.zip', '.skill'].includes(extname(source).toLowerCase())
-    if (
-      !format &&
-      stat.isDirectory() &&
-      !(await optionalText(join(source, 'feature.json'))) &&
-      !(await optionalText(join(source, 'plugin.json'))) &&
-      !(await optionalText(join(source, 'package.json'))) &&
-      !(await optionalText(join(source, 'SKILL.md'))) &&
-      !(await indexSkillDocuments(source, 'global', signal)).length
-    )
+    requested?: 'codex'
+  ): Promise<'codex' | undefined> {
+    const native = await optionalText(join(directory, 'feature.json'))
+    if (native) {
+      checkFeatureShareReference(JSON.parse(native))
+      if (!requested) return
+    }
+    const skill = await optionalText(join(directory, 'SKILL.md'))
+    if (requested) {
+      if (!skill)
+        throw new AppError('VALIDATION', 'Select a Codex skill folder containing SKILL.md')
+      return requested
+    }
+    if (await optionalText(join(directory, 'plugin.json'))) return
+    const pkg = await optionalText(join(directory, 'package.json'))
+    if (pkg && skill && !z.object({ agentSkill: z.object({}) }).safeParse(JSON.parse(pkg)).success)
+      return 'codex'
+    if (!pkg && !skill && !(await indexSkillDocuments(directory, 'global', signal)).length)
       throw new AppError(
         'VALIDATION',
         'Feature directory requires feature.json, SKILL.md or a runtime package'
       )
+  }
+
+  public async prepare(
+    path: string,
+    signal: AbortSignal,
+    format?: 'codex',
+    authorRelease?: { id: string; version: string }
+  ): Promise<{
+    directory: string
+    definition: InstalledFeatureDefinition
+    release(): Promise<void>
+  }> {
+    signal.throwIfAborted()
+    const selected = resolve(path)
+    const manifestFile = basename(selected) === 'feature.json'
+    if (manifestFile && !(await lstat(selected)).isFile())
+      throw new AppError('VALIDATION', 'Select a regular Feature manifest')
+    const source = await realpath(manifestFile ? dirname(selected) : selected)
+    const stat = await lstat(source)
+    if (stat.isDirectory()) format = await this.directoryFormat(source, signal, format)
+    else if (format === 'codex')
+      throw new AppError('VALIDATION', 'Select a Codex skill folder containing SKILL.md')
+    const archive = stat.isFile() && ['.zip', '.skill'].includes(extname(source).toLowerCase())
     const directory = join(await stagingPath(resolve(this.stagingRoot)), randomUUID())
     if (!isOutsideDirectory(source, directory))
       throw new AppError('VALIDATION', 'Feature staging directory cannot be inside the source')
@@ -137,14 +179,22 @@ export class FeatureImport {
     try {
       let content = directory
       if (stat.isFile()) {
-        if (archive)
+        if (archive) {
           content = await new FeatureArchive(join(directory, 'unpacked')).unpack(source, signal)
-        else {
+          format = await this.directoryFormat(content, signal)
+          if (format === 'codex') {
+            const wrapper = join(directory, 'wrapped')
+            await mkdir(wrapper)
+            await rename(content, join(wrapper, 'codex'))
+            content = wrapper
+          }
+        } else {
           if (extname(source).toLowerCase() !== '.md')
             throw new AppError(
               'VALIDATION',
               'Feature import requires Markdown, ZIP, .skill or a directory'
             )
+          this.checkPath(basename(source))
           await cp(source, join(directory, basename(source)))
         }
       } else if (stat.isDirectory()) {
@@ -154,6 +204,7 @@ export class FeatureImport {
           filter: async (entry) => {
             signal.throwIfAborted()
             if (['node_modules', '.git'].includes(basename(entry))) return false
+            this.checkPath(relative(source, entry).split(sep).join('/'))
             const target = await realpath(entry)
             if (isOutsideDirectory(source, target))
               throw new AppError('PERMISSION', 'Feature resource escapes its source directory')
@@ -170,12 +221,40 @@ export class FeatureImport {
         signal,
         format
       )
-      await writeFile(join(content, 'feature.json'), JSON.stringify(definition))
+      if (
+        authorRelease &&
+        (!definition.author ||
+          definition.id !== authorRelease.id ||
+          definition.version !== authorRelease.version)
+      )
+        throw new AppError(
+          'CONFLICT',
+          'Feature archive identity or version differs from its release'
+        )
+      await writeFile(
+        join(content, 'feature.json'),
+        JSON.stringify(definition.author ?? definition)
+      )
+      await recordFeatureSourceFiles(content, signal)
       await writeFile(
         join(content, 'feature-import.json'),
-        JSON.stringify({ source, format: definition.source })
+        JSON.stringify(
+          authorRelease
+            ? {
+                source: `catalog:${authorRelease.id}`,
+                catalogId: authorRelease.id,
+                format: definition.source,
+              }
+            : { source, format: definition.source }
+        )
       )
-      return { directory: content, definition, release }
+      return {
+        directory: content,
+        definition: authorRelease
+          ? { ...definition, distributionId: authorRelease.id }
+          : definition,
+        release,
+      }
     } catch (error) {
       try {
         await release()
@@ -186,22 +265,41 @@ export class FeatureImport {
     }
   }
 
+  /** 官方归档已由 PluginStore 独占并核验；直接编译其暂存内容，避免再复制一份解释器。 */
+  public async prepareDistribution(directory: string, expectedId: string, signal: AbortSignal) {
+    signal.throwIfAborted()
+    const text = await optionalText(join(directory, 'plugin.json'))
+    if (!text) throw new AppError('VALIDATION', 'Official Feature has no package manifest')
+    const definition = await this.convertPlugin(directory, text)
+    if (definition.distributionId !== expectedId)
+      throw new AppError('CONFLICT', 'Distribution identity changed')
+    await writeFile(join(directory, 'feature.json'), JSON.stringify(definition))
+    // 归档目录由调用方持有，在安装回执返回后释放。
+    return { definition, directory, release: async () => {} }
+  }
+
   private async convert(
     directory: string,
     source: string,
     singleFile: boolean,
     signal: AbortSignal,
     format?: 'codex'
-  ): Promise<FeatureDefinition> {
+  ): Promise<InstalledFeatureDefinition> {
     const native = await optionalText(join(directory, 'feature.json'))
     const plugin = await optionalText(join(directory, 'plugin.json'))
     if (!native && plugin) return this.convertPlugin(directory, plugin)
     const packageText = await optionalText(join(directory, 'package.json'))
     const pkg = isPresent(packageText) ? PackageSchema.parse(JSON.parse(packageText)) : null
     if (native) {
-      const { runtime, ...definition } = FeatureDefinitionSchema.extend({
-        runtime: RuntimeSchema.optional(),
-      }).parse(JSON.parse(native))
+      const value: unknown = JSON.parse(native)
+      checkFeatureShareReference(value)
+      const parsed = isAuthorManifest(value) ? await readAuthorFeature(directory, value) : undefined
+      const { runtime, ...definition } = parsed
+        ? {
+            ...parsed,
+            runtime: RuntimeSchema.parse(parsed.author?.runtime ?? {}),
+          }
+        : FeatureDefinitionSchema.safeExtend({ runtime: RuntimeSchema.optional() }).parse(value)
       this.checkPath(definition.instructions)
       if (pkg && pkg.name !== definition.id)
         throw new AppError('VALIDATION', 'Feature id must match its runtime package name')
@@ -211,7 +309,7 @@ export class FeatureImport {
             name: definition.id,
             version: definition.version,
             agentSkill: {
-              ...pkg?.agentSkill,
+              ...(parsed ? {} : pkg?.agentSkill),
               packages: runtime.packages,
               capabilities: runtime.modules,
               hostCapabilities: runtime.hostCapabilities,
@@ -307,18 +405,26 @@ export class FeatureImport {
       const pkg = PackageSchema.parse(
         JSON.parse(await readFile(join(directory, path, 'package.json'), 'utf8'))
       )
-      if (index === 0) id = pkg.name
+      if (index === 0) {
+        id = pkg.name
+        if (id !== `@velaros-ai/skill-${plugin.id}` || plugin.id !== plugin.runtime)
+          throw new AppError(
+            'CONFLICT',
+            'Official Feature identity differs from the runtime package'
+          )
+      }
       const contribution = PluginContributionSchema.parse(pkg.agentSkill)
       if (
-        contribution.hostCapabilities.some((name) => name !== 'velaros:markitdown') ||
+        contribution.hostCapabilities.some(
+          (name) => !OfficialPluginCapabilities[plugin.runtime].includes(name)
+        ) ||
         !isEmpty(contribution.sdkCapabilities)
       )
         throw new AppError(
           'VALIDATION',
           'Plugin host capability does not match its runtime contract'
         )
-      const deps = z.record(z.string(), z.string()).parse(pkg.dependencies ?? {})
-      for (const [name, version] of Object.entries(deps)) {
+      for (const [name, version] of Object.entries(pkg.dependencies ?? {})) {
         const normalized = version.startsWith('file:')
           ? `file:./${path}/${version.slice(5)}`
           : version
@@ -369,6 +475,8 @@ export class FeatureImport {
       id,
       name: plugin.name,
       description: plugin.description,
+      defaultLocale: plugin.defaultLocale,
+      translations: plugin.translations,
       version: plugin.version,
       instructions: entry,
       source: 'native',
@@ -378,22 +486,17 @@ export class FeatureImport {
   }
 
   private checkPath(path: LooseOptional<string>): void {
-    if (
-      path &&
-      (isAbsolute(path) ||
-        path.includes('\\') ||
-        path.split('/').some((part) => part === '..' || part === '.') ||
-        path.includes(':'))
-    )
-      throw new AppError('PERMISSION', 'Feature instruction path must stay inside the package')
+    if (path && !isPortableFeaturePath(path))
+      throw new AppError('PERMISSION', 'Feature files require a portable path inside the package')
   }
 
   private async writePackage(
     directory: string,
-    definition: FeatureDefinition,
+    definition: InstalledFeatureDefinition,
     pkg: Nullable<z.infer<typeof PackageSchema>>
   ): Promise<void> {
-    const fallback = !definition.instructions && (!pkg?.agentSkill || !!definition.prompt)
+    const fallback =
+      !definition.instructions && (!!definition.author || !pkg?.agentSkill || !!definition.prompt)
     if (fallback) {
       await writeFile(join(directory, 'FEATURE.md'), definition.prompt || definition.description)
     }

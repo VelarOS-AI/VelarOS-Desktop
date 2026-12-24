@@ -28,9 +28,10 @@ import type { PeopleStore } from '../../infrastructure/storage/PeopleStore'
 import type { PersonTemplateStore } from '../../infrastructure/storage/PersonTemplateStore'
 
 interface PeopleServiceOptions {
+  activation?(): AbortSignal
   unbindPerson(personId: string): Promise<void>
   store: Pick<PeopleStore, 'list' | 'create' | 'update' | 'remove'>
-  templates: { list(): Promise<readonly PersonTemplate[]> }
+  templates: { list(signal?: AbortSignal): Promise<readonly PersonTemplate[]> }
   imported: Pick<PersonTemplateStore, 'list' | 'get' | 'import' | 'skills'>
 }
 
@@ -51,18 +52,19 @@ export class PeopleService implements PeopleServiceApi {
   public constructor(private readonly options: PeopleServiceOptions) {}
 
   public list(): Promise<readonly Person[]> {
-    return this.options.store.list()
+    return this.read(() => this.options.store.list())
   }
 
   public listTemplates(): Promise<readonly PersonTemplate[]> {
-    return this.options.templates.list()
+    return this.read((signal) => this.options.templates.list(signal))
   }
 
   public listImportedTemplates(): Promise<readonly PersonTemplate[]> {
-    return this.options.imported.list()
+    return this.read(() => this.options.imported.list())
   }
 
   public async importTemplate(request: PersonTemplateImportRequest): Promise<PersonTemplate> {
+    const activation = this.requireAccess()
     const parsed = PersonTemplateImportRequestSchema.safeParse(request)
     if (!parsed.success)
       throw userFacingError(
@@ -74,8 +76,11 @@ export class PeopleService implements PeopleServiceApi {
         { cause: parsed.error }
       )
     try {
-      return await this.options.imported.import(parsed.data)
+      const template = await this.options.imported.import(parsed.data)
+      activation?.throwIfAborted()
+      return template
     } catch (error) {
+      activation?.throwIfAborted()
       if (readUserFacingErrorMessage(error)) throw error
       const failure = AppError.from(error, request.source === 'github' ? 'NETWORK' : 'VALIDATION')
       const key =
@@ -89,6 +94,7 @@ export class PeopleService implements PeopleServiceApi {
   }
 
   public async create(request: PersonCreateRequest): Promise<Person> {
+    const activation = this.requireAccess()
     const parsed = PersonCreateRequestSchema.safeParse(request)
     if (!parsed.success)
       throw userFacingError(
@@ -97,11 +103,14 @@ export class PeopleService implements PeopleServiceApi {
         { key: 'errors.people.invalidRequest' },
         { cause: parsed.error }
       )
+    const imported = await this.options.imported.get(parsed.data.templateId)
+    activation?.throwIfAborted()
     const template =
-      (await this.options.imported.get(parsed.data.templateId)) ??
-      (await this.options.templates.list()).find(
+      imported ??
+      (await this.options.templates.list(activation)).find(
         (candidate) => candidate.id === parsed.data.templateId
       )
+    activation?.throwIfAborted()
     if (!template)
       throw userFacingError('NOT_FOUND', 'Person template does not exist in the talent library.', {
         key: 'errors.people.templateNotFound',
@@ -110,6 +119,7 @@ export class PeopleService implements PeopleServiceApi {
       ...template,
       configuration: this.personalize(template.configuration, parsed.data),
     })
+    activation?.throwIfAborted()
     return person
   }
 
@@ -140,15 +150,18 @@ export class PeopleService implements PeopleServiceApi {
 
   /** 只向成员档案交付该简历的技能摘要，不传正文与宿主文件路径。 */
   public async skills(personId: string): Promise<readonly string[]> {
+    const activation = this.requireAccess()
     const person = await this.get(personId)
     const skills = await this.options.imported.skills(
       person.templateId,
-      new AbortController().signal
+      activation ?? new AbortController().signal
     )
+    activation?.throwIfAborted()
     return skills.map((item) => item.summary)
   }
 
   public async clone(request: PersonCloneRequest): Promise<Person> {
+    const activation = this.requireAccess()
     const parsed = PersonCloneRequestSchema.safeParse(request)
     if (!parsed.success)
       throw userFacingError(
@@ -160,6 +173,7 @@ export class PeopleService implements PeopleServiceApi {
         { cause: parsed.error }
       )
     const source = await this.get(parsed.data.sourcePersonId)
+    activation?.throwIfAborted()
     // 新 UUID 即新的记忆主体；只复制当前配置，不调用记忆提供方复制经验。
     const person = await this.options.store.create(parsed.data.name, {
       id: source.templateId,
@@ -170,10 +184,12 @@ export class PeopleService implements PeopleServiceApi {
       tags: source.tags,
       configuration: this.personalize(source.configuration, parsed.data),
     })
+    activation?.throwIfAborted()
     return person
   }
 
   public async update(request: PersonUpdateRequest): Promise<Person> {
+    const activation = this.requireAccess()
     const parsed = PersonUpdateRequestSchema.safeParse(request)
     if (!parsed.success)
       throw userFacingError(
@@ -182,10 +198,13 @@ export class PeopleService implements PeopleServiceApi {
         { key: 'errors.people.invalidEdit' },
         { cause: parsed.error }
       )
-    return this.options.store.update(parsed.data)
+    const person = await this.options.store.update(parsed.data)
+    activation?.throwIfAborted()
+    return person
   }
 
   public async remove(request: PersonDeleteRequest): Promise<void> {
+    const activation = this.requireAccess()
     const parsed = PersonDeleteRequestSchema.safeParse(request)
     if (!parsed.success)
       throw userFacingError(
@@ -201,6 +220,7 @@ export class PeopleService implements PeopleServiceApi {
     } catch (error) {
       Log.tag('PeopleService').warn('删除成员后未能完成会话解绑', { error })
     }
+    activation?.throwIfAborted()
   }
 
   public async get(personId: string): Promise<Person> {
@@ -208,12 +228,25 @@ export class PeopleService implements PeopleServiceApi {
       throw userFacingError('VALIDATION', 'Person identity must be a UUID.', {
         key: 'errors.people.invalidPersonId',
       })
-    const people = await this.options.store.list()
+    const people = await this.list()
     const person = people.find((candidate) => candidate.id === personId)
     if (!person)
       throw userFacingError('NOT_FOUND', 'Person does not exist in the local catalog.', {
         key: 'errors.people.personNotFound',
       })
     return person
+  }
+
+  private requireAccess(): AbortSignal | undefined {
+    const signal = this.options.activation?.()
+    signal?.throwIfAborted()
+    return signal
+  }
+
+  private async read<T>(operation: (signal?: AbortSignal) => Promise<T>): Promise<T> {
+    const signal = this.requireAccess()
+    const result = await operation(signal)
+    signal?.throwIfAborted()
+    return result
   }
 }

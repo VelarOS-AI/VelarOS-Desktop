@@ -33,7 +33,10 @@ import {
   resolveWorkspaceRelativePath,
 } from '@/features/codeViewer/codeViewerPaths'
 import { CodeViewerPreviewPane } from '@/features/codeViewer/CodeViewerPreviewPane'
-import { resolveCodeViewerPreviewRenderer } from '@/features/codeViewer/codeViewerPreviewRegistry'
+import {
+  previewRenderers,
+  resolvePreviewCandidates,
+} from '@/features/codeViewer/codeViewerPreviewRegistry'
 import { CodeViewerTabBar } from '@/features/codeViewer/CodeViewerTabBar'
 import {
   type CodeViewerAuxiliaryTab,
@@ -90,6 +93,23 @@ function resolveGitStatusKind(
   if (workTreeStatus === 'D' || indexStatus === 'D') return 'deleted'
   if (workTreeStatus === '?' || indexStatus === '?' || indexStatus === 'A') return 'added'
   return 'modified'
+}
+
+function createPreviewTab(
+  path: string,
+  projectRoot: Nullable<string>,
+  mediaType?: string
+): CodeViewerPreviewTab {
+  const absolutePath = projectRoot ? platformCompatibility.joinPathText(projectRoot, path) : path
+  return {
+    kind: 'preview',
+    id: `binary-preview:${platformCompatibility.normalizePathTextForComparison(absolutePath)}`,
+    path,
+    projectRoot,
+    absolutePath,
+    label: fileNameOfPath(path),
+    mediaType,
+  }
 }
 
 export function ProjectFileStage({
@@ -172,47 +192,6 @@ export function ProjectFileStage({
     onActivateFile?.()
   })
 
-  const readPreview = useMemoizedFn(
-    async (
-      path: string,
-      rendererId: string,
-      projectRoot: Nullable<string>
-    ): Promise<CodeViewerPreviewTab> => {
-      const absolutePath = projectRoot
-        ? platformCompatibility.joinPathText(projectRoot, path)
-        : path
-      const label = fileNameOfPath(path)
-      const baseTab = {
-        kind: 'preview',
-        id: `binary-preview:${platformCompatibility.normalizePathTextForComparison(absolutePath)}`,
-        path,
-        label,
-        rendererId,
-        absolutePath,
-        projectRoot,
-      } satisfies Omit<CodeViewerPreviewTab, 'file'>
-
-      try {
-        const file = Result.unwrap(
-          await rendererIpc.chat.readLocalAttachmentFile({ sessionId, path: absolutePath })
-        )
-        return {
-          ...baseTab,
-          file: {
-            path: file.path,
-            label,
-            size: file.size,
-            mediaType: file.mediaType,
-            data: file.data,
-          },
-        }
-      } catch (error) {
-        // 仍允许从降级卡使用系统应用打开。
-        return { ...baseTab, file: null, loadError: AppError.from(error).message }
-      }
-    }
-  )
-
   const readText = useMemoizedFn(
     async (path: string, projectRoot: Nullable<string>): Promise<CodeViewerFileTab> => {
       if (projectRoot) {
@@ -261,6 +240,7 @@ export function ProjectFileStage({
     async (
       path: string,
       options: {
+        mediaType?: string
         focus?: boolean
         focusLine?: number
         projectRoot?: LooseOptional<string>
@@ -274,9 +254,11 @@ export function ProjectFileStage({
       const readVersion = (fileReadVersions.current.get(readKey) ?? 0) + 1
       fileReadVersions.current.set(readKey, readVersion)
       try {
-        const previewRenderer = resolveCodeViewerPreviewRenderer(path)
-        const tab = previewRenderer
-          ? await readPreview(path, previewRenderer.id, projectRoot)
+        const isPreview =
+          resolvePreviewCandidates(path, options.mediaType ?? '', previewRenderers).candidates
+            .length > 0
+        const tab = isPreview
+          ? createPreviewTab(path, projectRoot, options.mediaType)
           : await readText(path, projectRoot)
         if (fileReadVersions.current.get(readKey) !== readVersion) return false
         const focus = version === focusVersion.current
@@ -299,6 +281,7 @@ export function ProjectFileStage({
     if (activeContentTab?.kind !== 'pending' || activeContentTab.loadError) return
     void openWorkspaceFile(activeContentTab.path, {
       projectRoot: activeContentTab.projectRoot ?? null,
+      mediaType: activeContentTab.mediaType,
       focusLine: activeContentTab.lineTarget?.line,
       focus: false,
       restoring: activeContentTab,
@@ -424,7 +407,11 @@ export function ProjectFileStage({
         ? resolveWorkspaceRelativePath(workspacePath, projectRoot)
         : workspacePath
       if (path && path !== '.')
-        void openWorkspaceFile(path, { projectRoot, focusLine: request.focusLine })
+        void openWorkspaceFile(path, {
+          projectRoot,
+          focusLine: request.focusLine,
+          mediaType: request.mediaType,
+        })
     }
     onRequestedFilesConsumed(requestedFiles)
   }, [onRequestedFilesConsumed, openWorkspaceFile, projectRoots, requestedFiles])
@@ -582,6 +569,12 @@ export function ProjectFileStage({
                 <CodeViewerFileIcon fileName={activeContentTab.path} size={24} />
                 <Text>{activeContentTab.label}</Text>
                 <Text tone="secondary">{t('codeViewer.binaryPreviewUnsupported')}</Text>
+                <button
+                  type="button"
+                  onClick={() => void rendererIpc.system.openPath(sessionId, activeContentTab.path)}
+                >
+                  {t('codeViewer.previewOpenExternally')}
+                </button>
               </div>
             ) : activeContentTab.kind === 'file' ? (
               <div className={styles.codePaneHost}>
@@ -658,6 +651,8 @@ export function ProjectFileStage({
               </div>
             ) : activeContentTab.kind === 'preview' ? (
               <CodeViewerPreviewPane
+                key={activeContentTab.id}
+                sessionId={sessionId}
                 tab={activeContentTab}
                 onOpenExternally={() => {
                   void rendererIpc.system.openPath(sessionId, activeContentTab.absolutePath)

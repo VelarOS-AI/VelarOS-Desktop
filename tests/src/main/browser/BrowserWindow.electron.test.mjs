@@ -66,6 +66,8 @@ test('真实浏览器窗口从启动到导航、错误恢复与首页保持一�
     const alias = {
       '@shared': join(root, 'src/shared'),
       '@velaros/ipc/protocol': join(root, 'packages/ipc/src/protocol/index.ts'),
+      '@velaros/ipc/feature-actions': join(root, 'packages/ipc/src/feature-actions.ts'),
+      '@velaros/ipc/feature-contract': join(root, 'packages/ipc/src/feature-contract.ts'),
       '@velaros/ipc': join(root, 'packages/ipc/src/index.ts'),
     }
     await build({

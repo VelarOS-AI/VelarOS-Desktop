@@ -11,6 +11,7 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 import type { ModelDriver } from '@velaros-ai/velaros/model'
 
 import { ChatIpcRequestArgSchemas } from '../../../../../src/main/adapters/ipc/ChatRequestSchemas'
+import { ConversationContexts } from '../../../../../src/main/application/runtime/ConversationContexts'
 import { createConversationRuntime } from '../../../../../src/main/application/runtime/ConversationRuntime'
 import { personInstructions } from '../../../../../src/main/application/runtime/PersonContext'
 import { createSessionAccess } from '../../../../../src/main/application/runtime/SessionAccess'
@@ -24,6 +25,7 @@ import type {
 } from '../../../../../src/main/domain/types/ConversationTypes'
 import type { MemoryBinding } from '../../../../../src/main/domain/types/MemoryTypes'
 import { PeopleStore } from '../../../../../src/main/infrastructure/storage/PeopleStore'
+import { TestFeatureActivation } from '../../../../fixtures/builtinFeatures'
 import {
   createPersonTemplateFixture,
   createPersonTemplateStoreFixture,
@@ -321,6 +323,31 @@ test('项目展示绑定不选择执行模式', async () => {
     expect(f.opened.at(-1)!.shellRoot).toBe(f.executionRoot)
     expect(Object.hasOwn(f.opened.at(-1)!, 'space')).toBe(false)
   }
+})
+
+test('定时任务只读取本轮开始时绑定且目前仍属于同一会话的项目', async () => {
+  const f = await fixture()
+  const features = new TestFeatureActivation('scheduled-tasks')
+  const sessionId = 'project-schedule'
+  let projects = [f.previewRoot, f.executionRoot]
+  const runtime = createConversationRuntime({
+    ...f.options,
+    featureAccess: features.access,
+    projectRoots: (id) => (id === sessionId ? projects : []),
+    open: async (workspace) => {
+      const scope = workspace.scheduledTaskScope!
+      expect(scope.currentProjects()).toEqual([f.previewRoot, f.executionRoot])
+      projects = [f.executionRoot, join(f.root, 'added-this-turn')]
+      expect(scope.currentProjects()).toEqual([f.executionRoot])
+      projects = []
+      expect(scope.currentProjects()).toEqual([])
+      throw new AppError('UNAVAILABLE', 'Project scope checked before opening the model.')
+    },
+  })
+  cleanup.push(() => runtime.close())
+  const submission = runtime.resolve(sessionId).submit(request(sessionId))
+  await expect(submission.accepted).rejects.toThrow('Project scope checked')
+  await expect(submission.completed).rejects.toThrow('Project scope checked')
 })
 
 test('损坏的项目绑定只跳过项目上下文，基础会话仍能进入执行', async () => {
@@ -666,6 +693,118 @@ test('已有会话下一轮读取最新成员配置，删除后自动以普通�
   expect(f.opened[3].dataDir).toBe(f.opened[2].dataDir)
 })
 
+test('关闭人才库和记忆后，持久会话和旧成员选择都以基础聊天继续', async () => {
+  const f = await fixture()
+  const features = new TestFeatureActivation('people', 'memory')
+  const person = await f.people.create({ templateId: f.template.id, name: '已招募成员' })
+  let memberReads = 0
+  const runtime = createConversationRuntime({
+    ...f.options,
+    featureAccess: features.access,
+    projectRoots: () => [f.executionRoot],
+    people: {
+      get: (id) => {
+        memberReads++
+        return f.people.get(id)
+      },
+      list: () => {
+        memberReads++
+        return f.people.list()
+      },
+    },
+  })
+  cleanup.push(() => runtime.close())
+  const run = async (personId?: Nullable<string>) => {
+    const submission = runtime.resolve('history').submit(request('history', personId))
+    const results = await Promise.allSettled([submission.accepted, submission.completed])
+    for (const result of results) {
+      expect(result).toMatchObject({
+        status: 'rejected',
+        reason: { message: 'Stopped before opening model or tools.' },
+      })
+    }
+    return f.opened.at(-1)!
+  }
+  const initial = await run(person.id)
+  expect(initial.person?.id).toBe(person.id)
+  expect(initial.projectMemory).toBeDefined()
+  const contexts = new ConversationContexts(f.options, initial, async () => {}, {
+    people: features.access.signal('people'),
+    memory: features.access.signal('memory'),
+  })
+  cleanup.push(() => contexts.close())
+  await features.set('people', false)
+  await features.set('memory', false)
+  expect(contexts.participants()).toEqual([])
+  const prepare = (profile: string) =>
+    contexts.prepare(
+      { sessionId: `child-${profile}`, parentSessionId: 'history', profile, task: null },
+      new AbortController().signal
+    )
+  await expect(prepare(person.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  expect((await prepare('worker')).memory).toBeUndefined()
+  const reads = memberReads
+  expect(await runtime.getPersonOfSession('history')).toBeNull()
+  for (const id of [undefined, person.id]) {
+    const plain = await run(id)
+    expect(plain.person).toBeUndefined()
+    expect(plain.participants).toEqual([])
+    expect(plain.memory).toBeUndefined()
+    expect(plain.projectMemory).toBeUndefined()
+    expect(plain.memoryForPerson).toBeUndefined()
+  }
+  expect(memberReads).toBe(reads)
+  expect(f.memoryPeople).toEqual([person.id])
+  await features.set('people', true)
+  await features.set('memory', true)
+  await expect(prepare(person.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  await expect(initial.projectMemory!.list()).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  expect(await runtime.getPersonOfSession('history')).toBeNull()
+  expect((await run(person.id)).person?.id).toBe(person.id)
+  expect(f.memoryPeople).toEqual([person.id, person.id])
+})
+
+test('未登录且人才库和记忆关闭时，旧成员请求能完成一轮基础聊天', async () => {
+  const f = await fixture()
+  f.signOut()
+  const features = new TestFeatureActivation()
+  const states: StreamStatePayload[] = []
+  const model: ModelDriver = {
+    id: 'local-chat',
+    nativeTools: true,
+    limits: { contextTokens: 128000, inputTokens: 110000, outputTokens: 12000 },
+    estimate: async () => ({ tokens: 1000, precision: 'exact', basis: 'fixture' }),
+    async *stream() {
+      yield {
+        type: 'tool-call',
+        value: { id: 'answer', name: 'done', input: { message: '基础聊天已完成' } },
+      }
+      yield { type: 'finish', reason: 'stop' }
+    },
+  }
+  const runtime = createConversationRuntime({
+    ...f.options,
+    open: undefined,
+    featureAccess: features.access,
+    configure: async () => ({
+      provider: 'local',
+      model,
+      assistantModel: false,
+      confirmationMode: 'standard-open',
+    }),
+    stream: () => ({
+      ...f.options.stream(),
+      handleExecutionState: (state) => states.push(state),
+    }),
+  })
+  cleanup.push(() => runtime.close())
+  const run = runtime.resolve('local-chat').submit(request('local-chat', randomUUID()))
+  await Promise.all([run.accepted, run.completed])
+  expect(states.at(-1)?.kind).toBe('done')
+  expect(await runtime.getPersonOfSession('local-chat')).toBeNull()
+  expect(f.memoryPeople).toEqual([])
+})
+
 test('删除人员不改变已经开始的本轮身份，下一轮自动转为普通会话', async () => {
   const f = await fixture()
   const person = await f.people.create({ templateId: f.template.id, name: '开发人员' })
@@ -690,4 +829,35 @@ test('删除人员不改变已经开始的本轮身份，下一轮自动转为�
   await expect(next.completed).rejects.toMatchObject({ code: 'UNAVAILABLE' })
   expect(f.opened[1].person).toBeUndefined()
   expect(f.memoryPeople).toEqual([person.id, null])
+})
+
+test('模型准备期间关掉再打开人才库和记忆，旧提交只获得基础聊天', async () => {
+  const f = await fixture()
+  const features = new TestFeatureActivation('people', 'memory')
+  const person = await f.people.create({ templateId: f.template.id, name: '已选择成员' })
+  const entered = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  f.beforeConfigure(async () => {
+    entered.resolve()
+    await release.promise
+  })
+  const runtime = createConversationRuntime({ ...f.options, featureAccess: features.access })
+  cleanup.push(() => runtime.close())
+  const send = runtime.resolve('preparing').submit(request('preparing', person.id))
+  const done = Promise.allSettled([send.accepted, send.completed])
+  try {
+    await entered.promise
+    for (const id of ['people', 'memory']) {
+      await features.set(id, false)
+      await features.set(id, true)
+    }
+  } finally {
+    release.resolve()
+  }
+  await done
+  expect(f.opened).toHaveLength(1)
+  expect(f.opened[0].person).toBeUndefined()
+  expect(f.opened[0].participants).toEqual([])
+  expect(f.opened[0].memory).toBeUndefined()
+  expect(f.memoryPeople).toEqual([])
 })

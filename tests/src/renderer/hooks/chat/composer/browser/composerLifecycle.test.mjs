@@ -11,7 +11,7 @@ const boundaryModules = {
   '@/contexts/GlobalMessageContext':
     'export function useGlobalMessage() { return window.composerLifecycle.message }',
   '@/i18n/core/I18nContext':
-    'export function useI18n() { return { locale: "zh-CN", t: window.composerLifecycle.translate } }',
+    'export function useI18n() { return { locale: window.composerLifecycle.locale, t: window.composerLifecycle.translate } }',
   '@/runtime/account/CloudAccountContext':
     'export function useCloudAccount() { return window.composerLifecycle.account }; export function useCloudManagedModelConfigs() { return window.composerLifecycle.managedModels }',
   '@/hooks/app/provider/AppConfigProvider':
@@ -347,6 +347,59 @@ test('延后消息投递中卸载，未获准入时只恢复仍有效的选择',
       queue[0].submission.features.map(({ id }) => id),
       ['keep']
     )
+    assert.deepEqual(errors, [])
+  })
+})
+
+test('会话斜杠菜单与已选项即时切换语言，发送持有原始能力代次', { timeout: 60000 }, async () => {
+  await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+    await open(page, `${url}?features`)
+    const feature = {
+      id: '@velaros-ai/skill-atlas',
+      generation: 'aa45331c-c1a5-45fd-85ea-1ae5cc97f358',
+      installed: true,
+      enabled: true,
+      name: 'Sound atlas',
+      description: 'Index field recordings.',
+      defaultLocale: 'en-US',
+      translations: { zh: { name: '声音图鉴', description: '编目实地录音。' } },
+    }
+    await page.evaluate((feature) => {
+      window.composerLifecycle.setCatalog([
+        feature,
+        {
+          ...feature,
+          id: 'cartes',
+          generation: crypto.randomUUID(),
+          name: 'Cartes',
+          description: 'Dessine les cartes.',
+          translations: undefined,
+        },
+      ])
+      window.composerLifecycle.mount('bilingual')
+    }, feature)
+    assert.deepEqual(errors, [])
+    const input = page.locator('textarea')
+    await input.fill('/实地录音')
+    const option = page.getByRole('option', { name: /声音图鉴/ })
+    await option.click()
+    const identity = { id: feature.id, generation: feature.generation }
+    const selections = () => page.evaluate(() => window.composerLifecycle.selections('bilingual'))
+    assert.deepEqual((await selections()).draft.features, [identity])
+    await input.fill('/')
+    assert.equal(await option.getAttribute('aria-selected'), 'true')
+    await page.evaluate(() => window.composerLifecycle.setLocale('en-US'))
+    const translated = page.getByRole('option', { name: /Sound atlas/ })
+    await translated.getByText('Index field recordings.').waitFor()
+    assert.equal(await translated.getAttribute('aria-selected'), 'true')
+    await page.getByRole('option', { name: /Cartes/ }).waitFor()
+    await input.fill('Summarize')
+    await page.getByText('Sound atlas', { exact: true }).waitFor()
+    await input.press('Enter')
+    await page.waitForFunction(
+      () => window.composerLifecycle.selections('bilingual').sent.length > 0
+    )
+    assert.deepEqual((await selections()).sent, [[identity]])
     assert.deepEqual(errors, [])
   })
 })

@@ -12,6 +12,8 @@ import {
   isDesktopAuxiliaryModelConfigured,
   listDesktopModelProviderPresets,
 } from '@shared/DesktopModelCatalog'
+import { DesktopFeatureIds, hasEnabledFeature } from '@/features/features/featureAvailability'
+import { useFeatureCatalog } from '@/features/features/useFeatureCatalog'
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@/hooks/chat/config/useChatConfig'
 import { useChatStore } from '@/hooks/chat/runtime/models/chatStore'
@@ -47,6 +49,10 @@ export function useChatSuggestions({
   isStreaming,
 }: UseChatSuggestionsOptions): ChatSuggestionsState {
   const { modelProvider } = useAppConfig()
+  const { features } = useFeatureCatalog()
+  const personId = hasEnabledFeature(features, DesktopFeatureIds.people)
+    ? currentSession.personId
+    : null
   const assistant = modelProvider.auxiliaryModel
   const diskSessionHydrated = useChatStore((state) => state.diskSessionHydrated)
   const { config: chatConfig } = useChatConfig()
@@ -60,6 +66,7 @@ export function useChatSuggestions({
           selectedModel: currentSession.selectedModel,
         })
   const enabled =
+    hasEnabledFeature(features, DesktopFeatureIds.memory) &&
     !!assistant?.enabled &&
     modelProvider.isReady &&
     !!selection &&
@@ -85,7 +92,7 @@ export function useChatSuggestions({
     setLanding(clearChatSuggestionItems)
     setFollowUp(undefined)
     setSelectedFollowUpId(null)
-  }, [currentSession.id, currentSession.personId])
+  }, [currentSession.id, personId])
 
   useEffect(() => {
     if (!enabled) {
@@ -97,7 +104,7 @@ export function useChatSuggestions({
     const cacheKey = [
       'new-session',
       currentSession.id,
-      currentSession.personId ?? '',
+      personId ?? '',
       locale,
       modelConfigKey,
     ].join(':')
@@ -112,7 +119,7 @@ export function useChatSuggestions({
     void rendererIpc.chat
       .generateChatSuggestions({
         sessionId: currentSession.id,
-        personId: currentSession.personId,
+        personId,
         phase: 'new-session',
         locale,
         provider: toOptional(currentSession.selectedProvider),
@@ -133,7 +140,7 @@ export function useChatSuggestions({
     }
   }, [
     currentSession.id,
-    currentSession.personId,
+    personId,
     currentSession.selectedModel,
     currentSession.selectedProvider,
     enabled,
@@ -183,7 +190,7 @@ export function useChatSuggestions({
     }
   }, [
     currentSession.id,
-    currentSession.personId,
+    personId,
     diskSessionHydrated,
     followUpEnabled,
     followUpKey,

@@ -1,11 +1,13 @@
 import { homedir } from 'node:os'
 import { resolve } from 'node:path'
 
+import { AppError } from '@velaros-ai/velaros/core/error'
 import type { Person } from '@velaros/ipc'
 
 import {
   createSkillSession,
   skillComposition,
+  type SkillActivation,
   type SkillSessionApi,
 } from '@velaros-ai/capabilities/skills'
 import type {
@@ -14,7 +16,6 @@ import type {
   RuntimeSessionContextRequest,
   SessionMemoryAccess,
 } from '@velaros-ai/velaros'
-import { createNodeExecutionEnvironment } from '@velaros-ai/velaros/node'
 
 import { userFacingError } from '../../../shared/UserFacingError'
 import { buildHostInstructions } from '../../domain/rules/ConversationRules'
@@ -28,6 +29,9 @@ import type { FeatureService, SessionFeatureHost } from '../services/FeatureServ
 import { memoryPort } from '../services/MemoryPort'
 import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 
+import { featureRequestSignal } from './BuiltinFeatureAccess'
+import { conversationFeaturePython } from './ConversationFeaturePythonRefresh'
+import { ConversationFeatureRefresh, type ReadyFeature } from './ConversationFeatureRefresh'
 import { personInstructions } from './PersonContext'
 import { SkillEnvironmentOwner } from './SkillEnvironmentOwner'
 
@@ -39,6 +43,11 @@ export interface ConversationContextDependencies {
   features?: FeatureService
 }
 
+export interface ConversationFeatureActivation {
+  readonly people?: AbortSignal
+  readonly memory?: AbortSignal
+}
+
 interface ExecutionContext {
   readonly memory?: SessionMemoryAccess
   readonly featureHost?: SessionFeatureHost
@@ -47,6 +56,7 @@ interface ExecutionContext {
   readonly browser?: ConversationBrowser
   readonly externalBrowser?: ConversationBrowser
   readonly instructions: string
+  refreshFeature(target: ReadyFeature, signal: AbortSignal): Promise<void>
   environment(): Readonly<Record<string, string>>
   close(): Promise<void>
 }
@@ -65,7 +75,12 @@ export class ConversationContexts {
       sessionId: string,
       personId: Nullable<string>,
       assertCurrent: () => void
-    ) => Promise<void>
+    ) => Promise<void>,
+    private readonly activation: ConversationFeatureActivation = {},
+    private readonly validateFeature: (
+      record: SkillActivation,
+      signal: AbortSignal
+    ) => void | Promise<void> = () => {}
   ) {
     this.people = new Map([
       ...(options.participants ?? []).map((person) => [person.id, person] as const),
@@ -74,7 +89,7 @@ export class ConversationContexts {
   }
 
   public participants(): readonly Person[] {
-    return [...this.people.values()]
+    return this.activation.people?.aborted ? [] : [...this.people.values()]
   }
 
   public get(sessionId: string): ExecutionContext {
@@ -86,15 +101,29 @@ export class ConversationContexts {
     return context
   }
 
+  public refreshFeature(
+    sessionId: string,
+    target: ReadyFeature,
+    signal: AbortSignal
+  ): Promise<void> {
+    return this.get(sessionId).refreshFeature(target, signal)
+  }
+
+  public sessionSkills(sessionId: string): SkillSessionApi | undefined {
+    return this.contexts.get(sessionId)?.skills
+  }
+
   public async prepare(
     request: RuntimeSessionContextRequest,
     signal: AbortSignal
   ): Promise<RuntimeSessionContext> {
+    if (request.parentSessionId !== null && request.profile !== 'worker')
+      this.activation.people?.throwIfAborted()
     const current = this.contexts.get(request.sessionId) ?? (await this.open(request, signal))
     return {
       instructions: current.instructions,
       node: current.node,
-      memory: current.memory,
+      memory: this.activation.memory?.aborted ? undefined : current.memory,
       environment: () => current.environment(),
       close: () => current.close(),
     }
@@ -131,17 +160,21 @@ export class ConversationContexts {
     const assertCurrent = (): void => {
       this.options.assertCurrent()
       signal.throwIfAborted()
+      if (!main && person) this.activation.people?.throwIfAborted()
     }
     assertCurrent()
     if (!main) await this.bindParticipant(request.sessionId, person?.id ?? null, assertCurrent)
-    const binding = main
-      ? this.options.memory
-      : person
-        ? await this.options.memoryForPerson?.(person.id)
-        : undefined
+    const binding =
+      this.activation.memory?.aborted || (person && this.activation.people?.aborted)
+        ? undefined
+        : main
+          ? this.options.memory
+          : person
+            ? await this.options.memoryForPerson?.(person.id)
+            : undefined
     assertCurrent()
     const personalScope = person ? 'person' : 'user'
-    const project = this.options.projectMemory
+    const project = this.activation.memory?.aborted ? undefined : this.options.projectMemory
     // 个人库绑定失败时不能把个人偏好默认写入共享项目。匿名任务只有项目这一种归属。
     const primary = binding ? personalScope : main || person ? null : 'project'
     const memory: SessionMemoryAccess | undefined =
@@ -156,16 +189,16 @@ export class ConversationContexts {
         : undefined
     const features = this.dependencies.features
     let manual = main ? (this.options.features ?? []) : []
-    const registry = features?.runtime
-    let skills: SkillSessionApi | undefined
+    const registry = features?.executionRegistry
+    let skills: ConversationFeatureRefresh | undefined
     let owner: SkillEnvironmentOwner | undefined
     try {
-      if (registry) {
+      if (registry && features) {
         const catalog = await registry.list()
         assertCurrent()
         // 发送与卸载可能交错。跳过已退出目录的手选项，仍校验同名升级的原代次。
         manual = manual.filter(({ id }) => catalog.some((record) => record.manifest.name === id))
-        skills = await createSkillSession({
+        const initial = await createSkillSession({
           registry,
           selection: skillComposition
             .select(
@@ -178,6 +211,7 @@ export class ConversationContexts {
               generation: manual.find((feature) => feature.id === skill.name)!.generation,
             })),
         })
+        skills = new ConversationFeatureRefresh(initial, features)
         owner = new SkillEnvironmentOwner(
           skills,
           registry,
@@ -200,7 +234,8 @@ export class ConversationContexts {
         skills?.catalog.map((item) => [item.manifest.name, item.generation])
       )
       const missing: string[] = []
-      const projectBound = skills && this.options.projects.length > 0
+      const projectBound =
+        skills && this.options.projects.length > 0 && features?.isEnabled(ProjectFeatureId)
       for (const id of [...defaults, ...(projectBound ? [ProjectFeatureId] : [])]) {
         if (selected.has(id)) continue
         const generation = installed.get(id)
@@ -215,49 +250,64 @@ export class ConversationContexts {
         missing.push(id)
       }
       assertCurrent()
-      const execution = createNodeExecutionEnvironment({
-        cwd: this.options.shellRoot,
-        directory: main
-          ? resolve(this.options.dataDir, 'node')
-          : resolve(this.options.dataDir, 'agents', sha256Hex(request.sessionId).slice(0, 32)),
-        host: this.dependencies.shells.host(this.options.shellRoot),
-        executable: this.dependencies.nodeExecutable,
-        pythonExecutable: this.dependencies.pythonExecutable,
-        environment: this.dependencies.pythonExecutable
-          ? {
-              PYTHONNOUSERSITE: '1',
-              PYTHONDONTWRITEBYTECODE: '1',
-              PYTHONPATH: undefined,
-              PYTHONHOME: undefined,
-              MPLBACKEND: 'Agg',
-            }
-          : undefined,
-        packageDirectory: this.dependencies.nodePackagesDirectory,
-        runtime: skills?.environment,
-        authorize: async () => assertCurrent(),
-        output: (output) => this.options.showCommandOutput(output),
+      const python = conversationFeaturePython({
+        features,
+        skills,
+        sessionId: request.sessionId,
+        shells: this.dependencies.shells,
+        executable: () => this.dependencies.pythonExecutable,
+        assertCurrent,
+        signal: AbortSignal.any([signal, this.options.signal]),
+        execution: {
+          cwd: this.options.shellRoot,
+          directory: main
+            ? resolve(this.options.dataDir, 'node')
+            : resolve(this.options.dataDir, 'agents', sha256Hex(request.sessionId).slice(0, 32)),
+          host: this.dependencies.shells.host(this.options.shellRoot),
+          executable: this.dependencies.nodeExecutable,
+          packageDirectory: this.dependencies.nodePackagesDirectory,
+          runtime: skills?.environment,
+          authorize: async () => assertCurrent(),
+          output: (output) => this.options.showCommandOutput(output),
+        },
       })
       const node: RuntimeNodeOptions = {
-        ...execution,
+        ...python.node,
         ...(this.options.scripts ? { scripts: this.options.scripts } : {}),
-        execute: (input, output, cancellation) => execution.execute(input, output, cancellation),
-        acquireRuntime: skills ? (cancellation) => skills!.acquireRuntime(cancellation) : undefined,
+        acquireRuntime: skills && ((cancellation) => skills!.acquireRuntime(cancellation)),
       }
       const browser = main ? this.options.browser : undefined
       const externalBrowser = this.options.externalBrowser?.(request.sessionId)
+      const buildHost = async (session: SkillSessionApi, cancellation: AbortSignal) => {
+        const host = await features!.sessionHost(
+          this.options.shellRoot,
+          session,
+          [...selected.values()],
+          this.options.projects,
+          cancellation,
+          this.activation.people?.aborted ? undefined : person?.templateId
+        )
+        return person && this.activation.people
+          ? bindPersonSkills(host, this.activation.people)
+          : host
+      }
+      if (skills) await skills.initialize(buildHost, signal)
+      assertCurrent()
       const context: ExecutionContext = {
         memory,
-        featureHost:
-          features && skills
-            ? await features.sessionHost(
-                this.options.shellRoot,
-                skills,
-                [...selected.values()],
-                this.options.projects,
-                signal,
-                person?.templateId
-              )
-            : undefined,
+        get featureHost() {
+          return skills?.host
+        },
+        refreshFeature: async (target, cancellation) => {
+          if (!skills) throw new AppError('UNAVAILABLE', 'Feature service is unavailable')
+          await skills.refresh(
+            target,
+            AbortSignal.any([cancellation, signal, this.options.signal]),
+            buildHost,
+            assertCurrent,
+            this.validateFeature
+          )
+        },
         skills,
         node,
         browser,
@@ -284,7 +334,7 @@ export class ConversationContexts {
           ...this.options.environment?.(),
           ...browser?.environment(),
           ...externalBrowser?.environment(),
-          ...(this.dependencies.pythonExecutable && execution.python
+          ...(python.available()
             ? {
                 pythonPackages:
                   'numpy, pandas, matplotlib, openpyxl, xlsxwriter, PIL, pypdf, docx, pptx, requests, bs4, lxml',
@@ -295,6 +345,7 @@ export class ConversationContexts {
           projects: JSON.stringify(this.options.projects),
         }),
         close: async () => {
+          skills?.closeAdmission()
           await settleTasks(
             [() => owner?.release(), () => browser?.close?.(), () => externalBrowser?.close?.()],
             'Execution context resources could not be released.'
@@ -316,5 +367,24 @@ export class ConversationContexts {
         )
       throw error
     }
+  }
+}
+
+/** SkillDocuments 的文档 ID 以 scope 开头。旧上下文只能继续访问仍获准的来源。 */
+function bindPersonSkills(host: SessionFeatureHost, activation: AbortSignal): SessionFeatureHost {
+  return {
+    ...host,
+    async discover(signal) {
+      const resources = await host.discover(signal)
+      return activation.aborted ? resources.filter(({ scope }) => scope !== 'person') : resources
+    },
+    async load(request, signal) {
+      if (!request.id.startsWith('person:')) return host.load(request, signal)
+      const access = featureRequestSignal(activation, signal)
+      access.throwIfAborted()
+      const result = await host.load(request, access)
+      access.throwIfAborted()
+      return result
+    },
   }
 }

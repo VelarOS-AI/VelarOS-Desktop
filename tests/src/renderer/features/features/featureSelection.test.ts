@@ -25,6 +25,10 @@ test('初始引用只选择已安装能力并固定安装代次', () => {
   expect(resolveFeatureSelection([feature], [], [generation])).toEqual([
     { id: feature.id, generation },
   ])
+  const previous = [{ id: feature.id, generation }]
+  expect(resolveFeatureSelection([{ ...feature, enabled: false }], previous, [generation])).toEqual(
+    []
+  )
   expect(resolveFeatureSelection([{ ...feature, installed: false }], [], [generation])).toEqual([])
 })
 

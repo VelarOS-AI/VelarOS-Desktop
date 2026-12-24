@@ -1,6 +1,8 @@
 import { IpcChannel } from '@velaros/ipc'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import type { FeatureService } from '../../application/services/FeatureService'
+import { pickFeatureArchiveDestination } from '../windows/FeatureArchiveDialog'
 
 import { type IpcAdapter, IpcEndpoint } from './IpcEndpoint'
 import { typedIpc } from './IpcTransport'
@@ -19,9 +21,36 @@ class FeatureIpc extends IpcEndpoint implements IpcAdapter {
       })
     )
     this.handleResult(IpcChannel.Features_List, () => this.features.catalog())
+    this.handleResult(IpcChannel.Features_RefreshDistributions, () =>
+      this.features.refreshDistributions()
+    )
+    this.handleResult(IpcChannel.Features_GetInstallProgress, () =>
+      this.features.distributions.installProgress()
+    )
+    this.onRelease(
+      this.features.distributions.subscribeProgress((progress) =>
+        typedIpc.renderer.broadcast(IpcChannel.Features_InstallProgress, progress)
+      )
+    )
+    this.handleResult(IpcChannel.Features_SetEnabled, (_event, request) =>
+      this.features.setEnabled(request.id, request.enabled)
+    )
     this.handleResult(IpcChannel.Features_ReadInstructions, (_event, selection) =>
       this.features.readInstructions(selection)
     )
+    let exporting = false
+    this.handleCancellableResult(IpcChannel.Features_Export, async (event, signal, selection) => {
+      if (exporting) throw new AppError('CONFLICT', 'Feature export is already in progress')
+      exporting = true
+      try {
+        const destination = await pickFeatureArchiveDestination(event, selection.id)
+        if (!destination) return
+        signal.throwIfAborted()
+        await this.features.exportArchive(selection, destination, signal)
+      } finally {
+        exporting = false
+      }
+    })
     this.handleResult(IpcChannel.Features_Install, async (_event, request) => {
       // 每次调用独占取消记录；重复 id 的失败回执不能删除仍在执行的那次安装。
       const installation = { requestId: request.requestId }

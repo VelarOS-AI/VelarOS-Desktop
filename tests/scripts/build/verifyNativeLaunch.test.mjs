@@ -10,7 +10,7 @@ import {
 } from '../../../scripts/build/verifyNativeLaunch.mjs'
 
 test('selects the native executable and rejects unsupported hosts', () => {
-  assert.match(nativeLaunchExecutable('win32'), /win-unpacked[/\\]VelarOS Desktop\.exe$/u)
+  assert.match(nativeLaunchExecutable('win32'), /win-unpacked[/\\]VelarOS\.exe$/u)
   assert.match(nativeLaunchExecutable('linux'), /linux-unpacked[/\\]velaros-desktop$/u)
   assert.throws(() => nativeLaunchExecutable('darwin'), /Windows or Linux/u)
 })

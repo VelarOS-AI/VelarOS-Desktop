@@ -6,10 +6,14 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { canonicalJson } from './canonicalJson.mjs'
+import {
+  desktopEditions,
+  nativePlatformKeys,
+  physicalDesktopArtifacts,
+} from './desktopReleaseLayout.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const API_VERSION = '2022-11-28'
-const NATIVE_SOFTWARE_PLATFORMS = ['darwin-arm64', 'win32-x64', 'linux-x64']
 
 function parseCatalogVerificationConfig({
   privateKeyBase64 = process.env.VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY ?? '',
@@ -165,7 +169,11 @@ class GitHubReleaseProbe {
       .digest('hex')
   }
 
-  async hasCompleteCandidate(tag, manifestPattern, { requireAllNativePlatforms = false } = {}) {
+  async hasCompleteCandidate(
+    tag,
+    manifestPattern,
+    { requireAllNativePlatforms = false, paired = false, sourceCommit } = {}
+  ) {
     const release = await this.releaseByTag(tag)
     if (!release) return false
     if (release.draft || !release.prerelease) {
@@ -182,17 +190,33 @@ class GitHubReleaseProbe {
       this.readJsonAsset(completionAsset),
       this.readJsonAsset(catalogAsset),
     ])
-    const complete = await this.assertCompleteCandidate({ tag, completion, catalog, assets })
+    if (completionAsset.name !== `candidate-${tag}-${completion.channel}.json`)
+      throw new Error(`${tag} 完成回执的通道与文件名不一致`)
+    const complete = await this.assertCompleteCandidate({
+      tag,
+      completion,
+      catalog,
+      assets,
+      paired,
+      sourceCommit,
+    })
     if (!complete || !requireAllNativePlatforms) return complete
     const installers = new Set(
       catalog.artifacts
         .filter((artifact) => artifact.kind === 'software' && artifact.artifactRole === 'installer')
         .map((artifact) => `${artifact.platform}-${artifact.arch}`)
     )
-    return NATIVE_SOFTWARE_PLATFORMS.every((platform) => installers.has(platform))
+    return nativePlatformKeys.every((platform) => installers.has(platform))
   }
 
-  async assertCompleteCandidate({ tag, completion, catalog, assets }) {
+  async assertCompleteCandidate({
+    tag,
+    completion,
+    catalog,
+    assets,
+    paired = false,
+    sourceCommit,
+  }) {
     if (
       completion?.schemaVersion !== 1 ||
       completion.state !== 'candidate' ||
@@ -207,17 +231,17 @@ class GitHubReleaseProbe {
     ) {
       throw new Error(`${tag} completion receipt 或 catalog 结构无效`)
     }
+    const includesLite = catalog.artifacts.some((row) => row.softwareProduct === 'desktop-lite')
+    if (paired && !includesLite) return false
     const catalogArtifacts = catalog.artifacts.map(
-      ({
-        assetId: _assetId,
-        channel: _channel,
-        githubTag: _tag,
-        sourceCommit: _source,
-        softwareProduct: _product,
-        ...artifact
-      }) => artifact
+      ({ assetId, channel, githubTag, sourceCommit, softwareProduct, ...artifact }) =>
+        includesLite ? { ...artifact, softwareProduct } : artifact
     )
-    if (canonicalJson(completion.artifacts) !== canonicalJson(catalogArtifacts)) {
+    if (
+      tag !== `desktop-v${completion.version}` ||
+      canonicalJson(completion.artifacts) !== canonicalJson(catalogArtifacts) ||
+      canonicalJson(completion.releaseNotes ?? []) !== canonicalJson(catalog.releaseNotes ?? [])
+    ) {
       throw new Error(`${tag} completion receipt 与 signed catalog 不一致`)
     }
 
@@ -245,17 +269,49 @@ class GitHubReleaseProbe {
       throw new Error(`${tag} signed catalog 验签失败`)
     }
 
+    const commit = sourceCommit ?? catalog.artifacts[0].sourceCommit
+    for (const row of catalog.artifacts) {
+      if (
+        row.kind !== completion.kind ||
+        row.version !== completion.version ||
+        row.channel !== completion.channel ||
+        row.githubTag !== tag ||
+        !/^[a-f0-9]{7,64}$/u.test(row.sourceCommit ?? '') ||
+        row.sourceCommit !== commit
+      ) {
+        throw new Error(
+          `${tag}/${String(row.fileName)} signed catalog 的版本、渠道或 source commit 不一致`
+        )
+      }
+    }
+    let physical = catalog.artifacts
+    if (includesLite) {
+      if (
+        catalog.releaseNotes?.length !== desktopEditions.length ||
+        !desktopEditions.every(({ softwareProduct }) =>
+          catalog.releaseNotes.some(
+            (note) =>
+              note.softwareProduct === softwareProduct && note.version === completion.version
+          )
+        )
+      ) {
+        throw new Error(`${tag} 双规格更新说明不完整`)
+      }
+      const platforms = new Set(catalog.artifacts.map((row) => `${row.platform}-${row.arch}`))
+      physical = [...platforms].flatMap((key) => {
+        const [platform, arch] = key.split('-')
+        const rows = catalog.artifacts.filter(
+          (row) => row.platform === platform && row.arch === arch
+        )
+        return physicalDesktopArtifacts(rows, platform, arch, completion.version)
+      })
+    }
     const assetsByName = new Map(assets.map((asset) => [asset.name, asset]))
     const artifactNames = new Set()
     const artifactIds = new Set()
-    for (const artifact of catalog.artifacts) {
+    for (const artifact of physical) {
       const remote = assetsByName.get(artifact.fileName)
       if (
-        artifact.kind !== completion.kind ||
-        artifact.version !== completion.version ||
-        artifact.channel !== completion.channel ||
-        artifact.githubTag !== tag ||
-        !/^[a-f0-9]{7,64}$/u.test(artifact.sourceCommit ?? '') ||
         artifactNames.has(artifact.fileName) ||
         artifactIds.has(String(artifact.assetId)) ||
         !remote ||
@@ -273,7 +329,13 @@ class GitHubReleaseProbe {
   }
 }
 
-async function createBuildPlan({ channel = 'stable', dryRun, probe, replaceExisting = false }) {
+async function createBuildPlan({
+  channel = 'stable',
+  dryRun,
+  probe,
+  replaceExisting = false,
+  sourceCommit,
+}) {
   const packageJson = JSON.parse(await readFile(join(repoRoot, 'package.json'), 'utf8'))
   const desktopVersion = packageJson.version
   if (typeof desktopVersion !== 'string' || !/^[0-9][0-9A-Za-z.+_-]*$/u.test(desktopVersion)) {
@@ -287,7 +349,11 @@ async function createBuildPlan({ channel = 'stable', dryRun, probe, replaceExist
     : await probe.hasCompleteCandidate(
         softwareTag,
         new RegExp(`^candidate-desktop-v${escapeRegExp(desktopVersion)}-${channel}\\.json$`, 'u'),
-        { requireAllNativePlatforms: true }
+        {
+          requireAllNativePlatforms: true,
+          paired: true,
+          sourceCommit: replaceExisting ? undefined : sourceCommit,
+        }
       )
   const conflictingChannels = ['stable', 'beta', 'canary'].filter(
     (candidateChannel) => candidateChannel !== channel

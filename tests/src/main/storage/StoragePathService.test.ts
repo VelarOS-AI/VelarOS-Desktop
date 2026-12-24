@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
@@ -41,6 +41,15 @@ void test('paths cache their own root and keep development runtime state inside 
       appPath: (name) => join(root, name),
     })
     assert.equal(paths.getDataRootDir(), configured)
+    const alias = join(root, 'library-link')
+    symlinkSync(configured, alias, process.platform === 'win32' ? 'junction' : 'dir')
+    const linked = createStoragePathService({
+      development: true,
+      dataRoot: () => alias,
+      appPath: (name) => join(root, name),
+    })
+    assert.equal(linked.getCanonicalDataRootDir(), paths.getCanonicalDataRootDir())
+    assert.equal(linked.getCanonicalDataRootDir(), realpathSync.native(configured))
     configured = join(root, 'second')
     assert.equal(paths.getDataRootDir(), join(root, 'first'))
     assert.equal(paths.getElectronUserDataDir(), join(root, 'first', 'electron'))

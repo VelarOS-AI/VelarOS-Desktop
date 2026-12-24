@@ -107,6 +107,13 @@ import {
   type DesktopProjectRootRequest,
   type DesktopProjectRootsChangedEvent,
 } from './desktopProjectContracts'
+import type {
+  PublicApiApplication,
+  PublicApiIssueRequest,
+  PublicApiIssueResult,
+  PublicApiSetScopesRequest,
+  PublicApiSnapshot,
+} from './desktopPublicApiContracts'
 import type { ScheduledTaskCommand, ScheduledTaskSnapshot } from './desktopScheduledTaskContracts'
 import type { DesktopSessionRequest, DesktopSpaceOverview } from './desktopSpaceContracts'
 import {
@@ -128,7 +135,9 @@ import {
 } from './desktopSystemContracts'
 import type {
   DesktopFeature,
+  DesktopFeatureInstallProgress,
   FeatureCatalogChange,
+  FeatureExportSelection,
   FeatureInstallRequest,
   FeatureSelection,
 } from './features'
@@ -185,6 +194,16 @@ interface IpcEventContract<Payload> {
 }
 
 export type IpcRequestContracts = {
+  [IpcChannel.PublicApi_List]: IpcRequestContract<void, Result<PublicApiSnapshot>>
+  [IpcChannel.PublicApi_Issue]: IpcRequestContract<
+    PublicApiIssueRequest,
+    Result<PublicApiIssueResult>
+  >
+  [IpcChannel.PublicApi_SetScopes]: IpcRequestContract<
+    PublicApiSetScopesRequest,
+    Result<PublicApiApplication>
+  >
+  [IpcChannel.PublicApi_Revoke]: IpcRequestContract<string, Result<boolean>>
   [IpcChannel.ScheduledTasks_List]: IpcRequestContract<void, Result<ScheduledTaskSnapshot>>
   [IpcChannel.ScheduledTasks_Command]: IpcRequestContract<ScheduledTaskCommand, Result<void>>
   [IpcChannel.App_GetUpdateState]: IpcRequestContract<void, Result<DesktopUpdateState>>
@@ -341,10 +360,20 @@ export type IpcRequestContracts = {
   >
 
   [IpcChannel.Features_List]: IpcRequestContract<void, Result<readonly DesktopFeature[]>>
+  [IpcChannel.Features_RefreshDistributions]: IpcRequestContract<void, Result<void>>
+  [IpcChannel.Features_GetInstallProgress]: IpcRequestContract<
+    void,
+    Result<readonly DesktopFeatureInstallProgress[]>
+  >
+  [IpcChannel.Features_SetEnabled]: IpcRequestContract<
+    { id: string; enabled: boolean },
+    Result<void>
+  >
   [IpcChannel.Features_ReadInstructions]: IpcRequestContract<
     FeatureSelection,
     Result<Nullable<string>>
   >
+  [IpcChannel.Features_Export]: IpcRequestContract<FeatureExportSelection, Result<void>>
   [IpcChannel.Features_Install]: IpcRequestContract<FeatureInstallRequest, Result<void>>
   [IpcChannel.Features_InvokeAction]: IpcRequestContract<
     FeatureActionInvocation,
@@ -563,6 +592,7 @@ export type IpcEventContracts = {
   [IpcChannel.System_BackgroundTasksChanged]: IpcEventContract<SystemBackgroundTasksChangedEvent>
   [IpcChannel.System_ConsoleOutput]: IpcEventContract<SystemConsoleOutputEvent>
   [IpcChannel.Features_Changed]: IpcEventContract<FeatureCatalogChange>
+  [IpcChannel.Features_InstallProgress]: IpcEventContract<DesktopFeatureInstallProgress>
   [IpcChannel.People_Changed]: IpcEventContract<{ removedPersonId: string } | undefined>
   [IpcChannel.Config_ChangedExternally]: IpcEventContract<{ key: ConfigKeyValue }>
 }

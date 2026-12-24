@@ -28,7 +28,7 @@ afterEach(async () => {
 })
 
 test('selects only the current arm64 Desktop DMG name', () => {
-  assert.equal(currentDmgFileName('0.1.58', 'arm64'), 'VelarOS-Desktop-0.1.58-arm64.dmg')
+  assert.equal(currentDmgFileName('0.1.58', 'arm64'), 'VelarOS-Pro-0.1.58-arm64.dmg')
   assert.throws(() => currentDmgFileName('0.1.58', 'x64'), /arm64/u)
   assert.throws(() => currentDmgFileName('../0.1.58', 'arm64'), /版本无效/u)
 })
@@ -115,7 +115,7 @@ test('signs an unsigned DMG and verifies the expected identity', async () => {
 
 test('notarizes an unstapled DMG before rebuilding metadata and final verification', async () => {
   const calls = []
-  const dmgPath = '/tmp/VelarOS-Desktop-0.1.58-arm64.dmg'
+  const dmgPath = '/tmp/VelarOS-Pro-0.1.58-arm64.dmg'
   const result = await finalizeMacDmg({
     environment: { APPLE_KEYCHAIN_PROFILE: 'test-profile' },
     host: { platform: 'darwin', arch: 'arm64' },
@@ -168,7 +168,7 @@ test('notarizes an unstapled DMG before rebuilding metadata and final verificati
 test('reuses a valid stapled ticket without another Apple submission', async () => {
   let notarizeCalls = 0
   const result = await finalizeMacDmg({
-    dmgPath: '/tmp/VelarOS-Desktop-0.1.58-arm64.dmg',
+    dmgPath: '/tmp/VelarOS-Pro-0.1.58-arm64.dmg',
     host: { platform: 'darwin', arch: 'arm64' },
     ensureSignature: async () => 'existing',
     checkStapledTicket: async () => true,
@@ -203,7 +203,7 @@ test('runs disk-image, signature, ticket, and Gatekeeper checks on the finalized
 test('rebuilds the DMG blockmap and latest-mac identity after stapling', async () => {
   const root = await mkdtemp(join(tmpdir(), 'velaros-desktop-dmg-metadata-'))
   cleanupRoots.push(root)
-  const dmgName = 'VelarOS-Desktop-0.1.58-arm64.dmg'
+  const dmgName = 'VelarOS-Pro-0.1.58-arm64.dmg'
   const dmgPath = join(root, dmgName)
   const blockmapPath = `${dmgPath}.blockmap`
   const metadataPath = join(root, 'latest-mac.yml')
@@ -218,13 +218,13 @@ test('rebuilds the DMG blockmap and latest-mac identity after stapling', async (
       [
         'version: 0.1.58',
         'files:',
-        '  - url: VelarOS-Desktop-0.1.58-arm64-mac.zip',
+        '  - url: VelarOS-Pro-0.1.58-arm64-mac.zip',
         `    sha512: ${zipSha512}`,
         '    size: 10',
         `  - url: ${dmgName}`,
         '    sha512: stale-dmg-sha512',
         '    size: 1',
-        'path: VelarOS-Desktop-0.1.58-arm64-mac.zip',
+        'path: VelarOS-Pro-0.1.58-arm64-mac.zip',
         `sha512: ${zipSha512}`,
         '',
       ].join('\n')
@@ -238,7 +238,7 @@ test('rebuilds the DMG blockmap and latest-mac identity after stapling', async (
   assert.equal(result.size, dmgBody.length)
   assert.equal(result.sha512, expectedSha512)
   assert.ok(metadataBody.includes(`url: ${dmgName}\n    sha512: ${expectedSha512}\n`))
-  assert.match(metadataBody, new RegExp(`path: VelarOS-Desktop-0\\.1\\.58-arm64-mac\\.zip`, 'u'))
+  assert.match(metadataBody, new RegExp(`path: VelarOS-Pro-0\\.1\\.58-arm64-mac\\.zip`, 'u'))
   assert.match(metadataBody, new RegExp(`sha512: ${zipSha512}`, 'u'))
   assert.ok((await stat(blockmapPath)).size > 0)
   assert.notEqual(await readFile(blockmapPath, 'utf8'), 'stale-blockmap')
@@ -247,7 +247,7 @@ test('rebuilds the DMG blockmap and latest-mac identity after stapling', async (
 test('writes hash-bound attestations for every macOS release asset', async () => {
   const root = await mkdtemp(join(tmpdir(), 'velaros-desktop-mac-attestations-'))
   cleanupRoots.push(root)
-  const dmgPath = join(root, 'VelarOS-Desktop-0.1.58-arm64.dmg')
+  const dmgPath = join(root, 'VelarOS-Pro-0.1.58-arm64.dmg')
   const assets = resolveMacReleaseAssets(dmgPath)
   await Promise.all(
     Object.values(assets).map(async (path) => {
@@ -268,11 +268,11 @@ test('writes hash-bound attestations for every macOS release asset', async () =>
       ])
     ),
     {
-      'VelarOS-Desktop-0.1.58-arm64.dmg': 'notarized',
-      'VelarOS-Desktop-0.1.58-arm64-mac.zip': 'notarized',
-      'VelarOS-Desktop-0.1.58-arm64.dmg.blockmap': 'verified',
-      'VelarOS-Desktop-0.1.58-arm64-mac.zip.blockmap': 'verified',
-      'latest-mac-0.1.58.yml': 'verified',
+      'VelarOS-Pro-0.1.58-arm64.dmg': 'notarized',
+      'VelarOS-Pro-0.1.58-arm64-mac.zip': 'notarized',
+      'VelarOS-Pro-0.1.58-arm64.dmg.blockmap': 'verified',
+      'VelarOS-Pro-0.1.58-arm64-mac.zip.blockmap': 'verified',
+      'latest-mac-Pro-0.1.58.yml': 'verified',
     }
   )
   for (const entry of Object.values(document.artifacts)) {
@@ -287,8 +287,7 @@ test('wires signed DMGs and finalization into the local package command', async 
   ])
 
   assert.match(builderConfig, /^dmg:\r?\n {2}#.*\r?\n {2}sign: true\r?$/mu)
-  assert.match(
-    packageScripts,
-    /runElectronBuilder\.mjs --mac --publish never && node scripts\/build\/finalizeMacDmg\.mjs/u
-  )
+  assert.match(packageScripts, /runElectronBuilder\.mjs --mac --publish never/u)
+  const wrapper = await readFile(join(repoRoot, 'scripts/build/runElectronBuilder.mjs'), 'utf8')
+  assert.match(wrapper, /await finalizeMacDmg\(/u)
 })

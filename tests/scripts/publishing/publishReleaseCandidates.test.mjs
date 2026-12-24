@@ -25,6 +25,8 @@ import {
   validateSourceCommit,
 } from '../../../scripts/publishing/publishReleaseCandidates.mjs'
 
+import { FakeGitHubClient } from './fixtures/desktopRelease.mjs'
+
 const cleanupRoots = []
 
 test('concurrent native uploads reuse the candidate created by another platform', async () => {
@@ -91,57 +93,6 @@ async function temporaryRoot() {
 async function writeFileWithParents(path, content) {
   await mkdir(join(path, '..'), { recursive: true })
   await writeFile(path, content)
-}
-
-class FakeGitHubClient {
-  constructor() {
-    this.release = null
-    this.assets = []
-    this.uploads = []
-    this.deletes = []
-    this.nextAssetId = 100
-  }
-
-  async getReleaseByTag() {
-    return this.release
-  }
-
-  async createCandidateRelease() {
-    this.release = { id: 7, draft: false, prerelease: true }
-    return this.release
-  }
-
-  async listReleaseAssets() {
-    return this.assets
-  }
-
-  async remoteAssetSha256(asset) {
-    return asset.sha256
-  }
-
-  async uploadAsset(_releaseId, artifact) {
-    const asset = {
-      id: this.nextAssetId,
-      name: artifact.fileName,
-      size: artifact.sizeBytes,
-      sha256: artifact.sha256,
-      content: await readFile(artifact.path),
-    }
-    this.nextAssetId += 1
-    this.assets.push(asset)
-    this.uploads.push(asset.name)
-    return asset
-  }
-
-  async deleteAsset(assetId) {
-    const asset = this.assets.find((candidate) => candidate.id === assetId)
-    if (asset) this.deletes.push(asset.name)
-    this.assets = this.assets.filter((candidate) => candidate.id !== assetId)
-  }
-
-  async readJsonAsset(asset) {
-    return JSON.parse(asset.content.toString('utf8'))
-  }
 }
 
 describe('release candidate publisher', () => {
@@ -218,22 +169,19 @@ describe('release candidate publisher', () => {
   test('ignores unpacked Windows executables and the temporary NSIS uninstaller', async () => {
     const root = await temporaryRoot()
     const installers = join(root, 'installers')
-    await writeFileWithParents(join(installers, 'VelarOS-Desktop-Setup-0.1.0-x64.exe'), 'setup')
+    await writeFileWithParents(join(installers, 'VelarOS-Setup-Pro-0.1.0-x64.exe'), 'setup')
     await writeFileWithParents(
-      join(installers, 'VelarOS-Desktop-Setup-0.1.0-x64.exe.blockmap'),
+      join(installers, 'VelarOS-Setup-Pro-0.1.0-x64.exe.blockmap'),
       'blockmap'
     )
     await writeFileWithParents(join(installers, 'latest.yml'), 'metadata')
-    await writeFileWithParents(
-      join(installers, 'win-unpacked', 'VelarOS Desktop.exe'),
-      'application'
-    )
+    await writeFileWithParents(join(installers, 'win-unpacked', 'VelarOS.exe'), 'application')
     await writeFileWithParents(
       join(installers, 'win-unpacked', 'resources', 'elevate.exe'),
       'helper'
     )
     await writeFileWithParents(
-      join(installers, 'VelarOS-Desktop-Setup-0.1.0-x64.__uninstaller.exe'),
+      join(installers, 'VelarOS-Setup-Pro-0.1.0-x64.__uninstaller.exe'),
       'temporary-uninstaller'
     )
 
@@ -251,9 +199,7 @@ describe('release candidate publisher', () => {
         ['update-metadata', 'yml'],
       ]
     )
-    assert.ok(
-      plan.artifacts.some(({ fileName }) => fileName === 'VelarOS-Desktop-Setup-0.1.0-x64.exe')
-    )
+    assert.ok(plan.artifacts.some(({ fileName }) => fileName === 'VelarOS-Setup-Pro-0.1.0-x64.exe'))
   })
 
   test('classifies a macOS dmg blockmap from a flat upload directory', async () => {
@@ -844,7 +790,7 @@ describe('release candidate publisher', () => {
       version: '0.1.0',
       channel: 'canary',
       tag: 'desktop-v0.1.0',
-      title: 'VelarOS Desktop v0.1.0 candidate',
+      title: 'VelarOS v0.1.0 candidate',
       artifacts: [],
     })
   })

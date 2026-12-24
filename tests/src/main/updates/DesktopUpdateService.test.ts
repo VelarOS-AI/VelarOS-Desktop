@@ -370,10 +370,10 @@ void describe('DesktopUpdateService', () => {
     assert.throws(() => service.restartToUpdate(), /handoff failed/u)
     assert.equal(service.getState().phase, 'downloaded')
     updater.quitAndInstall = install
-    service.restartToUpdate()
+    await service.restartToUpdate()
     assert.equal(service.getState().phase, 'restarting')
     updater.emit('update-downloaded', { version: '0.1.9' })
-    service.restartToUpdate()
+    await service.restartToUpdate()
     assert.equal(updater.restartCalls, 1)
     assert.deepEqual(updater.restartArguments, [true, true])
     assert.throws(() => service.checkForUpdates(), { code: 'CONFLICT' })
@@ -413,7 +413,7 @@ void describe('DesktopUpdateService', () => {
       assert.equal((await service.downloadUpdate()).phase, 'preparing')
       native.emit('ready')
       assert.equal(service.getState().phase, 'downloaded')
-      service.restartToUpdate()
+      await service.restartToUpdate()
       native.emit('ready')
       assert.equal(service.getState().phase, 'restarting')
       assert.equal(updater.restartCalls, 1)
@@ -434,7 +434,9 @@ void describe('DesktopUpdateService', () => {
     const service = new DesktopUpdateService({
       releases: {
         ...source,
-        openSoftwareReleaseEvents: async (_channel, signal) => {
+        openSoftwareReleaseEvents: async (channel, signal, profile) => {
+          assert.equal(channel, 'stable')
+          assert.equal(profile, 'pro')
           opened++
           return new Response(
             new ReadableStream<Uint8Array>({
@@ -448,6 +450,7 @@ void describe('DesktopUpdateService', () => {
           )
         },
         getCurrentSoftwareReleases: async (request) => {
+          assert.equal(request.profile, 'pro')
           await source.getCurrentSoftwareReleases(request)
           return published
             ? catalog
@@ -455,6 +458,7 @@ void describe('DesktopUpdateService', () => {
         },
       },
       updater: new FakeUpdater(),
+      profile: 'pro',
       channel: 'stable',
       currentVersion: '0.1.7',
       isPackaged: true,

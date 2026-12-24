@@ -1,7 +1,7 @@
 {
   "name": "velaros-desktop",
   "version": "0.3.48",
-  "description": "VelarOS Desktop - Desktop runtime for VelarOS",
+  "description": "VelarOS workspace for chat, projects and local tools",
   "author": "VelarOS",
   "private": true,
   "license": "Apache-2.0",

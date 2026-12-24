@@ -9,6 +9,7 @@ import type { ScheduledTaskDraft } from '@velaros/ipc'
 
 import { ScheduledTaskService } from '../../../../../src/main/application/services/ScheduledTaskService'
 import { nextScheduledOccurrence } from '../../../../../src/shared/ScheduledTaskSchedule'
+import { TestFeatureActivation } from '../../../../fixtures/builtinFeatures'
 
 const draft: ScheduledTaskDraft = {
   name: 'Release note',
@@ -141,6 +142,100 @@ void test('weekly selections respect the start boundary and multiple weekdays', 
     ['2030-03-13T13:31', '2030-03-18T13:30'],
   ])
     assert.equal(nextScheduledOccurrence(schedule, Date.parse(after)), Date.parse(expected))
+})
+
+void test('关闭停止领取，重开合并遗漏触发，已领取任务在关闭期间完成落盘', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'velaros-scheduled-activation-'))
+  const path = join(dir, 'tasks.json')
+  const features = new TestFeatureActivation()
+  const entered = Promise.withResolvers<AbortSignal>()
+  const release = Promise.withResolvers<string>()
+  let starts = 0
+  let changes = 0
+  const service = new ScheduledTaskService({
+    path,
+    activation: () => features.access.signal('scheduled-tasks'),
+    changed: () => {
+      changes++
+    },
+    run: async (_task, _id, signal) => {
+      starts++
+      entered.resolve(signal)
+      return release.promise
+    },
+    buildWorkflow: async () => assert.fail('已有工作流无需再试跑'),
+  })
+  const unsubscribe = features.subscribeActivation((_id, enabled) =>
+    enabled ? service.start() : service.suspend()
+  )
+  t.after(async () => {
+    release.resolve('完成')
+    unsubscribe()
+    features.access.close()
+    await service.close()
+    await rm(dir, { recursive: true, force: true })
+  })
+  const id = '26650f59-8f9b-4075-886b-2e53a63820ab'
+  const persisted = JSON.stringify({
+    tasks: [
+      {
+        ...draft,
+        id,
+        enabled: true,
+        readiness: 'ready',
+        after: 0,
+        schedule: { start: '2020-01-01T09:00', frequency: 'daily' },
+        workflow: {
+          version: 1,
+          sourceTrialRunId: 'trial',
+          generatedAt: 1,
+          summary: '准备报告',
+          steps: ['生成报告'],
+          successCriteria: ['有完整报告'],
+          blockedConditions: [],
+          outputContract: 'Markdown',
+        },
+      },
+    ],
+    runs: [],
+  })
+  // 损坏的文件在停用冷启时也不会被读取或修复。
+  await writeFile(path, '{unfinished')
+  await service.start()
+  await assert.rejects(service.list(), { code: 'FORBIDDEN' })
+  assert.equal(await readFile(path, 'utf8'), '{unfinished')
+  await writeFile(path, persisted)
+  await features.set('scheduled-tasks', true)
+  // 定时器在下一轮事件循环触发，此前连关再开不能遗留第二个领取者。
+  await features.set('scheduled-tasks', false)
+  await features.set('scheduled-tasks', true)
+  const signal = await entered.promise
+  const queued = service.command({ action: 'pause', id })
+  await Promise.all([
+    assert.rejects(queued, { code: 'FORBIDDEN' }),
+    features.set('scheduled-tasks', false),
+  ])
+  assert.equal(signal.aborted, false)
+  assert.equal(changes, 1)
+  release.resolve('离线完成的报告')
+  // 列表此时已经撤下，通过持久化回执检查已领取任务仍然完成。
+  let completed = false
+  for (let attempt = 0; attempt < 100 && !completed; ++attempt) {
+    const { runs } = JSON.parse(await readFile(path, 'utf8'))
+    completed = runs[0]?.status === 'completed'
+    if (!completed) await setTimeout(5)
+  }
+  assert.equal(completed, true)
+  assert.equal(changes, 1)
+  await features.set('scheduled-tasks', true)
+  const { tasks, runs } = await service.list()
+  assert.equal(tasks[0].enabled, true)
+  assert.ok(tasks[0].nextAt! > Date.now())
+  assert.deepEqual(
+    runs.map((run) => run.text),
+    ['离线完成的报告']
+  )
+  assert.equal(starts, 1)
 })
 
 void test('trial, pause, manual run, resume and prompt revisions keep one authoritative workflow', async (t) => {

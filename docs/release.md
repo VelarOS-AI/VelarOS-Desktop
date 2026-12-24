@@ -8,18 +8,15 @@
 
 ### 打包命令
 
+在对应的原生主机运行一条命令。正式入口使用 `VELAROS_DESKTOP_UPDATES=core`，一次编译后顺序生成两套首装介质和一个共享核心包。
+
 ```bash
-# macOS（Apple 芯片，产出 dmg + zip）
-bun run scripts:run package:mac
-
-# Windows（x64，产出 NSIS 安装向导与 ZIP 更新包）
-bun run scripts:run package:win
-
-# Linux（x64，产出 AppImage）
-bun run scripts:run package:linux
+VELAROS_DESKTOP_UPDATES=core bun run scripts:run package:mac:both
+VELAROS_DESKTOP_UPDATES=core bun run scripts:run package:win:both
+VELAROS_DESKTOP_UPDATES=core bun run scripts:run package:linux:both
 ```
 
-安装包和未打包应用在 `artifacts/desktop/`（已 gitignore）。
+PowerShell 用 `$env:VELAROS_DESKTOP_UPDATES = "core"` 设置环境变量。安装及发布文件在 `artifacts/desktop/`，Mac 两份与最终字节绑定的证明在 `artifacts/release-metadata/`。日常只验证单规格时仍可使用 `package:mac`、`package:win` 或 `package:linux`。
 
 仓库内生成内容统一收在三类目录：
 
@@ -29,10 +26,24 @@ bun run scripts:run package:linux
 | `build/`     | `electron/`                                    | 可重建的应用编译中间产物     |
 | `artifacts/` | `desktop/`、`release-metadata/`、`candidates/` | 安装包与发布清单             |
 
-- `package:*` 会先跑 `check:release` 门禁（对话运行时用例、全部类型分区、完整架构检查和 diff 空白检查），再执行 production build 与打包；日常改动仍用 `bun run check`。
+- 原生 `package:<平台>:both` 先校验宿主，编译生产代码，核对 bundle 大小与发布安全配置并生成正式图标。随后打包 Lite、Pro 与共享核心。
 - 正式包必须在目标系统原生构建：macOS arm64、Windows x64、Linux x64。命令会先校验宿主，禁止从 macOS 交叉生成 Windows/Linux 包，避免把宿主机原生模块和资源误装进目标包。
 - Windows 使用 NSIS 向导为当前用户安装。选择可写的安装目录后，Setup 创建 `data/` 子目录、开始菜单和桌面快捷方式。
 - 只想快速验证打包装配、跳过重新构建：`bun run scripts:run package:dir`（用现有 `build/electron/` 直接装配一个未压缩目录产物）。
+
+### 原生 Feature 与核心更新验收
+
+普通 PR 在 Ubuntu 日常测试中运行 Feature 导入、目录隔离、作者 Skill、Lite/Pro 首装规格和 Node 种子复用回归。macOS arm64 和 Windows x64 在同一 CI 中运行对应的定向用例。三端都用系统归档工具解开便携开发指南的 ZIP，从含空格和中文的路径运行它声明的示例，并检查 Lite 导出的作者包可在 Pro 重新安装。
+
+每次新构建在上传前读取本平台的两个完整更新与共享 core。macOS、Windows 使用各自的 ZIP，Linux 使用 AppImage 的 `--appimage-extract`。在对应主机的仓库根目录可复跑：
+
+```bash
+VELAROS_TEST_DESKTOP_MEDIA=artifacts/desktop bun test ./tests/scripts/publishing/nativeDesktopMedia.test.ts
+```
+
+PowerShell 先执行 `$env:VELAROS_TEST_DESKTOP_MEDIA = 'artifacts/desktop'`。验收读取正式文件名及配对 YAML，分别在含空格和中文的用户数据路径初始化 Lite 和 Pro，从介质的 `features/skills/velaros-feature-development` 安装行数统计示例。切换到同一 core 后，测试重新打开数据根的 `features/` 注册表，核对 `features/activation.json` 中的首装规格，用原有 Node 执行已安装示例并运行 npm。Pro 从介质的 `features/plugins` 读取清单，从 `features/plugin-archives` 离线安装五个官方 Feature，实际运行 Python、MarkItDown、电脑控制驱动，并检查 Office 预览资源和浏览器 Skill。
+
+`dry_run=true` 时，Windows 和 Linux 还从最终的 Pro 安装目录启动 Electron，等到首窗渲染成功才通过。Windows 运行 `node scripts/build/verifyNativeLaunch.mjs`，Linux 无显示器的 runner 运行 `xvfb-run -a node scripts/build/verifyNativeLaunch.mjs`。远程 stage 完整时，正常发布直接复用回执，`finalize_only` 只处理已上传资产。
 
 > 首次打包会自动下载对应平台的 Electron 二进制并重编译原生模块（better-sqlite3 等），稍慢。
 
@@ -114,10 +125,10 @@ bun run release --channel canary --replace-existing
 ##### 重试与公证产物复用（强制）
 
 - macOS 候选产物以 `source commit + version + platform + fileName + sizeBytes + SHA-256` 作为唯一身份。字段全部一致时，无论产物还在本机、已经 staged，还是只完成了部分上传，都必须视为同一份文件并直接复用。
-- 开始 `package:mac` 或 `bun run release` 前先检查 `artifacts/desktop/`，把其他版本的 DMG、ZIP、blockmap 和 `latest-mac*.yml` 移出候选收集目录。不要等签名、公证完成后才处理混版文件。
-- 上传、DNS、目录整理或 catalog/manifest 失败，不会让已签名、公证的 macOS 文件失效。重试时只补传缺失资产或补写清单，不得再次提交 Apple 公证。
+- `bun run release` 从 `artifacts/desktop/` 精确选取当前版本的两套完整产物、两份配对 YAML 和唯一 core。以前版本的留存文件可留在目录中。
+- 中断在 Mac staged 回执上传前时，保留 `artifacts/desktop/`、两份 `mac-*-release-attestations-core.json` 及 `artifacts/release-metadata/local-mac-staged-manifests/`。从同一提交重跑本机入口，会重新核对本机回执和哈希并续传。新的 runner 可先将先前运行备份的这些文件还原到对应位置。
 - 重试前依次核对本地 staged manifest、远端 staged manifest 与 Release 资产。只要身份字段一致，就保留当前 DMG/ZIP、blockmap、更新元数据和 staged manifest。
-- 仅当源码提交或版本变化、文件缺失/损坏、SHA-256 不一致，或签名/公证验证明确失败时，才重新构建并公证。
+- 若仅有部分远端二进制且原产物无法恢复，同名文件字节不同会中止续传，使用新版本重新构建。
 
 如果失败发生在 macOS staged 完成之后，重跑相同 source commit 的发布入口会直接复用远端 staged 资产。Windows 与 Linux 必须由各自受控发布机从同一 source commit 独立 staged，并在本地刷新 catalog，不能从 Mac 交叉构建。
 
@@ -159,10 +170,9 @@ Desktop 的原生包只允许在对应平台的受控发布机上构建、签名
 - Apple Silicon Mac 只产生并上传 darwin-arm64。
 - Windows x64 发布机只产生并上传 win32-x64。
 - Linux x64 发布机只产生并上传 linux-x64。
-- 每台发布机在上传自己的 immutable staged 回执后，使用同一 source commit 和同一 catalog
-  attestation 身份在本地重新汇总当前已经就绪的平台。
+- 每个平台提交一份同时覆盖 Lite 与 Pro 的 staged 回执。finalizer 从同一源提交与通道的回执生成一份带签名的目录，逐项核对 GitHub 上的大小和 SHA-256。
 
-macOS 另提供手动工作流 [Release macOS Desktop](../.github/workflows/release-mac.yml)，在 GitHub 的 `macos-15` Apple Silicon runner 上调用同一个发布入口。push 和 PR 不自动触发发布；本机入口也不会代为触发 Actions。
+macOS 另提供手动工作流 [Release macOS Desktop](../.github/workflows/release-mac.yml)，在 GitHub 的 `macos-26` Apple Silicon runner 上调用同一个发布入口。push 和 PR 不自动触发发布；本机入口也不会代为触发 Actions。
 
 公开候选托管在 VelarOS-AI/VelarOS-Releases。Cloud 的 production current 切换是候选上传后的独立串行步骤。
 
@@ -228,7 +238,7 @@ gh workflow run release-desktop.yml --repo VelarOS-AI/VelarOS-Desktop --ref main
 2. 发布机已安装 Bun、Node 和 gh，并且 gh auth token 对
    VelarOS-AI/VelarOS-Releases 有 Release 写权限。
 3. 当前 Desktop 版本在 package.json 中唯一确定；脚本不会自动改版本或覆盖已有不同字节。
-4. resources/release-notes/desktop.json 必须为当前版本提供一份中英文更新说明。
+4. `resources/release-notes/desktop.json` 必须为当前版本提供一份中英文说明。发布器为 `desktop` 与 `desktop-lite` 各生成一条带产品标识的签名 notes。
 5. catalog 签名使用同一个 Ed25519 身份。私钥只保存在各受控发布机的凭据存储或 Actions environment secrets 中，
    不提交、不打印，也不通过命令行参数传递。
 6. 目标仓库必须保持 Public；发布器在任何写操作前都会再次验证。
@@ -267,13 +277,13 @@ VELAROS_RELEASE_KEYCHAIN_PATH；脚本不会固化用户目录。
 
 macOS 正式入口依次执行：
 
-1. check:release、bundle budget、release security 和正式图标生成；
-2. electron-builder Developer ID 签名、hardened runtime、应用公证和启动烟测；
+1. 原生宿主校验、生产编译、bundle budget、release security 和正式图标生成。
+2. electron-builder Developer ID 签名、hardened runtime 和应用公证。
 3. DMG Developer ID 签名、公证、stapler、hdiutil、codesign 与 Gatekeeper 校验；
 4. 解包 updater ZIP，并再次验证内含应用的签名、公证票据和 Gatekeeper；
-5. 重算并比对 DMG/ZIP blockmap 与 latest-mac.yml；
-6. 生成绑定最终 SHA-256 的 mac-release-attestations.json；
-7. 上传五个 darwin-arm64 资产和 staged 回执；
+5. 核对每个完整包的 DMG/ZIP blockmap 和元数据，并验证一次共用的核心 ZIP；
+6. 生成 `mac-lite-release-attestations-core.json` 和 `mac-pro-release-attestations-core.json`，两份都覆盖同一 core 的最终 SHA-256；
+7. 上传 11 份 darwin-arm64 分发文件与该平台双规格 staged 回执；
 8. 从全部同 source commit staged 回执重建候选，使用本地 Ed25519 私钥签署 catalog，
    最后上传 candidate 完成回执。
 
@@ -290,51 +300,55 @@ Windows 发布机必须 checkout 与 macOS staged 回执相同的 source commit�
     $env:VELAROS_RELEASE_REPOSITORY = "VelarOS-AI/VelarOS-Releases"
     $env:VELAROS_RELEASE_REPO_TOKEN = gh auth token
     bun install --frozen-lockfile
-    bun run scripts:run package:win
+    $env:VELAROS_DESKTOP_UPDATES = "core"
+    $env:VELAROS_DESKTOP_UPDATE_CHANNEL = "stable"
+    bun run scripts:run package:win:both
     node scripts/publishing/publishReleaseCandidates.mjs --installers-dir artifacts/desktop --channel stable --stage-platform win32-x64 --source-commit $releaseCommit --source-repository VelarOS-AI/VelarOS-Desktop
     node scripts/publishing/publishReleaseCandidates.mjs --finalize-staged --catalog artifacts/release-metadata/candidate-catalog.json --channel stable --source-commit $releaseCommit --source-repository VelarOS-AI/VelarOS-Desktop
 
 Windows 发布机不得调用 macOS package 命令；macOS 发布机也不得交叉构建 Windows 安装器。
-Linux 使用相同 staged/finalize 合同，把 package:win 与 win32-x64 分别替换为 package:linux
+Linux 使用相同 staged/finalize 合同，把 `package:win:both` 与 win32-x64 分别替换为 `package:linux:both`
 与 linux-x64。
 
-### staged、catalog 与不可变规则
+### 同一 tag 的双规格目录
 
-- Desktop tag 为 desktop-v<version>。
-- staged-*.json 只证明一个平台的资产已绑定 source commit、SHA-256、大小和签名状态。
-- catalog-desktop-v<version>-<channel>.json 是 Cloud 可信目录，必须带 Ed25519 attestation。
-- candidate-desktop-v<version>-<channel>.json 是最后上传的完成回执。
-- 后续平台使用相同 source commit staged 后，本地 finalizer 会保留既有平台并增量刷新
-  catalog 与完成回执；已经上传的平台二进制保持不变。
-- 只有 source commit、版本、文件名、大小与 SHA-256 全部相同的 staged 资产才可复用。
-- 当前通道未凑齐全部平台不构成通道冲突；真正存在另一个 channel 的完成回执才拒绝续传。
-- 中断后先检查远端 staged 回执。只有文件缺失、损坏、身份变化或签名/公证明确定失败，
-  才重新构建该平台。
+所有平台写入 `desktop-v<version>`。每个平台的回执名为 `staged-desktop-v<version>-<channel>-<platform>-<arch>.json`，顶层有 `kind: "software"`、版本、渠道、平台、架构和源提交。产物行和两条更新说明均显式登记 `softwareProduct`。Pro 使用 `desktop`，Lite 使用 `desktop-lite`。
 
-软件资产保留如下：
+下表中 `<Edition>` 取 `Lite` 或 `Pro`，`<v>` 为 `package.json` 的版本。
 
-| 文件                                   | artifactRole    | format     |
-| -------------------------------------- | --------------- | ---------- |
-| macOS DMG、Windows EXE、Linux AppImage | installer       | 对应扩展名 |
-| macOS / Windows ZIP                    | update-package  | zip        |
-| latest YML                             | update-metadata | yml        |
-| blockmap                               | update-metadata | blockmap   |
+| 平台 | 各版安装器 | 完整更新兜底 | 共用的 `update-package` | 配对 YAML |
+| --- | --- | --- | --- | --- |
+| macOS arm64 | `VelarOS-<Edition>-<v>-arm64.dmg` | `VelarOS-<Edition>-<v>-arm64-mac.zip` | `VelarOS-Core-<v>-arm64-mac.zip` | `latest-mac-Core-<Edition>-<v>.yml` |
+| Windows x64 | `VelarOS-Setup-<Edition>-<v>-x64.exe` | `VelarOS-<Edition>-<v>-win-x64.zip` | `VelarOS-Core-<v>-win-x64.zip` | `latest-Core-<Edition>-<v>.yml` |
+| Linux x64 | `VelarOS-<Edition>-<v>-x64.AppImage` | 本规格的安装 AppImage | `VelarOS-Core-<v>-x64.AppImage` | `latest-linux-Core-<Edition>-<v>.yml` |
 
-### catalog 签名边界
+安装器为 `installer`，完整 ZIP 和核心包为 `update-package`，YAML 及每份完整包对应的 blockmap 为 `update-metadata`。Linux 的核心包登记 `format: "appimage"`。三平台分别有 11、9、5 份物理分发文件。每个平台的两条 core 记录使用同一 GitHub asset ID、文件名、大小和 SHA-256。完整三平台目录共 28 条逻辑记录。
 
-macOS attestation 文件由 finalizer 在实际验证成功后生成，格式为 schemaVersion=1，
-每项同时记录最终 SHA-256 和 signatureStatus。DMG 与 ZIP 为 notarized，两个 blockmap
-和 latest-mac 元数据为 verified。publisher 只接受哈希完全匹配且格式允许的状态。
+两份 YAML 的顶层 `files`、`path` 和 `sha512` 保留各自完整包的兜底，Windows 还列出完整更新 ZIP。`velarosCore.profile` 标识本规格，`url`、`seedId`、`size` 和 `sha512` 指向同一平台的共享 core。原生 stage 会读磁盘实物核对这些字段，签名目录为每份 YAML 单独记录 SHA-256。
 
-Cloud catalog 签名内容是递归键排序后的 canonical JSON
-{schemaVersion, releaseNotes, artifacts}。catalog 私钥必须是 Ed25519 PKCS8 DER base64，
-key id 与私钥必须成对提供。Cloud 只信任部署侧已配置的对应公钥。
+客户端用相同的 `product=desktop`、`profile` 与 `channel` 订阅 `/v1/releases/events` 和读取 `/v1/releases/current`。某一规格被激活后，只触发该规格的订阅。客户端核对 Cloud 已验证的目录与本机种子后选择共享核心包。无法复用种子时，原生更新器读取本规格 YAML 的原始完整更新。稳定渠道从 GitHub 恢复下载时，两版均使用 `desktop-v<version>`。
 
-### Cloud production
+### 汇总与恢复
 
-候选上传完成后，Agent 再在 Cloud 仓库运行维护的 release:software:production 命令，
-精确同步目标 product、version、tag 并切换 current。该步骤不得与多个产品并发执行。
-Desktop 本地发布脚本只生成和上传候选，不直接切换官网 current。
+`--finalize-staged` 合并同版本、同渠道、同源提交的全部就绪平台。`--require-staged-platform` 可重复使用，用于声明必须到场的平台。仅发布 Windows 时也需该平台的两套首装介质和 core。后续平台可加入同一目录，既有二进制的 asset ID 会保留。
 
-Cloud 持久化 GitHub tag 与 asset ID，并使用独立只读凭据实时获取下载响应；发布机的
-Release 写 token 和 catalog 私钥不会下发给 Cloud、Website 或客户端。
+1. 原生 stage 先上传分发文件，平台回执最后写。相同回执和远端文件大小、摘要均匹配时，会跳过重新构建。
+2. 若 stage 中途失败，用同一提交的原始产物重跑。默认只补传缺失文件，同名不同内容会拒绝。平台回执中出现其他版本、渠道、提交、缺少一版或 core 两行不一致，都无法进入汇总。
+3. finalizer 写入 `catalog-desktop-v<version>-<channel>.json`，最后写 `candidate-desktop-v<version>-<channel>.json`。本地 `artifacts/release-metadata/candidate-catalog.json` 与远端签名目录内容一致。若仅需补写目录或完成回执，使用相同源提交的 `--finalize-staged`。
+
+### catalog 签名与官网 current
+
+Cloud 校验 Ed25519 签名。签名覆盖递归按键排序后的 `{schemaVersion, releaseNotes, artifacts}` 和显式提供的 `replaceExisting`。macOS 两份证明分别绑定本规格所有文件，DMG 和 ZIP 为 `notarized`，YAML 和 blockmap 为 `verified`。Windows/Linux 允许沿用现行的未签名原生包策略，其大小、摘要及产品归属仍在签名目录内。
+
+部署支持双规格目录的 Cloud 后，在 Cloud 仓库使用同一版本、渠道和 tag，分别预检再按顺序发布两个产品。下例使用普通可选更新，`version` 指向本次候选版本。
+
+```bash
+for product in desktop desktop-lite; do
+  bun run release:software:production -- publish --product "$product" \
+    --version "$version" --tag "desktop-v$version" --channel stable --update-policy optional --dry-run || break
+done
+```
+
+正式切换时按同一顺序去掉 `--dry-run`。两个产品的 current 均切换后，官网分别读取 `product=desktop&profile=pro` 与 `product=desktop&profile=lite` 的结果，只展示目标平台、架构、渠道的 current 安装器，下载走 Cloud 返回的 `/v1/releases/download/<id>`。
+
+本地发布回归用 `bun run test -- tests/scripts/publishing/dualDesktopRelease.test.mjs`。测试调用正式 publisher 并注入内存 GitHub Release 与临时签名身份，覆盖分阶段合并、重试和拒绝混版。

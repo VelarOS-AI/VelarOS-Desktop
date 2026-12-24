@@ -12,6 +12,7 @@ const {
 } = require('@velaros-ai/velaros/core/utils/FilePersistence')
 
 const manifestName = 'windows-update-manifest.json'
+const bootstrapNodePath = 'resources/app.asar.unpacked/node_modules/node-win-x64/bin/node.exe'
 
 async function digest(file, algorithm, encoding) {
   const hash = createHash(algorithm)
@@ -162,6 +163,17 @@ async function prepare(job, helperDir) {
   const incoming = await readManifest(stage, job)
   const installed = await readManifest(job.appDir, job)
   if (incoming.version !== job.version) throw new Error('Windows update version mismatch.')
+  if (incoming.reuseNodeSha256 !== undefined) {
+    // 核心 ZIP 不再传输 Node。固定目标路径，用已验证 ZIP 中的摘要核对实际复制的字节。
+    if (!/^[0-9a-f]{64}$/u.test(incoming.reuseNodeSha256) ||
+        typeof job.seedNodeExecutable !== 'string' || !path.isAbsolute(job.seedNodeExecutable))
+      throw new Error('A verified Node seed is required for this Windows update.')
+    const bootstrap = path.join(stage, bootstrapNodePath)
+    await fs.mkdir(path.dirname(bootstrap), { recursive: true })
+    await fs.copyFile(job.seedNodeExecutable, bootstrap, fs.constants.COPYFILE_EXCL)
+    if (await digest(bootstrap, 'sha256', 'hex') !== incoming.reuseNodeSha256)
+      throw new Error('Windows update Node seed checksum mismatch.')
+  }
   const files = await inventory(stage)
   const prepared = {
     workRoot,

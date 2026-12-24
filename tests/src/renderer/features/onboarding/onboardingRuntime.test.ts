@@ -16,6 +16,7 @@ import {
   startTour,
   tourStore,
 } from '../../../../../src/renderer/src/features/onboarding/model/tourController'
+import { readMessage } from '@/i18n/core/i18n.shared'
 import { NewUserTour } from '../../../../../src/renderer/src/features/onboarding/tours/newUserTour'
 
 const RendererRoot = fileURLToPath(new URL('../../../../../src/renderer/src/', import.meta.url))
@@ -30,7 +31,7 @@ function readRendererSources(): Array<{ path: string; text: string }> {
 void describe('new user tour', () => {
   void test('keeps the stable first-run tour short and deterministic', () => {
     assert.equal(NewUserTour.id, 'new-user')
-    assert.equal(NewUserTour.version, 56)
+    assert.equal(NewUserTour.version, 57)
     assert.equal(NewUserTour.steps[0]?.titleKey, 'tour.welcomeTitle')
     assert.equal(NewUserTour.steps[0]?.stageMenu, true)
     assert.deepEqual(
@@ -38,6 +39,7 @@ void describe('new user tour', () => {
       [
         'welcome',
         'open-settings',
+        'feature-center',
         'model-setup',
         'custom-address',
         'open-chat',
@@ -59,6 +61,23 @@ void describe('new user tour', () => {
     selectTourStage('model')
     assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'open-settings')
 
+    advanceTour()
+    const featureStep = getTourCurrentStep(tourStore.getState())!
+    assert.equal(tourStore.getState().stepIndex + 1, 3)
+    assert.equal(featureStep.id, 'feature-center')
+    assert.deepEqual(featureStep.location, { page: 'settings', settingsTab: 'features' })
+    assert.equal(
+      TourAnchorSelectors[featureStep.anchorId!],
+      '[data-tour-id="settings-tab-features"]'
+    )
+    assert.match(
+      readMessage('zh-CN', featureStep.bodyKey),
+      /内置.*大型可选组件.*按需下载.*Pro.*预置/u
+    )
+    assert.match(
+      readMessage('en-US', featureStep.bodyKey),
+      /Settings → Features.*built-in.*Download larger optional components.*Pro installer/u
+    )
     advanceTour()
     assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'model-setup')
 

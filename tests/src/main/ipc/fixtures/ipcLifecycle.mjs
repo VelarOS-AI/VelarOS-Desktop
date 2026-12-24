@@ -4,6 +4,8 @@ import { resolve } from 'node:path'
 
 import { mock } from 'bun:test'
 
+import { TestFeatureActivation } from '../../../../fixtures/builtinFeatures.ts'
+
 const handlers = new Map()
 const native = new EventEmitter()
 native.handle = (channel, handler) => {
@@ -75,7 +77,16 @@ if (process.argv[2] === 'browser-window') {
     onSiteChanged: () => () => {},
     onPageCaptureFreeze: () => () => {},
   }
-  const release = createBrowserIpc({ browser }).register()
+  let activate
+  const release = createBrowserIpc({
+    subscribe(listener) {
+      activate = listener
+      listener(null)
+      return () => { activate = undefined }
+    },
+  }).register()
+  assert.equal(handlers.size, 0)
+  activate(browser)
   const show = handlers.get(IpcChannel.Browser_ShowSessionWindow)
   assert.equal((await show(trusted, { sessionId: '' })).ok, false)
   assert.equal((await show(event('https://evil.example'), { sessionId: 's1' })).ok, false)
@@ -109,7 +120,14 @@ if (process.argv[2] === 'browser-window') {
   assert.equal((await panel(event('https://evil.example'), { sessionId: 's1', panel: 'artifacts' })).ok, false)
   for (const name of ['artifacts', 'scripts']) assert.equal((await panel(trusted, { sessionId: 's1', panel: name })).ok, true)
   assert.deepEqual(controls.slice(-2), [['panel', 's1', 'artifacts'], ['panel', 's1', 'scripts']])
+  const channels = [...handlers.keys()]
+  activate(null)
+  assert.equal(handlers.size, 0)
+  activate(browser)
+  assert.deepEqual([...handlers.keys()], channels)
+  assert.deepEqual(await handlers.get(IpcChannel.Browser_ShowSessionWindow)(trusted, { sessionId: 's2' }), { ok: true, data: state })
   release()
+  assert.equal(activate, undefined)
   assert.equal(handlers.size, 0)
 } else if (process.argv[2] === 'hooks') {
   const { createVelarHooksIpc } = await import(resolve(root, 'src/main/adapters/ipc/VelarHooksIpc.ts'))
@@ -183,11 +201,13 @@ if (process.argv[2] === 'browser-window') {
   const { createHistoryIpc } = await import(resolve(root, 'src/main/adapters/ipc/HistoryIpc.ts'))
   const calls = []
   let syncSaveFailure
+  const forked = {sessionId:'fork', data:'{}', payloads:{}}
   const invoke = (channel, request) => handlers.get(channel)(trusted, request)
   const record = (name, value) => (...args) => { calls.push([name, ...args]); return Promise.resolve(value) }
   const adapter = createHistoryIpc({
     service: {
       saveSession: record('save'), deleteSession: record('delete'), saveFolders: record('save-folders'),
+      forkSession: record('fork', forked),
       loadSessions: record('load-all', []), loadStartupSession: record('startup', {activeEntry:null, sessionCount:0}),
       saveSessionSync: (...args) => { calls.push(['save-sync', ...args]); if (syncSaveFailure) throw syncSaveFailure },
       saveFoldersSync: (...args) => { calls.push(['folders-sync', ...args]) },
@@ -198,9 +218,11 @@ if (process.argv[2] === 'browser-window') {
     },
     folders: {load: record('folders', null)},
     search: {searchSessions: record('search', {query: 'needle', groups: []})},
+    patches: {read: record('patch', ['line'])},
+    paths: {getSessionArchivePath: (id) => `/sessions/${id}`},
   })
   const release = adapter.register()
-  assert.equal(handlers.size, 9)
+  assert.equal(handlers.size, 12)
   assert.equal(adapter.register(), release)
   assert.deepEqual(await invoke(IpcChannel.Chat_SearchSessions, {query:'needle', limit: 5}), {ok: true, data: {query:'needle',groups:[]}})
   await handlers.get(IpcChannel.Chat_LoadFolderRegistry)(trusted)
@@ -249,6 +271,9 @@ if (process.argv[2] === 'browser-window') {
   const retriedSave = { ...trusted, returnValue: 'pending' }
   native.emit(IpcChannel.Chat_SaveSessionStateSync, retriedSave, save)
   assert.equal(retriedSave.returnValue.ok, true)
+  assert.deepEqual(await invoke(IpcChannel.Chat_GetSessionStoragePath, {sessionId:'s'}), {ok:true,data:{path:'/sessions/s'}})
+  assert.deepEqual(await invoke(IpcChannel.Chat_ForkSession, {sessionId:'s',messageId:'m'}), {ok:true,data:forked})
+  assert.deepEqual(await invoke(IpcChannel.Chat_LoadRunChangesPatch, {ref:'r',root:'/project',path:'main.c'}), {ok:true,data:{patches:['line']}})
   release(); release()
   assert.equal(native.eventNames().length, 0)
   assert.equal(handlers.size, 0)
@@ -1064,10 +1089,13 @@ if (process.argv[2] === 'memory') {
       return { provider: 'local', source: request.source, status: 'completed', references: [], removed: true }
     },
   }
-  const release = createIpcRegistry({ adapters: [createMemoryIpc(memory)] }).register()
+  const features = new TestFeatureActivation()
+  const release = createIpcRegistry({ adapters: [createMemoryIpc(memory, features)] }).register()
+  assert.equal(handlers.size, 0)
+  await features.set('memory', true)
   assert.deepEqual(
     [...handlers.keys()].sort(),
-    ['Memory_ListEntries', 'Memory_RemoveEntry']
+    ['Memory_VerifyApiKey', 'Memory_ListEntries', 'Memory_RemoveEntry']
       .map((name) => IpcChannel[name])
       .sort()
   )
@@ -1092,6 +1120,10 @@ if (process.argv[2] === 'memory') {
   const untrusted = await handlers.get(IpcChannel.Memory_ListEntries)(event('https://evil.example'), { personId })
   assert.equal(untrusted.ok, false)
   assert.deepEqual(calls, [['entries', { personId, page: 1 }], ['remove', { personId, source: 'local:source', id: 'reply-style', revision: 'a'.repeat(64) }]])
+  await features.set('memory', false)
+  assert.equal(handlers.size, 0)
+  await features.set('memory', true)
+  assert.equal(handlers.has(IpcChannel.Memory_VerifyApiKey), true)
   release()
   assert.equal(handlers.size, 0)
 }
@@ -1111,6 +1143,7 @@ if (process.argv[2] === 'people') {
   const broadcast = typedIpc.renderer.broadcast
   typedIpc.renderer.broadcast = (...args) => changes.push(args)
   const imports = []
+  const features = new TestFeatureActivation()
   const release = createIpcRegistry({ adapters: [createPeopleIpc({
     list: async () => [],
     listTemplates: async () => [template],
@@ -1121,8 +1154,10 @@ if (process.argv[2] === 'people') {
     update: async (request) => { calls.push(request); return {...person, name: request.name, revision:1} },
     remove: async (request) => { calls.push(request); if(request.expectedRevision===0)throw Error('stale version') },
     create: async (request) => { calls.push(request); return person },
-  })] }).register()
+  }, features)] }).register()
   try {
+    assert.equal(handlers.size, 0)
+    await features.set('people', true)
     const extraConfiguration = await handlers.get(IpcChannel.People_Create)(trusted, { templateId: template.id, name: 'Analyst', instructions: 'override' })
     assert.equal(extraConfiguration.ok, false)
     assert.equal((await handlers.get(IpcChannel.People_Create)(trusted, { templateId: 'external', name: 'Analyst' })).ok, false)
@@ -1183,11 +1218,38 @@ if (process.argv[2] === 'people') {
       IpcChannel.People_Update,
       IpcChannel.People_Delete,
     ].sort())
+    await features.set('people', false)
+    assert.equal(handlers.size, 0)
+    await features.set('people', true)
+    assert.deepEqual(await handlers.get(IpcChannel.People_ListTemplates)(trusted), { ok: true, data: [template] })
   } finally {
     release()
     typedIpc.renderer.broadcast = broadcast
   }
   assert.equal(handlers.size, 0)
+}
+if (process.argv[2] === 'scheduled-tasks') {
+  const { createScheduledTasksIpc } = await import(resolve(root, 'src/main/adapters/ipc/ScheduledTasksIpc.ts'))
+  const features = new TestFeatureActivation()
+  const commands = []
+  const task = { action: 'pause', id: 'c44e379e-d1bb-47d5-9db3-3c07bd3d458a' }
+  const release = createScheduledTasksIpc({
+    list: async () => ({ tasks: [], runs: [] }),
+    command: async (command) => { commands.push(command) },
+  }, features).register()
+  await features.set('people', true)
+  assert.equal(handlers.size, 0)
+  await features.set('scheduled-tasks', true)
+  assert.deepEqual(await handlers.get(IpcChannel.ScheduledTasks_List)(trusted), { ok: true, data: { tasks: [], runs: [] } })
+  assert.equal((await handlers.get(IpcChannel.ScheduledTasks_Command)(trusted, task)).ok, true)
+  await features.set('scheduled-tasks', false)
+  assert.equal(handlers.size, 0)
+  await features.set('scheduled-tasks', true)
+  assert.equal(handlers.size, 2)
+  release()
+  await features.set('scheduled-tasks', true)
+  assert.equal(handlers.size, 0)
+  assert.deepEqual(commands, [task])
 }
 if (process.argv[2] === 'features') {
   const { createFeatureIpc } = await import(resolve(root, 'src/main/adapters/ipc/FeatureIpc.ts'))
@@ -1204,6 +1266,7 @@ if (process.argv[2] === 'features') {
   const controllers = new Map()
   const registry = {
     catalog: async () => [skill],
+    distributions: { subscribeProgress: () => () => {}, installProgress: () => [] },
     readInstructions: async selection => { reads.push(selection); return '# Example instructions' },
     collect: async () => [],
     subscribe: listener => {notifyChange = listener; return () => {notifyChange = undefined}},

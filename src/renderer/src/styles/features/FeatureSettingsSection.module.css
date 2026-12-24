@@ -223,3 +223,30 @@
 .featureId code {
   @apply min-w-0;
 }
+
+.grants,
+.grantList,
+.grantForm fieldset {
+  @apply flex min-w-0 flex-col gap-3;
+}
+.grantList li {
+  @apply border-b border-border pb-3;
+}
+.grantForm label {
+  @apply flex flex-wrap items-center gap-2;
+}
+.grantActions {
+  @apply flex flex-wrap items-center gap-2;
+}
+
+.switchControl {
+  @apply relative z-10;
+}
+.transfer {
+  @apply m-0 flex min-w-0 flex-col gap-1 text-xs text-muted-foreground;
+  font-variant-numeric: tabular-nums;
+}
+.transfer progress {
+  @apply h-1.5 w-full;
+  accent-color: var(--primary);
+}

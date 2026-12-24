@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "@velaros-ai/skill-feature-development",
+  "name": "Feature 开发",
+  "description": "为 VelarOS 编写和验证 Feature、Skill、界面扩展与可授权的对外操作。",
+  "defaultLocale": "zh-CN",
+  "translations": {
+    "en-US": {
+      "name": "Feature development",
+      "description": "Build and validate VelarOS Features, skills, interface extensions and operations for authorized applications."
+    }
+  },
+  "version": "1.0.0",
+  "instructions": "SKILL.md",
+  "source": "native"
+}

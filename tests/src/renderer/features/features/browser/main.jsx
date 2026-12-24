@@ -91,8 +91,8 @@ window.featureSettingsProof = {
   cancel() {
     void current.cancel()
   },
-  changed() {
-    for (const listener of listeners) listener()
+  changed(change = { kind: 'removed', id: 'unrelated-feature' }) {
+    for (const listener of listeners) listener(change)
   },
   complete(index, response) {
     const request = requests[index]
@@ -114,7 +114,7 @@ window.featureSettingsProof = {
       features: current?.features.map((feature) => feature.id) ?? [],
       loading: current?.loading,
       busy: current?.busy,
-      installation: current?.installation ?? null,
+      installation: current?.installation?.requestId ?? null,
       subscriptions,
       releases,
       activeSubscriptions: listeners.size,

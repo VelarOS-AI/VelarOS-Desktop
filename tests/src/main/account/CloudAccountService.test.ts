@@ -19,7 +19,9 @@ import { resolveVelarOSWebsiteOrigin } from '@shared/VelarOSOfficialWebsite'
 import type { CloudAccountServiceOptions } from '@main/application/services/CloudAccountService'
 import type { CloudEndpointResolverApi } from '@main/application/services/CloudEndpointResolver'
 import { createProductAnalyticsMetrics } from '@main/application/state/ProductAnalyticsMetrics'
+import { assemblePublicApi } from '@main/bootstrap/assembly/PublicApiAssembly'
 import { prepareFeedbackSubmission } from '@main/domain/rules/FeedbackEvidence'
+import type { CloudOfflineRuntimeCache } from '@main/domain/types/AccountTypes'
 
 import { createSessionAccess } from '../../../../src/main/application/runtime/SessionAccess'
 import { CloudAccountService } from '../../../../src/main/application/services/CloudAccountService'
@@ -32,7 +34,7 @@ import type {
 } from '../../../../src/main/infrastructure/HttpClient'
 import { createPersonTemplateFixture } from '../../../fixtures/personTemplate'
 
-import { accountRuntime } from './accountRuntime.fixture'
+import { AccountTestDeviceId, accountRuntime } from './accountRuntime.fixture'
 
 const Session: CloudPasswordSession = {
   account: {
@@ -160,6 +162,42 @@ function createService(
   })
 }
 
+void test('停用人才库会取消当前 HTTP 请求并停止备用目录请求', async () => {
+  const entered = Promise.withResolvers<void>()
+  const controller = new AbortController()
+  const requests: string[] = []
+  const service = createService(
+    async () => assert.fail('公开目录无需登录'),
+    async ({ url, signal }) => {
+      requests.push(url)
+      assert.equal(signal, controller.signal)
+      entered.resolve()
+      return new Promise((_resolve, reject) =>
+        signal!.addEventListener('abort', () => reject(new AppError('NETWORK', 'aborted')), {
+          once: true,
+        })
+      )
+    },
+    fetch,
+    {
+      endpoint: {
+        ...testEndpoints('https://cloud.example.com/api'),
+        candidates: async () => ['https://first.example/api', 'https://second.example/api'],
+      },
+    }
+  )
+  const reason = new AppError('FORBIDDEN', '人才库已停用')
+  const rejected = assert.rejects(
+    service.listPersonTemplates(controller.signal),
+    (e) => e === reason
+  )
+  await entered.promise
+  controller.abort(reason)
+  await rejected
+  await assert.rejects(service.listPersonTemplates(controller.signal), (e) => e === reason)
+  assert.deepEqual(requests, ['https://first.example/api/v1/people/templates'])
+})
+
 void test('server talent catalog uses the public Cloud route without loading credentials and validates every profile', async () => {
   const template = createPersonTemplateFixture()
   let response: unknown = { schemaVersion: 3, templates: [template] }
@@ -253,6 +291,10 @@ for (const scenario of ['read-account', 'read-family', 'rejected-refresh', 'lost
         tokens: { ...createTokenStore(async () => stored), saveIfCurrent: async () => false },
       }
     )
+    const ended: unknown[] = []
+    const releaseEnded = service.subscribeSessionEnded(() =>
+      ended.push(service.getAccountSession())
+    )
     await service.getSnapshot()
     const oldLease = access.createLease()
     const unsubscribe = access.subscribe(async (authenticated) => {
@@ -276,9 +318,14 @@ for (const scenario of ['read-account', 'read-family', 'rejected-refresh', 'lost
       )
       assert.equal(closed, 1)
       assert.equal(snapshotsCleared, 1)
+      assert.deepEqual(ended, [null])
       assert('error' in outcome && outcome.error instanceof AppError)
       assert.equal(outcome.error.code, 'STALE_SESSION')
       assert.equal((await service.getSnapshot()).account.id, replacement.account.id)
+      assert.deepEqual(service.getAccountSession(), {
+        accountId: replacement.account.id,
+        sessionFamilyId: replacement.sessionFamilyId,
+      })
       access.createLease().assertCurrent()
       assert.throws(
         () => oldLease.assertCurrent(),
@@ -286,6 +333,7 @@ for (const scenario of ['read-account', 'read-family', 'rejected-refresh', 'lost
       )
     } finally {
       unsubscribe()
+      releaseEnded()
     }
   })
 }
@@ -303,9 +351,133 @@ void test('same-account same-family credential rotation preserves the active exe
   )
   await service.getSnapshot()
   const lease = access.createLease()
+  const identity = service.getAccountSession()
+  let ended = 0
+  service.subscribeSessionEnded(() => {
+    ended++
+  })
   stored = { ...Session, accessToken: 'rotated-access', refreshToken: 'rotated-refresh' }
   await service.getSnapshot()
   lease.assertCurrent()
+  assert.deepEqual(service.getAccountSession(), identity)
+  assert.equal(ended, 0)
+})
+
+void test('开放 API 重启后等待账号核验，有效离线会话可恢复授权，退出立即使旧凭据失效', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'velaros-public-api-account-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  let stored: Nullable<CloudPasswordSession> = Session
+  let cache: Nullable<CloudOfflineRuntimeCache> = null
+  let online = true
+  let blockDevice = false
+  const readingDevice = Promise.withResolvers<void>()
+  const deviceReady = Promise.withResolvers<void>()
+  const load = async () => stored
+  const tokens = {
+    ...createTokenStore(load),
+    async getDeviceId() {
+      if (blockDevice) {
+        readingDevice.resolve()
+        await deviceReady.promise
+      }
+      return AccountTestDeviceId
+    },
+    async save(value: CloudPasswordSession) {
+      stored = value
+    },
+    async clear() {
+      stored = null
+      cache = null
+      return true
+    },
+    loadOfflineRuntime: async () => cache,
+    async saveOfflineRuntime(value: CloudOfflineRuntimeCache) {
+      cache = value
+    },
+  }
+  const boot = async (resourceRoot = root) => {
+    const cloud = createService(
+      load,
+      async ({ url }) => {
+        if (url.endsWith('/v1/auth/password/session')) return Session
+        if (url.endsWith('/v1/auth/session/logout')) return {}
+        assert(url.endsWith('/v1/account/runtime'))
+        if (!online) throw new AppError('NETWORK', 'offline')
+        return accountRuntime(Snapshot, Session)
+      },
+      fetch,
+      { tokens }
+    )
+    const { publicApi, publicApiGrants } = assemblePublicApi({
+      grantsPath: join(root, 'public-api-grants.json'),
+      resourceRoot,
+      getAccountSession: () => cloud.getAccountSession(),
+      featureAccess: { isEnabled: () => true },
+      scheduledTasks: {
+        list: async () => ({ tasks: [], runs: [] }),
+        command: async () => {},
+        ownsTask: () => false,
+      },
+      port: 0,
+    })
+    const release = cloud.subscribeSessionEnded(() => publicApiGrants.clearSession())
+    const close = async () => {
+      release()
+      await publicApi.stop()
+    }
+    t.after(close)
+    const endpoint = await publicApi.start()
+    const status = async (token: string) => {
+      const response = await fetch(`${endpoint}/v1/capabilities`, {
+        headers: { Authorization: `Bearer ${token}`, Connection: 'close' },
+      })
+      await response.text()
+      return response.status
+    }
+    return { cloud, close, status, grants: publicApiGrants }
+  }
+  const first = await boot()
+  await first.cloud.getSnapshot()
+  const { token } = first.grants.issue({
+    appId: 'local-app',
+    name: '本机应用',
+    scopes: ['capabilities:read'],
+  })
+  assert.equal(await first.status(token), 200)
+  await first.close()
+
+  const second = await boot()
+  assert.equal(await second.status(token), 401)
+  online = false
+  assert.equal((await second.cloud.getSnapshot()).runtime?.connection, 'offline-grace')
+  assert.equal(await second.status(token), 200)
+  blockDevice = true
+  const logout = second.cloud.signOut()
+  try {
+    assert.equal(second.cloud.getAccountSession(), null)
+    await readingDevice.promise
+    assert.equal(await second.status(token), 401)
+  } finally {
+    blockDevice = false
+    deviceReady.resolve()
+    await logout
+  }
+  online = true
+  await second.cloud.signIn(Session.account.email, 'password')
+  assert.deepEqual(second.cloud.getAccountSession(), {
+    accountId: Session.account.id,
+    sessionFamilyId: Session.sessionFamilyId,
+  })
+  assert.equal(await second.status(token), 401)
+  const { token: reissued } = second.grants.issue({
+    appId: 'local-app',
+    name: '本机应用',
+    scopes: ['capabilities:read'],
+  })
+  await second.close()
+  const other = await boot(await mkdtemp(join(root, 'other-root-')))
+  await other.cloud.getSnapshot()
+  assert.equal(await other.status(reissued), 401)
 })
 
 void test('logout during shared identity cleanup prevents the adopted account from reopening', async () => {
@@ -1726,6 +1898,50 @@ void describe('CloudAccountService startup request sharing', () => {
     assert.equal(recovered, false)
   })
 
+  void test('Lite subscribes to the same Cloud release profile it checks for updates', async () => {
+    const requests: URL[] = []
+    const service = createService(
+      async () => assert.fail('Public release access should not load an account'),
+      async ({ url }) => {
+        requests.push(new URL(url))
+        return {
+          product: 'desktop',
+          profile: 'lite',
+          channel: 'stable',
+          updatePolicy: 'optional',
+          artifacts: [],
+        }
+      },
+      (async (input: string | URL | Request) => {
+        requests.push(new URL(input instanceof Request ? input.url : String(input)))
+        return new Response('event: release\ndata: {}\n\n', {
+          headers: { 'Content-Type': 'text/event-stream' },
+        })
+      }) as typeof fetch
+    )
+    const response = await service.openSoftwareReleaseEvents(
+      'stable',
+      new AbortController().signal,
+      'lite'
+    )
+    assert.equal(await response.text(), 'event: release\ndata: {}\n\n')
+    await service.getCurrentSoftwareReleases({
+      channel: 'stable',
+      profile: 'lite',
+      platform: 'linux',
+      arch: 'x64',
+    })
+    assert.deepEqual(
+      requests.map((url) => url.pathname),
+      ['/api/v1/releases/events', '/api/v1/releases/current']
+    )
+    for (const url of requests) {
+      assert.equal(url.searchParams.get('product'), 'desktop')
+      assert.equal(url.searchParams.get('profile'), 'lite')
+      assert.equal(url.searchParams.get('channel'), 'stable')
+    }
+  })
+
   void test('public preview updates need no account and retain range headers', async () => {
     const requests: JsonRequestOptions[] = []
     const fetchImpl = (async (_input: string | URL | Request, init?: RequestInit) => {
@@ -1766,7 +1982,10 @@ void describe('CloudAccountService startup request sharing', () => {
     const service = createService(
       async () => assert.fail('Public plugin download must not load account credentials'),
       async (options) => {
-        assert.equal(options.url, 'https://cloud.example.com/api/v1/plugins/manifest.json')
+        assert.equal(
+          options.url,
+          'https://cloud.example.com/api/v1/plugins/manifest.json?desktopVersion=test'
+        )
         assert.equal(options.headers?.Authorization, undefined)
         assert.equal(options.signal, controller.signal)
         return { plugins: {} }
@@ -1788,7 +2007,10 @@ void describe('CloudAccountService startup request sharing', () => {
       controller.signal
     )
     assert.equal(await artifact.text(), 'package')
-    assert.deepEqual(requested, [`https://cloud.example.com/api/v1/plugins/${file}`, cdn])
+    assert.deepEqual(requested, [
+      `https://cloud.example.com/api/v1/plugins/${file}?desktopVersion=test`,
+      cdn,
+    ])
   })
 
   void test('authenticates canary update catalog and strips credentials before GitHub download', async () => {

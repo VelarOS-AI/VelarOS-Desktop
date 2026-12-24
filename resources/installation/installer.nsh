@@ -76,8 +76,8 @@ Var DesktopCheckbox
 ; electron-builder 在页面与语言初始化后调用，保证 MUI 界面变量和语言常量已定义。
 !macro customHeader
 !ifndef BUILD_UNINSTALLER
-LangString DesktopDataInvalid ${LANG_ENGLISH} "Choose a writable installation folder that can contain VelarOS Desktop data."
-LangString DesktopDataInvalid ${LANG_SIMPCHINESE} "请选择可写、可存放 VelarOS Desktop 数据的安装目录。"
+LangString DesktopDataInvalid ${LANG_ENGLISH} "Choose a writable installation folder that can contain VelarOS data."
+LangString DesktopDataInvalid ${LANG_SIMPCHINESE} "请选择可写、可存放 VelarOS 数据的安装目录。"
 !else
 LangString DesktopRemoveTitle ${LANG_ENGLISH} "Uninstall options"
 LangString DesktopRemoveTitle ${LANG_SIMPCHINESE} "卸载与数据"
@@ -87,8 +87,8 @@ LangString DesktopRemoveData ${LANG_ENGLISH} "Also delete the chats, members, me
 LangString DesktopRemoveData ${LANG_SIMPCHINESE} "同时删除此安装目录中的聊天记录、成员、记忆和设置"
 LangString DesktopRemoveFailed ${LANG_ENGLISH} "Some data could not be removed. The program will still be uninstalled."
 LangString DesktopRemoveFailed ${LANG_SIMPCHINESE} "部分数据未能删除，软件仍会继续卸载。"
-LangString DesktopProgramRemoveFailed ${LANG_ENGLISH} "Could not remove VelarOS Desktop program files."
-LangString DesktopProgramRemoveFailed ${LANG_SIMPCHINESE} "无法移除 VelarOS Desktop 程序文件。"
+LangString DesktopProgramRemoveFailed ${LANG_ENGLISH} "Could not remove VelarOS program files."
+LangString DesktopProgramRemoveFailed ${LANG_SIMPCHINESE} "无法移除 VelarOS 程序文件。"
 
 Function un.DesktopDataPage
   !insertmacro MUI_HEADER_TEXT "$(DesktopRemoveTitle)" "$(DesktopRemoveNote)"

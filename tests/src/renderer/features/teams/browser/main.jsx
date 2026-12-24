@@ -111,16 +111,26 @@ window.teamUiProof = {
     }
     if (kind === 'features.list')
       return Result.ok([
+        ...['people', 'memory'].map((id) => ({
+          id,
+          name: id,
+          installed: true,
+          enabled: true,
+          delivery: 'builtin',
+          generation: null,
+        })),
         {
           id: 'sample-feature',
-          name: '资料整理',
+          name: 'Research binder',
+          description: 'File research notes with their sources.',
+          defaultLocale: 'en-US',
+          translations: { 'zh-CN': { name: '资料整理', description: '归档研究记录和来源。' } },
           installed: true,
           generation: 'fixture',
           version: '1.0.0',
           diagnostics: [],
           toolDependencies: [],
           source: 'native',
-          description: '整理资料',
         },
       ])
     if (kind === 'memory.entries') {

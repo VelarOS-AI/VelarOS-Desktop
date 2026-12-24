@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 2,
+  "id": "line-counter",
+  "version": "1.0.0",
+  "hostApi": "^1.0.0",
+  "name": "Line counter",
+  "description": "Count nonempty lines in selected text.",
+  "defaultLocale": "en-US",
+  "translations": {
+    "zh-CN": { "name": "行数统计", "description": "统计选中文本中的非空行。" }
+  },
+  "runtime": {
+    "modules": [
+      { "module": "feature:line-counter", "entry": "provider.mjs", "contract": "provider.d.ts" }
+    ]
+  },
+  "contributes": {
+    "actions": [
+      {
+        "id": "count-lines",
+        "label": "Count lines",
+        "slot": "text-selection",
+        "call": { "module": "feature:line-counter", "operation": "count" },
+        "input": { "text": { "from": "selection.text" } },
+        "result": "inline"
+      }
+    ]
+  }
+}

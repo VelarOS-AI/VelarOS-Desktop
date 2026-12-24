@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "product": "VelarOS Desktop",
+  "product": "VelarOS",
   "releases": [
     {
       "version": "0.3.48",

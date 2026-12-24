@@ -1,5 +1,18 @@
-import { createHash, randomUUID } from 'node:crypto'
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import {
+  cp,
+  link,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  symlink,
+  truncate,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -12,8 +25,12 @@ import { c as archive } from 'tar'
 import { createSkillRegistry, createSkillSession } from '@velaros-ai/capabilities/skills'
 import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
 
+import { assertBilingualFeature, resolveFeatureText } from '@velaros/ipc/feature-contract'
+import { AgentFeatureAccess } from '../../../../../src/main/application/services/AgentFeatureAccess'
 import { FeatureService } from '../../../../../src/main/application/services/FeatureService'
+import { FeatureActivationPreferences } from '../../../../../src/main/infrastructure/storage/FeatureActivationPreferences'
 import { FeatureImport } from '../../../../../src/main/infrastructure/storage/FeatureImport'
+import { featureStoragePaths } from '../../../../../src/main/infrastructure/storage/FeatureStoragePaths'
 import { indexSkillDocuments } from '../../../../../src/main/infrastructure/storage/SkillDocuments'
 import { PeopleStore } from '../../../../../src/main/infrastructure/storage/PeopleStore'
 import { createPersonTemplateFixture } from '../../../../fixtures/personTemplate'
@@ -24,29 +41,46 @@ afterEach(async () => {
   for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true })
 })
 
-async function fixture(repository?: (id: string) => Promise<string | undefined>) {
-  const root = await mkdtemp(join(tmpdir(), 'velaros-features-'))
+async function fixture(
+  repository?: (id: string) => Promise<string | undefined>,
+  profile?: 'pro' | 'lite',
+  builtins?: string[],
+  installDependencies: (directory: string) => Promise<void> = async () => {}
+) {
+  const root = await mkdtemp(join(tmpdir(), 'VelarOS 功能-'))
   roots.push(root)
-  const stateRoot = join(root, 'features')
-  const runtimeRoot = join(root, 'skills')
-  await mkdir(runtimeRoot)
+  const paths = featureStoragePaths(root)
   const registry = createSkillRegistry({
-    directory: runtimeRoot,
+    directory: paths.root,
+    ...(builtins && { builtins }),
     nodeVersion: '24.22.0',
-    installer: { install: async () => {} },
-    lock: createExclusiveSqliteLock(() => new Database(join(runtimeRoot, 'lock.sqlite'))),
+    installer: { install: installDependencies },
+    lock: createExclusiveSqliteLock(() => new Database(join(paths.root, 'lock.sqlite'))),
   })
-  const archives = new PluginStore(join(root, 'plugins'), resolve('resources/plugins'))
+  const archives = new PluginStore(paths.downloads, resolve('resources/plugins'))
   let bytes = Buffer.alloc(0)
+  const authorFeatures: Record<
+    string,
+    {
+      name: string
+      description: string
+      version: string
+      platforms: Record<string, { file: string; size: number; sha256: string }>
+    }
+  > = {}
   let badChecksum = false
+  const releaseVersion = archives.catalog().find((entry) => entry.id === 'markitdown')!.version
+  let publishedVersion = releaseVersion
+  let response = (data: Buffer): Response => new Response(new Uint8Array(data))
   let download: (signal: AbortSignal) => Promise<void> = async () => {}
   const distribution = {
     getPluginManifest: async () => ({
       baseUrl: 'https://example.invalid',
       value: {
+        authorFeatures,
         plugins: {
           markitdown: {
-            version: '1.0.0',
+            version: publishedVersion,
             platforms: {
               [`${process.platform}-${process.arch}`]: {
                 file: 'markitdown-test.tar.gz',
@@ -62,7 +96,7 @@ async function fixture(repository?: (id: string) => Promise<string | undefined>)
     }),
     fetchPluginArtifact: async (_input: unknown, signal: AbortSignal) => {
       await download(signal)
-      return new Response(bytes)
+      return response(bytes)
     },
   }
   const people = new PeopleStore(join(root, 'people'))
@@ -76,7 +110,7 @@ async function fixture(repository?: (id: string) => Promise<string | undefined>)
   const createService = (): FeatureService =>
     new FeatureService(
       registry,
-      new FeatureImport(join(stateRoot, 'staging')),
+      new FeatureImport(paths.imports),
       archives,
       distribution,
       people,
@@ -87,7 +121,8 @@ async function fixture(repository?: (id: string) => Promise<string | undefined>)
               return root ? indexSkillDocuments(root, 'person', signal, id) : []
             },
           }
-        : undefined
+        : undefined,
+      profile ? new FeatureActivationPreferences(paths.activation, profile) : undefined
     )
   const service = createService()
   const source = join(root, 'source')
@@ -122,6 +157,7 @@ async function fixture(repository?: (id: string) => Promise<string | undefined>)
   }
   return {
     root,
+    paths,
     people,
     member,
     registry,
@@ -137,6 +173,29 @@ async function fixture(repository?: (id: string) => Promise<string | undefined>)
       const path = join(root, 'plugin.tar.gz')
       await archive({ file: path, cwd: source, gzip: true }, ['plugin.json', 'skills', 'resources'])
       bytes = await readFile(path)
+    },
+    distribution,
+    publishAuthor: async (id: string, bytesToPublish: Uint8Array) => {
+      bytes = Buffer.from(bytesToPublish)
+      authorFeatures[id] = {
+        name: 'Reading notes',
+        description: 'Project notes',
+        version: '1.0.0',
+        platforms: {
+          [`${process.platform}-${process.arch}`]: {
+            file: `author-feature-${'1'.repeat(64)}-${process.platform}-${process.arch}.zip`,
+            size: bytes.length,
+            sha256: createHash('sha256').update(bytes).digest('hex'),
+          },
+        },
+      }
+    },
+    releaseVersion,
+    publishVersion: (version: string) => {
+      publishedVersion = version
+    },
+    streamResponse: (stream: typeof response) => {
+      response = stream
     },
     badChecksum: () => {
       badChecksum = true
@@ -155,6 +214,407 @@ async function fixture(repository?: (id: string) => Promise<string | undefined>)
     },
   }
 }
+
+const developmentSkill = resolve('resources/skills/velaros-feature-development')
+
+test('Lite 分享已停用的目录作者包保留模块、页面和说明，Pro 按本机 ZIP 重新安装', async () => {
+  const sender = await fixture(undefined, 'lite')
+  const receiver = await fixture(undefined, 'pro')
+  const example = join(developmentSkill, 'assets/line-counter')
+  const manifest = JSON.parse(await readFile(join(example, 'feature.json'), 'utf8'))
+  const id = '@example/line-counter'
+  manifest.id = id
+  const zip = new JSZip()
+  manifest.instructions = 'skills/count/SKILL.md'
+  manifest.contributes.pages = [
+    { id: 'help', label: 'Help', slot: 'sidebar', view: 'ui/help.html' },
+  ]
+  manifest.contributes.api = [
+    { id: 'count', label: 'Count', call: { module: 'feature:line-counter', operation: 'count' } },
+  ]
+  zip.file('feature.json', JSON.stringify(manifest))
+  zip.file('provider.mjs', await readFile(join(example, 'provider.mjs')))
+  zip.file('provider.d.ts', await readFile(join(example, 'provider.d.ts')))
+  zip.file(manifest.instructions, '# Instructions\nRead sample.txt')
+  zip.file('skills/count/sample.txt', 'one\n\ntwo')
+  zip.file('ui/help.html', '<link rel="stylesheet" href="theme.css"><p>Count lines</p>')
+  const css =
+    '/* API docs example: /Users/example/work/ and password="dummy-test-value" */\np { color: navy }'
+  zip.file('ui/theme.css', css)
+  zip.file('examples/auth.json', '{"token":"placeholder"}')
+  zip.file('.velaros/session.json', '{"user":"private"}')
+  zip.file('.npmrc', 'private')
+  zip.file('npm-cache/npm-debug.log', 'private')
+  zip.file('credentials.json', 'private')
+  await sender.publishAuthor(id, await zip.generateAsync({ type: 'uint8array' }))
+  await sender.service.refreshDistributions()
+  await sender.service.install({ distributionId: id, requestId: randomUUID() })
+  const feature = (await sender.service.catalog()).find((item) => item.id === id)!
+  await sender.service.setEnabled(id, false)
+  const destination = join(sender.root, 'counter.zip')
+  const signal = new AbortController().signal
+  await sender.service.exportArchive(feature, destination, signal)
+  const exported = await JSZip.loadAsync(await readFile(destination), { checkCRC32: true })
+  for (const file of [
+    manifest.instructions,
+    'skills/count/sample.txt',
+    'ui/help.html',
+    'ui/theme.css',
+    'examples/auth.json',
+    'provider.mjs',
+    'provider.d.ts',
+  ]) {
+    expect(await exported.file(file)!.async('nodebuffer')).toEqual(
+      await zip.file(file)!.async('nodebuffer')
+    )
+  }
+  const installed = (await sender.registry.list()).find((item) => item.manifest.name === id)!
+  expect(await exported.file('feature.json')!.async('nodebuffer')).toEqual(
+    await readFile(join(installed.directory, 'feature.json'))
+  )
+  expect(
+    Object.keys(exported.files)
+      .filter((path) => !exported.files[path]!.dir)
+      .sort()
+  ).toEqual(
+    [
+      'feature.json',
+      'package.json',
+      'provider.mjs',
+      'provider.d.ts',
+      manifest.instructions,
+      'skills/count/sample.txt',
+      'ui/help.html',
+      'ui/theme.css',
+      'examples/auth.json',
+    ].sort()
+  )
+  await receiver.service.install({ path: destination, requestId: randomUUID() })
+  const received = (await receiver.service.catalog()).find((item) => item.id === id)!
+  expect(received).toMatchObject({ installed: true, contributes: feature.contributes })
+  expect(received.generation).not.toBe(feature.generation)
+  expect(received.distributionId).toBeUndefined()
+  expect(
+    await receiver.service.readInstructions({ id, generation: received.generation! })
+  ).toContain('Read sample.txt')
+  expect(
+    await (await receiver.service.readViewAsset(received.generation!, 'ui/theme.css'))?.text()
+  ).toBe(css)
+  expect(receiver.service.publishedApiFeatures()).toEqual([])
+  await expect(
+    sender.service.install({ path: destination, requestId: randomUUID() })
+  ).rejects.toMatchObject({ code: 'CONFLICT' })
+})
+
+test('分享官方安装和无代次内置开关仅生成目录引用，接收方可自行经原入口安装', async () => {
+  const sender = await fixture(undefined, 'pro')
+  const receiver = await fixture(undefined, 'lite')
+  const signal = new AbortController().signal
+  const officialId = '@velaros-ai/skill-markitdown'
+  const destination = join(sender.root, 'share.zip')
+  await expect(
+    sender.service.exportArchive({ id: officialId, generation: null }, destination, signal)
+  ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  await sender.packagePlugin()
+  await sender.service.install({ distributionId: 'markitdown', requestId: randomUUID() })
+  const official = (await sender.service.catalog()).find((item) => item.id === officialId)!
+  const builtin = { id: 'people', generation: null }
+  await expect(
+    sender.service.exportArchive({ ...builtin, generation: randomUUID() }, destination, signal)
+  ).rejects.toMatchObject({ code: 'CONFLICT' })
+  await expect(
+    sender.service.exportArchive({ ...official, generation: null }, destination, signal)
+  ).rejects.toMatchObject({ code: 'CONFLICT' })
+  for (const [selection, source] of [
+    [official, 'official'],
+    [builtin, 'builtin'],
+  ] as const) {
+    await sender.service.exportArchive(selection, destination, signal)
+    const bytes = await readFile(destination)
+    expect(bytes.length).toBeLessThan(2048)
+    const share = await JSZip.loadAsync(bytes)
+    expect(Object.keys(share.files).sort()).toEqual(['README.md', 'feature.json'])
+    expect(JSON.parse(await share.file('feature.json')!.async('string'))).toEqual({
+      format: 'velaros-feature-reference/v1',
+      source,
+      id: selection.id,
+    })
+    await expect(
+      receiver.service.install({ path: destination, requestId: randomUUID() })
+    ).rejects.toMatchObject({
+      code: 'UNAVAILABLE',
+      context: { featureReference: { source, id: selection.id } },
+    })
+  }
+  expect((await receiver.service.catalog()).find((item) => item.id === builtin.id)?.enabled).toBe(
+    false
+  )
+  expect(receiver.service.resourceRoot('markitdown')).toBeNull()
+  await receiver.packagePlugin()
+  await receiver.service.install({ distributionId: 'markitdown', requestId: randomUUID() })
+  expect(receiver.service.resourceRoot('markitdown')).not.toBeNull()
+})
+
+test('分享开发 Skill 在 ZIP 根包含权威说明、合同和可运行示例，VelarOS 识别内置来源', async () => {
+  const sender = await fixture(undefined, 'lite', [developmentSkill])
+  const id = '@velaros-ai/skill-feature-development'
+  const selected = (await sender.service.catalog()).find((item) => item.id === id)!
+  const destination = join(sender.root, 'development.zip')
+  await sender.service.exportArchive(selected, destination, new AbortController().signal)
+  const share = await JSZip.loadAsync(await readFile(destination), { checkCRC32: true })
+  expect(share.file('package.json')).toBeNull()
+  const skill = await share.file('SKILL.md')!.async('string')
+  expect(skill).toContain('name: velaros-feature-development')
+  for (const match of skill.matchAll(/\]\(([^)]+)\)/gu))
+    expect(share.file(match[1]!)).not.toBeNull()
+  for (const file of [
+    'SKILL.md',
+    'references/host-api.md',
+    'assets/line-counter/feature.json',
+    'assets/line-counter/provider.mjs',
+    'assets/line-counter/provider.d.ts',
+  ])
+    expect(await share.file(file)!.async('nodebuffer')).toEqual(
+      await readFile(join(developmentSkill, file))
+    )
+  const entry = await share.file('assets/line-counter/provider.mjs')!.async('string')
+  const count = execFileSync(
+    process.execPath,
+    ['--input-type=module', '-e', `${entry}\nconsole.log(count({text:'one\\n\\ntwo'}))`],
+    { encoding: 'utf8' }
+  )
+  expect(count.trim()).toBe('2')
+  await expect(
+    sender.service.install({ path: destination, requestId: randomUUID() })
+  ).rejects.toMatchObject({
+    code: 'UNAVAILABLE',
+    context: { featureReference: { source: 'builtin', id } },
+  })
+  await writeFile(
+    join(sender.source, 'feature.json'),
+    await share.file('feature.json')!.async('string')
+  )
+  await writeFile(join(sender.source, 'SKILL.md'), skill)
+  await expect(
+    sender.service.install({ codexDirectory: sender.source, requestId: randomUUID() })
+  ).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+})
+
+test('Pro 分享由普通目录导入的 Codex Skill，Lite 可再次安装且辅助 npm 清单保持隔离', async () => {
+  const sender = await fixture(undefined, 'pro')
+  const receiver = await fixture(undefined, 'lite')
+  const skill = '---\nname: review-code\ndescription: Review code\n---\nRead examples/config.json'
+  const helper = JSON.stringify({ private: true, scripts: { postinstall: 'exit 1' } })
+  await mkdir(join(sender.source, 'examples'))
+  await writeFile(join(sender.source, 'SKILL.md'), skill)
+  await writeFile(join(sender.source, 'package.json'), helper)
+  await writeFile(join(sender.source, 'examples/config.json'), '{}')
+  await sender.service.install({ path: sender.source, requestId: randomUUID() })
+  const selected = (await sender.service.catalog()).find((item) => item.id === 'review-code')!
+  expect(selected.source).toBe('codex')
+  const destination = join(sender.root, 'review.zip')
+  await sender.service.exportArchive(selected, destination, new AbortController().signal)
+  await receiver.service.install({ path: destination, requestId: randomUUID() })
+  const received = (await receiver.registry.list()).find(
+    (item) => item.manifest.name === selected.id
+  )!
+  expect(received.manifest.contribution.instructions).toBe('codex/SKILL.md')
+  expect(await readFile(join(received.directory, 'codex/SKILL.md'), 'utf8')).toBe(skill)
+  expect(await readFile(join(received.directory, 'codex/examples/config.json'), 'utf8')).toBe('{}')
+  expect(await readFile(join(received.directory, 'codex/package.json'), 'utf8')).toBe(helper)
+  expect(
+    JSON.parse(await readFile(join(received.directory, 'package.json'), 'utf8')).scripts
+  ).toBeUndefined()
+})
+
+test('分享持有的真实空授权租约在并发卸载期间保护已选代次，完成后可回收', async () => {
+  const f = await fixture()
+  await f.installSource()
+  const [record] = (await f.registry.list()).filter((item) => item.manifest.name === 'review')
+  const selected = { id: 'review', generation: record!.generation }
+  const destination = join(f.root, 'review.zip')
+  const signal = new AbortController().signal
+  const acquire = f.registry.acquire.bind(f.registry)
+  const acquired = Promise.withResolvers<void>()
+  const resume = Promise.withResolvers<void>()
+  f.registry.acquire = async (selection) => {
+    expect(selection).toEqual([{ name: selected.id, generation: selected.generation, grants: [] }])
+    const lease = await acquire(selection)
+    acquired.resolve()
+    await resume.promise
+    return lease
+  }
+  const exporting = f.service.exportArchive(selected, destination, signal)
+  try {
+    await acquired.promise
+    await f.service.remove(selected.id)
+    expect(await readFile(join(record!.directory, 'SKILL.md'), 'utf8')).toContain(
+      'Check actual evidence'
+    )
+  } finally {
+    resume.resolve()
+    await exporting
+  }
+  const share = await JSZip.loadAsync(await readFile(destination), { checkCRC32: true })
+  expect(await share.file('SKILL.md')!.async('string')).toContain('Check actual evidence')
+  await f.registry.collect()
+  await expect(readdir(record!.directory)).rejects.toMatchObject({ code: 'ENOENT' })
+  await expect(f.service.exportArchive(selected, destination, signal)).rejects.toMatchObject({
+    code: 'NOT_FOUND',
+  })
+})
+
+test('分享以安装前的包范围为准，保留作者锁文件和点目录，排除安装器写入的业务文件', async () => {
+  const f = await fixture(undefined, 'lite', [], async (root) => {
+    await writeFile(join(root, 'installation-only.json'), '{"account":"private"}')
+    await writeFile(join(root, 'examples/generated.csv'), 'private business fixture')
+  })
+  await mkdir(join(f.source, 'examples/.well-known'), { recursive: true })
+  await writeFile(join(f.source, 'examples/.well-known/readme'), 'Public source')
+  await writeFile(join(f.source, 'package-lock.json'), '{"lockfileVersion":3}')
+  await writeFile(join(f.source, '.env.local'), 'private fixture')
+  const pkg = {
+    name: 'portable-source',
+    version: '1.0.0',
+    agentSkill: { instructions: 'SKILL.md' },
+    dependencies: { example: '1.0.0' },
+  }
+  await writeFile(join(f.source, 'package.json'), JSON.stringify(pkg))
+  await writeFile(join(f.source, 'SKILL.md'), 'Read examples/.well-known/readme')
+  await f.service.install({ path: f.source, requestId: randomUUID() })
+  const selected = (await f.service.catalog()).find((item) => item.id === pkg.name)!
+  const destination = join(f.root, 'portable.zip')
+  await f.service.exportArchive(selected, destination, new AbortController().signal)
+  const bytes = await readFile(destination)
+  const share = await JSZip.loadAsync(bytes)
+  expect(
+    Object.keys(share.files)
+      .filter((name) => !share.files[name]!.dir)
+      .sort()
+  ).toEqual([
+    'SKILL.md',
+    'examples/.well-known/readme',
+    'feature.json',
+    'package-lock.json',
+    'package.json',
+  ])
+  await writeFile(
+    join(f.source, 'package.json'),
+    JSON.stringify({ ...pkg, dependencies: { example: 'file:../external' } })
+  )
+  await f.service.install({ path: f.source, requestId: randomUUID() })
+  const changed = (await f.service.catalog()).find((item) => item.id === pkg.name)!
+  await expect(
+    f.service.exportArchive(changed, destination, new AbortController().signal)
+  ).rejects.toMatchObject({ code: 'PERMISSION' })
+  expect(await readFile(destination)).toEqual(bytes)
+})
+
+test('分享取消或失败保留目标 ZIP、释放租约并清理暂存，拒绝过期代次', async () => {
+  const f = await fixture()
+  await f.installSource()
+  const selected = (await f.service.catalog()).find((item) => item.id === 'review')!
+  const destination = join(f.root, 'saved.zip')
+  await writeFile(destination, 'previous')
+  const controller = new AbortController()
+  const acquire = f.registry.acquire.bind(f.registry)
+  f.registry.acquire = async (selection) => {
+    const lease = await acquire(selection)
+    // 文件流全部写完，原子替换之前取消，覆盖最晚仍可回滚的时点。
+    return {
+      ...lease,
+      release: async () => {
+        await lease.release()
+        controller.abort()
+      },
+    }
+  }
+  await expect(
+    f.service.exportArchive(selected, destination, controller.signal)
+  ).rejects.toHaveProperty('name', 'AbortError')
+  expect(await readFile(destination, 'utf8')).toBe('previous')
+  expect((await readdir(f.root)).filter((name) => name.startsWith('.feature-export-'))).toEqual([])
+  expect(await readdir(join(f.paths.root, 'leases'))).toEqual([])
+  f.registry.acquire = acquire
+  await f.installSource()
+  await expect(
+    f.service.exportArchive(selected, destination, new AbortController().signal)
+  ).rejects.toMatchObject({ code: 'CONFLICT' })
+  expect(await readFile(destination, 'utf8')).toBe('previous')
+})
+
+test('分享大资源在输出流实际写入后取消，保留旧文件且释放读取句柄', async () => {
+  const f = await fixture()
+  await writeFile(join(f.source, 'payload.bin'), randomBytes(4 * 1024 * 1024))
+  await f.installSource()
+  const selected = (await f.service.catalog()).find((item) => item.id === 'review')!
+  const destination = join(f.root, 'saved.zip')
+  await writeFile(destination, 'previous')
+  const controller = new AbortController()
+  const acquire = f.registry.acquire.bind(f.registry)
+  const monitor = new AbortController()
+  let observed: Promise<void> | undefined
+  f.registry.acquire = async (selection) => {
+    const lease = await acquire(selection)
+    const temp = (await readdir(f.root)).find((name) => name.startsWith('.feature-export-'))!
+    observed = (async () => {
+      while (!monitor.signal.aborted) {
+        if ((await stat(join(f.root, temp))).size > 0) {
+          controller.abort()
+          return
+        }
+      }
+    })()
+    return lease
+  }
+  try {
+    await expect(
+      f.service.exportArchive(selected, destination, controller.signal)
+    ).rejects.toHaveProperty('name', 'AbortError')
+  } finally {
+    monitor.abort()
+    await observed
+  }
+  expect(await readFile(destination, 'utf8')).toBe('previous')
+  expect((await readdir(f.root)).filter((name) => name.startsWith('.feature-export-'))).toEqual([])
+  expect(await readdir(join(f.paths.root, 'leases'))).toEqual([])
+})
+
+test('分享拒绝内外链接、硬链接、跨平台保留名、超限资源与回写包目录', async () => {
+  const copy = await fixture()
+  await cp(developmentSkill, copy.source, { recursive: true })
+  const f = await fixture(undefined, 'lite', [copy.source])
+  const selected = (await f.service.catalog()).find(
+    (item) => item.id === '@velaros-ai/skill-feature-development'
+  )!
+  const destination = join(f.root, 'saved.zip')
+  await writeFile(destination, 'previous')
+  const signal = new AbortController().signal
+  const check = () => f.service.exportArchive(selected, destination, signal)
+  const path = join(copy.source, 'assets/linked')
+  for (const dir of [join(copy.source, 'references'), f.root]) {
+    await symlink(dir, path, 'junction')
+    await expect(check()).rejects.toMatchObject({ code: 'PERMISSION' })
+    await rm(path)
+  }
+  await link(destination, path)
+  await expect(check()).rejects.toMatchObject({ code: 'PERMISSION' })
+  await rm(path)
+  if (process.platform !== 'win32') {
+    const reserved = join(copy.source, 'assets/CON.txt')
+    await writeFile(reserved, '')
+    await expect(check()).rejects.toMatchObject({ code: 'VALIDATION' })
+    await rm(reserved)
+  }
+  await writeFile(path, '')
+  await truncate(path, 128 * 1024 * 1024 + 1)
+  await expect(check()).rejects.toMatchObject({ code: 'LIMIT' })
+  await expect(
+    f.service.exportArchive(selected, join(copy.source, 'self.zip'), signal)
+  ).rejects.toMatchObject({ code: 'PERMISSION' })
+  expect(await readFile(destination, 'utf8')).toBe('previous')
+  expect((await readdir(f.root)).filter((name) => name.startsWith('.feature-export-'))).toEqual([])
+})
 
 test('Codex .skill 包安装后进入统一目录，暂存清理后仍可加载相对资源', async () => {
   const f = await fixture()
@@ -186,7 +646,7 @@ test('Codex .skill 包安装后进入统一目录，暂存清理后仍可加载�
     expect(await readFile(join(lease.skills[0]!.directory, 'references/guide.md'), 'utf8')).toBe(
       'Use original evidence.'
     )
-    expect(await readdir(join(f.root, 'features/staging'))).toEqual([])
+    expect(await readdir(f.paths.imports)).toEqual([])
   } finally {
     await lease.release()
   }
@@ -490,7 +950,8 @@ test('旧目录查询保持完整快照，迟到结果不撤销新安装的资�
   const querying = f.service.catalog()
   await entered.promise
   try {
-    await f.service.install({ requestId: randomUUID(), path: await f.pluginSource() })
+    await f.packagePlugin()
+    await f.service.install({ requestId: randomUUID(), distributionId: 'markitdown' })
     const currentRoot = f.service.resourceRoot('markitdown')
     expect(currentRoot).not.toBeNull()
     resume.resolve()
@@ -506,7 +967,8 @@ test('旧目录查询保持完整快照，迟到结果不撤销新安装的资�
 
 test('较新的目录查询失败不会阻止已有完整查询发布资源视图', async () => {
   const f = await fixture()
-  await f.service.install({ requestId: randomUUID(), path: await f.pluginSource() })
+  await f.packagePlugin()
+  await f.service.install({ requestId: randomUUID(), distributionId: 'markitdown' })
   const reader = f.createService()
   const list = f.registry.list.bind(f.registry)
   const entered = Promise.withResolvers<void>()
@@ -636,7 +1098,8 @@ test('卸载撤销发现资格，活跃租约继续保护旧安装文件', async
 
 test('卸载独立于损坏的展示定义，迟到目录也不能恢复已移除的资源视图', async () => {
   const f = await fixture()
-  await f.service.install({ requestId: randomUUID(), path: await f.pluginSource() })
+  await f.packagePlugin()
+  await f.service.install({ requestId: randomUUID(), distributionId: 'markitdown' })
   const plugin = (await f.service.catalog()).find((item) => item.distributionId === 'markitdown')!
   expect(f.service.resourceRoot('markitdown')).not.toBeNull()
   const source = join(f.root, 'broken-display')
@@ -711,7 +1174,7 @@ test('分发安装在同一索引发布资源和 Skill，校验失败保留当�
   expect((await f.registry.list()).filter((item) => item.manifest.name === before.id)).toHaveLength(
     1
   )
-  expect(await readdir(join(f.root, 'plugins/packages'))).toEqual([])
+  expect(await readdir(join(f.paths.downloads, 'packages'))).toEqual([])
   expect(f.service.resourceRoot('markitdown')).toContain('resources')
   f.badChecksum()
   await expect(
@@ -810,4 +1273,444 @@ test('分发归档中的链接和旧插件额外宿主授权不能进入能力�
     grants.service.install({ distributionId: 'markitdown', requestId: randomUUID() })
   ).rejects.toThrow('host capability')
   expect(await grants.registry.list()).toEqual([])
+})
+
+test('Lite 本机引导无需网络；内置开关落盘且重装另一种规格不覆盖原选择', async () => {
+  const f = await fixture(undefined, 'lite')
+  const lite = await f.service.catalog()
+  expect(
+    lite
+      .filter((feature) => feature.installed && feature.enabled === false)
+      .map((item) => item.id)
+      .sort()
+  ).toEqual(['memory', 'open-api', 'people', 'scheduled-tasks'])
+  expect(
+    lite
+      .filter((item) => !item.installed)
+      .map((item) => item.distributionId)
+      .sort()
+  ).toEqual(['browser', 'computeruse', 'markitdown', 'office', 'python'])
+  await f.service.setEnabled('scheduled-tasks', true)
+  expect(
+    (await f.createService().catalog()).find((item) => item.id === 'scheduled-tasks')?.enabled
+  ).toBe(true)
+  const sameData = new FeatureActivationPreferences(f.paths.activation, 'pro')
+  expect(sameData.profile).toBe('lite')
+  expect(sameData.enabled('scheduled-tasks', false)).toBe(true)
+  const full = await fixture(undefined, 'pro')
+  expect(full.service.isEnabled('people')).toBe(true)
+  expect(full.service.isEnabled('open-api')).toBe(false)
+})
+
+test('v2 外部视图按代次挂载，升级失败、依赖停用和卸载均按当前目录处理', async () => {
+  const f = await fixture(undefined, 'lite')
+  const page = { id: 'report', label: '项目周报', slot: 'sidebar', view: 'ui/report.html' } as const
+  const manifest = {
+    schemaVersion: 2,
+    hostApi: '^1.0.0',
+    id: 'project-report',
+    name: '项目周报',
+    version: '1.0.0',
+    description: '',
+    featureDependencies: [{ id: 'scheduled-tasks', version: '^1.0.0' }],
+    contributes: { pages: [page] },
+  }
+  await mkdir(join(f.source, 'ui'))
+  await writeFile(join(f.source, 'ui/report.html'), '<h1>周报</h1>')
+  const file = join(f.source, 'feature.json')
+  await writeFile(file, JSON.stringify(manifest))
+  const install = () => f.service.install({ requestId: randomUUID(), path: f.source })
+  await expect(install()).rejects.toThrow('scheduled-tasks')
+  await f.service.setEnabled('scheduled-tasks', true)
+  await install()
+  const feature = (await f.service.catalog()).find((item) => item.id === 'project-report')!
+  expect(feature.contributes?.pages).toEqual([page])
+  const generation = feature.generation!
+  const readView = () => f.service.readViewAsset(generation, page.view)
+  expect(await (await readView())?.text()).toContain('周报')
+  expect(await f.service.readViewAsset(generation, '../feature.json')).toBeNull()
+  await writeFile(file, JSON.stringify({ ...manifest, hostApi: '^3.0.0' }))
+  await expect(install()).rejects.toThrow('host API')
+  expect(await (await readView())?.text()).toContain('周报')
+  await f.service.setEnabled('scheduled-tasks', false)
+  expect(await readView()).toBeNull()
+  expect((await f.service.catalog()).find((item) => item.id === feature.id)?.enabled).toBe(false)
+  await f.service.setEnabled('scheduled-tasks', true)
+  expect(await (await readView())?.text()).toContain('周报')
+  const other = join(f.root, 'another-author')
+  await mkdir(join(other, 'ui'), { recursive: true })
+  await writeFile(join(other, 'feature.json'), JSON.stringify(manifest))
+  await writeFile(join(other, 'ui/report.html'), 'other')
+  await expect(f.service.install({ path: other, requestId: randomUUID() })).rejects.toThrow('owns')
+  await writeFile(file, JSON.stringify({ ...manifest, version: '1.1.0' }))
+  await install()
+  expect(await readView()).toBeNull()
+  const restored = f.createService()
+  const after = (await restored.catalog()).find((item) => item.id === manifest.id)!
+  expect(after.contributes?.pages).toEqual([page])
+  await restored.setEnabled(after.id, false)
+  expect(await restored.readViewAsset(after.generation!, page.view)).toBeNull()
+  await restored.remove(after.id)
+  expect((await restored.catalog()).some((item) => item.id === after.id)).toBe(false)
+})
+
+test('本地归档不能替代官方运行时或登记官方来源', async () => {
+  const f = await fixture()
+  const path = await f.pluginSource()
+  await expect(f.service.install({ path, requestId: randomUUID() })).rejects.toMatchObject({
+    code: 'PERMISSION',
+  })
+  expect(f.service.resourceRoot('markitdown')).toBeNull()
+})
+
+test('分块下载按实际字节恢复进度，校验和失败均结束在途状态', async () => {
+  const f = await fixture()
+  await f.packagePlugin()
+  const partial = Promise.withResolvers<void>()
+  const resume = Promise.withResolvers<void>()
+  const history: Array<ReturnType<typeof f.service.distributions.installProgress>[number]> = []
+  const unsubscribe = f.service.distributions.subscribeProgress((progress) => {
+    history.push(progress)
+    if (progress.phase === 'downloading' && progress.receivedBytes === 12) partial.resolve()
+  })
+  f.streamResponse(
+    (data) =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          async start(controller) {
+            controller.enqueue(data.subarray(0, 12))
+            await resume.promise
+            controller.enqueue(data.subarray(12))
+            controller.close()
+          },
+        })
+      )
+  )
+  const work = f.service.install({ requestId: randomUUID(), distributionId: 'markitdown' })
+  await partial.promise
+  const active = f.service.distributions.installProgress()[0]!
+  expect(active).toMatchObject({
+    featureId: '@velaros-ai/skill-markitdown',
+    phase: 'downloading',
+    receivedBytes: 12,
+  })
+  expect(active.totalBytes).toBeGreaterThan(12)
+  resume.resolve()
+  await work
+  expect([...new Set(history.map((event) => event.phase))]).toEqual([
+    'downloading',
+    'verifying',
+    'installing',
+    'completed',
+  ])
+  expect(history.at(-1)?.receivedBytes).toBe(active.totalBytes)
+  expect(f.service.distributions.installProgress()).toEqual([])
+  f.badChecksum()
+  await expect(
+    f.service.install({ requestId: randomUUID(), distributionId: 'markitdown' })
+  ).rejects.toThrow('checksum')
+  expect(history.at(-1)?.phase).toBe('failed')
+  expect(f.service.distributions.installProgress()).toEqual([])
+  unsubscribe()
+})
+
+test('远端目录显示独立升级，更新说明可以随版本变化', async () => {
+  const f = await fixture()
+  await f.packagePlugin()
+  await f.service.install({ requestId: randomUUID(), distributionId: 'markitdown' })
+  f.publishVersion('1.2.0')
+  await f.packagePlugin(async (source) => {
+    const file = join(source, 'plugin.json')
+    const manifest = JSON.parse(await readFile(file, 'utf8'))
+    await writeFile(
+      file,
+      JSON.stringify({ ...manifest, version: '1.2.0', description: 'Updated converter' })
+    )
+  })
+  await f.service.refreshDistributions()
+  const packageEntry = async () =>
+    (await f.service.catalog()).find((feature) => feature.distributionId === 'markitdown')
+  expect(await packageEntry()).toMatchObject({
+    version: f.releaseVersion,
+    availableVersion: '1.2.0',
+  })
+  await f.service.install({ requestId: randomUUID(), distributionId: 'markitdown' })
+  expect(await packageEntry()).toMatchObject({ version: '1.2.0', description: 'Updated converter' })
+})
+
+test('Pro 从介质准备不显示网络下载，用户移除后重启不重新预装', async () => {
+  const f = await fixture(undefined, 'pro')
+  await f.packagePlugin()
+  const {
+    value: { plugins },
+  } = await f.distribution.getPluginManifest()
+  const offline = await readFile(join(f.root, 'plugin.tar.gz'))
+  f.archives.seeds = () => plugins
+  f.archives.seedResponse = () => new Response(offline)
+  f.distribution.getPluginManifest = async () => {
+    throw new Error('unexpected network request')
+  }
+  const phases = new Set<string>()
+  f.service.distributions.subscribeProgress((event) => phases.add(event.phase))
+  await f.service.initialize()
+  await f.service.prepareBundled()
+  expect([...phases]).toEqual(['verifying', 'installing', 'completed'])
+  expect(f.service.resourceRoot('markitdown')).not.toBeNull()
+  await f.service.remove('@velaros-ai/skill-markitdown')
+  const reopened = f.createService()
+  await reopened.initialize()
+  await reopened.prepareBundled()
+  expect(reopened.resourceRoot('markitdown')).toBeNull()
+})
+
+test('离线搜索返回已知目录，Agent 批准启用或从完整介质安装时都不需要网络', async () => {
+  const f = await fixture(undefined, 'lite')
+  await f.packagePlugin()
+  const {
+    value: { plugins },
+  } = await f.distribution.getPluginManifest()
+  const archive = await readFile(join(f.root, 'plugin.tar.gz'))
+  f.archives.seeds = () => plugins
+  let localReads = 0
+  let onlineReads = 0
+  f.archives.seedResponse = () => {
+    localReads++
+    return new Response(archive)
+  }
+  f.distribution.getPluginManifest = async () => {
+    onlineReads++
+    throw new Error('catalog offline')
+  }
+  const prompts: string[] = []
+  const access = new AgentFeatureAccess(f.service, 'en-US', async (message) => {
+    prompts.push(message)
+    expect(localReads).toBe(0)
+    return true
+  })
+  const signal = new AbortController().signal
+  const result = await access.search('scheduled', 8, signal)
+  expect(result.catalog).toBe('cached')
+  expect((await access.search('PDF', 8, signal)).catalog).toBe('cached')
+  expect(result.items).toContainEqual(
+    expect.objectContaining({ id: 'scheduled-tasks', status: 'disabled' })
+  )
+  expect((await access.request('scheduled-tasks', 'List schedules', signal, () => {})).status).toBe(
+    'ready'
+  )
+  expect(
+    (await access.request('@velaros-ai/skill-markitdown', 'Read the report', signal, () => {}))
+      .status
+  ).toBe('ready')
+  expect(prompts[1]).toContain('Local bundle')
+  expect(localReads).toBe(1)
+  expect(onlineReads).toBe(1)
+  expect(f.service.resourceRoot('markitdown')).not.toBeNull()
+})
+
+test('受控目录下发的作者 ZIP 注册真实页面，重启保留来源和视图，同名本地包不能覆盖', async () => {
+  const f = await fixture(undefined, 'lite')
+  const id = '@example/reading-notes'
+  const manifest = {
+    schemaVersion: 2,
+    id,
+    name: 'Reading notes',
+    description: 'Project notes',
+    version: '1.0.0',
+    hostApi: '^1.0.0',
+    contributes: {
+      pages: [{ id: 'notes', slot: 'sidebar', label: 'Notes', view: 'ui/notes.html' }],
+    },
+  }
+  const zip = new JSZip()
+  zip.file('feature.json', JSON.stringify(manifest))
+  zip.file('ui/notes.html', '<h1>Weekly notes</h1>')
+  const bytes = await zip.generateAsync({ type: 'uint8array' })
+  await f.publishAuthor(id, bytes)
+  expect((await f.service.catalog()).some((feature) => feature.id === id)).toBe(false)
+  await f.service.refreshDistributions()
+  expect((await f.service.catalog()).find((feature) => feature.id === id)).toMatchObject({
+    distributionId: id,
+    installed: false,
+  })
+  await f.service.install({ requestId: randomUUID(), distributionId: id })
+  const reopened = f.createService()
+  const installed = (await reopened.catalog()).find((feature) => feature.id === id)!
+  expect(installed).toMatchObject({
+    distributionId: id,
+    installed: true,
+    enabled: true,
+    contributes: manifest.contributes,
+  })
+  expect(await (await reopened.readViewAsset(installed.generation!, 'ui/notes.html'))?.text()).toBe(
+    '<h1>Weekly notes</h1>'
+  )
+  const local = join(f.root, 'reading-notes.zip')
+  await writeFile(local, bytes)
+  await expect(reopened.install({ requestId: randomUUID(), path: local })).rejects.toMatchObject({
+    code: 'CONFLICT',
+  })
+  await reopened.setEnabled(id, false)
+  expect(await reopened.readViewAsset(installed.generation!, 'ui/notes.html')).toBeNull()
+})
+
+test('官方目录、内置包和安装后的名称及说明均支持中英，拒绝官方发行物缺译文', async () => {
+  const f = await fixture(undefined, 'lite')
+  const before = await f.service.catalog()
+  for (const item of before) assertBilingualFeature(item)
+  const name = '@velaros-ai/skill-markitdown'
+  const en = resolveFeatureText(before.find((item) => item.id === name)!, 'en-GB')
+  expect(en.description).toContain('Convert PDFs')
+  await f.packagePlugin()
+  await f.service.install({ requestId: randomUUID(), distributionId: 'markitdown' })
+  expect(
+    resolveFeatureText((await f.service.catalog()).find((item) => item.id === name)!, 'en-US')
+  ).toEqual(en)
+  await f.packagePlugin(async (source) => {
+    const file = join(source, 'plugin.json')
+    const { translations: _, ...singleLanguage } = JSON.parse(await readFile(file, 'utf8'))
+    await writeFile(file, JSON.stringify(singleLanguage))
+  })
+  await expect(
+    f.service.install({ requestId: randomUUID(), distributionId: 'markitdown' })
+  ).rejects.toThrow('en')
+})
+
+test('Agent 搜索未安装和未启用的 Feature，拒绝、取消和并发请求都不会下载或打开开关', async () => {
+  const f = await fixture(undefined, 'lite')
+  await f.packagePlugin()
+  const signal = new AbortController().signal
+  const shown = Promise.withResolvers<string>()
+  const decide = Promise.withResolvers<boolean>()
+  const id = '@velaros-ai/skill-markitdown'
+  let count = 0
+  let transfers = 0
+  f.streamResponse((bytes) => {
+    transfers++
+    return new Response(new Uint8Array(bytes))
+  })
+  const access = new AgentFeatureAccess(f.service, 'en-US', (message) => {
+    count++
+    shown.resolve(message)
+    return decide.promise
+  })
+  expect((await access.search('定时任务', 8, signal)).items).toContainEqual(
+    expect.objectContaining({ id: 'scheduled-tasks', name: 'Scheduled tasks', status: 'disabled' })
+  )
+  expect((await access.search('PDF', 8, signal)).items).toContainEqual(
+    expect.objectContaining({ id, status: 'available' })
+  )
+  const requested = access.request(id, 'Read the attached report', signal, () => {})
+  const message = await shown.promise
+  expect(message).toContain('Download, install, and enable MarkItDown?')
+  expect(message).toContain('example.invalid')
+  expect(message).toContain('Read the attached report')
+  expect(message).toContain(f.releaseVersion)
+  expect(transfers).toBe(0)
+  await expect(access.request(id, 'other reason', signal, () => {})).rejects.toThrow('pending')
+  decide.resolve(false)
+  expect((await requested).status).toBe('declined')
+  expect((await access.request(id, 'again', signal, () => {})).status).toBe('declined')
+  expect(count).toBe(1)
+  expect(transfers).toBe(0)
+  expect(await f.registry.list()).toEqual([])
+  const cancellation = new AbortController()
+  const cancelled = new AgentFeatureAccess(f.service, 'zh-CN', async () => {
+    cancellation.abort()
+    return true
+  })
+  await expect(
+    cancelled.request('scheduled-tasks', '查看这个项目的计划', cancellation.signal, () => {})
+  ).rejects.toThrow()
+  expect(f.service.isEnabled('scheduled-tasks')).toBe(false)
+})
+
+test('同一审批处理内置启用和网络安装，核验归档后才报告 ready；变更的发行物需要重新批准', async () => {
+  const f = await fixture(undefined, 'lite')
+  await f.packagePlugin()
+  const signal = new AbortController().signal
+  const id = '@velaros-ai/skill-markitdown'
+  const changed = new AgentFeatureAccess(f.service, 'en-US', async () => {
+    f.publishVersion('9.0.0')
+    return true
+  })
+  let transfers = 0
+  f.streamResponse((bytes) => {
+    transfers++
+    return new Response(new Uint8Array(bytes))
+  })
+  await expect(changed.request(id, 'Read the report', signal, () => {})).rejects.toThrow(
+    'release changed'
+  )
+  expect(transfers).toBe(0)
+  expect(f.service.resourceRoot('markitdown')).toBeNull()
+  f.publishVersion(f.releaseVersion)
+  const prompts: string[] = []
+  const effects: string[] = []
+  const access = new AgentFeatureAccess(f.service, 'zh-CN', async (message) => {
+    prompts.push(message)
+    return true
+  })
+  expect(
+    await access.request('scheduled-tasks', '读计划', signal, (state) => effects.push(state))
+  ).toMatchObject({ status: 'ready' })
+  expect(prompts[0]).toContain('允许启用 定时任务')
+  expect(transfers).toBe(0)
+  expect(f.service.isEnabled('scheduled-tasks')).toBe(true)
+  expect(
+    await access.request(id, '转换数据', signal, (state) => effects.push(state))
+  ).toMatchObject({ status: 'ready', generation: expect.any(String) })
+  expect(transfers).toBe(1)
+  expect(effects).toEqual(['unknown', 'committed', 'unknown', 'committed'])
+  expect(f.service.resourceRoot('markitdown')).not.toBeNull()
+  await access.request(id, '转换数据', signal, () => {})
+  expect(prompts).toHaveLength(2)
+})
+
+test('内置定时任务的 UI 和真实代理包共用一条目录记录与启停授权', async () => {
+  const id = 'scheduled-tasks'
+  const operation = 'velaros:scheduled-tasks'
+  const f = await fixture(undefined, 'lite', [resolve('resources/skills/scheduled-tasks')])
+  const [record] = await f.registry.list()
+  const entries = (await f.service.catalog()).filter((item) => item.id === id)
+  expect(entries).toHaveLength(1)
+  expect(entries[0]).toMatchObject({
+    name: '定时任务',
+    defaultLocale: 'zh-CN',
+    translations: { 'en-US': { name: 'Scheduled tasks', description: expect.any(String) } },
+    enabled: false,
+    builtin: true,
+    delivery: 'builtin',
+    generation: record.generation,
+    grants: [operation],
+  })
+  const registry = f.service.executionRegistry
+  expect(await registry.list()).toEqual([])
+  await f.service.setEnabled(id, true)
+  const session = await createSkillSession({ registry })
+  try {
+    const host = f.service.host(f.root, session)
+    const signal = new AbortController().signal
+    expect((await host.discover(signal)).map((item) => item.id)).toEqual([id])
+    expect(session.skills).toHaveLength(0)
+    expect((await host.load({ id }, signal)).instructions).toContain('pause({id})')
+    expect(session.skills[0]?.generation).toBe(record.generation)
+    await registry.assertGranted(id, record.generation, operation)
+    await f.installSource('another-feature')
+    const other = (await registry.list()).find((item) => item.manifest.name === 'another-feature')!
+    expect(other.builtin).toBeFalsy()
+    await expect(
+      registry.assertGranted(other.manifest.name, other.generation, operation)
+    ).rejects.toThrow('Only the bundled scheduled-tasks package owns this module.')
+    await expect(registry.assertGranted(id, randomUUID(), operation)).rejects.toMatchObject({
+      code: 'PERMISSION',
+    })
+    await f.service.setEnabled(id, false)
+    expect(await host.discover(signal)).toEqual([])
+    await expect(host.load({ id }, signal)).rejects.toThrow('disabled')
+    await expect(registry.assertGranted(id, record.generation, operation)).rejects.toMatchObject({
+      code: 'PERMISSION',
+    })
+  } finally {
+    await session.release()
+  }
 })

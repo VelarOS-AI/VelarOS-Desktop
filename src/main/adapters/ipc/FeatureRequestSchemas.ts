@@ -13,6 +13,8 @@ const Id = z.string().min(1).max(214)
 /** 安装来源只能选一种，调用方不能在请求中放宽宿主确认策略。 */
 export const FeatureIpcRequestArgSchemas = {
   [IpcChannel.Features_List]: EmptyArgsSchema,
+  [IpcChannel.Features_RefreshDistributions]: EmptyArgsSchema,
+  [IpcChannel.Features_GetInstallProgress]: EmptyArgsSchema,
   [IpcChannel.Features_InvokeAction]: single(
     z.strictObject({
       id: Id,
@@ -23,16 +25,18 @@ export const FeatureIpcRequestArgSchemas = {
       text: z.string().max(FeatureActionTextLimit),
     })
   ),
+  [IpcChannel.Features_SetEnabled]: single(z.object({ id: Id, enabled: z.boolean() }).strict()),
   [IpcChannel.Features_ReadInstructions]: single(
     z.object({ id: Id, generation: z.string().uuid() }).strict()
   ),
+  [IpcChannel.Features_Export]: single(z.strictObject({ id: Id, generation: z.uuid().nullable() })),
   [IpcChannel.Features_Install]: single(
     z
       .object({
         requestId: z.string().uuid(),
         path: z.string().min(1).max(4096).refine(isAbsolute).optional(),
         codexDirectory: z.string().min(1).max(4096).refine(isAbsolute).optional(),
-        distributionId: z.string().min(1).max(128).optional(),
+        distributionId: Id.optional(),
         allowDependencyScripts: z.boolean().optional(),
       })
       .strict()

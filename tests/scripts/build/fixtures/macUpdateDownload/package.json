@@ -1,0 +1,6 @@
+{
+  "name": "velaros-mac-update-download-test",
+  "private": true,
+  "version": "0.0.0",
+  "main": "main.cjs"
+}

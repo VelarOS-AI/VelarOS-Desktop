@@ -39,7 +39,9 @@ export function useWorkspaceFilesChangedRefresh({
     void onChanged(event)
   })
 
-  useEffect(() => rendererIpc.project.onProjectFilesChanged(handleChanged), [handleChanged])
+  useEffect(() => {
+    if (enabled) return rendererIpc.project.onProjectFilesChanged(handleChanged)
+  }, [enabled, handleChanged])
 
   useEffect(() => {
     if (!enabled || !sessionId || !rootPath) return

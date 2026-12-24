@@ -192,6 +192,7 @@ export function createConversationBuiltinWorkflow(): WorkflowProvider {
       {
         id: 'desktop.external-cdp/session',
         stage: 'execute',
+        use: { module: 'velaros:external-cdp', operation: 'send' },
         when: zh
           ? '外部浏览器已经打开，需要用 CDP 直接收发协议消息'
           : 'The external browser is already open and raw CDP messages are needed',

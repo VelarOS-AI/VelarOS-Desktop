@@ -22,8 +22,17 @@ import {
   ScheduledTaskStore,
 } from '../../infrastructure/storage/ScheduledTaskStore'
 
+/** 仅供项目会话读取的调度摘要。 */
+type ProjectTaskSummary = Pick<
+  ScheduledTask,
+  'id' | 'name' | 'enabled' | 'readiness' | 'nextAt'
+> & {
+  projectRoot: string
+}
+
 interface ScheduledTaskServiceOptions {
   path: string
+  activation?(): AbortSignal
   run(
     task: ScheduledTaskDraft & Pick<ScheduledTaskEntry, 'workflow'>,
     runId: string,
@@ -67,8 +76,24 @@ export class ScheduledTaskService {
     this.storage = new ScheduledTaskStore(options.path)
   }
 
-  public start(): Promise<void> {
-    return (this.started ??= this.enqueue(async () => {
+  public async start(): Promise<void> {
+    const activation = this.options.activation?.()
+    if (this.stopped || activation?.aborted) return
+    await (this.started ??= this.restore().catch((error: unknown) => {
+      this.started = undefined
+      throw error
+    }))
+    if (!activation?.aborted && !this.timer) this.arm()
+  }
+
+  /** 停用只撤回新的领取。已领取的任务仍由本实例结算，保留游标、计划和运行历史。 */
+  public suspend(): void {
+    this.timer?.cancel()
+    this.timer = undefined
+  }
+
+  private restore(): Promise<void> {
+    return this.enqueue(async () => {
       this.state = await this.storage.read()
       const interruptedTrials = new Set(
         this.state.runs
@@ -90,15 +115,21 @@ export class ScheduledTaskService {
           ),
         })
       }
-      this.arm()
-    }))
+    })
+  }
+
+  /** 对外操作只接受当前本机计划库中的目标，复用已恢复的同一份调度状态。 */
+  public ownsTask(id: string): boolean {
+    return this.state.tasks.some((task) => task.id === id)
   }
 
   public async list(): Promise<ScheduledTaskSnapshot> {
+    const activation = this.requireAccess()
     await this.start()
+    this.requireAccess(activation)
     return {
       tasks: this.state.tasks.map(
-        ({ after, ...task }): ScheduledTask => ({
+        ({ after, projectRoot: _projectRoot, ...task }): ScheduledTask => ({
           ...task,
           nextAt: nextAt({ ...task, after }),
         })
@@ -107,13 +138,60 @@ export class ScheduledTaskService {
     }
   }
 
-  public async command(command: ScheduledTaskCommand): Promise<void> {
+  /** Agent 只读宿主确认过归属的摘要。运行记录、任务指令和工作流留在调度服务内。 */
+  public async listForProjects(
+    currentProjects: () => readonly string[]
+  ): Promise<ProjectTaskSummary[]> {
+    const activation = this.requireAccess()
+    await this.start()
+    this.requireAccess(activation)
+    const visible = new Set(currentProjects())
+    return this.state.tasks.flatMap((task) =>
+      task.projectRoot && visible.has(task.projectRoot)
+        ? [
+            {
+              id: task.id,
+              name: task.name,
+              projectRoot: task.projectRoot,
+              enabled: task.enabled,
+              readiness: task.readiness,
+              nextAt: nextAt(task),
+            },
+          ]
+        : []
+    )
+  }
+
+  public async createProjectDraft(
+    draft: ScheduledTaskDraft,
+    projectRoot: string,
+    beforeApply: () => void
+  ): Promise<string> {
+    const activation = this.requireAccess()
+    await this.start()
+    return this.enqueue(async () => {
+      this.requireAccess(activation)
+      beforeApply()
+      return this.saveDraft(draft, undefined, projectRoot)
+    })
+  }
+
+  public pauseForProject(target: ProjectTaskSummary, beforeApply: () => void): Promise<void> {
+    return this.command({ action: 'pause', id: target.id }, () => {
+      const task = this.state.tasks.find((item) => item.id === target.id)
+      if (!task || task.projectRoot !== target.projectRoot || task.name !== target.name)
+        throw new AppError('CONFLICT', 'The confirmed project task has changed.')
+      beforeApply()
+    })
+  }
+
+  public async command(command: ScheduledTaskCommand, beforeApply?: () => void): Promise<void> {
+    const activation = this.requireAccess()
     await this.start()
     await this.enqueue(async () => {
-      if (this.stopped)
-        throw userFacingError('CLOSED', '定时任务服务已关闭', {
-          key: 'errors.scheduledTasks.closed',
-        })
+      this.requireAccess(activation)
+      // 外部调用排队期间可被撤权。读取目标和提交变更之前复核当前授权。
+      beforeApply?.()
       const task = this.state.tasks.find(({ id }) => id === command.id)
       if (!task && (command.action !== 'save' || command.id))
         throw userFacingError('NOT_FOUND', '定时任务不存在', {
@@ -138,7 +216,18 @@ export class ScheduledTaskService {
     })
   }
 
-  private async saveDraft(draft: ScheduledTaskDraft, task?: ScheduledTaskEntry): Promise<void> {
+  private requireAccess(activation = this.options.activation?.()): AbortSignal | undefined {
+    if (this.stopped)
+      throw userFacingError('CLOSED', '定时任务服务已关闭', { key: 'errors.scheduledTasks.closed' })
+    activation?.throwIfAborted()
+    return activation
+  }
+
+  private async saveDraft(
+    draft: ScheduledTaskDraft,
+    task?: ScheduledTaskEntry,
+    projectRoot = task?.projectRoot
+  ): Promise<string> {
     const unchanged = task && task.prompt === draft.prompt
     const sameSchedule =
       task &&
@@ -147,6 +236,7 @@ export class ScheduledTaskService {
       task.schedule.weekdays?.join() === draft.schedule.weekdays?.join()
     const entry: ScheduledTaskEntry = {
       ...draft,
+      ...(projectRoot ? { projectRoot } : {}),
       id: task?.id ?? randomUUID(),
       // 保存表单永远不能替用户开启自动执行，也不能用旧快照覆盖暂停或一次性任务的消费结果。
       enabled: unchanged ? task.enabled : false,
@@ -156,6 +246,7 @@ export class ScheduledTaskService {
     }
     if (!sameSchedule || entry.enabled) this.assertUpcoming(entry)
     await this.put(entry)
+    return entry.id
   }
 
   private async applyAction(
@@ -232,12 +323,13 @@ export class ScheduledTaskService {
   private async save(state: ScheduledTaskState): Promise<void> {
     await this.storage.write(state)
     this.state = state
-    this.options.changed()
+    if (!this.stopped && !this.options.activation?.().aborted) this.options.changed()
   }
 
   private arm(minDelay = 0): void {
-    this.timer?.cancel()
-    if (this.stopped) return
+    this.suspend()
+    const activation = this.options.activation?.()
+    if (this.stopped || activation?.aborted) return
     const next = this.state.tasks.reduce(
       (earliest, task) =>
         this.active.has(task.id) ? earliest : Math.min(earliest, nextAt(task) ?? Infinity),
@@ -248,9 +340,9 @@ export class ScheduledTaskService {
       Math.max(minDelay, Math.min(ClockCheckMs, next - Date.now())),
       () => {
         void this.enqueue(async () => {
-          if (this.stopped) return
           const now = Date.now()
           for (const task of this.state.tasks) {
+            if (this.stopped || activation?.aborted) return
             const dueAt = nextAt(task)
             if (dueAt !== null && dueAt <= now && !this.active.has(task.id))
               await this.claim(task, 'scheduled', dueAt)

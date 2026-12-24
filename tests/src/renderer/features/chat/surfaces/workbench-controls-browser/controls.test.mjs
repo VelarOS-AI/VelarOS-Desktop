@@ -79,6 +79,11 @@ test('split top-bar bindings and tools preserve browser access and file drafts',
     async ({ page, url, errors }) => {
       page.setDefaultTimeout(6_000)
       await page.setViewportSize({ width: 1280, height: 800 })
+      const pickerChunks = new Set()
+      page.on('request', (request) => {
+        const match = /\/(ChatPersonPicker|ChatProjectPicker)\.tsx(?:\?|$)/u.exec(request.url())
+        if (match) pickerChunks.add(match[1])
+      })
       await page.goto(url)
       const toolbar = page.locator('.controls-toolbar')
       const bindings = toolbar.locator('[data-tour-id="workbench-tools"]')
@@ -88,6 +93,21 @@ test('split top-bar bindings and tools preserve browser access and file drafts',
       const browserButton = tools.getByRole('button', { name: '浏览器', exact: true })
       await bindPerson.waitFor()
       assert.equal(await bindings.getByRole('button').count(), 2)
+      assert.equal(await browserButton.count(), 0)
+      const setBrowserFeature = (enabled) =>
+        page.evaluate((enabled) => {
+          const id = '@velaros-ai/skill-browser'
+          window.controlsProof.catalog.publish(
+            ['people', '@velaros-ai/skill-project', id].map((id) => ({
+              id,
+              installed: true,
+              enabled: id !== '@velaros-ai/skill-browser' || enabled,
+            })),
+            { kind: 'activation', id, enabled }
+          )
+        }, enabled)
+      await setBrowserFeature(true)
+      await browserButton.waitFor()
       assert.equal(await tools.getByRole('button').count(), 4)
       const openWorkers = tools.getByRole('button', { name: '打开子任务面板', exact: true })
       assert.equal(await openWorkers.count(), 0)
@@ -105,6 +125,9 @@ test('split top-bar bindings and tools preserve browser access and file drafts',
       await page.waitForFunction(() => window.controlsProof.snapshot().browserVisible)
       await browserButton.click()
       await page.waitForFunction(() => !window.controlsProof.snapshot().browserVisible)
+      await setBrowserFeature(false)
+      await browserButton.waitFor({ state: 'detached' })
+      await setBrowserFeature(true)
       const debug = tools.getByRole('button', { name: '调试面板', exact: true })
       await debug.click()
       assert.equal(await debug.getAttribute('aria-pressed'), 'true')
@@ -120,8 +143,10 @@ test('split top-bar bindings and tools preserve browser access and file drafts',
       await consoleButton.click()
       await closingConsole
       assert.equal(await consoleButton.getAttribute('aria-pressed'), 'false')
+      assert.deepEqual([...pickerChunks], [])
       await bindPerson.click()
       await verifyScrollableList(page, page.getByRole('group', { name: '我的成员' }))
+      assert.deepEqual([...pickerChunks], ['ChatPersonPicker'])
       await page.getByRole('textbox', { name: '搜索已创建的人员' }).fill('ui-review')
       assert.equal(await page.getByRole('button', { name: /程墨 项目统筹/ }).count(), 0)
       await page.getByRole('button', { name: /林乔 前端开发/ }).click()
@@ -184,6 +209,7 @@ test('split top-bar bindings and tools preserve browser access and file drafts',
       const projectDialog = page.getByRole('dialog', { name: '选择项目', exact: true })
       const boundProjects = projectDialog.getByRole('group', { name: '已绑定项目' })
       const recentProjects = projectDialog.getByRole('group', { name: '最近绑定' })
+      assert.ok(pickerChunks.has('ChatProjectPicker'))
       const projectSearch = projectDialog.getByRole('textbox', { name: '搜索最近绑定的项目' })
       await verifyScrollableList(page, recentProjects.getByRole('button').first().locator('..'))
       await projectSearch.fill('桌面')
@@ -492,6 +518,35 @@ test('split top-bar bindings and tools preserve browser access and file drafts',
         .filter((call) => call.channel === 'project:set-active-root')
         .map((call) => call.args[0].path)
       assert.deepEqual(projectSwitches.slice(-2), ['D:/项目/桌面项目', 'D:/项目/网站项目'])
+      const currentBinding = bindings.getByRole('button', { name: '选择项目 · 网站项目' })
+      await currentBinding.click()
+      await page.evaluate(() => window.controlsProof.holdDirectory())
+      await projectDialog.getByRole('button', { name: '绑定项目', exact: true }).click()
+      const countProjectOperations = () =>
+        page.evaluate(
+          () =>
+            window.controlsProof
+              .snapshot()
+              .calls.filter(
+                (call) =>
+                  call.channel === 'project:add-root' || call.channel === 'project:list-recent'
+              ).length
+        )
+      const beforeClose = await countProjectOperations()
+      await page.evaluate(() => {
+        const id = '@velaros-ai/skill-project'
+        window.controlsProof.catalog.publish([{ id, installed: true, enabled: false }], {
+          kind: 'activation',
+          id,
+          enabled: false,
+        })
+      })
+      await currentBinding.waitFor({ state: 'detached' })
+      await page.evaluate(async () => {
+        window.controlsProof.selectDirectory('/late-directory')
+        await new Promise(requestAnimationFrame)
+      })
+      assert.equal(await countProjectOperations(), beforeClose)
 
       assert.deepEqual((await page.evaluate(() => window.controlsProof.snapshot())).unhandled, [])
       assert.deepEqual(errors, [])

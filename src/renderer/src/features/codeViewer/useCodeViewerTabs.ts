@@ -30,6 +30,7 @@ function snapshotTab(tab: CodeViewerContentTab): CodeViewerContentTab {
     label: tab.label,
     path: tab.path,
     projectRoot: tab.projectRoot,
+    mediaType: tab.kind !== 'file' ? tab.mediaType : undefined,
     lineTarget: tab.kind === 'preview' ? undefined : tab.lineTarget,
   }
 }

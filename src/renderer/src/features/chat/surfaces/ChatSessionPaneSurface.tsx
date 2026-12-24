@@ -20,6 +20,7 @@ import { Log, optionalWhen } from '@velaros-ai/velaros/core'
 import { ChatContextUsageIndicator } from '@/components/chat/ChatContextUsageIndicator'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { ChatTaskUsageSummary } from '@/features/chat/components/ChatTaskUsageSummary'
+import { ChatFeatureActions } from './ChatFeatureActions'
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'
 import { sideChatScrollNavigatorVisibilityStore } from '@/features/chat/surfaces/chatScrollNavigatorStore'
 import { createLiveChatToolRenderCapabilities } from '@/hooks/chat/createLiveChatToolRenderCapabilities'
@@ -62,6 +63,7 @@ interface ChatSessionPaneSurfaceProps {
   scrollRef: RefObject<Nullable<HTMLDivElement>>
   sessionId: string
   streamSlot?: ReactNode
+  projectBound?: boolean
   conversationReadOnly?: boolean
   conversationRefreshKey?: string | number
   variant?: 'default' | 'side'
@@ -69,7 +71,7 @@ interface ChatSessionPaneSurfaceProps {
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   selectedWorkerThreadId?: LooseOptional<string>
   onOpenWorkerThread?: ChatConversationPaneProps['onOpenWorkerThread']
-  onOpenProjectPath?: (path: string, focusLine?: number) => unknown
+  onOpenProjectPath?: (path: string, focusLine?: number, mediaType?: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   onFollowLockedChange: (locked: boolean) => void
 }
@@ -84,6 +86,7 @@ export function ChatSessionPaneSurface({
   scrollRef,
   sessionId,
   streamSlot,
+  projectBound = false,
   conversationReadOnly = false,
   conversationRefreshKey,
   variant = 'default',
@@ -119,7 +122,7 @@ export function ChatSessionPaneSurface({
               const path = resolveComposerFilePath(file).trim()
               if (!path) return undefined
               return {
-                open: () => onOpenProjectPath(path),
+                open: () => onOpenProjectPath(path, undefined, file.type),
                 reveal: async () => {
                   try {
                     Result.unwrap(await rendererIpc.system.revealPath(sessionId, path))
@@ -138,6 +141,20 @@ export function ChatSessionPaneSurface({
     },
     slots: {
       ...composerControl.slots,
+      afterInput: (
+        <>
+          {composerControl.slots?.afterInput ?? composerControl.input.chrome?.afterInput}
+          {!conversationReadOnly && (
+            <ChatFeatureActions
+              key={sessionId}
+              sessionId={sessionId}
+              projectBound={projectBound}
+              draft={composerControl.input.input.value}
+              transcript={scrollRef}
+            />
+          )}
+        </>
+      ),
       contextUsageIndicator: (
         <>
           <ChatContextUsageIndicator variant="icon" />

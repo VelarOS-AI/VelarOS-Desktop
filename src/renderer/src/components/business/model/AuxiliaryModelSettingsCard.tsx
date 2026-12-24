@@ -18,7 +18,7 @@ export interface AuxiliaryModelSettingsCardProps {
     options: SelectOption<string>[]
     onSelect: (value: string) => void
   }
-  memory: AuxiliarySwitch
+  memory?: AuxiliarySwitch
 }
 
 /** 所有后台任务共用一个模型，自动写入记忆有独立开关。 */
@@ -48,7 +48,7 @@ export const AuxiliaryModelSettingsCard = memo(function AuxiliaryModelSettingsCa
           onCheckedChange={assistant.onChange}
         />
       </SettingsRow>
-      {assistant.enabled && (
+      {assistant.enabled && memory && (
         <SettingsRow title={memory.label}>
           <Switch
             checked={memory.enabled}

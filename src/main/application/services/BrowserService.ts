@@ -46,6 +46,7 @@ import {
   isListedBrowserArtifact,
 } from '../../domain/rules/BrowserRules'
 import type { ConversationBrowser } from '../../domain/types/ConversationTypes'
+import { featureRequestSignal } from '../runtime/BuiltinFeatureAccess'
 
 import { BrowserUserScriptService } from './BrowserUserScriptService'
 
@@ -67,8 +68,8 @@ export interface BrowserSessionPagesApi {
   ensure(sessionId: string): Promise<WebContents>
   get(sessionId: string): Nullable<{ webContents: WebContents; visible: boolean }>
   show(sessionId: string, signal?: AbortSignal): Promise<void>
-  toggle(sessionId: string): Promise<boolean>
-  showPanel(sessionId: string, panel: DesktopBrowserPanel): Promise<void>
+  toggle(sessionId: string, signal?: AbortSignal): Promise<boolean>
+  showPanel(sessionId: string, panel: DesktopBrowserPanel, signal?: AbortSignal): Promise<void>
   close(sessionId: string): Promise<void>
   closeAll(): Promise<void>
   onHidden(listener: (sessionId: string) => void): () => void
@@ -79,7 +80,9 @@ export interface BrowserSessionPagesApi {
 }
 
 interface BrowserServiceOptions {
-  /** 建进程唯一的浏览器运行时，并接上服务的回调。 */
+  /** 当前安装代次是否仍由功能中心启用。 */
+  isAvailable(): boolean
+  /** 建立本次启用期间共用的浏览器运行时。 */
   createRuntime(callbacks: BrowserRuntimeCallbacks): ElectronBrowserRuntimeApi
   /** 站点工作区根：同一个站点跨会话共用一格。 */
   siteWorkspacePath(url: string): string
@@ -97,7 +100,7 @@ type PageCaptureFreezeListener = (event: DesktopBrowserPageCaptureFreezeEvent) =
 /**
  * 浏览器：每个会话进的站点、界面上的受控页面，以及交给模型的浏览器能力。
  *
- * 浏览器运行时一个进程一份，用户与模型操作会话持有的同一原生页面。
+ * 用户与模型操作本次启用期间由会话持有的同一原生页面。
  * 页面导航与模型进出站点统一更新内存中的站点上下文并通知界面，不改变会话的资源空间或执行目录。
  */
 export interface BrowserServiceApi {
@@ -142,12 +145,14 @@ export interface BrowserServiceApi {
   onPageCaptureFreeze(listener: PageCaptureFreezeListener): () => void
   /** 界面盖好了这一次的定格图：在等它的截图开始截。 */
   confirmPageCaptureFrozen(freezeId: string): void
-  /** 应用退出时释放运行时、页面与窗口。 */
+  /** 功能停用、安装被替换或应用退出时释放运行时、页面与窗口。 */
   close(): Promise<void>
 }
 
 export class BrowserService implements BrowserServiceApi {
   private readonly log = Log.tag('BrowserService')
+  private readonly lifetime = new AbortController()
+  private closing?: Promise<void>
   private readonly runtime: ElectronBrowserRuntimeApi
   private readonly userScripts: BrowserUserScriptService
   private readonly sites = new Map<string, BrowserSiteContext>()
@@ -168,26 +173,28 @@ export class BrowserService implements BrowserServiceApi {
     this.runtime = options.createRuntime({
       // 页面自己导航（点链接、重定向、前进后退）：站点上下文跟着页面走。
       onSessionSiteChange: (sessionId, url) => {
+        if (!this.available) return
         if (url === 'about:blank') this.clearSite(sessionId)
         else this.recordSite(sessionId, url)
       },
       onSessionPageReady: (sessionId, url) => {
+        if (!this.available) return
         const site = this.recordSite(sessionId, url)
-        void this.userScripts.inject(sessionId, site, url)
+        void this.userScripts.inject(sessionId, site, url, this.lifetime.signal)
       },
-      onSessionViewportChange: (sessionId) =>
-        this.notify(this.siteListeners, (listener) => listener(sessionId)),
+      onSessionViewportChange: (sessionId) => {
+        if (this.available) this.notify(this.siteListeners, (listener) => listener(sessionId))
+      },
       // 截图要临时改动页面画面：界面盖上定格图、回执了才截，截完请它拿掉。
-      onPageCaptureFreeze: (sessionId, frame) => this.freezePageForCapture(sessionId, frame),
+      onPageCaptureFreeze: (sessionId, frame) =>
+        this.available ? this.freezePageForCapture(sessionId, frame) : Promise.resolve(),
       onSessionClosed: (sessionId) => this.clearSite(sessionId),
       // 首次使用时创建空白原生页面，由运行时加载；窗口显示与否不改变页面身份。
       provideBackgroundPage: async (sessionId) => {
-        const site = this.sites.get(sessionId)
+        const site = this.getSite(sessionId)
         if (!site || this.externalSessions.has(sessionId)) return null
-        return {
-          webContents: await options.pages.ensure(sessionId),
-          url: site.url,
-        }
+        const webContents = await options.pages.ensure(sessionId)
+        return this.available ? { webContents, url: site.url } : null
       },
     })
     this.releaseHidden = options.pages.onHidden((sessionId) => {
@@ -214,19 +221,21 @@ export class BrowserService implements BrowserServiceApi {
   }
 
   public getSite(sessionId: string): Nullable<BrowserSiteContext> {
-    return toNullable(this.sites.get(sessionId))
+    return this.available ? toNullable(this.sites.get(sessionId)) : null
   }
 
   public async enterSite(sessionId: string, url: string): Promise<BrowserSiteContext> {
     const site = this.resolveSite(sessionId, url)
-    await this.runtime.openPage(sessionId, site)
+    const { signal } = this.lifetime
+    await this.checked(this.runtime.openPage(sessionId, site, signal))
     const currentSite = this.getSite(sessionId) ?? site
     if (this.options.pages.get(sessionId)?.visible)
-      await this.runtime.showPage(sessionId, currentSite)
+      await this.checked(this.runtime.showPage(sessionId, currentSite, signal))
     return this.getSite(sessionId) ?? site
   }
 
   private resolveSite(sessionId: string, url: string): BrowserSiteContext {
+    this.assertAvailable()
     const address = browserAddress.resolveSearchOrNavigationInput(url, this.options.searchEngine())
     if (!address)
       throw userFacingError('VALIDATION', '浏览器工作区的网址不能为空。', {
@@ -236,34 +245,40 @@ export class BrowserService implements BrowserServiceApi {
   }
 
   public async leaveSite(sessionId: string): Promise<void> {
+    if (!this.available) return
     await this.runtime.closeSession(sessionId)
+    if (!this.available) return
     await this.options.pages.close(sessionId)
     this.externalSessions.delete(sessionId)
     this.clearSite(sessionId)
   }
 
   public async showSessionWindow(sessionId: string): Promise<DesktopBrowserSessionState> {
-    await this.options.pages.show(sessionId)
+    this.assertAvailable()
+    await this.checked(this.options.pages.show(sessionId, this.lifetime.signal))
     return this.focusSessionPage(sessionId)
   }
 
   public async toggleSessionWindow(sessionId: string): Promise<DesktopBrowserSessionState> {
-    const shown = await this.options.pages.toggle(sessionId)
+    this.assertAvailable()
+    const shown = await this.checked(this.options.pages.toggle(sessionId, this.lifetime.signal))
     if (shown && this.options.pages.get(sessionId)?.visible) return this.focusSessionPage(sessionId)
     return this.getSessionState(sessionId)
   }
 
   private async focusSessionPage(sessionId: string): Promise<DesktopBrowserSessionState> {
     const site = this.getSite(sessionId)
-    if (site) await this.runtime.showPage(sessionId, site)
+    if (site) await this.runtime.showPage(sessionId, site, this.lifetime.signal)
     return this.getSessionState(sessionId)
   }
 
   public showPanelWindow(sessionId: string, panel: DesktopBrowserPanel): Promise<void> {
-    return this.options.pages.showPanel(sessionId, panel)
+    this.assertAvailable()
+    return this.checked(this.options.pages.showPanel(sessionId, panel, this.lifetime.signal))
   }
 
   public getSessionState(sessionId: string): DesktopBrowserSessionState {
+    this.assertAvailable()
     const page = this.options.pages.get(sessionId)
     const contents = page?.webContents
     const site = this.getSite(sessionId)
@@ -287,7 +302,8 @@ export class BrowserService implements BrowserServiceApi {
 
   /** 返回首页只导航同一原生页面；模型离开站点仍使用 leaveSite 的释放语义。 */
   public async openHome(sessionId: string): Promise<DesktopBrowserSessionState> {
-    const contents = await this.options.pages.ensure(sessionId)
+    this.assertAvailable()
+    const contents = await this.checked(this.options.pages.ensure(sessionId))
     await contents.loadURL('about:blank')
     this.clearSite(sessionId)
     return this.getSessionState(sessionId)
@@ -297,18 +313,24 @@ export class BrowserService implements BrowserServiceApi {
     sessionId: string,
     options: BrowserViewportOptions
   ): Promise<BrowserViewportResult> {
-    return this.runtime.setViewport(sessionId, this.requireSite(sessionId), options)
+    return this.checked(
+      this.runtime.setViewport(
+        sessionId,
+        this.requireSite(sessionId),
+        options,
+        this.lifetime.signal
+      )
+    )
   }
 
   public async setPageZoom(
     sessionId: string,
     options: BrowserPageZoomOptions,
-    signal?: AbortSignal
+    signal = this.lifetime.signal
   ): Promise<BrowserPageZoomResult> {
-    const result = await this.runtime.setPageZoom(
-      sessionId,
-      this.requireSite(sessionId),
-      options,
+    signal.throwIfAborted()
+    const result = await this.checked(
+      this.runtime.setPageZoom(sessionId, this.requireSite(sessionId), options, signal),
       signal
     )
     this.notify(this.siteListeners, (listener) => listener(sessionId))
@@ -319,14 +341,29 @@ export class BrowserService implements BrowserServiceApi {
     sessionId: string,
     options: BrowserCaptureScreenshotOptions
   ): Promise<BrowserScreenshotArtifact> {
-    return this.runtime.captureScreenshot(sessionId, this.requireSite(sessionId), options)
+    return this.checked(
+      this.runtime.captureScreenshot(
+        sessionId,
+        this.requireSite(sessionId),
+        options,
+        this.lifetime.signal
+      )
+    )
   }
 
   public manageUserScripts(
     sessionId: string,
     request: BrowserUserScriptManageRequest
   ): Promise<BrowserUserScriptMutationResult> {
-    return this.userScripts.manage(sessionId, this.requireSite(sessionId), request, 'user')
+    return this.checked(
+      this.userScripts.manage(
+        sessionId,
+        this.requireSite(sessionId),
+        request,
+        'user',
+        this.lifetime.signal
+      )
+    )
   }
 
   public async listArtifacts(
@@ -338,6 +375,7 @@ export class BrowserService implements BrowserServiceApi {
       recursive: true,
       limit: BrowserFileLimits.listItems,
     })
+    this.assertAvailable()
     const root = isEmpty(entries) ? site.workspaceRoot : await realpath(site.workspaceRoot)
     const artifacts = entries
       .filter((entry) => entry.type === 'file')
@@ -354,6 +392,7 @@ export class BrowserService implements BrowserServiceApi {
     const stamped = await Promise.all(
       artifacts.map(async (artifact) => ({ ...artifact, ...(await this.fileStamp(artifact.path)) }))
     )
+    this.assertAvailable()
     stamped.sort((left, right) => right.modifiedAt - left.modifiedAt)
     return {
       browserContext: site,
@@ -384,21 +423,24 @@ export class BrowserService implements BrowserServiceApi {
       throw userFacingError('VALIDATION', '浏览器工作区的文件路径不能为空。', {
         key: 'errors.browserWorkspace.pathRequired',
       })
-    return createBrowserSiteWorkspaceFileAccess(this.requireSite(sessionId)).readWorkspacePath(
-      target,
-      1,
-      undefined,
-      clampBrowserWorkspaceLimit(maxChars, BrowserWorkspaceLimits.previewChars)
+    return this.checked(
+      createBrowserSiteWorkspaceFileAccess(this.requireSite(sessionId)).readWorkspacePath(
+        target,
+        1,
+        undefined,
+        clampBrowserWorkspaceLimit(maxChars, BrowserWorkspaceLimits.previewChars)
+      )
     )
   }
 
   /** 手动导航交给当前页面的原生历史；模型操作仍走运行时端口。 */
   public async navigatePage(request: DesktopBrowserPageNavigationRequest): Promise<void> {
+    this.assertAvailable()
     if (request.action === 'goto') {
       await this.enterSite(request.sessionId, request.url ?? '')
       return
     }
-    const contents = await this.options.pages.ensure(request.sessionId)
+    const contents = await this.checked(this.options.pages.ensure(request.sessionId))
     const history = contents.navigationHistory
     if (request.action === 'back' && history.canGoBack()) history.goBack()
     else if (request.action === 'forward' && history.canGoForward()) history.goForward()
@@ -427,9 +469,11 @@ export class BrowserService implements BrowserServiceApi {
   }
 
   private async presentOnFirstUse(sessionId: string, signal: AbortSignal): Promise<void> {
+    this.assertAvailable()
+    signal.throwIfAborted()
     const { pages } = this.options
     if (pages.get(sessionId)?.visible) return
-    await pages.show(sessionId, signal)
+    await this.checked(pages.show(sessionId, signal), signal)
     if (pages.get(sessionId)?.visible)
       await this.runtime.showPage(sessionId, this.requireSite(sessionId), signal)
   }
@@ -440,8 +484,10 @@ export class BrowserService implements BrowserServiceApi {
     present?: (signal: AbortSignal) => Promise<void>
   ): ConversationBrowser {
     return {
-      port: (signal) => this.port(sessionId, signal, kind, present),
+      port: (signal) =>
+        this.port(sessionId, featureRequestSignal(this.lifetime.signal, signal), kind, present),
       environment: (): Readonly<Record<string, string>> => {
+        if (!this.available) return {}
         const site = this.sites.get(sessionId)
         if (kind === 'external' && !site) return {}
         const page = describeBrowserPage(
@@ -470,7 +516,12 @@ export class BrowserService implements BrowserServiceApi {
     pending.proceed()
   }
 
-  public async close(): Promise<void> {
+  public close(): Promise<void> {
+    return (this.closing ??= this.dispose())
+  }
+
+  private async dispose(): Promise<void> {
+    this.lifetime.abort(new AppError('UNAVAILABLE', 'Browser Feature is unavailable.'))
     this.siteListeners.clear()
     this.captureFreezeListeners.clear()
     this.settleCaptureFreezes(() => true)
@@ -479,8 +530,26 @@ export class BrowserService implements BrowserServiceApi {
     this.releaseHidden()
     this.releaseZoom()
     this.releaseChanged()
-    this.runtime.dispose()
-    await this.options.pages.closeAll()
+    try {
+      this.runtime.dispose()
+    } finally {
+      await this.options.pages.closeAll()
+    }
+  }
+
+  private get available(): boolean {
+    return !this.lifetime.signal.aborted && this.options.isAvailable()
+  }
+
+  private assertAvailable(): void {
+    if (!this.available) throw new AppError('UNAVAILABLE', 'Browser Feature is unavailable.')
+  }
+
+  private async checked<T>(operation: Promise<T>, signal = this.lifetime.signal): Promise<T> {
+    const value = await operation
+    this.assertAvailable()
+    signal.throwIfAborted()
+    return value
   }
 
   /**
@@ -495,8 +564,10 @@ export class BrowserService implements BrowserServiceApi {
   ): BrowserSpacePort {
     const runtime = this.runtime
     // 没进站点时以拒绝交出去：端口的方法约定返回 Promise。
-    const withSite = <T>(run: (site: BrowserSiteContext) => Promise<T>): Promise<T> =>
-      Promise.resolve().then(() => run(this.requireSite(sessionId)))
+    const withSite = async <T>(run: (site: BrowserSiteContext) => Promise<T>): Promise<T> => {
+      signal.throwIfAborted()
+      return this.checked(run(this.requireSite(sessionId)), signal)
+    }
     const interact = <T>(run: (site: BrowserSiteContext) => Promise<T>): Promise<T> =>
       withSite(async () => {
         await present?.(signal)
@@ -504,25 +575,34 @@ export class BrowserService implements BrowserServiceApi {
         return run(this.requireSite(sessionId))
       })
     return {
-      isActive: () => this.sites.has(sessionId),
-      getContext: () => toNullable(this.sites.get(sessionId)),
+      isActive: () => !!this.getSite(sessionId),
+      getContext: () => this.getSite(sessionId),
       enterSite: async (url) => {
         signal.throwIfAborted()
         const context = this.resolveSite(sessionId, url)
         if (kind === 'external' && !runtime.hasExternalPage(sessionId)) {
           this.externalSessions.add(sessionId)
-          await runtime.launchExternalBrowserPage(sessionId, context, {}, signal)
-        } else await runtime.openPage(sessionId, context, signal)
+          await this.checked(
+            runtime.launchExternalBrowserPage(sessionId, context, {}, signal),
+            signal
+          )
+        } else await this.checked(runtime.openPage(sessionId, context, signal), signal)
         await present?.(signal)
+        this.assertAvailable()
         return this.sites.get(sessionId) ?? context
       },
-      leaveSite: () => this.leaveSite(sessionId),
+      leaveSite: async () => {
+        this.assertAvailable()
+        signal.throwIfAborted()
+        await this.checked(this.leaveSite(sessionId), signal)
+      },
       showPage: () =>
         withSite(async (site) => {
           if (kind === 'internal') {
-            await this.options.pages.show(sessionId, signal)
+            await this.checked(this.options.pages.show(sessionId, signal), signal)
             await present?.(signal)
           }
+          signal.throwIfAborted()
           return runtime.showPage(sessionId, site, signal)
         }),
       inspectPage: (options) =>
@@ -597,9 +677,7 @@ export class BrowserService implements BrowserServiceApi {
       getPageState: () => withSite((site) => runtime.getPageState(sessionId, site, signal)),
       // 管脚本只读站点上下文，不要求页面已经挂载。
       manageUserScripts: (request) =>
-        Promise.resolve().then(() =>
-          this.userScripts.manage(sessionId, this.requireSite(sessionId), request, 'agent')
-        ),
+        withSite((site) => this.userScripts.manage(sessionId, site, request, 'agent', signal)),
     }
   }
 
@@ -619,6 +697,7 @@ export class BrowserService implements BrowserServiceApi {
   }
 
   private requireSite(sessionId: string): BrowserSiteContext {
+    this.assertAvailable()
     const site = this.sites.get(sessionId)
     if (!site)
       throw userFacingError('VALIDATION', '当前会话还没有进入浏览器网站。', {

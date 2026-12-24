@@ -5,6 +5,8 @@ import type { ReactElement } from 'react'
 
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 
+import { DesktopFeatureIds, hasEnabledFeature } from '@/features/features/featureAvailability'
+import { useFeatureCatalog } from '@/features/features/useFeatureCatalog'
 import { ChromeBrowserIcon } from '@/components/ChromeBrowserIcon'
 import type { useExecutionResources } from '@/features/people/useExecutionResources'
 import type { WorkbenchSidePanelControl } from '@/features/workbench/workbenchSidePanel'
@@ -37,6 +39,9 @@ export function ChatTopBarControls({
   const { t } = useI18n()
   const { session } = useChatAppShell()
   const { debugFeaturesEnabled } = useRendererPreferences()
+  const { features } = useFeatureCatalog()
+  const projectEnabled = hasEnabledFeature(features, DesktopFeatureIds.project)
+  const browserEnabled = hasEnabledFeature(features, DesktopFeatureIds.browser)
   const consoleOpen = useChatCommandConsoleOpen()
   const awaitingInput = useChatCommandConsoleAwaitingInput()
   const filesOpen = sidePanel.open
@@ -50,16 +55,18 @@ export function ChatTopBarControls({
           <WorkspaceNotebook sessionId={session.currentSessionId} />
         </div>
       )}
-      <IconButton
-        size="icon-sm"
-        variant="ghost"
-        label={t('workbench.browser')}
-        title={t('workbench.browser')}
-        disabled={resources.busy}
-        onClick={() => void resources.toggleBrowser()}
-      >
-        <ChromeBrowserIcon size={18} />
-      </IconButton>
+      {browserEnabled && (
+        <IconButton
+          size="icon-sm"
+          variant="ghost"
+          label={t('workbench.browser')}
+          title={t('workbench.browser')}
+          disabled={resources.busy}
+          onClick={() => void resources.toggleBrowser()}
+        >
+          <ChromeBrowserIcon size={18} />
+        </IconButton>
+      )}
       <IconButton
         size="icon-sm"
         variant="ghost"
@@ -90,17 +97,19 @@ export function ChatTopBarControls({
           <WrenchIcon size={18} />
         </IconButton>
       )}
-      <IconButton
-        size="icon-sm"
-        variant="ghost"
-        label={filesLabel}
-        title={filesLabel}
-        aria-pressed={filesOpen}
-        data-active={filesOpen}
-        onClick={() => sidePanel.onChange(!filesOpen)}
-      >
-        <SidebarSimpleIcon className={styles.filePanelIcon} size={18} />
-      </IconButton>
+      {projectEnabled && (
+        <IconButton
+          size="icon-sm"
+          variant="ghost"
+          label={filesLabel}
+          title={filesLabel}
+          aria-pressed={filesOpen}
+          data-active={filesOpen}
+          onClick={() => sidePanel.onChange(!filesOpen)}
+        >
+          <SidebarSimpleIcon className={styles.filePanelIcon} size={18} />
+        </IconButton>
+      )}
     </div>
   )
 }

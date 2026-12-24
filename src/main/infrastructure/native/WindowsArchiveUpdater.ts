@@ -1,5 +1,15 @@
 import { type ChildProcess, spawn } from 'node:child_process'
-import { copyFile, lstat, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import {
+  copyFile,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 
@@ -15,6 +25,7 @@ interface WindowsArchiveUpdaterOptions {
   readonly appId: string
   readonly executable: string
   readonly nodeExecutable: string
+  readonly seedNodeExecutable?: string
   readonly workerFile: string
   readonly userDataDirectory: string
 }
@@ -136,7 +147,7 @@ export class WindowsArchiveUpdater extends AppUpdater {
   }
 
   async #performPreparation(archive: string, version: string, sha512: string): Promise<void> {
-    const helperDirectory = await mkdtemp(join(tmpdir(), 'velaros-update-helper-'))
+    const helperDirectory = await mkdtemp(join(await realpath(tmpdir()), 'velaros-update-helper-'))
     const prepared: PreparedWindowsUpdate = { helperDirectory, retiring: false }
     try {
       prepared.workRoot = await mkdtemp(
@@ -151,6 +162,7 @@ export class WindowsArchiveUpdater extends AppUpdater {
         archive,
         version,
         sha512,
+        seedNodeExecutable: this.options.seedNodeExecutable,
         pid: process.pid,
         restart: false,
       }
@@ -316,6 +328,7 @@ export class WindowsArchiveUpdater extends AppUpdater {
         )
       return
     }
+    const temporaryRoots = new Set([resolve(tmpdir()), await realpath(tmpdir())])
     for (const name of names) {
       const receipt = join(directory, name)
       try {
@@ -331,7 +344,7 @@ export class WindowsArchiveUpdater extends AppUpdater {
           !/^\.velaros-update-[\w-]+$/u.test(basename(retired.workRoot)) ||
           !isString(retired.helperDirectory) ||
           !isAbsolute(retired.helperDirectory) ||
-          dirname(retired.helperDirectory) !== resolve(tmpdir()) ||
+          !temporaryRoots.has(dirname(retired.helperDirectory)) ||
           !/^velaros-update-helper-[\w-]+$/u.test(basename(retired.helperDirectory)) ||
           retired.jobId !== basename(retired.helperDirectory) ||
           name !== `${basename(retired.helperDirectory)}.json` ||

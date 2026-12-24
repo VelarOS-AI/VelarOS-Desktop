@@ -68,6 +68,7 @@ async function fixture(t: TestContext) {
     pages.visible.add(sessionId)
   }
   const service: BrowserService = new BrowserService({
+    isAvailable: () => true,
     createRuntime: (given) => {
       callbacks = given
       return runtime
@@ -258,7 +259,8 @@ void test('the page leads: navigation moves the site, closing the page clears it
 
 void test("the model's port opens sites through the page and reads the current site on every call", async (t) => {
   const f = await fixture(t)
-  const signal = new AbortController().signal
+  const caller = new AbortController()
+  const { signal } = caller
   const port = f.service.conversation('s1').port(signal)
   assert.equal(port.isActive(), false)
   await assert.rejects(
@@ -270,7 +272,10 @@ void test("the model's port opens sites through the page and reads the current s
   assert.deepEqual(f.pages.shown, ['s1'])
   assert.equal(port.isActive(), true)
   assert.deepEqual(port.getContext(), site)
-  assert.deepEqual(f.called('openPage').at(-1)?.args, ['s1', site, signal])
+  const openArgs = f.called('openPage').at(-1)!.args
+  const activeSignal = openArgs[2]
+  assert.ok(activeSignal instanceof AbortSignal)
+  assert.deepEqual(openArgs.slice(0, 2), ['s1', site])
 
   // 用户在页面上点到了别的站点：下一次调用落在新站点上
   f.callbacks().onSessionSiteChange('s1', 'https://docs.example.org/')
@@ -279,12 +284,14 @@ void test("the model's port opens sites through the page and reads the current s
     's1',
     f.service.getSite('s1'),
     { maxTextChars: 100 },
-    signal,
+    activeSignal,
   ])
 
   await port.leaveSite()
   assert.equal(port.isActive(), false)
   assert.deepEqual(f.called('closeSession').at(-1)?.args, ['s1'])
+  caller.abort()
+  assert.equal(activeSignal.aborted, true)
 })
 
 void test('hiding an automatically shown browser keeps it hidden for the rest of the run', async (t) => {
@@ -365,7 +372,8 @@ void test('explicit external resources open lazily and release only their own pa
     f.called('openPage').map((call) => call.args[0]),
     ['main', 'child-1']
   )
-  assert.equal(f.called('launchExternalBrowserPage')[0]!.args[3], signal)
+  const launchSignal = f.called('launchExternalBrowserPage')[0]!.args[3]
+  assert.ok(launchSignal instanceof AbortSignal && !launchSignal.aborted)
   assert.deepEqual(f.pages.shown, ['main'])
   assert.equal(await f.callbacks().provideBackgroundPage('child-1'), null)
   await first.close!()
@@ -429,7 +437,10 @@ void test('showing a redirected page uses its current site instead of repeating 
   f.answers.openPage = () =>
     f.callbacks().onSessionSiteChange('main', 'https://example.com/verified')
   await f.service.enterSite('main', 'https://example.com/redirect')
-  assert.deepEqual(f.called('showPage').at(-1)?.args, ['main', f.service.getSite('main')])
+  assert.deepEqual(f.called('showPage').at(-1)?.args.slice(0, 2), [
+    'main',
+    f.service.getSite('main'),
+  ])
   assert.equal(f.service.getSite('main')?.url, 'https://example.com/verified')
 })
 
@@ -513,7 +524,7 @@ void test('window controls use runtime viewport, real page zoom and the shared s
   }
   f.answers.getTurnContextSnapshot = () => snapshot
   await f.service.setViewport('main', viewport)
-  assert.deepEqual(f.called('setViewport').at(-1)?.args, ['main', site, viewport])
+  assert.deepEqual(f.called('setViewport').at(-1)?.args.slice(0, 3), ['main', site, viewport])
   assert.deepEqual(f.service.getSessionState('main').viewport, viewport)
   f.answers.setPageZoom = (sessionId, _site, options) => {
     const factor = (options as BrowserPageZoomOptions).zoomFactor ?? 1
@@ -531,7 +542,11 @@ void test('window controls use runtime viewport, real page zoom and the shared s
     waitForNetworkIdle: false,
   }
   await f.service.captureScreenshot('main', screenshot)
-  assert.deepEqual(f.called('captureScreenshot').at(-1)?.args, ['main', site, screenshot])
+  assert.deepEqual(f.called('captureScreenshot').at(-1)?.args.slice(0, 3), [
+    'main',
+    site,
+    screenshot,
+  ])
   await f.service.close()
   assert.equal(f.pages.zoomRequested.size, 0)
 })
@@ -589,4 +604,42 @@ void test('hiding the browser window releases a pending capture handshake', asyn
   for (const hidden of f.pages.hidden) hidden('s1')
   await freezing
   assert.equal(released, true)
+})
+
+void test('stopping the browser releases its capture and pages, cancels both control ports and discards late replies', async (t) => {
+  const f = await fixture(t)
+  const caller = new AbortController()
+  const internal = f.service.conversation('s1')
+  const external = f.service.externalConversation('external:s1')
+  const port = internal.port(caller.signal)
+  const outside = external.port(caller.signal)
+  await port.enterSite('https://example.com')
+  await outside.enterSite('https://example.com')
+  f.service.onPageCaptureFreeze(() => {})
+  const frozen = f.callbacks().onPageCaptureFreeze('s1', FrozenFrame)
+  const result = Promise.withResolvers<void>()
+  f.answers.inspectPage = () => result.promise
+  const inspecting = port.inspectPage({})
+  const signal = f.called('inspectPage').at(-1)!.args[3]
+  assert.ok(signal instanceof AbortSignal)
+
+  await f.service.close()
+  await frozen
+  assert.equal(signal.aborted, true)
+  assert.equal(caller.signal.aborted, false)
+  assert.equal(f.pages.contents.size, 0)
+  assert.equal(f.pages.hidden.size + f.pages.changed.size + f.pages.zoomRequested.size, 0)
+  assert.equal(f.called('dispose').length, 1)
+  result.resolve()
+  await assert.rejects(inspecting, { code: 'UNAVAILABLE' })
+  f.callbacks().onSessionPageReady('s1', 'https://example.com/late')
+  assert.equal(await f.callbacks().provideBackgroundPage('s1'), null)
+  assert.deepEqual(internal.environment(), {})
+  assert.deepEqual(external.environment(), {})
+  await assert.rejects(outside.enterSite('https://example.com'), { code: 'UNAVAILABLE' })
+  await assert.rejects(port.leaveSite(), { code: 'UNAVAILABLE' })
+  await assert.rejects(f.service.openHome('new'), { code: 'UNAVAILABLE' })
+  await external.close?.()
+  assert.equal(f.called('launchExternalBrowserPage').length, 1)
+  assert.equal(f.called('closeSession').length, 0)
 })

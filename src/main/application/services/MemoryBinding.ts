@@ -10,6 +10,7 @@ import { z } from 'zod'
 
 import { Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
+import type { MemoryScopeApi } from '@velaros-ai/velaros/memory'
 
 import type {
   MemoryAdapter,
@@ -20,8 +21,10 @@ import type {
 import type { HttpClientApi } from '../../infrastructure/HttpClient'
 import { Mem0CloudMemory } from '../../infrastructure/Mem0CloudMemory'
 import { LocalMemory } from '../../infrastructure/storage/LocalMemory'
+import { featureRequestSignal } from '../runtime/BuiltinFeatureAccess'
 
 interface MemoryBindingOptions {
+  readonly activation?: AbortSignal
   readonly owner: MemoryOwner
   readonly provider:
     | { readonly id: 'local'; readonly root: string }
@@ -41,12 +44,15 @@ export function createMemoryBinding(options: MemoryBindingOptions): MemoryBindin
         })
 
   async function read(
-    operation: () => Promise<Omit<MemoryReadResult, 'provider' | 'source' | 'status'>>,
+    operation: (
+      signal?: AbortSignal
+    ) => Promise<Omit<MemoryReadResult, 'provider' | 'source' | 'status'>>,
     signal?: AbortSignal
   ): Promise<MemoryReadResult> {
+    if (options.activation) signal = featureRequestSignal(options.activation, signal)
     signal?.throwIfAborted()
     try {
-      const result = await operation()
+      const result = await operation(signal)
       signal?.throwIfAborted()
       return { provider: adapter.provider, source: adapter.source, status: 'completed', ...result }
     } catch (error) {
@@ -64,13 +70,15 @@ export function createMemoryBinding(options: MemoryBindingOptions): MemoryBindin
   }
 
   async function write(
-    operation: () => Promise<MemoryWriteReceipt>,
+    operation: (signal?: AbortSignal) => Promise<MemoryWriteReceipt>,
     signal?: AbortSignal,
     event?: MemoryReference
   ): Promise<MemoryWriteReceipt> {
+    if (options.activation) signal = featureRequestSignal(options.activation, signal)
     signal?.throwIfAborted()
     try {
-      const result = await operation()
+      const result = await operation(signal)
+      signal?.throwIfAborted()
       return result
     } catch (error) {
       signal?.throwIfAborted()
@@ -98,24 +106,55 @@ export function createMemoryBinding(options: MemoryBindingOptions): MemoryBindin
 
   const status = adapter.status?.bind(adapter)
   return Object.freeze({
-    automatic: adapter instanceof LocalMemory ? adapter.automatic : undefined,
+    automatic:
+      adapter instanceof LocalMemory
+        ? activeMemoryScope(adapter.automatic, options.activation)
+        : undefined,
     provider: adapter.provider,
     source: adapter.source,
     recall: (query: string, signal?: AbortSignal) =>
-      read(async () => ({ records: await adapter.recall(query, signal) }), signal),
+      read(async (active) => ({ records: await adapter.recall(query, active) }), signal),
     list: (request?: MemoryPageRequest, signal?: AbortSignal) =>
-      read(() => adapter.list(request, signal), signal),
+      read((active) => adapter.list(request, active), signal),
     remember: (input: MemoryInput, signal?: AbortSignal, request?: MemoryWriteOptions) =>
-      write(() => adapter.remember(input, signal, request), signal),
+      write((active) => adapter.remember(input, active, request), signal),
     remove: (reference: MemoryReference, signal?: AbortSignal) =>
-      write(() => adapter.remove(reference, signal), signal),
+      write((active) => adapter.remove(reference, active), signal),
     ...(status
       ? {
           status: (event: MemoryReference, signal?: AbortSignal) =>
-            write(() => status(event, signal), signal, event),
+            write((active) => status(event, active), signal, event),
         }
       : {}),
   } satisfies MemoryBinding)
+}
+
+/** 执行端还会直接调用本机作用域来预取、显式写入及自动整理，共用管理入口的撤销边界。 */
+export function activeMemoryScope(scope: MemoryScopeApi, activation?: AbortSignal): MemoryScopeApi {
+  if (!activation) return scope
+  const active = (signal?: AbortSignal): AbortSignal => {
+    const current = featureRequestSignal(activation, signal)
+    current.throwIfAborted()
+    return current
+  }
+  return {
+    automation: scope.automation,
+    list: async (signal) => scope.list(active(signal)),
+    listCurrent: async (signal) => scope.listCurrent(active(signal)),
+    save: async (input, signal) => scope.save(input, active(signal)),
+    remove: async (input, signal) => scope.remove(input, active(signal)),
+    reclaim: async (signal) => scope.reclaim(active(signal)),
+    readConvention: async (id, signal) => scope.readConvention(id, active(signal)),
+    conventionState: async (id, signal) => scope.conventionState(id, active(signal)),
+    reserveSuggestion: async (key, candidate, signal) =>
+      scope.reserveSuggestion(key, candidate, active(signal)),
+    withdrawSuggestion: async (key, id, source, value, issuedAt, signal) =>
+      scope.withdrawSuggestion(key, id, source, value, issuedAt, active(signal)),
+    acceptSuggestion: async (input, reservation, signal) =>
+      scope.acceptSuggestion(input, reservation, active(signal)),
+    // 已预留的写入必须能按原回执收尾，即使关停已撤销了新的读写权限。
+    settleSuggestion: (reservation, status) => scope.settleSuggestion(reservation, status),
+  }
 }
 
 function memoryFailure(error: unknown): AppError {

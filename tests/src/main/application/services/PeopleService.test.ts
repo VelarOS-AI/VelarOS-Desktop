@@ -10,6 +10,7 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { PeopleService } from '../../../../../src/main/application/services/PeopleService'
 import { PeopleStore } from '../../../../../src/main/infrastructure/storage/PeopleStore'
+import { TestFeatureActivation } from '../../../../fixtures/builtinFeatures'
 import {
   createPersonTemplateFixture,
   createPersonTemplateStoreFixture,
@@ -115,6 +116,54 @@ test('服务器故障不阻断本地成员读取、选择或复制，也不回�
   ).rejects.toMatchObject({ code: 'NETWORK' })
   expect(await readFile(file, 'utf8')).toBe('{obsolete local templates')
   expect(await f.service.list()).toHaveLength(2)
+})
+
+test('停用人才库撤销在途目录和招募，重新启用保留原成员并拒绝旧回执', async () => {
+  const f = await fixture()
+  const existing = await f.service.create({ templateId: f.template.id, name: '原有成员' })
+  const features = new TestFeatureActivation('people')
+  const release = Promise.withResolvers<readonly PersonTemplate[]>()
+  const entered = Promise.withResolvers<void>()
+  const requests: AbortSignal[] = []
+  const service = new PeopleService({
+    activation: () => features.access.signal('people'),
+    store: f.store,
+    imported: f.imported,
+    templates: {
+      list: async (signal) => {
+        requests.push(signal!)
+        if (requests.length === 2) entered.resolve()
+        return release.promise
+      },
+    },
+    unbindPerson: async () => {
+      throw new Error('未请求删除成员')
+    },
+  })
+  const requestsSettled = Promise.allSettled([
+    service.listTemplates(),
+    service.create({ templateId: f.template.id, name: '迟到的招募' }),
+  ])
+  await entered.promise
+  await features.set('people', false)
+  expect(requests.every((signal) => signal.aborted)).toBe(true)
+  await expect(service.listTemplates()).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  await expect(service.get(existing.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  await expect(
+    service.remove({ personId: existing.id, expectedRevision: 0 })
+  ).rejects.toMatchObject({
+    code: 'FORBIDDEN',
+  })
+  expect(requests).toHaveLength(2)
+  await features.set('people', true)
+  release.resolve([f.template])
+  expect(await requestsSettled).toMatchObject([
+    { status: 'rejected', reason: { code: 'FORBIDDEN' } },
+    { status: 'rejected', reason: { code: 'FORBIDDEN' } },
+  ])
+  expect(await service.list()).toEqual([existing])
+  expect(await service.listTemplates()).toEqual([f.template])
+  expect(requests.at(-1)?.aborted).toBe(false)
 })
 
 test('档案只提供当前成员的仓库技能摘要，不带路径和正文', async () => {

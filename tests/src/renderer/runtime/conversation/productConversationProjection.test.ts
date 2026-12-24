@@ -3,7 +3,10 @@ import { describe, test } from 'node:test'
 
 import { isContentBlock } from '@velaros/ipc/protocol'
 
-import { projectProductConversationMessagesForUi } from '../../../../../src/renderer/src/runtime/conversation/projectProductConversationForUi'
+import {
+  conversationMessageRunChanges,
+  projectProductConversationMessagesForUi,
+} from '../../../../../src/renderer/src/runtime/conversation/projectProductConversationForUi'
 
 void describe('Desktop product conversation projection', () => {
   void test('saved thinking blocks display their original text when a legacy translation exists', () => {
@@ -57,6 +60,26 @@ void describe('Desktop product conversation projection', () => {
       sessionId: 'parent-session',
       title: 'Parent',
     })
+  })
+
+  void test('hiding saved widgets preserves the source and the run-change association', () => {
+    const source: Parameters<typeof projectProductConversationMessagesForUi>[0][number] = {
+      id: 'widget',
+      role: 'assistant',
+      timestamp: 1,
+      blocks: [
+        { type: 'text', text: 'Chart' },
+        { type: 'widget', id: 'chart', title: 'Chart', height: 240, code: '<p>Chart</p>' },
+      ],
+      runChanges: { capturedAt: 1, projects: [] },
+    }
+    const [visible] = projectProductConversationMessagesForUi([source], true)
+    const [hidden] = projectProductConversationMessagesForUi([source], false)
+    assert.deepEqual(hidden!.blocks, [source.blocks[0]!])
+    assert.equal(conversationMessageRunChanges(hidden!), source.runChanges!)
+    assert.equal(projectProductConversationMessagesForUi([source], false)[0], hidden!)
+    assert.equal(projectProductConversationMessagesForUi([source], true)[0], visible!)
+    assert.deepEqual(visible!.blocks, source.blocks)
   })
 
   void test('reuses the projection of a message that did not change', () => {

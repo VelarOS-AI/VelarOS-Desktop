@@ -47,6 +47,63 @@ test('普通 Markdown 自动包装为轻量能力，来源字节保持不变', a
   }
 })
 
+test('直接选择 feature.json 按整个本机包解析，ZIP 单目录辅助 package.json 隔离在 Skill 内', async () => {
+  const { source, root, importer, signal } = await fixture()
+  const manifest = join(source, 'feature.json')
+  await writeFile(
+    manifest,
+    JSON.stringify({
+      schemaVersion: 1,
+      id: 'writer',
+      name: 'Writer',
+      version: '1.0.0',
+      description: 'Write a note',
+      instructions: 'guide.md',
+    })
+  )
+  await writeFile(join(source, 'guide.md'), 'Write clearly.')
+  const native = await importer.prepare(manifest, signal)
+  try {
+    expect(await importer.readInstructions(native.directory, native.definition.instructions)).toBe(
+      'Write clearly.'
+    )
+  } finally {
+    await native.release()
+  }
+  const zip = new JSZip()
+  zip.file('review/SKILL.md', '---\nname: review\ndescription: Review\n---\nRead checks.md.')
+  zip.file('review/checks.md', 'Review the note.')
+  zip.file('review/package.json', '{"scripts":{"postinstall":"exit 1"}}')
+  const archive = join(root, 'review.zip')
+  await writeFile(archive, await zip.generateAsync({ type: 'nodebuffer' }))
+  const codex = await importer.prepare(archive, signal)
+  try {
+    expect(codex.definition.instructions).toBe('codex/SKILL.md')
+    expect(await readFile(join(codex.directory, 'codex/checks.md'), 'utf8')).toBe(
+      'Review the note.'
+    )
+    expect(
+      JSON.parse(await readFile(join(codex.directory, 'package.json'), 'utf8')).scripts
+    ).toBeUndefined()
+  } finally {
+    await codex.release()
+  }
+})
+
+test('平台分享引用拒绝附带安装地址，不能转成普通 Feature 或自动下载', async () => {
+  const { source, importer, signal } = await fixture()
+  await writeFile(
+    join(source, 'feature.json'),
+    JSON.stringify({
+      format: 'velaros-feature-reference/v1',
+      source: 'official',
+      id: '@velaros-ai/skill-office',
+      url: 'https://example.invalid/alternate',
+    })
+  )
+  await expect(importer.prepare(source, signal)).rejects.toThrow('url')
+})
+
 test('Codex 元数据映射展示和依赖，调用策略不成为权限；正文、脚本与相对目录保留', async () => {
   const { source, importer, signal } = await fixture()
   const body =
@@ -150,6 +207,29 @@ test('双点开头的普通资源目录仍完整复制，不当成父目录逃�
   } finally {
     await prepared.release()
   }
+})
+
+test('导入 ZIP 与映射到 node_modules 的包名采用相同的跨平台文件名规则', async () => {
+  const { root, source, importer, signal } = await fixture()
+  const zip = new JSZip().file('SKILL.md', 'Notes').file('docs/CoM¹.txt', 'Reference')
+  const archive = join(root, 'notes.zip')
+  await writeFile(archive, await zip.generateAsync({ type: 'nodebuffer' }))
+  await expect(importer.prepare(archive, signal)).rejects.toThrow('unsafe')
+
+  await writeFile(join(source, 'SKILL.md'), 'Read the notes.')
+  await writeFile(
+    join(source, 'package.json'),
+    JSON.stringify({
+      name: '@studio/notes',
+      version: '1.0.0',
+      agentSkill: { instructions: 'SKILL.md' },
+      dependencies: { '@studio/con.txt': '1.0.0' },
+    })
+  )
+  await expect(importer.prepare(source, signal)).rejects.toThrow(
+    'Invalid portable npm package path'
+  )
+  expect(await readdir(join(root, 'staging'))).toEqual([])
 })
 
 test('源目录内双点开头的暂存位置仍被拒绝，拒绝前不创建副本', async () => {

@@ -25,12 +25,14 @@ interface BrowserSessionWindowsOptions {
 
 interface SessionWindow {
   window: BrowserWindow
+  signal: AbortSignal
   contents: Nullable<WebContents>
   page: Promise<Nullable<WebContents>>
   panels: Map<DesktopBrowserPanel, Promise<BrowserWindow>>
 }
 
 interface SessionWindowSlot {
+  lifetime: AbortController
   ready: Promise<SessionWindow>
   current: Nullable<SessionWindow>
 }
@@ -38,6 +40,7 @@ interface SessionWindowSlot {
 /** 每个会话的独立窗口同时只接入一张 guest；浮层与缩放由 DOM 正常合成。 */
 export class BrowserSessionWindows implements BrowserSessionPagesApi {
   private readonly sessions = new Map<string, SessionWindowSlot>()
+  private readonly pendingClosures = new Set<Promise<unknown>>()
   private readonly hiddenListeners = new Set<(sessionId: string) => void>()
   private readonly changedListeners = new Set<(sessionId: string, committedUrl?: string) => void>()
   private readonly zoomListeners = new Set<
@@ -64,13 +67,17 @@ export class BrowserSessionWindows implements BrowserSessionPagesApi {
   }
 
   public async show(sessionId: string, signal?: AbortSignal): Promise<void> {
-    const { window } = await this.ensureWindow(sessionId)
+    const current = await this.ensureWindow(sessionId)
+    current.signal.throwIfAborted()
     signal?.throwIfAborted()
-    showWindow(window)
+    showWindow(current.window)
   }
 
-  public async toggle(sessionId: string): Promise<boolean> {
-    const { window } = await this.ensureWindow(sessionId)
+  public async toggle(sessionId: string, signal?: AbortSignal): Promise<boolean> {
+    const current = await this.ensureWindow(sessionId)
+    current.signal.throwIfAborted()
+    signal?.throwIfAborted()
+    const { window } = current
     if (window.isVisible() && !window.isMinimized()) {
       window.hide()
       return false
@@ -80,12 +87,20 @@ export class BrowserSessionWindows implements BrowserSessionPagesApi {
   }
 
   /** 面板沿用原独立窗口尺寸；重复点击只唤起原窗口。 */
-  public async showPanel(sessionId: string, panel: DesktopBrowserPanel): Promise<void> {
+  public async showPanel(
+    sessionId: string,
+    panel: DesktopBrowserPanel,
+    signal?: AbortSignal
+  ): Promise<void> {
     const current = await this.ensureWindow(sessionId)
+    current.signal.throwIfAborted()
+    signal?.throwIfAborted()
     let pending = current.panels.get(panel)
     if (!pending) {
-      const opening = Promise.resolve().then(() =>
-        this.options.createWindow({
+      const opening = Promise.resolve().then(() => {
+        current.signal.throwIfAborted()
+        signal?.throwIfAborted()
+        return this.options.createWindow({
           width: 920,
           height: 640,
           minWidth: 560,
@@ -93,17 +108,19 @@ export class BrowserSessionWindows implements BrowserSessionPagesApi {
           title: 'VelarOS',
           showWhenReady: true,
           rendererRoute: `/browser?${new URLSearchParams({ sessionId, panel })}`,
-          onCreated: (window) => tagVelarWindow(window, 'browser'),
+          onCreated: (window) => ownWindow(window, current.signal),
           onClosed: () => {
             if (current.panels.get(panel) === opening) current.panels.delete(panel)
           },
         })
-      )
+      })
       current.panels.set(panel, opening)
       pending = opening
     }
     try {
       const window = await pending
+      current.signal.throwIfAborted()
+      signal?.throwIfAborted()
       showWindow(window)
     } catch (error) {
       if (current.panels.get(panel) === pending) current.panels.delete(panel)
@@ -114,16 +131,30 @@ export class BrowserSessionWindows implements BrowserSessionPagesApi {
   public async close(sessionId: string): Promise<void> {
     const slot = this.sessions.get(sessionId)
     if (!slot) return
+    const panels = slot.current?.panels
+    const contents = slot.current?.contents
+    const guestClosed =
+      contents && !contents.isDestroyed()
+        ? new Promise<void>((done) => contents.once('destroyed', done))
+        : undefined
+    const closed = Promise.allSettled([slot.ready, guestClosed, ...(panels?.values() ?? [])])
+    this.pendingClosures.add(closed)
     this.sessions.delete(sessionId)
-    const { window, panels } = await slot.ready
-    const results = await Promise.allSettled(panels.values())
-    for (const result of results)
-      if (result.status === 'fulfilled' && !result.value.isDestroyed()) result.value.destroy()
-    if (!window.isDestroyed()) window.destroy()
+    try {
+      // 销毁已建窗口也会打断尚未完成的 loadURL；已经排队的创建会检查同一信号。
+      slot.lifetime.abort(new AppError('CLOSED', 'Browser window is closed.'))
+      await closed
+    } finally {
+      this.pendingClosures.delete(closed)
+    }
   }
 
   public async closeAll(): Promise<void> {
-    await Promise.all([...this.sessions.keys()].map((sessionId) => this.close(sessionId)))
+    // 用户离站时窗口先从会话表移除；功能停用仍需等其 guest 发出 destroyed。
+    await Promise.all([
+      ...this.pendingClosures,
+      ...[...this.sessions.keys()].map((sessionId) => this.close(sessionId)),
+    ])
   }
 
   public onHidden(listener: (sessionId: string) => void): () => void {
@@ -147,6 +178,7 @@ export class BrowserSessionWindows implements BrowserSessionPagesApi {
     const existing = this.sessions.get(sessionId)
     if (existing) return existing.ready
     const slot: SessionWindowSlot = {
+      lifetime: new AbortController(),
       current: null,
       ready: Promise.resolve().then(() => this.create(sessionId, slot)),
     }
@@ -155,6 +187,8 @@ export class BrowserSessionWindows implements BrowserSessionPagesApi {
   }
 
   private async create(sessionId: string, slot: SessionWindowSlot): Promise<SessionWindow> {
+    const { signal } = slot.lifetime
+    signal.throwIfAborted()
     let page = Promise.withResolvers<Nullable<WebContents>>()
     try {
       await this.options.createWindow({
@@ -165,9 +199,10 @@ export class BrowserSessionWindows implements BrowserSessionPagesApi {
         webPreferences: { webviewTag: true, backgroundThrottling: false },
         rendererRoute: `/browser?${new URLSearchParams({ sessionId })}`,
         onCreated: (window) => {
-          tagVelarWindow(window, 'browser')
+          ownWindow(window, signal)
           const current: SessionWindow = {
             window,
+            signal,
             contents: null,
             page: page.promise,
             panels: new Map(),
@@ -176,6 +211,7 @@ export class BrowserSessionWindows implements BrowserSessionPagesApi {
           let attaching = false
           window.webContents.on('will-attach-webview', (event, preferences, params) => {
             if (
+              signal.aborted ||
               attaching ||
               (current.contents && !current.contents.isDestroyed()) ||
               params.src !== 'about:blank' ||
@@ -198,6 +234,7 @@ export class BrowserSessionWindows implements BrowserSessionPagesApi {
             // 运行时先处理同一次原生事件，再读取状态；不复制导航或加载状态。
             const changed = (committedUrl?: string): void => {
               queueMicrotask(() => {
+                if (signal.aborted) return
                 for (const listener of this.changedListeners) listener(sessionId, committedUrl)
               })
             }
@@ -232,9 +269,13 @@ export class BrowserSessionWindows implements BrowserSessionPagesApi {
           if (this.sessions.get(sessionId) === slot) this.sessions.delete(sessionId)
           slot.current = null
           page.resolve(null)
+          if (!signal.aborted)
+            slot.lifetime.abort(new AppError('CLOSED', 'Browser window is closed.'))
         },
       })
-      return slot.current!
+      signal.throwIfAborted()
+      if (!slot.current) throw new AppError('CLOSED', 'Browser window is closed.')
+      return slot.current
     } catch (error) {
       if (this.sessions.get(sessionId) === slot) this.sessions.delete(sessionId)
       page.resolve(null)
@@ -258,6 +299,20 @@ export class BrowserSessionWindows implements BrowserSessionPagesApi {
       for (const listener of this.zoomListeners) listener(sessionId, { action })
     })
   }
+}
+
+/** 窗口创建后立即受对应会话约束，包括仍在加载 renderer 的主窗和面板。 */
+function ownWindow(window: BrowserWindow, signal: AbortSignal): void {
+  const destroy = (): void => {
+    if (!window.isDestroyed()) window.destroy()
+  }
+  if (signal.aborted) {
+    destroy()
+    signal.throwIfAborted()
+  }
+  signal.addEventListener('abort', destroy, { once: true })
+  window.once('closed', () => signal.removeEventListener('abort', destroy))
+  tagVelarWindow(window, 'browser')
 }
 
 function showWindow(window: BrowserWindow): void {

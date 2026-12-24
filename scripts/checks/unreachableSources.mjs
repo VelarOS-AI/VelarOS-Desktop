@@ -24,6 +24,7 @@ const EntryFiles = [
   'src/main/index.ts',
   'src/preload/index.ts',
   'src/renderer/src/main.tsx',
+  'src/renderer/src/features/codeViewer/office/standalone/officePreviewEntry.tsx',
   'packages/ipc/src/index.ts',
   'packages/ipc/src/protocol/index.ts',
 ]

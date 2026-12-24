@@ -1,0 +1,93 @@
+import type { OperationSurface } from '@velaros-ai/velaros/kernel'
+
+const text = { type: 'string', minLength: 1, maxLength: 512 } as const
+const selection = { id: { ...text, maxLength: 214 }, generation: text }
+const pure = { effects: 'none', allowedModes: ['execute', 'observe'], hasInput: true } as const
+/** 模型只提供查询、目录 ID 和用途。版本、来源、动作和批准结果均由宿主决定。 */
+export const AgentFeatureCenterCapability = {
+  specifier: 'velaros:feature-center',
+  namespace: 'featureCenter',
+  revision: '2',
+  methods: ['search', 'request', 'listOperations', 'invokeOperation'],
+  declarations: `/** Discover installed and downloadable Features. Search here when the current tools cannot complete a task. */
+declare module 'velaros:feature-center' {
+  interface Feature { id: string; name: string; description: string; version: string; status: 'ready' | 'disabled' | 'available' }
+  /** Use short task keywords, or omit query to browse. cached means the remote catalog could not be refreshed. */
+  export function search(input: { query?: string; limit?: number }): Promise<{ catalog: 'current' | 'cached'; items: Feature[] }>
+  /** Request user approval to download and enable, or enable an installed Feature. Continue only on ready. Respect declined. */
+  export function request(input: { id: string; reason: string }): Promise<{ id: string; status: 'ready' | 'declined'; generation?: string | null }>
+  /** After request returns ready, discover this session's pure v2 author operations and their JSON schemas using that receipt. */
+  export function listOperations(input: { id: string; generation: string }): Promise<{operations: {module:string; operation:string; summary:string; hasInput:boolean; requiresInput:boolean; inputSchema:object; outputSchema:object}[]}>
+  /** Invoke one discovered self-contained browser operation with its exact receipt and JSON input. Node, writes, network and host SDK calls are unavailable through this bridge. */
+  export function invokeOperation(input: { id:string; generation:string; module:string; operation:string; input?:unknown }): Promise<{value:unknown}>
+}`,
+  template: `import { search } from 'velaros:feature-center'\nconst catalog = await search({ query: 'PDF' })`,
+  operations: {
+    listOperations: {
+      ...pure,
+      summary:
+        'List pure operations in the approved v2 installation, including input and output schemas.',
+      input: {
+        type: 'object',
+        properties: selection,
+        required: ['id', 'generation'],
+        additionalProperties: false,
+      },
+      output: {
+        type: 'object',
+        properties: { operations: { type: 'array', items: { type: 'object' } } },
+        required: ['operations'],
+        additionalProperties: false,
+      },
+    },
+    invokeOperation: {
+      ...pure,
+      summary:
+        'Call a discovered pure author operation in the isolated Worker using its exact approved generation.',
+      input: {
+        type: 'object',
+        properties: { ...selection, module: text, operation: text, input: {} },
+        required: ['id', 'generation', 'module', 'operation'],
+        additionalProperties: false,
+      },
+      output: {
+        type: 'object',
+        properties: { value: {} },
+        required: ['value'],
+        additionalProperties: false,
+      },
+    },
+    search: {
+      summary:
+        'Search the Feature center by task in Chinese or English, including disabled and downloadable capabilities.',
+      input: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', maxLength: 512 },
+          limit: { type: 'integer', minimum: 1, maximum: 20 },
+        },
+        additionalProperties: false,
+      },
+      output: { type: 'object' },
+      effects: 'none',
+      allowedModes: ['execute', 'observe'],
+      hasInput: true,
+    },
+    request: {
+      summary: 'Ask the user to install or enable one Feature for the current task.',
+      input: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', minLength: 1, maxLength: 214 },
+          reason: { type: 'string', minLength: 1, maxLength: 500 },
+        },
+        required: ['id', 'reason'],
+        additionalProperties: false,
+      },
+      output: { type: 'object' },
+      effects: 'write',
+      allowedModes: ['execute'],
+      hasInput: true,
+    },
+  },
+} satisfies OperationSurface

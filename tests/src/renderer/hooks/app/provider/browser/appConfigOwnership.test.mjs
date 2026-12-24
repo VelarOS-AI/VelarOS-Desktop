@@ -7,6 +7,7 @@ import { withRendererBrowser } from '../../../../fixtures/rendererBrowser.mjs'
 const fixturePath = '/tests/src/renderer/hooks/app/provider/browser/index.html'
 const boundaryModules = {
   '@/ipc': `
+    import { installedFeature } from '/tests/src/renderer/fixtures/desktopFeature.ts'
     const ports = () => window.configProofPorts;
     export const rendererIpcAvailable = !new URL(location.href).searchParams.has('unavailable');
     export const rendererHostPlatform = 'linux';
@@ -23,6 +24,7 @@ const boundaryModules = {
       listProviderModels: request => ports().request('provider-models', 'get', request),
       getWebSearchSettings: () => ports().request('search', 'get'),
       updateWebSearchSettings: update => ports().request('search', 'set', update),
+      listFeatures: async () => ({ ok: true, data: [installedFeature('memory')] }),
       listCapabilityPermissions: async () => ({ ok: true, data: [] }),
       onFeaturesChanged: () => () => {},
       listMemoryEntries: async request => ports().memory.listEntries(request),

@@ -1,5 +1,5 @@
 // 人才中心统一呈现本机成员和公开岗位，成员创建后直接打开对应档案。
-import { type ReactElement, useId, useRef, useState } from 'react'
+import { lazy, Suspense, type ReactElement, useEffect, useId, useRef, useState } from 'react'
 import { BrainIcon } from '@phosphor-icons/react/dist/csr/Brain'
 import { UserPlusIcon } from '@phosphor-icons/react/dist/csr/UserPlus'
 import { StackIcon } from '@phosphor-icons/react/dist/csr/Stack'
@@ -16,8 +16,8 @@ import { SearchField } from '@velaros-ai/ui/primitives/forms/SearchField'
 import { TabsContent } from '@velaros-ai/ui/primitives/layout/Tabs'
 
 import { DesktopPage } from '@/components/shell/DesktopPage'
-import { useFeatureCatalog } from '@/features/features/useFeatureCatalog'
-import { MemoryPanel } from '@/features/memory/MemoryPanel'
+import { useLocalizedFeatureCatalog } from '@/features/features/useLocalizedFeatureCatalog'
+import { DesktopFeatureIds, hasEnabledFeature } from '@/features/features/featureAvailability'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
 
@@ -29,6 +29,10 @@ import { usePeople } from './usePeople'
 import { usePersonTemplates } from './usePersonTemplates'
 
 import styles from '@/styles/features/people/PeopleSurface.module.css'
+
+const MemoryPanel = lazy(() =>
+  import('@/features/memory/MemoryPanel').then((module) => ({ default: module.MemoryPanel }))
+)
 
 interface PeopleSurfaceProps {
   onBindToSession?(personId: string): void
@@ -54,7 +58,11 @@ export function PeopleSurface({
   const memberOpener = useRef<HTMLButtonElement>(null)
   const memberSearch = useRef<HTMLInputElement>(null)
   const people = members.people ?? []
-  const catalog = useFeatureCatalog(!isLibrary && people.length > 0)
+  const catalog = useLocalizedFeatureCatalog(!isLibrary && people.length > 0)
+  const memoryEnabled = hasEnabledFeature(catalog.features, DesktopFeatureIds.memory)
+  useEffect(() => {
+    if (!memoryEnabled) setMemoryOpen(false)
+  }, [memoryEnabled])
   const features = new Map(catalog.features.map((feature) => [feature.id, feature]))
   const query = memberQuery.trim().toLocaleLowerCase(locale)
   const visiblePeople = people.filter((person) =>
@@ -63,7 +71,10 @@ export function PeopleSurface({
       person.specialty,
       person.description,
       ...person.tags,
-      ...person.configuration.capabilities.flatMap((id) => [id, features.get(id)?.name]),
+      ...person.configuration.capabilities.flatMap((id) => {
+        const text = features.get(id)?.text
+        return [id, text?.name, text?.description]
+      }),
     ]
       .join(' ')
       .toLocaleLowerCase(locale)
@@ -291,10 +302,12 @@ export function PeopleSurface({
           }
           actions={
             <>
-              <Button variant="outline" onClick={() => setMemoryOpen((open) => !open)}>
-                <BrainIcon size={16} aria-hidden="true" />
-                {t(memoryOpen ? 'people.memory.backToProfile' : 'people.memory.view')}
-              </Button>
+              {memoryEnabled && (
+                <Button variant="outline" onClick={() => setMemoryOpen((open) => !open)}>
+                  <BrainIcon size={16} aria-hidden="true" />
+                  {t(memoryOpen ? 'people.memory.backToProfile' : 'people.memory.view')}
+                </Button>
+              )}
               <Button
                 variant={onBindToSession ? 'outline' : 'default'}
                 onClick={() => onStartConversation(member.id)}
@@ -310,12 +323,14 @@ export function PeopleSurface({
             </>
           }
           body={
-            memoryOpen ? (
-              <MemoryPanel
-                key={member.id}
-                personId={member.id}
-                title={t('people.memory.title', { name: member.name })}
-              />
+            memoryEnabled && memoryOpen ? (
+              <Suspense fallback={null}>
+                <MemoryPanel
+                  key={member.id}
+                  personId={member.id}
+                  title={t('people.memory.title', { name: member.name })}
+                />
+              </Suspense>
             ) : null
           }
         />

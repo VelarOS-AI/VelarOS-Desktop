@@ -1,5 +1,61 @@
 # Feature 能力系统
 
+## Lite 与 Pro
+
+产品名为 **VelarOS**。下载页的 `Lite` 和 `Pro` 选择首装内容，两个安装包使用相同的应用身份、项目存储和 Feature 宿主。
+
+| 能力 | Lite 新装 | Pro 新装 |
+| --- | --- | --- |
+| 聊天、项目、Node/npm、更新器和功能中心 | 随包可用 | 随包可用 |
+| 定时任务、人才库、长期记忆 | 设置中的内置开关，离线即可开启 | 初始开启 |
+| Python、Office、MarkItDown、电脑控制、浏览器自动化 | 从功能中心安装，也可在对话中批准安装 | 安装介质预置同一批归档，首窗出现后从本地准备 |
+| 开放 API | 手动开启并授权应用 | 手动开启并授权应用 |
+
+功能中心打开时后台查询当前系统、架构及桌面版本可用的发行目录。正在下载的卡片显示已收到的字节、总大小和百分比，校验与安装各有独立状态。重新打开功能中心可以看到进行中的安装。本机介质从校验开始。主动卸载的预置项在下次启动后仍由用户决定是否重装。
+
+Node/npm 种子独立于 Feature 存放。更新器选择核心包时会核对需要的种子与本机缓存，版本或内容变化时准备相应种子。Python 和 Office 各自升级。Office 1.2 的归档同时交付 `resources/office/preview/` 下的浏览器预览器与 `resources/office/runtime/launch.mjs` 子进程入口。构包从锁定的 Platform Office 实现编译 Word、Excel、PowerPoint、PDF 引擎；宿主在操作调用时核对权限和安装代次，借用图片能力已有的 canvas 原生库。MarkItDown 可独立安装。
+
+## 开发者接入
+
+Lite 和 Pro 自带「Feature 开发」Skill，包含 v2 合同速查、可运行的文本选区示例和验收步骤。其他支持 `SKILL.md` 的 Agent 可从官网的 Feature 开发文档下载 ZIP，将其中的 `velaros-feature-development` 目录解压到该 Agent 的技能目录。两份指南源自同一[内置目录](../resources/skills/velaros-feature-development/SKILL.md)。执行 `bun scripts/build/packageFeatureDevelopmentSkill.mjs` 生成便携包，也可以给脚本传入目标 ZIP 路径。
+
+`feature.json` v2 可声明 `hostApi`、`featureDependencies`、`runtime.modules` 和 `contributes`。`pages` 支持 `sidebar` 和 `settings`，`actions` 支持 `text-selection` 和 `chat`。每个入口以 Feature ID、贡献类型和局部 ID 登记。依赖校验使用版本范围。同一位置的多个入口按稳定标识排序。停用、换代或卸载时，宿主重新检查可见性、调用和正在读取的视图。
+
+页面从包内的 HTML 与相邻静态资源加载。外部作者页面在独立 `sandbox` 中运行。操作由宿主按声明读取受控输入，检查当前代次及授权后交给隔离的执行环境。侧栏和设置页的视图由宿主挂载，作者可以通过 `contributes.api` 显式发布本包的纯操作。参见下文的调用与授权约定。开发者可按[清单与文本操作示例](design/feature-developer-api.md#一个可执行功能怎样进入-ui)创建本地包。权威合同来自 Platform `@velaros-ai/velaros/features`，Desktop 用发行快照作同一份校验。
+
+作者包可以从本机 ZIP 导入，也可以使用经过审核的 Cloud 发布渠道。在发行目录 `authorFeatures` 中，受控发布使用 `@publisher/name` 标识，包根包含 `feature.json`。安装时核对平台、版本、归档字节与清单身份。本机导入的同名包和受控发行包分别持有来源，不能互相覆盖。Cloud 的候选导入、发布和撤下沿用发行后台。
+
+本机 HTTP 接口在「设置 → 能力」启用开放 API 后监听回环地址。每个外部应用单独领用 token，并选择可读或可暂停的计划。内置接口包括 `GET /v1/capabilities`、`GET /v1/scheduled-tasks` 和 `POST /v1/scheduled-tasks/{id}/pause`。请求使用 `Authorization: Bearer <token>`。应用可见的操作和任务受 scope、任务授权和当前 Feature 状态共同约束。调试 Hooks 使用独立的地址、协议和凭据。
+
+### 名称和说明
+
+所有内置和官方发行的 Feature 都提供中文、英文的名称和用途。`name`、`description` 是原文，`defaultLocale` 标注其语言，`translations` 按 BCP 47 语言标签给出成对的 `name` 和 `description`。每种语言都应写完整。品牌名可以相同。第三方作者可以只填一对原文，也可以随包和发行目录一起提供译文。界面优先选择匹配的语言标签，再查同语种，最后回到原文。
+
+```json
+{
+  "name": "定时任务",
+  "description": "管理计划与运行历史，按时执行任务。",
+  "defaultLocale": "zh-CN",
+  "translations": {
+    "en-US": { "name": "Scheduled tasks", "description": "Schedule tasks and review their run history." }
+  }
+}
+```
+
+### Agent 发现和申请能力
+
+遇到工具缺失时，Agent 可调用 `velaros:feature-center.search({query})` 按任务搜索，也可用空查询浏览。目录同时返回 `available`、`disabled` 和 `ready`，并提供稳定 ID、版本、名称和用途。查询只读取目录元数据。远端目录暂不可达时，结果标记 `cached`。
+
+对 `available` 或 `disabled` 的匹配项，Agent 调用 `request({id, reason})`。对话会显示一次审批卡。需要安装时会列出发行来源、版本与归档大小，需要启用时会列出本机能力。确认后沿用功能中心的进度、校验和启停路径。拒绝或取消等待会结束这次请求，发行内容变化需要重新审批。用户批准的是这项能力在本机的安装或启用。操作本身的系统权限、项目范围及写入确认照常核验。
+
+`scheduled-tasks` 同时提供定时任务页面和 Agent 操作包。Agent 可以列出当前会话绑定项目的任务、创建草稿和暂停指定任务。创建与暂停分别确认目标和内容。启用该 Feature 后才提供对应操作，停用时收回。会话侧接口见 [Skill 说明](../resources/skills/scheduled-tasks/SKILL.md)。
+
+### 向外部应用发布操作
+
+已审核分发的作者包可以在 `contributes.api` 中列出本包的纯操作。设置中的应用授权精确到 Feature、版本、安装代次及操作。客户端通过 `GET /v1/capabilities` 发现自己获准的操作身份，使用 `POST /v1/feature-operations/{id}` 发送 `{"input": ...}`。宿主核对声明、授权、输入和输出，在隔离的浏览器 Worker 中执行模块。启停与撤销即时生效，重装或换代后由用户重新授权。参见 [作者清单示例](design/feature-developer-api.md)。
+
+## 功能中心
+
 Feature 是 Desktop 的安装与能力管理单元。用户在「设置 → 能力」查看用途、导入、安装、更新或卸载。卸载会从所有已绑定成员的默认能力、会话草稿与排队消息的手选能力中移除该项，包括后台和已归档会话。聊天记录、草稿正文、附件和队列顺序保持不变。升级保留默认引用，重新安装不会自动恢复已移除的绑定。点击能力卡片打开详情，查看版本、安装状态、建议任务、所需工具及当前安装版本的完整 Markdown 说明。查看说明持有该版本的只读租约，不激活会话能力；未安装项在安装后提供完整说明。执行时按能力标识去重，模型先看到摘要，按需读取正文。默认引用不限制模型发现和按需加载其他已安装能力。
 
 能力页按名称、用途、来源、标识或版本搜索。筛选栏显示匹配数量。「待处理」汇总需要配置或可更新的条目，与安装状态可能重叠。卡片上的安装、更新、卸载按钮独立操作，点击卡片其他区域查看详情。
@@ -22,7 +78,7 @@ Feature 内部分开保存产品说明、操作知识和实现：
 - **人员默认引用**：`Person.configuration.capabilities` 保存 Feature id。`ConversationContexts` 解析实际安装版本，与会话选择合并后优先展示摘要。仅主任务手选项预先激活运行依赖。底层 Skill 的完整贡献从安装清单解析，不由默认引用裁剪。职业方法来自人员配置，当前目标来自任务；展示用的 `prompt` 不自动追加为执行要求。
 - **项目绑定** 本轮有绑定项目时，主进程为主任务和子任务装配内置「项目工具」`@velaros-ai/skill-project`。项目、人员和手选项的正文都按需加载。聊天框显示手选能力，解除全部项目绑定从下一轮生效。
 
-会话仅发现快照与当前安装库代次一致的能力。卸载与发送交错时，手选项已不在安装目录中则跳过该项。已安装的同名能力仍按原代次检查，升级后需要重新选择。人员默认项缺失会提示模型并保留其他可用项。仅说明变更不触发执行环境交接。工具合同、依赖和宿主授权的代次变化仍会触发交接。
+`velaros:features` 按执行会话的安装代次发现和加载说明。`velaros:feature-center` 另可查询待启用或可安装的条目并请求批准。卸载与发送交错时，手选项已不在安装目录中则跳过该项。已安装的同名能力仍按原代次检查，升级后需要重新选择。人员默认项缺失会提示模型并保留其他可用项。仅说明变更不触发执行环境交接。工具合同、依赖和宿主授权的代次变化仍会触发交接。
 
 每个执行上下文另行索引绑定项目与当前人员简历仓库中的根 `SKILL.md`、`skills/`、`.agents/skills/` 和 `.claude/skills/`。每个来源最多取 512 个入口，读取前 8 KiB 提取摘要。全局包内的子技能沿用父包代次和租约。具名协作者使用自身的人员技能，匿名子任务不继承主任务的人员技能或手选偏好。摘要用于匹配，技能正文通过本轮 id 加载。
 
@@ -140,9 +196,11 @@ export async function show(input, context) {
 
 ## Markdown 与 Codex 导入
 
-在「设置 → 能力 → 导入 Codex 技能」选择单个技能目录，例如 `/Users/me/.agents/skills/code-review`。该目录根部须有 `SKILL.md`。在 macOS 选择窗口按 Command + Shift + G 可直接输入隐藏目录路径。导入将完整技能放在独立子目录，排除 `.git` 和 `node_modules`。自带的 `package.json` 作为辅助资源保留，宿主单独生成纯说明运行包。修改来源后需重新导入。
+在「设置 → 能力 → 导入文件夹」选择 Feature 包目录，或选择含 `SKILL.md` 的 Codex 技能目录，例如 `/Users/me/.agents/skills/code-review`。在 macOS 选择窗口按 Command + Shift + G 可直接输入隐藏目录路径。导入 Codex 技能时，宿主保留技能目录及其相对资源，排除 `.git` 和 `node_modules`。自带的 `package.json` 作为辅助资源保留，宿主单独生成纯说明运行包。修改来源后需重新导入。
 
-「导入文件」接受 `.md`、`.zip` 和 `.skill`。压缩包可含一个外层目录，多个子技能可统一放在 `skills/<名称>/SKILL.md`。设置页默认关闭依赖安装脚本。独立技能应分别导入。
+使用「导入文件」打开收到的 `.zip`、`.skill` 或 Markdown 文件。压缩包可含一个外层目录，多个子技能可统一放在 `skills/<名称>/SKILL.md`。设置页默认关闭依赖安装脚本。独立技能应分别导入。
+
+要分享已安装的能力，点击卡片上的导出图标并保存 ZIP。作者包会带上清单、代码、说明和页面资源。接收方导入后获得新的本机安装代次，对外 API 授权由接收方管理。内置能力和官方平台组件导出目录引用，接收方导入后会看到对应卡片，可选择启用或安装适合本机的版本。「Feature 开发」的 ZIP 还包含可供其他 Agent 直接读取的 `SKILL.md`、合同速查和可运行示例。
 
 | 来源 | 转换行为 |
 | --- | --- |
@@ -186,7 +244,7 @@ console.log(await install({ path: './my-feature' }))
 
 新版 Platform 还提供 `search({ query, limit })`，可检索全局、项目和人员技能。结果包含作用域和本轮 id，默认 5 项，最多 20 项。固定依赖升级前，使用工作流摘要中的 id 调用 `load`。
 
-`load` 返回能力信息、资源目录与 Skill 正文。目录中的说明属于任务材料，不能扩大宿主授权。安装、升级的新代次从下一轮进入发现目录。
+`load` 返回能力信息、资源目录与 Skill 正文。目录中的说明属于任务材料，宿主按当前授权执行操作。通过 `velaros:feature-center.request` 获取 `ready` 回执时，宿主刷新发起请求的执行会话，该任务可以继续使用已批准的能力。其他会话和已启动的程序仍按各自的安装代次及租约执行。
 
 Platform 的公开 `@velaros-ai/capabilities/skills` 入口承担底层 npm 环境、合同编译与租约适配，所有入口共用安装流程。产品能力管理由 `FeatureService` 统一持有。
 
@@ -200,9 +258,10 @@ Platform 的公开 `@velaros-ai/capabilities/skills` 入口承担底层 npm 环�
 
 ## 存储与生命周期
 
-- `skills/` 保留为既有不可变运行包、安装索引、npm 缓存、依赖环境和租约的内部目录；继续复用原子安装与回收机制。
-- `features/staging/` 只保存导入暂存副本，不维护启停状态文件或授权代次。
-- 分发端仍消费现有 MarkItDown 清单和完整归档，作为发行来源适配；新安装只发布到统一能力库。
+- 当前数据根的 `features/` 集中存放用户安装内容和管理状态。在 `index.json` 的 `skills` 中按 `manifest.name` 查找已安装的外部包，记录的 `directory` 指向 `packages/<generation>/package/`。清单、Skill、代码和视图资源都位于该包目录。更新生成新目录，在途调用结束后回收旧代次。内置 Skill 的目录由注册表从只读介质的 `features/skills/` 解析。
+- `features/activation.json` 保存初装规格和启停选择。`environments/`、`leases/`、`npm-cache/`、`downloads/` 以及 `staging/` 也位于同一根目录。导入副本使用 `staging/imports/`。Node/npm 的基础运行环境由桌面更新器独立复用。
+- 只读安装介质将内置 Skill、官方目录元数据和 Pro 的离线归档放在应用资源的 `features/` 内。业务数据保存在各自的数据目录。对外分享使用功能中心导出的 ZIP。
+- 发行端按当前平台提供官方运行资源和已发布的作者包，安装完成后在统一能力库生成新代次。
 - 人员快照只保存默认 Feature id；实际 generation、grants 和依赖环境由主进程按本次装配解析。草稿和队列不持有另一套能力选择状态。
 
 升级或卸载立即阻止旧能力桥的后续调用；已执行和后台任务使用的文件由环境租约保护。后台任务的退出与清理尚未确认时保留租约，确认释放后再回收未使用的运行资源。

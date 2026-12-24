@@ -90,3 +90,13 @@ for (const [kind, paths] of [
     expect(await readdir(join(f.root, 'staging'))).toEqual([])
     expect(await readdir(f.root)).not.toContain('packages')
   })
+
+test('发行包在解包前拒绝 Windows 设备名和尾点目录，保留带单词前缀的普通文件', async () => {
+  const f = await fixture()
+  for (const path of ['docs/aux.md', 'docs./guide.md', 'docs/LPT².txt']) {
+    await expect(f.prepare([{ path, content: 'fixture' }])).rejects.toThrow('unsafe')
+  }
+  const prepared = await f.prepare([{ path: 'docs/auxiliary.md', content: 'notes' }])
+  expect(await readFile(join(prepared.directory, 'docs', 'auxiliary.md'), 'utf8')).toBe('notes')
+  await f.store.discard(prepared.generation)
+})

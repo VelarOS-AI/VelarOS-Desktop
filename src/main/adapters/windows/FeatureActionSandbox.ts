@@ -13,9 +13,12 @@ const DeadlineMs = 5000
 
 // 只有固定的 Worker 接收私有回复端口。作者模块只收到操作入参。
 const WorkerSource = `
-self.onmessage = async ({ data: { operation, input }, ports: [port] }) => {
+self.onmessage = async ({ data: { operation, input, json, hasInput }, ports: [port] }) => {
   const send = port.postMessage.bind(port)
   const finite = Number.isFinite
+  const stringify = JSON.stringify
+  const encoder = new TextEncoder()
+  const encode = encoder.encode.bind(encoder)
   let exports
   try {
     exports = await import('./operation.mjs')
@@ -28,8 +31,13 @@ self.onmessage = async ({ data: { operation, input }, ports: [port] }) => {
     return
   }
   try {
-    const value = input === null ? await exports[operation]() : await exports[operation](input)
-    if (value === undefined) send({ kind: 'none' })
+    const value = hasInput ? await exports[operation](input) : await exports[operation]()
+    if (json) {
+      const text = stringify(value === undefined ? null : value)
+      if (typeof text === 'string' && text.length <= ${FeatureActionTextLimit} && encode(text).byteLength <= ${FeatureActionTextLimit}) send({ kind: 'json', text })
+      else send({ error: 'result' })
+    }
+    else if (value === undefined) send({ kind: 'none' })
     else if (value === null || typeof value === 'boolean' ||
       (typeof value === 'number' && finite(value)) ||
       (typeof value === 'string' && value.length <= ${FeatureActionTextLimit})) send({ kind: 'inline', value })
@@ -59,6 +67,7 @@ const Reply = z.union([
     value: z.union([z.string().max(FeatureActionTextLimit), z.number(), z.boolean(), z.null()]),
   }),
   z.strictObject({ kind: z.literal('none') }),
+  z.strictObject({ kind: z.literal('json'), text: z.string().max(FeatureActionTextLimit) }),
   z.strictObject({ error: z.enum(['module', 'execution', 'result']) }),
 ])
 
@@ -128,6 +137,32 @@ export class FeatureActionSandbox implements FeatureActionRunner {
     input: Nullable<Readonly<Record<string, string>>>,
     signal: AbortSignal
   ): Promise<FeatureActionReceipt> {
+    const receipt = await this.dispatch(source, operation, input, input !== null, false, signal)
+    if (receipt.kind === 'json') throw new AppError('VALIDATION', 'Invalid Feature action reply')
+    return receipt
+  }
+
+  /** 公共 API 复用同一隔离 Worker；只向宿主返回有界 JSON，再对照操作声明校验。 */
+  public async runJson(
+    source: string,
+    operation: string,
+    input: unknown,
+    hasInput: boolean,
+    signal: AbortSignal
+  ): Promise<unknown> {
+    const receipt = await this.dispatch(source, operation, input, hasInput, true, signal)
+    if (receipt.kind !== 'json') throw new AppError('VALIDATION', 'Invalid Feature API reply')
+    return JSON.parse(receipt.text)
+  }
+
+  private async dispatch(
+    source: string,
+    operation: string,
+    input: unknown,
+    hasInput: boolean,
+    json: boolean,
+    signal: AbortSignal
+  ) {
     signal.throwIfAborted()
     if (app.commandLine.hasSwitch('no-sandbox'))
       throw userFacingError('UNAVAILABLE', 'Chromium sandbox is disabled', {
@@ -150,7 +185,10 @@ export class FeatureActionSandbox implements FeatureActionRunner {
       },
     })
     const contents = view.webContents
-    this.invocations.set(origin, { source, request: JSON.stringify({ operation, input }) })
+    this.invocations.set(origin, {
+      source,
+      request: JSON.stringify({ operation, input, json, hasInput }),
+    })
     const stopped = Promise.withResolvers<never>()
     const deadline = AbortSignal.timeout(DeadlineMs)
     const cancellation = AbortSignal.any([signal, deadline])
@@ -185,9 +223,13 @@ export class FeatureActionSandbox implements FeatureActionRunner {
               { key: 'featureActions.unsupported' }
             )
           case 'result':
-            throw userFacingError('UNAVAILABLE', 'This action requires a bounded scalar result', {
-              key: 'featureActions.invalidResult',
-            })
+            throw userFacingError(
+              'UNAVAILABLE',
+              'Feature operation returned an unsupported or oversized result',
+              {
+                key: 'featureActions.invalidResult',
+              }
+            )
           case 'execution':
             throw userFacingError(
               'EXECUTION_FAILED',

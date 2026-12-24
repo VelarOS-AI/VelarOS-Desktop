@@ -9,6 +9,7 @@ import { MemoryService } from '../../../../../src/main/application/services/Memo
 import { PeopleService } from '../../../../../src/main/application/services/PeopleService'
 import { createHttpClient } from '../../../../../src/main/infrastructure/HttpClient'
 import { PeopleStore } from '../../../../../src/main/infrastructure/storage/PeopleStore'
+import { TestFeatureActivation } from '../../../../fixtures/builtinFeatures'
 import {
   createPersonTemplateFixture,
   createPersonTemplateStoreFixture,
@@ -77,6 +78,68 @@ test('service snapshots provider and key before awaiting Person ownership', asyn
   expect(binding.provider).toBe('mem0')
   expect((await binding.recall('发布流程')).status).toBe('completed')
   expect(headers).toEqual(['Token original-key'])
+})
+
+test('成员和用户记忆分别随开关撤销，旧读写端口在重开后仍然失效', async () => {
+  const f = await fixture()
+  const features = new TestFeatureActivation('memory', 'people')
+  const service = new MemoryService({
+    ...f.options,
+    featureAccess: features.access,
+    http: createHttpClient(async () => {
+      throw new Error('本地记忆无需联网')
+    }),
+  })
+  const original = service.forRun()!
+  const user = (await original(null))!
+  const person = (await original(f.person.id))!
+  const saved = await person.remember({ content: '成员记录' })
+  await user.remember({ content: '用户记录' })
+  await features.set('people', false)
+  await expect(person.list()).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  expect((await user.list()).records.map(({ content }) => content)).toEqual(['用户记录'])
+  await features.set('people', true)
+  expect(await original(f.person.id)).toBeUndefined()
+  await expect(person.remove(saved.references[0]!)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  expect((await service.listEntries({ personId: f.person.id })).records[0]?.content).toBe(
+    '成员记录'
+  )
+  await features.set('memory', false)
+  expect(service.forRun()).toBeUndefined()
+  await expect(service.listEntries({ personId: null })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  await features.set('memory', true)
+  expect(await original(null)).toBeUndefined()
+  await expect(user.remember({ content: '过期写入' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  await expect(user.automatic!.list()).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  expect(
+    (await service.listEntries({ personId: null })).records.map(({ content }) => content)
+  ).toEqual(['用户记录'])
+})
+
+test('停用记忆会取消正在验证的 Mem0 请求，关闭期间不发请求', async () => {
+  const f = await fixture()
+  const features = new TestFeatureActivation('memory')
+  const pending = Promise.withResolvers<AbortSignal>()
+  let requests = 0
+  const service = new MemoryService({
+    ...f.options,
+    featureAccess: features.access,
+    http: createHttpClient(async (_url, init) => {
+      requests++
+      const signal = init!.signal!
+      pending.resolve(signal)
+      return new Promise<Response>((_resolve, reject) =>
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+      )
+    }),
+  })
+  const verification = service.verifyApiKey('test')
+  const signal = await pending.promise
+  await features.set('memory', false)
+  expect(signal.aborted).toBe(true)
+  await expect(verification).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  await expect(service.verifyApiKey('test')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  expect(requests).toBe(1)
 })
 
 test('verifies a proposed Mem0 key with a scoped read before any config change', async () => {

@@ -40,7 +40,8 @@ export class ReleaseFeedServer implements ReleaseFeedServerApi {
     private readonly cachedArtifact?: (
       artifact: CurrentSoftwareReleaseArtifact,
       range?: { start: number; end: number }
-    ) => Nullable<Readable>
+    ) => Nullable<Readable>,
+    private readonly selectMetadata?: (verified: Buffer) => Promise<Buffer>
   ) {
     const artifacts = new Map(
       releases.catalog.artifacts.map((artifact) => [artifact.fileName, artifact])
@@ -167,7 +168,7 @@ export class ReleaseFeedServer implements ReleaseFeedServerApi {
         String(range ? range.end - range.start + 1 : artifact.sizeBytes)
       )
       response.setHeader('X-Content-Type-Options', 'nosniff')
-      if (request.method === 'HEAD') {
+      if (request.method === 'HEAD' && !(artifact.format === 'yml' && this.selectMetadata)) {
         response.end()
         return
       }
@@ -228,7 +229,10 @@ export class ReleaseFeedServer implements ReleaseFeedServerApi {
         }
         if (size !== artifact.sizeBytes || hash.digest('hex') !== artifact.sha256)
           throw new AppError('SECURITY', '更新元数据与已验证目录不一致。')
-        response.end(Buffer.concat(chunks, size))
+        const verified = Buffer.concat(chunks, size)
+        const metadata = this.selectMetadata ? await this.selectMetadata(verified) : verified
+        response.setHeader('Content-Length', metadata.length)
+        response.end(request.method === 'HEAD' ? undefined : metadata)
         return
       }
       await pipeline(stream, response, { signal })

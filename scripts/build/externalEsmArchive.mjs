@@ -56,9 +56,11 @@ function externalPackages(root) {
     const bundledNames = new Set(
       bundled === true ? required : Array.isArray(bundled) ? bundled : []
     )
-    for (const dependency of new Set([...required, ...bundledNames]))
+    for (const dependency of new Set([...required, ...bundledNames])) {
+      if (name === '@velaros-ai/capabilities' && dependency === 'mammoth') continue
       if (dependency.startsWith('@velaros-ai/') || bundledNames.has(dependency))
         record.dependencies.push(load(dependency, record.root))
+    }
     return record
   }
   return names.map((name) => load(name, root))
@@ -108,6 +110,30 @@ function mappedTarget(map, key) {
   return undefined
 }
 
+const archivedOfficeFiles = new Set([
+  'dist/office/renderer.js',
+  ...[
+    'OfficeConverters',
+    'OfficeDocumentOperations',
+    'OfficePdfOperations',
+    'OfficePreviewOperations',
+  ].map((name) => `dist/office/impl/operations/${name}.js`),
+  ...['OfficeDocumentRenderer', 'PdfjsRuntime'].map(
+    (name) => `dist/office/impl/runtime/${name}.js`
+  ),
+  ...['sheet', 'style'].map((name) => `dist/office/utils/spreadsheet/${name}.js`),
+])
+const archivedOfficeDirectories = [
+  'office/vendor/',
+  ...['pdf', 'presentation', 'preview', 'word'].map((name) => `dist/office/utils/${name}/`),
+]
+export function archivedOfficeFile(file) {
+  return (
+    archivedOfficeFiles.has(file) ||
+    archivedOfficeDirectories.some((prefix) => file.startsWith(prefix))
+  )
+}
+
 /** 按发布清单列出平台包必须保留的代码和数据资源。 */
 function packageFiles(record) {
   const result = new Set(['package.json'])
@@ -120,7 +146,11 @@ function packageFiles(record) {
       )
         continue
       const relative = posix.join(prefix, entry.name)
-      if (DevelopmentOnly.test(relative)) continue
+      if (
+        DevelopmentOnly.test(relative) ||
+        (record.name === '@velaros-ai/capabilities' && archivedOfficeFile(relative))
+      )
+        continue
       if (entry.isDirectory()) walk(join(directory, entry.name), relative)
       else if (entry.isFile() && !SourceOnly.test(relative)) result.add(relative)
     }

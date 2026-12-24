@@ -16,6 +16,7 @@ export interface CodeViewerLineTarget {
 
 export interface CodeViewerFileRequest {
   path: string
+  mediaType?: string
   focusLine?: number
 }
 
@@ -79,12 +80,8 @@ export interface CodeViewerPreviewTab {
   /** 展示路径（工作区相对或绝对,文件树选中态用）。 */
   path: string
   label: string
-  /** 注册表命中的渲染器 id。 */
-  rendererId: string
-  /** 读取成功的文件负载;读取失败时为 null,pane 走降级卡（提示 + 系统默认应用打开）。 */
-  file: Nullable<CodeViewerPreviewFile>
-  /** 读取失败原因（file 为 null 时展示）。 */
-  loadError?: string
+  /** 附件提供的 MIME；项目树只有扩展名。 */
+  mediaType?: string
   /** 降级外开用的绝对路径。 */
   absolutePath: string
 }
@@ -92,6 +89,7 @@ export interface CodeViewerPreviewTab {
 /** 切回会话时先恢复标签位置，选中后再读取内容。 */
 interface CodeViewerPendingTab {
   kind: 'pending'
+  mediaType?: string
   id: string
   path: string
   label: string

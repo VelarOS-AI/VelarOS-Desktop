@@ -21,6 +21,8 @@ import {
   RenderErrorBoundary,
   renderErrorSelfHealPort,
 } from '@/components/shell/RenderErrorBoundary'
+import { DesktopFeatureIds } from '@/features/features/featureAvailability'
+import { useFeatureEnabled } from '@/features/features/useFeatureCatalog'
 import type {
   CodeViewerAuxiliaryTab,
   CodeViewerFileRequest,
@@ -68,17 +70,19 @@ export function ChatWorkspaceStageChrome({
   onSelectFileProject,
 }: Props): ReactElement {
   const { t } = useI18n()
-  const { open, onChange: onPanelChange } = sidePanel
+  const projectsEnabled = useFeatureEnabled(DesktopFeatureIds.project)
+  const { onChange: onPanelChange } = sidePanel
   const [expanded, setExpanded] = useState(false)
   const [filePanelOpen, setFilePanelOpen] = useState(() => getSavedFilePanelOpen(sessionId) ?? true)
   const previousProject = useRef(projectRoot)
   const [tabHost, setTabHost] = useState<Nullable<HTMLDivElement>>(null)
-  const [mounted, setMounted] = useState(open)
+  const [mounted, setMounted] = useState(sidePanel.open)
   const [openedThreads, setOpenedThreads] = useState<string[]>([])
   const [activeThreadId, setActiveThreadId] = useState<Nullable<string>>(null)
   const [requestedFiles, setRequestedFiles] = useState<Array<CodeViewerFileRequest>>([])
   const [fileChange, setFileChange] = useState<Nullable<FileChangeSummaryListEntry>>(null)
-  const hasStage = mounted || open
+  const open = sidePanel.open && (projectsEnabled || !!activeThreadId)
+  const hasStage = (projectsEnabled && mounted) || open
   const layout = useWorkbenchStageLayout({ hasStage, debugOpen, expanded, open })
   const revealFiles = useCallback((): void => {
     setActiveThreadId(null)
@@ -104,8 +108,8 @@ export function ChatWorkspaceStageChrome({
     previousProject.current = projectRoot
   }, [projectRoot])
   const openProjectPath = useCallback(
-    (path: string, focusLine?: number): void => {
-      setRequestedFiles((current) => [...current, { path, focusLine }])
+    (path: string, focusLine?: number, mediaType?: string): void => {
+      setRequestedFiles((current) => [...current, { path, focusLine, mediaType }])
       if (!layout.isFilePanelInline) setFilePanelOpen(false)
       revealFiles()
     },
@@ -135,11 +139,13 @@ export function ChatWorkspaceStageChrome({
     },
     [onSelectFileProject, revealFiles]
   )
-  const fileActions = {
-    onOpenFileChange: openFileChange,
-    onOpenProjectPath: openProjectPath,
-    onReviewFileChanges: reviewFiles,
-  }
+  const fileActions = projectsEnabled
+    ? {
+        onOpenFileChange: openFileChange,
+        onOpenProjectPath: openProjectPath,
+        onReviewFileChanges: reviewFiles,
+      }
+    : {}
   const auxiliaryTabs: CodeViewerAuxiliaryTab[] = openedThreads.flatMap((id, index) => {
     const source = workerThreads.find((thread) => thread.threadId === id)
     if (!source) return []
@@ -217,26 +223,30 @@ export function ChatWorkspaceStageChrome({
         )
       }
     >
-      <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
-        <ProjectFileStage
-          sessionId={sessionId}
-          tabHost={tabHost}
-          auxiliaryTabs={auxiliaryTabs}
-          onActivateFile={() => setActiveThreadId(null)}
-          workspaceRootPath={selectedRoot}
-          projectRoots={projectRoots}
-          requestedFiles={requestedFiles}
-          requestedFileChangeEntry={fileChange}
-          embeddedChrome={{
-            filePanelWidth: layout.filePanelWidth,
-            isFilePanelInline: layout.isFilePanelInline,
-            isFilePanelOpen: filePanelOpen,
-            onFilePanelResizePointerDown: layout.onFilePanelResizePointerDown,
-          }}
-          onRequestedFileChangeConsumed={() => setFileChange(null)}
-          onRequestedFilesConsumed={consumeRequestedFiles}
-        />
-      </Suspense>
+      {projectsEnabled ? (
+        <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
+          <ProjectFileStage
+            sessionId={sessionId}
+            tabHost={tabHost}
+            auxiliaryTabs={auxiliaryTabs}
+            onActivateFile={() => setActiveThreadId(null)}
+            workspaceRootPath={selectedRoot}
+            projectRoots={projectRoots}
+            requestedFiles={requestedFiles}
+            requestedFileChangeEntry={fileChange}
+            embeddedChrome={{
+              filePanelWidth: layout.filePanelWidth,
+              isFilePanelInline: layout.isFilePanelInline,
+              isFilePanelOpen: filePanelOpen,
+              onFilePanelResizePointerDown: layout.onFilePanelResizePointerDown,
+            }}
+            onRequestedFileChangeConsumed={() => setFileChange(null)}
+            onRequestedFilesConsumed={consumeRequestedFiles}
+          />
+        </Suspense>
+      ) : (
+        auxiliaryTabs.find((tab) => tab.active)?.content
+      )}
     </WorkbenchStage>
   )
 }

@@ -12,10 +12,16 @@ import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import { userFacingError } from '@shared/UserFacingError'
 
-import { expectedUpdateFiles, validateReleaseCatalog } from '../../domain/rules/UpdatesRules'
+import { selectCoreMetadata } from '../../domain/rules/CoreUpdateMetadata'
+import {
+  expectedUpdateFiles,
+  releaseForProfile,
+  validateReleaseCatalog,
+} from '../../domain/rules/UpdatesRules'
 import type {
   CurrentSoftwareReleaseArtifact,
   DesktopUpdateListener,
+  DesktopUpdateProfile,
   DesktopUpdateTarget,
   ResolvedSoftwareReleaseCatalog,
   SoftwareReleaseDownload,
@@ -26,11 +32,16 @@ import { ReleaseFeedServer } from './ReleaseFeedServer'
 import { ReleaseUpdateEvents } from './ReleaseUpdateEvents'
 
 export interface SoftwareReleaseSource {
-  openSoftwareReleaseEvents?(channel: string, signal: AbortSignal): Promise<Response>
+  openSoftwareReleaseEvents?(
+    channel: string,
+    signal: AbortSignal,
+    profile?: DesktopUpdateProfile
+  ): Promise<Response>
   getCurrentSoftwareReleases(input: {
     readonly channel: string
     readonly platform: NodeJS.Platform
     readonly arch: string
+    readonly profile?: DesktopUpdateProfile
   }): Promise<ResolvedSoftwareReleaseCatalog>
 
   fetchSoftwareReleaseArtifact(
@@ -46,6 +57,8 @@ interface DesktopUpdateServiceOptions extends DesktopUpdateTarget {
   readonly updater: DesktopUpdater
   readonly onMacInstallReady?: (listener: () => void) => () => void
   readonly downloadCache?: UpdateDownloadCache
+  readonly profile?: DesktopUpdateProfile
+  readonly canReuseSeed?: (id: string) => Promise<boolean>
   readonly isWifi?: () => Promise<boolean>
 }
 
@@ -100,7 +113,7 @@ export interface DesktopUpdateServiceApi {
   checkForUpdates(): Promise<DesktopUpdateState>
   downloadUpdate(): Promise<DesktopUpdateState>
   pauseUpdate(): Promise<DesktopUpdateState>
-  restartToUpdate(): void
+  restartToUpdate(): void | Promise<void>
   dispose(): Promise<void>
 }
 
@@ -112,6 +125,8 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
   readonly #isPackaged: boolean
   readonly #platform: NodeJS.Platform
   readonly #arch: string
+  #core?: { seedId: string; fileName: string }
+  #fullOnly = false
   #selectedArtifact?: CurrentSoftwareReleaseArtifact
   #replacementMode?: 'download' | 'paused'
   #installingCached = false
@@ -141,7 +156,7 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
     const { releases } = options
     if (releases.openSoftwareReleaseEvents) {
       this.#events = new ReleaseUpdateEvents(
-        (signal) => releases.openSoftwareReleaseEvents!(this.#channel, signal),
+        (signal) => releases.openSoftwareReleaseEvents!(this.#channel, signal, options.profile),
         () => this.#reconcileRelease(),
         (error) => this.#log.caught('update subscription failed; will reconnect', error)
       )
@@ -274,15 +289,12 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
           transferredBytes: this.#state.transferredBytes ?? 0,
         })
         if (this.#disposed) return this.getState()
-        if (this.options.downloadCache && this.#releases) {
-          if (!this.#selectedArtifact)
-            throw new AppError('SECURITY', 'Update metadata does not select an admitted package.')
-          await this.#cacheArtifactWithRetries(this.#selectedArtifact, controller.signal)
-          this.#installingCached = true
-          this.#setState({ ...this.#state, phase: 'preparing', bytesPerSecond: 0 })
+        if (this.#core && !(await this.#canInstallCore()))
+          await this.#selectFullRelease(controller.signal)
+        if (!(await this.#prepareSelectedUpdate(cancellation, controller.signal))) {
+          await this.#selectFullRelease(controller.signal)
+          await this.#prepareSelectedUpdate(cancellation, controller.signal)
         }
-        controller.signal.throwIfAborted()
-        await this.options.updater.downloadUpdate(cancellation)
         return this.getState()
       })
       .catch((error) => {
@@ -309,6 +321,30 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
     this.#cancellation?.cancel()
     await this.#downloadPromise
     return this.getState()
+  }
+
+  /** 核心包在缓存后或原生准备途中失去种子时，由同一次下载切换到完整包。 */
+  async #prepareSelectedUpdate(
+    cancellation: CancellationToken,
+    signal: AbortSignal
+  ): Promise<boolean> {
+    if (this.options.downloadCache && this.#releases) {
+      if (!this.#selectedArtifact)
+        throw new AppError('SECURITY', 'Update metadata does not select an admitted package.')
+      await this.#cacheArtifactWithRetries(this.#selectedArtifact, signal)
+      if (this.#core && !(await this.#canInstallCore())) return false
+      this.#installingCached = true
+      this.#setState({ ...this.#state, phase: 'preparing', bytesPerSecond: 0 })
+    }
+    signal.throwIfAborted()
+    try {
+      await this.options.updater.downloadUpdate(cancellation)
+      return true
+    } catch (error) {
+      signal.throwIfAborted()
+      if (this.#core && !(await this.#canInstallCore())) return false
+      throw error
+    }
   }
 
   async #cacheArtifactWithRetries(
@@ -378,7 +414,7 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
     this.#cached.set(artifact.fileName, path)
   }
 
-  public restartToUpdate(): void {
+  public restartToUpdate(): void | Promise<void> {
     this.#assertOpen()
     if (this.#state.phase === 'restarting') return
     if (this.#state.phase !== 'downloaded') {
@@ -387,10 +423,56 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
     const downloaded = this.getState()
     // 在交接前广播状态，避免重复请求安装。
     this.#setState({ ...downloaded, phase: 'restarting' })
+    if (this.#core) return this.#restartCore(downloaded)
+    this.#handoff(downloaded)
+  }
+
+  #handoff(downloaded: DesktopUpdateState): void {
     try {
       this.options.updater.quitAndInstall(true, true)
     } catch (error) {
       this.#setState(downloaded)
+      throw error
+    }
+  }
+
+  async #canInstallCore(): Promise<boolean> {
+    return !!this.#core && this.#canReuseSeed(this.#core.seedId)
+  }
+
+  async #canReuseSeed(id: string): Promise<boolean> {
+    try {
+      return (await this.options.canReuseSeed?.(id)) ?? false
+    } catch (error) {
+      this.#log.caught('Runtime seed unavailable for core update', error)
+      return false
+    }
+  }
+
+  async #selectFullRelease(signal?: AbortSignal): Promise<void> {
+    this.#fullOnly = true
+    this.#core = undefined
+    this.#selectedArtifact = undefined
+    this.#installingCached = false
+    const release = this.#releases!
+    const result = await this.#checkFeed(release)
+    signal?.throwIfAborted()
+    if (this.#disposed || !result?.isUpdateAvailable || !this.#selectedArtifact)
+      throw new AppError('UNAVAILABLE', 'Complete desktop update is unavailable')
+  }
+
+  async #restartCore(downloaded: DesktopUpdateState): Promise<void> {
+    if (await this.#canInstallCore()) {
+      if (!this.#disposed) this.#handoff(downloaded)
+      return
+    }
+    try {
+      await this.#downloadPromise
+      if (this.#disposed) return
+      await this.#selectFullRelease()
+      await this.downloadUpdate()
+    } catch (error) {
+      this.#setError(error, downloaded.targetVersion)
       throw error
     }
   }
@@ -470,11 +552,13 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
     if (this.#disposed) return this.getState()
 
     try {
-      const releases = await this.options.releases.getCurrentSoftwareReleases({
+      const catalog = await this.options.releases.getCurrentSoftwareReleases({
         channel: this.#channel,
         platform: this.#platform,
         arch: this.#arch,
+        ...(this.options.profile ? { profile: this.options.profile } : {}),
       })
+      const releases = releaseForProfile(catalog, this.options.profile)
       if (!isEmpty(releases.catalog.artifacts))
         validateReleaseCatalog(releases, {
           channel: this.#channel,
@@ -500,15 +584,9 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
       this.#releases = releases
       this.#availableUpdatePolicy = releases.catalog.updatePolicy
 
-      const feedUrl = await this.#startFeed(releases)
-      if (this.#disposed || !feedUrl) return this.getState()
-      this.options.updater.setFeedURL({
-        provider: 'generic',
-        url: feedUrl,
-        channel: 'latest',
-        useMultipleRangeRequest: false,
-      })
-      const result = await this.options.updater.checkForUpdates()
+      this.#fullOnly = false
+      this.#core = undefined
+      const result = await this.#checkFeed(releases)
       if (this.#disposed) return this.getState()
       if (!result?.isUpdateAvailable) {
         this.#availableUpdatePolicy = 'optional'
@@ -532,11 +610,50 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
     }
   }
 
-  async #startFeed(releases: ResolvedSoftwareReleaseCatalog): Promise<Nullable<string>> {
-    const feed = new ReleaseFeedServer(this.options.releases, releases, (artifact, range) => {
-      const path = this.#cached.get(artifact.fileName)
-      return path ? this.options.downloadCache!.stream(path, range) : null
+  async #checkFeed(releases: ResolvedSoftwareReleaseCatalog) {
+    const url = await this.#startFeed(releases)
+    if (!url || this.#disposed) return null
+    this.options.updater.setFeedURL({
+      provider: 'generic',
+      url,
+      channel: 'latest',
+      useMultipleRangeRequest: false,
     })
+    return this.options.updater.checkForUpdates()
+  }
+
+  async #startFeed(releases: ResolvedSoftwareReleaseCatalog): Promise<Nullable<string>> {
+    const { profile } = this.options
+    let metadata: Promise<Buffer> | undefined
+    const select =
+      profile && this.options.downloadCache
+        ? (bytes: Buffer) => {
+            // 同一 feed 的 HEAD、GET 和原生准备必须看到同一份清单。切回完整包时创建新的 feed。
+            metadata ??= selectCoreMetadata(
+              bytes,
+              releases.catalog.artifacts,
+              profile,
+              async (id) => !this.#fullOnly && this.#canReuseSeed(id)
+            ).then((choice) => {
+              if (this.#feed === feed)
+                this.#core =
+                  choice.seedId && choice.fileName
+                    ? { seedId: choice.seedId, fileName: choice.fileName }
+                    : undefined
+              return choice.bytes
+            })
+            return metadata
+          }
+        : undefined
+    const feed = new ReleaseFeedServer(
+      this.options.releases,
+      releases,
+      (artifact, range) => {
+        const path = this.#cached.get(artifact.fileName)
+        return path ? this.options.downloadCache!.stream(path, range) : null
+      },
+      select
+    )
     // 先登记启动回执，再进入 listen；发布前与发布后均核对当前生命周期。
     const startup = Promise.resolve().then(async () => {
       if (this.#disposed) return null
@@ -577,8 +694,7 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
   }
 
   readonly #handleUpdateAvailable = (info: UpdateInfo): void => {
-    const format =
-      this.#platform === 'win32' ? 'zip' : expectedUpdateFiles(this.#platform)?.packageFormat
+    const format = expectedUpdateFiles(this.#platform)?.packageFormat
     const names = new Set(
       info.files.map((file) =>
         decodeURIComponent(new URL(file.url, 'https://update.invalid/').pathname.split('/').at(-1)!)
@@ -586,11 +702,16 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
     )
     this.#selectedArtifact = this.#releases?.catalog.artifacts.find(
       (artifact) =>
+        (this.#core
+          ? artifact.fileName === this.#core.fileName
+          : !artifact.fileName.startsWith('VelarOS-Core-')) &&
         names.has(artifact.fileName) &&
         artifact.format.toLowerCase() === format &&
         artifact.version === info.version
     )
-    if (this.#replacementMode && !this.#selectedArtifact)
+    // 核心包只允许在显式安装交接前再次核验。Mac 的 Squirrel 也须延迟到该时刻。
+    this.options.updater.autoInstallOnAppQuit = !this.#core && !this.#fullOnly
+    if ((this.#core || this.#replacementMode) && !this.#selectedArtifact)
       throw new AppError('SECURITY', 'Replacement metadata does not select the admitted package.')
     this.#setState({
       phase: this.#replacementMode === 'paused' ? 'paused' : 'available',
@@ -661,7 +782,10 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
       return
     // macOS 此事件只表示 ZIP 已交给本机更新源，原生更新器仍需展开并准备安装。
     this.#setState({
-      phase: this.options.onMacInstallReady ? 'preparing' : 'downloaded',
+      phase:
+        this.options.onMacInstallReady && this.options.updater.autoInstallOnAppQuit
+          ? 'preparing'
+          : 'downloaded',
       currentVersion: this.#currentVersion,
       targetVersion: event.version,
       updatePolicy: this.#state.updatePolicy,

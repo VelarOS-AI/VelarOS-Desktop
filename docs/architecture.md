@@ -20,7 +20,7 @@ flowchart TD
   Child -. 显式调用 .-> External
 ```
 
-基础会话可在未登录时使用本机配置的模型。宿主提供系统执行协议、Node 环境与能力发现入口；职业指令和人员默认 Feature 引用来自已绑定人员。所有本机执行使用固定的本机存储所有者，普通对话记忆按本机资料隔离，成员记忆按人物隔离；登录状态改变仍撤销在途执行租约，后续可重新打开原本机会话。Cloud 账号只控制托管模型等远程账号能力。界面上的人员、项目和浏览器入口各自表达一种配置，不决定另一项的权限。
+基础会话可在未登录时使用本机配置的模型。宿主提供系统执行协议、Node 环境与能力发现入口；职业指令和人员默认 Feature 引用来自已绑定人员。所有本机执行使用固定的本机存储所有者，普通对话记忆按本机资料隔离，成员记忆按人物隔离；登录状态改变仍撤销在途执行租约，后续可重新打开原本机会话。Cloud 账号控制托管模型等远程账号能力。本机开放 API 签发给外部应用的授权也绑定已核验的账号会话。界面上的人员、项目和浏览器入口各自表达一种配置，不决定另一项的权限。
 
 ## 代码布局与依赖
 
@@ -41,7 +41,9 @@ resources/    依赖快照、插件与应用资源
 
 依赖身份由 `resources/runtime-snapshot.json` 固定。Desktop 仅从 `@velaros-ai/velaros`、`@velaros-ai/capabilities` 与 `@velaros-ai/ui` 的公开入口消费，不导入兄弟仓源码或私有实现。UI 不管理人员、会话、产品 store 或 IPC。来源、发布与验证约定见 [开发文档](development.md)。
 
-主进程依赖方向由 `check:main-runtime-boundary` 检查：`bootstrap` 组装对象图；`application` 协调执行、状态与服务；`domain` 保存类型和规则；`adapters` 适配 IPC、Hook 和原生窗口；`infrastructure` 持有存储、原生依赖与本机运行环境；`utils` 仅放无状态函数。组合根是 `bootstrap/assembly/Composition.ts`。
+`check:main-runtime-boundary` 检查主进程各层的依赖方向。`bootstrap` 在 `bootstrap/assembly/Composition.ts` 组装对象图，`application` 协调执行、状态与服务，`domain` 保存类型和规则。`adapters` 的直属目录为 `ipc/`、`hooks/`、`windows/` 和 `publicApi/`。`infrastructure` 持有存储、原生依赖与本机运行环境，`utils` 仅放无状态函数。
+
+`adapters/publicApi/` 负责正式应用使用的本机回环 HTTP 入口。`bootstrap/assembly/PublicApiAssembly.ts` 为它注入开关、授权库和计划任务服务。启用后监听 `127.0.0.1`，可信 Feature provider 在注册表中声明路由、scope 和资源类型。能力目录、任务与受控作者操作逐次核验应用 scope 及本机资源权限。可信设置经 `adapters/ipc/PublicApiIpc.ts` 管理凭据，`infrastructure/storage/PublicApiGrantStore.ts` 按应用保存凭据摘要和授权范围，并将授权绑定到账号、登录会话族及本机任务库。
 
 ## 一次发送
 
@@ -53,7 +55,7 @@ resources/    依赖快照、插件与应用资源
 6. 需要回答时，Platform 挂起待处理请求，界面经 `Execution_AnswerInteraction` 回答。等待交互时仍可发送引导；主进程先接纳引导，再跳过当时待处理的卡片。`Chat_Abort` 取消本轮，`Execution_ProvideGuidance` 追加运行指引。
 7. 收尾等待真实执行与句柄释放，并正常结束在释放本轮执行权前读取提交回执；用户停止后不重放操作，使用独立后台信号按原回合归档已落盘的事务。补丁整理与改动卡发布随后在后台执行，并按原 `runId` 补入对应消息。消息、载荷与子线程经 `ChatStateStore` 发布唯一 manifest，文件夹注册表由独立所有者保存。
 
-供应方凭据验证、远端模型目录和模型请求共用宿主 HTTP 传输，由 Chromium 按系统代理规则解析请求。模型请求使用会话选中的供应商和模型，未指定时读取全局默认值。Platform 发布尝试次数、限流标记和绝对重试时间，聊天页面按剩余秒数倒计时，到点显示“重新连接中”。打开运行环境时仅在能够定位转换器的情况下挂载 `velaros:markitdown`，基础办公能力始终独立可用。
+供应方凭据验证、远端模型目录和模型请求共用宿主 HTTP 传输，由 Chromium 按系统代理规则解析请求。模型请求使用会话选中的供应商和模型，未指定时读取全局默认值。Platform 发布尝试次数、限流标记和绝对重试时间，聊天页面按剩余秒数倒计时，到点显示“重新连接中”。会话分别按官方 Office 和 MarkItDown 的安装代次、启用状态与授权挂载对应模块。Office 在标准 Node 子进程中执行，外部转换器仍经会话的命令端口调用。
 
 消息消费的唯一写路径是 `useChatStreamingListen` → `ChatStreamEventApplicator` → zustand store；展示组件来自 `@velaros-ai/ui/conversation`。流式节奏见 [聊天流渲染](chat-stream-rendering.md)，存储细节见 [会话持久化](chat-session-persistence.md)。
 
@@ -153,7 +155,7 @@ Desktop 主任务不配置累计模型调用数或 token 额度，worker 通过 
 
 ## IPC 与界面入口
 
-通道定义在 `packages/ipc/src/channels.ts`，请求/事件合同在 `contracts.ts`，渲染入口在 `rendererIpcContract.ts`；产品聊天协议在 `protocol/`。主进程适配器由 `bootstrap/ipc.ts` 统一注册，renderer 统一经 `rendererIpc` 调用。高风险通道必须提供参数 schema 并通过可信 sender 校验；其余通道在低风险清单登记理由。
+通道定义在 `packages/ipc/src/channels.ts`，请求/事件合同在 `contracts.ts`，渲染入口在 `rendererIpcContract.ts`；产品聊天协议在 `protocol/`。主进程 IPC 适配器由 `bootstrap/ipc.ts` 统一注册，renderer 统一经 `rendererIpc` 调用。高风险通道必须提供参数 schema 并通过可信 sender 校验；其余通道在低风险清单登记理由。
 
 主入口 `main.tsx` → `RootRuntime` → `StartupSequence` → `App`。页面表统一提供会话、人才中心、后台进程、归档、账号、用量和设置；人才中心通过页签管理人员实例与浏览人才简历，侧栏只保留一个人才中心入口。独立浏览器路由使用自己的轻量页面。设置分区涵盖系统、权限、模型、记忆与能力。
 
@@ -177,9 +179,9 @@ Desktop 主任务不配置累计模型调用数或 token 额度，worker 通过 
 
 ## 能力分发与内置功能
 
-Computer Use、Office 与可视化随 Desktop 提供，通过人员默认引用或按需加载使用。说明通过 `velaros:features.load({id})` 查询，内部并发重复加载合并为一份。Office 使用 `velaros:office-documents` 提供 Word、PowerPoint、Excel 创建与预览以及 PDF 读取和编辑。
+可视化随 Desktop 提供。Office 与 Computer Use 从官方归档安装并启用后，可由人员默认引用或按需加载。说明通过 `velaros:features.load({id})` 查询，内部并发重复加载合并为一份。`velaros:office` 提供 Word、PowerPoint、Excel 创建与预览以及 PDF 读取和编辑。其执行入口和专用依赖随 Office 归档交付。
 
-MarkItDown 发行归档仍以 `plugin.json`、`skills/`、`resources/` 交付，下载核对版本、平台、长度、SHA-256、路径和清单。导入器将内部说明及资源整体转换为一个 Feature，再由统一环境安装器原子发布。卸载和升级撤销旧安装代次的后续调用；能力没有独立启停状态。
+MarkItDown 发行归档仍以 `plugin.json`、`skills/`、`resources/` 交付，下载核对版本、平台、长度、SHA-256、路径和清单。导入器将内部说明及资源整体转换为一个 Feature，再由统一环境安装器原子发布。卸载和升级撤销旧安装代次的后续调用；启停偏好单独存储，调用时同时核验激活状态和安装代次。
 
 运行文件按不可变 generation 保留，前台与后台任务持有租约期间不回收。升级前的实例仍持有环境，或无法确认其状态时保留旧归档。所有来源的导入、安装与卸载由 FeatureService 统一持有。
 

@@ -5,6 +5,8 @@ import { useMemoizedFn } from 'ahooks'
 
 import { Result } from '@velaros-ai/velaros/core/result'
 
+import { featureCatalogStore } from '@/features/features/featureCatalogStore'
+import { useLocalizedFeatureCatalog } from '@/features/features/useLocalizedFeatureCatalog'
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import type { AppConfigDomainStatus } from '@/hooks/app/provider/appContext.shared'
 import { useMonotonicAsyncRequest } from '@/hooks/useMonotonicAsyncRequest'
@@ -42,6 +44,9 @@ interface UsePermissionSettingsReturn {
  */
 export function usePermissionSettings(): UsePermissionSettingsReturn {
   const { t, locale, messageLatest } = useStableGlobalMessageTranslate()
+  const { features } = useLocalizedFeatureCatalog()
+  const namesById = new Map(features.map(({ id, text }) => [id, text.name]))
+  const listFormat = new Intl.ListFormat(locale)
   const [capabilities, setCapabilities] = useState<readonly PluginPermissionStatus[]>([])
   const [busy, setBusy] = useState<PluginPermissionId>()
   const capabilitiesMounted = useRef(false)
@@ -94,7 +99,7 @@ export function usePermissionSettings(): UsePermissionSettingsReturn {
       void refreshCapabilities()
     }
     void refreshCapabilities()
-    const unsubscribe = rendererIpc.settings.onFeaturesChanged(() => void refreshCapabilities())
+    const unsubscribe = featureCatalogStore.onChange(() => void refreshCapabilities())
     window.addEventListener('focus', onFocus)
     return () => {
       capabilitiesMounted.current = false
@@ -125,7 +130,7 @@ export function usePermissionSettings(): UsePermissionSettingsReturn {
             : 'settings.permissionAccessibility'
         ),
         description: t('settings.permissionCapabilityHint', {
-          names: permission.plugins.join(', '),
+          names: listFormat.format(permission.plugins.map((id) => namesById.get(id) ?? id)),
         }),
         granted: permission.status === 'granted',
         canRequest: permission.canRequest,

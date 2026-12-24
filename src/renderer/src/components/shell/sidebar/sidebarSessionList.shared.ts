@@ -3,7 +3,7 @@ import type { DragEvent } from 'react'
 import type { SidebarFolderGroup } from '@/hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
 import { type ChatSessionListItem } from '@/hooks/chat/runtime/hooks/useChat/index'
 import { type SidebarFolderMemberMoveRequest } from '@/hooks/chat/state/session/chatFolderState'
-import type { PageDefinition, PageId } from '@/pages/registry/pageRegistry'
+import type { NavigationPage, NavigationPageId } from '@/pages/registry/pageTypes'
 
 interface SidebarSessionTitleLabels {
   chat: string
@@ -18,8 +18,8 @@ export function getSidebarItemId(kind: SidebarItemKind, id: string): string {
 }
 
 export interface SidebarControl {
-  activePageId: PageId
-  onNavigate: (page: PageId) => void
+  activePageId: NavigationPageId
+  onNavigate: (page: NavigationPageId) => void
   collapsed: boolean
   onToggleSidebar: () => void
 }
@@ -30,10 +30,10 @@ export interface SidebarHeaderControl {
 }
 
 export interface SidebarNavigationControl {
-  activePageId: PageId
+  activePageId: NavigationPageId
   collapsed: boolean
-  pages: readonly PageDefinition[]
-  onNavigate: (page: PageId) => void
+  pages: readonly NavigationPage[]
+  onNavigate: (page: NavigationPageId) => void
 }
 
 interface SidebarSessionListState {

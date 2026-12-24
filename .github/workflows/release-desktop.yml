@@ -59,6 +59,7 @@ jobs:
       HUSKY: '0'
       CI: 'true'
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      VELAROS_DESKTOP_UPDATES: core
       VELAROS_DESKTOP_UPDATE_CHANNEL: ${{ inputs.channel }}
       PACKAGE_TARGET: ${{ matrix.target }}
       PACKAGE_PLATFORM: ${{ matrix.target == 'win' && 'win32-x64' || 'linux-x64' }}
@@ -99,7 +100,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-3-0 libnss3 libasound2 libgbm1 libfuse2 xvfb
+          sudo apt-get install -y libgtk-3-0 libnss3 libasound2 libgbm1 libfuse2 xvfb xauth
       - name: Restore verified Platform snapshot
         env:
           GH_TOKEN: ${{ secrets.ONCE_BUILD_TOKEN }}
@@ -114,10 +115,38 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test -z "$(git status --porcelain=v1 --untracked-files=all)"
-      - name: Build native package
-        run: bun run scripts:run "package:$PACKAGE_TARGET"
-      - name: Upload immutable native stage
+      - name: Check for a complete native stage
+        id: staged
         if: ${{ !inputs.dry_run }}
+        env:
+          VELAROS_RELEASE_REPOSITORY: ${{ vars.VELAROS_RELEASE_REPOSITORY }}
+          VELAROS_RELEASE_REPO_TOKEN: ${{ secrets.VELAROS_RELEASE_REPO_TOKEN }}
+        run: |
+          node scripts/publishing/publishReleaseCandidates.mjs --check-staged-platform "$PACKAGE_PLATFORM" \
+            --channel "$VELAROS_DESKTOP_UPDATE_CHANNEL" --source-commit "$GITHUB_SHA"
+      - name: Build Lite and Pro with one core update
+        if: ${{ steps.staged.outputs.ready != 'true' }}
+        run: bun run scripts:run "package:$PACKAGE_TARGET:both"
+      - name: Verify the packaged main window on a build-only run
+        if: ${{ inputs.dry_run }}
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run -a node scripts/build/verifyNativeLaunch.mjs
+          else
+            node scripts/build/verifyNativeLaunch.mjs
+          fi
+      - name: Install Features and exercise the shared core from native media
+        if: ${{ steps.staged.outputs.ready != 'true' }}
+        env:
+          VELAROS_TEST_DESKTOP_MEDIA: artifacts/desktop
+        run: bun test ./tests/scripts/publishing/nativeDesktopMedia.test.ts
+      - name: Verify the native catalog layout locally
+        if: ${{ inputs.dry_run }}
+        run: |
+          node scripts/publishing/publishReleaseCandidates.mjs --dry-run --installers-dir artifacts/desktop \
+            --stage-platform "$PACKAGE_PLATFORM" --channel "$VELAROS_DESKTOP_UPDATE_CHANNEL" --source-commit "$GITHUB_SHA"
+      - name: Upload immutable native stage
+        if: ${{ !inputs.dry_run && steps.staged.outputs.ready != 'true' }}
         env:
           VELAROS_RELEASE_REPOSITORY: ${{ vars.VELAROS_RELEASE_REPOSITORY }}
           VELAROS_RELEASE_REPO_TOKEN: ${{ secrets.VELAROS_RELEASE_REPO_TOKEN }}
@@ -143,6 +172,7 @@ jobs:
             artifacts/desktop/*.blockmap
             artifacts/desktop/*.yml
             artifacts/release-metadata/*.json
+            artifacts/release-metadata/release-manifests/*.json
           if-no-files-found: ignore
           compression-level: 0
           retention-days: 14

@@ -4,6 +4,7 @@
  */
 import { lazy } from 'react'
 
+import { DesktopFeatureIds } from '@/features/features/featureAvailability'
 import type { CodeViewerPreviewRenderer } from '../codeViewerPreviewRegistry'
 
 import { matchesOfficeMediaType, OFFICE_PREVIEW_EXTENSIONS } from './officePreviewShared'
@@ -13,6 +14,8 @@ const OFFICE_PREVIEW_MAX_BYTES = 100 * 1024 * 1024
 
 export const officePreviewRenderer: CodeViewerPreviewRenderer = {
   id: 'office',
+  labelKey: 'codeViewer.officePreview',
+  featureId: DesktopFeatureIds.office,
   extensions: Object.keys(OFFICE_PREVIEW_EXTENSIONS),
   matchesMediaType: matchesOfficeMediaType,
   maxBytes: OFFICE_PREVIEW_MAX_BYTES,

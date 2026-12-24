@@ -18,8 +18,9 @@ const fixture = {
       'export function useGlobalMessage() { return { error: () => {} } }',
     '@/hooks/app/provider/AppConfigProvider':
       'export function useAppConfig() { return { memory: { config: { enabled: true, provider: "local", mem0: { apiKey: "" } }, isReady: true, isLoading: false, isSaving: false, issue: null } } }',
-    '@/ipc': `const call = (method, request) => window.peopleProof.invoke(method, request);
-      export const rendererIpc = { people: {
+    '@/ipc': `import { createFeatureCatalog } from '/tests/src/renderer/fixtures/featureCatalog.js'
+const call = (method, request) => window.peopleProof.invoke(method, request);
+      export const rendererIpc = {settings: createFeatureCatalog(['people','memory']), people: {
         listPeople: () => call("listPeople"),
         listPersonTemplates: () => call("listPersonTemplates"),
         listImportedPersonTemplates: () => call("listImportedPersonTemplates"),

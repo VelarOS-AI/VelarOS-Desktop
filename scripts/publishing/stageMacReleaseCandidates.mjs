@@ -1,51 +1,58 @@
 #!/usr/bin/env node
 // 用途：在本机原生构建并幂等上传 macOS 软件 staged 资产，交给远端 Windows/Linux 工作流补齐最终候选。
-import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { readFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { coreArtifactName } from '../build/desktopProfile.mjs'
 import { resolveGeneratedPath } from '../generatedPaths.mjs'
+import { canonicalJson } from './canonicalJson.mjs'
+import {
+  desktopEditions,
+  desktopPlatformFiles,
+  softwareArtifactRule,
+  macReleaseStatus,
+} from './desktopReleaseLayout.mjs'
 import { createBuildPlan, GitHubReleaseProbe } from './planReleaseBuilds.mjs'
 import {
   applyAttestations,
   buildSoftwarePlan,
+  buildStagedOnlyPlan,
+  buildStagedReleaseManifest,
   GitHubReleaseClient,
   loadDesktopReleaseNote,
   loadStagedArtifacts,
+  stagedManifestFileName,
   stagePlan,
 } from './publishReleaseCandidates.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const platformKey = 'darwin-arm64'
-const localCandidateRoot = resolveGeneratedPath(repoRoot, 'releaseCandidates', 'local-mac')
-const localInstallersRoot = join(
-  localCandidateRoot,
-  'installers',
-  `velaros-installer-${platformKey}`
-)
 const localManifestRoot = resolveGeneratedPath(
   repoRoot,
   'releaseMetadata',
   'local-mac-staged-manifests'
 )
-const macReleaseAttestationsPath = resolveGeneratedPath(
-  repoRoot,
-  'releaseMetadata',
-  'mac-release-attestations.json'
-)
-
-async function applyMacReleaseAttestations(
-  plan,
-  { attestationsPath = macReleaseAttestationsPath, read = readFile } = {}
-) {
-  const attestations = JSON.parse(await read(attestationsPath, 'utf8'))
-  applyAttestations([plan], attestations)
-  const unattested = plan.artifacts.filter(({ signatureStatus }) => signatureStatus === 'unsigned')
-  if (unattested.length > 0) {
-    throw new Error(
-      `macOS 候选缺少真实校验 attestation：${unattested.map(({ fileName }) => fileName).join(', ')}`
+async function applyMacReleaseAttestations(plan, { read = readFile } = {}) {
+  for (const { profile, softwareProduct } of desktopEditions) {
+    const artifacts = plan.artifacts.filter((artifact) =>
+      artifact.softwareProducts.includes(softwareProduct)
     )
+    const path = resolveGeneratedPath(
+      repoRoot,
+      'releaseMetadata',
+      `mac-${profile}-release-attestations-core.json`
+    )
+    const report = JSON.parse(await read(path, 'utf8'))
+    applyAttestations([{ artifacts }], report)
+    for (const artifact of artifacts) {
+      const expected = macReleaseStatus(artifact.format)
+      if (report.artifacts[artifact.fileName]?.signatureStatus !== expected) {
+        throw new Error(
+          `macOS ${profile} 缺少真实校验 attestation：${artifact.fileName} (${expected})`
+        )
+      }
+    }
   }
   return plan
 }
@@ -58,81 +65,24 @@ function assertMacPackagingHost(host = { platform: process.platform, arch: proce
   }
 }
 
-function softwarePlanDescriptor(version, channel) {
-  return {
-    kind: 'software',
-    version,
-    channel,
-    tag: `desktop-v${version}`,
-    title: `VelarOS Desktop v${version} candidate`,
-    artifacts: [],
-  }
-}
-
 async function attachSoftwareReleaseNote(plan, loadReleaseNote = loadDesktopReleaseNote) {
   plan.releaseNote = await loadReleaseNote(plan.version)
   return plan
 }
 
-function isMacInstallerAsset(fileName) {
-  return (
-    fileName.endsWith('.dmg') ||
-    fileName.endsWith('-mac.zip') ||
-    fileName === 'latest-mac.yml' ||
-    fileName.endsWith('.dmg.blockmap') ||
-    fileName.endsWith('-mac.zip.blockmap')
-  )
-}
-
-function isMacInstallerAssetForVersion(fileName, version) {
-  return new Set([
-    `VelarOS-Desktop-${version}-arm64.dmg`,
-    `VelarOS-Desktop-${version}-arm64.dmg.blockmap`,
-    `VelarOS-Desktop-${version}-arm64-mac.zip`,
-    `VelarOS-Desktop-${version}-arm64-mac.zip.blockmap`,
-    'latest-mac.yml',
-  ]).has(fileName)
-}
-
-async function collectMacInstallers(version) {
-  const releaseRoot = resolveGeneratedPath(repoRoot, 'desktopRelease')
-  const entries = await readdir(releaseRoot, { withFileTypes: true })
-  const files = entries.filter(
-    (entry) => entry.isFile() && isMacInstallerAssetForVersion(entry.name, version)
-  )
-  if (!files.some((entry) => entry.name.endsWith('.dmg'))) {
-    throw new Error('本机 macOS 打包完成后没有找到 artifacts/desktop/*.dmg')
-  }
-  if (!files.some((entry) => entry.name.endsWith('-mac.zip'))) {
-    throw new Error('本机 macOS 打包完成后没有找到 artifacts/desktop/*-mac.zip')
-  }
-  await rm(join(localCandidateRoot, 'installers'), { recursive: true, force: true })
-  await mkdir(localInstallersRoot, { recursive: true })
-  for (const entry of files) {
-    await cp(join(releaseRoot, entry.name), join(localInstallersRoot, entry.name))
-  }
-  return join(localCandidateRoot, 'installers')
-}
-
-async function preflightMacCandidateLayout({ version, channel }) {
-  const root = await mkdtemp(join(tmpdir(), 'velaros-mac-candidate-preflight-'))
-  const installersDirectory = join(root, 'velaros-installer-darwin-arm64')
-  const expectedFiles = [
-    `VelarOS-Desktop-${version}-arm64.dmg`,
-    `VelarOS-Desktop-${version}-arm64.dmg.blockmap`,
-    `VelarOS-Desktop-${version}-arm64-mac.zip`,
-    `VelarOS-Desktop-${version}-arm64-mac.zip.blockmap`,
-    'latest-mac.yml',
-  ]
-  try {
-    await mkdir(installersDirectory, { recursive: true })
-    await Promise.all(
-      expectedFiles.map((fileName) => writeFile(join(installersDirectory, fileName), fileName))
-    )
-    return await buildSoftwarePlan({ installersDirectory: root, version, channel })
-  } finally {
-    await rm(root, { recursive: true, force: true })
-  }
+function preflightMacCandidateLayout({ version, channel }) {
+  const plan = buildStagedOnlyPlan({ desktopVersion: version, channel, paired: true })
+  const files = desktopPlatformFiles('darwin', 'arm64', version)
+  const core = coreArtifactName('darwin', 'arm64', version)
+  const shared = [...files].filter(([, products]) => products.length > 1)
+  if (shared.length !== 1 || shared[0][0] !== core)
+    throw new Error('macOS 两个规格必须共用唯一核心包')
+  plan.artifacts = [...files].map(([fileName, softwareProducts]) => ({
+    fileName,
+    softwareProducts,
+    ...softwareArtifactRule(fileName),
+  }))
+  return plan
 }
 
 async function hasCurrentStage({ client, plan, sourceCommit, allowSourceReplacement = false }) {
@@ -154,31 +104,44 @@ async function hasCurrentStage({ client, plan, sourceCommit, allowSourceReplacem
   }
 }
 
-async function stageMacReleaseCandidates({
-  channel,
-  dryRun,
-  sourceRepository,
-  sourceCommit,
-  targetRepository = '',
-  releaseToken = '',
-  replaceExisting = false,
-  catalogVerification,
-  runCommand,
-}) {
-  assertMacPackagingHost()
+async function stageMacReleaseCandidates(
+  {
+    channel,
+    dryRun,
+    sourceRepository,
+    sourceCommit,
+    targetRepository = '',
+    releaseToken = '',
+    replaceExisting = false,
+    catalogVerification,
+    runCommand,
+  },
+  {
+    host,
+    probe,
+    client,
+    installersDirectory = resolveGeneratedPath(repoRoot, 'desktopRelease'),
+    manifestDirectory = localManifestRoot,
+    readAttestations = readFile,
+  } = {}
+) {
+  assertMacPackagingHost(host)
   if (typeof runCommand !== 'function') throw new Error('缺少本机发布命令执行器')
 
   // 没有显式校验配置时不传这个键，交给 GitHubReleaseProbe 的默认值解析。
   const probeOptions = { repository: targetRepository, token: releaseToken }
   if (catalogVerification) probeOptions.catalogVerification = catalogVerification
-  const probe = dryRun ? null : new GitHubReleaseProbe(probeOptions)
-  const buildPlan = await createBuildPlan({ channel, dryRun, probe, replaceExisting })
-  const client = dryRun
-    ? null
-    : new GitHubReleaseClient({ repository: targetRepository, token: releaseToken })
+  if (!dryRun) probe ??= new GitHubReleaseProbe(probeOptions)
+  const buildPlan = await createBuildPlan({ channel, dryRun, probe, replaceExisting, sourceCommit })
+  if (!dryRun)
+    client ??= new GitHubReleaseClient({ repository: targetRepository, token: releaseToken })
   if (client) await client.assertPublicRepository()
 
-  const softwareDescriptor = softwarePlanDescriptor(buildPlan.software.version, channel)
+  const softwareDescriptor = buildStagedOnlyPlan({
+    desktopVersion: buildPlan.software.version,
+    channel,
+    paired: true,
+  })
   if (buildPlan.software.needed) await attachSoftwareReleaseNote(softwareDescriptor)
   const softwareAlreadyStaged =
     !dryRun &&
@@ -189,50 +152,68 @@ async function stageMacReleaseCandidates({
       sourceCommit,
       allowSourceReplacement: replaceExisting,
     }))
-  const softwareNeedsLocalBuild = buildPlan.software.needed && !softwareAlreadyStaged
-
   if (softwareAlreadyStaged) console.log(`reuse staged ${softwareDescriptor.tag}/${platformKey}`)
-  if (softwareNeedsLocalBuild) {
-    await preflightMacCandidateLayout({
-      version: buildPlan.software.version,
-      channel,
-    })
-    console.log('macOS candidate layout preflight ok; starting signed/notarized package build')
-    await runCommand('bun', ['run', 'scripts:run', 'package:mac'], {
-      env: { VELAROS_DESKTOP_UPDATE_CHANNEL: channel },
-    })
-    const installersDirectory = await collectMacInstallers(buildPlan.software.version)
-    const softwarePlan = await buildSoftwarePlan({
-      installersDirectory,
-      version: buildPlan.software.version,
-      channel,
-    })
-    softwarePlan.releaseNote = softwareDescriptor.releaseNote
-    await applyMacReleaseAttestations(softwarePlan)
-    if (dryRun) {
-      console.log(`dry-run: local ${platformKey} software candidate validated; no upload`)
-    } else {
-      await stagePlan({
-        plan: softwarePlan,
-        platformKey,
-        client,
-        manifestDirectory: localManifestRoot,
-        sourceRepository,
-        sourceCommit,
-        replaceExisting,
-      })
-    }
-  }
+  if (!buildPlan.software.needed || softwareAlreadyStaged)
+    return { buildPlan, softwareBuilt: false }
 
-  return { buildPlan, softwareBuilt: softwareNeedsLocalBuild }
+  // stagePlan 在首次上传前就保存该回执，同一次构建在网络中断后仍可恢复。
+  const localManifest = join(
+    manifestDirectory,
+    stagedManifestFileName(softwareDescriptor, platformKey)
+  )
+  const retained =
+    dryRun || replaceExisting
+      ? null
+      : await readFile(localManifest, 'utf8').then(JSON.parse, (error) => {
+          if (error.code === 'ENOENT') return null
+          throw error
+        })
+  const reuseLocal = retained?.sourceCommit === sourceCommit
+  if (!reuseLocal) {
+    preflightMacCandidateLayout({ version: buildPlan.software.version, channel })
+    await runCommand('bun', ['run', 'scripts:run', 'package:mac:both'], {
+      env: { VELAROS_DESKTOP_UPDATE_CHANNEL: channel, VELAROS_DESKTOP_UPDATES: 'core' },
+    })
+    await runCommand('bun', ['test', './tests/scripts/publishing/nativeDesktopMedia.test.ts'], {
+      env: { VELAROS_TEST_DESKTOP_MEDIA: installersDirectory },
+    })
+  }
+  const plan = await buildSoftwarePlan({
+    installersDirectory,
+    version: softwareDescriptor.version,
+    channel,
+    paired: true,
+    platformKey,
+  })
+  plan.releaseNote = softwareDescriptor.releaseNote
+  await applyMacReleaseAttestations(plan, { read: readAttestations })
+  if (
+    reuseLocal &&
+    canonicalJson(retained) !==
+      canonicalJson(buildStagedReleaseManifest(plan, platformKey, sourceCommit))
+  ) {
+    throw new Error(`${localManifest} 与保留的安装介质不一致，无法续传`)
+  }
+  if (dryRun) {
+    console.log(`dry-run: local ${platformKey} software candidate validated; no upload`)
+  } else {
+    await stagePlan({
+      plan,
+      platformKey,
+      client,
+      manifestDirectory,
+      sourceRepository,
+      sourceCommit,
+      replaceExisting,
+    })
+  }
+  return { buildPlan, softwareBuilt: !reuseLocal }
 }
 
 export {
   applyMacReleaseAttestations,
   attachSoftwareReleaseNote,
   assertMacPackagingHost,
-  isMacInstallerAsset,
-  isMacInstallerAssetForVersion,
   preflightMacCandidateLayout,
   stageMacReleaseCandidates,
 }

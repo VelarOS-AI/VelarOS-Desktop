@@ -97,12 +97,23 @@ export enum IpcChannel {
 
   // 能力与原生权限
   Features_List = 'features:list',
+  Features_RefreshDistributions = 'features:refresh-distributions',
+  Features_GetInstallProgress = 'features:get-install-progress',
+  Features_InstallProgress = 'features:install-progress',
+  Features_SetEnabled = 'features:set-enabled',
   Features_ReadInstructions = 'features:read-instructions',
   Features_InvokeAction = 'features:invoke-action',
+  Features_Export = 'features:export',
   Features_Install = 'features:install',
   Features_CancelInstall = 'features:cancel-install',
   Features_Remove = 'features:remove',
   Features_Changed = 'features:changed',
+
+  // 本机应用授权
+  PublicApi_List = 'public-api:list',
+  PublicApi_Issue = 'public-api:issue',
+  PublicApi_SetScopes = 'public-api:set-scopes',
+  PublicApi_Revoke = 'public-api:revoke',
   System_ListCapabilityPermissions = 'system:list-capability-permissions',
   System_RequestCapabilityPermission = 'system:request-capability-permission',
 

@@ -1,33 +1,38 @@
-import { type ReactElement, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, type ReactElement, useEffect, useRef, useState } from 'react'
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle'
-import { FolderPlusIcon } from '@phosphor-icons/react/dist/csr/FolderPlus'
 import { SpinnerGapIcon } from '@phosphor-icons/react/dist/csr/SpinnerGap'
-import { UploadSimpleIcon } from '@phosphor-icons/react/dist/csr/UploadSimple'
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
 import { ArrowUpRightIcon } from '@phosphor-icons/react/dist/csr/ArrowUpRight'
 import type { DesktopFeature } from '@velaros/ipc'
 
 import { StyleUtils } from '@velaros-ai/ui/lib/styleUtils'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
 import { SearchField } from '@velaros-ai/ui/primitives/forms/SearchField'
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
 import { SettingsSection, SettingsStatus } from '@velaros-ai/ui/product/layout/Settings'
 import { toNullable } from '@velaros-ai/velaros/core'
 
 import { useI18n } from '@/i18n/core/I18nContext'
-import { resolveDroppedFilePath } from '@/ipc'
 
+import { FeatureInstallProgress } from './FeatureInstallProgress'
+import { FeatureExportButton, FeatureImportControls } from './FeatureFileControls'
 import { FeatureIcon, featureSource } from './FeatureIcon'
-import { FeatureDetailsDialog } from './FeatureDetailsDialog'
 import { useFeatureSettings } from './useFeatureSettings'
 
 import styles from '@/styles/features/FeatureSettingsSection.module.css'
+
+const FeatureDetailsDialog = lazy(() =>
+  import('./FeatureDetailsDialog').then(({ FeatureDetailsDialog }) => ({
+    default: FeatureDetailsDialog,
+  }))
+)
 
 const cx = StyleUtils.bindCx(styles)
 
 /** 确认与入口共用当前目录的可卸载条件，不让旧展示快照保留操作资格。 */
 function isRemovableFeature(feature: DesktopFeature): boolean {
-  return feature.installed && !feature.builtin
+  return feature.installed && !(feature.delivery ? feature.delivery === 'builtin' : feature.builtin)
 }
 
 function hasUpdate(feature: DesktopFeature): boolean {
@@ -61,13 +66,32 @@ const groups = [
 /** 能力目录展示用途，整卡打开当前版本详情，管理按钮保持独立操作。 */
 export function FeatureSettingsSection(): ReactElement {
   const { t, locale } = useI18n()
-  const model = useFeatureSettings()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<(typeof groups)[number]['id']>('all')
+  const [referenceId, setReferenceId] = useState<Nullable<string>>(null)
+  const referenceButton = useRef<HTMLButtonElement>(null)
+  const model = useFeatureSettings((id) => {
+    setFilter('all')
+    setQuery('')
+    setReferenceId(id)
+  })
+  const { progressById } = model
+  useEffect(() => {
+    if (referenceId) {
+      referenceButton.current?.focus()
+      setReferenceId(null)
+    }
+  }, [referenceId])
   const group = groups.find((item) => item.id === filter)!
   const normalized = query.trim().toLocaleLowerCase(locale)
   const matches = model.features.filter((feature) =>
-    [feature.name, feature.description, feature.id, featureSource(feature, t), feature.version]
+    [
+      feature.text.name,
+      feature.text.description,
+      feature.id,
+      featureSource(feature, t),
+      feature.version,
+    ]
       .join(' ')
       .toLocaleLowerCase(locale)
       .includes(normalized)
@@ -79,7 +103,6 @@ export function FeatureSettingsSection(): ReactElement {
   const removal = toNullable(
     model.features.find((feature) => feature.id === removalId && isRemovableFeature(feature))
   )
-  const fileInput = useRef<HTMLInputElement>(null)
   useEffect(() => {
     if (removalId && !removal) setRemovalId(null)
   }, [removal, removalId])
@@ -92,40 +115,17 @@ export function FeatureSettingsSection(): ReactElement {
       title={t('settings.tabFeatures')}
       description={t('settings.featuresDescription')}
       titleAddon={
-        <>
-          {model.installation ? (
-            <Button size="sm" variant="outline" onClick={() => void model.cancel()}>
-              {t('common.cancel')}
-            </Button>
-          ) : (
-            <>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={model.busy}
-                onClick={() => void model.importCodex()}
-              >
-                <FolderPlusIcon size={16} aria-hidden="true" />
-                {t('settings.featureImportCodex')}
-              </Button>
-              <Button size="sm" disabled={model.busy} onClick={() => fileInput.current?.click()}>
-                <UploadSimpleIcon size={16} aria-hidden="true" />
-                {t('settings.featureImport')}
-              </Button>
-            </>
-          )}
-          <input
-            ref={fileInput}
-            type="file"
-            accept=".md,.zip,.skill"
-            hidden
-            onChange={(event) => {
-              const file = event.currentTarget.files?.[0]
-              if (file) void model.install({ path: resolveDroppedFilePath(file) })
-              event.currentTarget.value = ''
-            }}
+        model.installation ? (
+          <Button size="sm" variant="outline" onClick={() => void model.cancel()}>
+            {t('common.cancel')}
+          </Button>
+        ) : (
+          <FeatureImportControls
+            busy={model.busy}
+            onDirectory={model.importDirectory}
+            onFile={model.importFile}
           />
-        </>
+        )
       }
     >
       {model.installation && !model.installation.distributionId && (
@@ -179,32 +179,44 @@ export function FeatureSettingsSection(): ReactElement {
           )}
         </div>
       )}
+      {Array.from(progressById.values())
+        .filter((entry) => !model.features.some(({ id }) => id === entry.featureId))
+        .map((entry) => (
+          <div key={entry.featureId}>
+            <strong>{entry.featureId}</strong>
+            <FeatureInstallProgress name={entry.featureId} progress={entry} />
+          </div>
+        ))}
       <div className={cx('catalog')}>
         {visible.map((feature) => {
+          const progress = progressById.get(feature.id)
           const installing =
-            !!feature.distributionId &&
-            model.installation?.distributionId === feature.distributionId
+            !!progress ||
+            (!!feature.distributionId &&
+              model.installation?.distributionId === feature.distributionId)
           return (
             <article key={feature.id} className={cx('card')}>
               <header className={cx('heading')}>
                 <FeatureIcon feature={feature} />
                 <div className={cx('identity')}>
-                  <h3>{feature.name}</h3>
+                  <h3>{feature.text.name}</h3>
                   <span>
                     {featureSource(feature, t)} · {feature.version}
                   </span>
                 </div>
                 <ArrowUpRightIcon size={15} className={cx('arrow')} aria-hidden="true" />
               </header>
-              <p className={cx('summary')}>{feature.description}</p>
+              <p className={cx('summary')}>{feature.text.description}</p>
               <button
                 type="button"
+                ref={feature.id === referenceId ? referenceButton : undefined}
                 className={cx('cardAction')}
-                title={feature.name}
-                aria-label={t('settings.featureViewDetails', { name: feature.name })}
+                title={feature.text.name}
+                aria-label={t('settings.featureViewDetails', { name: feature.text.name })}
                 aria-haspopup="dialog"
                 onClick={() => setSelectedId(feature.id)}
               />
+              {progress && <FeatureInstallProgress name={feature.text.name} progress={progress} />}
               <footer className={cx('footer')}>
                 <div className={cx('status')}>
                   {!!feature.diagnostics.length ? (
@@ -225,15 +237,30 @@ export function FeatureSettingsSection(): ReactElement {
                     <span>{t('settings.featureAvailable')}</span>
                   )}
                 </div>
-                {feature.builtin && (
-                  <span className={cx('preview')}>{t('settings.featurePreview')}</span>
+                {feature.installed && feature.enabled !== undefined && (
+                  <Switch
+                    className={cx('switchControl')}
+                    aria-label={t('settings.featureEnabled', { name: feature.text.name })}
+                    checked={feature.enabled !== false}
+                    disabled={model.busy || installing}
+                    onCheckedChange={(enabled) => void model.setEnabled(feature.id, enabled)}
+                  />
+                )}
+                {feature.installed && (feature.generation || feature.builtin) && (
+                  <FeatureExportButton
+                    name={feature.text.name}
+                    disabled={model.busy || installing}
+                    onExport={() =>
+                      void model.exportFeature({ id: feature.id, generation: feature.generation })
+                    }
+                  />
                 )}
                 {isRemovableFeature(feature) && (
                   <Button
                     className={cx('cardControl')}
                     size="sm"
                     variant="ghost"
-                    disabled={model.busy}
+                    disabled={model.busy || installing}
                     onClick={() => setRemovalId(feature.id)}
                   >
                     {t('settings.featureRemove')}
@@ -243,7 +270,7 @@ export function FeatureSettingsSection(): ReactElement {
                   <Button
                     className={cx('cardControl')}
                     size="sm"
-                    disabled={model.busy}
+                    disabled={model.busy || installing}
                     aria-busy={installing}
                     onClick={() => void model.install({ distributionId: feature.distributionId })}
                   >
@@ -252,7 +279,11 @@ export function FeatureSettingsSection(): ReactElement {
                     )}
                     {t(
                       installing
-                        ? 'settings.featureInstalling'
+                        ? progress?.phase === 'downloading'
+                          ? 'settings.featureDownloading'
+                          : progress?.phase === 'verifying'
+                            ? 'settings.featureVerifying'
+                            : 'settings.featureInstalling'
                         : feature.installed
                           ? 'settings.featureUpdate'
                           : 'settings.featureInstall'
@@ -265,11 +296,13 @@ export function FeatureSettingsSection(): ReactElement {
         })}
       </div>
       {selected && (
-        <FeatureDetailsDialog
-          key={`${selected.id}:${selected.generation}`}
-          feature={selected}
-          onClose={() => setSelectedId(null)}
-        />
+        <Suspense fallback={null}>
+          <FeatureDetailsDialog
+            key={`${selected.id}:${selected.generation}`}
+            feature={selected}
+            onClose={() => setSelectedId(null)}
+          />
+        </Suspense>
       )}
       <SettingsPanelDialog
         open={!!removal}
@@ -277,7 +310,7 @@ export function FeatureSettingsSection(): ReactElement {
           if (!open) setRemovalId(null)
         }}
         title={t('settings.featureRemove')}
-        description={t('settings.featureRemoveHint', { name: removal?.name ?? '' })}
+        description={t('settings.featureRemoveHint', { name: removal?.text.name ?? '' })}
         size="md"
         chroming="soft"
         footer={

@@ -435,6 +435,7 @@ void test('a person selected while a submission is saving only affects the next 
   const written = gate()
   let admittedPerson: ChatSendRequest['personId'] = null
   const f = fixture({
+    featureEnabled: (id) => id === 'people',
     flushHistory: async () => {
       reached.resolve()
       await written.promise
@@ -456,14 +457,20 @@ void test('刷新历史期间发生卸载，在真正发出请求前剔除旧选
   const requests: ChatSendRequest[] = []
   const removed = { id: 'deleted-during-save', generation: crypto.randomUUID() }
   const other = { id: 'stays', generation: crypto.randomUUID() }
+  const disabled = { id: 'disabled-during-save', generation: crypto.randomUUID() }
+  const active = new Set([removed.id, other.id, disabled.id, 'people'])
   const f = fixture({
+    featureEnabled: (id) => active.has(id),
     flushHistory: async () => {
+      active.delete(disabled.id)
+      active.delete('people')
       removedComposerFeatures.record({ kind: 'removed', id: removed.id })
     },
     sendRequest: async (request) => {
       requests.push(request)
     },
   })
-  assert.equal(await f.send(submission({ features: [removed, other] })), true)
+  assert.equal(await f.send(submission({ features: [removed, disabled, other] })), true)
   assert.deepEqual(requests[0]?.features, [other])
+  assert.equal(requests[0]?.personId, null)
 })

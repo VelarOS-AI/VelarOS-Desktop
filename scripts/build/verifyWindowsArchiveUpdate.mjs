@@ -39,6 +39,8 @@ const receiptDirectory = join(profile, 'windows-update-cleanup')
 const startupLog = join(root, 'startup.log')
 const requests = []
 const info = JSON.parse(await readFile(join(unpackedPath, 'windows-update-manifest.json'), 'utf8'))
+assert.equal(info.executable, 'VelarOS.exe')
+assert.equal(info.appId, 'com.velaros.desktop')
 const zipName = basename(zipPath)
 async function hash(file, algorithm = 'sha256', encoding = 'hex') {
   const result = createHash(algorithm)

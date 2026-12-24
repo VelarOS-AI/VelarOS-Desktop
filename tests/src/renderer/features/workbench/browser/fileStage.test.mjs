@@ -1,9 +1,16 @@
 // 用途：验证保存栏布局、图片的真实解码和预览失败后的外部打开动作。
 import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 
 import tailwindcss from '@tailwindcss/vite'
 import JSZip from 'jszip'
+import { chromium } from 'playwright'
 
 import { withRendererBrowser } from '../../../fixtures/rendererBrowser.mjs'
 
@@ -202,7 +209,7 @@ async function sampleDocx() {
   return zip.generateAsync({ type: 'base64' })
 }
 
-test('restores each session’s file tabs and keeps resized DOCX pages within the scroll area', {
+test('restores each session’s file tabs and mounts the installed Office generation for a document', {
   timeout: 60_000,
 }, async () => {
   await withRendererBrowser(fileStageOptions(), async ({ page, url, errors }) => {
@@ -225,31 +232,20 @@ test('restores each session’s file tabs and keeps resized DOCX pages within th
     await button('/workspace/saved.txt').click()
     await page.getByText('codeViewer.saved').waitFor()
     await button('/local/test.docx').click()
-    const viewer = page.locator('.docx-fit-viewer')
-    await viewer.getByText('Third').waitFor()
-    assert.equal(await page.locator('[part="toolbar"]').isVisible(), false)
+    const viewer = page.locator('iframe[title="test.docx"]')
+    await viewer.waitFor()
+    assert.equal(
+      await viewer.getAttribute('src'),
+      'velaros-feature://00000000-0000-4000-8000-000000000001/resources/office/preview/index.html'
+    )
+    const pane = viewer.locator('..')
     for (const width of [1000, 1190, 980]) {
-      await page.locator('#root').evaluate((root, width) => {
-        root.style.width = width + 'px'
+      await page.locator('#root').evaluate((el, width) => {
+        el.style.width = width + 'px'
       }, width)
-      const sizes = await viewer.evaluate(async (el) => {
-        const measured = new Set()
-        for (let i = 0; i < 18; i++) {
-          await new Promise(requestAnimationFrame)
-          if (i < 4) continue
-          measured.add([el.clientWidth, el.scrollWidth, el.clientHeight, el.scrollHeight].join(','))
-        }
-        return [...measured]
-      })
-      assert.equal(sizes.length, 1)
-      const [clientWidth, scrollWidth, clientHeight, scrollHeight] = sizes[0].split(',').map(Number)
-      assert.equal(scrollWidth, clientWidth)
-      assert.ok(scrollHeight > clientHeight)
+      const [frame, host] = await Promise.all([viewer.boundingBox(), pane.boundingBox()])
+      assert.ok(frame && host && frame.width > 0 && frame.width <= host.width + 1)
     }
-    await viewer.evaluate((el) => {
-      el.scrollTop = el.scrollHeight
-    })
-    assert.ok(await viewer.evaluate((el) => el.scrollTop > 0))
 
     const tabs = page.getByRole('tab')
     const selected = page.getByRole('tab', { selected: true })
@@ -259,7 +255,7 @@ test('restores each session’s file tabs and keeps resized DOCX pages within th
     const image = page.getByRole('img', { name: 'image.png' })
     await image.waitFor()
     await switchSession.click()
-    await viewer.getByText('First').waitFor()
+    await viewer.waitFor()
     assert.deepEqual(await tabs.allInnerTexts(), ['data.json', 'saved.txt', 'test.docx'])
     assert.equal(await selected.innerText(), 'test.docx')
     assert.equal(await button('workbench.toggleFileTree').getAttribute('aria-pressed'), 'false')
@@ -289,6 +285,100 @@ test('restores each session’s file tabs and keeps resized DOCX pages within th
     assert.equal(await tabs.count(), 2)
     assert.deepEqual(errors, [])
   })
+})
+
+test('the independent Office viewer keeps all DOCX pages scrollable after resizing', {
+  timeout: 60_000,
+}, async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'velaros-docx-layout-'))
+  let browser
+  try {
+    // 与归档打包相同的生产模式。隔离 Bun 测试的 NODE_ENV，避免生成针对开发版 React 的 JSX。
+    await promisify(execFile)(
+      'node',
+      [
+        '--input-type=module',
+        '--eval',
+        `
+      import { buildOfficePreview } from './scripts/build/officePreview.mjs'
+      await buildOfficePreview(process.cwd(), process.argv[1])
+    `,
+        directory,
+      ],
+      {
+        cwd: fileURLToPath(new URL('../../../../../../', import.meta.url)),
+        env: { ...process.env, NODE_ENV: 'production' },
+      }
+    )
+    browser = await chromium.launch({ headless: true })
+    const page = await browser.newPage()
+    await page.route('https://office.test/preview/index.html', (route) =>
+      route.fulfill({ path: join(directory, 'index.html') })
+    )
+    await page.route('https://office.test/preview/preview.js', (route) =>
+      route.fulfill({ path: join(directory, 'preview.js') })
+    )
+    const errors = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.route('https://desktop.test/', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<iframe title="Office" style="width:1000px;height:700px" src="https://office.test/preview/index.html"></iframe>',
+      })
+    )
+    await page.goto('https://desktop.test/')
+    const frame = page.locator('iframe')
+    const preview = page.frameLocator('iframe')
+    await frame.evaluate(
+      (element, docx) => {
+        const buffer = Uint8Array.fromBase64(docx).buffer
+        element.contentWindow.postMessage(
+          {
+            type: 'velaros:office-preview',
+            kind: 'docx',
+            label: 'test.docx',
+            locale: 'en-US',
+            buffer,
+          },
+          'https://office.test',
+          [buffer]
+        )
+      },
+      await sampleDocx()
+    )
+    const viewer = preview.locator('.docx-fit-viewer')
+    await viewer.getByText('Third').waitFor({ timeout: 15000 })
+    assert.equal(await preview.locator('[part="toolbar"]').isVisible(), false)
+    for (const width of [1000, 1190, 980]) {
+      await frame.evaluate((element, width) => {
+        element.style.width = width + 'px'
+      }, width)
+      const sizes = await viewer.evaluate(async (el) => {
+        const measured = new Set()
+        for (let i = 0; i < 18; i++) {
+          await new Promise(requestAnimationFrame)
+          if (i < 4) continue
+          measured.add([el.clientWidth, el.scrollWidth, el.clientHeight, el.scrollHeight].join(','))
+        }
+        return [...measured]
+      })
+      assert.equal(sizes.length, 1)
+      const [clientWidth, scrollWidth, clientHeight, scrollHeight] = sizes[0].split(',').map(Number)
+      assert.equal(scrollWidth, clientWidth)
+      assert.ok(scrollHeight > clientHeight)
+    }
+    await viewer.evaluate((el) => {
+      el.scrollTop = el.scrollHeight
+    })
+    assert.ok(await viewer.evaluate((el) => el.scrollTop > 0))
+    assert.deepEqual(errors, [])
+  } finally {
+    try {
+      await browser?.close()
+    } finally {
+      await rm(directory, { recursive: true, force: true })
+    }
+  }
 })
 
 test('chat source links open the clean path, reveal the line again and color the C source', {
@@ -359,6 +449,45 @@ test('chat source links open the clean path, reveal the line again and color the
     await page.getByRole('link', { name: '项目第 54 行' }).click()
     await inView(54)
     assert.ok(await page.getByText('codeViewer.unsaved').isVisible())
+    assert.deepEqual(errors, [])
+  })
+})
+
+test('a file with competing previewers waits for a choice and retires a disabled default', {
+  timeout: 60000,
+}, async () => {
+  await withRendererBrowser(fileStageOptions(), async ({ page, url, errors }) => {
+    await page.goto(`${url}?conflict`)
+    const open = page.getByRole('button', { name: '/local/image.png', exact: true })
+    await open.click()
+    const choices = page.getByRole('group', { name: 'codeViewer.choosePreview' })
+    await choices.waitFor()
+    const reads = () => page.evaluate(() => window.fileStageProof.reads)
+    assert.deepEqual(await reads(), [])
+    assert.deepEqual(await choices.getByRole('button').allTextContents(), [
+      'fixture.preview',
+      'codeViewer.imagePreview',
+    ])
+    await choices.getByLabel('codeViewer.rememberPreview').check()
+    await choices.getByRole('button', { name: 'fixture.preview' }).click()
+    const preview = page.getByText('Fixture preview of image.png')
+    await preview.waitFor()
+    assert.deepEqual(await reads(), ['/local/image.png'])
+    await page.getByRole('tab', { selected: true }).press('Delete')
+    await open.click()
+    await preview.waitFor()
+    await page.evaluate(() =>
+      window.fileStageIpc.settings.publish(
+        [
+          { id: '@velaros-ai/skill-project', installed: true, enabled: true },
+          { id: 'fixture', installed: true, enabled: false },
+        ],
+        { kind: 'activation', id: 'fixture', enabled: false }
+      )
+    )
+    await page.getByRole('img', { name: 'image.png' }).waitFor()
+    assert.equal(await preview.count(), 0)
+    assert.equal(await choices.count(), 0)
     assert.deepEqual(errors, [])
   })
 })

@@ -242,7 +242,10 @@ test('招募、查看记忆及绑定成员开始会话', { timeout: 45000 }, asy
       const firstCard = await memberRows.first().boundingBox()
       const secondCard = await memberRows.last().boundingBox()
       assert(firstCard && secondCard && firstCard.y === secondCard.y && firstCard.x < secondCard.x)
-      assert(firstCard.width <= 320 && secondCard.width <= 320)
+      assert(
+        firstCard.width <= 320 && secondCard.width <= 320,
+        `${firstCard.width}px, ${secondCard.width}px`
+      )
       await capture(page, '我的成员.png')
 
       await page.setViewportSize({ width: 390, height: 844 })
@@ -252,7 +255,7 @@ test('招募、查看记忆及绑定成员开始会话', { timeout: 45000 }, asy
       const copy = page.getByRole('dialog', { name: '复制为新成员', exact: true })
       await copy.getByLabel('姓名', { exact: true }).fill('新成员')
       await copy.getByText('个性化设置', { exact: true }).click()
-      await copy.getByRole('searchbox').fill('资料')
+      await copy.getByRole('searchbox').fill('归档研究')
       await copy.getByRole('checkbox', { name: '资料整理' }).check()
       await capture(page, '复制成员.png')
       await copy.getByRole('button', { name: '创建成员' }).click()
@@ -264,7 +267,7 @@ test('招募、查看记忆及绑定成员开始会话', { timeout: 45000 }, asy
         created[1].id
       )
       await copied.getByRole('button', { name: '返回我的成员' }).click()
-      await search.fill('资料整理')
+      await search.fill('归档研究')
       assert.equal(await memberRows.count(), 2)
       await search.fill('')
       await page.getByRole('button', { name: '与江禾对话', exact: true }).click()

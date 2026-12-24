@@ -1,0 +1,22 @@
+import type { DesktopFeature } from '@velaros/ipc'
+
+/** ID 来自发行清单。Lite / Pro 的默认选择由宿主目录决定。 */
+export const DesktopFeatureIds = {
+  tasks: 'scheduled-tasks',
+  people: 'people',
+  memory: 'memory',
+  openApi: 'open-api',
+  visualization: 'visualization',
+  feedback: '@velaros-ai/skill-problem-feedback',
+  project: '@velaros-ai/skill-project',
+  browser: '@velaros-ai/skill-browser',
+  office: '@velaros-ai/skill-office',
+} as const
+
+export function isFeatureEnabled(feature: DesktopFeature): boolean {
+  return feature.installed && feature.enabled !== false
+}
+
+export function hasEnabledFeature(features: readonly DesktopFeature[], id: string): boolean {
+  return features.some((feature) => feature.id === id && isFeatureEnabled(feature))
+}

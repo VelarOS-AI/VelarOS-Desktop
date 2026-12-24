@@ -36,7 +36,11 @@ void describe('conversation localization host contract', () => {
   })
 
   void test('layers Desktop product copy over the shared catalog', () => {
-    assert.equal(readMessage('en-US', 'chat.placeholder'), 'Ask VelarOS Desktop…')
+    for (const locale of ['zh-CN', 'en-US'] as const) {
+      assert.equal(readMessage(locale, 'account.profileDesktopVersion'), 'VelarOS')
+      assert.equal(readMessage(locale, 'account.profileSoftwareAccess'), 'VelarOS')
+    }
+    assert.equal(readMessage('en-US', 'chat.placeholder'), 'Ask VelarOS…')
     assert.equal(readMessage('zh-CN', 'status.completed'), '本次执行已结束')
   })
 

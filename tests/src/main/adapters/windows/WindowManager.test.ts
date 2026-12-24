@@ -15,6 +15,7 @@ let quitRequests = 0
 const PrimaryDisplay = { id: 1, workArea: { x: 0, y: 0, width: 2300, height: 1000 } }
 let displays = [PrimaryDisplay]
 const guests: TestGuest[] = []
+const externalUrls: string[] = []
 let guestAttachment: Nullable<{ entered(): void; ready: Promise<void> }> = null
 
 class TestGuest extends EventEmitter {
@@ -39,11 +40,12 @@ class TestGuest extends EventEmitter {
 }
 
 class TestWindow extends EventEmitter {
+  public handleOpen?: Parameters<Electron.WebContents['setWindowOpenHandler']>[0]
   public readonly id: number
   public readonly webContents: EventEmitter & {
     id: number
     executeJavaScript(expression: string): Promise<void>
-    setWindowOpenHandler(): void
+    setWindowOpenHandler: Electron.WebContents['setWindowOpenHandler']
   }
   public guest: Nullable<TestGuest> = null
   public focusCount = 0
@@ -60,7 +62,9 @@ class TestWindow extends EventEmitter {
         if (navigationFailure) throw navigationFailure
         this.expressions.push(expression)
       },
-      setWindowOpenHandler: (): void => {},
+      setWindowOpenHandler: (handler: NonNullable<TestWindow['handleOpen']>): void => {
+        this.handleOpen = handler
+      },
     })
     created.push(this)
   }
@@ -194,7 +198,11 @@ void mock.module('electron', () => ({
       displays.find(({ workArea }) => x >= workArea.x && x < workArea.x + workArea.width) ??
       displays[0],
   },
-  shell: {},
+  shell: {
+    openExternal: async (url: string) => {
+      externalUrls.push(url)
+    },
+  },
   dialog: {},
   ipcMain: {},
 }))
@@ -208,6 +216,7 @@ function fixture(): InstanceType<typeof WindowManager> {
   for (const window of created) window.destroy()
   created.length = 0
   guests.length = 0
+  externalUrls.length = 0
   guestAttachment = null
   loadFailure = null
   navigationFailure = null
@@ -222,6 +231,38 @@ async function closeRemainingWindows(manager: InstanceType<typeof WindowManager>
   shuttingDown = true
   await manager.closeAllWindows()
 }
+
+test('closing browser windows during page creation rejects pending work while Desktop still opens system links', async () => {
+  const manager = fixture()
+  await manager.createMainWindow()
+  const entered = Promise.withResolvers<void>()
+  const ready = Promise.withResolvers<void>()
+  guestAttachment = { entered: entered.resolve, ready: ready.promise }
+  const showing = manager.browserPages.show('pending')
+  const panel = manager.browserPages.showPanel('pending', 'artifacts')
+  await entered.promise
+  const closing = manager.browserPages.closeAll()
+  assert.equal(created[1]!.isDestroyed(), true)
+  ready.resolve()
+  await Promise.all([
+    closing,
+    assert.rejects(showing, { code: 'CLOSED' }),
+    assert.rejects(panel, { code: 'CLOSED' }),
+  ])
+  assert.equal(guests.length, 0)
+  const url = 'https://example.com/help'
+  const response = created[0]!.handleOpen!({
+    url,
+    frameName: '_blank',
+    features: '',
+    disposition: 'new-window',
+    referrer: { url: '', policy: 'default' },
+  })
+  assert.equal(response.action, 'deny')
+  assert.deepEqual(externalUrls, [url])
+  assert.deepEqual(TestWindow.getAllWindows(), [created[0]])
+  await closeRemainingWindows(manager)
+})
 
 test('the browser centers on Desktop on its display when first opened', async () => {
   const manager = fixture()
@@ -240,6 +281,31 @@ test('the browser centers on Desktop on its display when first opened', async ()
   assert.equal(manager.browserPages.get('session')?.webContents, page)
   assert.deepEqual(browser.getBounds(), { x: -1500, y: 200, width: 880, height: 640 })
   await closeRemainingWindows(manager)
+})
+
+test('stopping the browser also waits for a guest already closing as its session leaves', async () => {
+  const manager = fixture()
+  await manager.browserPages.show('leaving')
+  const window = created[0]!
+  const guest = window.guest!
+  // Electron 的宿主窗口可先发出 closed，网页稍后才发出 destroyed。
+  window.guest = null
+  const leaving = manager.browserPages.close('leaving')
+  assert.equal(window.isDestroyed(), true)
+  assert.equal(guest.isDestroyed(), false)
+  let stopped = false
+  const closing = manager.browserPages.closeAll().then(() => {
+    stopped = true
+  })
+  try {
+    await new Promise<void>((done) => setImmediate(done))
+    assert.equal(stopped, false)
+  } finally {
+    guest.destroy()
+    await Promise.all([leaving, closing])
+    await closeRemainingWindows(manager)
+  }
+  assert.equal(stopped, true)
 })
 
 test('a failed main-window load releases registration so the next focus creates a usable window', async () => {

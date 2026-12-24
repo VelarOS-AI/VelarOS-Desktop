@@ -14,7 +14,7 @@ const LAYERS = new Set([
   'infrastructure',
   'utils',
 ])
-const ADAPTERS = new Set(['ipc', 'hooks', 'windows'])
+const ADAPTERS = new Set(['ipc', 'hooks', 'windows', 'publicApi'])
 const INFRASTRUCTURE = new Set(['native', 'storage'])
 const BOOTSTRAP = new Set(['assembly', 'runtime'])
 const APPLICATION = new Set(['runtime', 'state', 'services'])
@@ -108,7 +108,7 @@ export function findMainRuntimeBoundaryViolations(sources) {
     )
       errors.push(`${path}: bootstrap 只保留统一 IPC 入口及 assembly、runtime`)
     if (layer === 'adapters' && (parts.length !== 3 || !ADAPTERS.has(parts[1])))
-      errors.push(`${path}: adapter 必须归入 ipc、hooks 或 windows`)
+      errors.push(`${path}: adapter 必须归入 ${[...ADAPTERS].join('、')}`)
     if (
       layer === 'infrastructure' &&
       parts.length !== 2 &&

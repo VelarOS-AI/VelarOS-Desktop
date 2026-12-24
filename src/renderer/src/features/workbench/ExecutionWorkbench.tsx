@@ -13,6 +13,9 @@ import { ChatDebugSplitSurface } from '@/features/chat/surfaces/ChatDebugSplitSu
 import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
 import { ChatWorkspaceStageChrome } from '@/features/chat/surfaces/ChatWorkspaceStageChrome'
 import type { ChatWorkspaceStageActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
+import { DesktopFeatureIds } from '@/features/features/featureAvailability'
+import { useFeatureEnabled } from '@/features/features/useFeatureCatalog'
+import { featureCatalogStore } from '@/features/features/featureCatalogStore'
 import { getDisplayedChatSession } from '@/hooks/chat/runtime/models/chatStore'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
@@ -79,11 +82,20 @@ function WritableExecutionWorkbench({
   const { locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const projects = resources?.projectRoots ?? []
   const projectRoot = resources?.activeProjectRoot ?? null
+  const browserEnabled = useFeatureEnabled(DesktopFeatureIds.browser)
   const openBrowser = useCallback(
     async (url: string): Promise<void> => {
+      if (!browserEnabled || !featureCatalogStore.isEnabled(DesktopFeatureIds.browser)) {
+        if (/^https?:\/\//iu.test(url)) window.open(url, '_blank', 'noopener,noreferrer')
+        return
+      }
       try {
         Result.unwrap(await rendererIpc.browser.enterBrowserSite(session.id, url))
-        Result.unwrap(await rendererIpc.browser.showSessionWindow(session.id))
+        if (
+          getDisplayedChatSession().id === session.id &&
+          featureCatalogStore.isEnabled(DesktopFeatureIds.browser)
+        )
+          Result.unwrap(await rendererIpc.browser.showSessionWindow(session.id))
       } catch (error) {
         Log.tag('Workbench').caught('打开网页失败', error)
         if (getDisplayedChatSession().id === session.id)
@@ -93,7 +105,7 @@ function WritableExecutionWorkbench({
           })
       }
     },
-    [locale, messageLatest, session.id, tLatest]
+    [browserEnabled, locale, messageLatest, session.id, tLatest]
   )
   const renderChat = (actions: ChatWorkspaceStageActions): ReactElement => (
     <ChatSessionPaneSurface
@@ -108,17 +120,23 @@ function WritableExecutionWorkbench({
       conversationRefreshKey={`${conversationRefreshKey}:${session.id}`}
       followLocked={conversation.followLocked}
       isLanding={conversation.isLanding}
+      projectBound={projects.length > 0}
       scrollRef={conversation.scrollRef}
       sessionId={session.id}
       onOpenBrowserLink={openBrowser}
       onOpenProjectPath={actions.onOpenProjectPath}
       selectedWorkerThreadId={actions.selectedWorkerThreadId}
       onOpenWorkerThread={actions.onOpenWorkerThread}
-      onOpenFileChange={async (entry: FileChangeSummaryListEntry) => {
-        const root = entry.rootPath
-        if (root && root !== projectRoot && !(await onSelectFileProject(root))) return
-        if (getDisplayedChatSession().id === session.id) await actions.onOpenFileChange?.(entry)
-      }}
+      onOpenFileChange={
+        actions.onOpenFileChange
+          ? async (entry: FileChangeSummaryListEntry) => {
+              const root = entry.rootPath
+              if (root && root !== projectRoot && !(await onSelectFileProject(root))) return
+              if (getDisplayedChatSession().id === session.id)
+                await actions.onOpenFileChange?.(entry)
+            }
+          : undefined
+      }
       onReviewFileChanges={actions.onReviewFileChanges}
       onFollowLockedChange={conversation.setFollowLocked}
     />

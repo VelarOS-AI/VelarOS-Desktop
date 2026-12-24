@@ -4,9 +4,11 @@ type SoftwareReleaseArtifactRole = 'installer' | 'update-package' | 'update-meta
 
 type SoftwareReleaseSignatureStatus = 'unsigned' | 'signed' | 'notarized' | 'verified'
 
+export type DesktopUpdateProfile = 'lite' | 'pro'
+
 export interface CurrentSoftwareReleaseArtifact {
   readonly id: string
-  readonly softwareProduct: 'desktop'
+  readonly softwareProduct: 'desktop' | 'desktop-lite'
   readonly artifactRole: SoftwareReleaseArtifactRole
   readonly format: string
   readonly version: string
@@ -29,6 +31,7 @@ export interface SoftwareReleaseDownload {
 
 export interface CurrentSoftwareReleaseCatalog {
   readonly product: 'desktop'
+  readonly profile?: DesktopUpdateProfile
   readonly channel: string
   readonly updatePolicy: DesktopUpdatePolicy
   readonly artifacts: readonly CurrentSoftwareReleaseArtifact[]

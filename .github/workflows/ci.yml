@@ -15,12 +15,16 @@ concurrency:
 
 jobs:
   check:
-    name: Five minute quality gate (${{ matrix.scope }})
+    name: Five minute quality gate (${{ matrix.runner }}, ${{ matrix.scope }})
     strategy:
       fail-fast: false
       matrix:
         scope: [source, tests]
-    runs-on: ubuntu-22.04
+        runner: [ubuntu-22.04]
+        include:
+          - { runner: macos-26, scope: native }
+          - { runner: windows-2022, scope: native }
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 5
     env:
       CI: 'true'
@@ -28,6 +32,9 @@ jobs:
       NODE_AUTH_TOKEN: ${{ github.token }}
       GH_TOKEN: ${{ github.token }}
     steps:
+      - name: Preserve archive source bytes on Windows
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -46,4 +53,17 @@ jobs:
         if: matrix.scope == 'tests'
         run: bun x --no-install playwright install --with-deps chromium
       - name: Check source and run isolated regressions once
+        if: matrix.scope != 'native'
         run: bun run check -- --scope ${{ matrix.scope }}
+      - name: Exercise native Feature installs and core reuse
+        if: matrix.scope == 'native'
+        run: >-
+          bun run test --
+          tests/src/main/infrastructure/storage/FeatureImport.test.ts
+          tests/src/main/infrastructure/storage/FeatureStoragePaths.test.ts
+          tests/src/main/infrastructure/storage/RuntimeSeed.test.ts
+          tests/src/main/infrastructure/storage/DesktopFeatureProfile.test.ts
+          tests/scripts/publishing/portableFeatureSkill.test.mjs
+      - name: Share the author Skill and install its example across editions
+        if: matrix.scope == 'native'
+        run: bun test ./tests/src/main/application/services/FeatureService.test.ts -t '分享开发 Skill|目录作者包'

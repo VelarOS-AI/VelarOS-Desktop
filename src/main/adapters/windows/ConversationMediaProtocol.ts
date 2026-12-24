@@ -12,6 +12,7 @@ const AssetPath = /^\/([a-f0-9]{32})\/([a-f0-9-]{36}\.(?:png|jpe?g|webp|gif|mp4|
 export function registerConversationMedia(): void {
   protocol.registerSchemesAsPrivileged([
     { scheme: Scheme, privileges: { standard: true, secure: true, stream: true } },
+    { scheme: 'velaros-feature', privileges: { standard: true, secure: true } },
   ])
 }
 

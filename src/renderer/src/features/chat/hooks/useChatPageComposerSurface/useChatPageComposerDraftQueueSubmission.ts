@@ -8,7 +8,8 @@ import { useLatest, useMemoizedFn } from 'ahooks'
 
 import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
-import { useFeatureCatalog } from '@/features/features/useFeatureCatalog'
+import { DesktopFeatureIds, hasEnabledFeature } from '@/features/features/featureAvailability'
+import { useLocalizedFeatureCatalog } from '@/features/features/useLocalizedFeatureCatalog'
 import { useWidgetPromptBridge } from '@/hooks/chat/bridges/useWidgetPromptBridge'
 import { submitWidgetPrompt } from '@/hooks/chat/bridges/widgetPromptSubmission.pure'
 import { useChatComposerDraftState } from '@/hooks/chat/composer/useChatComposerDraftState'
@@ -31,7 +32,7 @@ import { createPreflightDecisionPendingMessage } from './pendingPreflightDecisio
 import { useChatPageComposerDraftInteractions } from './useChatPageComposerDraftInteractions'
 
 export interface UseChatPageComposerDraftQueueSubmissionReturn {
-  featureCatalog: Nullable<ReturnType<typeof useFeatureCatalog>>
+  featureCatalog: Nullable<ReturnType<typeof useLocalizedFeatureCatalog>>
   composerDraft: ReturnType<typeof useChatComposerDraftState> & {
     scopeKey: string
   }
@@ -64,7 +65,7 @@ export function useChatPageComposerDraftQueueSubmission({
   setSessionModelSelection,
   validateBeforeSend,
 }: UseChatPageComposerSurfaceParams): UseChatPageComposerDraftQueueSubmissionReturn {
-  const featureCatalog = useFeatureCatalog()
+  const featureCatalog = useLocalizedFeatureCatalog()
   const composerDraftScopeKey = currentSession.id
 
   // 单一交互状态：run 推进（流式/运行中）与等待交互互斥，不再各自组合原始信号。
@@ -203,27 +204,30 @@ export function useChatPageComposerDraftQueueSubmission({
   })
   const queuedDrafts = queuedComposerDrafts.drafts
 
-  useWidgetPromptBridge((prompt) => {
-    void submitWidgetPrompt({
-      draft: {
-        value: prompt,
-        files: [],
-        browserElementSelections: [],
-        virtualPasteReferences: [],
-        thinkingDepth: draft.thinkingDepth,
-        features: draft.features,
-        goalMode: draft.goalMode,
-      },
-      delivery: isAwaitingInteraction || runtime.status === 'stopping' ? 'paused' : 'current',
-      queue: queuedComposerDrafts,
-      submit: (item) =>
-        submitComposerDraft({
-          ...item,
-          input: item.value,
-          isGuidance: canQueueComposerDraft,
-        }),
-    })
-  })
+  useWidgetPromptBridge(
+    hasEnabledFeature(featureCatalog.features, DesktopFeatureIds.visualization),
+    (prompt) => {
+      void submitWidgetPrompt({
+        draft: {
+          value: prompt,
+          files: [],
+          browserElementSelections: [],
+          virtualPasteReferences: [],
+          thinkingDepth: draft.thinkingDepth,
+          features: draft.features,
+          goalMode: draft.goalMode,
+        },
+        delivery: isAwaitingInteraction || runtime.status === 'stopping' ? 'paused' : 'current',
+        queue: queuedComposerDrafts,
+        submit: (item) =>
+          submitComposerDraft({
+            ...item,
+            input: item.value,
+            isGuidance: canQueueComposerDraft,
+          }),
+      })
+    }
+  )
 
   const { guideQueuedComposerDraft, handleSend } = useChatPageComposerDraftInteractions({
     draft,

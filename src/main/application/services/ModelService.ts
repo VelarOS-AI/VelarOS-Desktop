@@ -28,7 +28,7 @@ class ModelService {
   constructor(private readonly options: ModelServiceOptions) {
     options.providerModelCatalogService.setAttribution({
       referer: new URL(options.websiteOrigin).origin,
-      title: 'VelarOS Desktop',
+      title: 'VelarOS',
     })
   }
 

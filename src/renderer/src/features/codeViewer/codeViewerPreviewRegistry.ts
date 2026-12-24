@@ -6,7 +6,7 @@
  */
 import type { ComponentType, ReactElement } from 'react'
 
-import { toNullable } from '@velaros-ai/velaros/core'
+import type { MessageKey } from '@/i18n/messages/index'
 
 import { imagePreviewRenderer } from './image/imagePreviewRenderer'
 import { officePreviewRenderer } from './office/officePreviewRenderer'
@@ -21,6 +21,8 @@ export interface CodeViewerPreviewRendererProps {
 export interface CodeViewerPreviewRenderer {
   /** 渲染器 id（预览选项卡上持久引用）。 */
   id: string
+  labelKey: MessageKey
+  featureId?: string
   /** 命中的小写扩展名集合（不带点）。 */
   extensions: readonly string[]
   /** 扩展名未命中时的 mediaType 兜底判定（可选）。 */
@@ -31,26 +33,32 @@ export interface CodeViewerPreviewRenderer {
   component: ComponentType<CodeViewerPreviewRendererProps>
 }
 
-const PreviewRenderers: readonly CodeViewerPreviewRenderer[] = [
-  officePreviewRenderer,
+export const previewRenderers: readonly CodeViewerPreviewRenderer[] = [
   imagePreviewRenderer,
+  officePreviewRenderer,
 ]
 
-/** 按扩展名（首选）/ mediaType（兜底）解析命中的渲染器；未命中返回 null。 */
-export function resolveCodeViewerPreviewRenderer(
+/** 返回最高匹配层的全部提供者，允许此前为该类型选定且仍匹配的提供者优先。 */
+export function resolvePreviewCandidates(
   path: string,
-  mediaType = ''
-): Nullable<CodeViewerPreviewRenderer> {
+  mediaType: string,
+  renderers: readonly CodeViewerPreviewRenderer[],
+  defaults: Readonly<Record<string, string>> = {}
+) {
   const extension = fileExtensionOfPath(path)
-  const normalizedMediaType = mediaType.trim().toLowerCase()
-
-  return toNullable(
-    PreviewRenderers.find((renderer) => renderer.extensions.includes(extension)) ??
-      PreviewRenderers.find((renderer) => renderer.matchesMediaType?.(normalizedMediaType))
-  )
-}
-
-/** 按 id 取回渲染器（预览选项卡渲染时用）。 */
-export function getCodeViewerPreviewRenderer(id: string): Nullable<CodeViewerPreviewRenderer> {
-  return toNullable(PreviewRenderers.find((renderer) => renderer.id === id))
+  const mime = (mediaType.split(';')[0] ?? '').trim().toLowerCase()
+  const extKey = `ext:${extension}`
+  const mimeKey = `mime:${mime}`
+  const byExtension = extension
+    ? renderers.filter((item) => item.extensions.includes(extension))
+    : []
+  const byMime = mime ? renderers.filter((item) => item.matchesMediaType?.(mime)) : []
+  const matches = [...new Set([...byExtension, ...byMime])]
+  const preferred =
+    matches.find((item) => item.id === defaults[extKey]) ??
+    byMime.find((item) => item.id === defaults[mimeKey])
+  const candidates = byExtension.length ? byExtension : byMime
+  if (preferred && !candidates.includes(preferred)) candidates.push(preferred)
+  candidates.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  return { candidates, preferred, typeKey: byExtension.length ? extKey : mimeKey }
 }

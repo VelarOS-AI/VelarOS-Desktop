@@ -4,13 +4,14 @@ import { createServer } from 'node:http'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
-import { app, BrowserWindow } from 'electron'
-
-import { createElectronBrowserRuntime } from '@velaros-ai/capabilities/browser/electron'
+import { app, BrowserWindow, session } from 'electron'
 
 import { createBrowserIpc } from '../../../../../../src/main/adapters/ipc/BrowserIpc'
 import { BrowserSessionWindows } from '../../../../../../src/main/adapters/windows/BrowserSessionWindows'
-import { BrowserService } from '../../../../../../src/main/application/services/BrowserService'
+import { SessionPermissionService } from '../../../../../../src/main/application/services/SessionPermissionService'
+import { assembleBrowser } from '../../../../../../src/main/bootstrap/assembly/browser'
+import { SharedBrowserPartition } from '../../../../../../src/shared/browser/browserPartition'
+import { TestFeatureActivation } from '../../../../../fixtures/builtinFeatures'
 
 const [, , directory, preload, origin] = process.argv
 app.setPath('userData', join(directory, 'electron'))
@@ -66,12 +67,25 @@ async function run() {
       return window
     },
   })
-  const browser = new BrowserService({
-    pages, createRuntime: callbacks => createElectronBrowserRuntime(callbacks),
-    siteWorkspacePath: url => join(directory, 'sites', new URL(url).host.replace(':', '_')),
-    userScriptsPath: join(directory, 'scripts'), searchEngine: () => 'bing',
+  const featureId = '@velaros-ai/skill-browser'
+  const activation = new TestFeatureActivation(featureId)
+  const features = Object.assign(activation, {
+    resourceRoot: id => id === 'browser' && activation.isEnabled(featureId) ? directory : null,
+    subscribe: () => () => {},
   })
-  const releaseIpc = createBrowserIpc({ browser }).register()
+  const permissions = new SessionPermissionService({ admitRendererPermission: () => false })
+  const partition = session.fromPartition(SharedBrowserPartition)
+  permissions.installBrowserSession(partition)
+  const baselineDownloadListeners = partition.listenerCount('will-download')
+  const host = assembleBrowser({
+    features,
+    pages,
+    sessionPermissions: permissions,
+    configService: { browserConfig: { searchEngine: 'bing' } },
+  })
+  await host.start()
+  const browser = host.require()
+  const releaseIpc = createBrowserIpc(host).register()
   const releaseChanges = browser.onSiteChanged(id => reportedUrls.push(browser.getSessionState(id).url))
   try {
     process.stdout.write('OPEN_WINDOW\n')
@@ -155,11 +169,38 @@ async function run() {
     await enter('/after-reload')
     assert.equal(reportedUrls.includes('about:blank'), false)
     assert.deepEqual(rendererErrors, [])
+    const oldPort = browser.conversation('integration').port(new AbortController().signal)
+    await browser.showPanelWindow('integration', 'artifacts')
+    assert.equal(windows.length, 2)
+    const lastGuestId = contents.id
+    assert.ok(partition.listenerCount('will-download') > baselineDownloadListeners)
+    await activation.set(featureId, false)
+    assert.ok(windows.every(win => win.isDestroyed()))
+    assert.equal(contents.isDestroyed(), true)
+    assert.equal(pages.get('integration'), null)
+    assert.equal(partition.listenerCount('will-download'), baselineDownloadListeners)
+    assert.throws(() => host.require(), { code: 'UNAVAILABLE' })
+    await assert.rejects(oldPort.enterSite(`${site}/disabled`), { code: 'UNAVAILABLE' })
+    await assert.rejects(browser.showSessionWindow('integration'), { code: 'UNAVAILABLE' })
+    await activation.set(featureId, true)
+    await assert.rejects(oldPort.enterSite(`${site}/stale`), { code: 'UNAVAILABLE' })
+    const reopened = host.require()
+    assert.equal(reopened.getSite('integration'), null)
+    await reopened.showSessionWindow('integration')
+    await reopened.enterSite('integration', `${site}/enabled`)
+    const restored = await pages.ensure('integration')
+    assert.notEqual(restored.id, lastGuestId)
+    assert.equal(restored.getURL(), `${site}/enabled`)
+    assert.equal(requests.some(path => path === '/stale' || path === '/disabled'), false)
+    await host.close()
+    assert.ok(windows.every(win => win.isDestroyed()))
+    assert.equal(partition.listenerCount('will-download'), baselineDownloadListeners)
     process.stdout.write('BROWSER_WINDOW_INTEGRATION_PASS\n')
   } finally {
     releaseIpc()
     releaseChanges()
-    await browser.close()
+    await host.close()
+    permissions.dispose()
     await new Promise(resolve => server.close(resolve))
     app.quit()
   }

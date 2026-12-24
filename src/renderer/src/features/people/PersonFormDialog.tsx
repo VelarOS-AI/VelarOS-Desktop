@@ -11,7 +11,8 @@ import { Select } from '@velaros-ai/ui/primitives/forms/Select'
 import { Textarea } from '@velaros-ai/ui/primitives/forms/Textarea'
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
 
-import { useFeatureCatalog } from '@/features/features/useFeatureCatalog'
+import { isFeatureEnabled } from '@/features/features/featureAvailability'
+import { useLocalizedFeatureCatalog } from '@/features/features/useLocalizedFeatureCatalog'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
 import { rendererIpc } from '@/ipc'
@@ -56,7 +57,7 @@ export function PersonFormDialog({
     template.configuration.capabilities
   )
   const [expanded, setExpanded] = useState(false)
-  const catalog = useFeatureCatalog(editing || expanded)
+  const catalog = useLocalizedFeatureCatalog(editing || expanded)
   const model = usePersonMutation(onSaved)
   const save = () => {
     const options = { name: name.trim(), responseStyle, capabilities }
@@ -77,15 +78,18 @@ export function PersonFormDialog({
         : rendererIpc.people.createPerson({ ...creation, templateId: template.id })
     )
   }
-  const choices = catalog.features.filter((feature) => feature.installed)
-  const missing = template.configuration.capabilities.filter(
-    (id) => !choices.some((feature) => feature.id === id)
+  const choices = catalog.features.filter(
+    (feature) => !!feature.generation && isFeatureEnabled(feature)
   )
+  const byId = new Map(catalog.features.map((feature) => [feature.id, feature]))
+  const missing = template.configuration.capabilities.filter((id) => !byId.get(id)?.installed)
   const query = filter.trim().toLocaleLowerCase(locale)
   const results = [
-    ...choices.map(({ id, name }) => ({ id, name })),
-    ...missing.map((id) => ({ id, name: id })),
-  ].filter(({ id, name }) => [id, name].join(' ').toLocaleLowerCase(locale).includes(query))
+    ...choices.map(({ id, text }) => ({ id, ...text })),
+    ...missing.map((id) => ({ id, ...(byId.get(id)?.text ?? { name: id, description: '' }) })),
+  ].filter(({ id, name, description }) =>
+    [id, name, description].join(' ').toLocaleLowerCase(locale).includes(query)
+  )
 
   const options = (
     <div className={cx('options')}>

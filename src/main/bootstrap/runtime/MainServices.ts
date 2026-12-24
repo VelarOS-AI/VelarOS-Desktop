@@ -33,7 +33,9 @@ export class MainServices implements ApplicationServices {
   private readonly ipcRegistry: IpcRegistryApi
   private releaseIpc?: () => void
   private releaseUpdateListeners?: () => void
-  /** Hook 入口常驻但锁定；只有 Cloud 实时验证通过后才启用调度、Hook 操作与 agent 执行。 */
+  private releaseActivation?: () => void
+  private readonly releaseAccountSession: () => void
+  /** 调试 Hook 的账号生命周期独立于本机计划与基础会话。 */
   private readonly accountRuntime: AccountRuntimeApi
   private closing?: Promise<void>
   private readonly startup = new MainServiceWarmup()
@@ -44,6 +46,10 @@ export class MainServices implements ApplicationServices {
     private readonly closeWindows: () => Promise<void>
   ) {
     this.ipcRegistry = createApplicationIpcRegistry(this.services)
+    // API 停用时已有授权仍在磁盘上，退出或换号必须同样撤销。
+    this.releaseAccountSession = this.services.cloudAccountService.subscribeSessionEnded(() =>
+      this.services.publicApiGrants.clearSession()
+    )
     this.accountRuntime = createAccountRuntime({
       access: sessionAccess,
       ingress: this.services.velarHookHttpServer,
@@ -87,13 +93,38 @@ export class MainServices implements ApplicationServices {
       // 必须在创建主窗口前确认应用私有凭据目录可用，避免带着不可持久化的登录态运行。
       () => this.services.cloudAccountService.ensureCredentialStorageAccess(),
       () => this.services.productAnalyticsConsent.start(),
-      // Hook localhost 入口常驻以返回清晰登录提示；调度和操作能力仍只在认证后恢复。
+      () => this.startBuiltinServices(),
+      // Hook localhost 入口常驻以返回清晰登录提示。
       () => this.accountRuntime.start(),
-      () =>
-        this.services.scheduledTasks.start().catch((error) => {
-          this.log.caught('定时任务启动失败', error)
-        }),
     ])
+  }
+
+  private async startBuiltinServices(): Promise<void> {
+    const { features, scheduledTasks, publicApi } = this.services
+    const activate = async (id: string, enabled: boolean): Promise<void> => {
+      if (id === 'scheduled-tasks') {
+        if (enabled) await scheduledTasks.start()
+        else scheduledTasks.suspend()
+      } else if (id === 'open-api') {
+        if (enabled) await publicApi.start()
+        else await publicApi.stop()
+      }
+    }
+    this.releaseActivation = features.subscribeActivation(activate)
+    try {
+      await this.services.browserService.start()
+    } catch (error) {
+      this.log.caught('浏览器运行时启动失败', error)
+    }
+    // 外部应用可能只持有暂停授权，公布地址前先恢复本机计划，不依赖首次列表请求。
+    for (const id of ['scheduled-tasks', 'open-api']) {
+      if (this.startup.isStopping || !features.isEnabled(id)) continue
+      try {
+        await activate(id, true)
+      } catch (error) {
+        this.log.caught(`内置服务 ${id} 启动失败`, error)
+      }
+    }
   }
 
   private startUpdates(): void {
@@ -115,6 +146,9 @@ export class MainServices implements ApplicationServices {
     this.releaseIpc = this.ipcRegistry.register()
     // beforeunload 的同步落盘仍使用 IPC；窗口关闭完成后再释放通道。
     app.once('will-quit', this.releaseIpc)
+    void this.services.features.prepareBundled().catch((error) => {
+      this.log.caught('内置功能安装介质预热失败', error)
+    })
   }
 
   /** 先关闭执行入口，再按依赖顺序收束与落盘；全部步骤共享一个退出回执。 */
@@ -129,6 +163,9 @@ export class MainServices implements ApplicationServices {
 
   private async disposeServices(): Promise<void> {
     const stoppedWarmup = this.startup.stop()
+    this.releaseActivation?.()
+    this.services.featureAccess.close()
+    const closedPublicApi = Promise.allSettled([this.services.publicApi.stop()])
     this.releaseUpdateListeners?.()
     // 应用退出立即永久封闭聊天准入；先观察回执，按依赖顺序收取关闭结果。
     this.services.hookBridge.close()
@@ -142,9 +179,11 @@ export class MainServices implements ApplicationServices {
     const closedEnvironment = Promise.allSettled([shellEnvironment.dispose()])
     const closedConsent = Promise.allSettled([this.services.productAnalyticsConsent.dispose()])
     const closedScheduled = Promise.allSettled([this.services.scheduledTasks.close()])
+    const closedBrowser = Promise.allSettled([this.services.browserService.close()])
     this.accountRuntime.dispose()
     const shutdown = createMainServiceShutdown([
       { name: '初始化收尾', dispose: () => stoppedWarmup },
+      { name: '开放 API', dispose: () => unwrapCloseReceipt(closedPublicApi) },
       {
         name: '命令环境',
         dispose: () => unwrapCloseReceipt(closedEnvironment),
@@ -170,8 +209,7 @@ export class MainServices implements ApplicationServices {
       // 聊天会话关停后不再有新命令，这时停掉全部后台进程。
       { name: 'Feature 安装', dispose: () => this.services.features.dispose() },
       { name: '后台命令', dispose: () => this.services.shellHosts.dispose() },
-      // 聊天会话关停后释放浏览器运行时与受控页面。
-      { name: '浏览器运行时', dispose: () => this.services.browserService.close() },
+      { name: '浏览器运行时', dispose: () => unwrapCloseReceipt(closedBrowser) },
       {
         name: '辅助模型任务',
         dispose: () => unwrapCloseReceipt(closedAssistance),
@@ -195,7 +233,11 @@ export class MainServices implements ApplicationServices {
         dispose: () => this.services.cloudAccountService.flushProductAnalytics(true),
       },
     ])
-    await shutdown()
+    try {
+      await shutdown()
+    } finally {
+      this.releaseAccountSession()
+    }
   }
 }
 

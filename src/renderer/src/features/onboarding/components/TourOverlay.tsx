@@ -171,8 +171,6 @@ export function TourOverlay({
   const activeStageStepIndex = activeStage?.stepIds.indexOf(step.id) ?? -1
   const isLastStageStep = !!activeStage && activeStageStepIndex === activeStage.stepIds.length - 1
   const showPrevious = activeStage ? activeStageStepIndex > 0 : stepNumber > 1
-  const displayStepNumber = activeStage ? activeStageStepIndex + 1 : stepNumber
-  const displayTotalSteps = activeStage ? activeStage.stepIds.length : totalSteps
   const showStepProgress = stages.length === 0 || !!activeStage
   const anchorScrollBlock = step.anchorId ? getTourAnchorScrollBlock(step.anchorId) : 'nearest'
 
@@ -392,8 +390,8 @@ export function TourOverlay({
   const ctaLabel = isLastStageStep
     ? t('tour.returnToStageMenu')
     : t(step.ctaKey ?? (stepNumber >= totalSteps ? 'tour.finishCta' : 'tour.next'))
-  const useContinuousProgress = displayTotalSteps > SegmentedProgressLimit
-  const progressPercent = Math.min(100, Math.max(0, (displayStepNumber / displayTotalSteps) * 100))
+  const useContinuousProgress = totalSteps > SegmentedProgressLimit
+  const progressPercent = Math.min(100, Math.max(0, (stepNumber / totalSteps) * 100))
 
   const handleNext = (): void => {
     advanceOnce()
@@ -458,14 +456,14 @@ export function TourOverlay({
         )}
 
         <span className={styles.ghostNumber} aria-hidden>
-          {String(displayStepNumber).padStart(2, '0')}
+          {String(stepNumber).padStart(2, '0')}
         </span>
 
         {!isStageMenu && showStepProgress && (
           <div className={styles.badge}>
             {t('tour.stepCounter', {
-              current: displayStepNumber,
-              total: displayTotalSteps,
+              current: stepNumber,
+              total: totalSteps,
             })}
           </div>
         )}
@@ -549,13 +547,13 @@ export function TourOverlay({
                 <span className={styles.progressFill} style={{ width: `${progressPercent}%` }} />
               </span>
             ) : (
-              Array.from({ length: displayTotalSteps }, (_, index) => (
+              Array.from({ length: totalSteps }, (_, index) => (
                 <span
                   key={index}
                   className={cx(
                     'dot',
-                    index < displayStepNumber - 1 && 'dotDone',
-                    index === displayStepNumber - 1 && 'dotCurrent'
+                    index < stepNumber - 1 && 'dotDone',
+                    index === stepNumber - 1 && 'dotCurrent'
                   )}
                 />
               ))

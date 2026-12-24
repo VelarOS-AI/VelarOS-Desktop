@@ -9,6 +9,8 @@ import {
 import { requestScrollIntoView } from '@/utils/dom/scroll.utils'
 
 interface UseSettingsPageModelInput {
+  memoryEnabled: boolean
+  catalogLoading: boolean
   requestedTab?: SettingsTab
   requestedFocus?: SettingsFocusTarget
   requestedKey?: number
@@ -24,6 +26,8 @@ export function useSettingsPageModel({
   requestedTab,
   requestedFocus,
   requestedKey = 0,
+  memoryEnabled,
+  catalogLoading,
 }: UseSettingsPageModelInput): SettingsPageModel {
   const [activeTab, setActiveTab] = useState<SettingsTab>(DefaultSettingsTab)
   const providerCardRef = useRef<HTMLDivElement>(null)
@@ -39,7 +43,16 @@ export function useSettingsPageModel({
     if (requestedFocus === 'provider') requestScrollIntoView(() => providerCardRef.current)
   }, [requestedFocus, requestedKey, requestedTab])
 
-  return { activeTab, providerCardRef, setActiveTab }
+  useEffect(() => {
+    if (activeTab === 'memory' && !catalogLoading && !memoryEnabled)
+      setActiveTab(DefaultSettingsTab)
+  }, [activeTab, catalogLoading, memoryEnabled])
+
+  return {
+    activeTab: activeTab === 'memory' && !memoryEnabled ? DefaultSettingsTab : activeTab,
+    providerCardRef,
+    setActiveTab,
+  }
 }
 
 export type { SettingsFocusTarget, SettingsTab }

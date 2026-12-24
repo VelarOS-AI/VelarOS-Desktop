@@ -1,6 +1,7 @@
 import { UserImageLimits } from '@velaros-ai/velaros/kernel'
 
 import { type MessageKey } from '@/i18n/messages/index'
+import { formatFileSize } from '@/utils/formatFileSize'
 
 const ChatComposerInputMaxChars = 60_000
 export const ChatComposerInlineFileMaxBytes = (UserImageLimits.imageBytes / 4) * 3
@@ -33,12 +34,6 @@ interface ChatComposerDraftLimitInput {
 }
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
-
-function formatByteSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
 
 export function clampChatComposerInput(input: string): {
   value: string
@@ -120,13 +115,13 @@ export function formatChatComposerLimitViolation(
     case 'image-file':
       return t('chat.composerImageTooLarge', {
         name: violation.fileName,
-        size: formatByteSize(violation.actualBytes),
-        max: formatByteSize(violation.maxBytes),
+        size: formatFileSize(violation.actualBytes),
+        max: formatFileSize(violation.maxBytes),
       })
     case 'image-total':
       return t('chat.composerImagesTooLarge', {
-        size: formatByteSize(violation.actualBytes),
-        max: formatByteSize(violation.maxBytes),
+        size: formatFileSize(violation.actualBytes),
+        max: formatFileSize(violation.maxBytes),
       })
     case 'image-count':
       return t('chat.composerImageCountLimit', { max: violation.max })

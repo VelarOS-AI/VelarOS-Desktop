@@ -8,6 +8,7 @@ import { createShellEnvironment } from '@velaros-ai/velaros/execution/local'
 
 import { StoragePaths } from '@shared/constants/storage'
 
+import { installedElectronUserData } from '../../utils/application'
 import { StreamRecoveryStore } from '../../application/state/StreamRecoveryStore'
 import { resolveDataRoot } from '../../domain/rules/StorageRules'
 import { StreamRecoveryFileName } from '../../domain/rules/StreamingRules'
@@ -22,6 +23,10 @@ const { app } = electron
 
 const development = process.env.NODE_ENV === 'development' || !app?.isPackaged
 
+const electronUserData = development
+  ? () => app.getPath('userData')
+  : installedElectronUserData(app)
+
 /** 启动组装持有进程唯一的路径实例，所有存储调用方共用相同的数据根。 */
 export const storagePathService = createStoragePathService({
   development,
@@ -34,10 +39,10 @@ export const storagePathService = createStoragePathService({
         if (development) return join(process.cwd(), StoragePaths.DEV_ROOT_DIR)
         if (process.platform === 'win32')
           return prepareInstalledDataRoot(dirname(app.getPath('exe')))
-        return app.getPath('userData')
+        return electronUserData()
       },
     }),
-  appPath: (name) => app.getPath(name),
+  appPath: (name) => (name === 'userData' ? electronUserData() : app.getPath(name)),
 })
 
 export const dataRootLock = createDataRootLock({

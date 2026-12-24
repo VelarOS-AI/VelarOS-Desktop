@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { once } from 'node:events'
 import {
   copyFile,
@@ -123,6 +124,29 @@ test('archive update replaces Electron files while preserving user data, uninsta
     'my conversations'
   )
   await assert.rejects(readFile(join(job.appDir, 'obsolete.dll')), { code: 'ENOENT' })
+})
+
+test('a core ZIP restores the Windows update and uninstall bootstrap from the verified seed', async (t) => {
+  const node = Buffer.from('Windows bootstrap fixture')
+  const reuseNodeSha256 = createHash('sha256').update(node).digest('hex')
+  const { root, job, helper } = await fixture(t, { reuseNodeSha256 })
+  const seedNodeExecutable = join(root, 'user-installed-node.exe')
+  await writeFile(seedNodeExecutable, node)
+  const prepared = await prepare({ ...job, seedNodeExecutable }, helper)
+  await replaceApplication(job, prepared)
+  const bootstrap = join(
+    job.appDir,
+    'resources/app.asar.unpacked/node_modules/node-win-x64/bin/node.exe'
+  )
+  assert.deepEqual(await readFile(bootstrap), node)
+
+  const next = await fixture(t, { reuseNodeSha256 })
+  await writeFile(seedNodeExecutable, 'different binary')
+  await assert.rejects(
+    prepare({ ...next.job, seedNodeExecutable }, next.helper),
+    /checksum mismatch/
+  )
+  assert.equal(await readFile(join(next.job.appDir, next.job.executable), 'utf8'), 'old exe')
 })
 
 test('update archives and manifests cannot claim the installation data directory', async (t) => {

@@ -1,4 +1,7 @@
 import { readFile } from 'node:fs/promises'
+import { isAbsolute } from 'node:path'
+
+import { isString } from '@velaros-ai/velaros/core'
 
 import type {
   ScheduledTaskDraft,
@@ -32,6 +35,8 @@ export interface ScheduledTaskEntry extends ScheduledTaskDraft {
   id: string
   enabled: boolean
   after: number
+  /** 宿主在用户确认创建草稿时固定的项目，未归属项目的计划只在桌面管理。 */
+  projectRoot?: string
   readiness: ScheduledTaskReadiness
   workflow: Nullable<ScheduledTaskWorkflow>
 }
@@ -56,6 +61,9 @@ export class ScheduledTaskStore {
           const workflow = WorkflowSchema.safeParse(task.workflow).data ?? null
           const readiness = ReadinessSchema.safeParse(task.readiness).data ?? 'trial-required'
           return {
+            ...(isString(task.projectRoot) && isAbsolute(task.projectRoot)
+              ? { projectRoot: task.projectRoot }
+              : {}),
             name: task.name ?? '',
             prompt: task.prompt ?? '',
             locale: task.locale,

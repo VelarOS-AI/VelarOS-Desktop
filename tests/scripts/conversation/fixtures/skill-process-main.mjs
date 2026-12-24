@@ -3,20 +3,18 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
-import { BuiltinSkillNames, createNpmSkillInstaller, createSkillRegistry, skillCapabilityModules,skillComposition } from '@velaros-ai/capabilities/skills'
+import { createNpmSkillInstaller, createSkillRegistry, skillCapabilityModules,skillComposition } from '@velaros-ai/capabilities/skills'
 import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
 import { createLocalShellHost } from '@velaros-ai/velaros/execution/local'
 import { createOperationRuntime } from '@velaros-ai/velaros/kernel'
 import { createKernelScriptSession, createNodeCodeRunner, nodeRuntimePackages } from '@velaros-ai/velaros/script'
 
-import { resolveStandardNodeExecutable, resolveStandardNodeVersion, resolveStandardNpmCli } from './standard-node.mjs'
-
 /** 从真正 ASAR 启动的宿主安装并执行扩展，来源和安装根均位于独立用户数据目录。 */
-export async function verifyPackagedSkills(execute) {
+export async function verifyPackagedSkills(execute, runtime) {
   const root = process.env.VELAROS_SCRIPT_TEST_DATA
   const source = join(root, 'skill-source')
-  const store = join(root, 'skills')
-  const runtimeRoot = join(process.resourcesPath, 'node-runtime')
+  const store = join(root, 'features')
+  const runtimeRoot = runtime.packagesDirectory
   await mkdir(join(source, 'vendor/installed-proof'), { recursive: true })
   await mkdir(store)
   await writeFile(join(source, 'package.json'), JSON.stringify({ name: 'packaged-proof', version: '1.0.0', type: 'module',
@@ -29,9 +27,9 @@ export async function verifyPackagedSkills(execute) {
   await writeFile(join(source, 'provider.mjs'), 'export async function identity() {return {pid:process.pid,node:process.version}}')
   await writeFile(join(source, 'provider.d.ts'), '/** @OperationEffect none */\nexport function identity(): Promise<{pid:number;node:string}>;')
   const host = createLocalShellHost({ cwd: root, processConfinement: { mode: 'danger-full-access' } })
-  const create = () => createSkillRegistry({ directory: store, nodeVersion: resolveStandardNodeVersion(), packages: nodeRuntimePackages.defaults(runtimeRoot), builtins: [join(runtimeRoot, 'skills', 'browser')],
+  const create = () => createSkillRegistry({ directory: store, nodeVersion: runtime.version, packages: nodeRuntimePackages.defaults(runtimeRoot), builtins: [join(process.resourcesPath, 'features', 'skills', 'problem-feedback')],
     lock: createExclusiveSqliteLock(() => new DatabaseSync(join(store, 'lock.sqlite'), { timeout: 0 })),
-    installer: createNpmSkillInstaller({ executable: resolveStandardNodeExecutable(), npmCli: resolveStandardNpmCli(runtimeRoot), cacheDirectory: join(store, 'npm-cache'), host }) })
+    installer: createNpmSkillInstaller({ executable: runtime.executable, npmCli: runtime.npmCli, cacheDirectory: join(store, 'npm-cache'), host }) })
   let lease; let kernel
   try {
     const skills = create()
@@ -39,9 +37,9 @@ export async function verifyPackagedSkills(execute) {
     assert.ok(JSON.parse(await readFile(join(installed.directory, 'package-lock.json'), 'utf8')).lockfileVersion)
     // 冷启动重读持久索引。
     const reopened = create()
-    const records = await reopened.list()
-    assert.deepEqual(records.map(record => record.manifest.name).sort(), [BuiltinSkillNames.browser, installed.manifest.name].sort())
-    lease = await reopened.acquire(skillComposition.select(records, [{name:installed.manifest.name,generation:installed.generation,grants:['skill:packaged-proof']}]))
+    const installedSkills = await reopened.list()
+    assert.deepEqual(installedSkills.map(record => record.manifest.name).sort(), ['@velaros-ai/skill-problem-feedback', installed.manifest.name].sort())
+    lease = await reopened.acquire(skillComposition.select(installedSkills, [{name:installed.manifest.name,generation:installed.generation,grants:['skill:packaged-proof']}]))
     const node = { cwd: root, directory: join(root, 'skill-runs'), packageDirectory: runtimeRoot, runtime: lease.environment, execute }
     const modules = await skillCapabilityModules.create({ registry: reopened, lease, node })
     const records = new Map()
@@ -67,7 +65,7 @@ export async function verifyPackagedSkills(execute) {
     assert.equal(result.result.failed, undefined, JSON.stringify(result))
     assert.equal(result.rawValue.value, 42)
     assert.notEqual(result.rawValue.identity.pid, process.pid)
-    assert.equal(result.rawValue.identity.node, `v${resolveStandardNodeVersion()}`)
+    assert.equal(result.rawValue.identity.node, `v${runtime.version}`)
     await reopened.remove('packaged-proof')
     const denied = await run('revoked')
     assert.equal(denied.checked, true)

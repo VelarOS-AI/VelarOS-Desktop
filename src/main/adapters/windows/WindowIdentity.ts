@@ -43,4 +43,4 @@ function getVelarHookTargetWindow(): Nullable<BrowserWindow> {
   })
 }
 
-export { getVelarHookTargetWindow, listAppWindows, tagVelarWindow }
+export { getVelarHookTargetWindow, getVelarWindowIdentity, listAppWindows, tagVelarWindow }

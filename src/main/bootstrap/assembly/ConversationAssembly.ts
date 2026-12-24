@@ -1,14 +1,17 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { officialFeatureExecutable } from '../../infrastructure/storage/OfficialFeatureResources'
 
 import { IpcChannel } from '@velaros/ipc'
-import { app, nativeImage } from 'electron'
+import { nativeImage } from 'electron'
 
 import { createImageRasterResizer } from '@velaros-ai/capabilities/images/local'
 import type { MarkItDownLaunchSpec } from '@velaros-ai/capabilities/office'
 import type { SessionsSpacePort } from '@velaros-ai/capabilities/sessions'
 import type { WebSpacePort } from '@velaros-ai/capabilities/web'
 import type { AgentModelResolverApi, ProviderModelCatalogApi } from '@velaros-ai/velaros/model'
+
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { ScheduledTaskSessionPrefix } from '@shared/ScheduledTaskSchedule'
 import type { VelarHookRuntimeApi } from '@main/adapters/hooks/VelarHookRuntime'
@@ -17,6 +20,7 @@ import { withHookStreamEvents } from '../../adapters/hooks/HookStreamEvents'
 import { ChatStreamBridge } from '../../adapters/ipc/ChatStreamBridge'
 import { typedIpc } from '../../adapters/ipc/IpcTransport'
 import { showComputerOverlay } from '../../adapters/windows/ComputerOverlay'
+import type { BuiltinFeatureAccess } from '../../application/runtime/BuiltinFeatureAccess'
 import { ComputerControl } from '../../application/runtime/ComputerControl'
 import { createConversationConfiguration } from '../../application/runtime/ConversationConfiguration'
 import { createConversationMediaCatalog } from '../../application/runtime/ConversationMediaCatalog'
@@ -27,7 +31,7 @@ import {
   runScheduledTask,
 } from '../../application/runtime/ScheduledTaskRunner'
 import type { SessionAccessApi } from '../../application/runtime/SessionAccess'
-import type { BrowserServiceApi } from '../../application/services/BrowserService'
+import type { BrowserFeature } from '../../application/services/BrowserFeature'
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
 import { ConversationHandoffService } from '../../application/services/ConversationHandoffService'
 import type { FeatureService } from '../../application/services/FeatureService'
@@ -40,7 +44,8 @@ import type { ChatStateStoreApi } from '../../application/state/ChatStateStore'
 import type { ExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
 import type { AgentFeedbackApi } from '../../domain/types/FeedbackTypes'
 import { createCuaDriver } from '../../infrastructure/native/CuaDriver'
-import { resolveStandardNodeExecutable } from '../../infrastructure/StandardNodeRuntime'
+import { FeatureActionSandbox } from '../../adapters/windows/FeatureActionSandbox'
+import type { StandardNodeRuntime } from '../../infrastructure/StandardNodeRuntime'
 import { ConversationHandoffFiles } from '../../infrastructure/storage/ConversationHandoffFiles'
 import startRunChangesWorker from '../runtime/runChanges.worker?nodeWorker'
 
@@ -68,6 +73,8 @@ const silentScheduledTaskStream = {
 
 /** 独立组装主聊天的模型配置、工作区和流交付。 */
 export function assembleConversation(deps: {
+  nodeRuntime: StandardNodeRuntime
+  featureAccess: BuiltinFeatureAccess
   history: Pick<ChatStateStoreApi, 'loadOlderMessages' | 'getForkMessageCount'>
   people: Pick<PeopleServiceApi, 'get' | 'list'>
   access: Pick<SessionAccessApi, 'createExecutionLease' | 'revision' | 'subscribe'>
@@ -82,7 +89,7 @@ export function assembleConversation(deps: {
   locateMarkItDown?: () => Nullable<MarkItDownLaunchSpec>
   features: FeatureService
   feedback: AgentFeedbackApi
-  browser: Pick<BrowserServiceApi, 'conversation' | 'externalConversation' | 'getSite'>
+  browser: Pick<BrowserFeature, 'current'>
   /** 网上查资料的无头页面。 */
   web: WebSpacePort
   /** 按会话绑好的会话间通信端口。 */
@@ -94,7 +101,17 @@ export function assembleConversation(deps: {
     modelResolver: deps.modelResolver,
   })
   const handoffs = new ConversationHandoffService(deps.history, new ConversationHandoffFiles())
+  const scheduledTasks: ScheduledTaskService = new ScheduledTaskService({
+    activation: () => deps.featureAccess.signal('scheduled-tasks'),
+    path: join(storagePathService.getDataRootDir(), 'scheduled-tasks.json'),
+    run: (task, runId, signal, trigger) =>
+      runScheduledTask(conversationRuntime, task, runId, signal, trigger),
+    buildWorkflow: (task, trialRun, signal) =>
+      buildScheduledTaskWorkflow(configuration, conversationRuntime, task, trialRun, signal),
+    changed: () => typedIpc.renderer.broadcast(IpcChannel.ScheduledTasks_Changed, null),
+  })
   const conversationRuntime = createConversationRuntime({
+    scheduledTasks,
     resizeImage: createImageRasterResizer(nativeImage.createFromBuffer),
     handoff: (sessionId, directory, beforeMessageId, signal) =>
       handoffs.create(sessionId, directory, beforeMessageId, signal),
@@ -102,23 +119,16 @@ export function assembleConversation(deps: {
     readForkHistory: (sessionId, beforeIndex, count, signal) =>
       handoffs.readForkHistory(sessionId, beforeIndex, count, signal),
     people: deps.people,
+    featureAccess: deps.featureAccess,
     access: deps.access,
     analytics: productAnalyticsMetrics,
     features: deps.features,
-    computer: new ComputerControl(
-      () =>
-        createCuaDriver(
-          join(
-            app.isPackaged
-              ? process.resourcesPath
-              : join(app.getAppPath(), 'build/electron/resources'),
-            'computer-use',
-            `computeruse-${process.platform}-${process.arch}`,
-            process.platform === 'win32' ? 'cua-driver.exe' : 'cua-driver'
-          )
-        ),
-      showComputerOverlay
-    ),
+    featureOperationRunner: new FeatureActionSandbox(),
+    computer: new ComputerControl(() => {
+      const root = deps.features.resourceRoot('computeruse')
+      if (!root) throw new AppError('UNAVAILABLE', 'Computer Use Feature is unavailable')
+      return createCuaDriver(officialFeatureExecutable(root, 'computeruse'))
+    }, showComputerOverlay),
     mediaCatalog: createConversationMediaCatalog({
       readSystem: () => deps.configService.systemConfig,
       providerCatalog: deps.providerCatalog,
@@ -126,13 +136,12 @@ export function assembleConversation(deps: {
     }),
     locateMarkItDown: deps.locateMarkItDown,
     feedback: deps.feedback,
-    nodeExecutable: resolveStandardNodeExecutable(),
-    pythonExecutable: join(
-      app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'build/cache'),
-      'python-runtime/python',
-      process.platform === 'win32' ? 'python.exe' : 'bin/python3'
-    ),
-    nodePackagesDirectory: app.isPackaged ? join(process.resourcesPath, 'node-runtime') : undefined,
+    nodeExecutable: deps.nodeRuntime.executable,
+    get pythonExecutable() {
+      const root = deps.features.resourceRoot('python')
+      return root ? officialFeatureExecutable(root, 'python') : undefined
+    },
+    nodePackagesDirectory: deps.nodeRuntime.packagesDirectory,
     shells: deps.shellHosts,
     dataDir: storagePathService.getConversationRuntimeDir(),
     configure: (request, signal) => configuration.configure(request, signal),
@@ -149,8 +158,13 @@ export function assembleConversation(deps: {
     // 人员会话共用各自的受控页面；展示视图不改变浏览器模块或执行绑定。
     web: deps.web,
     sessions: (request) => deps.sessions(request.sessionId),
-    browser: (request) => deps.browser.conversation(request.sessionId),
-    externalBrowser: (sessionId) => deps.browser.externalConversation(`external:${sessionId}`),
+    browser: (request) => deps.browser.current?.conversation(request.sessionId),
+    get externalBrowser() {
+      const browser = deps.browser.current
+      return browser
+        ? (sessionId: string) => browser.externalConversation(`external:${sessionId}`)
+        : undefined
+    },
     // 按本轮绑定项目归档主、子任务的提交补丁。
     runChanges: createWorkerRunChanges(
       startRunChangesWorker,
@@ -169,14 +183,6 @@ export function assembleConversation(deps: {
         deps.velarHookRuntime
       )
     },
-  })
-  const scheduledTasks = new ScheduledTaskService({
-    path: join(storagePathService.getDataRootDir(), 'scheduled-tasks.json'),
-    run: (task, runId, signal, trigger) =>
-      runScheduledTask(conversationRuntime, task, runId, signal, trigger),
-    buildWorkflow: (task, trialRun, signal) =>
-      buildScheduledTaskWorkflow(configuration, conversationRuntime, task, trialRun, signal),
-    changed: () => typedIpc.renderer.broadcast(IpcChannel.ScheduledTasks_Changed, null),
   })
   return { conversationRuntime, scheduledTasks }
 }

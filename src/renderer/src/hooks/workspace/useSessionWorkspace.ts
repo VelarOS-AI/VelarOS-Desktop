@@ -9,7 +9,7 @@ import { Result } from '@velaros-ai/velaros/core/result'
 import { rendererIpc } from '@/ipc'
 
 export function useSessionWorkspace(sessionId: string, enabled = true) {
-  const scope = useMemo(() => ({ sessionId }), [sessionId])
+  const scope = useMemo(() => ({ sessionId, enabled }), [sessionId, enabled])
   const owner = useRef<Nullable<{ scope: typeof scope; revision: number }>>(null)
   const [state, setState] = useState<{
     scope: typeof scope
@@ -51,7 +51,7 @@ export function useSessionWorkspace(sessionId: string, enabled = true) {
   return {
     overview: current ? state.overview : null,
     error: current ? state.error : null,
-    loading: current && state.loading,
+    loading: enabled && (!current || state.loading || (!state.overview && !state.error)),
     refresh,
   }
 }

@@ -4,13 +4,13 @@ import type { WorkspaceRootServiceApi } from '@main/application/services/Workspa
 import type { HookBridgeApi } from '../../adapters/hooks/HookBridge'
 import type { VelarHookHttpServerApi } from '../../adapters/hooks/VelarHookHttpServer'
 import type { HookTaskDeliveryApi } from '../../adapters/hooks/VelarHookTaskDeliveryRegistry'
+import type { PublicApiServer } from '../../adapters/publicApi/PublicApiServer'
+import type { BuiltinFeatureAccess } from '../../application/runtime/BuiltinFeatureAccess'
 import type { ConversationRuntimeApi } from '../../application/runtime/ConversationRuntime'
 import type { AssistanceServiceApi } from '../../application/services/AssistanceService'
 import type { AttachmentServiceApi } from '../../application/services/AttachmentService'
-import type {
-  BrowserServiceApi,
-  BrowserSessionPagesApi,
-} from '../../application/services/BrowserService'
+import type { BrowserFeature } from '../../application/services/BrowserFeature'
+import type { BrowserSessionPagesApi } from '../../application/services/BrowserService'
 import type { ChatService } from '../../application/services/ChatService'
 import type { CliServiceApi } from '../../application/services/CliService'
 import type { CloudAccountServiceApi } from '../../application/services/CloudAccountService'
@@ -32,10 +32,14 @@ import type { ChatFolderRegistryStoreApi } from '../../application/state/ChatFol
 import type { ChatStateStoreApi } from '../../application/state/ChatStateStore'
 import type { ProductAnalyticsConsentApi } from '../../application/state/ProductAnalyticsConsent'
 import type { StreamRecoveryStoreApi } from '../../application/state/StreamRecoveryStore'
+import type { PublicApiGrantStore } from '../../infrastructure/storage/PublicApiGrantStore'
 
 /** IPC 层最终会使用的应用服务集合。 */
 interface ServiceBundle {
+  publicApi: PublicApiServer
+  publicApiGrants: PublicApiGrantStore
   scheduledTasks: ScheduledTaskService
+  featureAccess: BuiltinFeatureAccess
   /** Feature 安装、导入和环境装配的唯一产品入口。 */
   features: FeatureService
   people: PeopleServiceApi
@@ -54,7 +58,7 @@ interface ServiceBundle {
   streamRecoveryStore: StreamRecoveryStoreApi
   workspaceRootService: WorkspaceRootServiceApi
   /** 浏览器空间：站点上下文、受控页面与交给模型的浏览器能力。 */
-  browserService: BrowserServiceApi
+  browserService: BrowserFeature
   /** VelarOS Cloud 登录、授权、兑换与反馈。 */
   cloudAccountService: CloudAccountServiceApi
   /** 产品改进选择的订阅、同步与退出回执。 */

@@ -15,6 +15,7 @@ import { createMemoryIpc } from '../adapters/ipc/MemoryIpc'
 import { ModelIpc } from '../adapters/ipc/ModelIpc'
 import { createPeopleIpc } from '../adapters/ipc/PeopleIpc'
 import { createProjectFilesIpc } from '../adapters/ipc/ProjectFilesIpc'
+import { createPublicApiIpc } from '../adapters/ipc/PublicApiIpc'
 import { createScheduledTasksIpc } from '../adapters/ipc/ScheduledTasksIpc'
 import { createVelarHooksIpc } from '../adapters/ipc/VelarHooksIpc'
 import { createWorkspaceIpc } from '../adapters/ipc/WorkspaceIpc'
@@ -44,7 +45,7 @@ export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegist
       }),
       createAttachmentIpc(services.attachmentService),
       createWorkspaceIpc(services.workspaceRootService),
-      createBrowserIpc({ browser: services.browserService }),
+      createBrowserIpc(services.browserService),
       createProjectFilesIpc({
         files: services.projectFileBrowser,
         git: services.projectGitStatusReader,
@@ -55,9 +56,9 @@ export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegist
         shells: services.shellHosts,
         roots: services.workspaceRootService,
       }),
-      createScheduledTasksIpc(services.scheduledTasks),
-      createMemoryIpc(services.memoryService),
-      createPeopleIpc(services.people),
+      createScheduledTasksIpc(services.scheduledTasks, services.features),
+      createMemoryIpc(services.memoryService, services.features),
+      createPeopleIpc(services.people, services.features),
       createFeatureIpc(services.features),
       new FeatureActionIpc(
         new FeatureActionService(
@@ -66,6 +67,7 @@ export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegist
           (sessionId) => !!services.workspaceRootService.getKnownActiveProjectRootPath(sessionId)
         )
       ),
+      createPublicApiIpc({ server: services.publicApi, grants: services.publicApiGrants }),
       createDesktopUpdateIpc(services.desktopUpdateService),
       createCloudAccountIpc(services.cloudAccountService),
       createConfigIpc(services.configService, services.webSearchSettings, getSettingsFilePath()),

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "office",
+  "version": "1.2.0",
+  "name": "文档工具",
+  "description": "创建和预览 Word、PowerPoint、Excel，读取和编辑 PDF。",
+  "runtime": "office",
+  "skills": [
+    "skills/office"
+  ],
+  "permissions": [],
+  "defaultLocale": "zh-CN",
+  "translations": {
+    "en-US": {
+      "name": "Office",
+      "description": "Create and preview Word, PowerPoint, and Excel documents, and read and edit PDFs."
+    }
+  }
+}

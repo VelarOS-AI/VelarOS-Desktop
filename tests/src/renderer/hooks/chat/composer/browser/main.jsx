@@ -2,6 +2,14 @@
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 
+import {
+  ChatSurfaceComposer,
+  ConversationComposerPortProvider,
+  emptyConversationComposerPort,
+} from '@velaros-ai/ui/conversation/composer'
+import { ConversationLocalizationProvider } from '@velaros-ai/ui/conversation/i18n'
+import { buildChatPageComposerControl } from '@/features/chat/hooks/useChatPageComposerSurface/buildChatPageComposerControl'
+import { translateMessage } from '@/i18n/core/i18n.shared'
 import { HTML_PREVIEW_PROMPT_EVENT } from '@velaros-ai/ui/conversation/html-preview/htmlPreviewConstants'
 import { useChatPageComposerDraftQueueSubmission } from '@/features/chat/hooks/useChatPageComposerSurface/useChatPageComposerDraftQueueSubmission'
 import { useChatQueuedSubmissionDrainEffect } from '@/hooks/chat/runtime/hooks/useChat/useChatQueuedSubmissionDrain'
@@ -37,7 +45,11 @@ let validation = true
 let releaseValidation
 let validating = false
 let signInRequests = 0
-const translate = (key) => key
+let locale = 'zh-CN'
+let catalog = [
+  { id: 'visualization', name: '可视化', description: '图表', enabled: true, installed: true },
+]
+const translate = (key, params) => translateMessage(locale, key, params)
 const message = { warning: (value) => notices.push(value), error: (value) => notices.push(value) }
 const account = {
   state: { status: 'signed-out' },
@@ -73,7 +85,7 @@ function Probe() {
     runtime: session.runtime,
     config: null,
     isStreaming: session.runtime.status === 'running',
-    locale: 'zh-CN',
+    locale,
     providerRuntimeConfigs,
     queuedMessages,
     clearPreflightNotice: () => {},
@@ -100,6 +112,21 @@ function Probe() {
       return true
     },
   })
+  if (location.search === '?features') {
+    const control = buildChatPageComposerControl({
+      placeholder: 'Message',
+      runtime: session.runtime,
+      stopStreaming: () => {},
+      wiring: surface,
+    })
+    return (
+      <ConversationLocalizationProvider value={{ locale, t: translate }}>
+        <ConversationComposerPortProvider value={emptyConversationComposerPort}>
+          <ChatSurfaceComposer control={control} variant="default" />
+        </ConversationComposerPortProvider>
+      </ConversationLocalizationProvider>
+    )
+  }
   return (
     <output id="composer">
       {JSON.stringify({
@@ -160,9 +187,19 @@ window.composerLifecycle = {
   managedModels,
   message,
   translate,
+  get locale() {
+    return locale
+  },
+  setLocale(next) {
+    locale = next
+    render()
+  },
+  setCatalog(next) {
+    catalog = next
+  },
   ipc: {
     settings: {
-      listFeatures: async () => ({ ok: true, data: [] }),
+      listFeatures: async () => ({ ok: true, data: catalog }),
       onFeaturesChanged: (listener) => {
         featureListeners.add(listener)
         return () => featureListeners.delete(listener)

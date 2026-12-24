@@ -10,6 +10,7 @@ import { pathToFileURL } from 'node:url'
 import { Script } from 'node:vm'
 import { Worker } from 'node:worker_threads'
 
+import { createMarkItDownLocator } from '@velaros-ai/capabilities/office/locator'
 import {
   builtinSkillDirectories,
   BuiltinSkillNames,
@@ -23,6 +24,7 @@ import { modelProviderRetry } from '@velaros-ai/velaros/model'
 import { nodeRuntimePackages } from '@velaros-ai/velaros/script'
 
 import { pythonExecutable } from '../../../scripts/build/pythonRuntime.mjs'
+import { officialArchiveCatalog } from './fixtures/officialArchiveCatalog.mjs'
 
 const root = resolve(import.meta.dirname, '../../..')
 
@@ -869,8 +871,8 @@ const request = (workspace, text = '检查工作区') => ({
   message: message(text),
 })
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
-async function until(check) {
-  const end = Date.now() + 10_000
+async function until(check, timeoutMs = 10_000) {
+  const end = Date.now() + timeoutMs
   while (!(await check())) {
     assert(Date.now() < end, 'condition timed out')
     await pause(10)
@@ -1015,14 +1017,18 @@ async function fixture(t, generate, overrides = {}) {
       directory: store,
       nodeVersion: process.versions.node,
       builtins: [
-        ...builtinSkillDirectories().filter((directory) => basename(directory) === 'browser'),
-        ...[
-          'problem-feedback',
-          'project',
-          'office',
-          'computeruse',
-          ...(overrides.fixtureFeatures ? ['visualization'] : []),
-        ].map((id) => join(root, 'resources/skills', id)),
+        ...(overrides.fixtureBuiltinIds
+          ? []
+          : builtinSkillDirectories().filter((directory) => basename(directory) === 'browser')),
+        ...(
+          overrides.fixtureBuiltinIds ?? [
+            'problem-feedback',
+            'project',
+            'office',
+            'computeruse',
+            ...(overrides.fixtureFeatures ? ['visualization'] : []),
+          ]
+        ).map((id) => join(root, 'resources/skills', id)),
       ],
       packages: nodeRuntimePackages.defaults(),
       lock: createExclusiveSqliteLock(() => new DatabaseSync(join(store, 'lock.sqlite'))),
@@ -1032,12 +1038,17 @@ async function fixture(t, generate, overrides = {}) {
   const features = new FeatureService(
     skills,
     new FeatureImport(join(featureDirectory, 'staging')),
-    new PluginStore(join(directory, 'plugins'), join(root, 'resources/plugins')),
+    new PluginStore(
+      join(directory, 'plugins'),
+      overrides.fixtureCatalogRoot ?? join(root, 'resources/plugins')
+    ),
     {
       getPluginManifest: async () => assert.fail('unexpected distribution lookup'),
       fetchPluginArtifact: async () => assert.fail('unexpected download'),
     },
-    { removeDefaultFeature: async () => assert.fail('unexpected uninstall') }
+    { removeDefaultFeature: async () => assert.fail('unexpected uninstall') },
+    undefined,
+    overrides.fixtureActivation
   )
   const identity = createConversationFixtureIdentity()
   // 能力引用只在夹具创建时固定，账号与人员仍由显式登录租约核验。
@@ -5086,9 +5097,13 @@ test('Computer Use types with an element token without a confirmation card in fu
   assert.equal(f.events.at(-1).payload.kind, 'done')
 })
 
-test('Desktop builtin Office and Computer Use follow Person capabilities and lazy skill lookup', {
+test('Desktop official Office and Computer Use follow Person capabilities and lazy skill lookup', {
   timeout: 30000,
+  skip: !process.env.VELAROS_TEST_OFFICIAL_ARCHIVES,
 }, async (t) => {
+  const official = ['office', 'computeruse']
+  const media = await mkdtemp(join(build, 'official-'))
+  const catalog = await officialArchiveCatalog(root, media, official)
   const typed = []
   const f = await fixture(
     t,
@@ -5123,7 +5138,7 @@ test('Desktop builtin Office and Computer Use follow Person capabilities and laz
         assert.equal(state.processId,pid);
         assert.equal(state.extra_from_driver,true);
         await set_value({element_token:state.elements[0].element_token,value:'person-capability-proof'});
-        console.log('BUILTIN-SKILL-PROOF');
+        console.log('OFFICIAL-SKILL-PROOF');
       `
               )
             : done(input),
@@ -5131,6 +5146,8 @@ test('Desktop builtin Office and Computer Use follow Person capabilities and laz
       yield { type: 'finish', reason: 'stop' }
     },
     {
+      fixtureBuiltinIds: ['project'],
+      fixtureCatalogRoot: catalog,
       fixtureCapabilities: ['@velaros-ai/skill-office', '@velaros-ai/skill-computeruse'],
       fixtureConfirmationMode: 'never-ask',
       locateMarkItDown: () => null,
@@ -5150,6 +5167,9 @@ test('Desktop builtin Office and Computer Use follow Person capabilities and laz
       ),
     }
   )
+  await f.options.features.initialize()
+  for (const id of official)
+    await f.options.features.install({ requestId: `install-${id}`, distributionId: id })
   const run = f.runtime.resolve('session').submit(request(undefined, 'Verify Person capabilities'))
   await run.accepted
   await run.completed
@@ -5159,7 +5179,7 @@ test('Desktop builtin Office and Computer Use follow Person capabilities and laz
     ['visible', 'person-capability-proof', 'closed'],
     JSON.stringify(f.events.filter((event) => event.kind === 'conversation-script'))
   )
-  assert.match(JSON.stringify(f.frames[1]), /BUILTIN-SKILL-PROOF/u)
+  assert.match(JSON.stringify(f.frames[1]), /OFFICIAL-SKILL-PROOF/u)
   assert.doesNotMatch(f.frames[0].instructions, /# Cua 桌面操作/u)
   assert.doesNotMatch(f.frames[0].instructions, /velaros:computer|screenshotWindow|typeText\(/)
 })
@@ -6254,4 +6274,317 @@ test('automatic local preferences work with an explicitly selected model and sta
     )
   }
   assert.equal(f.frames.filter((m) => m.background === 'memory').length, 2)
+})
+
+async function approveFeature(port, id, events) {
+  await until(
+    async () => (await port.pending('confirmation')).available || !(await port.status()).running,
+    90_000
+  )
+  const pending = await port.pending('confirmation')
+  assert.equal(pending.available, true, JSON.stringify(events.slice(-4)))
+  assert.ok(pending.interaction.message.includes(id), pending.interaction.message)
+  await port.answer(pending.interaction.confirmationId, { approved: true })
+}
+
+const requestFeature = (input, id) =>
+  execute(
+    input,
+    `
+  import {request} from 'velaros:feature-center';
+  const result = await request({id:${JSON.stringify(id)}, reason:'Use this feature to complete the current task'});
+  console.log(result.status, result.generation);
+`
+  )
+
+function taskApprovalOptions(tasks) {
+  let enabled = false
+  return {
+    fixtureBuiltinIds: ['project', 'scheduled-tasks'],
+    fixtureActivation: {
+      profile: 'lite',
+      enabled: (id, fallback) => (id === 'scheduled-tasks' ? enabled : fallback),
+      setEnabled: (id, value) => {
+        assert.equal(id, 'scheduled-tasks')
+        enabled = value
+      },
+    },
+    featureAccess: {
+      signal: (id) =>
+        id === 'scheduled-tasks' && !enabled ? AbortSignal.abort() : new AbortController().signal,
+    },
+    scheduledTasks: tasks,
+  }
+}
+
+test('Feature approval refreshes scheduled tasks within one submit', {
+  timeout: 30000,
+}, async (t) => {
+  let reads = 0
+  const f = await fixture(
+    t,
+    async function* (input, _signal, call) {
+      const code =
+        call === 1
+          ? requestFeature(input, 'scheduled-tasks')
+          : call === 2
+            ? execute(
+                input,
+                `
+      import {load} from 'velaros:features';
+      import {list} from 'velaros:scheduled-tasks';
+      if (!(await load({id:'scheduled-tasks'})).instructions) throw Error('Missing skill');
+      console.log('schedule-list', JSON.stringify(await list()));
+    `
+              )
+            : done(input)
+      yield { type: 'text', text: code }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    taskApprovalOptions({
+      listForProjects: async (projects) => {
+        assert.deepEqual(projects(), [f.workspace])
+        reads++
+        return []
+      },
+    })
+  )
+  await f.options.features.catalog()
+  const port = f.runtime.resolve('session')
+  const run = port.submit(request(f.workspace, 'Use project tasks after approval'))
+  await run.accepted
+  await approveFeature(port, 'scheduled-tasks', f.events)
+  await run.completed
+  assert.equal(reads, 1, JSON.stringify(f.frames.at(-1)?.materials).slice(-4000))
+  assert.match(JSON.stringify(f.frames.at(-1)), /schedule-list \[\]/)
+  assert.equal(f.configurations(), 1)
+})
+
+test('Declining Feature approval keeps scheduled tasks out of the next frame', {
+  timeout: 30000,
+}, async (t) => {
+  let reads = 0
+  const f = await fixture(
+    t,
+    async function* (input, _signal, call) {
+      const code =
+        call === 1
+          ? requestFeature(input, 'scheduled-tasks')
+          : call === 2
+            ? execute(
+                input,
+                `
+      const {list} = await import('velaros:scheduled-tasks'); await list();
+    `
+              )
+            : done(input)
+      yield { type: 'text', text: code }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    taskApprovalOptions({
+      listForProjects: async () => {
+        reads++
+        return []
+      },
+    })
+  )
+  await f.options.features.catalog()
+  const port = f.runtime.resolve('session')
+  const run = port.submit(request(f.workspace, 'Look up project tasks'))
+  await run.accepted
+  await until(async () => (await port.pending('confirmation')).available)
+  const { interaction } = await port.pending('confirmation')
+  await port.answer(interaction.confirmationId, { approved: false })
+  await run.completed
+  assert.match(JSON.stringify(f.frames[1]), /declined undefined/)
+  assert.equal(f.options.features.isEnabled('scheduled-tasks'), false)
+  assert.equal(reads, 0)
+  assert.equal(f.frames.length, 3)
+})
+
+test('Revoking Feature approval cancels a pending scheduled draft without replay', {
+  timeout: 30000,
+}, async (t) => {
+  let writes = 0
+  const f = await fixture(
+    t,
+    async function* (input, _signal, call) {
+      const code =
+        call === 1
+          ? requestFeature(input, 'scheduled-tasks')
+          : call === 2
+            ? execute(
+                input,
+                `
+      import {createDraft} from 'velaros:scheduled-tasks';
+      await createDraft({projectRoot:process.cwd(), name:'test draft', prompt:'hello',schedule:{frequency:'daily', start:'2030-01-02T08:00'}});
+    `
+              )
+            : call === 3
+              ? execute(
+                  input,
+                  `
+      import {readFile} from 'node:fs/promises';
+      import {join} from 'node:path';
+      const index=JSON.parse(await readFile(join(process.env.VELAROS_HOST_DIR,'index.json'),'utf8'));
+      console.log('task-visible',index.capabilities.some(item => item.module === 'velaros:scheduled-tasks'));
+    `
+                )
+              : done(input)
+      yield { type: 'text', text: code }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    taskApprovalOptions({
+      createProjectDraft: async () => {
+        writes++
+        return 'unexpected'
+      },
+    })
+  )
+  await f.options.features.catalog()
+  const port = f.runtime.resolve('session')
+  const run = port.submit(request(f.workspace, 'Prepare a project task'))
+  await run.accepted
+  await approveFeature(port, 'scheduled-tasks', f.events)
+  await until(async () =>
+    (await port.pending('confirmation')).interaction?.message.includes('test draft')
+  )
+  const { interaction } = await port.pending('confirmation')
+  await f.options.features.setEnabled('scheduled-tasks', false)
+  await run.completed
+  assert.equal((await port.pending('confirmation')).available, false)
+  assert.equal(writes, 0)
+  assert.ok(interaction.confirmationId)
+  assert.ok(
+    JSON.stringify(f.frames.at(-1)).includes('task-visible false'),
+    JSON.stringify(f.events.slice(-12)).slice(-4000)
+  )
+  assert.equal(f.configurations(), 1)
+})
+
+function officialApprovalOptions() {
+  const states = new Map()
+  return {
+    fixtureBuiltinIds: ['project'],
+    fixtureActivation: {
+      profile: 'lite',
+      enabled: (id, fallback) => states.get(id) ?? fallback,
+      setEnabled: (id, value) => states.set(id, value),
+    },
+    fixtureCatalogRoot: join(process.env.VELAROS_TEST_OFFICIAL_ARCHIVES, '../plugins'),
+  }
+}
+
+test('Feature approval installs Python and Office in one active submit', {
+  skip: !process.env.VELAROS_TEST_OFFICIAL_ARCHIVES,
+  timeout: 120000,
+}, async (t) => {
+  const f = await fixture(
+    t,
+    async function* (input, _signal, call) {
+      if (call === 5) {
+        await f.options.features.setEnabled('@velaros-ai/skill-python', false)
+        await f.options.features.setEnabled('@velaros-ai/skill-office', false)
+      }
+      const code =
+        call === 1
+          ? requestFeature(input, '@velaros-ai/skill-python')
+          : call === 2
+            ? `${marker(input)} execute({"language":"python"})\nprint('python-ready', 6*7)\n${marker(input)}\n`
+            : call === 3
+              ? requestFeature(input, '@velaros-ai/skill-office')
+              : call === 4
+                ? execute(
+                    input,
+                    `
+        import {createWord} from 'velaros:office';
+        const result = await createWord({outputPath:'feature-refresh.docx', content:'# Approved'});
+        console.log('office-created', result.path);
+      `
+                  )
+                : call === 5
+                  ? `${marker(input)} execute({"language":"python"})\nopen('revoked-python.txt','w').close()\n${marker(input)}\n`
+                  : call === 6
+                    ? execute(
+                        input,
+                        `
+          const {createWord} = await import('velaros:office');
+          await createWord({outputPath:'revoked-office.docx',content:'Unavailable'});
+        `
+                      )
+                    : done(input)
+      yield { type: 'text', text: code }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    officialApprovalOptions()
+  )
+  await f.options.features.catalog()
+  Object.defineProperty(f.options, 'pythonExecutable', {
+    get: () => {
+      const root = f.options.features.resourceRoot('python')
+      return (
+        root && pythonExecutable(join(root, 'python', `python-${process.platform}-${process.arch}`))
+      )
+    },
+  })
+  const port = f.runtime.resolve('session')
+  const run = port.submit(request(f.workspace, 'Install and use Python and Office'))
+  await run.accepted
+  await approveFeature(port, '@velaros-ai/skill-python', f.events)
+  await approveFeature(port, '@velaros-ai/skill-office', f.events)
+  await run.completed
+  assert.match(JSON.stringify(f.frames[2]), /python-ready 42/)
+  assert.ok(
+    (await readFile(join(f.workspace, 'feature-refresh.docx')))
+      .subarray(0, 2)
+      .equals(Buffer.from('PK'))
+  )
+  await assert.rejects(readFile(join(f.workspace, 'revoked-office.docx')), { code: 'ENOENT' })
+  await assert.rejects(readFile(join(f.workspace, 'revoked-python.txt')), { code: 'ENOENT' })
+  assert.equal(f.frames.length, 7)
+  assert.equal(f.configurations(), 1)
+})
+
+test('Feature approval installs MarkItDown and converts a local document within one submit', {
+  skip: !process.env.VELAROS_TEST_OFFICIAL_ARCHIVES,
+  timeout: 120000,
+}, async (t) => {
+  const f = await fixture(
+    t,
+    async function* (input, _signal, call) {
+      const code =
+        call === 1
+          ? requestFeature(input, '@velaros-ai/skill-markitdown')
+          : call === 2
+            ? execute(
+                input,
+                `import {toMarkdown} from 'velaros:markitdown';
+                 await toMarkdown({inputPath:'source.html',outputPath:'result.md'});`
+              )
+            : done(input)
+      yield { type: 'text', text: code }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      ...officialApprovalOptions(),
+      fixtureAssistant: false,
+      locateMarkItDown: () => {
+        const resources = f.options.features.resourceRoot('markitdown')
+        return resources ? createMarkItDownLocator({ resourceRoots: [resources] }).resolve() : null
+      },
+    }
+  )
+  await writeFile(
+    join(f.workspace, 'source.html'),
+    '<html><body><h1>Feature approved</h1></body></html>'
+  )
+  await f.options.features.catalog()
+  const port = f.runtime.resolve('session')
+  const run = port.submit(request(f.workspace, 'Install and use MarkItDown'))
+  await run.accepted
+  await approveFeature(port, '@velaros-ai/skill-markitdown', f.events)
+  await run.completed
+  assert.match(await readFile(join(f.workspace, 'result.md'), 'utf8'), /# Feature approved/)
+  assert.equal(f.frames.length, 3)
+  assert.equal(f.configurations(), 1)
 })

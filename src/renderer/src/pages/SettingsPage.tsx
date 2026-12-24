@@ -6,7 +6,15 @@ import { PuzzlePieceIcon } from '@phosphor-icons/react/dist/csr/PuzzlePiece'
 import { ShieldCheckIcon } from '@phosphor-icons/react/dist/csr/ShieldCheck'
 import { SlidersHorizontalIcon } from '@phosphor-icons/react/dist/csr/SlidersHorizontal'
 import { useBoolean, useSize } from 'ahooks'
-import { type ReactElement, type RefObject, useId, useLayoutEffect, useRef } from 'react'
+import {
+  lazy,
+  Suspense,
+  type ReactElement,
+  type RefObject,
+  useId,
+  useLayoutEffect,
+  useRef,
+} from 'react'
 
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@velaros-ai/ui/primitives/layout/Tabs'
@@ -19,19 +27,28 @@ import {
   RenderErrorBoundary,
   renderErrorSelfHealPort,
 } from '@/components/shell/RenderErrorBoundary'
-import { BrowserPreferencesSettingsSection } from '@/features/browser/BrowserPreferencesSettingsSection'
+import type { PageRouteContext } from '@/pages/registry/pageTypes'
+import { FeatureView } from '@/features/features/FeatureView'
 import { FeatureSettingsSection } from '@/features/features/FeatureSettingsSection'
-import { MemorySettingsSection } from '@/features/memory/MemorySettingsSection'
-import {
-  type SettingsFocusTarget,
-  type SettingsTab,
-  useSettingsPageModel,
-} from '@/hooks/settings/useSettingsPageModel'
+import { DesktopFeatureIds, hasEnabledFeature } from '@/features/features/featureAvailability'
+import { useFeatureCatalog } from '@/features/features/useFeatureCatalog'
+import { type SettingsTab, useSettingsPageModel } from '@/hooks/settings/useSettingsPageModel'
 import { useI18n } from '@/i18n/core/I18nContext'
-import { SettingsTabRouteDefinitions } from '@/pages/registry/settingsRouteContract'
+import { isSettingsTab, SettingsTabRouteDefinitions } from '@/pages/registry/settingsRouteContract'
 import styles from '@/styles/pages/SettingsPage.module.css'
 
 export type { SettingsFocusTarget, SettingsTab } from '@/hooks/settings/useSettingsPageModel'
+
+const BrowserPreferencesSettingsSection = lazy(() =>
+  import('@/features/browser/BrowserPreferencesSettingsSection').then(
+    ({ BrowserPreferencesSettingsSection }) => ({ default: BrowserPreferencesSettingsSection })
+  )
+)
+const MemorySettingsSection = lazy(() =>
+  import('@/features/memory/MemorySettingsSection').then((module) => ({
+    default: module.MemorySettingsSection,
+  }))
+)
 
 const compactContentWidth = 640
 const sectionIcons = {
@@ -44,14 +61,15 @@ const sectionIcons = {
 
 function renderSettingsTab(
   tab: SettingsTab,
-  providerCardRef: RefObject<Nullable<HTMLDivElement>>
+  providerCardRef: RefObject<Nullable<HTMLDivElement>>,
+  browserEnabled: boolean
 ): ReactElement {
   switch (tab) {
     case 'preferences':
       return (
         <>
           <PreferencesSettingsSection />
-          <BrowserPreferencesSettingsSection />
+          {browserEnabled && <BrowserPreferencesSettingsSection />}
         </>
       )
     case 'permissions':
@@ -65,19 +83,46 @@ function renderSettingsTab(
   }
 }
 
-interface SettingsPageProps {
-  requestedTab?: SettingsTab
-  requestedFocus?: SettingsFocusTarget
-  requestedKey?: number
-}
-
 function SettingsPage({
   requestedTab,
   requestedFocus,
   requestedKey = 0,
-}: SettingsPageProps): ReactElement {
+  featurePages = [],
+  activeFeaturePage,
+  onSelectTab,
+}: PageRouteContext['settings']): ReactElement {
   const { t } = useI18n()
-  const model = useSettingsPageModel({ requestedFocus, requestedKey, requestedTab })
+  const catalog = useFeatureCatalog()
+  const browserEnabled = hasEnabledFeature(catalog.features, DesktopFeatureIds.browser)
+  const memoryEnabled = hasEnabledFeature(catalog.features, DesktopFeatureIds.memory)
+  const tabs = SettingsTabRouteDefinitions.filter(
+    ({ value }) => value !== 'memory' || memoryEnabled
+  )
+  const model = useSettingsPageModel({
+    requestedFocus,
+    requestedKey,
+    requestedTab,
+    memoryEnabled,
+    catalogLoading: catalog.loading,
+  })
+  const activeTab = activeFeaturePage?.path ?? model.activeTab
+  const navigationItems = [
+    ...tabs.map(({ value, labelKey }) => ({
+      value,
+      label: t(labelKey),
+      Icon: sectionIcons[value],
+    })),
+    ...featurePages.map(({ path, label }) => ({ value: path, label, Icon: PuzzlePieceIcon })),
+  ]
+  const selectTab = (value: string) => {
+    if (isSettingsTab(value)) {
+      if (activeFeaturePage) onSelectTab?.(value)
+      else model.setActiveTab(value)
+      return
+    }
+    const page = featurePages.find(({ path }) => path === value)
+    if (page) onSelectTab?.(page.path)
+  }
   const layoutRef = useRef<HTMLDivElement>(null)
   const size = useSize(layoutRef)
   const compact = size && size.width <= compactContentWidth
@@ -93,7 +138,7 @@ function SettingsPage({
     list.removeAttribute('data-icons-only')
     list.toggleAttribute('data-icons-only', list.scrollWidth > list.clientWidth)
     selectedItemRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [compact, model.activeTab, size?.width, t])
+  }, [compact, activeTab, size?.width, t, navigationItems.length])
   const toggleLabel = t(collapsed ? 'settings.expandNavigation' : 'settings.collapseNavigation')
   const ToggleIcon = collapsed ? CaretDoubleRightIcon : CaretDoubleLeftIcon
   const navigation = (
@@ -105,22 +150,20 @@ function SettingsPage({
         aria-label={t('settings.title')}
         data-tour-id="settings-navigation"
       >
-        {SettingsTabRouteDefinitions.map(({ value, labelKey }) => {
-          const Icon = sectionIcons[value]
-          const label = t(labelKey)
+        {navigationItems.map(({ value, label, Icon }) => {
           return (
             <TabsTrigger
               className={styles.item}
               key={value}
               value={value}
-              ref={value === model.activeTab ? selectedItemRef : undefined}
-              data-tour-id={`settings-tab-${value}`}
+              ref={value === activeTab ? selectedItemRef : undefined}
+              data-tour-id={isSettingsTab(value) ? `settings-tab-${value}` : undefined}
               aria-label={label}
               title={compact || iconOnly ? label : undefined}
             >
               <Icon
                 size={17}
-                weight={value === model.activeTab ? 'fill' : 'regular'}
+                weight={value === activeTab ? 'fill' : 'regular'}
                 aria-hidden="true"
               />
               {!iconOnly && <span className={styles.label}>{label}</span>}
@@ -151,8 +194,8 @@ function SettingsPage({
     <Tabs
       className={styles.root}
       orientation={compact ? 'horizontal' : 'vertical'}
-      value={model.activeTab}
-      onValueChange={(value) => model.setActiveTab(value as SettingsTab)}
+      value={activeTab}
+      onValueChange={selectTab}
     >
       <DesktopPage
         title={t('settings.title')}
@@ -163,7 +206,7 @@ function SettingsPage({
       >
         <div className={styles.layout} ref={layoutRef} data-collapsed={iconOnly || undefined}>
           {!compact && navigation}
-          {SettingsTabRouteDefinitions.map(({ value, labelKey }) => (
+          {tabs.map(({ value, labelKey }) => (
             <TabsContent className={styles.detail} key={value} value={value}>
               <RenderErrorBoundary
                 scope={`settings-tab:${value}`}
@@ -177,10 +220,23 @@ function SettingsPage({
                   </div>
                 )}
               >
-                {renderSettingsTab(value, model.providerCardRef)}
+                {activeTab === value && (
+                  <Suspense fallback={null}>
+                    {renderSettingsTab(value, model.providerCardRef, browserEnabled)}
+                  </Suspense>
+                )}
               </RenderErrorBoundary>
             </TabsContent>
           ))}
+          {activeFeaturePage && (
+            <TabsContent
+              className={styles.detail}
+              key={activeFeaturePage.path}
+              value={activeFeaturePage.path}
+            >
+              <FeatureView src={activeFeaturePage.src} label={activeFeaturePage.label} />
+            </TabsContent>
+          )}
         </div>
       </DesktopPage>
     </Tabs>

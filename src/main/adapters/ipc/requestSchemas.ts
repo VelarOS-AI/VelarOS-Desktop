@@ -21,6 +21,7 @@ import { FeatureIpcRequestArgSchemas } from './FeatureRequestSchemas'
 import { HistoryIpcRequestArgSchemas } from './HistoryRequestSchemas'
 import { PeopleIpcRequestArgSchemas } from './PeopleRequestSchemas'
 import { PermissionIpcRequestArgSchemas } from './PermissionRequestSchemas'
+import { PublicApiIpcRequestArgSchemas } from './PublicApiRequestSchemas'
 import { EmptyArgsSchema } from './schemaPrimitives'
 import { HighRiskRendererIpcChannels } from './senderPolicy'
 import type { IpcRequestArgsSchema } from './types'
@@ -42,6 +43,7 @@ const IpcRequestArgSchemas = {
   ...PeopleIpcRequestArgSchemas,
   ...FeatureIpcRequestArgSchemas,
   ...PermissionIpcRequestArgSchemas,
+  ...PublicApiIpcRequestArgSchemas,
   ...AttachmentsIpcRequestArgSchemas,
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>
 

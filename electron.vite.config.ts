@@ -81,7 +81,7 @@ const WidgetCdnSources = [
 // 补丁运行时），换成构建期 nonce 会连带把沙箱打死——壳侧的 XSS 加固要另走路子，不是删这一项。
 const ScriptSources = ["'self'", "'unsafe-inline'", 'velaros-grammar:', ...WidgetCdnSources]
 const StyleSources = ["'self'", "'unsafe-inline'", ...WidgetCdnSources]
-const FrameSources = ["'self'", 'blob:']
+const FrameSources = ["'self'", 'blob:', 'velaros-feature:']
 const GeneratedMediaSource = 'velaros-media://generated'
 
 function buildCsp(directives: Record<string, string[]>): string {

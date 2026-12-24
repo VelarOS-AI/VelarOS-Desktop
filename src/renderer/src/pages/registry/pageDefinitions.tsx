@@ -9,6 +9,8 @@ import { UsersThreeIcon } from '@phosphor-icons/react/dist/csr/UsersThree'
 
 import { ChatConversationSkeleton } from '@velaros-ai/ui/conversation'
 
+import { DesktopFeatureIds } from '@/features/features/featureAvailability'
+
 import { definePage, type PageDefinition } from './pageTypes'
 
 const LazyChatPage = lazy(() => import('../ChatPage'))
@@ -22,6 +24,7 @@ const LazySettingsPage = lazy(() => import('../SettingsPage'))
 export const PageDefinitionList = [
   definePage({
     id: 'teams',
+    featureId: DesktopFeatureIds.people,
     path: '/teams',
     labelKey: 'people.directoryTitle',
     icon: UsersThreeIcon,
@@ -56,6 +59,7 @@ export const PageDefinitionList = [
   }),
   definePage({
     id: 'tasks',
+    featureId: DesktopFeatureIds.tasks,
     path: '/tasks',
     labelKey: 'tasksPage.scheduledTitle',
     icon: QueueIcon,
@@ -115,11 +119,7 @@ export const PageDefinitionList = [
     showInSidebar: true,
     render: ({ settings }) => (
       <Suspense fallback={null}>
-        <LazySettingsPage
-          requestedTab={settings.requestedTab}
-          requestedFocus={settings.requestedFocus}
-          requestedKey={settings.requestedKey}
-        />
+        <LazySettingsPage {...settings} />
       </Suspense>
     ),
   }),

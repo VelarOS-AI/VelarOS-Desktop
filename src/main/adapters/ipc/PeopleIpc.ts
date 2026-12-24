@@ -1,8 +1,10 @@
 // 人才库读取、创建简历与招募使用独立 IPC。
 import { IpcChannel } from '@velaros/ipc'
 
+import type { FeatureActivation } from '../../application/runtime/BuiltinFeatureAccess'
 import type { PeopleServiceApi } from '../../application/services/PeopleService'
 
+import { BuiltinFeatureIpc } from './BuiltinFeatureIpc'
 import { type IpcAdapter, IpcEndpoint } from './IpcEndpoint'
 import { typedIpc } from './IpcTransport'
 
@@ -56,6 +58,6 @@ class PeopleIpc extends IpcEndpoint implements IpcAdapter {
   }
 }
 
-export function createPeopleIpc(people: PeopleIpcService): IpcAdapter {
-  return new PeopleIpc(people)
+export function createPeopleIpc(people: PeopleIpcService, features: FeatureActivation): IpcAdapter {
+  return new BuiltinFeatureIpc('people', features, new PeopleIpc(people))
 }

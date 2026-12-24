@@ -4,8 +4,8 @@ import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 
-for (const scenario of ['people', 'memory']) {
-  void test(`person IPC validates ownership inputs and trusted senders: ${scenario}`, () => {
+for (const scenario of ['people', 'memory', 'scheduled-tasks']) {
+  void test(`built-in IPC follows activation and validates requests: ${scenario}`, () => {
     const output = execFileSync(
       process.execPath,
       [resolve(import.meta.dirname, '../../ipc/fixtures/ipcLifecycle.mjs'), scenario],

@@ -3,13 +3,14 @@ import { ArrowUpRightIcon } from '@phosphor-icons/react/dist/csr/ArrowUpRight'
 import { CopyIcon } from '@phosphor-icons/react/dist/csr/Copy'
 import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple'
 import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash'
-import type { DesktopFeature, Person } from '@velaros/ipc'
+import type { Person } from '@velaros/ipc'
 import { useRequest } from 'ahooks'
 
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Result } from '@velaros-ai/velaros/core/result'
 
 import type { useFeatureCatalog } from '@/features/features/useFeatureCatalog'
+import type { LocalizedDesktopFeature } from '@/features/features/useLocalizedFeatureCatalog'
 import { FeatureDetailsDialog } from '@/features/features/FeatureDetailsDialog'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
@@ -30,7 +31,7 @@ export function MemberOverview({
   onRemoved,
 }: {
   member: Person
-  features: ReadonlyMap<string, DesktopFeature>
+  features: ReadonlyMap<string, LocalizedDesktopFeature>
   catalog: Pick<ReturnType<typeof useFeatureCatalog>, 'loading' | 'failed' | 'refresh'>
   onCopied(id: string): void
   onRemoved(): void
@@ -41,7 +42,11 @@ export function MemberOverview({
     useState<Nullable<{ kind: 'edit' | 'copy' | 'delete'; target: Person }>>(null)
   const dismiss = () => setAction(null)
   const [selectedId, select] = useState<Nullable<string>>(null)
-  const selected = selectedId ? features.get(selectedId) : undefined
+  const availableDefaults = member.configuration.capabilities.filter(
+    (id) => features.get(id)?.enabled !== false
+  )
+  const selected =
+    selectedId && availableDefaults.includes(selectedId) ? features.get(selectedId) : undefined
   const { data: skills, error } = useRequest(
     async () => Result.unwrap(await rendererIpc.people.listPersonSkills(member.id)),
     { refreshDeps: [member.id] }
@@ -68,7 +73,7 @@ export function MemberOverview({
         <div>
           <dt>{t('people.defaultFeatures')}</dt>
           <dd>
-            {!member.configuration.capabilities.length ? (
+            {!availableDefaults.length ? (
               t('people.noDefaults')
             ) : catalog.failed ? (
               <Button size="sm" variant="outline" onClick={() => void catalog.refresh()}>
@@ -77,7 +82,7 @@ export function MemberOverview({
             ) : catalog.loading ? (
               t('settings.featuresLoading')
             ) : (
-              member.configuration.capabilities.map((id) => {
+              availableDefaults.map((id) => {
                 const feature = features.get(id)
                 if (feature?.installed)
                   return (
@@ -88,13 +93,13 @@ export function MemberOverview({
                       aria-haspopup="dialog"
                       onClick={() => select(id)}
                     >
-                      {feature.name}
+                      {feature.text.name}
                       <ArrowUpRightIcon size={13} aria-hidden="true" />
                     </button>
                   )
                 return (
                   <span key={id} className={styles.featureName}>
-                    {feature?.name ?? id}
+                    {feature?.text.name ?? id}
                     <small>{t('people.missingFeature')}</small>
                   </span>
                 )

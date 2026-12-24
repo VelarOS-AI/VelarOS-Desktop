@@ -6,11 +6,12 @@ import { withRendererBrowser } from '../../fixtures/rendererBrowser.mjs'
 
 const fixturePath = '/tests/src/renderer/pages/profile-browser/index.html'
 const boundaryModules = {
-  '@/ipc': `import { accountIpc } from '/tests/src/renderer/runtime/account/browser/accountIpc.js'
+  '@/ipc': `import { createFeatureCatalog } from '/tests/src/renderer/fixtures/featureCatalog.js'
+import { accountIpc } from '/tests/src/renderer/runtime/account/browser/accountIpc.js'
     const initial = { revision: 0, phase: 'idle', channel: 'stable', currentVersion: '1.0.0' }
     const reply = state => ({ ok: true, data: { ...initial, ...state } })
     export const rendererIpcAvailable = true
-    export const rendererIpc = { app: {
+    export const rendererIpc = {settings: createFeatureCatalog(['@velaros-ai/skill-problem-feedback']), app: {
       account: accountIpc,
       getUpdateState: async () => reply(),
       onUpdateStateChanged: listener => {

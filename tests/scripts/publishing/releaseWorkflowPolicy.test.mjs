@@ -43,15 +43,21 @@ test('macOS Actions publishes only explicitly dispatched immutable native builds
   assert.equal(workflow.concurrency['cancel-in-progress'], false)
   assert.deepEqual(workflow.permissions, { contents: 'read' })
   const job = workflow.jobs.release
-  assert.equal(job['runs-on'], 'macos-15')
+  assert.equal(job['runs-on'], 'macos-26')
+  assert.equal(job.env.VELAROS_DESKTOP_UPDATES, 'core')
   assert.equal(job.environment, 'release-candidates')
   for (const step of job.steps.filter((step) => step.uses)) {
     assert.match(step.uses, /@[a-f0-9]{40}$/u, 'actions must be pinned to reviewed commits')
   }
   const checkout = job.steps.find((step) => step.uses?.startsWith('actions/checkout@'))
-  assert.equal(checkout.with.ref, '${{ github.sha }}')
+  assert.equal(
+    checkout.with.ref,
+    "${{ inputs.source_tag && format('refs/tags/{0}', inputs.source_tag) || github.sha }}"
+  )
   assert.equal(checkout.with['persist-credentials'], false)
   const publishing = job.steps.find((step) => step.run?.includes('bun run release'))
+  assert.match(publishing.run, /git rev-parse "refs\/tags\/\$RELEASE_SOURCE_TAG\^\{commit\}"/u)
+  assert.match(publishing.run, /GITHUB_SHA="\$source_commit" bun run release/u)
   assert.match(publishing.run, /--check-only/u)
   assert.match(publishing.run, /--dry-run/u)
   assert.match(publishing.run, /--stage-only/u)
@@ -112,7 +118,29 @@ test('selected-platform release finalizes only after its immutable native builds
     )
   }
   const buildIndex = native.steps.findIndex((step) => step.run?.includes('package:$PACKAGE_TARGET'))
-  const uploadIndex = native.steps.findIndex((step) => step.run?.includes('--stage-platform'))
+  assert.match(native.steps[buildIndex].run, /"package:\$PACKAGE_TARGET:both"/u)
+  assert.equal(native.env.VELAROS_DESKTOP_UPDATES, 'core')
+  assert.equal(native.steps[buildIndex].if, "${{ steps.staged.outputs.ready != 'true' }}")
+  const probeIndex = native.steps.findIndex((step) => step.run?.includes('--check-staged-platform'))
+  assert.ok(probeIndex >= 0 && probeIndex < buildIndex)
+  const uploadIndex = native.steps.findIndex(
+    (step) => step.name === 'Upload immutable native stage'
+  )
+  const windowIndex = native.steps.findIndex((step) => step.run?.includes('verifyNativeLaunch.mjs'))
+  assert.ok(buildIndex < windowIndex && windowIndex < uploadIndex)
+  assert.equal(native.steps[windowIndex].if, '${{ inputs.dry_run }}')
+  assert.match(
+    native.steps[windowIndex].run,
+    /xvfb-run -a node scripts\/build\/verifyNativeLaunch/u
+  )
+  assert.match(native.steps[windowIndex].run, /else\s+node scripts\/build\/verifyNativeLaunch/u)
+  const smokeIndex = native.steps.findIndex(
+    (step) => step.run === 'bun test ./tests/scripts/publishing/nativeDesktopMedia.test.ts'
+  )
+  assert.ok(buildIndex < smokeIndex && smokeIndex < uploadIndex)
+  assert.equal(native.steps[smokeIndex].env.VELAROS_TEST_DESKTOP_MEDIA, 'artifacts/desktop')
+  assert.equal(native.steps[smokeIndex].if, native.steps[buildIndex].if)
+  assert.match(native.steps[uploadIndex].run, /--stage-platform/u)
   assert.ok(buildIndex >= 0 && uploadIndex > buildIndex)
   const finalize = workflow.jobs.finalize
   assert.deepEqual(finalize.needs, ['mac', 'native'])
@@ -244,22 +272,22 @@ test('Windows release builds an assisted Setup installer with a directory page',
     '\n'
   )
 
-  assert.match(builderConfig, /^productName: VelarOS Desktop$/mu)
+  assert.match(builderConfig, /^productName: VelarOS$/mu)
   assert.match(builderConfig, /^win:\n(?: {2}.*\n)*? {4}- target: nsis$/mu)
   assert.doesNotMatch(builderConfig, /^ {4}- target: portable$/mu)
-  assert.match(builderConfig, /artifactName: VelarOS-Desktop-Setup-/u)
+  assert.match(builderConfig, /artifactName: VelarOS-Setup-/u)
   assert.match(builderConfig, /^ {2}oneClick: false$/mu)
   assert.match(builderConfig, /^ {2}perMachine: false$/mu)
   assert.match(builderConfig, /^ {2}allowElevation: false$/mu)
   assert.match(builderConfig, /^ {2}allowToChangeInstallationDirectory: true$/mu)
   assert.match(builderConfig, /^ {2}createDesktopShortcut: true$/mu)
   assert.match(builderConfig, /^ {2}createStartMenuShortcut: true$/mu)
-  assert.match(builderConfig, /^ {2}shortcutName: VelarOS Desktop$/mu)
+  assert.match(builderConfig, /^ {2}shortcutName: VelarOS$/mu)
 })
 
 test('Desktop package and update artifacts use the full product name', async () => {
   const builderConfig = await readFile(resolve(repoRoot, 'electron-builder.yml'), 'utf8')
 
-  assert.match(builderConfig, /artifactName: VelarOS-Desktop-.*-mac/u)
-  assert.match(builderConfig, /^ {2}artifactName: VelarOS-Desktop-/mu)
+  assert.match(builderConfig, /artifactName: VelarOS-.*-mac/u)
+  assert.match(builderConfig, /^ {2}artifactName: VelarOS-/mu)
 })

@@ -19,7 +19,6 @@ import {
   isPathInside,
   packageOutputDirectories,
 } from '../build/linkedWorkspacePackages.mjs'
-import { prepareStandardPython } from '../build/pythonRuntime.mjs'
 import { resolveGeneratedPath } from '../generatedPaths.mjs'
 import { createRendererPackageSnapshot } from './rendererPackageSnapshot.mjs'
 
@@ -1042,7 +1041,6 @@ async function main() {
   logger.info(`electron main/preload built with esbuild in ${elapsedMs}ms`)
 
   if (options.buildOnly) return
-  await prepareStandardPython(options.root, true)
 
   await cleanupStaleElectronProcessGroup()
   const dependencyCheckStartedAt = performance.now()

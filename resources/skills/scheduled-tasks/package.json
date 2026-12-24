@@ -1,0 +1,9 @@
+{
+  "name": "scheduled-tasks",
+  "version": "1.0.0",
+  "description": "管理计划与运行历史，按时执行任务。",
+  "agentSkill": {
+    "instructions": "SKILL.md",
+    "hostCapabilities": ["velaros:scheduled-tasks"]
+  }
+}

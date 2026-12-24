@@ -321,10 +321,30 @@ function buildConversationMessageForUi(
   }
 }
 
+const MessagesWithoutWidgets = new WeakMap<ConversationChatMessage, ConversationChatMessage>()
+
+/** 只修改展示用投影。热开关可恢复原块，含改动摘要的消息始终能查回同一条产品记录。 */
+export function withoutConversationWidgets(
+  message: ConversationChatMessage
+): ConversationChatMessage {
+  const cached = MessagesWithoutWidgets.get(message)
+  if (cached) return cached
+  if (!message.blocks.some((block) => block.type === 'widget')) return message
+  const filtered = { ...message, blocks: message.blocks.filter((block) => block.type !== 'widget') }
+  MessagesWithoutWidgets.set(message, filtered)
+  const changes = RunChangesByConversationMessage.get(message)
+  if (changes) RunChangesByConversationMessage.set(filtered, changes)
+  return filtered
+}
+
 export function projectProductConversationMessagesForUi(
-  messages: readonly ProductConversationMessage[]
+  messages: readonly ProductConversationMessage[],
+  widgetsEnabled = true
 ): ConversationChatMessage[] {
-  return messages.map(projectProductConversationMessageForUi)
+  return messages.map((message) => {
+    const projected = projectProductConversationMessageForUi(message)
+    return widgetsEnabled ? projected : withoutConversationWidgets(projected)
+  })
 }
 
 export function projectConversationMessageRunMarkerForUi(

@@ -1,4 +1,5 @@
 // 用途：真实 ChatPage、消息动作、选择与工作区同步，只控制 Main 与重展示/消息边界。
+import { createFeatureCatalog } from '../../fixtures/featureCatalog.js'
 import {
   createContext,
   startTransition,
@@ -117,7 +118,9 @@ function reply(kind, id) {
   return new Promise((resolve) => replies.push({ kind, id, resolve }))
 }
 
+const featureCatalog = createFeatureCatalog(['@velaros-ai/skill-project'])
 function invoke(namespace, method, args) {
+  if (namespace === 'settings' && method in featureCatalog) return featureCatalog[method](...args)
   const [id, value] = args
   if (
     (namespace === 'project' && method === 'onProjectRootsChanged') ||

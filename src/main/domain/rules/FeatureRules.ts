@@ -1,4 +1,26 @@
 import { z } from 'zod'
+import { Result } from '@velaros-ai/velaros/core/result'
+import {
+  featureManifestSdk,
+  featureLocalizationFields,
+  type LocalizedFeatureText,
+  validateFeatureText,
+} from '@velaros/ipc/feature-contract'
+
+export const FeatureVersion = z
+  .string()
+  .min(1)
+  .max(128)
+  .refine(
+    (version) => featureManifestSdk.satisfiesVersion(version, version),
+    'Invalid Feature version'
+  )
+
+/** 将作者合同的跨语言校验接入清单解析，保留 SDK 给出的字段错误。 */
+export function refineFeatureText(feature: LocalizedFeatureText, context: z.RefinementCtx): void {
+  const result = Result.wrapSync(() => validateFeatureText(feature))
+  if (!result.ok) context.addIssue({ code: 'custom', message: result.error.message })
+}
 
 /** ZIP 与 .skill 逐项流式展开，限制压缩体积、实际资源体积和包根嵌套。 */
 export const FeatureArchiveLimits = Object.freeze({
@@ -7,6 +29,20 @@ export const FeatureArchiveLimits = Object.freeze({
   files: 100_000,
   rootDepth: 32,
 })
+
+const WindowsDeviceName =
+  /^(?:con|prn|aux|nul|conin\$|conout\$|com[1-9¹²³]|lpt[1-9¹²³]) *(?:\.|$)/iu
+
+/** 包内路径用 / 分段。相同条目在 Windows 和 POSIX 都须能按原名写入。 */
+export function isPortableFeaturePath(path: string): boolean {
+  return (
+    path.length <= 4096 &&
+    !/[\\<>:"|?*\p{Cc}]/u.test(path) &&
+    path
+      .split('/')
+      .every((part) => part.length > 0 && !/[. ]$/u.test(part) && !WindowsDeviceName.test(part))
+  )
+}
 
 /** Codex 只转换展示及建议输入，来源调用策略随原 YAML 保留，不成为运行权限。 */
 export const CodexSkillMetadataSchema = z
@@ -36,16 +72,22 @@ export const FeatureDefinitionSchema = z
       .max(214),
     name: z.string().min(1).max(200),
     description: z.string().max(4096),
-    version: z.string().regex(/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/u),
+    ...featureLocalizationFields,
+    version: FeatureVersion,
     prompt: z.string().max(32000).default(''),
     instructions: z.string().max(1024).optional(),
     source: z.enum(['native', 'markdown', 'codex']).default('native'),
     diagnostics: z.array(z.string().max(2048)).max(128).default([]),
     toolDependencies: z.array(z.string().max(2048)).max(128).default([]),
-    distributionId: z.string().max(128).optional(),
+    distributionId: z.string().max(214).optional(),
     permissions: z
       .array(z.enum(['screen-recording', 'accessibility']))
       .max(2)
       .default([]),
   })
   .strict()
+  .superRefine((feature, context) => {
+    if (feature.defaultLocale !== undefined || feature.translations !== undefined) {
+      refineFeatureText(feature, context)
+    }
+  })

@@ -8,6 +8,7 @@ import type { ChatSuggestionItem } from '@velaros/ipc/protocol'
 import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
 import { optionalWhen } from '@velaros-ai/velaros/core'
 
+import { isFeatureEnabled } from '@/features/features/featureAvailability'
 import { resolveFeatureSelection } from '@/features/features/featureSelection.utils'
 import type { ChatRuntimeState } from '@/hooks/chat/runtime/models/chatTypes'
 
@@ -75,6 +76,11 @@ export function buildChatPageComposerControl({
   const { draft } = wiring.composerDraft
   const { execution, ...modelControls } = wiring.composerOptions
   const featureCatalog = wiring.featureCatalog
+  const enabledFeatures = featureCatalog?.features.filter(isFeatureEnabled) ?? []
+  const selectedFeatures = draft.features.flatMap(({ id, generation }) => {
+    const feature = enabledFeatures.find((item) => item.id === id)
+    return feature ? [{ feature, generation }] : []
+  })
   const isRunActive = resolveChatPageComposerRunActive({
     isStreaming: wiring.isStreaming,
     runtime,
@@ -147,24 +153,20 @@ export function buildChatPageComposerControl({
         ...(featureCatalog
           ? {
               availableFeatures: [
-                ...featureCatalog.features
-                  .filter((feature) => feature.installed && feature.generation)
-                  .map((feature) => ({
-                    id: feature.generation!,
-                    label: feature.name,
-                    builtIn: feature.builtin,
-                    description: feature.description,
-                  })),
-                ...draft.features
-                  .filter(
-                    (selected) =>
-                      !featureCatalog.features.some(
-                        (feature) => feature.generation === selected.generation
-                      )
-                  )
-                  .map((selected) => ({ id: selected.generation, label: selected.id })),
-              ],
-              selectedFeatureIds: draft.features.map((feature) => feature.generation),
+                ...enabledFeatures.flatMap((feature) =>
+                  feature.generation ? [{ feature, generation: feature.generation }] : []
+                ),
+                // 已选的旧代次沿用同一能力的当前译名，提交时仍使用原代次。
+                ...selectedFeatures.filter(
+                  ({ feature, generation }) => feature.generation !== generation
+                ),
+              ].map(({ feature, generation }) => ({
+                id: generation,
+                label: feature.text.name,
+                builtIn: feature.builtin,
+                description: feature.text.description,
+              })),
+              selectedFeatureIds: selectedFeatures.map(({ generation }) => generation),
               onSelectedFeatureIdsChange: (ids: string[]) =>
                 wiring.composerDraft.setFeatures(
                   resolveFeatureSelection(featureCatalog.features, draft.features, ids)

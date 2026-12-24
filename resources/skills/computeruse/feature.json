@@ -5,5 +5,12 @@
   "description": "使用 Cua 查看窗口、操作控件、输入文字与快捷键，支持后台操作和真实键鼠。",
   "version": "2.0.0",
   "instructions": "SKILL.md",
-  "source": "native"
+  "source": "native",
+  "defaultLocale": "zh-CN",
+  "translations": {
+    "en-US": {
+      "name": "Computer Use",
+      "description": "Inspect windows, interact with controls, type text, and send shortcuts with Cua using background or physical input."
+    }
+  }
 }

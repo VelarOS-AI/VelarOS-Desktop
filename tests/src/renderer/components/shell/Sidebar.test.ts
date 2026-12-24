@@ -14,6 +14,8 @@ import {
   toVisibleChatSessionListItems,
 } from '@/hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
 import { createFreshFolder } from '@/hooks/chat/state/session/chatSessionFactories'
+import { installedFeature } from '../../fixtures/desktopFeature'
+import { createPageRegistry } from '@/pages/registry/pageRegistry'
 import { PageIds } from '@/pages/registry/pageTypes'
 
 void test('侧栏统一基础会话创建与团队入口，人才库收进团队页', async () => {
@@ -23,6 +25,7 @@ void test('侧栏统一基础会话创建与团队入口，人才库收进团队
   const folder = initial.folder
   const session = { ...initial.session, personId: null }
   folder.title = 'Mars'
+  const registry = createPageRegistry([installedFeature('people')], false)
   const events: string[] = []
   let list!: SidebarSessionListControl
   let listRendered = false
@@ -80,6 +83,7 @@ void test('侧栏统一基础会话创建与团队入口，人才库收进团队
     listRendered = false
     renderToStaticMarkup(
       createElement(Sidebar, {
+        registry,
         control: {
           activePageId,
           collapsed: false,
@@ -102,11 +106,12 @@ void test('侧栏统一基础会话创建与团队入口，人才库收进团队
     )
     assert.equal(current.activeSessionVisible, activePageId === 'chat')
     assert.equal(navigation.pages[0]!.id, 'chat')
-    assert(!navigation.pages.some((page) => page.path === '/people'))
+    assert(!navigation.pages.some((page) => String(page.id) === 'people'))
     assert(navigation.pages.some((page) => page.id === 'teams'))
   }
   renderToStaticMarkup(
     createElement(Sidebar, {
+      registry,
       control: {
         activePageId: 'chat',
         collapsed: false,

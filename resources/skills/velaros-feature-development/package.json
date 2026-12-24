@@ -1,0 +1,8 @@
+{
+  "name": "@velaros-ai/skill-feature-development",
+  "version": "1.0.0",
+  "description": "为 VelarOS 编写和验证 Feature、Skill、界面扩展与可授权的对外操作。",
+  "agentSkill": {
+    "instructions": "SKILL.md"
+  }
+}

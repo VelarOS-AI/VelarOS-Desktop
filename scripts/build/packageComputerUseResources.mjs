@@ -54,6 +54,14 @@ async function distribution(cache) {
   return data
 }
 
+export async function verifyComputerUseDriver(directory) {
+  const { stdout } = await run(join(directory, binary), ['--version'], {
+    timeout: 30000,
+    env: { ...process.env, DO_NOT_TRACK: '1' },
+  })
+  if (!stdout.includes(version)) throw new Error('Cua Driver version mismatch')
+}
+
 export async function packageComputerUseResources(repoRoot) {
   const data = await distribution(join(repoRoot, 'build/cache/computer-wheels'))
   const zip = await JSZip.loadAsync(data)
@@ -69,11 +77,7 @@ export async function packageComputerUseResources(repoRoot) {
     const command = join(staging, binary)
     await writeFile(command, executable, { mode: 0o755 })
     await writeFile(join(staging, 'LICENSE'), license)
-    const { stdout } = await run(command, ['--version'], {
-      timeout: 30000,
-      env: { ...process.env, DO_NOT_TRACK: '1' },
-    })
-    if (!stdout.includes(version)) throw new Error('Cua Driver version mismatch')
+    await verifyComputerUseDriver(staging)
     await publishComputerRuntime(staging, output, parent)
     return output
   } finally {

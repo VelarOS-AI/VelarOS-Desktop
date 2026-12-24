@@ -1,6 +1,6 @@
 # electron-builder 打包配置。
 appId: com.velaros.desktop
-productName: VelarOS Desktop
+productName: VelarOS
 copyright: Copyright © 2026 VelarOS
 
 # electron-vite 产物统一放在 build/electron/；主进程入口是 package.json 的 main。
@@ -10,26 +10,17 @@ directories:
 
 # normal 相比 maximum 几乎不增加安装包体积，但明显减少压缩耗时。
 compression: normal
-# 独立 Node 从普通文件系统加载默认 npm 环境；宿主代码仍位于 ASAR。
+# 每次从空暂存目录装配选中的介质，保留 node_modules 原路径和插件归档的原始字节。
 extraResources:
-  - from: resources/plugins
-    to: plugins
-  - from: build/electron/resources/python-runtime
-    to: python-runtime
-  - from: build/electron/resources/computer-use
-    to: computer-use
-  - from: resources/skills
-    to: skills
+  - from: build/cache/${env.VELAROS_DESKTOP_STAGE}
+    to: .
+    filter:
+      - "**/*"
   - from: node_modules/echarts
     to: licenses/echarts
     filter:
       - NOTICE
       - licenses/**
-  # 从父目录映射，保留运行环境根目录下的 node_modules。
-  - from: build/cache
-    to: .
-    filter:
-      - node-runtime/**/*
 # 应用自带中英文文案；只保留实际使用的 Chromium locale，减少复制、签名与包体积。
 electronLanguages:
   - en-US
@@ -84,8 +75,34 @@ files:
   - "!node_modules/better-sqlite3/deps/**"
   - "!node_modules/better-sqlite3/src/**"
   - "!node_modules/better-sqlite3/binding.gyp"
+  # 官方 Office 子进程随归档交付。排除闭包由 officeDependencyGraph 与真实 builder matcher 逐包核对。
+  - "!**/node_modules/{@fast-csv/format,@fast-csv/parse,@pdf-lib/standard-fonts,@pdf-lib/upng,@xmldom/xmldom}/**"
+  - "!**/node_modules/{archiver,archiver-utils,array-buffer-byte-length,arraybuffer.prototype.slice,async,async-function,available-typed-arrays,balanced-match}/**"
+  - "!**/node_modules/{base64-js,big-integer,binary,bl,bluebird,brace-expansion,buffer,buffer-crc32,buffer-indexof-polyfill,buffers,call-bind,chainsaw}/**"
+  - "!**/node_modules/{compress-commons,concat-map,crc-32,crc32-stream,data-view-buffer,data-view-byte-length,data-view-byte-offset,dayjs,define-data-property}/**"
+  - "!**/node_modules/{define-properties,dingbat-to-unicode,docx,duck,duplexer2,end-of-stream,es-abstract,es-abstract-get,es-set-tostringtag,es-to-primitive}/**"
+  - "!**/node_modules/{exceljs,fast-csv,for-each,fs-constants,fs.realpath,fstream,function.prototype.name,functions-have-names,generator-function,get-symbol-description}/**"
+  - "!**/node_modules/{glob,globalthis,has-bigints,has-property-descriptors,has-proto,has-tostringtag,hash.js,ieee754,inflight,internal-slot,is-array-buffer}/**"
+  - "!**/node_modules/{is-async-function,is-bigint,is-boolean-object,is-callable,is-data-view,is-date-object,is-document.all,is-finalizationregistry,is-generator-function}/**"
+  - "!**/node_modules/{is-map,is-negative-zero,is-number-object,is-regex,is-set,is-shared-array-buffer,is-string,is-symbol,is-typed-array,is-weakmap,is-weakref}/**"
+  - "!**/node_modules/{is-weakset,lazystream,listenercount,lodash.defaults,lodash.difference,lodash.flatten,lodash.groupby,lodash.isboolean,lodash.isfunction}/**"
+  - "!**/node_modules/{lodash.isnil,lodash.isplainobject,lodash.isundefined,lodash.union,lodash.uniq,lop,mammoth,minimalistic-assert,minimatch,minimist}/**"
+  - "!**/node_modules/{mkdirp,nanoid,normalize-path,object-keys,object.assign,option,own-keys,path-is-absolute,pdf-lib,pdfjs-dist,possible-typed-array-names}/**"
+  - "!**/node_modules/{readdir-glob,reflect.getprototypeof,regexp.prototype.flags,rimraf,safe-array-concat,safe-push-apply,safe-regex-test,saxes,set-function-length}/**"
+  - "!**/node_modules/{set-function-name,set-proto,stop-iteration-iterator,string.prototype.trim,string.prototype.trimend,string.prototype.trimstart,tar-stream}/**"
+  - "!**/node_modules/{tmp,traverse,tslib,typed-array-buffer,typed-array-byte-length,typed-array-byte-offset,typed-array-length,typedarray.prototype.slice}/**"
+  - "!**/node_modules/{unbox-primitive,underscore,unzipper,uuid,which-boxed-primitive,which-builtin-type,which-collection,which-typed-array,xml,xml-js}/**"
+  - "!**/node_modules/{xmlbuilder,xmlchars,zip-stream}/**"
+  - "!**/node_modules/@velaros-ai/capabilities/office/vendor/**"
+  - "!**/node_modules/@velaros-ai/capabilities/dist/office/renderer.js"
+  - "!**/node_modules/@velaros-ai/capabilities/dist/office/impl/operations/{OfficeConverters,OfficeDocumentOperations,OfficePdfOperations,OfficePreviewOperations}.js"
+  - "!**/node_modules/@velaros-ai/capabilities/dist/office/impl/runtime/{OfficeDocumentRenderer,PdfjsRuntime}.js"
+  - "!**/node_modules/@velaros-ai/capabilities/dist/office/utils/{pdf,presentation,preview,word}/**"
+  - "!**/node_modules/@velaros-ai/capabilities/dist/office/utils/spreadsheet/{sheet,style}.js"
   # 标准 Agent 环境只需要 Node 运行二进制，编译头文件由项目工具链自己管理。
   - "!node_modules/node-*/include/**"
+  # macOS/Linux 的独立 Node 随不可改写的种子交付。Windows 的 NSIS/更新助手另需磁盘上的引导程序。
+  - "!node_modules/node-{bin-darwin-arm64,darwin-x64,linux-x64,linux-arm64}/bin/node"
 
 # 原生模块（含 .node）不能从 asar 内 dlopen/exec，必须解包到 app.asar.unpacked。
 # 关闭 smartUnpack，防止 electron-builder 因发现一个原生二进制就把整个依赖目录的
@@ -103,7 +120,8 @@ asarUnpack:
   - "**/node_modules/@lydell/node-pty-win32-*/prebuilds/*/conpty/{conpty.dll,OpenConsole.exe}"
 
 mac:
-  artifactName: VelarOS-Desktop-${version}-${arch}-mac.${ext}
+  executableName: VelarOS
+  artifactName: VelarOS-${env.VELAROS_DESKTOP_EDITION}-${version}-${arch}-mac.${ext}
   category: public.app-category.developer-tools
   target:
     - target: dmg
@@ -131,7 +149,7 @@ mac:
 dmg:
   # electron-builder 先对 DMG 做 Developer ID 签名；随后的最终门再公证、装订并重建 blockmap。
   sign: true
-  artifactName: VelarOS-Desktop-${version}-${arch}.${ext}
+  artifactName: VelarOS-${env.VELAROS_DESKTOP_EDITION}-${version}-${arch}.${ext}
   title: ${productName}
   # 简单拖拽安装布局。
   contents:
@@ -143,7 +161,8 @@ dmg:
       path: /Applications
 
 win:
-  artifactName: VelarOS-Desktop-${version}-win-${arch}.${ext}
+  executableName: VelarOS
+  artifactName: VelarOS-${env.VELAROS_DESKTOP_EDITION}-${version}-win-${arch}.${ext}
   # Platform 从真实资源路径启动当前架构的进程宿主。
   extraResources:
     - from: node_modules/@velaros-ai/velaros/execution/native/win32-${arch}
@@ -162,7 +181,7 @@ win:
 nsis:
   include: resources/installation/installer.nsh
   # Windows 产物是有向导的 Setup.exe，不是免安装 portable exe。
-  artifactName: VelarOS-Desktop-Setup-${version}-${arch}.${ext}
+  artifactName: VelarOS-Setup-${env.VELAROS_DESKTOP_EDITION}-${version}-${arch}.${ext}
   oneClick: false
   # 数据与程序共用安装目录，由 NSIS 扩展固定为当前用户安装。
   perMachine: false
@@ -175,12 +194,13 @@ nsis:
   multiLanguageInstaller: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: VelarOS Desktop
-  uninstallDisplayName: VelarOS Desktop ${version}
+  shortcutName: VelarOS
+  uninstallDisplayName: VelarOS ${version}
   runAfterFinish: true
 
 linux:
-  artifactName: VelarOS-Desktop-${version}-${arch}.${ext}
+  executableName: velaros-desktop
+  artifactName: VelarOS-${env.VELAROS_DESKTOP_EDITION}-${version}-${arch}.${ext}
   target:
     - target: AppImage
       arch:

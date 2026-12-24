@@ -6,5 +6,12 @@
   "version": "1.0.0",
   "prompt": "架构、模块关系和流程图直接写在答复正文的 mermaid 围栏中，不画字符画。数据图用 echarts 围栏，精确对照用 Markdown 表格。按需加载 visualization 的 Skill 格式说明。专用渲染方式无法表达复杂内容时再用 Widget。展示后直接简短汇总，收到生成或渲染错误时再修正。",
   "instructions": "SKILL.md",
-  "source": "native"
+  "source": "native",
+  "defaultLocale": "zh-CN",
+  "translations": {
+    "en-US": {
+      "name": "Visualization",
+      "description": "Show architecture diagrams, flowcharts, data charts, and interactive widgets in answers."
+    }
+  }
 }

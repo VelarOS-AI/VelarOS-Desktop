@@ -41,7 +41,7 @@ export class AgentFeedbackService implements AgentFeedbackApi {
       {
         path: 'diagnostics/environment.json',
         content: stringifyPretty({
-          product: 'VelarOS Desktop',
+          product: 'VelarOS',
           appVersion: this.options.appVersion,
           platform: process.platform,
           architecture: process.arch,
@@ -55,7 +55,7 @@ export class AgentFeedbackService implements AgentFeedbackApi {
     context.signal.throwIfAborted()
     await context.confirm(
       [
-        'VelarOS Desktop feedback',
+        'VelarOS feedback',
         message,
         evidencePackage.report.files.map((file) => file.path).join('\n'),
         `ZIP: ${evidencePackage.bytes.byteLength} bytes; redactions: ${evidencePackage.report.redactionCount}`,

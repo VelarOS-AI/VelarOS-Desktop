@@ -6,7 +6,10 @@ import { withRendererBrowser } from '../../../fixtures/rendererBrowser.mjs'
 
 const fixturePath = '/tests/src/renderer/features/features/browser/index.html'
 const boundaryModules = {
-  '@/ipc': `export const rendererIpc = { settings: {
+  '@/ipc': `export const resolveDroppedFilePath = file => file.name; export const rendererIpc = { settings: {
+    refreshFeatureDistributions: async () => ({ok:false}),
+    getInstallProgress: async () => ({ok:true, data:[]}),
+    onInstallProgress: () => () => {},
     listFeatures: () => window.featureSettingsProof.request('list'),
     onFeaturesChanged: listener => window.featureSettingsProof.subscribe(listener),
     installFeature: input => window.featureSettingsProof.request('install', input),

@@ -25,7 +25,7 @@ PPTX 预览统一使用官方 `@file-viewer/*@3.3.7` 发行包。Chromium 回归
 
 固定快照的具体版本以清单为准，不在本文重复维护版本表。正式打包使用这份清单及锁文件，在隔离安装中验证接口与启动行为。
 
-首次启动开发版会准备独立 Python 和预装库，缓存位于 `build/cache/python-runtime`。之后只在版本、平台或锁文件变化时重新准备。离线构建设置 `VELAROS_OFFLINE_BUILD=1`，需预先在 `build/cache/python` 和 `build/cache/python-wheels` 备好当前平台匹配的解释器归档和 wheel。发布构建会从已校验的归档重新组装，不复制开发环境。
+开发版启动只准备基础执行环境。需要 Python 时可在「设置 → 能力」安装 Python Feature。构建该 Feature 使用 `build/cache/python-runtime`，按版本、平台和锁文件复用缓存。离线构建设置 `VELAROS_OFFLINE_BUILD=1`，并在 `build/cache/python` 和 `build/cache/python-wheels` 备好对应的解释器归档和 wheel。
 
 ## 日常命令
 
@@ -116,9 +116,9 @@ Codex CLI 预设的推理、凭据校验和模型目录请求都使用 Desktop �
 
 ## 能力与插件构建
 
-桌面控制由 Cua Driver 原生可执行文件提供。构建命令 `bun run scripts:run build:computer-use` 校验固定发行档的 SHA-256，提取当前平台的可执行文件和许可证，Electron 打包入口会自动执行。
+桌面控制由 Computer Use Feature 中的 Cua Driver 提供。`bun run scripts:run build:computer-use` 校验固定发行档的 SHA-256，提取当前平台的可执行文件和许可证。
 
-`bun run scripts:run build:plugins` 构建 MarkItDown 完整插件，产物在 `artifacts/plugins/`，包含内部 Skill、独立 Python 运行时和插件清单。`manifest-<platform>-<arch>.json` 给出版本、大小与 SHA-256。发布系统应按插件自身版本发布完整归档；客户端仅接受本地目录声明的同版本包，安装失败保持当前安装状态。产物构建不切换 Cloud 发布状态。
+`bun run scripts:run build:plugins` 为当前平台生成 Python、Office、MarkItDown、浏览器和电脑控制的独立归档，输出至 `artifacts/plugins/`。`manifest-<platform>-<arch>.json` 记录每个归档的版本、文件名、字节数和 SHA-256。Lite 从当前发布目录按需安装，Pro 随安装介质交付相同归档。功能中心可独立更新已安装的 Feature。安装、权限和发布约定见[能力系统](features.md)。
 
 ## 发版执行策略
 

@@ -11,6 +11,9 @@ import {
   useScrollToBottom,
 } from '@velaros-ai/ui/conversation'
 
+import { DesktopFeatureIds } from '@/features/features/featureAvailability'
+import { useFeatureEnabled } from '@/features/features/useFeatureCatalog'
+import { withoutConversationWidgets } from '@/runtime/conversation/projectProductConversationForUi'
 import { useWorkerThreadDetail } from '@/features/agentSurface/hooks/useWorkerThreadDetail'
 import type { MessageKey } from '@/i18n/messages/index'
 
@@ -47,15 +50,17 @@ export function WorkerThreadThreadBody({
   onReviewFileChanges,
   t,
 }: WorkerThreadThreadBodyProps): ReactElement {
+  const widgetsEnabled = useFeatureEnabled(DesktopFeatureIds.visualization)
   const detail = useWorkerThreadDetail(sessionId, thread)
-  const conversation = useMemo(
-    () => ({
-      ...workerThreadConversation(sessionId, detail.thread, t),
+  const conversation = useMemo(() => {
+    const view = workerThreadConversation(sessionId, detail.thread, t)
+    return {
+      ...view,
       activeProjectRoot,
       projectRoots,
-    }),
-    [sessionId, detail.thread, t, activeProjectRoot, projectRoots]
-  )
+      messages: widgetsEnabled ? view.messages : view.messages.map(withoutConversationWidgets),
+    }
+  }, [sessionId, detail.thread, t, activeProjectRoot, projectRoots, widgetsEnabled])
   const { scrollRef, followLocked, setFollowLocked } = useScrollToBottom<HTMLDivElement>(
     detail.thread.updatedAt,
     conversation.sessionId

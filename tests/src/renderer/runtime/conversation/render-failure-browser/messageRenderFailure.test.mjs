@@ -20,10 +20,12 @@ const boundaryModules = {
     export function useI18n() { return { locale: 'en-US', t: key => key } }
   `,
   '@/ipc': `
+    import {createFeatureCatalog} from '/tests/src/renderer/fixtures/featureCatalog.js';
     export const rendererIpcAvailable = true;
     export const rendererHostPlatform = 'win32';
     export function resolveDroppedFilePath() { return window.messageRenderFailureProof.unexpected('resolveDroppedFilePath') }
     export const rendererIpc = new Proxy({
+      settings: window.feedbackCatalog = createFeatureCatalog(['@velaros-ai/skill-problem-feedback']),
       app: { reloadWindowIgnoringCache: () => window.messageRenderFailureProof.reload() },
     }, {
       get(target, group) {
@@ -134,6 +136,19 @@ test('the real message fallback preserves current plain text, neighbor isolation
     assert.equal(await page.getByRole('alert').count(), 1)
     assert.equal((await snapshot()).recoveries.length, 0)
 
+    const toggleFeedback = (enabled) =>
+      page.evaluate((enabled) => {
+        const id = '@velaros-ai/skill-problem-feedback'
+        window.feedbackCatalog.publish([{ id, installed: true, enabled }], {
+          kind: 'activation',
+          id,
+          enabled,
+        })
+      }, enabled)
+    await toggleFeedback(false)
+    await feedback('target').waitFor({ state: 'detached' })
+    assert.equal((await snapshot()).feedback.length, 0)
+    await toggleFeedback(true)
     await feedback('target').click()
     await message('target')
       .getByRole('button', { name: 'chat.messageRenderFeedbackSent', exact: true })

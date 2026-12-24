@@ -11,6 +11,7 @@ import {
 import '@velaros-ai/ui/styles/tokens/design-tokens.css'
 import '@velaros-ai/ui/styles/tokens/theme-light.css'
 
+import { ConversationFeatureSlots } from '@/runtime/conversation/ConversationFeatureSlots'
 import { desktopConversationRenderSlots } from '@/runtime/conversation/desktopConversationRenderSlots'
 
 const localization = { locale: 'en-US', setLocale: async () => {}, t: (key) => key }
@@ -23,6 +24,7 @@ const bars = {
 }
 const text = [
   'Monthly breakdown',
+  '```mermaid\ngraph TD\nA-->B\n```',
   block(bars),
   block({ ...bars, type: 'line', title: 'Visits over time' }),
   block({
@@ -55,15 +57,17 @@ createRoot(document.getElementById('root')).render(
   <ConversationLocalizationProvider value={localization}>
     <ConversationBlockHooksProvider value={emptyConversationBlockHooks}>
       <ConversationRenderSlotsProvider slots={desktopConversationRenderSlots}>
-        <MessageBubble
-          sessionId="inline-chart"
-          message={{
-            id: 'inline-chart-message',
-            role: 'assistant',
-            timestamp: 1,
-            blocks: [{ type: 'text', text }],
-          }}
-        />
+        <ConversationFeatureSlots>
+          <MessageBubble
+            sessionId="inline-chart"
+            message={{
+              id: 'inline-chart-message',
+              role: 'assistant',
+              timestamp: 1,
+              blocks: [{ type: 'text', text }],
+            }}
+          />
+        </ConversationFeatureSlots>
       </ConversationRenderSlotsProvider>
     </ConversationBlockHooksProvider>
   </ConversationLocalizationProvider>

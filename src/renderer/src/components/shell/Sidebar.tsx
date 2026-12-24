@@ -4,30 +4,31 @@ import { StyleUtils } from '@velaros-ai/ui'
 import { Divider } from '@velaros-ai/ui/primitives/layout/Divider'
 import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
 
+import type { PageRegistry } from '@/pages/registry/pageRegistry'
+import type { NavigationPageId } from '@/pages/registry/pageTypes'
 import { useChatSessionList } from '@/hooks/chat/runtime/hooks/useChat'
 import {
   resolveSessionStoragePath,
   terminateSessionBackgroundTasks,
 } from '@/hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import { useSidebarSessionState } from '@/hooks/useSidebarSessionState'
-import { NavigationPages } from '@/pages/registry/pageRegistry'
-import { type PageId } from '@/pages/registry/pageRegistry'
 
 import { SidebarAccountMenu } from './sidebar/SidebarAccountMenu'
 import { SidebarHeader } from './sidebar/SidebarHeader'
 import { SidebarNavigation } from './sidebar/SidebarNavigation'
 import { SidebarSessionList } from './sidebar/SidebarSessionList'
-import { type SidebarControl } from './sidebar/sidebarSessionList.shared'
+import type { SidebarControl } from './sidebar/sidebarSessionList.shared'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
 
 interface SidebarProps {
   control: SidebarControl
+  registry: PageRegistry
 }
 
 const cx = StyleUtils.bindCx(styles)
 
-export function Sidebar({ control }: SidebarProps): ReactElement {
+export function Sidebar({ control, registry }: SidebarProps): ReactElement {
   const { activePageId, onNavigate, collapsed, onToggleSidebar } = control
   const chatSessionList = useChatSessionList()
   const {
@@ -44,7 +45,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     },
     renameSession: chatSessionList.renameSession,
   })
-  const navigateToPage = (pageId: PageId): void => {
+  const navigateToPage = (pageId: NavigationPageId): void => {
     // 主导航回到欢迎页；会话行先选中成员，再直接导航到聊天页。
     if (pageId === 'chat') chatSessionList.clearActiveSessionSelection()
     onNavigate(pageId)
@@ -102,7 +103,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
           control={{
             activePageId,
             collapsed,
-            pages: NavigationPages,
+            pages: registry.NavigationPages,
             onNavigate: navigateToPage,
           }}
         />

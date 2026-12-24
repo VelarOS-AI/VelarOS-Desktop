@@ -83,7 +83,7 @@ const ROOT_SCRIPT_METADATA = {
   'build:plugins': {
     category: CATEGORY_LABELS.build,
     audience: AUDIENCE_LABELS.release,
-    summary: '打包包含内部 Skill 的 MarkItDown 插件。',
+    summary: '生成官方插件的平台订阅清单和自包含归档。',
   },
   'build:icon': {
     category: CATEGORY_LABELS.build,
@@ -324,6 +324,24 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.packageMaintainer,
     summary: '对全仓库运行 Biome 格式化。',
   },
+}
+
+for (const target of ['mac', 'win', 'linux', 'dir']) {
+  if (target !== 'dir') {
+    ROOT_SCRIPT_METADATA[`package:${target}:both`] = {
+      ...ROOT_SCRIPT_METADATA[`package:${target}`],
+      summary: '构建 Lite 和 Pro 完整介质，默认配对同一个核心更新。',
+    }
+  }
+  for (const profile of ['lite', 'pro', 'core']) {
+    ROOT_SCRIPT_METADATA[`package:${target}:${profile}`] = {
+      ...ROOT_SCRIPT_METADATA[`package:${target}`],
+      summary:
+        profile === 'core'
+          ? '构建可复用已准备 Node/npm 的独立核心更新。'
+          : `构建 ${profile} 首装介质，运行本机签名和安装门禁。`,
+    }
+  }
 }
 
 const COMMON_PACKAGE_SCRIPT_METADATA = {

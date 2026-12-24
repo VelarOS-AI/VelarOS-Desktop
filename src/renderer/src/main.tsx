@@ -14,7 +14,7 @@ import { RootRuntime } from './runtime/RootRuntime'
 import { rendererHostPlatform } from './ipc'
 
 Log.configure({
-  appName: 'VelarOS Desktop',
+  appName: 'VelarOS',
   serviceName: 'renderer',
   environment: import.meta.env.DEV ? 'development' : 'production',
   platform: 'electron-renderer',

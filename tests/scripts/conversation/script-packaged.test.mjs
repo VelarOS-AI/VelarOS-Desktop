@@ -8,11 +8,10 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { test } from 'node:test'
 
 import {
-  assertNodeRuntimePackages,
-  prepareNodeRuntimePackages,
-} from '../../../scripts/build/nodeRuntimePackages.mjs'
+  assertDesktopResources,
+  prepareDesktopResources,
+} from '../../../scripts/build/desktopResources.mjs'
 import {
-  assertPackagedNodeRuntime,
   assertPackagedTypeScriptStandardLibrary,
   assertSafeArchiveEntries,
   normalizeAsarEntry,
@@ -68,7 +67,8 @@ async function copyDependencies(stage) {
     for (const dependency of dependencies) await visit(dependency, record.root, destination)
   }
   await visit('@velaros-ai/velaros', repository)
-  await visit(process.arch === 'arm64' ? 'node-bin-darwin-arm64' : 'node-darwin-x64', repository)
+  await visit('@velaros-ai/capabilities', repository)
+  await visit('tar', repository)
   return packages
 }
 
@@ -176,8 +176,9 @@ test('packaged ASAR script runtime works with RunAsNode disabled and native stan
 import assert from 'node:assert/strict'
 import { app } from 'electron'
 import { execFile } from 'node:child_process'
+import { join } from 'node:path'
 import { promisify } from 'node:util'
-import { resolveStandardNodeExecutable } from './standard-node.mjs'
+import { openStandardNodeRuntime } from './standard-node.mjs'
 
 process.stdout.write('SCRIPT_PACKAGED_BOOT\\n')
 void (async () => {
@@ -195,22 +196,25 @@ assert.equal(invalid.ok, false)
 assert.ok(invalid.diagnostics.some(diagnostic => diagnostic.code === 2339), JSON.stringify(invalid))
 process.stdout.write('SCRIPT_PACKAGED_LIBS_VERIFIED\\n')
 const { createNodeCodeRunner } = await import('@velaros-ai/velaros/script')
+const runtime = await openStandardNodeRuntime(process.resourcesPath, process.env.VELAROS_SCRIPT_TEST_DATA)
+assert(runtime.ready)
+assert(runtime.executable.startsWith(join(process.env.VELAROS_SCRIPT_TEST_DATA, 'runtime-seeds') + '/'))
 const nodeOptions = {
   cwd:process.env.VELAROS_SCRIPT_TEST_DATA,
   directory:process.env.VELAROS_SCRIPT_TEST_DATA+'/runs',
-  packageDirectory:process.resourcesPath+'/node-runtime',
+  packageDirectory:runtime.packagesDirectory,
   execute:async (request,onOutput,signal) => {
     const env={...process.env,...request.environment};
     if(request.preload) env.NODE_OPTIONS=(env.NODE_OPTIONS ?? '')+' --import '+JSON.stringify(request.preload);
     const args=request.entrypoint ? [request.entrypoint] : ['--input-type=module','-e',request.bootstrap ?? request.source];
-    const result=await promisify(execFile)(resolveStandardNodeExecutable(),args,{cwd:request.cwd,env,signal});
+    const result=await promisify(execFile)(runtime.executable,args,{cwd:request.cwd,env,signal});
     onOutput(result.stdout); onOutput(result.stderr);
     return {exitCode:0,signal:null,...result};
   }
 };
 const node = createNodeCodeRunner(nodeOptions);
 const {verifyPackagedSkills}=await import('./skill-process-main.mjs');
-await verifyPackagedSkills(nodeOptions.execute);
+await verifyPackagedSkills(nodeOptions.execute,runtime);
 const native=await node.run({source:'import {readFile} from "node:fs/promises"; console.log(JSON.parse(await readFile(process.env.VELAROS_HOST_DIR+"/index.json","utf8")).capabilities.length);',timeoutMs:5000,operations:{},modules:{},blobs:{},input:undefined},async()=>({}),()=>{});
 assert.equal(native.ok,true,JSON.stringify(native));
 assert.equal(native.process.stdout.trim(),'0');
@@ -236,13 +240,13 @@ await import('./script-process-main.mjs')
     const resources = join(appPath, 'Contents/Resources')
     await rm(join(resources, 'default_app.asar'), { force: true })
     const archivePath = join(resources, 'app.asar')
-    await prepareNodeRuntimePackages(repository, join(resources, 'node-runtime'))
+    const seed = await prepareDesktopResources(repository, resources, 'lite')
+    await assertDesktopResources(resources, repository, 'lite', { expectedSeedId: seed.id })
     const asar = builderRequire('@electron/asar')
-    await asar.createPackageWithOptions(stage, archivePath, { unpack: '**/node-*/bin/node' })
+    await asar.createPackage(stage, archivePath)
     const entries = asar.listPackage(archivePath).map(normalizeAsarEntry)
     assertSafeArchiveEntries(entries)
-    const executableNode = await assertPackagedNodeRuntime(entries, `${archivePath}.unpacked`)
-    await assertNodeRuntimePackages(join(resources, 'node-runtime'), executableNode)
+    assert(!entries.includes(seed.node.path.slice('app.asar.unpacked'.length)))
     await assertPackagedTypeScriptStandardLibrary(
       {
         entries,

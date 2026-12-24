@@ -9,11 +9,16 @@ import {
   registerConversationMedia,
 } from '../../adapters/windows/ConversationMediaProtocol'
 import { WindowManager } from '../../adapters/windows/WindowManager'
+import { handleFeatureViews } from '../../adapters/windows/FeatureViewProtocol'
 import {
   buildConfigLoadFailureDialog,
   buildDataRootLockedDialog,
 } from '../../domain/rules/StartupDialogCopy'
 import { fetchThroughSystemProxy } from '../../infrastructure/native/SystemHttpTransport'
+import {
+  openStandardNodeRuntime,
+  type StandardNodeRuntime,
+} from '../../infrastructure/StandardNodeRuntime'
 import { readApplicationEnvironment, resolveAppDisplayName } from '../../utils/application'
 import { MainComposition } from '../assembly/Composition'
 import { assembleSessionPermissions } from '../assembly/RendererIntegration'
@@ -52,14 +57,19 @@ export function assembleApplication(): AssembledApplication {
     isShuttingDown: () => application.isShuttingDown,
     canOpenWindows: () => application.canOpenWindows,
   })
+  let nodeRuntime: StandardNodeRuntime
   const application: ApplicationApi = createApplication({
     prepareBeforeReady: () => {
       registerConversationMedia()
       environment.prepareBeforeReady()
     },
-    prepareAfterReady: () => {
+    prepareAfterReady: async () => {
       handleConversationMedia(storagePathService.getConversationRuntimeDir())
       environment.prepareAfterReady({ applyDockIcon: () => windows.applyDockIcon() })
+      nodeRuntime = await openStandardNodeRuntime(
+        app.isPackaged ? process.resourcesPath : undefined,
+        storagePathService.getDataRootDir()
+      )
     },
     acquireStorage: () => {
       const acquired = dataRootLock.acquire()
@@ -74,13 +84,17 @@ export function assembleApplication(): AssembledApplication {
     },
     createServices: (): ApplicationServices => {
       try {
-        return new MainServices(
-          new MainComposition(modelRuntime, configuration.deployment, sessionPermissions, {
+        const bundle = new MainComposition(
+          modelRuntime,
+          configuration.deployment,
+          sessionPermissions,
+          {
             focusMainWindowAtPagePath: windows.focusMainWindowAtPagePath,
             browserPages: windows.browserPages,
-          }).createServiceBundle(),
-          windows.closeAllWindows
-        )
+          }
+        ).createServiceBundle(nodeRuntime)
+        handleFeatureViews(bundle.features)
+        return new MainServices(bundle, windows.closeAllWindows)
       } catch (error) {
         if (error instanceof AppError && isString(error.context?.configPath)) {
           const copy = buildConfigLoadFailureDialog(

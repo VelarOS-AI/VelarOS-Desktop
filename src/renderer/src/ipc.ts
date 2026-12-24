@@ -221,9 +221,14 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.Config_Set, ConfigKey.CHAT, config) as Promise<Result<ChatConfig>>,
     onConfigChangedExternally: (listener) => onIpc(IpcChannel.Config_ChangedExternally, listener),
     listFeatures: () => invokeIpc(IpcChannel.Features_List),
+    refreshFeatureDistributions: () => invokeIpc(IpcChannel.Features_RefreshDistributions),
+    getInstallProgress: () => invokeIpc(IpcChannel.Features_GetInstallProgress),
+    onInstallProgress: (listener) => onIpc(IpcChannel.Features_InstallProgress, listener),
     invokeFeatureAction: (request) => invokeIpc(IpcChannel.Features_InvokeAction, request),
+    setFeatureEnabled: (id, enabled) => invokeIpc(IpcChannel.Features_SetEnabled, { id, enabled }),
     readFeatureInstructions: (selection) =>
       invokeIpc(IpcChannel.Features_ReadInstructions, selection),
+    exportFeature: (selection) => invokeIpc(IpcChannel.Features_Export, selection),
     installFeature: (request) => invokeIpc(IpcChannel.Features_Install, request),
     cancelFeatureInstall: (requestId) =>
       invokeIpc(IpcChannel.Features_CancelInstall, { requestId }),
@@ -259,6 +264,12 @@ export const rendererIpc = {
     list: () => invokeIpc(IpcChannel.ScheduledTasks_List),
     command: (command) => invokeIpc(IpcChannel.ScheduledTasks_Command, command),
     onChanged: (listener) => onIpc(IpcChannel.ScheduledTasks_Changed, listener),
+  },
+  publicApi: {
+    list: () => invokeIpc(IpcChannel.PublicApi_List),
+    issue: (request) => invokeIpc(IpcChannel.PublicApi_Issue, request),
+    setScopes: (request) => invokeIpc(IpcChannel.PublicApi_SetScopes, request),
+    revoke: (appId) => invokeIpc(IpcChannel.PublicApi_Revoke, appId),
   },
   project: {
     listRecentProjects: () => invokeIpc(IpcChannel.Project_ListRecent),

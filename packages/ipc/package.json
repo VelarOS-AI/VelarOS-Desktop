@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./feature-actions": "./src/feature-actions.ts",
+    "./feature-contract": "./src/vendor/feature-contract/manifest-v2.mjs",
     "./protocol": "./src/protocol/index.ts"
   },
   "dependencies": {

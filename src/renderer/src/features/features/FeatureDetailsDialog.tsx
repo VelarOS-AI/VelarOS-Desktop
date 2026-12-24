@@ -1,6 +1,5 @@
 // 能力详情展示产品信息与当前安装版本的完整说明。
-import type { DesktopFeature } from '@velaros/ipc'
-import type { ReactElement } from 'react'
+import { lazy, type ReactElement, Suspense, useState } from 'react'
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight'
 import { QuotesIcon } from '@phosphor-icons/react/dist/csr/Quotes'
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
@@ -10,13 +9,16 @@ import { StyleUtils } from '@velaros-ai/ui/lib/styleUtils'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { CopyButton } from '@velaros-ai/ui/product/buttons/CopyButton'
 
+import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 import { SettingsDetailDialog } from '@/components/settings/SettingsDetailDialog'
 import type { MessageKey } from '@/i18n/messages/index'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
 
+import { DesktopFeatureIds } from './featureAvailability'
 import { FeatureIcon, featureSource } from './FeatureIcon'
 import { useFeatureInstructions } from './useFeatureInstructions'
+import type { LocalizedDesktopFeature } from './useLocalizedFeatureCatalog'
 
 import styles from '@/styles/features/FeatureSettingsSection.module.css'
 
@@ -36,11 +38,35 @@ const taskExamples = new Map<string, readonly MessageKey[]>([
   ['visualization', ['settings.featureVisualFlow', 'settings.featureVisualChart']],
 ])
 
+const PublicApiSettings = lazy(() => import('./PublicApiSettings'))
+
+function PublicApiAccess({ enabled }: { enabled: boolean }): ReactElement {
+  const { t } = useI18n()
+  const [open, setOpen] = useState(false)
+  return open ? (
+    <Suspense fallback={null}>
+      <PublicApiSettings enabled={enabled} />
+    </Suspense>
+  ) : (
+    <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+      {t('publicApi.manage')}
+    </Button>
+  )
+}
+
+/** 退出、切号或停用时撤掉整棵授权表单，旧请求只能写回已卸载的实例。 */
+function AccountPublicApiAccess({ enabled }: { enabled: boolean }): ReactElement {
+  const { state } = useCloudAccount()
+  const account =
+    state.status === 'ready' ? [state.snapshot.account.id, state.isPreview] : state.status
+  return <PublicApiAccess key={JSON.stringify([account, enabled])} enabled={enabled} />
+}
+
 export function FeatureDetailsDialog({
   feature,
   onClose,
 }: {
-  feature: DesktopFeature
+  feature: LocalizedDesktopFeature
   onClose(): void
 }): ReactElement {
   const { t, locale } = useI18n()
@@ -50,12 +76,16 @@ export function FeatureDetailsDialog({
   return (
     <SettingsDetailDialog
       icon={<FeatureIcon feature={feature} />}
-      title={feature.name}
+      title={feature.text.name}
       metadata={`${featureSource(feature, t)} · ${feature.version}`}
       onClose={onClose}
     >
       <div className={cx('details')}>
-        <p>{feature.description}</p>
+        <p>{feature.text.description}</p>
+        {feature.id === DesktopFeatureIds.openApi && feature.builtin && feature.installed && (
+          <AccountPublicApiAccess enabled={feature.enabled === true} />
+        )}
+
         {!!tasks.length && (
           <section>
             <h3>{t('settings.featureSuggestedTask')}</h3>

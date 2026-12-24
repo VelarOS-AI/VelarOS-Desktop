@@ -11,11 +11,7 @@ import { createNpmSkillInstaller, createSkillRegistry } from '@velaros-ai/capabi
 import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
 import { createLocalShellHost } from '@velaros-ai/velaros/execution/local'
 
-import {
-  resolveStandardNodeExecutable,
-  resolveStandardNodeVersion,
-  resolveStandardNpmCli,
-} from '@main/infrastructure/StandardNodeRuntime'
+import { openStandardNodeRuntime } from '@main/infrastructure/StandardNodeRuntime'
 
 test('bundled Node and npm install a locked Skill in the real local host, with lifecycle scripts opt-in', async () => {
   const root = await mkdtemp(join(tmpdir(), 'velaros-skill-npm-'))
@@ -28,7 +24,8 @@ test('bundled Node and npm install a locked Skill in the real local host, with l
     const store = join(root, 'store')
     await mkdir(join(source, 'vendor/local-proof'), { recursive: true })
     await mkdir(store)
-    const executable = resolveStandardNodeExecutable()
+    const runtime = await openStandardNodeRuntime(null, root)
+    expect(runtime.ready).toBe(true)
     const manifest = {
       name: 'installation-proof',
       version: '1.0.0',
@@ -50,11 +47,11 @@ test('bundled Node and npm install a locked Skill in the real local host, with l
     await writeFile(join(source, 'vendor/local-proof/index.cjs'), 'module.exports = 42;')
     const registry = createSkillRegistry({
       directory: store,
-      nodeVersion: resolveStandardNodeVersion(),
+      nodeVersion: runtime.version,
       lock: createExclusiveSqliteLock(() => new Database(join(store, 'lock.sqlite'))),
       installer: createNpmSkillInstaller({
-        executable,
-        npmCli: resolveStandardNpmCli(),
+        executable: runtime.executable,
+        npmCli: runtime.npmCli,
         cacheDirectory: join(store, 'npm-cache'),
         host,
       }),
@@ -69,7 +66,7 @@ test('bundled Node and npm install a locked Skill in the real local host, with l
       new AbortController().signal
     )
     expect(await readFile(join(upgraded.directory, 'script-ran'), 'utf8')).toBe(
-      `v${resolveStandardNodeVersion()}`
+      `v${runtime.version}`
     )
     expect(await readFile(join(upgraded.directory, 'package-lock.json'), 'utf8')).toBe(lock)
     const lease = await registry.acquire([

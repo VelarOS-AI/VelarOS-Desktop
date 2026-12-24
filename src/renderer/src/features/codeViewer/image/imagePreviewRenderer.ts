@@ -22,6 +22,7 @@ const SupportedImageMediaTypes = new Set([...ImageMediaTypes.values(), 'image/x-
 
 export const imagePreviewRenderer: CodeViewerPreviewRenderer = {
   id: 'image',
+  labelKey: 'codeViewer.imagePreview',
   extensions: [...ImageMediaTypes.keys()],
   matchesMediaType: (mediaType) => SupportedImageMediaTypes.has(mediaType),
   component: lazy(async () => import('./ImageFileViewer')),

@@ -3,12 +3,16 @@ import { test } from 'node:test'
 import tailwindcss from '@tailwindcss/vite'
 import { withRendererBrowser } from '../../fixtures/rendererBrowser.mjs'
 
-test('settings switches navigation with the available pane width and preserves the active form', async () => {
+test('settings switches navigation with the available pane width and preserves the active form', {
+  timeout: 60000,
+}, async () => {
   await withRendererBrowser(
     {
       fixturePath: '/tests/src/renderer/pages/settings-page-browser/index.html',
       plugins: [tailwindcss()],
       boundaryModules: {
+        '@/ipc': `import { createFeatureCatalog } from '/tests/src/renderer/fixtures/featureCatalog.js'
+export const rendererIpc = {settings: window.settingsCatalog = createFeatureCatalog(location.search.includes('disabled') ? [] : ['memory'])}`,
         '@/components/settings/ModelSettingsSection': `import { createElement } from 'react';
           import { SettingsCard, SettingsRow } from '@velaros-ai/ui/product/layout/Settings';
           export const ModelSettingsSection = ({providerCardRef}) => createElement(SettingsCard, {ref: providerCardRef}, createElement(SettingsRow, {title: 'API Key', control: 'md'}, createElement('input')))`,
@@ -20,8 +24,7 @@ test('settings switches navigation with the available pane width and preserves t
           'export const BrowserPreferencesSettingsSection = () => null',
         '@/features/features/FeatureSettingsSection':
           'export const FeatureSettingsSection = () => null',
-        '@/features/memory/MemorySettingsSection':
-          'export const MemorySettingsSection = () => null',
+        '@/features/memory/MemorySettingsSection': `window.memoryImports = (window.memoryImports ?? 0) + 1; export function MemorySettingsSection() { return 'Memory section' }`,
         '@/components/shell/RenderErrorBoundary':
           'export const renderErrorSelfHealPort = {}; export const RenderErrorBoundary = ({children}) => children',
       },
@@ -110,6 +113,30 @@ test('settings switches navigation with the available pane width and preserves t
       assert.equal(await collapse.getAttribute('aria-expanded'), 'true')
       assert.equal(await tab('模型').innerText(), '模型')
       assert.equal(await field.inputValue(), 'draft')
+      await page.goto(`${url}?tab=memory&disabled`)
+      await tab('能力').waitFor()
+      assert.equal(await tab('记忆').count(), 0)
+      assert.equal(await page.evaluate(() => window.memoryImports ?? 0), 0)
+      const publish = (enabled) =>
+        page.evaluate(
+          (enabled) =>
+            window.settingsCatalog.publish([{ id: 'memory', installed: true, enabled }], {
+              kind: 'activation',
+              id: 'memory',
+              enabled,
+            }),
+          enabled
+        )
+      await publish(true)
+      await tab('记忆').waitFor()
+      assert.equal(await page.evaluate(() => window.memoryImports ?? 0), 0)
+      await tab('记忆').click()
+      await page.getByText('Memory section').waitFor()
+      await publish(false)
+      await tab('记忆').waitFor({ state: 'detached' })
+      assert.equal(await page.getByText('Memory section').count(), 0)
+      await page.goto(`${url}?tab=memory`)
+      await page.getByText('Memory section').waitFor()
       assert.deepEqual(errors, [])
     }
   )

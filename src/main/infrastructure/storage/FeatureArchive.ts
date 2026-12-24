@@ -1,15 +1,14 @@
 import { constants, createWriteStream } from 'node:fs'
 import { mkdir, readdir, stat } from 'node:fs/promises'
-import { dirname, isAbsolute, join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 
 import type { Entry } from 'yauzl'
 import { openPromise } from 'yauzl'
 
-import { isEmpty } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
-import { FeatureArchiveLimits } from '../../domain/rules/FeatureRules'
+import { FeatureArchiveLimits, isPortableFeaturePath } from '../../domain/rules/FeatureRules'
 import { skillFolders } from './SkillDocuments'
 
 interface ZipExtractionOptions {
@@ -132,22 +131,8 @@ export async function extractZip(
 
 function entryPath(entry: Entry, names: Set<string>): string {
   const path = entry.fileName.replace(/\/$/u, '')
-  const parts = path.split('/')
   const key = path.normalize('NFC').toLowerCase()
-  if (
-    isAbsolute(path) ||
-    path.length > 4096 ||
-    /[\\<>:"|?*\p{Cc}]/u.test(path) ||
-    parts.some(
-      (part) =>
-        isEmpty(part) ||
-        part === '.' ||
-        part === '..' ||
-        /[. ]$/u.test(part) ||
-        /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu.test(part)
-    ) ||
-    names.has(key)
-  )
+  if (!isPortableFeaturePath(path) || names.has(key))
     throw new AppError('PERMISSION', 'ZIP archive contains unsafe or duplicate paths')
   names.add(key)
   return path

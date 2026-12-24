@@ -11,6 +11,7 @@ import '@velaros-ai/ui/styles/components/index.css'
 
 import { useLayout } from '@/hooks/app/navigation/useLayout'
 import { deriveSessionTitle } from '@/hooks/chat/state/session/chatSessionMessageState'
+import { createPageRegistry } from '@/pages/registry/pageRegistry'
 import { Sidebar } from '@/components/shell/Sidebar'
 import {
   toVisibleChatSessionListItems,
@@ -20,6 +21,7 @@ import { useChatSessionActions } from '@/hooks/chat/runtime/hooks/useChatSession
 import { chatStore, getChatState, setChatState } from '@/hooks/chat/runtime/models/chatStore'
 import { createFolder, createSession } from '@/hooks/chat/state/session/chatSessionFactories'
 
+const registry = createPageRegistry([], false)
 const renames = []
 const moves = []
 const keydowns = []
@@ -122,6 +124,7 @@ function SidebarFixture() {
   return (
     <>
       <Sidebar
+        registry={registry}
         control={{
           activePageId: 'chat',
           collapsed,

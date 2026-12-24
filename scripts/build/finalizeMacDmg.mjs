@@ -20,6 +20,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 
+import { desktopProfile, nativeArtifacts, releaseMetadataName } from './desktopProfile.mjs'
 import { resolveGeneratedPath } from '../generatedPaths.mjs'
 
 const execFileAsync = promisify(execFile)
@@ -27,11 +28,6 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const developerIdIdentity = 'Developer ID Application: zhenglian zhang (BQLV66VD9C)'
 const developerTeamId = 'BQLV66VD9C'
 const defaultNotaryProfile = 'velaros-notary'
-const macReleaseAttestationsPath = resolveGeneratedPath(
-  repoRoot,
-  'releaseMetadata',
-  'mac-release-attestations.json'
-)
 
 function resolveBuilderDependency(packageName) {
   const rootRequire = createRequire(join(repoRoot, 'package.json'))
@@ -104,10 +100,10 @@ async function readDesktopVersion(root = repoRoot) {
   return manifest.version.trim()
 }
 
-function currentDmgFileName(version, arch = process.arch) {
+function currentDmgFileName(version, arch = process.arch, profile = desktopProfile()) {
   if (!/^[0-9A-Za-z.+_-]+$/u.test(version)) throw new Error(`Desktop 版本无效：${version}`)
   if (arch !== 'arm64') throw new Error(`macOS 正式包只支持 arm64，当前是 ${arch}`)
-  return `VelarOS-Desktop-${version}-${arch}.dmg`
+  return nativeArtifacts('darwin', arch, version, profile).installer
 }
 
 async function resolveCurrentDmg({
@@ -196,13 +192,17 @@ async function sha256File(filePath) {
   return hash.digest('hex')
 }
 
+function dmgIdentity(name) {
+  const match = /^VelarOS-(Lite|Pro)-([0-9][0-9A-Za-z.+_-]*)-arm64\.dmg$/u.exec(name)
+  if (!match) throw new Error(`macOS DMG 文件名无效：${name}`)
+  return { profile: match[1].toLowerCase(), version: match[2] }
+}
+
 function resolveMacReleaseAssets(dmgPath) {
   const dmgName = basename(dmgPath)
-  const match = /^VelarOS-Desktop-([0-9A-Za-z.+_-]+)-arm64\.dmg$/u.exec(dmgName)
-  if (!match) throw new Error(`macOS DMG 文件名无效：${dmgName}`)
-  const version = match[1]
+  const { version, profile } = dmgIdentity(dmgName)
   const outputDirectory = dirname(dmgPath)
-  const zipPath = join(outputDirectory, `VelarOS-Desktop-${version}-arm64-mac.zip`)
+  const zipPath = join(outputDirectory, nativeArtifacts('darwin', 'arm64', version, profile).update)
   return {
     dmgPath,
     dmgBlockmapPath: `${dmgPath}.blockmap`,
@@ -348,20 +348,17 @@ async function verifyMacReleaseAssets(
   return assets
 }
 
-async function writeMacReleaseAttestations(
-  assets,
-  { outputPath = macReleaseAttestationsPath, hashFile = sha256File } = {}
-) {
-  const version = /^VelarOS-Desktop-([0-9A-Za-z.+_-]+)-arm64\.dmg$/u.exec(
-    basename(assets.dmgPath)
-  )?.[1]
-  if (!version) throw new Error(`macOS DMG 文件名无效：${basename(assets.dmgPath)}`)
+async function writeMacReleaseAttestations(assets, { outputPath, hashFile = sha256File } = {}) {
+  const { version, profile } = dmgIdentity(basename(assets.dmgPath))
+  const destination =
+    outputPath ??
+    resolveGeneratedPath(repoRoot, 'releaseMetadata', `mac-${profile}-release-attestations.json`)
   const statuses = [
     [assets.dmgPath, basename(assets.dmgPath), 'notarized'],
     [assets.zipPath, basename(assets.zipPath), 'notarized'],
     [assets.dmgBlockmapPath, basename(assets.dmgBlockmapPath), 'verified'],
     [assets.zipBlockmapPath, basename(assets.zipBlockmapPath), 'verified'],
-    [assets.metadataPath, `latest-mac-${version}.yml`, 'verified'],
+    [assets.metadataPath, releaseMetadataName('latest-mac.yml', version, profile), 'verified'],
   ]
   const artifacts = {}
   for (const [path, fileName, signatureStatus] of statuses) {
@@ -370,9 +367,9 @@ async function writeMacReleaseAttestations(
       signatureStatus,
     }
   }
-  await mkdir(dirname(outputPath), { recursive: true })
-  await writeFile(outputPath, `${JSON.stringify({ schemaVersion: 1, artifacts }, null, 2)}\n`)
-  return outputPath
+  await mkdir(dirname(destination), { recursive: true })
+  await writeFile(destination, `${JSON.stringify({ schemaVersion: 1, artifacts }, null, 2)}\n`)
+  return destination
 }
 
 async function refreshDmgUpdateMetadata(
@@ -499,7 +496,6 @@ export {
   ensureDeveloperIdSignature,
   finalizeMacDmg,
   hasStapledTicket,
-  macReleaseAttestationsPath,
   refreshDmgUpdateMetadata,
   resolveMacReleaseAssets,
   resolveCurrentDmg,

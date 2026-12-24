@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { existsSync } from 'node:fs'
-import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, cp, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -11,6 +11,7 @@ import { afterEach, test } from 'node:test'
 
 import { assertExternalEsmArchive } from '../../../scripts/build/externalEsmArchive.mjs'
 import {
+  afterPack,
   assertMacWebAuthnProvisioningProfile,
   assertNoPlatformRequire,
   assertPackagedFeatureContracts,
@@ -141,14 +142,33 @@ test('Feature contracts must be declared and byte-identical to the release sourc
   const source = await fixture(
     Object.fromEntries(Object.entries(files).map(([path, text]) => [`resources/${path}`, text]))
   )
-  const resources = await fixture(files)
+  const resources = await fixture(
+    Object.fromEntries(Object.entries(files).map(([path, text]) => [`features/${path}`, text]))
+  )
   const contractFiles = await assertPackagedFeatureContracts(resources, source)
   await assert.doesNotReject(assertSafeFileTree(resources, 'resources', { contractFiles }))
-  await writeFile(join(resources, 'skills/widget/undeclared.d.ts'), 'export {}')
+  const widget = join(resources, 'features/skills/widget')
+  await writeFile(join(widget, 'undeclared.d.ts'), 'export {}')
   await assert.rejects(assertSafeFileTree(resources, 'resources', { contractFiles }), /源码/u)
-  await rm(join(resources, 'skills/widget/undeclared.d.ts'))
-  await writeFile(join(resources, 'skills/widget/provider.d.ts'), 'export {}')
+  await rm(join(widget, 'undeclared.d.ts'))
+  await writeFile(join(widget, 'provider.d.ts'), 'export {}')
   await assert.rejects(assertPackagedFeatureContracts(resources, source), /合同与发布源不一致/u)
+})
+
+test('the developer Skill ships its declared v2 example contract and rejects additional or modified declarations', async () => {
+  const resources = await fixture({})
+  const skill = 'velaros-feature-development'
+  const target = join(resources, 'features/skills', skill)
+  await cp(join(repoRoot, 'resources/skills', skill), target, { recursive: true })
+  const readContracts = () => assertPackagedFeatureContracts(resources, repoRoot, [skill])
+  const contractFiles = await readContracts()
+  const example = join(target, 'assets/line-counter')
+  assert.deepEqual([...contractFiles], [join(example, 'provider.d.ts')])
+  await assertSafeFileTree(resources, 'resources', { contractFiles })
+  await writeFile(join(example, 'undeclared.d.ts'), 'export {}')
+  await assert.rejects(assertSafeFileTree(resources, 'resources', { contractFiles }), /源码/u)
+  await writeFile(join(example, 'provider.d.ts'), 'export {}')
+  await assert.rejects(readContracts(), /合同与发布源不一致/u)
 })
 
 test('rejects hidden sourceMappingURL directives inside bundles', async () => {
@@ -201,6 +221,24 @@ test('resolves the packaged application hook as a callable handler', async () =>
   assert.equal(typeof handler, 'function')
 })
 
+test('rejects a renamed macOS package whose plist still launches the old executable', {
+  skip: process.platform !== 'darwin',
+}, async () => {
+  const appInfo = { productName: 'VelarOS', id: 'com.velaros.desktop' }
+  const appOutDir = await fixture({
+    'VelarOS.app/Contents/Info.plist': JSON.stringify({
+      CFBundleName: appInfo.productName,
+      CFBundleDisplayName: appInfo.productName,
+      CFBundleIdentifier: appInfo.id,
+      CFBundleExecutable: 'PreviousProduct',
+    }),
+  })
+  await assert.rejects(
+    afterPack({ appOutDir, packager: { appInfo }, electronPlatformName: 'darwin' }),
+    /CFBundleExecutable.*VelarOS.*PreviousProduct/u
+  )
+})
+
 test('maps TypeScript standard libraries into their native ASAR package path', async () => {
   const config = builderRequire('js-yaml').load(
     await readFile(join(repoRoot, 'electron-builder.yml'), 'utf8')
@@ -232,12 +270,8 @@ test('maps TypeScript standard libraries into their native ASAR package path', a
     assert.equal(filter(path, await stat(path)), expected, name)
   }
   assert.deepEqual(config.extraResources, [
-    { from: 'resources/plugins', to: 'plugins' },
-    { from: 'build/electron/resources/python-runtime', to: 'python-runtime' },
-    { from: 'build/electron/resources/computer-use', to: 'computer-use' },
-    { from: 'resources/skills', to: 'skills' },
+    { from: 'build/cache/${env.VELAROS_DESKTOP_STAGE}', to: '.', filter: ['**/*'] },
     { from: 'node_modules/echarts', to: 'licenses/echarts', filter: ['NOTICE', 'licenses/**'] },
-    { from: 'build/cache', to: '.', filter: ['node-runtime/**/*'] },
   ])
 })
 
@@ -351,13 +385,13 @@ win:
   target:
     - target: nsis
 nsis:
-  artifactName: VelarOS-Desktop-Setup-\${version}-\${arch}.\${ext}
+  artifactName: VelarOS-Setup-\${env.VELAROS_DESKTOP_EDITION}-\${version}-\${arch}.\${ext}
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: VelarOS Desktop
+  shortcutName: VelarOS
 `
 
   assert.doesNotThrow(() => assertWindowsSetupConfiguration(validConfig))
@@ -471,7 +505,7 @@ test('runs the packaged launch smoke through full startup without user plugins',
 for (const failure of ['timeout', 'error']) {
   test(`launch smoke retains its isolated roots until real child close after ${failure}`, async (t) => {
     t.mock.timers.enable({ apis: ['setTimeout'] })
-    const appPath = await fixture({ 'Contents/MacOS/VelarOS Desktop': 'fixture' })
+    const appPath = await fixture({ 'Contents/MacOS/VelarOS': 'fixture' })
     const started = Promise.withResolvers()
     const launchError = new Error('fixture launch error')
     let settled = false
@@ -538,7 +572,7 @@ for (const failure of ['timeout', 'error']) {
       await started.promise
     try {
       assert.equal((await ready)[0], 'ready')
-      assert.equal(executable, join(appPath, 'Contents/MacOS/VelarOS Desktop'))
+      assert.equal(executable, join(appPath, 'Contents/MacOS/VelarOS'))
       assert.equal(options.env.VELAROS_DATA_ROOT, join(smokeRoot, 'data'))
       assert.equal(options.env.VELAROS_SHARED_DATA_ROOT, join(smokeRoot, 'shared-data'))
       assert.equal(options.env.VELAR_HOOKS_PORT, '0')

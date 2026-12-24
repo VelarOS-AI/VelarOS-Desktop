@@ -112,6 +112,13 @@ import {
   type DesktopProjectRootAddOptions,
   type DesktopProjectRootsChangedEvent,
 } from './desktopProjectContracts'
+import type {
+  PublicApiApplication,
+  PublicApiIssueRequest,
+  PublicApiIssueResult,
+  PublicApiSetScopesRequest,
+  PublicApiSnapshot,
+} from './desktopPublicApiContracts'
 import type { ScheduledTaskCommand, ScheduledTaskSnapshot } from './desktopScheduledTaskContracts'
 import type { DesktopSpaceOverview } from './desktopSpaceContracts'
 import {
@@ -128,7 +135,13 @@ import {
   type SystemSessionBackgroundTasksTerminateResult,
 } from './desktopSystemContracts'
 import type { FeatureActionInvocation, FeatureActionReceipt } from './feature-actions'
-import type { DesktopFeature, FeatureInstallRequest, FeatureSelection } from './features'
+import type {
+  DesktopFeature,
+  DesktopFeatureInstallProgress,
+  FeatureExportSelection,
+  FeatureInstallRequest,
+  FeatureSelection,
+} from './features'
 import type { PluginPermissionId, PluginPermissionStatus } from './plugins'
 import type {
   WorkspaceProjectListDirectoryRequest,
@@ -319,8 +332,13 @@ interface RendererIpcMethodTable {
 
   // 长期记忆：有记忆的作用域、作用域里的条目、删一条
   listFeatures: () => Promise<Result<readonly DesktopFeature[]>>
+  refreshFeatureDistributions: () => Promise<Result<void>>
+  getInstallProgress: () => Promise<Result<readonly DesktopFeatureInstallProgress[]>>
+  onInstallProgress: (listener: (progress: DesktopFeatureInstallProgress) => void) => () => void
+  setFeatureEnabled: (id: string, enabled: boolean) => Promise<Result<void>>
   readFeatureInstructions: (selection: FeatureSelection) => Promise<Result<Nullable<string>>>
   invokeFeatureAction: (request: FeatureActionInvocation) => Promise<Result<FeatureActionReceipt>>
+  exportFeature: (selection: FeatureExportSelection) => Promise<Result<void>>
   installFeature: (request: FeatureInstallRequest) => Promise<Result<void>>
   cancelFeatureInstall: (requestId: string) => Promise<Result<void>>
   removeFeature: (id: string) => Promise<Result<void>>
@@ -526,6 +544,12 @@ export interface RendererIpcApi {
     command: (command: ScheduledTaskCommand) => Promise<Result<void>>
     onChanged: (listener: () => void) => () => void
   }
+  publicApi: {
+    list: () => Promise<Result<PublicApiSnapshot>>
+    issue: (request: PublicApiIssueRequest) => Promise<Result<PublicApiIssueResult>>
+    setScopes: (request: PublicApiSetScopesRequest) => Promise<Result<PublicApiApplication>>
+    revoke: (appId: string) => Promise<Result<boolean>>
+  }
   system: RendererIpcMethodPick<'pickDirectory' | 'openPath' | 'revealPath'>
   project: RendererIpcMethodPick<
     | 'listRecentProjects'
@@ -572,8 +596,13 @@ export interface RendererIpcApi {
     | 'setChatConfig'
     | 'onConfigChangedExternally'
     | 'listFeatures'
+    | 'refreshFeatureDistributions'
+    | 'getInstallProgress'
+    | 'onInstallProgress'
+    | 'setFeatureEnabled'
     | 'readFeatureInstructions'
     | 'invokeFeatureAction'
+    | 'exportFeature'
     | 'installFeature'
     | 'cancelFeatureInstall'
     | 'removeFeature'

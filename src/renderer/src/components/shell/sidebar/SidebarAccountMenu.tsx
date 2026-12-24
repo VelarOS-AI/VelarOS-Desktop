@@ -16,7 +16,7 @@ import { requestTourStart } from '@/features/onboarding/model/tourController'
 import { NewUserTour } from '@/features/onboarding/tours/newUserTour'
 import { useDesktopUpdate } from '@/hooks/app/useDesktopUpdate'
 import { useI18n } from '@/i18n/core/I18nContext'
-import type { PageId } from '@/pages/registry/pageRegistry'
+import type { PageId, NavigationPageId } from '@/pages/registry/pageTypes'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 import { dispatchOnboardingSidebarPageSelected } from '@/utils/onboardingInteractionEvents'
 
@@ -26,7 +26,7 @@ import styles from '@/styles/components/shell/SidebarAccountMenu.module.css'
 
 interface SidebarAccountMenuProps {
   readonly collapsed: boolean
-  readonly activePageId: PageId
+  readonly activePageId: NavigationPageId
   readonly onNavigate: (page: PageId) => void
 }
 

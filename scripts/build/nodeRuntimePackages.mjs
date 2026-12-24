@@ -2,14 +2,24 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { basename, join, relative } from 'node:path'
+import { join, relative } from 'node:path'
 import { promisify } from 'node:util'
 
 import { NodeDefaultPackages } from '@velaros-ai/velaros/script'
-import { builtinSkillDirectories, BuiltinSkillNames } from '@velaros-ai/capabilities/skills'
 
+import { canonicalJson } from '../publishing/canonicalJson.mjs'
 import { installedPackage } from './externalEsmArchive.mjs'
 
 const SourceOnly = /(?:\.map|\.tsx|(?<!\.d)\.ts|(?<!\.d)\.[cm]ts|\.tsbuildinfo)$/iu
@@ -29,16 +39,17 @@ async function normalizePackageFiles(directory) {
   }
 }
 
-async function inventory(root, directory = root) {
+async function inventory(root, directory = root, executables = []) {
   const files = {}
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name)
-    if (entry.isDirectory()) Object.assign(files, await inventory(root, path))
+    if (entry.isDirectory()) Object.assign(files, await inventory(root, path, executables))
     else {
       assert(entry.isFile(), `默认 Node 环境不能包含链接或特殊文件：${path}`)
       const key = relative(root, path).replaceAll('\\', '/')
       if (key === 'manifest.json') continue
       assert(!SourceOnly.test(key), `默认 Node 环境包含开发源码或 map：${key}`)
+      if (process.platform !== 'win32' && (await stat(path)).mode & 0o111) executables.push(key)
       files[key] = createHash('sha256')
         .update(await readFile(path))
         .digest('hex')
@@ -106,26 +117,6 @@ export async function prepareNodeRuntimePackages(repository, destination) {
   }
   for (const name of NodeDefaultPackages)
     versions[name] = await copy(name, script.root, destination)
-  const skills = {}
-  for (const source of builtinSkillDirectories().filter(
-    (directory) => basename(directory) === 'browser'
-  )) {
-    const manifest = JSON.parse(await readFile(join(source, 'package.json'), 'utf8'))
-    const id = manifest.name.replace('@velaros-ai/skill-', '')
-    const target = join(destination, 'skills', id)
-    await cp(source, target, {
-      recursive: true,
-      dereference: true,
-      filter: (path) =>
-        !relative(source, path)
-          .split(/[\\/]/u)
-          .some((part) => ['node_modules', '.git'].includes(part)),
-    })
-    const packages = {}
-    for (const name of manifest.agentSkill.packages ?? [])
-      packages[name] = await copy(name, source, target)
-    skills[id] = { name: manifest.name, version: manifest.version, packages }
-  }
   const installers = { npm: await copy('npm', repository, destination) }
   await normalizePackageFiles(destination)
   await writeFile(
@@ -141,13 +132,17 @@ export async function prepareNodeRuntimePackages(repository, destination) {
       2
     )
   )
+  const executables = []
+  const files = await inventory(destination, destination, executables)
   await writeFile(
     join(destination, 'manifest.json'),
-    JSON.stringify(
-      { packages: versions, skills, installers, files: await inventory(destination) },
-      null,
-      2
-    )
+    canonicalJson({
+      packages: versions,
+      skills: {},
+      installers,
+      files,
+      executables: executables.sort(),
+    })
   )
 }
 
@@ -206,8 +201,7 @@ async function probeNodeRuntimePackages(directory, executable, manifest) {
     }
   )
   assert.match(stdout, /NODE_DEFAULT_PACKAGES_VERIFIED/u)
-  assert.deepEqual(Object.keys(manifest.skills), ['browser'])
-  assert.equal(manifest.skills.browser.name, BuiltinSkillNames.browser)
+  assert.deepEqual(manifest.skills, {})
 
   assert.deepEqual(Object.keys(manifest.installers), ['npm'])
   const npm = await promisify(execFile)(

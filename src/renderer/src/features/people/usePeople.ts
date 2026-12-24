@@ -14,7 +14,7 @@ interface PeopleSnapshot {
   error: Nullable<AppError>
 }
 
-export function usePeople() {
+export function usePeople(enabled = true) {
   const [snapshot, setSnapshot] = useState<PeopleSnapshot>({
     people: null,
     loading: true,
@@ -39,6 +39,7 @@ export function usePeople() {
   }, [])
 
   useEffect(() => {
+    if (!enabled) return
     currentOwner.current = { request: Symbol('local-people-mount') }
     void refresh()
     const unsubscribe = rendererIpc.people.onPeopleChanged(() => void refresh())
@@ -46,7 +47,7 @@ export function usePeople() {
       currentOwner.current = null
       unsubscribe()
     }
-  }, [refresh])
+  }, [enabled, refresh])
 
   return { ...snapshot, refresh }
 }

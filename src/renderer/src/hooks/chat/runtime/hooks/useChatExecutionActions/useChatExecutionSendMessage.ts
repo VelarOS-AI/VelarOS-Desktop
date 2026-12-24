@@ -13,6 +13,8 @@ import {
 import { AppError } from '@velaros-ai/velaros/core/error'
 import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
+import { DesktopFeatureIds } from '@/features/features/featureAvailability'
+import { featureCatalogStore } from '@/features/features/featureCatalogStore'
 import { cleanComposerFeatures } from '@/hooks/chat/composer/composerFeatureSelections'
 import {
   provideChatExecutionGuidance,
@@ -113,6 +115,7 @@ interface UseChatExecutionSendMessageParams {
 }
 
 interface ChatExecutionSendPorts {
+  featureEnabled: (id: string) => boolean
   flushHistory: typeof flushSessionToDisk
   sendRequest: typeof sendChatExecutionRequest
   provideGuidance: typeof provideChatExecutionGuidance
@@ -136,6 +139,7 @@ export function createChatExecutionSendMessage(
   options: { ports?: Partial<ChatExecutionSendPorts> } = {}
 ): ChatExecutionSendMessage {
   const ports: ChatExecutionSendPorts = {
+    featureEnabled: featureCatalogStore.isEnabled,
     flushHistory: flushSessionToDisk,
     sendRequest: sendChatExecutionRequest,
     provideGuidance: provideChatExecutionGuidance,
@@ -290,7 +294,7 @@ export function createChatExecutionSendMessage(
       if (!stillPreparing() || wasChatStreamUserAborted(sessionId)) return false
       await ports.sendRequest({
         sessionId,
-        personId: currentSession.personId,
+        personId: ports.featureEnabled(DesktopFeatureIds.people) ? currentSession.personId : null,
         message: serializeUserMessage(userMessage),
         locale,
         provider: toOptionalProvider(currentSession.selectedProvider),
@@ -301,7 +305,9 @@ export function createChatExecutionSendMessage(
           ? { requireExactModel: true }
           : {}),
         reasoningLevel: submission.thinkingDepth,
-        features: cleanComposerFeatures(submission).features,
+        features: cleanComposerFeatures(submission).features?.filter((feature) =>
+          ports.featureEnabled(feature.id)
+        ),
       })
       updateChatSession(sessionId, (session) =>
         session.runtime.pendingSubmissionId === userMessage.id

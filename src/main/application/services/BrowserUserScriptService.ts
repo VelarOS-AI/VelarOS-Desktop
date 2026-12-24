@@ -35,10 +35,16 @@ interface BrowserUserScriptServiceApi {
     sessionId: string,
     site: BrowserSiteContext,
     request: BrowserUserScriptManageRequest,
-    actor: BrowserUserScriptActor
+    actor: BrowserUserScriptActor,
+    signal: AbortSignal
   ): Promise<BrowserUserScriptMutationResult>
   /** 页面就绪后逐个注入命中的已启用脚本；一个脚本失败只记在它自己的上次运行里，不拦别的脚本与页面。 */
-  inject(sessionId: string, site: BrowserSiteContext, url: string): Promise<void>
+  inject(
+    sessionId: string,
+    site: BrowserSiteContext,
+    url: string,
+    signal: AbortSignal
+  ): Promise<void>
 }
 
 export class BrowserUserScriptService implements BrowserUserScriptServiceApi {
@@ -56,8 +62,10 @@ export class BrowserUserScriptService implements BrowserUserScriptServiceApi {
     sessionId: string,
     site: BrowserSiteContext,
     request: BrowserUserScriptManageRequest,
-    actor: BrowserUserScriptActor
+    actor: BrowserUserScriptActor,
+    signal: AbortSignal
   ): Promise<BrowserUserScriptMutationResult> {
+    signal.throwIfAborted()
     // 命中判定按页面现在的地址算：站点上下文跟着导航更新，页面仍比它新。
     const pageUrl = this.runtime.getTurnContextSnapshot(sessionId)?.url
     const context = pageUrl ? { ...site, url: pageUrl } : site
@@ -91,25 +99,38 @@ export class BrowserUserScriptService implements BrowserUserScriptServiceApi {
         return this.store.deleteScript(context, request.id)
       case 'run_now': {
         const current = await this.store.readScript(context, request.id)
-        const { url } = await this.runtime.getPageState(sessionId, context)
+        signal.throwIfAborted()
+        const { url } = await this.runtime.getPageState(sessionId, context, signal)
+        signal.throwIfAborted()
         if (!this.store.matchesUrl(current.script, url))
           throw userFacingError('VALIDATION', `当前页面地址 ${url} 不符合这个脚本的匹配规则。`, {
             key: 'errors.browserWorkspace.userScriptUrlMismatch',
             params: { url },
           })
         const page = { ...context, url }
-        const run = await this.runtime.runUserScript(sessionId, page, {
-          script: current.script,
-          code: current.code,
-          force: true,
-        })
+        const run = await this.runtime.runUserScript(
+          sessionId,
+          page,
+          {
+            script: current.script,
+            code: current.code,
+            force: true,
+          },
+          signal
+        )
+        signal.throwIfAborted()
         await this.store.recordRun(current.script.id, run)
         return { overview: await this.store.getOverview(page), script: current.script, run }
       }
     }
   }
 
-  public async inject(sessionId: string, site: BrowserSiteContext, url: string): Promise<void> {
+  public async inject(
+    sessionId: string,
+    site: BrowserSiteContext,
+    url: string,
+    signal: AbortSignal
+  ): Promise<void> {
     let scripts: Awaited<ReturnType<BrowserUserScriptManagerApi['listRunnable']>>
     try {
       scripts = await this.store.listRunnable(url)
@@ -119,10 +140,12 @@ export class BrowserUserScriptService implements BrowserUserScriptServiceApi {
     }
     const page = { ...site, url }
     for (const candidate of scripts) {
+      if (signal.aborted) return
       let run: BrowserUserScriptLastRun
       try {
-        run = await this.runtime.runUserScript(sessionId, page, candidate)
+        run = await this.runtime.runUserScript(sessionId, page, candidate, signal)
       } catch (error) {
+        if (signal.aborted) return
         const now = Date.now()
         run = {
           status: 'error',
@@ -134,6 +157,7 @@ export class BrowserUserScriptService implements BrowserUserScriptServiceApi {
           error: AppError.getMessage(error),
         }
       }
+      if (signal.aborted) return
       if (run.status !== 'success')
         this.log.warn('浏览器用户脚本没有注入成功', {
           sessionId,

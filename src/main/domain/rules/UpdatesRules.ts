@@ -7,6 +7,7 @@ import { EmptyArgsSchema } from '../../adapters/ipc/schemaPrimitives'
 import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
 import type {
   CurrentSoftwareReleaseArtifact,
+  DesktopUpdateProfile,
   DesktopUpdateTarget,
   ResolvedSoftwareReleaseCatalog,
 } from '../types/UpdatesTypes'
@@ -20,11 +21,56 @@ export function expectedUpdateFiles(platform: string): Nullable<{
     case 'darwin':
       return { metadata: 'latest-mac.yml', packageFormat: 'zip' }
     case 'win32':
-      return { metadata: 'latest.yml', packageFormat: 'exe' }
+      return { metadata: 'latest.yml', packageFormat: 'zip' }
     case 'linux':
       return { metadata: 'latest-linux.yml', packageFormat: 'appimage' }
     default:
       return null
+  }
+}
+
+/** Cloud 的 current 已按请求规格分开。未声明规格的历史 Desktop 目录属于 Pro。 */
+export function releaseForProfile(
+  releases: ResolvedSoftwareReleaseCatalog,
+  profile?: DesktopUpdateProfile
+): ResolvedSoftwareReleaseCatalog {
+  if ((releases.catalog.profile ?? 'pro') === (profile ?? 'pro')) return releases
+  return { ...releases, catalog: { ...releases.catalog, artifacts: [] } }
+}
+
+export function matchesReleaseProfile(
+  artifact: CurrentSoftwareReleaseArtifact,
+  profile: DesktopUpdateProfile
+): boolean {
+  if (artifact.softwareProduct !== (profile === 'lite' ? 'desktop-lite' : 'desktop')) return false
+  const edition =
+    /^(?:VelarOS-(?:Setup-|Core-)?|latest-(?:(?:mac|linux)-)?(?:Core-)?)(Lite|Pro)-/u.exec(
+      artifact.fileName
+    )?.[1]
+  return !edition || edition.toLowerCase() === profile
+}
+
+/** Windows 和 macOS 从完整 ZIP 交接安装，Linux 的完整 AppImage 同时是安装介质。 */
+export function isCompleteUpdatePackage(artifact: CurrentSoftwareReleaseArtifact): boolean {
+  return (
+    !artifact.fileName.startsWith('VelarOS-Core-') &&
+    artifact.artifactRole === (artifact.platform === 'linux' ? 'installer' : 'update-package') &&
+    artifact.format === expectedUpdateFiles(artifact.platform)?.packageFormat
+  )
+}
+
+function permitsUnsignedNativeFile(artifact: CurrentSoftwareReleaseArtifact): boolean {
+  const { platform, arch, artifactRole, format } = artifact
+  if (arch !== 'x64' || (platform !== 'win32' && platform !== 'linux')) return false
+  switch (artifactRole) {
+    case 'installer':
+      return format === (platform === 'linux' ? 'appimage' : 'exe')
+    case 'update-package':
+      return format === (platform === 'linux' ? 'appimage' : 'zip')
+    case 'update-metadata':
+      return format === 'yml' || (platform === 'win32' && format === 'blockmap')
+    default:
+      return false
   }
 }
 
@@ -33,10 +79,11 @@ export function validateReleaseCatalog(
   releases: ResolvedSoftwareReleaseCatalog,
   target: DesktopUpdateTarget
 ): void {
-  const expected = expectedUpdateFiles(target.platform)
+  const profile = releases.catalog.profile ?? 'pro'
   if (
-    !expected ||
+    !expectedUpdateFiles(target.platform) ||
     releases.catalog.product !== 'desktop' ||
+    (profile !== 'pro' && profile !== 'lite') ||
     releases.catalog.channel !== target.channel ||
     (releases.catalog.updatePolicy !== 'optional' && releases.catalog.updatePolicy !== 'required')
   ) {
@@ -45,27 +92,18 @@ export function validateReleaseCatalog(
   const fileNames = new Set<string>()
   const versions = new Set<string>()
   for (const artifact of releases.catalog.artifacts) {
-    // Windows 当前通过 Cloud 的发布签名与文件摘要验证来源，EXE 没有 Authenticode 签名。
-    // 更新描述与 blockmap 同样由发布目录覆盖，不应要求它们具有操作系统代码签名。
-    const authorizedUnsignedWindowsArtifact =
-      target.platform === 'win32' &&
-      target.arch === 'x64' &&
-      ((artifact.artifactRole === 'installer' && artifact.format === 'exe') ||
-        (artifact.artifactRole === 'update-package' && artifact.format === 'zip') ||
-        (artifact.artifactRole === 'update-metadata' &&
-          (artifact.format === 'yml' || artifact.format === 'blockmap')))
     if (
       artifact.channel !== target.channel ||
       artifact.platform !== target.platform ||
       artifact.arch !== target.arch ||
       !artifact.isCurrent ||
-      artifact.softwareProduct !== 'desktop' ||
+      !matchesReleaseProfile(artifact, profile) ||
       (target.channel === 'stable' &&
         (!artifact.attestationVerified ||
           (artifact.signatureStatus !== 'signed' &&
             artifact.signatureStatus !== 'notarized' &&
             artifact.signatureStatus !== 'verified' &&
-            !(artifact.signatureStatus === 'unsigned' && authorizedUnsignedWindowsArtifact)))) ||
+            !(artifact.signatureStatus === 'unsigned' && permitsUnsignedNativeFile(artifact))))) ||
       !/^[A-Za-z0-9][A-Za-z0-9._-]{0,255}$/u.test(artifact.fileName) ||
       !/^[a-f0-9]{64}$/u.test(artifact.sha256) ||
       !Number.isSafeInteger(artifact.sizeBytes) ||
@@ -83,13 +121,7 @@ export function validateReleaseCatalog(
   const metadata = releases.catalog.artifacts.filter(
     (artifact) => artifact.artifactRole === 'update-metadata' && artifact.format === 'yml'
   )
-  const hasPackage = releases.catalog.artifacts.some(
-    (artifact) =>
-      artifact.format.toLowerCase() === expected.packageFormat ||
-      (target.platform === 'win32' &&
-        artifact.artifactRole === 'update-package' &&
-        artifact.format === 'zip')
-  )
+  const hasPackage = releases.catalog.artifacts.some(isCompleteUpdatePackage)
   if (metadata.length !== 1 || !hasPackage) {
     throw new AppError('SECURITY', 'Desktop 更新目录缺少当前平台的更新元数据或安装包。')
   }
@@ -99,7 +131,7 @@ export function validateReleaseCatalog(
 export function recoveryAssetUrl(artifact: CurrentSoftwareReleaseArtifact): Nullable<string> {
   if (
     artifact.channel !== 'stable' ||
-    artifact.softwareProduct !== 'desktop' ||
+    (artifact.softwareProduct !== 'desktop' && artifact.softwareProduct !== 'desktop-lite') ||
     !artifact.isCurrent ||
     !artifact.attestationVerified ||
     !/^\d+\.\d+\.\d+$/u.test(artifact.version) ||

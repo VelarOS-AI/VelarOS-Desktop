@@ -9,6 +9,9 @@
     "includes": [
       "**",
       "!!.github",
+      "!!.velaros",
+      "!!artifacts",
+      "!!build",
       "!!resources",
       "!!**/docs",
       "!!**/*.md",

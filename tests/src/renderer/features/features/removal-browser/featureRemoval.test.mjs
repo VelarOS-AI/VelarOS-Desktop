@@ -66,16 +66,15 @@ test('Feature cards open versioned details and keep uninstall consent tied to th
 
       const initial = await next('list', () => proof('mount'))
       await complete(initial, { catalog: 'installed' })
-      const pick = () => page.getByRole('button', { name: 'Import Codex skill' }).click()
+      const pick = () => page.getByRole('button', { name: 'Import folder' }).click()
       const cancelled = await next('pick', pick)
-      const refresh = await next('list', () => complete(cancelled, { directory: null }))
-      await complete(refresh, {})
+      await complete(cancelled, { directory: null })
       assert.ok(!(await snapshot()).requests.some((item) => item.method === 'install'))
       const selected = await next('pick', pick)
       const directory = '/home/me/.agents/skills/review'
       const install = await next('install', () => complete(selected, { directory }))
       const request = (await snapshot()).requests[install].input
-      assert.equal(request.codexDirectory, directory)
+      assert.equal(request.path, directory)
       assert.equal(request.allowDependencyScripts, false)
       assert.ok(request.requestId)
       const installed = await next('list', () => complete(install, {}))
@@ -389,6 +388,205 @@ test('中文能力库展示内置、导入和分发来源，待处理筛选可�
       await page.getByRole('button', { name: '更新', exact: true }).click()
       const requests = await page.evaluate(() => window.featureRemovalProof.snapshot().requests)
       assert.equal(requests.at(-1).input.distributionId, 'markitdown')
+      assert.deepEqual(errors, [])
+    }
+  )
+})
+
+test('download cards use transferred bytes and recover concurrent downloads after reloading settings', {
+  timeout: 60000,
+}, async () => {
+  await withRendererBrowser(
+    { fixturePath, boundaryModules, plugins: [tailwindcss()] },
+    async ({ page, url, errors }) => {
+      const call = (name, input) =>
+        page.evaluate(({ name, input }) => window.featureRemovalProof[name](input), { name, input })
+      const catalog = ['office', 'speech'].map((name) => ({
+        id: `@velaros-ai/skill-${name}`,
+        name,
+        distributionId: name,
+        installed: false,
+        generation: null,
+      }))
+      const mount = async () => {
+        await page.waitForFunction(() => !!window.featureRemovalProof)
+        await call('mount')
+        await page.evaluate(
+          (features) => window.featureRemovalProof.complete(0, { features }),
+          catalog
+        )
+      }
+      const progress = (featureId, phase, receivedBytes, totalBytes) => ({
+        featureId,
+        phase,
+        receivedBytes,
+        totalBytes,
+      })
+      await page.goto(`${url}?progress`)
+      await mount()
+      await call('distributionsRefreshed', false)
+      assert.equal((await call('snapshot')).notices.length, 0)
+      const card = (name) =>
+        page.getByRole('article').filter({ has: page.getByRole('heading', { name, exact: true }) })
+      const office = card('office'),
+        speech = card('speech')
+      await office.getByRole('button', { name: 'Install', exact: true }).click()
+      const current = progress('@velaros-ai/skill-office', 'downloading', 240, 1000)
+      const unknown = progress('@velaros-ai/skill-speech', 'downloading', 75)
+      await call('progress', current)
+      await call('hydrate', [
+        progress('@velaros-ai/skill-office', 'downloading', 10, 1000),
+        unknown,
+      ])
+      const bar = (section) => section.getByRole('progressbar')
+      await office.getByText('Downloaded 240 B / 1000 B · 24%').waitFor()
+      assert.equal(await bar(office).getAttribute('value'), '240')
+      await speech.getByText('Downloaded 75 B').waitFor()
+      assert.equal(await bar(speech).getAttribute('value'), null)
+      assert.equal(await bar(speech).getAttribute('max'), null)
+      await page.reload()
+      await mount()
+      await call('progress', progress('@velaros-ai/skill-speech', 'failed', 75))
+      await call('hydrate', [current, unknown])
+      await office.getByText('Downloaded 240 B / 1000 B · 24%').waitFor()
+      assert.equal(await bar(speech).count(), 0)
+      assert.equal(
+        await speech.getByRole('button', { name: 'Install', exact: true }).isEnabled(),
+        true
+      )
+      const mib = 1024 ** 2
+      const total = 119 * mib
+      await call('progress', progress(current.featureId, 'downloading', 36 * mib, total))
+      await office.getByText('Downloaded 36 MiB / 119 MiB · 30%').waitFor()
+      assert.equal(await bar(office).getAttribute('max'), String(total))
+      // Rounding the displayed size to 119 MiB must not report a completed download.
+      await call('progress', progress(current.featureId, 'downloading', total - 1, total))
+      await office.getByText('Downloaded 119 MiB / 119 MiB · 99%').waitFor()
+      assert.equal(await bar(office).getAttribute('value'), String(total - 1))
+      await call('progress', progress(current.featureId, 'verifying', total, total))
+      await office.getByRole('status').filter({ hasText: 'Verifying…' }).waitFor()
+      await call('progress', progress(current.featureId, 'installing', total, total))
+      await office.getByRole('status').filter({ hasText: 'Installing…' }).waitFor()
+      await call('progress', progress(current.featureId, 'completed', total, total))
+      await office.getByRole('status').waitFor({ state: 'detached' })
+      await speech.getByRole('button', { name: 'Install', exact: true }).click()
+      await call('progress', unknown)
+      await call('progress', progress('@velaros-ai/skill-speech', 'failed', 75))
+      await page.evaluate(() =>
+        window.featureRemovalProof.complete(1, { failure: 'Download interrupted' })
+      )
+      await page.waitForFunction(() => window.featureRemovalProof.snapshot().notices.length === 1)
+      assert.equal(
+        await speech.getByRole('button', { name: 'Install', exact: true }).isEnabled(),
+        true
+      )
+      await call('distributionsRefreshed', true)
+      await page.waitForFunction(
+        () => window.featureRemovalProof.snapshot().requests.at(-1).method === 'list'
+      )
+      await call('unmount')
+      assert.equal((await call('snapshot')).progressSubscriptions, 0)
+      assert.equal((await call('snapshot')).distributionReads, 1)
+      assert.deepEqual(errors, [])
+    }
+  )
+})
+
+test('目录、详情与安装操作跨语言保留同一能力身份', { timeout: 60000 }, async () => {
+  await withRendererBrowser(
+    { fixturePath, boundaryModules, plugins: [tailwindcss()] },
+    async ({ page, url, errors }) => {
+      const call = (method, ...args) =>
+        page.evaluate(({ method, args }) => window.featureRemovalProof[method](...args), {
+          method,
+          args,
+        })
+      const complete = async (method, data) => {
+        await page.waitForFunction(
+          (method) =>
+            window.featureRemovalProof
+              .snapshot()
+              .requests.some((r) => r.method === method && !r.settled),
+          method
+        )
+        const requests = (await call('snapshot')).requests
+        const index = requests.findIndex((r) => r.method === method && !r.settled)
+        await call('complete', index, data)
+        return requests[index].input
+      }
+      const available = {
+        id: '@velaros-ai/skill-atlas',
+        distributionId: 'atlas',
+        installed: false,
+        generation: null,
+        delivery: 'external',
+        name: 'Atlas sonore',
+        description: 'Recense les enregistrements.',
+        defaultLocale: 'fr-FR',
+        translations: {
+          'en-GB': { name: 'British atlas', description: 'British recordings.' },
+          'en-US': { name: 'Sound atlas', description: 'Index field recordings.' },
+          zh: { name: '声音图鉴', description: '编目实地录音。' },
+        },
+      }
+      const single = {
+        id: 'cartes',
+        name: 'Cartes',
+        description: 'Dessine les cartes.',
+        delivery: 'external',
+      }
+      const generation = 'aa45331c-c1a5-45fd-85ea-1ae5cc97f358'
+      await page.goto(url)
+      await page.waitForFunction(() => !!window.featureRemovalProof)
+      await call('mount')
+      await complete('list', { features: [available, single] })
+      const search = page.getByPlaceholder('Search name, use, or source')
+      await search.fill('field recordings')
+      await page.getByRole('heading', { name: 'Sound atlas' }).waitFor()
+      assert.equal(await page.getByRole('article').count(), 1)
+      await search.fill('')
+      await page.getByText('Dessine les cartes.').waitFor()
+      await page.getByRole('button', { name: 'View details for Sound atlas' }).click()
+      await page
+        .getByRole('dialog', { name: 'Sound atlas' })
+        .getByText('Index field recordings.')
+        .waitFor()
+      await call('setLocale', 'zh-CN')
+      await page.getByRole('dialog', { name: '声音图鉴' }).getByText('编目实地录音。').waitFor()
+      await page.keyboard.press('Escape')
+      await page.getByText(single.description).waitFor()
+      assert.equal((await call('snapshot')).requests.length, 1)
+      await page.getByRole('button', { name: '安装', exact: true }).click()
+      const request = await complete('install', {})
+      assert.equal(request.distributionId, 'atlas')
+      await complete('list', {
+        features: [{ ...available, installed: true, enabled: true, generation }, single],
+      })
+      await page.getByRole('switch', { name: '启用声音图鉴' }).waitFor()
+      await page.getByRole('button', { name: '查看“声音图鉴”详情' }).click()
+      assert.deepEqual(await complete('instructions', { instructions: 'Mode opératoire.' }), {
+        id: available.id,
+        generation,
+      })
+      await call('setLocale', 'en-US')
+      await page
+        .getByRole('dialog', { name: 'Sound atlas' })
+        .getByText('Mode opératoire.')
+        .waitFor()
+      assert.deepEqual(
+        (await call('snapshot')).requests.map((r) => r.method),
+        ['list', 'install', 'list', 'instructions']
+      )
+      await page.keyboard.press('Escape')
+      await page
+        .getByRole('article')
+        .filter({ has: page.getByRole('heading', { name: 'Sound atlas' }) })
+        .getByRole('button', { name: 'Uninstall' })
+        .click()
+      await page
+        .getByRole('dialog')
+        .getByText(/Sound atlas/)
+        .waitFor()
       assert.deepEqual(errors, [])
     }
   )

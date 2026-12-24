@@ -1,4 +1,12 @@
-import { type CSSProperties, type ReactElement, useEffect, useMemo, useState } from 'react'
+import {
+  lazy,
+  Suspense,
+  type CSSProperties,
+  type ReactElement,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react'
 import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/dist/csr/ArrowSquareOut'
 import { ChartLineUpIcon } from '@phosphor-icons/react/dist/csr/ChartLineUp'
@@ -19,7 +27,8 @@ import { Badge } from '@velaros-ai/ui/primitives/display/Badge'
 import { isEmpty, Log } from '@velaros-ai/velaros/core'
 
 import { getDesktopModelProviderPreset } from '@shared/DesktopModelCatalog'
-import { FeedbackDialog } from '@/components/FeedbackDialog'
+import { useFeatureEnabled } from '@/features/features/useFeatureCatalog'
+import { DesktopFeatureIds } from '@/features/features/featureAvailability'
 import {
   checkDesktopUpdates,
   downloadDesktopUpdate,
@@ -29,6 +38,7 @@ import { useChatAppShell } from '@/hooks/chat/runtime/hooks/useChat'
 import { useChatStore } from '@/hooks/chat/runtime/models/chatStore'
 import { useLocalCalendarDay } from '@/hooks/ui/useLocalCalendarDay'
 import { useTimerScope } from '@/hooks/ui/useTimerScope'
+import { useI18n } from '@/i18n/core/I18nContext'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { PagePathById } from '@/pages/registry/pageRegistry'
@@ -43,6 +53,10 @@ import { formatCompactTokenCount, formatUsageCost } from '@/utils/tokenUsagePres
 import { buildTokenUsageOverview, formatLocalDateInput } from './tokenUsagePage.model'
 
 import styles from '@/styles/pages/ProfilePage.module.css'
+
+const FeedbackDialog = lazy(() =>
+  import('@/components/FeedbackDialog').then((module) => ({ default: module.FeedbackDialog }))
+)
 
 export default function ProfilePage(): ReactElement {
   const navigate = useNavigate()
@@ -59,7 +73,7 @@ export default function ProfilePage(): ReactElement {
   const sessions = useChatStore((store) => store.chat.sessions)
   const hydrated = useChatStore((store) => store.diskSessionHydrated)
   const now = useLocalCalendarDay()
-  const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const feedbackEnabled = useFeatureEnabled(DesktopFeatureIds.feedback)
   const [rewards, setRewards] = useState<Nullable<CloudAccountRewardsSnapshot>>(null)
   const [inviteLinkCopied, setInviteLinkCopied] = useState(false)
   const [manualUpdateCheck, setManualUpdateCheck] = useState<
@@ -491,29 +505,48 @@ export default function ProfilePage(): ReactElement {
                 <p>{t('account.profileSoftwareOpenDescription')}</p>
               </div>
             </div>
-            <div className={styles.accountActions} data-tour-id="profile-feedback">
-              <Button variant="outline" size="sm" onClick={() => setFeedbackOpen(true)}>
-                <ChatCircleTextIcon size={15} />
-                {t('account.menuFeedback')}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!hydrated}
-                onClick={() => {
+            {feedbackEnabled && (
+              <ProfileFeedbackActions
+                hydrated={hydrated}
+                onStart={() => {
                   chatActions.startNewChat({ initialInput: t('account.feedbackAgentPrompt') })
                   void navigate(PagePathById.chat)
                 }}
-              >
-                <RobotIcon size={15} />
-                {t('account.feedbackAgent')}
-              </Button>
-            </div>
+              />
+            )}
           </section>
         </div>
       </div>
-
-      <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
     </main>
+  )
+}
+
+function ProfileFeedbackActions({
+  hydrated,
+  onStart,
+}: {
+  hydrated: boolean
+  onStart(): void
+}): ReactElement {
+  const { t } = useI18n()
+  const [feedbackOpen, setFeedbackOpen] = useState<boolean>()
+  return (
+    <>
+      <div className={styles.accountActions} data-tour-id="profile-feedback">
+        <Button variant="outline" size="sm" onClick={() => setFeedbackOpen(true)}>
+          <ChatCircleTextIcon size={15} />
+          {t('account.menuFeedback')}
+        </Button>
+        <Button variant="outline" size="sm" disabled={!hydrated} onClick={onStart}>
+          <RobotIcon size={15} />
+          {t('account.feedbackAgent')}
+        </Button>
+      </div>
+      {feedbackOpen !== undefined && (
+        <Suspense fallback={null}>
+          <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
+        </Suspense>
+      )}
+    </>
   )
 }

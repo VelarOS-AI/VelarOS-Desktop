@@ -1,6 +1,8 @@
 import type { IpcRequestArgs, IpcRequestChannel, IpcResponse } from '@velaros/ipc'
+import type { IpcMainInvokeEvent } from 'electron'
 
 import { isEmpty } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 import { logRuntime } from '@velaros-ai/velaros/core/logger'
 import { Result } from '@velaros-ai/velaros/core/result'
 
@@ -92,6 +94,41 @@ abstract class IpcEndpoint implements IpcAdapter {
           }) as Promise<IpcResponse<C>>
       )
     )
+  }
+
+  /** 将长操作绑定到发起页面和通道的生命周期。 */
+  protected handleCancellableResult<C extends IpcRequestChannel>(
+    channel: C,
+    handler: (
+      event: IpcMainInvokeEvent,
+      signal: AbortSignal,
+      ...args: IpcRequestArgs<C>
+    ) => Promise<IpcResultResponseValue<C>>
+  ): void {
+    const lifetime = new AbortController()
+    this.onRelease(() => lifetime.abort(new AppError('CANCELLED', 'IPC channel closed')))
+    this.handleResult(channel, async (event, ...args) => {
+      const sender = event.sender
+      const caller = new AbortController()
+      const cancel = (): void => caller.abort(new AppError('CANCELLED', 'IPC caller closed'))
+      const navigate = (
+        details: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>
+      ): void => {
+        if (details.isMainFrame && !details.isSameDocument) cancel()
+      }
+      sender.once('destroyed', cancel)
+      sender.once('render-process-gone', cancel)
+      sender.on('did-start-navigation', navigate)
+      try {
+        const signal = AbortSignal.any([caller.signal, lifetime.signal])
+        signal.throwIfAborted()
+        return await handler(event, signal, ...args)
+      } finally {
+        sender.removeListener('destroyed', cancel)
+        sender.removeListener('render-process-gone', cancel)
+        sender.removeListener('did-start-navigation', navigate)
+      }
+    })
   }
 
   /**

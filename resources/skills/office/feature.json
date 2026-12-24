@@ -3,7 +3,14 @@
   "id": "@velaros-ai/skill-office",
   "name": "文档工具",
   "description": "创建和预览 Word、PowerPoint、Excel，读取和编辑 PDF。",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "instructions": "SKILL.md",
-  "source": "native"
+  "source": "native",
+  "defaultLocale": "zh-CN",
+  "translations": {
+    "en-US": {
+      "name": "Office",
+      "description": "Create and preview Word, PowerPoint, and Excel documents, and read and edit PDFs."
+    }
+  }
 }

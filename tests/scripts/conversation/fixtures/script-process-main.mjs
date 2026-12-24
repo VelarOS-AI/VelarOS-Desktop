@@ -9,7 +9,7 @@ import {createLocalShellHost} from '@velaros-ai/velaros/execution/local'
 import {createNodeExecutionEnvironment} from '@velaros-ai/velaros/node'
 import {createNodeCodeRunner} from '@velaros-ai/velaros/script'
 
-import {resolveStandardNodeExecutable} from './standard-node.mjs'
+import {openStandardNodeRuntime} from './standard-node.mjs'
 
 app.setPath('userData', process.env.VELAROS_SCRIPT_TEST_DATA)
 void (async () => {
@@ -19,7 +19,9 @@ const cwd = join(directory, 'workspace')
 await mkdir(cwd)
 const host = createLocalShellHost({cwd})
 try {
-  const environment = createNodeExecutionEnvironment({cwd, directory:join(directory,'runs'), host, executable:resolveStandardNodeExecutable(), packageDirectory:app.isPackaged?join(process.resourcesPath,'node-runtime'):undefined})
+  const runtime = await openStandardNodeRuntime(app.isPackaged ? process.resourcesPath : null, app.getPath('userData'))
+  assert(runtime.ready)
+  const environment = createNodeExecutionEnvironment({cwd, directory:join(directory,'runs'), host, executable:runtime.executable, packageDirectory:runtime.packagesDirectory})
   let processes = 0
   const runner = createNodeCodeRunner({cwd, directory:environment.directory, packageDirectory:environment.packageDirectory, execute:(...args)=>{processes++;return environment.execute(...args)}})
   const request = (source, timeoutMs = 5000) => ({source,timeoutMs,operations:{'test:host':['read']},modules:{},blobs:{},input:undefined})
@@ -39,7 +41,7 @@ try {
   const controller = new AbortController()
   const timer = setTimeout(()=>controller.abort(),300)
   try {await run('abort-running', 'setInterval(()=>{},1000)', 'ABORTED', controller.signal)} finally {clearTimeout(timer)}
-  const command = await runner.run(request(`import {execa} from 'execa';import {rgPath} from '@vscode/ripgrep';import {globby} from 'globby';import {diffLines} from 'diff';import {parse} from 'yaml';import {createNode} from 'yaml/util';if(parse('answer: 42').answer!==42||typeof createNode!=='function'||!diffLines('a','b').length||!Array.isArray(await globby('*')))throw Error('default packages unavailable');console.log((await execa(rgPath,['--version'])).stdout)`), async()=>({}),()=>{})
+  const command = await runner.run(request(`import {execa} from 'execa';import {rgPath} from '@vscode/ripgrep';import {globby} from 'globby';import {diffLines} from 'diff';if(!diffLines('a','b').length||!Array.isArray(await globby('*')))throw Error('default packages unavailable');console.log((await execa(rgPath,['--version'])).stdout)`), async()=>({}),()=>{})
   assert.equal(command.ok,true,JSON.stringify(command))
   assert.match(command.process.stdout,/ripgrep/)
   const inheritedBefore = processes

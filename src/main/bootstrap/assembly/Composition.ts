@@ -13,6 +13,11 @@ import { createPeerTaskDelivery } from '../../adapters/hooks/PeerTaskDelivery'
 import { typedIpc } from '../../adapters/ipc/IpcTransport'
 import { WebSearchPages } from '../../adapters/windows/WebSearchPages'
 import { getVelarHookTargetWindow } from '../../adapters/windows/WindowIdentity'
+import {
+  BuiltinFeatureAccess,
+  featureRequestSignal,
+  whileFeatureEnabled,
+} from '../../application/runtime/BuiltinFeatureAccess'
 import { sessionAccess } from '../../application/runtime/SessionAccess'
 import { AgentFeedbackService } from '../../application/services/AgentFeedbackService'
 import { AttachmentService } from '../../application/services/AttachmentService'
@@ -28,9 +33,11 @@ import { createShellHostRegistry } from '../../application/services/ShellHostReg
 import { WebSearchSettingsService } from '../../application/services/WebSearchSettingsService'
 import { createExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
 import type { CloudDeployment } from '../../domain/types/AccountTypes'
+import { openDesktopFeaturePreferences } from '../../infrastructure/storage/DesktopFeatureProfile'
 import { loadNodePtyTerminal } from '../../infrastructure/native/NodePtyTerminal'
 import { fetchThroughSystemProxy } from '../../infrastructure/native/SystemHttpTransport'
 import { FeatureImport } from '../../infrastructure/storage/FeatureImport'
+import { featureStoragePaths } from '../../infrastructure/storage/FeatureStoragePaths'
 import { FeedbackLogReader } from '../../infrastructure/storage/FeedbackLogReader'
 import { GitHubPersonRepository } from '../../infrastructure/storage/GitHubPersonRepository'
 import { PeopleStore } from '../../infrastructure/storage/PeopleStore'
@@ -47,6 +54,9 @@ import { cliService } from './cli'
 import { assembleConversation } from './ConversationAssembly'
 import { assembleHooks } from './hooks'
 import { assembleHookState } from './HooksAssembly'
+import { FeaturePublishedOperations } from '../../application/services/FeaturePublishedOperations'
+import { FeatureActionSandbox } from '../../adapters/windows/FeatureActionSandbox'
+import { assemblePublicApi } from './PublicApiAssembly'
 import type { DesktopActions, ServiceBundle } from './RuntimeTypes'
 import { assembleConfiguration } from './Services'
 import {
@@ -56,6 +66,7 @@ import {
   storagePathService,
   streamRecoveryStore,
 } from './SharedResources'
+import type { StandardNodeRuntime } from '../../infrastructure/StandardNodeRuntime'
 import { assembleSkills } from './SkillsAssembly'
 import { assembleUpdates } from './Updates'
 import { createWorkspaceRootService } from './workspaces'
@@ -77,8 +88,17 @@ class MainComposition {
   ) {}
 
   /** 创建完整的主进程服务包；调用方只需要 warmup/register/dispose。 */
-  public createServiceBundle(): ServiceBundle {
+  public createServiceBundle(nodeRuntime: StandardNodeRuntime): ServiceBundle {
     const deploymentConfiguration = this.deploymentConfiguration
+    const dataRoot = storagePathService.getCanonicalDataRootDir()
+    const storage = featureStoragePaths(dataRoot)
+    const featureResources = app.isPackaged
+      ? join(process.resourcesPath, 'features')
+      : join(app.getAppPath(), 'resources')
+    const featurePreferences = openDesktopFeaturePreferences(
+      dataRoot,
+      app.isPackaged ? process.resourcesPath : undefined
+    )
 
     const configService = assembleConfiguration(
       this.modelRuntime.providerCollection,
@@ -97,29 +117,26 @@ class MainComposition {
     // 聊天持久化与检索层。
     const { chatStateStore, chatFolderRegistryStore, sessionSearchService } = assembleChatStores()
     const peopleDirectory = join(storagePathService.getDataRootDir(), 'storage', 'people')
-    const imported = new PersonTemplateStore(
-      join(peopleDirectory, 'templates'),
-      new GitHubPersonRepository(fetchThroughSystemProxy)
-    )
+    const imported = new PersonTemplateStore(join(peopleDirectory, 'templates'), {
+      resolve: (url) => {
+        // 元数据、头像、归档共用本次导入开始时的启用周期，快速重开也不会续接旧下载。
+        const activation = featureAccess.signal('people')
+        activation.throwIfAborted()
+        return new GitHubPersonRepository((input, init) =>
+          fetchThroughSystemProxy(input, {
+            ...init,
+            signal: featureRequestSignal(activation, init?.signal),
+          })
+        ).resolve(url)
+      },
+    })
     const peopleStore = new PeopleStore(peopleDirectory)
-    const people = new PeopleService({
-      store: peopleStore,
-      unbindPerson: (id) => chatStateStore.unbindPerson(id),
-      templates: { list: () => account.cloudAccountService.listPersonTemplates() },
-      imported,
-    })
 
-    // 浏览器运行时一个进程一份；空间概览里的站点上下文从它读。
-    const browserService = assembleBrowser({
-      configService,
-      sessionPermissions: this.sessionPermissions,
-      pages: this.desktopActions.browserPages,
-    })
     const workspaceRootService = createWorkspaceRootService({
-      browserSite: (sessionId) => browserService.getSite(sessionId),
+      browserSite: (sessionId) => browserService.current?.getSite(sessionId) ?? null,
       onSessionDeleted: (sessionId) => {
         // 会话删掉后它的页面没人看得到了：关掉页面、清掉站点；关不掉记日志，不拦删除。
-        browserService.leaveSite(sessionId).catch((error: unknown) =>
+        browserService.current?.leaveSite(sessionId).catch((error: unknown) =>
           Log.tag('MainComposition').warn('删除会话时没能关掉它的浏览器页面', {
             sessionId,
             error: AppError.getMessage(error),
@@ -139,12 +156,6 @@ class MainComposition {
       assembleHookState()
     // 本机 shell 宿主全应用共用，后台任务才能活过一轮运行；交互式命令跑在 node-pty 的真终端里。
     const shellHosts = createShellHostRegistry(shellEnvironment, loadNodePtyTerminal)
-    const memoryService = new MemoryService({
-      root: storagePathService.getMemoryDir(),
-      settings: () => configService.systemConfig.memory,
-      people,
-      http: httpClient,
-    })
     // 浏览器搜索与网页读取使用独立的无头页面分区。
     const webPages = new WebSearchPages()
     const webPort: WebSpacePort = {
@@ -169,23 +180,50 @@ class MainComposition {
           }
         )
     )
-    const pluginStore = new PluginStore(
-      join(storagePathService.getDataRootDir(), 'plugins'),
-      join(app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'resources'), 'plugins')
-    )
-    const skills = assembleSkills(shellHosts)
-    const featureDirectory = join(storagePathService.getDataRootDir(), 'features')
+    const pluginStore = new PluginStore(storage.downloads, join(featureResources, 'plugins'))
+    const skills = assembleSkills(shellHosts, nodeRuntime, storage, featureResources)
     const features = new FeatureService(
       skills,
-      new FeatureImport(join(featureDirectory, 'staging')),
+      new FeatureImport(storage.imports),
       pluginStore,
       account.cloudAccountService,
       peopleStore,
-      imported
+      {
+        skills: (id, signal) => {
+          const activation = featureAccess.signal('people')
+          return whileFeatureEnabled(activation, [], () =>
+            imported.skills(id, featureRequestSignal(activation, signal))
+          )
+        },
+      },
+      featurePreferences
     )
+    const featureAccess: BuiltinFeatureAccess = new BuiltinFeatureAccess(features)
+    const browserService = assembleBrowser({
+      features,
+      configService,
+      sessionPermissions: this.sessionPermissions,
+      pages: this.desktopActions.browserPages,
+    })
+    const people = new PeopleService({
+      activation: () => featureAccess.signal('people'),
+      store: peopleStore,
+      unbindPerson: (id) => chatStateStore.unbindPerson(id),
+      templates: { list: (signal) => account.cloudAccountService.listPersonTemplates(signal) },
+      imported,
+    })
+    const memoryService = new MemoryService({
+      featureAccess,
+      root: storagePathService.getMemoryDir(),
+      settings: () => configService.systemConfig.memory,
+      people,
+      http: httpClient,
+    })
     features.subscribe((change) => chatStateStore.applyFeatureChange(change))
     const { conversationRuntime, scheduledTasks } = assembleConversation({
+      nodeRuntime,
       history: chatStateStore,
+      featureAccess,
       people,
       access: sessionAccess,
       feedback: new AgentFeedbackService(account.cloudAccountService, {
@@ -261,12 +299,21 @@ class MainComposition {
       configService,
       hasOfficialMemberAccess: account.hasOfficialMemberAccess,
       desktopActions: this.desktopActions,
-      browserService,
+      browserService: { showSessionWindow: (id) => browserService.require().showSessionWindow(id) },
     })
 
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。
     return {
+      ...assemblePublicApi({
+        authorOperations: new FeaturePublishedOperations(features, new FeatureActionSandbox()),
+        grantsPath: join(storagePathService.getElectronUserDataDir(), 'public-api-grants.json'),
+        resourceRoot: storagePathService.getCanonicalDataRootDir(),
+        getAccountSession: () => account.cloudAccountService.getAccountSession(),
+        featureAccess,
+        scheduledTasks,
+      }),
       scheduledTasks,
+      featureAccess,
       webSearchSettings,
       features,
       people,
@@ -284,7 +331,12 @@ class MainComposition {
       browserService,
       cloudAccountService: account.cloudAccountService,
       productAnalyticsConsent: account.productAnalyticsConsent,
-      desktopUpdateService: assembleUpdates(account.cloudAccountService),
+      desktopUpdateService: assembleUpdates(
+        account.cloudAccountService,
+        nodeRuntime,
+        featurePreferences.profile,
+        () => pluginStore.catalog().every(({ id }) => !featurePreferences.needsSeed(id))
+      ),
       configService,
       chatService,
       hookBridge,

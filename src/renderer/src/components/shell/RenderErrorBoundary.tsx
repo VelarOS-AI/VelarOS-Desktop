@@ -12,13 +12,16 @@
  * staleModuleRecovery 硬刷新自愈，并让边界跳过 resetKeys 自动重试,避免流式更新造成重试风暴。
  */
 import React, { useState } from 'react'
-import JSZip from 'jszip'
+import { useUnmountedRef } from 'ahooks'
 
 import { type RenderErrorSelfHealPort } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Result } from '@velaros-ai/ui/primitives/display/Result'
 import { Log } from '@velaros-ai/velaros/core'
 
+import { DesktopFeatureIds } from '@/features/features/featureAvailability'
+import { featureCatalogStore } from '@/features/features/featureCatalogStore'
+import { useFeatureEnabled } from '@/features/features/useFeatureCatalog'
 import { useI18n } from '@/i18n/core/I18nContext'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 import {
@@ -104,19 +107,10 @@ export function AppShellRenderFailureResult({ error }: { error: Error }): React.
   )
 }
 
-/** 消息级降级：单条消息渲染失败时的轻量提示，支持重试与错误反馈。 */
-export function ChatMessageRenderFailureAlert({
-  error,
-  onRetry,
-  degradedText,
-}: {
-  error: Error
-  onRetry: () => void
-  /** 消息原文的降级展示：富渲染失败时保全内容,回答不因视图故障"被截断"。 */
-  degradedText?: string
-}): React.ReactElement {
+function RenderFailureFeedback({ error }: { error: Error }): React.ReactElement {
   const { t } = useI18n()
   const { submitFeedback } = useCloudAccount()
+  const unmounted = useUnmountedRef()
   const [feedbackStatus, setFeedbackStatus] = useState<RenderErrorFeedbackStatus>('idle')
 
   const sendFeedback = async (): Promise<void> => {
@@ -125,14 +119,17 @@ export function ChatMessageRenderFailureAlert({
     setFeedbackStatus('sending')
     try {
       const message = createRenderErrorFeedbackMessage(error)
+      const { default: JSZip } = await import('jszip')
       const archive = new JSZip()
       archive.file('render-error.txt', message)
+      const bytes = await archive.generateAsync({ type: 'uint8array' })
+      if (unmounted.current || !featureCatalogStore.isEnabled(DesktopFeatureIds.feedback)) return
       await submitFeedback({
         message,
         evidencePackage: {
           name: 'render-error.zip',
           mediaType: 'application/zip',
-          bytes: await archive.generateAsync({ type: 'uint8array' }),
+          bytes,
         },
         appVersion: import.meta.env.DEV ? 'development' : 'unknown',
         platform: getFeedbackPlatform(),
@@ -152,7 +149,7 @@ export function ChatMessageRenderFailureAlert({
         : feedbackStatus === 'failed'
           ? t('chat.messageRenderFeedbackFailed')
           : t('chat.messageRenderFeedback')
-  const feedbackAction = (
+  return (
     <Button
       variant="link"
       disabled={feedbackStatus === 'sending' || feedbackStatus === 'sent'}
@@ -161,6 +158,22 @@ export function ChatMessageRenderFailureAlert({
       {feedbackLabel}
     </Button>
   )
+}
+
+/** 消息级降级：单条消息渲染失败时的轻量提示，支持重试与错误反馈。 */
+export function ChatMessageRenderFailureAlert({
+  error,
+  onRetry,
+  degradedText,
+}: {
+  error: Error
+  onRetry: () => void
+  /** 消息原文的降级展示：富渲染失败时保全内容,回答不因视图故障"被截断"。 */
+  degradedText?: string
+}): React.ReactElement {
+  const { t } = useI18n()
+  const feedbackEnabled = useFeatureEnabled(DesktopFeatureIds.feedback)
+  const feedbackAction = feedbackEnabled && <RenderFailureFeedback error={error} />
   // 内容神圣、装饰可弃：只要消息里有文本,降级为纯文本原样展示（流式期间随消息更新）。
   const degradedBody = degradedText ? (
     <div className={styles.chatMessageRenderFailureBody}>{degradedText}</div>

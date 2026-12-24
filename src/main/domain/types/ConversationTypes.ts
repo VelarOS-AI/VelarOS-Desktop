@@ -80,6 +80,8 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   resourcesDir: string
   /** 本轮开始时绑定的项目，用于预载项目能力、提供环境事实和归档提交。 */
   projects: readonly string[]
+  /** 调用时取得本次启用期，项目必须在本轮开始时绑定且目前仍可访问。 */
+  scheduledTaskScope?: { activation(): AbortSignal; currentProjects(): readonly string[] }
   /** 宿主注册到会话工作区 ./scripts 的脚本；绑定项目时按 preload 进入上下文。 */
   readonly scripts?: readonly WorkspaceScript[]
   handoff: Nullable<ConversationHandoff>

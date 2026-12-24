@@ -18,6 +18,8 @@ import {
   projectProductConversationMessageForUi,
   projectProductConversationMessagesForUi,
 } from '@/runtime/conversation/projectProductConversationForUi'
+import { DesktopFeatureIds, hasEnabledFeature } from '@/features/features/featureAvailability'
+import { useFeatureCatalog } from '@/features/features/useFeatureCatalog'
 import { useModelPricing } from '@/runtime/ModelPricingContext'
 import {
   formatWorkspacePathForDisplay,
@@ -120,6 +122,8 @@ export function useChatConversationViewModel({
   isLoadingOlderMessages,
   onLoadOlderMessages,
 }: UseChatConversationViewModelOptions): UseChatConversationViewModelReturn {
+  const { features } = useFeatureCatalog()
+  const widgetsEnabled = hasEnabledFeature(features, DesktopFeatureIds.visualization)
   const { catalog: pricingCatalog } = useModelPricing()
   const conversationTranslator = useConversationTranslatorRuntime()
   // 空数组归一到模块级常量：空工作区在每次渲染都造新数组会让下游按引用比较的 memo 全部失效。
@@ -207,15 +211,15 @@ export function useChatConversationViewModel({
   const conversationIdentityState = {
     sessionId: currentSession.id,
     activeMemberSessionId: currentSession.id,
-    supportsProjectFiles: true,
+    supportsProjectFiles: hasEnabledFeature(features, DesktopFeatureIds.project),
   }
   const projectedMessages = useMemo(
-    () => projectProductConversationMessagesForUi(messages),
-    [messages]
+    () => projectProductConversationMessagesForUi(messages, widgetsEnabled),
+    [messages, widgetsEnabled]
   )
   const projectedQueuedMessages = useMemo(
-    () => projectProductConversationMessagesForUi(queuedMessages),
-    [queuedMessages]
+    () => projectProductConversationMessagesForUi(queuedMessages, widgetsEnabled),
+    [queuedMessages, widgetsEnabled]
   )
   const messageRunMarkers = useMemo(
     () =>

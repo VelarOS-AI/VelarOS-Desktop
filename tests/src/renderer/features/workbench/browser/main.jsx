@@ -4,6 +4,8 @@ import { createRoot } from 'react-dom/client'
 
 import { Result } from '@velaros-ai/velaros/core/result'
 
+import { createFeatureCatalog } from '../../../fixtures/featureCatalog.js'
+import { previewRenderers } from '@/features/codeViewer/codeViewerPreviewRegistry'
 import { useChatPreviewFocus } from '@/features/chat/surfaces/useChatPreviewFocus'
 import { useLayout } from '@/hooks/app/navigation/useLayout'
 import { ProjectFileStage } from '@/features/workbench/ProjectFileStage'
@@ -34,7 +36,29 @@ const png = Uint8Array.fromBase64(
 const opened = []
 let savedContent = '{}'
 
+const reads = []
+if (location.search === '?conflict') {
+  // Second candidate supplied only by this browser fixture; use the production resolver and pane.
+  previewRenderers.push({
+    id: 'fixture',
+    featureId: 'fixture',
+    labelKey: 'fixture.preview',
+    extensions: ['png'],
+    component: ({ file }) => <p>Fixture preview of {file.label}</p>,
+  })
+}
 window.fileStageIpc = {
+  settings: createFeatureCatalog([
+    '@velaros-ai/skill-project',
+    {
+      id: '@velaros-ai/skill-office',
+      distributionId: 'office',
+      installed: true,
+      enabled: true,
+      generation: '00000000-0000-4000-8000-000000000001',
+    },
+    'fixture',
+  ]),
   project: {
     listProjectDirectory: async () =>
       Result.ok({ entries: files.map((path) => ({ name: path, path, type: 'file' })) }),
@@ -50,6 +74,7 @@ window.fileStageIpc = {
   },
   chat: {
     readLocalAttachmentFile: async ({ path }) => {
+      reads.push(path)
       if (path.endsWith('.docx')) {
         const data = Uint8Array.fromBase64(window.fileStageProof.docx)
         return Result.ok({ path, data, size: data.length, mediaType: 'application/octet-stream' })
@@ -67,7 +92,7 @@ window.fileStageIpc = {
     },
   },
 }
-window.fileStageProof = { opened, savedContent: () => savedContent }
+window.fileStageProof = { reads, opened, savedContent: () => savedContent }
 
 function FileStageFixture() {
   const [tabHost, setTabHost] = useState(null)
@@ -184,7 +209,7 @@ createRoot(document.getElementById('root')).render(
   <Suspense>
     {location.search === '?focus' ? (
       <PreviewFocusFixture />
-    ) : location.search === '?sessions' || location.search === '?sources' ? (
+    ) : ['?sessions', '?sources', '?conflict'].includes(location.search) ? (
       <SessionFixture sources={location.search === '?sources'} />
     ) : (
       <FileStageFixture />

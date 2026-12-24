@@ -1,4 +1,6 @@
 import type { AuxiliaryModelSettingsCardProps } from '@/components/business/model/AuxiliaryModelSettingsCard'
+import { DesktopFeatureIds } from '@/features/features/featureAvailability'
+import { useFeatureEnabled } from '@/features/features/useFeatureCatalog'
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useChatProviderModelCatalogs } from '@/hooks/chat/composer/useChatProviderModelCatalogs'
 import { useCloudManagedModelConfigs } from '@/runtime/account/CloudAccountContext'
@@ -18,6 +20,7 @@ export function useAuxiliaryModelSettings(): AuxiliaryModelSettingsCardProps {
     providerRuntimeConfigs,
     setAuxiliaryModelConfig,
   } = modelProvider
+  const memoryEnabled = useFeatureEnabled(DesktopFeatureIds.memory)
   const managedModels = useCloudManagedModelConfigs()
   const { catalogs } = useChatProviderModelCatalogs({ providerRuntimeConfigs })
   const providers = buildAvailableProviderModelOptions({
@@ -84,13 +87,15 @@ export function useAuxiliaryModelSettings(): AuxiliaryModelSettingsCardProps {
         })
       },
     },
-    memory: {
-      label: t('settings.assistantMemory'),
-      enabled: !!memory.config?.enabled && !!current?.automaticMemory,
-      disabled: !isReady || !memory.config?.enabled,
-      onChange: (automaticMemory) => {
-        void setAuxiliaryModelConfig({ automaticMemory })
-      },
-    },
+    memory: memoryEnabled
+      ? {
+          label: t('settings.assistantMemory'),
+          enabled: !!memory.config?.enabled && !!current?.automaticMemory,
+          disabled: !isReady || !memory.config?.enabled,
+          onChange: (automaticMemory) => {
+            void setAuxiliaryModelConfig({ automaticMemory })
+          },
+        }
+      : undefined,
   }
 }

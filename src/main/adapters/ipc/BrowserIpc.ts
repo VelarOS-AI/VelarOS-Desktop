@@ -1,5 +1,6 @@
 import { IpcChannel } from '@velaros/ipc'
 
+import type { BrowserFeature } from '../../application/services/BrowserFeature'
 import type { BrowserServiceApi } from '../../application/services/BrowserService'
 import { withResolvedDesktopSession } from '../windows/native'
 
@@ -81,7 +82,24 @@ class BrowserIpc extends IpcEndpoint implements IpcAdapter {
   }
 }
 
-/** 浏览器 IPC 由应用注册器统一安装和释放。 */
-export function createBrowserIpc(options: BrowserIpcOptions): IpcAdapter {
-  return new BrowserIpc(options)
+/** 只有已安装、已启用的浏览器接受工作台请求和截图回执。 */
+class BrowserFeatureIpc extends IpcEndpoint {
+  constructor(private readonly feature: Pick<BrowserFeature, 'subscribe'>) {
+    super()
+  }
+
+  protected registerHandlers(): void {
+    let detach: (() => void) | undefined
+    this.onRelease(() => detach?.())
+    this.onRelease(
+      this.feature.subscribe((browser) => {
+        detach?.()
+        detach = browser ? new BrowserIpc({ browser }).register() : undefined
+      })
+    )
+  }
+}
+
+export function createBrowserIpc(feature: Pick<BrowserFeature, 'subscribe'>): IpcAdapter {
+  return new BrowserFeatureIpc(feature)
 }

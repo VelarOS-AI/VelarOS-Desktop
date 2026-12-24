@@ -9,7 +9,6 @@ import {
 import { GoalDockCard } from '@/components/business/GoalDockCard'
 import { ChatForkButton } from '@/components/chat/conversation/ChatForkButton'
 import { ChatForwardButton } from '@/components/chat/conversation/ChatForwardButton'
-import { InlineChatChart } from '@/components/chat/conversation/InlineChatChart'
 import { MessageFileChangeSummary } from '@/components/chat/conversation/MessageFileChangeSummary'
 import { DesktopSailMark } from '@/components/DesktopSailMark'
 import { UserActionCard } from '@/components/chat/conversation/UserActionCard'
@@ -18,6 +17,19 @@ import {
   RenderErrorBoundary,
   renderErrorSelfHealPort,
 } from '@/components/shell/RenderErrorBoundary'
+
+const InlineChatChart = lazy(() =>
+  import('@/components/chat/conversation/InlineChatChart').then((module) => ({
+    default: module.InlineChatChart,
+  }))
+)
+function FeatureChart({ code, isStreaming }: { code: string; isStreaming: boolean }): ReactElement {
+  return (
+    <Suspense fallback={null}>
+      <InlineChatChart code={code} isStreaming={isStreaming} />
+    </Suspense>
+  )
+}
 
 const LazyWorkerThreadPanel = lazy(async () =>
   import('@/components/chat/conversation/worker-threads/WorkerThreadPanel').then((module) => ({
@@ -78,7 +90,7 @@ export const desktopConversationRenderSlots: ConversationRenderSlots = {
   // 会话卡片内容：宿主渲染专属卡并处理回传、导航与 i18n；身份一律读 `content.kind`。
   conversationCardContent: renderConversationCardContent,
   messageCodeBlock: ({ language, code, isStreaming }) =>
-    language === 'echarts' ? <InlineChatChart code={code} isStreaming={isStreaming} /> : null,
+    language === 'echarts' ? <FeatureChart code={code} isStreaming={isStreaming} /> : null,
   // 单消息渲染错误边界（含 staleModuleRecovery 自愈耦合，留宿主）。
   renderMessageBoundary: ({ message, children }) => (
     <RenderErrorBoundary

@@ -10,16 +10,10 @@ import {
   featuresOperations,
   VelarFeaturesModule,
 } from '@velaros-ai/capabilities/features'
-import {
-  imageOperations,
-  type ImageAttachment,
-  type ImageSpacePort,
-} from '@velaros-ai/capabilities/images'
+import { imageOperations, type ImageSpacePort } from '@velaros-ai/capabilities/images'
 import { VelarImagesModule } from '@velaros-ai/capabilities/images/contracts'
 import { createLocalImagePort, imageOverview } from '@velaros-ai/capabilities/images/local'
-import type { MarkItDownLaunchSpec } from '@velaros-ai/capabilities/office'
-import { officeOperations, type OfficeSpacePort } from '@velaros-ai/capabilities/office'
-import { VelarMarkitdownModule, VelarOfficeModule } from '@velaros-ai/capabilities/office/contracts'
+import type { MarkItDownLaunchSpec, OfficeSpacePort } from '@velaros-ai/capabilities/office'
 import {
   createProjectCapabilityModule,
   createProjectCodeModule,
@@ -36,6 +30,10 @@ import { createLocalSandboxHost } from '@velaros-ai/capabilities/sandbox/local'
 import { sessionsOperations } from '@velaros-ai/capabilities/sessions'
 import { VelarSessionsModule } from '@velaros-ai/capabilities/sessions/contracts'
 import { skillCapabilityModules } from '@velaros-ai/capabilities/skills'
+import {
+  ConversationAuthorOperations,
+  type ConversationOperationRunner,
+} from './ConversationAuthorOperations'
 import { webOperations } from '@velaros-ai/capabilities/web'
 import { VelarWebModule } from '@velaros-ai/capabilities/web/contracts'
 import type {
@@ -68,6 +66,14 @@ import type {
 } from '@velaros-ai/velaros/kernel'
 
 import { userFacingError } from '../../../shared/UserFacingError'
+import {
+  ScheduledTaskCapability,
+  ScheduledTaskFeatureId,
+} from '../../domain/rules/ScheduledTaskCapability'
+import {
+  createConversationScheduledTasks,
+  type ProjectTaskService,
+} from './ConversationScheduledTasks'
 import { AgentFeedbackCapability } from '../../domain/rules/AgentFeedbackCapability'
 import { GitHubCapability } from '../../domain/rules/GitHubCapability'
 import { MediaGenerationCapability } from '../../domain/rules/MediaGenerationCapability'
@@ -90,8 +96,15 @@ import { GitHubResearch } from '../services/GitHubResearch'
 import { bindContextPerson } from '../state/ConversationContextOwners'
 
 import { createConversationBrowserModules } from './ConversationBrowserModules'
-import { type ConversationContextDependencies, ConversationContexts } from './ConversationContexts'
+import {
+  type ConversationContextDependencies,
+  ConversationContexts,
+  type ConversationFeatureActivation,
+} from './ConversationContexts'
 import { withViewedImages } from './ConversationViewedImages'
+import { conversationFeatureHost } from './ConversationFeatureHostRefresh'
+import { conversationOfficeHosts } from './ConversationOfficeModules'
+import { createConversationFeatureCenter, featureCenterWorkflow } from './ConversationFeatureCenter'
 import { createConversationCuaModule } from './ConversationCuaModule'
 import { LoginConfirmation } from './ConversationInteractions'
 import {
@@ -110,7 +123,9 @@ import { conversationVisualizationWorkflow } from './ConversationVisualizationWo
 
 /** 工作区装配依赖；无扩展的宿主不需要产品能力服务。 */
 export interface WorkspaceSessionOptions extends ConversationContextDependencies {
+  featureOperationRunner?: ConversationOperationRunner
   resizeImage?: ImageSpacePort['resizeImage']
+  scheduledTasks?: ProjectTaskService
   readForkHistory?: ReadConversationForkHistory
   mediaCatalog?: ConversationMediaCatalog
   locateMarkItDown?: () => Nullable<MarkItDownLaunchSpec>
@@ -139,7 +154,10 @@ export class WorkspaceSession {
    * 能力合同共用，人员、依赖环境与浏览器资源按真实执行会话解析。
    * 项目绑定提供资源事实，默认能力引用提供技术上下文，两者不作为工具白名单。
    */
-  public async open(options: ConversationWorkspaceOptions): Promise<ConversationWorkspaceHandle> {
+  public async open(
+    options: ConversationWorkspaceOptions,
+    activation: ConversationFeatureActivation = {}
+  ): Promise<ConversationWorkspaceHandle> {
     options.assertCurrent()
     options.signal.throwIfAborted()
     const shellRoot = options.shellRoot
@@ -154,11 +172,35 @@ export class WorkspaceSession {
     let session: VelarosSession | undefined
     let runtime: VelarosRuntime | undefined
     let storage: ContextStorage | undefined
+    const providerBindings = new Map<string, string>()
+    const { features: featureService, featureOperationRunner } = this.dependencies
+    const authorOperations =
+      featureService && featureOperationRunner
+        ? new ConversationAuthorOperations(featureService, featureOperationRunner)
+        : undefined
     const contexts = new ConversationContexts(
       this.dependencies,
       options,
       (sessionId, personId, assertCurrent) =>
-        bindContextPerson(storage!, sessionId, personId, assertCurrent)
+        bindContextPerson(storage!, sessionId, personId, assertCurrent),
+      activation,
+      async (record, signal) => {
+        const missing = record.manifest.contribution.capabilities
+          .map((item) => item.module)
+          .filter((module) => providerBindings.get(module) !== record.generation)
+        if (!missing.length) return
+        const granted = missing.filter((module) => record.grants.includes(module))
+        if (
+          authorOperations &&
+          granted.length &&
+          (await authorOperations.describe(record, granted, signal)).length
+        )
+          return
+        throw new AppError(
+          'UNAVAILABLE',
+          `Feature installed. Its new Kernel contract ${missing.join(', ')} has no available pure operation in this context.`
+        )
+      }
     )
     // 审批选项（危险命令的操作身份与风险）或登录墙的标记随请求交给交互卡；回答是卡上给的 { approved, reason }
     const requestApproval = async (
@@ -200,7 +242,7 @@ export class WorkspaceSession {
       )
       const { skills, node } = contexts.get(options.sessionId)
       const features = this.dependencies.features
-      const registry = features?.runtime
+      const registry = features?.executionRegistry
       const hostModules: Record<string, OperationModuleDefinition> = {}
       const modules: Array<NonNullable<VelarosRuntimeOptions['modules']>[number]> = [
         createAgentConsoleModule(this.dependencies.shells, options.sessionId, shellRoot),
@@ -252,6 +294,22 @@ export class WorkspaceSession {
 
       if (skills && features)
         modules.push(
+          createConversationFeatureCenter({
+            skills: (id) => contexts.get(id).skills!,
+            operations: authorOperations,
+            refreshFeature: (id, target, signal) => contexts.refreshFeature(id, target, signal),
+            features,
+            locale: options.locale ?? 'zh-CN',
+            sessionId: options.sessionId,
+            signal: options.signal,
+            assertCurrent: options.assertCurrent,
+            confirm: async (message, signal) => {
+              options.assertCurrent()
+              const decision = await requestApproval(message, signal)
+              options.assertCurrent()
+              return decision.approved
+            },
+          }),
           createCapabilityModule({
             surface: VelarFeaturesModule,
             implementation: featuresOperations,
@@ -295,10 +353,9 @@ export class WorkspaceSession {
           }),
         })
       )
-      // 每次打开运行环境重新探测可选转换器，执行时仍复查，避免资源中途被移除。
-      // 路径相对固定执行目录，项目绑定不限制本机文件访问。
       const office: OfficeSpacePort = {
         getRootPath: () => parse(shellRoot).root,
+        resolvePath: resolveSystemPath,
         locateMarkItDown: () => toNullable(this.dependencies.locateMarkItDown?.()),
         inspectEnvironment: async (commands) => ({
           commands: (await shell.inspectEnvironment(commands)).commands,
@@ -318,22 +375,21 @@ export class WorkspaceSession {
             signal
           ),
       }
-      office.resolvePath = resolveSystemPath
-      const officeSurfaces = office.locateMarkItDown?.()
-        ? [VelarOfficeModule, VelarMarkitdownModule]
-        : [VelarOfficeModule]
-      for (const surface of officeSurfaces) {
-        hostModules[surface.specifier] = createCapabilityModule({
-          surface,
-          implementation: officeOperations,
-          instanceId: shellRoot,
-          context: (call) => ({
-            abortSignal: call.signal,
-            office,
-            attachImage: (image: ImageAttachment) => call.attach({ type: 'image-data', ...image }),
-            recordEffect: call.recordEffect,
-          }),
+      const refreshable = new Map<string, ReturnType<typeof conversationFeatureHost>>()
+      const registerHost = (host: ReturnType<typeof conversationFeatureHost>) => {
+        refreshable.set(host.module.binding.moduleId, host)
+        hostModules[host.module.binding.moduleId] = host.module
+        modules.push(host.module)
+      }
+      if (features && skills) {
+        const hosts = conversationOfficeHosts({
+          features,
+          node: this.dependencies.nodeExecutable,
+          cwd: shellRoot,
+          office,
+          session: (id) => contexts.sessionSkills(id),
         })
+        for (const host of hosts) registerHost(host)
       }
       // 看图通过按需能力交付真实图像；普通文件操作在 Node 环境执行。
       // 普通文件操作走 Node；项目事务按需用 velaros:project，看图共用项目内核。
@@ -406,6 +462,32 @@ export class WorkspaceSession {
       if (options.computer) {
         const cua = createConversationCuaModule(options.computer)
         hostModules[cua.binding.moduleId] = cua
+      }
+      const taskScope = options.scheduledTaskScope
+      const tasks = this.dependencies.scheduledTasks
+      if (taskScope && tasks && features && skills) {
+        registerHost(
+          conversationFeatureHost({
+            features,
+            surface: ScheduledTaskCapability,
+            session: (id) => contexts.sessionSkills(id),
+            owner: (record, id) =>
+              id === options.sessionId &&
+              !!record.builtin &&
+              record.manifest.name === ScheduledTaskFeatureId &&
+              !taskScope.activation().aborted,
+            bind: () =>
+              createConversationScheduledTasks(tasks, {
+                sessionId: options.sessionId,
+                locale: options.locale ?? 'zh-CN',
+                signal: AbortSignal.any([options.signal, taskScope.activation()]),
+                assertCurrent: options.assertCurrent,
+                currentProjects: taskScope.currentProjects,
+                confirm: async (message, signal) =>
+                  (await requestApproval(message, signal)).approved,
+              }),
+          })
+        )
       }
       const feedback = options.feedback
       if (feedback)
@@ -496,6 +578,8 @@ export class WorkspaceSession {
           ])
         ).values(),
       ]
+      for (const module of mountedModules)
+        providerBindings.set(module.binding.moduleId, module.binding.instanceId)
       const internalModuleIds = new Set(
         internalBrowserModules.map((module) => module.binding.moduleId)
       )
@@ -504,6 +588,7 @@ export class WorkspaceSession {
         .filter(
           (id) =>
             !internalModuleIds.has(id) &&
+            id !== ScheduledTaskCapability.specifier &&
             id !== MediaGenerationCapability.specifier &&
             id !== ConversationForkHistoryModuleId
         )
@@ -557,7 +642,8 @@ export class WorkspaceSession {
         },
         modules: mountedModules.map((module) => withViewedImages(module, options)),
         moduleAccess: (sessionId, moduleId) =>
-          moduleId !== ConversationForkHistoryModuleId || sessionId === options.sessionId,
+          (moduleId !== ConversationForkHistoryModuleId || sessionId === options.sessionId) &&
+          (refreshable.get(moduleId)?.available(sessionId) ?? true),
         limits: { turns: Number.MAX_SAFE_INTEGER },
         modelTools: {
           maxChildren: Number.MAX_SAFE_INTEGER,
@@ -596,6 +682,7 @@ export class WorkspaceSession {
       const specialties = new Map<string, readonly string[]>()
       if (features)
         for (const person of collaborators) {
+          if (activation.people?.aborted) break
           if (specialties.has(person.templateId)) continue
           try {
             const documents = await features.personalSkills(person.templateId, options.signal)
@@ -608,44 +695,48 @@ export class WorkspaceSession {
             Log.tag('WorkspaceSession').warn('协作者技能目录不可用，保留其专业介绍', error)
           }
         }
-      runtime.registerWorkflow('desktop.people', async ({ audience, language }, signal) => {
-        if (audience !== 'main' || !collaborators.length) return []
-        const installed = new Map(
-          (skills && features ? await features.available(skills) : []).map(({ manifest }) => [
-            manifest.name,
-            manifest.description,
-          ])
-        )
-        signal.throwIfAborted()
-        const when = {
-          zh: '可与主线并行且有独立验收条件时，按专长选协作者，默认 worker',
-          en: 'Choose a collaborator by expertise for independent parallel deliverables. Default to worker.',
-        }
-        return [
-          {
-            id: 'delegation',
-            stage: 'execute',
-            when: when[language],
-            use: { module: 'velaros:agents', operation: 'start' },
-            resources: collaborators.map((person) => {
-              const names = specialties.get(person.templateId) ?? []
-              const defaults = person.configuration.capabilities.filter((id) => installed.has(id))
-              const summary = [
-                person.name,
-                person.specialty,
-                ...names,
-                ...defaults,
-                ...person.tags,
-                person.description,
-                ...defaults.map((id) => installed.get(id)),
-              ]
-                .filter(Boolean)
-                .join(' · ')
-              return { id: person.id, summary, input: { profile: person.id } }
-            }),
-          },
-        ]
-      })
+      if (collaborators.length)
+        runtime.registerWorkflow('desktop.people', async ({ audience, language }, signal) => {
+          if (audience !== 'main' || activation.people?.aborted) return []
+          const installed = new Map(
+            (skills && features ? await features.available(skills) : []).map(({ manifest }) => [
+              manifest.name,
+              manifest.description,
+            ])
+          )
+          signal.throwIfAborted()
+          if (activation.people?.aborted) return []
+          const when = {
+            zh: '可与主线并行且有独立验收条件时，按专长选协作者，默认 worker',
+            en: 'Choose a collaborator by expertise for independent parallel deliverables. Default to worker.',
+          }
+          return [
+            {
+              id: 'delegation',
+              stage: 'execute',
+              when: when[language],
+              use: { module: 'velaros:agents', operation: 'start' },
+              resources: collaborators.map((person) => {
+                const names = specialties.get(person.templateId) ?? []
+                const defaults = person.configuration.capabilities.filter((id) => installed.has(id))
+                const summary = [
+                  person.name,
+                  person.specialty,
+                  ...names,
+                  ...defaults,
+                  ...person.tags,
+                  person.description,
+                  ...defaults.map((id) => installed.get(id)),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+                return { id: person.id, summary, input: { profile: person.id } }
+              }),
+            },
+          ]
+        })
+      if (skills && features)
+        runtime.registerWorkflow('desktop.feature-center', featureCenterWorkflow)
       if (skills && features)
         runtime.registerWorkflow('desktop.features', async ({ sessionId, language }, signal) => {
           const host = contexts.get(sessionId).featureHost

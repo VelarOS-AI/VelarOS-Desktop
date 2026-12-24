@@ -1,5 +1,5 @@
 /** 应用壳与路由；聊天始终使用同一个基础工作台。 */
-import { lazy, type ReactElement, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, type ReactElement, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 
 import { AppShell } from '@velaros-ai/ui/product/layout/AppShell'
@@ -10,6 +10,10 @@ import {
   RenderErrorBoundary,
   renderErrorSelfHealPort,
 } from '@/components/shell/RenderErrorBoundary'
+import type { NavigationPageId } from '@/pages/registry/pageTypes'
+import { hasEnabledFeature, DesktopFeatureIds } from '@/features/features/featureAvailability'
+import { useFeatureCatalog } from '@/features/features/useFeatureCatalog'
+import { useChatStore } from '@/hooks/chat/runtime/models/chatStore'
 import { Sidebar } from '@/components/shell/Sidebar'
 import { useChatPreviewFocus } from '@/features/chat/surfaces/useChatPreviewFocus'
 import { ChatSessionTitle } from '@/features/chat/surfaces/ChatSessionTitle'
@@ -27,8 +31,7 @@ import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValue
 import { ChatProvider, useChatAppShell } from './hooks/chat/runtime/hooks/useChat'
 import {
   DefaultPagePath,
-  PageDefinitions,
-  type PageId,
+  createPageRegistry,
   PagePathById,
   type PageRouteContext,
 } from './pages/registry/pageRegistry'
@@ -39,6 +42,7 @@ import {
   type SettingsTab,
 } from './pages/registry/settingsRouteContract'
 import { SessionInvalidationNotice } from './runtime/account/SessionInvalidationNotice'
+import { ConversationFeatureSlots } from './runtime/conversation/ConversationFeatureSlots'
 import { AppConfigErrorNotice } from './runtime/config/AppConfigErrorNotice'
 import { getPageIdFromPath } from './utils/app/layout.utils'
 
@@ -64,7 +68,9 @@ function App(): ReactElement {
       <SessionInvalidationNotice />
       <AppConfigErrorNotice />
       <ChatProvider>
-        <MainApp />
+        <ConversationFeatureSlots>
+          <MainApp />
+        </ConversationFeatureSlots>
       </ChatProvider>
     </GlobalMessageProvider>
   )
@@ -73,15 +79,27 @@ function MainApp(): ReactElement {
   const location = useLocation()
   const navigate = useNavigate()
   const { session } = useChatAppShell()
-  const resources = useExecutionResources()
+  const catalog = useFeatureCatalog()
+  const projectsEnabled = hasEnabledFeature(catalog.features, DesktopFeatureIds.project)
+  const hasBindingControls =
+    projectsEnabled || hasEnabledFeature(catalog.features, DesktopFeatureIds.people)
+  const resources = useExecutionResources(projectsEnabled)
+  const sessionHydrated = useChatStore((state) => state.diskSessionHydrated)
+  const projectBound = !!resources.overview?.projectRoots.length
+  const registry = useMemo(
+    () => createPageRegistry(catalog.features, projectBound),
+    [catalog.features, projectBound]
+  )
+  const externalPage = registry.findFeaturePage(location.pathname)
   const [debugOpen, setDebugOpen] = useState(false)
   const [chatRail, setChatRail] = useState<Nullable<HTMLDivElement>>(null)
   const sidePanel = {
     ...useWorkbenchSidePanel(session.currentSessionId),
     onChatRailChange: setChatRail,
   }
-  const page = getPageIdFromPath(location.pathname)
-  const isChatPage = page === 'chat'
+  const page =
+    externalPage?.slot === 'sidebar' ? externalPage.path : getPageIdFromPath(location.pathname)
+  const isChatPage = page === 'chat' && !location.pathname.startsWith('/features/')
   const { sidebarCollapsed, toggleSidebar, dismissSidebar, overlay } = useLayout(
     isChatPage && sidePanel.open
   )
@@ -114,6 +132,10 @@ function MainApp(): ReactElement {
     setPageTransitionKey((key) => key + 1)
   }, [location.pathname])
   const routeContext: PageRouteContext = {
+    featureRoute: {
+      page: externalPage,
+      pending: catalog.loading || (projectsEnabled && (!sessionHydrated || resources.loading)),
+    },
     chat: {
       conversationVersion: session.conversationVersion,
       resources: resources.overview,
@@ -123,11 +145,20 @@ function MainApp(): ReactElement {
       onDebugOpenChange: setDebugOpen,
       onOpenSettingsLocation: openSettingsLocation,
     },
-    settings: { requestedTab, requestedFocus, requestedKey },
+    settings: {
+      requestedTab,
+      requestedFocus,
+      requestedKey,
+      featurePages: registry.settingsPages,
+      onSelectTab: (target) => {
+        void navigate(isSettingsTab(target) ? `${PagePathById.settings}?tab=${target}` : target)
+      },
+    },
   }
-  const navigateToPage = (next: PageId): void => {
+  const navigateToPage = (next: NavigationPageId): void => {
     dismissSidebar()
-    void navigate(PagePathById[next])
+    const path = registry.pathFor(next)
+    if (path) void navigate(path)
   }
   return (
     <>
@@ -136,6 +167,7 @@ function MainApp(): ReactElement {
         sidebarCollapsed={overlay || sidebarCollapsed}
         sidebar={
           <Sidebar
+            registry={registry}
             control={{
               activePageId: page,
               onNavigate: navigateToPage,
@@ -152,9 +184,11 @@ function MainApp(): ReactElement {
                 session.hasConversation ? <ChatSessionTitle key={session.currentSessionId} /> : null
               }
               leftSlot={
-                <Suspense fallback={null}>
-                  <LazyChatTopBarResources key={session.currentSessionId} resources={resources} />
-                </Suspense>
+                hasBindingControls && (
+                  <Suspense fallback={null}>
+                    <LazyChatTopBarResources key={session.currentSessionId} resources={resources} />
+                  </Suspense>
+                )
               }
               rightSlot={
                 <>
@@ -176,14 +210,17 @@ function MainApp(): ReactElement {
         <div className={styles.pageTransitionRoot} onPointerDown={dismissSidebar}>
           <Routes>
             <Route path="/" element={<Navigate to={DefaultPagePath} replace />} />
-            {PageDefinitions.map((definition) => (
+            {registry.PageDefinitions.map((definition) => (
               <Route
-                key={definition.id}
+                key={definition.path}
                 path={definition.path}
                 element={definition.render(routeContext)}
               />
             ))}
-            <Route path="*" element={<Navigate to={DefaultPagePath} replace />} />
+            <Route
+              path="*"
+              element={catalog.loading ? null : <Navigate to={DefaultPagePath} replace />}
+            />
           </Routes>
           {pageTransitionKey > 0 && (
             <div

@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'
 
+import { PermissionsSettingsSection } from '@/components/settings/sections/PermissionsSettingsSection'
 import { usePermissionSettings } from '@/hooks/settings/usePermissionSettings'
 import { I18nContext } from '@/i18n/core/I18nContext'
 import { translateMessage } from '@/i18n/core/i18n.shared'
@@ -27,6 +28,21 @@ function Probe() {
   return <output>{JSON.stringify(model.items.map(({ id, granted }) => ({ id, granted })))}</output>
 }
 
+const ids = ['@velaros-ai/skill-capture', '@velaros-ai/skill-audit']
+const grants = []
+let catalogReads = 0
+function setLocale(locale) {
+  flushSync(() =>
+    root.render(
+      <I18nContext.Provider
+        value={{ locale, setLocale, t: (key, params) => translateMessage(locale, key, params) }}
+      >
+        {location.search === '?cards' ? <PermissionsSettingsSection /> : <Probe />}
+      </I18nContext.Provider>
+    )
+  )
+}
+
 window.permissionOwnershipProof = {
   message: { error: (notice) => notices.push(notice) },
   request() {
@@ -38,22 +54,27 @@ window.permissionOwnershipProof = {
   },
   mount() {
     root = createRoot(document.getElementById('root'))
-    flushSync(() =>
-      root.render(
-        <I18nContext.Provider
-          value={{
-            locale: 'en-US',
-            setLocale: async () => {},
-            t: (key, params) => translateMessage('en-US', key, params),
-          }}
-        >
-          <Probe />
-        </I18nContext.Provider>
-      )
+    setLocale('en-US')
+  },
+  setLocale,
+  listFeatures() {
+    catalogReads++
+    return Result.ok(
+      ids.map((id, i) => ({
+        id,
+        name: 'Studio',
+        description: 'Studio tools',
+        installed: true,
+        translations: { zh: { name: ['屏幕采集', '录制审阅'][i], description: '管理录制。' } },
+      }))
     )
   },
+  grant(id) {
+    grants.push(id)
+    return Result.ok(undefined)
+  },
   changed() {
-    for (const listener of listeners) listener()
+    for (const listener of listeners) listener({ kind: 'activation', id: ids[0], enabled: true })
   },
   complete(index, response) {
     const result = response.failure
@@ -63,7 +84,7 @@ window.permissionOwnershipProof = {
             id: 'screen-recording',
             status: response.status,
             canRequest: true,
-            plugins: ['Computer Use'],
+            plugins: [...ids, 'external.unknown'],
           },
         ])
     requests[index].settled = true
@@ -78,6 +99,8 @@ window.permissionOwnershipProof = {
           .map(({ id, granted }) => ({ id, granted })) ?? [],
       notices: [...notices],
       subscriptions: listeners.size,
+      catalogReads,
+      grants: [...grants],
       unhandled: [...unhandled],
     }
   },

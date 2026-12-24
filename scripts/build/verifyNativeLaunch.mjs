@@ -11,7 +11,7 @@ const RepoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const LaunchTimeoutMs = 90_000
 
 function nativeLaunchExecutable(platform, root = RepoRoot) {
-  if (platform === 'win32') return join(root, 'artifacts/desktop/win-unpacked/VelarOS Desktop.exe')
+  if (platform === 'win32') return join(root, 'artifacts/desktop/win-unpacked/VelarOS.exe')
   if (platform === 'linux') return join(root, 'artifacts/desktop/linux-unpacked/velaros-desktop')
   throw new Error('Native launch verification requires Windows or Linux')
 }

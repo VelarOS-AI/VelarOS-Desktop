@@ -41,6 +41,7 @@ class ApplicationEnvironment extends IpcEndpoint {
 
   /** app ready 之前：固定 userData 与应用显示名。 */
   public prepareBeforeReady(): void {
+    // 开发数据依据独立应用名，发行数据根由 SharedResources 固定历史身份。
     app.setName(this.options.appDisplayName)
     app.setPath('userData', storagePathService.getElectronUserDataDir())
     this.disableProductionDebugEntryPoints()

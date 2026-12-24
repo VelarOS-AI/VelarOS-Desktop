@@ -27,6 +27,9 @@ import {
   useChatCommandConsoleWindowState,
 } from '@/features/chat/surfaces/chatCommandConsoleOpenStore'
 import '@/features/workbench/ProjectFileStage'
+import { useFeatureEnabled } from '@/features/features/useFeatureCatalog'
+import { DesktopFeatureIds } from '@/features/features/featureAvailability'
+import { createFeatureCatalog } from '/tests/src/renderer/fixtures/featureCatalog.js'
 import { useExecutionResources } from '@/features/people/useExecutionResources'
 import { useChatPersistence } from '@/hooks/chat/runtime/hooks/useChatPersistence'
 import {
@@ -105,6 +108,7 @@ const recentProjects = [
   'D:/项目/历史项目',
   ...Array.from({ length: 8 }, (_, index) => `D:/项目/参考目录 ${index + 1}`),
 ]
+const catalog = createFeatureCatalog(['people', '@velaros-ai/skill-project'])
 const emitOverview = (sessionId) => {
   for (const listener of listeners.get(IpcChannel.Project_RootsChanged) ?? [])
     listener({ sessionId, overview: structuredClone(overview) })
@@ -137,7 +141,15 @@ function workerThread(threadId, agentId, agentName, title, startedAt, history = 
 }
 
 window.addEventListener('unhandledrejection', (event) => unhandled.push(String(event.reason)))
+let directoryDialog
 window.controlsProof = {
+  holdDirectory() {
+    directoryDialog = Promise.withResolvers()
+  },
+  selectDirectory(path) {
+    directoryDialog.resolve(Result.ok(path))
+    directoryDialog = undefined
+  },
   notices,
   editorMounts: 0,
   editorUnmounts: 0,
@@ -155,7 +167,9 @@ window.controlsProof = {
       ),
     }))
   },
+  catalog,
   subscribe(channel, listener) {
+    if (channel === IpcChannel.Features_Changed) return catalog.onFeaturesChanged(listener)
     const set = listeners.get(channel) ?? new Set()
     listeners.set(channel, set)
     set.add(listener)
@@ -164,9 +178,11 @@ window.controlsProof = {
   invoke(channel, ...args) {
     calls.push({ channel, args: structuredClone(args) })
     const request = args[0]
+    if (channel === IpcChannel.Features_List) return catalog.listFeatures()
     if (channel === IpcChannel.People_List) return Result.ok(people)
     if (channel === IpcChannel.Desktop_GetSpaceOverview) return Result.ok(structuredClone(overview))
-    if (channel === IpcChannel.System_PickDirectory) return Result.ok(projectPath)
+    if (channel === IpcChannel.System_PickDirectory)
+      return directoryDialog?.promise ?? Result.ok(projectPath)
     if (channel === IpcChannel.Project_ListRecent) return Result.ok([...recentProjects])
     if (channel === IpcChannel.Project_AddRoot || channel === IpcChannel.Project_SetActiveRoot) {
       const recentIndex = recentProjects.indexOf(request.path)
@@ -263,7 +279,8 @@ const renderSlots = createConversationRenderSlots()
 setChatDiskSessionHydrated(true)
 function Fixture() {
   useChatPersistence()
-  const resources = useExecutionResources()
+  const projectsEnabled = useFeatureEnabled(DesktopFeatureIds.project)
+  const resources = useExecutionResources(projectsEnabled)
   const consoleWindow = useChatCommandConsoleWindowState()
   const [open, onChange] = useState(false)
   const sidePanel = { open, onChange }

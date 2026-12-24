@@ -96,7 +96,14 @@ test('real TourHost preserves first-run, skip, stored progress and manual replay
     await page.waitForTimeout(1000)
     assert.equal(await page.locator('div[data-tour-step]').count(), 0)
     await page.locator('#replay').click()
-    await page.locator('div[data-tour-step="welcome"]').waitFor({ state: 'visible' })
+    await page.getByRole('button', { name: /tour.stageModelTitle/ }).click()
+    await page.locator('div[data-tour-step="open-settings"]').waitFor({ state: 'visible' })
+    await page.locator('button[data-tour-id="sidebar-nav-settings"]').click()
+    const feature = page.locator('div[data-tour-step="feature-center"]')
+    await feature.getByText('03', { exact: true }).waitFor()
+    assert.match(await page.evaluate(() => location.hash), /settings\?tab=features/u)
+    await feature.getByRole('button', { name: 'tour.next', exact: true }).click()
+    await page.locator('div[data-tour-step="model-setup"]').waitFor({ state: 'attached' })
     await page.getByRole('button', { name: 'tour.close', exact: true }).click()
     for (const status of ['shown', 'completed', 'skipped']) {
       await page.evaluate(

@@ -1,5 +1,7 @@
 import type { DesktopFeature, FeatureSelection } from '@velaros/ipc'
 
+import { hasEnabledFeature, isFeatureEnabled } from './featureAvailability'
+
 /** 显式选择只固定初始引用的安装代次，目录刷新不替换队列中的版本。 */
 export function resolveFeatureSelection(
   installed: readonly DesktopFeature[],
@@ -8,7 +10,8 @@ export function resolveFeatureSelection(
 ): FeatureSelection[] {
   const chosen = installed
     .filter(
-      (feature) => feature.installed && feature.generation && ids.includes(feature.generation)
+      (feature) =>
+        isFeatureEnabled(feature) && feature.generation && ids.includes(feature.generation)
     )
     .map((feature) => ({
       id: feature.id,
@@ -18,7 +21,9 @@ export function resolveFeatureSelection(
     ...chosen,
     ...previous.filter(
       (feature) =>
-        ids.includes(feature.generation) && !chosen.some((item) => item.id === feature.id)
+        hasEnabledFeature(installed, feature.id) &&
+        ids.includes(feature.generation) &&
+        !chosen.some((item) => item.id === feature.id)
     ),
   ]
 }

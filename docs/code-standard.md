@@ -62,7 +62,7 @@
 `src/main/` 除 `index.ts` 外归入六层，每层只有登记的一级子目录，不建 `impl/`（门：`check:main-runtime-boundary`）：
 
 - `bootstrap/`：`ipc.ts`（唯一 IPC 注册入口）、`assembly/`（组合根 `Composition.ts`）、`runtime/`。
-- `adapters/`（`ipc/`、`hooks/`、`windows/`）不依赖 `bootstrap`。
+- `adapters/` 包含 `ipc/`、`hooks/`、`windows/` 和本机回环 HTTP 入口 `publicApi/`，依赖向内指向应用层。
 - `application/`（`runtime/`、`state/`、`services/`）不依赖 `bootstrap`、`adapters`。
 - `infrastructure/`（`storage/`、`native/`、`HttpClient.ts`、`StandardNodeRuntime.ts`）不依赖以上三层。
 - `domain/`（`types/`、`rules/`）与平铺的 `utils/`（纯函数，无 class）不依赖 `bootstrap`、`application`、`adapters`（IPC schema 原语除外），对 `infrastructure` 只做类型导入。

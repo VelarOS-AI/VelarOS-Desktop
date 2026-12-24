@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { logRuntime } from '@velaros-ai/velaros/core/logger'
@@ -19,6 +19,7 @@ export interface StoragePathServiceApi {
   getConfigDir(): string
   getElectronUserDataDir(): string
   getDataRootDir(): string
+  getCanonicalDataRootDir(): string
   getConversationRuntimeDir(): string
   getCredentialStorageKeyPath(): string
   getCloudAccountSessionPath(): string
@@ -82,6 +83,11 @@ class StoragePathService implements StoragePathServiceApi {
   /** 产品数据根目录，也是进程级锁的父目录。 */
   public getDataRootDir(): string {
     return this.getBaseDataDir()
+  }
+
+  /** 用于本机资源授权，指向同一数据根的符号链接具有相同身份。 */
+  public getCanonicalDataRootDir(): string {
+    return realpathSync.native(this.getDataRootDir())
   }
 
   /** Platform 状态归当前数据根所有，与开发目录和显式隔离配置一起回收。 */

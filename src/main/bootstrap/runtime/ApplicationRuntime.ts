@@ -15,7 +15,7 @@ interface ApplicationOptions {
   /** 就绪前校验环境，固定应用名与数据路径。 */
   prepareBeforeReady(): void
   /** 就绪后配置日志、权限和运行环境。 */
-  prepareAfterReady(): void
+  prepareAfterReady(): void | Promise<void>
   /** 取得数据目录所有权；格式由各存储项独立检查。 */
   acquireStorage(): boolean
   /** 数据检查与 Electron ready 之后创建唯一的服务所有者。 */
@@ -79,6 +79,8 @@ class Application implements ApplicationApi {
     return this.completion
   }
 
+  private preparation?: Promise<void>
+
   private async startOnce(): Promise<ApplicationStartResult> {
     try {
       app.on('before-quit', this.handleBeforeQuit)
@@ -100,7 +102,9 @@ class Application implements ApplicationApi {
       }
       await app.whenReady()
       if (this.isShuttingDown) return 'stopped'
-      this.options.prepareAfterReady()
+      this.preparation = Promise.resolve(this.options.prepareAfterReady())
+      await this.preparation
+      if (this.isShuttingDown) return 'stopped'
       this.services = this.options.createServices()
       await this.services.warmup()
       if (this.isShuttingDown) return 'stopped'
@@ -139,6 +143,7 @@ class Application implements ApplicationApi {
       this.log.caught('main window close failed; continuing shutdown', error)
     }
     try {
+      if (this.preparation) await Promise.allSettled([this.preparation])
       await this.services?.disposeAsync()
     } catch (error) {
       this.log.caught('application resources dispose failed', error)

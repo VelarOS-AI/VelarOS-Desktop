@@ -10,6 +10,20 @@ createRoot(document.getElementById('root')).render(
     <button id="replay" onClick={() => requestTourStart(NewUserTour.id)}>
       手动重看
     </button>
+    <button
+      data-tour-id="sidebar-nav-settings"
+      onClick={() =>
+        window.dispatchEvent(
+          new CustomEvent('velaros:onboarding-sidebar-page-selected', {
+            detail: { page: 'settings' },
+          })
+        )
+      }
+    >
+      Settings
+    </button>
+    <button data-tour-id="settings-tab-features">Features</button>
+    <section data-tour-id="model-provider-card" />
     <TourHost />
   </HashRouter>
 )

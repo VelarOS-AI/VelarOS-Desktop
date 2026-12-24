@@ -203,8 +203,16 @@ const services = new MainServices(
         return Promise.resolve()
       },
     },
-    features: { dispose: mark('features') },
-    browserService: { close: () => calls.push('browser') },
+    features: {
+      prepareBundled: async () => {
+        assert.equal(ipcRegistrations, 1)
+        calls.push('prepare-bundled')
+      },
+      dispose: mark('features'),
+    },
+    featureAccess: { close: noop },
+    publicApi: { stop: async () => {} },
+    browserService: { start: noop, close: () => calls.push('browser') },
     velarHookHttpServer: { revokeAuthenticatedConnections: noop, stop: async () => {} },
     attachmentService: {
       close: async () => {
@@ -228,7 +236,7 @@ const services = new MainServices(
         return process.argv[2] === 'consent-close' ? consentReleased.promise : Promise.resolve()
       },
     },
-    cloudAccountService: { flushProductAnalytics: mark('analytics') },
+    cloudAccountService: { flushProductAnalytics: mark('analytics'), subscribeSessionEnded: () => noop },
   },
   async () => {
     calls.push('windows')
@@ -243,6 +251,7 @@ const services = new MainServices(
 services.registerHandlers()
 services.registerHandlers()
 assert.equal(ipcRegistrations, 1)
+assert.equal(calls.filter((entry) => entry === 'prepare-bundled').length, 1)
 const request = (sessionId) => ({
   sessionId,
   personId: ConversationFixturePerson.id,
@@ -352,13 +361,14 @@ try {
     assert.equal(outcome.status, 'fulfilled')
   }
   assert.deepEqual(calls, [
+    'prepare-bundled',
     'cli',
     'attachments',
     'consent',
+    'browser',
     'cli-interrupt',
     'features',
     'shell-hosts',
-    'browser',
     'windows',
     'chat-write',
     'stream-recovery',

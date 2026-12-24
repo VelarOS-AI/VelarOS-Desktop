@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "browser",
+  "version": "0.1.0",
+  "name": "浏览器自动化",
+  "description": "通用网页操作、开发者工具与 CDP，适用于各类工作区。",
+  "runtime": "browser",
+  "skills": [
+    "skills/browser"
+  ],
+  "permissions": [],
+  "defaultLocale": "zh-CN",
+  "translations": {
+    "en-US": {
+      "name": "Browser automation",
+      "description": "Interact with web pages, developer tools, and CDP in any workspace."
+    }
+  }
+}

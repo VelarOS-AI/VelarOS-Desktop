@@ -7,10 +7,13 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 
+import { featureManifestSdk } from '../../packages/ipc/src/vendor/feature-contract/manifest-v2.mjs'
 import { resolveGeneratedPath } from '../generatedPaths.mjs'
+import { assertNoOfficeExecutionInAsar } from './officeDependencyGraph.mjs'
 import { assertExternalEsmArchive } from './externalEsmArchive.mjs'
-import { assertNodeRuntimePackages } from './nodeRuntimePackages.mjs'
-import { assertStandardPython } from './pythonRuntime.mjs'
+import { desktopProfile } from './desktopProfile.mjs'
+import { assertDesktopResources, nodeSeedLocation } from './desktopResources.mjs'
+import { builtinSkills } from './officialPlugins.mjs'
 import prepareWindowsUpdater from './prepareWindowsUpdater.mjs'
 
 const execFileAsync = promisify(execFile)
@@ -148,31 +151,47 @@ async function assertSafeFileTree(root, label, options = {}) {
   return files
 }
 
-/** Feature 的模块合同是运行时资源；仅接受清单声明且与源文件字节一致的声明。 */
-async function assertPackagedFeatureContracts(resourcesDirectory, root = repoRoot) {
+async function readPackagedManifest(source, target, name) {
+  const original = await readFile(join(source, name))
+  if (!(await readFile(join(target, name))).equals(original))
+    throw new Error(`Feature 清单与发布源不一致：${join(target, name)}`)
+  return JSON.parse(original.toString('utf8'))
+}
+
+async function collectDeclaredContracts(contracts, modules, source, target) {
+  for (const { contract } of modules ?? []) {
+    if (
+      typeof contract !== 'string' ||
+      !/\.d\.[cm]?ts$/u.test(contract) ||
+      contract.split(/[\\/]/u).some((part) => part === '..') ||
+      !resolve(source, contract).startsWith(`${source}${sep}`)
+    )
+      throw new Error(`Feature 模块合同路径无效：${source}`)
+    const packaged = join(target, contract)
+    if (!(await readFile(packaged)).equals(await readFile(join(source, contract))))
+      throw new Error(`Feature 模块合同与发布源不一致：${packaged}`)
+    contracts.add(packaged)
+  }
+}
+
+/** 只放行本地清单或内置作者示例的 v2 清单所声明、且与源字节一致的模块合同。 */
+async function assertPackagedFeatureContracts(resourcesDirectory, root = repoRoot, skills) {
   const contracts = new Set()
   const sourceRoot = join(root, 'resources', 'skills')
   for (const entry of await readdir(sourceRoot, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue
+    if (!entry.isDirectory() || (skills && !skills.includes(entry.name))) continue
     const source = join(sourceRoot, entry.name)
-    const target = join(resourcesDirectory, 'skills', entry.name)
-    const manifestBytes = await readFile(join(source, 'package.json'))
-    if (!(await readFile(join(target, 'package.json'))).equals(manifestBytes))
-      throw new Error(`Feature 清单与发布源不一致：${entry.name}`)
-    const manifest = JSON.parse(manifestBytes.toString('utf8'))
-    for (const capability of manifest.agentSkill?.capabilities ?? []) {
-      const contract = capability.contract
-      if (
-        typeof contract !== 'string' ||
-        !/\.d\.[cm]?ts$/u.test(contract) ||
-        contract.split(/[\\/]/u).some((part) => part === '..') ||
-        !resolve(source, contract).startsWith(`${source}${sep}`)
+    const target = join(resourcesDirectory, 'features', 'skills', entry.name)
+    const manifest = await readPackagedManifest(source, target, 'package.json')
+    await collectDeclaredContracts(contracts, manifest.agentSkill?.capabilities, source, target)
+    if (entry.name === 'velaros-feature-development') {
+      const sample = 'assets/line-counter'
+      const original = join(source, sample)
+      const packaged = join(target, sample)
+      const example = featureManifestSdk.parse(
+        await readPackagedManifest(original, packaged, 'feature.json')
       )
-        throw new Error(`Feature 模块合同路径无效：${entry.name}`)
-      const packaged = join(target, contract)
-      if (!(await readFile(packaged)).equals(await readFile(join(source, contract))))
-        throw new Error(`Feature 模块合同与发布源不一致：${entry.name}/${contract}`)
-      contracts.add(packaged)
+      await collectDeclaredContracts(contracts, example.runtime?.modules, original, packaged)
     }
   }
   return contracts
@@ -367,13 +386,13 @@ async function verifyProductionBuild(root = repoRoot) {
 function assertWindowsSetupConfiguration(builderConfig) {
   for (const requiredPolicy of [
     'target: nsis',
-    'artifactName: VelarOS-Desktop-Setup-${version}-${arch}.${ext}',
+    'artifactName: VelarOS-Setup-${env.VELAROS_DESKTOP_EDITION}-${version}-${arch}.${ext}',
     'oneClick: false',
     'perMachine: false',
     'allowToChangeInstallationDirectory: true',
     'createDesktopShortcut: true',
     'createStartMenuShortcut: true',
-    'shortcutName: VelarOS Desktop',
+    'shortcutName: VelarOS',
   ]) {
     if (!builderConfig.includes(requiredPolicy)) {
       throw new Error(`electron-builder.yml 缺少 Windows Setup 策略：${requiredPolicy}`)
@@ -481,13 +500,7 @@ async function assertPackagedTerminalBackend(
 
 /** 发布包必须携带本机目标的固定 Node 二进制。 */
 export async function assertPackagedNodeRuntime(entries, unpackedRoot) {
-  const platform = process.platform === 'win32' ? 'win' : process.platform
-  const name =
-    platform === 'darwin' && process.arch === 'arm64'
-      ? 'node-bin-darwin-arm64'
-      : `node-${platform}-${process.arch}`
-  const executable = process.platform === 'win32' ? 'node.exe' : 'node'
-  const entry = `/node_modules/${name}/bin/${executable}`
+  const entry = nodeSeedLocation().path.slice('app.asar.unpacked'.length)
   if (!entries.includes(entry)) throw new Error(`发布包缺少标准 Node：${entry}`)
   const binary = await stat(`${unpackedRoot}${entry}`).catch(() => null)
   if (!binary?.isFile() || (process.platform !== 'win32' && (binary.mode & 0o111) === 0))
@@ -495,8 +508,29 @@ export async function assertPackagedNodeRuntime(entries, unpackedRoot) {
   return `${unpackedRoot}${entry}`
 }
 
+async function assertMacBundleIdentity({ appOutDir, packager }) {
+  const { productName, id } = packager.appInfo
+  const contents = join(appOutDir, `${productName}.app`, 'Contents')
+  const info = JSON.parse(
+    await runCommand('plutil', ['-convert', 'json', '-o', '-', join(contents, 'Info.plist')])
+  )
+  for (const [key, value] of Object.entries({
+    CFBundleExecutable: productName,
+    CFBundleDisplayName: productName,
+    CFBundleName: productName,
+    CFBundleIdentifier: id,
+  })) {
+    if (info[key] !== value) throw new Error(`macOS ${key} 应为 ${value}，实际为 ${info[key]}`)
+  }
+  const executable = await stat(join(contents, 'MacOS', productName))
+  if (!executable.isFile() || (executable.mode & 0o111) === 0)
+    throw new Error(`macOS 安装包的主程序不可执行：${productName}`)
+}
+
 async function afterPack(context) {
-  await prepareWindowsUpdater(context)
+  const core = process.env.VELAROS_DESKTOP_PAYLOAD === 'core'
+  if (context.electronPlatformName === 'darwin') await assertMacBundleIdentity(context)
+  await prepareWindowsUpdater(context, { core })
   const resourcesDirectory = context.packager.getResourcesDir(context.appOutDir)
   if (context.electronPlatformName === 'win32') {
     const filename = 'velaros-process-host.exe'
@@ -526,6 +560,7 @@ async function afterPack(context) {
   const entries = archiveEntries.map((entry) => entry.path)
   assertSafeArchiveEntries(entries)
   assertLeanArchive(entries)
+  assertNoOfficeExecutionInAsar(context.packager.info.projectDir, entries)
   const lookups = new Map(archiveEntries.map((entry) => [entry.path, entry.lookupPath]))
   const typeScriptLibraryFileCount = await assertPackagedTypeScriptStandardLibrary(
     {
@@ -567,14 +602,23 @@ async function afterPack(context) {
     await assertSafeUnpackedTree(unpackedRoot)
   }
   await assertPackagedTerminalBackend(entries, unpackedRoot)
-  const standardNode = await assertPackagedNodeRuntime(entries, unpackedRoot)
-  await assertNodeRuntimePackages(join(resourcesDirectory, 'node-runtime'), standardNode)
-  await assertStandardPython(join(resourcesDirectory, 'python-runtime'))
+  await assertDesktopResources(
+    resourcesDirectory,
+    context.packager.info.projectDir,
+    desktopProfile(),
+    { core, expectedSeedId: process.env.VELAROS_DESKTOP_SEED_ID }
+  )
+  if (context.electronPlatformName === 'win32' && !core) {
+    await assertPackagedNodeRuntime(entries, unpackedRoot)
+  } else if (entries.includes(nodeSeedLocation().path.slice('app.asar.unpacked'.length))) {
+    throw new Error('更新包混入了应从种子复用的独立 Node')
+  }
 
   await assertSafeFileTree(resourcesDirectory, '应用 resources', {
     contractFiles: await assertPackagedFeatureContracts(
       resourcesDirectory,
-      context.packager.info.projectDir
+      context.packager.info.projectDir,
+      builtinSkills
     ),
     declarationRoot: join(resourcesDirectory, 'node-runtime'),
     ignore: (path) =>
@@ -595,12 +639,9 @@ async function runCommand(executable, args) {
   }
 }
 
-async function afterSign(context) {
-  if (context.electronPlatformName !== 'darwin') return
-
-  const productFileName = context.packager.appInfo.productFilename
-  const appPath = join(context.appOutDir, `${productFileName}.app`)
+export async function verifyMacAsarAndFuses(appPath) {
   const infoPlist = join(appPath, 'Contents', 'Info.plist')
+  await runCommand('plutil', ['-extract', 'ElectronAsarIntegrity', 'xml1', '-o', '-', infoPlist])
   const executableName = await runCommand('plutil', [
     '-extract',
     'CFBundleExecutable',
@@ -610,7 +651,19 @@ async function afterSign(context) {
     infoPlist,
   ])
   const executablePath = join(appPath, 'Contents', 'MacOS', executableName)
+  const { getCurrentFuseWire } = resolveBuilderDependency('@electron/fuses')
+  const fuseWire = await getCurrentFuseWire(executablePath)
+  for (const [index, expected] of requiredFuseValues) {
+    if (fuseWire[index] !== expected)
+      throw new Error(`Electron Fuse ${index}=${String(fuseWire[index])}，期望 ${expected}`)
+  }
+}
 
+async function afterSign(context) {
+  if (context.electronPlatformName !== 'darwin') return
+
+  const productFileName = context.packager.appInfo.productFilename
+  const appPath = join(context.appOutDir, `${productFileName}.app`)
   await runCommand('codesign', ['--verify', '--deep', '--strict', '--verbose=2', appPath])
   const signature = await runCommand('codesign', ['-dv', '--verbose=4', appPath])
   if (!signature.includes('Authority=Developer ID Application:')) {
@@ -640,17 +693,10 @@ async function afterSign(context) {
   ])
   assertMacWebAuthnProvisioningProfile(provisioningProfile)
 
-  await runCommand('plutil', ['-extract', 'ElectronAsarIntegrity', 'xml1', '-o', '-', infoPlist])
+  await verifyMacAsarAndFuses(appPath)
   await runCommand('xcrun', ['stapler', 'validate', appPath])
   await runCommand('spctl', ['--assess', '--type', 'execute', '--verbose=4', appPath])
 
-  const { getCurrentFuseWire } = resolveBuilderDependency('@electron/fuses')
-  const fuseWire = await getCurrentFuseWire(executablePath)
-  for (const [index, expected] of requiredFuseValues) {
-    if (fuseWire[index] !== expected) {
-      throw new Error(`Electron Fuse ${index}=${String(fuseWire[index])}，期望 ${expected}`)
-    }
-  }
   console.log(
     `afterSign security ok: ${productFileName}.app (Developer ID, notarized, fuses locked)`
   )

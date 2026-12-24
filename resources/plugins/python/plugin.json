@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "python",
+  "version": "1.0.0",
+  "name": "Python",
+  "description": "在本机使用 CPython 和锁定的数据处理、绘图、图像及文档库。",
+  "runtime": "python",
+  "skills": [
+    "skills/python"
+  ],
+  "permissions": [],
+  "defaultLocale": "zh-CN",
+  "translations": {
+    "en-US": {
+      "name": "Python",
+      "description": "Run CPython locally with versioned libraries for data processing, plotting, images, and documents."
+    }
+  }
+}

@@ -18,7 +18,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['check:bundle-budget', 'node scripts/build/checkBundleBudgets.mjs'],
   [
     'package:mac',
-    'node scripts/build/assertNativePackageHost.mjs darwin && electron-vite build && node scripts/build/checkBundleBudgets.mjs && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && node scripts/build/runElectronBuilder.mjs --mac --publish never && node scripts/build/finalizeMacDmg.mjs',
+    'node scripts/build/assertNativePackageHost.mjs darwin && electron-vite build && node scripts/build/checkBundleBudgets.mjs && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && node scripts/build/runElectronBuilder.mjs --mac --publish never',
   ],
   [
     'package:win',
@@ -90,6 +90,20 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['cleanup:i18n:write', 'node scripts/maintenance/cleanupUnusedI18nKeys.mjs --write'],
   ['format', 'biome format --write .'],
 ])
+
+// 各规格沿用相同编译、签名和验证链，核心更新只切换最终打包目标。
+for (const target of ['mac', 'win', 'linux', 'dir']) {
+  const base = `package:${target}`
+  for (const profile of ['lite', 'pro']) {
+    FULL_ROOT_SCRIPT_COMMANDS.set(
+      `${base}:${profile}`,
+      `VELAROS_DESKTOP_PROFILE=${profile} bun run scripts:run ${base}`
+    )
+  }
+  FULL_ROOT_SCRIPT_COMMANDS.set(`${base}:core`, `${FULL_ROOT_SCRIPT_COMMANDS.get(base)} --core`)
+  if (target !== 'dir')
+    FULL_ROOT_SCRIPT_COMMANDS.set(`${base}:both`, `${FULL_ROOT_SCRIPT_COMMANDS.get(base)} --both`)
+}
 
 // package.json 只暴露日常入口；低频命令统一经 scripts:run 调用。
 // 这份集合与上方命令表共同构成根脚本的唯一契约来源。

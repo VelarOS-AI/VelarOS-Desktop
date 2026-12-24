@@ -7,6 +7,8 @@ import { withRendererBrowser } from '../../../fixtures/rendererBrowser.mjs'
 const fixturePath = '/tests/src/renderer/hooks/settings/permissions-browser/index.html'
 const boundaryModules = {
   '@/ipc': `export const rendererIpc = { settings: {
+    listFeatures: async () => window.permissionOwnershipProof.listFeatures(),
+    requestCapabilityPermission: async id => window.permissionOwnershipProof.grant(id),
     listCapabilityPermissions: () => window.permissionOwnershipProof.request(),
     onFeaturesChanged: listener => window.permissionOwnershipProof.subscribe(listener),
   } };`,
@@ -74,6 +76,26 @@ test('permission reads retain the latest catalog and retire responses when the v
     assert.equal(state.notices.length, 1)
     assert.equal(state.subscriptions, 0)
     assert.deepEqual(state.unhandled, [])
+    assert.deepEqual(errors, [])
+  })
+})
+
+test('权限卡按稳定能力 ID 显示译名，以系统权限 ID 发起授权', { timeout: 60000 }, async () => {
+  await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+    await page.goto(`${url}?cards`)
+    await page.waitForFunction(() => !!window.permissionOwnershipProof)
+    await page.evaluate(() => window.permissionOwnershipProof.mount())
+    await page.evaluate(() => window.permissionOwnershipProof.complete(0, { status: 'denied' }))
+    await page.getByText('Used by Studio, Studio, and external.unknown.').waitFor()
+    await page.evaluate(() => window.permissionOwnershipProof.setLocale('zh-CN'))
+    await page.getByText(/屏幕采集.*录制审阅.*external\.unknown/).waitFor()
+    const state = await page.evaluate(() => window.permissionOwnershipProof.snapshot())
+    assert.equal(state.catalogReads, 1)
+    assert.equal(state.requests.length, 1)
+    await page.getByRole('button', { name: '发起授权' }).first().click()
+    assert.deepEqual(await page.evaluate(() => window.permissionOwnershipProof.snapshot().grants), [
+      'screen-recording',
+    ])
     assert.deepEqual(errors, [])
   })
 })

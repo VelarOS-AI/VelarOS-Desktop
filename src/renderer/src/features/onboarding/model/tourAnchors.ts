@@ -28,6 +28,7 @@ export const TourAnchorSelectors = {
   'sidebar-account-tour': '[data-tour-id="sidebar-account-tour"]',
   /** 设置页的分区入口（value 与设置深链一致）。 */
   'settings-tab-model': '[data-tour-id="settings-tab-model"]',
+  'settings-tab-features': '[data-tour-id="settings-tab-features"]',
   'settings-tab-memory': '[data-tour-id="settings-tab-memory"]',
   'settings-navigation': '[data-tour-id="settings-navigation"]',
   /** 账户页里的反馈按钮组与邀请卡片。 */

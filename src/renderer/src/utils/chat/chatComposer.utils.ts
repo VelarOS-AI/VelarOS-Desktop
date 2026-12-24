@@ -27,6 +27,7 @@ import { readStringScalar } from '@velaros-ai/velaros/core/utils/unknownJsonReco
 
 import type { ChatComposerSubmission } from '@/hooks/chat/runtime/models/chatTypes'
 import { translateMessage } from '@/i18n/core/i18n.shared'
+import { formatFileSize } from '@/utils/formatFileSize'
 
 const log = Log.tag('chat-composer-utils')
 
@@ -39,12 +40,6 @@ export function mergeChatComposerFiles(
     normalizeIncomingFile(file, index)
   )
   return mergeChatInputFiles(currentFiles, normalizedFiles)
-}
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
 function isImageFile(file: File): boolean {

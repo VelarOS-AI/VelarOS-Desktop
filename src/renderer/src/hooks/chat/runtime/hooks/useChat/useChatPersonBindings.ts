@@ -3,6 +3,8 @@ import { useEffect } from 'react'
 import { Log } from '@velaros-ai/velaros/core'
 import { Result } from '@velaros-ai/velaros/core/result'
 
+import { DesktopFeatureIds } from '@/features/features/featureAvailability'
+import { useFeatureEnabled } from '@/features/features/useFeatureCatalog'
 import { getChatState, setChatState } from '@/hooks/chat/runtime/models/chatStore'
 import { rendererIpc } from '@/ipc'
 
@@ -21,17 +23,17 @@ function unbindPeople(removed: ReadonlySet<string>): void {
 }
 
 export function useChatPersonBindings(hydrated: boolean): void {
-  useEffect(
-    () =>
-      rendererIpc.people.onPeopleChanged((change) => {
-        if (change) unbindPeople(new Set([change.removedPersonId]))
-      }),
-    []
-  )
+  const enabled = useFeatureEnabled(DesktopFeatureIds.people)
+  useEffect(() => {
+    if (!enabled) return
+    return rendererIpc.people.onPeopleChanged((change) => {
+      if (change) unbindPeople(new Set([change.removedPersonId]))
+    })
+  }, [enabled])
 
   // 恢复期间可能错过删除广播。只核对本次读取前已绑定的 ID，避免误清新创建的成员。
   useEffect(() => {
-    if (!hydrated) return
+    if (!enabled || !hydrated) return
     const bound = new Set<string>()
     for (const session of getChatState().sessions) if (session.personId) bound.add(session.personId)
     if (!bound.size) return
@@ -49,5 +51,5 @@ export function useChatPersonBindings(hydrated: boolean): void {
     return () => {
       active = false
     }
-  }, [hydrated])
+  }, [enabled, hydrated])
 }
