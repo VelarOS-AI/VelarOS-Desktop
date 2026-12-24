@@ -1,7 +1,7 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import { isAbsolute } from 'node:path'
 
-import { isString } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import type {
   ScheduledTaskDraft,
@@ -12,6 +12,14 @@ import type {
 import { z } from 'zod'
 
 import { writeJsonFileAtomically } from '@velaros-ai/velaros/core/utils/FilePersistence'
+
+const ProjectPath = z.string().refine(isAbsolute)
+
+/** 保存后项目可能被移动或替换。无人值守执行不得静默丢掉项目绑定。 */
+export async function checkScheduledProject(root: string): Promise<void> {
+  if (!(await stat(ProjectPath.parse(root))).isDirectory())
+    throw new AppError('UNAVAILABLE', 'Scheduled task project is not a directory')
+}
 
 const WorkflowSchema = z.object({
   version: z.number().int().positive(),
@@ -61,8 +69,8 @@ export class ScheduledTaskStore {
           const workflow = WorkflowSchema.safeParse(task.workflow).data ?? null
           const readiness = ReadinessSchema.safeParse(task.readiness).data ?? 'trial-required'
           return {
-            ...(isString(task.projectRoot) && isAbsolute(task.projectRoot)
-              ? { projectRoot: task.projectRoot }
+            ...(task.projectRoot !== undefined
+              ? { projectRoot: ProjectPath.parse(task.projectRoot) }
               : {}),
             name: task.name ?? '',
             prompt: task.prompt ?? '',

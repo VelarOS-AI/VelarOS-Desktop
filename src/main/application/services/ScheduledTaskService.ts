@@ -34,7 +34,7 @@ interface ScheduledTaskServiceOptions {
   path: string
   activation?(): AbortSignal
   run(
-    task: ScheduledTaskDraft & Pick<ScheduledTaskEntry, 'workflow'>,
+    task: ScheduledTaskDraft & Pick<ScheduledTaskEntry, 'workflow' | 'projectRoot'>,
     runId: string,
     signal: AbortSignal,
     trigger: ScheduledTaskRun['trigger']

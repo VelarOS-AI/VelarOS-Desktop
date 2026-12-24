@@ -1,9 +1,13 @@
 /** 定时提交使用主会话的双回执，准入后的取消必须等待会话释放。 */
 import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 
 import type { ScheduledTaskWorkflow } from '@velaros/ipc'
 
+import { WorkspaceRootService } from '@main/application/services/WorkspaceRootService'
 import { runScheduledTask } from '../../../../../src/main/application/runtime/ScheduledTaskRunner'
 import type {
   ConversationRunOutcome,
@@ -61,7 +65,9 @@ void test('accepted scheduled runs forward cancellation, retain the workflow con
       }
     },
   }
-  const running = runScheduledTask(runtime, task, 'run', controller.signal, 'manual')
+  const running = runScheduledTask(runtime, task, 'run', controller.signal, 'manual', {
+    addRoot: () => assert.fail('unexpected project'),
+  })
   await Promise.resolve()
   controller.abort()
   await cancelled.promise
@@ -73,13 +79,27 @@ void test('accepted scheduled runs forward cancellation, retain the workflow con
     assert(message.includes(text))
 })
 
-void test('only the matching terminal outcome can complete a scheduled trial', async () => {
+void test('only the matching terminal outcome can complete a scheduled trial', async (t) => {
+  const projectRoot = await mkdtemp(join(tmpdir(), 'scheduled-project-'))
+  t.after(() => rm(projectRoot, { recursive: true, force: true }))
+  const workspace = new WorkspaceRootService({
+    directories: {
+      sessionPath: (id) => join(projectRoot, 'sessions', id.replaceAll(':', '-')),
+      scratchPath: () => join(projectRoot, 'scratch'),
+      recentProjectsPath: join(projectRoot, 'recent.json'),
+    },
+  })
+  t.after(() => workspace.close())
   let listener: (outcome: ConversationRunOutcome) => void
   const unexpected = async (): Promise<never> => assert.fail('Unexpected session operation')
   const result = await runScheduledTask(
     {
       resolve: (sessionId) => ({
         submit(request) {
+          assert.deepEqual(
+            workspace.getOverview(sessionId).projectRoots.map((entry) => entry.path),
+            [projectRoot]
+          )
           assert(!request.message.textBlocks.join('').includes('Missing owner'))
           const outcome = {
             messageId: null,
@@ -104,10 +124,24 @@ void test('only the matching terminal outcome can complete a scheduled trial', a
         return () => {}
       },
     },
-    task,
+    { ...task, projectRoot },
     'trial',
     new AbortController().signal,
-    'trial'
+    'trial',
+    workspace
   )
   assert.equal(result, 'Done')
+  assert.deepEqual(workspace.listRecentProjects(), [])
+  const unexpectedRun = () => assert.fail('missing projects must not be submitted')
+  await assert.rejects(
+    runScheduledTask(
+      { resolve: unexpectedRun, subscribeRunOutcome: unexpectedRun },
+      { ...task, projectRoot: join(projectRoot, 'missing') },
+      'manual',
+      new AbortController().signal,
+      'manual',
+      workspace
+    ),
+    { code: 'ENOENT' }
+  )
 })

@@ -105,7 +105,14 @@ export function assembleConversation(deps: {
     activation: () => deps.featureAccess.signal('scheduled-tasks'),
     path: join(storagePathService.getDataRootDir(), 'scheduled-tasks.json'),
     run: (task, runId, signal, trigger) =>
-      runScheduledTask(conversationRuntime, task, runId, signal, trigger),
+      runScheduledTask(
+        conversationRuntime,
+        task,
+        runId,
+        signal,
+        trigger,
+        deps.workspaceRootService
+      ),
     buildWorkflow: (task, trialRun, signal) =>
       buildScheduledTaskWorkflow(configuration, conversationRuntime, task, trialRun, signal),
     changed: () => typedIpc.renderer.broadcast(IpcChannel.ScheduledTasks_Changed, null),

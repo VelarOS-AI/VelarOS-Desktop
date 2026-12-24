@@ -1,6 +1,5 @@
 import type {
   ChatSendRequest,
-  ScheduledTask,
   ScheduledTaskDraft,
   ScheduledTaskRun,
   ScheduledTaskWorkflow,
@@ -15,6 +14,11 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 import { scheduledTaskSessionId } from '@shared/ScheduledTaskSchedule'
 
 import type { ConversationRunOutcome } from '../../domain/types/ConversationTypes'
+import {
+  checkScheduledProject,
+  type ScheduledTaskEntry,
+} from '../../infrastructure/storage/ScheduledTaskStore'
+import type { WorkspaceRootServiceApi } from '../services/WorkspaceRootService'
 import type { ConversationConfiguration } from './ConversationConfiguration'
 import type { ConversationRuntimeApi } from './ConversationRuntime'
 
@@ -36,10 +40,11 @@ const UnattendedInstruction = {
 /** 使用主任务 ConversationRuntime 执行定时任务，保持工具、能力与工作流注册一致。 */
 export async function runScheduledTask(
   runtime: Pick<ConversationRuntimeApi, 'resolve' | 'subscribeRunOutcome'>,
-  task: ScheduledTaskDraft & Pick<ScheduledTask, 'workflow'>,
+  task: ScheduledTaskDraft & Pick<ScheduledTaskEntry, 'workflow' | 'projectRoot'>,
   runId: string,
   signal: AbortSignal,
-  trigger: ScheduledTaskRun['trigger']
+  trigger: ScheduledTaskRun['trigger'],
+  workspace: Pick<WorkspaceRootServiceApi, 'addRoot'>
 ): Promise<string> {
   const sessionId = scheduledTaskSessionId(runId)
   const locale = task.locale ?? 'zh-CN'
@@ -59,6 +64,14 @@ export async function runScheduledTask(
     .filter(Boolean)
     .join('\n\n')
 
+  signal.throwIfAborted()
+  if (task.projectRoot !== undefined) {
+    const root = task.projectRoot
+    await checkScheduledProject(root)
+    signal.throwIfAborted()
+    // 与普通会话共用项目绑定。无人值守运行不切换活动项目，也不改写最近项目。
+    workspace.addRoot(sessionId, root, { activate: false })
+  }
   const port = runtime.resolve(sessionId)
   const outcomes: ConversationRunOutcome[] = []
   const unsubscribe = runtime.subscribeRunOutcome((next) => {
