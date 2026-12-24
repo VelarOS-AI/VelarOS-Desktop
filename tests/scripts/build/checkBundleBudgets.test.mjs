@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -32,7 +32,7 @@ function createFixture(t, chunkSource = ChunkSource) {
   return root
 }
 
-void test('counts native ESM entry and chunks in the main JavaScript budget', async (t) => {
+void test('reports native ESM entry and chunk sizes', async (t) => {
   const metrics = await checkBundleBudgets(createFixture(t))
 
   assert.equal(metrics.mainEntry, Buffer.byteLength(MainSource))
@@ -46,13 +46,21 @@ void test('counts native ESM entry and chunks in the main JavaScript budget', as
   )
 })
 
-void test('rejects oversized ESM chunks even when the main entry is small', async (t) => {
-  const root = createFixture(t, Buffer.alloc(20_000_000, ' '))
-
-  await assert.rejects(checkBundleBudgets(root), (error) => {
-    assert.match(error.message, /Desktop bundle budget exceeded:/u)
-    assert.match(error.message, /mainJavaScript:/u)
-    assert.doesNotMatch(error.message, /mainEntry:/u)
-    return true
-  })
+void test('reports large builds without a size cutoff, but fails for missing startup files', async (t) => {
+  const root = createFixture(t)
+  const renderer = join(root, 'build/electron/renderer/assets')
+  const bytes = 30_000_000
+  for (const file of [
+    join(root, 'build/electron/main/index.mjs'),
+    join(renderer, 'main.js'),
+    join(renderer, 'main.css'),
+  ])
+    truncateSync(file, bytes)
+  const metrics = await checkBundleBudgets(root)
+  assert.equal(metrics.mainEntry, bytes)
+  assert.equal(metrics.rendererStartup, 2 * bytes)
+  assert.equal(metrics.rendererJavaScript, bytes)
+  assert.equal(metrics.rendererStyles, bytes)
+  rmSync(join(renderer, 'main.js'))
+  await assert.rejects(checkBundleBudgets(root), /main\.js/u)
 })

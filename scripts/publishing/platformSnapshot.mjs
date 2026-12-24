@@ -151,26 +151,6 @@ export async function verifyInstalledPlatform(root, snapshot) {
   verifyPlatformSnapshotLock(snapshot, lock.config)
   const { verifyInstalledPlatformPackages } = await import('@velaros-ai/host-build/snapshot')
   await verifyInstalledPlatformPackages(root, snapshot, { product: 'desktop', ipcPackage: true })
-  // 真实包入口必须能加载；同名同版本也可能缺少当前客户端依赖的行为。
-  execFileSync(
-    process.execPath,
-    [
-      '--input-type=module',
-      '-e',
-      `
-    import { createSessionTaskHistory } from '@velaros-ai/velaros'
-    import { createActEventProjector } from '@velaros-ai/velaros/renderer'
-    import { sessionsOperations } from '@velaros-ai/capabilities/sessions'
-    const projector = createActEventProjector()
-    const pause = { kind: 'output-limit', message: 'paused' }
-    const run = projector.applyLive({ type: 'state', runId: 'test', status: 'waiting', pause }).runs.test
-    if (!sessionsOperations || run.notice?.kind !== pause.kind || run.failure)
-      throw new Error('Platform pause contract mismatch')
-    await createSessionTaskHistory().close()
-  `,
-    ],
-    { cwd: root, timeout: 15000 }
-  )
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

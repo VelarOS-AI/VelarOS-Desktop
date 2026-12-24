@@ -48,15 +48,15 @@
     },
     {
       "name": "@velaros-ai/host-build",
-      "version": "1.0.0",
-      "fileName": "velaros-ai-host-build-1.0.0.tgz",
-      "sizeBytes": 17434,
-      "sha256": "af55b75f1747d2ac467cbb828c3fdbb8717b27268e45cbe58124f4ab2206cbc5",
-      "integrity": "sha512-bP+VS9gF707AyEOE5Z0xP39K0Yrdn0bs0vMCdW7eI23lgFEhb/aPpi0hTXnDwCbGUxNjogv9pQXQSE1UGXdQrg==",
+      "version": "1.1.0",
+      "fileName": "velaros-ai-host-build-1.1.0.tgz",
+      "sizeBytes": 18589,
+      "sha256": "ae8d22f97a50aa248b2b3a3793f891c7802b5d7cb9bc4b085fdcb70a6d58f0a7",
+      "integrity": "sha512-01UtEuK/gZBQXkrh0cTBuLX5q7TjxB33ySTg1ak5/g+Rp6/9qW84Od6WOaXQIn1zg5lK72yUjZWzdkMT2pLi/A==",
       "source": {
         "repository": "VelarOS-AI/VelarOS-Platform",
-        "tag": "host-build@1.0.0",
-        "sourceCommit": "3d9fb7ee28620113fee2bf30750dbe2d94d8cf30"
+        "tag": "host-build@1.1.0",
+        "sourceCommit": "a015a0849018d52114d0f50514673c13beb8edc3"
       }
     }
   ]

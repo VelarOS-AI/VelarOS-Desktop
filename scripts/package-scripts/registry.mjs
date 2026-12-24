@@ -61,7 +61,7 @@ const ROOT_SCRIPT_METADATA = {
   build: {
     category: CATEGORY_LABELS.build,
     audience: AUDIENCE_LABELS.release,
-    summary: '构建 Electron 应用并验证入口与体积；完整审计单独运行 check。',
+    summary: '构建 Electron 应用，验证入口并报告体积。完整审计单独运行 check。',
   },
   'build:incremental': {
     category: CATEGORY_LABELS.build,
@@ -93,7 +93,7 @@ const ROOT_SCRIPT_METADATA = {
   'check:bundle-budget': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.release,
-    summary: '验证生产 Electron 入口、renderer 启动依赖和总体积没有突破预算。',
+    summary: '核对生产入口和启动文件，报告主进程、首屏、渲染脚本与样式大小。',
   },
   'package:mac': {
     category: CATEGORY_LABELS.packaging,
