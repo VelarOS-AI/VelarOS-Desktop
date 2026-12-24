@@ -5833,7 +5833,7 @@ test('project browser Skill routes browser, devtools and CDP through the Desktop
 
 test('Desktop project image host delivers file bytes to the next model frame', async (t) => {
   const png =
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a+9sAAAAASUVORK5CYII='
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII='
   for (const { space, boundDirectory } of [{ space: 'project', boundDirectory: true }]) {
     await t.test(`${space}, bound directory: ${boundDirectory}`, async (t) => {
       const f = await fixture(
@@ -5844,7 +5844,7 @@ test('Desktop project image host delivers file bytes to the next model frame', a
               type: 'text',
               text: execute(
                 input,
-                "import {view} from 'velaros:images';await view({files:[{path:'tiny.png'}]});"
+                "import assert from 'node:assert/strict';import {view} from 'velaros:images';const result=await view({files:[{path:'tiny.png'},{path:'broken.png'}]});assert.equal(result.files[1].error.code,'VALIDATION');"
               ),
             }
           else {
@@ -5864,12 +5864,21 @@ test('Desktop project image host delivers file bytes to the next model frame', a
       )
       const cwd = boundDirectory ? f.workspace : join(f.workspace, '..')
       await writeFile(join(cwd, 'tiny.png'), Buffer.from(png, 'base64'))
+      const corrupt = Buffer.from(png, 'base64')
+      corrupt[52] ^= 1 // IDAT 校验和
+      await writeFile(join(cwd, 'broken.png'), corrupt)
       const run = f.runtime.resolve('session').submit({
         ...request(boundDirectory ? f.workspace : undefined, '查看图片'),
         space,
       })
       await run.accepted
       await run.completed
+      assert.ok(
+        f.events.some(
+          (event) => event.kind === 'conversation-script' && event.payload.status === 'succeeded'
+        ),
+        'The script must observe VALIDATION for the corrupted PNG'
+      )
       assert.equal(f.frames.length, 2)
       assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
     })
