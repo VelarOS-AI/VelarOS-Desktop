@@ -74,6 +74,7 @@ async function fixture(t, overrides = {}) {
     appDir,
     workRoot: await mkdtemp(join(root, '.velaros-update-')),
     userDataDir,
+    dataRoot: join(root, '项目 数据'),
     archive,
     sha512: await digest(archive, 'sha512', 'base64'),
     appId: manifest.appId,
@@ -177,6 +178,10 @@ test('rejects traversal, Windows aliases, links and application-local user data'
     assert.throws(() => validateEntry(name))
   assert.throws(() => validateEntry('link', 0o120777 << 16))
   const { job, helper } = await fixture(t)
+  await assert.rejects(
+    prepare({ ...job, dataRoot: 'relative' }, helper),
+    /Invalid Windows update job/u
+  )
   await assert.rejects(prepare({ ...job, userDataDir: job.appDir }, helper), /independent/u)
 })
 

@@ -5,6 +5,8 @@ import { z } from 'zod'
 
 import { AppError } from '@velaros-ai/velaros/core/error'
 
+import { writeJsonFileAtomicallySync } from '@velaros-ai/velaros/core/utils/FilePersistence'
+
 import { FeatureActivationPreferences } from './FeatureActivationPreferences'
 import { featureStoragePaths } from './FeatureStoragePaths'
 
@@ -18,7 +20,7 @@ function readMediaMarker(path: string): unknown {
   return JSON.parse(readFileSync(path, 'utf8'))
 }
 
-/** 完整介质可初始化规格；共享核心只能打开这个数据根已有的首装记录。 */
+/** 完整介质确立数据根的首装规格。无记录的核心仅以 Lite 运行，保留完整介质修复入口。 */
 export function openDesktopFeaturePreferences(
   dataRoot: string,
   resources: LooseOptional<string>,
@@ -33,8 +35,14 @@ export function openDesktopFeaturePreferences(
     CoreResource.parse(core)
     if (installer !== undefined)
       throw new AppError('VALIDATION', 'Desktop media has both installer and core markers')
-    return new FeatureActivationPreferences(file)
   }
-  const profile = installer === undefined ? 'pro' : ProfileResource.parse(installer).profile
-  return new FeatureActivationPreferences(file, profile)
+  const initial = installer === undefined ? 'pro' : ProfileResource.parse(installer).profile
+  const identity = join(dataRoot, 'desktop-profile.json')
+  const stored = readMediaMarker(identity)
+  if (stored !== undefined)
+    return new FeatureActivationPreferences(file, ProfileResource.parse(stored).profile)
+  if (core !== undefined) return new FeatureActivationPreferences(file, 'lite', false)
+  const preferences = new FeatureActivationPreferences(file, initial)
+  writeJsonFileAtomicallySync(identity, { profile: initial }, { mode: 0o600 })
+  return preferences
 }

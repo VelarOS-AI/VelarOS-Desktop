@@ -26,6 +26,7 @@ import { writeJsonFileAtomically } from '@velaros-ai/velaros/core/utils/FilePers
 interface WindowsArchiveUpdaterOptions {
   readonly appId: string
   readonly executable: string
+  readonly dataRoot: string
   readonly seedNodeExecutable?: string
   readonly workerFile: string
   readonly maintenanceFile: string
@@ -46,6 +47,7 @@ interface WindowsPreparationJob {
   readonly archive: string
   readonly version: string
   readonly sha512: string
+  readonly dataRoot: string
   readonly seedNodeExecutable?: string
   readonly pid: number
   readonly installOnExit: boolean
@@ -233,6 +235,7 @@ export class WindowsArchiveUpdater extends AppUpdater {
         appDir: dirname(this.options.executable),
         executable: basename(this.options.executable),
         userDataDir: this.options.userDataDirectory,
+        dataRoot: this.options.dataRoot,
         workRoot: prepared.workRoot,
         archive,
         version,

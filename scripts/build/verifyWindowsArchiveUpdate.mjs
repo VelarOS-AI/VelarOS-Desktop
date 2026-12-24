@@ -124,6 +124,7 @@ try {
             maintenanceFile: join(installed, 'resources/windows-maintenance.ps1'),
             workerFile: join(installed, 'resources/windows-update.cjs'),
             userDataDirectory: profile,
+            dataRoot: join(installed, 'data'),
           })});
           updater.on('error', error => { console.error(error); app.exit(1); });
           updater.updateConfigPath = ${JSON.stringify(configPath)};

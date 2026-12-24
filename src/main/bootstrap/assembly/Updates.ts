@@ -23,15 +23,15 @@ const InstalledDesktopUpdateChannel = resolveDesktopUpdateChannel(EmbeddedDeskto
 export function assembleUpdates(
   releases: SoftwareReleaseSource,
   runtime: StandardNodeRuntime,
+  dataRoot: string,
   profile: 'lite' | 'pro',
-  offlineFeaturesReady: () => boolean
+  installationReady: () => boolean
 ): DesktopUpdateServiceApi {
   return new DesktopUpdateService({
     releases,
     profile,
     // Pro 首装可能仍在后台展开离线归档，此时完整更新必须保留本地来源。
-    canReuseSeed: async (id) =>
-      (profile === 'lite' || offlineFeaturesReady()) && runtime.canReuse(id),
+    canReuseSeed: async (id) => installationReady() && runtime.canReuse(id),
     isWifi: isUpdateWifi,
     downloadCache: new UpdateDownloadCache(
       join(app.getPath('userData'), 'update-downloads'),
@@ -54,6 +54,7 @@ export function assembleUpdates(
             workerFile: join(process.resourcesPath, 'windows-update.cjs'),
             maintenanceFile: join(process.resourcesPath, 'windows-maintenance.ps1'),
             userDataDirectory: app.getPath('userData'),
+            dataRoot,
           })
         : electronUpdater.autoUpdater,
     onMacInstallReady:

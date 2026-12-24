@@ -41,7 +41,7 @@ PowerShell 用 `$env:VELAROS_DESKTOP_UPDATES = "core"` 设置环境变量。安�
 VELAROS_TEST_DESKTOP_MEDIA=artifacts/desktop bun test ./tests/scripts/publishing/nativeDesktopMedia.test.ts
 ```
 
-PowerShell 先执行 `$env:VELAROS_TEST_DESKTOP_MEDIA = 'artifacts/desktop'`。验收读取正式文件名及配对 YAML，分别在含空格和中文的用户数据路径初始化 Lite 和 Pro，从介质的 `features/skills/velaros-feature-development` 安装行数统计示例。切换到同一 core 后，测试重新打开数据根的 `features/` 注册表，核对 `features/activation.json` 中的首装规格，用原有 Node 执行已安装示例并运行 npm。Pro 从介质的 `features/plugins` 读取清单，从 `features/plugin-archives` 离线安装五个官方 Feature，实际运行 Python、MarkItDown、电脑控制驱动，并检查 Office 预览资源和浏览器 Skill。
+PowerShell 先执行 `$env:VELAROS_TEST_DESKTOP_MEDIA = 'artifacts/desktop'`。验收读取正式文件名及配对 YAML，分别在含空格和中文的用户数据路径初始化 Lite 和 Pro，从介质的 `features/skills/velaros-feature-development` 安装行数统计示例。切换到同一 core 后，测试重新打开数据根的 `features/` 注册表，核对数据根 `desktop-profile.json` 中的首装规格，用原有 Node 执行已安装示例并运行 npm。Pro 从介质的 `features/plugins` 读取清单，从 `features/plugin-archives` 离线安装五个官方 Feature，实际运行 Python、MarkItDown、电脑控制驱动，并检查 Office 预览资源和浏览器 Skill。
 
 `dry_run=true` 时，Windows 和 Linux 还从最终的 Pro 安装目录启动 Electron，等到首窗渲染成功才通过。Windows 运行 `node scripts/build/verifyNativeLaunch.mjs`，Linux 无显示器的 runner 运行 `xvfb-run -a node scripts/build/verifyNativeLaunch.mjs`。远程 stage 完整时，正常发布直接复用回执，`finalize_only` 只处理已上传资产。
 

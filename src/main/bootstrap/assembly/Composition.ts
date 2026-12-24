@@ -334,8 +334,11 @@ class MainComposition {
       desktopUpdateService: assembleUpdates(
         account.cloudAccountService,
         nodeRuntime,
+        dataRoot,
         featurePreferences.profile,
-        () => pluginStore.catalog().every(({ id }) => !featurePreferences.needsSeed(id))
+        () =>
+          featurePreferences.hasInstallationProfile &&
+          pluginStore.catalog().every(({ id }) => !featurePreferences.needsSeed(id))
       ),
       configService,
       chatService,

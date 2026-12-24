@@ -1294,7 +1294,7 @@ test('Lite 本机引导无需网络；内置开关落盘且重装另一种规格
   expect(
     (await f.createService().catalog()).find((item) => item.id === 'scheduled-tasks')?.enabled
   ).toBe(true)
-  const sameData = new FeatureActivationPreferences(f.paths.activation, 'pro')
+  const sameData = new FeatureActivationPreferences(f.paths.activation, 'lite')
   expect(sameData.profile).toBe('lite')
   expect(sameData.enabled('scheduled-tasks', false)).toBe(true)
   const full = await fixture(undefined, 'pro')

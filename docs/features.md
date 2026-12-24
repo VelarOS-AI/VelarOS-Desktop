@@ -259,7 +259,7 @@ Platform 的公开 `@velaros-ai/capabilities/skills` 入口承担底层 npm 环�
 ## 存储与生命周期
 
 - 当前数据根的 `features/` 集中存放用户安装内容和管理状态。在 `index.json` 的 `skills` 中按 `manifest.name` 查找已安装的外部包，记录的 `directory` 指向 `packages/<generation>/package/`。清单、Skill、代码和视图资源都位于该包目录。更新生成新目录，在途调用结束后回收旧代次。内置 Skill 的目录由注册表从只读介质的 `features/skills/` 解析。
-- `features/activation.json` 保存初装规格和启停选择。`environments/`、`leases/`、`npm-cache/`、`downloads/` 以及 `staging/` 也位于同一根目录。导入副本使用 `staging/imports/`。Node/npm 的基础运行环境由桌面更新器独立复用。
+- 数据根的 `desktop-profile.json` 独立保存首装规格，`features/activation.json` 保存启停选择和离线安装进度。共享核心遇到没有首装记录的数据根时临时使用 Lite，更新只选完整介质，由完整介质确定规格。`environments/`、`leases/`、`npm-cache/`、`downloads/` 以及 `staging/` 也位于同一根目录。导入副本使用 `staging/imports/`。Node/npm 的基础运行环境由桌面更新器独立复用。
 - 只读安装介质将内置 Skill、官方目录元数据和 Pro 的离线归档放在应用资源的 `features/` 内。业务数据保存在各自的数据目录。对外分享使用功能中心导出的 ZIP。
 - 发行端按当前平台提供官方运行资源和已发布的作者包，安装完成后在统一能力库生成新代次。
 - 人员快照只保存默认 Feature id；实际 generation、grants 和依赖环境由主进程按本次装配解析。草稿和队列不持有另一套能力选择状态。

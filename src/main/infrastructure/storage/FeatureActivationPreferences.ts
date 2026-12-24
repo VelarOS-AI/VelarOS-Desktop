@@ -6,14 +6,11 @@ import { z } from 'zod'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { writeJsonFileAtomicallySync } from '@velaros-ai/velaros/core/utils/FilePersistence'
 
-const State = z
-  .object({
-    version: z.literal(1),
-    profile: z.enum(['lite', 'pro']),
-    overrides: z.record(z.string(), z.boolean()),
-    seeded: z.array(z.string()).default([]),
-  })
-  .strict()
+const State = z.object({
+  version: z.literal(1),
+  overrides: z.record(z.string(), z.boolean()),
+  seeded: z.array(z.string()).default([]),
+})
 
 function checkDirectory(file: string): void {
   const entry = lstatSync(dirname(file), { throwIfNoEntry: false })
@@ -21,20 +18,19 @@ function checkDirectory(file: string): void {
     throw new AppError('SECURITY', 'Feature preferences require a real features directory')
 }
 
-/** 独立保存用户启停选择与首装预设。替换桌面安装包、卸载或升级能力均不重置开关。 */
+/** 启停和离线安装进度归数据根，不能修改安装规格。 */
 export class FeatureActivationPreferences {
   private state: z.infer<typeof State>
 
   public constructor(
     private readonly file: string,
-    initialProfile?: 'lite' | 'pro'
+    public readonly profile: 'lite' | 'pro',
+    public readonly hasInstallationProfile = true
   ) {
     checkDirectory(file)
     const entry = lstatSync(file, { throwIfNoEntry: false })
     if (!entry) {
-      if (!initialProfile)
-        throw new AppError('UNAVAILABLE', 'Desktop core requires an existing installation profile')
-      this.state = { version: 1, profile: initialProfile, overrides: {}, seeded: [] }
+      this.state = { version: 1, overrides: {}, seeded: [] }
       this.save(this.state)
       return
     }
@@ -57,16 +53,12 @@ export class FeatureActivationPreferences {
   }
 
   public needsSeed(id: string): boolean {
-    return this.state.profile === 'pro' && !this.state.seeded.includes(id)
+    return this.profile === 'pro' && !this.state.seeded.includes(id)
   }
 
   public finishSeed(id: string): void {
     if (!this.needsSeed(id)) return
     this.save({ ...this.state, seeded: [...this.state.seeded, id] })
-  }
-
-  public get profile(): 'lite' | 'pro' {
-    return this.state.profile
   }
 
   public enabled(id: string, initiallyEnabled: boolean): boolean {

@@ -201,7 +201,7 @@ test('ZIP launch, same-path shared core restarts, missing seed recovery and DMG 
     const launch = () => verifyMacLaunch(app, { installationRoot })
     await withInstalledApp(full, app, async () => {
       await launch()
-      assert.equal((await readJson(state)).profile, profile)
+      assert.equal((await readJson(join(data, 'desktop-profile.json'))).profile, profile)
       if (profile === 'pro') {
         await preparePro(app, installationRoot, state)
         const { skills } = await readJson(join(features, 'index.json'))

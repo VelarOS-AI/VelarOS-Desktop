@@ -37,7 +37,13 @@ for (const profile of ['lite', 'pro'] as const) {
       assert.equal(openDesktopFeaturePreferences(data, media, other).profile, profile)
       assert.deepEqual(await readFile(state), installed)
     }
-    assert.throws(() => openDesktopFeaturePreferences(join(root, 'another-data-root'), media))
+    assert.equal(
+      openDesktopFeaturePreferences(join(root, 'another-data-root'), media).hasInstallationProfile,
+      false
+    )
+    await rm(state)
+    assert.equal(openDesktopFeaturePreferences(data, media).profile, profile)
+    assert.equal('profile' in JSON.parse(await readFile(state, 'utf8')), false)
     const preferences = openDesktopFeaturePreferences(data, media)
     preferences.setEnabled('memory', false)
     preferences.finishSeed('office')
@@ -76,10 +82,25 @@ void test('only development honors its profile override; legacy complete media d
   assert.equal(openDesktopFeaturePreferences(join(root, 'dev'), undefined, '').profile, 'pro')
 })
 
-void test('core cannot create a profile; invalid or conflicting media and damaged user state remain intact', async (t) => {
+void test('a fresh core keeps full update recovery open without pinning the fallback edition', async (t) => {
+  const { media, data, initial, core } = await fixture(t)
+  await writeFile(core, '{"schemaVersion":1}')
+  const recovery = openDesktopFeaturePreferences(data, media, 'pro')
+  assert.equal(recovery.profile, 'lite')
+  assert.equal(recovery.hasInstallationProfile, false)
+  recovery.setEnabled('people', false)
+  await assert.rejects(stat(join(data, 'desktop-profile.json')), { code: 'ENOENT' })
+  await rm(core)
+  await writeFile(initial, '{"profile":"pro"}')
+  const repaired = openDesktopFeaturePreferences(data, media)
+  assert.equal(repaired.hasInstallationProfile, true)
+  assert.equal(repaired.profile, 'pro')
+  assert.equal(repaired.enabled('people', true), false)
+})
+
+void test('invalid or conflicting media and damaged user state remain intact', async (t) => {
   const { media, data, initial, core, state } = await fixture(t)
   await writeFile(core, '{"schemaVersion":1}')
-  assert.throws(() => openDesktopFeaturePreferences(data, media), /existing installation profile/u)
   await assert.rejects(stat(state), { code: 'ENOENT' })
   await writeFile(initial, '{"profile":"lite"}')
   assert.throws(() => openDesktopFeaturePreferences(data, media), /both installer and core/u)

@@ -50,6 +50,9 @@ async function validateJob(job) {
     !job ||
     !path.isAbsolute(job.appDir) ||
     !path.isAbsolute(job.userDataDir) ||
+    typeof job.dataRoot !== 'string' ||
+    !path.isAbsolute(job.dataRoot) ||
+    job.dataRoot.includes('"') ||
     !path.isAbsolute(job.archive) ||
     typeof job.workRoot !== 'string' ||
     !path.isAbsolute(job.workRoot) ||

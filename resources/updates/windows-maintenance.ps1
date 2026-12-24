@@ -216,7 +216,7 @@ function Watch-Application([string]$Helper) {
   if ($install -and $null -ne $control -and $control.restart -eq $true -and
       ($null -ne $receipt.installedVersion -or $null -eq (Get-Entry (Join-Path $job.workRoot 'previous')))) {
     try {
-      Start-Process -FilePath $exe -WorkingDirectory $job.appDir -ArgumentList ('--user-data-dir="' + $job.userDataDir + '"')
+      Start-Process -FilePath $exe -WorkingDirectory $job.appDir -ArgumentList ('--user-data-dir="' + $job.userDataDir + '" --data-root="' + $job.dataRoot + '"')
     } catch {
       $receipt.error = (@($receipt.error, ('Windows update restart failed: ' + $_.Exception.Message)) | Where-Object { $_ }) -join '; '
       Write-Json $receiptPath $receipt $true

@@ -117,6 +117,7 @@ test('cleanup consumes only matching terminal jobs and retries both resources af
       maintenanceFile: join(root, 'maintenance.ps1'),
       workerFile: join(root, 'worker.cjs'),
       userDataDirectory,
+      dataRoot: join(root, '项目 数据'),
     }
     const failedReceipt = JSON.stringify({ ...cleanupReceipt, installedVersion: null })
     await files.writeFile(receipt, failedReceipt)
@@ -207,9 +208,11 @@ test('early preparation failure keeps the parent-owned work root without prepare
       maintenanceFile: workerFile,
       workerFile,
       userDataDirectory,
+      dataRoot: join(root, '项目 数据'),
     }
     const updater = new WindowsArchiveUpdater(options, {
       async prepare(job, directory) {
+        assert.equal(job.dataRoot, options.dataRoot)
         await files.mkdir(join(job.workRoot, 'next'))
         await files.writeFile(join(job.workRoot, 'next/partial.bin'), 'partial extraction')
         reported.resolve({ directory, workRoot: job.workRoot })
@@ -341,9 +344,11 @@ test('failed arm waits for a real helper close, preserves its error and rollback
       maintenanceFile: workerFile,
       workerFile,
       userDataDirectory,
+      dataRoot: join(root, '项目 数据'),
     }
     const updater = new WindowsArchiveUpdater(options, {
       async prepare(job, directory) {
+        assert.equal(job.dataRoot, options.dataRoot)
         await files.mkdir(join(job.workRoot, 'previous'))
         await files.writeFile(
           join(job.workRoot, 'previous/only-backup.bin'),
