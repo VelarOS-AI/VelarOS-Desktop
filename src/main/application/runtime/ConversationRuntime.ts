@@ -918,11 +918,13 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           key: 'errors.conversation.executionRootRequired',
         }
       )
-    const binding = await resolveNodeRuntimeBinding({
+    const node = {
       cwd,
       executable: this.options.nodeExecutable,
+      executableIdentity: this.options.nodeExecutableIdentity,
       binding: this.storage.executionBinding(sessionId, authorization.account, person?.id ?? null),
-    })
+    }
+    const binding = await resolveNodeRuntimeBinding(node)
     authorization.assertCurrent()
     return binding
   }

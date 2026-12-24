@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { constants, createReadStream } from 'node:fs'
 import {
   access,
+  cp,
   copyFile,
   lstat,
   mkdir,
@@ -10,12 +11,13 @@ import {
   readFile,
   rename,
   rm,
+  unlink,
 } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { x as extract } from 'tar'
 import { z } from 'zod'
 
-import { isPlainObject, isString } from '@velaros-ai/velaros/core'
+import { isNonBlankString, isPlainObject } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
 const Digest = z.string().regex(/^[a-f0-9]{64}$/u)
@@ -72,8 +74,7 @@ export async function readPackagedElectronNode(
   const executable = join(directory, 'node.exe')
   if (
     !isPlainObject(metadata) ||
-    !isString(metadata.node) ||
-    !/^\d+\.\d+\.\d+$/u.test(metadata.node) ||
+    !isNonBlankString(metadata.node) ||
     !(await lstat(executable)).isFile()
   )
     throw new AppError('SECURITY', 'Invalid embedded Node runtime')
@@ -163,12 +164,27 @@ export async function hasRuntimeSeed(
   }
 }
 
+/** 退役当前代次由 Desktop 核验过的独立 Node，保留其余旧运行资源。 */
+export async function retireLegacyRuntimeExecutable(
+  directory: string,
+  seed: RuntimeSeed
+): Promise<void> {
+  const executable = join(directory, seed.node.path)
+  try {
+    if ((await lstat(executable)).isFile() && (await hasRuntimeSeed(directory, seed)))
+      await unlink(executable)
+  } catch (error) {
+    if (!missing(error)) throw error
+  }
+}
+
 /** 在应用持有数据根独占锁后调用。准备失败不切换到未验证的目录，旧版本可继续使用自己的代次。 */
 async function installGeneration(
   resources: string,
   directory: string,
   seed: RuntimeSeed,
-  packagesOnly: boolean
+  packagesOnly: boolean,
+  legacyDirectory?: string
 ): Promise<boolean> {
   const parent = dirname(directory)
   await mkdir(parent, { recursive: true, mode: 0o700 })
@@ -180,35 +196,44 @@ async function installGeneration(
   }
   if (await hasRuntimeSeed(directory, seed, packagesOnly)) return true
   const archive = join(resources, 'runtime-seed.tar.gz')
+  let legacyPackages: string | undefined
   try {
     await access(archive)
   } catch (error) {
-    if (missing(error)) return false
-    throw error
+    if (!missing(error)) throw error
+    if (!packagesOnly || !legacyDirectory) return false
+    if (
+      !(await hasRuntimeSeed(legacyDirectory, seed)) &&
+      !(await hasRuntimeSeed(legacyDirectory, seed, true))
+    )
+      return false
+    legacyPackages = join(legacyDirectory, Packages)
   }
   const stage = await mkdtemp(join(parent, prefix))
   const next = join(stage, 'runtime')
   try {
     await mkdir(next)
     let invalid = false
-    await extract({
-      file: archive,
-      cwd: next,
-      strict: true,
-      filter(name, entry) {
-        const path = name.replace(/\/$/u, '')
-        const allowed =
-          'type' in entry &&
-          (entry.type === 'File' || entry.type === 'Directory') &&
-          !/[:\\]/u.test(path) &&
-          path.split('/').every((part) => part && part !== '.' && part !== '..') &&
-          ((!packagesOnly && path === seed.node.path) ||
-            path === Packages ||
-            path.startsWith(`${Packages}/`))
-        if (!allowed) invalid = true
-        return allowed
-      },
-    })
+    if (legacyPackages) await cp(legacyPackages, join(next, Packages), { recursive: true })
+    else
+      await extract({
+        file: archive,
+        cwd: next,
+        strict: true,
+        filter(name, entry) {
+          const path = name.replace(/\/$/u, '')
+          const allowed =
+            'type' in entry &&
+            (entry.type === 'File' || entry.type === 'Directory') &&
+            !/[:\\]/u.test(path) &&
+            path.split('/').every((part) => part && part !== '.' && part !== '..') &&
+            ((!packagesOnly && path === seed.node.path) ||
+              path === Packages ||
+              path.startsWith(`${Packages}/`))
+          if (!allowed) invalid = true
+          return allowed
+        },
+      })
     if (invalid) throw new AppError('SECURITY', 'Invalid Desktop seed archive member')
     if (!packagesOnly) {
       const binary = join(next, seed.node.path)
@@ -252,13 +277,18 @@ export function prepareRuntimeSeed(
   resources: string,
   directory: string,
   seed: RuntimeSeed,
-  packagesOnly = false
+  packagesOnly = false,
+  legacyDirectory?: string
 ): Promise<boolean> {
   const pending = preparing.get(directory)
   if (pending) return pending
-  const operation = installGeneration(resources, directory, seed, packagesOnly).finally(() =>
-    preparing.delete(directory)
-  )
+  const operation = installGeneration(
+    resources,
+    directory,
+    seed,
+    packagesOnly,
+    legacyDirectory
+  ).finally(() => preparing.delete(directory))
   preparing.set(directory, operation)
   return operation
 }

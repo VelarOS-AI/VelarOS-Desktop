@@ -10,6 +10,7 @@ import {
   readPackagedElectronNode,
   prepareRuntimeSeed,
   readRuntimeSeed,
+  retireLegacyRuntimeExecutable,
   standardNodePackageName,
   type RuntimeSeed,
 } from './storage/RuntimeSeed'
@@ -85,10 +86,11 @@ export async function openStandardNodeRuntime(
     const legacy = join(dataRoot, 'runtime-seeds', seed.id)
     const embedded = await readPackagedElectronNode(resources)
     if (embedded) {
-      // 已部署的标准 Node 与其原生扩展保持一代。新的安装只准备 npm 和默认包。
-      if (await hasRuntimeSeed(legacy, seed)) return installedNode(legacy, seed)
       const directory = join(dataRoot, 'electron-runtime-seeds', seed.id)
-      if (await prepareRuntimeSeed(resources, directory, seed, true))
+      if (await prepareRuntimeSeed(resources, directory, seed, true, legacy)) {
+        await retireLegacyRuntimeExecutable(legacy, seed).catch((error: unknown) => {
+          log.caught('Cannot retire the previous standalone Node', error)
+        })
         return {
           ...embedded,
           npmCli: join(directory, seed.npm.path),
@@ -98,6 +100,7 @@ export async function openStandardNodeRuntime(
           canReuse: (id) =>
             id === seed.id ? hasRuntimeSeed(directory, seed, true) : Promise.resolve(false),
         }
+      }
     } else if (await prepareRuntimeSeed(resources, legacy, seed)) return installedNode(legacy, seed)
     log.warn('Persistent runtime seed missing; a complete update is required', { seed: seed.id })
   } catch (error) {

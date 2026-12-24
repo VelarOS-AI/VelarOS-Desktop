@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import {
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { homedir, tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
@@ -1123,7 +1132,7 @@ async function fixture(t, generate, overrides = {}) {
   }
 }
 
-test('Person changes preserve visible handoff with fresh private execution storage', {
+test('Person and Node path changes preserve visible handoff with fresh private execution storage', {
   timeout: 30000,
 }, async (t) => {
   const people = ['ALPHA', 'BETA'].map((name, index) => ({
@@ -1145,10 +1154,14 @@ test('Person changes preserve visible handoff with fresh private execution stora
       const frame = JSON.stringify(input)
       if (phase > 0) {
         assert(!frame.includes('PHASE_0_INTERNAL_EXECUTION'), frame)
-        assert(input.instructions.includes('visible-answer-0'))
+        if (phase < 4) assert(input.instructions.includes('visible-answer-0'))
       }
       if (phase >= 2) assert(!frame.includes('PHASE_1_INTERNAL_EXECUTION'), frame)
       if (phase === 3) assert(frame.includes('PHASE_2_INTERNAL_EXECUTION'))
+      if (phase === 4) {
+        assert(input.instructions.includes('visible-answer-3'))
+        assert(!frame.includes('PHASE_2_INTERNAL_EXECUTION'), frame)
+      }
       yield {
         type: 'text',
         text:
@@ -1196,11 +1209,21 @@ test('Person changes preserve visible handoff with fresh private execution stora
   }
   let runtime = f.runtime
   let currentContextId
-  for (phase = 0; phase < 4; phase++) {
-    if (phase === 3) {
+  for (phase = 0; phase < 5; phase++) {
+    if (phase >= 3) {
       await runtime.close()
-      runtime = createConversationRuntime(f.options)
-      t.after(() => runtime.close())
+      const nodeExecutable =
+        phase === 3
+          ? f.options.nodeExecutable
+          : join(f.workspace, '..', `relocated-node${process.platform === 'win32' ? '.exe' : ''}`)
+      if (phase === 4) await copyFile(f.options.nodeExecutable, nodeExecutable)
+      runtime = createConversationRuntime({
+        ...f.options,
+        nodeExecutable,
+        nodeExecutableIdentity: phase === 4 ? 'test-desktop-node' : undefined,
+      })
+      const reopened = runtime
+      t.after(() => reopened.close())
     }
     messages.push({
       id: `u-${phase}`,
@@ -1221,7 +1244,7 @@ test('Person changes preserve visible handoff with fresh private execution stora
     const state = JSON.parse(
       await readFile(join(f.options.dataDir, entries[0], 'conversation.json'), 'utf8')
     )
-    assert.equal(state.contexts.length, Math.min(phase + 1, 3))
+    assert.equal(state.contexts.length, phase < 3 ? phase + 1 : phase)
     if (phase === 3) assert.equal(state.currentContextId, currentContextId)
     else assert.notEqual(state.currentContextId, currentContextId)
     currentContextId = state.currentContextId
@@ -1256,6 +1279,7 @@ test('Person changes preserve visible handoff with fresh private execution stora
     [
       { personId: people[0].id, isCurrent: false },
       { personId: people[1].id, isCurrent: false },
+      { personId: people[0].id, isCurrent: false },
       { personId: people[0].id, isCurrent: true },
     ]
   )
@@ -1273,7 +1297,8 @@ test('Person changes preserve visible handoff with fresh private execution stora
     const responses = details
       .flatMap((page) => page.turns.map((turn) => turn.detail.response))
       .join('\n')
-    assert(responses.includes(`visible-answer-${index}`))
+    const executionPhase = index === 3 ? 4 : index
+    assert(responses.includes(`visible-answer-${executionPhase}`))
     assert(!responses.includes(`visible-answer-${index === 0 ? 1 : 0}`))
     const sequence = historical.turns[0].sequence
     const detail = await cold.debugTrace('session', {
@@ -1282,7 +1307,7 @@ test('Person changes preserve visible handoff with fresh private execution stora
     })
     assert(
       detail.turns[0].executions.some((execution) =>
-        execution.source.includes(`PHASE_${index}_INTERNAL_EXECUTION`)
+        execution.source.includes(`PHASE_${executionPhase}_INTERNAL_EXECUTION`)
       )
     )
   }

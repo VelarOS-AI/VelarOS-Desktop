@@ -79,7 +79,7 @@ export async function verifyPackagedWindowsNode(executable) {
       }
     )
     const node = stdout.trim()
-    assert.match(node, /^\d+\.\d+\.\d+$/u)
+    assert(node, 'Electron Node probe did not report its runtime version')
     await writeFile(join(dirname(executable), 'runtime.json'), JSON.stringify({ node }))
     return node
   } finally {

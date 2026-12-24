@@ -23,6 +23,7 @@ import {
   parseRuntimeSeed,
   prepareRuntimeSeed,
   readRuntimeSeed,
+  retireLegacyRuntimeExecutable,
 } from '../../../../../src/main/infrastructure/storage/RuntimeSeed'
 
 const sha = (value: string) => createHash('sha256').update(value).digest('hex')
@@ -155,4 +156,23 @@ test('the Electron runtime verifies and reuses a seed containing only npm and de
   assert.equal(await hasRuntimeSeed(data, seed), false)
   await rm(join(resources, 'runtime-seed.tar.gz'))
   assert.equal(await prepareRuntimeSeed(resources, data, seed, true), true)
+})
+
+test('the Electron core migrates verified legacy packages and retires only the standalone executable', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'velaros-electron-legacy-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const { resources } = await media(root, 'legacy')
+  const seed = await readRuntimeSeed(resources)
+  const legacy = join(root, 'runtime-seeds', seed.id)
+  const embedded = join(root, 'electron-runtime-seeds', seed.id)
+  assert.equal(await prepareRuntimeSeed(resources, legacy, seed), true)
+  await rm(join(resources, 'runtime-seed.tar.gz'))
+  assert.equal(await prepareRuntimeSeed(resources, embedded, seed, true, legacy), true)
+  assert.equal(await hasRuntimeSeed(embedded, seed, true), true)
+  await retireLegacyRuntimeExecutable(legacy, seed)
+  await assert.rejects(stat(join(legacy, seed.node.path)), { code: 'ENOENT' })
+  assert.equal(await readFile(join(legacy, seed.npm.path), 'utf8'), 'legacy')
+  await writeFile(join(embedded, seed.npm.path), 'damaged')
+  assert.equal(await prepareRuntimeSeed(resources, embedded, seed, true, legacy), true)
+  assert.equal(await readFile(join(embedded, seed.npm.path), 'utf8'), 'legacy')
 })

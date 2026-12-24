@@ -127,7 +127,7 @@ Feature 是统一安装与管理的能力单元，包含产品要求、Skill 操
 
 模型在同一个执行入口按任务选 Python 或 Node。批量文件、表格和数据处理适合 Python，项目事务和 JavaScript 工具链适合 Node。主任务和子任务使用同一套产品运行环境，各自保留会话和权限边界。Python 的 `from velaros import computer` 调用当前会话已挂载的 `velaros:cua`，仍经过 ComputerControl 授权、暂停、停止和截图附件通道。宿主未挂载时不提供该入口。串联程序时，后续步骤只从标准输入接收前一步的文本，不继承能力桥。跨语言共享大文件走工作目录。
 
-Desktop 的 JavaScript 执行统一使用随产品提供的 Node 运行 ESM。内部工具调用协议配置持久化为 `system.advancedRuntime.toolProtocol`：`auto` 跟随 Platform 评测默认，`tools` 选择原生 JSON，`text` 选择自定义文本协议；每次发送读取最新配置并传入 `createRuntime({ protocol: { transport } })`。两种入口共用执行、观察、原文绑定、异步调度与显式完成逻辑。默认 npm 仅保留 Execa、@vscode/ripgrep、globby 与 diff，文件及 JSON 使用 Node 标准库；其余非必要预装库已删除，实际需要的工作区或模块自行提供依赖。代码语义查询由 Project 的内置语言服务提供。每个程序创建独立进程，execution 宿主统一管理审批、取消和进程树回收。自定义包按当前会话授权生成，按需导入；普通 Node 的标准库、npm 依赖和文件模块由原生解析器处理。观察及脚本维护通过只读进程口执行，额外访问范围仅包括本次输出文件与会话桥。原生工具模型默认使用 list/read/submit 材料协议整理上下文，仍校验读取授权、材料送达、资源预算和原子发布；Windows 不可用的只读进程隔离不会因此放宽。
+Desktop 的 JavaScript 执行统一使用随产品提供的 Node 运行 ESM。宿主核验并维护实际可执行路径，以产品运行时的逻辑身份绑定会话。首次从旧物理路径绑定切换时沿用可见历史交接。内部工具调用协议配置持久化为 `system.advancedRuntime.toolProtocol`：`auto` 跟随 Platform 评测默认，`tools` 选择原生 JSON，`text` 选择自定义文本协议；每次发送读取最新配置并传入 `createRuntime({ protocol: { transport } })`。两种入口共用执行、观察、原文绑定、异步调度与显式完成逻辑。默认 npm 仅保留 Execa、@vscode/ripgrep、globby 与 diff，文件及 JSON 使用 Node 标准库；其余非必要预装库已删除，实际需要的工作区或模块自行提供依赖。代码语义查询由 Project 的内置语言服务提供。每个程序创建独立进程，execution 宿主统一管理审批、取消和进程树回收。自定义包按当前会话授权生成，按需导入；普通 Node 的标准库、npm 依赖和文件模块由原生解析器处理。观察及脚本维护通过只读进程口执行，额外访问范围仅包括本次输出文件与会话桥。原生工具模型默认使用 list/read/submit 材料协议整理上下文，仍校验读取授权、材料送达、资源预算和原子发布；Windows 不可用的只读进程隔离不会因此放宽。
 
 Node 程序及其子进程使用本机访问权限。Node 内部的文件和子进程操作不形成逐条 Kernel 调用；宿主能力桥仍逐次授权。进程成功退出只证明程序正常结束，任务正确性须由实际产物与验证结果确认。
 
@@ -175,7 +175,7 @@ Desktop 主任务不配置累计模型调用数或 token 额度，worker 通过 
 
 独立 CPython 3.12 及常用库位于 ASAR 外的 `resources/python-runtime`，与 MarkItDown 插件隔离。构建时校验解释器归档和所有 wheel 的 SHA-256，按 [依赖锁](../scripts/build/python-requirements.txt) 安装。构建和打包后分别检查导入、Excel 写入与回读、PNG 生成。终端用户无需联网或配置系统 Python。
 
-首装介质通过 `runtime-seed.tar.gz` 交付固定版本的 npm CLI 和默认包。Windows 首装复用 Electron 内置 Node，轻量的 `node.exe` 启动器保留参数、标准流和退出码，npm 安装脚本通过同一入口选择匹配的 Electron 头文件与原生模块。应用内升级时，已验证的持久化标准 Node 仍可供旧环境使用，旧卸载器的路径由轻量启动器接管。macOS 和 Linux 的种子继续携带锁定为 24.22.0 的标准 Node。`StandardNodeRuntime` 校验种子文件后把默认包持久化在用户数据目录，同代核心更新复用这些资源。Windows 发行门用实际启动器验证子进程的能力加载与 npm 原生扩展编译。
+首装介质通过 `runtime-seed.tar.gz` 交付 npm CLI 和默认包。Windows 首装及升级统一执行 Electron 内置 Node，轻量的 `node.exe` 启动器保留参数、标准流和退出码。npm 原生扩展按实际打包的 Electron 版本选择头文件。核心更新可迁入已核验的同代旧包，完成后退役可核验的旧 Node 副本。旧卸载器的路径由转发入口接管。macOS 和 Linux 继续由安装介质提供标准 Node。运行时支持口径为 Node 24+。Windows 发行门用实际启动器验证子进程的能力加载与原生扩展编译。
 
 ## 能力分发与内置功能
 

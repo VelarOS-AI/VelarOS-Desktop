@@ -4,7 +4,6 @@ using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Text.RegularExpressions;
 
 internal static class WindowsNodeLauncher
 {
@@ -111,16 +110,14 @@ internal static class WindowsNodeLauncher
         string entry = Path.GetFileName(args[1]);
         if (entry != "npm-cli.js" && entry != "npx-cli.js" && entry != "node-gyp.js") return;
         string version = File.ReadAllText(Path.Combine(root, "resources", "electron-node", "electron-version.txt")).Trim();
-        if (!Regex.IsMatch(version, @"^\d+\.\d+\.\d+(?:-[\w.-]+)?$"))
-            throw new InvalidDataException("Invalid Electron version for native npm modules.");
+        if (version.Length == 0)
+            throw new InvalidDataException("Missing Electron version for native npm modules.");
 
         // npm CLI 在宿主 shell 装配完毕后启动。这里设置目标，避免被宿主的 npm 环境覆盖。
         Environment.SetEnvironmentVariable("npm_config_runtime", "electron");
         Environment.SetEnvironmentVariable("npm_config_target", version);
         Environment.SetEnvironmentVariable("npm_config_disturl", "https://electronjs.org/headers");
-        Environment.SetEnvironmentVariable("npm_config_target_arch", "x64");
         Environment.SetEnvironmentVariable("npm_package_config_node_gyp_target", version);
         Environment.SetEnvironmentVariable("npm_package_config_node_gyp_dist_url", "https://electronjs.org/headers");
-        Environment.SetEnvironmentVariable("npm_package_config_node_gyp_target_arch", "x64");
     }
 }

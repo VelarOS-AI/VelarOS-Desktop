@@ -137,6 +137,7 @@ export function assembleConversation(deps: {
     locateMarkItDown: deps.locateMarkItDown,
     feedback: deps.feedback,
     nodeExecutable: deps.nodeRuntime.executable,
+    nodeExecutableIdentity: deps.nodeRuntime.ready ? 'velaros-desktop-bundled-node' : undefined,
     get pythonExecutable() {
       const root = deps.features.resourceRoot('python')
       return root ? officialFeatureExecutable(root, 'python') : undefined

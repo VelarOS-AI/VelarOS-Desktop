@@ -38,6 +38,7 @@ import { SkillEnvironmentOwner } from './SkillEnvironmentOwner'
 export interface ConversationContextDependencies {
   shells: ShellHostRegistryApi
   nodeExecutable: string
+  nodeExecutableIdentity?: string
   pythonExecutable?: string
   nodePackagesDirectory?: string
   features?: FeatureService
