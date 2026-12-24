@@ -30,28 +30,12 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'conversation/RemovedFeatureSelections.ts',
   // 父子与同组通信投影为 Desktop 私有引导消息；主进程与 renderer 共用，Core 无对应产品语义。
   'conversation/ConversationCommunication.ts',
-  // Desktop 将 ScriptAct 预览投影到已有聊天流的私有 notice，不属于 Platform 执行契约。
-  'conversation/ConversationText.ts',
-  // Desktop 可靠流的脚本执行卡 notice 信封；调用摘要直接引用 Platform，shared 只存产品协议。
-  'conversation/ConversationScript.ts',
-  // 子任务卡的 notice 信封；子任务摘要来自 Platform 的回合追踪，shared 只存产品协议。
-  'conversation/ConversationAgent.ts',
-  // 小部件的 notice 信封；小部件由 Platform velaros:widget 交给宿主，shared 只存产品协议。
-  'conversation/ConversationWidget.ts',
-  // 交互卡的 notice 信封；请求来自 Platform 的交互事件，shared 只存产品协议。
-  'conversation/ConversationInteraction.ts',
-  // 脚本卡运行中输出的 notice 信封；输出来自 Platform shell 的运行中回调，shared 只存产品协议。
-  'conversation/ConversationCommandOutput.ts',
   // 本轮改动卡的 notice 信封与校验；改动由主进程拿工作区检查点比出，随运行消息落盘，渲染层读回时再校验。
   'conversation/ConversationRunChanges.ts',
   // 主进程与调试面共用的封存请求 notice，正文投影来自 Platform。
   'conversation/ConversationRequest.ts',
-  // 模型思考摘要按回合投影到已有聊天流的私有 notice，思考本身来自 Platform 的 reasoning 事件。
-  'conversation/ConversationThinking.ts',
   'constants/config.ts',
   'constants/storage.ts',
-  // 官网市场与正式域名是 Desktop 主进程和 renderer 共用的产品路由，不属于 Platform core。
-  'VelarOSOfficialWebsite.ts',
   'constants/windows.ts',
   // 主进程错误的「用户可见文案」通道：约定 `AppError.context.userMessage` 承载 i18n key，
   // 主进程挂 key、渲染层翻译，两侧必须共用同一个约定与读取口，所以住 shared。

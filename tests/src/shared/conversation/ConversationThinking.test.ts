@@ -1,10 +1,7 @@
+import { type ConversationThinkingProjection } from '@velaros-ai/host-runtime/ConversationContracts'
+import { isConversationThinkingProjection } from '@velaros-ai/host-runtime/ConversationGuards'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-
-import {
-  type ConversationThinkingProjection,
-  isConversationThinkingProjection,
-} from '@shared/conversation/ConversationThinking'
 
 const projection: ConversationThinkingProjection = {
   id: 'conversation:thinking:run:turn',

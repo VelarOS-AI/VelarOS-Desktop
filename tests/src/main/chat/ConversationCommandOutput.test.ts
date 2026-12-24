@@ -1,13 +1,11 @@
+import { type ConversationCommandOutputProjection } from '@velaros-ai/host-runtime/ConversationContracts'
+import { isConversationCommandOutputProjection } from '@velaros-ai/host-runtime/ConversationGuards'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import type { ActTurnTrace } from '@velaros-ai/velaros/contracts'
 
 import { ConversationCommandOutputMaxChars } from '@velaros-ai/host-runtime/ConversationContracts'
-import {
-  isConversationCommandOutputProjection,
-  type ConversationCommandOutputProjection,
-} from '@shared/conversation/ConversationCommandOutput'
 import { ConversationCommandOutputBoard } from '@velaros-ai/host-runtime/ConversationCommandOutput'
 
 const Execution = '11111111-1111-4111-8111-111111111111'

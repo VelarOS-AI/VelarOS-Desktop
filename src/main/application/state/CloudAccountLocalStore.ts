@@ -1,12 +1,13 @@
 import { readFile } from 'node:fs/promises'
 
+import { deriveCloudDeviceId } from '@velaros-ai/host-runtime/SharedAccountStore'
 import { isObject } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { writeFileAtomically } from '@velaros-ai/velaros/core/utils/FilePersistence'
 
 import { userFacingError } from '@shared/UserFacingError'
 
-import { deriveCloudDeviceId, readCloudAccountState } from '../../domain/rules/AccountCredentials'
+import { readCloudAccountState } from '../../domain/rules/AccountCredentials'
 import type {
   CloudAccountLocalState,
   CloudOfflineRuntimeCache,

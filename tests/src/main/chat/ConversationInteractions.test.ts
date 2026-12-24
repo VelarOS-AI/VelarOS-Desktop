@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import type { ConversationInteractionProjection } from '@shared/conversation/ConversationInteraction'
+import type { ConversationInteractionProjection } from '@velaros-ai/host-runtime/ConversationContracts'
 import {
   awaitingState,
   ConversationInteractionBoard,

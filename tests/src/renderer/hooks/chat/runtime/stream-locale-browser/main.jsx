@@ -6,12 +6,12 @@ import { createRoot } from 'react-dom/client'
 import { userFacingError } from '@shared/UserFacingError'
 import {
   ConversationScriptNotice,
-  isConversationScriptProjection,
-} from '@shared/conversation/ConversationScript'
-import {
   ConversationTextNotice,
+} from '@velaros-ai/host-runtime/ConversationContracts'
+import {
+  isConversationScriptProjection,
   isConversationTextProjection,
-} from '@shared/conversation/ConversationText'
+} from '@velaros-ai/host-runtime/ConversationGuards'
 import { useChatStreaming } from '@/hooks/chat/runtime/hooks/useChatStreaming'
 import {
   getChatState,

@@ -1,7 +1,7 @@
 export { computerStatusText } from '../../../../src/main/adapters/windows/computerOverlayPage'
 export { createCuaDriver } from '../../../../src/main/infrastructure/native/CuaDriver'
 export { ComputerControl } from '../../../../src/main/application/runtime/ComputerControl'
-export { ConversationAgentBoard } from '../../../../src/main/application/runtime/ConversationAgents'
+export { ConversationAgentBoard } from '@velaros-ai/host-runtime/ConversationAgents'
 export { createConversationConfiguration } from '../../../../src/main/application/runtime/ConversationConfiguration'
 export { createConversationRunChanges } from '../../../../src/main/application/runtime/ConversationRunChanges'
 export { createConversationRuntime } from '../../../../src/main/application/runtime/ConversationRuntime'

@@ -6,25 +6,25 @@ import {
   type WidgetBlock,
 } from '@velaros/ipc/protocol'
 
+import {
+  ConversationAgentNotice,
+  ConversationInteractionNotice,
+  ConversationScriptNotice,
+  ConversationTextNotice,
+  ConversationThinkingNotice,
+  ConversationWidgetNotice,
+} from '@velaros-ai/host-runtime/ConversationContracts'
+import {
+  isConversationInteractionProjection,
+  isConversationWidgetProjection,
+} from '@velaros-ai/host-runtime/ConversationGuards'
 import { isPlainObject, isString, isUndefined } from '@velaros-ai/velaros/core'
 
-import { ConversationAgentNotice } from '@shared/conversation/ConversationAgent'
-import {
-  ConversationInteractionNotice,
-  isConversationInteractionProjection,
-} from '@shared/conversation/ConversationInteraction'
 import { ConversationRequestNotice } from '@shared/conversation/ConversationRequest'
 import {
   ConversationRunChangesNotice,
   isConversationRunChangesProjection,
 } from '@shared/conversation/ConversationRunChanges'
-import { ConversationScriptNotice } from '@shared/conversation/ConversationScript'
-import { ConversationTextNotice } from '@shared/conversation/ConversationText'
-import { ConversationThinkingNotice } from '@shared/conversation/ConversationThinking'
-import {
-  ConversationWidgetNotice,
-  isConversationWidgetProjection,
-} from '@shared/conversation/ConversationWidget'
 import { type ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
 
 import { applyConversationAgentToSession } from './chatStreamConversationAgentState'

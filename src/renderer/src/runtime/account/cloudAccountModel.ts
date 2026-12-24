@@ -6,7 +6,7 @@ import {
   type CloudSoftwareFeatureAccessSnapshot,
 } from '@velaros/ipc'
 
-import { VelarOSWebsiteOrigins } from '@shared/VelarOSOfficialWebsite'
+import { VelarOSWebsiteOrigins } from '@velaros-ai/host-runtime/OfficialWebsite'
 
 const StandardCloudFeatureAccess: CloudSoftwareFeatureAccessSnapshot = {
   experimentalFeatures: false,

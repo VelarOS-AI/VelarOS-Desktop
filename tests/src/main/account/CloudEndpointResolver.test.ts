@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 import { generateKeyPairSync, sign } from 'node:crypto'
 import { describe, test } from 'node:test'
 
-import { createCloudEndpointResolver } from '../../../../src/main/application/services/CloudEndpointResolver'
-import { type CloudRoutingManifestStoreApi } from '../../../../src/main/application/state/CloudRoutingManifestStore'
-import { canonicalizeCloudRoutingManifest } from '../../../../src/main/domain/rules/AccountRouting'
+import { createCloudEndpointResolver } from '@velaros-ai/host-runtime/CloudRouting'
+import { type CloudRoutingManifestStoreApi } from '@velaros-ai/host-runtime/CloudRouting'
+import { canonicalizeCloudRoutingManifest } from '@velaros-ai/host-runtime/CloudRouting'
 import {
   type CloudRoutingManifestPayload,
   type SignedCloudRoutingManifest,
-} from '../../../../src/main/domain/types/AccountTypes'
+} from '@velaros-ai/host-runtime/CloudRouting'
 
 void describe('CloudEndpointResolver', () => {
   void test('accepts a signed market manifest and orders an extensible origin list', async () => {

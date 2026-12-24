@@ -1,44 +1,6 @@
-import { createHash } from 'node:crypto'
-
-import type { CloudPasswordSession } from '@velaros/ipc'
-
-import { isNull, isPlainObject, isString } from '@velaros-ai/velaros/core'
+import { isPlainObject, isString } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
-
-import type {
-  CloudAccountLocalState,
-  CloudOfflineRuntimeCache,
-  SharedCloudAccountRegistry,
-} from '../types/AccountTypes'
-
-/** 对机器身份做产品命名空间哈希，形成稳定的设备 UUID。 */
-export function deriveCloudDeviceId(machineId: Nullable<string>): Nullable<string> {
-  if (!machineId) return null
-  const bytes = createHash('sha256')
-    .update(`velaros-device-identity:${machineId.toLowerCase()}`)
-    .digest()
-    .subarray(0, 16)
-  bytes[6] = (bytes[6]! & 0x0f) | 0x40
-  bytes[8] = (bytes[8]! & 0x3f) | 0x80
-  const hex = bytes.toString('hex')
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
-}
-
-/** 校验持久化会话的基础字段。 */
-function isCloudPasswordSession(value: unknown): value is CloudPasswordSession {
-  if (!isPlainObject(value)) return false
-  const account = value.account
-  if (!isPlainObject(account)) return false
-  return (
-    isString(account.id) &&
-    isString(account.displayName) &&
-    isString(account.email) &&
-    isString(value.accessToken) &&
-    isString(value.accessExpiresAt) &&
-    isString(value.refreshToken) &&
-    isString(value.refreshExpiresAt)
-  )
-}
+import type { CloudAccountLocalState, CloudOfflineRuntimeCache } from '../types/AccountTypes'
 
 /** 校验设备 UUID 的格式。 */
 function isCloudDeviceId(value: string): boolean {
@@ -78,39 +40,4 @@ function isOfflineRuntime(value: unknown): value is CloudOfflineRuntimeCache {
     isString(value.cachedAt) &&
     isString(value.endpoint)
   )
-}
-
-/** 解析同机共享账号池，字典只包含状态文件中的自有键。 */
-export function parseSharedCloudAccountRegistry(value: unknown): SharedCloudAccountRegistry {
-  if (!isPlainObject(value) || value.schemaVersion !== 1 || !isString(value.deviceId)) {
-    throw new AppError('SECURITY', 'VelarOS 共享账号状态格式无效。')
-  }
-  const sessions: Record<string, CloudPasswordSession> = Object.create(null)
-  if (isPlainObject(value.sessions)) {
-    for (const [accountId, session] of Object.entries(value.sessions)) {
-      if (
-        isCloudPasswordSession(session) &&
-        isString(session.sessionFamilyId) &&
-        session.account.id === accountId
-      )
-        sessions[accountId] = session
-    }
-  }
-  const productBindings: Record<string, Nullable<string>> = Object.create(null)
-  if (isPlainObject(value.productBindings)) {
-    for (const [productId, accountId] of Object.entries(value.productBindings)) {
-      if (isNull(accountId) || isString(accountId)) productBindings[productId] = accountId
-    }
-  }
-  return {
-    schemaVersion: 1,
-    deviceId: value.deviceId,
-    sessions,
-    productBindings,
-    lastUsedAccountId:
-      isString(value.lastUsedAccountId) && sessions[value.lastUsedAccountId]
-        ? value.lastUsedAccountId
-        : null,
-    updatedAt: isString(value.updatedAt) ? value.updatedAt : new Date(0).toISOString(),
-  }
 }

@@ -133,7 +133,7 @@ void describe('SharedCloudAccountStore product bindings', () => {
         }),
         { productId: 'velaros.desktop', rootDir: root, secureStorage: testSecureStorage }
       )
-      await assert.rejects(store.save(session('account')), { code: 'ENOTEMPTY' })
+      await assert.rejects(store.save(session('account')), { code: 'STORAGE' })
     } finally {
       await rm(root, { recursive: true, force: true })
     }

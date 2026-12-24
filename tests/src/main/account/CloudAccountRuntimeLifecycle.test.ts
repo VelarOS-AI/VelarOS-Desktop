@@ -9,10 +9,10 @@ import type {
 
 import { AppError } from '@velaros-ai/velaros/core/error'
 
-import { resolveVelarOSWebsiteOrigin } from '@shared/VelarOSOfficialWebsite'
+import { resolveVelarOSWebsiteOrigin } from '@velaros-ai/host-runtime/OfficialWebsite'
 import { createSessionAccess } from '@main/application/runtime/SessionAccess'
 import { CloudAccountService } from '@main/application/services/CloudAccountService'
-import type { CloudEndpointResolverApi } from '@main/application/services/CloudEndpointResolver'
+import type { CloudEndpointResolverApi } from '@velaros-ai/host-runtime/CloudRouting'
 import { createProductAnalyticsMetrics } from '@main/application/state/ProductAnalyticsMetrics'
 import { prepareFeedbackSubmission } from '@main/domain/rules/FeedbackEvidence'
 import type { CloudOfflineRuntimeCache } from '@main/domain/types/AccountTypes'

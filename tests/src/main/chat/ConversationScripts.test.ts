@@ -3,7 +3,7 @@ import { test } from 'node:test'
 
 import type { ActExecutionSummary, ActTurnTrace } from '@velaros-ai/velaros/contracts'
 
-import type { ConversationScriptProjection } from '@shared/conversation/ConversationScript'
+import type { ConversationScriptProjection } from '@velaros-ai/host-runtime/ConversationContracts'
 import { ConversationScriptBoard } from '@velaros-ai/host-runtime/ConversationScripts'
 
 const ExecutionA = '11111111-1111-4111-8111-111111111111'

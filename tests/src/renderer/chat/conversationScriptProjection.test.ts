@@ -1,17 +1,15 @@
+import {
+  ConversationAgentNotice,
+  type ConversationAgentProjection,
+  ConversationScriptNotice,
+  type ConversationScriptProjection,
+  ConversationTextNotice,
+} from '@velaros-ai/host-runtime/ConversationContracts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { groupWorkerThreadsByTranscriptAnchor } from '@velaros-ai/ui/conversation'
 
-import {
-  ConversationAgentNotice,
-  type ConversationAgentProjection,
-} from '@shared/conversation/ConversationAgent'
-import {
-  ConversationScriptNotice,
-  type ConversationScriptProjection,
-} from '@shared/conversation/ConversationScript'
-import { ConversationTextNotice } from '@shared/conversation/ConversationText'
 import { workerThreadConversation } from '@/components/chat/conversation/worker-threads/workerThreadConversation.pure'
 import { getWorkerThreadSummaryText } from '@/components/chat/conversation/worker-threads/workerThreadPresentation.pure'
 import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'

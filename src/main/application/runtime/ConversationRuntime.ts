@@ -9,6 +9,27 @@ import type {
 } from '@velaros/ipc'
 import type { ChatStreamNoticeEvent, StreamStatePayload } from '@velaros/ipc/protocol'
 
+import { ConversationAgentBoard } from '@velaros-ai/host-runtime/ConversationAgents'
+import { ConversationCommandOutputBoard } from '@velaros-ai/host-runtime/ConversationCommandOutput'
+import {
+  ConversationAgentNotice,
+  ConversationCommandOutputNotice,
+  ConversationInteractionNotice,
+  ConversationScriptNotice,
+  ConversationTextNotice,
+  ConversationThinkingNotice,
+  ConversationWidgetNotice,
+} from '@velaros-ai/host-runtime/ConversationContracts'
+import {
+  awaitingState,
+  ConversationInteractionBoard,
+  interactionKind,
+  platformAnswer,
+} from '@velaros-ai/host-runtime/ConversationInteractions'
+import { ConversationScriptBoard } from '@velaros-ai/host-runtime/ConversationScripts'
+import { ConversationTextBoard } from '@velaros-ai/host-runtime/ConversationText'
+import { ConversationThinkingBoard } from '@velaros-ai/host-runtime/ConversationThinking'
+import { ConversationRunTraces } from '@velaros-ai/host-runtime/ConversationTraceQueue'
 import type { SessionsSpacePort } from '@velaros-ai/capabilities/sessions'
 import { createSessionTaskHistory, type WorkBrief, type BriefSuggestion } from '@velaros-ai/velaros'
 import type { SessionRecentTask } from '@velaros-ai/capabilities/sessions/contracts'
@@ -34,15 +55,8 @@ import type { ActPresentation } from '@velaros-ai/velaros/renderer'
 import { createActEventProjector } from '@velaros-ai/velaros/renderer'
 
 import runtimeSnapshot from '../../../../resources/runtime-snapshot.json'
-import { ConversationAgentNotice } from '../../../shared/conversation/ConversationAgent'
-import { ConversationCommandOutputNotice } from '../../../shared/conversation/ConversationCommandOutput'
-import { ConversationInteractionNotice } from '../../../shared/conversation/ConversationInteraction'
 import { ConversationRequestNotice } from '../../../shared/conversation/ConversationRequest'
 import { ConversationRunChangesNotice } from '../../../shared/conversation/ConversationRunChanges'
-import { ConversationScriptNotice } from '../../../shared/conversation/ConversationScript'
-import { ConversationTextNotice } from '../../../shared/conversation/ConversationText'
-import { ConversationThinkingNotice } from '../../../shared/conversation/ConversationThinking'
-import { ConversationWidgetNotice } from '../../../shared/conversation/ConversationWidget'
 import { userFacingError } from '../../../shared/UserFacingError'
 import {
   contextUsageFromProvider,
@@ -82,26 +96,14 @@ import type { ProductAnalyticsMetricsApi } from '../state/ProductAnalyticsMetric
 
 import { type BuiltinFeatureAccess, whileFeatureEnabled } from './BuiltinFeatureAccess'
 import type { ComputerControl } from './ComputerControl'
-import { ConversationAgentBoard } from './ConversationAgents'
 import { ConversationAnalytics } from './ConversationAnalytics'
-import { ConversationCommandOutputBoard } from '@velaros-ai/host-runtime/ConversationCommandOutput'
 import { readDebugTrace } from './ConversationDebugTrace'
-import {
-  awaitingState,
-  ConversationInteractionBoard,
-  interactionKind,
-  platformAnswer,
-} from '@velaros-ai/host-runtime/ConversationInteractions'
 import { pendingSnapshot } from './ConversationPendingSnapshot'
 import { ConversationMediaBatch } from './ConversationMediaBatch'
 import type {
   ConversationRunChangesApi,
   ConversationRunChangesTrack,
 } from './ConversationRunChanges'
-import { ConversationScriptBoard } from '@velaros-ai/host-runtime/ConversationScripts'
-import { ConversationTextBoard } from '@velaros-ai/host-runtime/ConversationText'
-import { ConversationThinkingBoard } from '@velaros-ai/host-runtime/ConversationThinking'
-import { ConversationTraceQueue } from '@velaros-ai/host-runtime/ConversationTraceQueue'
 import { ConversationUsageAccounting } from './ConversationUsageAccounting'
 import type { SessionAccessApi } from './SessionAccess'
 import { ScheduledTaskFeatureId } from '../../domain/rules/ScheduledTaskCapability'
@@ -1004,10 +1006,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         sink.handleEvent({ type: 'notice', kind: ConversationCommandOutputNotice, payload }),
       (executionId) => scripts.cardOf(executionId)
     )
-    let lastTurn: string | undefined
-    // 这一回合的响应派发了执行、还没进下一回合：执行开始到下一回合思考之间，等执行收尾的 waiting 也算
-    let executing = false
-    const traces = new ConversationTraceQueue(
+    const traces = new ConversationRunTraces(
+      [scripts, agents],
       (turnId) =>
         this.projectTrace(sink, { scripts, agents, commandOutput }, run, turnId, delivered),
       (turnId, final) => this.refreshTraceProjection(agents, run, turnId, final)
@@ -1240,7 +1240,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         sessions: this.options.sessions?.(request),
         // 小部件在脚本执行时交来：先把欠着的正文发掉，再按所在运行放进运行消息
         showWidget: (widget) => {
-          const runId = lastTurn && turns.get(lastTurn)
+          const runId = traces.lastTurn && turns.get(traces.lastTurn)
           if (!runId) {
             Log.tag('ConversationWidget').warn('还没有模型回合，小部件没处放', { id: widget.id })
             return
@@ -1254,7 +1254,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         },
         showCommandOutput: (output) => commandOutput.write(output),
         generateMedia: async (generator, prompts, toolSignal) => {
-          const runId = lastTurn && turns.get(lastTurn)
+          const runId = traces.lastTurn && turns.get(traces.lastTurn)
           if (!runId)
             throw new AppError('INVARIANT', 'Media generation requires an active model turn.')
           text.flush()
@@ -1276,7 +1276,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           return results
         },
         showViewedImages: async (images, toolSignal) => {
-          const runId = lastTurn && turns.get(lastTurn)
+          const runId = traces.lastTurn && turns.get(traces.lastTurn)
           if (!runId) return
           for (const image of images) {
             assertCurrent()
@@ -1308,7 +1308,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           await sink.flush()
         },
         showImage: async (paths, toolSignal) => {
-          const runId = lastTurn && turns.get(lastTurn)
+          const runId = traces.lastTurn && turns.get(traces.lastTurn)
           if (!runId)
             throw new AppError('INVARIANT', 'Publishing an image requires an active model turn.')
           assertCurrent()
@@ -1355,13 +1355,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       assertCurrent()
       const session = run.handle.session
       // 运行期间定时重读：执行中的当前回合（父脚本等子任务时也看得到子任务在跑），以及还有子任务在跑的回合
-      traces.watch(() => [
-        ...new Set([
-          ...(executing && lastTurn ? [lastTurn] : []),
-          ...scripts.pendingTurns(),
-          ...agents.pendingTurns(),
-        ]),
-      ])
+      traces.start()
       // 目标模式把这条消息交给 Platform 作目标：首帧读取目标之前写入，已有进行中的目标时保持原样。
       const submitOptions: { goal?: string } = {}
       if (request.executionModes?.includes('goal') && input.text) submitOptions.goal = input.text
@@ -1373,7 +1367,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           sink.handleExecutionState({ kind: 'phase', teamPhase: 'researching' })
         }
         if (event.type === 'reasoning') {
-          if (lastTurn) thinking.append(lastTurn, event.runId, event.text)
+          if (traces.lastTurn) thinking.append(traces.lastTurn, event.runId, event.text)
           continue
         }
         thinking.flush()
@@ -1429,15 +1423,12 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         }
         if (event.type === 'turn' && !turns.has(event.turnId)) {
           turns.set(event.turnId, event.runId)
-          const previousTurn = lastTurn
-          lastTurn = event.turnId
-          await traces.read(previousTurn ? [previousTurn, event.turnId] : [event.turnId], false)
+          await traces.turn(event.turnId)
           this.notifyNotesChanged(request.sessionId)
         }
-        if (event.type === 'state')
-          executing = event.status === 'executing' || (executing && event.status === 'waiting')
+        if (event.type === 'state') traces.state(event.status)
         // program 事件不带回合身份：它总属于最近开始的那个回合。
-        if (event.type === 'program' && lastTurn) scripts.program(lastTurn, event)
+        if (event.type === 'program' && traces.lastTurn) scripts.program(traces.lastTurn, event)
         if (event.type === 'accepted') scripts.accept(event.turnId)
         if (event.type === 'rejected') {
           scripts.reject(event.turnId)
@@ -1499,18 +1490,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     } finally {
       await control?.close()
       thinking.flush()
-      traces.stop()
       try {
-        await traces.read(
-          [
-            ...new Set([
-              ...(lastTurn ? [lastTurn] : []),
-              ...scripts.pendingTurns(),
-              ...agents.pendingTurns(),
-            ]),
-          ],
-          true
-        )
+        await traces.finish()
         if (run.handle) await this.projectAccounting(run, true)
         if (run.projector) {
           const previous = run.projector.snapshot()
@@ -1577,7 +1558,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     // 终态与资源释放不等改动卡；后台结果携带原 runId，经同一恢复日志补入对应消息。
     if (changes) {
       const track = changes
-      const runId = lastTurn ? toNullable(turns.get(lastTurn)) : null
+      const runId = traces.lastTurn ? toNullable(turns.get(traces.lastTurn)) : null
       const scope = { turnIds: [...turns.keys()] }
       const stopped = signal.aborted || run.presentation?.status === 'cancelled'
       let collect = admitted && scope.turnIds.length > 0

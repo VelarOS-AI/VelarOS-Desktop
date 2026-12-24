@@ -4,7 +4,7 @@ import { describe, test } from 'node:test'
 import {
   accountMarketToWebsiteMarket,
   resolveVelarOSWebsiteOrigin,
-} from '../../../../src/shared/VelarOSOfficialWebsite'
+} from '@velaros-ai/host-runtime/OfficialWebsite'
 
 void describe('VelarOS official website routing', () => {
   void test('never exposes a Cloud source IP as the public website', () => {

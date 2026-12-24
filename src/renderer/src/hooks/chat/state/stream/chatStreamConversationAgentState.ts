@@ -1,11 +1,11 @@
-import { isArray, isPlainObject, toNullable } from '@velaros-ai/velaros/core'
-
 import {
   type ConversationAgentProjection,
-  isConversationAgentProjection,
-} from '@shared/conversation/ConversationAgent'
+  ConversationTextNotice,
+} from '@velaros-ai/host-runtime/ConversationContracts'
+import { isConversationAgentProjection } from '@velaros-ai/host-runtime/ConversationGuards'
+import { isArray, isPlainObject, toNullable } from '@velaros-ai/velaros/core'
+
 import { createCommunicationMessage } from '@shared/conversation/ConversationCommunication'
-import { ConversationTextNotice } from '@shared/conversation/ConversationText'
 import {
   type ChatMessage,
   type ChatSession,

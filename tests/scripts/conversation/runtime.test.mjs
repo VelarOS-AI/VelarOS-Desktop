@@ -1061,7 +1061,9 @@ async function fixture(t, generate, overrides = {}) {
       overrides.fixtureCatalogRoot ?? browserCatalog ?? join(root, 'resources/plugins')
     ),
     {
-      getPluginManifest: async () => assert.fail('unexpected distribution lookup'),
+      getPluginManifest:
+        overrides.fixtureGetPluginManifest ??
+        (async () => assert.fail('unexpected distribution lookup')),
       fetchPluginArtifact: async () => assert.fail('unexpected download'),
     },
     { removeDefaultFeature: async () => assert.fail('unexpected uninstall') },
@@ -6381,6 +6383,19 @@ test('Feature approval mounts browser ports in the current submit and revokes th
   const id = '@velaros-ai/skill-browser'
   const media = await mkdtemp(join(build, 'browser-approval-'))
   const catalog = await officialArchiveCatalog(root, media, ['browser'])
+  // 搜索会刷新发布索引。用本次生成的归档元数据响应，避免误走网络异常回退。
+  const published = JSON.parse(
+    await readFile(
+      join(
+        media,
+        'features',
+        'plugin-archives',
+        `manifest-${process.platform}-${process.arch}.json`
+      ),
+      'utf8'
+    )
+  )
+  let lookups = 0
   let enabled
   let opened = 0
   let closed = 0
@@ -6446,6 +6461,10 @@ test('Feature approval mounts browser ports in the current submit and revokes th
     {
       fixtureBuiltinIds: ['project'],
       fixtureCatalogRoot: catalog,
+      fixtureGetPluginManifest: async () => {
+        lookups++
+        return { baseUrl: 'https://features.example.test/api', value: published }
+      },
       fixtureActivation: {
         profile: 'lite',
         enabled: (key, fallback) => (key === id ? (enabled ?? fallback) : fallback),
@@ -6466,6 +6485,7 @@ test('Feature approval mounts browser ports in the current submit and revokes th
   await run.completed
   assert.match(JSON.stringify(f.frames[1]), /ready /)
   assert.equal(opened, 2, JSON.stringify(f.frames[2]?.materials).slice(-3000))
+  assert.ok(lookups > 0)
   assert.match(JSON.stringify(f.frames[2]), /browser-status ready/)
   assert.match(JSON.stringify(f.frames[3]), /browser-visible false/)
   assert.equal(closed, 1)

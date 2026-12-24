@@ -13,6 +13,12 @@ import {
   type PersonTemplate,
 } from '@velaros/ipc'
 
+import type { CloudEndpointResolverApi } from '@velaros-ai/host-runtime/CloudRouting'
+import { accountMarketToWebsiteMarket } from '@velaros-ai/host-runtime/OfficialWebsite'
+import {
+  isReleaseEventStream,
+  requestReleaseEvents,
+} from '@velaros-ai/host-runtime/ReleaseUpdateEvents'
 import { isNull, Log, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
@@ -20,7 +26,6 @@ import type { ModelPricingCatalog } from '@velaros-ai/velaros/model/contracts'
 
 import { areCloudAccountSnapshotsEqual } from '@shared/CloudAccountSnapshot'
 import { userFacingError } from '@shared/UserFacingError'
-import { accountMarketToWebsiteMarket } from '@shared/VelarOSOfficialWebsite'
 
 import {
   acceptOnlineAccountRuntime,
@@ -64,7 +69,6 @@ import type { SessionAccessApi } from '../runtime/SessionAccess'
 import { CloudSessionState } from '../state/CloudSessionState'
 import type { ProductAnalyticsMetricsApi } from '../state/ProductAnalyticsMetrics'
 
-import type { CloudEndpointResolverApi } from './CloudEndpointResolver'
 import { ProductAnalyticsUploader } from './ProductAnalyticsUploader'
 
 interface CloudAccountSessionStore {
@@ -100,11 +104,6 @@ export interface CloudAccountServiceOptions {
   readonly isProductAnalyticsReady?: () => boolean
   readonly onProductAnalyticsNoticeRequired?: () => void
 }
-
-import {
-  isReleaseEventStream,
-  requestReleaseEvents,
-} from '@velaros-ai/host-runtime/ReleaseUpdateEvents'
 
 /** Cloud 会话、授权请求与账号产品接口。 */
 export interface CloudAccountServiceApi {

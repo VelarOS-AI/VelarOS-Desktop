@@ -5,20 +5,18 @@ import {
   type ThinkingBlock,
 } from '@velaros/ipc/protocol'
 
-import {
-  ConversationScriptNotice,
-  isConversationScriptProjection,
-} from '@shared/conversation/ConversationScript'
-import {
-  ConversationTextNotice,
-  isConversationTextProjection,
-} from '@shared/conversation/ConversationText'
-import {
-  ConversationThinkingNotice,
-  isConversationThinkingProjection,
-} from '@shared/conversation/ConversationThinking'
 import { type ChatMessage, type ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
 
+import {
+  ConversationScriptNotice,
+  ConversationTextNotice,
+  ConversationThinkingNotice,
+} from '@velaros-ai/host-runtime/ConversationContracts'
+import {
+  isConversationScriptProjection,
+  isConversationTextProjection,
+  isConversationThinkingProjection,
+} from '@velaros-ai/host-runtime/ConversationGuards'
 import { replaceAt, runSegmentIndexes, updateRunMessage } from './chatStreamConversationMessages'
 
 /** 正文、思考与脚本共用主会话和子会话的归约入口。 */

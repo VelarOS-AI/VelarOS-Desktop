@@ -1,3 +1,4 @@
+import { ConversationScriptNotice } from '@velaros-ai/host-runtime/ConversationContracts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
@@ -6,7 +7,6 @@ import {
   ConversationRunChangesNotice,
   type ConversationRunFileChange,
 } from '@shared/conversation/ConversationRunChanges'
-import { ConversationScriptNotice } from '@shared/conversation/ConversationScript'
 import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
 import { applyNoticeToSession } from '@/hooks/chat/state/stream/chatStreamConversationState'
 import {

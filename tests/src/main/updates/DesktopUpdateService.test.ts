@@ -1264,3 +1264,34 @@ for (const mode of ['active', 'paused', 'completed', 'superseded', 'rollback'] a
     }
   })
 }
+
+void test('late and mismatched download events cannot authorize restart', async () => {
+  const { source } = createReleaseSource()
+  const updater = new FakeUpdater()
+  const service = new DesktopUpdateService({
+    releases: source,
+    updater,
+    channel: 'stable',
+    currentVersion: '0.1.7',
+    isPackaged: true,
+    platform: 'darwin',
+    arch: 'arm64',
+  })
+  try {
+    updater.emit('update-downloaded', { version: '0.1.9' })
+    assert.equal(service.getState().phase, 'idle')
+    await service.checkForUpdates()
+    updater.emit('update-downloaded', { version: '0.1.9' })
+    assert.equal(service.getState().phase, 'available')
+    updater.downloadUpdate = async () => {
+      updater.emit('update-downloaded', { version: '0.1.8' })
+      assert.equal(service.getState().phase, 'downloading')
+      assert.throws(() => service.restartToUpdate(), { code: 'CONFLICT' })
+      return FakeUpdater.prototype.downloadUpdate.call(updater)
+    }
+    assert.equal((await service.downloadUpdate()).phase, 'downloaded')
+    assert.equal(updater.restartCalls, 0)
+  } finally {
+    await service.dispose()
+  }
+})

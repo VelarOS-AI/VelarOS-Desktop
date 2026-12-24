@@ -1,11 +1,11 @@
+import {
+  ConversationAgentNotice,
+  ConversationScriptNotice,
+  type ConversationScriptProjection,
+} from '@velaros-ai/host-runtime/ConversationContracts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { ConversationAgentNotice } from '@shared/conversation/ConversationAgent'
-import {
-  ConversationScriptNotice,
-  type ConversationScriptProjection,
-} from '@shared/conversation/ConversationScript'
 import type { ChatWorkerThread, StoredChatSession } from '@/hooks/chat/runtime/models/chatTypes'
 import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
 import {

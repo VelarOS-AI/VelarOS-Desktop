@@ -6,8 +6,13 @@ import { withRendererBrowser } from '../../../../fixtures/rendererBrowser.mjs'
 
 const fixturePath = '/tests/src/renderer/hooks/chat/runtime/stream-locale-browser/index.html'
 const boundaryModules = {
-  '@/ipc':
-    'export const rendererIpc = { chat: new Proxy({}, { get: (_, method) => (...args) => window.streamLocaleProof.ipc[method](...args) }) };',
+  '@/ipc': `
+    export const rendererIpcAvailable = true
+    export const rendererHostPlatform = 'other'
+    export function resolveDroppedFilePath() { throw Error('Unexpected file drop') }
+    export const rendererIpc = {
+      chat: new Proxy({}, { get: (_, method) => (...args) => window.streamLocaleProof.ipc[method](...args) }),
+    }`,
 }
 
 test('locale rerenders keep one stream order owner and current-API flush persists its complete backlog', {

@@ -1,8 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react'
 
+import type { ConversationCommandOutputProjection } from '@velaros-ai/host-runtime/ConversationContracts'
 import { toNullable } from '@velaros-ai/velaros/core'
-
-import type { ConversationCommandOutputProjection } from '@shared/conversation/ConversationCommandOutput'
 
 /**
  * 脚本卡上的运行中输出：主进程按脚本卡推来的「正在跑的命令刚吐出的末尾一段」，空串就是没有了。它只是展示，

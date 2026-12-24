@@ -1,7 +1,7 @@
+import { ConversationInteractionNotice } from '@velaros-ai/host-runtime/ConversationContracts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { ConversationInteractionNotice } from '@shared/conversation/ConversationInteraction'
 import {
   packDesktopConversationMessages,
   restoreDesktopConversationMessageGroups,

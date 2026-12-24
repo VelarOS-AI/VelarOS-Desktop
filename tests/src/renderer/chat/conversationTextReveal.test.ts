@@ -1,14 +1,14 @@
+import {
+  ConversationScriptNotice,
+  type ConversationScriptProjection,
+  ConversationTextNotice,
+  ConversationThinkingNotice,
+} from '@velaros-ai/host-runtime/ConversationContracts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import type { ChatStreamNoticeEvent } from '@velaros/ipc/protocol'
 
-import {
-  ConversationScriptNotice,
-  type ConversationScriptProjection,
-} from '@shared/conversation/ConversationScript'
-import { ConversationTextNotice } from '@shared/conversation/ConversationText'
-import { ConversationThinkingNotice } from '@shared/conversation/ConversationThinking'
 import { ChatStreamEventApplicator } from '@/hooks/chat/runtime/ChatStreamEventApplicator'
 import type { ChatStreamingSessionRegistry } from '@/hooks/chat/runtime/hooks/useChatStreaming/types'
 import { createDesktopChatStreamPacer } from '@/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamPacer'

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { resolve } from 'node:path'
 
-import { mock } from 'bun:test'
+import { mock, spyOn } from 'bun:test'
+import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 const repository = resolve(import.meta.dirname, '../../../../../..')
 
@@ -187,6 +188,31 @@ const load = (page, url) => page.load(url, new AbortController().signal)
   const event = emitDownload(null, 'application/zip', 'archive.zip')
   assert.equal(event.defaultPrevented, true)
   page.close()
+}
+
+// 立即触发加载兜底，校验宿主包给出的翻译参数和监听释放。
+{
+  const page = await openPage()
+  const url = 'https://example.com/slow'
+  answerLoad = async () => new Promise(() => {})
+  const after = TimerScope.prototype.after
+  const timer = spyOn(TimerScope.prototype, 'after').mockImplementation(function (ms, task, options) {
+    return after.call(this, options?.label === 'web-page-load-backstop' ? 1 : ms, task, options)
+  })
+  try {
+    await assert.rejects(load(page, url), (error) => {
+      assert.equal(error.code, 'TIMEOUT')
+      assert.deepEqual(error.context.userMessage, {
+        key: 'errors.webSearch.loadTimeout',
+        params: { seconds: 45, url },
+      })
+      return true
+    })
+    assert.equal(webSession.downloadListeners.size, 1)
+  } finally {
+    timer.mockRestore()
+    page.close()
+  }
 }
 
 // 地址是个要下载的文件：loadURL 以 ERR_FAILED 失败，会话随后才报来这一页的下载——等到它，说清楚是什么文件、怎么读

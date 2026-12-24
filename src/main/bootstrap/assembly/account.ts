@@ -1,42 +1,36 @@
-import { join } from 'node:path'
-
 import { IpcChannel } from '@velaros/ipc'
-import { app, BrowserWindow, powerMonitor, shell } from 'electron'
+import { app, powerMonitor, shell } from 'electron'
 
+import {
+  CloudRoutingManifestStore,
+  createCloudEndpointResolver,
+  cloudRoutingManifestUrls,
+  CloudRoutingPublicKeySpki,
+  CloudRoutingMinimumRevision,
+} from '@velaros-ai/host-runtime/CloudRouting'
+import { resolveVelarOSWebsiteMarket } from '@velaros-ai/host-runtime/OfficialWebsite'
+import { readMachineIdentifier } from '@velaros-ai/host-runtime/SharedAccountStore'
 import { Log, toNullable } from '@velaros-ai/velaros/core'
 import { velarosSharedResources } from '@velaros-ai/velaros/core/platform/shared-resources'
 import { type VelarCloudModelRuntimeApi } from '@velaros-ai/velaros/model'
 
+import { listAppWindows } from '../../adapters/windows/WindowIdentity'
 import { typedIpc } from '../../adapters/ipc/IpcTransport'
 import { sessionAccess } from '../../application/runtime/SessionAccess'
 import { CloudAccountService } from '../../application/services/CloudAccountService'
-import { createCloudEndpointResolver } from '../../application/services/CloudEndpointResolver'
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
 import { CloudAccountLocalStore } from '../../application/state/CloudAccountLocalStore'
-import { CloudRoutingManifestStore } from '../../application/state/CloudRoutingManifestStore'
 import { SharedCloudAccountStore } from '../../application/state/SharedCloudAccountStore'
 import { prepareFeedbackSubmission } from '../../domain/rules/FeedbackEvidence'
-import { type CloudDeployment, type CloudMarket } from '../../domain/types/AccountTypes'
-import {
-  describeThisDevice,
-  readMachineIdentifier,
-} from '../../infrastructure/native/AccountDevice'
+import { type CloudDeployment } from '../../domain/types/AccountTypes'
+import { describeThisDevice } from '../../infrastructure/native/AccountDevice'
 import {
   fetchCloudArtifact,
   fetchThroughSystemProxy,
 } from '../../infrastructure/native/SystemHttpTransport'
-import { createFileSecureStorage } from '../../infrastructure/storage/FileSecureStorage'
 
 import { assembleProductAnalyticsConsent, productAnalyticsMetrics } from './RendererIntegration'
-import { appLocalSecureStorage, storagePathService } from './SharedResources'
-import { httpClient } from './SharedResources'
-
-function resolveCloudMarket(market: CloudDeployment['market']): CloudMarket {
-  if (market !== 'auto') return market
-  const locale = app.getLocale().toLowerCase()
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  return locale === 'zh-cn' || timeZone === 'Asia/Shanghai' ? 'cn' : 'global'
-}
+import { appLocalSecureStorage, httpClient, storagePathService } from './SharedResources'
 
 /** 账号 + 云端装配。 */
 export function assembleAccount(deps: {
@@ -45,26 +39,20 @@ export function assembleAccount(deps: {
   velarCloudRuntime: VelarCloudModelRuntimeApi
 }) {
   const { configService, deploymentConfiguration, velarCloudRuntime } = deps
-  const cloudMarket = resolveCloudMarket(deploymentConfiguration.market)
-  const cloudRoutingManifestUrls =
-    cloudMarket === 'cn'
-      ? [
-          'https://8.152.209.233/velaros-desktop-routing.cn.json',
-          'https://global.velaros.cn/velaros-desktop-routing.cn.json',
-        ]
-      : [
-          'https://global.velaros.cn/velaros-desktop-routing.global.json',
-          'https://8.152.209.233/velaros-desktop-routing.global.json',
-        ]
+  const cloudMarket = resolveVelarOSWebsiteMarket({
+    configuredMarket: deploymentConfiguration.market,
+    locale: app.getLocale(),
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  })
   const cloudEndpointResolver = createCloudEndpointResolver({
     fetchImpl: fetchThroughSystemProxy,
     market: cloudMarket,
     embeddedBaseUrl: deploymentConfiguration.cloudBaseUrl,
     // 显式环境变量只用于本地/预发覆盖；生产默认走签名路由清单。
     overrideBaseUrl: deploymentConfiguration.overrideBaseUrl,
-    manifestUrls: cloudRoutingManifestUrls,
-    routingPublicKeySpki: 'MCowBQYDK2VwAyEAvv9nJ//GTP8YW+E5A35KZ9RMN1fJigmja7wcCc3gUks=',
-    minimumRevision: 2,
+    manifestUrls: cloudRoutingManifestUrls(cloudMarket),
+    routingPublicKeySpki: CloudRoutingPublicKeySpki,
+    minimumRevision: CloudRoutingMinimumRevision,
     manifestStore: new CloudRoutingManifestStore(
       storagePathService.getDesktopRoutingManifestPath(cloudMarket)
     ),
@@ -82,7 +70,6 @@ export function assembleAccount(deps: {
   const cloudAccountStore = new SharedCloudAccountStore(localCloudAccountStore, {
     productId: 'velaros.desktop',
     rootDir: sharedAccountRoot,
-    secureStorage: createFileSecureStorage(join(sharedAccountRoot, 'credential-storage.key')),
   })
   let officialMemberAccess = false
   const productAnalyticsConsent = assembleProductAnalyticsConsent(configService, {
@@ -100,7 +87,7 @@ export function assembleAccount(deps: {
     fetchArtifact: fetchCloudArtifact,
     sessionAccess,
     isActivelyUsed: () =>
-      BrowserWindow.getAllWindows().some((window) => !window.isDestroyed() && window.isFocused()) &&
+      listAppWindows().some((window) => window.isFocused()) &&
       powerMonitor.getSystemIdleTime() < 5 * 60,
     onAccountSnapshot: (snapshot) => {
       productAnalyticsMetrics.setRuntimeIdentity(toNullable(snapshot?.account.id))

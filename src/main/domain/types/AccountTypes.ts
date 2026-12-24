@@ -1,3 +1,4 @@
+import type { CloudMarket } from '@velaros-ai/host-runtime/CloudRouting'
 import type {
   CloudAccountSnapshot,
   CloudPasswordSession,
@@ -24,40 +25,12 @@ export interface AccountIngress {
   stop(): Promise<void>
 }
 
-export type CloudMarket = 'cn' | 'global'
-
 /** 宿主启动时确定的官网与路由配置；实际账户事实源由已验签路由持有。 */
 export interface CloudDeployment {
   readonly websiteOrigin: string
   readonly cloudBaseUrl: string
   readonly overrideBaseUrl?: string
   readonly market: CloudMarket | 'auto'
-}
-
-export interface CloudOrigin {
-  readonly id: string
-  readonly baseUrl: string
-  readonly priority: number
-  readonly enabled: boolean
-  readonly dataSourceId: string
-}
-
-export interface CloudRoutingManifestPayload {
-  readonly schemaVersion: 1
-  readonly revision: number
-  readonly market: CloudMarket
-  readonly issuedAt: string
-  readonly expiresAt: string
-  readonly cloudOrigins: readonly CloudOrigin[]
-  readonly websiteBaseUrl?: string
-}
-
-export interface SignedCloudRoutingManifest extends CloudRoutingManifestPayload {
-  readonly attestation: {
-    readonly algorithm: 'ed25519'
-    readonly keyId: string
-    readonly signature: string
-  }
 }
 
 export interface CloudOfflineRuntimeCache {
@@ -77,15 +50,6 @@ export interface CloudAccountLocalState {
   readonly deviceId: string
   readonly offlineRuntime: Nullable<CloudOfflineRuntimeCache>
   readonly productAnalyticsLastAttemptAt: Nullable<string>
-}
-
-export interface SharedCloudAccountRegistry {
-  readonly schemaVersion: 1
-  readonly deviceId: string
-  readonly sessions: Readonly<Record<string, CloudPasswordSession>>
-  readonly productBindings: Readonly<Record<string, Nullable<string>>>
-  readonly lastUsedAccountId: Nullable<string>
-  readonly updatedAt: string
 }
 
 export interface CloudAccountSessionLease {

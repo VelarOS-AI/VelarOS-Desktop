@@ -1,13 +1,11 @@
 import type { AppLocale, ChatStreamEvent, StreamStatePayload } from '@velaros/ipc/protocol'
 import type { ChatStreamSnapshotItem } from '@velaros/ipc/protocol'
 
+import { ConversationCommandOutputNotice } from '@velaros-ai/host-runtime/ConversationContracts'
+import { isConversationCommandOutputProjection } from '@velaros-ai/host-runtime/ConversationGuards'
 import { isPresent } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
-import {
-  ConversationCommandOutputNotice,
-  isConversationCommandOutputProjection,
-} from '@shared/conversation/ConversationCommandOutput'
 import { applyScriptLiveOutput } from '@/runtime/conversation/scriptLiveOutput'
 
 import { formatChatErrorMessage } from '../state/session/chatSessionMessageState'

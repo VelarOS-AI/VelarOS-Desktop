@@ -1,3 +1,4 @@
+import { ConversationInteractionLimits } from '@velaros-ai/host-runtime/ConversationContracts'
 /** 定时任务包的宿主端口绑定本轮会话和启用期，写入使用前台用户确认。 */
 import type { ScheduledTaskDraft } from '@velaros/ipc'
 import type { AppLocale } from '@velaros/ipc/protocol'
@@ -6,7 +7,6 @@ import { stringifyPretty } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import type { OperationContext } from '@velaros-ai/velaros/kernel'
 
-import { ConversationInteractionLimits } from '@shared/conversation/ConversationInteraction'
 import { ScheduledTaskCapability } from '../../domain/rules/ScheduledTaskCapability'
 import { ScheduledTaskDraftSchema } from '../../domain/rules/ScheduledTaskDraft'
 import type { ScheduledTaskService } from '../services/ScheduledTaskService'

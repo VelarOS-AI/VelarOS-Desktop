@@ -1,10 +1,10 @@
-import assert from 'node:assert/strict'
-import { test } from 'node:test'
-
 import {
   ConversationAgentNotice,
   type ConversationAgentProjection,
-} from '@shared/conversation/ConversationAgent'
+} from '@velaros-ai/host-runtime/ConversationContracts'
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
 import { getWorkerThreadSummaryText } from '@/components/chat/conversation/worker-threads/workerThreadPresentation.pure'
 import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
 import { applyNoticeToSession } from '@/hooks/chat/state/stream/chatStreamConversationState'

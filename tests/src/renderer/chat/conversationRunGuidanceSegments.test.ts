@@ -1,13 +1,13 @@
+import {
+  ConversationScriptNotice,
+  type ConversationScriptProjection,
+  ConversationTextNotice,
+  ConversationWidgetNotice,
+} from '@velaros-ai/host-runtime/ConversationContracts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { ConversationRunChangesNotice } from '@shared/conversation/ConversationRunChanges'
-import {
-  ConversationScriptNotice,
-  type ConversationScriptProjection,
-} from '@shared/conversation/ConversationScript'
-import { ConversationTextNotice } from '@shared/conversation/ConversationText'
-import { ConversationWidgetNotice } from '@shared/conversation/ConversationWidget'
 import { type ChatMessage } from '@/hooks/chat/runtime/models/chatTypes'
 import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
 import { conversationNoticeText } from '@/hooks/chat/state/stream/chatStreamConversationContentState'

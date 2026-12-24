@@ -1,3 +1,8 @@
+import {
+  ConversationInteractionNotice,
+  ConversationScriptNotice,
+  ConversationTextNotice,
+} from '@velaros-ai/host-runtime/ConversationContracts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
@@ -10,9 +15,6 @@ import type {
   StreamAwaitingInputPayload,
 } from '@velaros/ipc/protocol'
 
-import { ConversationInteractionNotice } from '@shared/conversation/ConversationInteraction'
-import { ConversationScriptNotice } from '@shared/conversation/ConversationScript'
-import { ConversationTextNotice } from '@shared/conversation/ConversationText'
 import {
   replayChatStreamProjectionItem,
   useChatStreamingEventApplicators,

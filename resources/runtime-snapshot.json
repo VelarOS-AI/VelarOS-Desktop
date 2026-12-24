@@ -35,15 +35,15 @@
     },
     {
       "name": "@velaros-ai/host-runtime",
-      "version": "1.0.1",
-      "fileName": "velaros-ai-host-runtime-1.0.1.tgz",
-      "sizeBytes": 41992,
-      "sha256": "41bbc21f263fddea84d2b7885d103002fd816cfe76e527307f7139d08ce431cf",
-      "integrity": "sha512-OOBCBWQf6PUlSSL3OHhVP+IKKV5WB+y7BHAb+G7CnS1PTiUZADxlVp3jAPzqXXRdJqeA29vKJ35KnsWOARAdJg==",
+      "version": "1.1.0",
+      "fileName": "velaros-ai-host-runtime-1.1.0.tgz",
+      "sizeBytes": 71946,
+      "sha256": "9d233fcecb5adea27327f7038084c511fda92818a3136877980f74b22df63ed4",
+      "integrity": "sha512-eNLXN1GNt7OivsuuQ8v3qlLrwYPoqK/z4PO9+7ofDiA0Mr7QenmLHZ2swibDl3A8Arnxau8LBYqLSQAFH6fbAg==",
       "source": {
         "repository": "VelarOS-AI/VelarOS-Platform",
-        "tag": "host-runtime@1.0.1",
-        "sourceCommit": "eb9b22696f268fe1e00428a6a38aa8cddca7c1ef"
+        "tag": "host-runtime@1.1.0",
+        "sourceCommit": "41b3b9c1a57796327c56be1b061fa7cbdfad6e51"
       }
     }
   ]

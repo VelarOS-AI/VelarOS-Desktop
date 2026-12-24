@@ -1,17 +1,16 @@
 import type { ChatStreamEvent, ChatStreamNoticeEvent } from '@velaros/ipc/protocol'
 
-import { isEmpty } from '@velaros-ai/velaros/core'
-
 import {
   ConversationTextNotice,
   type ConversationTextProjection,
-  isConversationTextProjection,
-} from '@shared/conversation/ConversationText'
-import {
   ConversationThinkingNotice,
   type ConversationThinkingProjection,
+} from '@velaros-ai/host-runtime/ConversationContracts'
+import {
+  isConversationTextProjection,
   isConversationThinkingProjection,
-} from '@shared/conversation/ConversationThinking'
+} from '@velaros-ai/host-runtime/ConversationGuards'
+import { isEmpty } from '@velaros-ai/velaros/core'
 
 /** 能逐字揭示的快照：正文的预览与接纳、思考的更新。撤回照结构事件排。 */
 type RevealSnapshot =
