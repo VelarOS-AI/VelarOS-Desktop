@@ -167,12 +167,8 @@ export function assembleConversation(deps: {
     web: deps.web,
     sessions: (request) => deps.sessions(request.sessionId),
     browser: (request) => deps.browser.current?.conversation(request.sessionId),
-    get externalBrowser() {
-      const browser = deps.browser.current
-      return browser
-        ? (sessionId: string) => browser.externalConversation(`external:${sessionId}`)
-        : undefined
-    },
+    externalBrowser: (sessionId) =>
+      deps.browser.current?.externalConversation(`external:${sessionId}`),
     // 按本轮绑定项目归档主、子任务的提交补丁。
     runChanges: createWorkerRunChanges(
       startRunChangesWorker,

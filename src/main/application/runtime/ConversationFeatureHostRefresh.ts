@@ -12,18 +12,20 @@ import type { FeatureService } from '../services/FeatureService'
 /** 只预注册宿主随包提供的固定合同。Kernel 仍然负责参数、模式、权限和调用回执。 */
 export function conversationFeatureHost(options: {
   surface: OperationSurface
+  /** 外部浏览器使用独立模块名，权限仍归同一浏览器操作。 */
+  grant?: string
   features: FeatureService
   session(id: string): SkillSessionApi | undefined
   owner(record: SkillActivation, sessionId: string): boolean
   bind(record: SkillActivation, sessionId: string): OperationModuleDefinition | undefined
 }) {
-  const { surface, features } = options
+  const { surface, features, grant = surface.specifier } = options
   const owner = (sessionId: string) =>
     options
       .session(sessionId)
       ?.catalog.find(
         (record) =>
-          record.grants.includes(surface.specifier) &&
+          record.grants.includes(grant) &&
           features.isEnabled(record.manifest.name) &&
           options.owner(record, sessionId)
       )
@@ -49,12 +51,12 @@ export function conversationFeatureHost(options: {
         const signal = AbortSignal.any([call.signal, revoke.signal])
         try {
           const active = await options.session(id)!.activate(record.manifest.name, signal)
-          if (active.generation !== record.generation || !active.grants.includes(surface.specifier))
+          if (active.generation !== record.generation || !active.grants.includes(grant))
             throw changed()
           await features.executionRegistry.assertGranted(
             record.manifest.name,
             active.generation,
-            surface.specifier
+            grant
           )
           signal.throwIfAborted()
           if (owner(id)?.generation !== active.generation) throw changed()

@@ -44,11 +44,13 @@ Lite 和 Pro 自带「Feature 开发」Skill，包含 v2 合同速查、可运�
 
 ### Agent 发现和申请能力
 
-遇到工具缺失时，Agent 可调用 `velaros:feature-center.search({query})` 按任务搜索，也可用空查询浏览。目录同时返回 `available`、`disabled` 和 `ready`，并提供稳定 ID、版本、名称和用途。查询只读取目录元数据。远端目录暂不可达时，结果标记 `cached`。
+遇到工具缺失时，Agent 可调用 `velaros:feature-center.search({query})` 按任务搜索，也可用空查询浏览。目录返回稳定 ID、版本、名称、用途和本轮状态。`available` 表示可以安装，`disabled` 表示已停用，`enabled` 表示本机已启用但本轮还需调用 `request` 接纳该代次。仅 `ready` 可以直接使用。`next-run` 表示需要新的主任务，例如启用人员或记忆时，本轮已固定了访问范围。查询只读取目录元数据。远端目录暂不可达时，结果标记 `cached`。
 
 对 `available` 或 `disabled` 的匹配项，Agent 调用 `request({id, reason})`。对话会显示一次审批卡。需要安装时会列出发行来源、版本与归档大小，需要启用时会列出本机能力。确认后沿用功能中心的进度、校验和启停路径。拒绝或取消等待会结束这次请求，发行内容变化需要重新审批。用户批准的是这项能力在本机的安装或启用。操作本身的系统权限、项目范围及写入确认照常核验。
 
-`scheduled-tasks` 同时提供定时任务页面和 Agent 操作包。Agent 可以列出当前会话绑定项目的任务、创建草稿和暂停指定任务。创建与暂停分别确认目标和内容。启用该 Feature 后才提供对应操作，停用时收回。会话侧接口见 [Skill 说明](../resources/skills/scheduled-tasks/SKILL.md)。
+浏览器和电脑控制由宿主预注册操作合同，调用时核对当前会话接纳的代次、授权和资源。浏览器在审批后绑定当前会话端口，外部页面随执行上下文关闭。停用或替换会撤回原代次。
+
+`scheduled-tasks` 同时提供定时任务页面和 Agent 操作包。Agent 可以列出当前会话绑定项目的任务、创建草稿和暂停指定任务。创建与暂停分别确认目标和内容。试跑和调度在提交前检查项目目录并绑定到独立运行会话，目录不可用时停止。受管执行目录与最近项目列表保持不变。启用该 Feature 后才提供对应操作，停用时收回。会话侧接口见 [Skill 说明](../resources/skills/scheduled-tasks/SKILL.md)。
 
 ### 向外部应用发布操作
 

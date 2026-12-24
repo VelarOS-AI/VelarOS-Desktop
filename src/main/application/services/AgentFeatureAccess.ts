@@ -9,7 +9,7 @@ import type { FeatureService } from './FeatureService'
 
 function availability(feature: DesktopFeature) {
   if (!feature.installed) return 'available'
-  return feature.enabled === false ? 'disabled' : 'ready'
+  return feature.enabled === false ? 'disabled' : 'enabled'
 }
 
 function singleLine(text: string): string {
@@ -88,7 +88,12 @@ export class AgentFeatureAccess {
     private readonly confirm: (message: string, signal: AbortSignal) => Promise<boolean>
   ) {}
 
-  public async search(query: string, limit: number, signal: AbortSignal) {
+  public async search(
+    query: string,
+    limit: number,
+    signal: AbortSignal,
+    sessionStatus?: (feature: DesktopFeature) => 'ready' | 'enabled' | 'next-run'
+  ) {
     if (query.length > 512 || !Number.isInteger(limit) || limit < 1 || limit > 20)
       throw new AppError('VALIDATION', 'Invalid Feature catalog search')
     signal.throwIfAborted()
@@ -110,6 +115,7 @@ export class AgentFeatureAccess {
     const items = features
       .map((feature) => {
         const text = resolveFeatureText(feature, this.locale)
+        const status = availability(feature)
         const terms = [feature, ...Object.values(feature.translations ?? {})]
           .map((entry) => `${entry.name} ${entry.description}`)
           .join(' ')
@@ -119,7 +125,7 @@ export class AgentFeatureAccess {
             id: feature.id,
             ...text,
             version: feature.version,
-            status: availability(feature),
+            status: status === 'enabled' && sessionStatus ? sessionStatus(feature) : status,
           },
         }
       })
@@ -145,8 +151,8 @@ export class AgentFeatureAccess {
       const feature = (await this.features.catalog()).find((entry) => entry.id === id)
       signal.throwIfAborted()
       if (!feature) throw new AppError('NOT_FOUND', 'Feature was not found in the Feature catalog')
-      if (availability(feature) === 'ready')
-        return { id, status: 'ready' as const, generation: feature.generation }
+      if (availability(feature) === 'enabled')
+        return { id, status: 'enabled' as const, generation: feature.generation }
       if (this.declined.has(id)) return { id, status: 'declined' as const }
       if (!feature.installed && !feature.distributionId)
         throw new AppError('UNAVAILABLE', 'No catalog release is available for this Feature')
@@ -173,7 +179,7 @@ export class AgentFeatureAccess {
       recordEffect('unknown')
       const ready = await this.features.applyAgentApproval(feature, release, signal)
       recordEffect('committed')
-      return { id, status: 'ready' as const, generation: ready.generation }
+      return { id, status: 'enabled' as const, generation: ready.generation }
     } finally {
       this.pending.delete(id)
     }

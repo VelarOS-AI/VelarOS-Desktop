@@ -7,15 +7,15 @@ const pure = { effects: 'none', allowedModes: ['execute', 'observe'], hasInput: 
 export const AgentFeatureCenterCapability = {
   specifier: 'velaros:feature-center',
   namespace: 'featureCenter',
-  revision: '2',
+  revision: '3',
   methods: ['search', 'request', 'listOperations', 'invokeOperation'],
   declarations: `/** Discover installed and downloadable Features. Search here when the current tools cannot complete a task. */
 declare module 'velaros:feature-center' {
-  interface Feature { id: string; name: string; description: string; version: string; status: 'ready' | 'disabled' | 'available' }
+  interface Feature { id: string; name: string; description: string; version: string; status: 'ready' | 'enabled' | 'next-run' | 'disabled' | 'available' }
   /** Use short task keywords, or omit query to browse. cached means the remote catalog could not be refreshed. */
   export function search(input: { query?: string; limit?: number }): Promise<{ catalog: 'current' | 'cached'; items: Feature[] }>
-  /** Request user approval to download and enable, or enable an installed Feature. Continue only on ready. Respect declined. */
-  export function request(input: { id: string; reason: string }): Promise<{ id: string; status: 'ready' | 'declined'; generation?: string | null }>
+  /** Request approval or attach an enabled Feature to this session. Continue only on ready. next-run requires a new main task. Respect declined. */
+  export function request(input: { id: string; reason: string }): Promise<{ id: string; status: 'ready' | 'next-run' | 'declined'; generation?: string | null }>
   /** After request returns ready, discover this session's pure v2 author operations and their JSON schemas using that receipt. */
   export function listOperations(input: { id: string; generation: string }): Promise<{operations: {module:string; operation:string; summary:string; hasInput:boolean; requiresInput:boolean; inputSchema:object; outputSchema:object}[]}>
   /** Invoke one discovered self-contained browser operation with its exact receipt and JSON input. Node, writes, network and host SDK calls are unavailable through this bridge. */

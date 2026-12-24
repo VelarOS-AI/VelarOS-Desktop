@@ -46,6 +46,23 @@ export class ConversationFeatureRefresh implements SkillSessionApi {
     return this.currentHost
   }
 
+  /** 目录启用不代表本轮已接纳该代次，宿主操作还需要此执行会话的实际端口。 */
+  public status(
+    target: ReadyFeature,
+    hostAvailable: (name: string) => boolean
+  ): 'ready' | 'enabled' | 'next-run' {
+    const generation = this.generations.get(target.id)
+    if (generation && generation !== target.generation) return 'next-run'
+    const record = this.catalog.find(
+      (item) => item.manifest.name === target.id && item.generation === target.generation
+    )
+    if (!record) return 'enabled'
+    const hosts = record.manifest.contribution.hostCapabilities ?? []
+    return hosts.every((name) => record.grants.includes(name) && hostAvailable(name))
+      ? 'ready'
+      : 'next-run'
+  }
+
   public async initialize(build: BuildHost, signal: AbortSignal): Promise<void> {
     this.currentHost = await build(this, signal)
   }
@@ -61,7 +78,12 @@ export class ConversationFeatureRefresh implements SkillSessionApi {
 
   public activate(name: string, request: AbortSignal) {
     const signal = AbortSignal.any([request, this.lifetime.signal])
-    return this.serialize(() => this.current.activate(name, signal))
+    return this.serialize(() => {
+      signal.throwIfAborted()
+      if (this.generations.has(name) && !this.catalog.some((item) => item.manifest.name === name))
+        throw new AppError('CONFLICT', `Feature installation changed: ${name}`)
+      return this.current.activate(name, signal)
+    })
   }
 
   public acquireRuntime(signal: AbortSignal) {

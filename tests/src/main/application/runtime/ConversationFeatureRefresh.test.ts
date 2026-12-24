@@ -95,6 +95,9 @@ test('concurrent approvals admit exact targets only and preserve leases and sibl
   )
   expect(main.catalog.map((item) => item.manifest.name)).toEqual(['first', 'second', 'third'])
   expect(sibling.catalog.map((item) => item.manifest.name)).toEqual(['first'])
+  const target = { id: 'second', generation: '2' }
+  expect(main.status(target, () => true)).toBe('ready')
+  expect(sibling.status(target, () => true)).toBe('enabled')
   expect(main.skills.map((item) => item.manifest.name)).toEqual(['first'])
   const count = f.count
   await main.refresh({ id: 'second', generation: '2' }, signal, build, check, check)
@@ -104,6 +107,26 @@ test('concurrent approvals admit exact targets only and preserve leases and sibl
   expect(f.liveLeases.size).toBe(1)
   await sibling.release()
   expect(f.liveLeases.size).toBe(0)
+})
+
+test('an admitted host feature needs every declared session port before reporting ready', async () => {
+  const f = await fixture()
+  const browser = skill('browser', 'v1')
+  f.records.push({
+    ...browser,
+    manifest: {
+      ...browser.manifest,
+      contribution: {
+        ...browser.manifest.contribution,
+        hostCapabilities: ['velaros:browser', 'velaros:cdp'],
+      },
+    },
+  })
+  const session = await f.open()
+  const target = { id: 'browser', generation: 'v1' }
+  expect(session.status(target, (name) => name === 'velaros:browser')).toBe('next-run')
+  expect(session.status(target, () => true)).toBe('ready')
+  await session.release()
 })
 
 test('cancelled, replaced, and unregistered candidate contracts never publish a staged snapshot', async () => {
@@ -157,6 +180,8 @@ test('revocation drops active packages and cannot retarget the old name to a rep
   f.records[0] = skill('first', 'replacement')
   const lease = await current.acquireRuntime(signal)
   expect(lease.environment.skills).toEqual([])
+  expect(current.status({ id: 'first', generation: 'replacement' }, () => true)).toBe('next-run')
+  await expect(current.activate('first', signal)).rejects.toMatchObject({ code: 'CONFLICT' })
   await expect(
     current.refresh({ id: 'first', generation: 'replacement' }, signal, build, check, check)
   ).rejects.toThrow('installation changed')

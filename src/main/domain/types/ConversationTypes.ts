@@ -62,6 +62,8 @@ export interface ConversationControlOptions {
 }
 /** 这一轮交给模型的会话受控页面，与人员工作视图共用。 */
 export interface ConversationBrowser {
+  /** 禁用或替换后不得复用旧端口。 */
+  available?(): boolean
   /** 绑好会话的空间端口，取消信号是这一次调用的；登录墙门控由执行会话自己包。 */
   port(signal: AbortSignal): BrowserSpacePort
   /** 每帧交给模型的当前页面条目，和宿主环境条目放在一起。 */
@@ -92,7 +94,7 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   memoryForPerson?(personId: string): Promise<MemoryBinding | undefined>
   projectMemory?: MemoryScopePort
   /** 为主、子执行会话提供显式使用的外部浏览器资源。 */
-  externalBrowser?(sessionId: string): ConversationBrowser
+  externalBrowser?(sessionId: string): ConversationBrowser | undefined
   /** 当前会话的默认能力选择，与人员默认引用合并。 */
   features?: ChatSendRequest['features']
   locale?: ChatSendRequest['locale']
@@ -104,7 +106,7 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   /** 主执行固定的长期记忆绑定，作用域由 Desktop 解析。 */
   memory?: MemoryBinding
   /** 浏览器会话的浏览器；不给就不挂浏览器能力。 */
-  browser?: ConversationBrowser
+  browser?(): ConversationBrowser | undefined
   /** 仅本轮可用的桌面控制端口。 */
   computer?: CuaPort
   /** 网上查资料（velaros:web）的无头页面；不给就不挂。 */

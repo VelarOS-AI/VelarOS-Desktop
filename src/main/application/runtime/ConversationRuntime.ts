@@ -177,7 +177,7 @@ interface ConversationRuntimeOptions extends WorkspaceSessionOptions {
   /** 主任务使用的会话内置浏览器。 */
   browser?(request: ChatSendRequest): ConversationBrowser | undefined
   /** 主、子任务可显式使用的独立外部页面。 */
-  externalBrowser?(sessionId: string): ConversationBrowser
+  externalBrowser?(sessionId: string): ConversationBrowser | undefined
   /** 网上查资料（velaros:web）的无头页面，所有会话共用；不给就不挂。 */
   web?: WebSpacePort
   /** 这个会话这一轮的会话间通信端口（velaros:sessions）；不给就不挂。 */
@@ -1233,7 +1233,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         participants,
         memoryForPerson:
           peopleActivation?.aborted || memoryActivation?.aborted ? undefined : bindMemory,
-        browser: this.options.browser?.(request),
+        browser: this.options.browser && (() => this.options.browser?.(request)),
         externalBrowser: this.options.externalBrowser,
         web: this.options.web,
         sessions: this.options.sessions?.(request),

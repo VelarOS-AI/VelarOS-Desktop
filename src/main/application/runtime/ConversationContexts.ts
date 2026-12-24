@@ -52,7 +52,7 @@ export interface ConversationFeatureActivation {
 interface ExecutionContext {
   readonly memory?: SessionMemoryAccess
   readonly featureHost?: SessionFeatureHost
-  readonly skills?: SkillSessionApi
+  readonly skills?: ConversationFeatureRefresh
   readonly node: RuntimeNodeOptions
   readonly browser?: ConversationBrowser
   readonly externalBrowser?: ConversationBrowser
@@ -277,8 +277,8 @@ export class ConversationContexts {
         ...(this.options.scripts ? { scripts: this.options.scripts } : {}),
         acquireRuntime: skills && ((cancellation) => skills!.acquireRuntime(cancellation)),
       }
-      const browser = main ? this.options.browser : undefined
-      const externalBrowser = this.options.externalBrowser?.(request.sessionId)
+      let browser = main ? this.options.browser?.() : undefined
+      let externalBrowser = this.options.externalBrowser?.(request.sessionId)
       const buildHost = async (session: SkillSessionApi, cancellation: AbortSignal) => {
         const host = await features!.sessionHost(
           this.options.shellRoot,
@@ -308,11 +308,21 @@ export class ConversationContexts {
             assertCurrent,
             this.validateFeature
           )
+          if (target.id === '@velaros-ai/skill-browser') {
+            if (main && (!browser || browser.available?.() === false))
+              browser = this.options.browser?.()
+            if (!externalBrowser || externalBrowser.available?.() === false)
+              externalBrowser = this.options.externalBrowser?.(request.sessionId)
+          }
         },
         skills,
         node,
-        browser,
-        externalBrowser,
+        get browser() {
+          return browser
+        },
+        get externalBrowser() {
+          return externalBrowser
+        },
         instructions: [
           ...personInstructions(person),
           missing.length ? `本轮未安装的人员默认能力：${JSON.stringify(missing)}。` : '',

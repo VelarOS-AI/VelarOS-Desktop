@@ -1020,13 +1020,16 @@ async function fixture(t, generate, overrides = {}) {
   const shells = createShellHostRegistry()
   const store = join(directory, 'skills')
   await mkdir(store)
+  const browserCatalog = overrides.fixtureBrowser
+    ? await officialArchiveCatalog(root, join(directory, 'browser-media'), ['browser'])
+    : undefined
   const skills =
     overrides.fixtureRegistry ??
     createSkillRegistry({
       directory: store,
       nodeVersion: process.versions.node,
       builtins: [
-        ...(overrides.fixtureBuiltinIds
+        ...(overrides.fixtureBuiltinIds || browserCatalog
           ? []
           : builtinSkillDirectories().filter((directory) => basename(directory) === 'browser')),
         ...(
@@ -1049,7 +1052,7 @@ async function fixture(t, generate, overrides = {}) {
     new FeatureImport(join(featureDirectory, 'staging')),
     new PluginStore(
       join(directory, 'plugins'),
-      overrides.fixtureCatalogRoot ?? join(root, 'resources/plugins')
+      overrides.fixtureCatalogRoot ?? browserCatalog ?? join(root, 'resources/plugins')
     ),
     {
       getPluginManifest: async () => assert.fail('unexpected distribution lookup'),
@@ -1059,6 +1062,10 @@ async function fixture(t, generate, overrides = {}) {
     undefined,
     overrides.fixtureActivation
   )
+  if (browserCatalog) {
+    await features.initialize()
+    await features.install({ requestId: 'fixture-browser', distributionId: 'browser' })
+  }
   const identity = createConversationFixtureIdentity()
   // 能力引用只在夹具创建时固定，账号与人员仍由显式登录租约核验。
   const person = overrides.fixtureCapabilities
@@ -1932,6 +1939,7 @@ test('workers get background research and explicit external browser tools withou
         },
         openPage: async () => assert.fail('catalog discovery must not open a research page'),
       },
+      fixtureBrowser: true,
       externalBrowser: (id) => {
         allocated.push(id)
         return {
@@ -3083,6 +3091,7 @@ test('a browser session drives its page through velaros:browser and sees the pag
       yield { type: 'finish', reason: 'stop' }
     },
     {
+      fixtureBrowser: true,
       browser: (request) =>
         request.sessionId === 'session'
           ? {
@@ -4299,7 +4308,6 @@ test('Desktop conversations load installed Features on demand and revoke stale c
         assert.fail('This self-contained Skill needs no dependency installation'),
     },
   })
-  const installed = await skills.install({ directory: source }, new AbortController().signal)
   const f = await fixture(
     t,
     async function* (input, _signal, call) {
@@ -4372,11 +4380,24 @@ test('Desktop conversations load installed Features on demand and revoke stale c
     },
     { fixtureRegistry: skills }
   )
+  await f.options.features.install({ path: source, requestId: crypto.randomUUID() })
+  const installed = (await skills.list()).find(
+    (record) => record.manifest.name === 'conversation-proof'
+  )
+  assert(installed)
   t.after(() => rm(directory, { recursive: true, force: true }))
   const port = f.runtime.resolve('session')
   const run = port.submit(request(f.workspace, '验证按需加载的能力与授权'))
   await run.accepted
   await run.completed
+  assert(
+    (await readdir(f.workspace)).includes('skill-proof.json'),
+    JSON.stringify(
+      f.events
+        .filter((event) => event.kind === 'conversation-script')
+        .map((event) => event.payload.error)
+    )
+  )
   const first = JSON.parse(await readFile(join(f.workspace, 'skill-proof.json'), 'utf8'))
   assert.equal(first.value, 42)
   assert.equal(first.document, instructions)
@@ -5763,6 +5784,7 @@ test('project browser Skill routes browser, devtools and CDP through the Desktop
           yield { type: 'finish', reason: 'stop' }
         },
         {
+          fixtureBrowser: true,
           browser: () => ({
             port: () => port,
             environment: () => (site ? { browser: site.url } : {}),
@@ -6341,6 +6363,152 @@ function taskApprovalOptions(tasks) {
     scheduledTasks: tasks,
   }
 }
+
+test('Feature approval mounts browser ports in the current submit and revokes them on disable', {
+  timeout: 30000,
+}, async (t) => {
+  const id = '@velaros-ai/skill-browser'
+  const media = await mkdtemp(join(build, 'browser-approval-'))
+  const catalog = await officialArchiveCatalog(root, media, ['browser'])
+  let enabled
+  let opened = 0
+  let closed = 0
+  const host = (external) => {
+    if (!f.options.features.resourceRoot('browser')) return undefined
+    return {
+      environment: () => ({}),
+      port: () => ({
+        isActive: () => false,
+        getContext: () => null,
+        enterSite: async (url) => {
+          opened++
+          return { url, workspaceRoot: f.workspace }
+        },
+        getPageState: async () => ({
+          url: 'https://example.com/',
+          title: 'Test',
+          loadState: 'loaded',
+          viewport: null,
+          lastNavigationError: null,
+        }),
+        listPageTargets: async () => ({ targets: [] }),
+        listPendingEvents: async () => ({ pending: [] }),
+      }),
+      close: async () => {
+        if (external) closed++
+      },
+    }
+  }
+  const f = await fixture(
+    t,
+    async function* (input, _signal, call) {
+      if (call === 3) await f.options.features.setEnabled(id, false)
+      const code =
+        call === 1
+          ? requestFeature(input, id)
+          : call === 2
+            ? execute(
+                input,
+                `
+        import {open} from 'velaros:browser'
+        import {open as external} from 'velaros:external-browser'
+        import {search} from 'velaros:feature-center'
+        console.log('browser-status', (await search({query:'browser'})).items.find(x=>x.id==='${id}').status)
+        await open({url:'https://example.com/'})
+        await external({url:'https://example.com/'})
+      `
+              )
+            : call === 3
+              ? execute(
+                  input,
+                  `
+        import {readFile} from 'node:fs/promises'
+        import {join} from 'node:path'
+        const index = JSON.parse(await readFile(join(process.env.VELAROS_HOST_DIR,'index.json'),'utf8'))
+        console.log('browser-visible',index.capabilities.some(item=>item.module.endsWith('browser')))
+      `
+                )
+              : done(input)
+      yield { type: 'text', text: code }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      fixtureBuiltinIds: ['project'],
+      fixtureCatalogRoot: catalog,
+      fixtureActivation: {
+        profile: 'lite',
+        enabled: (key, fallback) => (key === id ? (enabled ?? fallback) : fallback),
+        setEnabled: (key, value) => {
+          assert.equal(key, id)
+          enabled = value
+        },
+      },
+      browser: () => host(false),
+      externalBrowser: () => host(true),
+    }
+  )
+  await f.options.features.catalog()
+  const port = f.runtime.resolve('session')
+  const run = port.submit(request(f.workspace, 'Use browser after approval'))
+  await run.accepted
+  await approveFeature(port, id, f.events)
+  await run.completed
+  assert.match(JSON.stringify(f.frames[1]), /ready /)
+  assert.equal(opened, 2, JSON.stringify(f.frames[2]?.materials).slice(-3000))
+  assert.match(JSON.stringify(f.frames[2]), /browser-status ready/)
+  assert.match(JSON.stringify(f.frames[3]), /browser-visible false/)
+  assert.equal(closed, 1)
+})
+
+test('Feature approval defers memory bound at the start of the run', {
+  timeout: 30000,
+}, async (t) => {
+  let enabled = false
+  const f = await fixture(
+    t,
+    async function* (input, _signal, call) {
+      yield {
+        type: 'text',
+        text:
+          call === 1
+            ? requestFeature(input, 'memory')
+            : call === 2
+              ? execute(
+                  input,
+                  `
+      import {search} from 'velaros:feature-center'
+      console.log('memory-status',(await search({query:'memory'})).items.find(x=>x.id==='memory').status)
+    `
+                )
+              : done(input),
+      }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      fixtureBuiltinIds: ['project'],
+      fixtureActivation: {
+        profile: 'lite',
+        enabled: (id, fallback) => (id === 'memory' ? enabled : fallback),
+        setEnabled: (_id, value) => {
+          enabled = value
+        },
+      },
+      featureAccess: {
+        signal: (id) =>
+          id === 'memory' && !enabled ? AbortSignal.abort() : new AbortController().signal,
+      },
+    }
+  )
+  await f.options.features.catalog()
+  const port = f.runtime.resolve('session')
+  const run = port.submit(request(f.workspace, 'Use memory after approval'))
+  await run.accepted
+  await approveFeature(port, 'memory', f.events)
+  await run.completed
+  assert.equal(enabled, true)
+  assert.match(JSON.stringify(f.frames[1]), /next-run null/)
+  assert.match(JSON.stringify(f.frames[2]), /memory-status next-run/)
+})
 
 test('Feature approval refreshes scheduled tasks within one submit', {
   timeout: 30000,

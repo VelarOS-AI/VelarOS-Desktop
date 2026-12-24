@@ -1500,12 +1500,12 @@ test('离线搜索返回已知目录，Agent 批准启用或从完整介质安�
     expect.objectContaining({ id: 'scheduled-tasks', status: 'disabled' })
   )
   expect((await access.request('scheduled-tasks', 'List schedules', signal, () => {})).status).toBe(
-    'ready'
+    'enabled'
   )
   expect(
     (await access.request('@velaros-ai/skill-markitdown', 'Read the report', signal, () => {}))
       .status
-  ).toBe('ready')
+  ).toBe('enabled')
   expect(prompts[1]).toContain('Local bundle')
   expect(localReads).toBe(1)
   expect(onlineReads).toBe(1)
@@ -1629,7 +1629,7 @@ test('Agent 搜索未安装和未启用的 Feature，拒绝、取消和并发请
   expect(f.service.isEnabled('scheduled-tasks')).toBe(false)
 })
 
-test('同一审批处理内置启用和网络安装，核验归档后才报告 ready；变更的发行物需要重新批准', async () => {
+test('同一审批处理内置启用和网络安装，核验归档后才报告 enabled；变更的发行物需要重新批准', async () => {
   const f = await fixture(undefined, 'lite')
   await f.packagePlugin()
   const signal = new AbortController().signal
@@ -1657,13 +1657,13 @@ test('同一审批处理内置启用和网络安装，核验归档后才报告 r
   })
   expect(
     await access.request('scheduled-tasks', '读计划', signal, (state) => effects.push(state))
-  ).toMatchObject({ status: 'ready' })
+  ).toMatchObject({ status: 'enabled' })
   expect(prompts[0]).toContain('允许启用 定时任务')
   expect(transfers).toBe(0)
   expect(f.service.isEnabled('scheduled-tasks')).toBe(true)
   expect(
     await access.request(id, '转换数据', signal, (state) => effects.push(state))
-  ).toMatchObject({ status: 'ready', generation: expect.any(String) })
+  ).toMatchObject({ status: 'enabled', generation: expect.any(String) })
   expect(transfers).toBe(1)
   expect(effects).toEqual(['unknown', 'committed', 'unknown', 'committed'])
   expect(f.service.resourceRoot('markitdown')).not.toBeNull()

@@ -173,6 +173,7 @@ export class WorkspaceSession {
     let runtime: VelarosRuntime | undefined
     let storage: ContextStorage | undefined
     const providerBindings = new Map<string, string>()
+    const refreshable = new Map<string, ReturnType<typeof conversationFeatureHost>>()
     const { features: featureService, featureOperationRunner } = this.dependencies
     const authorOperations =
       featureService && featureOperationRunner
@@ -297,6 +298,24 @@ export class WorkspaceSession {
           createConversationFeatureCenter({
             skills: (id) => contexts.get(id).skills!,
             operations: authorOperations,
+            status: (id, target) => {
+              if (target.generation === null) {
+                if (
+                  target.id === 'memory' &&
+                  (activation.memory?.aborted || !contexts.get(id).memory)
+                )
+                  return 'next-run'
+                if (target.id === 'people' && activation.people?.aborted) return 'next-run'
+                if (target.id === ScheduledTaskFeatureId) return 'next-run'
+                return 'ready'
+              }
+              return contexts
+                .get(id)
+                .skills!.status(
+                  target,
+                  (name) => refreshable.get(name)?.available(id) ?? providerBindings.has(name)
+                )
+            },
             refreshFeature: (id, target, signal) => contexts.refreshFeature(id, target, signal),
             features,
             locale: options.locale ?? 'zh-CN',
@@ -375,7 +394,6 @@ export class WorkspaceSession {
             signal
           ),
       }
-      const refreshable = new Map<string, ReturnType<typeof conversationFeatureHost>>()
       const registerHost = (host: ReturnType<typeof conversationFeatureHost>) => {
         refreshable.set(host.module.binding.moduleId, host)
         hostModules[host.module.binding.moduleId] = host.module
@@ -456,12 +474,40 @@ export class WorkspaceSession {
             mountBrowser('externalBrowser')
           )
         : []
-      for (const module of [...internalBrowserModules, ...externalBrowserModules])
-        hostModules[module.binding.moduleId] = module
-      if (options.computer) {
-        const cua = createConversationCuaModule(options.computer)
-        hostModules[cua.binding.moduleId] = cua
+      const registerDevice = (
+        module: OperationModuleDefinition,
+        provider: 'browser' | 'computeruse',
+        resource?: 'browser' | 'externalBrowser'
+      ) => {
+        if (!features || !skills || !module.surface) {
+          hostModules[module.binding.moduleId] = module
+          return
+        }
+        registerHost(
+          conversationFeatureHost({
+            features,
+            surface: module.surface,
+            grant: module.binding.moduleId.replace('velaros:external-', 'velaros:'),
+            session: (id) => contexts.sessionSkills(id),
+            owner: (record, id) => {
+              if (
+                record.manifest.name !== `@velaros-ai/skill-${provider}` ||
+                features.resourceRoot(provider) !== join(record.directory, 'resources')
+              )
+                return false
+              if (!resource) return true
+              const port = contexts.get(id)[resource]
+              return Boolean(port && port.available?.() !== false)
+            },
+            bind: () => module,
+          })
+        )
       }
+      for (const module of internalBrowserModules) registerDevice(module, 'browser', 'browser')
+      for (const module of externalBrowserModules)
+        registerDevice(module, 'browser', 'externalBrowser')
+      if (options.computer)
+        registerDevice(createConversationCuaModule(options.computer), 'computeruse')
       const taskScope = options.scheduledTaskScope
       const tasks = this.dependencies.scheduledTasks
       if (taskScope && tasks && features && skills) {

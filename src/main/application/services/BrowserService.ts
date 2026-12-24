@@ -484,6 +484,7 @@ export class BrowserService implements BrowserServiceApi {
     present?: (signal: AbortSignal) => Promise<void>
   ): ConversationBrowser {
     return {
+      available: () => this.available,
       port: (signal) =>
         this.port(sessionId, featureRequestSignal(this.lifetime.signal, signal), kind, present),
       environment: (): Readonly<Record<string, string>> => {

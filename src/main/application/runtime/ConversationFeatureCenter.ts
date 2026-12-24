@@ -26,8 +26,8 @@ export const featureCenterWorkflow: WorkflowProvider = ({ language }) => [
     use: { module: AgentFeatureCenterCapability.specifier, operation: 'search' },
     guidance:
       language === 'zh'
-        ? '用任务关键词搜索 Feature 中心。ready 可直接使用；对匹配的 available 或 disabled 条目调用 request，写明本次用途。等用户批准并返回 ready 后继续原任务。用户拒绝后尊重选择。'
-        : 'Search the Feature center using task keywords. Use a ready match directly. For an available or disabled match, call request with the task-specific reason. Continue when ready and respect a decline.',
+        ? '用任务关键词搜索 Feature 中心。ready 可直接使用；对匹配的 available、disabled 或 enabled 条目调用 request，写明用途。只有返回 ready 才继续。next-run 需要新一轮主任务，不要重复申请。尊重拒绝。'
+        : 'Search the Feature center using task keywords. Use a ready match directly. Call request for an available, disabled or enabled match with a task-specific reason. Continue only on ready. For next-run, start a new main task instead of retrying. Respect a decline.',
   },
 ]
 
@@ -37,6 +37,7 @@ export function createConversationFeatureCenter(options: {
   sessionId: string
   confirm(message: string, signal: AbortSignal): Promise<boolean>
   refreshFeature(sessionId: string, target: ReadyFeature, signal: AbortSignal): Promise<void>
+  status(sessionId: string, target: ReadyFeature): 'ready' | 'enabled' | 'next-run'
   skills(sessionId: string): SkillSessionApi
   operations?: ConversationAuthorOperations
   assertCurrent(): void
@@ -73,7 +74,8 @@ export function createConversationFeatureCenter(options: {
         return access.search(
           input.query ?? '',
           input.limit ?? 8,
-          AbortSignal.any([call.signal, options.signal])
+          AbortSignal.any([call.signal, options.signal]),
+          (feature) => options.status(call.invocation.sessionId, feature)
         )
       },
       request: async (input: { id: string; reason: string }, call: OperationContext) => {
@@ -82,14 +84,16 @@ export function createConversationFeatureCenter(options: {
         const result = await access.request(input.id, input.reason, signal, call.recordEffect)
         options.assertCurrent()
         signal.throwIfAborted()
-        if (result.status === 'ready') {
-          const target = { id: result.id, generation: result.generation ?? null }
-          await options.refreshFeature(call.invocation.sessionId, target, signal)
-          options.assertCurrent()
-          signal.throwIfAborted()
-          options.operations?.admit(options.skills(call.invocation.sessionId), target)
-        }
-        return result
+        if (result.status === 'declined') return result
+        const id = call.invocation.sessionId
+        const target = { id: result.id, generation: result.generation ?? null }
+        await options.refreshFeature(id, target, signal)
+        options.assertCurrent()
+        signal.throwIfAborted()
+        const status = options.status(id, target)
+        if (status !== 'ready') return { ...target, status: 'next-run' }
+        options.operations?.admit(options.skills(id), target)
+        return { ...target, status }
       },
     },
   })
