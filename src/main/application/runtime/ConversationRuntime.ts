@@ -90,9 +90,9 @@ import {
   awaitingState,
   ConversationInteractionBoard,
   interactionKind,
-  pendingSnapshot,
   platformAnswer,
 } from './ConversationInteractions'
+import { pendingSnapshot } from './ConversationPendingSnapshot'
 import { ConversationMediaBatch } from './ConversationMediaBatch'
 import type {
   ConversationRunChangesApi,
@@ -995,8 +995,9 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     const thinking = new ConversationThinkingBoard((payload) =>
       sink.handleEvent({ type: 'notice', kind: ConversationThinkingNotice, payload })
     )
-    const text = new ConversationTextBoard((payload) =>
-      sink.handleEvent({ type: 'notice', kind: ConversationTextNotice, payload })
+    const text = new ConversationTextBoard(
+      (payload) => sink.handleEvent({ type: 'notice', kind: ConversationTextNotice, payload }),
+      'retain'
     )
     const commandOutput = new ConversationCommandOutputBoard(
       (payload) =>

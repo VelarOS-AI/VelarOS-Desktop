@@ -20,8 +20,9 @@ function board() {
   const emitted: string[] = []
   return {
     emitted,
-    board: new ConversationTextBoard((payload) =>
-      emitted.push(`${payload.turnId}:${payload.phase}:${payload.text}`)
+    board: new ConversationTextBoard(
+      (payload) => emitted.push(`${payload.turnId}:${payload.phase}:${payload.text}`),
+      'retain'
     ),
   }
 }

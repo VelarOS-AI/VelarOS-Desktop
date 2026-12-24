@@ -1,27 +1,28 @@
-import { type ChildProcess, spawn } from 'node:child_process'
-import {
-  copyFile,
-  lstat,
-  mkdir,
-  mkdtemp,
-  readdir,
-  readFile,
-  realpath,
-  rm,
-  writeFile,
-} from 'node:fs/promises'
+import type { ChildProcess } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
-import { AppUpdater } from 'electron-updater'
-import type { DownloadUpdateOptions } from 'electron-updater/out/AppUpdater'
-import { ElectronHttpExecutor } from 'electron-updater/out/electronHttpExecutor.js'
-
-import { isBoolean, isNumber, isPlainObject, isString, Log } from '@velaros-ai/velaros/core'
+import { isPlainObject, isString, Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { writeJsonFileAtomically } from '@velaros-ai/velaros/core/utils/FilePersistence'
+
+import {
+  cancelledReceipt,
+  createWindowsTask,
+  isRunning,
+  isUpdateReceipt,
+  observerReady,
+  startWindowsHelper,
+  type WindowsUpdateReceipt,
+  type WindowsUpdateTask,
+  WindowsZipUpdater,
+  writeControl,
+} from './WindowsUpdateProtocol'
+import { readHelperRecord, updateFiles } from '../storage/WindowsUpdateStorage'
+
+const { copyFile, lstat, mkdir, readdir, readFile, realpath, rm, writeFile } = updateFiles
 
 interface WindowsArchiveUpdaterOptions {
   readonly appId: string
@@ -38,18 +39,9 @@ interface UpdateHelperProcess {
   readonly closed: Promise<Nullable<AppError>>
 }
 
-interface WindowsPreparationJob {
-  readonly appId: string
-  readonly appDir: string
-  readonly executable: string
-  readonly userDataDir: string
-  readonly workRoot: string
-  readonly archive: string
-  readonly version: string
-  readonly sha512: string
+interface WindowsPreparationJob extends WindowsUpdateTask {
   readonly dataRoot: string
   readonly seedNodeExecutable?: string
-  readonly pid: number
   readonly installOnExit: boolean
 }
 
@@ -59,33 +51,15 @@ interface WindowsMaintenancePorts {
 }
 
 interface PreparedWindowsUpdate {
+  readonly jobId: string
+  readonly version: string
   readonly helperDirectory: string
   workRoot?: string
   helper?: UpdateHelperProcess
   retiring: boolean
 }
 
-interface RetiredWindowsUpdate {
-  readonly schema: 1
-  readonly jobId: string
-  readonly workerExited: true
-  readonly helperPid?: number
-  readonly helperDirectory: string
-  readonly workRoot: string
-  readonly installedVersion: Nullable<string>
-  readonly error: Nullable<string>
-}
-
 const RetiredUpdatesDirectory = 'windows-update-cleanup'
-
-async function readHelperFile(directory: string, name: string): Promise<unknown> {
-  try {
-    return JSON.parse(await readFile(join(directory, name), 'utf8'))
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
-    throw error
-  }
-}
 
 function observeHelper(child: ChildProcess, directory: string): UpdateHelperProcess {
   const completion = Promise.withResolvers<Nullable<AppError>>()
@@ -94,7 +68,7 @@ function observeHelper(child: ChildProcess, directory: string): UpdateHelperProc
     failure = AppError.from(error, 'IO')
   })
   child.once('close', (code) => {
-    void readHelperFile(directory, 'helper-error.json').then(
+    void readHelperRecord(directory, 'helper-error.json').then(
       (value) =>
         completion.resolve(
           failure ??
@@ -117,37 +91,12 @@ function maintenancePorts(file: string): WindowsMaintenancePorts {
       const worker: Pick<WindowsMaintenancePorts, 'prepare'> = createRequire(import.meta.url)(file)
       await worker.prepare(job, directory)
     },
-    watch(directory) {
-      const windows = process.env.SystemRoot
-      if (!windows || !isAbsolute(windows))
-        throw new AppError('UNAVAILABLE', 'Windows update requires system PowerShell.')
-      return spawn(
-        join(windows, 'System32', 'conhost.exe'),
-        [
-          '--headless',
-          join(windows, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
-          '-NoProfile',
-          '-NonInteractive',
-          '-WindowStyle',
-          'Hidden',
-          '-ExecutionPolicy',
-          'Bypass',
-          '-File',
-          join(directory, 'maintenance.ps1'),
-          'watch',
-          directory,
-        ],
-        { cwd: directory, detached: true, windowsHide: true, stdio: 'ignore' }
-      )
-    },
+    watch: startWindowsHelper,
   }
 }
 
 /** Windows 更新下载 ZIP，由应用目录外的独立进程完成替换。 */
-export class WindowsArchiveUpdater extends AppUpdater {
-  readonly #executor = new ElectronHttpExecutor((auth, callback) =>
-    this.emit('login', auth, callback)
-  )
+export class WindowsArchiveUpdater extends WindowsZipUpdater {
   readonly #recovery: Promise<void>
   #preparation: Nullable<Promise<void>> = null
   #worker?: PreparedWindowsUpdate
@@ -161,53 +110,29 @@ export class WindowsArchiveUpdater extends AppUpdater {
     this.#recovery = this.#recoverRetiredUpdates(true)
   }
 
-  protected override async doDownloadUpdate(options: DownloadUpdateOptions): Promise<string[]> {
-    const { provider, info } = options.updateInfoAndProvider
-    const fileInfo = provider
-      .resolveFiles(info)
-      .find((file) => file.url.pathname.toLowerCase().endsWith('.zip'))
-    if (!fileInfo || !fileInfo.info.sha512)
-      throw new AppError('SECURITY', 'Windows update archive is missing.')
-    return this.executeDownload({
-      fileExtension: 'zip',
-      fileInfo,
-      downloadUpdateOptions: options,
-      task: async (destination, downloadOptions) => {
-        await this.#executor.download(fileInfo.url, destination, downloadOptions)
-      },
-      done: async (event) => {
-        await this.#prepare(event.downloadedFile, info.version, fileInfo.info.sha512)
-        this.dispatchUpdateDownloaded(event)
-      },
-    })
-  }
-
   public override quitAndInstall(_isSilent = true, isForceRunAfter = true): void {
     if (this.#installing) return
     const prepared = this.#worker
-    if (
-      !prepared?.helper ||
-      prepared.retiring ||
-      prepared.helper.child.exitCode !== null ||
-      prepared.helper.child.signalCode !== null
-    ) {
+    if (!prepared?.helper || prepared.retiring || !isRunning(prepared.helper.child)) {
       this.dispatchError(new AppError('CONFLICT', 'Windows update helper is not ready.'))
       return
     }
     this.#installing = true
-    void writeJsonFileAtomically(join(prepared.helperDirectory, 'control.json'), {
-      action: 'install',
-      restart: isForceRunAfter || this.autoRunAppAfterInstall,
-    }).then(
-      () => this.app.quit(),
-      (error) => {
-        this.#installing = false
-        this.dispatchError(AppError.from(error, 'IO'))
-      }
-    )
+    try {
+      writeControl(prepared, 'install', isForceRunAfter || this.autoRunAppAfterInstall)
+      this.app.quit()
+    } catch (error) {
+      this.#installing = false
+      Log.tag('WindowsArchiveUpdater').caught('Could not hand off Windows installation', error)
+      this.dispatchError(AppError.from(error, 'IO'))
+    }
   }
 
-  async #prepare(archive: string, version: string, sha512: string): Promise<void> {
+  protected override async prepareArchive(
+    archive: string,
+    version: string,
+    sha512: string
+  ): Promise<void> {
     const previous = this.#preparation
     const operation = Promise.resolve().then(async () => {
       await this.#recovery
@@ -224,24 +149,17 @@ export class WindowsArchiveUpdater extends AppUpdater {
   }
 
   async #performPreparation(archive: string, version: string, sha512: string): Promise<void> {
-    const helperDirectory = await mkdtemp(join(await realpath(tmpdir()), 'velaros-update-helper-'))
-    const prepared: PreparedWindowsUpdate = { helperDirectory, retiring: false }
+    const task = await createWindowsTask(this.options, archive, version, sha512)
+    const { helperDirectory, jobId } = task
+    await mkdir(helperDirectory)
+    const prepared: PreparedWindowsUpdate = { jobId, version, helperDirectory, retiring: false }
     try {
-      prepared.workRoot = await mkdtemp(
-        join(dirname(dirname(this.options.executable)), '.velaros-update-')
-      )
+      await mkdir(task.workRoot)
+      prepared.workRoot = task.workRoot
       const job: WindowsPreparationJob = {
-        appId: this.options.appId,
-        appDir: dirname(this.options.executable),
-        executable: basename(this.options.executable),
-        userDataDir: this.options.userDataDirectory,
+        ...task,
         dataRoot: this.options.dataRoot,
-        workRoot: prepared.workRoot,
-        archive,
-        version,
-        sha512,
         seedNodeExecutable: this.options.seedNodeExecutable,
-        pid: process.pid,
         installOnExit: this.autoInstallOnAppQuit,
       }
       await mkdir(this.options.userDataDirectory, { recursive: true })
@@ -270,10 +188,7 @@ export class WindowsArchiveUpdater extends AppUpdater {
       previous.retiring = true
       const helper = previous.helper!
       try {
-        await writeJsonFileAtomically(join(previous.helperDirectory, 'control.json'), {
-          action: 'cancel',
-          restart: false,
-        })
+        writeControl(previous, 'cancel', false)
       } catch (error) {
         previous.retiring = false
         throw error
@@ -304,13 +219,11 @@ export class WindowsArchiveUpdater extends AppUpdater {
     const deadline = Date.now() + 15_000
     try {
       while (Date.now() < deadline) {
-        const record = await readHelperFile(prepared.helperDirectory, 'ready.json')
-        if (
-          isPlainObject(record) &&
-          isNumber(record.pid) &&
-          Number.isSafeInteger(record.pid) &&
-          record.pid > 0
-        ) {
+        const record = await readHelperRecord(
+          prepared.helperDirectory,
+          'observer-ready-' + prepared.jobId + '.json'
+        )
+        if (observerReady(record, prepared.jobId) && isRunning(worker)) {
           ready = true
           this.#worker = prepared
           worker.unref()
@@ -334,15 +247,7 @@ export class WindowsArchiveUpdater extends AppUpdater {
       await rm(prepared.helperDirectory, { recursive: true, force: true })
       return
     }
-    const retired: RetiredWindowsUpdate = {
-      schema: 1,
-      jobId: basename(prepared.helperDirectory),
-      workerExited: true,
-      helperDirectory: prepared.helperDirectory,
-      workRoot: prepared.workRoot,
-      installedVersion: null,
-      error: null,
-    }
+    const retired = cancelledReceipt({ ...prepared, workRoot: prepared.workRoot })
     const receipt = join(
       this.options.userDataDirectory,
       RetiredUpdatesDirectory,
@@ -354,7 +259,7 @@ export class WindowsArchiveUpdater extends AppUpdater {
     await this.#cleanupRetiredUpdate(retired, receipt)
   }
 
-  async #cleanupRetiredUpdate(retired: RetiredWindowsUpdate, receipt: string): Promise<void> {
+  async #cleanupRetiredUpdate(retired: WindowsUpdateReceipt, receipt: string): Promise<void> {
     if (retired.helperPid !== undefined) {
       const deadline = Date.now() + 2_000
       for (;;) {
@@ -369,8 +274,8 @@ export class WindowsArchiveUpdater extends AppUpdater {
         await delay(50)
       }
     }
-    if (retired.installedVersion !== null && retired.installedVersion !== this.app.version) return
-    if (retired.installedVersion === null) {
+    if (retired.success && retired.version !== this.app.version) return
+    if (!retired.success) {
       const previous = await lstat(join(retired.workRoot, 'previous')).catch((error: unknown) => {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
         return null
@@ -406,30 +311,10 @@ export class WindowsArchiveUpdater extends AppUpdater {
       try {
         const retired: unknown = JSON.parse(await readFile(receipt, 'utf8'))
         if (
-          !isPlainObject(retired) ||
-          retired.schema !== 1 ||
-          !isString(retired.jobId) ||
-          !isBoolean(retired.workerExited) ||
-          (retired.helperPid !== undefined &&
-            (!isNumber(retired.helperPid) ||
-              !Number.isSafeInteger(retired.helperPid) ||
-              retired.helperPid <= 0)) ||
-          !isString(retired.workRoot) ||
-          !isAbsolute(retired.workRoot) ||
+          !isUpdateReceipt(retired) ||
           dirname(retired.workRoot) !== dirname(dirname(this.options.executable)) ||
-          !/^\.velaros-update-[\w-]+$/u.test(basename(retired.workRoot)) ||
-          !isString(retired.helperDirectory) ||
-          !isAbsolute(retired.helperDirectory) ||
           !temporaryRoots.has(dirname(retired.helperDirectory)) ||
-          !/^velaros-update-helper-[\w-]+$/u.test(basename(retired.helperDirectory)) ||
-          retired.jobId !== basename(retired.helperDirectory) ||
-          name !== `${basename(retired.helperDirectory)}.json` ||
-          !(
-            retired.installedVersion === null ||
-            (isString(retired.installedVersion) &&
-              /^\d+\.\d+\.\d+(?:-[\w.-]+)?$/u.test(retired.installedVersion))
-          ) ||
-          !(retired.error === null || isString(retired.error))
+          name !== basename(retired.helperDirectory) + '.json'
         )
           throw new AppError('IO', 'Invalid retired Windows update cleanup receipt.')
         if (!retired.workerExited) {
@@ -438,21 +323,8 @@ export class WindowsArchiveUpdater extends AppUpdater {
           )
           continue
         }
-        if (reportErrors && retired.error !== null)
-          this.dispatchError(new AppError('IO', retired.error))
-        await this.#cleanupRetiredUpdate(
-          {
-            schema: 1,
-            jobId: retired.jobId,
-            workerExited: true,
-            workRoot: retired.workRoot,
-            helperDirectory: retired.helperDirectory,
-            helperPid: isNumber(retired.helperPid) ? retired.helperPid : undefined,
-            installedVersion: retired.installedVersion,
-            error: retired.error,
-          },
-          receipt
-        )
+        if (reportErrors && retired.error) this.dispatchError(new AppError('IO', retired.error))
+        await this.#cleanupRetiredUpdate(retired, receipt)
       } catch (error) {
         Log.tag('WindowsArchiveUpdater').caught(
           `Retired Windows update retained at ${receipt}`,

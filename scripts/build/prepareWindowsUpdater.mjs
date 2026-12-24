@@ -23,6 +23,7 @@ export default async function prepareWindowsUpdater(context, { core, embedded = 
   await build({
     entryPoints: [join(context.packager.projectDir, 'resources/updates/windows-update.cjs')],
     outfile: join(context.appOutDir, 'resources/windows-update.cjs'),
+    external: ['original-fs'],
     bundle: true,
     platform: 'node',
     target: 'node24',

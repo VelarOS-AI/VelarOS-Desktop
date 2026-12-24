@@ -24,8 +24,9 @@ export class ConversationAgentTranscript {
   private readonly board = new ConversationScriptBoard((payload) => {
     this.update({ kind: 'conversation-script', payload })
   })
-  private readonly text = new ConversationTextBoard((payload) =>
-    this.update({ kind: 'conversation-text', payload })
+  private readonly text = new ConversationTextBoard(
+    (payload) => this.update({ kind: 'conversation-text', payload }),
+    'retain'
   )
   private readonly thinking = new ConversationThinkingBoard((payload) =>
     this.update({ kind: 'conversation-thinking', payload })

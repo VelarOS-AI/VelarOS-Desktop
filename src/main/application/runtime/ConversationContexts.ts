@@ -29,6 +29,7 @@ import type { FeatureService, SessionFeatureHost } from '../services/FeatureServ
 import { memoryPort } from '../services/MemoryPort'
 import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 
+import { PythonPackages } from './ConversationExecution'
 import { featureRequestSignal } from './BuiltinFeatureAccess'
 import { conversationFeaturePython } from './ConversationFeaturePythonRefresh'
 import { ConversationFeatureRefresh, type ReadyFeature } from './ConversationFeatureRefresh'
@@ -347,8 +348,7 @@ export class ConversationContexts {
           ...externalBrowser?.environment(),
           ...(python.available()
             ? {
-                pythonPackages:
-                  'numpy, pandas, matplotlib, openpyxl, xlsxwriter, PIL, pypdf, docx, pptx, requests, bs4, lxml',
+                pythonPackages: PythonPackages,
               }
             : {}),
           cwd: this.options.shellRoot,

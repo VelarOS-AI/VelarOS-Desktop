@@ -1,17 +1,16 @@
 // 用途：通过真实 Node 与模型请求验证基础会话、默认上下文与按需能力。
 import assert from 'node:assert/strict'
-import { execFile, spawnSync } from 'node:child_process'
-import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
+import { spawnSync } from 'node:child_process'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { after, test as registerTest } from 'node:test'
+import { after } from 'node:test'
 import { pathToFileURL } from 'node:url'
-import { promisify } from 'node:util'
 
 import JSZip from 'jszip'
 import { PDFDocument } from 'pdf-lib'
 import { createMarkItDownLocator } from '@velaros-ai/capabilities/office/locator'
+import { electronCase, runOfficeCase, test } from './fixtures/officeCase.mjs'
 import { officialArchiveCatalog } from './fixtures/officialArchiveCatalog.mjs'
 import { createSkillRegistry } from '@velaros-ai/capabilities/skills'
 import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
@@ -20,10 +19,6 @@ import { nodeRuntimePackages } from '@velaros-ai/velaros/script'
 
 const root = resolve(import.meta.dirname, '../../..')
 const node = process.env.VELAROS_OFFICE_TEST_NODE ?? process.execPath
-const electronCase = process.versions.electron ? process.argv[3] : undefined
-const test = (...args) => {
-  if (!electronCase || args[0] === electronCase) registerTest(...args)
-}
 await mkdir(join(root, '.velaros/workspace'), { recursive: true })
 const workspace = electronCase ? dirname(process.argv[1]) : join(root, '.velaros/workspace')
 const directory = await mkdtemp(join(workspace, 'workspace-environment-test-'))
@@ -177,10 +172,10 @@ async function open(
     },
     handoff: null,
     shellRoot: cwd,
-    browser: {
+    browser: () => ({
       port: () => assert.fail('catalog discovery must not operate the browser'),
       environment: () => ({}),
-    },
+    }),
     model,
     dataDir: join(work, 'state'),
     signal: new AbortController().signal,
@@ -263,29 +258,7 @@ test('仅安装 MarkItDown 后，真实转换器可读取文件', {
 test('官方 Office 代次从会话生成和预览真实文件并在换代后拒绝旧绑定', {
   timeout: 120_000,
 }, async (t) => {
-  if (!process.versions.electron) {
-    const application = await mkdtemp(join(directory, 'office-electron-'))
-    await mkdir(join(application, 'resources'))
-    await mkdir(join(application, 'user-data'))
-    await copyFile(
-      join(root, 'resources/office-utility.cjs'),
-      join(application, 'resources/office-utility.cjs')
-    )
-    const entry = join(application, 'main.mjs')
-    await copyFile(join(import.meta.dirname, 'fixtures/office-workspace-main.mjs'), entry)
-    const electron = createRequire(import.meta.url)('electron')
-    const env = { ...process.env, VELAROS_OFFICE_TEST_NODE: process.execPath }
-    delete env.ELECTRON_RUN_AS_NODE
-    delete env.NODE_TEST_CONTEXT
-    const options = process.platform === 'linux' ? ['--ozone-platform=headless'] : []
-    const { stdout } = await promisify(execFile)(
-      electron,
-      [entry, import.meta.filename, t.name, ...options],
-      { cwd: root, env, timeout: 110_000 }
-    )
-    assert.match(stdout, /OFFICE_WORKSPACE_VERIFIED/u)
-    return
-  }
+  if (!electronCase) return runOfficeCase(directory, import.meta.filename, t.name)
   const converting = Promise.withResolvers()
   const { handle, features, cwd } = await open(t, false, false, ['office'], (shell) => ({
     ...shell,

@@ -1,25 +1,18 @@
 import type { ActRunEvent, AgentJob } from '@velaros-ai/velaros/agent'
-import type { ActAgentSummary, ActTurnTrace } from '@velaros-ai/velaros/contracts'
-import { isNull, isPlainObject, isString, Log } from '@velaros-ai/velaros/core'
-import { AppError } from '@velaros-ai/velaros/core/error'
+import type { ActTurnTrace } from '@velaros-ai/velaros/contracts'
+import { isPlainObject, isString, Log } from '@velaros-ai/velaros/core'
 
-import {
-  type ConversationAgentProjection,
-  type ConversationAgentStatus,
-  ConversationAgentTextMaxChars,
-} from '../../../shared/conversation/ConversationAgent'
+import { type ConversationAgentProjection } from '../../../shared/conversation/ConversationAgent'
 import type { ConversationWorkspaceHandle } from '../../domain/types/ConversationTypes'
 
 import { ConversationAgentTranscript } from './ConversationAgentTranscript'
 
-const StatusBySummary = {
-  running: 'running',
-  waiting: 'awaiting_input',
-  completed: 'completed',
-  failed: 'failed',
-  cancelled: 'aborted',
-  interrupted: 'aborted',
-} as const satisfies Record<ActAgentSummary['status'], ConversationAgentStatus>
+import {
+  agentCards,
+  isActive,
+  pendingAgentTurns,
+  refreshAgentThreads,
+} from './ConversationAgentTrace'
 
 type AgentContent = Omit<ConversationAgentProjection, 'startedAt' | 'updatedAt'>
 type AgentContentUpdate = Omit<AgentContent, 'phase' | 'activity'> &
@@ -109,26 +102,11 @@ export class ConversationAgentBoard {
         Log.tag('ConversationAgents').debug('无法恢复父任务回复', { error })
       }
     }
-    const seen = new Map<string, number>()
-    for (const agent of trace.agents) {
+    for (const { agent, content } of agentCards(trace, anchorOf)) {
       const personName = this.personName(agent.profile)
-      const key = `${agent.executionId}:${agent.id}`
-      const count = seen.get(key) ?? 0
-      seen.set(key, count + 1)
       this.publish(
         trace.turnId,
-        {
-          id: `conversation:agent:${key}:${count}`,
-          agentId: agent.id,
-          anchorId: anchorOf(agent.executionId),
-          ...(agent.title ? { title: agent.title } : {}),
-          task: agent.task.slice(0, ConversationAgentTextMaxChars),
-          profile: agent.profile,
-          ...(personName ? { personName } : {}),
-          status: StatusBySummary[agent.status],
-          answer: agent.answer.slice(0, ConversationAgentTextMaxChars),
-          error: agent.error,
-        },
+        { ...content, ...(personName ? { personName } : {}) },
         agent.sessionId,
         agent.startedAt
       )
@@ -137,56 +115,30 @@ export class ConversationAgentBoard {
 
   /** 只读已登记的子会话；关闭后仍读最后一次持久结果，不丢执行卡和正文。 */
   public async refresh(read: ConversationWorkspaceHandle['trace']): Promise<void> {
-    for (const thread of this.threads.values()) {
-      if (thread.settled) continue
-      let after = thread.after
-      let latest = after
-      let pending = Number.MAX_SAFE_INTEGER
-      try {
-        for (;;) {
-          const page = await read({
-            sessionId: thread.sessionId,
-            after,
-            limit: 32,
-            fullContent: true,
-            activityLimit: 1,
-          })
-          this.replaying = true
-          try {
-            for (const trace of page.turns) {
-              thread.transcript.trace(trace)
-              for (const [id, reply] of this.replies.get(thread.content.agentId ?? '') ?? [])
-                thread.transcript.reply(id, reply)
-              latest = Math.max(latest, trace.request.sequence - 1)
-              if (
-                trace.executions.some(
-                  (execution) => execution.status === 'queued' || execution.status === 'running'
-                )
-              )
-                pending = Math.min(pending, trace.request.sequence - 1)
-            }
-            if (isNull(page.nextAfter) && !isActive(thread.content.status))
-              thread.transcript.settle()
-          } finally {
-            this.replaying = false
+    await refreshAgentThreads(
+      this.threads.values(),
+      read,
+      (thread, turns, terminal) => {
+        this.replaying = true
+        try {
+          for (const trace of turns) {
+            thread.transcript.trace(trace)
+            for (const [id, reply] of this.replies.get(thread.content.agentId ?? '') ?? [])
+              thread.transcript.reply(id, reply)
           }
-          if (isNull(page.nextAfter)) break
-          if (page.nextAfter <= after)
-            throw new AppError('PROTOCOL', 'Child transcript pagination did not advance')
-          after = page.nextAfter
+          if (terminal) thread.transcript.settle()
+        } finally {
+          this.replaying = false
         }
-      } finally {
-        // 一次恢复只发最终快照；后续页读取失败或被取消，已经读到的内容也不能丢失。
+      },
+      (thread) => {
         this.publish(
           thread.turnId,
           { ...thread.content, activity: thread.transcript.snapshot() },
           thread.sessionId
         )
       }
-      // 读取与发布都成功后才推进；下发失败仍可重读，不能把未交付的终态当作已收束。
-      thread.settled = !isActive(thread.content.status)
-      thread.after = Math.min(latest, pending)
-    }
+    )
   }
 
   /**
@@ -194,10 +146,7 @@ export class ConversationAgentBoard {
    * 线程跟着收束，不用等到运行收尾。
    */
   public pendingTurns(): string[] {
-    const turns = new Set<string>()
-    for (const { content, turnId } of this.threads.values())
-      if (isActive(content.status)) turns.add(turnId)
-    return [...turns]
+    return pendingAgentTurns(this.threads.values())
   }
 
   /** 运行结束：还没收束的子任务随运行一起收掉，不会再有结果。 */
@@ -246,8 +195,4 @@ export class ConversationAgentBoard {
         after: 0,
       })
   }
-}
-
-function isActive(status: ConversationAgentStatus): boolean {
-  return status === 'running' || status === 'awaiting_input'
 }

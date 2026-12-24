@@ -357,4 +357,4 @@ done
 
 ### 宿主资源快照
 
-Desktop 和 ADE 的官方归档解包、更新缓存、网络探测和 macOS 核心包组装共用 Platform 的 `scripts/release/host-resources`。在 Platform 仓运行 `node scripts/release/host-resources.mjs --check <Desktop 根目录> <ADE 根目录>` 核对两端。修改源文件后用 `--write` 更新快照，分别运行两个产品的归档和更新测试。产品自行决定允许安装的版本、介质和首装规格。构建和运行无需相邻仓库。
+Desktop 和 ADE 的归档解包、更新源与重试、macOS 核心包、Windows 更新协议和换包脚本、Agent 解释器与会话投影共用 Platform 的 `scripts/release/host-resources`。在 Platform 仓运行 `node scripts/release/host-resources.mjs --check <Desktop 根目录> <ADE 根目录>` 核对两端。修改源文件后用 `--write` 更新快照，核对两端 resources/host-runtime.json 的 revision，再运行 HostRuntime.test.ts 及受影响的产品测试。产品自行决定允许安装的版本、介质和首装规格。构建和运行无需相邻仓库。

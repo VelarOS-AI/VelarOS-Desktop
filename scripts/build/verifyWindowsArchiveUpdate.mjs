@@ -145,6 +145,7 @@ try {
     bundle: true,
     platform: 'node',
     format: 'cjs',
+    define: { 'import.meta.url': '__filename' },
     external: ['electron'],
   })
   await rm(join(installed, 'resources/app.asar'))
@@ -180,10 +181,10 @@ try {
       assert.equal(currentReceipt, receipt)
       result = JSON.parse(await readFile(receipt, 'utf8'))
       assert.equal(result.schema, 1)
-      assert.equal(result.jobId, basename(result.helperDirectory))
-      assert.equal(names[0], `${result.jobId}.json`)
+      assert.equal('velaros-update-helper-' + result.jobId, basename(result.helperDirectory))
+      assert.equal(names[0], basename(result.helperDirectory) + '.json')
       assert.equal(dirname(result.helperDirectory), resolve(tmpdir()))
-      assert.match(result.jobId, /^velaros-update-helper-[\w-]+$/u)
+      assert.match(result.jobId, /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/iu)
       assert.equal(dirname(result.workRoot), root)
       assert.match(basename(result.workRoot), /^\.velaros-update-[\w-]+$/u)
       if (result.workerExited === true) break
@@ -199,8 +200,9 @@ try {
   assert.equal(job.pid, child.pid)
   assert.equal(job.workRoot, result.workRoot)
   assert.equal(job.version, info.version)
-  assert.equal(result.error, null, JSON.stringify(result))
-  assert.equal(result.installedVersion, info.version)
+  assert.equal(result.error, '', JSON.stringify(result))
+  assert.equal(result.success, true)
+  assert.equal(result.version, info.version)
   completedUpdate = { ...result, receipt }
   assert.equal(
     await hash(join(installed, info.executable)),

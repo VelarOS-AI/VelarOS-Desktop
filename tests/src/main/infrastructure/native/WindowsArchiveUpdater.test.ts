@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import { watch } from 'node:fs'
 import * as files from 'node:fs/promises'
@@ -68,8 +69,10 @@ const { WindowsArchiveUpdater } = await import('@main/infrastructure/native/Wind
 test('cleanup consumes only matching terminal jobs and retries both resources after a failure', async () => {
   const temporaryRoot = await files.realpath(tmpdir())
   const root = await files.mkdtemp(join(temporaryRoot, 'velaros-update-receipt-'))
-  const helperDirectory = await files.mkdtemp(join(temporaryRoot, 'velaros-update-helper-'))
-  workRoot = join(root, '.velaros-update-fixture')
+  const jobId = randomUUID()
+  const helperDirectory = join(temporaryRoot, 'velaros-update-helper-' + jobId)
+  await files.mkdir(helperDirectory)
+  workRoot = join(root, '.velaros-update-' + jobId)
   const userDataDirectory = join(root, 'profile')
   const receipt = join(
     userDataDirectory,
@@ -78,12 +81,14 @@ test('cleanup consumes only matching terminal jobs and retries both resources af
   )
   const cleanupReceipt = {
     schema: 1,
-    jobId: basename(helperDirectory),
+    jobId: basename(helperDirectory).slice('velaros-update-helper-'.length),
     workerExited: true,
     workRoot,
     helperDirectory,
-    installedVersion: '1.0.1',
-    error: null,
+    version: '1.0.1',
+    success: true,
+    cancelled: false,
+    error: '',
   }
   const savedReceipt = JSON.stringify(cleanupReceipt)
   let retirementBlocked = Promise.withResolvers<void>()
@@ -119,7 +124,7 @@ test('cleanup consumes only matching terminal jobs and retries both resources af
       userDataDirectory,
       dataRoot: join(root, '项目 数据'),
     }
-    const failedReceipt = JSON.stringify({ ...cleanupReceipt, installedVersion: null })
+    const failedReceipt = JSON.stringify({ ...cleanupReceipt, success: false })
     await files.writeFile(receipt, failedReceipt)
     new WindowsArchiveUpdater(options)
     await retirementBlocked.promise
@@ -266,12 +271,14 @@ test('early preparation failure keeps the parent-owned work root without prepare
     await cleanupFailed.promise
     assert.deepEqual(JSON.parse(await files.readFile(record, 'utf8')), {
       schema: 1,
-      jobId: basename(helperDirectory),
+      jobId: basename(helperDirectory).slice('velaros-update-helper-'.length),
       workerExited: true,
       helperDirectory,
       workRoot,
-      installedVersion: null,
-      error: null,
+      version: '1.0.1',
+      success: false,
+      cancelled: true,
+      error: '',
     })
     assert.equal(
       await files.readFile(join(workRoot, 'next/partial.bin'), 'utf8'),
@@ -415,12 +422,14 @@ test('failed arm waits for a real helper close, preserves its error and rollback
     )
     assert.deepEqual(JSON.parse(await files.readFile(record, 'utf8')), {
       schema: 1,
-      jobId: basename(helperDirectory),
+      jobId: basename(helperDirectory).slice('velaros-update-helper-'.length),
       workerExited: true,
       helperDirectory,
       workRoot: candidateRoot,
-      installedVersion: null,
-      error: null,
+      version: '1.0.1',
+      success: false,
+      cancelled: true,
+      error: '',
     })
     assert.equal(
       JSON.parse(await files.readFile(join(helperDirectory, 'prepared.json'), 'utf8')).workRoot,

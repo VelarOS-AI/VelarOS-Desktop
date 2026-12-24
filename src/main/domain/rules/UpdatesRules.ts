@@ -12,22 +12,7 @@ import type {
   ResolvedSoftwareReleaseCatalog,
 } from '../types/UpdatesTypes'
 
-/** 当前安装平台要求的更新元数据与包格式。 */
-export function expectedUpdateFiles(platform: string): Nullable<{
-  readonly metadata: string
-  readonly packageFormat: string
-}> {
-  switch (platform) {
-    case 'darwin':
-      return { metadata: 'latest-mac.yml', packageFormat: 'zip' }
-    case 'win32':
-      return { metadata: 'latest.yml', packageFormat: 'zip' }
-    case 'linux':
-      return { metadata: 'latest-linux.yml', packageFormat: 'appimage' }
-    default:
-      return null
-  }
-}
+import { expectedUpdateFiles } from './UpdateFormats'
 
 /** Cloud 的 current 已按请求规格分开。未声明规格的历史 Desktop 目录属于 Pro。 */
 export function releaseForProfile(
@@ -145,18 +130,6 @@ export function recoveryAssetUrl(artifact: CurrentSoftwareReleaseArtifact): Null
 export function resolveDesktopUpdateChannel(value: unknown): DesktopUpdateChannel {
   if (value === 'stable' || value === 'canary') return value
   throw new AppError('VALIDATION', `Desktop 安装包包含无效更新通道：${String(value)}`)
-}
-
-/** 更新源响应使用的媒体类型。 */
-export function releaseContentType(artifact: CurrentSoftwareReleaseArtifact): string {
-  switch (artifact.format) {
-    case 'yml':
-      return 'text/yaml; charset=utf-8'
-    case 'zip':
-      return 'application/zip'
-    default:
-      return 'application/octet-stream'
-  }
 }
 
 export const UpdatesIpcRequestArgSchemas = {

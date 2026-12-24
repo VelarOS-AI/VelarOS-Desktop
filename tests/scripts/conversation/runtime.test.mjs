@@ -14,7 +14,7 @@ import { createServer } from 'node:http'
 import { homedir, tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { after, test } from 'node:test'
+import { after } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { Script } from 'node:vm'
 import { Worker } from 'node:worker_threads'
@@ -33,12 +33,18 @@ import { modelProviderRetry } from '@velaros-ai/velaros/model'
 import { nodeRuntimePackages } from '@velaros-ai/velaros/script'
 
 import { pythonExecutable } from '../../../scripts/build/pythonRuntime.mjs'
+import { electronCase, runOfficeCase, test } from './fixtures/officeCase.mjs'
 import { officialArchiveCatalog } from './fixtures/officialArchiveCatalog.mjs'
 
 const root = resolve(import.meta.dirname, '../../..')
 
 await mkdir(join(root, '.velaros/workspace'), { recursive: true })
-const build = await mkdtemp(join(root, '.velaros/workspace/platform-test-'))
+const build = await mkdtemp(
+  join(
+    electronCase ? resolve(process.argv[1], '..') : join(root, '.velaros/workspace'),
+    'platform-test-'
+  )
+)
 after(() => rm(build, { recursive: true, force: true }))
 const bundle = join(build, 'runtime.mjs')
 const result = spawnSync(
@@ -5147,6 +5153,7 @@ test('Desktop official Office and Computer Use follow Person capabilities and la
   timeout: 30000,
   skip: !process.env.VELAROS_TEST_OFFICIAL_ARCHIVES,
 }, async (t) => {
+  if (!electronCase) return runOfficeCase(build, import.meta.filename, t.name)
   const official = ['office', 'computeruse']
   const media = await mkdtemp(join(build, 'official-'))
   const catalog = await officialArchiveCatalog(root, media, official)
@@ -5332,7 +5339,7 @@ test('Desktop parent reply reaches the next child request once and projects inco
         frame,
         "import {ask} from 'velaros:interaction'; console.log(await ask({message:'child-question-unique-7391'}));"
       )
-    else if (JSON.parse(frame.dynamic.text).runtime.environment.parentTask) {
+    else if (frame.cacheKey === f.frames[1].cacheKey) {
       assert(JSON.stringify(frame).includes(marker), 'next child model request must contain reply')
       childRequests++
       text = done(frame, 'Child received parent reply.')
@@ -5344,6 +5351,8 @@ test('Desktop parent reply reaches the next child request once and projects inco
   await run.accepted
   await run.completed
   assert.equal(f.events.at(-1).payload.kind, 'done')
+  assert.ok(JSON.parse(f.frames[1].dynamic.text).runtime.environment.parentTask)
+  assert.notEqual(f.frames[1].cacheKey, f.frames[0].cacheKey)
   assert.equal(childRequests, 1)
   const activity =
     f.events.filter((event) => event.kind === 'conversation-agent').at(-1)?.payload.activity ?? []
@@ -5383,7 +5392,7 @@ test('Desktop parent send survives real execution and cold trace replay exactly 
           frame,
           "import {ask} from 'velaros:interaction'; console.log(await ask({message:'ready for parent send'}));"
         )
-      else if (JSON.parse(frame.dynamic.text).runtime.environment.parentTask) {
+      else if (frame.cacheKey === f.frames[1].cacheKey) {
         assert(JSON.stringify(frame).includes(marker), 'next child model request must contain send')
         childReceived++
         text = done(frame, 'Child consumed send.')
@@ -5405,6 +5414,8 @@ test('Desktop parent send survives real execution and cold trace replay exactly 
   await run.accepted
   await run.completed
   assert.equal(f.events.at(-1).payload.kind, 'done')
+  assert.ok(JSON.parse(f.frames[1].dynamic.text).runtime.environment.parentTask)
+  assert.notEqual(f.frames[1].cacheKey, f.frames[0].cacheKey)
   assert(childReceived > 0, 'a child model request must consume the parent input')
   const live = f.events.filter((e) => e.kind === 'conversation-agent').at(-1).payload
   const sends = (activity) =>
@@ -6672,6 +6683,7 @@ test('Feature approval installs Python and Office in one active submit', {
   skip: !process.env.VELAROS_TEST_OFFICIAL_ARCHIVES,
   timeout: 120000,
 }, async (t) => {
+  if (!electronCase) return runOfficeCase(build, import.meta.filename, t.name)
   const f = await fixture(
     t,
     async function* (input, _signal, call) {

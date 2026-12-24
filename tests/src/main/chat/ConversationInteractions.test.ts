@@ -8,9 +8,9 @@ import {
   interactionKind,
   interactionView,
   LoginConfirmation,
-  pendingSnapshot,
   platformAnswer,
 } from '@main/application/runtime/ConversationInteractions'
+import { pendingSnapshot } from '@main/application/runtime/ConversationPendingSnapshot'
 
 const choice = {
   id: 'ask-1',

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFile, spawn } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import {
   copyFile,
@@ -32,7 +32,10 @@ async function fixture(t, overrides = {}) {
   t.after(() => rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }))
   const appDir = join(root, 'Installed App')
   const userDataDir = join(root, 'User Data')
-  const helper = join(root, 'velaros-update-helper-fixture')
+  const jobId = randomUUID()
+  const helper = join(root, 'velaros-update-helper-' + jobId)
+  const workRoot = join(root, '.velaros-update-' + jobId)
+  await mkdir(workRoot)
   await Promise.all([
     mkdir(join(appDir, 'resources'), { recursive: true }),
     mkdir(join(appDir, 'data'), { recursive: true }),
@@ -72,7 +75,10 @@ async function fixture(t, overrides = {}) {
   await writeFile(archive, await zip.generateAsync({ type: 'nodebuffer' }))
   const job = {
     appDir,
-    workRoot: await mkdtemp(join(root, '.velaros-update-')),
+    schema: 1,
+    jobId,
+    workRoot,
+    helperDirectory: helper,
     userDataDir,
     dataRoot: join(root, '项目 数据'),
     archive,
@@ -124,6 +130,17 @@ test('an installation with the old uninstaller requires Setup before archive upd
   assert.equal(await readFile(join(job.appDir, 'data', 'history.json'), 'utf8'), 'installed data')
 })
 
+test('preparation rejects a foreign helper and preserves an existing stage', async (t) => {
+  const { job, helper } = await fixture(t)
+  await assert.rejects(prepare(job, job.userDataDir), /Invalid Windows update job/u)
+  const stage = join(job.workRoot, 'next')
+  await mkdir(stage)
+  const existing = join(stage, 'previous-stage.txt')
+  await writeFile(existing, 'keep')
+  await assert.rejects(prepare(job, helper), { code: 'EEXIST' })
+  assert.equal(await readFile(existing, 'utf8'), 'keep')
+})
+
 test('rejects corrupt archives, wrong product and wrong version', async (t) => {
   const first = await fixture(t)
   await assert.rejects(
@@ -138,7 +155,7 @@ test('rejects corrupt archives, wrong product and wrong version', async (t) => {
   )
   await assert.rejects(
     prepare({ ...first.job, workRoot: linkedWorkRoot }, first.helper),
-    /work directory must be a real directory/u
+    /Invalid Windows update job/u
   )
   await assert.rejects(
     prepare({ ...first.job, sha512: Buffer.alloc(64).toString('base64') }, first.helper),
@@ -147,16 +164,10 @@ test('rejects corrupt archives, wrong product and wrong version', async (t) => {
   assert.deepEqual(await readdir(first.job.workRoot), [])
   const wrong = await fixture(t, { appId: 'another.product' })
   await assert.rejects(prepare(wrong.job, wrong.helper), /different application/u)
-  assert.equal(
-    await readFile(join(wrong.job.workRoot, 'next', wrong.job.executable), 'utf8'),
-    'new exe'
-  )
+  assert.deepEqual(await readdir(wrong.job.workRoot), [])
   const version = await fixture(t, { version: '9.0.0' })
   await assert.rejects(prepare(version.job, version.helper), /version mismatch/u)
-  assert.equal(
-    await readFile(join(version.job.workRoot, 'next', version.job.executable), 'utf8'),
-    'new exe'
-  )
+  assert.deepEqual(await readdir(version.job.workRoot), [])
   const prepared = await prepare(first.job, first.helper)
   assert.equal(prepared.workRoot, first.job.workRoot)
   assert(prepared.files.some(([name]) => name === 'resources/app.asar'))
@@ -281,19 +292,20 @@ for (const mode of ['install', 'tamper', 'cancel']) {
     })
     const waiting = new AbortController()
     const ready = await Promise.race([
-      whenWritten(join(helper, 'ready.json'), 6_000, waiting.signal),
+      whenWritten(join(helper, 'observer-ready-' + job.jobId + '.json'), 6_000, waiting.signal),
       watcherClosed.then(([code, signal]) =>
         assert.fail(`Assistant exited before readiness (${code}, ${signal}): ${output}`)
       ),
     ]).finally(() => waiting.abort())
-    assert.equal(ready.pid, watcher.pid)
+    assert.equal(ready.jobId, job.jobId)
+    assert.equal(ready.workerPid, watcher.pid)
     assert.equal(await digest(application, 'sha256', 'hex'), original)
     if (mode === 'tamper')
       await writeFile(join(prepared.workRoot, 'next/resources/app.asar'), 'changed')
     if (mode === 'cancel') {
       await writeFile(
         join(helper, 'control.json'),
-        JSON.stringify({ action: mode, restart: false })
+        JSON.stringify({ jobId: job.jobId, action: mode, restart: false })
       )
       assert.deepEqual(await watcherClosed, [0, null], output)
       assert.equal(await digest(application, 'sha256', 'hex'), original)
@@ -309,11 +321,12 @@ for (const mode of ['install', 'tamper', 'cancel']) {
     assert.equal(receipt.helperPid, watcher.pid)
     if (mode === 'tamper') {
       assert.match(receipt.error, /modified/u)
-      assert.equal(receipt.installedVersion, null)
+      assert.equal(receipt.success, false)
       assert.equal(await digest(application, 'sha256', 'hex'), original)
     } else {
-      assert.equal(receipt.error, null)
-      assert.equal(receipt.installedVersion, job.version)
+      assert.equal(receipt.error, '')
+      assert.equal(receipt.success, true)
+      assert.equal(receipt.version, job.version)
       assert.equal(await readFile(application, 'utf8'), 'new exe')
       assert.equal(await readFile(join(job.appDir, 'user-note.txt'), 'utf8'), 'keep this')
       assert.equal(

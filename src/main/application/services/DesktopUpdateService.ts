@@ -8,17 +8,13 @@ import { gt, prerelease, valid } from 'semver'
 
 import { isEmpty, Log, optionalWhen } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
-import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import { userFacingError } from '@shared/UserFacingError'
 
 import { selectCoreMetadata } from '../../domain/rules/CoreUpdateMetadata'
 import type { CoreUpdateReuseEntry } from '../../domain/rules/CoreUpdateReuse'
-import {
-  expectedUpdateFiles,
-  releaseForProfile,
-  validateReleaseCatalog,
-} from '../../domain/rules/UpdatesRules'
+import { expectedUpdateFiles } from '../../domain/rules/UpdateFormats'
+import { releaseForProfile, validateReleaseCatalog } from '../../domain/rules/UpdatesRules'
 import type {
   CurrentSoftwareReleaseArtifact,
   DesktopUpdateListener,
@@ -27,6 +23,7 @@ import type {
   ResolvedSoftwareReleaseCatalog,
   SoftwareReleaseDownload,
 } from '../../domain/types/UpdatesTypes'
+import { downloadReleaseArtifact } from './UpdateTransfer'
 import type { UpdateDownloadCache } from '../../infrastructure/storage/UpdateDownloadCache'
 
 import { ReleaseFeedServer } from './ReleaseFeedServer'
@@ -100,9 +97,6 @@ interface DesktopUpdater
     listener: DesktopUpdaterEvents[Event]
   ): void
 }
-
-const DownloadRetryLimit = 3
-const DownloadRetryDelayMs = 1000
 
 /** 主进程唯一的更新状态机，借用组合根提供的 Electron 更新器。 */
 export interface DesktopUpdateServiceApi {
@@ -332,7 +326,7 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
     if (this.options.downloadCache && this.#releases) {
       if (!this.#selectedArtifact)
         throw new AppError('SECURITY', 'Update metadata does not select an admitted package.')
-      await this.#cacheArtifactWithRetries(this.#selectedArtifact, signal)
+      await this.#cacheArtifact(this.#selectedArtifact, signal)
       if (this.#core && !(await this.#canInstallCore())) return false
       this.#installingCached = true
       this.#setState({ ...this.#state, phase: 'preparing', bytesPerSecond: 0 })
@@ -348,49 +342,15 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
     }
   }
 
-  async #cacheArtifactWithRetries(
-    artifact: CurrentSoftwareReleaseArtifact,
-    signal: AbortSignal
-  ): Promise<void> {
-    for (let attempt = 0; ; attempt += 1) {
-      signal.throwIfAborted()
-      this.#setState({ ...this.#state, phase: 'downloading', retryAttempt: undefined })
-      try {
-        await this.#cacheArtifact(artifact, signal)
-        return
-      } catch (error) {
-        if (
-          signal.aborted ||
-          !(error instanceof AppError) ||
-          error.code !== 'NETWORK' ||
-          attempt >= DownloadRetryLimit
-        )
-          throw error
-        this.#log.caught('update download interrupted; resuming cached bytes', error)
-        this.#setState({
-          ...this.#state,
-          phase: 'retrying',
-          retryAttempt: attempt + 1,
-          bytesPerSecond: 0,
-        })
-        await TimerScope.sleep(DownloadRetryDelayMs * 2 ** attempt, {
-          signal,
-          label: 'DesktopUpdate.retry',
-        })
-      }
-    }
-  }
-
   async #cacheArtifact(
     artifact: CurrentSoftwareReleaseArtifact,
     signal: AbortSignal
   ): Promise<void> {
     const releases = this.#releases!
-    const started = Date.now()
-    let initialBytes: Nullable<number> = null
-    const path = await this.options.downloadCache!.download(
+    const path = await downloadReleaseArtifact({
+      cache: this.options.downloadCache!,
       artifact,
-      (init) =>
+      fetchArtifact: (init) =>
         this.options.releases.fetchSoftwareReleaseArtifact(
           {
             baseUrl: releases.baseUrl,
@@ -399,20 +359,10 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
           init
         ),
       signal,
-      (transferred) => {
-        initialBytes ??= transferred
-        this.#handleDownloadProgress({
-          total: artifact.sizeBytes,
-          transferred,
-          percent: (transferred / artifact.sizeBytes) * 100,
-          delta: 0,
-          bytesPerSecond: Math.round(
-            ((transferred - initialBytes) * 1000) / Math.max(1, Date.now() - started)
-          ),
-        })
-      },
-      this.#core?.fileName === artifact.fileName ? this.#core.reuse : undefined
-    )
+      progress: this.#handleDownloadProgress,
+      reuse: this.#core?.fileName === artifact.fileName ? this.#core.reuse : undefined,
+      transition: (state) => this.#setState({ ...this.#state, ...state }),
+    })
     this.#cached.set(artifact.fileName, path)
   }
 
