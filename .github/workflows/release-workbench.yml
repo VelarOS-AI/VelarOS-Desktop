@@ -337,7 +337,11 @@ jobs:
         if: steps.reuse.outputs.available != 'true'
         run: |
           if [ "$RUNNER_OS" != macOS ]; then export CSC_IDENTITY_AUTO_DISCOVERY=false; fi
-          bun run "package:$PACKAGE_TARGET" -- "--$PACKAGE_ARCH"
+          if node -e 'process.exit(require("./package.json").scripts["package:split"] ? 0 : 1)'; then
+            bun run package:split -- "--$PACKAGE_ARCH"
+          else
+            bun run "package:$PACKAGE_TARGET" -- "--$PACKAGE_ARCH"
+          fi
       - name: Verify Windows archive update and rollback
         if: runner.os == 'Windows' && steps.reuse.outputs.available != 'true'
         run: |
