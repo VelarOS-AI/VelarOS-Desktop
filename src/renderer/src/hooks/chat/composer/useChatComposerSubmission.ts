@@ -31,7 +31,7 @@ interface SubmitComposerDraftInput {
   isGuidance?: boolean
   thinkingDepth: ReasoningLevel
   goalMode: boolean
-
+  planMode?: boolean
   virtualPasteReferences: readonly ChatVirtualPasteReference[]
 }
 
@@ -159,7 +159,7 @@ export function createChatComposerSubmission({
     thinkingDepth,
     features,
     goalMode,
-
+    planMode,
     virtualPasteReferences,
   }: SubmitComposerDraftInput): Promise<boolean> => {
     if (!isCurrentSession()) return false
@@ -200,7 +200,7 @@ export function createChatComposerSubmission({
       thinkingDepth,
       features,
       goalMode,
-
+      ...(planMode ? { planMode } : {}),
       isGuidance,
     }
     if (

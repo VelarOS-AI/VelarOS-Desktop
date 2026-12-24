@@ -258,7 +258,7 @@ void test('输入草稿及设置经冷恢复按会话独立保留，迟到水合
     thinkingDepth: 'high' as const,
     showThinkingProcess: false,
     goalMode: true,
-
+    planMode: true,
     selection: { start: 2, end: 3 },
     virtualPasteReferences: [],
   }

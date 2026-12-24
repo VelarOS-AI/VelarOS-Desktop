@@ -30,7 +30,7 @@ interface ComposerDraftState {
   showThinkingProcess: boolean
   /** 执行模式轴：目标 / 计划各一格。 */
   goalMode: boolean
-
+  planMode: boolean
   selection: Nullable<ChatInputSelectionRange>
   virtualPasteReferences: ChatVirtualPasteReference[]
 }
@@ -41,7 +41,7 @@ interface ComposerQueuedDraftLike {
   browserElementSelections?: readonly BrowserElementSelection[]
   thinkingDepth: ReasoningLevel
   goalMode: boolean
-
+  planMode?: boolean
   virtualPasteReferences?: readonly ChatVirtualPasteReference[]
   value: string
 }
@@ -66,7 +66,7 @@ interface UseChatComposerDraftStateReturn {
   setThinkingDepth: (depth: ReasoningLevel) => void
   setShowThinkingProcess: (visible: boolean) => void
   setGoalMode: (enabled: boolean) => void
-
+  setPlanMode: (enabled: boolean) => void
   setSelection: (selection: ChatInputSelectionRange) => void
   setVirtualPasteReferences: (references: ChatVirtualPasteReference[]) => void
 }
@@ -126,7 +126,7 @@ function createEmptyComposerDraftState(input: { goalMode?: boolean } = {}): Comp
     thinkingDepth: 'high',
     showThinkingProcess: false,
     goalMode: isTrue(input.goalMode),
-
+    planMode: false,
     selection: null,
     virtualPasteReferences: [],
   }
@@ -150,6 +150,7 @@ function normalizeComposerDraftState(draft: ComposerDraftState): ComposerDraftSt
   return {
     ...cleanComposerFeatures(draft),
     input,
+    planMode: isTrue(draft.planMode),
     browserElementSelections: normalizeBrowserElementSelections(draft.browserElementSelections),
     selection: normalizeComposerDraftSelection(draft.selection, input.length),
   }
@@ -286,7 +287,7 @@ export function useChatComposerDraftState({
         virtualPasteReferences: [...(item.virtualPasteReferences ?? [])],
         thinkingDepth: item.thinkingDepth,
         goalMode: item.goalMode,
-
+        planMode: isTrue(item.planMode),
         selection: { start: item.value.length, end: item.value.length },
       })
       return true
@@ -331,6 +332,12 @@ export function useChatComposerDraftState({
     },
     [setDraft]
   )
+  const setPlanMode = useCallback(
+    (planMode: boolean): void => {
+      setDraft({ planMode })
+    },
+    [setDraft]
+  )
   const setSelection = useCallback(
     (selection: ChatInputSelectionRange): void => {
       setDraft({ selection })
@@ -359,7 +366,7 @@ export function useChatComposerDraftState({
     setThinkingDepth,
     setShowThinkingProcess,
     setGoalMode,
-
+    setPlanMode,
     setSelection,
     setVirtualPasteReferences,
   }

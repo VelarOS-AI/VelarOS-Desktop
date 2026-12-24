@@ -48,6 +48,7 @@ export function composeDesktopInstructionManifest(
   audience: DesktopInstructionAudience = 'main'
 ): DesktopInstructionManifest {
   const language = options.locale === 'en-US' ? 'English' : '简体中文'
+  const planEnabled = audience === 'main' && options.executionModes?.includes('plan') === true
   const blocks = [
     block({
       id: 'desktop.identity',
@@ -82,6 +83,15 @@ export function composeDesktopInstructionManifest(
         ? 'goal mode selected'
         : 'goal mode not selected',
       text: '当前启用目标模式：持续推进活动目标并核验结果；达成时按当前执行协议的完成工具合同提交答复与完成依据，受阻时按需查询目标能力，记录阻碍和实际依据。',
+    }),
+    block({
+      id: 'desktop.mode.plan',
+      audience,
+      enabled: planEnabled,
+      enabledReason: planEnabled
+        ? 'plan mode selected for the main task'
+        : 'plan mode inactive for this audience',
+      text: '当前启用计划模式：先用执行选项 plan 创建可见的任务步骤，再开始执行。随进展更新步骤状态，核验结果后标记完成。',
     }),
   ]
   const enabled = blocks.filter((item) => item.enabled)

@@ -79,6 +79,19 @@ function fixture(
   return { session, calls, send }
 }
 
+void test('sends plan and goal as execution modes without selecting a Feature', async () => {
+  const requests: ChatSendRequest[] = []
+  const f = fixture({
+    sendRequest: async (request) => {
+      requests.push(request)
+    },
+  })
+
+  assert.equal(await f.send(submission({ goalMode: true, planMode: true })), true)
+  assert.deepEqual(requests[0]?.executionModes, ['goal', 'plan'])
+  assert.equal(requests[0]?.features, undefined)
+})
+
 void test('sending from the welcome page materializes its placeholder instead of choosing another folder', async () => {
   const f = fixture()
   const previous = getChatState().sessions[0]!

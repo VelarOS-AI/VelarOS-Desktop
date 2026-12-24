@@ -80,6 +80,7 @@ function fixture(active = false, supportsGuidance = true) {
 
 void test('运行中输入框发送默认排队，保留附件与模式且不提交引导', async () => {
   const f = fixture(true)
+  f.draft.planMode = true
   await createChatPageComposerDraftInteractions(f.options).handleSend()
   assert.equal(f.sent.length, 0)
   assert.equal(f.queued.length, 1)
@@ -87,6 +88,7 @@ void test('运行中输入框发送默认排队，保留附件与模式且不提
   assert.equal(f.queued[0].files[0], f.files[0])
   assert.equal(f.queued[0].thinkingDepth, f.draft.thinkingDepth)
   assert.equal(f.queued[0].goalMode, f.draft.goalMode)
+  assert.equal(f.queued[0].planMode, true)
   assert.deepEqual(f.queued[0].features, f.draft.features)
   assert.equal(f.clears, 1)
 })

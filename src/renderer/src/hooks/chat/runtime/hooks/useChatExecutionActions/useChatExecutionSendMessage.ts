@@ -299,7 +299,10 @@ export function createChatExecutionSendMessage(
         locale,
         provider: toOptionalProvider(currentSession.selectedProvider),
         // 执行模式轴出线形态：renderer 的两个布尔在这里投影成内核规范数组。
-        executionModes: normalizeExecutionModes([...(effectiveGoalMode ? ['goal'] : [])]),
+        executionModes: normalizeExecutionModes([
+          ...(effectiveGoalMode ? ['goal'] : []),
+          ...(submission.planMode ? ['plan'] : []),
+        ]),
         model: currentSession.selectedModel || undefined,
         ...(currentSession.selectedProvider && currentSession.selectedModel
           ? { requireExactModel: true }

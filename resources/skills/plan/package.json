@@ -1,8 +1,0 @@
-{
-  "name": "@velaros-ai/skill-plan",
-  "version": "1.0.0",
-  "description": "为本次任务创建可见计划，并在执行过程中更新进度。",
-  "agentSkill": {
-    "instructions": "SKILL.md"
-  }
-}

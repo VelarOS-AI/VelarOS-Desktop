@@ -16,7 +16,7 @@ interface ComposerDraftSlice {
   browserElementSelections: readonly BrowserElementSelection[]
   thinkingDepth: ReasoningLevel
   goalMode: boolean
-
+  planMode?: boolean
   virtualPasteReferences: readonly ChatVirtualPasteReference[]
 }
 
@@ -44,7 +44,7 @@ interface SubmitComposerDraftFn {
     isGuidance?: boolean
     thinkingDepth: ReasoningLevel
     goalMode: boolean
-
+    planMode?: boolean
     virtualPasteReferences: readonly ChatVirtualPasteReference[]
   }): Promise<boolean>
 }
@@ -97,6 +97,10 @@ export function createChatPageComposerDraftInteractions({
 
     // UI 的直接发送标记只跳过草稿队列，不跳过当前任务的引导通道。
     const guideImmediately = canGuideCurrentTask && nextDraft?.sendWithoutGuidance
+    const executionModes = {
+      goalMode: draft.goalMode,
+      ...(draft.planMode ? { planMode: true } : {}),
+    }
     if (canQueueComposerDraft && !guideImmediately) {
       queuedComposerDrafts.enqueueDraft({
         value: input,
@@ -105,7 +109,7 @@ export function createChatPageComposerDraftInteractions({
         virtualPasteReferences,
         thinkingDepth: draft.thinkingDepth,
         features: draft.features,
-        goalMode: draft.goalMode,
+        ...executionModes,
       })
       composerDraftLatest.current.clearMessageDraft()
       return
@@ -124,7 +128,7 @@ export function createChatPageComposerDraftInteractions({
         virtualPasteReferences,
         thinkingDepth: draft.thinkingDepth,
         features: draft.features,
-        goalMode: draft.goalMode,
+        ...executionModes,
       })
     } finally {
       onPendingPreflightDecisionSettled?.()
@@ -136,7 +140,7 @@ export function createChatPageComposerDraftInteractions({
           virtualPasteReferences,
           thinkingDepth: draft.thinkingDepth,
           features: draft.features,
-          goalMode: draft.goalMode,
+          ...executionModes,
         }
         // 后续输入归用户的新草稿；旧提交单独保留，等待用户明确重试。
         if (!submittedComposerDraft.restoreMessageDraftIfEmpty(retainedDraft))
@@ -157,6 +161,7 @@ export function createChatPageComposerDraftInteractions({
         thinkingDepth: item.thinkingDepth,
         features: item.features,
         goalMode: item.goalMode,
+        ...(item.planMode ? { planMode: true } : {}),
       })
     )
   }

@@ -138,6 +138,8 @@ export function buildChatPageComposerControl({
         ...execution,
         goalMode: draft.goalMode,
         onGoalModeChange: wiring.composerDraft.setGoalMode,
+        planMode: draft.planMode,
+        onPlanModeChange: wiring.composerDraft.setPlanMode,
       },
       thinkingDepth: {
         value: draft.thinkingDepth,
@@ -163,10 +165,6 @@ export function buildChatPageComposerControl({
               ].map(({ feature, generation }) => ({
                 id: generation,
                 label: feature.text.name,
-                slashCommand: optionalWhen(
-                  feature.builtin && feature.id === '@velaros-ai/skill-plan',
-                  'plan'
-                ),
                 builtIn: feature.builtin,
                 description: feature.text.description,
               })),

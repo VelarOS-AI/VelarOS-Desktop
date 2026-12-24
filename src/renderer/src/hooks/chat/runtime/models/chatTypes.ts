@@ -237,6 +237,7 @@ export interface ChatComposerSubmission {
   thinkingDepth?: ReasoningLevel
   /** 执行模式轴（缺席 = 回落会话粘性值）。 */
   goalMode?: boolean
+  planMode?: boolean
 }
 
 export interface QueuedChatSubmission {

@@ -51,7 +51,14 @@ void test('structured manifest identifies every enabled block and excludes speci
     assert.ok(block.enabledReason)
   }
   assert.doesNotMatch(manifest.text, /内联 JavaScript|浏览器 v 标志|共享页单人操作|子任务说明首行/)
-  assert(!manifest.blocks.some((block) => block.id === 'desktop.mode.plan'))
+  assert(!enabled.some((block) => block.id === 'desktop.mode.plan'))
+})
+
+void test('显式启用计划模式时只有主任务收到可见计划指令', () => {
+  const options = { executionModes: ['goal', 'plan'] as ['goal', 'plan'] }
+  assert.match(buildHostInstructions(options), /执行选项 plan 创建可见的任务步骤/)
+  for (const audience of ['worker', 'auxiliary'] as const)
+    assert.doesNotMatch(buildHostInstructions(options, audience), /当前启用计划模式/)
 })
 
 void test('worker manifest records the worker audience', () => {

@@ -1,9 +1,0 @@
-{
-  "schemaVersion": 1,
-  "id": "@velaros-ai/skill-plan",
-  "name": "计划",
-  "description": "为本次任务创建可见计划，并在执行过程中更新进度。",
-  "version": "1.0.0",
-  "instructions": "SKILL.md",
-  "source": "native"
-}

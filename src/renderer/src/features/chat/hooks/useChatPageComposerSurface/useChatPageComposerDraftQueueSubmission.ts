@@ -175,6 +175,7 @@ export function useChatPageComposerDraftQueueSubmission({
         thinkingDepth: draft.thinkingDepth,
         features: draft.features,
         goalMode: true,
+        planMode: draft.planMode,
       })
     } finally {
       clearPendingPreflightDecision()
@@ -191,7 +192,7 @@ export function useChatPageComposerDraftQueueSubmission({
         thinkingDepth: item.thinkingDepth,
         features: item.features,
         goalMode: item.goalMode,
-
+        planMode: item.planMode,
         virtualPasteReferences: item.virtualPasteReferences,
       })
   )
@@ -216,6 +217,7 @@ export function useChatPageComposerDraftQueueSubmission({
           thinkingDepth: draft.thinkingDepth,
           features: draft.features,
           goalMode: draft.goalMode,
+          planMode: draft.planMode,
         },
         delivery: isAwaitingInteraction || runtime.status === 'stopping' ? 'paused' : 'current',
         queue: queuedComposerDrafts,

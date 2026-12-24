@@ -25,7 +25,7 @@ export interface QueuedComposerDraft extends ChatInputQueuedDraft {
   browserElementSelections: BrowserElementSelection[]
   thinkingDepth: ReasoningLevel
   goalMode: boolean
-
+  planMode?: boolean
   virtualPasteReferences: ChatVirtualPasteReference[]
   createdAt: number
 }
@@ -37,7 +37,7 @@ export interface EnqueueQueuedComposerDraftInput {
   browserElementSelections: readonly BrowserElementSelection[]
   thinkingDepth: ReasoningLevel
   goalMode: boolean
-
+  planMode?: boolean
   virtualPasteReferences: readonly ChatVirtualPasteReference[]
 }
 
