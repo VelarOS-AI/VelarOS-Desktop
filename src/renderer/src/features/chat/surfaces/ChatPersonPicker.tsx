@@ -6,6 +6,12 @@ import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import { Log } from '@velaros-ai/velaros/core'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
+import {
+  DesktopFeatureIds,
+  visiblePersonCapabilities,
+} from '@/features/features/featureAvailability'
+import { featureCatalogStore } from '@/features/features/featureCatalogStore'
+import { useFeatureCatalog } from '@/features/features/useFeatureCatalog'
 import { PersonAvatar } from '@/features/people/PersonAvatar'
 import type { usePeople } from '@/features/people/usePeople'
 import { useChatAppShell } from '@/hooks/chat/runtime/hooks/useChat'
@@ -25,6 +31,8 @@ export default function ChatPersonPicker({
   const navigate = useNavigate()
   const message = useGlobalMessage()
   const { session, actions } = useChatAppShell()
+  const catalog = useFeatureCatalog()
+  const features = new Map(catalog.features.map((feature) => [feature.id, feature]))
   const instances = people.people ?? []
   const search = query.trim().toLocaleLowerCase(locale)
   const visiblePeople = instances.filter((person) =>
@@ -33,13 +41,14 @@ export default function ChatPersonPicker({
       person.specialty,
       person.description,
       ...person.tags,
-      ...person.configuration.capabilities,
+      ...visiblePersonCapabilities(person.configuration.capabilities, features),
     ]
       .join(' ')
       .toLocaleLowerCase(locale)
       .includes(search)
   )
   const choosePerson = (id: Nullable<string>): void => {
+    if (!featureCatalogStore.isEnabled(DesktopFeatureIds.people)) return
     try {
       actions.setSessionPersonId(id, session.currentSessionId)
       onClose()

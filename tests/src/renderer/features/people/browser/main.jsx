@@ -33,7 +33,24 @@ window.peopleProof = {
     if (method === 'listPeople' && heldReads.delete(method)) {
       return new Promise((resolve) => pending.push(() => resolve(Result.ok([]))))
     }
-    if (method === 'listPeople') return Promise.resolve(Result.ok([]))
+    if (method === 'listPeople') {
+      const template = ServerPersonTemplates[0]
+      return Promise.resolve(
+        Result.ok(
+          params.has('sample')
+            ? [
+                {
+                  ...template,
+                  templateId: template.id,
+                  name: '示例成员',
+                  createdAt: 1,
+                  configuration: { ...template.configuration, capabilities: ['sample-review'] },
+                },
+              ]
+            : []
+        )
+      )
+    }
     if (method === 'listImportedPersonTemplates') return Promise.resolve(Result.ok([...imported]))
     if (method === 'pickDirectory') return Promise.resolve(Result.ok('D:/test/local-workflows'))
     if (method === 'importPersonTemplate') {

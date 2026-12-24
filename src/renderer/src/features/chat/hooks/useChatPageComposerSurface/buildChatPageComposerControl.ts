@@ -81,6 +81,18 @@ export function buildChatPageComposerControl({
     const feature = enabledFeatures.find((item) => item.id === id)
     return feature ? [{ feature, generation }] : []
   })
+  const availableFeatures = [
+    ...enabledFeatures.flatMap((feature) =>
+      feature.generation ? [{ feature, generation: feature.generation }] : []
+    ),
+    // 已选的旧代次沿用同一能力的当前译名，提交时仍使用原代次。
+    ...selectedFeatures.filter(({ feature, generation }) => feature.generation !== generation),
+  ].map(({ feature, generation }) => ({
+    id: generation,
+    label: feature.text.name,
+    builtIn: feature.builtin,
+    description: feature.text.description,
+  }))
   const isRunActive = resolveChatPageComposerRunActive({
     isStreaming: wiring.isStreaming,
     runtime,
@@ -152,22 +164,9 @@ export function buildChatPageComposerControl({
         onChange: wiring.composerDraft.setShowThinkingProcess,
       },
       features: {
-        ...(featureCatalog
+        ...(featureCatalog && availableFeatures.length
           ? {
-              availableFeatures: [
-                ...enabledFeatures.flatMap((feature) =>
-                  feature.generation ? [{ feature, generation: feature.generation }] : []
-                ),
-                // 已选的旧代次沿用同一能力的当前译名，提交时仍使用原代次。
-                ...selectedFeatures.filter(
-                  ({ feature, generation }) => feature.generation !== generation
-                ),
-              ].map(({ feature, generation }) => ({
-                id: generation,
-                label: feature.text.name,
-                builtIn: feature.builtin,
-                description: feature.text.description,
-              })),
+              availableFeatures,
               selectedFeatureIds: selectedFeatures.map(({ generation }) => generation),
               onSelectedFeatureIdsChange: (ids: string[]) =>
                 wiring.composerDraft.setFeatures(

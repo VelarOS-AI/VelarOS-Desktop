@@ -29,6 +29,21 @@ describe('静态页表校验', () => {
   })
 })
 
+for (const [featureId, pageId] of [
+  ['people', 'teams'],
+  ['scheduled-tasks', 'tasks'],
+] as const) {
+  test(`停用 ${featureId} 时同时移除页面和侧栏入口`, () => {
+    const disabled = createPageRegistry([installedFeature(featureId, { enabled: false })], false)
+    expect(disabled.pathFor(pageId)).toBeUndefined()
+    expect(disabled.NavigationPages.some((page) => page.id === pageId)).toBe(false)
+    expect(disabled.PageDefinitions.some((page) => page.path === `/${pageId}`)).toBe(false)
+    const active = createPageRegistry([installedFeature(featureId)], false)
+    expect(active.pathFor(pageId)).toBe(`/${pageId}`)
+    expect(active.NavigationPages.some((page) => page.id === pageId)).toBe(true)
+  })
+}
+
 test('内置路由、侧栏与设置项按同一次目录投影，外部深链绑定安装代次', () => {
   const provider = installedFeature('@test/report', {
     delivery: 'external',

@@ -11,7 +11,7 @@ import {
   renderErrorSelfHealPort,
 } from '@/components/shell/RenderErrorBoundary'
 import type { NavigationPageId } from '@/pages/registry/pageTypes'
-import { hasEnabledFeature, DesktopFeatureIds } from '@/features/features/featureAvailability'
+import { bindingVisibility } from '@/features/features/featureAvailability'
 import { useFeatureCatalog } from '@/features/features/useFeatureCatalog'
 import { useChatStore } from '@/hooks/chat/runtime/models/chatStore'
 import { Sidebar } from '@/components/shell/Sidebar'
@@ -80,10 +80,8 @@ function MainApp(): ReactElement {
   const navigate = useNavigate()
   const { session } = useChatAppShell()
   const catalog = useFeatureCatalog()
-  const projectsEnabled = hasEnabledFeature(catalog.features, DesktopFeatureIds.project)
-  const hasBindingControls =
-    projectsEnabled || hasEnabledFeature(catalog.features, DesktopFeatureIds.people)
-  const resources = useExecutionResources(projectsEnabled)
+  const bindings = bindingVisibility(catalog.features)
+  const resources = useExecutionResources(bindings.project)
   const sessionHydrated = useChatStore((state) => state.diskSessionHydrated)
   const projectBound = !!resources.overview?.projectRoots.length
   const registry = useMemo(
@@ -134,7 +132,7 @@ function MainApp(): ReactElement {
   const routeContext: PageRouteContext = {
     featureRoute: {
       page: externalPage,
-      pending: catalog.loading || (projectsEnabled && (!sessionHydrated || resources.loading)),
+      pending: catalog.loading || (bindings.project && (!sessionHydrated || resources.loading)),
     },
     chat: {
       conversationVersion: session.conversationVersion,
@@ -184,7 +182,7 @@ function MainApp(): ReactElement {
                 session.hasConversation ? <ChatSessionTitle key={session.currentSessionId} /> : null
               }
               leftSlot={
-                hasBindingControls && (
+                bindings.any && (
                   <Suspense fallback={null}>
                     <LazyChatTopBarResources key={session.currentSessionId} resources={resources} />
                   </Suspense>

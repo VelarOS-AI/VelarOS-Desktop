@@ -94,18 +94,23 @@ test('split top-bar bindings and tools preserve browser access and file drafts',
       await bindPerson.waitFor()
       assert.equal(await bindings.getByRole('button').count(), 2)
       assert.equal(await browserButton.count(), 0)
-      const setBrowserFeature = (enabled) =>
-        page.evaluate((enabled) => {
-          const id = '@velaros-ai/skill-browser'
-          window.controlsProof.catalog.publish(
-            ['people', '@velaros-ai/skill-project', id].map((id) => ({
-              id,
-              installed: true,
-              enabled: id !== '@velaros-ai/skill-browser' || enabled,
-            })),
-            { kind: 'activation', id, enabled }
-          )
-        }, enabled)
+      const setFeature = (id, enabled) =>
+        page.evaluate(
+          ([id, enabled]) => {
+            window.controlsProof.catalog.publish(
+              ['people', '@velaros-ai/skill-project', '@velaros-ai/skill-browser', 'ui-review'].map(
+                (key) => ({
+                  id: key,
+                  installed: true,
+                  enabled: key !== id || enabled,
+                })
+              ),
+              { kind: 'activation', id, enabled }
+            )
+          },
+          [id, enabled]
+        )
+      const setBrowserFeature = (enabled) => setFeature('@velaros-ai/skill-browser', enabled)
       await setBrowserFeature(true)
       await browserButton.waitFor()
       assert.equal(await tools.getByRole('button').count(), 4)
@@ -149,7 +154,12 @@ test('split top-bar bindings and tools preserve browser access and file drafts',
       assert.deepEqual([...pickerChunks], ['ChatPersonPicker'])
       await page.getByRole('textbox', { name: '搜索已创建的人员' }).fill('ui-review')
       assert.equal(await page.getByRole('button', { name: /程墨 项目统筹/ }).count(), 0)
-      await page.getByRole('button', { name: /林乔 前端开发/ }).click()
+      const matchingPerson = page.getByRole('button', { name: /林乔 前端开发/ })
+      await matchingPerson.waitFor()
+      await setFeature('ui-review', false)
+      await matchingPerson.waitFor({ state: 'detached' })
+      await setFeature('ui-review', true)
+      await matchingPerson.click()
       const boundPerson = bindings.getByRole('button', { name: '选择人员 · 林乔' })
       await boundPerson.locator('img').waitFor()
       assert.match(await boundPerson.locator('img').getAttribute('src'), /^data:image[/]png/)
@@ -157,6 +167,21 @@ test('split top-bar bindings and tools preserve browser access and file drafts',
         (await page.evaluate(() => window.controlsProof.snapshot())).personId,
         '4fc74129-7db7-4b1b-944a-b27af0255748'
       )
+      await boundPerson.click()
+      const members = page.getByRole('group', { name: '我的成员' })
+      await members.waitFor()
+      await setFeature('people', false)
+      await members.waitFor({ state: 'detached' })
+      await boundPerson.waitFor({ state: 'detached' })
+      assert.equal(await bindPerson.count(), 0)
+      assert.equal(await bindProject.count(), 1)
+      assert.equal(await browserButton.count(), 1)
+      assert.equal(
+        await page.evaluate(() => window.controlsProof.snapshot().personId),
+        '4fc74129-7db7-4b1b-944a-b27af0255748'
+      )
+      await setFeature('people', true)
+      await boundPerson.waitFor()
       await page.evaluate(() => window.controlsProof.addWorkers())
       const titleButton = toolbar.getByRole('button', { name: '工作台调研', exact: true })
       await titleButton.waitFor()
@@ -542,6 +567,7 @@ test('split top-bar bindings and tools preserve browser access and file drafts',
         })
       })
       await currentBinding.waitFor({ state: 'detached' })
+      await bindings.waitFor({ state: 'detached' })
       await page.evaluate(async () => {
         window.controlsProof.selectDirectory('/late-directory')
         await new Promise(requestAnimationFrame)

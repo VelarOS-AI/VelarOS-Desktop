@@ -20,7 +20,11 @@ const fixture = {
       'export function useAppConfig() { return { memory: { config: { enabled: true, provider: "local", mem0: { apiKey: "" } }, isReady: true, isLoading: false, isSaving: false, issue: null } } }',
     '@/ipc': `import { createFeatureCatalog } from '/tests/src/renderer/fixtures/featureCatalog.js'
 const call = (method, request) => window.peopleProof.invoke(method, request);
-      export const rendererIpc = {settings: createFeatureCatalog(['people','memory']), people: {
+      export const rendererIpcAvailable = true
+      export const resolveDroppedFilePath = () => ''
+      const catalog = createFeatureCatalog(['people','memory'])
+      window.peopleCatalog = catalog
+      export const rendererIpc = {settings: catalog, people: {
         listPeople: () => call("listPeople"),
         listPersonTemplates: () => call("listPersonTemplates"),
         listImportedPersonTemplates: () => call("listImportedPersonTemplates"),
@@ -29,6 +33,44 @@ const call = (method, request) => window.peopleProof.invoke(method, request);
       }, system: { pickDirectory: () => call("pickDirectory") } };`,
   },
 }
+
+test('停用后成员搜索和卡片同步隐藏默认能力，重新启用后恢复', { timeout: 45000 }, async () => {
+  await withRendererBrowser(fixture, async ({ page, url, errors }) => {
+    await page.goto(`${url}?members&sample`)
+    const search = page.getByLabel('搜索成员', { exact: true })
+    await search.waitFor()
+    const toggle = (enabled) =>
+      page.evaluate((enabled) => {
+        window.peopleCatalog.publish(
+          [
+            { id: 'people', installed: true, enabled: true },
+            {
+              id: 'sample-review',
+              name: '样例审阅',
+              description: '检查样例',
+              installed: true,
+              enabled,
+            },
+          ],
+          { kind: 'activation', id: 'sample-review', enabled }
+        )
+      }, enabled)
+    await toggle(true)
+    const count = page.getByText('1 项默认能力', { exact: true })
+    await count.waitFor()
+    await search.fill('样例审阅')
+    const member = page.getByRole('button', { name: '查看示例成员' })
+    await member.waitFor()
+    await toggle(false)
+    await member.waitFor({ state: 'detached' })
+    await search.clear()
+    await page.getByText('按任务选择能力', { exact: true }).waitFor()
+    assert.equal(await count.count(), 0)
+    await toggle(true)
+    await count.waitFor()
+    assert.deepEqual(errors, [])
+  })
+})
 
 test('我的成员使用简洁加载提示，人才库首次读取时显示骨架', { timeout: 45000 }, async () => {
   await withRendererBrowser(fixture, async ({ page, url, errors }) => {

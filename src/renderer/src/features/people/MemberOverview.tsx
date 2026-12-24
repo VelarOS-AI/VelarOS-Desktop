@@ -9,6 +9,7 @@ import { useRequest } from 'ahooks'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Result } from '@velaros-ai/velaros/core/result'
 
+import { visiblePersonCapabilities } from '@/features/features/featureAvailability'
 import type { useFeatureCatalog } from '@/features/features/useFeatureCatalog'
 import type { LocalizedDesktopFeature } from '@/features/features/useLocalizedFeatureCatalog'
 import { FeatureDetailsDialog } from '@/features/features/FeatureDetailsDialog'
@@ -42,9 +43,7 @@ export function MemberOverview({
     useState<Nullable<{ kind: 'edit' | 'copy' | 'delete'; target: Person }>>(null)
   const dismiss = () => setAction(null)
   const [selectedId, select] = useState<Nullable<string>>(null)
-  const availableDefaults = member.configuration.capabilities.filter(
-    (id) => features.get(id)?.enabled !== false
-  )
+  const availableDefaults = visiblePersonCapabilities(member.configuration.capabilities, features)
   const selected =
     selectedId && availableDefaults.includes(selectedId) ? features.get(selectedId) : undefined
   const { data: skills, error } = useRequest(

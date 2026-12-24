@@ -119,6 +119,12 @@ test('Feature routes gate real task reads and mount only the selected installati
           body: 'export default function ChatPage(){return "Chat"}',
         })
       )
+      await page.route(/\/pages\/TeamsPage\.tsx(?:\?|$)/u, (route) =>
+        route.fulfill({
+          contentType: 'application/javascript',
+          body: 'export default function TeamsPage(){return "People directory"}',
+        })
+      )
       await page.goto(`${url}#/tasks`)
       await page.waitForFunction(() => !!window.appRoutePreloadProof)
       await page.evaluate(() => window.appRoutePreloadProof.mount())
@@ -153,12 +159,28 @@ test('Feature routes gate real task reads and mount only the selected installati
           ([features, change]) => window.routeFeatures.catalog.publish(features, change),
           [features, change]
         )
+      const people = { id: 'people', installed: true, enabled: true }
+      const teamsMenu = page.locator('[data-tour-id="sidebar-nav-teams"]')
+      const tasksMenu = page.locator('[data-tour-id="sidebar-nav-tasks"]')
+      assert.equal(await tasksMenu.count(), 0)
+      assert.equal(await teamsMenu.count(), 0)
+      await publish([people], { kind: 'activation', id: people.id, enabled: true })
+      await teamsMenu.click()
+      await page.getByText('People directory', { exact: true }).waitFor()
+      await publish([{ ...people, enabled: false }], {
+        kind: 'activation',
+        id: people.id,
+        enabled: false,
+      })
+      await page.waitForFunction(() => location.hash === '#/chat')
+      await teamsMenu.waitFor({ state: 'detached' })
+      assert.equal(await page.getByText('People directory', { exact: true }).count(), 0)
       await publish([second, first, tasks], { kind: 'activation', id: tasks.id, enabled: true })
       const menu = (name) => page.getByRole('button', { name, exact: true })
       await menu('Report A').waitFor()
       assert.deepEqual(chunks, [])
       assert.equal(await page.locator('iframe').count(), 0)
-      await page.locator('[data-tour-id="sidebar-nav-tasks"]').click()
+      await tasksMenu.click()
       await page.waitForFunction(() => window.routeFeatures.counts().join() === '1,1')
       assert.ok(chunks.length)
       await publish([second, first, { ...tasks, enabled: false }], {
@@ -169,6 +191,7 @@ test('Feature routes gate real task reads and mount only the selected installati
       await page.waitForFunction(
         () => location.hash === '#/chat' && window.routeFeatures.counts()[1] === 0
       )
+      await tasksMenu.waitFor({ state: 'detached' })
       assert.equal(await menu('Report A').count(), 0)
       await publish([tasks, first, second], { kind: 'activation', id: tasks.id, enabled: true })
       await menu('Report A').click()

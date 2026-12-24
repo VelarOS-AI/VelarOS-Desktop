@@ -11,7 +11,7 @@ import { useI18n } from '@/i18n/core/I18nContext'
 import { usePeople } from '@/features/people/usePeople'
 import { PersonAvatar } from '@/features/people/PersonAvatar'
 import { BindingPicker } from './BindingPicker'
-import { DesktopFeatureIds, hasEnabledFeature } from '@/features/features/featureAvailability'
+import { bindingVisibility } from '@/features/features/featureAvailability'
 import { useFeatureCatalog } from '@/features/features/useFeatureCatalog'
 import type { useExecutionResources } from '@/features/people/useExecutionResources'
 import styles from '@/styles/features/chat/ChatTopBarControls.module.css'
@@ -83,14 +83,18 @@ function ProjectBinding({ resources }: { resources: ProjectResources }): ReactEl
   )
 }
 
-export function ChatTopBarResources({ resources }: { resources: ProjectResources }): ReactElement {
+export function ChatTopBarResources({
+  resources,
+}: {
+  resources: ProjectResources
+}): Nullable<ReactElement> {
   const { features } = useFeatureCatalog()
+  const bindings = bindingVisibility(features)
+  if (!bindings.any) return null
   return (
     <div className={styles.bindings} data-tour-id="workbench-tools">
-      {hasEnabledFeature(features, DesktopFeatureIds.people) && <PersonBinding />}
-      {hasEnabledFeature(features, DesktopFeatureIds.project) && (
-        <ProjectBinding resources={resources} />
-      )}
+      {bindings.people && <PersonBinding />}
+      {bindings.project && <ProjectBinding resources={resources} />}
     </div>
   )
 }

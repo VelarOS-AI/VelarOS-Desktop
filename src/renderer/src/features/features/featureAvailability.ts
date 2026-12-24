@@ -20,3 +20,17 @@ export function isFeatureEnabled(feature: DesktopFeature): boolean {
 export function hasEnabledFeature(features: readonly DesktopFeature[], id: string): boolean {
   return features.some((feature) => feature.id === id && isFeatureEnabled(feature))
 }
+
+export function bindingVisibility(features: readonly DesktopFeature[]) {
+  const people = hasEnabledFeature(features, DesktopFeatureIds.people)
+  const project = hasEnabledFeature(features, DesktopFeatureIds.project)
+  return { people, project, any: people || project }
+}
+
+/** 停用不改成员配置。保留缺失引用，方便在成员详情中定位待安装的能力。 */
+export function visiblePersonCapabilities(
+  ids: readonly string[],
+  features: ReadonlyMap<string, DesktopFeature>
+): string[] {
+  return ids.filter((id) => features.get(id)?.enabled !== false)
+}

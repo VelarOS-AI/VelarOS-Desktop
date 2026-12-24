@@ -17,7 +17,11 @@ import { TabsContent } from '@velaros-ai/ui/primitives/layout/Tabs'
 
 import { DesktopPage } from '@/components/shell/DesktopPage'
 import { useLocalizedFeatureCatalog } from '@/features/features/useLocalizedFeatureCatalog'
-import { DesktopFeatureIds, hasEnabledFeature } from '@/features/features/featureAvailability'
+import {
+  DesktopFeatureIds,
+  hasEnabledFeature,
+  visiblePersonCapabilities,
+} from '@/features/features/featureAvailability'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
 
@@ -65,22 +69,27 @@ export function PeopleSurface({
   }, [memoryEnabled])
   const features = new Map(catalog.features.map((feature) => [feature.id, feature]))
   const query = memberQuery.trim().toLocaleLowerCase(locale)
-  const visiblePeople = people.filter((person) =>
-    [
-      person.name,
-      person.specialty,
-      person.description,
-      ...person.tags,
-      ...person.configuration.capabilities.flatMap((id) => {
-        const text = features.get(id)?.text
-        return [id, text?.name, text?.description]
-      }),
-    ]
-      .join(' ')
-      .toLocaleLowerCase(locale)
-      .includes(query)
-  )
-  visiblePeople.sort((a, b) => {
+  const visiblePeople = people
+    .map((person) => ({
+      person,
+      capabilities: visiblePersonCapabilities(person.configuration.capabilities, features),
+    }))
+    .filter(({ person, capabilities }) =>
+      [
+        person.name,
+        person.specialty,
+        person.description,
+        ...person.tags,
+        ...capabilities.flatMap((id) => {
+          const text = features.get(id)?.text
+          return [id, text?.name, text?.description]
+        }),
+      ]
+        .join(' ')
+        .toLocaleLowerCase(locale)
+        .includes(query)
+    )
+  visiblePeople.sort(({ person: a }, { person: b }) => {
     switch (sort) {
       case 'name':
         return a.name.localeCompare(b.name, locale)
@@ -181,7 +190,7 @@ export function PeopleSurface({
             )}
             {visiblePeople.length > 0 ? (
               <ul className={styles.members} aria-label={t('people.members')}>
-                {visiblePeople.map((person) => (
+                {visiblePeople.map(({ person, capabilities }) => (
                   <li key={person.id} className={styles.memberCard}>
                     <Button
                       variant="ghost"
@@ -214,9 +223,9 @@ export function PeopleSurface({
                     <div className={styles.memberFooter}>
                       <span>
                         <StackIcon size={15} aria-hidden="true" />
-                        {person.configuration.capabilities.length
+                        {capabilities.length
                           ? t('people.featureCount', {
-                              count: person.configuration.capabilities.length,
+                              count: capabilities.length,
                             })
                           : t('people.noDefaults')}
                       </span>

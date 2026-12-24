@@ -393,6 +393,19 @@ test('会话斜杠菜单与已选项即时切换语言，发送持有原始能�
     await translated.getByText('Index field recordings.').waitFor()
     assert.equal(await translated.getAttribute('aria-selected'), 'true')
     await page.getByRole('option', { name: /Cartes/ }).waitFor()
+    const activate = (enabled) =>
+      page.evaluate(
+        ([feature, enabled]) => {
+          window.composerLifecycle.setCatalog([{ ...feature, enabled }])
+          window.composerLifecycle.featureChange({ kind: 'activation', id: feature.id, enabled })
+        },
+        [feature, enabled]
+      )
+    await activate(false)
+    await translated.waitFor({ state: 'detached' })
+    await page.getByText('Sound atlas', { exact: true }).waitFor({ state: 'detached' })
+    assert.deepEqual((await selections()).draft.features, [identity])
+    await activate(true)
     await input.fill('Summarize')
     await page.getByText('Sound atlas', { exact: true }).waitFor()
     await input.press('Enter')
