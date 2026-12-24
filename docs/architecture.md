@@ -175,7 +175,7 @@ Desktop 主任务不配置累计模型调用数或 token 额度，worker 通过 
 
 独立 CPython 3.12 及常用库位于 ASAR 外的 `resources/python-runtime`，与 MarkItDown 插件隔离。构建时校验解释器归档和所有 wheel 的 SHA-256，按 [依赖锁](../scripts/build/python-requirements.txt) 安装。构建和打包后分别检查导入、Excel 写入与回读、PNG 生成。终端用户无需联网或配置系统 Python。
 
-标准 Node 由平台对应的 npm 二进制包锁定为 24.22.0。首装介质使用 `runtime-seed.tar.gz` 交付固定版本的 npm CLI 和默认包。Windows 将同一份 `node.exe` 解包到 `app.asar.unpacked`，作为运行时种子的二进制来源。已安装的旧版卸载器靠这一入口处理数据，新安装和换包通过 Windows 助手处理。macOS 和 Linux 在种子归档内交付 Node。`StandardNodeRuntime` 核验文件哈希和执行权限后将这一代运行时持久化到用户数据目录；同代核心更新复用已验证的内容。宿主把默认包的文件路径通过 `packageDirectory` 注入脚本。构建时保留许可证、README 和类型声明，去除开发实现源码与 source map。Electron 保持 `RunAsNode` 关闭；真实 ASAR 回归在空 PATH 下验证默认包、npm 安装 Skill、重新打开能力和脚本子进程回收。
+首装介质通过 `runtime-seed.tar.gz` 交付固定版本的 npm CLI 和默认包。Windows 首装复用 Electron 内置 Node，轻量的 `node.exe` 启动器保留参数、标准流和退出码，npm 安装脚本通过同一入口选择匹配的 Electron 头文件与原生模块。应用内升级时，已验证的持久化标准 Node 仍可供旧环境使用，旧卸载器的路径由轻量启动器接管。macOS 和 Linux 的种子继续携带锁定为 24.22.0 的标准 Node。`StandardNodeRuntime` 校验种子文件后把默认包持久化在用户数据目录，同代核心更新复用这些资源。Windows 发行门用实际启动器验证子进程的能力加载与 npm 原生扩展编译。
 
 ## 能力分发与内置功能
 

@@ -29,6 +29,7 @@ import {
   releaseMetadataName,
 } from './desktopProfile.mjs'
 import { prepareDesktopResources } from './desktopResources.mjs'
+import { windowsElectronNodeBuilderConfig } from './windowsElectronNodeLauncher.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const requireFromBuildScript = createRequire(import.meta.url)
@@ -166,9 +167,10 @@ async function buildPayload(target, profile, core, configure) {
       VELAROS_DESKTOP_SEED_ID: seed.id,
     }
     const builderArgs = [target, '--publish', 'never']
-    if (core || configure) {
+    if (core || configure || process.platform === 'win32') {
       const base = yaml.load(await readFile(join(repoRoot, 'electron-builder.yml'), 'utf8'))
       const config = core ? coreBuilderConfig(base, process.platform) : base
+      if (process.platform === 'win32') windowsElectronNodeBuilderConfig(config)
       const path = join(lock, 'builder.json')
       await writeFile(path, JSON.stringify(configure ? configure(config) : config))
       builderArgs.push('--config', path)

@@ -19,6 +19,7 @@ import { officeDependencyGraph } from '../../../scripts/build/officeDependencyGr
 import { officialPlugin, pluginIds } from '../../../scripts/build/officialPlugins.mjs'
 import { buildPluginArtifact } from '../../../scripts/build/packagePluginArtifacts.mjs'
 import { desktopBuildPlan } from '../../../scripts/build/runElectronBuilder.mjs'
+import { windowsElectronNodeBuilderConfig } from '../../../scripts/build/windowsElectronNodeLauncher.mjs'
 import { getFullRootScriptCommand } from '../../../scripts/package-scripts/full-root-scripts.mjs'
 import { buildSoftwarePlan } from '../../../scripts/publishing/publishReleaseCandidates.mjs'
 const root = resolve(import.meta.dirname, '../../..')
@@ -167,7 +168,7 @@ test('reuses the exact catalog archive after a formatting-only change to the sou
   await assert.rejects(build(entry), /skills\/browser\/package\.json/u)
 })
 
-test('the real builder matcher excludes Office-only modules and retains shared runtime dependencies and the Windows bootstrap', async () => {
+test('the real builder matcher retains shared runtime dependencies and excludes the independent Node from Windows media', async () => {
   const req = createRequire(import.meta.url)
   const { getNodeModuleFileMatcher } = req('app-builder-lib/out/fileMatcher.js')
   const matcher = getNodeModuleFileMatcher(
@@ -196,15 +197,21 @@ test('the real builder matcher excludes Office-only modules and retains shared r
     ['node-win-x64/bin/node.exe', true],
   ])
     assert.equal(matcher(join(root, 'node_modules', name), info), expected, name)
-  const core = coreBuilderConfig(config, 'win32')
-  const coreMatcher = getNodeModuleFileMatcher(
-    root,
-    join(root, 'artifacts/core'),
-    (v) => v,
-    {},
-    { config: core, debugLogger: { isEnabled: false } }
-  ).createFilter()
-  assert.equal(coreMatcher(join(root, 'node_modules/node-win-x64/bin/node.exe'), info), false)
+  for (const windows of [structuredClone(config), coreBuilderConfig(config, 'win32')]) {
+    windowsElectronNodeBuilderConfig(windows)
+    const windowsMatcher = getNodeModuleFileMatcher(
+      root,
+      join(root, 'artifacts/desktop'),
+      (v) => v,
+      {},
+      { config: windows, debugLogger: { isEnabled: false } }
+    ).createFilter()
+    assert.equal(windowsMatcher(join(root, 'node_modules/node-win-x64/bin/node.exe'), info), false)
+    assert.equal(windows.electronFuses.runAsNode, true)
+    assert.equal(windows.electronFuses.enableNodeOptionsEnvironmentVariable, true)
+    assert.equal(windows.electronFuses.enableNodeCliInspectArguments, false)
+  }
+  assert.equal(config.electronFuses.runAsNode, false)
 })
 
 test('pairs two complete fallback downloads with the same verified core and separate macOS attestations', async (t) => {

@@ -19,6 +19,7 @@ import { canonicalJson } from '../publishing/canonicalJson.mjs'
 import { assertBilingualFeature } from '../../packages/ipc/src/vendor/feature-contract/manifest-v2.mjs'
 import { desktopProfile } from './desktopProfile.mjs'
 import { assertNodeRuntimePackages, prepareNodeRuntimePackages } from './nodeRuntimePackages.mjs'
+import { verifyWindowsNativeNpm } from './windowsElectronNodeLauncher.mjs'
 import {
   assertPackagedSkill,
   builtinSkills,
@@ -98,7 +99,7 @@ export async function prepareDesktopResources(
     seed = await seedDescriptor(repository, packages)
     if (!core) {
       const entries = [seed.packages.path]
-      // Windows 首装已有供退出换包使用的解包 Node，种子只交付 npm 和默认包。
+      // Windows 复用 Electron Node，种子只交付 npm 和默认包。
       if (process.platform !== 'win32') {
         const binary = join(work, seed.node.path)
         await mkdir(dirname(binary), { recursive: true })
@@ -215,13 +216,16 @@ export async function assertDesktopResources(
       const windows = process.platform === 'win32'
       if (windows)
         assert.deepEqual(await readdir(work), [seed.packages.path], 'Windows 种子重复携带 Node')
-      const executable = join(windows ? resources : work, seed.node.path)
-      assert.equal(await fileSha256(executable), seed.node.sourceSha256)
+      const executable = windows
+        ? join(resources, 'electron-node/node.exe')
+        : join(work, seed.node.path)
+      if (!windows) assert.equal(await fileSha256(executable), seed.node.sourceSha256)
       assert.deepEqual(
         { ...seed, id },
         await seedDescriptor(repository, join(work, 'node-runtime'))
       )
       await assertNodeRuntimePackages(join(work, 'node-runtime'), executable)
+      if (windows) await verifyWindowsNativeNpm(executable, join(work, seed.npm.path))
     } finally {
       await rm(work, { recursive: true, force: true })
     }

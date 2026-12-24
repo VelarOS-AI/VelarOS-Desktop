@@ -54,7 +54,7 @@ for (const profile of ['lite', 'pro']) {
       const framework = await createElectronFrameworkSupport(config, packager)
       await framework.beforeCopyExtraFiles({ appOutDir, packager, platformName: 'win32' })
       const context = { appOutDir, packager, electronPlatformName: 'win32' }
-      await prepareWindowsUpdater(context, { core })
+      await prepareWindowsUpdater(context, { core, embedded: true })
       const manifest = JSON.parse(
         await readFile(join(appOutDir, 'windows-update-manifest.json'), 'utf8')
       )
@@ -62,7 +62,7 @@ for (const profile of ['lite', 'pro']) {
       assert.equal(manifest.appId, 'com.velaros.desktop')
       assert.ok(manifest.entries.includes(manifest.executable))
       assert.equal(await readFile(join(appOutDir, manifest.executable), 'utf8'), 'runtime fixture')
-      assert.equal(manifest.reuseNodeSha256, core ? sourceSha256 : undefined)
+      assert.equal(manifest.reuseNodeSha256, undefined)
       if (core) {
         const appUpdateConfigPath = join(resources, 'app-update.yml')
         const baseCachePath = join(appOutDir, 'fixture-cache')

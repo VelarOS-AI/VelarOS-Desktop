@@ -41,7 +41,7 @@ async function unpackResources(archive: string, target: string): Promise<string>
   const mac = process.platform === 'darwin'
   const member = mac ? 'VelarOS.app/Contents/Resources' : 'resources'
   const tar = mac ? '/usr/bin/tar' : join(process.env.SystemRoot!, 'System32', 'tar.exe')
-  execFileSync(tar, ['-xf', archive, member], options)
+  execFileSync(tar, mac ? ['-xf', archive, member] : ['-xf', archive], options)
   return join(target, member)
 }
 
@@ -76,6 +76,7 @@ async function verifyUpgrade(
   const before = await openStandardNodeRuntime(full, data)
   assert(before.ready && (await before.canReuse(seed.id)))
   const identity = await stat(before.executable, { bigint: true })
+  const packages = await stat(join(before.packagesDirectory!, 'manifest.json'), { bigint: true })
 
   const initial = registry(full, data, before.version)
   const author = (await initial.list()).find((item) => item.manifest.name === authorPackage)
@@ -90,8 +91,17 @@ async function verifyUpgrade(
   assert.equal(openDesktopFeaturePreferences(data, core).profile, profile)
   const after = await openStandardNodeRuntime(core, data)
   assert(after.ready && (await after.canReuse(seed.id)))
-  assert.equal(after.executable, before.executable)
-  assert.equal((await stat(after.executable, { bigint: true })).ino, identity.ino)
+  if (process.platform === 'win32') {
+    assert(before.usesEmbeddedNode && after.usesEmbeddedNode)
+    assert.equal(after.executable, join(core, 'electron-node/node.exe'))
+  } else {
+    assert.equal(after.executable, before.executable)
+    assert.equal((await stat(after.executable, { bigint: true })).ino, identity.ino)
+  }
+  assert.equal(
+    (await stat(join(after.packagesDirectory!, 'manifest.json'), { bigint: true })).ino,
+    packages.ino
+  )
   assert.equal(basename(after.executable), process.platform === 'win32' ? 'node.exe' : 'node')
   const restored = await registry(core, data, after.version).list()
   assert(restored.some((item) => item.builtin && item.manifest.name === authorPackage))
@@ -108,7 +118,7 @@ async function verifyUpgrade(
     ['--input-type=module', '-e', probe, provider, '第一行\r\n \r\n第二行\n'],
     options
   )
-  assert.deepEqual(JSON.parse(result), [process.platform, process.arch, seed.node.version, 2])
+  assert.deepEqual(JSON.parse(result), [process.platform, process.arch, after.version, 2])
   assert.equal(
     execFileSync(after.executable, [after.npmCli, '--version'], options).trim(),
     seed.npm.version

@@ -18,8 +18,11 @@ import { c as createTar } from 'tar'
 import { canonicalJson } from '../../../../../scripts/publishing/canonicalJson.mjs'
 import { openStandardNodeRuntime } from '../../../../../src/main/infrastructure/StandardNodeRuntime'
 import {
+  hasRuntimeSeed,
   nodeSeedPath,
   parseRuntimeSeed,
+  prepareRuntimeSeed,
+  readRuntimeSeed,
 } from '../../../../../src/main/infrastructure/storage/RuntimeSeed'
 
 const sha = (value: string) => createHash('sha256').update(value).digest('hex')
@@ -137,4 +140,19 @@ test('a full package shares the updater executable with the runtime seed and ver
   assert.equal((await openStandardNodeRuntime(resources, data)).ready, false)
   await copyFile(join(source, nodeSeedPath), shipped)
   assert((await openStandardNodeRuntime(resources, data)).ready)
+})
+
+test('the Electron runtime verifies and reuses a seed containing only npm and default packages', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'velaros-electron-seed-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const { resources } = await media(root, 'embedded', true)
+  await rm(join(resources, nodeSeedPath))
+  const seed = await readRuntimeSeed(resources)
+  const data = join(root, 'electron-runtime-seeds', seed.id)
+  assert.equal(await prepareRuntimeSeed(resources, data, seed, true), true)
+  assert.equal(await readFile(join(data, seed.npm.path), 'utf8'), 'embedded')
+  assert.equal(await hasRuntimeSeed(data, seed, true), true)
+  assert.equal(await hasRuntimeSeed(data, seed), false)
+  await rm(join(resources, 'runtime-seed.tar.gz'))
+  assert.equal(await prepareRuntimeSeed(resources, data, seed, true), true)
 })

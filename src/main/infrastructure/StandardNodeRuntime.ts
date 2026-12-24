@@ -7,9 +7,11 @@ import { userFacingError } from '../../shared/UserFacingError'
 
 import {
   hasRuntimeSeed,
+  readPackagedElectronNode,
   prepareRuntimeSeed,
   readRuntimeSeed,
   standardNodePackageName,
+  type RuntimeSeed,
 } from './storage/RuntimeSeed'
 
 export interface StandardNodeRuntime {
@@ -18,7 +20,19 @@ export interface StandardNodeRuntime {
   readonly packagesDirectory?: string
   readonly npmCli: string
   readonly ready: boolean
+  readonly usesEmbeddedNode?: boolean
   canReuse(id: string): Promise<boolean>
+}
+
+function installedNode(directory: string, seed: RuntimeSeed): StandardNodeRuntime {
+  return {
+    executable: join(directory, seed.node.path),
+    version: seed.node.version,
+    npmCli: join(directory, seed.npm.path),
+    packagesDirectory: join(directory, seed.packages.path),
+    ready: true,
+    canReuse: (id) => (id === seed.id ? hasRuntimeSeed(directory, seed) : Promise.resolve(false)),
+  }
 }
 
 /** 从随产品锁定的依赖解析真实 Node，发行版使用 ASAR 外的原生可执行文件。 */
@@ -68,18 +82,23 @@ export async function openStandardNodeRuntime(
   const log = Log.tag('StandardNodeRuntime')
   try {
     const seed = await readRuntimeSeed(resources)
-    const directory = join(dataRoot, 'runtime-seeds', seed.id)
-    if (await prepareRuntimeSeed(resources, directory, seed)) {
-      return {
-        executable: join(directory, seed.node.path),
-        version: seed.node.version,
-        npmCli: join(directory, seed.npm.path),
-        packagesDirectory: join(directory, seed.packages.path),
-        ready: true,
-        canReuse: (id) =>
-          id === seed.id ? hasRuntimeSeed(directory, seed) : Promise.resolve(false),
-      }
-    }
+    const legacy = join(dataRoot, 'runtime-seeds', seed.id)
+    const embedded = await readPackagedElectronNode(resources)
+    if (embedded) {
+      // 已部署的标准 Node 与其原生扩展保持一代。新的安装只准备 npm 和默认包。
+      if (await hasRuntimeSeed(legacy, seed)) return installedNode(legacy, seed)
+      const directory = join(dataRoot, 'electron-runtime-seeds', seed.id)
+      if (await prepareRuntimeSeed(resources, directory, seed, true))
+        return {
+          ...embedded,
+          npmCli: join(directory, seed.npm.path),
+          packagesDirectory: join(directory, seed.packages.path),
+          ready: true,
+          usesEmbeddedNode: true,
+          canReuse: (id) =>
+            id === seed.id ? hasRuntimeSeed(directory, seed, true) : Promise.resolve(false),
+        }
+    } else if (await prepareRuntimeSeed(resources, legacy, seed)) return installedNode(legacy, seed)
     log.warn('Persistent runtime seed missing; a complete update is required', { seed: seed.id })
   } catch (error) {
     log.caught('Cannot prepare standard Node; keep full update recovery available', error)

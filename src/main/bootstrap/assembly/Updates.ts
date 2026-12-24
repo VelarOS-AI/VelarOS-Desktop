@@ -49,7 +49,8 @@ export function assembleUpdates(
         ? new WindowsArchiveUpdater({
             appId: 'com.velaros.desktop',
             executable: process.execPath,
-            seedNodeExecutable: runtime.ready ? runtime.executable : undefined,
+            seedNodeExecutable:
+              runtime.ready && !runtime.usesEmbeddedNode ? runtime.executable : undefined,
             workerFile: join(process.resourcesPath, 'windows-update.cjs'),
             maintenanceFile: join(process.resourcesPath, 'windows-maintenance.ps1'),
             userDataDirectory: app.getPath('userData'),

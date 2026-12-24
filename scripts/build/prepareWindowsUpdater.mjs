@@ -5,7 +5,7 @@ import { getAppUpdatePublishConfiguration } from 'app-builder-lib/out/publish/Pu
 import { build } from 'esbuild'
 import yaml from 'js-yaml'
 
-export default async function prepareWindowsUpdater(context, { core }) {
+export default async function prepareWindowsUpdater(context, { core, embedded = false }) {
   if (context.electronPlatformName !== 'win32') return
   await build({
     entryPoints: [join(context.packager.projectDir, 'resources/installation/manageData.mjs')],
@@ -40,7 +40,8 @@ export default async function prepareWindowsUpdater(context, { core }) {
   let reuse
   if (core) {
     const resources = context.packager.getResourcesDir(context.appOutDir)
-    reuse = JSON.parse(await readFile(join(resources, 'runtime-seed.json'), 'utf8')).node
+    if (!embedded)
+      reuse = JSON.parse(await readFile(join(resources, 'runtime-seed.json'), 'utf8')).node
     // 纯 ZIP 目标不会收到 NSIS 的 app-update.yml；后续下载仍要读同一个原生缓存配置。
     const updateConfig = await getAppUpdatePublishConfiguration(
       context.packager,

@@ -15,6 +15,7 @@ import { basename, dirname, join } from 'node:path'
 import { x as extract } from 'tar'
 import { z } from 'zod'
 
+import { isPlainObject, isString } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
 const Digest = z.string().regex(/^[a-f0-9]{64}$/u)
@@ -55,6 +56,30 @@ export async function readRuntimeSeed(resources: string): Promise<RuntimeSeed> {
   return parseRuntimeSeed(JSON.parse(await readFile(file, 'utf8')))
 }
 
+export async function readPackagedElectronNode(
+  resources: string
+): Promise<Nullable<{ executable: string; version: string }>> {
+  if (process.platform !== 'win32') return null
+  const directory = join(resources, 'electron-node')
+  const metadata: unknown = await readFile(join(directory, 'runtime.json'), 'utf8').then(
+    (content) => JSON.parse(content),
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return null
+      throw error
+    }
+  )
+  if (metadata === null) return null
+  const executable = join(directory, 'node.exe')
+  if (
+    !isPlainObject(metadata) ||
+    !isString(metadata.node) ||
+    !/^\d+\.\d+\.\d+$/u.test(metadata.node) ||
+    !(await lstat(executable)).isFile()
+  )
+    throw new AppError('SECURITY', 'Invalid embedded Node runtime')
+  return { executable, version: metadata.node }
+}
+
 async function digest(file: string): Promise<string> {
   const hash = createHash('sha256')
   for await (const chunk of createReadStream(file)) hash.update(chunk)
@@ -62,7 +87,11 @@ async function digest(file: string): Promise<string> {
 }
 
 // 目录枚举同时拒绝链接、额外文件和缺失的文件。清单的摘要来自安装介质。
-async function verifyGeneration(directory: string, seed: RuntimeSeed): Promise<void> {
+async function verifyGeneration(
+  directory: string,
+  seed: RuntimeSeed,
+  packagesOnly: boolean
+): Promise<void> {
   const manifestPath = `${Packages}/manifest.json`
   const file = join(directory, manifestPath)
   if (
@@ -86,11 +115,11 @@ async function verifyGeneration(directory: string, seed: RuntimeSeed): Promise<v
   )
   if (!expected.has(seed.npm.path))
     throw new AppError('SECURITY', 'Missing npm in runtime inventory')
-  expected.set(seed.node.path, seed.node.sourceSha256)
-  const executables = new Set([
-    seed.node.path,
-    ...inventory.executables.map((name) => `${Packages}/${name}`),
-  ])
+  const executables = new Set([...inventory.executables.map((name) => `${Packages}/${name}`)])
+  if (!packagesOnly) {
+    expected.set(seed.node.path, seed.node.sourceSha256)
+    executables.add(seed.node.path)
+  }
   async function visit(prefix: string): Promise<void> {
     for (const entry of await readdir(join(directory, prefix), { withFileTypes: true })) {
       const name = prefix ? `${prefix}/${entry.name}` : entry.name
@@ -113,10 +142,14 @@ async function verifyGeneration(directory: string, seed: RuntimeSeed): Promise<v
 }
 
 /** 只让来自当前介质的描述符认证用户数据中的代次。 */
-export async function hasRuntimeSeed(directory: string, seed: RuntimeSeed): Promise<boolean> {
+export async function hasRuntimeSeed(
+  directory: string,
+  seed: RuntimeSeed,
+  packagesOnly = false
+): Promise<boolean> {
   try {
     if (!(await lstat(dirname(directory))).isDirectory()) return false
-    await verifyGeneration(directory, seed)
+    await verifyGeneration(directory, seed, packagesOnly)
     return true
   } catch (error) {
     if (
@@ -134,7 +167,8 @@ export async function hasRuntimeSeed(directory: string, seed: RuntimeSeed): Prom
 async function installGeneration(
   resources: string,
   directory: string,
-  seed: RuntimeSeed
+  seed: RuntimeSeed,
+  packagesOnly: boolean
 ): Promise<boolean> {
   const parent = dirname(directory)
   await mkdir(parent, { recursive: true, mode: 0o700 })
@@ -144,7 +178,7 @@ async function installGeneration(
   for (const entry of await readdir(parent)) {
     if (entry.startsWith(prefix)) await rm(join(parent, entry), { recursive: true, force: true })
   }
-  if (await hasRuntimeSeed(directory, seed)) return true
+  if (await hasRuntimeSeed(directory, seed, packagesOnly)) return true
   const archive = join(resources, 'runtime-seed.tar.gz')
   try {
     await access(archive)
@@ -168,26 +202,30 @@ async function installGeneration(
           (entry.type === 'File' || entry.type === 'Directory') &&
           !/[:\\]/u.test(path) &&
           path.split('/').every((part) => part && part !== '.' && part !== '..') &&
-          (path === seed.node.path || path === Packages || path.startsWith(`${Packages}/`))
+          ((!packagesOnly && path === seed.node.path) ||
+            path === Packages ||
+            path.startsWith(`${Packages}/`))
         if (!allowed) invalid = true
         return allowed
       },
     })
     if (invalid) throw new AppError('SECURITY', 'Invalid Desktop seed archive member')
-    const binary = join(next, seed.node.path)
-    const archived = await lstat(binary).catch((error) => {
-      if (missing(error)) return undefined
-      throw error
-    })
-    if (!archived) {
-      // 单独解包的 Node 同时交给 Windows 更新助手。持久化前仍用种子描述符核对字节。
-      const source = join(resources, seed.node.path)
-      if (!(await lstat(source)).isFile())
-        throw new AppError('SECURITY', 'Invalid Desktop seed executable')
-      await mkdir(dirname(binary), { recursive: true })
-      await copyFile(source, binary, constants.COPYFILE_EXCL)
+    if (!packagesOnly) {
+      const binary = join(next, seed.node.path)
+      const archived = await lstat(binary).catch((error) => {
+        if (missing(error)) return undefined
+        throw error
+      })
+      if (!archived) {
+        // 旧 Windows 介质在种子外提供标准 Node；持久化前仍核对字节。
+        const source = join(resources, seed.node.path)
+        if (!(await lstat(source)).isFile())
+          throw new AppError('SECURITY', 'Invalid Desktop seed executable')
+        await mkdir(dirname(binary), { recursive: true })
+        await copyFile(source, binary, constants.COPYFILE_EXCL)
+      }
     }
-    await verifyGeneration(next, seed)
+    await verifyGeneration(next, seed, packagesOnly)
     // 同代次损坏需要替换，先将旧目录移走，在第二次 rename 失败时恢复。
     const old = join(stage, 'previous')
     const replaced = await rename(directory, old).then(
@@ -213,11 +251,12 @@ const preparing = new Map<string, Promise<boolean>>()
 export function prepareRuntimeSeed(
   resources: string,
   directory: string,
-  seed: RuntimeSeed
+  seed: RuntimeSeed,
+  packagesOnly = false
 ): Promise<boolean> {
   const pending = preparing.get(directory)
   if (pending) return pending
-  const operation = installGeneration(resources, directory, seed).finally(() =>
+  const operation = installGeneration(resources, directory, seed, packagesOnly).finally(() =>
     preparing.delete(directory)
   )
   preparing.set(directory, operation)

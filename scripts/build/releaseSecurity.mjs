@@ -15,6 +15,11 @@ import { desktopProfile } from './desktopProfile.mjs'
 import { assertDesktopResources, nodeSeedLocation } from './desktopResources.mjs'
 import { builtinSkills } from './officialPlugins.mjs'
 import prepareWindowsUpdater from './prepareWindowsUpdater.mjs'
+import {
+  buildWindowsElectronNodeLauncher,
+  installLegacyWindowsNodeLauncher,
+  verifyPackagedWindowsNode,
+} from './windowsElectronNodeLauncher.mjs'
 
 const execFileAsync = promisify(execFile)
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -498,16 +503,6 @@ async function assertPackagedTerminalBackend(
     throw new Error(`终端后端的 spawn-helper 不可执行：${helper}`)
 }
 
-/** 发布包必须携带本机目标的固定 Node 二进制。 */
-export async function assertPackagedNodeRuntime(entries, unpackedRoot) {
-  const entry = nodeSeedLocation().path.slice('app.asar.unpacked'.length)
-  if (!entries.includes(entry)) throw new Error(`发布包缺少标准 Node：${entry}`)
-  const binary = await stat(`${unpackedRoot}${entry}`).catch(() => null)
-  if (!binary?.isFile() || (process.platform !== 'win32' && (binary.mode & 0o111) === 0))
-    throw new Error(`标准 Node 没有正确解包或不能执行：${entry}`)
-  return `${unpackedRoot}${entry}`
-}
-
 async function assertMacBundleIdentity({ appOutDir, packager }) {
   const { productName, id } = packager.appInfo
   const contents = join(appOutDir, `${productName}.app`, 'Contents')
@@ -529,10 +524,19 @@ async function assertMacBundleIdentity({ appOutDir, packager }) {
 
 async function afterPack(context) {
   const core = process.env.VELAROS_DESKTOP_PAYLOAD === 'core'
+  const windows = context.electronPlatformName === 'win32'
   if (context.electronPlatformName === 'darwin') await assertMacBundleIdentity(context)
-  await prepareWindowsUpdater(context, { core })
+  await prepareWindowsUpdater(context, { core, embedded: windows })
   const resourcesDirectory = context.packager.getResourcesDir(context.appOutDir)
-  if (context.electronPlatformName === 'win32') {
+  if (windows) {
+    const launcher = await buildWindowsElectronNodeLauncher(
+      context.packager.info.projectDir,
+      resourcesDirectory
+    )
+    await installLegacyWindowsNodeLauncher(launcher, resourcesDirectory)
+    // 此处先写入构建配置中的 fuse，验收实际可执行文件后才继续产出安装介质。
+    await context.packager.doAddElectronFuses(context)
+    await verifyPackagedWindowsNode(launcher)
     const filename = 'velaros-process-host.exe'
     const source = join(
       context.packager.info.projectDir,
@@ -608,10 +612,8 @@ async function afterPack(context) {
     desktopProfile(),
     { core, expectedSeedId: process.env.VELAROS_DESKTOP_SEED_ID }
   )
-  if (context.electronPlatformName === 'win32' && !core) {
-    await assertPackagedNodeRuntime(entries, unpackedRoot)
-  } else if (entries.includes(nodeSeedLocation().path.slice('app.asar.unpacked'.length))) {
-    throw new Error('更新包混入了应从种子复用的独立 Node')
+  if (entries.includes(nodeSeedLocation().path.slice('app.asar.unpacked'.length))) {
+    throw new Error('应用归档混入了独立 Node 二进制')
   }
 
   await assertSafeFileTree(resourcesDirectory, '应用 resources', {
