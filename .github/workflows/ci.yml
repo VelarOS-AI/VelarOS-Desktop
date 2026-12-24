@@ -67,3 +67,9 @@ jobs:
       - name: Share the author Skill and install its example across editions
         if: matrix.scope == 'native'
         run: bun test ./tests/src/main/application/services/FeatureService.test.ts -t '分享开发 Skill|目录作者包'
+      - name: Verify the detached Windows update handoff
+        if: runner.os == 'Windows'
+        run: >-
+          bun run test --
+          tests/scripts/build/windowsUpdate.test.mjs
+          tests/src/main/infrastructure/native/WindowsArchiveUpdater.test.ts

@@ -55,7 +55,7 @@ resources/    依赖快照、插件与应用资源
 6. 需要回答时，Platform 挂起待处理请求，界面经 `Execution_AnswerInteraction` 回答。等待交互时仍可发送引导；主进程先接纳引导，再跳过当时待处理的卡片。`Chat_Abort` 取消本轮，`Execution_ProvideGuidance` 追加运行指引。
 7. 收尾等待真实执行与句柄释放，并正常结束在释放本轮执行权前读取提交回执；用户停止后不重放操作，使用独立后台信号按原回合归档已落盘的事务。补丁整理与改动卡发布随后在后台执行，并按原 `runId` 补入对应消息。消息、载荷与子线程经 `ChatStateStore` 发布唯一 manifest，文件夹注册表由独立所有者保存。
 
-供应方凭据验证、远端模型目录和模型请求共用宿主 HTTP 传输，由 Chromium 按系统代理规则解析请求。模型请求使用会话选中的供应商和模型，未指定时读取全局默认值。Platform 发布尝试次数、限流标记和绝对重试时间，聊天页面按剩余秒数倒计时，到点显示“重新连接中”。会话分别按官方 Office 和 MarkItDown 的安装代次、启用状态与授权挂载对应模块。Office 在标准 Node 子进程中执行，外部转换器仍经会话的命令端口调用。
+供应方凭据验证、远端模型目录和模型请求共用宿主 HTTP 传输，由 Chromium 按系统代理规则解析请求。模型请求使用会话选中的供应商和模型，未指定时读取全局默认值。Platform 发布尝试次数、限流标记和绝对重试时间，聊天页面按剩余秒数倒计时，到点显示“重新连接中”。会话分别按官方 Office 和 MarkItDown 的安装代次、启用状态与授权挂载对应模块。Office 复用 Electron 内置 Node，在独立的 Utility Process 执行。宿主入口接通已安装归档的 IPC 协议，外部转换器仍经会话的命令端口调用。
 
 消息消费的唯一写路径是 `useChatStreamingListen` → `ChatStreamEventApplicator` → zustand store；展示组件来自 `@velaros-ai/ui/conversation`。流式节奏见 [聊天流渲染](chat-stream-rendering.md)，存储细节见 [会话持久化](chat-session-persistence.md)。
 
@@ -175,7 +175,7 @@ Desktop 主任务不配置累计模型调用数或 token 额度，worker 通过 
 
 独立 CPython 3.12 及常用库位于 ASAR 外的 `resources/python-runtime`，与 MarkItDown 插件隔离。构建时校验解释器归档和所有 wheel 的 SHA-256，按 [依赖锁](../scripts/build/python-requirements.txt) 安装。构建和打包后分别检查导入、Excel 写入与回读、PNG 生成。终端用户无需联网或配置系统 Python。
 
-标准 Node 由平台对应的 npm 二进制包锁定为 24.22.0，并解包到 `app.asar.unpacked`。`StandardNodeRuntime` 从包入口解析可执行文件；发布门核对文件存在及执行权限。默认 npm 环境按 Script 的实际安装版本和生产依赖闭包复制到 `resources/node-runtime`，由宿主通过 `packageDirectory` 注入，让独立 Node 从普通文件系统加载依赖。相同资源目录携带固定版本 npm CLI，供 Skill 安装器使用；用户包与应用资源分别存储。构建时保留许可证、README 和类型声明，去除开发实现源码与 source map，并生成文件哈希清单；发布门核对清单并实际运行全部默认包、ripgrep 二进制和 npm，包含跨文件符号重命名、TypeScript 标准库诊断与 TSX 格式化。Electron 保持 `RunAsNode` 关闭；真实 ASAR 回归在空 PATH 下验证应用自带 Node、默认 npm 环境、Skill 安装与重开环境、卸载后拒绝旧调用和宿主发现链路。
+标准 Node 由平台对应的 npm 二进制包锁定为 24.22.0。首装介质使用 `runtime-seed.tar.gz` 交付固定版本的 npm CLI 和默认包。Windows 将同一份 `node.exe` 解包到 `app.asar.unpacked`，供更新助手使用，也作为运行时种子的二进制来源。macOS 和 Linux 在种子归档内交付 Node。`StandardNodeRuntime` 核验文件哈希和执行权限后将这一代运行时持久化到用户数据目录；同代核心更新复用已验证的内容。宿主把默认包的文件路径通过 `packageDirectory` 注入脚本。构建时保留许可证、README 和类型声明，去除开发实现源码与 source map。Electron 保持 `RunAsNode` 关闭；真实 ASAR 回归在空 PATH 下验证默认包、npm 安装 Skill、重新打开能力和脚本子进程回收。
 
 ## 能力分发与内置功能
 

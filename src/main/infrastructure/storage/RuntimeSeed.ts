@@ -1,6 +1,16 @@
 import { createHash } from 'node:crypto'
 import { constants, createReadStream } from 'node:fs'
-import { access, lstat, mkdir, mkdtemp, readdir, readFile, rename, rm } from 'node:fs/promises'
+import {
+  access,
+  copyFile,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rename,
+  rm,
+} from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { x as extract } from 'tar'
 import { z } from 'zod'
@@ -164,6 +174,19 @@ async function installGeneration(
       },
     })
     if (invalid) throw new AppError('SECURITY', 'Invalid Desktop seed archive member')
+    const binary = join(next, seed.node.path)
+    const archived = await lstat(binary).catch((error) => {
+      if (missing(error)) return undefined
+      throw error
+    })
+    if (!archived) {
+      // 单独解包的 Node 同时交给 Windows 更新助手。持久化前仍用种子描述符核对字节。
+      const source = join(resources, seed.node.path)
+      if (!(await lstat(source)).isFile())
+        throw new AppError('SECURITY', 'Invalid Desktop seed executable')
+      await mkdir(dirname(binary), { recursive: true })
+      await copyFile(source, binary, constants.COPYFILE_EXCL)
+    }
     await verifyGeneration(next, seed)
     // 同代次损坏需要替换，先将旧目录移走，在第二次 rename 失败时恢复。
     const old = join(stage, 'previous')

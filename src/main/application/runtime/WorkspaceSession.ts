@@ -384,7 +384,6 @@ export class WorkspaceSession {
       if (features && skills) {
         const hosts = conversationOfficeHosts({
           features,
-          node: this.dependencies.nodeExecutable,
           cwd: shellRoot,
           office,
           session: (id) => contexts.sessionSkills(id),

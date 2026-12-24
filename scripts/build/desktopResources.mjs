@@ -72,6 +72,10 @@ export async function prepareDesktopResources(
 ) {
   if (core) await writeJson(join(stage, 'desktop-core.json'), { schemaVersion: 1 })
   else await writeJson(join(stage, 'desktop-profile.json'), { profile: desktopProfile(profile) })
+  await copyFile(
+    join(repository, 'resources/office-utility.cjs'),
+    join(stage, 'office-utility.cjs')
+  )
   const features = join(stage, 'features')
   for (const name of builtinSkills) {
     assertBilingualFeature(
@@ -92,11 +96,15 @@ export async function prepareDesktopResources(
     const packages = join(work, 'node-runtime')
     await prepareNodeRuntimePackages(repository, packages)
     seed = await seedDescriptor(repository, packages)
-    const source = join(repository, seed.node.path.slice('app.asar.unpacked/'.length))
     if (!core) {
-      const binary = join(work, seed.node.path)
-      await mkdir(dirname(binary), { recursive: true })
-      await copyFile(source, binary)
+      const entries = [seed.packages.path]
+      // Windows 首装已有供退出换包使用的解包 Node，种子只交付 npm 和默认包。
+      if (process.platform !== 'win32') {
+        const binary = join(work, seed.node.path)
+        await mkdir(dirname(binary), { recursive: true })
+        await copyFile(join(repository, seed.node.path.slice('app.asar.unpacked/'.length)), binary)
+        entries.unshift(seed.node.path)
+      }
       await archive(
         {
           cwd: work,
@@ -105,7 +113,7 @@ export async function prepareDesktopResources(
           portable: true,
           noMtime: true,
         },
-        [seed.node.path, seed.packages.path]
+        entries
       )
     }
     await writeJson(join(stage, 'runtime-seed.json'), seed)
@@ -132,6 +140,7 @@ export async function assertDesktopResources(
   { core = false, expectedSeedId } = {}
 ) {
   const top = await readdir(resources)
+  assert(top.includes('office-utility.cjs'), '缺少 Office 子进程入口')
   if (core) {
     assert(!top.includes('desktop-profile.json'), '共享核心包不得覆盖已安装规格')
     assert.deepEqual(await readJson(join(resources, 'desktop-core.json')), { schemaVersion: 1 })
@@ -203,7 +212,10 @@ export async function assertDesktopResources(
     const work = await mkdtemp(join(tmpdir(), 'velaros-seed-gate-'))
     try {
       await extract({ file: join(resources, 'runtime-seed.tar.gz'), cwd: work, strict: true })
-      const executable = join(work, seed.node.path)
+      const windows = process.platform === 'win32'
+      if (windows)
+        assert.deepEqual(await readdir(work), [seed.packages.path], 'Windows 种子重复携带 Node')
+      const executable = join(windows ? resources : work, seed.node.path)
       assert.equal(await fileSha256(executable), seed.node.sourceSha256)
       assert.deepEqual(
         { ...seed, id },

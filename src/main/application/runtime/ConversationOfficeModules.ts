@@ -17,7 +17,6 @@ import { conversationFeatureHost } from './ConversationFeatureHostRefresh'
 
 interface OfficeModuleOptions {
   features: FeatureService
-  node: string
   cwd: string
   office: OfficeSpacePort
   session(id: string): SkillSessionApi | undefined
@@ -29,13 +28,7 @@ const markdown: OfficeOperationsMarkdownApi = {
 }
 
 /** 会话统一负责授权、租约和撤销；每项能力只绑定自己的官方资源目录。 */
-export function conversationOfficeHosts({
-  features,
-  node,
-  cwd,
-  office,
-  session,
-}: OfficeModuleOptions) {
+export function conversationOfficeHosts({ features, cwd, office, session }: OfficeModuleOptions) {
   const context = (call: OperationContext): OfficeOperationContext => ({
     abortSignal: call.signal,
     office,
@@ -63,7 +56,7 @@ export function conversationOfficeHosts({
                 surface.methods.map((operation) => [
                   operation,
                   (input: unknown, context: OfficeOperationContext) =>
-                    runOfficeOperation({ runtime, node, cwd, operation, input, context }),
+                    runOfficeOperation({ runtime, cwd, operation, input, context }),
                 ])
               )
         return createCapabilityModule({ surface, implementation, instanceId: generation, context })

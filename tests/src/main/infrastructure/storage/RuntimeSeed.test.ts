@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { chmod, mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import {
+  chmod,
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
@@ -13,7 +23,7 @@ import {
 } from '../../../../../src/main/infrastructure/storage/RuntimeSeed'
 
 const sha = (value: string) => createHash('sha256').update(value).digest('hex')
-async function media(root: string, name: string) {
+async function media(root: string, name: string, unpacked = false) {
   const source = join(root, `source-${name}`)
   const resources = join(root, `resources-${name}`)
   const npm = 'node_modules/npm/bin/npm-cli.js'
@@ -37,10 +47,15 @@ async function media(root: string, name: string) {
   await writeFile(join(source, descriptor.npm.path), name)
   await writeFile(join(source, 'node-runtime/manifest.json'), inventory)
   await writeFile(join(resources, 'runtime-seed.json'), JSON.stringify(descriptor))
-  await createTar({ cwd: source, file: join(resources, 'runtime-seed.tar.gz'), gzip: true }, [
-    nodeSeedPath,
-    'node-runtime',
-  ])
+  if (unpacked) {
+    const executable = join(resources, nodeSeedPath)
+    await mkdir(dirname(executable), { recursive: true })
+    await copyFile(join(source, nodeSeedPath), executable)
+  }
+  await createTar(
+    { cwd: source, file: join(resources, 'runtime-seed.tar.gz'), gzip: true },
+    unpacked ? ['node-runtime'] : [nodeSeedPath, 'node-runtime']
+  )
   return { resources, descriptor, source }
 }
 
@@ -105,4 +120,21 @@ test('rejects a symlinked seed root', { skip: process.platform === 'win32' }, as
   await mkdir(outside)
   await symlink(outside, join(data, 'runtime-seeds'))
   assert.equal((await openStandardNodeRuntime(resources, data)).ready, false)
+})
+
+test('a full package shares the updater executable with the runtime seed and verifies it on repair', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'velaros-shared-node-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const { resources, descriptor, source } = await media(root, 'split', true)
+  const data = join(root, 'data')
+  const shipped = join(resources, nodeSeedPath)
+  const installed = await openStandardNodeRuntime(resources, data)
+  assert(installed.ready && (await installed.canReuse(descriptor.id)))
+  assert.equal(await readFile(installed.executable, 'utf8'), 'split')
+
+  await rm(installed.executable)
+  await writeFile(shipped, 'tampered')
+  assert.equal((await openStandardNodeRuntime(resources, data)).ready, false)
+  await copyFile(join(source, nodeSeedPath), shipped)
+  assert((await openStandardNodeRuntime(resources, data)).ready)
 })

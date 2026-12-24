@@ -1,4 +1,3 @@
-import { fork } from 'node:child_process'
 import { once } from 'node:events'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
@@ -25,6 +24,7 @@ function canvasBinary(): string {
 }
 
 type WorkerMessage =
+  | { type: 'ready' }
   | { type: 'inspect'; args: Parameters<OfficeSpacePort['inspectEnvironment']> }
   | {
       type: 'command'
@@ -40,7 +40,6 @@ type WorkerMessage =
 
 interface OfficeRequest {
   runtime: string
-  node: string
   cwd: string
   operation: string
   input: unknown
@@ -57,52 +56,61 @@ export function runOfficeOperation(request: OfficeRequest): Promise<unknown> {
 
 async function execute({
   runtime,
-  node,
   cwd,
   operation,
   input,
   context,
 }: OfficeRequest): Promise<unknown> {
+  const { app, utilityProcess } = await import('electron')
   context.abortSignal.throwIfAborted()
-  const child = fork(join(runtime, 'launch.mjs'), [], {
-    execPath: node,
-    execArgv: ['--no-global-search-paths'],
-    cwd: runtime,
-    silent: true,
-    env: {
-      HOME: process.env.HOME,
-      USERPROFILE: process.env.USERPROFILE,
-      SystemRoot: process.env.SystemRoot,
-      TMPDIR: process.env.TMPDIR,
-      TEMP: process.env.TEMP,
-      TMP: process.env.TMP,
-      NAPI_RS_NATIVE_LIBRARY_PATH: canvasBinary(),
-    },
-  })
+  const resources = app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'resources')
+  const env = Object.fromEntries(
+    ['HOME', 'USERPROFILE', 'SystemRoot', 'TMPDIR', 'TEMP', 'TMP']
+      .map((key) => [key, process.env[key]] as const)
+      .filter(([, value]) => value !== undefined)
+  )
+  const child = utilityProcess.fork(
+    join(resources, 'office-utility.cjs'),
+    [join(runtime, 'launch.mjs')],
+    {
+      execArgv: ['--no-global-search-paths'],
+      cwd: runtime,
+      serviceName: 'VelarOS Office',
+      stdio: ['ignore', 'ignore', 'pipe'],
+      env: { ...env, NAPI_RS_NATIVE_LIBRARY_PATH: canvasBinary() },
+    }
+  )
   const closed = once(child, 'exit')
   const controller = new AbortController()
   const signal = AbortSignal.any([context.abortSignal, controller.signal])
   const timers = new TimerScope({ name: 'OfficeExecution' })
   let stderr = ''
+  let exited = false
+  let started = false
   let command: Promise<void> | undefined
   let receipt: Extract<WorkerMessage, { type: 'result' | 'error' }> | undefined
+  child.once('exit', () => {
+    exited = true
+  })
   function send(message: object) {
-    if (child.connected)
-      child.send(message, (error) => {
-        if (error && !receipt) stop(error)
-      })
+    if (exited) return
+    try {
+      child.postMessage(message)
+    } catch (error) {
+      Log.tag('OfficeExecution').caught('发送 Office 子进程消息失败', error)
+      stop(error)
+    }
   }
   function stop(error: unknown) {
     if (controller.signal.aborted) return
     controller.abort(error)
-    timers.after(3_000, () => child.kill('SIGKILL'), { unref: true })
+    timers.after(3_000, () => child.kill(), { unref: true })
   }
   const cancel = () => {
     stop(context.abortSignal.reason)
-    send({ type: 'cancel' })
+    if (started && !receipt) send({ type: 'cancel' })
   }
   context.abortSignal.addEventListener('abort', cancel, { once: true })
-  child.stdout?.resume()
   child.stderr?.setEncoding('utf8').on('data', (chunk) => {
     stderr = (stderr + chunk).slice(-4096)
   })
@@ -121,6 +129,14 @@ async function execute({
   child.on('message', (message: WorkerMessage) => {
     try {
       switch (message.type) {
+        case 'ready':
+          if (started) throw new AppError('PROTOCOL', 'Duplicate Office subprocess ready message')
+          if (signal.aborted) send({ type: 'close' })
+          else {
+            started = true
+            send({ type: 'invoke', operation, input, cwd, root: context.office.getRootPath() })
+          }
+          break
         case 'inspect':
         case 'command':
           if (command) throw new AppError('PROTOCOL', 'Concurrent Office converter requests')
@@ -137,7 +153,7 @@ async function execute({
         case 'result':
         case 'error':
           receipt = message
-          child.disconnect()
+          send({ type: 'close' })
           break
         default:
           throw new AppError('PROTOCOL', 'Unknown Office subprocess message')
@@ -149,7 +165,6 @@ async function execute({
   })
   try {
     context.abortSignal.throwIfAborted()
-    send({ type: 'invoke', operation, input, cwd, root: context.office.getRootPath() })
     await closed
     controller.signal.throwIfAborted()
     if (!receipt)
@@ -173,7 +188,7 @@ async function execute({
     context.abortSignal.removeEventListener('abort', cancel)
     controller.abort()
     timers.dispose()
-    if (child.connected) child.kill()
+    if (!exited) child.kill()
     await command
   }
 }
