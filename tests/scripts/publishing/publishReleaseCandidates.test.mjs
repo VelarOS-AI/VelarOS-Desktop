@@ -255,7 +255,7 @@ describe('release candidate publisher', () => {
       version: '2.0.0',
       channel: 'canary',
     })
-    const client = new FakeGitHubClient()
+    const client = new FakeGitHubClient('canary')
 
     const first = await publishPlan({
       plan,
@@ -583,7 +583,7 @@ describe('release candidate publisher', () => {
       version: '2.0.0',
       channel: 'canary',
     })
-    const client = new FakeGitHubClient()
+    const client = new FakeGitHubClient('canary')
     const first = await publishPlan({
       plan,
       client,

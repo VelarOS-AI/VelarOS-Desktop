@@ -234,7 +234,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     profileCreditsUsed: 'Used',
     profileViewCreditsOnWebsite: 'View on website',
     profileDesktopVersion: 'VelarOS',
-    profileUpdateChannelStable: 'Stable',
+    profileUpdateChannelStable: 'Release',
     profileUpdateChannelCanary: 'Preview',
     profileUpdateChannelDevelopment: 'Development',
     profileUpdateChannelHint:

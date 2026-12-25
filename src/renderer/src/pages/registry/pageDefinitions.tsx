@@ -11,13 +11,13 @@ import { ChatConversationSkeleton } from '@velaros-ai/ui/conversation'
 
 import { DesktopFeatureIds } from '@/features/features/featureAvailability'
 
+import TokenUsagePage from '../TokenUsagePage'
 import { definePage, type PageDefinition } from './pageTypes'
 
 const LazyChatPage = lazy(() => import('../ChatPage'))
 const LazyTeamsPage = lazy(() => import('../TeamsPage'))
 const LazyTasksPage = lazy(() => import('../TasksPage'))
 const LazyProfilePage = lazy(() => import('../ProfilePage'))
-const LazyTokenUsagePage = lazy(() => import('../TokenUsagePage'))
 const LazyArchivePage = lazy(() => import('../ArchivePage'))
 const LazySettingsPage = lazy(() => import('../SettingsPage'))
 
@@ -104,11 +104,7 @@ export const PageDefinitionList = [
     icon: ChartLineUpIcon,
     order: 45,
     showInSidebar: false,
-    render: () => (
-      <Suspense fallback={null}>
-        <LazyTokenUsagePage />
-      </Suspense>
-    ),
+    render: () => <TokenUsagePage />,
   }),
   definePage({
     id: 'settings',

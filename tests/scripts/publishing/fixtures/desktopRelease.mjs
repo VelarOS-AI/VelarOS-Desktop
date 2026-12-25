@@ -17,7 +17,8 @@ import {
 import { parseArguments, run } from '../../../../scripts/publishing/publishReleaseCandidates.mjs'
 
 export class FakeGitHubClient {
-  constructor() {
+  constructor(channel = "stable") {
+    this.draft = channel === "canary"
     this.release = null
     this.assets = []
     this.uploads = []
@@ -32,7 +33,7 @@ export class FakeGitHubClient {
   }
 
   async createCandidateRelease() {
-    this.release = { id: 7, draft: false, prerelease: true }
+    this.release = { id: 7, draft: this.draft, prerelease: true }
     return this.release
   }
 
@@ -75,7 +76,7 @@ export async function desktopReleaseFixture(root, channel = 'stable') {
   const manifest = new URL('../../../../package.json', import.meta.url)
   const { version } = JSON.parse(await readFile(manifest, 'utf8'))
   const sourceCommit = 'c'.repeat(40)
-  const client = new FakeGitHubClient()
+  const client = new FakeGitHubClient(channel)
   const keys = generateKeyPairSync('ed25519')
   const signingOptions = {
     keyId: 'local-fixture',

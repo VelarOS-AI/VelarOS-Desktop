@@ -801,9 +801,10 @@ async function writeStagedManifest(plan, platformKey, sourceCommit, directory) {
 }
 
 class GitHubReleaseClient {
-  constructor({ repository, token, request = fetch }) {
+  constructor({ repository, token, channel = 'stable', request = fetch }) {
     this.repository = repository
     this.token = token
+    this.draft = channel === 'canary'
     this.request = request
   }
 
@@ -840,11 +841,19 @@ class GitHubReleaseClient {
   }
 
   async getReleaseByTag(tag) {
-    return this.api(
+    const release = await this.api(
       `/repos/${this.repository}/releases/tags/${encodeURIComponent(tag)}`,
       {},
       [200, 404]
     )
+    if (release || !this.draft) return release
+    for (let page = 1; ; page += 1) {
+      const releases = await this.api(
+        `/repos/${this.repository}/releases?per_page=100&page=${page}`
+      )
+      const draft = releases.find((entry) => entry.tag_name === tag)
+      if (draft || releases.length < 100) return draft ?? null
+    }
   }
 
   async createCandidateRelease({ tag, title, sourceRepository, sourceCommit }) {
@@ -862,7 +871,7 @@ class GitHubReleaseClient {
           ]
             .filter(Boolean)
             .join('\n'),
-          draft: false,
+          draft: this.draft,
           prerelease: true,
           make_latest: 'false',
         }),
@@ -872,7 +881,7 @@ class GitHubReleaseClient {
       if (error.status !== 422) throw error
       // 多个平台同时首次上传时可能抢先创建同一个候选；只复用已发布的 prerelease。
       const existing = await this.getReleaseByTag(tag)
-      if (!existing || existing.draft || !existing.prerelease) throw error
+      if (!existing || existing.draft !== this.draft || !existing.prerelease) throw error
       return existing
     })
   }
@@ -1009,8 +1018,8 @@ async function stagePlan({
     manifestDirectory
   )
   let release = await client.getReleaseByTag(plan.tag)
-  if (release && (release.draft || !release.prerelease)) {
-    throw new Error(`${plan.tag} 不是 published prerelease candidate，拒绝修改`)
+  if (release && (Boolean(release.draft) !== (plan.channel === 'canary') || !release.prerelease)) {
+    throw new Error(`${plan.tag} 与通道要求的 GitHub 候选状态不符，拒绝修改`)
   }
   if (!release) {
     release = await client.createCandidateRelease({
@@ -1019,7 +1028,7 @@ async function stagePlan({
       sourceRepository,
       sourceCommit,
     })
-    console.log(`created public prerelease candidate ${plan.tag} (#${release.id})`)
+    console.log(`created prerelease candidate ${plan.tag} (#${release.id})`)
   }
 
   const remoteAssets = await client.listReleaseAssets(release.id)
@@ -1099,8 +1108,8 @@ async function loadStagedArtifacts({ plan, platformKey, client, sourceCommit, re
     if (!required) return null
     throw new Error(`${plan.tag} 缺少本机 ${platformKey} staged Release`)
   }
-  if (release.draft || !release.prerelease) {
-    throw new Error(`${plan.tag} 不是 published prerelease candidate，拒绝读取 staged 资产`)
+  if (Boolean(release.draft) !== (plan.channel === 'canary') || !release.prerelease) {
+    throw new Error(`${plan.tag} 与通道要求的 GitHub 候选状态不符，拒绝读取 staged 资产`)
   }
   const remoteAssets = await client.listReleaseAssets(release.id)
   assertSoftwareChannelCompatible(plan, remoteAssets)
@@ -1192,8 +1201,8 @@ async function publishPlan({
   const expectedArtifacts = [...plan.artifacts, manifestArtifact]
   let release = await client.getReleaseByTag(plan.tag)
 
-  if (release && (release.draft || !release.prerelease)) {
-    throw new Error(`${plan.tag} 不是 published prerelease candidate，拒绝修改`)
+  if (release && (Boolean(release.draft) !== (plan.channel === 'canary') || !release.prerelease)) {
+    throw new Error(`${plan.tag} 与通道要求的 GitHub 候选状态不符，拒绝修改`)
   }
   if (!release) {
     release = await client.createCandidateRelease({
@@ -1202,7 +1211,7 @@ async function publishPlan({
       sourceRepository,
       sourceCommit,
     })
-    console.log(`created public prerelease candidate ${plan.tag} (#${release.id})`)
+    console.log(`created prerelease candidate ${plan.tag} (#${release.id})`)
   }
 
   const remoteAssets = await client.listReleaseAssets(release.id)
@@ -1296,8 +1305,12 @@ async function publishCompletionManifest({ result, client }) {
     return remoteAsset
   }
   const release = await client.getReleaseByTag(result.plan.tag)
-  if (!release || release.draft || !release.prerelease) {
-    throw new Error(`${result.plan.tag} 不是 published prerelease candidate，拒绝完成发布`)
+  if (
+    !release ||
+    Boolean(release.draft) !== (result.plan.channel === 'canary') ||
+    !release.prerelease
+  ) {
+    throw new Error(`${result.plan.tag} 与通道要求的 GitHub 候选状态不符，拒绝完成发布`)
   }
   const remoteByName = new Map(
     (await client.listReleaseAssets(release.id)).map((asset) => [asset.name, asset])
@@ -1432,10 +1445,12 @@ async function publishCloudImportCatalog({
     format: 'json',
   })
   const release = await client.getReleaseByTag(result.plan.tag)
-  if (!release || release.draft || !release.prerelease) {
-    throw new Error(
-      `${result.plan.tag} 不是 published prerelease candidate，拒绝上传 Cloud catalog`
-    )
+  if (
+    !release ||
+    Boolean(release.draft) !== (result.plan.channel === 'canary') ||
+    !release.prerelease
+  ) {
+    throw new Error(`${result.plan.tag} 与通道要求的 GitHub 候选状态不符，拒绝上传 Cloud catalog`)
   }
   const remoteByName = new Map(
     (await client.listReleaseAssets(release.id)).map((asset) => [asset.name, asset])

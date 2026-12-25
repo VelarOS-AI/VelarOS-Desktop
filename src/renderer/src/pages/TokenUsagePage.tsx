@@ -1,4 +1,11 @@
-import { type CSSProperties, type ReactElement, useMemo, useState } from 'react'
+import {
+  memo,
+  type CSSProperties,
+  type ReactElement,
+  useDeferredValue,
+  useMemo,
+  useState,
+} from 'react'
 import bedrockIconUrl from '@lobehub/icons-static-svg/icons/bedrock-color.svg'
 import anthropicIconUrl from '@lobehub/icons-static-svg/icons/claude-color.svg'
 import cohereIconUrl from '@lobehub/icons-static-svg/icons/cohere.svg'
@@ -27,6 +34,7 @@ import {
 import { SegmentedControl } from '@velaros-ai/ui/primitives/forms/SegmentedControl'
 import { isEmpty, isPresent } from '@velaros-ai/velaros/core'
 
+import { DesktopPage } from '@/components/shell/DesktopPage'
 import { useChatStore } from '@/hooks/chat/runtime/models/chatStore'
 import { useLocalCalendarDay } from '@/hooks/ui/useLocalCalendarDay'
 import { useI18n } from '@/i18n/core/I18nContext'
@@ -84,7 +92,7 @@ function pickAxisLabels(buckets: TokenUsageBucket[]): Set<number> {
   return labels
 }
 
-function UsageLineChart({
+const UsageLineChart = memo(function UsageLineChart({
   buckets,
   locale,
   emptyLabel,
@@ -95,7 +103,9 @@ function UsageLineChart({
   emptyLabel: string
   unitLabel: string
 }): ReactElement {
-  const [activeIndex, setActiveIndex] = useState<Nullable<number>>(null)
+  const [activeKey, setActiveKey] = useState<Nullable<string>>(null)
+  const selectedIndex = buckets.findIndex((bucket) => bucket.key === activeKey)
+  const activeIndex = selectedIndex === -1 ? null : selectedIndex
   const maxObserved = Math.max(0, ...buckets.map((bucket) => bucket.totalTokens))
   const maxTokens = Math.max(1, Math.ceil(maxObserved / 10_000) * 10_000)
   const plotWidth = ChartWidth - ChartInset.left - ChartInset.right
@@ -177,10 +187,10 @@ function UsageLineChart({
                   height={plotHeight}
                   tabIndex={bucket.totalTokens > 0 ? 0 : -1}
                   aria-label={`${bucket.label}: ${formatCompactTokenCount(locale, bucket.totalTokens)} Token`}
-                  onMouseEnter={() => setActiveIndex(bucket.totalTokens > 0 ? index : null)}
-                  onMouseLeave={() => setActiveIndex(null)}
-                  onFocus={() => setActiveIndex(bucket.totalTokens > 0 ? index : null)}
-                  onBlur={() => setActiveIndex(null)}
+                  onMouseEnter={() => setActiveKey(bucket.totalTokens > 0 ? bucket.key : null)}
+                  onMouseLeave={() => setActiveKey(null)}
+                  onFocus={() => setActiveKey(bucket.totalTokens > 0 ? bucket.key : null)}
+                  onBlur={() => setActiveKey(null)}
                 />
                 {activeIndex === index && bucket.totalTokens > 0 && (
                   <>
@@ -216,7 +226,7 @@ function UsageLineChart({
       </div>
     </div>
   )
-}
+})
 
 function resolveModelIconUrl(model: TokenUsageModelBreakdown): Nullable<string> {
   const identity = `${model.provider} ${model.model} ${model.label}`.toLowerCase()
@@ -298,6 +308,10 @@ export default function TokenUsagePage(): ReactElement {
   const hydrated = useChatStore((state) => state.diskSessionHydrated)
   const now = useLocalCalendarDay()
   const [rangeSelection, setRangeSelection] = useState<TokenUsageRangeSelection>({ mode: 'month' })
+  // Keep the last chart visible while a different range or live ledger is aggregated.
+  const chartRange = useDeferredValue(rangeSelection)
+  const chartSessions = useDeferredValue(sessions)
+  const updating = chartRange !== rangeSelection || chartSessions !== sessions
   const registeredAt =
     accountState.status === 'ready' ? accountState.snapshot.account.registeredAt : undefined
   const registeredTimestamp = registeredAt ? Date.parse(registeredAt) : Number.NaN
@@ -307,15 +321,15 @@ export default function TokenUsagePage(): ReactElement {
   const buildOverview = useMemo(
     () =>
       createTokenUsageOverviewBuilder({
-        selection: rangeSelection,
+        selection: chartRange,
         locale,
         minimumDate,
         now,
         pricingCatalog,
       }),
-    [locale, minimumDate, now, pricingCatalog, rangeSelection]
+    [locale, minimumDate, now, pricingCatalog, chartRange]
   )
-  const overview = useMemo(() => buildOverview(sessions), [buildOverview, sessions])
+  const overview = useMemo(() => buildOverview(chartSessions), [buildOverview, chartSessions])
   const rangeOptions: Array<{ value: TokenUsageRangeMode; label: string }> = [
     { value: 'day', label: t('account.tokenUsageDay') },
     { value: 'week', label: t('account.tokenUsageWeek') },
@@ -344,39 +358,37 @@ export default function TokenUsagePage(): ReactElement {
   }
 
   return (
-    <main className={styles.root}>
-      <div className={styles.inner}>
-        <header className={styles.header}>
-          <div>
-            <h1>{t('account.tokenUsageTitle')}</h1>
-            <p>{t('account.tokenUsageSubtitle')}</p>
-          </div>
-          <div className={styles.rangeControls}>
-            <SegmentedControl
-              value={rangeSelection.mode}
-              variant="subtle"
-              options={rangeOptions}
-              ariaLabel={t('account.tokenUsageRangeLabel')}
-              className={styles.periodTabs}
-              onChange={handlePresetChange}
-            />
-            <CalendarDateRangePicker
-              value={resolvedRange}
-              displayValue={rangeDisplay}
-              localeCode={locale}
-              maxValue={formatLocalDateInput(now)}
-              minValue={minimumDate}
-              weekStartsOn={1}
-              ariaLabel={t('account.tokenUsageDatePicker')}
-              calendarLabel={t('account.tokenUsageCalendar')}
-              showClearAction={false}
-              todayLabel={t('account.tokenUsageTodayAction')}
-              className={styles.calendarPicker}
-              onChange={handleRangeChange}
-            />
-          </div>
-        </header>
-
+    <DesktopPage
+      title={t('account.tokenUsageTitle')}
+      description={t('account.tokenUsageSubtitle')}
+      action={
+        <div className={styles.rangeControls}>
+          <SegmentedControl
+            value={rangeSelection.mode}
+            variant="subtle"
+            options={rangeOptions}
+            ariaLabel={t('account.tokenUsageRangeLabel')}
+            className={styles.periodTabs}
+            onChange={handlePresetChange}
+          />
+          <CalendarDateRangePicker
+            value={resolvedRange}
+            displayValue={rangeDisplay}
+            localeCode={locale}
+            maxValue={formatLocalDateInput(now)}
+            minValue={minimumDate}
+            weekStartsOn={1}
+            ariaLabel={t('account.tokenUsageDatePicker')}
+            calendarLabel={t('account.tokenUsageCalendar')}
+            showClearAction={false}
+            todayLabel={t('account.tokenUsageTodayAction')}
+            className={styles.calendarPicker}
+            onChange={handleRangeChange}
+          />
+        </div>
+      }
+    >
+      <div className={styles.usageContent} aria-busy={!hydrated || updating}>
         <section className={styles.metrics} aria-label={t('account.tokenUsageSummary')}>
           <article className={styles.metricGroup}>
             <h2>{t('account.tokenUsageTotal')}</h2>
@@ -420,7 +432,9 @@ export default function TokenUsagePage(): ReactElement {
             <span>{t('account.tokenUsageShare')}</span>
           </div>
           {isEmpty(overview.models) ? (
-            <div className={styles.modelEmpty}>{t('account.tokenUsageModelEmpty')}</div>
+            <div className={styles.modelEmpty}>
+              {t(hydrated ? 'account.tokenUsageModelEmpty' : 'account.loading')}
+            </div>
           ) : (
             <ul className={styles.modelList}>
               {overview.models.slice(0, 6).map((model) => (
@@ -430,6 +444,6 @@ export default function TokenUsagePage(): ReactElement {
           )}
         </section>
       </div>
-    </main>
+    </DesktopPage>
   )
 }

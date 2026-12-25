@@ -126,8 +126,10 @@ function MainApp(): ReactElement {
   }, [isChatPage])
   useEffect(() => {
     if (previousPath.current === location.pathname) return
+    const usagePath = PagePathById['token-usage']
+    const usageNavigation = previousPath.current === usagePath || location.pathname === usagePath
     previousPath.current = location.pathname
-    setPageTransitionKey((key) => key + 1)
+    setPageTransitionKey((key) => (usageNavigation ? 0 : key + 1))
   }, [location.pathname])
   const routeContext: PageRouteContext = {
     featureRoute: {
@@ -220,7 +222,7 @@ function MainApp(): ReactElement {
               element={catalog.loading ? null : <Navigate to={DefaultPagePath} replace />}
             />
           </Routes>
-          {pageTransitionKey > 0 && (
+          {page !== 'token-usage' && pageTransitionKey > 0 && (
             <div
               key={pageTransitionKey}
               className={styles.pageTransitionSweep}

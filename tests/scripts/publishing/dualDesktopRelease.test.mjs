@@ -280,7 +280,7 @@ test('finalization refuses mixed versions, commits, channels, file roles and inc
     )
   }
   stage.content = original
-  await assert.rejects(f.stage('win32-x64', '--channel', 'canary'), /其他 Desktop 更新通道/u)
+  await assert.rejects(f.stage('win32-x64', '--channel', 'canary'), /候选状态不符/u)
   const remote = f.client.assets.find((a) => a.name.startsWith('VelarOS-Core-'))
   remote.sha256 = '0'.repeat(64)
   await assert.rejects(f.finalize(), /已存在但内容变化/u)
