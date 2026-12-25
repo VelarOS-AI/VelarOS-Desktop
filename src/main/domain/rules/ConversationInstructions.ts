@@ -66,7 +66,7 @@ export function composeDesktopInstructionManifest(
       id: 'desktop.execution.card-title',
       audience,
       enabledReason: 'Desktop renders the first code comment as the execution card title',
-      text: `执行代码首行用${language}注释说明用途，30 字内（Shell #，Node //）。`,
+      text: `执行代码首行用${language}注释说明用途，30 字内（Shell 和 Python 用 #，Node 用 //）。`,
     }),
     block({
       id: 'desktop.worker.task-title',

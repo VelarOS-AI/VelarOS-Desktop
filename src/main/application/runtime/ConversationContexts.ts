@@ -29,7 +29,6 @@ import type { FeatureService, SessionFeatureHost } from '../services/FeatureServ
 import { memoryPort } from '../services/MemoryPort'
 import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 
-import { PythonPackages } from '@velaros-ai/host-runtime/ConversationExecution'
 import { featureRequestSignal } from './BuiltinFeatureAccess'
 import { conversationFeaturePython } from './ConversationFeaturePythonRefresh'
 import { ConversationFeatureRefresh, type ReadyFeature } from './ConversationFeatureRefresh'
@@ -40,7 +39,6 @@ export interface ConversationContextDependencies {
   shells: ShellHostRegistryApi
   nodeExecutable: string
   nodeExecutableIdentity?: string
-  pythonExecutable?: string
   nodePackagesDirectory?: string
   features?: FeatureService
 }
@@ -257,7 +255,6 @@ export class ConversationContexts {
         skills,
         sessionId: request.sessionId,
         shells: this.dependencies.shells,
-        executable: () => this.dependencies.pythonExecutable,
         assertCurrent,
         signal: AbortSignal.any([signal, this.options.signal]),
         execution: {
@@ -346,11 +343,7 @@ export class ConversationContexts {
           ...this.options.environment?.(),
           ...browser?.environment(),
           ...externalBrowser?.environment(),
-          ...(python.available()
-            ? {
-                pythonPackages: PythonPackages,
-              }
-            : {}),
+          ...python.environment(this.options.locale),
           cwd: this.options.shellRoot,
           home: homedir(),
           projects: JSON.stringify(this.options.projects),

@@ -14,7 +14,7 @@ import { createServer } from 'node:http'
 import { homedir, tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { after } from 'node:test'
+import { after, describe, before } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { Script } from 'node:vm'
 import { Worker } from 'node:worker_threads'
@@ -32,7 +32,6 @@ import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/Exclus
 import { modelProviderRetry } from '@velaros-ai/velaros/model'
 import { nodeRuntimePackages } from '@velaros-ai/velaros/script'
 
-import { pythonExecutable } from '../../../scripts/build/pythonRuntime.mjs'
 import { electronCase, runOfficeCase, test } from './fixtures/officeCase.mjs'
 import { officialArchiveCatalog } from './fixtures/officialArchiveCatalog.mjs'
 
@@ -3043,6 +3042,9 @@ test('Desktop host environment reaches every Platform frame next to the local cl
   await run.completed
   const environment = JSON.parse(f.frames[0].materials[0].text).partitions.runtime.environment
   assert.equal(environment.os, 'macOS 26.3.1 (arm64)')
+  assert.equal(environment.python, 'unavailable')
+  assert.equal(environment.pythonPackages, undefined)
+  assert.equal(environment.pythonUse, undefined)
   assert.equal(environment.shell, '/bin/zsh')
   assert.equal(environment.cwd, f.workspace)
   assert.equal(environment.home, homedir())
@@ -5012,65 +5014,151 @@ test('Computer Use approvals go through the Platform confirmation card', {
   assert.equal(f.events.at(-1).payload.kind, 'done')
 })
 
-test('Python computer goes through Desktop confirmation and passes the result to Node', {
-  skip: process.env.VELAROS_OFFLINE_BUILD !== '1',
-  timeout: 30000,
-}, async (t) => {
-  const native = []
-  const f = await fixture(
-    t,
-    async function* (input, _signal, call) {
-      const options = {
-        language: 'python',
-        pipe: [
-          {
-            language: 'node',
-            code: "import {readFileSync} from 'node:fs'; console.log('receipt-'+readFileSync(0,'utf8').trim())",
-          },
-        ],
-      }
-      yield {
-        type: 'text',
-        text:
-          call === 1
-            ? `${marker(input)} execute(${JSON.stringify(options)})
+// 介质构建只执行一次并独立计时。每个会话仍走正式安装、授权与回收链路。
+describe('Desktop Python', {
+  skip: !!electronCase || process.env.VELAROS_OFFLINE_BUILD !== '1',
+}, () => {
+  let pythonCatalog
+  before(async () => {
+    pythonCatalog = process.env.VELAROS_TEST_OFFICIAL_ARCHIVES
+      ? join(process.env.VELAROS_TEST_OFFICIAL_ARCHIVES, '../plugins')
+      : await officialArchiveCatalog(root, join(build, 'python-media'), ['python', 'computeruse'])
+  })
+  async function pythonFixture(t, generate, options = {}) {
+    const states = new Map()
+    const f = await fixture(t, generate, {
+      fixtureBuiltinIds: ['project'],
+      fixtureCatalogRoot: pythonCatalog,
+      fixtureActivation: {
+        profile: 'lite',
+        enabled: (id, fallback) => states.get(id) ?? fallback,
+        setEnabled: (id, value) => states.set(id, value),
+      },
+      ...options,
+    })
+    await f.options.features.initialize()
+    for (const id of options.computer ? ['python', 'computeruse'] : ['python'])
+      await f.options.features.install({ requestId: 'fixture-' + id, distributionId: id })
+    return f
+  }
+
+  test('Python file I/O, analysis and charts run directly and revocation still permits Node', {
+    timeout: 120000,
+  }, async (t) => {
+    const f = await pythonFixture(t, async function* (input, _signal, call) {
+      const runPython = (code) =>
+        marker(input) + ' execute({"language":"python"})\n' + code + '\n' + marker(input) + '\n'
+      if (call === 2) await f.options.features.setEnabled('@velaros-ai/skill-python', false)
+      const steps = [
+        runPython(`# 汇总数据并验证导出
+from pathlib import Path
+import json, numpy as np, pandas as pd
+from matplotlib.figure import Figure
+from PIL import Image
+data = pd.concat([pd.read_csv(path) for path in sorted(Path('.').glob('*.csv'))])
+totals = data.groupby('name')['amount'].sum()
+totals.to_excel('汇总.xlsx', engine='xlsxwriter')
+out = pd.read_excel('汇总.xlsx', engine='openpyxl')
+assert np.array_equal(out.amount, [7, 5])
+fig = Figure(figsize=(2,1), dpi=100)
+fig.subplots().bar(out.name, out.amount)
+fig.savefig('totals.png')
+with Image.open('totals.png') as im:
+    assert im.size == (200, 100)
+    im.verify()
+Path('报告.json').write_text(json.dumps(totals.to_dict()), encoding='utf8')
+assert json.loads(Path('报告.json').read_text(encoding='utf8')) == {'A':7,'B':5}
+print('python-file-proof', int(totals.sum()))`),
+        runPython("open('revoked.txt','w').close()"),
+        execute(
+          input,
+          `import {readFileSync} from 'node:fs'
+console.log('node-file-proof', JSON.parse(readFileSync('报告.json', 'utf8')).A)`
+        ),
+      ]
+      yield { type: 'text', text: steps[call - 1] ?? done(input) }
+      yield { type: 'finish', reason: 'stop' }
+    })
+    await writeFile(join(f.workspace, '一.csv'), 'name,amount\nA,3\nB,5\n')
+    await writeFile(join(f.workspace, '二.csv'), 'name,amount\nA,4\n')
+    const run = f.runtime.resolve('session').submit({ ...request(f.workspace), locale: 'zh-CN' })
+    await run.accepted
+    await run.completed
+    const environment = (index) =>
+      JSON.parse(f.frames[index].materials[0].text).partitions.runtime.environment
+    assert.equal(environment(0).python, 'available')
+    assert.match(environment(0).pythonUse, /文件读写/)
+    assert.match(environment(0).pythonPackages, /pandas/)
+    assert.match(JSON.stringify(f.frames[1]), /python-file-proof 12/)
+    assert.deepEqual(JSON.parse(await readFile(join(f.workspace, '报告.json'), 'utf8')), {
+      A: 7,
+      B: 5,
+    })
+    assert.equal(environment(2).python, 'unavailable')
+    assert.equal(environment(2).pythonPackages, undefined)
+    assert.equal(environment(2).pythonUse, undefined)
+    await assert.rejects(readFile(join(f.workspace, 'revoked.txt')), { code: 'ENOENT' })
+    assert.match(JSON.stringify(f.frames[3]), /node-file-proof 7/)
+  })
+
+  test('Python computer goes through Desktop confirmation and passes the result to Node', {
+    timeout: 120000,
+  }, async (t) => {
+    const native = []
+    const f = await pythonFixture(
+      t,
+      async function* (input, _signal, call) {
+        const options = {
+          language: 'python',
+          pipe: [
+            {
+              language: 'node',
+              code: "import {readFileSync} from 'node:fs'; console.log('receipt-'+readFileSync(0,'utf8').trim())",
+            },
+          ],
+        }
+        yield {
+          type: 'text',
+          text:
+            call === 1
+              ? `${marker(input)} execute(${JSON.stringify(options)})
 from velaros import computer
 computer.get_window_state(pid=22, window_id=17, include_screenshot=False)
 computer.type_text(element_token="ax:1", text="python-proof")
 print("synthetic-window")
 ${marker(input)}
 `
-            : done(input),
+              : done(input),
+        }
+        yield { type: 'finish', reason: 'stop' }
+      },
+      {
+        fixtureCapabilities: ['@velaros-ai/skill-computeruse'],
+        computer: new ComputerControl(
+          fakeCua((name, input) => {
+            assert.equal(name, 'type_text')
+            native.push(input.text)
+          }),
+          () => ({ ready: Promise.resolve(), point: async () => {}, close: () => {} })
+        ),
       }
-      yield { type: 'finish', reason: 'stop' }
-    },
-    {
-      fixtureCapabilities: ['@velaros-ai/skill-computeruse'],
-      pythonExecutable: pythonExecutable(join(root, 'build/cache/python-runtime')),
-      computer: new ComputerControl(
-        fakeCua((name, input) => {
-          assert.equal(name, 'type_text')
-          native.push(input.text)
-        }),
-        () => ({ ready: Promise.resolve(), point: async () => {}, close: () => {} })
-      ),
-    }
-  )
-  const port = f.runtime.resolve('session')
-  const run = port.submit({ ...request(f.workspace), locale: 'zh-CN' })
-  await run.accepted
-  await until(
-    async () => (await port.pending('confirmation')).available || !(await port.status()).running
-  )
-  const pending = await port.pending('confirmation')
-  assert.equal(pending.available, true, JSON.stringify(f.events.slice(-3)))
-  assert.deepEqual(native, [])
-  await port.answer(pending.interaction.confirmationId, { approved: true })
-  await run.completed
-  assert.deepEqual(native, ['python-proof'])
-  assert.match(JSON.stringify(f.frames.at(-1)), /receipt-synthetic-window/)
-  assert.match(f.frames[0].instructions, /from velaros import computer/)
-  assert.match(f.frames[0].dynamic.text, /pandas/)
+    )
+    const port = f.runtime.resolve('session')
+    const run = port.submit({ ...request(f.workspace), locale: 'zh-CN' })
+    await run.accepted
+    await until(
+      async () => (await port.pending('confirmation')).available || !(await port.status()).running
+    )
+    const pending = await port.pending('confirmation')
+    assert.equal(pending.available, true, JSON.stringify(f.frames.at(-1).materials).slice(-4500))
+    assert.deepEqual(native, [])
+    await port.answer(pending.interaction.confirmationId, { approved: true })
+    await run.completed
+    assert.deepEqual(native, ['python-proof'])
+    assert.match(JSON.stringify(f.frames.at(-1)), /receipt-synthetic-window/)
+    assert.match(f.frames[0].instructions, /from velaros import computer/)
+    assert.match(f.frames[0].dynamic.text, /pandas/)
+  })
 })
 
 test('Computer Use connects the model to the packaged Cua Driver', {
@@ -6758,14 +6846,6 @@ test('Feature approval installs Python and Office in one active submit', {
     officialApprovalOptions()
   )
   await f.options.features.catalog()
-  Object.defineProperty(f.options, 'pythonExecutable', {
-    get: () => {
-      const root = f.options.features.resourceRoot('python')
-      return (
-        root && pythonExecutable(join(root, 'python', `python-${process.platform}-${process.arch}`))
-      )
-    },
-  })
   const port = f.runtime.resolve('session')
   const run = port.submit(request(f.workspace, 'Install and use Python and Office'))
   await run.accepted

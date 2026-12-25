@@ -127,7 +127,11 @@ Feature 是统一安装与管理的能力单元，包含产品要求、Skill 操
 
 `velaros:console` 允许开发服务器等进程在本轮结束后继续运行，后台任务页可查看和停止。登记与真实退出来自 Platform 的宿主回执，Desktop 不维护轮询副本。停止请求被接受不代表退出；进程、管道与依赖释放确认后才发布退出通知。清理失败保留事实并允许重试，删除会话和退出应用仍负责回收。
 
-模型在同一个执行入口按任务选 Python 或 Node。批量文件、表格和数据处理适合 Python，项目事务和 JavaScript 工具链适合 Node。主任务和子任务使用同一套产品运行环境，各自保留会话和权限边界。Python 的 `from velaros import computer` 调用当前会话已挂载的 `velaros:cua`，仍经过 ComputerControl 授权、暂停、停止和截图附件通道。宿主未挂载时不提供该入口。串联程序时，后续步骤只从标准输入接收前一步的文本，不继承能力桥。跨语言共享大文件走工作目录。
+模型在同一个执行入口按任务选 Python 或 Node，无需先执行一次 Node。两者都支持文件读写和 JSON。Python 可把文件遍历、CSV 合并、Excel 输出、数值计算、绘图和图片处理合在一个脚本里。JavaScript 工具链、`velaros:` 导入和观察使用 Node。普通 Python 文件读写遵循本机权限，项目文本需要冲突检测或撤销时使用授权的 `velaros.files`，更新时传入先前读到的原文。
+
+解释器协议允许会话中途启用 Python。模型每帧看到的 `runtime.environment.python` 表示当前会话是否可用，仅可用时提供 `pythonPackages` 和 `pythonUse`。主程序或管道中包含 Python 时才申请其安装代次租约，停用后禁止继续派发。不会回退到系统 Python，也不会换语言自动重试写操作。
+
+主任务和子任务使用同一套产品运行环境，各自保留会话和权限边界。Python 的 `from velaros import computer` 调用当前会话已挂载的 `velaros:cua`，仍经过 ComputerControl 授权、暂停、停止和截图附件通道。宿主未挂载时不提供该入口。串联程序时，后续步骤只从标准输入接收前一步的文本，不继承能力桥。跨语言共享大文件走工作目录。
 
 Desktop 的 JavaScript 执行统一使用随产品提供的 Node 运行 ESM。宿主核验并维护实际可执行路径，以产品运行时的逻辑身份绑定会话。首次从旧物理路径绑定切换时沿用可见历史交接。内部工具调用协议配置持久化为 `system.advancedRuntime.toolProtocol`：`auto` 跟随 Platform 评测默认，`tools` 选择原生 JSON，`text` 选择自定义文本协议；每次发送读取最新配置并传入 `createRuntime({ protocol: { transport } })`。两种入口共用执行、观察、原文绑定、异步调度与显式完成逻辑。默认 npm 仅保留 Execa、@vscode/ripgrep、globby 与 diff，文件及 JSON 使用 Node 标准库；其余非必要预装库已删除，实际需要的工作区或模块自行提供依赖。代码语义查询由 Project 的内置语言服务提供。每个程序创建独立进程，execution 宿主统一管理审批、取消和进程树回收。自定义包按当前会话授权生成，按需导入；普通 Node 的标准库、npm 依赖和文件模块由原生解析器处理。观察及脚本维护通过只读进程口执行，额外访问范围仅包括本次输出文件与会话桥。原生工具模型默认使用 list/read/submit 材料协议整理上下文，仍校验读取授权、材料送达、资源预算和原子发布；Windows 不可用的只读进程隔离不会因此放宽。
 

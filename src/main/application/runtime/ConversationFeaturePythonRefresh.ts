@@ -3,10 +3,12 @@ import { join } from 'node:path'
 import type { SkillSessionApi } from '@velaros-ai/capabilities/skills'
 import type { createNodeExecutionEnvironment } from '@velaros-ai/velaros/node'
 
+import { officialFeatureExecutable } from '../../infrastructure/storage/OfficialFeatureResources'
 import type { FeatureService } from '../services/FeatureService'
 import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 import {
   conversationExecution,
+  PythonPackages,
   type PythonInstallation,
 } from '@velaros-ai/host-runtime/ConversationExecution'
 import { SkillEnvironmentOwner } from './SkillEnvironmentOwner'
@@ -18,31 +20,24 @@ export function conversationFeaturePython(options: {
   shells: ShellHostRegistryApi
   sessionId: string
   signal: AbortSignal
-  executable(): string | undefined
   assertCurrent(): void
   execution: Parameters<typeof createNodeExecutionEnvironment>[0]
 }) {
   const { features, skills } = options
-  const record = () => {
-    const root = features?.resourceRoot('python')
-    return root
-      ? skills?.catalog.find((item) => join(item.directory, 'resources') === root)
-      : undefined
-  }
-  // 仅无发行资源、由调用方明确注入的固定解释器可独立于 Feature 库使用。
-  const fixed = features?.resourceRoot('python') ? undefined : options.executable()
-  return conversationExecution(options.execution, {
+  const runtime = conversationExecution(options.execution, {
     signal: options.signal,
     assertCurrent: () => options.assertCurrent(),
     allowActivation: Boolean(features),
     current(): PythonInstallation | undefined {
-      const executable = options.executable()
-      if (!executable) return undefined
-      const selected = record()
-      if (selected)
-        return { name: selected.manifest.name, generation: selected.generation, executable }
-      if (fixed === executable) return { generation: fixed, executable }
-      return undefined
+      const root = features?.resourceRoot('python')
+      if (!root) return undefined
+      const selected = skills?.catalog.find((item) => join(item.directory, 'resources') === root)
+      if (!selected) return undefined
+      return {
+        name: selected.manifest.name,
+        generation: selected.generation,
+        executable: officialFeatureExecutable(root, 'python'),
+      }
     },
     watch({ name }, revoke) {
       if (!features || !name) return undefined
@@ -64,4 +59,19 @@ export function conversationFeaturePython(options: {
       return new SkillEnvironmentOwner(lease, registry, options.shells, options.sessionId)
     },
   })
+  return {
+    node: runtime.node,
+    // 工具协议在会话中保持稳定，实际可用性和选用依据随安装、停用逐帧更新。
+    environment(locale?: string): Readonly<Record<string, string>> {
+      if (!runtime.available()) return { python: 'unavailable' }
+      return {
+        python: 'available',
+        pythonPackages: PythonPackages,
+        pythonUse:
+          locale === 'en-US'
+            ? 'Python or Node for file I/O and JSON. Python can combine pathlib, CSV, pandas/Excel, NumPy, plotting and image processing in one script. Use Node for JS tooling and observations.'
+            : '文件读写和 JSON 可用 Python 或 Node。可在一段 Python 中用 pathlib 批处理文件，用 pandas 处理 CSV 和 Excel、NumPy 做矩阵运算，也可绘图或处理图片。JS 工具链和观察用 Node。',
+      }
+    },
+  }
 }
