@@ -1,0 +1,94 @@
+name: Recover signed macOS Desktop preview
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: Original macOS Desktop release run
+        type: string
+        required: true
+      source_commit:
+        description: Exact commit used to build the retained media
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: desktop-mac-release
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    runs-on: macos-26
+    environment: release-candidates
+    timeout-minutes: 35
+    env:
+      BUILD_RUN: ${{ inputs.build_run }}
+      SOURCE_COMMIT: ${{ inputs.source_commit }}
+      HUSKY: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Read pinned tool versions
+        id: versions
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync, readFileSync } from 'node:fs'
+          const manifest = JSON.parse(readFileSync('package.json', 'utf8'))
+          appendFileSync(process.env.GITHUB_OUTPUT, 'bun=' + manifest.packageManager.slice(4) + '\nnode=' + manifest.optionalDependencies['node-bin-darwin-arm64'] + '\n')
+          NODE
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: ${{ steps.versions.outputs.node }}
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: ${{ steps.versions.outputs.bun }}
+      - name: Restore the original notarized media and receipts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$BUILD_RUN" =~ ^[0-9]+$ && "$SOURCE_COMMIT" =~ ^[a-f0-9]{40}$ ]]
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN")
+          jq -e --arg sha "$SOURCE_COMMIT" '.head_sha == $sha and .status == "completed" and .path == ".github/workflows/release-mac.yml"' <<< "$run" >/dev/null
+          attempt=$(jq -er .run_attempt <<< "$run")
+          name="mac-desktop-$SOURCE_COMMIT-canary-$attempt"
+          artifact=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN/artifacts" --jq ".artifacts[] | select(.name == \"$name\" and .expired == false) | .id")
+          [[ "$artifact" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > "$RUNNER_TEMP/mac-preview.zip"
+          mkdir -p artifacts
+          unzip -q "$RUNNER_TEMP/mac-preview.zip" -d artifacts
+          node scripts/publishing/platformSnapshot.mjs
+          bun install --frozen-lockfile
+          node scripts/publishing/platformSnapshot.mjs --installed
+      - name: Exercise the retained native installer and core
+        env:
+          VELAROS_TEST_DESKTOP_MEDIA: artifacts/desktop
+        run: bun test ./tests/scripts/publishing/nativeDesktopMedia.test.ts
+      - name: Stage and attest verified macOS media without rebuilding
+        env:
+          VELAROS_RELEASE_REPOSITORY: ${{ vars.VELAROS_RELEASE_REPOSITORY }}
+          VELAROS_RELEASE_REPO_TOKEN: ${{ secrets.VELAROS_RELEASE_REPO_TOKEN }}
+          VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY: ${{ secrets.VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY }}
+          VELAROS_RELEASE_ATTESTATION_KEY_ID: ${{ vars.VELAROS_RELEASE_ATTESTATION_KEY_ID }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFile } from 'node:fs/promises'
+          import { applyMacReleaseAttestations } from './scripts/publishing/stageMacReleaseCandidates.mjs'
+          import { buildSoftwarePlan, GitHubReleaseClient, loadDesktopReleaseNote, parseArguments, run, stagePlan } from './scripts/publishing/publishReleaseCandidates.mjs'
+          const sourceCommit = process.env.SOURCE_COMMIT
+          const sourceRepository = process.env.GITHUB_REPOSITORY
+          const channel = 'canary'
+          const platformKey = 'darwin-arm64'
+          const manifest = JSON.parse(await readFile('package.json', 'utf8'))
+          const plan = await buildSoftwarePlan({ installersDirectory: 'artifacts/desktop', paired: true, platformKey, version: manifest.version, channel })
+          plan.releaseNote = await loadDesktopReleaseNote(manifest.version)
+          await applyMacReleaseAttestations(plan)
+          const client = new GitHubReleaseClient({ repository: process.env.VELAROS_RELEASE_REPOSITORY, token: process.env.VELAROS_RELEASE_REPO_TOKEN, channel })
+          await client.assertPublicRepository()
+          await stagePlan({ plan, client, platformKey, sourceCommit, sourceRepository, manifestDirectory: 'artifacts/release-metadata/local-mac-staged-manifests' })
+          await run(parseArguments(['--finalize-staged', '--require-staged-platform', platformKey, '--channel', channel, '--source-commit', sourceCommit, '--source-repository', sourceRepository]), { client })
+          NODE

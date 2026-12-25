@@ -134,7 +134,11 @@ async function stageMacReleaseCandidates(
   if (!dryRun) probe ??= new GitHubReleaseProbe(probeOptions)
   const buildPlan = await createBuildPlan({ channel, dryRun, probe, replaceExisting, sourceCommit })
   if (!dryRun)
-    client ??= new GitHubReleaseClient({ repository: targetRepository, token: releaseToken })
+    client ??= new GitHubReleaseClient({
+      repository: targetRepository,
+      token: releaseToken,
+      channel,
+    })
   if (client) await client.assertPublicRepository()
 
   const softwareDescriptor = buildStagedOnlyPlan({

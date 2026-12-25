@@ -140,7 +140,11 @@ test.skipIf(!releaseDirectory)(
       const core = await unpackResources(join(release, coreName), join(work, 'core'))
       const seed = await readRuntimeSeed(core)
       assert(!(await readdir(core)).includes('runtime-seed.tar.gz'))
-      assert.throws(() => openDesktopFeaturePreferences(join(work, 'fresh'), core))
+      const freshData = join(work, 'fresh')
+      const fresh = openDesktopFeaturePreferences(freshData, core)
+      assert.equal(fresh.profile, 'lite')
+      assert.equal(fresh.hasInstallationProfile, false)
+      await assert.rejects(stat(join(freshData, 'desktop-profile.json')), { code: 'ENOENT' })
       for (const profile of ['lite', 'pro'] as const) {
         const { installer, update, metadata } = nativeArtifacts(platform, arch, version, profile)
         const name = releaseMetadataName(metadata, version, profile, 'core')
