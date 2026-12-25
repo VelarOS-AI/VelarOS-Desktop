@@ -1,7 +1,7 @@
 // 用途：为独立 Node 复制默认 npm 环境，并核验发行资源的完整性与实际可用性。
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { cp, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { copyFile, cp, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { promisify } from 'node:util'
@@ -9,7 +9,10 @@ import { promisify } from 'node:util'
 import { NodeDefaultPackages } from '@velaros-ai/velaros/script'
 
 import { canonicalJson } from '../publishing/canonicalJson.mjs'
-import { signMacDistributionBinaries } from './macDistributionSignature.mjs'
+import {
+  macDistributionCodeIdentity,
+  signMacDistributionBinaries,
+} from './macDistributionSignature.mjs'
 import {
   prepareNodeRuntimePackages as prepare,
   assertNodeRuntimePackageFiles as verify,
@@ -18,7 +21,7 @@ import {
 export async function prepareNodeRuntimePackages(
   repository,
   destination,
-  { signMacSeed = false } = {}
+  { signMacSeed = false, previousMacPackages } = {}
 ) {
   await prepare(repository, destination, {
     defaults: NodeDefaultPackages,
@@ -36,6 +39,44 @@ export async function prepareNodeRuntimePackages(
     manifestPath,
     canonicalJson({ ...manifest, files, executables: executables.sort() })
   )
+  if (
+    previousMacPackages &&
+    (await reuseSignedMacRuntimePackages(destination, previousMacPackages))
+  ) {
+    console.log('macOS 复用已验签的运行时种子文件')
+  }
+}
+
+/** 仅在运行时内容一致时保留上一份签名原件和原始 manifest。 */
+export async function reuseSignedMacRuntimePackages(
+  destination,
+  previous,
+  { codeIdentity = macDistributionCodeIdentity } = {}
+) {
+  const { files: currentFiles, ...current } = await readManifest(destination)
+  const { files: previousFiles, ...prior } = await readManifest(previous)
+  if (canonicalJson(current) !== canonicalJson(prior)) return false
+  const paths = Object.keys(currentFiles).sort()
+  if (canonicalJson(paths) !== canonicalJson(Object.keys(previousFiles).sort())) return false
+
+  const changed = paths.filter((path) => currentFiles[path] !== previousFiles[path])
+  if (changed.some((path) => !current.executables.includes(path))) return false
+  await verify(previous, NodeDefaultPackages)
+  for (const path of changed) {
+    const [candidate, installed] = await Promise.all([
+      codeIdentity(join(destination, path)),
+      codeIdentity(join(previous, path)),
+    ])
+    if (!candidate || canonicalJson(candidate) !== canonicalJson(installed)) return false
+  }
+  for (const path of changed) await copyFile(join(previous, path), join(destination, path))
+  await copyFile(join(previous, 'manifest.json'), join(destination, 'manifest.json'))
+  await verify(destination, NodeDefaultPackages)
+  return true
+}
+
+async function readManifest(directory) {
+  return JSON.parse(await readFile(join(directory, 'manifest.json'), 'utf8'))
 }
 export async function assertNodeRuntimePackages(directory, executable) {
   const manifest = await verify(directory, NodeDefaultPackages)

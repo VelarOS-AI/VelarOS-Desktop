@@ -314,6 +314,11 @@ test('the Mac entry builds both once, resumes interrupted staging from its local
         host: { platform: 'darwin', arch: 'arm64' },
         client: f.client,
         probe: { assertPublicRepository: async () => {}, hasCompleteCandidate: async () => false },
+        usePreviousRuntime: ({ version, channel }, build) => {
+          assert.equal(version, f.version)
+          assert.equal(channel, f.channel)
+          return build('/verified/signed-node-runtime')
+        },
         installersDirectory: directory,
         manifestDirectory: join(dirname(f.catalogPath), 'mac-manifests'),
         readAttestations: async (path) => {
@@ -350,7 +355,13 @@ test('the Mac entry builds both once, resumes interrupted staging from its local
     [
       'bun',
       ['run', 'scripts:run', 'package:mac:both'],
-      { env: { VELAROS_DESKTOP_UPDATE_CHANNEL: f.channel, VELAROS_DESKTOP_UPDATES: 'core' } },
+      {
+        env: {
+          VELAROS_DESKTOP_UPDATE_CHANNEL: f.channel,
+          VELAROS_DESKTOP_UPDATES: 'core',
+          VELAROS_DESKTOP_PREVIOUS_MAC_PACKAGES: '/verified/signed-node-runtime',
+        },
+      },
     ],
     [
       'bun',

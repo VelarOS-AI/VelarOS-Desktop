@@ -223,7 +223,7 @@ async function findApplicationBundles(root) {
   return applications
 }
 
-async function verifyNotarizedUpdateZip(zipPath, execute = executeCommand) {
+async function verifyNotarizedUpdateZip(zipPath, execute = executeCommand, onVerifiedApplication) {
   const extractionRoot = await mkdtemp(join(tmpdir(), 'velaros-mac-update-'))
   try {
     await execute('ditto', ['-x', '-k', zipPath, extractionRoot])
@@ -237,6 +237,7 @@ async function verifyNotarizedUpdateZip(zipPath, execute = executeCommand) {
     assertDeveloperIdSignature(signature, appPath)
     await execute('xcrun', ['stapler', 'validate', appPath])
     await execute('spctl', ['--assess', '--type', 'execute', '--verbose=4', appPath])
+    return await onVerifiedApplication?.(appPath)
   } finally {
     await rm(extractionRoot, { recursive: true, force: true })
   }

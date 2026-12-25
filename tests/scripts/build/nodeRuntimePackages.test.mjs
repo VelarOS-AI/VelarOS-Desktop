@@ -1,14 +1,81 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
 import { NodeDefaultPackages } from '@velaros-ai/velaros/script'
+import { inventory } from '@velaros-ai/host-build/nodeRuntime'
 
 import { installedPackage } from '../../../scripts/build/externalEsmArchive.mjs'
-import { assertNodeRuntimePackages } from '../../../scripts/build/nodeRuntimePackages.mjs'
+import {
+  assertNodeRuntimePackages,
+  reuseSignedMacRuntimePackages,
+} from '../../../scripts/build/nodeRuntimePackages.mjs'
+
+async function seedPackages(directory, signedBytes, resource = 'original') {
+  await mkdir(directory, { recursive: true })
+  const packages = Object.fromEntries(NodeDefaultPackages.map((name) => [name, '1.0.0']))
+  for (const [name, version] of Object.entries(packages)) {
+    const folder = join(directory, 'node_modules', name)
+    await mkdir(folder, { recursive: true })
+    await writeFile(join(folder, 'package.json'), JSON.stringify({ name, version }))
+  }
+  const binary = join(directory, 'rg')
+  await writeFile(binary, signedBytes, { mode: 0o755 })
+  await writeFile(join(directory, 'resource.txt'), resource)
+  const executables = []
+  const files = await inventory(directory, directory, executables)
+  const manifest = JSON.stringify({ packages, installers: { npm: '1.0.0' }, files, executables })
+  await writeFile(join(directory, 'manifest.json'), manifest)
+  return { binary, manifest }
+}
+
+test('a new signature timestamp leaves both Mac seed bytes and the manifest unchanged', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'velaros-mac-seed-reuse-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const destination = join(root, 'current')
+  const reference = join(root, 'previous')
+  const current = await seedPackages(destination, 'signed with a new timestamp')
+  const previous = await seedPackages(reference, 'signed with the old timestamp')
+  assert.notEqual(current.manifest, previous.manifest)
+  const codeIdentity = async (path) => {
+    assert.ok(path === current.binary || path === previous.binary)
+    return [['arm64', 'a'.repeat(64)]]
+  }
+  assert.equal(await reuseSignedMacRuntimePackages(destination, reference, { codeIdentity }), true)
+  assert.equal(await readFile(current.binary, 'utf8'), 'signed with the old timestamp')
+  assert.equal(await readFile(join(destination, 'manifest.json'), 'utf8'), previous.manifest)
+})
+
+for (const changed of ['native code', 'ordinary resource', 'tampered prior binary']) {
+  test(`Mac seed reuse rejects ${changed}`, async (t) => {
+    const root = await mkdtemp(join(tmpdir(), 'velaros-mac-seed-reuse-'))
+    t.after(() => rm(root, { recursive: true, force: true }))
+    const destination = join(root, 'current')
+    const reference = join(root, 'previous')
+    const current = await seedPackages(destination, 'signed new', changed)
+    const previous = await seedPackages(
+      reference,
+      'signed old',
+      changed === 'ordinary resource' ? 'old contents' : changed
+    )
+    const codeIdentity = async (path) => {
+      assert.equal(changed, 'native code')
+      return [['arm64', (path === current.binary ? 'a' : 'b').repeat(64)]]
+    }
+    const reuse = () => reuseSignedMacRuntimePackages(destination, reference, { codeIdentity })
+    if (changed === 'tampered prior binary') {
+      await writeFile(previous.binary, 'manipulated bytes')
+      await assert.rejects(reuse, /文件缺失、增加或被改动/u)
+    } else {
+      assert.equal(await reuse(), false)
+    }
+    assert.equal(await readFile(current.binary, 'utf8'), 'signed new')
+    assert.equal(await readFile(join(destination, 'manifest.json'), 'utf8'), current.manifest)
+  })
+}
 
 test('resource dependency lookup preserves npm packages sharing a Node built-in name', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'velaros-builtin-package-'))

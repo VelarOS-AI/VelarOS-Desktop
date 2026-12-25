@@ -328,6 +328,8 @@ Linux 使用相同 staged/finalize 合同，把 `package:win:both` 与 win32-x64
 
 macOS 的配对 YAML 还携带 `velarosCoreReuse`。这份清单从最终核心 ZIP 读取 Electron 框架与原生模块所在的压缩区间和摘要，随现有 YAML 一起验证，无需新增发布资产。
 
+macOS 候选构建从同一通道上一份完整的已签名候选读取运行时包。构建核对目录签名、完整 ZIP 摘要及 Apple 签名公证。依赖清单和普通文件一致、原生文件各架构的签名代码摘要一致时，复用原始签名字节与原始清单，让签名时间戳的变化不生成新种子。依赖或代码实际变化时生成新种子，客户端在下次完整更新时安装。
+
 客户端用相同的 `product=desktop`、`profile` 与 `channel` 订阅 `/v1/releases/events` 和读取 `/v1/releases/current`。某一规格被激活后，只触发该规格的订阅。客户端核对 Cloud 已验证的目录与本机种子后选择共享核心包。无法复用种子时，原生更新器读取本规格 YAML 的原始完整更新。稳定渠道从 GitHub 恢复下载时，两版均使用 `desktop-v<version>`。
 
 ### 汇总与恢复

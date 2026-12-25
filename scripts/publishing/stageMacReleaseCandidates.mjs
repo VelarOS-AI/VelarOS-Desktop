@@ -14,6 +14,7 @@ import {
   macReleaseStatus,
 } from './desktopReleaseLayout.mjs'
 import { createBuildPlan, GitHubReleaseProbe } from './planReleaseBuilds.mjs'
+import { withPreviousMacRuntimePackages } from './previousMacRuntimePackages.mjs'
 import {
   applyAttestations,
   buildSoftwarePlan,
@@ -123,6 +124,7 @@ async function stageMacReleaseCandidates(
     installersDirectory = resolveGeneratedPath(repoRoot, 'desktopRelease'),
     manifestDirectory = localManifestRoot,
     readAttestations = readFile,
+    usePreviousRuntime = withPreviousMacRuntimePackages,
   } = {}
 ) {
   assertMacPackagingHost(host)
@@ -174,10 +176,18 @@ async function stageMacReleaseCandidates(
         })
   const reuseLocal = retained?.sourceCommit === sourceCommit
   if (!reuseLocal) {
-    preflightMacCandidateLayout({ version: buildPlan.software.version, channel })
-    await runCommand('bun', ['run', 'scripts:run', 'package:mac:both'], {
-      env: { VELAROS_DESKTOP_UPDATE_CHANNEL: channel, VELAROS_DESKTOP_UPDATES: 'core' },
-    })
+    const version = buildPlan.software.version
+    preflightMacCandidateLayout({ version, channel })
+    const build = (previousPackages) =>
+      runCommand('bun', ['run', 'scripts:run', 'package:mac:both'], {
+        env: {
+          VELAROS_DESKTOP_UPDATE_CHANNEL: channel,
+          VELAROS_DESKTOP_UPDATES: 'core',
+          VELAROS_DESKTOP_PREVIOUS_MAC_PACKAGES: previousPackages ?? '',
+        },
+      })
+    if (dryRun) await build()
+    else await usePreviousRuntime({ version, channel, client, probe }, build)
     await runCommand('bun', ['test', './tests/scripts/publishing/nativeDesktopMedia.test.ts'], {
       env: { VELAROS_TEST_DESKTOP_MEDIA: installersDirectory },
     })

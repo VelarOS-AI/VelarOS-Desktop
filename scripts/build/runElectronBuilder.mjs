@@ -223,6 +223,7 @@ export async function withNativePackageInputs(build) {
     return await build(async (target, profile, core, configure) => {
       prepared ??= prepareNodeRuntimePackages(repoRoot, nodePackages, {
         signMacSeed: process.platform === 'darwin' && target !== '--dir',
+        previousMacPackages: process.env.VELAROS_DESKTOP_PREVIOUS_MAC_PACKAGES,
       })
       await prepared
       return buildPayload(target, profile, core, configure, nodePackages)
