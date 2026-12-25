@@ -1,4 +1,4 @@
-import type { EnvironmentEvent } from '@velaros-ai/host-runtime/EnvironmentManager'
+import type { TaskObservation } from '@velaros-ai/host-runtime/TaskScheduler'
 import type { SessionBriefRunApi } from '@velaros-ai/velaros'
 import type { ChatSendRequest, Person } from '@velaros/ipc'
 import type {
@@ -33,10 +33,7 @@ import type { AgentFeedbackApi } from './FeedbackTypes'
 import type { MemoryBinding } from './MemoryTypes'
 
 /** 当前提交的回复语言、执行模式与实际接入的长期记忆能力。 */
-export type ConversationHostInstructionOptions = Pick<
-  ChatSendRequest,
-  'locale' | 'executionModes'
-> & { toolSetup?: boolean; environmentTask?: string }
+export type ConversationHostInstructionOptions = Pick<ChatSendRequest, 'locale' | 'executionModes'>
 /** 当前模型驱动。 */
 type ConversationModel = ModelDriver
 /** 模型驱动声明的窗口上限。 */
@@ -137,7 +134,9 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   model: ConversationModel
   routeKey?: string
   environmentTask?: string
-  onEnvironment?: (event: EnvironmentEvent) => void
+  canAnswer?: boolean
+  recentTasks?: () => Promise<readonly string[]>
+  onEnvironment?: (event: TaskObservation) => void
   allowToolSetup?: () => boolean
   assistantModel?: false | ((signal: AbortSignal) => Promise<ModelDriver>)
   /** 当前发送使用的协议；省略跟随 Runtime 默认。 */

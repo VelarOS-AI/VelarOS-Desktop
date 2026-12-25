@@ -1,4 +1,3 @@
-import { environmentInstructions } from '@velaros-ai/host-runtime/EnvironmentManager'
 import { createHash } from 'node:crypto'
 
 import type { ConversationHostInstructionOptions } from '../types/ConversationTypes'
@@ -72,9 +71,9 @@ export function composeDesktopInstructionManifest(
     block({
       id: 'desktop.tool-setup',
       audience,
-      enabled: audience !== 'auxiliary' && options.toolSetup === true,
-      enabledReason: 'Tool setup Feature is enabled',
-      text: environmentInstructions(options.environmentTask ?? ''),
+      enabled: audience !== 'auxiliary',
+      enabledReason: 'Environment is managed by the task scheduler',
+      text: '专注当前任务，优先使用调度器准备的工具和路径；不要自行下载安装工具。缺少工具时说明缺口或用已有替代方案。',
     }),
     block({
       id: 'desktop.worker.task-title',

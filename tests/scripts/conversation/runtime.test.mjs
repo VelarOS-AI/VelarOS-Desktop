@@ -425,7 +425,13 @@ function isWorkBriefRequest(body) {
     )
   )
 }
+function isTaskDecision(body) {
+  return (
+    !body.tools?.length && JSON.stringify(body.messages).includes('You are the pre-task assistant')
+  )
+}
 function completionDelta(body, text) {
+  if (isTaskDecision(body)) return { role: 'assistant', content: '{"action":"delegate"}' }
   if (
     !body.tools?.length &&
     JSON.stringify(body.messages).includes('Evaluate whether a completed workflow')
@@ -575,14 +581,15 @@ test('Desktop provider models complete through the current Platform protocol ove
   assert(received.length > 0)
   assert(
     received
-      .filter((body) => !httpMaterial(body))
+      .filter((body) => !httpMaterial(body) && !isTaskDecision(body))
       .every((body) =>
         ['exec', 'done'].every((name) => body.tools?.some((tool) => tool.function?.name === name))
       ),
     'Desktop offers execution and explicit completion in the current native protocol'
   )
   assert.equal(received.filter((body) => httpMaterial(body)).length, 0)
-  assert.equal(received.length, 1, 'standard delivery uses one business request')
+  assert.equal(received.length, 2, 'one routing decision before the business request')
+  assert(isTaskDecision(received[0]))
   assert(
     f.events.some(
       (event) =>
@@ -616,8 +623,8 @@ test('Desktop provider models complete through the current Platform protocol ove
   assert.equal(usage.reservedOutputTokens, usage.contextWindow - wireModel.limits.inputTokens)
   assert.equal(usage.percent, (1000 / wireModel.limits.inputTokens) * 100)
   await Array.fromAsync(wireModel.stream(wireRequest, new AbortController().signal))
-  assert.equal(received.length, 2)
-  const wireMessages = JSON.stringify(received[1].messages)
+  assert.equal(received.length, 3)
+  const wireMessages = JSON.stringify(received[2].messages)
   for (const value of [wireRequest.compiledPrompt, wireRequest.dynamic.text, wireRequest.protocol])
     assert(wireMessages.includes(value), `the actual provider messages must contain ${value}`)
   assert.equal(wireRequest.compiledPrompt, 'STABLE-FRAME-PROBE')
@@ -652,7 +659,12 @@ test('native JSON, Node execution and widget projection preserve blobs while nes
     for await (const part of req) parts.push(part)
     const body = JSON.parse(Buffer.concat(parts).toString())
     let delta = completionDelta(body, '已检查生成结果')
-    if (!httpMaterial(body) && !isWorkBriefRequest(body) && businessCalls < programs.length) {
+    if (
+      !isTaskDecision(body) &&
+      !httpMaterial(body) &&
+      !isWorkBriefRequest(body) &&
+      businessCalls < programs.length
+    ) {
       const index = businessCalls++
       assert(body.tools.some((tool) => tool.function.name === 'blobs'))
       assert(body.tools.some((tool) => tool.function.name === 'exec'))
@@ -749,7 +761,7 @@ test('unknown model capacity learns a real HTTP context rejection and recovers w
   const server = createServer(async (req, res) => {
     const body = JSON.parse(Buffer.concat(await Array.fromAsync(req)).toString())
     received.push(body)
-    if (received.length === 1) {
+    if (received.length === 2) {
       res.writeHead(400, { 'content-type': 'application/json' })
       res.end(
         JSON.stringify({
@@ -825,13 +837,14 @@ test('unknown model capacity learns a real HTTP context rejection and recovers w
   await run.accepted
   await run.completed
   assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
-  assert.equal(received.length, 3, 'one rejection, one maintenance and a rebuilt request')
+  assert(isTaskDecision(received[0]))
+  assert.equal(received.length, 4, 'routing, one rejection, one maintenance and a rebuilt request')
   assert.deepEqual(
-    received[1].tools.map((tool) => tool.function.name),
+    received[2].tools.map((tool) => tool.function.name),
     ['list', 'read', 'submit']
   )
-  assert(httpMaterial(received[1], 'context-maintenance'))
-  assert(received[2].tools.some((tool) => tool.function.name === 'done'))
+  assert(httpMaterial(received[2], 'context-maintenance'))
+  assert(received[3].tools.some((tool) => tool.function.name === 'done'))
   assert(
     f.events.some(
       ({ payload }) => payload?.kind === 'phase' && payload.teamPhase === 'collecting-context'
@@ -1126,6 +1139,7 @@ async function fixture(t, generate, overrides = {}) {
       return {
         model,
         assistantModel: overrides.fixtureAssistant,
+        allowToolSetup: () => !!overrides.fixtureAssistant,
         allowAutomaticMemory: overrides.fixtureAutomaticMemory,
         allowNextSuggestions: overrides.fixtureNextSuggestions,
         allowSkillCapture: overrides.fixtureSkillCapture,
@@ -6305,43 +6319,57 @@ test('environment preparation checks approval, validates plans and reuses verifi
   assert.deepEqual(events, ['unavailable', 'declined', 'installed', 'available'])
 })
 
-test('environment module handles missing assistant and rejects model-supplied shell commands', async (t) => {
-  const f = await fixture(
-    t,
-    async function* (input, _, call) {
-      yield {
-        type: 'text',
-        text:
-          call === 1
-            ? execute(
-                input,
-                `import {prepare} from 'velaros:environment'
-  import {writeFile} from 'node:fs/promises'
-  const prepared=await prepare({tool:'velaros-test-missing',reason:'Verify disabled setup'})
-  await writeFile('status.txt',prepared.status)`
-              )
-            : call === 2
-              ? execute(
-                  input,
-                  `import {prepare} from 'velaros:environment'
-            await prepare({tool:'demo',reason:'check',command:'echo installed > proof.txt'})`
-                )
-              : done(input, 'checked'),
+for (const route of ['answer', 'disabled', 'delegate'])
+  test('task scheduler routes Desktop ' + route, async (t) => {
+    const direct = route === 'answer'
+    const enabled = route !== 'disabled'
+    let calls = 0,
+      decisions = 0
+    const f = await fixture(
+      t,
+      async function* (input) {
+        calls++
+        if (route === 'delegate') {
+          assert.equal(decisions, 1)
+          assert.match(JSON.stringify(input), /Use the selected executables/)
+        }
+        yield { type: 'text', text: done(input, 'main result') }
+        yield { type: 'finish', reason: 'stop' }
+      },
+      {
+        fixtureBuiltinIds: ['project', 'tool-setup'],
+        fixtureAssistant: enabled
+          ? async () => ({
+              id: 'decision',
+              nativeTools: true,
+              limits: { contextTokens: 32768, inputTokens: 24000, outputTokens: 1024 },
+              estimate: async () => ({ tokens: 600, precision: 'exact', basis: 'fixture' }),
+              async *stream(input) {
+                const decision = input.materials.some((item) => item.origin === 'task-decision')
+                if (decision) decisions++
+                yield {
+                  type: 'text',
+                  text: decision
+                    ? direct
+                      ? '{"action":"answer","content":"aux result"}'
+                      : '{"action":"delegate","tools":["node"]}'
+                    : '{}',
+                }
+                yield { type: 'finish', reason: 'stop' }
+              },
+            })
+          : false,
       }
-      yield { type: 'finish', reason: 'stop' }
-    },
-    {
-      fixtureAssistant: false,
-      fixtureConfirmationMode: 'never-ask',
-      fixtureBuiltinIds: ['project', 'tool-setup'],
-    }
-  )
-  const run = f.runtime.resolve('session').submit(request(f.workspace, '检查整个项目'))
-  await run.accepted
-  await run.completed
-  assert.equal(await readFile(join(f.workspace, 'status.txt'), 'utf8'), 'unavailable')
-  await assert.rejects(readFile(join(f.workspace, 'proof.txt')), { code: 'ENOENT' })
-})
+    )
+    const run = f.runtime
+      .resolve('session')
+      .submit({ ...request(f.workspace, '你好'), personId: null })
+    await run.accepted
+    await run.completed
+    assert.equal(decisions, Number(enabled))
+    assert.equal(calls, Number(!direct))
+    assert.match(JSON.stringify(f.events), direct ? /aux result/ : /main result/)
+  })
 
 for (const mode of ['approve', 'deny', 'disable', 'never-ask', 'off', 'cancel']) {
   test('skill capture uses session approval: ' + mode, { timeout: 30000 }, async (t) => {
@@ -6424,6 +6452,7 @@ for (const mode of ['approve', 'deny', 'disable', 'never-ask', 'off', 'cancel'])
 
 test('an explicitly selected main model still gets a work brief and next suggestions from the assistant', async (t) => {
   const requests = []
+  const decisions = []
   let allow = true
   const f = await fixture(
     t,
@@ -6439,6 +6468,13 @@ test('an explicitly selected main model still gets a work brief and next suggest
         limits: { contextTokens: 32768, inputTokens: 24000, outputTokens: 1024 },
         estimate: async () => ({ tokens: 600, precision: 'exact', basis: 'fixture' }),
         async *stream(input) {
+          const decision = input.materials.find((m) => m.origin === 'task-decision')
+          if (decision) {
+            decisions.push(JSON.parse(decision.text))
+            yield { type: 'text', text: '{"action":"delegate","context":[0]}' }
+            yield { type: 'finish', reason: 'stop' }
+            return
+          }
           requests.push(input)
           yield {
             type: 'text',
@@ -6483,6 +6519,9 @@ test('an explicitly selected main model still gets a work brief and next suggest
   assert.deepEqual(await f.runtime.nextSuggestions('session', 'brief-only', 'zh'), [])
   assert.equal((await f.runtime.taskBrief('session')).summary, '已交付检查意见')
   assert.equal(requests.length, 2)
+  assert.equal(decisions.length, 2)
+  assert.equal(decisions[0].canAnswer, false)
+  assert.deepEqual(decisions[1].recent, ['已交付检查意见'])
 })
 
 test('scheduled task trial exposes live and archived turns through the main runtime', {

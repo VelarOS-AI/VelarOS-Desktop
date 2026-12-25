@@ -1,3 +1,4 @@
+import type { TaskMeasurement, TaskMetric } from '@velaros-ai/host-runtime/TaskScheduler'
 import type { EnvironmentEvent } from '@velaros-ai/host-runtime/EnvironmentManager'
 export type ProductCounter =
   | 'memory.attempts'
@@ -27,6 +28,7 @@ export type ProductCounter =
   | 'product.runs'
 
 export type CounterName =
+  | `task.${TaskMetric}`
   | `environment.${EnvironmentEvent['tool']}.${EnvironmentEvent['status']}`
   | `environment.stage.${EnvironmentEvent['stage']}`
   | ProductCounter
@@ -82,6 +84,7 @@ export type CounterName =
   | `tools.${ToolFamily}.failed`
 
 export type MeasurementName =
+  | TaskMeasurement
   | 'environment.ms'
   | 'run.ms'
   | 'team.children'

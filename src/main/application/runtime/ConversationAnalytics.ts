@@ -1,4 +1,4 @@
-import type { EnvironmentEvent } from '@velaros-ai/host-runtime/EnvironmentManager'
+import type { TaskObservation } from '@velaros-ai/host-runtime/TaskScheduler'
 // 从当前 ScriptAct 追踪提取指标与模型标识；正文、参数、路径和错误文本不进入统计状态。
 import { VelarFeaturesModule } from '@velaros-ai/capabilities/features'
 import type { ActTurnTrace } from '@velaros-ai/velaros/contracts'
@@ -392,7 +392,9 @@ export class ConversationAnalytics {
     })
     return this.snapshot
   }
-  public environment(event: EnvironmentEvent) {
+  public environment(event: TaskObservation) {
+    if ('counter' in event) return this.count(event.counter)
+    if ('measure' in event) return this.measure(event.measure, event.value)
     this.count(`environment.${event.tool}.${event.status}`)
     if (event.status === 'failed' || event.status === 'unavailable')
       this.count(`environment.stage.${event.stage}`)

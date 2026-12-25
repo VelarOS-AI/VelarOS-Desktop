@@ -95,20 +95,10 @@ void test('instruction revisions follow content without manual version maintenan
   }
 })
 
-void test('工具准备指引只在插件可用时提供给执行模型', () => {
-  assert.doesNotMatch(buildHostInstructions({}), /velaros:environment/)
-  assert.doesNotMatch(
-    buildHostInstructions({ toolSetup: true }, 'auxiliary'),
-    /velaros:environment/
-  )
-  for (const audience of ['main', 'worker'] as const) {
-    const text = buildHostInstructions(
-      { toolSetup: true, environmentTask: '查找项目里的引用' },
-      audience
+void test('task preparation stays outside main and worker prompts', () => {
+  for (const audience of ['main', 'worker', 'auxiliary'] as const)
+    assert.doesNotMatch(
+      buildHostInstructions({}, audience),
+      /velaros:environment|rgPath|@vscode\/ripgrep/
     )
-    assert.match(text, /velaros:environment/)
-    assert.match(text, /prepare 获取 rg/)
-    assert.match(text, /executable/)
-    assert.doesNotMatch(text, /rgPath|@vscode\/ripgrep/)
-  }
 })

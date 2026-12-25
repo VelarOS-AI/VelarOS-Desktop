@@ -453,9 +453,13 @@ test('协作和独立运行按实际用量分别抽样，未知用量不作为�
 
 test('环境成功与任务失败分别记录', () => {
   const state = new ConversationAnalytics()
+  state.environment({ counter: 'task.delegate' })
+  state.environment({ measure: 'task.decisionMs', value: 125 })
   state.environment({ tool: 'rg', status: 'installed', stage: 'verification', durationMs: 46 })
   state.environment({ tool: 'python', status: 'failed', stage: 'download', durationMs: 12 })
   const result = state.finish('failed', 100)
+  expect(result.counters.get('task.delegate')).toBe(1)
+  expect(result.measurements.get('task.decisionMs')?.total).toBe(125)
   expect(result.counters.get('environment.rg.installed')).toBe(1)
   expect(result.counters.get('environment.stage.download')).toBe(1)
   expect(result.counters.get('runs.failed')).toBe(1)

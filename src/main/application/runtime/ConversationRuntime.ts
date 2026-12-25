@@ -1,3 +1,4 @@
+import { recordSkillActions } from '@velaros-ai/host-runtime/SkillCapture'
 import { decideApproval } from './ConversationApproval'
 import { captureSkill } from '../services/SkillCapture'
 import { randomUUID } from 'node:crypto'
@@ -1232,7 +1233,23 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       const taskAccess = this.options.featureAccess
       run.handle = await openWorkspace({
         ...configuration,
-        environmentTask: input.text,
+        environmentTask: !input.origin && !sink.unattended ? input.text : undefined,
+        canAnswer:
+          !request.requireExactModel &&
+          !input.files?.length &&
+          !input.images?.length &&
+          !request.executionModes?.length &&
+          !request.features?.length &&
+          !request.hookSubmission &&
+          !selected.context.handoff &&
+          !person,
+        recentTasks: async () =>
+          !reusedContext || selected.context.handoff
+            ? []
+            : (await this.taskHistory.recent(this.storage.path(request.sessionId)))
+                .filter((row) => !row.stale)
+                .slice(0, 3)
+                .map((row) => row.summary),
         onEnvironment: (event) => this.analytics.get(run)?.environment(event),
         feedback: this.options.feedback,
         sessionId: request.sessionId,
@@ -1487,6 +1504,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       ) {
         text.flush()
         await captureSkill({
+          record: (event) => this.analytics.get(run)?.environment(event),
           root,
           signal,
           allowed,
@@ -1780,23 +1798,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       run.brief?.trace(trace)
       const actions = this.skillActions.get(run)
       if (actions && trace.sessionId === session.id) {
-        for (const execution of trace.executions ?? [])
-          actions.set('exec:' + execution.executionId, {
-            operation: 'exec',
-            status: execution.status,
-          })
-        for (const call of trace.invocations ?? []) {
-          const summary = call.summary
-          if (
-            summary &&
-            /^velaros:[a-z-]+$/u.test(summary.moduleId) &&
-            /^[a-zA-Z0-9_.-]+$/u.test(summary.operation)
-          )
-            actions.set('call:' + call.id, {
-              operation: summary.moduleId + '.' + summary.operation,
-              status: summary.status,
-            })
-        }
+        recordSkillActions(actions, trace)
       }
       this.accounting.get(run)?.record(trace)
       this.analytics.get(run)?.record(trace, run.modelLimits, false, run.modelId)

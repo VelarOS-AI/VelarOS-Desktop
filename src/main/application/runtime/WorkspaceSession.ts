@@ -1,4 +1,4 @@
-import { EnvironmentManager } from '@velaros-ai/host-runtime/EnvironmentManager'
+import { TaskScheduler } from '@velaros-ai/host-runtime/TaskScheduler'
 import { commonToolId } from '../../domain/rules/CommonTools'
 import { decideApproval } from './ConversationApproval'
 import { homedir } from 'node:os'
@@ -174,6 +174,44 @@ export class WorkspaceSession {
       featureService && featureOperationRunner
         ? new ConversationAuthorOperations(featureService, featureOperationRunner)
         : undefined
+    const shell = this.dependencies.shells.host(shellRoot)
+    const scheduler: TaskScheduler = new TaskScheduler({
+      root: shellRoot,
+      task: options.environmentTask,
+      canAnswer: options.canAnswer,
+      enabled: options.allowToolSetup,
+      context: async (signal) => {
+        const { featureHost } = contexts.get(options.sessionId)
+        return {
+          recent: await options.recentTasks?.(),
+          skills: featureHost
+            ? (await featureHost.discover(signal)).map(({ id, summary }) => ({
+                id,
+                description: summary,
+              }))
+            : [],
+        }
+      },
+      model: options.assistantModel,
+      language: options.locale === 'en-US' ? 'en' : 'zh',
+      signal: options.signal,
+      allowed: (tool) => {
+        options.assertCurrent()
+        const id = commonToolId(tool)
+        return (
+          !!options.allowToolSetup?.() &&
+          !!featureService?.isEnabled('@velaros-ai/skill-tool-setup') &&
+          (!id || !!featureService?.isEnabled(id))
+        )
+      },
+      approve: async (message, signal) => (await decide(message, signal)).approved,
+      run: async (command, signal) => {
+        const result = await shell.runCommand(command, { waitForClose: true }, false, signal)
+        if (result.success) await shell.refreshShellEnvironment()
+        return result.success
+      },
+      record: options.onEnvironment,
+    })
     const contexts = new ConversationContexts(
       this.dependencies,
       options,
@@ -196,7 +234,9 @@ export class WorkspaceSession {
           'UNAVAILABLE',
           `Feature installed. Its new Kernel contract ${missing.join(', ')} has no available pure operation in this context.`
         )
-      }
+      },
+      (node) => scheduler.bind(node),
+      scheduler.environment
     )
     // 审批选项（危险命令的操作身份与风险）或登录墙的标记随请求交给交互卡；回答是卡上给的 { approved, reason }
     const decide = async (
@@ -281,30 +321,6 @@ export class WorkspaceSession {
             },
           })
         )
-      const shell = this.dependencies.shells.host(shellRoot)
-      const environment = new EnvironmentManager({
-        model: options.assistantModel,
-        language: options.locale === 'en-US' ? 'en' : 'zh',
-        signal: options.signal,
-        allowed: (tool) => {
-          options.assertCurrent()
-          const id = commonToolId(tool)
-          return (
-            !!options.allowToolSetup?.() &&
-            !!features?.isEnabled('@velaros-ai/skill-tool-setup') &&
-            (!id || !!features?.isEnabled(id))
-          )
-        },
-        approve: async (message, signal) => (await decide(message, signal)).approved,
-        run: async (command, signal) => {
-          const result = await shell.runCommand(command, { waitForClose: true }, false, signal)
-          if (result.success) await shell.refreshShellEnvironment()
-          return result.success
-        },
-        record: options.onEnvironment,
-      })
-      modules.push(environment.module(options.sessionId))
-
       if (skills && features)
         modules.push(
           createConversationFeatureCenter({
@@ -682,7 +698,7 @@ export class WorkspaceSession {
         packageEnvironment,
         executionDepth: options.executionDepth,
         // 每帧带上会话当前页面，模型不用先查就知道页面翻到了哪里。
-        model: options.model,
+        model: scheduler.driver(options.model),
         protocol: options.toolProtocol ? { transport: options.toolProtocol } : undefined,
         // 工作窗口直接用模型真实的输入容量：不再固定压到 256k。
         // 之前压到 256k 后，1M 窗口的模型走到约 20% 占用就被提前封段，长任务中途丢掉已读上下文。
@@ -733,6 +749,7 @@ export class WorkspaceSession {
         },
       })
       // 协作人选随会话变化。优先保留有专长的人员，默认 worker 已由平台入口提供。
+      runtime.registerWorkflow('task', scheduler.workflow)
       const collaborators = contexts
         .participants()
         .filter((person) => person.id !== options.person?.id)

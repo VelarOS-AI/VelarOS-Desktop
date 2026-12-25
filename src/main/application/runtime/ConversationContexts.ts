@@ -81,7 +81,9 @@ export class ConversationContexts {
     private readonly validateFeature: (
       record: SkillActivation,
       signal: AbortSignal
-    ) => void | Promise<void> = () => {}
+    ) => void | Promise<void> = () => {},
+    private readonly bindNode: (node: RuntimeNodeOptions) => RuntimeNodeOptions = (node) => node,
+    private readonly prepared: () => Record<string, string> = () => ({})
   ) {
     this.people = new Map([
       ...(options.participants ?? []).map((person) => [person.id, person] as const),
@@ -264,12 +266,12 @@ export class ConversationContexts {
         authorize: async () => assertCurrent(),
         output: (output) => this.options.showCommandOutput(output),
       })
-      const node: RuntimeNodeOptions = {
+      const node: RuntimeNodeOptions = this.bindNode({
         ...execution,
         execute: execution.execute.bind(execution),
         ...(this.options.scripts ? { scripts: this.options.scripts } : {}),
         acquireRuntime: skills && ((cancellation) => skills!.acquireRuntime(cancellation)),
-      }
+      })
       let browser = main ? this.options.browser?.() : undefined
       let externalBrowser = this.options.externalBrowser?.(request.sessionId)
       const buildHost = async (session: SkillSessionApi, cancellation: AbortSignal) => {
@@ -328,8 +330,6 @@ export class ConversationContexts {
             {
               locale: this.options.locale,
               executionModes: main ? this.options.executionModes : undefined,
-              toolSetup: features?.isEnabled('@velaros-ai/skill-tool-setup'),
-              environmentTask: main ? this.options.environmentTask : undefined,
             },
             main ? 'main' : 'worker'
           ),
@@ -341,6 +341,7 @@ export class ConversationContexts {
           ...browser?.environment(),
           ...externalBrowser?.environment(),
           python: node.python ? 'available' : 'unavailable',
+          ...this.prepared(),
           cwd: this.options.shellRoot,
           home: homedir(),
           projects: JSON.stringify(this.options.projects),

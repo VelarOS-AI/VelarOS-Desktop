@@ -12,7 +12,7 @@ export const AgentFeatureCenterCapability = {
   declarations: `/** Discover installed and downloadable Features. Search here when the current tools cannot complete a task. */
 declare module 'velaros:feature-center' {
   interface Feature { commandDetected?: boolean; upstream?: string; id: string; name: string; description: string; version: string; status: 'ready' | 'enabled' | 'next-run' | 'disabled' | 'available' }
-  /** For tools ready means the guide is available. If commandDetected is false, verify locally and call velaros:environment.prepare when missing. Use short task keywords, or omit query to browse. cached means the remote catalog could not be refreshed. */
+  /** For tools ready means the guide is available. If commandDetected is false, check prepared paths and report missing tools. Use short task keywords, or omit query to browse. cached means the remote catalog could not be refreshed. */
   export function search(input: { query?: string; limit?: number }): Promise<{ catalog: 'current' | 'cached'; items: Feature[] }>
   /** Request approval or attach an enabled Feature to this session. Continue only on ready. next-run requires a new main task. Respect declined. */
   export function request(input: { id: string; reason: string }): Promise<{ id: string; status: 'ready' | 'next-run' | 'declined'; generation?: string | null }>
