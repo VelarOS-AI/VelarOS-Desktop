@@ -1247,13 +1247,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           !request.hookSubmission &&
           !selected.context.handoff &&
           !person,
-        recentTasks: async () =>
-          !reusedContext || selected.context.handoff
-            ? []
-            : (await this.taskHistory.recent(this.storage.path(request.sessionId)))
-                .filter((row) => !row.stale)
-                .slice(0, 3)
-                .map((row) => row.summary),
+        routingBrief: () => run.brief,
         onActivity,
         onEnvironment: (event) => this.analytics.get(run)?.environment(event),
         feedback: this.options.feedback,
@@ -1430,6 +1424,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           run.brief = this.taskHistory.begin({
             directory: this.storage.path(request.sessionId),
             ledgerDirectory: dataDir,
+            routingScope: !sink.unattended && !input.origin ? selected.context.id : undefined,
             sessionId: request.sessionId,
             taskId: checkpoint?.taskId ?? event.ref.id,
             inputId: request.message.messageId ?? event.ref.id,

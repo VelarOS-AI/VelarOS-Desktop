@@ -137,7 +137,7 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   onActivity?: (activity: ConversationActivity) => void
   environmentTask?: string
   canAnswer?: boolean
-  recentTasks?: () => Promise<readonly string[]>
+  routingBrief?: () => SessionBriefRunApi | undefined
   onEnvironment?: (event: TaskObservation) => void
   allowToolSetup?: () => boolean
   assistantModel?: false | AuxiliaryModel

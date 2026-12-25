@@ -6324,7 +6324,7 @@ test('environment preparation checks approval, validates plans and reuses verifi
   assert.deepEqual(events, ['unavailable', 'declined', 'installed', 'available'])
 })
 
-for (const route of ['answer', 'disabled', 'delegate'])
+for (const route of ['answer', 'disabled', 'delegate', 'dependent'])
   test('task scheduler routes Desktop ' + route, async (t) => {
     const direct = route === 'answer'
     const enabled = route !== 'disabled'
@@ -6355,9 +6355,11 @@ for (const route of ['answer', 'disabled', 'delegate'])
                 yield {
                   type: 'text',
                   text: decision
-                    ? direct
-                      ? '{"action":"answer","content":"aux result"}'
-                      : '{"action":"delegate","tools":["node"]}'
+                    ? route === 'dependent'
+                      ? '{"action":"answer","relation":"followup","content":"bad shortcut"}'
+                      : direct
+                        ? '{"action":"answer","relation":"independent","content":"aux result"}'
+                        : '{"action":"delegate","tools":["node"]}'
                     : '{}',
                 }
                 yield { type: 'finish', reason: 'stop' }
@@ -6366,9 +6368,10 @@ for (const route of ['answer', 'disabled', 'delegate'])
           : false,
       }
     )
-    const run = f.runtime
-      .resolve('session')
-      .submit({ ...request(f.workspace, '你好'), personId: null })
+    const run = f.runtime.resolve('session').submit({
+      ...request(f.workspace, route === 'dependent' ? '之前定的方案呢？' : '你好'),
+      personId: null,
+    })
     await run.accepted
     await run.completed
     const activities = f.events
@@ -6376,10 +6379,11 @@ for (const route of ['answer', 'disabled', 'delegate'])
       .map((e) => e.payload.activity)
     assert.deepEqual(
       activities,
-      !enabled ? [] : direct ? ['orient', null] : ['orient', 'preparing-tools', null]
+      !enabled ? [] : route !== 'delegate' ? ['orient', null] : ['orient', 'preparing-tools', null]
     )
     assert.equal(decisions, Number(enabled))
     assert.equal(calls, Number(!direct))
+    assert.doesNotMatch(JSON.stringify(f.events), /bad shortcut/)
     assert.match(JSON.stringify(f.events), direct ? /aux result/ : /main result/)
   })
 
@@ -6464,12 +6468,13 @@ for (const mode of ['approve', 'deny', 'disable', 'never-ask', 'off', 'cancel'])
 
 test('an explicitly selected main model still gets a work brief and next suggestions from the assistant', async (t) => {
   const requests = []
-  const decisions = []
+  const decisions = [],
+    decisionKeys = []
   let allow = true
   const f = await fixture(
     t,
     async function* (input) {
-      yield { type: 'text', text: done(input) }
+      yield { type: 'text', text: done(input, '方案一预览，方案二复测订单') }
       yield { type: 'finish', reason: 'stop' }
     },
     {
@@ -6483,7 +6488,14 @@ test('an explicitly selected main model still gets a work brief and next suggest
           const decision = input.materials.find((m) => m.origin === 'task-decision')
           if (decision) {
             decisions.push(JSON.parse(decision.text))
-            yield { type: 'text', text: '{"action":"delegate","context":[0]}' }
+            decisionKeys.push(input.cacheKey)
+            yield {
+              type: 'text',
+              text:
+                decisions.length === 1
+                  ? '{"action":"delegate","relation":"new"}'
+                  : '{"action":"delegate","relation":"continue","turn":0}',
+            }
             yield { type: 'finish', reason: 'stop' }
             return
           }
@@ -6525,15 +6537,35 @@ test('an explicitly selected main model still gets a work brief and next suggest
   assert.equal(requests.length, 1)
   assert.deepEqual(await f.runtime.nextSuggestions('session', 'wrong', 'zh'), [])
   allow = false
-  await f.runtime
-    .resolve('session')
-    .submit({ ...payload, message: { ...payload.message, messageId: 'brief-only' } }).completed
+  await f.runtime.resolve('session').submit({
+    ...payload,
+    message: { ...payload.message, messageId: 'brief-only', textBlocks: ['按第二个方案继续'] },
+  }).completed
   assert.deepEqual(await f.runtime.nextSuggestions('session', 'brief-only', 'zh'), [])
   assert.equal((await f.runtime.taskBrief('session')).summary, '已交付检查意见')
   assert.equal(requests.length, 2)
   assert.equal(decisions.length, 2)
   assert.equal(decisions[0].canAnswer, false)
+  assert.deepEqual(decisions[0].turns, [])
+  assert.deepEqual(decisions[1].turns, [
+    { turn: 0, user: '检查订单', assistant: '方案一预览，方案二复测订单' },
+  ])
+  assert.equal(decisions[1].topics[0].goal, '检查订单')
+  assert.equal(decisions[1].topics[0].pending, '补验证')
+  assert.equal(decisions[1].task, '按第二个方案继续')
   assert.deepEqual(decisions[1].recent, ['已交付检查意见'])
+  const firstWork = f.frames[0],
+    followup = f.frames.at(-1)
+  assert.ok(firstWork.cacheKey)
+  assert.ok(decisionKeys[0])
+  assert.equal(decisionKeys[0], decisionKeys[1])
+  assert.notEqual(decisionKeys[0], requests[0].cacheKey)
+  assert.notEqual(firstWork.cacheKey, decisionKeys[0])
+  assert.equal(followup.cacheKey, firstWork.cacheKey)
+  assert.equal(followup.instructions, firstWork.instructions)
+  assert.deepEqual(followup.response.tools, firstWork.response.tools)
+  assert.doesNotMatch(JSON.stringify(followup.history), /Referenced exchange/)
+  assert.match(followup.dynamic.text, /Referenced exchange/)
 })
 
 test('scheduled task trial exposes live and archived turns through the main runtime', {

@@ -180,14 +180,11 @@ export class WorkspaceSession {
       task: options.environmentTask,
       canAnswer: options.canAnswer,
       enabled: options.allowToolSetup,
+      brief: options.routingBrief,
       context: async (signal) => {
         const { featureHost } = contexts.get(options.sessionId)
-        const [recent, features] = await Promise.all([
-          options.recentTasks?.(),
-          featureHost?.discover(signal),
-        ])
+        const features = await featureHost?.discover(signal)
         return {
-          recent,
           skills: (features ?? []).map(({ id, summary }) => ({ id, description: summary })),
         }
       },
