@@ -106,7 +106,6 @@ test('custom search uses the model key layout and reflects verification and swit
     const selector = model.locator('#web-search-provider')
     await selector.click()
     await page.getByRole('option', { name: 'settings.webSearchCustom' }).click()
-    await model.getByRole('textbox', { name: 'settings.webSearchName' }).fill('FreeLLMAPI')
     const endpoint = 'https://example.com/freellm/v1/search'
     await model.getByRole('textbox', { name: 'settings.webSearchEndpoint' }).fill(endpoint)
 
@@ -116,7 +115,7 @@ test('custom search uses the model key layout and reflects verification and swit
       .locator('[data-slot=settings-row]')
       .filter({ has: page.locator('input[type=password]') })
     const key = row.locator('input[type=password]')
-    const verify = row.getByRole('button', { name: 'settings.webSearchSave' })
+    const verify = row.getByRole('button', { name: 'settings.webSearchVerify' })
     assert.equal(await row.getAttribute('data-control'), 'md')
     assert.equal(await page.locator('#browser-settings input[type=password]').count(), 0)
     assert.equal(await verify.isDisabled(), true)
@@ -127,7 +126,6 @@ test('custom search uses the model key layout and reflects verification and swit
     assert.deepEqual(failed.value, {
       action: 'save',
       provider: 'custom',
-      name: 'FreeLLMAPI',
       endpoint,
       apiKey: 'rejected-key',
     })
@@ -143,7 +141,7 @@ test('custom search uses the model key layout and reflects verification and swit
 
     await key.fill('accepted-key')
     await verify.click()
-    const custom = { name: 'FreeLLMAPI', endpoint }
+    const custom = { endpoint }
     await respond(page, await call(page, 'search', 'set', 1), {
       value: { ...browser, provider: 'custom', custom },
     })
@@ -171,7 +169,7 @@ test('configuration updates serialize intentions and recover Main truth before t
   await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
     await open(page, url)
     await page.evaluate(() => {
-      window.configProof.patch('early-system', 'memory', { enabled: false })
+      window.configProof.patch('early-system', 'memory', { userProvider: 'mem0' })
       window.configProof.patch('early-browser', 'browser', { searchEngine: 'bing' })
     })
     assert.equal((await completed(page, 'early-system')).ok, false)
@@ -192,11 +190,11 @@ test('configuration updates serialize intentions and recover Main truth before t
       [false, true],
     ]) {
       const before = await state(page)
-      const aEnabled = !before.system.memory.enabled
-      await page.evaluate((enabled) => {
-        window.configProof.patch('a', 'memory', { enabled })
+      const aProvider = before.system.memory.userProvider === 'local' ? 'mem0' : 'local'
+      await page.evaluate((userProvider) => {
+        window.configProof.patch('a', 'memory', { userProvider })
         window.configProof.patch('b', 'advancedRuntime', { toolProtocol: 'text' })
-      }, aEnabled)
+      }, aProvider)
       const a = await call(page, 'system', 'set', writeNumber++)
       assert.equal(
         (await snapshot(page)).calls.filter((c) => c.domain === 'system' && c.method === 'set')
@@ -208,12 +206,18 @@ test('configuration updates serialize intentions and recover Main truth before t
       if (!aSucceeds) await respond(page, await call(page, 'system', 'get', getNumber++))
       assert.equal((await completed(page, 'a')).ok, aSucceeds)
       const b = await call(page, 'system', 'set', writeNumber++)
-      assert.equal(b.value.memory.enabled, aSucceeds ? aEnabled : before.system.memory.enabled)
+      assert.equal(
+        b.value.memory.userProvider,
+        aSucceeds ? aProvider : before.system.memory.userProvider
+      )
       await respond(page, b, bSucceeds ? {} : { failure: 'B failed' })
       if (!bSucceeds) await respond(page, await call(page, 'system', 'get', getNumber++))
       assert.equal((await completed(page, 'b')).ok, bSucceeds)
       const after = await state(page)
-      assert.equal(after.system.memory.enabled, aSucceeds ? aEnabled : before.system.memory.enabled)
+      assert.equal(
+        after.system.memory.userProvider,
+        aSucceeds ? aProvider : before.system.memory.userProvider
+      )
       assert.equal(
         after.system.advanced.toolProtocol,
         bSucceeds ? 'text' : before.system.advanced.toolProtocol
@@ -222,7 +226,7 @@ test('configuration updates serialize intentions and recover Main truth before t
 
     await page.evaluate(() => {
       window.configProof.provider('normalized', { enabled: true })
-      window.configProof.patch('after-normalized', 'memory', { enabled: true })
+      window.configProof.patch('after-normalized', 'memory', { userProvider: 'local' })
     })
     const normalizedWrite = await call(page, 'system', 'set', writeNumber++)
     const actual = structuredClone(normalizedWrite.value)
@@ -242,7 +246,7 @@ test('configuration updates serialize intentions and recover Main truth before t
 
     // 发布后返回失败也要重读；后继不能拿失败前快照覆盖已落盘的字段。
     await page.evaluate(() => {
-      window.configProof.patch('committed-error', 'memory', { enabled: false })
+      window.configProof.patch('committed-error', 'memory', { userProvider: 'mem0' })
       window.configProof.patch('after-commit', 'advancedRuntime', { toolProtocol: 'tools' })
     })
     await respond(page, await call(page, 'system', 'set', writeNumber++), {
@@ -251,12 +255,12 @@ test('configuration updates serialize intentions and recover Main truth before t
     })
     await respond(page, await call(page, 'system', 'get', getNumber++))
     const afterCommit = await call(page, 'system', 'set', writeNumber++)
-    assert.equal(afterCommit.value.memory.enabled, false)
+    assert.equal(afterCommit.value.memory.userProvider, 'mem0')
     await respond(page, afterCommit)
     await completed(page, 'after-commit')
 
     await page.evaluate(() => {
-      window.configProof.patch('unknown-write', 'memory', { enabled: true })
+      window.configProof.patch('unknown-write', 'memory', { userProvider: 'local' })
       window.configProof.patch('blocked', 'advancedRuntime', { toolProtocol: 'auto' })
     })
     await respond(page, await call(page, 'system', 'set', writeNumber++), {
@@ -291,7 +295,7 @@ test('external reads share the write queue while independent domains and ended s
     external.advancedRuntime.toolProtocol = 'tools'
     await page.evaluate((value) => {
       window.configProof.external('chat', value)
-      window.configProof.patch('after-external', 'memory', { enabled: false })
+      window.configProof.patch('after-external', 'memory', { userProvider: 'mem0' })
       window.configProof.patch('independent-browser', 'browser', { searchEngine: 'bing' })
     }, external)
     const refresh = await call(page, 'system', 'get', 1)
@@ -310,7 +314,7 @@ test('external reads share the write queue while independent domains and ended s
     await completed(page, 'after-external')
 
     await page.evaluate(() => {
-      window.configProof.patch('issued', 'memory', { enabled: true })
+      window.configProof.patch('issued', 'memory', { userProvider: 'local' })
       window.configProof.patch('queued', 'advancedRuntime', { toolProtocol: 'auto' })
     })
     const issued = await call(page, 'system', 'set', 1)
@@ -320,13 +324,13 @@ test('external reads share the write queue while independent domains and ended s
     const newRead = await call(page, 'system', 'get', 2)
     const newBrowser = await call(page, 'browser', 'get', 1)
     const newTruth = structuredClone((await snapshot(page)).backend.system)
-    newTruth.memory.enabled = false
+    newTruth.memory.userProvider = 'mem0'
     await respond(page, newRead, { value: newTruth })
     await respond(page, newBrowser)
     await respond(page, issued)
     assert.equal((await completed(page, 'issued')).ok, true)
     assert.equal((await completed(page, 'queued')).ok, false)
-    assert.equal((await state(page)).system.memory.enabled, false)
+    assert.equal((await state(page)).system.memory.userProvider, 'mem0')
     assert.equal(
       (await snapshot(page)).calls.filter((c) => c.domain === 'system' && c.method === 'set')
         .length,
@@ -362,7 +366,9 @@ test('missing IPC and failed hydration are visible, retryable and never expose w
   await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
     await open(page, `${url}?unavailable`)
     await page.waitForFunction(() => !window.configProof.state().system.loading)
-    await page.evaluate(() => window.configProof.patch('absent', 'memory', { enabled: false }))
+    await page.evaluate(() =>
+      window.configProof.patch('absent', 'memory', { userProvider: 'mem0' })
+    )
     assert.equal((await completed(page, 'absent')).ok, false)
     assert.equal((await state(page)).system.ready, false)
     assert.equal((await snapshot(page)).calls.length, 0)
@@ -385,8 +391,8 @@ test('missing IPC and failed hydration are visible, retryable and never expose w
       await page.locator('#browser-settings').innerText(),
       /browser settings read rejected/u
     )
-    assert.equal(await page.locator('#memory-toggle').isDisabled(), true)
-    assert.equal(await page.locator('#provider-inputs input[type=password]').isDisabled(), true)
+    assert.equal(await page.locator('#memory-provider').isDisabled(), true)
+    assert.equal(await page.locator('#provider-inputs input[type=password]:enabled').count(), 0)
     assert.equal(await page.locator('#browser-settings').getByRole('combobox').isDisabled(), true)
     await page.locator('#language').click()
     await page.locator('#primary').click()
@@ -474,8 +480,6 @@ test('real field inputs preserve queued drafts, one save error notice and indepe
     await page.evaluate(() => {
       window.configProof.configure({
         productAnalyticsEnabled: true,
-        productAnalyticsNoticeRequired: true,
-        productAnalyticsNoticeResolved: false,
       })
       window.configProof.notifyPermission()
     })
@@ -558,19 +562,20 @@ test('real field inputs preserve queued drafts, one save error notice and indepe
     await page.waitForFunction(() => window.configProof.snapshot().validations.length === 1)
     assert.equal((await snapshot(page)).validations[0].baseURL, 'https://rejected.example/v1')
 
-    await page.locator('#decline').click()
+    await page.locator('#analytics-preference').click()
     await respond(page, await call(page, 'system', 'set', 5), {
       failure: 'analytics write failed',
     })
     await respond(page, await call(page, 'system', 'get', 2))
-    await page.waitForFunction(() => {
-      const state = JSON.parse(document.querySelector('#analytics-state').textContent)
-      return state.open && !state.pending
-    })
-    await page.locator('#decline').click()
-    await respond(page, await call(page, 'system', 'set', 6))
     await page.waitForFunction(
-      () => !JSON.parse(document.querySelector('#analytics-state').textContent).open
+      () => document.querySelector('#analytics-state').textContent === 'true'
+    )
+    await page.locator('#analytics-preference').click()
+    const off = await call(page, 'system', 'set', 6)
+    assert.equal(off.value.advancedRuntime.productAnalyticsEnabled, false)
+    await respond(page, off)
+    await page.waitForFunction(
+      () => document.querySelector('#analytics-state').textContent === 'false'
     )
 
     await page.locator('#notification').click()
@@ -715,10 +720,12 @@ test('debug routing sync follows semantic selection once and stops after the Mai
     )
     await respond(page, await call(page, 'browser', 'set'))
     await completed(page, 'browser-render')
-    await page.evaluate(() => window.configProof.patch('after-sync', 'memory', { enabled: false }))
+    await page.evaluate(() =>
+      window.configProof.patch('after-sync', 'memory', { userProvider: 'mem0' })
+    )
     await respond(page, sync)
     const next = await call(page, 'system', 'set', 1)
-    assert.equal(next.value.memory.enabled, false)
+    assert.equal(next.value.memory.userProvider, 'mem0')
     assert.equal(next.value.openRouter.useFreeModelsForDebug, true)
     await respond(page, next)
     await completed(page, 'after-sync')
@@ -805,80 +812,6 @@ test('the shared composer opens model settings when no model is selectable', {
   })
 })
 
-test('closing the analytics notice saves it across renderer restarts without granting consent', {
-  timeout: 60000,
-}, async () => {
-  await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
-    const options = { showAnalyticsDialog: true }
-    await open(page, url, options)
-    await page.evaluate(() =>
-      window.configProof.configure({ productAnalyticsNoticeRequired: true })
-    )
-    await hydrate(page)
-    const dialog = page.getByRole('dialog')
-    await dialog.waitFor()
-    assert.equal(await dialog.evaluate((node) => getComputedStyle(node).width), '400px')
-    await page.setViewportSize({ width: 360, height: 640 })
-    assert.ok(
-      await dialog.evaluate((node) => parseFloat(getComputedStyle(node).width) < innerWidth)
-    )
-
-    await dialog.getByRole('button', { name: 'Close dialog' }).click()
-    await dialog.waitFor({ state: 'hidden' })
-    const write = await call(page, 'system', 'set')
-    const consent = write.value.advancedRuntime
-    assert.equal(consent.productAnalyticsEnabled, false)
-    assert.equal(consent.productAnalyticsNoticeRequired, false)
-    assert.equal(consent.productAnalyticsNoticeResolved, true)
-    assert.equal(consent.productAnalyticsConsentDecision, 'unresolved')
-    assert.equal(consent.productAnalyticsConsentReceiptRecorded, false)
-    await respond(page, write)
-
-    await page.evaluate((options) => window.configProof.mount(options), options)
-    await respond(page, await call(page, 'system', 'get', 1))
-    await respond(page, await call(page, 'browser', 'get', 1))
-    await page.waitForFunction(() => window.configProof.state().system.ready)
-    assert.equal(await dialog.count(), 0)
-    assert.deepEqual(errors, [])
-  })
-})
-
-test('analytics notice can close during a failed save without granting consent', {
-  timeout: 60000,
-}, async () => {
-  await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
-    await open(page, url, { showAnalyticsDialog: true })
-    await page.evaluate(() =>
-      window.configProof.configure({
-        productAnalyticsEnabled: true,
-        productAnalyticsNoticeRequired: true,
-        productAnalyticsNoticeResolved: false,
-        productAnalyticsConsentDecision: 'unresolved',
-        productAnalyticsConsentReceiptRecorded: false,
-      })
-    )
-    await hydrate(page)
-    const dialog = page.getByRole('dialog')
-    await dialog
-      .getByRole('button', { name: 'settings.productAnalyticsNoticeDecline', exact: true })
-      .click()
-    const saving = await call(page, 'system', 'set')
-    await page.keyboard.press('Escape')
-    await dialog.waitFor({ state: 'hidden' })
-    await respond(page, saving, { failure: 'consent write failed' })
-    await respond(page, await call(page, 'system', 'get', 1))
-    await page.waitForFunction(
-      () => window.configProof.state().system.issue === 'consent write failed'
-    )
-    assert.equal(await dialog.count(), 0)
-    const consent = (await snapshot(page)).backend.system.advancedRuntime
-    assert.equal(consent.productAnalyticsNoticeResolved, false)
-    assert.equal(consent.productAnalyticsConsentDecision, 'unresolved')
-    assert.equal(consent.productAnalyticsConsentReceiptRecorded, false)
-    assert.deepEqual(errors, [])
-  })
-})
-
 test('named gateway connections start empty and keep independent address and key drafts', {
   timeout: 60000,
 }, async () => {
@@ -903,7 +836,10 @@ test('named gateway connections start empty and keep independent address and key
     assert.equal(second.baseURL, '')
     await respond(page, add)
     await page.waitForFunction(() => window.configProof.snapshot().chatWrites.length === 1)
-    await card.getByRole('button', { name: 'settings.removeConnection' }).waitFor()
+    await card
+      .locator('button[aria-expanded="true"]')
+      .filter({ hasText: 'settings.numberedConnection' })
+      .waitFor()
     assert.equal(await field.inputValue(), '')
     assert.equal(await card.locator('input[type=password]').inputValue(), '')
     await field.fill('Gateway B')
@@ -928,7 +864,7 @@ test('named gateway connections start empty and keep independent address and key
       apiKey: 'key-b',
     })
     await respond(page, save)
-    await card.getByRole('button', { name: 'settings.removeConnection' }).click()
+    await card.getByRole('button', { name: 'settings.removeConnection · Gateway B' }).click()
     const remove = await call(page, 'system', 'set', 5)
     assert.deepEqual(remove.value.providerRuntimeConfigs, rename.value.providerRuntimeConfigs)
     await respond(page, remove)

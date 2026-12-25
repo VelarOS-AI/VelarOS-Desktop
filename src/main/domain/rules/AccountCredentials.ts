@@ -18,6 +18,9 @@ export function readCloudAccountState(value: unknown): Nullable<CloudAccountLoca
     schemaVersion: 3,
     deviceId: value.deviceId.trim().toLowerCase(),
     offlineRuntime: isOfflineRuntime(value.offlineRuntime) ? value.offlineRuntime : null,
+    ...(isString(value.analyticsId) && isCloudDeviceId(value.analyticsId)
+      ? { analyticsId: value.analyticsId }
+      : {}),
     productAnalyticsLastAttemptAt:
       isString(value.productAnalyticsLastAttemptAt) &&
       Number.isFinite(Date.parse(value.productAnalyticsLastAttemptAt))

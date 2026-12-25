@@ -5,7 +5,6 @@ import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-
 import { AppShell } from '@velaros-ai/ui/product/layout/AppShell'
 import { Log, optionalWhenLazy } from '@velaros-ai/velaros/core'
 
-import { ProductAnalyticsNoticeDialog } from '@/components/settings/ProductAnalyticsNoticeDialog'
 import {
   RenderErrorBoundary,
   renderErrorSelfHealPort,
@@ -232,7 +231,6 @@ function MainApp(): ReactElement {
           )}
         </div>
       </AppShell>
-      <ProductAnalyticsNoticeDialog />
       <RenderErrorBoundary
         scope="onboarding-tour"
         selfHeal={renderErrorSelfHealPort}

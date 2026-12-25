@@ -49,7 +49,7 @@ const PersistedOpenRouterRoutingConfigSchema = z.object({
 
 /** 后台辅助任务模型配置。 */
 const PersistedAuxiliaryModelConfigSchema = z.object({
-  automaticMemory: z.boolean().optional(),
+  nextSuggestions: z.boolean().optional(),
   provider: z.string().trim().optional(),
   model: z.string().default(''),
   enabled: z.boolean().optional(),
@@ -59,10 +59,6 @@ const PersistedAuxiliaryModelConfigSchema = z.object({
 const PersistedAdvancedRuntimeConfigSchema = z.object({
   toolProtocol: z.enum(['auto', 'tools', 'text']).optional(),
   productAnalyticsEnabled: z.boolean().optional(),
-  productAnalyticsNoticeRequired: z.boolean().optional(),
-  productAnalyticsNoticeResolved: z.boolean().optional(),
-  productAnalyticsConsentDecision: z.enum(['unresolved', 'allowed', 'declined']).optional(),
-  productAnalyticsConsentReceiptRecorded: z.boolean().optional(),
   systemNotificationsEnabled: z.boolean().optional(),
   systemNotificationsPermissionStatus: z.enum(['granted', 'denied', 'unknown']).optional(),
   permissionConfirmationMode: z
@@ -73,7 +69,6 @@ const PersistedAdvancedRuntimeConfigSchema = z.object({
 
 /** 记忆提供方是显式系统配置，失效时不自动选择另一提供方。 */
 const PersistedMemoryConfigSchema = z.object({
-  enabled: z.boolean().optional(),
   provider: z.enum(['local', 'mem0']).optional(),
   userProvider: z.enum(['local', 'mem0']).optional(),
   mem0: z.object({ apiKey: z.string().default('') }).optional(),

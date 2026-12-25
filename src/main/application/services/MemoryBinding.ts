@@ -23,12 +23,40 @@ import { Mem0CloudMemory } from '../../infrastructure/Mem0CloudMemory'
 import { LocalMemory } from '../../infrastructure/storage/LocalMemory'
 import { featureRequestSignal } from '../runtime/BuiltinFeatureAccess'
 
+import {
+  type ProductAnalyticsMetricsApi,
+  type ProductRecorder,
+  productRecorder,
+} from '../state/ProductAnalyticsMetrics'
+
 interface MemoryBindingOptions {
+  readonly analytics?: ProductAnalyticsMetricsApi
   readonly activation?: AbortSignal
   readonly owner: MemoryOwner
   readonly provider:
     | { readonly id: 'local'; readonly root: string }
     | { readonly id: 'mem0'; readonly apiKey: string; readonly http: HttpClientApi }
+}
+
+async function trackWrite<T extends MemoryWriteReceipt | { created: boolean }>(
+  record: ProductRecorder,
+  owner: 'project' | 'user' | 'person',
+  mode: 'memory.automatic' | 'memory.explicit',
+  operation: () => Promise<T>,
+  signal?: AbortSignal
+): Promise<T> {
+  let outcome: MemoryWriteReceipt['status'] = 'failed'
+  try {
+    const receipt = await operation()
+    outcome = 'status' in receipt ? receipt.status : 'completed'
+    return receipt
+  } finally {
+    record('memory.attempts', mode)
+    if (outcome === 'completed') record('memory.saved', `memory.${owner}`)
+    else if (signal?.aborted) record('memory.cancelled')
+    else if (outcome === 'failed' || outcome === 'not-saved') record('memory.failed')
+    else record('memory.unconfirmed')
+  }
 }
 
 const log = Log.tag('Memory')
@@ -108,16 +136,36 @@ export function createMemoryBinding(options: MemoryBindingOptions): MemoryBindin
   return Object.freeze({
     automatic:
       adapter instanceof LocalMemory
-        ? activeMemoryScope(adapter.automatic, options.activation)
+        ? activeMemoryScope(
+            adapter.automatic,
+            options.activation,
+            options.analytics,
+            options.owner.kind
+          )
         : undefined,
     provider: adapter.provider,
     source: adapter.source,
-    recall: (query: string, signal?: AbortSignal) =>
-      read(async (active) => ({ records: await adapter.recall(query, active) }), signal),
+    recall: async (query: string, signal?: AbortSignal) => {
+      const record = productRecorder(options.analytics)
+      const result = await read(
+        async (active) => ({ records: await adapter.recall(query, active) }),
+        signal
+      )
+      record('memory.recalls')
+      if (result.status === 'skipped') record('memory.readFailed')
+      else if (result.records.length) record('memory.hits')
+      return result
+    },
     list: (request?: MemoryPageRequest, signal?: AbortSignal) =>
       read((active) => adapter.list(request, active), signal),
     remember: (input: MemoryInput, signal?: AbortSignal, request?: MemoryWriteOptions) =>
-      write((active) => adapter.remember(input, active, request), signal),
+      trackWrite(
+        productRecorder(options.analytics),
+        options.owner.kind,
+        'memory.explicit',
+        () => write((active) => adapter.remember(input, active, request), signal),
+        options.activation ? featureRequestSignal(options.activation, signal) : signal
+      ),
     remove: (reference: MemoryReference, signal?: AbortSignal) =>
       write((active) => adapter.remove(reference, active), signal),
     ...(status
@@ -130,10 +178,17 @@ export function createMemoryBinding(options: MemoryBindingOptions): MemoryBindin
 }
 
 /** 执行端还会直接调用本机作用域来预取、显式写入及自动整理，共用管理入口的撤销边界。 */
-export function activeMemoryScope(scope: MemoryScopeApi, activation?: AbortSignal): MemoryScopeApi {
-  if (!activation) return scope
+export function activeMemoryScope(
+  scope: MemoryScopeApi,
+  activation?: AbortSignal,
+  analytics?: ProductAnalyticsMetricsApi,
+  owner: 'user' | 'person' | 'project' = 'project'
+): MemoryScopeApi {
+  if (!activation && !analytics) return scope
   const active = (signal?: AbortSignal): AbortSignal => {
-    const current = featureRequestSignal(activation, signal)
+    const current = activation
+      ? featureRequestSignal(activation, signal)
+      : (signal ?? new AbortController().signal)
     current.throwIfAborted()
     return current
   }
@@ -141,7 +196,16 @@ export function activeMemoryScope(scope: MemoryScopeApi, activation?: AbortSigna
     automation: scope.automation,
     list: async (signal) => scope.list(active(signal)),
     listCurrent: async (signal) => scope.listCurrent(active(signal)),
-    save: async (input, signal) => scope.save(input, active(signal)),
+    save: async (input, signal) => {
+      const current = active(signal)
+      return trackWrite(
+        productRecorder(analytics),
+        owner,
+        'memory.explicit',
+        () => scope.save(input, current),
+        current
+      )
+    },
     remove: async (input, signal) => scope.remove(input, active(signal)),
     reclaim: async (signal) => scope.reclaim(active(signal)),
     readConvention: async (id, signal) => scope.readConvention(id, active(signal)),
@@ -150,8 +214,16 @@ export function activeMemoryScope(scope: MemoryScopeApi, activation?: AbortSigna
       scope.reserveSuggestion(key, candidate, active(signal)),
     withdrawSuggestion: async (key, id, source, value, issuedAt, signal) =>
       scope.withdrawSuggestion(key, id, source, value, issuedAt, active(signal)),
-    acceptSuggestion: async (input, reservation, signal) =>
-      scope.acceptSuggestion(input, reservation, active(signal)),
+    acceptSuggestion: async (input, reservation, signal) => {
+      const current = active(signal)
+      return trackWrite(
+        productRecorder(analytics),
+        owner,
+        'memory.automatic',
+        () => scope.acceptSuggestion(input, reservation, current),
+        current
+      )
+    },
     // 已预留的写入必须能按原回执收尾，即使关停已撤销了新的读写权限。
     settleSuggestion: (reservation, status) => scope.settleSuggestion(reservation, status),
   }

@@ -92,7 +92,7 @@ export class MainServices implements ApplicationServices {
       () => this.collectSkillEnvironments(),
       // 必须在创建主窗口前确认应用私有凭据目录可用，避免带着不可持久化的登录态运行。
       () => this.services.cloudAccountService.ensureCredentialStorageAccess(),
-      () => this.services.productAnalyticsConsent.start(),
+      () => this.services.productAnalyticsLifecycle.start(),
       () => this.startBuiltinServices(),
       // Hook localhost 入口常驻以返回清晰登录提示。
       () => this.accountRuntime.start(),
@@ -177,7 +177,9 @@ export class MainServices implements ApplicationServices {
     const closedCli = Promise.allSettled([this.services.cliService.dispose()])
     const closedAttachments = Promise.allSettled([this.services.attachmentService.close()])
     const closedEnvironment = Promise.allSettled([shellEnvironment.dispose()])
-    const closedConsent = Promise.allSettled([this.services.productAnalyticsConsent.dispose()])
+    const closedAnalyticsTimer = Promise.allSettled([
+      this.services.productAnalyticsLifecycle.dispose(),
+    ])
     const closedScheduled = Promise.allSettled([this.services.scheduledTasks.close()])
     const closedBrowser = Promise.allSettled([this.services.browserService.close()])
     this.accountRuntime.dispose()
@@ -225,8 +227,8 @@ export class MainServices implements ApplicationServices {
       { name: '工作区上下文', dispose: () => this.services.workspaceRootService.close() },
       { name: '更新服务', dispose: () => this.services.desktopUpdateService.dispose() },
       {
-        name: '产品改进选择',
-        dispose: () => unwrapCloseReceipt(closedConsent),
+        name: '产品分析定时器',
+        dispose: () => unwrapCloseReceipt(closedAnalyticsTimer),
       },
       {
         name: '产品分析',

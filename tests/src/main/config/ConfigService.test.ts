@@ -129,7 +129,7 @@ void test('one auxiliary model is normalized for every background task', () => {
     provider: 'openai',
     model: 'small',
     enabled: true,
-    automaticMemory: true,
+    nextSuggestions: true,
   })
 })
 
@@ -172,7 +172,7 @@ void test('normalizing disk writes cannot re-enable a selected but unavailable p
   )
   service.systemConfig = {
     ...service.systemConfig,
-    memory: { ...service.systemConfig.memory, enabled: false },
+    memory: { ...service.systemConfig.memory, userProvider: 'mem0' },
   }
   assert.equal(
     store.store.system.providerRuntimeConfigs.find(
@@ -231,16 +231,16 @@ void test('one broken settings subscriber does not prevent the next subscriber f
   })
   const changes: string[] = []
   service.onSystemConfigChanged((previous, next) => {
-    changes.push(`${previous.memory.enabled}:${next.memory.enabled}`)
+    changes.push(`${previous.memory.userProvider}:${next.memory.userProvider}`)
   })
   assert.doesNotThrow(() => {
     service.systemConfig = {
       ...service.systemConfig,
-      memory: { ...service.systemConfig.memory, enabled: false },
+      memory: { ...service.systemConfig.memory, userProvider: 'mem0' },
     }
   })
-  assert.deepEqual(changes, ['true:false'])
-  assert.equal(store.value.system.memory.enabled, false)
+  assert.deepEqual(changes, ['local:mem0'])
+  assert.equal(store.value.system.memory.userProvider, 'mem0')
   assert.throws(() => service.getConfigByKeyPublic('__proto__'))
 })
 

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
+import { createProductAnalyticsMetrics } from '@main/application/state/ProductAnalyticsMetrics'
 import { createMemoryBinding } from '@main/application/services/MemoryBinding'
 import { createHttpClient } from '@main/infrastructure/HttpClient'
 
@@ -87,7 +88,9 @@ void test('Mem0 writes explicit memories to one app scope and only queries its o
     }
     return Response.json({ id: MemoryId, memory: 'Other person memory', app_id: 'another-person' })
   })
+  const analytics = createProductAnalyticsMetrics()
   const binding = createMemoryBinding({
+    analytics,
     owner: { kind: 'person', id: FirstPerson },
     provider: { id: 'mem0', apiKey: 'project-key', http },
   })
@@ -107,6 +110,15 @@ void test('Mem0 writes explicit memories to one app scope and only queries its o
   assert.equal(requestCount, before)
   assert.equal((await binding.remove({ source: binding.source, id: MemoryId })).status, 'not-saved')
   assert.equal(deleteCount, 0)
+  assert.deepEqual(Object.fromEntries(analytics.capture().counters), {
+    'memory.attempts': 2,
+    'memory.explicit': 2,
+    'memory.saved': 1,
+    'memory.person': 1,
+    'memory.unconfirmed': 1,
+    'memory.recalls': 1,
+    'memory.hits': 1,
+  })
 })
 
 void test('provider failure skips once and keeps the original connection instead of retrying or switching', async () => {

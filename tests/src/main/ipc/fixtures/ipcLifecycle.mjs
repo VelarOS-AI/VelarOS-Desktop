@@ -510,7 +510,7 @@ if (process.argv[2] === 'desktop-domains') {
   assert.equal(listeners.size, 0)
   assert.equal(handlers.size, 0)
 } else if (process.argv[2] === 'analytics-consent') {
-  const { assembleProductAnalyticsConsent } = await import(
+  const { assembleProductAnalytics,productAnalyticsMetrics } = await import(
     resolve(root, 'src/main/bootstrap/assembly/RendererIntegration.ts')
   )
   const listeners = new Set()
@@ -531,10 +531,6 @@ if (process.argv[2] === 'desktop-domains') {
     advancedRuntime: {
       preserved: 'advanced',
       productAnalyticsEnabled: true,
-      productAnalyticsNoticeRequired: false,
-      productAnalyticsNoticeResolved: false,
-      productAnalyticsConsentDecision: 'unresolved',
-      productAnalyticsConsentReceiptRecorded: false,
     },
   }
   const config = {
@@ -550,37 +546,12 @@ if (process.argv[2] === 'desktop-domains') {
       return () => listeners.delete(listener)
     },
   }
-  const decisions = []
-  let flushes = 0
-  const service = assembleProductAnalyticsConsent(config, {
-    recordConsent: async (decision, signal) => {
-      decisions.push(decision)
-      assert.equal(signal.aborted, false)
-    },
-    flushAnalytics: async () => {
-      flushes++
-    },
-  })
+  const service=assembleProductAnalytics(config,async()=>{})
   service.start()
-  service.requireNotice()
-  config.systemConfig = {
-    ...system,
-    advancedRuntime: {
-      ...system.advancedRuntime,
-      productAnalyticsNoticeResolved: true,
-      productAnalyticsConsentDecision: 'allowed',
-    },
-  }
-  await service.synchronize()
-  assert.deepEqual(decisions, ['allowed'])
-  assert.equal(flushes, 1)
-  assert.equal(system.advancedRuntime.productAnalyticsConsentReceiptRecorded, true)
-  assert.equal(system.preserved, 'current')
-  assert.equal(system.advancedRuntime.preserved, 'advanced')
-  assert.deepEqual(
-    sent,
-    Array.from({ length: 2 }, () => [IpcChannel.Config_ChangedExternally, { key: 'system' }])
-  )
+  assert.notEqual(productAnalyticsMetrics.generation(),null)
+  config.systemConfig={...system,advancedRuntime:{productAnalyticsEnabled:false}}
+  assert.equal(productAnalyticsMetrics.generation(),null)
+  assert.deepEqual(sent,[])
   await service.dispose()
   assert.equal(listeners.size, 0)
 } else if (process.argv[2] === 'environment') {

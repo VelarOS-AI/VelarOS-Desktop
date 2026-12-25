@@ -17,8 +17,6 @@ export const ProductAnalyticsUploadIntervalMs = 15 * 60_000
 
 export const MaximumProductAnalyticsSampleSeconds = 1_800
 
-export const FirstProductAnalyticsReportSeconds = 1_800
-
 export const WebsitePagePaths: Readonly<Record<CloudWebsitePageTarget, string>> = {
   register: '/register',
   'privacy-product-improvement': '/privacy#product-improvement-data',

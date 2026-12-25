@@ -111,8 +111,6 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
             current.auxiliaryModel.enabled,
             current.auxiliaryModel.provider,
             current.auxiliaryModel.model,
-            current.auxiliaryModel.automaticMemory,
-            current.memory.enabled,
             current.memory.userProvider,
             current.memory.provider,
             current.providerRuntimeConfigs,
@@ -121,41 +119,52 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
         )
         .digest('hex')
     const stamp = permissionKey(system)
-    return {
-      allowBrief: () => permissionKey(this.options.read().system) === stamp,
-      allowAutomaticMemory:
-        assistant.enabled &&
-        assistant.automaticMemory &&
-        (!assistant.provider || assistant.provider === resolved.providerId)
-          ? () => permissionKey(this.options.read().system) === stamp
-          : undefined,
-      routeKey: createHash('sha256').update(key).update(stamp).digest('hex'),
-      assistantModel: !assistant.enabled
-        ? false
-        : async (backgroundSignal): Promise<ModelDriver> => {
-            backgroundSignal.throwIfAborted()
-            const target = isDesktopAuxiliaryModelConfigured(assistant)
-              ? await resolveAuxiliaryModelRuntime({
-                  chatConfig: chat,
-                  selection: selected,
-                  systemConfig: system,
-                  modelResolver: this.options.modelResolver,
-                  selectModel: this.options.selectModel,
-                  signal: backgroundSignal,
-                })
-              : resolved
-            backgroundSignal.throwIfAborted()
-            if (target.mediaGenerator)
-              throw userFacingError('VALIDATION', '辅助模型需要支持文本', {
-                key: 'errors.model.auxiliaryUnavailable',
+    const authorized = () => permissionKey(this.options.read().system) === stamp
+    const maintenance = (target: ResolvedAgentModelRuntime) =>
+      this.bind(
+        target,
+        request.sessionId,
+        new ConversationContextCapacity(target.contextWindow),
+        'maintenance'
+      )
+    const assistantModel = !assistant.enabled
+      ? false
+      : async (backgroundSignal: AbortSignal) => {
+          backgroundSignal.throwIfAborted()
+          const target = isDesktopAuxiliaryModelConfigured(assistant)
+            ? await resolveAuxiliaryModelRuntime({
+                chatConfig: chat,
+                selection: selected,
+                systemConfig: system,
+                modelResolver: this.options.modelResolver,
+                selectModel: this.options.selectModel,
+                signal: backgroundSignal,
               })
-            return this.bind(
-              target,
-              request.sessionId,
-              new ConversationContextCapacity(target.contextWindow),
-              'maintenance'
-            )
-          },
+            : resolved
+          backgroundSignal.throwIfAborted()
+          if (target.mediaGenerator)
+            throw userFacingError('VALIDATION', '辅助模型需要支持文本', {
+              key: 'errors.model.auxiliaryUnavailable',
+            })
+          return maintenance(target)
+        }
+    return {
+      allowBrief: authorized,
+      allowNextSuggestions: () =>
+        assistant.enabled &&
+        this.options.read().system.auxiliaryModel.nextSuggestions &&
+        authorized(),
+      allowAutomaticMemory: authorized,
+      // 记忆只使用本轮提供方。辅助模型关闭或跨提供方时，单独绑定主模型的后台调用。
+      memoryModel:
+        assistantModel && (!assistant.provider || assistant.provider === resolved.providerId)
+          ? assistantModel
+          : async (signal) => {
+              signal.throwIfAborted()
+              return maintenance(resolved)
+            },
+      routeKey: createHash('sha256').update(key).update(stamp).digest('hex'),
+      assistantModel,
       model: this.bind(resolved, request.sessionId, capacity, 'work'),
       provider: resolved.providerId,
       confirmationMode: permissionConfirmationMode,

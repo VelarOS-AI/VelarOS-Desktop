@@ -16,7 +16,6 @@ import '@velaros-ai/ui/styles/components/index.css'
 import '@velaros-ai/ui/styles/components/product.css'
 
 import { DefaultBrowserConfig, DefaultSystemConfig } from '@shared/constants/config'
-import { ProductAnalyticsNoticeDialog } from '@/components/settings/ProductAnalyticsNoticeDialog'
 import { AppConfigErrorNotice } from '@/runtime/config/AppConfigErrorNotice'
 import { AppConfigStatus } from '@/components/settings/AppConfigStatus'
 import { ModelProviderConfigCard } from '@/components/business/model/ModelProviderConfigCard'
@@ -32,7 +31,6 @@ import {
 import { useModelSettings } from '@/hooks/settings/model/useModelSettings'
 import { usePermissionSettings } from '@/hooks/settings/usePermissionSettings'
 import { usePreferencesSettings } from '@/hooks/settings/usePreferencesSettings'
-import { useProductAnalyticsNotice } from '@/hooks/settings/useProductAnalyticsNotice'
 import { useChatConfigState } from '@/hooks/chat/config/useChatConfigState'
 import { useChatComposerOptions } from '@/hooks/chat/composer/useChatComposerOptions'
 
@@ -107,6 +105,7 @@ const chatConfig = {
   saveState: { status: 'idle', message: null },
   replaceConfig: async (config) => {
     chatWrites.push(copy(config))
+    chatConfig.config = copy(config)
   },
 }
 const memoryEntry = {
@@ -196,7 +195,7 @@ function describeDomain(domain) {
   }
 }
 
-function Probe({ showViews, debugSync, showAnalyticsDialog, showWebSearch, showModelSetup }) {
+function Probe({ showViews, debugSync, showWebSearch, showModelSetup }) {
   const config = useAppConfig()
   const preferences = useRendererPreferences()
   useLayoutEffect(() => {
@@ -219,7 +218,6 @@ function Probe({ showViews, debugSync, showAnalyticsDialog, showWebSearch, showM
         })}
       </output>
       <AppConfigErrorNotice />
-      {showAnalyticsDialog && <ProductAnalyticsNoticeDialog />}
       {showModelSetup && <ComposerModelSetupProbe />}
       {debugSync && <DebugSyncProbe />}
       {showViews && <SettingsProbe />}
@@ -303,9 +301,8 @@ function SettingsProbe() {
   const memory = useMemorySettings()
   const entries = useMemoryEntries('fixture-person')
   const permission = usePermissionSettings()
-  const analytics = useProductAnalyticsNotice()
   useLayoutEffect(() => {
-    views = { model, preferences, memory, permission, analytics }
+    views = { model, preferences, memory, permission }
   })
   const notification = permission.items.find((item) => item.id === 'notification')
   return (
@@ -341,9 +338,9 @@ function SettingsProbe() {
         Analytics preference
       </button>
       <button
-        id="memory-toggle"
+        id="memory-provider"
         disabled={!memory.configStatus.isReady || memory.configStatus.isSaving}
-        onClick={() => memory.setEnabled(!memory.enabled)}
+        onClick={() => memory.setProvider('userProvider', 'mem0')}
       >
         Memory
       </button>
@@ -359,16 +356,7 @@ function SettingsProbe() {
       <output id="memory-state">
         {JSON.stringify({ loading: entries.loading, count: entries.records.length })}
       </output>
-      <output id="analytics-state">
-        {JSON.stringify({ open: analytics.open, pending: analytics.pending })}
-      </output>
-      <button
-        id="decline"
-        disabled={!analytics.open || analytics.pending}
-        onClick={() => void analytics.resolve('declined')}
-      >
-        Decline
-      </button>
+      <output id="analytics-state">{String(preferences.productAnalytics.value)}</output>
       <output id="notification-state">
         {JSON.stringify({ granted: notification.granted, busy: notification.busy })}
       </output>
@@ -393,7 +381,6 @@ function mount({
   strict = false,
   showViews = false,
   debugSync = false,
-  showAnalyticsDialog = false,
   showWebSearch = false,
   showModelSetup = false,
 } = {}) {
@@ -403,7 +390,6 @@ function mount({
       <Probe
         showViews={showViews}
         debugSync={debugSync}
-        showAnalyticsDialog={showAnalyticsDialog}
         showWebSearch={showWebSearch}
         showModelSetup={showModelSetup}
       />

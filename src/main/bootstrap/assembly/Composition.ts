@@ -56,6 +56,7 @@ import { assembleHooks } from './hooks'
 import { assembleHookState } from './HooksAssembly'
 import { FeaturePublishedOperations } from '../../application/services/FeaturePublishedOperations'
 import { FeatureActionSandbox } from '../../adapters/windows/FeatureActionSandbox'
+import { productAnalyticsMetrics } from './RendererIntegration'
 import { assemblePublicApi } from './PublicApiAssembly'
 import type { DesktopActions, ServiceBundle } from './RuntimeTypes'
 import { assembleConfiguration } from './Services'
@@ -206,6 +207,7 @@ class MainComposition {
       pages: this.desktopActions.browserPages,
     })
     const people = new PeopleService({
+      analytics: productAnalyticsMetrics,
       activation: () => featureAccess.signal('people'),
       store: peopleStore,
       unbindPerson: (id) => chatStateStore.unbindPerson(id),
@@ -213,6 +215,7 @@ class MainComposition {
       imported,
     })
     const memoryService = new MemoryService({
+      analytics: productAnalyticsMetrics,
       featureAccess,
       root: storagePathService.getMemoryDir(),
       settings: () => configService.systemConfig.memory,
@@ -331,7 +334,7 @@ class MainComposition {
       workspaceRootService,
       browserService,
       cloudAccountService: account.cloudAccountService,
-      productAnalyticsConsent: account.productAnalyticsConsent,
+      productAnalyticsLifecycle: account.productAnalyticsLifecycle,
       desktopUpdateService: assembleUpdates(
         account.cloudAccountService,
         nodeRuntime,

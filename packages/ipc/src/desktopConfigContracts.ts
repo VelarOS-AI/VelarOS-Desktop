@@ -21,8 +21,8 @@ export interface AuxiliaryModelConfig {
   enabled: boolean
   provider: AuxiliaryModelProviderTarget
   model: string
-  /** 允许将项目约定写入项目记忆。 */
-  automaticMemory: boolean
+  /** 允许工作简报生成并显示下一步建议。 */
+  nextSuggestions: boolean
 }
 
 /** 浏览器偏好；内部与外部页面由执行会话的资源装配决定。 */
@@ -35,17 +35,11 @@ export interface SystemAdvancedRuntimeConfig {
   /** auto 跟随 Runtime 评测默认，显式值用于按模型覆盖。 */
   toolProtocol: 'auto' | 'tools' | 'text'
   productAnalyticsEnabled: boolean
-  productAnalyticsNoticeRequired: boolean
-  productAnalyticsNoticeResolved: boolean
-  productAnalyticsConsentDecision: 'unresolved' | 'allowed' | 'declined'
-  productAnalyticsConsentReceiptRecorded: boolean
   systemNotificationsEnabled: boolean
   systemNotificationsPermissionStatus: SystemNotificationPermissionStatus
   permissionConfirmationMode: PermissionConfirmationMode
 }
 export interface SystemMemoryConfig {
-  /** 长期记忆总开关：关掉后对话里不再读写记忆，已有的记忆留在盘上。 */
-  enabled: boolean
   /** 成员记忆提供方，每次执行固定此选择。 */
   provider: MemoryProviderId
   /** 普通对话独立选择提供方，默认本地。 */

@@ -154,6 +154,8 @@ interface ChatDebugCall {
 export interface ChatDebugExecution {
   executionId: string
   kind: 'execute' | 'observe'
+  language?: 'node' | 'python' | 'other'
+  collection?: 'paused' | 'reused' | 'collected'
   status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'unknown'
   failure: Nullable<{ code: string; message: string; line: Nullable<number> }>
   durationMs: Nullable<number>
@@ -199,12 +201,13 @@ export interface ChatDebugTurn {
     precision: Nullable<'exact' | 'estimate'>
     outputTokens: Nullable<number>
   }
+  dispatched?: boolean
   /** 供应方报告的用量；没收到时为 null。 */
   usage: Nullable<{
     inputTokens: number
     outputTokens: number
     cacheReadTokens: Nullable<number>
-    cacheWriteTokens: number
+    cacheWriteTokens: Nullable<number>
   }>
   timing: {
     observationMs: Nullable<number>

@@ -1,7 +1,8 @@
 import type { ChatDebugTraceCursor, ChatDebugTracePage, ChatDebugTurn } from '@velaros/ipc'
 
-import { isEmpty, isNull, isPresent } from '@velaros-ai/velaros/core'
+import { isEmpty, isNull } from '@velaros-ai/velaros/core'
 
+import { ExecutionEvaluation } from '@shared/conversation/ExecutionEvaluation'
 import type { I18nContextValue } from '@/i18n/core/i18n.shared'
 import type { ChatTraceTone } from '@/utils/chat/chatTrace.utils'
 import { formatWorkerTaskTitle } from '@/utils/chat/workerThreadDisplay.utils'
@@ -120,18 +121,28 @@ export function debugTraceTotals(turns: readonly ChatDebugTurn[]): {
   outputTokens: number
   modelMs: number
 } {
-  return turns.reduce(
-    (total, turn) => ({
-      inputTokens: total.inputTokens + (turn.usage?.inputTokens ?? 0),
-      cacheReadTokens: total.cacheReadTokens + (turn.usage?.cacheReadTokens ?? 0),
-      cacheInputTokens:
-        total.cacheInputTokens +
-        (isPresent(turn.usage?.cacheReadTokens) ? turn.usage.inputTokens : 0),
-      outputTokens: total.outputTokens + (turn.usage?.outputTokens ?? 0),
-      modelMs: total.modelMs + (turn.timing.modelMs ?? 0),
-    }),
-    { inputTokens: 0, cacheReadTokens: 0, cacheInputTokens: 0, outputTokens: 0, modelMs: 0 }
-  )
+  const { inputTokens, cacheReadTokens, cacheInputTokens, outputTokens } = evaluateRequests(turns)
+  return {
+    inputTokens,
+    cacheReadTokens,
+    cacheInputTokens,
+    outputTokens,
+    modelMs: turns.reduce((total, turn) => total + (turn.timing.modelMs ?? 0), 0),
+  }
+}
+
+export function evaluateRequests(turns: readonly ChatDebugTurn[]): ExecutionEvaluation {
+  const evaluation = new ExecutionEvaluation()
+  for (const { usage, dispatched } of turns) {
+    if (dispatched === false) continue
+    evaluation.model(
+      usage?.inputTokens ?? null,
+      usage?.outputTokens ?? null,
+      usage?.cacheReadTokens ?? null,
+      usage?.cacheWriteTokens ?? null
+    )
+  }
+  return evaluation
 }
 
 /** 同时展示缓存读取量与已报告输入的命中率。 */

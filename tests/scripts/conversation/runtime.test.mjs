@@ -500,7 +500,7 @@ const assistantSettings = {
   enabled: true,
   provider: '',
   model: '',
-  automaticMemory: true,
+  nextSuggestions: true,
 }
 
 test('Desktop provider models complete through the current Platform protocol over a real HTTP stream', {
@@ -1109,6 +1109,7 @@ async function fixture(t, generate, overrides = {}) {
         model,
         assistantModel: overrides.fixtureAssistant,
         allowAutomaticMemory: overrides.fixtureAutomaticMemory,
+        allowNextSuggestions: overrides.fixtureNextSuggestions,
         confirmationMode: overrides.fixtureConfirmationMode ?? 'standard-open',
       }
     },
@@ -1620,7 +1621,6 @@ test('regular conversations save from the work tree, recall across sessions and 
     },
   }
   const settings = {
-    enabled: true,
     provider: 'local',
     userProvider: 'local',
     mem0: { apiKey: '' },
@@ -6262,6 +6262,7 @@ test('peer task requires individual approval even in never-ask mode while tell r
 
 test('an explicitly selected main model still gets a work brief and next suggestions from the assistant', async (t) => {
   const requests = []
+  let allow = true
   const f = await fixture(
     t,
     async function* (input) {
@@ -6269,6 +6270,7 @@ test('an explicitly selected main model still gets a work brief and next suggest
       yield { type: 'finish', reason: 'stop' }
     },
     {
+      fixtureNextSuggestions: () => allow,
       fixtureAssistant: async () => ({
         id: 'brief',
         nativeTools: true,
@@ -6312,6 +6314,13 @@ test('an explicitly selected main model still gets a work brief and next suggest
   assert.equal((await f.runtime.taskBrief('session')).summary, '已交付检查意见')
   assert.equal(requests.length, 1)
   assert.deepEqual(await f.runtime.nextSuggestions('session', 'wrong', 'zh'), [])
+  allow = false
+  await f.runtime
+    .resolve('session')
+    .submit({ ...payload, message: { ...payload.message, messageId: 'brief-only' } }).completed
+  assert.deepEqual(await f.runtime.nextSuggestions('session', 'brief-only', 'zh'), [])
+  assert.equal((await f.runtime.taskBrief('session')).summary, '已交付检查意见')
+  assert.equal(requests.length, 2)
 })
 
 test('scheduled task trial exposes live and archived turns through the main runtime', {
@@ -6396,12 +6405,15 @@ test('automatic local preferences work with an explicitly selected model and sta
       yield { type: 'text', text: input.background === 'memory' ? 'weekly-report' : done(input) }
       yield { type: 'finish', reason: 'stop' }
     },
-    { fixtureAutomaticMemory: () => true, memoryForRun: () => memory.forRun() }
+    {
+      fixtureAssistant: false,
+      fixtureAutomaticMemory: () => true,
+      memoryForRun: () => memory.forRun(),
+    }
   )
   const memory = new MemoryService({
     root: join(f.options.dataDir, 'preferences'),
     settings: () => ({
-      enabled: true,
       provider: 'local',
       userProvider: 'local',
       mem0: { apiKey: '' },

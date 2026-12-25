@@ -157,7 +157,7 @@ export function useChatSuggestions({
     locale,
     runtime.lastRunFinishedAt,
   ])
-  const followUpEnabled = !!assistant?.enabled && modelProvider.isReady
+  const followUpEnabled = !!assistant?.enabled && assistant.nextSuggestions && modelProvider.isReady
   useEffect(() => {
     setFollowUp(undefined)
     setSelectedFollowUpId(null)
@@ -210,7 +210,7 @@ export function useChatSuggestions({
       followUp?.key === followUpKey
         ? followUp.suggestions
         : [],
-    selectedFollowUpId,
+    selectedFollowUpId: followUpEnabled ? selectedFollowUpId : null,
     selectFollowUp: setSelectedFollowUpId,
   }
 }

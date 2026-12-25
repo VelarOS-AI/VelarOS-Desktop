@@ -22,6 +22,8 @@ import {
 } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
+import { evaluationFacts } from './ConversationEvaluation'
+
 /** 每页读取一个完整回合，按游标读完会话。 */
 const DebugTracePageQuery = { limit: 1, fullContent: true } as const
 const DebugSummaryChars = 2_000
@@ -54,10 +56,6 @@ function nullableText(value: unknown): Nullable<string> {
   return isString(value) && !isEmpty(value) ? value : null
 }
 
-function count(value: unknown): number {
-  return isNumber(value) ? value : 0
-}
-
 /** 一个回合的运行事件：用量、收尾检查与状态先后都记在 act:event 记录里。 */
 function turnEvents(trace: ActTurnTrace): JsonObject[] {
   return trace.records
@@ -78,8 +76,11 @@ function readableJson(text: string, truncated: boolean): string {
 }
 
 /** 执行与观察运行各自的调用，按 executionId 分组。 */
-function callsOf(trace: ActTurnTrace, executionId: string): ChatDebugExecution['calls'] {
-  return trace.invocations
+function callsOf(
+  calls: ActTurnTrace['invocations'],
+  executionId: string
+): ChatDebugExecution['calls'] {
+  return calls
     .filter((invocation) => invocation.executionId === executionId)
     .map(({ summary }) => {
       const input = readableJson(summary.input, summary.inputTruncated)
@@ -96,32 +97,34 @@ function callsOf(trace: ActTurnTrace, executionId: string): ChatDebugExecution['
     })
 }
 
-function executionsOf(trace: ActTurnTrace): ChatDebugExecution[] {
+function executionsOf(facts: ReturnType<typeof evaluationFacts>): ChatDebugExecution[] {
   const executions: ChatDebugExecution[] = []
-  const run = trace.observation.run
+  const { observation: run, collection, scripts, calls } = facts
   // 观察先于这一回合的请求运行，结果进了这一帧：排在最前面
   if (run) {
     executions.push({
       executionId: run.executionId,
       kind: 'observe',
+      collection,
       status: run.status,
       failure: run.failure,
       durationMs: run.durationMs,
       source: run.source,
       sourceTruncated: run.sourceTruncated,
-      calls: callsOf(trace, run.executionId),
+      calls: callsOf(calls, run.executionId),
     })
   }
-  for (const execution of trace.executions) {
+  for (const { execution, language } of scripts) {
     executions.push({
       executionId: execution.executionId,
       kind: 'execute',
+      language,
       status: execution.status,
       failure: execution.failure,
       durationMs: execution.durationMs,
       source: execution.source,
       sourceTruncated: execution.sourceTruncated,
-      calls: callsOf(trace, execution.executionId),
+      calls: callsOf(calls, execution.executionId),
     })
   }
   return executions
@@ -156,10 +159,8 @@ function debugTurn(trace: ActTurnTrace, fullContent: boolean): ChatDebugTurn {
   const finish = isPlainObject(decision?.finish) ? decision.finish : null
   const failure = isPlainObject(decision?.error) ? decision.error : null
   const events = turnEvents(trace)
-  // 已接纳请求通过 usage 事件报告用量；拒绝的回复仍可在判定记录中报告输入输出。
-  const usage =
-    events.findLast((event) => event.type === 'usage') ??
-    (isPlainObject(decision?.usage) ? decision.usage : null)
+  const facts = evaluationFacts(trace)
+  const { usage } = facts
   const summary = trace.requestSummary
   const registration = trace.observation.registration
   return {
@@ -174,21 +175,23 @@ function debugTurn(trace: ActTurnTrace, fullContent: boolean): ChatDebugTurn {
       precision: toNullable(summary?.precision),
       outputTokens: toNullable(summary?.outputTokens),
     },
-    usage: usage
-      ? {
-          inputTokens: count(usage.inputTokens),
-          outputTokens: count(usage.outputTokens),
-          cacheReadTokens: isNumber(usage.cacheReadTokens) ? usage.cacheReadTokens : null,
-          cacheWriteTokens: count(usage.cacheWriteTokens),
-        }
-      : null,
+    dispatched: trace.dispatched,
+    usage:
+      isNumber(usage.inputTokens) && isNumber(usage.outputTokens)
+        ? {
+            inputTokens: usage.inputTokens,
+            outputTokens: usage.outputTokens,
+            cacheReadTokens: usage.cacheReadTokens,
+            cacheWriteTokens: usage.cacheWriteTokens,
+          }
+        : null,
     timing: trace.timing,
     response: nullableText(decision?.status),
     finish: nullableText(finish?.reason),
     error: nullableText(failure?.message),
     message: text(decoded?.message),
     done: isTrue(decoded?.done),
-    executions: executionsOf(trace).map((execution) =>
+    executions: executionsOf(facts).map((execution) =>
       fullContent
         ? execution
         : {

@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import type { SystemMemoryConfig } from '@velaros/ipc'
 import { afterEach, expect, test } from 'bun:test'
 
+import { createProductAnalyticsMetrics } from '@main/application/state/ProductAnalyticsMetrics'
 import { MemoryService } from '../../../../../src/main/application/services/MemoryService'
 import { PeopleService } from '../../../../../src/main/application/services/PeopleService'
 import { createHttpClient } from '../../../../../src/main/infrastructure/HttpClient'
@@ -32,7 +33,6 @@ async function fixture() {
   const template = createPersonTemplateFixture()
   const person = await people.create({ templateId: template.id, name: '测试人员' })
   const settings: SystemMemoryConfig = {
-    enabled: true,
     provider: 'local',
     userProvider: 'local',
     mem0: { apiKey: 'original-key' },
@@ -108,6 +108,8 @@ test('成员和用户记忆分别随开关撤销，旧读写端口在重开后�
   expect(service.forRun()).toBeUndefined()
   await expect(service.listEntries({ personId: null })).rejects.toMatchObject({ code: 'FORBIDDEN' })
   await features.set('memory', true)
+  const fresh = await service.forRun()!(null)
+  expect((await fresh!.list()).records.map(({ content }) => content)).toEqual(['用户记录'])
   expect(await original(null)).toBeUndefined()
   await expect(user.remember({ content: '过期写入' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
   await expect(user.automatic!.list()).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -267,13 +269,13 @@ test('普通对话记忆跨绑定持久，按主题召回，成员提供方设�
     expect.stringMatching(/^velaros-user-/),
   ])
   expect(new Set(filters.map(({ app_id }) => app_id)).size).toBe(3)
-  f.settings.enabled = false
-  expect(reopened.forRun()).toBeUndefined()
 })
 
 test('local management deletion cannot erase a newer correction', async () => {
+  const analytics = createProductAnalyticsMetrics()
   const f = await fixture()
   const service = new MemoryService({
+    analytics,
     ...f.options,
     http: createHttpClient(async () => new Response(null, { status: 500 })),
   })
@@ -306,4 +308,26 @@ test('local management deletion cannot erase a newer correction', async () => {
   const result = await service.removeEntry({ personId: null, ...seen!.reference })
   expect(result.status).toBe('not-saved')
   expect((await service.listEntries({ personId: null })).records[0]?.content).toBe(newer)
+  await expect(
+    scope.save({
+      id,
+      content: text,
+      title: text,
+      description: text,
+      type: 'user',
+      expectedRevision: null,
+    })
+  ).rejects.toThrow()
+  expect(Object.fromEntries(analytics.capture().counters)).toEqual({
+    'memory.attempts': 3,
+    'memory.saved': 2,
+    'memory.failed': 1,
+    'memory.automatic': 1,
+    'memory.explicit': 2,
+    'memory.user': 2,
+  })
+  analytics.setEnabled(false)
+  await scope.save({ id, content: text, title: text, description: text, type: 'user' })
+  analytics.setEnabled(true)
+  expect(analytics.hasPending()).toBe(false)
 })

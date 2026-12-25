@@ -1,6 +1,50 @@
-import type { SystemConfig } from '@velaros/ipc'
+export type ProductCounter =
+  | 'memory.attempts'
+  | 'memory.saved'
+  | 'memory.failed'
+  | 'memory.unconfirmed'
+  | 'memory.cancelled'
+  | 'memory.automatic'
+  | 'memory.explicit'
+  | 'memory.user'
+  | 'memory.person'
+  | 'memory.project'
+  | 'memory.recalls'
+  | 'memory.hits'
+  | 'memory.readFailed'
+  | 'people.created'
+  | 'people.cloned'
+  | 'people.removed'
+  | 'people.bound'
+  | 'people.unbound'
+  | 'people.runs'
+  | 'people.completed'
+  | 'people.collaboration'
+  | 'people.delegated'
+  | 'people.delegatedCompleted'
+  | 'people.delegatedFailed'
+  | 'product.runs'
 
 export type CounterName =
+  | ProductCounter
+  | 'solo.runs'
+  | 'team.runs'
+  | 'solo.completed'
+  | 'team.completed'
+  | 'team.failed'
+  | 'team.cancelled'
+  | 'team.waiting'
+  | 'team.multiple'
+  | 'team.nested'
+  | 'team.parallel'
+  | 'team.incompleteTiming'
+  | 'team.phases'
+  | 'team.childCompleted'
+  | 'team.childFailed'
+  | 'team.childInterrupted'
+  | 'team.resumes'
+  | 'team.messages'
+  | 'team.childFailureRecovered'
   | 'runs.started'
   | 'runs.completed'
   | 'runs.failed'
@@ -25,8 +69,108 @@ export type CounterName =
   | 'features.computer'
   | 'features.project'
   | 'errors'
+  | 'cache.hits'
+  | 'cache.misses'
+  | 'cache.unknown'
+  | 'context.high'
+  | 'tools.pending'
+  | 'tools.cancelled'
+  | 'features.other'
+  | `tools.${ToolFamily}.failed`
 
-export type MeasurementName = 'run.ms' | 'script.ms' | 'model.latency.ms' | 'model.firstText.ms'
+export type MeasurementName =
+  | 'run.ms'
+  | 'team.children'
+  | 'team.childMs'
+  | 'solo.runMs'
+  | 'team.runMs'
+  | 'solo.tokens'
+  | 'team.tokens'
+  | 'team.peak'
+  | 'script.ms'
+  | 'model.latency.ms'
+  | 'model.firstText.ms'
+  | 'context.ms'
+  | 'context.inputTokens'
+  | 'context.percent'
+  | 'cache.inputTokens'
+  | 'cache.readTokens'
+  | 'cache.writeTokens'
+  | 'repair.tokens'
+  | 'completed.tokens'
+  | 'run.turns'
+  | 'run.toolCalls'
+
+export type ToolFamily =
+  | 'browser'
+  | 'terminal'
+  | 'web'
+  | 'skills'
+  | 'memory'
+  | 'widget'
+  | 'computer'
+  | 'project'
+  | 'other'
+export type ExecutionStep =
+  | {
+      kind: 'model'
+      provider: string
+      model: string
+      turn: number
+      branch: number
+      result: 'ok' | 'failed' | 'unknown' | 'skipped'
+      retry: number
+      input: Nullable<number>
+      output: Nullable<number>
+      read: Nullable<number>
+      write: Nullable<number>
+      limit: Nullable<number>
+      contextMs: Nullable<number>
+      ms: Nullable<number>
+      firstMs: Nullable<number>
+    }
+  | {
+      kind: 'script'
+      turn: number
+      branch: number
+      script: number
+      reason: 'check' | 'modules' | 'unsettled' | 'interrupt' | 'other' | 'none'
+      language: 'node' | 'python' | 'observe' | 'other'
+      result: 'succeeded' | 'failed' | 'cancelled' | 'unknown'
+      ms: Nullable<number>
+    }
+  | {
+      kind: 'tool'
+      turn: number
+      branch: number
+      script: number
+      family: ToolFamily
+      module: string
+      operation: string
+      result: 'pending' | 'succeeded' | 'failed' | 'cancelled'
+      effect: 'none' | 'committed' | 'partial' | 'unknown'
+    }
+  | {
+      kind: 'agent'
+      turn: number
+      branch: number
+      script: number
+      child: number
+      result: 'running' | 'waiting' | 'completed' | 'cancelled' | 'failed' | 'interrupted'
+      ms: Nullable<number>
+    }
+  | {
+      kind: 'observe'
+      branch: number
+      turn: number
+      result: 'updated' | 'unchanged' | 'cleared' | 'rejected' | 'selected' | 'paused' | 'reused'
+    }
+  | { kind: 'run'; result: 'completed' | 'failed' | 'cancelled' | 'waiting'; ms: number }
+
+interface ExecutionTrace {
+  id: string
+  steps: ExecutionStep[]
+}
 
 interface MeasurementMetrics {
   count: number
@@ -34,33 +178,14 @@ interface MeasurementMetrics {
   maximum: number
 }
 
-interface ModelMetrics {
-  provider: string
-  model: string
-  calls: number
-  failures: number
-  inputTokens: number
-  outputTokens: number
-}
-
 export interface DesktopProductAnalyticsMetricsSnapshot {
+  traces: ExecutionTrace[]
   conversationCount: number
   toolCallCount: number
   toolSuccessCount: number
   toolFailureCount: number
   inputTokens: number
   outputTokens: number
-  models: Map<string, ModelMetrics>
   counters: Map<CounterName, number>
   measurements: Map<MeasurementName, MeasurementMetrics>
 }
-
-/** 产品改进选择与其回执；其余系统配置由配置模块持有。 */
-export type ProductAnalyticsConsentState = Pick<
-  SystemConfig['advancedRuntime'],
-  | 'productAnalyticsEnabled'
-  | 'productAnalyticsNoticeRequired'
-  | 'productAnalyticsNoticeResolved'
-  | 'productAnalyticsConsentDecision'
-  | 'productAnalyticsConsentReceiptRecorded'
->

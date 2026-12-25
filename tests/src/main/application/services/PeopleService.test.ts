@@ -8,6 +8,7 @@ import { afterEach, expect, test } from 'bun:test'
 
 import { AppError } from '@velaros-ai/velaros/core/error'
 
+import { createProductAnalyticsMetrics } from '@main/application/state/ProductAnalyticsMetrics'
 import { PeopleService } from '../../../../../src/main/application/services/PeopleService'
 import { PeopleStore } from '../../../../../src/main/infrastructure/storage/PeopleStore'
 import { TestFeatureActivation } from '../../../../fixtures/builtinFeatures'
@@ -37,7 +38,9 @@ async function fixture() {
   }
   const imported = createPersonTemplateStoreFixture(join(root, 'imported'))
   const unbound: string[] = []
+  const analytics = createProductAnalyticsMetrics()
   const service = new PeopleService({
+    analytics,
     store,
     templates: catalog,
     imported,
@@ -47,6 +50,7 @@ async function fixture() {
   })
   return {
     root,
+    analytics,
     unbound,
     store,
     service,
@@ -428,4 +432,17 @@ test('编辑拒绝越界、空白文本及篡改身份字段，非法删除不�
   }
   await expect(f.service.remove(valid)).rejects.toMatchObject({ code: 'VALIDATION' })
   expect(await f.service.list()).toEqual([person])
+})
+
+test('仅按实际成功操作统计人员增删与复制', async () => {
+  const { service, template, analytics } = await fixture()
+  const person = await service.create({ templateId: template!.id, name: 'private' })
+  const copy = await service.clone({ sourcePersonId: person.id, name: 'secret' })
+  await service.list()
+  await service.remove({ personId: copy.id, expectedRevision: 0 })
+  expect(Object.fromEntries(analytics.capture().counters)).toEqual({
+    'people.created': 1,
+    'people.cloned': 1,
+    'people.removed': 1,
+  })
 })

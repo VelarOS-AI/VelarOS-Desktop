@@ -77,7 +77,7 @@ void test('writing a normalized read never re-enters the model catalog normaliza
 void test('auxiliary switches survive disk reloads independently of model overrides and each other', (t) => {
   const f = fixture(t)
   const service = createConfigService(f.store, createTestModelProviderCollection())
-  for (const feature of ['automaticMemory', 'enabled'] as const) {
+  for (const feature of ['nextSuggestions', 'enabled'] as const) {
     for (const enabled of [false, true]) {
       const system = service.systemConfig
       system.auxiliaryModel = {
@@ -99,11 +99,15 @@ void test('legacy translation settings do not affect current auxiliary settings 
     enabled: true,
     provider: 'openai',
     model: 'shared',
-    automaticMemory: false,
+    nextSuggestions: false,
   }
   writeFileSync(
     f.filePath,
-    JSON.stringify({ system: { auxiliaryModel: { ...auxiliaryModel, thinkingTranslation: true } } })
+    JSON.stringify({
+      system: {
+        auxiliaryModel: { ...auxiliaryModel, thinkingTranslation: true, automaticMemory: true },
+      },
+    })
   )
   const normalized = f.store.store
   assert.deepEqual(normalized.system.auxiliaryModel, auxiliaryModel)
@@ -204,7 +208,6 @@ void test('normalization drops retired context, embedding and memory settings', 
   ])
     assert.equal(Object.hasOwn(result.system, key), false)
   assert.deepEqual(result.system.memory, {
-    enabled: false,
     provider: 'local',
     userProvider: 'local',
     mem0: { apiKey: '' },
@@ -231,6 +234,9 @@ void test('settings written by an older version lose the retired items and keep 
           ...written.system.advancedRuntime,
           maxConcurrentSubAgents: 6,
           workspaceSandboxEnabled: true,
+          productAnalyticsEnabled: false,
+          productAnalyticsNoticeRequired: true,
+          productAnalyticsConsentDecision: 'declined',
           permissionConfirmationMode: 'ask-every-time',
           toolProtocol: 'text',
         },
@@ -245,10 +251,17 @@ void test('settings written by an older version lose the retired items and keep 
 
   const store = f.store.store
   assert.deepEqual(Object.keys(store).sort(), ['browser', 'chat', 'system'])
-  assert.equal(store.system.memory.enabled, false)
+  assert.equal(Object.hasOwn(store.system.memory, 'enabled'), false)
   assert.equal(store.system.memory.provider, 'mem0')
   assert.equal(store.system.memory.userProvider, 'local')
   assert.equal(store.system.advancedRuntime.permissionConfirmationMode, 'standard-open')
+  assert.equal(written.system.advancedRuntime.productAnalyticsEnabled, true)
+  assert.equal(store.system.advancedRuntime.productAnalyticsEnabled, false)
+  assert.equal(Object.hasOwn(store.system.advancedRuntime, 'productAnalyticsNoticeRequired'), false)
+  assert.equal(
+    Object.hasOwn(store.system.advancedRuntime, 'productAnalyticsConsentDecision'),
+    false
+  )
   assert.equal(store.system.advancedRuntime.toolProtocol, 'text')
   assert.equal(Object.hasOwn(store.system, 'mcpServers'), false)
   assert.equal(Object.hasOwn(store.system.advancedRuntime, 'maxConcurrentSubAgents'), false)

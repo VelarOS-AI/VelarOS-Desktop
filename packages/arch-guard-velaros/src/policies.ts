@@ -24,6 +24,8 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'searchText.ts',
   // Desktop 的会话快照与打字投影共同使用的保存游标，含半条文本偏移；不是 Platform 通用流协议。
   'conversation/ChatStreamRecoveryCheckpoint.ts',
+  // Desktop 调试侧栏与主进程统计共用的产品评测口径，无网络、账号和存储依赖。
+  'conversation/ExecutionEvaluation.ts',
   'conversation/DesktopChatPersistenceAdapter.ts',
   'conversation/ProductConversation.ts',
   // Desktop 的会话存档与输入框共用卸载、重装后手选能力失效的规则，按安装代次隔离迟到的草稿。

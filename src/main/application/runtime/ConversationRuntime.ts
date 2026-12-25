@@ -776,7 +776,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         const analytics = this.analytics.get(run)
         if (analytics && this.options.analytics?.generation() === analyticsGeneration)
           this.options.analytics?.recordRuntime(
-            analytics.finish(outcome.status, performance.now() - analyticsStartedAt)
+            analytics.finish(outcome.status, performance.now() - analyticsStartedAt, !!run.person)
           )
         this.analytics.delete(run)
         for (const listener of this.outcomeListeners) {
@@ -961,7 +961,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       run,
       new ConversationUsageAccounting(
         (payload) => sink.handleExecutionState(payload),
-        () => ({ provider: run.provider, model: run.modelId ?? '' })
+        () => ({ provider: run.provider, model: run.modelId ?? '' }),
+        (trace) => this.analytics.get(run)?.record(trace, undefined, true)
       )
     )
     const scripts = new ConversationScriptBoard((payload) =>
@@ -1164,13 +1165,23 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         this.options.people.list()
       )
       assertCurrent()
+      this.analytics.get(run)?.setParticipants(
+        participants.map((member) => member.id),
+        selected.context.personId === (currentContext?.personId ?? null)
+          ? undefined
+          : selected.context.personId
+            ? 'bound'
+            : 'unbound'
+      )
       const projectMemory =
         memoryProject && !memoryActivation?.aborted
           ? activeMemoryScope(
               createMemoryStore({
                 root: join(velarosSharedResources.dataRoot(), 'memory', 'projects'),
               }).scope(`project:${memoryProject}`),
-              memoryActivation
+              memoryActivation,
+              this.options.analytics,
+              'project'
             )
           : undefined
       // 成员只能积累自己的协作约定，不自动写入共享项目。无明确归属时不启动助手。
@@ -1375,7 +1386,12 @@ export class ConversationRuntime implements ConversationRuntimeApi {
             origin: input.origin?.sessionId,
             language: request.locale === 'zh-CN' ? 'zh' : 'en',
             model: configuration.assistantModel,
-            suggestions: configuration.assistantModel !== false,
+            get suggestions() {
+              return (
+                configuration.assistantModel !== false &&
+                (configuration.allowNextSuggestions?.() ?? true)
+              )
+            },
             authorized: () => {
               authorization.assertCurrent()
               return (
@@ -1439,7 +1455,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         target &&
         owner &&
         allow &&
-        configuration.assistantModel !== false &&
         messageId &&
         input.text
       ) {
@@ -1450,7 +1465,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           session,
           memory: target,
           input: { id: messageId, text: input.text },
-          model: configuration.assistantModel ?? configuration.model,
+          model: configuration.memoryModel ?? configuration.model,
           promptLanguage: request.locale === 'zh-CN' ? 'zh' : 'en',
           authorized: () => {
             authorization.assertCurrent()
@@ -1686,7 +1701,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       const trace = await session.trace(turnId)
       run.brief?.trace(trace)
       this.accounting.get(run)?.record(trace)
-      this.analytics.get(run)?.record(trace)
+      this.analytics.get(run)?.record(trace, run.modelLimits, false, run.modelId)
       if (trace.requestSummary) {
         const id = `conversation:request:${session.id}:${turnId}`
         if (!delivered.has(id)) {

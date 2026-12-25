@@ -1,4 +1,4 @@
-// 设置页保存记忆开关、本机用户与成员的提供方以及共享连接。
+// 记忆由 Feature 统一启停，此处只管理提供方与共享连接。
 import { useCallback } from 'react'
 import type { MemoryProviderId, SystemMemoryConfig } from '@velaros/ipc'
 
@@ -31,11 +31,7 @@ export function useMemorySettings() {
     provider: config?.provider ?? 'local',
     userProvider: config?.userProvider ?? 'local',
     apiKey: config?.mem0.apiKey ?? '',
-    enabled: config?.enabled ?? false,
     configStatus: memoryConfig,
-    setEnabled: (enabled: boolean): void => {
-      void updateConfig({ enabled })
-    },
     setProvider: (key: 'provider' | 'userProvider', provider: MemoryProviderId): void => {
       void updateConfig({ [key]: provider })
     },

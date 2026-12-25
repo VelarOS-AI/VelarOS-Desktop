@@ -228,7 +228,7 @@ const services = new MainServices(
     },
     desktopUpdateService: { dispose: mark('update') },
     scheduledTasks: { close: async () => {} },
-    productAnalyticsConsent: {
+    productAnalyticsLifecycle: {
       start: noop,
       dispose: () => {
         calls.push('consent')

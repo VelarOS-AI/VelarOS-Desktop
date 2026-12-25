@@ -1387,21 +1387,34 @@ void describe('CloudAccountService startup request sharing', () => {
       assert.equal(requests.length, 1)
       assert.equal(requests[0]?.url, 'https://cloud.example.com/api/v1/analytics/activity')
       assert.equal(requests[0]?.headers?.Authorization, undefined)
-      assert.equal(
-        requests[0]?.headers?.['X-VelarOS-Device-Id'],
-        '11111111-1111-4111-8111-111111111111'
+      assert.equal(requests[0]?.headers?.['X-VelarOS-Device-Id'], undefined)
+      const body = requests[0]?.body as Record<string, unknown>
+      assert.notEqual(body.installationId, '11111111-1111-4111-8111-111111111111')
+      assert.deepEqual(
+        { ...body, eventId: undefined, sessionId: undefined, installationId: undefined },
+        {
+          eventId: undefined,
+          sessionId: undefined,
+          installationId: undefined,
+          schemaVersion: 2,
+          segments: [],
+          conversationCount: 0,
+          toolCallCount: 0,
+          toolSuccessCount: 0,
+          toolFailureCount: 0,
+          inputTokens: 0,
+          outputTokens: 0,
+          counters: [],
+          measurements: [],
+          peakContextWindowPercent: undefined,
+          product: 'desktop',
+          occurredAt: new Date(now).toISOString(),
+          activeSeconds: 90,
+          appVersion: '1.2.3',
+          platform: 'darwin',
+          arch: 'arm64',
+        }
       )
-      assert.deepEqual(requests[0]?.body, {
-        eventId: (requests[0]?.body as { readonly eventId: string }).eventId,
-        sessionId: (requests[0]?.body as { readonly sessionId: string }).sessionId,
-        installationId: '11111111-1111-4111-8111-111111111111',
-        product: 'desktop',
-        occurredAt: new Date(now).toISOString(),
-        activeSeconds: 90,
-        appVersion: '1.2.3',
-        platform: 'darwin',
-        arch: 'arm64',
-      })
     } finally {
       Date.now = originalNow
     }
@@ -1457,56 +1470,6 @@ void describe('CloudAccountService startup request sharing', () => {
         await restarted.flushProductAnalytics()
       }
       assert.equal(requests.length, 2)
-    } finally {
-      Date.now = originalNow
-    }
-  })
-
-  void test('waits for thirty active minutes and an explicit choice before first upload', async () => {
-    const originalNow = Date.now
-    let now = originalNow()
-    let reportingReady = false
-    let noticeCount = 0
-    Date.now = () => now
-    try {
-      const requests: JsonRequestOptions[] = []
-      const service = new CloudAccountService({
-        endpoint: testEndpoints('https://cloud.example.com/api'),
-        websiteOrigin: 'https://velaros.example.com',
-        http: createHttp(async (options) => {
-          requests.push(options)
-          return { recorded: true }
-        }),
-        tokens: createTokenStore(async () => null),
-        openExternal: async () => undefined,
-        fetch,
-        sessionAccess: createSessionAccess(),
-        isActivelyUsed: () => true,
-        onAccountSnapshot: () => undefined,
-        productAnalytics: { appVersion: '1.2.3', platform: 'darwin', arch: 'arm64' },
-        isProductAnalyticsEnabled: () => true,
-        isProductAnalyticsReady: () => reportingReady,
-        onProductAnalyticsNoticeRequired: () => {
-          noticeCount += 1
-        },
-        readDeviceMetadata: () => ({ deviceName: 'Test device', devicePlatform: 'test' }),
-        prepareFeedback: prepareFeedbackSubmission,
-        metrics: createProductAnalyticsMetrics(),
-      })
-
-      for (let index = 0; index < 20; index += 1) {
-        now += 90_000
-        await service.flushProductAnalytics()
-      }
-
-      assert.equal(requests.length, 0)
-      assert.equal(noticeCount, 1)
-
-      reportingReady = true
-      await service.flushProductAnalytics()
-      assert.equal(requests.length, 1)
-      assert.equal(requests[0]?.url, 'https://cloud.example.com/api/v1/analytics/activity')
-      assert.equal((requests[0]?.body as { readonly activeSeconds: number }).activeSeconds, 1_800)
     } finally {
       Date.now = originalNow
     }
@@ -2082,41 +2045,18 @@ function testEndpoints(baseUrl: string): CloudEndpointResolverApi {
   }
 }
 
-void test('consent cancellation during credential loading prevents the Cloud request', async () => {
-  const device = Promise.withResolvers<string>()
-  const controller = new AbortController()
-  const reason = new Error('application closed')
-  const service = createService(
-    async () => null,
-    async () => assert.fail('cancelled consent was sent'),
-    fetch,
-    {
-      tokens: { ...createTokenStore(async () => null), getDeviceId: () => device.promise },
-    }
-  )
-  const request = service.recordProductAnalyticsConsent('allowed', controller.signal)
-  const rejected = assert.rejects(request, (error) => error === reason)
-  controller.abort(reason)
-  device.resolve('11111111-1111-4111-8111-111111111111')
-  await rejected
-  await assert.rejects(
-    service.recordProductAnalyticsConsent('declined', controller.signal),
-    (error) => error === reason
-  )
-})
-
-void test('consent cancellation is forwarded to HTTP and stops endpoint fallback', async () => {
+void test('analytics cancellation is forwarded to HTTP and stops endpoint fallback', async () => {
   const entered = Promise.withResolvers<void>()
-  const controller = new AbortController()
+  const metrics = createProductAnalyticsMetrics()
+  metrics.recordSessionSaved('private', true)
   let calls = 0
-  const reason = new Error('application closed')
   const endpoints = testEndpoints('https://cloud.example.com/api')
   const service = createService(
     async () => null,
     async (options) => {
       calls++
-      assert.equal(options.signal, controller.signal)
-      assert.equal((options.body as { decision: string }).decision, 'declined')
+      assert.equal(options.signal, metrics.signal())
+      assert.equal(options.headers?.Authorization, undefined)
       entered.resolve()
       await new Promise((_resolve, reject) =>
         options.signal!.addEventListener(
@@ -2128,6 +2068,7 @@ void test('consent cancellation is forwarded to HTTP and stops endpoint fallback
     },
     fetch,
     {
+      metrics,
       endpoint: {
         ...endpoints,
         candidates: async () => ['https://first.example.com/api', 'https://second.example.com/api'],
@@ -2135,11 +2076,10 @@ void test('consent cancellation is forwarded to HTTP and stops endpoint fallback
       },
     }
   )
-  const request = service.recordProductAnalyticsConsent('declined', controller.signal)
-  const rejected = assert.rejects(request, (error) => error === reason)
+  const request = service.flushProductAnalytics()
   await entered.promise
-  controller.abort(reason)
-  await rejected
+  metrics.setEnabled(false)
+  await request
   assert.equal(calls, 1)
 })
 
@@ -2149,7 +2089,7 @@ for (const stage of ['device', 'routing']) {
     let now = originalNow()
     Date.now = () => now
     try {
-      let ready = true
+      const metrics = createProductAnalyticsMetrics()
       const entered = Promise.withResolvers<void>()
       const released = Promise.withResolvers<void>()
       const wait = async () => {
@@ -2168,11 +2108,10 @@ for (const stage of ['device', 'routing']) {
         fetch,
         {
           isActivelyUsed: () => true,
-          isProductAnalyticsEnabled: () => true,
-          isProductAnalyticsReady: () => ready,
+          metrics,
           tokens: {
             ...tokens,
-            getDeviceId: async () => {
+            getAnalyticsId: async () => {
               if (stage === 'device') await wait()
               return tokens.getDeviceId()
             },
@@ -2189,7 +2128,7 @@ for (const stage of ['device', 'routing']) {
       now += 90_000
       const flushed = service.flushProductAnalytics()
       await entered.promise
-      ready = false
+      metrics.setEnabled(false)
       released.resolve()
       await flushed
       assert.equal(requests, 0)

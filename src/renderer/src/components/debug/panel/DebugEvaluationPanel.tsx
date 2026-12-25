@@ -25,6 +25,19 @@ import { redactDebugExport } from './debugDownloadPackage'
 import styles from '@/styles/components/debug/panel/DebugEvaluationPanel.module.css'
 
 const MetricLabels: Record<keyof DebugEvaluationReport['metrics'], MessageKey> = {
+  toolCalls: 'debug.eval.toolCalls',
+  toolFailures: 'debug.eval.toolFailures',
+  exec: 'debug.eval.exec',
+  nodeExecutions: 'debug.eval.nodeExecutions',
+  pythonExecutions: 'debug.eval.pythonExecutions',
+  observations: 'debug.eval.observations',
+  cacheRequestRate: 'debug.eval.cacheRequestRate',
+  cacheTokenRate: 'debug.eval.cacheTokenRate',
+  cacheUnknown: 'debug.eval.cacheUnknown',
+  cacheWriteTokens: 'debug.eval.cacheWriteTokens',
+  contextTimeMs: 'debug.eval.contextTimeMs',
+  scriptTimeMs: 'debug.eval.scriptTimeMs',
+  repairTokens: 'debug.eval.repairTokens',
   requests: 'debug.eval.requests',
   rejected: 'debug.eval.rejected',
   repairs: 'debug.eval.repairs',
@@ -50,6 +63,60 @@ const MetricLabels: Record<keyof DebugEvaluationReport['metrics'], MessageKey> =
   repeatedPrograms: 'debug.eval.repeatedPrograms',
 }
 
+const Dimensions = [
+  {
+    title: 'debug.eval.quality',
+    metrics: [
+      'completedRuns',
+      'blockedCompletions',
+      'rejected',
+      'pendingResponses',
+      'toolCalls',
+      'toolFailures',
+      'executionSuccessRate',
+      'executions',
+      'failedExecutions',
+      'cancelledExecutions',
+      'pendingExecutions',
+      'exec',
+      'nodeExecutions',
+      'pythonExecutions',
+      'observations',
+      'workers',
+      'failedWorkers',
+      'evidenceGaps',
+    ],
+  },
+  {
+    title: 'debug.eval.elapsed',
+    metrics: [
+      'firstTextP95Ms',
+      'modelP50Ms',
+      'modelP95Ms',
+      'modelTimeMs',
+      'contextTimeMs',
+      'scriptTimeMs',
+    ],
+  },
+  {
+    title: 'debug.eval.cost',
+    metrics: [
+      'requests',
+      'usageReported',
+      'inputTokens',
+      'outputTokens',
+      'cacheRequestRate',
+      'cacheTokenRate',
+      'cacheUnknown',
+      'cacheReadTokens',
+      'cacheWriteTokens',
+      'repairs',
+      'repairTokens',
+      'repeatedPrograms',
+    ],
+  },
+] as const
+
 const FindingLabels = {
   response: 'debug.eval.finding_response',
   execution: 'debug.eval.finding_execution',
@@ -62,7 +129,7 @@ function formatMetric(key: string, value: Nullable<number>, locale: string): str
   if (!isNumber(value)) return '—'
   if (key.endsWith('Ms'))
     return `${(value / 1000).toLocaleString(locale, { maximumFractionDigits: 2 })} s`
-  if (key === 'executionSuccessRate') return `${(value * 100).toFixed(1)}%`
+  if (key.endsWith('Rate')) return `${(value * 100).toFixed(1)}%`
   return value.toLocaleString(locale)
 }
 
@@ -83,24 +150,26 @@ function EvaluationRun({ report }: { report: DebugEvaluationReport }): ReactElem
       {!report.coverage.usageComplete && (
         <p className={styles.warning}>{t('debug.eval.incompleteUsage')}</p>
       )}
-      <table className={styles.metrics}>
-        <thead>
-          <tr>
-            <th>{t('debug.eval.metric')}</th>
-            <th>{t('debug.eval.current')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {(Object.keys(MetricLabels) as Array<keyof DebugEvaluationReport['metrics']>).map(
-            (key) => (
+      {Dimensions.map((group) => (
+        <table key={group.title} className={styles.metrics}>
+          <thead>
+            <tr>
+              <th>
+                {t(group.title)} · {t('debug.eval.metric')}
+              </th>
+              <th>{t('debug.eval.current')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {group.metrics.map((key) => (
               <tr key={key}>
                 <th>{t(MetricLabels[key])}</th>
                 <td>{formatMetric(key, report.metrics[key], locale)}</td>
               </tr>
-            )
-          )}
-        </tbody>
-      </table>
+            ))}
+          </tbody>
+        </table>
+      ))}
       <p className={styles.note}>{t('debug.eval.definitions')}</p>
       <div className={styles.actions}>
         <Button size="sm" variant="outline" onClick={download}>

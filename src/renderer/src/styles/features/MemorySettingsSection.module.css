@@ -27,6 +27,13 @@
   }
 }
 
+@container memory-settings (max-width: 46rem) {
+  .apiKeyRow.apiKeyRow {
+    grid-template-columns: minmax(0, 1fr);
+    --settings-control-w-lg: 100%;
+  }
+}
+
 .apiKeyControl {
   @apply flex w-full items-center gap-2;
 }

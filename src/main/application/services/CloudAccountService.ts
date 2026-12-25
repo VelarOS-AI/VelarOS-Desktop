@@ -19,7 +19,7 @@ import {
   isReleaseEventStream,
   requestReleaseEvents,
 } from '@velaros-ai/host-runtime/ReleaseUpdateEvents'
-import { isNull, Log, toNullable } from '@velaros-ai/velaros/core'
+import { isNull, Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 import type { ModelPricingCatalog } from '@velaros-ai/velaros/model/contracts'
@@ -81,6 +81,7 @@ interface CloudAccountSessionStore {
   loadOfflineRuntime(): Promise<Nullable<CloudOfflineRuntimeCache>>
   saveOfflineRuntime(runtime: CloudOfflineRuntimeCache): Promise<void>
   consumeOfflineActiveSeconds(seconds: number): Promise<void>
+  getAnalyticsId?(): Promise<string>
   loadProductAnalyticsLastAttemptAt(): Promise<Nullable<number>>
   saveProductAnalyticsLastAttemptAt(timestamp: number): Promise<void>
 }
@@ -100,9 +101,6 @@ export interface CloudAccountServiceOptions {
   readonly productAnalytics: DesktopProductAnalyticsMetadata
   readonly isActivelyUsed?: () => boolean
   readonly onAccountSnapshot?: (snapshot: Nullable<CloudAccountSnapshot>) => void
-  readonly isProductAnalyticsEnabled?: () => boolean
-  readonly isProductAnalyticsReady?: () => boolean
-  readonly onProductAnalyticsNoticeRequired?: () => void
 }
 
 /** Cloud 会话、授权请求与账号产品接口。 */
@@ -149,10 +147,6 @@ export interface CloudAccountServiceApi {
     init?: RequestInit
   ): Promise<Response>
   flushProductAnalytics(force?: boolean): Promise<void>
-  recordProductAnalyticsConsent(
-    decision: 'allowed' | 'declined',
-    signal?: AbortSignal
-  ): Promise<void>
 }
 
 /** 服务端已轮换、但本机安全存储尚未提交的凭据；只留在当前登录代次的内存中。 */
@@ -208,22 +202,9 @@ export class CloudAccountService implements CloudAccountServiceApi {
       metrics: options.metrics,
       metadata: options.productAnalytics,
       isActivelyUsed: options.isActivelyUsed ?? (() => true),
-      isEnabled: options.isProductAnalyticsEnabled ?? (() => true),
-      isReady: options.isProductAnalyticsReady ?? (() => true),
-      onNoticeRequired: options.onProductAnalyticsNoticeRequired ?? (() => undefined),
-      accessToken: () => toNullable(this.#state.session?.accessToken),
-      postConsent: async (headers, body, signal) => {
-        await this.#requestJsonAcrossEndpoints('/v1/analytics/consent', {
-          method: 'POST',
-          signal,
-          headers,
-          body,
-          errorContext: '记录产品改进选择',
-        })
-      },
-      postActivity: async (request, assertConsent) => {
+      postActivity: async (request, assertEnabled) => {
         await this.#runAcrossEndpoints((baseUrl) => {
-          assertConsent()
+          assertEnabled()
           return this.#http.requestJson({ ...request, url: `${baseUrl}/v1/analytics/activity` })
         })
       },
@@ -329,7 +310,6 @@ export class CloudAccountService implements CloudAccountServiceApi {
   }
 
   async #loadSnapshot(revision: number): Promise<CloudAccountSnapshot> {
-    await this.flushProductAnalytics()
     const deviceId = await this.#tokens.getDeviceId()
     this.#state.assertRevision(revision)
     try {
@@ -1227,12 +1207,5 @@ export class CloudAccountService implements CloudAccountServiceApi {
 
   public flushProductAnalytics(force?: boolean): Promise<void> {
     return this.#analytics.flush(force)
-  }
-
-  public recordProductAnalyticsConsent(
-    decision: 'allowed' | 'declined',
-    signal?: AbortSignal
-  ): Promise<void> {
-    return this.#analytics.recordConsent(decision, signal)
   }
 }

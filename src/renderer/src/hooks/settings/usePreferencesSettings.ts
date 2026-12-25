@@ -170,17 +170,7 @@ export function usePreferencesSettings(): UsePreferencesSettingsReturn {
       value: advancedRuntime?.productAnalyticsEnabled ?? false,
       disabled: !advancedConfig.isReady,
       onChange: (productAnalyticsEnabled) => {
-        void setAdvancedRuntimeConfig((current) => ({
-          productAnalyticsEnabled,
-          ...(current.productAnalyticsNoticeResolved
-            ? {
-                productAnalyticsConsentDecision: productAnalyticsEnabled
-                  ? ('allowed' as const)
-                  : ('declined' as const),
-                productAnalyticsConsentReceiptRecorded: false,
-              }
-            : {}),
-        }))
+        void setAdvancedRuntimeConfig(() => ({ productAnalyticsEnabled }))
       },
       openDetails: () => {
         void openWebsitePage('privacy-product-improvement')

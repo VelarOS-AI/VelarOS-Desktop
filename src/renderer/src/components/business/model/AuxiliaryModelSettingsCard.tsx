@@ -18,13 +18,13 @@ export interface AuxiliaryModelSettingsCardProps {
     options: SelectOption<string>[]
     onSelect: (value: string) => void
   }
-  memory?: AuxiliarySwitch
+  suggestions: AuxiliarySwitch
 }
 
-/** 所有后台任务共用一个模型，自动写入记忆有独立开关。 */
+/** 所有后台任务共用一个模型，下一步建议可单独关闭。 */
 export const AuxiliaryModelSettingsCard = memo(function AuxiliaryModelSettingsCard({
   assistant,
-  memory,
+  suggestions,
 }: AuxiliaryModelSettingsCardProps): ReactElement {
   return (
     <SettingsCard data-business-auxiliary-model-settings-card>
@@ -48,14 +48,14 @@ export const AuxiliaryModelSettingsCard = memo(function AuxiliaryModelSettingsCa
           onCheckedChange={assistant.onChange}
         />
       </SettingsRow>
-      {assistant.enabled && memory && (
-        <SettingsRow title={memory.label}>
+      {assistant.enabled && (
+        <SettingsRow title={suggestions.label}>
           <Switch
-            checked={memory.enabled}
-            disabled={memory.disabled}
+            checked={suggestions.enabled}
+            disabled={suggestions.disabled}
             size="sm"
-            aria-label={memory.label}
-            onCheckedChange={memory.onChange}
+            aria-label={suggestions.label}
+            onCheckedChange={suggestions.onChange}
           />
         </SettingsRow>
       )}

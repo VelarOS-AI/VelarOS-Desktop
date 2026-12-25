@@ -10,7 +10,7 @@ import {
 } from '@velaros-ai/host-runtime/CloudRouting'
 import { resolveVelarOSWebsiteMarket } from '@velaros-ai/host-runtime/OfficialWebsite'
 import { readMachineIdentifier } from '@velaros-ai/host-runtime/SharedAccountStore'
-import { Log, toNullable } from '@velaros-ai/velaros/core'
+import { Log } from '@velaros-ai/velaros/core'
 import { velarosSharedResources } from '@velaros-ai/velaros/core/platform/shared-resources'
 import { type VelarCloudModelRuntimeApi } from '@velaros-ai/velaros/model'
 
@@ -29,7 +29,7 @@ import {
   fetchThroughSystemProxy,
 } from '../../infrastructure/native/SystemHttpTransport'
 
-import { assembleProductAnalyticsConsent, productAnalyticsMetrics } from './RendererIntegration'
+import { assembleProductAnalytics, productAnalyticsMetrics } from './RendererIntegration'
 import { appLocalSecureStorage, httpClient, storagePathService } from './SharedResources'
 
 /** 账号 + 云端装配。 */
@@ -72,11 +72,6 @@ export function assembleAccount(deps: {
     rootDir: sharedAccountRoot,
   })
   let officialMemberAccess = false
-  const productAnalyticsConsent = assembleProductAnalyticsConsent(configService, {
-    recordConsent: (decision, signal) =>
-      cloudAccountService.recordProductAnalyticsConsent(decision, signal),
-    flushAnalytics: () => cloudAccountService.flushProductAnalytics(),
-  })
   const cloudAccountService = new CloudAccountService({
     endpoint: cloudEndpointResolver,
     websiteOrigin: deploymentConfiguration.websiteOrigin,
@@ -90,7 +85,6 @@ export function assembleAccount(deps: {
       listAppWindows().some((window) => window.isFocused()) &&
       powerMonitor.getSystemIdleTime() < 5 * 60,
     onAccountSnapshot: (snapshot) => {
-      productAnalyticsMetrics.setRuntimeIdentity(toNullable(snapshot?.account.id))
       officialMemberAccess =
         snapshot?.account.membershipLevel === 'ultra' || !!snapshot?.account.administrator
       if (snapshot) typedIpc.renderer.broadcast(IpcChannel.Account_SnapshotChanged, snapshot)
@@ -105,9 +99,6 @@ export function assembleAccount(deps: {
           : 'other',
       arch: process.arch,
     },
-    isProductAnalyticsEnabled: () => productAnalyticsConsent.isEnabled(),
-    isProductAnalyticsReady: () => productAnalyticsConsent.isReady(),
-    onProductAnalyticsNoticeRequired: () => productAnalyticsConsent.requireNotice(),
     readDeviceMetadata: describeThisDevice,
     prepareFeedback: prepareFeedbackSubmission,
     metrics: productAnalyticsMetrics,
@@ -124,7 +115,9 @@ export function assembleAccount(deps: {
   })
   return {
     cloudAccountService,
-    productAnalyticsConsent,
+    productAnalyticsLifecycle: assembleProductAnalytics(configService, () =>
+      cloudAccountService.flushProductAnalytics()
+    ),
     hasOfficialMemberAccess: () => officialMemberAccess,
   }
 }

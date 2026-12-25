@@ -28,6 +28,7 @@ export interface CloudAccountLocalStoreApi {
   loadOfflineRuntime(): Promise<Nullable<CloudOfflineRuntimeCache>>
   saveOfflineRuntime(runtime: CloudOfflineRuntimeCache): Promise<void>
   consumeOfflineActiveSeconds(seconds: number): Promise<void>
+  getAnalyticsId?(): Promise<string>
   loadProductAnalyticsLastAttemptAt(): Promise<Nullable<number>>
   saveProductAnalyticsLastAttemptAt(timestamp: number): Promise<void>
 }
@@ -114,6 +115,17 @@ export class CloudAccountLocalStore implements CloudAccountLocalStoreApi {
         },
       }
     })
+  }
+
+  public async getAnalyticsId(): Promise<string> {
+    const current = (await this.#loadState()).analyticsId
+    if (current) return current
+    let id: string = crypto.randomUUID()
+    await this.#mutate(async (state) => {
+      id = state.analyticsId ?? id
+      return { ...state, analyticsId: id }
+    })
+    return id
   }
 
   public async loadProductAnalyticsLastAttemptAt(): Promise<Nullable<number>> {

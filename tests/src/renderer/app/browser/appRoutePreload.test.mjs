@@ -28,7 +28,6 @@ export const rendererIpcAvailable = true
   }`,
   ...Object.fromEntries(
     [
-      ['@/components/settings/ProductAnalyticsNoticeDialog', 'ProductAnalyticsNoticeDialog'],
       ['@/components/shell/Sidebar', 'Sidebar'],
       ['@/components/shell/TopBar', 'TopBar'],
       ['./features/onboarding/components/DynamicGuideHost', 'DynamicGuideHost'],

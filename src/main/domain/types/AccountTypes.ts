@@ -49,6 +49,7 @@ export interface CloudAccountLocalState {
   readonly schemaVersion: 3
   readonly deviceId: string
   readonly offlineRuntime: Nullable<CloudOfflineRuntimeCache>
+  readonly analyticsId?: string
   readonly productAnalyticsLastAttemptAt: Nullable<string>
 }
 

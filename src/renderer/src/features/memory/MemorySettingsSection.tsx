@@ -9,7 +9,6 @@ import { StyleUtils } from '@velaros-ai/ui/lib/styleUtils'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import { SegmentedControl } from '@velaros-ai/ui/primitives/forms/SegmentedControl'
-import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
 import { SettingsCard, SettingsRow, SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
 import { Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
@@ -81,18 +80,6 @@ export function MemorySettingsSection(): ReactElement {
       >
         <SettingsCard data-tour-id="memory-settings-options">
           <AppConfigStatus status={memory.configStatus} showSaving={false} />
-          <SettingsRow
-            title={t('people.memorySettings.enabled')}
-            description={t('people.memorySettings.enabledHint')}
-          >
-            <Switch
-              size="sm"
-              checked={memory.enabled}
-              disabled={configBusy}
-              aria-label={t('people.memorySettings.enabled')}
-              onCheckedChange={memory.setEnabled}
-            />
-          </SettingsRow>
           {ProviderRows.map(({ key, title, hint }) => (
             <SettingsRow key={key} title={t(title)} description={t(hint)}>
               <SegmentedControl<MemoryProviderId>
@@ -131,7 +118,8 @@ export function MemorySettingsSection(): ReactElement {
             <SettingsRow
               title={t('people.memorySettings.apiKey')}
               description={t('people.memorySettings.apiKeyHint')}
-              control="sm"
+              control="lg"
+              className={cx('apiKeyRow')}
             >
               <div>
                 <div className={cx('apiKeyControl')}>

@@ -34,13 +34,13 @@ void test('empty and unfinished custom endpoints do not block settings startup',
 })
 
 void describe('统一辅助模型', () => {
-  void test('默认跟随主模型，自动记忆开启', () => {
+  void test('默认跟随主模型，下一步建议开启', () => {
     assert.deepEqual(normalize({}).system.auxiliaryModel, DefaultSystemConfig.auxiliaryModel)
     assert.deepEqual(DefaultSystemConfig.auxiliaryModel, {
       enabled: true,
       provider: '',
       model: '',
-      automaticMemory: true,
+      nextSuggestions: true,
     })
   })
 
@@ -49,7 +49,7 @@ void describe('统一辅助模型', () => {
       provider: 'openai',
       model: 'context-small',
       enabled: false,
-      automaticMemory: true,
+      nextSuggestions: true,
     }
     assert.deepEqual(
       normalize({ system: { auxiliaryModel } }).system.auxiliaryModel,

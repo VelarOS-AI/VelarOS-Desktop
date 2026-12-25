@@ -3,6 +3,8 @@ import type { ChatDebugExecution, ChatDebugTracePage, ChatDebugTurn } from '@vel
 
 import { isEmpty, isNotNull, isNull, isString } from '@velaros-ai/velaros/core'
 
+import { evaluateRequests } from './debugTurns'
+
 interface DebugEvaluationFinding {
   kind: 'response' | 'execution' | 'completion' | 'gap' | 'repeat'
   sequence: number
@@ -16,6 +18,19 @@ export interface DebugEvaluationReport {
   runId: string
   models: string[]
   metrics: {
+    toolCalls: number
+    toolFailures: number
+    exec: number
+    nodeExecutions: number
+    pythonExecutions: number
+    observations: number
+    cacheRequestRate: Nullable<number>
+    cacheTokenRate: Nullable<number>
+    cacheUnknown: number
+    cacheWriteTokens: number
+    contextTimeMs: number
+    scriptTimeMs: number
+    repairTokens: number
     requests: number
     rejected: number
     repairs: number
@@ -79,6 +94,7 @@ export function buildDebugEvaluation(
         message: turn.error ?? 'rejected',
       })
     for (const execution of turn.executions) {
+      if (execution.collection === 'paused' || execution.collection === 'reused') continue
       const firstSeen = !executions.has(execution.executionId)
       executions.set(execution.executionId, execution)
       if (execution.status === 'failed')
@@ -116,6 +132,11 @@ export function buildDebugEvaluation(
       findings.push({ kind: 'gap', sequence: turn.sequence, reference: turn.turnId, message: gap })
   }
   const jobs = [...executions.values()]
+  const evaluation = evaluateRequests(turns)
+  for (const job of jobs) {
+    evaluation.script(job.kind === 'observe' ? 'observe' : (job.language ?? 'node'))
+    for (const call of job.calls) evaluation.tool(call.status)
+  }
   const succeeded = jobs.filter((job) => job.status === 'succeeded').length
   const failed = jobs.filter((job) => job.status === 'failed').length
   const timings = turns.map((turn) => turn.timing.modelMs).filter(isNotNull)
@@ -127,14 +148,32 @@ export function buildDebugEvaluation(
     runId,
     models: [...new Set(turns.map((turn) => turn.model).filter(isNotNull))],
     metrics: {
-      requests: turns.length,
+      requests: turns.filter((turn) => turn.dispatched !== false).length,
       rejected: turns.filter((turn) => turn.response === 'rejected').length,
       repairs: turns.filter((turn) => turn.repair > 0).length,
       pendingResponses: turns.filter((turn) => !turn.response).length,
       usageReported: usages.length,
-      inputTokens: usages.reduce((sum, usage) => sum + usage.inputTokens, 0),
-      outputTokens: usages.reduce((sum, usage) => sum + usage.outputTokens, 0),
-      cacheReadTokens: usages.reduce((sum, usage) => sum + (usage.cacheReadTokens ?? 0), 0),
+      inputTokens: evaluation.inputTokens,
+      outputTokens: evaluation.outputTokens,
+      cacheReadTokens: evaluation.cacheReadTokens,
+      contextTimeMs: turns.reduce((sum, turn) => sum + (turn.timing.contextMs ?? 0), 0),
+      scriptTimeMs: jobs.reduce((sum, job) => sum + (job.durationMs ?? 0), 0),
+      repairTokens: turns.reduce(
+        (sum, turn) =>
+          sum +
+          (turn.repair > 0 && turn.usage ? turn.usage.inputTokens + turn.usage.outputTokens : 0),
+        0
+      ),
+      toolCalls: evaluation.toolCalls,
+      toolFailures: evaluation.toolFailures,
+      exec: evaluation.exec,
+      nodeExecutions: evaluation.nodeExecutions,
+      pythonExecutions: evaluation.pythonExecutions,
+      observations: evaluation.observations,
+      cacheRequestRate: evaluation.cacheRequestRate,
+      cacheTokenRate: evaluation.cacheTokenRate,
+      cacheUnknown: evaluation.cacheUnknown,
+      cacheWriteTokens: evaluation.cacheWriteTokens,
       modelTimeMs: timings.reduce((sum, value) => sum + value, 0),
       modelP50Ms: percentile(timings, 0.5),
       modelP95Ms: percentile(timings, 0.95),
@@ -191,6 +230,19 @@ const CsvColumns = [
   'evidenceGaps',
   'omittedTurns',
   'cost',
+  'toolCalls',
+  'toolFailures',
+  'exec',
+  'nodeExecutions',
+  'pythonExecutions',
+  'observations',
+  'cacheRequestRate',
+  'cacheTokenRate',
+  'cacheUnknown',
+  'cacheWriteTokens',
+  'contextTimeMs',
+  'scriptTimeMs',
+  'repairTokens',
 ] as const
 
 /** 以模型名称和问题证据筛选已生成的运行报告；返回新数组且不修改报告。 */
@@ -237,6 +289,19 @@ export function buildDebugEvaluationCsv(reports: readonly DebugEvaluationReport[
     report.metrics.evidenceGaps,
     report.coverage.omittedTurns,
     report.coverage.cost,
+    report.metrics.toolCalls,
+    report.metrics.toolFailures,
+    report.metrics.exec,
+    report.metrics.nodeExecutions,
+    report.metrics.pythonExecutions,
+    report.metrics.observations,
+    report.metrics.cacheRequestRate,
+    report.metrics.cacheTokenRate,
+    report.metrics.cacheUnknown,
+    report.metrics.cacheWriteTokens,
+    report.metrics.contextTimeMs,
+    report.metrics.scriptTimeMs,
+    report.metrics.repairTokens,
   ])
   return `\uFEFF${[CsvColumns, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n')}\r\n`
 }

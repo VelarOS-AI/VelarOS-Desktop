@@ -19,12 +19,12 @@ function renderAssistant(enabled: boolean) {
         ...toggle,
         enabled,
         label: '辅助模型',
-        description: '整理上下文并生成下一步建议',
+        description: '整理上下文并更新工作简报',
         value: 'follow',
         options: [{ value: 'follow', label: '跟随主模型' }],
         onSelect: () => {},
       },
-      memory: { ...toggle, label: '保存项目约定' },
+      suggestions: { ...toggle, label: '下一步建议' },
     })
   )
 }
@@ -34,9 +34,9 @@ void test('one model picker serves the assistant and its optional features', () 
   assert.equal(enabled.match(/data-slot="select-trigger"/g)?.length, 1)
   assert.equal(enabled.match(/data-slot="switch"/g)?.length, 2)
   assert.match(enabled, /跟随主模型/)
-  assert.match(enabled, /保存项目约定/)
-  assert.doesNotMatch(enabled, /翻译思考过程/)
+  assert.match(enabled, /下一步建议/)
+  assert.doesNotMatch(enabled, /翻译思考过程|保存项目约定|自动保存/)
   const disabled = renderAssistant(false)
-  assert.doesNotMatch(disabled, /select-trigger|保存项目约定/)
+  assert.doesNotMatch(disabled, /select-trigger|下一步建议/)
   assert.equal(disabled.match(/data-slot="switch"/g)?.length, 1)
 })

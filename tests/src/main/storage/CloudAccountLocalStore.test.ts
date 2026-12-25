@@ -64,6 +64,9 @@ void describe('CloudAccountLocalStore secure-state envelope', () => {
         initial.getDeviceId(),
       ])
       assert.equal(deviceId, concurrentId)
+      const analyticsId = await initial.getAnalyticsId()
+      assert.notEqual(deviceId, analyticsId)
+      assert.equal(await new CloudAccountLocalStore(options).getAnalyticsId(), analyticsId)
       assert.equal(reads, 1)
       assert.equal(await new CloudAccountLocalStore(options).getDeviceId(), deviceId)
       assert.equal(reads, 1)

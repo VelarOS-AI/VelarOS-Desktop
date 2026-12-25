@@ -161,6 +161,7 @@ test('member memory discards an old provider read and retains the original delet
         await personal.getByRole('button', { name: 'people.memorySettings.nextPage' }).count(),
         0
       )
+      assert.equal(await page.getByRole('switch').count(), 0)
       const provider = (key, value) =>
         page
           .getByRole('group', { name: 'people.memorySettings.' + key, exact: true })
@@ -184,6 +185,11 @@ test('member memory discards an old provider read and retains the original delet
       const verify = page.getByRole('button', { name: 'people.memorySettings.verifyKey' })
       const inputBox = await apiKey.boundingBox()
       const buttonBox = await verify.boundingBox()
+      assert.ok(inputBox.width > 190, JSON.stringify(inputBox))
+      assert.equal(
+        await apiKey.evaluate((node) => getComputedStyle(node).backgroundColor),
+        'rgb(240, 240, 243)'
+      )
       assert.ok(buttonBox.x > inputBox.x + inputBox.width)
       assert.ok(Math.abs(buttonBox.y - inputBox.y) < 8)
       await apiKey.fill(' project-key ')

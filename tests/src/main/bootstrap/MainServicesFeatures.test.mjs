@@ -97,7 +97,7 @@ async function fixture(t, ...enabled) {
           return () => accountEvents.off('ended', listener)
         },
       },
-      productAnalyticsConsent: { start: noop, dispose: noop },
+      productAnalyticsLifecycle: { start: noop, dispose: noop },
     },
     async () => {}
   )

@@ -82,12 +82,18 @@ export class AssistanceService implements AssistanceServiceApi {
     if (!this.options.config.systemConfig.auxiliaryModel.enabled)
       return { suggestions: [], memoryCount: 0 }
     if (payload.phase === 'next-turn') {
+      const enabled = () => {
+        const assistant = this.options.config.systemConfig.auxiliaryModel
+        return assistant.enabled && assistant.nextSuggestions
+      }
+      if (!enabled()) return { suggestions: [], memoryCount: 0 }
       const suggestions = await this.options.nextSuggestions?.(
         payload.sessionId,
         payload.inputId,
         payload.locale === 'zh-CN' ? 'zh' : 'en'
       )
       this.assertAvailable()
+      if (!enabled()) return { suggestions: [], memoryCount: 0 }
       return {
         suggestions: normalizeChatSuggestionDrafts('next-turn', { suggestions: suggestions ?? [] }),
         memoryCount: 0,

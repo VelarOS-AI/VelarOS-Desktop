@@ -51,7 +51,7 @@ function fixture(overrides: Partial<AssistanceServiceOptions> = {}) {
         provider: 'openai',
         model: 'configured-model',
         enabled: true,
-        automaticMemory: false,
+        nextSuggestions: true,
       },
     },
   }
@@ -124,6 +124,33 @@ void test('suggestions without a configured override use the requested conversat
       reasoningLevel: 'low',
     },
   ])
+  await service.close()
+})
+
+void test('next suggestions block history reads and late replies without disabling new-session ideas', async () => {
+  const pending = Promise.withResolvers<void>()
+  let reads = 0
+  const { service, config } = fixture({
+    nextSuggestions: async () => {
+      reads++
+      await pending.promise
+      return [{ title: 'Check', reason: 'Test', prompt: 'Check the results', confidence: 0.95 }]
+    },
+  })
+  const next = () =>
+    service.generateSuggestions({
+      sessionId: 'session',
+      phase: 'next-turn',
+      locale: 'en-US',
+      inputId: 'fixture-input',
+    })
+  const running = next()
+  config.systemConfig.auxiliaryModel.nextSuggestions = false
+  pending.resolve()
+  assert.deepEqual((await running).suggestions, [])
+  assert.deepEqual((await next()).suggestions, [])
+  assert.equal(reads, 1)
+  assert.deepEqual(await service.generateSuggestions(request), emptyResponse)
   await service.close()
 })
 

@@ -27,7 +27,10 @@ import {
 import type { PeopleStore } from '../../infrastructure/storage/PeopleStore'
 import type { PersonTemplateStore } from '../../infrastructure/storage/PersonTemplateStore'
 
+import { type ProductAnalyticsMetricsApi, productRecorder } from '../state/ProductAnalyticsMetrics'
+
 interface PeopleServiceOptions {
+  readonly analytics?: ProductAnalyticsMetricsApi
   activation?(): AbortSignal
   unbindPerson(personId: string): Promise<void>
   store: Pick<PeopleStore, 'list' | 'create' | 'update' | 'remove'>
@@ -94,6 +97,7 @@ export class PeopleService implements PeopleServiceApi {
   }
 
   public async create(request: PersonCreateRequest): Promise<Person> {
+    const record = productRecorder(this.options.analytics)
     const activation = this.requireAccess()
     const parsed = PersonCreateRequestSchema.safeParse(request)
     if (!parsed.success)
@@ -120,6 +124,8 @@ export class PeopleService implements PeopleServiceApi {
       configuration: this.personalize(template.configuration, parsed.data),
     })
     activation?.throwIfAborted()
+
+    record('people.created')
     return person
   }
 
@@ -161,6 +167,7 @@ export class PeopleService implements PeopleServiceApi {
   }
 
   public async clone(request: PersonCloneRequest): Promise<Person> {
+    const record = productRecorder(this.options.analytics)
     const activation = this.requireAccess()
     const parsed = PersonCloneRequestSchema.safeParse(request)
     if (!parsed.success)
@@ -185,6 +192,8 @@ export class PeopleService implements PeopleServiceApi {
       configuration: this.personalize(source.configuration, parsed.data),
     })
     activation?.throwIfAborted()
+
+    record('people.cloned')
     return person
   }
 
@@ -204,6 +213,7 @@ export class PeopleService implements PeopleServiceApi {
   }
 
   public async remove(request: PersonDeleteRequest): Promise<void> {
+    const record = productRecorder(this.options.analytics)
     const activation = this.requireAccess()
     const parsed = PersonDeleteRequestSchema.safeParse(request)
     if (!parsed.success)
@@ -214,6 +224,8 @@ export class PeopleService implements PeopleServiceApi {
         { cause: parsed.error }
       )
     await this.options.store.remove(parsed.data)
+    record('people.removed')
+
     // 成员删除已提交。历史目录暂不可写时仍通知所有窗口，启动恢复也会核对目录。
     try {
       await this.options.unbindPerson(parsed.data.personId)

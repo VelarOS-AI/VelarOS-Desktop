@@ -18,6 +18,7 @@ import { Mem0CloudMemory } from '../../infrastructure/Mem0CloudMemory'
 import { memoryProfileId } from '../../infrastructure/storage/MemoryProfile'
 import { type BuiltinFeatureAccess, featureRequestSignal } from '../runtime/BuiltinFeatureAccess'
 
+import type { ProductAnalyticsMetricsApi } from '../state/ProductAnalyticsMetrics'
 import { createMemoryBinding } from './MemoryBinding'
 import type { PeopleServiceApi } from './PeopleService'
 
@@ -29,6 +30,7 @@ export interface MemoryServiceApi {
 }
 
 interface MemoryServiceOptions {
+  readonly analytics?: ProductAnalyticsMetricsApi
   featureAccess?: Pick<BuiltinFeatureAccess, 'signal'>
   root: string
   settings(): SystemMemoryConfig
@@ -45,7 +47,6 @@ export class MemoryService implements MemoryServiceApi {
     const access = this.ownerAccess()
     if (access.user?.aborted) return undefined
     const settings = this.snapshot()
-    if (!settings.enabled) return undefined
     return async (personId) => {
       const activation = personId === null ? access.user : access.person
       if (activation?.aborted) return undefined
@@ -125,6 +126,7 @@ export class MemoryService implements MemoryServiceApi {
     activation?.throwIfAborted()
     const provider = owner.kind === 'user' ? settings.userProvider : settings.provider
     return createMemoryBinding({
+      analytics: this.options.analytics,
       activation,
       owner,
       provider:

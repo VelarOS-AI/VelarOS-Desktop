@@ -23,7 +23,7 @@ const boundaryModules = {
     }
   `,
   '@/hooks/app/provider/AppConfigProvider':
-    'export function useAppConfig() { return { memory: { config: { enabled: true, provider: "local", mem0: { apiKey: "" } }, isReady: true, isLoading: false, isSaving: false, issue: null } } }',
+    'export function useAppConfig() { return { memory: { config: { userProvider: "local", provider: "local", mem0: { apiKey: "" } }, isReady: true, isLoading: false, isSaving: false, issue: null } } }',
   '@/ipc': `const call=(kind,request)=>Promise.resolve(window.teamUiProof.invoke(kind,request));const listen=(kind,handler)=>window.teamUiProof.subscribe(kind,handler);
     export const rendererIpcAvailable=true;export const resolveDroppedFilePath=()=>'';export const rendererIpc={people:{listPeople:()=>call('people.list'),listPersonSkills:id=>call('people.skills',id),clonePerson:request=>call('people.clone',request),updatePerson:request=>call('people.update',request),deletePerson:request=>call('people.delete',request),listPersonTemplates:()=>call('templates.list'),listImportedPersonTemplates:()=>call('templates.imported'),createPerson:request=>call('people.create',request),onPeopleChanged:handler=>listen('people',handler)},
     settings:{readFeatureInstructions:request=>call('features.read',request),listFeatures:()=>call('features.list'),onFeaturesChanged:handler=>listen('features',handler),listMemoryEntries:request=>call('memory.entries',request)}};`,

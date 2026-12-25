@@ -29,6 +29,10 @@ export class SharedCloudAccountStore extends SharedAccountStore {
     return this.local.consumeOfflineActiveSeconds(seconds)
   }
 
+  public getAnalyticsId(): Promise<string> {
+    return this.local.getAnalyticsId?.() ?? Promise.resolve(crypto.randomUUID())
+  }
+
   public loadProductAnalyticsLastAttemptAt(): Promise<Nullable<number>> {
     return this.local.loadProductAnalyticsLastAttemptAt()
   }

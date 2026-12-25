@@ -1,14 +1,17 @@
 import { emptySnapshot } from '../../domain/rules/AnalyticsRules'
-import type { DesktopProductAnalyticsMetricsSnapshot } from '../../domain/types/AnalyticsTypes'
+import type {
+  ProductCounter,
+  DesktopProductAnalyticsMetricsSnapshot,
+} from '../../domain/types/AnalyticsTypes'
 
 /** 产品统计实例只保存当前进程的待提交增量。 */
 export interface ProductAnalyticsMetricsApi {
-  setRuntimeIdentity(accountId: Nullable<string>): void
+  signal(): AbortSignal
   setEnabled(enabled: boolean): void
-  revision(): number
   generation(): Nullable<number>
   markSessionLoaded(sessionId: string): void
   recordSessionSaved(sessionId: string, isNew: boolean): void
+  recordProduct(name: ProductCounter): void
   recordRuntime(snapshot: DesktopProductAnalyticsMetricsSnapshot): void
   hasPending(): boolean
   capture(): DesktopProductAnalyticsMetricsSnapshot
@@ -18,30 +21,25 @@ export interface ProductAnalyticsMetricsApi {
 class ProductAnalyticsMetrics implements ProductAnalyticsMetricsApi {
   readonly #existingSessions = new Set<string>()
   #pending = emptySnapshot()
-  #enabled = false
+  #enabled = true
   #generation = 0
-  #accountId: Nullable<string> = null
-
-  public setRuntimeIdentity(accountId: Nullable<string>): void {
-    if (this.#accountId === accountId) return
-    this.#accountId = accountId
-    this.#generation++
-    this.discardPending()
+  #controller = new AbortController()
+  public signal(): AbortSignal {
+    return this.#controller.signal
   }
 
   public setEnabled(enabled: boolean): void {
     if (this.#enabled === enabled) return
     this.#enabled = enabled
     this.#generation++
+    const previous = this.#controller
+    this.#controller = new AbortController()
+    previous.abort()
     this.discardPending()
   }
 
-  public revision(): number {
-    return this.#generation
-  }
-
   public generation(): Nullable<number> {
-    return this.#enabled && this.#accountId ? this.#generation : null
+    return this.#enabled ? this.#generation : null
   }
 
   public markSessionLoaded(sessionId: string): void {
@@ -49,14 +47,18 @@ class ProductAnalyticsMetrics implements ProductAnalyticsMetricsApi {
   }
 
   public recordSessionSaved(sessionId: string, isNew: boolean): void {
-    // 不读取历史快照；匿名使用期间的运行账不会在登录后被追补上传。
     const existed = this.#existingSessions.has(sessionId)
     this.#existingSessions.add(sessionId)
-    if (this.#enabled && this.#accountId && isNew && !existed) this.#pending.conversationCount++
+    if (this.#enabled && isNew && !existed) this.#pending.conversationCount++
+  }
+
+  public recordProduct(name: ProductCounter): void {
+    if (this.#enabled) this.#pending.counters.set(name, (this.#pending.counters.get(name) ?? 0) + 1)
   }
 
   public recordRuntime(snapshot: DesktopProductAnalyticsMetricsSnapshot): void {
-    if (!this.#enabled || !this.#accountId) return
+    if (!this.#enabled) return
+    for (const trace of snapshot.traces) this.#pending.traces.push(trace)
     this.#pending.toolCallCount += snapshot.toolCallCount
     this.#pending.toolSuccessCount += snapshot.toolSuccessCount
     this.#pending.toolFailureCount += snapshot.toolFailureCount
@@ -64,20 +66,6 @@ class ProductAnalyticsMetrics implements ProductAnalyticsMetricsApi {
     this.#pending.outputTokens += snapshot.outputTokens
     for (const [name, count] of snapshot.counters)
       this.#pending.counters.set(name, (this.#pending.counters.get(name) ?? 0) + count)
-    for (const [name, model] of snapshot.models) {
-      const current = this.#pending.models.get(name) ?? {
-        ...model,
-        calls: 0,
-        failures: 0,
-        inputTokens: 0,
-        outputTokens: 0,
-      }
-      current.calls += model.calls
-      current.failures += model.failures
-      current.inputTokens += model.inputTokens
-      current.outputTokens += model.outputTokens
-      this.#pending.models.set(name, current)
-    }
     for (const [name, value] of snapshot.measurements) {
       const current = this.#pending.measurements.get(name) ?? { count: 0, total: 0, maximum: 0 }
       current.count += value.count
@@ -91,7 +79,7 @@ class ProductAnalyticsMetrics implements ProductAnalyticsMetricsApi {
     return (
       this.#pending.conversationCount > 0 ||
       this.#pending.counters.size > 0 ||
-      this.#pending.models.size > 0
+      this.#pending.traces.length > 0
     )
   }
 
@@ -110,4 +98,14 @@ class ProductAnalyticsMetrics implements ProductAnalyticsMetricsApi {
 /** 创建由应用装配持有的统计实例。 */
 export function createProductAnalyticsMetrics(): ProductAnalyticsMetricsApi {
   return new ProductAnalyticsMetrics()
+}
+
+/** 只记录同一开启周期内发起且已返回的产品操作。 */
+export type ProductRecorder = (...names: ProductCounter[]) => void
+export function productRecorder(metrics?: ProductAnalyticsMetricsApi): ProductRecorder {
+  const generation = metrics?.generation() ?? null
+  return (...names) => {
+    if (!metrics || generation === null || metrics.generation() !== generation) return
+    for (const name of names) metrics.recordProduct(name)
+  }
 }

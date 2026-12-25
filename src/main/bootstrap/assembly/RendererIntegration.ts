@@ -1,11 +1,9 @@
-import { IpcChannel } from '@velaros/ipc'
 import { desktopCapturer, Notification, session, shell, systemPreferences } from 'electron'
 
 import { Log } from '@velaros-ai/velaros/core'
 
 import { BrowserPartitions } from '@shared/browser/browserPartition'
 
-import { typedIpc } from '../../adapters/ipc/IpcTransport'
 import {
   resolveTrustedRendererIpcOrigins,
   shouldAdmitRendererIpcPermission,
@@ -20,42 +18,22 @@ import {
   SessionPermissionService,
   type SessionPermissionServiceApi,
 } from '../../application/services/SessionPermissionService'
-import {
-  ProductAnalyticsConsent,
-  type ProductAnalyticsConsentApi,
-  type ProductAnalyticsConsentOptions,
-} from '../../application/state/ProductAnalyticsConsent'
+import { ProductAnalyticsLifecycle } from '../../application/state/ProductAnalyticsLifecycle'
 import { createProductAnalyticsMetrics } from '../../application/state/ProductAnalyticsMetrics'
-import { isProductAnalyticsReady } from '../../domain/rules/AnalyticsRules'
 
 /** 聊天采样和账号上报共用一份进程内统计。 */
 export const productAnalyticsMetrics = createProductAnalyticsMetrics()
 
-/** 配置写回合并最新快照并通知窗口；同步策略与生命周期由 analytics 服务持有。 */
-export function assembleProductAnalyticsConsent(
-  config: ConfigServiceApi,
-  cloud: Pick<ProductAnalyticsConsentOptions, 'recordConsent' | 'flushAnalytics'>
-): ProductAnalyticsConsentApi {
-  productAnalyticsMetrics.setEnabled(isProductAnalyticsReady(config.systemConfig.advancedRuntime))
-  return new ProductAnalyticsConsent({
-    ...cloud,
-    readState: () => config.systemConfig.advancedRuntime,
-    updateState: (patch) => {
-      const current = config.systemConfig
-      config.systemConfig = {
-        ...current,
-        advancedRuntime: { ...current.advancedRuntime, ...patch },
-      }
-      typedIpc.renderer.broadcast(IpcChannel.Config_ChangedExternally, { key: 'system' })
-    },
-    subscribe: (listener) =>
-      config.onSystemConfigChanged(() => {
-        productAnalyticsMetrics.setEnabled(
-          isProductAnalyticsReady(config.systemConfig.advancedRuntime)
-        )
-        listener()
-      }),
-  })
+// 在装配时读入已有选择，启动后跟随系统配置变化，退出前仍可冲刷最后一批。
+export function assembleProductAnalytics(config: ConfigServiceApi, flush: () => Promise<void>) {
+  const sync = () =>
+    productAnalyticsMetrics.setEnabled(config.systemConfig.advancedRuntime.productAnalyticsEnabled)
+  sync()
+  return new ProductAnalyticsLifecycle(
+    sync,
+    (listener) => config.onSystemConfigChanged(listener),
+    flush
+  )
 }
 
 /** 系统权限服务只借用 Electron 原生设施和当前通知配置。 */

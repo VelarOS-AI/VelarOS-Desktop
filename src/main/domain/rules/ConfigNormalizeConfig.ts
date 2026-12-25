@@ -70,7 +70,6 @@ export function normalizeBrowserConfig(input: PersistedBrowserConfigInput): Desk
 export function normalizeMemoryConfig(input: PersistedMemoryConfigInput): SystemConfig['memory'] {
   const defaults = DefaultSystemConfig.memory
   return {
-    enabled: input?.enabled ?? defaults.enabled,
     provider: input?.provider ?? defaults.provider,
     userProvider: input?.userProvider ?? defaults.userProvider,
     mem0: { apiKey: input?.mem0?.apiKey ?? defaults.mem0.apiKey },
@@ -89,15 +88,6 @@ export function normalizeAdvancedRuntimeConfig(
 
   return {
     productAnalyticsEnabled: input?.productAnalyticsEnabled ?? defaults.productAnalyticsEnabled,
-    productAnalyticsNoticeRequired:
-      input?.productAnalyticsNoticeRequired ?? defaults.productAnalyticsNoticeRequired,
-    productAnalyticsNoticeResolved:
-      input?.productAnalyticsNoticeResolved ?? defaults.productAnalyticsNoticeResolved,
-    productAnalyticsConsentDecision:
-      input?.productAnalyticsConsentDecision ?? defaults.productAnalyticsConsentDecision,
-    productAnalyticsConsentReceiptRecorded:
-      input?.productAnalyticsConsentReceiptRecorded ??
-      defaults.productAnalyticsConsentReceiptRecorded,
     systemNotificationsEnabled:
       requestedSystemNotificationsEnabled && systemNotificationsPermissionStatus === 'granted',
     systemNotificationsPermissionStatus,

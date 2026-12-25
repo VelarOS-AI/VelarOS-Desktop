@@ -30,7 +30,7 @@ import type { ShellHostRegistryApi } from '../../application/services/ShellHostR
 import type { WebSearchSettingsService } from '../../application/services/WebSearchSettingsService'
 import type { ChatFolderRegistryStoreApi } from '../../application/state/ChatFolderRegistryStore'
 import type { ChatStateStoreApi } from '../../application/state/ChatStateStore'
-import type { ProductAnalyticsConsentApi } from '../../application/state/ProductAnalyticsConsent'
+import type { ProductAnalyticsLifecycle } from '../../application/state/ProductAnalyticsLifecycle'
 import type { StreamRecoveryStoreApi } from '../../application/state/StreamRecoveryStore'
 import type { PublicApiGrantStore } from '../../infrastructure/storage/PublicApiGrantStore'
 
@@ -61,8 +61,8 @@ interface ServiceBundle {
   browserService: BrowserFeature
   /** VelarOS Cloud 登录、授权、兑换与反馈。 */
   cloudAccountService: CloudAccountServiceApi
-  /** 产品改进选择的订阅、同步与退出回执。 */
-  productAnalyticsConsent: ProductAnalyticsConsentApi
+  /** 产品分析定时器的订阅、同步与退出回执。 */
+  productAnalyticsLifecycle: ProductAnalyticsLifecycle
   /** Desktop 新版本检查、后台下载与退出安装状态机。 */
   desktopUpdateService: DesktopUpdateServiceApi
   /** 配置读写与运行时配置快照。 */

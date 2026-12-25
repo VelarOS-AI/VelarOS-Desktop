@@ -1,5 +1,6 @@
 // 用途：实际记忆配置与成员侧栏，仅替换 IPC、外层配置与本地化端口。
 import '../../teams/browser/fixture.css'
+import '@/styles/entry/base/forms-scrollbar.css'
 import '@velaros-ai/ui/styles/tokens/theme-light.css'
 import '@velaros-ai/velaros/core'
 import { useSyncExternalStore } from 'react'
@@ -34,7 +35,7 @@ function publishMemory(patch, saving = false) {
 
 config = {
   memory: {
-    config: { enabled: false, provider: 'local', userProvider: 'local', mem0: { apiKey: '' } },
+    config: { provider: 'local', userProvider: 'local', mem0: { apiKey: '' } },
     isReady: true,
     isLoading: false,
     isSaving: false,

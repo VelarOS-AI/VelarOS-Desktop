@@ -200,7 +200,8 @@ void test('context management follows each chat by default and resolves an overr
   assert(background)
   assert.equal((await background(signal)).id, 'openrouter/small')
   assert.equal(followed.allowBrief?.(), false)
-  assert.equal(selected.allowAutomaticMemory, undefined)
+  assert.equal(selected.allowAutomaticMemory?.(), true)
+  assert.equal((await selected.memoryModel!(signal)).id, 'openai/current')
   systemConfig.auxiliaryModel.provider = 'openai'
   const authorized = await configure()
   assert.equal(authorized.allowAutomaticMemory?.(), true)
@@ -209,9 +210,14 @@ void test('context management follows each chat by default and resolves an overr
   systemConfig.memory.userProvider = original === 'local' ? 'mem0' : 'local'
   assert.equal(authorized.allowAutomaticMemory?.(), false)
   systemConfig.memory.userProvider = original
-  systemConfig.auxiliaryModel.automaticMemory = false
-  assert.equal(authorized.allowAutomaticMemory?.(), false)
-  assert.equal((await configure()).allowAutomaticMemory, undefined)
+  assert.equal(authorized.allowNextSuggestions?.(), true)
+  systemConfig.auxiliaryModel.nextSuggestions = false
+  assert.equal(authorized.allowNextSuggestions?.(), false)
+  assert.equal(authorized.allowAutomaticMemory?.(), true)
+  assert.equal(authorized.allowBrief?.(), true)
   systemConfig.auxiliaryModel.enabled = false
-  assert.equal((await configure()).assistantModel, false)
+  const disabled = await configure()
+  assert.equal(disabled.assistantModel, false)
+  assert.equal(disabled.allowAutomaticMemory?.(), true)
+  assert.equal((await disabled.memoryModel!(signal)).id, 'openai/current')
 })

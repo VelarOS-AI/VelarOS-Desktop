@@ -1,6 +1,4 @@
 import type { AuxiliaryModelSettingsCardProps } from '@/components/business/model/AuxiliaryModelSettingsCard'
-import { DesktopFeatureIds } from '@/features/features/featureAvailability'
-import { useFeatureEnabled } from '@/features/features/useFeatureCatalog'
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useChatProviderModelCatalogs } from '@/hooks/chat/composer/useChatProviderModelCatalogs'
 import { useCloudManagedModelConfigs } from '@/runtime/account/CloudAccountContext'
@@ -13,14 +11,13 @@ import { useI18n } from '@/i18n/core/I18nContext'
 /** 辅助任务的开关使用统一配置写路径，已打开的会话同步更新。 */
 export function useAuxiliaryModelSettings(): AuxiliaryModelSettingsCardProps {
   const { t } = useI18n()
-  const { modelProvider, memory } = useAppConfig()
+  const { modelProvider } = useAppConfig()
   const {
     auxiliaryModel: current,
     isReady,
     providerRuntimeConfigs,
     setAuxiliaryModelConfig,
   } = modelProvider
-  const memoryEnabled = useFeatureEnabled(DesktopFeatureIds.memory)
   const managedModels = useCloudManagedModelConfigs()
   const { catalogs } = useChatProviderModelCatalogs({ providerRuntimeConfigs })
   const providers = buildAvailableProviderModelOptions({
@@ -87,15 +84,13 @@ export function useAuxiliaryModelSettings(): AuxiliaryModelSettingsCardProps {
         })
       },
     },
-    memory: memoryEnabled
-      ? {
-          label: t('settings.assistantMemory'),
-          enabled: !!memory.config?.enabled && !!current?.automaticMemory,
-          disabled: !isReady || !memory.config?.enabled,
-          onChange: (automaticMemory) => {
-            void setAuxiliaryModelConfig({ automaticMemory })
-          },
-        }
-      : undefined,
+    suggestions: {
+      label: t('settings.assistantNextSuggestions'),
+      enabled: !!current?.nextSuggestions,
+      disabled: !isReady,
+      onChange: (nextSuggestions) => {
+        void setAuxiliaryModelConfig({ nextSuggestions })
+      },
+    },
   }
 }

@@ -23,7 +23,8 @@ export class ConversationUsageAccounting {
     private readonly emit: (
       value: Extract<StreamStatePayload, { kind: 'usage-telemetry' }>
     ) => void,
-    private readonly context: () => { provider?: string; model: string }
+    private readonly context: () => { provider?: string; model: string },
+    private readonly recordBranch?: (trace: ActTurnTrace) => void
   ) {}
 
   public record(trace: ActTurnTrace, currentRequest = true): void {
@@ -32,6 +33,7 @@ export class ConversationUsageAccounting {
     const model = summary && !summary.modelTruncated ? summary.model : context.model
     // 独立配置的辅助模型不能被主模型的供应商价格冒名计价。
     const archivedAt = trace.request?.createdAt ? Date.parse(trace.request.createdAt) : Number.NaN
+    if (!currentRequest && archivedAt >= this.startedAt) this.recordBranch?.(trace)
     const provider =
       model === context.model && (currentRequest || archivedAt >= this.startedAt)
         ? context.provider

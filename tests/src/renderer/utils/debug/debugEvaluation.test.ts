@@ -201,7 +201,7 @@ void test('CSV is BOM-prefixed CRLF data with stable columns, Unicode, quoting a
   assert.equal(csv.charCodeAt(0), 0xfeff)
   assert.equal(
     lines[0],
-    '\uFEFFsessionId,runId,models,requests,inputTokens,outputTokens,cacheReadTokens,usageReported,usageComplete,modelP50Ms,modelP95Ms,firstTextP95Ms,executionSuccessRate,failedExecutions,pendingExecutions,evidenceGaps,omittedTurns,cost'
+    '\uFEFFsessionId,runId,models,requests,inputTokens,outputTokens,cacheReadTokens,usageReported,usageComplete,modelP50Ms,modelP95Ms,firstTextP95Ms,executionSuccessRate,failedExecutions,pendingExecutions,evidenceGaps,omittedTurns,cost,toolCalls,toolFailures,exec,nodeExecutions,pythonExecutions,observations,cacheRequestRate,cacheTokenRate,cacheUnknown,cacheWriteTokens,contextTimeMs,scriptTimeMs,repairTokens'
   )
   assert.match(csv, /' =SUM\(A1:A2\)/)
   assert.match(csv, /'\+run/)
@@ -233,4 +233,40 @@ void test('CSV keeps numbers numeric and missing latency and success rate empty'
 void test('CSV preserves mixed newlines inside quoted fields exactly', () => {
   const report = buildDebugEvaluation(page([turn(1, { model: 'a\nb\r\nc\rd' })]), 'run')
   assert.ok(buildDebugEvaluationCsv([report]).includes(',"a\nb\r\nc\rd",'))
+})
+
+void test('local evaluation separates cache coverage, tools, runtime and reused observations', () => {
+  const python = {
+    ...execution('py', 'succeeded'),
+    language: 'python' as const,
+    calls: [
+      {
+        module: 'private',
+        operation: 'private',
+        status: 'failed' as const,
+        effect: 'none' as const,
+        input: 'PRIVATE',
+        output: 'PRIVATE',
+        truncated: false,
+      },
+    ],
+  }
+  const reused = {
+    ...python,
+    executionId: 'old',
+    kind: 'observe' as const,
+    collection: 'reused' as const,
+  }
+  const report = buildDebugEvaluation(
+    page([turn(1, { executions: [python, reused] }), turn(2, { usage: null })]),
+    'run'
+  )
+  assert.equal(report.metrics.toolFailures, 1)
+  assert.equal(report.metrics.toolCalls, 1)
+  assert.equal(report.metrics.pythonExecutions, 1)
+  assert.equal(report.metrics.observations, 0)
+  assert.equal(report.metrics.cacheTokenRate, 0.5)
+  assert.equal(report.metrics.cacheRequestRate, 1)
+  assert.equal(report.metrics.cacheUnknown, 1)
+  assert.ok(!JSON.stringify(report.metrics).includes('PRIVATE'))
 })
