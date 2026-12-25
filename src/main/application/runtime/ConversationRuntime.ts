@@ -16,6 +16,8 @@ import { ConversationAgentBoard } from '@velaros-ai/host-runtime/ConversationAge
 import { ConversationLifecycle } from '@velaros-ai/host-runtime/ConversationLifecycle'
 import { ConversationCommandOutputBoard } from '@velaros-ai/host-runtime/ConversationCommandOutput'
 import {
+  ConversationActivityNotice,
+  type ConversationActivity,
   ConversationAgentNotice,
   ConversationCommandOutputNotice,
   ConversationInteractionNotice,
@@ -981,6 +983,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         (trace) => this.analytics.get(run)?.record(trace, undefined, true)
       )
     )
+    const onActivity = (activity: ConversationActivity) =>
+      sink.handleEvent({ type: 'notice', kind: ConversationActivityNotice, payload: { activity } })
     const scripts = new ConversationScriptBoard((payload) =>
       sink.handleEvent({ type: 'notice', kind: ConversationScriptNotice, payload })
     )
@@ -1250,6 +1254,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
                 .filter((row) => !row.stale)
                 .slice(0, 3)
                 .map((row) => row.summary),
+        onActivity,
         onEnvironment: (event) => this.analytics.get(run)?.environment(event),
         feedback: this.options.feedback,
         sessionId: request.sessionId,
@@ -1504,6 +1509,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       ) {
         text.flush()
         await captureSkill({
+          onActivity,
           record: (event) => this.analytics.get(run)?.environment(event),
           root,
           signal,

@@ -1,3 +1,4 @@
+import type { ConversationActivity } from '@velaros-ai/host-runtime/ConversationContracts'
 import type { TaskObservation } from '@velaros-ai/host-runtime/TaskScheduler'
 import type { SessionBriefRunApi } from '@velaros-ai/velaros'
 import type { ChatSendRequest, Person } from '@velaros/ipc'
@@ -133,6 +134,7 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   showAgentEvent?: VelarosAgentsOptions['onEvent']
   model: ConversationModel
   routeKey?: string
+  onActivity?: (activity: ConversationActivity) => void
   environmentTask?: string
   canAnswer?: boolean
   recentTasks?: () => Promise<readonly string[]>

@@ -1,3 +1,4 @@
+import type { ConversationActivity } from '@velaros-ai/host-runtime/ConversationContracts'
 import type { FeatureSelection } from '@velaros/ipc'
 import type {
   ChatAttachmentMeta,
@@ -47,6 +48,7 @@ export interface ChatMessageRunMarker {
 }
 
 export interface ChatRuntimeState {
+  taskActivity?: ConversationActivity
   status: ChatRunStatus
   /** 消费回执可能先于发送 IPC 返回；消息入表时按身份合并。 */
   unmatchedAppliedInputIds?: string[]

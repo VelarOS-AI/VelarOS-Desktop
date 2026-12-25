@@ -6366,6 +6366,13 @@ for (const route of ['answer', 'disabled', 'delegate'])
       .submit({ ...request(f.workspace, '你好'), personId: null })
     await run.accepted
     await run.completed
+    const activities = f.events
+      .filter((e) => e.kind === 'conversation-activity')
+      .map((e) => e.payload.activity)
+    assert.deepEqual(
+      activities,
+      !enabled ? [] : direct ? ['orient', null] : ['orient', 'preparing-tools', null]
+    )
     assert.equal(decisions, Number(enabled))
     assert.equal(calls, Number(!direct))
     assert.match(JSON.stringify(f.events), direct ? /aux result/ : /main result/)

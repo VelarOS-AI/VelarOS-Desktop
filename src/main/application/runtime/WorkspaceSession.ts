@@ -210,6 +210,7 @@ export class WorkspaceSession {
         if (result.success) await shell.refreshShellEnvironment()
         return result.success
       },
+      onActivity: options.onActivity,
       record: options.onEnvironment,
     })
     const contexts = new ConversationContexts(

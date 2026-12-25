@@ -11,6 +11,8 @@ import {
   ConversationInteractionNotice,
   ConversationScriptNotice,
   ConversationTextNotice,
+  ConversationActivityNotice,
+  readConversationActivity,
   ConversationThinkingNotice,
   ConversationWidgetNotice,
 } from '@velaros-ai/host-runtime/ConversationContracts'
@@ -40,6 +42,12 @@ export function applyNoticeToSession(
   event: ChatStreamNoticeEvent
 ): ChatSession {
   switch (event.kind) {
+    case ConversationActivityNotice: {
+      const taskActivity = readConversationActivity(event.payload)
+      if (taskActivity === undefined || session.runtime.taskActivity === taskActivity)
+        return session
+      return { ...session, runtime: { ...session.runtime, taskActivity } }
+    }
     case ConversationScriptNotice:
     case ConversationTextNotice:
     case ConversationThinkingNotice:

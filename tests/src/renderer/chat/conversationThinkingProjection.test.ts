@@ -1,4 +1,6 @@
+import { serializeSessionForDiskSnapshot } from '@/hooks/chat/state/session/chatSessionPersistence'
 import {
+  ConversationActivityNotice,
   ConversationTextNotice,
   ConversationThinkingNotice,
 } from '@velaros-ai/host-runtime/ConversationContracts'
@@ -88,4 +90,24 @@ void test('malformed thinking notices cannot modify conversation messages', () =
       applyNoticeToSession(session, { type: 'notice', kind: ConversationThinkingNotice, payload }),
       session
     )
+})
+
+void test('task activity stays local to the live session and never creates a transcript entry', () => {
+  const session = createSession()
+  const apply = (current: Session, activity: unknown) =>
+    applyNoticeToSession(current, {
+      type: 'notice',
+      kind: ConversationActivityNotice,
+      payload: { activity },
+    })
+  const planning = apply(session, 'orient')
+  assert.equal(planning.runtime.taskActivity, 'orient')
+  assert.equal(apply(planning, 'orient'), planning)
+  assert.equal(apply(planning, 'raw model output'), planning)
+  const preparing = apply(planning, 'preparing-tools')
+  assert.equal(preparing.runtime.taskActivity, 'preparing-tools')
+  assert.equal(preparing.messages, session.messages)
+  assert.equal(preparing.workerThreads, session.workerThreads)
+  assert.doesNotMatch(JSON.stringify(serializeSessionForDiskSnapshot(preparing)), /"taskActivity"/u)
+  assert.equal(apply(preparing, null).runtime.taskActivity, null)
 })

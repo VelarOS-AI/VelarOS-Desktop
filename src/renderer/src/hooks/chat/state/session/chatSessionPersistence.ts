@@ -227,6 +227,7 @@ function normalizeRestoredRuntime(
   return {
     ...defaultRuntime,
     ...rawRuntime,
+    taskActivity: null,
     unmatchedAppliedInputIds: [],
     pendingSubmissionId: undefined,
     pendingSubmissionStopRequested: undefined,
@@ -458,6 +459,7 @@ export function serializeSessionForDiskSnapshot(
     workerThreads,
     ...metadata
   } = session
+  const { taskActivity: _taskActivity, ...persistedRuntime } = metadata.runtime
   const packed = packDesktopConversationMessages(messages, workerThreads)
   const activeBranchId = session.activeBranchId || DEFAULT_ACTIVE_BRANCH_ID
   const activeTimelineKey = branchTimelineKey(activeBranchId)
@@ -467,7 +469,7 @@ export function serializeSessionForDiskSnapshot(
     session: {
       ...metadata,
       runtime: {
-        ...metadata.runtime,
+        ...persistedRuntime,
         usageTelemetry: usageLedgerPage(metadata.runtime.usageTelemetry),
       },
       executionModes: toStoredExecutionModes(session),

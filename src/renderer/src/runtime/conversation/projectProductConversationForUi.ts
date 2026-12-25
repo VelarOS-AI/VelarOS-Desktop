@@ -412,6 +412,7 @@ export function projectConversationRuntimeForUi(
 ): ConversationRuntimeView {
   const runtimeView = {
     status: runtime.status,
+    taskActivity: runtime.taskActivity,
     goalStatus: runtime.goalStatus,
     teamPhase:
       runtime.teamPhase && isConversationTeamExecutionPhase(runtime.teamPhase)

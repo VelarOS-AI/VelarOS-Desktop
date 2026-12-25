@@ -23,6 +23,7 @@ function applySendStartToSession(session: ChatSession, summary: string): ChatSes
     runtime: {
       ...createRuntimeState(),
       status: 'running',
+      taskActivity: null,
       teamPhase: 'creating-task',
       usageTelemetry: session.runtime.usageTelemetry,
       lastCompactionAt: session.runtime.lastCompactionAt,
@@ -67,6 +68,7 @@ function applyOptimisticUserMessageToSession(
     runtime: {
       ...baseSession.runtime,
       status: 'running',
+      taskActivity: null,
       teamPhase: 'creating-task',
       activeTurn: null,
       lastError: null,
