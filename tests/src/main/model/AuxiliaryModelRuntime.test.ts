@@ -138,6 +138,7 @@ void test('a conversation without a separate selection follows current global ch
 void test('context management follows each chat by default and resolves an override only when needed', async () => {
   const { chatConfig, systemConfig, selectModel } = fixture()
   const seen: string[] = []
+  const purposes: (string | undefined)[] = []
   const config = createConversationConfiguration({
     read: () => ({ chat: chatConfig, system: systemConfig }),
     selectModel,
@@ -152,14 +153,17 @@ void test('context management follows each chat by default and resolves an overr
           resolutionSource: 'provider-collection',
           resolutionTrace: [],
           supportedInputModalities: ['text'],
-          provider: () => ({
-            supportedUrls: {},
-            doGenerate: async () => assert.fail('unexpected generate'),
-            doStream: async () => assert.fail('unexpected stream'),
-            provider: 'fixture',
-            modelId: selection.model,
-            specificationVersion: 'v3',
-          }),
+          provider: (_model, options) => {
+            purposes.push(options?.purpose)
+            return {
+              supportedUrls: {},
+              doGenerate: async () => assert.fail('unexpected generate'),
+              doStream: async () => assert.fail('unexpected stream'),
+              provider: 'fixture',
+              modelId: selection.model,
+              specificationVersion: 'v3',
+            }
+          },
         }
       },
     },
@@ -183,6 +187,8 @@ void test('context management follows each chat by default and resolves an overr
   assert(followed.assistantModel)
   const history = await followed.assistantModel(signal)
   const memory = await followed.assistantModel(signal)
+  await followed.assistantModel(signal, 'decision')
+  assert.deepEqual(purposes, [undefined, 'auxiliary', 'auxiliary', 'decision'])
   assert.equal(history.id, followed.model.id)
   assert.notEqual(history.limits, followed.model.limits)
   assert.notEqual(memory.limits, history.limits)

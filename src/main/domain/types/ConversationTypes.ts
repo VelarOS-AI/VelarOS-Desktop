@@ -1,5 +1,5 @@
 import type { ConversationActivity } from '@velaros-ai/host-runtime/ConversationContracts'
-import type { TaskObservation } from '@velaros-ai/host-runtime/TaskScheduler'
+import type { AuxiliaryModel, TaskObservation } from '@velaros-ai/host-runtime/TaskScheduler'
 import type { SessionBriefRunApi } from '@velaros-ai/velaros'
 import type { ChatSendRequest, Person } from '@velaros/ipc'
 import type {
@@ -140,7 +140,7 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   recentTasks?: () => Promise<readonly string[]>
   onEnvironment?: (event: TaskObservation) => void
   allowToolSetup?: () => boolean
-  assistantModel?: false | ((signal: AbortSignal) => Promise<ModelDriver>)
+  assistantModel?: false | AuxiliaryModel
   /** 当前发送使用的协议；省略跟随 Runtime 默认。 */
   toolProtocol?: 'tools' | 'text'
   /** 每次提交读取当前策略；省略时使用标准交付。 */

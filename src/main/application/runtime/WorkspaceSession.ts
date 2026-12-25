@@ -182,14 +182,13 @@ export class WorkspaceSession {
       enabled: options.allowToolSetup,
       context: async (signal) => {
         const { featureHost } = contexts.get(options.sessionId)
+        const [recent, features] = await Promise.all([
+          options.recentTasks?.(),
+          featureHost?.discover(signal),
+        ])
         return {
-          recent: await options.recentTasks?.(),
-          skills: featureHost
-            ? (await featureHost.discover(signal)).map(({ id, summary }) => ({
-                id,
-                description: summary,
-              }))
-            : [],
+          recent,
+          skills: (features ?? []).map(({ id, summary }) => ({ id, description: summary })),
         }
       },
       model: options.assistantModel,

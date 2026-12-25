@@ -548,6 +548,7 @@ test('Desktop provider models complete through the current Platform protocol ove
   const provider = composition.modelAdapterRegistry.createLanguageModelFactory({
     provider: 'deepseek',
     apiKey: 'test-key',
+    reasoningLevel: 'high',
     baseURL: `http://127.0.0.1:${server.address().port}/v1`,
   })
   const configuration = createConversationConfiguration({
@@ -589,6 +590,10 @@ test('Desktop provider models complete through the current Platform protocol ove
   )
   assert.equal(received.filter((body) => httpMaterial(body)).length, 0)
   assert.equal(received.length, 2, 'one routing decision before the business request')
+  assert.deepEqual(
+    received.map((body) => body.reasoning_effort),
+    [undefined, 'high']
+  )
   assert(isTaskDecision(received[0]))
   assert(
     f.events.some(

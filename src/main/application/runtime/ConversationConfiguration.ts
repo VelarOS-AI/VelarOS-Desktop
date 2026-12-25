@@ -1,14 +1,8 @@
 import { createHash } from 'node:crypto'
-import { createModelPool, type ModelPoolApi } from '@velaros-ai/velaros'
 
 import type { ChatConfig, ChatSendRequest, SystemConfig } from '@velaros/ipc'
 
-import type {
-  AgentModelResolverApi,
-  ModelDriver,
-  ResolvedAgentModelRuntime,
-} from '@velaros-ai/velaros/model'
-import { createAiSdkModelDriver } from '@velaros-ai/velaros/model'
+import type { AgentModelResolverApi, ResolvedAgentModelRuntime } from '@velaros-ai/velaros/model'
 
 import { isDesktopAuxiliaryModelConfigured } from '@shared/DesktopModelCatalog'
 import { userFacingError } from '@shared/UserFacingError'
@@ -21,7 +15,7 @@ import {
 import type { ConversationRunConfiguration } from '../../domain/types/ConversationTypes'
 
 import { resolveAuxiliaryModelRuntime } from './AuxiliaryModelRuntime'
-import { ConversationModelDriver } from '@velaros-ai/host-runtime/ConversationModelDriver'
+import { ConversationModelPool } from '@velaros-ai/host-runtime/ConversationModelDriver'
 
 /** 主聊天每次提交使用的产品配置与模型解析端口。 */
 interface ConversationConfigurationOptions {
@@ -40,22 +34,7 @@ interface ConversationConfigurationApi {
 
 export class ConversationConfiguration implements ConversationConfigurationApi {
   private readonly capacities = new Map<string, ConversationContextCapacity>()
-  // Velar Dev 现网默认同账号两个模型流；所有会话与 worker 共用，避免互相挤掉主任务。
-  private readonly pools = new Map<string, ModelPoolApi>()
-  private bind(
-    resolved: ResolvedAgentModelRuntime,
-    id: string,
-    limits: ConversationContextCapacity,
-    mode: 'work' | 'maintenance'
-  ): ModelDriver {
-    const provider = resolved.providerId
-    const pool =
-      this.pools.get(provider) ?? createModelPool({ capacity: provider === 'velar-dev' ? 2 : 4 })
-    this.pools.set(provider, pool)
-    return pool.bind(
-      new ConversationModelDriver(this.createDriver(resolved, id, limits), limits, mode)
-    )
-  }
+  private readonly pool = new ConversationModelPool()
   private static readonly CapacityCacheEntries = 128
 
   public constructor(private readonly options: ConversationConfigurationOptions) {}
@@ -120,16 +99,16 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
         .digest('hex')
     const stamp = permissionKey(system)
     const authorized = () => permissionKey(this.options.read().system) === stamp
-    const maintenance = (target: ResolvedAgentModelRuntime) =>
-      this.bind(
+    const maintenance = (target: ResolvedAgentModelRuntime, purpose?: 'decision') =>
+      this.pool.bind(
         target,
         request.sessionId,
         new ConversationContextCapacity(target.contextWindow),
-        'maintenance'
+        purpose ?? 'auxiliary'
       )
     const assistantModel = !assistant.enabled
       ? false
-      : async (backgroundSignal: AbortSignal) => {
+      : async (backgroundSignal: AbortSignal, purpose?: 'decision') => {
           backgroundSignal.throwIfAborted()
           const target = isDesktopAuxiliaryModelConfigured(assistant)
             ? await resolveAuxiliaryModelRuntime({
@@ -146,7 +125,7 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
             throw userFacingError('VALIDATION', '辅助模型需要支持文本', {
               key: 'errors.model.auxiliaryUnavailable',
             })
-          return maintenance(target)
+          return maintenance(target, purpose)
         }
     return {
       allowBrief: authorized,
@@ -171,35 +150,11 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
             },
       routeKey: createHash('sha256').update(key).update(stamp).digest('hex'),
       assistantModel,
-      model: this.bind(resolved, request.sessionId, capacity, 'work'),
+      model: this.pool.bind(resolved, request.sessionId, capacity, 'work'),
       provider: resolved.providerId,
       confirmationMode: permissionConfirmationMode,
       toolProtocol: toolProtocol === 'auto' ? undefined : toolProtocol,
     }
-  }
-
-  private createDriver(
-    resolved: ResolvedAgentModelRuntime,
-    sessionId: string,
-    capacity: ConversationContextCapacity
-  ): ModelDriver {
-    return createAiSdkModelDriver({
-      id: resolved.model.startsWith(`${resolved.providerId}/`)
-        ? resolved.model
-        : `${resolved.providerId}/${resolved.model}`,
-      model: resolved.provider(resolved.model, {
-        ...resolved.modelRequestOptions,
-        runtimeContext: {
-          ...resolved.modelRequestOptions?.runtimeContext,
-          sessionId,
-        },
-      }),
-      limits: {
-        contextTokens: capacity.contextTokens,
-        outputTokens: capacity.outputTokens,
-        inputTokens: capacity.inputTokens,
-      },
-    })
   }
 }
 
