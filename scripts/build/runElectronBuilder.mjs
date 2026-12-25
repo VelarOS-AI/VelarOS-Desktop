@@ -29,6 +29,7 @@ import {
   releaseMetadataName,
 } from './desktopProfile.mjs'
 import { prepareDesktopResources } from './desktopResources.mjs'
+import { prepareNodeRuntimePackages } from './nodeRuntimePackages.mjs'
 import { windowsElectronNodeBuilderConfig } from './windowsElectronNodeLauncher.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -154,10 +155,10 @@ export function desktopBuildPlan(args, platform, environment = process.env) {
   return { target, profiles, includeCore: coreOnly || (target !== '--dir' && mode === 'core') }
 }
 
-async function buildPayload(target, profile, core, configure) {
+async function buildPayload(target, profile, core, configure, nodePackages) {
   const stage = await mkdtemp(join(cache, 'desktop-resources-'))
   try {
-    const seed = await prepareDesktopResources(repoRoot, stage, profile, { core })
+    const seed = await prepareDesktopResources(repoRoot, stage, profile, { core, nodePackages })
     const environment = {
       ...process.env,
       VELAROS_DESKTOP_PROFILE: profile,
@@ -212,7 +213,16 @@ export async function withNativePackageInputs(build) {
   try {
     await isolateCurrentPrebuild()
     await isolateCurrentCanvasPackage()
-    return await build(buildPayload)
+    // All three media share the same signed seed bytes, including the secure timestamp.
+    const nodePackages = join(lock, 'node-packages')
+    let prepared
+    return await build(async (target, profile, core, configure) => {
+      prepared ??= prepareNodeRuntimePackages(repoRoot, nodePackages, {
+        signMacSeed: process.platform === 'darwin' && target !== '--dir',
+      })
+      await prepared
+      return buildPayload(target, profile, core, configure, nodePackages)
+    })
   } finally {
     try {
       await Promise.all([restoreCachedPrebuilds(), restoreCachedCanvasPackages()])

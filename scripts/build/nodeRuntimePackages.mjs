@@ -1,7 +1,7 @@
 // 用途：为独立 Node 复制默认 npm 环境，并核验发行资源的完整性与实际可用性。
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { cp, mkdtemp, realpath, rm } from 'node:fs/promises'
+import { cp, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { promisify } from 'node:util'
@@ -14,11 +14,49 @@ import {
   assertNodeRuntimePackageFiles as verify,
   inventory,
 } from '@velaros-ai/host-build/nodeRuntime'
-export function prepareNodeRuntimePackages(repository, destination) {
-  return prepare(repository, destination, {
+export async function prepareNodeRuntimePackages(
+  repository,
+  destination,
+  { signMacSeed = false } = {}
+) {
+  await prepare(repository, destination, {
     defaults: NodeDefaultPackages,
     serialize: canonicalJson,
   })
+  if (!signMacSeed) return
+
+  // Apple notarization checks native binaries even when nested in the seed archive.
+  const manifestPath = join(destination, 'manifest.json')
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+  const binaries = manifest.executables.filter((file) =>
+    /(?:^|\/)@vscode\/ripgrep-darwin-(?:arm64|x64)\/bin\/rg$/u.test(file)
+  )
+  assert(binaries.length > 0, 'macOS 首装种子未找到 ripgrep 可执行文件')
+  const run = promisify(execFile)
+  for (const relativePath of binaries) {
+    const path = join(destination, relativePath)
+    await run(
+      '/usr/bin/codesign',
+      [
+        '--force',
+        '--options',
+        'runtime',
+        '--timestamp',
+        '--sign',
+        process.env.CSC_NAME || 'Developer ID Application: zhenglian zhang (BQLV66VD9C)',
+        ...(process.env.CSC_KEYCHAIN ? ['--keychain', process.env.CSC_KEYCHAIN] : []),
+        path,
+      ],
+      { timeout: 120_000 }
+    )
+    await run('/usr/bin/codesign', ['--verify', '--strict', path], { timeout: 30_000 })
+  }
+  const executables = []
+  const files = await inventory(destination, destination, executables)
+  await writeFile(
+    manifestPath,
+    canonicalJson({ ...manifest, files, executables: executables.sort() })
+  )
 }
 export async function assertNodeRuntimePackages(directory, executable) {
   const manifest = await verify(directory, NodeDefaultPackages)

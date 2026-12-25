@@ -69,7 +69,7 @@ export async function prepareDesktopResources(
   repository,
   stage,
   profile,
-  { core = false, buildPlugins = buildPluginArtifacts } = {}
+  { core = false, buildPlugins = buildPluginArtifacts, nodePackages } = {}
 ) {
   if (core) await writeJson(join(stage, 'desktop-core.json'), { schemaVersion: 1 })
   else await writeJson(join(stage, 'desktop-profile.json'), { profile: desktopProfile(profile) })
@@ -95,7 +95,8 @@ export async function prepareDesktopResources(
   let seed
   try {
     const packages = join(work, 'node-runtime')
-    await prepareNodeRuntimePackages(repository, packages)
+    if (nodePackages) await cp(nodePackages, packages, { recursive: true })
+    else await prepareNodeRuntimePackages(repository, packages)
     seed = await seedDescriptor(repository, packages)
     if (!core) {
       const entries = [seed.packages.path]

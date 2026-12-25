@@ -144,7 +144,7 @@ async function verifyArchive(file, plugin, temporary) {
   try {
     const names = new Set()
     let expanded = 0
-    let invalid = false
+    let invalid
     await inspect({
       file,
       strict: true,
@@ -152,20 +152,23 @@ async function verifyArchive(file, plugin, temporary) {
         const name = entry.path.replace(/\/$/u, '')
         const key = name.normalize('NFC').toLowerCase()
         expanded += entry.size
-        if (
-          !['File', 'Directory'].includes(entry.type) ||
+        if (invalid) return
+        if (!['File', 'Directory'].includes(entry.type))
+          invalid = `不支持的条目类型 ${entry.type}：${name}`
+        else if (
           /[:\\]/u.test(name) ||
-          name.split('/').some((part) => !part || part === '..' || part === '.') ||
-          names.has(key) ||
-          names.size >= SkillLimits.files ||
-          entry.size > SkillLimits.fileBytes ||
-          expanded > SkillLimits.totalBytes
+          name.split('/').some((part) => !part || part === '..' || part === '.')
         )
-          invalid = true
+          invalid = `无效路径：${name}`
+        else if (names.has(key)) invalid = `包含重复路径：${name}`
+        else if (names.size >= SkillLimits.files) invalid = `文件数量超限：${name}`
+        else if (entry.size > SkillLimits.fileBytes)
+          invalid = `单个文件超限：${name} (${entry.size} bytes)`
+        else if (expanded > SkillLimits.totalBytes) invalid = `解压后大小超限：${expanded} bytes`
         names.add(key)
       },
     })
-    if (invalid) throw new Error(`官方插件归档不符合安装边界：${file}`)
+    if (invalid) throw new Error(`官方插件归档不符合安装边界：${file}，${invalid}`)
     await extract({ file, cwd: content, strict: true, preservePaths: false })
     await verifyPackageContents(content, plugin)
   } finally {
