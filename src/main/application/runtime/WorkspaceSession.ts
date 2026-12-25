@@ -922,6 +922,11 @@ export class WorkspaceSession {
       options.assertCurrent()
       options.signal.throwIfAborted()
       session = await runtime.openSession(options.sessionId)
+      await scheduler.attachSession(storage, options.sessionId, {
+        ...options.taskEntry,
+        inherited: Boolean(options.handoff),
+        getGoal: () => session!.getGoal(),
+      })
       options.assertCurrent()
       options.signal.throwIfAborted()
       const owner = runtime

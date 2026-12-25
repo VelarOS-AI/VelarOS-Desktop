@@ -1238,6 +1238,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       run.handle = await openWorkspace({
         ...configuration,
         environmentTask: !input.origin && !sink.unattended ? input.text : undefined,
+        taskEntry: { goal: request.executionModes?.includes('goal'), files: !!input.files?.length },
         canAnswer:
           !request.requireExactModel &&
           !input.files?.length &&

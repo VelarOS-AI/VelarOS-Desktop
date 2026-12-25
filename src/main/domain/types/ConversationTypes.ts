@@ -1,5 +1,9 @@
 import type { ConversationActivity } from '@velaros-ai/host-runtime/ConversationContracts'
-import type { AuxiliaryModel, TaskObservation } from '@velaros-ai/host-runtime/TaskScheduler'
+import type {
+  AuxiliaryModel,
+  TaskEntry,
+  TaskObservation,
+} from '@velaros-ai/host-runtime/TaskScheduler'
 import type { SessionBriefRunApi } from '@velaros-ai/velaros'
 import type { ChatSendRequest, Person } from '@velaros/ipc'
 import type {
@@ -136,6 +140,7 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   routeKey?: string
   onActivity?: (activity: ConversationActivity) => void
   environmentTask?: string
+  taskEntry?: TaskEntry
   canAnswer?: boolean
   routingBrief?: () => SessionBriefRunApi | undefined
   onEnvironment?: (event: TaskObservation) => void

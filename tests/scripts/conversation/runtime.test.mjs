@@ -6544,28 +6544,22 @@ test('an explicitly selected main model still gets a work brief and next suggest
   assert.deepEqual(await f.runtime.nextSuggestions('session', 'brief-only', 'zh'), [])
   assert.equal((await f.runtime.taskBrief('session')).summary, '已交付检查意见')
   assert.equal(requests.length, 2)
-  assert.equal(decisions.length, 2)
+  assert.equal(decisions.length, 1)
   assert.equal(decisions[0].canAnswer, false)
   assert.deepEqual(decisions[0].turns, [])
-  assert.deepEqual(decisions[1].turns, [
-    { turn: 0, user: '检查订单', assistant: '方案一预览，方案二复测订单' },
-  ])
-  assert.equal(decisions[1].topics[0].goal, '检查订单')
-  assert.equal(decisions[1].topics[0].pending, '补验证')
-  assert.equal(decisions[1].task, '按第二个方案继续')
-  assert.deepEqual(decisions[1].recent, ['已交付检查意见'])
   const firstWork = f.frames[0],
     followup = f.frames.at(-1)
   assert.ok(firstWork.cacheKey)
   assert.ok(decisionKeys[0])
-  assert.equal(decisionKeys[0], decisionKeys[1])
+  assert.equal(decisionKeys.length, 1)
   assert.notEqual(decisionKeys[0], requests[0].cacheKey)
   assert.notEqual(firstWork.cacheKey, decisionKeys[0])
   assert.equal(followup.cacheKey, firstWork.cacheKey)
   assert.equal(followup.instructions, firstWork.instructions)
   assert.deepEqual(followup.response.tools, firstWork.response.tools)
   assert.doesNotMatch(JSON.stringify(followup.history), /Referenced exchange/)
-  assert.match(followup.dynamic.text, /Referenced exchange/)
+  assert.doesNotMatch(followup.dynamic.text, /Referenced exchange/)
+  assert.match(JSON.stringify(followup), /方案二复测订单/)
 })
 
 test('scheduled task trial exposes live and archived turns through the main runtime', {

@@ -65,7 +65,7 @@
     "@types/semver": "7.8.0",
     "@types/yauzl": "3.4.0",
     "@typescript/native": "npm:typescript@7.0.2",
-    "@velaros-ai/host-runtime": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/host-runtime%401.7.1/velaros-ai-host-runtime-1.7.1.tgz",
+    "@velaros-ai/host-runtime": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/host-runtime%401.7.2/velaros-ai-host-runtime-1.7.2.tgz",
     "@velaros-ai/ui": "https://github.com/VelarOS-AI/VelarOS-UI/releases/download/v1.1.35/velaros-ai-ui-1.1.35.tgz",
     "@velaros/arch-guard-velaros": "workspace:*",
     "@velaros/ipc": "workspace:*",
