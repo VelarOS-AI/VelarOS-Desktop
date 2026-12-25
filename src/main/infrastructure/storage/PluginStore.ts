@@ -10,6 +10,7 @@ import type { DesktopPluginManifest } from '@velaros/ipc'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { extractOfficialFeature } from '@velaros-ai/host-runtime/OfficialFeatureArchive'
+import { officialPluginText } from '../../domain/rules/OfficialPluginText'
 import { FeatureArchiveLimits } from '../../domain/rules/FeatureRules'
 import {
   PluginDistributionSchema,
@@ -32,7 +33,7 @@ export class PluginStore {
   public catalog(): readonly DesktopPluginManifest[] {
     return readdirSync(this.catalogRoot, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
-      .map((entry) => this.manifest(join(this.catalogRoot, entry.name)))
+      .map((entry) => officialPluginText(this.manifest(join(this.catalogRoot, entry.name))))
       .sort((a, b) => a.id.localeCompare(b.id))
   }
 

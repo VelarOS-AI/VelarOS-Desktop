@@ -3,7 +3,7 @@
   "id": "python",
   "version": "1.0.1",
   "name": "Python",
-  "description": "在本机运行 Python 脚本，分析表格数据、绘制图表或批量处理图片。",
+  "description": "在本机使用 CPython 和锁定的数据处理、绘图、图像及文档库。",
   "runtime": "python",
   "skills": [
     "skills/python"
@@ -13,7 +13,7 @@
   "translations": {
     "en-US": {
       "name": "Python",
-      "description": "Run Python locally to analyze data, draw charts and process images in batches."
+      "description": "Run CPython locally with versioned libraries for data processing, plotting, images, and documents."
     }
   }
 }

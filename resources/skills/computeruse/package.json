@@ -1,7 +1,7 @@
 {
   "name": "@velaros-ai/skill-computeruse",
   "version": "2.0.1",
-  "description": "操作桌面应用，帮你点击控件、输入文字、使用快捷键。",
+  "description": "使用 Cua 查看窗口、操作控件、输入文字与快捷键，支持后台操作和真实键鼠。",
   "agentSkill": {
     "instructions": "SKILL.md",
     "hostCapabilities": [

@@ -6,6 +6,7 @@ import { resolve } from 'node:path'
 import { test } from 'node:test'
 import tailwindcss from '@tailwindcss/vite'
 
+import { officialPluginText } from '../../../../../../src/main/domain/rules/OfficialPluginText.ts'
 import { BuiltinDesktopFeatures } from '../../../../../../src/main/domain/rules/BuiltinDesktopFeatures.ts'
 import { withRendererBrowser } from '../../../fixtures/rendererBrowser.mjs'
 import { boundaryModules, fixturePath } from './browserFixture.mjs'
@@ -24,7 +25,7 @@ async function officialCatalog() {
   for (const dir of (await readdir(resolve('resources/plugins'), { withFileTypes: true }))
     .filter((entry) => entry.isDirectory())
     .sort((a, b) => a.name.localeCompare(b.name))) {
-    const plugin = await json('plugins/' + dir.name + '/plugin.json')
+    const plugin = officialPluginText(await json('plugins/' + dir.name + '/plugin.json'))
     catalog.push({
       ...plugin,
       id: '@velaros-ai/skill-' + plugin.id,
