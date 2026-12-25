@@ -83,6 +83,7 @@ async function fixture() {
     answer: async () => { state.answers++; pending.length = 0 },
     cancel: () => {},
     getGoal: async () => null,
+    workCheckpoint: async () => null,
   }
   const handle = {
     session,
@@ -116,7 +117,7 @@ async function fixture() {
   const event = { sender: webContents, senderFrame: frame }
   const submissions = []
   return {
-    bridge, delivery, sent, state, runtime, dependencies, webContents, submissions,
+    bridge, delivery, sent, state, runtime, dependencies, webContents, submissions, pending,
     setInspect: (callback) => { inspect = callback },
     setSteer: (callback) => { steer = callback },
     setConfigure: (callback) => { configure = callback },
@@ -294,7 +295,8 @@ for (const stage of ['configure', 'open']) {
     const inspected = Promise.withResolvers()
     f.setInspect(async () => { entered.resolve(); await inspected.promise; return { pending: [] } })
     const controller = new AbortController()
-    const guiding = createPeerTaskDelivery({ ...f.dependencies, guide: true })(task, controller.signal)
+    // 只有用户引导会检查未决交互。取消发生在读取之后、投递之前。
+    const guiding = f.runtime.resolve('target').guidance(message, undefined, controller.signal)
     const rejected = assert.rejects(guiding, { code: 'CANCELLED' })
     await entered.promise
     controller.abort(new AppError('CANCELLED', 'source stopped'))
@@ -320,7 +322,9 @@ for (const revokeAccount of [false, true]) {
     if (revokeAccount) await assert.rejects(guiding, { code: 'AUTH' })
     else await guiding
     assert.equal(f.state.steers, 1)
-    assert.equal(f.state.answers, revokeAccount ? 0 : 1)
+    // 同伴消息只能追加引导，不能替用户作答。
+    assert.equal(f.state.answers, 0)
+    assert.deepEqual(f.pending.map(item => item.id), ['question'])
     assert.equal(f.sent.length, revokeAccount ? 0 : 1)
     if (!revokeAccount) assert.equal(f.sent[0][0], IpcChannel.Chat_HookProvideGuidance)
   } finally { await f.close() }
