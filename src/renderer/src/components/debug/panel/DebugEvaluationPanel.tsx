@@ -5,7 +5,16 @@ import type { ReactElement } from 'react'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import { Select } from '@velaros-ai/ui/primitives/forms/Select'
-import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
+import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight'
+import { ChartBarIcon } from '@phosphor-icons/react/dist/csr/ChartBar'
+import { ClockIcon } from '@phosphor-icons/react/dist/csr/Clock'
+import { TargetIcon } from '@phosphor-icons/react/dist/csr/Target'
+import { CoinsIcon } from '@phosphor-icons/react/dist/csr/Coins'
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
+import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle'
+import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight'
+import { ExportIcon } from '@phosphor-icons/react/dist/csr/Export'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { isEmpty, isNumber, stringifyPretty, toNullable } from '@velaros-ai/velaros/core'
 
 import { useI18n } from '@/i18n/core/I18nContext'
@@ -16,7 +25,7 @@ import {
   type DebugEvaluationReport,
   filterDebugEvaluationReports,
 } from '@/utils/debug/debugEvaluation'
-import { debugTraceBranchOptions } from '@/utils/debug/debugTurns'
+import { formatDebugModel, groupDebugRuns } from '@/utils/debug/debugTurns'
 import { downloadTextFile } from '@/utils/dom/download.utils'
 
 import type { ChatDebugTurnTrace } from './ChatDebugTurns'
@@ -66,6 +75,8 @@ const MetricLabels: Record<keyof DebugEvaluationReport['metrics'], MessageKey> =
 const Dimensions = [
   {
     title: 'debug.eval.quality',
+    icon: TargetIcon,
+    summary: 'executionSuccessRate',
     metrics: [
       'completedRuns',
       'blockedCompletions',
@@ -89,6 +100,8 @@ const Dimensions = [
   },
   {
     title: 'debug.eval.elapsed',
+    icon: ClockIcon,
+    summary: 'modelTimeMs',
     metrics: [
       'firstTextP95Ms',
       'modelP50Ms',
@@ -100,6 +113,8 @@ const Dimensions = [
   },
   {
     title: 'debug.eval.cost',
+    icon: CoinsIcon,
+    summary: 'tokens',
     metrics: [
       'requests',
       'usageReported',
@@ -118,6 +133,7 @@ const Dimensions = [
 ] as const
 
 const FindingLabels = {
+  tool: 'debug.toolError',
   response: 'debug.eval.finding_response',
   execution: 'debug.eval.finding_execution',
   completion: 'debug.eval.finding_completion',
@@ -133,7 +149,28 @@ function formatMetric(key: string, value: Nullable<number>, locale: string): str
   return value.toLocaleString(locale)
 }
 
-function EvaluationRun({ report }: { report: DebugEvaluationReport }): ReactElement {
+type Metric = keyof DebugEvaluationReport['metrics']
+function models(report: DebugEvaluationReport) {
+  return report.models.map(formatDebugModel).join(' · ') || '—'
+}
+
+function EvaluationRun({
+  report,
+  turnNumbers,
+  onInspect,
+}: {
+  report: DebugEvaluationReport
+  turnNumbers: ReadonlyMap<number, number>
+  onInspect: (sequence: number) => void
+}): ReactElement {
+  const { metrics, findings } = report
+  const cells: readonly Metric[] = [
+    'cacheTokenRate',
+    'cacheRequestRate',
+    'toolCalls',
+    'toolFailures',
+  ]
+
   const { t, locale } = useI18n()
   const download = (): void =>
     downloadTextFile(
@@ -143,197 +180,300 @@ function EvaluationRun({ report }: { report: DebugEvaluationReport }): ReactElem
     )
   return (
     <>
-      <p className={styles.note}>{t('debug.eval.scope')}</p>
-      <p className={styles.note} title={report.runId}>
-        {report.models.join(' · ')}
-      </p>
+      <div className={styles.modelLine}>
+        <strong title={report.runId}>{models(report)}</strong>
+        <IconButton size="icon-sm" label={t('debug.eval.export')} onClick={download}>
+          <ExportIcon size={16} />
+        </IconButton>
+      </div>
+      <dl className={styles.metrics}>
+        {cells.map((key) => (
+          <div key={key} data-attention={key === 'toolFailures' && metrics.toolFailures > 0}>
+            <dt>{t(MetricLabels[key])}</dt>
+            <dd>{formatMetric(key, metrics[key], locale)}</dd>
+            {key.endsWith('Rate') && isNumber(metrics[key]) && (
+              <progress aria-hidden="true" value={metrics[key] ?? 0} max={1} />
+            )}
+          </div>
+        ))}
+      </dl>
+      <dl className={styles.usage}>
+        <div>
+          <dt>{t('debug.input')}</dt>
+          <dd>
+            {metrics.usageReported ? formatMetric('inputTokens', metrics.inputTokens, locale) : '—'}
+          </dd>
+        </div>
+        <div>
+          <dt>{t('debug.output')}</dt>
+          <dd>
+            {metrics.usageReported
+              ? formatMetric('outputTokens', metrics.outputTokens, locale)
+              : '—'}
+          </dd>
+        </div>
+        <div>
+          <dt>{t('debug.modelTime')}</dt>
+          <dd>{formatMetric('modelTimeMs', metrics.modelTimeMs, locale)}</dd>
+        </div>
+      </dl>
       {!report.coverage.usageComplete && (
         <p className={styles.warning}>{t('debug.eval.incompleteUsage')}</p>
       )}
-      {Dimensions.map((group) => (
-        <table key={group.title} className={styles.metrics}>
-          <thead>
-            <tr>
-              <th>
-                {t(group.title)} · {t('debug.eval.metric')}
-              </th>
-              <th>{t('debug.eval.current')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {group.metrics.map((key) => (
-              <tr key={key}>
-                <th>{t(MetricLabels[key])}</th>
-                <td>{formatMetric(key, report.metrics[key], locale)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ))}
-      <p className={styles.note}>{t('debug.eval.definitions')}</p>
-      <div className={styles.actions}>
-        <Button size="sm" variant="outline" onClick={download}>
-          {t('debug.eval.export')}
-        </Button>
-      </div>
       <section className={styles.evidence}>
-        <h3>{t('debug.eval.findings')}</h3>
-        {report.findings.map((finding, index) => (
-          <article className={styles.finding} key={index}>
+        <h3>
+          {findings.length ? (
+            <WarningCircleIcon size={16} weight="fill" />
+          ) : (
+            <CheckCircleIcon size={16} weight="fill" />
+          )}
+          {t('debug.eval.findings')}
+          <span>{findings.length}</span>
+        </h3>
+        {findings.map((finding, index) => (
+          <button
+            type="button"
+            className={styles.finding}
+            onClick={() => onInspect(finding.sequence)}
+            key={index}
+            title={t('debug.viewTurn')}
+          >
             <strong>
-              {t(FindingLabels[finding.kind])} · #{finding.sequence}
+              {t(FindingLabels[finding.kind])} ·{' '}
+              {t('debug.turns.title', { turn: turnNumbers.get(finding.sequence)! })}
+              <ArrowRightIcon size={14} />
             </strong>
-            <p>{finding.message}</p>
-            <code>{finding.reference}</code>
-          </article>
+            <span>{finding.message}</span>
+            <code>
+              #{finding.sequence} · {finding.reference}
+            </code>
+          </button>
         ))}
-        {isEmpty(report.findings) && <p>{t('debug.eval.noFindings')}</p>}
+        {isEmpty(findings) && <p className={styles.note}>{t('debug.eval.noFindings')}</p>}
       </section>
+      <section className={styles.groups}>
+        {Dimensions.map(({ title, metrics: keys, icon: Icon, summary }) => (
+          <details key={title}>
+            <summary>
+              <Icon size={17} weight="duotone" />
+              {t(title)}
+              <span>
+                {summary === 'tokens' ? (
+                  metrics.usageReported ? (
+                    `${(metrics.inputTokens + metrics.outputTokens).toLocaleString(locale)} Token`
+                  ) : (
+                    '—'
+                  )
+                ) : (
+                  <>
+                    {summary === 'executionSuccessRate' && t('debug.scriptRate') + ' '}
+                    {formatMetric(summary, metrics[summary], locale)}
+                  </>
+                )}
+              </span>
+              <CaretRightIcon size={13} />
+            </summary>
+            <dl aria-label={t('debug.eval.metric')}>
+              {keys.map((key) => (
+                <div key={key}>
+                  <dt>{t(MetricLabels[key])}</dt>
+                  <dd>{formatMetric(key, metrics[key], locale)}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+        ))}
+      </section>
+      <details className={styles.note}>
+        <summary>{t('debug.definitionsTitle')}</summary>
+        <p>{t('debug.eval.scope')}</p>
+        <p>{t('debug.eval.definitions')}</p>
+      </details>
     </>
   )
 }
 
+const CompareMetrics = [
+  'requests',
+  'inputTokens',
+  'outputTokens',
+  'cacheReadTokens',
+  'cacheTokenRate',
+  'modelP95Ms',
+  'executionSuccessRate',
+  'failedExecutions',
+  'toolCalls',
+  'toolFailures',
+] as const
+
 function EvaluationComparison({
   reports,
   runNumbers,
+  onSelect,
 }: {
   reports: readonly DebugEvaluationReport[]
   runNumbers: ReadonlyMap<string, number>
+  onSelect: (value: string) => void
 }): ReactElement {
   const { t, locale } = useI18n()
   return (
-    <div className={styles.comparisonScroll}>
-      <table className={styles.comparison}>
-        <thead>
-          <tr>
-            <th>{t('debug.eval.compareRun')}</th>
-            <th>{t('debug.eval.compareModels')}</th>
-            <th>{t('debug.eval.requests')}</th>
-            <th>{t('debug.eval.inputTokens')}</th>
-            <th>{t('debug.eval.outputTokens')}</th>
-            <th>{t('debug.eval.cacheReadTokens')}</th>
-            <th>{t('debug.eval.modelP95Ms')}</th>
-            <th>{t('debug.eval.executionSuccessRate')}</th>
-            <th>{t('debug.eval.failedExecutions')}</th>
-            <th>{t('debug.eval.compareCoverage')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {reports.map((report) => (
-            <tr key={`${report.sessionId}:${report.runId}`}>
-              <th title={report.runId}>
-                {t('debug.eval.run', { number: runNumbers.get(report.runId) ?? 0 })}
-              </th>
-              <td>{report.models.join(' · ') || '—'}</td>
-              <td>{report.metrics.requests.toLocaleString(locale)}</td>
-              <td>{report.metrics.inputTokens.toLocaleString(locale)}</td>
-              <td>{report.metrics.outputTokens.toLocaleString(locale)}</td>
-              <td>{report.metrics.cacheReadTokens.toLocaleString(locale)}</td>
-              <td>{formatMetric('modelP95Ms', report.metrics.modelP95Ms, locale)}</td>
-              <td>
-                {formatMetric('executionSuccessRate', report.metrics.executionSuccessRate, locale)}
-              </td>
-              <td>{report.metrics.failedExecutions.toLocaleString(locale)}</td>
-              <td>
-                {report.coverage.usageComplete && report.coverage.omittedTurns === 0
-                  ? t('debug.eval.compareComplete')
-                  : t('debug.eval.compareIncomplete')}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className={styles.comparisons}>
+      {reports.map((report) => (
+        <article key={report.runId}>
+          <button type="button" onClick={() => onSelect(report.runId)} title={report.runId}>
+            {t('debug.eval.run', { number: runNumbers.get(report.runId) ?? 0 })}
+            <span>
+              {report.coverage.usageComplete && report.coverage.omittedTurns === 0
+                ? t('debug.eval.compareComplete')
+                : t('debug.eval.compareIncomplete')}
+            </span>
+            <ArrowRightIcon size={15} />
+          </button>
+          <p>{models(report)}</p>
+          <dl>
+            {CompareMetrics.map((key) => (
+              <div key={key}>
+                <dt>{t(MetricLabels[key])}</dt>
+                <dd>{formatMetric(key, report.metrics[key], locale)}</dd>
+              </div>
+            ))}
+          </dl>
+        </article>
+      ))}
     </div>
   )
 }
 
-export function DebugEvaluationPanel({ trace }: { trace: ChatDebugTurnTrace }): ReactElement {
+export function DebugEvaluationPanel({
+  trace,
+  selected,
+  setSelected,
+  onInspect,
+}: {
+  trace: ChatDebugTurnTrace
+  selected: string
+  setSelected: (value: string) => void
+  onInspect: (sequence: number) => void
+}): ReactElement {
   const { t } = useI18n()
-  const [selected, setSelected] = useState('')
+  const [comparing, setComparing] = useState(false)
   const [model, setModel] = useState('')
   const [onlyIssues, setOnlyIssues] = useState(false)
-  const runs = useMemo(
-    () => [...new Set(trace.page?.turns.map((turn) => turn.runId) ?? [])].reverse(),
-    [trace.page]
+  const groups = useMemo(() => groupDebugRuns(trace.page?.turns ?? []), [trace.page])
+  const runs = useMemo(() => [...groups.keys()].reverse(), [groups])
+  const runId = groups.has(selected) ? selected : (runs[0] ?? '')
+  const turnNumbers = useMemo(
+    () => new Map(groups.get(runId)?.turns.map((turn) => [turn.sequence, turn.turn])),
+    [groups, runId]
   )
-  const runId = runs.includes(selected) ? selected : (runs[0] ?? '')
-  const reports = useMemo(
-    () => (trace.page ? runs.map((id) => buildDebugEvaluation(trace.page!, id)) : []),
-    [trace.page, runs]
-  )
+  const reports = useMemo(() => {
+    const page = trace.page
+    if (!page || !runs.length) return []
+    return (comparing ? runs : [runId]).map((id) =>
+      buildDebugEvaluation({ ...page, turns: groups.get(id)!.turns }, id)
+    )
+  }, [trace.page, runs, groups, comparing, runId])
   const filtered = useMemo(
     () => filterDebugEvaluationReports(reports, { model, onlyIssues }),
     [reports, model, onlyIssues]
   )
   const runNumbers = useMemo(
-    () => new Map(runs.map((id, index) => [id, runs.length - index])),
-    [runs]
+    () => new Map([...groups].map(([id, run]) => [id, run.number])),
+    [groups]
   )
   const report = toNullable(reports.find((item) => item.runId === runId))
   const exportCsv = (): void =>
     downloadTextFile('velaros-evaluation-comparison.csv', buildDebugEvaluationCsv(filtered), {
       mimeType: 'text/csv;charset=utf-8',
     })
-  const changeBranch = (value: string): void => {
-    setSelected('')
-    setModel('')
-    setOnlyIssues(false)
-    trace.setBranch(value === '__root__' ? null : value)
-  }
   return (
     <section className={styles.panel}>
-      <div className={styles.selectors}>
-        <Select
-          aria-label={t('debug.turns.branchRoot')}
-          value={trace.branch ?? '__root__'}
-          options={[
-            { value: '__root__', label: t('debug.turns.branchRoot') },
-            ...debugTraceBranchOptions(trace.branches, trace.branch, t),
-          ]}
-          onChange={changeBranch}
-        />
-        <Select
-          aria-label={t('debug.eval.current')}
-          value={runId}
-          disabled={isEmpty(runs)}
-          options={runs.map((value, index) => ({
-            value,
-            label: t('debug.eval.run', { number: runs.length - index }),
-          }))}
-          onChange={setSelected}
-        />
-      </div>
-      {!!trace.error && <p role="alert">{trace.error}</p>}
-      {!isEmpty(reports) && (
-        <>
-          <p className={styles.note}>{t('debug.eval.compareScope')}</p>
-          <div className={styles.filters}>
-            <Input
-              size="sm"
-              value={model}
-              placeholder={t('debug.eval.modelFilter')}
-              aria-label={t('debug.eval.modelFilter')}
-              onChange={(event) => setModel(event.target.value)}
-            />
-            <label className={styles.issueFilter}>
-              <Switch size="sm" checked={onlyIssues} onCheckedChange={setOnlyIssues} />
-              {t('debug.eval.onlyIssues')}
-            </label>
-            <Button size="sm" variant="outline" disabled={isEmpty(filtered)} onClick={exportCsv}>
-              {t('debug.eval.exportCsv')}
-            </Button>
-          </div>
-          {isEmpty(filtered) ? (
-            <p className={styles.empty}>{t('debug.eval.noMatchingRuns')}</p>
-          ) : (
-            <EvaluationComparison reports={filtered} runNumbers={runNumbers} />
-          )}
-        </>
+      {!!trace.error && (
+        <p className={styles.warning} role="alert">
+          {trace.error}
+        </p>
       )}
       {report ? (
-        <EvaluationRun key={`${report.sessionId}:${report.runId}`} report={report} />
+        <>
+          <div className={styles.selectors}>
+            <Select
+              size="sm"
+              aria-label={t('debug.eval.current')}
+              value={runId}
+              options={runs.map((value) => ({
+                value,
+                label: t('debug.eval.run', { number: runNumbers.get(value)! }),
+              }))}
+              onChange={(id) => {
+                setSelected(id)
+                setComparing(false)
+              }}
+            />
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-pressed={comparing}
+              onClick={() => setComparing(!comparing)}
+            >
+              <ChartBarIcon size={15} />
+              {t(comparing ? 'debug.runView' : 'debug.compare')}
+            </Button>
+          </div>
+          {comparing ? (
+            <>
+              <div className={styles.filters}>
+                <Input
+                  size="sm"
+                  type="search"
+                  value={model}
+                  placeholder={t('debug.eval.modelFilter')}
+                  aria-label={t('debug.eval.modelFilter')}
+                  onChange={(event) => setModel(event.target.value)}
+                />
+                <IconButton
+                  size="icon-sm"
+                  label={t('debug.eval.exportCsv')}
+                  disabled={isEmpty(filtered)}
+                  onClick={exportCsv}
+                >
+                  <ExportIcon size={16} />
+                </IconButton>
+              </div>
+              <label className={styles.issueFilter}>
+                <input
+                  type="checkbox"
+                  checked={onlyIssues}
+                  onChange={(event) => setOnlyIssues(event.target.checked)}
+                />
+                {t('debug.eval.onlyIssues')} · {filtered.length} / {reports.length}
+              </label>
+              <p className={styles.note}>{t('debug.eval.compareScope')}</p>
+              {isEmpty(filtered) ? (
+                <p className={styles.empty}>{t('debug.eval.noMatchingRuns')}</p>
+              ) : (
+                <EvaluationComparison
+                  reports={filtered}
+                  runNumbers={runNumbers}
+                  onSelect={(id) => {
+                    setSelected(id)
+                    setComparing(false)
+                  }}
+                />
+              )}
+            </>
+          ) : (
+            <EvaluationRun
+              key={report.runId}
+              report={report}
+              turnNumbers={turnNumbers}
+              onInspect={onInspect}
+            />
+          )}
+        </>
       ) : (
-        <p>{trace.loading ? t('common.loading') : t('debug.turns.empty')}</p>
+        <p className={styles.empty}>
+          {trace.loading ? t('common.loading') : t('debug.turns.empty')}
+        </p>
       )}
     </section>
   )

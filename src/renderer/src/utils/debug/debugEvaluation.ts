@@ -6,7 +6,7 @@ import { isEmpty, isNotNull, isNull, isString } from '@velaros-ai/velaros/core'
 import { evaluateRequests } from './debugTurns'
 
 interface DebugEvaluationFinding {
-  kind: 'response' | 'execution' | 'completion' | 'gap' | 'repeat'
+  kind: 'response' | 'tool' | 'execution' | 'completion' | 'gap' | 'repeat'
   sequence: number
   reference: string
   message: string
@@ -81,6 +81,7 @@ export function buildDebugEvaluation(
     ).values(),
   ].sort((a, b) => a.sequence - b.sequence)
   const executions = new Map<string, ChatDebugExecution>()
+  const sequences = new Map<string, number>()
   const workers = new Map<string, ChatDebugTurn['agents'][number]>()
   const findings: DebugEvaluationFinding[] = []
   const programs = new Map<string, string>()
@@ -97,6 +98,7 @@ export function buildDebugEvaluation(
       if (execution.collection === 'paused' || execution.collection === 'reused') continue
       const firstSeen = !executions.has(execution.executionId)
       executions.set(execution.executionId, execution)
+      sequences.set(execution.executionId, turn.sequence)
       if (execution.status === 'failed')
         findings.push({
           kind: 'execution',
@@ -135,7 +137,16 @@ export function buildDebugEvaluation(
   const evaluation = evaluateRequests(turns)
   for (const job of jobs) {
     evaluation.script(job.kind === 'observe' ? 'observe' : (job.language ?? 'node'))
-    for (const call of job.calls) evaluation.tool(call.status)
+    for (const [index, call] of job.calls.entries()) {
+      evaluation.tool(call.status)
+      if (call.status === 'failed')
+        findings.push({
+          kind: 'tool',
+          sequence: sequences.get(job.executionId)!,
+          reference: `${job.executionId}#${index + 1}`,
+          message: `${call.module}.${call.operation}`,
+        })
+    }
   }
   const succeeded = jobs.filter((job) => job.status === 'succeeded').length
   const failed = jobs.filter((job) => job.status === 'failed').length

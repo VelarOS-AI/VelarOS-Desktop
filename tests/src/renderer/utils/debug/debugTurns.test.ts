@@ -222,6 +222,7 @@ void describe('debug panel turns', () => {
     assert.equal(formatDebugCache('zh-CN', null, 200), '—')
     assert.equal(formatDebugCache('zh-CN', 0, 200), '0 · 0%')
     assert.equal(formatDebugCache('zh-CN', 40, 100), '40 · 40%')
+    assert.equal(formatDebugCache('zh-CN', 101, 100), '—')
   })
 
   void test('durations read as milliseconds under a second and seconds after', () => {

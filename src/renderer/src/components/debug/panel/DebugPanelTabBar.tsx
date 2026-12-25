@@ -61,6 +61,7 @@ export function DebugPanelTabBar({
       const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY
       if (delta === 0) return
 
+      if (container.scrollWidth <= container.clientWidth) return
       event.preventDefault()
       container.scrollLeft += delta
     }
@@ -139,7 +140,7 @@ export function DebugPanelTabBar({
         onLostPointerCapture={(event) => endDrag(event, false)}
         onClickCapture={handleClickCapture}
       >
-        {tabs.map((tab) => {
+        {tabs.map((tab, index) => {
           const badgeLabel = tab.badgeCount && tab.badgeCount > 0 ? String(tab.badgeCount) : null
 
           return (
@@ -149,6 +150,22 @@ export function DebugPanelTabBar({
               role="tab"
               id={`debug-tab-${tab.id}`}
               aria-selected={activeTab === tab.id}
+              tabIndex={activeTab === tab.id ? 0 : -1}
+              onKeyDown={(event) => {
+                const next = {
+                  ArrowLeft: (index + tabs.length - 1) % tabs.length,
+                  ArrowRight: (index + 1) % tabs.length,
+                  Home: 0,
+                  End: tabs.length - 1,
+                }
+                if (!Object.hasOwn(next, event.key)) return
+                event.preventDefault()
+                const target = next[event.key as keyof typeof next]
+                scrollContainerRef.current
+                  ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+                  [target]?.focus()
+                onTabChange(tabs[target]!.id)
+              }}
               aria-controls={`debug-tabpanel-${tab.id}`}
               className={styles.tabButton}
               data-active={activeTab === tab.id}

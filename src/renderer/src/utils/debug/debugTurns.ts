@@ -113,6 +113,17 @@ export function debugTurnTone(turn: ChatDebugTurn): ChatTraceTone {
   return 'neutral'
 }
 
+// 运行按首次请求编号，回合与评测用同一顺序，切换分区时编号不变。
+export function groupDebugRuns(turns: readonly ChatDebugTurn[]) {
+  const runs = new Map<string, { number: number; turns: ChatDebugTurn[] }>()
+  for (const turn of turns) {
+    const run = runs.get(turn.runId) ?? { number: runs.size + 1, turns: [] }
+    run.turns.push(turn)
+    runs.set(turn.runId, run)
+  }
+  return runs
+}
+
 /** 累计实际用量，缓存比例的分母只包括同时报告缓存读取量的请求。 */
 export function debugTraceTotals(turns: readonly ChatDebugTurn[]): {
   inputTokens: number
@@ -151,7 +162,13 @@ export function formatDebugCache(
   cacheReadTokens: Nullable<number>,
   cacheInputTokens: number
 ): string {
-  if (isNull(cacheReadTokens) || cacheInputTokens <= 0) return '—'
+  if (
+    isNull(cacheReadTokens) ||
+    cacheReadTokens < 0 ||
+    cacheReadTokens > cacheInputTokens ||
+    cacheInputTokens <= 0
+  )
+    return '—'
   const rate = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 })
   return `${formatExactNumber(locale, cacheReadTokens)} · ${rate.format(cacheReadTokens / cacheInputTokens)}`
 }

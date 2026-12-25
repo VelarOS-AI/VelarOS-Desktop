@@ -1,6 +1,10 @@
-import type { ReactElement } from 'react'
+import { useState, type ReactElement } from 'react'
 
-import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
+import { ArrowClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowClockwise'
+import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
+import { Input } from '@velaros-ai/ui/primitives/forms/Input'
+import { debugTraceBranchOptions } from '@/utils/debug/debugTurns'
 import { Select } from '@velaros-ai/ui/primitives/forms/Select'
 import { ScrollArea } from '@velaros-ai/ui/primitives/layout/ScrollArea'
 import { isEmpty } from '@velaros-ai/velaros/core'
@@ -42,54 +46,64 @@ function newestFirst<T>(entries: T[]): T[] {
   return [...entries].reverse()
 }
 
-function DebugEmptyLine(): ReactElement {
-  return (
-    <Paragraph spacing="none" className={styles.empty}>
-      —
-    </Paragraph>
-  )
-}
-
-function DebugModulePanel({
-  moduleId,
-  turnTrace,
+function Logs({
+  ipc,
   collected,
 }: {
-  moduleId: DebugModuleId
-  turnTrace: ChatDebugTurnTrace
+  ipc: boolean
   collected: DebugModuleSectionsProps['collected']
 }): ReactElement {
   const { t, locale } = useI18n()
-
-  switch (moduleId) {
-    case 'evaluation':
+  const [text, setText] = useState('')
+  const [issues, setIssues] = useState(false)
+  const query = text.trim().toLowerCase()
+  const data = ipc ? collected.ipcEvents : collected.consoleEntries
+  const rows = data.filter((entry) => {
+    if ('channel' in entry)
       return (
-        <DebugEvaluationPanel
-          key={`${turnTrace.page?.contextId}:${turnTrace.page?.sessionId}`}
-          trace={turnTrace}
+        (!issues || !entry.ok) &&
+        (!query || [entry.channel, entry.error].some((v) => v?.toLowerCase().includes(query)))
+      )
+    return (
+      (!issues || ['error', 'exception', 'warn'].includes(entry.level)) &&
+      (!query || entry.message.toLowerCase().includes(query))
+    )
+  })
+  const label = t(ipc ? 'debug.searchIpc' : 'debug.searchLogs')
+  return (
+    <>
+      <div className={styles.filters}>
+        <Input
+          size="sm"
+          type="search"
+          value={text}
+          aria-label={label}
+          placeholder={label}
+          onChange={(e) => setText(e.target.value)}
         />
-      )
-    case 'turns':
-      return <ChatDebugTurns trace={turnTrace} />
-    case 'ipc':
-      return isEmpty(collected.ipcEvents) ? (
-        <DebugEmptyLine />
-      ) : (
-        <div className={styles.consoleList}>
-          <div className={styles.networkSubsection}>
-            <div className={styles.networkSubsectionTitle}>{t('debug.sections.ipcCalls')}</div>
-            {newestFirst(collected.ipcEvents).map((entry) => (
-              <DebugIpcRow key={entry.id} entry={entry} locale={locale} />
-            ))}
+        <button
+          type="button"
+          className={styles.filterToggle}
+          aria-pressed={issues}
+          onClick={() => setIssues(!issues)}
+        >
+          {t('debug.issuesOnly')}
+        </button>
+      </div>
+      <div
+        className={styles.consoleList}
+        aria-label={ipc ? t('debug.sections.ipcCalls') : t('debug.sections.console')}
+      >
+        {isEmpty(rows) && (
+          <div className={styles.empty}>
+            <MagnifyingGlassIcon size={22} />
+            {t(isEmpty(data) ? 'debug.emptyEvents' : 'debug.noResults')}
           </div>
-        </div>
-      )
-    case 'console':
-      return isEmpty(collected.consoleEntries) ? (
-        <DebugEmptyLine />
-      ) : (
-        <div className={styles.consoleList}>
-          {newestFirst(collected.consoleEntries).map((entry) => (
+        )}
+        {newestFirst(rows).map((entry) =>
+          'channel' in entry ? (
+            <DebugIpcRow key={entry.id} entry={entry} locale={locale} />
+          ) : (
             <DebugConsoleRow
               key={entry.id}
               primary={entry.message}
@@ -102,10 +116,11 @@ function DebugModulePanel({
                     : 'neutral'
               }
             />
-          ))}
-        </div>
-      )
-  }
+          )
+        )}
+      </div>
+    </>
+  )
 }
 
 export function DebugModuleSections({
@@ -116,6 +131,14 @@ export function DebugModuleSections({
 }: DebugModuleSectionsProps): ReactElement {
   const { t, locale } = useI18n()
 
+  const [focus, setFocus] = useState<Nullable<{ scope: string; sequence: number }>>(null)
+  const [selected, select] = useState<Nullable<{ scope: string; id: string }>>(null)
+  const scope = JSON.stringify([
+    turnTrace.rootSessionId,
+    turnTrace.page?.contextId,
+    turnTrace.branch,
+  ])
+  const openTrace = activeModule === 'turns' || activeModule === 'evaluation'
   const badgeCounts: Record<DebugModuleId, number> = {
     evaluation: new Set(turnTrace.page?.turns.map((turn) => turn.runId)).size,
     turns: turnTrace.page?.turns.length ?? 0,
@@ -135,9 +158,66 @@ export function DebugModuleSections({
       <DebugPanelTabBar
         tabs={tabDefinitions}
         activeTab={activeModule}
-        onTabChange={onActiveModuleChange}
+        onTabChange={(value) => {
+          setFocus(null)
+          onActiveModuleChange(value)
+        }}
       />
-      <ScrollArea className={styles.tabContentScroll}>
+      {openTrace && (
+        <div className={styles.traceControls}>
+          {turnTrace.contexts.length > 1 && (
+            <Select
+              size="xs"
+              aria-label={t('debug.turns.contextSelection')}
+              value={turnTrace.contextId ?? '__current__'}
+              options={[
+                { value: '__current__', label: t('debug.turns.contextCurrent') },
+                ...turnTrace.contexts
+                  .map((context, index) => ({
+                    value: context.id,
+                    label: t('debug.turns.contextEntry', {
+                      number: index + 1,
+                      time: new Intl.DateTimeFormat(locale, {
+                        month: '2-digit',
+                        day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      }).format(context.createdAt),
+                    }),
+                  }))
+                  .reverse(),
+              ]}
+              onChange={(value) => {
+                setFocus(null)
+                turnTrace.setContextId(value === '__current__' ? null : value)
+              }}
+            />
+          )}
+          <Select
+            size="xs"
+            aria-label={t('debug.turns.branchRoot')}
+            value={turnTrace.branch ?? '__root__'}
+            options={[
+              { value: '__root__', label: t('debug.turns.branchRoot') },
+              ...debugTraceBranchOptions(turnTrace.branches, turnTrace.branch, t),
+            ]}
+            disabled={!turnTrace.branch && isEmpty(turnTrace.branches)}
+            onChange={(value) => {
+              setFocus(null)
+              turnTrace.setBranch(value === '__root__' ? null : value)
+            }}
+          />
+          <IconButton
+            label={t('debug.turns.reload')}
+            size="icon-sm"
+            disabled={turnTrace.loading}
+            onClick={turnTrace.reload}
+          >
+            <ArrowClockwiseIcon size={15} />
+          </IconButton>
+        </div>
+      )}
+      <ScrollArea key={activeModule} className={styles.tabContentScroll}>
         <div
           className={styles.tabContent}
           role="tabpanel"
@@ -145,35 +225,25 @@ export function DebugModuleSections({
           aria-labelledby={`debug-tab-${activeModule}`}
         >
           <div className={styles.tabPanel}>
-            {(activeModule === 'turns' || activeModule === 'evaluation') &&
-              turnTrace.contexts.length > 1 && (
-                <Select
-                  size="xs"
-                  aria-label={t('debug.turns.contextSelection')}
-                  value={turnTrace.contextId ?? '__current__'}
-                  options={[
-                    { value: '__current__', label: t('debug.turns.contextCurrent') },
-                    ...turnTrace.contexts
-                      .map((context, index) => ({
-                        value: context.id,
-                        label: t('debug.turns.contextEntry', {
-                          number: index + 1,
-                          time: new Intl.DateTimeFormat(locale, {
-                            month: '2-digit',
-                            day: '2-digit',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          }).format(context.createdAt),
-                        }),
-                      }))
-                      .reverse(),
-                  ]}
-                  onChange={(value) =>
-                    turnTrace.setContextId(value === '__current__' ? null : value)
-                  }
-                />
-              )}
-            <DebugModulePanel moduleId={activeModule} turnTrace={turnTrace} collected={collected} />
+            {activeModule === 'evaluation' ? (
+              <DebugEvaluationPanel
+                key={scope}
+                trace={turnTrace}
+                selected={selected?.scope === scope ? selected.id : ''}
+                setSelected={(id) => select({ scope, id })}
+                onInspect={(sequence) => {
+                  setFocus({ scope, sequence })
+                  onActiveModuleChange('turns')
+                }}
+              />
+            ) : activeModule === 'turns' ? (
+              <ChatDebugTurns
+                trace={turnTrace}
+                focusSequence={focus?.scope === scope ? focus.sequence : null}
+              />
+            ) : (
+              <Logs ipc={activeModule === 'ipc'} collected={collected} />
+            )}
           </div>
         </div>
       </ScrollArea>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
+import { PulseIcon } from '@phosphor-icons/react/dist/csr/Pulse'
 import { DownloadSimpleIcon } from '@phosphor-icons/react/dist/csr/DownloadSimple'
 import { XIcon } from '@phosphor-icons/react/dist/csr/X'
 import type {
@@ -106,6 +107,7 @@ export function DebugPanelShell({
       <aside className={styles.panel}>
         <div className={styles.header}>
           <Paragraph spacing="none" className={styles.title}>
+            <PulseIcon size={18} weight="bold" aria-hidden="true" />
             {t('debug.panelTitle')}
           </Paragraph>
           <div className={styles.headerActions}>
@@ -116,7 +118,7 @@ export function DebugPanelShell({
                 className={styles.headerButton}
                 onClick={onDownload}
               >
-                <DownloadSimpleIcon size={14} />
+                <DownloadSimpleIcon size={16} />
               </IconButton>
             )}
             {headerAction}
@@ -127,7 +129,7 @@ export function DebugPanelShell({
                 className={styles.headerButton}
                 onClick={() => onClose?.(false)}
               >
-                <XIcon size={14} />
+                <XIcon size={16} />
               </IconButton>
             )}
           </div>

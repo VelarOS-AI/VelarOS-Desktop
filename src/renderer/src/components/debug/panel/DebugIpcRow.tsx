@@ -1,5 +1,5 @@
 import type { AppLocale } from '@velaros/ipc/protocol'
-import type { ReactElement, ReactNode } from 'react'
+import { useState, type ReactElement, type ReactNode } from 'react'
 
 import type { DebugIpcTapEvent } from '@/hooks/debug/debugIpcTap'
 import { useI18n } from '@/i18n/core/I18nContext'
@@ -36,13 +36,14 @@ function statusTone(ok: boolean): string {
 export function DebugIpcRow({ entry, locale }: DebugIpcRowProps): ReactElement {
   const { t } = useI18n()
 
+  const [expanded, setExpanded] = useState(false)
   const statusLabel = entry.ok ? 'ok' : t('debug.sections.failed')
 
   const hasDetail = !!entry.argsPreview || !!entry.resultPreview || !!entry.error
 
   return (
-    <div className={styles.networkRow}>
-      <div className={styles.networkRowHeader}>
+    <details className={styles.networkRow} onToggle={(e) => setExpanded(e.currentTarget.open)}>
+      <summary className={styles.networkRowHeader}>
         <span className={`${styles.networkStatus} ${statusTone(entry.ok)}`}>{statusLabel}</span>
         <span className={styles.networkMethod}>IPC</span>
         <span className={styles.networkUrl} title={entry.channel}>
@@ -51,56 +52,58 @@ export function DebugIpcRow({ entry, locale }: DebugIpcRowProps): ReactElement {
         <span className={styles.networkMeta}>
           {entry.durationMs}ms · {formatTraceTimestamp(entry.startedAt, locale)}
         </span>
-      </div>
+      </summary>
 
-      <div className={styles.networkDetail}>
-        <IpcDetailSection title={t('debug.ipc.general')}>
-          <dl className={styles.networkKvList}>
-            <div className={styles.networkKvRow}>
-              <dt className={styles.networkKvKey}>{t('debug.ipc.channel')}</dt>
-              <dd className={styles.networkKvValue}>{entry.channel}</dd>
-            </div>
-            <div className={styles.networkKvRow}>
-              <dt className={styles.networkKvKey}>{t('debug.ipc.direction')}</dt>
-              <dd className={styles.networkKvValue}>{t('debug.ipc.directionRendererToMain')}</dd>
-            </div>
-            <div className={styles.networkKvRow}>
-              <dt className={styles.networkKvKey}>{t('debug.ipc.duration')}</dt>
-              <dd className={styles.networkKvValue}>{`${entry.durationMs}ms`}</dd>
-            </div>
-            <div className={styles.networkKvRow}>
-              <dt className={styles.networkKvKey}>{t('debug.ipc.startedAt')}</dt>
-              <dd className={styles.networkKvValue}>
-                {formatTraceTimestamp(entry.startedAt, locale)}
-              </dd>
-            </div>
-            {!!entry.error && (
+      {expanded && (
+        <div className={styles.networkDetail}>
+          <IpcDetailSection title={t('debug.ipc.general')}>
+            <dl className={styles.networkKvList}>
               <div className={styles.networkKvRow}>
-                <dt className={styles.networkKvKey}>{t('debug.ipc.error')}</dt>
-                <dd className={styles.networkKvValue}>{entry.error}</dd>
+                <dt className={styles.networkKvKey}>{t('debug.ipc.channel')}</dt>
+                <dd className={styles.networkKvValue}>{entry.channel}</dd>
               </div>
-            )}
-          </dl>
-        </IpcDetailSection>
-
-        {!!entry.argsPreview && (
-          <IpcDetailSection title={t('debug.ipc.args')}>
-            <DebugJsonBlock value={entry.argsPreview} />
+              <div className={styles.networkKvRow}>
+                <dt className={styles.networkKvKey}>{t('debug.ipc.direction')}</dt>
+                <dd className={styles.networkKvValue}>{t('debug.ipc.directionRendererToMain')}</dd>
+              </div>
+              <div className={styles.networkKvRow}>
+                <dt className={styles.networkKvKey}>{t('debug.ipc.duration')}</dt>
+                <dd className={styles.networkKvValue}>{`${entry.durationMs}ms`}</dd>
+              </div>
+              <div className={styles.networkKvRow}>
+                <dt className={styles.networkKvKey}>{t('debug.ipc.startedAt')}</dt>
+                <dd className={styles.networkKvValue}>
+                  {formatTraceTimestamp(entry.startedAt, locale)}
+                </dd>
+              </div>
+              {!!entry.error && (
+                <div className={styles.networkKvRow}>
+                  <dt className={styles.networkKvKey}>{t('debug.ipc.error')}</dt>
+                  <dd className={styles.networkKvValue}>{entry.error}</dd>
+                </div>
+              )}
+            </dl>
           </IpcDetailSection>
-        )}
 
-        {entry.resultPreview ? (
-          <IpcDetailSection title={t('debug.ipc.result')}>
-            <DebugJsonBlock value={entry.resultPreview} />
-          </IpcDetailSection>
-        ) : (
-          !!(hasDetail && entry.ok && !entry.resultPreview) && (
-            <IpcDetailSection title={t('debug.ipc.result')}>
-              <div className={styles.networkDetailEmpty}>—</div>
+          {!!entry.argsPreview && (
+            <IpcDetailSection title={t('debug.ipc.args')}>
+              <DebugJsonBlock value={entry.argsPreview} />
             </IpcDetailSection>
-          )
-        )}
-      </div>
-    </div>
+          )}
+
+          {entry.resultPreview ? (
+            <IpcDetailSection title={t('debug.ipc.result')}>
+              <DebugJsonBlock value={entry.resultPreview} />
+            </IpcDetailSection>
+          ) : (
+            !!(hasDetail && entry.ok && !entry.resultPreview) && (
+              <IpcDetailSection title={t('debug.ipc.result')}>
+                <div className={styles.networkDetailEmpty}>—</div>
+              </IpcDetailSection>
+            )
+          )}
+        </div>
+      )}
+    </details>
   )
 }

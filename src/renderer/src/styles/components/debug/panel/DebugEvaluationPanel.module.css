@@ -1,69 +1,280 @@
 @reference "@/styles/index.css";
+
 .panel {
-  @apply flex min-w-0 flex-col gap-3 p-2 text-xs;
+  @apply flex min-w-0 flex-col gap-3 text-xs;
+  padding: 12px var(--debug-inset) 20px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
-.note {
-  @apply break-words text-xs leading-5 text-muted-foreground;
-}
-.warning {
-  @apply break-words text-xs text-destructive;
-}
-.metrics {
-  @apply w-full border-collapse text-xs;
-}
-.metrics th {
-  @apply text-left font-medium;
-}
-.metrics th,
-.metrics td {
-  @apply border-b border-border px-2 py-2;
-}
-.metrics td {
-  @apply text-right tabular-nums;
-}
-.evidence {
-  @apply flex min-w-0 flex-col gap-3 border-t border-border pt-3;
-}
-.evidence h3 {
-  @apply text-sm font-semibold;
-}
-.actions {
-  @apply flex flex-wrap items-center gap-2;
-}
-.selectors {
+.selectors,
+.filters,
+.modelLine,
+.issueFilter,
+.evidence h3,
+.finding strong,
+.groups summary,
+.comparisons button {
   @apply flex min-w-0 items-center gap-2;
 }
-.selectors > * {
-  @apply min-w-0;
+.selectors,
+.filters,
+.modelLine {
+  justify-content: space-between;
+}
+.selectors > :first-child,
+.filters > :first-child {
+  min-width: 0;
+  flex: 1;
+}
+.selectors button[aria-pressed="true"] {
+  color: var(--primary);
+}
+.modelLine {
+  margin-bottom: -6px;
+}
+.modelLine strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.metrics,
+.usage,
+.groups,
+.comparisons article {
+  border-radius: 12px;
+  background: var(--surface-settings-card);
+}
+.metrics,
+.usage,
+.comparisons dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.metrics {
+  border: 1px solid var(--debug-line);
+  background: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--primary) 5%, var(--background)),
+    var(--surface-settings-card)
+  );
+}
+.metrics > div {
+  padding: 10px 14px;
+}
+.metrics > div:nth-child(2n) {
+  border-left: 1px solid var(--debug-line);
+}
+.metrics > div:nth-child(n + 3) {
+  border-top: 1px solid var(--debug-line);
+}
+.panel dt,
+.note,
+.issueFilter,
+.empty,
+.comparisons button span,
+.comparisons p {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.metrics dd {
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.45;
+}
+.metrics progress {
+  display: block;
+  height: 4px;
+  width: 100%;
+  margin-top: 5px;
+  appearance: none;
+}
+.metrics progress::-webkit-progress-bar {
+  background: var(--debug-line);
+  border-radius: 8px;
+}
+.metrics progress::-webkit-progress-value {
+  background: var(--primary);
+  border-radius: 8px;
+}
+.metrics > div:nth-child(2) progress::-webkit-progress-value {
+  background: var(--status-teal);
+}
+.metrics [data-attention="true"] dd {
+  color: var(--status-red);
+}
+.usage {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 9px 0;
+}
+.usage > div {
+  padding: 0 8px;
+  text-align: center;
+}
+.usage > div + div {
+  border-left: 1px solid var(--debug-line);
+}
+.usage dd,
+.comparisons dd {
+  font-weight: 600;
+  font-size: 13px;
+}
+.warning {
+  padding: 9px 11px;
+  background: var(--status-amber-soft);
+  border-radius: 8px;
+  line-height: 1.6;
+}
+.evidence h3 {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 4px 0 8px;
+}
+.evidence h3 svg {
+  color: var(--status-green);
+}
+.evidence:has(.finding) h3 svg {
+  color: var(--status-amber);
+}
+.evidence h3 span {
+  color: var(--muted-foreground);
+  font-weight: 500;
 }
 .finding {
-  @apply break-words rounded-md border border-border p-2 leading-5;
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  width: 100%;
+  padding: 10px 12px;
+  text-align: left;
+  line-height: 1.5;
+  background: color-mix(in srgb, var(--status-amber) 7%, var(--background));
+  border-radius: 9px;
+  cursor: pointer;
+}
+.finding + .finding {
+  margin-top: 6px;
+}
+.finding strong {
+  justify-content: space-between;
+  font-weight: 600;
 }
 .finding code {
-  @apply break-all text-muted-foreground;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  white-space: normal;
 }
-.filters {
-  @apply flex flex-wrap items-center gap-2;
+.finding:hover,
+.groups summary:hover,
+.comparisons button:hover {
+  background: color-mix(in srgb, var(--primary) 7%, transparent);
+  color: var(--primary);
 }
-.filters > :first-child {
-  @apply min-w-40 flex-1;
+.groups details + details,
+.groups dl > div {
+  border-top: 1px solid var(--debug-line);
+}
+.groups summary,
+.comparisons button {
+  width: 100%;
+  padding: 12px;
+  font-size: 13px;
+  cursor: pointer;
+  font-weight: 550;
+  list-style: none;
+  border-radius: 8px;
+}
+.groups summary svg:first-child {
+  color: var(--primary);
+}
+.groups summary svg {
+  flex-shrink: 0;
+}
+.groups summary span,
+.comparisons button span {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 500;
+}
+.groups summary svg:last-child {
+  color: var(--muted-foreground);
+}
+.groups details[open] summary svg:last-child {
+  transform: rotate(90deg);
+}
+.groups dl {
+  padding: 0 12px 5px;
+}
+.groups dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 0;
+}
+.groups dd {
+  text-align: right;
+  font-weight: 550;
+  flex-shrink: 0;
+}
+.note summary {
+  cursor: pointer;
+}
+.note p {
+  margin-top: 6px;
 }
 .issueFilter {
-  @apply flex items-center gap-2 text-muted-foreground;
+  cursor: pointer;
 }
-.comparisonScroll {
-  @apply min-w-0 overflow-x-auto rounded-md border border-border;
+.issueFilter input {
+  accent-color: var(--primary);
 }
-.comparison {
-  @apply w-full min-w-max border-collapse text-xs;
+.comparisons {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
 }
-.comparison th,
-.comparison td {
-  @apply whitespace-nowrap border-b border-border px-2 py-2 text-left;
+.comparisons p {
+  padding: 0 12px 9px;
 }
-.comparison td:not(:nth-child(2)) {
-  @apply text-right tabular-nums;
+.comparisons dl {
+  padding: 0 12px 12px;
+  gap: 8px;
 }
-.empty {
-  @apply rounded-md border border-dashed border-border p-3 text-center text-muted-foreground;
+.comparisons dl > div {
+  border-top: 1px solid var(--debug-line);
+  padding-top: 6px;
+}
+@container debug (min-width: 510px) {
+  .metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .metrics > div:nth-child(n + 3) {
+    border-top: 0;
+    border-left: 1px solid var(--debug-line);
+  }
+  .metrics > div {
+    padding: 12px 10px;
+  }
+}
+
+.groups summary span {
+  text-align: right;
+  color: var(--muted-foreground);
+}
+@container debug (max-width: 330px) {
+  .groups summary {
+    flex-wrap: wrap;
+    column-gap: 6px;
+    row-gap: 3px;
+  }
+  .groups summary span {
+    order: 2;
+    flex-basis: 100%;
+    text-align: left;
+    padding-left: 23px;
+  }
+  .groups summary svg:last-child {
+    margin-left: auto;
+  }
 }

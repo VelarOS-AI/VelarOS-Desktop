@@ -261,6 +261,10 @@ void test('local evaluation separates cache coverage, tools, runtime and reused 
     page([turn(1, { executions: [python, reused] }), turn(2, { usage: null })]),
     'run'
   )
+  assert.deepEqual(
+    report.findings.filter((item) => item.kind === 'tool'),
+    [{ kind: 'tool', sequence: 1, reference: 'py#1', message: 'private.private' }]
+  )
   assert.equal(report.metrics.toolFailures, 1)
   assert.equal(report.metrics.toolCalls, 1)
   assert.equal(report.metrics.pythonExecutions, 1)
