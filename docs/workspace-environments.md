@@ -22,7 +22,7 @@ Node 使用会话受管的基础目录，首次执行后固定。绑定项目、
 
 ## 独立浏览器窗口
 
-顶栏右侧的浏览器按钮通过 `rendererIpc.browser.showSessionWindow(sessionId)` 打开当前产品会话的独立窗口。主任务首次交互时自动唤起，并和用户共用 `BrowserSessionWindows` 接入的同一 `webview` 页面。窗口关闭只隐藏，保留表单、导航及页面内状态；本轮可以显式再次唤起。离开站点、删除会话或退出应用时释放页面。
+顶栏右侧的浏览器按钮通过 `rendererIpc.browser.toggleSessionWindow(sessionId)` 打开当前产品会话的独立窗口。主任务首次交互时自动唤起，并和用户共用 `BrowserSessionWindows` 接入的同一 `webview` 页面。窗口关闭只隐藏，保留表单、导航及页面内状态；本轮可以显式再次唤起。离开站点、删除会话或退出应用时释放页面。
 
 窗口使用独立 `#/browser` 轻量路由，提供地址输入、后退、前进与刷新，不恢复聊天记录或运行主应用启动序列。显示按钮不加载能力，隐藏窗口也不阻止模型继续操作已绑定的页面。
 

@@ -151,7 +151,6 @@ export enum IpcChannel {
   Desktop_GetSpaceOverview = 'desktop:get-space-overview',
 
   // Browser
-  Browser_ShowSessionWindow = 'browser:show-session-window',
   Browser_ToggleSessionWindow = 'browser:toggle-session-window',
   Browser_ShowPanelWindow = 'browser:show-panel-window',
   Browser_GetSessionState = 'browser:get-session-state',

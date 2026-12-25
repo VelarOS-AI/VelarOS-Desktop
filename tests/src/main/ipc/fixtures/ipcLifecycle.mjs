@@ -63,7 +63,7 @@ if (process.argv[2] === 'browser-window') {
   const state = { site: null, url: '', title: '', loading: false, visible: true, canGoBack: false, canGoForward: false, error: null, viewport: null, zoomFactor: 1 }
   const controls = []
   const browser = {
-    showSessionWindow: async (sessionId) => { shown.push(sessionId); return state },
+    enterSite: async (...args) => { shown.push(args) },
     toggleSessionWindow: async (sessionId) => { controls.push(['toggle', sessionId]); return { ...state, visible: false } },
     showPanelWindow: async (...args) => { controls.push(['panel', ...args]) },
     getSessionState: () => state,
@@ -87,12 +87,14 @@ if (process.argv[2] === 'browser-window') {
   }).register()
   assert.equal(handlers.size, 0)
   activate(browser)
-  const show = handlers.get(IpcChannel.Browser_ShowSessionWindow)
-  assert.equal((await show(trusted, { sessionId: '' })).ok, false)
-  assert.equal((await show(event('https://evil.example'), { sessionId: 's1' })).ok, false)
+  const enter = handlers.get(IpcChannel.Browser_EnterSite)
+  const link = { sessionId: 's1', url: 'https://example.com', present: true }
+  assert.equal((await enter(trusted, { ...link, sessionId: '' })).ok, false)
+  assert.equal((await enter(trusted, { ...link, present: 'true' })).ok, false)
+  assert.equal((await enter(event('https://evil.example'), link)).ok, false)
   assert.deepEqual(shown, [])
-  assert.deepEqual(await show(trusted, { sessionId: 's1' }), { ok: true, data: state })
-  assert.deepEqual(shown, ['s1'])
+  assert.deepEqual(await enter(trusted, link), { ok: true, data: state })
+  assert.deepEqual(shown, [['s1', link.url, true]])
   const toggle = handlers.get(IpcChannel.Browser_ToggleSessionWindow)
   assert.equal((await toggle(trusted, { sessionId: '' })).ok, false)
   assert.equal((await toggle(event('https://evil.example'), { sessionId: 's1' })).ok, false)
@@ -125,7 +127,7 @@ if (process.argv[2] === 'browser-window') {
   assert.equal(handlers.size, 0)
   activate(browser)
   assert.deepEqual([...handlers.keys()], channels)
-  assert.deepEqual(await handlers.get(IpcChannel.Browser_ShowSessionWindow)(trusted, { sessionId: 's2' }), { ok: true, data: state })
+  assert.deepEqual(await handlers.get(IpcChannel.Browser_EnterSite)(trusted, { sessionId: 's2', url: link.url }), { ok: true, data: state })
   release()
   assert.equal(activate, undefined)
   assert.equal(handlers.size, 0)

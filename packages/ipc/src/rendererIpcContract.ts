@@ -362,7 +362,6 @@ interface RendererIpcMethodTable {
   /** 主进程侧改了配置（如 hook 控制面 config_op）后的失效通知；收到即重读，别沿用手上的快照。 */
   onConfigChangedExternally: (listener: (event: { key: ConfigKeyValue }) => void) => () => void
 
-  showSessionWindow: (sessionId: string) => Promise<Result<DesktopBrowserSessionState>>
   toggleSessionWindow: (sessionId: string) => Promise<Result<DesktopBrowserSessionState>>
   showBrowserPanelWindow: (sessionId: string, panel: DesktopBrowserPanel) => Promise<Result<void>>
   getSessionState: (sessionId: string) => Promise<Result<DesktopBrowserSessionState>>
@@ -571,7 +570,6 @@ export interface RendererIpcApi {
     | 'getProjectGitStatus'
   >
   browser: RendererIpcMethodPick<
-    | 'showSessionWindow'
     | 'toggleSessionWindow'
     | 'showBrowserPanelWindow'
     | 'getSessionState'

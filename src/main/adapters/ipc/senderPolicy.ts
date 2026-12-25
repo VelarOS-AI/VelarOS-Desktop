@@ -7,7 +7,6 @@ import type { IpcSenderEventLike, IpcSenderSecurityOptions } from './types'
 
 /** 高风险通道必须配置参数 schema。 */
 export const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new Set([
-  IpcChannel.Browser_ShowSessionWindow,
   IpcChannel.Browser_ToggleSessionWindow,
   IpcChannel.Browser_ShowPanelWindow,
   IpcChannel.Browser_GetSessionState,
