@@ -3,16 +3,16 @@ import type { OperationSurface } from '@velaros-ai/velaros/kernel'
 const text = { type: 'string', minLength: 1, maxLength: 512 } as const
 const selection = { id: { ...text, maxLength: 214 }, generation: text }
 const pure = { effects: 'none', allowedModes: ['execute', 'observe'], hasInput: true } as const
-/** 模型只提供查询、目录 ID 和用途。版本、来源、动作和批准结果均由宿主决定。 */
+/** 插件目录的安装及授权。 */
 export const AgentFeatureCenterCapability = {
   specifier: 'velaros:feature-center',
   namespace: 'featureCenter',
-  revision: '3',
+  revision: '6',
   methods: ['search', 'request', 'listOperations', 'invokeOperation'],
   declarations: `/** Discover installed and downloadable Features. Search here when the current tools cannot complete a task. */
 declare module 'velaros:feature-center' {
-  interface Feature { id: string; name: string; description: string; version: string; status: 'ready' | 'enabled' | 'next-run' | 'disabled' | 'available' }
-  /** Use short task keywords, or omit query to browse. cached means the remote catalog could not be refreshed. */
+  interface Feature { commandDetected?: boolean; upstream?: string; id: string; name: string; description: string; version: string; status: 'ready' | 'enabled' | 'next-run' | 'disabled' | 'available' }
+  /** For tools ready means the guide is available. If commandDetected is false, verify locally and call velaros:environment.prepare when missing. Use short task keywords, or omit query to browse. cached means the remote catalog could not be refreshed. */
   export function search(input: { query?: string; limit?: number }): Promise<{ catalog: 'current' | 'cached'; items: Feature[] }>
   /** Request approval or attach an enabled Feature to this session. Continue only on ready. next-run requires a new main task. Respect declined. */
   export function request(input: { id: string; reason: string }): Promise<{ id: string; status: 'ready' | 'next-run' | 'declined'; generation?: string | null }>

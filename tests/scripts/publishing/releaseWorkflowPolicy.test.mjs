@@ -11,6 +11,8 @@ import { parse } from 'yaml'
 
 import { getFullRootScriptCommand } from '../../../scripts/package-scripts/full-root-scripts.mjs'
 
+import { pluginIds } from '../../../scripts/build/officialPlugins.mjs'
+
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 
 test('Workbench native release keeps dependency provenance authenticated through staging', async () => {
@@ -83,18 +85,30 @@ test('selected-platform release finalizes only after its immutable native builds
   assert.equal(workflow.concurrency['cancel-in-progress'], false)
   assert.equal(workflow.jobs.mac.uses, './.github/workflows/release-mac.yml')
   assert.equal(workflow.jobs.mac.with.stage_only, true)
-  assert.deepEqual(workflow.on.workflow_dispatch.inputs.platforms.options, ['all', 'windows'])
+  assert.deepEqual(workflow.on.workflow_dispatch.inputs.platforms.options, [
+    'all',
+    'windows',
+    'macos',
+  ])
   assert.equal(workflow.on.workflow_dispatch.inputs.platforms.default, 'all')
-  for (const platforms of ['all', 'windows']) {
+  for (const platforms of ['all', 'windows', 'macos']) {
     assert.equal(
       evaluateWorkflowExpression(workflow.jobs.mac.if, {
         inputs: { platforms, finalize_only: false },
       }),
-      platforms === 'all'
+      platforms !== 'windows'
     )
   }
   const native = workflow.jobs.native
-  assert.equal(native.if, '${{ !inputs.finalize_only }}')
+  for (const platforms of ['all', 'windows', 'macos'])
+    assert.equal(
+      evaluateWorkflowExpression(native.if, { inputs: { platforms, finalize_only: false } }),
+      platforms !== 'macos'
+    )
+  assert.equal(
+    evaluateWorkflowExpression(native.if, { inputs: { platforms: 'all', finalize_only: true } }),
+    false
+  )
   assert.equal(native.strategy['fail-fast'], false)
   for (const [platforms, targets] of [
     ['all', ['win', 'linux']],
@@ -150,6 +164,8 @@ test('selected-platform release finalizes only after its immutable native builds
     ['windows', 'skipped', 'success', true],
     ['windows', 'skipped', 'failure', false],
     ['windows', 'failure', 'success', false],
+    ['macos', 'success', 'skipped', true],
+    ['macos', 'failure', 'skipped', false],
   ]) {
     assert.equal(
       evaluateWorkflowExpression(finalize.if, {
@@ -162,13 +178,19 @@ test('selected-platform release finalizes only after its immutable native builds
   assert.equal(workflow.on.workflow_dispatch.inputs.finalize_only.default, false)
   assert.match(finalize.steps[0].run, /\^\[a-f0-9\]\{40\}\$/u)
   const checkout = finalize.steps.find((step) => step.uses?.startsWith('actions/checkout@'))
-  assert.equal(checkout.with.ref, '${{ env.RELEASE_SOURCE_COMMIT }}')
+  // 恢复时使用当前修复后的发布器，签名和归档仍绑定最初的构建提交。
+  assert.equal(checkout.with.ref, '${{ github.sha }}')
+  assert.equal(
+    finalize.env.RELEASE_SOURCE_COMMIT,
+    '${{ inputs.finalize_only && inputs.source_commit || github.sha }}'
+  )
   const publisher = finalize.steps.find((step) => step.run?.includes('--finalize-staged'))
   assert.match(publisher.run, /--source-commit "\$RELEASE_SOURCE_COMMIT"/u)
   assert.equal(publisher.env.RELEASE_PLATFORMS, '${{ inputs.platforms }}')
   for (const [platforms, required] of [
     ['windows', ['win32-x64']],
-    ['all', ['win32-x64', 'darwin-arm64', 'linux-x64']],
+    ['macos', ['darwin-arm64']],
+    ['all', ['darwin-arm64', 'linux-x64', 'win32-x64']],
   ]) {
     const argumentsSent = execFileSync(
       'bash',
@@ -223,7 +245,11 @@ test('optional Actions backups cannot fail an already uploaded release', async (
   ]) {
     const workflow = parse(await readFile(resolve(repoRoot, '.github/workflows', file), 'utf8'))
     const steps = workflow.jobs[jobName].steps
-    const backup = steps.find((step) => step.uses?.startsWith('actions/upload-artifact@'))
+    const backup = steps.find(
+      (step) =>
+        step.uses?.startsWith('actions/upload-artifact@') &&
+        step.with.path.includes('artifacts/desktop/')
+    )
     assert.equal(backup['continue-on-error'], true)
     for (const step of steps.filter((candidate) => candidate !== backup)) {
       assert.notEqual(step['continue-on-error'], true, `${step.name} must remain blocking`)
@@ -290,4 +316,23 @@ test('Desktop package and update artifacts use the full product name', async () 
 
   assert.match(builderConfig, /artifactName: VelarOS-.*-mac/u)
   assert.match(builderConfig, /^ {2}artifactName: VelarOS-/mu)
+})
+
+test('Desktop only uploads current official archives and excludes stale local tool tarballs', async () => {
+  for (const workflow of ['release-desktop', 'release-mac']) {
+    const yaml = parse(
+      await readFile(resolve(repoRoot, '.github/workflows/' + workflow + '.yml'), 'utf8')
+    )
+    const paths = Object.values(yaml.jobs)
+      .flatMap((job) => job.steps ?? [])
+      .map((step) => step.with?.path)
+      .find((path) => path?.includes('artifacts/plugins/manifest-'))
+    assert.deepEqual(
+      paths.trim().split('\n').sort(),
+      [
+        ...pluginIds.map((id) => 'artifacts/plugins/' + id + '-*.tar.gz'),
+        'artifacts/plugins/manifest-*.json',
+      ].sort()
+    )
+  }
 })

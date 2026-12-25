@@ -1,0 +1,8 @@
+{
+  "name": "@velaros-ai/skill-tool-gh",
+  "version": "1.0.0",
+  "description": "用 gh 跟进 Issue、审查拉取请求和排查 Actions 构建失败。",
+  "agentSkill": {
+    "instructions": "SKILL.md"
+  }
+}

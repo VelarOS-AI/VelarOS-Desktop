@@ -23,6 +23,7 @@ export interface AuxiliaryModelConfig {
   model: string
   /** 允许工作简报生成并显示下一步建议。 */
   nextSuggestions: boolean
+  skillCapture: boolean
 }
 
 /** 浏览器偏好；内部与外部页面由执行会话的资源装配决定。 */

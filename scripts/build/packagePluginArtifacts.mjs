@@ -33,13 +33,7 @@ import {
   packageComputerUseResources,
   verifyComputerUseDriver,
 } from './packageComputerUseResources.mjs'
-import {
-  assertStandardPython,
-  checkPython,
-  installPythonPackages,
-  preparePython,
-  prepareStandardPython,
-} from './pythonRuntime.mjs'
+import { checkPython, installPythonPackages, preparePython } from './pythonRuntime.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const indexName = `manifest-${nativeTarget}.json`
@@ -93,13 +87,6 @@ async function prepareRuntime(repository, stage, { id, version }) {
   if (id === 'markitdown') await prepareMarkItDown(runtime, version, repository)
   if (id === 'computeruse')
     await cp(await packageComputerUseResources(repository), runtime, { recursive: true })
-  if (id === 'python') {
-    // 安装器只接受普通文件。发行 Python 的相对别名在归档前展开，避免 tar 生成符号或硬链接。
-    await cp(await prepareStandardPython(repository), runtime, {
-      recursive: true,
-      dereference: true,
-    })
-  }
 }
 
 function archiveName({ id, version }) {
@@ -134,7 +121,6 @@ async function verifyPackageContents(content, plugin) {
     assert(script.isFile() && script.size > 0, 'Office 归档缺少预编译预览器')
   }
   const runtime = join(content, pluginRuntimePath(manifest.id))
-  if (manifest.id === 'python') await assertStandardPython(runtime)
   if (manifest.id === 'computeruse') await verifyComputerUseDriver(runtime)
   if (manifest.id === 'markitdown') await checkPython(runtime, markItDownProbe, 60_000)
 }
@@ -241,7 +227,10 @@ export async function buildPluginArtifact(
   }
 }
 
-export async function buildPluginArtifacts(repository = root, { signMac = false } = {}) {
+export async function buildPluginArtifacts(
+  repository = root,
+  { signMac = false, ids = pluginIds } = {}
+) {
   const output = join(repository, 'artifacts/plugins')
   await mkdir(output, { recursive: true })
   const previous = await readFile(join(output, indexName), 'utf8').then(JSON.parse, (error) => {
@@ -249,7 +238,7 @@ export async function buildPluginArtifacts(repository = root, { signMac = false 
     return { plugins: {} }
   })
   const plugins = {}
-  for (const id of pluginIds) {
+  for (const id of ids) {
     const plugin = await officialPlugin(repository, id)
     const record = await buildPluginArtifact(repository, output, plugin, previous.plugins[id], {
       signMac,

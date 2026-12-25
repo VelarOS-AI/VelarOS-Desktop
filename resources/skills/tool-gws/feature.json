@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "@velaros-ai/skill-tool-gws",
+  "name": "谷歌邮箱（Gmail）",
+  "description": "用 Google Workspace CLI 搜索邮件、整理未读消息并起草回复。",
+  "version": "1.0.0",
+  "instructions": "SKILL.md",
+  "source": "native",
+  "toolDependencies": [
+    "gws"
+  ],
+  "defaultLocale": "zh-CN",
+  "translations": {
+    "en-US": {
+      "name": "Gmail",
+      "description": "Use Google Workspace CLI to search Gmail and prepare replies."
+    }
+  }
+}

@@ -35,6 +35,7 @@ const taskExamples = new Map<string, readonly MessageKey[]>([
     '@velaros-ai/skill-problem-feedback',
     ['settings.featureFeedbackIssue', 'settings.featureFeedbackReport'],
   ],
+  [DesktopFeatureIds.toolSetup, ['settings.featureToolSetupTask']],
   ['visualization', ['settings.featureVisualFlow', 'settings.featureVisualChart']],
 ])
 

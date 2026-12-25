@@ -25,7 +25,7 @@ PPTX 预览统一使用官方 `@file-viewer/*@3.3.7` 发行包。Chromium 回归
 
 固定快照的具体版本以清单为准，不在本文重复维护版本表。正式打包使用这份清单及锁文件，在隔离安装中验证接口与启动行为。
 
-开发版启动只准备基础执行环境。需要 Python 时可在「设置 → 能力」安装 Python Feature。构建该 Feature 使用 `build/cache/python-runtime`，按版本、平台和锁文件复用缓存。离线构建设置 `VELAROS_OFFLINE_BUILD=1`，并在 `build/cache/python` 和 `build/cache/python-wheels` 备好对应的解释器归档和 wheel。
+开发版使用项目固定的 Node 环境。发行版通过 Electron 启动器执行 Node，种子只分发 npm。Python 等本机工具优先复用，缺失时可在「设置 → 插件 → 工具」打开上游下载页。
 
 ## 日常命令
 
@@ -119,7 +119,7 @@ Codex CLI 预设的推理、凭据校验和模型目录请求都使用 Desktop �
 
 桌面控制由 Computer Use Feature 中的 Cua Driver 提供。`bun run scripts:run build:computer-use` 校验固定发行档的 SHA-256，提取当前平台的可执行文件和许可证。
 
-`bun run scripts:run build:plugins` 为当前平台生成 Python、Office、MarkItDown、浏览器和电脑控制的独立归档，输出至 `artifacts/plugins/`。`manifest-<platform>-<arch>.json` 记录每个归档的版本、文件名、字节数和 SHA-256。Lite 从当前发布目录按需安装，Pro 随安装介质交付相同归档。功能中心可独立更新已安装的 Feature。安装、权限和发布约定见[能力系统](features.md)。
+`bun run scripts:run build:plugins` 为当前平台生成 Office、MarkItDown、浏览器和电脑控制的独立归档，输出至 `artifacts/plugins/`。`manifest-<platform>-<arch>.json` 记录每个归档的版本、文件名、字节数和 SHA-256。Lite 从当前发布目录按需安装，Pro 随安装介质交付相同归档。功能中心可独立更新已安装的 Feature。安装、权限和发布约定见[能力系统](features.md)。
 
 ## 发版执行策略
 

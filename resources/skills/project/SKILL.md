@@ -16,7 +16,7 @@
 
 ## 检索与理解代码
 
-用 Node 文件系统 API、`execa` 执行 ripgrep/git 等命令，或自己的会话脚本读取和搜索项目；先检索定位，再按行读取，只打印需要的片段，避免把整份大文件输出给模型。读取完整原文后再编辑，截短的行只用于定位。
+跨文件搜索时，若当前执行模式提供 `velaros:environment`，先用 `prepare({tool:"rg",reason:"检索项目文本"})` 复用或申请 ripgrep。收到 `available` 或 `installed` 后，用 `node:child_process` 的 `execFile` 执行回执中的 `executable`。退出码 1 表示无匹配。拒绝后不重复申请。环境不可用时可用 Node 文件系统 API 定位。按行读取，只打印需要的片段。读取完整原文后再编辑，截短的行只用于定位。
 
 文案与字面片段用文本搜索；定义、引用和调用关系优先使用 `import {query} from 'velaros:code'` 的 `query()`。无匹配时沿 import 与包导出查依赖，不递归扫描整个 node_modules。遇到 `ENOENT` 重新定位该文件，并报告缺失项。
 

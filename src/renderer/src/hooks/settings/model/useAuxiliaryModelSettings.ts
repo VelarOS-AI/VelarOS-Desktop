@@ -84,6 +84,14 @@ export function useAuxiliaryModelSettings(): AuxiliaryModelSettingsCardProps {
         })
       },
     },
+    skillCapture: {
+      label: t('settings.assistantSkillCapture'),
+      enabled: !!current?.skillCapture,
+      disabled: !isReady,
+      onChange: (skillCapture) => {
+        void setAuxiliaryModelConfig({ skillCapture })
+      },
+    },
     suggestions: {
       label: t('settings.assistantNextSuggestions'),
       enabled: !!current?.nextSuggestions,

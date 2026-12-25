@@ -1,3 +1,4 @@
+import { environmentInstructions } from '@velaros-ai/host-runtime/EnvironmentManager'
 import { createHash } from 'node:crypto'
 
 import type { ConversationHostInstructionOptions } from '../types/ConversationTypes'
@@ -67,6 +68,13 @@ export function composeDesktopInstructionManifest(
       audience,
       enabledReason: 'Desktop renders the first code comment as the execution card title',
       text: `执行代码首行用${language}注释说明用途，30 字内（Shell 和 Python 用 #，Node 用 //）。`,
+    }),
+    block({
+      id: 'desktop.tool-setup',
+      audience,
+      enabled: audience !== 'auxiliary' && options.toolSetup === true,
+      enabledReason: 'Tool setup Feature is enabled',
+      text: environmentInstructions(options.environmentTask ?? ''),
     }),
     block({
       id: 'desktop.worker.task-title',

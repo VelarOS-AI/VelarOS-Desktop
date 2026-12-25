@@ -17,7 +17,7 @@ import { verifyMacLaunch } from '../../../scripts/build/verifyMacLaunch.mjs'
 const root = resolve(import.meta.dirname, '../../..')
 const exec = promisify(execFile)
 const readJson = async (path) => JSON.parse(await readFile(path, 'utf8'))
-const officialIds = ['browser', 'computeruse', 'markitdown', 'office', 'python']
+const officialIds = ['browser', 'computeruse', 'office']
 
 test('local macOS output and signing are separate from the Developer ID release', async () => {
   const base = yaml.load(await readFile(join(root, 'electron-builder.yml'), 'utf8'))
@@ -170,7 +170,10 @@ test('ZIP launch, same-path shared core restarts, missing seed recovery and DMG 
       (await readdir(features)).sort(),
       edition === 'pro' ? ['plugin-archives', 'plugins', 'skills'] : ['plugins', 'skills']
     )
-    assert.deepEqual((await readdir(join(features, 'plugins'))).sort(), officialIds)
+    assert.deepEqual(
+      (await readdir(join(features, 'plugins'))).sort(),
+      [...officialIds, 'markitdown'].sort()
+    )
     for (const skill of ['scheduled-tasks', 'velaros-feature-development'])
       assert((await stat(join(features, 'skills', skill, 'SKILL.md'))).size > 0)
     if (edition === 'core') {
@@ -195,8 +198,8 @@ test('ZIP launch, same-path shared core restarts, missing seed recovery and DMG 
     const state = join(features, 'activation.json')
     const full = apps.get(profile)
     const seed = await readJson(join(full, 'Contents/Resources/runtime-seed.json'))
-    const generation = join(data, 'runtime-seeds', seed.id)
-    const node = join(generation, seed.node.path)
+    const generation = join(data, 'electron-runtime-seeds', seed.id)
+    const node = join(app, 'Contents/Resources/electron-node/node')
     const npm = join(generation, seed.npm.path)
     const launch = () => verifyMacLaunch(app, { installationRoot })
     await withInstalledApp(full, app, async () => {
@@ -217,16 +220,19 @@ test('ZIP launch, same-path shared core restarts, missing seed recovery and DMG 
     })
     const preferences = await readFile(state)
     const inode = async (file) => (await stat(file, { bigint: true })).ino
-    const original = await Promise.all([inode(node), inode(npm)])
+    const original = await inode(npm)
     await withInstalledApp(apps.get('core'), app, async () => {
       await launch()
       await launch()
-      assert.deepEqual(await Promise.all([inode(node), inode(npm)]), original)
-      assert.equal((await exec(node, ['--version'])).stdout.trim(), `v${seed.node.version}`)
+      assert.equal(await inode(npm), original)
+      assert.equal(
+        (await exec(node, ['--version'])).stdout.trim(),
+        `v${(await readJson(join(app, 'Contents/Resources/electron-node/runtime.json'))).node}`
+      )
       assert.equal((await exec(node, [npm, '--version'])).stdout.trim(), seed.npm.version)
-      await rm(node)
+      await rm(npm)
       await launch()
-      await assert.rejects(stat(node), { code: 'ENOENT' })
+      await assert.rejects(stat(npm), { code: 'ENOENT' })
       assert.deepEqual(await readFile(state), preferences)
     })
     await withInstalledApp(full, app, async () => {

@@ -54,10 +54,7 @@ export async function verifyPackagedSkills(execute, runtime) {
         import value from 'installed-proof'; import {identity} from 'skill:packaged-proof';
         import {readFile} from 'node:fs/promises'; import {join} from 'node:path';
         const catalog=JSON.parse(await readFile(join(process.env.VELAROS_HOST_DIR,'index.json'),'utf8'));
-        const pkg=catalog.packages.find(item=>item.name==='execa');
-        const manifest=JSON.parse(await readFile(pkg.packageJson,'utf8'));
-        if(manifest.version!==pkg.version || !(await readFile(pkg.readme,'utf8')).includes('execa')) throw Error('package references unavailable');
-        if(!(await readFile(join(pkg.root,manifest.exports.types),'utf8')).includes('execa')) throw Error('package types unavailable');
+        if(catalog.packages.some(item=>['execa','@vscode/ripgrep','globby','diff'].includes(item.name))) throw Error('unexpected bundled tool');
         export default {value,identity:await identity()};
       `})
     const result = await run('allowed')

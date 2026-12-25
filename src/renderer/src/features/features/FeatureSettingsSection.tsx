@@ -12,6 +12,7 @@ import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/Settings
 import { SettingsSection, SettingsStatus } from '@velaros-ai/ui/product/layout/Settings'
 import { toNullable } from '@velaros-ai/velaros/core'
 
+import { featureKind } from './featureAvailability'
 import { getTourCurrentStep, useTourStore } from '@/features/onboarding/model/tourController'
 import { useI18n } from '@/i18n/core/I18nContext'
 
@@ -28,11 +29,21 @@ const FeatureDetailsDialog = lazy(() =>
   }))
 )
 
+const categories = [
+  ['skill', 'settings.featureSkills'],
+  ['tool', 'settings.featureTools'],
+  ['extension', 'settings.featureExtensions'],
+] as const
+
 const cx = StyleUtils.bindCx(styles)
 
 /** 确认与入口共用当前目录的可卸载条件，不让旧展示快照保留操作资格。 */
 function isRemovableFeature(feature: DesktopFeature): boolean {
-  return feature.installed && !(feature.delivery ? feature.delivery === 'builtin' : feature.builtin)
+  return (
+    !feature.fileSkill &&
+    feature.installed &&
+    !(feature.delivery ? feature.delivery === 'builtin' : feature.builtin)
+  )
 }
 
 function hasUpdate(feature: DesktopFeature): boolean {
@@ -49,12 +60,12 @@ const groups = [
   {
     id: 'installed',
     label: 'settings.featureInstalled',
-    matches: (feature: DesktopFeature) => feature.installed,
+    matches: (feature: DesktopFeature) => feature.localTool?.available ?? feature.installed,
   },
   {
     id: 'available',
     label: 'settings.featureAvailable',
-    matches: (feature: DesktopFeature) => !feature.installed,
+    matches: (feature: DesktopFeature) => !(feature.localTool?.available ?? feature.installed),
   },
   {
     id: 'pending',
@@ -95,6 +106,7 @@ export function FeatureSettingsSection(): ReactElement {
       feature.text.description,
       feature.id,
       featureSource(feature, t),
+      ...(feature.toolDependencies ?? []),
       feature.version,
     ]
       .join(' ')
@@ -192,100 +204,145 @@ export function FeatureSettingsSection(): ReactElement {
             <FeatureInstallProgress name={entry.featureId} progress={entry} />
           </div>
         ))}
-      <div className={cx('catalog')}>
-        {visible.map((feature) => {
-          const progress = progressById.get(feature.id)
-          const installing =
-            !!progress ||
-            (!!feature.distributionId &&
-              model.installation?.distributionId === feature.distributionId)
-          return (
-            <article key={feature.id} data-plugin-id={feature.id} className={cx('card')}>
-              <header className={cx('heading')}>
-                <FeatureIcon feature={feature} />
-                <div className={cx('identity')}>
-                  <h3>{feature.text.name}</h3>
-                  <span>
-                    {featureSource(feature, t)} · {feature.version}
-                  </span>
-                </div>
-                <ArrowUpRightIcon size={15} className={cx('arrow')} aria-hidden="true" />
-              </header>
-              <p className={cx('summary')}>{feature.text.description}</p>
-              <button
-                type="button"
-                ref={feature.id === referenceId ? referenceButton : undefined}
-                className={cx('cardAction')}
-                title={feature.text.name}
-                aria-label={t('settings.featureViewDetails', { name: feature.text.name })}
-                aria-haspopup="dialog"
-                onClick={() => setSelectedId(feature.id)}
-              />
-              {progress && <FeatureInstallProgress name={feature.text.name} progress={progress} />}
-              <footer className={cx('footer')}>
-                <div className={cx('status')}>
-                  {!!feature.diagnostics.length ? (
-                    <span className={cx('warning')}>
-                      <WarningCircleIcon size={14} weight="fill" />
-                      {t('settings.featureNeedsConfiguration')}
-                    </span>
-                  ) : hasUpdate(feature) ? (
-                    <span>
-                      {t('settings.featureUpdateReady', { version: feature.availableVersion! })}
-                    </span>
-                  ) : feature.installed ? (
-                    <span>
-                      <CheckCircleIcon size={14} weight="fill" />
-                      {t('settings.featureInstalled')}
-                    </span>
-                  ) : (
-                    <span>{t('settings.featureAvailable')}</span>
-                  )}
-                </div>
-                {feature.installed && (feature.generation || feature.builtin) && (
-                  <FeatureTransferButton
-                    action="export"
-                    name={feature.text.name}
-                    disabled={model.busy || installing}
-                    onClick={() =>
-                      void model.exportFeature({ id: feature.id, generation: feature.generation })
-                    }
-                  />
-                )}
-                {feature.installed && feature.enabled !== undefined && (
-                  <Switch
-                    className={cx('switchControl')}
-                    aria-label={t('settings.featureEnabled', { name: feature.text.name })}
-                    checked={feature.enabled !== false}
-                    disabled={model.busy || installing}
-                    onCheckedChange={(enabled) => void model.setEnabled(feature.id, enabled)}
-                  />
-                )}
-                {isRemovableFeature(feature) && (
-                  <Button
-                    className={cx('cardControl')}
-                    size="sm"
-                    variant="ghost"
-                    disabled={model.busy || installing}
-                    onClick={() => setRemovalId(feature.id)}
-                  >
-                    {t('settings.featureRemove')}
-                  </Button>
-                )}
-                {feature.distributionId && (!feature.installed || hasUpdate(feature)) && (
-                  <FeatureTransferButton
-                    action={feature.installed ? 'update' : 'install'}
-                    name={feature.text.name}
-                    disabled={model.busy || installing}
-                    pending={installing ? (progress?.phase ?? 'installing') : undefined}
-                    onClick={() => void model.install({ distributionId: feature.distributionId })}
-                  />
-                )}
-              </footer>
-            </article>
-          )
-        })}
-      </div>
+      {categories.map(([kind, label]) => {
+        const items = visible.filter((feature) => featureKind(feature) === kind)
+        if (!items.length) return null
+        return (
+          <section key={kind} data-feature-kind={kind} aria-label={t(label)}>
+            <h3 className={cx('category')}>
+              {t(label)} <span>{items.length}</span>
+            </h3>
+            <div className={cx('catalog')}>
+              {items.map((feature) => {
+                const progress = progressById.get(feature.id)
+                const installing =
+                  !!progress ||
+                  (!!feature.distributionId &&
+                    model.installation?.distributionId === feature.distributionId)
+                return (
+                  <article key={feature.id} data-plugin-id={feature.id} className={cx('card')}>
+                    <header className={cx('heading')}>
+                      <FeatureIcon feature={feature} />
+                      <div className={cx('identity')}>
+                        <h3>{feature.text.name}</h3>
+                        <span>
+                          {featureSource(feature, t)}
+                          {feature.version && ` · ${feature.version}`}
+                        </span>
+                      </div>
+                      <ArrowUpRightIcon size={15} className={cx('arrow')} aria-hidden="true" />
+                    </header>
+                    <p className={cx('summary')}>{feature.text.description}</p>
+                    <button
+                      type="button"
+                      ref={feature.id === referenceId ? referenceButton : undefined}
+                      className={cx('cardAction')}
+                      title={feature.text.name}
+                      aria-label={t('settings.featureViewDetails', { name: feature.text.name })}
+                      aria-haspopup="dialog"
+                      onClick={() => setSelectedId(feature.id)}
+                    />
+                    {progress && (
+                      <FeatureInstallProgress name={feature.text.name} progress={progress} />
+                    )}
+                    <footer className={cx('footer')}>
+                      <div className={cx('status')}>
+                        {feature.localTool ? (
+                          <span>
+                            {t(
+                              feature.localTool.available
+                                ? 'settings.featureToolFound'
+                                : 'settings.featureToolMissing'
+                            )}
+                          </span>
+                        ) : !!feature.diagnostics.length ? (
+                          <span className={cx('warning')}>
+                            <WarningCircleIcon size={14} weight="fill" />
+                            {t('settings.featureNeedsConfiguration')}
+                          </span>
+                        ) : hasUpdate(feature) ? (
+                          <span>
+                            {t('settings.featureUpdateReady', {
+                              version: feature.availableVersion!,
+                            })}
+                          </span>
+                        ) : feature.installed ? (
+                          <span>
+                            <CheckCircleIcon size={14} weight="fill" />
+                            {t('settings.featureInstalled')}
+                          </span>
+                        ) : (
+                          <span>{t('settings.featureAvailable')}</span>
+                        )}
+                      </div>
+                      {feature.localTool && !feature.localTool.available && (
+                        <FeatureTransferButton
+                          action="download"
+                          name={feature.text.name}
+                          disabled={false}
+                          onClick={() =>
+                            window.open(feature.localTool!.url, '_blank', 'noopener,noreferrer')
+                          }
+                        />
+                      )}
+                      {!feature.localTool &&
+                        feature.installed &&
+                        (feature.generation || feature.builtin) && (
+                          <FeatureTransferButton
+                            action="export"
+                            name={feature.text.name}
+                            disabled={model.busy || installing}
+                            onClick={() =>
+                              void model.exportFeature({
+                                id: feature.id,
+                                generation: feature.generation,
+                              })
+                            }
+                          />
+                        )}
+                      {feature.localTool?.available !== false &&
+                        feature.installed &&
+                        feature.enabled !== undefined && (
+                          <Switch
+                            className={cx('switchControl')}
+                            aria-label={t('settings.featureEnabled', { name: feature.text.name })}
+                            checked={feature.enabled !== false}
+                            disabled={model.busy || installing}
+                            onCheckedChange={(enabled) =>
+                              void model.setEnabled(feature.id, enabled)
+                            }
+                          />
+                        )}
+                      {isRemovableFeature(feature) && (
+                        <Button
+                          className={cx('cardControl')}
+                          size="sm"
+                          variant="ghost"
+                          disabled={model.busy || installing}
+                          onClick={() => setRemovalId(feature.id)}
+                        >
+                          {t('settings.featureRemove')}
+                        </Button>
+                      )}
+                      {feature.distributionId && (!feature.installed || hasUpdate(feature)) && (
+                        <FeatureTransferButton
+                          action={feature.installed ? 'update' : 'install'}
+                          name={feature.text.name}
+                          disabled={model.busy || installing}
+                          pending={installing ? (progress?.phase ?? 'installing') : undefined}
+                          onClick={() =>
+                            void model.install({ distributionId: feature.distributionId })
+                          }
+                        />
+                      )}
+                    </footer>
+                  </article>
+                )
+              })}
+            </div>
+          </section>
+        )
+      })}
       {selected && (
         <Suspense fallback={null}>
           <FeatureDetailsDialog

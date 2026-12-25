@@ -150,9 +150,15 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
         }
     return {
       allowBrief: authorized,
+      allowToolSetup: () => assistant.enabled && authorized(),
       allowNextSuggestions: () =>
         assistant.enabled &&
         this.options.read().system.auxiliaryModel.nextSuggestions &&
+        authorized(),
+      allowSkillCapture: () =>
+        assistant.enabled &&
+        assistant.skillCapture &&
+        this.options.read().system.auxiliaryModel.skillCapture &&
         authorized(),
       allowAutomaticMemory: authorized,
       // 记忆只使用本轮提供方。辅助模型关闭或跨提供方时，单独绑定主模型的后台调用。

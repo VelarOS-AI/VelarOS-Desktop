@@ -52,6 +52,7 @@ function fixture(overrides: Partial<AssistanceServiceOptions> = {}) {
         model: 'configured-model',
         enabled: true,
         nextSuggestions: true,
+        skillCapture: true,
       },
     },
   }

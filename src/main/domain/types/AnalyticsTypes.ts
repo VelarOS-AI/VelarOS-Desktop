@@ -1,3 +1,4 @@
+import type { EnvironmentEvent } from '@velaros-ai/host-runtime/EnvironmentManager'
 export type ProductCounter =
   | 'memory.attempts'
   | 'memory.saved'
@@ -26,6 +27,8 @@ export type ProductCounter =
   | 'product.runs'
 
 export type CounterName =
+  | `environment.${EnvironmentEvent['tool']}.${EnvironmentEvent['status']}`
+  | `environment.stage.${EnvironmentEvent['stage']}`
   | ProductCounter
   | 'solo.runs'
   | 'team.runs'
@@ -79,6 +82,7 @@ export type CounterName =
   | `tools.${ToolFamily}.failed`
 
 export type MeasurementName =
+  | 'environment.ms'
   | 'run.ms'
   | 'team.children'
   | 'team.childMs'

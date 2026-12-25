@@ -1,6 +1,8 @@
+import { inspectEnvironment } from '@velaros-ai/host-runtime/EnvironmentManager'
 import { IpcChannel } from '@velaros/ipc'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
+import { withLocalTools } from '../../infrastructure/storage/LocalTools'
 import type { FeatureService } from '../../application/services/FeatureService'
 import { pickFeatureArchiveDestination } from '../windows/FeatureArchiveDialog'
 
@@ -22,7 +24,8 @@ class FeatureIpc extends IpcEndpoint implements IpcAdapter {
     )
     this.handleResult(IpcChannel.Features_List, async () => ({
       profile: this.features.profile,
-      features: await this.features.catalog(),
+      environment: await inspectEnvironment(),
+      features: await withLocalTools(await this.features.settingsCatalog()),
     }))
     this.handleResult(IpcChannel.Features_RefreshDistributions, () =>
       this.features.refreshDistributions()

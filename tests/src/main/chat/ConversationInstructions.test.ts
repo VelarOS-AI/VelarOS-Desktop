@@ -94,3 +94,21 @@ void test('instruction revisions follow content without manual version maintenan
     assert.equal(block.revision === other.revision, block.text === other.text)
   }
 })
+
+void test('工具准备指引只在插件可用时提供给执行模型', () => {
+  assert.doesNotMatch(buildHostInstructions({}), /velaros:environment/)
+  assert.doesNotMatch(
+    buildHostInstructions({ toolSetup: true }, 'auxiliary'),
+    /velaros:environment/
+  )
+  for (const audience of ['main', 'worker'] as const) {
+    const text = buildHostInstructions(
+      { toolSetup: true, environmentTask: '查找项目里的引用' },
+      audience
+    )
+    assert.match(text, /velaros:environment/)
+    assert.match(text, /prepare 获取 rg/)
+    assert.match(text, /executable/)
+    assert.doesNotMatch(text, /rgPath|@vscode\/ripgrep/)
+  }
+})

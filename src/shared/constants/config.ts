@@ -30,6 +30,7 @@ export const DefaultSystemConfig: SystemConfig = {
     provider: '',
     model: '',
     nextSuggestions: true,
+    skillCapture: true,
   },
   memory: { provider: 'local', userProvider: 'local', mem0: { apiKey: '' } },
   advancedRuntime: {

@@ -30,7 +30,8 @@ import { memoryPort } from '../services/MemoryPort'
 import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 
 import { featureRequestSignal } from './BuiltinFeatureAccess'
-import { conversationFeaturePython } from './ConversationFeaturePythonRefresh'
+import { localPython } from '../../infrastructure/storage/LocalTools'
+import { createNodeExecutionEnvironment } from '@velaros-ai/velaros/node'
 import { ConversationFeatureRefresh, type ReadyFeature } from './ConversationFeatureRefresh'
 import { personInstructions } from './PersonContext'
 import { SkillEnvironmentOwner } from './SkillEnvironmentOwner'
@@ -250,28 +251,22 @@ export class ConversationContexts {
         missing.push(id)
       }
       assertCurrent()
-      const python = conversationFeaturePython({
-        features,
-        skills,
-        sessionId: request.sessionId,
-        shells: this.dependencies.shells,
-        assertCurrent,
-        signal: AbortSignal.any([signal, this.options.signal]),
-        execution: {
-          cwd: this.options.shellRoot,
-          directory: main
-            ? resolve(this.options.dataDir, 'node')
-            : resolve(this.options.dataDir, 'agents', sha256Hex(request.sessionId).slice(0, 32)),
-          host: this.dependencies.shells.host(this.options.shellRoot),
-          executable: this.dependencies.nodeExecutable,
-          packageDirectory: this.dependencies.nodePackagesDirectory,
-          runtime: skills?.environment,
-          authorize: async () => assertCurrent(),
-          output: (output) => this.options.showCommandOutput(output),
-        },
+      const execution = createNodeExecutionEnvironment({
+        cwd: this.options.shellRoot,
+        directory: main
+          ? resolve(this.options.dataDir, 'node')
+          : resolve(this.options.dataDir, 'agents', sha256Hex(request.sessionId).slice(0, 32)),
+        host: this.dependencies.shells.host(this.options.shellRoot),
+        executable: this.dependencies.nodeExecutable,
+        pythonExecutable: await localPython(),
+        packageDirectory: this.dependencies.nodePackagesDirectory,
+        runtime: skills?.environment,
+        authorize: async () => assertCurrent(),
+        output: (output) => this.options.showCommandOutput(output),
       })
       const node: RuntimeNodeOptions = {
-        ...python.node,
+        ...execution,
+        execute: execution.execute.bind(execution),
         ...(this.options.scripts ? { scripts: this.options.scripts } : {}),
         acquireRuntime: skills && ((cancellation) => skills!.acquireRuntime(cancellation)),
       }
@@ -333,6 +328,8 @@ export class ConversationContexts {
             {
               locale: this.options.locale,
               executionModes: main ? this.options.executionModes : undefined,
+              toolSetup: features?.isEnabled('@velaros-ai/skill-tool-setup'),
+              environmentTask: main ? this.options.environmentTask : undefined,
             },
             main ? 'main' : 'worker'
           ),
@@ -343,7 +340,7 @@ export class ConversationContexts {
           ...this.options.environment?.(),
           ...browser?.environment(),
           ...externalBrowser?.environment(),
-          ...python.environment(this.options.locale),
+          python: node.python ? 'available' : 'unavailable',
           cwd: this.options.shellRoot,
           home: homedir(),
           projects: JSON.stringify(this.options.projects),

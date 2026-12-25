@@ -12,7 +12,7 @@ import {
 } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { homedir, tmpdir } from 'node:os'
-import { basename, join, resolve } from 'node:path'
+import { basename, delimiter, join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { after, describe, before } from 'node:test'
 import { pathToFileURL } from 'node:url'
@@ -30,7 +30,6 @@ import { localContextStorage } from '@velaros-ai/velaros/context/node'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
 import { modelProviderRetry } from '@velaros-ai/velaros/model'
-import { nodeRuntimePackages } from '@velaros-ai/velaros/script'
 
 import { electronCase, runOfficeCase, test } from './fixtures/officeCase.mjs'
 import { officialArchiveCatalog } from './fixtures/officialArchiveCatalog.mjs'
@@ -427,6 +426,11 @@ function isWorkBriefRequest(body) {
   )
 }
 function completionDelta(body, text) {
+  if (
+    !body.tools?.length &&
+    JSON.stringify(body.messages).includes('Evaluate whether a completed workflow')
+  )
+    return { role: 'assistant', content: '{"save":false}' }
   if (isWorkBriefRequest(body)) {
     return {
       role: 'assistant',
@@ -501,6 +505,7 @@ const assistantSettings = {
   provider: '',
   model: '',
   nextSuggestions: true,
+  skillCapture: true,
 }
 
 test('Desktop provider models complete through the current Platform protocol over a real HTTP stream', {
@@ -1047,7 +1052,7 @@ async function fixture(t, generate, overrides = {}) {
           ]
         ).map((id) => join(root, 'resources/skills', id)),
       ],
-      packages: nodeRuntimePackages.defaults(),
+      packages: [],
       lock: createExclusiveSqliteLock(() => new DatabaseSync(join(store, 'lock.sqlite'))),
       installer: { install: async () => assert.fail('unexpected installation') },
     })
@@ -1067,10 +1072,23 @@ async function fixture(t, generate, overrides = {}) {
     },
     { removeDefaultFeature: async () => assert.fail('unexpected uninstall') },
     undefined,
-    overrides.fixtureActivation
+    overrides.fixtureActivation,
+    directory
   )
+  await features.initialize()
+  // 仿真 Cua 驱动使用测试内置说明，无需真实设备和平台原生归档。仍匹配当前租约和开关。
+  if (overrides.computer && !overrides.fixtureCatalogRoot) {
+    const record = (await skills.list()).find(
+      (item) => item.builtin && item.manifest.name === '@velaros-ai/skill-computeruse'
+    )
+    const resourceRoot = features.resourceRoot.bind(features)
+    if (record)
+      features.resourceRoot = (id) =>
+        id === 'computeruse' && features.isEnabled(record.manifest.name)
+          ? join(record.directory, 'resources')
+          : resourceRoot(id)
+  }
   if (browserCatalog) {
-    await features.initialize()
     await features.install({ requestId: 'fixture-browser', distributionId: 'browser' })
   }
   const identity = createConversationFixtureIdentity()
@@ -1110,6 +1128,7 @@ async function fixture(t, generate, overrides = {}) {
         assistantModel: overrides.fixtureAssistant,
         allowAutomaticMemory: overrides.fixtureAutomaticMemory,
         allowNextSuggestions: overrides.fixtureNextSuggestions,
+        allowSkillCapture: overrides.fixtureSkillCapture,
         confirmationMode: overrides.fixtureConfirmationMode ?? 'standard-open',
       }
     },
@@ -2022,10 +2041,10 @@ test('Desktop sends through the real ScriptAct loop, edits a file, runs a comman
           text: execute(
             input,
             `import assert from 'node:assert/strict';
-              import {commit, undo} from 'velaros:project'; import {execa} from 'execa';import {output} from 'velaros';
+              import {commit, undo} from 'velaros:project'; import {spawnSync} from 'node:child_process';import {output} from 'velaros';
               import {memory} from 'velaros:system';
               await commit({changes:[{path:'hello.txt',oldText:'before',newText:'after'}]});
-              output((await execa(process.execPath,['-e',"require('node:fs').writeFileSync('shell-proof.txt','verified')"])).exitCode);
+              output((spawnSync(process.execPath,['-e',"require('node:fs').writeFileSync('shell-proof.txt','verified')"])).status);
               assert.equal((await memory.recall({query:'首次执行的人员记忆'})).status,'completed');
               console.log('LOCAL-MEMORY-BOUND');`
           ),
@@ -2354,9 +2373,11 @@ test('shutdown during asynchronous setup cancels admission and closes newly-crea
   const barrier = new Promise((resolve) => {
     release = resolve
   })
+  let opened = false
   let closed = false
   const f = await fixture(t, async function* () {}, {
     open: async () => {
+      opened = true
       await barrier
       return {
         session: { cancel() {} },
@@ -2368,7 +2389,7 @@ test('shutdown during asynchronous setup cancels admission and closes newly-crea
     },
   })
   const run = f.runtime.resolve('session').submit(request(f.workspace))
-  await pause(50)
+  await until(() => opened)
   const closing = f.runtime.close()
   release()
   await assert.rejects(run.accepted)
@@ -3042,7 +3063,7 @@ test('Desktop host environment reaches every Platform frame next to the local cl
   await run.completed
   const environment = JSON.parse(f.frames[0].materials[0].text).partitions.runtime.environment
   assert.equal(environment.os, 'macOS 26.3.1 (arm64)')
-  assert.equal(environment.python, 'unavailable')
+  assert.ok(['available', 'unavailable'].includes(environment.python))
   assert.equal(environment.pythonPackages, undefined)
   assert.equal(environment.pythonUse, undefined)
   assert.equal(environment.shell, '/bin/zsh')
@@ -4131,10 +4152,10 @@ test('a project run reports only committed patches asynchronously after it ends'
                 input,
                 `import {commit} from 'velaros:project';
                    import {writeFile} from 'node:fs/promises';
-                   import {execa} from 'execa';
+                   import {spawnSync} from 'node:child_process';
                    await commit({changes:[{path:'hello.txt',oldText:'before',newText:'after'}]});
                    await writeFile('direct.txt', 'direct Node write');
-                   await execa(process.execPath,['-e',"require('node:fs').writeFileSync('created.txt','created')"]);`
+                   spawnSync(process.execPath,['-e',"require('node:fs').writeFileSync('created.txt','created')"]);`
               )
             : done(input),
       }
@@ -4201,15 +4222,11 @@ test('Desktop standard Node uses the packaged binary, host catalog and visible p
       const index=JSON.parse(await readFile(join(dir,'index.json'),'utf8')).capabilities;
       if(!index.some(item=>item.module==='velaros:project')) throw Error('project package unavailable');
       if(index.some(item=>['velaros:shell','velaros:files'].includes(item.module))) throw Error('unexpected capability');
-      const {execa}=await import('execa'); const {diffLines}=await import('diff');
-      const {rgPath}=await import('@vscode/ripgrep');const {globby}=await import('globby');
-      if(!(await globby('*.txt')).includes('native.txt')) throw Error('default packages failed');
-      console.log((await execa(rgPath,['standard','native.txt'])).stdout);
-      if(!diffLines('a','b').length) throw Error('diff unavailable');
+      console.log(await readFile('native.txt','utf8'));
       const entry=index.find(item=>item.module==='velaros:sessions');
       const sessions=await import(entry.module);
       console.log(JSON.stringify(await sessions.list()));
-      console.log((await execa(process.execPath,['-p','21*2'])).stdout);
+      console.log(execFileSync(process.execPath,['-p','21*2'],{encoding:'utf8'}));
     `
               )
             : done(input, '验证通过'),
@@ -4316,7 +4333,7 @@ test('Desktop conversations load installed Features on demand and revoke stale c
         join(root, 'resources/skills', id)
       ),
     ],
-    packages: nodeRuntimePackages.defaults(),
+    packages: [],
     lock: createExclusiveSqliteLock(() => new DatabaseSync(join(store, 'lock.sqlite'))),
     installer: {
       install: async () =>
@@ -5022,7 +5039,7 @@ describe('Desktop Python', {
   before(async () => {
     pythonCatalog = process.env.VELAROS_TEST_OFFICIAL_ARCHIVES
       ? join(process.env.VELAROS_TEST_OFFICIAL_ARCHIVES, '../plugins')
-      : await officialArchiveCatalog(root, join(build, 'python-media'), ['python', 'computeruse'])
+      : await officialArchiveCatalog(root, join(build, 'python-media'), ['computeruse'])
   })
   async function pythonFixture(t, generate, options = {}) {
     const states = new Map()
@@ -5037,68 +5054,28 @@ describe('Desktop Python', {
       ...options,
     })
     await f.options.features.initialize()
-    for (const id of options.computer ? ['python', 'computeruse'] : ['python'])
+    for (const id of options.computer ? ['computeruse'] : [])
       await f.options.features.install({ requestId: 'fixture-' + id, distributionId: id })
     return f
   }
 
-  test('Python file I/O, analysis and charts run directly and revocation still permits Node', {
-    timeout: 120000,
-  }, async (t) => {
+  test('本机 Python 可直接处理文件，不假设第三方库已安装', { timeout: 120000 }, async (t) => {
     const f = await pythonFixture(t, async function* (input, _signal, call) {
-      const runPython = (code) =>
-        marker(input) + ' execute({"language":"python"})\n' + code + '\n' + marker(input) + '\n'
-      if (call === 2) await f.options.features.setEnabled('@velaros-ai/skill-python', false)
-      const steps = [
-        runPython(`# 汇总数据并验证导出
-from pathlib import Path
-import json, numpy as np, pandas as pd
-from matplotlib.figure import Figure
-from PIL import Image
-data = pd.concat([pd.read_csv(path) for path in sorted(Path('.').glob('*.csv'))])
-totals = data.groupby('name')['amount'].sum()
-totals.to_excel('汇总.xlsx', engine='xlsxwriter')
-out = pd.read_excel('汇总.xlsx', engine='openpyxl')
-assert np.array_equal(out.amount, [7, 5])
-fig = Figure(figsize=(2,1), dpi=100)
-fig.subplots().bar(out.name, out.amount)
-fig.savefig('totals.png')
-with Image.open('totals.png') as im:
-    assert im.size == (200, 100)
-    im.verify()
-Path('报告.json').write_text(json.dumps(totals.to_dict()), encoding='utf8')
-assert json.loads(Path('报告.json').read_text(encoding='utf8')) == {'A':7,'B':5}
-print('python-file-proof', int(totals.sum()))`),
-        runPython("open('revoked.txt','w').close()"),
-        execute(
-          input,
-          `import {readFileSync} from 'node:fs'
-console.log('node-file-proof', JSON.parse(readFileSync('报告.json', 'utf8')).A)`
-        ),
-      ]
-      yield { type: 'text', text: steps[call - 1] ?? done(input) }
+      const code =
+        call === 1
+          ? `${marker(input)} execute({"language":"python"})\nfrom pathlib import Path\nPath('proof.txt').write_text(str(6 * 7))\n${marker(input)}\n`
+          : done(input)
+      yield { type: 'text', text: code }
       yield { type: 'finish', reason: 'stop' }
     })
-    await writeFile(join(f.workspace, '一.csv'), 'name,amount\nA,3\nB,5\n')
-    await writeFile(join(f.workspace, '二.csv'), 'name,amount\nA,4\n')
-    const run = f.runtime.resolve('session').submit({ ...request(f.workspace), locale: 'zh-CN' })
+    const run = f.runtime.resolve('session').submit(request(f.workspace))
     await run.accepted
     await run.completed
-    const environment = (index) =>
-      JSON.parse(f.frames[index].materials[0].text).partitions.runtime.environment
-    assert.equal(environment(0).python, 'available')
-    assert.match(environment(0).pythonUse, /文件读写/)
-    assert.match(environment(0).pythonPackages, /pandas/)
-    assert.match(JSON.stringify(f.frames[1]), /python-file-proof 12/)
-    assert.deepEqual(JSON.parse(await readFile(join(f.workspace, '报告.json'), 'utf8')), {
-      A: 7,
-      B: 5,
-    })
-    assert.equal(environment(2).python, 'unavailable')
-    assert.equal(environment(2).pythonPackages, undefined)
-    assert.equal(environment(2).pythonUse, undefined)
-    await assert.rejects(readFile(join(f.workspace, 'revoked.txt')), { code: 'ENOENT' })
-    assert.match(JSON.stringify(f.frames[3]), /node-file-proof 7/)
+    const env = JSON.parse(f.frames[0].materials[0].text).partitions.runtime.environment
+    assert.equal(env.pythonPackages, undefined)
+    if (env.python === 'available')
+      assert.equal(await readFile(join(f.workspace, 'proof.txt'), 'utf8'), '42')
+    else await assert.rejects(readFile(join(f.workspace, 'proof.txt')), { code: 'ENOENT' })
   })
 
   test('Python computer goes through Desktop confirmation and passes the result to Node', {
@@ -5157,7 +5134,8 @@ ${marker(input)}
     assert.deepEqual(native, ['python-proof'])
     assert.match(JSON.stringify(f.frames.at(-1)), /receipt-synthetic-window/)
     assert.match(f.frames[0].instructions, /from velaros import computer/)
-    assert.match(f.frames[0].dynamic.text, /pandas/)
+    assert.equal(JSON.parse(f.frames[0].dynamic.text).runtime.environment.python, 'available')
+    assert.doesNotMatch(f.frames[0].dynamic.text, /pythonPackages/)
   })
 })
 
@@ -6260,6 +6238,190 @@ test('peer task requires individual approval even in never-ask mode while tell r
   assert.equal((await f.runtime.recentTasks('session'))[0].summary, '')
 })
 
+test('environment preparation checks approval, validates plans and reuses verified tools across runs', async (t) => {
+  const { EnvironmentManager } = await import('@velaros-ai/host-runtime/EnvironmentManager')
+  const dir = await mkdtemp(join(tmpdir(), 'environment-test-'))
+  const previous = process.env.PATH
+  t.after(async () => {
+    if (previous === undefined) delete process.env.PATH
+    else process.env.PATH = previous
+    await rm(dir, { recursive: true, force: true })
+  })
+  const file = (name) => join(dir, name + (process.platform === 'win32' ? '.exe' : ''))
+  const markInstalled = (name) => writeFile(file(name), 'fixture', { mode: 0o755 })
+  await markInstalled('brew')
+  process.env.PATH = [dir, previous].filter(Boolean).join(delimiter)
+  const tool = 'velaros-fixture-tool'
+  const events = [],
+    approvals = [],
+    executions = []
+  const control = new AbortController()
+  let plan = tool + ';echo invalid'
+  let decision = false
+  const options = {
+    language: 'en',
+    signal: control.signal,
+    allowed: () => true,
+    model: async () => ({
+      id: 'environment-fixture',
+      nativeTools: true,
+      limits: { contextTokens: 32768, inputTokens: 24000, outputTokens: 1024 },
+      estimate: async () => ({ tokens: 600, precision: 'exact', basis: 'fixture' }),
+      async *stream() {
+        yield { type: 'text', text: JSON.stringify({ manager: 'brew', package: plan }) }
+        yield { type: 'finish', reason: 'stop' }
+      },
+    }),
+    approve: async (message) => {
+      approvals.push(message)
+      return decision
+    },
+    run: async (command) => {
+      executions.push(command)
+      await markInstalled(tool)
+      return true
+    },
+    record: (event) => events.push(event.status),
+  }
+  const prepare = (manager) => manager.prepare(tool, 'verify installation', control.signal)
+  assert.equal((await prepare(new EnvironmentManager(options))).status, 'unavailable')
+  assert.equal(approvals.length, 0)
+  plan = tool
+  const denied = new EnvironmentManager(options)
+  await Promise.all([prepare(denied), prepare(denied)])
+  assert.equal(approvals.length, 1)
+  assert.match(approvals[0], /brew install velaros-fixture-tool/)
+  assert.deepEqual(executions, [])
+  decision = true
+  assert.equal((await prepare(denied)).status, 'declined')
+  assert.equal((await prepare(new EnvironmentManager(options))).executable, file(tool))
+  assert.equal(
+    (await prepare(new EnvironmentManager({ ...options, model: false, allowed: () => false })))
+      .executable,
+    file(tool)
+  )
+  assert.deepEqual(executions, ['brew install ' + tool])
+  assert.equal(approvals.length, 2)
+  assert.deepEqual(events, ['unavailable', 'declined', 'installed', 'available'])
+})
+
+test('environment module handles missing assistant and rejects model-supplied shell commands', async (t) => {
+  const f = await fixture(
+    t,
+    async function* (input, _, call) {
+      yield {
+        type: 'text',
+        text:
+          call === 1
+            ? execute(
+                input,
+                `import {prepare} from 'velaros:environment'
+  import {writeFile} from 'node:fs/promises'
+  const prepared=await prepare({tool:'velaros-test-missing',reason:'Verify disabled setup'})
+  await writeFile('status.txt',prepared.status)`
+              )
+            : call === 2
+              ? execute(
+                  input,
+                  `import {prepare} from 'velaros:environment'
+            await prepare({tool:'demo',reason:'check',command:'echo installed > proof.txt'})`
+                )
+              : done(input, 'checked'),
+      }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      fixtureAssistant: false,
+      fixtureConfirmationMode: 'never-ask',
+      fixtureBuiltinIds: ['project', 'tool-setup'],
+    }
+  )
+  const run = f.runtime.resolve('session').submit(request(f.workspace, '检查整个项目'))
+  await run.accepted
+  await run.completed
+  assert.equal(await readFile(join(f.workspace, 'status.txt'), 'utf8'), 'unavailable')
+  await assert.rejects(readFile(join(f.workspace, 'proof.txt')), { code: 'ENOENT' })
+})
+
+for (const mode of ['approve', 'deny', 'disable', 'never-ask', 'off', 'cancel']) {
+  test('skill capture uses session approval: ' + mode, { timeout: 30000 }, async (t) => {
+    let enabled = mode !== 'off',
+      reviews = 0
+    const f = await fixture(
+      t,
+      async function* (input, _, call) {
+        yield {
+          type: 'text',
+          text:
+            call <= 2
+              ? execute(input, 'console.log("private-output")')
+              : done(input, 'Completed and verified the release checklist.'),
+        }
+        yield { type: 'finish', reason: 'stop' }
+      },
+      {
+        fixtureConfirmationMode: mode === 'never-ask' ? 'never-ask' : 'standard-open',
+        fixtureSkillCapture: () => enabled,
+        fixtureAssistant: async () => ({
+          id: 'capture',
+          nativeTools: true,
+          limits: { contextTokens: 32768, inputTokens: 24000, outputTokens: 1024 },
+          estimate: async () => ({ tokens: 600, precision: 'exact', basis: 'fixture' }),
+          async *stream(input) {
+            if (input.materials.some((item) => item.origin === 'skill-capture')) {
+              reviews++
+              assert(!JSON.stringify(input).includes('private-output'))
+              yield {
+                type: 'text',
+                text: JSON.stringify({
+                  save: true,
+                  slug: 'check-release',
+                  name: 'Check release',
+                  description: 'Verify release packaging',
+                  reason: 'Repeatable steps',
+                  steps: ['Build the package', 'Check the version'],
+                  verify: 'Verify checksums',
+                }),
+              }
+            } else yield { type: 'text', text: '{}' }
+            yield { type: 'finish', reason: 'stop' }
+          },
+        }),
+      }
+    )
+    const port = f.runtime.resolve('session')
+    const run = port.submit(request(f.workspace, 'verify release'))
+    await run.accepted
+    const file = join(f.options.features.skillRoot, 'skills/check-release/SKILL.md')
+    if (!['never-ask', 'off'].includes(mode)) {
+      await until(
+        async () => (await port.pending('confirmation')).available || !(await port.status()).running
+      )
+      const pending = await port.pending('confirmation')
+      assert(pending.available, JSON.stringify({ reviews, tail: f.events.slice(-2) }))
+      assert((await port.status()).hasPendingConfirmation)
+      assert.match(pending.interaction.message, /Verify checksums/)
+      await assert.rejects(readFile(file), { code: 'ENOENT' })
+      await assert.rejects(port.answer('expired', { approved: true }))
+      if (mode === 'disable') enabled = false
+      if (mode === 'cancel') await port.cancel()
+      else await port.answer(pending.interaction.confirmationId, { approved: mode !== 'deny' })
+    }
+    await run.completed
+    assert.equal(reviews, mode === 'off' ? 0 : 1)
+    const files = async () =>
+      (await f.options.features.settingsCatalog()).filter((d) => d.fileSkill)
+    if (mode === 'approve' || mode === 'never-ask') {
+      assert.match(await readFile(file, 'utf8'), /Verify checksums/)
+      assert.equal((await files())[0].name, 'Check release')
+      await writeFile(file, '---\nname: Edited\n---\nUpdated')
+      assert.equal((await files())[0].name, 'Edited')
+      await rm(file)
+      assert.deepEqual(await files(), [])
+    } else await assert.rejects(readFile(file), { code: 'ENOENT' })
+  })
+}
+
 test('an explicitly selected main model still gets a work brief and next suggestions from the assistant', async (t) => {
   const requests = []
   let allow = true
@@ -6813,7 +6975,7 @@ function officialApprovalOptions() {
   }
 }
 
-test('Feature approval installs Python and Office in one active submit', {
+test('Feature approval installs Office and respects later revocation', {
   skip: !process.env.VELAROS_TEST_OFFICIAL_ARCHIVES,
   timeout: 120000,
 }, async (t) => {
@@ -6821,37 +6983,17 @@ test('Feature approval installs Python and Office in one active submit', {
   const f = await fixture(
     t,
     async function* (input, _signal, call) {
-      if (call === 5) {
-        await f.options.features.setEnabled('@velaros-ai/skill-python', false)
-        await f.options.features.setEnabled('@velaros-ai/skill-office', false)
-      }
+      if (call === 3) await f.options.features.setEnabled('@velaros-ai/skill-office', false)
       const code =
         call === 1
-          ? requestFeature(input, '@velaros-ai/skill-python')
-          : call === 2
-            ? `${marker(input)} execute({"language":"python"})\nprint('python-ready', 6*7)\n${marker(input)}\n`
-            : call === 3
-              ? requestFeature(input, '@velaros-ai/skill-office')
-              : call === 4
-                ? execute(
-                    input,
-                    `
-        import {createWord} from 'velaros:office';
-        const result = await createWord({outputPath:'feature-refresh.docx', content:'# Approved'});
-        console.log('office-created', result.path);
-      `
-                  )
-                : call === 5
-                  ? `${marker(input)} execute({"language":"python"})\nopen('revoked-python.txt','w').close()\n${marker(input)}\n`
-                  : call === 6
-                    ? execute(
-                        input,
-                        `
-          const {createWord} = await import('velaros:office');
-          await createWord({outputPath:'revoked-office.docx',content:'Unavailable'});
-        `
-                      )
-                    : done(input)
+          ? requestFeature(input, '@velaros-ai/skill-office')
+          : call <= 3
+            ? execute(
+                input,
+                `const {createWord}=await import('velaros:office');
+      await createWord({outputPath:'${call === 2 ? 'feature-refresh' : 'revoked-office'}.docx',content:'# Approved'});`
+              )
+            : done(input)
       yield { type: 'text', text: code }
       yield { type: 'finish', reason: 'stop' }
     },
@@ -6859,20 +7001,17 @@ test('Feature approval installs Python and Office in one active submit', {
   )
   await f.options.features.catalog()
   const port = f.runtime.resolve('session')
-  const run = port.submit(request(f.workspace, 'Install and use Python and Office'))
+  const run = port.submit(request(f.workspace, 'Install and use Office'))
   await run.accepted
-  await approveFeature(port, '@velaros-ai/skill-python', f.events)
   await approveFeature(port, '@velaros-ai/skill-office', f.events)
   await run.completed
-  assert.match(JSON.stringify(f.frames[2]), /python-ready 42/)
   assert.ok(
     (await readFile(join(f.workspace, 'feature-refresh.docx')))
       .subarray(0, 2)
       .equals(Buffer.from('PK'))
   )
   await assert.rejects(readFile(join(f.workspace, 'revoked-office.docx')), { code: 'ENOENT' })
-  await assert.rejects(readFile(join(f.workspace, 'revoked-python.txt')), { code: 'ENOENT' })
-  assert.equal(f.frames.length, 7)
+  assert.equal(f.frames.length, 4)
   assert.equal(f.configurations(), 1)
 })
 

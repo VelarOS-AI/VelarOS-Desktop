@@ -32,7 +32,7 @@ afterSign: ./scripts/build/releaseSecurity.mjs
 
 # Electron 二进制级加固。Fuses 在签名前写入，后续篡改会破坏操作系统代码签名。
 electronFuses:
-  runAsNode: false
+  runAsNode: true
   enableCookieEncryption: true
   enableNodeOptionsEnvironmentVariable: false
   enableNodeCliInspectArguments: false
@@ -100,6 +100,7 @@ files:
   - "!**/node_modules/@velaros-ai/capabilities/dist/office/utils/{pdf,presentation,preview,word}/**"
   - "!**/node_modules/@velaros-ai/capabilities/dist/office/utils/spreadsheet/{sheet,style}.js"
   # 标准 Agent 环境只需要 Node 运行二进制，编译头文件由项目工具链自己管理。
+  - "!**/node_modules/@vscode/ripgrep*/**"
   - "!node_modules/node-*/include/**"
   # macOS/Linux 的独立 Node 随种子交付；Windows 打包配置排除标准 Node 并生成 Electron 启动器。
   - "!node_modules/node-{bin-darwin-arm64,darwin-x64,linux-x64,linux-arm64}/bin/node"

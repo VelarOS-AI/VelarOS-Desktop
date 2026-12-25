@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "@velaros-ai/skill-tool-gh",
+  "name": "GitHub CLI",
+  "description": "用 gh 跟进 Issue、审查拉取请求和排查 Actions 构建失败。",
+  "version": "1.0.0",
+  "instructions": "SKILL.md",
+  "source": "native",
+  "toolDependencies": [
+    "gh"
+  ],
+  "defaultLocale": "zh-CN",
+  "translations": {
+    "en-US": {
+      "name": "GitHub CLI",
+      "description": "Track issues, review pull requests and check Actions runs with gh."
+    }
+  }
+}

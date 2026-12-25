@@ -1,5 +1,7 @@
 // 用途：准备和核验 Lite/Pro 的首装与核心更新资源，运行环境身份只取决于平台和实际组件。
 import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { createHash } from 'node:crypto'
 import {
   copyFile,
@@ -26,6 +28,7 @@ import {
   nativeTarget,
   officialPlugin,
   pluginIds,
+  proPluginIds,
   writePluginMetadata,
 } from './officialPlugins.mjs'
 import { buildPluginArtifacts, fileSha256 } from './packagePluginArtifacts.mjs'
@@ -33,6 +36,30 @@ import { buildPluginArtifacts, fileSha256 } from './packagePluginArtifacts.mjs'
 const indexName = `manifest-${nativeTarget}.json`
 const readJson = async (file) => JSON.parse(await readFile(file, 'utf8'))
 const writeJson = async (file, value) => writeFile(file, JSON.stringify(value, null, 2) + '\n')
+
+// 由安装目录相对定位 Electron，移动应用后 npm 和脚本仍使用同一解释器。
+export async function preparePosixElectronNode(
+  resources,
+  executable = process.platform === 'darwin' ? 'VelarOS' : 'velaros-desktop'
+) {
+  assert.match(executable, /^[a-zA-Z0-9_-]+$/u)
+  const directory = join(resources, 'electron-node')
+  await mkdir(directory, { recursive: true })
+  const launcher = join(directory, 'node')
+  const target = process.platform === 'darwin' ? 'MacOS/' + executable : executable
+  await writeFile(
+    launcher,
+    '#!/bin/sh\nexport ELECTRON_RUN_AS_NODE=1\nexec "${0%/*}/../../' + target + '" "$@"\n',
+    { mode: 0o755 }
+  )
+  const { stdout } = await promisify(execFile)(launcher, ['-p', 'process.versions.node'], {
+    timeout: 10000,
+  })
+  const node = stdout.trim()
+  assert.match(node, /^\d+\.\d+\.\d+$/u)
+  await writeJson(join(directory, 'runtime.json'), { node })
+  return launcher
+}
 
 export function nodeSeedLocation(platform = process.platform, arch = process.arch) {
   const os = platform === 'win32' ? 'win' : platform
@@ -100,13 +127,6 @@ export async function prepareDesktopResources(
     seed = await seedDescriptor(repository, packages)
     if (!core) {
       const entries = [seed.packages.path]
-      // Windows 复用 Electron Node，种子只交付 npm 和默认包。
-      if (process.platform !== 'win32') {
-        const binary = join(work, seed.node.path)
-        await mkdir(dirname(binary), { recursive: true })
-        await copyFile(join(repository, seed.node.path.slice('app.asar.unpacked/'.length)), binary)
-        entries.unshift(seed.node.path)
-      }
       await archive(
         {
           cwd: work,
@@ -123,10 +143,15 @@ export async function prepareDesktopResources(
     await rm(work, { recursive: true, force: true })
   }
   if (!core && profile === 'pro') {
-    const { plugins } = await buildPlugins(repository, { signMac: signMacFeatures })
+    // 离线打包不构建仅供在线获取的插件，正式发布同时产出完整的独立订阅目录。
+    const built = await buildPlugins(repository, {
+      signMac: signMacFeatures,
+      ids: process.env.VELAROS_OFFLINE_BUILD === '1' ? proPluginIds : pluginIds,
+    })
+    const plugins = Object.fromEntries(proPluginIds.map((id) => [id, built.plugins[id]]))
     const destination = join(features, 'plugin-archives')
     await mkdir(destination)
-    for (const id of pluginIds) {
+    for (const id of proPluginIds) {
       const { file } = plugins[id].platforms[nativeTarget]
       await cp(join(repository, 'artifacts/plugins', file), join(destination, file))
     }
@@ -179,7 +204,7 @@ export async function assertDesktopResources(
     const metadata = join(features, 'plugins', id)
     assert.deepEqual(await readJson(join(metadata, 'plugin.json')), manifest)
     assert.deepEqual(await readdir(metadata), ['plugin.json'])
-    if (!archives) continue
+    if (!archives || !proPluginIds.includes(id)) continue
     const file = `${id}-${nativeTarget}-${manifest.version}.tar.gz`
     const path = join(directory, file)
     expected.push(file)
@@ -199,12 +224,10 @@ export async function assertDesktopResources(
     )
   }
   if (archives) {
-    assert.deepEqual(Object.keys(catalog).sort(), [...pluginIds].sort())
+    assert.deepEqual(Object.keys(catalog).sort(), [...proPluginIds].sort())
     assert.deepEqual((await readdir(directory)).sort(), expected.sort())
-    assert.deepEqual(
-      catalog,
-      (await readJson(join(repository, 'artifacts/plugins', indexName))).plugins
-    )
+    const published = (await readJson(join(repository, 'artifacts/plugins', indexName))).plugins
+    assert.deepEqual(catalog, Object.fromEntries(proPluginIds.map((id) => [id, published[id]])))
   }
   const { id, ...seed } = await readJson(join(resources, 'runtime-seed.json'))
   assert.equal(seed.target, nativeTarget)
@@ -215,12 +238,8 @@ export async function assertDesktopResources(
     try {
       await extract({ file: join(resources, 'runtime-seed.tar.gz'), cwd: work, strict: true })
       const windows = process.platform === 'win32'
-      if (windows)
-        assert.deepEqual(await readdir(work), [seed.packages.path], 'Windows 种子重复携带 Node')
-      const executable = windows
-        ? join(resources, 'electron-node/node.exe')
-        : join(work, seed.node.path)
-      if (!windows) assert.equal(await fileSha256(executable), seed.node.sourceSha256)
+      assert.deepEqual(await readdir(work), [seed.packages.path], '种子重复携带 Node')
+      const executable = join(resources, 'electron-node', windows ? 'node.exe' : 'node')
       assert.deepEqual(
         { ...seed, id },
         await seedDescriptor(repository, join(work, 'node-runtime'))

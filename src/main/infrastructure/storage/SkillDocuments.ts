@@ -1,5 +1,5 @@
 // 按约定目录读取技能摘要。只保留已解析的根与相对入口，调用者不能用模型参数拼接路径。
-import { lstat, open, readdir, realpath } from 'node:fs/promises'
+import { lstat, open, readdir, realpath, mkdir, writeFile, rmdir } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 
 import { JSON_SCHEMA, load } from 'js-yaml'
@@ -152,4 +152,41 @@ export async function indexSkillDocuments(
     }
   }
   return documents
+}
+
+/** 只创建新目录，避免覆盖手工文件或跟随同名链接。 */
+export async function writeNewSkill(
+  root: string,
+  slug: string,
+  markdown: string,
+  allowed: () => boolean,
+  signal: AbortSignal
+) {
+  if (!/^[a-z][a-z0-9-]{1,47}$/u.test(slug) || !allowed()) return false
+  signal.throwIfAborted()
+  const directory = join(await realpath(root), 'skills')
+  await mkdir(directory, { recursive: true, mode: 0o700 })
+  if ((await realpath(directory)) !== directory) return false
+  const folder = join(directory, slug)
+  if (!allowed()) return false
+  signal.throwIfAborted()
+  try {
+    await mkdir(folder, { mode: 0o700 })
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false
+    throw error
+  }
+  let saved = false
+  try {
+    if ((await realpath(folder)) !== folder || !allowed()) return false
+    signal.throwIfAborted()
+    await writeFile(join(folder, 'SKILL.md'), markdown, { flag: 'wx', mode: 0o600 })
+    saved = true
+    return true
+  } finally {
+    if (!saved)
+      await rmdir(folder).catch((error) =>
+        Log.tag('SkillDocuments').debug('保留发生变化的技能目录', error)
+      )
+  }
 }

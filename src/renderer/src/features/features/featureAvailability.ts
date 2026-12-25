@@ -14,8 +14,37 @@ export const DesktopFeatureIds = {
   development: '@velaros-ai/skill-feature-development',
   computer: '@velaros-ai/skill-computeruse',
   markitdown: '@velaros-ai/skill-markitdown',
-  python: '@velaros-ai/skill-python',
+  toolSetup: '@velaros-ai/skill-tool-setup',
 } as const
+
+type FeatureKind = 'skill' | 'tool' | 'extension'
+
+/** 按功能分组，来源、安装状态和授权独立。扩展可能同时附带工具和说明。 */
+export function featureKind(feature: DesktopFeature): FeatureKind {
+  const ui = feature.contributes
+  if (
+    ui ||
+    (feature.builtin &&
+      [
+        DesktopFeatureIds.people,
+        DesktopFeatureIds.tasks,
+        DesktopFeatureIds.memory,
+        DesktopFeatureIds.mcpServer,
+        DesktopFeatureIds.visualization,
+      ].some((id) => id === feature.id))
+  )
+    return 'extension'
+  if (
+    (feature.toolDependencies?.length &&
+      (feature.builtin || feature.id.startsWith('local-tool-'))) ||
+    feature.grants?.length ||
+    (feature.distributionId && !feature.distributionId.startsWith('@')) ||
+    (feature.builtin &&
+      (feature.id === DesktopFeatureIds.project || feature.id === DesktopFeatureIds.feedback))
+  )
+    return 'tool'
+  return 'skill'
+}
 
 export function isFeatureEnabled(feature: DesktopFeature): boolean {
   return feature.installed && feature.enabled !== false

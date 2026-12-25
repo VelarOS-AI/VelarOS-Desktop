@@ -1,3 +1,6 @@
+import { EnvironmentManager } from '@velaros-ai/host-runtime/EnvironmentManager'
+import { commonToolId } from '../../domain/rules/CommonTools'
+import { decideApproval } from './ConversationApproval'
 import { homedir } from 'node:os'
 import { join, parse, resolve } from 'node:path'
 
@@ -47,15 +50,7 @@ import { createCapabilityModule, createRuntime, openSessionControl } from '@vela
 import { createEnvironmentRegistry } from '@velaros-ai/velaros/act/system'
 import type { ContextSourcePort, ContextStorage } from '@velaros-ai/velaros/context'
 import { localContextStorage } from '@velaros-ai/velaros/context/node'
-import {
-  Log,
-  isBoolean,
-  isNonBlankString,
-  isPlainObject,
-  isTrue,
-  stringifyPretty,
-  toNullable,
-} from '@velaros-ai/velaros/core'
+import { Log, stringifyPretty, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { currentPlatform } from '@velaros-ai/velaros/core/platform'
 import type {
@@ -204,26 +199,21 @@ export class WorkspaceSession {
       }
     )
     // 审批选项（危险命令的操作身份与风险）或登录墙的标记随请求交给交互卡；回答是卡上给的 { approved, reason }
-    const requestApproval = async (
-      message: string,
-      signal: AbortSignal,
-      detail?: ToolConfirmationDecisionOptions | typeof LoginConfirmation
-    ): Promise<ApprovalDecision> => {
-      if (!session) throw new AppError('UNAVAILABLE', '会话尚未就绪。')
-      const answer = await session.request('confirmation', message, signal, detail)
-      const approved = isBoolean(answer) ? answer : isPlainObject(answer) && isTrue(answer.approved)
-      const reason = isPlainObject(answer) && isNonBlankString(answer.reason) ? answer.reason : null
-      return { approved, message: approved ? null : reason }
-    }
-    // 登录和跨会话派发始终直接请求用户确认，不继承工具免询问策略。
     const decide = async (
       message: string,
       signal: AbortSignal,
-      detail?: ToolConfirmationDecisionOptions | typeof LoginConfirmation
+      detail?: ToolConfirmationDecisionOptions | typeof LoginConfirmation,
+      requireUser = false
     ): Promise<ApprovalDecision> =>
-      options.confirmationMode === 'never-ask' && detail !== LoginConfirmation
-        ? { approved: true, message: null }
-        : requestApproval(message, signal, detail)
+      decideApproval(
+        options.confirmationMode,
+        signal,
+        async () => {
+          if (!session) throw new AppError('UNAVAILABLE', '会话尚未就绪。')
+          return session.request('confirmation', message, signal, detail)
+        },
+        requireUser || detail === LoginConfirmation
+      )
     const confirm = async (
       message: string,
       signal: AbortSignal,
@@ -292,6 +282,28 @@ export class WorkspaceSession {
           })
         )
       const shell = this.dependencies.shells.host(shellRoot)
+      const environment = new EnvironmentManager({
+        model: options.assistantModel,
+        language: options.locale === 'en-US' ? 'en' : 'zh',
+        signal: options.signal,
+        allowed: (tool) => {
+          options.assertCurrent()
+          const id = commonToolId(tool)
+          return (
+            !!options.allowToolSetup?.() &&
+            !!features?.isEnabled('@velaros-ai/skill-tool-setup') &&
+            (!id || !!features?.isEnabled(id))
+          )
+        },
+        approve: async (message, signal) => (await decide(message, signal)).approved,
+        run: async (command, signal) => {
+          const result = await shell.runCommand(command, { waitForClose: true }, false, signal)
+          if (result.success) await shell.refreshShellEnvironment()
+          return result.success
+        },
+        record: options.onEnvironment,
+      })
+      modules.push(environment.module(options.sessionId))
 
       if (skills && features)
         modules.push(
@@ -324,7 +336,7 @@ export class WorkspaceSession {
             assertCurrent: options.assertCurrent,
             confirm: async (message, signal) => {
               options.assertCurrent()
-              const decision = await requestApproval(message, signal)
+              const decision = await decide(message, signal)
               options.assertCurrent()
               return decision.approved
             },
@@ -442,7 +454,7 @@ export class WorkspaceSession {
               abortSignal: call.signal,
               sessions,
               approveTask: async (message: string, signal: AbortSignal) =>
-                (await requestApproval(message, signal)).approved,
+                (await decide(message, signal, undefined, true)).approved,
             }),
           })
         )
@@ -529,7 +541,7 @@ export class WorkspaceSession {
                 assertCurrent: options.assertCurrent,
                 currentProjects: taskScope.currentProjects,
                 confirm: async (message, signal) =>
-                  (await requestApproval(message, signal)).approved,
+                  (await decide(message, signal, undefined, true)).approved,
               }),
           })
         )

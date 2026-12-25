@@ -1,0 +1,8 @@
+{
+  "name": "@velaros-ai/skill-tool-gws",
+  "version": "1.0.0",
+  "description": "用 Google Workspace CLI 搜索邮件、整理未读消息并起草回复。",
+  "agentSkill": {
+    "instructions": "SKILL.md"
+  }
+}

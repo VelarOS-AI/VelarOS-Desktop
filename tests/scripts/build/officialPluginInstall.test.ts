@@ -17,7 +17,7 @@ import { PluginStore } from '@main/infrastructure/storage/PluginStore'
 const resources = process.env.VELAROS_TEST_PLUGIN_RESOURCES
 const target = `${process.platform}-${process.arch}`
 const windows = process.platform === 'win32'
-for (const id of ['python', 'computeruse', 'office', 'markitdown', 'browser']) {
+for (const id of ['computeruse', 'office', 'browser']) {
   test.skipIf(!resources)(
     `Pro installs the offline ${id} archive into the SkillRegistry`,
     async () => {
@@ -53,16 +53,7 @@ for (const id of ['python', 'computeruse', 'office', 'markitdown', 'browser']) {
         expect(installed.manifest.name).toBe(`@velaros-ai/skill-${id}`)
         expect(installed.manifest.version).toBe(entry.version)
         const runtime = join(installed.directory, 'resources', id, `${id}-${target}`)
-        if (id === 'python' || id === 'markitdown') {
-          const python = join(runtime, 'python', windows ? 'python.exe' : 'bin/python3')
-          const probe =
-            id === 'python'
-              ? 'import numpy, pandas, docx; print(6 * 7)'
-              : 'from io import BytesIO; from markitdown import MarkItDown; print(MarkItDown().convert_stream(BytesIO(b"42"), file_extension=".txt").text_content)'
-          expect(
-            execFileSync(python, ['-IB', '-c', probe], { encoding: 'utf8', timeout: 60000 }).trim()
-          ).toBe('42')
-        } else if (id === 'computeruse') {
+        if (id === 'computeruse') {
           const driver = join(runtime, windows ? 'cua-driver.exe' : 'cua-driver')
           expect(
             execFileSync(driver, ['--version'], { encoding: 'utf8', timeout: 10000 }).trim()

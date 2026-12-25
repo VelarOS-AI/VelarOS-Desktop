@@ -1,0 +1,8 @@
+{
+  "name": "@velaros-ai/skill-tool-setup",
+  "version": "1.0.0",
+  "description": "按需安装和复用本机工具，把验证过的工具用法与工作流程保存为插件。",
+  "agentSkill": {
+    "instructions": "SKILL.md"
+  }
+}

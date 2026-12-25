@@ -1,0 +1,20 @@
+{
+  "@velaros-ai/skill-tool-gh": {
+    "commands": [
+      "gh"
+    ],
+    "url": "https://cli.github.com/"
+  },
+  "@velaros-ai/skill-tool-lark-cli": {
+    "commands": [
+      "lark-cli"
+    ],
+    "url": "https://github.com/larksuite/cli/releases/latest"
+  },
+  "@velaros-ai/skill-tool-gws": {
+    "commands": [
+      "gws"
+    ],
+    "url": "https://github.com/googleworkspace/cli/releases/latest"
+  }
+}

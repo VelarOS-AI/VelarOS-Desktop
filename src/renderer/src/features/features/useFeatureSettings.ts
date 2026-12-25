@@ -49,6 +49,11 @@ export function useFeatureSettings(revealReference?: (id: string) => void) {
       active = false
     }
   }, [catalog.refresh])
+  useEffect(() => {
+    const recheck = () => void catalog.refresh()
+    window.addEventListener('focus', recheck)
+    return () => window.removeEventListener('focus', recheck)
+  }, [catalog.refresh])
   const [busy, setBusy] = useState(false)
   const [installation, setInstallation] = useState<FeatureInstallRequest>()
   const pending = useRef(false)
@@ -110,6 +115,9 @@ export function useFeatureSettings(revealReference?: (id: string) => void) {
   }
   return {
     ...catalog,
+    features: catalog.environment
+      ? catalog.features.filter((item) => item.id !== '@velaros-ai/skill-tool-setup')
+      : catalog.features,
     progressById,
     busy,
     installation,

@@ -19,12 +19,14 @@ export interface AuxiliaryModelSettingsCardProps {
     onSelect: (value: string) => void
   }
   suggestions: AuxiliarySwitch
+  skillCapture: AuxiliarySwitch
 }
 
 /** 下一步建议跟随辅助模型，关闭建议不影响工作简报。 */
 export const AuxiliaryModelSettingsCard = memo(function AuxiliaryModelSettingsCard({
   assistant,
   suggestions,
+  skillCapture,
 }: AuxiliaryModelSettingsCardProps): ReactElement {
   return (
     <SettingsCard data-business-auxiliary-model-settings-card>
@@ -48,17 +50,18 @@ export const AuxiliaryModelSettingsCard = memo(function AuxiliaryModelSettingsCa
           onCheckedChange={assistant.onChange}
         />
       </SettingsRow>
-      {assistant.enabled && (
-        <SettingsRow title={suggestions.label}>
-          <Switch
-            checked={suggestions.enabled}
-            disabled={suggestions.disabled}
-            size="sm"
-            aria-label={suggestions.label}
-            onCheckedChange={suggestions.onChange}
-          />
-        </SettingsRow>
-      )}
+      {assistant.enabled &&
+        [suggestions, skillCapture].map((setting) => (
+          <SettingsRow key={setting.label} title={setting.label}>
+            <Switch
+              checked={setting.enabled}
+              disabled={setting.disabled}
+              size="sm"
+              aria-label={setting.label}
+              onCheckedChange={setting.onChange}
+            />
+          </SettingsRow>
+        ))}
     </SettingsCard>
   )
 })

@@ -1,3 +1,4 @@
+import type { EnvironmentEvent } from '@velaros-ai/host-runtime/EnvironmentManager'
 // 从当前 ScriptAct 追踪提取指标与模型标识；正文、参数、路径和错误文本不进入统计状态。
 import { VelarFeaturesModule } from '@velaros-ai/capabilities/features'
 import type { ActTurnTrace } from '@velaros-ai/velaros/contracts'
@@ -390,6 +391,12 @@ export class ConversationAnalytics {
       steps: [...this.orderedSteps(), { kind: 'run', result: status, ms: Math.round(durationMs) }],
     })
     return this.snapshot
+  }
+  public environment(event: EnvironmentEvent) {
+    this.count(`environment.${event.tool}.${event.status}`)
+    if (event.status === 'failed' || event.status === 'unavailable')
+      this.count(`environment.stage.${event.stage}`)
+    this.measure('environment.ms', event.durationMs)
   }
   private count(name: CounterName): void {
     this.snapshot.counters.set(name, (this.snapshot.counters.get(name) ?? 0) + 1)

@@ -1,3 +1,5 @@
+import { decideApproval } from './ConversationApproval'
+import { captureSkill } from '../services/SkillCapture'
 import { randomUUID } from 'node:crypto'
 import { isAbsolute, join, relative, sep } from 'node:path'
 
@@ -41,6 +43,7 @@ import type { GoalControl, GoalState, TaskPlan } from '@velaros-ai/velaros/contr
 import type { RuntimeNoteRead } from '@velaros-ai/velaros/contracts'
 import {
   assertPresent,
+  waitWithSignal,
   isNotUndefined,
   isPresent,
   isUndefined,
@@ -289,6 +292,14 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       // 交互卡上的回答：按请求身份找到还在等的那一个，转成它认的值交回；交成功了再把回答写上卡
       answer: (requestId, answer) =>
         this.withRequiredSession(sessionId, async (session) => {
+          const run = this.lifecycle.current(sessionId)
+          if (run?.finalConfirmation?.request.id === requestId) {
+            const pending = run.finalConfirmation
+            delete run.finalConfirmation
+            this.interactionBoard(sessionId)?.answer(requestId, answer)
+            pending.resolve(platformAnswer(pending.request, answer))
+            return
+          }
           const request = (await session.inspect()).pending.find((item) => item.id === requestId)
           if (!request)
             throw userFacingError('VALIDATION', '这个请求已经过期。', {
@@ -703,6 +714,10 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     }
   }
 
+  private readonly skillActions = new WeakMap<
+    ActiveConversationRun,
+    Map<string, { operation: string; status: string }>
+  >()
   private readonly analytics = new WeakMap<ActiveConversationRun, ConversationAnalytics>()
 
   private submit(
@@ -1050,6 +1065,18 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       assertCurrent()
       const { provider, ...modelConfiguration } = configured
       const configuration = { ...modelConfiguration, person: toOptional(person) }
+      const root = this.options.features?.skillRoot
+      const allowed = () => {
+        assertCurrent()
+        return (
+          !this.closing &&
+          !this.cancelling &&
+          !this.lifecycle.deleting(request.sessionId) &&
+          !!configuration.allowSkillCapture?.()
+        )
+      }
+      if (root && !sink.unattended && !input.origin && configuration.assistantModel && allowed())
+        this.skillActions.set(run, new Map())
       run.provider = provider
       run.modelId = configuration.model.id
       run.modelLimits = configuration.model.limits
@@ -1205,6 +1232,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       const taskAccess = this.options.featureAccess
       run.handle = await openWorkspace({
         ...configuration,
+        environmentTask: input.text,
+        onEnvironment: (event) => this.analytics.get(run)?.environment(event),
         feedback: this.options.feedback,
         sessionId: request.sessionId,
         features: request.features,
@@ -1443,6 +1472,55 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           : userFacingError('VALIDATION', '会话未接纳本次输入。', {
               key: 'errors.conversation.inputRejected',
             })
+      }
+      const runId = turns.values().next().value
+      const actions = this.skillActions.get(run)
+      if (
+        root &&
+        actions &&
+        runId &&
+        configuration.assistantModel &&
+        !additionalInput &&
+        submittedRef &&
+        run.presentation?.status === 'completed' &&
+        !signal.aborted
+      ) {
+        text.flush()
+        await captureSkill({
+          root,
+          signal,
+          allowed,
+          model: configuration.assistantModel,
+          language: request.locale === 'zh-CN' ? 'zh' : 'en',
+          result: runOutcome(request, run, 'completed', null).answer,
+          actions: [...actions.values()],
+          approve: async (message) =>
+            (
+              await decideApproval(configuration.confirmationMode, signal, async () => {
+                const confirmation = {
+                  id: randomUUID(),
+                  runId,
+                  kind: 'confirmation' as const,
+                  message,
+                }
+                const pending = Promise.withResolvers<unknown>()
+                run.finalConfirmation = { request: confirmation, resolve: pending.resolve }
+                try {
+                  interactions.open(runId, confirmation)
+                  sink.handleExecutionState(awaitingState(runId, confirmation))
+                  return await waitWithSignal(pending.promise, signal)
+                } finally {
+                  delete run.finalConfirmation
+                  if (!signal.aborted)
+                    sink.handleExecutionState({
+                      kind: 'phase',
+                      teamPhase: 'executing',
+                      interactionResolved: true,
+                    })
+                }
+              })
+            ).approved,
+        })
       }
       const allow = configuration.allowAutomaticMemory
       const messageId = request.message.messageId
@@ -1700,6 +1778,26 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     try {
       const trace = await session.trace(turnId)
       run.brief?.trace(trace)
+      const actions = this.skillActions.get(run)
+      if (actions && trace.sessionId === session.id) {
+        for (const execution of trace.executions ?? [])
+          actions.set('exec:' + execution.executionId, {
+            operation: 'exec',
+            status: execution.status,
+          })
+        for (const call of trace.invocations ?? []) {
+          const summary = call.summary
+          if (
+            summary &&
+            /^velaros:[a-z-]+$/u.test(summary.moduleId) &&
+            /^[a-zA-Z0-9_.-]+$/u.test(summary.operation)
+          )
+            actions.set('call:' + call.id, {
+              operation: summary.moduleId + '.' + summary.operation,
+              status: summary.status,
+            })
+        }
+      }
       this.accounting.get(run)?.record(trace)
       this.analytics.get(run)?.record(trace, run.modelLimits, false, run.modelId)
       if (trace.requestSummary) {
@@ -1935,11 +2033,12 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     await this.storage.read(sessionId, authorization.account, authorization.assertCurrent)
     authorization.assertCurrent()
     const run = this.lifecycle.current(sessionId)
-    const pending =
-      (run?.handle
-        ? await this.withActiveHandle(run, (handle) => handle.session.inspect())
-        : undefined
-      )?.pending ?? []
+    const pending = run?.finalConfirmation
+      ? [run.finalConfirmation.request]
+      : ((run?.handle
+          ? await this.withActiveHandle(run, (handle) => handle.session.inspect())
+          : undefined
+        )?.pending ?? [])
     authorization.assertCurrent()
     const hasPendingInput = pending.some((item) => interactionKind(item) === 'input')
     const hasPendingConfirmation = pending.some((item) => interactionKind(item) !== 'input')
@@ -1962,11 +2061,13 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     await this.storage.read(sessionId, authorization.account, authorization.assertCurrent)
     authorization.assertCurrent()
     const run = this.lifecycle.current(sessionId)
-    const request = (
-      run?.handle
-        ? await this.withActiveHandle(run, (handle) => handle.session.inspect())
-        : undefined
-    )?.pending.find((item) => (interactionKind(item) === 'input') === (kind === 'input'))
+    const request =
+      kind === 'confirmation' && run?.finalConfirmation
+        ? run.finalConfirmation.request
+        : (run?.handle
+            ? await this.withActiveHandle(run, (handle) => handle.session.inspect())
+            : undefined
+          )?.pending.find((item) => (interactionKind(item) === 'input') === (kind === 'input'))
     authorization.assertCurrent()
     return request
       ? { available: true, interaction: pendingSnapshot(request) }

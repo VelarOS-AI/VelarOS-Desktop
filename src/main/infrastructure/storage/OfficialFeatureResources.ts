@@ -6,18 +6,20 @@ import { createMarkItDownLocator } from '@velaros-ai/capabilities/office/locator
 import { AppError } from '@velaros-ai/velaros/core/error'
 
 /** 安装校验和会话启动使用同一个原生入口。root 为该安装代次的 resources 目录。 */
-export function officialFeatureExecutable(root: string, id: 'computeruse' | 'python'): string {
-  const target = join(root, id, `${id}-${process.platform}-${process.arch}`)
-  if (id === 'computeruse')
-    return join(target, process.platform === 'win32' ? 'cua-driver.exe' : 'cua-driver')
-  return join(target, 'python', process.platform === 'win32' ? 'python.exe' : 'bin/python3')
+export function computerUseExecutable(root: string): string {
+  return join(
+    root,
+    'computeruse',
+    `computeruse-${process.platform}-${process.arch}`,
+    process.platform === 'win32' ? 'cua-driver.exe' : 'cua-driver'
+  )
 }
 
 export async function verifyOfficialResources(root: string, id: string): Promise<void> {
   if (id === 'markitdown' && !createMarkItDownLocator({ resourceRoots: [root] }).resolve())
     throw new AppError('UNAVAILABLE', 'Feature archive is missing its MarkItDown runtime')
-  if (id === 'computeruse' || id === 'python') {
-    const file = officialFeatureExecutable(root, id)
+  if (id === 'computeruse') {
+    const file = computerUseExecutable(root)
     if (!(await stat(file)).isFile())
       throw new AppError('VALIDATION', 'Missing native Feature program')
     await access(file, process.platform === 'win32' ? constants.R_OK : constants.X_OK)

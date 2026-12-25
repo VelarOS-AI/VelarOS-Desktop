@@ -30,7 +30,6 @@ const OfficialPluginCapabilities: Record<DesktopPluginManifest['runtime'], reado
   computeruse: ['velaros:cua'],
   markitdown: ['velaros:markitdown'],
   office: ['velaros:office'],
-  python: [],
 }
 
 // 仅物化为 node_modules 子目录的名字受宿主文件名约束。Feature 身份只写入清单。

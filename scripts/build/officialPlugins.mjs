@@ -8,7 +8,9 @@ import { assertBilingualFeature } from '../../packages/ipc/src/vendor/feature-co
 import builtinSkills from '../../resources/skills/builtin-directories.json' with { type: 'json' }
 
 export { builtinSkills }
-export const pluginIds = ['browser', 'computeruse', 'markitdown', 'office', 'python']
+export const pluginIds = ['browser', 'computeruse', 'markitdown', 'office']
+// MarkItDown 的独立解释器只随按需安装的插件交付。
+export const proPluginIds = pluginIds.filter((id) => id !== 'markitdown')
 export const nativeTarget = `${process.platform}-${process.arch}`
 
 export function pluginRuntimePath(id, target = nativeTarget) {
@@ -26,7 +28,6 @@ export async function officialPlugin(repository, id) {
   let skill = join(repository, 'resources/skills', id)
   if (id === 'markitdown') skill = join(directory, manifest.skills[0])
   if (id === 'browser') skill = builtinSkillDirectories().find((path) => basename(path) === id)
-  if (id === 'python') skill = join(repository, 'scripts/build/plugin-skills/python')
   assert(skill, `官方 Skill 缺失：${id}`)
   const pkg = JSON.parse(await readFile(join(skill, 'package.json'), 'utf8'))
   assert.equal(pkg.name, `@velaros-ai/skill-${id}`)

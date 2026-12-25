@@ -3,5 +3,9 @@
   "problem-feedback",
   "scheduled-tasks",
   "velaros-feature-development",
-  "visualization"
+  "tool-setup",
+  "visualization",
+  "tool-gh",
+  "tool-lark-cli",
+  "tool-gws"
 ]

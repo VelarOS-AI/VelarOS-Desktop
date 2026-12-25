@@ -4,6 +4,7 @@ import { resolveFeatureText } from '@velaros/ipc/feature-contract'
 import { Log, resourceScorer, waitWithSignal } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
+import { withLocalTools } from '../../infrastructure/storage/LocalTools'
 import type { FeatureRelease } from './FeatureDistributions'
 import type { FeatureService } from './FeatureService'
 
@@ -109,7 +110,7 @@ export class AgentFeatureAccess {
       }
       this.catalogCheck = check
     }
-    const features = await this.features.catalog()
+    const features = await withLocalTools(await this.features.catalog())
     signal.throwIfAborted()
     const score = resourceScorer(query)
     const items = features
@@ -125,6 +126,10 @@ export class AgentFeatureAccess {
             id: feature.id,
             ...text,
             version: feature.version,
+            ...(feature.localTool && {
+              commandDetected: feature.localTool.available,
+              upstream: feature.localTool.url,
+            }),
             status: status === 'enabled' && sessionStatus ? sessionStatus(feature) : status,
           },
         }

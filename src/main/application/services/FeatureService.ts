@@ -1,3 +1,4 @@
+import { environmentTools } from '@velaros-ai/host-runtime/EnvironmentManager'
 import { dirname, join, resolve } from 'node:path'
 
 import type {
@@ -30,6 +31,7 @@ import {
   ScheduledTaskCapability,
   ScheduledTaskFeatureId,
 } from '../../domain/rules/ScheduledTaskCapability'
+import { commonToolId, toolCommand } from '../../domain/rules/CommonTools'
 import { BuiltinDesktopFeatures } from '../../domain/rules/BuiltinDesktopFeatures'
 import { PluginLimits } from '../../domain/rules/PluginRules'
 import type { FeatureActivationPreferences } from '../../infrastructure/storage/FeatureActivationPreferences'
@@ -108,7 +110,8 @@ export class FeatureService {
     distribution: FeatureDistributionSource,
     private readonly people: Pick<PeopleStore, 'removeDefaultFeature'>,
     private readonly templates?: Pick<PersonTemplateStore, 'skills'>,
-    private readonly activation?: FeatureActivationPreferences
+    private readonly activation?: FeatureActivationPreferences,
+    public readonly skillRoot?: string
   ) {
     this.distributions = new FeatureDistributions(archives, distribution)
   }
@@ -319,6 +322,36 @@ export class FeatureService {
         item.contributes?.api?.length &&
         this.isEnabled(item.id)
     )
+  }
+
+  public async fileSkills(signal: AbortSignal): Promise<SkillDocument[]> {
+    return this.skillRoot ? indexSkillDocuments(this.skillRoot, 'global', signal) : []
+  }
+
+  public async settingsCatalog(): Promise<readonly DesktopFeature[]> {
+    const files = await this.fileSkills(this.shutdown.signal)
+    return [
+      ...(await this.catalog()),
+      ...files.map(
+        (doc): DesktopFeature => ({
+          id: doc.id,
+          name: doc.name,
+          description: doc.summary,
+          prompt: doc.path,
+          version: '',
+          source: 'markdown',
+          instructions: doc.path,
+          diagnostics: [],
+          toolDependencies: [],
+          generation: null,
+          installed: true,
+          builtin: false,
+          grants: [],
+          schemaVersion: 1,
+          fileSkill: true,
+        })
+      ),
+    ]
   }
 
   public async catalog(): Promise<readonly DesktopFeature[]> {
@@ -558,9 +591,29 @@ export class FeatureService {
         ? this.archives.catalog().find((item) => item.id === definition.distributionId)
         : undefined
       if (!distributionId || authorRelease) {
-        const previous = (await this.runtime.list()).find(
-          (item) => item.manifest.name === definition.id
-        )
+        const records = await this.runtime.list()
+        const previous = records.find((item) => item.manifest.name === definition.id)
+        if (definition.id.startsWith('local-tool-')) {
+          const [command] = definition.toolDependencies
+          if (
+            !command ||
+            definition.toolDependencies.length !== 1 ||
+            !/^[a-zA-Z0-9][a-zA-Z0-9._+-]*$/u.test(command)
+          )
+            throw new AppError('VALIDATION', 'A local tool needs one command name')
+          if (
+            commonToolId(command) ||
+            environmentTools.some((name) => name === toolCommand(command))
+          )
+            throw new AppError('CONFLICT', 'Reuse the built-in tool card')
+          if (previous) throw new AppError('CONFLICT', 'A saved Feature already uses this ID')
+          for (const record of records) {
+            if (!record.manifest.name.startsWith('local-tool-')) continue
+            const saved = await this.readInstalledFeature(record)
+            if (saved.toolDependencies.some((name) => toolCommand(name) === toolCommand(command)))
+              throw new AppError('CONFLICT', 'A saved tool already uses this command')
+          }
+        }
         if (previous && !previous.builtin) {
           if (
             (await readFeatureOrigin(previous.directory)).source !==
@@ -757,9 +810,7 @@ export class FeatureService {
     const preferences = this.activation
     if (!preferences || preferences.profile !== 'pro') return
     const seeds = this.archives.seeds()
-    // 先处理 Python 以缩短首次运行的等待。归档顺序不参与身份或依赖解析。
-    const ids = ['python', ...Object.keys(seeds).filter((id) => id !== 'python')]
-    for (const id of ids) {
+    for (const id of Object.keys(seeds)) {
       if (this.disposed) return
       if (!seeds[id] || !preferences.needsSeed(id)) continue
       try {
@@ -809,6 +860,7 @@ export class FeatureService {
     templateId?: string
   ): Promise<SessionFeatureHost> {
     const documents = templateId ? [...(await this.personalSkills(templateId, signal))] : []
+    documents.push(...(await this.fileSkills(signal)))
     for (const root of projects)
       documents.push(...(await indexSkillDocuments(root, 'project', signal)))
     const generations = new Set(session.catalog.map((record) => record.generation))

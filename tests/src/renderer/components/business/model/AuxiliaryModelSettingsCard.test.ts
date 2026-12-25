@@ -24,6 +24,7 @@ function renderAssistant(enabled: boolean) {
         options: [{ value: 'follow', label: '跟随主模型' }],
         onSelect: () => {},
       },
+      skillCapture: { ...toggle, label: '自动沉淀技能' },
       suggestions: { ...toggle, label: '下一步建议' },
     })
   )
@@ -32,11 +33,12 @@ function renderAssistant(enabled: boolean) {
 void test('one model picker serves the assistant and its optional features', () => {
   const enabled = renderAssistant(true)
   assert.equal(enabled.match(/data-slot="select-trigger"/g)?.length, 1)
-  assert.equal(enabled.match(/data-slot="switch"/g)?.length, 2)
+  assert.equal(enabled.match(/data-slot="switch"/g)?.length, 3)
   assert.match(enabled, /跟随主模型/)
   assert.match(enabled, /下一步建议/)
+  assert.match(enabled, /自动沉淀技能/)
   assert.doesNotMatch(enabled, /翻译思考过程|保存项目约定|自动保存/)
   const disabled = renderAssistant(false)
-  assert.doesNotMatch(disabled, /select-trigger|下一步建议/)
+  assert.doesNotMatch(disabled, /select-trigger|下一步建议|自动沉淀技能/)
   assert.equal(disabled.match(/data-slot="switch"/g)?.length, 1)
 })

@@ -213,6 +213,9 @@ void test('context management follows each chat by default and resolves an overr
   assert.equal(authorized.allowNextSuggestions?.(), true)
   systemConfig.auxiliaryModel.nextSuggestions = false
   assert.equal(authorized.allowNextSuggestions?.(), false)
+  assert.equal(authorized.allowSkillCapture?.(), true)
+  systemConfig.auxiliaryModel.skillCapture = false
+  assert.equal(authorized.allowSkillCapture?.(), false)
   assert.equal(authorized.allowAutomaticMemory?.(), true)
   assert.equal(authorized.allowBrief?.(), true)
   systemConfig.auxiliaryModel.enabled = false

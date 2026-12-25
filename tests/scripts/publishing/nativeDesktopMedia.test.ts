@@ -41,7 +41,7 @@ async function unpackResources(archive: string, target: string): Promise<string>
   const mac = process.platform === 'darwin'
   const member = mac ? 'VelarOS.app/Contents/Resources' : 'resources'
   const tar = mac ? '/usr/bin/tar' : join(process.env.SystemRoot!, 'System32', 'tar.exe')
-  execFileSync(tar, mac ? ['-xf', archive, member] : ['-xf', archive], options)
+  execFileSync(tar, ['-xf', archive], options)
   return join(target, member)
 }
 
@@ -75,7 +75,7 @@ async function verifyUpgrade(
   assert.equal(openDesktopFeaturePreferences(data, full).profile, profile)
   const before = await openStandardNodeRuntime(full, data)
   assert(before.ready && (await before.canReuse(seed.id)))
-  const identity = await stat(before.executable, { bigint: true })
+  assert(before.usesEmbeddedNode)
   const packages = await stat(join(before.packagesDirectory!, 'manifest.json'), { bigint: true })
 
   const initial = registry(full, data, before.version)
@@ -91,13 +91,11 @@ async function verifyUpgrade(
   assert.equal(openDesktopFeaturePreferences(data, core).profile, profile)
   const after = await openStandardNodeRuntime(core, data)
   assert(after.ready && (await after.canReuse(seed.id)))
-  if (process.platform === 'win32') {
-    assert(before.usesEmbeddedNode && after.usesEmbeddedNode)
-    assert.equal(after.executable, join(core, 'electron-node/node.exe'))
-  } else {
-    assert.equal(after.executable, before.executable)
-    assert.equal((await stat(after.executable, { bigint: true })).ino, identity.ino)
-  }
+  assert(after.usesEmbeddedNode)
+  assert.equal(
+    after.executable,
+    join(core, 'electron-node', process.platform === 'win32' ? 'node.exe' : 'node')
+  )
   assert.equal(
     (await stat(join(after.packagesDirectory!, 'manifest.json'), { bigint: true })).ino,
     packages.ino

@@ -62,7 +62,7 @@ async function fixture() {
 test('官方目录独立展示双语用途，不改写归档的 Skill 说明或版本', async () => {
   const { store } = await fixture()
   const catalog = store.catalog()
-  expect(catalog.find((item) => item.id === 'python')?.description).toContain('读写文件')
+  expect(catalog.map((item) => item.id)).toEqual(['browser', 'computeruse', 'markitdown', 'office'])
   for (const entry of catalog) {
     const original = store.manifest(resolve('resources/plugins', entry.id))
     expect(entry.description.trim()).toBeTruthy()

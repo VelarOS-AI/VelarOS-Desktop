@@ -191,7 +191,10 @@ test('the real builder matcher retains shared runtime dependencies and excludes 
     ['@velaros-ai/capabilities/dist/office/impl/operations/OfficeDocumentOperations.js', false],
     ['@velaros-ai/capabilities/dist/office/impl/operations/OfficeMarkdownOperations.js', true],
     ...officeDependencyGraph(root).exclusive.map((name) => [`${name}/package.json`, false]),
-    ...[...officeDependencyGraph(root).host].map((name) => [`${name}/package.json`, true]),
+    ...[...officeDependencyGraph(root).host].map((name) => [
+      `${name}/package.json`,
+      !name.startsWith('@vscode/ripgrep'),
+    ]),
     ['node-bin-darwin-arm64/bin/node', false],
     ['node-linux-x64/bin/node', false],
     ['node-win-x64/bin/node.exe', true],
@@ -211,7 +214,7 @@ test('the real builder matcher retains shared runtime dependencies and excludes 
     assert.equal(windows.electronFuses.enableNodeOptionsEnvironmentVariable, true)
     assert.equal(windows.electronFuses.enableNodeCliInspectArguments, false)
   }
-  assert.equal(config.electronFuses.runAsNode, false)
+  assert.equal(config.electronFuses.runAsNode, true)
 })
 
 test('pairs two complete fallback downloads with the same verified core and separate macOS attestations', async (t) => {

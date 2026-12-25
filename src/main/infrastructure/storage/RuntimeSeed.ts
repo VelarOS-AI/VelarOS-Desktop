@@ -61,7 +61,6 @@ export async function readRuntimeSeed(resources: string): Promise<RuntimeSeed> {
 export async function readPackagedElectronNode(
   resources: string
 ): Promise<Nullable<{ executable: string; version: string }>> {
-  if (process.platform !== 'win32') return null
   const directory = join(resources, 'electron-node')
   const metadata: unknown = await readFile(join(directory, 'runtime.json'), 'utf8').then(
     (content) => JSON.parse(content),
@@ -71,7 +70,7 @@ export async function readPackagedElectronNode(
     }
   )
   if (metadata === null) return null
-  const executable = join(directory, 'node.exe')
+  const executable = join(directory, process.platform === 'win32' ? 'node.exe' : 'node')
   if (
     !isPlainObject(metadata) ||
     !isNonBlankString(metadata.node) ||

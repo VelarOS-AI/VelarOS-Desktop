@@ -8,6 +8,12 @@
   @apply min-w-0 gap-4;
   container: feature-catalog / inline-size;
 }
+.category {
+  @apply mb-2.5 mt-1 flex items-baseline gap-2 text-sm font-semibold;
+}
+.category span {
+  @apply text-xs font-normal tabular-nums text-muted-foreground;
+}
 .toolbar,
 .filters,
 .filters button,

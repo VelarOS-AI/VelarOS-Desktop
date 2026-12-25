@@ -12,7 +12,10 @@ import { FilesIcon } from '@phosphor-icons/react/dist/csr/Files'
 import { CubeIcon } from '@phosphor-icons/react/dist/csr/Cube'
 import { CursorClickIcon } from '@phosphor-icons/react/dist/csr/CursorClick'
 import { MarkdownLogoIcon } from '@phosphor-icons/react/dist/csr/MarkdownLogo'
-import { FilePyIcon } from '@phosphor-icons/react/dist/csr/FilePy'
+import { GithubLogoIcon } from '@phosphor-icons/react/dist/csr/GithubLogo'
+import { PaperPlaneTiltIcon } from '@phosphor-icons/react/dist/csr/PaperPlaneTilt'
+import { EnvelopeSimpleIcon } from '@phosphor-icons/react/dist/csr/EnvelopeSimple'
+import { WrenchIcon } from '@phosphor-icons/react/dist/csr/Wrench'
 import { TerminalWindowIcon } from '@phosphor-icons/react/dist/csr/TerminalWindow'
 import { FileMdIcon } from '@phosphor-icons/react/dist/csr/FileMd'
 import { PuzzlePieceIcon } from '@phosphor-icons/react/dist/csr/PuzzlePiece'
@@ -36,7 +39,10 @@ const officialIcons: ReadonlyMap<string, IconStyle> = new Map<string, IconStyle>
   [DesktopFeatureIds.development, [CubeIcon, 'text-indigo-600']],
   [DesktopFeatureIds.computer, [CursorClickIcon, 'text-violet-600']],
   [DesktopFeatureIds.markitdown, [MarkdownLogoIcon, 'text-slate-600']],
-  [DesktopFeatureIds.python, [FilePyIcon, 'text-blue-700']],
+  ['@velaros-ai/skill-tool-gh', [GithubLogoIcon, 'text-slate-800']],
+  ['@velaros-ai/skill-tool-lark-cli', [PaperPlaneTiltIcon, 'text-cyan-600']],
+  ['@velaros-ai/skill-tool-gws', [EnvelopeSimpleIcon, 'text-red-600']],
+  [DesktopFeatureIds.toolSetup, [WrenchIcon, 'text-blue-700']],
 ])
 
 function iconStyle(feature: DesktopFeature): IconStyle {

@@ -1,6 +1,6 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { officialFeatureExecutable } from '../../infrastructure/storage/OfficialFeatureResources'
+import { computerUseExecutable } from '../../infrastructure/storage/OfficialFeatureResources'
 
 import { IpcChannel } from '@velaros/ipc'
 import { nativeImage } from 'electron'
@@ -134,7 +134,7 @@ export function assembleConversation(deps: {
     computer: new ComputerControl(() => {
       const root = deps.features.resourceRoot('computeruse')
       if (!root) throw new AppError('UNAVAILABLE', 'Computer Use Feature is unavailable')
-      return createCuaDriver(officialFeatureExecutable(root, 'computeruse'))
+      return createCuaDriver(computerUseExecutable(root))
     }, showComputerOverlay),
     mediaCatalog: createConversationMediaCatalog({
       readSystem: () => deps.configService.systemConfig,

@@ -197,7 +197,8 @@ class MainComposition {
           )
         },
       },
-      featurePreferences
+      featurePreferences,
+      dataRoot
     )
     const featureAccess: BuiltinFeatureAccess = new BuiltinFeatureAccess(features)
     const browserService = assembleBrowser({
@@ -342,7 +343,9 @@ class MainComposition {
         featurePreferences.profile,
         () =>
           featurePreferences.hasInstallationProfile &&
-          pluginStore.catalog().every(({ id }) => !featurePreferences.needsSeed(id))
+          pluginStore
+            .catalog()
+            .every(({ id }) => id === 'markitdown' || !featurePreferences.needsSeed(id))
       ),
       configService,
       chatService,

@@ -9,6 +9,7 @@ import { test } from 'node:test'
 
 import {
   assertDesktopResources,
+  preparePosixElectronNode,
   prepareDesktopResources,
 } from '../../../scripts/build/desktopResources.mjs'
 import {
@@ -123,7 +124,7 @@ function runPackagedElectron(executable, directory) {
   })
 }
 
-test('packaged ASAR script runtime works with RunAsNode disabled and native standard libraries', {
+test('packaged ASAR script runtime works with Electron Node and native standard libraries', {
   skip: process.platform !== 'darwin',
   timeout: 120_000,
 }, async () => {
@@ -198,7 +199,8 @@ process.stdout.write('SCRIPT_PACKAGED_LIBS_VERIFIED\\n')
 const { createNodeCodeRunner } = await import('@velaros-ai/velaros/script')
 const runtime = await openStandardNodeRuntime(process.resourcesPath, process.env.VELAROS_SCRIPT_TEST_DATA)
 assert(runtime.ready)
-assert(runtime.executable.startsWith(join(process.env.VELAROS_SCRIPT_TEST_DATA, 'runtime-seeds') + '/'))
+assert.equal(runtime.executable,join(process.resourcesPath, 'electron-node/node'))
+assert.equal(runtime.version,process.versions.node)
 const nodeOptions = {
   cwd:process.env.VELAROS_SCRIPT_TEST_DATA,
   directory:process.env.VELAROS_SCRIPT_TEST_DATA+'/runs',
@@ -240,6 +242,7 @@ await import('./script-process-main.mjs')
     const resources = join(appPath, 'Contents/Resources')
     await rm(join(resources, 'default_app.asar'), { force: true })
     const archivePath = join(resources, 'app.asar')
+    await preparePosixElectronNode(resources, 'ScriptRuntimeSmoke')
     const seed = await prepareDesktopResources(repository, resources, 'lite')
     await assertDesktopResources(resources, repository, 'lite', { expectedSeedId: seed.id })
     const asar = builderRequire('@electron/asar')
@@ -256,12 +259,12 @@ await import('./script-process-main.mjs')
     )
     await flipFuses(appPath, {
       version: FuseVersion.V1,
-      [FuseV1Options.RunAsNode]: false,
+      [FuseV1Options.RunAsNode]: true,
       [FuseV1Options.OnlyLoadAppFromAsar]: true,
       resetAdHocDarwinSignature: true,
     })
     const fuses = await getCurrentFuseWire(appPath)
-    assert.equal(fuses[FuseV1Options.RunAsNode], 48)
+    assert.equal(fuses[FuseV1Options.RunAsNode], 49)
     assert.equal(fuses[FuseV1Options.OnlyLoadAppFromAsar], 49)
 
     const result = await runPackagedElectron(executable, directory)
@@ -283,7 +286,7 @@ await import('./script-process-main.mjs')
         'timeout',
         'abort-before-run',
         'abort-running',
-        'execa-file-and-fork-import',
+        'node-file-and-fork-import',
       ]
     )
     assert.ok(report.cases.every((entry) => entry.released))

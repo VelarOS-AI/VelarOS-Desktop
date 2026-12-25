@@ -9,6 +9,7 @@ import { rendererIpc } from '@/ipc'
 import { hasEnabledFeature } from './featureAvailability'
 
 interface CatalogSnapshot {
+  readonly environment?: DesktopFeatureCatalog['environment']
   readonly profile?: DesktopFeatureCatalog['profile']
   readonly features: DesktopFeatureCatalog['features']
   readonly status: 'loading' | 'ready' | 'failed'

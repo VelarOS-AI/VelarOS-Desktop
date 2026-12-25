@@ -1,3 +1,5 @@
+import { useI18n } from '@/i18n/core/I18nContext'
+import { useEnvironmentSettings } from '@/hooks/settings/useEnvironmentSettings'
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/dist/csr/ArrowSquareOut'
 import type { ReactElement } from 'react'
 
@@ -19,7 +21,8 @@ import { PrimaryColorPicker } from './PrimaryColorPicker'
  */
 export function PreferencesSettingsSection(): ReactElement {
   const settings = usePreferencesSettings()
-
+  const { t } = useI18n()
+  const { environment, setup, updating, setEnvironment } = useEnvironmentSettings()
   return (
     <SettingsSection title={settings.title}>
       <SettingsCard>
@@ -64,6 +67,48 @@ export function PreferencesSettingsSection(): ReactElement {
         </SettingsRow>
       </SettingsCard>
 
+      {environment && setup && (
+        <SettingsSection
+          title={t('settings.environmentTitle')}
+          description={t('settings.environmentHint')}
+        >
+          <SettingsCard aria-label={t('settings.environmentTitle')}>
+            <SettingsRow
+              title={t('settings.environmentAuto')}
+              description={t('settings.environmentApproval')}
+            >
+              <Switch
+                aria-label={t('settings.environmentAuto')}
+                checked={setup.enabled !== false}
+                disabled={updating}
+                onCheckedChange={(value) => void setEnvironment(value)}
+              />
+            </SettingsRow>
+            {environment.map(({ tool, available }) => (
+              <SettingsRow
+                key={tool}
+                title={
+                  tool === 'python3'
+                    ? 'Python'
+                    : tool === 'brew'
+                      ? 'Homebrew'
+                      : tool === 'rg'
+                        ? 'ripgrep'
+                        : tool
+                }
+              >
+                {t(
+                  available
+                    ? 'settings.environmentReady'
+                    : tool === 'brew'
+                      ? 'settings.environmentMissing'
+                      : 'settings.environmentDemand'
+                )}
+              </SettingsRow>
+            ))}
+          </SettingsCard>
+        </SettingsSection>
+      )}
       <SettingsSection title={settings.advancedRuntime.title} data-settings-advanced-runtime>
         <AppConfigStatus status={settings.configStatus} />
         <SettingsCard aria-label={settings.advancedRuntime.title}>

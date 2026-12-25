@@ -15,7 +15,7 @@ export const PluginManifestSchema = z
     name: z.string().min(1).max(128),
     description: z.string().max(1024),
     ...featureLocalizationFields,
-    runtime: z.enum(['browser', 'computeruse', 'markitdown', 'office', 'python']),
+    runtime: z.enum(['browser', 'computeruse', 'markitdown', 'office']),
     skills: z
       .array(z.string().regex(/^skills\/[a-z][a-z0-9-]*$/u))
       .min(1)

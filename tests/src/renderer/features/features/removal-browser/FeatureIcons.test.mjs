@@ -73,6 +73,15 @@ test('官方能力分别使用专属图标，安装后保持一致，导出位�
             )
           )
       await publish(catalog)
+      for (const [kind, name, id] of [
+        ['skill', '技能', '@velaros-ai/skill-tool-setup'],
+        ['tool', '工具', '@velaros-ai/skill-browser'],
+        ['extension', '扩展', 'people'],
+      ]) {
+        const category = page.locator(`[data-feature-kind="${kind}"]`)
+        await category.getByRole('heading', { name: new RegExp('^' + name) }).waitFor()
+        assert.equal(await category.locator(`[data-plugin-id="${id}"]`).count(), 1)
+      }
       await page.evaluate(() => document.fonts.ready)
       await page.getByRole('group', { name: '插件', exact: true }).waitFor()
       await page
@@ -85,13 +94,13 @@ test('官方能力分别使用专属图标，安装后保持一致，导出位�
         .waitFor()
       await page.getByText('插件开发', { exact: true }).waitFor()
       const search = page.getByLabel('搜索名称、用途或来源')
-      await search.fill('Python')
+      await search.fill('工具与技能管理')
       await page.locator('[data-plugin-id="people"]').waitFor({ state: 'detached' })
       await page.evaluate(() => window.featureRemovalProof.guidePlugin())
       await page.locator('[data-plugin-id="people"]').waitFor()
       await page.evaluate(() => window.featureRemovalProof.leavePlugin())
       await page.locator('[data-plugin-id="people"]').waitFor({ state: 'detached' })
-      assert.equal(await search.inputValue(), 'Python')
+      assert.equal(await search.inputValue(), '工具与技能管理')
       await search.fill('')
       await page.locator('[data-plugin-id="people"]').waitFor()
       const before = await icons()

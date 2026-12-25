@@ -12,11 +12,15 @@ import type {
 export type { FeatureSelection } from '@velaros-ai/capabilities/features/contracts'
 export type FeatureDefinition = RuntimeDefinition & LocalizedFeatureText
 export interface DesktopFeatureCatalog {
+  readonly environment?: readonly { tool: string; available: boolean }[]
   readonly profile: 'lite' | 'pro'
   readonly features: readonly DesktopFeature[]
 }
 
 export interface DesktopFeature extends FeatureSummary, LocalizedFeatureText {
+  readonly fileSkill?: boolean
+  /** 仅设置页展示本机命令是否可找到，不授予调用或下载权限。 */
+  readonly localTool?: { readonly available: boolean; readonly url: string }
   /** 缺席表示沿用 v1 Skill 自身的会话加载规则。 */
   readonly enabled?: boolean
   readonly delivery?: 'builtin' | 'external'

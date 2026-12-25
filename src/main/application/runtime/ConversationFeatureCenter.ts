@@ -26,8 +26,8 @@ export const featureCenterWorkflow: WorkflowProvider = ({ language }) => [
     use: { module: AgentFeatureCenterCapability.specifier, operation: 'search' },
     guidance:
       language === 'zh'
-        ? '用任务关键词搜索 Feature 中心。ready 可直接使用；对匹配的 available、disabled 或 enabled 条目调用 request，写明用途。只有返回 ready 才继续。next-run 需要新一轮主任务，不要重复申请。尊重拒绝。'
-        : 'Search the Feature center using task keywords. Use a ready match directly. Call request for an available, disabled or enabled match with a task-specific reason. Continue only on ready. For next-run, start a new main task instead of retrying. Respect a decline.',
+        ? '按任务搜索插件。工具缺失时直接用 velaros:environment.prepare({tool,reason}) 交给辅助模型，成功后继续任务。仅登记新工具。停用的插件用 request 申请启用。尊重拒绝。'
+        : 'Search by task. Delegate missing tools to velaros:environment.prepare({tool,reason}). Continue on success. Register only new tools. Request disabled Features. Respect declines.',
   },
 ]
 

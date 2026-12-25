@@ -41,6 +41,7 @@ void describe('统一辅助模型', () => {
       provider: '',
       model: '',
       nextSuggestions: true,
+      skillCapture: true,
     })
   })
 
@@ -50,6 +51,7 @@ void describe('统一辅助模型', () => {
       model: 'context-small',
       enabled: false,
       nextSuggestions: true,
+      skillCapture: true,
     }
     assert.deepEqual(
       normalize({ system: { auxiliaryModel } }).system.auxiliaryModel,

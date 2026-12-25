@@ -66,6 +66,7 @@ export function FeatureImportControls({
 }
 
 const transfers = {
+  download: { icon: DownloadSimpleIcon, label: 'settings.featureToolDownload' },
   install: { icon: DownloadSimpleIcon, label: 'settings.featureInstall' },
   update: { icon: ArrowsClockwiseIcon, label: 'settings.featureUpdate' },
   export: { icon: ExportIcon, label: 'settings.featureExport' },

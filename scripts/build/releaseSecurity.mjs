@@ -12,7 +12,11 @@ import { resolveGeneratedPath } from '../generatedPaths.mjs'
 import { assertNoOfficeExecutionInAsar } from './officeDependencyGraph.mjs'
 import { assertExternalEsmArchive } from './externalEsmArchive.mjs'
 import { desktopProfile } from './desktopProfile.mjs'
-import { assertDesktopResources, nodeSeedLocation } from './desktopResources.mjs'
+import {
+  assertDesktopResources,
+  nodeSeedLocation,
+  preparePosixElectronNode,
+} from './desktopResources.mjs'
 import { builtinSkills } from './officialPlugins.mjs'
 import prepareWindowsUpdater from './prepareWindowsUpdater.mjs'
 import {
@@ -33,7 +37,7 @@ const requiredMacProvisioningProfilePath =
   'resources/packaging/VelarOS_Developer_ID.provisionprofile'
 const macProvisioningProfileMinimumValidityMs = 30 * 24 * 60 * 60 * 1000
 const requiredFuseValues = new Map([
-  [0, 48], // RunAsNode: disabled
+  [0, 49], // RunAsNode: Electron 提供脚本解释器
   [1, 49], // EnableCookieEncryption: enabled
   [2, 48], // EnableNodeOptionsEnvironmentVariable: disabled
   [3, 48], // EnableNodeCliInspectArguments: disabled
@@ -330,7 +334,7 @@ async function verifyProductionBuild(root = repoRoot) {
     throw new Error('electron-builder 26 的 identity 不得包含 Developer ID Application: 前缀')
   }
   for (const requiredPolicy of [
-    'runAsNode: false',
+    'runAsNode: true',
     'enableNodeOptionsEnvironmentVariable: false',
     'enableNodeCliInspectArguments: false',
     'enableEmbeddedAsarIntegrityValidation: true',
@@ -528,6 +532,7 @@ async function afterPack(context) {
   if (context.electronPlatformName === 'darwin') await assertMacBundleIdentity(context)
   await prepareWindowsUpdater(context, { core, embedded: windows })
   const resourcesDirectory = context.packager.getResourcesDir(context.appOutDir)
+  if (!windows) await preparePosixElectronNode(resourcesDirectory)
   if (windows) {
     const launcher = await buildWindowsElectronNodeLauncher(
       context.packager.info.projectDir,

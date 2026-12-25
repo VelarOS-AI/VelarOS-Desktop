@@ -26,6 +26,8 @@ import { createSkillRegistry, createSkillSession } from '@velaros-ai/capabilitie
 import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
 
 import { assertBilingualFeature, resolveFeatureText } from '@velaros/ipc/feature-contract'
+import { withLocalTools } from '../../../../../src/main/infrastructure/storage/LocalTools'
+import { writeNewSkill } from '../../../../../src/main/infrastructure/storage/SkillDocuments'
 import { AgentFeatureAccess } from '../../../../../src/main/application/services/AgentFeatureAccess'
 import { FeatureService } from '../../../../../src/main/application/services/FeatureService'
 import { FeatureActivationPreferences } from '../../../../../src/main/infrastructure/storage/FeatureActivationPreferences'
@@ -122,7 +124,8 @@ async function fixture(
             },
           }
         : undefined,
-      profile ? new FeatureActivationPreferences(paths.activation, profile) : undefined
+      profile ? new FeatureActivationPreferences(paths.activation, profile) : undefined,
+      root
     )
   const service = createService()
   const source = join(root, 'source')
@@ -1295,7 +1298,7 @@ test('Lite 本机引导无需网络；内置开关落盘且重装另一种规格
       .filter((item) => !item.installed)
       .map((item) => item.distributionId)
       .sort()
-  ).toEqual(['browser', 'computeruse', 'markitdown', 'office', 'python'])
+  ).toEqual(['browser', 'computeruse', 'markitdown', 'office'])
   await f.service.setEnabled('scheduled-tasks', true)
   expect(
     (await f.createService().catalog()).find((item) => item.id === 'scheduled-tasks')?.enabled
@@ -1726,6 +1729,92 @@ test('内置定时任务的 UI 和真实代理包共用一条目录记录与启�
     await expect(registry.assertGranted(id, record.generation, operation)).rejects.toMatchObject({
       code: 'PERMISSION',
     })
+  } finally {
+    await session.release()
+  }
+})
+
+test('业务工具卡片只探测可执行文件，保留环境工具标识，不复用其他插件的依赖', async () => {
+  const ids = ['gh', 'lark-cli', 'gws']
+  const f = await fixture(
+    undefined,
+    'lite',
+    ids.map((id) => resolve('resources/skills/tool-' + id))
+  )
+  await f.service.initialize()
+  const cards = (await f.service.catalog()).filter((item) =>
+    item.id.startsWith('@velaros-ai/skill-tool-')
+  )
+  expect(cards).toHaveLength(3)
+  const access = new AgentFeatureAccess(f.service, 'zh-CN', async () => false)
+  const { items } = await access.search('gws', 8, new AbortController().signal, () => 'ready')
+  const gmail = items.find((item) => item.id.endsWith('-tool-gws'))
+  expect(gmail?.status).toBe('ready')
+  expect(typeof gmail?.commandDetected).toBe('boolean')
+  expect(gmail?.upstream).toBe('https://github.com/googleworkspace/cli/releases/latest')
+  for (const card of await withLocalTools(cards, [f.root]))
+    expect(card.localTool?.available).toBe(false)
+  for (const command of ['gh', 'rg', 'lark-cli', 'gws', 'python3'])
+    await writeFile(join(f.root, command + (process.platform === 'win32' ? '.exe' : '')), 'fake', {
+      mode: 0o755,
+    })
+  for (const card of await withLocalTools(cards, [f.root])) {
+    expect(card.localTool?.available).toBe(true)
+    expect(card.localTool?.url.startsWith('https://')).toBe(true)
+    expect(JSON.stringify(card.localTool)).not.toContain(f.root)
+  }
+  const signal = new AbortController().signal
+  const session = await createSkillSession({ registry: f.registry })
+  try {
+    const host = f.service.host(f.root, session)
+    const helper = await import(resolve('resources/skills/tool-setup/register-tool.mjs'))
+    const tool = {
+      slug: 'my-python',
+      name: 'Example',
+      description: 'Check JSON',
+      instructions: 'Read JSON',
+      command: 'python3.exe',
+    }
+    for (const command of [tool.command, 'py.exe', 'ripgrep', 'rg', 'python']) {
+      await expect(helper.registerTool(host, { ...tool, command })).rejects.toThrow(
+        'Managed by execution environment'
+      )
+    }
+    expect((await helper.registerTool(host, { ...tool, command: 'gh.exe' })).id).toBe(
+      '@velaros-ai/skill-tool-gh'
+    )
+    const created = await helper.registerTool(
+      {
+        list: () => host.list(),
+        validate: (input: { path: string }) => host.validate(input, signal),
+        install: (input: { path: string }) => host.install(input, signal),
+      },
+      { ...tool, slug: 'example', command: 'example' }
+    )
+    expect(created.id).toBe('local-tool-example')
+    expect(created.toolDependencies).toEqual(['example'])
+  } finally {
+    await session.release()
+  }
+})
+
+test('技能文件只新建，禁止覆盖和目录跳转，下轮发现、加载和删除均按文件生效', async () => {
+  const f = await fixture()
+  const signal = new AbortController().signal
+  const write = (slug: string) => writeNewSkill(f.root, slug, '# Check results', () => true, signal)
+  expect(await write('../outside')).toBe(false)
+  expect(await write('check')).toBe(true)
+  expect(await write('check')).toBe(false)
+  const session = await createSkillSession({ registry: f.registry })
+  try {
+    const open = () => f.service.sessionHost(f.root, session, [], [], signal)
+    const host = await open()
+    const [saved] = await host.discover(signal)
+    expect(saved!.summary).toContain('Check results')
+    await writeFile(join(f.root, 'skills/check/SKILL.md'), '# Updated')
+    expect((await host.load({ id: saved!.id }, signal)).instructions).toBe('# Updated')
+    await rm(join(f.root, 'skills/check/SKILL.md'))
+    expect(await (await open()).discover(signal)).toEqual([])
   } finally {
     await session.release()
   }

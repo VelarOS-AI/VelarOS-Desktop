@@ -1,4 +1,4 @@
-// 用途：为独立 Node 复制默认 npm 环境，并核验发行资源的完整性与实际可用性。
+// 用途：为 Electron 的 Node 准备 npm，并核验发行资源的完整性与实际可用性。
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { copyFile, cp, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { promisify } from 'node:util'
 
-import { NodeDefaultPackages } from '@velaros-ai/velaros/script'
+// Desktop 只交付 npm，任务依赖由 Agent 在使用时准备。
+const NodeDefaultPackages = []
 
 import { canonicalJson } from '../publishing/canonicalJson.mjs'
 import {
@@ -32,7 +33,7 @@ export async function prepareNodeRuntimePackages(
   // Apple notarization checks native binaries even when nested in the seed archive.
   const manifestPath = join(destination, 'manifest.json')
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
-  assert((await signMacDistributionBinaries(destination)) > 0, 'macOS 首装种子未找到原生可执行文件')
+  await signMacDistributionBinaries(destination)
   const executables = []
   const files = await inventory(destination, destination, executables)
   await writeFile(
@@ -104,17 +105,11 @@ async function probeNodeRuntimePackages(directory, executable, manifest) {
       '-e',
       `
     import assert from 'node:assert/strict';
-    import {execa} from 'execa';import {rgPath} from '@vscode/ripgrep';
-    import {globby} from 'globby';import {diffLines} from 'diff';
     import {readFile} from 'node:fs/promises';
     assert.equal(JSON.parse(await readFile('package.json','utf8')).type,'module');
-    for (const name of ['yaml','fs-extra','cheerio','csv-parse','csv-stringify','lodash-es','date-fns','p-limit','jszip','zod','typescript','ts-morph']) {
+    for (const name of ['execa','@vscode/ripgrep','globby','diff','yaml','fs-extra','cheerio','csv-parse','csv-stringify','lodash-es','date-fns','p-limit','jszip','zod','typescript','ts-morph']) {
       await assert.rejects(import(name),{code:'ERR_MODULE_NOT_FOUND'},name);
     }
-    assert((await globby('package.json')).includes('package.json'));
-    await assert.rejects(globby('{'.repeat(4000)+'a,b'+'}'.repeat(4000)),/maximum depth/);
-    assert(diffLines('a','b').some(part=>part.added));
-    assert.match((await execa(rgPath,['--version'])).stdout,/ripgrep/);
     console.log('NODE_DEFAULT_PACKAGES_VERIFIED');
   `,
     ],

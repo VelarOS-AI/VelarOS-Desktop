@@ -1,3 +1,4 @@
+import type { EnvironmentEvent } from '@velaros-ai/host-runtime/EnvironmentManager'
 import type { SessionBriefRunApi } from '@velaros-ai/velaros'
 import type { ChatSendRequest, Person } from '@velaros/ipc'
 import type {
@@ -35,7 +36,7 @@ import type { MemoryBinding } from './MemoryTypes'
 export type ConversationHostInstructionOptions = Pick<
   ChatSendRequest,
   'locale' | 'executionModes'
-> & {}
+> & { toolSetup?: boolean; environmentTask?: string }
 /** 当前模型驱动。 */
 type ConversationModel = ModelDriver
 /** 模型驱动声明的窗口上限。 */
@@ -135,6 +136,9 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   showAgentEvent?: VelarosAgentsOptions['onEvent']
   model: ConversationModel
   routeKey?: string
+  environmentTask?: string
+  onEnvironment?: (event: EnvironmentEvent) => void
+  allowToolSetup?: () => boolean
   assistantModel?: false | ((signal: AbortSignal) => Promise<ModelDriver>)
   /** 当前发送使用的协议；省略跟随 Runtime 默认。 */
   toolProtocol?: 'tools' | 'text'
@@ -164,11 +168,17 @@ export interface ConversationWorkspaceHandle extends ConversationControlHandle {
 export type ConversationRunConfiguration =
   | (Pick<
       ConversationWorkspaceOptions,
-      'model' | 'routeKey' | 'assistantModel' | 'confirmationMode' | 'toolProtocol'
+      | 'model'
+      | 'routeKey'
+      | 'allowToolSetup'
+      | 'assistantModel'
+      | 'confirmationMode'
+      | 'toolProtocol'
     > & {
       provider: string
       allowBrief?: () => boolean
       allowNextSuggestions?: () => boolean
+      allowSkillCapture?: () => boolean
       allowAutomaticMemory?: () => boolean
       memoryModel?: (signal: AbortSignal) => Promise<ModelDriver>
     })
@@ -188,6 +198,11 @@ export interface ConversationRunOutcome {
 /** 单次运行的资源及当前展示快照。 */
 export interface ActiveConversationRun {
   brief?: SessionBriefRunApi
+  /** Platform 的执行流结束后，宿主收尾阶段仍复用同一张确认卡和回答通道。 */
+  finalConfirmation?: {
+    request: Extract<ConversationSessionEvent, { type: 'interaction' }>['request']
+    resolve(value: unknown): void
+  }
   /** 本轮句柄实际使用的私有执行存储身份，选定后不再改变。 */
   contextId?: string
   /** 准入时核验的不可变人员快照，整个运行及其能力装配共用。 */

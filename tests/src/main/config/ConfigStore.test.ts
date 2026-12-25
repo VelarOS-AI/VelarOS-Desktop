@@ -77,7 +77,7 @@ void test('writing a normalized read never re-enters the model catalog normaliza
 void test('auxiliary switches survive disk reloads independently of model overrides and each other', (t) => {
   const f = fixture(t)
   const service = createConfigService(f.store, createTestModelProviderCollection())
-  for (const feature of ['nextSuggestions', 'enabled'] as const) {
+  for (const feature of ['nextSuggestions', 'skillCapture', 'enabled'] as const) {
     for (const enabled of [false, true]) {
       const system = service.systemConfig
       system.auxiliaryModel = {
@@ -100,6 +100,7 @@ void test('legacy translation settings do not affect current auxiliary settings 
     provider: 'openai',
     model: 'shared',
     nextSuggestions: false,
+    skillCapture: true,
   }
   writeFileSync(
     f.filePath,

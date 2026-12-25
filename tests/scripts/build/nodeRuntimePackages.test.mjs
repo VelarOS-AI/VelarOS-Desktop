@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-import { NodeDefaultPackages } from '@velaros-ai/velaros/script'
 import { inventory } from '@velaros-ai/host-build/nodeRuntime'
 
 import { installedPackage } from '../../../scripts/build/externalEsmArchive.mjs'
@@ -16,12 +15,7 @@ import {
 
 async function seedPackages(directory, signedBytes, resource = 'original') {
   await mkdir(directory, { recursive: true })
-  const packages = Object.fromEntries(NodeDefaultPackages.map((name) => [name, '1.0.0']))
-  for (const [name, version] of Object.entries(packages)) {
-    const folder = join(directory, 'node_modules', name)
-    await mkdir(folder, { recursive: true })
-    await writeFile(join(folder, 'package.json'), JSON.stringify({ name, version }))
-  }
+  const packages = {}
   const binary = join(directory, 'rg')
   await writeFile(binary, signedBytes, { mode: 0o755 })
   await writeFile(join(directory, 'resource.txt'), resource)
@@ -96,7 +90,7 @@ test('resource integrity rejects changed, missing and extra bytes before launchi
   await writeFile(
     join(root, 'manifest.json'),
     JSON.stringify({
-      packages: Object.fromEntries(NodeDefaultPackages.map((name) => [name, 'fixture'])),
+      packages: {},
       files: { 'artifact.js': createHash('sha256').update('original').digest('hex') },
     })
   )

@@ -2,7 +2,7 @@
 
 VelarOS 是一个桌面 Agent 应用。你可以在会话中处理本地文件、编写代码和运行项目命令。启用相应的 Feature 后，还可以操作浏览器、生成办公文档、创建人员和安排定时任务。
 
-**Lite** 内置聊天、项目、Node/npm 与功能中心，按需安装或启用其他能力。**Pro** 在同一应用中预置官方功能包，适合希望首次使用 Python、Office 等能力时即可从本机准备的用户。两种首装共用更新和用户数据。功能清单、导入导出与开发接口见 [Feature 指南](./docs/features.md)。
+**Lite** 内置聊天、项目、Node/npm 与功能中心，按需安装或启用其他能力。**Pro** 在同一应用中预置官方功能包，可离线准备 Office、浏览器和电脑操作。两个版本都优先复用本机 Python、rg、gh、lark-cli 和 gws，缺失时再按需安装。两种首装共用更新和用户数据。功能清单、导入导出与开发接口见 [Feature 指南](./docs/features.md)。
 
 Desktop 负责界面、会话与本地存储、账号和模型配置；Agent 执行由 [VelarOS Platform](https://github.com/VelarOS-AI/VelarOS-Platform) 提供，界面组件由 [VelarOS UI](https://github.com/VelarOS-AI/VelarOS-UI) 提供。
 

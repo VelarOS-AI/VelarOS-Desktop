@@ -7,7 +7,7 @@ export interface DesktopPluginManifest extends LocalizedFeatureText {
   readonly schemaVersion: 1
   readonly id: string
   readonly version: string
-  readonly runtime: 'browser' | 'computeruse' | 'markitdown' | 'office' | 'python'
+  readonly runtime: 'browser' | 'computeruse' | 'markitdown' | 'office'
   readonly skills: readonly string[]
   readonly permissions: readonly PluginPermissionId[]
 }

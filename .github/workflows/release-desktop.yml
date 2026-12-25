@@ -165,7 +165,10 @@ jobs:
         with:
           name: desktop-features-${{ matrix.target }}
           path: |
-            artifacts/plugins/*.tar.gz
+            artifacts/plugins/browser-*.tar.gz
+            artifacts/plugins/computeruse-*.tar.gz
+            artifacts/plugins/markitdown-*.tar.gz
+            artifacts/plugins/office-*.tar.gz
             artifacts/plugins/manifest-*.json
           if-no-files-found: error
           compression-level: 0

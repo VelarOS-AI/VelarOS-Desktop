@@ -450,3 +450,14 @@ test('协作和独立运行按实际用量分别抽样，未知用量不作为�
   expect(result.measurements.get('team.tokens')?.total).toBe(17)
   expect(result.measurements.has('solo.tokens')).toBe(false)
 })
+
+test('环境成功与任务失败分别记录', () => {
+  const state = new ConversationAnalytics()
+  state.environment({ tool: 'rg', status: 'installed', stage: 'verification', durationMs: 46 })
+  state.environment({ tool: 'python', status: 'failed', stage: 'download', durationMs: 12 })
+  const result = state.finish('failed', 100)
+  expect(result.counters.get('environment.rg.installed')).toBe(1)
+  expect(result.counters.get('environment.stage.download')).toBe(1)
+  expect(result.counters.get('runs.failed')).toBe(1)
+  expect(result.measurements.get('environment.ms')).toEqual({ count: 2, total: 58, maximum: 46 })
+})

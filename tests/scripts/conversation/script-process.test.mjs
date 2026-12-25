@@ -106,14 +106,14 @@ test('Electron uses bundled Node for programs, host packages and process cleanup
         'timeout',
         'abort-before-run',
         'abort-running',
-        'execa-file-and-fork-import',
+        'node-file-and-fork-import',
       ]
     )
     assert.ok(report.cases.every((entry) => entry.released))
     assert.ok(
       report.cases
         .filter((entry) => entry.name !== 'abort-before-run')
-        .every((entry) => entry.processes === (entry.name === 'execa-file-and-fork-import' ? 2 : 1))
+        .every((entry) => entry.processes === (entry.name === 'node-file-and-fork-import' ? 2 : 1))
     )
     assert.equal(report.cases.find((entry) => entry.name === 'abort-before-run').processes, 0)
   } finally {
@@ -175,7 +175,7 @@ test('Electron Node mode carries capability preloads into child scripts and runs
     })
     assert.equal(result.timedOut, false, result.output)
     assert.equal(result.code, 0, result.output)
-    assert.match(result.output, /SCRIPT_PROCESS_VERIFIED .*execa-file-and-fork-import/u)
+    assert.match(result.output, /SCRIPT_PROCESS_VERIFIED .*node-file-and-fork-import/u)
     assert.match(result.output, /NPM_LIFECYCLE_NODE_VERIFIED/u)
   } finally {
     await rm(directory, { recursive: true, force: true })

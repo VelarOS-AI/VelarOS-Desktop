@@ -130,6 +130,7 @@ void test('one auxiliary model is normalized for every background task', () => {
     model: 'small',
     enabled: true,
     nextSuggestions: true,
+    skillCapture: true,
   })
 })
 

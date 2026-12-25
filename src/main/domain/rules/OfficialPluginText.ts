@@ -18,10 +18,6 @@ const descriptions = {
     zh: '制作 Word 文档、Excel 表格和演示文稿，阅读或编辑 PDF。',
     en: 'Create Word, Excel and PowerPoint files, and read or edit PDFs.',
   },
-  python: {
-    zh: '用 Python 批量读写文件、分析表格、绘制图表或处理图片。',
-    en: 'Use Python to read and write files in batches, analyze tables, plot charts or process images.',
-  },
 } satisfies Record<DesktopPluginManifest['runtime'], { zh: string; en: string }>
 
 export function officialPluginText(manifest: DesktopPluginManifest): DesktopPluginManifest {
