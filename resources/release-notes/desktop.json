@@ -3,6 +3,36 @@
   "product": "VelarOS",
   "releases": [
     {
+      "version": "0.3.50",
+      "releasedAt": "2026-12-25",
+      "title": {
+        "zh": "能力中心、本机 MCP 与会话调试",
+        "en": "Feature Center, local MCP, and conversation debugging"
+      },
+      "added": {
+        "zh": [
+          "能力中心用独立的图标和用途说明区分官方能力，统一安装、启用和导出入口。",
+          "本机 MCP 服务支持按客户端授予能力，授权可在设置中管理。",
+          "会话调试侧栏可以按运行定位问题回合，并筛选相关日志。"
+        ],
+        "en": [
+          "Feature Center distinguishes official features with individual icons and descriptions and aligns the install, enable, and export actions.",
+          "The local MCP service supports per-client grants that you can manage in Settings.",
+          "The conversation debug sidebar lets you find a turn by run and filter its logs."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "Python 文件和数据处理工具会根据当前会话的安装状态提供。",
+          "停用对应能力后，设置中会隐藏成员记忆和 MCP 任务授权入口。"
+        ],
+        "en": [
+          "Python tools for files and data reflect the current session’s installation state.",
+          "Settings hide member memory and MCP task grants when their associated features are disabled."
+        ]
+      }
+    },
+    {
       "version": "0.3.49",
       "releasedAt": "2026-12-25",
       "title": {
