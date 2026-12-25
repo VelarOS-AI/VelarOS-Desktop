@@ -19,6 +19,8 @@ import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { useI18n } from '@/i18n/core/I18nContext'
 import { rendererIpc } from '@/ipc'
 import styles from '@/styles/features/FeatureSettingsSection.module.css'
+import { hasEnabledFeature } from './featureAvailability'
+import { useFeatureCatalog } from './useFeatureCatalog'
 
 function ResourceField({
   resource,
@@ -107,6 +109,12 @@ function GrantForm({
   onCancel(): void
 }): ReactElement {
   const { t, locale } = useI18n()
+  const { features } = useFeatureCatalog()
+  const operations = catalog.operations.filter(({ feature }) =>
+    hasEnabledFeature(features, feature)
+  )
+  const activeScopes = new Set(operations.map(({ scope }) => scope))
+  const activeResources = new Set(operations.map(({ resource }) => resource))
   const [appId, setAppId] = useState(app?.appId ?? '')
   const [name, setName] = useState(app?.name ?? '')
   const [scopes, setScopes] = useState<PublicApiScope[]>([...(app?.scopes ?? [])])
@@ -122,8 +130,21 @@ function GrantForm({
         onSubmit({
           appId: appId.trim(),
           name: name.trim(),
-          scopes,
-          ...(resourcesEdited ? { resources } : {}),
+          // 停用仅冻结既有授权，隐藏前的未保存勾选不能随其他权限提交。
+          scopes: [
+            ...scopes.filter((scope) => activeScopes.has(scope)),
+            ...(app?.scopes ?? []).filter((scope) => !activeScopes.has(scope)),
+          ],
+          ...(resourcesEdited
+            ? {
+                resources: {
+                  ...app?.resources,
+                  ...Object.fromEntries(
+                    Object.entries(resources).filter(([key]) => activeResources.has(key))
+                  ),
+                },
+              }
+            : {}),
         })
       }}
     >
@@ -150,7 +171,7 @@ function GrantForm({
         </label>
         <fieldset>
           <legend>{t('publicApi.scopes')}</legend>
-          {catalog.operations.map(({ scope, label }) => (
+          {operations.map(({ scope, label }) => (
             <label key={scope}>
               <input
                 type="checkbox"
@@ -167,20 +188,22 @@ function GrantForm({
             </label>
           ))}
         </fieldset>
-        {catalog.resources.map((resource) => (
-          <ResourceField
-            key={resource.key}
-            resource={resource}
-            value={resources[resource.key] ?? []}
-            change={(selection) => {
-              setResources((previous) => ({
-                ...previous,
-                [resource.key]: selection,
-              }))
-              setResourcesEdited(true)
-            }}
-          />
-        ))}
+        {catalog.resources
+          .filter(({ key }) => activeResources.has(key))
+          .map((resource) => (
+            <ResourceField
+              key={resource.key}
+              resource={resource}
+              value={resources[resource.key] ?? []}
+              change={(selection) => {
+                setResources((previous) => ({
+                  ...previous,
+                  [resource.key]: selection,
+                }))
+                setResourcesEdited(true)
+              }}
+            />
+          ))}
         {duplicate && <p role="alert">{t('publicApi.duplicate')}</p>}
         <div className={styles.grantActions}>
           <Button type="submit" size="sm" disabled={duplicate || !appId.trim() || !name.trim()}>

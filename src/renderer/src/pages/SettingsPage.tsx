@@ -62,7 +62,7 @@ const sectionIcons = {
 function renderSettingsTab(
   tab: SettingsTab,
   providerCardRef: RefObject<Nullable<HTMLDivElement>>,
-  browserEnabled: boolean
+  { browserEnabled, peopleEnabled }: { browserEnabled: boolean; peopleEnabled: boolean }
 ): ReactElement {
   switch (tab) {
     case 'preferences':
@@ -79,7 +79,7 @@ function renderSettingsTab(
     case 'features':
       return <FeatureSettingsSection />
     case 'memory':
-      return <MemorySettingsSection />
+      return <MemorySettingsSection peopleEnabled={peopleEnabled} />
   }
 }
 
@@ -94,6 +94,7 @@ function SettingsPage({
   const { t } = useI18n()
   const catalog = useFeatureCatalog()
   const browserEnabled = hasEnabledFeature(catalog.features, DesktopFeatureIds.browser)
+  const peopleEnabled = hasEnabledFeature(catalog.features, DesktopFeatureIds.people)
   const memoryEnabled = hasEnabledFeature(catalog.features, DesktopFeatureIds.memory)
   const tabs = SettingsTabRouteDefinitions.filter(
     ({ value }) => value !== 'memory' || memoryEnabled
@@ -222,7 +223,10 @@ function SettingsPage({
               >
                 {activeTab === value && (
                   <Suspense fallback={null}>
-                    {renderSettingsTab(value, model.providerCardRef, browserEnabled)}
+                    {renderSettingsTab(value, model.providerCardRef, {
+                      browserEnabled,
+                      peopleEnabled,
+                    })}
                   </Suspense>
                 )}
               </RenderErrorBoundary>

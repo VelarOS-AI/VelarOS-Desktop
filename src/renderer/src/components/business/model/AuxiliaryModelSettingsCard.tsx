@@ -21,7 +21,7 @@ export interface AuxiliaryModelSettingsCardProps {
   suggestions: AuxiliarySwitch
 }
 
-/** 所有后台任务共用一个模型，下一步建议可单独关闭。 */
+/** 下一步建议跟随辅助模型，关闭建议不影响工作简报。 */
 export const AuxiliaryModelSettingsCard = memo(function AuxiliaryModelSettingsCard({
   assistant,
   suggestions,

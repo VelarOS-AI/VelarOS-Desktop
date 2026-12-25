@@ -22,7 +22,7 @@ Desktop 作为 MCP 服务端运行。本机的 Agent 或其他 MCP 客户端可�
 | `velaros_pause_task` | `tasks:pause` | `{"id":"任务 UUID"}`，暂停授权计划，重复暂停保持相同状态 |
 | `velaros_invoke_feature` | `feature-operations:invoke` | `{"id":"已授权操作 ID","input":{...}}`，在隔离环境中运行受控作者包声明的纯操作。无参数操作传 `null` 作为 `input` |
 
-计划任务读取与暂停分别授权，还需选定任务 ID 或显式允许现有和未来的全部计划。停用定时任务时，两个工具都会从工具列表中消失。作者操作需逐项授权。客户端可通过 `velaros_capabilities` 读取相应 `options[].id`，直接使用其值即可。作者包重装或升级后需要重新选择操作。
+计划任务读取与暂停分别授权，还需选定任务 ID 或显式允许现有和未来的全部计划。停用定时任务时，两个工具都会从工具列表和授权编辑器中消失。现有授权可查看或撤销，编辑其他权限不会改变停用项的授权。作者操作需逐项授权。客户端可通过 `velaros_capabilities` 读取相应 `options[].id`，直接使用其值即可。作者包重装或升级后需要重新选择操作。
 
 下面是完成初始化后，客户端发送的 [MCP 工具调用](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) 示例。
 

@@ -36,9 +36,10 @@ const ProviderRows = [
   },
 ] as const
 
-export function MemorySettingsSection(): ReactElement {
+export function MemorySettingsSection({ peopleEnabled }: { peopleEnabled: boolean }): ReactElement {
   const { t } = useI18n()
   const memory = useMemorySettings()
+  const rows = ProviderRows.filter(({ key }) => key === 'userProvider' || peopleEnabled)
   const [apiKeyDraft, setApiKeyDraft] = useState(memory.apiKey)
   const [apiKeyStatus, setApiKeyStatus] = useState<'idle' | 'verifying' | 'verified' | 'failed'>(
     'idle'
@@ -76,11 +77,11 @@ export function MemorySettingsSection(): ReactElement {
       <SettingsSection
         className={cx('settings')}
         title={t('settings.memoryTitle')}
-        description={t('people.memorySettings.description')}
+        description={peopleEnabled ? t('people.memorySettings.description') : undefined}
       >
         <SettingsCard data-tour-id="memory-settings-options">
           <AppConfigStatus status={memory.configStatus} showSaving={false} />
-          {ProviderRows.map(({ key, title, hint }) => (
+          {rows.map(({ key, title, hint }) => (
             <SettingsRow key={key} title={t(title)} description={t(hint)}>
               <SegmentedControl<MemoryProviderId>
                 ariaLabel={t(title)}
@@ -114,7 +115,7 @@ export function MemorySettingsSection(): ReactElement {
               />
             </SettingsRow>
           ))}
-          {(memory.provider === 'mem0' || memory.userProvider === 'mem0') && (
+          {rows.some(({ key }) => memory[key] === 'mem0') && (
             <SettingsRow
               title={t('people.memorySettings.apiKey')}
               description={t('people.memorySettings.apiKeyHint')}

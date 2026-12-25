@@ -64,8 +64,8 @@ window.memoryProof = {
     root ??= createRoot(document.getElementById('root'))
     flushSync(() =>
       root.render(
-        surface === 'settings' ? (
-          <MemorySettingsSection />
+        surface === 'settings' || surface === 'personalSettings' ? (
+          <MemorySettingsSection peopleEnabled={surface === 'settings'} />
         ) : (
           <MemoryPanel
             key={surface}

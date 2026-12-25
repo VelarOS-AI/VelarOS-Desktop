@@ -93,7 +93,13 @@ test('Feature switches and local API grants follow the live catalog and signed-i
         resources: { 'feature-operations': [choice.id] },
       }
       const resources = { ...app.resources, 'scheduled-tasks': 'all' }
-      const list = (enabled) => complete('list', { features: [{ ...feature, enabled }] })
+      const list = (enabled, tasksEnabled = true) =>
+        complete('list', {
+          features: [
+            { ...feature, enabled },
+            { ...feature, id: 'scheduled-tasks', name: 'Scheduled tasks', enabled: tasksEnabled },
+          ],
+        })
       const detail = () => button('View details for MCP Server').click()
       const manage = () => button('Manage app access').click()
       const add = () => button('Authorize application').click()
@@ -186,6 +192,31 @@ test('Feature switches and local API grants follow the live catalog and signed-i
         appId: app.appId,
         scopes: app.scopes,
       })
+      await add()
+      await page.getByLabel('Application ID', { exact: true }).fill('new-client')
+      await page.getByLabel('Application name').fill('New')
+      const taskAccess = page.getByLabel('Read tasks', { exact: true })
+      await taskAccess.check()
+      await tasks.getByLabel('All current and future items').check()
+      await action('changed', { kind: 'activation', id: 'scheduled-tasks', enabled: false })
+      await tasks.waitFor({ state: 'detached' })
+      await list(true, false)
+      assert.equal(await taskAccess.count(), 0)
+      await page.getByLabel('Invoke operation', { exact: true }).check()
+      await button('Issue token').click()
+      assert.deepEqual(await complete('api-issue', { failure: 'fixture' }), {
+        appId: 'new-client',
+        name: 'New',
+        scopes: ['feature-operations:invoke'],
+        resources: {},
+      })
+      await button('Cancel').click()
+      await button('Edit permissions').click()
+      assert.equal(await tasks.count(), 0)
+      await button('Save').click()
+      const retained = await complete('api-scopes', { data: { ...app, resources } })
+      assert.deepEqual(retained.scopes.sort(), [...app.scopes].sort())
+      assert.equal(retained.resources, undefined)
       await button('Rotate token').click()
       await action('changeAccount', 'account-b')
       assert.deepEqual(await complete('api-issue', { data: { app, token: 'late-old-account' } }), {
