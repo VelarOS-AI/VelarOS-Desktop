@@ -1,7 +1,7 @@
 {
   "name": "@velaros-ai/skill-problem-feedback",
   "version": "1.0.0",
-  "description": "整理 VelarOS 产品问题，收集脱敏诊断并经确认提交官方反馈。",
+  "description": "整理遇到的问题和脱敏日志，经你确认后提交给 VelarOS 团队。",
   "agentSkill": {
     "instructions": "SKILL.md",
     "hostCapabilities": [

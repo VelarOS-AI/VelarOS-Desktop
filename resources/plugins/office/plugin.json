@@ -3,7 +3,7 @@
   "id": "office",
   "version": "1.2.0",
   "name": "文档工具",
-  "description": "创建和预览 Word、PowerPoint、Excel，读取和编辑 PDF。",
+  "description": "制作 Word 文档、Excel 表格和演示文稿，阅读或编辑 PDF。",
   "runtime": "office",
   "skills": [
     "skills/office"
@@ -13,7 +13,7 @@
   "translations": {
     "en-US": {
       "name": "Office",
-      "description": "Create and preview Word, PowerPoint, and Excel documents, and read and edit PDFs."
+      "description": "Create Word, Excel and PowerPoint files, and read or edit PDFs."
     }
   }
 }

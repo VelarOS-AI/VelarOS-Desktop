@@ -138,7 +138,7 @@ test('Feature cards open versioned details and keep uninstall consent tied to th
       await capture('feature-list.png')
       const converter = cards.filter({ has: page.getByRole('heading', { name: 'MarkItDown' }) })
       const remoteInstall = await next('install', () =>
-        converter.getByRole('button', { name: 'Install', exact: true }).click()
+        converter.getByRole('button', { name: 'Install MarkItDown', exact: true }).click()
       )
       const progress = converter.getByRole('button', { name: 'Installing…', exact: true })
       await progress.waitFor()
@@ -385,7 +385,7 @@ test('中文能力库展示内置、导入和分发来源，待处理筛选可�
       await office.waitFor({ state: 'hidden' })
       await page.getByRole('button', { name: /待处理/ }).click()
       assert.equal(await card.count(), 2)
-      await page.getByRole('button', { name: '更新', exact: true }).click()
+      await page.getByRole('button', { name: '更新“MarkItDown”', exact: true }).click()
       const requests = await page.evaluate(() => window.featureRemovalProof.snapshot().requests)
       assert.equal(requests.at(-1).input.distributionId, 'markitdown')
       assert.deepEqual(errors, [])
@@ -430,7 +430,7 @@ test('download cards use transferred bytes and recover concurrent downloads afte
         page.getByRole('article').filter({ has: page.getByRole('heading', { name, exact: true }) })
       const office = card('office'),
         speech = card('speech')
-      await office.getByRole('button', { name: 'Install', exact: true }).click()
+      await office.getByRole('button', { name: 'Install office', exact: true }).click()
       const current = progress('@velaros-ai/skill-office', 'downloading', 240, 1000)
       const unknown = progress('@velaros-ai/skill-speech', 'downloading', 75)
       await call('progress', current)
@@ -451,7 +451,7 @@ test('download cards use transferred bytes and recover concurrent downloads afte
       await office.getByText('Downloaded 240 B / 1000 B · 24%').waitFor()
       assert.equal(await bar(speech).count(), 0)
       assert.equal(
-        await speech.getByRole('button', { name: 'Install', exact: true }).isEnabled(),
+        await speech.getByRole('button', { name: 'Install speech', exact: true }).isEnabled(),
         true
       )
       const mib = 1024 ** 2
@@ -469,7 +469,7 @@ test('download cards use transferred bytes and recover concurrent downloads afte
       await office.getByRole('status').filter({ hasText: 'Installing…' }).waitFor()
       await call('progress', progress(current.featureId, 'completed', total, total))
       await office.getByRole('status').waitFor({ state: 'detached' })
-      await speech.getByRole('button', { name: 'Install', exact: true }).click()
+      await speech.getByRole('button', { name: 'Install speech', exact: true }).click()
       await call('progress', unknown)
       await call('progress', progress('@velaros-ai/skill-speech', 'failed', 75))
       await page.evaluate(() =>
@@ -477,7 +477,7 @@ test('download cards use transferred bytes and recover concurrent downloads afte
       )
       await page.waitForFunction(() => window.featureRemovalProof.snapshot().notices.length === 1)
       assert.equal(
-        await speech.getByRole('button', { name: 'Install', exact: true }).isEnabled(),
+        await speech.getByRole('button', { name: 'Install speech', exact: true }).isEnabled(),
         true
       )
       await call('distributionsRefreshed', true)
@@ -556,7 +556,7 @@ test('目录、详情与安装操作跨语言保留同一能力身份', { timeou
       await page.keyboard.press('Escape')
       await page.getByText(single.description).waitFor()
       assert.equal((await call('snapshot')).requests.length, 1)
-      await page.getByRole('button', { name: '安装', exact: true }).click()
+      await page.getByRole('button', { name: '安装“声音图鉴”', exact: true }).click()
       const request = await complete('install', {})
       assert.equal(request.distributionId, 'atlas')
       await complete('list', {

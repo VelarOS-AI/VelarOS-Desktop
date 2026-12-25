@@ -117,11 +117,13 @@ test('settings transfers Feature ZIPs between fresh profiles and resolves refere
     await expect(host).toBeVisible()
     assert.equal(await host.innerText(), '')
     await hostSwitch.focus()
-    await page.keyboard.press('Tab')
+    await page.keyboard.press('Shift+Tab')
     await expect(host).toBeFocused()
     await expect(page.getByRole('tooltip')).toHaveText('Export MCP Server as ZIP')
     await page.keyboard.press('Escape')
     await expect(page.getByRole('tooltip')).toHaveCount(0)
+    await page.keyboard.press('Tab')
+    await expect(hostSwitch).toBeFocused()
     await folder.hover()
     await expect(page.getByRole('tooltip')).toHaveText(
       'Choose a Feature folder or a Codex skill folder.'
@@ -239,7 +241,9 @@ test('settings transfers Feature ZIPs between fresh profiles and resolves refere
       .getByRole('article')
       .filter({ has: page.getByRole('heading', { name: 'MarkItDown', exact: true }) })
     await expect(officialCard.getByRole('button', { name: /View details/ })).toBeFocused()
-    await expect(officialCard.getByRole('button', { name: 'Install', exact: true })).toBeEnabled()
+    await expect(
+      officialCard.getByRole('button', { name: 'Install MarkItDown', exact: true })
+    ).toBeEnabled()
     await expect(officialCard.getByRole('button', { name: /as ZIP/ })).toHaveCount(0)
     await page.evaluate(() => window.setArchiveTestLocale('zh-CN'))
     const zhLocal = button('将“文本统计”导出为 ZIP')
@@ -257,7 +261,7 @@ test('settings transfers Feature ZIPs between fresh profiles and resolves refere
 
     let officialArchive
     if (seedCatalog) {
-      await officialCard.getByRole('button', { name: 'Install', exact: true }).click()
+      await officialCard.getByRole('button', { name: 'Install MarkItDown', exact: true }).click()
       const exportOfficial = button('Export MarkItDown as ZIP')
       await expect(exportOfficial).toBeEnabled({ timeout: 90_000 })
       await exportOfficial.click()
@@ -297,7 +301,9 @@ test('settings transfers Feature ZIPs between fresh profiles and resolves refere
         .getByRole('article')
         .filter({ has: page.getByRole('heading', { name: 'MarkItDown', exact: true }) })
       await expect(receivedCard.getByRole('button', { name: /View details/ })).toBeFocused()
-      await expect(receivedCard.getByRole('button', { name: 'Install', exact: true })).toBeEnabled()
+      await expect(
+        receivedCard.getByRole('button', { name: 'Install MarkItDown', exact: true })
+      ).toBeEnabled()
       assert.equal((await contents()).find((item) => item.id === official.id).installed, false)
     }
     assert.deepEqual(errors, [])

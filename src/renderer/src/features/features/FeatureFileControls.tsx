@@ -1,5 +1,9 @@
 import { type ReactElement, useRef } from 'react'
 import { DownloadSimpleIcon } from '@phosphor-icons/react/dist/csr/DownloadSimple'
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
+import { SpinnerGapIcon } from '@phosphor-icons/react/dist/csr/SpinnerGap'
+import type { DesktopFeatureInstallProgress } from '@velaros/ipc'
+import { ExportIcon } from '@phosphor-icons/react/dist/csr/Export'
 import { FolderPlusIcon } from '@phosphor-icons/react/dist/csr/FolderPlus'
 import { UploadSimpleIcon } from '@phosphor-icons/react/dist/csr/UploadSimple'
 
@@ -61,17 +65,36 @@ export function FeatureImportControls({
   )
 }
 
-export function FeatureExportButton({
+const transfers = {
+  install: { icon: DownloadSimpleIcon, label: 'settings.featureInstall' },
+  update: { icon: ArrowsClockwiseIcon, label: 'settings.featureUpdate' },
+  export: { icon: ExportIcon, label: 'settings.featureExport' },
+} as const
+
+export function FeatureTransferButton({
   name,
+  action,
   disabled,
-  onExport,
+  pending,
+  onClick,
 }: {
   name: string
+  action: keyof typeof transfers
   disabled: boolean
-  onExport(): void
+  pending?: DesktopFeatureInstallProgress['phase']
+  onClick(): void
 }): ReactElement {
   const { t } = useI18n()
-  const label = t('settings.featureExport', { name })
+  const { icon: Icon, label: key } = transfers[action]
+  const label = pending
+    ? t(
+        pending === 'downloading'
+          ? 'settings.featureDownloading'
+          : pending === 'verifying'
+            ? 'settings.featureVerifying'
+            : 'settings.featureInstalling'
+      )
+    : t(key, { name })
   return (
     <BubbleTooltip content={label}>
       <Button
@@ -79,11 +102,16 @@ export function FeatureExportButton({
         size="icon-sm"
         variant="ghost"
         aria-label={label}
-        aria-haspopup="dialog"
+        aria-haspopup={action === 'export' ? 'dialog' : undefined}
+        aria-busy={!!pending}
         disabled={disabled}
-        onClick={onExport}
+        onClick={onClick}
       >
-        <DownloadSimpleIcon size={16} aria-hidden="true" />
+        {pending ? (
+          <SpinnerGapIcon size={16} className={styles.spinner} aria-hidden="true" />
+        ) : (
+          <Icon size={16} aria-hidden="true" />
+        )}
       </Button>
     </BubbleTooltip>
   )

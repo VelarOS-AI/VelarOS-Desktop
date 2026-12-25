@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "@velaros-ai/skill-project",
   "name": "项目工具",
-  "description": "定位项目、检索代码并提交可核验的文件修改。",
+  "description": "在项目中查找代码、修改文件，并查看每次改动的差异。",
   "version": "1.0.0",
   "instructions": "SKILL.md",
   "source": "native",
@@ -10,7 +10,7 @@
   "translations": {
     "en-US": {
       "name": "Project tools",
-      "description": "Find projects, search their code, and apply verifiable file changes."
+      "description": "Search project code, edit files and review the changes."
     }
   }
 }

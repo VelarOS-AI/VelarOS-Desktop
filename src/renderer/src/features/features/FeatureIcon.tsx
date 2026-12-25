@@ -1,24 +1,61 @@
 import type { ReactElement } from 'react'
 import type { DesktopFeature } from '@velaros/ipc'
+import { CalendarDotsIcon } from '@phosphor-icons/react/dist/csr/CalendarDots'
+import { UsersThreeIcon } from '@phosphor-icons/react/dist/csr/UsersThree'
+import { BrainIcon } from '@phosphor-icons/react/dist/csr/Brain'
+import { PlugsConnectedIcon } from '@phosphor-icons/react/dist/csr/PlugsConnected'
 import { ChartLineUpIcon } from '@phosphor-icons/react/dist/csr/ChartLineUp'
-import { FilesIcon } from '@phosphor-icons/react/dist/csr/Files'
-import { FileMdIcon } from '@phosphor-icons/react/dist/csr/FileMd'
 import { ChatsCircleIcon } from '@phosphor-icons/react/dist/csr/ChatsCircle'
-import { MonitorIcon } from '@phosphor-icons/react/dist/csr/Monitor'
 import { CodeIcon } from '@phosphor-icons/react/dist/csr/Code'
+import { BrowserIcon } from '@phosphor-icons/react/dist/csr/Browser'
+import { FilesIcon } from '@phosphor-icons/react/dist/csr/Files'
+import { CubeIcon } from '@phosphor-icons/react/dist/csr/Cube'
+import { CursorClickIcon } from '@phosphor-icons/react/dist/csr/CursorClick'
+import { MarkdownLogoIcon } from '@phosphor-icons/react/dist/csr/MarkdownLogo'
+import { FilePyIcon } from '@phosphor-icons/react/dist/csr/FilePy'
 import { TerminalWindowIcon } from '@phosphor-icons/react/dist/csr/TerminalWindow'
+import { FileMdIcon } from '@phosphor-icons/react/dist/csr/FileMd'
 import { PuzzlePieceIcon } from '@phosphor-icons/react/dist/csr/PuzzlePiece'
 
+import { DesktopFeatureIds } from './featureAvailability'
 import type { useI18n } from '@/i18n/core/I18nContext'
 import styles from '@/styles/features/FeatureSettingsSection.module.css'
 
-const builtinIcons = new Map([
-  ['@velaros-ai/skill-computeruse', MonitorIcon],
-  ['@velaros-ai/skill-office', FilesIcon],
-  ['@velaros-ai/skill-problem-feedback', ChatsCircleIcon],
-  ['@velaros-ai/skill-project', CodeIcon],
-  ['visualization', ChartLineUpIcon],
+// 内置和分发包使用同一份视觉标识，安装、更新及停用不改变卡片图标。
+type IconStyle = readonly [
+  typeof CodeIcon,
+  'slate' | 'blue' | 'teal' | 'amber' | 'violet' | 'emerald',
+]
+const officialIcons: ReadonlyMap<string, IconStyle> = new Map<string, IconStyle>([
+  [DesktopFeatureIds.tasks, [CalendarDotsIcon, 'teal']],
+  [DesktopFeatureIds.people, [UsersThreeIcon, 'amber']],
+  [DesktopFeatureIds.memory, [BrainIcon, 'violet']],
+  [DesktopFeatureIds.mcpServer, [PlugsConnectedIcon, 'emerald']],
+  [DesktopFeatureIds.visualization, [ChartLineUpIcon, 'violet']],
+  [DesktopFeatureIds.feedback, [ChatsCircleIcon, 'amber']],
+  [DesktopFeatureIds.project, [CodeIcon, 'blue']],
+  [DesktopFeatureIds.browser, [BrowserIcon, 'blue']],
+  [DesktopFeatureIds.office, [FilesIcon, 'teal']],
+  [DesktopFeatureIds.development, [CubeIcon, 'blue']],
+  [DesktopFeatureIds.computer, [CursorClickIcon, 'slate']],
+  [DesktopFeatureIds.markitdown, [MarkdownLogoIcon, 'slate']],
+  [DesktopFeatureIds.python, [FilePyIcon, 'blue']],
 ])
+
+function iconStyle(feature: DesktopFeature): IconStyle {
+  if (feature.builtin || feature.distributionId) {
+    const official = officialIcons.get(feature.id)
+    if (official) return official
+  }
+  switch (feature.source) {
+    case 'codex':
+      return [TerminalWindowIcon, 'violet']
+    case 'markdown':
+      return [FileMdIcon, 'teal']
+    default:
+      return [PuzzlePieceIcon, 'slate']
+  }
+}
 
 export function featureSource(feature: DesktopFeature, t: ReturnType<typeof useI18n>['t']): string {
   if (feature.builtin || feature.distributionId) return t('settings.featureOfficial')
@@ -33,15 +70,9 @@ export function featureSource(feature: DesktopFeature, t: ReturnType<typeof useI
 }
 
 export function FeatureIcon({ feature }: { feature: DesktopFeature }): ReactElement {
-  const Icon = feature.builtin
-    ? (builtinIcons.get(feature.id) ?? PuzzlePieceIcon)
-    : feature.source === 'codex'
-      ? TerminalWindowIcon
-      : feature.source === 'markdown'
-        ? FileMdIcon
-        : PuzzlePieceIcon
+  const [Icon, tone] = iconStyle(feature)
   return (
-    <span className={styles.icon} data-source={feature.source} data-feature={feature.id}>
+    <span className={styles.icon} data-tone={tone} data-feature={feature.id}>
       <Icon size={24} weight="duotone" aria-hidden="true" />
     </span>
   )

@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "id": "scheduled-tasks",
   "name": "定时任务",
-  "description": "管理计划与运行历史，按时执行任务。",
+  "description": "让任务按时自动执行，随时查看运行记录或暂停计划。",
   "defaultLocale": "zh-CN",
   "translations": {
-    "en-US": { "name": "Scheduled tasks", "description": "Schedule tasks and review their run history." }
+    "en-US": { "name": "Scheduled tasks", "description": "Run tasks on a schedule, review past runs or pause a schedule." }
   },
   "version": "1.0.0",
   "instructions": "SKILL.md",

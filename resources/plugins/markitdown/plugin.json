@@ -3,7 +3,7 @@
   "id": "markitdown",
   "version": "1.1.1",
   "name": "MarkItDown",
-  "description": "将 PDF、Office、HTML 等文档转换为 Markdown。",
+  "description": "把 PDF、Office 文档或网页转成 Markdown，方便摘录和整理。",
   "runtime": "markitdown",
   "skills": [
     "skills/markitdown"
@@ -13,7 +13,7 @@
   "translations": {
     "en-US": {
       "name": "MarkItDown",
-      "description": "Convert PDFs, Office documents, HTML, and other formats to Markdown."
+      "description": "Convert PDFs, Office files and web pages to Markdown for your notes."
     }
   }
 }

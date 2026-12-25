@@ -441,6 +441,14 @@ export class FeatureService {
       if (existing) {
         installed[installed.indexOf(existing)] = {
           ...existing,
+          // 同版官方插件的展示文案跟随桌面目录，避免已安装归档保留旧说明。
+          ...(existing.version === item.version && 'runtime' in item
+            ? {
+                description: item.description,
+                defaultLocale: item.defaultLocale,
+                translations: item.translations,
+              }
+            : {}),
           availableVersion: this.distributions.availableVersion(item, existing.version),
         }
         continue

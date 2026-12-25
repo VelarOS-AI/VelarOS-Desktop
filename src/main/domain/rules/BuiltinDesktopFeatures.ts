@@ -3,12 +3,12 @@ export const BuiltinDesktopFeatures = [
   {
     id: 'scheduled-tasks',
     name: '定时任务',
-    description: '管理计划与运行历史，按时执行任务。',
+    description: '让任务按时自动执行，随时查看运行记录或暂停计划。',
     defaultLocale: 'zh-CN',
     translations: {
       'en-US': {
         name: 'Scheduled tasks',
-        description: 'Schedule tasks and review their run history.',
+        description: 'Run tasks on a schedule, review past runs or pause a schedule.',
       },
     },
     pro: true,
@@ -16,12 +16,12 @@ export const BuiltinDesktopFeatures = [
   {
     id: 'people',
     name: '人才库',
-    description: '管理成员，从人才库选择人员加入工作。',
+    description: '从人才库挑选成员加入对话，让他们按各自的专长协作。',
     defaultLocale: 'zh-CN',
     translations: {
       'en-US': {
         name: 'People',
-        description: 'Manage members and choose people from your talent pool to join a project.',
+        description: 'Choose specialists from your talent pool to work together in a chat.',
       },
     },
     pro: true,
@@ -29,12 +29,12 @@ export const BuiltinDesktopFeatures = [
   {
     id: 'memory',
     name: '长期记忆',
-    description: '在已授权的用户、成员或项目范围内管理记忆。',
+    description: '记住你的偏好和项目约定，在后续对话中沿用，省去重复说明。',
     defaultLocale: 'zh-CN',
     translations: {
       'en-US': {
         name: 'Long-term memory',
-        description: 'Manage memories for an authorized user, member, or project.',
+        description: 'Remember preferences and project conventions across conversations.',
       },
     },
     pro: true,

@@ -1,6 +1,5 @@
 import { lazy, Suspense, type ReactElement, useEffect, useRef, useState } from 'react'
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle'
-import { SpinnerGapIcon } from '@phosphor-icons/react/dist/csr/SpinnerGap'
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
 import { ArrowUpRightIcon } from '@phosphor-icons/react/dist/csr/ArrowUpRight'
 import type { DesktopFeature } from '@velaros/ipc'
@@ -16,7 +15,7 @@ import { toNullable } from '@velaros-ai/velaros/core'
 import { useI18n } from '@/i18n/core/I18nContext'
 
 import { FeatureInstallProgress } from './FeatureInstallProgress'
-import { FeatureExportButton, FeatureImportControls } from './FeatureFileControls'
+import { FeatureTransferButton, FeatureImportControls } from './FeatureFileControls'
 import { FeatureIcon, featureSource } from './FeatureIcon'
 import { useFeatureSettings } from './useFeatureSettings'
 
@@ -237,6 +236,16 @@ export function FeatureSettingsSection(): ReactElement {
                     <span>{t('settings.featureAvailable')}</span>
                   )}
                 </div>
+                {feature.installed && (feature.generation || feature.builtin) && (
+                  <FeatureTransferButton
+                    action="export"
+                    name={feature.text.name}
+                    disabled={model.busy || installing}
+                    onClick={() =>
+                      void model.exportFeature({ id: feature.id, generation: feature.generation })
+                    }
+                  />
+                )}
                 {feature.installed && feature.enabled !== undefined && (
                   <Switch
                     className={cx('switchControl')}
@@ -244,15 +253,6 @@ export function FeatureSettingsSection(): ReactElement {
                     checked={feature.enabled !== false}
                     disabled={model.busy || installing}
                     onCheckedChange={(enabled) => void model.setEnabled(feature.id, enabled)}
-                  />
-                )}
-                {feature.installed && (feature.generation || feature.builtin) && (
-                  <FeatureExportButton
-                    name={feature.text.name}
-                    disabled={model.busy || installing}
-                    onExport={() =>
-                      void model.exportFeature({ id: feature.id, generation: feature.generation })
-                    }
                   />
                 )}
                 {isRemovableFeature(feature) && (
@@ -267,28 +267,13 @@ export function FeatureSettingsSection(): ReactElement {
                   </Button>
                 )}
                 {feature.distributionId && (!feature.installed || hasUpdate(feature)) && (
-                  <Button
-                    className={cx('cardControl')}
-                    size="sm"
+                  <FeatureTransferButton
+                    action={feature.installed ? 'update' : 'install'}
+                    name={feature.text.name}
                     disabled={model.busy || installing}
-                    aria-busy={installing}
+                    pending={installing ? (progress?.phase ?? 'installing') : undefined}
                     onClick={() => void model.install({ distributionId: feature.distributionId })}
-                  >
-                    {installing && (
-                      <SpinnerGapIcon size={14} className={cx('spinner')} aria-hidden="true" />
-                    )}
-                    {t(
-                      installing
-                        ? progress?.phase === 'downloading'
-                          ? 'settings.featureDownloading'
-                          : progress?.phase === 'verifying'
-                            ? 'settings.featureVerifying'
-                            : 'settings.featureInstalling'
-                        : feature.installed
-                          ? 'settings.featureUpdate'
-                          : 'settings.featureInstall'
-                    )}
-                  </Button>
+                  />
                 )}
               </footer>
             </article>

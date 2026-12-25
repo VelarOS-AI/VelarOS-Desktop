@@ -1,7 +1,7 @@
 {
   "name": "@velaros-ai/skill-office",
   "version": "1.2.0",
-  "description": "创建和预览 Word、PowerPoint、Excel，读取和编辑 PDF。",
+  "description": "制作 Word 文档、Excel 表格和演示文稿，阅读或编辑 PDF。",
   "agentSkill": {
     "instructions": "SKILL.md",
     "hostCapabilities": [

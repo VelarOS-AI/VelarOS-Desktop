@@ -1,7 +1,7 @@
 {
   "name": "@velaros-ai/skill-feature-development",
   "version": "1.0.0",
-  "description": "为 VelarOS 编写和验证 Feature、Skill、界面扩展与可授权的对外操作。",
+  "description": "用自己的代码添加侧栏页面、聊天按钮或工具，并验证能否正常运行。",
   "agentSkill": {
     "instructions": "SKILL.md"
   }

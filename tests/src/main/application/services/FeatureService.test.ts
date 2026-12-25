@@ -1565,11 +1565,20 @@ test('官方目录、内置包和安装后的名称及说明均支持中英，�
   const name = '@velaros-ai/skill-markitdown'
   const en = resolveFeatureText(before.find((item) => item.id === name)!, 'en-GB')
   expect(en.description).toContain('Convert PDFs')
-  await f.packagePlugin()
+  await f.packagePlugin(async (source) => {
+    const file = join(source, 'plugin.json')
+    const old = JSON.parse(await readFile(file, 'utf8'))
+    old.description = '旧版说明'
+    old.translations['en-US'].description = 'Old copy'
+    await writeFile(file, JSON.stringify(old))
+  })
   await f.service.install({ requestId: randomUUID(), distributionId: 'markitdown' })
   expect(
     resolveFeatureText((await f.service.catalog()).find((item) => item.id === name)!, 'en-US')
   ).toEqual(en)
+  expect((await f.service.catalog()).find((item) => item.id === name)!.description).toEqual(
+    before.find((item) => item.id === name)!.description
+  )
   await f.packagePlugin(async (source) => {
     const file = join(source, 'plugin.json')
     const { translations: _, ...singleLanguage } = JSON.parse(await readFile(file, 'utf8'))

@@ -69,23 +69,25 @@
   background: var(--status-slate-soft);
   color: var(--status-slate);
 }
-.icon[data-source="codex"],
-.icon[data-feature="visualization"] {
+.icon[data-tone="blue"] {
+  background: var(--status-blue-soft);
+  color: var(--status-blue);
+}
+.icon[data-tone="violet"] {
   background: var(--status-violet-soft);
   color: var(--status-violet);
 }
-.icon[data-source="markdown"],
-.icon[data-feature="@velaros-ai/skill-office"] {
+.icon[data-tone="teal"] {
   background: var(--status-teal-soft);
   color: var(--status-teal);
 }
-.icon[data-feature="@velaros-ai/skill-problem-feedback"] {
+.icon[data-tone="amber"] {
   background: var(--status-amber-soft);
   color: var(--status-amber);
 }
-.icon[data-feature="@velaros-ai/skill-project"] {
-  @apply text-primary;
-  background: var(--surface-subtle);
+.icon[data-tone="emerald"] {
+  background: var(--status-emerald-soft);
+  color: var(--status-emerald);
 }
 .identity {
   @apply flex min-w-0 flex-col gap-0.5;

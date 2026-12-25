@@ -1,7 +1,7 @@
 {
   "name": "@velaros-ai/skill-python",
   "version": "1.0.1",
-  "description": "在本机使用 CPython 和锁定的数据处理、绘图、图像及文档库。",
+  "description": "在本机运行 Python 脚本，分析表格数据、绘制图表或批量处理图片。",
   "agentSkill": {
     "instructions": "SKILL.md"
   }

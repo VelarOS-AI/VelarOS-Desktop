@@ -11,6 +11,10 @@ export const DesktopFeatureIds = {
   project: '@velaros-ai/skill-project',
   browser: '@velaros-ai/skill-browser',
   office: '@velaros-ai/skill-office',
+  development: '@velaros-ai/skill-feature-development',
+  computer: '@velaros-ai/skill-computeruse',
+  markitdown: '@velaros-ai/skill-markitdown',
+  python: '@velaros-ai/skill-python',
 } as const
 
 export function isFeatureEnabled(feature: DesktopFeature): boolean {

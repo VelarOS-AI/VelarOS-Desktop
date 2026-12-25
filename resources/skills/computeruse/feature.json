@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "@velaros-ai/skill-computeruse",
   "name": "电脑操作",
-  "description": "使用 Cua 查看窗口、操作控件、输入文字与快捷键，支持后台操作和真实键鼠。",
+  "description": "操作桌面应用，帮你点击控件、输入文字、使用快捷键。",
   "version": "2.0.1",
   "instructions": "SKILL.md",
   "source": "native",
@@ -10,7 +10,7 @@
   "translations": {
     "en-US": {
       "name": "Computer Use",
-      "description": "Inspect windows, interact with controls, type text, and send shortcuts with Cua using background or physical input."
+      "description": "Control desktop apps by clicking buttons, typing text and using shortcuts."
     }
   }
 }
