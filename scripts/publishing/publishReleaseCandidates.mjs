@@ -851,7 +851,11 @@ class GitHubReleaseClient {
       const releases = await this.api(
         `/repos/${this.repository}/releases?per_page=100&page=${page}`
       )
-      const draft = releases.find((entry) => entry.tag_name === tag)
+      const draft = releases.find(
+        (entry) =>
+          entry.tag_name === tag ||
+          (entry.draft && entry.body?.split('\n').includes(`VelarOS-Preview-Tag: ${tag}`))
+      )
       if (draft || releases.length < 100) return draft ?? null
     }
   }
@@ -866,6 +870,7 @@ class GitHubReleaseClient {
           name: title,
           body: [
             'VelarOS automated prerelease candidate. Uploading it does not publish it on the website.',
+            this.draft ? `VelarOS-Preview-Tag: ${tag}` : '',
             sourceRepository ? `Source repository: ${sourceRepository}` : '',
             sourceCommit ? `Source commit: ${sourceCommit}` : '',
           ]

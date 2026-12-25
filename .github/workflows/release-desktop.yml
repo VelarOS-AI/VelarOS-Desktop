@@ -12,7 +12,7 @@ on:
       platforms:
         description: Platforms to build and publish
         type: choice
-        options: [all, windows]
+        options: [all, windows, macos]
         default: all
       dry_run:
         description: Build and verify without publishing
@@ -44,7 +44,7 @@ jobs:
     secrets: inherit
 
   native:
-    if: ${{ !inputs.finalize_only }}
+    if: ${{ !inputs.finalize_only && inputs.platforms != 'macos' }}
     strategy:
       fail-fast: false
       matrix:
@@ -190,7 +190,7 @@ jobs:
 
   finalize:
     needs: [mac, native]
-    if: ${{ !cancelled() && !inputs.dry_run && (inputs.finalize_only || (needs.native.result == 'success' && (needs.mac.result == 'success' || (inputs.platforms == 'windows' && needs.mac.result == 'skipped')))) }}
+    if: ${{ !cancelled() && !inputs.dry_run && (inputs.finalize_only || (needs.native.result == 'success' && (needs.mac.result == 'success' || (inputs.platforms == 'windows' && needs.mac.result == 'skipped'))) || (inputs.platforms == 'macos' && needs.mac.result == 'success')) }}
     runs-on: ubuntu-22.04
     environment: release-candidates
     timeout-minutes: 20
@@ -207,7 +207,7 @@ jobs:
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.RELEASE_SOURCE_COMMIT }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Read pinned Node version
         id: node
@@ -231,10 +231,12 @@ jobs:
           RELEASE_CHANNEL: ${{ inputs.channel }}
           RELEASE_PLATFORMS: ${{ inputs.platforms }}
         run: |
-          required_platforms=(--require-staged-platform win32-x64)
-          if [ "$RELEASE_PLATFORMS" != windows ]; then
-            required_platforms+=(--require-staged-platform darwin-arm64 --require-staged-platform linux-x64)
-          fi
+          case "$RELEASE_PLATFORMS" in
+            macos) required_platforms=(--require-staged-platform darwin-arm64) ;;
+            windows) required_platforms=(--require-staged-platform win32-x64) ;;
+            all) required_platforms=(--require-staged-platform darwin-arm64 --require-staged-platform linux-x64 --require-staged-platform win32-x64) ;;
+            *) exit 1 ;;
+          esac
           node scripts/publishing/publishReleaseCandidates.mjs --finalize-staged \
             --channel "$RELEASE_CHANNEL" --source-commit "$RELEASE_SOURCE_COMMIT" \
             --source-repository "$GITHUB_REPOSITORY" \

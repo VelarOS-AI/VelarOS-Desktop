@@ -73,6 +73,10 @@ export function coreBuilderConfig(base, platform) {
     '${env.VELAROS_DESKTOP_EDITION}',
     'Core'
   )
+  // AppImage expands its architecture placeholder to x86_64, while the
+  // update catalog uses the same x64 target name as the full installers.
+  if (platform === 'linux')
+    config[key].artifactName = config[key].artifactName.replace('${arch}', 'x64')
   config[key].target = config[key].target.filter(
     ({ target }) => target === (platform === 'linux' ? 'AppImage' : 'zip')
   )
