@@ -17,7 +17,17 @@ import {
   tourStore,
 } from '../../../../../src/renderer/src/features/onboarding/model/tourController'
 import { readMessage } from '@/i18n/core/i18n.shared'
-import { NewUserTour } from '../../../../../src/renderer/src/features/onboarding/tours/newUserTour'
+import { installedFeature } from '../../fixtures/desktopFeature'
+import { DesktopFeatureIds } from '@/features/features/featureAvailability'
+import { createNewUserTour } from '../../../../../src/renderer/src/features/onboarding/tours/newUserTour'
+
+function plugin(id: string, enabled = true, installed = true) {
+  return installedFeature(id, { enabled, installed, ...(!installed && { generation: null }) })
+}
+const NewUserTour = createNewUserTour(
+  'pro',
+  Object.values(DesktopFeatureIds).map((id) => plugin(id))
+)
 
 const RendererRoot = fileURLToPath(new URL('../../../../../src/renderer/src/', import.meta.url))
 
@@ -31,7 +41,7 @@ function readRendererSources(): Array<{ path: string; text: string }> {
 void describe('new user tour', () => {
   void test('keeps the stable first-run tour short and deterministic', () => {
     assert.equal(NewUserTour.id, 'new-user')
-    assert.equal(NewUserTour.version, 58)
+    assert.equal(NewUserTour.version, 59)
     assert.equal(NewUserTour.steps[0]?.titleKey, 'tour.welcomeTitle')
     assert.equal(NewUserTour.steps[0]?.stageMenu, true)
     assert.deepEqual(
@@ -42,13 +52,69 @@ void describe('new user tour', () => {
         'model-setup',
         'custom-address',
         'feature-center',
+        'feature-people',
+        'feature-computer',
+        'talent-library',
+        'feature-chat',
         'open-chat',
         'workbench-tools',
         'workbench-actions',
+        'scheduled-tasks',
         'profile-feedback',
         'profile-invite',
       ]
     )
+  })
+
+  void test('Lite and Pro respect activation, installation and selectable generations', () => {
+    const ids = DesktopFeatureIds
+    const plugins = [
+      plugin(ids.people, false),
+      plugin(ids.computer, false, false),
+      plugin(ids.project),
+    ]
+    const lite = createNewUserTour('lite', plugins)
+    const keys = (tour: typeof lite) => tour.steps.map((step) => step.bodyKey)
+    assert.deepEqual(lite.stages?.find((stage) => stage.id === 'features')?.stepIds, [
+      'feature-center',
+      'feature-people',
+      'feature-computer',
+      'feature-chat',
+    ])
+    assert.ok(keys(lite).includes('tour.litePluginsBody'))
+    assert.ok(keys(lite).includes('tour.enablePeopleBody'))
+    assert.ok(keys(lite).includes('tour.installComputerBody'))
+    assert.ok(keys(lite).includes('tour.bindProjectBody'))
+    assert.ok(!keys(lite).includes('tour.workspaceBrowserBody'))
+    assert.ok(!keys(lite).includes('tour.tasksBody'))
+    const changed = createNewUserTour('pro', [
+      plugin(ids.people, false),
+      plugin(ids.computer, false),
+    ])
+    assert.ok(keys(changed).includes('tour.enableComputerBody'))
+    assert.ok(!keys(changed).includes('tour.choosePluginBody'))
+    assert.ok(!keys(changed).includes('tour.talentLibraryBody'))
+    assert.ok(
+      keys(createNewUserTour('lite', [plugin(ids.computer)])).includes('tour.useComputerBody')
+    )
+    assert.equal(readMessage('zh-CN', 'common.chat'), '工作')
+    assert.equal(readMessage('zh-CN', 'tour.stageWorkspaceTitle'), '工作台')
+    for (const key of ['settings.tabFeatures', 'chat.composerFeatures'] as const) {
+      assert.equal(readMessage('zh-CN', key), '插件')
+      assert.equal(readMessage('en-US', key), 'Plugins')
+    }
+  })
+
+  void test('the shared composer uses Desktop plugin labels in both languages', () => {
+    for (const key of [
+      'chat.composerAddMenu',
+      'chat.composerFeatureCount',
+      'chat.composerSlashFeatureHeader',
+    ] as const) {
+      assert.match(readMessage('zh-CN', key), /插件/u)
+      assert.match(readMessage('en-US', key), /plugins/i)
+    }
+    assert.match(readMessage('zh-CN', 'chat.composerFeatureCount'), /\{count\}/u)
   })
 
   void test('lets users choose a stage and returns to the topic menu afterward', () => {
@@ -62,18 +128,12 @@ void describe('new user tour', () => {
     const featureStep = getTourCurrentStep(tourStore.getState())!
     assert.equal(featureStep.id, 'feature-center')
     assert.deepEqual(featureStep.location, { page: 'settings', settingsTab: 'features' })
-    assert.equal(
-      TourAnchorSelectors[featureStep.anchorId!],
-      '[data-tour-id="settings-tab-features"]'
-    )
-    assert.match(
-      readMessage('zh-CN', featureStep.bodyKey),
-      /内置.*大型可选组件.*按需下载.*Pro.*预置/u
-    )
-    assert.match(
-      readMessage('en-US', featureStep.bodyKey),
-      /Settings → Features.*built-in.*Download larger optional components.*Pro installer/u
-    )
+    assert.equal(TourAnchorSelectors[featureStep.anchorId!], '[data-tour-id="feature-filters"]')
+    assert.match(readMessage('zh-CN', featureStep.bodyKey), /Pro/u)
+    for (const id of ['feature-people', 'feature-computer', 'talent-library', 'feature-chat']) {
+      advanceTour()
+      assert.equal(getTourCurrentStep(tourStore.getState())?.id, id)
+    }
     advanceTour()
     assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'welcome')
     assert.deepEqual(tourStore.getState().visitedStageIds, ['features'])
@@ -103,6 +163,8 @@ void describe('new user tour', () => {
       actionsAnchor && TourAnchorSelectors[actionsAnchor],
       '[data-tour-id="workbench-actions"]'
     )
+    advanceTour()
+    assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'scheduled-tasks')
     advanceTour()
     assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'welcome')
 

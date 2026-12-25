@@ -1282,6 +1282,7 @@ test('分发归档中的链接和旧插件额外宿主授权不能进入能力�
 
 test('Lite 本机引导无需网络；内置开关落盘且重装另一种规格不覆盖原选择', async () => {
   const f = await fixture(undefined, 'lite')
+  expect(f.service.profile).toBe('lite')
   const lite = await f.service.catalog()
   expect(
     lite
@@ -1303,6 +1304,7 @@ test('Lite 本机引导无需网络；内置开关落盘且重装另一种规格
   expect(sameData.profile).toBe('lite')
   expect(sameData.enabled('scheduled-tasks', false)).toBe(true)
   const full = await fixture(undefined, 'pro')
+  expect(full.service.profile).toBe('pro')
   expect(full.service.isEnabled('people')).toBe(true)
   expect(full.service.isEnabled('mcp-server')).toBe(false)
 })

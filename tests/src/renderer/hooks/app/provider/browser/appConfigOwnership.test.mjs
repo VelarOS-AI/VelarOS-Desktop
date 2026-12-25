@@ -24,7 +24,7 @@ const boundaryModules = {
       listProviderModels: request => ports().request('provider-models', 'get', request),
       getWebSearchSettings: () => ports().request('search', 'get'),
       updateWebSearchSettings: update => ports().request('search', 'set', update),
-      listFeatures: async () => ({ ok: true, data: [installedFeature('memory')] }),
+      listFeatures: async () => ({ ok: true, data: { profile: 'lite', features: [installedFeature('memory')] } }),
       listCapabilityPermissions: async () => ({ ok: true, data: [] }),
       onFeaturesChanged: () => () => {},
       listMemoryEntries: async request => ports().memory.listEntries(request),

@@ -59,7 +59,7 @@ test('Feature cards open versioned details and keep uninstall consent tied to th
         await dialog.waitFor({ state: 'visible' })
         await dialog
           .getByText(
-            /removes it from all members’ default capabilities.*every chat, including queued messages/
+            /removes it from all members’ default plugins.*every chat, including queued messages/
           )
           .waitFor()
       }
@@ -171,7 +171,7 @@ test('Feature cards open versioned details and keep uninstall consent tied to th
       })
       const instructions = await next('instructions', () => openDetails.click())
       await details.waitFor({ state: 'visible' })
-      assert.equal(await details.getByText('Loading Feature instructions…').isVisible(), true)
+      assert.equal(await details.getByText('Loading plugin instructions…').isVisible(), true)
       assert.deepEqual((await snapshot()).requests[instructions].input, {
         id: 'review',
         generation: '78c20cd6-65ef-45d8-81d7-cfca172685fb',
@@ -183,7 +183,7 @@ test('Feature cards open versioned details and keep uninstall consent tied to th
       assert.equal(await details.getByText('original evidence', { exact: true }).isVisible(), true)
       assert.equal(await details.getByText('Installed', { exact: true }).count(), 0)
       assert.equal(
-        await details.getByRole('heading', { name: 'Feature instructions', exact: true }).count(),
+        await details.getByRole('heading', { name: 'Plugin instructions', exact: true }).count(),
         0
       )
       await capture('feature-details.png')
@@ -252,7 +252,7 @@ test('Feature cards open versioned details and keep uninstall consent tied to th
       const beforeUninstalled = (await snapshot()).requests.length
       await openDetails.click()
       await details
-        .getByText('Install this Feature to view its full instructions.', { exact: true })
+        .getByText('Install this plugin to view its full instructions.', { exact: true })
         .waitFor()
       assert.equal(
         (await snapshot()).requests.length,
@@ -278,7 +278,7 @@ test('Feature cards open versioned details and keep uninstall consent tied to th
       await publish({ catalog: 'absent' })
       await complete(removing, { failure: 'Fixture collection failed after committed removal.' })
       await dialog.waitFor({ state: 'hidden' })
-      await page.getByText('No Features available', { exact: true }).waitFor()
+      await page.getByText('No plugins available', { exact: true }).waitFor()
       assert.equal((await snapshot()).notices.length, 1, 'GC failure remains visible')
 
       await publish({ catalog: 'installed' })

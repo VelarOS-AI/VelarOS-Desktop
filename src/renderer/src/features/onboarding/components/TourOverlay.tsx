@@ -405,7 +405,7 @@ export function TourOverlay({
     <div
       className={styles.root}
       data-tour-step={step.id}
-      data-tour-first-step={stepNumber === 1 ? 'true' : undefined}
+      data-tour-first-step={isStageMenu ? 'true' : undefined}
     >
       <div
         className={cx('scrim', 'staticScrim')}

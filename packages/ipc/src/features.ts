@@ -11,6 +11,11 @@ import type {
 /** Feature 是用户安装、管理和选择的能力单元；Skill 与代码模块是内部贡献。 */
 export type { FeatureSelection } from '@velaros-ai/capabilities/features/contracts'
 export type FeatureDefinition = RuntimeDefinition & LocalizedFeatureText
+export interface DesktopFeatureCatalog {
+  readonly profile: 'lite' | 'pro'
+  readonly features: readonly DesktopFeature[]
+}
+
 export interface DesktopFeature extends FeatureSummary, LocalizedFeatureText {
   /** 缺席表示沿用 v1 Skill 自身的会话加载规则。 */
   readonly enabled?: boolean

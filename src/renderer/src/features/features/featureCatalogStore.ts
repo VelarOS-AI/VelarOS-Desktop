@@ -1,5 +1,5 @@
 /** 窗口内共享目录快照。首次订阅启动读取，最后一个订阅离开后使在途读取失效。 */
-import type { DesktopFeature, FeatureCatalogChange } from '@velaros/ipc'
+import type { DesktopFeatureCatalog, FeatureCatalogChange } from '@velaros/ipc'
 
 import { Log } from '@velaros-ai/velaros/core'
 import { Result } from '@velaros-ai/velaros/core/result'
@@ -9,7 +9,8 @@ import { rendererIpc } from '@/ipc'
 import { hasEnabledFeature } from './featureAvailability'
 
 interface CatalogSnapshot {
-  readonly features: readonly DesktopFeature[]
+  readonly profile?: DesktopFeatureCatalog['profile']
+  readonly features: DesktopFeatureCatalog['features']
   readonly status: 'loading' | 'ready' | 'failed'
   readonly error?: unknown
 }
@@ -29,8 +30,8 @@ function publish(next: CatalogSnapshot): void {
 async function refresh(): Promise<void> {
   const request = ++revision
   try {
-    const features = Result.unwrap(await rendererIpc.settings.listFeatures())
-    if (request === revision) publish({ features, status: 'ready' })
+    const catalog = Result.unwrap(await rendererIpc.settings.listFeatures())
+    if (request === revision) publish({ ...catalog, status: 'ready' })
   } catch (error) {
     if (request !== revision) return
     Log.tag('FeatureCatalog').warn('读取能力目录失败', { error })
@@ -54,6 +55,7 @@ function subscribe(notify: () => void): () => void {
           })
         } else if (change.kind !== 'activation') {
           publish({
+            ...snapshot,
             status: 'loading',
             features: snapshot.features.filter(
               (feature) =>

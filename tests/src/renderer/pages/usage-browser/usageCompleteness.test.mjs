@@ -28,7 +28,7 @@ const boundaryModules = {
       app: { account: { getPublicModelCostCatalog: () => window.usageProof.requestCatalog() } },
       settings: {
         onFeaturesChanged: () => () => {},
-        listFeatures: async () => ({ ok: true, data: [] }),
+        listFeatures: async () => ({ ok: true, data: { profile: 'lite', features: [] } }),
       },
     };
   `,

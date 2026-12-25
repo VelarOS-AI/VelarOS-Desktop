@@ -59,15 +59,16 @@ window.permissionOwnershipProof = {
   setLocale,
   listFeatures() {
     catalogReads++
-    return Result.ok(
-      ids.map((id, i) => ({
+    return Result.ok({
+      profile: 'lite',
+      features: ids.map((id, i) => ({
         id,
         name: 'Studio',
         description: 'Studio tools',
         installed: true,
         translations: { zh: { name: ['屏幕采集', '录制审阅'][i], description: '管理录制。' } },
-      }))
-    )
+      })),
+    })
   },
   grant(id) {
     grants.push(id)

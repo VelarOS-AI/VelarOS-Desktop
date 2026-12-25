@@ -12,6 +12,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 
 import { isPlainObject, Log } from '@velaros-ai/velaros/core'
 
+import { useFeatureCatalog } from '@/features/features/useFeatureCatalog'
 import { useTimerScope } from '@/hooks/ui/useTimerScope'
 import { PagePathById } from '@/pages/registry/pageRegistry'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
@@ -19,6 +20,7 @@ import { getPageIdFromPath } from '@/utils/app/layout.utils'
 
 import {
   advanceTour,
+  updateTourDefinition,
   clearTourStartRequest,
   getTourCurrentStep,
   leaveTourStage,
@@ -32,7 +34,7 @@ import {
 } from '../model/tourController'
 import { markTourShown } from '../model/tourProgressStore'
 import type { TourDefinition } from '../model/tourTypes'
-import { NewUserTour } from '../tours/newUserTour'
+import { createNewUserTour, NewUserTour } from '../tours/newUserTour'
 
 import { TourOverlay } from './TourOverlay'
 
@@ -56,6 +58,10 @@ export function TourHost(): Nullable<ReactElement> {
   const requestedGuidanceMode = useTourStore((state) => state.requestedGuidanceMode)
   const currentStep = useTourStore(getTourCurrentStep)
   const tour = useTourStore((state) => state.tour)
+  const { features, profile, loading } = useFeatureCatalog(status === 'running')
+  useEffect(() => {
+    if (status === 'running' && !loading) updateTourDefinition(createNewUserTour(profile, features))
+  }, [status, features, profile, loading])
   const stages = tour?.stages ?? EmptyTourStages
   const activeStageId = useTourStore((state) => state.activeStageId)
   const visitedStageIds = useTourStore((state) => state.visitedStageIds)
@@ -138,7 +144,7 @@ export function TourHost(): Nullable<ReactElement> {
   // 步骤切换时立即做一次位置强制（锚点等待期间由 TourOverlay 周期性补触发）。
   useEffect(() => {
     if (status === 'running') ensureStepLocation()
-  }, [status, stepIndex, ensureStepLocation])
+  }, [status, stepIndex, currentStep?.id, ensureStepLocation])
 
   // 需要用户亲手操作的步骤由真实界面事件推进；浮层的“下一步”仍保留为无阻塞兜底。
   useEffect(() => {
@@ -181,13 +187,14 @@ export function TourHost(): Nullable<ReactElement> {
   })
 
   if (status !== 'running' || !currentStep) return null
+  const stage = stages.find((item) => item.id === activeStageId)
 
   return (
     <TourOverlay
-      key={currentStep.id}
+      key={`${currentStep.id}:${currentStep.anchorId ?? ''}`}
       step={currentStep}
-      stepNumber={stepIndex + 1}
-      totalSteps={steps.length}
+      stepNumber={stage ? stage.stepIds.indexOf(currentStep.id) + 1 : stepIndex + 1}
+      totalSteps={stage?.stepIds.length ?? steps.length}
       accountDisplayName={accountDisplayName}
       stages={stages}
       activeStageId={activeStageId}

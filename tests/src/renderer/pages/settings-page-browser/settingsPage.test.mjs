@@ -36,7 +36,7 @@ export const rendererIpc = {settings: window.settingsCatalog = createFeatureCata
       const model = page.getByRole('tabpanel', { name: '模型' })
       const field = model.getByRole('textbox')
       const heading = page.getByRole('heading', { name: '设置', exact: true })
-      await page.locator('header').getByText('调整桌面偏好，管理权限、模型、记忆和能力。').waitFor()
+      await page.locator('header').getByText('调整桌面偏好，管理权限、模型、记忆和插件。').waitFor()
       const collapse = page.getByRole('button', { name: '收起分类' })
       const expand = page.getByRole('button', { name: '展开分类' })
       assert.equal(await expand.getAttribute('aria-expanded'), 'false')
@@ -117,8 +117,8 @@ export const rendererIpc = {settings: window.settingsCatalog = createFeatureCata
         await page.getByRole('tabpanel', { name: '记忆' }).waitFor()
         if (orientation === 'horizontal') {
           await page.keyboard.press('End')
-          await page.getByRole('tabpanel', { name: '能力' }).waitFor()
-          const last = await tab('能力').boundingBox()
+          await page.getByRole('tabpanel', { name: '插件' }).waitFor()
+          const last = await tab('插件').boundingBox()
           assert(last.x + last.width <= nav.x + nav.width + 1)
         }
         await tab('模型').click()
@@ -135,7 +135,7 @@ export const rendererIpc = {settings: window.settingsCatalog = createFeatureCata
       assert.equal(await tab('模型').innerText(), '模型')
       assert.equal(await field.inputValue(), 'draft')
       await page.goto(`${url}?tab=memory&disabled`)
-      await tab('能力').waitFor()
+      await tab('插件').waitFor()
       assert.equal(await tab('记忆').count(), 0)
       assert.equal(await page.evaluate(() => window.memoryImports ?? 0), 0)
       const publish = (enabled) =>

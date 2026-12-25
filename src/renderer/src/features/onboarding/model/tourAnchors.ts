@@ -1,3 +1,4 @@
+import { DesktopFeatureIds } from '@/features/features/featureAvailability'
 import { toNullable } from '@velaros-ai/velaros/core'
 
 /**
@@ -28,6 +29,10 @@ export const TourAnchorSelectors = {
   'sidebar-account-tour': '[data-tour-id="sidebar-account-tour"]',
   /** 设置页的分区入口（value 与设置深链一致）。 */
   'settings-tab-model': '[data-tour-id="settings-tab-model"]',
+  'feature-filters': '[data-tour-id="feature-filters"]',
+  'feature-people': `[data-plugin-id="${DesktopFeatureIds.people}"]`,
+  'feature-computer': `[data-plugin-id="${DesktopFeatureIds.computer}"]`,
+  'talent-library': '[data-tour-id="talent-library"]',
   'settings-tab-features': '[data-tour-id="settings-tab-features"]',
   'settings-tab-memory': '[data-tour-id="settings-tab-memory"]',
   'settings-navigation': '[data-tour-id="settings-navigation"]',
@@ -35,6 +40,7 @@ export const TourAnchorSelectors = {
   'profile-feedback': '[data-tour-id="profile-feedback"]',
   'profile-invite': '[data-tour-id="profile-invite"]',
   /** 用户主动选择后才进入的进阶功能实际页面。 */
+  'new-scheduled-task': '[data-tour-id="new-scheduled-task"]',
   'background-task-list': '[data-tour-id="scheduled-task-list"]',
   'memory-settings-options': '[data-tour-id="memory-settings-options"]',
   /** 模型设置的服务商配置卡（复用既有属性）。 */
@@ -62,6 +68,8 @@ type TourAnchorScrollBlock = 'nearest' | 'center'
  * 锚点滚动策略与选择器放在同一注册表中，避免步骤和页面组件各自维护一份位置规则。
  */
 const TourAnchorScrollBlocks: Partial<Record<TourAnchorId, TourAnchorScrollBlock>> = {
+  'feature-people': 'center',
+  'feature-computer': 'center',
   'profile-feedback': 'center',
   'profile-invite': 'center',
 }

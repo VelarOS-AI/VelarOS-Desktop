@@ -1,4 +1,4 @@
-// 用途：People 欢迎与空团队不取得工作区，真实人员选择仍同步，后台文件通知保持订阅。
+// 用途：人员绑定随插件启停，选择会话不触发工作区切换，文件通知由文件视图订阅。
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
@@ -7,11 +7,12 @@ import { withRendererBrowser } from '../../../../fixtures/rendererBrowser.mjs'
 const fixturePath = '/tests/src/renderer/hooks/chat/runtime/workspace-sync-browser/index.html'
 const boundaryModules = {
   '@/ipc': `
+    import { createFeatureCatalog } from '/tests/src/renderer/fixtures/featureCatalog.js'
     const request = (method, sessionId) => window.workspaceSyncProof.request(method, sessionId);
     export const rendererIpcAvailable = true;
     export const resolveDroppedFilePath = () => '';
     export const rendererIpc = {
-      settings: { onFeaturesChanged: () => () => {}, listFeatures: async () => ({ok:true,data:[]}) },
+      settings: window.catalog = createFeatureCatalog(location.search.includes('pro') ? ['people'] : [], location.search.includes('pro') ? 'pro' : 'lite'),
       people: {
         listPeople: async () => window.workspaceSyncProof.members(),
         onPeopleChanged: listener => window.workspaceSyncProof.subscribePeople(listener),
@@ -52,7 +53,7 @@ const boundaryModules = {
   './useChatSupportedModelsGate': 'export const useChatSupportedModelsGateEffect = () => {};',
 }
 
-test('only selected Person work synchronizes its workspace, while file events remain global', {
+test('switching sessions keeps workspace access local to mounted views and respects the people plugin', {
   timeout: 60000,
 }, async () => {
   await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
@@ -74,11 +75,22 @@ test('only selected Person work synchronizes its workspace, while file events re
     assert.deepEqual(await snapshot(), {
       requests: [],
       fileSubscriptions: 0,
-      workspaceVersion: 0,
+      fileRefreshes: 0,
     })
     await proof('setHydrated', true)
     await settle()
     assert.deepEqual((await snapshot()).requests, [], 'People welcome owns no workspace')
+    assert.equal((await snapshot()).fileSubscriptions, 0)
+    assert.equal((await proof('bindings')).subscriptions, 0)
+    await page.evaluate(() =>
+      window.catalog.publish([{ id: 'people', enabled: true, installed: true }], {
+        kind: 'activation',
+        id: 'people',
+        enabled: true,
+      })
+    )
+    await page.waitForFunction(() => window.workspaceSyncProof.bindings().subscriptions === 1)
+    await proof('openFiles')
     assert.equal((await snapshot()).fileSubscriptions, 1)
     await proof('select', null)
     await settle()
@@ -86,22 +98,23 @@ test('only selected Person work synchronizes its workspace, while file events re
 
     await proof('changeFiles')
     await settle()
-    assert.equal(
-      (await snapshot()).workspaceVersion,
-      1,
-      'background Person work receives file events'
-    )
+    assert.equal((await snapshot()).fileRefreshes, 1, 'background Person work receives file events')
     assert.deepEqual((await snapshot()).requests, [])
     await proof('select', 'person-work')
     await settle()
-    const request = { method: 'system', sessionId: 'person-work' }
-    assert.deepEqual((await snapshot()).requests, [request])
+    assert.deepEqual((await snapshot()).requests, [])
     await proof('select', null)
     await settle()
-    assert.deepEqual((await snapshot()).requests, [request])
-    await proof('select', 'team')
-    await settle()
-    assert.deepEqual((await snapshot()).requests, [request, request])
+    assert.deepEqual((await snapshot()).requests, [])
+    await page.evaluate(() =>
+      window.catalog.publish([{ id: 'people', enabled: false, installed: true }], {
+        kind: 'activation',
+        id: 'people',
+        enabled: false,
+      })
+    )
+    await page.waitForFunction(() => window.workspaceSyncProof.bindings().subscriptions === 0)
+    assert.ok((await proof('bindings')).sessions[0].personId)
     await proof('unmount')
     assert.equal((await snapshot()).fileSubscriptions, 0)
     assert.deepEqual(errors, [])
@@ -112,7 +125,7 @@ test('删除广播一次解绑当前及归档会话，启动时清理遗漏绑�
   timeout: 45000,
 }, async () => {
   await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
-    await page.goto(url)
+    await page.goto(url + '?pro')
     await page.waitForFunction(() => !!window.workspaceSyncProof)
     await page.evaluate(() => {
       window.workspaceSyncProof.mount()

@@ -15,6 +15,16 @@ const fixturePath = '/tests/src/renderer/features/onboarding/browser/index.html'
 
 // 仅替换应用外围上下文，不替换引导组件、控制器、定时器或存储实现。
 const boundaryModules = {
+  '@/ipc': `import { createFeatureCatalog } from '/tests/src/renderer/fixtures/featureCatalog.js'
+    export const rendererIpcAvailable = true
+    export const resolveDroppedFilePath = () => ''
+    export const rendererHostPlatform = 'linux'
+    const pro = location.search.includes('pro')
+    export const rendererIpc = { settings: window.catalog = createFeatureCatalog([
+      {id:'people',installed:true,enabled:pro},
+      {id:'@velaros-ai/skill-computeruse',installed:pro,enabled:pro,generation:pro?'computer':null},
+      {id:'@velaros-ai/skill-project',installed:true,generation:'project'}
+    ],pro?'pro':'lite') }`,
   '@/runtime/account/CloudAccountContext': `export function useCloudAccount() { return { state: { status: 'signed-out' } } }`,
   '@/i18n/core/I18nContext': `export function useI18n() { return { t: key => key } }`,
 }
@@ -103,7 +113,44 @@ test('real TourHost preserves first-run, skip, stored progress and manual replay
     await feature.waitFor({ state: 'visible' })
     await page.waitForURL(/settings\?tab=features/u)
     assert.match(await page.evaluate(() => location.hash), /settings\?tab=features/u)
-    await feature.getByRole('button', { name: 'tour.returnToStageMenu', exact: true }).click()
+    const next = () => page.getByRole('button', { name: 'tour.next', exact: true }).click()
+    const step = (id) => page.locator(`div[data-tour-step="${id}"]`)
+    const check = (id, body) =>
+      step(id)
+        .getByText('tour.' + body, { exact: true })
+        .waitFor()
+    await check('feature-center', 'litePluginsBody')
+    await next()
+    await check('feature-people', 'enablePeopleBody')
+    await next()
+    await check('feature-computer', 'installComputerBody')
+    await next()
+    await check('feature-chat', 'choosePluginBody')
+    await page.waitForURL(/#\/chat/u)
+    await step('feature-chat')
+      .getByRole('button', { name: 'tour.returnToStageMenu', exact: true })
+      .last()
+      .click()
+    await page.goto(url + '?pro')
+    await page.locator('#replay').click()
+    await featuresTopic.click()
+    await check('feature-center', 'proPluginsBody')
+    await next()
+    await check('feature-people', 'peoplePluginBody')
+    await next()
+    await check('feature-computer', 'useComputerBody')
+    await next()
+    await check('talent-library', 'talentLibraryBody')
+    await page.waitForURL(/#\/teams/u)
+    await page.evaluate(() =>
+      window.catalog.publish([{ id: 'people', enabled: false, installed: true }], {
+        kind: 'activation',
+        id: 'people',
+        enabled: false,
+      })
+    )
+    await featuresTopic.waitFor()
+
     await page.getByRole('button', { name: /tour.stageModelTitle/u }).click()
     await page.locator('div[data-tour-step="open-settings"]').waitFor({ state: 'visible' })
     await page.locator('button[data-tour-id="sidebar-nav-settings"]').click()

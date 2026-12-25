@@ -12,6 +12,7 @@ import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/Settings
 import { SettingsSection, SettingsStatus } from '@velaros-ai/ui/product/layout/Settings'
 import { toNullable } from '@velaros-ai/velaros/core'
 
+import { getTourCurrentStep, useTourStore } from '@/features/onboarding/model/tourController'
 import { useI18n } from '@/i18n/core/I18nContext'
 
 import { FeatureInstallProgress } from './FeatureInstallProgress'
@@ -65,8 +66,13 @@ const groups = [
 /** 能力目录展示用途，整卡打开当前版本详情，管理按钮保持独立操作。 */
 export function FeatureSettingsSection(): ReactElement {
   const { t, locale } = useI18n()
-  const [query, setQuery] = useState('')
-  const [filter, setFilter] = useState<(typeof groups)[number]['id']>('all')
+  const anchor = useTourStore((state) => getTourCurrentStep(state)?.anchorId)
+  // 搜索或分组可能隐藏下一张引导卡片，离开卡片后还原原来的筛选。
+  const guidingCard = anchor === 'feature-people' || anchor === 'feature-computer'
+  const [search, setQuery] = useState('')
+  const query = guidingCard ? '' : search
+  const [selectedFilter, setFilter] = useState<(typeof groups)[number]['id']>('all')
+  const filter = guidingCard ? 'all' : selectedFilter
   const [referenceId, setReferenceId] = useState<Nullable<string>>(null)
   const referenceButton = useRef<HTMLButtonElement>(null)
   const model = useFeatureSettings((id) => {
@@ -139,7 +145,7 @@ export function FeatureSettingsSection(): ReactElement {
       )}
       {model.loading && <SettingsStatus>{t('settings.featuresLoading')}</SettingsStatus>}
       {!!model.features.length && (
-        <div className={cx('toolbar')}>
+        <div className={cx('toolbar')} data-tour-id="feature-filters">
           <div className={cx('filters')} role="group" aria-label={t('settings.tabFeatures')}>
             {groups.map((item) => (
               <button
@@ -194,7 +200,7 @@ export function FeatureSettingsSection(): ReactElement {
             (!!feature.distributionId &&
               model.installation?.distributionId === feature.distributionId)
           return (
-            <article key={feature.id} className={cx('card')}>
+            <article key={feature.id} data-plugin-id={feature.id} className={cx('card')}>
               <header className={cx('heading')}>
                 <FeatureIcon feature={feature} />
                 <div className={cx('identity')}>

@@ -20,7 +20,10 @@ class FeatureIpc extends IpcEndpoint implements IpcAdapter {
         if (memberDefaultsChanged) typedIpc.renderer.broadcast(IpcChannel.People_Changed, undefined)
       })
     )
-    this.handleResult(IpcChannel.Features_List, () => this.features.catalog())
+    this.handleResult(IpcChannel.Features_List, async () => ({
+      profile: this.features.profile,
+      features: await this.features.catalog(),
+    }))
     this.handleResult(IpcChannel.Features_RefreshDistributions, () =>
       this.features.refreshDistributions()
     )

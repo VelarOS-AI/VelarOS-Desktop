@@ -133,7 +133,7 @@ export function PeopleSurface({
         label: t('people.directoryViews'),
         items: [
           { value: 'members', label: t('people.members') },
-          { value: 'library', label: t('people.title') },
+          { value: 'library', label: t('people.title'), tourId: 'talent-library' },
         ],
       }}
     >

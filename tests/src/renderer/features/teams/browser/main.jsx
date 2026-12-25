@@ -110,29 +110,32 @@ window.teamUiProof = {
       return Result.ok(structuredClone(copied))
     }
     if (kind === 'features.list')
-      return Result.ok([
-        ...['people', 'memory'].map((id) => ({
-          id,
-          name: id,
-          installed: true,
-          enabled: true,
-          delivery: 'builtin',
-          generation: null,
-        })),
-        {
-          id: 'sample-feature',
-          name: 'Research binder',
-          description: 'File research notes with their sources.',
-          defaultLocale: 'en-US',
-          translations: { 'zh-CN': { name: '资料整理', description: '归档研究记录和来源。' } },
-          installed: true,
-          generation: 'fixture',
-          version: '1.0.0',
-          diagnostics: [],
-          toolDependencies: [],
-          source: 'native',
-        },
-      ])
+      return Result.ok({
+        profile: 'pro',
+        features: [
+          ...['people', 'memory'].map((id) => ({
+            id,
+            name: id,
+            installed: true,
+            enabled: true,
+            delivery: 'builtin',
+            generation: null,
+          })),
+          {
+            id: 'sample-feature',
+            name: 'Research binder',
+            description: 'File research notes with their sources.',
+            defaultLocale: 'en-US',
+            translations: { 'zh-CN': { name: '资料整理', description: '归档研究记录和来源。' } },
+            installed: true,
+            generation: 'fixture',
+            version: '1.0.0',
+            diagnostics: [],
+            toolDependencies: [],
+            source: 'native',
+          },
+        ],
+      })
     if (kind === 'memory.entries') {
       const person = people.find((candidate) => candidate.id === request.personId)
       const source = `local:${person.id}`

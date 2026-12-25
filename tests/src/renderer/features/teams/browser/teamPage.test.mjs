@@ -378,7 +378,7 @@ test('原地编辑成员，检查并发更新、取消及确认删除', { timeou
       await save.click()
       const profile = page.getByRole('dialog', { name: '许诺', exact: true })
       await profile.getByText(next, { exact: true }).waitFor()
-      await profile.getByText('按任务选择能力').waitFor()
+      await profile.getByText('按任务选择插件').waitFor()
       const saved = await snapshot()
       assert.equal(saved.people.length, 1)
       assert.equal(saved.people[0].id, original.id)

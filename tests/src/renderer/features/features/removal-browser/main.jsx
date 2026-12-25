@@ -8,6 +8,14 @@ import { createRoot } from 'react-dom/client'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'
 
+import {
+  startTour,
+  advanceTour,
+  selectTourStage,
+  requestTourStart,
+} from '@/features/onboarding/model/tourController'
+import { createNewUserTour } from '@/features/onboarding/tours/newUserTour'
+import { featureCatalogStore } from '@/features/features/featureCatalogStore'
 import { FeatureSettingsSection } from '@/features/features/FeatureSettingsSection'
 import { I18nContext } from '@/i18n/core/I18nContext'
 import { translateMessage } from '@/i18n/core/i18n.shared'
@@ -58,6 +66,16 @@ let resolveProgress
 let resolveDistributions
 let distributionReads = 0
 window.featureRemovalProof = {
+  guidePlugin() {
+    const { profile, features } = featureCatalogStore.getSnapshot()
+    const tour = createNewUserTour(profile, features)
+    startTour(tour, tour.steps)
+    selectTourStage('features')
+    advanceTour()
+  },
+  leavePlugin() {
+    requestTourStart('')
+  },
   subscribeProgress(listener) {
     progressListeners.add(listener)
     return () => progressListeners.delete(listener)
@@ -127,7 +145,7 @@ window.featureRemovalProof = {
             : response.directory
     const result = response.failure
       ? Result.fail(new AppError('UNAVAILABLE', response.failure))
-      : Result.ok(data)
+      : Result.ok(request.method === 'list' ? { profile: 'lite', features: data } : data)
     request.settled = true
     request.resolve(structuredClone(result))
   },

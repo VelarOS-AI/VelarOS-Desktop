@@ -113,6 +113,10 @@ export class FeatureService {
     this.distributions = new FeatureDistributions(archives, distribution)
   }
 
+  public get profile(): 'lite' | 'pro' {
+    return this.activation?.profile ?? 'pro'
+  }
+
   public isEnabled(id: string): boolean {
     const installed = this.currentCatalog.features.find((item) => item.id === id)
     if (!installed?.installed && !BuiltinDesktopFeatures.some((feature) => feature.id === id))
@@ -133,7 +137,7 @@ export class FeatureService {
   private requestedEnabled(id: string): boolean {
     const builtin = BuiltinDesktopFeatures.find((item) => item.id === id)
     if (builtin) {
-      const byDefault = builtin.pro && (this.activation?.profile ?? 'pro') === 'pro'
+      const byDefault = builtin.pro && this.profile === 'pro'
       return this.activation?.enabled(id, byDefault) ?? byDefault
     }
     return this.activation?.enabled(id, true) ?? true

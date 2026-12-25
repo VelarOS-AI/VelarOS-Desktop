@@ -15,13 +15,14 @@ export const BuiltinDesktopFeatures = [
   },
   {
     id: 'people',
-    name: '人才库',
-    description: '从人才库挑选成员加入对话，让他们按各自的专长协作。',
+    name: '人才中心',
+    description: '从人才库招募成员，设置工作要求和默认插件，再将成员绑定到会话。',
     defaultLocale: 'zh-CN',
     translations: {
       'en-US': {
-        name: 'People',
-        description: 'Choose specialists from your talent pool to work together in a chat.',
+        name: 'Talent center',
+        description:
+          'Recruit members, set their instructions and default plugins, then link a member to a conversation.',
       },
     },
     pro: true,

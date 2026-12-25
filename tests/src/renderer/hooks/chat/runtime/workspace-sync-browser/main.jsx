@@ -2,6 +2,7 @@
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 
+import { useWorkspaceFilesChangedRefresh } from '@/hooks/workspace/useWorkspaceFilesChangedRefresh'
 import { ChatProvider } from '@/hooks/chat/runtime/hooks/useChat'
 import {
   getChatState,
@@ -16,6 +17,17 @@ const peopleListeners = new Set()
 const personId = 'c3a63d3c-a32f-4bc2-a995-d6678947bb64'
 const otherId = '23f9343d-b831-486c-a85c-58b4dbd4b03a'
 let root
+let fileRefreshes = 0
+
+function FilesView() {
+  useWorkspaceFilesChangedRefresh({
+    sessionId: 'person-work',
+    onChanged: () => {
+      fileRefreshes++
+    },
+  })
+  return null
+}
 
 window.workspaceSyncProof = {
   mount() {
@@ -42,6 +54,15 @@ window.workspaceSyncProof = {
       root.render(
         <ChatProvider>
           <p>People workspace fixture</p>
+        </ChatProvider>
+      )
+    )
+  },
+  openFiles() {
+    flushSync(() =>
+      root.render(
+        <ChatProvider>
+          <FilesView />
         </ChatProvider>
       )
     )
@@ -110,7 +131,7 @@ window.workspaceSyncProof = {
     return {
       requests: [...requests],
       fileSubscriptions: fileListeners.size,
-      workspaceVersion: getChatState().sessions[0].workspaceVersion,
+      fileRefreshes,
     }
   },
   unmount() {

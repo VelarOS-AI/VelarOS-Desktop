@@ -22,7 +22,14 @@ createRoot(document.getElementById('root')).render(
     >
       Settings
     </button>
-    <button data-tour-id="settings-tab-features">Features</button>
+    <button data-tour-id="settings-tab-features">Plugins</button>
+    <div data-tour-id="feature-filters">Installed · Available</div>
+    <article data-plugin-id="people">Talent center</article>
+    <article data-plugin-id="@velaros-ai/skill-computeruse">Computer Use</article>
+    <button data-tour-id="talent-library">Library</button>
+    <div data-chat-input-root="true">Composer</div>
+    <div data-tour-id="workbench-tools">Projects</div>
+    <div data-tour-id="workbench-actions">Console</div>
     <section data-tour-id="model-provider-card" />
     <TourHost />
   </HashRouter>

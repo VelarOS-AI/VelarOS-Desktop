@@ -199,7 +199,7 @@ window.composerLifecycle = {
   },
   ipc: {
     settings: {
-      listFeatures: async () => ({ ok: true, data: catalog }),
+      listFeatures: async () => ({ ok: true, data: { profile: 'lite', features: catalog } }),
       onFeaturesChanged: (listener) => {
         featureListeners.add(listener)
         return () => featureListeners.delete(listener)

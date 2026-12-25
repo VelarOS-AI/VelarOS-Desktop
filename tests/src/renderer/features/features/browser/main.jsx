@@ -102,7 +102,11 @@ window.featureSettingsProof = {
             key: 'settings.featureNeedsConfiguration',
           })
         )
-      : Result.ok(response.features?.map(feature))
+      : Result.ok(
+          request.method === 'list'
+            ? { profile: 'lite', features: response.features.map(feature) }
+            : undefined
+        )
     request.settled = true
     request.resolve(structuredClone(result))
   },

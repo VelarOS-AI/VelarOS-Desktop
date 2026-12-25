@@ -136,7 +136,7 @@ import {
 } from './desktopSystemContracts'
 import type { FeatureActionInvocation, FeatureActionReceipt } from './feature-actions'
 import type {
-  DesktopFeature,
+  DesktopFeatureCatalog,
   DesktopFeatureInstallProgress,
   FeatureExportSelection,
   FeatureInstallRequest,
@@ -331,7 +331,7 @@ interface RendererIpcMethodTable {
   updateWebSearchSettings: (update: WebSearchSettingsUpdate) => Promise<Result<WebSearchSettings>>
 
   // 长期记忆：有记忆的作用域、作用域里的条目、删一条
-  listFeatures: () => Promise<Result<readonly DesktopFeature[]>>
+  listFeatures: () => Promise<Result<DesktopFeatureCatalog>>
   refreshFeatureDistributions: () => Promise<Result<void>>
   getInstallProgress: () => Promise<Result<readonly DesktopFeatureInstallProgress[]>>
   onInstallProgress: (listener: (progress: DesktopFeatureInstallProgress) => void) => () => void

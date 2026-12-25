@@ -53,7 +53,11 @@ export function ScheduledTasks(): ReactElement {
       title={t('tasksPage.scheduledTitle')}
       description={t('tasksPage.scheduledDescription')}
       action={
-        <Button disabled={!snapshot || pending} onClick={() => show({ kind: 'create' })}>
+        <Button
+          data-tour-id="new-scheduled-task"
+          disabled={!snapshot || pending}
+          onClick={() => show({ kind: 'create' })}
+        >
           <PlusIcon size={16} />
           {t('tasksPage.newTask')}
         </Button>

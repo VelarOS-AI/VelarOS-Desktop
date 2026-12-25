@@ -70,7 +70,7 @@ test('Feature request errors use the current language without replacing catalog 
     let state = await snapshot()
     assert.deepEqual(state.notices, [
       {
-        title: 'Feature operation failed',
+        title: 'Plugin operation failed',
         description: 'Configuration needed',
       },
     ])
@@ -90,7 +90,7 @@ test('Feature request errors use the current language without replacing catalog 
     const duringCancel = await snapshot()
     await complete(cancelling.index, { failure: true })
     state = await snapshot()
-    assert.deepEqual(state.notices[1], { title: '能力操作失败', description: '需要配置' })
+    assert.deepEqual(state.notices[1], { title: '插件操作失败', description: '需要配置' })
     assert.equal(state.installation, requestId, 'failed cancellation does not finish installation')
     assert.equal(state.busy, true)
     assert.equal(duringCancel.requests.filter((request) => request.method === 'list').length, 1)

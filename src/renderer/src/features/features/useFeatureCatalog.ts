@@ -7,13 +7,14 @@ import { featureCatalogStore } from './featureCatalogStore'
 const skipSubscription = () => () => undefined
 
 export function useFeatureCatalog(subscribe = true) {
-  const { status, features, error } = useSyncExternalStore(
+  const { status, features, profile, error } = useSyncExternalStore(
     subscribe ? featureCatalogStore.subscribe : skipSubscription,
     featureCatalogStore.getSnapshot,
     featureCatalogStore.getSnapshot
   )
   return {
     features,
+    profile,
     failed: status === 'failed',
     error,
     loading: subscribe && status === 'loading',

@@ -132,6 +132,20 @@ function returnToStageMenu(markVisited: boolean): void {
   })
 }
 
+// 插件状态变化时按步骤 ID 保留位置，入口消失则回到主题页。
+export function updateTourDefinition(tour: TourDefinition): void {
+  const state = tourStore.getState()
+  const current = getTourCurrentStep(state)
+  if (!current || state.tour?.id !== tour.id) return
+  const index = tour.steps.findIndex((step) => step.id === current.id)
+  tourStore.setState({
+    tour,
+    steps: tour.steps,
+    stepIndex: index < 0 ? 0 : index,
+    activeStageId: index < 0 ? null : state.activeStageId,
+  })
+}
+
 /** 从主题选择页进入一个阶段。 */
 export function selectTourStage(stageId: string): void {
   const state = tourStore.getState()

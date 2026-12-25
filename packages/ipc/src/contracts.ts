@@ -134,7 +134,7 @@ import {
   type SystemSessionBackgroundTasksTerminateResult,
 } from './desktopSystemContracts'
 import type {
-  DesktopFeature,
+  DesktopFeatureCatalog,
   DesktopFeatureInstallProgress,
   FeatureCatalogChange,
   FeatureExportSelection,
@@ -359,7 +359,7 @@ export type IpcRequestContracts = {
     Result<WebSearchSettings>
   >
 
-  [IpcChannel.Features_List]: IpcRequestContract<void, Result<readonly DesktopFeature[]>>
+  [IpcChannel.Features_List]: IpcRequestContract<void, Result<DesktopFeatureCatalog>>
   [IpcChannel.Features_RefreshDistributions]: IpcRequestContract<void, Result<void>>
   [IpcChannel.Features_GetInstallProgress]: IpcRequestContract<
     void,

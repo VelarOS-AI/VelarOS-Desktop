@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "id": "@velaros-ai/skill-feature-development",
-  "name": "Feature 开发",
+  "name": "插件开发",
   "description": "用自己的代码添加侧栏页面、聊天按钮或工具，并验证能否正常运行。",
   "defaultLocale": "zh-CN",
   "translations": {
     "en-US": {
-      "name": "Feature development",
+      "name": "Plugin development",
       "description": "Build and test custom sidebar pages, chat actions and tools."
     }
   },
