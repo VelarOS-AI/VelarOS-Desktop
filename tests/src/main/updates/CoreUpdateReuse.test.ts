@@ -5,12 +5,17 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 
-import { readCoreUpdateReuse } from '@velaros-ai/host-runtime/CoreUpdateReuse'
+import { CoreUpdateBlockSize, readCoreUpdateReuse } from '@velaros-ai/host-runtime/CoreUpdateReuse'
 import { UpdateDownloadCache } from '@velaros-ai/host-runtime/UpdateDownloadCache'
 import { coreRelease } from './fixtures/coreRelease'
 
 const hash = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex')
-const local = Buffer.alloc(100, 0x31)
+const blocks = [
+  Buffer.alloc(CoreUpdateBlockSize, 0x31),
+  Buffer.alloc(CoreUpdateBlockSize, 0x32),
+  Buffer.alloc(19, 0x33),
+]
+const local = Buffer.concat(blocks)
 const complete = Buffer.concat([Buffer.from('head'), local, Buffer.from('changed')])
 const entry = {
   path: 'Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework',
@@ -18,26 +23,39 @@ const entry = {
   size: local.length,
   sourceSize: local.length,
   method: 0 as const,
-  sha256: hash(local),
+  blocks: blocks.map(hash),
 }
 
 void test('reuse entries must describe bounded, ordered byte ranges and safe installed paths', () => {
-  const read = (entries: unknown[]) => readCoreUpdateReuse({ version: 1, entries }, complete.length)
+  const read = (entries: unknown[]) => readCoreUpdateReuse({ version: 2, entries }, complete.length)
   assert.deepEqual(read([entry]), [entry])
   assert.deepEqual(read([{ ...entry, path: 'Contents/Frameworks/../other' }]), [])
   assert.deepEqual(read([{ ...entry, start: complete.length }]), [])
   assert.deepEqual(read([entry, { ...entry, start: 3 }]), [])
   assert.deepEqual(read([{ ...entry, sourceSize: 99 }]), [])
+  assert.deepEqual(read([{ ...entry, blocks: [hash(local)] }]), [])
+  assert.deepEqual(read([{ ...entry, blocks: [...entry.blocks, hash(local)] }]), [])
 })
 
-for (const scenario of ['reuse', 'missing-range', 'wrong-bytes', 'changed-local'] as const) {
+for (const scenario of [
+  'reuse',
+  'partial-change',
+  'missing-range',
+  'wrong-bytes',
+  'changed-local',
+] as const) {
   void test(`core assembly: ${scenario}`, async (t) => {
     const folder = await mkdtemp(join(tmpdir(), 'velaros-core-assemble-'))
     t.after(() => rm(folder, { recursive: true, force: true }))
     const app = join(folder, 'VelarOS.app')
     const installed = join(app, entry.path)
     await mkdir(dirname(installed), { recursive: true })
-    await writeFile(installed, scenario === 'changed-local' ? Buffer.alloc(local.length) : local)
+    const base = Buffer.from(local)
+    if (scenario === 'changed-local') base.fill(0)
+    if (scenario === 'partial-change') base[CoreUpdateBlockSize] = 0
+    const differingLength =
+      scenario === 'partial-change' ? Buffer.concat([base, Buffer.from('old signature')]) : base
+    await writeFile(installed, differingLength)
 
     const { coreName, artifacts } = coreRelease('darwin', 'lite')
     const artifact = {
@@ -74,11 +92,16 @@ for (const scenario of ['reuse', 'missing-range', 'wrong-bytes', 'changed-local'
       [entry]
     )
     assert.deepEqual(await readFile(downloaded), complete)
-    const ranged = ['bytes=0-3', `bytes=104-${complete.length - 1}`]
+    const ranged = ['bytes=0-3', `bytes=${4 + local.length}-${complete.length - 1}`]
     assert.deepEqual(
       requests,
       {
         reuse: ranged,
+        'partial-change': [
+          ranged[0],
+          `bytes=${4 + CoreUpdateBlockSize}-${3 + 2 * CoreUpdateBlockSize}`,
+          ranged[1],
+        ],
         'missing-range': [ranged[0], null],
         'wrong-bytes': [...ranged, null],
         'changed-local': [null],

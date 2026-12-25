@@ -82,6 +82,11 @@ export async function finalizeCoreUpdate({
     nativeHash.update(chunk)
   }
   const record = { url, size, sha512: nativeHash.digest('base64') }
+  const coreReuse =
+    platform === 'darwin' ? await readMacCoreUpdateReuse(path, 'VelarOS.app') : undefined
+  if (platform === 'darwin') {
+    assert.equal(coreReuse?.version, 2, 'macOS 核心 ZIP 必须生成块级复用清单')
+  }
   const targets = {
     releaseDirectory,
     platform,
@@ -90,8 +95,7 @@ export async function finalizeCoreUpdate({
     seedId,
     record,
     coreSha256: catalogHash.digest('hex'),
-    coreReuse:
-      platform === 'darwin' ? await readMacCoreUpdateReuse(path, 'VelarOS.app') : undefined,
+    coreReuse,
   }
   // 两份原始 metadata 与 seed 都已匹配才写入配对结果，保留完整包快照可供重试。
   const paired = await Promise.all(fullBuilds.map((build) => pairWithFullRelease(build, targets)))

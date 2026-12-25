@@ -263,7 +263,7 @@ test('pairs two complete fallback downloads with the same verified core and sepa
   const core = coreArtifactName(platform, arch, version)
   const zip = new JSZip()
   const frameworkPath = 'Contents/Frameworks/Electron Framework'
-  const framework = Buffer.alloc(65536, 1)
+  const framework = Buffer.concat([Buffer.alloc(65536, 1), Buffer.alloc(31, 2)])
   const sha256 = (value) => createHash('sha256').update(value).digest('hex')
   zip.file(`VelarOS.app/${frameworkPath}`, framework, { unixPermissions: '100644' })
   const coreZip = await zip.generateAsync({ type: 'nodebuffer', platform: 'UNIX' })
@@ -318,7 +318,7 @@ test('pairs two complete fallback downloads with the same verified core and sepa
       size: coreZip.length,
       sha512: sha512(coreZip),
     })
-    assert.equal(velarosCoreReuse.version, 1)
+    assert.equal(velarosCoreReuse.version, 2)
     assert.equal(velarosCoreReuse.entries.length, 1)
     const [entry] = velarosCoreReuse.entries
     const { start, ...record } = entry
@@ -327,7 +327,7 @@ test('pairs two complete fallback downloads with the same verified core and sepa
       size: framework.length,
       sourceSize: framework.length,
       method: 0,
-      sha256: sha256(framework),
+      blocks: [sha256(framework.subarray(0, 65536)), sha256(framework.subarray(65536))],
     })
     assert.deepEqual(coreZip.subarray(start, start + entry.size), framework)
     const receipts = JSON.parse(

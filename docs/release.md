@@ -326,7 +326,7 @@ Linux 使用相同 staged/finalize 合同，把 `package:win:both` 与 win32-x64
 
 两份 YAML 的顶层 `files`、`path` 和 `sha512` 保留各自完整包的兜底，Windows 还列出完整更新 ZIP。`velarosCore.profile` 标识本规格，`url`、`seedId`、`size` 和 `sha512` 指向同一平台的共享 core。原生 stage 会读磁盘实物核对这些字段，签名目录为每份 YAML 单独记录 SHA-256。
 
-macOS 的配对 YAML 还携带 `velarosCoreReuse`。这份清单从最终核心 ZIP 读取 Electron 框架与原生模块所在的压缩区间和摘要，随现有 YAML 一起验证，无需新增发布资产。
+macOS 的配对 YAML 通过 `velarosCoreReuse` 携带最终签名并完成公证的核心 ZIP 块清单。Platform 宿主包以条目压缩起点为准，每 64 KiB 记录一个 SHA-256。更新器用本机 Electron 框架和原生模块重建压缩流，复用摘要一致的块，对缺失区间发起范围请求。组装后仍核对整个 ZIP 的长度和摘要。清单随现有 YAML 验证，无需新增发布资产。
 
 macOS 候选构建从同一通道上一份完整的已签名候选读取运行时包。构建核对目录签名、完整 ZIP 摘要及 Apple 签名公证。依赖清单和普通文件一致、原生文件各架构的签名代码摘要一致时，复用原始签名字节与原始清单，让签名时间戳的变化不生成新种子。依赖或代码实际变化时生成新种子，客户端在下次完整更新时安装。
 
