@@ -105,4 +105,6 @@ export interface DesktopBrowserPageNavigationRequest
 
 export interface DesktopBrowserSiteRequest extends DesktopSessionRequest {
   url: string
+  /** 聊天链接先展示窗口，再加载站点。地址栏导航不改变窗口可见性。 */
+  present?: boolean
 }

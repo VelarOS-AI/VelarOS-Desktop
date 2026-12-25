@@ -38,6 +38,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['scripts:run', 'node scripts/package-scripts/run.mjs'],
   ['test', 'node scripts/checks/runTests.mjs'],
   ['hooks', 'node scripts/tools/velar-hooks.mjs'],
+  ['check:fast', 'bun run check -- --scope source'],
   ['check', 'node scripts/checks/runQualityChecks.mjs'],
   [
     'check:release',
@@ -117,6 +118,7 @@ const ROOT_PACKAGE_DIRECT_SCRIPT_NAMES = new Set([
   'build:incremental',
   'release',
   'check',
+  'check:fast',
   'lint',
   'typecheck',
   'format',

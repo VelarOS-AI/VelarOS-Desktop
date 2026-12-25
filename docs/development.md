@@ -68,7 +68,7 @@ Skill 依赖安装直接使用 Platform 的 `createNpmSkillInstaller`，本地 `
 
 ## 门禁
 
-日常批次使用 `bun run check -- --scope source`，配合上述必要相关测试。无 scope 的 `check` 仍是全量入口，只在确有完整检查需求时使用；以下是运行器的实际边界，不要求每批启动全量回归。
+四仓的快速入口是 `bun run check:fast`。Desktop 日常批次使用等价的 `bun run check -- --scope source`，配合上述必要相关测试。无 scope 的 `check` 仍是全量入口，只在确有完整检查需求时使用；以下是运行器的实际边界，不要求每批启动全量回归。
 
 `bun run check` 通过 `runQualityChecks.mjs` 在 240 秒共享预算内运行全部源码门、一次日常回归、lint、格式和四个类型分区。架构包只构建一次；独立源码门最多两路、测试最多四个隔离进程，lint 与类型检查顺序执行。测试不再从源码门中重复启动。单独 `bun run test` 的预算为 280 秒；超时终止进程树、报告未完成项并失败。CI 将同一入口按 `--scope source` 与 `--scope tests` 分到两个并行 Ubuntu job；每个 job 限制五分钟，恢复校验过的快照并冻结安装后，各执行一次对应检查，避免双核机器同时争抢类型程序与测试资源。逐项耗时与诊断保存在 `.velaros/workspace/checks/{quality,tests}.json`。原生 Electron、ASAR、浏览器验收显式运行 `bun run test -- --native`。各门的判据见 `scripts/checks/README.md`，回归范围见 `tests/README.md`。
 

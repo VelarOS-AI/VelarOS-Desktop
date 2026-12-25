@@ -140,6 +140,11 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.rare,
     summary: '运行 Velar hooks CLI，用于本机对话、工作区成员和运行态调试。',
   },
+  'check:fast': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '执行四仓统一的快速检查入口，Desktop 覆盖源码架构、格式和类型检查。',
+  },
   check: {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.release,

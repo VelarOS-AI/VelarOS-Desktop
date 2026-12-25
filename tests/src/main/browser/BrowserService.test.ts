@@ -643,3 +643,36 @@ void test('stopping the browser releases its capture and pages, cancels both con
   assert.equal(f.called('launchExternalBrowserPage').length, 1)
   assert.equal(f.called('closeSession').length, 0)
 })
+
+void test('聊天链接在网络返回前显示，重复点击合并，隐藏后不抢焦点', async (t) => {
+  const f = await fixture(t)
+  const request = Promise.withResolvers<void>()
+  const started = Promise.withResolvers<void>()
+  f.answers.openPage = async () => {
+    started.resolve()
+    await request.promise
+  }
+  const first = f.service.enterSite('chat', 'https://example.com', true)
+  const repeated = f.service.enterSite('chat', 'https://example.com', true)
+  await started.promise
+  assert.deepEqual(f.pages.shown, ['chat'])
+  assert.equal(f.called('openPage').length, 1)
+  f.pages.visible.delete('chat')
+  request.resolve()
+  await Promise.all([first, repeated])
+  assert.deepEqual(f.pages.shown, ['chat'])
+  assert.equal(f.called('showPage').length, 0)
+})
+void test('首次加载失败能重试，普通后台导航不显示窗口', async (t) => {
+  const f = await fixture(t)
+  f.answers.openPage = async () => {
+    throw new AppError('UNAVAILABLE', 'offline')
+  }
+  await assert.rejects(f.service.enterSite('chat', 'https://example.com', true), /offline/)
+  assert.deepEqual(f.pages.shown, ['chat'])
+  f.answers.openPage = async () => undefined
+  await f.service.enterSite('chat', 'https://example.com', true)
+  await f.service.enterSite('background', 'https://example.com')
+  assert.equal(f.called('openPage').length, 3)
+  assert.deepEqual(f.pages.shown, ['chat', 'chat'])
+})

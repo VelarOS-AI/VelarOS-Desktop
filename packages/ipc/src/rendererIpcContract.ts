@@ -396,7 +396,11 @@ interface RendererIpcMethodTable {
     options: BrowserPageNavigationOptions
   ) => Promise<Result<void>>
 
-  enterBrowserSite: (sessionId: string, url: string) => Promise<Result<DesktopBrowserSessionState>>
+  enterBrowserSite: (
+    sessionId: string,
+    url: string,
+    present?: boolean
+  ) => Promise<Result<DesktopBrowserSessionState>>
 
   requestSystemNotificationPermission: () => Promise<Result<SystemNotificationPermissionStatus>>
   readLocalAttachmentFile: (

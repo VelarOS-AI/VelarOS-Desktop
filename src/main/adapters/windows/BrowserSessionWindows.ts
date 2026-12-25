@@ -67,10 +67,16 @@ export class BrowserSessionWindows implements BrowserSessionPagesApi {
   }
 
   public async show(sessionId: string, signal?: AbortSignal): Promise<void> {
-    const current = await this.ensureWindow(sessionId)
-    current.signal.throwIfAborted()
     signal?.throwIfAborted()
-    showWindow(current.window)
+    // 冷启动时原生窗口一创建就展示，不等 renderer 下载、挂载 guest 或站点导航。
+    const reveal = (current: SessionWindow): void => {
+      current.signal.throwIfAborted()
+      signal?.throwIfAborted()
+      showWindow(current.window)
+    }
+    const existing = this.sessions.get(sessionId)
+    if (existing) reveal(existing.current ?? (await existing.ready))
+    else await this.ensureWindow(sessionId, reveal)
   }
 
   public async toggle(sessionId: string, signal?: AbortSignal): Promise<boolean> {
@@ -174,19 +180,26 @@ export class BrowserSessionWindows implements BrowserSessionPagesApi {
     return () => this.zoomListeners.delete(listener)
   }
 
-  private ensureWindow(sessionId: string): Promise<SessionWindow> {
+  private ensureWindow(
+    sessionId: string,
+    onCreated?: (current: SessionWindow) => void
+  ): Promise<SessionWindow> {
     const existing = this.sessions.get(sessionId)
     if (existing) return existing.ready
     const slot: SessionWindowSlot = {
       lifetime: new AbortController(),
       current: null,
-      ready: Promise.resolve().then(() => this.create(sessionId, slot)),
+      ready: Promise.resolve().then(() => this.create(sessionId, slot, onCreated)),
     }
     this.sessions.set(sessionId, slot)
     return slot.ready
   }
 
-  private async create(sessionId: string, slot: SessionWindowSlot): Promise<SessionWindow> {
+  private async create(
+    sessionId: string,
+    slot: SessionWindowSlot,
+    onCreated?: (current: SessionWindow) => void
+  ): Promise<SessionWindow> {
     const { signal } = slot.lifetime
     signal.throwIfAborted()
     let page = Promise.withResolvers<Nullable<WebContents>>()
@@ -264,6 +277,7 @@ export class BrowserSessionWindows implements BrowserSessionPagesApi {
           window.on('hide', () => {
             for (const listener of this.hiddenListeners) listener(sessionId)
           })
+          onCreated?.(current)
         },
         onClosed: () => {
           if (this.sessions.get(sessionId) === slot) this.sessions.delete(sessionId)

@@ -138,7 +138,9 @@ export const BrowserIpcRequestArgSchemas = {
       url: z.string().optional(),
     })
   ),
-  [IpcChannel.Browser_EnterSite]: single(Session.extend({ url: RequiredStringSchema })),
+  [IpcChannel.Browser_EnterSite]: single(
+    Session.extend({ url: RequiredStringSchema, present: z.boolean().optional() })
+  ),
   [IpcChannel.Browser_PageCaptureFrozen]: single(
     z.strictObject({ freezeId: RequiredStringSchema })
   ),

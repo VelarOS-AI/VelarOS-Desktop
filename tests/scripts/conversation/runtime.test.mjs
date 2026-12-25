@@ -3559,12 +3559,17 @@ test('a send that arrives while notes are being read waits for the read; deletio
   const reading = f.runtime.listNotes('session')
   await until(() => entered === 2)
   let deleted = false
-  const deletion = f.runtime.deleteSession('session').then(() => (deleted = true))
+  const cleanup = t.mock.method(f.shells, 'terminateSessionBackgroundTasks')
+  const deletion = Promise.all([
+    f.runtime.deleteSession('session'),
+    f.runtime.deleteSession('session'),
+  ]).then(() => (deleted = true))
   await pause(10)
   assert.equal(deleted, false)
   release()
   await reading
   await deletion
+  assert.equal(cleanup.mock.callCount(), 1)
   assert.deepEqual(await f.runtime.listNotes('session'), {
     items: [],
     nextAfter: null,

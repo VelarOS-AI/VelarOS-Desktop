@@ -10,6 +10,7 @@ import type {
 import type { ChatStreamNoticeEvent, StreamStatePayload } from '@velaros/ipc/protocol'
 
 import { ConversationAgentBoard } from '@velaros-ai/host-runtime/ConversationAgents'
+import { ConversationLifecycle } from '@velaros-ai/host-runtime/ConversationLifecycle'
 import { ConversationCommandOutputBoard } from '@velaros-ai/host-runtime/ConversationCommandOutput'
 import {
   ConversationAgentNotice,
@@ -242,17 +243,13 @@ export interface ConversationRuntimeApi {
 export class ConversationRuntime implements ConversationRuntimeApi {
   private readonly consolidation = createMemoryConsolidation()
   private readonly workspace: WorkspaceSession
-  private readonly active = new Map<string, ActiveConversationRun>()
-  /** 每次运行的交互卡账；回答从 IPC 进来时按会话找到当前运行的这一本。 */
-  private readonly interactions = new WeakMap<ActiveConversationRun, ConversationInteractionBoard>()
+  private readonly lifecycle = new ConversationLifecycle<ActiveConversationRun>()
   private readonly accounting = new WeakMap<ActiveConversationRun, ConversationUsageAccounting>()
   /** 外部读取与控制借用活动句柄；收尾先封闭借用入口，再等这些操作结算。 */
   private readonly handleOperations = new WeakMap<ActiveConversationRun, Set<Promise<void>>>()
-  private readonly controlOperations = new Map<string, Promise<unknown>>()
   private readonly notebookListeners = new Set<(sessionId: string) => void>()
   private readonly settledListeners = new Set<(sessionId: string) => void>()
   private readonly outcomeListeners = new Set<(outcome: ConversationRunOutcome) => void>()
-  private readonly deleting = new Set<string>()
   private closing?: Promise<void>
   private cancelling?: Promise<void>
   private readonly pendingChanges = new WeakMap<
@@ -447,7 +444,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   }
 
   public isRunning(sessionId: string): boolean {
-    return this.active.has(sessionId)
+    return this.lifecycle.running(sessionId)
   }
 
   public listNotes(sessionId: string, input: { after?: string; limit?: number } = {}) {
@@ -536,16 +533,14 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     options: SessionControlOptions,
     missing?: (selected: ConversationContextRead) => T
   ): Promise<T> {
-    if (!sessionId.trim() || this.closing || this.deleting.has(sessionId))
+    if (!sessionId.trim() || this.closing || this.lifecycle.deleting(sessionId))
       throw userFacingError('UNAVAILABLE', '会话正在关闭或身份无效。', {
         key: 'errors.conversation.closingOrInvalid',
       })
     const authorization = this.authorize()
-    const previous = this.controlOperations.get(sessionId)
-    // 队列等待前一操作结算；各操作的成功或失败仍由各自调用者接收。
-    const pending = Promise.allSettled(previous ? [previous] : []).then(async () => {
+    const pending = this.lifecycle.control(sessionId, async () => {
       authorization.assertCurrent()
-      if (this.closing || this.deleting.has(sessionId))
+      if (this.closing || this.lifecycle.deleting(sessionId))
         throw userFacingError('UNAVAILABLE', '会话正在关闭。', {
           key: 'errors.conversation.closing',
         })
@@ -557,7 +552,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       )
       const { context } = selected
       authorization.assertCurrent()
-      const running = this.active.get(sessionId)
+      const running = this.lifecycle.current(sessionId)
       const preparingCurrent =
         !running?.contextId &&
         !running?.handle &&
@@ -609,23 +604,16 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         authorization.assertCurrent()
       }
     })
-    this.controlOperations.set(sessionId, pending)
-    try {
-      const result = await pending
-      authorization.assertCurrent()
-      return result
-    } finally {
-      if (this.controlOperations.get(sessionId) === pending)
-        this.controlOperations.delete(sessionId)
-    }
+    const result = await pending
+    authorization.assertCurrent()
+    return result
   }
 
   public async deleteSession(sessionId: string): Promise<void> {
     const authorization = this.authorize()
     await this.storage.read(sessionId, authorization.account, authorization.assertCurrent)
     authorization.assertCurrent()
-    this.deleting.add(sessionId)
-    try {
+    return this.lifecycle.remove(sessionId, async () => {
       await this.cancel(sessionId)
       authorization.assertCurrent()
       await this.stopPostprocessing(sessionId)
@@ -633,32 +621,27 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       // 后台进程与管道未确认收尾时保留会话目录，允许所有者复核并重试删除。
       await this.options.shells.terminateSessionBackgroundTasks(sessionId, true)
       authorization.assertCurrent()
-      await Promise.allSettled([this.controlOperations.get(sessionId)])
+      await this.lifecycle.drain(sessionId)
       authorization.assertCurrent()
       await this.taskHistory.invalidate(this.storage.path(sessionId))
       await this.storage.delete(sessionId)
       this.options.computer?.forgetSession(sessionId)
       authorization.assertCurrent()
-    } finally {
-      this.deleting.delete(sessionId)
-    }
+    })
   }
 
   public cancelAll(): Promise<void> {
     if (this.cancelling) return this.cancelling
-    const runs = [...this.active.values()]
-    this.cancelling = Promise.allSettled([
-      ...runs.map((run) => run.completed),
-      this.taskHistory.invalidate(),
-    ])
-      .then(() => undefined)
-      .finally(() => {
-        this.cancelling = undefined
-      })
-    for (const run of runs) {
-      run.controller.abort()
-      run.handle?.session.cancel()
-    }
+    // abort 监听器可同步重入。先封闭准入，再立即取消全部活动运行。
+    const cancellation = Promise.withResolvers<void>()
+    this.cancelling = cancellation.promise.finally(() => {
+      this.cancelling = undefined
+    })
+    cancellation.resolve(
+      Promise.allSettled([this.lifecycle.cancelAll(), this.taskHistory.invalidate()]).then(
+        () => undefined
+      )
+    )
     return this.cancelling
   }
 
@@ -666,7 +649,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     this.closing ??= Promise.resolve().then(async () => {
       await this.taskHistory.close()
       await this.consolidation.close()
-      await Promise.allSettled([this.cancelAll(), ...this.controlOperations.values()])
+      await Promise.allSettled([this.cancelAll(), this.lifecycle.drain()])
       await Promise.all([...this.postprocessing.keys()].map((id) => this.stopPostprocessing(id)))
       this.notebookListeners.clear()
       this.settledListeners.clear()
@@ -677,8 +660,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
 
   /** 这个会话当前运行的交互卡账；没有运行时没有。 */
   private interactionBoard(sessionId: string): ConversationInteractionBoard | undefined {
-    const run = this.active.get(sessionId)
-    return run && this.interactions.get(run)
+    const run = this.lifecycle.current(sessionId)
+    return run && this.lifecycle.board(run)
   }
 
   private async withRequiredSession<T>(
@@ -688,7 +671,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     const authorization = this.authorize()
     await this.storage.read(sessionId, authorization.account, authorization.assertCurrent)
     authorization.assertCurrent()
-    const run = this.active.get(sessionId)
+    const run = this.lifecycle.current(sessionId)
     if (!run?.handle)
       throw userFacingError('VALIDATION', '当前会话没有活动运行。', {
         key: 'errors.conversation.noActiveRun',
@@ -729,9 +712,9 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   ): ReturnType<SessionExecutionPort['submit']> {
     const request = { ...submittedRequest }
     const fixedAuthorization = this.authorize(authorization)
-    if (this.closing || this.cancelling || this.deleting.has(request.sessionId))
+    if (this.closing || this.cancelling || this.lifecycle.deleting(request.sessionId))
       throw userFacingError('VALIDATION', '会话正在关闭。', { key: 'errors.conversation.closing' })
-    if (this.active.has(request.sessionId))
+    if (this.lifecycle.running(request.sessionId))
       throw userFacingError('VALIDATION', '当前会话正在运行，请追加引导或先停止。', {
         key: 'errors.conversation.alreadyRunning',
       })
@@ -758,7 +741,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     const analyticsGeneration = this.options.analytics?.generation()
     if (isPresent(analyticsGeneration)) this.analytics.set(run, new ConversationAnalytics())
     const analyticsStartedAt = performance.now()
-    this.active.set(request.sessionId, run)
+    this.lifecycle.begin(request.sessionId, run)
     run.completed = Promise.resolve()
       .then(() =>
         this.consume(
@@ -787,7 +770,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           })
         const outcome = run.outcome ?? runOutcome(request, run, 'failed', null)
         await run.brief?.finish(outcome.status, outcome.answer)
-        this.active.delete(request.sessionId)
+        this.lifecycle.finish(request.sessionId, run)
         this.notifyNotesChanged(request.sessionId)
         this.notify(this.settledListeners, request.sessionId, '运行结束通知失败')
         const analytics = this.analytics.get(run)
@@ -993,7 +976,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     const interactions = new ConversationInteractionBoard((payload) =>
       sink.handleEvent({ type: 'notice', kind: ConversationInteractionNotice, payload })
     )
-    this.interactions.set(run, interactions)
+    this.lifecycle.bind(run, interactions)
     const thinking = new ConversationThinkingBoard((payload) =>
       sink.handleEvent({ type: 'notice', kind: ConversationThinkingNotice, payload })
     )
@@ -1027,7 +1010,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       sink.handleExecutionState({ kind: 'phase', teamPhase: 'preparing' })
       // 读目标、翻笔记会临时打开同一份会话（界面选中会话就会读目标）：等它们收尾再起跑，发送不因此
       // 被拒。运行已登记为活动，之后进来的控制操作不会再打开会话。
-      await Promise.allSettled([this.controlOperations.get(request.sessionId)])
+      await this.lifecycle.drain(request.sessionId)
       assertCurrent()
       const peopleActivation = this.options.featureAccess?.signal('people')
       const selectedPerson = await whileFeatureEnabled(peopleActivation, null, () =>
@@ -1398,7 +1381,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
               return (
                 !this.closing &&
                 !this.cancelling &&
-                !this.deleting.has(request.sessionId) &&
+                !this.lifecycle.deleting(request.sessionId) &&
                 (configuration.allowBrief?.() ?? true)
               )
             },
@@ -1839,7 +1822,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         }
         break
       case 'interaction':
-        this.interactions.get(run)?.open(event.runId, event.request)
+        this.lifecycle.board(run)?.open(event.runId, event.request)
         sink.handleExecutionState(awaitingState(event.runId, event.request))
         break
       case 'answer':
@@ -1936,7 +1919,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     const authorization = this.authorize()
     await this.storage.read(sessionId, authorization.account, authorization.assertCurrent)
     authorization.assertCurrent()
-    const run = this.active.get(sessionId)
+    const run = this.lifecycle.current(sessionId)
     const pending =
       (run?.handle
         ? await this.withActiveHandle(run, (handle) => handle.session.inspect())
@@ -1963,7 +1946,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     const authorization = this.authorize()
     await this.storage.read(sessionId, authorization.account, authorization.assertCurrent)
     authorization.assertCurrent()
-    const run = this.active.get(sessionId)
+    const run = this.lifecycle.current(sessionId)
     const request = (
       run?.handle
         ? await this.withActiveHandle(run, (handle) => handle.session.inspect())
@@ -1977,7 +1960,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
 
   private async cancel(sessionId: string): ReturnType<SessionExecutionPort['cancel']> {
     this.consolidation.invalidate(sessionId)
-    const run = this.active.get(sessionId)
+    const run = this.lifecycle.current(sessionId)
     if (!run) return { aborted: false }
     run.controller.abort()
     run.handle?.session.cancel()

@@ -107,7 +107,7 @@ export interface BrowserServiceApi {
   /** 人员工作会话当前进的站点；尚未进站时为 null。 */
   getSite(sessionId: string): Nullable<BrowserSiteContext>
   /** 打开站点；页面由宿主按会话创建并交给运行时接管。 */
-  enterSite(sessionId: string, url: string): Promise<BrowserSiteContext>
+  enterSite(sessionId: string, url: string, present?: boolean): Promise<BrowserSiteContext>
   /** 离开站点或删除会话时释放页面、窗口与站点上下文。 */
   leaveSite(sessionId: string): Promise<void>
   showSessionWindow(sessionId: string): Promise<DesktopBrowserSessionState>
@@ -158,6 +158,11 @@ export class BrowserService implements BrowserServiceApi {
   private readonly sites = new Map<string, BrowserSiteContext>()
   /** 外部浏览器使用独立身份，启动失败也不接入内置页面。 */
   private readonly externalSessions = new Set<string>()
+  /** 一个会话内重复点击正在打开的同一链接只导航一次。 */
+  private readonly openingLinks = new Map<
+    string,
+    { url: string; pending: Promise<BrowserSiteContext> }
+  >()
   private readonly siteListeners = new Set<SiteChangedListener>()
   private readonly captureFreezeListeners = new Set<PageCaptureFreezeListener>()
   /** 在等界面盖好定格图的截图：freezeId → 会话与放行函数。 */
@@ -198,6 +203,7 @@ export class BrowserService implements BrowserServiceApi {
       },
     })
     this.releaseHidden = options.pages.onHidden((sessionId) => {
+      this.openingLinks.delete(sessionId)
       this.settleCaptureFreezes((pending) => pending.sessionId === sessionId)
       void this.runtime
         .hideSession(sessionId)
@@ -224,9 +230,36 @@ export class BrowserService implements BrowserServiceApi {
     return this.available ? toNullable(this.sites.get(sessionId)) : null
   }
 
-  public async enterSite(sessionId: string, url: string): Promise<BrowserSiteContext> {
+  public async enterSite(
+    sessionId: string,
+    url: string,
+    present = false
+  ): Promise<BrowserSiteContext> {
+    this.assertAvailable()
+    if (!present) {
+      this.openingLinks.delete(sessionId)
+      return this.navigateSite(sessionId, url, false)
+    }
+    const previous = this.openingLinks.get(sessionId)
+    if (previous?.url === url) return previous.pending
+    const pending = this.navigateSite(sessionId, url, true)
+    this.openingLinks.set(sessionId, { url, pending })
+    try {
+      return await pending
+    } finally {
+      if (this.openingLinks.get(sessionId)?.pending === pending) this.openingLinks.delete(sessionId)
+    }
+  }
+
+  private async navigateSite(
+    sessionId: string,
+    url: string,
+    present: boolean
+  ): Promise<BrowserSiteContext> {
     const site = this.resolveSite(sessionId, url)
     const { signal } = this.lifetime
+    // 显示窗口只等本地壳，远端响应慢或失败时用户仍能看到加载状态并操作窗口。
+    if (present) await this.checked(this.options.pages.show(sessionId, signal))
     await this.checked(this.runtime.openPage(sessionId, site, signal))
     const currentSite = this.getSite(sessionId) ?? site
     if (this.options.pages.get(sessionId)?.visible)
@@ -246,6 +279,7 @@ export class BrowserService implements BrowserServiceApi {
 
   public async leaveSite(sessionId: string): Promise<void> {
     if (!this.available) return
+    this.openingLinks.delete(sessionId)
     await this.runtime.closeSession(sessionId)
     if (!this.available) return
     await this.options.pages.close(sessionId)

@@ -90,12 +90,8 @@ function WritableExecutionWorkbench({
         return
       }
       try {
-        Result.unwrap(await rendererIpc.browser.enterBrowserSite(session.id, url))
-        if (
-          getDisplayedChatSession().id === session.id &&
-          featureCatalogStore.isEnabled(DesktopFeatureIds.browser)
-        )
-          Result.unwrap(await rendererIpc.browser.showSessionWindow(session.id))
+        if (getDisplayedChatSession().id !== session.id) return
+        Result.unwrap(await rendererIpc.browser.enterBrowserSite(session.id, url, true))
       } catch (error) {
         Log.tag('Workbench').caught('打开网页失败', error)
         if (getDisplayedChatSession().id === session.id)

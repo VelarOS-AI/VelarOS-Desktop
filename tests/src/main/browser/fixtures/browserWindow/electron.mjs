@@ -31,8 +31,16 @@ async function run() {
   const rendererErrors = []
   const reportedUrls = []
   const requests = []
+  const shown = []
+  const waiting = Promise.withResolvers()
+  const respond = Promise.withResolvers()
   const server = createServer((request, response) => {
     requests.push(request.url)
+    if (request.url === '/enabled') {
+      waiting.resolve()
+      void respond.promise.then(() => response.end('<title>ready</title>'))
+      return
+    }
     if (request.url === '/redirect') {
       response.writeHead(302, { Location: '/verified' })
       response.end()
@@ -56,7 +64,7 @@ async function run() {
       const window = new BrowserWindow({ ...options, show: false, skipTaskbar: true, paintWhenInitiallyHidden: true,
         webPreferences: { ...options.webPreferences, preload, sandbox: true, contextIsolation: true, nodeIntegration: false } })
       windows.push(window)
-      window.show = () => {}
+      window.show = () => { shown.push(window) }
       window.focus = () => {}
       window.once('closed', () => onClosed(window))
       onCreated(window)
@@ -186,8 +194,15 @@ async function run() {
     await assert.rejects(oldPort.enterSite(`${site}/stale`), { code: 'UNAVAILABLE' })
     const reopened = host.require()
     assert.equal(reopened.getSite('integration'), null)
-    await reopened.showSessionWindow('integration')
-    await reopened.enterSite('integration', `${site}/enabled`)
+    const navigating = reopened.enterSite('integration', `${site}/enabled`, true)
+    await waiting.promise
+    try {
+      assert.equal(shown.at(-1), windows.at(-1))
+      assert.equal(reopened.getSessionState('integration').loading, true)
+    } finally {
+      respond.resolve()
+    }
+    await navigating
     const restored = await pages.ensure('integration')
     assert.notEqual(restored.id, lastGuestId)
     assert.equal(restored.getURL(), `${site}/enabled`)

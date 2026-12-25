@@ -61,7 +61,7 @@ class BrowserIpc extends IpcEndpoint implements IpcAdapter {
     )
     this.handleResult(IpcChannel.Browser_EnterSite, async (event, request) => {
       const { sessionId, url } = withResolvedDesktopSession(event, request)
-      await browser.enterSite(sessionId, url)
+      await browser.enterSite(sessionId, url, request.present)
       return browser.getSessionState(sessionId)
     })
     // 站点变化一律经这里通知界面：界面、模型、页面自己导航，哪条路进出站点都一样。
