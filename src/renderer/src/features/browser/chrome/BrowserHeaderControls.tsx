@@ -147,7 +147,10 @@ export function BrowserHeaderControls({
           onFocus={() => {
             setDraft(url)
             setEditing(true)
-            timers.nextFrame(() => inputRef.current?.select())
+            timers.nextFrame(() => {
+              const input = inputRef.current
+              if (input?.matches(':focus')) input.select()
+            })
           }}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
