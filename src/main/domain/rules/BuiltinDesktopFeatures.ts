@@ -40,14 +40,15 @@ export const BuiltinDesktopFeatures = [
     pro: true,
   },
   {
-    id: 'open-api',
-    name: '开放 API',
-    description: '授权本机应用调用已启用的桌面能力。',
+    id: 'mcp-server',
+    name: 'MCP 服务',
+    description: '允许本机 MCP 客户端打开页面、查看或暂停定时任务、调用授权工具。',
     defaultLocale: 'zh-CN',
     translations: {
       'en-US': {
-        name: 'Open API',
-        description: 'Allow local applications to call desktop capabilities you have enabled.',
+        name: 'MCP Server',
+        description:
+          'Let authorized local MCP clients open pages, list or pause tasks and run selected tools.',
       },
     },
     pro: false,

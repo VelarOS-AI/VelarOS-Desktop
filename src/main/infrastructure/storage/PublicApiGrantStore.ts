@@ -18,16 +18,11 @@ import { writeJsonFileAtomicallySync } from '@velaros-ai/velaros/core/utils/File
 import { PublicApiApplicationSchema, PublicApiIssueSchema } from './PublicApiGrantSchema'
 
 const DigestSchema = z.string().regex(/^[0-9a-f]{64}$/u)
-const RetiredGrantFile = z.strictObject({
-  version: z.literal(1),
-  owner: DigestSchema,
-  apps: z.array(z.unknown()),
-})
 const StoredApplicationSchema = PublicApiApplicationSchema.extend({
   digest: DigestSchema,
 })
 const GrantFileSchema = z.strictObject({
-  version: z.literal(2),
+  version: z.literal('mcp-1'),
   owner: DigestSchema,
   apps: z
     .array(StoredApplicationSchema)
@@ -47,7 +42,7 @@ export interface PublicApiGrantSession {
 }
 
 const SecretBytes = 32
-const TokenPattern = /^vpa1\.[A-Za-z0-9_-]{43}\.([A-Za-z0-9._-]{1,128})$/u
+const TokenPattern = /^vmcp1\.[A-Za-z0-9_-]{43}\.([A-Za-z0-9._-]{1,128})$/u
 
 export class PublicApiGrantStore {
   private cached?: SessionGrants
@@ -77,7 +72,7 @@ export class PublicApiGrantStore {
     const { owner, apps } = this.requireSession()
     const app = PublicApiIssueSchema.parse(input)
     this.validateGrant(app.scopes, app.resources)
-    const token = `vpa1.${randomBytes(SecretBytes).toString('base64url')}.${app.appId}`
+    const token = `vmcp1.${randomBytes(SecretBytes).toString('base64url')}.${app.appId}`
     const records = new Map(apps)
     records.set(app.appId, {
       ...app,
@@ -163,8 +158,6 @@ export class PublicApiGrantStore {
   private read(): Nullable<SessionGrants> {
     try {
       const data: unknown = JSON.parse(readFileSync(this.filePath, 'utf8'))
-      // 旧授权没有资源命名空间。重新签发时原子替换，避免把权限推断给新 provider。
-      if (RetiredGrantFile.safeParse(data).success) return null
       const file = GrantFileSchema.parse(data)
       return {
         owner: file.owner,
@@ -179,7 +172,7 @@ export class PublicApiGrantStore {
   private save(grants: SessionGrants): void {
     writeJsonFileAtomicallySync(
       this.filePath,
-      { version: 2, owner: grants.owner, apps: [...grants.apps.values()] },
+      { version: 'mcp-1', owner: grants.owner, apps: [...grants.apps.values()] },
       { mode: 0o600 }
     )
     this.cached = grants

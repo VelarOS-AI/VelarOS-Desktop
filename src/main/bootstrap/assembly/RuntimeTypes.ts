@@ -90,7 +90,7 @@ interface ServiceBundle {
 
 /** 应用层交给 Hook 控制面的桌面动作。 */
 interface DesktopActions {
-  focusMainWindowAtPagePath: (pagePath: string) => Promise<void>
+  focusMainWindowAtPagePath: (pagePath: string, recheck?: () => void) => Promise<void>
   browserPages: BrowserSessionPagesApi
 }
 

@@ -255,14 +255,20 @@ export default function PublicApiSettings({ enabled }: { enabled: boolean }): Re
     replaceApp(grant.appId, issued.app)
     setToken(issued.token)
   }
-  const canIssue = enabled && !!snapshot?.endpoint
+  const mcpEndpoint = enabled && snapshot?.endpoint ? `${snapshot.endpoint}/mcp` : null
+  const canIssue = !!mcpEndpoint
   const listFormat = new Intl.ListFormat(locale, { type: 'unit', style: 'short' })
   return (
     <section aria-label={t('publicApi.manage')} className={styles.grants}>
-      {snapshot?.endpoint && enabled && (
-        <p>
-          {t('publicApi.endpoint')} <code>{snapshot.endpoint}</code>
-        </p>
+      {mcpEndpoint && (
+        <div className={styles.grantActions}>
+          {t('publicApi.endpoint')} <code>{mcpEndpoint}</code>
+          <CopyButton
+            value={mcpEndpoint}
+            label={t('publicApi.copyEndpoint')}
+            copiedLabel={t('publicApi.copiedEndpoint')}
+          />
+        </div>
       )}
       {listFailed && (
         <p role="alert">

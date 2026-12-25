@@ -6,25 +6,24 @@ import { test, type TestContext } from 'node:test'
 import { z } from 'zod'
 
 import {
-  openApiPublicProvider,
+  mcpHostProvider,
   type ControlledAuthorApiBinding,
 } from '@main/adapters/publicApi/ControlledAuthorApiProvider'
 import {
   discoveryProvider,
-  NoPublicApiBody,
+  NoToolArguments,
   PublicApiProviderRegistry,
   type PublicApiOperation,
   type PublicApiProvider,
 } from '@main/adapters/publicApi/PublicApiCapabilities'
 import { scheduledTasksPublicApiProvider } from '@main/adapters/publicApi/ScheduledTasksPublicApiProvider'
-import { request, serveProviders } from './publicApiFixture'
+import { callTool, serveProviders } from './publicApiFixture'
 
 const title = { 'zh-CN': '书签', 'en-US': 'Bookmarks' }
 const bookmark = 'bookmarks:rename'
 const invoke = 'feature-operations:invoke'
 const discover = 'capabilities:read'
 const client = { appId: 'reader', name: 'Reader' }
-const jsonHeaders = { 'Content-Type': 'application/json; charset=utf-8' }
 const sharedId = '845e19ca-11d8-4bf1-b9fe-67e4190e5258'
 
 async function listen(t: TestContext, providers: PublicApiProvider[]) {
@@ -43,8 +42,8 @@ function bookmarks(write: (id: string, title: string, recheck: () => void) => Pr
   const input = z.strictObject({ title: z.string().min(1) })
   const rename: PublicApiOperation<z.infer<typeof input>> = {
     scope: bookmark,
-    method: 'PUT',
-    path: '/v1/bookmarks/{id}',
+    mcp: { name: 'rename', description: 'Rename' },
+    byId: true,
     resource: 'bookmarks',
     label: title,
     input,
@@ -94,36 +93,28 @@ void test('a second host provider registers its own method, input and resource g
     resources: { bookmarks: ['inbox'], 'scheduled-tasks': [sharedId] },
   })
   const catalog = async () =>
-    JSON.parse((await request(endpoint, '/v1/capabilities', { token })).body).capabilities
+    (await callTool(endpoint, 'velaros_capabilities', { token })).value.capabilities
   const rename = (id: string, payload: unknown) =>
-    request(endpoint, `/v1/bookmarks/${id}`, {
-      token,
-      method: 'PUT',
-      body: JSON.stringify(payload),
-      headers: jsonHeaders,
-    })
+    callTool(endpoint, 'rename', { token }, { id, ...(payload as Record<string, unknown>) })
   assert.deepEqual((await catalog())[1], {
     scope: bookmark,
-    method: 'PUT',
-    path: '/v1/bookmarks/{id}',
+    tool: 'rename',
     feature: 'reading-list',
-    version: 1,
     options: [{ id: 'inbox', label: title }],
   })
-  assert.equal((await rename('inbox', { title: 'saved' })).status, 204)
-  assert.equal(
-    (await request(endpoint, `/v1/scheduled-tasks/${sharedId}/pause`, { method: 'POST', token }))
-      .status,
-    204
+  assert.equal((await rename('inbox', { title: 'saved' })).error, null)
+  assert.deepEqual(
+    (await callTool(endpoint, 'velaros_pause_task', { token }, { id: sharedId })).value,
+    { ok: true }
   )
-  assert.equal((await rename(sharedId, { title: 'denied' })).status, 403)
-  assert.equal((await rename('inbox', { title: 1 })).status, 400)
+  assert.equal((await rename(sharedId, { title: 'denied' })).error, 'PERMISSION')
+  assert.equal((await rename('inbox', { title: 1 })).error, 'VALIDATION')
   state.disabled.add('reading-list')
   assert.deepEqual(
     (await catalog()).map((item: { scope: string }) => item.scope),
     [discover, 'tasks:pause']
   )
-  assert.equal((await rename('inbox', { title: 'disabled' })).status, 403)
+  assert.equal((await rename('inbox', { title: 'disabled' })).error, -32602)
   state.disabled.delete('reading-list')
   const pending = rename('inbox', { title: 'pending' })
   await Promise.race([
@@ -136,27 +127,26 @@ void test('a second host provider registers its own method, input and resource g
   assert.deepEqual(committed, ['inbox/saved'])
 })
 
-void test('ambiguous methods, scopes, owners and resource keys fail at assembly', () => {
+void test('duplicate tool names, scopes, owners and resource keys fail at assembly', () => {
   const provider = bookmarks(async () => {})
   const route = {
-    method: 'GET',
+    mcp: { name: 'read', description: 'Read' },
     scope: 'shelf:read',
     label: title,
-    path: '/v1/bookmarks/inbox',
-    input: NoPublicApiBody,
+    input: NoToolArguments,
     handle() {},
   } satisfies PublicApiOperation
   const sibling = { owner: 'shelf', operations: [route] }
   const build = (other: PublicApiProvider) => new PublicApiProviderRegistry([provider, other])
   const registry = build(sibling)
   assert.deepEqual(
-    registry.match('/v1/bookmarks/inbox').map(({ route }) => route.capability.method),
-    ['PUT', 'GET']
+    registry.mcpRoutes().map(({ capability }) => capability.tool),
+    ['rename', 'read']
   )
   for (const conflict of [
     { ...sibling, owner: provider.owner },
     { ...sibling, resources: provider.resources },
-    { ...sibling, operations: [{ ...route, method: 'PUT' as const }] },
+    { ...sibling, operations: [{ ...route, mcp: provider.operations[0].mcp }] },
     { ...sibling, operations: [{ ...route, scope: bookmark }] },
   ])
     assert.throws(() => build(conflict), { code: 'CONFLICT' })
@@ -181,7 +171,7 @@ void test('one host route discovers only individually authorized installed autho
   ]
   const calls: unknown[] = []
   const { endpoint, grants, server } = await listen(t, [
-    openApiPublicProvider({
+    mcpHostProvider({
       list: () => active,
       async invoke(binding, input, beforeCommit) {
         beforeCommit()
@@ -215,30 +205,19 @@ void test('one host route discovers only individually authorized installed autho
     resources: { 'feature-operations': [summary.id] },
   })
   const catalog = async () =>
-    JSON.parse((await request(endpoint, '/v1/capabilities', { token })).body).capabilities
-  const post = (id: string, body: string, headers: Record<string, string> = jsonHeaders) =>
-    request(endpoint, `/v1/feature-operations/${id}`, { method: 'POST', headers, body, token })
+    (await callTool(endpoint, 'velaros_capabilities', { token })).value.capabilities
+  const post = (id: string, input: unknown) =>
+    callTool(endpoint, 'velaros_invoke_feature', { token }, { id, input })
   assert.deepEqual((await catalog())[1].options, [summary])
   const data = { text: '原文', n: 2 }
-  const body = JSON.stringify({ input: data })
-  const response = await post(summary.id, body)
-  assert.equal(response.status, 200, response.body)
-  assert.deepEqual(JSON.parse(response.body), { accepted: data })
-  assert.equal((await post(pages.id, body)).status, 403)
-  const wrongMethod = await request(endpoint, `/v1/feature-operations/${summary.id}`, { token })
-  assert.equal(wrongMethod.status, 405)
-  assert.equal(wrongMethod.headers.allow, 'POST')
-  for (const invalid of ['', '{', '{}', '{"input":1,"operation":"pages"}']) {
-    assert.equal((await post(summary.id, invalid)).status, 400)
-  }
-  assert.equal((await post(summary.id, body, { 'Content-Type': 'text/plain' })).status, 400)
-  const large = JSON.stringify({ input: 'x'.repeat(64 * 1024) })
-  for (const framing of [
-    { 'Content-Length': String(Buffer.byteLength(large)) },
-    { 'Transfer-Encoding': 'chunked' },
-  ] as Record<string, string>[]) {
-    assert.equal((await post(summary.id, large, { ...jsonHeaders, ...framing })).status, 400)
-  }
+  const response = await post(summary.id, data)
+  assert.deepEqual(response.value, { accepted: data })
+  assert.equal((await post(pages.id, data)).error, 'PERMISSION')
+  for (const args of [{ id: summary.id }, { id: summary.id, input: 1, operation: 'pages' }])
+    assert.equal(
+      (await callTool(endpoint, 'velaros_invoke_feature', { token }, args)).error,
+      'VALIDATION'
+    )
   assert.deepEqual(calls, [{ binding: report, input: data }])
   const unrelated = { ...report, featureId: '@other/reader' }
   for (const conflicting of [report, { ...report, generation: 'other-install' }]) {
@@ -248,7 +227,7 @@ void test('one host route discovers only individually authorized installed autho
       [unrelated.featureId]
     )
     assert.deepEqual((await catalog())[1].options, [])
-    assert.equal((await post(summary.id, body)).status, 403)
+    assert.equal((await post(summary.id, data)).error, 'PERMISSION')
   }
   for (const replacement of [
     [],
@@ -256,7 +235,7 @@ void test('one host route discovers only individually authorized installed autho
     [{ ...report, generation: 'reinstalled' }],
   ]) {
     active = replacement
-    assert.equal((await post(summary.id, body)).status, 403)
+    assert.equal((await post(summary.id, data)).error, 'PERMISSION')
     assert.deepEqual((await catalog())[1].options, [])
   }
 })
@@ -267,7 +246,7 @@ void test('author binding and app grant are checked at commit and again before s
   let change = () => {}
   const written: string[] = []
   const { endpoint, server, grants } = await listen(t, [
-    openApiPublicProvider({
+    mcpHostProvider({
       list: () => active,
       async invoke(binding, input, beforeCommit) {
         await Promise.resolve()
@@ -282,21 +261,16 @@ void test('author binding and app grant are checked at commit and again before s
   const id = server.catalog.resources[0].options![0].id
   const app = { ...client, scopes: [invoke], resources: { 'feature-operations': [id] } }
   const post = (token: string) =>
-    request(endpoint, `/v1/feature-operations/${id}`, {
-      method: 'POST',
-      token,
-      headers: jsonHeaders,
-      body: '{"input":"private-result"}',
-    })
+    callTool(endpoint, 'velaros_invoke_feature', { token }, { id, input: 'private-result' })
   change = () => {
     active = [{ ...report, generation: 'reinstalled' }]
   }
-  assert.equal((await post(grants.issue(app).token)).status, 403)
+  assert.equal((await post(grants.issue(app).token)).error, 'PERMISSION')
   active = [report]
   change = () => {
     grants.setScopes(app.appId, app.scopes, {})
   }
-  assert.equal((await post(grants.issue(app).token)).status, 403)
+  assert.equal((await post(grants.issue(app).token)).error, 'PERMISSION')
   assert.deepEqual(written, [])
   changeAt = 'reply'
   change = () => {

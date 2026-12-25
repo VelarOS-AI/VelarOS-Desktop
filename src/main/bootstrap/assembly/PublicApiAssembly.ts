@@ -1,13 +1,16 @@
 import {
-  openApiPublicProvider,
+  mcpHostProvider,
   type ControlledAuthorApiSource,
 } from '../../adapters/publicApi/ControlledAuthorApiProvider'
+import { focusWindowOperation } from '../../adapters/publicApi/FocusWindowOperation'
 import { PublicApiProviderRegistry } from '../../adapters/publicApi/PublicApiCapabilities'
 import { PublicApiServer } from '../../adapters/publicApi/PublicApiServer'
-import { scheduledTasksPublicApiProvider } from '../../adapters/publicApi/ScheduledTasksPublicApiProvider'
+import {
+  scheduledTasksPublicApiProvider,
+  type PublicTaskAccess,
+} from '../../adapters/publicApi/ScheduledTasksPublicApiProvider'
 import type { BuiltinFeatureAccess } from '../../application/runtime/BuiltinFeatureAccess'
 import type { CloudAccountServiceApi } from '../../application/services/CloudAccountService'
-import type { ScheduledTaskService } from '../../application/services/ScheduledTaskService'
 import { PublicApiGrantStore } from '../../infrastructure/storage/PublicApiGrantStore'
 
 export function assemblePublicApi(options: {
@@ -15,12 +18,16 @@ export function assemblePublicApi(options: {
   resourceRoot: string
   getAccountSession: CloudAccountServiceApi['getAccountSession']
   featureAccess: Pick<BuiltinFeatureAccess, 'isEnabled'>
-  scheduledTasks: Pick<ScheduledTaskService, 'list' | 'command' | 'ownsTask'>
+  scheduledTasks: PublicTaskAccess
+  focusPage?: (path: string, recheck: () => void) => Promise<void>
   authorOperations?: ControlledAuthorApiSource
   port?: number
 }) {
+  const host = mcpHostProvider(options.authorOperations)
   const registry = new PublicApiProviderRegistry([
-    openApiPublicProvider(options.authorOperations),
+    options.focusPage
+      ? { ...host, operations: [...host.operations, focusWindowOperation(options.focusPage)] }
+      : host,
     scheduledTasksPublicApiProvider(options.scheduledTasks),
   ])
   const publicApiGrants = new PublicApiGrantStore(
@@ -32,7 +39,6 @@ export function assemblePublicApi(options: {
   const publicApi = new PublicApiServer({
     grants: publicApiGrants,
     registry,
-    isApiEnabled: () => options.featureAccess.isEnabled('open-api'),
     isFeatureEnabled: (id) => options.featureAccess.isEnabled(id),
     port: options.port,
   })

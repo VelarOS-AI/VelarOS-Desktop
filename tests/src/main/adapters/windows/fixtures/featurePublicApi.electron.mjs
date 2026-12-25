@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import JSZip from 'jszip'
+import {callTool} from '../../publicApi/publicApiFixture.ts'
 
 import { FeatureActionSandbox } from '@main/adapters/windows/FeatureActionSandbox'
 import { FeaturePublishedOperations } from '@main/application/services/FeaturePublishedOperations'
@@ -30,7 +31,7 @@ export async function verifyFeaturePublicApi(root, features, distribution) {
   distribution.fetchPluginArtifact = async () => new Response(bytes)
   await features.refreshDistributions()
   await features.install({ requestId: randomUUID(), distributionId: id })
-  await features.setEnabled('open-api', true)
+  await features.setEnabled('mcp-server', true)
   const { publicApi, publicApiGrants } = assemblePublicApi({ grantsPath: join(root, 'http-grants.json'), resourceRoot: root, getAccountSession: () => ({ accountId: 'fixture', sessionFamilyId: 'local' }), featureAccess: features, scheduledTasks: { list: () => [], ownsTask: () => false }, authorOperations, port: 0 })
   const endpoint = await publicApi.start()
   try {
@@ -39,16 +40,15 @@ export async function verifyFeaturePublicApi(root, features, distribution) {
     assert.equal(choice.identity.operation, 'summary')
     assert.equal(resource.allowAll, false)
     const { token } = publicApiGrants.issue({ appId: 'publisher-test', name: 'Reports client', scopes: ['feature-operations:invoke', 'capabilities:read'], resources: { 'feature-operations': [choice.id] } })
-    const invoke = (payload) => fetch(`${endpoint}/v1/feature-operations/${choice.id}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ input: payload }) })
-    const response = await invoke({ entries: ['one', 'two', 'three'] })
-    assert.equal(response.status, 200, response.status === 200 ? '' : await response.text())
-    assert.deepEqual(await response.json(), { count: 3, first: 'one' })
-    assert.equal((await invoke({ entries: 123 })).status, 400)
+    const invoke = (input) => callTool(endpoint,'velaros_invoke_feature',{token},{id:choice.id,input})
+    const response=await invoke({entries:['one','two','three']})
+    assert.deepEqual(response.value,{count:3,first:'one'},response.body)
+    assert.equal((await invoke({entries:123})).error,'VALIDATION')
     await features.setEnabled(id, false)
-    assert.equal((await invoke({ entries: [] })).status, 403)
+    assert.equal((await invoke({ entries: [] })).error, 'PERMISSION')
     await features.setEnabled(id, true)
     await features.remove(id)
     await features.install({ requestId: randomUUID(), distributionId: id })
-    assert.equal((await invoke({ entries: [] })).status, 403)
+    assert.equal((await invoke({ entries: [] })).error, 'PERMISSION')
   } finally { await publicApi.stop() }
 }

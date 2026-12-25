@@ -3,7 +3,9 @@ import { conversationEnUSMessages, mergeConversationMessages } from '@velaros-ai
 export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, {
   publicApi: {
     manage: 'Manage app access',
-    endpoint: 'Local API address',
+    endpoint: 'MCP URL',
+    copyEndpoint: 'Copy MCP URL',
+    copiedEndpoint: 'MCP URL copied',
     appId: 'Application ID',
     name: 'Application name',
     scopes: 'Permissions',

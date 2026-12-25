@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { request } from 'node:http'
+import { callTool } from '../adapters/publicApi/publicApiFixture.ts'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
@@ -33,24 +33,9 @@ const { ScheduledTaskService } = await import(
   join(main, 'application/services/ScheduledTaskService.ts')
 )
 
-function pause(endpoint, token, id) {
-  return new Promise((resolveStatus, reject) => {
-    const call = request(
-      `${endpoint}/v1/scheduled-tasks/${id}/pause`,
-      {
-        agent: false,
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-      },
-      (response) => {
-        response.on('error', reject)
-        response.on('end', () => resolveStatus(response.statusCode))
-        response.resume()
-      }
-    )
-    call.on('error', reject)
-    call.end()
-  })
+async function pause(endpoint, token, id) {
+  const response = await callTool(endpoint, 'velaros_pause_task', { token }, { id })
+  return response.status === 200 ? (response.error ?? response.value) : response.status
 }
 
 async function fixture(t, ...enabled) {
@@ -74,7 +59,7 @@ async function fixture(t, ...enabled) {
   })
   const accountEvents = new EventEmitter()
   const api = assemblePublicApi({
-    grantsPath: join(root, 'public-api-grants.json'),
+    grantsPath: join(root, 'mcp-grants.json'),
     resourceRoot: root,
     getAccountSession: () => ({ accountId: 'local-account', sessionFamilyId: 'local-family' }),
     featureAccess: features.access,
@@ -127,7 +112,7 @@ async function fixture(t, ...enabled) {
 }
 
 void test('主进程冷启恢复调度和正式 API，仅获暂停授权的应用可以直接操作本机计划', async (t) => {
-  const f = await fixture(t, 'scheduled-tasks', 'open-api')
+  const f = await fixture(t, 'scheduled-tasks', 'mcp-server')
   const due = randomUUID()
   const future = randomUUID()
   const task = {
@@ -162,14 +147,14 @@ void test('主进程冷启恢复调度和正式 API，仅获暂停授权的应�
     appId: 'scheduler',
     name: '本机应用',
     scopes: ['tasks:pause'],
-    taskIds: 'all',
+    resources: { 'scheduled-tasks': 'all' },
   })
   await Promise.all([f.services.warmup(), f.services.warmup()])
   assert.equal(await f.ran.promise, due)
   const first = f.publicApi.endpoint
   assert.match(first, /^http:\/\/127\.0\.0\.1:\d+$/u)
-  assert.equal(await pause(first, token, future), 204)
-  assert.equal(await pause(first, token, randomUUID()), 403)
+  assert.deepEqual(await pause(first, token, future), { ok: true })
+  assert.deepEqual(await pause(first, token, randomUUID()), 'PERMISSION')
   const state = JSON.parse(await readFile(f.path, 'utf8'))
   assert.equal(state.tasks.find(({ id }) => id === future).readiness, 'paused')
   assert.deepEqual(
@@ -177,25 +162,25 @@ void test('主进程冷启恢复调度和正式 API，仅获暂停授权的应�
     [due]
   )
 
-  await f.features.set('open-api', false)
+  await f.features.set('mcp-server', false)
   assert.equal(f.publicApi.endpoint, null)
   await assert.rejects(pause(first, token, future), { code: 'ECONNREFUSED' })
-  await f.features.set('open-api', true)
+  await f.features.set('mcp-server', true)
   const second = f.publicApi.endpoint
   await f.features.set('scheduled-tasks', false)
-  assert.equal(await pause(second, token, future), 403)
+  assert.deepEqual(await pause(second, token, future), -32602)
   await f.features.set('scheduled-tasks', true)
-  assert.equal(await pause(second, token, future), 204)
-  await f.features.set('open-api', false)
+  assert.deepEqual(await pause(second, token, future), { ok: true })
+  await f.features.set('mcp-server', false)
   f.accountEvents.emit('ended')
-  await f.features.set('open-api', true)
+  await f.features.set('mcp-server', true)
   const reopened = f.publicApi.endpoint
-  assert.equal(await pause(reopened, token, future), 401)
+  assert.deepEqual(await pause(reopened, token, future), 401)
   const closed = f.services.disposeAsync()
   assert.equal(f.publicApi.endpoint, null)
   await closed
   assert.equal(f.accountEvents.listenerCount('ended'), 0)
-  await f.features.set('open-api', true)
+  await f.features.set('mcp-server', true)
   await assert.rejects(pause(reopened, token, future), { code: 'ECONNREFUSED' })
 })
 
@@ -206,7 +191,7 @@ void test('关闭的内置服务冷启不占端口、不触碰计划文件；两
   assert.equal(f.publicApi.endpoint, null)
   assert.equal(await readFile(f.path, 'utf8'), '{existing')
   await assert.rejects(f.features.set('scheduled-tasks', true), SyntaxError)
-  await f.features.set('open-api', true)
+  await f.features.set('mcp-server', true)
   assert.ok(f.publicApi.endpoint)
   await writeFile(f.path, JSON.stringify({ tasks: [], runs: [] }))
   await f.features.set('scheduled-tasks', true)

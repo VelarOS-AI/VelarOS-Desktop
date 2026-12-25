@@ -19,6 +19,7 @@ import { resolveVelarOSWebsiteOrigin } from '@velaros-ai/host-runtime/OfficialWe
 import type { CloudAccountServiceOptions } from '@main/application/services/CloudAccountService'
 import type { CloudEndpointResolverApi } from '@velaros-ai/host-runtime/CloudRouting'
 import { createProductAnalyticsMetrics } from '@main/application/state/ProductAnalyticsMetrics'
+import { callTool } from '../adapters/publicApi/publicApiFixture'
 import { assemblePublicApi } from '@main/bootstrap/assembly/PublicApiAssembly'
 import { prepareFeedbackSubmission } from '@main/domain/rules/FeedbackEvidence'
 import type { CloudOfflineRuntimeCache } from '@main/domain/types/AccountTypes'
@@ -363,7 +364,7 @@ void test('same-account same-family credential rotation preserves the active exe
   assert.equal(ended, 0)
 })
 
-void test('开放 API 重启后等待账号核验，有效离线会话可恢复授权，退出立即使旧凭据失效', async (t) => {
+void test('MCP 服务重启后等待账号核验，有效离线会话可恢复授权，退出立即使旧凭据失效', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'velaros-public-api-account-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   let stored: Nullable<CloudPasswordSession> = Session
@@ -409,7 +410,7 @@ void test('开放 API 重启后等待账号核验，有效离线会话可恢复�
       { tokens }
     )
     const { publicApi, publicApiGrants } = assemblePublicApi({
-      grantsPath: join(root, 'public-api-grants.json'),
+      grantsPath: join(root, 'mcp-grants.json'),
       resourceRoot,
       getAccountSession: () => cloud.getAccountSession(),
       featureAccess: { isEnabled: () => true },
@@ -428,10 +429,8 @@ void test('开放 API 重启后等待账号核验，有效离线会话可恢复�
     t.after(close)
     const endpoint = await publicApi.start()
     const status = async (token: string) => {
-      const response = await fetch(`${endpoint}/v1/capabilities`, {
-        headers: { Authorization: `Bearer ${token}`, Connection: 'close' },
-      })
-      await response.text()
+      assert.ok(endpoint)
+      const response = await callTool(endpoint, 'velaros_capabilities', { token })
       return response.status
     }
     return { cloud, close, status, grants: publicApiGrants }

@@ -50,14 +50,13 @@ export function request(
 
 export function serveProviders(root: string, providers: readonly PublicApiProvider[]) {
   const state = {
-    api: true,
     disabled: new Set<string>(),
     denied: new Set<PublicApiScope>(),
     session: { accountId: 'first', sessionFamilyId: 'one' } as Nullable<PublicApiGrantSession>,
   }
   const registry = new PublicApiProviderRegistry(providers)
   const grants = new PublicApiGrantStore(
-    join(root, 'public-api-grants.json'),
+    join(root, 'mcp-grants.json'),
     () => state.session,
     root,
     (scopes, resources) => registry.validateGrant(scopes, resources)
@@ -66,9 +65,41 @@ export function serveProviders(root: string, providers: readonly PublicApiProvid
     grants,
     registry,
     port: 0,
-    isApiEnabled: () => state.api,
     isFeatureEnabled: (owner) => !state.disabled.has(owner),
     hasLocalPermission: (scope) => !state.denied.has(scope),
   })
   return { server, registry, grants, state }
+}
+
+export const mcpHeaders = {
+  'Content-Type': 'application/json',
+  Accept: 'application/json, text/event-stream',
+}
+
+export async function callTool(
+  endpoint: string,
+  name: string,
+  { token }: { token: string },
+  args: Record<string, unknown> = {}
+) {
+  const response = await request(endpoint, '/mcp', {
+    token,
+    method: 'POST',
+    headers: mcpHeaders,
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name, arguments: args },
+    }),
+  })
+  const message = JSON.parse(response.body)
+  const result = message.result
+  const error =
+    message.error?.code ?? message.error ?? (result?.isError ? result.content[0].text : null)
+  return {
+    ...response,
+    error,
+    value: result && !error ? JSON.parse(result.content[0].text) : undefined,
+  }
 }

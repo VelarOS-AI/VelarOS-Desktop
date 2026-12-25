@@ -5,7 +5,7 @@ export const DesktopFeatureIds = {
   tasks: 'scheduled-tasks',
   people: 'people',
   memory: 'memory',
-  openApi: 'open-api',
+  mcpServer: 'mcp-server',
   visualization: 'visualization',
   feedback: '@velaros-ai/skill-problem-feedback',
   project: '@velaros-ai/skill-project',

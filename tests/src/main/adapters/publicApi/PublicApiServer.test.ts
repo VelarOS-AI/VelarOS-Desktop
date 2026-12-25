@@ -17,10 +17,11 @@ import {
   ScheduledTaskStore,
 } from '@main/infrastructure/storage/ScheduledTaskStore'
 
-import { request, serveProviders } from './publicApiFixture'
+import { callTool, request, serveProviders, mcpHeaders } from './publicApiFixture'
 
-const Catalog = '/v1/capabilities'
-const Tasks = '/v1/scheduled-tasks'
+const Catalog = 'velaros_capabilities'
+const Tasks = 'velaros_list_tasks'
+const Pause = 'velaros_pause_task'
 const Report = 'eeee1111-aaaa-4444-8000-000000000001'
 const Other = 'eeee1111-aaaa-4444-8000-000000000002'
 const Hidden = 'eeee1111-aaaa-4444-8000-000000000003'
@@ -123,31 +124,28 @@ void test('native applications discover their scopes, read selected task summari
   })
   const endpoint = await server.start()
   assert.ok(endpoint)
-  const catalog = await request(endpoint, Catalog, reader)
+  const catalog = await callTool(endpoint, Catalog, reader)
   assert.equal(catalog.status, 200)
   assert.equal(catalog.headers['cache-control'], 'no-store')
-  assert.deepEqual(JSON.parse(catalog.body).capabilities, [
-    { scope: 'capabilities:read', feature: 'open-api', method: 'GET', path: Catalog, version: 1 },
-    { scope: 'tasks:read', feature: 'scheduled-tasks', method: 'GET', path: Tasks, version: 1 },
+  assert.deepEqual(catalog.value.capabilities, [
+    { scope: 'capabilities:read', feature: 'mcp-server', tool: Catalog },
+    { scope: 'tasks:read', feature: 'scheduled-tasks', tool: Tasks },
   ])
   assert.equal(calls.lists, 0)
-  const list = await request(endpoint, Tasks, reader)
+  const list = await callTool(endpoint, Tasks, reader)
   assert.equal(list.status, 200)
-  assert.deepEqual(JSON.parse(list.body), { tasks: [Summary] })
-  const pause = (id: string, token: string) =>
-    request(endpoint, `${Tasks}/${id}/pause`, { method: 'POST', token })
-  assert.equal((await request(endpoint, Tasks, writer)).status, 403)
-  assert.equal((await pause(Report, reader.token)).status, 403)
+  assert.deepEqual(list.value, { tasks: [Summary] })
+  const pause = (id: string, token: string) => callTool(endpoint, Pause, { token }, { id })
+  assert.equal((await callTool(endpoint, Tasks, writer)).error, -32602)
+  assert.equal((await pause(Report, reader.token)).error, -32602)
   for (const id of [Hidden, Other, Missing]) {
     const denied = await pause(id, writer.token)
-    assert.equal(denied.status, 403)
-    assert.deepEqual(JSON.parse(denied.body), { error: 'forbidden' })
+    assert.equal(denied.error, 'PERMISSION')
   }
   assert.deepEqual(calls.pauses, [])
   for (let attempt = 0; attempt < 2; attempt++) {
     const result = await pause(Report, writer.token)
-    assert.equal(result.status, 204)
-    assert.equal(result.body, '')
+    assert.deepEqual(result.value, { ok: true })
   }
   const snapshot = await scheduler.list()
   assert.deepEqual(
@@ -161,57 +159,46 @@ void test('native applications discover their scopes, read selected task summari
   assert.equal(snapshot.tasks[0].readiness, 'paused')
   assert.deepEqual(calls.pauses, [Report, Report])
   grants.setScopes(writer.app.appId, ['tasks:pause'], { 'scheduled-tasks': 'all' })
-  assert.equal((await pause(Missing, writer.token)).status, 404)
+  assert.equal((await pause(Missing, writer.token)).error, 'NOT_FOUND')
   grants.revoke(writer.app.appId)
   assert.equal((await pause(Report, writer.token)).status, 401)
-  assert.equal((await request(endpoint, Tasks, reader)).status, 200)
+  assert.equal((await callTool(endpoint, Tasks, reader)).status, 200)
 })
 
-void test('HTTP accepts only native loopback, an application Bearer and the three bodyless operations', async (t) => {
+void test('仅接受可信本机来源的授权 MCP 请求，不再提供 REST 路由', async (t) => {
   const { server, grants, calls } = await setup(t)
-  const { token } = grants.issue({
-    appId: 'native',
-    name: 'Native',
-    scopes: ['capabilities:read', 'tasks:read', 'tasks:pause'],
-    resources: { 'scheduled-tasks': 'all' },
-  })
+  const { token } = grants.issue({ appId: 'agent', name: 'Agent', scopes: ['tasks:read'] })
   const endpoint = await server.start()
   assert.ok(endpoint)
-  const unauthorized = await request(endpoint, Catalog)
+  const unauthorized = await request(endpoint, '/mcp')
   assert.equal(unauthorized.status, 401)
   assert.equal(unauthorized.headers['www-authenticate'], 'Bearer realm="VelarOS"')
-  assert.equal((await request(endpoint, Catalog, { token: 'test-hook-credential' })).status, 401)
   assert.equal(
-    (await request(endpoint, Catalog, { headers: { 'x-velar-hook-token': token } })).status,
+    (await request(endpoint, '/mcp', { headers: { 'x-velar-hook-token': token } })).status,
     401
   )
-  assert.equal((await request(endpoint, `${Catalog}?token=${token}`)).status, 401)
+  assert.equal((await request(endpoint, '/mcp?token=' + token)).status, 401)
   for (const headers of [
     { Host: 'untrusted.invalid' },
     { Origin: 'null' },
     { 'Sec-Fetch-Site': 'same-origin' },
-  ] as Record<string, string>[]) {
-    assert.equal((await request(endpoint, Catalog, { token, headers })).status, 403)
-  }
-  assert.equal((await request(endpoint, '/v2/capabilities', { token })).status, 406)
+  ] as Record<string, string>[])
+    assert.equal((await request(endpoint, '/mcp', { token, headers })).status, 403)
   for (const path of [
-    '/v1/commands',
-    '/v1/apps',
-    '/v1/hooks/command',
-    `${Tasks}/${Report}/run`,
-    `${Tasks}/invalid/pause`,
-    `${Tasks}?extra=true`,
-  ]) {
-    assert.equal((await request(endpoint, path, { token, method: 'POST' })).status, 404)
+    '/v1/capabilities',
+    '/v1/scheduled-tasks',
+    '/v1/scheduled-tasks/' + Report + '/pause',
+    '/v1/feature-operations/foo',
+    '/mcp?extra=true',
+  ])
+    assert.equal((await request(endpoint, path, { token })).status, 404)
+  for (const body of ['{', JSON.stringify('x'.repeat(65536))]) {
+    for (const headers of [mcpHeaders, { ...mcpHeaders, 'Transfer-Encoding': 'chunked' }])
+      assert.equal(
+        (await request(endpoint, '/mcp', { token, method: 'POST', headers, body })).status,
+        400
+      )
   }
-  const wrongMethod = await request(endpoint, `${Tasks}/${Report}/pause`, { token })
-  assert.equal(wrongMethod.status, 405)
-  assert.equal(wrongMethod.headers.allow, 'POST')
-  assert.equal(
-    (await request(endpoint, `${Tasks}/${Report}/pause`, { method: 'POST', token, body: '{}' }))
-      .status,
-    400
-  )
   assert.deepEqual(calls, { lists: 0, pauses: [] })
 })
 
@@ -223,44 +210,35 @@ void test('feature, API and local permission changes apply to active listeners a
     scopes: ['capabilities:read', 'tasks:read', 'tasks:pause'],
     resources: { 'scheduled-tasks': 'all' },
   })
-  state.api = false
+  state.disabled.add('mcp-server')
   assert.equal(await server.start(), null)
-  state.api = true
-  state.disabled.add('open-api')
-  assert.equal(await server.start(), null)
-  state.disabled.delete('open-api')
+  state.disabled.delete('mcp-server')
   const [endpoint, second] = await Promise.all([server.start(), server.start()])
   assert.ok(endpoint)
   assert.match(endpoint, /^http:\/\/127\.0\.0\.1:\d+$/u)
   assert.equal(second, endpoint)
   assert.equal(server.endpoint, endpoint)
   state.disabled.add('scheduled-tasks')
-  const disabled = await request(endpoint, Tasks, app)
-  assert.equal(disabled.status, 403)
-  assert.deepEqual(JSON.parse(disabled.body), { error: 'feature_disabled' })
-  assert.equal(
-    (await request(endpoint, `${Tasks}/${Report}/pause`, { ...app, method: 'POST' })).status,
-    403
-  )
+  const disabled = await callTool(endpoint, Tasks, app)
+  assert.equal(disabled.error, -32602)
+  assert.equal((await callTool(endpoint, Pause, app, { id: Report })).error, -32602)
   const available = async () =>
-    JSON.parse((await request(endpoint, Catalog, app)).body).capabilities.map(
+    (await callTool(endpoint, Catalog, app)).value.capabilities.map(
       (capability: { scope: string }) => capability.scope
     )
   assert.deepEqual(await available(), ['capabilities:read'])
   state.disabled.delete('scheduled-tasks')
   state.denied.add('tasks:read')
   assert.deepEqual(await available(), ['capabilities:read', 'tasks:pause'])
-  assert.equal((await request(endpoint, Tasks, app)).status, 403)
-  state.disabled.add('open-api')
-  assert.equal((await request(endpoint, Catalog, app)).status, 503)
-  state.disabled.delete('open-api')
-  state.api = false
-  assert.equal((await request(endpoint, Tasks, app)).status, 503)
+  assert.equal((await callTool(endpoint, Tasks, app)).error, -32602)
+  state.disabled.add('mcp-server')
+  assert.equal((await callTool(endpoint, Catalog, app)).status, 503)
+  assert.equal((await callTool(endpoint, Tasks, app)).status, 503)
   assert.deepEqual(calls, { lists: 0, pauses: [] })
   assert.equal(await server.start(), null)
   assert.equal(server.endpoint, null)
-  await assert.rejects(request(endpoint, Catalog, app))
-  state.api = true
+  await assert.rejects(callTool(endpoint, Catalog, app))
+  state.disabled.delete('mcp-server')
   const pending = server.start()
   const stopping = server.stop()
   const restarting = server.start()
@@ -268,7 +246,7 @@ void test('feature, API and local permission changes apply to active listeners a
   await stopping
   const restarted = await restarting
   assert.ok(restarted)
-  assert.equal((await request(restarted, Catalog, app)).status, 200)
+  assert.equal((await callTool(restarted, Catalog, app)).status, 200)
 })
 
 void test('the scheduler rechecks a queued pause before touching the local task', async (t) => {
@@ -291,8 +269,7 @@ void test('the scheduler rechecks a queued pause before touching the local task'
     scopes: ['tasks:pause'] satisfies PublicApiScope[],
     resources: { 'scheduled-tasks': [Report] },
   }
-  const pause = () =>
-    request(endpoint, `${Tasks}/${Report}/pause`, { ...grants.issue(application), method: 'POST' })
+  const pause = () => callTool(endpoint, Pause, grants.issue(application), { id: Report })
   changeAccess = () => {
     grants.revoke(application.appId)
   }
@@ -308,13 +285,12 @@ void test('the scheduler rechecks a queued pause before touching the local task'
   changeAccess = () => {
     grants.setScopes(application.appId, application.scopes, { 'scheduled-tasks': [] })
   }
-  assert.equal((await pause()).status, 403)
+  assert.equal((await pause()).error, 'PERMISSION')
   changeAccess = () => {
     state.disabled.add('scheduled-tasks')
   }
   const disabled = await pause()
-  assert.equal(disabled.status, 403)
-  assert.deepEqual(JSON.parse(disabled.body), { error: 'feature_disabled' })
+  assert.equal(disabled.error, 'FORBIDDEN')
   assert.equal((await scheduler.list()).tasks[0].enabled, true)
 })
 
@@ -348,7 +324,7 @@ for (const change of [
     })
     const endpoint = await server.start()
     assert.ok(endpoint)
-    const pending = request(endpoint, Tasks, app)
+    const pending = callTool(endpoint, Tasks, app)
     await Promise.race([
       entered.promise,
       pending.then(({ status }) => assert.fail(`Unexpected early response ${status}`)),
@@ -377,24 +353,24 @@ for (const change of [
         state.disabled.add('scheduled-tasks')
         break
       case 'api':
-        state.api = false
+        state.disabled.add('mcp-server')
         break
     }
     finish.resolve()
     const response = await pending
     assert.equal(
-      response.status,
+      response.status === 200 ? (response.error ?? response.status) : response.status,
       {
         credential: 401,
         account: 401,
         relogin: 401,
-        scope: 403,
+        scope: 'FORBIDDEN',
         resources: 200,
-        feature: 403,
+        feature: 'FORBIDDEN',
         api: 503,
       }[change]
     )
     assert(!response.body.includes(Report))
-    if (change === 'resources') assert.deepEqual(JSON.parse(response.body), { tasks: [] })
+    if (change === 'resources') assert.deepEqual(response.value, { tasks: [] })
   })
 }

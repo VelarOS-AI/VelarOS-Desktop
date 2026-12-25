@@ -5,6 +5,7 @@ import { join } from 'node:path'
 
 import { IpcChannel } from '@velaros/ipc'
 import { mock } from 'bun:test'
+import {callTool} from '../../publicApi/publicApiFixture.ts'
 
 // 仅替换 Electron 的进程传输。门面、preload、sender、schema 和 HTTP 均走产品入口。
 const handlers = new Map()
@@ -28,7 +29,7 @@ const bridge = createRendererIpcBridge({
   invoke: async (channel, ...args) => {
     const result = await handlers.get(channel)({ senderFrame }, ...args)
     if (channel !== IpcChannel.PublicApi_Issue || !result.ok) {
-      assert(!JSON.stringify(result).includes('vpa1.'), 'Only an issue receipt can contain a token')
+      assert(!JSON.stringify(result).includes('vmcp1.'), 'Only an issue receipt can contain a token')
     }
     return result
   },
@@ -66,7 +67,6 @@ const server = new PublicApiServer({
   grants,
   registry,
   port: 0,
-  isApiEnabled: () => true,
   isFeatureEnabled: () => true,
 })
 const catalog = registry.catalog
@@ -126,14 +126,10 @@ try {
 
   const issued = value(await api.issue(application))
   assert.deepEqual(issued.app, { ...application, resources: {} })
-  const readTasks = (token) =>
-    fetch(`${endpoint}/v1/scheduled-tasks`, {
-      headers: { Authorization: `Bearer ${token}` },
-      redirect: 'error',
-    })
+  const readTasks = (token)=>callTool(endpoint,'velaros_list_tasks',{token})
   const initial = await readTasks(issued.token)
   assert.equal(initial.status, 200)
-  assert.deepEqual(await initial.json(), { tasks: [] })
+  assert.deepEqual(initial.value, { tasks: [] })
   const scoped = { ...issued.app, resources: { 'scheduled-tasks': [task.id] } }
   assert.deepEqual(
     value(
@@ -145,7 +141,7 @@ try {
     ),
     scoped
   )
-  assert.deepEqual(await (await readTasks(issued.token)).json(), { tasks: [task] })
+  assert.deepEqual((await readTasks(issued.token)).value, { tasks: [task] })
   assert.deepEqual(value(await api.list()), { catalog, endpoint, apps: [scoped] })
 
   const rotated = value(await api.issue(scoped))
@@ -171,14 +167,14 @@ try {
   assert.equal(value(await api.revoke(scoped.appId)), false)
   const signedOut = await readTasks(firstAccountGrant.token)
   assert.equal(signedOut.status, 401)
-  assert.equal(signedOut.headers.get('www-authenticate'), 'Bearer realm="VelarOS"')
+  assert.equal(signedOut.headers['www-authenticate'], 'Bearer realm="VelarOS"')
 
   session = { ...firstSession, accountId: 'b' }
   assert.deepEqual(value(await api.list()), { catalog, endpoint, apps: [] })
   rejected(await api.setScopes({ appId: scoped.appId, scopes: [] }), 'NOT_FOUND')
   assert.equal(value(await api.revoke(scoped.appId)), false)
   const secondAccountGrant = value(await api.issue({ ...application, resources: {} }))
-  assert.deepEqual(await (await readTasks(secondAccountGrant.token)).json(), { tasks: [] })
+  assert.deepEqual((await readTasks(secondAccountGrant.token)).value, { tasks: [] })
   assert.equal((await readTasks(firstAccountGrant.token)).status, 401)
   grants.clearSession()
   session = firstSession

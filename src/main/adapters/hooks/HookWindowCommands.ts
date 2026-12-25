@@ -9,7 +9,8 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import { normalizeHookText } from '../../domain/rules/HooksEvents'
-import { HookPageRoutes, HookRendererBridgeReadyTimeoutMs } from '../../domain/rules/HooksWindows'
+import { DesktopPageRoutes } from '../../domain/rules/DesktopPageRoutes'
+import { HookRendererBridgeReadyTimeoutMs } from '../../domain/rules/HooksWindows'
 import type { SessionLease } from '../../domain/types/AccountTypes'
 import { type IpcTransportApi } from '../ipc/IpcTransport'
 
@@ -172,7 +173,7 @@ export class HookWindowCommands implements HookWindowCommandsApi {
             focus: toOptional(normalizeHookText(command.settingsFocus)),
             request: Date.now(),
           })
-        : HookPageRoutes[page]
+        : DesktopPageRoutes[page]
     await focusPage(route)
     const window = this.options.resolveWindow()
     if (window) await this.settleFrame(window, authorization)

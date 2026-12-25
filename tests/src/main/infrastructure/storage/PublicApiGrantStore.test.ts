@@ -103,27 +103,13 @@ void test('invalid scopes, task IDs and damaged grant files fail closed', async 
   assert.equal(await readFile(path, 'utf8'), invalid)
 })
 
-void test('unscoped format v1 credentials expire and the same app can receive a fresh grant', async (t) => {
+void test('旧版令牌和授权文件不能用于 MCP', async (t) => {
   const path = await grantPath(t)
-  const { app, token } = openStore(path).issue({
-    appId: 'reader',
-    name: 'Reader',
-    scopes: ['tasks:read'],
-  })
+  const { token } = openStore(path).issue({ appId: 'reader', name: 'Reader', scopes: [] })
+  assert.equal(openStore(path).authenticate(token.replace('vmcp1.', 'vpa1.')), null)
   const saved = JSON.parse(await readFile(path, 'utf8'))
-  const { resources: _resources, ...legacy } = saved.apps[0]
-  await writeFile(
-    path,
-    JSON.stringify({ version: 1, owner: saved.owner, apps: [{ ...legacy, taskIds: 'all' }] })
-  )
-  const reopened = openStore(path)
-  assert.equal(reopened.authenticate(token), null)
-  assert.deepEqual(reopened.list(), [])
-  const replacement = reopened.issue(app)
-  const current = openStore(path)
-  assert.equal(current.authenticate(token), null)
-  assert.deepEqual(current.authenticate(replacement.token)?.resources, {})
-  assert.equal(JSON.parse(await readFile(path, 'utf8')).version, 2)
+  await writeFile(path, JSON.stringify({ ...saved, version: 2 }))
+  assert.throws(() => openStore(path).authenticate(token))
 })
 
 void test('a failed save does not publish a grant change or revoke a different credential', async (t) => {

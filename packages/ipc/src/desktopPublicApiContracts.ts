@@ -1,7 +1,6 @@
 import type { AppLocale } from './protocol/types/system'
 
 export type PublicApiScope = string
-export type PublicApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 export type PublicApiLabel = Record<AppLocale, string>
 export type PublicApiResources = Record<string, 'all' | string[]>
 
@@ -22,9 +21,7 @@ export interface PublicApiResourceDescriptor {
 export interface PublicApiCapability {
   scope: PublicApiScope
   feature: string
-  method: PublicApiMethod
-  path: string
-  version: 1
+  tool: string
 }
 
 export interface PublicApiGrantCatalog {

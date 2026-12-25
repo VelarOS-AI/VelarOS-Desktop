@@ -305,8 +305,9 @@ class MainComposition {
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。
     return {
       ...assemblePublicApi({
+        focusPage: this.desktopActions.focusMainWindowAtPagePath,
         authorOperations: new FeaturePublishedOperations(features, new FeatureActionSandbox()),
-        grantsPath: join(storagePathService.getElectronUserDataDir(), 'public-api-grants.json'),
+        grantsPath: join(storagePathService.getElectronUserDataDir(), 'mcp-grants.json'),
         resourceRoot: storagePathService.getCanonicalDataRootDir(),
         getAccountSession: () => account.cloudAccountService.getAccountSession(),
         featureAccess,

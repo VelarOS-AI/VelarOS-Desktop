@@ -9,7 +9,7 @@
 | 聊天、项目、Node/npm、更新器和功能中心 | 随包可用 | 随包可用 |
 | 定时任务、人才库、长期记忆 | 设置中的内置开关，离线即可开启 | 初始开启 |
 | Python、Office、MarkItDown、电脑控制、浏览器自动化 | 从功能中心安装，也可在对话中批准安装 | 安装介质预置同一批归档，首窗出现后从本地准备 |
-| 开放 API | 手动开启并授权应用 | 手动开启并授权应用 |
+| MCP 服务 | 手动开启并授权应用 | 手动开启并授权应用 |
 
 停用能力时，侧栏、聊天顶栏、人员绑定和输入框菜单中对应的入口会消失。已打开的人员或定时任务页面会返回聊天。原有绑定和人员配置保留，重新启用后恢复显示。可在功能中心重新启用。
 
@@ -27,7 +27,7 @@ Lite 和 Pro 自带「Feature 开发」Skill，包含 v2 合同速查、可运�
 
 作者包可以从本机 ZIP 导入，也可以使用经过审核的 Cloud 发布渠道。在发行目录 `authorFeatures` 中，受控发布使用 `@publisher/name` 标识，包根包含 `feature.json`。安装时核对平台、版本、归档字节与清单身份。本机导入的同名包和受控发行包分别持有来源，不能互相覆盖。Cloud 的候选导入、发布和撤下沿用发行后台。
 
-本机 HTTP 接口在「设置 → 能力」启用开放 API 后监听回环地址。每个外部应用单独领用 token，并选择可读或可暂停的计划。内置接口包括 `GET /v1/capabilities`、`GET /v1/scheduled-tasks` 和 `POST /v1/scheduled-tasks/{id}/pause`。请求使用 `Authorization: Bearer <token>`。应用可见的操作和任务受 scope、任务授权和当前 Feature 状态共同约束。调试 Hooks 使用独立的地址、协议和凭据。
+外部客户端可通过 [MCP 服务](public-api.md) 发现并调用获准的工具。在「设置 → 能力」开启服务后，为每个应用分别签发令牌、选择操作和资源。开发和安装本地 Feature 无需开启该服务。
 
 ### 名称和说明
 
@@ -56,7 +56,7 @@ Lite 和 Pro 自带「Feature 开发」Skill，包含 v2 合同速查、可运�
 
 ### 向外部应用发布操作
 
-已审核分发的作者包可以在 `contributes.api` 中列出本包的纯操作。设置中的应用授权精确到 Feature、版本、安装代次及操作。客户端通过 `GET /v1/capabilities` 发现自己获准的操作身份，使用 `POST /v1/feature-operations/{id}` 发送 `{"input": ...}`。宿主核对声明、授权、输入和输出，在隔离的浏览器 Worker 中执行模块。启停与撤销即时生效，重装或换代后由用户重新授权。参见 [作者清单示例](design/feature-developer-api.md)。
+已审核分发的作者包可以在 `contributes.api` 中列出本包的纯操作。设置中的应用授权精确到 Feature、版本、安装代次及操作。客户端通过 `velaros_capabilities` 获取已授权的操作 ID，再使用 `velaros_invoke_feature` 传入 `id` 与 `input`。宿主核对声明、授权、输入和输出，在隔离的浏览器 Worker 中执行模块。启停与撤销即时生效，重装或换代后由用户重新授权。参见 [作者清单示例](design/feature-developer-api.md)。
 
 ## 功能中心
 

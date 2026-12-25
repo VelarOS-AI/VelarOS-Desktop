@@ -16,7 +16,7 @@ void test('production credential management takes effect on loopback and keeps t
   assert.ifError(child.error)
   const output = child.stdout + child.stderr
   assert(
-    !/vpa1\.[A-Za-z0-9_-]{43}\./u.test(output),
+    !/vmcp1\.[A-Za-z0-9_-]{43}\./u.test(output),
     'A public API token appeared in process output'
   )
   assert.equal(child.status, 0, output)

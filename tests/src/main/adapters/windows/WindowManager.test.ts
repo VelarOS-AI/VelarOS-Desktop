@@ -401,6 +401,27 @@ test('browser panels reuse separate windows and close with their product session
   await closeRemainingWindows(manager)
 })
 
+test('MCP 在切换页面和窗口前置之前分别复核授权', async () => {
+  const manager = fixture()
+  await manager.createMainWindow()
+  const revoked = new Error('revoked')
+  const deny = () => {
+    throw revoked
+  }
+  await assert.rejects(manager.focusMainWindowAtPagePath('/chat', deny), revoked)
+  assert.deepEqual(created[0]!.expressions, [])
+  let checks = 0
+  await assert.rejects(
+    manager.focusMainWindowAtPagePath('/settings', () => {
+      if (++checks === 2) deny()
+    }),
+    revoked
+  )
+  assert.deepEqual(created[0]!.expressions, ['window.location.hash = "/settings"'])
+  assert.equal(created[0]!.focusCount, 0)
+  await closeRemainingWindows(manager)
+})
+
 test('navigation failure reaches the caller without reporting a focused page', async () => {
   const manager = fixture()
   await manager.createMainWindow()

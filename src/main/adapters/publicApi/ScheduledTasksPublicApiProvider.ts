@@ -1,6 +1,6 @@
 import type { ScheduledTask } from '@velaros/ipc'
 import { z } from 'zod'
-import { NoPublicApiBody, type PublicApiProvider } from './PublicApiCapabilities'
+import { NoToolArguments, type PublicApiProvider } from './PublicApiCapabilities'
 
 type PublicTask = Pick<ScheduledTask, 'id' | 'name' | 'enabled' | 'readiness' | 'nextAt'>
 export interface PublicTaskAccess {
@@ -25,11 +25,14 @@ export function scheduledTasksPublicApiProvider(tasks: PublicTaskAccess): Public
     ],
     operations: [
       {
+        mcp: {
+          name: 'velaros_list_tasks',
+          readOnly: true,
+          description: 'List authorized scheduled tasks and their IDs, readiness and next run.',
+        },
         scope: 'tasks:read',
-        method: 'GET',
-        path: '/v1/scheduled-tasks',
         resource,
-        input: NoPublicApiBody,
+        input: NoToolArguments,
         label: { 'zh-CN': '读取计划任务', 'en-US': 'Read tasks' },
         async handle() {
           const { tasks: entries } = await tasks.list()
@@ -47,11 +50,14 @@ export function scheduledTasksPublicApiProvider(tasks: PublicTaskAccess): Public
         },
       },
       {
+        mcp: {
+          name: 'velaros_pause_task',
+          description: 'Pause a scheduled task by its authorized UUID.',
+        },
         scope: 'tasks:pause',
-        method: 'POST',
-        path: '/v1/scheduled-tasks/{id}/pause',
+        byId: true,
         resource,
-        input: NoPublicApiBody,
+        input: NoToolArguments,
         label: { 'zh-CN': '暂停计划任务', 'en-US': 'Pause tasks' },
         async handle({ resourceId, recheck }) {
           await tasks.command({ action: 'pause', id: resourceId! }, recheck)

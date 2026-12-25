@@ -44,8 +44,8 @@ test('Feature switches and local API grants follow the live catalog and signed-i
         return input
       }
       const feature = {
-        id: 'open-api',
-        name: 'Local API',
+        id: 'mcp-server',
+        name: 'MCP Server',
         builtin: true,
         generation: null,
         enabled: true,
@@ -69,19 +69,15 @@ test('Feature switches and local API grants follow the live catalog and signed-i
           {
             scope: 'tasks:read',
             feature: 'scheduled-tasks',
-            method: 'GET',
-            path: '/v1/scheduled-tasks',
+            tool: 'velaros_list_tasks',
             resource: 'scheduled-tasks',
-            version: 1,
             label: { 'en-US': 'Read tasks', 'zh-CN': '读取任务' },
           },
           {
             scope: 'feature-operations:invoke',
-            feature: 'open-api',
-            method: 'POST',
-            path: '/v1/feature-operations/{id}',
+            feature: 'mcp-server',
+            tool: 'velaros_invoke_feature',
             resource: 'feature-operations',
-            version: 1,
             label: { 'en-US': 'Invoke operation', 'zh-CN': '调用操作' },
           },
         ],
@@ -98,15 +94,15 @@ test('Feature switches and local API grants follow the live catalog and signed-i
       }
       const resources = { ...app.resources, 'scheduled-tasks': 'all' }
       const list = (enabled) => complete('list', { features: [{ ...feature, enabled }] })
-      const detail = () => button('View details for Local API').click()
+      const detail = () => button('View details for MCP Server').click()
       const manage = () => button('Manage app access').click()
       const add = () => button('Authorize application').click()
-      const toggle = page.getByRole('switch', { name: 'Enable Local API' })
+      const toggle = page.getByRole('switch', { name: 'Enable MCP Server' })
       await action('mount')
       await list(true)
       await toggle.click()
       assert.deepEqual(await complete('enabled', { failure: 'Toggle failed' }), {
-        id: 'open-api',
+        id: 'mcp-server',
         enabled: false,
       })
       assert.equal(await toggle.isChecked(), true)
@@ -115,13 +111,14 @@ test('Feature switches and local API grants follow the live catalog and signed-i
       await list(false)
       assert.equal(await toggle.isChecked(), false)
       await toggle.click()
-      assert.deepEqual(await complete('enabled', {}), { id: 'open-api', enabled: true })
+      assert.deepEqual(await complete('enabled', {}), { id: 'mcp-server', enabled: true })
       await list(true)
       await detail()
       await button('Manage app access').waitFor()
       assert.ok(!(await action('snapshot')).requests.some((r) => r.method.startsWith('api-')))
       await manage()
       await complete('api-list', { data: { catalog, endpoint, apps: [] } })
+      await page.getByText(`${endpoint}/mcp`, { exact: true }).waitFor()
       await add()
       await page.getByLabel('Application ID', { exact: true }).fill(app.appId)
       await page.getByLabel('Application name').fill(app.name)
@@ -209,7 +206,7 @@ test('Feature switches and local API grants follow the live catalog and signed-i
       await button('Rotate token').click()
       await complete('api-issue', { data: { app, token: 'rotate-once' } })
       await page.getByText('rotate-once').waitFor()
-      await action('changed', { kind: 'activation', id: 'open-api', enabled: false })
+      await action('changed', { kind: 'activation', id: 'mcp-server', enabled: false })
       await page.getByText('rotate-once').waitFor({ state: 'detached' })
       await list(false)
       await manage()

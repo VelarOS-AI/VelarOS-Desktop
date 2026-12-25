@@ -1,6 +1,6 @@
 # Feature 开发者 API 设计稿
 
-本稿记录 Lite 与 Pro 共用的扩展设计。当前宿主 API 为 `1.0.0`，支持 v2 声明、侧栏和设置页、聊天与文本选区动作、必需和可选依赖，以及受控作者包通过 `contributes.api` 提供的纯操作。第三方后台服务、预览器和通用视图 SDK 属于后续设计。安装与分发要求、本机 HTTP 接口及已交付的扩展点见[现行 Feature 文档](../features.md)。
+本稿记录 Lite 与 Pro 共用的扩展设计。当前宿主 API 为 `1.0.0`，支持 v2 声明、侧栏和设置页、聊天与文本选区动作、必需和可选依赖，以及受控作者包通过 `contributes.api` 提供的纯操作。第三方后台服务、预览器和通用视图 SDK 属于后续设计。安装与分发要求、本机 MCP 服务及已交付的扩展点见[现行 Feature 文档](../features.md)。
 
 内置与外部 Feature 编写同样的贡献清单。Desktop 从随包索引或经验证的外部安装记录确定交付来源，作者自己的清单不能把下载包声明成受信任的内置包。内置 Feature 随 Desktop 更新、在功能中心启停；外部 Feature 另外支持安装、独立升级和卸载。Pro 预置的外部包仍可独立升级或卸载。
 
@@ -123,7 +123,7 @@ export async function count({ text }) {
 | --- | --- | --- |
 | Feature 作者 | 清单、扩展点、类型合同和受控宿主 SDK；在执行模块中按需使用 `context.host.invoke` | 清单请求、宿主策略、用户授予和当前执行范围的交集 |
 | Desktop 与会话 | 设置中的功能中心、当前上下文能发现的工具与 UI 贡献；`features.load` 读取已安装能力 | 发行可见性、安装与启用状态、项目或会话作用域及调用方权限 |
-| 外部应用 | 用户启用「开放 API」后，可通过 `/v1` 发现并调用获准对外提供的操作 | 操作显式对外声明、发行策略允许、应用获得独立授权，并在调用时核验资源归属 |
+| 外部应用 | 用户启用「MCP 服务」后，可通过 `/mcp` 发现并调用获准对外提供的操作 | 操作显式对外声明、发行策略允许、应用获得独立授权，并在调用时核验资源归属 |
 
 文本统计作者可在同一份 `contributes` 内增加下列声明，同时保留选区动作。受控发布使用 `@publisher/name` 身份。`id` 是供本机应用授权的操作标识，`call` 引用该包 `runtime.modules` 内已有的具名导出。宿主从 `contract` 检验无副作用的操作及参数、返回值，用 `feature-operations:invoke` scope 和逐操作资源授权签发凭证。
 
@@ -135,7 +135,7 @@ export async function count({ text }) {
 }
 ```
 
-客户端从 `/v1/capabilities` 得到已授权的资源 `id` 后，向 `/v1/feature-operations/{id}` POST `{"input":{"text":"one\ntwo"}}` 可得 `2`。UI、Agent 和外部应用各自遵循原调用者的授权。内部定时任务也以同一个 `scheduled-tasks` 身份提供页面、Agent 包和受控的 HTTP 操作。面向 Agent 的包使用 `instructions` 及已声明的模块贡献。名称、对外说明的语言规则和 Agent 请求安装的接口见[现行合同](../features.md)。
+客户端使用 `velaros_capabilities` 获取已授权的操作 `id` 后，调用 `velaros_invoke_feature`，传入 `{"id":"已授权操作 ID","input":{"text":"one\ntwo"}}` 可得 `2`。UI、Agent 和外部应用各自遵循原调用者的授权。内部定时任务也以同一个 `scheduled-tasks` 身份提供页面、Agent 包和受控的 MCP 工具。面向 Agent 的包使用 `instructions` 及已声明的模块贡献。名称、对外说明的语言规则和 Agent 请求安装的接口见[现行合同](../features.md)。
 
 ## 来源、发布和版本
 

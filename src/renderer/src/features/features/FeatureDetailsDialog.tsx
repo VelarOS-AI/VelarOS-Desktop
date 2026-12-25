@@ -82,7 +82,7 @@ export function FeatureDetailsDialog({
     >
       <div className={cx('details')}>
         <p>{feature.text.description}</p>
-        {feature.id === DesktopFeatureIds.openApi && feature.builtin && feature.installed && (
+        {feature.id === DesktopFeatureIds.mcpServer && feature.builtin && feature.installed && (
           <AccountPublicApiAccess enabled={feature.enabled === true} />
         )}
 

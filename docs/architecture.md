@@ -20,7 +20,7 @@ flowchart TD
   Child -. 显式调用 .-> External
 ```
 
-基础会话可在未登录时使用本机配置的模型。宿主提供系统执行协议、Node 环境与能力发现入口；职业指令和人员默认 Feature 引用来自已绑定人员。所有本机执行使用固定的本机存储所有者，普通对话记忆按本机资料隔离，成员记忆按人物隔离；登录状态改变仍撤销在途执行租约，后续可重新打开原本机会话。Cloud 账号控制托管模型等远程账号能力。本机开放 API 签发给外部应用的授权也绑定已核验的账号会话。界面上的人员、项目和浏览器入口各自表达一种配置，不决定另一项的权限。
+基础会话可在未登录时使用本机配置的模型。宿主提供系统执行协议、Node 环境与能力发现入口；职业指令和人员默认 Feature 引用来自已绑定人员。所有本机执行使用固定的本机存储所有者，普通对话记忆按本机资料隔离，成员记忆按人物隔离；登录状态改变仍撤销在途执行租约，后续可重新打开原本机会话。Cloud 账号控制托管模型等远程账号能力。本机 MCP 服务 签发给外部应用的授权也绑定已核验的账号会话。界面上的人员、项目和浏览器入口各自表达一种配置，不决定另一项的权限。
 
 ## 代码布局与依赖
 
@@ -43,7 +43,7 @@ resources/    依赖快照、插件与应用资源
 
 `check:main-runtime-boundary` 检查主进程各层的依赖方向。`bootstrap` 在 `bootstrap/assembly/Composition.ts` 组装对象图，`application` 协调执行、状态与服务，`domain` 保存类型和规则。`adapters` 的直属目录为 `ipc/`、`hooks/`、`windows/` 和 `publicApi/`。`infrastructure` 持有存储、原生依赖与本机运行环境，`utils` 仅放无状态函数。
 
-`adapters/publicApi/` 负责正式应用使用的本机回环 HTTP 入口。`bootstrap/assembly/PublicApiAssembly.ts` 为它注入开关、授权库和计划任务服务。启用后监听 `127.0.0.1`，可信 Feature provider 在注册表中声明路由、scope 和资源类型。能力目录、任务与受控作者操作逐次核验应用 scope 及本机资源权限。可信设置经 `adapters/ipc/PublicApiIpc.ts` 管理凭据，`infrastructure/storage/PublicApiGrantStore.ts` 按应用保存凭据摘要和授权范围，并将授权绑定到账号、登录会话族及本机任务库。
+`adapters/publicApi/` 提供[本机 MCP 服务](public-api.md)。`bootstrap/assembly/PublicApiAssembly.ts` 组装工具及授权库。启用后只在 `127.0.0.1` 上通过 `/mcp` 接受请求。工具发现和调用均核验应用 scope 与 Feature 状态，提交与响应前复核资源权限。可信设置经 `adapters/ipc/PublicApiIpc.ts` 管理凭据，`infrastructure/storage/PublicApiGrantStore.ts` 按应用保存凭据摘要和授权范围，并将授权绑定到账号、登录会话族及本机任务库。
 
 ## 一次发送
 

@@ -1,4 +1,4 @@
-/** 供正式本机应用调用的 HTTP 入口。授权管理由可信桌面设置持有。 */
+/** 供本机客户端调用的 MCP 入口。授权管理由可信桌面设置持有。 */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
@@ -11,7 +11,6 @@ import { createKeyedSerialQueue } from '@velaros-ai/velaros/core/utils/KeyedSeri
 import type { PublicApiGrantStore } from '../../infrastructure/storage/PublicApiGrantStore'
 
 import {
-  NoPublicApiBody,
   type PublicApiProviderRegistry,
   type PublicApiMatch,
   type RegisteredPublicApiOperation,
@@ -20,7 +19,6 @@ import {
 interface PublicApiServerOptions {
   grants: Pick<PublicApiGrantStore, 'authenticate'>
   registry: PublicApiProviderRegistry
-  isApiEnabled(): boolean
   isFeatureEnabled(owner: string): boolean
   hasLocalPermission?(scope: PublicApiScope): boolean
   port?: number
@@ -34,7 +32,6 @@ const HttpErrors = {
   403: 'forbidden',
   404: 'not_found',
   405: 'method_not_allowed',
-  406: 'unsupported_version',
   409: 'conflict',
   500: 'internal_error',
   503: 'unavailable',
@@ -95,7 +92,7 @@ export class PublicApiServer {
   }
 
   private isEnabled(): boolean {
-    return this.options.isApiEnabled() && this.options.isFeatureEnabled('open-api')
+    return this.options.isFeatureEnabled('mcp-server')
   }
 
   private authenticate(server: Server, token: string): PublicApiApplication {
@@ -131,6 +128,30 @@ export class PublicApiServer {
       throw new AppError('PERMISSION', 'Resource is outside the application grant.')
   }
 
+  /** MCP 工具统一执行准入、写入提交点和回包前的权限复核。 */
+  private async execute(
+    authenticate: () => PublicApiApplication,
+    match: PublicApiMatch,
+    input: unknown
+  ): Promise<unknown> {
+    const { operation, resource } = match.route
+    const recheck = () => {
+      const current = authenticate()
+      this.requireAccess(current, match)
+      return current
+    }
+    recheck()
+    const parsed = operation.input.safeParse(input)
+    if (!parsed.success) throw new AppError('VALIDATION', 'Invalid operation input.')
+    const reply = await operation.handle({ resourceId: match.resourceId, recheck }, parsed.data)
+    const current = recheck()
+    return reply?.({
+      allows: (id) => !!resource && this.options.registry.allows(current, resource, id),
+      discover: () =>
+        this.options.registry.discover(current, (route) => !this.denial(current, route)),
+    })
+  }
+
   private async handle(
     server: Server,
     request: IncomingMessage,
@@ -146,55 +167,31 @@ export class PublicApiServer {
         return writeError(response, 403)
 
       const token = /^Bearer ([^\s,]+)$/iu.exec(request.headers.authorization ?? '')?.[1] ?? ''
-      const app = this.authenticate(server, token)
-      const path = request.url ?? ''
-      const version = /^\/v(\d+)(?:\/|$)/u.exec(path)
-      if (version && version[1] !== '1') return writeError(response, 406)
-      const { registry } = this.options
-      const matches = registry.match(path)
-      if (!matches.length) return writeError(response, 404)
-      const match = matches.find(({ route }) => route.capability.method === request.method)
-      if (!match) {
-        const allowed = matches.filter(
-          ({ route, resourceId }) =>
-            !this.denial(app, route) &&
-            (resourceId === undefined || registry.allows(app, route.resource!, resourceId))
-        )
-        if (!allowed.length) this.requireAccess(app, matches[0])
-        response.setHeader('Allow', allowed.map(({ route }) => route.capability.method).join(', '))
+      this.authenticate(server, token)
+      if (request.url !== '/mcp') return writeError(response, 404)
+      if (request.method !== 'POST') {
+        response.setHeader('Allow', 'POST')
         return writeError(response, 405)
       }
-      this.requireAccess(app, match)
-      const { operation, resource } = match.route
-      const recheck = () => {
-        const current = this.authenticate(server, token)
-        this.requireAccess(current, match)
-        return current
-      }
-      const data = await readPublicApiBody(request, response, operation.input === NoPublicApiBody)
-      const parsed = operation.input.safeParse(data)
-      if (!parsed.success) return writeError(response, 400)
-      recheck()
-      const reply = await operation.handle({ resourceId: match.resourceId, recheck }, parsed.data)
-      const current = recheck()
-      if (!reply) return writeResponse(response, 204)
-      return writeResponse(
-        response,
-        200,
-        reply({
-          allows: (id) => !!resource && registry.allows(current, resource, id),
-          discover: () => registry.discover(current, (route) => !this.denial(current, route)),
-        })
-      )
+      const data = await readPublicApiBody(request, response)
+      const { handleMcpRequest } = await import('./McpEndpoint')
+      const authenticate = () => this.authenticate(server, token)
+      const result = await handleMcpRequest(request, data, {
+        routes: () => {
+          const current = authenticate()
+          return this.options.registry.mcpRoutes().filter((route) => !this.denial(current, route))
+        },
+        invoke: (match, input) => this.execute(authenticate, match, input),
+      })
+      authenticate()
+      response.statusCode = result.status
+      response.setHeader('Cache-Control', 'no-store')
+      response.setHeader('X-Content-Type-Options', 'nosniff')
+      if (result.body) response.setHeader('Content-Type', 'application/json; charset=utf-8')
+      response.end(result.body)
     } catch (error) {
       const status = errorStatus(error)
       if (status === 500) this.log.caught('Local public API request failed', error)
-      if (
-        status === 403 &&
-        error instanceof AppError &&
-        error.context.reason === 'feature_disabled'
-      )
-        return writeResponse(response, status, { error: 'feature_disabled' })
       writeError(response, status)
     }
   }
@@ -203,17 +200,9 @@ export class PublicApiServer {
 const MaximumJsonBytes = 64 * 1024
 async function readPublicApiBody(
   request: IncomingMessage,
-  response: ServerResponse,
-  bodyless: boolean
+  response: ServerResponse
 ): Promise<unknown> {
   const length = request.headers['content-length'] ?? '0'
-  if (bodyless) {
-    if (request.headers['transfer-encoding'] !== undefined || length !== '0') {
-      response.setHeader('Connection', 'close')
-      throw new AppError('VALIDATION', 'This operation has no request body.')
-    }
-    return undefined
-  }
   if (
     request.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json' ||
     Number(length) > MaximumJsonBytes

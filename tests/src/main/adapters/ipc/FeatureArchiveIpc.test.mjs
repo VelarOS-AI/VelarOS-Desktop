@@ -110,16 +110,16 @@ test('settings transfers Feature ZIPs between fresh profiles and resolves refere
       await expect(folder).toBeEnabled()
     }
     const contents = async () => (await ipc('features:list')).data
-    const host = button('Export Open API as ZIP')
-    const hostSwitch = page.getByRole('switch', { name: 'Enable Open API', exact: true })
-    const target = button('View details for Open API')
+    const host = button('Export MCP Server as ZIP')
+    const hostSwitch = page.getByRole('switch', { name: 'Enable MCP Server', exact: true })
+    const target = button('View details for MCP Server')
     let saves = 0
     await expect(host).toBeVisible()
     assert.equal(await host.innerText(), '')
     await hostSwitch.focus()
     await page.keyboard.press('Tab')
     await expect(host).toBeFocused()
-    await expect(page.getByRole('tooltip')).toHaveText('Export Open API as ZIP')
+    await expect(page.getByRole('tooltip')).toHaveText('Export MCP Server as ZIP')
     await page.keyboard.press('Escape')
     await expect(page.getByRole('tooltip')).toHaveCount(0)
     await folder.hover()
@@ -131,10 +131,10 @@ test('settings transfers Feature ZIPs between fresh profiles and resolves refere
     await expect(folder).toBeEnabled()
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
 
-    const selection = { id: 'open-api', generation: null }
+    const selection = { id: 'mcp-server', generation: null }
     for (const bad of [
       { ...selection, destination: join(root, 'wrong.zip') },
-      { id: 'open-api' },
+      { id: 'mcp-server' },
       { ...selection, generation: '' },
     ])
       assert.equal((await ipc('features:export', bad)).error.code, 'VALIDATION')
@@ -148,16 +148,16 @@ test('settings transfers Feature ZIPs between fresh profiles and resolves refere
     await chooseSave(null)
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
     await host.click()
-    const reference = join(root, 'open-api.zip')
+    const reference = join(root, 'mcp-server.zip')
     await chooseSave(reference)
     const options = await app.evaluate(() => globalThis.archiveDialogs.saves.at(-1))
-    assert.equal(options.defaultPath, 'velaros-open-api.zip')
+    assert.equal(options.defaultPath, 'velaros-mcp-server.zip')
     assert.deepEqual(options.filters, [{ name: 'ZIP', extensions: ['zip'] }])
     assert.equal(
       JSON.parse(
         await (await JSZip.loadAsync(await readFile(reference))).file('feature.json').async('text')
       ).id,
-      'open-api'
+      'mcp-server'
     )
     await page.getByRole('searchbox').fill('unrelated')
     await page.getByRole('button', { name: /^Available/ }).click()
@@ -289,8 +289,8 @@ test('settings transfers Feature ZIPs between fresh profiles and resolves refere
     assert.deepEqual(transferred.contributes, before.contributes)
 
     await choose(reference)
-    await expect(button('View details for Open API')).toBeFocused()
-    await expect(page.getByRole('switch', { name: 'Enable Open API' })).not.toBeChecked()
+    await expect(button('View details for MCP Server')).toBeFocused()
+    await expect(page.getByRole('switch', { name: 'Enable MCP Server' })).not.toBeChecked()
     if (officialArchive) {
       await choose(officialArchive)
       const receivedCard = page

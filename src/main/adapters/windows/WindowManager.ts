@@ -295,15 +295,20 @@ class WindowManager extends IpcEndpoint {
     return this.getAliveWindow(this.mainWindow) ?? this.createMainWindow()
   }
 
-  /** hook 控制面 navigate_page 用的公开导航入口（路由已在 gateway 侧按白名单校验）。 */
-  public readonly focusMainWindowAtPagePath = async (pagePath: string): Promise<void> => {
+  /** 调用方先校验目标页面，异步建窗后再次确认调用授权。 */
+  public readonly focusMainWindowAtPagePath = async (
+    pagePath: string,
+    recheck?: () => void
+  ): Promise<void> => {
     if (this.options.isShuttingDown()) return
     const window = await this.getOrCreateMainWindow()
     if (this.options.isShuttingDown()) return
+    recheck?.()
     await window.webContents.executeJavaScript(
       `window.location.hash = ${JSON.stringify(pagePath)}`,
       true
     )
+    recheck?.()
     this.openWindow(window)
   }
 

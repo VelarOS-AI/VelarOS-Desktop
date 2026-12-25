@@ -3,7 +3,6 @@ import type {
   PublicApiCapability,
   PublicApiGrantCatalog,
   PublicApiLabel,
-  PublicApiMethod,
   PublicApiResourceDescriptor,
   PublicApiResourceOption,
   PublicApiResources,
@@ -11,7 +10,7 @@ import type {
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { z } from 'zod'
 
-export const NoPublicApiBody = z.undefined()
+export const NoToolArguments = z.strictObject({})
 
 type PublicApiResource = Omit<PublicApiResourceDescriptor, 'options'> & {
   matchesId(id: string): boolean
@@ -27,14 +26,14 @@ interface PublicApiView {
 }
 interface PublicApiCall {
   readonly resourceId?: string
-  /** Pass to the resource owner to run under its queue immediately before committing. */
+  /** 资源所有者在写入队列中提交前再次检查授权。 */
   recheck(): void
 }
-/** A synchronous projection runs with fresh grants immediately before the HTTP response. */
+/** 响应发出前，用最新授权同步筛选可见数据。 */
 type PublicApiReply = void | ((view: PublicApiView) => unknown)
 export interface PublicApiOperation<Input = unknown> {
-  method: PublicApiMethod
-  path: string
+  mcp: { name: string; description: string; readOnly?: boolean }
+  byId?: boolean
   scope: string
   label: PublicApiLabel
   resource?: string
@@ -51,7 +50,6 @@ export interface RegisteredPublicApiOperation {
   capability: PublicApiCapability
   operation: PublicApiOperation
   resource?: PublicApiResource
-  segments: readonly string[]
 }
 export interface PublicApiMatch {
   route: RegisteredPublicApiOperation
@@ -60,7 +58,6 @@ export interface PublicApiMatch {
 
 const Scope = /^[a-z][a-z0-9.-]*(?::[a-z][a-z0-9.-]*)+$/u
 const ResourceKey = /^[a-z][a-z0-9.-]*$/u
-const Path = /^\/v1(?:\/(?:[a-z0-9-]+|\{id\}))+$/u
 function conflict(message: string): never {
   throw new AppError('CONFLICT', message)
 }
@@ -70,19 +67,13 @@ function invalid(message: string): never {
 function selectionFor(app: PublicApiApplication, key: string): PublicApiResources[string] {
   return Object.hasOwn(app.resources, key) ? app.resources[key] : []
 }
-function overlaps(left: readonly string[], right: readonly string[]): boolean {
-  return (
-    left.length === right.length &&
-    left.every((segment, i) => segment === '{id}' || right[i] === '{id}' || segment === right[i])
-  )
-}
-
-/** Constructed once by host assembly. Only metadata leaves this registry over HTTP or IPC. */
+/** 宿主统一装配，MCP 和 IPC 只公开注册元数据。 */
 export class PublicApiProviderRegistry {
   private readonly routes = new Map<string, RegisteredPublicApiOperation>()
   private readonly resources = new Map<string, PublicApiResource>()
 
   public constructor(providers: readonly PublicApiProvider[]) {
+    const tools = new Set<string>()
     const owners = new Set<string>()
     for (const { owner, resources = [], operations } of providers) {
       if (!owner.trim()) invalid('Public API provider has no owner')
@@ -95,32 +86,30 @@ export class PublicApiProviderRegistry {
         this.resources.set(resource.key, resource)
       }
       for (const operation of operations) {
-        const { scope, method, path } = operation
+        const { scope, mcp } = operation
         const resource = resources.find(({ key }) => key === operation.resource)
-        const segments = path.split('/')
-        const parameters = segments.filter((part) => part === '{id}').length
         if (
           !Scope.test(scope) ||
-          !Path.test(path) ||
-          parameters > 1 ||
-          ((operation.resource || parameters) && !resource)
+          !/^[a-zA-Z0-9_.-]+$/u.test(mcp.name) ||
+          ((operation.resource || operation.byId) && !resource) ||
+          !(operation.input instanceof z.ZodObject) ||
+          (operation.byId && Object.hasOwn(operation.input.shape, 'id'))
         )
-          invalid(`Invalid public API declaration: ${scope} ${path}`)
-        if (
-          this.routes.has(scope) ||
-          [...this.routes.values()].some(
-            (route) => method === route.capability.method && overlaps(segments, route.segments)
-          )
-        )
-          conflict(`Conflicting public API operation: ${scope} ${method} ${path}`)
+          invalid(`Invalid MCP declaration: ${scope}`)
+        if (tools.has(mcp.name) || this.routes.has(scope))
+          conflict(`Duplicate MCP tool or scope: ${mcp.name}`)
+        tools.add(mcp.name)
         this.routes.set(scope, {
-          capability: { scope, feature: owner, method, path, version: 1 },
+          capability: { scope, feature: owner, tool: mcp.name },
           operation,
           resource,
-          segments,
         })
       }
     }
+  }
+
+  public mcpRoutes(): RegisteredPublicApiOperation[] {
+    return [...this.routes.values()]
   }
 
   public get catalog(): PublicApiGrantCatalog {
@@ -155,23 +144,6 @@ export class PublicApiProviderRegistry {
     }
   }
 
-  public match(path: string): PublicApiMatch[] {
-    if (/[?#%]/u.test(path)) return []
-    const parts = path.split('/')
-    const result: PublicApiMatch[] = []
-    for (const route of this.routes.values()) {
-      if (
-        parts.length !== route.segments.length ||
-        !route.segments.every((segment, i) =>
-          segment === '{id}' ? route.resource!.matchesId(parts[i]) : segment === parts[i]
-        )
-      )
-        continue
-      result.push({ route, resourceId: parts[route.segments.indexOf('{id}')] })
-    }
-    return result
-  }
-
   public discover(
     app: PublicApiApplication,
     enabled: (route: RegisteredPublicApiOperation) => boolean
@@ -201,13 +173,16 @@ export class PublicApiProviderRegistry {
 }
 
 export const discoveryProvider: PublicApiProvider = {
-  owner: 'open-api',
+  owner: 'mcp-server',
   operations: [
     {
+      mcp: {
+        name: 'velaros_capabilities',
+        readOnly: true,
+        description: 'List permitted operations and authorized Feature operation IDs.',
+      },
       scope: 'capabilities:read',
-      method: 'GET',
-      path: '/v1/capabilities',
-      input: NoPublicApiBody,
+      input: NoToolArguments,
       label: { 'zh-CN': '发现可用操作', 'en-US': 'Discover capabilities' },
       handle: () => (view) => ({ capabilities: view.discover() }),
     },

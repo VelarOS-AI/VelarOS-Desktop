@@ -47,13 +47,18 @@ function resources(source: ControlledAuthorApiSource): Map<string, ControlledAut
 }
 const Input = z.strictObject({ input: z.json() })
 
-export function openApiPublicProvider(source?: ControlledAuthorApiSource): PublicApiProvider {
+export function mcpHostProvider(source?: ControlledAuthorApiSource): PublicApiProvider {
   if (!source) return discoveryProvider
   const key = 'feature-operations'
   const invoke: PublicApiOperation<z.infer<typeof Input>> = {
+    mcp: {
+      name: 'velaros_invoke_feature',
+      readOnly: true,
+      description:
+        'Invoke an authorized Feature operation by ID from velaros_capabilities. Supply its JSON input or null.',
+    },
     scope: 'feature-operations:invoke',
-    method: 'POST',
-    path: '/v1/feature-operations/{id}',
+    byId: true,
     resource: key,
     input: Input,
     label: {

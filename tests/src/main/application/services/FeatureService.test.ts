@@ -1288,7 +1288,7 @@ test('Lite 本机引导无需网络；内置开关落盘且重装另一种规格
       .filter((feature) => feature.installed && feature.enabled === false)
       .map((item) => item.id)
       .sort()
-  ).toEqual(['memory', 'open-api', 'people', 'scheduled-tasks'])
+  ).toEqual(['mcp-server', 'memory', 'people', 'scheduled-tasks'])
   expect(
     lite
       .filter((item) => !item.installed)
@@ -1304,7 +1304,7 @@ test('Lite 本机引导无需网络；内置开关落盘且重装另一种规格
   expect(sameData.enabled('scheduled-tasks', false)).toBe(true)
   const full = await fixture(undefined, 'pro')
   expect(full.service.isEnabled('people')).toBe(true)
-  expect(full.service.isEnabled('open-api')).toBe(false)
+  expect(full.service.isEnabled('mcp-server')).toBe(false)
 })
 
 test('v2 外部视图按代次挂载，升级失败、依赖停用和卸载均按当前目录处理', async () => {

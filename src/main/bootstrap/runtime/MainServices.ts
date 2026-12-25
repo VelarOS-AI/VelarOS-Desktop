@@ -105,7 +105,7 @@ export class MainServices implements ApplicationServices {
       if (id === 'scheduled-tasks') {
         if (enabled) await scheduledTasks.start()
         else scheduledTasks.suspend()
-      } else if (id === 'open-api') {
+      } else if (id === 'mcp-server') {
         if (enabled) await publicApi.start()
         else await publicApi.stop()
       }
@@ -117,7 +117,7 @@ export class MainServices implements ApplicationServices {
       this.log.caught('浏览器运行时启动失败', error)
     }
     // 外部应用可能只持有暂停授权，公布地址前先恢复本机计划，不依赖首次列表请求。
-    for (const id of ['scheduled-tasks', 'open-api']) {
+    for (const id of ['scheduled-tasks', 'mcp-server']) {
       if (this.startup.isStopping || !features.isEnabled(id)) continue
       try {
         await activate(id, true)
@@ -183,7 +183,7 @@ export class MainServices implements ApplicationServices {
     this.accountRuntime.dispose()
     const shutdown = createMainServiceShutdown([
       { name: '初始化收尾', dispose: () => stoppedWarmup },
-      { name: '开放 API', dispose: () => unwrapCloseReceipt(closedPublicApi) },
+      { name: 'MCP 服务', dispose: () => unwrapCloseReceipt(closedPublicApi) },
       {
         name: '命令环境',
         dispose: () => unwrapCloseReceipt(closedEnvironment),

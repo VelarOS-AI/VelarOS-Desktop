@@ -3,7 +3,9 @@ import { conversationZhCNMessages, mergeConversationMessages } from '@velaros-ai
 export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, {
   publicApi: {
     manage: '管理应用授权',
-    endpoint: '本机 API 地址',
+    endpoint: 'MCP 地址',
+    copyEndpoint: '复制 MCP 地址',
+    copiedEndpoint: '已复制 MCP 地址',
     appId: '应用 ID',
     name: '应用名称',
     scopes: '权限',
