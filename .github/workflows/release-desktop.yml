@@ -159,6 +159,16 @@ jobs:
             --installers-dir artifacts/desktop --channel "$VELAROS_DESKTOP_UPDATE_CHANNEL" \
             --stage-platform "$PACKAGE_PLATFORM" --source-commit "$GITHUB_SHA" \
             --source-repository "$GITHUB_REPOSITORY"
+      - name: Retain verified offline Feature archives
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-features-${{ matrix.target }}
+          path: |
+            artifacts/plugins/*.tar.gz
+            artifacts/plugins/manifest-*.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
       - name: Retain native installers
         if: ${{ always() }}
         continue-on-error: true

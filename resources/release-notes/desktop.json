@@ -3,6 +3,30 @@
   "product": "VelarOS",
   "releases": [
     {
+      "version": "0.3.49",
+      "releasedAt": "2026-12-25",
+      "title": {
+        "zh": "浏览器链接与会话运行改进",
+        "en": "Browser links and conversation reliability"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "从聊天打开浏览器链接时，窗口先显示，页面随后加载。",
+          "已停用的能力会隐藏相关入口。",
+          "改进会话取消与删除时的状态清理。"
+        ],
+        "en": [
+          "Browser links from chat show the window while the page loads.",
+          "Disabled features hide their associated entry points.",
+          "Improved session cleanup when cancelling or deleting a conversation."
+        ]
+      }
+    },
+    {
       "version": "0.3.48",
       "releasedAt": "2026-12-23",
       "title": {
