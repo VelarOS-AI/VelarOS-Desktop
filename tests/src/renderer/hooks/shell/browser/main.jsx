@@ -17,7 +17,6 @@ import { createFolder, createSession } from '@/hooks/chat/state/session/chatSess
 
 const requests = []
 const selections = []
-const io = []
 const flushed = []
 let bumps = 0
 let navigations = 0
@@ -131,16 +130,11 @@ const proof = {
     else if (failure) request.resolve(Result.fail(new AppError('IO', failure)))
     else request.resolve(Result.ok({ query: request.input.query, groups }))
   },
-  workspace(member) {
-    io.push(member)
-    return Promise.resolve(Result.ok({ projectRoots: [], browserSiteContext: null }))
-  },
   snapshot() {
     const state = getChatState()
     return {
       requests: requests.map(({ input, settled }) => ({ input, settled })),
       selections,
-      io,
       flushed,
       bumps,
       navigations,

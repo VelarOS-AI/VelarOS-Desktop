@@ -12,7 +12,6 @@ const boundaryModules = {
     export const resolveDroppedFilePath = () => '';
     export const rendererIpc = {
       chat: { searchSessions: input => window.sidebarSearchProof.request(input) },
-      system: { setSystemWorkspaceActive: member => window.sidebarSearchProof.workspace(member) },
     };
   `,
   '@/i18n/core/I18nContext':
@@ -86,7 +85,7 @@ test('sidebar search preserves identity, unknown metadata, failures and request 
     let state = await snapshot()
     assert.deepEqual(state.selections, ['B'])
     assert.deepEqual(state.flushed, ['B'])
-    assert.deepEqual(state.io, ['B'])
+    assert.equal(state.bumps, 1)
     assert.equal(state.navigations, 1)
     await proof('open', true)
     const current = await nextRequest('current')
@@ -165,11 +164,13 @@ test('sidebar search preserves identity, unknown metadata, failures and request 
 
     await proof('moveB')
     const beforeSelect = await snapshot()
-    await page.evaluate(() => window.sidebarSearchProof.select('B'))
+    await proof('select', 'B')
     state = await snapshot()
     assert.equal(state.activeSessionId, 'B')
     assert.equal(state.activeMember, 'B')
-    assert.equal(state.bumps, beforeSelect.bumps)
+    assert.equal(state.bumps, beforeSelect.bumps + 1)
+    await proof('select', 'B')
+    assert.equal((await snapshot()).bumps, state.bumps)
     await proof('unmount')
     assert.deepEqual(errors, [])
   })
