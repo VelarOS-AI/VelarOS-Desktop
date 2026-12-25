@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "computeruse",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "name": "电脑操作",
   "description": "使用 Cua 查看窗口、操作控件、输入文字与快捷键，支持后台操作和真实键鼠。",
   "runtime": "computeruse",

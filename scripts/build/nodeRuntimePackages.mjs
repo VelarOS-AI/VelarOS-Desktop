@@ -9,6 +9,7 @@ import { promisify } from 'node:util'
 import { NodeDefaultPackages } from '@velaros-ai/velaros/script'
 
 import { canonicalJson } from '../publishing/canonicalJson.mjs'
+import { signMacDistributionBinaries } from './macDistributionSignature.mjs'
 import {
   prepareNodeRuntimePackages as prepare,
   assertNodeRuntimePackageFiles as verify,
@@ -28,29 +29,7 @@ export async function prepareNodeRuntimePackages(
   // Apple notarization checks native binaries even when nested in the seed archive.
   const manifestPath = join(destination, 'manifest.json')
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
-  const binaries = manifest.executables.filter((file) =>
-    /(?:^|\/)@vscode\/ripgrep-darwin-(?:arm64|x64)\/bin\/rg$/u.test(file)
-  )
-  assert(binaries.length > 0, 'macOS 首装种子未找到 ripgrep 可执行文件')
-  const run = promisify(execFile)
-  for (const relativePath of binaries) {
-    const path = join(destination, relativePath)
-    await run(
-      '/usr/bin/codesign',
-      [
-        '--force',
-        '--options',
-        'runtime',
-        '--timestamp',
-        '--sign',
-        process.env.CSC_NAME || 'Developer ID Application: zhenglian zhang (BQLV66VD9C)',
-        ...(process.env.CSC_KEYCHAIN ? ['--keychain', process.env.CSC_KEYCHAIN] : []),
-        path,
-      ],
-      { timeout: 120_000 }
-    )
-    await run('/usr/bin/codesign', ['--verify', '--strict', path], { timeout: 30_000 })
-  }
+  assert((await signMacDistributionBinaries(destination)) > 0, 'macOS 首装种子未找到原生可执行文件')
   const executables = []
   const files = await inventory(destination, destination, executables)
   await writeFile(

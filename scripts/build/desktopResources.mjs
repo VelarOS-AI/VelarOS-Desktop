@@ -69,7 +69,7 @@ export async function prepareDesktopResources(
   repository,
   stage,
   profile,
-  { core = false, buildPlugins = buildPluginArtifacts, nodePackages } = {}
+  { core = false, buildPlugins = buildPluginArtifacts, nodePackages, signMacFeatures = false } = {}
 ) {
   if (core) await writeJson(join(stage, 'desktop-core.json'), { schemaVersion: 1 })
   else await writeJson(join(stage, 'desktop-profile.json'), { profile: desktopProfile(profile) })
@@ -123,7 +123,7 @@ export async function prepareDesktopResources(
     await rm(work, { recursive: true, force: true })
   }
   if (!core && profile === 'pro') {
-    const { plugins } = await buildPlugins(repository)
+    const { plugins } = await buildPlugins(repository, { signMac: signMacFeatures })
     const destination = join(features, 'plugin-archives')
     await mkdir(destination)
     for (const id of pluginIds) {

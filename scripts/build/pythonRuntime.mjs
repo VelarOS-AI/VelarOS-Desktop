@@ -82,7 +82,15 @@ export async function preparePython(root, cache, { preserveSymlinks = false } = 
     }
   }
   await mkdir(root, { recursive: true })
-  await extract({ file: archive, cwd: root, strict: true })
+  await extract({
+    file: archive,
+    cwd: root,
+    strict: true,
+    // The Linux ncurses database contains names that differ only by case.
+    // Linux already supplies terminfo and the portable Feature importer rejects those collisions.
+    filter: (path) =>
+      process.platform !== 'linux' || !/^python\/share\/terminfo(?:\/|$)/u.test(path),
+  })
   if (!preserveSymlinks) {
     // 插件归档要求普通文件；macOS 应用包可以保留解释器自带的相对链接。
     const expanded = join(root, 'python-copy')

@@ -13,6 +13,11 @@ on:
         type: choice
         options: [stable, canary]
         default: stable
+      platforms:
+        description: Native platforms to publish
+        type: choice
+        options: [all, macos]
+        default: all
       dry_run:
         description: Check, build and notarize without publishing
         type: boolean
@@ -30,6 +35,7 @@ concurrency:
 env:
   RELEASE_SOURCE_SHA: ${{ inputs.source_commit }}
   VELAROS_UPDATE_CHANNEL: ${{ inputs.channel }}
+  WORKBENCH_RELEASE_PLATFORMS: ${{ inputs.platforms }}
   CI: 'true'
   HUSKY: '0'
 
@@ -85,22 +91,7 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        include:
-          - runner: ubuntu-22.04
-            target: linux
-            platform: linux
-            platform_key: linux-x64
-            arch: x64
-          - runner: windows-2022
-            target: win
-            platform: windows
-            platform_key: win32-x64
-            arch: x64
-          - runner: macos-15
-            target: mac
-            platform: macos
-            platform_key: darwin-arm64
-            arch: arm64
+        include: ${{ fromJSON(inputs.platforms == 'macos' && '[{"runner":"macos-26","target":"mac","platform":"macos","platform_key":"darwin-arm64","arch":"arm64"}]' || '[{"runner":"ubuntu-22.04","target":"linux","platform":"linux","platform_key":"linux-x64","arch":"x64"},{"runner":"windows-2022","target":"win","platform":"windows","platform_key":"win32-x64","arch":"x64"},{"runner":"macos-26","target":"mac","platform":"macos","platform_key":"darwin-arm64","arch":"arm64"}]') }}
     runs-on: ${{ matrix.runner }}
     environment: release-candidates
     timeout-minutes: 180
@@ -344,7 +335,7 @@ jobs:
       - name: Restore the versioned Python Feature archive
         if: steps.reuse.outputs.available != 'true'
         env:
-          FEATURE_RELEASE_TAG: features-desktop-v0.3.49
+          FEATURE_RELEASE_TAG: features-desktop-v0.3.49-native
           FEATURE_RELEASE_REPO: VelarOS-AI/VelarOS-Releases
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -508,7 +499,7 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import { setTimeout as delay } from 'node:timers/promises';
-          const order = ['linux', 'windows', 'macos'];
+          const order = process.env.WORKBENCH_RELEASE_PLATFORMS === 'macos' ? ['macos'] : ['linux', 'windows', 'macos'];
           const current = process.env.RELEASE_PLATFORM;
           const index = order.indexOf(current);
           if (index < 0) throw new Error('Unknown release platform');
@@ -607,7 +598,7 @@ jobs:
         run: |
           node scripts/release/platformSnapshot.mjs
           bun install --frozen-lockfile
-      - name: Verify complete signed candidate for all three platforms
+      - name: Verify complete signed candidate for the requested platforms
         shell: bash
         run: |
           node --input-type=module <<'NODE'
@@ -637,12 +628,13 @@ jobs:
           const identity = { version, channel, tag, sourceCommit: process.env.RELEASE_SOURCE_SHA, releaseNote: await loadWorkbenchReleaseNote(version) };
           assert.equal(catalog.schemaVersion, 2);
           assert.equal(assertCatalogMatchesCompletion(catalog, completion, identity, { trustedKeys }), true);
-          assert.deepEqual(completion.platforms, ['darwin-arm64', 'linux-x64', 'win32-x64']);
+          const expectedPlatforms = process.env.WORKBENCH_RELEASE_PLATFORMS === 'macos' ? ['darwin-arm64'] : ['darwin-arm64', 'linux-x64', 'win32-x64'];
+          assert.deepEqual(completion.platforms, expectedPlatforms);
           for (const artifact of catalog.artifacts) {
             const asset = assets.find(item => String(item.id) === artifact.assetId);
             assert.ok(asset, `Missing asset ${artifact.fileName}`);
             assert.equal(asset.name, artifact.fileName); assert.equal(asset.size, artifact.sizeBytes);
             assert.equal(asset.digest, `sha256:${artifact.sha256}`);
           }
-          appendFileSync(process.env.GITHUB_STEP_SUMMARY, `Verified Workbench ${version} (${channel}) on macOS ARM64, Windows x64 and Linux x64.\n\nSource: ${identity.sourceCommit}\n\n[Signed candidate](${release.html_url})\n\nCloud stable promotion is a separate operation.\n`);
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY, `Verified Workbench ${version} (${channel}) on ${expectedPlatforms.join(", ")}.\n\nSource: ${identity.sourceCommit}\n\n[Signed candidate](${release.html_url})\n\nCloud stable promotion is a separate operation.\n`);
           NODE

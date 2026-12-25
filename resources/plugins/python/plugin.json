@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "python",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "name": "Python",
   "description": "在本机使用 CPython 和锁定的数据处理、绘图、图像及文档库。",
   "runtime": "python",

@@ -28,6 +28,7 @@ import {
   pluginRuntimePath,
   preparePluginSource,
 } from './officialPlugins.mjs'
+import { signMacDistributionBinaries } from './macDistributionSignature.mjs'
 import {
   packageComputerUseResources,
   verifyComputerUseDriver,
@@ -182,7 +183,13 @@ async function artifactRecord(path, manifest) {
   return { file: archiveName(manifest), size, sha256: await fileSha256(path) }
 }
 
-export async function buildPluginArtifact(repository, output, plugin, existing) {
+export async function buildPluginArtifact(
+  repository,
+  output,
+  plugin,
+  existing,
+  { signMac = false } = {}
+) {
   const { manifest } = plugin
   const file = archiveName(manifest)
   const destination = join(output, file)
@@ -210,6 +217,7 @@ export async function buildPluginArtifact(repository, output, plugin, existing) 
     const stage = join(temporary, 'package')
     await preparePluginSource(stage, plugin)
     await prepareRuntime(repository, stage, manifest)
+    if (signMac) await signMacDistributionBinaries(stage)
     const path = join(temporary, file)
     await archive(
       { file: path, cwd: stage, gzip: true, portable: true, mtime: new Date(0) },
@@ -233,7 +241,7 @@ export async function buildPluginArtifact(repository, output, plugin, existing) 
   }
 }
 
-export async function buildPluginArtifacts(repository = root) {
+export async function buildPluginArtifacts(repository = root, { signMac = false } = {}) {
   const output = join(repository, 'artifacts/plugins')
   await mkdir(output, { recursive: true })
   const previous = await readFile(join(output, indexName), 'utf8').then(JSON.parse, (error) => {
@@ -243,7 +251,9 @@ export async function buildPluginArtifacts(repository = root) {
   const plugins = {}
   for (const id of pluginIds) {
     const plugin = await officialPlugin(repository, id)
-    const record = await buildPluginArtifact(repository, output, plugin, previous.plugins[id])
+    const record = await buildPluginArtifact(repository, output, plugin, previous.plugins[id], {
+      signMac,
+    })
     plugins[id] = { version: plugin.manifest.version, platforms: { [nativeTarget]: record } }
   }
   const stage = await mkdtemp(join(output, '.index-'))

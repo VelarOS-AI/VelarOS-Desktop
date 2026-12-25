@@ -158,7 +158,11 @@ export function desktopBuildPlan(args, platform, environment = process.env) {
 async function buildPayload(target, profile, core, configure, nodePackages) {
   const stage = await mkdtemp(join(cache, 'desktop-resources-'))
   try {
-    const seed = await prepareDesktopResources(repoRoot, stage, profile, { core, nodePackages })
+    const seed = await prepareDesktopResources(repoRoot, stage, profile, {
+      core,
+      nodePackages,
+      signMacFeatures: process.platform === 'darwin' && target !== '--dir',
+    })
     const environment = {
       ...process.env,
       VELAROS_DESKTOP_PROFILE: profile,
