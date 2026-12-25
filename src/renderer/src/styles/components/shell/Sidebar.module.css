@@ -749,7 +749,7 @@ button.sessionAction:hover {
 }
 
 .sessionInput {
-  @apply min-w-0 flex-1 border-transparent bg-transparent px-0 text-left shadow-none;
+  @apply min-w-0 flex-1 border-transparent px-0 text-left shadow-none;
   height: auto;
   padding-block: 0;
   box-shadow: none;
@@ -757,7 +757,6 @@ button.sessionAction:hover {
 
 .sessionInput:focus-visible {
   border-color: transparent;
-  background: transparent;
   box-shadow: none;
 }
 
@@ -826,12 +825,7 @@ button.sessionAction:hover {
 
 .sessionSearchInput {
   @apply h-8 rounded-lg border-transparent text-[13px] shadow-none;
-  background: var(--shell-sidebar-hover-bg);
   --velar-input-padding-inline-start: 2.125rem;
-}
-
-.sessionSearchInput:focus-visible {
-  background: var(--card);
 }
 
 .sessionSearchResults {

@@ -74,7 +74,17 @@ test('官方能力分别使用专属图标，安装后保持一致，导出位�
           )
       await publish(catalog)
       await page.evaluate(() => document.fonts.ready)
+      assert.equal(
+        await page
+          .locator('[data-slot="search-field"]')
+          .evaluate((node) => getComputedStyle(node).backgroundColor),
+        'rgb(240, 240, 243)'
+      )
       const before = await icons()
+      const colors = await page
+        .locator('article header [data-feature]')
+        .evaluateAll((items) => items.map((item) => getComputedStyle(item).color))
+      assert.equal(new Set(colors).size, catalog.length)
       assert.equal(new Set(Object.values(before)).size, catalog.length)
       const install = page.getByRole('button', { name: '安装“浏览器自动化”', exact: true })
       assert.equal(await install.innerText(), '')

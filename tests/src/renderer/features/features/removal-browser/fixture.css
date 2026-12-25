@@ -1,11 +1,5 @@
 /* 能力卡片与详情使用产品实际样式，验证整卡点击和独立管理按钮。 */
-@import "@velaros-ai/ui/styles/tokens/design-tokens.css";
-@import "@velaros-ai/ui/styles/components/index.css";
-@import "@velaros-ai/ui/styles/components/product.css";
-@import "tailwindcss/preflight.css" layer(base);
-@import "@/styles/entry/base/elements.css";
-@import "streamdown/styles.css";
-@reference "@/styles/index.css";
+@import "@/styles/index.css";
 
 body {
   margin: 0;

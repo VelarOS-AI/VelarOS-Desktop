@@ -66,28 +66,7 @@
 }
 .icon {
   @apply flex size-11 shrink-0 items-center justify-center rounded-xl;
-  background: var(--status-slate-soft);
-  color: var(--status-slate);
-}
-.icon[data-tone="blue"] {
-  background: var(--status-blue-soft);
-  color: var(--status-blue);
-}
-.icon[data-tone="violet"] {
-  background: var(--status-violet-soft);
-  color: var(--status-violet);
-}
-.icon[data-tone="teal"] {
-  background: var(--status-teal-soft);
-  color: var(--status-teal);
-}
-.icon[data-tone="amber"] {
-  background: var(--status-amber-soft);
-  color: var(--status-amber);
-}
-.icon[data-tone="emerald"] {
-  background: var(--status-emerald-soft);
-  color: var(--status-emerald);
+  background: color-mix(in srgb, currentColor 11%, transparent);
 }
 .identity {
   @apply flex min-w-0 flex-col gap-0.5;

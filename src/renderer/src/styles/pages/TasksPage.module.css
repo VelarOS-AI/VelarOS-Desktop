@@ -124,7 +124,7 @@
 }
 
 .field :is(input, textarea) {
-  @apply w-full bg-background text-sm;
+  @apply w-full text-sm;
 }
 
 .field textarea {

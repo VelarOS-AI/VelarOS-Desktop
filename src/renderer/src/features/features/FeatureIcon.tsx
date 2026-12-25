@@ -22,24 +22,21 @@ import type { useI18n } from '@/i18n/core/I18nContext'
 import styles from '@/styles/features/FeatureSettingsSection.module.css'
 
 // 内置和分发包使用同一份视觉标识，安装、更新及停用不改变卡片图标。
-type IconStyle = readonly [
-  typeof CodeIcon,
-  'slate' | 'blue' | 'teal' | 'amber' | 'violet' | 'emerald',
-]
+type IconStyle = readonly [typeof CodeIcon, `text-${string}-${number}`]
 const officialIcons: ReadonlyMap<string, IconStyle> = new Map<string, IconStyle>([
-  [DesktopFeatureIds.tasks, [CalendarDotsIcon, 'teal']],
-  [DesktopFeatureIds.people, [UsersThreeIcon, 'amber']],
-  [DesktopFeatureIds.memory, [BrainIcon, 'violet']],
-  [DesktopFeatureIds.mcpServer, [PlugsConnectedIcon, 'emerald']],
-  [DesktopFeatureIds.visualization, [ChartLineUpIcon, 'violet']],
-  [DesktopFeatureIds.feedback, [ChatsCircleIcon, 'amber']],
-  [DesktopFeatureIds.project, [CodeIcon, 'blue']],
-  [DesktopFeatureIds.browser, [BrowserIcon, 'blue']],
-  [DesktopFeatureIds.office, [FilesIcon, 'teal']],
-  [DesktopFeatureIds.development, [CubeIcon, 'blue']],
-  [DesktopFeatureIds.computer, [CursorClickIcon, 'slate']],
-  [DesktopFeatureIds.markitdown, [MarkdownLogoIcon, 'slate']],
-  [DesktopFeatureIds.python, [FilePyIcon, 'blue']],
+  [DesktopFeatureIds.tasks, [CalendarDotsIcon, 'text-teal-600']],
+  [DesktopFeatureIds.people, [UsersThreeIcon, 'text-amber-700']],
+  [DesktopFeatureIds.memory, [BrainIcon, 'text-pink-600']],
+  [DesktopFeatureIds.mcpServer, [PlugsConnectedIcon, 'text-emerald-700']],
+  [DesktopFeatureIds.visualization, [ChartLineUpIcon, 'text-purple-600']],
+  [DesktopFeatureIds.feedback, [ChatsCircleIcon, 'text-orange-600']],
+  [DesktopFeatureIds.project, [CodeIcon, 'text-blue-600']],
+  [DesktopFeatureIds.browser, [BrowserIcon, 'text-sky-600']],
+  [DesktopFeatureIds.office, [FilesIcon, 'text-teal-700']],
+  [DesktopFeatureIds.development, [CubeIcon, 'text-indigo-600']],
+  [DesktopFeatureIds.computer, [CursorClickIcon, 'text-violet-600']],
+  [DesktopFeatureIds.markitdown, [MarkdownLogoIcon, 'text-slate-600']],
+  [DesktopFeatureIds.python, [FilePyIcon, 'text-blue-700']],
 ])
 
 function iconStyle(feature: DesktopFeature): IconStyle {
@@ -49,11 +46,11 @@ function iconStyle(feature: DesktopFeature): IconStyle {
   }
   switch (feature.source) {
     case 'codex':
-      return [TerminalWindowIcon, 'violet']
+      return [TerminalWindowIcon, 'text-violet-600']
     case 'markdown':
-      return [FileMdIcon, 'teal']
+      return [FileMdIcon, 'text-teal-700']
     default:
-      return [PuzzlePieceIcon, 'slate']
+      return [PuzzlePieceIcon, 'text-slate-600']
   }
 }
 
@@ -72,7 +69,7 @@ export function featureSource(feature: DesktopFeature, t: ReturnType<typeof useI
 export function FeatureIcon({ feature }: { feature: DesktopFeature }): ReactElement {
   const [Icon, tone] = iconStyle(feature)
   return (
-    <span className={styles.icon} data-tone={tone} data-feature={feature.id}>
+    <span className={`${styles.icon} ${tone}`} data-feature={feature.id}>
       <Icon size={24} weight="duotone" aria-hidden="true" />
     </span>
   )

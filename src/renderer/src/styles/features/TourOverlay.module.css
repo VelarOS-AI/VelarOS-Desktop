@@ -703,6 +703,7 @@
 }
 
 .inputRow {
+  background: var(--desktop-input-bg);
   @apply flex items-center;
   gap: var(--ui-space-3);
   border-bottom: 1px solid var(--tour-hairline);
