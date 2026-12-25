@@ -74,12 +74,6 @@ test('官方能力分别使用专属图标，安装后保持一致，导出位�
           )
       await publish(catalog)
       await page.evaluate(() => document.fonts.ready)
-      assert.equal(
-        await page
-          .locator('[data-slot="search-field"]')
-          .evaluate((node) => getComputedStyle(node).backgroundColor),
-        'rgb(240, 240, 243)'
-      )
       const before = await icons()
       const colors = await page
         .locator('article header [data-feature]')

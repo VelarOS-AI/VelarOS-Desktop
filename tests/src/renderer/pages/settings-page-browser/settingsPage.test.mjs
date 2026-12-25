@@ -41,10 +41,26 @@ export const rendererIpc = {settings: window.settingsCatalog = createFeatureCata
       const expand = page.getByRole('button', { name: '展开分类' })
       assert.equal(await expand.getAttribute('aria-expanded'), 'false')
       assert.equal(await navigation.locator('[role="tab"] span:visible').count(), 0)
-      await expand.click()
+      const icon = tab('模型').locator('svg')
+      const collapsedIconX = (await icon.boundingBox()).x
+      const toggleRail = async (button) => {
+        await model.evaluate((panel) => {
+          const layout = panel.parentElement
+          layout.addEventListener('transitionend', function onEnd(event) {
+            if (event.target !== layout || event.propertyName !== 'grid-template-columns') return
+            layout.removeEventListener('transitionend', onEnd)
+            panel.dataset.transitionDone = 'true'
+          })
+          delete panel.dataset.transitionDone
+        })
+        await button.click()
+        await page.locator('[role="tabpanel"][data-transition-done]').waitFor({ timeout: 3000 })
+        assert(Math.abs((await icon.boundingBox()).x - collapsedIconX) < 1)
+      }
+      await toggleRail(expand)
       const expandedContentWidth = (await model.boundingBox()).width
       await field.fill('draft')
-      await collapse.click()
+      await toggleRail(collapse)
       assert.equal(await expand.getAttribute('aria-expanded'), 'false')
       assert((await model.boundingBox()).width > expandedContentWidth + 60)
       assert.equal(await tab('模型').getAttribute('title'), '模型')
@@ -108,8 +124,13 @@ export const rendererIpc = {settings: window.settingsCatalog = createFeatureCata
         await tab('模型').click()
         await field.fill('draft')
       }
+      await page.emulateMedia({ reducedMotion: 'reduce' })
       await expand.focus()
       await expand.press('Enter')
+      assert.equal(
+        await model.evaluate((panel) => getComputedStyle(panel.parentElement).transitionDuration),
+        '0s'
+      )
       assert.equal(await collapse.getAttribute('aria-expanded'), 'true')
       assert.equal(await tab('模型').innerText(), '模型')
       assert.equal(await field.inputValue(), 'draft')

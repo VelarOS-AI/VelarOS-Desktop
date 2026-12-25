@@ -1,5 +1,4 @@
 import { BrainIcon } from '@phosphor-icons/react/dist/csr/Brain'
-import { CaretDoubleLeftIcon } from '@phosphor-icons/react/dist/csr/CaretDoubleLeft'
 import { CaretDoubleRightIcon } from '@phosphor-icons/react/dist/csr/CaretDoubleRight'
 import { CpuIcon } from '@phosphor-icons/react/dist/csr/Cpu'
 import { PuzzlePieceIcon } from '@phosphor-icons/react/dist/csr/PuzzlePiece'
@@ -141,7 +140,6 @@ function SettingsPage({
     selectedItemRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [compact, activeTab, size?.width, t, navigationItems.length])
   const toggleLabel = t(collapsed ? 'settings.expandNavigation' : 'settings.collapseNavigation')
-  const ToggleIcon = collapsed ? CaretDoubleRightIcon : CaretDoubleLeftIcon
   const navigation = (
     <div className={styles.rail}>
       <TabsList
@@ -167,7 +165,7 @@ function SettingsPage({
                 weight={value === activeTab ? 'fill' : 'regular'}
                 aria-hidden="true"
               />
-              {!iconOnly && <span className={styles.label}>{label}</span>}
+              <span className={styles.label}>{label}</span>
             </TabsTrigger>
           )
         })}
@@ -184,8 +182,8 @@ function SettingsPage({
           title={toggleLabel}
           onClick={toggle}
         >
-          <ToggleIcon size={16} aria-hidden="true" />
-          {!collapsed && toggleLabel}
+          <CaretDoubleRightIcon size={16} aria-hidden="true" />
+          <span className={styles.label}>{toggleLabel}</span>
         </Button>
       )}
     </div>
