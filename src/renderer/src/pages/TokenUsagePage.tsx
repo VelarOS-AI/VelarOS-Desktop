@@ -2,6 +2,7 @@ import {
   memo,
   type CSSProperties,
   type ReactElement,
+  useCallback,
   useDeferredValue,
   useMemo,
   useState,
@@ -330,23 +331,30 @@ export default function TokenUsagePage(): ReactElement {
     [locale, minimumDate, now, pricingCatalog, chartRange]
   )
   const overview = useMemo(() => buildOverview(chartSessions), [buildOverview, chartSessions])
-  const rangeOptions: Array<{ value: TokenUsageRangeMode; label: string }> = [
-    { value: 'day', label: t('account.tokenUsageDay') },
-    { value: 'week', label: t('account.tokenUsageWeek') },
-    { value: 'month', label: t('account.tokenUsageMonth') },
-  ]
+  const rangeOptions = useMemo<Array<{ value: TokenUsageRangeMode; label: string }>>(
+    () => [
+      { value: 'day', label: t('account.tokenUsageDay') },
+      { value: 'week', label: t('account.tokenUsageWeek') },
+      { value: 'month', label: t('account.tokenUsageMonth') },
+    ],
+    [t]
+  )
   const resolvedRange: Required<CalendarDateRangeValue> = {
     start: formatLocalDateInput(overview.startAt),
     end: formatLocalDateInput(overview.endAt),
   }
   const rangeDisplay = formatUsageRangeDisplay(locale, overview.startAt, overview.endAt)
-  const handlePresetChange = (nextMode: TokenUsageRangeMode): void => {
+  const handlePresetChange = useCallback((nextMode: TokenUsageRangeMode): void => {
     if (nextMode === 'custom') return
-    setRangeSelection((current) => ({
-      mode: nextMode,
-      anchorDate: current.mode === 'custom' ? current.endDate : current.anchorDate,
-    }))
-  }
+    setRangeSelection((current) =>
+      current.mode === nextMode
+        ? current
+        : {
+            mode: nextMode,
+            anchorDate: current.mode === 'custom' ? current.endDate : current.anchorDate,
+          }
+    )
+  }, [])
 
   const handleRangeChange = (nextRange: Nullable<Required<CalendarDateRangeValue>>): void => {
     if (!nextRange) {
@@ -365,7 +373,6 @@ export default function TokenUsagePage(): ReactElement {
         <div className={styles.rangeControls}>
           <SegmentedControl
             value={rangeSelection.mode}
-            variant="subtle"
             options={rangeOptions}
             ariaLabel={t('account.tokenUsageRangeLabel')}
             className={styles.periodTabs}
@@ -433,7 +440,7 @@ export default function TokenUsagePage(): ReactElement {
           </div>
           {isEmpty(overview.models) ? (
             <div className={styles.modelEmpty}>
-              {t(hydrated ? 'account.tokenUsageModelEmpty' : 'account.loading')}
+              {hydrated ? t('account.tokenUsageModelEmpty') : null}
             </div>
           ) : (
             <ul className={styles.modelList}>

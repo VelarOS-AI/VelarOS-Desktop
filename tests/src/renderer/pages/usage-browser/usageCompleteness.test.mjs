@@ -24,9 +24,13 @@ const boundaryModules = {
     export const rendererIpcAvailable = true;
     export const rendererHostPlatform = 'linux';
     export const resolveDroppedFilePath = () => '';
-    export const rendererIpc = { app: { account: {
-      getPublicModelCostCatalog: () => window.usageProof.requestCatalog(),
-    } } };
+    export const rendererIpc = {
+      app: { account: { getPublicModelCostCatalog: () => window.usageProof.requestCatalog() } },
+      settings: {
+        onFeaturesChanged: () => () => {},
+        listFeatures: async () => ({ ok: true, data: [] }),
+      },
+    };
   `,
 }
 
@@ -179,15 +183,19 @@ test('usage dates follow local midnight and wakeups while explicit historical ra
     await proof('hydrate')
     await waitAllCosts('$6.00')
     await waitRange('Oct 1 – Oct 30')
+    const switcher = tokens.getByRole('group', { name: 'Usage time range' })
+    await switcher.evaluate((node) => {
+      node.dataset.switcherIdentity = 'usage-period'
+    })
+    const bounds = await switcher.boundingBox()
     for (const name of ['Day', 'Week', 'Month']) {
-      const tab = tokens.getByRole('button', { name, exact: true })
+      const tab = switcher.getByRole('button', { name, exact: true })
       await tab.click()
       assert.equal(await tab.getAttribute('aria-pressed'), 'true')
-      const appearance = await tab.evaluate((button) => {
-        const style = getComputedStyle(button)
-        return [style.borderTopWidth, style.boxShadow]
-      })
-      assert.deepEqual(appearance, ['0px', 'none'])
+      assert.equal(await switcher.locator('[aria-pressed="true"]').count(), 1)
+      assert.equal(await switcher.getAttribute('data-slot'), 'segmented-control')
+      assert.equal(await switcher.getAttribute('data-switcher-identity'), 'usage-period')
+      assert.deepEqual(await switcher.boundingBox(), bounds)
     }
 
     await page.clock.fastForward(10 * 60_000 + 1_000)
@@ -249,7 +257,7 @@ test('usage dates follow local midnight and wakeups while explicit historical ra
     assert.equal(await picker.getAttribute('aria-expanded'), 'false')
     assert.equal((await picker.textContent()).trim(), 'Oct 1 – Oct 15')
     await tokens.getByRole('button', { name: 'Day', exact: true }).click()
-    assert.equal((await picker.textContent()).trim(), 'Oct 15')
+    await waitRange('Oct 15')
 
     await page.clock.fastForward(13 * 60 * 60_000)
     await waitCost(profile, '$0.00')

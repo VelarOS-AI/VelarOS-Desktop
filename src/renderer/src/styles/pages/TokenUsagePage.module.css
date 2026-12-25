@@ -12,14 +12,6 @@
   @apply shrink-0;
 }
 
-.periodTabs :global(.velar-segmented-control-active),
-.periodTabs :global(.velar-segmented-control-active:hover) {
-  border: 0;
-  box-shadow: none;
-  background: color-mix(in srgb, var(--primary) 9%, var(--background));
-  color: var(--primary);
-}
-
 .calendarPicker.calendarPicker {
   width: auto;
   min-width: 238px;
