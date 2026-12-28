@@ -133,6 +133,7 @@ const Dimensions = [
 ] as const
 
 const FindingLabels = {
+  truncated: 'debug.eval.finding_truncated',
   tool: 'debug.toolError',
   response: 'debug.eval.finding_response',
   execution: 'debug.eval.finding_execution',
@@ -152,6 +153,119 @@ function formatMetric(key: string, value: Nullable<number>, locale: string): str
 type Metric = keyof DebugEvaluationReport['metrics']
 function models(report: DebugEvaluationReport) {
   return report.models.map(formatDebugModel).join(' · ') || '—'
+}
+
+const purposeLabels: Record<string, MessageKey> = {
+  'task-decision': 'debug.eval.auxDecision',
+  'task-repair': 'debug.eval.auxRepair',
+  'environment-setup': 'debug.eval.auxSetup',
+  'skill-capture': 'debug.eval.auxSkill',
+  history: 'debug.eval.auxHistory',
+  recovery: 'debug.eval.auxRecovery',
+  brief: 'debug.eval.auxBrief',
+  progress: 'debug.eval.auxProgress',
+  memory: 'debug.eval.auxMemory',
+  routing: 'debug.eval.auxRouting',
+}
+const skipLabels: Record<string, MessageKey> = {
+  continuation: 'debug.eval.auxContinue',
+  inherited: 'debug.eval.auxInherited',
+  disabled: 'debug.eval.auxDisabled',
+  unavailable: 'debug.eval.auxUnavailable',
+}
+
+function AuxiliaryActivity({ page }: { page: ChatDebugTurnTrace['page'] }) {
+  const { t, locale } = useI18n()
+  if (!page?.auxiliary) return null
+  const { requests, skippedPreflight } = page.auxiliary
+  const known = requests.filter((row) => isNumber(row.inputTokens) && isNumber(row.outputTokens))
+  const groups = Map.groupBy(requests, (row) => row.purpose)
+  return (
+    <div className={styles.groups}>
+      <details>
+        <summary>
+          {t('debug.eval.auxTitle')}
+          <span>{t('debug.eval.auxCount', { count: requests.length })}</span>
+          <CaretRightIcon size={13} />
+        </summary>
+        <dl>
+          {skippedPreflight && (
+            <div>
+              <dt>{t('debug.eval.auxSkip')}</dt>
+              <dd>{t(skipLabels[skippedPreflight] ?? 'debug.eval.auxUnavailable')}</dd>
+            </div>
+          )}
+          <div>
+            <dt>{t('debug.eval.auxKnown')}</dt>
+            <dd>
+              {known.length} / {requests.length}
+            </dd>
+          </div>
+          {!groups.has('memory') && (
+            <div>
+              <dt>{t('debug.eval.auxMemory')}</dt>
+              <dd>{t('debug.eval.auxCount', { count: 0 })}</dd>
+            </div>
+          )}
+          {Array.from(groups, ([purpose, rows]) => (
+            <div key={purpose} className={styles.auxRows}>
+              <dt>
+                {purposeLabels[purpose] ? t(purposeLabels[purpose]) : purpose} · {rows.length}
+              </dt>
+              <dd>
+                {rows.map((row, index) => {
+                  const status = row.truncated
+                    ? t('debug.eval.finding_truncated')
+                    : row.failed
+                      ? t('debug.eval.auxFailed')
+                      : row.adopted === null
+                        ? null
+                        : t(row.adopted ? 'debug.eval.auxAccepted' : 'debug.eval.auxUnused')
+                  const tokens =
+                    isNumber(row.inputTokens) && isNumber(row.outputTokens)
+                      ? '↑ ' +
+                        row.inputTokens.toLocaleString(locale) +
+                        ' ↓ ' +
+                        row.outputTokens.toLocaleString(locale)
+                      : t('debug.eval.auxUnknown')
+                  return (
+                    <div key={index}>
+                      <strong>
+                        {[
+                          row.model,
+                          status,
+                          isNumber(row.suggestions)
+                            ? t('debug.eval.auxSuggestions', { count: row.suggestions })
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </strong>
+                      <div>
+                        {[
+                          tokens,
+                          isNumber(row.cacheReadTokens)
+                            ? t('debug.eval.cacheReadTokens') +
+                              ' ' +
+                              row.cacheReadTokens.toLocaleString(locale)
+                            : null,
+                          isNumber(row.durationMs)
+                            ? formatMetric('modelTimeMs', row.durationMs, locale)
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </div>
+                    </div>
+                  )
+                })}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+    </div>
+  )
 }
 
 function EvaluationRun({
@@ -393,6 +507,7 @@ export function DebugEvaluationPanel({
           {trace.error}
         </p>
       )}
+      {!comparing && (!runs.length || runId === runs[0]) && <AuxiliaryActivity page={trace.page} />}
       {report ? (
         <>
           <div className={styles.selectors}>

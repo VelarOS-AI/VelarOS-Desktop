@@ -1,3 +1,4 @@
+import { IpcChannel } from '@velaros/ipc'
 import { memo, useCallback, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 
@@ -57,7 +58,12 @@ export const ChatDebugPanel = memo(
     }>({ sessionId, contextId: null, branch: null })
     const { contextId, branch } =
       selection.sessionId === sessionId ? selection : { contextId: null, branch: null }
-    const revision = `${runtime.status}|${runtime.completedTurns}|${runtime.activeTurn ?? ''}|${trace.length}|${isStreaming}`
+    // 收尾建议和简报共用一次后台请求，回执经常晚于主任务的完成事件。
+    const ipcEvents = useDebugIpcTrace(open, sessionId)
+    const settled = ipcEvents.findLast(
+      (event) => event.channel === IpcChannel.Chat_GenerateSuggestions
+    )
+    const revision = `${settled?.id ?? ''}|${runtime.taskActivity ?? ''}|${runtime.status}|${runtime.completedTurns}|${runtime.activeTurn ?? ''}|${trace.length}|${isStreaming}`
     const turnTraceData = useDebugTurnTrace({ open, sessionId, contextId, branch, revision })
     const setContextId = (contextId: Nullable<string>): void =>
       setSelection({ sessionId, contextId, branch: null })
@@ -75,7 +81,6 @@ export const ChatDebugPanel = memo(
       branch,
       setBranch,
     }
-    const ipcEvents = useDebugIpcTrace(open, sessionId)
     const consoleEntries = useDebugConsoleEntries(open)
 
     const handleDownload = useCallback(() => {

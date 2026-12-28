@@ -123,7 +123,9 @@ export function ChatDebugTurnBody({ turn, onOpenBranch }: ChatDebugTurnBodyProps
     turn.response === 'accepted'
       ? t('debug.turns.response.accepted')
       : turn.response === 'rejected'
-        ? t('debug.turns.response.rejected')
+        ? turn.finish === 'length'
+          ? t('debug.eval.finding_truncated')
+          : t('debug.turns.response.rejected')
         : (turn.response ?? t('debug.turns.status.running'))
 
   return (

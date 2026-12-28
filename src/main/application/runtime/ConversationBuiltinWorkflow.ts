@@ -110,8 +110,8 @@ export function createConversationBuiltinWorkflow(): WorkflowProvider {
           : 'Several file changes should land as one revertable transaction',
         use: { module: 'velaros:project', operation: 'commit' },
         guidance: zh
-          ? '定向替换传完整且唯一的原文；重复的编辑可封装进自己的会话脚本复用。'
-          : 'Pass complete, unique source text for targeted replacements; wrap recurring edits in your own session script.',
+          ? '定向替换传完整且唯一的原文。'
+          : 'Pass complete, unique source text for targeted replacements.',
       },
       {
         id: 'desktop.project/undo',

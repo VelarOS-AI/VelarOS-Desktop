@@ -7,7 +7,13 @@ import type {
   ChatDebugTurnDetail,
 } from '@velaros/ipc'
 
-import type { ActTracePage, ActTraceQuery, ActTraceRecord, ActTurnTrace } from '@velaros-ai/velaros'
+import type {
+  VelarosSession,
+  ActTracePage,
+  ActTraceQuery,
+  ActTraceRecord,
+  ActTurnTrace,
+} from '@velaros-ai/velaros'
 import {
   isEmpty,
   isNotNull,
@@ -188,7 +194,9 @@ function debugTurn(trace: ActTurnTrace, fullContent: boolean): ChatDebugTurn {
     timing: trace.timing,
     response: nullableText(decision?.status),
     finish: nullableText(finish?.reason),
-    error: nullableText(failure?.message),
+    error:
+      nullableText(failure?.message) ??
+      (finish?.reason === 'length' ? 'Model output truncated at the token limit.' : null),
     message: text(decoded?.message),
     done: isTrue(decoded?.done),
     executions: executionsOf(facts).map((execution) =>
@@ -293,5 +301,46 @@ function debugTurnDetail(trace: ActTurnTrace): ChatDebugTurnDetail {
     responseTruncated: Boolean(trace.response?.truncated),
     decision: readableJson(trace.decision?.body ?? '', Boolean(trace.decision?.truncated)),
     decisionTruncated: Boolean(trace.decision?.truncated),
+  }
+}
+
+/** 任务账本按派发身份去重。后台维护与工作轮的编号和统计口径不同。 */
+export async function readAuxiliaryEvaluation(
+  session: Partial<Pick<VelarosSession, 'taskLedger'>>
+): Promise<ChatDebugTracePage['auxiliary']> {
+  try {
+    const ledger = await session.taskLedger?.()
+    if (!ledger) return null
+    return {
+      skippedPreflight:
+        'skippedPreflight' in ledger && isString(ledger.skippedPreflight)
+          ? ledger.skippedPreflight
+          : null,
+      requests: ledger.requests
+        .filter(({ role }) =>
+          ['history', 'recovery', 'brief', 'routing', 'memory', 'auxiliary'].includes(role)
+        )
+        .map((row) => ({
+          purpose: 'purpose' in row && isString(row.purpose) ? row.purpose : row.role,
+          model: row.model,
+          durationMs: row.durationMs,
+          inputTokens: row.usage.inputTokens,
+          outputTokens: row.usage.outputTokens,
+          cacheReadTokens: row.usage.cacheReadTokens,
+          adopted: row.adopted,
+          truncated: 'finishReason' in row && row.finishReason === 'length',
+          failed:
+            ('outcome' in row && row.outcome === 'rejected') ||
+            ('finishReason' in row &&
+              row.finishReason === null &&
+              row.usage.coverage !== 'inflight') ||
+            row.routing === 'failed' ||
+            row.history?.outcome === 'rejected',
+          suggestions: 'suggestions' in row && isNumber(row.suggestions) ? row.suggestions : null,
+        })),
+    }
+  } catch (error) {
+    log.debug('无法读取当前任务的辅助请求记录', { error: AppError.getMessage(error) })
+    return null
   }
 }

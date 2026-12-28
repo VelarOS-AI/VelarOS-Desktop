@@ -1,6 +1,7 @@
+import { installedCommand } from '@velaros-ai/host-runtime/EnvironmentManager'
 import { z } from 'zod'
 
-import { isArray } from '@velaros-ai/velaros/core'
+import { isArray, isPlainObject, Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import {
   type FetchTransport,
@@ -133,7 +134,8 @@ function excerpt(url: string, text: string, limit: number) {
 export class GitHubResearch {
   public constructor(
     private readonly fetcher: FetchTransport,
-    private readonly shell: Pick<Required<ShellHostPort>, 'runCommand'>
+    private readonly shell: Pick<Required<ShellHostPort>, 'runCommand'>,
+    private readonly executable: () => Promise<string | undefined> = () => installedCommand(['gh'])
   ) {}
 
   public async search(
@@ -274,10 +276,7 @@ export class GitHubResearch {
             'GitHub API access limited. Use velaros:web with public GitHub links.'
           )
         }
-        throw new AppError(
-          response.status === 404 ? 'NOT_FOUND' : 'NETWORK',
-          `GitHub API returned HTTP ${response.status}.`
-        )
+        throw githubStatusError(response.status, path)
       },
       { fetch: this.fetcher, timeoutMs: TimeoutMs }
     )
@@ -285,11 +284,14 @@ export class GitHubResearch {
 
   private async gh(path: string, signal: AbortSignal, options: string[]): Promise<unknown> {
     signal.throwIfAborted()
+    const file = await this.executable()
+    signal.throwIfAborted()
+    if (!file) throw new AppError('UNAVAILABLE', 'GitHub CLI executable not found.')
     const args = ['api', '--hostname', 'github.com', '--method', 'GET', ...options, path]
     const result = await this.shell.runCommand(
       'gh api ' + path.split('?')[0],
       {
-        nativeCommand: { file: 'gh', args, env: { GH_PROMPT_DISABLED: '1' } },
+        nativeCommand: { file, args, env: { GH_PROMPT_DISABLED: '1' } },
         timeoutMs: TimeoutMs,
         maxOutputChars: GitHubOutputChars,
         waitForClose: true,
@@ -298,11 +300,54 @@ export class GitHubResearch {
       signal
     )
     signal.throwIfAborted()
-    if (!result.success || result.truncated)
+    if (result.timedOut) throw new AppError('TIMEOUT', 'GitHub CLI request timed out.')
+    if (result.truncated)
+      throw new AppError('LIMIT', 'GitHub CLI response exceeded the output limit.')
+    if (!result.success) {
+      // gh 在 stdout 输出 API JSON，在 stderr 输出 HTTP 状态。只读状态，不转发原文。
+      const http = result.stderr.match(/\(HTTP (\d{3})\)/u)
+      if (http) throw githubStatusError(Number(http[1]), path)
+      const body = tryGitHubResponse(result.stdout)
+      if (isPlainObject(body) && /^[45]\d{2}$/u.test(String(body.status)))
+        throw githubStatusError(Number(body.status), path)
+      if (result.exitCode === 4 || /gh auth login|GH_TOKEN/u.test(result.stderr))
+        throw new AppError('PERMISSION', 'GitHub CLI requires authentication.')
+      if (result.exitCode === 127 || /(?:ENOENT|command not found)/u.test(result.stderr))
+        throw new AppError('UNAVAILABLE', 'GitHub CLI executable not found.')
       throw new AppError(
-        'UNAVAILABLE',
-        'GitHub CLI unavailable, over quota or response too large. Try velaros:web for public pages.'
+        'NETWORK',
+        `GitHub CLI request failed (exit code ${result.exitCode ?? 'unknown'}).`
       )
-    return JSON.parse(result.stdout)
+    }
+    const value = tryGitHubResponse(result.stdout)
+    if (value === undefined) throw new AppError('PROTOCOL', 'Invalid JSON from GitHub CLI.')
+    return value
   }
+}
+
+function tryGitHubResponse(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    Log.tag('GitHubResearch').debug('GitHub CLI did not return a JSON response.')
+    return undefined
+  }
+}
+
+function githubStatusError(status: number, path: string) {
+  if (status === 404)
+    return new AppError(
+      'NOT_FOUND',
+      path.includes('/contents')
+        ? 'GitHub returned HTTP 404. Check the repository, path and ref.'
+        : 'GitHub resource not found (HTTP 404).'
+    )
+  if (status === 401) return new AppError('PERMISSION', 'GitHub authentication failed (HTTP 401).')
+  if (status === 403)
+    return new AppError(
+      'PERMISSION',
+      'GitHub denied access (HTTP 403). Check permissions or API quota.'
+    )
+  if (status === 429) return new AppError('NETWORK', 'GitHub rate limit reached (HTTP 429).')
+  return new AppError('NETWORK', `GitHub API returned HTTP ${status}.`)
 }

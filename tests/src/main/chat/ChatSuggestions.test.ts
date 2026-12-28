@@ -57,7 +57,8 @@ function createSuggestionOwner(
   memories: SuggestionMemoryContext,
   configured = true,
   person?: Person,
-  nextSuggestions?: () => Promise<ChatSuggestionDraftSet['suggestions']>
+  nextSuggestions?: () => Promise<ChatSuggestionDraftSet['suggestions']>,
+  suggestionsEnabled = true
 ): AssistanceService {
   // 夹具仅实现本场景的配置和模型解析入口；模型请求经真实产品 owner 拼装。
   const config: any = {
@@ -65,6 +66,7 @@ function createSuggestionOwner(
     systemConfig: {
       auxiliaryModel: {
         enabled: true,
+        nextSuggestions: suggestionsEnabled,
         provider: configured ? 'openai' : '',
         model: configured ? 'fixture-model' : '',
       },
@@ -100,6 +102,26 @@ function createSuggestionOwner(
 }
 
 void describe('chat suggestion request ownership', () => {
+  void test('turning off next steps skips both the brief read and request', async () => {
+    const client = new SuggestionRequestRecorder({ suggestions: [] })
+    const owner = createSuggestionOwner(
+      client.client,
+      memoryContext(0),
+      true,
+      undefined,
+      async () => assert.fail('unexpected read'),
+      false
+    )
+    const result = await owner.generateSuggestions({
+      sessionId: 'session',
+      locale: 'en-US',
+      phase: 'next-turn',
+      inputId: 'completed',
+    })
+    assert.deepEqual(result.suggestions, [])
+    assert.equal(client.requests.length, 0)
+    await owner.close()
+  })
   void test('starter generation and brief reading keep ranked, trimmed, distinct suggestions', async () => {
     const response = ChatSuggestionDraftSetSchema.parse({
       suggestions: [

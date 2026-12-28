@@ -104,7 +104,7 @@ import type { ProductAnalyticsMetricsApi } from '../state/ProductAnalyticsMetric
 import { type BuiltinFeatureAccess, whileFeatureEnabled } from './BuiltinFeatureAccess'
 import type { ComputerControl } from './ComputerControl'
 import { ConversationAnalytics } from './ConversationAnalytics'
-import { readDebugTrace } from './ConversationDebugTrace'
+import { readAuxiliaryEvaluation, readDebugTrace } from './ConversationDebugTrace'
 import { pendingSnapshot } from './ConversationPendingSnapshot'
 import { ConversationMediaBatch } from './ConversationMediaBatch'
 import type {
@@ -489,6 +489,9 @@ export class ConversationRuntime implements ConversationRuntimeApi {
               ? input.cursor.sequence
               : undefined,
         })),
+        auxiliary: isUndefined(input.detailSequence)
+          ? await readAuxiliaryEvaluation(handle.session)
+          : undefined,
         contextId: selected.context!.id,
         contexts: selected.contexts,
       }),

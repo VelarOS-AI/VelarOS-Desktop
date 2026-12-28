@@ -278,3 +278,19 @@
     margin-left: auto;
   }
 }
+
+.groups dl > .auxRows {
+  display: block;
+}
+.auxRows dd {
+  text-align: left;
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.auxRows dd > div {
+  padding: 5px 0;
+}
+.auxRows strong {
+  color: var(--foreground);
+  font-weight: 500;
+}

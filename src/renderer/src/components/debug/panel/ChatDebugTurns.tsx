@@ -57,7 +57,13 @@ function TurnBadges({ turn }: { turn: ChatDebugTurn }): ReactElement {
   )
   const badges = [
     failedCalls > 0 && { label: t('debug.failedCalls', { count: failedCalls }), tone: 'error' },
-    turn.response === 'rejected' && { label: t('debug.turns.badges.rejected'), tone: 'error' },
+    turn.response === 'rejected' && {
+      label:
+        turn.finish === 'length'
+          ? t('debug.eval.finding_truncated')
+          : t('debug.turns.badges.rejected'),
+      tone: 'error',
+    },
     !isEmpty(turn.executions) && {
       label: t('debug.turns.badges.executions', { count: turn.executions.length }),
       tone: 'neutral',

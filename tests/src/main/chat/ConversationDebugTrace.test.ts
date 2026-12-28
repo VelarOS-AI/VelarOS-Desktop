@@ -3,7 +3,10 @@ import { test } from 'node:test'
 
 import type { ActTracePage, ActTraceQuery, ActTurnTrace } from '@velaros-ai/velaros'
 
-import { readDebugTrace } from '@main/application/runtime/ConversationDebugTrace'
+import {
+  readDebugTrace,
+  readAuxiliaryEvaluation,
+} from '@main/application/runtime/ConversationDebugTrace'
 
 const record = (sequence: number, title: string, body: unknown, truncated = false) => ({
   ref: { sessionId: 'root', id: `${title}-${sequence}` },
@@ -371,4 +374,50 @@ void test('missing, truncated and unlinked manifests never reconstruct history',
       variant
     )
   }
+})
+
+void test('auxiliary evaluation counts dispatched requests even when usage is unknown and omits raw material', async () => {
+  const row = {
+    model: 'example',
+    durationMs: 40,
+    adopted: null,
+    usage: turn(1).modelAccounting.usage,
+    requestId: 'private',
+  }
+  const taskLedger = async () => ({
+    skippedPreflight: 'continuation',
+    requests: [
+      { ...row, role: 'work' },
+      { ...row, role: 'agent' },
+      { ...row, role: 'history', finishReason: 'length', outcome: 'rejected' },
+      { ...row, role: 'brief', suggestions: 2 },
+      {
+        ...row,
+        role: 'auxiliary',
+        purpose: 'skill-capture',
+        usage: { inputTokens: null, outputTokens: null, cacheReadTokens: null },
+      },
+    ],
+  })
+  const data = await readAuxiliaryEvaluation({ taskLedger } as unknown as Parameters<
+    typeof readAuxiliaryEvaluation
+  >[0])
+  assert.deepEqual(
+    data?.requests.map((r) => r.purpose),
+    ['history', 'brief', 'skill-capture']
+  )
+  assert.equal(data?.skippedPreflight, 'continuation')
+  assert.equal(data?.requests[0]?.truncated, true)
+  assert.equal(data?.requests[1]?.suggestions, 2)
+  assert.equal(data?.requests[2]?.inputTokens, null)
+  assert.doesNotMatch(JSON.stringify(data), /private/u)
+  assert.equal(await readAuxiliaryEvaluation({}), null)
+  assert.equal(
+    await readAuxiliaryEvaluation({
+      taskLedger: async () => {
+        throw new Error('conflict')
+      },
+    }),
+    null
+  )
 })

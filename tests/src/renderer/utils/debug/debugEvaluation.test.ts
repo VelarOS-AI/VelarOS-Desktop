@@ -274,3 +274,30 @@ void test('local evaluation separates cache coverage, tools, runtime and reused 
   assert.equal(report.metrics.cacheUnknown, 1)
   assert.ok(!JSON.stringify(report.metrics).includes('PRIVATE'))
 })
+
+void test('distinguishes truncated output from an unspecified rejection in old traces', () => {
+  const report = buildDebugEvaluation(
+    page([turn(1, { response: 'rejected', finish: 'length' })]),
+    'run'
+  )
+  assert.equal(report.findings[0]?.kind, 'truncated')
+  assert.match(report.findings[0]?.message ?? '', /token limit/u)
+})
+
+void test('exported findings keep error categories and HTTP status without private tool output', () => {
+  const job = execution('read', 'succeeded')
+  job.calls = [
+    {
+      module: 'example',
+      operation: 'read',
+      status: 'failed',
+      effect: 'none',
+      input: 'PRIVATE',
+      output: JSON.stringify({ code: 'NOT_FOUND', message: 'Missing PRIVATE (HTTP 404).' }),
+      truncated: false,
+    },
+  ]
+  const report = buildDebugEvaluation(page([turn(1, { executions: [job] })]), 'run')
+  assert.equal(report.findings[0]?.message, 'example.read · NOT_FOUND · HTTP 404')
+  assert.doesNotMatch(JSON.stringify(report), /PRIVATE/u)
+})

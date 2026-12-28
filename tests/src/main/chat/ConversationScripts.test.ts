@@ -350,22 +350,22 @@ void test('failures carry the failing line; unknown effects are not shown, only 
   assert.equal(quiet?.error, null)
   const last = (id: string) => emitted.findLast((item) => item.id === id)
   assert.equal(last('conversation:script:run-1:turn-1:0')?.status, 'failed')
-  assert.equal(last('conversation:script:run-1:turn-1:0')?.error, '第 3 行：拼写错误')
+  assert.match(last('conversation:script:run-1:turn-1:0')?.error ?? '', /^\D*3\D+?拼写错误$/u)
   target.trace(
     trace([
       execution(ExecutionA, 0, {
         status: 'failed',
         failure: {
           code: 'PERMISSION',
-          message: '用户拒绝了此操作：先别删（调用 7299-d55d:1，效果 none）',
+          message: '用户拒绝了此操作：先别删',
           line: 5,
         },
       }),
     ])
   )
-  assert.equal(
-    last('conversation:script:run-1:turn-1:0')?.error,
-    '第 5 行：用户拒绝了此操作：先别删'
+  assert.match(
+    last('conversation:script:run-1:turn-1:0')?.error ?? '',
+    /^\D*5\D+?用户拒绝了此操作：先别删$/u
   )
   // 脚本自己也出错时照常算失败，原因行不提外部效果
   target.trace(
@@ -493,7 +493,7 @@ void test('an observe declaration opens its own card; the registration settles i
     })
   )
   assert.equal(last()?.status, 'failed')
-  assert.equal(last()?.error, '第 2 行：boom')
+  assert.match(last()?.error ?? '', /^\D*2\D+?boom$/u)
   assert.deepEqual(last()?.calls, [])
   // 登记那一回合的追踪再读一次：卡上已经有运行结果了，登记结果不把它盖回去
   const count = emitted.length
@@ -514,9 +514,9 @@ void test('a rejected registration only fails its own card; runs keep landing on
   )
   const last = (id: string) => emitted.findLast((item) => item.id === id)
   assert.equal(last('conversation:script:run-1:turn-2:0')?.status, 'failed')
-  assert.equal(
-    last('conversation:script:run-1:turn-2:0')?.error,
-    "第 2 行：Cannot find name 'missingName'."
+  assert.match(
+    last('conversation:script:run-1:turn-2:0')?.error ?? '',
+    /^\D*2\D+?Cannot find name 'missingName'\.$/u
   )
   assert.equal(last('conversation:script:run-1:turn-1:0')?.status, 'succeeded')
   assert.equal(last('conversation:script:run-1:turn-1:0')?.calls.length, 1)

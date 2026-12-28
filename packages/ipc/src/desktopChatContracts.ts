@@ -237,6 +237,22 @@ export interface ChatDebugTurn {
 
 /** 一个会话的模型回合（按先后）与根会话的支线。 */
 export interface ChatDebugTracePage {
+  /** 当前任务的辅助请求，跨支线去重，不含请求或回复正文。 */
+  auxiliary?: LooseOptional<{
+    skippedPreflight: Nullable<string>
+    requests: Array<{
+      purpose: string
+      model: Nullable<string>
+      durationMs: Nullable<number>
+      inputTokens: Nullable<number>
+      outputTokens: Nullable<number>
+      cacheReadTokens: Nullable<number>
+      adopted: Nullable<boolean>
+      truncated: boolean
+      failed: boolean
+      suggestions: Nullable<number>
+    }>
+  }>
   /** 实际读取的私有执行上下文；会话尚未执行时为空。 */
   contextId: Nullable<string>
   contexts: readonly ChatDebugContext[]

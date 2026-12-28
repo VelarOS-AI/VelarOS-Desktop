@@ -6,7 +6,7 @@ import { isEmpty, isNotNull, isNull, isString } from '@velaros-ai/velaros/core'
 import { evaluateRequests } from './debugTurns'
 
 interface DebugEvaluationFinding {
-  kind: 'response' | 'tool' | 'execution' | 'completion' | 'gap' | 'repeat'
+  kind: 'truncated' | 'response' | 'tool' | 'execution' | 'completion' | 'gap' | 'repeat'
   sequence: number
   reference: string
   message: string
@@ -70,6 +70,19 @@ function percentile(values: number[], quantile: number): Nullable<number> {
   return sorted[Math.max(0, Math.ceil(sorted.length * quantile) - 1)]!
 }
 
+/** 评测可导出。只提取已知错误分类和 HTTP 状态，原始输出留在本地回合详情。 */
+function toolFailure(call: ChatDebugExecution['calls'][number]): string {
+  const operation = `${call.module}.${call.operation}`
+  if (!call.output || call.truncated) return operation
+  const code =
+    /^\s*\{\s*"code"\s*:\s*"(NOT_FOUND|NETWORK|PERMISSION|TIMEOUT|LIMIT|UNAVAILABLE|VALIDATION|PROTOCOL|CANCELLED)"/u.exec(
+      call.output
+    )?.[1]
+  if (!code) return operation
+  const status = /\bHTTP [45]\d{2}\b/u.exec(call.output)?.[0]
+  return [operation, code, status].filter(Boolean).join(' · ')
+}
+
 export function buildDebugEvaluation(
   page: ChatDebugTracePage,
   runId: string
@@ -89,10 +102,14 @@ export function buildDebugEvaluation(
   for (const turn of turns) {
     if (turn.response === 'rejected')
       findings.push({
-        kind: 'response',
+        kind: turn.finish === 'length' ? 'truncated' : 'response',
         sequence: turn.sequence,
         reference: turn.turnId,
-        message: turn.error ?? 'rejected',
+        message:
+          turn.error ??
+          (turn.finish === 'length'
+            ? 'Model output truncated at the token limit.'
+            : 'Response was not accepted. No reason was recorded.'),
       })
     for (const execution of turn.executions) {
       if (execution.collection === 'paused' || execution.collection === 'reused') continue
@@ -144,7 +161,7 @@ export function buildDebugEvaluation(
           kind: 'tool',
           sequence: sequences.get(job.executionId)!,
           reference: `${job.executionId}#${index + 1}`,
-          message: `${call.module}.${call.operation}`,
+          message: toolFailure(call),
         })
     }
   }

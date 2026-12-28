@@ -13,7 +13,7 @@ test('anonymous limits require a public repository before gh can read content', 
     {
       async runCommand(command, options) {
         const native = options?.nativeCommand
-        expect(native?.file).toBe('gh')
+        expect(native?.file).toBe('/opt/tools/gh')
         expect(native?.args.slice(0, 5)).toEqual([
           'api',
           '--hostname',
@@ -47,7 +47,8 @@ test('anonymous limits require a public repository before gh can read content', 
           verification: { kind: 'unknown', status: 'passed', issues: [] },
         }
       },
-    }
+    },
+    async () => '/opt/tools/gh'
   )
   const input = { repo, path: 'example.ts', ref: 'feature/v1' }
   await expect(client.read(input, signal)).rejects.toMatchObject({ code: 'NETWORK' })
@@ -84,4 +85,45 @@ test('GitHub lookups reject paths outside the repository and keep external input
   expect(urls[0].pathname).toBe('/search/issues')
   expect(urls[0].searchParams.get('q')).toBe('C++ & ref=example repo:org/example is:pr')
   expect(urls[0].searchParams.has('ref')).toBe(false)
+})
+
+test('gh fallback distinguishes HTTP errors, missing binary, quota, timeout and size without exposing stderr', async () => {
+  for (const [failure, code, message] of [
+    [{ stderr: 'gh: Not Found (HTTP 404)' }, 'NOT_FOUND', /path and ref/],
+    [{ stdout: '{"status":"404"}' }, 'NOT_FOUND', /404/],
+    [{ stderr: 'gh: Unauthorized (HTTP 401)' }, 'PERMISSION', /authentication/],
+    [{ stderr: 'gh: Forbidden (HTTP 403)' }, 'PERMISSION', /quota/],
+    [{ stderr: 'gh: Rate limited (HTTP 429)' }, 'NETWORK', /rate limit/],
+    [{ exitCode: 127 }, 'UNAVAILABLE', /executable/],
+    [{ timedOut: true }, 'TIMEOUT', /timed out/],
+    [{ truncated: true }, 'LIMIT', /output limit/],
+  ] as const) {
+    const client = new GitHubResearch(
+      async () => new Response(null, { status: 403, headers: { 'x-ratelimit-remaining': '0' } }),
+      {
+        async runCommand(command, options) {
+          const check = options?.nativeCommand?.args.includes('--jq')
+          return {
+            command,
+            cwd: '.',
+            exitCode: check ? 0 : 1,
+            signal: null,
+            stdout: 'true',
+            stderr: 'secret',
+            durationMs: 1,
+            timedOut: false,
+            aborted: false,
+            truncated: false,
+            success: !!check,
+            verification: { kind: 'unknown', status: 'passed', issues: [] },
+            ...(check ? {} : failure),
+          }
+        },
+      },
+      async () => '/opt/tools/gh'
+    )
+    await expect(
+      client.read({ repo, path: 'file', ref: 'feature/v1' }, signal)
+    ).rejects.toMatchObject({ code, message: expect.stringMatching(message) })
+  }
 })
