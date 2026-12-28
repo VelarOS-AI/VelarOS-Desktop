@@ -3,6 +3,30 @@
   "product": "VelarOS",
   "releases": [
     {
+      "version": "0.3.52",
+      "releasedAt": "2026-12-28",
+      "title": {
+        "zh": "插件分类与任务体验",
+        "en": "Plugin categories and task improvements"
+      },
+      "added": {
+        "zh": [
+          "插件按技能、工具和扩展展示，可按安装状态筛选。本机可用的命令行工具显示为已安装。"
+        ],
+        "en": [
+          "Browse skills, tools, and extensions, and filter by installation status. Command-line tools already available on your machine appear as installed."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "改进多轮任务交付、辅助模型调度与按需工具准备。"
+        ],
+        "en": [
+          "Improved multi-turn task delivery, auxiliary model scheduling, and on-demand tool setup."
+        ]
+      }
+    },
+    {
       "version": "0.3.51",
       "releasedAt": "2026-12-28",
       "title": {
