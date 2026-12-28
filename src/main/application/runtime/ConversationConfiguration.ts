@@ -106,25 +106,31 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
         new ConversationContextCapacity(target.contextWindow),
         purpose ?? 'auxiliary'
       )
+    // 本次提交复用已解析的配置，取消或解析失败不留缓存。驱动与容量仍按每次用途创建。
+    let auxiliaryRuntime: ResolvedAgentModelRuntime | undefined
     const assistantModel = !assistant.enabled
       ? false
       : async (backgroundSignal: AbortSignal, purpose?: 'decision') => {
           backgroundSignal.throwIfAborted()
-          const target = isDesktopAuxiliaryModelConfigured(assistant)
-            ? await resolveAuxiliaryModelRuntime({
-                chatConfig: chat,
-                selection: selected,
-                systemConfig: system,
-                modelResolver: this.options.modelResolver,
-                selectModel: this.options.selectModel,
-                signal: backgroundSignal,
-              })
-            : resolved
+          const target =
+            auxiliaryRuntime ??
+            (isDesktopAuxiliaryModelConfigured(assistant) &&
+            (assistant.provider !== selected.provider || assistant.model !== selected.model)
+              ? await resolveAuxiliaryModelRuntime({
+                  chatConfig: chat,
+                  selection: selected,
+                  systemConfig: system,
+                  modelResolver: this.options.modelResolver,
+                  selectModel: this.options.selectModel,
+                  signal: backgroundSignal,
+                })
+              : resolved)
           backgroundSignal.throwIfAborted()
           if (target.mediaGenerator)
             throw userFacingError('VALIDATION', '辅助模型需要支持文本', {
               key: 'errors.model.auxiliaryUnavailable',
             })
+          auxiliaryRuntime = target
           return maintenance(target, purpose)
         }
     return {

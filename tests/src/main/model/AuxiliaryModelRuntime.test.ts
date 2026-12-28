@@ -204,7 +204,20 @@ void test('context management follows each chat by default and resolves an overr
   const background = selected.assistantModel
   assert.deepEqual(seen, ['openai/current', 'openai/current'])
   assert(background)
-  assert.equal((await background(signal)).id, 'openrouter/small')
+  const decision = await background(signal, 'decision')
+  const review = await background(signal)
+  assert.equal(review.id, 'openrouter/small')
+  assert.notEqual(decision.limits, review.limits)
+  assert.deepEqual(seen, ['openai/current', 'openai/current', 'openrouter/small'])
+  await assert.rejects(background(AbortSignal.abort()))
+  systemConfig.auxiliaryModel.provider = 'openai'
+  systemConfig.auxiliaryModel.model = 'current'
+  const same = await configure()
+  assert(same.assistantModel)
+  assert.equal((await same.assistantModel(signal)).id, 'openai/current')
+  assert.equal(seen.length, 4)
+  systemConfig.auxiliaryModel.provider = 'openrouter'
+  systemConfig.auxiliaryModel.model = 'small'
   assert.equal(followed.allowBrief?.(), false)
   assert.equal(selected.allowAutomaticMemory?.(), true)
   assert.equal((await selected.memoryModel!(signal)).id, 'openai/current')
