@@ -21,6 +21,15 @@ on:
       source_tag:
         description: Optional existing version tag for rebuilding a release from its original source
         type: string
+      runner:
+        description: GitHub-hosted macOS ARM64 runner
+        type: choice
+        options: [macos-26, macos-15]
+        default: macos-26
+      stage_only:
+        description: Stage the original macOS build for the all-platform finalizer
+        type: boolean
+        default: false
       channel:
         description: Release channel
         type: choice
@@ -44,7 +53,7 @@ concurrency:
 
 jobs:
   release:
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     environment: release-candidates
     timeout-minutes: 180
     defaults:
