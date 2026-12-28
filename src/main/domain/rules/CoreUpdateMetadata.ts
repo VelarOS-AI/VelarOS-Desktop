@@ -104,9 +104,25 @@ export async function selectCoreMetadata(
     !(await canReuse(seedId))
   )
     return { bytes }
+  const extendedReuse =
+    metadata.platform === 'darwin'
+      ? readCoreUpdateReuse(
+          {
+            reuse: original.velarosCoreReuse,
+            frameworkReplacement: original.velarosFrameworkReplacement,
+          },
+          size
+        )
+      : []
   const reuse =
-    metadata.platform === 'darwin' ? readCoreUpdateReuse(original.velarosCoreReuse, size) : []
-  const { velarosCoreReuse: _reuse, ...nativeMetadata } = original
+    metadata.platform === 'darwin' && extendedReuse.length === 0
+      ? readCoreUpdateReuse(original.velarosCoreReuse, size)
+      : extendedReuse
+  const {
+    velarosCoreReuse: _reuse,
+    velarosFrameworkReplacement: _replacement,
+    ...nativeMetadata
+  } = original
   return {
     bytes: Buffer.from(
       JSON.stringify({ ...nativeMetadata, files: [{ url, sha512, size }], path: url, sha512, size })

@@ -30,11 +30,13 @@ async function pairWithFullRelease(
     `${profile} 元数据与本规格的完整更新包不匹配`
   )
   const name = releaseMetadataName(metadata, version, profile, 'core')
+  const { frameworkReplacement, ...reuse } = coreReuse ?? {}
   const bytes = yaml.dump(
     {
       ...full,
       velarosCore: { profile, seedId, ...record },
-      ...(coreReuse ? { velarosCoreReuse: coreReuse } : {}),
+      ...(coreReuse ? { velarosCoreReuse: reuse } : {}),
+      ...(frameworkReplacement ? { velarosFrameworkReplacement: frameworkReplacement } : {}),
     },
     { lineWidth: -1 }
   )
