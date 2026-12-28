@@ -32,6 +32,7 @@ env:
   VELAROS_UPDATE_CHANNEL: ${{ inputs.channel }}
   CI: 'true'
   HUSKY: '0'
+  PYTHONDONTWRITEBYTECODE: '1'
 
 jobs:
   source:
