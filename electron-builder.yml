@@ -201,7 +201,7 @@ nsis:
 
 linux:
   executableName: velaros-desktop
-  artifactName: VelarOS-${env.VELAROS_DESKTOP_EDITION}-${version}-${arch}.${ext}
+  artifactName: VelarOS-${env.VELAROS_DESKTOP_EDITION}-${version}-x64.${ext}
   target:
     - target: AppImage
       arch:

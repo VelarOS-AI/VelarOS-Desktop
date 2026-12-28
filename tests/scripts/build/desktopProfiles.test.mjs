@@ -53,7 +53,7 @@ test('both editions keep the product, executable and installation identity on al
         s
           .replace('${env.VELAROS_DESKTOP_EDITION}', profile === 'lite' ? 'Lite' : 'Pro')
           .replace('${version}', version)
-          .replace('${arch}', arch)
+          .replace('${arch}', platform === 'linux' ? 'x86_64' : arch)
           .replace('${ext}', ext)
       const installerTemplate =
         platform === 'darwin' ? config.dmg : platform === 'win32' ? config.nsis : config.linux
