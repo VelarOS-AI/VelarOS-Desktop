@@ -13,15 +13,6 @@ on:
         type: choice
         options: [stable, canary]
         default: stable
-      platforms:
-        description: Native platforms to publish
-        type: choice
-        options: [all, macos]
-        default: all
-      feature_release_tag:
-        description: Verified GitHub Release holding the platform's Python Feature
-        type: string
-        default: features-desktop-v0.3.49-native
       dry_run:
         description: Check, build and notarize without publishing
         type: boolean
@@ -39,7 +30,6 @@ concurrency:
 env:
   RELEASE_SOURCE_SHA: ${{ inputs.source_commit }}
   VELAROS_UPDATE_CHANNEL: ${{ inputs.channel }}
-  WORKBENCH_RELEASE_PLATFORMS: ${{ inputs.platforms }}
   CI: 'true'
   HUSKY: '0'
 
@@ -95,7 +85,22 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        include: ${{ fromJSON(inputs.platforms == 'macos' && '[{"runner":"macos-26","target":"mac","platform":"macos","platform_key":"darwin-arm64","arch":"arm64"}]' || '[{"runner":"ubuntu-22.04","target":"linux","platform":"linux","platform_key":"linux-x64","arch":"x64"},{"runner":"windows-2022","target":"win","platform":"windows","platform_key":"win32-x64","arch":"x64"},{"runner":"macos-26","target":"mac","platform":"macos","platform_key":"darwin-arm64","arch":"arm64"}]') }}
+        include:
+          - runner: ubuntu-22.04
+            target: linux
+            platform: linux
+            platform_key: linux-x64
+            arch: x64
+          - runner: windows-2022
+            target: win
+            platform: windows
+            platform_key: win32-x64
+            arch: x64
+          - runner: macos-15
+            target: mac
+            platform: macos
+            platform_key: darwin-arm64
+            arch: arm64
     runs-on: ${{ matrix.runner }}
     environment: release-candidates
     timeout-minutes: 180
@@ -109,7 +114,7 @@ jobs:
       RELEASE_PLATFORM_KEY: ${{ matrix.platform_key }}
       PACKAGE_TARGET: ${{ matrix.target }}
       PACKAGE_ARCH: ${{ matrix.arch }}
-      GH_TOKEN: ${{ secrets.ONCE_BUILD_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Preserve source bytes
         run: |
@@ -143,13 +148,29 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libgtk-3-0 libnss3 libasound2 libgbm1 libfuse2 xvfb bubblewrap
           bwrap --die-with-parent --new-session --unshare-pid --ro-bind / / --dev /dev --proc /proc --unshare-net -- /bin/true
+      - name: Check Apple signing configuration before building
+        if: runner.os == 'macOS'
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          missing=0
+          for name in CSC_LINK APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing release-candidates secret: $name"
+              missing=1
+            fi
+          done
+          test "$missing" = 0
       - name: Restore verified Platform snapshot
         env:
-          GH_TOKEN: ${{ secrets.ONCE_BUILD_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: node scripts/release/platformSnapshot.mjs
       - name: Install frozen dependencies
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.ONCE_BUILD_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ github.token }}
         run: bun install --frozen-lockfile
       - name: Verify source identity
         run: node scripts/release/releaseArtifacts.mjs validate-source
@@ -169,8 +190,10 @@ jobs:
           import { loadWorkbenchReleaseNote } from './scripts/release/releaseNotes.mjs';
           const version = process.env.RELEASE_VERSION, channel = process.env.VELAROS_UPDATE_CHANNEL;
           const tag = `workbench-v${version}`, repository = process.env.RELEASE_REPOSITORY;
+          const token = process.env.GH_TOKEN?.trim();
+          assert.ok(token, 'VELAROS_RELEASE_REPO_TOKEN is required');
           async function request(route, accept = 'application/vnd.github+json') {
-            const response = await fetch(`https://api.github.com/repos/${repository}/${route}`, { headers: { Authorization: `Bearer ${process.env.GH_TOKEN}`, Accept: accept }, signal: AbortSignal.timeout(30000) });
+            const response = await fetch(`https://api.github.com/repos/${repository}/${route}`, { headers: { Authorization: `Bearer ${token}`, Accept: accept }, signal: AbortSignal.timeout(30000) });
             if (response.status === 404 && route.startsWith('releases/tags/')) return null;
             if (!response.ok) throw new Error(`Release API failed: HTTP ${response.status}`);
             return response.json();
@@ -215,7 +238,7 @@ jobs:
                   mkdirSync('artifacts/release-existing', { recursive: true });
                   for (const artifact of catalog.artifacts.filter(item => `${item.platform}-${item.arch}` === process.env.RELEASE_PLATFORM_KEY)) {
                     assert.match(artifact.fileName, /^[A-Za-z0-9][A-Za-z0-9._-]*$/);
-                    const response = await fetch(`https://api.github.com/repos/${repository}/releases/assets/${artifact.assetId}`, { headers: { Authorization: `Bearer ${process.env.GH_TOKEN}`, Accept: 'application/octet-stream' }, signal: AbortSignal.timeout(300000) });
+                    const response = await fetch(`https://api.github.com/repos/${repository}/releases/assets/${artifact.assetId}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/octet-stream' }, signal: AbortSignal.timeout(300000) });
                     if (!response.ok) throw new Error(`Artifact download failed: HTTP ${response.status}`);
                     const bytes = Buffer.from(await response.arrayBuffer());
                     assert.equal(bytes.length, artifact.sizeBytes);
@@ -236,6 +259,11 @@ jobs:
       - name: Prepare browser for native interaction tests
         if: steps.reuse.outputs.available != 'true'
         run: bunx --no-install playwright install --with-deps chromium
+      - name: Verify Vue navigation and script isolation on Windows
+        if: runner.os == 'Windows' && steps.reuse.outputs.available != 'true'
+        run: |
+          bun test tests/workbench-vue-language-service.test.ts
+          node --test --test-name-pattern='registered scripts run|access scope controls native writes' scripts/test/conversationRuntime.test.mjs
       - name: Run native checks and runtime probes
         if: steps.reuse.outputs.available != 'true'
         run: |
@@ -339,16 +367,20 @@ jobs:
       - name: Restore the versioned Python Feature archive
         if: steps.reuse.outputs.available != 'true'
         env:
-          FEATURE_RELEASE_TAG: ${{ inputs.feature_release_tag }}
           FEATURE_RELEASE_REPO: VelarOS-AI/VelarOS-Releases
           GH_TOKEN: ${{ github.token }}
         run: |
-          [[ "$FEATURE_RELEASE_TAG" =~ ^features-[a-z0-9.-]+$ ]]
+          case "$RELEASE_PLATFORM_KEY" in
+            darwin-arm64) feature_release_tag=features-desktop-v0.3.49-native ;;
+            win32-x64) feature_release_tag=features-desktop-v0.3.49-windows ;;
+            linux-x64) feature_release_tag=features-desktop-v0.3.49-linux ;;
+            *) exit 1 ;;
+          esac
           path="$RUNNER_TEMP/workbench-feature-archives"
           mkdir -p "$path"
           endpoint="repos/$FEATURE_RELEASE_REPO/releases"
           manifest="manifest-$RELEASE_PLATFORM_KEY.json"
-          release=$(gh api "$endpoint/tags/$FEATURE_RELEASE_TAG")
+          release=$(gh api "$endpoint/tags/$feature_release_tag")
           asset_id() {
             jq -er --arg name "$1" '.assets[] | select(.name == $name) | .id' <<< "$release"
           }
@@ -361,15 +393,11 @@ jobs:
         if: steps.reuse.outputs.available != 'true'
         run: |
           if [ "$RUNNER_OS" != macOS ]; then export CSC_IDENTITY_AUTO_DISCOVERY=false; fi
-          if node -e 'process.exit(require("./package.json").scripts["package:split"] ? 0 : 1)'; then
-            bun run package:split -- "--$PACKAGE_ARCH"
-          else
-            bun run "package:$PACKAGE_TARGET" -- "--$PACKAGE_ARCH"
-          fi
+          bun run package:split -- "--$PACKAGE_ARCH"
       - name: Verify Windows archive update and rollback
         if: runner.os == 'Windows' && steps.reuse.outputs.available != 'true'
         run: |
-          node --test tests/windows-update.test.mjs
+          node --test tests/windows-update.test.mjs tests/windows-installer.test.mjs
           node scripts/release/verifyWindowsArchiveUpdate.mjs artifacts/desktop/win-unpacked "artifacts/desktop/VelarOS-Workbench-$RELEASE_VERSION-win-x64.zip" src/main/updates/WindowsArchiveUpdater.ts
           node scripts/release/verifyWindowsArchiveUpdate.mjs artifacts/desktop/win-unpacked "artifacts/desktop/VelarOS-Workbench-$RELEASE_VERSION-win-x64.zip" src/main/updates/WindowsArchiveUpdater.ts on-quit
       - name: Cold-start packaged Workbench
@@ -379,7 +407,6 @@ jobs:
           // BEGIN WORKBENCH SMOKE
           import { spawn, spawnSync } from 'node:child_process';
           import { join, resolve } from 'node:path';
-          import { pathToFileURL } from 'node:url';
           import { setTimeout as delay } from 'node:timers/promises';
           const running = child => child.exitCode === null && child.signalCode === null;
           function forceStopSmokeProcess(child) {
@@ -467,17 +494,10 @@ jobs:
             process.exit(0);
           }
           // END WORKBENCH SMOKE
-          const executables = { linux: 'linux-unpacked/velaros-workbench', windows: 'win-unpacked/VelarOS Workbench.exe' };
-          let executable = resolve('artifacts/desktop', executables[process.env.RELEASE_PLATFORM] ?? '');
-          if (process.env.RELEASE_PLATFORM === 'macos') {
-            const verifier = pathToFileURL(resolve('scripts/release/verifyPackagedWorkbench.mjs'));
-            const { resolvePackagedWorkbenchPaths } = await import(verifier.href);
-            const appOutDir = resolve('artifacts/desktop/mac-arm64');
-            const { resourcesRoot } = resolvePackagedWorkbenchPaths(appOutDir, 'darwin');
-            executable = resolve(resourcesRoot, '../MacOS/VelarOS Workbench');
-          }
+          const executables = { linux: 'linux-unpacked/velaros-workbench', windows: 'win-unpacked/VelarOS Workbench.exe', macos: 'mac-arm64/VelarOS ADE.app/Contents/MacOS/VelarOS Workbench' };
           const port = 9338;
-          await runWorkbenchSmoke({ executable, args: [`--remote-debugging-port=${port}`, `--user-data-dir=${join(process.env.RUNNER_TEMP, 'workbench-release-smoke')}`], port });
+          process.env.VELAROS_DATA_ROOT = join(process.env.RUNNER_TEMP, 'workbench-release-data');
+          await runWorkbenchSmoke({ executable: resolve('artifacts/desktop', executables[process.env.RELEASE_PLATFORM]), args: [`--remote-debugging-port=${port}`, `--user-data-dir=${join(process.env.RUNNER_TEMP, 'workbench-release-smoke')}`], port });
           NODE
           if [ "$RUNNER_OS" = Linux ]; then
             xvfb-run -a node "$RUNNER_TEMP/workbench-smoke.mjs"
@@ -504,7 +524,7 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import { setTimeout as delay } from 'node:timers/promises';
-          const order = process.env.WORKBENCH_RELEASE_PLATFORMS === 'macos' ? ['macos'] : ['linux', 'windows', 'macos'];
+          const order = ['linux', 'windows', 'macos'];
           const current = process.env.RELEASE_PLATFORM;
           const index = order.indexOf(current);
           if (index < 0) throw new Error('Unknown release platform');
@@ -598,64 +618,50 @@ jobs:
           bun-version: ${{ needs.source.outputs.bun }}
       - name: Restore verification dependencies
         env:
-          GH_TOKEN: ${{ secrets.ONCE_BUILD_TOKEN }}
-          NODE_AUTH_TOKEN: ${{ secrets.ONCE_BUILD_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          NODE_AUTH_TOKEN: ${{ github.token }}
         run: |
           node scripts/release/platformSnapshot.mjs
           bun install --frozen-lockfile
-      - name: Verify complete signed candidate for the requested platforms
+      - name: Verify complete signed candidate for all three platforms
         shell: bash
         run: |
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';
+          import { execFileSync } from 'node:child_process';
           import { createPublicKey } from 'node:crypto';
           import { appendFileSync } from 'node:fs';
           import { assertCatalogMatchesCompletion } from './scripts/release/publishUpdateCatalog.mjs';
           import { loadWorkbenchReleaseNote } from './scripts/release/releaseNotes.mjs';
           const version = process.env.RELEASE_VERSION, channel = process.env.VELAROS_UPDATE_CHANNEL;
           const tag = `workbench-v${version}`, repository = process.env.RELEASE_REPOSITORY;
-          async function api(route, accept = 'application/vnd.github+json') {
-            const response = await fetch(`${process.env.GITHUB_API_URL}/repos/${repository}/${route}`, {
-              headers: { Authorization: `Bearer ${process.env.GH_TOKEN}`, Accept: accept },
-              signal: AbortSignal.timeout(30000),
-            });
-            if (!response.ok) throw new Error(`Release API failed: HTTP ${response.status}`);
-            return response.json();
-          }
-          let release;
-          if (channel === 'canary') {
-            for (let page = 1; ; page++) {
-              const releases = await api(`releases?per_page=100&page=${page}`);
-              release = releases.find((entry) => entry.tag_name === tag || (entry.draft && entry.body?.split('\n').includes(`VelarOS-Preview-Tag: ${tag}`)));
-              if (release || releases.length < 100) break;
-            }
-          } else {
-            release = await api(`releases/tags/${tag}`);
-          }
-          assert.ok(release, `Missing release ${tag}`);
+          const token = process.env.GH_TOKEN?.trim();
+          assert.ok(token, 'VELAROS_RELEASE_REPO_TOKEN is required');
+          const ghOptions = { encoding: 'utf8', env: { ...process.env, GH_TOKEN: token } };
+          const api = route => JSON.parse(execFileSync('gh', ['api', route], ghOptions));
+          const release = channel === 'canary'
+            ? JSON.parse(execFileSync('gh', ['api', '--paginate', '--slurp', `repos/${repository}/releases?per_page=100`], { encoding: 'utf8' }))
+                .flat().find((entry) => entry.tag_name === tag || (entry.draft && entry.body?.split('\n').includes(`VelarOS-Preview-Tag: ${tag}`)))
+            : api(`repos/${repository}/releases/tags/${tag}`);
           assert.equal(release.draft, channel === "canary"); assert.equal(release.prerelease, true);
           const assets = [];
-          for (let page = 1; ; page++) { const batch = await api(`releases/${release.id}/assets?per_page=100&page=${page}`); assets.push(...batch); if (batch.length < 100) break; }
+          for (let page = 1; ; page++) { const batch = api(`repos/${repository}/releases/${release.id}/assets?per_page=100&page=${page}`); assets.push(...batch); if (batch.length < 100) break; }
           const read = name => {
             const asset = assets.find(item => item.name === name);
             assert.ok(asset, `Missing ${name}`);
-            return api(`releases/assets/${asset.id}`, 'application/octet-stream');
+            return JSON.parse(execFileSync('gh', ['api', `repos/${repository}/releases/assets/${asset.id}`, '-H', 'Accept: application/octet-stream'], ghOptions));
           };
-          const [catalog, completion] = await Promise.all([
-            read(`catalog-${tag}-${channel}.json`),
-            read(`candidate-${tag}-${channel}.json`),
-          ]);
+          const catalog = read(`catalog-${tag}-${channel}.json`), completion = read(`candidate-${tag}-${channel}.json`);
           const trustedKeys = new Map(process.env.VELAROS_RELEASE_ATTESTATION_PUBLIC_KEYS.split(',').filter(Boolean).map(entry => { const separator = entry.indexOf(':'); return [entry.slice(0, separator), createPublicKey({ key: Buffer.from(entry.slice(separator + 1), 'base64'), format: 'der', type: 'spki' })]; }));
           const identity = { version, channel, tag, sourceCommit: process.env.RELEASE_SOURCE_SHA, releaseNote: await loadWorkbenchReleaseNote(version) };
           assert.equal(catalog.schemaVersion, 2);
           assert.equal(assertCatalogMatchesCompletion(catalog, completion, identity, { trustedKeys }), true);
-          const expectedPlatforms = process.env.WORKBENCH_RELEASE_PLATFORMS === 'macos' ? ['darwin-arm64'] : ['darwin-arm64', 'linux-x64', 'win32-x64'];
-          assert.deepEqual(completion.platforms, expectedPlatforms);
+          assert.deepEqual(completion.platforms, ['darwin-arm64', 'linux-x64', 'win32-x64']);
           for (const artifact of catalog.artifacts) {
             const asset = assets.find(item => String(item.id) === artifact.assetId);
             assert.ok(asset, `Missing asset ${artifact.fileName}`);
             assert.equal(asset.name, artifact.fileName); assert.equal(asset.size, artifact.sizeBytes);
             assert.equal(asset.digest, `sha256:${artifact.sha256}`);
           }
-          appendFileSync(process.env.GITHUB_STEP_SUMMARY, `Verified Workbench ${version} (${channel}) on ${expectedPlatforms.join(", ")}.\n\nSource: ${identity.sourceCommit}\n\n[Signed candidate](${release.html_url})\n\nCloud stable promotion is a separate operation.\n`);
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY, `Verified Workbench ${version} (${channel}) on macOS ARM64, Windows x64 and Linux x64.\n\nSource: ${identity.sourceCommit}\n\n[Signed candidate](${release.html_url})\n\nCloud stable promotion is a separate operation.\n`);
           NODE
