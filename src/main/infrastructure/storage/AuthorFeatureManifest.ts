@@ -75,6 +75,7 @@ export async function readAuthorFeature(
   return {
     ...FeatureDefinitionSchema.parse({
       schemaVersion: 1,
+      category: author.category ?? 'extension',
       id,
       name,
       version,

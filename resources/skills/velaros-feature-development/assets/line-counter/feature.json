@@ -1,5 +1,6 @@
 {
   "schemaVersion": 2,
+  "category": "extension",
   "id": "line-counter",
   "version": "1.0.0",
   "hostApi": "^1.0.0",

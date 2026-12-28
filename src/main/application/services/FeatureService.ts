@@ -349,6 +349,7 @@ export class FeatureService {
           grants: [],
           schemaVersion: 1,
           fileSkill: true,
+          category: 'skill',
         })
       ),
     ]
@@ -440,11 +441,19 @@ export class FeatureService {
     const installed: DesktopFeature[] = []
     for (const record of records) installed.push(await this.readInstalledFeature(record))
     if (this.activation)
-      for (const { id, name, description, defaultLocale, translations } of BuiltinDesktopFeatures) {
+      for (const {
+        id,
+        name,
+        description,
+        defaultLocale,
+        translations,
+        category,
+      } of BuiltinDesktopFeatures) {
         // 有随包代理资源时由真实安装记录提供版本、代次、说明和授权。
         if (installed.some((feature) => feature.builtin && feature.id === id)) continue
         installed.push({
           schemaVersion: 1,
+          category,
           id,
           name,
           description,
@@ -481,6 +490,7 @@ export class FeatureService {
           // 同版官方插件的展示文案跟随桌面目录，避免已安装归档保留旧说明。
           ...(existing.version === item.version && 'runtime' in item
             ? {
+                category: item.category,
                 description: item.description,
                 defaultLocale: item.defaultLocale,
                 translations: item.translations,
@@ -494,6 +504,7 @@ export class FeatureService {
       installed.push({
         schemaVersion: 1,
         id: featureId,
+        category: item.category,
         name: item.name,
         description: item.description,
         defaultLocale: item.defaultLocale,
@@ -933,6 +944,7 @@ export class FeatureService {
             feature: {
               schemaVersion: 1,
               id,
+              category: 'skill',
               name: doc.name,
               description: doc.summary,
               version: '0.0.0',

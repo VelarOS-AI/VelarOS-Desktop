@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "category": "skill",
   "id": "@velaros-ai/skill-tool-setup",
   "name": "工具与技能管理",
   "description": "按需安装和复用本机工具，把验证过的工具用法与工作流程保存为插件。",

@@ -4,7 +4,10 @@ import { cp, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { builtinSkillDirectories } from '@velaros-ai/capabilities/skills'
 
-import { assertBilingualFeature } from '../../packages/ipc/src/vendor/feature-contract/manifest-v2.mjs'
+import {
+  assertBilingualFeature,
+  FeatureCategories,
+} from '../../packages/ipc/src/vendor/feature-contract/manifest-v2.mjs'
 import builtinSkills from '../../resources/skills/builtin-directories.json' with { type: 'json' }
 
 export { builtinSkills }
@@ -12,6 +15,14 @@ export const pluginIds = ['browser', 'computeruse', 'markitdown', 'office']
 // MarkItDown 的独立解释器只随按需安装的插件交付。
 export const proPluginIds = pluginIds.filter((id) => id !== 'markitdown')
 export const nativeTarget = `${process.platform}-${process.arch}`
+
+export function assertOfficialFeature(manifest) {
+  assertBilingualFeature(manifest)
+  assert(
+    FeatureCategories.includes(manifest.category),
+    `Invalid or missing category for ${manifest.id}`
+  )
+}
 
 export function pluginRuntimePath(id, target = nativeTarget) {
   return `resources/${id}/${id}-${target}`
@@ -21,7 +32,7 @@ export async function officialPlugin(repository, id) {
   assert(pluginIds.includes(id), `未知官方插件：${id}`)
   const directory = join(repository, 'resources/plugins', id)
   const manifest = JSON.parse(await readFile(join(directory, 'plugin.json'), 'utf8'))
-  assertBilingualFeature(manifest)
+  assertOfficialFeature(manifest)
   assert.equal(manifest.id, id)
   assert.equal(manifest.runtime, id)
   assert.deepEqual(manifest.skills, [`skills/${id}`])

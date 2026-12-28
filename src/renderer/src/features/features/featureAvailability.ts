@@ -17,34 +17,9 @@ export const DesktopFeatureIds = {
   toolSetup: '@velaros-ai/skill-tool-setup',
 } as const
 
-type FeatureKind = 'skill' | 'tool' | 'extension'
-
-/** 内置插件按主要用途归类。技能调用宿主能力所需的授权不改变其分类。 */
-const builtinKinds = new Map<string, FeatureKind>([
-  [DesktopFeatureIds.feedback, 'skill'],
-  [DesktopFeatureIds.project, 'skill'],
-  [DesktopFeatureIds.development, 'skill'],
-  [DesktopFeatureIds.people, 'extension'],
-  [DesktopFeatureIds.tasks, 'extension'],
-  [DesktopFeatureIds.memory, 'extension'],
-  [DesktopFeatureIds.mcpServer, 'extension'],
-  [DesktopFeatureIds.visualization, 'extension'],
-])
-
-export function featureKind(feature: DesktopFeature): FeatureKind {
-  if (feature.contributes) return 'extension'
-  if (feature.builtin) {
-    const kind = builtinKinds.get(feature.id)
-    if (kind) return kind
-  }
-  if (
-    (feature.toolDependencies?.length &&
-      (feature.builtin || feature.id.startsWith('local-tool-'))) ||
-    feature.grants?.length ||
-    (feature.distributionId && !feature.distributionId.startsWith('@'))
-  )
-    return 'tool'
-  return 'skill'
+/** 目录的安装状态以本机命令为准；卡片随包交付不代表 CLI 已经安装。 */
+export function isFeatureInstalled(feature: DesktopFeature): boolean {
+  return feature.localTool?.available ?? feature.installed
 }
 
 export function isFeatureEnabled(feature: DesktopFeature): boolean {

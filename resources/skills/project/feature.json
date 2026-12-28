@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "category": "skill",
   "id": "@velaros-ai/skill-project",
   "name": "项目工具",
   "description": "在项目中查找代码、修改文件，并查看每次改动的差异。",

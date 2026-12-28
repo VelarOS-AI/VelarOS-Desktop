@@ -473,6 +473,7 @@ export class FeatureImport {
       schemaVersion: 1,
       id,
       name: plugin.name,
+      category: plugin.category ?? 'tool',
       description: plugin.description,
       defaultLocale: plugin.defaultLocale,
       translations: plugin.translations,

@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactElement, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, type ReactElement, useEffect, useId, useRef, useState } from 'react'
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle'
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
 import { ArrowUpRightIcon } from '@phosphor-icons/react/dist/csr/ArrowUpRight'
@@ -6,13 +6,14 @@ import type { DesktopFeature } from '@velaros/ipc'
 
 import { StyleUtils } from '@velaros-ai/ui/lib/styleUtils'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { Select } from '@velaros-ai/ui/primitives/forms/Select'
 import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
 import { SearchField } from '@velaros-ai/ui/primitives/forms/SearchField'
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
 import { SettingsSection, SettingsStatus } from '@velaros-ai/ui/product/layout/Settings'
 import { toNullable } from '@velaros-ai/velaros/core'
 
-import { featureKind } from './featureAvailability'
+import { isFeatureInstalled } from './featureAvailability'
 import { getTourCurrentStep, useTourStore } from '@/features/onboarding/model/tourController'
 import { useI18n } from '@/i18n/core/I18nContext'
 
@@ -55,17 +56,17 @@ function hasUpdate(feature: DesktopFeature): boolean {
   )
 }
 
-const groups = [
-  { id: 'all', label: 'settings.featureAll', matches: () => true },
+const statuses = [
+  { id: 'all', label: 'settings.featureAllStatuses', matches: () => true },
   {
     id: 'installed',
     label: 'settings.featureInstalled',
-    matches: (feature: DesktopFeature) => feature.localTool?.available ?? feature.installed,
+    matches: isFeatureInstalled,
   },
   {
-    id: 'available',
-    label: 'settings.featureAvailable',
-    matches: (feature: DesktopFeature) => !(feature.localTool?.available ?? feature.installed),
+    id: 'not-installed',
+    label: 'settings.featureNotInstalled',
+    matches: (feature: DesktopFeature) => !isFeatureInstalled(feature),
   },
   {
     id: 'pending',
@@ -77,17 +78,21 @@ const groups = [
 /** 能力目录展示用途，整卡打开当前版本详情，管理按钮保持独立操作。 */
 export function FeatureSettingsSection(): ReactElement {
   const { t, locale } = useI18n()
+  const statusId = useId()
   const anchor = useTourStore((state) => getTourCurrentStep(state)?.anchorId)
   // 搜索或分组可能隐藏下一张引导卡片，离开卡片后还原原来的筛选。
   const guidingCard = anchor === 'feature-people' || anchor === 'feature-computer'
   const [search, setQuery] = useState('')
   const query = guidingCard ? '' : search
-  const [selectedFilter, setFilter] = useState<(typeof groups)[number]['id']>('all')
+  const [selectedCategory, setCategory] = useState<(typeof categories)[number][0] | 'all'>('all')
+  const category = guidingCard ? 'all' : selectedCategory
+  const [selectedFilter, setFilter] = useState<(typeof statuses)[number]['id']>('all')
   const filter = guidingCard ? 'all' : selectedFilter
   const [referenceId, setReferenceId] = useState<Nullable<string>>(null)
   const referenceButton = useRef<HTMLButtonElement>(null)
   const model = useFeatureSettings((id) => {
     setFilter('all')
+    setCategory('all')
     setQuery('')
     setReferenceId(id)
   })
@@ -98,7 +103,7 @@ export function FeatureSettingsSection(): ReactElement {
       setReferenceId(null)
     }
   }, [referenceId])
-  const group = groups.find((item) => item.id === filter)!
+  const status = statuses.find((item) => item.id === filter)!
   const normalized = query.trim().toLocaleLowerCase(locale)
   const matches = model.features.filter((feature) =>
     [
@@ -113,7 +118,15 @@ export function FeatureSettingsSection(): ReactElement {
       .toLocaleLowerCase(locale)
       .includes(normalized)
   )
-  const visible = matches.filter(group.matches)
+  const filtered = matches.filter(status.matches)
+  const sections = categories.map(([kind, label]) => ({
+    kind,
+    label,
+    items: filtered.filter((feature) => (feature.category ?? 'skill') === kind),
+  }))
+  const visible = sections.filter(
+    ({ kind, items }) => items.length && (category === 'all' || category === kind)
+  )
   const [selectedId, setSelectedId] = useState<Nullable<string>>(null)
   const selected = model.features.find((feature) => feature.id === selectedId)
   const [removalId, setRemovalId] = useState<Nullable<string>>(null)
@@ -159,24 +172,39 @@ export function FeatureSettingsSection(): ReactElement {
       {!!model.features.length && (
         <div className={cx('toolbar')} data-tour-id="feature-filters">
           <div className={cx('filters')} role="group" aria-label={t('settings.tabFeatures')}>
-            {groups.map((item) => (
+            {[
+              { kind: 'all', label: 'settings.featureAll', items: filtered } as const,
+              ...sections,
+            ].map(({ kind, label, items }) => (
               <button
-                key={item.id}
+                key={kind}
                 type="button"
-                aria-pressed={item.id === filter}
-                onClick={() => setFilter(item.id)}
+                aria-pressed={kind === category}
+                onClick={() => setCategory(kind)}
               >
-                {t(item.label)}
-                <span>{matches.filter(item.matches).length}</span>
+                {t(label)}
+                <span>{items.length}</span>
               </button>
             ))}
           </div>
-          <SearchField
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t('settings.featureSearch')}
-            aria-label={t('settings.featureSearch')}
-          />
+          <div className={cx('refine')}>
+            <label className={cx('statusLabel')} htmlFor={statusId}>
+              {t('settings.featureStatusFilter')}
+            </label>
+            <Select
+              size="sm"
+              id={statusId}
+              value={filter}
+              onChange={setFilter}
+              options={statuses.map(({ id, label }) => ({ value: id, label: t(label) }))}
+            />
+            <SearchField
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t('settings.featureSearch')}
+              aria-label={t('settings.featureSearch')}
+            />
+          </div>
         </div>
       )}
       {!model.loading && !model.failed && !visible.length && (
@@ -189,6 +217,7 @@ export function FeatureSettingsSection(): ReactElement {
               onClick={() => {
                 setQuery('')
                 setFilter('all')
+                setCategory('all')
               }}
             >
               {t('settings.featureReset')}
@@ -204,14 +233,14 @@ export function FeatureSettingsSection(): ReactElement {
             <FeatureInstallProgress name={entry.featureId} progress={entry} />
           </div>
         ))}
-      {categories.map(([kind, label]) => {
-        const items = visible.filter((feature) => featureKind(feature) === kind)
-        if (!items.length) return null
+      {visible.map(({ kind, label, items }) => {
         return (
           <section key={kind} data-feature-kind={kind} aria-label={t(label)}>
-            <h3 className={cx('category')}>
-              {t(label)} <span>{items.length}</span>
-            </h3>
+            {category === 'all' && (
+              <h3 className={cx('category')}>
+                {t(label)} <span>{items.length}</span>
+              </h3>
+            )}
             <div className={cx('catalog')}>
               {items.map((feature) => {
                 const progress = progressById.get(feature.id)
@@ -247,15 +276,15 @@ export function FeatureSettingsSection(): ReactElement {
                     )}
                     <footer className={cx('footer')}>
                       <div className={cx('status')}>
-                        {feature.localTool ? (
+                        {isFeatureInstalled(feature) ? (
                           <span>
-                            {t(
-                              feature.localTool.available
-                                ? 'settings.featureToolFound'
-                                : 'settings.featureToolMissing'
-                            )}
+                            <CheckCircleIcon size={14} weight="fill" />
+                            {t('settings.featureInstalled')}
                           </span>
-                        ) : !!feature.diagnostics.length ? (
+                        ) : (
+                          <span>{t('settings.featureNotInstalled')}</span>
+                        )}
+                        {!!feature.diagnostics.length ? (
                           <span className={cx('warning')}>
                             <WarningCircleIcon size={14} weight="fill" />
                             {t('settings.featureNeedsConfiguration')}
@@ -266,14 +295,7 @@ export function FeatureSettingsSection(): ReactElement {
                               version: feature.availableVersion!,
                             })}
                           </span>
-                        ) : feature.installed ? (
-                          <span>
-                            <CheckCircleIcon size={14} weight="fill" />
-                            {t('settings.featureInstalled')}
-                          </span>
-                        ) : (
-                          <span>{t('settings.featureAvailable')}</span>
-                        )}
+                        ) : null}
                       </div>
                       {feature.localTool && !feature.localTool.available && (
                         <FeatureTransferButton
@@ -300,7 +322,7 @@ export function FeatureSettingsSection(): ReactElement {
                             }
                           />
                         )}
-                      {feature.localTool?.available !== false &&
+                      {isFeatureInstalled(feature) &&
                         feature.installed &&
                         feature.enabled !== undefined && (
                           <Switch

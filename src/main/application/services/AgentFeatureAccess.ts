@@ -124,6 +124,7 @@ export class AgentFeatureAccess {
           score: query.trim() ? score(feature.id, `${terms} ${feature.grants.join(' ')}`) : 1,
           item: {
             id: feature.id,
+            category: feature.category,
             ...text,
             version: feature.version,
             ...(feature.localTool && {

@@ -65,6 +65,7 @@ async function fixture(
     string,
     {
       name: string
+      category: 'skill'
       description: string
       version: string
       platforms: Record<string, { file: string; size: number; sha256: string }>
@@ -182,6 +183,7 @@ async function fixture(
       bytes = Buffer.from(bytesToPublish)
       authorFeatures[id] = {
         name: 'Reading notes',
+        category: 'skill',
         description: 'Project notes',
         version: '1.0.0',
         platforms: {
@@ -1524,6 +1526,7 @@ test('受控目录下发的作者 ZIP 注册真实页面，重启保留来源和
     schemaVersion: 2,
     id,
     name: 'Reading notes',
+    category: 'skill',
     description: 'Project notes',
     version: '1.0.0',
     hostApi: '^1.0.0',
@@ -1540,6 +1543,7 @@ test('受控目录下发的作者 ZIP 注册真实页面，重启保留来源和
   await f.service.refreshDistributions()
   expect((await f.service.catalog()).find((feature) => feature.id === id)).toMatchObject({
     distributionId: id,
+    category: 'skill',
     installed: false,
   })
   await f.service.install({ requestId: randomUUID(), distributionId: id })
@@ -1547,6 +1551,7 @@ test('受控目录下发的作者 ZIP 注册真实页面，重启保留来源和
   const installed = (await reopened.catalog()).find((feature) => feature.id === id)!
   expect(installed).toMatchObject({
     distributionId: id,
+    category: 'skill',
     installed: true,
     enabled: true,
     contributes: manifest.contributes,
@@ -1792,6 +1797,7 @@ test('业务工具卡片只探测可执行文件，保留环境工具标识，�
       { ...tool, slug: 'example', command: 'example' }
     )
     expect(created.id).toBe('local-tool-example')
+    expect(created.category).toBe('tool')
     expect(created.toolDependencies).toEqual(['example'])
   } finally {
     await session.release()
@@ -1811,6 +1817,9 @@ test('技能文件只新建，禁止覆盖和目录跳转，下轮发现、加�
     const host = await open()
     const [saved] = await host.discover(signal)
     expect(saved!.summary).toContain('Check results')
+    expect((await host.load({ id: saved!.id }, signal)).feature).toMatchObject({
+      category: 'skill',
+    })
     await writeFile(join(f.root, 'skills/check/SKILL.md'), '# Updated')
     expect((await host.load({ id: saved!.id }, signal)).instructions).toBe('# Updated')
     await rm(join(f.root, 'skills/check/SKILL.md'))

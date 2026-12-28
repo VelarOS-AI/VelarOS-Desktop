@@ -16,7 +16,12 @@ import {
 } from '../../../scripts/build/desktopProfile.mjs'
 import { finalizeCoreUpdate } from '../../../scripts/build/finalizeCoreUpdate.mjs'
 import { officeDependencyGraph } from '../../../scripts/build/officeDependencyGraph.mjs'
-import { officialPlugin, pluginIds } from '../../../scripts/build/officialPlugins.mjs'
+import {
+  assertOfficialFeature,
+  builtinSkills,
+  officialPlugin,
+  pluginIds,
+} from '../../../scripts/build/officialPlugins.mjs'
 import { buildPluginArtifact } from '../../../scripts/build/packagePluginArtifacts.mjs'
 import { desktopBuildPlan } from '../../../scripts/build/runElectronBuilder.mjs'
 import { windowsElectronNodeBuilderConfig } from '../../../scripts/build/windowsElectronNodeLauncher.mjs'
@@ -118,6 +123,13 @@ test('each native paired command compiles once and selects two complete builds p
 })
 
 test('installed public Skill metadata and original skill descriptors agree', async () => {
+  for (const name of builtinSkills) {
+    const feature = JSON.parse(
+      await readFile(join(root, 'resources/skills', name, 'feature.json'), 'utf8')
+    )
+    assertOfficialFeature(feature)
+    assert.throws(() => assertOfficialFeature({ ...feature, category: undefined }), /category/)
+  }
   for (const id of pluginIds) {
     const plugin = await officialPlugin(root, id)
     const local = JSON.parse(

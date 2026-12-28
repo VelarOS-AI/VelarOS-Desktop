@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "category": "tool",
   "id": "office",
   "version": "1.2.0",
   "name": "文档工具",

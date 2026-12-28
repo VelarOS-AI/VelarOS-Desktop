@@ -1,4 +1,5 @@
 import type {
+  FeatureCategory,
   FeatureContributions,
   FeatureDependency,
   LocalizedFeatureText,
@@ -10,7 +11,9 @@ import type {
 
 /** Feature 是用户安装、管理和选择的能力单元；Skill 与代码模块是内部贡献。 */
 export type { FeatureSelection } from '@velaros-ai/capabilities/features/contracts'
-export type FeatureDefinition = RuntimeDefinition & LocalizedFeatureText
+export type { FeatureCategory }
+export type FeatureDefinition = RuntimeDefinition &
+  LocalizedFeatureText & { readonly category?: FeatureCategory }
 export interface DesktopFeatureCatalog {
   readonly environment?: readonly { tool: string; available: boolean }[]
   readonly profile: 'lite' | 'pro'
@@ -18,6 +21,7 @@ export interface DesktopFeatureCatalog {
 }
 
 export interface DesktopFeature extends FeatureSummary, LocalizedFeatureText {
+  readonly category?: FeatureCategory
   readonly fileSkill?: boolean
   /** 仅设置页展示本机命令是否可找到，不授予调用或下载权限。 */
   readonly localTool?: { readonly available: boolean; readonly url: string }

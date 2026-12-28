@@ -22,11 +22,21 @@
 .status span {
   @apply flex min-w-0 items-center;
 }
+.statusLabel {
+  @apply sr-only;
+}
 .toolbar {
   @apply flex-wrap justify-between gap-3;
 }
-.toolbar > [data-slot="search-field"] {
-  @apply w-full max-w-60;
+.refine {
+  @apply flex min-w-0 items-center gap-2;
+}
+.refine > [data-slot="select-trigger"] {
+  @apply shrink-0;
+  min-width: 8rem;
+}
+.refine > [data-slot="search-field"] {
+  @apply min-w-0 w-full max-w-60;
 }
 .filters {
   @apply flex-wrap gap-1;
@@ -99,6 +109,7 @@
 }
 .status {
   @apply min-w-0 grow basis-20 text-xs text-muted-foreground;
+  overflow-wrap: normal;
 }
 .status span {
   @apply gap-1;
@@ -126,8 +137,11 @@
   @apply m-0;
 }
 @container feature-catalog (max-width: 41rem) {
-  .toolbar > [data-slot="search-field"] {
-    @apply order-first max-w-none;
+  .refine {
+    @apply w-full;
+  }
+  .refine > [data-slot="search-field"] {
+    @apply max-w-none;
   }
   .filters button {
     @apply px-2 text-xs;

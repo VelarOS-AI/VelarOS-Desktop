@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { featureLocalizationFields } from '@velaros/ipc/feature-contract'
+import { FeatureCategories, featureLocalizationFields } from '@velaros/ipc/feature-contract'
 import { FeatureVersion, refineFeatureText } from './FeatureRules'
 import { PluginLimits, isPortableFeaturePath } from '@velaros-ai/host-runtime/FeatureArchivePolicy'
 
@@ -10,6 +10,7 @@ const PluginPermissionSchema = z.enum(['screen-recording', 'accessibility'])
 export const PluginManifestSchema = z
   .object({
     schemaVersion: z.literal(1),
+    category: z.enum(FeatureCategories).default('tool'),
     id: PluginIdSchema,
     version: FeatureVersion,
     name: z.string().min(1).max(128),
@@ -48,6 +49,7 @@ export const PluginDistributionSchema = z.object({
       AuthorDistributionId,
       z
         .object({
+          category: z.enum(FeatureCategories).default('extension'),
           name: z.string().min(1).max(200),
           description: z.string().max(4096),
           ...featureLocalizationFields,

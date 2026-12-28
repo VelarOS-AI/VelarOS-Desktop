@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "category": "tool",
   "id": "@velaros-ai/skill-tool-gws",
   "name": "谷歌邮箱（Gmail）",
   "description": "用 Google Workspace CLI 搜索邮件、整理未读消息并起草回复。",

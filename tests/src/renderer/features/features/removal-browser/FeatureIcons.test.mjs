@@ -72,9 +72,28 @@ test('官方能力分别使用专属图标，安装后保持一致，导出位�
               elements.map((el) => [el.dataset.feature, el.querySelector('svg').innerHTML])
             )
           )
-      await publish(catalog)
+      const commands = catalog.map((f) =>
+        f.toolDependencies?.length
+          ? {
+              ...f,
+              localTool: {
+                available: f.toolDependencies.includes('gh'),
+                url: 'https://example.org',
+              },
+            }
+          : f
+      )
+      await publish(commands)
+      const ghCard = page.locator('[data-plugin-id="@velaros-ai/skill-tool-gh"]')
+      const gmailCard = page.locator('[data-plugin-id="@velaros-ai/skill-tool-gws"]')
+      await ghCard.getByText('已安装', { exact: true }).waitFor()
+      await gmailCard.getByText('未安装', { exact: true }).waitFor()
+      assert.doesNotMatch(await page.locator('body').innerText(), /已检测到|未检测到/)
       for (const [kind, name, id] of [
         ['skill', '技能', '@velaros-ai/skill-tool-setup'],
+        ['skill', '技能', '@velaros-ai/skill-project'],
+        ['skill', '技能', '@velaros-ai/skill-problem-feedback'],
+        ['skill', '技能', '@velaros-ai/skill-feature-development'],
         ['tool', '工具', '@velaros-ai/skill-browser'],
         ['extension', '扩展', 'people'],
       ]) {
@@ -82,6 +101,31 @@ test('官方能力分别使用专属图标，安装后保持一致，导出位�
         await category.getByRole('heading', { name: new RegExp('^' + name) }).waitFor()
         assert.equal(await category.locator(`[data-plugin-id="${id}"]`).count(), 1)
       }
+      const nav = page.getByRole('group', { name: '插件', exact: true })
+      await nav.getByRole('button', { name: /^技能/ }).click()
+      assert.equal(
+        await page.locator('article').count(),
+        catalog.filter((f) => f.category === 'skill').length
+      )
+      await nav.getByRole('button', { name: /^工具/ }).click()
+      const status = page.getByRole('combobox', { name: '插件状态' })
+      await status.click()
+      await page.getByRole('option', { name: '未安装' }).click()
+      assert.equal(
+        await page.locator('article').count(),
+        commands.filter(
+          (f) => f.category === 'tool' && (f.localTool?.available ?? f.installed) === false
+        ).length
+      )
+      assert.equal(await ghCard.count(), 0)
+      assert.equal(await gmailCard.count(), 1)
+      await status.click()
+      await page.getByRole('option', { name: '已安装', exact: true }).click()
+      assert.equal(await ghCard.count(), 1)
+      assert.equal(await gmailCard.count(), 0)
+      await status.click()
+      await page.getByRole('option', { name: '全部状态' }).click()
+      await nav.getByRole('button', { name: /^全部/ }).click()
       await page.evaluate(() => document.fonts.ready)
       await page.getByRole('group', { name: '插件', exact: true }).waitFor()
       await page

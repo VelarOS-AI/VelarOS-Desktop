@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "category": "extension",
   "id": "scheduled-tasks",
   "name": "定时任务",
   "description": "让任务按时自动执行，随时查看运行记录或暂停计划。",

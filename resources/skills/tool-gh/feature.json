@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "category": "tool",
   "id": "@velaros-ai/skill-tool-gh",
   "name": "GitHub CLI",
   "description": "用 gh 跟进 Issue、审查拉取请求和排查 Actions 构建失败。",

@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "category": "extension",
   "id": "visualization",
   "name": "可视化",
   "description": "在回答中用流程图解释步骤，用图表对比数据，或生成交互演示。",

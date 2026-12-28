@@ -1,9 +1,11 @@
-import type { FeatureDefinition, FeatureSummary } from '@velaros-ai/capabilities/features/contracts'
+import type { FeatureSummary } from '@velaros-ai/capabilities/features/contracts'
+import type { FeatureDefinition } from '@velaros/ipc'
 
 /** 模型能力面由锁定版 Platform 定义。功能中心可独立扩展其展示与分发数据。 */
 export function modelFeatureDefinition(feature: FeatureDefinition): FeatureDefinition {
   const {
     schemaVersion,
+    category,
     id,
     name,
     description,
@@ -18,6 +20,7 @@ export function modelFeatureDefinition(feature: FeatureDefinition): FeatureDefin
   } = feature
   return structuredClone({
     schemaVersion,
+    ...(category !== undefined && { category }),
     id,
     name,
     description,

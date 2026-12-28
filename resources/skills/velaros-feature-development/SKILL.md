@@ -10,6 +10,7 @@ Create the requested Feature in its own project folder. Lite and Pro use the sam
 ## 选择交付物 · Choose the package
 
 - **Agent instructions.** A `SKILL.md` with `name` and `description` in YAML frontmatter can be imported as a folder. Keep references and templates in the folder so they travel with the instructions.
+- Set one top-level `category` by primary use. Choose `skill` for instructions, `tool` for executable operations or `extension` for host behavior and interface changes. Contributions and permissions are independent.
 - **Interface or executable operations.** Start with the working [line counter](assets/line-counter/feature.json). Copy its folder into the user's project, choose a stable package ID, and keep only the contributions the task needs. The sample provides one pure operation and a text-selection action. Its expected result for `one`, a blank line and `two` is `2`. Change the inputs and expected result to fit the user's task.
 - **Delivery to another application.** Declare the package's own pure operation in `contributes.api`. A local import can exercise the UI action. MCP discovery and invocation require the controlled publisher catalog and a separate grant from the user. See [contracts and delivery](references/host-api.md).
 

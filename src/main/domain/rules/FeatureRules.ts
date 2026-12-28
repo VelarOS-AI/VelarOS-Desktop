@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { Result } from '@velaros-ai/velaros/core/result'
 import {
+  FeatureCategories,
   featureManifestSdk,
   featureLocalizationFields,
   type LocalizedFeatureText,
@@ -54,6 +55,7 @@ export const CodexSkillMetadataSchema = z
 export const FeatureDefinitionSchema = z
   .object({
     schemaVersion: z.literal(1),
+    category: z.enum(FeatureCategories).default('skill'),
     id: z
       .string()
       .regex(/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/u)

@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "category": "tool",
   "id": "@velaros-ai/skill-computeruse",
   "name": "电脑操作",
   "description": "使用 Cua 查看窗口、操作控件、输入文字与快捷键，支持后台操作和真实键鼠。",

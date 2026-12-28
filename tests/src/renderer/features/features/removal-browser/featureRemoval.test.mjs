@@ -89,18 +89,21 @@ test('Feature cards open versioned details and keep uninstall consent tied to th
         {
           id: '@velaros-ai/skill-computeruse',
           name: 'Computer use',
+          category: 'tool',
           builtin: true,
           description: 'Interact with apps, windows and controls on your desktop.',
         },
         {
           id: '@velaros-ai/skill-office',
           name: 'Office',
+          category: 'tool',
           builtin: true,
           description: 'Create and preview Word, PowerPoint, Excel and PDF files.',
         },
         {
           id: 'visualization',
           name: 'Visualization',
+          category: 'extension',
           builtin: true,
           description: 'Explain data and processes with charts, diagrams and interactive views.',
         },
@@ -117,9 +120,17 @@ test('Feature cards open versioned details and keep uninstall consent tied to th
           source: 'markdown',
           description: 'Summarize decisions and turn meeting notes into action items.',
         },
+        { id: 'handoff', name: 'Handoff', category: 'skill', description: 'Summarize a handoff.' },
+        {
+          id: 'report',
+          name: 'Weekly report',
+          category: 'skill',
+          description: 'Draft a weekly report.',
+        },
         {
           id: 'convert',
           name: 'MarkItDown',
+          category: 'tool',
           distributionId: 'convert',
           installed: false,
           generation: null,
@@ -153,11 +164,12 @@ test('Feature cards open versioned details and keep uninstall consent tied to th
       await page.getByRole('heading', { name: 'Code review' }).waitFor()
       assert.equal((await cards.first().boundingBox()).width, firstWidth)
       await search.fill('')
-      await page.getByRole('button', { name: /Needs attention/ }).click()
+      await page.getByRole('combobox', { name: 'Plugin status' }).click()
+      await page.getByRole('option', { name: 'Needs attention' }).click()
       assert.equal(await page.getByRole('article').count(), 1)
       await search.fill('missing-skill')
       await page.getByRole('button', { name: 'Clear filters' }).click()
-      assert.equal(await page.getByRole('article').count(), 6)
+      assert.equal(await page.getByRole('article').count(), sampleFeatures.length)
       await page.setViewportSize({ width: 390, height: 740 })
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       assert.ok((await cards.nth(1).boundingBox()).y > (await cards.first().boundingBox()).y)
@@ -383,7 +395,8 @@ test('中文能力库展示内置、导入和分发来源，待处理筛选可�
       await heading.waitFor()
       await page.keyboard.press('Escape')
       await office.waitFor({ state: 'hidden' })
-      await page.getByRole('button', { name: /待处理/ }).click()
+      await page.getByRole('combobox', { name: '插件状态' }).click()
+      await page.getByRole('option', { name: '待处理' }).click()
       assert.equal(await card.count(), 2)
       await page.getByRole('button', { name: '更新“MarkItDown”', exact: true }).click()
       const requests = await page.evaluate(() => window.featureRemovalProof.snapshot().requests)

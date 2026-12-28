@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "category": "tool",
   "id": "browser",
   "version": "0.1.0",
   "name": "浏览器自动化",

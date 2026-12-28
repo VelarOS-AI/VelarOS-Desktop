@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "category": "skill",
   "id": "@velaros-ai/skill-feature-development",
   "name": "插件开发",
   "description": "用自己的代码添加侧栏页面、聊天按钮或工具，并验证能否正常运行。",

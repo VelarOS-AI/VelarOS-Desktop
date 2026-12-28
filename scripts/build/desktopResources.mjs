@@ -18,12 +18,12 @@ import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { c as archive, x as extract } from 'tar'
 import { canonicalJson } from '../publishing/canonicalJson.mjs'
-import { assertBilingualFeature } from '../../packages/ipc/src/vendor/feature-contract/manifest-v2.mjs'
 import { desktopProfile } from './desktopProfile.mjs'
 import { assertNodeRuntimePackages, prepareNodeRuntimePackages } from './nodeRuntimePackages.mjs'
 import { verifyWindowsNativeNpm } from './windowsElectronNodeLauncher.mjs'
 import {
   assertPackagedSkill,
+  assertOfficialFeature,
   builtinSkills,
   nativeTarget,
   officialPlugin,
@@ -106,7 +106,7 @@ export async function prepareDesktopResources(
   )
   const features = join(stage, 'features')
   for (const name of builtinSkills) {
-    assertBilingualFeature(
+    assertOfficialFeature(
       await readJson(join(repository, 'resources/skills', name, 'feature.json'))
     )
     await cp(join(repository, 'resources/skills', name), join(features, 'skills', name), {

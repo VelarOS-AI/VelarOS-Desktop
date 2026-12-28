@@ -16,7 +16,7 @@ export async function registerTool(features, { slug, name, description, instruct
     throw new TypeError('Expected a command name without arguments or paths')
   const key = normalize(command)
   const known = Object.entries(common).find(([,tool]) => tool.commands.includes(key))
-  if (['rg','ripgrep','py','python','python3','uv','jq','ffmpeg','brew'].includes(key)) throw new TypeError('Managed by execution environment')
+  if (['rg','ripgrep','py','python','python3','uv','jq','ffmpeg','brew','winget'].includes(key)) throw new TypeError('Managed by execution environment')
   const catalog = await features.list()
   const previous = catalog.find(item => known ? item.id === known[0] :
     item.id.startsWith('local-tool-') && item.toolDependencies?.some(name=>normalize(name) === key))
@@ -27,7 +27,7 @@ export async function registerTool(features, { slug, name, description, instruct
     throw new TypeError('Feature already exists')
   const path = await mkdtemp(join(tmpdir(), 'velaros-guide-'))
   try {
-    const manifest = {schemaVersion:1,id,name,description,version:'1.0.0',source:'markdown',instructions:'SKILL.md',toolDependencies: [command]}
+    const manifest = {schemaVersion:1,category:'tool',id,name,description,version:'1.0.0',source:'markdown',instructions:'SKILL.md',toolDependencies: [command]}
     await writeFile(join(path,'feature.json'), JSON.stringify(manifest))
     await writeFile(join(path,'SKILL.md'), instructions)
     const checked = await features.validate({path})

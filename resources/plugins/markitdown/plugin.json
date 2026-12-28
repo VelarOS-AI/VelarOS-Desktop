@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "category": "tool",
   "id": "markitdown",
   "version": "1.1.1",
   "name": "MarkItDown",
