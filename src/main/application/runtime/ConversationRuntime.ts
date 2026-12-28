@@ -1475,6 +1475,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         if (event.type === 'state') traces.state(event.status)
         // program 事件不带回合身份：它总属于最近开始的那个回合。
         if (event.type === 'program' && traces.lastTurn) scripts.program(traces.lastTurn, event)
+        if (event.type === 'turn' || event.type === 'accepted' || event.type === 'rejected')
+          run.brief?.response(event)
         if (event.type === 'accepted') scripts.accept(event.turnId)
         if (event.type === 'rejected') {
           scripts.reject(event.turnId)
@@ -1494,6 +1496,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       const runId = turns.values().next().value
       const actions = this.skillActions.get(run)
       if (
+        run.brief &&
         root &&
         actions &&
         runId &&
@@ -1512,7 +1515,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           allowed,
           model: configuration.assistantModel,
           language: request.locale === 'zh-CN' ? 'zh' : 'en',
-          result: runOutcome(request, run, 'completed', null).answer,
+          result: { brief: run.brief, checkpoint: () => session.workCheckpoint() },
           actions: [...actions.values()],
           approve: async (message) =>
             (
@@ -2107,10 +2110,13 @@ function runOutcome(
   status: ConversationRunOutcome['status'],
   reason: Nullable<string>
 ): ConversationRunOutcome {
-  const answer = (run.presentation?.messages ?? [])
-    .map((message) => message.text.trim())
-    .filter(Boolean)
-    .join('\n\n')
+  const answer =
+    status === 'completed' && run.brief
+      ? run.brief.delivery().answer.trim()
+      : (run.presentation?.messages ?? [])
+          .map((message) => message.text.trim())
+          .filter(Boolean)
+          .join('\n\n')
   return {
     sessionId: request.sessionId,
     messageId: toNullable(request.message.messageId),

@@ -2781,8 +2781,14 @@ test('every run end notifies settled listeners, whether it succeeded or failed',
 
 test('every run end reports its outcome with what the run said, keyed by the message it handled', async (t) => {
   const outcomes = []
-  const succeeding = await fixture(t, async function* (input) {
-    yield { type: 'text', text: done(input, '订单 42 已发货') }
+  const succeeding = await fixture(t, async function* (input, _, call) {
+    yield {
+      type: 'text',
+      text:
+        call === 1
+          ? '正在核查订单\n' + execute(input, 'console.log(42)')
+          : done(input, '订单 42 已发货'),
+    }
     yield { type: 'finish', reason: 'stop' }
   })
   succeeding.runtime.subscribeRunOutcome((outcome) => outcomes.push(outcome))
@@ -2798,7 +2804,7 @@ test('every run end reports its outcome with what the run said, keyed by the mes
   assert.equal(outcomes[0].sessionId, 'session')
   assert.equal(outcomes[0].messageId, 'peer-1')
   assert.equal(outcomes[0].status, 'completed')
-  assert.match(outcomes[0].answer, /订单 42 已发货/)
+  assert.equal(outcomes[0].answer, '订单 42 已发货')
   assert.equal(outcomes[0].reason, null)
 
   const failing = await fixture(t, async function* () {}, {
@@ -6504,6 +6510,13 @@ test('an explicitly selected main model still gets a work brief and next suggest
             type: 'text',
             text: JSON.stringify({
               summary: '已交付检查意见',
+              review: {
+                topic: 'new',
+                confirmed: ['核对有效订单'],
+                revoked: ['旧口径'],
+                criteria: ['核验订单'],
+                gaps: ['待重跑'],
+              },
               objective: '检查订单',
               completed: ['已回复'],
               remaining: ['补验证'],
@@ -6560,6 +6573,15 @@ test('an explicitly selected main model still gets a work brief and next suggest
   assert.doesNotMatch(JSON.stringify(followup.history), /Referenced exchange/)
   assert.doesNotMatch(followup.dynamic.text, /Referenced exchange/)
   assert.match(JSON.stringify(followup), /方案二复测订单/)
+  const evidence = JSON.parse(requests[0].compiledPrompt)
+  assert.equal(evidence.delivery, 'submitted')
+  assert.equal(evidence.answer, '方案一预览，方案二复测订单')
+  const state = JSON.parse(requests.at(-1).compiledPrompt).topics[0]
+  assert.deepEqual(state.confirmed, ['核对有效订单'])
+  assert.deepEqual(state.revoked, ['旧口径'])
+  assert.deepEqual(state.gaps, ['待重跑'])
+  assert.doesNotMatch(followup.dynamic.text, /核对有效订单|旧口径/)
+  assert.doesNotMatch(followup.instructions, /核对有效订单/)
 })
 
 test('scheduled task trial exposes live and archived turns through the main runtime', {
