@@ -19,28 +19,29 @@ export const DesktopFeatureIds = {
 
 type FeatureKind = 'skill' | 'tool' | 'extension'
 
-/** 按功能分组，来源、安装状态和授权独立。扩展可能同时附带工具和说明。 */
+/** 内置插件按主要用途归类。技能调用宿主能力所需的授权不改变其分类。 */
+const builtinKinds = new Map<string, FeatureKind>([
+  [DesktopFeatureIds.feedback, 'skill'],
+  [DesktopFeatureIds.project, 'skill'],
+  [DesktopFeatureIds.development, 'skill'],
+  [DesktopFeatureIds.people, 'extension'],
+  [DesktopFeatureIds.tasks, 'extension'],
+  [DesktopFeatureIds.memory, 'extension'],
+  [DesktopFeatureIds.mcpServer, 'extension'],
+  [DesktopFeatureIds.visualization, 'extension'],
+])
+
 export function featureKind(feature: DesktopFeature): FeatureKind {
-  const ui = feature.contributes
-  if (
-    ui ||
-    (feature.builtin &&
-      [
-        DesktopFeatureIds.people,
-        DesktopFeatureIds.tasks,
-        DesktopFeatureIds.memory,
-        DesktopFeatureIds.mcpServer,
-        DesktopFeatureIds.visualization,
-      ].some((id) => id === feature.id))
-  )
-    return 'extension'
+  if (feature.contributes) return 'extension'
+  if (feature.builtin) {
+    const kind = builtinKinds.get(feature.id)
+    if (kind) return kind
+  }
   if (
     (feature.toolDependencies?.length &&
       (feature.builtin || feature.id.startsWith('local-tool-'))) ||
     feature.grants?.length ||
-    (feature.distributionId && !feature.distributionId.startsWith('@')) ||
-    (feature.builtin &&
-      (feature.id === DesktopFeatureIds.project || feature.id === DesktopFeatureIds.feedback))
+    (feature.distributionId && !feature.distributionId.startsWith('@'))
   )
     return 'tool'
   return 'skill'
