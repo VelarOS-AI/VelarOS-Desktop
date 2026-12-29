@@ -16,6 +16,13 @@ export async function withLocalTools(features: readonly DesktopFeature[], direct
   )
 }
 
-export async function localPython() {
-  return (await installedCommand(['python3', 'python'])) ?? false
+export async function localInterpreters() {
+  const [python, bash] = await Promise.all([
+    installedCommand(['python3', 'python']),
+    installedCommand(['bash']),
+  ])
+  return {
+    pythonExecutable: python ?? false,
+    interpreters: { bash: bash ? { executable: bash, extension: 'sh' } : false },
+  } as const
 }

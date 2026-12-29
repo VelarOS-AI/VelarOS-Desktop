@@ -9,8 +9,8 @@ const boundaryModules = {
     import { useState } from 'react'
     export function useEnvironmentSettings() {
       const [enabled, setEnvironment] = useState(true)
-      const environment = ['python3','jq','rg','uv','ffmpeg','brew','winget'].map(tool => ({
-        tool, available: !['uv','ffmpeg'].includes(tool)
+      const environment = ['bash','python3','jq','rg','uv','ffmpeg','brew','winget'].map(tool => ({
+        tool, available: !['bash','uv','ffmpeg'].includes(tool)
       }))
       return { environment, setup: {enabled}, setEnvironment, updating:false }
     }`,
@@ -19,7 +19,7 @@ test('environment summary opens independently of the switch', { timeout: 60000 }
   await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
     await page.setViewportSize({ width: 1050, height: 440 })
     await page.goto(url)
-    const show = page.getByRole('button', { name: '3/5 已就绪' })
+    const show = page.getByRole('button', { name: '3/6 已就绪' })
     const toggle = page.getByRole('switch')
     await show.waitFor()
     assert.equal(await page.locator('[data-slot="settings-row"]').count(), 1)
@@ -27,6 +27,7 @@ test('environment summary opens independently of the switch', { timeout: 60000 }
     await show.click()
     const panel = page.getByRole('dialog')
     await panel.waitFor()
+    assert.match(await panel.innerText(), /按需准备[\s\S]*Bash[\s\S]*运行命令和脚本/)
     assert.match(await panel.innerText(), /筛选和转换 JSON/)
     assert.doesNotMatch(await panel.innerText(), /homebrew|winget/i)
     assert.match(await panel.innerText(), /按需准备/)
@@ -40,8 +41,9 @@ test('environment summary opens independently of the switch', { timeout: 60000 }
     assert.match(await panel.innerText(), /未检测到/)
     await page.setViewportSize({ width: 350, height: 440 })
     await page.goto(url + '?lang=en-US')
-    await page.getByRole('button', { name: '3/5 ready' }).click()
+    await page.getByRole('button', { name: '3/6 ready' }).click()
     await panel.waitFor()
+    assert.match(await panel.innerText(), /Run commands and scripts/)
     assert.match(await panel.innerText(), /Filter and transform JSON/)
     assert.ok(
       await panel.evaluate(

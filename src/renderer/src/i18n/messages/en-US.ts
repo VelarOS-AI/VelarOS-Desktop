@@ -1025,6 +1025,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     environmentSummary: '{ready}/{total} ready',
     environmentHint:
       'Use local tools first. Install missing tools on demand, with automatic approval in full access mode.',
+    environmentBash: 'Run commands and scripts',
     environmentPython: 'Scripts and data',
     environmentSearch: 'Search file contents',
     environmentUv: 'Python dependencies',

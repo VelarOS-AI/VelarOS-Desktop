@@ -30,7 +30,7 @@ import { memoryPort } from '../services/MemoryPort'
 import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 
 import { featureRequestSignal } from './BuiltinFeatureAccess'
-import { localPython } from '../../infrastructure/storage/LocalTools'
+import { localInterpreters } from '../../infrastructure/storage/LocalTools'
 import { createNodeExecutionEnvironment } from '@velaros-ai/velaros/node'
 import { ConversationFeatureRefresh, type ReadyFeature } from './ConversationFeatureRefresh'
 import { personInstructions } from './PersonContext'
@@ -260,7 +260,7 @@ export class ConversationContexts {
           : resolve(this.options.dataDir, 'agents', sha256Hex(request.sessionId).slice(0, 32)),
         host: this.dependencies.shells.host(this.options.shellRoot),
         executable: this.dependencies.nodeExecutable,
-        pythonExecutable: await localPython(),
+        ...(await localInterpreters()),
         packageDirectory: this.dependencies.nodePackagesDirectory,
         runtime: skills?.environment,
         authorize: async () => assertCurrent(),

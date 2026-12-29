@@ -688,7 +688,7 @@ export class WorkspaceSession {
       runtime = await createRuntime({
         binding: options.binding,
         storage,
-        promptLanguage: process.env.NODE_ENV === 'development' ? 'zh' : 'en',
+        promptLanguage: options.locale === 'en-US' ? 'en' : 'zh',
         resources: [{ close: () => contexts.close() }],
         prepareSession: (request, signal) => contexts.prepare(request, signal),
         node,

@@ -7,6 +7,7 @@ import { FilmStripIcon } from '@phosphor-icons/react/dist/csr/FilmStrip'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
 import { MinusCircleIcon } from '@phosphor-icons/react/dist/csr/MinusCircle'
 import { PackageIcon } from '@phosphor-icons/react/dist/csr/Package'
+import { TerminalIcon } from '@phosphor-icons/react/dist/csr/Terminal'
 import { useState, type ReactElement } from 'react'
 
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
@@ -19,6 +20,7 @@ import { useI18n } from '@/i18n/core/I18nContext'
 import styles from '@/styles/components/settings/EnvironmentSettingsRow.module.css'
 
 const tools = [
+  { tool: 'bash', name: 'Bash', icon: TerminalIcon, hint: 'settings.environmentBash' },
   { tool: 'python3', name: 'Python', icon: CodeIcon, hint: 'settings.environmentPython' },
   { tool: 'rg', name: 'ripgrep', icon: MagnifyingGlassIcon, hint: 'settings.environmentSearch' },
   { tool: 'jq', name: 'jq', icon: BracketsCurlyIcon, hint: 'settings.environmentJson' },
