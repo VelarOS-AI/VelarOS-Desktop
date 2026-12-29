@@ -6,8 +6,7 @@ import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { promisify } from 'node:util'
 
-// Desktop 只交付 npm，任务依赖由 Agent 在使用时准备。
-const NodeDefaultPackages = []
+import { NodeDefaultPackages } from '@velaros-ai/velaros/script'
 
 import { canonicalJson } from '../publishing/canonicalJson.mjs'
 import {
@@ -106,8 +105,14 @@ async function probeNodeRuntimePackages(directory, executable, manifest) {
       `
     import assert from 'node:assert/strict';
     import {readFile} from 'node:fs/promises';
+    import {execa} from 'execa';
+    import {globby} from 'globby';
+    import {diffLines} from 'diff';
+    assert.equal((await execa(process.execPath,['--version'])).stdout,process.version);
+    assert.deepEqual(await globby('package.json'),['package.json']);
+    assert(diffLines('a','b').some(part=>part.added));
     assert.equal(JSON.parse(await readFile('package.json','utf8')).type,'module');
-    for (const name of ['execa','@vscode/ripgrep','globby','diff','yaml','fs-extra','cheerio','csv-parse','csv-stringify','lodash-es','date-fns','p-limit','jszip','zod','typescript','ts-morph']) {
+    for (const name of ['@vscode/ripgrep','yaml','fs-extra','cheerio','csv-parse','csv-stringify','lodash-es','date-fns','p-limit','jszip','zod','typescript','ts-morph']) {
       await assert.rejects(import(name),{code:'ERR_MODULE_NOT_FOUND'},name);
     }
     console.log('NODE_DEFAULT_PACKAGES_VERIFIED');

@@ -6,16 +6,43 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 
 import { inventory } from '@velaros-ai/host-build/nodeRuntime'
+import { NodeDefaultPackages, nodeRuntimePackages } from '@velaros-ai/velaros/script'
 
 import { installedPackage } from '../../../scripts/build/externalEsmArchive.mjs'
 import {
   assertNodeRuntimePackages,
+  prepareNodeRuntimePackages,
   reuseSignedMacRuntimePackages,
 } from '../../../scripts/build/nodeRuntimePackages.mjs'
 
+test('packaged Desktop exposes the same base imports as development in isolation', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'velaros-desktop-defaults-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const directory = join(root, 'node-runtime')
+  await prepareNodeRuntimePackages(join(import.meta.dirname, '../../..'), directory)
+  const defaults = nodeRuntimePackages.defaults(directory)
+  assert.deepEqual(
+    defaults.map(({ name }) => name),
+    ['execa', 'globby', 'diff']
+  )
+  assert.deepEqual(
+    defaults,
+    nodeRuntimePackages.defaults().map((pkg) => ({ ...pkg, directory }))
+  )
+  assert.ok((await assertNodeRuntimePackages(directory, process.execPath)) > 0)
+})
+
+const packages = Object.fromEntries(NodeDefaultPackages.map((name) => [name, '1.0.0']))
+
 async function seedPackages(directory, signedBytes, resource = 'original') {
   await mkdir(directory, { recursive: true })
-  const packages = {}
+  const dependencies = { ...packages, npm: '1.0.0' }
+  await writeFile(join(directory, 'package.json'), JSON.stringify({ dependencies }))
+  for (const [name, version] of Object.entries(packages)) {
+    const moduleRoot = join(directory, 'node_modules', name)
+    await mkdir(moduleRoot, { recursive: true })
+    await writeFile(join(moduleRoot, 'package.json'), JSON.stringify({ name, version }))
+  }
   const binary = join(directory, 'rg')
   await writeFile(binary, signedBytes, { mode: 0o755 })
   await writeFile(join(directory, 'resource.txt'), resource)
@@ -90,7 +117,7 @@ test('resource integrity rejects changed, missing and extra bytes before launchi
   await writeFile(
     join(root, 'manifest.json'),
     JSON.stringify({
-      packages: {},
+      packages,
       files: { 'artifact.js': createHash('sha256').update('original').digest('hex') },
     })
   )
