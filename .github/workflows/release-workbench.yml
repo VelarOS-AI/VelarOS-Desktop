@@ -13,6 +13,9 @@ on:
         type: choice
         options: [stable, canary]
         default: stable
+      windows_probe_candidate:
+        description: Optional Platform host-build prerelease tag for the Windows qualification probe
+        type: string
       dry_run:
         description: Check, build and notarize without publishing
         type: boolean
@@ -397,10 +400,54 @@ jobs:
           bun run package:split -- "--$PACKAGE_ARCH"
       - name: Verify Windows archive update and rollback
         if: runner.os == 'Windows' && steps.reuse.outputs.available != 'true'
+        env:
+          WINDOWS_PROBE_CANDIDATE: ${{ inputs.windows_probe_candidate }}
         run: |
           node --test tests/windows-update.test.mjs tests/windows-installer.test.mjs
-          node scripts/release/verifyWindowsArchiveUpdate.mjs artifacts/desktop/win-unpacked "artifacts/desktop/VelarOS-Workbench-$RELEASE_VERSION-win-x64.zip" src/main/updates/WindowsArchiveUpdater.ts
-          node scripts/release/verifyWindowsArchiveUpdate.mjs artifacts/desktop/win-unpacked "artifacts/desktop/VelarOS-Workbench-$RELEASE_VERSION-win-x64.zip" src/main/updates/WindowsArchiveUpdater.ts on-quit
+          if [[ -z "$WINDOWS_PROBE_CANDIDATE" ]]; then
+            node scripts/release/verifyWindowsArchiveUpdate.mjs artifacts/desktop/win-unpacked "artifacts/desktop/VelarOS-Workbench-$RELEASE_VERSION-win-x64.zip" src/main/updates/WindowsArchiveUpdater.ts
+            node scripts/release/verifyWindowsArchiveUpdate.mjs artifacts/desktop/win-unpacked "artifacts/desktop/VelarOS-Workbench-$RELEASE_VERSION-win-x64.zip" src/main/updates/WindowsArchiveUpdater.ts on-quit
+            exit 0
+          fi
+          # Use the verified verifier archive outside the product dependency tree.
+          node --input-type=module - artifacts/desktop/win-unpacked "artifacts/desktop/VelarOS-Workbench-$RELEASE_VERSION-win-x64.zip" src/main/updates/WindowsArchiveUpdater.ts <<'NODE'
+          import assert from 'node:assert/strict';
+          import { execFileSync } from 'node:child_process';
+          import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+          import { createRequire } from 'node:module';
+          import { tmpdir } from 'node:os';
+          import { join, resolve } from 'node:path';
+          import { pathToFileURL } from 'node:url';
+          import { build } from 'esbuild';
+          import yaml from 'js-yaml';
+          import { readCandidate } from '@velaros-ai/host-build/consumer';
+          const tag = process.env.WINDOWS_PROBE_CANDIDATE;
+          assert.match(tag, /^host-build@[0-9]+\.[0-9]+\.[0-9]+$/u);
+          const release = await readCandidate(tag);
+          assert.equal(release.key, 'host-build');
+          const [{ entry, bytes }] = release.archives;
+          assert.equal(entry.name, '@velaros-ai/host-build');
+          const directory = await mkdtemp(join(tmpdir(), 'verified-host-build-'));
+          try {
+            const tarball = join(directory, entry.fileName);
+            await writeFile(tarball, bytes);
+            execFileSync('tar', ['-xf', tarball, '-C', directory]);
+            const probe = await import(pathToFileURL(join(directory, 'package', 'lib', 'windowsUpdate.mjs')).href);
+            const options = {
+              build,
+              yaml,
+              require: createRequire(resolve('package.json')),
+              appId: 'com.velaros.workbench',
+              executable: 'VelarOS Workbench.exe',
+              ownerFile: true,
+            };
+            await probe.verifyWindowsArchiveUpdate(options);
+            process.argv[5] = 'on-quit';
+            await probe.verifyWindowsArchiveUpdate(options);
+          } finally {
+            await rm(directory, { recursive: true, force: true });
+          }
+          NODE
       - name: Cold-start packaged Workbench
         if: steps.reuse.outputs.available != 'true'
         run: |
