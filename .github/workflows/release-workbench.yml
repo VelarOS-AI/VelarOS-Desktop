@@ -413,6 +413,7 @@ jobs:
           node --input-type=module - artifacts/desktop/win-unpacked "artifacts/desktop/VelarOS-Workbench-$RELEASE_VERSION-win-x64.zip" src/main/updates/WindowsArchiveUpdater.ts <<'NODE'
           import assert from 'node:assert/strict';
           import { execFileSync } from 'node:child_process';
+          import { createHash } from 'node:crypto';
           import { mkdtemp, rm, writeFile } from 'node:fs/promises';
           import { createRequire } from 'node:module';
           import { tmpdir } from 'node:os';
@@ -420,17 +421,50 @@ jobs:
           import { pathToFileURL } from 'node:url';
           import { build } from 'esbuild';
           import yaml from 'js-yaml';
-          import { readCandidate } from '@velaros-ai/host-build/consumer';
+          import { verifyArchive } from '@velaros-ai/host-build/snapshot';
           const tag = process.env.WINDOWS_PROBE_CANDIDATE;
-          assert.match(tag, /^host-build@[0-9]+\.[0-9]+\.[0-9]+$/u);
-          const release = await readCandidate(tag);
-          assert.equal(release.key, 'host-build');
-          const [{ entry, bytes }] = release.archives;
+          const match = /^host-build@([0-9]+\.[0-9]+\.[0-9]+)$/u.exec(tag);
+          assert.ok(match, 'Expected a versioned host-build candidate tag');
+          const [, version] = match;
+          const repository = 'VelarOS-AI/VelarOS-Platform';
+          const api = 'repos/' + repository + '/';
+          const request = (route, asset = false) => execFileSync('gh', [
+            'api', ...(asset ? ['-H', 'Accept: application/octet-stream'] : []), api + route,
+          ], { maxBuffer: 16 * 1024 * 1024, timeout: 120000 });
+          const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+          const release = JSON.parse(request('releases/tags/' + tag));
+          assert.equal(release.tag_name, tag);
+          assert.ok(!release.draft && release.prerelease, 'Expected a published host-build candidate');
+          const { object } = JSON.parse(request('git/ref/tags/' + tag));
+          assert.equal(object.type, 'commit');
+          assert.match(object.sha, /^[a-f0-9]{40}$/u);
+          const download = name => {
+            const asset = release.assets.find(candidate => candidate.name === name);
+            assert.ok(Number.isSafeInteger(asset?.id), 'Missing GitHub release asset ' + name);
+            const bytes = request('releases/assets/' + asset.id, true);
+            assert.equal(bytes.length, asset.size);
+            assert.equal('sha256:' + sha256(bytes), asset.digest);
+            return bytes;
+          };
+          const receipt = JSON.parse(download('release-manifest.json'));
+          assert.equal(receipt.sourceSha, object.sha);
+          assert.equal(receipt.releaseTag, tag);
+          const validation = download('release-validation.json');
+          assert.equal(sha256(validation), receipt.validationReceipt.sha256);
+          assert.equal(JSON.parse(validation).sourceValidation.passed, true);
+          const [entry] = receipt.packages;
+          assert.equal(receipt.packages.length, 1);
           assert.equal(entry.name, '@velaros-ai/host-build');
+          assert.equal(entry.version, version);
+          assert.equal(entry.fileName, 'velaros-ai-host-build-' + version + '.tgz');
+          assert.equal(entry.releaseTag, tag);
+          assert.equal(entry.sourceSha, object.sha);
+          assert.equal(entry.url, 'https://github.com/' + repository + '/releases/download/' + encodeURIComponent(tag) + '/' + entry.fileName);
           const directory = await mkdtemp(join(tmpdir(), 'verified-host-build-'));
           try {
             const tarball = join(directory, entry.fileName);
-            await writeFile(tarball, bytes);
+            await writeFile(tarball, download(entry.fileName));
+            await verifyArchive(tarball, entry);
             execFileSync('tar', ['-xf', tarball, '-C', directory]);
             const probe = await import(pathToFileURL(join(directory, 'package', 'lib', 'windowsUpdate.mjs')).href);
             const options = {
