@@ -1236,8 +1236,10 @@ if (process.argv[2] === 'features') {
   const removed = {kind:'removed',id:'example'}
   let notifyChange
   let complete
+  const controls = []
   const controllers = new Map()
   const registry = {
+    setDownloadPaused: (requestId, paused) => controls.push({requestId,paused}),
     catalog: async () => [skill],
     distributions: { subscribeProgress: () => () => {}, installProgress: () => [] },
     readInstructions: async selection => { reads.push(selection); return '# Example instructions' },
@@ -1272,6 +1274,12 @@ if (process.argv[2] === 'features') {
   assert.equal((await install(trusted, { ...request, path: '../outside' })).ok, false)
   assert.equal(installs, 0)
   const cancelled = install(trusted, request)
+  const pause = handlers.get(IpcChannel.Features_SetDownloadPaused)
+  const input = {requestId: request.requestId, paused: true}
+  assert.equal((await pause(event('https://evil.example'), input)).ok, false)
+  assert.equal((await pause(trusted, {...input, paused:'yes'})).ok, false)
+  assert.equal((await pause(trusted, input)).ok, true)
+  assert.deepEqual(controls,[input])
   await handlers.get(IpcChannel.Features_CancelInstall)(trusted, { requestId: request.requestId })
   assert.equal(signal.aborted, true)
   assert.equal((await cancelled).ok, false)

@@ -20,7 +20,7 @@ export function FeatureInstallProgress({
         {t(phase === 'verifying' ? 'settings.featureVerifying' : 'settings.featureInstalling')}
       </p>
     )
-  if (phase !== 'downloading') return null
+  if (phase !== 'downloading' && phase !== 'paused') return null
   const total = totalBytes !== undefined && totalBytes > 0 ? totalBytes : undefined
   const received = formatFileSize(receivedBytes, 'iec')
   const text = total
@@ -31,7 +31,7 @@ export function FeatureInstallProgress({
       })
     : t('settings.featureBytesReceived', { received })
   return (
-    <div className={styles.transfer}>
+    <div className={styles.transfer} data-paused={phase === 'paused' || undefined}>
       <span>{text}</span>
       <progress
         aria-label={t('settings.featureDownloadProgress', { name })}

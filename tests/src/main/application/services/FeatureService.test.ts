@@ -23,6 +23,7 @@ import JSZip from 'jszip'
 import { c as archive } from 'tar'
 
 import { createSkillRegistry, createSkillSession } from '@velaros-ai/capabilities/skills'
+import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
 
 import { assertBilingualFeature, resolveFeatureText } from '@velaros/ipc/feature-contract'
@@ -1424,6 +1425,102 @@ test('分块下载按实际字节恢复进度，校验和失败均结束在途�
   expect(history.at(-1)?.phase).toBe('failed')
   expect(f.service.distributions.installProgress()).toEqual([])
   unsubscribe()
+})
+
+test('等待分发清单时暂停，清单返回后直到继续才请求归档', async () => {
+  const f = await fixture()
+  await f.packagePlugin()
+  const requestId = randomUUID()
+  const manifest = await f.distribution.getPluginManifest()
+  const pending = Promise.withResolvers<typeof manifest>()
+  const started = Promise.withResolvers<void>()
+  const ready = Promise.withResolvers<void>()
+  let downloads = 0
+  f.distribution.getPluginManifest = () => {
+    started.resolve()
+    return pending.promise
+  }
+  f.streamResponse((data) => {
+    downloads++
+    return new Response(new Uint8Array(data))
+  })
+  const unsubscribe = f.service.distributions.subscribeProgress((event) => {
+    if (event.phase === 'paused' && event.totalBytes) ready.resolve()
+  })
+  const work = f.service.install({ requestId, distributionId: 'markitdown' })
+  await started.promise
+  f.service.setDownloadPaused(requestId, true)
+  pending.resolve(manifest)
+  await ready.promise
+  expect(downloads).toBe(0)
+  expect(f.service.distributions.installProgress()[0]?.phase).toBe('paused')
+  f.service.setDownloadPaused(requestId, false)
+  await work
+  expect(downloads).toBe(1)
+  unsubscribe()
+})
+
+test('暂停保持进度并复用同一次响应，取消暂停中的下载释放暂存和安装队列', async () => {
+  const f = await fixture()
+  await f.packagePlugin()
+  let requests = 0
+  for (const cancel of [true, false]) {
+    const requestId = randomUUID()
+    const paused = Promise.withResolvers<void>()
+    const nextChunk = Promise.withResolvers<void>()
+    const phases: string[] = []
+    const unsubscribe = f.service.distributions.subscribeProgress((progress) => {
+      phases.push(progress.phase)
+      if (
+        progress.phase === 'downloading' &&
+        progress.receivedBytes === 12 &&
+        !phases.includes('paused')
+      ) {
+        f.service.setDownloadPaused(requestId, true)
+        f.service.setDownloadPaused(requestId, true)
+        paused.resolve()
+      }
+    })
+    f.streamResponse((data) => {
+      requests++
+      let count = 0
+      return new Response(
+        new ReadableStream<Uint8Array>({
+          pull(controller) {
+            if (count++ === 0) controller.enqueue(data.subarray(0, 12))
+            else {
+              controller.enqueue(data.subarray(12))
+              controller.close()
+              nextChunk.resolve()
+            }
+          },
+        })
+      )
+    })
+    const work = f.service.install({ requestId, distributionId: 'markitdown' })
+    await paused.promise
+    await nextChunk.promise
+    f.service.setDownloadPaused(randomUUID(), false)
+    await TimerScope.sleep(20)
+    expect(f.service.distributions.installProgress()).toMatchObject([
+      { requestId, phase: 'paused', receivedBytes: 12 },
+    ])
+    expect(phases.filter((phase) => phase === 'paused')).toHaveLength(1)
+    if (cancel) {
+      f.service.cancel(requestId)
+      await expect(work).rejects.toThrow()
+      expect(phases.at(-1)).toBe('failed')
+      expect(await readdir(join(f.paths.downloads, 'staging'))).toEqual([])
+    } else {
+      f.service.setDownloadPaused(requestId, false)
+      await work
+      expect(phases.at(-1)).toBe('completed')
+      expect(f.service.resourceRoot('markitdown')).not.toBeNull()
+    }
+    unsubscribe()
+    expect(f.service.distributions.installProgress()).toEqual([])
+  }
+  expect(requests).toBe(2)
 })
 
 test('远端目录显示独立升级，更新说明可以随版本变化', async () => {

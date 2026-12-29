@@ -43,7 +43,8 @@ export type FeatureCatalogChange =
 
 export interface DesktopFeatureInstallProgress {
   readonly featureId: string
-  readonly phase: 'downloading' | 'verifying' | 'installing' | 'completed' | 'failed'
+  readonly requestId?: string
+  readonly phase: 'downloading' | 'paused' | 'verifying' | 'installing' | 'completed' | 'failed'
   readonly receivedBytes: number
   readonly totalBytes?: number
 }

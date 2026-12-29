@@ -20,7 +20,6 @@ import type { SkillRegistryApi, SkillSessionApi } from '@velaros-ai/capabilities
 import type { SkillInstallRequest, SkillRecord } from '@velaros-ai/capabilities/skills/contracts'
 import { Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
-import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import {
   enabledFeatureIds,
@@ -49,6 +48,7 @@ import {
   type SkillDocument,
 } from '../../infrastructure/storage/SkillDocuments'
 import type { PluginStore } from '../../infrastructure/storage/PluginStore'
+import { FeatureInstallTask } from './FeatureInstallTask'
 import {
   FeatureDistributions,
   type FeatureDistributionSource,
@@ -93,7 +93,7 @@ export class FeatureService {
     (id: string, enabled: boolean) => void | Promise<void>
   >()
   private mutationTail: Promise<void> = Promise.resolve()
-  private readonly pending = new Map<string, AbortController>()
+  private readonly pending = new Map<string, FeatureInstallTask>()
   private readonly mutations = new Set<Promise<unknown>>()
   private readonly definitions = new Map<string, InstalledFeatureDefinition>()
   private readonly bundledSkills = new Map<string, readonly SkillDocument[]>()
@@ -289,7 +289,7 @@ export class FeatureService {
       if (!current.installed) {
         if (!release || !current.distributionId || release.id !== current.distributionId)
           throw new AppError('CONFLICT', 'Approved Feature release is missing')
-        await this.installDistribution(release.id, signal, false, false, release)
+        await this.installDistribution(release.id, signal, { approved: release })
         await this.runtime.collect()
       }
       signal.throwIfAborted()
@@ -667,33 +667,26 @@ export class FeatureService {
     if (this.disposed) throw new AppError('CLOSED', 'Feature service is closed')
     if (this.pending.has(request.requestId))
       throw new AppError('CONFLICT', 'Feature installation is already running')
-    const controller = new AbortController()
-    const timers = new TimerScope({ name: 'FeatureInstall' })
-    timers.after(
-      PluginLimits.timeoutMs,
-      () => controller.abort(new AppError('TIMEOUT', 'Feature installation timed out')),
-      { unref: true }
-    )
-    this.pending.set(request.requestId, controller)
+    const task = new FeatureInstallTask(request.requestId)
+    this.pending.set(request.requestId, task)
     try {
       await this.mutate(async () => {
         if (request.codexDirectory)
           await this.installSource(
             { directory: request.codexDirectory, allowDependencyScripts: false },
-            controller.signal,
+            task.signal,
             'codex'
           )
         else if (request.path)
           await this.installSource(
             { directory: request.path, allowDependencyScripts: request.allowDependencyScripts },
-            controller.signal
+            task.signal
           )
         else if (request.distributionId)
-          await this.installDistribution(
-            request.distributionId,
-            controller.signal,
-            request.allowDependencyScripts
-          )
+          await this.installDistribution(request.distributionId, task.signal, {
+            allowDependencyScripts: request.allowDependencyScripts,
+            task,
+          })
         else
           throw new AppError(
             'VALIDATION',
@@ -703,7 +696,7 @@ export class FeatureService {
       })
     } finally {
       this.pending.delete(request.requestId)
-      timers.dispose()
+      task.dispose()
     }
   }
 
@@ -726,10 +719,14 @@ export class FeatureService {
   private async installDistribution(
     id: string,
     signal: AbortSignal,
-    allowDependencyScripts?: boolean,
-    seedOnly = false,
-    approved?: FeatureRelease
+    options: {
+      allowDependencyScripts?: boolean
+      seedOnly?: boolean
+      approved?: FeatureRelease
+      task?: FeatureInstallTask
+    }
   ): Promise<void> {
+    const { allowDependencyScripts = false, seedOnly = false, approved, task } = options
     const current = this.currentCatalog.features.find(
       (item) => item.installed && item.distributionId === id
     )
@@ -746,8 +743,13 @@ export class FeatureService {
           id,
           authorRelease
         ),
-      approved
+      approved,
+      task
     )
+  }
+
+  public setDownloadPaused(requestId: string, paused: boolean): void {
+    this.pending.get(requestId)?.setPaused(paused)
   }
 
   public cancel(requestId: string): void {
@@ -832,7 +834,7 @@ export class FeatureService {
               (item) => item.installed && item.distributionId === id
             )
           )
-            await this.installDistribution(id, this.shutdown.signal, false, true)
+            await this.installDistribution(id, this.shutdown.signal, { seedOnly: true })
           preferences.finishSeed(id)
         })
       } catch (error) {
@@ -1026,7 +1028,7 @@ export class FeatureService {
   public async dispose(): Promise<void> {
     this.disposed = true
     this.shutdown.abort()
-    for (const controller of this.pending.values()) controller.abort()
+    for (const task of this.pending.values()) task.abort()
     await Promise.allSettled([...this.mutations])
     this.listeners.clear()
     this.activationListeners.clear()

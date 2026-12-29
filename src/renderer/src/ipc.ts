@@ -228,6 +228,8 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.Features_ReadInstructions, selection),
     exportFeature: (selection) => invokeIpc(IpcChannel.Features_Export, selection),
     installFeature: (request) => invokeIpc(IpcChannel.Features_Install, request),
+    setFeatureDownloadPaused: (requestId, paused) =>
+      invokeIpc(IpcChannel.Features_SetDownloadPaused, { requestId, paused }),
     cancelFeatureInstall: (requestId) =>
       invokeIpc(IpcChannel.Features_CancelInstall, { requestId }),
     removeFeature: (id) => invokeIpc(IpcChannel.Features_Remove, { id }),

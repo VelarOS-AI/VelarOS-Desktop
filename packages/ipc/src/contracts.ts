@@ -379,6 +379,10 @@ export type IpcRequestContracts = {
     FeatureActionInvocation,
     Result<FeatureActionReceipt>
   >
+  [IpcChannel.Features_SetDownloadPaused]: IpcRequestContract<
+    { requestId: string; paused: boolean },
+    Result<void>
+  >
   [IpcChannel.Features_CancelInstall]: IpcRequestContract<{ requestId: string }, Result<void>>
   [IpcChannel.Features_Remove]: IpcRequestContract<{ id: string }, Result<void>>
   [IpcChannel.System_ListCapabilityPermissions]: IpcRequestContract<

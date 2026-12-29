@@ -113,13 +113,18 @@ export function useFeatureSettings(revealReference?: (id: string) => void) {
       })
     revealReference?.(target.id)
   }
+  // 重开设置时从主进程快照恢复操作目标，避免把暂停中的请求遗留在安装队列里。
+  const activeRequestId =
+    installation?.requestId ??
+    Array.from(progressById.values()).find((entry) => entry.requestId)?.requestId
   return {
     ...catalog,
     features: catalog.environment
       ? catalog.features.filter((item) => item.id !== '@velaros-ai/skill-tool-setup')
       : catalog.features,
     progressById,
-    busy,
+    busy: busy || !!activeRequestId,
+    activeRequestId,
     installation,
     install: (source: Omit<FeatureInstallRequest, 'requestId'>) => run(() => install(source)),
     importDirectory: () =>
@@ -133,10 +138,17 @@ export function useFeatureSettings(revealReference?: (id: string) => void) {
     setEnabled: (id: string, enabled: boolean) =>
       run(() => refreshAfter(rendererIpc.settings.setFeatureEnabled(id, enabled))),
     remove: (id: string) => run(() => refreshAfter(rendererIpc.settings.removeFeature(id))),
-    cancel: async (): Promise<void> => {
-      if (!installation) return
+    setDownloadPaused: async (requestId: string, paused: boolean): Promise<void> => {
       try {
-        Result.unwrap(await rendererIpc.settings.cancelFeatureInstall(installation.requestId))
+        Result.unwrap(await rendererIpc.settings.setFeatureDownloadPaused(requestId, paused))
+      } catch (error) {
+        showError(error)
+      }
+    },
+    cancel: async (): Promise<void> => {
+      if (!activeRequestId) return
+      try {
+        Result.unwrap(await rendererIpc.settings.cancelFeatureInstall(activeRequestId))
       } catch (error) {
         showError(error)
       }

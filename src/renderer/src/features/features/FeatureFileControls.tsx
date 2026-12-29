@@ -1,6 +1,8 @@
 import { type ReactElement, useRef } from 'react'
 import { DownloadSimpleIcon } from '@phosphor-icons/react/dist/csr/DownloadSimple'
 import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
+import { PauseIcon } from '@phosphor-icons/react/dist/csr/Pause'
+import { PlayIcon } from '@phosphor-icons/react/dist/csr/Play'
 import { SpinnerGapIcon } from '@phosphor-icons/react/dist/csr/SpinnerGap'
 import type { DesktopFeatureInstallProgress } from '@velaros/ipc'
 import { ExportIcon } from '@phosphor-icons/react/dist/csr/Export'
@@ -68,6 +70,8 @@ export function FeatureImportControls({
 const transfers = {
   download: { icon: DownloadSimpleIcon, label: 'settings.featureToolDownload' },
   install: { icon: DownloadSimpleIcon, label: 'settings.featureInstall' },
+  pause: { icon: PauseIcon, label: 'settings.featurePauseDownload' },
+  resume: { icon: PlayIcon, label: 'settings.featureResumeDownload' },
   update: { icon: ArrowsClockwiseIcon, label: 'settings.featureUpdate' },
   export: { icon: ExportIcon, label: 'settings.featureExport' },
 } as const

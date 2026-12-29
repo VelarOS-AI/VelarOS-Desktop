@@ -444,7 +444,11 @@ test('download cards use transferred bytes and recover concurrent downloads afte
       const office = card('office'),
         speech = card('speech')
       await office.getByRole('button', { name: 'Install office', exact: true }).click()
-      const current = progress('@velaros-ai/skill-office', 'downloading', 240, 1000)
+      const { requestId } = (await call('snapshot')).requests.at(-1).input
+      const current = {
+        ...progress('@velaros-ai/skill-office', 'downloading', 240, 1000),
+        requestId,
+      }
       const unknown = progress('@velaros-ai/skill-speech', 'downloading', 75)
       await call('progress', current)
       await call('hydrate', [
@@ -457,14 +461,21 @@ test('download cards use transferred bytes and recover concurrent downloads afte
       await speech.getByText('Downloaded 75 B').waitFor()
       assert.equal(await bar(speech).getAttribute('value'), null)
       assert.equal(await bar(speech).getAttribute('max'), null)
+      await office.getByRole('button', { name: 'Pause download of office' }).click()
+      assert.deepEqual((await call('snapshot')).requests.at(-1).input, { requestId, paused: true })
       await page.reload()
       await mount()
       await call('progress', progress('@velaros-ai/skill-speech', 'failed', 75))
-      await call('hydrate', [current, unknown])
+      await call('hydrate', [{ ...current, phase: 'paused' }, unknown])
+      await office.getByRole('button', { name: 'Resume download of office' }).click()
+      assert.deepEqual((await call('snapshot')).requests.at(-1).input, { requestId, paused: false })
+      await call('progress', current)
+      await office.getByRole('button', { name: 'Pause download of office' }).waitFor()
+      await page.evaluate(() => window.featureRemovalProof.complete(1, {}))
       await office.getByText('Downloaded 240 B / 1000 B · 24%').waitFor()
       assert.equal(await bar(speech).count(), 0)
       assert.equal(
-        await speech.getByRole('button', { name: 'Install speech', exact: true }).isEnabled(),
+        await speech.getByRole('button', { name: 'Install speech', exact: true }).isDisabled(),
         true
       )
       const mib = 1024 ** 2
@@ -486,7 +497,7 @@ test('download cards use transferred bytes and recover concurrent downloads afte
       await call('progress', unknown)
       await call('progress', progress('@velaros-ai/skill-speech', 'failed', 75))
       await page.evaluate(() =>
-        window.featureRemovalProof.complete(1, { failure: 'Download interrupted' })
+        window.featureRemovalProof.complete(2, { failure: 'Download interrupted' })
       )
       await page.waitForFunction(() => window.featureRemovalProof.snapshot().notices.length === 1)
       assert.equal(

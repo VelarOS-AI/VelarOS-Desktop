@@ -11,6 +11,7 @@ export const boundaryModules = {
       refreshFeatureDistributions: () => window.featureRemovalProof.refreshDistributions(),
       getInstallProgress: () => window.featureRemovalProof.getInstallProgress(),
       onInstallProgress: (listener) => window.featureRemovalProof.subscribeProgress(listener),
+      setFeatureDownloadPaused: (requestId, paused) => window.featureRemovalProof.request('pause', {requestId, paused}),
       installFeature: input=>window.featureRemovalProof.request('install',input),
       setFeatureEnabled: (id, enabled) => window.featureRemovalProof.request('enabled', {id, enabled}),
       listFeatures: () => window.featureRemovalProof.request('list'),

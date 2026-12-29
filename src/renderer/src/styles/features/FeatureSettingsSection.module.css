@@ -248,6 +248,15 @@
   font-variant-numeric: tabular-nums;
 }
 .transfer progress {
-  @apply h-1.5 w-full;
-  accent-color: var(--primary);
+  @apply h-1 w-full appearance-none overflow-hidden rounded-full border-0 bg-transparent;
+}
+.transfer progress::-webkit-progress-bar {
+  @apply rounded-full;
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+.transfer progress::-webkit-progress-value {
+  @apply rounded-full bg-primary motion-safe:transition-[width];
+}
+.transfer[data-paused] progress::-webkit-progress-value {
+  @apply opacity-60;
 }

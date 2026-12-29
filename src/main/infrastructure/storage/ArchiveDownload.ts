@@ -10,6 +10,7 @@ export interface ArchiveIntegrity {
 }
 
 export interface ArchiveDownloadProgress {
+  waitForResume?(): Promise<void>
   received(bytes: number): void
   verifying(): void
   installing(): void
@@ -44,7 +45,10 @@ export async function writeVerifiedArchive(
         async write(chunk) {
           const next = written + chunk.byteLength
           if (next > size) throw new AppError('LIMIT', 'Archive exceeds its declared size')
+          // 写入端等待时 pipeTo 对响应施加背压，取消会唤醒等待并清理暂存。
+          await progress?.waitForResume?.()
           await file.writeFile(chunk)
+          await progress?.waitForResume?.()
           hash.update(chunk)
           written = next
           progress?.received(written)
@@ -67,6 +71,7 @@ export async function writeVerifiedArchive(
     throw error
   }
   signal.throwIfAborted()
+  await progress?.waitForResume?.()
   progress?.verifying()
   if (written !== size || hash.digest('hex') !== sha256)
     throw new AppError('VALIDATION', 'Archive checksum or size mismatch')

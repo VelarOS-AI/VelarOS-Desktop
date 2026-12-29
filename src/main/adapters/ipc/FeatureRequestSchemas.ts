@@ -46,6 +46,9 @@ export const FeatureIpcRequestArgSchemas = {
         'Choose exactly one Feature source'
       )
   ),
+  [IpcChannel.Features_SetDownloadPaused]: single(
+    z.strictObject({ requestId: z.uuid(), paused: z.boolean() })
+  ),
   [IpcChannel.Features_CancelInstall]: single(z.object({ requestId: z.string().uuid() }).strict()),
   [IpcChannel.Features_Remove]: single(z.object({ id: Id }).strict()),
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>

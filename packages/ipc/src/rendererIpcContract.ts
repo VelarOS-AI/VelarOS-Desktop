@@ -340,6 +340,7 @@ interface RendererIpcMethodTable {
   invokeFeatureAction: (request: FeatureActionInvocation) => Promise<Result<FeatureActionReceipt>>
   exportFeature: (selection: FeatureExportSelection) => Promise<Result<void>>
   installFeature: (request: FeatureInstallRequest) => Promise<Result<void>>
+  setFeatureDownloadPaused: (requestId: string, paused: boolean) => Promise<Result<void>>
   cancelFeatureInstall: (requestId: string) => Promise<Result<void>>
   removeFeature: (id: string) => Promise<Result<void>>
   onFeaturesChanged: (
@@ -606,6 +607,7 @@ export interface RendererIpcApi {
     | 'invokeFeatureAction'
     | 'exportFeature'
     | 'installFeature'
+    | 'setFeatureDownloadPaused'
     | 'cancelFeatureInstall'
     | 'removeFeature'
     | 'onFeaturesChanged'

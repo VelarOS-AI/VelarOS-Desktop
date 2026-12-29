@@ -145,7 +145,7 @@ export function FeatureSettingsSection(): ReactElement {
       title={t('settings.tabFeatures')}
       description={t('settings.featuresDescription')}
       titleAddon={
-        model.installation ? (
+        model.activeRequestId ? (
           <Button size="sm" variant="outline" onClick={() => void model.cancel()}>
             {t('common.cancel')}
           </Button>
@@ -244,6 +244,10 @@ export function FeatureSettingsSection(): ReactElement {
             <div className={cx('catalog')}>
               {items.map((feature) => {
                 const progress = progressById.get(feature.id)
+                const downloadId =
+                  progress?.phase === 'downloading' || progress?.phase === 'paused'
+                    ? progress.requestId
+                    : undefined
                 const installing =
                   !!progress ||
                   (!!feature.distributionId &&
@@ -346,16 +350,28 @@ export function FeatureSettingsSection(): ReactElement {
                           {t('settings.featureRemove')}
                         </Button>
                       )}
-                      {feature.distributionId && (!feature.installed || hasUpdate(feature)) && (
+                      {downloadId ? (
                         <FeatureTransferButton
-                          action={feature.installed ? 'update' : 'install'}
+                          action={progress?.phase === 'paused' ? 'resume' : 'pause'}
                           name={feature.text.name}
-                          disabled={model.busy || installing}
-                          pending={installing ? (progress?.phase ?? 'installing') : undefined}
+                          disabled={false}
                           onClick={() =>
-                            void model.install({ distributionId: feature.distributionId })
+                            void model.setDownloadPaused(downloadId, progress?.phase !== 'paused')
                           }
                         />
+                      ) : (
+                        feature.distributionId &&
+                        (!feature.installed || hasUpdate(feature)) && (
+                          <FeatureTransferButton
+                            action={feature.installed ? 'update' : 'install'}
+                            name={feature.text.name}
+                            disabled={model.busy || installing}
+                            pending={installing ? (progress?.phase ?? 'installing') : undefined}
+                            onClick={() =>
+                              void model.install({ distributionId: feature.distributionId })
+                            }
+                          />
+                        )
                       )}
                     </footer>
                   </article>

@@ -67,6 +67,9 @@ class FeatureIpc extends IpcEndpoint implements IpcAdapter {
         this.installations.delete(installation)
       }
     })
+    this.handleResult(IpcChannel.Features_SetDownloadPaused, (_event, request) =>
+      this.features.setDownloadPaused(request.requestId, request.paused)
+    )
     this.handleResult(IpcChannel.Features_CancelInstall, (_event, request) =>
       this.features.cancel(request.requestId)
     )

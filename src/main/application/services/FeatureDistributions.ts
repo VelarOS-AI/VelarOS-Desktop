@@ -8,6 +8,8 @@ import { userFacingError } from '@shared/UserFacingError'
 import { AuthorDistributionId, PluginDistributionSchema } from '../../domain/rules/PluginRules'
 import type { PluginStore } from '../../infrastructure/storage/PluginStore'
 
+import type { FeatureInstallTask } from './FeatureInstallTask'
+
 export interface FeatureDistributionSource {
   getPluginManifest(signal: AbortSignal): Promise<{ baseUrl: string; value: unknown }>
   fetchPluginArtifact(
@@ -97,7 +99,8 @@ export class FeatureDistributions {
     id: string,
     installedVersion: LooseOptional<string>,
     seedOnly: boolean,
-    signal: AbortSignal
+    signal: AbortSignal,
+    onRemote?: () => void
   ): Promise<FeatureRelease> {
     const manifest = this.store.catalog().find((item) => item.id === id)
     const author = AuthorDistributionId.safeParse(id).success
@@ -116,6 +119,7 @@ export class FeatureDistributions {
 
     if (seedOnly && !useLocal)
       throw new AppError('NOT_FOUND', 'Pro installer is missing its offline Feature')
+    if (!useLocal) onRemote?.()
     const remote = useLocal ? undefined : await this.readPublished(signal)
     const entry = remote ? (author ? remote.authorFeatures[id] : remote.plugins[id]) : local
     const target = entry?.platforms[this.platform]
@@ -137,7 +141,8 @@ export class FeatureDistributions {
     seedOnly: boolean,
     signal: AbortSignal,
     register: (path: string, authorRelease?: { id: string; version: string }) => Promise<unknown>,
-    approved?: FeatureRelease
+    approved?: FeatureRelease,
+    task?: FeatureInstallTask
   ): Promise<void> {
     const author = AuthorDistributionId.safeParse(id).success
     const manifest = author ? undefined : this.store.catalog().find((item) => item.id === id)
@@ -147,7 +152,7 @@ export class FeatureDistributions {
     let lastBroadcast = -Infinity
     const report = (phase: DesktopFeatureInstallProgress['phase']) => {
       const previous = this.active.get(featureId)
-      const state = { featureId, phase, receivedBytes, totalBytes }
+      const state = { featureId, requestId: task?.requestId, phase, receivedBytes, totalBytes }
       if (phase === 'completed' || phase === 'failed') this.active.delete(featureId)
       else this.active.set(featureId, state)
       const now = performance.now()
@@ -171,7 +176,10 @@ export class FeatureDistributions {
 
     try {
       signal.throwIfAborted()
-      const release = await this.resolveRelease(id, installedVersion, seedOnly, signal)
+      // 等待远端清单时即可暂停，离线包仍直接进入校验。
+      const release = await this.resolveRelease(id, installedVersion, seedOnly, signal, () =>
+        task?.beginDownload(report)
+      )
       const { target, baseUrl, version } = release
       if (
         approved &&
@@ -189,17 +197,23 @@ export class FeatureDistributions {
       signal.throwIfAborted()
       const transferPhase = baseUrl === undefined ? 'verifying' : 'downloading'
       totalBytes = target.size
-      report(transferPhase)
+      const download = baseUrl === undefined ? undefined : task
+      report(download?.paused ? 'paused' : transferPhase)
+      await download?.waitForResume()
       const response =
         baseUrl === undefined
           ? this.store.seedResponse(target.file)
           : await this.source.fetchPluginArtifact({ baseUrl, file: target.file }, signal)
       const progress = {
+        waitForResume: download ? () => download.waitForResume() : undefined,
         received: (bytes: number) => {
           receivedBytes = bytes
           report(transferPhase)
         },
-        verifying: () => report('verifying'),
+        verifying: () => {
+          download?.endDownload()
+          report('verifying')
+        },
         installing: () => report('installing'),
       }
       if (manifest) {
