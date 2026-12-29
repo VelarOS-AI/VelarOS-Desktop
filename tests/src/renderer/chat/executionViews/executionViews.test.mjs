@@ -47,13 +47,8 @@ test('worker and scheduled conversations follow the same debug setting and hide 
         .first()
         .waitFor()
       assert.equal((await worker.innerText()).split('agent-failure').length - 1, 1)
-      for (const view of [worker, task]) {
-        await view.locator('[data-slot="tool-activity-disclosure"] > button').first().click()
-        const nested = view.locator(
-          '[data-slot="tool-activity-disclosure"] [data-slot="tool-activity-disclosure"] > button'
-        )
-        if (view === task) await nested.first().click()
-      }
+      assert.equal(await worker.locator('[data-slot="tool-activity-disclosure"]').count(), 0)
+      await task.locator('[data-slot="tool-activity-disclosure"] > button').first().click()
       const rows = page.locator('[data-slot="script-execution"]')
       await rows.nth(1).waitFor()
       for (const debug of [false, true]) {
@@ -65,12 +60,12 @@ test('worker and scheduled conversations follow the same debug setting and hide 
       }
       for (const row of await rows.all()) {
         await row.locator('button').first().click()
+        assert.equal(await row.locator('[data-slot="script-language"]').innerText(), 'Shell')
         for (const pattern of [/write EPIPE/, /source-demo/, /output-demo/])
           assert.match(await row.textContent(), pattern)
       }
       await task.locator('summary').filter({ hasText: '查看支线' }).click()
-      await task.locator('[data-slot="tool-activity-disclosure"] > button').first().click()
-      const branch = task.locator('[data-slot="script-execution"]')
+      const branch = task.locator('[data-slot="script-execution"]').filter({ hasText: '支线检查' })
       assert.match(await branch.innerText(), /支线检查/)
       assert.equal(await branch.getAttribute('data-execution-debug'), 'true')
       await page.locator('#debug').click()

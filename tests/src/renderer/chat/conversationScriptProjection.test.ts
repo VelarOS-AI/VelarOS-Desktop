@@ -492,7 +492,8 @@ void test('child activity uses the main transcript projection and survives persi
         id: 'conversation:script:child:turn-1:0',
         runId: 'child',
         status: 'succeeded',
-        source: '// 计算总和\nconsole.log(36)',
+        language: 'python',
+        source: '# 计算总和\nprint(36)',
         processOutput: '{"stdout":"36"}',
       },
     },
@@ -515,6 +516,10 @@ void test('child activity uses the main transcript projection and survives persi
   )
   const restored = restoreChatSessionSnapshot(serializeSessionForDiskSnapshot(session))
   assert.equal(restored.workerThreads[0]!.model, 'provider/actual-model')
+  const step = restored.workerThreads[0]!.messages.flatMap((message) => message.blocks).find(
+    (block) => block.type === 'script-execution'
+  )
+  assert.equal(step?.language, 'python')
   assert.deepEqual(
     restored.workerThreads[0]!.messages.map((message) => message.blocks),
     JSON.parse(JSON.stringify(messages.map((message) => message.blocks)))

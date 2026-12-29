@@ -2,7 +2,7 @@ import { type ReactElement, useCallback, useState } from 'react'
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight'
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle'
 import { ClockIcon } from '@phosphor-icons/react/dist/csr/Clock'
-import { SpinnerGapIcon } from '@phosphor-icons/react/dist/csr/SpinnerGap'
+import { CircleNotchIcon } from '@phosphor-icons/react/dist/csr/CircleNotch'
 import { StopCircleIcon } from '@phosphor-icons/react/dist/csr/StopCircle'
 import { XCircleIcon } from '@phosphor-icons/react/dist/csr/XCircle'
 
@@ -72,7 +72,7 @@ function renderWorkerThreadStatusIcon(
     case 'awaiting_input':
       return <ClockIcon {...iconProps} />
     default:
-      return <SpinnerGapIcon {...iconProps} />
+      return <CircleNotchIcon {...iconProps} />
   }
 }
 

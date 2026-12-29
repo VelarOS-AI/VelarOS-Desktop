@@ -30,6 +30,7 @@ const ContentBlockValidators: Readonly<Record<string, BlockValidator>> = {
     isString(value.id) &&
     isString(value.turnId) &&
     oneOf(value.kind, ['execute', 'observe', 'blobs']) &&
+    (isUndefined(value.language) || oneOf(value.language, ['node', 'shell', 'python'])) &&
     oneOf(value.status, ['writing', 'queued', 'running', 'succeeded', 'failed', 'cancelled']) &&
     isString(value.source) &&
     isBoolean(value.sourceTruncated) &&

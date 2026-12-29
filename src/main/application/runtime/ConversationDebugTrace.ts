@@ -124,7 +124,9 @@ function executionsOf(facts: ReturnType<typeof evaluationFacts>): ChatDebugExecu
     executions.push({
       executionId: execution.executionId,
       kind: 'execute',
-      language,
+      language: execution.language === 'shell' ? 'shell' : language,
+      processOutput: execution.processOutput,
+      processOutputTruncated: execution.processOutputTruncated,
       status: execution.status,
       failure: execution.failure,
       durationMs: execution.durationMs,

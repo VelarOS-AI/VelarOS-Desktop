@@ -66,7 +66,7 @@
     "@types/yauzl": "3.4.0",
     "@typescript/native": "npm:typescript@7.0.2",
     "@velaros-ai/host-runtime": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/host-runtime%401.7.8/velaros-ai-host-runtime-1.7.8.tgz",
-    "@velaros-ai/ui": "https://github.com/VelarOS-AI/VelarOS-UI/releases/download/v1.1.37/velaros-ai-ui-1.1.37.tgz",
+    "@velaros-ai/ui": "https://github.com/VelarOS-AI/VelarOS-UI/releases/download/v1.1.38/velaros-ai-ui-1.1.38.tgz",
     "@velaros/arch-guard-velaros": "workspace:*",
     "@velaros/ipc": "workspace:*",
     "@vitejs/plugin-react": "^6.1.1",

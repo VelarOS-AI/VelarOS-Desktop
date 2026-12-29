@@ -301,3 +301,11 @@ void test('exported findings keep error categories and HTTP status without priva
   assert.equal(report.findings[0]?.message, 'example.read · NOT_FOUND · HTTP 404')
   assert.doesNotMatch(JSON.stringify(report), /PRIVATE/u)
 })
+
+void test('Shell counts as execution without increasing Node.js or Python totals', () => {
+  const shell = { ...execution('sh', 'succeeded'), language: 'shell' as const }
+  const report = buildDebugEvaluation(page([turn(1, { executions: [shell] })]), 'run')
+  assert.equal(report.metrics.exec, 1)
+  assert.equal(report.metrics.nodeExecutions, 0)
+  assert.equal(report.metrics.pythonExecutions, 0)
+})

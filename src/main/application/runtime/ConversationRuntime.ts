@@ -981,14 +981,17 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     )
     const onActivity = (activity: ConversationActivity) =>
       sink.handleEvent({ type: 'notice', kind: ConversationActivityNotice, payload: { activity } })
-    const scripts = new ConversationScriptBoard((payload) =>
-      sink.handleEvent({ type: 'notice', kind: ConversationScriptNotice, payload })
+    const scriptPresentation = { showScriptLanguage: true }
+    const scripts = new ConversationScriptBoard(
+      (payload) => sink.handleEvent({ type: 'notice', kind: ConversationScriptNotice, payload }),
+      scriptPresentation
     )
     let participants: readonly Person[] = []
     const agents = new ConversationAgentBoard(
       (payload) => sink.handleEvent({ type: 'notice', kind: ConversationAgentNotice, payload }),
       () => run.modelId,
-      (profile) => participants.find((person) => person.id === profile)?.name ?? null
+      (profile) => participants.find((person) => person.id === profile)?.name ?? null,
+      scriptPresentation
     )
     const interactions = new ConversationInteractionBoard((payload) =>
       sink.handleEvent({ type: 'notice', kind: ConversationInteractionNotice, payload })

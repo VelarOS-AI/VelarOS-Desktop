@@ -26,6 +26,9 @@ export function taskScriptBlock(
       status === 'unknown' || (!active && (status === 'running' || status === 'queued'))
         ? 'cancelled'
         : status,
+    language: execution.language === 'other' ? undefined : execution.language,
+    processOutput: execution.processOutput,
+    processOutputTruncated: execution.processOutputTruncated,
     source: execution.source,
     sourceTruncated: execution.sourceTruncated,
     error: execution.failure?.message ?? null,

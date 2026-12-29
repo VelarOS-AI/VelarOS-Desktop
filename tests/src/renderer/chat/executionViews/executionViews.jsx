@@ -13,19 +13,12 @@ const execution = {
   kind: 'execute',
   status: 'failed',
   durationMs: 42,
-  source: '// 检查仓库状态\nconsole.log("source-demo")',
+  source: '# 检查仓库状态\necho "source-demo"',
   sourceTruncated: false,
   failure: { message: 'write EPIPE' },
-  calls: [
-    {
-      module: 'node',
-      operation: 'execute',
-      status: 'failed',
-      input: '',
-      output: 'output-demo',
-      truncated: false,
-    },
-  ],
+  language: 'shell',
+  processOutput: 'output-demo',
+  calls: [],
 }
 const thread = {
   threadId: 'agent',
@@ -60,7 +53,7 @@ window.traceFor = (branch) => ({
           {
             ...execution,
             executionId: branch ?? 'task',
-            source: branch ? '// 支线检查\nconsole.log("source-demo")' : execution.source,
+            source: branch ? '# 支线检查\necho "source-demo"' : execution.source,
           },
         ],
         agents: branch

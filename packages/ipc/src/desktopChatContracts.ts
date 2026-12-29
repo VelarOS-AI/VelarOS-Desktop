@@ -154,7 +154,9 @@ interface ChatDebugCall {
 export interface ChatDebugExecution {
   executionId: string
   kind: 'execute' | 'observe'
-  language?: 'node' | 'python' | 'other'
+  language?: 'node' | 'shell' | 'python' | 'other'
+  processOutput?: string
+  processOutputTruncated?: boolean
   collection?: 'paused' | 'reused' | 'collected'
   status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'unknown'
   failure: Nullable<{ code: string; message: string; line: Nullable<number> }>

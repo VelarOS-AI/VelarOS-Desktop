@@ -40,7 +40,7 @@ export class ExecutionEvaluation {
     this.cacheMisses++
     return 'misses'
   }
-  script(language: 'node' | 'python' | 'other' | 'observe'): void {
+  script(language: 'node' | 'python' | 'shell' | 'other' | 'observe'): void {
     if (language === 'observe') {
       this.observations++
       return
