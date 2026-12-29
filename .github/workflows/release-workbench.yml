@@ -13,6 +13,11 @@ on:
         type: choice
         options: [stable, canary]
         default: stable
+      macos_runner:
+        description: GitHub-hosted macOS ARM64 runner
+        type: choice
+        options: [macos-15, macos-26]
+        default: macos-15
       windows_probe_candidate:
         description: Optional Platform host-build prerelease tag for the Windows qualification probe
         type: string
@@ -100,7 +105,7 @@ jobs:
             platform: windows
             platform_key: win32-x64
             arch: x64
-          - runner: macos-15
+          - runner: ${{ inputs.macos_runner || 'macos-15' }}
             target: mac
             platform: macos
             platform_key: darwin-arm64
