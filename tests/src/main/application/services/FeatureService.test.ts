@@ -1665,7 +1665,7 @@ test('受控目录下发的作者 ZIP 注册真实页面，重启保留来源和
   expect(await reopened.readViewAsset(installed.generation!, 'ui/notes.html')).toBeNull()
 })
 
-test('官方目录、内置包和安装后的名称及说明均支持中英，拒绝官方发行物缺译文', async () => {
+test('官方目录、内置包和同版本安装后的名称及说明均支持中英', async () => {
   const f = await fixture(undefined, 'lite')
   const before = await f.service.catalog()
   for (const item of before) assertBilingualFeature(item)
@@ -1675,6 +1675,7 @@ test('官方目录、内置包和安装后的名称及说明均支持中英，�
   await f.packagePlugin(async (source) => {
     const file = join(source, 'plugin.json')
     const old = JSON.parse(await readFile(file, 'utf8'))
+    old.name = '旧版名称'
     old.description = '旧版说明'
     old.translations['en-US'].description = 'Old copy'
     await writeFile(file, JSON.stringify(old))
@@ -1683,17 +1684,51 @@ test('官方目录、内置包和安装后的名称及说明均支持中英，�
   expect(
     resolveFeatureText((await f.service.catalog()).find((item) => item.id === name)!, 'en-US')
   ).toEqual(en)
-  expect((await f.service.catalog()).find((item) => item.id === name)!.description).toEqual(
-    before.find((item) => item.id === name)!.description
-  )
+  expect(
+    resolveFeatureText((await f.service.catalog()).find((item) => item.id === name)!, 'zh-CN')
+  ).toEqual(resolveFeatureText(before.find((item) => item.id === name)!, 'zh-CN'))
+})
+
+for (const locale of ['en-US', 'zh-CN', undefined]) {
+  test(`单语官方插件（${locale ?? '未标注语言'}）可安装，重读后缺少译文时展示原文`, async () => {
+    const f = await fixture(undefined, 'lite')
+    const version = '1.0.0'
+    const original =
+      locale === 'zh-CN'
+        ? { name: '文档转换', description: '将文档转换为 Markdown。' }
+        : { name: 'Document converter', description: 'Convert documents to Markdown.' }
+    f.publishVersion(version)
+    await f.packagePlugin(async (source) => {
+      const file = join(source, 'plugin.json')
+      const { translations: _, ...manifest } = JSON.parse(await readFile(file, 'utf8'))
+      await writeFile(
+        file,
+        JSON.stringify({ ...manifest, version, ...original, defaultLocale: locale })
+      )
+    })
+    await f.service.install({ requestId: randomUUID(), distributionId: 'markitdown' })
+    const reopened = f.createService()
+    const installed = (await reopened.catalog()).find(
+      (item) => item.distributionId === 'markitdown'
+    )!
+    expect(installed).toMatchObject({ installed: true, version })
+    expect(resolveFeatureText(installed, 'zh-CN')).toEqual(original)
+    expect(resolveFeatureText(installed, 'en-US')).toEqual(original)
+  })
+}
+
+test('官方插件的语言标签冲突仍会中止安装', async () => {
+  const f = await fixture()
   await f.packagePlugin(async (source) => {
     const file = join(source, 'plugin.json')
-    const { translations: _, ...singleLanguage } = JSON.parse(await readFile(file, 'utf8'))
-    await writeFile(file, JSON.stringify(singleLanguage))
+    const manifest = JSON.parse(await readFile(file, 'utf8'))
+    manifest.defaultLocale = 'en-us'
+    await writeFile(file, JSON.stringify(manifest))
   })
   await expect(
     f.service.install({ requestId: randomUUID(), distributionId: 'markitdown' })
-  ).rejects.toThrow('en')
+  ).rejects.toThrow('en-US')
+  expect(f.service.resourceRoot('markitdown')).toBeNull()
 })
 
 test('Agent 搜索未安装和未启用的 Feature，拒绝、取消和并发请求都不会下载或打开开关', async () => {
@@ -1785,6 +1820,21 @@ test('同一审批处理内置启用和网络安装，核验归档后才报告 e
   expect(f.service.resourceRoot('markitdown')).not.toBeNull()
   await access.request(id, '转换数据', signal, () => {})
   expect(prompts).toHaveLength(2)
+})
+
+test('内置包只有英文时中文界面使用原文，目录仍可读取', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'velaros-builtin-'))
+  roots.push(root)
+  const directory = join(root, 'scheduled-tasks')
+  await cp(resolve('resources/skills/scheduled-tasks'), directory, { recursive: true })
+  const file = join(directory, 'feature.json')
+  const { translations, ...manifest } = JSON.parse(await readFile(file, 'utf8'))
+  const original = translations['en-US']
+  await writeFile(file, JSON.stringify({ ...manifest, ...original, defaultLocale: 'en-US' }))
+  const f = await fixture(undefined, 'lite', [directory])
+  const item = (await f.service.catalog()).find((feature) => feature.id === manifest.id)!
+  expect(item.builtin).toBe(true)
+  expect(resolveFeatureText(item, 'zh-CN')).toEqual(original)
 })
 
 test('内置定时任务的 UI 和真实代理包共用一条目录记录与启停授权', async () => {

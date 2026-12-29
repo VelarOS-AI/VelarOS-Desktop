@@ -24,6 +24,8 @@ export const PluginManifestSchema = z
     permissions: z.array(PluginPermissionSchema).max(2),
   })
   .strict()
+  // 双语覆盖由构建阶段检查，安装时只校验原文和已声明的译文。
+  .superRefine(refineFeatureText)
 const Artifact = z.object({
   file: z
     .string()

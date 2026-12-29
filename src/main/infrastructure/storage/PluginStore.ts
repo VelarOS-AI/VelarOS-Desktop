@@ -4,7 +4,6 @@ import { Readable } from 'node:stream'
 import { mkdir, mkdtempDisposable, readdir, readFile, rename, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
-import { assertBilingualFeature } from '@velaros/ipc/feature-contract'
 import type { DesktopPluginManifest } from '@velaros/ipc'
 
 import { AppError } from '@velaros-ai/velaros/core/error'
@@ -62,11 +61,9 @@ export class PluginStore {
   }
 
   public manifest(directory: string): DesktopPluginManifest {
-    const manifest = PluginManifestSchema.parse(
+    return PluginManifestSchema.parse(
       JSON.parse(readFileSync(join(directory, 'plugin.json'), 'utf8'))
     )
-    assertBilingualFeature(manifest)
-    return manifest
   }
 
   /** Cloud 提供受控响应，登记方只能在回调期间读取已通过发行校验的私有 ZIP。 */

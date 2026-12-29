@@ -34,7 +34,7 @@ Lite 和 Pro 自带「Feature 开发」Skill，包含 v2 合同速查、可运�
 
 ### 名称和说明
 
-所有内置和官方发行的 Feature 都提供中文、英文的名称和用途。`name`、`description` 是原文，`defaultLocale` 标注其语言，`translations` 按 BCP 47 语言标签给出成对的 `name` 和 `description`。每种语言都应写完整。品牌名可以相同。第三方作者可以只填一对原文，也可以随包和发行目录一起提供译文。界面优先选择匹配的语言标签，再查同语种，最后回到原文。
+构建内置和官方发行的 Feature 时检查中英文名称和用途。安装和读取时允许单语或未标注语言的包，缺少译文不阻断安装。`name`、`description` 是原文，`defaultLocale` 标注其语言，`translations` 按 BCP 47 语言标签给出成对的 `name` 和 `description`。每种语言都应写完整。品牌名可以相同。第三方作者可以只填一对原文，也可以随包和发行目录一起提供译文。界面优先选择匹配的语言标签，再查同语种，最后回到原文。
 
 ```json
 {

@@ -491,6 +491,7 @@ export class FeatureService {
           ...(existing.version === item.version && 'runtime' in item
             ? {
                 category: item.category,
+                name: item.name,
                 description: item.description,
                 defaultLocale: item.defaultLocale,
                 translations: item.translations,

@@ -8,7 +8,7 @@ import {
 } from './AuthorFeatureManifest'
 
 import type { SkillRecord } from '@velaros-ai/capabilities/skills/contracts'
-import { assertBilingualFeature } from '@velaros/ipc/feature-contract'
+import { validateFeatureText } from '@velaros/ipc/feature-contract'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { FeatureDefinitionSchema } from '../../domain/rules/FeatureRules'
@@ -37,7 +37,7 @@ export async function readFeatureDefinition(
   const definition = isAuthorManifest(value)
     ? await readAuthorFeature(record.directory, value)
     : FeatureDefinitionSchema.parse(value)
-  if (record.builtin) assertBilingualFeature(definition)
+  if (record.builtin) validateFeatureText(definition)
   if (definition.id !== record.manifest.name || definition.version !== record.manifest.version)
     throw new AppError('CONFLICT', 'Feature definition differs from the installed runtime package')
   if (isAuthorManifest(value)) {
