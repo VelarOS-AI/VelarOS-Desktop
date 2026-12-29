@@ -3,6 +3,30 @@
   "product": "VelarOS",
   "releases": [
     {
+      "version": "0.3.59",
+      "releasedAt": "2026-12-29",
+      "title": {
+        "zh": "插件安装体验改进",
+        "en": "Plugin installation improvements"
+      },
+      "added": {
+        "zh": [
+          "功能中心支持暂停和继续插件下载，暂停期间保留已接收内容且不计入安装超时。"
+        ],
+        "en": [
+          "Feature Center now supports pausing and resuming plugin downloads while keeping received data and excluding paused time from install timeouts."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "允许安装和加载缺少译文的插件，未提供译文时使用原文。"
+        ],
+        "en": [
+          "Plugins without translations can now be installed and loaded, falling back to the original text."
+        ]
+      }
+    },
+    {
       "version": "0.3.58",
       "releasedAt": "2026-12-29",
       "title": {
