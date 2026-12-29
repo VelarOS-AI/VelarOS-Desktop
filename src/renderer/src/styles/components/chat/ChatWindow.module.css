@@ -144,6 +144,16 @@
   color: var(--foreground-tertiary);
 }
 
+@media (hover: hover) {
+  .workerThreadOpenArrow:not(.workerThreadOpenArrowExpanded) {
+    opacity: 0;
+  }
+
+  .workerThreadSummaryCard:is(:hover, :focus-within) .workerThreadOpenArrow {
+    opacity: 1;
+  }
+}
+
 .workerThreadOpenArrow svg {
   transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -169,10 +179,6 @@
   border-top-color: color-mix(in srgb, var(--foreground) 6%, transparent);
 }
 
-.workerThreadSummaryCard :global(.velar-disclosure-content-inner-scrollable) {
-  overflow-x: hidden;
-}
-
 .workerThreadSummaryText {
   @apply flex min-w-0 items-center text-[12px] leading-5;
   width: 100%;
@@ -192,19 +198,22 @@
 }
 
 .workerThreadStatusIconRunning {
-  color: var(--status-green);
   animation: worker-thread-status-spin 900ms linear infinite;
 }
 
-.workerThreadStatusIconCompleted {
+.workerThreadDebug .workerThreadStatusIconRunning {
+  color: var(--status-blue);
+}
+
+.workerThreadDebug .workerThreadStatusIconCompleted {
   color: var(--status-green);
 }
 
-.workerThreadStatusIconFailed {
+.workerThreadDebug .workerThreadStatusIconFailed {
   color: var(--status-red);
 }
 
-.workerThreadStatusIconWaiting {
+.workerThreadDebug .workerThreadStatusIconWaiting {
   color: var(--status-amber);
 }
 
@@ -233,8 +242,9 @@
   }
 }
 
-.workerThreadSummaryCard .workerThreadNestedChat {
-  overflow-x: hidden;
+/* 内联会话使用尺寸容器，需要明确高度，滚动只交给聊天列表。 */
+.workerThreadSummaryCard .workerThreadNestedChatScrollable {
+  height: min(360px, 50vh);
 }
 
 .workerThreadDetailBody {

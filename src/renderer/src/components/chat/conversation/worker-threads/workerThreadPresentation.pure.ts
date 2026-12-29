@@ -119,10 +119,8 @@ export function getWorkerThreadSummaryText(
   thread: ConversationWorkerThread,
   t: (key: MessageKey, params?: Record<string, string | number>) => string
 ): string {
-  if (thread.status === 'failed' || thread.status === 'aborted') {
-    const failureText = getFirstSummaryCandidate([thread.error, thread.output])
-    return failureText ? firstSummarySentence(failureText) : getWorkerThreadStatusLabel(thread, t)
-  }
+  if (thread.status === 'failed' || thread.status === 'aborted')
+    return getWorkerThreadStatusLabel(thread, t)
 
   if (isWorkerThreadActive(thread))
     return getActiveWorkerThreadSummaryText(thread, t) ?? getWorkerThreadStatusLabel(thread, t)
@@ -192,9 +190,16 @@ export function createWorkerThreadTranscriptMessages(
   t: (key: MessageKey, params?: Record<string, string | number>) => string
 ): ChatMessage[] {
   if (isEmpty(thread.messages)) return createWorkerThreadMessages(thread, t)
-  const messages = thread.error
-    ? [...thread.messages, createWorkerThreadOutputMessage(thread, t)]
-    : thread.messages
+  // 当前回合已有助手消息时，聊天面板会在该消息的结束标记展示线程错误。
+  const last = thread.messages.at(-1)
+  const hasRunMarker =
+    last?.role === 'assistant' &&
+    last.timestamp >= thread.startedAt &&
+    (thread.status === 'failed' || thread.status === 'aborted')
+  const messages =
+    thread.error && !hasRunMarker
+      ? [...thread.messages, createWorkerThreadOutputMessage(thread, t)]
+      : thread.messages
   if (hasWorkerThreadInputMessage(thread.threadId, messages)) return messages
 
   const inputMessage = createWorkerThreadInputMessage(thread)

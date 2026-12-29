@@ -7,7 +7,11 @@ import { StopCircleIcon } from '@phosphor-icons/react/dist/csr/StopCircle'
 import { XCircleIcon } from '@phosphor-icons/react/dist/csr/XCircle'
 
 import { StyleUtils } from '@velaros-ai/ui'
-import { type ConversationWorkerThread, useQueuedLiveStatusText } from '@velaros-ai/ui/conversation'
+import {
+  type ConversationWorkerThread,
+  useConversationBlockHooks,
+  useQueuedLiveStatusText,
+} from '@velaros-ai/ui/conversation'
 import { ToolDisclosureCard } from '@velaros-ai/ui/product/layout/ToolDisclosureCard'
 
 import { useI18n } from '@/i18n/core/I18nContext'
@@ -52,7 +56,7 @@ function renderWorkerThreadStatusIcon(
   )
   const iconProps = {
     size: 14,
-    weight: 'bold' as const,
+    weight: 'regular' as const,
     className: statusIconClassName,
     'aria-label': statusLabel,
   }
@@ -98,6 +102,7 @@ export function WorkerThreadPanel({
   onOpenThread,
 }: WorkerThreadPanelProps): Nullable<ReactElement> {
   const { t } = useI18n()
+  const { executionDebug } = useConversationBlockHooks()
   const [expandedThreadIds, setExpandedThreadIds] = useState<Set<string>>(() => new Set())
   const showInlineDetails = shouldExpandWorkerThreadInline(variant)
 
@@ -153,6 +158,7 @@ export function WorkerThreadPanel({
             key={thread.threadId}
             className={cx(
               'workerThreadSummaryCard',
+              executionDebug && 'workerThreadDebug',
               isSelected && 'workerThreadSummaryCardSelected'
             )}
             statusTone="neutral"
@@ -195,13 +201,13 @@ export function WorkerThreadPanel({
                     onOpenThread?.(thread.threadId)
                   }
             }
-            contentMaxHeight={variant === 'side' ? 360 : 420}
+            contentMaxHeight="none"
           >
             {threadIsOpen && (
               <WorkerThreadThreadBody
                 sessionId={sessionId}
                 thread={thread}
-                shouldScrollThreadBody={false}
+                shouldScrollThreadBody
                 variant="side"
                 t={t}
               />
