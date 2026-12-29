@@ -2,6 +2,7 @@ import { createContext, useCallback, useLayoutEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 
+import { useConversationBlockHooks } from '@velaros-ai/ui/conversation'
 import { useConversationI18n } from '@velaros-ai/ui/conversation/i18n'
 import { useUiLocalization } from '@velaros-ai/ui/i18n/UiLocalizationProvider'
 
@@ -80,6 +81,7 @@ function Probe({ owner }) {
   const i18n = useI18n()
   const ui = useUiLocalization()
   const conversation = useConversationI18n()
+  const { executionDebug } = useConversationBlockHooks()
   const [, setRenderVersion] = useState(0)
   useLayoutEffect(() => {
     renderControls.set(owner, () => setRenderVersion((version) => version + 1))
@@ -90,7 +92,7 @@ function Probe({ owner }) {
     }
   }, [i18n.setLocale, owner])
   return (
-    <section data-tree={owner}>
+    <section data-tree={owner} data-execution-debug={!!executionDebug}>
       <p data-copy="desktop">{i18n.t('common.today')}</p>
       <p data-copy="primitive">{ui.today}</p>
       <p data-copy="parameter">{ui.hourOption('13')}</p>

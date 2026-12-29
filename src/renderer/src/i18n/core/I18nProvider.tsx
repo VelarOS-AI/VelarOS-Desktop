@@ -53,6 +53,10 @@ function createUiLocalizationMessages(
 
 function I18nProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const { locale, setLocale, debugFeaturesEnabled, showTranslationKeys } = useRendererPreferences()
+  const conversationBlockHooks = useMemo(
+    () => ({ ...desktopConversationBlockHooks, executionDebug: debugFeaturesEnabled }),
+    [debugFeaturesEnabled]
+  )
   const translationKeyDebugEnabled = debugFeaturesEnabled && showTranslationKeys
 
   const t = useCallback<I18nContextValue['t']>(
@@ -74,7 +78,7 @@ function I18nProvider({ children }: { children: React.ReactNode }): React.ReactE
     <I18nContext.Provider value={value}>
       <ConversationLocalizationProvider value={conversationLocalization}>
         <ConversationRenderSlotsProvider slots={desktopConversationRenderSlots}>
-          <ConversationBlockHooksProvider value={desktopConversationBlockHooks}>
+          <ConversationBlockHooksProvider value={conversationBlockHooks}>
             <ConversationActionPortProvider value={desktopConversationActionPort}>
               <UiLocalizationProvider messages={uiLocalizationMessages}>
                 {children}

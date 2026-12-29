@@ -43,6 +43,10 @@ test('display key toggles update real localization ports without changing busine
     const updatePreferences = (patch) =>
       page.evaluate((patch) => window.i18nDebugFixture.updatePreferences('main', patch), patch)
 
+    const executionDebug = (owner) =>
+      page.locator(`[data-tree="${owner}"]`).getAttribute('data-execution-debug')
+    assert.equal(await executionDebug('main'), 'true')
+    assert.equal(await executionDebug('static'), 'false')
     const initial = await readTrees()
     for (const tree of Object.values(initial)) {
       assert.ok(tree.desktop)
@@ -59,9 +63,12 @@ test('display key toggles update real localization ports without changing busine
 
     // 仅打开显示选项不越过当前 debugFeaturesEnabled 开关。
     await updatePreferences({ debugFeaturesEnabled: false, showTranslationKeys: true })
+    assert.equal(await executionDebug('main'), 'false')
+    assert.equal(await executionDebug('independent'), 'true')
     assert.deepEqual(await readTrees(), initial)
 
     await updatePreferences({ debugFeaturesEnabled: true })
+    assert.equal(await executionDebug('main'), 'true')
     const debugging = await readTrees()
     assert.deepEqual(debugging.main, {
       desktop: 'common.today',
