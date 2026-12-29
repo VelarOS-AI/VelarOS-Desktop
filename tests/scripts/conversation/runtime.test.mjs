@@ -2083,6 +2083,7 @@ test('workers get background research and explicit external browser tools withou
 test('Desktop sends through the real ScriptAct loop, edits a file, runs a command, streams and restores context', {
   timeout: 30000,
 }, async (t) => {
+  const progress = '我会先修改项目文件，再运行命令验证写入结果。'
   const historyPages = []
   const memoryReads = []
   let memoryProvider = 'local'
@@ -2091,6 +2092,7 @@ test('Desktop sends through the real ScriptAct loop, edits a file, runs a comman
     t,
     async function* (input, _signal, call) {
       if (call === 1) {
+        yield { type: 'text', text: progress + '\n' }
         yield {
           type: 'text',
           text: execute(
@@ -2197,15 +2199,15 @@ test('Desktop sends through the real ScriptAct loop, edits a file, runs a comman
   )
   assert.equal(await readFile(join(f.workspace, 'shell-proof.txt'), 'utf8'), 'verified')
   assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
+  const texts = f.events.filter((event) => event.kind === 'conversation-text')
   assert(
-    f.events.some(
-      (event) => event.kind === 'conversation-text' && event.payload.phase === 'preview'
-    )
+    texts.some(({ payload }) => payload.phase === 'preview' && payload.text.includes(progress))
   )
-  assert(
-    f.events.some(
-      (event) => event.kind === 'conversation-text' && event.payload.phase === 'accepted'
-    )
+  assert.deepEqual(
+    texts
+      .filter(({ payload }) => payload.phase === 'accepted')
+      .map(({ payload }) => payload.text.trim()),
+    [progress, '回答 2']
   )
   const scripts = f.events.filter((event) => event.kind === 'conversation-script')
   const calls = scripts.flatMap((event) => event.payload.calls)
