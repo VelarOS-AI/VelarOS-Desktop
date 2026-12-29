@@ -187,7 +187,6 @@ export type ConversationRunConfiguration =
       allowNextSuggestions?: () => boolean
       allowSkillCapture?: () => boolean
       allowAutomaticMemory?: () => boolean
-      memoryModel?: (signal: AbortSignal) => Promise<ModelDriver>
     })
   | { provider: string; modelId: string; mediaGenerator: MediaGenerationApi }
 /** 一轮运行怎么收场，给等它回答的一方（别的会话交来的活）。 */
@@ -205,11 +204,6 @@ export interface ConversationRunOutcome {
 /** 单次运行的资源及当前展示快照。 */
 export interface ActiveConversationRun {
   brief?: SessionBriefRunApi
-  /** Platform 的执行流结束后，宿主收尾阶段仍复用同一张确认卡和回答通道。 */
-  finalConfirmation?: {
-    request: Extract<ConversationSessionEvent, { type: 'interaction' }>['request']
-    resolve(value: unknown): void
-  }
   /** 本轮句柄实际使用的私有执行存储身份，选定后不再改变。 */
   contextId?: string
   /** 准入时核验的不可变人员快照，整个运行及其能力装配共用。 */

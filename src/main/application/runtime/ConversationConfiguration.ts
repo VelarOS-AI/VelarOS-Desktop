@@ -144,16 +144,14 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
         assistant.enabled &&
         assistant.skillCapture &&
         this.options.read().system.auxiliaryModel.skillCapture &&
+        this.options.read().system.advancedRuntime.permissionConfirmationMode ===
+          permissionConfirmationMode &&
         authorized(),
-      allowAutomaticMemory: authorized,
-      // 记忆只使用本轮提供方。辅助模型关闭或跨提供方时，单独绑定主模型的后台调用。
-      memoryModel:
-        assistantModel && (!assistant.provider || assistant.provider === resolved.providerId)
-          ? assistantModel
-          : async (signal) => {
-              signal.throwIfAborted()
-              return maintenance(resolved)
-            },
+      // 记忆候选不能跨提供方，也不再回退到独立的主模型请求。
+      allowAutomaticMemory: () =>
+        !!assistantModel &&
+        (!assistant.provider || assistant.provider === resolved.providerId) &&
+        authorized(),
       routeKey: createHash('sha256').update(key).update(stamp).digest('hex'),
       assistantModel,
       model: this.pool.bind(resolved, request.sessionId, capacity, 'work'),

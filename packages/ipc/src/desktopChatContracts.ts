@@ -251,6 +251,8 @@ export interface ChatDebugTracePage {
       truncated: boolean
       failed: boolean
       suggestions: Nullable<number>
+      memoryResult?: 'pending' | 'saved' | 'skipped' | 'failed'
+      skillResult?: 'pending' | 'saved' | 'declined' | 'skipped' | 'failed'
     }>
   }>
   /** 实际读取的私有执行上下文；会话尚未执行时为空。 */

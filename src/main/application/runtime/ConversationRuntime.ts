@@ -1,6 +1,7 @@
+import { reviewMetrics } from '@velaros-ai/host-runtime/TaskScheduler'
 import { recordSkillActions } from '@velaros-ai/host-runtime/SkillCapture'
 import { decideApproval } from './ConversationApproval'
-import { captureSkill } from '../services/SkillCapture'
+import { prepareSkillCapture } from '../services/SkillCapture'
 import { randomUUID } from 'node:crypto'
 import { isAbsolute, join, relative, sep } from 'node:path'
 
@@ -46,7 +47,6 @@ import type { GoalControl, GoalState, TaskPlan } from '@velaros-ai/velaros/contr
 import type { RuntimeNoteRead } from '@velaros-ai/velaros/contracts'
 import {
   assertPresent,
-  waitWithSignal,
   isNotUndefined,
   isPresent,
   isUndefined,
@@ -150,6 +150,7 @@ interface ConversationStreamSink {
 
 /** Desktop 为当前 Platform 主聊天提供的依赖。 */
 interface ConversationRuntimeOptions extends WorkspaceSessionOptions {
+  confirmSkill?: (detail: string, language: 'zh' | 'en', signal: AbortSignal) => Promise<boolean>
   featureAccess?: Pick<BuiltinFeatureAccess, 'signal'>
   scripts?: ConversationWorkspaceOptions['scripts']
   computer?: ComputerControl
@@ -295,14 +296,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       // 交互卡上的回答：按请求身份找到还在等的那一个，转成它认的值交回；交成功了再把回答写上卡
       answer: (requestId, answer) =>
         this.withRequiredSession(sessionId, async (session) => {
-          const run = this.lifecycle.current(sessionId)
-          if (run?.finalConfirmation?.request.id === requestId) {
-            const pending = run.finalConfirmation
-            delete run.finalConfirmation
-            this.interactionBoard(sessionId)?.answer(requestId, answer)
-            pending.resolve(platformAnswer(pending.request, answer))
-            return
-          }
           const request = (await session.inspect()).pending.find((item) => item.id === requestId)
           if (!request)
             throw userFacingError('VALIDATION', '这个请求已经过期。', {
@@ -1022,6 +1015,12 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     let admitted = false
     let submittedRef: string | undefined
     let additionalInput = false
+    const generation = this.options.analytics?.generation()
+    const reflection: NonNullable<Parameters<typeof this.taskHistory.begin>[0]['reflection']> = {}
+    const recordReview = (event: Parameters<ConversationAnalytics['environment']>[0]) => {
+      if (isPresent(generation) && this.options.analytics?.generation() === generation)
+        this.options.analytics.recordRuntime(ConversationAnalytics.background(event))
+    }
     let publishMemory: (() => void) | undefined
     this.consolidation.invalidate(request.sessionId)
     let failure: unknown
@@ -1436,6 +1435,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
             origin: input.origin?.sessionId,
             language: request.locale === 'zh-CN' ? 'zh' : 'en',
             model: configuration.assistantModel,
+            reflection,
+            onReflection: reviewMetrics(recordReview),
             get suggestions() {
               return (
                 configuration.assistantModel !== false &&
@@ -1496,55 +1497,29 @@ export class ConversationRuntime implements ConversationRuntimeApi {
               key: 'errors.conversation.inputRejected',
             })
       }
-      const runId = turns.values().next().value
       const actions = this.skillActions.get(run)
       if (
-        run.brief &&
         root &&
         actions &&
-        runId &&
-        configuration.assistantModel &&
         !additionalInput &&
         submittedRef &&
         run.presentation?.status === 'completed' &&
         !signal.aborted
       ) {
-        text.flush()
-        await captureSkill({
-          onActivity,
-          record: (event) => this.analytics.get(run)?.environment(event),
+        const language = request.locale === 'zh-CN' ? 'zh' : 'en'
+        reflection.skill = prepareSkillCapture({
+          record: recordReview,
           root,
-          signal,
           allowed,
-          model: configuration.assistantModel,
-          language: request.locale === 'zh-CN' ? 'zh' : 'en',
-          result: { brief: run.brief, checkpoint: () => session.workCheckpoint() },
+          language,
           actions: [...actions.values()],
-          approve: async (message) =>
+          approve: async (message, lifetime) =>
             (
-              await decideApproval(configuration.confirmationMode, signal, async () => {
-                const confirmation = {
-                  id: randomUUID(),
-                  runId,
-                  kind: 'confirmation' as const,
-                  message,
-                }
-                const pending = Promise.withResolvers<unknown>()
-                run.finalConfirmation = { request: confirmation, resolve: pending.resolve }
-                try {
-                  interactions.open(runId, confirmation)
-                  sink.handleExecutionState(awaitingState(runId, confirmation))
-                  return await waitWithSignal(pending.promise, signal)
-                } finally {
-                  delete run.finalConfirmation
-                  if (!signal.aborted)
-                    sink.handleExecutionState({
-                      kind: 'phase',
-                      teamPhase: 'executing',
-                      interactionResolved: true,
-                    })
-                }
-              })
+              await decideApproval(
+                configuration.confirmationMode,
+                lifetime,
+                async () => this.options.confirmSkill?.(message, language, lifetime) ?? false
+              )
             ).approved,
         })
       }
@@ -1569,7 +1544,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           session,
           memory: target,
           input: { id: messageId, text: input.text },
-          model: configuration.memoryModel ?? configuration.model,
+          reflection,
           promptLanguage: request.locale === 'zh-CN' ? 'zh' : 'en',
           authorized: () => {
             authorization.assertCurrent()
@@ -2043,12 +2018,11 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     await this.storage.read(sessionId, authorization.account, authorization.assertCurrent)
     authorization.assertCurrent()
     const run = this.lifecycle.current(sessionId)
-    const pending = run?.finalConfirmation
-      ? [run.finalConfirmation.request]
-      : ((run?.handle
-          ? await this.withActiveHandle(run, (handle) => handle.session.inspect())
-          : undefined
-        )?.pending ?? [])
+    const pending =
+      (run?.handle
+        ? await this.withActiveHandle(run, (handle) => handle.session.inspect())
+        : undefined
+      )?.pending ?? []
     authorization.assertCurrent()
     const hasPendingInput = pending.some((item) => interactionKind(item) === 'input')
     const hasPendingConfirmation = pending.some((item) => interactionKind(item) !== 'input')
@@ -2071,13 +2045,11 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     await this.storage.read(sessionId, authorization.account, authorization.assertCurrent)
     authorization.assertCurrent()
     const run = this.lifecycle.current(sessionId)
-    const request =
-      kind === 'confirmation' && run?.finalConfirmation
-        ? run.finalConfirmation.request
-        : (run?.handle
-            ? await this.withActiveHandle(run, (handle) => handle.session.inspect())
-            : undefined
-          )?.pending.find((item) => (interactionKind(item) === 'input') === (kind === 'input'))
+    const request = (
+      run?.handle
+        ? await this.withActiveHandle(run, (handle) => handle.session.inspect())
+        : undefined
+    )?.pending.find((item) => (interactionKind(item) === 'input') === (kind === 'input'))
     authorization.assertCurrent()
     return request
       ? { available: true, interaction: pendingSnapshot(request) }
@@ -2087,7 +2059,10 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   private async cancel(sessionId: string): ReturnType<SessionExecutionPort['cancel']> {
     this.consolidation.invalidate(sessionId)
     const run = this.lifecycle.current(sessionId)
-    if (!run) return { aborted: false }
+    if (!run) {
+      await this.taskHistory.invalidate(this.storage.path(sessionId))
+      return { aborted: false }
+    }
     run.controller.abort()
     run.handle?.session.cancel()
     // 取消等待资源结算；执行失败由聊天终态及原 completed 回执交付。

@@ -56,6 +56,12 @@ function familyOf(moduleId: string): ToolFamily {
 
 /** 只在进程内用真实 ID 去重，发送按本次执行重新编号的步骤。晚到的回执覆盖原步骤。 */
 export class ConversationAnalytics {
+  /** 复盘在执行快照提交后结算，只增记单个观测，不重算工作次数。 */
+  public static background(event: TaskObservation) {
+    const analytics = new ConversationAnalytics()
+    analytics.environment(event)
+    return analytics.snapshot
+  }
   private readonly phases = new Map<string, Nullable<number>>()
   private readonly collaborations = new Set<string>()
   private participants = new Set<string>()

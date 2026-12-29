@@ -6429,8 +6429,25 @@ for (const route of ['answer', 'disabled', 'delegate', 'dependent'])
     assert.match(JSON.stringify(f.events), direct ? /aux result/ : /main result/)
   })
 
+const reviewReply = (data) =>
+  JSON.stringify({
+    summary: 'Verified work',
+    objective: 'Review',
+    completed: [],
+    remaining: [],
+    blockers: [],
+    artifacts: [],
+    suggestions: [],
+    ...data,
+  })
+
 for (const mode of ['approve', 'deny', 'disable', 'never-ask', 'off', 'cancel']) {
-  test('skill capture uses session approval: ' + mode, { timeout: 30000 }, async (t) => {
+  test('skill capture uses session approval in a background review: ' + mode, {
+    timeout: 30000,
+  }, async (t) => {
+    const approval = Promise.withResolvers()
+    const decision = Promise.withResolvers()
+    const reviewed = Promise.withResolvers()
     let enabled = mode !== 'off',
       reviews = 0
     const f = await fixture(
@@ -6448,25 +6465,32 @@ for (const mode of ['approve', 'deny', 'disable', 'never-ask', 'off', 'cancel'])
       {
         fixtureConfirmationMode: mode === 'never-ask' ? 'never-ask' : 'standard-open',
         fixtureSkillCapture: () => enabled,
+        confirmSkill: async (detail, _, signal) => {
+          approval.resolve({ detail, signal })
+          return decision.promise
+        },
         fixtureAssistant: async () => ({
           id: 'capture',
           nativeTools: true,
           limits: { contextTokens: 32768, inputTokens: 24000, outputTokens: 1024 },
           estimate: async () => ({ tokens: 600, precision: 'exact', basis: 'fixture' }),
           async *stream(input) {
-            if (input.materials.some((item) => item.origin === 'skill-capture')) {
-              reviews++
+            if (input.materials.some((item) => item.origin === 'work-brief')) {
+              reviewed.resolve()
+              if (JSON.parse(input.compiledPrompt).skill) reviews++
               assert(!JSON.stringify(input).includes('private-output'))
               yield {
                 type: 'text',
-                text: JSON.stringify({
-                  save: true,
-                  slug: 'check-release',
-                  name: 'Check release',
-                  description: 'Verify release packaging',
-                  reason: 'Repeatable steps',
-                  steps: ['Build the package', 'Check the version'],
-                  verify: 'Verify checksums',
+                text: reviewReply({
+                  skill: {
+                    save: true,
+                    slug: 'check-release',
+                    name: 'Check release',
+                    description: 'Verify release packaging',
+                    reason: 'Repeatable steps',
+                    steps: ['Build the package', 'Check the version'],
+                    verify: 'Verify checksums',
+                  },
                 }),
               }
             } else yield { type: 'text', text: '{}' }
@@ -6479,26 +6503,27 @@ for (const mode of ['approve', 'deny', 'disable', 'never-ask', 'off', 'cancel'])
     const run = port.submit(request(f.workspace, 'verify release'))
     await run.accepted
     const file = join(f.options.features.skillRoot, 'skills/check-release/SKILL.md')
-    if (!['never-ask', 'off'].includes(mode)) {
-      await until(
-        async () => (await port.pending('confirmation')).available || !(await port.status()).running
-      )
-      const pending = await port.pending('confirmation')
-      assert(pending.available, JSON.stringify({ reviews, tail: f.events.slice(-2) }))
-      assert((await port.status()).hasPendingConfirmation)
-      assert.match(pending.interaction.message, /Verify checksums/)
-      await assert.rejects(readFile(file), { code: 'ENOENT' })
-      await assert.rejects(port.answer('expired', { approved: true }))
-      if (mode === 'disable') enabled = false
-      if (mode === 'cancel') await port.cancel()
-      else await port.answer(pending.interaction.confirmationId, { approved: mode !== 'deny' })
-    }
     await run.completed
+    assert.equal((await port.status()).running, false)
+    await reviewed.promise
+    if (!['never-ask', 'off'].includes(mode)) {
+      const pending = await approval.promise
+      assert.match(pending.detail, /Verify checksums/)
+      await assert.rejects(readFile(file), { code: 'ENOENT' })
+      if (mode === 'disable') enabled = false
+      if (mode === 'cancel') {
+        await port.cancel()
+        assert(pending.signal.aborted)
+      }
+      decision.resolve(mode !== 'deny')
+    }
     assert.equal(reviews, mode === 'off' ? 0 : 1)
     const files = async () =>
       (await f.options.features.settingsCatalog()).filter((d) => d.fileSkill)
     if (mode === 'approve' || mode === 'never-ask') {
-      assert.match(await readFile(file, 'utf8'), /Verify checksums/)
+      await until(async () =>
+        (await readFile(file, 'utf8').catch(() => '')).includes('Verify checksums')
+      )
       assert.equal((await files())[0].name, 'Check release')
       await writeFile(file, '---\nname: Edited\n---\nUpdated')
       assert.equal((await files())[0].name, 'Edited')
@@ -6696,14 +6721,33 @@ test('scheduled task trial exposes live and archived turns through the main runt
 })
 
 test('automatic local preferences work with an explicitly selected model and stay with the active identity', async (t) => {
+  const reviews = []
   const f = await fixture(
     t,
     async function* (input) {
-      yield { type: 'text', text: input.background === 'memory' ? 'weekly-report' : done(input) }
+      yield { type: 'text', text: done(input) }
       yield { type: 'finish', reason: 'stop' }
     },
     {
-      fixtureAssistant: false,
+      fixtureAssistant: async () => ({
+        id: 'reviewer',
+        limits: { contextTokens: 32768, inputTokens: 24000, outputTokens: 2048 },
+        estimate: async () => ({ tokens: 500, precision: 'exact', basis: 'fixture' }),
+        async *stream(input) {
+          if (
+            input.materials.some((item) => item.origin === 'work-brief') &&
+            JSON.parse(input.compiledPrompt).memory
+          )
+            reviews.push(input)
+          yield {
+            type: 'text',
+            text: input.materials.some((item) => item.origin === 'work-brief')
+              ? reviewReply({ memory: 'weekly-report' })
+              : '{"action":"delegate"}',
+          }
+          yield { type: 'finish', reason: 'stop' }
+        },
+      }),
       fixtureAutomaticMemory: () => true,
       memoryForRun: () => memory.forRun(),
     }
@@ -6744,7 +6788,8 @@ test('automatic local preferences work with an explicitly selected model and sta
       [[kind + ':auto-rule-weekly-report', text]]
     )
   }
-  assert.equal(f.frames.filter((m) => m.background === 'memory').length, 2)
+  assert.equal(reviews.length, 2)
+  assert.equal(f.frames.filter((m) => m.background === 'memory').length, 0)
 })
 
 async function approveFeature(port, id, events) {

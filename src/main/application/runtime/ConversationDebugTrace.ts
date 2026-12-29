@@ -336,6 +336,8 @@ export async function readAuxiliaryEvaluation(
               row.usage.coverage !== 'inflight') ||
             row.routing === 'failed' ||
             row.history?.outcome === 'rejected',
+          memoryResult: row.memoryResult,
+          skillResult: row.skillResult,
           suggestions: 'suggestions' in row && isNumber(row.suggestions) ? row.suggestions : null,
         })),
     }

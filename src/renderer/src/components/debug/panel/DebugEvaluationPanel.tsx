@@ -221,6 +221,16 @@ function AuxiliaryActivity({ page }: { page: ChatDebugTurnTrace['page'] }) {
                       : row.adopted === null
                         ? null
                         : t(row.adopted ? 'debug.eval.auxAccepted' : 'debug.eval.auxUnused')
+                  const result = (value: typeof row.skillResult) =>
+                    value === 'saved'
+                      ? t('debug.eval.reviewSaved')
+                      : value === 'pending'
+                        ? t('debug.eval.reviewPending')
+                        : value === 'failed'
+                          ? t('debug.eval.auxFailed')
+                          : value === 'declined'
+                            ? t('debug.eval.reviewDeclined')
+                            : t('debug.eval.reviewSkipped')
                   const tokens =
                     isNumber(row.inputTokens) && isNumber(row.outputTokens)
                       ? '↑ ' +
@@ -234,6 +244,10 @@ function AuxiliaryActivity({ page }: { page: ChatDebugTurnTrace['page'] }) {
                         {[
                           row.model,
                           status,
+                          row.memoryResult &&
+                            t('debug.eval.reviewMemory', { status: result(row.memoryResult) }),
+                          row.skillResult &&
+                            t('debug.eval.reviewSkill', { status: result(row.skillResult) }),
                           isNumber(row.suggestions)
                             ? t('debug.eval.auxSuggestions', { count: row.suggestions })
                             : null,

@@ -1,7 +1,7 @@
-import { captureSkill as capture } from '@velaros-ai/host-runtime/SkillCapture'
+import { prepareSkillCapture as capture } from '@velaros-ai/host-runtime/SkillCapture'
 import { indexSkillDocuments } from '../../infrastructure/storage/SkillDocuments'
 
-export function captureSkill(options: Omit<Parameters<typeof capture>[0], 'existing'>) {
+export function prepareSkillCapture(options: Omit<Parameters<typeof capture>[0], 'existing'>) {
   return capture({
     ...options,
     existing: async (signal) =>

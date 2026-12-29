@@ -219,8 +219,7 @@ void test('context management follows each chat by default and resolves an overr
   systemConfig.auxiliaryModel.provider = 'openrouter'
   systemConfig.auxiliaryModel.model = 'small'
   assert.equal(followed.allowBrief?.(), false)
-  assert.equal(selected.allowAutomaticMemory?.(), true)
-  assert.equal((await selected.memoryModel!(signal)).id, 'openai/current')
+  assert.equal(selected.allowAutomaticMemory?.(), false)
   systemConfig.auxiliaryModel.provider = 'openai'
   const authorized = await configure()
   assert.equal(authorized.allowAutomaticMemory?.(), true)
@@ -233,6 +232,11 @@ void test('context management follows each chat by default and resolves an overr
   systemConfig.auxiliaryModel.nextSuggestions = false
   assert.equal(authorized.allowNextSuggestions?.(), false)
   assert.equal(authorized.allowSkillCapture?.(), true)
+  const mode = systemConfig.advancedRuntime.permissionConfirmationMode
+  systemConfig.advancedRuntime.permissionConfirmationMode =
+    mode === 'never-ask' ? 'standard-open' : 'never-ask'
+  assert.equal(authorized.allowSkillCapture?.(), false)
+  systemConfig.advancedRuntime.permissionConfirmationMode = mode
   systemConfig.auxiliaryModel.skillCapture = false
   assert.equal(authorized.allowSkillCapture?.(), false)
   assert.equal(authorized.allowAutomaticMemory?.(), true)
@@ -240,6 +244,5 @@ void test('context management follows each chat by default and resolves an overr
   systemConfig.auxiliaryModel.enabled = false
   const disabled = await configure()
   assert.equal(disabled.assistantModel, false)
-  assert.equal(disabled.allowAutomaticMemory?.(), true)
-  assert.equal((await disabled.memoryModel!(signal)).id, 'openai/current')
+  assert.equal(disabled.allowAutomaticMemory?.(), false)
 })

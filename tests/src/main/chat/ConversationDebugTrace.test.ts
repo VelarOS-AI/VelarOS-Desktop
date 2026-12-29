@@ -390,7 +390,7 @@ void test('auxiliary evaluation counts dispatched requests even when usage is un
       { ...row, role: 'work' },
       { ...row, role: 'agent' },
       { ...row, role: 'history', finishReason: 'length', outcome: 'rejected' },
-      { ...row, role: 'brief', suggestions: 2 },
+      { ...row, role: 'brief', suggestions: 2, memoryResult: 'saved', skillResult: 'declined' },
       {
         ...row,
         role: 'auxiliary',
@@ -409,6 +409,8 @@ void test('auxiliary evaluation counts dispatched requests even when usage is un
   assert.equal(data?.skippedPreflight, 'continuation')
   assert.equal(data?.requests[0]?.truncated, true)
   assert.equal(data?.requests[1]?.suggestions, 2)
+  assert.equal(data?.requests[1]?.memoryResult, 'saved')
+  assert.equal(data?.requests[1]?.skillResult, 'declined')
   assert.equal(data?.requests[2]?.inputTokens, null)
   assert.doesNotMatch(JSON.stringify(data), /private/u)
   assert.equal(await readAuxiliaryEvaluation({}), null)
