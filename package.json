@@ -65,7 +65,7 @@
     "@types/semver": "7.8.0",
     "@types/yauzl": "3.4.0",
     "@typescript/native": "npm:typescript@7.0.2",
-    "@velaros-ai/host-runtime": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/host-runtime%401.7.6/velaros-ai-host-runtime-1.7.6.tgz",
+    "@velaros-ai/host-runtime": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/host-runtime%401.7.7/velaros-ai-host-runtime-1.7.7.tgz",
     "@velaros-ai/ui": "https://github.com/VelarOS-AI/VelarOS-UI/releases/download/v1.1.35/velaros-ai-ui-1.1.35.tgz",
     "@velaros/arch-guard-velaros": "workspace:*",
     "@velaros/ipc": "workspace:*",
@@ -99,7 +99,7 @@
     "vite": "^8.2.2",
     "yauzl": "3.4.0",
     "zustand": "^5.0.15",
-    "@velaros-ai/host-build": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/host-build%401.2.0/velaros-ai-host-build-1.2.0.tgz",
+    "@velaros-ai/host-build": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/host-build%401.2.1/velaros-ai-host-build-1.2.1.tgz",
     "@velaros-ai/engineering": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/engineering%401.1.0/velaros-ai-engineering-1.1.0.tgz"
   },
   "dependencies": {
