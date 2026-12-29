@@ -3,7 +3,7 @@
   "product": "VelarOS",
   "releases": [
     {
-      "version": "0.3.55",
+      "version": "0.3.56",
       "releasedAt": "2026-12-29",
       "title": {
         "zh": "Windows 更新修复",
