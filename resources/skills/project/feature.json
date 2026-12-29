@@ -2,16 +2,16 @@
   "schemaVersion": 1,
   "category": "skill",
   "id": "@velaros-ai/skill-project",
-  "name": "项目工具",
-  "description": "在项目中查找代码、修改文件，并查看每次改动的差异。",
+  "name": "项目技能",
+  "description": "查找代码和引用，修改项目文件，检查改动并运行相关测试。",
   "version": "1.0.0",
   "instructions": "SKILL.md",
   "source": "native",
   "defaultLocale": "zh-CN",
   "translations": {
     "en-US": {
-      "name": "Project tools",
-      "description": "Search project code, edit files and review the changes."
+      "name": "Project Skill",
+      "description": "Find code and references, edit project files, review changes and run relevant tests."
     }
   }
 }

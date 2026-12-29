@@ -1,7 +1,7 @@
 {
   "name": "@velaros-ai/skill-project",
   "version": "1.0.0",
-  "description": "在项目中查找代码、修改文件，并查看每次改动的差异。",
+  "description": "查找代码和引用，修改项目文件，检查改动并运行相关测试。",
   "agentSkill": {
     "instructions": "SKILL.md"
   }

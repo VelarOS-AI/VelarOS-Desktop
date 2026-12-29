@@ -84,6 +84,8 @@ test('官方能力分别使用专属图标，安装后保持一致，导出位�
           : f
       )
       await publish(commands)
+      const projectCard = page.locator('[data-plugin-id="@velaros-ai/skill-project"]')
+      await projectCard.getByText('项目技能', { exact: true }).waitFor()
       const ghCard = page.locator('[data-plugin-id="@velaros-ai/skill-tool-gh"]')
       const gmailCard = page.locator('[data-plugin-id="@velaros-ai/skill-tool-gws"]')
       await ghCard.getByText('已安装', { exact: true }).waitFor()

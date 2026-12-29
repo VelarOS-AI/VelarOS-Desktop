@@ -1,27 +1,22 @@
-# 项目工作流
+# 项目技能
 
 ## 确认项目与执行位置
 
-从当前环境的项目列表和用户需求确认实际项目目录。会话的执行目录保持固定，绑定项目或切换页面不会改变 `process.cwd()`。
-
-绑定项目帮助定位任务环境，不限制可以操作的其他本机目录，也不代表新增任务或授权。多个项目分别检索、修改和核验。
-
-## 项目脚本
-
-脚本直接使用 Node 内置模块和宿主提供的 npm 包；可用包、版本与导入名以 `runtime.inventory.packages` 为准（含 `name`、`runtimeImport`、`fallbackVersion`），宿主包用 `runtimeImport` 导入，工作区依赖按包名解析。需要跨执行保存的数据（而不是代码）仍写入文件或 store。
+根据用户要求和 `runtime.environment.projects` 确认项目根目录。绑定项目或切换页面不会改变 `process.cwd()`，也不会授予额外权限。跨项目任务分别指定根目录，分别检索、修改和核验。
 
 ## 检索与理解代码
 
-跨文件搜索优先通过 `node:child_process` 的 `execFile` 使用已准备的 rg 绝对路径。退出码 1 表示无匹配。拒绝后不重复申请。环境不可用时可用 Node 文件系统 API 定位。按行读取，只打印需要的片段。读取完整原文后再编辑，截短的行只用于定位。
+简单读取和路径处理用 Node 原生 API。重复的检索和核验逻辑先封装为会话脚本，后续直接复用。按 `runtime.inventory.packages` 确认可用包，用 `runtimeImport` 导入宿主包，按包名导入项目依赖。
 
-文案与字面片段用文本搜索；定义、引用和调用关系优先使用 `import {query} from 'velaros:code'` 的 `query()`。无匹配时沿 import 与包导出查依赖，不递归扫描整个 node_modules。遇到 `ENOENT` 重新定位该文件，并报告缺失项。
+- 按模式批量定位文件可用 `globby`，将 `cwd` 指向目标项目。沿导入和包导出追踪依赖，避免递归扫描整个 `node_modules`。
+- 跨文件查找文本时，若已准备 `rg`，使用 `runtime.environment.preparedTools` 中的绝对路径。执行外部命令优先用可用的 `execa`，参数按数组传入。用 `reject: false` 接收非零退出码，区分无匹配（1）、执行错误和超时。工具不可用时用 Node 文件系统 API，授权被拒后不要重复申请或绕过限制。
+- 查定义、引用和调用关系时，优先使用 `velaros:code` 的 `query()`。遇到 `ENOENT` 先重新定位文件。只输出相关行，截断结果仅用于定位。
 
 ## 修改与核验
 
-通过 `import {commit} from 'velaros:project'` 的 `commit()` 提交项目事务，可把常用参数封装进自己的会话脚本。片段替换传完整且唯一的 `oldText`/`newText`；多项变更传数组；全文编辑的 `before` 必须是完整读取的原文，不能使用截断结果。新建用 `before: null`，删除用 `after: null`；大段原文使用执行协议的原文绑定。权限拒绝时停止，不改用底层写入。
+通过 `import {commit} from 'velaros:project'` 的 `commit()` 提交项目文件事务。它会生成可审核的「本轮改动」，不会执行 Git 提交。权限被拒时停止写入。
 
-聊天中的「本轮改动」按成功应用的项目事务统计，并保留可审核补丁。这里的 `commit` 是项目文件事务，与 `git commit` 是不同操作。
-
-回执中的 `status: applied` 表示提交完成，`changed: false` 表示没有改动；同一 `requestId` 重试返回原事务。通过实际 `diff`、`changedFiles` 核验本次写入；回执被截断时按需 `inspect({ projectRoot, changeRef, path, offset })`，沿 `nextOffset` 续读。回执丢失时先检查项目最近事务，不为补记录重复提交。撤回使用 `undo({ projectRoot, changeRef })`，遇到冲突保留后续修改。
-
-格式化、代码生成与批量重构可以直接使用项目工具链、Node 或命令；核验真实退出状态、磁盘内容和必要相关测试，不为生成统计重复写入。只有需要最新内容或处理冲突时才重读文件。
+- 先读取完整原文。片段替换提供唯一匹配的 `oldText` 和对应的 `newText`，全文编辑的 `before` 必须是完整原文。新建用 `before: null`，删除用 `after: null`。多项变更放在同一个 `changes` 数组，大段原文用执行协议的原文绑定。
+- 检查回执的 `status`、`changed`、`changedFiles` 和 `diff`。`status: applied` 表示事务已提交，`changed: false` 表示内容未变。回执丢失时先查最近事务，同一 `requestId` 重试返回原事务。不要为补记录重复写入。
+- 回执截断时用 `inspect({ projectRoot, changeRef, path, offset })` 沿 `nextOffset` 续读。需要独立比较两份文本时可用 `diff` 包。撤回用 `undo({ projectRoot, changeRef })`，遇到冲突保留后续修改。
+- 格式化、代码生成和批量重构可使用项目工具链。核对实际退出状态和产物，运行与改动相关的测试。仅在需要最新内容或处理冲突时重读文件。

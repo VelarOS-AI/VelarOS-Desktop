@@ -213,11 +213,12 @@ test('project binding and Person defaults prioritize the Feature without residen
       import {commit} from 'velaros:project';
       const feature=(await list()).find(item=>item.id==='@velaros-ai/skill-project');
       assert.equal(feature.selected,${selected});
+      assert.equal(feature.name,'项目技能');
       const receipt=await commit({projectRoot:process.cwd(),changes:[{path:'${phase}-project.txt',before:null,after:'${phase}'}]});
       assert.equal(receipt.status,'applied');
     `
               )
-            : done(input, '项目工具及默认引用已核验。'),
+            : done(input, '项目技能及默认引用已核验。'),
       }
       yield { type: 'finish', reason: 'stop' }
     },
@@ -241,6 +242,41 @@ test('project binding and Person defaults prioritize the Feature without residen
     assert.equal(await readFile(join(f.workspace, `${phase}-project.txt`), 'utf8'), phase)
   }
   assert.ok(!JSON.stringify(f.events).includes(heading))
+})
+
+test('项目技能按需加载检索、比较和命令执行说明', async (t) => {
+  const f = await fixture(
+    t,
+    async function* (input, _signal, call) {
+      yield {
+        type: 'text',
+        text:
+          call === 1
+            ? execute(
+                input,
+                `
+        import assert from 'node:assert/strict';
+        import {load} from 'velaros:features';
+        const {feature,instructions}=await load({id:'@velaros-ai/skill-project'});
+        assert.equal(feature.name,'项目技能');
+        assert.ok(instructions.startsWith('# 项目技能'));
+        for (const key of ['runtime.inventory.packages','execa','globby','diff','preparedTools','velaros:project'])
+          assert.ok(instructions.includes(key),key);
+        assert.doesNotMatch(instructions,/node:child_process|execFileSync/);
+        console.log('PROJECT-SKILL-LOADED');
+      `
+              )
+            : done(input, '已核验'),
+      }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    { fixtureCapabilities: ['@velaros-ai/skill-project'] }
+  )
+  const run = f.runtime.resolve('session').submit(request(f.workspace))
+  await run.accepted
+  await run.completed
+  assert.equal(f.events.at(-1).payload.kind, 'done')
+  assert.match(JSON.stringify(f.frames), /PROJECT-SKILL-LOADED/u)
 })
 
 test('Person 可视化说明首选在最终答复直接展示 Mermaid', { timeout: 60000 }, async (t) => {
