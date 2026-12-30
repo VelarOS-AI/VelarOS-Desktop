@@ -3,6 +3,26 @@
   "product": "VelarOS",
   "releases": [
     {
+      "version": "0.3.67",
+      "releasedAt": "2026-12-30",
+      "title": {
+        "zh": "上下文整理提示与占用估算更新",
+        "en": "Context organizing prompt and usage estimate update"
+      },
+      "added": {
+        "zh": [
+          "上下文整理阶段在会话底部显示居中的辅助模型提示，暂时隐藏主模型运行状态；整理结束后按当前阶段恢复显示。",
+          "整理提示文案由「正在压缩上下文」改为「正在整理上下文」，外部辅助模型改为串行整理历史，整理后新段首轮请求提示继续执行而不是重复已完成的步骤。",
+          "上下文占用环在整理后先用重建请求的估算刷新，服务商返回用量后再校准；早期目标改为首尾节选，保留原始补充条件。"
+        ],
+        "en": [
+          "While context is being organized, the conversation shows a centered assistant-model notice at the bottom and hides the main model activity; the current phase resumes once organizing finishes.",
+          "The organizing label changed to \"Organizing context\"; the auxiliary model now organizes history serially, and the first request after organizing is told to continue rather than repeat finished steps.",
+          "The context usage ring is first refreshed with the rebuilt request estimate and then calibrated by provider usage; earlier goals are shown as head and tail excerpts that keep later conditions."
+        ]
+      }
+    },
+    {
       "version": "0.3.66",
       "releasedAt": "2026-12-30",
       "title": {
