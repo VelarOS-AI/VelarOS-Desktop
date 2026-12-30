@@ -12,7 +12,7 @@
     "./protocol": "./src/protocol/index.ts"
   },
   "dependencies": {
-    "@velaros-ai/capabilities": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.36/velaros-ai-capabilities-1.0.36.tgz",
-    "@velaros-ai/velaros": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.36/velaros-ai-velaros-1.0.36.tgz"
+    "@velaros-ai/capabilities": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.37/velaros-ai-capabilities-1.0.37.tgz",
+    "@velaros-ai/velaros": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v1.0.37/velaros-ai-velaros-1.0.37.tgz"
   }
 }
