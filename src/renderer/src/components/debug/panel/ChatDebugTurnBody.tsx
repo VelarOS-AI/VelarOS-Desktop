@@ -1,5 +1,5 @@
 import type { ChatDebugExecution, ChatDebugTurn, ChatDebugTurnDetail } from '@velaros/ipc'
-import type { ReactElement, ReactNode } from 'react'
+import { useState, type ReactElement, type ReactNode } from 'react'
 
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
@@ -48,73 +48,48 @@ function ExecutionCard({ execution }: { execution: ChatDebugExecution }): ReactE
         </Paragraph>
       )}
       <DebugJsonBlock value={execution.source} />
-      {isEmpty(execution.calls) ? (
-        <Paragraph spacing="none" className={styles.empty}>
-          {t('debug.turns.noCalls')}
-        </Paragraph>
-      ) : (
-        execution.calls.map((call, index) => (
-          <div key={index} className={styles.callRow}>
-            <div className={styles.callSummary}>
-              <span className={styles.callName}>
-                {call.module}.{call.operation}
-              </span>
-              <span className={styles.callMeta} data-status={call.status}>
-                {t(`debug.turns.status.${call.status}`)} · {t(`debug.turns.effect.${call.effect}`)}
-              </span>
-            </div>
-            <div className={styles.callBody}>
-              <Paragraph spacing="none" className={styles.blockTitle}>
-                {t('debug.turns.input')}
-              </Paragraph>
-              <DebugJsonBlock value={call.input} />
-              <Paragraph spacing="none" className={styles.blockTitle}>
-                {t('debug.turns.output')}
-              </Paragraph>
-              <DebugJsonBlock value={call.output} />
-            </div>
-          </div>
-        ))
-      )}
     </div>
   )
 }
 
-/** 请求展示有界元数据，其余正文按实际来源读取。 */
-function TurnRaw({ detail }: { detail: ChatDebugTurnDetail }): ReactElement {
-  const { t } = useI18n()
+function RawSection({ title, value }: { title: string; value: unknown }): ReactElement {
+  const [open, setOpen] = useState(false)
   return (
-    <>
-      <Paragraph spacing="none" className={styles.blockTitle}>
-        {t('debug.turns.requestMetadata')}
-      </Paragraph>
-      <Paragraph spacing="none" className={styles.empty}>
-        {t('debug.turns.requestMetadataHint')}
-      </Paragraph>
-      <DebugJsonBlock value={detail.request} />
-      <Paragraph spacing="none" className={styles.blockTitle}>
-        {t('debug.turns.instructionSources')}
-      </Paragraph>
-      {detail.instructionManifest ? (
-        <DebugJsonBlock value={detail.instructionManifest} />
-      ) : (
-        <Paragraph spacing="none" className={styles.empty}>
-          {t('debug.turns.instructionSourcesMissing')}
-        </Paragraph>
-      )}
-      <Paragraph spacing="none" className={styles.blockTitle}>
-        {t('debug.turns.rawResponse')}
-      </Paragraph>
-      <DebugJsonBlock value={detail.response} />
-      <Paragraph spacing="none" className={styles.blockTitle}>
-        {t('debug.turns.rawDecision')}
-      </Paragraph>
-      <DebugJsonBlock value={detail.decision} />
-    </>
+    <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary className={styles.rawTitle}>{title}</summary>
+      {open && <DebugJsonBlock value={value} />}
+    </details>
   )
 }
 
-/** 一个回合：回复、程序与调用、观察、子任务、收尾检查、状态、耗时与用量、证据缺口、原文。 */
+function TurnRaw({ detail }: { detail: ChatDebugTurnDetail }): ReactElement {
+  const { t } = useI18n()
+  return (
+    <section className={styles.block}>
+      {detail.rawRequest ? (
+        <RawSection title={t('debug.turns.rawRequest')} value={detail.rawRequest} />
+      ) : (
+        <span className={styles.blockTitle}>{t('debug.turns.requestUnavailable')}</span>
+      )}
+      <span className={styles.blockTitle}>{t('debug.turns.rawResponse')}</span>
+      <pre className={styles.code}>{detail.response || '—'}</pre>
+      {detail.request && (
+        <RawSection title={t('debug.turns.requestMetadata')} value={detail.request} />
+      )}
+      {detail.instructionManifest && (
+        <RawSection
+          title={t('debug.turns.instructionSources')}
+          value={detail.instructionManifest}
+        />
+      )}
+      {detail.decision && (
+        <RawSection title={t('debug.turns.rawDecision')} value={detail.decision} />
+      )}
+    </section>
+  )
+}
+
+/** 原文优先展示，其后是程序、观察、子任务、收尾检查和用量。 */
 export function ChatDebugTurnBody({ turn, onOpenBranch }: ChatDebugTurnBodyProps): ReactElement {
   const { t, locale } = useI18n()
   const tokens = (value: Nullable<number>): string =>
@@ -130,6 +105,7 @@ export function ChatDebugTurnBody({ turn, onOpenBranch }: ChatDebugTurnBodyProps
 
   return (
     <div className={styles.turnSections}>
+      <TurnRaw detail={turn.detail} />
       {!isEmpty(turn.executions) && (
         <Block title={t('debug.turns.sections.executions')}>
           {turn.executions.map((execution) => (
@@ -199,23 +175,29 @@ export function ChatDebugTurnBody({ turn, onOpenBranch }: ChatDebugTurnBodyProps
         </Block>
       )}
 
-      <Block title={t('debug.turns.sections.reply')}>
-        <Paragraph spacing="none" className={styles.turnMeta}>
-          {[
-            responseLabel,
-            turn.finish && t('debug.turns.finish', { reason: turn.finish }),
-            turn.done && t('debug.turns.done'),
-          ]
-            .filter((part) => !!part)
-            .join(' · ')}
-        </Paragraph>
-        {!!turn.error && (
-          <Paragraph spacing="none" className={styles.failure}>
-            {turn.error}
+      {(turn.error ||
+        turn.response !== 'accepted' ||
+        (turn.message && turn.message !== turn.detail.response)) && (
+        <Block title={t('debug.turns.sections.reply')}>
+          <Paragraph spacing="none" className={styles.turnMeta}>
+            {[
+              responseLabel,
+              turn.finish &&
+                turn.finish !== 'stop' &&
+                t('debug.turns.finish', { reason: turn.finish }),
+              turn.done && t('debug.turns.done'),
+            ]
+              .filter((part) => !!part)
+              .join(' · ')}
           </Paragraph>
-        )}
-        {!!turn.message && <DebugJsonBlock value={turn.message} />}
-      </Block>
+          {!!turn.error && (
+            <Paragraph spacing="none" className={styles.failure}>
+              {turn.error}
+            </Paragraph>
+          )}
+          {!!turn.message && <DebugJsonBlock value={turn.message} />}
+        </Block>
+      )}
 
       <Block title={t('debug.turns.sections.timing')}>
         <Paragraph spacing="none" className={styles.turnMeta}>
@@ -249,25 +231,6 @@ export function ChatDebugTurnBody({ turn, onOpenBranch }: ChatDebugTurnBodyProps
             }),
           ].join(' · ')}
         </Paragraph>
-        {!isEmpty(turn.states) && (
-          <Paragraph spacing="none" className={styles.turnMeta}>
-            {turn.states.join(' → ')}
-          </Paragraph>
-        )}
-      </Block>
-
-      {!isEmpty(turn.gaps) && (
-        <Block title={t('debug.turns.sections.gaps')}>
-          {turn.gaps.map((gap, index) => (
-            <Paragraph key={index} spacing="none" className={styles.failure}>
-              {gap}
-            </Paragraph>
-          ))}
-        </Block>
-      )}
-
-      <Block title={t('debug.turns.sections.raw')}>
-        <TurnRaw detail={turn.detail} />
       </Block>
     </div>
   )

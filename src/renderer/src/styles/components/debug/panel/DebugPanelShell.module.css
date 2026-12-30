@@ -144,7 +144,6 @@
   padding: 8px var(--debug-inset);
   border-bottom: 1px solid var(--debug-line);
 }
-.traceControls > *:not(:last-child),
 .filters > :first-child {
   min-width: 0;
   flex: 1;
@@ -177,11 +176,35 @@
   .tabButton {
     padding-inline: 4px;
   }
-  .traceControls:has(> :nth-child(3)) {
-    flex-wrap: wrap;
+}
+.traceControls {
+  justify-content: flex-end;
+}
+.compareButton[aria-pressed="true"] {
+  margin-right: auto;
+  color: var(--primary);
+}
+.runPicker {
+  flex: 1 1 112px;
+  min-width: 0;
+}
+.runPicker > button {
+  width: 100%;
+  min-width: 0;
+}
+.compareButton {
+  flex-shrink: 0;
+}
+@container debug (max-width: 370px) {
+  .compareButton span {
+    display: none;
   }
-  .traceControls:has(> :nth-child(3)) > :first-child {
-    flex-basis: 100%;
+  .traceControls .compareButton {
+    width: 30px;
+    padding-inline: 0;
+  }
+  .traceControls {
+    gap: 4px;
   }
 }
 .tabContentScroll {

@@ -1,5 +1,5 @@
 import { IpcChannel } from '@velaros/ipc'
-import { memo, useCallback, useState } from 'react'
+import { memo, useCallback } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 
 import { stringifyPretty } from '@velaros-ai/velaros/core'
@@ -11,6 +11,7 @@ import {
 import { useDebugPanelStore } from '@/hooks/debug/debugPanelStore'
 import { useDebugConsoleEntries } from '@/hooks/debug/useDebugConsoleEntries'
 import { useDebugIpcTrace } from '@/hooks/debug/useDebugIpcTrace'
+import { useDebugRuns } from '@/hooks/debug/useDebugRuns'
 import { useDebugTurnTrace } from '@/hooks/debug/useDebugTurnTrace'
 import { useI18n } from '@/i18n/core/I18nContext'
 import { downloadTextFile } from '@/utils/dom/download.utils'
@@ -51,36 +52,21 @@ export const ChatDebugPanel = memo(
       useDebugPanelStore({ sessionId })
 
     // 「回合」分区读 Platform 的回合追踪：运行一推进（状态、回合数、流事件变了）就增量重读
-    const [selection, setSelection] = useState<{
-      sessionId: string
-      contextId: Nullable<string>
-      branch: Nullable<string>
-    }>({ sessionId, contextId: null, branch: null })
-    const { contextId, branch } =
-      selection.sessionId === sessionId ? selection : { contextId: null, branch: null }
     // 收尾建议和简报共用一次后台请求，回执经常晚于主任务的完成事件。
     const ipcEvents = useDebugIpcTrace(open, sessionId)
     const settled = ipcEvents.findLast(
       (event) => event.channel === IpcChannel.Chat_GenerateSuggestions
     )
     const revision = `${settled?.id ?? ''}|${runtime.taskActivity ?? ''}|${runtime.status}|${runtime.completedTurns}|${runtime.activeTurn ?? ''}|${trace.length}|${isStreaming}`
-    const turnTraceData = useDebugTurnTrace({ open, sessionId, contextId, branch, revision })
-    const setContextId = (contextId: Nullable<string>): void =>
-      setSelection({ sessionId, contextId, branch: null })
-    const setBranch = (branch: Nullable<string>): void =>
-      setSelection({
-        sessionId,
-        contextId: contextId ?? turnTraceData.page?.contextId ?? null,
-        branch,
-      })
-    const turnTrace = {
-      ...turnTraceData,
-      rootSessionId: sessionId,
-      contextId,
-      setContextId,
-      branch,
-      setBranch,
-    }
+    const turnTraceData = useDebugTurnTrace({
+      open,
+      sessionId,
+      contextId: null,
+      branch: null,
+      revision,
+      methodsOnly: true,
+    })
+    const turnTrace = useDebugRuns(sessionId, turnTraceData, open)
     const consoleEntries = useDebugConsoleEntries(open)
 
     const handleDownload = useCallback(() => {

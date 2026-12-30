@@ -1,22 +1,21 @@
 // 评测台展示当前支线的运行比较、单次指标和可定位的问题证据。
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { ReactElement } from 'react'
 
-import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
-import { Input } from '@velaros-ai/ui/primitives/forms/Input'
-import { Select } from '@velaros-ai/ui/primitives/forms/Select'
+import { SearchField } from '@velaros-ai/ui/primitives/forms/SearchField'
+import { Progress } from '@velaros-ai/ui/primitives/display/Progress'
+import { Checkbox } from '@velaros-ai/ui/primitives/forms/Checkbox'
+import { CpuIcon } from '@phosphor-icons/react/dist/csr/Cpu'
+import { PackageIcon } from '@phosphor-icons/react/dist/csr/Package'
+import { SlidersHorizontalIcon } from '@phosphor-icons/react/dist/csr/SlidersHorizontal'
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight'
-import { ChartBarIcon } from '@phosphor-icons/react/dist/csr/ChartBar'
-import { ClockIcon } from '@phosphor-icons/react/dist/csr/Clock'
-import { TargetIcon } from '@phosphor-icons/react/dist/csr/Target'
-import { CoinsIcon } from '@phosphor-icons/react/dist/csr/Coins'
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
-import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle'
 import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight'
 import { ExportIcon } from '@phosphor-icons/react/dist/csr/Export'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
-import { isEmpty, isNumber, stringifyPretty, toNullable } from '@velaros-ai/velaros/core'
+import { isEmpty, isNumber, stringifyPretty } from '@velaros-ai/velaros/core'
 
+import { rendererIpc } from '@/ipc'
 import { useI18n } from '@/i18n/core/I18nContext'
 import type { MessageKey } from '@/i18n/messages/index'
 import {
@@ -25,7 +24,7 @@ import {
   type DebugEvaluationReport,
   filterDebugEvaluationReports,
 } from '@/utils/debug/debugEvaluation'
-import { formatDebugModel, groupDebugRuns } from '@/utils/debug/debugTurns'
+import { formatDebugModel } from '@/utils/debug/debugTurns'
 import { downloadTextFile } from '@/utils/dom/download.utils'
 
 import type { ChatDebugTurnTrace } from './ChatDebugTurns'
@@ -34,13 +33,6 @@ import { redactDebugExport } from './debugDownloadPackage'
 import styles from '@/styles/components/debug/panel/DebugEvaluationPanel.module.css'
 
 const MetricLabels: Record<keyof DebugEvaluationReport['metrics'], MessageKey> = {
-  toolCalls: 'debug.eval.toolCalls',
-  toolFailures: 'debug.eval.toolFailures',
-  exec: 'debug.eval.exec',
-  nodeExecutions: 'debug.eval.nodeExecutions',
-  pythonExecutions: 'debug.eval.pythonExecutions',
-  observations: 'debug.eval.observations',
-  cacheRequestRate: 'debug.eval.cacheRequestRate',
   cacheTokenRate: 'debug.eval.cacheTokenRate',
   cacheUnknown: 'debug.eval.cacheUnknown',
   cacheWriteTokens: 'debug.eval.cacheWriteTokens',
@@ -75,53 +67,28 @@ const MetricLabels: Record<keyof DebugEvaluationReport['metrics'], MessageKey> =
 const Dimensions = [
   {
     title: 'debug.eval.quality',
-    icon: TargetIcon,
-    summary: 'executionSuccessRate',
     metrics: [
       'completedRuns',
       'blockedCompletions',
       'rejected',
       'pendingResponses',
-      'toolCalls',
-      'toolFailures',
       'executionSuccessRate',
       'executions',
       'failedExecutions',
       'cancelledExecutions',
       'pendingExecutions',
-      'exec',
-      'nodeExecutions',
-      'pythonExecutions',
-      'observations',
       'workers',
       'failedWorkers',
-      'evidenceGaps',
     ],
   },
   {
     title: 'debug.eval.elapsed',
-    icon: ClockIcon,
-    summary: 'modelTimeMs',
-    metrics: [
-      'firstTextP95Ms',
-      'modelP50Ms',
-      'modelP95Ms',
-      'modelTimeMs',
-      'contextTimeMs',
-      'scriptTimeMs',
-    ],
+    metrics: ['firstTextP95Ms', 'modelP50Ms', 'modelP95Ms', 'contextTimeMs', 'scriptTimeMs'],
   },
   {
     title: 'debug.eval.cost',
-    icon: CoinsIcon,
-    summary: 'tokens',
     metrics: [
-      'requests',
       'usageReported',
-      'inputTokens',
-      'outputTokens',
-      'cacheRequestRate',
-      'cacheTokenRate',
       'cacheUnknown',
       'cacheReadTokens',
       'cacheWriteTokens',
@@ -134,7 +101,6 @@ const Dimensions = [
 
 const FindingLabels = {
   truncated: 'debug.eval.finding_truncated',
-  tool: 'debug.toolError',
   response: 'debug.eval.finding_response',
   execution: 'debug.eval.finding_execution',
   completion: 'debug.eval.finding_completion',
@@ -172,6 +138,31 @@ const skipLabels: Record<string, MessageKey> = {
   inherited: 'debug.eval.auxInherited',
   disabled: 'debug.eval.auxDisabled',
   unavailable: 'debug.eval.auxUnavailable',
+}
+
+function TaskActivity({ sessionId, contextId }: { sessionId: string; contextId: string }) {
+  const { t } = useI18n()
+  const [page, setPage] = useState<ChatDebugTurnTrace['page']>(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let active = true
+    void rendererIpc.chat
+      .getDebugTrace({ sessionId, contextId, auxiliaryOnly: true })
+      .then((result) => {
+        if (!active) return
+        if (result.ok) setPage(result.data)
+        else setError(result.error.message)
+      })
+      .catch((failure: unknown) => {
+        if (active) setError(String(failure))
+      })
+    return () => {
+      active = false
+    }
+  }, [sessionId, contextId])
+  if (error) return <p className={styles.warning}>{error}</p>
+  if (!page) return <p className={styles.empty}>{t('common.loading')}</p>
+  return <AuxiliaryActivity page={page} />
 }
 
 function AuxiliaryActivity({ page }: { page: ChatDebugTurnTrace['page'] }) {
@@ -282,6 +273,70 @@ function AuxiliaryActivity({ page }: { page: ChatDebugTurnTrace['page'] }) {
   )
 }
 
+function RunMetrics({ report }: { report: DebugEvaluationReport }) {
+  const { t, locale } = useI18n()
+  const { metrics } = report
+  const cells: readonly Metric[] = ['requests', 'modelTimeMs', 'inputTokens', 'outputTokens']
+  return (
+    <dl className={styles.metrics}>
+      {cells.map((key) => (
+        <div key={key} className={styles.metric}>
+          <dt>{t(MetricLabels[key])}</dt>
+          <dd>
+            {formatMetric(
+              key,
+              !metrics.usageReported && key.endsWith('Tokens') ? null : metrics[key],
+              locale
+            )}
+          </dd>
+        </div>
+      ))}
+      <div className={styles.cacheLine}>
+        <dt>{t('debug.eval.cacheTokenRate')}</dt>
+        <dd>
+          {isNumber(metrics.cacheTokenRate) && (
+            <Progress size="sm" aria-hidden="true" value={metrics.cacheTokenRate * 100} />
+          )}
+          {formatMetric('cacheTokenRate', metrics.cacheTokenRate, locale)}
+        </dd>
+      </div>
+    </dl>
+  )
+}
+
+function ModuleMethods({ modules }: { modules: DebugEvaluationReport['moduleCalls'] }) {
+  const { t, locale } = useI18n()
+  const peak = modules.reduce((max, group) => Math.max(max, group.methods[0]?.count ?? 0), 1)
+  if (!modules.length) return null
+  return (
+    <section className={styles.methods}>
+      <h3>{t('debug.eval.moduleCalls')}</h3>
+      {modules.map(({ module, methods }) => (
+        <details key={module} open>
+          <summary>
+            <PackageIcon size={16} />
+            <span>{module}</span>
+            <CaretRightIcon size={13} />
+          </summary>
+          <dl>
+            {methods.map(({ operation, count }) => (
+              <div key={operation}>
+                <dt>{operation}</dt>
+                <dd>
+                  <span aria-hidden="true">
+                    <i style={{ width: (count / peak) * 100 + '%' }} />
+                  </span>
+                  {count.toLocaleString(locale)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      ))}
+    </section>
+  )
+}
+
 function EvaluationRun({
   report,
   turnNumbers,
@@ -291,15 +346,8 @@ function EvaluationRun({
   turnNumbers: ReadonlyMap<number, number>
   onInspect: (sequence: number) => void
 }): ReactElement {
-  const { metrics, findings } = report
-  const cells: readonly Metric[] = [
-    'cacheTokenRate',
-    'cacheRequestRate',
-    'toolCalls',
-    'toolFailures',
-  ]
-
-  const { t, locale } = useI18n()
+  const { findings } = report
+  const { t } = useI18n()
   const download = (): void =>
     downloadTextFile(
       `velaros-evaluation-${report.runId}.json`,
@@ -308,148 +356,120 @@ function EvaluationRun({
     )
   return (
     <>
-      <div className={styles.modelLine}>
-        <strong title={report.runId}>{models(report)}</strong>
-        <IconButton size="icon-sm" label={t('debug.eval.export')} onClick={download}>
-          <ExportIcon size={16} />
-        </IconButton>
-      </div>
-      <dl className={styles.metrics}>
-        {cells.map((key) => (
-          <div key={key} data-attention={key === 'toolFailures' && metrics.toolFailures > 0}>
-            <dt>{t(MetricLabels[key])}</dt>
-            <dd>{formatMetric(key, metrics[key], locale)}</dd>
-            {key.endsWith('Rate') && isNumber(metrics[key]) && (
-              <progress aria-hidden="true" value={metrics[key] ?? 0} max={1} />
-            )}
-          </div>
-        ))}
-      </dl>
-      <dl className={styles.usage}>
-        <div>
-          <dt>{t('debug.input')}</dt>
-          <dd>
-            {metrics.usageReported ? formatMetric('inputTokens', metrics.inputTokens, locale) : '—'}
-          </dd>
+      <section className={styles.overview}>
+        <div className={styles.modelLine}>
+          <CpuIcon size={17} />
+          <strong title={models(report)}>{models(report)}</strong>
+          <IconButton size="icon-sm" label={t('debug.eval.export')} onClick={download}>
+            <ExportIcon size={16} />
+          </IconButton>
         </div>
-        <div>
-          <dt>{t('debug.output')}</dt>
-          <dd>
-            {metrics.usageReported
-              ? formatMetric('outputTokens', metrics.outputTokens, locale)
-              : '—'}
-          </dd>
-        </div>
-        <div>
-          <dt>{t('debug.modelTime')}</dt>
-          <dd>{formatMetric('modelTimeMs', metrics.modelTimeMs, locale)}</dd>
-        </div>
-      </dl>
+        <RunMetrics report={report} />
+      </section>
       {!report.coverage.usageComplete && (
         <p className={styles.warning}>{t('debug.eval.incompleteUsage')}</p>
       )}
-      <section className={styles.evidence}>
-        <h3>
-          {findings.length ? (
+      <ModuleMethods modules={report.moduleCalls} />
+      {!!findings.length && (
+        <section className={styles.evidence}>
+          <h3>
             <WarningCircleIcon size={16} weight="fill" />
-          ) : (
-            <CheckCircleIcon size={16} weight="fill" />
-          )}
-          {t('debug.eval.findings')}
-          <span>{findings.length}</span>
-        </h3>
-        {findings.map((finding, index) => (
-          <button
-            type="button"
-            className={styles.finding}
-            onClick={() => onInspect(finding.sequence)}
-            key={index}
-            title={t('debug.viewTurn')}
-          >
-            <strong>
-              {t(FindingLabels[finding.kind])} ·{' '}
-              {t('debug.turns.title', { turn: turnNumbers.get(finding.sequence)! })}
-              <ArrowRightIcon size={14} />
-            </strong>
-            <span>{finding.message}</span>
-            <code>
-              #{finding.sequence} · {finding.reference}
-            </code>
-          </button>
-        ))}
-        {isEmpty(findings) && <p className={styles.note}>{t('debug.eval.noFindings')}</p>}
-      </section>
-      <section className={styles.groups}>
-        {Dimensions.map(({ title, metrics: keys, icon: Icon, summary }) => (
-          <details key={title}>
-            <summary>
-              <Icon size={17} weight="duotone" />
-              {t(title)}
-              <span>
-                {summary === 'tokens' ? (
-                  metrics.usageReported ? (
-                    `${(metrics.inputTokens + metrics.outputTokens).toLocaleString(locale)} Token`
-                  ) : (
-                    '—'
-                  )
-                ) : (
-                  <>
-                    {summary === 'executionSuccessRate' && t('debug.scriptRate') + ' '}
-                    {formatMetric(summary, metrics[summary], locale)}
-                  </>
-                )}
-              </span>
-              <CaretRightIcon size={13} />
-            </summary>
-            <dl aria-label={t('debug.eval.metric')}>
-              {keys.map((key) => (
-                <div key={key}>
-                  <dt>{t(MetricLabels[key])}</dt>
-                  <dd>{formatMetric(key, metrics[key], locale)}</dd>
-                </div>
-              ))}
-            </dl>
-          </details>
-        ))}
-      </section>
-      <details className={styles.note}>
-        <summary>{t('debug.definitionsTitle')}</summary>
-        <p>{t('debug.eval.scope')}</p>
-        <p>{t('debug.eval.definitions')}</p>
-      </details>
+            {t('debug.eval.findings')}
+            <span>{findings.length}</span>
+          </h3>
+          {findings.map((finding, index) => (
+            <button
+              type="button"
+              className={styles.finding}
+              onClick={() => onInspect(finding.sequence)}
+              key={index}
+              title={t('debug.viewTurn')}
+            >
+              <strong>
+                {t(FindingLabels[finding.kind])} ·{' '}
+                {t('debug.turns.title', { turn: turnNumbers.get(finding.sequence)! })}
+                <ArrowRightIcon size={14} />
+              </strong>
+              {!!finding.message && finding.kind !== 'repeat' && finding.kind !== 'truncated' && (
+                <span>{finding.message}</span>
+              )}
+            </button>
+          ))}
+        </section>
+      )}
     </>
   )
 }
 
 const CompareMetrics = [
   'requests',
+  'modelTimeMs',
   'inputTokens',
   'outputTokens',
-  'cacheReadTokens',
   'cacheTokenRate',
-  'modelP95Ms',
-  'executionSuccessRate',
   'failedExecutions',
-  'toolCalls',
-  'toolFailures',
 ] as const
+
+function MoreStats({
+  report,
+  sessionId,
+  contextId,
+}: {
+  report: DebugEvaluationReport
+  sessionId: string
+  contextId: LooseOptional<string>
+}) {
+  const { t, locale } = useI18n()
+  const [open, setOpen] = useState(false)
+  return (
+    <section className={styles.groups}>
+      <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+        <summary>
+          <SlidersHorizontalIcon size={16} />
+          {t('debug.eval.moreStats')}
+          <CaretRightIcon size={13} />
+        </summary>
+        {Dimensions.map(({ title, metrics: keys }) => (
+          <div key={title} className={styles.methodGroup}>
+            <strong>{t(title)}</strong>
+            <dl>
+              {keys.map((key) => (
+                <div key={key}>
+                  <dt>{t(MetricLabels[key])}</dt>
+                  <dd>{formatMetric(key, report.metrics[key], locale)}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        ))}
+        {open && contextId && (
+          <TaskActivity key={contextId} sessionId={sessionId} contextId={contextId} />
+        )}
+      </details>
+    </section>
+  )
+}
 
 function EvaluationComparison({
   reports,
-  runNumbers,
+  owners,
   onSelect,
 }: {
   reports: readonly DebugEvaluationReport[]
-  runNumbers: ReadonlyMap<string, number>
+  owners: ReadonlyMap<DebugEvaluationReport, { key: string; number: number }>
   onSelect: (value: string) => void
 }): ReactElement {
   const { t, locale } = useI18n()
   return (
     <div className={styles.comparisons}>
       {reports.map((report) => (
-        <article key={report.runId}>
-          <button type="button" onClick={() => onSelect(report.runId)} title={report.runId}>
-            {t('debug.eval.run', { number: runNumbers.get(report.runId) ?? 0 })}
+        <article key={owners.get(report)!.key}>
+          <button
+            type="button"
+            onClick={() => onSelect(owners.get(report)!.key)}
+            title={report.runId}
+          >
+            {t('debug.eval.run', { number: owners.get(report)!.number })}
             <span>
               {report.coverage.usageComplete && report.coverage.omittedTurns === 0
                 ? t('debug.eval.compareComplete')
@@ -476,40 +496,34 @@ export function DebugEvaluationPanel({
   trace,
   selected,
   setSelected,
+  comparing,
   onInspect,
 }: {
   trace: ChatDebugTurnTrace
+  comparing: boolean
   selected: string
   setSelected: (value: string) => void
   onInspect: (sequence: number) => void
 }): ReactElement {
   const { t } = useI18n()
-  const [comparing, setComparing] = useState(false)
   const [model, setModel] = useState('')
   const [onlyIssues, setOnlyIssues] = useState(false)
-  const groups = useMemo(() => groupDebugRuns(trace.page?.turns ?? []), [trace.page])
-  const runs = useMemo(() => [...groups.keys()].reverse(), [groups])
-  const runId = groups.has(selected) ? selected : (runs[0] ?? '')
+  const { groups } = trace
+  const run = groups.get(selected)
   const turnNumbers = useMemo(
-    () => new Map(groups.get(runId)?.turns.map((turn) => [turn.sequence, turn.turn])),
-    [groups, runId]
+    () => new Map(run?.page.turns.map((turn) => [turn.sequence, turn.turn])),
+    [run]
   )
-  const reports = useMemo(() => {
-    const page = trace.page
-    if (!page || !runs.length) return []
-    return (comparing ? runs : [runId]).map((id) =>
-      buildDebugEvaluation({ ...page, turns: groups.get(id)!.turns }, id)
-    )
-  }, [trace.page, runs, groups, comparing, runId])
+  const { owners, reports, report } = useMemo(() => {
+    const rows = comparing ? [...groups.values()].reverse() : run ? [run] : []
+    const owners = new Map(rows.map((item) => [buildDebugEvaluation(item.page, item.runId), item]))
+    const reports = [...owners.keys()]
+    return { owners, reports, report: reports.find((item) => owners.get(item)?.key === selected) }
+  }, [groups, comparing, run, selected])
   const filtered = useMemo(
     () => filterDebugEvaluationReports(reports, { model, onlyIssues }),
     [reports, model, onlyIssues]
   )
-  const runNumbers = useMemo(
-    () => new Map([...groups].map(([id, run]) => [id, run.number])),
-    [groups]
-  )
-  const report = toNullable(reports.find((item) => item.runId === runId))
   const exportCsv = (): void =>
     downloadTextFile('velaros-evaluation-comparison.csv', buildDebugEvaluationCsv(filtered), {
       mimeType: 'text/csv;charset=utf-8',
@@ -521,39 +535,13 @@ export function DebugEvaluationPanel({
           {trace.error}
         </p>
       )}
-      {!comparing && (!runs.length || runId === runs[0]) && <AuxiliaryActivity page={trace.page} />}
       {report ? (
         <>
-          <div className={styles.selectors}>
-            <Select
-              size="sm"
-              aria-label={t('debug.eval.current')}
-              value={runId}
-              options={runs.map((value) => ({
-                value,
-                label: t('debug.eval.run', { number: runNumbers.get(value)! }),
-              }))}
-              onChange={(id) => {
-                setSelected(id)
-                setComparing(false)
-              }}
-            />
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-pressed={comparing}
-              onClick={() => setComparing(!comparing)}
-            >
-              <ChartBarIcon size={15} />
-              {t(comparing ? 'debug.runView' : 'debug.compare')}
-            </Button>
-          </div>
           {comparing ? (
             <>
               <div className={styles.filters}>
-                <Input
+                <SearchField
                   size="sm"
-                  type="search"
                   value={model}
                   placeholder={t('debug.eval.modelFilter')}
                   aria-label={t('debug.eval.modelFilter')}
@@ -568,35 +556,39 @@ export function DebugEvaluationPanel({
                   <ExportIcon size={16} />
                 </IconButton>
               </div>
-              <label className={styles.issueFilter}>
-                <input
-                  type="checkbox"
+              <div className={styles.issueFilter}>
+                <Checkbox
+                  id="debug-evaluation-issues"
+                  size="sm"
                   checked={onlyIssues}
-                  onChange={(event) => setOnlyIssues(event.target.checked)}
+                  onCheckedChange={setOnlyIssues}
                 />
-                {t('debug.eval.onlyIssues')} · {filtered.length} / {reports.length}
-              </label>
-              <p className={styles.note}>{t('debug.eval.compareScope')}</p>
+                <label htmlFor="debug-evaluation-issues">{t('debug.eval.onlyIssues')}</label>
+                <span>
+                  {filtered.length} / {reports.length}
+                </span>
+              </div>
               {isEmpty(filtered) ? (
                 <p className={styles.empty}>{t('debug.eval.noMatchingRuns')}</p>
               ) : (
-                <EvaluationComparison
-                  reports={filtered}
-                  runNumbers={runNumbers}
-                  onSelect={(id) => {
-                    setSelected(id)
-                    setComparing(false)
-                  }}
-                />
+                <EvaluationComparison reports={filtered} owners={owners} onSelect={setSelected} />
               )}
             </>
           ) : (
-            <EvaluationRun
-              key={report.runId}
-              report={report}
-              turnNumbers={turnNumbers}
-              onInspect={onInspect}
-            />
+            <>
+              <EvaluationRun
+                key={selected}
+                report={report}
+                turnNumbers={turnNumbers}
+                onInspect={onInspect}
+              />
+              <MoreStats
+                key={`stats-${selected}`}
+                report={report}
+                sessionId={trace.rootSessionId}
+                contextId={run?.latestInContext ? trace.page?.contextId : null}
+              />
+            </>
           )}
         </>
       ) : (

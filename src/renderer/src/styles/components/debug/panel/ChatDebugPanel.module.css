@@ -104,7 +104,6 @@ details[open] > .turnSummary > svg {
   width: 1px;
   background: var(--debug-line);
 }
-.turnCard:has(+ .runTitle)::before,
 .turnCard:last-child::before {
   display: none;
 }
@@ -193,48 +192,10 @@ details[open] > .turnSummary > svg {
   @apply font-semibold text-foreground;
 }
 
-.callRow {
-  @apply min-w-0 border-t pt-1;
-  border-color: color-mix(in srgb, var(--border) 50%, transparent);
-}
-
-.callSummary {
-  @apply flex flex-wrap items-baseline justify-between gap-2 text-[11px];
-}
-
-.callName {
-  @apply min-w-0 break-words font-mono text-foreground;
-}
-
-.callMeta {
-  @apply shrink-0 text-muted-foreground;
-}
-
-.callMeta[data-status="failed"],
-.callMeta[data-status="cancelled"] {
-  color: var(--status-red);
-}
-
-.callBody {
-  @apply flex min-w-0 flex-col gap-1 pt-1;
-}
-
 .agentLink {
   @apply self-start;
 }
 
-.runTitle {
-  display: flex;
-  gap: 9px;
-  align-items: center;
-  color: var(--muted-foreground);
-  font-size: 11px;
-  font-weight: 550;
-  padding: 6px 0 2px;
-}
-.runTitle::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--debug-line);
+.rawTitle {
+  @apply cursor-pointer py-1 text-xs font-medium text-foreground;
 }

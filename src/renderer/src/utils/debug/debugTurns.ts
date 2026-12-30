@@ -32,16 +32,20 @@ export function debugTraceBranchOptions(
   selected: Nullable<string>,
   t: I18nContextValue['t']
 ): Array<{ value: string; label: string }> {
-  const options = branches.map((branch, index) => ({
-    value: branch.sessionId,
-    label:
-      formatWorkerTaskTitle(branch.title ?? '') ||
-      t(`debug.turns.branch.${branch.kind}`, { number: index + 1 }),
-  }))
+  const counts = { agent: 0, search: 0, context: 0 }
+  const options = branches.map((branch) => {
+    const number = ++counts[branch.kind]
+    return {
+      value: branch.sessionId,
+      label:
+        formatWorkerTaskTitle(branch.title ?? '') ||
+        t(`debug.turns.branch.${branch.kind}`, { number }),
+    }
+  })
   if (selected && !options.some((option) => option.value === selected))
     options.push({
       value: selected,
-      label: t('debug.turns.branch.agent', { number: options.length + 1 }),
+      label: t('debug.turns.branch.agent', { number: counts.agent + 1 }),
     })
   return options
 }
@@ -114,7 +118,7 @@ export function debugTurnTone(turn: ChatDebugTurn): ChatTraceTone {
 }
 
 // 运行按首次请求编号，回合与评测用同一顺序，切换分区时编号不变。
-export function groupDebugRuns(turns: readonly ChatDebugTurn[]) {
+function groupDebugRuns(turns: readonly ChatDebugTurn[]) {
   const runs = new Map<string, { number: number; turns: ChatDebugTurn[] }>()
   for (const turn of turns) {
     const run = runs.get(turn.runId) ?? { number: runs.size + 1, turns: [] }
@@ -122,6 +126,40 @@ export function groupDebugRuns(turns: readonly ChatDebugTurn[]) {
     runs.set(turn.runId, run)
   }
   return runs
+}
+
+interface DebugRun {
+  key: string
+  runId: string
+  startedAt: Nullable<number>
+  number: number
+  page: ChatDebugTracePage
+  branch?: string
+  latestInContext: boolean
+}
+
+/** 序号和运行 ID 只在来源内比较。旧记录没有请求时间时沿用上下文创建顺序。 */
+export function debugRunTimeline(root: string, pages: readonly ChatDebugTracePage[]) {
+  const entries: DebugRun[] = []
+  for (const page of pages) {
+    const groups = groupDebugRuns(page.turns)
+    const context = page.contexts.find((item) => item.id === page.contextId)
+    for (const [runId, group] of groups) {
+      const date = group.turns[0]?.requestedAt
+      const time = date ? Date.parse(date) : Number.NaN
+      entries.push({
+        key: JSON.stringify([root, page.contextId, page.sessionId, runId]),
+        runId,
+        number: 0,
+        startedAt: Number.isFinite(time) ? time : (context?.createdAt ?? null),
+        branch: page.sessionId === root ? undefined : page.sessionId,
+        latestInContext: page.sessionId === root && group.number === groups.size,
+        page: { ...page, turns: group.turns },
+      })
+    }
+  }
+  entries.sort((a, b) => (a.startedAt ?? 0) - (b.startedAt ?? 0))
+  return new Map(entries.map((entry, index) => [entry.key, { ...entry, number: index + 1 }]))
 }
 
 /** 累计实际用量，缓存比例的分母只包括同时报告缓存读取量的请求。 */

@@ -210,6 +210,9 @@ class ChatService {
       branch: payload.branch,
       cursor: payload.cursor,
       detailSequence: payload.detailSequence,
+      recentBefore: payload.recentBefore,
+      auxiliaryOnly: payload.auxiliaryOnly,
+      methodsOnly: payload.methodsOnly,
     })
   }
 

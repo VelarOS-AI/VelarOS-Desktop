@@ -1,9 +1,11 @@
-import { useState, type ReactElement } from 'react'
+import { useMemo, useState, type ReactElement } from 'react'
 
 import { ArrowClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowClockwise'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
+import { ChartBarIcon } from '@phosphor-icons/react/dist/csr/ChartBar'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { debugTraceBranchOptions } from '@/utils/debug/debugTurns'
 import { Select } from '@velaros-ai/ui/primitives/forms/Select'
 import { ScrollArea } from '@velaros-ai/ui/primitives/layout/ScrollArea'
@@ -130,17 +132,41 @@ export function DebugModuleSections({
   collected,
 }: DebugModuleSectionsProps): ReactElement {
   const { t, locale } = useI18n()
-
+  const { groups, selected: selectedRun } = turnTrace
+  const scope = selectedRun
   const [focus, setFocus] = useState<Nullable<{ scope: string; sequence: number }>>(null)
-  const [selected, select] = useState<Nullable<{ scope: string; id: string }>>(null)
-  const scope = JSON.stringify([
-    turnTrace.rootSessionId,
-    turnTrace.page?.contextId,
-    turnTrace.branch,
-  ])
+  const [comparisonScope, setComparisonScope] = useState<Nullable<string>>(null)
+  const comparing = comparisonScope === turnTrace.rootSessionId && groups.size > 1
+  const runOptions = useMemo(() => {
+    const time = new Intl.DateTimeFormat(locale, {
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+    const labels = new Map(
+      debugTraceBranchOptions(turnTrace.branches, null, t).map((item) => [item.value, item.label])
+    )
+    return [...groups.values()].reverse().map((run) => ({
+      value: run.key,
+      label: [
+        t('debug.eval.run', { number: run.number }),
+        run.startedAt === null ? null : time.format(run.startedAt),
+        run.branch ? labels.get(run.branch) : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    }))
+  }, [groups, turnTrace.branches, locale, t])
+  const selectRun = (id: string) => {
+    turnTrace.selectRun(id)
+    setFocus(null)
+    setComparisonScope(null)
+  }
   const openTrace = activeModule === 'turns' || activeModule === 'evaluation'
   const badgeCounts: Record<DebugModuleId, number> = {
-    evaluation: new Set(turnTrace.page?.turns.map((turn) => turn.runId)).size,
+    evaluation: groups.size,
     turns: turnTrace.page?.turns.length ?? 0,
     ipc: collected.ipcEvents.length,
     console: collected.consoleEntries.length,
@@ -160,53 +186,41 @@ export function DebugModuleSections({
         activeTab={activeModule}
         onTabChange={(value) => {
           setFocus(null)
+          setComparisonScope(null)
           onActiveModuleChange(value)
         }}
       />
       {openTrace && (
         <div className={styles.traceControls}>
-          {turnTrace.contexts.length > 1 && (
-            <Select
-              size="xs"
-              aria-label={t('debug.turns.contextSelection')}
-              value={turnTrace.contextId ?? '__current__'}
-              options={[
-                { value: '__current__', label: t('debug.turns.contextCurrent') },
-                ...turnTrace.contexts
-                  .map((context, index) => ({
-                    value: context.id,
-                    label: t('debug.turns.contextEntry', {
-                      number: index + 1,
-                      time: new Intl.DateTimeFormat(locale, {
-                        month: '2-digit',
-                        day: '2-digit',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      }).format(context.createdAt),
-                    }),
-                  }))
-                  .reverse(),
-              ]}
-              onChange={(value) => {
-                setFocus(null)
-                turnTrace.setContextId(value === '__current__' ? null : value)
-              }}
-            />
+          {groups.size > 0 && !comparing && (
+            <div className={styles.runPicker}>
+              <label className="sr-only" htmlFor="debug-evaluation-run">
+                {t('debug.eval.current')}
+              </label>
+              <Select
+                id="debug-evaluation-run"
+                size="xs"
+                value={selectedRun}
+                options={runOptions}
+                onChange={selectRun}
+                disabled={groups.size < 2}
+              />
+            </div>
           )}
-          <Select
-            size="xs"
-            aria-label={t('debug.turns.branchRoot')}
-            value={turnTrace.branch ?? '__root__'}
-            options={[
-              { value: '__root__', label: t('debug.turns.branchRoot') },
-              ...debugTraceBranchOptions(turnTrace.branches, turnTrace.branch, t),
-            ]}
-            disabled={!turnTrace.branch && isEmpty(turnTrace.branches)}
-            onChange={(value) => {
-              setFocus(null)
-              turnTrace.setBranch(value === '__root__' ? null : value)
-            }}
-          />
+          {activeModule === 'evaluation' && groups.size > 1 && (
+            <Button
+              size="sm"
+              className={styles.compareButton}
+              variant="ghost"
+              aria-pressed={comparing}
+              aria-label={t(comparing ? 'debug.runView' : 'debug.compare')}
+              title={t(comparing ? 'debug.runView' : 'debug.compare')}
+              onClick={() => setComparisonScope(comparing ? null : turnTrace.rootSessionId)}
+            >
+              <ChartBarIcon size={15} />
+              <span>{t(comparing ? 'debug.runView' : 'debug.compare')}</span>
+            </Button>
+          )}
           <IconButton
             label={t('debug.turns.reload')}
             size="icon-sm"
@@ -227,10 +241,11 @@ export function DebugModuleSections({
           <div className={styles.tabPanel}>
             {activeModule === 'evaluation' ? (
               <DebugEvaluationPanel
-                key={scope}
+                key={turnTrace.rootSessionId}
                 trace={turnTrace}
-                selected={selected?.scope === scope ? selected.id : ''}
-                setSelected={(id) => select({ scope, id })}
+                selected={selectedRun}
+                comparing={comparing}
+                setSelected={selectRun}
                 onInspect={(sequence) => {
                   setFocus({ scope, sequence })
                   onActiveModuleChange('turns')
@@ -238,6 +253,7 @@ export function DebugModuleSections({
               />
             ) : activeModule === 'turns' ? (
               <ChatDebugTurns
+                key={scope}
                 trace={turnTrace}
                 focusSequence={focus?.scope === scope ? focus.sequence : null}
               />

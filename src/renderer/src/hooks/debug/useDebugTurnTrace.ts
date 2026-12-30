@@ -18,6 +18,7 @@ const RefreshIntervalMs = 1_500
 
 interface DebugTurnTraceInput {
   open: boolean
+  methodsOnly?: boolean
   sessionId: string
   contextId: Nullable<string>
   /** 读哪条支线；null 是根会话。 */
@@ -27,11 +28,12 @@ interface DebugTurnTraceInput {
 }
 
 /**
- * 调试面板「回合」分区的数据：面板打开、换会话或换支线时整页读；之后 revision 每变一次排一次增量重读
- * （只读最后一个回合及之后的），两次之间至少隔 RefreshIntervalMs。晚到的旧结果按代次丢掉。
+ * 调试面板「回合」分区的数据：面板打开、换会话或换支线时先读最近回合，再分批读取历史；之后 revision 每变一次排一次增量重读
+ * （从最早未结束的回合或最后一回合开始），两次之间至少隔 RefreshIntervalMs。晚到的旧结果按代次丢掉。
  */
 export function useDebugTurnTrace({
   open,
+  methodsOnly = false,
   sessionId,
   contextId,
   branch,
@@ -66,7 +68,7 @@ export function useDebugTurnTrace({
   const currentQuery = useRef(queryKey)
   currentQuery.current = queryKey
   const lastLoadAt = useRef(0)
-  // 已经读到的运行进度：整页读时记下当时的 revision，没变过就不排增量重读
+  // 已经读到的运行进度：首次读取时记下当时的 revision，没变过就不排增量重读
   const latestRevision = useRef(revision)
   latestRevision.current = revision
   const coveredRevision = useRef(revision)
@@ -78,10 +80,11 @@ export function useDebugTurnTrace({
       lastLoadAt.current = Date.now()
       setLoading(true)
       try {
-        const request: ChatDebugTraceRequest = { sessionId }
+        const request: ChatDebugTraceRequest = { sessionId, methodsOnly }
         if (contextId) request.contextId = contextId
         if (branch) request.branch = branch
         if (isNotNull(cursor)) request.cursor = cursor
+        else request.recentBefore = 0
         const result = await rendererIpc.chat.getDebugTrace(request)
         if (generation.current !== id || currentQuery.current !== queryKey) return
         if (!result.ok) throw new AppError('UNAVAILABLE', result.error.message)
@@ -98,6 +101,41 @@ export function useDebugTurnTrace({
           ),
         }))
         setError(null)
+        // 先展示最近回合，再分批补齐更早记录，详情和控制请求可在两批之间进入。
+        let batch = result.data
+        while (batch.omitted && batch.contextId && batch.turns[0] && request.recentBefore === 0) {
+          const before = batch.turns[0].sequence
+          const history = await rendererIpc.chat.getDebugTrace({
+            ...request,
+            contextId: batch.contextId,
+            recentBefore: before,
+          })
+          if (generation.current !== id || currentQuery.current !== queryKey) return
+          if (!history.ok) throw new AppError('UNAVAILABLE', history.error.message)
+          const older = history.data
+          const last = older.turns.at(-1)
+          if (
+            older.contextId !== batch.contextId ||
+            older.sessionId !== batch.sessionId ||
+            !last ||
+            last.sequence >= before
+          )
+            break
+          setPage((current) =>
+            current &&
+            current.contextId === older.contextId &&
+            current.sessionId === older.sessionId &&
+            current.turns[0]?.sequence === before
+              ? { ...current, omitted: older.omitted, turns: [...older.turns, ...current.turns] }
+              : current
+          )
+          setCatalog((current) =>
+            current.sessionId === sessionId && current.contextId === older.contextId
+              ? { ...current, branches: mergeDebugTraceBranches(current.branches, older) }
+              : current
+          )
+          batch = older
+        }
       } catch (failure) {
         if (generation.current === id && currentQuery.current === queryKey)
           setError(AppError.getMessage(failure))
@@ -105,7 +143,7 @@ export function useDebugTurnTrace({
         if (generation.current === id && currentQuery.current === queryKey) setLoading(false)
       }
     },
-    [sessionId, contextId, branch, queryKey]
+    [sessionId, contextId, branch, queryKey, methodsOnly]
   )
 
   useEffect(() => {
@@ -121,7 +159,8 @@ export function useDebugTurnTrace({
   }, [open, load])
 
   useEffect(() => {
-    if (!open || coveredRevision.current === revision) return
+    // 慢查询完成前合并连续事件，避免新请求不断作废尚未显示的首屏。
+    if (!open || loading || coveredRevision.current === revision) return
     const wait = Math.max(0, lastLoadAt.current + RefreshIntervalMs - Date.now())
     const timer = timers.after(
       wait,
@@ -134,7 +173,7 @@ export function useDebugTurnTrace({
     return () => {
       timer.cancel()
     }
-  }, [open, revision, load, timers])
+  }, [open, loading, revision, load, timers])
 
   const reload = useCallback(() => void load(false), [load])
   const visiblePage =

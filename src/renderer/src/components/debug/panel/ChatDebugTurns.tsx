@@ -1,16 +1,15 @@
-import { Fragment, memo, useMemo, useState, useEffect, useRef } from 'react'
+import { memo, useMemo, useState, useEffect, useRef } from 'react'
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight'
-import type { ChatDebugContext, ChatDebugTracePage, ChatDebugTurn } from '@velaros/ipc'
+import type { ChatDebugTurn } from '@velaros/ipc'
 import type { ReactElement } from 'react'
 
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 import { isEmpty } from '@velaros-ai/velaros/core'
 
+import type { useDebugRuns } from '@/hooks/debug/useDebugRuns'
 import { useDebugTurnDetail } from '@/hooks/debug/useDebugTurnDetail'
 import { useI18n } from '@/i18n/core/I18nContext'
 import {
-  type DebugTraceBranch,
-  groupDebugRuns,
   debugTraceTotals,
   debugTurnTone,
   formatDebugCache,
@@ -23,19 +22,7 @@ import { ChatDebugTurnBody } from './ChatDebugTurnBody'
 
 import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 
-export interface ChatDebugTurnTrace {
-  rootSessionId: string
-  contextId: Nullable<string>
-  contexts: readonly ChatDebugContext[]
-  setContextId: (contextId: Nullable<string>) => void
-  page: Nullable<ChatDebugTracePage>
-  branches: DebugTraceBranch[]
-  loading: boolean
-  error: Nullable<string>
-  reload: () => void
-  branch: Nullable<string>
-  setBranch: (branch: Nullable<string>) => void
-}
+export type ChatDebugTurnTrace = ReturnType<typeof useDebugRuns>
 
 interface ChatDebugTurnsProps {
   trace: ChatDebugTurnTrace
@@ -48,15 +35,7 @@ function TurnBadges({ turn }: { turn: ChatDebugTurn }): ReactElement {
     (execution) => execution.status === 'failed' || execution.status === 'cancelled'
   ).length
   const blocked = turn.completions.filter((completion) => !completion.completed).length
-  const failedCalls = turn.executions.reduce(
-    (count, job) =>
-      job.collection === 'reused' || job.collection === 'paused'
-        ? count
-        : count + job.calls.filter((call) => call.status === 'failed').length,
-    0
-  )
   const badges = [
-    failedCalls > 0 && { label: t('debug.failedCalls', { count: failedCalls }), tone: 'error' },
     turn.response === 'rejected' && {
       label:
         turn.finish === 'length'
@@ -78,7 +57,6 @@ function TurnBadges({ turn }: { turn: ChatDebugTurn }): ReactElement {
       label: t('debug.turns.badges.completed'),
       tone: 'success',
     },
-    !isEmpty(turn.gaps) && { label: t('debug.turns.badges.gaps'), tone: 'warning' },
   ].filter((badge): badge is { label: string; tone: string } => !!badge)
   if (isEmpty(badges)) return <></>
   return (
@@ -153,6 +131,7 @@ const TurnItem = memo(function TurnItem({
             contextId={contextId}
             branch={branch}
             sequence={turn.sequence}
+            response={turn.response}
             onOpenBranch={onOpenBranch}
           />
         )}
@@ -166,16 +145,25 @@ function LoadedTurnBody({
   contextId,
   branch,
   sequence,
+  response,
   onOpenBranch,
 }: {
   rootSessionId: string
   contextId: string
   branch: Nullable<string>
   sequence: number
+  response: ChatDebugTurn['response']
   onOpenBranch: (sessionId: string) => void
 }): ReactElement {
   const { t } = useI18n()
-  const { turn, error } = useDebugTurnDetail(rootSessionId, contextId, branch, sequence)
+  const { turn, error } = useDebugTurnDetail(
+    rootSessionId,
+    contextId,
+    branch,
+    sequence,
+    response,
+    true
+  )
   return (
     <div className={styles.turnBody}>
       {turn ? (
@@ -187,12 +175,11 @@ function LoadedTurnBody({
   )
 }
 
-/** 完整显示会话或支线的每次模型请求，最新回合在最上面。 */
+/** 显示所选运行的每次模型请求，最新回合在最上面。 */
 export function ChatDebugTurns({ trace, focusSequence }: ChatDebugTurnsProps): ReactElement {
   const { t, locale } = useI18n()
   const { page, loading, error, branch, setBranch } = trace
   const turns = useMemo(() => [...(page?.turns ?? [])].reverse(), [page])
-  const runs = useMemo(() => groupDebugRuns(page?.turns ?? []), [page])
   const totals = useMemo(() => debugTraceTotals(page?.turns ?? []), [page])
   const tokens = (value: number): string => formatExactNumber(locale, value)
 
@@ -240,25 +227,19 @@ export function ChatDebugTurns({ trace, focusSequence }: ChatDebugTurnsProps): R
           {loading ? '…' : t('debug.turns.empty')}
         </Paragraph>
       ) : (
-        turns.map((turn, index) => (
-          <Fragment key={`${page!.contextId}:${page!.sessionId}:${turn.turnId}`}>
-            {turns[index - 1]?.runId !== turn.runId && (
-              <h3 className={styles.runTitle} title={turn.runId}>
-                {t('debug.eval.run', { number: runs.get(turn.runId)!.number })}
-              </h3>
-            )}
-            <TurnItem
-              turn={turn}
-              focused={focusSequence === turn.sequence}
-              rootSessionId={trace.rootSessionId}
-              contextId={page!.contextId!}
-              branch={branch}
-              onOpenBranch={setBranch}
-            />
-          </Fragment>
+        turns.map((turn) => (
+          <TurnItem
+            key={turn.turnId}
+            turn={turn}
+            focused={focusSequence === turn.sequence}
+            rootSessionId={trace.rootSessionId}
+            contextId={page!.contextId!}
+            branch={branch}
+            onOpenBranch={setBranch}
+          />
         ))
       )}
-      {!!page?.omitted && (
+      {!loading && !!page?.omitted && (
         <Paragraph spacing="none" className={styles.empty}>
           {t('debug.turns.omitted', { count: page.omitted })}
         </Paragraph>

@@ -1375,6 +1375,16 @@ test('Person and Node path changes preserve visible handoff with fresh private e
   for (const [index, context] of current.contexts.entries()) {
     const historical = await cold.debugTrace('session', { contextId: context.id })
     assert.equal(historical.contextId, context.id)
+    const recent = await cold.debugTrace('session', {
+      contextId: context.id,
+      recentBefore: 0,
+      methodsOnly: true,
+    })
+    assert.deepEqual(
+      recent.turns.map((turn) => turn.runId),
+      historical.turns.slice(-8).map((turn) => turn.runId)
+    )
+    assert.ok(recent.turns.every((turn) => Number.isFinite(Date.parse(turn.requestedAt))))
     const details = await Promise.all(
       historical.turns.map((turn) =>
         cold.debugTrace('session', {
@@ -3895,7 +3905,7 @@ for (const operation of ['status', 'pending', 'notes', 'trace']) {
           },
         },
         trace: async (query) => {
-          if (query?.fullContent) await inspect()
+          if (query?.limit) await inspect()
           return { branches: [], turns: [], nextAfter: null }
         },
         close: async () => {
@@ -5424,6 +5434,46 @@ test('Desktop project routing edits and undoes a sibling root without changing c
   assert.equal(f.events.at(-1).payload.kind, 'done')
 })
 
+test('Desktop live debug requests open while the model is streaming and follow their original dispatch', {
+  timeout: 30000,
+}, async (t) => {
+  const entered = Promise.withResolvers()
+  const finish = Promise.withResolvers()
+  const f = await fixture(t, async function* (frame) {
+    entered.resolve(frame)
+    await finish.promise
+    yield { type: 'text', text: done(frame, 'Live reply') }
+    yield { type: 'finish', reason: 'stop' }
+  })
+  const run = f.runtime
+    .resolve('session')
+    .submit({ ...request(f.workspace, 'live-proof'), captureDebugRequest: true })
+  await run.accepted
+  const frame = await entered.promise
+  let sequence
+  try {
+    const summary = await f.runtime.debugTrace('session', { recentBefore: 0 })
+    sequence = summary.turns.at(-1).sequence
+    assert.equal(summary.auxiliary, undefined)
+    assert.equal(summary.turns.at(-1).detail.rawRequest, undefined)
+    const live = await f.runtime.debugTrace('session', { detailSequence: sequence })
+    const detail = live.turns[0].detail
+    assert.equal(JSON.parse(detail.rawRequest).system, frame.instructions)
+    assert.match(detail.rawRequest, /live-proof/)
+    assert.equal(detail.response, '')
+    assert.deepEqual(live.turns[0].gaps, [])
+  } finally {
+    finish.resolve()
+  }
+  await run.completed
+  const final = await f.runtime.debugTrace('session', { detailSequence: sequence })
+  assert.match(final.turns[0].detail.response, /Live reply/)
+  assert.match(final.turns[0].detail.rawRequest, /live-proof/)
+  const stats = await f.runtime.debugTrace('session', { auxiliaryOnly: true })
+  assert.deepEqual(stats.turns, [])
+  assert.notEqual(stats.auxiliary, undefined)
+})
+
 test('Desktop historical instruction manifest is bound to the persisted request', {
   timeout: 30000,
 }, async (t) => {
@@ -5439,6 +5489,7 @@ test('Desktop historical instruction manifest is bound to the persisted request'
   const detail = await f.runtime.debugTrace('session', {
     detailSequence: summary.turns[0].sequence,
   })
+  assert.equal(detail.turns[0].detail.rawRequest, undefined)
   const manifest = detail.turns[0].detail.instructionManifest
   assert.ok(manifest, 'persisted request must resolve its own instruction manifest')
   assert.ok(JSON.parse(manifest))

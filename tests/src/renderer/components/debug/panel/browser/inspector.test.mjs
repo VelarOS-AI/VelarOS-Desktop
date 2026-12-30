@@ -36,16 +36,90 @@ test('debug inspector follows evidence to a single lazy turn and keeps log filte
           JSON.stringify(overflow)
         )
       }
-      await text('工具调用失败 · 第 2 回合').waitFor({ timeout: 6000 })
+      await text('回复被拒 · 第 2 回合').waitFor({ timeout: 6000 })
       const capture = async (name) => {
         if (process.env.DEBUG_INSPECTOR_PREVIEW)
           await page
             .locator('aside')
             .screenshot({ path: process.env.DEBUG_INSPECTOR_PREVIEW + '/' + name + '.png' })
       }
+      await text('模块方法调用次数').waitFor()
+      await text('输入 Token 缓存命中率').waitFor()
+      assert.equal(await page.getByText('工具调用失败').count(), 0)
+      assert.equal(await page.getByText('请求缓存命中率').count(), 0)
+      await text('velaros:browser').waitFor()
+      assert.equal(await text('exec 派发').count(), 0)
+      assert.equal(await page.getByText('No reason was recorded.', { exact: false }).count(), 0)
       await capture('evaluation-local')
+      await page.evaluate(() => window.inspector.setWidth(560))
+      await page.waitForFunction(() => document.querySelector('aside').clientWidth > 550)
+      await page.evaluate(() => window.inspector.setExtra(true))
+      await text('55,420,736').waitFor({ timeout: 3000 })
+      const picker = page.locator('#debug-evaluation-run')
+      await picker.filter({ hasText: '第 4 次运行' }).waitFor({ timeout: 4000 })
+      await capture('evaluation-wide')
+      assert.equal(await page.locator('aside [data-slot="select-trigger"]').count(), 1)
+      await picker.click()
+      const options = page.getByRole('option')
+      await options.nth(3).waitFor({ timeout: 3000 })
+      assert.deepEqual(
+        (await options.allTextContents()).map((text) => text.slice(0, 6)),
+        ['第 4 次运', '第 3 次运', '第 2 次运', '第 1 次运']
+      )
+      if (process.env.DEBUG_INSPECTOR_PREVIEW) {
+        await page.mouse.move(520, 420)
+        await page.evaluate(() =>
+          Promise.all(
+            document
+              .getAnimations()
+              .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+              .map((a) => a.finished.catch(() => {}))
+          )
+        )
+        await page.screenshot({
+          path: process.env.DEBUG_INSPECTOR_PREVIEW + '/scope.png',
+          clip: { x: 0, y: 0, width: 560, height: 700 },
+          animations: 'disabled',
+        })
+      }
+      await options.nth(3).click()
+      await text('older/model').waitFor({ timeout: 3000 })
+      await tab('turns').click()
+      assert.equal(await panel.locator('article').count(), 1)
+      await panel.locator('article summary').click()
+      await text('old-proof').waitFor({ timeout: 3000 })
+      await picker.click()
+      await options.nth(2).click()
+      await panel.locator('article summary').click()
+      await text('raw-reply-proof').waitFor({ timeout: 3000 })
+      assert.equal(await page.evaluate(() => window.inspector.requests.at(-1).branch), 'child')
+      await picker.click()
+      await options.nth(0).click()
+      await panel.locator('article summary').first().click()
+      await text('raw-reply-proof').waitFor({ timeout: 3000 })
+      assert.equal(await page.evaluate(() => window.inspector.requests.at(-1).contextId), 'beta')
+      await tab('evaluation').click()
+      await page.evaluate(() => {
+        window.inspector.requests.length = 0
+        window.inspector.setExtra(false)
+      })
+      await fit()
+      await text('velaros:browser').click()
+      assert.equal(await text('open').isVisible(), false)
+      await text('velaros:browser').click()
+      await text('open').waitFor()
+      await page.evaluate(() => window.inspector.setWidth(360))
       await fit()
       assert.equal(await page.evaluate(() => window.inspector.requests.length), 0)
+      await text('更多统计').click()
+      await panel
+        .locator('summary')
+        .filter({ hasText: '辅助模型 · 当前任务' })
+        .waitFor({ timeout: 4000 })
+      assert.deepEqual(await page.evaluate(() => window.inspector.requests), [
+        { sessionId: 'local', contextId: 'current', auxiliaryOnly: true },
+      ])
+      await text('更多统计').click()
       await button('运行对比').click()
       await page.getByRole('checkbox').check()
       assert.equal(await panel.locator('article').count(), 1)
@@ -53,17 +127,27 @@ test('debug inspector follows evidence to a single lazy turn and keeps log filte
       await text('没有符合当前筛选条件的运行。').waitFor()
       await page.getByRole('searchbox').fill('')
       await panel.locator('article button').click()
-      await text('工具调用失败 · 第 2 回合').click()
+      await text('回复被拒 · 第 2 回合').click()
       await text('Local detail 5').waitFor({ timeout: 4000 })
+      await text('raw-reply-proof').waitFor()
+      assert.equal(await text('hidden gap').count(), 0)
+      assert.equal(await page.getByText('请求正文不重复归档').count(), 0)
+      await text('模型请求原文').click()
+      await panel.locator('pre').filter({ hasText: 'request-proof' }).waitFor()
+      await text('模型请求原文').click()
       assert.deepEqual(
-        await page.evaluate(() => window.inspector.requests.map((item) => item.detailSequence)),
+        await page.evaluate(() =>
+          window.inspector.requests
+            .filter((item) => !item.auxiliaryOnly)
+            .map((item) => item.detailSequence)
+        ),
         [5]
       )
       await fit()
       await panel.locator('details[open]>summary').first().click()
       await tab('evaluation').click()
       await tab('turns').click()
-      assert.equal(await panel.locator('h3').count(), 2)
+      assert.equal(await panel.locator('article').count(), 4)
       await capture('turns-local')
       await tab('turns').press('ArrowRight')
       await page.locator('#debug-tabpanel-ipc').waitFor()
@@ -83,6 +167,7 @@ test('debug inspector follows evidence to a single lazy turn and keeps log filte
         window.inspector.setExtra(true)
       })
       await button('Compare runs').waitFor()
+      await picker.filter({ hasText: 'Run 4' }).waitFor({ timeout: 4000 })
       await capture('narrow-local')
       await fit()
       await button('Compare runs').click()

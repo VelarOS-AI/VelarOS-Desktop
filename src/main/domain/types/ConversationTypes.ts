@@ -158,6 +158,8 @@ export interface ConversationControlHandle {
     Partial<Pick<VelarosSession, 'taskLedger'>>
   /** 按页读这个会话（或它的一条支线）的模型回合追踪，不唤醒模型；给调试面板用。 */
   trace(query?: ActTraceQuery): Promise<ActTracePage>
+  /** 只读本上下文已授权的模型请求目录，定位调试面板首屏。 */
+  requestSequences?(branch?: string): Promise<readonly number[]>
   traceBranches(): Promise<ActTracePage['branches']>
   close(): Promise<void>
 }

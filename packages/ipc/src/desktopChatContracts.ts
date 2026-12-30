@@ -31,6 +31,8 @@ export interface ChatSendRequest {
   model?: string
   /** 禁止对本轮主模型的显式 provider/model 做默认回退。 */
   requireExactModel?: boolean
+  /** 仅在开启调试时，按本次派发身份在本机内存保留请求。 */
+  captureDebugRequest?: boolean
   /** Composer 思考力度 5 档（low/medium/high/xhigh/max）；模型不支持的档由 Platform 退到它支持的最高档。 */
   reasoningLevel?: ReasoningLevel
   executionModes?: ExecutionModeId[]
@@ -135,6 +137,12 @@ export interface ChatDebugTraceRequest {
   contextId?: string
   branch?: string
   cursor?: ChatDebugTraceCursor
+  /** 仅调试面板倒序分批读取。0 从最新开始，其余值为不包含的上一页首序号。 */
+  recentBefore?: number
+  /** 仅展开更多统计时读取跨支线的辅助请求，不重复读取回合。 */
+  auxiliaryOnly?: boolean
+  /** 面板只统计模块方法，不读取调用入参、结果和进程输出。 */
+  methodsOnly?: boolean
   /** 按请求序号读取单回合完整正文；省略时只返回有界摘要。 */
   detailSequence?: number
 }
@@ -191,6 +199,8 @@ export interface ChatDebugAgent {
 export interface ChatDebugTurn {
   turnId: string
   runId: string
+  /** 原始请求归档时间，旧记录可能缺失。 */
+  requestedAt?: string
   /** 从 1 起的回合号。 */
   turn: number
   repair: number
@@ -278,6 +288,8 @@ export interface ChatDebugTracePage {
 /** 一个回合的请求元数据、指令来源、模型回复原文与协议判定。 */
 export interface ChatDebugTurnDetail {
   request: Nullable<ActRequestSummary>
+  /** 仅按需交付实际模型输入，不包含连接配置。 */
+  rawRequest?: string
   /** 请求直接引用的来源清单；缺失时为空，不用当前配置补造。 */
   instructionManifest: string
   response: string

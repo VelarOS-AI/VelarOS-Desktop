@@ -104,6 +104,7 @@ import type { ProductAnalyticsMetricsApi } from '../state/ProductAnalyticsMetric
 import { type BuiltinFeatureAccess, whileFeatureEnabled } from './BuiltinFeatureAccess'
 import type { ComputerControl } from './ComputerControl'
 import { ConversationAnalytics } from './ConversationAnalytics'
+import { DebugModelRequests } from './DebugModelRequests'
 import { readAuxiliaryEvaluation, readDebugTrace } from './ConversationDebugTrace'
 import { pendingSnapshot } from './ConversationPendingSnapshot'
 import { ConversationMediaBatch } from './ConversationMediaBatch'
@@ -248,6 +249,7 @@ export interface ConversationRuntimeApi {
 
 /** 将 Desktop 会话控制面接到 Platform；持久上下文和实际执行全部归 Runtime。 */
 export class ConversationRuntime implements ConversationRuntimeApi {
+  private readonly debugRequests = new DebugModelRequests()
   private readonly consolidation = createMemoryConsolidation()
   private readonly workspace: WorkspaceSession
   private readonly lifecycle = new ConversationLifecycle<ActiveConversationRun>()
@@ -474,17 +476,28 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     return this.withSessionHandle(
       sessionId,
       async (handle, selected) => ({
-        ...(await readDebugTrace((query) => handle.trace(query), sessionId, {
-          branch: input.branch,
-          detailSequence: input.detailSequence,
-          after:
-            input.cursor && input.cursor.contextId === selected.context?.id
-              ? input.cursor.sequence
-              : undefined,
-        })),
-        auxiliary: isUndefined(input.detailSequence)
-          ? await readAuxiliaryEvaluation(handle.session)
-          : undefined,
+        // 任务账本需遍历主会话及所有支线，列表刷新和单回合详情都不读取它。
+        ...(input.auxiliaryOnly
+          ? {
+              sessionId,
+              branches: [],
+              turns: [],
+              omitted: 0,
+              fullContent: false,
+              auxiliary: await readAuxiliaryEvaluation(handle.session),
+            }
+          : await readDebugTrace((query) => handle.trace(query), sessionId, {
+              branch: input.branch,
+              detailSequence: input.detailSequence,
+              recentBefore: input.recentBefore,
+              methodsOnly: input.methodsOnly,
+              requestSequences: handle.requestSequences,
+              requestBody: (id) => this.debugRequests.read(sessionId, selected.context!.id, id),
+              after:
+                input.cursor && input.cursor.contextId === selected.context?.id
+                  ? input.cursor.sequence
+                  : undefined,
+            })),
         contextId: selected.context!.id,
         contexts: selected.contexts,
       }),
@@ -635,6 +648,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       authorization.assertCurrent()
       await this.taskHistory.invalidate(this.storage.path(sessionId))
       await this.storage.delete(sessionId)
+      this.debugRequests.clear(sessionId)
       this.options.computer?.forgetSession(sessionId)
       authorization.assertCurrent()
     })
@@ -661,6 +675,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       await this.consolidation.close()
       await Promise.allSettled([this.cancelAll(), this.lifecycle.drain()])
       await Promise.all([...this.postprocessing.keys()].map((id) => this.stopPostprocessing(id)))
+      this.debugRequests.clear()
       this.notebookListeners.clear()
       this.settledListeners.clear()
       this.outcomeListeners.clear()
@@ -1242,6 +1257,9 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       const taskAccess = this.options.featureAccess
       run.handle = await openWorkspace({
         ...configuration,
+        model: request.captureDebugRequest
+          ? this.debugRequests.wrap(configuration.model, request.sessionId, selected.context.id)
+          : configuration.model,
         environmentTask: !input.origin && !sink.unattended ? input.text : undefined,
         taskEntry: { goal: request.executionModes?.includes('goal'), files: !!input.files?.length },
         canAnswer:

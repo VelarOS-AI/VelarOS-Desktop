@@ -116,6 +116,24 @@ import {
 } from './ConversationMediaModule'
 import { conversationVisualizationWorkflow } from './ConversationVisualizationWorkflow'
 
+async function requestSequences(
+  storage: ContextStorage,
+  root: string,
+  branches: ConversationControlHandle['traceBranches'],
+  branch?: string
+): Promise<readonly number[]> {
+  if (
+    branch &&
+    branch !== root &&
+    !(await branches()).some((item) => item.sessionId === branch && item.rootSessionId === root)
+  )
+    throw userFacingError('PERMISSION', '支线不属于当前会话', {
+      key: 'errors.conversation.contextUnavailable',
+    })
+  const snapshot = await storage.selectSnapshot(branch ?? root, [{ title: 'model-request' }])
+  return snapshot?.records.map((record) => record.sequence) ?? []
+}
+
 /** 工作区装配依赖；无扩展的宿主不需要产品能力服务。 */
 export interface WorkspaceSessionOptions extends ConversationContextDependencies {
   featureOperationRunner?: ConversationOperationRunner
@@ -941,6 +959,13 @@ export class WorkspaceSession {
         },
         trace: (query) => owner.trace(options.sessionId, query),
         traceBranches: () => owner.traceBranches(options.sessionId),
+        requestSequences: (branch) =>
+          requestSequences(
+            storage!,
+            options.sessionId,
+            () => owner.traceBranches(options.sessionId),
+            branch
+          ),
         lastContextCompaction: async () => {
           const snapshot = await storage!.selectSnapshot(options.sessionId, [
             {
@@ -989,6 +1014,8 @@ export class WorkspaceSession {
         session: owner,
         trace: (query) => owner.trace(query),
         traceBranches: () => owner.traceBranches(),
+        requestSequences: (branch) =>
+          requestSequences(storage, options.sessionId, () => owner.traceBranches(), branch),
         close: () => owner.close(),
       }
     } catch (error) {

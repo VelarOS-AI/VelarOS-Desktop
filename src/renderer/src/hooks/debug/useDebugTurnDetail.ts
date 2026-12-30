@@ -11,7 +11,9 @@ export function useDebugTurnDetail(
   sessionId: string,
   contextId: string,
   branch: Nullable<string>,
-  sequence: number
+  sequence: number,
+  response?: ChatDebugTurn['response'],
+  methodsOnly = false
 ): {
   turn: Nullable<ChatDebugTurn>
   error: Nullable<string>
@@ -29,6 +31,7 @@ export function useDebugTurnDetail(
           contextId,
           branch: toOptional(branch),
           detailSequence: sequence,
+          methodsOnly,
         })
         if (!active) return
         if (!result.ok) throw new AppError('UNAVAILABLE', result.error.message)
@@ -42,6 +45,6 @@ export function useDebugTurnDetail(
     return () => {
       active = false
     }
-  }, [sessionId, contextId, branch, sequence])
+  }, [sessionId, contextId, branch, sequence, response, methodsOnly])
   return { turn, error }
 }

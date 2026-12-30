@@ -5,6 +5,7 @@ import type { ChatDebugTracePage, ChatDebugTurn } from '@velaros/ipc'
 
 import { translateMessage } from '../../../../../src/renderer/src/i18n/core/i18n.shared'
 import {
+  debugRunTimeline,
   debugTraceBranchOptions,
   debugTraceRefreshCursor,
   debugTraceTotals,
@@ -48,7 +49,7 @@ void test('branch task titles survive branch selection and incremental pages wit
   assert.equal(refreshed[0]!.status, 'closed')
   assert.deepEqual(
     options.map((option) => option.label),
-    ['核验销售数据', '上下文整理 2', '子任务 3']
+    ['核验销售数据', '上下文整理 1', '子任务 2']
   )
   assert.equal(options[0]!.value, 'agent:opaque-hash')
   assert.deepEqual(mergeDebugTraceBranches([], page([])), [])
@@ -101,6 +102,39 @@ function turn(sequence: number, overrides: Partial<ChatDebugTurn> = {}): ChatDeb
 function page(turns: ChatDebugTurn[], sessionId = 'root', omitted = 0): ChatDebugTracePage {
   return { contextId: 'context', contexts: [], sessionId, branches: [], turns, omitted }
 }
+
+void test('one chronological list keeps equal ids and sequences isolated across contexts and branches', () => {
+  const current = page([
+    turn(10, { requestedAt: '2026-10-15T13:00:00Z' }),
+    turn(20, { runId: 'next', requestedAt: '2026-10-15T15:00:00Z' }),
+  ])
+  const older = {
+    ...page([turn(10)]),
+    contextId: 'old',
+    contexts: [
+      {
+        id: 'old',
+        isCurrent: false,
+        personId: null,
+        createdAt: Date.parse('2026-10-15T10:00:00Z'),
+      },
+    ],
+  }
+  const child = page([turn(10, { requestedAt: '2026-10-15T14:00:00Z' })], 'worker')
+  const runs = [...debugRunTimeline('root', [current, child, older]).values()]
+  assert.deepEqual(
+    runs.map((run) => [run.number, run.page.contextId, run.page.sessionId, run.runId]),
+    [
+      [1, 'old', 'root', 'run'],
+      [2, 'context', 'root', 'run'],
+      [3, 'context', 'worker', 'run'],
+      [4, 'context', 'root', 'next'],
+    ]
+  )
+  assert.equal(new Set(runs.map((run) => run.key)).size, 4)
+  assert.ok(runs.every((run) => run.page.turns.length === 1))
+  assert.equal(runs[1]?.key, [...debugRunTimeline('root', [current]).keys()][0])
+})
 
 const cursor = (sequence: number) => ({ contextId: 'context', sequence })
 

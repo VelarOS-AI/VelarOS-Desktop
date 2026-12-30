@@ -6,25 +6,19 @@ import { isEmpty, isNotNull, isNull, isString } from '@velaros-ai/velaros/core'
 import { evaluateRequests } from './debugTurns'
 
 interface DebugEvaluationFinding {
-  kind: 'truncated' | 'response' | 'tool' | 'execution' | 'completion' | 'gap' | 'repeat'
+  kind: 'truncated' | 'response' | 'execution' | 'completion' | 'gap' | 'repeat'
   sequence: number
   reference: string
   message: string
 }
 
 export interface DebugEvaluationReport {
-  schemaVersion: 2
+  schemaVersion: 3
   sessionId: string
   runId: string
   models: string[]
+  moduleCalls: Array<{ module: string; methods: Array<{ operation: string; count: number }> }>
   metrics: {
-    toolCalls: number
-    toolFailures: number
-    exec: number
-    nodeExecutions: number
-    pythonExecutions: number
-    observations: number
-    cacheRequestRate: Nullable<number>
     cacheTokenRate: Nullable<number>
     cacheUnknown: number
     cacheWriteTokens: number
@@ -70,19 +64,6 @@ function percentile(values: number[], quantile: number): Nullable<number> {
   return sorted[Math.max(0, Math.ceil(sorted.length * quantile) - 1)]!
 }
 
-/** 评测可导出。只提取已知错误分类和 HTTP 状态，原始输出留在本地回合详情。 */
-function toolFailure(call: ChatDebugExecution['calls'][number]): string {
-  const operation = `${call.module}.${call.operation}`
-  if (!call.output || call.truncated) return operation
-  const code =
-    /^\s*\{\s*"code"\s*:\s*"(NOT_FOUND|NETWORK|PERMISSION|TIMEOUT|LIMIT|UNAVAILABLE|VALIDATION|PROTOCOL|CANCELLED)"/u.exec(
-      call.output
-    )?.[1]
-  if (!code) return operation
-  const status = /\bHTTP [45]\d{2}\b/u.exec(call.output)?.[0]
-  return [operation, code, status].filter(Boolean).join(' · ')
-}
-
 export function buildDebugEvaluation(
   page: ChatDebugTracePage,
   runId: string
@@ -94,7 +75,6 @@ export function buildDebugEvaluation(
     ).values(),
   ].sort((a, b) => a.sequence - b.sequence)
   const executions = new Map<string, ChatDebugExecution>()
-  const sequences = new Map<string, number>()
   const workers = new Map<string, ChatDebugTurn['agents'][number]>()
   const findings: DebugEvaluationFinding[] = []
   const programs = new Map<string, string>()
@@ -107,21 +87,18 @@ export function buildDebugEvaluation(
         reference: turn.turnId,
         message:
           turn.error ??
-          (turn.finish === 'length'
-            ? 'Model output truncated at the token limit.'
-            : 'Response was not accepted. No reason was recorded.'),
+          (turn.finish === 'length' ? 'Model output truncated at the token limit.' : ''),
       })
     for (const execution of turn.executions) {
       if (execution.collection === 'paused' || execution.collection === 'reused') continue
       const firstSeen = !executions.has(execution.executionId)
       executions.set(execution.executionId, execution)
-      sequences.set(execution.executionId, turn.sequence)
       if (execution.status === 'failed')
         findings.push({
           kind: 'execution',
           sequence: turn.sequence,
           reference: execution.executionId,
-          message: execution.failure?.message ?? execution.status,
+          message: execution.failure?.message ?? '',
         })
       // 仅比较完整相同源码；重复是待审线索，不能据此判定决策错误。
       if (firstSeen && !execution.sourceTruncated && execution.source.trim()) {
@@ -145,24 +122,19 @@ export function buildDebugEvaluation(
           kind: 'completion',
           sequence: turn.sequence,
           reference: turn.turnId,
-          message: completion.reason ?? 'completion blocked',
+          message: completion.reason ?? '',
         })
     for (const gap of turn.gaps)
       findings.push({ kind: 'gap', sequence: turn.sequence, reference: turn.turnId, message: gap })
   }
   const jobs = [...executions.values()]
   const evaluation = evaluateRequests(turns)
+  const modules = new Map<string, Map<string, number>>()
   for (const job of jobs) {
-    evaluation.script(job.kind === 'observe' ? 'observe' : (job.language ?? 'node'))
-    for (const [index, call] of job.calls.entries()) {
-      evaluation.tool(call.status)
-      if (call.status === 'failed')
-        findings.push({
-          kind: 'tool',
-          sequence: sequences.get(job.executionId)!,
-          reference: `${job.executionId}#${index + 1}`,
-          message: toolFailure(call),
-        })
+    for (const call of job.calls) {
+      const methods = modules.get(call.module) ?? new Map<string, number>()
+      methods.set(call.operation, (methods.get(call.operation) ?? 0) + 1)
+      modules.set(call.module, methods)
     }
   }
   const succeeded = jobs.filter((job) => job.status === 'succeeded').length
@@ -171,7 +143,13 @@ export function buildDebugEvaluation(
   const usages = turns.map((turn) => turn.usage).filter(isNotNull)
   const completions = turns.flatMap((turn) => turn.completions)
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
+    moduleCalls: Array.from(modules, ([module, counts]) => ({
+      module,
+      methods: Array.from(counts, ([operation, count]) => ({ operation, count })).sort(
+        (a, b) => b.count - a.count || a.operation.localeCompare(b.operation)
+      ),
+    })).sort((a, b) => a.module.localeCompare(b.module)),
     sessionId: page.sessionId,
     runId,
     models: [...new Set(turns.map((turn) => turn.model).filter(isNotNull))],
@@ -192,13 +170,6 @@ export function buildDebugEvaluation(
           (turn.repair > 0 && turn.usage ? turn.usage.inputTokens + turn.usage.outputTokens : 0),
         0
       ),
-      toolCalls: evaluation.toolCalls,
-      toolFailures: evaluation.toolFailures,
-      exec: evaluation.exec,
-      nodeExecutions: evaluation.nodeExecutions,
-      pythonExecutions: evaluation.pythonExecutions,
-      observations: evaluation.observations,
-      cacheRequestRate: evaluation.cacheRequestRate,
       cacheTokenRate: evaluation.cacheTokenRate,
       cacheUnknown: evaluation.cacheUnknown,
       cacheWriteTokens: evaluation.cacheWriteTokens,
@@ -258,13 +229,7 @@ const CsvColumns = [
   'evidenceGaps',
   'omittedTurns',
   'cost',
-  'toolCalls',
-  'toolFailures',
-  'exec',
-  'nodeExecutions',
-  'pythonExecutions',
-  'observations',
-  'cacheRequestRate',
+  'moduleCalls',
   'cacheTokenRate',
   'cacheUnknown',
   'cacheWriteTokens',
@@ -317,13 +282,7 @@ export function buildDebugEvaluationCsv(reports: readonly DebugEvaluationReport[
     report.metrics.evidenceGaps,
     report.coverage.omittedTurns,
     report.coverage.cost,
-    report.metrics.toolCalls,
-    report.metrics.toolFailures,
-    report.metrics.exec,
-    report.metrics.nodeExecutions,
-    report.metrics.pythonExecutions,
-    report.metrics.observations,
-    report.metrics.cacheRequestRate,
+    JSON.stringify(report.moduleCalls),
     report.metrics.cacheTokenRate,
     report.metrics.cacheUnknown,
     report.metrics.cacheWriteTokens,

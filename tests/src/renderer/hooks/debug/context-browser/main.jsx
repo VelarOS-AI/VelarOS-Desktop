@@ -25,8 +25,8 @@ window.debugContextProof = {
   snapshot: () => ({ requests, ...state }),
 }
 
-function Detail({ contextId, sequence }) {
-  const detail = useDebugTurnDetail('session', contextId, null, sequence)
+function Detail({ contextId, sequence, response }) {
+  const detail = useDebugTurnDetail('session', contextId, null, sequence, response)
   return <output data-detail>{detail.turn?.message ?? ''}</output>
 }
 
@@ -56,6 +56,7 @@ function App() {
           key={trace.page.contextId}
           contextId={trace.page.contextId}
           sequence={trace.page.turns[0].sequence}
+          response={trace.page.turns[0].response}
         />
       )}
     </>

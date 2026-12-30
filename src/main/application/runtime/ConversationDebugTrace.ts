@@ -15,6 +15,8 @@ import type {
   ActTurnTrace,
 } from '@velaros-ai/velaros'
 import {
+  isArray,
+  isBoolean,
   isEmpty,
   isNotNull,
   isNull,
@@ -30,8 +32,10 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { evaluationFacts } from './ConversationEvaluation'
 
-/** 每页读取一个完整回合，按游标读完会话。 */
-const DebugTracePageQuery = { limit: 1, fullContent: true } as const
+/** 列表按平台允许的最大页长共享快照，展开时只读取目标回合全文。 */
+const SummaryQuery = { limit: 32, activityLimit: 1, fullContent: false } as const
+const DetailQuery = { limit: 1, activityLimit: 1, fullContent: true } as const
+type RequestBody = (requestId: string) => string | undefined
 const DebugSummaryChars = 2_000
 
 type JsonObject = Record<string, unknown>
@@ -72,7 +76,7 @@ function turnEvents(trace: ActTurnTrace): JsonObject[] {
 
 /** 调用的入参与返回是 JSON 原文：完整的按两格缩进排开好读，截断了的原样给。 */
 function readableJson(text: string, truncated: boolean): string {
-  if (truncated) return text
+  if (truncated || !text) return text
   try {
     return stringifyPretty(JSON.parse(text))
   } catch (error) {
@@ -84,13 +88,14 @@ function readableJson(text: string, truncated: boolean): string {
 /** 执行与观察运行各自的调用，按 executionId 分组。 */
 function callsOf(
   calls: ActTurnTrace['invocations'],
-  executionId: string
+  executionId: string,
+  methodsOnly: boolean
 ): ChatDebugExecution['calls'] {
   return calls
     .filter((invocation) => invocation.executionId === executionId)
     .map(({ summary }) => {
-      const input = readableJson(summary.input, summary.inputTruncated)
-      const output = readableJson(summary.output, summary.outputTruncated)
+      const input = methodsOnly ? '' : readableJson(summary.input, summary.inputTruncated)
+      const output = methodsOnly ? '' : readableJson(summary.output, summary.outputTruncated)
       return {
         module: summary.moduleId,
         operation: summary.operation,
@@ -98,12 +103,15 @@ function callsOf(
         effect: summary.effect,
         input,
         output,
-        truncated: summary.inputTruncated || summary.outputTruncated,
+        truncated: methodsOnly || summary.inputTruncated || summary.outputTruncated,
       }
     })
 }
 
-function executionsOf(facts: ReturnType<typeof evaluationFacts>): ChatDebugExecution[] {
+function executionsOf(
+  facts: ReturnType<typeof evaluationFacts>,
+  methodsOnly: boolean
+): ChatDebugExecution[] {
   const executions: ChatDebugExecution[] = []
   const { observation: run, collection, scripts, calls } = facts
   // 观察先于这一回合的请求运行，结果进了这一帧：排在最前面
@@ -117,22 +125,27 @@ function executionsOf(facts: ReturnType<typeof evaluationFacts>): ChatDebugExecu
       durationMs: run.durationMs,
       source: run.source,
       sourceTruncated: run.sourceTruncated,
-      calls: callsOf(calls, run.executionId),
+      calls: callsOf(calls, run.executionId, methodsOnly),
     })
   }
   for (const { execution, language } of scripts) {
     executions.push({
       executionId: execution.executionId,
       kind: 'execute',
-      language: execution.language === 'shell' ? 'shell' : language,
-      processOutput: execution.processOutput,
+      language:
+        execution.language === 'bash' ||
+        execution.language === 'sh' ||
+        execution.language === 'shell'
+          ? 'shell'
+          : language,
+      processOutput: methodsOnly ? undefined : execution.processOutput,
       processOutputTruncated: execution.processOutputTruncated,
       status: execution.status,
       failure: execution.failure,
       durationMs: execution.durationMs,
       source: execution.source,
       sourceTruncated: execution.sourceTruncated,
-      calls: callsOf(calls, execution.executionId),
+      calls: callsOf(calls, execution.executionId, methodsOnly),
     })
   }
   return executions
@@ -161,7 +174,12 @@ function completionOf(event: JsonObject): ChatDebugCompletion {
 }
 
 /** 把 Platform 的完整回合追踪投影成调试面板的数据。 */
-function debugTurn(trace: ActTurnTrace, fullContent: boolean): ChatDebugTurn {
+function debugTurn(
+  trace: ActTurnTrace,
+  fullContent: boolean,
+  requestBody?: RequestBody,
+  methodsOnly = false
+): ChatDebugTurn {
   const decision = recordJson(trace.decision)
   const decoded = isPlainObject(decision?.decoded) ? decision.decoded : null
   const finish = isPlainObject(decision?.finish) ? decision.finish : null
@@ -174,6 +192,7 @@ function debugTurn(trace: ActTurnTrace, fullContent: boolean): ChatDebugTurn {
   return {
     turnId: trace.turnId,
     runId: trace.runId,
+    requestedAt: trace.request.createdAt,
     turn: trace.turn + 1,
     repair: trace.repair,
     sequence: trace.request.sequence,
@@ -194,14 +213,14 @@ function debugTurn(trace: ActTurnTrace, fullContent: boolean): ChatDebugTurn {
           }
         : null,
     timing: trace.timing,
-    response: nullableText(decision?.status),
-    finish: nullableText(finish?.reason),
+    response: nullableText(decision?.status) ?? trace.modelAccounting.outcome,
+    finish: nullableText(finish?.reason) ?? trace.modelAccounting.finishReason,
     error:
       nullableText(failure?.message) ??
       (finish?.reason === 'length' ? 'Model output truncated at the token limit.' : null),
-    message: text(decoded?.message),
+    message: methodsOnly ? '' : text(decoded?.message),
     done: isTrue(decoded?.done),
-    executions: executionsOf(facts).map((execution) =>
+    executions: executionsOf(facts, methodsOnly).map((execution) =>
       fullContent
         ? execution
         : {
@@ -228,9 +247,9 @@ function debugTurn(trace: ActTurnTrace, fullContent: boolean): ChatDebugTurn {
     states: events
       .filter((event) => event.type === 'state' && isString(event.status))
       .map((event) => event.status as string),
-    gaps: [...trace.gaps],
+    gaps: trace.modelAccounting.status === 'inflight' ? [] : [...trace.gaps],
     detail: fullContent
-      ? debugTurnDetail(trace)
+      ? debugTurnDetail(trace, requestBody)
       : {
           request: summary,
           instructionManifest: '',
@@ -249,21 +268,50 @@ function debugTurn(trace: ActTurnTrace, fullContent: boolean): ChatDebugTurn {
 export async function readDebugTrace(
   trace: (query: ActTraceQuery) => Promise<ActTracePage>,
   sessionId: string,
-  input: { branch?: string; after?: number; detailSequence?: number } = {}
+  input: {
+    branch?: string
+    after?: number
+    detailSequence?: number
+    requestBody?: RequestBody
+    recentBefore?: number
+    methodsOnly?: boolean
+    requestSequences?: (branch?: string) => Promise<readonly number[]>
+  } = {}
 ): Promise<Omit<ChatDebugTracePage, 'contextId' | 'contexts'>> {
   const turns: ChatDebugTurn[] = []
   let branches: ActTracePage['branches'] = []
   const fullContent = isNumber(input.detailSequence)
   let after = fullContent ? input.detailSequence! - 1 : input.after
+  let omitted = 0
+  let count: number | undefined
+  if (!fullContent && isNumber(input.recentBefore) && input.requestSequences) {
+    const sequences = await input.requestSequences(input.branch)
+    const before = input.recentBefore
+    const end = before ? sequences.filter((sequence) => sequence < before).length : sequences.length
+    omitted = Math.max(0, end - (before ? SummaryQuery.limit : 8))
+    after = sequences[omitted - 1] ?? 0
+    count = end - omitted
+  }
   for (;;) {
-    const page = await trace({ sessionId: input.branch, after, ...DebugTracePageQuery })
+    const page = await trace({
+      sessionId: input.branch,
+      after,
+      ...(fullContent
+        ? DetailQuery
+        : {
+            ...SummaryQuery,
+            limit: isNumber(count) ? Math.max(1, count - turns.length) : SummaryQuery.limit,
+          }),
+    })
     turns.push(
       ...page.turns
-        .filter((turn) => !fullContent || turn.request.sequence === input.detailSequence)
-        .map((turn) => debugTurn(turn, fullContent))
+        .filter(
+          (turn) => count !== 0 && (!fullContent || turn.request.sequence === input.detailSequence)
+        )
+        .map((turn) => debugTurn(turn, fullContent, input.requestBody, input.methodsOnly))
     )
     branches = page.branches
-    if (fullContent || isNull(page.nextAfter)) break
+    if (fullContent || isNull(page.nextAfter) || (isNumber(count) && turns.length >= count)) break
     after = page.nextAfter
   }
   return {
@@ -274,7 +322,7 @@ export async function readDebugTrace(
       status: branch.status,
     })),
     turns,
-    omitted: 0,
+    omitted,
     fullContent,
   }
 }
@@ -291,13 +339,32 @@ function instructionManifestOf(trace: ActTurnTrace): string {
   if (linked.length !== 1) return ''
   const record = linked[0]!
   const value = recordJson(record)
-  return value ? stringifyPretty(value) : ''
+  if (!value) return ''
+  // 仅当来源块逐字覆盖请求正文时省去重复的全文。清单有差异时保留双方供排查。
+  const { text: fullText, ...sources } = value
+  const { blocks } = sources
+  if (isString(fullText) && isArray(blocks) && !isEmpty(blocks)) {
+    const enabled: string[] = []
+    for (const block of blocks) {
+      if (!isPlainObject(block) || !isBoolean(block.enabled) || !isString(block.text))
+        return stringifyPretty(value)
+      if (block.enabled) enabled.push(block.text)
+    }
+    if (enabled.join('') === fullText) return stringifyPretty(sources)
+  }
+  return stringifyPretty(value)
 }
 
-/** 请求只交付现役元数据；回复、指令来源与协议判定保留真实原文。 */
-function debugTurnDetail(trace: ActTurnTrace): ChatDebugTurnDetail {
+/** 只按本次派发身份取请求原文，不能用会话中的其他轮次或现有提示重建。 */
+function debugTurnDetail(trace: ActTurnTrace, requestBody?: RequestBody): ChatDebugTurnDetail {
+  const budget = recordJson(trace.request)?.budgetRequest
+  const rawRequest =
+    isPlainObject(budget) && isString(budget.requestId)
+      ? requestBody?.(budget.requestId)
+      : undefined
   return {
     request: trace.requestSummary,
+    rawRequest,
     instructionManifest: instructionManifestOf(trace),
     response: trace.response?.body ?? '',
     responseTruncated: Boolean(trace.response?.truncated),

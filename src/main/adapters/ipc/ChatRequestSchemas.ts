@@ -25,6 +25,7 @@ const ChatSendRequestSchema = z
     provider: RequiredStringSchema.optional(),
     model: z.string().optional(),
     requireExactModel: z.boolean().optional(),
+    captureDebugRequest: z.boolean().optional(),
     executionModes: z
       .array(z.enum(['goal', 'plan']))
       .max(2)
@@ -114,6 +115,9 @@ export const ChatIpcRequestArgSchemas = {
           sequence: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
         })
         .optional(),
+      auxiliaryOnly: z.boolean().optional(),
+      methodsOnly: z.boolean().optional(),
+      recentBefore: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
       detailSequence: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).optional(),
     })
   ),

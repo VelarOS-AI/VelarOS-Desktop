@@ -97,3 +97,56 @@ test('debug context changes discard delayed pages and read details from the actu
     }
   )
 })
+
+test('a slow active trace shows the latest batch first and refreshes an open response on completion', {
+  timeout: 30000,
+}, async () => {
+  await withRendererBrowser(
+    {
+      fixturePath: '/tests/src/renderer/hooks/debug/context-browser/index.html',
+      boundaryModules: {
+        '@/ipc':
+          'export const rendererIpc={chat:{getDebugTrace:input=>window.debugContextProof.request(input)}};',
+      },
+    },
+    async ({ page, url, errors }) => {
+      await page.goto(url)
+      const snapshot = () => page.evaluate(() => window.debugContextProof.snapshot())
+      const waitRequests = (count) =>
+        page.waitForFunction(
+          (count) => window.debugContextProof?.snapshot().requests.length >= count,
+          count
+        )
+      const complete = (id, data) =>
+        page.evaluate(({ id, data }) => window.debugContextProof.complete(id, data), { id, data })
+
+      await waitRequests(1)
+      assert.equal((await snapshot()).requests[0].recentBefore, 0)
+      const latest = tracePage(Alpha, [40, 50])
+      latest.omitted = 3
+      await complete(0, latest)
+      await waitRequests(2)
+      await page.waitForFunction(() => window.debugContextProof.snapshot().page?.turns.length === 2)
+      assert.equal((await snapshot()).requests[1].recentBefore, 40)
+      const older = tracePage(Alpha, [10, 20, 30])
+      older.turns[0].response = null
+      await complete(1, older)
+      await page.waitForFunction(() => window.debugContextProof.snapshot().page?.turns.length === 5)
+      await page.evaluate(() => window.debugContextProof.detail())
+      await waitRequests(3)
+      await complete(2, older)
+      await page.evaluate(() => window.debugContextProof.advance())
+      await waitRequests(4)
+      await complete(3, tracePage(Alpha, [10, 20, 30, 40, 50]))
+      await waitRequests(5)
+      assert.equal((await snapshot()).requests[4].detailSequence, 10)
+      const final = tracePage(Alpha, [10])
+      final.turns[0].message = 'received'
+      await complete(4, final)
+      await page.waitForFunction(
+        () => document.querySelector('[data-detail]').textContent === 'received'
+      )
+      assert.deepEqual(errors, [])
+    }
+  )
+})

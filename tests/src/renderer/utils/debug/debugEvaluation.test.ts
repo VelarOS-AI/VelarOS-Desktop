@@ -201,7 +201,7 @@ void test('CSV is BOM-prefixed CRLF data with stable columns, Unicode, quoting a
   assert.equal(csv.charCodeAt(0), 0xfeff)
   assert.equal(
     lines[0],
-    '\uFEFFsessionId,runId,models,requests,inputTokens,outputTokens,cacheReadTokens,usageReported,usageComplete,modelP50Ms,modelP95Ms,firstTextP95Ms,executionSuccessRate,failedExecutions,pendingExecutions,evidenceGaps,omittedTurns,cost,toolCalls,toolFailures,exec,nodeExecutions,pythonExecutions,observations,cacheRequestRate,cacheTokenRate,cacheUnknown,cacheWriteTokens,contextTimeMs,scriptTimeMs,repairTokens'
+    '\uFEFFsessionId,runId,models,requests,inputTokens,outputTokens,cacheReadTokens,usageReported,usageComplete,modelP50Ms,modelP95Ms,firstTextP95Ms,executionSuccessRate,failedExecutions,pendingExecutions,evidenceGaps,omittedTurns,cost,moduleCalls,cacheTokenRate,cacheUnknown,cacheWriteTokens,contextTimeMs,scriptTimeMs,repairTokens'
   )
   assert.match(csv, /' =SUM\(A1:A2\)/)
   assert.match(csv, /'\+run/)
@@ -261,16 +261,12 @@ void test('local evaluation separates cache coverage, tools, runtime and reused 
     page([turn(1, { executions: [python, reused] }), turn(2, { usage: null })]),
     'run'
   )
-  assert.deepEqual(
-    report.findings.filter((item) => item.kind === 'tool'),
-    [{ kind: 'tool', sequence: 1, reference: 'py#1', message: 'private.private' }]
-  )
-  assert.equal(report.metrics.toolFailures, 1)
-  assert.equal(report.metrics.toolCalls, 1)
-  assert.equal(report.metrics.pythonExecutions, 1)
-  assert.equal(report.metrics.observations, 0)
+  assert.deepEqual(report.findings, [])
+  assert.deepEqual(report.moduleCalls, [
+    { module: 'private', methods: [{ operation: 'private', count: 1 }] },
+  ])
   assert.equal(report.metrics.cacheTokenRate, 0.5)
-  assert.equal(report.metrics.cacheRequestRate, 1)
+  assert.ok(!Object.hasOwn(report.metrics, 'cacheRequestRate'))
   assert.equal(report.metrics.cacheUnknown, 1)
   assert.ok(!JSON.stringify(report.metrics).includes('PRIVATE'))
 })
@@ -284,7 +280,7 @@ void test('distinguishes truncated output from an unspecified rejection in old t
   assert.match(report.findings[0]?.message ?? '', /token limit/u)
 })
 
-void test('exported findings keep error categories and HTTP status without private tool output', () => {
+void test('module counts exclude tool failure findings and private output', () => {
   const job = execution('read', 'succeeded')
   job.calls = [
     {
@@ -298,14 +294,70 @@ void test('exported findings keep error categories and HTTP status without priva
     },
   ]
   const report = buildDebugEvaluation(page([turn(1, { executions: [job] })]), 'run')
-  assert.equal(report.findings[0]?.message, 'example.read · NOT_FOUND · HTTP 404')
+  assert.deepEqual(report.findings, [])
   assert.doesNotMatch(JSON.stringify(report), /PRIVATE/u)
 })
 
-void test('Shell counts as execution without increasing Node.js or Python totals', () => {
+void test('Shell execution alone does not count as a module call', () => {
   const shell = { ...execution('sh', 'succeeded'), language: 'shell' as const }
   const report = buildDebugEvaluation(page([turn(1, { executions: [shell] })]), 'run')
-  assert.equal(report.metrics.exec, 1)
-  assert.equal(report.metrics.nodeExecutions, 0)
-  assert.equal(report.metrics.pythonExecutions, 0)
+  assert.equal(report.metrics.executions, 1)
+  assert.deepEqual(report.moduleCalls, [])
+})
+
+void test('method counts isolate modules and runs, count repeated calls and ignore replayed receipts', () => {
+  const call = (module: string, operation: string) => ({
+    module,
+    operation,
+    status: 'succeeded' as const,
+    effect: 'none' as const,
+    input: '',
+    output: '',
+    truncated: false,
+  })
+  const job = {
+    ...execution('one', 'succeeded'),
+    calls: [
+      call('project', 'read'),
+      call('project', 'read'),
+      call('project', 'write'),
+      call('files', 'read'),
+    ],
+  }
+  const first = turn(1, { executions: [job] })
+  const report = buildDebugEvaluation(
+    page([
+      first,
+      first,
+      turn(2, { executions: [job] }),
+      turn(3, { runId: 'other', executions: [{ ...job, executionId: 'another' }] }),
+    ]),
+    'run'
+  )
+  assert.deepEqual(report.moduleCalls, [
+    { module: 'files', methods: [{ operation: 'read', count: 1 }] },
+    {
+      module: 'project',
+      methods: [
+        { operation: 'read', count: 2 },
+        { operation: 'write', count: 1 },
+      ],
+    },
+  ])
+  assert.match(buildDebugEvaluationCsv([report]), /project/)
+})
+
+void test('cache rate weights valid input tokens and leaves missing reports unknown', () => {
+  const sample = (id: number, inputTokens: number, cacheReadTokens: number | null) =>
+    turn(id, { usage: { inputTokens, cacheReadTokens, cacheWriteTokens: 0, outputTokens: 1 } })
+  const report = buildDebugEvaluation(
+    page([sample(1, 100, 90), sample(2, 900, 10), sample(3, 800, null)]),
+    'run'
+  )
+  assert.equal(report.metrics.cacheTokenRate, 0.1)
+  assert.equal(
+    buildDebugEvaluation(page([sample(1, 100, null)]), 'run').metrics.cacheTokenRate,
+    null
+  )
+  assert.doesNotMatch(buildDebugEvaluationCsv([report]), /cacheRequestRate/)
 })

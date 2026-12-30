@@ -16,6 +16,7 @@ import {
 import { isArray, isPresent, isString, toOptional } from '@velaros-ai/velaros/core'
 import type { Result } from '@velaros-ai/velaros/core/result'
 
+import { loadRendererPreferences } from '@/hooks/app/preferences/rendererPreferences'
 import { installDebugIpcInvokeTap } from '@/hooks/debug/debugIpcTap'
 
 const rendererGlobalWindow = (globalThis as { window?: Partial<Window> }).window
@@ -109,7 +110,13 @@ export const rendererIpc = {
     onBrowserSiteChanged: (listener) => onIpc(IpcChannel.Browser_SiteChanged, listener),
   },
   chat: {
-    sendChat: (request) => invokeIpc(IpcChannel.Chat_Send, request),
+    sendChat: (request) =>
+      invokeIpc(
+        IpcChannel.Chat_Send,
+        loadRendererPreferences().debugFeaturesEnabled
+          ? { ...request, captureDebugRequest: true }
+          : request
+      ),
     abortChat: (input) =>
       invokeIpc(
         IpcChannel.Chat_Abort,

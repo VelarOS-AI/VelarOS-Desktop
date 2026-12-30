@@ -238,6 +238,19 @@ void test('each turn becomes one summary row: usage with cache reads, decision, 
   assert.equal(execution!.calls[0]!.input, '{\n  "intent": "definition"\n}')
 })
 
+void test('panel queries keep method names without transferring call payloads or process output', async () => {
+  for (const detailSequence of [undefined, 10]) {
+    const { read } = pages([turn(1)])
+    const page = await readDebugTrace(read, 'root', { methodsOnly: true, detailSequence })
+    const execution = page.turns[0]!.executions[0]!
+    assert.equal(execution.processOutput, undefined)
+    assert.deepEqual(
+      execution.calls.map((call) => [call.module, call.operation, call.input, call.output]),
+      [['velaros:code', 'query', '', '']]
+    )
+  }
+})
+
 void test('a call payload cut short by the page budget is passed through as it is', async () => {
   const cut = turn(1)
   const invocation = cut.invocations[0]!
@@ -278,9 +291,8 @@ void test('pages are read until the end, projected as they arrive, and all turns
   assert.deepEqual(page.branches, [
     { sessionId: 'agent:root:job-1', kind: 'agent', status: 'closed' },
   ])
-  // 每页完整读取一个回合，读到没有下一页为止
-  assert.ok(queries.every((query) => query.limit === 1 && query.fullContent === true))
-  assert.equal(queries.length, 205)
+  assert.ok(queries.every((query) => query.limit === 32 && query.fullContent === false))
+  assert.equal(queries.length, 7)
 })
 
 void test('a branch is read with its own session id, and an incremental read starts after the given request', async () => {
@@ -319,7 +331,9 @@ void test('request metadata stays bounded while turn details preserve actual res
   assert.equal(detail.response, response)
   assert.equal(detail.responseTruncated, false)
   assert.match(detail.decision, /\n {2}"status": "accepted",\n/)
-  assert.equal(queries[0]!.fullContent, true)
+  assert.equal(queries[0]!.fullContent, false)
+  assert.equal(queries[1]!.fullContent, true)
+  assert.equal(queries[1]!.limit, 1)
 })
 
 void test('detail lookup reads only the specified request and never substitutes another turn', async () => {
@@ -349,6 +363,32 @@ void test('instruction manifests follow request references rather than latest re
   const detail = (await readDebugTrace(read, 'root', { detailSequence: 10 })).turns[0]!.detail
   assert.match(detail.instructionManifest!, /old/)
   assert.doesNotMatch(detail.instructionManifest!, /new/)
+})
+
+void test('instruction sources omit only a verbatim duplicate of the enabled blocks', async () => {
+  const blocks = [
+    { id: 'environment', enabled: true, text: 'Node.js ESM' },
+    { id: 'worker', enabled: false, text: 'worker only' },
+    { id: 'host', enabled: true, text: '\n宿主要求', revision: 'historical' },
+  ]
+  const manifest = { language: 'zh', text: 'Node.js ESM\n宿主要求', blocks }
+  const display = async (value: unknown) => {
+    const linked = record(8, 'runtime:instruction-manifest', value)
+    const trace = turn(1)
+    const { read } = pages([
+      { ...trace, request: { ...trace.request, sources: [linked.ref] }, records: [linked] },
+    ])
+    const result = await readDebugTrace(read, 'root', { detailSequence: 10 })
+    return JSON.parse(result.turns[0]!.detail.instructionManifest)
+  }
+  assert.deepEqual(await display(manifest), { language: 'zh', blocks })
+  for (const different of [
+    { ...manifest, text: manifest.text + ' ' },
+    { ...manifest, blocks: [...blocks, { enabled: true }] },
+    { ...manifest, blocks: [] },
+  ]) {
+    assert.deepEqual(await display(different), different)
+  }
 })
 
 void test('missing, truncated and unlinked manifests never reconstruct history', async () => {
@@ -422,4 +462,53 @@ void test('auxiliary evaluation counts dispatched requests even when usage is un
     }),
     null
   )
+})
+
+void test('a live 195-turn session returns the newest eight before paging backward without duplicates', async () => {
+  const turns = Array.from({ length: 195 }, (_, i) => turn(i + 1))
+  const { read, queries } = pages(turns)
+  const requestSequences = async () => turns.map((t) => t.request.sequence)
+  let page = await readDebugTrace(read, 'root', { recentBefore: 0, requestSequences })
+  assert.equal(queries.length, 1)
+  assert.equal(queries[0]!.after, 1870)
+  assert.equal(queries[0]!.limit, 8)
+  assert.equal(page.omitted, 187)
+  assert.equal(page.turns.at(-1)?.sequence, 1950)
+  const all = [...page.turns]
+  while (page.omitted) {
+    page = await readDebugTrace(read, 'root', {
+      recentBefore: page.turns[0]!.sequence,
+      requestSequences,
+    })
+    all.unshift(...page.turns)
+  }
+  assert.equal(queries.length, 7)
+  assert.deepEqual(
+    all.map((t) => t.sequence),
+    turns.map((t) => t.request.sequence)
+  )
+})
+
+void test('inflight turns have no temporary gap warning and request lookup runs only for detail', async () => {
+  const base = turn(1)
+  const { read } = pages([
+    turn(1, {
+      request: record(10, 'model-request', { budgetRequest: { requestId: 'dispatch' } }),
+      response: null,
+      decision: null,
+      modelAccounting: { ...base.modelAccounting, status: 'inflight', outcome: null },
+      gaps: ['waiting'],
+    }),
+  ])
+  const ids: string[] = []
+  const requestBody = (id: string) => {
+    ids.push(id)
+    return 'raw'
+  }
+  const summary = await readDebugTrace(read, 'root', { requestBody })
+  assert.deepEqual(summary.turns[0]!.gaps, [])
+  assert.deepEqual(ids, [])
+  const detail = await readDebugTrace(read, 'root', { detailSequence: 10, requestBody })
+  assert.deepEqual(ids, ['dispatch'])
+  assert.equal(detail.turns[0]!.detail.rawRequest, 'raw')
 })
