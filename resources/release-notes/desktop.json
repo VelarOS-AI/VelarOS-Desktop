@@ -3,6 +3,38 @@
   "product": "VelarOS",
   "releases": [
     {
+      "version": "0.3.65",
+      "releasedAt": "2026-12-30",
+      "title": {
+        "zh": "回复核对、技能沉淀与辅助模型设置",
+        "en": "Reply review, skill capture and auxiliary model settings"
+      },
+      "added": {
+        "zh": [
+          "对话回复支持逐条核对：可在回复下方查看并标记核对结果，核对状态会持久保存。",
+          "技能沉淀改为由用户审阅后确认：预览与保存使用同一份校验过的文档，保存前会重新检查技能目录与权限。",
+          "辅助模型设置支持单独选择思考深度，未指定时沿用低档位；主会话可指定辅助任务使用的用途标签。",
+          "主会话支持按阶段给出进度、独立回复卡片，以及可独立完成卡片的最新简报与建议。",
+          "接入 Platform 1.0.36 与 host-runtime 1.7.11：精简运行提示词，辅助模型请求可按长度上限自动重试并仅保留最后一次可见输出，会话简报与技能预览同步更新。"
+        ],
+        "en": [
+          "Chat replies can now be reviewed one by one: open review under a reply and mark its outcome; review state is persisted.",
+          "Skill capture now waits for user review: preview and save share the same validated document, and re-check the skill folder and permissions before saving.",
+          "Auxiliary model settings now allow choosing the reasoning depth independently, defaulting to the low level; the main session can pass a purpose tag to auxiliary tasks.",
+          "The main session now shares progress by stage, supports standalone reply cards, and keeps the latest brief and suggestions that can complete a card independently.",
+          "Adopted Platform 1.0.36 and host-runtime 1.7.11: runtime prompts are more concise; auxiliary model requests retry length-limited output with larger limits and keep only the last visible output; session briefs and skill previews are updated accordingly."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "会话简报中的建议项兼容模型返回的短句或省略置信度，按原顺序排在已评分项之后。"
+        ],
+        "en": [
+          "Brief suggestions accept plain sentences or missing confidence from the model, placed after scored items in their original order."
+        ]
+      }
+    },
+    {
       "version": "0.3.64",
       "releasedAt": "2026-12-30",
       "title": {
